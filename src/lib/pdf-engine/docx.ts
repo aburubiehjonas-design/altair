@@ -13,6 +13,10 @@ export type Run = {
   font: string;
   color: string;
   link?: string;
+  /** Souligné ou barré. */
+  mark?: "under" | "strike";
+  /** En exposant ou en indice. */
+  lift?: "up" | "down";
 };
 export type Align = "left" | "center" | "right" | "both";
 export type Para = {
@@ -56,6 +60,8 @@ export type Table = {
   rows: { height: number; cells: TableCell[] }[];
   borders: boolean;
   before: number;
+  /** Lignes de titres, répétées par Word en haut de chaque page. */
+  head?: number;
 };
 export type Item = Para | Picture | Table;
 /** Pages de même taille à la suite. */
@@ -64,7 +70,22 @@ export type Section = {
   h: number;
   margin: { top: number; right: number; bottom: number; left: number };
   pages: Item[][];
+  top?: Repeated;
+  bottom?: Repeated;
+  /** Numéro de la première page, quand il ne suit pas celui des pages d'avant. */
+  start?: number;
 };
+/** En-tête ou pied : son contenu et sa distance au bord de la page. */
+export type Repeated = {
+  items: Item[];
+  edge: number;
+  /** Absent de la première page (couverture). */
+  cover: boolean;
+};
+
+/** Repères du numéro de page et du nombre de pages : des caractères réservés, qu'aucun texte n'emploie. */
+export const PAGE_MARK = "\ufdd0";
+export const PAGES_MARK = "\ufdd1";
 
 const NS =
   'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
@@ -92,7 +113,9 @@ export function docx(sections: Section[], title: string, paper: string | null = 
   const tw = (pt: number) => Math.round(pt * k * 20);
   const emu = (pt: number) => Math.round(pt * k * 12700);
   const files: Zippable = {};
-  const rels: string[] = [`<Relationship Id="rS" Type="${REL}/styles" Target="styles.xml"/>`];
+  const rels = new Set([`<Relationship Id="rS" Type="${REL}/styles" Target="styles.xml"/>`]);
+  /** Liens et images de la partie en cours d'écriture : le document, un en-tête ou un pied a chacun les siens. */
+  let part = rels;
   const links = new Map<string, string>();
   const media = new Map<Uint8Array, string>();
   let drawings = 0;
@@ -102,8 +125,8 @@ export function docx(sections: Section[], title: string, paper: string | null = 
     if (!id) {
       id = `rL${links.size + 1}`;
       links.set(href, id);
-      rels.push(`<Relationship Id="${id}" Type="${REL}/hyperlink" Target="${esc(href)}" TargetMode="External"/>`);
     }
+    part.add(`<Relationship Id="${id}" Type="${REL}/hyperlink" Target="${esc(href)}" TargetMode="External"/>`);
     return id;
   };
   const run = (r: Run) => {
@@ -113,12 +136,29 @@ export function docx(sections: Section[], title: string, paper: string | null = 
       `<w:rFonts w:ascii="${font}" w:hAnsi="${font}" w:eastAsia="${font}" w:cs="${font}"/>`,
       r.bold ? "<w:b/>" : "",
       r.italic ? "<w:i/>" : "",
+      r.mark === "strike" ? "<w:strike/>" : "",
       `<w:color w:val="${r.color}"/>`,
       `<w:sz w:val="${size}"/>`,
       // Arabe, hébreu : Word prend alors sa propre taille pour ces écritures, et lit la suite de droite à gauche.
-      isRtl(r.text) ? `<w:szCs w:val="${size}"/><w:rtl/>` : "",
+      isRtl(r.text) ? `<w:szCs w:val="${size}"/>` : "",
+      r.mark === "under" ? '<w:u w:val="single"/>' : "",
+      r.lift ? `<w:vertAlign w:val="${r.lift === "up" ? "superscript" : "subscript"}"/>` : "",
+      isRtl(r.text) ? "<w:rtl/>" : "",
     ].join("");
-    const xml = `<w:r><w:rPr>${props}</w:rPr><w:t xml:space="preserve">${esc(r.text)}</w:t></w:r>`;
+    const piece = (inner: string) => `<w:r><w:rPr>${props}</w:rPr>${inner}</w:r>`;
+    const field = (name: string) =>
+      `${piece('<w:fldChar w:fldCharType="begin"/>')}${piece(`<w:instrText xml:space="preserve"> ${name} </w:instrText>`)}${piece('<w:fldChar w:fldCharType="separate"/>')}${piece("<w:t>1</w:t>")}${piece('<w:fldChar w:fldCharType="end"/>')}`;
+    const xml = r.text
+      .split(/([\ufdd0\ufdd1])/)
+      .filter((t, i) => t || !i)
+      .map((t) =>
+        t === PAGE_MARK
+          ? field("PAGE")
+          : t === PAGES_MARK
+            ? field("NUMPAGES")
+            : piece(`<w:t xml:space="preserve">${esc(t)}</w:t>`),
+      )
+      .join("");
     const href = safeLink(r.link);
     return href ? `<w:hyperlink r:id="${linkId(href)}">${xml}</w:hyperlink>` : xml;
   };
@@ -133,9 +173,9 @@ export function docx(sections: Section[], title: string, paper: string | null = 
       name = `image${media.size + 1}.${m.ext}`;
       media.set(m.bytes, name);
       files[`word/media/${name}`] = [m.bytes, { level: 0 }];
-      rels.push(`<Relationship Id="rI${media.size}" Type="${REL}/image" Target="media/${name}"/>`);
     }
     const id = `rI${/\d+/.exec(name)![0]}`;
+    part.add(`<Relationship Id="${id}" Type="${REL}/image" Target="media/${name}"/>`);
     const n = ++drawings;
     const size = `cx="${emu(m.w)}" cy="${emu(m.h)}"`;
     return `<w:p><w:pPr>${extra}<w:spacing w:before="${tw(m.before)}" w:after="0"/><w:ind w:left="${tw(m.left)}"/><w:jc w:val="${m.align}"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent ${size}/><wp:docPr id="${n}" name="Image ${n}"${m.alt ? ` descr="${esc(m.alt)}"` : ""}/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${n}" name="${name}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ${size}/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
@@ -151,24 +191,53 @@ export function docx(sections: Section[], title: string, paper: string | null = 
       const down = c.down === "start" ? '<w:vMerge w:val="restart"/>' : c.down === "more" ? "<w:vMerge/>" : "";
       return `<w:tc><w:tcPr><w:tcW w:w="${tw(width)}" w:type="dxa"/>${c.span > 1 ? `<w:gridSpan w:val="${c.span}"/>` : ""}${down}${c.shade ? `<w:shd w:val="clear" w:color="auto" w:fill="${c.shade}"/>` : ""}</w:tcPr>${c.content.length ? c.content.map((p) => (p.kind === "image" ? picture(p, "") : para(p))).join("") : gap(1)}</w:tc>`;
     };
-    const rows = t.rows.map((r) => {
+    const rows = t.rows.map((r, n) => {
       let at = 0;
       const cells = r.cells.map((c) => {
         const xml = cell(c, at);
         at += c.span;
         return xml;
       });
-      return `<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="${tw(r.height)}" w:hRule="atLeast"/></w:trPr>${cells.join("")}</w:tr>`;
+      return `<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="${tw(r.height)}" w:hRule="atLeast"/>${n < (t.head ?? 0) ? "<w:tblHeader/>" : ""}</w:trPr>${cells.join("")}</w:tr>`;
     });
     const sides = ["top", "left", "bottom", "right", "insideH", "insideV"].map(side).join("");
     return `<w:tbl><w:tblPr><w:tblW w:w="${tw(t.cols.reduce((s, w) => s + w, 0))}" w:type="dxa"/><w:tblInd w:w="${tw(t.left)}" w:type="dxa"/><w:tblBorders>${sides}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="30" w:type="dxa"/><w:right w:w="30" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${t.cols.map((w) => `<w:gridCol w:w="${tw(w)}"/>`).join("")}</w:tblGrid>${rows.join("")}</w:tbl>${gap(1)}`;
   };
 
+  const itemXml = (it: Item) => (it.kind === "para" ? para(it) : it.kind === "image" ? picture(it, "") : table(it));
+  const repeated: string[] = [];
+  const partRels = (list: Set<string>) =>
+    strToU8(
+      `${HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${[...list].join("")}</Relationships>`,
+    );
+  /** En-tête ou pied écrit dans son propre fichier. Vide, il empêche celui de la section d'avant de se répéter. */
+  const repeat = (kind: "header" | "footer", what: Repeated | undefined, page: "default" | "first" = "default") => {
+    const name = `${kind}${repeated.length + 1}.xml`;
+    repeated.push(name);
+    const tag = kind === "header" ? "hdr" : "ftr";
+    part = new Set();
+    const xml = what?.items
+      .map((it) => (it.kind === "table" && it.before > 1 ? gap(it.before) : "") + itemXml(it))
+      .join("");
+    files[`word/${name}`] = strToU8(`${HEAD}<w:${tag} ${NS}>${xml || gap(1)}</w:${tag}>`);
+    if (part.size) files[`word/_rels/${name}.rels`] = partRels(part);
+    part = rels;
+    rels.add(`<Relationship Id="rH${repeated.length}" Type="${REL}/${kind}" Target="${name}"/>`);
+    return `<w:${kind}Reference w:type="${page}" r:id="rH${repeated.length}"/>`;
+  };
+  const anyTop = sections.some((s) => s.top);
+  const anyBottom = sections.some((s) => s.bottom);
+
   const body: string[] = [];
   sections.forEach((s, si) => {
     const { margin: m } = s;
     k = Math.min(1, PAGE_MOST / Math.max(s.w, s.h));
-    const props = `<w:sectPr><w:pgSz w:w="${tw(s.w)}" w:h="${tw(s.h)}"${s.w > s.h ? ' w:orient="landscape"' : ""}/><w:pgMar w:top="${tw(m.top)}" w:right="${tw(m.right)}" w:bottom="${tw(m.bottom)}" w:left="${tw(m.left)}" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>`;
+    const cover = !!(s.top?.cover || s.bottom?.cover);
+    const both = (kind: "header" | "footer", what: Repeated | undefined) =>
+      repeat(kind, what) + (cover ? repeat(kind, what?.cover ? undefined : what, "first") : "");
+    const refs = `${anyTop ? both("header", s.top) : ""}${anyBottom ? both("footer", s.bottom) : ""}`;
+    const extras = `${s.start === undefined ? "" : `<w:pgNumType w:start="${s.start}"/>`}${cover ? "<w:titlePg/>" : ""}`;
+    const props = `<w:sectPr>${refs}<w:pgSz w:w="${tw(s.w)}" w:h="${tw(s.h)}"${s.w > s.h ? ' w:orient="landscape"' : ""}/><w:pgMar w:top="${tw(m.top)}" w:right="${tw(m.right)}" w:bottom="${tw(m.bottom)}" w:left="${tw(m.left)}" w:header="${tw(s.top?.edge ?? 0)}" w:footer="${tw(s.bottom?.edge ?? 0)}" w:gutter="0"/>${extras}</w:sectPr>`;
     s.pages.forEach((items, pi) => {
       const fresh = pi ? "<w:pageBreakBefore/>" : "";
       if (!items.length) return void body.push(gap(1, fresh));
@@ -196,12 +265,10 @@ export function docx(sections: Section[], title: string, paper: string | null = 
     `${HEAD}<w:styles ${NS}><w:docDefaults><w:rPrDefault><w:rPr><w:sz w:val="22"/><w:lang w:val="fr-FR"/></w:rPr></w:rPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>${heading(1)}${heading(2)}</w:styles>`,
   );
   if (paper) {
-    rels.push(`<Relationship Id="rP" Type="${REL}/settings" Target="settings.xml"/>`);
+    rels.add(`<Relationship Id="rP" Type="${REL}/settings" Target="settings.xml"/>`);
     files["word/settings.xml"] = strToU8(`${HEAD}<w:settings ${NS}><w:displayBackgroundShape/></w:settings>`);
   }
-  files["word/_rels/document.xml.rels"] = strToU8(
-    `${HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join("")}</Relationships>`,
-  );
+  files["word/_rels/document.xml.rels"] = partRels(rels);
   files["_rels/.rels"] = strToU8(
     `${HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="${REL}/officeDocument" Target="word/document.xml"/><Relationship Id="r2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`,
   );
@@ -210,7 +277,7 @@ export function docx(sections: Section[], title: string, paper: string | null = 
   );
   const type = "application/vnd.openxmlformats-officedocument.wordprocessingml";
   files["[Content_Types].xml"] = strToU8(
-    `${HEAD}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="${type}.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${type}.styles+xml"/>${paper ? `<Override PartName="/word/settings.xml" ContentType="${type}.settings+xml"/>` : ""}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`,
+    `${HEAD}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="${type}.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${type}.styles+xml"/>${repeated.map((n) => `<Override PartName="/word/${n}" ContentType="${type}.${n.startsWith("h") ? "header" : "footer"}+xml"/>`).join("")}${paper ? `<Override PartName="/word/settings.xml" ContentType="${type}.settings+xml"/>` : ""}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`,
   );
   return zipSync(files, { level: 6 });
 }

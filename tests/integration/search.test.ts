@@ -114,7 +114,7 @@ describe("recherche globale", () => {
     expect(r.q).toBe("marinier");
     expect(r.groups.find((g) => g.key === "reservations")!.items[0]).toMatchObject({
       title: "Marinier",
-      detail: "05/12/2026 à 20:00 · 4 couverts",
+      detail: "05/12/2026 à 20:00 · 4 couverts · L'Annexe",
     });
     expect(r.groups.find((g) => g.key === "clients")!.items.map((i) => i.title)).toEqual(["Lou Marinier"]);
   });
@@ -301,7 +301,7 @@ describe("recherche globale", () => {
       (await globalSearch(ctx, q, TODAY)).groups.find((g) => g.key === "commandes")?.items ?? [];
     expect((await found(A.ctx, "bc-2026-0042"))[0]).toMatchObject({
       title: "Commande BC-2026-0042",
-      detail: expect.stringMatching(/^Marée Marinier · envoyée · livraison 03\/12\/2026 · 120,50\s€ HT$/),
+      detail: expect.stringMatching(/^Marée Marinier · envoyée · livraison 03\/12\/2026 · 120,50\s€ HT · L'Annexe$/),
     });
     expect(await found(A.ctx, "0042 marée")).toHaveLength(1);
     expect(await found({ ...A.ctx, role: "manager", establishmentIds: [est] }, "0042")).toEqual([]);
@@ -323,8 +323,8 @@ describe("recherche globale", () => {
     ]);
     const docs = (await globalSearch(A.ctx, "ramonage", TODAY)).groups.find((g) => g.key === "documents")!.items;
     expect(docs.map((d) => [d.title, d.detail])).toEqual([
-      ["Ramonage 2026", ""],
-      ["Attestation", "trouvé dans le texte du document"],
+      ["Ramonage 2026", "Le Phare"],
+      ["Attestation", "trouvé dans le texte du document · Le Phare"],
     ]);
   });
 
@@ -352,9 +352,23 @@ describe("recherche globale", () => {
     expect(r.groups.some((g) => g.key === "lots")).toBe(false);
     expect(await keys(A.ctx, "congélateurs")).toContain("haccp");
     expect((await globalSearch(A.ctx, "LOT-2412", TODAY)).groups.find((g) => g.key === "lots")!.items[0]!.href).toBe(
-      "/haccp/tracabilite/lot?q=LOT-2412",
+      "/haccp/tracabilite/lot?e=all&q=LOT-2412",
     );
     expect((await globalSearch(B.ctx, "grand froid", TODAY)).groups.some((g) => g.key === "haccp")).toBe(false);
+  });
+
+  it("chaque résultat nomme son restaurant et s'ouvre dessus ; un accès à un seul restaurant reste simple (C08-190)", async () => {
+    const team = async (ctx: typeof A.ctx) =>
+      (await globalSearch(ctx, "iris marinier", TODAY)).groups.find((g) => g.key === "equipe")!.items[0]!;
+    const all = await team(A.ctx);
+    expect(all).toMatchObject({ detail: "Serveuse · Salle · Le Phare", href: `/equipe/${all.id}?e=${est}` });
+    const one = await team({ ...A.ctx, role: "manager", establishmentIds: [est] });
+    expect(one).toMatchObject({ detail: "Serveuse · Salle", href: `/equipe/${one.id}` });
+    // Une fiche commune à tous les restaurants (client, fournisseur, produit) n'en nomme aucun.
+    const shared = (await globalSearch(A.ctx, "marinier", TODAY)).groups.filter((g) =>
+      ["clients", "fournisseurs"].includes(g.key),
+    );
+    expect(shared.flatMap((g) => g.items).filter((x) => x.href.includes("e="))).toEqual([]);
   });
 
   it("moins de 2 caractères : rien ; jokers SQL échappés", async () => {

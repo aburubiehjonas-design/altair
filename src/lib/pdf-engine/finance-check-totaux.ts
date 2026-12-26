@@ -1,0 +1,248 @@
+/** Vérification d'un document financier : totaux, TVA et net à payer. */
+import { D, toDecimal } from "@/lib/finance/decimal";
+import { close, fr, LABEL, NO_VAT, PAID, type Extra, explainGap, isTotalName, type Lu } from "./finance-check-commun";
+
+/** Totaux lus, une TVA écrite deux fois ne comptant qu'une fois. */
+export function totauxLus(lu: Lu) {
+  const { rows, vat } = lu;
+  // Une TVA écrite en ligne puis reprise dans un tableau ne compte qu'une fois.
+  const seen = new Map<string, (typeof vat)[number]>();
+  for (const v of vat.splice(0)) {
+    const key = `${v.rate}|${v.amount}`;
+    const twin = seen.get(key);
+    if (twin) twin.base ??= v.base;
+    else {
+      seen.set(key, v);
+      vat.push(v);
+    }
+  }
+
+  // Totaux.
+  const htV = lu.ht;
+  const dueV = lu.due;
+  // Facture qui n'écrit que « Net à payer » : c'est alors son total TTC.
+  const ttcV = lu.ttc ?? dueV?.value ?? null;
+  const ttcLine = !lu.ttc && dueV ? dueV.line : lu.ttcLine;
+  const labels = (list: Extra[]) =>
+    [...new Set(list.map((x) => x.line))]
+      .map((l) => `« ${rows[l - 1]!.trim().replace(/\s+/g, " ").slice(0, 60)} »`)
+      .join(" et ");
+  return { htV, dueV, ttcV, ttcLine, labels };
+}
+export type Totaux = ReturnType<typeof totauxLus>;
+
+/** Somme des lignes = total HT, frais et remises compris. */
+export function verifierSomme(lu: Lu, { htV, ttcV, labels }: Totaux) {
+  const { rows, findings, extras } = lu;
+  if (lu.articles && htV) {
+    const sum = lu.articleSum;
+    const same = close(sum.abs(), htV.abs());
+    const why = same ? null : explainGap(htV.minus(sum), extras);
+    // Carte de restaurant, ticket : les prix des lignes sont déjà TTC.
+    const taxed = !same && !why && ttcV && close(sum.abs(), ttcV.abs());
+    findings.push(
+      same || why || taxed
+        ? {
+            kind: "total_ht",
+            status: "ok",
+            line: lu.htLine,
+            source: rows[lu.htLine - 1]!.trim(),
+            message: taxed
+              ? "Somme des lignes = total TTC (prix écrits TTC)"
+              : why
+                ? `Somme des lignes et ${labels(why)} = total HT`
+                : "Somme des lignes = total HT",
+          }
+        : {
+            kind: "total_ht",
+            status: "incoherent",
+            line: lu.htLine,
+            source: rows[lu.htLine - 1]!.trim(),
+            message: `Somme des lignes ${fr(sum)} ≠ total HT ${fr(htV)} (écart ${fr(sum.minus(htV))})`,
+          },
+    );
+  }
+}
+
+/** TVA = base × taux pour chaque taux lu ; rend la TVA totale. */
+export function verifierTva(lu: Lu, { htV, ttcV }: Totaux): D | null {
+  const { findings, vat, vatAlone } = lu;
+  // Ticket de caisse : les montants rangés par taux sont souvent TTC. Admis si, réunis, ils font bien le total TTC.
+  const bases = vat.flatMap((v) => (v.base ? [v.base] : []));
+  const withTax =
+    ttcV !== null &&
+    bases.length === vat.length &&
+    bases.length > 0 &&
+    close(
+      bases.reduce((s, b) => s.plus(b), toDecimal(0)),
+      ttcV,
+    );
+  for (const v of vat) {
+    const base = v.base ?? (vat.length === 1 ? htV : null);
+    if (!base) continue;
+    const expected = base
+      .times(v.rate)
+      .dividedBy(withTax ? toDecimal(v.rate).plus(100) : 100)
+      .toDecimalPlaces(2);
+    findings.push(
+      close(expected, v.amount, toDecimal("0.02"))
+        ? {
+            kind: "tva",
+            status: "ok",
+            line: v.line,
+            source: v.source,
+            message: `TVA ${String(v.rate).replace(".", ",")} % = base × taux${withTax ? " (base TTC)" : ""}`,
+          }
+        : {
+            kind: "tva",
+            status: "incoherent",
+            line: v.line,
+            source: v.source,
+            message: `TVA ${String(v.rate).replace(".", ",")} % lue ${fr(v.amount)}, calculée ${fr(expected)} sur ${fr(base)}`,
+          },
+    );
+  }
+  const vatRead =
+    lu.tvaTotal ?? (vat.length || !vatAlone.length ? null : vatAlone.reduce((s, v) => s.plus(v), toDecimal(0)));
+  const vatAdded = vat.reduce((s, v) => s.plus(v.amount), toDecimal(0));
+  if (vatRead && vat.length > 1 && !close(vatAdded, vatRead, toDecimal("0.02")))
+    findings.push({
+      kind: "tva",
+      status: "a_verifier",
+      line: vat[0]!.line,
+      source: vat[0]!.source,
+      message: `TVA par taux ${fr(vatAdded)}, total de TVA lu ${fr(vatRead)}`,
+    });
+  const vatSum: D | null = vat.length ? vatAdded : vatRead;
+  return vatSum;
+}
+
+/** HT + TVA = TTC ; rend les frais et remises qui expliquent l'écart. */
+export function verifierTtc(lu: Lu, { htV, ttcV, ttcLine, labels }: Totaux, vatSum: D | null): Extra[] {
+  const { rows, findings, extras } = lu;
+  let inTtc: Extra[] = [];
+  if (htV && ttcV && vatSum) {
+    const expected = htV.plus(vatSum);
+    const same = close(expected, ttcV, toDecimal("0.02"));
+    const why = same ? null : explainGap(ttcV.minus(expected), extras);
+    inTtc = why ?? [];
+    findings.push(
+      same || why
+        ? {
+            kind: "ttc",
+            status: "ok",
+            line: ttcLine,
+            source: rows[ttcLine - 1]!.trim(),
+            message: why ? `HT + TVA et ${labels(why)} = TTC` : "HT + TVA = TTC",
+          }
+        : {
+            kind: "ttc",
+            status: "incoherent",
+            line: ttcLine,
+            source: rows[ttcLine - 1]!.trim(),
+            message: `HT ${fr(htV)} + TVA ${fr(vatSum)} = ${fr(expected)}, TTC lu ${fr(ttcV)}`,
+          },
+    );
+  }
+  return inTtc;
+}
+
+/** Documents sans total HT, sans TVA, ou dont la TVA n'a pas été lue. */
+export function verifierSansTva(lu: Lu, { htV, ttcV, ttcLine }: Totaux, vatSum: D | null, text: string) {
+  const { rows, findings, vat } = lu;
+  // Ticket de caisse : TTC et une seule TVA, sans total HT écrit.
+  const only = vat.length === 1 && !vat[0]!.base ? vat[0]! : null;
+  if (!htV && ttcV && only) {
+    const inside = ttcV.times(only.rate).dividedBy(only.rate.plus(100)).toDecimalPlaces(2);
+    const same = close(inside, only.amount, toDecimal("0.02"));
+    const rate = only.rate.toString().replace(".", ",");
+    findings.push({
+      kind: "tva",
+      status: same ? "ok" : "a_verifier",
+      line: only.line,
+      source: only.source,
+      message: same
+        ? `TVA ${rate} % comprise dans le TTC`
+        : `TVA ${rate} % lue ${fr(only.amount)}, ${fr(inside)} attendus dans un TTC de ${fr(ttcV)}`,
+    });
+  }
+
+  if (htV && ttcV && !vatSum && NO_VAT.test(text))
+    findings.push(
+      close(htV, ttcV)
+        ? {
+            kind: "ttc",
+            status: "ok",
+            line: ttcLine,
+            source: rows[ttcLine - 1]!.trim(),
+            message: "Sans TVA : HT = TTC",
+          }
+        : {
+            kind: "ttc",
+            status: "incoherent",
+            line: ttcLine,
+            source: rows[ttcLine - 1]!.trim(),
+            message: `Sans TVA, HT ${fr(htV)} devrait être égal au total ${fr(ttcV)}`,
+          },
+    );
+  // TVA illisible : HT et TTC diffèrent sans que rien ne l'explique. « Tout est juste » serait faux (C19-195).
+  if (htV && ttcV && !vatSum && !NO_VAT.test(text) && !close(htV, ttcV))
+    findings.push({
+      kind: "ttc",
+      status: "a_verifier",
+      line: ttcLine,
+      source: rows[ttcLine - 1]!.trim(),
+      message: `Montant de TVA non lu : le passage de ${fr(htV)} HT à ${fr(ttcV)} TTC n'a pas pu être vérifié`,
+    });
+}
+
+/** Reste à payer : acompte retranché, consigne ajoutée. */
+export function verifierNetAPayer(lu: Lu, { dueV, ttcV, labels }: Totaux, inTtc: Extra[]) {
+  const { rows, findings, extras } = lu;
+  // Reste à payer : acompte retranché, consigne ajoutée.
+  if (lu.ttc && dueV) {
+    const same = close(dueV.value, ttcV!, toDecimal("0.02"));
+    const why = same ? null : explainGap(dueV.value.minus(ttcV!), extras);
+    const paid = same
+      ? extras.find((x) => !x.value.isZero() && !inTtc.includes(x) && PAID.test(rows[x.line - 1]!))
+      : undefined;
+    findings.push({
+      kind: "ttc",
+      status: (same || why) && !paid ? "ok" : "a_verifier",
+      line: dueV.line,
+      source: rows[dueV.line - 1]!.trim(),
+      message: paid
+        ? `Versement de ${fr(paid.value.abs())} écrit sur la facture mais non déduit du net à payer`
+        : same
+          ? "Net à payer = TTC"
+          : why
+            ? `TTC et ${labels(why)} = net à payer`
+            : `Net à payer ${fr(dueV.value)}, TTC ${fr(ttcV!)} : rien sur la facture n'explique l'écart`,
+    });
+  }
+}
+
+/** Ce qui n'a pas pu être vérifié est dit : un « ok » laisserait croire le contraire. */
+export function signalerNonLu(lu: Lu, { htV, ttcV }: Totaux) {
+  const { rows, findings } = lu;
+  // Total nommé mais montant introuvable : un « ok » laisserait croire qu'il a été vérifié.
+  const unread = [htV ? "" : "HT", ttcV ? "" : "TTC"].filter(
+    (n) => n && rows.some((r) => LABEL[n === "HT" ? "ht" : "ttc"].test(r) && isTotalName(r) && !/\d/.test(r)),
+  );
+  if (unread.length && findings.some((f) => f.kind === "ligne"))
+    findings.push({
+      kind: "ttc",
+      status: "a_verifier",
+      line: null,
+      source: "",
+      message: `Total ${unread.join(" et ")} écrit sur le document mais montant non lu : à vérifier`,
+    });
+  if (!findings.some((f) => ["ligne", "total_ht", "tva", "ttc"].includes(f.kind)))
+    findings.push({
+      kind: "ttc",
+      status: "a_verifier",
+      line: null,
+      source: "",
+      message: "Aucun calcul n'a pu être vérifié : lignes ou totaux non reconnus dans ce document",
+    });
+}

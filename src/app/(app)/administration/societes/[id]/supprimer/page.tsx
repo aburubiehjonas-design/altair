@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ChevronDown } from "lucide-react";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
@@ -9,6 +10,8 @@ import {
   type CompanyDeletionPreview,
 } from "@/lib/services/account/company-deletion";
 import { isTransferBlocker } from "@/lib/services/account/establishment-deletion";
+import { cn } from "@/components/ui/cn";
+import { ponctuation } from "@/lib/format/ponctuation";
 import { Alert, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import { DeleteCompanyForm } from "./form";
 import { TransferBlockerHelp } from "@/components/admin/transfer-blocker-help";
@@ -53,11 +56,12 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
     throw e;
   }
   const archivedAt = await recentExportAt(s.ctx.organizationId);
+  const blocked = !!p.subscription || p.blockers.length > 0;
   return (
     <>
       <PageHeader
         eyebrow="Réglages"
-        title={`Supprimer la société « ${p.company.legalName} »`}
+        title={ponctuation(`Supprimer la société « ${p.company.legalName} »`)}
         description="Suppression définitive : la société, ses établissements et toutes leurs données."
       />
       <div className="grid gap-6 xl:grid-cols-2">
@@ -71,17 +75,24 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
               </p>
             </li>
             <li data-deletion-establishments={p.establishments.length}>
-              <p className="font-semibold text-fg">
-                {p.establishments.length === 0
-                  ? "Aucun établissement rattaché"
-                  : `${pluriel(p.establishments.length, "établissement")}`}
-              </p>
-              {p.establishments.length > 0 && (
-                <ul className="mt-1 space-y-0.5 text-meta text-muted">
-                  {p.establishments.map((e) => (
-                    <li key={e.id}>{e.name}</li>
-                  ))}
-                </ul>
+              {p.establishments.length === 0 ? (
+                <p className="font-semibold text-fg">Aucun établissement rattaché</p>
+              ) : (
+                // Peu de restaurants : leurs noms se lisent sans rien ouvrir. Au-delà, la liste se déplie (C07-120).
+                <details className="group" open={p.establishments.length <= 5}>
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 font-semibold text-fg [&::-webkit-details-marker]:hidden">
+                    <span className="min-w-0 flex-1">{pluriel(p.establishments.length, "établissement")}</span>
+                    <ChevronDown
+                      aria-hidden
+                      className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180"
+                    />
+                  </summary>
+                  <ul className="space-y-0.5 text-meta text-muted">
+                    {p.establishments.map((e) => (
+                      <li key={e.id}>{e.name}</li>
+                    ))}
+                  </ul>
+                </details>
               )}
             </li>
             {p.holdings.length > 0 && (
@@ -122,7 +133,8 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
             Le journal d&apos;audit est conservé.
           </p>
         </Card>
-        <div className="space-y-6">
+        {/* Suppression impossible : sur téléphone, la raison passe avant la liste de ce qui serait effacé (C07-121). */}
+        <div className={cn("space-y-6", blocked && "order-first xl:order-none")} data-deletion-steps>
           <Card data-archive-card>
             <CardTitle>1. Gardez une archive</CardTitle>
             <ArchiveStep archivedAt={fr(archivedAt)} />
