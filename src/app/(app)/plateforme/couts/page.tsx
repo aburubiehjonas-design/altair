@@ -4,7 +4,15 @@ import { Plus } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { formatEUR, type Money } from "@/lib/finance/money";
 import { pluriel } from "@/lib/format/pluriel";
-import { COST_CATEGORIES, costCategoryLabel, underOneCent } from "@/lib/platform/costs";
+import { monthQuote, priceLabel } from "@/lib/billing/pricing";
+import {
+  COST_CATEGORIES,
+  costCategoryLabel,
+  monthBalances,
+  restaurantsToCover,
+  underOneCent,
+} from "@/lib/platform/costs";
+import { billingRevenue } from "@/lib/services/billing/revenue";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { platformCosts } from "@/lib/services/platform/platform-costs";
 import { todayParis } from "@/lib/web/scope";
@@ -13,6 +21,7 @@ import { Badge, Card, CardTitle, EmptyState, Input, Label, Select } from "@/comp
 import { AdminDialog } from "../admin-dialog";
 import { platformMetadata } from "../metadata";
 import { iconButton } from "../tabs";
+import { fitTable, moisFr } from "../chiffres/revenue-card";
 import { addCostAction, deleteCostAction, stopCostAction } from "./actions";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR · Coûts");
@@ -31,7 +40,13 @@ export default async function PlatformCostsPage() {
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();
   const today = todayParis();
-  const c = await platformCosts(s.user.id, today);
+  const [c, revenue] = await Promise.all([platformCosts(s.user.id, today), billingRevenue(s.user.id)]);
+  const price = monthQuote().ht;
+  const needed = restaurantsToCover(c.yearly && c.yearly.div(12), price);
+  const { places } = revenue.paying;
+  // Du mois en cours au premier mois connu, sans trou, trois au moins.
+  const recent = monthBalances(c.months, revenue.months).reverse();
+  const balances = recent.slice(0, Math.max(3, recent.findLastIndex((m) => m.cost || !m.received.isZero()) + 1));
   const tiles: [string, Money | null, string][] = [
     ["Coût d'ALTAIR ce mois-ci", c.total, monthFr(c.month)],
     ["Par restaurant ouvert", c.perRestaurant, pluriel(nf.format(c.restaurants), "restaurant")],
@@ -205,19 +220,47 @@ export default async function PlatformCostsPage() {
           </Card>
           <Card data-couts-mois>
             <CardTitle hint="Un coût annuel est réparti en douze, un mois entamé compte pour ses jours.">
-              Coût par mois
+              Reçu et dépensé par mois
             </CardTitle>
-            <ul className="divide-y divide-border text-sm">
-              {[...c.months]
-                .reverse()
-                .filter((m, i) => i < 3 || m.total)
-                .map((m) => (
-                  <li key={m.month} className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
-                    <span className="first-letter:uppercase">{monthFr(m.month)}</span>
-                    <span className={m.total ? "num font-semibold" : "text-xs text-muted"}>{eur(m.total)}</span>
-                  </li>
-                ))}
-            </ul>
+            <div className="overflow-x-auto">
+              <table className={fitTable}>
+                <thead>
+                  <tr>
+                    <th scope="col">Mois</th>
+                    <th scope="col" className="text-right">
+                      Reçu
+                    </th>
+                    <th scope="col" className="text-right">
+                      Coût
+                    </th>
+                    <th scope="col" className="text-right">
+                      Reste
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {balances.map((m) => (
+                    <tr key={m.month} data-bilan={m.month}>
+                      <td className="text-sm">{moisFr(m.month)}</td>
+                      <td className="num text-right">{formatEUR(m.received)}</td>
+                      <td className={m.cost ? "num text-right" : "text-right text-xs text-muted"}>{eur(m.cost)}</td>
+                      <td className={m.left ? "num text-right font-semibold" : "text-right text-xs text-muted"}>
+                        {eur(m.left)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {needed !== null && (
+              <p className="mt-3 text-sm" data-seuil>
+                {pluriel(needed, "restaurant abonné paie", "restaurants abonnés paient")} les coûts d&apos;un mois, à{" "}
+                {priceLabel(price)} HT chacun. Vous en avez {places}.
+              </p>
+            )}
+            <p className="mt-2 text-xs text-muted">
+              Reçu : abonnements payés dans le mois. Montants TTC, avant la TVA à reverser et les impôts.
+            </p>
           </Card>
         </div>
         <Card data-couts-usage>
