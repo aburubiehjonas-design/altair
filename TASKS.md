@@ -2,11 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
-<<<<<<< HEAD
 - [x] Audit 360°, chantier 18, tour 12 (v0.2408.0) : alertes vers la nouvelle adresse (C18-060), copie des données (C18-061), pages du compte (C18-062 à C18-064).
-=======
 - [x] Audit 360°, chantier 13, tour 82 (v0.2397.0) : accès Google retiré à l'effacement d'un compte, message exact après avoir délié Facebook (C13-192, C13-193).
->>>>>>> origin/main
 - [x] v0.2372.0 : Aide, audit 360°, tour 59 : 15 guides pour des gestes qui n'en avaient pas (mise en place, dates limites, prix et photo d'un plat, QR des allergènes, dépenses par fournisseur, qui travaille, données d'un salarié ou d'un client…), recherche corrigée. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
 - [x] v0.2382.0 (Administration ALTAIR, tour 53) : revenus d'ALTAIR dans les Chiffres clés et leur export (C14-021), tableaux entiers au téléphone (C14-162).
 - [x] Audit 360°, chantier 13, tour 80 (v0.2384.0) : exercice complet de sauvegarde et de reprise, scripts de sauvegarde et de mise en ligne renforcés (C13-190, C13-191).
@@ -14,7 +11,7 @@
 - [x] Audit 360°, chantier 04 Marketing, tours 39 et 40 (v0.2387) : textes automatiques variés, photos du lieu et sans nom, fêtes et jours de repos (C04-226 à C04-231).
 - [x] v0.2391.0 : Achats, tour 41 de l'audit 360° (C03-256 à C03-259).
 - [x] v0.2392.0 : audit 360°, chantier 11, tours 50 à 53 : cinq liens « Ouvrir » des anciennes Nouveautés menaient à une page introuvable (C11-091), tests de liens plus stricts.
-- [x] Audit 360°, chantier 08, tour 52 (v0.2408.0) : une lettre fausse dans une phrase et mots collés compris par la recherche, date du bandeau d'abonnement (C08-180, C08-181).
+- [x] Audit 360°, chantier 08, tour 52 (v0.2396.0) : une lettre fausse dans une phrase et mots collés compris par la recherche, date du bandeau d'abonnement (C08-180, C08-181).
 - [x] Audit 360°, chantier 13, tour 75 (v0.2352.0) : gros PDF lus en entier, tableaux, contrats et factures démesurés plafonnés (C13-177 à C13-185).
 - [x] Audit 360°, chantier 08, tour 51 (v0.2389.0) : abonnement trouvé par la recherche, compte en panne ouvert sur le bon restaurant, état « En erreur » dans Connexions (C08-177 à C08-179).
 - [x] Audit 360°, chantier 13, tour 76 (v0.2356.0) : photo de profil et connexions faites ailleurs retirées des archives remises au responsable (C13-186, C13-187).
