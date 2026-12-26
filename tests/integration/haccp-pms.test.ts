@@ -7,7 +7,15 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createReceptionControl } from "@/lib/services/haccp/haccp-livraisons";
 import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { createCleaningPreset } from "@/lib/services/haccp/haccp-nettoyage-plan";
-import { haccpPms, haccpPmsPdf, savePmsSettings, validatePms } from "@/lib/services/haccp/haccp-pms";
+import {
+  haccpPms,
+  haccpPmsPdf,
+  savePmsCcpAnswers,
+  savePmsFamilies,
+  savePmsSettings,
+  validatePms,
+} from "@/lib/services/haccp/haccp-pms";
+import { PRODUCTION_FAMILIES, answerKey } from "@/lib/haccp/ccp";
 import { createHaccpShare, publicHaccpSharePms } from "@/lib/services/haccp/haccp-inspector-share";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -198,5 +206,76 @@ describe("plan sanitaire avec l'offre HACCP seule (C01-179)", () => {
     const sec = p.sections.find((s) => s.id === "approvisionnement")!;
     expect(sec.status).not.toBe("manquant");
     expect(JSON.stringify(sec.blocks).match(/primeur du plan/gi)).toHaveLength(1);
+  });
+});
+
+describe("deux personnes sur le plan (tour 48)", () => {
+  let e3: string;
+  beforeAll(async () => {
+    const co = await createCompany(A.ctx, { legalName: "Plan Trois SAS" });
+    e3 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot du Plan" })).id;
+  });
+
+  it("C01-289 : un plan changé depuis l'affichage n'est pas validé sans avoir été relu", async () => {
+    pmsState.complete = true;
+    try {
+      const vu = (await haccpPms(A.ctx, e3)).fingerprint;
+      await saveEquipment(A.ctx, null, {
+        establishmentId: e3,
+        name: "Frigo ajouté",
+        kind: "refrigerateur",
+        tempMax: "4",
+      });
+      await expect(validatePms(A.ctx, e3, "Gérante Test", { vu })).rejects.toThrow(/a changé depuis l'ouverture/);
+      expect((await haccpPms(A.ctx, e3)).validation).toBeNull();
+      // Relu : la validation passe, même si elle pose aussi le responsable (qui change l'empreinte).
+      const relu = (await haccpPms(A.ctx, e3)).fingerprint;
+      expect((await validatePms(A.ctx, e3, "Gérante Test", { vu: relu })).version).toBe(1);
+      expect((await haccpPms(A.ctx, e3)).validation?.upToDate).toBe(true);
+    } finally {
+      pmsState.complete = false;
+    }
+  });
+
+  it("C01-290 : familles, chacun ne change que les cases qu'il a touchées", async () => {
+    const [a, b, c] = PRODUCTION_FAMILIES.map((f) => f.code) as [string, string, string];
+    const familles = async () => (await haccpPms(A.ctx, e3)).method.families;
+    await savePmsFamilies(A.ctx, { establishmentId: e3, families: [a] });
+    // Les deux pages montrent [a] : la première ajoute b, la seconde ajoute c.
+    await savePmsFamilies(A.ctx, { establishmentId: e3, families: [a, b] }, undefined, [b]);
+    await savePmsFamilies(A.ctx, { establishmentId: e3, families: [a, c] }, undefined, [c]);
+    expect([...(await familles())].sort()).toEqual([a, b, c].sort());
+    await savePmsFamilies(A.ctx, { establishmentId: e3, families: [b, c] }, undefined, [a]);
+    expect([...(await familles())].sort()).toEqual([b, c].sort());
+  });
+
+  it("C01-290 : arbre de décision, la réponse d'un collègue sur une autre case reste", async () => {
+    const f = PRODUCTION_FAMILIES[0]!;
+    const step = f.steps[0]!.step;
+    const rep = (q: boolean[]) =>
+      Object.fromEntries(
+        f.steps.map((s) => [answerKey(f.code, s.step), s.step === step ? q : [true, false, false, false]]),
+      );
+    const enregistrer = (q: boolean[], touchee?: number) =>
+      savePmsCcpAnswers(
+        A.ctx,
+        { establishmentId: e3, family: f.code, answers: rep(q) },
+        undefined,
+        touchee === undefined
+          ? undefined
+          : new Set(
+              f.steps
+                .flatMap((s) => [0, 1, 2, 3].map((i) => `${s.step}.${i}`))
+                .filter((k) => k !== `${step}.${touchee}`),
+            ),
+      );
+    await enregistrer([true, false, false, false]);
+    await enregistrer([true, true, false, false], 1);
+    await enregistrer([true, false, true, false], 2);
+    const [row] = await db
+      .select({ a: schema.haccpPmsProfiles.ccpAnswers })
+      .from(schema.haccpPmsProfiles)
+      .where(eq(schema.haccpPmsProfiles.establishmentId, e3));
+    expect(row!.a![answerKey(f.code, step)]).toEqual([true, true, true, false]);
   });
 });
