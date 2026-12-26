@@ -121,7 +121,7 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 
 **25/12/2026 (v0.2505)** : Marketing, tour 34 : analyse des clients, page Facebook, Xiaohongshu, avis et WhatsApp plus lisibles.
 
-- v0.7910.0 (26/12/2026) : audit 360°, chantier 06 Sécurité, tour 62. Une visite de plusieurs contrôles ou une formation de groupe se note en une fois (C06-185, C06-186).
+- v0.2518.0 (26/12/2026) : audit 360°, chantier 06 Sécurité, tour 62. Une visite de plusieurs contrôles ou une formation de groupe se note en une fois (C06-185, C06-186).
 - v0.2463.0 (26/12/2026) : audit 360°, chantier 06 Sécurité, tour 60. Le nom de la personne qui s'occupe de chaque panne (C06-182, C06-183).
 - v0.2417.0 (26/12/2026) : audit 360°, chantier 06 Sécurité, tour 59. Du contrôle noté au dépôt de son rapport, en un geste (C06-180, C06-181).
 - v0.2380.0 (26/12/2026) : audit 360°, chantier 06 Sécurité, tour 58. Le registre, le dossier de contrôle et l'accueil disent la même chose (C06-178, C06-179).
