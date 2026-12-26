@@ -103,11 +103,11 @@ export default async function RhAdvancesPage({
               <thead>
                 <tr>
                   {/* Largeurs posées : au-delà de 40 lignes, la suite arrive après et élargissait les colonnes (C10-073). */}
-                  <th className="w-[26%]">Salarié</th>
+                  <th className="w-1/4">Salarié</th>
                   <th>Mois</th>
                   <th className="!text-right">Montant</th>
                   <th className="whitespace-nowrap">Demandé le</th>
-                  <th className="w-[28%]">Statut</th>
+                  <th className="w-1/4">Statut</th>
                   <th />
                 </tr>
               </thead>

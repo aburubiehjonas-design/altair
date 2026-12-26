@@ -1,6 +1,5 @@
 "use client";
 import { usePathname, useSearchParams } from "next/navigation";
-import "./menu-rail.css";
 
 /**
  * Semaine du planning sur tablette couchée : le menu est en icônes dès le premier affichage (C10-072). Avant, la règle

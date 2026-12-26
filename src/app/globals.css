@@ -426,6 +426,13 @@ button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
   /* Animé seulement quand on replie ou déplie le menu soi-même, jamais à l'ouverture d'une page (C10-072). */
   :root[data-nav-anime] .app-grid { transition: grid-template-columns 220ms var(--ease-out-soft); }
 }
+/* Planning sur tablette paysage (v0.431, audit R-07) : le menu passe en rail d'icônes pour que les 7 jours tiennent sans glisser. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  :root:has([data-planning-week]) { --nav-w: 72px; }
+  :root:has([data-planning-week]) .nav-label, :root:has([data-planning-week]) .nav-group-title, :root:has([data-planning-week]) .nav-extra { display: none; }
+  :root:has([data-planning-week]) .page-subnav { display: block; }
+  :root:has([data-planning-week]) .nav-item { justify-content: center; padding-left: 0; padding-right: 0; }
+}
 /* Aide de la page (audit 360°, chantier 17) : à l'ordinateur, la page laisse la place au volet. Le bouton dont parle le guide
    n'est donc jamais caché derrière lui. */
 @media (min-width: 1280px) {

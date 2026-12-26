@@ -1,7 +1,0 @@
-/* Planning sur tablette paysage (v0.431, audit R-07) : le menu passe en rail d'icônes pour que les 7 jours tiennent sans glisser. */
-@media (min-width: 1024px) and (max-width: 1279px) {
-  :root:has([data-planning-week]) { --nav-w: 72px; }
-  :root:has([data-planning-week]) .nav-label, :root:has([data-planning-week]) .nav-group-title, :root:has([data-planning-week]) .nav-extra { display: none; }
-  :root:has([data-planning-week]) .page-subnav { display: block; }
-  :root:has([data-planning-week]) .nav-item { justify-content: center; padding-left: 0; padding-right: 0; }
-}
