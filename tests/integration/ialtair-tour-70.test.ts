@@ -151,6 +151,7 @@ describe("des réponses utiles", () => {
   });
   it("le pire dimanche, puis le meilleur", async () => {
     expect((await dire("Quel a été mon pire dimanche", "et mon meilleur ?")).titre).toBe("Meilleurs dimanches");
+    expect((await dire("Mon meilleur samedi soir de l'année", "et le pire ?")).titre).toContain("soir");
   });
   it("« à la même date le mois dernier » compare la même durée", async () => {
     const texte = plat((await dire("CA depuis le début du mois", "et à la même date le mois dernier ?")).texte);

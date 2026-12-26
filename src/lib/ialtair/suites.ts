@@ -138,7 +138,9 @@ const SUITES: readonly Suite[] = [
     ecrite: true,
     question: (a, m) => {
       const jour = new RegExp(`(?<= |^)(?:${JOURS.join("|")})(?= |$)`).exec(`${a.derniere ?? ""} ${a.question}`)?.[0];
-      return `mon ${m[1]!.replace(/e$/, (e) => (m[1] === "pire" ? e : ""))} ${jour} ${a.quand}`.trim();
+      // « Mon meilleur samedi soir » : encore le soir.
+      const service = /(?<= |^)(?:midi|soir)(?= |$)/.exec(`${a.derniere ?? ""} ${a.question}`)?.[0];
+      return `mon ${m[1]!.replace(/e$/, (e) => (m[1] === "pire" ? e : ""))} ${jour}${service ? ` ${service}` : ""} ${a.quand}`.trim();
     },
   },
   // « CA depuis le début du mois », puis « et à la même date le mois dernier ? » : la même durée des deux côtés.
