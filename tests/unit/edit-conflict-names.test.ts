@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -50,7 +51,14 @@ describe("fiche modifiée par une autre personne : noms du journal", () => {
     );
   const ecrans = files("src")
     .filter((f) => f.endsWith(".tsx"))
-    .map((f) => ({ f, s: readFileSync(f, "utf8") }));
+    .map((f) => {
+      const s = readFileSync(f, "utf8");
+      // Un formulaire rangé en morceaux : son état, avec l'action, est dans « ./<nom>-etat.ts ».
+      const etats = [...s.matchAll(/from "\.\/([\w-]+-etat)"/g)].map(([, n]) =>
+        readFileSync(join(dirname(f), `${n}.ts`), "utf8"),
+      );
+      return { f, s: [s, ...etats].join("\n") };
+    });
   it.each(gardees)("%s : son formulaire envoie le temps écoulé", (action) => {
     const formulaires = ecrans.filter(({ s }) => new RegExp(`\\b${action}\\b`).test(s));
     expect(formulaires.length).toBeGreaterThan(0);

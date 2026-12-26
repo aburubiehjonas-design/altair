@@ -12,17 +12,24 @@ import {
   closedWhen,
   closuresToAnnounce,
   isGenericSearch,
+  isPeriod,
+  isoWeekday,
   isShowableReview,
+  momentOnRestDay,
   seasonalMoments,
   type EstablishmentInfo,
   type PostFacts,
 } from "@/lib/google-posts/rules";
 import { houseDrinks, mentionsAlcohol } from "@/lib/marketing/alcohol";
+import { shownHours } from "@/lib/seo/consistency";
 import { focusKeyword } from "@/lib/seo/keyword-plan";
+import { openingHours } from "@/lib/seo/rules";
 import { establishmentConnection, type GoogleEstConfig } from "@/lib/services/marketing/google-connection";
+import { googleListingInfo } from "@/lib/services/marketing/seo";
 import { menuEngineering } from "@/lib/services/purchasing/menu-engineering";
 import { addDaysIso, parisDay } from "@/lib/social/rules";
-import { formatPrice, parseContent } from "@/lib/studio/rules";
+import { formatPrice } from "@/lib/studio/rules";
+import { parseContent } from "@/lib/studio/content-schema";
 
 const V = schema.studioVisuals;
 
@@ -74,11 +81,14 @@ export async function estInfo(
   };
 }
 
-/** Jours de fermeture connus entre deux dates : calendrier des réservations et fermetures notées dans HACCP. */
+/**
+ * Jours de fermeture connus entre deux dates : calendrier des réservations, fermetures notées dans HACCP et jours marqués
+ * fermés sur la fiche Google reliée (C04-230). Un jour rouvert (« On est ouvert » dans HACCP) n'est plus une fermeture HACCP.
+ */
 export async function closedDays(organizationId: string, establishmentId: string, from: string, to: string, dbx: DB) {
   const X = schema.reservationExceptions,
     H = schema.haccpDaySettings;
-  const [exceptions, [haccp]] = await Promise.all([
+  const [exceptions, [haccp], google] = await Promise.all([
     dbx
       .select({ day: X.day })
       .from(X)
@@ -93,14 +103,35 @@ export async function closedDays(organizationId: string, establishmentId: string
         ),
       ),
     dbx
-      .select({ closures: H.closures })
+      .select({ closures: H.closures, openDays: H.openDays, openOn: H.openOn })
       .from(H)
       .where(and(eq(H.organizationId, organizationId), eq(H.establishmentId, establishmentId))),
+    googleListingInfo(organizationId, establishmentId, dbx),
   ]);
+  const reopened = new Set([...(haccp?.openDays ?? []), haccp?.openOn]);
   const days = new Set(exceptions.map((x) => String(x.day)));
   for (const c of Array.isArray(haccp?.closures) ? haccp.closures : [])
-    for (let d = c.from < from ? from : c.from; d <= c.to && d <= to; d = addDaysIso(d, 1)) days.add(d);
+    for (let d = c.from < from ? from : c.from; d <= c.to && d <= to; d = addDaysIso(d, 1))
+      if (!reopened.has(d)) days.add(d);
+  for (const s of google?.specialDays ?? []) if (s.closed && s.date >= from && s.date <= to) days.add(s.date);
   return [...days].sort();
+}
+
+/**
+ * Jours ouverts d'habitude (1 = lundi), d'après les horaires montrés aux clients : fiche Google reliée, sinon services de
+ * réservation. null = horaires inconnus, rien n'en est déduit.
+ */
+export async function usualOpening(organizationId: string, establishmentId: string, dbx: DB) {
+  const RS = schema.reservationServices;
+  const [info, services] = await Promise.all([
+    googleListingInfo(organizationId, establishmentId, dbx),
+    dbx
+      .select()
+      .from(RS)
+      .where(and(eq(RS.organizationId, organizationId), eq(RS.establishmentId, establishmentId), eq(RS.active, true))),
+  ]);
+  const days = [...new Set(shownHours(info?.week, openingHours(services)).map((h) => h.day))].sort();
+  return { openWeekdays: days.length ? days : null, specialDays: info?.specialDays ?? [] };
 }
 
 /** Fermetures du calendrier autour d'un jour. Lecture large (60 jours de chaque côté) pour retrouver des congés en entier. */
@@ -180,7 +211,9 @@ export async function noLongerTrue(
   const closed = await closedDays(p.organizationId, p.establishmentId, p.day, addDaysIso(p.day, 60), dbx);
   if (closed.includes(p.day)) return "Le restaurant est fermé ce jour-là : relisez avant de publier.";
   const moment = p.source === "saison" ? seasonalMoments(p.day).find((m) => m.code === p.sourceKey) : undefined;
-  return moment && closed.includes(moment.day)
+  return moment &&
+    ((closed.includes(moment.day) && !isPeriod(moment.code)) ||
+      momentOnRestDay(moment, await usualOpening(p.organizationId, p.establishmentId, dbx)))
     ? `Le restaurant est fermé pour ${moment.label} : relisez avant de publier.`
     : null;
 }
@@ -211,6 +244,7 @@ export async function gatherCommonFacts(
   const today = parisDay(now);
   const closed = await closedDays(org, est, slotDay, addDaysIso(slotDay, 60), dbx);
   const open = !closed.includes(slotDay);
+  const usual = await usualOpening(org, est, dbx);
   if (st.srcMenu || st.srcEvents) {
     const visuals = await dbx
       .select({ id: V.id, template: V.template, content: V.content, updatedAt: V.updatedAt })
@@ -233,6 +267,7 @@ export async function gatherCommonFacts(
           c.template === "menu_du_jour" &&
           st.srcMenu &&
           open &&
+          (!usual.openWeekdays || usual.openWeekdays.includes(isoWeekday(slotDay))) &&
           (slotDay === vday || slotDay === addDaysIso(vday, 1)) &&
           now.getTime() - v.updatedAt.getTime() <= 2 * 86_400_000
         ) {
@@ -290,10 +325,12 @@ export async function gatherCommonFacts(
       /* ventes ou fiches indisponibles : source ignorée */
     }
   }
-  // « Vous accueille pour l'occasion » : jamais pour une fête où le restaurant est fermé.
+  // « Vous accueille pour l'occasion » : jamais pour une fête où le restaurant est fermé. Une période (fêtes de fin d'année)
+  // reste annoncée : fermer le 24 décembre privait le restaurant de toute publication de fin d'année (C04-231).
   if (st.srcSeasonal && open)
     for (const m of seasonalMoments(slotDay))
-      if (!closed.includes(m.day)) out.push({ source: "saison", key: m.code, moment: m });
+      if ((isPeriod(m.code) || !closed.includes(m.day)) && !momentOnRestDay(m, usual))
+        out.push({ source: "saison", key: m.code, moment: m });
   if (st.srcReviews) {
     const RV = schema.reviews;
     const rows = await dbx

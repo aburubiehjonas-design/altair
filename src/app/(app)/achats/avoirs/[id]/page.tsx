@@ -1,3 +1,4 @@
+import { MailLink } from "@/components/purchasing/mail-link";
 import { AskForm } from "@/components/ui/ask-form";
 import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { PHONE_ROWS } from "@/components/ui/phone-cards";
@@ -70,9 +71,7 @@ export default async function CreditRequestPage({
   const mail = creditRequestEmailText(data, s.org.name);
   const priceGaps = lines.some(({ line: l }) => l.expectedUnitPriceHt && l.deliveredUnitPriceHt);
   const sendable = !!(supplier.email || supplier.orderEmail);
-  const mailto = supplier.email
-    ? `mailto:${supplier.email}?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body)}`
-    : null;
+  const mailto = supplier.email ? { to: [supplier.email], ...mail } : null;
   return (
     <>
       <PageHeader
@@ -85,11 +84,7 @@ export default async function CreditRequestPage({
             <Link href={`/achats/avoirs/${id}/imprimer`} className={buttonClass("secondary", "sm")}>
               Document imprimable
             </Link>
-            {mailto && open && (
-              <a href={mailto} className={buttonClass("secondary", "sm")}>
-                <Mail className="h-4 w-4" /> E-mail au fournisseur
-              </a>
-            )}
+            {mailto && open && <MailLink mail={mailto} label="E-mail au fournisseur" />}
             <Link href="/achats/avoirs" className="text-sm text-muted hover:text-fg max-sm:hidden">
               ← Demandes d&apos;avoir
             </Link>
@@ -118,7 +113,9 @@ export default async function CreditRequestPage({
             tone="warning"
             title={`Écart à la livraison : demande ${r.number} créée automatiquement (${Money.of(r.totalHt).toFixed().replace(".", ",")} € HT).`}
           >
-            Vérifiez les lignes puis envoyez-la au fournisseur d&apos;un clic.
+            {sendable
+              ? "Vérifiez les lignes puis envoyez-la au fournisseur d'un clic."
+              : "Vérifiez les lignes. Ce fournisseur n'a pas d'e-mail dans sa fiche : transmettez-la-lui vous-même, puis marquez-la comme envoyée."}
           </Alert>
         </div>
       )}

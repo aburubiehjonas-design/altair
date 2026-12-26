@@ -345,6 +345,8 @@ describe("registres d'hygiène", () => {
       "le frigo a eu un problème",
     ])
       expect(plat((await un(q)).texte)).toMatch(/hors limites\. Le dernier : Frigo bar, 7,5 °C/);
+    // Un problème annoncé : mesurer maintenant, puis les relevés d'avant (CA15-89).
+    expect((await un("le frigo a eu un problème")).texte).toMatch(/^Mesurez d'abord la température maintenant/);
     expect((await un("température de la chambre froide")).texte).toMatch(
       /^Chambre froide positive : 2,0 °C, relevé le mercredi 23\/12\/2026 à 09:05\. C'est dans les limites\.$/,
     );

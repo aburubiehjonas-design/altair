@@ -680,6 +680,10 @@ const askedPieces = (raw: readonly string[]) => {
 export const cleanPieces = (raw: readonly string[]): string[] => askedPieces(raw).slice(0, MAX_PIECES);
 /** Pièces cochées au-delà du maximum : la page le dit, sinon le contrôleur recevrait un dossier incomplet sans que rien ne le signale. */
 export const extraPieces = (raw: readonly string[]): number => Math.max(0, askedPieces(raw).length - MAX_PIECES);
+/** Pièces montrées pour un contrôle : les siennes par défaut, jamais quand le choix vient d'être envoyé vide (C05-111). */
+export const shownPieces = (own: readonly string[], custom: readonly string[], submitted: boolean): string[] => [
+  ...(custom.length || submitted ? custom : own),
+];
 
 export const ACTIVITY_KINDS = [
   { code: "brasserie", label: "Brasserie" },

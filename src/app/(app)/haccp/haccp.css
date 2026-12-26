@@ -165,7 +165,7 @@
     float: left;
     width: 7.5rem;
     margin-left: -8.25rem;
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     line-height: 1.25rem;
     color: var(--color-muted);
   }
@@ -242,9 +242,10 @@
 @media screen and (max-width: 639.98px) {
   table[data-arbre] :is(th, td) { padding-inline: 0; font-size: 0.75rem; }
 }
-/* C01-271 : même chose sur un ordinateur portable pour un registre placé à côté d'un formulaire (« Conformité » sortait du cadre). */
+/* C01-271 : même chose sur un ordinateur portable pour un registre placé à côté d'un formulaire (« Conformité » sortait du cadre).
+   C01-278 : `--text-xs` et non une taille en rem, que le zoom de l'ordinateur ramène sous 12 px (11,4 px affichés). */
 @media screen and (min-width: 1280px) and (max-width: 1535.98px) {
-  table[data-serre] :is(th, td) { min-width: 0; padding-inline: 0.375rem; font-size: 0.8125rem; }
+  table[data-serre] :is(th, td) { min-width: 0; padding-inline: 0.375rem; font-size: var(--text-xs); }
   table[data-serre] td.whitespace-nowrap { white-space: normal; }
 }
 /* Appli HACCP, tour 53 : registre imprimé depuis le navigateur. Le tableau débordait et la feuille perdait ses dernières

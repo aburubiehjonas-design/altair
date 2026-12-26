@@ -102,7 +102,11 @@ export default async function PresencePage({
         <CardTitle hint={p.issues.length ? "les plus importantes d'abord" : undefined}>
           Recommandations et alertes
         </CardTitle>
-        {p.issues.length === 0 ? (
+        {p.issues.length === 0 && !p.platforms.some((pl) => pl.linked) ? (
+          <p className="text-sm text-muted">
+            Rien à comparer pour l&apos;instant : reliez Google ou Facebook, ou cochez vos sites.
+          </p>
+        ) : p.issues.length === 0 ? (
           <p className="text-sm text-success">
             Rien à corriger. Pensez à revérifier vos sites après chaque changement d&apos;horaires ou de téléphone.
           </p>

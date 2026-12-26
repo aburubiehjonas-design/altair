@@ -295,6 +295,17 @@ describe("Commander au catalogue", () => {
     // Historique long : la page ne charge que les plus récentes (limit), dans le même ordre.
     const first = await listOrders(A.ctx, [est], { byDate: true, limit: 1 });
     expect(first.map((o) => o.order.id)).toEqual([hist[0]!.order.id]);
+    // Recherche (C03-256) : même résultat qu'en filtrant tout l'historique, limitée elle aussi, sans rien d'un autre fournisseur.
+    const name = hist[0]!.supplierName;
+    const same = hist.filter((o) => o.supplierName === name).map((o) => o.order.id);
+    const hits = await listOrders(A.ctx, [est], { byDate: true, q: name.toUpperCase() });
+    expect(hits.map((o) => o.order.id)).toEqual(expect.arrayContaining(same));
+    expect(await listOrders(A.ctx, [est], { byDate: true, q: name, limit: 1 })).toHaveLength(1);
+    const numbered = hist.find((o) => o.order.number)!;
+    expect(
+      (await listOrders(A.ctx, [est], { byDate: true, q: numbered.order.number! })).map((o) => o.order.id),
+    ).toContain(numbered.order.id);
+    expect(await listOrders(A.ctx, [est], { byDate: true, q: "zzz introuvable" })).toEqual([]);
   });
 
   it("réceptions : une commande en retard de plus de 60 jours quitte la page et est comptée", async () => {

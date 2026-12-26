@@ -6,9 +6,9 @@ import {
   searchWorkPermitTypes,
   WORK_PERMIT_TYPES,
   workPermitPending,
-  workPermitsSchema,
   type WorkPermit,
 } from "@/lib/team/work-permits";
+import { workPermitsSchema } from "@/lib/team/work-permits-schema";
 import { watchItems, type WatchEmployee } from "@/lib/team/rh";
 import { maskPersonalData } from "@/lib/services/core/audit";
 

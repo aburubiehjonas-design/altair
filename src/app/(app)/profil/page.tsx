@@ -30,6 +30,7 @@ import { nomsComptesARelier } from "@/lib/modules/comptes-a-relier";
 import { Avatar, photoUrl } from "@/components/shell/avatar";
 import { InstallCard } from "@/components/shell/install-hint";
 import { AccountSubNav } from "@/components/shell/account-sub-nav";
+import { dateCompte, derniereConnexion, motDePasseModifie } from "./dates-compte";
 import { DisableMfa, EnrollMfa, LoginForm, PasswordForm, RegenerateCodes } from "./forms";
 import { mfaAvailableFor } from "@/lib/auth/permissions";
 import { accountOverview } from "@/lib/services/account/my-account";
@@ -38,11 +39,6 @@ import { storeAppAllows, storeAppDesktopOnly, storeAppFromUserAgent } from "@/li
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Mon compte" };
-
-const fmt = (d: Date | null) =>
-  d
-    ? new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Paris" }).format(d)
-    : "Jamais";
 
 export default async function ProfilePage({
   searchParams,
@@ -179,7 +175,7 @@ export default async function ProfilePage({
           </div>
         </section>
 
-        <SettingsGroup title="Connexion" hint={`Dernière connexion : ${fmt(st.lastLoginAt)}`} data-login-group>
+        <SettingsGroup title="Connexion" hint={derniereConnexion(st.lastLoginAt)} data-login-group>
           <SettingsDisclosure
             icon={AtSign}
             label="E-mail et nom d'utilisateur"
@@ -195,9 +191,7 @@ export default async function ProfilePage({
           <SettingsDisclosure
             icon={KeyRound}
             label="Mot de passe"
-            hint={
-              st.passwordChangedAt ? `Modifié le ${fmt(st.passwordChangedAt)}` : "Jamais modifié depuis la création"
-            }
+            hint={motDePasseModifie(st.passwordChangedAt)}
             data-password-card
           >
             <OwnerForm assistance={assisted}>
@@ -210,7 +204,7 @@ export default async function ProfilePage({
               label="Double authentification"
               hint={
                 st.totpEnabledAt
-                  ? `Active depuis le ${fmt(st.totpEnabledAt)}`
+                  ? `Active depuis le ${dateCompte(st.totpEnabledAt)}`
                   : adminMfa
                     ? "Obligatoire pour le compte administrateur"
                     : "Inactive"

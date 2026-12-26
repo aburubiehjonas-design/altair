@@ -80,6 +80,20 @@ import { listThermometers } from "@/lib/services/haccp/haccp-thermometers";
 export const MAX_ESTABLISHMENTS = 24;
 const MODULE_ORDER: readonly TodoModule[] = ["haccp", "rh", "achats", "finance", "administratif", "marketing"];
 
+/** Comptes qui se relient sur leur propre page ; les autres s'ouvrent dans leur ligne de Réglages › Connexions. */
+const CONNECTION_PAGE: Record<string, string> = {
+  gmail: "/equipe/emails",
+  pennylane: "/banque/pennylane",
+  cashpad: "/ventes/caisse",
+  meta_ads: ADS_BACK,
+};
+/** Le lien ouvre le restaurant touché quand la page n'en montre qu'un à la fois. */
+export function connectionHref(key: string, establishmentId: string | null): string {
+  const own = CONNECTION_PAGE[key];
+  const e = establishmentId && (own || key === "meta") ? `?e=${establishmentId}` : "";
+  return own ? `${own}${e}` : `/administration/connexions${e}#cx-${key}`;
+}
+
 export interface HomeTodo {
   tasks: TodoTask[];
   byModule: Record<TodoModule, number>;
@@ -417,8 +431,7 @@ export async function homeTodo(
           date: null,
           amount: null,
           minutes: 5,
-          // La publicité se relie sur sa propre page.
-          href: c.key === "meta_ads" ? ADS_BACK : `/administration/connexions#cx-${c.key}`,
+          href: connectionHref(c.key, c.establishmentId),
           action: "Relier",
         })),
       ),

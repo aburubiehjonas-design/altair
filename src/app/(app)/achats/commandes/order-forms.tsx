@@ -795,7 +795,7 @@ export function ReceptionForm({
           l.id,
           {
             q: fmtQ(pq != null ? (l.size ? new D(pq).div(l.size).toString() : pq) : l.quantity),
-            p: fmtQ(pp != null ? (l.size ? new D(pp).times(l.size).toString() : pp) : l.unitPriceHt),
+            p: frPrice(pp != null ? (l.size ? new D(pp).times(l.size).toString() : pp) : l.unitPriceHt),
           },
         ];
       }),
@@ -1414,6 +1414,7 @@ export function ReorderForm({ id, defaultDate, today }: { id: string; defaultDat
           type="date"
           required
           min={today}
+          className="sm:max-w-56"
           value={date}
           onChange={(e) => setDate(e.target.value)}
         />

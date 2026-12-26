@@ -91,17 +91,17 @@ import {
   renderPdfPageAction,
   checkTextEditAction,
   previewTextEditsAction,
-  putPdfChunkAction,
   cancelPdfJobAction,
   runPdfToolAction,
   saveToFilesAction,
-  startPdfUploadAction,
 } from "./actions";
-import { PdfEditor, editLabel } from "./editor";
+import { PdfEditor } from "./editor";
+import { editLabel } from "./editor-commun";
 import { packImages, type EditorImage } from "./editor-items";
 import { useHistory } from "./history";
 import { useLeaving, type AtRisk } from "./leaving";
 import { chosenPages, togglePage } from "./page-choice";
+import { STOPPED, sendFile } from "./sending";
 import { wrongFile } from "./wrong-file";
 import { PdfReader } from "./reader";
 import type { Edit } from "@/lib/pdf-engine/annotate";
@@ -261,6 +261,21 @@ export function Studio(props: {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [leave]);
+
+  // Un PDF lâché à côté du cadre était ouvert par le navigateur à la place d'ALTAIR.
+  useEffect(() => {
+    const keep = (e: globalThis.DragEvent) => {
+      if (!e.dataTransfer?.types.includes("Files") || e.defaultPrevented) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "none";
+    };
+    window.addEventListener("dragover", keep);
+    window.addEventListener("drop", keep);
+    return () => {
+      window.removeEventListener("dragover", keep);
+      window.removeEventListener("drop", keep);
+    };
+  }, []);
 
   const toggleFav = (id: string) => {
     const next = favs.includes(id) ? favs.filter((f) => f !== id) : [id, ...favs].slice(0, 12);
@@ -666,7 +681,14 @@ function ToolPanel({
     };
   }, [riskRef, files.length, lost]);
 
+  /** Tout ce qui décide du résultat : s'il change après coup, le fichier proposé n'est plus le bon. */
+  const asked = JSON.stringify([files.map((f) => f.id), opts, tool.pageOrder ? order : null, edits]);
+  const [made, setMade] = useState<string | null>(null);
+  const outdated = !!result && made !== null && made !== asked;
+
   const addFiles = async (list: FileList | File[]) => {
+    // Ajouté pendant un envoi, un fichier disparaissait de la liste.
+    if (busy) return;
     const arr: File[] = [];
     for (const f of [...list]) arr.push(tool.accepts === "pdf" ? f : await readablePhoto(f));
     const room = tool.maxFiles - files.length;
@@ -700,6 +722,7 @@ function ToolPanel({
     if (e.dataTransfer.files.length) void addFiles(e.dataTransfer.files);
   };
 
+  const stop = useRef(false);
   /** Envoie chaque fichier en morceaux (une seule fois : il est gardé pour relancer). Progression réelle. */
   const upload = useCallback(
     async (again = false): Promise<string[] | null> => {
@@ -708,19 +731,27 @@ function ToolPanel({
       const total = todo.reduce((s, f) => s + f.file.size, 0) || 1;
       let sent = 0;
       const next = [...files];
+      stop.current = false;
+      const failed = (message: string) => {
+        // Les fichiers déjà arrivés ne sont pas renvoyés au prochain essai.
+        setFiles(next);
+        setError(message);
+        return null;
+      };
       for (const [n, p] of next.entries()) {
         if (p.uploadId && !again) {
           ids.push(p.uploadId);
           continue;
         }
-        const got = await sendFile(p.file, (bytes) => {
-          sent += bytes;
-          setStep(`Envoi ${Math.round((sent / total) * 100)} %`);
-        });
-        if ("error" in got) {
-          setError(`${p.file.name} : ${got.error}`);
-          return null;
-        }
+        const got = await sendFile(
+          p.file,
+          (bytes) => {
+            sent += bytes;
+            setStep(`Envoi ${Math.round((sent / total) * 100)} %`);
+          },
+          { stopped: () => stop.current, onWait: () => setStep("Envoi : réseau coupé, nouvel essai…") },
+        ).catch(() => ({ error: stop.current ? STOPPED : UPLOAD_CUT }));
+        if ("error" in got) return failed(got.error === STOPPED ? STOPPED : `${p.file.name} : ${got.error}`);
         next[n] = { ...p, uploadId: got.uploadId };
         ids.push(got.uploadId);
       }
@@ -890,6 +921,7 @@ function ToolPanel({
       }
       const done = (result: PdfToolResult) => {
         setResult(result);
+        setMade(asked);
         if (result.files.length) setSaved({ edits, order });
       };
       if ("result" in r) return done(r.result);
@@ -1021,8 +1053,8 @@ function ToolPanel({
                         <button
                           type="button"
                           onClick={() => move(i, -1)}
-                          disabled={i === 0}
-                          aria-label="Monter"
+                          disabled={busy || i === 0}
+                          aria-label={`Monter ${p.file.name}`}
                           className="grid h-11 w-11 place-items-center rounded-btn hover:bg-surface-2 disabled:opacity-30 lg:h-8 lg:w-8"
                         >
                           <ArrowUp className="h-4 w-4" aria-hidden />
@@ -1030,8 +1062,8 @@ function ToolPanel({
                         <button
                           type="button"
                           onClick={() => move(i, 1)}
-                          disabled={i === files.length - 1}
-                          aria-label="Descendre"
+                          disabled={busy || i === files.length - 1}
+                          aria-label={`Descendre ${p.file.name}`}
                           className="grid h-11 w-11 place-items-center rounded-btn hover:bg-surface-2 disabled:opacity-30 lg:h-8 lg:w-8"
                         >
                           <ArrowDown className="h-4 w-4" aria-hidden />
@@ -1040,6 +1072,7 @@ function ToolPanel({
                     )}
                     <button
                       type="button"
+                      disabled={busy}
                       onClick={async () => {
                         if (
                           lost &&
@@ -1053,7 +1086,7 @@ function ToolPanel({
                         startOver();
                       }}
                       aria-label={`Retirer ${p.file.name}`}
-                      className="grid h-11 w-11 place-items-center rounded-btn text-muted hover:bg-surface-2 hover:text-danger lg:h-8 lg:w-8"
+                      className="grid h-11 w-11 place-items-center rounded-btn text-muted hover:bg-surface-2 hover:text-danger disabled:opacity-30 lg:h-8 lg:w-8"
                     >
                       <X className="h-4 w-4" aria-hidden />
                     </button>
@@ -1063,7 +1096,13 @@ function ToolPanel({
             )}
 
             {files.length < tool.maxFiles && (
-              <Button type="button" variant="secondary" size="sm" onClick={() => input.current?.click()}>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={busy}
+                onClick={() => input.current?.click()}
+              >
                 <Upload className="h-4 w-4" aria-hidden /> Ajouter {tool.maxFiles > 1 ? "des fichiers" : "un fichier"}
               </Button>
             )}
@@ -1123,7 +1162,12 @@ function ToolPanel({
             )}
             {error && <Alert tone="danger" title={error} />}
             {result && (
-              <div ref={resultBox} className="scroll-mt-24">
+              <div ref={resultBox} className="scroll-mt-24 space-y-3">
+                {outdated && (
+                  <Alert tone="warning" title="Ce résultat date d'avant vos derniers changements.">
+                    Touchez « {tool.editor ? "Enregistrer le PDF" : tool.label} » pour en tenir compte.
+                  </Alert>
+                )}
                 <ResultView
                   result={result}
                   canSave={canSave}
@@ -1140,7 +1184,18 @@ function ToolPanel({
             data-pdf-options
           >
             <div className={`flex flex-col gap-4 xl:sticky xl:top-24 ${tool.reader ? "" : "xl:min-h-112"}`}>
-              <div className="flex-1 space-y-3">
+              {/* Entrée dans un champ lance l'outil, comme dans un formulaire. */}
+              <div
+                className="flex-1 space-y-3"
+                onKeyDown={(e) => {
+                  const field = e.target;
+                  if (e.key !== "Enter" || !(field instanceof HTMLInputElement) || field.type === "checkbox") return;
+                  e.preventDefault();
+                  if (busy || files.length < tool.minFiles) return;
+                  if (!order && (tool.reader || tool.editor)) void loadThumbs();
+                  else if (!tool.reader && (!tool.editor || edits.length)) void run();
+                }}
+              >
                 {tool.editor && (
                   <div data-pdf-edits>
                     <p className="mb-2 text-sm font-semibold">Ajouts ({edits.length})</p>
@@ -1215,6 +1270,20 @@ function ToolPanel({
                     Ouvrir
                   </Button>
                 )}
+                {busy && step?.startsWith("Envoi ") && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="w-full"
+                    data-pdf-stop
+                    onClick={() => {
+                      stop.current = true;
+                      setStep("Annulation");
+                    }}
+                  >
+                    Annuler l&apos;envoi
+                  </Button>
+                )}
                 {busy && jobId && (
                   <div className="space-y-2" data-pdf-job>
                     <p className="text-xs text-muted" role="status">
@@ -1255,31 +1324,12 @@ function ToolPanel({
   );
 }
 
+const UPLOAD_CUT = "envoi interrompu. Vérifiez votre connexion et réessayez.";
+
 const duration = (s: number) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`);
 
 /** Le fichier déposé n'est plus sur le serveur (effacé après une heure). */
 const expired = (r: { ok: boolean; message?: string }) => !r.ok && !!r.message?.startsWith("Envoi expiré");
-
-/** Envoie un fichier en morceaux ; `onSent` reçoit la taille de chaque morceau arrivé. */
-async function sendFile(
-  file: File,
-  onSent: (bytes: number) => void = () => {},
-): Promise<{ uploadId: string } | { error: string }> {
-  const start = await startPdfUploadAction({ size: file.size, fileName: file.name });
-  if (!start.ok) return { error: start.message };
-  for (let i = 0; i < start.chunks; i++) {
-    const part = new FormData();
-    part.set("uploadId", start.uploadId);
-    part.set("index", String(i));
-    const a = i * start.chunkBytes;
-    const b = Math.min(file.size, (i + 1) * start.chunkBytes);
-    part.set("chunk", file.slice(a, b), "part");
-    const r = await putPdfChunkAction(part);
-    if (!r.ok) return { error: r.message };
-    onSent(b - a);
-  }
-  return { uploadId: start.uploadId };
-}
 
 /** Image choisie dans l'éditeur : taille lue par le navigateur (orientation de la photo comprise). */
 async function readImage(file: File): Promise<Omit<EditorImage, "uploadId"> | null> {
@@ -1597,6 +1647,12 @@ function Checks({ checks }: { checks: QcCheck[] }) {
   return list;
 }
 
+/** L'archive qui contient tous les fichiers est proposée en premier : elle était tout en bas d'une longue liste. */
+const archiveFirst = <T extends { mime: string }>(files: T[]) => {
+  const zip = (f: T) => f.mime === "application/zip";
+  return [...files.filter(zip), ...files.filter((f) => !zip(f))];
+};
+
 function ResultView({
   result,
   canSave,
@@ -1622,11 +1678,12 @@ function ResultView({
           ))}
         </ul>
       )}
-      {result.files.map((f) => (
+      {archiveFirst(result.files).map((f) => (
         <Card key={f.index} className="p-3" data-pdf-file>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="min-w-0 flex-1 truncate text-sm font-semibold">{f.name}</span>
-            <span className="num text-xs text-muted">{frBytes(f.size)}</span>
+            {/* Téléphone : le nom a sa ligne ; à côté des boutons, il n'en restait que deux lettres. */}
+            <span className="min-w-0 break-words text-sm font-semibold max-sm:basis-full sm:flex-1">{f.name}</span>
+            <span className="num text-xs text-muted max-sm:flex-1">{frBytes(f.size)}</span>
             <a
               href={`/altair-pdf/resultat?t=${result.token}&i=${f.index}`}
               className={buttonClass("primary", "sm")}
@@ -1962,7 +2019,7 @@ function OcrView({ data }: { data: { text: string; doubtful: { text: string; con
   return (
     <Card className="p-3" data-pdf-ocr>
       <p className="mb-2 text-xs text-muted">Mots surlignés : lecture incertaine, à relire ({data.doubtful.length}).</p>
-      <pre className="max-h-96 overflow-auto whitespace-pre-wrap text-sm">
+      <pre tabIndex={0} aria-label="Texte lu" className="max-h-96 overflow-auto whitespace-pre-wrap text-sm">
         {parts.slice(0, 20000).map((p, i) =>
           doubt.has(p) ? (
             <mark key={i} className="rounded bg-warning/20 px-0.5">
@@ -2023,7 +2080,11 @@ function CompareView({
               Suivante
             </button>
           </div>
-          <ul className="max-h-96 space-y-0.5 overflow-auto font-mono text-xs">
+          <ul
+            tabIndex={0}
+            aria-label="Lignes changées"
+            className="max-h-96 space-y-0.5 overflow-auto font-mono text-xs"
+          >
             {data.diff.map((d, k) => (
               <li
                 key={k}

@@ -11,12 +11,12 @@ export const ALCOHOL_HOLD =
 /** Mots qui disent l'alcool à eux seuls. */
 const DRINK = [
   "bi[eè]res?|beers?|pintes?|ipa|stouts?|lagers?|pils(?:ner)?|houblon|vins?|wines?|champagnes?|cr[eé]mants?|proseccos?|cavas?|p[eé]t[- ]?nat",
-  "beaujolais|cidres?|poir[eé]s? (?:fermier|brut|bouch[eé])|hydromel|kirs?|sangrias?|vins? chauds?|cocktails?|ap[eé]ros?|ap[eé]ritifs?|digestifs?|dig[eé]os?|happy hours?|shots?|shooters?",
+  "beaujolais|cidres?|poir[eé]s? (?:fermier|brut|bouch[eé])|hydromel|kirs?|sangrias?|vins? chauds?|cocktails?|ap[eé]ros?|ap[eé]ritifs?|digestifs?|dig[eé]os?|happy hours?|coupettes?|shots?|shooters?",
   "mojitos?|spritz|margaritas?|pi[nñ]a coladas?|bloody[- ]mary|mimosas?|negronis?|daiquiris?|ca[iï]pirinhas?|cosmopolitan|moscow mules?|long island|cuba libre|old[- ]fashioned|irish coffees?|punchs?|ti['’ -]?punch|planteurs?|martinis?|bellinis?",
-  "gin(?: tonic)?|vodkas?|whisk(?:y|ys|ies|ey)|bourbon|rhums?|tequilas?|mezcals?|piscos?|cacha[cç]a|cognacs?|armagnacs?|calvados|eaux?[- ]de[- ]vie|grappa|schnaps|absinthe|g[eé]n[eé]pi|liqueurs?|limoncellos?|amaretto|sambuca|ouzo|raki|vermouths?|portos?|x[eé]r[eè]s|sherry|mad[eè]re|sak[eé]s?|soju|baijiu",
+  "gin(?: tonic)?|vodkas?|whisk(?:y|ys|ies|ey)|bourbon|rhums?|tequilas?|mezcals?|piscos?|cacha[cç]a|cognacs?|armagnacs?|calvados|eaux?[- ]de[- ]vie|grappa|schnaps|absinthe|g[eé]n[eé]pi|liqueurs?|limoncellos?|amaretto|sambuca|ouzo|raki|vermouths?|x[eé]r[eè]s|sherry|mad[eè]re|sak[eé]s?|soju|baijiu",
   "pastis|ricard|aperol|campari|get[- ]?(?:27|31)|j[aä]germeister|baileys|chartreuse|cointreau|grand[- ]marnier|suze|picon|lillet",
   "guinness|leffe|heineken|kronenbourg|1664|grimbergen|affligem|chouffe|desperados|pelforth|stella artois|hoegaarden|duvel|tsingtao|asahi|kirin|peroni|carlsberg",
-  "m[eé]docs?|pomerol|sauternes|monbazillac|gigondas|vacqueyras|crozes[- ]hermitage|condrieu|muscadets?|pouilly[- ]fum[eé]|pouilly[- ]fuiss[eé]|meursault|pommard|gevrey[- ]chambertin|mercurey|morgon|brouilly|juli[eé]nas|chiroubles|moulin[- ][aà][- ]vent",
+  "m[eé]docs?|pomerol|sauternes|monbazillac|gigondas|vacqueyras|crozes[- ]hermitage|condrieu|muscadets?|pouilly[- ]fum[eé]|pouilly[- ]fuiss[eé]|meursault|pommard|gevrey[- ]chambertin|mercurey|morgon|brouilly|juli[eé]nas|chiroubles|moulin[- ][aà][- ]vent|c[oô]te[- ]r[oô]tie|nuits[- ]saint[- ]georges|vosne[- ]roman[eé]e|(?:\\p{L}+[- ])?montrachet|pessac[- ]l[eé]ognan|saint[- ]v[eé]ran|pic[- ]saint[- ]loup|menetou[- ]salon|brunello|amarone|valpolicella",
   "c[oô]tes?[- ](?:du|de|des)[- ](?:rh[oô]ne|provence|gascogne|bourg|blaye|beaune|nuits|duras|roussillon|brouilly)|vinho verde|chianti|barolo|montepulciano|lambrusco|rioja",
   "riesling|gew[uü]rztraminer|sylvaner|pinots?|chardonnay|sauvignon|merlot|syrah|cabernet|malbec|gamay|viognier|chenin|corbi[eè]res|minervois|juran[cç]on|madiran|picpoul",
   "trinque[rz]?|trinquons|(?:grands?|premiers?|nos|de|des|les) crus|(?:grand|premier) cru|mill[eé]simes?|(?:au|en) verre|au pichet|à la pression|(?:un|du|le|ce|nos|notre|des) ros[eé]s?|un demi",
@@ -26,10 +26,12 @@ const COLOUR = "rouges?|blancs?|ros[eé]s?|bulles";
 const GLASS = "verres?|ballons?|pichets?|carafes?|bouteilles?|coupes?|quarts?|demis?|magnums?|d[eé]gustations?";
 /** Villes et régions qui sont aussi des vins : jamais seules, sinon toute publication d'un restaurant de Bordeaux serait retenue. */
 const TOWN =
-  "bordeaux|bourgogne|alsace|provence|languedoc|loire|touraine|corse|beaune|anjou|chablis|sancerre|saint[- ][eé]milion|margaux|pauillac|saint[- ]est[eè]phe|chinon|saumur|cahors|bandol|vouvray|bourgueil|banyuls|m[aâ]con|bergerac|gaillac|fitou|maury|cassis|saint[- ]joseph|ch[aâ]teauneuf(?:[- ]du[- ]pape)?";
+  "bordeaux|bourgogne|alsace|provence|languedoc|loire|touraine|corse|beaune|anjou|chablis|sancerre|saint[- ][eé]milion|margaux|pauillac|saint[- ]est[eè]phe|chinon|saumur|cahors|bandol|vouvray|bourgueil|banyuls|m[aâ]con|bergerac|gaillac|fitou|maury|cassis|porto|saint[- ]joseph|hermitage|cornas|volnay|givry|rully|fronsac|lirac|tavel|rasteau|cairanne|faug[eè]res|saint[- ]chinian|saint[- ]amour|patrimonio|quincy|reuilly|marsannay|ch[aâ]teauneuf(?:[- ]du[- ]pape)?";
 const CONTEXT = [
   `(?:${GLASS}) d(?:e |u |es |['’])(?:${COLOUR}|${TOWN})`,
-  `(?:un|petit|bon) (?:${TOWN})`,
+  `(?:un|petit|bon|notre|nos|ce) (?:${TOWN})`,
+  // « Le Chablis était délicieux » : une ville ne prend pas d'article ; un pays ou un fruit, si.
+  `le (?!languedoc|cassis|anjou)(?:${TOWN})`,
   `(?:${TOWN})(?: sup[eé]rieur)? (?:(?:19|20)\\d\\d|${COLOUR})`,
 ].join("|");
 // Pas de « lookbehind » : ce code va aussi dans le navigateur, et les anciens iPad (iOS 15) ne le lisent pas.
@@ -41,7 +43,7 @@ const COOKING =
 const PARTY = /(?:place|soir[eé]es?|initiation|retour|ode|week-end)\s+(?:au|aux|à la|à l['’])\s*$/iu;
 /** « Cocktail de crevettes », « bière sans alcool ». */
 const NOT_A_DRINK =
-  /^\s*(?:(?:\p{L}+\s+)?sans alcool|(?:de |d['’]|aux? )(?:crevettes?|crabe|[eé]crevisses?|fruits de mer))/iu;
+  /^\s*(?:-\s?ardennes?|(?:\p{L}+\s+)?sans alcool|(?:de |d['’]|aux? )(?:crevettes?|crabe|[eé]crevisses?|fruits de mer))/iu;
 
 const plain = (t: string) =>
   ` ${t

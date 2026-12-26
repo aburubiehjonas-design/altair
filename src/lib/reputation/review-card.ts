@@ -7,18 +7,8 @@
  * QR code dessiné en chemins vectoriels (net à toutes les tailles) et compréhension des messages du chat par des règles
  * (aucune IA payante, rien n'est envoyé hors d'ALTAIR).
  */
-import { z } from "zod";
 import QRCode from "qrcode";
-import {
-  LINE_HEIGHT,
-  fitText,
-  inkOn,
-  isPosterFont,
-  printable,
-  textWidth,
-  type FontFace,
-  type PosterFont,
-} from "@/lib/typo/rules";
+import { LINE_HEIGHT, fitText, inkOn, printable, textWidth, type FontFace, type PosterFont } from "@/lib/typo/rules";
 import { CUSTOM_FONTS } from "@/lib/typo/fonts";
 import { connu } from "@/lib/format/dictionnaire";
 
@@ -64,32 +54,19 @@ const ADDED: Record<InfoField, string> = {
   reseau: "Instagram ajouté",
 };
 
-const hex = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .regex(/^#[0-9a-f]{6}$/, "Couleur invalide (ex. #0c3974)");
-const line = (max: number) => z.string().trim().max(max, `${max} caractères au plus`).default("");
-export const reviewCardSchema = z.object({
-  format: z.enum(["carte", "chevalet", "autocollant", "libre"]).default("carte"),
-  custom: z
-    .object({
-      w: z.coerce.number().min(CARD_MIN_MM).max(CARD_MAX_MM),
-      h: z.coerce.number().min(CARD_MIN_MM).max(CARD_MAX_MM),
-    })
-    .nullable()
-    .default(null),
-  colors: z.object({ fond: hex, texte: hex, accent: hex, verso: hex }),
-  font: z.string().refine(isPosterFont, "Police invalide").default("elegante"),
-  titre: line(60),
-  phrase: line(140),
-  stars: z.boolean().default(true),
-  logo: z.boolean().default(true),
-  qrMm: z.coerce.number().min(QR_MIN_MM).max(80).default(26),
-  verso: z.boolean().default(true),
-  infos: z.object({ adresse: line(120), telephone: line(40), horaires: line(120), site: line(80), reseau: line(60) }),
-});
-export type ReviewCard = z.infer<typeof reviewCardSchema>;
+export interface ReviewCard {
+  format: CardFormat;
+  custom: { w: number; h: number } | null;
+  colors: { fond: string; texte: string; accent: string; verso: string };
+  font: string;
+  titre: string;
+  phrase: string;
+  stars: boolean;
+  logo: boolean;
+  qrMm: number;
+  verso: boolean;
+  infos: Record<InfoField, string>;
+}
 
 export const DEFAULT_PHRASE = "Votre avis compte ! Scannez pour nous laisser un mot sur Google.";
 /** QR code « équilibré » : il mène parfois ailleurs que chez Google, la carte ne le nomme donc pas. */
@@ -141,21 +118,6 @@ export function defaultCard(d: CardDefaults): ReviewCard {
       reseau: (d.reseau ?? "").slice(0, 60),
     },
   };
-}
-
-/** Réglages enregistrés relus (champ manquant ou abîmé : valeur de départ). */
-export function parseCard(raw: unknown, d: CardDefaults): ReviewCard {
-  const base = defaultCard(d);
-  if (!raw || typeof raw !== "object") return base;
-  const r = raw as Record<string, unknown>;
-  const merged = {
-    ...base,
-    ...r,
-    colors: { ...base.colors, ...(r.colors as object | undefined) },
-    infos: { ...base.infos, ...(r.infos as object | undefined) },
-  };
-  const p = reviewCardSchema.safeParse(merged);
-  return p.success ? p.data : base;
 }
 
 /**

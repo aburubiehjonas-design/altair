@@ -17,8 +17,8 @@ describe("appli HACCP : le clavier ne corrige ni les lots, ni les noms, ni les r
   });
   it.each([
     ["alerte/forms.tsx", 'name="lot"', "CODE_INPUT"],
-    ["receptions/reception-form.tsx", 'id="rc-bl"', "CODE_INPUT"],
-    ["receptions/reception-form.tsx", 'aria-label="Nom du nouveau fournisseur"', "NAME_INPUT"],
+    ["receptions/reception-form-livraison.tsx", 'id="rc-bl"', "CODE_INPUT"],
+    ["receptions/reception-form-livraison.tsx", 'aria-label="Nom du nouveau fournisseur"', "NAME_INPUT"],
     ["tracabilite/lot/page.tsx", 'name="q"', "SEARCH_INPUT"],
     ["tracabilite/page.tsx", 'name="q"', "SEARCH_INPUT"],
     ["etiquettes/page.tsx", 'name="q"', "SEARCH_INPUT"],

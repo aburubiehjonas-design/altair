@@ -478,7 +478,7 @@ export const LIMITES: readonly {
     lien: { href: "/achats/commandes", label: "Voir les commandes" },
   },
   {
-    mots: /^qui (?:a |ont )?(?:\w+ )?(?:offert|annule(?! (?:(?:sa |leur |ma )?(?:reservations?|tables?)|(?:pour )?(?:ce soir|ce midi|demain)))|rembourse|fait (?:une |des |la |les )?(?:remises?|annulations?))(?= |$)/,
+    mots: /^qui (?:a |ont )?(?:\w+ )?(?:offert|annule(?! (?:(?:sa |leur |ma )?(?:reservations?|tables?)|(?:pour )?(?:ce soir|ce midi|demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)))|rembourse|fait (?:une |des |la |les )?(?:remises?|annulations?))(?= |$)/,
     titre: "Qui a fait l'opération",
     texte:
       "Je ne sais pas quel membre de l'équipe a fait une remise, un offert ou une annulation. Cette information est dans votre caisse. Demandez « Combien de remises ce mois-ci ? » pour le montant.",
@@ -589,6 +589,13 @@ export const LIMITES: readonly {
     texte:
       "Je sais simuler toute la carte, pas un seul plat : demandez par exemple « Si j'augmente mes prix de 5 % ? ». La marge de chaque plat est dans Fiches techniques.",
     lien: { href: "/menus", label: "Ouvrir les fiches techniques" },
+  },
+  {
+    mots: /(?<= |^)anniversaires?(?= ).*(?<= )(?:ce soir|ce midi|demain|table|reserv\w*|salle)(?= |$)|(?<= |^)(?:reserv\w*|tables?)(?= ).*(?<= )anniversaires?(?= |$)/,
+    titre: "Un anniversaire en salle",
+    texte:
+      "Je ne lis pas les notes des réservations. Si le client l'a dit en réservant, c'est écrit dans la note de sa table : ouvrez les réservations du jour.",
+    lien: { href: "/reservations-google", label: "Voir les réservations" },
   },
   {
     mots: /(?<= |^)(?:anniversaires?|dates? de naissance)(?= |$)/,

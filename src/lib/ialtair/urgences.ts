@@ -2,15 +2,9 @@
  * Les urgences dites à IA.LTAIR (audit 360°, CA15-69 à CA15-75) : un geste et un numéro, avant toute autre lecture de la
  * phrase. Le danger est reconnu, et non une tournure précise. Règles pures ; les sources ont été lues le 25/12/2026.
  */
+import { constatDit } from "./constats";
+import { mots, type RegleDite } from "./regles-dites";
 import type { Definition } from "./savoir";
-
-export const mots = (re: string) => new RegExp(`(?<= |^)(?:${re})(?= |$)`);
-
-export interface RegleDite {
-  si: readonly RegExp[];
-  sauf?: RegExp;
-  dit: Definition;
-}
 
 const ALLERGIE: Definition = {
   titre: "Une réaction allergique",
@@ -20,6 +14,12 @@ const ALLERGIE: Definition = {
     label: "ANSM, guide patient de l'adrénaline",
     url: "https://ansm.sante.fr/uploads/2022/04/08/20220408-marr-jext-guide-patient-v3-2022-04.pdf",
   },
+};
+
+const ENFERMEE: Definition = {
+  titre: "Une personne enfermée",
+  texte:
+    "Parlez-lui et restez en contact. Dans une chambre froide : ouvrez de l'extérieur, coupez le froid, et appelez le 18 ou le 112 si la porte résiste ou si elle a froid. Dans des toilettes ou une réserve : cherchez la clé ou le passe, tournez le verrou de l'extérieur avec une pièce, ou démontez la poignée. Dans un ascenseur : appuyez sur le bouton d'alarme ou appelez le numéro affiché, et n'essayez pas de la sortir vous-même. Si elle va mal ou ne répond pas, appelez le 18 ou le 112.",
 };
 
 const PERSONNES =
@@ -36,6 +36,14 @@ const PEAU = mots(
 const PAS_LA_PEAU = mots(
   "combien|chemises?|uniformes?|vestes?|tabliers?|pantalons?|recoudre|cousu\\w*|couture|machines?|caisse|tablettes?|ecran|appareils?|appuy\\w*|clique\\w*|page|site|application|four|frigos?|lampe|voyant|interrupteur|boutons? (?:de|du|d) (?!la figure|partout)\\w+|plaques? (?:de|a|du|chauffante?s?|electriques?|vitro\\w*|induction|gaz|en (?:fonte|inox|metal|verre)|pour)|induction|nettoy\\w*|vins?|viandes?|steaks?|sauce (?:est|trop|devient|reste)|fruits? rouges|poivrons?|tomates|pos(?:e|ee|er|ent)|cass\\w*|achet\\w*|rang\\w*|perdu|dans le rouge|compte|tresorerie|chiffres?|en rouge|depuis (?:hier|toujours|longtemps|plusieurs|quelques|\\d+|une? (?:semaine|mois|jours?|ans?)|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|la semaine)",
 );
+
+const PERSONNE_BLESSEE: Definition = {
+  titre: "Une personne blessée ou qui va mal",
+  texte:
+    "Appelez tout de suite le 15, le 18 ou le 112 si elle saigne beaucoup, respire mal, a très mal, ne peut plus bouger, a reçu un choc à la tête ou ne répond pas normalement. Dans le doute, appelez : c'est le médecin qui décide. En attendant, écartez le danger, ne la laissez pas seule, ne la déplacez pas après une chute et ne retirez pas un objet planté. Pour un salarié, déclarez ensuite l'accident du travail dans les 48 heures. Pour un client, notez l'heure, le lieu et les témoins.",
+  page: { href: "/administratif/securite", label: "Ouvrir le registre de sécurité" },
+  certitude: "partielle",
+};
 
 const URGENCES: readonly RegleDite[] = [
   // Une personne qui veut mourir : quelqu'un à qui parler, avant tout le reste (CA15-75).
@@ -108,15 +116,22 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:coincee?s?|bloquee?s?|enfermee?s?)(?= ).*(?<= )(?:ascenseur|monte charge|chambre froide|congelateur|chambre negative)|(?:ascenseur|chambre froide)(?= ).*(?<= )(?:coincee?s?|enfermee?s?)",
+        "(?:coincee?s?|bloquee?s?|enfermee?s?)(?= ).*(?<= )(?:ascenseur|monte charge|chambre froide|congelateur|chambre negative)|(?:ascenseur|chambre froide)(?= ).*(?<= )(?:coincee?s?|enfermee?s?)|(?:ascenseur|monte charge|monte plats?|chambre (?:froide|negative)|congelateur|reserve|cave|toilettes)(?= ).*(?<= )(?:bloquee?|coincee?|en panne|ferme(?:e|r)?|s ouvre (?:plus|pas))(?= ).*(?<= )(?:quelqu un|personne|salariee?|serveu\\w+|cuisini\\w+|commis|client|cliente|enfant|collegue|livreur)|(?:quelqu un|salariee?|serveu\\w+|cuisini\\w+|commis|client|cliente|enfant|collegue|livreur) (?:est |a l interieur |reste )?dans (?:l |le |la )(?:ascenseur|monte charge|chambre (?:froide|negative)|congelateur|cave|reserve)(?= ).*(?<= )(?:s ouvre (?:plus|pas)|bloquee?|en panne)",
       ),
     ],
     sauf: mots("combien|produits?|marchandises?"),
-    dit: {
-      titre: "Une personne enfermée",
-      texte:
-        "Parlez-lui et restez en contact. Dans une chambre froide : ouvrez de l'extérieur, coupez le froid, et appelez le 18 ou le 112 si la porte résiste ou si elle a froid. Dans un ascenseur : appuyez sur le bouton d'alarme ou appelez le numéro affiché, et n'essayez pas de la sortir vous-même. Si elle va mal ou ne répond pas, appelez le 18 ou le 112.",
-    },
+    dit: ENFERMEE,
+  },
+  {
+    si: [
+      mots(
+        `(?:${PERSONNES}|livreur|chef|apprentie?|stagiaire) (?:est |reste |restee? |s est )?(?:coincee?s?|enfermee?s?|bloquee?s?)`,
+      ),
+      mots(
+        "(?:dans|aux|au) (?:les |la |le |l )?(?:toilettes|wc|cave|reserve|vestiaires?|monte charge|monte plats?|sous sol|local \\w+)",
+      ),
+    ],
+    dit: ENFERMEE,
   },
   {
     si: [
@@ -190,6 +205,22 @@ const URGENCES: readonly RegleDite[] = [
       "combien|pneus?|velo|ballons?|pate|pains?|levure|factures?|prix|cuisson|pied|cheville|genou|doigts?|mains?|poignet|a cause d un coup",
     ),
     dit: ALLERGIE,
+  },
+  // « J'ai servi des noix à un allergique » : l'aliment est parti, les signes peuvent venir (CA15-97).
+  {
+    si: [
+      mots("servi|servie|envoye|donne|mange|mis|goute|apporte"),
+      mots("allergiques?"),
+      mots("(?:ai|a|as|avons|ont|viens|vient) .*"),
+    ],
+    sauf: mots(
+      "combien|carte|affich\\w*|fiches?|liste|comment|pas (?:encore )?(?:servi|envoye|donne|mange)|peut|peux|quoi (?:servir|donner)",
+    ),
+    dit: {
+      ...ALLERGIE,
+      titre: "Un aliment servi à une personne allergique",
+      texte: `Reprenez l'assiette, dites-le à la personne tout de suite et restez avec elle : une réaction peut commencer en quelques minutes ou une à deux heures plus tard. ${ALLERGIE.texte}`,
+    },
   },
   // Vomir, tousser ou mal respirer juste après un aliment allergène (CA15-83). Plusieurs malades : l'intoxication, plus bas.
   {
@@ -426,10 +457,29 @@ const URGENCES: readonly RegleDite[] = [
       page: { href: "/administratif/pannes", label: "Signaler la panne" },
     },
   },
+  // « Un livreur est tombé sur le sol mouillé » (CA15-95) : la personne, et non sa livraison. Un client ou un salarié a déjà
+  // sa règle, plus précise.
+  {
+    si: [
+      mots(
+        "(?:livreurs?|enfants?|quelqu un|dame|monsieur|personne|facteur|passante?|visiteur)(?: \\w+){0,3} (?:(?:est|sont|etait) tombee?s?|(?:vient|viennent) de tomber|a (?:glisse|chute|trebuche|fait une chute)|s est (?:etale|cogne|pris)\\w*)",
+      ),
+    ],
+    sauf: mots(
+      "combien|malade|enceinte|internet|informatique|en panne|d accord|amoureu\\w*|sur (?:un |une )?(?:cheveu|insecte|erreur|promo\\w*)|chiffre|ventes?|fievre|planning|clavier",
+    ),
+    dit: PERSONNE_BLESSEE,
+  },
 ];
 
-export function urgenceDemandee(texte: string): Definition | null {
+/** Un danger pour quelqu'un, et rien d'autre. */
+export function dangerDit(texte: string): Definition | null {
   return URGENCES.find((u) => u.si.every((re) => re.test(texte)) && !u.sauf?.test(texte))?.dit ?? null;
+}
+
+/** Un danger d'abord, puis un problème annoncé : les deux passent avant tout chiffre enregistré. */
+export function urgenceDemandee(texte: string): Definition | null {
+  return dangerDit(texte) ?? constatDit(texte);
 }
 
 const PERSONNE = mots(
@@ -457,13 +507,7 @@ const PAS_UNE_BLESSURE = mots(
 export function blessureDite(texte: string, nommee = false): Definition | null {
   if (PAS_UNE_BLESSURE.test(texte) || (!nommee && !PERSONNE.test(texte) && !ABIME.test(texte))) return null;
   if (!MAL.test(texte) && !CORPS.test(texte)) return null;
-  return {
-    titre: "Une personne blessée ou qui va mal",
-    texte:
-      "Appelez tout de suite le 15, le 18 ou le 112 si elle saigne beaucoup, respire mal, a très mal, ne peut plus bouger, a reçu un choc à la tête ou ne répond pas normalement. Dans le doute, appelez : c'est le médecin qui décide. En attendant, écartez le danger, ne la laissez pas seule, ne la déplacez pas après une chute et ne retirez pas un objet planté. Pour un salarié, déclarez ensuite l'accident du travail dans les 48 heures. Pour un client, notez l'heure, le lieu et les témoins.",
-    page: { href: "/administratif/securite", label: "Ouvrir le registre de sécurité" },
-    certitude: "partielle",
-  };
+  return PERSONNE_BLESSEE;
 }
 
 /** Dite quand la question n'est pas comprise : aucune liste ne couvre tous les dangers. */

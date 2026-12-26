@@ -6,7 +6,7 @@
 import { FOREIGN, isForeign, type ReplyKind } from "./replies-foreign";
 import type { ReplyLanguage } from "./review-language";
 import { memoize } from "@/lib/cache/memo";
-import { aLieu, deLieu } from "@/lib/format/lieu";
+import { aLieu, deLieu, displayName } from "@/lib/format/lieu";
 import { personalize } from "@/lib/marketing/rules";
 import { parseCsvRecords } from "@/lib/imports/csv-records";
 import { z } from "zod";
@@ -597,12 +597,11 @@ function greeting(first: string | null, tone: Tone, lang: Lang) {
 }
 
 /** Signature quand le restaurant n'en a pas choisi, dans la langue de la réponse. */
-export const defaultSignature = (establishment: string, lang: ReplyLanguage) =>
-  isForeign(lang)
-    ? FOREIGN[lang].signature(establishment.trim())
-    : lang === "en"
-      ? `The team at ${establishment.trim()}`
-      : `L'équipe ${deLieu(establishment)}`;
+export const defaultSignature = (establishment: string, lang: ReplyLanguage) => {
+  const name = displayName(establishment);
+  if (isForeign(lang)) return FOREIGN[lang].signature(name);
+  return lang === "en" ? `The team at ${name}` : `L'équipe ${deLieu(name)}`;
+};
 
 /**
  * Signature de la réponse. « L'équipe de la Brasserie » se dit dans la langue du client ; un prénom ou un nom propre écrit
@@ -664,8 +663,10 @@ const replyKind = (a: ReplyAction, rating: number): ReplyKind => {
  */
 export function buildReplyDraft(
   r: { rating: number; author: string | null; text: string | null },
-  o: DraftOptions,
+  options: DraftOptions,
 ): ReplyDraft {
+  // « LE SOLEIL D'OR » : la réponse dit « au Soleil d'Or », comme les actualités.
+  const o = { ...options, establishment: displayName(options.establishment) };
   const first = firstNameOf(r.author);
   if (isForeign(o.language)) {
     const f = FOREIGN[o.language];

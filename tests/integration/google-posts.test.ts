@@ -279,7 +279,7 @@ describe("préparation des brouillons", () => {
       A.userId,
       5,
       "Marie Curie",
-      "Marie a adoré : accueil chaleureux et blanquette parfaite, merci Curie !",
+      "Accueil chaleureux et blanquette parfaite, un vrai régal, merci Marie Curie !",
     );
     expect(await generateGooglePostDrafts(T)).toBe(1);
     const [p] = await db.select().from(G).where(eq(G.establishmentId, est1));
@@ -1077,7 +1077,7 @@ describe("audit 360°, lot 8 : dates et suggestions", () => {
       .from(G)
       .where(and(eq(G.establishmentId, est), ne(G.source, "manuel")));
     expect(rows.map((r) => r.source)).toEqual(["horaires"]);
-    expect(rows[0]!.summary).toMatch(/fermé du mardi 9 mars au jeudi 11 mars/);
+    expect(rows[0]!.summary).toMatch(/fermeture exceptionnelle du mardi 9 mars au jeudi 11 mars/);
     expect(rows[0]!.summary).not.toMatch(/dégât/i);
   });
 

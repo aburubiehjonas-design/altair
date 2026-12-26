@@ -92,6 +92,16 @@ export default async function parcours({ step, shot, loginAs }) {
       .waitFor();
     await g.ctx.close();
   });
+  await step("contrôle : tout décocher le dit, le dossier entier ne revient pas (C05-111)", async () => {
+    const g = await loginAs("demo.direction@altair.local");
+    await g.page.waitForURL(BASE + "/");
+    await g.page.goto(BASE + "/administratif/controles/hygiene?choisir=1", { waitUntil: "networkidle" });
+    await g.page.locator("[data-choose] input[name=pieces]").evaluateAll((l) => l.forEach((x) => (x.checked = false)));
+    await g.page.getByRole("button", { name: "Préparer ce dossier" }).click();
+    await g.page.locator("[data-no-piece]").waitFor();
+    assert.equal(await g.page.locator("[data-give]").count(), 0);
+    await g.ctx.close();
+  });
   await step("registre de sécurité : une liste modifiée garde son nouveau choix après l'enregistrement", async () => {
     const g = await loginAs("demo.direction@altair.local");
     await g.page.waitForURL(BASE + "/");
@@ -306,6 +316,19 @@ export default async function parcours({ step, shot, loginAs }) {
     await strip.locator("[data-dock-mode=reel]").click();
     await strip.getByText("Heures travaillées").waitFor();
     await shot(g.page, "planning-bandeau");
+    // C02-202 : une case vidée dans RH › Objectifs retire l'objectif, l'historique le dit.
+    await g.page.goto(`${BASE}/rh/objectifs`);
+    const cout = g.page.locator("#ob-maxWeeklyCost");
+    if (!(await cout.inputValue())) await cout.fill("9000");
+    await g.page.getByRole("button", { name: "Enregistrer les objectifs" }).click();
+    await g.page.getByText(/^Objectifs enregistrés/).waitFor();
+    await g.page.goto(`${BASE}/rh/objectifs`);
+    await cout.fill("");
+    await g.page.getByRole("button", { name: "Enregistrer les objectifs" }).click();
+    await g.page.getByText("Objectifs enregistrés, les cases vidées sont retirées.").waitFor();
+    await g.page.goto(`${BASE}/rh/objectifs`);
+    if (await cout.inputValue()) throw new Error("L'objectif retiré est encore affiché");
+    await g.page.locator("[data-objectives-history]").getByText("Retiré", { exact: true }).first().waitFor();
     await g.ctx.close();
   });
 }

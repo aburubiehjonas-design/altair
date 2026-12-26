@@ -13,12 +13,11 @@ import {
   cardFileName,
   cardSheet,
   cardSize,
-  parseCard,
   reporterChangements,
-  reviewCardSchema,
   type CardDefaults,
   type ReviewCard,
 } from "@/lib/reputation/review-card";
+import { parseCard, reviewCardSchema } from "@/lib/reputation/review-card-schema";
 import { reviewCardPdf, type CardLogo } from "@/lib/reputation/review-card-pdf";
 import { isBleed } from "@/lib/typo/rules";
 import { writeAudit } from "@/lib/services/core/audit";

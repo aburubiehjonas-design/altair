@@ -88,6 +88,39 @@ const surAchat = (dire: (x: string, reste: string) => string) => (a: Avant, m: R
 };
 
 const SUITES: readonly Suite[] = [
+  // « Je peux fermer une semaine en janvier ? », puis « ça me coûterait combien ? » : la même fermeture (C15-523).
+  {
+    mots: seule(
+      "(?:ca |cela )(?:me |nous )?(?:coute|couterait|coutera|ferait perdre|fait perdre) combien|combien (?:ca |cela )?(?:me |nous )?(?:coute|couterait|coutera)|(?:je |on )?perd\\w* combien",
+    ),
+    apres: ["resultat"],
+    dite: /(?<= |^)ferme[rs]?(?= |$)/,
+    question: pareil,
+  },
+  // « Est-ce que je paye trop de salaires ? », puis « c'est quoi la moyenne ? » : le repère du métier, et non le ticket.
+  {
+    mots: seule(
+      "(?:c est quoi|quelle est|c est combien) (?:la |le )?(?:moyenne|repere|norme|normale?)(?: (?:du metier|en restauration|des autres))?",
+    ),
+    apres: ["personnel"],
+    question: () => "quelle part de salaires est normale en restauration",
+  },
+  // « Je veux augmenter mes prix de 3 % », puis « ça rapporte combien par an ? » : la même simulation, et non le CA.
+  {
+    mots: seule(
+      "(?:ca|cela) (?:me |nous )?(?:rapporte|rapporterait|donne|donnerait|ferait) (?:combien|quoi)(?: (?:de plus|en plus|par an|par mois|sur un an))*",
+    ),
+    apres: ["ca"],
+    question: (a) =>
+      /si (?:j |je )?(?:augmente|baisse) mes prix de \d+(?:,\d+)? ?(?:%|pour ?cents?)/.exec(a.question)?.[0] ?? null,
+  },
+  // « Combien vaut mon stock ? », puis « et le mois dernier ? » : je ne garde pas l'ancienne valeur, et je le dis.
+  {
+    mots: seule("(?:le mois dernier|la semaine derniere|l an dernier|l annee derniere|avant|hier)"),
+    apres: ["stock"],
+    dite: /(?<= |^)(?:vaut|valeur|valait)(?= |$)/,
+    question: () => "combien valait mon stock le mois dernier",
+  },
   // « CA depuis le 1er janvier », puis « et sur la même période l'an dernier ? », « ça fait quelle progression ? »
   {
     mots: seule(
@@ -745,6 +778,30 @@ const SUITES: readonly Suite[] = [
         : null;
     },
   },
+  // « La semaine de Noël l'an dernier », puis « et cette année ? » : la même fête, et non toute l'année.
+  {
+    mots: seule("cette annee"),
+    question: (a) =>
+      /(?<= |^)(?:noel|paques|nouvel an|reveillon|saint valentin|fete des \w+|toussaint|ascension|pentecote)(?= |$)/.test(
+        a.derniere ?? "",
+      ) && /(?<= )(?:de )?l an(?:nee)? (?:dernier|derniere|passee?)$/.test(a.derniere ?? "")
+        ? a.derniere!.replace(/ (?:de )?l an(?:nee)? (?:dernier|derniere|passee?)$/, " cette annee")
+        : null,
+  },
+  // « Je peux embaucher un extra ? », puis « ça me coûterait combien ? » : l'extra, et non le CA.
+  {
+    mots: seule(
+      "(?:et )?(?:ca|il|elle) (?:me |nous )?(?:couterait|coutera|coute|revient a|reviendrait a) combien|combien (?:ca|il|elle) (?:me |nous )?(?:couterait|coutera|coute)",
+    ),
+    dite: /(?<= |^)(?:extras?|embauch\w*|recrut\w*|renforts?|serveu\w*|cuisinier\w*)(?= |$)/,
+    question: () => "combien coute un extra",
+  },
+  // « Combien d'heures Yanis a fait ? », puis « c'est trop ? » : la durée maximale.
+  {
+    mots: seule("(?:est ce que )?(?:et )?c est (?:trop|legal|beaucoup|autorise|normal)"),
+    apres: ["absences", "personnel"],
+    question: (a) => (/(?<= |^)heures?(?= |$)/.test(a.derniere ?? "") ? "combien d heures maximum par semaine" : null),
+  },
   // « Le gaz a augmenté de combien ? », puis « sur un an ».
   {
     mots: seule(
@@ -762,6 +819,8 @@ const SUITES: readonly Suite[] = [
         : null;
     },
   },
+  // « Mes dépenses d'eau », puis « sur un an ? » : le même sujet sur l'année, et non le chiffre d'affaires (CA15-90).
+  { mots: seule("sur (?:un|1) an"), question: () => "et cette annee" },
   // « Le CA du trimestre », puis « hors taxe » : le même chiffre, qui donne déjà les deux.
   {
     mots: seule("(?:en |c est )?(?:hors taxes?|ht|ttc|toutes taxes(?: comprises)?)(?: ou (?:ttc|ht))?"),
@@ -774,7 +833,16 @@ const SUITES: readonly Suite[] = [
       "(?:compare\\w*|par rapport|versus|contre)(?: a| au| avec)? (?:l an dernier|l annee derniere|l an passe|l annee d avant)",
     ),
     apres: ["ca", "couverts", "personnel", "resultat"],
-    question: (a) => (a.question ? `${a.question} par rapport a l an dernier` : null),
+    question: (a) => {
+      // « Mieux que la semaine dernière ? » : cette semaine reste le sujet, et non la semaine d'avant.
+      if (
+        a.sujets[0] === "ca" &&
+        a.quand &&
+        /(?<= |^)(?:mieux|plus|moins|pire|autant) (?:bien )?que(?= |$)/.test(a.question)
+      )
+        return `chiffre d affaires ${a.quand} par rapport a l an dernier`;
+      return a.question ? `${a.question} par rapport a l an dernier` : null;
+    },
   },
   // « Combien de personnes ce soir ? », puis « qui sert ? »
   {

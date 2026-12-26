@@ -56,20 +56,25 @@ export function ScopeFilter({
     >
       <SubmitOnChange />
       {hidden && Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+      {/* Un seul restaurant : pas de liste à un seul choix, il reste envoyé avec le filtre (tour 119). */}
       {/* Téléphone (v0.680) : l'établissement sur toute la largeur, « Du » et « Au » côte à côte. */}
-      <div className="col-span-2 sm:col-auto">
-        <label htmlFor="f-e" className="mb-1 block text-xs text-muted">
-          Établissement
-        </label>
-        <Select id="f-e" name="e" defaultValue={selected} className="h-9 w-full text-meta sm:w-auto sm:min-w-48">
-          {allowAll && establishments.length > 1 && <option value="all">Tous les établissements (groupe)</option>}
-          {establishments.map((e) => (
-            <option key={e.id} value={e.id}>
-              {e.name}
-            </option>
-          ))}
-        </Select>
-      </div>
+      {establishments.length > 1 ? (
+        <div className="col-span-2 sm:col-auto">
+          <label htmlFor="f-e" className="mb-1 block text-xs text-muted">
+            Établissement
+          </label>
+          <Select id="f-e" name="e" defaultValue={selected} className="h-9 w-full text-meta sm:w-auto sm:min-w-48">
+            {allowAll && <option value="all">Tous les établissements (groupe)</option>}
+            {establishments.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+      ) : (
+        <input type="hidden" name="e" value={selected} />
+      )}
       <div>
         <label htmlFor="f-from" className="mb-1 block text-xs text-muted">
           Du

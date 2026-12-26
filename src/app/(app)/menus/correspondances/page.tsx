@@ -159,14 +159,17 @@ export default async function MappingsPage({
         title="Ventes ↔ fiches"
         description="Dites à ALTAIR quelle fiche technique correspond à chaque produit vendu en caisse. Il peut alors calculer ce qui sort du stock et comparer vos plats. Les ventes passées en profitent aussi ; aucune vente n'est modifiée."
       />
-      {!canEdit && (
-        <Alert tone="info" title="Votre rôle permet la consultation des correspondances, pas leur modification." />
-      )}
-      {canEdit && !orgWide && (
-        <Alert
-          tone="info"
-          title="Les correspondances valent pour toute l'organisation : seuls les membres sans restriction d'établissement peuvent les modifier."
-        />
+      {(!canEdit || !orgWide) && (
+        <div className="mb-4">
+          <Alert
+            tone="info"
+            title={
+              canEdit
+                ? "Les correspondances valent pour toute l'organisation : seuls les membres sans restriction d'établissement peuvent les modifier."
+                : "Votre rôle permet la consultation des correspondances, pas leur modification."
+            }
+          />
+        </div>
       )}
       {!sold.showAmounts && (
         <p className="mb-4 text-xs text-muted">
@@ -180,24 +183,28 @@ export default async function MappingsPage({
         className="mb-6 flex flex-wrap items-end gap-2 max-sm:grid max-sm:grid-cols-2"
         aria-label="Filtrer les ventes"
       >
-        <div className="max-sm:col-span-2">
-          <label htmlFor="c-e" className="mb-1.5 block text-meta font-medium text-fg">
-            Établissement
-          </label>
-          <KeptSelect
-            id="c-e"
-            name="e"
-            defaultValue={scope.selection}
-            className="h-10 max-sm:w-full rounded-btn border border-border px-3 text-meta text-fg"
-          >
-            {scope.establishments.length > 1 && <option value="all">Tous</option>}
-            {scope.establishments.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.name}
-              </option>
-            ))}
-          </KeptSelect>
-        </div>
+        {scope.establishments.length > 1 ? (
+          <div className="max-sm:col-span-2">
+            <label htmlFor="c-e" className="mb-1.5 block text-meta font-medium text-fg">
+              Établissement
+            </label>
+            <KeptSelect
+              id="c-e"
+              name="e"
+              defaultValue={scope.selection}
+              className="h-10 max-sm:w-full rounded-btn border border-border px-3 text-meta text-fg"
+            >
+              <option value="all">Tous</option>
+              {scope.establishments.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.name}
+                </option>
+              ))}
+            </KeptSelect>
+          </div>
+        ) : (
+          <input type="hidden" name="e" value={scope.selection} />
+        )}
         <div>
           <label htmlFor="c-from" className="mb-1.5 block text-meta font-medium text-fg">
             Du

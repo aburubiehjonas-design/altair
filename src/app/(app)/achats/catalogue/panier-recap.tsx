@@ -68,6 +68,8 @@ export function CartSummary({
   setFrancoAsk: (v: boolean) => void;
   onClose: () => void;
 }) {
+  // Sans e-mail sur aucune fiche, rien ne part : « Valider et envoyer » faisait croire le fournisseur prévenu.
+  const joignables = groups.filter((g) => g.s.email).length;
   return (
     <aside className="min-w-0 lg:sticky lg:top-[96px] lg:self-start">
       <div className="rounded-3xl border border-border bg-surface p-5 shadow-xs" data-cart-summary>
@@ -125,10 +127,19 @@ export function CartSummary({
             {badDate && (
               <p className="text-xs text-danger">Choisissez une date de livraison possible pour {badDate.s.name}.</p>
             )}
-            <label className="flex items-center gap-2 text-xs text-muted">
-              <input type="checkbox" checked={email} onChange={(e) => setEmail(e.target.checked)} data-cart-email />{" "}
-              Envoyer chaque bon par e-mail au fournisseur
-            </label>
+            {joignables > 0 ? (
+              <label className="flex items-center gap-2 text-xs text-muted">
+                <input type="checkbox" checked={email} onChange={(e) => setEmail(e.target.checked)} data-cart-email />{" "}
+                {joignables === groups.length
+                  ? "Envoyer chaque bon par e-mail au fournisseur"
+                  : `Envoyer les bons par e-mail (${joignables} fournisseur${joignables > 1 ? "s" : ""} sur ${groups.length})`}
+              </label>
+            ) : (
+              <p className="text-xs text-muted" data-cart-a-transmettre>
+                Aucun e-mail ne partira : après la validation, transmettez {groups.length > 1 ? "les bons" : "le bon"}{" "}
+                vous-même.
+              </p>
+            )}
             {francoAsk && below.length > 0 ? (
               <div className="space-y-2 rounded-2xl border border-danger/25 bg-danger/5 p-3 text-meta" data-cart-franco>
                 <p className="font-semibold text-danger">
@@ -178,9 +189,11 @@ export function CartSummary({
                   ? "Envoi…"
                   : toValidate
                     ? "Envoyer pour validation"
-                    : email
+                    : email && joignables > 0
                       ? "Valider et envoyer"
-                      : "Valider les commandes"}
+                      : groups.length > 1
+                        ? "Valider les commandes"
+                        : "Valider la commande"}
               </Button>
             )}
             <Button

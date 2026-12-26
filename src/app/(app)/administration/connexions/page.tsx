@@ -18,6 +18,7 @@ import { cn } from "@/components/ui/cn";
 import { requirePage } from "@/lib/auth/session";
 import { viewOf } from "@/lib/modules/packs";
 import { comptesARelier } from "@/lib/modules/comptes-a-relier";
+import { ERROR, LINKED, TO_LINK, countState, lineState, type LineState } from "@/lib/modules/etat-connexion";
 import { getGoogleStatus } from "@/lib/services/marketing/google-business";
 import { googleReadingProblems } from "@/lib/services/marketing/google-fiche";
 import { getMetaStatus } from "@/lib/services/marketing/social-connexion";
@@ -33,25 +34,6 @@ import { loadScope } from "../../scope-data";
 
 export const metadata: Metadata = { title: "Connexions" };
 export const dynamic = "force-dynamic";
-
-type Tone = "success" | "warning" | "danger" | "neutral";
-type State = { label: string; tone: Tone };
-const LINKED: State = { label: "Connecté", tone: "success" };
-const TO_LINK: State = { label: "À relier", tone: "neutral" };
-const ERROR: State = { label: "En erreur", tone: "danger" };
-
-/** « Connecté », « À relier » ou « 1 sur 2 » quand chaque établissement relie son propre compte. */
-function countState(linked: number, total: number): State {
-  if (!total || !linked) return TO_LINK;
-  if (linked === total) return LINKED;
-  return { label: `${linked} sur ${total}`, tone: "warning" };
-}
-
-/** Pennylane : « En erreur » dès qu'un établissement l'est, sinon nombre d'établissements reliés. */
-function tokenState(list: readonly { status: string; hasToken: boolean }[]): State {
-  if (list.some((p) => p.hasToken && p.status === "error")) return ERROR;
-  return countState(list.filter((p) => p.hasToken && p.status === "connected").length, list.length);
-}
 
 /** Une ligne par compte : nom, à quoi il sert, état. Un clic ouvre le détail (relier, fiche, délier). */
 function Row({
@@ -69,7 +51,7 @@ function Row({
   tone: SettingsTone;
   title: string;
   hint: string;
-  state: State | null;
+  state: LineState | null;
   open?: boolean;
   children: ReactNode;
 }) {
@@ -116,7 +98,7 @@ function LinkRow({
   tone: SettingsTone;
   title: string;
   hint: string;
-  state: State | null;
+  state: LineState | null;
   href: string;
 }) {
   return (
@@ -186,7 +168,7 @@ export default async function ConnectionsPage({
         gst.establishments.map((e) => e.id),
       )
     : [];
-  const googleState: State | null = !gst
+  const googleState: LineState | null = !gst
     ? null
     : unread.length
       ? ERROR
@@ -195,9 +177,15 @@ export default async function ConnectionsPage({
         : gst.hasToken
           ? ERROR
           : TO_LINK;
-  const metaState = metas ? countState(metas.filter((m) => m.state === "connected").length, metas.length) : null;
-  const clubState = clubs ? countState(clubs.filter((c) => c.conn.connected).length, clubs.length) : null;
-  const mailState: State | null = !mail
+  const metaState = metas
+    ? lineState(metas.map((m) => ({ linked: m.state === "connected", error: m.state === "error" })))
+    : null;
+  const clubState = clubs
+    ? lineState(
+        clubs.map(({ conn: c }) => ({ linked: c.connected, error: c.hasSecret && !c.connected && !!c.lastError })),
+      )
+    : null;
+  const mailState: LineState | null = !mail
     ? null
     : mail.status === "connected"
       ? LINKED
@@ -208,12 +196,22 @@ export default async function ConnectionsPage({
           ? { label: "Envoi par ALTAIR", tone: "neutral" }
           : TO_LINK;
   // Cashpad : « En erreur » dès qu'un établissement l'est ; sinon nombre d'établissements reliés (unité confirmée).
-  const cashpadState: State | null = !cashpads
-    ? null
-    : cashpads.some((c) => c.linked && c.status === "error")
-      ? ERROR
-      : countState(cashpads.filter((c) => c.linked && c.status === "connected").length, cashpads.length);
-  const pennylaneState = pennylanes ? tokenState(pennylanes) : null;
+  const cashpadState = cashpads
+    ? lineState(
+        cashpads.map((c) => ({
+          linked: c.linked && c.status === "connected",
+          error: c.linked && c.status === "error",
+        })),
+      )
+    : null;
+  const pennylaneState = pennylanes
+    ? lineState(
+        pennylanes.map((p) => ({
+          linked: p.hasToken && p.status === "connected",
+          error: p.hasToken && p.status === "error",
+        })),
+      )
+    : null;
   // Retour de Meta ou changement d'établissement dans la ligne Facebook et Instagram : elle reste ouverte.
   const metaFlash = !!(flash("meta_relie") || flash("meta_erreur") || flash("e"));
 

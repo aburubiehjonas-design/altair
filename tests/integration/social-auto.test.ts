@@ -12,6 +12,7 @@ import {
   saveSocialAuto,
   type SocialAutoInput,
 } from "@/lib/services/marketing/social-auto";
+import { closedDays } from "@/lib/services/marketing/post-facts";
 import { setPaused } from "@/lib/services/steering/automations";
 import { db, schema } from "@/lib/db/pool";
 import type { MetaFetcher } from "@/lib/social/meta";
@@ -126,7 +127,7 @@ describe("publications automatiques Instagram et Facebook, comme Google", () => 
     await generateAutoPosts(NOW);
     const [p] = await posts();
     expect(p).toMatchObject({ source: "fermeture", status: "planifie" });
-    expect(p!.caption).toContain("exceptionnellement fermé");
+    expect(p!.caption).toContain("fermeture exceptionnelle");
   });
 
   it("validation demandée ensuite : ce qui était prévu attend l'accord ; coupé : écarté", async () => {
@@ -262,6 +263,73 @@ describe("publications automatiques Instagram et Facebook, comme Google", () => 
     await db.insert(X).values(day("2027-02-14"));
     await save({ srcPhotos: false, srcClosures: false, srcSeasonal: true });
     expect(await generateAutoPosts(feb)).toBe(0);
+    // Fermé le 24 décembre : les repas de fin d'année restent annoncés avant (C04-231).
+    await db.insert(X).values(day("2026-12-24"));
+    expect(await generateAutoPosts(new Date("2026-12-08T11:30:00Z"))).toBe(1);
+    expect((await posts())[0]!.caption).toContain("Les fêtes de fin d'année approchent");
+  });
+
+  it("fête un jour de repos habituel : pas annoncée, sauf ouverture notée sur la fiche Google (C04-229, C04-230)", async () => {
+    const RS = schema.reservationServices,
+      IC = schema.integrationConnections;
+    const feb = new Date("2027-02-09T08:00:00Z"); // la Saint-Valentin 2027 est un dimanche
+    await db.insert(RS).values({
+      organizationId: A.org.id,
+      establishmentId: est,
+      name: "Dîner",
+      weekdays: [2, 3, 4, 5, 6],
+      firstTime: "19:00",
+      lastTime: "21:00",
+    });
+    const onlySeason = { srcPhotos: false, srcClosures: false, srcSeasonal: true };
+    await save(onlySeason);
+    expect(await generateAutoPosts(feb)).toBe(0);
+    const google = async (day: string, closed: boolean) => {
+      await db.delete(IC).where(eq(IC.provider, "google_business"));
+      await db.insert(IC).values({
+        organizationId: A.org.id,
+        establishmentId: est,
+        provider: "google_business",
+        status: "connected",
+        publicConfig: { insights: { info: { specialDays: [{ date: day, closed, open: "19:00", close: "23:00" }] } } },
+      });
+    };
+    await google("2027-02-14", false);
+    expect(await generateAutoPosts(feb)).toBe(1);
+    expect((await posts())[0]).toMatchObject({ source: "saison", status: "planifie" });
+    // Horaires changés avant l'envoi : retenue.
+    await google("2027-02-14", true);
+    const at = new Date("2027-02-10T11:05:00Z");
+    expect(await runSocialPublisher(at, "https://altair.test", db, meta)).toMatchObject({ published: 0, waiting: 1 });
+    expect((await posts())[0]!.lastError).toMatch(/fermé pour la Saint-Valentin/);
+    // Jour marqué fermé sur Google seulement : pas d'invitation ce jour-là.
+    await db.delete(P);
+    await google("2026-10-07", true);
+    await save();
+    expect(await generateAutoPosts(NOW)).toBe(0);
+    await db.delete(IC).where(eq(IC.provider, "google_business"));
+    await db.delete(RS);
+  });
+
+  it("jour rouvert dans HACCP : ce n'est plus une fermeture (C04-230)", async () => {
+    const H = schema.haccpDaySettings;
+    const where = { organizationId: A.org.id, establishmentId: est };
+    await db.insert(H).values({ ...where, closures: [{ from: "2026-10-07", to: "2026-10-08", label: null }] });
+    expect(await closedDays(A.org.id, est, "2026-10-06", "2026-10-09", db)).toEqual(["2026-10-07", "2026-10-08"]);
+    await db.update(H).set({ openDays: ["2026-10-07"] });
+    expect(await closedDays(A.org.id, est, "2026-10-06", "2026-10-09", db)).toEqual(["2026-10-08"]);
+    await db.delete(H);
+  });
+
+  it("photo écartée : elle attend son tour, la suivante est proposée (C04-233)", async () => {
+    await save({ srcClosures: false });
+    await generateAutoPosts(NOW);
+    const first = (await posts())[0]!;
+    await cancelPost(A.ctx, first.id);
+    await generateAutoPosts(new Date("2026-10-13T08:00:00Z"));
+    const second = (await posts())[1]!;
+    expect(second.source).toBe("photo");
+    expect(second.mediaIds).not.toEqual(first.mediaIds);
   });
 
   it("réglages refusés avec une phrase claire, et écriture tracée", async () => {

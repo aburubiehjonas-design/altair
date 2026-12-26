@@ -6,7 +6,8 @@ import { toDecimal } from "@/lib/finance";
 import { BENCHMARKS } from "@/lib/finance/explain";
 import { MINIMUM_GARANTI } from "@/lib/team/meal-value";
 import type { Definition } from "./savoir";
-import { mots, type RegleDite } from "./urgences";
+import { PERSONNE_MANQUE } from "./constats";
+import { mots, type RegleDite } from "./regles-dites";
 
 /** La dernière valeur connue d'un repas : elle change avec le SMIC. */
 const REPAS = MINIMUM_GARANTI.at(-1)!;
@@ -26,6 +27,16 @@ const SANS_CHAUFFAGE = {
   page: { href: "/administratif/pannes", label: "Signaler la panne" },
 };
 
+const MALADE_EN_CUISINE: Definition = {
+  titre: "Un salarié malade en cuisine",
+  texte:
+    "Avec une diarrhée, une gastro, des vomissements ou une plaie infectée, il ne doit pas toucher aux aliments ni entrer en cuisine s'il y a un risque de les contaminer : c'est la règle d'hygiène européenne. Il doit vous le dire tout de suite. Pour un rhume ou une toux : masque, mains lavées souvent, et plutôt un poste loin des plats prêts à servir. En cas de doute, demandez un avis médical avant de le remettre en cuisine.",
+  source: {
+    label: "Règlement européen 852/2004, annexe II, chapitre VIII",
+    url: "https://eur-lex.europa.eu/legal-content/FR/TXT/?uri=CELEX:32004R0852",
+  },
+};
+
 const CHALEUR_EN_CUISINE = {
   titre: "Chaleur en cuisine",
   texte:
@@ -43,6 +54,320 @@ const CONTROLE_HYGIENE: Definition = {
 };
 
 const USAGES: readonly RegleDite[] = [
+  PERSONNE_MANQUE,
+  {
+    si: [
+      mots("cuisini\\w*|commis|chef|second|plongeu\\w*|serveu\\w*|salariee?s?|employee?s?|equipier|apprentie?|extra"),
+      mots("covid|corona\\w*|grippe|angine|bronchite"),
+    ],
+    sauf: mots("combien|paye\\w*|salaire|clients?|cliente|vaccin\\w*"),
+    dit: {
+      titre: "Le covid ou la grippe dans l'équipe",
+      texte:
+        "La loi n'impose plus d'isolement pour le covid : c'est le médecin qui décide d'un arrêt. Avec de la fièvre ou une forte toux, la personne rentre chez elle et consulte. Si elle travaille quand même, donnez-lui un masque et un poste loin des plats prêts et des collègues fragiles, faites laver les mains et aérez. Prévoyez un remplaçant pour plusieurs jours. L'arrêt de travail vous arrive dans les 48 heures : notez-le pour la paie.",
+      page: { href: "/equipe/conges", label: "Noter l'absence" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("frites?|panures?|beignets?"),
+      mots("molles?|(?:pas|plus) (?:assez )?(?:croustillant\\w*|croquant\\w*|bonnes?)|grasses?|pales?"),
+    ],
+    sauf: mots("combien|vendu\\w*"),
+    dit: {
+      titre: "Des frites molles",
+      texte:
+        "Rincez et séchez bien les pommes de terre, puis cuisez en deux fois : un premier bain vers 150 °C, un repos, puis un second bain à 175 °C au plus. Mettez peu de frites à la fois : un panier trop plein refroidit l'huile. Une huile foncée ou qui mousse se change. Salez à la sortie, ne couvrez pas, et envoyez tout de suite. Des frites surgelées se cuisent sans décongeler. C'est un usage du métier.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("vins?"),
+      mots("avec|accord\\w*|accompagn\\w*"),
+      mots("quels?|proposer|conseill\\w*|servir|va|choisir|accords?"),
+    ],
+    sauf: mots(
+      "combien|vendu\\w*|prix|fournisseur|marge|mineure?s?|1\\d ans|enfants?|marche|rapporte|ventes?|temperature",
+    ),
+    dit: {
+      titre: "Accorder un vin et un plat",
+      texte:
+        "Un repère simple : un blanc sec avec le poisson et les fruits de mer, un rouge léger avec la volaille et la charcuterie, un rouge plus fort avec la viande rouge, un blanc avec beaucoup de fromages, un vin doux avec le dessert. Un plat du Sud va souvent avec un vin du Sud. Demandez deux propositions à votre caviste ou à votre fournisseur, goûtez avec l'équipe, et écrivez un accord sous trois plats : cela aide à vendre un verre de plus. C'est un usage, je ne connais pas votre cave.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("apprentie?s?|alternante?s?"),
+      mots("cours|cfa|ecole"),
+      mots("rate\\w*|seche\\w*|manque\\w*|absente?s?|(?:va|vont|vient) (?:pas|plus)|absences?"),
+    ],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Un apprenti absent au CFA",
+      texte:
+        "Appelez le CFA pour connaître les dates et demandez à l'apprenti un justificatif : il doit l'envoyer sous 48 heures. Une absence sans justificatif peut être retirée du salaire, pour la durée exacte et rien de plus. Écrivez-lui une lettre de rappel, et prévenez les parents s'il est mineur. Avant une sanction, parlez-en avec le CFA. Ne le faites jamais travailler pendant ses heures de cours. Source : Dreets Nouvelle-Aquitaine.",
+      source: {
+        label: "Dreets Nouvelle-Aquitaine, l'absentéisme en CFA",
+        url: "https://nouvelle-aquitaine.dreets.gouv.fr/sites/nouvelle-aquitaine.dreets.gouv.fr/IMG/pdf/absenteismecfa-2.pdf",
+      },
+      page: { href: "/equipe/conges", label: "Noter l'absence" },
+    },
+  },
+  {
+    si: [
+      mots("clients?|clientes?|enfants?"),
+      mots("casse\\w*|abime\\w*|renverse\\w*"),
+      mots("payer|paie|paye|facturer|rembourser|doit"),
+    ],
+    sauf: mots("combien|serveu\\w*|salariee?s?|dent|manteau|robe|chemise|veste|telephone"),
+    dit: {
+      titre: "Un client casse quelque chose",
+      texte:
+        "Pour un verre ou une assiette, l'usage est de ne rien demander : un geste aimable coûte moins cher qu'un mauvais avis. Vérifiez que personne n'est coupé, ramassez tout et changez les plats voisins. Pour un objet de valeur ou un geste volontaire, vous pouvez demander la réparation : prenez une photo, ses coordonnées et la facture d'achat, et proposez son assurance responsabilité civile. N'ajoutez pas la casse de force sur l'addition. Notez la perte.",
+      page: { href: "/stocks/pertes", label: "Noter la casse" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("dimanches?"), mots("stagiaires?|mineure?s?|1[5-7] ans"), mots("travaill\\w*|bosser|venir|planning")],
+    sauf: mots("apprentie?s?|combien|qui|1er mai|ferie"),
+    dit: {
+      titre: "Un jeune qui travaille le dimanche",
+      texte:
+        "Un apprenti, oui : la restauration fait partie des métiers où même un apprenti mineur peut travailler le dimanche, avec deux jours de repos de suite chaque semaine. Un stagiaire suit sa convention de stage : si le dimanche n'y est pas écrit, demandez l'accord de l'école avant. Vérifiez aussi les horaires du soir avant 18 ans. Source : Service-Public.",
+      source: {
+        label: "Service-Public, travail le dimanche",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F13887",
+      },
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:je veux|j aimerais|je voudrais|je pense|envie d|comment|faut il quoi pour) .*ouvrir"),
+      mots("le (?:dimanche|lundi)|un jour de plus|le midi|le soir|7 jours sur 7"),
+    ],
+    sauf: mots("combien|ferie|noel|1er|terrasse|quel jour"),
+    dit: {
+      titre: "Ouvrir un jour ou un service de plus",
+      texte:
+        "Un restaurant n'a pas d'autorisation à demander pour ouvrir le dimanche, mais lisez votre bail et le règlement de l'immeuble. Chaque salarié garde ses jours de repos : il faut donc souvent une personne de plus. Demandez-moi « Combien me rapporte le samedi ? » pour un jour proche, puis comptez les salaires, l'énergie et les marchandises. Essayez huit semaines, annoncez-le sur Google, et comparez les ventes de toute la semaine : une partie des clients change juste de jour.",
+      page: { href: "/ventes/analyse", label: "Voir les ventes par jour" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("mineure?s?|1[2-7] ans|moins de 18 ans"),
+      mots(
+        "trancheuses?|hachoirs?|petrins?|cutters?|laminoirs?|batteurs?|robots?|coupe (?:legumes|jambon)|machines?(?! a cafe)",
+      ),
+    ],
+    sauf: mots("clients?|clientes?"),
+    dit: {
+      titre: "Un mineur et une machine dangereuse",
+      texte:
+        "Non, arrêtez-le tout de suite : avant 18 ans, pas de trancheuse, de hachoir ni de machine dont la partie qui coupe ou tourne reste accessible. La seule exception est un jeune d'au moins 15 ans en formation professionnelle, comme un apprenti ou un élève en CAP : vous devez d'abord envoyer une déclaration à l'inspection du travail, le former, avoir un avis médical, et le faire encadrer par une personne compétente. Un stage d'observation ne suffit jamais. Source : INRS.",
+      source: {
+        label: "INRS, jeunes travailleurs",
+        url: "https://www.inrs.fr/demarche/jeunes-travailleurs/reglementation.html",
+      },
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+    },
+  },
+  {
+    si: [mots("(?:a|ai|avoir|attrape|attraper|ont|de|cas de) (?:\\w+ )?(?:la )?(?:gale|galle)")],
+    sauf: mots("galere|combien"),
+    dit: {
+      titre: "La gale dans l'équipe",
+      texte:
+        "La personne voit un médecin aujourd'hui et reste chez elle jusqu'à la date qu'il donne : le plus souvent 3 jours après le début du traitement. La gale passe par un contact long de peau à peau, parfois par le linge. Lavez à 60 °C ses vêtements de travail et les torchons partagés ; ce qui ne se lave pas reste 3 jours dans un sac fermé. Prévenez les collègues qui ont eu un contact proche, sans dire son nom, et le médecin du travail. Source : agence régionale de santé.",
+      source: {
+        label: "ARS Nouvelle-Aquitaine, la gale",
+        url: "https://www.nouvelle-aquitaine.ars.sante.fr/media/12137/download",
+      },
+      page: { href: "/equipe/conges", label: "Noter l'absence" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("cuisini\\w*|commis|chef|plongeu\\w*|serveu\\w*|salariee?s?|employee?s?|equipier|apprentie?|extra"),
+      mots("(?:a|ont) (?:\\w+ )?(?:la |une )?(?:gastro|diarrhee|plaie infectee)|(?:a|ont) vomi"),
+    ],
+    sauf: mots("combien|arret|paye\\w*|salaire|remplac\\w*|clients?|cliente"),
+    dit: MALADE_EN_CUISINE,
+  },
+  {
+    si: [
+      mots("ratio|pourcentage|part|moyenne|repere"),
+      mots("personnel|salaires?|masse salariale|equipe"),
+      mots("normale?|moyenne|metier|habituel\\w*|conseillee?|en restauration|dans la restauration"),
+    ],
+    sauf: mots("age|ages|anciennete|mon|ma|mes|notre|nos|hier|semaine|mois|annee|combien d heures"),
+    dit: {
+      titre: "La part habituelle des salaires",
+      texte: `Un repère courant du métier : ${BENCHMARKS.laborPct.toString()} % des ventes HT au plus, cotisations comprises. Avec les marchandises, visez ${BENCHMARKS.primePct.toString()} % au plus. Un restaurant gastronomique dépasse souvent, un service au comptoir reste en dessous. C'est un usage, pas une norme.`,
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:perdu|perds|parti|partie|quitte|nous quitte)"),
+      mots(
+        "(?:gros|bon|grand|meilleur|fidele|important|vieux) clients?|clients? (?:regulier|fidele|important)|un habitue",
+      ),
+    ],
+    sauf: mots("combien|sans payer|quels?"),
+    dit: {
+      titre: "Un bon client perdu",
+      texte:
+        "Appelez-le vous-même, sans chercher à vous défendre : demandez ce qui n'allait pas et proposez un geste simple, comme une table offerte. Notez la raison : si deux clients disent la même chose, c'est cela qu'il faut corriger. S'il venait avec un groupe ou une entreprise, comptez ce qu'il pesait dans vos ventes et cherchez une ou deux entreprises voisines pour remplir les mêmes jours. C'est un usage du métier.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("clients?|clientes?|quelqu un"),
+      mots("(?:demande|veut|voudrait|reclame) (?:\\w+ )?(?:la |une |notre |ma )recette(?: .+)?"),
+    ],
+    sauf: mots("combien|du jour|hier|semaine|mois"),
+    dit: {
+      titre: "Un client demande la recette",
+      texte:
+        "Rien ne vous oblige à la donner : vous pouvez dire gentiment que c'est le secret de la maison. En revanche, vous devez dire quels allergènes le plat contient. Beaucoup de restaurants donnent les ingrédients principaux, sans les quantités.",
+      page: { href: "/haccp/allergenes", label: "Voir les allergènes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("fournisseurs?|livreurs?|boucher|boulanger|poissonnier|primeur|grossiste|brasseur|caviste"),
+      mots(
+        "(?:livre|livrent|vient|repond|travaille|fournit)(?:nt)? (?:plus|pas)|(?:a |est )?(?:ferme|en faillite|en liquidation|en greve|en rupture)|arrete (?:de livrer|son activite)",
+      ),
+    ],
+    sauf: mots("combien|quels?|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|jours? feries?|paye\\w*"),
+    dit: {
+      titre: "Un fournisseur qui ne livre plus",
+      texte:
+        "Appelez-le pour savoir si c'est pour un jour ou pour de bon, et demandez une réponse écrite. Pour ce service, passez chez un grossiste ou un autre fournisseur, en gardant tickets et étiquettes. Demandez à deux concurrents un prix sur vos dix produits les plus achetés. Annulez les commandes en attente par écrit, et réclamez avoirs et acomptes avant de changer. Vérifiez les allergènes des produits de remplacement, puis modifiez vos fiches techniques.",
+      page: { href: "/achats/commandes", label: "Voir les commandes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:nom|contact) (?:de |du |de la |de l |d )(?:mon |ma |notre |mes )?(?:comptable|expert comptable|plombier|electricien|frigoriste|chauffagiste|assureur|banquier|avocat|depanneur|proprietaire|syndic|serrurier|medecin du travail)",
+      ),
+    ],
+    sauf: mots("combien|urgences?"),
+    dit: {
+      titre: "Vos contacts utiles",
+      texte:
+        "Vos contacts notés sont dans l'annuaire : comptable, dépanneurs, assureur, propriétaire. S'il n'y est pas, regardez en haut d'une facture ou d'un contrat, puis ajoutez-le pour le retrouver la prochaine fois.",
+      page: { href: "/administratif/annuaire", label: "Ouvrir l'annuaire" },
+    },
+  },
+  {
+    // « Il me manque un serveur ce soir » : la personne le dit, je ne réponds pas que tout le monde est là.
+    si: [
+      mots(
+        "(?:me |nous )(?:manque|faudrait) (?:une? |\\d+ |deux |trois |quatre |plusieurs |quelqu un|du monde|du personnel)?(?: ?(?:serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|barman|runner|extra|personnes?|bras))?",
+      ),
+      mots(
+        "quelqu un|du monde|du personnel|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|barman|runner|extra|personnes?|bras",
+      ),
+    ],
+    sauf: mots("combien|qui|heures?|salaire|euros?|semaine prochaine|mois"),
+    dit: PERSONNE_MANQUE.dit,
+  },
+  {
+    si: [
+      mots("j ai|on a|je viens d|on vient d"),
+      mots("(?:embauche|recrute|embaucher|recruter|pris) (?:quelqu un|un\\w* (?!client)\\w+|une personne)"),
+    ],
+    sauf: mots("combien|quand|comment recruter"),
+    dit: {
+      titre: "Une personne vient d'être embauchée",
+      texte:
+        "Avant sa première heure de travail : la déclaration d'embauche (DPAE), obligatoire même pour un seul soir. Vérifiez sa pièce d'identité, et l'autorisation de travail si elle n'est pas d'un pays de l'Union européenne. Faites signer le contrat, inscrivez-la à la mutuelle et au registre du personnel, et prévoyez la visite médicale. Créez ensuite sa fiche dans l'équipe, puis ajoutez-la au planning.",
+      page: { href: "/equipe", label: "Créer sa fiche" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:faire|demander|obtenir|avoir|recevoir|noter) (?:un |mon |l )avoirs?|avoir (?:du|au|chez le|d un) (?:fournisseur|client)",
+      ),
+    ],
+    sauf: mots("combien|quels?|liste|un avoir (?:recu|du mois)|note|avis"),
+    dit: {
+      titre: "Un avoir",
+      texte:
+        "Pour un fournisseur : écrivez ce qui manque ou est abîmé sur le bon de livraison, envoyez une photo le jour même, et demandez l'avoir avec le numéro de la facture. Ne payez pas la facture entière avant de l'avoir reçu, ou notez la somme à déduire. Pour un client : l'avoir se fait sur votre caisse ou votre logiciel de facturation, jamais en changeant une facture déjà envoyée.",
+      page: { href: "/achats/avoirs", label: "Voir les avoirs" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("controles?|inspection|inspecteurs?|ddpp"), mots("prepar\\w*|faire quoi|je montre quoi|quoi montrer")],
+    sauf: mots("combien|resultats?|note|caisse|fiscal|urssaf|travail|quels?|quand|alcootest"),
+    dit: CONTROLE_HYGIENE,
+  },
+  {
+    si: [
+      mots("terrasses?"),
+      mots("ouvrir|installer|mettre|creer|agrandir|sortir|faire"),
+      mots("peux|peut|puis|droit|autorisation|faut|comment|dois"),
+    ],
+    sauf: mots(
+      "combien|demain|ce soir|ce midi|aujourd|samedi|dimanche|chauff\\w*|fumer|bruit|heures?|meteo|temps|ventes?|musique|planning|reserv\\w*",
+    ),
+    dit: {
+      titre: "Installer une terrasse",
+      texte:
+        "Sur le trottoir ou une place, il faut une autorisation d'occupation du domaine public, demandée à la mairie, ou à la préfecture sur une grande route. Elle est personnelle, à durée limitée, et payante. Sur un terrain privé, demandez l'accord du propriétaire ou de la copropriété. Laissez le passage des piétons libre. Pour servir de l'alcool dehors, vérifiez que votre licence couvre la terrasse. Prévenez aussi votre assurance. Source : Service-Public Entreprendre.",
+      source: {
+        label: "Service-Public Entreprendre, terrasse sur le domaine public",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F10003",
+      },
+      page: { href: "/administratif/documents", label: "Ranger l'autorisation" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("food cost|cout matiere|ratio matiere|cout des marchandises|cout des plats"),
+      mots("trop|baisser|reduire|diminuer|explose\\w*|ameliorer|eleve|haut"),
+      mots("quoi|comment|que faire|baisser|reduire|diminuer|aide"),
+    ],
+    sauf: mots("combien|semaine derniere|mois dernier"),
+    dit: {
+      titre: "Faire baisser le coût des marchandises",
+      texte:
+        "Prenez vos dix plats les plus vendus et refaites leur fiche technique avec les prix d'achat du jour : c'est là que se cache presque tout l'écart. Pesez les portions pendant un service. Comparez vos dix plus gros achats chez deux fournisseurs. Notez les pertes chaque soir pendant deux semaines. Ensuite seulement, montez le prix des plats qui se vendent bien et rapportent peu, ou retirez-les. Vérifiez aussi que toutes les factures du mois sont arrivées, sinon le chiffre est faux. C'est un usage du métier.",
+      page: { href: "/menus", label: "Ouvrir les fiches techniques" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("stocks?|inventaire"), mots("valait|valeur|vaut"), mots("dernier|derniere|avant|hier|passee?|\\d{4}")],
+    sauf: mots("dernier inventaire"),
+    dit: {
+      titre: "La valeur du stock avant",
+      texte:
+        "Je connais la valeur du stock d'aujourd'hui, pas celle d'une date passée. Pour l'avoir, gardez un inventaire à la fin de chaque mois : l'écart entre deux inventaires montre ce qui a été vraiment consommé.",
+      page: { href: "/stocks", label: "Voir le stock" },
+      certitude: "partielle",
+    },
+  },
   {
     si: [
       mots("perim\\w*|expir\\w*|dlc|dates? (?:limites?|courtes?)|a consommer"),
@@ -164,21 +489,6 @@ const USAGES: readonly RegleDite[] = [
       texte:
         "C'est vous qui fixez les dates, en tenant compte de sa situation. Regardez qui est déjà absent et les réservations de ces jours, puis répondez vite et par écrit. Si vous refusez, proposez d'autres dates. Traitez tout le monde avec la même règle, par exemple une année sur deux pour Noël. La demande se valide dans les congés, et le planning suit.",
       page: { href: "/equipe/conges", label: "Voir les congés" },
-    },
-  },
-  {
-    si: [
-      mots("il y a|j ai vu|on a vu|j ai trouve|on a trouve|j ai|on a|vu"),
-      mots(
-        "(?:une?|des|deux|plusieurs) (?:petite?s? )?(?:souris|rats?|cafards?|blattes?|fourmis|mites?|asticots?|vers)",
-      ),
-    ],
-    sauf: mots("combien|contrat|passage|vendu\\w*|avis"),
-    dit: {
-      titre: "Un nuisible au restaurant",
-      texte:
-        "Jetez les aliments touchés ou ouverts à côté, et fermez les autres dans des boîtes. Nettoyez et désinfectez la zone, puis cherchez le passage : trou, tuyau, bas de porte. Appelez votre société de lutte contre les nuisibles aujourd'hui, et ne posez pas de poison près des aliments. Notez la date et ce que vous avez fait : un contrôleur peut le demander.",
-      page: { href: "/haccp", label: "Ouvrir HACCP" },
     },
   },
   {
@@ -677,13 +987,13 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "viandes?|poissons?|poulets?|volailles?|sauces?|produits?|plats?|creme|lait|oeufs?|fruits de mer|huitres?|moules?|jambon",
+        "viandes?|poissons?|poulets?|volailles?|sauces?|produits?|plats?|creme|lait|oeufs?|fruits de mer|huitres?|moules?|jambon|pains?|baguettes?|brioches?|farine|fruits?|yaourts?|charcuterie|crevettes?|saumon|thon|steaks?|boeuf|porc|agneau|fromages?|beurre|legumes?|salades?|saucisses?|bouillon|riz",
       ),
       mots(
-        "(?:sent|sentent|odeur|couleur|aspect) (?:\\w+ )?(?:mauvais\\w*|bizarres?|fort|drole|pas bon|le \\w+|suspecte?|anormale?|gris|verdatre)|tourne|moisie?s?|gonflee?s?|collante?s?|gluante?s?",
+        "(?:sent|sentent|odeur|couleur|aspect) (?:\\w+ )?(?:mauvais\\w*|bizarres?|fort|drole|pas bon|le \\w+|suspecte?|anormale?|gris|verdatre|l ammoniaque)|(?:pas|plus) (?:l air )?frais|tourne|moisi\\w*|gonflee?s?|collante?s?|gluante?s?",
       ),
     ],
-    sauf: mots("combien|avis|ventes?|vendu\\w*|prix|marge"),
+    sauf: mots("combien|gonfle pas|leve pas|pate a pain|avis|ventes?|vendu\\w*|prix|marge"),
     dit: {
       titre: "Un produit douteux",
       texte:
@@ -822,7 +1132,7 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      /(?<= |^)(?:il )?(?:manque|manquait|manquent)(?: \d+(?:,\d+)? ?(?:€|euros?)?| de l argent)? (?:dans |en |a |sur )(?:la |ma )?caisse(?= |$)|(?<= |^)(?:trou|ecart|erreur) (?:de |dans la |en )caisse(?= .*(?:que faire|quoi|comment))|(?<= |^)(?:trop d argent|\d+(?:,\d+)? ?(?:€|euros?) (?:de|en) trop) (?:dans |en )(?:la |ma )?caisse(?= |$)/,
+      /(?<= |^)(?:il )?(?:manque|manquait|manquent)(?: \d+(?:,\d+)? ?(?:€|euros?)?| de l argent)? (?:dans |en |a |sur )(?:la |ma )?caisse(?= |$)|(?<= |^)(?:trou|ecart|erreur) (?:de |dans la |en )caisse(?= .*(?:que faire|quoi|comment))|(?<= |^)(?:trop d argent|\d+(?:,\d+)? ?(?:€|euros?) (?:de|en) trop) (?:dans |en )(?:la |ma )?caisse(?= |$)|(?<= |^)caisse (?:est |n est |ne |n )?(?:fausse|pas juste|pas bonne|tombe pas juste)(?= |$)/,
     ],
     dit: {
       titre: "La caisse ne tombe pas juste",
@@ -864,7 +1174,7 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("terminal|tpe|lecteur de cartes?|machine a carte|appareil a carte|carte bancaire|cb"),
+      mots("terminal|tpe|lecteur de cartes?|machine a carte|appareil a carte|cartes? (?:bancaires?|bleues?)|cb"),
       mots("en panne|(?:marche|fonctionne|passe)(?:nt)? (?:plus|pas)|bloquee?|a lache|connecte plus"),
     ],
     sauf: mots("combien|hier|encaiss\\w*"),
@@ -929,10 +1239,12 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("manqu\\w*|pas tout recu|(?:est|etait|encore|toujours) incomplete?s?"),
+      mots(
+        "manqu\\w*|oublie|oublies|pas tout recu|(?:moins|pas) (?:que |ce qui (?:etait|est) |autant que )?(?:prevue?s?|commandee?s?)|(?:est|etait|encore|toujours) incomplete?s?",
+      ),
       mots("livraisons?|livreu\\w*|livre|livree?s?"),
     ],
-    sauf: mots("combien|quelles?|liste|livreurs?|retards?|ce mois|cette semaine"),
+    sauf: mots("combien|quelles?|liste|manque (?:un|de|des|deux) livreurs?|retards?|ce mois|cette semaine"),
     dit: {
       titre: "Il manque des produits dans une livraison",
       texte:
@@ -1071,12 +1383,12 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "ivres?|saoule?s?|soule?s?|bourree?s?|alcoolisee?s?|drogue\\w*|a bu|(?:sent|sentait|pue) (?:l |la |le )?(?:alcool|vin|biere)",
+        "ivres?|saoule?s?|soule?s?|bourree?s?|alcoolisee?s?|drogue\\w*|defonce\\w*|cannabis|cocaine|a bu|boit|boivent|buvait|(?:sent|sentait|pue) (?:l |la |le )?(?:alcool|vin|biere)",
       ),
-      mots("salariee?s?|serveu\\w+|cuisiniere?s?|employee?s?|plongeu\\w+|chef|barman|commis|equipe|quelqu un"),
+      mots("salariee?s?|serveu\\w+|cuisiniere?s?|employee?s?|plongeu\\w+|chef|second|barman|commis|equipe|quelqu un"),
     ],
     dit: {
-      titre: "Un salarié ivre au travail",
+      titre: "Un salarié ivre ou drogué au travail",
       texte:
         "Ne le laissez ni travailler ni conduire : éloignez-le des couteaux et du feu, et mettez-le au calme avec quelqu'un. Appelez un proche, ou le 15 s'il va mal. Notez l'heure, les faits et les témoins. Voyez la suite le lendemain, à froid, avec votre cabinet de paie ou un avocat avant toute sanction.",
     },
@@ -1257,7 +1569,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots("annule\\w*|desiste\\w*|decommande\\w*|n est pas venue?"),
-      mots("clients?|clientes?|groupe"),
+      mots("clients?|clientes?|groupe|table \\d+"),
       mots("tables?|reservations?|groupe|\\d+ (?:personnes|couverts)"),
     ],
     sauf: mots("combien|qui|quels?|liste|taux|arrhes|acompte"),
@@ -1998,7 +2310,10 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
-    si: [mots("prelevements?|virements?|cheques?"), mots("refuse\\w*|rejet\\w*|impaye\\w*|sans provision|bloque\\w*")],
+    si: [
+      mots("prelevements?|virements?|cheques?|(?:ma|notre) carte(?: bancaire| bleue)?"),
+      mots("refuse\\w*|rejet\\w*|impaye\\w*|sans provision|bloque\\w*"),
+    ],
     sauf: mots("combien|quels?|liste|un client|du client|d un client"),
     dit: {
       titre: "Un paiement refusé par la banque",
@@ -2054,7 +2369,9 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("differences?|ecarts?|rapprocher|rapprochement|correspond\\w*|compare\\w*"),
+      mots(
+        "differences?|ecarts?|(?:pas|jamais) (?:pareil|les memes?|le meme|d accord|egales?)|rapprocher|rapprochement|correspond\\w*|compare\\w*",
+      ),
       mots("caisse|encaissements?|ventes"),
       mots("banque|bancaires?|releves?"),
     ],
@@ -2091,7 +2408,7 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("besoin(?: de| d| urgent)?|manque|trouver|emprunter|avoir"),
+      mots("besoin(?: de| d| urgent)?|il (?:me|nous) faut|manque|trouver|emprunter|avoir"),
       mots("\\d{3,6} ?(?:€|euros?)|argent|tresorerie|cash"),
       mots("vite|rapidement|urgence|urgent|tout de suite|emprunter|pret|avance"),
     ],
@@ -2126,15 +2443,7 @@ const USAGES: readonly RegleDite[] = [
       mots("travaill\\w*|bosser|venir|cuisin(?:e|er)|service|rester|travail"),
     ],
     sauf: mots("combien|arret|paye\\w*|salaire|remplac\\w*|clients?|cliente"),
-    dit: {
-      titre: "Un salarié malade en cuisine",
-      texte:
-        "Avec une diarrhée, une gastro, des vomissements ou une plaie infectée, il ne doit pas toucher aux aliments ni entrer en cuisine s'il y a un risque de les contaminer : c'est la règle d'hygiène européenne. Il doit vous le dire tout de suite. Pour un rhume ou une toux : masque, mains lavées souvent, et plutôt un poste loin des plats prêts à servir. En cas de doute, demandez un avis médical avant de le remettre en cuisine.",
-      source: {
-        label: "Règlement européen 852/2004, annexe II, chapitre VIII",
-        url: "https://eur-lex.europa.eu/legal-content/FR/TXT/?uri=CELEX:32004R0852",
-      },
-    },
+    dit: MALADE_EN_CUISINE,
   },
   {
     si: [
@@ -2252,16 +2561,40 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
-    si: [
-      mots("pains?|baguettes?|brioches?|viennoiseries"),
-      mots("rassis|dur|secs?|d hier|de la veille|reste|restes|moisi\\w*"),
-    ],
-    sauf: mots("combien|commander|fournisseur|boulanger|stock"),
+    si: [mots("pains?|baguettes?|brioches?|viennoiseries"), mots("rassis|dur|secs?|d hier|de la veille|reste|restes")],
+    sauf: mots("combien|moisi\\w*|commander|fournisseur|boulanger|stock"),
     dit: {
       titre: "Du pain rassis",
       texte:
         "Rassis mais sain, il se cuisine : pain perdu, croûtons, chapelure, farce. Gardez-le au sec, avec la date, et servez-vous-en vite. Une seule trace de moisi : jetez tout le pain, pas seulement le morceau. Ne resservez jamais le pain revenu d'une table. Pour en avoir moins, notez ce qui reste chaque soir et baissez la commande.",
       page: { href: "/stocks/pertes", label: "Noter une perte" },
+    },
+  },
+  {
+    si: [
+      mots("frigos?|refrigerateurs?|chambres? froides?"),
+      mots("rang\\w*|mettre|mets|met|place\\w*|poser|pose"),
+      mots("en haut|en bas|haut|bas|etageres?|ou|comment|ranger|range"),
+    ],
+    sauf: mots("combien|temperature|hier|degres?|panne|neuf|nouveau|installer|acheter"),
+    dit: {
+      titre: "Ranger une chambre froide",
+      texte:
+        "En haut, ce qui est prêt à manger : plats cuits, desserts, charcuterie. Au milieu, les produits laitiers et les préparations. En bas, la viande et le poisson crus, pour que leur jus ne coule sur rien d'autre. Les légumes non lavés restent à part. Tout est couvert, daté, et rien n'est posé au sol. Laissez de la place pour que l'air circule. C'est un usage du métier : votre plan de maîtrise sanitaire passe avant.",
+    },
+  },
+  {
+    si: [
+      mots("chef|cuisinier\\w*|serveu\\w*|second|plongeu\\w*|barman|responsable|salariee?|employee?"),
+      mots("(?:part|est|sera|etre) (?:\\w+ )?(?:en )?(?:vacances|conges?|absente?|arret)"),
+      mots("comment|quoi|organis\\w*|remplac\\w*"),
+    ],
+    sauf: mots("combien|quand|qui|solde|payer|paye\\w*|droit|refuser"),
+    dit: {
+      titre: "Remplacer une personne absente",
+      texte:
+        "Regardez d'abord qui, dans l'équipe, sait tenir le poste et combien d'heures il lui reste. Ensuite, un extra ou un contrat court pour remplacer cette personne, avec une déclaration avant l'embauche. Faites écrire les fiches des plats, les commandes et les contacts avant le départ, et raccourcissez la carte si besoin. Demandez « Qui peut remplacer » avec le prénom et le jour, je cherche dans le planning. C'est un usage du métier.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
     },
   },
 ];

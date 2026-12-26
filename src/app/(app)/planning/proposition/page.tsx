@@ -214,8 +214,9 @@ export default async function PlanningProposalPage({
         </CardTitle>
         {!p.shifts.length ? (
           <p className="text-sm text-muted">
-            Rien à ajouter : le planning de cette semaine couvre déjà le besoin prévu (ou aucun horaire habituel
-            n&apos;est connu).
+            {p.days.some((d) => !d.closed) && p.days.every((d) => d.closed || d.neededMinutes === null)
+              ? "Rien à proposer : ALTAIR ne connaît pas encore vos horaires habituels. Faites vos premiers plannings, il s'en servira."
+              : "Rien à ajouter : le planning de cette semaine couvre déjà le besoin prévu."}
           </p>
         ) : (
           <ActionForm

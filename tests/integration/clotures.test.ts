@@ -467,7 +467,7 @@ describe("Mois clos : chemins d'écriture indirects (FIN-004, revue d'intégrati
     await decidePennylaneMatch(A.ctx, { recordId: maint!.id, purchaseInvoiceId: oct!.id, decision: "distinct" });
   });
 
-  it("premier inventaire en cours de mois clos : le mois reste chiffré sur ses achats, l'intervalle n'y remonte pas", async () => {
+  it("C19-244 : premier inventaire en cours de mois clos, l'intervalle qui en part est protégé lui aussi", async () => {
     const co = (await db.select().from(schema.companies).where(eq(schema.companies.organizationId, A.org.id)))[0]!;
     const est3 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot Neuf" })).id;
     await db.insert(schema.inventories).values({
@@ -481,7 +481,11 @@ describe("Mois clos : chemins d'écriture indirects (FIN-004, revue d'intégrati
       validatedAt: new Date(),
     });
     await closePeriod(A.ctx, { establishmentId: est3, month: "2026-11", today: TODAY });
-    await createInventory(A.ctx, { establishmentId: est3, countDate: "2026-12-20" });
+    // Après ce premier inventaire, l'achat de décembre ne change que son jour ; un inventaire recalcule novembre dès le 16.
+    await invoice("2026-12-02", "150.00", "F-neuf-0", est3);
+    await expect(createInventory(A.ctx, { establishmentId: est3, countDate: "2026-12-20" })).rejects.toThrow(
+      /Novembre 2026 est clôturé/,
+    );
     await db.insert(schema.inventories).values({
       organizationId: A.org.id,
       establishmentId: est3,
@@ -492,7 +496,8 @@ describe("Mois clos : chemins d'écriture indirects (FIN-004, revue d'intégrati
       validatedBy: A.userId,
       validatedAt: new Date(),
     });
-    await invoice("2026-12-03", "200.00", "F-neuf-1", est3);
+    await expect(invoice("2026-12-03", "200.00", "F-neuf-1", est3)).rejects.toThrow(/Novembre 2026 est clôturé/);
+    await invoice("2026-12-08", "200.00", "F-neuf-2", est3);
   });
 
   it("sans inventaire après un mois clos, les achats du mois suivant restent possibles ; un nouvel inventaire, lui, est refusé", async () => {

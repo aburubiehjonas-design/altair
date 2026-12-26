@@ -37,6 +37,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertPeriodOpen, closedMonthsIn, monthBounds as monthBoundsOf } from "@/lib/services/finance/period-guard";
 import { monthLabel } from "@/lib/finance/fixed-charges";
 import { BOOKS_CHARGE_RATE_NOTE, chargeRateFromBooks, type BooksPayrollMonth } from "@/lib/finance/books-payroll";
+import { objectifEnVigueur } from "@/lib/finance/planning-objectives";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { motifSaisi } from "@/lib/format/motif";
@@ -578,6 +579,7 @@ export async function getPayrollParameters(ctx: AccessContext, establishmentId: 
       sourceNote: p.sourceNote,
       minProductivityHt: p.minProductivityHt,
       mealValue: p.mealValue,
+      clearedObjectives: p.clearedObjectives,
       createdAt: p.createdAt,
       author: schema.users.displayName,
     })
@@ -709,7 +711,11 @@ export async function savePayrollParameters(
         ),
       );
     // Même date d'effet : un champ laissé vide garde la valeur de la version (pour l'effacer, supprimer la version).
+    // Un objectif retiré à cette date le reste, sauf s'il est fixé ici.
     const values = {
+      clearedObjectives: (before?.clearedObjectives ?? []).filter(
+        (k) => !(k === "laborAlertPct" && data.laborAlertPct) && !(k === "minProductivityHt" && data.minProductivityHt),
+      ),
       employerChargePct: data.employerChargePct ?? before?.employerChargePct ?? null,
       laborAlertPct: data.laborAlertPct ?? before?.laborAlertPct ?? null,
       sourceNote: data.sourceNote ?? before?.sourceNote ?? null,
@@ -820,9 +826,12 @@ export async function laborAlertThresholds(
         ),
   ]);
   for (const id of establishmentIds) {
-    const v = params.find((x) => x.establishmentId === id && x.laborAlertPct !== null);
-    if (v?.laborAlertPct) {
-      out.set(id, { pct: v.laborAlertPct, source: "parametre" });
+    const seuil = objectifEnVigueur(
+      params.filter((x) => x.establishmentId === id),
+      "laborAlertPct",
+    );
+    if (seuil) {
+      out.set(id, { pct: seuil, source: "parametre" });
       continue;
     }
     const bud = budgets.find((x) => x.establishmentId === id);

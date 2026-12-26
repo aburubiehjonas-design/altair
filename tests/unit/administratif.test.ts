@@ -10,6 +10,7 @@ import {
   isComplete,
   pieceAction,
   progressOf,
+  shownPieces,
 } from "@/lib/administratif/catalogue";
 import { pageOf } from "@/lib/administratif/pages";
 import { guessDocument } from "@/lib/administratif/read-document";
@@ -25,7 +26,7 @@ import {
   type AdminDoc,
 } from "@/lib/services/administratif/administratif-board";
 import { oldControls } from "@/lib/services/administratif/administratif-securite";
-import { consentedPieces } from "@/lib/services/administratif/administratif-share";
+import { consentedPieces, pieceSays } from "@/lib/services/administratif/administratif-share";
 
 const doc = (o: Partial<AdminDoc> = {}): AdminDoc => ({
   id: "1",
@@ -399,6 +400,41 @@ describe("dossier de plus de 60 pièces (C05-038)", () => {
     expect(cleanPieces(docs)).toHaveLength(60);
     expect(extraPieces(docs)).toBe(3);
     expect(extraPieces([...docs.slice(0, 60), docs[0]!, "inconnu"])).toBe(0);
+  });
+});
+
+describe("ligne d'une pièce côté contrôleur (C05-112)", () => {
+  const f = (issuedOn: string | null) => ({ fileName: "r.pdf", issuedOn });
+  const none = { docs: [], payslips: [], purchases: [] };
+  const gaz = { code: "gaz", source: "document" as const, hint: "dernier rapport, réserves levées", ...none };
+  it("un papier déposé montre sa date, jamais la consigne", () => {
+    expect(pieceSays({ ...gaz, docs: [f("2026-03-04")] })).toBe("document du 04/03/2026");
+    expect(pieceSays({ ...gaz, docs: [f(null)] })).toBe("document joint");
+    expect(pieceSays({ ...gaz, docs: [f("2026-03-04"), f("2026-05-01"), f(null)] })).toBe(
+      "3 documents, le plus récent du 01/05/2026",
+    );
+    expect(pieceSays({ ...gaz, docs: [f("2026-03-04"), { fileName: null, issuedOn: "2026-09-09" }] })).toBe(
+      "document du 04/03/2026",
+    );
+  });
+  it("bulletins, factures et registre continué sont nommés ; une pièce d'un module garde sa ligne", () => {
+    expect(pieceSays({ ...gaz, code: "paie", payslips: [1, 2] })).toBe("2 bulletins");
+    expect(pieceSays({ ...gaz, code: "fact", purchases: [1] })).toBe("liste des factures de la période");
+    expect(pieceSays({ ...gaz, code: "secu", docs: [f(null)], withRegister: true })).toBe(
+      "document joint et registre tenu dans ALTAIR",
+    );
+    expect(pieceSays({ ...gaz, code: "duerp", source: "rh", hint: "dernière version publiée" })).toBe(
+      "dernière version publiée",
+    );
+    expect(pieceSays({ ...gaz, code: "dpae", source: "rh", hint: "un par embauche" })).toBe("accusés enregistrés");
+  });
+});
+
+describe("choix des pièces envoyé vide (C05-111)", () => {
+  it("les pièces du contrôle par défaut, le choix quand il y en a un, rien quand tout est décoché", () => {
+    expect(shownPieces(["kbis", "bail"], [], false)).toEqual(["kbis", "bail"]);
+    expect(shownPieces(["kbis", "bail"], ["kbis"], true)).toEqual(["kbis"]);
+    expect(shownPieces(["kbis", "bail"], [], true)).toEqual([]);
   });
 });
 

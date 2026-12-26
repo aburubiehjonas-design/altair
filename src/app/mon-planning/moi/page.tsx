@@ -41,6 +41,7 @@ import {
 } from "@/components/ui/settings-list";
 import { todayParis } from "@/lib/web/scope";
 import { noCurrentContractText } from "../documents/contract-text";
+import { mySubmit } from "@/components/team/my-space/styles";
 import { NotLinked } from "@/components/team/my-space/not-linked";
 
 export const metadata = { title: "Moi" };
@@ -96,13 +97,18 @@ export default async function MyProfilePage() {
       <SettingsDisclosure
         icon={BellRing}
         label="Essayer les notifications"
-        hint="Vérifier qu'elles arrivent sur ce téléphone"
+        hint="Vérifier qu'elles arrivent sur cet appareil"
         data-test-notification
       >
         <p className="mb-3 text-sm text-muted">
-          L&apos;essai arrive dans la cloche et, si vous les avez acceptées, sur ce téléphone dans la minute.
+          L&apos;essai arrive dans la cloche et, si vous les avez acceptées, sur cet appareil dans la minute.
         </p>
-        <ActionForm action={testNotificationAction} submit="M'envoyer une notification d'essai" pending="Envoi…" />
+        <ActionForm
+          action={testNotificationAction}
+          submit="M'envoyer une notification d'essai"
+          pending="Envoi…"
+          buttonClass={mySubmit}
+        />
       </SettingsDisclosure>
     </SettingsGroup>
   );
@@ -156,7 +162,9 @@ export default async function MyProfilePage() {
           </p>
         </div>
       </header>
-      {missing.length > 0 && !e.archivedAt && <CompleteMyFile missing={missing} />}
+      {missing.length > 0 && !e.archivedAt && (
+        <CompleteMyFile missing={missing} known={{ postalCode: e.postalCode, city: e.city }} />
+      )}
       <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
         <div className="space-y-6">
           <SettingsGroup title="Mon travail">
@@ -170,14 +178,17 @@ export default async function MyProfilePage() {
               data-ma-signature-link
             />
             {/* A-15 (v0.559) : disponibilités déclarées par le salarié. */}
-            <SettingsLink
-              href="/mon-planning/disponibilites"
-              icon={CalendarCheck}
-              tone="rh"
-              label="Mes disponibilités"
-              hint="Les jours et heures où vous pouvez travailler"
-              data-mes-disponibilites-link
-            />
+            {/* « Mes autres outils » est caché à l'ordinateur : cette ligne y est la dernière, sans trait dessous. */}
+            <div className={other ? "md:border-b-0!" : undefined}>
+              <SettingsLink
+                href="/mon-planning/disponibilites"
+                icon={CalendarCheck}
+                tone="rh"
+                label="Mes disponibilités"
+                hint="Les jours et heures où vous pouvez travailler"
+                data-mes-disponibilites-link
+              />
+            </div>
             {other && (
               <div className="md:hidden">
                 <SettingsLink href={other} icon={LayoutGrid} label="Mes autres outils" />
@@ -193,7 +204,7 @@ export default async function MyProfilePage() {
           </h2>
           <div className="space-y-4">
             <section className={card}>
-              <h3 className="mb-1 text-body font-bold text-fg">Contrat en cours</h3>
+              <h3 className="mb-1 text-body font-bold text-fg">{c ? "Contrat en cours" : "Mon contrat"}</h3>
               {c ? (
                 <dl className="divide-y divide-border">
                   <Row label="Contrat">{contractKindLabel(c.kind)}</Row>
@@ -238,6 +249,7 @@ export default async function MyProfilePage() {
                   uneFois
                   reset
                   className="mt-3 space-y-3"
+                  buttonClass={mySubmit}
                 >
                   <div>
                     <Label htmlFor="cor-field" required>
@@ -305,6 +317,7 @@ export default async function MyProfilePage() {
                   }}
                   submit="Enregistrer"
                   className="mt-3 space-y-3"
+                  buttonClass={mySubmit}
                 >
                   <div className="grid grid-cols-2 gap-3">
                     <div className="col-span-2">

@@ -13,7 +13,7 @@ import { acceptInvite } from "@/lib/services/team/employee-invitations";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
 import { testPng } from "../fixtures/png";
 
 // Données fictives uniquement (audit RH lot 2 : R-17 et R-18).
@@ -197,6 +197,9 @@ describe("Oubli de pointage signalé (R-18)", () => {
     } finally {
       await db.execute(sql`ALTER TABLE notifications DROP CONSTRAINT zz_panne`);
     }
+    await accesArrete(A.ctx.organizationId, true);
+    expect((await runMissedClockAlerts(at(DAY, "11:20"))).sent).toBe(0);
+    await accesArrete(A.ctx.organizationId, false);
     expect(await runMissedClockAlerts(at(DAY, "11:20"))).toEqual({ sent: 1, establishments: 1 });
     expect((await runMissedClockAlerts(at(DAY, "11:40"))).sent).toBe(0);
     const notes = await db
@@ -344,6 +347,24 @@ describe("Embauche en 8 champs, le salarié complète sa fiche (R-13)", () => {
     expect((await db.select().from(schema.employees).where(eq(schema.employees.id, r.employee.id)))[0]!.city).toBe(
       "Paris",
     );
+    // Rue d'une autre ville : le code postal et la ville la suivent (avant, « 12 rue de Lyon » restait à Paris).
+    expect(await completeMyFile(me, { addressLine: "12 rue Mercière", postalCode: "69002", city: "Lyon" })).toEqual([
+      "addressLine",
+      "postalCode",
+      "city",
+    ]);
+    // Adresse complète : la ville ne bouge plus sans la rue, ni la rue elle-même.
+    await expect(
+      completeMyFile(me, { addressLine: "1 rue de Rivoli", postalCode: "75001", city: "Paris" }),
+    ).rejects.toThrow(/Rien de nouveau/);
+    const [moved] = await db.select().from(schema.employees).where(eq(schema.employees.id, r.employee.id));
+    expect([moved!.addressLine, moved!.postalCode, moved!.city]).toEqual(["12 rue Mercière", "69002", "Lyon"]);
+    // Deux envois en même temps : un seul compte, l'autre le dit.
+    const twice = await Promise.allSettled([
+      completeMyFile(me, { emergencyContact: "Alice" }),
+      completeMyFile(me, { emergencyContact: "Bruno" }),
+    ]);
+    expect(twice.map((x) => x.status).sort()).toEqual(["fulfilled", "rejected"]);
     const notes = await db
       .select()
       .from(schema.notifications)

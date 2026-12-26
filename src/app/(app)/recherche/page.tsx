@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { canSearch } from "@/lib/shell/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { SEARCH_LIMIT, globalSearch, searchFamily, type SearchGroup } from "@/lib/services/core/search";
-import { searchSuggestion } from "@/lib/services/core/search-suggest";
+import { suggestionFor } from "@/lib/services/core/search-suggest";
 import { logged } from "@/lib/fallback";
 import { pluriel } from "@/lib/format/pluriel";
 import { todayParis } from "@/lib/web/scope";
@@ -56,7 +56,7 @@ export default async function SearchPage({
   const q = found.q;
   // Audit 100/100 C-12 : les pages du menu de ce compte d'abord (même calcul que le menu : aucune page refusée).
   const central = isCentralPurchasing(s.user);
-  const menu = menuCategories(s);
+  const menu = await menuCategories(s);
   const pages = family
     ? null
     : searchPages(
@@ -78,11 +78,14 @@ export default async function SearchPage({
   );
   const total = groups.reduce((a, g) => a + g.items.length, 0);
   const more = groups.some((g) => g.more);
-  const suggestion =
-    // Un guide d'aide qui ressemble au mot tapé n'est pas une réponse : la proposition reste utile.
-    groups.some((g) => g.key !== help?.key) || q.length < 2 || found.incomplete
-      ? null
-      : await searchSuggestion(s.ctx, q, todayParis()).catch(logged("recherche-proposition", null));
+  const suggestion = found.incomplete
+    ? null
+    : await suggestionFor(
+        s.ctx,
+        q,
+        todayParis(),
+        groups.filter((g) => g.key !== help?.key),
+      ).catch(logged("recherche-proposition", null));
   const didYouMean = suggestion && (
     <span className="mb-2 block text-base text-fg" data-search-suggestion>
       Vouliez-vous dire{" "}

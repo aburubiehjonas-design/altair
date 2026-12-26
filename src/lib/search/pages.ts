@@ -28,6 +28,21 @@ const typedWords = (v: string) =>
 
 /** Mots courants qui ne sont pas dans le titre de la page (chemin de la page → mots). */
 export const PAGE_WORDS: Record<string, readonly string[]> = {
+  "/administration/abonnement": [
+    "abonnement altair",
+    "facture altair",
+    "prélèvement altair",
+    "prix altair",
+    "tarif altair",
+    "payer altair",
+    "combien coûte altair",
+    "période gratuite",
+    "essai gratuit",
+    "mandat sepa",
+    "iban",
+    "résilier",
+    "arrêter altair",
+  ],
   "/planning": ["horaires", "shift", "emploi du temps", "jours fériés", "météo", "repos", "pause"],
   "/equipe": [
     "salarié",
@@ -45,6 +60,8 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
     "stagiaire",
     "apprenti",
     "saisonnier",
+    "fin de cdd",
+    "renouveler un cdd",
     "médecine du travail",
     "visite médicale",
     "titre de séjour",
@@ -334,11 +351,14 @@ const SMALL_WORDS = new Set(
 
 /** Du plus sûr au moins sûr ; à partir de `WEAK`, ce n'est qu'une ressemblance. */
 const WEAK = 4;
+const glued = (v: string) => v.replace(/[ s]/g, "");
+/** Toute la phrase tapée, à une lettre près dans un mot : avant une page qui n'en contient qu'un mot. */
+const CLOSE = 2.95;
 
 /**
  * Proximité entre la recherche (déjà passée par `searchKey`) et une page, null sans rapport :
  * -1 titre tapé en entier (« Contrôles » n'arrivait qu'en cinquième) ; 0 début d'un mot du titre ; 1 mot courant entier ; 2 début d'un mot courant ; 3 la recherche contient un mot de la page
- * (« facture altair ») ; 4 une faute de frappe près ; 5 au milieu d'un mot (« gélateur »), dès 4 lettres : « congé »
+ * (« facture altair »), mais 2,95 quand toute la phrase y est à une lettre près (« dosier haccp » ouvrait seulement HACCP) ; 4 une faute de frappe près ; 5 au milieu d'un mot (« gélateur »), dès 4 lettres : « congé »
  * proposait « Décongélation » avant « Congés payés ».
  * Un pluriel tapé en entier est un mot fini : « congés » ne commence pas « congélateur » (`raw` : la recherche avec ses « s »).
  */
@@ -362,6 +382,13 @@ export function matchRank(label: string, otherWords: readonly string[], q: strin
   if (starts(title)) return 0;
   if (others.some((w) => ` ${w} `.includes(` ${q} `))) return 1;
   if (others.some(starts)) return 2;
+  // Mots collés, pluriels compris : « plandenettoyage », « fichetechnique ».
+  if (typed.length === 1 && q.length >= 8 && all.some((t) => t.includes(" ") && glued(t) === glued(q))) return 2;
+  // « mon comte » : quand un seul mot compte, les petits mots doivent aussi être dans le titre.
+  const phrase = words.length > 1 ? words : typed;
+  const near = (text: string) =>
+    phrase.every((w) => begins(text, w) || (w.length >= 4 && text.split(" ").some((t) => nearWord(w, t))));
+  if (phrase.length > 1 && all.some((t) => near(t) && phrase.some((w) => begins(t, w)))) return CLOSE;
   // Le mot de la page qui couvre le plus la phrase d'abord : « plat le plus vendu » parle des ventes, pas des fiches.
   const cited = Math.max(0, ...all.filter((w) => w.length >= 4 && ` ${q} `.includes(` ${w} `)).map((w) => w.length));
   if (cited) return 3.9 - (0.9 * cited) / q.length;
@@ -377,7 +404,7 @@ export function matchRank(label: string, otherWords: readonly string[], q: strin
  * vraiment. « horaires » ouvre d'abord le planning, pas « Idées de publications et horaires ».
  */
 const subRank = (rank: number) =>
-  rank < 0 || rank >= WEAK ? rank : rank < 3 ? Math.min(rank + 1.5, 3.4) : rank + 0.05;
+  rank < 0 || rank === CLOSE || rank >= WEAK ? rank : rank < 3 ? Math.min(rank + 1.5, 3.4) : rank + 0.05;
 
 /**
  * Les plus proches d'abord ; une simple ressemblance ne sort que si rien de plus sûr n'existe. `loose` : la recherche ne fait

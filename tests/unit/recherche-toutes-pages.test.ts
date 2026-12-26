@@ -264,3 +264,65 @@ describe("toutes les pages se trouvent par la recherche", () => {
     expect(hrefs("cais")).toEqual(expect.arrayContaining(hrefs("caisse").slice(0, 1)));
   });
 });
+
+describe("abonnement ALTAIR (C08-178)", () => {
+  it.each([
+    "abonnement",
+    "mon abonnement",
+    "facture altair",
+    "combien coûte altair",
+    "période gratuite",
+    "mandat sepa",
+    "IBAN",
+    "résilier",
+  ])("« %s » propose la page Abonnement", (q) => {
+    const found = searchPages(fullMenu, q, () => true, 6)?.items.map((i) => i.href) ?? [];
+    expect(found).toContain("/administration/abonnement");
+  });
+
+  it("la recherche calcule le menu Réglages avec les mêmes droits que la colonne du menu", () => {
+    const keys = (file: string) => {
+      const block = /reglages: \{([^}]*)\}/.exec(readFileSync(`${APP}/${file}`, "utf8"))![1]!;
+      return [...block.matchAll(/^\s*(\w+)[:,]/gm)].map((m) => m[1]).sort();
+    };
+    expect(keys("menu-categories.ts")).toEqual(keys("layout.tsx"));
+    expect(keys("layout.tsx")).toContain("billing");
+  });
+});
+
+describe("une lettre fausse dans un titre de plusieurs mots (C08-180)", () => {
+  const swap = (w: string, k: number) => w.slice(0, k) + w[k + 1] + w[k] + w.slice(k + 2);
+  const wrong: Record<string, (w: string, k: number) => string> = {
+    oubliée: (w, k) => w.slice(0, k) + w.slice(k + 1),
+    doublée: (w, k) => w.slice(0, k) + w[k] + w.slice(k),
+    inversée: swap,
+  };
+  const labels = new Map(
+    fullMenu.flatMap((c) => [...c.entries, ...subPagesOf(c, () => true)].map((e) => [e.href, e.label] as const)),
+  );
+
+  it.each(Object.keys(wrong))("lettre %s : la page reste dans les trois premières", (kind) => {
+    const lost = [...labels].filter(([href, label]) => {
+      const words = label.toLowerCase().split(" ");
+      const long = words.reduce((a, b) => (b.length > a.length ? b : a));
+      // Un mot à trait d'union compte pour deux, un seul mot suit une autre règle (`WEAK`).
+      if (words.filter((w) => w.length >= 4).length < 2 || long.length < 6 || /[-'’]/.test(long)) return false;
+      const q = words.map((w) => (w === long ? wrong[kind]!(w, Math.floor(w.length / 2)) : w)).join(" ");
+      return !(searchPages(fullMenu, q, () => true)?.items ?? []).slice(0, 3).some((i) => i.href === href);
+    });
+    expect(lost).toEqual([]);
+  });
+
+  it.each([
+    ["dosier haccp", "/haccp/dossier"],
+    ["fichetechnique", "/menus"],
+    ["plandenettoyage", "/haccp/nettoyage"],
+    ["mon comte", "/profil"],
+  ])("« %s » ouvre %s", (q, href) => {
+    expect(searchPages(fullMenu, q, () => true)?.items.map((i) => i.href)[0]).toBe(href);
+  });
+
+  it("un mot juste garde sa place : « facture altair » reste devant", () => {
+    expect(searchPages(fullMenu, "facture altair", () => true)?.items[0]?.href).toBe("/administration/abonnement");
+  });
+});

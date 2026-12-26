@@ -8,6 +8,7 @@
  * dans les établissements qui se servent de la pointeuse (au moins un pointage sur les 30 derniers jours), jamais pour une
  * organisation de démonstration. Rien n'est pointé à la place du salarié.
  */
+import { organisationOuverte } from "@/lib/services/core/access";
 import { aLieu } from "@/lib/format/lieu";
 import { and, asc, eq, gte, inArray, isNull, ne, not } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -46,6 +47,7 @@ export async function runMissedClockAlerts(
       and(
         eq(S.date, day),
         eq(schema.organizations.isDemo, false),
+        organisationOuverte(S.organizationId), // C16-167 : le rappel serait noté comme envoyé
         isNull(S.missedClockAlertAt),
         isNull(S.validatedAt),
         eq(S.noShow, false),

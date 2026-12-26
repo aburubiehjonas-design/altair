@@ -13,7 +13,7 @@ import {
 } from "@/lib/services/purchasing/supplier-payment-notices";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { addDays } from "@/lib/finance";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
 
 // Avis de paiement : factures et virements Pennylane fictifs posés directement. Transport « log » : aucun e-mail ne part.
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -277,6 +277,9 @@ describe("Avis de paiement aux fournisseurs", () => {
     await expect(setPaymentNoticesEnabled(viewer, false)).rejects.toBeInstanceOf(PermissionDeniedError);
     await expect(setSupplierPaymentNotice(B.ctx, martin, false)).rejects.toThrow("Fournisseur introuvable.");
     expect(await paymentNoticeLog(B.ctx)).toEqual([]);
+    await accesArrete(A.org.id, true);
+    expect(await runSupplierPaymentNotices(NOW)).toMatchObject({ organizations: 0 });
+    await accesArrete(A.org.id, false);
     expect(await runSupplierPaymentNotices(NOW)).toMatchObject({ organizations: 1 });
   });
 

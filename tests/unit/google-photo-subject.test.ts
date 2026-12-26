@@ -10,6 +10,28 @@ import {
   type PostFacts,
 } from "@/lib/google-posts/rules";
 
+describe("noms donnés par un téléphone ou une appli (C04-236)", () => {
+  it.each([
+    "WhatsApp Image 2026-09-01 at 12.00.01",
+    "WhatsApp Image 2026-09-01 at 12.00.01 (1).jpeg",
+    "Image WhatsApp 2026-09-01 à 12.00.01",
+    "Photo du 01-09-2026 à 12.00 #2",
+    "ChatGPT Image 1 sept. 2026, 12 00 00",
+    "signal-2026-09-01-12-00-01",
+    "Design sans titre",
+    "DJI 0042",
+    "Photo du 14 juillet",
+  ])("%s : aucun sujet", (t) => expect(photoSubject(t)).toBeNull());
+  it("la date à la fin d'un vrai nom est retirée, le nom reste", () => {
+    expect(photoSubject("plat du jour 12-10")).toBe("plat du jour");
+    expect(photoSubject("Tarte du 03/10/2026")).toBe("Tarte");
+    expect(photoSubject("Photo du brunch 2")).toBe("Photo du brunch 2");
+    expect(photoSubject("Menu 3 plats")).toBe("Menu 3 plats");
+    expect(photoSubject("Image du marché")).toBe("Image du marché");
+    expect(photoSubject("Thé")).toBe("Thé");
+  });
+});
+
 describe("titre de photo utilisable comme sujet (v0.280)", () => {
   it("vrai nom gardé, noms de fichiers d'appareil écartés", () => {
     expect(photoSubject("Burger maison")).toBe("Burger maison");
@@ -40,7 +62,7 @@ describe("titre de photo utilisable comme sujet (v0.280)", () => {
   it("brouillon par modèle et rotation", () => {
     const f: PostFacts = { source: "photo", key: "m1", title: "burger maison", mediaId: "m1" };
     expect(templateDraft(f, { name: "Le Patio", city: "Paris", today: "2026-12-01" }).summary).toMatch(
-      /^🍔 Burger maison : à découvrir dès maintenant chez Le Patio, votre restaurant à Paris !/,
+      /^🍔 Burger maison(?: : à découvrir dès maintenant|, à savourer|, à partager ou à garder pour vous,) au Patio, votre restaurant à Paris !/,
     );
     const avis: PostFacts = { source: "avis", key: "r", rating: 5, excerpt: "Excellent repas, merci !" };
     expect(pickSource([avis, f], [])?.source).toBe("photo");
@@ -86,7 +108,7 @@ describe("texte des actualités Google (v0.374) : jamais de nom de fichier, nom 
     const s = templateDraft(f, e).summary;
     expect(s).not.toMatch(/unnamed|\(1\)/i);
     expect(s).not.toMatch(/SOLEIL D'OR/);
-    expect(s).toMatch(/Le Soleil d'Or, votre brasserie à Paris 11e/);
+    expect(s).toMatch(/au Soleil d'Or, votre brasserie à Paris 11e/);
     expect(s).toMatch(/#BrasserieParis11e/);
     expect(s).toMatch(/#PâtesFraîchesParis/);
     expect(s).toMatch(/📸/);
@@ -116,7 +138,9 @@ describe("texte des actualités Google (v0.374) : jamais de nom de fichier, nom 
       { source: "avis", key: "r", rating: 5, excerpt: "Excellent repas" },
     ];
     const out = facts.map((f) => templateDraft(f, e).summary);
-    expect(out[0]).toMatch(/^🍝 Spaghetti à la tomate : à découvrir dès maintenant chez Le Soleil d'Or/);
+    expect(out[0]).toMatch(
+      /^🍝 Spaghetti à la tomate(?: : à découvrir dès maintenant|, à savourer|, à partager ou à garder pour vous,) au Soleil d'Or/,
+    );
     expect(out[1]).toMatch(/🍲 Velouté de potimarron\n🥩 Bavette frites/);
     expect(out[2]).toMatch(/^🎄 Les fêtes de fin d'année approchent !/);
     expect(out[3]).toMatch(/🍔 Burger\n🍰 Tiramisu/);

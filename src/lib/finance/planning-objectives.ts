@@ -94,3 +94,27 @@ export type CaseObjectif = (typeof CASES_OBJECTIFS)[number];
 export const objectifAffiche = (v: string | null) => (v ? v.replace(/\.00$/, "").replace(".", ",") : "");
 export const objectifsAffiches = (v: Record<CaseObjectif, string | null>) =>
   Object.fromEntries(CASES_OBJECTIFS.map((k) => [k, objectifAffiche(v[k])])) as Record<CaseObjectif, string>;
+
+/** Champ des paramètres de masse salariale où chaque objectif est enregistré. */
+export const CHAMP_OBJECTIF = {
+  maxCostPct: "laborAlertPct",
+  targetWeeklySalesHt: "targetWeeklySalesHt",
+  maxWeeklyCost: "maxWeeklyCost",
+  maxWeeklyHours: "maxWeeklyHours",
+  targetMonthlySalesHt: "targetMonthlySalesHt",
+  maxMonthlyCost: "maxMonthlyCost",
+  maxMonthlyHours: "maxMonthlyHours",
+  minProductivityHt: "minProductivityHt",
+} as const satisfies Record<CaseObjectif, string>;
+export type ChampObjectif = (typeof CHAMP_OBJECTIF)[CaseObjectif];
+
+/**
+ * Objectif en vigueur : la version la plus récente qui en parle, soit pour le fixer, soit pour le retirer (alors null).
+ * `versions` : de la plus récente à la plus ancienne, déjà limitées à la date voulue.
+ */
+export function objectifEnVigueur<K extends ChampObjectif>(
+  versions: readonly ({ readonly [P in K]: string | null } & { readonly clearedObjectives: readonly string[] })[],
+  champ: K,
+): string | null {
+  return versions.find((v) => v[champ] !== null || v.clearedObjectives.includes(champ))?.[champ] ?? null;
+}

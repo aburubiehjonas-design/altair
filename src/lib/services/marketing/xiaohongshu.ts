@@ -12,6 +12,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 import { DomainError } from "@/lib/errors";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { shownHours } from "@/lib/seo/consistency";
 import { googleListingWeek } from "@/lib/services/marketing/seo";
@@ -662,6 +663,64 @@ export const cancelXhsPost = (ctx: AccessContext, id: string, now = new Date(), 
     dbx,
   );
 
+/** « Annuler » touché par erreur se rattrape pendant deux jours. */
+const RESTORE_MS = 48 * 3_600_000;
+const cancelledLately = (now: Date) =>
+  and(
+    eq(P.status, "annulee"),
+    gte(P.updatedAt, new Date(now.getTime() - RESTORE_MS)),
+    // Les propositions qu'ALTAIR écarte seul ont leur date passée depuis deux jours : elles ne reviennent pas ici.
+    gte(P.scheduledAt, new Date(now.getTime() - 86_400_000)),
+  );
+
+/** Annulées depuis moins de deux jours (les dernières d'abord). */
+export async function listXhsCancelled(
+  ctx: AccessContext,
+  establishmentId: string,
+  now = new Date(),
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "marketing.view");
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  return dbx
+    .select()
+    .from(P)
+    .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, e.id), cancelledLately(now)))
+    .orderBy(desc(P.updatedAt))
+    .limit(10);
+}
+
+/**
+ * « Remettre » (appli MARKETING, tour 64) : une proposition d'ALTAIR annulée par erreur était perdue, la même origine
+ * n'étant jamais préparée deux fois. Déjà validée par une personne, elle redevient à publier ; sinon elle attend sa validation.
+ */
+export async function restoreXhsPost(ctx: AccessContext, id: string, now = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.manage");
+  const p = await loadPost(ctx, id, dbx);
+  const photos = await dbx
+    .select({ id: M.id })
+    .from(M)
+    .where(and(eq(M.organizationId, ctx.organizationId), inArray(M.id, p.mediaIds), isNull(M.archivedAt)));
+  if (photos.length !== new Set(p.mediaIds).size)
+    throw new XiaohongshuError("Une photo n'est plus dans Mes photos : préparez une nouvelle publication.", {
+      code: "introuvable",
+    });
+  return move(
+    ctx,
+    id,
+    "xiaohongshu.post_restore",
+    ["annulee"],
+    (r, profile) => {
+      const ahead = r.scheduledAt.getTime() > now.getTime();
+      return r.approvedBy
+        ? { status: "prete", remindAt: profile.remindPublish && ahead ? r.scheduledAt : null, commentsStep: 0 }
+        : { status: "a_valider", remindAt: null, commentsStep: 0 };
+    },
+    now,
+    dbx,
+  );
+}
+
 /** « C'est publié » : la personne l'a publiée dans Xiaohongshu ; les rappels de commentaires commencent. */
 export const markXhsPublished = (ctx: AccessContext, id: string, now = new Date(), dbx: DB = defaultDb) =>
   move(
@@ -884,7 +943,8 @@ export async function readXhsPhoto(ctx: AccessContext, id: string, n: number, db
 /* ──────────────── Préparation automatique et rappels (planificateur) ──────────────── */
 
 const O = schema.organizations;
-const running = and(eq(O.isDemo, false), isNull(O.suspendedAt));
+/** Accès arrêté compris (C16-164) : une sonnerie sans destinataire serait notée comme faite. */
+const running = and(eq(O.isDemo, false), organisationOuverte(O.id));
 
 async function managers(organizationId: string, establishmentId: string, dbx: DB | Tx) {
   return (await membersWithAccess(dbx, organizationId, establishmentId))
@@ -970,13 +1030,15 @@ async function prepareFor(f: typeof F.$inferSelect, now: Date, dbx: DB): Promise
   };
   const queue = await photoQueue(org, est, PHOTO_LIBRARY_MAX, dbx);
   const drinks = await menuDrinks(org, dbx);
+  // Publications déjà préparées : le texte tourne d'une à l'autre (C04-227).
+  const told = await dbx.$count(P, and(eq(P.organizationId, org), eq(P.establishmentId, est), ne(P.source, "manuel")));
   // Photo d'un verre : jamais pour illustrer une fermeture ou un menu.
   const fallback = (queue.find((q) => !mentionsAlcohol(q.title, drinks)) ?? queue[0])?.id ?? null;
   let n = 0,
     held = 0;
   const add = async (source: string, key: string, subject: Subject, media: string[], day: string, time: string) => {
     if (!media.length) return false;
-    const t = propose(subject, facts);
+    const t = propose(subject, facts, told + n);
     // Un texte proposé qui ne passe pas le contrôle (adresse inhabituelle…) n'est pas préparé seul.
     const at = parisInstant(day, time);
     if (
@@ -1120,7 +1182,24 @@ async function prepareFor(f: typeof F.$inferSelect, now: Date, dbx: DB): Promise
     const day = [1, 2, 3, 4].map((i) => addDaysIso(today, i)).find((d) => f.autoWeekdays.includes(isoWeekday(d)));
     if (day && open(day) && !taken.has(day) && !known.has(`photo|${day}`)) {
       // Relu après les autres sources : une photo qu'elles viennent de prendre n'est plus « jamais utilisée ».
-      const photo = (await photoQueue(org, est, 1, dbx)).find((q) => !q.lastUse);
+      // Déjà proposée puis écartée, ou jamais validée : la suivante. Une photo de vin, qui attend toujours une personne,
+      // revenait à chaque créneau et plus aucune autre ne partait (C04-232).
+      const dropped = new Set(
+        (
+          await dbx
+            .select({ ids: P.mediaIds })
+            .from(P)
+            .where(
+              and(
+                eq(P.organizationId, org),
+                eq(P.establishmentId, est),
+                eq(P.source, "photo"),
+                eq(P.status, "annulee"),
+              ),
+            )
+        ).flatMap((x) => x.ids),
+      );
+      const photo = (await photoQueue(org, est, PHOTO_LIBRARY_MAX, dbx)).find((q) => !q.lastUse && !dropped.has(q.id));
       if (photo) await add("photo", day, subjectOf(photo), [photo.id], day, f.autoTime);
     }
   }

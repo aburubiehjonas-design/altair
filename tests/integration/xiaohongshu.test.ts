@@ -7,6 +7,8 @@ import {
   reopenXhsPost,
   approveXhsPost,
   cancelXhsPost,
+  listXhsCancelled,
+  restoreXhsPost,
   getXhsFacts,
   getXhsPost,
   getXhsProfile,
@@ -31,7 +33,7 @@ import {
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
 import { awaitedPhotoWarning, photosAwaited } from "@/lib/services/marketing/photo-prevue";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives. Aucune requête réseau : le module n'appelle jamais Xiaohongshu.
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -163,6 +165,34 @@ describe("préparer, publier, suivre", () => {
     await saveXhsStats(A.ctx, id, { views: "12" }, at);
     await expect(reopenXhsPost(A.ctx, id, at)).rejects.toThrow(/bien parue/);
   });
+  it("« Annuler » touché par erreur se rattrape (tour 64) : validée elle sonne de nouveau, sinon elle attend sa validation", async () => {
+    const at = new Date("2026-12-22T17:30:00Z");
+    const later = (h: number) => new Date(NOW.getTime() + h * 3_600_000);
+    const id = await saveXhsPost(A.ctx, draft(), NOW);
+    await expect(restoreXhsPost(A.ctx, id, NOW)).rejects.toThrow(/est validée et reste à publier/);
+    await cancelXhsPost(A.ctx, id, NOW);
+    expect((await listXhsCancelled(A.ctx, est, NOW)).map((p) => p.id)).toEqual([id]);
+    expect(await listXhsCancelled(A.ctx, est, later(49))).toHaveLength(0);
+    await expect(listXhsCancelled(B.ctx, est, NOW)).rejects.toThrow();
+    await expect(restoreXhsPost(as("viewer"), id, NOW)).rejects.toThrow(PermissionDeniedError);
+    await expect(restoreXhsPost(B.ctx, id, NOW)).rejects.toThrow(/introuvable/);
+    await restoreXhsPost(A.ctx, id, NOW);
+    expect(await getXhsPost(A.ctx, id)).toMatchObject({ status: "prete", remindAt: at });
+    // Heure passée entre-temps : à publier, sans sonner pour rien.
+    await cancelXhsPost(A.ctx, id, NOW);
+    await restoreXhsPost(A.ctx, id, new Date(at.getTime() + 60_000));
+    expect(await getXhsPost(A.ctx, id)).toMatchObject({ status: "prete", remindAt: null });
+    // Proposition jamais validée par une personne : elle le reste.
+    await db.update(P).set({ status: "a_valider", approvedBy: null, source: "photo" }).where(eq(P.id, id));
+    await cancelXhsPost(A.ctx, id, NOW);
+    await restoreXhsPost(A.ctx, id, NOW);
+    expect(await getXhsPost(A.ctx, id)).toMatchObject({ status: "a_valider", remindAt: null });
+    // Photo retirée depuis : le dire plutôt que remettre une publication sans image.
+    await cancelXhsPost(A.ctx, id, NOW);
+    await db.update(schema.mediaAssets).set({ archivedAt: NOW }).where(eq(schema.mediaAssets.id, pic));
+    await expect(restoreXhsPost(A.ctx, id, NOW)).rejects.toThrow(/n'est plus dans Mes photos/);
+    await db.update(schema.mediaAssets).set({ archivedAt: null }).where(eq(schema.mediaAssets.id, pic));
+  });
   it("retirer une photo encore attendue prévient avant (tour 29) : tous les réseaux, seulement ce qui va paraître", async () => {
     const id = await saveXhsPost(A.ctx, draft(), NOW);
     const at = new Date("2026-12-23T18:00:00Z");
@@ -231,6 +261,15 @@ describe("préparer, publier, suivre", () => {
     expect(await runXhsReminders(new Date("2026-12-23T17:30:00Z"))).toBe(1);
     expect(await runXhsReminders(new Date("2026-12-25T17:30:00Z"))).toBe(1);
     expect(await runXhsReminders(new Date("2027-01-10T17:30:00Z"))).toBe(0);
+  });
+  it("accès arrêté : la sonnerie attend la réouverture au lieu d'être perdue (C16-164)", async () => {
+    await linkXhsAccount(A.ctx, { establishmentId: est, name: "巴黎小馆", profile: PROFILE });
+    await saveXhsPost(A.ctx, draft(), NOW);
+    const due = new Date("2026-12-22T17:30:00Z");
+    await accesArrete(A.ctx.organizationId, true);
+    expect(await runXhsReminders(due)).toBe(0);
+    await accesArrete(A.ctx.organizationId, false);
+    expect(await runXhsReminders(due)).toBe(1);
   });
   it("programmée sur le site officiel : ALTAIR ne sonne plus pour publier", async () => {
     await linkXhsAccount(A.ctx, { establishmentId: est, name: "巴黎小馆", profile: PROFILE });
@@ -330,6 +369,27 @@ describe("préparation automatique", () => {
     } finally {
       await db.delete(schema.setMenus);
     }
+  });
+  it("photo d'un verre de vin jamais validée : les photos suivantes sont quand même préparées (C04-232)", async () => {
+    const M = schema.mediaAssets;
+    const wine = await photo(est, "Verre de Chablis"),
+      soup = await photo(est, "Soupe à l'oignon");
+    // Les plus récentes d'abord : le vin, puis la soupe.
+    for (const [id, h] of [[wine, 20_000] as const, [soup, 19_000] as const])
+      await db
+        .update(M)
+        .set({ createdAt: later(h) })
+        .where(eq(M.id, id));
+    await linkXhsAccount(A.ctx, { establishmentId: est, name: "巴黎小馆", profile: PROFILE });
+    await saveXhsSettings(A.ctx, est, { autoPhotos: true, autoReady: true }, NOW);
+    for (const day of [0, 7]) await prepareXhsPosts(later(day * 24));
+    const rows = await db.select().from(P).where(eq(P.establishmentId, est)).orderBy(P.scheduledAt);
+    expect(rows.map((r) => [r.mediaIds[0], r.status])).toMatchObject([
+      [wine, "annulee"],
+      [soup, "prete"],
+    ]);
+    await db.delete(P);
+    await db.delete(M).where(inArray(M.id, [wine, soup]));
   });
   it("grande photothèque (tour 36) : une photo ancienne se reprend d'Instagram, et reste proposée avec son plat", async () => {
     await linkXhsAccount(A.ctx, { establishmentId: est, name: "巴黎小馆", profile: PROFILE });

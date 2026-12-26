@@ -13,6 +13,7 @@ import { createHash } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { establishmentStaff } from "@/lib/services/team/employee-homes";
@@ -737,7 +738,15 @@ export async function runTransportReminders(
     .from(P)
     .innerJoin(E, eq(E.id, P.employeeId))
     .innerJoin(O, eq(O.id, P.organizationId))
-    .where(and(eq(P.review, "valide"), eq(O.isDemo, false), isNull(E.archivedAt)));
+    .where(
+      and(
+        eq(P.review, "valide"),
+        eq(O.isDemo, false),
+        // Accès arrêté ou société suspendue : personne ne serait prévenu, et ce serait pourtant noté comme fait (C16-161).
+        organisationOuverte(P.organizationId),
+        isNull(E.archivedAt),
+      ),
+    );
   let sent = 0,
     establishments = 0;
   const suite = chacun("relances transport");
