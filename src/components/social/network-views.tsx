@@ -80,6 +80,8 @@ import { photoSubject } from "@/lib/google-posts/rules";
 import { pluriel } from "@/lib/format/pluriel";
 import { newestUnusedFirst, nextThenNewest, photoPage } from "@/lib/social/photo-order";
 import { PhotoPicker } from "@/components/social/photo-picker";
+import { CancelledPosts } from "@/components/social/cancelled-posts";
+import { cancelledPosts } from "@/lib/services/marketing/social-remettre";
 import { FailedPosts } from "@/components/social/failed-posts";
 import { LATE_APPROVAL_DAYS, failedPosts } from "@/lib/services/marketing/social-suivi";
 import { CaptionField } from "@/components/social/caption-field";
@@ -217,7 +219,7 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
   const byMonth = sp.vue === "mois";
   const month = monthOf(sp.m, today);
   const range = byMonth ? monthGrid(month) : days;
-  const [all, openAll, meta, pending, lib, stats, failedAll] = await Promise.all([
+  const [all, openAll, meta, pending, lib, stats, failedAll, cancelledAll] = await Promise.all([
     listPosts(s.ctx, [est.id], range[0]!, range.at(-1)!),
     listPosts(s.ctx, [est.id], addDaysIso(today, -LATE_APPROVAL_DAYS), addDaysIso(today, 60)),
     getMetaStatus(s.ctx, est.id),
@@ -225,6 +227,7 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
     socialPhotoLibrary(s.ctx, est.id),
     socialStats(s.ctx, [est.id], addDaysIso(today, -29), today, network),
     failedPosts(s.ctx, est.id, requestNow()),
+    manage ? cancelledPosts(s.ctx, est.id, requestNow()) : Promise.resolve([]),
   ]);
   const posts = all.filter((p) => p.networks.includes(network));
   const open = openAll.filter((p) => p.networks.includes(network));
@@ -470,6 +473,7 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
         )}
         {!byMonth && posts.length === 0 && <p className="mt-3 text-sm text-muted">Rien cette semaine.</p>}
       </Card>
+      <CancelledPosts posts={cancelledAll.filter((p) => p.networks.includes(network))} today={today} />
       <p className="mt-3 text-xs">
         <Link href={`/reseaux-sociaux/idees?e=${est.id}`} className="text-accent underline underline-offset-2">
           Idées et meilleurs horaires
