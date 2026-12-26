@@ -127,7 +127,10 @@ export function lieuDemande(texte: string): string | null {
   return (
     ici(
       "(?:en|a la|au|a l|de la|du|de l|la|le|l) (terrasse|salle|bar|comptoir|etage|jardin|rooftop|patio|cuisine|plonge)",
-    ).exec(texte)?.[1] ?? null
+    ).exec(texte)?.[1] ??
+    // « L'équipe de salle », « le personnel en cuisine » : une partie de l'équipe.
+    ici("(?:equipe|personnel|brigade|salaires?|employes?) (?:de |en )(salle|cuisine|plonge)").exec(texte)?.[1] ??
+    null
   );
 }
 

@@ -7,6 +7,7 @@ import { toDecimal } from "@/lib/finance";
 import { pluriel } from "@/lib/format/pluriel";
 import { normaliser } from "@/lib/ialtair/texte";
 import type { Bloc } from "@/lib/ialtair/reponse";
+import { majuscule } from "@/lib/ialtair/texte";
 import { CONTRACT_KINDS, contractKindLabel } from "@/lib/team/hr";
 import { leaveBalancesFor } from "@/lib/services/team/leave";
 import { renewedTrialEnds } from "@/lib/services/team/trial-renewals";
@@ -247,6 +248,20 @@ export const finsDeContrat: Reponseur = async (d) => {
     tous.map((x) => x.employee),
     d.ecrit,
   );
+  // « Le contrat de Marcel » : un nom que l'équipe ne contient pas, et non la liste des autres contrats.
+  const inconnu = cites.length
+    ? null
+    : /(?<= |^)contrat (?:de |d )(?!(?:travail|cdd|cdi|extras?|saison\w*|apprenti\w*|stage\w*|serveu\w*|cuisini\w*|plongeu\w*|commis|chefs?|barm\w*|la|le|l|mon|ma|mes|un|une|location|bail|assurance|energie|electricite|gaz|telephone|maintenance|entretien|fournisseur\w*|employee?s?|salariee?s?|equipe|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?= |$))([a-z]{3,})(?= |$)/.exec(
+        d.texte,
+      )?.[1];
+  if (inconnu)
+    return blocChiffres("equipe_jour", d, null, {
+      titre: "Fin de contrat",
+      texte: `Je ne trouve pas « ${majuscule(inconnu)} » dans votre équipe. Vérifiez le nom, ou demandez « quels contrats se terminent bientôt ? ».`,
+      chiffres: [],
+      certitude: "absente",
+      liens: [{ href: "/equipe", label: "Ouvrir l'équipe" }],
+    });
   // « Se terminent en janvier » : le mois de janvier qui vient.
   const lue = d.periode && (lirePeriode(d.texte, d.today, true) ?? d.periode);
   const { from, to } = lue?.entiere ?? { from: d.today, to: addDaysIso(d.today, 365) };
