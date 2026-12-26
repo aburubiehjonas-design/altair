@@ -1609,7 +1609,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     title: "Réunir des papiers pour la banque ou l'assurance",
     steps: [
       "Descendez jusqu'à « Un autre contrôle, une banque, un assureur ? » et touchez « Choisir les pièces ».",
-      "Cochez les papiers demandés.",
+      "Cochez les papiers demandés. Sur un téléphone, touchez d'abord une famille, par exemple « Hygiène ».",
       "Touchez « Préparer ce dossier ».",
       "Donnez le QR code ou envoyez le lien.",
     ],

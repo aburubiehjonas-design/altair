@@ -8,6 +8,7 @@ import { uneLigne } from "@/lib/platform/texte";
 import { desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { parseAmount } from "@/lib/bank/statement";
+import { montantsDuFichier } from "@/lib/format/milliers";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { FinancialInputError } from "@/lib/finance/decimal";
@@ -139,7 +140,8 @@ export async function addPlatformCost(
   if (!p.success) throw new PlatformActionError(p.error.issues[0]?.message ?? "Saisie invalide.");
   let amount: string;
   try {
-    amount = parseAmount(p.data.amount);
+    // « 1.250 » : mille deux cent cinquante ou un euro vingt-cinq ? Refusé, comme dans les imports (C19-248).
+    amount = parseAmount(montantsDuFichier([p.data.amount])(p.data.amount));
   } catch (e) {
     if (e instanceof FinancialInputError)
       throw new PlatformActionError("Montant invalide : écrivez par exemple 12,50.");
