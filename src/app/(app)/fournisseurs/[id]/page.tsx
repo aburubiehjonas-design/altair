@@ -274,7 +274,7 @@ export default async function SupplierPage({
                     key={f}
                     href={`/achats/mercuriales/export?quoi=fournisseur&fournisseur=${sup.id}&format=${f}`}
                     download
-                    aria-label={`Exporter la mercuriale de ${sup.name} en ${EXPORTS[f]}`}
+                    aria-label={`Exporter la mercuriale ${deNom(sup.name)} en ${EXPORTS[f]}`}
                     className={buttonClass("secondary", "sm")}
                   >
                     {EXPORTS[f]}
