@@ -67,6 +67,26 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
     /^(?:mon |le |la |ma )?(?:expert )?(?:comptable|banquier|banque|associe) (?:me |nous )?(?:demande|reclame|veut)(?: d avoir| de connaitre| de savoir)? ((?:le |la |les |l |mes |mon |ma |mes )?(?:ca|chiffre d affaires|charges|resultat|benefice|masse salariale|achats|ventes|marge)(?: .+)?)$/,
     (m) => m[1]!,
   ],
+  // « Quelle est la marge de mon tartare ? » : ce plat, et non tout le restaurant.
+  [
+    /^(?:(?:quelle est|c est quoi|combien est) )?(?:la |ma )?marge (?:de|sur) (?:mon|ma|mes|notre|nos) (?!(?:restaurants?|restos?|commerce|etablissements?|bar|cuisine|entreprise|boite|affaire|carte|menu|plats?|ventes?|activite|salle|boissons?|vins?|desserts?|entrees?|produits?|societe)(?= |$))([a-z]{3,}(?: [a-z]{3,})?)$/,
+    (m) => `la marge du ${m[1]}`,
+  ],
+  // « Combien de salariés sans contrat ? » : les fiches sans contrat, et non le planning.
+  [
+    /^combien (?:de |d )?(?:salaries?|personnes?|employes?|gens) (?:(?:sont|travaillent|j ai) )?(?:sans contrat|n ont pas de contrat)$/,
+    "qui n a pas de contrat",
+  ],
+  // « On ouvre le lundi de Pâques ? » : la règle des jours fériés.
+  [
+    /^(?:est ce qu |est ce que )?(?:on|je|nous) (?:ouvre|ouvrons|est ouvert|suis ouvert|sera ouvert|travaille) (?:a |le |pour )?(lundi de (?:paques|pentecote)|paques|pentecote|ascension)$/,
+    (m) => `je dois ouvrir ${m[1]!.startsWith("lundi") ? "le" : "a"} ${m[1]}`,
+  ],
+  // « Fais-moi la liste de courses » : les produits à commander.
+  [
+    /^(?:(?:fais|donne|prepare|sors)(?: moi)? )?(?:la |une |ma )?liste (?:de |des )courses(?: .*)?$/,
+    "que faut il commander",
+  ],
   // « L'eau a augmenté de combien ? » : la dépense, et non le prix d'une bouteille.
   [
     /^(?:l |le |la )?(eau) (?:a )?(?:augmente|monte|baisse|pris) (?:de )?combien( .+)?$/,
