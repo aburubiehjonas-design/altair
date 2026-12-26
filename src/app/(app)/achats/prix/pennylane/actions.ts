@@ -13,13 +13,14 @@ import {
 import { ProductError } from "@/lib/services/purchasing/products-commun";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm } from "@/lib/web/action-args";
+import { messageSigne } from "@/lib/web/message-signe";
 
 const str = (f: FormData, k: string) => {
   const v = f.get(k);
   return typeof v === "string" ? v : "";
 };
-const back = (est: string, msg: string, tone: "ok" | "err") =>
-  `/achats/prix/pennylane?e=${encodeURIComponent(est)}&${tone}=${encodeURIComponent(msg)}`;
+const back = (userId: string, est: string, msg: string, tone: "ok" | "err") =>
+  `/achats/prix/pennylane?e=${encodeURIComponent(est)}&${tone}=${encodeURIComponent(messageSigne(userId, msg))}`;
 
 function message(e: unknown): string {
   if (e instanceof ZodError) return "Formulaire incomplet : choisissez un article (ou une unité et une catégorie).";
@@ -45,6 +46,7 @@ export async function linkLabelAction(f: FormData) {
         itemId: choice === "ignore" ? null : choice,
       });
       target = back(
+        s.user.id,
         est,
         choice === "ignore"
           ? "Libellé ignoré pour les prochaines factures."
@@ -54,7 +56,7 @@ export async function linkLabelAction(f: FormData) {
         "ok",
       );
     } catch (e) {
-      target = back(est, message(e), "err");
+      target = back(s.user.id, est, message(e), "err");
     }
     revalidatePath("/achats/prix/pennylane");
     redirect(target);
@@ -77,9 +79,14 @@ export async function createItemAction(f: FormData) {
         unit: str(f, "unit") as never,
         category: str(f, "category") as never,
       });
-      target = back(est, `Article « ${str(f, "name")} » créé et relié : son prix suit maintenant les factures.`, "ok");
+      target = back(
+        s.user.id,
+        est,
+        `Article « ${str(f, "name")} » créé et relié : son prix suit maintenant les factures.`,
+        "ok",
+      );
     } catch (e) {
-      target = back(est, message(e), "err");
+      target = back(s.user.id, est, message(e), "err");
     }
     revalidatePath("/achats/prix/pennylane");
     redirect(target);

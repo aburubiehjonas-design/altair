@@ -5,6 +5,7 @@
 - [x] Audit 360°, chantier 18, tour 12 (v0.2424.0) : alertes vers la nouvelle adresse (C18-060), copie des données (C18-061), pages du compte (C18-062 à C18-064).
 - [x] v0.2431.0 : Aide, audit 360°, tour 61 : tous les guides rejoués au téléphone et à l'ordinateur, quatre corrigés, un guide de plus (borne de pointage), trois réponses franches. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
 - [x] v0.2433.0 : audit 360°, chantier 11, tour 56 : écart de la Pointeuse juste entre midi et soir (C11-093), équipe du service de nuit visible sur l'accueil après minuit (C11-094).
+- [x] Audit 360°, chantier 13, tour 83 (v0.2436.0) : les encadrés ne montrent que des réponses d'ALTAIR, pièces Pennylane lues sur le serveur contrôlé (C13-194, C13-195).
 - [x] Audit 360°, chantier 13, tour 82 (v0.2397.0) : accès Google retiré à l'effacement d'un compte, message exact après avoir délié Facebook (C13-192, C13-193).
 - [x] v0.2401.0 : audit 360°, chantier 11, tour 54 : une page sans donnée ne dit plus « tout va bien » (borne, retards, transports, fin de mois, anciens avis, présence, avoirs, heures HACCP, proposition de planning) (C11-092).
 - [x] v0.2408.0 : Achats, tour 42 de l'audit 360° (C03-260 à C03-264).

@@ -1,4 +1,4 @@
-import { isPublicHost } from "@/lib/purchasing/supplier-logo-fetch";
+import { isPublicHost, pinnedGet } from "@/lib/purchasing/supplier-logo-fetch";
 import { and, eq, isNull, gte, sql, desc, inArray, lt, or, asc } from "drizzle-orm";
 import { type DB, schema } from "@/lib/db/pool";
 import {
@@ -100,12 +100,16 @@ export type FileFetcher = (url: string) => Promise<Uint8Array | null>;
 export function defaultFileFetcher(): FileFetcher {
   if (process.env.ALTAIR_PENNYLANE_TRANSPORT === "mock") return mockInvoiceFile;
   return async (url) => {
-    // Les liens Pennylane peuvent rediriger vers un stockage : chaque saut est revérifié (3 au plus).
+    // Les liens Pennylane peuvent rediriger vers un stockage : chaque saut est revérifié (3 au plus), et la connexion se fait
+    // sur l'adresse vérifiée : un DNS qui changerait de réponse entre les deux ne mène pas au réseau du serveur (C13-194).
     let next: string | null = url;
     let r: Response | null = null;
     for (let hop = 0; hop < 4 && next; hop++) {
       if (!safeFileUrl(next) || !(await isPublicHost(new URL(next).hostname))) return null;
-      r = await fetch(next, { signal: AbortSignal.timeout(20_000), cache: "no-store", redirect: "manual" });
+      r = await pinnedGet(next, {
+        signal: AbortSignal.timeout(20_000),
+        headers: { "User-Agent": "ALTAIR", Accept: "*/*", "Accept-Encoding": "identity" },
+      });
       const loc: string | null = r.status >= 300 && r.status < 400 ? r.headers.get("location") : null;
       next = loc ? new URL(loc, next).toString() : null;
       if (next && hop === 3) return null;
