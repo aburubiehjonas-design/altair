@@ -13,6 +13,7 @@ import { ToastHost } from "@/components/ui/toast";
 import { VitalsReporter } from "@/components/pwa/vitals-reporter";
 import { MiseAJourAuto } from "@/components/pwa/mise-a-jour-auto";
 import { BRAND } from "@/lib/brand";
+import { siteUrl } from "@/lib/site/url";
 
 // Typographies libres (SIL Open Font License), servies par l'application elle-même (aucun appel à un tiers à l'affichage).
 // « optional » (audit vitesse 360°) : la police est attendue un court instant au premier affichage, puis plus rien ne bouge. Avec
@@ -27,6 +28,8 @@ const inter = Inter({ subsets: ["latin"], display: "optional", variable: "--font
 // en page, et le site public (/decouvrir) charge sa feuille allégée (decouvrir/site-tailwind.css). Voir tests/unit/site-css.test.ts.
 
 export const metadata: Metadata = {
+  // Sans elle, les pages hors de /decouvrir annonçaient leur image de partage en « http://localhost:3000/… » (tour 48).
+  metadataBase: new URL(siteUrl()),
   title: { default: `${BRAND.name} — ${BRAND.title}`, template: `%s · ${BRAND.name}` },
   description: BRAND.tagline,
   applicationName: BRAND.name,

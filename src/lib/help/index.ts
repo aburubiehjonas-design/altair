@@ -401,6 +401,37 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     text: "ALTAIR ne déclare pas l'accident d'un client. En cas d'urgence, appelez le 15 ou le 112. Notez ensuite la date, l'heure, les témoins et ses coordonnées, puis prévenez l'assurance du restaurant sous 5 jours.",
   },
   {
+    words: [
+      "payer mes salarié",
+      "payer les salaire",
+      "payer mes employé",
+      "payer mon équipe",
+      "virer les salaire",
+      "verser les salaire",
+      "virement des salaire",
+    ],
+    unless: ["pas payé", "combien", "pouvoir", "de quoi"],
+    text: "ALTAIR ne verse pas les salaires. Il prépare les heures et les primes pour votre comptable ; le virement se fait depuis votre banque.",
+    guide: "envoyer-la-paie-a-la-comptable",
+  },
+  {
+    words: [
+      "pointer en avance",
+      "pointer trop tôt",
+      "pointe en avance",
+      "pointent en avance",
+      "arrondir les heure",
+      "arrondir le pointage",
+      "arrondi des heure",
+    ],
+    text: "ALTAIR garde l'heure exacte du pointage : il ne bloque pas une arrivée en avance et n'arrondit pas. Vous décidez des heures à payer au moment de les valider.",
+    guide: "corriger-un-pointage",
+  },
+  {
+    words: ["faux billet", "fausse monnaie"],
+    text: "Ne remettez pas un faux billet en caisse : c'est interdit. Notez l'heure, mettez-le dans une enveloppe et remettez-le à la police, à la gendarmerie ou à votre banque. Il n'est pas remboursé.",
+  },
+  {
     words: ["sms", "texto"],
     text: "ALTAIR n'envoie pas de SMS. Pour vos clients, utilisez l'e-mail, ou préparez une « Version SMS » dans une newsletter pour votre outil d'envoi. Pour l'équipe, il y a les notifications.",
   },

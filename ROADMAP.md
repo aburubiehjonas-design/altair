@@ -1,6 +1,15 @@
 # Feuille de route
 
+**26/12/2026 (v0.2456.0)** : le contrôle automatique refuse un filtre de lecture comparé à lui-même (audit 360°, chantier 13, tour 84).
+**26/12/2026 (v0.2457)** : Marketing, tour 42 : une année de campagnes clients simulée, cinq défauts corrigés.
+
 **26/12/2026 (v0.2424.0)** : Mon compte, alertes en attente envoyées à la nouvelle adresse, copie de ses données complétée (audit 360°, chantier 18, tour 12).
+**26/12/2026 (v0.2431.0)** : Aide, audit 360°, tour 61 : tous les guides rejoués au téléphone et à l'ordinateur, quatre corrigés, un guide de plus (borne de pointage), trois réponses franches. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
+
+**26/12/2026 (v0.2436.0)** : réponses affichées et factures Pennylane mieux protégées (audit 360°, chantier 13, tour 83).
+**26/12/2026 (v0.2439.0)** : audit 360°, chantier 21 (Google), tour 45 : réponses plus sûres aux avis en anglais (C21-155, C21-156).
+**26/12/2026 (v0.2441.0)** : HACCP, audit 360°, tour 45 : un salarié en renfort signe les règles d'hygiène sur place, passages du laboratoire et des nuisibles repliés (C01-281 à C01-283).
+**26/12/2026 (v0.2442.0)** : Achats, demande d'avoir plus lisible et allergènes à vérifier en un clic (audit 360°, chantier 03, tour 43).
 **26/12/2026 (v0.2397.0)** : compte ALTAIR effacé, son accès Google est aussi retiré chez Google (audit 360°, chantier 13, tour 82).
 **26/12/2026 (v0.2408.0)** : Achats, frais de livraison en clair et écrans plus courts (audit 360°, chantier 03, tour 42).
 
@@ -578,6 +587,8 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 **26/12/2026 (v0.2378)** : site public (audit 360°, chantier 09, tour 46) : texte agrandi à 200 % jamais coupé au téléphone.
 
 **26/12/2026 (v0.2405)** : site public (audit 360°, chantier 09, tour 47) : cases facultatives de l'inscription plus claires, aperçu de partage du lien.
+
+**26/12/2026 (v0.2438)** : site public (audit 360°, chantier 09, tour 48) : la démonstration mène à la création du compte.
 **23/12/2026 (v0.930)** : appli Planning (Mon espace) : s'ouvre sans réseau sur le planning gardé, tient en très grand texte.
 **23/12/2026 (v0.924)** : AltairPDF : images, formulaires, notes, annuler et rétablir, PDF vers Excel, lecture d'un PDF ; une ligne corrigée quitte vraiment le fichier.
 **23/12/2026 (v0.920)** : Administration ALTAIR : page Coûts (serveur, domaine, applications, IA), consommation par restaurant, incidents du site gardés un an et signalés dans la cloche.

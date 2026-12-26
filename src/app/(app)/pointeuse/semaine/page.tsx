@@ -62,12 +62,12 @@ export default async function ClockWeekPage({
   const totalWorked =
     w && w.rows.every((r) => r.worked !== null) ? w.rows.reduce((t, r) => t + (r.worked ?? 0), 0) : null;
   type Row = NonNullable<typeof w>["rows"][number];
-  // Écart sur les journées passées (et celle du jour si elle est terminée) : un shift à venir n'est pas un retard.
+  // Écart sur les journées passées (et celle du jour, pour ses services déjà commencés) : un shift à venir n'est pas un retard.
   const gapOf = (r: Row) => {
     if (r.worked === null) return "—";
     const due = r.cells
       .filter((c) => !c.running && (c.day < today || (c.day === today && !!c.worked)))
-      .reduce((t, c) => t + c.planned, 0);
+      .reduce((t, c) => t + c.due, 0);
     if (!r.worked && !due) return "—";
     return `${r.worked - due >= 0 ? "+" : ""}${fmtMinutes(r.worked - due)}`;
   };

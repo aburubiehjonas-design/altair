@@ -22,6 +22,7 @@ import { reviewReportPdf } from "@/lib/team/review-pdf";
 import type { ReviewKind } from "@/lib/team/development";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
+import { messageSigne } from "@/lib/web/message-signe";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const PATHS = ["/rh", "/rh/entretiens"];
@@ -86,7 +87,7 @@ export async function startInterviewAction(f: FormData) {
   } catch (e) {
     if (!(e instanceof DomainError)) console.error("[rh entretiens] début", e);
     redirect(
-      `/rh/entretiens?${est ? `e=${est}&` : ""}erreur=${encodeURIComponent(e instanceof DomainError ? e.message : "Erreur technique : réessayez.")}`,
+      `/rh/entretiens?${est ? `e=${est}&` : ""}erreur=${encodeURIComponent(messageSigne(s.user.id, e instanceof DomainError ? e.message : "Erreur technique : réessayez."))}`,
     );
   }
   revalidatePath("/rh/entretiens");

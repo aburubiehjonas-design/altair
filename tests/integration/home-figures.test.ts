@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { groupPapers } from "@/lib/services/administratif/administratif-ensemble";
+import { groupPapers, papersToDeposit } from "@/lib/services/administratif/administratif-ensemble";
+import { adminBoard } from "@/lib/services/administratif/administratif-board";
 import { and, eq, lt } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -288,8 +289,11 @@ describe("Accueil › À faire et Aujourd'hui", () => {
     const [papers] = await groupPapers(A.ctx, { now: NOW, ids: [cafe] });
     expect(todo.tasks[2]).toMatchObject({
       title: `${papers!.missing} papiers à déposer`,
-      href: `/administratif/documents?e=${cafe}&voir=traiter`,
+      href: `/administratif/documents?e=${cafe}&voir=deposer`,
     });
+    // Tour 54 (C08-188) : la liste ouverte compte autant de papiers que la tâche.
+    const board = await adminBoard(A.ctx, cafe, { now: NOW });
+    expect(await papersToDeposit(A.ctx, [...board.pieces, ...board.others])).toHaveLength(papers!.missing);
     expect(plain(todo.tasks[1]!.detail)).toBe("201,00 € TTC · la plus ancienne était due le 10/12/2026");
     expect(todo).toMatchObject({ covered: ["finance", "administratif"], failed: [], sites: { read: 1, total: 1 } });
     expect((await homeTodo(A.ctx, FINANCE, NOW, [bistrot])).tasks.map((t) => t.level)).toEqual(["temps"]);
@@ -325,6 +329,47 @@ describe("Accueil › À faire et Aujourd'hui", () => {
     await setAbsence(D.ctx, { employeeId: malade.id, date: TODAY, kind: "maladie" });
     await setAbsence(D.ctx, { employeeId: repos.id, date: TODAY, kind: "repos_hebdo" });
     expect((await serviceBriefing(D.ctx, ["rh"], NOW)).team).toEqual({ midi: 0, soir: 1, open: 0, away: 1 });
+
+    // Après minuit, le service d'hier qui finit à 1 h est encore là ; une fois fini, la journée qui commence (C11-094).
+    await createShift(D.ctx, {
+      establishmentId: est,
+      employeeId: (await person("Zoé")).id,
+      date: TODAY,
+      startTime: "19:00",
+      endTime: "01:00",
+    } as never);
+    const nuit = (hhmm: string) => new Date(`${addDaysIso(TODAY, 1)}T${hhmm}:00+01:00`);
+    expect((await serviceBriefing(D.ctx, ["rh"], nuit("00:30"))).team).toEqual({
+      midi: 0,
+      soir: 2,
+      open: 0,
+      away: 1,
+      eve: true,
+    });
+    expect((await serviceBriefing(D.ctx, ["rh"], nuit("01:30"))).team).toEqual({ midi: 0, soir: 0, open: 0, away: 0 });
+
+    // Deux restaurants : la tuile dit où sont les shifts à pourvoir et les absents (C11-096).
+    const autre = (await createEstablishment(D.ctx, { companyId: co.id, name: "Terrasse" })).id;
+    await createShift(D.ctx, {
+      establishmentId: autre,
+      employeeId: null,
+      team: "Salle",
+      date: TODAY,
+      startTime: "18:00",
+      endTime: "23:00",
+    } as never);
+    expect((await serviceBriefing(D.ctx, ["rh"], NOW)).team).toMatchObject({
+      open: 1,
+      away: 1,
+      openAt: autre,
+      awayAt: est,
+    });
+    expect((await serviceBriefing(D.ctx, ["rh"], NOW, undefined, [autre])).team).toEqual({
+      midi: 0,
+      soir: 0,
+      open: 1,
+      away: 0,
+    });
   });
 
   it("commande jamais partie chez le fournisseur : à transmettre, jamais « attendue aujourd'hui » ; retards de 60 jours", async () => {
@@ -415,7 +460,13 @@ describe("Accueil › À faire et Aujourd'hui", () => {
       { ...base, covers: 2, status: "en_attente" },
       { ...base, covers: 9, status: "annulee" },
     ] as never);
-    expect((await serviceBriefing(A.ctx, [], NOW)).bookings).toEqual({ count: 2, covers: 6 });
+    // Compte de plusieurs restaurants : la carte ouvre celui qui reçoit (C08-187).
+    expect((await serviceBriefing(A.ctx, [], NOW)).bookings).toEqual({
+      count: 2,
+      covers: 6,
+      at: { id: cafe, name: null },
+    });
+    expect((await serviceBriefing(A.ctx, [], NOW, undefined, [cafe])).bookings).toEqual({ count: 2, covers: 6 });
     expect((await serviceBriefing(A.ctx, [], NOW, undefined, [bistrot])).bookings).toBeUndefined();
     expect((await serviceBriefing(B.ctx, [], NOW)).bookings).toBeUndefined();
   });
@@ -441,5 +492,25 @@ describe("Accueil › Personnaliser", () => {
     const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "dashboard.home.save"));
     expect(audit).toHaveLength(2);
     await expect(saveHomeVisible({ ...A.ctx, role: "staff" }, [])).rejects.toThrow();
+  });
+
+  it("avis sans réponse : l'accueil d'un restaurant ne compte pas ceux d'un autre (C08-186)", async () => {
+    const review = {
+      organizationId: A.org.id,
+      establishmentId: cafe,
+      source: "google",
+      rating: 2,
+      reviewedOn: TODAY,
+      author: "Client fictif",
+      text: "Avis fictif",
+      fingerprint: "avis-fictif-c08-186",
+      createdBy: A.userId,
+    };
+    await db.insert(schema.reviews).values(review as never);
+    const count = async (only?: string[]) =>
+      (await homeTodo(A.ctx, ["marketing"], NOW, only)).tasks.filter((t) => t.key === "marketing-avis").length;
+    expect(await count()).toBe(1);
+    expect(await count([cafe])).toBe(1);
+    expect(await count([bistrot])).toBe(0);
   });
 });

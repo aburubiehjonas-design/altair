@@ -146,7 +146,11 @@ export function LotTable({
                       </KeptSelect>
                     </ActionForm>
                     {r.loss && (
-                      <Link prefetch={false} href={r.loss} className="text-xs text-accent hover:underline">
+                      <Link
+                        prefetch={false}
+                        href={r.loss}
+                        className="inline-flex items-center py-1.5 text-xs text-accent hover:underline"
+                      >
                         Déclarer une perte
                       </Link>
                     )}

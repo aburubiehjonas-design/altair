@@ -263,7 +263,7 @@ export default async function StaffMealsPage({
                     {rows.map((r) => (
                       <li
                         key={r.id}
-                        className={`flex flex-wrap items-start gap-3 py-3 text-sm ${r.cancelledAt ? "opacity-50" : ""}`}
+                        className={`flex flex-wrap items-start gap-3 py-3 text-sm ${r.cancelledAt ? "text-muted" : ""}`}
                       >
                         <div className="min-w-0 flex-1">
                           <p>

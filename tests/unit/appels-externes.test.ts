@@ -11,7 +11,6 @@ const PERMIS: Record<string, string> = {
   "src/lib/http/appel-externe.ts": "la limite elle-même",
   "src/lib/monitoring/sentry.ts": "réponse abandonnée sans être lue",
   "src/lib/services/platform/supervision.ts": "réponse jamais lue",
-  "src/lib/services/finance/pennylane-synchro.ts": "facture lue par morceaux, avec sa propre limite",
   "src/lib/services/marketing/review-photos.ts": "photo lue par morceaux, avec sa propre limite",
   "src/lib/services/purchasing/price-list-inbox.ts": "lecture de la boîte aux lettres, pas une adresse web",
   "src/lib/services/core/mail-retours.ts": "lecture de la boîte aux lettres, pas une adresse web",

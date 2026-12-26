@@ -4,6 +4,7 @@ import { CalendarRange, CalendarCheck, ShieldCheck, Truck, type LucideIcon } fro
 import type { ServiceBriefing } from "@/lib/services/steering/service-briefing";
 import type { HomeTodo } from "@/lib/services/steering/home-todo";
 import { MISSING } from "@/lib/home/figures";
+import { avecLieu } from "@/lib/home/lieu";
 import { pluriel } from "@/lib/format/pluriel";
 import { cn } from "@/components/ui/cn";
 
@@ -25,19 +26,33 @@ const missingStaff = (t: { open: number; away: number }) =>
     .join(" · ");
 
 /** Les tuiles « Aujourd'hui » : équipe, HACCP, livraisons, réservations, selon les modules et les droits. */
-export function dayTiles(b: ServiceBriefing, haccp: HomeTodo["haccp"], bookingsHref: string | null): Tile[] {
+export function dayTiles(
+  b: ServiceBriefing,
+  haccp: HomeTodo["haccp"],
+  bookingsHref: string | null,
+  lieu: string | null = null,
+): Tile[] {
   const out: Tile[] = [];
+  /** Restaurant nommé après un manque, quand il est le seul concerné. */
+  const named = (text: string, name: string | null | undefined) => (name ? `${text}, ${name}` : text);
   if (b.team !== undefined) {
     const t = b.team;
     const none = t !== null && t.midi + t.soir + t.open + t.away === 0;
     out.push({
       key: "team",
-      label: "Équipe",
-      href: "/planning",
+      label: t?.eve ? "Équipe, service d'hier" : "Équipe",
+      href: avecLieu("/planning", t?.at?.id ?? t?.openAt ?? t?.awayAt ?? lieu),
       icon: CalendarRange,
       tone: "rh",
       value: t === null ? MISSING : none ? "Personne" : `${t.midi} midi · ${t.soir} soir`,
-      detail: t === null ? null : none ? "aucun shift prévu" : t.open + t.away ? missingStaff(t) : "au complet",
+      detail:
+        t === null
+          ? null
+          : none
+            ? "aucun shift prévu"
+            : t.open + t.away
+              ? named(missingStaff(t), t.at?.name)
+              : "au complet",
       warn: !!t && t.open + t.away > 0,
     });
   }
@@ -45,7 +60,7 @@ export function dayTiles(b: ServiceBriefing, haccp: HomeTodo["haccp"], bookingsH
     out.push({
       key: "haccp",
       label: haccp?.eve ? "HACCP, service d'hier" : "HACCP",
-      href: "/haccp",
+      href: avecLieu("/haccp", haccp?.at?.id ?? lieu),
       icon: ShieldCheck,
       tone: "haccp",
       value:
@@ -58,7 +73,7 @@ export function dayTiles(b: ServiceBriefing, haccp: HomeTodo["haccp"], bookingsH
         haccp === null
           ? null
           : haccp.late
-            ? `${haccp.late} en retard`
+            ? named(`${haccp.late} en retard`, haccp.at?.name)
             : haccp.left
               ? `${pluriel(haccp.left, "contrôle")} à faire`
               : haccp.done
@@ -71,7 +86,7 @@ export function dayTiles(b: ServiceBriefing, haccp: HomeTodo["haccp"], bookingsH
     out.push({
       key: "deliveries",
       label: "Livraisons",
-      href: "/achats/receptions",
+      href: avecLieu("/achats/receptions", lieu),
       icon: Truck,
       tone: "achats",
       value:
@@ -95,7 +110,7 @@ export function dayTiles(b: ServiceBriefing, haccp: HomeTodo["haccp"], bookingsH
     out.push({
       key: "bookings",
       label: "Réservations",
-      href: bookingsHref,
+      href: bookingsHref && avecLieu(bookingsHref, b.bookings?.at?.id ?? lieu),
       icon: CalendarCheck,
       tone: "clients",
       // « 0 couvert, 0 réservation » se lisait comme une erreur : même tournure que les livraisons (C08-159).
@@ -115,12 +130,15 @@ export function ServiceBriefingCard({
   b,
   haccp,
   bookingsHref,
+  lieu,
 }: {
   b: ServiceBriefing;
   haccp?: HomeTodo["haccp"];
   bookingsHref: string | null;
+  /** Restaurant affiché par l'accueil, gardé dans les liens. */
+  lieu: string | null;
 }) {
-  const tiles = dayTiles(b, haccp, bookingsHref);
+  const tiles = dayTiles(b, haccp, bookingsHref, lieu);
   if (!tiles.length) return null;
   return (
     <section aria-labelledby="accueil-jour" className="mb-6" data-briefing>

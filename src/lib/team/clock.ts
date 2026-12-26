@@ -121,6 +121,8 @@ export type ClockSession = {
   breakMinutes: number;
   workedMinutes: number | null;
   openBreak: boolean;
+  /** Pauses pointées : leur heure est connue, une pause prise la nuit n'est pas une heure de nuit (C02-205). */
+  breaks: { start: Date; end: Date }[];
 };
 
 const minutesBetween = (a: Date, b: Date) => Math.max(0, Math.round((b.getTime() - a.getTime()) / 60000));
@@ -135,17 +137,19 @@ export function buildSessions(events: ClockEventLite[]): { sessions: ClockSessio
   const ev = [...events].sort((a, b) => a.at.getTime() - b.at.getTime());
   const sessions: ClockSession[] = [];
   const issues: string[] = [];
-  let cur: { start: Date; breakMinutes: number; breakStart: Date | null } | null = null;
+  let cur: { start: Date; breakMinutes: number; breakStart: Date | null; breaks: ClockSession["breaks"] } | null = null;
   const close = (end: Date | null) => {
     if (!cur) return;
     let breakMinutes = cur.breakMinutes,
       openBreak = false;
     if (cur.breakStart) {
-      if (end) breakMinutes += minutesBetween(cur.breakStart, end);
-      else openBreak = true;
+      if (end) {
+        breakMinutes += minutesBetween(cur.breakStart, end);
+        cur.breaks.push({ start: cur.breakStart, end });
+      } else openBreak = true;
     }
     const worked = end ? Math.max(0, minutesBetween(cur.start, end) - breakMinutes) : null;
-    sessions.push({ start: cur.start, end, breakMinutes, workedMinutes: worked, openBreak });
+    sessions.push({ start: cur.start, end, breakMinutes, workedMinutes: worked, openBreak, breaks: cur.breaks });
     cur = null;
   };
   for (const e of ev) {
@@ -154,7 +158,7 @@ export function buildSessions(events: ClockEventLite[]): { sessions: ClockSessio
         issues.push(`Arrivée à ${parisHHMM(e.at)} sans départ avant`);
         close(null);
       }
-      cur = { start: e.at, breakMinutes: 0, breakStart: null };
+      cur = { start: e.at, breakMinutes: 0, breakStart: null, breaks: [] };
     } else if (!cur) {
       issues.push(`${CLOCK_KIND_LABEL[e.kind]} à ${parisHHMM(e.at)} sans arrivée`);
     } else if (e.kind === "break_start") {
@@ -164,6 +168,7 @@ export function buildSessions(events: ClockEventLite[]): { sessions: ClockSessio
       if (!cur.breakStart) issues.push(`Fin de pause à ${parisHHMM(e.at)} sans début`);
       else {
         cur.breakMinutes += minutesBetween(cur.breakStart, e.at);
+        cur.breaks.push({ start: cur.breakStart, end: e.at });
         cur.breakStart = null;
       }
     } else {
@@ -402,6 +407,16 @@ export function fmtMinutes(m: number | null | undefined): string {
 export function plannedMinutes(s: PlannedShift): number {
   const r = plannedRange(s);
   return Math.max(0, r.end - r.start - s.breakMinutes);
+}
+
+/**
+ * Minutes prévues des shifts déjà commencés à cet instant. Entre midi et soir, le service du soir n'est pas encore dû :
+ * comparé à la journée entière, l'écart annonçait « −4 h » à toute l'équipe de coupure (C11-093).
+ */
+export function dueMinutes(shifts: readonly PlannedShift[], day: string, now: Date): number {
+  const daysLater = Math.round((Date.parse(serviceDay(now)) - Date.parse(day)) / 86_400_000);
+  const at = serviceMinutes(parisHHMM(now)) + daysLater * 1440;
+  return shifts.reduce((t, s) => (plannedRange(s).start <= at ? t + plannedMinutes(s) : t), 0);
 }
 
 const OPEN_KINDS: readonly ClockKind[] = ["in", "break_start", "break_end"];

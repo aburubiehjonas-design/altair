@@ -1226,4 +1226,20 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     needs: ["team.view"],
     words: ["solde de congés", "congés restants", "qui a pris ses congés", "jours de congé pris"],
   },
+  {
+    slug: "regler-la-borne-de-pointage",
+    area: "rh",
+    title: "Régler la photo et le QR de la borne",
+    steps: [
+      "Dans « Photo à la borne », choisissez « Jamais », « Au hasard » ou « À chaque pointage », puis touchez « Enregistrer ».",
+      "« À chaque pointage » demande un motif : la CNIL juge cette photo excessive. « Au hasard » est conseillé.",
+      "Pour pointer avec le téléphone, cochez « Proposer le pointage par QR code sur la borne », puis « Enregistrer ».",
+    ],
+    tip: "La signature reste toujours demandée. Le QR change toutes les 30 secondes : une photo du code ne sert à rien.",
+    href: "/pointeuse/reglages",
+    open: "Réglages de la borne",
+    needs: ["clock.manage"],
+    words: ["photo de la pointeuse", "photo au pointage", "pointage par QR", "réglages de la borne"],
+    pages: ["/pointeuse/borne"],
+  },
 ];

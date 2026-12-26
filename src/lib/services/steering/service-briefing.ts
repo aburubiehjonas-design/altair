@@ -6,7 +6,9 @@ import { listEstablishments } from "@/lib/services/account/structure";
 import { orderMailStates } from "@/lib/services/purchasing/order-mail";
 import { STALE_DAYS } from "@/lib/services/purchasing/order-catalog";
 import { needsTransmission } from "@/lib/purchasing/order-mail-state";
-import { splitServices } from "@/lib/home/briefing";
+import { parisHHMM, serviceDay } from "@/lib/team/clock";
+import { busiest, splitServices } from "@/lib/home/briefing";
+import { busiestPlace, type TilePlace } from "@/lib/home/lieu";
 import { todayParis } from "@/lib/web/scope";
 import { addDaysIso } from "@/lib/reports/period";
 
@@ -16,14 +18,24 @@ import { addDaysIso } from "@/lib/reports/period";
  * `null` dans une partie = lecture impossible (affichée « Donnée manquante »), `undefined` = pas de droit (non affichée).
  */
 export type ServiceBriefing = {
-  team?: { midi: number; soir: number; open: number; /** Prévus mais absents. */ away: number } | null;
+  team?: {
+    midi: number;
+    soir: number;
+    open: number;
+    /** Prévus mais absents. */ away: number;
+    /** Service d'hier encore en cours après minuit. */ eve?: true;
+    /** « En bref », plusieurs restaurants : celui qui a le plus de shifts à pourvoir, et celui qui a le plus d'absents (C11-096). */
+    openAt?: string;
+    awayAt?: string;
+    /** Restaurant que la tuile ouvre. */ at?: TilePlace;
+  } | null;
   deliveries?: {
     today: string[];
     late: number;
     /** Prévues aujourd'hui, mais jamais parties chez le fournisseur. */ unsent: number;
   } | null;
   /** Réservations du jour, seulement pour un restaurant qui en reçoit dans ALTAIR (au moins une sur 90 jours). */
-  bookings?: { count: number; covers: number } | null;
+  bookings?: { count: number; covers: number; at?: TilePlace } | null;
 };
 
 export async function serviceBriefing(
@@ -35,18 +47,40 @@ export async function serviceBriefing(
   only?: readonly string[],
 ): Promise<ServiceBriefing> {
   const today = todayParis(now);
-  const ids = (await listEstablishments(ctx, dbx)).map((r) => r.e.id).filter((id) => !only || only.includes(id));
+  const places = (await listEstablishments(ctx, dbx))
+    .map((r) => ({ id: r.e.id, name: r.e.name }))
+    .filter((e) => !only || only.includes(e.id));
+  const ids = places.map((e) => e.id);
   const out: ServiceBriefing = {};
   if (!ids.length) return out;
   const jobs: Promise<void>[] = [];
   if (packs.includes("rh") && hasPermission(ctx, "team.view")) {
     const S = schema.shifts;
-    jobs.push(
+    const shiftsOf = (day: string) =>
       dbx
-        .select({ startTime: S.startTime, endTime: S.endTime, employeeId: S.employeeId, noShow: S.noShow })
+        .select({
+          establishmentId: S.establishmentId,
+          startTime: S.startTime,
+          endTime: S.endTime,
+          employeeId: S.employeeId,
+          noShow: S.noShow,
+        })
         .from(S)
-        .where(and(eq(S.organizationId, ctx.organizationId), inArray(S.establishmentId, ids), eq(S.date, today)))
-        .then(async (rows) => {
+        .where(and(eq(S.organizationId, ctx.organizationId), inArray(S.establishmentId, ids), eq(S.date, day)));
+    /** Après minuit, tant qu'un shift d'hier court encore, c'est lui qu'on montre : « Personne » était faux (C11-094). */
+    const current = async () => {
+      const eve = serviceDay(now);
+      if (eve !== today) {
+        const rows = await shiftsOf(eve);
+        const at = parisHHMM(now);
+        if (rows.some((r) => r.employeeId && r.endTime <= r.startTime && r.endTime.slice(0, 5) > at))
+          return { rows, day: eve, eve: true as const };
+      }
+      return { rows: await shiftsOf(today), day: today };
+    };
+    jobs.push(
+      current()
+        .then(async ({ rows, day, eve }) => {
           const people = [...new Set(rows.flatMap((r) => (r.employeeId ? [r.employeeId] : [])))];
           const A = schema.planningAbsences;
           const off = people.length
@@ -57,13 +91,27 @@ export async function serviceBriefing(
                   and(
                     eq(A.organizationId, ctx.organizationId),
                     inArray(A.employeeId, people),
-                    eq(A.date, today),
+                    eq(A.date, day),
                     // Mi-temps thérapeutique : la personne travaille. Shift posé un jour de repos : elle vient, c'est voulu.
                     notInArray(A.kind, ["temps_partiel_therapeutique", "repos_hebdo"]),
                   ),
                 )
             : [];
-          return splitServices(rows, off);
+          const each = places.map((e) => {
+            const mine = rows.filter((r) => r.establishmentId === e.id);
+            const { open, away } = splitServices(mine, off);
+            return { ...e, open, away, problems: open + away, activity: mine.length };
+          });
+          const openAt = each.length > 1 ? busiest(each, (x) => x.open) : undefined,
+            awayAt = each.length > 1 ? busiest(each, (x) => x.away) : undefined,
+            at = busiestPlace(each);
+          return {
+            ...splitServices(rows, off),
+            ...(eve && { eve }),
+            ...(openAt && { openAt }),
+            ...(awayAt && { awayAt }),
+            ...(at && { at }),
+          };
         })
         .then(
           (team) => void (out.team = team),
@@ -120,7 +168,7 @@ export async function serviceBriefing(
     jobs.push(
       dbx
         .select({
-          any: sql<number>`count(*)::int`,
+          establishmentId: R.establishmentId,
           count: sql<number>`(count(*) filter (where ${live}))::int`,
           covers: sql<number>`coalesce(sum(${R.covers}) filter (where ${live}), 0)::int`,
         })
@@ -132,9 +180,22 @@ export async function serviceBriefing(
             gte(R.day, addDaysIso(today, -90)),
           ),
         )
+        .groupBy(R.establishmentId)
         .then(
-          ([r]) => {
-            if (r?.any) out.bookings = { count: r.count, covers: r.covers };
+          (rows) => {
+            if (!rows.length) return;
+            const at = busiestPlace(
+              places.map((e) => ({
+                ...e,
+                problems: 0,
+                activity: rows.find((r) => r.establishmentId === e.id)?.count ?? 0,
+              })),
+            );
+            out.bookings = {
+              count: rows.reduce((n, r) => n + r.count, 0),
+              covers: rows.reduce((n, r) => n + r.covers, 0),
+              ...(at && { at }),
+            };
           },
           () => void (out.bookings = null),
         ),

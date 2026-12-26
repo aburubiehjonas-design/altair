@@ -37,6 +37,7 @@ import {
   debitsView,
   setFreeUntil,
   stopNow,
+  unpaidView,
 } from "@/lib/services/billing/billing-admin";
 import { membersWithoutOffer, openOfferToMembers, runBilling } from "@/lib/services/billing/billing-run";
 import { issueDue } from "@/lib/services/billing/invoices";
@@ -533,7 +534,14 @@ describe("payer", () => {
     const org = async () =>
       (await db.select().from(schema.organizations).where(eq(schema.organizations.id, m.org.id)))[0]!;
     expect((await org()).serviceStoppedAt).not.toBeNull();
+    // Impayés : un virement annoncé passe devant les autres (C14-169).
+    const autre = await member("Autre virement", "2027-05-01");
+    const attendu = (await sign(autre, "2027-05-04")).toTransfer[0]!.id;
+    await db.update(I).set({ periodStart: "2027-05-01" }).where(eq(I.id, attendu));
+    const ordre = async () => (await unpaidView(admin)).owed.map((i) => i.id);
+    expect(await ordre()).toEqual([attendu, toTransfer[0]!.id]);
     await declareTransfer(m.ctx, toTransfer[0]!.id, at("2027-05-04"));
+    expect(await ordre()).toEqual([toTransfer[0]!.id, attendu]);
     expect((await state(m, "2027-05-04"))?.kind).toBe("coupe");
     await markTransfer(admin, toTransfer[0]!.id, meta, at("2027-05-05"));
     expect(await state(m, "2027-05-05")).toEqual({ kind: "abonne" });
@@ -737,6 +745,17 @@ describe("engagement d'un an", () => {
     expect((await sub(keep)).engagedUntil).toBe("2029-04-30");
     expect((await sub(stop)).endedAt).not.toBeNull();
     expect(await state(stop, "2028-05-01")).toEqual({ kind: "coupe", reason: "resilie" });
+    // L'autorisation s'arrête avec l'abonnement, une fois tout réglé : le délai d'effacement de l'IBAN démarre (C07-118).
+    const M = schema.billingMandates;
+    const mandateEnd = async (m: Tenant) =>
+      (await db.select({ e: M.endedAt }).from(M).where(eq(M.organizationId, m.org.id)))[0]!.e;
+    await db.update(I).set({ status: "a-regler" }).where(eq(I.accountRef, stop.org.id));
+    await runBilling(at("2028-05-02"));
+    expect(await mandateEnd(stop)).toBeNull();
+    await db.update(I).set({ status: "payee" }).where(eq(I.accountRef, stop.org.id));
+    await runBilling(at("2028-05-02"));
+    expect(await mandateEnd(stop)).toEqual(at("2028-05-02"));
+    expect(await mandateEnd(keep)).toBeNull();
     // Se réabonner : premier mois par virement, nouvel engagement.
     await sign(stop, "2028-05-03", { iban: IBANS[1]! });
     expect((await state(stop, "2028-05-03"))?.kind).toBe("coupe");
