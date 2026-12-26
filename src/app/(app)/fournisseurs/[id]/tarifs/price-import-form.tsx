@@ -480,6 +480,7 @@ function Preview({
       unit: x.unit,
       packSize: x.packSize,
       offerPriceHt: state.basis === "pack" ? x.filePrice : null,
+      offerPackSize: x.filePack,
       ...vatSent(x),
     })),
   );

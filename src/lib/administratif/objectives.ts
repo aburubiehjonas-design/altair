@@ -99,6 +99,25 @@ export interface CalendarNote {
   /** Effets saisis sur les événements du jour, en %. */
   impacts: string[];
 }
+/**
+ * Poids de chaque jour du mois dans l'objectif : 0 un jour fermé. Rien d'ouvert de tout le mois : les jours comptent tous
+ * pareil, pour que l'objectif garde sa somme.
+ */
+export function monthWeights(
+  month: string,
+  profile: WeekdayProfile,
+  notes: ReadonlyMap<string, CalendarNote>,
+): { date: string; weight: D; closed: boolean }[] {
+  const p = monthPeriod(month);
+  const days = daysBetween(p.from, p.to).map((date) => {
+    const n = notes.get(date);
+    const base = profile.average[isoWeekday(date) - 1] ?? null;
+    const factor = (n?.impacts ?? []).reduce((a, x) => a.times(new D(1).plus(new D(x).div(100))), new D(1));
+    const weight = n?.closed || base === null || factor.lt(0) ? new D(0) : base.times(factor);
+    return { date, weight, closed: weight.isZero() };
+  });
+  return days.some((d) => !d.closed) ? days : days.map((d) => ({ ...d, weight: new D(1) }));
+}
 /** Objectif TTC de chaque jour du mois, au centime près. */
 export function spreadGoal(
   month: string,
@@ -106,27 +125,18 @@ export function spreadGoal(
   profile: WeekdayProfile,
   notes: ReadonlyMap<string, CalendarNote>,
 ): Map<string, { goal: string | null; closed: boolean; labels: string[] }> {
-  const p = monthPeriod(month);
-  const days = daysBetween(p.from, p.to);
-  const weights = days.map((d) => {
-    const n = notes.get(d);
-    const base = profile.average[isoWeekday(d) - 1] ?? null;
-    if (n?.closed || base === null) return new D(0);
-    const factor = (n?.impacts ?? []).reduce((a, x) => a.times(new D(1).plus(new D(x).div(100))), new D(1));
-    return factor.lt(0) ? new D(0) : base.times(factor);
-  });
+  const days = monthWeights(month, profile, notes);
   const parts =
     goalTtc === null
       ? null
-      : allocate(Money.of(goalTtc), weights.some((w) => w.gt(0)) ? weights : days.map(() => new D(1)));
+      : allocate(
+          Money.of(goalTtc),
+          days.map((d) => d.weight),
+        );
   return new Map(
     days.map((d, i) => [
-      d,
-      {
-        goal: parts?.[i]?.toFixed() ?? null,
-        closed: weights[i]!.isZero(),
-        labels: notes.get(d)?.labels ?? [],
-      },
+      d.date,
+      { goal: parts?.[i]?.toFixed() ?? null, closed: d.closed, labels: notes.get(d.date)?.labels ?? [] },
     ]),
   );
 }

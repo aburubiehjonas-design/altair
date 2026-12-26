@@ -1,5 +1,6 @@
 "use client";
 import { useRef, type ReactNode } from "react";
+import { FormFade } from "@/components/ui/form-pending";
 import { useCurseurRendu } from "@/lib/react/curseur-rendu";
 import { listeAuClavier } from "@/lib/web/liste-au-clavier";
 import type { SwitchGroup } from "./org-switcher-groups";
@@ -26,6 +27,7 @@ export function OrgSwitcherSelect({
   return (
     <form ref={form} action={action} className="nav-extra flex min-w-0 flex-col gap-1.5 pb-1">
       {children}
+      <FormFade />
       <input ref={retour} type="hidden" name="back" defaultValue={back} />
       <label htmlFor="org" className="sr-only">
         Restaurant

@@ -3,7 +3,7 @@
  * service payant : un seul ton, poli et chaleureux, dans chaque langue. La réponse ne répète rien de précis : elle remercie,
  * s'excuse ou invite à revenir. `retour` : avis mitigé (3 ★).
  */
-import { graveAbroad } from "./grave-abroad";
+import { graveAbroad, vitalAbroad } from "./grave-abroad";
 import { detectReviewLanguage, REPLY_LANGUAGES, type ReplyLanguage } from "./review-language";
 
 export type ForeignLanguage = Exclude<ReplyLanguage, "fr" | "en">;
@@ -225,6 +225,7 @@ const latin = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/
  * reconnue : « Me cobraron dos veces » ressemble au portugais, et un avis de deux mots n'est reconnu dans aucune langue.
  */
 export function foreignGrave(text: string, rating: number, language: ReplyLanguage | null = null): boolean {
+  if (vitalAbroad(latin(text.toLowerCase())) || vitalAbroad(text.toLowerCase())) return true;
   const low = rating > 3 ? text.toLowerCase().replace(ALLERGY, " ") : text.toLowerCase();
   const raw = low.normalize("NFC").replace(/[\u064B-\u0652]/g, "");
   const plain = latin(low);
