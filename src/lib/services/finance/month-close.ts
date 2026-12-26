@@ -434,7 +434,9 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
     const myBonuses = bonuses.filter((b) => b.employeeId === id);
     // Comme les titres vérifiés : un seul remboursement, par l'établissement de rattachement (C02-055). Un salarié prêté
     // l'avait dans l'export des deux restaurants.
-    const myTransport = homeIds.includes(id) ? transports.filter((t) => t.employeeId === id) : [];
+    const atHome = homeIds.includes(id);
+    const myTransport = atHome ? transports.filter((t) => t.employeeId === id) : [];
+    // Même règle pour la mutuelle : la part du salarié prêté partait dans les deux fichiers, donc retenue deux fois (C02-193).
     const myHealth = health.filter((h) => h.employeeId === id).at(-1);
     const myPass = passText.get(id);
     const hasMoney = Boolean(d?.acompte || d?.saisie || myBonuses.length || myPass?.text);
@@ -515,7 +517,7 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
         .filter(Boolean)
         .join(" · "),
       mutuelle:
-        !sensitive || !current || current.kind === "extra"
+        !sensitive || !atHome || !current || current.kind === "extra"
           ? ""
           : !myHealth
             ? "Non renseignée"

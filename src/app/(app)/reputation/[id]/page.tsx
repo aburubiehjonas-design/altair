@@ -95,7 +95,9 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                 </Badge>
               )}
               {g.assignee && (
-                <Badge tone="info">Transmis à {g.assignee.id === s.ctx.userId ? "vous" : g.assignee.name}</Badge>
+                <Badge tone={g.assignee.gone ? "warning" : "info"}>
+                  Transmis à {g.assignee.id === s.ctx.userId ? "vous" : g.assignee.name}
+                </Badge>
               )}
               <GoogleReplyBadge origin={r.replyOrigin} pub={pub} />
               {r.url && (
@@ -377,6 +379,12 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
               <CardTitle hint="Prise en charge interne : la personne choisie est prévenue dans ALTAIR.">
                 Responsable de l&apos;avis
               </CardTitle>
+              {g.assignee?.gone && (
+                <p className="mb-3 text-sm text-warning" data-assignee-gone>
+                  <span dir="auto">{g.assignee.name}</span> n&apos;a plus accès aux avis de ce restaurant : occupez-vous
+                  de cet avis ou transmettez-le à quelqu&apos;un d&apos;autre.
+                </p>
+              )}
               <div className="flex flex-wrap items-end gap-3">
                 {g.assignee?.id !== s.ctx.userId && (
                   <ActionForm

@@ -105,6 +105,12 @@ describe("C19-240 : tarif Excel", () => {
     expect(contentInName("Tomates grappe 5kg", "kg")).toBe("5 kg");
     expect(contentInName("Frites 4x2,5kg", "kg")).toBe("4 x 2,5 kg");
     expect(contentInName("Huile 5L", "L")).toBe("5 L");
+    // CA19-240 : la même chose avec une espace, en fin de nom.
+    expect(contentInName("Tomates grappe 5 kg", "kg")).toBe("5 kg");
+    expect(contentInName("Farine T55 25 KG", "kg")).toBe("25 kg");
+    expect(contentInName("Huile tournesol 10 L", "L")).toBe("10 L");
+    expect(contentInName("Steaks hachés 20 pièces de 100 g", "kg")).toBe("20 x 100 g");
+    expect(contentInName("Steak haché 150g kg", "kg")).toBeNull();
     for (const name of ["Pavé de saumon 150g", "Saumon 4/5 kg", "Tomates 5kg kg", "Tomates", "Lait 5L"])
       expect(contentInName(name, "kg")).toBeNull();
     expect(contentInName("Beurre 5kg", "pièce")).toBeNull();

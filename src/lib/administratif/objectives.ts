@@ -384,9 +384,9 @@ export const plus = (a: string | null, b: string | null): string | null =>
   a === null ? b : b === null ? a : new D(a).plus(b).toFixed(2);
 export const divide = (a: string | null, by: number | string | null): string | null =>
   a === null || by === null || new D(by).isZero() ? null : new D(a).div(by).toFixed(2);
-/** Part d'un tout, en %. */
+/** Part d'un tout, en %, arrondie seulement à l'affichage : arrondie deux fois, 42,46 % s'écrivait 43 % (C05-108). */
 export const shareOf = (part: string | null, whole: string | null): string | null =>
-  part === null || whole === null || new D(whole).isZero() ? null : new D(part).div(whole).times(100).toFixed(1);
+  part === null || whole === null || new D(whole).isZero() ? null : new D(part).div(whole).times(100).toFixed(6);
 /** « 118,6 » : milliers d'euros d'un graphique. */
 export const thousands = (v: string) => new D(v).div(1000).toFixed(1).replace(".", ",");
 /** Masse salariale face à son maximum : « Tenue » ou les points de trop. */

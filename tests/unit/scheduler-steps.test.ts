@@ -140,4 +140,14 @@ describe("ordre des étapes", () => {
     expect(settled).toBeLessThan(names.indexOf("file d'e-mails"));
     expect(settled).toBeLessThan(names.indexOf("notifications push"));
   });
+
+  it("abonnements : un compte en échec fait échouer l'étape, pour que la supervision le dise (C14-157)", async () => {
+    const billing = await import("@/lib/services/billing/billing-run");
+    const run = vi.spyOn(billing, "runBilling").mockResolvedValue({ invoices: 2, mails: 0, failed: 1 });
+    const step = schedulerSteps(new Date()).find((s) => s.name === "abonnements des membres")!;
+    await expect(step.run()).rejects.toThrow(/1 traitement\(s\) en échec/);
+    run.mockResolvedValue({ invoices: 2, mails: 0, failed: 0 });
+    await expect(step.run()).resolves.toBeUndefined();
+    run.mockRestore();
+  });
 });

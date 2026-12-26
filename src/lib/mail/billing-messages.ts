@@ -55,23 +55,27 @@ const period = (i: Pick<InvoiceMail, "periodStart" | "periodEnd">) =>
 const transfer = (i: Pick<InvoiceMail, "iban" | "number">) =>
   `${i.iban ? `IBAN : ${i.iban.replace(/(.{4})/g, "$1 ").trim()}\n` : ""}Bénéficiaire : AJM\nRéférence à écrire dans le virement : ${i.number}`;
 
-/** Facture jointe. Pour un prélèvement, c'est aussi l'avis préalable : montant, date, mandat, identifiant créancier. */
+/**
+ * Facture jointe. Pour un prélèvement, c'est aussi l'avis préalable : montant, date, mandat, identifiant créancier.
+ * Sans `link` : compte supprimé, plus de page à ouvrir.
+ */
 export function invoiceMail(o: Base & { invoice: InvoiceMail }): Mail {
   const i = o.invoice;
   const amount = `${centsLabel(i.ttcCents).replace("-", "")} TTC`;
+  const all = o.link ? `\n\nVos factures :\n${o.link}` : "";
   if (i.kind === "avoir")
     return {
       subject: `ALTAIR : avoir ${i.number}`,
-      text: `Bonjour,\n\nVoici l'avoir ${i.number} de ${amount} pour ${i.place}, ${period(i)}. Il annule la facture correspondante.\n\nVos factures :\n${o.link}${SIGN}`,
+      text: `Bonjour,\n\nVoici l'avoir ${i.number} de ${amount} pour ${i.place}, ${period(i)}. Il annule la facture correspondante.${all}${SIGN}`,
     };
   return i.debit
     ? {
         subject: `ALTAIR : facture ${i.number}, prélèvement le ${dayFr(i.dueOn)}`,
-        text: `Bonjour,\n\nVoici la facture ${i.number} de ${amount} pour ${i.place}, ${period(i)}.\n\nElle sera prélevée le ${dayFr(i.dueOn)}, ou dans les jours ouvrés qui suivent, sur le compte qui se termine par ${i.debit.last4}. Vous n'avez rien à faire, à part garder la somme sur ce compte.\n\nRéférence du mandat : ${i.debit.rum}\nIdentifiant créancier : ${i.debit.creditorId}\n\nVos factures :\n${o.link}${SIGN}`,
+        text: `Bonjour,\n\nVoici la facture ${i.number} de ${amount} pour ${i.place}, ${period(i)}.\n\nElle sera prélevée le ${dayFr(i.dueOn)}, ou dans les jours ouvrés qui suivent, sur le compte qui se termine par ${i.debit.last4}. Vous n'avez rien à faire, à part garder la somme sur ce compte.\n\nRéférence du mandat : ${i.debit.rum}\nIdentifiant créancier : ${i.debit.creditorId}${all}${SIGN}`,
       }
     : {
         subject: `ALTAIR : facture ${i.number} à régler par virement`,
-        text: `Bonjour,\n\nVoici la facture ${i.number} de ${amount} pour ${i.place}, ${period(i)}.\n\nElle se règle par virement, de préférence instantané :\n${transfer(i)}\n\nL'accès est ouvert pour cette période dès que le virement est reçu.\n${o.link}${SIGN}`,
+        text: `Bonjour,\n\nVoici la facture ${i.number} de ${amount} pour ${i.place}, ${period(i)}.\n\nElle se règle par virement, de préférence instantané :\n${transfer(i)}${o.link ? `\n\nL'accès est ouvert pour cette période dès que le virement est reçu.\n${o.link}` : ""}${SIGN}`,
       };
 }
 

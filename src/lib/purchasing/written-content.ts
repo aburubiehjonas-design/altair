@@ -29,6 +29,11 @@ export const MEASURED = new RegExp(`^(?:${MEASURE})$`, "i");
 /** « 1 kg 500 », « 1kg500 », « 1L5 », « 1/2 kg », « 1 000 g » : ramenés à un seul nombre avant la lecture. */
 const oneNumber = (head: string): string =>
   head
+    // « 20 pièces de 100 g » se lit « 20 x 100 g ».
+    .replace(
+      /(?<![\w.,/])(\d{1,4})\s?(?:pi[èe]ces?|pces?|bouteilles?|bo[iî]tes?|pots?|sachets?|barquettes?|briques?|canettes?)\s(?:de\s|x\s?)?(?=\d{1,5}(?:[.,]\d{1,3})?\s?(?:kg|gr?|l|cl|ml)(?![a-zà-ÿ]))/gi,
+      "$1 x ",
+    )
     .replace(/(?<![\w.,/])(\d{1,2})\s?(?:kg|kilo)\s?(\d{3})(?:\s?gr?)?(?![\w.,]|\s?[a-zà-ÿ])/gi, "$1,$2 kg")
     .replace(/(?<![\w.,/])(\d{1,2})l(\d{1,2})(?![\w.,])/gi, "$1,$2 L")
     .replace(/(?<![\w.,/])1\s?\/\s?([24])(?=\s?(?:kg|kilo|litre|l)(?![a-zà-ÿ]))/gi, (_, n: string) =>
@@ -49,8 +54,8 @@ export function writtenContent(head: string): string | null {
   return packs[0]?.text ?? null;
 }
 
-/** Le nom se termine déjà par l'unité du prix (« Steak haché 150g kg »). */
-const ENDS_WITH_UNIT = /\s(?:kg|kilo|litre|l|pi[èe]ce|pce|unit[ée])$/i;
+/** Le nom se termine déjà par l'unité du prix (« Steak haché 150g kg ») ; « Tomates 5 kg » porte une contenance. */
+const ENDS_WITH_UNIT = /(?<!\d)\s(?:kg|kilo|litre|l|pi[èe]ce|pce|unit[ée])$/i;
 /**
  * Fichier sans colonne d'unité, produit compté au kilo ou au litre : la contenance écrite dans son nom (« Tomates 5kg » à
  * 12,50 € : 2,50 € le kilo). Moins d'un kilo reste lu au kilo : une portion (« Pavé de saumon 150g ») se vend souvent au poids.
