@@ -7,7 +7,9 @@ import {
   lirePeriode,
   seulementPeriode,
   completerDates,
-  nomJour,
+  nbJours,
+  PERIODE_VOISINE,
+  periodeRelative,
 } from "@/lib/ialtair/periode";
 import {
   heuresDUnePersonne,
@@ -16,7 +18,7 @@ import {
   serviceDemande,
   quantiteVendue,
 } from "@/lib/ialtair/precision";
-import { MOIS } from "@/lib/ialtair/periode-commun";
+import { MOIS, dernierJour } from "@/lib/ialtair/periode-commun";
 import { demandeUnCompte } from "@/lib/ialtair/gestes";
 import { FILET_URGENCE } from "@/lib/ialtair/urgences";
 import { phraseLue } from "@/lib/ialtair/noms";
@@ -66,17 +68,24 @@ const NATURE_DITE: Readonly<Record<string, PeriodeLue["nature"]>> = {
   veille: "jour",
 };
 /** « Octobre par rapport au mois d'avant » : septembre, et non le mois avant aujourd'hui. Écrite en toutes lettres. */
-function periodeDAvant(p: PeriodeLue, contre: string): string | null {
+function periodeDAvant(p: PeriodeLue, ecrite: string, ecrit: string): string | null {
+  // « Dimanche dernier par rapport à celui d'avant » : le dimanche d'avant, et non la veille.
+  const nomme =
+    p.nature === "jour" && /(?<= |^)(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?= |$)/.exec(ecrit)?.[0];
+  const contre = nomme ? ecrite.replace(/^(?:(?:a|de|le|au|du) )*(?:celui |(?=pre|sui))/, `${nomme} `) : ecrite;
+  // « Octobre contre le mois d'après » : novembre.
+  if (PERIODE_VOISINE.test(contre)) return periodeRelative(contre, p);
   const m = D_AVANT.exec(contre);
   const dit = m?.[1] ?? m?.[2];
   const date = (iso: string) => iso.split("-").reverse().join("/");
   // « Samedi dernier par rapport au samedi d'avant » : sept jours plus tôt.
-  if (m?.[3])
-    return p.nature === "jour" && nomJour(p.period.from) === m[3] ? date(addDaysIso(p.period.from, -7)) : null;
+  if (m?.[3]) return p.nature === "jour" ? date(dernierJour(m[3], addDaysIso(p.period.from, -1))) : null;
   // « Lundi 14 par rapport à la semaine d'avant » : le lundi d'avant, et non un jour face à sept.
   if (p.nature === "jour" && (dit === "semaine" || dit === "mois"))
     return date(addDaysIso(p.period.from, dit === "semaine" ? -7 : -28));
-  if (!dit || p.nature !== (NATURE_DITE[dit] ?? p.nature)) return null;
+  // « La première semaine de décembre par rapport à la semaine d'avant » : les sept jours d'avant.
+  const septJours = dit === "semaine" && p.nature === "plage" && nbJours(p.period) === 7;
+  if (!dit || (!septJours && p.nature !== (NATURE_DITE[dit] ?? p.nature))) return null;
   if (dit === "veille") return date(addDaysIso(p.period.from, -1));
   const { avant } = comparaisons(p);
   if (p.nature === "jour") return date(avant.from);
@@ -99,6 +108,19 @@ export function separerPeriodes(e: Echange): Pick<Portee, "principal" | "contre"
     [paiementDemande, canalDemande, serviceDemande].some((f) => f(comparee.contre!) !== null);
   let principal = deuxChoses ? completerDates(l.texte) : comparee.principal;
   let contre = deuxChoses ? null : comparee.contre;
+  // « La première semaine de décembre contre la dernière de novembre » : le mot « semaine » vaut pour les deux.
+  const unite = /(?<= |^)(semaine|quinzaine|week end|moitie)(?= |$)/.exec(principal)?.[1];
+  // « Par rapport à celle de novembre » : la première aussi.
+  const rang =
+    /(?<= |^)(premiere?|1ere?|deuxieme|2e|seconde?|troisieme|3e|quatrieme|4e|derniere?) (?:semaine|quinzaine|week end|moitie)(?= |$)/.exec(
+      principal,
+    )?.[1];
+  if (contre && rang) contre = contre.replace(/^(?:(?:a|la|le) )*(?:celle|celui) (?=(?:de |d |du ))/, `la ${rang} `);
+  if (contre && unite && !contre.includes(unite))
+    contre = contre.replace(
+      /^((?:(?:a|la|le|celle|celui) )*(?:premiere?|1ere?|deuxieme|2e|seconde?|troisieme|3e|quatrieme|4e|derniere?)) (?=(?:de |d |du ))/,
+      `$1 ${unite} `,
+    );
   // « Au même mois, un an avant » : l'année d'avant, et non le mois d'avant.
   if (contre && UN_AN_AVANT.test(contre)) contre = "l an dernier";
   // « Noël, par rapport à l'an dernier » : le 25 décembre face au 25 décembre, et non au même jour de la semaine.
@@ -114,7 +136,9 @@ export function separerPeriodes(e: Echange): Pick<Portee, "principal" | "contre"
   // « Le CA d'octobre », puis « par rapport au mois d'avant ? » : le mois avant octobre.
   const gardee = !l.intentions.length || l.suite ? (e.avant?.periode ?? null) : null;
   const passee = contre ? (lirePeriode(principal, today) ?? (gardee ? lirePeriode(gardee, today) : null)) : null;
-  if (contre && passee && !passee.enCours) contre = periodeDAvant(passee, contre) ?? contre;
+  const dit = lirePeriode(principal, today) ? principal : normaliser(e.avant?.derniere ?? "");
+  if (contre && passee && (!passee.enCours || PERIODE_VOISINE.test(contre)))
+    contre = periodeDAvant(passee, contre, dit) ?? contre;
   // Un jeudi, « hier, plus que mercredi dernier ? » : le mercredi d'avant, et non hier comparé à lui-même.
   if (contre) {
     const a = lirePeriode(principal, today),
@@ -161,14 +185,19 @@ export function lirePortee(e: Echange, a: Aides): Portee {
     (!!avant && (l.suite || !sujets.length) && (aPeriode || !!site.id || site.tous || sujets.length > 0));
   if (!sujets.length && reprend) sujets = avant!.sujets;
   // « Le CA de samedi et de dimanche » : une réponse pour chacune des deux périodes.
-  const paire = contre || relative || /(?<= |^)entre(?= )/.test(principal) ? null : / et (.+)$/.exec(principal);
-  const seconde =
-    paire &&
-    seulementPeriode(paire[1]!) &&
-    lirePeriode(paire[1]!, today) &&
-    lirePeriode(principal.slice(0, paire.index), today)
-      ? paire[1]!
+  const paire =
+    contre || relative || /(?<= |^)entre(?= )/.test(principal)
+      ? null // « Novembre et le mois d'avant sur les salaires » : le sujet écrit à la fin ne cache pas la seconde période.
+      : / et (.+)$/.exec(principal.replace(/(?<= et .+) (?:sur|pour) (?:les?|la|l|mes|ma|mon) [a-z ]+$/, ""));
+  const premiere = paire && lirePeriode(principal.slice(0, paire.index), today);
+  // « Septembre et le mois d'avant » : août, et non le mois avant aujourd'hui.
+  const voisine =
+    premiere && (!premiere.enCours || PERIODE_VOISINE.test(paire![1]!))
+      ? periodeDAvant(premiere, paire![1]!, principal.slice(0, paire!.index))
       : null;
+  const seconde =
+    voisine ?? (premiere && seulementPeriode(paire![1]!) && lirePeriode(paire![1]!, today) ? paire![1]! : null);
+
   const face = contre ? lirePeriode(contre, today) : null;
   const deduite =
     !aPeriode && !reprend && face

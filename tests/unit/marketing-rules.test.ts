@@ -18,7 +18,7 @@ describe("règles des campagnes", () => {
     expect(personalize("{prénom}", "$& Léa")).toBe("$& Léa");
     for (const t of CAMPAIGN_TEMPLATES)
       for (const x of [t.subject, t.body, t.sms]) {
-        const v = personalize(x, null);
+        const v = personalize(x, null, "Le Bistrot");
         expect(v).toMatch(/^\p{Lu}/u);
         expect(v).not.toMatch(/\{|,,|^,| ,/);
       }

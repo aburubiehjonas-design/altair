@@ -40,3 +40,14 @@ export function splitServices(
   }
   return { midi: midi.size, soir: soir.size, open, away: away.size };
 }
+
+/** Restaurant où le nombre est le plus grand (le premier à égalité) ; rien si tous sont à zéro. */
+export function busiest<T extends { id: string }>(rows: readonly T[], count: (row: T) => number): string | undefined {
+  let best: T | undefined;
+  for (const x of rows) if (count(x) > (best ? count(best) : 0)) best = x;
+  return best?.id;
+}
+
+/** Page d'un module, ouverte sur le restaurant concerné : sans lui, elle s'ouvrait sur le premier de la liste. */
+export const pageAt = (path: string, establishmentId?: string) =>
+  establishmentId ? `${path}?e=${establishmentId}` : path;

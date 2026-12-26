@@ -2,6 +2,8 @@
  * Des tournures de tous les jours, dites avec les mots qu'IA.LTAIR sait déjà lire. Une ligne par tournure ; la première qui
  * correspond gagne. Le sens ne change jamais : une question à laquelle rien ne répond garde ses mots.
  */
+import { PERIODE_VOISINE, seulementPeriode } from "./periode";
+
 const APPAREIL = "(?:frigo|refrigerateur|congelateur|congelo|chambre froide)";
 const POSTE = "(?:loyer|electricite|gaz|energie|eau|assurance|telephone|entretien)";
 
@@ -33,8 +35,13 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
     /^(?:quel est )?(?:le |mon )?(?:total|montant|cout) (?:de |des )(?:mes |nos )?pertes( .+)?$/,
     (m) => `combien de pertes notees${m[1] ? ` en${m[1].replace(/^ (?:de |d |en )/, " ")}` : " ce mois ci"}`,
   ],
-  // « Novembre par rapport à septembre » : deux mois seuls, donc le CA.
-  [new RegExp(`^${MOIS_DIT} (?:par rapport a|compare a|contre|face a|vs|versus) ${MOIS_DIT}$`), (m) => `ca de ${m[0]}`],
+  // « Quel jour a fait le plus en novembre ? » : une date, et non un jour de la semaine.
+  [
+    new RegExp(
+      `^quel(?:le)? (?:jour|journee|date) (?:a |on a |j ai )(?:ete |fait |vendu )?(?:le |la )?(plus|meilleure?|mieux|moins|pire)(?: fort| forte| vendu| gros| grosse)? (?:en |de |d )?(${MOIS_DIT}|cette annee|ce mois ci|ce mois)$`,
+    ),
+    (m) => `${/moins|pire/.test(m[1]!) ? "pire" : "meilleure"} journee ${/^c/.test(m[2]!) ? "" : "de "}${m[2]}`,
+  ],
   // « On a fait mieux que l'an dernier à Noël ? » : la fête de cette année face à la même, un an plus tôt.
   [
     /^(?:est ce qu )?(?:on|j|nous) (?:a|ai|avons) (?:fait|vendu) (?:mieux|plus|moins|autant) (?:que|qu) l (?:an|annee) (?:derniere?|passee?) (?:a |au |pour |le jour de |la )?(noel|nouvel an|la saint valentin|saint valentin|fete des (?:meres|peres)|halloween|14 juillet|paques)$/,
@@ -257,6 +264,19 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
   [new RegExp(`^(?:le |mon |les )?(?:stocks?|inventaire) (?:du|de la|dans le|dans la) ${APPAREIL}$`), "mon stock"],
 ];
 
+const D_AVANT = /^(?:(?:le|la|l|du|de) )*(?:(?:mois|semaine|trimestre|annee|jour) (?:d avant|precedente?)|veille)$/;
+const UN_JOUR = /(?<= |^)(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?= |$)/;
+
+/** « Octobre contre septembre » : deux périodes, et rien d'autre. Dans une conversation, le sujet reste celui d'avant. */
+export function deuxPeriodes(texte: string): boolean {
+  const m = /^(.+?) (?:par rapport (?:a|au|aux)|compare (?:a|au|aux)|contre|face (?:a|au)|vs|versus) (.+)$/.exec(texte);
+  const seule = (x: string) => /^(?:le )?[tq][1-4](?: 20\d\d)?$/.test(x) || seulementPeriode(x);
+  if (m) return seule(m[1]!) && (seule(m[2]!) || PERIODE_VOISINE.test(m[2]!));
+  // « Septembre et le mois d'avant », « octobre et le suivant ».
+  const et = /^(.+?) et (.+)$/.exec(texte);
+  return !!et && seule(et[1]!) && (PERIODE_VOISINE.test(et[2]!) || D_AVANT.test(et[2]!));
+}
+
 /** La question avec les mots connus, ou telle quelle. */
 export function relireTournure(ecrit: string): string {
   // « Le premier janvier » : une date, et non tout le mois.
@@ -264,6 +284,13 @@ export function relireTournure(ecrit: string): string {
     /(?<= |^)premier (?=(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?= |$))/g,
     "1er ",
   );
+  // « Novembre par rapport à septembre », « T3 contre T2 » : deux périodes seules, donc le CA.
+  if (deuxPeriodes(texte)) {
+    // Le nom du jour en trop ferait lire « samedi contre vendredi » comme deux jours de la semaine.
+    const jours = (x: string) => (x.match(new RegExp(UN_JOUR, "g")) ?? []).length;
+    const dates = jours(texte) < 2 ? texte : texte.replace(new RegExp(`${UN_JOUR.source} (?=\\d)`, "g"), "");
+    if (jours(dates) < 2) return `ca de ${dates}`;
+  }
   for (const [mots, dit] of TOURNURES) {
     const m = mots.exec(texte);
     if (m) return typeof dit === "string" ? dit : dit(m);

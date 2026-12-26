@@ -18,6 +18,8 @@ const vue: Vue = {
 };
 type Ctx = Awaited<ReturnType<typeof makeTenant>>["ctx"];
 let A: Awaited<ReturnType<typeof makeTenant>>;
+/** Cent euros par jour jusqu'en novembre, deux cents en décembre. */
+let Q: Awaited<ReturnType<typeof makeTenant>>;
 const poser = async (ctx: Ctx, ...questions: string[]) => {
   let avant: Contexte | null = null;
   let r!: Awaited<ReturnType<typeof repondre>>;
@@ -95,6 +97,10 @@ beforeAll(async () => {
     ["2026-12-18", "150"],
     ["2026-12-19", "300"],
   ]);
+  Q = await makeTenant("Tour66 prevision");
+  const jours: [string, string][] = [];
+  for (let j = "2025-09-01"; j < "2026-12-24"; j = addDaysIso(j, 1)) jours.push([j, j < "2026-12-01" ? "100" : "200"]);
+  await adresse(Q, "Bistrot Quotidien", jours);
 });
 afterAll(async () => {
   await pool.end();
@@ -129,13 +135,61 @@ describe("la période d'avant part de la période citée", () => {
     expect(comparaisons(lirePeriode(dite, "2026-12-24")!).avant).toEqual({ from, to });
   });
   it("décembre face à novembre dit d'abord plus ou moins", async () => {
-    const t = await makeTenant("Tour66 prevision");
-    const jours: [string, string][] = [];
-    for (let j = "2025-09-01"; j < "2026-12-24"; j = addDaysIso(j, 1))
-      jours.push([j, j < "2026-12-01" ? "100" : "200"]);
-    await adresse(t, "Bistrot Quotidien", jours);
-    const b = (await poser(t.ctx, "Est-ce que décembre sera meilleur que novembre ?"))[0]!;
+    const b = (await poser(Q.ctx, "Est-ce que décembre sera meilleur que novembre ?"))[0]!;
     expect(plat(b.texte)).toMatch(/^Sans doute plus que novembre 2026 : .+ € HT de plus\. Environ /);
+  });
+  it.each([
+    "La première semaine de décembre contre la dernière de novembre",
+    "La première semaine de décembre par rapport à celle de novembre",
+    "CA de la première semaine de décembre par rapport à la semaine d'avant",
+    "Samedi 12 décembre contre le lundi 30 novembre",
+    "Samedi 5 décembre contre le jeudi d'avant",
+  ])("%s", async (question) => {
+    const b = (await poser(Q.ctx, question))[0]!;
+    expect(b.certitude).toBe("sure");
+    expect(plat(b.texte)).toMatch(/\+100,0 % par rapport|identique|stable/);
+  });
+  it.each([
+    ["Octobre contre le mois d'après", "octobre 2026", "novembre 2026"],
+    ["Octobre contre celui d'avant", "octobre 2026", "septembre 2026"],
+    ["Le T2 contre le trimestre d'après", "1er avril au 30 juin 2026", "1er juillet au 30 septembre 2026"],
+    ["2024 contre l'année suivante", "année 2024", "l'année 2025"],
+    ["Le CA de samedi dernier comparé à celui d'avant", "19/12/2026", "samedi 12/12/2026"],
+    ["Samedi 5 décembre contre le suivant", "05/12/2026", "samedi 12/12/2026"],
+    ["Samedi 12 décembre contre le dimanche d'après", "12/12/2026", "13/12/2026"],
+  ])("%s : la période voisine de celle qui est dite", async (question, dite, voisine) => {
+    const texte = plat((await poser((question.startsWith("2024") ? A : Q).ctx, question))[0]!.texte);
+    expect(texte).toContain(dite);
+    expect(texte.split(/par rapport|identique|comparaison/).at(-1)).toContain(voisine);
+  });
+  it.each([
+    ["CA de septembre et du mois d'avant", "septembre 2026", "août 2026"],
+    ["Hier et la veille", "hier", "22/12/2026"],
+    ["Le mois dernier et celui d'avant", "novembre 2026", "octobre 2026"],
+    ["Samedi dernier et celui d'avant", "19/12/2026", "12/12/2026"],
+  ])("%s : une réponse pour chacune", async (question, a, b) => {
+    const blocs = await poser(A.ctx, question);
+    expect(plat(blocs[0]!.texte)).toContain(a);
+    expect(plat(blocs[1]!.texte)).toContain(b);
+  });
+  it("deux périodes dans une conversation gardent le sujet d'avant", async () => {
+    const b = await poser(A.ctx, "Masse salariale d'octobre", "Octobre contre septembre ?");
+    expect(b[0]!.sujet).toBe("personnel");
+  });
+  it("sept jours face à un mois ne sont jamais dits sûrs", async () => {
+    const b = (await poser(Q.ctx, "CA de la première semaine de décembre par rapport à novembre"))[0]!;
+    expect(b.certitude).toBe("partielle");
+    expect(plat(b.texte)).toContain("7 jours comparés à 30 jours");
+  });
+  it("un trimestre par son petit nom", async () => {
+    expect(plat((await dire("T3 contre T2")).texte)).toContain("par rapport au 2e trimestre 2026");
+  });
+  it("une liste demandée passe avant l'explication", async () => {
+    expect((await dire("Quel produit a un stock négatif ?")).sujet).toBe("stock");
+    expect((await dire("Qui revient de congé maternité ?")).sujet).toBe("absences");
+  });
+  it("le meilleur jour d'un mois est une date", async () => {
+    expect((await dire("Quel jour a fait le plus en novembre ?")).titre).toBe("Meilleures journées");
   });
   it("le midi face au soir donne l'écart", async () => {
     expect(plat((await dire("Le midi rapporte plus que le soir en novembre ?")).texte)).toContain(
@@ -153,6 +207,10 @@ describe("ce que la personne annonce ou demande", () => {
     ["Que faire des invendus ce soir ?", "Ce qui n'est pas vendu en fin de service"],
     ["Combien de factures en attente de validation", "Factures à valider"],
     ["Le gérant du bar d'à côté vend moins cher, je fais quoi ?", "Un concurrent bouge"],
+    ["Le stock de beurre est à -3", "Un stock négatif"],
+    ["Le beurre est à 12 degrés", "Température d'un produit"],
+    ["Ma facture doit indiquer quoi ?", "Les mentions d'une facture à une entreprise"],
+    ["Un employé a perdu sa carte vitale", "Une carte Vitale perdue"],
     ["Un voisin se plaint des odeurs", "Un voisin se plaint des odeurs"],
     ["Un voisin se plaint du bruit", "Un voisin se plaint du bruit"],
     ["Un article du stock est négatif, pourquoi ?", "Un stock négatif"],

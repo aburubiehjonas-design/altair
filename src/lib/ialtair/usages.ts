@@ -158,11 +158,23 @@ const USAGES: readonly RegleDite[] = [
   },
   // Tour 66.
   {
+    si: [mots("carte vitale")],
+    dit: {
+      titre: "Une carte Vitale perdue",
+      texte:
+        "Le salarié la déclare perdue et en demande une autre depuis son compte ameli. Vous n'avez rien à faire pour la paie : c'est son numéro de sécurité sociale qui compte, et il est aussi sur son attestation de droits, à télécharger sur ameli. S'il se blesse au travail, il montre la feuille d'accident.",
+      certitude: "partielle",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+    },
+  },
+  {
     si: [
       mots("retour|reviens?|revient|reprend|reprise|rentre|revenir|reprendre|droit a quoi|ses droits|droits"),
       mots("(?:conges? )?(?:de )?maternite|(?:conges? )(?:de )?(?:naissance|parental)"),
     ],
-    sauf: mots("combien|planning|liste|paternite|quand"),
+    sauf: mots(
+      "^qui|(?:c est|est ce|sait on|savoir|dis moi) qui|quelle salariee|quelles salariees|combien|planning|liste|paternite|quand",
+    ),
     dit: {
       titre: "Le retour d'un congé maternité",
       texte:
@@ -188,8 +200,11 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
-    si: [mots("stocks?|articles?|produits?"), mots("negatifs?|negative|en dessous de (?:0|zero)|moins (?:0|zero)")],
-    sauf: mots("avis|combien|resultat|marge"),
+    si: [
+      mots("stocks?|articles?|produits?"),
+      mots("a moins \\d+|negatifs?|negative|en dessous de (?:0|zero)|moins (?:0|zero)"),
+    ],
+    sauf: mots("quels?|quelles?|liste|montre|lesquels|lesquelles|avis|combien|resultat|marge"),
     dit: {
       titre: "Un stock négatif",
       texte:
@@ -217,10 +232,10 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "mentions?|infos?|informations?|quoi (?:mettre|ecrire|marquer)|(?:mettre|ecrire|marquer) quoi|obligatoires?",
+        "mentions?|infos?|informations?|quoi (?:mettre|ecrire|marquer)|(?:mettre|ecrire|marquer) quoi|obligatoires?|doi(?:t|vent) (?:indiquer|comporter|contenir|mentionner)",
       ),
       mots("factures?"),
-      mots("clients?|clientes?|societe|entreprise|professionnel|pro|obligatoires?"),
+      mots("mes|ma|mon|une|clients?|clientes?|societe|entreprise|professionnel|pro|obligatoires?"),
     ],
     sauf: mots("combien|retard|impayee?s?|payer|fournisseurs?|recue?s?"),
     dit: {
