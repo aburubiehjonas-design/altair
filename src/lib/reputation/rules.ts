@@ -6,7 +6,7 @@
 import { FOREIGN, isForeign, type ReplyKind } from "./replies-foreign";
 import type { ReplyLanguage } from "./review-language";
 import { memoize } from "@/lib/cache/memo";
-import { aLieu, deLieu, displayName } from "@/lib/format/lieu";
+import { aLieu, deLieu, displayName, placerNom } from "@/lib/format/lieu";
 import { personalize } from "@/lib/marketing/rules";
 import { parseCsvRecords } from "@/lib/imports/csv-records";
 import { z } from "zod";
@@ -696,19 +696,13 @@ export function buildReplyDraft(
   if (o.template) {
     const themePhrase =
       lang === "en" ? (en.length ? joinEn(en) : "your visit") : fr.length ? joinFr(fr) : "votre visite";
-    const article = /^les?\s+\S/i.test(o.establishment.trim());
     // Sans mot-clé pour cette note, la phrase qui l'attend s'en va : « Venez pour {motcle} ! » donnait « Venez pour ! ».
-    body = personalize(kw ? o.template : withoutKeywordSentence(o.template), first)
-      .replace(/(^|\s)à \{etablissement\}/g, (_, avant: string) => `${avant}${aLieu(o.establishment)}`)
-      // « au {etablissement} », « de {etablissement} » : jamais « au Le Bistrot » ni « de Le Bistrot ».
-      .replace(/(^|\s)(?:au|aux) \{etablissement\}/g, (m, avant: string) =>
-        article ? `${avant}${aLieu(o.establishment)}` : m,
-      )
-      .replace(/(^|\s)(?:de|du|des) \{etablissement\}/g, (m, avant: string) =>
-        article || / de \{/.test(` ${m.trim()}`) ? `${avant}${deLieu(o.establishment)}` : m,
-      )
-      .split("{etablissement}")
-      .join(o.establishment)
+    // « à / au / de / chez {etablissement} » : jamais « au Le Bistrot », « de Le Bistrot » ni « chez Le Bistrot ».
+    body = placerNom(
+      personalize(kw ? o.template : withoutKeywordSentence(o.template), first),
+      "{etablissement}",
+      o.establishment,
+    )
       .split("{themes}")
       .join(themePhrase)
       .split("{motcle}")
