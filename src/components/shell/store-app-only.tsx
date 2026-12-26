@@ -18,3 +18,5 @@ export const TabletTabs = dynamic(() => import("@/app/tablette/tablet-tabs").the
 export const KeptPunches = dynamic(() => import("@/components/team/my-space/kept-punches").then((m) => m.KeptPunches), {
   ssr: false,
 });
+/** Barre du bas de la fonction ou d'une application (une quarantaine d'icônes) : les autres comptes ont `UnifiedTabBar`. */
+export const TabBar = dynamic(() => import("./tab-bar").then((m) => m.TabBar));

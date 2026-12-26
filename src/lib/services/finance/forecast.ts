@@ -29,7 +29,7 @@ import { goodsHt, purchasesGap } from "@/lib/finance/purchases-check";
 import { missingSales, salesHoles, type LateSales, type SalesHole } from "@/lib/home/late-sales";
 import { comparisonPeriod } from "@/lib/finance/profit";
 import { yearCompareMode } from "@/lib/services/team/my-money";
-import { getOperatingResult } from "@/lib/services/steering/reporting";
+import { getOperatingResult, goodsAndRevenue } from "@/lib/services/steering/reporting";
 import { listSalesTotals } from "@/lib/services/finance/sales";
 import { getOrganization } from "@/lib/services/account/structure";
 import { addDays } from "@/lib/reservations/rules";
@@ -374,7 +374,7 @@ export async function profitability(
   const [org, r, lastYear, arrivals] = await Promise.all([
     getOrganization(ctx, dbx),
     getOperatingResult(ctx, establishmentIds, period, dbx),
-    getOperatingResult(ctx, establishmentIds, comparisonPeriod(period, yearCompareMode(period))!, dbx),
+    goodsAndRevenue(ctx, establishmentIds, comparisonPeriod(period, yearCompareMode(period))!, dbx),
     today ? salesArrivals(ctx, establishmentIds, period, today, dbx) : { late: [], holes: [] },
   ]);
   const isDemo = org?.isDemo ?? false;

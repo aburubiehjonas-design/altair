@@ -47,6 +47,7 @@ import {
   loadOperatingInputs,
   booksSales,
   operatingResultFromInputs,
+  operatingResultKept,
   readyInputs,
   type OperatingInputs,
 } from "@/lib/services/steering/reporting";
@@ -292,6 +293,8 @@ async function companyGroups(ctx: AccessContext, establishmentIds: string[], dbx
     );
   const settings = await corporateTaxSettings(ctx, [...new Set(rows.map((r) => r.companyId))], dbx);
   const groups = new Map<string, Group>();
+  // Ordre demandé, pas celui de la base : une seule société donne alors la même liste que l'appelant (calcul partagé).
+  rows.sort((a, b) => establishmentIds.indexOf(a.id) - establishmentIds.indexOf(b.id));
   for (const r of rows) {
     const g = groups.get(r.companyId) ?? {
       companyId: r.companyId,
@@ -445,20 +448,22 @@ export async function getProfitBreakdown(
     previous: prevRates ? prevRates[i]! : null,
   }));
 
+  // La période entière sert plusieurs fois (cartes de Mon argent, total, tranche unique) : calculée une seule fois.
+  const resultOf = (inp: OperatingInputs, p: Period, ids: string[], detail: boolean) => {
+    const whole = inp === cur ? viewPeriod : comparePeriod;
+    const calc = p.from === whole?.from && p.to === whole.to ? operatingResultKept : operatingResultFromInputs;
+    return calc(inp, p, ids, detail);
+  };
   const lineFor = (inp: OperatingInputs, p: Period, which: "current" | "previous"): ProfitLine => {
     const sum = sumProfitLines(
       groups.map((g, i) =>
-        profitLineFromResult(
-          operatingResultFromInputs(inp, p, g.establishmentIds, withDetail),
-          taxes[i]![which] ?? taxes[i]!.current,
-        ),
+        profitLineFromResult(resultOf(inp, p, g.establishmentIds, withDetail), taxes[i]![which] ?? taxes[i]!.current),
       ),
     );
     if (groups.length < 2) return sum;
-    const all = groups.flatMap((g) => g.establishmentIds);
     return alignOnWhole(
       sum,
-      profitLineFromResult(operatingResultFromInputs(inp, p, all, false), taxes[0]![which] ?? taxes[0]!.current),
+      profitLineFromResult(resultOf(inp, p, establishmentIds, false), taxes[0]![which] ?? taxes[0]!.current),
     );
   };
 
@@ -521,8 +526,7 @@ export async function getProfitBreakdown(
     taxes,
     hourly,
     revenueFromBooks:
-      operatingResultFromInputs(cur, viewPeriod, establishmentIds, false, { amountOnly: true }).revenueFromBooks ===
-      "all",
+      resultOf(cur, viewPeriod, establishmentIds, groups.length < 2 && withDetail).revenueFromBooks === "all",
   };
 }
 

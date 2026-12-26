@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { CalendarClock } from "lucide-react";
-import { rechargerEnGardant } from "@/lib/web/saisie-gardee";
+import { rechargerEnGardant } from "@/lib/web/saisie-signaux";
 
 const jourParis = () => new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
 /** Pas de rechargement sous les doigts de quelqu'un : une minute sans aucun geste. */

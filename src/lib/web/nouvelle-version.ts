@@ -1,4 +1,4 @@
-import { rechargerEnGardant } from "@/lib/web/saisie-gardee";
+import { rechargerEnGardant } from "@/lib/web/saisie-signaux";
 
 /**
  * Onglet resté ouvert pendant une mise en ligne (K-xxx, « le site bug à chaque mise en ligne », 20/12/2026).
