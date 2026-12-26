@@ -719,7 +719,7 @@ async function importMercuriale(
       out.offers++;
     } catch (e) {
       console.error("[import paquet fournisseurs] prix", o.itemKey, e);
-      refused.push(`prix de ${pkg.data.items.find((i) => i.key === o.itemKey)?.name ?? "?"}`);
+      refused.push(`prix ${deNom(pkg.data.items.find((i) => i.key === o.itemKey)?.name ?? "?")}`);
     }
   }
   out.skipped.push(...refused.slice(0, 20));

@@ -1,3 +1,4 @@
+import { deLieu } from "@/lib/format/lieu";
 import { FigureCard } from "@/components/finance/figure";
 import type { DetailVentes, Vue } from "./analyse-donnees";
 
@@ -48,7 +49,7 @@ export function ChiffresCles({ d, vue }: { d: DetailVentes; vue: Vue }) {
               {" "}
               {short
                 ? `Ventes reçues jusqu'au ${fmtDay(until)} : les jours manquants sont retirés de la comparaison.`
-                : `Les dernières ventes de ${late.map((l) => scope.establishments.find((e) => e.id === l.id)?.name).join(", ")} ne sont pas encore reçues : l'évolution peut paraître trop basse.`}
+                : `Les dernières ventes ${late.map((l) => deLieu(scope.establishments.find((e) => e.id === l.id)?.name ?? "ce restaurant")).join(", ")} ne sont pas encore reçues : l'évolution peut paraître trop basse.`}
             </span>
           )}
         </p>

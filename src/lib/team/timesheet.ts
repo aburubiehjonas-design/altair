@@ -3,11 +3,15 @@
  * (même règle que la préparation de paie : shift validé, sinon pointage, sinon planning, signalé). Fonctions pures, testées.
  * Document de suivi signé par les deux parties, pas un bulletin de paie : aucun montant.
  */
+import { deNom } from "@/lib/format/lieu";
 import { pluriel } from "@/lib/format/pluriel";
 import type { Block } from "@/lib/documents/pdf";
 import { ABSENCE_KINDS, addDays } from "./planning";
 import { buildSessions, parisHHMM, type ClockKind } from "./clock";
 import { chooseDayMinutes, type DayClockEvent, type DayShift, type HoursMethod } from "./day-hours";
+
+/** « HEURES DU MOIS D'AOÛT 2026 ». */
+export const timesheetTitle = (month: string) => `Heures du mois ${deNom(monthLabel(month))}`.toUpperCase();
 
 export interface TimesheetShift extends DayShift {
   date: string;
@@ -146,7 +150,7 @@ export function timesheetBlocks(
       d.method ? `${METHOD_LABEL[d.method]}${d.partial ? " (en partie validé)" : ""}` : "",
     ]);
   return [
-    { kind: "heading", text: `HEURES DU MOIS DE ${monthLabel(month).toUpperCase()}` },
+    { kind: "heading", text: timesheetTitle(month) },
     ...(info.contractLabel ? [{ kind: "para" as const, text: `Contrat : ${info.contractLabel}` }] : []),
     ...(info.until
       ? [
