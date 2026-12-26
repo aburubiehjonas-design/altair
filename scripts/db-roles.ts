@@ -8,7 +8,7 @@
  * Appelé après chaque migration (scripts/migrate.ts), donc idempotent : les droits des nouvelles tables sont accordés
  * à chaque déploiement. Le mot de passe vient de l'environnement (jamais du dépôt).
  */
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 
 /**
  * Tables communes à tous les restaurants, écrites seulement par ALTAIR (planificateur, espace Admin hors isolation,
@@ -32,7 +32,52 @@ export const COMMUNES_EN_LECTURE = [
   "school_holiday_periods",
 ] as const;
 
+/**
+ * Tables de l'éditeur (abonnement à ALTAIR : identifiant créancier et IBAN d'ALTAIR, fichiers de la banque, numéros de facture,
+ * empreintes des périodes gratuites). Aucune page d'un restaurant n'y touche sans passer par `withoutTenant` : le rôle
+ * d'isolation ne les lit ni ne les écrit (C13-166).
+ */
+export const FERMEES_AUX_RESTAURANTS = [
+  "billing_batches",
+  "billing_counters",
+  "billing_settings",
+  "billing_trials",
+] as const;
+
 const NAME = /^[a-z_][a-z0-9_]{2,40}$/;
+
+/** Droits du rôle d'isolation des restaurants, reposés à chaque déploiement. À appeler dans une transaction. */
+export async function droitsDesRestaurants(c: PoolClient): Promise<void> {
+  // Rôle d'isolation des restaurants (migration 0121) : recréé s'il manque, par exemple après une restauration sur un
+  // nouveau serveur (une sauvegarde ne contient pas les rôles et aucune migration ne reste à jouer).
+  if (!(await c.query("SELECT 1 FROM pg_roles WHERE rolname = 'altair_tenant'")).rowCount) {
+    await c.query("CREATE ROLE altair_tenant NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE");
+  }
+  for (const g of [
+    "GRANT USAGE ON SCHEMA public TO altair_tenant",
+    "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO altair_tenant",
+    "GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO altair_tenant",
+  ])
+    await c.query(g);
+  // Une base restaurée d'une ancienne version peut ne pas avoir encore toutes ces tables.
+  const { rows: communes } = await c.query<{ q: string }>(
+    `SELECT format('REVOKE INSERT, UPDATE, DELETE ON %I FROM altair_tenant', relname) AS q FROM pg_class
+      WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' AND relname = ANY($1)`,
+    [COMMUNES_EN_LECTURE],
+  );
+  for (const r of communes) await c.query(r.q);
+  const { rows: fermees } = await c.query<{ q: string }>(
+    `SELECT format('REVOKE ALL ON %I FROM altair_tenant', relname) AS q FROM pg_class
+      WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' AND relname = ANY($1)`,
+    [FERMEES_AUX_RESTAURANTS],
+  );
+  for (const r of fermees) await c.query(r.q);
+  // Le GRANT ci-dessus redonne toutes les colonnes de users : les secrets des comptes (empreinte, TOTP) sont
+  // retirés aussitôt (migration 0287, ADR-377), sinon chaque déploiement rouvrirait K-644.
+  if ((await c.query("SELECT 1 FROM pg_proc WHERE proname = 'altair_grant_users_columns'")).rowCount) {
+    await c.query("SELECT altair_grant_users_columns()");
+  }
+}
 
 export async function ensureAppRole(pool: Pool, user: string, password: string): Promise<void> {
   if (!NAME.test(user)) throw new Error("Nom de rôle applicatif invalide (lettres minuscules, chiffres, _).");
@@ -40,29 +85,7 @@ export async function ensureAppRole(pool: Pool, user: string, password: string):
   const c = await pool.connect();
   try {
     await c.query("BEGIN");
-    // Rôle d'isolation des restaurants (migration 0121) : recréé s'il manque, par exemple après une restauration sur un
-    // nouveau serveur (une sauvegarde ne contient pas les rôles et aucune migration ne reste à jouer).
-    if (!(await c.query("SELECT 1 FROM pg_roles WHERE rolname = 'altair_tenant'")).rowCount) {
-      await c.query("CREATE ROLE altair_tenant NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE");
-    }
-    for (const g of [
-      "GRANT USAGE ON SCHEMA public TO altair_tenant",
-      "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO altair_tenant",
-      "GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO altair_tenant",
-    ])
-      await c.query(g);
-    // Une base restaurée d'une ancienne version peut ne pas avoir encore toutes ces tables.
-    const { rows: communes } = await c.query<{ q: string }>(
-      `SELECT format('REVOKE INSERT, UPDATE, DELETE ON %I FROM altair_tenant', relname) AS q FROM pg_class
-        WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' AND relname = ANY($1)`,
-      [COMMUNES_EN_LECTURE],
-    );
-    for (const r of communes) await c.query(r.q);
-    // Le GRANT ci-dessus redonne toutes les colonnes de users : les secrets des comptes (empreinte, TOTP) sont
-    // retirés aussitôt (migration 0287, ADR-377), sinon chaque déploiement rouvrirait K-644.
-    if ((await c.query("SELECT 1 FROM pg_proc WHERE proname = 'altair_grant_users_columns'")).rowCount) {
-      await c.query("SELECT altair_grant_users_columns()");
-    }
+    await droitsDesRestaurants(c);
     const exists = (await c.query("SELECT 1 FROM pg_roles WHERE rolname = $1", [user])).rowCount;
     const verb = exists ? "ALTER" : "CREATE";
     const { rows } = await c.query<{ q: string }>(
