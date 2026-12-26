@@ -43,6 +43,15 @@ export const BULK_PER_MINUTE = 40;
 export const BULK_MAX = 5000;
 
 /** Anciens avis Google d'un établissement sans réponse, pas encore prévus ni publiés (une publication annulée ou abandonnée est reprise). */
+async function anyGoogleReview(organizationId: string, establishmentId: string, dbx: DB | Tx) {
+  const [r] = await dbx
+    .select({ id: V.id })
+    .from(V)
+    .where(and(eq(V.organizationId, organizationId), eq(V.establishmentId, establishmentId), eq(V.source, "google")))
+    .limit(1);
+  return !!r;
+}
+
 async function unansweredOld(organizationId: string, establishmentId: string, dbx: DB | Tx) {
   return (
     dbx
@@ -278,6 +287,8 @@ export async function oldReviewsPreview(ctx: AccessContext, establishmentId: str
   return {
     establishment: { id: e.id, name: e.name },
     total: rows.length,
+    /** Au moins un avis lu sur Google : sans aucun avis, « tous vos avis ont une réponse » serait faux (C11-092). */
+    anyRead: rows.length > 0 || (await anyGoogleReview(ctx.organizationId, e.id, dbx)),
     examined: items.length,
     ready: items.filter((i) => !i.hold).length,
     held: items.filter((i) => i.hold).length,
