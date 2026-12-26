@@ -9,6 +9,7 @@
  * Rien n'est jamais corrigé : la valeur lue reste affichée, une correction possible est seulement proposée et l'écart
  * demande une vérification humaine. Partagé par tous les modules (Achats › contrôle des factures, Finance, Marketing).
  */
+import { DomainError } from "@/lib/errors";
 import { D, toDecimal } from "@/lib/finance/decimal";
 import { parseFrenchAmount } from "@/lib/maintenance/invoice-text";
 
@@ -151,10 +152,10 @@ type Matched = { q: D; pu: D; discount: D | null; amount: D };
 const VAT_RATES = ["20", "10", "5.5", "2.1", "0"].map((x) => toDecimal(x));
 
 /** Même recherche quand la dernière colonne porte le taux ou le code de TVA, après le montant. */
-function matchBeforeVat(line: string, nums: { raw: string; value: D }[]): Matched | null {
+function matchBeforeVat(line: string, nums: { raw: string; value: D }[], left: TriesLeft): Matched | null {
   const last = nums.at(-1);
   const isCode = last && (VAT_RATES.some((v) => v.eq(last.value)) || /^\d$/.test(last.raw));
-  return isCode ? matchLine(line, nums.slice(0, -1)) : null;
+  return isCode ? matchLine(line, nums.slice(0, -1), left) : null;
 }
 
 const AMOUNT_ALONE = /^[-−]?\d[\d  .,]*[.,]\d{2}\s*(€|EUR)?$/;
@@ -185,8 +186,16 @@ function stackedTotals(row: string): string[] | null {
 /** Une ligne de facture porte une dizaine de nombres : au-delà, ce n'en est pas une, et tout essayer prendrait des minutes. */
 const MAX_LINE_NUMBERS = 40;
 
+/** Texte le plus long lu comme une facture (environ deux cents pages). */
+export const INVOICE_MAX_TEXT = 1_000_000;
+
+/** Essais « quantité × prix » restants pour tout le document, partagés par ses lignes et ses relectures (C13-170). */
+export type TriesLeft = { tries: number };
+/** De quoi relire plus de cinq mille lignes toutes fausses à six nombres ; au-delà, le serveur se figerait des minutes. */
+export const financeTries = (): TriesLeft => ({ tries: 500_000 });
+
 /** Cherche quantité × prix unitaire (avec ou sans la remise en % lue sur la ligne) = dernier nombre de la ligne. */
-function matchLine(line: string, nums: { raw: string; value: D }[]): Matched | null {
+function matchLine(line: string, nums: { raw: string; value: D }[], left: TriesLeft): Matched | null {
   if (nums.length < 3 || nums.length > MAX_LINE_NUMBERS) return null;
   const amount = nums[nums.length - 1]!.value;
   const before = nums.slice(0, -1);
@@ -196,6 +205,11 @@ function matchLine(line: string, nums: { raw: string; value: D }[]): Matched | n
   for (const discount of discounts)
     for (let a = 0; a < before.length; a++)
       for (let b = a + 1; b < before.length; b++) {
+        // Refusé en entier : une vérification arrêtée en route donnerait un faux « tout est juste ».
+        if (--left.tries < 0)
+          throw new DomainError(
+            "Ce document contient trop de nombres pour une facture : gardez seulement ses pages, puis réessayez.",
+          );
         const q = before[a]!.value,
           pu = before[b]!.value;
         if (q.isZero() || pu.isZero()) continue;
@@ -207,7 +221,7 @@ function matchLine(line: string, nums: { raw: string; value: D }[]): Matched | n
   return null;
 }
 
-export function checkFinancialText(text: string): FinanceReport {
+export function checkFinancialText(text: string, left = financeTries()): FinanceReport {
   const rows = text.split(/\r?\n/);
   const findings: FinanceFinding[] = [];
   const lines: FinanceReport["lines"] = [];
@@ -291,7 +305,7 @@ export function checkFinancialText(text: string): FinanceReport {
     if (LESS.test(src) || MORE.test(src)) {
       const less = LESS.test(src);
       const plain = src.replace(DATE_RE, " ");
-      const known = matchLine(plain, numbersOf(plain));
+      const known = matchLine(plain, numbersOf(plain), left);
       const v = known ? null : lastAmount(plain);
       if (v && /\d[.,]\d{2}(?!\d)/.test(plain)) {
         extras.push({ value: less ? v.abs().negated() : v, line: n });
@@ -315,7 +329,7 @@ export function checkFinancialText(text: string): FinanceReport {
     const nums = numbersOf(clean);
     if (nums.length < 3 || !/\p{L}{3,}/u.test(clean)) return;
     const amount = nums[nums.length - 1]!;
-    const matched = matchLine(clean, nums) ?? matchBeforeVat(clean, nums);
+    const matched = matchLine(clean, nums, left) ?? matchBeforeVat(clean, nums, left);
     if (!matched && IDENTITY.test(src)) return;
     articles++;
     articleSum = articleSum.plus(matched?.amount ?? amount.value);
@@ -337,10 +351,10 @@ export function checkFinancialText(text: string): FinanceReport {
     const whole = tokens.flatMap((t, i) => (/^\d{3,7}$/.test(t) ? [i] : []));
     const fixedLine = [
       tokens.map((t) => confusableNumber(t) ?? t).join(""),
-      ...(whole.length > MAX_LINE_NUMBERS ? [] : whole).map((i) =>
+      ...(Math.max(whole.length, nums.length) > MAX_LINE_NUMBERS ? [] : whole).map((i) =>
         tokens.with(i, `${tokens[i]!.slice(0, -2)},${tokens[i]!.slice(-2)}`).join(""),
       ),
-    ].find((l) => l !== clean && matchLine(l, numbersOf(l)));
+    ].find((l) => l !== clean && matchLine(l, numbersOf(l), left));
     if (fixedLine) {
       findings.push({
         kind: "ligne",

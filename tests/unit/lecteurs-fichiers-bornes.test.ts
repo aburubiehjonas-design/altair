@@ -1,8 +1,10 @@
+import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { parseCsvStatement } from "@/lib/bank/statement";
 import { sheetLines, parseClubSheet } from "@/lib/groups/club-pdf";
 import { tableFromPdfItems } from "@/lib/imports/haccp-history";
-import { MAX_CSV_ROWS, readTable } from "@/lib/imports/price-list";
+import { MAX_CSV_ROWS, readPriceFile, readTable } from "@/lib/imports/price-list";
+import { priceRowsFromText } from "@/lib/imports/price-list-text";
 import { readCatalogueFiles } from "@/lib/imports/supplier-file";
 import { parseDeliveryNoteText, parseProductLine } from "@/lib/ocr/delivery-note-text";
 import { linesFromText } from "@/lib/pennylane/invoice-file";
@@ -42,6 +44,29 @@ describe("facture ou bon de livraison (C13-088)", () => {
     },
     HEAVY,
   );
+});
+
+describe("mercuriale en photo ou en PDF (C13-169)", () => {
+  const good = "Tomate grappe   5 kg   3,20   16,00";
+  it.each(["1 ", "1/2 ", "sac 5 kg ", "1,00 1 5% 7 "])(
+    "des lignes pleines de « %s » : les essais sont comptés pour tout le document",
+    (piece) => {
+      const line = `Farine ${piece.repeat(Math.ceil(900 / piece.length))} 12,50`;
+      const { rows } = quick(() => priceRowsFromText(`${good}\n${`${line}\n`.repeat(1000)}`));
+      expect(rows[0]).toMatchObject({ name: "Tomate grappe", price: "16.00" });
+    },
+    HEAVY,
+  );
+
+  it("une vraie mercuriale de 5 000 lignes est lue jusqu'au bout", () => {
+    const { rows } = quick(() => priceRowsFromText(`${good}\n`.repeat(5000)));
+    expect(rows).toHaveLength(5000);
+    expect(rows.at(-1)).toEqual({ ...rows[0], line: 5000 });
+  });
+
+  it("un texte sans fin est refusé avec une phrase claire", () => {
+    expect(() => quick(() => priceRowsFromText(`${good}\n`.repeat(40_000)))).toThrow(/trop long/);
+  });
 });
 
 describe("relevé bancaire et catalogue fournisseur (C13-089)", () => {
@@ -124,5 +149,42 @@ describe("historique HACCP en CSV (C13-091)", () => {
   it("trop de lignes : refusé avec un message, jamais coupé en silence", async () => {
     const csv = `date;equipement;temperature\n${"x;y;z\n".repeat(30_000)}`;
     await expect(openHistoryFile("a.csv", bytes(csv))).rejects.toThrow(/période plus courte/);
+  });
+});
+
+describe("classeur Excel démesuré (C13-171)", () => {
+  const cell = (s: string, at = "") => `<c${at && ` r="${at}"`} t="inlineStr"><is><t>${s}</t></is></c>`;
+  /** Classeur de `count` feuilles identiques : une ligne de titres, puis `rows` fois `row`. */
+  const workbook = (count: number, head: string, row: string, rows: number) => {
+    const each = (f: (i: number) => string) => Array.from({ length: count }, (_, i) => f(i)).join("");
+    const sheet = strToU8(`<worksheet><sheetData><row>${head}</row>${row.repeat(rows)}</sheetData></worksheet>`);
+    return zipSync({
+      "xl/workbook.xml": strToU8(
+        `<workbook><sheets>${each((i) => `<sheet name="F${i}" r:id="r${i}"/>`)}</sheets></workbook>`,
+      ),
+      "xl/_rels/workbook.xml.rels": strToU8(
+        `<Relationships>${each((i) => `<Relationship Id="r${i}" Target="worksheets/s${i}.xml"/>`)}</Relationships>`,
+      ),
+      ...Object.fromEntries(Array.from({ length: count }, (_, i) => [`xl/worksheets/s${i}.xml`, sheet])),
+    });
+  };
+  const titles = cell("Produit") + cell("Prix");
+
+  it("une case loin à droite sur de nombreuses lignes : refusé avec un message", () => {
+    const file = workbook(10, titles, `<row>${cell("x", "ADT1")}</row>`, 3000);
+    expect(() => readPriceFile("tarif.xlsx", file)).toThrow(/trop de lignes et de colonnes/);
+  });
+  it("une seule ligne aux cases sans fin : refusé", () => {
+    const file = workbook(1, titles, `<row>${"<c/>".repeat(1_400_000)}</row>`, 1);
+    expect(() => readPriceFile("tarif.xlsx", file)).toThrow(/trop de lignes et de colonnes/);
+  });
+  it("des centaines de tableaux côte à côte sur chaque feuille : refusé", () => {
+    const file = workbook(3, titles.repeat(100), "<row/>", 1000);
+    expect(() => readPriceFile("tarif.xlsx", file).list()).toThrow(/Trop de tableaux ou de feuilles/);
+  });
+  it("un gros classeur ordinaire est toujours lu en entier", () => {
+    const file = workbook(12, titles, `<row>${cell("Tomate")}${cell("2,50")}</row>`, 4000);
+    const { list } = readPriceFile("tarif.xlsx", file);
+    expect(list().rows).toHaveLength(4000);
   });
 });
