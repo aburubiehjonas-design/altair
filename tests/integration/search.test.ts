@@ -306,6 +306,22 @@ describe("recherche globale", () => {
     expect(await found(A.ctx, "0042 marée")).toHaveLength(1);
     expect(await found({ ...A.ctx, role: "manager", establishmentIds: [est] }, "0042")).toEqual([]);
     expect(await found(B.ctx, "0042")).toEqual([]);
+    // Annulée, elle passe après les autres, même si sa livraison était prévue plus tard (C08-202).
+    await db.insert(schema.purchaseOrders).values({
+      organizationId: A.org.id,
+      establishmentId: est2,
+      supplierId: sup!.id,
+      number: "BC-2026-0099",
+      status: "sent",
+      cancelledAt: new Date(),
+      expectedDate: "2027-01-15",
+      totalHt: "80",
+      createdBy: A.ctx.userId,
+    });
+    expect((await found(A.ctx, "marée")).map((x) => x.title)).toEqual([
+      "Commande BC-2026-0042",
+      "Commande BC-2026-0099",
+    ]);
     await db.delete(schema.purchaseOrders).where(eq(schema.purchaseOrders.organizationId, A.org.id));
   });
 

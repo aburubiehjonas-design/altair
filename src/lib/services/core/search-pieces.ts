@@ -190,7 +190,7 @@ export function chercherPieces(r: Recherche) {
             ),
           ),
         )
-        .orderBy(desc(O.expectedDate), desc(O.id))
+        .orderBy(sql`(${O.cancelledAt} is not null or ${O.status} = 'cancelled')`, desc(O.expectedDate), desc(O.id))
         .limit(max)
         .then((rows) => ({
           key: "commandes",
