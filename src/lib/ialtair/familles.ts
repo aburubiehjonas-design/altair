@@ -1242,9 +1242,9 @@ function relireQuotidien(texte: string): string | null {
       texte,
     );
   if (sup) return `${sup[1]}${sup[2] || " ce mois ci"}`;
-  // « Mon chef veut une avance de 300 euros » : un acompte sur salaire.
+  // « Mon chef veut une avance de 300 euros » : la règle ; « un salarié veut un acompte » garde son guide.
   if (
-    /(?<= |^)(?:veu[tx]|demande\w*|voudrait|reclame|besoin d)(?= ).*(?<= )(?:avance|acompte)(?= |$)/.test(texte) &&
+    /(?<= |^)(?:veu[tx]|demande\w*|voudrait|reclame|besoin d)(?= ).*(?<= )avance(?= |$)/.test(texte) &&
     /(?<= |^)(?:chef|cuisini\w*|serveu\w*|commis|plongeu\w*|salariee?|employee?|equipier|quelqu un|apprentie?)(?= |$)/.test(
       texte,
     ) &&
@@ -1263,7 +1263,8 @@ function relireQuotidien(texte: string): string | null {
     /(?<= |^)(?:controleu\w*|inspect\w*|services? veterinaires?|hygiene)(?= ).*(?<= )(?:montr\w*|donn\w*|present\w*|prepar\w*|fais quoi|faire quoi)(?= |$)/.test(
       texte,
     ) &&
-    /(?<= |^)(?:est la|arrive\w*|debarque|devant|vient|passe)(?= |$)/.test(texte)
+    /(?<= |^)(?:est la|arrive\w*|debarque|devant|vient|passe)(?= |$)/.test(texte) &&
+    !/(?<= |^)(?:travail|urssaf|impots?|fiscal|douanes?)(?= |$)/.test(texte)
   )
     return "l inspecteur est arrive que montrer";
   // « Est-ce que je gagne assez pour embaucher un cuisinier ? »
