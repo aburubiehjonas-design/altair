@@ -338,5 +338,7 @@ export async function disconnectMetaAction(_p: FormState, f: FormData): Promise<
   } catch (e) {
     return fail(e);
   }
-  return done("Connexion Meta retirée : l'accès est effacé.");
+  return done(
+    "Connexion Meta retirée : l'accès est effacé d'ALTAIR. Pour le retirer aussi chez Facebook : Paramètres › Intégrations professionnelles, puis ALTAIR.",
+  );
 }

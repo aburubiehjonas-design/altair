@@ -88,6 +88,22 @@ const surAchat = (dire: (x: string, reste: string) => string) => (a: Avant, m: R
 };
 
 const SUITES: readonly Suite[] = [
+  // « Je veux augmenter mes prix de 3 % », puis « ça rapporte combien par an ? » : la même simulation, et non le CA.
+  {
+    mots: seule(
+      "(?:ca|cela) (?:me |nous )?(?:rapporte|rapporterait|donne|donnerait|ferait) (?:combien|quoi)(?: (?:de plus|en plus|par an|par mois|sur un an))*",
+    ),
+    apres: ["ca"],
+    question: (a) =>
+      /si (?:j |je )?(?:augmente|baisse) mes prix de \d+(?:,\d+)? ?(?:%|pour ?cents?)/.exec(a.question)?.[0] ?? null,
+  },
+  // « Combien vaut mon stock ? », puis « et le mois dernier ? » : je ne garde pas l'ancienne valeur, et je le dis.
+  {
+    mots: seule("(?:le mois dernier|la semaine derniere|l an dernier|l annee derniere|avant|hier)"),
+    apres: ["stock"],
+    dite: /(?<= |^)(?:vaut|valeur|valait)(?= |$)/,
+    question: () => "combien valait mon stock le mois dernier",
+  },
   // « CA depuis le 1er janvier », puis « et sur la même période l'an dernier ? », « ça fait quelle progression ? »
   {
     mots: seule(
@@ -800,7 +816,16 @@ const SUITES: readonly Suite[] = [
       "(?:compare\\w*|par rapport|versus|contre)(?: a| au| avec)? (?:l an dernier|l annee derniere|l an passe|l annee d avant)",
     ),
     apres: ["ca", "couverts", "personnel", "resultat"],
-    question: (a) => (a.question ? `${a.question} par rapport a l an dernier` : null),
+    question: (a) => {
+      // « Mieux que la semaine dernière ? » : cette semaine reste le sujet, et non la semaine d'avant.
+      if (
+        a.sujets[0] === "ca" &&
+        a.quand &&
+        /(?<= |^)(?:mieux|plus|moins|pire|autant) (?:bien )?que(?= |$)/.test(a.question)
+      )
+        return `chiffre d affaires ${a.quand} par rapport a l an dernier`;
+      return a.question ? `${a.question} par rapport a l an dernier` : null;
+    },
   },
   // « Combien de personnes ce soir ? », puis « qui sert ? »
   {

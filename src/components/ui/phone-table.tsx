@@ -14,7 +14,9 @@ import { StagedRows } from "./staged-rows";
 const STEPS = ["@max-lg:table-cartes", "@max-3xl:table-cartes", "@max-5xl:table-cartes"];
 const stepOf = (columns: number, shift: number) =>
   columns === 3
-    ? "@max-xs:table-cartes"
+    ? shift > 0
+      ? "@max-sm:table-cartes"
+      : "@max-xs:table-cartes"
     : STEPS[Math.min(STEPS.length - 1, Math.max(0, (columns <= 5 ? 0 : columns <= 7 ? 1 : 2) + shift))];
 
 /**

@@ -2,6 +2,8 @@ import Link from "next/link";
 import type { BillingState } from "@/lib/billing/state";
 
 const day = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long" });
+/** Dernier jour gratuit, comme sur la page Abonnement : une période finie à minuit s'arrête la veille. */
+const lastFreeMoment = (until: Date) => new Date(until.getTime() - 1);
 /** Le bandeau n'apparaît que le dernier mois : avant, la date est dans Réglages › Abonnement. */
 const SHOWN_DAYS = 30;
 
@@ -24,7 +26,7 @@ export function BillingBanner({ state }: { state: BillingState }) {
       <span>
         {late
           ? `${WHY[state.why]} avant le ${day(state.until)}.`
-          : `Votre période gratuite se termine le ${day(state.until)}.`}{" "}
+          : `Votre période gratuite se termine le ${day(lastFreeMoment(state.until))}.`}{" "}
         <Link href="/administration/abonnement" className="underline underline-offset-2">
           {late ? "Ouvrir Abonnement" : "Voir mon abonnement"}
         </Link>

@@ -4,7 +4,7 @@ import { Money, PROFIT_GRANULARITIES, formatEUR } from "@/lib/finance";
 import { totalLine } from "@/lib/services/finance/money-export";
 import { Alert, Card, Input, tableClass } from "@/components/ui/primitives";
 import { PhoneFold } from "@/components/ui/phone-fold";
-import { frDate, Amount, Delta, Row, lossesBetween } from "./mon-argent-commun";
+import { frDate, Amount, Delta, moneyCells, lossesBetween } from "./mon-argent-commun";
 import type { MyMoneyPageData } from "./mon-argent-donnees";
 
 /** Le détail jour par jour, au téléphone et sur grand écran. */
@@ -184,7 +184,7 @@ export function MoneyTableCard({
       )}
       {b && (
         <div className="hidden overflow-x-auto sm:block">
-          <PhoneTable className={tableClass}>
+          <PhoneTable compact className={tableClass}>
             <thead>
               <tr>
                 <th>{unit}</th>
@@ -200,43 +200,43 @@ export function MoneyTableCard({
                 <>
                   {b.hourly.current.rows.map((r) => (
                     <tr key={r.hour} data-hour={r.hour}>
-                      <Row
-                        incomplete={incomplete}
-                        label={r.label}
-                        line={r.line}
-                        prev={b.hourly!.previous?.rows.find((x) => x.hour === r.hour)?.line}
-                        losses={undefined}
-                      />
+                      {moneyCells({
+                        incomplete,
+                        label: r.label,
+                        line: r.line,
+                        prev: b.hourly!.previous?.rows.find((x) => x.hour === r.hour)?.line,
+                        losses: undefined,
+                      })}
                     </tr>
                   ))}
                   {b.hourly.current.untimedRow && (
                     <tr>
-                      <Row
-                        incomplete={incomplete}
-                        label="Sans heure"
-                        line={b.hourly.current.untimedRow}
-                        prev={b.hourly.previous?.untimedRow ?? undefined}
-                        losses={undefined}
-                      />
+                      {moneyCells({
+                        incomplete,
+                        label: "Sans heure",
+                        line: b.hourly.current.untimedRow,
+                        prev: b.hourly.previous?.untimedRow ?? undefined,
+                        losses: undefined,
+                      })}
                     </tr>
                   )}
                   <tr className="font-semibold">
-                    <Row
-                      incomplete={incomplete}
-                      label="Journée"
-                      line={b.rows[0]!.line}
-                      prev={b.rows[0]!.compare?.line}
-                      losses={undefined}
-                    />
+                    {moneyCells({
+                      incomplete,
+                      label: "Journée",
+                      line: b.rows[0]!.line,
+                      prev: b.rows[0]!.compare?.line,
+                      losses: undefined,
+                    })}
                   </tr>
                 </>
               ) : (
                 <>
                   {b.rows.map((r) => (
                     <tr key={r.key} data-bucket={r.key}>
-                      <Row
-                        incomplete={incomplete}
-                        label={
+                      {moneyCells({
+                        incomplete,
+                        label:
                           granularity === "day" ? (
                             <Link
                               className="hover:text-accent hover:underline"
@@ -246,28 +246,25 @@ export function MoneyTableCard({
                             </Link>
                           ) : (
                             r.label
-                          )
-                        }
-                        line={r.line}
-                        prev={r.compare?.line}
-                        losses={withLosses ? lossesBetween(data!, r.period.from, r.period.to) : undefined}
-                        sub={
-                          r.compare
-                            ? `vs ${frDate(r.compare.period.from)}/${r.compare.period.from.slice(2, 4)}`
-                            : undefined
-                        }
-                        avg={avg}
-                      />
+                          ),
+                        line: r.line,
+                        prev: r.compare?.line,
+                        losses: withLosses ? lossesBetween(data!, r.period.from, r.period.to) : undefined,
+                        sub: r.compare
+                          ? `vs ${frDate(r.compare.period.from)}/${r.compare.period.from.slice(2, 4)}`
+                          : undefined,
+                        avg,
+                      })}
                     </tr>
                   ))}
                   <tr className="font-semibold" data-bucket="total">
-                    <Row
-                      incomplete={incomplete}
-                      label="Total"
-                      line={totalLine(b.total.line, cur)}
-                      prev={b.total.compare?.line}
-                      losses={withLosses ? lossesBetween(data, b.period.from, b.period.to) : undefined}
-                    />
+                    {moneyCells({
+                      incomplete,
+                      label: "Total",
+                      line: totalLine(b.total.line, cur),
+                      prev: b.total.compare?.line,
+                      losses: withLosses ? lossesBetween(data, b.period.from, b.period.to) : undefined,
+                    })}
                   </tr>
                 </>
               )}

@@ -47,5 +47,9 @@ export async function disconnectAdsAction(_p: FormState, f: FormData): Promise<F
     return fail(e, "retrait");
   }
   revalidatePath("/marketing-aujourdhui/publicite");
-  return { status: "success", message: "Accès retiré : ALTAIR ne lit plus vos dépenses Meta." };
+  return {
+    status: "success",
+    message:
+      "Accès retiré : ALTAIR ne lit plus vos dépenses Meta. Pour le retirer aussi chez Facebook : Paramètres › Intégrations professionnelles, puis ALTAIR.",
+  };
 }
