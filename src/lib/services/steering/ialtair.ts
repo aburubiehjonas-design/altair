@@ -70,7 +70,7 @@ import {
   regleDuTravail,
 } from "@/lib/ialtair/savoir";
 import { DEJA_FAIT } from "@/lib/ialtair/deja-fait";
-import { degreAnnonce, temperatureConseillee } from "@/lib/ialtair/froid";
+import { appareilDecrit, degreAnnonce, temperatureConseillee } from "@/lib/ialtair/froid";
 import { deuxProduits } from "@/lib/ialtair/familles";
 import { toDecimal } from "@/lib/finance";
 import { gardeSonChiffre, gesteDemande, guidesPour, demandeUnCompte } from "@/lib/ialtair/gestes";
@@ -540,9 +540,18 @@ export async function repondre(
       l = { ...l, intentions: [...avant.sujets], autres: [], texte, devine: false };
     }
   }
+  /** « La chambre froide est chaude » : mesurer maintenant, jamais un ancien relevé qui rassure (CA15-87). */
+  const sansReleveTrompeur = (blocs: Bloc[]): Bloc[] => {
+    if (blocs.some((b) => b.sujet === "definition" || (b.sujet === "page" && b.certitude === "sure"))) return blocs;
+    const decrit = appareilDecrit(posee, avant?.derniere) ?? appareilDecrit(sansFautes(posee), avant?.derniere);
+    // Sans défaut reconnu, seul un relevé de température est remplacé ; un autre sujet garde sa réponse.
+    return decrit && (decrit.certitude !== "partielle" || blocs.some((b) => b.sujet === "haccp"))
+      ? [blocDefinition(decrit, vue.view)]
+      : blocs;
+  };
   const fin = (blocs: Bloc[], suites: readonly string[], contexte: Contexte | null = avant): Reponse => ({
     v: 1,
-    blocs,
+    blocs: sansReleveTrompeur(blocs),
     suites: [...suites],
     contexte: { ...(contexte ?? { sujets: [], periode: null, etablissement: null }), derniere: posee },
   });
