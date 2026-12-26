@@ -125,7 +125,7 @@ export default async function IssuePage({
           {issue.status !== "resolu" && !issue.retired && (
             <QuiAppeler issue={issue} callable={callable} canManage={canManage} today={today} />
           )}
-          {past.length > 0 && <DejaRepare issue={issue} past={past} />}
+          {past.length > 0 && <DejaRepare name={issue.equipmentName} past={past} />}
           <InterventionsPanne
             data={data}
             interventions={interventions}

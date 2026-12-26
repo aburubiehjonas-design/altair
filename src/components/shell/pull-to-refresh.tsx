@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
-import { rechargerEnGardant } from "@/lib/web/saisie-gardee";
+import { rechargerEnGardant } from "@/lib/web/saisie-signaux";
 
 /**
  * Tirer vers le bas pour actualiser (AP-19, audit applis v0.571, v0.592) : la vue web des applications des stores n'a pas

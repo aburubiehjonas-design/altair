@@ -190,4 +190,32 @@ describe("accès contrôleur HACCP (v0.263)", () => {
     await expect(publicHaccpShareView(old.token, null)).rejects.toThrow(ShareUnavailableError);
     await expect(publicHaccpShareView("x".repeat(43), null)).rejects.toThrow(ShareUnavailableError);
   });
+
+  it("C01-314 : la personne qui a donné l'accès est partie : la liste ne dit plus « Actif »", async () => {
+    const r = await createHaccpShare(A.ctx, input(), T);
+    const etat = async () => (await listHaccpShares(A.ctx, est)).find((x) => x.id === r.id)!.state;
+    expect(await etat()).toBe("actif");
+    const [autre] = await db
+      .insert(schema.users)
+      .values({ email: "parti-controleur@example.test", displayName: "Parti", passwordHash: "x" })
+      .returning();
+    await db.update(schema.inspectionShares).set({ createdBy: autre!.id }).where(eq(schema.inspectionShares.id, r.id));
+    expect(await etat()).toBe("sans_auteur");
+    await expect(publicHaccpShareView(r.token, null)).rejects.toThrow(ShareUnavailableError);
+    await revokeHaccpShare(A.ctx, est, r.id);
+    expect(await etat()).toBe("revoque");
+  });
+
+  it("C01-315 : dix liens d'un autre module n'empêchent pas l'accès HACCP ; dix accès HACCP, si", async () => {
+    await db.update(schema.inspectionShares).set({ revokedAt: new Date() });
+    for (let n = 0; n < 10; n++)
+      await createInspectionShare(A.ctx, {
+        establishmentId: est,
+        inspector: "ddpp",
+        hours: 4,
+        authorName: "Dirigeant",
+      });
+    for (let n = 0; n < 10; n++) await createHaccpShare(A.ctx, input(), T);
+    await expect(createHaccpShare(A.ctx, input(), T)).rejects.toThrow(/10 accès actifs au plus/);
+  });
 });

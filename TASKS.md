@@ -4,6 +4,8 @@
 
 - [x] v0.2630.0 : audit 360°, chantier 03, tour 48 : export de la mercuriale sur la fiche du fournisseur, prix à 0 € écartés, délais longs (C03-284 à C03-286).
 - [x] v0.2633.0 (audit 360°, chantier 11, tours 67 et 68) : 537 e-mails et 795 notifications relus mot à mot, boutons nommés, « 1er » du mois partout, prix et accords ; plus rien ne dépasse de son cadre à 320 px.
+- [x] v0.2638.0 (audit 360°, chantier 13, tours 96 et 97) : recherche de produits rapide sur les très gros catalogues (C13-213) ; listes de contrôle HACCP lues en une passe (C13-214) ; test des validations sur un texte démesuré.
+- [x] Audit 360°, chantier 04 Marketing, tours 49 à 51 (v0.2640) : équipe prévenue de ce qu'elle doit valider, actualités Google à valider sur l'accueil, état des envois de newsletter campagnes non validées à temps, membres dès leur carte, refus de Google expliqués (C04-260 à C04-268).
 - [x] v0.2595.0 (audit 360°, chantier 11, tour 66) : contrats et courriers relus mot à mot (accords, « d' », « qu' », « au »), feuille de présence du mois sur une page avec sa signature.
 - [x] v0.2567.0 : audit 360°, chantier 11, tour 65 : noms accordés avec « de » dans les pages, contrats et e-mails (C11-106) ; écart nul sans signe (C11-107).
 - [x] v0.2592.0 : audit 360°, chantier 03, tour 47 : cinq pages Achats et Stocks plus lisibles au téléphone (C03-279 à C03-283).
@@ -185,6 +187,8 @@
 - [x] v0.2600.0 : audit 360° Sécurité, tour 65, équipements courants et moyens de secours ajoutés en une fois (C06-190, C06-191).
 - [x] v0.2621.0 : audit 360° Sécurité, tours 66 et 67, document unique (C06-192 à C06-196).
 - [x] v0.2628.0 : audit 360° Sécurité, tours 68 et 69, suivi des pannes (C06-197 à C06-199).
+- [x] v0.2645.0 : audit 360° Sécurité, tours 70 et 71, appel au dépanneur, secouristes et salariés partis (C06-200 à C06-202).
+- [x] v0.9930.0 : audit 360° Sécurité, tours 68 et 69, suivi des pannes (C06-197 à C06-199).
 - [x] v0.2546.0 : audit 360° Sécurité, tour 63, un entretien noté pour plusieurs équipements à la fois (C06-187).
 - [x] v0.2518.0 : audit 360° Sécurité, tour 62, une saisie pour toute une visite ou tout un groupe formé (C06-185, C06-186).
 - [x] v0.2463.0 : audit 360° Sécurité, tour 60, pannes prises en charge par qui (C06-182, C06-183).
@@ -602,6 +606,10 @@
 - [x] Audit 360°, chantier 16, notifications, tour 75 (v0.2596) : limite d'envoi atteinte, les salariés non prévenus du planning sont nommés, avoirs et renvois d'e-mails disent la vraie raison.
 - [ ] Audit 360°, chantier 16, notifications, tour 76 : alertes de sécurité et codes de signature envoyés même à la limite d'envoi, réponse d'absence non reçue signalée, vraie raison affichée.
 - [ ] Audit 360°, chantier 16, notifications, tours 77 et 78 : rappels jamais perdus quand personne ne les reçoit, demandes d'un salarié parti réglées, un seul message pour les plannings à signer et les publications à valider.
+- [x] Audit 360°, chantier 16, notifications, tour 75 (v0.2596) : limite d'envoi atteinte, les salariés non prévenus du planning sont nommés, avoirs et renvois d'e-mails disent la vraie raison.
+- [x] Audit 360°, chantier 16, notifications, tour 76 (v0.2614) : alertes de sécurité et codes de signature envoyés même à la limite d'envoi, réponse d'absence non reçue signalée, vraie raison affichée.
+- [ ] Audit 360°, chantier 16, notifications, tours 77 et 78 : rappels jamais perdus quand personne ne les reçoit, demandes d'un salarié parti réglées, un seul message pour les plannings à signer et les publications à valider.
+- [ ] Audit 360°, chantier 16, notifications, tours 79 et 80 : alertes HACCP et incidents du site jamais notés comme dits sans lecteur, deux refus de livraison donnent deux alertes, un seul message Xiaohongshu à valider.
 - [x] Audit 360°, chantier 16, notifications, tour 52 (v0.2485) : connexion Apple coupée reprise tout de suite, téléphones Android gardés si Firebase est mal réglé, alertes avant la newsletter, nouveaux essais à l'heure.
 - [x] Audit 360°, chantier 16, notifications, tour 53 (v0.2158) : un seul rappel non lu à la fois pour les papiers, l'entretien, la sécurité et les thermomètres.
 - [x] Audit 360°, chantier 16, notifications, tour 53 (v0.2575) : un seul rappel non lu à la fois pour les papiers, l'entretien, la sécurité et les thermomètres.

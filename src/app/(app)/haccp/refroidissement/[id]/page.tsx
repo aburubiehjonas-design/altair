@@ -45,7 +45,8 @@ export default async function CoolingDetailPage({
     maxMinutes: p.maxMinutes,
     checkEveryMinutes: method?.checkEveryMinutes,
     finished: p.status === "termine",
-    now: new Date(),
+    // C01-302 : annulé, le suivi s'arrête à l'annulation ; la courbe s'allongeait chaque jour, « délai dépassé » en rouge.
+    now: p.cancelledAt ?? new Date(),
   });
   const ender = r.endBy ?? r.by;
   return (
@@ -71,7 +72,7 @@ export default async function CoolingDetailPage({
             curve={r.curve}
             targetTemp={p.targetTemp ?? "10"}
             maxMinutes={p.maxMinutes ?? 120}
-            nowMinutes={p.status === "en_cours" ? a.elapsedMinutes : null}
+            nowMinutes={p.status === "en_cours" && !p.cancelledAt ? a.elapsedMinutes : null}
             label={`Courbe de refroidissement ${deNom(p.productLabel)}`}
           />
           <div className="mt-4 overflow-x-auto">

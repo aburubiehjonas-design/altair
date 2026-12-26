@@ -65,6 +65,8 @@ export interface ExportTable {
   footer?: string;
   /** Avertissement écrit en entier sous le tableau du PDF, sur plusieurs lignes au besoin. */
   note?: string | null;
+  /** Dernières lignes hors du tableau (total, remarques) : ni triées ni filtrées dans Excel. */
+  tail?: number;
 }
 
 const MISSING = "Donnée manquante";

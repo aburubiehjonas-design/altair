@@ -1,13 +1,14 @@
 "use client";
 import { deNom } from "@/lib/format/lieu";
 import { Img } from "@/components/ui/img";
-import { startTransition, useActionState, useCallback, useRef, useState } from "react";
+import { useActionState, useCallback, useRef, useState } from "react";
 import { addTracePhotosAction, removeTracePhotoAction } from "../actions";
 import type { FormState } from "@/components/ui/action-form";
 import { LABEL_PHOTO, photoFile, preparerPhotos } from "@/lib/web/shrink-photo";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
 import { pluriel } from "@/lib/format/pluriel";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
+import { haccpWait, useEnvoiGarde } from "../offline-sync";
 
 /** Photos par envoi : réduites à ~300 Ko chacune, elles tiennent dans la limite d'envoi du serveur (5 Mo). Ajouter ensuite pour aller au-delà. */
 export const MAX_PER_SEND = 8;
@@ -172,7 +173,10 @@ export function TracePhotos({
   label: string;
   canEdit: boolean;
 }) {
-  const [s, add, adding] = useActionState(sansCoupure(addTracePhotosAction, { uneFois: true }), idle);
+  const [s, add, adding] = useEnvoiGarde(
+    sansCoupure(addTracePhotosAction, { uneFois: true, attente: haccpWait }),
+    idle,
+  );
   const [r, remove, removing] = useActionState(sansCoupure(removeTracePhotoAction), idle);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -195,7 +199,7 @@ export function TracePhotos({
       }),
     );
     setBusy(false);
-    if (n) startTransition(() => add(fd));
+    if (n) add(fd);
   };
   const msg =
     [problem, s.status === "error" ? s.message : null, r.status === "error" ? r.message : null]

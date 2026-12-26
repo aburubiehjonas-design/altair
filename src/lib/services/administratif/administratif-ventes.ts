@@ -24,7 +24,7 @@ import { renderPdf } from "@/lib/documents/pdf";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { loadEmployer, withCompanyMarks } from "@/lib/services/team/hr-documents";
-import { sendForSignature } from "@/lib/services/team/signatures";
+import { sendForSignature, signatureMailReady } from "@/lib/services/team/signatures";
 import { sendEach, staffOf } from "@/lib/services/administratif/administratif-postes";
 import { DomainError, NotFoundError } from "@/lib/errors";
 import { todayParis } from "@/lib/web/scope";
@@ -406,6 +406,8 @@ export async function quizBoard(
       hasEmail: !!a.email,
       note: notes.get(a.id) ?? ("a_envoyer" as NoteState),
     })),
+    /** Faux : la note partirait dans le vide, l'écran le dit avant l'envoi. */
+    mailReady: await signatureMailReady(ctx, dbx),
   };
 }
 

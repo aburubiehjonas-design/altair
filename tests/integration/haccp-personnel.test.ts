@@ -91,6 +91,16 @@ describe("HACCP › Personnel", () => {
     await expect(setHygieneRenewal(A.ctx, est, t.id, "2024-01-01")).rejects.toBeInstanceOf(HaccpError);
   });
 
+  it("C01-313 : « Me le rappeler à une date » envoie « date », la date choisie est gardée", async () => {
+    const base = { establishmentId: est2, employeeId: other, doneOn: "2025-03-10" };
+    await expect(addHygieneProof(A.ctx, { ...base, renewYears: "date", renewOn: "" }, null)).rejects.toThrow(
+      "Choisissez la date du rappel",
+    );
+    expect(await addHygieneProof(A.ctx, { ...base, renewYears: "date", renewOn: "2029-01-15" }, null)).toMatchObject({
+      validUntil: "2029-01-15",
+    });
+  });
+
   it("refus : salarié d'un autre établissement, fichier non reconnu, équipe sans droit de gestion, autre organisation", async () => {
     await expect(
       addHygieneProof(A.ctx, { establishmentId: est, employeeId: other, doneOn: "2025-01-01" }, null),
