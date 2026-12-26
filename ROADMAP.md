@@ -1,5 +1,6 @@
 # Feuille de route
 
+**26/12/2026 (v0.5520.0)** : Achats, demande d'avoir plus lisible et allergènes à vérifier en un clic (audit 360°, chantier 03, tour 43).
 **26/12/2026 (v0.2397.0)** : compte ALTAIR effacé, son accès Google est aussi retiré chez Google (audit 360°, chantier 13, tour 82).
 **26/12/2026 (v0.2408.0)** : Achats, frais de livraison en clair et écrans plus courts (audit 360°, chantier 03, tour 42).
 

@@ -115,6 +115,10 @@ describe("matrice des allergènes", () => {
     expect(v.allergensVerifiedBy).toBe(A.ctx.userId);
     // Un produit avec un allergène coché mais non vérifié laisse le plat « à vérifier » (la liste peut être incomplète).
     expect((await allergenMatrix(A.ctx)).dishes[0]!.undeclared).toEqual(["Beurre", "Farine T55"]);
+    // C03-266 : les mêmes produits, avec de quoi ouvrir leur fiche. Rien de tel sur la page des clients.
+    const { toVerify } = await allergenMatrix(A.ctx);
+    expect(toVerify.map((i) => i.name)).toEqual(["Beurre", "Farine T55"]);
+    expect(new Set(toVerify.map((i) => i.id)).size).toBe(2);
     expect((await publicAllergenMenu(p!.token))?.dishes[0]).toMatchObject({ unverified: true });
     await updateProduct(A.ctx, farineId, {
       name: "Farine T55",

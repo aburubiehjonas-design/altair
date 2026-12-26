@@ -67,6 +67,7 @@ export function ProductForm({
   families,
   zones,
   unitLocked,
+  openAllergens = false,
 }: {
   initial: ProductInitial;
   units: readonly string[];
@@ -75,6 +76,8 @@ export function ProductForm({
   families: string[];
   zones: string[];
   unitLocked: boolean;
+  /** Venu de la matrice des allergènes : le bloc à cocher est ouvert (C03-266). */
+  openAllergens?: boolean;
 }) {
   const [s, a, p] = useActionState(sansCoupure(saveProductAction, { uneFois: true }), idle);
   const shown = useShownMessage(s);
@@ -284,15 +287,19 @@ export function ProductForm({
         </div>
       </div>
       <details
-        className="group rounded-xl border border-border bg-surface-2/60 px-4 py-1"
-        open={!!(initial.allergens?.length || initial.allergenTraces?.length)}
+        id="allergenes"
+        className="group/allergenes scroll-mt-20 rounded-xl border border-border bg-surface-2/60 px-4 py-1"
+        open={openAllergens || !!(initial.allergens?.length || initial.allergenTraces?.length)}
       >
         <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm font-medium">
           <span>
             Allergènes{" "}
             <span className="font-normal text-muted">(repris automatiquement dans les fiches techniques)</span>
           </span>
-          <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
+          <ChevronDown
+            aria-hidden
+            className="h-4 w-4 shrink-0 text-muted transition-transform group-open/allergenes:rotate-180"
+          />
         </summary>
         <AllergenPicker contains={initial.allergens ?? []} traces={initial.allergenTraces ?? []} />
         <input type="hidden" name="allergensVerifiedShown" value="1" />
