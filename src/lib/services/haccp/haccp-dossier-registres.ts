@@ -15,6 +15,7 @@ import {
 import { allergenLabel } from "@/lib/recipes/allergens";
 import type { Period } from "@/lib/finance";
 import { serviceDay } from "@/lib/haccp/service-time";
+import { composeAction, proposalValidated } from "@/lib/haccp/corrective-text";
 import { correctiveSourceLabel } from "@/lib/haccp/automation";
 import { decisionLabel } from "@/lib/services/haccp/haccp-livraisons";
 import { coolingSummaryText, dangerExitText } from "@/lib/haccp/cooling-text";
@@ -35,13 +36,22 @@ export const correctiveBlocks = ({ corrective }: DossierRows, period: Period): B
             { label: "Action menée", width: 3.4 },
             { label: "Par", width: 1.4 },
           ],
-          rows: asc(corrective).map(({ action: a, closedByName, createdByName }) => [
+          rows: asc(corrective).map(({ action: a, closedByName, createdByName, proposedByName }) => [
             fmtDateTime(a.detectedAt),
             // C01-094 : un écart plus ancien, encore à traiter au début de la période, reste au dossier.
             serviceDay(a.detectedAt) < period.from ? `${a.title} (avant la période)` : a.title,
             `${correctiveSourceLabel(a.source)}${createdByName ? ` (${createdByName})` : " (automatique)"}`,
-            a.closedAt ? `${a.actionTaken} (le ${fmtDateTime(a.closedAt)})` : "À TRAITER",
-            closedByName ?? "-",
+            // C01-326 : l'action dite par un salarié et son auteur se lisaient à l'écran, pas dans le dossier.
+            a.closedAt
+              ? `${a.actionTaken} (le ${fmtDateTime(a.closedAt)})`
+              : a.proposedAt && a.proposedAction
+                ? `À VALIDER : ${composeAction(a.immediateAction, a.proposedAction)} (le ${fmtDateTime(a.proposedAt)})`
+                : "À TRAITER",
+            a.closedAt
+              ? proposedByName && proposalValidated(a)
+                ? `${proposedByName}\nvalidée par ${closedByName ?? "-"}`
+                : (closedByName ?? "-")
+              : (proposedByName ?? "-"),
           ]),
         },
       ]

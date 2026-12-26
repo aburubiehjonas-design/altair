@@ -1,7 +1,7 @@
 "use client";
-import { useHeureServeur } from "@/lib/haccp/heure-serveur";
+import { heureServeur, useHeureServeur } from "@/lib/haccp/heure-serveur";
 import { dureeEcoulee, dureeMinutes } from "@/lib/haccp/service-time";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { finishProductTempAction, startProductTempAction } from "../actions";
 import { Alert, Input, Label } from "@/components/ui/primitives";
@@ -9,7 +9,7 @@ import { TemperatureInput, signedTemperature } from "@/components/haccp/temperat
 import type { FormState } from "@/components/ui/action-form";
 import { temperatureTapee } from "@/lib/haccp/offline-queue";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
-import { sansCoupure } from "@/lib/web/coupure-reseau";
+import { estMessageCoupure, sansCoupure } from "@/lib/web/coupure-reseau";
 import { haccpWait, useEnvoiGarde } from "../offline-sync";
 
 const idle: FormState = { status: "idle", message: null };
@@ -165,11 +165,24 @@ export function FinishForm({
   /** Heure du serveur à la préparation de la page (voir useHeureServeur). */
   depart: number;
 }) {
-  const [s, action, pending] = useActionState(sansCoupure(finishProductTempAction), idle);
-  const actionSubmit = useKeptSubmit(s, action);
   const [temp, setTemp] = useState("");
   const now = useHeureServeur(30_000, depart);
-  const minutes = Math.round((now - Date.parse(startAt)) / 60_000);
+  // C01-322 : mesure prise à temps, envoi coupé. Renvoyée telle quelle, elle garde son heure ; retapée autrement, c'en est une autre.
+  const [coupee, setCoupee] = useState<{ temp: string; at: number; minutes: number } | null>(null);
+  const gardee = coupee?.temp === temp ? coupee : null;
+  const minutes = gardee?.minutes ?? Math.round((now - Date.parse(startAt)) / 60_000);
+  const [s, action, pending] = useEnvoiGarde(async (prev: FormState, fd: FormData) => {
+    const at = gardee?.at ?? heureServeur();
+    const envoyer = (p: FormState, f: FormData) => {
+      // L'âge plutôt que l'heure : l'horloge de l'appareil peut être fausse. Ajouté après la clé d'envoi, qui reste la même.
+      f.set("age", String(Math.max(0, heureServeur() - at)));
+      return finishProductTempAction(p, f);
+    };
+    const r = await sansCoupure(envoyer, { uneFois: true, attente: haccpWait })(prev, fd);
+    setCoupee(estMessageCoupure(r?.message) ? { temp, at, minutes } : null);
+    return r;
+  }, idle);
+  const actionSubmit = useKeptSubmit(s, action, { offline: true });
   const limit = kind === "refroidissement" ? 120 : 60;
   const late = minutes > limit;
   const t = num(temp);

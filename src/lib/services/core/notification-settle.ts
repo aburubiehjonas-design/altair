@@ -133,6 +133,13 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
     open: sql`select 1 from ${schema.haccpCorrectiveActions} x where x.closed_at is null and ${sameScope(sql`x`)}`,
   },
   {
+    // C01-325 : écart clos sans décision (enregistrement annulé, lot sorti du stock), ou refus auquel l'équipe a répondu.
+    kinds: ["ecart_a_valider"],
+    open: sql`select 1 from ${schema.haccpCorrectiveActions} x where x.closed_at is null and ${sameScope(sql`x`)}
+      and ((x.proposed_at is not null and ${N}.title = left('Écart à valider : ' || x.title, 200))
+        or (x.proposed_at is null and ${N}.title = left('Action refusée : ' || x.title, 200)))`,
+  },
+  {
     // Lien vers une seule actualité (campagne du groupe) : elle seule compte. Même règle pour les publications, en dessous.
     kinds: ["google_post_a_valider"],
     open: sql`select 1 from ${schema.googlePosts} x where x.status in ('brouillon', 'bloque') and ${sameScope(sql`x`)}

@@ -3,7 +3,11 @@ import { and, eq, inArray } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { addCoolingPoint, finishCooling, startCooling } from "@/lib/services/haccp/haccp-cooling";
-import { cancelProductTemperature, startProductTemperature } from "@/lib/services/haccp/haccp-trace";
+import {
+  cancelProductTemperature,
+  finishProductTemperature,
+  startProductTemperature,
+} from "@/lib/services/haccp/haccp-trace";
 import { RUNNING_LATE_KINDS, runRunningLateAlerts } from "@/lib/services/haccp/haccp-suivis-retard";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -89,5 +93,17 @@ describe("C01-296 : suivis de température en retard", () => {
     await db.update(schema.users).set({ disabledAt: null });
     expect((await runRunningLateAlerts(plus(140))).sent).toBe(1);
     expect(await alerts(c.id)).toHaveLength(1);
+  });
+
+  it("heure de mesure antérieure au départ (horloge de l'appareil fausse) : l'heure du serveur compte (C01-322)", async () => {
+    const s = await startProductTemperature(A.ctx, {
+      establishmentId: est,
+      kind: "remise_en_temperature",
+      productLabel: "Sauce fictive",
+      temperature: "4",
+    });
+    const f = await finishProductTemperature(A.ctx, { id: s.id, temperature: "70" }, plus(-30));
+    expect(f.minutes).toBeGreaterThanOrEqual(0);
+    expect(f.endAt!.getTime()).toBeGreaterThanOrEqual(s.startAt.getTime());
   });
 });

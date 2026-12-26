@@ -16,7 +16,7 @@ import {
   decideCorrectiveActionAction,
   reportCorrectiveActionAction,
 } from "../auto-actions";
-import { IMMEDIATE_ACTIONS, immediateActionLabel, splitSteps } from "@/lib/haccp/corrective-text";
+import { IMMEDIATE_ACTIONS, immediateActionLabel, proposalValidated, splitSteps } from "@/lib/haccp/corrective-text";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { pluriel } from "@/lib/format/pluriel";
 import { Pager } from "@/components/ui/pager";
@@ -148,7 +148,9 @@ export default async function CorrectivePage({
                     <p className="mt-3 rounded-xl border border-border bg-surface-2/60 p-3 text-sm">
                       <span className="font-medium">Action menée&nbsp;:</span> {a.actionTaken}
                       <span className="block text-xs text-muted">
-                        {a.proposedBy && proposedByName ? `Faite par ${proposedByName}, validée par ` : "Close par "}
+                        {proposedByName && proposalValidated(a)
+                          ? `Faite par ${proposedByName}, validée par `
+                          : "Close par "}
                         {closedByName ?? "—"} · {fmtDateTime(new Date(a.closedAt))}
                       </span>
                     </p>

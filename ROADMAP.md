@@ -1,5 +1,6 @@
 # Feuille de route
 
+**27/12/2026 (v0.9400.0)** : HACCP, audit 360°, tours 60 à 62 : écarts signalés aussitôt aux responsables, dossier de contrôle avec l'action proposée et son auteur, mesure de fin gardée quand le réseau coupe (C01-322 à 326).
 **26/12/2026 (v0.2638.0)** : audit 360°, chantier 13, tours 96 et 97 : recherche de produits rapide sur les très gros catalogues, textes démesurés sans effet sur le site.
 **26/12/2026 (v0.2649.0)** : HACCP, audit 360°, tours 55 à 59 : dossier de contrôle, photos et lots, rappels de produits, attestations, accès contrôleur, anciens historiques importés relus (C01-299 à 317, 319 à 321).
 **26/12/2026 (v0.2622.0)** : audit 360°, chantier 13, tours 94 et 95 : planning proposé, analyse des ventes, clôtures, Mon argent et budget calculés en plusieurs temps.
