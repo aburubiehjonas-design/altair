@@ -1,0 +1,242 @@
+/** Phrases réécrites avant lecture, deuxième partie (voir `raccourcis.ts` pour l'ordre). */
+
+/** Effectif, contrats, renforts, plats, frigos et échéance de TVA. */
+export const raccourcisContratsEtPlanning = (texte: string): string =>
+  texte
+    // « Mon effectif », « qui est en CDI », « mes extras » : l'équipe, et non un planning ni des documents.
+    .replace(
+      /^(?:l |mon |notre |quel est (?:mon |l |notre ))?effectif(?: total| actuel| aujourd hui)?(?: (en (?:cuisine|salle)))?$/,
+      (_tout, equipe: string | undefined) => `combien de salaries ${equipe ?? "j ai"}`,
+    )
+    .replace(
+      /^(?:(?:qui|quel(?:le)?s? (?:salarie|employe|personne|serveur|cuisinier)e?s?) (?:est|sont) (?:en |a |mes |les |nos |un )?|(?:mes|les|nos) (?:salaries en |employes en )?)(cdi|cdd|apprenti|alternan|stag|extra|temps partiel|temps plein)[a-z]*$/,
+      (_tout, contrat: string) =>
+        contrat.startsWith("temps")
+          ? `combien de ${contrat} j ai`
+          : `liste des ${{ apprenti: "apprentis", alternan: "apprentis", stag: "stagiaires", extra: "extras" }[contrat] ?? contrat}`,
+    )
+    .replace(/^(?:j ai|on a|nous avons) besoin d (?:un |une )?(?:extra|renfort)s?(?= |$)/, "faut il un extra")
+    // « Il me manque quelqu'un demain ? » : le planning face aux ventes prévues, et non la liste de ceux qui viennent.
+    .replace(
+      /^(?:est ce qu |est ce que )?(?:il (?:me |nous )?manque|je manque de|on manque de) (?:t il )?(?:quelqu un|du monde|du personnel|des gens|une personne|personnel)(?= |$)(?! pour)/,
+      "assez de monde au planning",
+    )
+    .replace(
+      /^(?:qui (?:est|a|fait)|combien (?:de (?:salaries?|personnes?) )?(?:sont )?|(?:quels? |combien de |les |mes )?(?:salaries?|personnes?)?) ?(?:sont |ont )?(?:un |en |au |aux |a )?(?:contrats? (?:de |a |d )?)?(\d{2}(?:,\d+)?) ?h(?:eures?)?(?: (?:au|par|de) contrat)?$/,
+      "combien de salaries a $1 heures au contrat",
+    )
+    .replace(
+      /^(?:mon |mes |le |les |quel est (?:mon |le ))?(?:food cost|couts? (?:de )?matieres?) (?:par|de chaque|pour chaque) (?:plat|produit|recette)s?(?= |$)/,
+      "rentabilite de mes plats",
+    )
+    .replace(
+      /^((?:quel |mon |le )?(?:ca|chiffre(?: d affaires)?)) (?:en )?(?:moyen(?:ne)? )?(?:par|de l) heure(?= |$)(?! travaill)/,
+      "ventes par heure",
+    )
+    .replace(/^(?:mes |les )?(charges|depenses) (?:(?:qui sont |sont )?en hausse)(?= |$)/, "$1 qui augmentent")
+    .replace(/(?<= |^)plus (?:grosse|grande) table (?:reservee?|de reservation)(?= |$)/, "plus grosse reservation")
+    .replace(/(jours?(?: \w+){0,5} (?:plus|moins) de monde) en salle(?= |$)/, "$1")
+    .replace(
+      /^combien (?:de |d )(?:personnes?|clients?|tables?|gens) (?:\w+ )?(?:ont |a )?annulee?s?(?= |$)/,
+      "combien de reservations annulees",
+    )
+    // « Quel frigo déconne ? » : les degrés relevés disent lequel.
+    .replace(
+      /^(?:quels?|un|mon|le|les|mes|j ai un) (?:frigos?|congelateurs?|chambres? froides?) (?:qui |ne )?(?:\w+ )?(?:hors (?:norme|limite|temperature)s?|trop chauds?|deconne(?:nt)?|bugg?u?e?(?:nt)?|chauffe(?:nt)?|refroidit? pas|a un probleme|ont un probleme)$/,
+      "temperatures des frigos",
+    )
+    .replace(
+      /^quand (?:est ce que |est ce qu )?(?:je |on |il )?(?:dois|doit|faut)(?: je| on| t on| il)? (?:payer|regler|verser|declarer) (?:la |ma )?tva$/,
+      "date de la prochaine tva",
+    )
+    .replace(
+      /^comment (?:\w+ ){0,2}(?:faire|gagner|vendre) (?:\w+ )?\d+ ?(?:%|pour cent) de plus(?: .*)?$/,
+      "comment augmenter mon ca",
+    );
+
+/** Factures déjà payées, remises, plus grosses charges, caisse et coût horaire. */
+export const raccourcisChargesEtPaiements = (texte: string): string =>
+  texte
+    // « Est-ce que j'ai payé METRO ? » : ses factures qui restent à payer.
+    .replace(
+      /^(?:est ce que |est ce qu )?(?:j ai|ai je|on a|a t on)(?: bien| deja)* (?:paye|regle) (?:bien |deja )?(?:la |le |les |l )?(?!(?:la|le|les|l|mes|mon|ma|tous?|toutes?|trop|combien|plus|moins|assez|un|une|du|des|de|pour|en|cher|ce|cette|quoi|hier)(?= |$)|(?:salaires?|salariee?s?|paies?|equipe|employes?|urssaf|tva|impots?|cotisations?|charges?|taxes?|factures?|fournisseurs?|loyers?|electricite|eau|gaz|energie|edf|engie|assurances?|telephone|internet|comptable|credits?|emprunts?|prets?)(?= |$))([a-z]{3,}(?: [a-z]{3,}){0,2})$/,
+      "factures a payer chez $1",
+    )
+    .replace(
+      /^(?:est ce que |est ce qu )?(?:j ai|ai je|on a|a t on)(?: bien| deja)* (?:paye|regle) (?:bien |deja )?(?:tou(?:s|tes) )?(?:les |mes |nos )(?:fournisseurs|factures)(?: fournisseurs| d achat)?$/,
+      "factures a payer",
+    )
+    .replace(
+      /^(?:a partir de |depuis )?(?:quand|quel(?:le)? (?:jour|date|moment))(?: du mois| dans le mois)? (?:est ce que |est ce qu )?(?:je |on |nous )?(?:suis|est|sommes|deviens|devient|serai) (?:je |on )?rentables?(?= |$)/,
+      "seuil de rentabilite",
+    )
+    .replace(
+      /^(?:combien |que )?(?:j ai |on a |ai je |ca m a |m ont )?(?:perdu|coute|coutent)(?: \w+){0,2} (?:avec |a cause de |a cause des |en |sur |par )?(?:les |des |mes |nos )?(offerts|remises|reductions|ristournes)(?= |$)/,
+      "remises et offerts",
+    )
+    .replace(
+      /^(?:(?:quel|c est quoi) (?:est )?)?(?:mon |le |notre )?(?:plus (?:gros|grand) )?(?:poste|budget) (?:de |d )?(?:depenses?|charges?|couts?) (?:le plus (?:gros|important|eleve) )?(?=(?:hors|sans|sauf|en dehors) |$)/,
+      "mes plus grosses charges ",
+    )
+    .replace(
+      /^(?:sur |dans )(?:quoi|quel sujet|quels sujets) (?:est ce que |est ce qu )?(?:je |on |nous )?(?:dois |doit |devons |devrais |faut )?(?:je |on |il )?(?:me |se |nous )?(?:concentre\w*|focalise\w*|mobilise\w*)/,
+      "mes priorites",
+    )
+    .replace(
+      /^(?:(?:mes |les |total des |combien de )?(?:charges|depenses|frais))(?= (?:hors|sans|sauf) (?:les |mes |des )?(?:salaires?|personnel|masse salariale)(?= |$))/,
+      "mes plus grosses charges",
+    )
+    .replace(
+      /^(?:les |mes |nos |quelles sont (?:les |mes )?)?(meilleures|pires|moins bonnes) ventes(?= |$)(?! (?:par|du restaurant|de l annee)(?= |$))(?!.*(?:jours?|semaines?|services?|heures?))/,
+      (_, x: string) => `produits les ${x === "meilleures" ? "plus" : "moins"} vendus`,
+    )
+    .replace(
+      /^(?:et )?(?:quelle|quelles|quel|quels) (?:charges?|depenses?|frais|couts?) (?:\w+ )?(?:a |ont |me |m a )*(?:le |la |les )?(?:plus )?(?:pese|pesent|coute|coutent)(?: le plus| lourd)?(?= |$)/,
+      "mes plus grosses charges",
+    )
+    .replace(
+      /^(?:est ce que |est ce qu )?(?:(?:tous |tout )?(?:mes|les|nos) (?:salaries|employes|equipiers)|toute l equipe|tout le monde) (?:ont|a|ont ils|a t il) (?:bien |tous |tout )?(?:un |leur |son )?contrats?(?: de travail)?(?: a jour| signes?)?$/,
+      "qui n a pas de contrat",
+    )
+    .replace(
+      /^(?:ou|chez qui) (?:est ce que |est ce qu )?(?:je |on )?(?:peux |peut )?(?:acheter?|commander?|trouver?|payer?) (?:du |de la |de l |des |le |la |les |l )?([a-z]{3,}(?: [a-z]{3,})?) (?:au |a |le )?(?:moins cher|meilleur prix)$/,
+      "prix du $1",
+    )
+    .replace(
+      /^(?:j ai |il y a |on a |il reste )?(?:combien|quelle somme) (?:d argent )?(?:j ai |il y a |on a |il reste |y a t il )?(?:d argent )?(?:en|dans la|dans ma) caisse$|^(?:j ai|il y a|on a) combien (?:en|dans la|dans ma) caisse$/,
+      "especes en caisse",
+    )
+    .replace(
+      /^(?:quel est |combien coute |combien me coute |c est quoi )?(?:le |un |une |mon )?(?:cout |prix )?(?:d |de )?(?:une |un )?(?:heure )?(?:d |de )?(?:un |une |mon |mes |l )?(?:serveuse|serveur|cuisinier|cuisiniere|salarie|employe|equipier|equipe|personnel)s? (?:par heure|de l heure|a l heure)$/,
+      "cout horaire moyen de l equipe",
+    )
+    // « J'aimerais bien connaître la marge » : la politesse n'est pas un mot de la question.
+    .replace(
+      /^(?:euh |ok |alors |bon |ben |la )*(?:j aimerais|je souhaite|je souhaiterais|j ai besoin de|j aurais besoin de) (?:bien )?(?:savoir|connaitre|avoir|voir)(?= )/,
+      "je voudrais savoir",
+    );
+
+/** Rentabilité d'un plat ou d'un jour, gaspillage, groupes, budget d'achats et factures en retard. */
+export const raccourcisMargesEtReservations = (texte: string): string =>
+  texte
+    .replace(
+      /^quel (?:est|etait|a ete) (?:mon |le )?(?:plus (?:mauvais|faible)|pire|moins bon) mois(?: de vente)?(?= |$)(?!.*(?:pour|en terme))/,
+      "ventes par mois",
+    )
+    .replace(
+      /^quel est (?:le |mon )?(plat|dessert|produit) (?:le |qui est le )(plus|moins) rentable(?= |$)/,
+      "quel $1 est le $2 rentable",
+    )
+    .replace(
+      /^(?:est ce que |est ce qu )?(?:je |on |nous )?(?:perds?|perdons|gagnes?|gagnons) (?:de l )?argent (?:quand j ouvre )?le (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)$/,
+      "ca vaut le coup d ouvrir le $1",
+    )
+    .replace(
+      /^combien (?:je |on |nous |est ce que je |est ce qu on )(?:gagne|gagnons|me fais|se fait|margent?) (?:sur|avec|par) (?:un |une |le |la |les |chaque |mon |ma )(?=[a-z]{3,}(?: [a-z]+){0,2}$)(?!mois|jour|semaine|an$|annee|couvert|client|service|salarie|heure|midi|soir)/,
+      "marge du ",
+    )
+    .replace(
+      /^(?:j ai|on a|nous avons) jete combien de (?:marchandises?|nourriture|produits?)(?= |$)|^combien de (?:marchandises?|nourriture) (?:j ai|on a|nous avons) jetee?s?(?= |$)/,
+      "gaspillage",
+    )
+    .replace(
+      /^(?:quel|quels|chez quel) (?:est le )?fournisseurs? (?:est |vend |qui est )?(?:le |la |les )?(?:plus|moins) chere?s? (?:pour|sur|en) (?:le |la |les |l |du |de la )?(?=[a-z]{3,}$)/,
+      "prix du ",
+    )
+    // « Ma masse salariale mois par mois » : sur un an, quand aucune période n'est dite.
+    .replace(
+      /^((?:ma |mon |le |la |mes |les )?(?:masse salariale|cout matieres?|marge(?: brute)?|ticket moyen|couverts) (?:mois par mois|par mois|de chaque mois))$/,
+      "$1 sur les 12 derniers mois",
+    )
+    .replace(
+      /^qui (?:a |ont )?annulee? (?:sa |leur |une |la |des )?(?:reservations?|tables?)(?= |$)/,
+      "reservations annulees",
+    )
+    .replace(
+      /^(?:combien (?:de |d ))?(?:gros )?(?:groupes?|grandes? tables?)(?: (?:reservee?s?|prevue?s?|attendue?s?))?(?= (?:cette|ce|aujourd|demain|la semaine|samedi|dimanche|vendredi|en |lundi|mardi|mercredi|jeudi))/,
+      "grandes tables reservees",
+    )
+    .replace(
+      /^si (?:mon |le |la |mes |les )?(?:loyer|assurance|energie|electricite|gaz|charges|credit|emprunt) (?:augmente|augmentent|monte|montent)(?:nt)? (?:de )?(\d+(?:,\d+)?) ?(?:€|euros?)(?: .*)?$/,
+      "combien de ca pour financer une depense de $1 euros",
+    )
+    .replace(/^qui (?:a |s est )?(?:fait|occupe) (?:du |le )?menage(?= |$)/, "qui a fait le nettoyage haccp")
+    .replace(
+      /^(?:un |une |des |les |quels? )?(?:nouveaux? )?contrats? a (?:faire|rediger|preparer)$/,
+      "qui n a pas de contrat",
+    )
+    .replace(
+      /^comment (?:\w+ ){0,3}(?:calculer?|calcules|fixer?|fixes) (?:le |mon |un |mes |les |des )?(?:bon )?prix de vente(?= |$).*$/,
+      "c est quoi le coefficient multiplicateur",
+    )
+    // « Combien il me reste à dépenser en achats » : le budget d'achats, et non le résultat.
+    .replace(
+      /^combien (?:(?:il |ca )?(?:me |nous )?reste(?: t il)?|(?:j ai|on a|ai je)) (?:encore )?(?:a|pour) (?:depenser|acheter|commander)(?: (?:en|pour|d|de|des|les|mes))?(?: (?:achats|marchandises|nourriture|courses))?(?= |$)/,
+      "budget achats",
+    )
+    // « Factures en retard de chez Metro » : ce qui reste à lui payer. « De novembre » est une date.
+    .replace(
+      /^(?:quelles? (?:sont )?)?(?:les |mes |la )?factures? (?:en retard|impayees?|a payer) (?:de chez|chez|de|du) (?!(?:la |ce|cette|l |plus|moins|\d|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|mois|jour|semaine))(?=\w{3,})/,
+      "factures a payer chez ",
+    );
+
+/** Sorties d'argent, TVA, creux de la semaine, pannes, entretiens et comparaison des restaurants. */
+export const raccourcisBanqueEtMateriel = (texte: string): string =>
+  texte
+    // « Dépenses prévues », « combien je vais payer la semaine prochaine » : ce qui sortira de la banque.
+    .replace(
+      /^(?:quelles? (?:sont )?)?(?:les |mes |des )?(?:(?:depenses?|paiements?|decaissements?) (?:prevue?s?|a venir)|sorties? (?:d argent |de tresorerie |bancaires? )?(?:prevues?|a venir)|prochaine?s? (?:depenses?|paiements?|decaissements?|sorties?(?: d argent)?))(?= |$)/,
+      "l argent qui sortira",
+    )
+    .replace(
+      /^(?:combien (?:d argent )?(?:je |on |nous )(?:vais|va|allons) (?:payer|debourser|decaisser|sortir|depenser)|(?:qu est ce qui|combien|ce qui|quoi) (?:va|doit) (?:etre (?:preleve|debite)|sortir)(?: (?:du|de la|sur le) (?:compte|banque))?) (?=(?:demain|la semaine prochaine|le mois prochain|cette semaine|ce mois|d ici|en \w+))/,
+      "l argent qui sortira ",
+    )
+    // « Combien d'argent est sorti la semaine dernière » : les mouvements de la banque, et non le CA.
+    .replace(
+      /^combien (?:d argent |de sous )?(?:est |a )?(?:sorti|parti)(?: (?:du compte|de la banque|en banque))?(?= |$)/,
+      "sorties d argent",
+    )
+    // « Combien de CDI et de CDD ? » : l'effectif, contrat par contrat.
+    .replace(
+      /^combien (?:j ai |on a )?(?:de |d )(?:cdi|cdd) (?:et|ou) (?:de |d )?(?:cdi|cdd)$/,
+      "combien de salaries j ai",
+    )
+    // « Quel mois je paie la TVA ? » : l'échéance, et non le meilleur mois de vente.
+    .replace(
+      /^quels? (?:mois|jours?) (?:est ce que )?(?:je |on |nous )?(?:dois |doit |devons )?(?:paie|paye|payer|payons|declare|declarer) (?:la |ma )?tva$/,
+      "quand payer la tva",
+    )
+    // « Le creux de la semaine », « CA par tranche horaire », « faut-il ouvrir l'après-midi ? ».
+    .replace(
+      /^(?:quel est )?(?:mon |le |notre )?(?:jour (?:le plus )?)?creux de (?:la |ma )semaine$/,
+      "quel jour je vends le moins",
+    )
+    .replace(/(?<= |^)par (?:tranches?|creneaux?|plages?) horaires?(?= |$)/, "par heure")
+    .replace(
+      /^(?:faut il|est ce qu il faut|je dois|dois je|ca vaut le coup d|est ce que je dois) (?:ouvrir|rester ouvert) l apres midi$/,
+      "ventes entre 14h et 18h",
+    )
+    .replace(
+      /^(?:quel fournisseur|qui) (?:me |nous )?(?:vend|fait|propose) (?:le |la |les |du |de la |des )(\w+(?: (?!le |au |moins |meilleur )\w+)?) (?:le |au )?(?:moins cher|meilleur prix)$/,
+      "prix du $1",
+    )
+    // « Pannes en cours », « pannes » : le matériel, et non le CA de la période en cours.
+    .replace(
+      /^(?:les |mes |des )?pannes?(?: (?:en cours|actuelles?|du moment|ouvertes?|non resolues?|a traiter))?$/,
+      "materiel en panne",
+    )
+    // « Entretien de la clim » : ce qui est prévu dans Pannes et entretien.
+    .replace(
+      /^(?:(?:quand (?:est|a lieu) )?(?:le |la )?(?:prochaine?|dernier|derniere) )?(?:entretien|revision|maintenance) (?:de la |des |du |de l )(?:clim|climatisation|chaudiere|ascenseur|chambre froide|four|lave vaisselle|frigos?|machine a \w+)$/,
+      "entretiens a prevoir",
+    )
+    // « Quel restaurant a le ticket moyen le plus bas », « quel restaurant reçoit le plus de monde ».
+    .replace(
+      /^quel(?:le)? (?:restaurant|etablissement|site|adresse) (?:a |fait )(?:eu )?(?:le |la )?(?:(?:meilleur|plus (?:gros|grand|haut|petit|bas|faible)) )?(ticket|panier) moyen(?: le plus (?:gros|grand|haut|eleve|petit|bas|faible))?(?= |$)/,
+      "$1 moyen par restaurant",
+    )
+    .replace(
+      /^quel(?:le)? (?:restaurant|etablissement|site|adresse) (?:a |fait |recoit |accueille )(?:eu |recu |accueilli )?(?:le |la )?(?:plus|moins) (?:de |d )(?:monde|clients?|couverts?|affluence)(?= |$)/,
+      "couverts par restaurant",
+    );
