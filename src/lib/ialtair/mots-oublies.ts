@@ -85,6 +85,19 @@ const NOTIONS: readonly Notion[] = [
   { mots: mot("cafes?"), repris: /cafe/ },
   { mots: mot("pizzas?"), repris: /pizza/ },
   { mots: mot("burgers?"), repris: /burger/ },
+  // « Combien coûte la viande par semaine ? » : ni toutes les ventes, ni tous les achats (tour 50).
+  ...(
+    [
+      ["viandes?", /viande|boucher/],
+      ["poissons?", /poisson/],
+      ["legumes?", /legume/],
+      ["fruits?", /fruit/],
+      ["volailles?|poulets?", /volaille|poulet/],
+      ["fromages?", /fromage|cremerie/],
+      ["pains?", /(?<= |^)pain|boulang/],
+      ["surgeles?", /surgele/],
+    ] as const
+  ).map(([mots, repris]) => ({ mots: mot(mots), repris })),
 ];
 
 const ecrit = (b: Bloc, tableau: boolean) =>

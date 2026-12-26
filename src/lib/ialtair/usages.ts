@@ -1786,6 +1786,82 @@ const USAGES: readonly RegleDite[] = [
       page: { href: "/haccp", label: "Ouvrir HACCP" },
     },
   },
+  {
+    si: [
+      mots("appel\\w*|contact\\w*|joindre|numero|telephone\\w*"),
+      mots("repar\\w*|depann\\w*|pannes?|marche (?:pas|plus)|chauffe (?:pas|plus)|fuite"),
+    ],
+    sauf: mots("combien|gaz|feu|fumee|electrocut\\w*|blesse\\w*|client\\w*"),
+    dit: {
+      titre: "Qui appeler pour une panne",
+      texte:
+        "Regardez d'abord si l'appareil est sous garantie ou sous contrat d'entretien : appelez alors le numéro écrit sur le contrat ou sur la plaque. Sinon, appelez le vendeur ou votre dépanneur habituel. Vos contacts notés sont dans l'annuaire. Notez la marque, le modèle et ce qui ne va pas avant d'appeler, puis signalez la panne dans ALTAIR.",
+      page: { href: "/administratif/annuaire", label: "Ouvrir l'annuaire" },
+    },
+  },
+  {
+    si: [
+      mots("personne (?:ne|n|de)|aucun\\w*|sans"),
+      mots("remplac\\w*"),
+      mots("peut|veut|dispo\\w*|libre|trouve\\w*|accepte|possible|remplacant\\w*"),
+    ],
+    sauf: mots("combien|materiel|appareils?|pieces?|produits?|frigo|four"),
+    dit: {
+      titre: "Personne pour remplacer",
+      texte:
+        "Trois solutions. Un extra : déclarez l'embauche (DPAE) et faites signer le contrat avant qu'il commence. Un horaire décalé d'un collègue, avec son accord et en gardant 11 h de repos entre deux journées. Ou un service allégé : carte courte, une partie de la salle fermée, réservations limitées. Si l'absence dure, prévenez tôt les clients qui ont réservé.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+    },
+  },
+  {
+    si: [
+      mots("clients?|clientes?|table"),
+      mots("(?:en|payer) (?:deux|trois|2|3|plusieurs) fois|plus tard|a credit|echelonn\\w*"),
+    ],
+    sauf: mots("combien|fournisseurs?|factures?|venue?s?|reserv\\w*"),
+    dit: {
+      titre: "Un client veut payer plus tard ou en plusieurs fois",
+      texte:
+        "Vous pouvez refuser : une addition se règle à la fin du repas. Pour un groupe ou un événement, prévoyez plutôt un acompte écrit sur le devis, puis le solde le jour même. Si vous acceptez un délai, notez le nom, le montant et la date promise, et faites signer. ALTAIR ne gère pas de crédit client.",
+    },
+  },
+  {
+    si: [
+      mots("livreurs?|livreuses?|livraison|camion|fournisseurs?"),
+      mots("abim\\w*|casse\\w*|endommag\\w*|raye\\w*|defonc\\w*"),
+      mots("portes?|vitrines?|murs?|sols?|terrasse|vitres?|comptoir|enseigne|rideau"),
+    ],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Un livreur a abîmé vos locaux",
+      texte:
+        "Prenez des photos tout de suite, notez l'heure, le nom de l'entreprise et la plaque du camion. Écrivez le dégât sur le bon de livraison et faites-le signer. Prévenez l'entreprise par écrit le jour même, puis votre assureur : c'est en général l'assurance du livreur qui paie. Gardez le devis de réparation.",
+      page: { href: "/administratif/pannes", label: "Noter le dégât" },
+    },
+  },
+  {
+    si: [
+      mots("chef|cuisinier\\w*|serveu\\w+|salariee?|employee?|plongeu\\w+|barman|second"),
+      mots("(?:veut|voudrait|va|souhaite|pense) (?:partir|quitter|demissionner|arreter|me quitter|nous quitter)"),
+    ],
+    sauf: mots("combien|conges?|vacances|plus tot|tot|pause|preavis|indemnites?|\\d+"),
+    dit: {
+      titre: "Un salarié veut partir",
+      texte:
+        "Demandez-lui d'abord pourquoi : un horaire, un salaire ou une fatigue se règlent parfois. S'il part, demandez une démission écrite et datée, puis convenez du dernier jour : le préavis dépend de son poste et de son ancienneté, il est dans la convention. Commencez à recruter tout de suite, et faites écrire les recettes et les habitudes qu'il est seul à connaître.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+    },
+  },
+  {
+    si: [mots("ferm\\w*"), mots("sans (?:prevenir|avertir|le dire)|prevenir (?:qui|les clients|mes clients)|preavis")],
+    sauf: mots("caisse|porte|frigo|combien|compte"),
+    dit: {
+      titre: "Prévenir d'une fermeture",
+      texte:
+        "Prévenez toujours, même tard. Vos clients : appelez ceux qui ont réservé, changez vos horaires sur Google et mettez un mot sur la porte. Votre équipe : une journée prévue au planning et annulée par vous reste en principe due, voyez votre cabinet de paie avant d'enlever des heures ou de poser des congés. Notez la fermeture dans ALTAIR pour que les prévisions en tiennent compte.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+    },
+  },
 ];
 
 /** La règle demandée, ou rien : la question porte alors sur les données du restaurant. */

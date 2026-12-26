@@ -1876,6 +1876,10 @@ function suiteChiffree(ecrit: string, avant: Contexte, today: string): Relance |
   const suite = c ? suiteDuCalcul(ecrit, c) : null;
   return suite ? { genre: "autre", question: phraseDuCalcul(suite), sujets: [calculs.sujetDuCalcul(suite)] } : null;
 }
+const enPanne = (dit: string) =>
+  /(?<= |^)(?:pannes?|(?:marche|chauffe|refroidit|tourne|demarre|allume) (?:pas|plus)|fuit|fuite|casse\w*|lache)(?= |$)/.test(
+    dit,
+  );
 /** Une suite qui a besoin de plus que le sujet d'avant : les deux dernières périodes, le produit ou la personne. */
 function suiteDe(ecrit: string, avant: Contexte, today: string): Relance | null {
   const a = (...ids: IntentionId[]) => ids.some((i) => avant.sujets.includes(i));
@@ -1892,9 +1896,70 @@ function suiteDe(ecrit: string, avant: Contexte, today: string): Relance | null 
       sujets: a("compte_rendu") ? ["ca"] : [],
     };
   const dit = avant.precision ?? avant.question ?? "";
+  const derniere = avant.derniere ?? dit;
   // « Comment s'est passé hier ? », puis « et le midi ? » : les ventes du service, et non le compte rendu entier.
   const service = /^et (?:le |ce |au )?(midi|soir)$/.exec(ecrit)?.[1];
   if (service && a("compte_rendu")) return { genre: "autre", question: `ca du ${service}`, sujets: ["ca"] };
+  // « Le four ne chauffe plus », puis « qui j'appelle ? » ; « qui peut remplacer Léa ? », puis « et si personne ne peut ? ».
+  if (
+    /^(?:et )?(?:qui (?:est ce que )?(?:j |je |on )?(?:dois |doit )?appel\w+|j appelle qui)$/.test(ecrit) &&
+    enPanne(derniere)
+  )
+    return { genre: "autre", question: "qui appeler pour une panne", sujets: [] };
+  if (
+    /^(?:et )?si personne (?:ne |n )?(?:peut|veut|est (?:dispo\w*|libre)|accepte)$/.test(ecrit) &&
+    /remplac/.test(derniere)
+  )
+    return { genre: "autre", question: "personne ne peut remplacer un absent", sujets: [] };
+  // « Le meilleur vendeur ? », puis « et de desserts ? » : la même limite, et non la carte.
+  const vendus = /^et (?:de |d |des |en )(\w+)$/.exec(ecrit)?.[1];
+  if (vendus && ventesParServeur(derniere)) return { genre: "autre", question: `qui vend le plus de ${vendus}` };
+  // « Combien de réservations samedi ? », puis « dont combien de plus de 6 ? ».
+  if (
+    a("reservations") &&
+    /^(?:et |dont )+(?:combien )?(?:de )?(?:groupes? )?(?:de )?plus de \d{1,3}(?: personnes)?$/.test(ecrit)
+  )
+    return {
+      genre: "autre",
+      question:
+        `combien de reservations de plus de ${/\d+/.exec(ecrit)![0]} personnes ${motsDePeriode(avant.periode ?? "", today)}`.trim(),
+      sujets: ["reservations"],
+    };
+  // « C'est quoi le food cost ? », puis « et le mien ? » : le chiffre du restaurant.
+  const mot =
+    /^(?:c est quoi|qu est ce que(?: c est que)?|definition d[eu]?|ca veut dire quoi) (?:le |la |les |l |un |une |du )?(\w+(?: \w+){0,2})$/.exec(
+      derniere,
+    )?.[1];
+  if (
+    mot &&
+    /^(?:et )?(?:le mien|la mienne|les miens|les miennes|chez (?:moi|nous)|pour (?:moi|nous)|mon resto|le notre|la notre)$/.test(
+      ecrit,
+    )
+  )
+    return { genre: "autre", question: `mon ${mot}` };
+  // « Mon chef veut partir », puis « je le remplace comment ? » : l'embauche.
+  if (
+    /^(?:et )?(?:comment )?(?:je |on )?(?:le |la )?(?:remplace(?:r)?)(?: comment)?$/.test(ecrit) &&
+    /(?<= |^)(?:partir|quitter|demission\w*|part|arreter)(?= |$)/.test(derniere)
+  )
+    return { genre: "autre", question: "embaucher par quoi commencer", sujets: [] };
+  // « Que faire pour gagner plus ? », puis « et sans augmenter les prix ? » : les mêmes pistes, aucune ne touche aux prix.
+  if (
+    a("rentabilite") &&
+    /^(?:et |mais )?sans (?:augmenter|toucher|monter|changer) (?:a |aux |les |mes |nos )?(?:prix|tarifs)$/.test(ecrit)
+  )
+    return { genre: "autre", question: dit, sujets: ["rentabilite"] };
+  // « Combien je dois à Metro ? », puis « et à Transgourmet ? ».
+  const du = a("a_payer") ? /^(?:et |puis )(?:a |chez )(?:la |le |l )?(\w{3,}(?: \w+)?)$/.exec(ecrit)?.[1] : null;
+  if (du) return { genre: "autre", question: `combien je dois a ${du}`, sujets: ["a_payer"] };
+  // « Le frigo est monté à 9 degrés », puis « je jette quoi ? » : les produits à jeter, et non les pertes du mois.
+  if (
+    /^(?:et )?(?:(?:je |on )?(?:dois |doit )?jett?e?r? quoi|(?:qu est ce que |que |quoi )(?:je |on )?(?:dois |doit |faut il )?jet\w+)$/.test(
+      ecrit,
+    ) &&
+    /(?<= |^)(?:frigos?|refrigerateurs?|congelateurs?|chambres? froides?|vitrines?)(?= |$)/.test(derniere)
+  )
+    return { genre: "autre", question: "le frigo est tombe en panne je jette quoi", sujets: [] };
   // « Prix de la farine ? », puis « il m'en reste combien ? ».
   const produit = a("prix_produit") ? terrain.produitDemande(dit) : null;
   if (
@@ -2397,7 +2462,7 @@ export async function repondre(
     v: 1,
     blocs,
     suites: [...suites],
-    contexte,
+    contexte: { ...(contexte ?? { sujets: [], periode: null, etablissement: null }), derniere: posee },
   });
   /** Un refus coupe la conversation : la suite ne reprend pas le sujet encore d'avant (CA15-10). */
   const refuser = (b: Bloc, suites: readonly string[], sujets: IntentionId[] = []): Reponse =>

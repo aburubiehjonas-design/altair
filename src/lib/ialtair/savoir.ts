@@ -462,6 +462,11 @@ export function calculer(texte: string): Calcul | null {
       /^(?:est ce que |est ce qu )?((?:un |une |mon |ma |le |la )(?:[a-z]+ ){1,3})a (\d+(?:,\d+)?) €(?: (ht|ttc))? (?:est(?: il| elle)? |c est )?(?:assez )?(?:rentable|interessant|bien) (?:si |s )(?:il |elle |ca )?(?:me |nous )?(?:coute|revient a) /,
       (_, x: string, prix: string, t?: string) => `${x}a ${prix} €${t ? ` ${t}` : ""} coute `,
     )
+    // « Combien je gagne sur un café à 2,50 qui coûte 0,35 », « quelle marge sur un burger à 15 avec un coût de 4,20 ».
+    .replace(
+      /^(?:combien|quelle?|je|on|c est|ca)(?: [a-z]+){0,5} (?:sur|avec|pour) ((?:un |une |mon |ma |le |la )(?:[a-z]+ ){1,3})a (\d+(?:,\d+)?)(?: €)?(?: (ht|ttc))? (?:(?:si|s|et|qui|avec) )?(?:(?:il|elle|ca) )?(?:me |nous )?(?:revient a |coute |(?:un )?cout (?:matiere )?(?:de )?)(?=\d)/,
+      (_, x: string, prix: string, t?: string) => `${x}a ${prix} €${t ? ` ${t}` : ""} coute `,
+    )
     .replace(/(?<= |^)(?:me |nous )?revien(?:t|nent) a (?=\d)/, "coute ")
     .replace(/(?<= )(?:(?:a )?multipli\w* par) (?=\d+(?:,\d+)?(?: |$)(?!%|€))/, "coefficient ")
     .replace(/(?<=(?: |^)(?:gagner|gagne|marger|garder) \d{1,2}(?:,\d+)? %)(?! de)/, " de marge")

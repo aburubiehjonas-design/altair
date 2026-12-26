@@ -2,6 +2,7 @@
  * Une question ramenée à une tournure connue d'après ses mots, et non d'après une phrase apprise (audit 360°, CA15-38) :
  * « un frigo a dépassé la limite », « des soucis de froid », « quel frigo est trop chaud » parlent tous des relevés.
  */
+import { seulementPeriode } from "./periode";
 const mot = (re: string) => new RegExp(`(?<= |^)(?:${re})(?= |$)`);
 
 const FROID = mot("frigos?|refrigerateurs?|congelateurs?|chambres? froides?|chaine du froid|(?:de |du )froid");
@@ -455,6 +456,32 @@ function relireQuotidien(texte: string): string | null {
     );
   if (depense) return `est ce que je peux acheter ${depense[2]} a ${depense[1]} euros`;
 
+  // « Combien coûte la viande par semaine ? » : les achats de viande, et non les ventes de la semaine.
+  const ALIMENT =
+    "viandes?|poissons?|legumes?|fruits?|volailles?|poulets?|fromages?|pains?|boissons?|surgeles?|epicerie";
+  const aliment =
+    new RegExp(
+      `^combien (?:est ce que )?(?:(?:me |nous |ca )?coute(?:nt)?|(?:je |on |nous )(?:depense|depensons|achete|achetons)) (?:en |de |d |la |le |les |l )?(${ALIMENT}) (?:par|chaque) (jour|semaine|mois)$`,
+    ).exec(texte) ??
+    new RegExp(
+      `^(?:la |le |les |l |achats? (?:de |d |en )?)(${ALIMENT})(?: (?:me |nous |ca )*coute(?:nt)?(?: combien)?)? (?:par|chaque) (jour|semaine|mois)$`,
+    ).exec(texte);
+  if (aliment)
+    return `achats de ${aliment[1]} ${aliment[2] === "mois" ? "le mois dernier" : "ces 4 dernieres semaines"}`;
+  // « Mes charges sont trop élevées ? » : toutes les charges, et non les seuls salaires.
+  if (
+    /^(?:est ce que )?(?:mes |les |nos )(?:charges|frais|depenses) (?:sont|c est) (?:elles )?(?:trop )?(?:elevee?s|hautes?|lourdes?|grosses?|importantes?|normales?)$/.test(
+      texte,
+    )
+  )
+    return "charges du mois dernier";
+  // « Si je supprime le service du dimanche » : ne plus ouvrir ce jour-là.
+  const sansJour =
+    /^si (?:je |on )(?:supprime|arrete|enleve) (?:le |les )?(?:services?|midis?|soirs?)? ?(?:du |le |des |de )?(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?(?: (?:je|on|ca) .*)?$/.exec(
+      texte,
+    )?.[1];
+  if (sansJour && !/midi|soir/.test(texte)) return `si je ferme le ${sansJour}`;
+
   // « Le plat du soir rapporte combien par semaine », « combien rapporte le vin par semaine » : ce produit seul.
   const rapporte =
     new RegExp(
@@ -638,7 +665,9 @@ function relireQuotidien(texte: string): string | null {
   // « Le personnel me coûte combien par couvert ? »
   if (
     /(?<= |^)(?:personnel|equipe|salaires?|masse salariale)(?= |$)/.test(texte) &&
-    /(?<= |^)par (?:couvert|client)(?= |$)/.test(texte)
+    /(?<= |^)(?:par (?:couvert|client)|coute (?:un |chaque )(?:couvert|client)|(?:un |chaque )(?:couvert|client) (?:me |nous )?coute)(?= |$)/.test(
+      texte,
+    )
   )
     return `cout du personnel par couvert ${quand(texte)}`.trim();
 
@@ -1045,12 +1074,26 @@ function relireQuotidien(texte: string): string | null {
     )?.[1];
   if (lequel) return `quel restaurant ${lequel}`;
 
+  // « Le resto est plein vendredi ? » : les tables réservées ce jour-là, et non les couverts du vendredi passé.
+  const plein =
+    /^(?:est ce que |est ce qu )?(?:le |mon |notre )?(?:resto|restaurant|service|on|la salle)(?: du (?:midi|soir))? est (?:deja |presque )?(?:pleine?|complete?|remplie?) (?:pour |ce )?(?!(?:de|d|a|en|le|comme|quand|chaque|tous) )(\w+(?: (?:prochain|soir|midi|matin|prochaine)){0,2})$/.exec(
+      texte,
+    )?.[1];
+  if (plein && seulementPeriode(plein.replace(/(?<= |^)(?:soir|midi|matin)(?= |$)/g, "").trim()))
+    return `reservations ${plein}`;
+  // « Je peux donner sa semaine à Yanis en janvier ? » : qui est déjà absent, avant de dire oui.
+  const conge =
+    /^(?:est ce que )?(?:je peux|on peut|puis je) (?:donner|accorder|accepter|valider) (?:sa |une |la |ses |les |des )(?:semaine|conges|vacances|jours)(?: de (?:conges|vacances))? (?:a|de|d) \w+ (?:en |pour |du |la |le )?(.+)$/.exec(
+      texte,
+    )?.[1];
+  if (conge) return `qui est en conges ${conge}`;
+
   // « Est-ce que le midi marche mieux que le soir en ce moment ? », « que disent les clients en ce moment ? » : une
   // tendance, et non la journée qui commence.
   if (
     / (?:en ce moment|ces temps ci)$/.test(texte) &&
-    /(?<= |^)(?:mieux|disent|pensent|avis|plus|moins)(?= |$)/.test(texte) &&
-    /(?<= |^)(?:midis?|soirs?|clients|avis|vendu\w*|marche\w*)(?= |$)/.test(texte)
+    /(?<= |^)(?:mieux|bien|mal|disent|pensent|avis|plus|moins)(?= |$)/.test(texte) &&
+    /(?<= |^)(?:midis?|soirs?|clients|avis|vend\w*|marche\w*|part(?:ent)?)(?= |$)/.test(texte)
   )
     return texte.replace(/ (?:en ce moment|ces temps ci)$/, "");
 
@@ -1330,6 +1373,13 @@ export function relireFamille(ecrit: string): string {
         /^(?:depuis quand )(?:le |la |les |l )([a-z]{3,}) (?:coute|a augmente|est|a pris)(?: .+)?$|^(?:le |la |les |l )([a-z]{3,}) (?:coute(?:nt)? plus cher|a augmente|ont augmente) depuis quand$/,
         (_, a?: string, b?: string) => `prix du ${a ?? b}`,
       )
+      // « Combien j'ai facturé de traiteur ? » : ce que l'on vend, et non les factures reçues.
+      .replace(
+        /^combien (j ai|on a|nous avons) factures? (?=(?:de |d |en )(?!fournisseurs?|achats?))/,
+        "combien $1 vendu ",
+      )
+      // « On a fait combien à Halloween ? » : une date.
+      .replace(/(?<= |^)(?:a|pour|pendant|le soir d|la nuit d) halloween(?= |$)/, "le 31 octobre")
       // « CA de la fête nationale », « ventes d'halloween » : une date, et non le nom d'un produit.
       .replace(
         /(?<=^(?:mon |mes |le |les |quel (?:est|etait) le )?(?:ca|chiffre(?: d affaires)?|ventes?|recettes?|couverts) )(?:de |d |a |pour )?(?:la |l )?(fete nationale|fete du travail|fete de la musique|halloween)(?= |$)/,

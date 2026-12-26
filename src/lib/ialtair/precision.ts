@@ -5,7 +5,7 @@
  */
 import { JUSTES, VOCABULAIRE, type IntentionId } from "./intentions";
 import { borneEcrite } from "./bornes";
-import { MOTS_DE_PERIODE } from "./periode";
+import { MOTS_DE_PERIODE, seulementPeriode } from "./periode";
 import { normaliser } from "./texte";
 
 /** Fin d'un nom de produit : verbe, temps, lieu ou petit mot de liaison. */
@@ -312,7 +312,7 @@ export const motsPropres = (texte: string): string[] =>
 
 /** « Quel serveur vend le plus ? » : la caisse importée ne dit pas qui a fait chaque vente. */
 export const ventesParServeur = (texte: string): boolean =>
-  /(?<= |^)(?:(?:quels?|quelles?|meilleure?s?|chaque|par|mon|mes) serveu(?:r|se)s?|meilleure?s? vendeu(?:r|se)s?)(?= |$)/.test(
+  /(?<= |^)(?:(?:quels?|quelles?|meilleure?s?|chaque|par|mon|mes) serveu(?:r|se)s?|meilleure?s? vendeu(?:r|se)s?|^qui (?:est ce qui )?(?:vend|a vendu|fait) (?:le |la )?plus (?:de |d )(?!heures?|sup|retards?|absences?|pauses?|jours?|services?)\w+)(?= |$)/.test(
     texte,
   ) &&
   /(?<= |^)(?:vend\w*|ventes?|ca|chiffre|couverts?|ticket|meilleure?s?|encaisse\w*|rapporte\w*)(?= |$)/.test(texte);
@@ -418,6 +418,9 @@ export const demandePertes = (texte: string): boolean =>
 export const demandeHeures = (texte: string): boolean =>
   !/(?<= |^)(?:sup\w*|complementaires?|majorees?|creuses?|ouverture|repos|couts?|coutent|coute)(?= |$)/.test(texte) &&
   (heuresDUnePersonne(texte) !== null ||
+    // « Heures de novembre », « les heures de la semaine 49 » : les heures faites, et non leur coût.
+    (/^(?:les |mes |nos )?heures (?=\w)/.test(texte) &&
+      seulementPeriode(texte.replace(/^(?:les |mes |nos )?heures (?:de |d |du |pour |sur )?/, ""))) ||
     /(?<= |^)(?:combien d heures?|quel(?:le)?s? \w+ (?:\w+ ){0,4}(?:plus|moins) d heures?|qui (?:\w+ ){0,3}(?:plus|moins) d heures?|heures? (?:de travail|travaillees?|faites?)|(?:nombre|total|moyenne) (?:d |des )heures?|heures? par semaine (?:de|d|en|fait|a fait)|qui (?:\w+ ){0,3}(?:plus|moins) de \d+ ?h(?:eures?)?)(?= |$)/.test(
       texte,
     ));
