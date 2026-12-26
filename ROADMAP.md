@@ -1,6 +1,6 @@
 # Feuille de route
 
-**26/12/2026 (v0.9740.0)** : Aide, audit 360°, tours 67 et 68 : vingt-quatre guides pour des gestes qui n'en avaient pas.
+**26/12/2026 (v0.2619.0)** : Aide, audit 360°, tours 67 et 68 : vingt-quatre guides pour des gestes qui n'en avaient pas.
 
 **26/12/2026 (v0.9607.0)** : Aide, audit 360°, tour 66 : douze guides pour réparer une erreur ; plats archivés visibles au téléphone.
 
