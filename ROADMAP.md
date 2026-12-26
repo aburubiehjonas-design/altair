@@ -1,6 +1,6 @@
 # Feuille de route
 
-**26/12/2026 (v0.2372)** : Marketing, tours 39 et 40 : textes des publications automatiques variés, fêtes et jours de repos respectés.
+**26/12/2026 (v0.2387)** : Marketing, tours 39 et 40 : textes des publications automatiques variés, fêtes et jours de repos respectés.
 
 **26/12/2026 (v0.2352.0)** : gros PDF lus en entier, fichiers démesurés refusés tout de suite (audit 360°, chantier 13, tour 75).
 **26/12/2026 (v0.2356.0)** : archives de données, la photo de profil et les connexions faites ailleurs restent à la personne (audit 360°, chantier 13, tour 76).

@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 04 Marketing, tours 39 et 40 (v0.2372) : textes automatiques variés, photos du lieu et sans nom, fêtes et jours de repos (C04-226 à C04-231).
+- [x] Audit 360°, chantier 04 Marketing, tours 39 et 40 (v0.2387) : textes automatiques variés, photos du lieu et sans nom, fêtes et jours de repos (C04-226 à C04-231).
 - [x] Audit 360°, chantier 13, tour 75 (v0.2352.0) : gros PDF lus en entier, tableaux, contrats et factures démesurés plafonnés (C13-177 à C13-185).
 - [x] Audit 360°, chantier 13, tour 76 (v0.2356.0) : photo de profil et connexions faites ailleurs retirées des archives remises au responsable (C13-186, C13-187).
 - [x] Audit 360°, chantier 13, tour 77 (v0.2357.0) : promesses de confidentialité comparées au code, notes Google effacées avec le compte (C13-188, C13-189).
