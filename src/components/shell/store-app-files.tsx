@@ -147,7 +147,8 @@ export function StoreAppFiles() {
     };
     const onSubmit = (e: SubmitEvent) => {
       const f = e.target as HTMLFormElement | null;
-      if (!f || e.defaultPrevented || (f.method || "get").toLowerCase() !== "get") return;
+      // `getAttribute` : un champ nommé « method » (valorisation du stock, plan de nettoyage) remplace `form.method` (tour 125).
+      if (!f || e.defaultPrevented || (f.getAttribute("method") || "get").toLowerCase() !== "get") return;
       const action = f.getAttribute("action");
       if (!action) return;
       let u: URL;

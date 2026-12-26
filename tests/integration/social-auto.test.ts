@@ -16,7 +16,7 @@ import { closedDays } from "@/lib/services/marketing/post-facts";
 import { setPaused } from "@/lib/services/steering/automations";
 import { db, schema } from "@/lib/db/pool";
 import type { MetaFetcher } from "@/lib/social/meta";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
 
 const NOW = new Date("2026-10-06T08:00:00Z"); // mardi, 10 h à Paris, loin de toute fête
 const P = schema.socialPosts;
@@ -113,6 +113,22 @@ describe("publications automatiques Instagram et Facebook, comme Google", () => 
     expect(await runSocialPublisher(early, "https://altair.test", db, meta)).toMatchObject({ published: 0 });
     expect(await runSocialPublisher(due, "https://altair.test", db, meta)).toMatchObject({ published: 1 });
     expect((await posts())[0]).toMatchObject({ status: "publie", approvedBy: null });
+  });
+
+  it("accès arrêté : rien n'est préparé ni publié ; à la réouverture, ce qui a trop attendu est signalé, pas envoyé (C16-168)", async () => {
+    await save({ networks: ["facebook"] });
+    await accesArrete(A.org.id, true);
+    expect(await generateAutoPosts(NOW)).toBe(0);
+    await accesArrete(A.org.id, false);
+    await generateAutoPosts(NOW);
+    const passe = (iso: string) => runSocialPublisher(new Date(iso), "https://altair.test", db, meta);
+    await accesArrete(A.org.id, true);
+    expect(await passe("2026-10-07T10:01:00Z")).toMatchObject({ published: 0, expired: 0 });
+    await db.update(P).set({ updatedAt: NOW });
+    expect(await passe("2026-10-09T10:01:00Z")).toMatchObject({ published: 0, expired: 0 });
+    await accesArrete(A.org.id, false);
+    expect(await passe("2026-10-09T10:01:00Z")).toMatchObject({ published: 0, expired: 1 });
+    expect((await posts())[0]).toMatchObject({ status: "echec" });
   });
 
   it("une fermeture passe avant tout le reste", async () => {

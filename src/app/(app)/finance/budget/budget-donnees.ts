@@ -41,7 +41,7 @@ export async function budgetPageData(
   let previewError: string | null = null;
   if (single && hg) {
     try {
-      preview = await budgetFromHistory(s.ctx, single.id, month, hb, hg);
+      preview = await budgetFromHistory(s.ctx, single.id, month, hb, hg, today);
     } catch (e) {
       if (e instanceof BudgetError) previewError = e.message;
       else throw e;

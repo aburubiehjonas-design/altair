@@ -21,8 +21,8 @@ import type { FormState } from "@/components/ui/action-form";
 import { toHygieneError } from "../hygiene-errors";
 import { publicOrigin } from "@/lib/http/public-origin";
 import { asForm } from "@/lib/web/action-args";
+import { str } from "@/app/(app)/haccp/champ";
 
-const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 async function signUrl(token: string) {
   const h = await headers();
   const origin = publicOrigin(h);
