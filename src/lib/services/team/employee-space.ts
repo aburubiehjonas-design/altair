@@ -5,13 +5,15 @@
  * Côté direction : team.view / team.manage, filtrage organisation et établissement, audit de chaque écriture.
  */
 import { eq, desc, and } from "drizzle-orm";
-import { type ContactValues, changedContact } from "@/lib/team/contact-shown";
+import { CONTACT_FIELDS, type ContactValues, changedContact } from "@/lib/team/contact-shown";
 import { z } from "zod";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext } from "@/lib/auth/permissions";
 import { mask, isActiveOn, contractChains, endAfterAmendments } from "@/lib/team/hr";
 import { open } from "@/lib/auth/secret-box";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { membersWith } from "@/lib/services/core/notification-commun";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { myEmployee } from "@/lib/services/team/my-employee";
 import { contactInputError } from "@/lib/contact";
@@ -128,10 +130,11 @@ export async function updateMyContact(
     emergencyPhone: me.emergencyPhone,
   };
   await dbx.transaction(async (tx) => {
-    await tx
+    const [saved] = await tx
       .update(schema.employees)
       .set({ ...v, updatedAt: new Date() })
-      .where(and(eq(schema.employees.id, me.id), eq(schema.employees.organizationId, ctx.organizationId)));
+      .where(and(eq(schema.employees.id, me.id), eq(schema.employees.organizationId, ctx.organizationId)))
+      .returning();
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -140,6 +143,25 @@ export async function updateMyContact(
       entityId: me.id,
       before,
       after: v,
+    });
+    // L'adresse va sur les bulletins et les contrats, le téléphone sert à joindre : le responsable l'apprend sans ouvrir la
+    // fiche. Ce qui a changé est nommé, jamais la nouvelle valeur ; comparé une fois
+    // rangé par la base (« 06 00… » et « +33600… » sont le même numéro).
+    const moved = CONTACT_FIELDS.filter((k) => (saved?.[k] ?? null) !== (before[k] ?? null));
+    const what = [
+      moved.includes("phone") && "téléphone",
+      moved.some((k) => k === "addressLine" || k === "postalCode" || k === "city") && "adresse",
+      moved.some((k) => k === "emergencyContact" || k === "emergencyPhone") && "personne à prévenir",
+    ].filter((x) => x !== false);
+    if (!what.length) return;
+    const managers = await membersWith(tx, ctx.organizationId, "team.manage", me.establishmentId, ctx.userId);
+    await dispatchNotification(tx, ctx.organizationId, managers, {
+      category: "absences",
+      kind: "fiche_completee",
+      title: `${me.firstName} ${(me.lastName || me.birthName).toUpperCase()} a changé ses coordonnées`,
+      body: `Modifié sur sa fiche : ${what.join(", ")}.`,
+      href: `/equipe/${me.id}`,
+      email: false,
     });
   });
 }

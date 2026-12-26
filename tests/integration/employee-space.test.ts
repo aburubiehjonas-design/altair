@@ -368,6 +368,20 @@ describe("Profil, fichiers, attestation", () => {
     now = (await myProfile(cookCtx))!.employee;
     expect(now).toMatchObject({ city: "Lyon", postalCode: "69001", addressLine: seen.addressLine });
     expect(now.phone).toBe("+33611111111");
+    // Le responsable est prévenu de ce qui a changé, sans la valeur (tour 80) ; le même numéro retapé ne prévient personne.
+    const told = async () =>
+      (
+        await db
+          .select()
+          .from(schema.notifications)
+          .where(and(eq(schema.notifications.kind, "fiche_completee"), eq(schema.notifications.userId, A.ctx.userId)))
+      ).map((n) => n.body ?? "");
+    const bodies = await told();
+    expect(bodies.some((b) => b.includes("Modifié sur sa fiche : adresse."))).toBe(true);
+    expect(bodies.some((b) => b.includes("Modifié sur sa fiche : personne à prévenir."))).toBe(true);
+    expect(bodies.join()).not.toMatch(/Lyon|69001|Autre contact/);
+    await updateMyContact(cookCtx, { ...selfInput(now), phone: "06 11 11 11 11" });
+    expect(await told()).toHaveLength(bodies.length);
     expect(readShownContact("[1,2]")).toBeNull();
     expect(readShownContact("abîmé")).toBeNull();
   });

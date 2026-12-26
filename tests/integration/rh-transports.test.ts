@@ -306,7 +306,25 @@ describe("Navigo et transports", () => {
     expect(await answer()).toBe("depose");
     expect(await unread()).toBeGreaterThan(0);
     // Validé par le responsable : il ne se retire plus.
+    const told = async () =>
+      (
+        await db
+          .select()
+          .from(schema.notifications)
+          .where(
+            and(
+              eq(schema.notifications.kind, "justificatif_transport"),
+              eq(schema.notifications.userId, linaCtx.userId),
+            ),
+          )
+      )
+        .filter((n) => n.title.includes("corrigé"))
+        .map((n) => n.body);
     await reviewPass(A.ctx, second.id, { accept: true });
+    expect(await told()).toEqual([]);
+    // Prix et dates corrigés par le responsable : le salarié l'apprend, sans montant dans l'alerte (tour 82).
+    await reviewPass(A.ctx, second.id, { accept: true, changes: { amount: "88,80", coverEnd: "2027-12-30" } });
+    expect(await told()).toEqual([expect.stringMatching(/a corrigé le prix et les dates\. Vérifiez/)]);
     await expect(withdrawMyPass(linaCtx, second.id)).rejects.toThrow(/en vérification/);
   });
 

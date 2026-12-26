@@ -701,6 +701,11 @@
 - [x] Chantier appli Planning, tour 74 (v0.2526) : absence demandée après la fin du contrat refusée avec la date, même règle que les shifts.
 - [x] Chantier appli Planning, tour 76 (v0.2562) : appli rejouée sur la v0.2505, titres de documents lisibles à 320 px.
 - [x] Chantier appli Planning, tour 78 (v0.2590) : prix, type et dates du justificatif de transport relus au salarié après l'envoi et dans la liste.
+- [x] Chantier appli Planning, tour 80 (v0.2651) : responsable prévenu quand un salarié change ses coordonnées.
+- [x] Chantier appli Planning, tour 81 (v0.2651) : pointage au téléphone refusé expliqué et boutons à jour, double signature sans effet.
+- [x] Chantier appli Planning, tour 82 (v0.2651) : responsable prévenu d'un changement de disponibilités, salarié prévenu d'un justificatif de transport corrigé.
+- [x] Chantier appli Planning, tour 83 (v0.2651) : toute l'appli rejouée sur la v0.2597, titre d'un document plus facile à toucher.
+- [x] Chantier appli Planning, tour 79 (v0.2651) : type et dates d'une demande d'absence relus au salarié, année de travers refusée.
 - [x] Chantier appli Planning, tours 1 à 3 (v0.891) : 171 écrans parcourus, Masse salariale rétablie pour le rôle RH, liens retenus hors ligne, envois jamais en double, cibles de 44 px au doigt.
 - [x] Chantier appli Planning, tours 4 à 6 (v0.930) : ouverture sans réseau sur le planning gardé (deux semaines), Wi-Fi sans internet, très grand texte, compte sans fiche salarié.
 - [x] Chantier appli Planning, tours 7 et 8 (v0.988) : petit téléphone et très grand texte, justificatif de transport annuel, coordonnées vérifiées, retrait d'une demande confirmé.

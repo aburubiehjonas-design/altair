@@ -503,6 +503,21 @@ export async function reviewPass(
       },
       after: { passId: p.id, review: "valide", ...merged },
     });
+    // Le remboursement suit ce prix et ces dates : le salarié apprend que ce qu'il avait envoyé a été corrigé.
+    const fixed = [
+      merged.kind !== p.kind && "le type de titre",
+      !toDecimal(merged.amount).eq(toDecimal(p.amount)) && "le prix",
+      (merged.coverStart !== p.coverStart || merged.coverEnd !== p.coverEnd) && "les dates",
+    ].filter((x) => x !== false);
+    if (fixed.length && p.source === "salarie" && e.userId)
+      await dispatchNotification(tx, ctx.organizationId, [e.userId], {
+        category: "documents_rh",
+        kind: "justificatif_transport",
+        title: "Justificatif de transport validé et corrigé",
+        body: `${passKindLabel(merged.kind)} : votre responsable a corrigé ${fixed.join(" et ").replace(/ et (?=.* et )/, ", ")}. Vérifiez-le dans Transport.`,
+        href: "/mon-planning/transport",
+        email: false,
+      });
   });
 }
 
