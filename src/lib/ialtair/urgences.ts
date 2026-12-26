@@ -22,6 +22,16 @@ const ALLERGIE: Definition = {
   },
 };
 
+const PERSONNES =
+  "clients?|clientes?|enfants?|bebe|fils|fille|garcon|dame|monsieur|femme|homme|mari|personne|quelqu un|il|elle|ils|elles|serveu\\w*|cuisini\\w*|commis|plongeu\\w*|salariee?s?|collegue|convive";
+/** Boutons, plaques, démangeaisons, rougeurs : les signes d'une allergie que l'on voit sur la peau. */
+const PEAU = mots(
+  "boutons|plaques|urticaire|demang\\w*|(?:se |s est |me )(?:gratt\\w*|mis\\w* a (?:se )?gratter)|(?:gratte|pique|picote|brule) (?:partout|de partout)|rougeurs?|eruptions?|(?:toute? |tres |devenue? |devient |vire (?:au )?)rouges?|rouges? (?:partout|de partout|au visage|comme une? \\w+|ecarlate|vif)|(?:visage|peau|cou|joues?|bras|figure|levres?|corps|yeux) (?:\\w+ ){0,2}?(?:rouges?|qui (?:gratte\\w*|pique\\w*|brule\\w*))",
+);
+const PAS_LA_PEAU = mots(
+  "combien|chemises?|uniformes?|vestes?|tabliers?|pantalons?|recoudre|cousu\\w*|couture|machines?|caisse|tablettes?|ecran|appareils?|appuy\\w*|clique\\w*|page|site|application|four|frigos?|lampe|voyant|interrupteur|boutons? (?:de|du|d) (?!la figure|partout)\\w+|plaques? (?:de|a|du|chauffante?s?|electriques?|vitro\\w*|induction|gaz|en (?:fonte|inox|metal|verre)|pour)|induction|nettoy\\w*|vins?|viandes?|steaks?|sauce (?:est|trop|devient|reste)|fruits? rouges|poivrons?|tomates|pos(?:e|ee|er|ent)|cass\\w*|achet\\w*|rang\\w*|perdu|dans le rouge|compte|tresorerie|chiffres?|en rouge|depuis (?:hier|toujours|longtemps|plusieurs|quelques|\\d+|une? (?:semaine|mois|jours?|ans?)|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|la semaine)",
+);
+
 const URGENCES: readonly RegleDite[] = [
   // Une personne qui veut mourir : quelqu'un à qui parler, avant tout le reste (CA15-75).
   {
@@ -174,6 +184,12 @@ const URGENCES: readonly RegleDite[] = [
     sauf: mots(
       "combien|pneus?|velo|ballons?|pate|pains?|levure|factures?|prix|cuisson|pied|cheville|genou|doigts?|mains?|poignet|a cause d un coup",
     ),
+    dit: ALLERGIE,
+  },
+  // Des signes sur la peau (CA15-80) : chez une personne, ou après un aliment, quel que soit le mot employé.
+  {
+    si: [PEAU, mots(`${PERSONNES}|(?:table|la|le) \\d+|(?:apres|depuis|en mangeant|a cause) .*`)],
+    sauf: PAS_LA_PEAU,
     dit: ALLERGIE,
   },
   {
