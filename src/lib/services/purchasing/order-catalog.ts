@@ -44,6 +44,7 @@ import {
 } from "@/lib/services/purchasing/orders";
 import { emailOrderToSupplier, type OrderEmailResult } from "@/lib/services/purchasing/orders-envoi";
 import { COST_CENTERS } from "@/lib/purchasing/cost-centers";
+import { removeOrderedLines } from "@/lib/services/purchasing/purchase-cart";
 import { writeAudit } from "@/lib/services/core/audit";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { orderMailStates } from "@/lib/services/purchasing/order-mail";
@@ -673,6 +674,7 @@ export async function submitCart(
         }
         out.push({ id: o.id, supplierId: sid, expectedDate });
       }
+      await removeOrderedLines(tx, ctx, data.establishmentId, data.lines);
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,

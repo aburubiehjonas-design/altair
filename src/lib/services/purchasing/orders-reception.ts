@@ -203,6 +203,12 @@ export async function receptionCountedOn(ctx: AccessContext, id: string, dbx: DB
   return o.receivedDate ? countCovering(ctx, o.establishmentId, o.receivedDate, dbx) : null;
 }
 
+/** Aucun inventaire validé dans ce restaurant : le stock reste inconnu, l'écran ne dit pas « le stock est à jour ». */
+export async function receptionNeverCounted(ctx: AccessContext, id: string, dbx: DB = defaultDb): Promise<boolean> {
+  const o = await mustLoad(ctx, id, dbx, ["received"]);
+  return (await countCovering(ctx, o.establishmentId, "1900-01-01", dbx)) === null;
+}
+
 /**
  * Réception renvoyée après une réponse perdue (Wi-Fi sans Internet, chantier appli Commande du 23/12/2026) : la même
  * personne, la même date et les mêmes quantités et prix reçus. Vrai : elle est déjà enregistrée, ce n'est pas un refus.

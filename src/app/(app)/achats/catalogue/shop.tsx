@@ -220,6 +220,8 @@ export function CatalogShop({
     timer: 0 as unknown as ReturnType<typeof setTimeout>,
     /** Produits du dernier panier connu du serveur (audit ChatGPT OPS-09) : sert à reconnaître un retrait local. */
     base: new Set<string>(),
+    /** Dernier panier commun avec le serveur : une ligne restée telle quelle suit ce que l'autre appareil en a fait. */
+    seen: [] as CartLine[],
   });
   // Gestes faits avant la fin du chargement du panier partagé : rejoués sur le panier reçu (sinon le premier ajout se perdait).
   const early = useRef<{ done: boolean; gestures: EarlyGestures }>({ done: false, gestures: new Map() });
@@ -278,7 +280,8 @@ export function CatalogShop({
       sync.current.dirty = false;
       sync.current.fromServer = true;
       sync.current.base = new Set(c.lines.map((l) => l.itemId));
-      setCart(valid(c.lines));
+      sync.current.seen = valid(c.lines);
+      setCart(sync.current.seen);
       noteLost(c.lines);
       setSharedBy(c.updatedBy);
     },
@@ -294,6 +297,7 @@ export function CatalogShop({
           version: sync.current.version,
           dirty: sync.current.dirty,
           base: [...sync.current.base],
+          seen: sync.current.seen,
         }),
       );
     } catch {
@@ -313,6 +317,7 @@ export function CatalogShop({
       // Un geste fait pendant l'envoi reste à envoyer.
       sync.current.dirty = !sameCart(cartRef.current, sent);
       sync.current.base = new Set([...sent, ...cartRef.current].map((l) => l.itemId));
+      sync.current.seen = sent;
       keepLocal();
     };
     const sent = cartRef.current;
@@ -321,7 +326,7 @@ export function CatalogShop({
     if (!r) return;
     if (r.saved) return accepted(sent, r.cart.version);
     // Un autre appareil a changé le panier : ses lignes et les nôtres (celles de l'écran, gestes récents compris).
-    const merged = valid(mergeCarts(r.cart.lines, cartRef.current, sync.current.base));
+    const merged = valid(mergeCarts(r.cart.lines, cartRef.current, sync.current.base, sync.current.seen));
     sync.current.version = r.cart.version;
     sync.current.fromServer = true;
     cartRef.current = merged;
@@ -336,7 +341,7 @@ export function CatalogShop({
     if (!canManage) return;
     let alive = true;
     early.current = { done: false, gestures: new Map() };
-    let local: { lines: CartLine[]; version: number; dirty: boolean; base?: string[] } = {
+    let local: { lines: CartLine[]; version: number; dirty: boolean; base?: string[]; seen?: CartLine[] } = {
       lines: [],
       version: 0,
       dirty: false,
@@ -350,6 +355,7 @@ export function CatalogShop({
     sync.current.version = local.version;
     sync.current.dirty = local.dirty;
     sync.current.base = new Set(local.base ?? []);
+    sync.current.seen = local.seen ?? [];
     sync.current.fromServer = true;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- panier relu depuis l'appareil puis fusionné avec le serveur (synchronisation hors ligne)
     setCart(valid(local.lines));
@@ -2049,7 +2055,7 @@ function SupplierDrawer({
 const MAIL_REASON: Record<string, string> = {
   sans_adresse: "Pas d'e-mail de commande sur sa fiche.",
   adresse_invalide: "Adresse e-mail invalide sur sa fiche.",
-  sans_boite: "Aucune boîte d'envoi reliée.",
+  sans_boite: "Aucune boîte d'envoi reliée. À relier sur le site ALTAIR : Connexions, Boîte Gmail d'envoi.",
   limite_envoi: "Limite d'envoi d'e-mails du jour atteinte.",
   erreur: "L'e-mail n'a pas pu être préparé.",
   aucun: "Envoi par e-mail non demandé.",
@@ -2090,7 +2096,16 @@ function CartDone({ s, kept }: { s: CartState; kept: string[] }) {
               <div className="min-w-0 flex-1">
                 <p className="font-semibold">
                   {r.supplierName}
-                  {r.number ? ` · ${r.number}` : r.pendingApproval ? "" : " · brouillon"}
+                  {r.number ? (
+                    <>
+                      {" · "}
+                      <span className="whitespace-nowrap">{r.number}</span>
+                    </>
+                  ) : r.pendingApproval ? (
+                    ""
+                  ) : (
+                    " · brouillon"
+                  )}
                 </p>
                 <p className="text-xs text-muted">
                   Livraison {dayLabel(r.expectedDate)} · {formatEUR(Money.of(r.totalHt))} HT
@@ -2116,6 +2131,14 @@ function CartDone({ s, kept }: { s: CartState; kept: string[] }) {
             {r.number && !r.mail?.emailed && (
               <div className="mt-2 flex flex-wrap items-center gap-2 px-1" data-cart-transmit-actions>
                 <span className="text-xs text-muted">{MAIL_REASON[r.mail?.reason ?? "aucun"]}</span>
+                {(r.mail?.reason === "sans_adresse" || r.mail?.reason === "adresse_invalide") && (
+                  <Link
+                    href={`/fournisseurs/${r.supplierId}`}
+                    className="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold"
+                  >
+                    Compléter sa fiche
+                  </Link>
+                )}
                 {r.supplierPhone && (
                   <a
                     href={`tel:${r.supplierPhone.replace(/\(0\)/, "").replace(/[^\d+]/g, "")}`}

@@ -6,14 +6,26 @@ export type SyncLine = { itemId: string; supplierId: string; amount: string };
  * Un autre appareil a changé le panier : on garde ses lignes et les nôtres (les nôtres gagnent sur un même produit).
  * `base` = produits que le serveur a pu recevoir de nous : absents de nos lignes, ils ont été retirés ici et ne
  * reviennent pas (audit ChatGPT OPS-09).
+ * `seen` = dernier panier commun aux deux appareils : une ligne d'ici restée telle quelle suit le serveur. Retirée ou
+ * commandée sur l'autre téléphone, elle ne revient pas dans le panier au premier geste fait ici (tour 99).
  */
 export function mergeCarts<L extends SyncLine>(
   server: readonly L[],
   mine: readonly L[],
   base: ReadonlySet<string>,
+  seen: readonly SyncLine[] = [],
 ): L[] {
+  const there = new Map(server.map((l) => [l.itemId, l]));
+  const agreed = new Map(seen.map((l) => [l.itemId, l]));
   const ours = new Set(mine.map((l) => l.itemId));
-  return [...server.filter((l) => !ours.has(l.itemId) && !base.has(l.itemId)), ...mine];
+  const untouched = (l: L) => {
+    const s = agreed.get(l.itemId);
+    return s?.supplierId === l.supplierId && s.amount === l.amount;
+  };
+  return [
+    ...server.filter((l) => !ours.has(l.itemId) && !base.has(l.itemId)),
+    ...mine.flatMap((l) => (untouched(l) ? (there.get(l.itemId) ?? []) : l)),
+  ];
 }
 
 /** Même contenu, quel que soit l'ordre des lignes. */

@@ -632,6 +632,20 @@ export async function saveInventoryCounts(
   });
 }
 
+/** Quantités déjà enregistrées d'un inventaire : l'écran de comptage suit ce que les collègues enregistrent (tour 100). */
+export async function inventoryCounts(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.view");
+  const inv = await loadInventory(ctx, id, dbx);
+  if (!inv) return null;
+  const lines = await dbx
+    .select({ itemId: schema.inventoryLines.itemId, quantity: schema.inventoryLines.quantity })
+    .from(schema.inventoryLines)
+    .where(
+      and(eq(schema.inventoryLines.inventoryId, id), eq(schema.inventoryLines.organizationId, ctx.organizationId)),
+    );
+  return { status: inv.status, lines };
+}
+
 /**
  * Comptage renvoyé alors que cette personne vient de valider cet inventaire avec les mêmes quantités (la réponse s'était
  * perdue, chantier appli Commande) : rend le nombre d'articles comptés, ou `null` si la saisie est vraiment différente.
