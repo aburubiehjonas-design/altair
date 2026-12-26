@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { lirePage } from "../lire-page";
 import { scoreSupplier } from "@/lib/finance/supplier-score";
 
 // Audit 360° Achats, tour 40 : fiche fournisseur, fiche prix et accueil Stocks. Rien n'est retiré, l'utile passe devant.
@@ -29,7 +30,7 @@ describe("Achats : fiches plus lisibles", () => {
     expect(s.criteria.prices.detail).toBe("Aucun produit acheté au moins deux fois : rien à comparer");
   });
   it("stocks : « Minimum / cible » seulement quand un seuil existe, titre et cases ensemble (C03-254)", () => {
-    const s = read("stocks/page.tsx");
+    const s = lirePage("src/app/(app)/stocks/page.tsx");
     expect(s.match(/\{withLevels && /g)).toHaveLength(2);
     expect(s).toContain("all.some((r) => r.minStock || r.targetStock)");
   });
