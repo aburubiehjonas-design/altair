@@ -718,7 +718,7 @@ export const INTENTIONS: readonly Intention[] = [
       ],
       [
         16,
-        "commissions? (?:\\w+ ){0,3}(?:livraisons?|plateformes?)|(?:livraisons?|plateformes?) (?:\\w+ ){0,3}commissions?|(?:prend|prennent|coute|coutent) (?:\\w+ ){0,2}plateformes?(?: de livraisons?)?",
+        "commissions? (?:\\w+ ){0,4}(?:livraisons?|plateformes?)|(?:livraisons?|plateformes?) (?:\\w+ ){0,3}commissions?|(?:prend|prennent|coute|coutent) (?:\\w+ ){0,2}plateformes?(?: de livraisons?)?",
       ],
       [15, "(?:coute|cout|revient|coutent) (?:\\w+ ){0,3}(?:un |par |chaque )couverts?"],
       [15, "(?:poste|source) (?:de |des )?(?:depenses?|charges?|couts?)|plus (?:gros|grand|lourd) poste"],
@@ -1175,7 +1175,7 @@ export const INTENTIONS: readonly Intention[] = [
       [15, "combien de (?:gens|personnes|monde) (?:\\w+ ){0,2}(?:dans|compose\\w*) (?:l |mon |notre )?equipe"],
       [
         15,
-        "(?:qui|quelqu un|combien de (?:personnes|salaries|gens)|un salarie|des salaries|un mineur|des mineurs) (?:\\w+ ){0,6}(?:48 ?h(?:eures)?|11 ?h(?:eures)?|35 ?h(?:eures)? de repos|heures de repos|pauses?|repos quotidien|repos hebdomadaire)|alertes? (?:du |de |au |sur le |dans le )planning|planning (?:\\w+ ){0,3}(?:legal|conforme|en regle|respecte)",
+        "(?:qui|quelqu un|combien de (?:personnes|salaries|gens)|un salarie|des salaries|un mineur|des mineurs) (?!(?:commence|arrive|debute|embauche|prend|finit|finissent|termine|part|sort|debauche)\\w* (?:\\w+ ){0,2}a \\d)(?:\\w+ ){0,6}(?:48 ?h(?:eures)?|11 ?h(?:eures)?|35 ?h(?:eures)? de repos|heures de repos|pauses?|repos quotidien|repos hebdomadaire)|alertes? (?:du |de |au |sur le |dans le )planning|planning (?:\\w+ ){0,3}(?:legal|conforme|en regle|respecte)",
       ],
       [
         15,
@@ -1776,6 +1776,9 @@ export const JUSTES: ReadonlySet<string> = new Set([
  */
 const COURANTS: ReadonlySet<string> = new Set([
   "gale",
+  "degage",
+  "degager",
+  "degageons",
   "bouchonne",
   "bouchonnee",
   "bobine",

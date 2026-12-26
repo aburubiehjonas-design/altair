@@ -115,7 +115,36 @@ const surAchat = (dire: (x: string, reste: string) => string) => (a: Avant, m: R
   return x ? dire(x, m[1] ?? "") : null;
 };
 
+/** « Lundi et mardi dernier », « novembre et octobre » : deux jours ou deux mois, à la fin de la question. */
+const UN_MOIS = "janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre";
+const DEUX_DITS = new RegExp(
+  `(?<= |^)(${JOURS.join("|")}|${UN_MOIS})( derniers?)? et (?:de |du |d |le )?(${JOURS.join("|")}|${UN_MOIS})( derniers?)?$`,
+);
+
+/** Les sujets qu'un « et octobre, c'était mieux ? » compare avec les mots de la question d'avant. */
+const NOMS_COMPARES: Partial<Record<IntentionId, string>> = {
+  ca: "ca",
+  resultat: "resultat",
+  marge: "marge brute",
+  personnel: "masse salariale",
+  matiere: "cout matiere",
+  charges: "charges",
+};
+
 const SUITES: readonly Suite[] = [
+  // « Le CA de lundi et mardi dernier », puis « ça fait combien d'écart ? » : ces deux jours comparés (CA15-135).
+  {
+    mots: seule(
+      "(?:ca |cela )?(?:fait|donne) (?:quel |une? |combien (?:de |d )?)(?:ecart|difference)|(?:quel(?:le)? est )?(?:l |la |quel(?:le)? )?(?:ecart|difference)(?: entre les deux| de combien)?|(?:tu peux )?compare(?:r)? les deux|lequel est le (?:meilleur|mieux)|(?:c est )?lequel (?:le |a ete le )?(?:meilleur|mieux)",
+    ),
+    apres: ["ca", "couverts"],
+    question: (a) => {
+      const m = DEUX_DITS.exec(a.derniere ?? "");
+      return m
+        ? `compare ${/couvert/.test(a.derniere!) ? "les couverts de " : ""}${m[1]}${m[2] ?? m[4] ?? ""} et ${m[3]}${m[4] ?? ""}`
+        : null;
+    },
+  },
   // « Mes charges », « mon résultat », puis « et par rapport à novembre ? » : la même chose, comparée.
   {
     mots: seule("(?:compare\\w* (?:a|au|avec)|par rapport (?:a|au|aux)|contre) (.+)"),
@@ -167,6 +196,39 @@ const SUITES: readonly Suite[] = [
     mots: seule("(?:de )?combien(?: (?:en )?(?:pourcentage|pour cent|%|euros))?|(?:en )?pourcentage"),
     apres: ["ca"],
     question: (a) => (a.quand && a.contre ? `ca ${a.quand} par rapport a ${a.contre}` : null),
+  },
+  // « Ventes de la semaine dernière jour par jour », puis « quel jour était le meilleur ? » : ces jours-là.
+  {
+    mots: seule(
+      "(?:quel (?:jour )?(?:a ete |etait |est )?|(?:c est |c etait )?)(?:le |la )?(?:jour |journee )?(?:le |la )?(?:plus (?:fort|forte|faible|calme|bas|gros)|meilleure?|pire)(?: jour| journee)?",
+    ),
+    dite: /(?<= |^)jour par jour(?= |$)/,
+    apres: ["ventes_detail"],
+    question: pareil,
+  },
+  // « Le résultat de novembre », puis « et octobre c'était mieux ? » : le même chiffre, comparé.
+  {
+    mots: seule(
+      `(${UN_MOIS}) (?:c est |c etait |etait |est |a ete )(?:mieux|meilleure?|pire|plus (?:haut|bas|fort)|moins (?:bien|bon))`,
+    ),
+    apres: Object.keys(NOMS_COMPARES) as IntentionId[],
+    question: (a, m) => (a.quand ? `${NOMS_COMPARES[a.sujets[0]!]} de ${m[1]} par rapport a ${a.quand}` : null),
+  },
+  // « Ventes du 1er au 15 novembre », puis « et du 16 au 30 ? » : toujours novembre.
+  {
+    mots: seule("(?:du )?(\\d{1,2}|1er) au (\\d{1,2})"),
+    question: (a, m) => {
+      const mois = new RegExp(` au \\d{1,2} ((?:${UN_MOIS})(?: 20\\d\\d)?)$`).exec(a.quand)?.[1];
+      return mois ? `et du ${m[1]} au ${m[2]} ${mois}` : null;
+    },
+  },
+  // « Mon ticket moyen a baissé ? », puis « de combien ? » : la même réponse, qui donne l'écart.
+  {
+    mots: seule("(?:de )?combien(?: (?:en )?(?:pourcentage|pour cent|%))?|(?:en )?pourcentage"),
+    dite: /(?<= |^)(?:augmente\w*|baisse\w*|monte\w*|grimpe\w*|progresse\w*|recule\w*|diminue\w*|hausse)(?= |$)/,
+    ecrite: true,
+    apres: ["couverts", "marge", "resultat", "charges", "personnel", "matiere", "achats"],
+    question: (a) => a.derniere || a.question,
   },
   // « Combien samedi soir ? », puis « c'était mieux que le samedi d'avant ? » : samedi soir, déjà comparé au précédent.
   {

@@ -26,10 +26,13 @@ async function ventesParDate(d: Demande): Promise<Bloc> {
   const p = periodeDe(d, "ventes_detail");
   const v = await ventes(d, p.period);
   const jours = [...v.parJour].sort(([a], [b]) => a.localeCompare(b));
+  const tri = [...jours].sort(([, a], [, b]) => b.compare(a));
+  const dit = ([j, m]: (typeof jours)[number]) => `le ${nomJour(j)} ${frDate(j)} (${formatEUR(m)} HT)`;
+  const bouts = tri.length > 1 ? ` Le meilleur : ${dit(tri[0]!)}. Le plus faible : ${dit(tri.at(-1)!)}.` : "";
   return blocChiffres("ventes_detail", d, p, {
     titre: "Ventes jour par jour",
     texte: jours.length
-      ? `${jours.length > 1 ? `${jours.length} jours` : "1 jour"} de vente, ${valeur(v.ca)} HT en tout.`
+      ? `${jours.length > 1 ? `${jours.length} jours` : "1 jour"} de vente, ${valeur(v.ca)} HT en tout.${bouts}`
       : "Aucune vente sur cette période.",
     chiffres: [],
     certitude: jours.length ? "sure" : "absente",
@@ -88,11 +91,21 @@ async function ventesParMois(d: Demande): Promise<Bloc> {
   const finis = [...complets].sort((a, b) => b.total.compare(a.total));
   const premier = finis[0],
     dernier = finis.at(-1);
+  // « Le mois de janvier est mauvais d'habitude ? » : sa place parmi les mois finis, avant le classement.
+  const cite =
+    /(?<= |^)(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?= |$)/.exec(
+      d.texte,
+    )?.[1];
+  const place = cite && !plusieurs ? finis.findIndex((x) => normaliser(nom(x.m)).startsWith(cite)) : -1;
+  const lePlace =
+    place >= 0
+      ? `${majuscule(nom(finis[place]!.m))} est votre mois n° ${place + 1} sur ${finis.length}, avec ${formatEUR(finis[place]!.total)} HT. `
+      : "";
   return blocChiffres("ventes_detail", d, annee, {
     titre: "Ventes par mois",
     texte:
       premier && dernier && finis.length > 1
-        ? `${moyenne}Votre meilleur mois est ${nom(premier.m)} (${formatEUR(premier.total)} HT), le plus faible ${nom(dernier.m)} (${formatEUR(dernier.total)} HT).`
+        ? `${lePlace}${moyenne}Votre meilleur mois est ${nom(premier.m)} (${formatEUR(premier.total)} HT), le plus faible ${nom(dernier.m)} (${formatEUR(dernier.total)} HT).`
         : "Il n'y a pas assez de mois terminés pour les comparer.",
     chiffres: [],
     certitude: finis.length > 1 ? "sure" : "absente",

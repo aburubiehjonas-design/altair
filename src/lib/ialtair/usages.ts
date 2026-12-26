@@ -2157,7 +2157,9 @@ const USAGES: readonly RegleDite[] = [
     si: [
       mots("mes|nos|donnees|conversations?|questions?"),
       mots("donnees|conversations?|questions?"),
-      mots("privees?|confidentielles?|protegees?|securisees?|partagees?|qui (?:voit|lit|peut (?:voir|lire))"),
+      mots(
+        "(?:tu|vous) (?:gardes?|gardez|enregistres?|enregistrez|conserves?|conservez|vends?|vendez|partages?|partagez)|en securite|privees?|confidentielles?|protegees?|securisees?|partagees?|qui (?:voit|lit|peut (?:voir|lire))",
+      ),
     ],
     dit: {
       titre: "Vos données",
@@ -3235,9 +3237,11 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("delais?|combien de (?:temps|jours)|quand|jusqu a quand"),
+      mots("delais?|combien de (?:temps|jours?)|quand|jusqu a quand"),
       mots("pay\\w*|regl\\w*|paiement"),
-      mots("(?:un|une facture|les) fournisseurs?|fournisseurs? .*(?:legal\\w*|la loi|maximum)"),
+      mots(
+        "(?:un|une facture|les) fournisseurs?|fournisseurs? .*(?:legal\\w*|la loi|maximum)|(?:combien de (?:temps|jours)|quel delai) (?:\\w+ ){0,3}(?:payer|regler) (?:un |une |le |la |mon |ma |mes |les )(?:fournisseurs?|livreurs?|grossistes?|bouch\\w+|poissonni\\w+|primeurs?|maraichers?|boulang\\w+|cremi\\w+|cavistes?|brasseurs?)",
+      ),
     ],
     sauf: mots("mes factures|cette semaine|ce mois(?: ci)?|a venir|prochaine?|demain|moyen|en moyenne|je mets|on met"),
     dit: {
@@ -3870,6 +3874,98 @@ const USAGES: readonly RegleDite[] = [
       texte:
         "Regardez d'abord qui, dans l'équipe, sait tenir le poste et combien d'heures il lui reste. Ensuite, un extra ou un contrat court pour remplacer cette personne, avec une déclaration avant l'embauche. Faites écrire les fiches des plats, les commandes et les contacts avant le départ, et raccourcissez la carte si besoin. Demandez « Qui peut remplacer » avec le prénom et le jour, je cherche dans le planning. C'est un usage du métier.",
       page: { href: "/planning", label: "Ouvrir le planning" },
+    },
+  },
+  {
+    si: [
+      mots("tartares?|carpaccios?"),
+      mots("servir|sers|sert|servi|proposer|faire|prepar\\w*|hach\\w*|regles?|droit"),
+    ],
+    sauf: mots("combien|marge|prix|vend\\w*|ventes?|fiche|coute|cout|stock|enceinte|malades?|saumon|thon|poisson|bar"),
+    dit: {
+      titre: "Servir un tartare",
+      texte:
+        "Oui, avec une viande de bœuf très fraîche. Hachez-la à la commande, seulement ce qu'il faut, avec un hachoir propre et désinfecté. Gardez la viande entre 0 et 2 °C jusqu'au dernier moment. Ce qui reste se jette, sans le garder ni le congeler. L'œuf cru doit être extra-frais. Déconseillez-le aux enfants, aux femmes enceintes et aux personnes fragiles. Votre plan de maîtrise sanitaire passe avant.",
+      source: {
+        label: "L'Hôtellerie Restauration, hygiène de la viande hachée",
+        url: "https://www.lhotellerie-restauration.fr/actualite/les-regles-d-hygiene-a-respecter-pour-proposer-de-la-viande-hachee-tartares",
+      },
+    },
+  },
+  {
+    si: [
+      mots("clotur\\w*|fin d exercice"),
+      mots("comptes?|exercice|bilan|annee comptable"),
+      mots("quand|date|quel jour"),
+    ],
+    sauf: mots("banque|bancaire|caisse|journee"),
+    dit: {
+      titre: "Clôture des comptes",
+      texte:
+        "La date est écrite dans vos statuts et sur votre dernier bilan : c'est souvent le 31 décembre, mais pas toujours. Je ne la connais pas. Avant ce jour, comptez le stock, réunissez les factures qui manquent et vérifiez les notes à recevoir. Une société fait ensuite approuver ses comptes dans les six mois. Votre expert-comptable fixe le calendrier.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("dedui\\w*|passer en (?:frais|charges?)|mettre en (?:frais|charges?)|notes? de frais"),
+      mots("repas|restaurants?|dejeuners?|diners?"),
+      mots("mes|mon|mes repas|je|puis je|le midi|avec un client"),
+    ],
+    sauf: mots("combien|salariee?s?|equipe|personnel|tva|ce mois ci|cette annee"),
+    dit: {
+      titre: "Déduire vos repas",
+      texte:
+        "Un repas avec un client ou un fournisseur peut passer en frais s'il sert l'entreprise : gardez la note et écrivez dessus le nom de la personne et la raison. Un repas pris seul en déplacement se déduit en partie, selon votre statut. Un repas pris dans votre propre restaurant est une consommation personnelle : notez-le, ce n'est pas une perte. Demandez les montants de l'année à votre expert-comptable.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("cartes?|menus?"), mots("trop (?:longue?s?|grande?s?|de (?:plats|choix)|courte?s?)")],
+    sauf: mots("bancaires?|combien de plats (?:vendus?|servis|j ai|on a)|vendus?|servis"),
+    dit: {
+      titre: "La longueur de la carte",
+      texte:
+        "Il n'y a pas de bon nombre écrit quelque part. Une carte est trop longue si des plats se vendent peu, si vous jetez des produits, si la cuisine prend du retard ou si un produit ne sert qu'à un seul plat. Demandez « Quels plats se vendent le moins ? » : retirez d'abord ceux qui sont en bas de la liste, qui rapportent peu et qui demandent un produit à part. Essayez quelques semaines avant de décider. C'est un usage du métier.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("fouill\\w*|ouvrir|ouvre|controler|inspecter|regarder dans"),
+      mots("casiers?|vestiaires?|sacs?|affaires(?: personnelles)?"),
+    ],
+    sauf: mots("client|clients|poubelle|farine|acheter|installer"),
+    dit: {
+      titre: "Ouvrir le casier d'un salarié",
+      texte:
+        "Pas librement. Il faut que le règlement intérieur le prévoie, et le salarié doit être présent ou avoir été prévenu avant. Sans cela, seul un danger grave et immédiat le permet. Pour un sac, demandez son accord devant un témoin : il peut refuser et demander quelqu'un avec lui. S'il refuse et que vous soupçonnez un vol, appelez la police ou la gendarmerie, ne le fouillez pas vous-même.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("vins?|desserts?|boissons?|cocktails?|cafes?|entrees?|aperitifs?"),
+      mots("vendre (?:plus|davantage|mieux)|augmenter les ventes|faire vendre|vendre un peu plus"),
+    ],
+    sauf: mots("combien|quel\\w*|prix"),
+    dit: {
+      titre: "En vendre plus",
+      texte:
+        "Le plus simple est de le proposer à voix haute, au bon moment, avec un seul nom : un verre précis à la commande, un dessert précis en débarrassant. Mettez-le en haut de la carte ou sur l'ardoise, faites goûter l'équipe, et proposez un accord ou une formule. Essayez une idée à la fois, deux semaines, puis comparez : demandez « Combien de desserts vendus ce mois-ci ? ». C'est un usage du métier.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:j en ai|on en a) (?:marre|assez|ras le bol)|je (?:suis|me sens) (?:deborde\\w*|epuise\\w*|creve\\w*|a bout|submerge\\w*)|je n en peux plus",
+      ),
+    ],
+    dit: {
+      titre: "Quand c'est trop",
+      texte:
+        "Prenez d'abord une pause, même dix minutes. Ensuite, une seule chose à la fois : demandez « Que faire en premier ? », je vous donne la plus pressée. Confiez ce qu'un autre peut faire, et reportez le reste. Si la fatigue dure, parlez-en à un proche ou à votre médecin.",
     },
   },
 ];

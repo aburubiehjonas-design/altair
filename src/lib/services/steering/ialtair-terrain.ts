@@ -410,7 +410,7 @@ export const livraisons: Reponseur = async (d) => {
   // « J'ai reçu quoi aujourd'hui ? » : les commandes réceptionnées, gardées 14 jours par la page.
   if (
     passe ||
-    /(?<= |^)(?:j ai|on a|ai je|a t on|nous avons|qui a ete|a ete|ont ete) (?:\w+ ){0,2}(?:recue?s?|livree?s?)(?= |$)|(?<= |^)derniere?s? (?:livraisons?|receptions?)(?= |$)/.test(
+    /(?<= |^)(?:j ai|on a|ai je|a t on|nous avons|qui a ete|a ete|ont ete) (?:\w+ ){0,2}(?:recue?s?|livree?s?)(?= |$)|(?<= |^)(?:livraisons?|commandes?|receptions?) (?:recues?|arrivees?)(?= |$)|(?<= |^)(?:qui|quels? fournisseurs?) (?:m |nous )?(?:a|ont) (?:deja )?livre(?= |$)|(?<= |^)derniere?s? (?:livraisons?|receptions?)(?= |$)/.test(
       d.texte,
     )
   ) {
@@ -583,6 +583,50 @@ export const stock: Reponseur = async (d) => {
         Number(b.r.status === "rupture") - Number(a.r.status === "rupture") ||
         a.r.item.name.localeCompare(b.r.item.name, "fr"),
     );
+  // « J'ai trop de stock de quoi ? » : ce qui dépasse le stock voulu, sinon ce qui immobilise le plus d'argent.
+  if (
+    /(?<= |^)(?:trop (?:de |d )?(?:stock|produits?|marchandises?)|en trop|surstock\w*|dort|dorment)(?= |$)/.test(
+      d.texte,
+    ) &&
+    !/(?<= |^)(?:argent|euros?|valeur|vaut)(?= |$)/.test(d.texte)
+  ) {
+    const trop = connus.filter(({ r }) => r.targetStock !== null && r.levelQuantity!.gt(r.targetStock));
+    const chers = connus.filter(({ r }) => r.value).sort((a, b) => b.r.value!.compare(a.r.value!));
+    const montres = trop.length ? trop : chers;
+    return blocChiffres("stock", d, null, {
+      titre: "Stock en trop",
+      texte: !connus.length
+        ? "Aucun inventaire validé : je ne connais pas votre stock."
+        : trop.length
+          ? `${pluriel(trop.length, "produit")} au-dessus du stock voulu.`
+          : `Aucun produit ne dépasse un stock voulu noté dans ALTAIR.${chers.length ? ` Celui qui immobilise le plus d'argent : ${chers[0]!.r.item.name}, ${formatEUR(chers[0]!.r.value!.round())} HT.` : ""}`,
+      chiffres: [],
+      certitude: connus.length ? "partielle" : "absente",
+      sources: ["Stocks › inventaires validés, réceptions et pertes"],
+      ...(montres.length
+        ? {
+            tableau: {
+              colonnes: ["Produit", "Reste", "Stock voulu", "Valeur HT"],
+              nombres: [1, 2, 3],
+              lignes: montres
+                .slice(0, LIGNES_MAX)
+                .map(({ s, r }) => [
+                  avecSite(d, s.name, r.item.name),
+                  quantiteFr(r.levelQuantity!, r.item.unit),
+                  r.targetStock ? nb(r.targetStock) : "—",
+                  r.value ? formatEUR(r.value.round()) : "—",
+                ]),
+              ...reste(montres.length, "produits"),
+            },
+          }
+        : {}),
+      aSavoir: [
+        ...(connus.length ? ["Quantités estimées depuis le dernier inventaire : un comptage reste plus sûr."] : []),
+        ...nonLus(d),
+      ],
+      liens: [lienSite(d, "/stocks", "Voir le stock")],
+    });
+  }
   const ruptures = bas.filter(({ r }) => r.status === "rupture").length;
   const valeurs = connus.filter(({ r }) => r.value);
   const total = valeurs.length ? Money.sum(valeurs.map(({ r }) => r.value!)).round() : null;
@@ -802,6 +846,16 @@ function bord(
   return `${noms.join(", ").replace(/, ([^,]+)$/, " et $1")} ${tot ? (noms.length > 1 ? "commencent" : "commence") : noms.length > 1 ? "finissent" : "finit"} ${tot ? "en premier" : "en dernier"}, à ${visee.slice(-5)}. `;
 }
 
+/** « Qui commence à 11 h ? », « qui finit à minuit et demi ? » : le début ou la fin demandés, et l'heure écrite. */
+function heureDemandee(texte: string): { debut: boolean; heure: string } | null {
+  const m =
+    /(?<= |^)(?:(commence|arrive|debute|embauche|prend)|(?:finit|finissent|termine|part|sort|debauche))\w* (?:\w+ ){0,2}a (\d{1,2}) ?h(?:eures?)?(?: ?(\d{2}))?(?= |$)/.exec(
+      texte,
+    );
+  if (!m || Number(m[2]) > 24) return null;
+  return { debut: !!m[1], heure: `${String(Number(m[2]) % 24).padStart(2, "0")}:${m[3] ?? "00"}` };
+}
+
 export const equipeJour: Reponseur = async (d) => {
   const p = periodeDe(d, "equipe_jour");
   const n = nbJours(p.entiere);
@@ -831,7 +885,21 @@ export const equipeJour: Reponseur = async (d) => {
       /^(?:et )?qui (?:ferme|fait la fermeture)(?= |$)|(?<= |^)(?:finit|finissent|termine\w*|ferme|part|sort|debauche)\w* (?:\w+ ){0,2}(?:tard|derniere?)(?= |$)/.test(
         d.texte,
       );
-  const extreme = tot || tard ? bord(pourvus, tot) : "";
+  const precise = heureDemandee(d.texte);
+  const aCetteHeure = precise
+    ? [
+        ...new Set(
+          pourvus
+            .filter((r) => (precise.debut ? r.s.startTime : r.s.endTime).slice(0, 5) === precise.heure)
+            .map((r) => r.firstName ?? ""),
+        ),
+      ].filter(Boolean)
+    : [];
+  const extreme = precise
+    ? `${aCetteHeure.length ? aCetteHeure.join(", ").replace(/, ([^,]+)$/, " et $1") : "Personne ne"} ${aCetteHeure.length > 1 ? (precise.debut ? "commencent" : "finissent") : precise.debut ? "commence" : "finit"} à ${precise.heure}. `
+    : tot || tard
+      ? bord(pourvus, tot)
+      : "";
   const personnes = new Set(pourvus.map((r) => r.s.employeeId)).size;
   const vides = rows.length - pourvus.length;
   const lue: PeriodeLue = {

@@ -354,7 +354,8 @@ export function calculDemande(
       (FAMILLE_SEULE.test(texte) && (VENTES.test(texte) || (!/nourriture/.test(texte) && !!periode))))
   )
     return { genre: "familles", parClient: false, alcool };
-  if (SEMAINES.test(texte)) {
+  // « Quelle sera ma plus mauvaise semaine ? » : l'avenir, que ce compte des semaines passées ne donne pas.
+  if (SEMAINES.test(texte) && !/(?<= |^)(?:sera|seront|a venir)(?= |$)/.test(texte)) {
     // « Combien de beurre je consomme par semaine » ne parle pas des ventes.
     if (!autre && !/(?<= |^)(?:consomm\w*|utilis\w*|kilos?|litres?)(?= |$)/.test(texte))
       return { genre: "semaines", mesure: "ca" };

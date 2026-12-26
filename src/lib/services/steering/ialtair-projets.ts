@@ -198,9 +198,13 @@ export async function finDePeriode(d: Demande): Promise<Bloc | null> {
   const e = comparable ? evolution(estime, avant.ca, contreDit ?? "un an avant") : null;
   // « Décembre sera meilleur que novembre ? » : oui ou non d'abord, et de combien.
   const plus = d.contre && e ? total.sub(Money.of(avant.ca.value!)).round() : null;
-  const enTete =
-    !plus || plus.isZero()
-      ? ""
+  // Un écart plus petit que la moitié de la fourchette ne dit ni plus ni moins.
+  const doute = f.totalLow && f.totalHigh ? Money.of(f.totalHigh).sub(Money.of(f.totalLow)).div(2) : null;
+  const serre = !!plus && !!doute && plus.amount.abs().lte(doute.amount);
+  const enTete = !plus
+    ? ""
+    : serre
+      ? `À peu près autant ${contreDit ? `que ${contreDit}` : "qu'un an avant"} : l'écart prévu, ${formatEUR(plus)} HT, est plus petit que l'incertitude. `
       : `${plus.isNegative() ? "Sans doute moins" : "Sans doute plus"} ${contreDit ? `que ${contreDit}` : "qu'un an avant"} : ${formatEUR(plus.isNegative() ? plus.negate() : plus)} HT de ${plus.isNegative() ? "moins" : "plus"}. `;
   return blocChiffres("prevision_ca", d, entiere, {
     texte: `${enTete}Environ ${formatEUR(total)} HT à la fin de la période : ${formatEUR(realise)} déjà faits et ${formatEUR(prevu)} prévus d'ici au ${frDate(to)}.`,

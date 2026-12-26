@@ -427,6 +427,19 @@ export const LIMITES: readonly {
       "Je ne mesure pas ce que la cuisine consomme. Je sais donner ce que vous achetez : demandez par exemple « Combien j'ai acheté de beurre ce mois-ci ? ».",
   },
   {
+    mots: /(?<= |^)(?:produits?|bacs?|boites?|bouteilles?|etiquettes?|dlc secondaires?)(?: (?:que )?(?:j ai|on a|nous avons|sont|ete|deja))* (?:ouverte?s?|entamee?s?|imprimee?s?)(?= |$)/,
+    titre: "Produits ouverts",
+    texte:
+      "Je ne liste pas ici les produits ouverts. La page Étiquettes montre ceux qui ont une étiquette, avec leur date d'ouverture et leur date limite.",
+    lien: { href: "/haccp/etiquettes", label: "Ouvrir les étiquettes" },
+  },
+  {
+    mots: /^(?:quelle |quand )?(?:sera |seront )(?:ma |mes |la |les |ma prochaine )?(?:plus (?:mauvaise|faible|calme|grosse|forte|creuse)|meilleure|pire)s? (?:semaines?|journees?)(?= |$)|(?<= |^)semaines? (?:la |les )?plus (?:faibles?|calmes?|fortes?|creuses?) a venir(?= |$)/,
+    titre: "La semaine la plus calme à venir",
+    texte:
+      "Je ne classe pas les semaines à venir. Je prévois les ventes d'une période : demandez « Prévision du CA la semaine prochaine » ou « Prévision du CA en janvier ».",
+  },
+  {
     mots: /(?<= |^)(?:age moyen|moyenne d age)(?= |$)/,
     titre: "Âge de l'équipe",
     texte: "Je n'utilise pas l'âge des personnes ici : c'est une donnée personnelle, elle reste dans leur fiche.",
