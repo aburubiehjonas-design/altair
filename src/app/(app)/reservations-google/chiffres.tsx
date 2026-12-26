@@ -38,7 +38,7 @@ export function Chiffres({
             <p className="num mt-2 text-h2 font-bold leading-none text-fg">
               {clients.email} · {clients.whatsapp}
             </p>
-            <p className="text-xs text-muted">e-mail · WhatsApp</p>
+            <p className="text-xs text-muted">e-mail · WhatsApp, parmi ceux qui ont réservé</p>
           </>
         ) : (
           <p className="mt-2 text-sm text-muted">Donnée manquante</p>

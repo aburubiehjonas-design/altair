@@ -529,6 +529,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Donnez un nom à l'envoi, choisissez à qui écrire, puis tapez l'objet de l'e-mail : c'est la ligne que vos clients voient d'abord.",
       "Écrivez votre message. Tapez {prénom} et {restaurant}, avec les accolades : ALTAIR met le bon nom pour chaque client.",
+      "Touchez « Ajouter le lien pour réserver » si vous prenez des réservations en ligne.",
       "Touchez « Enregistrer et relire ».",
       "Touchez « M'envoyer un test » et lisez-le sur votre téléphone avant l'envoi aux clients.",
     ],

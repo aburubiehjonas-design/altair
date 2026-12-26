@@ -152,6 +152,28 @@ export async function marketingMonthlyReport(
     googlePosts = g?.n ?? 0;
   }
 
+  let newsletter: MonthlyReport["newsletter"] = null;
+  if (social) {
+    const MC = schema.marketingCampaigns,
+      CR = schema.campaignRecipients;
+    const sent = and(
+      eq(MC.organizationId, ctx.organizationId),
+      eq(MC.establishmentId, est.id),
+      eq(MC.status, "envoyee"),
+      publishedIn(MC.sentAt),
+    );
+    const [c] = await dbx
+      .select({ n: sql<number>`count(*)::int`, to: sql<number>`coalesce(sum(${MC.recipientsCount}), 0)::int` })
+      .from(MC)
+      .where(sent);
+    const [u] = await dbx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(CR)
+      .innerJoin(MC, eq(MC.id, CR.campaignId))
+      .where(and(sent, isNotNull(CR.unsubscribedAt)));
+    newsletter = { campaigns: c?.n ?? 0, recipients: c?.to ?? 0, unsubscribed: u?.n ?? 0 };
+  }
+
   let socialPart: MonthlyReport["social"] = null;
   if (social) {
     const inMonth = sql`(coalesce(${SP.publishedAt}, ${SP.scheduledAt}) AT TIME ZONE 'Europe/Paris')::date`;
@@ -224,6 +246,7 @@ export async function marketingMonthlyReport(
     ficheTooOld: googleOk && !perf && !!cfg.insights?.months[0] && month < cfg.insights.months[0].month,
     googlePosts,
     social: socialPart,
+    newsletter,
     customers,
   };
 }

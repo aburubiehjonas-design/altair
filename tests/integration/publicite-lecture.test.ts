@@ -155,13 +155,22 @@ describe("publicité en lecture", () => {
     expect((await adsOverview(A.ctx, est, TODAY, undefined, NOW)).meta.level).toBe("depasse");
     const t = await marketingToday(A.ctx, est, TODAY, NOW);
     expect(t.alerts.map((a) => a.text)).toContain("Publicité Meta : budget du mois dépassé.");
+    // Dépensé exactement le budget : atteint, pas dépassé.
+    await setAdBudget(A.ctx, est, "meta", "760");
+    expect((await adsOverview(A.ctx, est, TODAY, undefined, NOW)).meta).toMatchObject({
+      level: "depasse",
+      reached: true,
+    });
+    expect((await marketingToday(A.ctx, est, TODAY, NOW)).alerts.map((a) => a.text)).toContain(
+      "Publicité Meta : budget du mois atteint.",
+    );
     await setAdBudget(A.ctx, est, "meta", "");
     expect(await db.select().from(schema.adBudgets)).toHaveLength(0);
     const audit = await db
       .select()
       .from(schema.auditLog)
       .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "ads.budget")));
-    expect(audit.length).toBe(4);
+    expect(audit.length).toBe(5);
   });
 
   it("budget prévu : une notification à 80 %, une au dépassement, réglée si le budget est relevé (C16-116)", async () => {
@@ -194,14 +203,14 @@ describe("publicité en lecture", () => {
     const [n, ...others] = await bell();
     expect(others).toHaveLength(0);
     expect(n).toMatchObject({
-      title: "Publicité Meta : 80 % du budget dépensés",
+      title: "Publicité Meta : au moins 80 % du budget dépensés",
       href: `/marketing-aujourdhui/publicite?e=${est}`,
       organizationId: A.org.id,
     });
     await setAdBudget(A.ctx, est, "meta", "700");
     await read();
     await read();
-    expect((await bell()).map((x) => x.title)).toEqual(["Publicité Meta : budget du mois dépassé"]);
+    expect((await bell()).map((x) => x.title)).toEqual(["Publicité Meta : budget du mois atteint ou dépassé"]);
     await setAdBudget(A.ctx, est, "meta", "2000");
     await read();
     expect(await bell()).toHaveLength(0);

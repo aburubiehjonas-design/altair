@@ -59,6 +59,47 @@ describe("rapport marketing du mois", () => {
     await expect(marketingMonthlyReport(A.ctx, est, "2026-13")).rejects.toThrow("Mois invalide");
   });
 
+  it("campagnes e-mail envoyées dans le mois, à l'heure de Paris, avec leurs désabonnements", async () => {
+    const own = { organizationId: A.ctx.organizationId, establishmentId: est, createdBy: A.userId };
+    const text = { segment: "accord", subject: "Jazz", body: "Soirée jazz jeudi" };
+    const [nov] = await db
+      .insert(schema.marketingCampaigns)
+      .values([
+        {
+          ...own,
+          ...text,
+          title: "Nov",
+          status: "envoyee",
+          sentAt: new Date("2026-11-30T22:30:00Z"),
+          recipientsCount: 2,
+        },
+        {
+          ...own,
+          ...text,
+          title: "Déc",
+          status: "envoyee",
+          sentAt: new Date("2026-11-30T23:30:00Z"),
+          recipientsCount: 9,
+        },
+        { ...own, ...text, title: "Brouillon" },
+      ])
+      .returning();
+    await db.insert(schema.campaignRecipients).values(
+      [new Date(), null].map((unsubscribedAt, i) => ({
+        organizationId: A.ctx.organizationId,
+        campaignId: nov!.id,
+        email: `c${i}@exemple.fr`,
+        unsubscribeTokenHash: `h${i}`,
+        unsubscribedAt,
+      })),
+    );
+    expect((await marketingMonthlyReport(A.ctx, est, "2026-11")).newsletter).toEqual({
+      campaigns: 1,
+      recipients: 2,
+      unsubscribed: 1,
+    });
+  });
+
   it("actualités Google et Xiaohongshu parues dans le mois, à l'heure de Paris (C04-257)", async () => {
     const own = { organizationId: A.ctx.organizationId, establishmentId: est };
     // 30/11 à 23 h 30 à Paris : novembre ; 1er décembre à 0 h 30 à Paris : plus novembre.

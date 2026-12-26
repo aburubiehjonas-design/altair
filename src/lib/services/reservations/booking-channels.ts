@@ -7,7 +7,7 @@
 import { and, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   BOOKING_PLACEMENTS,
   PARTNER_TARGETS,
@@ -20,13 +20,14 @@ import {
   type BookingPlacement,
   type BookingTarget,
   type ChannelChoice,
+  type LinkPlacement,
   type PartnerTarget,
 } from "@/lib/reservations/channels";
 import { addDays } from "@/lib/reservations/rules";
 import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { isPublicBookingOpen } from "@/lib/services/reservations/online-booking";
+import { isPublicBookingOpen, openBookingToken } from "@/lib/services/reservations/online-booking";
 import { DomainError } from "@/lib/errors";
 import { logged } from "@/lib/fallback";
 
@@ -45,6 +46,48 @@ export function choiceOf(row: typeof BC.$inferSelect | undefined, altairOpen: bo
     urls: { thefork: row?.theforkUrl ?? null, opentable: row?.opentableUrl ?? null, zenchef: row?.zenchefUrl ?? null },
     altairOpen,
   };
+}
+
+/**
+ * Lien « Réserver » suivi d'un emplacement, ou null s'il ne mène nulle part : ni page ALTAIR qui prend vraiment des
+ * réservations, ni plateforme choisie (C21-131). Ne vérifie aucun droit : appelé par des services qui l'ont déjà fait.
+ */
+export async function trackedBookingLink(
+  organizationId: string,
+  establishmentId: string,
+  placement: LinkPlacement,
+  origin: string | null,
+  dbx: DB = defaultDb,
+): Promise<string | null> {
+  const RS = schema.reservationSettings;
+  const [b] = await dbx
+    .select({ token: RS.onlineToken, ch: BC })
+    .from(RS)
+    .leftJoin(BC, eq(BC.establishmentId, RS.establishmentId))
+    .where(and(eq(RS.organizationId, organizationId), eq(RS.establishmentId, establishmentId)));
+  if (!b?.token || !origin) return null;
+  const open = !!(await openBookingToken(organizationId, establishmentId, dbx));
+  return resolveTarget(choiceOf(b.ch ?? undefined, open), placement)
+    ? `${origin.replace(/\/+$/, "")}/reserver/${b.token}/bouton/${placement}`
+    : null;
+}
+
+/** Lien « Réserver » à mettre dans les e-mails aux clients, par établissement (ceux qui n'en ont pas sont absents). */
+export async function newsletterBookingLinks(
+  ctx: AccessContext,
+  establishmentIds: readonly string[],
+  origin: string,
+  dbx: DB = defaultDb,
+): Promise<Record<string, string>> {
+  assertPermission(ctx, "marketing.view");
+  if (!hasPermission(ctx, "reservations.view")) return {};
+  const out: Record<string, string> = {};
+  for (const id of establishmentIds) {
+    await requireEstablishment(ctx, id, dbx);
+    const url = await trackedBookingLink(ctx.organizationId, id, "newsletter", origin, dbx);
+    if (url) out[id] = url;
+  }
+  return out;
 }
 
 /** Réglages, destination actuelle de chaque bouton et statistiques des 30 derniers jours. */

@@ -4,7 +4,7 @@
  * chez Meta est une « Donnée manquante ».
  */
 import type { Figure } from "@/lib/finance/data-status";
-import { shortAuthor, type EventContent, type ReviewContent, type StudioFormat } from "@/lib/studio/rules";
+import { type StudioFormat } from "@/lib/studio/rules";
 
 export const SOCIAL_NETWORKS = [
   { code: "instagram", label: "Instagram" },
@@ -223,34 +223,6 @@ export function captionProblems(caption: string, networks: readonly string[], ki
   if (networks.includes("instagram") && countMentions(c) > MAX_MENTIONS)
     p.push(`Instagram accepte ${MAX_MENTIONS} comptes cités (@) au plus.`);
   return p;
-}
-
-/* ──────────────── Contenus générés automatiquement ──────────────── */
-
-/** Visuel « Événement » annonçant une fermeture exceptionnelle (jour entier), à partir du calendrier des réservations. */
-export function closureEventContent(day: string, note: string | null, today: string): EventContent {
-  return {
-    title: "Fermeture exceptionnelle",
-    when: frLongDay(day, today).replace(/^./, (c) => c.toUpperCase()),
-    description:
-      (note ?? "").trim().slice(0, 300) || "Nous serons fermés ce jour-là. Merci de votre compréhension, à très vite !",
-    cta: "Réservez pour un autre jour",
-  };
-}
-
-/** Visuel « Avis » : seulement le prénom et l'initiale du client, texte repris tel quel. */
-export function reviewVisualContent(r: {
-  rating: number;
-  author: string | null;
-  text: string;
-  sourceLabel: string;
-}): ReviewContent {
-  return {
-    text: r.text.trim().slice(0, 600),
-    author: shortAuthor(r.author),
-    rating: r.rating,
-    source: r.sourceLabel.slice(0, 40),
-  };
 }
 
 /* ──────────────── Statistiques ──────────────── */

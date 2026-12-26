@@ -3,7 +3,6 @@ import {
   MAX_CAPTION,
   captionProblems,
   cleanStats,
-  closureEventContent,
   countHashtags,
   nextSlot,
   parisDay,
@@ -11,7 +10,6 @@ import {
   parisTime,
   parseHashtags,
   pngSize,
-  reviewVisualContent,
   statFigures,
   withHashtags,
 } from "@/lib/social/rules";
@@ -79,23 +77,6 @@ describe("légendes", () => {
     expect(captionProblems(`${cited(20)} contact@resto.fr`, ["instagram"])).toEqual([]);
     expect(captionProblems(cited(21), ["instagram"])[0]).toMatch(/20 comptes cités/);
     expect(captionProblems(cited(21), ["facebook"])).toEqual([]);
-  });
-});
-
-describe("contenus automatiques", () => {
-  it("fermeture exceptionnelle : date en toutes lettres, motif ou phrase par défaut", () => {
-    expect(closureEventContent("2026-12-24", "Réveillon en famille", "2026-12-01")).toMatchObject({
-      title: "Fermeture exceptionnelle",
-      when: "Jeudi 24 décembre",
-      description: "Réveillon en famille",
-    });
-    expect(closureEventContent("2027-01-02", null, "2026-12-30").when).toBe("Samedi 2 janvier 2027");
-    expect(closureEventContent("2027-01-02", "  ", "2026-12-30").description).toMatch(/fermés/);
-  });
-  it("avis : prénom et initiale seulement", () => {
-    expect(
-      reviewVisualContent({ rating: 5, author: "Marie Dupont", text: " Super ! ", sourceLabel: "Google" }),
-    ).toEqual({ text: "Super !", author: "Marie D.", rating: 5, source: "Google" });
   });
 });
 
