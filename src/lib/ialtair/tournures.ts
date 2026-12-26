@@ -5,7 +5,36 @@
 const APPAREIL = "(?:frigo|refrigerateur|congelateur|congelo|chambre froide)";
 const POSTE = "(?:loyer|electricite|gaz|energie|eau|assurance|telephone|entretien)";
 
+const MOIS_DIT =
+  "(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: 20\\d\\d)?";
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // « Combien d'avis cinq étoiles ? » : la note se lit en chiffre.
+  [
+    /^(?!(?:j ai|on a|nous avons) (?:recu|eu) )(.*(?<= |^))(une?|deux|trois|quatre|cinq) (etoiles?(?: .*)?)$/,
+    (m) => `${m[1]}${{ un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5 }[m[2]!]} ${m[3]}`,
+  ],
+  // « Combien de clients sont venus pour la première fois ? » : les nouveaux clients, et non tous les couverts.
+  [
+    /^(?:combien|quels?) (?:de |d )?(?:clients?|gens|personnes?|tables?)(?: qui)? (?:sont |etaient |est )?(?:venue?s?|viennent|passee?s?) (?:pour )?(?:la )?(?:premiere|1ere) fois(?: .+)?$/,
+    "mes nouveaux clients",
+  ],
+  // « Mon chiffre idéal pour être tranquille » : ce qu'il faut vendre pour couvrir les charges.
+  [
+    /^(?:(?:c est quoi|quel est|quel serait) )?(?:le |mon )?(?:chiffre|ca) (?:ideal|minimum|qu il (?:me |nous )?faut)(?: pour .+)?$/,
+    "seuil de rentabilite",
+  ],
+  // « Le total des pertes de novembre » : ce qui a été jeté, et non le résultat.
+  [
+    /^(?:quel est )?(?:le |mon )?(?:total|montant|cout) (?:de |des )(?:mes |nos )?pertes( .+)?$/,
+    (m) => `combien de pertes notees${m[1] ? ` en${m[1].replace(/^ (?:de |d |en )/, " ")}` : " ce mois ci"}`,
+  ],
+  // « Novembre par rapport à septembre » : deux mois seuls, donc le CA.
+  [new RegExp(`^${MOIS_DIT} (?:par rapport a|compare a|contre|face a|vs|versus) ${MOIS_DIT}$`), (m) => `ca de ${m[0]}`],
+  // « On a fait mieux que l'an dernier à Noël ? » : la fête de cette année face à la même, un an plus tôt.
+  [
+    /^(?:est ce qu )?(?:on|j|nous) (?:a|ai|avons) (?:fait|vendu) (?:mieux|plus|moins|autant) (?:que|qu) l (?:an|annee) (?:derniere?|passee?) (?:a |au |pour |le jour de |la )?(noel|nouvel an|la saint valentin|saint valentin|fete des (?:meres|peres)|halloween|14 juillet|paques)$/,
+    (m) => `ca de ${m[1]} par rapport a l an dernier`,
+  ],
   // « Quelle est ma meilleure heure ? »
   [
     /^(?:(?:quelle? (?:est|sont)|c est quoi) )?(?:ma |mes |la |les )?(?:meilleures?|plus (?:grosses?|fortes?)|pires?) heures?(?: de (?:vente|la journee|service))?( (?:en|de|du|cette|ce|hier|la|le) .+)?$/,

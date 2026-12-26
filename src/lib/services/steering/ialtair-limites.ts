@@ -496,7 +496,7 @@ export const LIMITES: readonly {
     lien: { href: "/ventes/caisse", label: "Voir les clôtures" },
   },
   {
-    mots: /(?<= |^)factures? (?:\w+ ){0,3}(?:pas (?:encore )?|non |a )(?:valide\w*|valider|verifie\w*|verifier)(?= |$)/,
+    mots: /(?<= |^)factures? (?:\w+ ){0,3}(?:pas (?:encore )?|non |a )(?:valide\w*|valider|verifie\w*|verifier)(?= |$)|(?<= |^)factures? (?:\w+ ){0,3}(?:en )?attente (?:de |d )(?:validation|verification)(?= |$)/,
     titre: "Factures à valider",
     texte:
       "Une facture d'achat enregistrée compte tout de suite dans vos chiffres : je ne sais pas lesquelles vous avez relues.",

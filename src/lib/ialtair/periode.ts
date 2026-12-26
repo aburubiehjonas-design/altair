@@ -274,6 +274,16 @@ function unAnAvant(p: Period): Period {
 }
 
 /** Les deux périodes de comparaison d'une période : la précédente de même durée, et la même un an plus tôt. */
+const decaleMois = (premier: string, n: number): string => {
+  const rang = Number(premier.slice(0, 4)) * 12 + Number(premier.slice(5, 7)) - 1 + n;
+  return `${Math.floor(rang / 12)}-${String((rang % 12) + 1).padStart(2, "0")}-01`;
+};
+/** Nombre de mois civils d'une plage qui va du 1er d'un mois à la fin d'un autre ; 0 sinon. */
+function moisEntiers(p: Period): number {
+  if (!p.from.endsWith("-01") || monthOf(p.to).to !== p.to) return 0;
+  const rang = (d: string) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7));
+  return rang(p.to) - rang(p.from) + 1;
+}
 export function comparaisons(p: PeriodeLue): { avant: Period; avantDit: string; an: Period; anDit: string } {
   const decale = (n: number): Period => ({ from: addDaysIso(p.period.from, n), to: addDaysIso(p.period.to, n) });
   if (p.nature === "jour")
@@ -311,6 +321,19 @@ export function comparaisons(p: PeriodeLue): { avant: Period; avantDit: string; 
       an: decale(-364),
       anDit: "Mêmes jours, un an avant",
     };
+  // « Le troisième trimestre » : le deuxième, et non 92 jours comptés en arrière.
+  const mois = moisEntiers(p.entiere);
+  if (mois > 1) {
+    const from = decaleMois(p.entiere.from, -mois),
+      fin = addDaysIso(p.entiere.from, -1),
+      to = p.enCours || p.arret ? addDaysIso(from, nbJours(p.period) - 1) : fin;
+    return {
+      avant: { from, to: to < fin ? to : fin },
+      avantDit: mois === 3 ? "Trimestre d'avant" : "Période d'avant",
+      an: unAnAvant(p.period),
+      anDit: "Un an avant",
+    };
+  }
   return {
     avant: previousPeriod(p.period),
     avantDit: "Période d'avant",

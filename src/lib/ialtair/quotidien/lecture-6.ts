@@ -105,7 +105,7 @@ export function lecture6(texte: string): string | null {
   // « Il manque quelqu'un ce week-end ? » : le planning suffit-il ?
   const manque =
     /^(?:est ce qu )?(?:il |nous )?(?:me )?manque(?: t il)? (?:quelqu un|du monde|des gens)((?: .+)?)$/.exec(texte);
-  if (manque) return `est ce que j ai assez de monde au planning${manque[1]}`;
+  if (manque) return `est ce qu il manque du monde au planning${manque[1] || " aujourd hui"}`;
 
   // « Le café me revient à combien ? »
   const revient =
@@ -145,6 +145,7 @@ export function lecture6(texte: string): string | null {
     return "livraisons en retard";
   // « Quelqu'un a annulé pour ce soir ? » : les tables annulées, et non le planning.
   if (
+    !/(?<= |^)derniere? (?:moment|minute)(?= |$)/.test(texte) &&
     /^(?:est ce qu )?(?:quelqu un a|il y a (?:des gens )?qui (?:a|ont)|des (?:clients|gens) ont|on a|une table a) (?:\w+ )?annulee?(?= |$)/.test(
       texte,
     )

@@ -1,7 +1,14 @@
 /** Ce sur quoi porte la réponse : les sujets, la période, la comparaison et les établissements. */
 
 import { INTENTION, type IntentionId } from "@/lib/ialtair/intentions";
-import { lirePeriode, seulementPeriode, completerDates } from "@/lib/ialtair/periode";
+import {
+  type PeriodeLue,
+  comparaisons,
+  lirePeriode,
+  seulementPeriode,
+  completerDates,
+  nomJour,
+} from "@/lib/ialtair/periode";
 import {
   heuresDUnePersonne,
   paiementDemande,
@@ -9,6 +16,7 @@ import {
   serviceDemande,
   quantiteVendue,
 } from "@/lib/ialtair/precision";
+import { MOIS } from "@/lib/ialtair/periode-commun";
 import { demandeUnCompte } from "@/lib/ialtair/gestes";
 import { FILET_URGENCE } from "@/lib/ialtair/urgences";
 import { phraseLue } from "@/lib/ialtair/noms";
@@ -44,6 +52,39 @@ export interface Portee {
   sites: Etablissement[];
 }
 
+const D_AVANT =
+  /^(?:(?:le|la|l|au|a|du|de|celui|celle|ceux|celles) )*(?:(mois|semaine|trimestre|annee|an|periode) (?:d avant|precedente?)|(veille)|(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) (?:d avant|precedent))$/;
+const UN_AN_AVANT =
+  /^(?:(?:le|la|au|a) )*meme (?:mois|semaine|jour|periode|trimestre|date) (?:(?:il y a )?(?:un|1) an(?: (?:avant|plus tot|auparavant|en arriere))?|(?:de )?l (?:an|annee) (?:d avant|precedente?|derniere?|passee?))$/;
+const FETE_A_DATE_FIXE =
+  /(?<= |^)(?:noel|nouvel an|jour de l an|saint (?:valentin|sylvestre)|halloween|14 juillet|fete nationale|toussaint)(?= |$)/;
+const NATURE_DITE: Readonly<Record<string, PeriodeLue["nature"]>> = {
+  mois: "mois",
+  semaine: "semaine",
+  annee: "annee",
+  an: "annee",
+  veille: "jour",
+};
+/** « Octobre par rapport au mois d'avant » : septembre, et non le mois avant aujourd'hui. Écrite en toutes lettres. */
+function periodeDAvant(p: PeriodeLue, contre: string): string | null {
+  const m = D_AVANT.exec(contre);
+  const dit = m?.[1] ?? m?.[2];
+  const date = (iso: string) => iso.split("-").reverse().join("/");
+  // « Samedi dernier par rapport au samedi d'avant » : sept jours plus tôt.
+  if (m?.[3])
+    return p.nature === "jour" && nomJour(p.period.from) === m[3] ? date(addDaysIso(p.period.from, -7)) : null;
+  // « Lundi 14 par rapport à la semaine d'avant » : le lundi d'avant, et non un jour face à sept.
+  if (p.nature === "jour" && (dit === "semaine" || dit === "mois"))
+    return date(addDaysIso(p.period.from, dit === "semaine" ? -7 : -28));
+  if (!dit || p.nature !== (NATURE_DITE[dit] ?? p.nature)) return null;
+  if (dit === "veille") return date(addDaysIso(p.period.from, -1));
+  const { avant } = comparaisons(p);
+  if (p.nature === "jour") return date(avant.from);
+  if (p.nature === "mois") return `${MOIS[Number(avant.from.slice(5, 7)) - 1]} ${avant.from.slice(0, 4)}`;
+  if (p.nature === "annee") return avant.from.slice(0, 4);
+  return `du ${date(avant.from)} au ${date(avant.to)}`;
+}
+
 /** La période demandée et celle à laquelle on la compare. */
 export function separerPeriodes(e: Echange): Pick<Portee, "principal" | "contre"> {
   const { today, l, compte } = e;
@@ -58,6 +99,22 @@ export function separerPeriodes(e: Echange): Pick<Portee, "principal" | "contre"
     [paiementDemande, canalDemande, serviceDemande].some((f) => f(comparee.contre!) !== null);
   let principal = deuxChoses ? completerDates(l.texte) : comparee.principal;
   let contre = deuxChoses ? null : comparee.contre;
+  // « Au même mois, un an avant » : l'année d'avant, et non le mois d'avant.
+  if (contre && UN_AN_AVANT.test(contre)) contre = "l an dernier";
+  // « Noël, par rapport à l'an dernier » : le 25 décembre face au 25 décembre, et non au même jour de la semaine.
+  if (
+    contre &&
+    FETE_A_DATE_FIXE.test(principal) &&
+    /^(?:(?:a|au) )?l (?:an|annee) (?:derniere?|passee?)$/.test(contre)
+  ) {
+    const fete = lirePeriode(principal, today);
+    if (fete?.nature === "jour" && fete.period.from < today)
+      contre = `${fete.period.from.slice(8)}/${fete.period.from.slice(5, 7)}/${Number(fete.period.from.slice(0, 4)) - 1}`;
+  }
+  // « Le CA d'octobre », puis « par rapport au mois d'avant ? » : le mois avant octobre.
+  const gardee = !l.intentions.length || l.suite ? (e.avant?.periode ?? null) : null;
+  const passee = contre ? (lirePeriode(principal, today) ?? (gardee ? lirePeriode(gardee, today) : null)) : null;
+  if (contre && passee && !passee.enCours) contre = periodeDAvant(passee, contre) ?? contre;
   // Un jeudi, « hier, plus que mercredi dernier ? » : le mercredi d'avant, et non hier comparé à lui-même.
   if (contre) {
     const a = lirePeriode(principal, today),
