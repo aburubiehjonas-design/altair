@@ -133,9 +133,9 @@ function isoDate(s: string): string | null {
   return `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }
 
-/** Découpe une ligne de texte en produit (ou null si ce n'est pas une ligne de produit). */
-export function parseProductLine(raw: string): TextNoteLine | null {
-  return readProductLine(raw)?.line ?? null;
+/** Découpe une ligne de texte en produit (ou null si ce n'est pas une ligne de produit). `left` : essais restants du document. */
+export function parseProductLine(raw: string, left?: { tries: number }): TextNoteLine | null {
+  return readProductLine(raw, NO_COLUMNS, left)?.line ?? null;
 }
 
 /** Ce que l'en-tête du tableau dit des colonnes. */
@@ -282,7 +282,8 @@ function readProductLine(
     qi = -1,
     deduced = false;
   // Au moins le prix ou le montant porte ses centimes : « Lait 1L   24   24 » (commandé, livré) n'est pas 1 L à 24 € (C03-152).
-  const priced = (j: number, k: number) => /€/.test(rest) || isMoney(nums[j]!.raw) || isMoney(nums[k]!.raw);
+  const euro = rest.includes("€");
+  const priced = (j: number, k: number) => euro || isMoney(nums[j]!.raw) || isMoney(nums[k]!.raw);
   // Triplet cohérent q × p = m (le plus à droite d'abord : les montants sont en fin de ligne).
   outer: for (let k = nums.length - 1; k >= 2; k--)
     for (let j = k - 1; j >= 1; j--)
@@ -296,7 +297,11 @@ function readProductLine(
         const rebate = near(gross, nums[k]!.v)
           ? null
           : rebates.find(
-              (x) => x.start > nums[j]!.start && x.start < nums[k]!.start && near(gross.times(x.keep), nums[k]!.v),
+              (x) =>
+                x.start > nums[j]!.start &&
+                x.start < nums[k]!.start &&
+                --left.tries >= 0 &&
+                near(gross.times(x.keep), nums[k]!.v),
             );
         if (rebate === undefined) continue;
         qi = i;
