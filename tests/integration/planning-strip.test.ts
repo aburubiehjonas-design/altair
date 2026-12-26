@@ -5,7 +5,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift } from "@/lib/services/team/planning";
 import { setWeekBudget, validateShift } from "@/lib/services/team/planning-validation";
-import { savePayrollParameters } from "@/lib/services/team/payroll-cost";
+import { laborAlertThresholds, savePayrollParameters } from "@/lib/services/team/payroll-cost";
 import {
   planningCostStrip,
   planningMonthTotals,
@@ -14,6 +14,7 @@ import {
   saveDayBudgets,
   savePlanningObjectives,
 } from "@/lib/services/team/planning-strip";
+import type { CaseObjectif } from "@/lib/finance/planning-objectives";
 import { importSalesFile } from "@/lib/services/finance/sales";
 import { saveBudget } from "@/lib/services/finance/budget";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -312,5 +313,54 @@ describe("bandeau du planning (FIN-PAYROLL-009 à 011)", () => {
     const typed = await planningCostStrip(A.ctx, other, "2026-12-07");
     expect(typed.days.map((d) => d.budget!.value)).toEqual(["2000.00", "0.00", ...Array(5).fill("1000.00")]);
     expect(typed.week.budget!.value).toBe("7000.00");
+  });
+
+  it("C02-202 : un objectif retiré ne vaut plus à partir de cette semaine, les semaines d'avant le gardent", async () => {
+    const retirer = (from: string, ...k: CaseObjectif[]) => savePlanningObjectives(A.ctx, est, from, {}, undefined, k);
+    const avant = (await planningObjectives(A.ctx, est, "2027-02-01")).current;
+    expect(avant).toMatchObject({
+      maxWeeklyHours: "40.00",
+      minProductivityHt: "60.00",
+      targetMonthlySalesHt: "30000.00",
+    });
+    await retirer("2027-01-04", "maxWeeklyHours", "maxCostPct", "minProductivityHt", "targetWeeklySalesHt");
+    await retirer("2027-01-04", "targetMonthlySalesHt"); // second retrait à la même date : le premier reste
+    const o = await planningObjectives(A.ctx, est, "2027-02-01");
+    expect(o.current).toEqual({
+      ...avant,
+      maxWeeklyHours: null,
+      maxCostPct: null,
+      minProductivityHt: null,
+      targetWeeklySalesHt: null,
+      targetMonthlySalesHt: null,
+    });
+    expect(o.history[0]).toMatchObject({ effectiveFrom: "2027-01-04", maxWeeklyHours: null });
+    expect([...o.history[0]!.retires].sort()).toEqual([
+      "maxCostPct",
+      "maxWeeklyHours",
+      "minProductivityHt",
+      "targetMonthlySalesHt",
+      "targetWeeklySalesHt",
+    ]);
+    // Panneau du planning : plus rien à partir de cette semaine, rien de changé la semaine d'avant.
+    const apres = await planningCostStrip(A.ctx, est, "2027-01-04");
+    expect(apres).toMatchObject({ maxWeeklyHours: null, maxCostPct: null, minProductivity: null });
+    expect(apres.maxWeeklyCost).toBe(avant.maxWeeklyCost);
+    expect(await planningCostStrip(A.ctx, est, "2026-12-28")).toMatchObject({ maxWeeklyHours: "40.00" });
+    // Seuil d'alerte retiré : l'objectif du budget du mois reprend s'il existe, sinon aucun.
+    expect((await laborAlertThresholds(A.ctx, [est], "2027-01-10")).has(est)).toBe(false);
+    expect((await laborAlertThresholds(A.ctx, [est], "2027-01-03")).get(est)?.pct).toBe("25.00");
+    // Fixé de nouveau, à la même date par la Finance ou plus tard dans le planning.
+    await savePayrollParameters(A.ctx, { establishmentId: est, effectiveFrom: "2027-01-04", laborAlertPct: "28" });
+    await savePlanningObjectives(A.ctx, est, "2027-01-11", { maxWeeklyHours: "35" }, undefined, ["maxWeeklyHours"]);
+    expect((await planningObjectives(A.ctx, est, "2027-01-10")).current).toMatchObject({
+      maxCostPct: "28.00",
+      maxWeeklyHours: null,
+      minProductivityHt: null,
+    });
+    expect((await planningObjectives(A.ctx, est, "2027-02-01")).current.maxWeeklyHours).toBe("35.00");
+    await expect(
+      savePlanningObjectives(as("viewer"), est, "2027-01-04", {}, undefined, ["maxWeeklyCost"]),
+    ).rejects.toThrow(PermissionDeniedError);
   });
 });
