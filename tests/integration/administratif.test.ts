@@ -28,7 +28,7 @@ import {
 } from "@/lib/services/administratif/administratif-share";
 import { saveActivity } from "@/lib/services/administratif/administratif-activity";
 import { ShareUnavailableError } from "@/lib/services/compliance/compliance-share";
-import { saveMailSettings } from "@/lib/services/core/mail";
+import { deliverOutbox, saveMailSettings } from "@/lib/services/core/mail";
 import { DocError, setDocumentArchived } from "@/lib/services/finance/business-docs";
 import { createReceptionControl } from "@/lib/services/haccp/haccp-livraisons";
 import { createEmployee } from "@/lib/services/team/team";
@@ -442,6 +442,18 @@ describe("dossier et accès du contrôleur", () => {
       );
     expect(m).toMatchObject({ toEmail: "controleur@exemple.test" });
     expect(m!.text).toContain(r.link);
+    // Refusé par Gmail : celui qui a donné l'accès l'apprend (C16-184).
+    await db
+      .update(schema.emailOutbox)
+      .set({ toEmail: "controleur@refus-definitif.invalid" })
+      .where(eq(schema.emailOutbox.id, m!.id));
+    await db
+      .update(schema.inspectionShares)
+      .set({ label: "controleur@refus-definitif.invalid" })
+      .where(eq(schema.inspectionShares.id, r.id));
+    await deliverOutbox(A.org.id);
+    const told = await db.select().from(schema.notifications).where(eq(schema.notifications.kind, "dossier_non_remis"));
+    expect(told).toMatchObject([{ userId: A.userId, href: expect.stringContaining(`?e=${est}`) }]);
   });
 });
 
