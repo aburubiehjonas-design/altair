@@ -185,6 +185,7 @@ export function ShiftKiosk({
   const resultTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
+  const lastJump = useRef({ letter: "", n: 0 });
   const flushing = useRef(false);
   const flowId = useRef(0);
   const offsetRef = useLatest(offset);
@@ -465,8 +466,11 @@ export function ShiftKiosk({
   const notArrived = planned.filter(missing);
   const letters = new Set([...shown, ...(tab === "all" ? others : [])].map((c) => fold(c.name).charAt(0)));
   const jump = (l: string) => {
-    const el = listRef.current?.querySelector<HTMLElement>(`[data-letter="${l}"]`);
-    el?.scrollIntoView({ behavior: "smooth", block: "start" });
+    // Une initiale peut être dans les deux listes (prévus, puis sans shift) : toucher à nouveau la lettre passe à la suivante.
+    const found = [...(listRef.current?.querySelectorAll<HTMLElement>(`[data-letter="${l}"]`) ?? [])];
+    const n = lastJump.current.letter === l ? (lastJump.current.n + 1) % Math.max(found.length, 1) : 0;
+    lastJump.current = { letter: l, n };
+    found[n]?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   const time = now ? fmtTime(now) : "--:--";
@@ -754,20 +758,20 @@ export function ShiftKiosk({
           )}
         </div>
         {/* Seulement les initiales présentes, à 44 px ; grande équipe : elles se resserrent (24 px au moins) pour rester toutes visibles. */}
-        <nav
-          aria-label="Index alphabétique"
-          className="absolute inset-y-4 right-0 hidden flex-col items-center overflow-y-auto sm:flex"
-        >
-          {LETTERS.filter((l) => letters.has(l)).map((l) => (
-            <button
-              key={l}
-              type="button"
-              onClick={() => jump(l)}
-              className="flex h-11 min-h-6 w-9 items-center justify-center text-sm font-semibold leading-none text-fg touch-manipulation"
-            >
-              {l}
-            </button>
-          ))}
+        <nav aria-label="Index alphabétique" className="absolute inset-y-4 right-0 hidden sm:block">
+          {/* Tablette debout : la page défile, l'index la suit. */}
+          <div className="sticky top-4 flex max-h-[min(100%,calc(100dvh-2rem))] flex-col items-center overflow-y-auto">
+            {LETTERS.filter((l) => letters.has(l)).map((l) => (
+              <button
+                key={l}
+                type="button"
+                onClick={() => jump(l)}
+                className="flex h-11 min-h-6 w-9 items-center justify-center text-sm font-semibold leading-none text-fg touch-manipulation"
+              >
+                {l}
+              </button>
+            ))}
+          </div>
         </nav>
       </section>
 
