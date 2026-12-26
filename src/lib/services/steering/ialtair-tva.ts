@@ -60,6 +60,13 @@ const phraseTva = (v: { net: Money; dueDate: string; period: Period }) =>
     ? `environ ${formatEUR(v.net.negate())} de TVA en votre faveur (${periodeTexte(v.period)})`
     : `environ ${formatEUR(v.net)} de TVA à payer le ${frDate(v.dueDate)} (${periodeTexte(v.period)})`;
 
+/** « La TVA à 10 % » : ce taux-là seulement (C19-275). Deux taux nommés : le tableau de tous les taux répond. */
+function tauxDemande(texte: string): string | null {
+  if (demandeTvaDue(texte)) return null;
+  const lus = [...texte.matchAll(/(?<= |^)(\d{1,2}(?:,\d{1,2})?) ?(?:%|pour ?cent)(?= |$)/g)].map((m) => m[1]!);
+  return lus.length === 1 ? lus[0]!.replace(",", ".") : null;
+}
+
 /** Un mois sans année, où la TVA se paie. */
 const TVA_DU_MOIS =
   /(?<= |^)tva (?:\w+ ){0,4}?(?:payer|verser|regler|declarer|reverser) (?:en |pour |au mois d(?:e )?)(?!.*(?:20\d\d|dernier|passe))/;
@@ -82,6 +89,20 @@ export const tva: Reponseur = async (d) => {
     metriques(d, p.period),
     demandeTvaDue(d.texte) && hasPermission(d.ctx, "bank.view") ? tvaDue(d, p) : null,
   ]);
+  const taux = tauxDemande(d.texte);
+  const auTaux = taux === null || absent(m.vatCollected) ? null : m.vatByRate.find((r) => toDecimal(r.rate).times(100).eq(taux));
+  if (taux !== null && !absent(m.vatCollected)) {
+    const dit = `${taux.replace(".", ",")} %`;
+    return blocChiffres("tva", d, p, {
+      titre: `TVA à ${dit}`,
+      texte: auTaux
+        ? `${valeur(auTaux.vat)} de TVA à ${dit}, sur ${valeur(auTaux.ht)} HT de ventes. Tous taux compris : ${valeur(m.vatCollected)}.`
+        : `Aucune vente à ${dit} n'est connue sur cette période. Tous taux compris : ${valeur(m.vatCollected)} de TVA.`,
+      chiffres: auTaux ? [{ figure: auTaux.vat }, { figure: auTaux.ht }] : [],
+      aSavoir: ["C'est la TVA des ventes seulement, avant de retirer celle de vos achats."],
+      liens: [lienPeriode(d, "/ventes", "Voir les ventes", p)],
+    });
+  }
   const aPayerTva = due?.total ? `${majuscule(phraseTva(due.total))}, estimation. ` : "";
   return blocChiffres("tva", d, p, {
     ...(due?.connus.length ? { titre: "TVA à payer, estimation" } : {}),

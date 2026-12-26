@@ -13,7 +13,7 @@ import { ConfirmForm } from "@/components/finance/confirm-form";
 import { saleAction } from "./actions";
 import { pluriel } from "@/lib/format/pluriel";
 import { ownKey } from "@/lib/web/params";
-import { SALE_STATES, saleState, toCollect } from "./state";
+import { SALE_STATES, saleState, toCollect } from "@/lib/pennylane/sale-state";
 import { logged } from "@/lib/fallback";
 
 export const metadata: Metadata = { title: "Factures client" };
