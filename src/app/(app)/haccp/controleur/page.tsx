@@ -12,7 +12,8 @@ export const metadata: Metadata = { title: "Accès contrôleur HACCP" };
 const minus = (iso: string, n: number) =>
   new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
 const fr = (iso: string) => iso.split("-").reverse().join("/");
-const dt = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
+const DT = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
+const dt = (d: Date) => DT.format(d);
 const DURATION: Record<number, string> = { 1: "1 h", 4: "4 h", 24: "24 h", 72: "3 jours" };
 const STATE = { actif: "Actif", expire: "Expiré", revoque: "Coupé" } as const;
 

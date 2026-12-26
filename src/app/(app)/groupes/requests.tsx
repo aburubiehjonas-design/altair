@@ -12,22 +12,23 @@ import { leadStageAction } from "./actions";
 
 const small =
   "inline-flex min-h-11 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 lg:min-h-9";
-const day = (iso: string) =>
-  new Intl.DateTimeFormat("fr-FR", {
-    timeZone: "UTC",
-    weekday: "short",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(new Date(`${iso}T12:00:00Z`));
-const received = (d: Date) =>
-  new Intl.DateTimeFormat("fr-FR", {
-    timeZone: "Europe/Paris",
-    day: "numeric",
-    month: "long",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(d);
+/** Formats préparés une fois : un par ligne coûtait 50 ms sur 500 demandes (C10-066). */
+const DAY = new Intl.DateTimeFormat("fr-FR", {
+  timeZone: "UTC",
+  weekday: "short",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+const RECEIVED = new Intl.DateTimeFormat("fr-FR", {
+  timeZone: "Europe/Paris",
+  day: "numeric",
+  month: "long",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+const day = (iso: string) => DAY.format(new Date(`${iso}T12:00:00Z`));
+const received = (d: Date) => RECEIVED.format(d);
 
 const TONE: Record<LeadStage, "accent" | "info" | "success" | "neutral"> = {
   nouveau: "accent",

@@ -26,22 +26,26 @@ export async function stockMovementsUnchecked(
 ) {
   const since = sinceExcl ?? "0001-01-01";
   const totals = await purchaseMovementTotals(ctx, establishmentId, since, toIncl, dbx);
+  // Additionnées par la base : une ligne par produit au lieu de toutes les pertes depuis l'ouverture (C10-066).
+  const LO = schema.stockLosses,
+    counted = sql`${LO.lossDate} > ${since}`;
   const losses = await dbx
     .select({
-      itemId: schema.stockLosses.itemId,
-      quantity: schema.stockLosses.quantity,
-      date: schema.stockLosses.lossDate,
-      reason: schema.stockLosses.reason,
+      itemId: LO.itemId,
+      last: sql<string>`max(${LO.lossDate})::text`,
+      quantity: sql<string | null>`(sum(${LO.quantity}) filter (where ${counted}))::text`,
+      reasons: sql<string[] | null>`array_agg(distinct ${LO.reason}::text) filter (where ${counted})`,
     })
-    .from(schema.stockLosses)
+    .from(LO)
     .where(
       and(
-        eq(schema.stockLosses.organizationId, ctx.organizationId),
-        eq(schema.stockLosses.establishmentId, establishmentId),
-        isNull(schema.stockLosses.cancelledAt),
-        lte(schema.stockLosses.lossDate, toIncl),
+        eq(LO.organizationId, ctx.organizationId),
+        eq(LO.establishmentId, establishmentId),
+        isNull(LO.cancelledAt),
+        lte(LO.lossDate, toIncl),
       ),
-    );
+    )
+    .groupBy(LO.itemId);
   const purchased = new Map<string, D>(),
     lost = new Map<string, D>(),
     last = new Map<string, string>(),
@@ -61,10 +65,10 @@ export async function stockMovementsUnchecked(
     purchased.set(t.itemId, (purchased.get(t.itemId) ?? new D(0)).plus(new D(t.quantity)));
   }
   for (const l of losses) {
-    bump(last, l.itemId, l.date);
-    if (l.date <= since) continue;
-    lost.set(l.itemId, (lost.get(l.itemId) ?? new D(0)).plus(l.quantity));
-    lossReasons.set(l.itemId, (lossReasons.get(l.itemId) ?? new Set()).add(l.reason));
+    bump(last, l.itemId, l.last);
+    if (l.quantity === null) continue;
+    lost.set(l.itemId, new D(l.quantity));
+    lossReasons.set(l.itemId, new Set(l.reasons));
   }
   const tr = await transferMovementsUnchecked(ctx, establishmentId, sinceExcl, toIncl, undefined, dbx);
   for (const [id, d] of tr.last) bump(last, id, d);
