@@ -138,7 +138,7 @@ export default async function HourBankPage({
             {!list.length ? (
               <p className="text-sm text-muted">Aucun salarié sous contrat cette année.</p>
             ) : (
-              <table className={tableClass} data-hour-bank-list>
+              <table className={cn(tableClass, "md:max-xl:[&_td]:px-1.5 md:max-xl:[&_th]:px-1.5")} data-hour-bank-list>
                 <thead>
                   <tr>
                     <th>Salarié</th>
@@ -212,7 +212,9 @@ export default async function HourBankPage({
                   <p className="text-sm text-muted">Aucune semaine planifiée cette année.</p>
                 ) : (
                   <div className="@container overflow-x-auto">
-                    <table className={cn(tableClass, "@max-lg:table-cartes")}>
+                    <table
+                      className={cn(tableClass, "@max-lg:table-cartes md:max-xl:[&_td]:px-1.5 md:max-xl:[&_th]:px-1.5")}
+                    >
                       <thead>
                         <tr>
                           <th>Semaine</th>

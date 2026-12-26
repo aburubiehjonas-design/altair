@@ -13,10 +13,12 @@ import { myMonthHours } from "@/lib/services/team/my-counters";
 import { absencesOfPeriod } from "@/lib/services/team/rh-overview";
 import { payrollMonth } from "@/lib/services/team/payroll";
 import { payrollCostInputs } from "@/lib/services/team/payroll-cost";
+import { presenceMonths, presenceSheet } from "@/lib/services/team/presence-sheet";
 import { cumulativeBalances } from "@/lib/services/team/planning-cumuls";
 import { monthPlanningData } from "@/lib/services/team/planning-export-mois";
 import { setWeekPublished } from "@/lib/services/team/planning";
 import { createEmployee } from "@/lib/services/team/team";
+import { chooseDayMinutes } from "@/lib/team/day-hours";
 import { addDays, fmtHours } from "@/lib/team/planning";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -195,4 +197,47 @@ it("mêmes heures partout sur un mois tiré au hasard", async () => {
   expect(seen.some((s) => s.paie !== "0h")).toBe(true);
   if (process.env.VOIR) console.table(seen);
   for (const s of seen) expect(s).toEqual({ ...s, masse: s.paie, grille: s.ici, espace: s.paie, cumul: s.bande });
+});
+
+it("feuille de présence : mêmes heures que la paie, jour par jour", async () => {
+  const NOW = new Date("2026-07-05T10:00:00Z");
+  let compared = 0;
+  for (const e of [est, est2]) {
+    const sheet = await presenceSheet(A.ctx, e, "mois", "2026-06-01", NOW);
+    const months = await presenceMonths(A.ctx, e, ["2026-06"], NOW);
+    const shifts = await db.select().from(schema.shifts).where(eq(schema.shifts.establishmentId, e));
+    const events = await db.select().from(schema.clockEvents).where(eq(schema.clockEvents.establishmentId, e));
+    const absences = await db.select().from(schema.planningAbsences);
+    const pay = await payrollMonth(A.ctx, e, "2026-06");
+    for (const r of sheet.rows) {
+      const id = r.employee.id;
+      // Le dossier de contrôle résume le même mois avec un autre calcul.
+      expect([r.employee.name, months.get(id)?.[0]?.daysMissing]).toEqual([r.employee.name, r.daysMissing]);
+      let planned = 0;
+      for (const d of r.days) {
+        const h = chooseDayMinutes(
+          // Un service gardé sous une absence de la journée n'est pas attendu (expectedShift).
+          shifts.filter(
+            (s) =>
+              s.employeeId === id &&
+              s.date === d.date &&
+              d.planned.some((p) => p.start === s.startTime && p.end === s.endTime),
+          ),
+          events.filter((x) => x.employeeId === id && x.day === d.date),
+          { plannedFallback: "any" },
+        );
+        if (h.method === "planning") planned += h.minutes - (d.workedMin ?? 0);
+        else {
+          expect([r.employee.name, d.date, d.workedMin ?? 0]).toEqual([r.employee.name, d.date, h.minutes]);
+          compared++;
+        }
+        const off = absences.some((a) => a.employeeId === id && a.date === d.date);
+        if (e === est) expect([d.date, d.absences.length > 0]).toEqual([d.date, off]);
+      }
+      // La paie ajoute seulement les services prévus que rien ne confirme encore.
+      const total = pay.rows.find((x) => x.employee.id === id)?.workedMin ?? 0;
+      expect([r.employee.name, r.workedMin + planned]).toEqual([r.employee.name, total]);
+    }
+  }
+  expect(compared).toBeGreaterThan(100);
 });

@@ -41,7 +41,10 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
     );
   return (
     <div className="grid gap-6" data-fichier>
-      <Link href="/plateforme/abonnements/prelevements" className="text-sm text-muted underline">
+      <Link
+        href="/plateforme/abonnements/prelevements"
+        className="inline-flex min-h-6 items-center text-sm text-muted underline pointer-coarse:min-h-11"
+      >
         Tous les fichiers
       </Link>
       <Card>
@@ -82,21 +85,23 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
         </ol>
       </Card>
       {!b.confirmedAt && pending.length === b.count && (
-        <AdminDialog
-          id="fichier-abandonne"
-          title="La banque n'a pas pris le fichier"
-          triggerClass={smallButton}
-          trigger="La banque a refusé tout le fichier"
-        >
-          <ActionForm action={dropBatchAction} hidden={{ id: b.id }} submit="Abandonner ce fichier" pending="…">
-            <p className="text-meta text-muted">
-              Seulement si la banque n&apos;a rien prélevé et ne prélèvera rien avec ce fichier : ses factures iront
-              dans un nouveau fichier. Dans le doute, demandez à votre banque, sinon les membres seraient prélevés deux
-              fois.
-            </p>
-            <AdminCodeField id="code-fichier" />
-          </ActionForm>
-        </AdminDialog>
+        <div>
+          <AdminDialog
+            id="fichier-abandonne"
+            title="La banque n'a pas pris le fichier"
+            triggerClass={smallButton}
+            trigger="La banque a refusé tout le fichier"
+          >
+            <ActionForm action={dropBatchAction} hidden={{ id: b.id }} submit="Abandonner ce fichier" pending="…">
+              <p className="text-meta text-muted">
+                Seulement si la banque n&apos;a rien prélevé et ne prélèvera rien avec ce fichier : ses factures iront
+                dans un nouveau fichier. Dans le doute, demandez à votre banque, sinon les membres seraient prélevés
+                deux fois.
+              </p>
+              <AdminCodeField id="code-fichier" />
+            </ActionForm>
+          </AdminDialog>
+        </div>
       )}
       <Card data-lignes>
         <CardTitle>Prélèvements</CardTitle>
@@ -112,15 +117,19 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
               <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
                 <div className="flex items-center gap-2">
                   <dt className="text-xs text-muted">IBAN</dt>
-                  <dd className="num min-w-0 break-words">{l.iban.replace(/(.{4})(?=.)/g, "$1 ")}</dd>
-                  <CopyButton text={l.iban} />
+                  <dd className="flex min-w-0 items-center gap-2">
+                    <span className="num min-w-0 break-words">{l.iban.replace(/(.{4})(?=.)/g, "$1 ")}</span>
+                    <CopyButton text={l.iban} />
+                  </dd>
                 </div>
                 <div className="flex items-center gap-2">
                   <dt className="text-xs text-muted">Mandat</dt>
-                  <dd className="num min-w-0 break-words">
-                    {l.rum}, signé le {dayFr(l.signedOn)}
+                  <dd className="flex min-w-0 items-center gap-2">
+                    <span className="num min-w-0 break-words">
+                      {l.rum}, signé le {dayFr(l.signedOn)}
+                    </span>
+                    <CopyButton text={l.rum} />
                   </dd>
-                  <CopyButton text={l.rum} />
                 </div>
                 <div className="flex items-center gap-2">
                   <dt className="text-xs text-muted">Libellé</dt>
