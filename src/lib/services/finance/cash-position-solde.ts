@@ -1,6 +1,6 @@
 /** Trésorerie : solde des comptes, lu dans Pennylane ou, en secours, calculé sur les relevés importés. */
 
-import { pluriel } from "@/lib/format/pluriel";
+import { accord, pluriel } from "@/lib/format/pluriel";
 import { Money } from "@/lib/finance";
 import { listAccounts } from "@/lib/services/finance/bank";
 import { type Rec, type Synced, type CashScope } from "@/lib/services/finance/cash-position-commun";
@@ -20,9 +20,13 @@ export async function readBalance(
     const eurAccounts = banks.filter((b) => !b.currency || b.currency === "EUR");
     const unreadable = eurAccounts.filter((b) => b.amount === null);
     if (unreadable.length)
-      balanceWarnings.push(`${pluriel(unreadable.length, "compte")} sans solde lisible : non comptés.`);
+      balanceWarnings.push(
+        `${pluriel(unreadable.length, "compte")} sans solde lisible : non ${accord(unreadable.length, "compté")}.`,
+      );
     if (eurAccounts.length < banks.length)
-      balanceWarnings.push(`${pluriel(banks.length - eurAccounts.length, "compte")} en devise étrangère non comptés.`);
+      balanceWarnings.push(
+        `${pluriel(banks.length - eurAccounts.length, "compte")} en devise étrangère non ${accord(banks.length - eurAccounts.length, "compté")}.`,
+      );
     // Aucun solde lisible en euros : donnée manquante, jamais 0 € (C19-053).
     const readable = eurAccounts.filter((b) => b.amount !== null);
     balance = readable.length ? Money.sum(readable.map((b) => Money.of(b.amount!))).toFixed() : null;

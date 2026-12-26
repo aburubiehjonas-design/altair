@@ -1,0 +1,212 @@
+/** Réponses d'IA.LTAIR sur un service, certains jours seulement (« le vendredi soir en novembre »). Lecture seule. */
+import { D, Money, formatEUR, toDecimal, type Period } from "@/lib/finance";
+import { pluriel } from "@/lib/format/pluriel";
+import { lirePeriode, nbJours, periodeTexte, rangJour, type PeriodeLue } from "@/lib/ialtair/periode";
+import { minuscule, type Bloc } from "@/lib/ialtair/reponse";
+import {
+  ditDuService,
+  type JoursDuProduit,
+  type NomDuService,
+  type ServicesDesJours,
+} from "@/lib/ialtair/services-des-jours";
+import { correspond } from "@/lib/ialtair/precision";
+import { majuscule, normaliser } from "@/lib/ialtair/texte";
+import { salesGroupedByDay, salesProductsByService } from "@/lib/services/finance/sales";
+import { listServicePeriods } from "@/lib/services/finance/sales-settings";
+import { blocChiffres, periodeDe, references, type Demande } from "@/lib/services/steering/ialtair-commun";
+import {
+  DU_SERVICE,
+  SOURCE_VENTES,
+  lecteurDeService,
+  lienVentes,
+  lireServices,
+} from "@/lib/services/steering/ialtair-seuils";
+
+const MANQUE = "Donnée manquante";
+const entier = (x: D) => x.toDecimalPlaces(0, D.ROUND_HALF_UP).toString();
+const pct = (x: D) => `${x.toDecimalPlaces(1, D.ROUND_HALF_UP).toString().replace(".", ",")} %`;
+const EVOLUTION = /(?<= |^)(?:baiss\w*|hausse|monte\w*|augment\w*|evolu\w*|progress\w*|recul\w*|chut\w*)(?= |$)/;
+
+/** Ce que fait un service, en moyenne, les jours où il a vendu. */
+async function mesurer(d: Demande, p: PeriodeLue, service: NomDuService, jours: ServicesDesJours["jours"][number]) {
+  const lus = await lireServices(d, p, service, jours.rangs);
+  const xs = lus.filter((x) => !x.ht.isZero());
+  const n = xs.length;
+  const ht = Money.sum(xs.map((x) => x.ht));
+  const couverts = xs.some((x) => x.sansCouverts) ? null : xs.reduce((s, x) => s + x.couverts, 0);
+  const ttc = Money.sum(xs.map((x) => x.ttc));
+  const flou = Money.sum(lus.map((x) => x.flou));
+  return {
+    dit: ditDuService(jours.dit, service),
+    jours: jours.dit,
+    n,
+    ht,
+    couverts,
+    ca: n ? ht.div(n).round() : null,
+    parService: n && couverts !== null ? toDecimal(String(couverts)).div(n) : null,
+    ticket: n && couverts ? ttc.div(couverts).round() : null,
+    flou: flou.isZero() || !lus.length ? null : flou.div(lus.length).round(),
+  };
+}
+type Mesure = Awaited<ReturnType<typeof mesurer>>;
+
+const DU_MONDE = /(?<= |^)(?:monde|clients?|couverts?|personnes)(?= |$)/;
+export async function ventesDesServices(d: Demande, q: ServicesDesJours, id: "ca" | "couverts"): Promise<Bloc> {
+  const sujet = DU_MONDE.test(d.texte) ? "couverts" : id;
+  const ecrite = d.periode && nbJours(d.periode.entiere) > 7 ? periodeDe(d, sujet) : lirePeriode(q.reste, d.today);
+  const dite = ecrite && nbJours(ecrite.entiere) > 7 ? ecrite : null;
+  const p = dite ?? lirePeriode("8 dernieres semaines", d.today)!;
+  const mesures = (periode: Period) =>
+    Promise.all(q.jours.flatMap((j) => q.services.map((s) => mesurer(d, { ...p, period: periode }, s, j))));
+  const lues = await mesures(p.period);
+  const duTicket = sujet === "couverts" && /(?<= |^)(?:tickets?|paniers?|depens\w*)(?= |$)/.test(d.texte);
+  const valeurDe = (m: Mesure): D | null =>
+    sujet === "ca" ? (m.ca?.amount ?? null) : duTicket ? (m.ticket?.amount ?? null) : m.parService;
+  const dire = (x: D) =>
+    sujet === "ca"
+      ? `${formatEUR(Money.of(x.toFixed(2)))} HT`
+      : duTicket
+        ? `${formatEUR(Money.of(x.toFixed(2)))} TTC par couvert`
+        : `${entier(x)} couverts`;
+  const connus = lues
+    .flatMap((m) => {
+      const x = valeurDe(m);
+      return x ? [{ ...m, x }] : [];
+    })
+    .sort((a, b) => b.x.comparedTo(a.x));
+  const haut = connus[0],
+    bas = connus.at(-1);
+  const complet = connus.length === lues.length;
+  const flous = lues.some((m) => m.flou);
+  // Un ticket est un rapport : des ventes non rangées ne le rendent pas « au moins » aussi grand.
+  const auMoins = flous && !duTicket ? "au moins " : "";
+  const seul = lues.length === 1 ? connus[0] : undefined;
+  let evolue = "";
+  if (seul && (d.contre || EVOLUTION.test(d.texte))) {
+    const ref = references(d, p);
+    const avant = valeurDe((await mesures(ref.avant))[0]!);
+    if (avant && !avant.isZero()) {
+      const e = seul.x.minus(avant).div(avant).times(100);
+      evolue = e.abs().lessThan("0.05")
+        ? ` C'est stable par rapport à avant (${periodeTexte(ref.avant)}).`
+        : ` ${flous ? "Sur ces seules ventes, c'est" : "C'est"} ${pct(e.abs())} de ${e.isNegative() ? "moins" : "plus"} qu'avant (${dire(avant)}, ${periodeTexte(ref.avant)}).`;
+    } else evolue = ` Je n'ai pas de quoi comparer avec avant (${periodeTexte(ref.avant)}).`;
+  }
+  const ecart = haut && bas && !bas.x.isZero() ? haut.x.minus(bas.x).div(bas.x).times(100) : null;
+  const total = seul && sujet === "ca" ? ` En tout : ${formatEUR(seul.ht)} HT.` : "";
+  const texte = seul
+    ? `${majuscule(`${auMoins}${dire(seul.x)}`)} en moyenne ${seul.dit}, sur ${pluriel(seul.n, "jour")} de vente.${total}${evolue}`
+    : complet && haut && bas
+      ? `${flous ? `Sur les seules ventes rangées par service, ${haut.dit}` : majuscule(haut.dit)} fait ${lues.length > 2 ? "le plus" : "plus"} : ${dire(haut.x)} en moyenne, contre ${dire(bas.x)} ${bas.dit}${ecart ? `, soit +${pct(ecart)}` : ""}.`
+      : lues.every((m) => !m.n)
+        ? `Aucune vente n'est rangée ${lues.map((m) => m.dit).join(" ni ")} : ce service n'a pas vendu, ou votre caisse ne donne ni le service ni l'heure.`
+        : haut
+          ? `${connus.map((m) => `${majuscule(m.dit)} : ${auMoins}${dire(m.x)} en moyenne`).join(". ")}. Je n'ai pas de chiffre pour ${lues
+              .filter((m) => valeurDe(m) === null)
+              .map((m) => m.dit)
+              .join(" ni ")} : aucune vente n'y est rangée, ou il manque les couverts.`
+          : "Je ne peux pas le calculer : votre caisse ne donne pas les couverts de ce service.";
+  const repond = Boolean(haut);
+  return blocChiffres(sujet, d, p, {
+    titre: majuscule(lues.map((m, i) => (i ? minuscule(m.dit) : m.dit)).join(", ")),
+    texte,
+    chiffres: [],
+    certitude: !repond ? "absente" : flous || !complet || lues.some((m) => m.n < 3) ? "partielle" : "sure",
+    sources: SOURCE_VENTES,
+    points: [
+      ...new Set(
+        lues.flatMap((m) =>
+          m.flou
+            ? [
+                `${majuscule(m.jours)} : ${formatEUR(m.flou)} HT par jour en plus, sans service ni heure dans la caisse.`,
+              ]
+            : [],
+        ),
+      ),
+    ],
+    tableau: {
+      colonnes: ["Service", "Jours", "CA HT moyen", "Couverts en moyenne", "Ticket TTC"],
+      nombres: [1, 2, 3, 4],
+      lignes: lues.map((m) => [
+        majuscule(m.dit),
+        String(m.n),
+        m.ca ? formatEUR(m.ca) : MANQUE,
+        m.parService ? entier(m.parService) : MANQUE,
+        m.ticket ? formatEUR(m.ticket) : MANQUE,
+      ]),
+    },
+    aSavoir: [
+      ...(dite ? [] : ["Calculé sur les 8 dernières semaines entières."]),
+      ...(/(?<= |^)(?:ferm|ouvr)/.test(d.texte)
+        ? [
+            "Ce sont les ventes, pas le bénéfice. Fermer un service enlève ses achats et ses heures, mais pas le loyer ni les charges fixes.",
+          ]
+        : []),
+      "Les jours sans vente de ce service ne comptent pas dans la moyenne.",
+    ],
+    liens: lienVentes(d, p),
+  });
+}
+
+/**
+ * « Mes ventes de vin le vendredi soir en novembre », « combien de cafés en semaine » : ce produit, ces jours-là. `null` : la
+ * caisse ne permet pas de le séparer, l'appelant donne la réponse d'ensemble et le dit.
+ */
+export async function produitCesJours(d: Demande, mot: string, q: JoursDuProduit): Promise<Bloc | null> {
+  const dite = d.periode && nbJours(d.periode.entiere) > 7 ? periodeDe(d, "ca") : null;
+  const p = dite ?? lirePeriode("8 dernieres semaines", d.today)!;
+  const garde = (rang: number) => !q.jours || q.jours.rangs.includes(rang);
+  const parJour = (await salesGroupedByDay(d.ctx, d.ids, p.period)).filter((x) => garde(rangJour(x.jour)));
+  const ouverts = new Set(parJour.map((x) => x.jour)).size;
+  const duProduit = (nom: string | null, groupe: string | null) => correspond(nom, mot) || correspond(groupe, mot);
+  const noms = new Set(parJour.flatMap((x) => (x.nom && duProduit(x.nom, x.groupe) ? [x.nom] : [])));
+  let lignes: { quantity: string | null; amountHt: string }[] = parJour.filter((x) => duProduit(x.nom, x.groupe));
+  let flou = Money.zero();
+  if (q.service) {
+    const service = q.service;
+    const [produits, horaires] = await Promise.all([
+      salesProductsByService(d.ctx, d.ids, p.period),
+      listServicePeriods(d.ctx, d.ids),
+    ]);
+    const nomDuService = lecteurDeService(horaires);
+    const lues = produits
+      .filter((x) => garde(x.isoDay - 1) && x.product !== null && noms.has(x.product))
+      .map((x) => ({ ...x, nom: nomDuService(x) }));
+    lignes = lues.filter((x) => x.nom !== null && DU_SERVICE[service].test(normaliser(x.nom)));
+    flou = Money.sum(lues.filter((x) => x.nom === null).map((x) => Money.of(x.amountHt)));
+  }
+  if (!lignes.length || !ouverts) return null;
+  const sansNom = Money.sum(
+    parJour.filter((x) => !x.nom && !duProduit(x.nom, x.groupe)).map((x) => Money.of(x.amountHt)),
+  );
+  const n = lignes.every((x) => x.quantity !== null)
+    ? lignes.reduce((s, x) => s.plus(toDecimal(x.quantity!)), toDecimal("0"))
+    : null;
+  const ht = Money.sum(lignes.map((x) => Money.of(x.amountHt)));
+  const quand = !q.jours ? `le ${q.service}` : q.service ? ditDuService(q.jours.dit, q.service) : q.jours.dit;
+  const un = (x: D) => x.toDecimalPlaces(1, D.ROUND_HALF_UP).toString().replace(".", ",");
+  return blocChiffres("ca", d, p, {
+    titre: `Ventes : ${mot}, ${quand}`,
+    texte: n
+      ? `${un(n.div(ouverts))} par jour en moyenne ${quand}. En tout : ${un(n)} vendus en ${pluriel(ouverts, "jour")}, ${formatEUR(ht)} HT.`
+      : `${formatEUR(ht.div(ouverts).round())} HT par jour en moyenne ${quand}. En tout : ${formatEUR(ht)} HT en ${pluriel(ouverts, "jour")}.`,
+    points: [
+      ...(noms.size > 1 ? [`Compté ensemble : ${[...noms].slice(0, 5).join(", ")}${noms.size > 5 ? "…" : ""}.`] : []),
+      ...(flou.isZero()
+        ? []
+        : [`${formatEUR(flou)} HT de ce produit n'ont ni service ni heure : ils ne sont pas comptés.`]),
+    ],
+    chiffres: [],
+    certitude: flou.isZero() && sansNom.isZero() ? "sure" : "partielle",
+    sources: SOURCE_VENTES,
+    aSavoir: [
+      ...(dite ? [] : ["Calculé sur les 8 dernières semaines entières."]),
+      ...(sansNom.isZero()
+        ? []
+        : [
+            `${formatEUR(sansNom)} HT de ventes de ces jours n'ont pas de nom de produit : ce produit y est peut-être aussi.`,
+          ]),
+    ],
+    liens: lienVentes(d, p),
+  });
+}

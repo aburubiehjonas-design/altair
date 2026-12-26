@@ -11,7 +11,18 @@ const tone = (r: string) =>
   (r === "conforme" ? "success" : r === "non_conforme" ? "danger" : "warning") as "success" | "danger" | "warning";
 
 /** Date, prélèvements, résultat et rapport ; un passage annulé reste lisible. */
-export function FichePassage({ v, canRecord, canManage }: { v: Passage; canRecord: boolean; canManage: boolean }) {
+export function FichePassage({
+  v,
+  canRecord,
+  canManage,
+  ouvert = false,
+}: {
+  v: Passage;
+  canRecord: boolean;
+  canManage: boolean;
+  /** Formulaire du résultat déjà ouvert (lien de l'accueil). */
+  ouvert?: boolean;
+}) {
   return (
     <Card className={v.cancelledAt ? "ligne-annulee" : ""}>
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -49,7 +60,7 @@ export function FichePassage({ v, canRecord, canManage }: { v: Passage; canRecor
       {v.cancelledAt && <p className="mt-2 text-xs text-muted">Annulé&nbsp;: {v.cancelReason}</p>}
       {!v.cancelledAt && (canRecord || canManage) && (
         <div className="mt-3 flex flex-wrap items-start gap-3">
-          {(v.result === "en_attente" ? canRecord : canManage) && <ResultatDuPassage v={v} />}
+          {(v.result === "en_attente" ? canRecord : canManage) && <ResultatDuPassage v={v} ouvert={ouvert} />}
           {canManage && (
             <div className="ml-auto">
               <CancelForm id={v.id} action={cancelLabVisitAction} quoi={`passage du ${fr(v.visitOn)}`} />
@@ -62,9 +73,9 @@ export function FichePassage({ v, canRecord, canManage }: { v: Passage; canRecor
 }
 
 /** Noter le résultat reçu, ou le corriger avec un motif. */
-function ResultatDuPassage({ v }: { v: Passage }) {
+function ResultatDuPassage({ v, ouvert }: { v: Passage; ouvert: boolean }) {
   return (
-    <details>
+    <details open={ouvert || undefined}>
       <summary className="cursor-pointer text-meta font-medium text-accent">
         {v.result === "en_attente" ? "Noter le résultat" : "Corriger le résultat"}
       </summary>

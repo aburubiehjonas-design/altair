@@ -1,3 +1,4 @@
+import { deLieu } from "@/lib/format/lieu";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import QRCode from "qrcode";
@@ -73,7 +74,7 @@ export default async function CardPage({
               </Alert>
             )}
             {staff && !allowed && (
-              <Alert tone="warning" title={`Carte de ${card.establishment}.`}>
+              <Alert tone="warning" title={`Carte ${deLieu(card.establishment)}.`}>
                 Vous n&apos;avez pas accès à ce restaurant : son équipe ajoute les tampons.
               </Alert>
             )}

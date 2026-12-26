@@ -3,6 +3,7 @@
  * Mouvement figé : sortie de A, entrée dans B, même date, valorisé au coût de sortie de la méthode de l'organisation dans A.
  * Annulable avec un motif, jamais modifié. Le responsable doit avoir accès aux DEUX établissements pour créer ou annuler.
  */
+import { deLieu } from "@/lib/format/lieu";
 import { unitCount } from "@/lib/format/quantite";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
@@ -61,7 +62,7 @@ async function assertAfterValidatedInventories(
     const last = await lastValidatedCountDate(ctx, est.id, dbx);
     if (last && transferDate <= last) {
       throw new StockTransferError(
-        `Un inventaire de ${est.name} a déjà été validé le ${frDate(last)} : un transfert ne peut pas être daté de ce jour ou d'avant (il modifierait la consommation et l'écart déjà calculés). Datez-le au plus tôt le ${frDate(addDays(last, 1))}.`,
+        `Un inventaire ${deLieu(est.name)} a déjà été validé le ${frDate(last)} : un transfert ne peut pas être daté de ce jour ou d'avant (il modifierait la consommation et l'écart déjà calculés). Datez-le au plus tôt le ${frDate(addDays(last, 1))}.`,
       );
     }
   }

@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { accord, pluriel } from "@/lib/format/pluriel";
 
 /** Journaux du serveur : lus par l'équipe technique, jamais affichés. */
 const LOGS = /^src\/lib\/scheduler(?:-etapes-\w+)?\.ts$/;
@@ -27,5 +28,30 @@ describe("textes affichés", () => {
         });
     }
     expect(bad).toEqual([]);
+  });
+
+  it("ce qui suit le nombre s'accorde aussi : « 1 facture … non comptée », jamais « 1 facture … non comptées » (C08-218)", () => {
+    const bad: string[] = [];
+    // Un `pluriel(…)` suivi, sans autre valeur ni autre phrase, d'un participe ou d'un verbe laissé au pluriel.
+    const loose =
+      /pluriel\((?:[^()]|\([^()]*\))*\)\}[^`${}.;?]*?(?::| non| et| \(|habituelle|ALTAIR) ?(?:sont |non )?(?:compté|conservé|exclu|lu|ignoré|noté)e?s\b/;
+    for (const f of files("src"))
+      readFileSync(f, "utf8")
+        .split("\n")
+        .forEach((line, i) => {
+          // « (heures non comptées) » : le participe suit un autre nom que celui du nombre.
+          if (loose.test(line.replaceAll(/heures? (?:pointées )?non comptées/g, "")))
+            bad.push(`${f}:${i + 1} ${line.trim().slice(0, 160)}`);
+        });
+    expect(bad).toEqual([]);
+  });
+
+  it("accord : 0 et 1 au singulier, au pluriel à partir de 2", () => {
+    expect([0, 1, 2].map((n) => `${pluriel(n, "facture")} non ${accord(n, "comptée")}`)).toEqual([
+      "0 facture non comptée",
+      "1 facture non comptée",
+      "2 factures non comptées",
+    ]);
+    expect(accord(3, "existe", "existent")).toBe("existent");
   });
 });

@@ -4,7 +4,7 @@ import { setImmediate as auTourSuivant } from "node:timers/promises";
 import { findDuplicates } from "@/lib/pennylane/duplicates";
 import { allFor } from "@/lib/db/concurrency";
 import { cache } from "react";
-import { pluriel } from "@/lib/format/pluriel";
+import { accord, pluriel } from "@/lib/format/pluriel";
 import { and, eq, gte, inArray, lte, max, sql } from "drizzle-orm";
 import {
   isCategoryTarget,
@@ -951,7 +951,8 @@ function pennylaneWarnings(skipped: readonly PennylaneSkipped[], period: Period,
       `${pluriel(unsorted.n, "facture Pennylane non catégorisée", "factures Pennylane non catégorisées")} ou à ranger (${fmt(unsorted.total)} € HT) : non comptées, le résultat est surestimé. Catégorisez-les dans Pennylane ou rangez la catégorie dans Finance › Catégories Pennylane.`,
     );
   const noHt = sum(["no_ht"]);
-  if (noHt.n) out.push(`${pluriel(noHt.n, "facture")} Pennylane sans montant HT lisible : non comptées.`);
+  if (noHt.n)
+    out.push(`${pluriel(noHt.n, "facture")} Pennylane sans montant HT lisible : non ${accord(noHt.n, "comptée")}.`);
   const pay = sum(["payroll"]);
   if (pay.n)
     out.push(
@@ -980,7 +981,7 @@ function pennylaneWarnings(skipped: readonly PennylaneSkipped[], period: Period,
   }
   if (replacedCount)
     out.push(
-      `${pluriel(replacedCount, "charge saisie remplacée")} par les factures Pennylane du même poste (conservées, non comptées).`,
+      `${pluriel(replacedCount, "charge saisie remplacée")} par les factures Pennylane du même poste (${accord(replacedCount, "conservée")}, non ${accord(replacedCount, "comptée")}).`,
     );
   return out;
 }

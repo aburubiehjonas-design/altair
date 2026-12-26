@@ -1,4 +1,5 @@
 /** Ventes ↔ fiches : associer un produit vendu à une fiche, ou le mettre hors stock. */
+import { deNom } from "@/lib/format/lieu";
 import { KeptSelect } from "@/components/ui/kept-select";
 import { formatQuantity } from "@/lib/finance";
 import { ActionForm } from "@/components/ui/action-form";
@@ -60,7 +61,7 @@ export function Association({
           name="code"
           defaultValue={code ?? ""}
           maxLength={60}
-          aria-label={`Code article de ${label}`}
+          aria-label={`Code article ${deNom(label)}`}
           placeholder="Code article"
           title="Code article de la caisse (facultatif) : la vente reste associée même si le libellé change en caisse"
           className={input + " w-28"}

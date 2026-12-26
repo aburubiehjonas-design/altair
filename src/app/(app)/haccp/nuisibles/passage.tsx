@@ -1,4 +1,5 @@
 /** Nuisibles : un passage du registre. */
+import { deNom } from "@/lib/format/lieu";
 import { Img } from "@/components/ui/img";
 import { activityLabel, pestLabel } from "@/lib/services/haccp/pest-control";
 import { ActionForm } from "@/components/ui/action-form";
@@ -63,7 +64,7 @@ export function CartePassage({ v, canRecord, canManage }: { v: Passage; canRecor
         <div className="mt-2 flex items-end gap-3">
           <Img
             src={`/haccp/nuisibles/signature/${v.id}`}
-            alt={`Signature de ${v.signerName ?? "technicien"}`}
+            alt={`Signature ${deNom(v.signerName ?? "technicien")}`}
             className="h-12 rounded-lg border border-border bg-white p-1"
           />
           <p className="text-xs text-muted">

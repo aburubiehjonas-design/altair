@@ -1,4 +1,4 @@
-import { Money, evolutionText, formatEUR, profitDelta, type Figure, type ProfitLine } from "@/lib/finance";
+import { Money, evolutionText, formatEUR, formatEcart, profitDelta, type Figure, type ProfitLine } from "@/lib/finance";
 import { type MyMoney } from "@/lib/services/team/my-money";
 
 export const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -68,7 +68,7 @@ export function Delta({ cur, prev, incomplete }: { cur: Figure; prev: Figure | u
       {prev.value !== null && !Money.of(prev.value).isNegative() && !Money.of(prev.value).isZero()
         ? evolutionText(d.pct)
         : // Base négative (perte l'an dernier) : un pourcentage n'a pas de sens, on montre l'écart en euros.
-          `${neg ? "" : "+"}${formatEUR(Money.of(d.amount))}`}
+          formatEcart(Money.of(d.amount))}
     </span>
   );
 }

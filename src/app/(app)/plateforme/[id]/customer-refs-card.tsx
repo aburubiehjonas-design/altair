@@ -1,3 +1,4 @@
+import { deLieu } from "@/lib/format/lieu";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle } from "@/components/ui/primitives";
 import { setCustomerRefsAction } from "../actions";
@@ -73,7 +74,7 @@ export function CustomerRefsCard({
                             defaultValue={v}
                             maxLength={60}
                             placeholder="À saisir"
-                            aria-label={`Numéro client de ${e.name} chez ${s.name}`}
+                            aria-label={`Numéro client ${deLieu(e.name)} chez ${s.name}`}
                             className={
                               v
                                 ? "h-9 w-full rounded-lg border border-border bg-field px-2.5 text-sm"

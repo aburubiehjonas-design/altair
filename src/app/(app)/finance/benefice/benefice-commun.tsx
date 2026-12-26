@@ -1,6 +1,14 @@
 import { pourquoiManque } from "@/lib/help/manques";
 import { evolutionText } from "@/lib/finance/compare";
-import { Money, formatDeducted, formatEUR, profitDelta, type Figure, type ProfitLine } from "@/lib/finance";
+import {
+  Money,
+  formatDeducted,
+  formatEUR,
+  formatEcart,
+  profitDelta,
+  type Figure,
+  type ProfitLine,
+} from "@/lib/finance";
 
 export const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 export const frDate = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
@@ -41,8 +49,7 @@ function Delta({ cur, prev, incomplete }: { cur: Figure; prev: Figure | undefine
   const tone = m.isZero() ? "text-muted" : m.isNegative() ? "text-danger" : incomplete ? "text-muted" : "text-success";
   return (
     <span className={`text-xs ${tone}`}>
-      {m.isNegative() ? "" : "+"}
-      {formatEUR(m)}
+      {formatEcart(m)}
       {/* C-06 (audit 21/12) : même écriture que Mon argent (« × 4,1 » au-delà de +200 %), rien sur une base en perte. */}
       {d.pct !== null &&
         prev.value !== null &&

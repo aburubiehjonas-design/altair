@@ -115,8 +115,10 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
     open: sql`select 1 from ${schema.socialPosts} x where x.status = 'a_valider' and ${sameScope(sql`x`)}`,
   },
   {
+    // C04-254 : « publications prêtes » n'attend aucune validation ; elle partait « lue » avant d'avoir été vue.
     kinds: ["xiaohongshu_a_valider"],
-    open: sql`select 1 from ${schema.xiaohongshuPosts} x where x.status = 'a_valider' and ${sameScope(sql`x`)}`,
+    open: sql`select 1 from ${schema.xiaohongshuPosts} x where ${sameScope(sql`x`)}
+      and x.status = case when ${N}.title ~ 'Xiaohongshu prêtes?$' then 'prete' else 'a_valider' end`,
   },
   {
     // C16-109 : republiée, annulée ou supprimée depuis. Un lien vers la liste des échecs compte toutes les publications.
@@ -149,6 +151,7 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
   {
     // Compte Google à relier de nouveau : réglé quand plus aucune liaison Google n'est en erreur.
     // Un avis précis (C16-108) : réglé quand quelqu'un y a répondu depuis l'alerte, ou quand l'avis n'existe plus.
+    // C04-255 : actualité corrigée, publiée ou écartée ; réglages enregistrés de nouveau ; réponses en attente reparties.
     kinds: ["avis_alerte", "avis_transmis"],
     open: sql`select 1 where case
       when ${HREF} like '/administration/connexions%' then exists (
@@ -157,6 +160,16 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
       when ${HREF} ~ '^/reputation/[0-9a-f-]{36}' then exists (
         select 1 from ${schema.reviews} x where x.organization_id = ${N}.organization_id
           and x.id::text = substring(${HREF} from 13 for 36) and (x.replied_at is null or x.replied_at < ${N}.created_at))
+      when ${HREF} ~ '^/reputation/actualites/[0-9a-f-]{36}' then exists (
+        select 1 from ${schema.googlePosts} x where x.organization_id = ${N}.organization_id
+          and x.id::text = substring(${HREF} from 24 for 36) and x.status in ('brouillon', 'bloque', 'echec'))
+      when ${HREF} like '/reputation/actualites/reglages%' then exists (
+        select 1 from ${schema.googlePostSettings} x where x.enabled and x.updated_at < ${N}.created_at and ${sameScope(sql`x`)})
+      when ${HREF} like '/reputation/reponses%' then exists (
+        select 1 from ${schema.reviewAutopublish} x where x.paused_reason is not null and ${sameScope(sql`x`)})
+      when ${N}.title like '%accès refusé par Google' then exists (
+        select 1 from ${schema.reviewPublications} x where x.status in ('scheduled', 'failed', 'publishing')
+          and x.next_attempt_at is not null and x.last_error is not null and ${sameScope(sql`x`)})
       else true end`,
   },
   {
@@ -185,6 +198,13 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
     kinds: ["groupe_en_ligne"],
     open: sql`select 1 from ${schema.leads} x where x.organization_id = ${N}.organization_id and x.stage = 'nouveau'
       and ${HREF} like '%demande=' || x.id::text || '%'`,
+  },
+  {
+    // C04-250 : groupe du Club ouvert par un responsable, ou passé.
+    kinds: ["groupe_club"],
+    open: sql`select 1 from ${schema.groupBookings} x where x.unseen and x.day >= to_char(now() at time zone 'Europe/Paris', 'YYYY-MM-DD')::date
+      and x.organization_id = ${N}.organization_id
+      and (${HREF} = '/groupes/' || x.id::text or ${HREF} = '/groupes?e=' || x.establishment_id::text)`,
   },
   {
     // C16-134 : jour de la réservation passé (sa date est dans le lien), ou plus aucune réservation à confirmer ce jour-là.

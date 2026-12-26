@@ -1,4 +1,5 @@
 "use client";
+import { deNom } from "@/lib/format/lieu";
 import { Img } from "@/components/ui/img";
 import type { EmargementPunch, EmargementRow } from "@/lib/services/team/emargement";
 import { CLOCK_SOURCE_LABEL } from "@/lib/team/clock";
@@ -195,7 +196,7 @@ export function Voir({ r, onOpen }: Ligne & { onOpen: (key: string) => void }) {
     <button
       type="button"
       onClick={() => onOpen(r.key)}
-      aria-label={`Voir les pointages de ${r.employee.name}`}
+      aria-label={`Voir les pointages ${deNom(r.employee.name)}`}
       className="h-10 rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
     >
       Voir

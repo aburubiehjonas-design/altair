@@ -105,6 +105,6 @@ describe("Résumé HACCP du lundi (H-14)", () => {
     expect(m.text).toContain("Jours incomplets : lun. 7/12.");
     expect(m.text).toContain("https://altair.paris/haccp/suivi");
     // Tour 8 HACCP (v0.863) : « le point HACCP » (et non « l'HACCP »).
-    expect(m.text).toContain("Voici le point HACCP de Le Bistrot du");
+    expect(m.text).toContain("Voici le point HACCP du Bistrot du");
   });
 });

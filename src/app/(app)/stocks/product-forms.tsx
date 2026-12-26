@@ -1,4 +1,5 @@
 "use client";
+import { deNom } from "@/lib/format/lieu";
 import { ChevronDown } from "lucide-react";
 import { PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
 import { OpenedSince } from "@/components/ui/opened-since";
@@ -587,7 +588,7 @@ export function CancelLossForm({ id, name }: { id: string; name: string }) {
         onClick={() => setOpen(true)}
         className="min-h-11 px-1 text-xs text-muted hover:text-danger lg:min-h-0"
       >
-        Annuler<span className="sr-only"> la perte de {name}</span>
+        Annuler<span className="sr-only"> la perte {deNom(name)}</span>
       </button>
     );
   return (
@@ -595,7 +596,7 @@ export function CancelLossForm({ id, name }: { id: string; name: string }) {
       <input type="hidden" name="id" value={id} />
       <Input
         name="reason"
-        aria-label={`Motif d'annulation de la perte de ${name}`}
+        aria-label={`Motif d'annulation de la perte ${deNom(name)}`}
         autoFocus
         placeholder="Motif"
         className="h-8 w-36 text-xs"

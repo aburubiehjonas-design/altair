@@ -1,3 +1,4 @@
+import { deNom } from "@/lib/format/lieu";
 import { PhoneTable } from "@/components/ui/phone-table";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { listTrames } from "@/lib/services/team/contract-trames";
@@ -131,7 +132,7 @@ export async function ContractTramesCard({
                                 pending="…"
                                 buttonClass={small}
                                 className="space-y-0"
-                                confirm={`Retirer la trame de ${r.position} ? Ce poste reprendra le modèle ALTAIR.`}
+                                confirm={`Retirer la trame ${deNom(r.position)} ? Ce poste reprendra le modèle ALTAIR.`}
                               />
                             </div>
                           )}

@@ -3,10 +3,11 @@ import { canReadPayroll } from "@/lib/auth/permissions";
 import { defaultCloseMonth, monthLabel } from "@/lib/team/month-close";
 import { fromAbsenceRequests, fromClockToFix, fromWatchItem, fromWeekToPublish } from "@/lib/home/todo";
 import { fromMySignatures } from "@/lib/home/todo-waiting";
+import { fromPayslips } from "@/lib/home/todo-suivi";
 import { rhWatch } from "@/lib/services/team/rh-overview";
 import { monthAlreadySent } from "@/lib/services/finance/month-close";
 import { pendingAbsenceRequests } from "@/lib/services/team/employee-demandes";
-import { clockToFix, transportToReview, weeksToPublish } from "@/lib/services/team/team-waiting";
+import { clockToFix, payslipsToCheck, transportToReview, weeksToPublish } from "@/lib/services/team/team-waiting";
 import { pendingAdvancesByPlace } from "@/lib/services/team/payroll-deductions";
 import { mySignatures } from "@/lib/services/team/signatures";
 import type { LectureAccueil } from "@/lib/services/steering/home-todo-lecture";
@@ -101,8 +102,19 @@ export function demandesEquipe({ ctx, packs, now, today, ids, whereId, can, jobs
     );
 }
 
-/** Demandes d'acompte à accepter ou refuser. */
-export function acomptesEquipe({ ctx, packs, allEsts, ids, multi, where, can, jobs, safe }: LectureAccueil): void {
+/** Demandes d'acompte à accepter ou refuser, bulletins de paie déposés et pas encore distribués. */
+export function acomptesEquipe({
+  ctx,
+  packs,
+  allEsts,
+  ids,
+  multi,
+  where,
+  whereId,
+  can,
+  jobs,
+  safe,
+}: LectureAccueil): void {
   // Demandes d'acompte : la page des acomptes montre un restaurant à la fois, donc une ligne par restaurant.
   if (packs.includes("rh") && can("team.sensitive"))
     jobs.push(
@@ -126,6 +138,8 @@ export function acomptesEquipe({ ctx, packs, allEsts, ids, multi, where, can, jo
         }),
       ),
     );
+  if (packs.includes("rh") && can("team.sensitive"))
+    jobs.push(safe("rh", "bulletins", async () => fromPayslips(await payslipsToCheck(ctx, ids), whereId)));
 }
 
 /** Documents que la personne doit signer elle-même. */

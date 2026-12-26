@@ -3,6 +3,7 @@
  * automatiquement avec la société (Mentions employeur) et le salarié (fiche et contrat) : aucune donnée réelle
  * n'est écrite dans ce fichier. Fonctions pures, testées. À faire relire une fois par l'expert-comptable.
  */
+import { deLieu, deNom } from "@/lib/format/lieu";
 import { secteurParDefaut } from "./secteur-mobilite";
 import { D, Money, formatEUR } from "@/lib/finance";
 import type { Block } from "@/lib/documents/pdf";
@@ -47,7 +48,7 @@ const rcsNumber = (em: Employer) => em.siren ?? (em.siret ? em.siret.slice(0, 9)
 const representative = (em: Employer) =>
   `${em.representativeCivility ? `${em.representativeCivility} ` : ""}${em.representativeName ?? "____________"}`;
 const capacity = (em: Employer) =>
-  `agissant en qualité de ${em.representativeTitle ?? "représentant légal"} et ayant tous pouvoirs à cet effet`;
+  `agissant en qualité ${deNom(em.representativeTitle ?? "représentant légal")} et ayant tous pouvoirs à cet effet`;
 
 function employerBlock(em: Employer, withUrssaf: boolean): Block[] {
   const rcs = rcsNumber(em);
@@ -102,7 +103,7 @@ function signatures(em: Employer, p: Person, opts: { hr?: boolean; mention?: str
     : [
         "Pour la Société",
         representative(em),
-        `Agissant en qualité de ${em.representativeTitle ?? "représentant légal"}`,
+        `Agissant en qualité ${deNom(em.representativeTitle ?? "représentant légal")}`,
         "et ayant tous pouvoirs à cet effet",
         "",
         "Signature :",
@@ -456,7 +457,7 @@ export function cdiDoc(em: Employer, p: Person, c: ContractData, x: ContractExtr
 
   art("FONCTIONS");
   para(
-    `${displayName(p)} est ${g(p, "embauché", "embauchée")} en qualité de ${label} dans la catégorie niveau/échelon : ${classification(c)}.`,
+    `${displayName(p)} est ${g(p, "embauché", "embauchée")} en qualité ${deNom(label)} dans la catégorie niveau/échelon : ${classification(c)}.`,
   );
   para(`${il(p).charAt(0).toUpperCase() + il(p).slice(1)} a pour mission notamment de :`);
   for (const sec of MISSIONS[family]) {
@@ -595,7 +596,7 @@ export function cdiDoc(em: Employer, p: Person, c: ContractData, x: ContractExtr
 
   art("TRAITEMENT DES DONNÉES PERSONNELLES");
   para(
-    `Conformément au Règlement (UE) 2016/679 du 27 avril 2016 (RGPD) et à la loi n°78-17 du 6 janvier 1978 relative à l'informatique, aux fichiers et aux libertés, dans sa version modifiée, dans le cadre de la gestion du personnel et aux fins du traitement de la paie, la Société est conduite à solliciter des données personnelles concernant ${N}. Ces données font l'objet d'un traitement par la Société, représentée par ${representative(em)} en sa qualité de ${em.representativeTitle ?? "représentant légal"}, considéré comme étant le responsable de ces traitements.`,
+    `Conformément au Règlement (UE) 2016/679 du 27 avril 2016 (RGPD) et à la loi n°78-17 du 6 janvier 1978 relative à l'informatique, aux fichiers et aux libertés, dans sa version modifiée, dans le cadre de la gestion du personnel et aux fins du traitement de la paie, la Société est conduite à solliciter des données personnelles concernant ${N}. Ces données font l'objet d'un traitement par la Société, représentée par ${representative(em)} en sa qualité ${deNom(em.representativeTitle ?? "représentant légal")}, considéré comme étant le responsable de ces traitements.`,
   );
   para(
     `En signant le présent contrat, ${N} autorise la Société à collecter, enregistrer et stocker ces données qui ne seront traitées et utilisées que dans la mesure de ce qui est nécessaire à l'exécution du contrat de travail, à l'accomplissement par la Société des obligations qui lui incombent et dans la limite des délais de prescription applicables en matière sociale.`,
@@ -689,7 +690,7 @@ export function extraDoc(
     "Le présent contrat est un contrat à durée déterminée d'usage (« extra »), conclu en application des articles L1242-2 3° et D1242-1 du Code du travail, qui autorisent le recours à ce type de contrat dans le secteur des hôtels, cafés et restaurants, en raison de la nature de l'activité exercée et du caractère par nature temporaire de cet emploi, pour lequel il est d'usage constant de ne pas recourir à un contrat à durée indéterminée.",
   );
   para(
-    `Le présent contrat est conclu pour assurer le renfort ponctuel des équipes de ${em.establishmentName}, pour la ou les vacation(s) déterminée(s) à l'article 3 ci-dessous.`,
+    `Le présent contrat est conclu pour assurer le renfort ponctuel des équipes ${deLieu(em.establishmentName)}, pour la ou les vacation(s) déterminée(s) à l'article 3 ci-dessous.`,
   );
   para(
     "Il est conclu et régi par les dispositions légales et réglementaires applicables, ainsi que par la Convention collective nationale des hôtels, cafés, restaurants (HCR) du 30 avril 1997 et de ses avenants.",
@@ -698,11 +699,11 @@ export function extraDoc(
     "Une déclaration préalable à l'embauche a été ou sera faite avant la prise de fonctions auprès de l'URSSAF compétente.",
   );
   art("FONCTION");
-  para(`${displayName(p)} est ${g(p, "engagé", "engagée")} en qualité de ${label}, ${classification(c)}.`);
+  para(`${displayName(p)} est ${g(p, "engagé", "engagée")} en qualité ${deNom(label)}, ${classification(c)}.`);
   para(`Dans le cadre de ses fonctions, ${s} aura notamment pour missions :`);
   b.push({ kind: "list", items: missions.base });
   if (missions.senior.match.test(c.position)) {
-    para(`En qualité de ${label}, ${s} pourra également être ${g(p, "amené", "amenée")} à :`);
+    para(`En qualité ${deNom(label)}, ${s} pourra également être ${g(p, "amené", "amenée")} à :`);
     b.push({ kind: "list", items: missions.senior.items });
   }
   para(
@@ -823,8 +824,8 @@ export function workAttestationDoc(
     ? `, ${g(p, "né", "née")} le ${frDate(p.birthDate)}${p.birthPlace ? ` à ${p.birthPlace}` : ""}${p.birthCountry ? ` (${p.birthCountry})` : ""}${p.nationality ? `, de nationalité ${p.nationality}` : ""}`
     : "";
   const body = left
-    ? `a été ${g(p, "employé", "employée")} au sein de notre établissement du ${frDate(info.hiredOn)} au ${frDate(info.endDate)}, en dernier lieu en qualité de ${info.position}.`
-    : `est ${g(p, "employé", "employée")} au sein de notre établissement depuis le ${frDate(info.hiredOn)}, en qualité de ${info.position}.`;
+    ? `a été ${g(p, "employé", "employée")} au sein de notre établissement du ${frDate(info.hiredOn)} au ${frDate(info.endDate)}, en dernier lieu en qualité ${deNom(info.position)}.`
+    : `est ${g(p, "employé", "employée")} au sein de notre établissement depuis le ${frDate(info.hiredOn)}, en qualité ${deNom(info.position)}.`;
   const rcs = rcsNumber(em);
   return [
     { kind: "title", text: "ATTESTATION DE TRAVAIL" },
@@ -834,7 +835,7 @@ export function workAttestationDoc(
     { kind: "space", size: 8 },
     {
       kind: "para",
-      text: `Je ${em.representativeCivility === "Madame" ? "soussignée" : em.representativeCivility === "Monsieur" ? "soussigné" : "soussigné(e)"} ${representative(em)}, agissant en qualité de ${em.representativeTitle ?? "représentant légal"} de la Société ${em.companyName}, dont l'établissement ${em.establishmentName} est situé ${em.address ?? "____________"}${rcs ? `, immatriculée au RCS ${(em.rcsCity ?? em.city ?? "").toUpperCase()} sous le numéro ${rcs}` : ""},`,
+      text: `Je ${em.representativeCivility === "Madame" ? "soussignée" : em.representativeCivility === "Monsieur" ? "soussigné" : "soussigné(e)"} ${representative(em)}, agissant en qualité ${deNom(em.representativeTitle ?? "représentant légal")} de la Société ${em.companyName}, dont l'établissement ${em.establishmentName} est situé ${em.address ?? "____________"}${rcs ? `, immatriculée au RCS ${(em.rcsCity ?? em.city ?? "").toUpperCase()} sous le numéro ${rcs}` : ""},`,
     },
     { kind: "para", text: `atteste par la présente que ${displayName(p)}${born}, ${body}` },
     ...(left
@@ -860,7 +861,7 @@ export function workAttestationDoc(
       left: [
         "Pour la Société",
         representative(em),
-        `Agissant en qualité de ${em.representativeTitle ?? "représentant légal"}`,
+        `Agissant en qualité ${deNom(em.representativeTitle ?? "représentant légal")}`,
         "et ayant tous pouvoirs à cet effet",
         "",
         "Signature et cachet de l'employeur :",
@@ -897,7 +898,7 @@ export function hoursAmendmentDoc(
     { kind: "heading", text: "ET" },
     ...employeeBlock(p, {
       nir: true,
-      extra: `${g(p, "Lié", "Liée")} à la Société par un contrat de travail ${root.kind === "cdi" ? "à durée indéterminée" : "à durée déterminée"} signé le ${frDate(root.startDate)}, actuellement au poste de ${prev.position}, catégorie niveau/échelon ${classification(prev)}.`,
+      extra: `${g(p, "Lié", "Liée")} à la Société par un contrat de travail ${root.kind === "cdi" ? "à durée indéterminée" : "à durée déterminée"} signé le ${frDate(root.startDate)}, actuellement au poste ${deNom(prev.position)}, catégorie niveau/échelon ${classification(prev)}.`,
     }),
     { kind: "para", text: "Ci-après ensemble « les Parties »" },
     { kind: "title", text: "IL A ÉTÉ CONVENU ET ARRÊTÉ CE QUI SUIT" },
@@ -975,7 +976,7 @@ export function titleAmendmentDoc(
     { kind: "heading", text: "ARTICLE 1 — OBJET" },
     {
       kind: "para",
-      text: `Le présent avenant a pour objet de régulariser, d'un commun accord entre les parties, l'intitulé de poste de ${displayName(p)} au sein de ${em.establishmentName}.`,
+      text: `Le présent avenant a pour objet de régulariser, d'un commun accord entre les parties, l'intitulé de poste ${deNom(displayName(p))} au sein ${deLieu(em.establishmentName)}.`,
     },
     { kind: "para", text: `Date d'effet du présent avenant : ${frDate(next.startDate)}` },
     { kind: "heading", text: "ARTICLE 2 — SITUATION ACTUELLE" },
@@ -1130,7 +1131,7 @@ export function trialEndDoc(
     ...letterHead(em, p, "Rupture de la période d'essai", now),
     {
       kind: "para",
-      text: `Vous avez été ${g(p, "engagé", "engagée")} au sein de notre société ${em.establishmentName} suivant un contrat de travail ${contract} en date du ${frDate(root.startDate)}, en qualité de ${root.position}.`,
+      text: `Vous avez été ${g(p, "engagé", "engagée")} au sein de notre société ${em.establishmentName} suivant un contrat de travail ${contract} en date du ${frDate(root.startDate)}, en qualité ${deNom(root.position)}.`,
     },
     ...(root.trialEndDate
       ? [
@@ -1304,7 +1305,7 @@ export function advanceRequestDoc(
       right: [
         "Pour la Société (pour accord)",
         representative(em),
-        `Agissant en qualité de ${em.representativeTitle ?? "représentant légal"}`,
+        `Agissant en qualité ${deNom(em.representativeTitle ?? "représentant légal")}`,
         "",
         "Signature et cachet :",
       ],
@@ -1361,7 +1362,7 @@ export function finalSettlementDoc(em: Employer, p: Person, info: SettlementInpu
     { kind: "space", size: 6 },
     {
       kind: "para",
-      text: `Je ${g(p, "soussigné", "soussignée")} ${displayName(p)}, ${g(p, "employé", "employée")} par la Société ${em.companyName} du ${frDate(info.hiredOn)} au ${frDate(info.endDate)} en qualité de ${info.position}, au titre d'un contrat de travail ${contract}, reconnais avoir reçu de la Société, pour solde de tout compte, la somme de ${total ? `${eur(total)} (${amountInWords(total)})` : "……………… €"}, en paiement des salaires, accessoires du salaire et indemnités de toute nature dus au titre de l'exécution et de la cessation de mon contrat de travail.`,
+      text: `Je ${g(p, "soussigné", "soussignée")} ${displayName(p)}, ${g(p, "employé", "employée")} par la Société ${em.companyName} du ${frDate(info.hiredOn)} au ${frDate(info.endDate)} en qualité ${deNom(info.position)}, au titre d'un contrat de travail ${contract}, reconnais avoir reçu de la Société, pour solde de tout compte, la somme de ${total ? `${eur(total)} (${amountInWords(total)})` : "……………… €"}, en paiement des salaires, accessoires du salaire et indemnités de toute nature dus au titre de l'exécution et de la cessation de mon contrat de travail.`,
     },
     { kind: "heading", text: "DÉTAIL DES SOMMES VERSÉES (MONTANTS BRUTS DU DERNIER BULLETIN)" },
     {

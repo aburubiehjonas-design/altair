@@ -4,7 +4,7 @@ import { Fragment } from "react";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { Money, formatEUR } from "@/lib/finance";
+import { Money, formatEUR, formatEcart } from "@/lib/finance";
 import { SNAPSHOT_KEYS, SNAPSHOT_LABELS, monthLabel, periodCloseOverview } from "@/lib/services/finance/period-close";
 import {
   Alert,
@@ -25,7 +25,7 @@ export const metadata: Metadata = { title: "Clôtures" };
 
 const parisToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
 const eur = (v: string | null) => (v === null ? "Donnée manquante" : formatEUR(Money.of(v)));
-const signed = (v: string | null) => (v === null ? "—" : `${v.startsWith("-") ? "" : "+"}${formatEUR(Money.of(v))}`);
+const signed = (v: string | null) => (v === null ? "—" : formatEcart(Money.of(v)));
 
 /** Rouvrir un mois : motif obligatoire, inscrit au journal. */
 function ReopenForm({ establishmentId, month }: { establishmentId: string; month: string }) {

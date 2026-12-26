@@ -588,12 +588,14 @@ export async function runSignatureReminders(
             expiresAt: r.expiresAt,
             sender: cfg.senderName,
           });
-          await enqueueMail(
+          const queued = await enqueueMail(
             tx,
             r.organizationId,
             { kind: "signature_relance", to, ...m, signatureRequestId: r.id },
             cfg,
           );
+          // Refusée au dernier moment (limite atteinte entre-temps) : tout est annulé, le lien déjà reçu reste valable (C16-189).
+          if (!queued) throw new Error("relance non mise en file, l'ancien lien est gardé");
           // La demande prévenait aussi le téléphone, la relance non : un salarié qui ne lit pas ses e-mails n'était pas relancé.
           await remindInApp(tx, r, e?.userId ?? null);
           await writeAudit(tx, {

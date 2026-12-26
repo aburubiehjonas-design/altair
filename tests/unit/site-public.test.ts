@@ -18,8 +18,11 @@ import {
 import { IALTAIR_CERTITUDES, IALTAIR_THEMES } from "@/lib/site/ialtair";
 import { CORRECTIVE_ACTIONS } from "@/lib/haccp/corrective-text";
 import { lireQuestion } from "@/lib/ialtair/intentions";
+import { embaucheDemandee } from "@/lib/ialtair/embauche";
+import { fermetureDemandee } from "@/lib/ialtair/fermeture";
 import { regleDuTravail } from "@/lib/ialtair/savoir";
 import { normaliser } from "@/lib/ialtair/texte";
+import { usageDemande } from "@/lib/ialtair/usages";
 import { ALL_SITE_PATHS, CONTACT } from "@/lib/site/nav";
 import { CONSEIL_THEMES, CONSEILS, conseilPath, conseilShot } from "@/lib/site/conseils";
 import sitemap from "@/app/sitemap";
@@ -762,10 +765,13 @@ describe("site public : audit 360° (chantier 09)", () => {
   it("page IA.LTAIR : chaque question montrée est comprise par l'application, les mentions sont celles de l'écran (tour 11)", () => {
     const questions = [...IALTAIR_THEMES.flatMap((t) => t.questions), ...IALTAIR.questions];
     expect(questions.length).toBeGreaterThanOrEqual(20);
+    // Une urgence ne se traite pas d'abord dans un logiciel : les numéros de secours restent écrits (tour 51).
+    expect(IALTAIR_THEMES.find((t) => t.title === "Les urgences")?.note).toMatch(/d'abord le 15, le 18 ou le 112/);
     for (const q of questions) {
       const lu = lireQuestion(q.replace(/\u00a0|\u202f/g, " "));
-      const regle = regleDuTravail(normaliser(q.replace(/\u00a0|\u202f/g, " ")));
-      expect(lu.intentions.length + (regle ? 1 : 0), q).toBeGreaterThan(0);
+      const dit = normaliser(q.replace(/\u00a0|\u202f/g, " "));
+      const connue = regleDuTravail(dit) ?? fermetureDemandee(dit) ?? embaucheDemandee(dit) ?? usageDemande(dit);
+      expect(lu.intentions.length + (connue ? 1 : 0), q).toBeGreaterThan(0);
       expect(lu.ordre, q).toBeNull();
     }
     const ecran = readFileSync("src/app/(app)/ialtair/reponse.tsx", "utf8");

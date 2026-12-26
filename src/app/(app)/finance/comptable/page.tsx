@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { hasPermission } from "@/lib/auth/permissions";
 import { LoansCard } from "./loans";
 import { requirePage } from "@/lib/auth/session";
-import { Money, SIG_ROWS, amountChange, formatEUR, yearLabel, type Figure, type Period, type Sig } from "@/lib/finance";
+import { Money, SIG_ROWS, amountChange, formatEUR, yearLabel, sigFigure, type Sig } from "@/lib/finance";
 import { accountingView, type AccountingView } from "@/lib/services/finance/accounting-balance";
 import { Alert, Card, CardTitle, PageHeader, tableClass } from "@/components/ui/primitives";
 import { FigureCard } from "@/components/finance/figure";
@@ -16,34 +16,6 @@ import { lateSalesNotice, salesHolesNotice } from "@/lib/home/late-sales";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Chiffres du comptable" };
-
-const SOURCE = "Balance comptable Pennylane (GET /trial_balance, lecture seule)";
-
-function fig(sig: Sig | null, key: keyof Sig, label: string, period: Period, row?: (typeof SIG_ROWS)[number]): Figure {
-  const v = sig ? String(sig[key]) : null;
-  return {
-    key: `sig_${key}`,
-    label,
-    value: v,
-    unit: "EUR",
-    status: v === null ? "missing" : "real_unvalidated",
-    reliability: v === null ? "none" : "high",
-    formula: row?.hint ?? "",
-    sources: [SOURCE],
-    period,
-    lastSyncAt: null,
-    computedAt: new Date().toISOString(),
-    validation: "not_validated",
-    evidence: [],
-    isDemo: false,
-    warnings:
-      v === null
-        ? ["Aucune écriture dans Pennylane sur la période."]
-        : [
-            "Chiffres du comptable à date : écritures de fin de mois ou d'exercice (stock, amortissements, paie) parfois passées plus tard.",
-          ],
-  };
-}
 
 const eur = (v: string | null) =>
   v === null ? (
@@ -83,17 +55,11 @@ export default async function AccountantPage({
     v && (
       <FigureCard
         key={key}
-        figure={fig(
-          v.sig,
-          key,
-          label,
-          v.period,
-          SIG_ROWS.find((r) => r.key === key),
-        )}
+        figure={sigFigure(v.sig, key, label, v.period)}
         emphasis={emphasis}
-        previous={fig(v.sigPrevious, key, label, v.previousPeriod)}
+        previous={sigFigure(v.sigPrevious, key, label, v.previousPeriod)}
         previousLabel={y1}
-        previous2={fig(v.sigPrevious2, key, label, v.previousPeriod2)}
+        previous2={sigFigure(v.sigPrevious2, key, label, v.previousPeriod2)}
         previous2Label={y2}
       />
     );

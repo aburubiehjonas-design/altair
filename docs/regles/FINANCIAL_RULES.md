@@ -612,3 +612,4 @@ Remises fournisseurs (les remises de vente sont traitées depuis v0.83, FIN-SALE
 - Débits et crédits de la période différents : la page le dit avec l'écart, les chiffres restent affichés.
 - Comparaisons : un an et deux ans avant ; des mois entiers face à des mois entiers, 29 février compris (C19-261).
 - Export FEC ou grand livre : du premier jour de l'exercice de la société (mois de clôture, décembre s'il est inconnu) à aujourd'hui, dates modifiables (C19-262).
+- IA.LTAIR répond avec la même balance pour l'EBE, les emprunts et les intérêts (C19-268, C19-269) : réponse « partielle », jamais définitive ; un seul capital restant dû inconnu rend le total manquant ; sans Pennylane ou sans le droit « accounting.view », aucun chiffre.
