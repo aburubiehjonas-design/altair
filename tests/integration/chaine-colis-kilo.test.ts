@@ -1,3 +1,4 @@
+import { listAllOffers } from "@/lib/services/purchasing/supplier-offers";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -72,6 +73,33 @@ describe("Colis → unité → kilo, de bout en bout (ACHATS-003)", () => {
       lines: p.map((l) => ({ itemId: l.item!.id, priceHt: l.newPrice!, offerPriceHt: l.filePrice, ref: l.ref })),
     });
     expect(r.applied).toBe(2);
+  });
+
+  it("mercuriale au colis : le contenu écrit dans le fichier passe avant celui de la fiche (C03-276)", async () => {
+    const lait = await createProduct(A.ctx, { name: "Lait entier", unit: "L", category: "food" });
+    const file = (s: string) => csv(`Réf;Désignation;Conditionnement;Prix HT\n${s}\n`);
+    const see = async (s: string) => {
+      const [l] = await previewPriceList(A.ctx, sup, file(s), "pack");
+      return [l!.newPrice, l!.filePack ?? null, l!.status];
+    };
+    // Fiche au carton de 5 kg à 8 € le kilo : le fournisseur passe au carton de 10 kg.
+    expect(await see("B05;Beurre doux;Carton 10 kg;82,00")).toEqual(["8.2", "10", "hausse"]);
+    // Le dernier prix ne confirme que la fiche : « 2,5 kg » décrit autre chose que le colis.
+    expect(await see("B05;Beurre doux;Plaque 2,5 kg;41,00")).toEqual(["8.2", null, "hausse"]);
+    // Rien ne confirme : à vérifier, ligne décochée.
+    expect(await see("B05;Beurre doux;Carton 10 kg;300,00")).toEqual(["30", "10", "unite_differente"]);
+    // Aucune contenance écrite : celle de la fiche, comme avant.
+    expect(await see("B05;Beurre doux;Carton;41,00")).toEqual(["8.2", null, "hausse"]);
+    // Fiche sans colis : celui du fichier suffit, et l'offre le garde.
+    expect(await see(";Lait entier;Carton 6x1L;6,60")).toEqual(["1.1", "6", "nouveau"]);
+    await applyPriceList(A.ctx, sup, {
+      fileName: "lait.csv",
+      effectiveDate: "2026-11-02",
+      basis: "pack",
+      lines: [{ itemId: lait.id, priceHt: "1.1", offerPriceHt: "6.6", offerPackSize: "6", unit: "L", packSize: null }],
+    });
+    const offer = (await listAllOffers(A.ctx)).find((o) => o.offer.itemId === lait.id)!.offer;
+    expect([offer.priceHt, offer.contentQuantity]).toEqual(["6.600000", "6.0000"]);
   });
 
   it("commande : prix au kilo proposé, quantité saisie en cartons convertie en kilos", async () => {

@@ -34,7 +34,7 @@ export function RevenueCard({ revenue: r }: { revenue: Revenue }) {
     ],
     [
       "Abonnés après l'essai",
-      trials.rate === null ? "Donnée manquante" : `${trials.rate} %`,
+      trials.rate === null ? "Donnée manquante" : `${trials.rate}\u00a0%`,
       `${pluriel(trials.running, "essai")} en cours, ${pluriel(trials.ended, "fini")} sans abonnement`,
     ],
   ];

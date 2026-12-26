@@ -2,6 +2,7 @@
 import { useRef, type ComponentProps } from "react";
 import { useSearchParams } from "next/navigation";
 import { Store } from "lucide-react";
+import { FormFade } from "@/components/ui/form-pending";
 import { useCurseurRendu } from "@/lib/react/curseur-rendu";
 import { restaurantAffiche } from "@/lib/web/establishment-choice";
 import { listeAuClavier } from "@/lib/web/liste-au-clavier";
@@ -52,6 +53,7 @@ function Liste({
       data-restaurant-switcher
       data-current-all={current === "e:all" ? "true" : "false"}
     >
+      <FormFade />
       <input ref={retour} type="hidden" name="back" defaultValue={back} />
       <input ref={vue} type="hidden" name="vue" defaultValue="" />
       <label className="flex h-9 pointer-coarse:h-11 w-full min-w-0 max-w-[60vw] items-center overflow-hidden gap-1.5 rounded-full border border-border bg-surface pl-3 pr-1 shadow-xs sm:max-w-xs">

@@ -4,13 +4,13 @@
  * Droits : « sales.view ». Masse salariale en % : « finance.view » en plus ; montants de salaires : « team.sensitive » en plus.
  */
 import { allFor } from "@/lib/db/concurrency";
-import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, max, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt, lte, max, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, addDays, comparisonPeriod, weakestStatus, type DataStatus } from "@/lib/finance";
 import { objectifEnVigueur } from "@/lib/finance/planning-objectives";
-import { departmentOf, notableDatesOn, publicHolidayOn, schoolHolidayOn, schoolZoneOf } from "@/lib/forecast/calendar";
+import { schoolHolidayOn, schoolZoneOf } from "@/lib/forecast/calendar";
 import {
   HISTORY_DAYS,
   MONTH_KEY,
@@ -31,20 +31,18 @@ import {
   weekInsights,
   weekdayProfile,
   weeksOfMonth,
-  type CalendarNote,
   type DayGoal,
   type DaySales,
   shareOf,
 } from "@/lib/administratif/objectives";
 import { mondayOf } from "@/lib/team/planning";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { ensureSchoolCalendar } from "@/lib/services/steering/public-data";
 import { getOperatingResult, lastSalesImport } from "@/lib/services/steering/reporting";
 import { getOrganization } from "@/lib/services/account/structure";
 import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
 import { planningObjectives, saveDayBudgets } from "@/lib/services/team/planning-strip";
 import { saveSalesGoal } from "@/lib/services/finance/budget";
-import { enteredClosuresUnchecked } from "@/lib/services/finance/forecast";
+import { calendarNotes, dailySales, type Est } from "@/lib/services/finance/goal-pace";
 import { yearCompareMode } from "@/lib/services/team/my-money";
 import { DomainError } from "@/lib/errors";
 
@@ -84,34 +82,6 @@ const averageOf = (rows: readonly DaySales[]) =>
       )
     : null;
 
-async function dailySales(ctx: AccessContext, estId: string, from: string, to: string, dbx: DB): Promise<DaySales[]> {
-  const rows = await dbx
-    .select({
-      date: S.businessDate,
-      ttc: sql<string>`sum(${S.amountTtc})::text`,
-      ht: sql<string>`sum(${S.amountHt})::text`,
-      covers: sql<string | null>`CASE WHEN bool_and(${S.covers} IS NOT NULL) THEN sum(${S.covers})::text END`,
-      statuses: sql<DataStatus[]>`array_agg(distinct ${S.dataStatus}::text)`,
-    })
-    .from(S)
-    .where(
-      and(
-        eq(S.organizationId, ctx.organizationId),
-        eq(S.establishmentId, estId),
-        gte(S.businessDate, from),
-        lte(S.businessDate, to),
-      ),
-    )
-    .groupBy(S.businessDate);
-  return rows.map((r) => ({
-    date: r.date,
-    ttc: r.ttc,
-    ht: r.ht,
-    covers: r.covers === null ? null : Number(r.covers),
-    status: weakestStatus(r.statuses),
-  }));
-}
-
 /** Dernier jour de vente importé avant aujourd'hui : la journée en cours n'est jamais comparée à son objectif. */
 async function lastSoldDay(ctx: AccessContext, estId: string, today: string, dbx: DB): Promise<string | null> {
   const [r] = await dbx
@@ -119,51 +89,6 @@ async function lastSoldDay(ctx: AccessContext, estId: string, today: string, dbx
     .from(S)
     .where(and(eq(S.organizationId, ctx.organizationId), eq(S.establishmentId, estId), lt(S.businessDate, today)));
   return r?.d ?? null;
-}
-
-type Est = Awaited<ReturnType<typeof requireEstablishment>>;
-async function calendarNotes(ctx: AccessContext, est: Est, from: string, to: string, dbx: DB) {
-  const E = schema.forecastEvents;
-  const [, events, closures] = await allFor(dbx, [
-    () => ensureSchoolCalendar(dbx),
-    () =>
-      dbx
-        .select()
-        .from(E)
-        .where(
-          and(
-            eq(E.organizationId, ctx.organizationId),
-            lte(E.fromDay, to),
-            gte(E.toDay, from),
-            or(isNull(E.establishmentId), eq(E.establishmentId, est.id)),
-          ),
-        )
-        .orderBy(asc(E.fromDay)),
-    // C19-134 : fermetures des Réservations et de HACCP ; un congé noté dans HACCP gardait son objectif.
-    () => enteredClosuresUnchecked(ctx, [est.id], { from, to }, dbx),
-  ]);
-  const closed = new Set(closures.map((c) => c.date));
-  const department = departmentOf(est.postalCode);
-  return new Map<string, CalendarNote>(
-    daysBetween(from, to).map((date) => {
-      const own = events.filter((e) => e.fromDay <= date && e.toDay >= date);
-      const holiday = publicHolidayOn(date, department);
-      return [
-        date,
-        {
-          date,
-          closed: closed.has(date),
-          labels: [
-            ...(closed.has(date) ? ["Fermé"] : []),
-            ...(holiday ? [holiday] : []),
-            ...notableDatesOn(date).filter((l) => !l.startsWith("Passage à l'heure")),
-            ...own.map((e) => e.label),
-          ],
-          impacts: own.flatMap((e) => (e.impactPct === null ? [] : [e.impactPct])),
-        },
-      ];
-    }),
-  );
 }
 
 /** Objectifs et ventes, jour par jour, des mois demandés (consécutifs, du plus ancien au plus récent). */

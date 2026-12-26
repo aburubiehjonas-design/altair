@@ -2,7 +2,8 @@
  * Budget mensuel : objectifs saisis par la direction, par établissement et par mois (CA HT, couverts, charges HT,
  * food cost, beverage cost, labor cost), comparés au réalisé estimé d'ALTAIR (ventes importées, charges saisies).
  * Un objectif n'est jamais un chiffre réalisé ; le réalisé reste une estimation de gestion (Pennylane fait foi).
- * Mois en cours : l'objectif en montant est ramené au prorata des jours écoulés pour juger « à date ».
+ * Mois en cours : l'objectif de ventes et de couverts « à date » suit les jours forts et les fermetures, comme Administratif ›
+ * Objectif (C19-267) ; celui des charges reste au prorata des jours écoulés, comme le loyer et les abonnements comptés en face.
  */
 import { salesHolesNotice, type SalesHole } from "@/lib/home/late-sales";
 import { souffleur } from "@/lib/web/souffleur";
@@ -33,6 +34,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { historyTotalsFor } from "@/lib/services/finance/sales-history";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { salesArrivals } from "@/lib/services/finance/forecast";
+import { goalPace } from "@/lib/services/finance/goal-pace";
 import { revenueSplit } from "@/lib/services/team/my-money";
 import { DomainError } from "@/lib/errors";
 import { comparisonPeriod } from "@/lib/finance/profit";
@@ -156,7 +158,11 @@ export async function budgetYearGoal(
     : [];
   // Jours clos seulement (C19-130), des deux côtés.
   const yesterday = addDaysIso(today, -1);
-  const goal = yearGoal(rows, establishmentIds, year, yesterday);
+  const pace =
+    yesterday.startsWith(`${year}-`) && rows.some((r) => r.revenueHt !== null)
+      ? await goalPace(ctx, establishmentIds, yesterday.slice(0, 7), yesterday, today, dbx)
+      : null;
+  const goal = yearGoal(rows, establishmentIds, year, yesterday, pace?.shares);
   const from = `${year}-01-01`;
   const end = `${year}-12-31`;
   // Aucun objectif de l'année ou année à venir : rien à comparer, le réalisé n'est pas lu.
@@ -430,12 +436,13 @@ export async function budgetVsActual(
   const gapPeriod = current ? { from: period.from, to: today } : period;
   // Même période l'an dernier : repère de la part des achats (C-02). Même règle de dates que Mon argent (mois en cours : mêmes
   // jours de la semaine), sinon les deux pages annonçaient deux montants manquants différents (C19-028).
-  const [r, split, lastYear, untilToday, arrivals] = await Promise.all([
+  const [r, split, lastYear, untilToday, arrivals, pace] = await Promise.all([
     getOperatingResult(ctx, establishmentIds, actualPeriod, dbx),
     revenueSplit(ctx, establishmentIds, actualPeriod, dbx),
     getOperatingResult(ctx, establishmentIds, comparisonPeriod(gapPeriod, yearCompareMode(gapPeriod))!, dbx),
     gapPeriod.to === actualPeriod.to ? null : getOperatingResult(ctx, establishmentIds, gapPeriod, dbx),
     salesArrivals(ctx, establishmentIds, period, today, dbx),
+    current ? goalPace(ctx, establishmentIds, month, addDaysIso(today, -1), today, dbx) : null,
   ]);
   // Ventes pas toutes reçues (C19-131) : ni retard sur l'objectif, ni ratio de coût trop haut ne peuvent être affirmés.
   const salesLate = r.revenueFromBooks === "all" ? [] : arrivals.late.filter((l) => l.missing >= 2);
@@ -451,6 +458,9 @@ export async function budgetVsActual(
     if (!complete || vals.some((x) => x === null)) return null;
     return vals.reduce<D>((acc, x) => acc.plus(toDecimal(String(x), k)), new D(0));
   };
+  /** Objectif attendu à ce jour : chaque restaurant selon ses jours forts et ses fermetures. */
+  const expected = (k: "revenueHt" | "covers") =>
+    rows.reduce((a, x) => a.plus(new D(x[k] ?? 0).times(pace?.shares.get(x.establishmentId) ?? 0)), new D(0));
   const weighted = (k: CostGoalKey) => (complete ? weightedGoal(rows, k) : null);
 
   const volume = (
@@ -461,7 +471,12 @@ export async function budgetVsActual(
     lowerIsBetter: boolean,
   ): BudgetLine => {
     const target = sum(key);
-    const toDate = target === null ? null : current ? target.times(elapsed).div(daysInMonth) : target;
+    const toDate =
+      target === null || !current
+        ? target
+        : key === "chargesHt"
+          ? target.times(elapsed).div(daysInMonth)
+          : expected(key);
     const a = actual.value === null ? null : toDecimal(actual.value, label);
     const attainment =
       toDate === null || a === null || toDate.isZero() ? null : a.div(toDate).times(100).toDecimalPlaces(1);
@@ -519,6 +534,8 @@ export async function budgetVsActual(
     salesLate,
     elapsed,
     daysInMonth,
+    /** Jours d'ouverture qui restent, aujourd'hui compris ; null hors du mois en cours. */
+    openDaysLeft: pace?.openDaysLeft ?? null,
     current,
     budgeted: rows.length,
     establishments: establishmentIds.length,

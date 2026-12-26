@@ -25,6 +25,32 @@ describe("Ensuite (bas de page dessiné juste après le haut)", () => {
   });
 });
 
+/** Tour 46 : au téléphone, seul ce qui se voit d'abord ; un écran plus large montre déjà ces lignes. */
+describe("Ensuite réservé au téléphone", () => {
+  it("envoie quand même tout le contenu depuis le serveur", () => {
+    const html = renderToStaticMarkup(
+      createElement(Ensuite, { telephone: true } as ComponentProps<typeof Ensuite>, createElement("p", null, "Stock")),
+    );
+    expect(html).toBe("<p>Stock</p>");
+  });
+
+  it("n'attend pas sur un écran plus large qu'un téléphone", () => {
+    expect(lis("src/components/ui/ensuite.tsx")).toContain("(telephone && !petitEcran())");
+  });
+
+  it("garde toutes les lignes : le début et la suite partent de la même liste", () => {
+    const inventaires = lis("src/app/(app)/stocks/inventaires/page.tsx");
+    expect(inventaires).toContain("jours.slice(0, 3).map(jour)");
+    expect(inventaires).toContain("jours.slice(3).map(jour)");
+    const mercuriales = lis("src/app/(app)/achats/mercuriales/mercuriales-tableau.tsx");
+    expect(mercuriales).toContain("lignes.slice(0, 10)");
+    expect(mercuriales).toContain("lignes.slice(10)");
+    const planning = lis("src/app/(app)/planning/week-table.tsx");
+    expect(planning).toContain("first.slice(0, cutPhone)");
+    expect(planning).toContain("first.slice(cutPhone)");
+  });
+});
+
 describe("retour en arrière", () => {
   beforeEach(() => {
     oublieLeRetour();

@@ -81,7 +81,7 @@ export default async function CataloguePage({
   const noSupplier = !cat.items.length && !(await listSuppliers(s.ctx)).length;
   return (
     <>
-      <ModuleHeader title="Commander">
+      <ModuleHeader title={canManage ? "Commander" : "Produits et prix"}>
         {scope.establishments.length > 1 ? (
           <AutoForm className="flex items-center gap-2" label="Établissement">
             <Select

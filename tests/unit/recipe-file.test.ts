@@ -93,6 +93,25 @@ describe("Import de fiches techniques : lecture du fichier (v0.325)", () => {
     ]);
   });
 
+  it("fractions de recette lues, écritures douteuses laissées à corriger (C03-278)", () => {
+    const read = (quantity: string, unit: string) => {
+      const l = extractRecipes([
+        ["Fiche", "Ingrédient", "Quantité", "Unité"],
+        ["Salade", "Citron", quantity, unit],
+      ]).recipes[0]!.lines[0]!;
+      return [l.quantity, l.unit, l.problem === null];
+    };
+    expect(read("1/2", "pièce")).toEqual(["0.5", "pièce", true]);
+    expect(read("½ botte", "")).toEqual(["0.5", "botte", true]);
+    expect(read("1 1/2 kg", "")).toEqual(["1.5", "kg", true]);
+    expect(read("1½", "L")).toEqual(["1.5", "L", true]);
+    expect(read("2 et 1/4", "L")).toEqual(["2.25", "L", true]);
+    expect(read("⅔", "L")).toEqual(["0.666667", "L", true]);
+    expect(read("1/2 dl", "")).toEqual(["5", "cl", true]);
+    for (const q of ["2/3", "1/2/2026", "01/02/2026", "11/2", "1/20", "1/2,5", "1/0"])
+      expect([q, read(q, "pièce")[2]]).toEqual([q, false]);
+  });
+
   it.each(["utf-16le", "utf-16be"])("fichier « Texte Unicode » d'Excel (%s)", (kind) => {
     const text = "\uFEFFFiche\tIngrédient\tQuantité\tUnité\r\nPurée\tCrème épaisse\t20\tcl\r\n";
     const bytes = Uint8Array.from(Buffer.from(text, "utf16le"));

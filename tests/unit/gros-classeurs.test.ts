@@ -3,6 +3,7 @@ import { PDFDocument, StandardFonts, type PDFFont } from "pdf-lib";
 import { describe, expect, it, vi } from "vitest";
 import { missingCells } from "@/lib/pdf-engine/excel";
 import { oneSheet } from "@/lib/pdf-engine/one-sheet";
+import { wrap } from "@/lib/compliance/posting-pdf";
 import { fitText } from "@/lib/documents/pdf-scripts";
 import { renderExportPdf } from "@/lib/purchasing/mercuriale-export";
 import { xlsxBook, xlsxDoc, type BookCell } from "@/lib/reports/xlsx";
@@ -101,5 +102,25 @@ describe("grosse mercuriale en PDF", () => {
     const measured = vi.spyOn(font, "widthOfTextAtSize");
     fitText(font, name.repeat(20), 9, 100);
     expect(measured.mock.calls.length).toBeLessThan(20);
+  });
+
+  it("un mot sans espace passe à la ligne au même endroit, en quelques mesures", async () => {
+    const font: PDFFont = await (await PDFDocument.create()).embedFont(StandardFonts.Helvetica);
+    const word = "AVo.Ta,W12Ty-RéF".repeat(12);
+    const oneByOne = (width: number) => {
+      const out: string[] = [];
+      let line = word;
+      while (font.widthOfTextAtSize(line, 9) > width && line.length > 1) {
+        let n = line.length - 1;
+        while (n > 1 && font.widthOfTextAtSize(line.slice(0, n), 9) > width) n -= 1;
+        out.push(line.slice(0, n));
+        line = line.slice(n);
+      }
+      return [...out, line];
+    };
+    for (let width = 20; width < 260; width += 7) expect(wrap(word, font, 9, width)).toEqual(oneByOne(width));
+    const measured = vi.spyOn(font, "widthOfTextAtSize");
+    const lines = wrap(word.repeat(5), font, 9, 100);
+    expect(measured.mock.calls.length).toBeLessThan(lines.length * 20);
   });
 });
