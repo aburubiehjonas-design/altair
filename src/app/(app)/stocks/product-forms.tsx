@@ -481,18 +481,22 @@ export function LossForm({
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
-        <div>
-          <Label htmlFor="l-est" required>
-            Établissement
-          </Label>
-          <Select id="l-est" name="establishmentId" defaultValue={defaults.establishmentId}>
-            {establishments.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.name}
-              </option>
-            ))}
-          </Select>
-        </div>
+        {establishments.length > 1 ? (
+          <div>
+            <Label htmlFor="l-est" required>
+              Établissement
+            </Label>
+            <Select id="l-est" name="establishmentId" defaultValue={defaults.establishmentId}>
+              {establishments.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+        ) : (
+          <input type="hidden" name="establishmentId" value={defaults.establishmentId} />
+        )}
         <div>
           <Label htmlFor="l-date" required>
             Date
