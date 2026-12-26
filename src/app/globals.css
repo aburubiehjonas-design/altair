@@ -422,7 +422,9 @@ button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
      l'accueil garde sa rangée « Vos pages ». */
   :root[data-nav="rail"] [data-nav-recent] { display: none; }
   :root:not([data-nav="rail"]):has([data-nav-recent]) [data-recent-pages] { display: none; }
-  .app-grid { grid-template-columns: var(--nav-w) minmax(0, 1fr); transition: grid-template-columns 220ms var(--ease-out-soft); }
+  .app-grid { grid-template-columns: var(--nav-w) minmax(0, 1fr); }
+  /* Animé seulement quand on replie ou déplie le menu soi-même, jamais à l'ouverture d'une page (C10-072). */
+  :root[data-nav-anime] .app-grid { transition: grid-template-columns 220ms var(--ease-out-soft); }
 }
 /* Aide de la page (audit 360°, chantier 17) : à l'ordinateur, la page laisse la place au volet. Le bouton dont parle le guide
    n'est donc jamais caché derrière lui. */
