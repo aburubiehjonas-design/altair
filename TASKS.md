@@ -4,6 +4,7 @@
 
 - [x] v0.2494.0 : audit 360°, chantier 11, tour 60 : avec plusieurs restaurants, le retour et les onglets d'une fiche restent sur son restaurant (C11-101).
 - [x] v0.2503.0 : audit 360°, chantier 03, tour 45 : mercuriale exportée puis réimportée au bon prix (C03-274), carton gardé (C03-275), fournisseurs d'un même groupe (C03-272, C03-273).
+- [x] Audit 360°, chantier 18, tour 14 (v0.2481.0) : e-mails de connexion effacés avec le compte (C18-067), mot de passe sans nom d'utilisateur ni nom (C18-068).
 - [x] v0.2471.0 : audit 360°, chantier 11, tour 59 : avec plusieurs restaurants, onglets et fil d'Ariane restent sur le restaurant ouvert (C11-099) ; « Tout le HACCP » ouvre le restaurant en cause (C11-100).
 - [x] Audit 360°, chantier 04 Marketing, tour 43 (v0.2498) : hashtags, conseils de la semaine, description proposée et demande d'avis (C04-242 à C04-246).
 - [x] v0.2454.0 : audit 360°, chantier 11, tours 57 et 58 : dossier de contrôle, « Voir » seulement s'il y a un fichier (C11-095) ; accueil, les tuiles ouvrent le restaurant concerné (C11-096) ; Administratif, nombres des tuiles comme dans les pages (C11-097, C11-098).

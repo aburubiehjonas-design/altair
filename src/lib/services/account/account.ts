@@ -22,6 +22,7 @@ import {
   createVerifiedSession,
   effacerEssais,
   hashPassword,
+  identiteDansMotDePasse,
   hashToken,
   isThrottled,
   passwordCheckKey,
@@ -150,7 +151,7 @@ async function changePasswordUnscoped(
 ): Promise<{ mailOrganizationId: string | null }> {
   const u = await loadUser(userId, dbx);
   await requireCurrentPassword(u, input.current, dbx);
-  const policy = validatePasswordPolicy(input.next, u.email);
+  const policy = validatePasswordPolicy(input.next, u);
   if (policy) throw new AccountError(policy);
   if (input.next === input.current) throw new AccountError("Le nouveau mot de passe doit être différent de l'actuel.");
   const passwordHash = await hashPassword(input.next);
@@ -260,6 +261,15 @@ async function changeLoginUnscoped(
   const usernameChanged = (username || null) !== (u.username?.toLowerCase() ?? null);
   if (!emailChanged && !usernameChanged)
     throw new AccountError("Rien à changer : l'e-mail et le nom d'utilisateur sont déjà ceux-là.");
+  // Le mot de passe en cours ne doit pas reprendre le nouvel identifiant : la règle se contournait en changeant l'un après l'autre.
+  const repris = identiteDansMotDePasse(input.current, {
+    email: emailChanged ? email : undefined,
+    username: usernameChanged ? username : null,
+  });
+  if (repris)
+    throw new AccountError(
+      `Votre mot de passe contient ${repris} : changez d'abord votre mot de passe, puis réessayez.`,
+    );
   if (emailChanged) {
     const [taken] = await dbx
       .select({ id: schema.users.id })

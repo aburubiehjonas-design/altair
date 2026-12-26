@@ -37,17 +37,43 @@ const ARGON = { memoryCost: 19_456, timeCost: 2, parallelism: 1 } as const;
 /** En dessous, le début d'une adresse (« jo@ ») se retrouve par hasard dans un bon mot de passe : il n'est pas interdit. */
 const ADRESSE_MIN = 4;
 
-/** `email` : adresse du compte, dont le début ne doit pas se retrouver dans le mot de passe. */
-export function validatePasswordPolicy(pw: string, email?: string): string | null {
+/** Ce que tout collègue connaît du compte : le premier essai de quelqu'un qui veut y entrer. */
+export type Titulaire = { email?: string; username?: string | null; displayName?: string };
+/** Un nom court (« Li Na ») se retrouve par hasard dans un bon mot de passe. */
+const NOM_MIN = 8;
+const lettresSeules = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[^\p{L}]/gu, "");
+
+/** Ce que le mot de passe reprend du compte (« votre adresse e-mail »…), ou null. */
+export function identiteDansMotDePasse(pw: string, { email, username, displayName }: Titulaire): string | null {
+  const bas = pw.toLowerCase();
+  const debut = email?.split("@")[0]!.trim().toLowerCase() ?? "";
+  if (debut.length >= ADRESSE_MIN && bas.includes(debut)) return "votre adresse e-mail";
+  const identifiant = username?.trim().toLowerCase() ?? "";
+  if (identifiant.length >= ADRESSE_MIN && bas.includes(identifiant)) return "votre nom d'utilisateur";
+  // Prénom et nom, dans un sens ou dans l'autre, avec ou sans espace, accent ou chiffres (C18-068).
+  const mots = (displayName ?? "").trim().split(/\s+/).map(lettresSeules).filter(Boolean);
+  const lettres = lettresSeules(pw);
+  if (
+    mots.length > 1 &&
+    [mots.join(""), [...mots.slice(1), mots[0]].join("")].some((n) => n.length >= NOM_MIN && lettres.includes(n))
+  )
+    return "votre prénom et votre nom";
+  return null;
+}
+
+/** `titulaire` : le compte, dont l'e-mail, le nom d'utilisateur et le nom ne doivent pas se retrouver dans le mot de passe. */
+export function validatePasswordPolicy(pw: string, titulaire: Titulaire = {}): string | null {
   if (pw.length < MIN_PASSWORD_LENGTH)
     return `Le mot de passe doit contenir au moins ${MIN_PASSWORD_LENGTH} caractères.`;
   if (pw.length > 256) return "Mot de passe trop long.";
   if (isTooCommon(pw))
     return "Mot de passe trop facile à deviner. Choisissez plutôt trois mots sans rapport entre eux.";
-  const debut = email?.split("@")[0]!.trim().toLowerCase() ?? "";
-  if (debut.length >= ADRESSE_MIN && pw.toLowerCase().includes(debut))
-    return "Le mot de passe ne doit pas contenir votre adresse e-mail.";
-  return null;
+  const repris = identiteDansMotDePasse(pw, titulaire);
+  return repris ? `Le mot de passe ne doit pas contenir ${repris}.` : null;
 }
 
 export const hashPassword = (pw: string) => hash(pw, ARGON);
