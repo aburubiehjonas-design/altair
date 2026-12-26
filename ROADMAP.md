@@ -8,7 +8,6 @@
 **26/12/2026 (v0.2534)** : Marketing, tour 44 : noms accordés dans les textes à marqueurs, horaires estimés jamais donnés pour vrais.
 **26/12/2026 (v0.2565.0)** : Aide, audit 360°, tour 65 : guides des durées de travail, de la conversion et de la protection d'un PDF.
 
-
 **26/12/2026 (v0.2535.0)** : Mon compte, copie des données en mots clairs, appareils plus courts (audit 360°, chantier 18, tour 15).
 **26/12/2026 (v0.2538.0)** : mercuriale au colis lue avec le contenu du fichier, stock exporté réimportable, fractions dans l'import de recettes (audit 360°, chantier 03, tour 46).
 **26/12/2026 (v0.2540.0)** : Aide, audit 360°, tour 64 : une phrase simple sous chaque chiffre, cinq guides de plus, questions du contre-audit corrigées.
