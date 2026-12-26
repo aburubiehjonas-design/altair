@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 
 /**
  * Optimisation du site vitrine (v0.686) : le site public ne télécharge plus les 196 Ko de CSS de toute l'application.
- * La mise en page racine n'importe plus globals.css ; chaque espace de l'application l'importe dans sa propre mise en
- * page, et /decouvrir charge site-tailwind.css (mêmes règles, générées seulement depuis les fichiers du site).
+ * La mise en page racine n'importe plus globals.css ; chaque espace de l'application importe application.css (globals.css
+ * sans les classes du site) dans sa propre mise en page, et /decouvrir charge site-tailwind.css (mêmes règles, générées seulement depuis les fichiers du site).
  */
 const APP = "src/app";
 const SRC = resolve("src");
@@ -18,17 +18,19 @@ const walk = (dir: string): string[] =>
 
 describe("CSS du site public séparée de celle de l'application", () => {
   it("la mise en page racine ne charge plus la CSS de l'application", () => {
-    expect(readFileSync(join(APP, "layout.tsx"), "utf8")).not.toMatch(/import\s+["']\.\/globals\.css["']/);
+    expect(readFileSync(join(APP, "layout.tsx"), "utf8")).not.toMatch(
+      /import\s+["']\.\/(?:globals|application)\.css["']/,
+    );
   });
 
-  it("chaque espace de l'application (hors site public) importe globals.css dans sa mise en page", () => {
+  it("chaque espace de l'application (hors site public) importe application.css dans sa mise en page", () => {
     const missing: string[] = [];
     for (const d of readdirSync(APP)) {
       const dir = join(APP, d);
       if (!statSync(dir).isDirectory() || d === "api" || d === "decouvrir") continue;
       if (!walk(dir).some((f) => /[/\\]page\.tsx$/.test(f))) continue; // routes sans page (fichiers, redirections)
       const layout = join(dir, "layout.tsx");
-      if (!existsSync(layout) || !/import\s+["']\.\.\/globals\.css["']/.test(readFileSync(layout, "utf8")))
+      if (!existsSync(layout) || !/import\s+["']\.\.\/application\.css["']/.test(readFileSync(layout, "utf8")))
         missing.push(d);
     }
     expect(missing).toEqual([]);
@@ -52,6 +54,23 @@ describe("CSS du site public séparée de celle de l'application", () => {
     expect(l.indexOf('import "./site-tailwind.css"')).toBeLessThan(l.indexOf('import "./site.css"'));
     const css = readFileSync(join(APP, "decouvrir/site-tailwind.css"), "utf8");
     expect(css).toMatch(/@import "\.\.\/globals\.css" source\(none\);/);
+  });
+
+  it("la feuille de l'application laisse au site ses classes, sans les retirer à celle du site (tour 44)", () => {
+    const css = readFileSync(join(APP, "application.css"), "utf8");
+    expect(css).toContain('@import "./globals.css";');
+    expect(css).toContain('@source not "../components/site";');
+    expect(css).toContain('@source not "./decouvrir";');
+    // Écrite dans globals.css, que le site importe, l'exclusion viderait la feuille du site sans aucune erreur.
+    expect(readFileSync(join(APP, "globals.css"), "utf8")).not.toMatch(/@source not "/);
+    // Un écran qui emprunterait un composant du site le montrerait sans mise en forme : seule une adresse d'icône est prise.
+    const emprunts = walk(SRC)
+      .filter((f) => /\.tsx?$/.test(f) && !/[/\\](decouvrir|site)[/\\]/.test(relative(SRC, f)))
+      .flatMap((f) => [
+        ...readFileSync(f, "utf8").matchAll(/import\s+([^;]*?)\s+from\s+["']@\/components\/site\/[^"']+["']/g),
+      ])
+      .map((m) => m[1]);
+    expect([...new Set(emprunts)]).toEqual(["{ storeAppIcon }"]);
   });
 
   it("la feuille du site est repérable et coupée hors du site (v0.798.2, page vide après reconnexion)", () => {

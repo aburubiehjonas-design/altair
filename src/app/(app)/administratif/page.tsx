@@ -134,7 +134,7 @@ export default async function AdministratifPage({
       title: "Fiches de poste",
       sub: "À lire, signer et télécharger en PDF",
       big: jobs.sheets.length ? pluriel(jobs.sheets.length, "poste") : "À créer",
-      badge: unsigned ? <Badge tone="warning">{unsigned} à signer</Badge> : null,
+      badge: unsigned ? <Badge tone="warning">{unsigned} à faire signer</Badge> : null,
     },
     {
       href: `/administratif/ventes${q}`,

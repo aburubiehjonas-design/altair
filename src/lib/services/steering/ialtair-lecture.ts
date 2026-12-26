@@ -15,7 +15,7 @@ import { type Contexte } from "@/lib/ialtair/reponse";
 import { type Avant, relireApresUneRegle, relireSuite } from "@/lib/ialtair/suites";
 import { addMonths } from "@/lib/ops/rules";
 import { todayParis } from "@/lib/web/scope";
-import { relireRaccourci } from "@/lib/ialtair/calculs";
+import { relireRaccourci } from "@/lib/ialtair/raccourcis";
 import * as presence from "@/lib/services/steering/ialtair-presence";
 import { MEME_QUESTION, SUR_UNE_PERSONNE, precise, CHEZ_UN_FOURNISSEUR } from "@/lib/services/steering/ialtair-sujets";
 import { motsDePeriode } from "@/lib/services/steering/ialtair-periodes";

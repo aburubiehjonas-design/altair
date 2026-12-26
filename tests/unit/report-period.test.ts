@@ -12,7 +12,7 @@ import {
   sameLastYear,
   weekOf,
 } from "@/lib/reports/period";
-import { parisHour, publicAppUrl } from "@/lib/scheduler";
+import { parisHour, publicAppUrl } from "@/lib/scheduler-commun";
 
 describe("périodes des rapports", () => {
   it("mois, semaine (lundi-dimanche), mois et semaine écoulés", () => {
