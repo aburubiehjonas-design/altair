@@ -1,12 +1,13 @@
 /** IA.LTAIR : les ventes de chaque serveur, quand le fichier de caisse porte son nom (CA15-98). Lecture seule. */
 import { hasPermission } from "@/lib/auth/permissions";
-import { formatEUR, Money } from "@/lib/finance";
+import { formatEUR, Money, toDecimal } from "@/lib/finance";
 import { formatFigure } from "@/components/finance/figure";
 import { lirePeriode, periodeTexte } from "@/lib/ialtair/periode";
 import type { Bloc } from "@/lib/ialtair/reponse";
 import { pathHidden } from "@/lib/modules/packs";
 import type { Demandeur } from "@/lib/services/steering/ialtair-echange";
 import { bloc, sujetPermis } from "@/lib/services/steering/ialtair-exemples";
+import { salesGrouped } from "@/lib/services/finance/sales";
 import { getServerProductivity } from "@/lib/services/team/server-productivity";
 
 const PAGE = "/ventes/serveurs";
@@ -21,6 +22,8 @@ export async function ventesDesServeurs(
   sites: readonly { id: string; name: string }[],
   texte: string,
   personnes: readonly { id: string }[],
+  /** « Le chiffre de Rose » : le vin ou la personne ? Sans vente à ce nom, une autre réponse prend la suite. */
+  nomSeul = false,
 ): Promise<Bloc | null> {
   const { ctx, vue, today } = d;
   if (sujetPermis(ctx, vue.view, "ca") !== "oui") return null;
@@ -42,6 +45,7 @@ export async function ventesDesServeurs(
   const liens = pathHidden(PAGE, vue.view) ? [] : [{ href: PAGE, label: "Voir les ventes par serveur" }];
   const nom = (r: (typeof tous)[number]) => r.employeeName ?? r.serverLabel;
   const vus = personnes.length ? tous.filter((r) => personnes.some((x) => x.id === r.employeeId)) : tous;
+  if (!vus.length && nomSeul) return null;
   if (!vus.length)
     return bloc({
       sujet: "ca",
@@ -52,7 +56,7 @@ export async function ventesDesServeurs(
     });
   // « Le meilleur ticket moyen », « le plus à l'heure » : le classement suit la mesure demandée.
   const mesure = /(?<= |^)ticket moyen(?= |$)/.test(texte)
-    ? { nom: "ticket moyen TTC", fig: (r: (typeof tous)[number]) => r.averageTicketTtc, fin: "" }
+    ? { nom: "ticket moyen TTC", fig: (r: (typeof tous)[number]) => r.averageTicketTtc, fin: " TTC par ticket" }
     : /(?<= |^)(?:par heure|a l heure|productivite|productif)(?= |$)/.test(texte)
       ? { nom: "CA HT par heure", fig: (r: (typeof tous)[number]) => r.htPerHour, fin: " par heure" }
       : { nom: "ventes", fig: (r: (typeof tous)[number]) => r.ht, fin: " HT" };
@@ -70,6 +74,33 @@ export async function ventesDesServeurs(
   const moins = /(?<= |^)(?:moins|pire)(?= |$)/.test(texte);
   const tete = moins ? rangs.at(-1)! : rangs[0]!;
   const site = new Map(sites.map((s) => [s.id, s.name]));
+  const somme = (xs: typeof tous) => Money.sum(xs.map((r) => Money.of(r.ht.value!)));
+  const total = Money.sum(
+    (
+      await salesGrouped(
+        ctx,
+        sites.map((s) => s.id),
+        p.period,
+        "article",
+      )
+    ).map((x) => Money.of(x.amountHt)),
+  );
+  const part = (m: Money) =>
+    `${toDecimal(m.amount).div(total.amount).times(100).toDecimalPlaces(1).toString().replace(".", ",")} %`;
+  const sansNom = total.sub(somme(tous));
+  const dite: string[] = [];
+  if (
+    !total.isZero() &&
+    personnes.length &&
+    /(?<= |^)(?:part|poids|pourcentage|represente\w*|pese\w*)(?= |$)/.test(texte)
+  )
+    dite.push(`C'est ${part(somme(vus))} du CA HT de la période.`);
+  if (/(?<= |^)(?:especes?|liquide|cash|cartes?|cb|cheques?|tickets? restos?)(?= |$)/.test(texte))
+    dite.push("Je n'ai pas le détail par moyen de paiement pour une personne : c'est le total de ses ventes.");
+  // Sans cette phrase, « le plus de ventes » cacherait que la plus grande part n'est à aucun nom (CA15-99).
+  if (sansNom.compare(Money.of("0")) > 0)
+    dite.push(`Attention : ${part(sansNom)} des ventes de la période n'ont pas de nom de serveur.`);
+  const unSeul = !personnes.length && new Set(tous.map(nom)).size === 1;
   const produit = /(?<= )(?:plus|moins|assez) (?:de |d )(?!tout|monde|clients?|couverts?)[a-z]{3,}/.test(texte);
   return bloc({
     sujet: "ca",
@@ -77,16 +108,18 @@ export async function ventesDesServeurs(
     portee,
     certitude: "partielle",
     texte: `${produit ? "Je n'ai pas le détail d'un produit par serveur : voici toutes leurs ventes. " : ""}${
-      personnes.length && rangs.length === 1
-        ? `${nom(tete)} : ${formatEUR(valeur(tete))}${mesure.fin}.`
-        : `${
-            mesure.nom === "ventes"
-              ? moins
-                ? "Le moins de ventes"
-                : "Le plus de ventes"
-              : `${mesure.nom[0]!.toUpperCase()}${mesure.nom.slice(1)}, le plus ${moins ? "bas" : "haut"}`
-          } : ${nom(tete)}, ${formatEUR(valeur(tete))}${mesure.fin}.`
-    }`,
+      unSeul
+        ? `Un seul nom de serveur est dans vos ventes : ${nom(tete)}, ${formatEUR(valeur(tete))}${mesure.fin}.`
+        : personnes.length && rangs.length === 1
+          ? `${nom(tete)} : ${formatEUR(valeur(tete))}${mesure.fin}.`
+          : `${
+              mesure.nom === "ventes"
+                ? moins
+                  ? "Le moins de ventes"
+                  : "Le plus de ventes"
+                : `${mesure.nom[0]!.toUpperCase()}${mesure.nom.slice(1)}, le plus ${moins ? "bas" : "haut"}`
+            } : ${nom(tete)}, ${formatEUR(valeur(tete))}${mesure.fin}.`
+    }${dite.map((x) => ` ${x}`).join("")}`,
     tableau: {
       colonnes: [
         "Serveur",

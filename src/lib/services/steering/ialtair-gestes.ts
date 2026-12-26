@@ -5,7 +5,13 @@ import { pluriel } from "@/lib/format/pluriel";
 import { publicHolidays } from "@/lib/forecast/calendar";
 import { INTENTION } from "@/lib/ialtair/intentions";
 import { lirePeriode, nomJour, periodeTexte, periodeImpossible } from "@/lib/ialtair/periode";
-import { documentDemande, donneePersonnelle, salaireDUnePersonne, ventesParServeur } from "@/lib/ialtair/precision";
+import {
+  documentDemande,
+  donneePersonnelle,
+  rapportDUnPoste,
+  salaireDUnePersonne,
+  ventesParServeur,
+} from "@/lib/ialtair/precision";
 import { gardeSonChiffre, gesteDemande, guidesPour } from "@/lib/ialtair/gestes";
 import { embaucheDemandee } from "@/lib/ialtair/embauche";
 import { normaliser } from "@/lib/ialtair/texte";
@@ -245,17 +251,36 @@ export async function refuserDonnee(e: Echange, c: Cloture): Promise<Reponse | n
       }),
       sujetPermis(ctx, vue.view, "personnel") === "oui" ? [INTENTION.personnel.exemples[0]!] : [],
     );
-  if (
+  if (rapportDUnPoste(l.texte))
+    return refuser(
+      bloc({
+        sujet: "incompris",
+        titre: "Ce que rapporte un poste",
+        texte:
+          "Aucune vente n'est liée à une personne de la cuisine ou de la plonge : je ne peux pas dire ce qu'elle rapporte. Regardez plutôt la masse salariale en part du CA, et les heures prévues face aux couverts.",
+      }),
+      sujetPermis(ctx, vue.view, "personnel") === "oui" ? [INTENTION.personnel.exemples[0]!] : [],
+    );
+  // « Le chiffre de Lou en novembre », « la part de Lou dans le CA » : ses ventes, si la caisse porte son nom.
+  const chiffreDUnePersonne =
+    !!personnes?.cites.length &&
+    /(?<= |^)(?:vend\w*|encaisse\w*|chiffres?|ca|ventes?|ticket moyen)(?= |$)/.test(l.texte) &&
+    !/(?<= |^)(?:heures?|horaires?|planning|travaill\w*|shifts?|salaires?|coute?\w*|gagne|paye\w*|conges?|absen\w*|sam)(?= |$)/.test(
+      l.texte,
+    );
+  // « Combien Camille a vendu hier ? » : ses ventes, et non celles du restaurant.
+  const dVente =
     ventesParServeur(l.texte) ||
-    // « Combien Camille a vendu hier ? » : ses ventes, et non celles du restaurant.
-    (personnes?.cites.length && l.intentions[0] === "ca" && /(?<= |^)(?:vend\w*|encaisse\w*)(?= |$)/.test(l.texte))
-  ) {
+    (!!personnes?.cites.length && l.intentions[0] === "ca" && /(?<= |^)(?:vend\w*|encaisse\w*)(?= |$)/.test(l.texte));
+  if (dVente || chiffreDUnePersonne) {
     const vendu = await ventesDesServeurs(
       e,
       site.id ? tousSites.filter((x) => x.id === site.id) : tousSites,
       l.texte,
       personnes?.cites ?? [],
+      !dVente,
     );
+    if (!vendu && !dVente) return null;
     if (vendu && vendu.sujet !== "incompris") return fin([vendu], []);
     return refuser(
       vendu ??

@@ -150,6 +150,14 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
     /^(quels? jours?|quand|a quel moment) (?:est ce que )?(?:(?:je |on |nous )?(?:dois|doit|devons|devrais|faut il|il faut|vaut il mieux)(?: je| on)?) (?:faire|envoyer) (?:mes |les |la |ma |une )?commandes?(?= |$)(?! (?:de noel|du reveillon))/,
     "quand je dois passer commande",
   ],
+  // « Qui a fait le plus gros chiffre en décembre ? » : une personne, et non le restaurant.
+  [
+    /^qui (?:a )?(?:fait|realise|encaisse|rapporte) (?:le |la )?(plus|moins|meilleure?)(?: (?:gros|grand|petit|bon))?(?: (?:de |d )?(?:chiffres?(?: d affaires?)?|ca|ventes?|argent))(?= |$)(.*)$/,
+    (m) => `ventes par serveur${m[1] === "moins" ? " le moins" : ""}${m[2]}`,
+  ],
+  // « Planning S52 », « qui travaillait samedi ? » : le planning écrit, et non une proposition ni les ventes.
+  [/^(?:le |mon )?planning (?:de la |du )?semaine (\d{1,2})$/, (m) => `qui travaille semaine ${m[1]}`],
+  [/^qui travaillait(?= |$)(.*)$/, (m) => `qui a travaille${m[1]}`],
   // « Quel serveur fait le plus de chiffre ? » : ses ventes, et non ses heures.
   [
     /^(?:c est )?quel(?:le)? (?:serveu(?:r|se)|vendeu(?:r|se)) (?:qui )?(?:a )?(?:fait|encaisse|rapporte|vend|vendu) (?:le |la )?(plus|moins|mieux)(?: (?:de |d )(?:chiffres?(?: d affaires?)?|ca|ventes?|argent))?(?= |$)(?! (?:de|d) )(.*)$/,
@@ -163,7 +171,7 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
   [/^(?:le |mon )?nombre (?:de |d )(salaries?|employes?|personnes dans l equipe)$/, "combien de salaries j ai"],
   // « Combien de cafés et de thés le 18 décembre ? » : ce qui a été vendu, et non les couverts.
   [
-    /^combien (?:de |d )((?:cafes?|expressos?|thes?|jus|sodas?|cocas?|bieres?|vins?|cocktails?|limonades?|desserts?|entrees|pizzas?|burgers?|salades?|tartares?|formules?|glaces?|tiramisus?|cremes brulees|bouteilles?|verres de vin)(?: (?:et|ou) (?:de |d )?[a-z]{3,})?) ((?:le \d|hier|avant hier|aujourd|ce |cette |en |samedi|dimanche|lundi|mardi|mercredi|jeudi|vendredi|la semaine|le mois|le week).*)$/,
+    /^(?:combien|(?:quel est )?(?:le )?nombre) (?:de |d )((?:cafes?|expressos?|thes?|jus|sodas?|cocas?|bieres?|vins?|cocktails?|limonades?|desserts?|entrees|pizzas?|burgers?|salades?|tartares?|formules?|glaces?|tiramisus?|cremes brulees|bouteilles?|verres de vin)(?: (?:et|ou) (?:de |d )?[a-z]{3,})?) ((?:le \d|hier|avant hier|aujourd|ce |cette |en |samedi|dimanche|lundi|mardi|mercredi|jeudi|vendredi|la semaine|le mois|le week).*)$/,
     (m) => `combien de ${m[1]} vendus ${m[2]}`,
   ],
   // « L'eau a augmenté de combien ? » : la dépense, et non le prix d'une bouteille.
