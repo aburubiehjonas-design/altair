@@ -6,7 +6,7 @@
  * Droits : haccp.record pour imprimer (comptes cuisine compris, sans accès aux coûts), haccp.manage pour annuler et régler
  * les durées de conservation. Filtrage organization_id, établissement contrôlé, audit de chaque écriture.
  */
-import { groupBy } from "@/lib/cache/memo";
+import { loadRecipeGraphUnchecked } from "@/lib/services/purchasing/recipes";
 import { DLC_TROP_LOIN, dlcTropLoin } from "@/lib/haccp/rules";
 import { allFor } from "@/lib/db/concurrency";
 import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
@@ -81,37 +81,10 @@ type SourceRecipe = CompositionRecipe & {
 
 /** Fiches (avec allergènes calculés récursivement) et produits de l'organisation. Ne vérifie aucun droit : l'appelant le fait. */
 async function labelSourcesUnchecked(ctx: AccessContext, dbx: DB) {
-  const R = schema.recipes,
-    RL = schema.recipeLines,
-    I = schema.purchaseItems;
-  const [recipes, lines, items] = await allFor(dbx, [
-    () =>
-      dbx
-        .select({
-          id: R.id,
-          name: R.name,
-          course: R.course,
-          allergens: R.allergens,
-          traces: R.allergenTraces,
-          shelfLifeDays: R.shelfLifeDays,
-          storageNote: R.storageNote,
-          archivedAt: R.archivedAt,
-        })
-        .from(R)
-        .where(eq(R.organizationId, ctx.organizationId)),
-    () =>
-      dbx
-        .select({
-          recipeId: RL.recipeId,
-          itemId: RL.itemId,
-          subRecipeId: RL.subRecipeId,
-          quantity: RL.quantity,
-          unit: RL.unit,
-          position: RL.position,
-        })
-        .from(RL)
-        .where(eq(RL.organizationId, ctx.organizationId))
-        .orderBy(asc(RL.position)),
+  const I = schema.purchaseItems;
+  // Fiches gardées tant qu'aucune n'a changé, comme les autres pages (C10-066).
+  const [graph, items] = await allFor(dbx, [
+    () => loadRecipeGraphUnchecked(ctx, dbx),
     () =>
       dbx
         .select({
@@ -129,8 +102,7 @@ async function labelSourcesUnchecked(ctx: AccessContext, dbx: DB) {
         .where(eq(I.organizationId, ctx.organizationId)),
   ]);
   const itemMap = new Map(items.map((i) => [i.id, i]));
-  const linesOf = groupBy(lines, (l) => l.recipeId);
-  const raw = new Map(recipes.map((r) => [r.id, { ...r, lines: linesOf.get(r.id) ?? [] }]));
+  const raw = new Map(graph.map(({ recipe: r, lines }) => [r.id, { ...r, traces: r.allergenTraces, lines }]));
   const memo = new Map<string, { contains: string[]; traces: string[] }>();
   const allergensOf = (rid: string, seen: Set<string> = new Set()): { contains: string[]; traces: string[] } => {
     const m = memo.get(rid);
