@@ -1339,7 +1339,7 @@ export function salesDetailOptions(
   };
 }
 
-export function computeSalesDetail(input: {
+export async function computeSalesDetail(input: {
   period: Period;
   previousPeriod?: Period | null;
   lines: readonly DetailLineInput[];
@@ -1351,7 +1351,10 @@ export function computeSalesDetail(input: {
   lastSyncAt: string | null;
   isDemo: boolean;
   now?: string;
-}): SalesDetail {
+  /** Un an de caisse : entre deux tableaux, le serveur répond aux autres personnes (C13-210, `souffleur()`). */
+  souffler?: () => Promise<void>;
+}): Promise<SalesDetail> {
+  const souffler = input.souffler ?? (async () => {});
   const c: Ctx = {
     period: input.period,
     lastSyncAt: input.lastSyncAt,
@@ -1363,12 +1366,14 @@ export function computeSalesDetail(input: {
   const sp = input.servicePeriods;
   const inPeriod = (p: Period) => (x: DetailLineInput) => x.businessDate >= p.from && x.businessDate <= p.to;
   const all = input.lines.filter(inPeriod(input.period));
+  await souffler();
   const ls = all.filter((x) => matchesFilters(x, filters, sp));
   const prevP = input.previousPeriod ?? null;
   const prev =
     prevP && input.previousLines
       ? input.previousLines.filter(inPeriod(prevP)).filter((x) => matchesFilters(x, filters, sp))
       : null;
+  await souffler();
   const fig = makeFig(c, ls, input.period);
   const figPrev = prevP && prev ? makeFig({ ...c, period: prevP }, prev, prevP) : null;
 
@@ -1386,6 +1391,7 @@ export function computeSalesDetail(input: {
     daysLabel: "Services occupés",
     order: (a, b) => a.label.localeCompare(b.label, "fr", { numeric: true }),
   });
+  await souffler();
   const tableRows: TableRow[] = tablesG.rows.map((r) => {
     const t = Number(r.tickets.value),
       o = Number(r.days.value);
@@ -1416,34 +1422,51 @@ export function computeSalesDetail(input: {
     occ ? [] : [V2_MISSING("« table »")],
   );
 
+  await souffler();
+  const kpis = kpisOf(fig, ls);
+  await souffler();
+  const previousKpis = figPrev && prev ? kpisOf(figPrev, prev) : null;
+  await souffler();
+  const products = productsOf(fig, figPrev, ls, prev);
+  await souffler();
+  const heatmap = heatmapOf(fig, ls);
+  await souffler();
+  const services = groupBy(fig, ls, "service", service, {
+    formula: "colonne « service », sinon heure et horaires réglés",
+    missing: V2_MISSING("« service » ou « heure » avec des horaires de service réglés"),
+    dayKey: occurrence,
+    daysLabel: "Services",
+  });
+  await souffler();
+  const servers = input.withServerDetail
+    ? groupBy(fig, ls, "server", server, {
+        formula: "colonne « serveur » du format v2",
+        missing: V2_MISSING("« serveur »"),
+      })
+    : null;
+  await souffler();
+  const channels = groupBy(fig, ls, "channel", channel, {
+    formula: "colonne « canal » du format v2",
+    missing: V2_MISSING("« canal »"),
+  });
+  await souffler();
+  const options = salesDetailOptions(all, sp, !!input.withServerDetail);
+  await souffler();
   return {
     period: input.period,
     previousPeriod: prevP,
     filters,
     lineCount: ls.length,
     v2Lines: ls.filter((x) => x.formatVersion === 2).length,
-    kpis: kpisOf(fig, ls),
-    previousKpis: figPrev && prev ? kpisOf(figPrev, prev) : null,
-    products: productsOf(fig, figPrev, ls, prev),
-    heatmap: heatmapOf(fig, ls),
-    services: groupBy(fig, ls, "service", service, {
-      formula: "colonne « service », sinon heure et horaires réglés",
-      missing: V2_MISSING("« service » ou « heure » avec des horaires de service réglés"),
-      dayKey: occurrence,
-      daysLabel: "Services",
-    }),
-    servers: input.withServerDetail
-      ? groupBy(fig, ls, "server", server, {
-          formula: "colonne « serveur » du format v2",
-          missing: V2_MISSING("« serveur »"),
-        })
-      : null,
+    kpis,
+    previousKpis,
+    products,
+    heatmap,
+    services,
+    servers,
     serverHidden: !input.withServerDetail,
     tables: { rows: tableRows, coverage: tablesG.coverage, rotation },
-    channels: groupBy(fig, ls, "channel", channel, {
-      formula: "colonne « canal » du format v2",
-      missing: V2_MISSING("« canal »"),
-    }),
-    options: salesDetailOptions(all, sp, !!input.withServerDetail),
+    channels,
+    options,
   };
 }

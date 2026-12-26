@@ -1,3 +1,4 @@
+import { souffleur } from "@/lib/web/souffleur";
 import { describe, expect, it } from "vitest";
 import { Money, buildTickets, computeSalesDetail, isoWeekday, queryTickets, type DetailLineInput } from "@/lib/finance";
 
@@ -235,8 +236,8 @@ describe("Tickets (FIN-SALES-006)", () => {
   });
 });
 
-describe("Analyse des ventes détaillées (FIN-SALES-007 à 009)", () => {
-  const d = run({ previousPeriod: oct, previousLines: prevLines });
+describe("Analyse des ventes détaillées (FIN-SALES-007 à 009)", async () => {
+  const d = await run({ previousPeriod: oct, previousLines: prevLines });
   it("indicateurs : CA, tickets, ticket moyen, couverts, articles par ticket, remises, offerts, lignes négatives", () => {
     expect(d.kpis.revenueHt.value).toBe("61.05");
     expect(d.kpis.revenueTtc.value).toBe("68.00");
@@ -290,12 +291,12 @@ describe("Analyse des ventes détaillées (FIN-SALES-007 à 009)", () => {
     const soir = d.services.rows.find((r) => r.label === "Soir")!;
     expect(soir.refundLines.value).toBe("1");
   });
-  it("serveurs : remises, taux de remise, lignes négatives ; masqués sans droit Équipe", () => {
+  it("serveurs : remises, taux de remise, lignes négatives ; masqués sans droit Équipe", async () => {
     const julie = d.servers!.rows.find((r) => r.label === "Julie")!;
     expect(julie.tickets.value).toBe("2");
     expect(julie.discountTtc.value).toBe("2.00");
     expect(julie.discountRatePct.value).toBe("3.60"); // 2 ÷ (53,50 + 2) × 100 = 3,6036
-    const hidden = run({ withServerDetail: false, filters: { server: "Julie" } });
+    const hidden = await run({ withServerDetail: false, filters: { server: "Julie" } });
     expect(hidden.servers).toBeNull();
     expect(hidden.serverHidden).toBe(true);
     expect(hidden.options.servers).toEqual([]);
@@ -309,16 +310,16 @@ describe("Analyse des ventes détaillées (FIN-SALES-007 à 009)", () => {
     expect(d.tables.rotation.value).toBe("1.00");
     expect(d.tables.rows.map((r) => r.label)).toEqual(["4", "12"]);
   });
-  it("filtres : service, jour de semaine, table", () => {
-    expect(run({ filters: { service: "midi" } }).kpis.tickets.value).toBe("2");
-    expect(run({ filters: { weekday: 2 } }).kpis.revenueHt.value).toBe("13.18");
-    expect(run({ filters: { table: "4" } }).kpis.tickets.value).toBe("1");
-    const none = run({ filters: { channel: "livraison" } });
+  it("filtres : service, jour de semaine, table", async () => {
+    expect((await run({ filters: { service: "midi" } })).kpis.tickets.value).toBe("2");
+    expect((await run({ filters: { weekday: 2 } })).kpis.revenueHt.value).toBe("13.18");
+    expect((await run({ filters: { table: "4" } })).kpis.tickets.value).toBe("1");
+    const none = await run({ filters: { channel: "livraison" } });
     expect(none.kpis.revenueHt).toMatchObject({ value: null, status: "missing" });
     expect(none.kpis.revenueHt.warnings[0]).toMatch(/Aucune vente/);
   });
-  it("ventes v1 seules : tableaux du détail « Donnée manquante » avec le motif v2, jamais 0", () => {
-    const v1 = computeSalesDetail({
+  it("ventes v1 seules : tableaux du détail « Donnée manquante » avec le motif v2, jamais 0", async () => {
+    const v1 = await computeSalesDetail({
       period: nov,
       lines: [line({ formatVersion: 1, covers: 3 })],
       lastSyncAt: null,
@@ -333,9 +334,9 @@ describe("Analyse des ventes détaillées (FIN-SALES-007 à 009)", () => {
     expect(v1.kpis.discountsTtc).toMatchObject({ value: null, status: "missing" });
     expect(v1.kpis.itemsPerTicket.value).toBeNull();
   });
-  it("service déduit de l'heure et des horaires réglés quand la colonne est vide", () => {
+  it("service déduit de l'heure et des horaires réglés quand la colonne est vide", async () => {
     const sp = new Map([["E1", [{ name: "Déjeuner", start: "11:00", end: "15:00" }]]]);
-    const r = computeSalesDetail({
+    const r = await computeSalesDetail({
       period: nov,
       lines: [line({ soldTime: "12:00:00" })],
       servicePeriods: sp,
@@ -368,8 +369,8 @@ describe("Ventes détaillées : sommes en entiers exacts (audit vitesse 360°)",
   const run = (filters = {}) =>
     computeSalesDetail({ period: nov, lines: many, filters, withServerDetail: true, lastSyncAt: null, isDemo: false });
 
-  it("totaux, produits et serveurs égalent la somme décimale des lignes", () => {
-    const r = run();
+  it("totaux, produits et serveurs égalent la somme décimale des lignes", async () => {
+    const r = await run();
     expect(r.kpis.revenueHt.value).toBe(ref(many, "amountHt"));
     expect(r.kpis.revenueTtc.value).toBe(ref(many, "amountTtc"));
     expect(r.kpis.refundLines.value).toBe(String(many.filter((x) => x.amountTtc.startsWith("-")).length));
@@ -388,9 +389,31 @@ describe("Ventes détaillées : sommes en entiers exacts (audit vitesse 360°)",
       );
   });
 
-  it("les mêmes lignes relues avec un filtre, puis sans, donnent leurs propres chiffres", () => {
+  it("les mêmes lignes relues avec un filtre, puis sans, donnent leurs propres chiffres", async () => {
     const zoe = many.filter((x) => x.serverName === "Zoé");
-    expect(run({ server: "ZOE" }).kpis.revenueHt.value).toBe(ref(zoe, "amountHt"));
-    expect(run().kpis.revenueHt.value).toBe(ref(many, "amountHt"));
+    expect((await run({ server: "ZOE" })).kpis.revenueHt.value).toBe(ref(zoe, "amountHt"));
+    expect((await run()).kpis.revenueHt.value).toBe(ref(many, "amountHt"));
+  });
+
+  it("gros volume : mêmes chiffres, et le site répond entre deux tableaux (C13-210)", async () => {
+    const gros = Array.from({ length: 100 }, () => many).flat();
+    let tours = 0;
+    let fini = false;
+    const compter = () => {
+      tours++;
+      if (!fini) setImmediate(compter);
+    };
+    setImmediate(compter);
+    const r = await computeSalesDetail({
+      period: nov,
+      lines: gros,
+      souffler: souffleur(),
+      withServerDetail: true,
+      lastSyncAt: null,
+      isDemo: false,
+    });
+    fini = true;
+    expect(r.kpis.revenueHt.value).toBe(ref(gros, "amountHt"));
+    expect(tours).toBeGreaterThan(2);
   });
 });

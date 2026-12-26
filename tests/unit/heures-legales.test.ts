@@ -205,7 +205,7 @@ describe("forfait en jours : ni heures dues, ni majorations (C02-214, C02-215)",
 });
 
 describe("planning proposé : 35 h de repos d'affilée (C02-212)", () => {
-  it("deux repos séparés entre fermeture tardive et ouverture : le service reste à pourvoir", () => {
+  it("deux repos séparés entre fermeture tardive et ouverture : le service reste à pourvoir", async () => {
     // Fermetures le lundi et le jeudi, ouvertures le mercredi et le samedi : mardi et vendredi libres, mais jamais 35 h.
     const forms: [number, string, string][] = [
       [0, "18:00", "02:00"],
@@ -225,7 +225,7 @@ describe("planning proposé : 35 h de repos d'affilée (C02-212)", () => {
         tag: null,
       })),
     );
-    const r = proposePlanning({
+    const r = await proposePlanning({
       monday: MON,
       days: [0, 1, 2, 3, 4, 5, 6].map((i) => ({ date: addDays(MON, i), forecastHt: null, closed: false, labels: [] })),
       targetProductivityHt: null,
