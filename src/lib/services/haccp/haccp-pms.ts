@@ -399,14 +399,19 @@ export async function validatePms(
   ctx: AccessContext,
   establishmentId: string,
   byName: string,
-  now: Date = new Date(),
-  dbx: DB = defaultDb,
+  { vu = null, now = new Date(), dbx = defaultDb }: { vu?: string | null; now?: Date; dbx?: DB } = {},
 ) {
   assertPermission(ctx, "haccp.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   const name = (byName || "Responsable").trim().slice(0, 120);
   return dbx.transaction(async (tx) => {
     const t = tx as unknown as DB;
+    // Un collègue a changé un équipement ou un réglage depuis l'affichage : le nom signerait un plan jamais lu (C01-289).
+    // Comparé avant de poser le responsable, qui change lui aussi l'empreinte.
+    if (vu && (await haccpPms(ctx, establishmentId, now, t)).fingerprint !== vu)
+      throw new HaccpError(
+        "Le plan a changé depuis l'ouverture de cette page. Relisez-le ci-dessous, puis validez-le.",
+      );
     await tx
       .insert(P)
       .values({
@@ -613,16 +618,30 @@ const familiesSchema = z.object({
 });
 
 /** Familles de production retenues (HX-06). Aucune cochée : retour à la déduction depuis les réglages. */
-export async function savePmsFamilies(ctx: AccessContext, raw: z.input<typeof familiesSchema>, dbx: DB = defaultDb) {
+export async function savePmsFamilies(
+  ctx: AccessContext,
+  raw: z.input<typeof familiesSchema>,
+  dbx: DB = defaultDb,
+  /** Cases cochées ou décochées par la personne ; les autres gardent le choix d'un collègue (C01-290). */ changees:
+    readonly string[] | null = null,
+) {
   assertPermission(ctx, "haccp.manage");
   const { establishmentId, families } = familiesSchema.parse(raw);
   await requireEstablishment(ctx, establishmentId, dbx);
-  const value = families.length ? FAMILY_CODES.filter((c) => families.includes(c)) : null;
   await dbx.transaction(async (tx) => {
+    await tx
+      .insert(P)
+      .values({ establishmentId, organizationId: ctx.organizationId, updatedBy: ctx.userId })
+      .onConflictDoNothing();
     const [before] = await tx
       .select({ f: P.productionFamilies })
       .from(P)
-      .where(and(eq(P.establishmentId, establishmentId), eq(P.organizationId, ctx.organizationId)));
+      .where(and(eq(P.establishmentId, establishmentId), eq(P.organizationId, ctx.organizationId)))
+      .for("update");
+    const cochee = (c: string) =>
+      changees && before?.f && !changees.includes(c) ? before.f.includes(c) : (families as string[]).includes(c);
+    const kept = FAMILY_CODES.filter(cochee);
+    const value = kept.length ? kept : null;
     await tx
       .insert(P)
       .values({ establishmentId, organizationId: ctx.organizationId, productionFamilies: value, updatedBy: ctx.userId })
@@ -650,7 +669,12 @@ const answersSchema = z.object({
 });
 
 /** Réponses à l'arbre de décision CCP d'une famille (HX-06) : les étapes de la famille seulement, 4 oui/non chacune. */
-export async function savePmsCcpAnswers(ctx: AccessContext, raw: z.input<typeof answersSchema>, dbx: DB = defaultDb) {
+export async function savePmsCcpAnswers(
+  ctx: AccessContext,
+  raw: z.input<typeof answersSchema>,
+  dbx: DB = defaultDb,
+  /** Cases non touchées, « étape.question » : elles gardent la réponse d'un collègue (C01-290). */ inchangees: ReadonlySet<string> = new Set(),
+) {
   assertPermission(ctx, "haccp.manage");
   const { establishmentId, family, answers } = answersSchema.parse(raw);
   await requireEstablishment(ctx, establishmentId, dbx);
@@ -672,6 +696,11 @@ export async function savePmsCcpAnswers(ctx: AccessContext, raw: z.input<typeof 
       .from(P)
       .where(and(eq(P.establishmentId, establishmentId), eq(P.organizationId, ctx.organizationId)))
       .for("update");
+    for (const { step } of steps) {
+      const k = answerKey(family, step);
+      const saved = before?.a?.[k];
+      if (saved) picked[k] = picked[k]!.map((v, i) => (inchangees.has(`${step}.${i}`) ? (saved[i] ?? v) : v));
+    }
     const next = { ...(before?.a ?? {}), ...picked };
     await tx
       .insert(P)
