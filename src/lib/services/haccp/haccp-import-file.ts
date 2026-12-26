@@ -52,9 +52,7 @@ export async function openHistoryFile(fileName: string, bytes: Uint8Array): Prom
     if (e instanceof DomainError) throw new HaccpImportError(e.message);
     throw e;
   }
-  // UTF-16 (export « texte Unicode » d'Excel) : reconnu à sa marque de début.
-  const utf16 = starts(bytes, [0xff, 0xfe]) ? "utf-16le" : starts(bytes, [0xfe, 0xff]) ? "utf-16be" : null;
-  const text = utf16 ? new TextDecoder(utf16).decode(bytes) : decodeText(bytes);
+  const text = decodeText(bytes);
   if (text.includes("\0")) throw new HaccpImportError("Format non reconnu : envoyez un fichier Excel, CSV ou PDF.");
   if (/^\s*</.test(text)) {
     const tables = readMarkupTable(text);

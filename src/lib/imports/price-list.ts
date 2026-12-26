@@ -56,6 +56,10 @@ export interface PriceList {
 /* ───────────── Lecture du fichier ───────────── */
 
 export function decodeText(bytes: Uint8Array): string {
+  // UTF-16 (« Texte Unicode » d'Excel) : reconnu à sa marque de début, il arrivait en caractères illisibles.
+  const mark = (bytes[0] ?? 0) * 256 + (bytes[1] ?? 0);
+  if (mark === 0xfffe || mark === 0xfeff)
+    return new TextDecoder(mark === 0xfffe ? "utf-16le" : "utf-16be").decode(bytes);
   let text: string;
   try {
     text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
