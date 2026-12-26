@@ -141,7 +141,7 @@ const CODE_NAMES =
   /^(supplierRef|lotNumber|supplierLot|deliveryNoteNumber|invoiceNumber|vatNumber|certibiocideNumber)$/;
 /** Nom d'une personne ou d'une société : « corrigé » en mot du dictionnaire, il changeait sur le registre (tour 68). */
 export const NAME_INPUT = { autoCapitalize: "words", autoCorrect: "off", spellCheck: false } as const;
-const PERSON_NAMES = /^(firstName|lastName|birthName|technicianName)$/;
+const PERSON_NAMES = /^(firstName|lastName|birthName|technicianName|emergencyContact)$/;
 /** Recherche d'un produit ou d'un lot : le mot cherché part tel qu'il est tapé. */
 export const SEARCH_INPUT = { autoCapitalize: "none", autoCorrect: "off", spellCheck: false } as const;
 const EMAIL_LIST = { inputMode: "email", autoCapitalize: "none", autoCorrect: "off", spellCheck: false } as const;
