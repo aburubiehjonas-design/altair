@@ -86,6 +86,7 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
   const canManage = hasPermission(s.ctx, "team.manage");
   const unit = LEAVE_UNITS.find((u) => u.code === cp.unit)!;
   const periods = [...cp.periods].reverse();
+  const restShown = rc.shown || rc.upcomingMin > 0 || rc.missingContractDays > 0;
   const told = row.sickReturn ? (await sickReturnsTold(s.ctx, [row.employee.id])).get(row.employee.id) : undefined;
   const toldOn = told && told.returnOn === row.sickReturn?.returnOn ? told.on : null;
   return (
@@ -181,70 +182,76 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
             </div>
           )}
 
-          {periods.map((p) => (
-            <Card key={p.start}>
-              <CardTitle hint={p.closed ? "période close" : "période en cours"}>
-                Acquisition du {fr(p.start)} au {fr(p.end)}
-              </CardTitle>
-              <div className="overflow-x-auto">
-                <PhoneTable className={tableClass}>
-                  <thead>
-                    <tr>
-                      <th>Mois</th>
-                      <th>Jours retenus</th>
-                      <th>Jours réduits</th>
-                      <th>Acquis</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {p.months.map((m) => (
-                      <tr key={m.month}>
-                        <td>{monthLabel(m.month)}</td>
-                        <td className="tabular-nums">
-                          {m.eligibleDays.replace(/\.00$/, "").replace(".", ",")} / {m.days}
-                        </td>
-                        <td className="tabular-nums">
-                          {m.reducedDays === "0.00" ? "—" : m.reducedDays.replace(".", ",")}
-                        </td>
-                        <td className="tabular-nums">{fmtDays(m.acquired)}</td>
-                      </tr>
-                    ))}
-                    {!p.months.length && (
+          {periods.map((p) => {
+            // Sans arrêt ni congé sans solde, la colonne « Jours réduits » ne porterait que des tirets (C02-206).
+            const reduced = p.months.some((m) => m.reducedDays !== "0.00");
+            return (
+              <Card key={p.start}>
+                <CardTitle hint={p.closed ? "période close" : "période en cours"}>
+                  Acquisition du {fr(p.start)} au {fr(p.end)}
+                </CardTitle>
+                <div className="overflow-x-auto">
+                  <PhoneTable className={tableClass}>
+                    <thead>
                       <tr>
-                        <td colSpan={4} className="text-muted">
-                          Aucun mois terminé couvert par un contrat.
-                        </td>
+                        <th>Mois</th>
+                        <th>Jours retenus</th>
+                        {reduced && <th>Jours réduits</th>}
+                        <th>Acquis</th>
                       </tr>
-                    )}
-                  </tbody>
-                </PhoneTable>
-              </div>
-              <ul className="mt-3 space-y-1 text-sm">
-                <li>
-                  Acquis sur la période : <strong>{fmtDays(p.acquired)}</strong>
-                  {p.rounded && <> (calcul {fmtDays(p.acquiredRaw)}, arrondi à l&apos;entier supérieur)</>}
-                  {p.capped && <> (plafonné)</>}
-                  {p.adjustmentsCur !== "0.00" && <> dont reprises {fmtDays(p.adjustmentsCur)}</>}
-                </li>
-                <li>
-                  Solde N-1 disponible pendant la période : {fmtDays(p.availablePrev)}
-                  {p.adjustmentsPrev !== "0.00" && <> dont reprises {fmtDays(p.adjustmentsPrev)}</>}
-                </li>
-                <li>
-                  CP pris : {fmtDays(p.takenFromPrev)} sur N-1, {fmtDays(p.takenFromCur)} sur N
-                </li>
-                {p.closed && (
+                    </thead>
+                    <tbody>
+                      {p.months.map((m) => (
+                        <tr key={m.month}>
+                          <td>{monthLabel(m.month)}</td>
+                          <td className="tabular-nums">
+                            {m.eligibleDays.replace(/\.00$/, "").replace(".", ",")} / {m.days}
+                          </td>
+                          {reduced && (
+                            <td className="tabular-nums">
+                              {m.reducedDays === "0.00" ? "—" : m.reducedDays.replace(".", ",")}
+                            </td>
+                          )}
+                          <td className="tabular-nums">{fmtDays(m.acquired)}</td>
+                        </tr>
+                      ))}
+                      {!p.months.length && (
+                        <tr>
+                          <td colSpan={reduced ? 4 : 3} className="text-muted">
+                            Aucun mois terminé couvert par un contrat.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </PhoneTable>
+                </div>
+                <ul className="mt-3 space-y-1 text-sm">
                   <li>
-                    Reporté sur la période suivante :{" "}
-                    <strong className={cn(isNegative(p.carriedOut) && "text-danger")}>{fmtDays(p.carriedOut)}</strong>{" "}
-                    <span className="text-xs text-muted">
-                      (un reliquat non pris au 31 mai est en principe perdu, sauf report : à valider)
-                    </span>
+                    Acquis sur la période : <strong>{fmtDays(p.acquired)}</strong>
+                    {p.rounded && <> (calcul {fmtDays(p.acquiredRaw)}, arrondi à l&apos;entier supérieur)</>}
+                    {p.capped && <> (plafonné)</>}
+                    {p.adjustmentsCur !== "0.00" && <> dont reprises {fmtDays(p.adjustmentsCur)}</>}
                   </li>
-                )}
-              </ul>
-            </Card>
-          ))}
+                  <li>
+                    Solde N-1 disponible pendant la période : {fmtDays(p.availablePrev)}
+                    {p.adjustmentsPrev !== "0.00" && <> dont reprises {fmtDays(p.adjustmentsPrev)}</>}
+                  </li>
+                  <li>
+                    CP pris : {fmtDays(p.takenFromPrev)} sur N-1, {fmtDays(p.takenFromCur)} sur N
+                  </li>
+                  {p.closed && (
+                    <li>
+                      Reporté sur la période suivante :{" "}
+                      <strong className={cn(isNegative(p.carriedOut) && "text-danger")}>{fmtDays(p.carriedOut)}</strong>{" "}
+                      <span className="text-xs text-muted">
+                        (un reliquat non pris au 31 mai est en principe perdu, sauf report : à valider)
+                      </span>
+                    </li>
+                  )}
+                </ul>
+              </Card>
+            );
+          })}
         </div>
       )}
 
@@ -281,36 +288,44 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
           )}
         </Card>
         <Card>
-          <CardTitle hint={rc.enabled ? "heures sup converties en repos" : "heures sup payées (réglage)"}>
+          <CardTitle
+            hint={rc.enabled ? "heures sup converties en repos" : restShown ? "heures sup payées (réglage)" : undefined}
+          >
             Repos compensateur
           </CardTitle>
-          <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
-            <p>
-              Acquis
-              <br />
-              <strong className="tabular-nums">{fmtRestHours(rc.acquiredMin)}</strong>
+          {!restShown ? (
+            <p className="text-sm text-muted" data-repos-sans-objet>
+              Aucun repos à compter : les heures supplémentaires sont payées dans ce restaurant.
             </p>
-            <p>
-              Reprises
-              <br />
-              <strong className="tabular-nums">{fmtRestHours(rc.adjustmentsMin)}</strong>
-            </p>
-            <p>
-              Pris
-              <br />
-              <strong className="tabular-nums">{fmtRestHours(rc.takenMin)}</strong>
-            </p>
-            <p>
-              Solde
-              <br />
-              <strong className={cn("tabular-nums", rc.balanceMin < 0 && "text-danger")}>
-                {fmtRestHours(rc.balanceMin)}
-              </strong>
-              {rc.upcomingMin > 0 && (
-                <span className="block text-xs text-muted">{fmtRestHours(rc.upcomingMin)} posées à venir</span>
-              )}
-            </p>
-          </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+              <p>
+                Acquis
+                <br />
+                <strong className="tabular-nums">{fmtRestHours(rc.acquiredMin)}</strong>
+              </p>
+              <p>
+                Reprises
+                <br />
+                <strong className="tabular-nums">{fmtRestHours(rc.adjustmentsMin)}</strong>
+              </p>
+              <p>
+                Pris
+                <br />
+                <strong className="tabular-nums">{fmtRestHours(rc.takenMin)}</strong>
+              </p>
+              <p>
+                Solde
+                <br />
+                <strong className={cn("tabular-nums", rc.balanceMin < 0 && "text-danger")}>
+                  {fmtRestHours(rc.balanceMin)}
+                </strong>
+                {rc.upcomingMin > 0 && (
+                  <span className="block text-xs text-muted">{fmtRestHours(rc.upcomingMin)} posées à venir</span>
+                )}
+              </p>
+            </div>
+          )}
           {rc.missingContractDays > 0 && (
             <p className="mt-2 text-xs text-warning">
               {pluriel(rc.missingContractDays, "jour")} de repos compensateur sans durée hebdomadaire au contrat : non
@@ -407,6 +422,9 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
               </div>
             </ActionForm>
           </div>
+        )}
+        {canManage && cp.eligible && (
+          <h3 className="mb-3 text-sm font-semibold text-fg">Ajouter ou retirer un nombre précis</h3>
         )}
         {canManage ? (
           <ActionForm
