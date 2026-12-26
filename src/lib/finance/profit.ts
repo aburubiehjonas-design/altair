@@ -45,7 +45,7 @@ export const PROFIT_COMPARE_MODES: { code: ProfitCompareMode; label: string; hin
   {
     code: "previous",
     label: "Période précédente",
-    hint: "La même durée juste avant (le mois d'avant…) ; de 2 à 6 jours, les mêmes jours la semaine d'avant",
+    hint: "La même durée juste avant (le mois ou le trimestre d'avant…) ; de 2 à 6 jours, les mêmes jours la semaine d'avant",
   },
   { code: "none", label: "Sans comparaison", hint: "" },
 ];
@@ -227,23 +227,29 @@ export function profitBuckets(period: Period, granularity: Exclude<ProfitGranula
   });
 }
 
+/** Nombre de mois calendaires d'une période qui va du 1er d'un mois à la fin d'un autre ; 0 sinon. */
+export function wholeMonths(p: Period): number {
+  const after = addDays(p.to, 1);
+  if (!p.from.endsWith("-01") || !after.endsWith("-01")) return 0;
+  const rank = (d: string) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7));
+  return rank(after) - rank(p.from);
+}
+
 /** Période de comparaison d'une période. */
 export function comparisonPeriod(p: Period, mode: ProfitCompareMode): Period | null {
   if (mode === "none") return null;
   if (mode === "same_weekday") return { from: addDays(p.from, -364), to: addDays(p.to, -364) };
   if (mode === "same_date") {
     // Mois entiers : le dernier jour reste une fin de mois (février 2029 face au 29 février 2028 compris, C19-087).
-    const wholeMonths = p.from.endsWith("-01") && addDays(p.to, 1).endsWith("-01");
     return {
       from: addMonthsClamped(p.from, -12),
-      to: wholeMonths ? addDays(addMonthsClamped(addDays(p.to, 1), -12), -1) : addMonthsClamped(p.to, -12),
+      to: wholeMonths(p) ? addDays(addMonthsClamped(addDays(p.to, 1), -12), -1) : addMonthsClamped(p.to, -12),
     };
   }
-  // Mois calendaire complet : le mois précédent complet (février face à janvier), sinon la même durée juste avant.
-  if (p.from.endsWith("-01") && addDays(p.to, 1).endsWith("-01") && p.from.slice(0, 7) === p.to.slice(0, 7)) {
-    const from = addMonthsClamped(p.from, -1);
-    return { from, to: addDays(p.from, -1) };
-  }
+  // Mois calendaires complets : autant de mois complets juste avant (février face à janvier, un trimestre face au trimestre
+  // d'avant). En nombre de jours, le 2e trimestre se comparait à une période commençant le 31 décembre (C19-265).
+  const months = wholeMonths(p);
+  if (months) return { from: addMonthsClamped(p.from, -months), to: addDays(p.from, -1) };
   const n = daysInPeriod(p);
   // De 2 à 6 jours : les mêmes jours, la semaine d'avant (un week-end face à un week-end, C19-175).
   if (n > 1 && n < 7) return { from: addDays(p.from, -7), to: addDays(p.to, -7) };

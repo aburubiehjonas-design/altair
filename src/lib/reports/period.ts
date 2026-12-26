@@ -1,5 +1,6 @@
 /** Périodes des rapports (dates civiles AAAA-MM-JJ, calculées en UTC pour ignorer les changements d'heure). */
 import { Money, type Period } from "@/lib/finance";
+import { comparisonPeriod, wholeMonths } from "@/lib/finance/profit";
 
 const d = (iso: string) => new Date(`${iso}T00:00:00Z`);
 const iso = (x: Date) => x.toISOString().slice(0, 10);
@@ -20,10 +21,9 @@ export const weekOf = (day: string): Period => {
 export const lastMonth = (today: string): Period => monthOf(addDaysIso(monthOf(today).from, -1));
 export const lastWeek = (today: string): Period => weekOf(addDaysIso(weekOf(today).from, -1));
 
-/** Période précédente de même nature (mois précédent pour un mois entier, sinon même nombre de jours juste avant). */
+/** Période précédente : autant de mois entiers juste avant pour des mois entiers (C19-265), sinon même nombre de jours. */
 export function previousPeriod(p: Period): Period {
-  const m = monthOf(p.from);
-  if (m.from === p.from && m.to === p.to) return monthOf(addDaysIso(p.from, -1));
+  if (wholeMonths(p)) return comparisonPeriod(p, "previous")!;
   const days = Math.round((d(p.to).getTime() - d(p.from).getTime()) / 86_400_000) + 1;
   // De 2 à 6 jours : un week-end face à un week-end, jamais face à un jeudi et un vendredi (C19-175).
   if (days > 1 && days < 7) return { from: addDaysIso(p.from, -7), to: addDaysIso(p.to, -7) };
@@ -42,8 +42,8 @@ export function sameYearsBack(p: Period, years: number): Period {
     const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
     return `${String(y).padStart(4, "0")}-${md === "02-29" && !leap ? "02-28" : md}`;
   };
-  const m = monthOf(p.from);
-  if (m.from === p.from && m.to === p.to) return monthOf(back(p.from));
+  // Mois entiers : la fin reste une fin de mois (janvier et février 2028, 29 février compris, vus depuis 2029).
+  if (wholeMonths(p)) return { from: back(p.from), to: monthOf(back(monthOf(p.to).from)).to };
   return { from: back(p.from), to: back(p.to) };
 }
 
