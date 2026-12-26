@@ -52,6 +52,8 @@ export type PlannedLine = {
 export type PlannedRecipe = {
   name: string;
   portions: string;
+  /** Portions absentes du fichier : la fiche est comptée pour 1, et l'aperçu le dit. */
+  portionsAssumed?: true;
   sellingPriceTtc: string | null;
   category: string | null;
   yieldQuantity: string | null;
@@ -218,6 +220,7 @@ export async function planRecipeImport(
     return {
       name: f.name,
       portions: f.portions ?? "1",
+      ...(!f.portions && !f.yieldQuantity && { portionsAssumed: true as const }),
       sellingPriceTtc: f.sellingPriceTtc,
       category: f.category,
       yieldQuantity: f.yieldQuantity,

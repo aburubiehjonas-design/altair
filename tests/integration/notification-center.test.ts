@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { seal } from "@/lib/auth/secret-box";
 import { acceptInvite } from "@/lib/services/team/employee-invitations";
@@ -314,7 +314,20 @@ describe("centre de notifications", () => {
       // Page d'aucune application : les deux sont prévenues (sinon, seulement l'application qui contient la page).
       href: "/profil",
     });
-    expect(await deliverPendingPush()).toEqual({ sent: 2, failed: 0 });
+    // Base indisponible juste après le premier envoi : noté ensuite, jamais renvoyé (C16-187).
+    await db.execute(sql`create sequence essai_push_note`);
+    await db.execute(sql`create function essai_push_note() returns trigger language plpgsql as $$
+      begin if nextval('essai_push_note') = 1 then raise exception 'base indisponible'; end if; return new; end $$`);
+    await db.execute(sql`create trigger essai_push_note before update on notification_deliveries for each row
+      when (new.status = 'envoye' and new.channel = 'push') execute function essai_push_note()`);
+    try {
+      expect(await deliverPendingPush()).toEqual({ sent: 2, failed: 0 });
+      expect(await deliverPendingPush(db, new Date(Date.now() + 5 * 60_000))).toEqual({ sent: 0, failed: 0 });
+    } finally {
+      await db.execute(sql`drop trigger essai_push_note on notification_deliveries`);
+      await db.execute(sql`drop function essai_push_note()`);
+      await db.execute(sql`drop sequence essai_push_note`);
+    }
     expect(sentNativeLog.map((x) => x.target).sort((a, b) => a.kind.localeCompare(b.kind))).toEqual([
       { kind: "apns", topic: "fr.ajm.altair.haccp", token: apns },
       { kind: "fcm", token: fcm },

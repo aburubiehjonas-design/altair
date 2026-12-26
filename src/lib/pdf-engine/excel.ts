@@ -23,6 +23,7 @@ import {
 import { OCR_MAX_PAGES_PER_JOB } from "./limits";
 import { pageByPage } from "./page-by-page";
 import { preparePdf, requirePdfPermission, type InputFile } from "./prepare";
+import { wholeWords } from "./rows";
 import type { QcCheck } from "./qc";
 import { parseBbox } from "./redact";
 import { renderPages, type Raster } from "./page-raster";
@@ -86,8 +87,9 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
     cwd: dir,
     maxOutputBytes: 256 * 1024 * 1024,
   });
+  let read = 0;
   const pages: PlacedWord[][] = await pageByPage(bbox.stdout.toString("utf8"), (page) =>
-    parseBbox(page).map((x) => readablePlaces(x.words)),
+    parseBbox(page).map((x) => wholeWords(readablePlaces(x.words), p.seenText[read++] ?? "")),
   );
   const scanned = pages.flatMap((w, i) => (w.length ? [] : [i + 1]));
   if (scanned.length > OCR_MAX_PAGES_PER_JOB)

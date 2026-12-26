@@ -27,7 +27,7 @@ describe("tableaux Achats au téléphone (C03-044)", () => {
 const VUS = [
   "achats/avoirs/[id]/imprimer/page.tsx",
   "achats/commandes/[id]/bon/page.tsx",
-  "achats/factures/nouvelle/invoice-form.tsx",
+  "achats/factures/nouvelle/facture-lignes.tsx",
   "achats/page.tsx",
   "achats/receptions/reception-lists.tsx",
   "achats/tableau-de-bord/page.tsx",

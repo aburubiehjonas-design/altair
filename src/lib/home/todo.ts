@@ -13,7 +13,7 @@ import { toDecimal } from "@/lib/finance";
 import type { WatchItem } from "@/lib/team/rh";
 import type { NowTask } from "@/lib/haccp/now";
 import { nombre } from "@/lib/format/nombre";
-import { strengthOfTitle } from "@/lib/haccp/recalls";
+import { STRENGTH_RANK, strengthOfTitle } from "@/lib/haccp/recalls";
 import { pluriel } from "@/lib/format/pluriel";
 import { trainingObligationMet, type PersonnelStatus } from "@/lib/haccp/personnel";
 
@@ -514,7 +514,15 @@ export function fromOpenGaps(
   o: { establishmentId: string; place: string | null; manage: boolean },
 ): TodoTask[] {
   const open = o.manage ? rows : rows.filter((r) => !r.proposed);
-  const recalls = open.filter((r) => r.source === "rappel_produit");
+  // Un rappel étendu à un autre lot a deux écarts ouverts (C01-292) : compté une fois, avec le rapprochement le plus sûr.
+  const sujets = new Set<string>();
+  const recalls = open
+    .filter((r) => r.source === "rappel_produit")
+    .sort((a, b) => STRENGTH_RANK[strengthOfTitle(a.title)] - STRENGTH_RANK[strengthOfTitle(b.title)])
+    .filter((r) => {
+      const sujet = r.title.replace(/^[^:]+ : /, "");
+      return !sujets.has(sujet) && !!sujets.add(sujet);
+    });
   const sure = recalls.filter((r) => strengthOfTitle(r.title) !== "a_verifier");
   const verify = recalls.filter((r) => strengthOfTitle(r.title) === "a_verifier");
   // Alertes déclarées par l'équipe : un complément rouvre un écart pour le même lot ou le même repas, compté une fois.
