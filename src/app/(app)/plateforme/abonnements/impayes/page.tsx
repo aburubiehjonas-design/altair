@@ -38,7 +38,11 @@ export default async function UnpaidPage() {
                   <span className="num text-body font-semibold">{centsLabel(i.ttcCents)}</span>
                 </div>
                 <p className="text-meta text-muted">
-                  Référence {i.number}, du {dayFr(i.periodStart)} au {dayFr(i.periodEnd)}. Contact : {i.buyer.email}
+                  Référence{" "}
+                  <a href={`/plateforme/abonnements/document/facture/${i.id}`} className="underline">
+                    {i.number}
+                  </a>
+                  , du {dayFr(i.periodStart)} au {dayFr(i.periodEnd)}. Contact : {i.buyer.email}
                   {i.refusal ? `. Refus : ${i.refusal}` : ""}
                 </p>
                 <div className="flex flex-wrap items-center gap-2">

@@ -1,6 +1,6 @@
 /** Abonnement de bout en bout : signature, factures, fichier de la banque, refus, virement, fermeture, reprise, arrêt. */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, like } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { withTenant } from "@/lib/db/tenant";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
@@ -30,6 +30,7 @@ import {
 } from "@/lib/services/billing/collections";
 import {
   allowDespiteDebt,
+  billingBeforeDeletion,
   billingOverview,
   clientBilling,
   debitsView,
@@ -37,6 +38,8 @@ import {
   stopNow,
 } from "@/lib/services/billing/billing-admin";
 import { membersWithoutOffer, openOfferToMembers, runBilling } from "@/lib/services/billing/billing-run";
+import { issueDue } from "@/lib/services/billing/invoices";
+import { deleteClientNow } from "@/lib/services/platform/platform-admin";
 import { runEinvoices } from "@/lib/services/billing/einvoices";
 import { invoicePdf } from "@/lib/billing/documents";
 import { pdfOfInvoice } from "@/lib/services/billing/invoice-pdf";
@@ -706,6 +709,62 @@ describe("cas du fondateur", () => {
     await undoTransfer(admin, toTransfer[0]!.id, meta, at("2027-05-04"));
     await allowDespiteDebt(admin, b.org.id, meta, db, at("2027-05-05"));
     expect((await sign(b, "2027-05-05")).toTransfer).toHaveLength(1);
+  });
+  it("compte supprimé : facture et mandat détachés, avis et avoir envoyés quand même, somme due toujours comptée", async () => {
+    const m = await member("Parti", "2027-05-01");
+    await sign(m, "2027-04-05");
+    const signed = await db
+      .select()
+      .from(schema.billingMandates)
+      .where(
+        eq(schema.billingMandates.rum, (await clientBilling(admin, m.org.id, db, at("2027-04-05")))!.mandates[0]!.rum),
+      );
+    await db.transaction((tx) => issueDue(tx, m.org.id, at("2027-04-10")));
+    const [unsent] = await invoices(m);
+    expect(unsent!.mailedAt).toBeNull();
+    expect(await billingBeforeDeletion(admin, m.org.id, db, at("2027-04-10"))).toEqual({
+      live: 1,
+      invoices: 1,
+      ttcCents: unsent!.ttcCents,
+    });
+    await deleteClientNow(admin, { organizationId: m.org.id, confirmName: m.org.name }, meta);
+    const [kept] = await invoices(m);
+    expect(kept).toMatchObject({ organizationId: null, accountRef: m.org.id, status: "a-prelever" });
+
+    expect((await runBilling(at("2027-04-11"))).failed).toBe(0);
+    const [mandate] = await db
+      .select()
+      .from(schema.billingMandates)
+      .where(eq(schema.billingMandates.id, signed[0]!.id));
+    expect(mandate!.organizationId).toBeNull();
+    expect(mandate!.endedAt).not.toBeNull();
+    const sent = await db
+      .select()
+      .from(schema.emailOutbox)
+      .where(like(schema.emailOutbox.subject, `%${kept!.number}%`));
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.text).not.toContain("/administration/abonnement");
+    expect((await debitsView(admin)).unsent).toBe(0);
+
+    // Le mandat fermé sert encore à la dernière facture, puis le refus se voit dans l'Admin.
+    const b = await createBatch(admin, meta, at("2027-04-12"));
+    expect((await batchXml(admin, b.id, meta)).xml).toContain(mandate!.rum);
+    await reportRefusal(admin, kept!.id, "provision", meta, at("2027-04-19"));
+    const o = await billingOverview(admin, at("2027-04-19"));
+    expect(o.members.some((x) => x.id === m.org.id)).toBe(false);
+    expect(o.owedTtc).toBe(kept!.ttcCents);
+    await cancelInvoice(admin, kept!.id, meta, at("2027-04-20"));
+    await runBilling(at("2027-04-20"));
+    expect(await mails()).toEqual(expect.arrayContaining([expect.stringContaining("avoir")]));
+  });
+  it("une anomalie à vérifier passe en tête de la liste des membres", async () => {
+    await member("Aaa calme", "2027-05-01");
+    const z = await member("Zzz anomalie", "2027-05-01");
+    await db
+      .update(schema.billingAccounts)
+      .set({ alert: "Une facture manque." })
+      .where(eq(schema.billingAccounts.organizationId, z.org.id));
+    expect((await billingOverview(admin, at("2027-04-05"))).members[0]!.id).toBe(z.org.id);
   });
   it("compte suspendu : ses mois ne sont jamais facturés ; période gratuite prolongée d'un geste", async () => {
     const m = await member("Suspendu", "2027-05-01");

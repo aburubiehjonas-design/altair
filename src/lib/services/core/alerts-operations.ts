@@ -315,7 +315,7 @@ export async function reviewAlerts(a: AlertScope, out: AlertItem[]): Promise<voi
       kind: "avis",
       severity: r.rating === 1 ? "danger" : "warning",
       title: `Avis ${r.rating} ★ sans réponse${r.author ? ` (${r.author})` : ""}`,
-      detail: `${reviewSourceLabel(r.source)} · reçu le ${r.reviewedOn.split("-").reverse().join("/")}${r.assigneeName ? ` · transmis à ${r.assigneeName}` : ""}`,
+      detail: `${reviewSourceLabel(r.source)} · reçu le ${r.reviewedOn.split("-").reverse().join("/")}${r.assigneeName ? ` · transmis à ${r.assigneeName}${r.assigneeGone ? ", qui n'a plus accès aux avis" : ""}` : ""}`,
       href: `/reputation/${r.id}`,
       date: r.reviewedOn,
     });

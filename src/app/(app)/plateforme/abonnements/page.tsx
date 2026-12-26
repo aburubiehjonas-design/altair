@@ -23,6 +23,7 @@ export default async function SubscriptionsPage() {
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();
   const [b, without] = await Promise.all([billingOverview(s.user.id), membersWithoutOffer(s.user.id)]);
+  const names = without.map((m) => m.name).join(", ");
   return (
     <div className="grid gap-6" data-admin-abonnements>
       {!b.open && (
@@ -64,7 +65,14 @@ export default async function SubscriptionsPage() {
           <CardTitle hint="Inscrits avant l'offre payante : ils ne sont ni facturés, ni coupés.">
             {pluriel(without.length, "membre sans offre", "membres sans offre")}
           </CardTitle>
-          <p className="mb-3 break-words text-sm text-muted">{without.map((m) => m.name).join(", ")}</p>
+          {without.length > 12 ? (
+            <details className="mb-3 text-sm">
+              <summary className="cursor-pointer py-2 font-medium">Voir les noms</summary>
+              <p className="break-words text-muted">{names}</p>
+            </details>
+          ) : (
+            <p className="mb-3 break-words text-sm text-muted">{names}</p>
+          )}
           <AdminDialog
             id="offre-membres"
             title="Leur donner l'offre de lancement"
@@ -91,18 +99,17 @@ export default async function SubscriptionsPage() {
               <li key={m.id}>
                 <Link
                   href={`/plateforme/${m.id}`}
-                  className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3 hover:bg-surface-2"
+                  className="flex items-center justify-between gap-4 py-3 hover:bg-surface-2"
                 >
-                  <span className="min-w-0 flex-1 basis-56">
+                  <span className="min-w-0 flex-1">
                     <span className="block break-words text-body font-semibold">{m.name}</span>
                     <span className="block text-meta text-muted">
                       {m.live.length
                         ? `${pluriel(m.live.length, "restaurant")}, engagé jusqu'au ${dayFr(m.live.map((x) => x.engagedUntil).sort()[0]!)}`
                         : `Gratuit jusqu'au ${dayFr(parisDay(new Date(m.freeUntil.getTime() - 1)))}`}
-                      {m.alert ? " · à vérifier" : ""}
                     </span>
                   </span>
-                  <span className="text-right">
+                  <span className="flex shrink-0 flex-col items-end gap-1 text-right">
                     {m.live.length > 0 && (
                       <span className="num block text-sm font-semibold">{centsLabel(m.monthlyHt)}</span>
                     )}
@@ -110,6 +117,7 @@ export default async function SubscriptionsPage() {
                       <span className="num block text-meta text-danger">Doit {centsLabel(m.owedTtc)}</span>
                     )}
                     <Badge tone={STATE[m.state.kind].tone}>{STATE[m.state.kind].label}</Badge>
+                    {m.alert && <Badge tone="warning">À vérifier</Badge>}
                   </span>
                 </Link>
               </li>
