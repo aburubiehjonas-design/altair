@@ -1,3 +1,4 @@
+import { deLieu } from "@/lib/format/lieu";
 import { fr } from "@/lib/site/typo";
 import type { Metadata } from "next";
 import { Fragment } from "react";
@@ -157,7 +158,7 @@ export default async function PresencePage({
         <Card className="mb-6" data-copy>
           <CardTitle>Reprendre les infos d&apos;un autre établissement</CardTitle>
           <p className="mb-3 text-sm text-muted">
-            Copie dans la fiche Référencement de {est.name} les informations cochées. Le nom, l&apos;adresse et le
+            Copie dans la fiche Référencement {deLieu(est.name)} les informations cochées. Le nom, l&apos;adresse et le
             téléphone ne se copient jamais. Rien n&apos;est envoyé à Google ni à Facebook : enregistrez ensuite chaque
             fiche sur sa page.
           </p>
@@ -165,7 +166,7 @@ export default async function PresencePage({
             action={copyPresenceAction}
             hidden={{ to: est.id }}
             submit="Copier dans cet établissement"
-            confirm={`Remplacer les informations cochées de ${est.name} ? Ce qui y était écrit est perdu. Rien ne change sur Google ni sur Facebook.`}
+            confirm={`Remplacer les informations cochées ${deLieu(est.name)} ? Ce qui y était écrit est perdu. Rien ne change sur Google ni sur Facebook.`}
             buttonClass={`${btn} bg-accent text-white shadow-accent hover:bg-accent-strong`}
           >
             <div className="mb-3 max-w-sm">

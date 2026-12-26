@@ -1,3 +1,4 @@
+import { deLieu } from "@/lib/format/lieu";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { lireMessage } from "@/lib/web/message-signe";
@@ -92,7 +93,7 @@ export default async function AdsPage({
           )}
           {m.state === "choisir" && connect && (
             <div className="mt-2 space-y-2 text-sm">
-              <p>Plusieurs comptes publicitaires : lequel est celui de {est.name} ?</p>
+              <p>Plusieurs comptes publicitaires : lequel est celui {deLieu(est.name)} ?</p>
               {m.accounts.map((a) => (
                 <ActionForm
                   key={a.id}

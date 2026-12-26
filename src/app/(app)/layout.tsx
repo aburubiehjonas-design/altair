@@ -172,8 +172,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <RefusalNotice name={REFUSAL_COOKIE} value={refusal} />
             <NavCategoriesProvider value={categories}>
               <Breadcrumbs />
-              {/* Autre restaurant (ou société) choisi en haut : la page repart de zéro. Un texte commencé pour le premier restait
-                  à l'écran du second et s'y enregistrait (audit 360°, C07-130). */}
+              {/* Autre restaurant choisi en haut : la page repart de zéro, un texte commencé pour l'un partait chez l'autre (C07-130). */}
               <Fragment key={`${s.org.id}:${chosenRestaurant}`}>{children}</Fragment>
             </NavCategoriesProvider>
             {/* Audit 360° (chantier 17) : au téléphone, l'en-tête est plein ; l'aide de la page est au bout de la page. */}

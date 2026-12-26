@@ -5,7 +5,7 @@ import { db, schema } from "@/lib/db/pool";
 import { D, Money, formatEUR, toDecimal } from "@/lib/finance";
 import { assertPermission, hasPermission } from "@/lib/auth/permissions";
 import { absencesDe } from "@/lib/services/steering/ialtair-presence";
-import { pluriel } from "@/lib/format/pluriel";
+import { accord, pluriel } from "@/lib/format/pluriel";
 import { majuscule, normaliser } from "@/lib/ialtair/texte";
 import { addDaysIso, weekOf } from "@/lib/reports/period";
 import { lirePeriode, nbJours, nomJour, rangJour, type PeriodeLue } from "@/lib/ialtair/periode";
@@ -609,7 +609,9 @@ export const stock: Reponseur = async (d) => {
               isDemo: d.isDemo,
               warnings:
                 valeurs.length < connus.length
-                  ? [`${pluriel(connus.length - valeurs.length, "produit")} sans prix, non comptés.`]
+                  ? [
+                      `${pluriel(connus.length - valeurs.length, "produit")} sans prix, non ${accord(connus.length - valeurs.length, "compté")}.`,
+                    ]
                   : [],
             }),
           },

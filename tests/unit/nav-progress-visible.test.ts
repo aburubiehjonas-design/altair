@@ -23,4 +23,7 @@ describe("un toucher se voit même quand le réseau est lent (applis, tour 93)",
     expect(fichier.test("/haccp/historique")).toBe(false);
     expect(barre).toMatch(/e\.persisted && setFrom\(null\)/);
   });
+  it("changer d'avis et retoucher la page affichée efface la barre", () => {
+    expect(barre).toMatch(/url\.search === window\.location\.search\) return setFrom\(null\)/);
+  });
 });

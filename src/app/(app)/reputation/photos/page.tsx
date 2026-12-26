@@ -29,6 +29,7 @@ import {
 import { GooglePhotoUpload } from "./upload";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { ChoixRestaurant } from "@/components/ui/choix-restaurant";
+import { premierDuMois } from "@/lib/format/premier-du-mois";
 
 export const metadata: Metadata = { title: "Mes photos pour Google" };
 export const dynamic = "force-dynamic";
@@ -138,7 +139,7 @@ export default async function GooglePhotosPage({
                 <div className="flex flex-wrap items-center gap-2">
                   {p.posts ? (
                     <Badge tone="neutral">
-                      Utilisée {p.posts} fois · dernière le {fmt.format(p.lastPostAt!)}
+                      Utilisée {p.posts} fois · dernière le {premierDuMois(fmt.format(p.lastPostAt!))}
                     </Badge>
                   ) : (
                     <Badge tone="success">Jamais en actualité</Badge>

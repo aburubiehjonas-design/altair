@@ -4,6 +4,7 @@
  * fragment de l'adresse, durée courte, révocable, chaque ouverture notée. Le lien agit avec les droits ACTUELS de son
  * auteur et ne montre que les pièces choisies qui ont un fichier : jamais ce qui manque.
  */
+import { deLieu } from "@/lib/format/lieu";
 import { randomBytes } from "node:crypto";
 import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -123,7 +124,7 @@ export async function createAdminShare(
         text: [
           "Bonjour,",
           "",
-          `Voici le dossier de ${est.name} préparé pour votre contrôle (${control.label}), en lecture seule :`,
+          `Voici le dossier ${deLieu(est.name)} préparé pour votre contrôle (${control.label}), en lecture seule :`,
           link,
           "",
           `${ready.length > 1 ? `${ready.length} pièces` : "1 pièce"}. Le lien est valable jusqu'au ${until}. Chaque ouverture est enregistrée.`,

@@ -1,3 +1,4 @@
+import { deLieu } from "@/lib/format/lieu";
 import { PhoneTable } from "@/components/ui/phone-table";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, CardTitle, Input, Label, Select, tableClass } from "@/components/ui/primitives";
@@ -183,7 +184,7 @@ export function PayrollSettings({
 
       <Card className="mt-6" data-section="payroll-versions">
         <CardTitle hint="Une version s'applique à partir de sa date d'effet jusqu'à la suivante : les mois passés (N-1, N-2) gardent le taux de leur époque.">
-          Paramètres de {est.name}
+          Paramètres {deLieu(est.name)}
         </CardTitle>
         {versions.length === 0 ? (
           <p className="text-sm text-muted">Aucune version enregistrée.</p>

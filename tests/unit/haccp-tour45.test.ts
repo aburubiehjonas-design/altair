@@ -7,9 +7,17 @@ const read = (p: string) => readFileSync(`src/app/(app)/haccp/${p}/page.tsx`, "u
 it.each(["laboratoire", "nuisibles"])(
   "C01-282 : %s montre dix passages, puis un bouton, sur tous les écrans",
   (page) => {
-    expect(read(page)).toMatch(/<PhoneMore count=\{o\.visits\.length\} step=\{10\} partout>\s*<ul/);
+    expect(read(page)).toMatch(
+      /<PhoneMore count=\{o\.visits\.length\} step=\{10\} partout(?: ouvert=\{vise >= 10\})?>\s*<ul/,
+    );
   },
 );
+
+it("C08-212 : venu de l'accueil pour noter un résultat, le passage visé est montré même au-delà du dixième", () => {
+  const src = read("laboratoire");
+  expect(src).toContain("ouvert={vise >= 10}");
+  expect(src).toContain("ouvert={v.id === sp.resultat}");
+});
 
 it("C01-283 : DLC et lot non notés ne prennent pas une ligne au téléphone", () => {
   const src = read("receptions/[id]");

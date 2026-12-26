@@ -1,3 +1,4 @@
+import { deLieu } from "@/lib/format/lieu";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -62,7 +63,7 @@ export default async function LotSearchPage({
       <PageHeader
         eyebrow="ALTAIR HACCP"
         title="Retrouver un lot"
-        description={`Rappel produit ou contrôle : tapez un n° de lot ou un nom de produit. ALTAIR rassemble la livraison contrôlée, les étiquettes photographiées, les préparations faites avec le lot et le stock, ${only ? `de ${only.name}` : "de tous vos établissements accessibles"}.`}
+        description={`Rappel produit ou contrôle : tapez un n° de lot ou un nom de produit. ALTAIR rassemble la livraison contrôlée, les étiquettes photographiées, les préparations faites avec le lot et le stock, ${only ? `${deLieu(only.name)}` : "de tous vos établissements accessibles"}.`}
       />
       <form method="get" action="/haccp/tracabilite/lot" className="mb-6 flex flex-wrap items-end gap-2">
         <div className="min-w-0 flex-1">

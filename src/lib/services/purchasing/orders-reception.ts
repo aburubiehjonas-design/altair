@@ -1,3 +1,4 @@
+import { deNom } from "@/lib/format/lieu";
 import { normalizeDays, deliveryFor } from "@/lib/purchasing/order-day";
 import { parisDate } from "@/lib/team/clock";
 import { addDays } from "@/lib/reservations/rules";
@@ -328,7 +329,7 @@ async function createBackorderUnchecked(
       number,
       status: "sent",
       expectedDate,
-      comment: `Reliquat de ${order.number ?? "la commande"} (reste non livré le ${receivedDate.split("-").reverse().join("/")}).`,
+      comment: `Reliquat ${deNom(order.number ?? "la commande")} (reste non livré le ${receivedDate.split("-").reverse().join("/")}).`,
       linesHt: linesHt.toFixed(),
       deliveryFeeHt: fee.toFixed(),
       totalHt: linesHt.add(fee).toFixed(),

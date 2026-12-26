@@ -5,6 +5,8 @@
  * en euros (« 1 234,56 € ») ; les dates « JJ/MM/AAAA » deviennent de vraies dates Excel (tri et filtres). Filtres sur l'en-tête.
  */
 import { strToU8, zipSync } from "fflate";
+import { compteur, parMorceaux, type Morceaux } from "@/lib/files/par-morceaux";
+import { zipHorsDuFil } from "@/lib/files/zip-hors-du-fil";
 
 const esc = (s: string) =>
   s
@@ -118,15 +120,26 @@ export function xlsxDoc(
 export type BookCell =
   { text: string } | { number: string; euros?: boolean; percent?: number; unit?: string } | { date: number };
 
-/** Classeur de plusieurs feuilles, sans ligne d'en-tête imposée (conversion d'un document en tableur). */
-export function xlsxBook(sheets: { name: string; rows: (BookCell | null)[][] }[]): Uint8Array {
+type BookSheet = { name: string; rows: (BookCell | null)[][] };
+
+const bookCellLength = (v: BookCell) =>
+  "text" in v ? v.text.length : "number" in v ? v.number.length + 3 + (v.unit?.length ?? 0) : 10;
+
+/**
+ * Classeur de plusieurs feuilles, sans ligne d'en-tête imposée (conversion d'un document en tableur). Écrit par morceaux et
+ * compressé hors du fil principal : les autres personnes sont servies pendant ce temps (C13-203).
+ */
+export const xlsxBook = async (sheets: BookSheet[]): Promise<Uint8Array> =>
+  zipHorsDuFil(await parMorceaux(bookFiles(sheets)));
+
+function* bookFiles(sheets: BookSheet[]): Morceaux<Record<string, Uint8Array>> {
   // Un format par unité et par nombre de décimales, à la suite des styles communs.
-  const measures: string[] = [];
+  const measures = new Map<string, number>();
   const measureStyle = (number: string, unit: string) => {
     const decimals = /\.(\d+)$/.exec(number)?.[1]?.length ?? 0;
     const code = `#,##0${decimals ? `.${"0".repeat(decimals)}` : ""}" ${unit.replace(/"/g, "")}"`;
-    if (!measures.includes(code)) measures.push(code);
-    return ` s="${8 + measures.indexOf(code)}"`;
+    if (!measures.has(code)) measures.set(code, measures.size);
+    return ` s="${8 + measures.get(code)!}"`;
   };
   const cell = (v: BookCell | null, ref: string) => {
     if (!v) return "";
@@ -151,29 +164,46 @@ export function xlsxBook(sheets: { name: string; rows: (BookCell | null)[][] }[]
     used.add(n.toLowerCase());
     return n;
   });
-  sheets.forEach((s, i) => {
-    const cols = s.rows.reduce((n, r) => Math.max(n, r.length), 0);
-    const width = (j: number) =>
-      s.rows.reduce((n, r) => {
-        const v = r[j];
-        // Une ligne d'une seule case (titre, phrase) déborde à droite : elle n'élargit pas la première colonne.
-        if (!v || r.filter(Boolean).length === 1) return n;
-        return Math.max(
-          n,
-          "text" in v ? v.text.length : "number" in v ? v.number.length + 3 + (v.unit?.length ?? 0) : 10,
-        );
-      }, 8);
-    const widths = Array.from({ length: cols }, (_, j) => Math.min(60, width(j) + 2));
-    const rows = s.rows
-      .map((r, k) => `<row r="${k + 1}">${r.map((v, j) => cell(v, `${colName(j)}${k + 1}`)).join("")}</row>`)
-      .join("");
-    files[`xl/worksheets/sheet${i + 1}.xml`] = strToU8(
-      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${cols ? `<cols>${widths.map((w, j) => `<col min="${j + 1}" max="${j + 1}" width="${w}" customWidth="1"/>`).join("")}</cols>` : ""}<sheetData>${rows}</sheetData></worksheet>`,
+  const tired = compteur();
+  for (const [i, s] of sheets.entries()) {
+    const widths: number[] = [];
+    const letters: string[] = [];
+    const rows: Buffer[] = [];
+    let part = "";
+    for (const [k, r] of s.rows.entries()) {
+      while (letters.length < r.length) {
+        letters.push(colName(letters.length));
+        widths.push(8);
+      }
+      // Une ligne d'une seule case (titre, phrase) déborde à droite : elle n'élargit pas la première colonne.
+      const alone = r.filter(Boolean).length === 1;
+      part += `<row r="${k + 1}">`;
+      for (const [j, v] of r.entries()) {
+        const size = v ? bookCellLength(v) : 0;
+        if (!alone && size > widths[j]!) widths[j] = size;
+        part += cell(v, `${letters[j]}${k + 1}`);
+        if (tired(size)) yield;
+      }
+      part += "</row>";
+      if (part.length < 100_000) continue;
+      rows.push(Buffer.from(part, "utf8"));
+      part = "";
+    }
+    const cols = widths.map(
+      (w, j) => `<col min="${j + 1}" max="${j + 1}" width="${Math.min(60, w + 2)}" customWidth="1"/>`,
     );
-  });
+    files[`xl/worksheets/sheet${i + 1}.xml`] = Buffer.concat([
+      Buffer.from(
+        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${cols.length ? `<cols>${cols.join("")}</cols>` : ""}<sheetData>`,
+        "utf8",
+      ),
+      ...rows,
+      Buffer.from(`${part}</sheetData></worksheet>`, "utf8"),
+    ]);
+  }
   const n = sheets.length;
-  return zipSync({
+  return {
     "[Content_Types].xml": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${names.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`),
     "_rels/.rels": strToU8(ROOT_RELS),
@@ -181,7 +211,7 @@ export function xlsxBook(sheets: { name: string; rows: (BookCell | null)[][] }[]
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${names.map((s, i) => `<sheet name="${esc(s)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets></workbook>`),
     "xl/_rels/workbook.xml.rels": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${names.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rId${n + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`),
-    "xl/styles.xml": strToU8(withFormats(measures)),
+    "xl/styles.xml": strToU8(withFormats([...measures.keys()])),
     ...files,
-  });
+  };
 }

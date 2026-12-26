@@ -57,6 +57,7 @@ export default async function IaltairPage() {
                   </li>
                 ))}
               </ul>
+              {t.note && <p className="mt-4 text-body font-semibold leading-relaxed">{t.note}</p>}
             </li>
           ))}
         </ul>

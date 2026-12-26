@@ -130,7 +130,7 @@ export function TableauJournee({
               <td className="whitespace-nowrap">
                 {r.worked !== null && r.sessions.length && r.planned ? (
                   <span className={Math.abs(r.worked - r.due) > 15 ? "font-medium text-warning" : ""}>
-                    {r.worked - r.due >= 0 ? "+" : ""}
+                    {r.worked - r.due > 0 ? "+" : ""}
                     {fmtMinutes(r.worked - r.due)}
                   </span>
                 ) : (
@@ -206,7 +206,7 @@ export function CartesJournee({
                 <p className="num">
                   {r.worked !== null && r.sessions.length && r.planned ? (
                     <span className={Math.abs(r.worked - r.due) > 15 ? "font-semibold text-warning" : ""}>
-                      {r.worked - r.due >= 0 ? "+" : ""}
+                      {r.worked - r.due > 0 ? "+" : ""}
                       {fmtMinutes(r.worked - r.due)}
                     </span>
                   ) : (

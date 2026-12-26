@@ -62,3 +62,21 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Un identifiant de 36 caractères n'apprend rien de plus que ses 8 premiers : la valeur entière reste au survol. */
 export const shortId = (v: string) => (UUID.test(v) ? v.slice(0, 8) : v);
 export const shortCell = (v: string) => (UUID.test(v) ? `${v.slice(0, 8)}…` : v);
+
+/** Aperçu d'une table : colonnes qui disent quelque chose, et celles qui sont vides sur toutes les lignes (nommées sous le tableau). */
+export function splitPreview(columns: { name: string }[], preview: string[][]): { shown: number[]; empty: string[] } {
+  const filled = (j: number) => preview.some((r) => r[j] !== "—");
+  return {
+    shown: columns.flatMap((_, j) => (filled(j) ? [j] : [])),
+    empty: columns.flatMap((c, j) => (filled(j) ? [] : [c.name])),
+  };
+}
+/** Titre d'une ligne d'aperçu sur téléphone : son nom ou son action, son client, sa date et son identifiant ; à défaut, son rang. */
+export function rowTitle(columns: { name: string }[], row: string[], i: number): string {
+  const at = (name: string) => {
+    const v = row[columns.findIndex((c) => c.name === name)];
+    return v && !/^(—|••••|\[.*\])$/.test(v) ? shortCell(v) : null;
+  };
+  const what = at("name") ?? at("label") ?? at("action") ?? at("status") ?? at("kind") ?? at("type");
+  return [what, at("organization_id"), at("created_at"), at("id")].filter(Boolean).join(" · ") || `Ligne ${i + 1}`;
+}

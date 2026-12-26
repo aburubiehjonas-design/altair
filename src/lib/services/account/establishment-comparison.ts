@@ -15,6 +15,7 @@ import { chacun } from "@/lib/ops/chacun";
 import { pluriel } from "@/lib/format/pluriel";
 import { and, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import type { Tx } from "@/lib/services/core/notification-commun";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, formatEUR, type Figure, type Period } from "@/lib/finance";
 import { goodsHt, purchasesGap } from "@/lib/finance/purchases-check";
@@ -27,6 +28,7 @@ import {
   rankEstablishments,
   shareOfRevenue,
   weeklyDigestText,
+  weeklyDigestTitle,
   type ComparisonKpi,
   type ComparisonRow,
   type DigestEstablishment,
@@ -573,8 +575,19 @@ export async function runWeeklyPurchasingDigest(
       const users = await digestSubscribers(dbx, o.id);
       // Personne n'a demandé le résumé : rien n'est réservé, il partira si quelqu'un le demande avant la fin de la semaine.
       if (!users.length) continue;
+      const title = weeklyDigestTitle(week);
+      const D = schema.notificationDeliveries;
+      const toldTo = (tx: DB | Tx) =>
+        tx
+          .selectDistinct({ userId: D.userId })
+          .from(D)
+          .where(and(eq(D.organizationId, o.id), eq(D.category, DIGEST_CATEGORY), eq(D.title, title)))
+          .then((rows) => rows.map((r) => r.userId));
+      const already = await toldTo(dbx);
+      let missed = 0;
       const prepared: { userId: string; mail: { subject: string; text: string } }[] = [];
       for (const u of users) {
+        if (already.includes(u)) continue;
         const ctx = await loadAccessContext(u, o.id, dbx);
         if (!ctx || !hasPermission(ctx, "purchases.view")) continue;
         try {
@@ -590,18 +603,21 @@ export async function runWeeklyPurchasingDigest(
             ),
           });
         } catch (e) {
+          missed++;
           suite.rater(`préparation, organisation ${o.id}`, e);
         }
       }
-      if (!prepared.length) continue;
+      if (!prepared.length && (missed || !already.length)) continue;
       await dbx.transaction(async (tx) => {
         const [row] = await tx
           .insert(W)
-          .values({ organizationId: o.id, weekFrom: week.from, recipients: prepared.length })
+          .values({ organizationId: o.id, weekFrom: week.from, recipients: already.length + prepared.length })
           .onConflictDoNothing()
           .returning({ id: W.id });
         if (!row) return;
+        const told = await toldTo(tx);
         for (const p of prepared) {
+          if (told.includes(p.userId)) continue;
           await dispatchNotification(tx, o.id, [p.userId], {
             category: DIGEST_CATEGORY,
             kind: DIGEST_CATEGORY,
@@ -611,7 +627,9 @@ export async function runWeeklyPurchasingDigest(
             email: ({ firstName }) => ({ subject: p.mail.subject, text: p.mail.text.replace("{{prenom}}", firstName) }),
           });
         }
-        organizations++;
+        // Un résumé n'a pas pu être préparé : la semaine reste ouverte pour cette personne, sans rien renvoyer aux autres (C16-191).
+        if (missed) await tx.delete(W).where(eq(W.id, row.id));
+        if (prepared.length) organizations++;
         recipients += prepared.length;
       });
     } catch (e) {

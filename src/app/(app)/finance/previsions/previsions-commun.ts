@@ -1,4 +1,4 @@
-import { Money, formatEUR, type SimulationLevers, type SimulationLine } from "@/lib/finance";
+import { Money, formatEUR, formatEcart, nombreSigne, type SimulationLevers, type SimulationLine } from "@/lib/finance";
 import { param } from "@/lib/web/params";
 
 export const HORIZONS = [7, 14, 31] as const;
@@ -50,13 +50,12 @@ export function deltaText(l: SimulationLine): { text: string; tone: string } {
   if (l.delta === null) return { text: "—", tone: "text-muted" };
   const neg = l.delta.startsWith("-");
   const zero = /^-?0(\.0+)?$/.test(l.delta);
-  const sign = neg ? "" : "+";
   const text =
     l.unit === "EUR"
-      ? `${sign}${formatEUR(Money.of(l.delta))}`
+      ? formatEcart(Money.of(l.delta))
       : l.unit === "percent"
-        ? `${sign}${l.delta.replace(".", ",")} pt`
-        : `${sign}${Number(l.delta).toLocaleString("fr-FR")}`;
+        ? `${nombreSigne(l.delta)} pt`
+        : `${neg || zero ? "" : "+"}${Number(l.delta).toLocaleString("fr-FR").replace(/^-/, "−")}`;
   const good = zero ? null : l.lowerIsBetter ? neg : !neg;
   return { text, tone: good === null ? "text-muted" : good ? "text-success" : "text-danger" };
 }
