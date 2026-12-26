@@ -33,6 +33,7 @@ import { myProfile, updateMyContact } from "@/lib/services/team/employee-space";
 import { CONTACT_FIELDS, readShownContact, shownContact, type ContactValues } from "@/lib/team/contact-shown";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { inviteMember, removeMember } from "@/lib/services/account/members";
+import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement.
@@ -335,10 +336,7 @@ describe("Profil, fichiers, attestation", () => {
     expect(p.nextAmendment?.startDate).toBe("2099-02-01");
     // Avenant pendant l'essai : la fin d'essai du contrat d'embauche reste affichée (C02-191).
     await db.update(C).set({ trialEndDate: "2099-01-15", endDate: now.startDate }).where(eq(C.id, now.id));
-    await db
-      .update(C)
-      .set({ startDate: new Date().toISOString().slice(0, 10), trialEndDate: null })
-      .where(eq(C.id, av!.id));
+    await db.update(C).set({ startDate: todayParis(), trialEndDate: null }).where(eq(C.id, av!.id));
     const during = (await myProfile(cookCtx))!;
     expect(during.current?.id).toBe(av!.id);
     // L'ancienneté lue par le salarié part de l'embauche, pas de l'avenant (C12-159).
