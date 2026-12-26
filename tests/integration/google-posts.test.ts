@@ -369,6 +369,28 @@ describe("préparation des brouillons", () => {
       .where(eq(G.id, p!.id));
     expect((await regenerateSuggestion(A.ctx, p!.id, T)).generator).toBe("modele");
     expect((await postOf(p!.id)).rationale).toMatch(/plafond/);
+    // Sans IA, « Régénérer » donne un autre texte à chaque fois ; un alcool cité est retenu, sans bouton (tour 54).
+    const first = (await postOf(p!.id)).summary;
+    await regenerateSuggestion(A.ctx, p!.id, T);
+    expect((await postOf(p!.id)).summary).not.toBe(first);
+    await db
+      .update(G)
+      .set({
+        facts: { source: "meilleures_ventes", key: "v", items: ["Mojito", "Burger"] },
+        ctaType: "BOOK",
+        ctaUrl: "https://a.fr/r",
+      })
+      .where(eq(G.id, p!.id));
+    await regenerateSuggestion(A.ctx, p!.id, T);
+    expect(await postOf(p!.id)).toMatchObject({ status: "brouillon", ctaType: null, ctaUrl: null });
+    expect((await postOf(p!.id)).lastError).toMatch(/alcool/);
+    // Un autre texte sans alcool : plus rien à signaler.
+    await db
+      .update(G)
+      .set({ facts: { source: "avis", key: "x", rating: 5, excerpt: "Accueil chaleureux et service rapide" } })
+      .where(eq(G.id, p!.id));
+    await regenerateSuggestion(A.ctx, p!.id, T);
+    expect((await postOf(p!.id)).lastError).toBeNull();
     // Réécrite par un collègue depuis l'affichage : son texte n'est pas effacé (tour 56).
     await expect(regenerateSuggestion(A.ctx, p!.id, T, db, "ancienne")).rejects.toThrow(/changé entre-temps/);
     await expect(regenerateSuggestion(B.ctx, p!.id, T)).rejects.toThrow(/introuvable/);

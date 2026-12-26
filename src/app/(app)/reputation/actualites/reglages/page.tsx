@@ -259,6 +259,9 @@ export default async function GooglePostSettingsPage({
                   <option value="fr">Français</option>
                   <option value="en">Anglais</option>
                 </Select>
+                {!st.state.aiReady && (
+                  <p className="mt-1 text-xs text-muted">Sans clé d&apos;IA, les textes préparés sont en français.</p>
+                )}
               </div>
             </div>
           </Card>
