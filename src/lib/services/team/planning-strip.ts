@@ -39,6 +39,13 @@ import {
   weekDates,
   workedMinutes,
 } from "@/lib/team/planning";
+import {
+  CASES_OBJECTIFS,
+  CHAMP_OBJECTIF,
+  objectifEnVigueur,
+  type CaseObjectif,
+  type ChampObjectif,
+} from "@/lib/finance/planning-objectives";
 import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
 import { enteredClosuresUnchecked } from "@/lib/services/finance/forecast";
 import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
@@ -98,8 +105,7 @@ async function fullCostStrip(ctx: AccessContext, establishmentId: string, anyDat
       }
     }
   }
-  const target = (k: "targetWeeklySalesHt" | "targetMonthlySalesHt") =>
-    b.params.find((v) => v[k] !== null)?.[k] ?? null;
+  const target = (k: "targetWeeklySalesHt" | "targetMonthlySalesHt") => objectifEnVigueur(b.params, k);
   const budgets = resolveBudgets(
     days,
     dayRows,
@@ -350,11 +356,11 @@ async function finish(
         k && k.kind !== "extra" && k.weeklyHours ? new D(k.weeklyHours).times(60).toDecimalPlaces(0).toNumber() : null,
     };
   });
-  const minProd = params.find((v) => v.minProductivityHt !== null)?.minProductivityHt ?? null;
-  const maxHours = params.find((v) => v.maxWeeklyHours !== null)?.maxWeeklyHours ?? null;
-  const maxCost = params.find((v) => v.maxWeeklyCost !== null)?.maxWeeklyCost ?? null;
-  const maxMonthHours = params.find((v) => v.maxMonthlyHours !== null)?.maxMonthlyHours ?? null;
-  const maxMonthCost = params.find((v) => v.maxMonthlyCost !== null)?.maxMonthlyCost ?? null;
+  const minProd = objectifEnVigueur(params, "minProductivityHt");
+  const maxHours = objectifEnVigueur(params, "maxWeeklyHours");
+  const maxCost = objectifEnVigueur(params, "maxWeeklyCost");
+  const maxMonthHours = objectifEnVigueur(params, "maxMonthlyHours");
+  const maxMonthCost = objectifEnVigueur(params, "maxMonthlyCost");
   const period: "semaine" | "mois" =
     params.find((v) => v.objectivePeriod !== null)?.objectivePeriod === "mois" ? "mois" : "semaine";
   const maxPct = (await laborAlertThresholds(ctx, [establishmentId], sunday, dbx)).get(establishmentId)?.pct ?? null;
@@ -579,7 +585,7 @@ const objectivesSchema = z.object({
  * Objectifs du planning (v0.361), modifiables depuis le panneau sous la grille : masse salariale max en % des ventes,
  * productivité minimale (€ HT par heure) et heures max de la semaine. Écrits dans les paramètres de masse salariale
  * de l'établissement, en vigueur à partir du lundi de la semaine affichée (les semaines passées gardent leurs objectifs).
- * Un champ vide garde l'objectif en vigueur. Droit « team.manage » (ceux qui font le planning), audit `planning.objectives`.
+ * Un champ vide garde l'objectif en vigueur ; `retirer` nomme ceux qui ne valent plus à partir de cette semaine. Droit « team.manage » (ceux qui font le planning), audit `planning.objectives`.
  */
 export async function savePlanningObjectives(
   ctx: AccessContext,
@@ -587,11 +593,14 @@ export async function savePlanningObjectives(
   anyDate: string,
   input: z.input<typeof objectivesSchema>,
   dbx: DB = defaultDb,
+  retirer: readonly CaseObjectif[] = [],
 ) {
   assertPermission(ctx, "team.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   const from = mondayOf(isoDate.parse(anyDate));
   const data = objectivesSchema.parse(input);
+  // Un objectif fixé et retiré dans le même envoi est fixé.
+  const retires = new Set<string>(retirer.filter((k) => !data[k]).map((k) => CHAMP_OBJECTIF[k]));
   const p = schema.payrollParameters;
   return dbx.transaction(async (tx) => {
     // Deux objectifs changés en même temps : l'un après l'autre, chacun relit la version de l'autre (C07-091).
@@ -606,7 +615,7 @@ export async function savePlanningObjectives(
           eq(p.effectiveFrom, from),
         ),
       );
-    const values = {
+    const fixes = {
       laborAlertPct: data.maxCostPct ?? before?.laborAlertPct ?? null,
       minProductivityHt: data.minProductivityHt ?? before?.minProductivityHt ?? null,
       maxWeeklyHours: data.maxWeeklyHours ?? before?.maxWeeklyHours ?? null,
@@ -616,6 +625,13 @@ export async function savePlanningObjectives(
       objectivePeriod: data.objectivePeriod ?? before?.objectivePeriod ?? null,
       targetWeeklySalesHt: data.targetWeeklySalesHt ?? before?.targetWeeklySalesHt ?? null,
       targetMonthlySalesHt: data.targetMonthlySalesHt ?? before?.targetMonthlySalesHt ?? null,
+    };
+    for (const k of Object.values(CHAMP_OBJECTIF)) if (retires.has(k)) fixes[k] = null;
+    const values = {
+      ...fixes,
+      clearedObjectives: Object.values(CHAMP_OBJECTIF).filter(
+        (k) => fixes[k] === null && (retires.has(k) || before?.clearedObjectives.includes(k)),
+      ),
     };
     // Ventes prévues de la semaine (v0.375) : réparties sur les jours non saisis ; les heures budgétées de la semaine sont gardées.
     if (data.weekSalesHt) {
@@ -639,7 +655,8 @@ export async function savePlanningObjectives(
       data.maxMonthlyCost ||
       data.objectivePeriod ||
       data.targetWeeklySalesHt ||
-      data.targetMonthlySalesHt;
+      data.targetMonthlySalesHt ||
+      retires.size;
     if (!changed) {
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
@@ -699,31 +716,20 @@ export async function planningObjectives(
     .from(p)
     .where(and(eq(p.organizationId, ctx.organizationId), eq(p.establishmentId, establishmentId)))
     .orderBy(desc(p.effectiveFrom));
-  const at = (d: string) => rows.filter((r) => r.effectiveFrom <= d);
-  const pick = (
-    d: string,
-    k:
-      | "laborAlertPct"
-      | "minProductivityHt"
-      | "maxWeeklyHours"
-      | "maxWeeklyCost"
-      | "maxMonthlyHours"
-      | "maxMonthlyCost"
-      | "objectivePeriod"
-      | "targetWeeklySalesHt"
-      | "targetMonthlySalesHt"
-      | "employerChargePct",
-  ) => at(d).find((r) => r[k] !== null)?.[k] ?? null;
+  const enVigueur = rows.filter((r) => r.effectiveFrom <= today);
+  const pick = (k: ChampObjectif) => objectifEnVigueur(enVigueur, k);
   const current = {
-    maxCostPct: pick(today, "laborAlertPct"),
-    minProductivityHt: pick(today, "minProductivityHt"),
-    maxWeeklyHours: pick(today, "maxWeeklyHours"),
-    maxWeeklyCost: pick(today, "maxWeeklyCost"),
-    maxMonthlyHours: pick(today, "maxMonthlyHours"),
-    maxMonthlyCost: pick(today, "maxMonthlyCost"),
-    objectivePeriod: (pick(today, "objectivePeriod") === "mois" ? "mois" : "semaine") as "semaine" | "mois",
-    targetWeeklySalesHt: pick(today, "targetWeeklySalesHt"),
-    targetMonthlySalesHt: pick(today, "targetMonthlySalesHt"),
+    maxCostPct: pick("laborAlertPct"),
+    minProductivityHt: pick("minProductivityHt"),
+    maxWeeklyHours: pick("maxWeeklyHours"),
+    maxWeeklyCost: pick("maxWeeklyCost"),
+    maxMonthlyHours: pick("maxMonthlyHours"),
+    maxMonthlyCost: pick("maxMonthlyCost"),
+    objectivePeriod: (enVigueur.find((r) => r.objectivePeriod !== null)?.objectivePeriod === "mois"
+      ? "mois"
+      : "semaine") as "semaine" | "mois",
+    targetWeeklySalesHt: pick("targetWeeklySalesHt"),
+    targetMonthlySalesHt: pick("targetMonthlySalesHt"),
   };
   const history = rows
     .filter(
@@ -736,7 +742,8 @@ export async function planningObjectives(
         r.maxMonthlyCost !== null ||
         r.objectivePeriod !== null ||
         r.targetWeeklySalesHt !== null ||
-        r.targetMonthlySalesHt !== null,
+        r.targetMonthlySalesHt !== null ||
+        r.clearedObjectives.length > 0,
     )
     .map((r) => ({
       effectiveFrom: r.effectiveFrom,
@@ -749,6 +756,8 @@ export async function planningObjectives(
       objectivePeriod: r.objectivePeriod,
       targetWeeklySalesHt: r.targetWeeklySalesHt,
       targetMonthlySalesHt: r.targetMonthlySalesHt,
+      /** Objectifs retirés à cette date (cases du formulaire). */
+      retires: CASES_OBJECTIFS.filter((k) => r.clearedObjectives.includes(CHAMP_OBJECTIF[k])),
     }));
   // Coût horaire moyen chargé de l'équipe aujourd'hui (contrats en cours de l'établissement, dernier avenant), pour remplir
   // heures max et productivité à partir du CA visé et du %. Taux de salaire : seulement pour « team.sensitive » ou « finance.view ».
@@ -785,7 +794,7 @@ export async function planningObjectives(
       const r = hourlyRateWithMethod(k);
       return r ? [{ rate: r.rate.toFixed(), weeklyHours: k.kind !== "extra" ? k.weeklyHours : null }] : [];
     });
-    rate = averageHourlyRate(contracts, pick(today, "employerChargePct"));
+    rate = averageHourlyRate(contracts, enVigueur.find((r) => r.employerChargePct !== null)?.employerChargePct ?? null);
   }
   return { current, history, rate };
 }

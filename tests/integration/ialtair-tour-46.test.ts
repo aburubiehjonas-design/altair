@@ -100,7 +100,7 @@ describe("questions du quotidien (C15-420 à 423)", () => {
     ["Le livreur a apporté du poisson tiède, je l'accepte ?", "Livraison trop chaude", /refusez/],
     ["Les glaces sont arrivées fondues", "Livraison trop chaude", /surgelé/],
     ["Je peux servir de l'alcool à un client ivre ?", "Un client ivre", /interdit/],
-    ["Mon serveur est ivre", "Un salarié ivre au travail", /conduire/],
+    ["Mon serveur est ivre", "Un salarié ivre ou drogué au travail", /conduire/],
     ["Un client réclame un titre-restaurant pour l'alcool", "Titres-restaurant et alcool", /nourriture/],
     ["Qu'est-ce qu'on fait des huiles usagées ?", "Huiles de friture usagées", /collecteur/],
     ["Je veux faire une promo le mardi, bonne idée ?", "Faire une promotion", /marge/],

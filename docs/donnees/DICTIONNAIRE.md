@@ -5,7 +5,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-331 tables, 4403 colonnes, 1451 clés étrangères, 1553 index, 598 contrôles, 170 déclencheurs.
+331 tables, 4404 colonnes, 1451 clés étrangères, 1553 index, 598 contrôles, 170 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
@@ -1349,7 +1349,7 @@ Salariés, contrats, planning, pointage, paie (export).
 | [payroll_bonuses](#t-payroll_bonuses) | Primes (v0.135, FIN-PAYROLL-014) : montant brut versé à un salarié à une date (prime de fin d'année, d'objectif, exceptionnelle…). | 9 | RLS par organisation |
 | [payroll_deductions](#t-payroll_deductions) | Acomptes et saisies sur salaire (v0.267), repris dans l'export du mois pour la ou le comptable. | 19 | RLS par organisation |
 | [payroll_month_closings](#t-payroll_month_closings) | Fin de mois envoyée à la comptable (v0.390) : photo des variables de paie d'un établissement pour un mois, à la date de l'envoi. | 10 | RLS par organisation |
-| [payroll_parameters](#t-payroll_parameters) | Paramètres de masse salariale chargée estimée (v0.82, FIN-PAYROLL-002 et 004), versionnés par établissement : le tableau de bord et les rapports recalculent N-1 et N-2, une valeur unique appliquerait le taux d'aujourd… | 18 | RLS par organisation |
+| [payroll_parameters](#t-payroll_parameters) | Paramètres de masse salariale chargée estimée (v0.82, FIN-PAYROLL-002 et 004), versionnés par établissement : le tableau de bord et les rapports recalculent N-1 et N-2, une valeur unique appliquerait le taux d'aujourd… | 19 | RLS par organisation |
 | [payslip_batches](#t-payslip_batches) | Bulletins en un seul dépôt (v0.400) : le PDF de paie du mois (tous les salariés) déposé par la direction ou le comptable, découpé page par page avant d'être rangé dans le dossier de chaque salarié (employee_files, cat… | 16 | RLS par organisation |
 | [planning_absences](#t-planning_absences) | Journée non travaillée au planning : repos, congé, absence (une ligne par jour, demi-journée possible). | 9 | RLS par organisation |
 | [planning_day_budgets](#t-planning_day_budgets) | Ventes budgétées HT d'un jour (bandeau du planning, v0.134) : saisie facultative, sinon déduites de la semaine, du budget du mois ou de N-1. | 7 | RLS par organisation |
@@ -2265,6 +2265,7 @@ Paramètres de masse salariale chargée estimée (v0.82, FIN-PAYROLL-002 et 004)
 | `objective_period` | text | oui |  |  |
 | `target_weekly_sales_ht` | numeric(19,2) | oui |  |  |
 | `target_monthly_sales_ht` | numeric(19,2) | oui |  |  |
+| `cleared_objectives` | text[] | non | `'{}'::text[]` |  |
 
 Clés étrangères : `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade.
 

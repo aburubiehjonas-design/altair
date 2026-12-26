@@ -584,32 +584,61 @@ const tidy = (s: string) =>
 /**
  * Avis qu'on peut montrer dans une actualité publique : une bonne note ne suffit pas (« 5 ★, très bon mais une souris dans
  * la salle »). Écarté s'il contient un reproche, un sujet grave ou un fait qu'une personne devrait lire, traduction de Google
- * comprise ; écarté aussi s'il n'est ni en français ni en anglais : une citation en suédois ne dit rien aux clients d'ici.
+ * comprise ; s'il se compare à un autre restaurant par son nom (« mieux que chez… », publicité dénigrante) ; et s'il n'est ni en français ni en anglais : une citation en suédois ne dit rien aux clients d'ici.
  */
+const VERSUS =
+  /(?:[Mm]ieux|[Mm]eilleure?s?|[Mm]oins ch[eè]re?s?|sup[ée]rieure?s?|better|cheaper) (?:que |qu['’]|than |à )(?:(?:chez|au|aux|à la|le|la|les|celui|celle|ceux|du|de) )*\p{Lu}/u;
 export const isShowableReview = (r: { rating: number; text: string }) => {
   const { original, translation } = splitTranslation(r.text);
   const lang = reviewLanguage(original);
   return (
     !sensitiveTopics(r.text).length &&
+    !VERSUS.test(original ?? r.text) &&
     !reviewFeel(original, r.rating).regretted.length &&
     (lang === null ? !isOtherLanguage(original) : !isForeign(lang)) &&
     !checkAutoReply({ rating: r.rating, text: original, translation }, "").hold.length
   );
 };
 
-/** Extrait d'avis publiable : sans le nom de l'auteur, sans adresse e-mail ni téléphone, `max` caractères au plus. */
+const CONTACT = "\u0001",
+  AUTHOR = "\u0002";
+/** Mot qui ne finit jamais une phrase : « servi par », « merci à » une fois le nom retiré. */
+const DANGLING =
+  /(?:^|[^\p{L}])(?:à|au|aux|avec|by|chez|comme|dans|de|des|du|en|est|et|la|le|les|ou|par|pour|que|qui|sur|with)$/iu;
+/** Prénom d'un proche ou d'un enfant : « ma fille Léa » reste « ma fille ». */
+const RELATIVE =
+  /((?<!\p{L})(?:mes|mon|ma|notre|nos|my|our) (?:petite?s?[- ])?(?:filles?|fils|enfants?|b[ée]b[ée]s?|maris?|femmes?|compagn(?:on|e)s?|ami[es]*|m[èe]res?|p[èe]res?|maman|papa|s(?:œ|oe)urs?|fr[èe]res?|neveux?|ni[èe]ces?|daughters?|sons?|wife|husband|friends?)),? \p{Lu}\p{Ll}+(?:-\p{Lu}\p{Ll}+)?(?:(?:, | et | and )\p{Lu}\p{Ll}+(?:-\p{Lu}\p{Ll}+)?)*/gu;
+
+/**
+ * Extrait d'avis publiable : sans le nom de l'auteur ni celui de ses proches, sans adresse ni téléphone, `max` caractères au
+ * plus. Une phrase qui ne tient plus debout sans le nom ou le numéro est retirée en entier (C04-234) : « Contactez-moi au
+ * pour des photos » paraissait sur Google.
+ */
 export function anonymizeReviewExcerpt(text: string, author: string | null, max = 200): string {
   // Avis traduit par Google : les mots du client seulement, jamais « (Translated by Google) » (C04-141).
-  let t = (splitTranslation(text).original ?? text).replace(/\s+/g, " ").trim();
+  let t = (splitTranslation(text).original ?? text)
+    .replace(/[\u0001\u0002]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
   t = t
-    .replace(/\b(?:https?:\/\/|www\.)\S+/gi, "")
-    .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "")
-    .replace(/(?:\+33|0)\s?[1-9](?:[\s.-]?\d{2}){4}/g, "");
+    .replace(/\b(?:https?:\/\/|www\.)\S+/gi, CONTACT)
+    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, CONTACT)
+    .replace(/(?:\+33|0)\s?[1-9](?:[\s.-]?\d{2}){4}/g, CONTACT)
+    .replace(RELATIVE, "$1");
   // Les particules d'un nom (« Marie de la Tour ») ne désignent personne : les retirer mangerait tous les « de », « la ».
   const PARTICLES = /^(?:de|du|des|la|le|les|el|al|van|von|den|der|da|di|dos|et|and|the|en|au|un|une)$/i;
-  for (const w of (author ?? "").split(/[\s.,'’-]+/).filter((x) => x.length >= 2 && !PARTICLES.test(x))) {
-    t = t.replace(new RegExp(`(?<![\\p{L}])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}])`, "giu"), "");
-  }
+  for (const w of (author ?? "").split(/[\s.,'’-]+/).filter((x) => x.length >= 2 && !PARTICLES.test(x)))
+    t = t.replace(new RegExp(`(?<![\\p{L}])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}])`, "giu"), AUTHOR);
+  const cut = /[\u0001\u0002]/;
+  t = (t.match(/[^.!?…]+(?:[.!?…]+|$)/gu) ?? [t])
+    .map((s) => {
+      if (!cut.test(s)) return s;
+      if (s.includes(CONTACT)) return "";
+      // Le nom signe la phrase (« Merci, Anna ») : elle reste sans lui. Ailleurs, elle ne veut plus rien dire.
+      const m = s.match(/^([^\u0002]*?)[\s,;:–-]*\u0002[\s\u0002-]*([.!?…]*)$/u);
+      return m && m[1]!.trim() && !DANGLING.test(m[1]!.trim()) ? `${m[1]}${m[2]}` : "";
+    })
+    .join("");
   t = t
     .replace(/\s+([,.])/g, "$1")
     .replace(/(\p{L})([!?;:])/gu, "$1 $2")
@@ -638,6 +667,16 @@ export function pickSource(candidates: PostFacts[], recentSources: string[]): Po
  * Titre de photo utilisable comme sujet d'actualité : un vrai nom (« Burger maison »), pas un nom de fichier d'appareil
  * (« IMG_1234.jpg », « DSC0042 », « photo 3 »). Renvoie le titre nettoyé, ou null.
  */
+/** Mots mis par un téléphone ou une appli dans un nom de fichier, dates comprises : seuls, ils ne nomment rien. */
+const DEVICE_WORDS = new Set(
+  (
+    "img image images photo photos picture video whatsapp signal messenger facebook instagram snapchat telegram received creation inshot photoroom " +
+    "canva design gemini generated chatgpt dall screenshot dji gopro gopr sans titre untitled pasted collée collee modifié modifie edited " +
+    "copie copy scan du le de à a at am pm janv janvier févr fév février mars avr avril mai juin juil juillet août sept septembre oct octobre " +
+    "nov novembre déc décembre jan feb apr may jun jul aug sep dec"
+  ).split(" "),
+);
+
 export function photoSubject(title: string | null | undefined): string | null {
   const t = (title ?? "")
     .slice(0, 300)
@@ -652,6 +691,8 @@ export function photoSubject(title: string | null | undefined): string | null {
     .replace(/^\S+$/u, (w) => (/^\p{Ll}+(?:-\p{Ll}+){2,}$/u.test(w) ? w.replace(/-/g, " ") : w))
     .replace(/\s+(-\s*)?(copie|copy)(\s*\d+)?$/i, "")
     .replace(/\s+/g, " ")
+    // « Plat du jour 12-10 » : la date de la photo ne se publie pas.
+    .replace(/\s+(?:(?:du|le|au)\s+)?\d{1,2}[-/.]\d{1,2}(?:[-/.](?:\d{4}|\d{2}))?$/i, "")
     .trim();
   if (t.length < 3 || t.length > 80) return null;
   if (
@@ -666,6 +707,8 @@ export function photoSubject(title: string | null | undefined): string | null {
     )
   )
     return null;
+  // « WhatsApp Image 2026-09-01 at 12.00.01 », « Photo du 01-09-2026 à 12.00 » (C04-236).
+  if (!(t.toLowerCase().match(/\p{L}+/gu) ?? []).some((w) => w.length > 2 && !DEVICE_WORDS.has(w))) return null;
   if (/^(screenshot|capture d['’]écran|capture)\b/i.test(t)) return null;
   if (!/\p{L}{3,}/u.test(t) || /^[\d\s-]+$/.test(t)) return null;
   if (/^[0-9a-f-]{16,}$/i.test(t) || /\d{6,}/.test(t)) return null;

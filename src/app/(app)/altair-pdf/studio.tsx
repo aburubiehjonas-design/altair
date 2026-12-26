@@ -95,7 +95,8 @@ import {
   runPdfToolAction,
   saveToFilesAction,
 } from "./actions";
-import { PdfEditor, editLabel } from "./editor";
+import { PdfEditor } from "./editor";
+import { editLabel } from "./editor-commun";
 import { packImages, type EditorImage } from "./editor-items";
 import { useHistory } from "./history";
 import { useLeaving, type AtRisk } from "./leaving";
@@ -667,8 +668,10 @@ function ToolPanel({
   /** Dernier état enregistré : s'il n'a pas changé depuis, quitter ne perd rien. */
   const [saved, setSaved] = useState<{ edits: Edit[]; order: number[] | null } | null>(null);
   const moved = !!order && (order.length !== pageCount || order.some((p, i) => p !== i + 1));
+  /** Texte en cours de frappe dans l'éditeur : il compte déjà comme un ajout. */
+  const [writing, setWriting] = useState(false);
   const lost =
-    edits.length && edits !== saved?.edits
+    writing || (edits.length && edits !== saved?.edits)
       ? "Vos ajouts sur ce PDF seront perdus."
       : tool.pageOrder && moved && order !== saved?.order
         ? "Le nouvel ordre des pages sera perdu."
@@ -883,7 +886,7 @@ function ToolPanel({
   });
 
   const run = async () => {
-    if (busy) return;
+    if (busy || (tool.editor && !edits.length)) return;
     if (files.length < tool.minFiles) {
       setError(tool.minFiles > 1 ? `Choisissez au moins ${tool.minFiles} fichiers.` : "Choisissez un fichier.");
       return;
@@ -1120,7 +1123,7 @@ function ToolPanel({
                     size="sm"
                     className="h-11"
                     onClick={run}
-                    disabled={busy || !edits.length}
+                    disabled={busy || (!edits.length && !writing)}
                     data-pdf-save
                   >
                     {busy ? (
@@ -1132,6 +1135,7 @@ function ToolPanel({
                 }
                 checkFont={checkFont}
                 previewEdits={previewEdits}
+                onTyping={setWriting}
               />
             )}
             {tool.reader && order && <PdfReader pages={order.length} loadPage={readPage} />}
@@ -1249,7 +1253,7 @@ function ToolPanel({
                   <Button
                     type="button"
                     onClick={run}
-                    disabled={busy || files.length < tool.minFiles || (tool.editor && !edits.length)}
+                    disabled={busy || files.length < tool.minFiles || (tool.editor && !edits.length && !writing)}
                     className="h-12 w-full text-base"
                     data-pdf-run
                   >

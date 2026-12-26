@@ -295,7 +295,7 @@ export default async function CoolingPage({
                               </Link>
                               <p className="text-xs font-normal text-muted">par {by}</p>
                             </td>
-                            <td data-label="Produit, méthode" className="min-w-44">
+                            <td data-label="Produit, méthode" data-suite="" className="min-w-44">
                               {p.productLabel}
                               <p className="text-xs text-muted">{coolingSummaryText(p)}</p>
                             </td>
@@ -312,7 +312,7 @@ export default async function CoolingPage({
                             <td data-label="Zone de danger quittée" className="min-w-36 text-xs font-medium">
                               {dangerExitText(p)}
                             </td>
-                            <td data-label="Conformité">
+                            <td data-label="Conformité" data-etat="">
                               {p.conform === null ? (
                                 <Badge>Non terminé</Badge>
                               ) : p.conform ? (

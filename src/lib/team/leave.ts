@@ -328,6 +328,8 @@ export function computeCp(input: {
     }
     const capped = raw.gt(max);
     let acquired = capped ? max : raw;
+    // Douze fois 1,666… s'écrit 20,000…04 : sans cet arrondi, l'entier supérieur donnait un jour de trop (C02-203).
+    if (closed) acquired = acquired.toDecimalPlaces(10);
     const rounded = closed && !acquired.isInteger();
     if (closed) acquired = acquired.ceil();
     acquired = acquired.plus(adjCur);

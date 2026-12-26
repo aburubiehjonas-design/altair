@@ -631,6 +631,12 @@ describe("aide : dans la recherche générale et sous les chiffres", () => {
   it("la recherche générale dit ce qu'ALTAIR ne fait pas (C08-086)", () => {
     expect(missingAnswer("pourboires")).toMatch(/pourboires/);
     expect(missingAnswer("titre restaurant")).toMatch(/titres-restaurant/);
+    expect(missingAnswer("mettre un logo sur mes bons de commande")).toMatch(/pas votre logo/);
+    expect(missingAnswer("un client a glissé dans la salle")).toMatch(/15 ou le 112/);
+    expect(missingAnswer("un client est tombé malade")).toBeNull();
+    expect(missingAnswer("je veux payer mes salariés")).toMatch(/ne verse pas les salaires/);
+    expect(missingAnswer("est-ce que je vais pouvoir payer les salaires")).toBeNull();
+    expect(missingAnswer("interdire de pointer en avance")).toMatch(/heure exacte/);
     expect(missingAnswer("planning")).toBeNull();
   });
 });

@@ -130,7 +130,8 @@ describe("effacement complet", () => {
       VALUES ($1, $2, 'Salle', 2, 'Gardé', 'Compte', 'Compte', $3, $4)`,
       [org, est, A.userId, ago(6 * 365)],
     );
-    const later = new Date(NOW.getTime() + 70 * 86_400_000);
+    // Moins de 37 jours après le préavis précédent : au-delà, les 30 jours repartiraient (C16-163).
+    const later = new Date(NOW.getTime() + 60 * 86_400_000);
     expect((await runRetentionRule(org, "salarie_identite", later)).applied).toBe(1);
     const [u] = await q<{ disabled_at: Date | null }>(`SELECT disabled_at FROM users WHERE id = $1`, [A.userId]);
     expect(u!.disabled_at).toBeNull();

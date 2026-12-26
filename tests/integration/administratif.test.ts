@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { strFromU8, unzipSync } from "fflate";
 import { PDFDocument, PDFName, PDFRawStream } from "pdf-lib";
+import { extractText, getDocumentProxy } from "unpdf";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { CONTROLS, controlByCode } from "@/lib/administratif/catalogue";
@@ -36,6 +37,8 @@ import { makeTenant, resetTestDatabase } from "./helpers";
 
 const T = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
 const period = lastMonths(3, T);
+const pdfText = async (bytes: Uint8Array) =>
+  (await extractText(await getDocumentProxy(new Uint8Array(bytes)), { mergePages: true })).text;
 const ORIGIN = "https://altair.exemple.test";
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, estB: string, realPdf: Uint8Array;
@@ -238,6 +241,20 @@ describe("dossier et accès du contrôleur", () => {
     const z = await unzip(out.entries);
     expect(Object.keys(z).sort()).toEqual([...out.files].sort());
     expect(Object.keys(z).some((f) => f.startsWith("01 Extrait Kbis/"))).toBe(true);
+    // Ce qui manque a sa propre feuille, en dernier : le sommaire remis au contrôleur n'en dit rien (C05-113).
+    expect(out.files.at(-1)).toBe("99-suivi-interne-a-garder.pdf");
+    const forInspector = await adminDossier(A.ctx, {
+      establishmentId: est,
+      pieces: control.pieces,
+      period,
+      control,
+      author: "D",
+      external: true,
+    });
+    expect(forInspector.files.some((f) => /suivi-interne/.test(f))).toBe(false);
+    const front = await unzip(forInspector.entries);
+    expect(await pdfText(z["00-sommaire.pdf"]!)).toBe(await pdfText(front["00-sommaire.pdf"]!));
+    expect(await pdfText(z["99-suivi-interne-a-garder.pdf"]!)).toMatch(/ne remettez pas cette feuille/i);
     const dpae = Object.keys(z).find((f) => /DPAE/.test(f))!;
     expect(strFromU8(z[dpae]!)).toContain("dpae");
     const h = await adminDossier(A.ctx, {
@@ -252,7 +269,7 @@ describe("dossier et accès du contrôleur", () => {
       .select()
       .from(schema.auditLog)
       .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "administratif.dossier")));
-    expect(audits).toHaveLength(2);
+    expect(audits).toHaveLength(3);
   });
 
   it("attestation d'hygiène en WebP, prénom abrégé : le fichier garde son extension et s'imprime (C05-083)", async () => {
@@ -376,6 +393,9 @@ describe("dossier et accès du contrôleur", () => {
     // Statuts manquants : jamais annoncés. Bulletins : écartés sans accord.
     expect(v.pieces.map((p) => p.code)).toEqual(["kbis", "bail"]);
     expect(JSON.stringify(v)).not.toMatch(/manquant|statuts/i);
+    // La consigne interne (« moins de 3 mois ») n'est pas affirmée au contrôleur (C05-112).
+    expect(JSON.stringify(v)).not.toMatch(/moins de 3 mois|bail signé et avenants/);
+    for (const x of v.pieces) expect(x.hint).toMatch(/^(document (du \d{2}\/\d{2}\/\d{4}|joint)|\d+ documents)/);
     const all = await publicAdminShareDossier(r.token, null, null);
     expect(all.files.some((f) => /Bail/.test(f))).toBe(true);
     expect(all.files.some((f) => /paie/i.test(f))).toBe(false);

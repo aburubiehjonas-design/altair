@@ -321,6 +321,17 @@ describe("publications automatiques Instagram et Facebook, comme Google", () => 
     await db.delete(H);
   });
 
+  it("photo écartée : elle attend son tour, la suivante est proposée (C04-233)", async () => {
+    await save({ srcClosures: false });
+    await generateAutoPosts(NOW);
+    const first = (await posts())[0]!;
+    await cancelPost(A.ctx, first.id);
+    await generateAutoPosts(new Date("2026-10-13T08:00:00Z"));
+    const second = (await posts())[1]!;
+    expect(second.source).toBe("photo");
+    expect(second.mediaIds).not.toEqual(first.mediaIds);
+  });
+
   it("réglages refusés avec une phrase claire, et écriture tracée", async () => {
     await expect(save({ networks: [] })).rejects.toThrow(/au moins un réseau/);
     await expect(save({ weekdays: [] })).rejects.toThrow(/au moins un jour/);

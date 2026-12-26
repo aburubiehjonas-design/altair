@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { averageHourlyRate, objectivesFromTarget, parseObjectiveInput } from "@/lib/finance/planning-objectives";
+import {
+  averageHourlyRate,
+  objectifEnVigueur,
+  objectivesFromTarget,
+  parseObjectiveInput,
+} from "@/lib/finance/planning-objectives";
 
 describe("objectifs du planning remplis depuis le CA visé et le % (v0.408)", () => {
   it("semaine 15 000 € à 25 % : coût, heures (arrondi bas) et productivité", () => {
@@ -47,4 +52,13 @@ describe("objectifs du planning remplis depuis le CA visé et le % (v0.408)", ()
     ).toEqual({ gross: "13.00", loaded: null, contracts: 2 });
     expect(averageHourlyRate([], "40")).toBeNull();
   });
+});
+
+it("objectifEnVigueur : la dernière version qui fixe ou retire l'objectif décide (C02-202)", () => {
+  const v = (maxWeeklyHours: string | null, ...clearedObjectives: string[]) => ({ maxWeeklyHours, clearedObjectives });
+  expect(objectifEnVigueur([v(null), v("200.00")], "maxWeeklyHours")).toBe("200.00");
+  expect(objectifEnVigueur([v(null), v(null, "maxWeeklyHours"), v("200.00")], "maxWeeklyHours")).toBeNull();
+  expect(objectifEnVigueur([v("180.00"), v(null, "maxWeeklyHours"), v("200.00")], "maxWeeklyHours")).toBe("180.00");
+  expect(objectifEnVigueur([v(null, "maxWeeklyCost"), v("200.00")], "maxWeeklyHours")).toBe("200.00");
+  expect(objectifEnVigueur([], "maxWeeklyHours")).toBeNull();
 });

@@ -52,6 +52,10 @@ describe("recherche comme on tape (audit 360°, chantier 08, tour 6)", () => {
       "crème",
       "lefèvre",
     ]);
+    // À côté d'une page qui ressemble : une seule faute, jamais sur la première lettre (C08-182).
+    expect(closestWord("rousel", ["Roussel"], true)).toBe("Roussel");
+    expect(closestWord("housel", ["Roussel"], true)).toBeNull();
+    expect(closestWord("planing", ["Planchas"], true)).toBeNull();
     expect(["saum", "thon", "xyzabc", "sel"].map((w) => closestWord(w, known))).toEqual([null, null, null, null]);
   });
 });

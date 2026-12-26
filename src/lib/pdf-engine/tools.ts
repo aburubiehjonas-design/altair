@@ -446,6 +446,13 @@ async function organiser(dir: string, inputs: InputFile[], o: Opts) {
   );
 }
 
+/** Mêmes mots que le choix à l'écran. */
+const TURN: Record<string, string> = {
+  "90": "d'un quart de tour à droite",
+  "180": "d'un demi-tour",
+  "270": "d'un quart de tour à gauche",
+};
+
 async function pivoter(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "assemble");
@@ -455,7 +462,7 @@ async function pivoter(dir: string, inputs: InputFile[], o: Opts): Promise<ToolR
   await qpdfOk(dir, [p.path, `--rotate=+${angle}:${pages.join(",")}`, out], "Rotation");
   return {
     outputs: [await pdfOut(dir, out, `${stem(p.name)}-pivote.pdf`, p, { pages: p.info.pages })],
-    notes: [`${pluriel(pages.length, "page tournée")} de ${angle}°.`],
+    notes: [`${pluriel(pages.length, "page tournée")} ${TURN[angle]}.`],
     engines: ["qpdf"],
   };
 }

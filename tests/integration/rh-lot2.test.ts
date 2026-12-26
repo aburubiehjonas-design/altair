@@ -13,7 +13,7 @@ import { acceptInvite } from "@/lib/services/team/employee-invitations";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
 import { testPng } from "../fixtures/png";
 
 // Données fictives uniquement (audit RH lot 2 : R-17 et R-18).
@@ -197,6 +197,9 @@ describe("Oubli de pointage signalé (R-18)", () => {
     } finally {
       await db.execute(sql`ALTER TABLE notifications DROP CONSTRAINT zz_panne`);
     }
+    await accesArrete(A.ctx.organizationId, true);
+    expect((await runMissedClockAlerts(at(DAY, "11:20"))).sent).toBe(0);
+    await accesArrete(A.ctx.organizationId, false);
     expect(await runMissedClockAlerts(at(DAY, "11:20"))).toEqual({ sent: 1, establishments: 1 });
     expect((await runMissedClockAlerts(at(DAY, "11:40"))).sent).toBe(0);
     const notes = await db

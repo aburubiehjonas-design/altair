@@ -1285,6 +1285,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
       "Touchez « Préparer une publication » et choisissez le sujet.",
       "Choisissez vos photos.",
       "Relisez la version française, puis choisissez le jour.",
+      "Annulée par erreur ? Touchez « Remettre » dans les deux jours.",
     ],
     tip: "Le texte chinois s'écrit tout seul. La publication se fait depuis votre téléphone.",
     href: "/xiaohongshu",
@@ -1608,7 +1609,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     title: "Réunir des papiers pour la banque ou l'assurance",
     steps: [
       "Descendez jusqu'à « Un autre contrôle, une banque, un assureur ? » et touchez « Choisir les pièces ».",
-      "Cochez les papiers demandés.",
+      "Cochez les papiers demandés. Sur un téléphone, touchez d'abord une famille, par exemple « Hygiène ».",
       "Touchez « Préparer ce dossier ».",
       "Donnez le QR code ou envoyez le lien.",
     ],
@@ -2353,7 +2354,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     title: "Retirer des pages d'un PDF",
     steps: [
       "Dans « Organiser », touchez « Supprimer des pages », puis choisissez le fichier.",
-      "Choisissez les pages à retirer.",
+      "Touchez les pages à retirer, ou tapez leurs numéros.",
       "Document scanné recto verso ? Cochez « Retirer les pages blanches (scan recto verso) ».",
       "Enregistrez le nouveau fichier.",
     ],
@@ -2795,5 +2796,22 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     needs: ["customers.view", "customers.manage", "privacy.manage"],
     words: ["données d'un client", "client veut ses données", "droit d'accès"],
     pages: ["/clients/[id]"],
+  },
+  {
+    slug: "traiter-une-facture-en-double",
+    area: "finance",
+    title: "Traiter une facture reçue ou payée deux fois",
+    steps: [
+      "Touchez « Écarts » : une facture qui semble en double porte « Doublon ? ».",
+      "Comparez le numéro, la date et le montant avec l'autre facture.",
+      "Facture électronique ? Touchez « Refuser dans Pennylane », puis « Confirmer : facture en double ». Le fournisseur est prévenu.",
+      "Facture papier ou PDF ? Appelez le fournisseur : ALTAIR ne peut pas la refuser.",
+      "Déjà payée deux fois ? Demandez-lui un avoir ou un remboursement.",
+    ],
+    tip: "Pennylane doit être relié. Un doublon n'est qu'un soupçon : vérifiez toujours avant de refuser.",
+    href: "/finance/factures",
+    open: "Factures",
+    needs: ["finance.view", "pennylane.write"],
+    words: ["facture en double", "payé deux fois", "doublon de facture", "même facture deux fois"],
   },
 ];
