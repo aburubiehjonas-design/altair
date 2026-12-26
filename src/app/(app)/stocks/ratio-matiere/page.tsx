@@ -1,3 +1,4 @@
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { unitCount } from "@/lib/format/quantite";
@@ -101,7 +102,13 @@ export default async function FoodCostPage({
     return (
       <>
         {header}
-        {invs.length >= 2 && form}
+        {invs.length >= 2 ? (
+          form
+        ) : (
+          <div className="mb-4 flex">
+            <EstablishmentPicker action="/stocks/ratio-matiere" establishments={scope.establishments} selected={est} />
+          </div>
+        )}
         <Card>
           <EmptyState
             title="Il faut deux inventaires validés"

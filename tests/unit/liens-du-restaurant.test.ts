@@ -29,4 +29,15 @@ describe("liens fixes vers une page qui dépend du restaurant", () => {
     }
     expect(perdus).toEqual([]);
   });
+  it("une page qui ne montre qu'un restaurant le nomme et permet d'en changer (C11-103)", () => {
+    // Connexions liste les fiches de tous les restaurants ; les campagnes du groupe s'écrivent pour tous.
+    const COMMUNES = new Set(["/administration/connexions", "/marketing-aujourdhui/campagnes"]);
+    const muettes = PAGES.filter((f) => !f.includes("[") && !COMMUNES.has(page(f))).filter((f) => {
+      const s = readFileSync(f, "utf8");
+      return (
+        s.includes("allowAll: false") && !/EstablishmentPicker|name="e"|[sS]hell|establishments=|est\.name/.test(s)
+      );
+    });
+    expect(muettes.map(page)).toEqual([]);
+  });
 });

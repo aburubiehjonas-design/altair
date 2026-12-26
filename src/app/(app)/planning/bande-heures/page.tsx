@@ -1,3 +1,4 @@
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { Ensuite } from "@/components/ui/ensuite";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
@@ -86,7 +87,16 @@ export default async function HourBankPage({
         eyebrow="RH & Planning"
         title="Bande d'heures"
         description={`Lissage annuel ${year} · compteurs remis à 0 au 1er janvier ${year + 1} (chaque semaine compte dans l'année de son lundi)`}
-        actions={back}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <EstablishmentPicker
+              action="/planning/bande-heures"
+              establishments={scope.establishments}
+              selected={est.id}
+            />
+            {back}
+          </div>
+        }
       />
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
         <div className="space-y-4">
