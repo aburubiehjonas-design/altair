@@ -96,7 +96,7 @@ const PHRASES: Record<string, string> = {
   "retrouver-un-lot":
     "d'où vient ce poulet | retrouver l'étiquette d'un produit servi la semaine dernière | chercher un numéro de lot | d'où vient ce produit | quand ai-je reçu ce poulet | quel jour on a servi ce poisson | retrouver l'étiquette d'un produit utilisé la semaine dernière | remonter l'origine d'un produit | de quel fournisseur vient cette viande | d'où viennent mes huîtres | qui m'a livré ce poisson",
   "suivre-un-refroidissement":
-    "refroidir une sauce en cellule | passer un plat en cellule | faire redescendre un bouillon en température | refroidir une marmite de sauce | cellule de refroidissement | faire descendre la température d'un plat cuisiné | combien de temps pour refroidir un plat | le bouillon a mis trop longtemps à refroidir | plat chaud à mettre au froid | moins de deux heures pour refroidir | j'ai laissé la viande refroidir trop longtemps | mettre un plat chaud au frigo | la soupe de midi pour ce soir | mise en cellule de refroidissement",
+    "le plat refroidit depuis des heures | la soupe est encore chaude | refroidir une sauce en cellule | passer un plat en cellule | faire redescendre un bouillon en température | refroidir une marmite de sauce | cellule de refroidissement | faire descendre la température d'un plat cuisiné | combien de temps pour refroidir un plat | le bouillon a mis trop longtemps à refroidir | plat chaud à mettre au froid | moins de deux heures pour refroidir | j'ai laissé la viande refroidir trop longtemps | mettre un plat chaud au frigo | la soupe de midi pour ce soir | mise en cellule de refroidissement",
   "decongeler-un-produit":
     "steak haché décongelé | sortir du poisson du congélateur | mettre à décongeler | combien de temps après décongélation | décongélation au frigo | combien de temps garder un produit décongelé | viande surgelée pour le service | mettre des crevettes à décongeler",
   "controler-un-plat-chaud":
@@ -170,7 +170,7 @@ const PHRASES: Record<string, string> = {
   "importer-son-equipe":
     "ajouter tout le monde d'un coup | j'ai la liste du personnel sur excel | j'ai la liste du personnel dans un fichier | ajouter tous les employés d'un coup | fichier excel des salariés | reprendre l'équipe de mon ancien logiciel | trente salariés à entrer",
   "enregistrer-un-depart":
-    "rompre une période d'essai | arrêter la période d'essai | mettre fin à l'essai | il a démissionné | licencier quelqu'un | rupture conventionnelle | fin de contrat d'un saisonnier | solde de tout compte | fin de contrat | le cdd se termine | certificat de travail | abandon de poste | il ne vient plus travailler | mon cuisinier me quitte | elle arrête de travailler ici | attestation france travail | elle s'en va | mon chef de rang me quitte | il quitte l'entreprise | un salarié part à la fin du mois | dernier jour d'un employé | mon commis s'est barré | il a trouvé un autre travail | je me sépare d'un employé | quelqu'un ne revient plus | supprimer un salarié | enlever un employé de l'équipe | un commis est parti sans prévenir | il a claqué la porte | il a quitté son poste | elle est partie du jour au lendemain | il ne reviendra plus | le responsable de salle s'en va | mon second s'en va vendredi | mon chef part vendredi | c'est son dernier jour samedi | il quitte le restaurant fin du mois | le stagiaire a fini hier | fin de stage | l'extra ne reviendra plus | son dernier service était samedi | la saison est finie pour lui",
+    "licencier pour faute grave | je le vire | virer un employé | rupture conventionnelle | je me sépare d'un serveur | rompre une période d'essai | arrêter la période d'essai | mettre fin à l'essai | il a démissionné | licencier quelqu'un | rupture conventionnelle | fin de contrat d'un saisonnier | solde de tout compte | fin de contrat | le cdd se termine | certificat de travail | abandon de poste | il ne vient plus travailler | mon cuisinier me quitte | elle arrête de travailler ici | attestation france travail | elle s'en va | mon chef de rang me quitte | il quitte l'entreprise | un salarié part à la fin du mois | dernier jour d'un employé | mon commis s'est barré | il a trouvé un autre travail | je me sépare d'un employé | quelqu'un ne revient plus | supprimer un salarié | enlever un employé de l'équipe | un commis est parti sans prévenir | il a claqué la porte | il a quitté son poste | elle est partie du jour au lendemain | il ne reviendra plus | le responsable de salle s'en va | mon second s'en va vendredi | mon chef part vendredi | c'est son dernier jour samedi | il quitte le restaurant fin du mois | le stagiaire a fini hier | fin de stage | l'extra ne reviendra plus | son dernier service était samedi | la saison est finie pour lui",
   "suivre-les-visites-medicales":
     "médecine du travail | rendez-vous chez le médecin du travail | visite d'embauche | rendez-vous médical d'un salarié | le médecin du travail a écrit | visite de reprise | elle doit voir le médecin du travail | retour après un long arrêt | un salarié doit passer sa visite | convocation à la médecine du travail | elle revient de congé maternité | retour de congé maternité | elle rentre de son congé mat | un salarié revient de congé maternité",
   "ajouter-une-mutuelle":
@@ -256,7 +256,7 @@ const PHRASES: Record<string, string> = {
   "mettre-un-mot-de-passe-sur-un-pdf":
     "protéger un pdf avec un code | verrouiller un document pdf | que personne n'ouvre mon pdf | enlever le mot de passe d'un pdf",
   "verifier-les-durees-de-travail":
-    "quelqu'un a fait plus de 48 heures cette semaine | le repos entre deux services est trop court | mon cuisinier a trop travaillé | qui a dépassé les heures autorisées | pas assez de repos entre deux journées | est-ce que je respecte le temps de travail | plus de onze heures dans la journée | il a fait trop d'heures | il finit à minuit et reprend à 8 h | combien d'heures maximum par semaine | fini tard et reprend tôt le lendemain",
+    "il a fait 50 heures la semaine dernière | elle a travaillé trop longtemps | il a travaillé sans pause | quelqu'un a fait plus de 48 heures cette semaine | le repos entre deux services est trop court | mon cuisinier a trop travaillé | qui a dépassé les heures autorisées | pas assez de repos entre deux journées | est-ce que je respecte le temps de travail | plus de onze heures dans la journée | il a fait trop d'heures | il finit à minuit et reprend à 8 h | combien d'heures maximum par semaine | fini tard et reprend tôt le lendemain",
   "depublier-le-planning":
     "annuler le planning envoyé | j'ai publié le planning trop tôt | annuler la publication du planning | le planning est parti avant que je finisse | cacher le planning à l'équipe | je veux reprendre le planning publié",
   "supprimer-des-shifts-en-masse":
@@ -574,7 +574,7 @@ const PHRASES: Record<string, string> = {
   "annuler-mon-acompte":
     "je n'ai plus besoin de l'avance | finalement pas besoin d'acompte | je me suis trompé de montant pour l'acompte | retirer ma demande d'avance | je ne veux plus d'avance | je préfère être payé normalement | je préfère attendre la fin du mois | j'attends la paie finalement",
   "envoyer-mon-justificatif-de-transport":
-    "remboursement de mon navigo | envoyer mon abonnement de métro | j'ai mon titre de transport | ma carte de bus | abonnement de train | mon pass navigo | on me rembourse la moitié du transport | justificatif de vélo | facture du navigo",
+    "je me suis trompé de prix pour mon pass | mauvais montant de mon navigo | remboursement de mon navigo | envoyer mon abonnement de métro | j'ai mon titre de transport | ma carte de bus | abonnement de train | mon pass navigo | on me rembourse la moitié du transport | justificatif de vélo | facture du navigo",
   "donner-mes-disponibilites":
     "je ne peux pas travailler le mardi | j'ai cours le lundi | je suis étudiant | j'ai école | je suis libre seulement le soir | je peux travailler le week-end | je ne suis pas disponible le jeudi | mes jours possibles | je garde mes enfants le mercredi | j'ai un autre travail le matin",
   "voir-mes-heures":
@@ -705,6 +705,12 @@ const PHRASES: Record<string, string> = {
     "scinder un pdf en deux | mon pdf est trop long je veux le couper | garder quelques pages d'un pdf",
   "retirer-une-photo-de-google":
     "supprimer une photo sur ma fiche google | enlever une photo de google | une vieille photo est encore sur google | photo moche sur google",
+  "arreter-mon-abonnement-de-transport":
+    "je n'ai plus d'abonnement navigo | j'ai arrêté mon pass | je viens au travail à vélo maintenant | je ne prends plus le métro | résilier mon navigo",
+  "enregistrer-ma-signature":
+    "enregistrer ma signature | refaire ma signature | ma signature est moche | changer mes initiales",
+  "lire-laffichage-du-restaurant":
+    "où est l'adresse de l'inspection du travail | contacter la médecine du travail | numéro de l'inspecteur du travail | convention collective du restaurant",
   "quitter-la-borne-de-pointage":
     "quitter le mode borne de la tablette | je suis coincé dans la borne | comment sortir de l'écran de pointage | revenir au menu depuis la pointeuse | l'écran de la borne est bloqué | fermer la pointeuse",
   "retirer-un-contact-de-lannuaire":

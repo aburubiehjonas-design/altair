@@ -709,6 +709,11 @@ describe("aide : questions tapées en plein service", () => {
     ["qui travaille avec moi demain", "voir-qui-travaille-avec-moi"],
     ["qcm", "repondre-au-qcm"],
     ["deconnexion", "me-deconnecter"],
+    ["je n'ai plus d'abonnement navigo", "arreter-mon-abonnement-de-transport"],
+    ["nouveau navigo", "envoyer-mon-justificatif-de-transport"],
+    ["enregistrer ma signature", "enregistrer-ma-signature"],
+    ["signer mon contrat", "signer-un-document"],
+    ["quelle convention collective on a", "lire-laffichage-du-restaurant"],
   ])("salarié : « %s »", (q, slug) => {
     expect(searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS).guides[0]?.slug).toBe(slug);
   });
