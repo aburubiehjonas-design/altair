@@ -592,7 +592,8 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
           });
           if (!id) continue;
           created++;
-          if (status !== "planifie") toApprove++;
+          // Bloquée par un mot interdit : son alerte à elle dit quoi corriger, il n'y a rien à valider en l'état (C04-256).
+          if (status !== "planifie" && !bad.length) toApprove++;
           if (bad.length)
             await alert(
               dbx,
