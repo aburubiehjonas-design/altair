@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 13, tour 72 (v0.4120.0) : lecture des tarifs par e-mail comptée (C13-172), classeurs immenses en PDF (C13-173).
 - [x] v0.2306.0 (Administration ALTAIR, tour 51) : interrupteurs d'urgence oubliés signalés (C14-155), sauvegardes et test de restauration visibles (C14-156).
 - [x] Audit 360°, chantier 03, tours 39 et 40 (v0.2307) : mercuriales Excel lues en entier, produits courants reconnus, fiches fournisseur, prix et Stocks plus lisibles (C03-251 à C03-255).
 - [x] Audit 360°, chantier 13, tour 65 (v0.2309.0) : AltairPDF, un traitement annulé ou trop long s'arrête vraiment, espace disque plafonné (C13-161, C13-162).
