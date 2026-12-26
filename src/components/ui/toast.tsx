@@ -75,8 +75,9 @@ export function ToastHost() {
   }, [t]);
   const host = (
     <div
-      role="status"
-      aria-live="polite"
+      // Dans une fenêtre, la zone arrive avec son texte : seul « alert » est alors lu à voix haute.
+      role={t?.dans ? "alert" : "status"}
+      aria-live={t?.dans ? "assertive" : "polite"}
       data-toast-host
       popover={t?.dans ? "manual" : undefined}
       ref={(el) => {

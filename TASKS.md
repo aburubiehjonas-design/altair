@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.9310.0 : audit 360°, chantier 14, tour 62 : réseau coupé et session expirée, message visible dans les fenêtres, page et saisie gardées, fenêtre rouverte après la reconnexion (C14-193 à C14-196).
+- [x] v0.9310.0 : audit 360°, chantier 14, tours 62 à 64 : réseau coupé et session expirée, saisie gardée partout (C14-193 à C14-196) ; fiche client longue, Comptes et Journal au téléphone, sécurité comparée à l'habitude (C14-197 à C14-201).
 - [x] v0.2567.0 : audit 360°, chantier 11, tour 65 : noms accordés avec « de » dans les pages, contrats et e-mails (C11-106) ; écart nul sans signe (C11-107).
 - [x] v0.2545.0 : audit 360°, chantier 11, tour 63 : une période en perte se compare en euros, jamais en pourcentage (C11-104) ; même signe moins partout (C11-105).
 - [x] v0.2563.0 : audit 360°, chantier 18, tour 16 : appareil retenu dès l'invitation, ordinateur partagé, mot de passe oublié par identifiant (C18-073 à 075).

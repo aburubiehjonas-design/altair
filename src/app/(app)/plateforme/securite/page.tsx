@@ -50,7 +50,7 @@ export default async function PlatformSecurityPage() {
         <div className="grid items-start gap-6 lg:grid-cols-2">
           <Card>
             <CardTitle
-              hint="Événements du journal d'audit de tous les comptes. « À regarder » : plus que l'habitude attendue. Touchez une ligne pour voir le détail."
+              hint="Événements du journal d'audit de tous les comptes. « À regarder » : plus que d'habitude (moyenne des 4 semaines d'avant). Touchez une ligne pour voir le détail."
               action={
                 watched ? (
                   <Badge tone="warning">{watched} à regarder</Badge>
@@ -76,7 +76,10 @@ export default async function PlatformSecurityPage() {
                     ) : (
                       <span className="min-w-0 flex-1">{e.label}</span>
                     )}
-                    <span className="num w-10 text-right font-semibold">{nf.format(e.count)}</span>
+                    {e.usual > 0 && (
+                      <span className="shrink-0 text-xs text-muted">d&apos;habitude {nf.format(e.usual)}</span>
+                    )}
+                    <span className="num min-w-10 text-right font-semibold">{nf.format(e.count)}</span>
                     {e.watch ? <Badge tone="warning">À regarder</Badge> : <Badge tone="neutral">Normal</Badge>}
                   </li>
                 ))}
@@ -120,7 +123,16 @@ export default async function PlatformSecurityPage() {
                   {o.assistances.map((a) => (
                     <li key={a.at.toISOString() + a.organization} className="py-2 first:pt-0 last:pb-0">
                       <p className="flex flex-wrap items-baseline justify-between gap-2">
-                        <span className="font-medium">{a.organization}</span>
+                        {a.organizationId ? (
+                          <Link
+                            href={`/plateforme/${a.organizationId}`}
+                            className="inline-flex min-h-6 items-center font-medium text-accent hover:underline pointer-coarse:min-h-11"
+                          >
+                            {a.organization}
+                          </Link>
+                        ) : (
+                          <span className="font-medium">{a.organization}</span>
+                        )}
                         <span className="text-xs text-muted">{dateTimeFr(a.at)}</span>
                       </p>
                       <p className="text-xs text-muted">
