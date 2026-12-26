@@ -6,7 +6,7 @@ import { donneesReception, temperaturesDeDepart } from "@/app/(app)/haccp/recept
 import { str } from "@/app/(app)/haccp/champ";
 import { OpenedCard } from "@/app/(app)/haccp/opened-card";
 import { NowCard } from "@/app/(app)/haccp/now-card";
-import { MAX_LABEL_DAYS, labelDlc } from "@/lib/haccp/kitchen-labels";
+import { MAX_LABEL_DAYS, joursSaisis, labelDlc } from "@/lib/haccp/kitchen-labels";
 import { taskState, type NowTask } from "@/lib/haccp/now";
 import type { HaccpNow } from "@/lib/services/haccp/haccp-now";
 import { CLOSE_REASONS, closeReasonLabel } from "@/lib/services/haccp/stock-expiry";
@@ -25,7 +25,14 @@ describe("étiquettes", () => {
     expect(labelDlc({ ...jour, days: MAX_LABEL_DAYS + 1 })).toBeNull();
     const f = read("etiquettes/label-form.tsx");
     expect(f).toContain("n > MAX_LABEL_DAYS");
-    expect(f).toContain('.replace(/\\D/g, "").slice(0, 3)');
+    expect(f).toContain("setDays(joursSaisis(e.target.value))");
+    expect(joursSaisis("120")).toBe("120");
+  });
+  it("C01-287 : « 3,5 » n'est plus lu 35 jours, et les chiffres arabes sont compris", () => {
+    expect(joursSaisis("3,5")).toBe("3,5");
+    expect(labelDlc({ kind: "production", day: "2026-12-26", days: Number(joursSaisis("3.5")) })).toBeNull();
+    expect(joursSaisis("٣")).toBe("3");
+    expect(joursSaisis("3 j")).toBe("3");
   });
   it("C01-285 : dans les durées de conservation, « 120 » n'est plus enregistré « 12 »", () => {
     expect(read("etiquettes/conservation/shelf-row.tsx")).toContain("maxLength={3}");
