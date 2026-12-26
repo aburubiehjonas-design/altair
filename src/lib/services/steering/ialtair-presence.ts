@@ -10,7 +10,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { heuresDUnePersonne, nomReserve, motsPropres, momentDemande, serviceDemande } from "@/lib/ialtair/precision";
 import { nomsProches, remplacer, type NomLu } from "@/lib/ialtair/noms";
 import { majuscule, normaliser } from "@/lib/ialtair/texte";
-import { lirePeriode, nomJour, type PeriodeLue } from "@/lib/ialtair/periode";
+import { lirePeriode, nomJour, rangJour, type PeriodeLue } from "@/lib/ialtair/periode";
 import { chiffre, heures, minuscule, valeur, type Bloc } from "@/lib/ialtair/reponse";
 import { COUNTED_STATUSES, statusLabel } from "@/lib/reservations/rules";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -1011,10 +1011,58 @@ async function couvertsHabituels(d: Demande, jour: string): Promise<string> {
     .toDecimalPlaces(0, D.ROUND_HALF_UP);
   return ` Pour vous repérer : ${moyenne.toString()} couverts en moyenne les ${lus.length} derniers ${nomJour(jour)}s, de ${D.min(...lus).toString()} à ${D.max(...lus).toString()}. Un jour de fête peut changer beaucoup.`;
 }
+/** « Quel jour j'ai le plus de réservations ? » : chaque jour de la semaine, sur huit semaines finies (C15-524). */
+const JOUR_DES_RESERVATIONS =
+  /(?<= |^)(?:quels? jours?(?= ).*(?<= )(?:plus|moins|meilleur\w*|pire)|jours? (?:le|les) (?:plus|moins) (?:de )?reserv\w*|par jour de (?:la )?semaine)(?= |$)/;
+async function reservationsParJour(d: Demande) {
+  const longue = d.periode && d.periode.entiere.from <= addDaysIso(d.periode.entiere.to, -13);
+  const p = longue ? d.periode! : lirePeriode("8 dernieres semaines completes", d.today)!;
+  const R = schema.reservations;
+  const lues = await db
+    .select({ day: R.day, covers: R.covers })
+    .from(R)
+    .where(
+      and(
+        eq(R.organizationId, d.ctx.organizationId),
+        inArray(
+          R.establishmentId,
+          lus(d).map((s) => s.id),
+        ),
+        between(R.day, p.entiere.from, p.entiere.to),
+        inArray(R.status, [...COUNTED_STATUSES]),
+      ),
+    );
+  const jours = Array.from({ length: 7 }, (_, i) => {
+    const xs = lues.filter((r) => rangJour(r.day) === i);
+    return { nom: nomJour(addDaysIso("2024-01-01", i)), n: xs.length, couverts: xs.reduce((t, r) => t + r.covers, 0) };
+  });
+  const moins = /(?<= )(?:moins|pire)(?= |$)/.test(d.texte);
+  const tries = [...jours].sort((a, b) => (moins ? a.n - b.n : b.n - a.n));
+  const tete = tries.filter((j) => j.n === tries[0]!.n).map((j) => j.nom);
+  return blocChiffres("reservations", d, p, {
+    titre: "Réservations par jour de la semaine",
+    texte: lues.length
+      ? `Le jour avec le ${moins ? "moins" : "plus"} de réservations : ${tete.join(", ")} (${pluriel(tries[0]!.n, "réservation")}), sur ${pluriel(lues.length, "réservation")} notées dans ALTAIR.${moins && !tries[0]!.n ? " Un jour à zéro peut être un jour de fermeture." : ""}`
+      : "Aucune réservation enregistrée dans ALTAIR sur cette période : je ne peux pas classer les jours.",
+    chiffres: [],
+    certitude: lues.length ? "partielle" : "absente",
+    sources: ["Réservations enregistrées dans ALTAIR"],
+    ...(lues.length
+      ? {
+          tableau: {
+            colonnes: ["Jour", "Réservations", "Couverts"],
+            nombres: [1, 2],
+            lignes: jours.map((j) => [majuscule(j.nom), String(j.n), String(j.couverts)]),
+          },
+        }
+      : {}),
+  });
+}
 export const reservations: Reponseur = async (d) => {
   // `reservations` est lue ici directement : le droit et l'établissement sont contrôlés avant.
   assertPermission(d.ctx, "reservations.view");
   await Promise.all(lus(d).map((s) => requireEstablishment(d.ctx, s.id)));
+  if (JOUR_DES_RESERVATIONS.test(d.texte)) return reservationsParJour(d);
   // « La réservation de Dupont » : son nom est cherché, sur les 90 jours à venir si aucun jour n'est dit.
   const cherche = nomReserve(d.texte);
   // « Combien de personnes ont annulé ? » : les réservations annulées, que le compte habituel laisse de côté.

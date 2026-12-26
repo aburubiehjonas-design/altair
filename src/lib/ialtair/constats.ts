@@ -26,7 +26,7 @@ const LIEU =
 const SALE =
   "sales?|crades?|degueu\\w*|degoutante?s?|gra(?:s|sse|sses)|pleine?s? de (?:graisse|gras|poussiere|moisi\\w*|miettes|taches)|encrassee?s?|cracra|immondes?|moisi\\w*|poussiereu\\w*|sent(?:ent)? (?:mauvais|tres mauvais)|pue(?:nt)?|colle(?:nt)?|(?:pas|jamais) (?:ete |encore ete )?(?:nettoye|lave|faite?|desinfecte|vide|degraisse|propre)e?s?|(?:pas|plus) propres?";
 const APPAREIL =
-  "fours?|plonge|lave (?:vaisselle|verres?|linge)|friteuses?|plaques?|piano|hottes?|extraction|grills?|salamandre|micro ondes?|machines? (?:a (?:cafe|glacons?|laver)|sous vide)|robots?|mixeurs?|batteurs?|bain marie|toaster|gaufrier|crepiere|planchas?|percolateur|tireuse|trancheuse|petrin|monte charge|monte plats?|cellule(?: de refroidissement)?";
+  "fours?|clim|climatisation|ventilation|chauffe (?:plats?|assiettes?)|plonge|lave (?:vaisselle|verres?|linge)|friteuses?|plaques?|piano|hottes?|extraction|grills?|salamandre|micro ondes?|machines? (?:a (?:cafe|glacons?|laver)|sous vide)|robots?|mixeurs?|batteurs?|bain marie|toaster|gaufrier|crepiere|planchas?|percolateur|tireuse|trancheuse|petrin|monte charge|monte plats?|cellule(?: de refroidissement)?";
 const EN_PANNE =
   "en panne|(?:marche|chauffe|fonctionne|s allume|demarre|tourne|ferme|refroidit|vidange|evacue|aspire|repond)(?:nt)? (?:plus|pas|mal)|a(?: \\w+)? lache|hs|cassee?s?|est morte?|disjoncte\\w*|fait (?:tout )?sauter|fait des etincelles";
 const PERSONNE =
@@ -135,6 +135,136 @@ const CONSTATS: readonly RegleDite[] = [
       texte:
         "Ne devinez pas la date. Regardez l'emballage d'origine, le bon de livraison ou la photo de réception : si vous retrouvez le lot et la date limite, refaites l'étiquette tout de suite. Si personne ne sait quand le produit a été ouvert ou préparé, jetez-le, même s'il sent bon, et notez la perte. Pour la suite, écrivez au feutre qui résiste à l'eau et collez l'étiquette sur une boîte sèche.",
       page: { href: "/haccp/etiquettes", label: "Faire une étiquette" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      new RegExp(
+        `(?<= |^)(?:clients?|tables?|groupes?|couverts?|reservations?) (?:\\w+ ){0,6}(?:absente?s?|annulee?s?|annule|annulent|decommande\\w*|(?:pas|jamais) (?:venue?s?|arrivee?s?|la)|(?:ne )?(?:viennent|vient|viendra|viendront) (?:pas|plus))(?= |$)|^personne ne (?:vient|est venue?)(?= |$)`,
+      ),
+      mots("ce (?:soir|midi)|demain|aujourd hui|ce week end|samedi|dimanche|groupe|(?:de |pour )\\d+|personne ne"),
+    ],
+    sauf: mots(
+      "mois|semaine|hier|dernier|derniere|livr\\w*|travailler|frais|acompte|reservations annulees|sa table de|table de \\d+|est ce",
+    ),
+    dit: {
+      titre: "Des clients qui annulent ou ne viennent pas",
+      texte:
+        "Appelez le client : un retard ou un malentendu se règle souvent en une minute. Après quinze minutes sans réponse, rendez la table à la vente et rappelez ceux que vous aviez refusés. Pour un groupe, relisez le devis signé : l'acompte ou les frais d'annulation prévus restent dus. Réduisez les préparations, prévenez la cuisine et voyez si un extra peut rester chez lui. Une salle vide sans annulation : vérifiez que votre fiche Google et votre page de réservation n'affichent pas « fermé ».",
+      page: { href: "/reservations-google", label: "Voir les réservations" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("cheques?"), mots("sans provision|en bois|impayee?s?|rejetee?s?|refusee?s?|revenus?")],
+    sauf: mots("combien|accepter|mon cheque|mes cheques"),
+    dit: {
+      titre: "Un chèque sans provision",
+      texte:
+        "Gardez l'attestation de rejet que votre banque vous remet. Pendant 30 jours, appelez puis écrivez au client pour qu'il paie, ou demandez à votre banque de présenter le chèque une seconde fois. Après 30 jours, demandez à la banque du client un certificat de non-paiement, gratuit au-dessus de 15 € ; à 15 € ou moins, cette banque doit vous payer. Avec le certificat, un commissaire de justice peut réclamer la somme, aux frais du client. Source : Service-Public.",
+      source: {
+        label: "Service-Public, chèque sans provision",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F1537",
+      },
+      page: BANQUE,
+    },
+  },
+  {
+    // Le ver du poisson, et non un insecte dans la cuisine (CA15-97).
+    si: [
+      mots("poissons?|cabillaud|saumon|merlu|colin|maquereau|hareng|lieu|thon|sardines?|anchois|filets?"),
+      mots("vers?|anisakis|parasites?|larves?"),
+      mots("a|ont|il y a|y a|des|un|avec|plein|trouve\\w*|dans"),
+    ],
+    sauf: mots("combien|prix|vers (?:le|la|les|l|\\d+|midi)|verts?|vendu\\w*"),
+    dit: {
+      titre: "Un ver dans le poisson",
+      texte:
+        "Ne servez pas ce poisson, ni cru ni cuit, et regardez les autres filets à contre-jour. C'est souvent l'anisakis, un petit ver blanc enroulé. Mettez le lot à part, prenez une photo et appelez le poissonnier pour un avoir. Pour tuer ce parasite : 60 °C à cœur pendant au moins une minute, ou -20 °C dans tout le produit pendant au moins 24 heures avant de servir cru, mariné ou fumé. Si un client en a mangé cru et a très mal au ventre, il appelle un médecin. Source pour les températures : Anses.",
+      source: {
+        label: "Anses, fiche sur l'anisakis",
+        url: "https://www.anses.fr/fr/system/files/BIORISK2016SA0071Fi.pdf?download=1",
+      },
+      page: { href: "/haccp/receptions", label: "Voir les réceptions" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      new RegExp(
+        `(?<= |^)(?:trop (?:de |d )(?!(?:monde|personnel|serveu\\w*|cuisini\\w*|gens|clients?|charges?|salaires?|depenses?|temps|travail|bruit|glace|pertes?|factures?|heures?|commandes?|retards?|dettes?|marchandises? en|absen\\w*|sel|sucre|gras|sauce|personnes?|salaries?|employes?|stock|stocks|chaleur|fumee|gaz|impots?|taches?|choix|plats?|tables?|reservations?|avis|papiers?|mails?|problemes?|frais|fournisseurs?|credits?|emprunts?|conges?)(?= |$))[a-z]{3,}|(?:surplus|exces) (?:de |d )[a-z]{3,})(?= |$)`,
+      ),
+      mots("j ai|on a|nous avons|reste|il y a|y a"),
+    ],
+    sauf: mots("combien|vendu\\w*|dans (?:le|la|les|l) (?!frigo|reserve|chambre|cave)\\w+|clients?|est ce"),
+    dit: {
+      titre: "Un produit en trop",
+      texte:
+        "Regardez d'abord la date : ce qui se périme le plus tôt se vend en premier. Mettez-le en plat ou en formule du jour dès ce service, et demandez à la salle de le proposer. Cuisinez-le ou congelez-le seulement s'il est encore frais, avec une étiquette et la date du jour. Une association peut prendre le reste avant la date limite. Baissez ensuite la prochaine commande, et notez ce qui est jeté pour voir combien cela coûte.",
+      page: { href: "/stocks", label: "Voir le stock" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("bieres?|vins? blancs?|vins? roses?|champagne|sodas?|cocas?|boissons?|futs?|eaux?|jus"),
+      mots(
+        "(?:est|sont|arrive|sort|sortent|sert) (?:\\w+ )?(?:chaude?s?|tiedes?)|(?:pas|plus) (?:assez )?(?:fraiche?s?|frais|froide?s?)",
+      ),
+    ],
+    sauf: mots("combien|eau chaude|the|cafe|vin chaud|toilettes|robinet"),
+    dit: {
+      titre: "Des boissons pas assez fraîches",
+      texte:
+        "Mettez tout de suite de quoi servir la prochaine heure dans un seau d'eau, de glace et d'une poignée de sel : une bouteille y refroidit en quinze à vingt minutes. Regardez ensuite l'appareil : prise, porte fermée, réglage, grille pleine de poussière, frigo trop rempli. Pour une tireuse, vérifiez le refroidisseur et son niveau d'eau. Si le même frigo garde aussi des aliments, mesurez sa température maintenant : au-dessus de 4 °C, déplacez-les.",
+      page: PANNES,
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      new RegExp(
+        "^(?:les |mes |leurs )?(?:prix|tarifs)(?= )(?: \\w+){1,4} (?:ont|a|sont|est) (?:\\w+ )?(?:explose|flambe|double|grimpe|delirants?|trop (?:chers?|eleves?|hauts?))$",
+      ),
+    ],
+    sauf: mots("mes|carte|concurrents?|voisins?|immobilier"),
+    dit: {
+      titre: "Un fournisseur devenu trop cher",
+      texte:
+        "Comparez d'abord dix produits que vous achetez souvent avec la facture d'il y a trois mois : demandez-moi « Quels prix ont augmenté ? ». Demandez deux autres devis sur ces dix produits, puis appelez le fournisseur avec les chiffres et négociez un prix fixe sur trois mois ou une remise de volume. Regardez aussi le poids réel et la qualité, pas seulement le prix. Pour un produit qui reste cher, changez la garniture ou ajustez le prix du plat.",
+      page: { href: "/achats/factures", label: "Voir les factures" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("caisse|cashpad|ventes?|chiffres?"),
+      mots(
+        "faux|fausse?s?|remontent? (?:pas|plus)|(?:pas|plus) a jour|n arrivent? (?:pas|plus)|correspond(?:ent)? pas|bizarres?|manquent",
+      ),
+      mots("caisse|cashpad|mes ventes|les ventes|remont\\w*"),
+    ],
+    sauf: mots("billets?|banque|combien|produits?|fausse monnaie|tombe pas|especes|de \\d+|il manque|ecart"),
+    dit: {
+      titre: "Des ventes fausses ou absentes",
+      texte:
+        "Le chiffre officiel est celui de votre caisse : comparez la clôture du jour avec la page des ventes, sur la même date et en TTC. Si les ventes manquent, regardez si la caisse est encore reliée et la date de la dernière lecture, puis relancez-la. Si un seul jour est faux, cherchez une clôture faite après minuit, une note annulée ou un import fait deux fois. Ne corrigez jamais la caisse pour la faire coller à ALTAIR.",
+      page: { href: "/ventes", label: "Voir les ventes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("clients?|tables?|salle|gens"),
+      mots("bruit|bruyante?s?|vacarme|musique trop forte|s entend\\w* (?:pas|plus)"),
+      mots("plai\\w*|rale\\w*|trop|gene\\w*|bruyante?s?|entend\\w*"),
+    ],
+    sauf: mots("combien|avis|voisins?|voisine|voisinage"),
+    dit: {
+      titre: "Trop de bruit",
+      texte:
+        "Tout de suite : baissez la musique, fermez la porte de la cuisine et proposez une table plus calme à ceux qui se plaignent. Séparez les grands groupes des petites tables. Pour la suite, des nappes, des rideaux, des patins sous les chaises et des panneaux au plafond changent beaucoup.",
       certitude: "partielle",
     },
   },

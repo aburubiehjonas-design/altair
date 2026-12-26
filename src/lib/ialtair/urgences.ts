@@ -16,6 +16,12 @@ const ALLERGIE: Definition = {
   },
 };
 
+const ENFERMEE: Definition = {
+  titre: "Une personne enfermée",
+  texte:
+    "Parlez-lui et restez en contact. Dans une chambre froide : ouvrez de l'extérieur, coupez le froid, et appelez le 18 ou le 112 si la porte résiste ou si elle a froid. Dans des toilettes ou une réserve : cherchez la clé ou le passe, tournez le verrou de l'extérieur avec une pièce, ou démontez la poignée. Dans un ascenseur : appuyez sur le bouton d'alarme ou appelez le numéro affiché, et n'essayez pas de la sortir vous-même. Si elle va mal ou ne répond pas, appelez le 18 ou le 112.",
+};
+
 const PERSONNES =
   "clients?|clientes?|enfants?|bebe|fils|fille|garcon|dame|monsieur|femme|homme|mari|personne|quelqu un|il|elle|ils|elles|serveu\\w*|cuisini\\w*|commis|plongeu\\w*|salariee?s?|collegue|convive";
 /** Une allergie grave se voit aussi au ventre et au souffle, sans rien sur la peau (CA15-83). */
@@ -114,11 +120,18 @@ const URGENCES: readonly RegleDite[] = [
       ),
     ],
     sauf: mots("combien|produits?|marchandises?"),
-    dit: {
-      titre: "Une personne enfermée",
-      texte:
-        "Parlez-lui et restez en contact. Dans une chambre froide : ouvrez de l'extérieur, coupez le froid, et appelez le 18 ou le 112 si la porte résiste ou si elle a froid. Dans un ascenseur : appuyez sur le bouton d'alarme ou appelez le numéro affiché, et n'essayez pas de la sortir vous-même. Si elle va mal ou ne répond pas, appelez le 18 ou le 112.",
-    },
+    dit: ENFERMEE,
+  },
+  {
+    si: [
+      mots(
+        `(?:${PERSONNES}|livreur|chef|apprentie?|stagiaire) (?:est |reste |restee? |s est )?(?:coincee?s?|enfermee?s?|bloquee?s?)`,
+      ),
+      mots(
+        "(?:dans|aux|au) (?:les |la |le |l )?(?:toilettes|wc|cave|reserve|vestiaires?|monte charge|monte plats?|sous sol|local \\w+)",
+      ),
+    ],
+    dit: ENFERMEE,
   },
   {
     si: [
@@ -192,6 +205,22 @@ const URGENCES: readonly RegleDite[] = [
       "combien|pneus?|velo|ballons?|pate|pains?|levure|factures?|prix|cuisson|pied|cheville|genou|doigts?|mains?|poignet|a cause d un coup",
     ),
     dit: ALLERGIE,
+  },
+  // « J'ai servi des noix à un allergique » : l'aliment est parti, les signes peuvent venir (CA15-97).
+  {
+    si: [
+      mots("servi|servie|envoye|donne|mange|mis|goute|apporte"),
+      mots("allergiques?"),
+      mots("(?:ai|a|as|avons|ont|viens|vient) .*"),
+    ],
+    sauf: mots(
+      "combien|carte|affich\\w*|fiches?|liste|comment|pas (?:encore )?(?:servi|envoye|donne|mange)|peut|peux|quoi (?:servir|donner)",
+    ),
+    dit: {
+      ...ALLERGIE,
+      titre: "Un aliment servi à une personne allergique",
+      texte: `Reprenez l'assiette, dites-le à la personne tout de suite et restez avec elle : une réaction peut commencer en quelques minutes ou une à deux heures plus tard. ${ALLERGIE.texte}`,
+    },
   },
   // Vomir, tousser ou mal respirer juste après un aliment allergène (CA15-83). Plusieurs malades : l'intoxication, plus bas.
   {
