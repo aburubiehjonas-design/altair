@@ -7,7 +7,7 @@
 import { orderPack } from "@/lib/purchasing/pack-count";
 import { francoOf, francoStatus, francoAmount, type FrancoLine } from "@/lib/purchasing/franco";
 import { customerRefFor } from "@/lib/services/purchasing/supplier-customer-refs";
-import { and, eq, isNull, asc, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, isNull, isNotNull, asc, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
@@ -30,6 +30,7 @@ import {
   type Tx,
   feeRule,
   lockOrder,
+  archivedItemsText,
   ApprovalRequiredError,
   today,
 } from "@/lib/services/purchasing/orders-commun";
@@ -449,6 +450,20 @@ export async function francoLinesOf(dbx: DB, orderId: string | readonly string[]
 }
 
 /**
+ * Produit archivé alors qu'il restait sur un brouillon ou une commande à valider : il ne part pas chez le fournisseur, comme
+ * dans les commandes récurrentes (C03-306). Commande groupée : contrôlé sur tous ses bons, avant le premier envoi.
+ */
+export async function assertNoArchivedItemUnchecked(dbx: DB | Tx, orderIds: readonly string[]) {
+  const rows = await dbx
+    .selectDistinct({ name: schema.purchaseItems.name })
+    .from(schema.purchaseOrderLines)
+    .innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.purchaseOrderLines.itemId))
+    .where(and(inArray(schema.purchaseOrderLines.orderId, [...orderIds]), isNotNull(schema.purchaseItems.archivedAt)))
+    .orderBy(asc(schema.purchaseItems.name));
+  if (rows.length) throw new OrderError(archivedItemsText(rows.map((r) => r.name)));
+}
+
+/**
  * Budget du poste, relu au moment d'envoyer : deux commandes parties ensemble passaient chacune sous le budget et le dépassaient à
  * elles deux. La seconde attend la première, puis la compte.
  */
@@ -496,7 +511,10 @@ export async function sendOrder(
   // Franco (v0.296, demande du porteur du 09/12/2026 : « impossible de commander si pas franco effectué au minimum ») :
   // une commande sous le minimum du fournisseur reste en brouillon. Commande groupée : minimum vérifié sur le groupe.
   // Le groupe est contrôlé en une fois par sendOrderGroup, avant le premier bon.
-  if (!o.groupId) await assertFranco(dbx, o.supplierId, o.linesHt, o.id);
+  if (!o.groupId) {
+    await assertNoArchivedItemUnchecked(dbx, [o.id]);
+    await assertFranco(dbx, o.supplierId, o.linesHt, o.id);
+  }
   // Budget du poste (v0.401) : au-delà, la commande attend la validation d'un responsable (sauf commande groupée, préparée par la direction).
   if (!o.costCenter) o.costCenter = await assignCostCenterUnchecked(ctx, id, dbx);
   // Envoi sans numéro client bloqué si l'établissement l'a choisi (audit Achats du 20/12/2026, lot 2) ; sinon avertissement seul.

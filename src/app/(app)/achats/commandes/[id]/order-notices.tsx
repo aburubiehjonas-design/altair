@@ -31,6 +31,8 @@ export function OrderNotices({ v, countedOn, skipped }: { v: OrderView; countedO
     supplier,
     groupOpen,
   } = v;
+  // Produit archivé depuis que le brouillon existe : l'éditeur ne le propose plus, on dit lequel et pourquoi (C03-306).
+  const archived = status === "draft" ? v.lines.filter((l) => l.archivedAt).map((l) => l.name) : [];
   return (
     <>
       <AnswerOnTop answer={ok} />
@@ -57,6 +59,23 @@ export function OrderNotices({ v, countedOn, skipped }: { v: OrderView; countedO
         <div className="mb-4" data-order-rejected>
           <Alert tone="danger" title={`Refusée${o.rejectReason ? ` : ${o.rejectReason}` : ""}`}>
             Modifiez-la puis renvoyez-la.
+          </Alert>
+        </div>
+      )}
+      {archived.length > 0 && (
+        <div className="mb-4" data-order-archived>
+          <Alert
+            tone="warning"
+            title={
+              archived.length === 1
+                ? `« ${archived[0]} » est archivé : il ne sera pas commandé.`
+                : `${archived.length} produits archivés ne seront pas commandés.`
+            }
+          >
+            {archived.length > 1 && `${archived.join(", ")}. `}
+            {v.canManage
+              ? "Vérifiez la commande puis enregistrez-la, ou réactivez le produit sur sa fiche."
+              : "Un responsable des achats doit vérifier la commande."}
           </Alert>
         </div>
       )}

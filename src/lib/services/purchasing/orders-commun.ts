@@ -13,6 +13,11 @@ export class OrderError extends DomainError {}
 /** La commande dépasse le budget de la semaine de son poste et la personne n'a pas le droit de valider (v0.401). */
 export class ApprovalRequiredError extends OrderError {}
 export const costCenterField = z.enum(COST_CENTERS, { message: "Poste inconnu : cuisine, bar, salle ou entretien." });
+/** Refus d'envoyer un produit archivé : dit lesquels et quoi faire (C03-306). */
+export const archivedItemsText = (names: readonly string[]) =>
+  names.length === 1
+    ? `« ${names[0]} » est archivé et ne peut plus être commandé : ouvrez la commande et enregistrez-la sans lui, ou réactivez-le sur sa fiche produit.`
+    : `${names.length} produits archivés ne peuvent plus être commandés (${names.slice(0, 5).join(", ")}${names.length > 5 ? "…" : ""}) : ouvrez la commande et enregistrez-la sans eux, ou réactivez-les sur leur fiche produit.`;
 export type OrderStatus = "draft" | "sent" | "confirmed" | "received" | "cancelled";
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   draft: "Brouillon",
