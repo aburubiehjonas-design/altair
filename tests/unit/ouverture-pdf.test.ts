@@ -6,7 +6,7 @@ import { PDFDocument, StandardFonts } from "pdf-lib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sealSignedPdf } from "@/lib/documents/sign";
 import { PdfEngineError } from "@/lib/pdf-engine/exec";
-import { MAX_VALUES, OBJECTS_MAX_BYTES, openPdf } from "@/lib/pdf-engine/open-pdf";
+import { MAX_OBJECT_VALUES, MAX_VALUES, OBJECTS_MAX_BYTES, openPdf } from "@/lib/pdf-engine/open-pdf";
 
 const page = "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>\nendobj\n";
 const start = `%PDF-1.7\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n${page}`;
@@ -72,6 +72,7 @@ describe("ouverture d'un PDF", () => {
       "des numéros d'objet sans fin",
       () => pdf(`5 0 obj [${Array.from({ length: 20_000 }, (_, i) => `${2_000_000 + i} 0 R `).join("")}]\nendobj\n`),
     ],
+    ["un seul objet interminable", () => pdf(`5 0 obj [${"1 ".repeat(MAX_OBJECT_VALUES + 1)}]\nendobj\n`)],
     ["un arbre de dix millions de pages", tree],
     ["un arbre de pages qui tourne en rond", () => file(start.replace("[3 0 R]", "[2 0 R]"), end)],
     ["une longueur négative", backwards],
@@ -92,6 +93,16 @@ describe("ouverture d'un PDF", () => {
     const table = stream("/Type /XRef /Size 9 /Root 1 0 R /W [1 2 1] /Index [0 100000000]", file("abcd"));
     expect((await openPdf(pdf(table))).getPageCount()).toBe(1);
   });
+
+  it("de gros objets à la suite : le serveur répond pendant la lecture", async () => {
+    const big = `[${"1 ".repeat(150_000)}]\nendobj\n`;
+    const bytes = pdf(Array.from({ length: 20 }, (_, i) => `${20 + i} 0 obj ${big}`).join(""));
+    let turns = 0;
+    const tick = setInterval(() => turns++, 0);
+    await openPdf(bytes);
+    clearInterval(tick);
+    expect(turns).toBeGreaterThan(9);
+  }, 30_000);
 
   it("un vrai document se lit exactement comme avec pdf-lib", async () => {
     const d = await PDFDocument.create();

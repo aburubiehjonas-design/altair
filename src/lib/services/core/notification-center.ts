@@ -48,7 +48,7 @@ import { linksToNotice, linksToCompany } from "@/lib/notify/company-link";
 import { inSeveralCompanies } from "@/lib/services/core/company-mail";
 import { dropWaiting, WITHOUT_NOTICE } from "@/lib/services/core/notification-waiting";
 import { comptesActifs, organisationOuverte } from "@/lib/services/core/access";
-import { teamMailConfig, enqueueMailId } from "@/lib/services/core/mail";
+import { enqueueMailId, mailLimitReached, teamMailConfig } from "@/lib/services/core/mail";
 import { aLieu } from "@/lib/format/lieu";
 import {
   UUID,
@@ -64,6 +64,8 @@ import {
   firstName,
   validEmail,
   BAD_ADDRESS,
+  MAIL_LIMIT,
+  NO_BOX,
   maskPhone,
 } from "@/lib/services/core/notification-commun";
 import { schedulePushFlush, scheduleMailFlush } from "@/lib/services/core/notification-envois";
@@ -346,7 +348,10 @@ export async function dispatchNotification(
   const wantMail = (u: string) => !!n.emailToujours || want(u, "email");
   const mailByCentre = cat.channels.email.mode === "choice" && n.email !== false;
   const needsMail = mailByCentre && people.some((p) => wantMail(p.id));
-  const cfg = needsMail ? await teamMailConfig(organizationId, dbx) : null;
+  // Mot de passe, IBAN, compte visé : ces e-mails ont une réserve quand la boîte ALTAIR est à sa limite (C16-197).
+  const security = cat.code === "securite";
+  const cfg = needsMail ? await teamMailConfig(organizationId, dbx, security ? "securite" : "equipe") : null;
+  const noBox = !needsMail || cfg ? null : (await mailLimitReached(organizationId, dbx)) ? MAIL_LIMIT : NO_BOX;
   // Démonstration : rien ne part vers un téléphone (cloche seulement).
   const pushUsers = org?.isDemo && !pushLogTransport() ? [] : people.filter((p) => want(p.id, "push")).map((p) => p.id);
   const subs = pushUsers.length
@@ -464,8 +469,7 @@ export async function dispatchNotification(
           userId: p.id,
           channel: "email",
           status: "indisponible",
-          error:
-            "Aucune boîte Gmail connectée (Réglages › Connexions) et boîte ALTAIR indisponible ou limite d'envoi atteinte.",
+          error: noBox,
         });
       else if (refused.has(p.id))
         deliveries.push({ ...base, userId: p.id, channel: "email", status: "echec", error: ADDRESS_REFUSED });
@@ -495,7 +499,8 @@ export async function dispatchNotification(
             to: p.email,
             subject: m.subject,
             text: several.has(p.id) ? linksToCompany(text, cfg.appUrl, organizationId) : text,
-            alert: !n.email,
+            alert: !n.email && !security,
+            security,
             notBefore: wait,
           },
           cfg,

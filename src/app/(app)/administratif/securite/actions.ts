@@ -9,6 +9,7 @@ import {
   addControlVisit,
   addHandover,
   addRegisterEntry,
+  alreadyThatDay,
   cancelRegisterEntry,
   correctRegisterEntry,
   restoreRegisterEntry,
@@ -16,10 +17,11 @@ import {
 } from "@/lib/services/compliance/registers";
 import {
   addAccident,
-  addSafetyDevice,
+  addSafetyDevices,
   archiveSafetyDevice,
   cancelAccident,
   correctAccident,
+  deviceLocations,
   eraseOldAccidents,
   restoreAccident,
   restoreSafetyDevice,
@@ -28,10 +30,12 @@ import {
 import { markDeclared } from "@/lib/services/administratif/administratif-declaration";
 import {
   addSafetySession,
+  alreadyTrained,
   setSafetyTrainingCancelled,
   updateSafetyTraining,
 } from "@/lib/services/administratif/administratif-formations";
 import { db } from "@/lib/db/pool";
+import { logged } from "@/lib/fallback";
 import type { DeviceKind, SafetyTraining } from "@/lib/admin/safety";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
@@ -76,30 +80,36 @@ const entryOf = (f: FormData) => ({
   observations: str(f, "observations"),
 });
 
+/** Un collègue a pu noter le même passage : on le dit tout de suite, la ligne en trop s'annule d'un geste. */
+const twins = (names: readonly string[], same: string) =>
+  names.length
+    ? ` Attention, déjà au registre à cette date : ${names.join(", ")}. ${same}, annulez une des deux lignes.`
+    : "";
+
 export async function addEntryAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
-  if (str(f, "kind") === "controle")
-    return run(
-      f,
-      (rows: unknown[]) => (rows.length > 1 ? `${rows.length} contrôles ajoutés au registre.` : "Ajouté au registre."),
-      (ctx) =>
-        addControlVisit(
-          ctx,
-          { establishmentId: str(f, "establishmentId"), ...entryOf(f) },
-          f.getAll("also").map(String),
-          todayParis(),
-        ),
-    );
-  return run(f, "Ajouté au registre.", (ctx) =>
-    addRegisterEntry(
-      ctx,
-      {
-        establishmentId: str(f, "establishmentId"),
-        kind: str(f, "kind") as RegisterEntryInput["kind"],
-        ...entryOf(f),
-      },
-      todayParis(),
-    ),
+  const control = str(f, "kind") === "controle";
+  const establishmentId = str(f, "establishmentId");
+  return run(
+    f,
+    ({ count, already }: { count: number; already: string[] }) =>
+      (count > 1 ? `${count} contrôles ajoutés au registre.` : "Ajouté au registre.") +
+      twins(already, "Si c'est le même passage"),
+    async (ctx) => {
+      const rows = control
+        ? await addControlVisit(ctx, { establishmentId, ...entryOf(f) }, f.getAll("also").map(String), todayParis())
+        : [
+            await addRegisterEntry(
+              ctx,
+              { establishmentId, kind: str(f, "kind") as RegisterEntryInput["kind"], ...entryOf(f) },
+              todayParis(),
+            ),
+          ];
+      return {
+        count: rows.length,
+        already: await alreadyThatDay(ctx, rows).catch(logged<string[]>("registre, doublon du jour", [])),
+      };
+    },
   );
 }
 
@@ -145,19 +155,29 @@ const trainingOf = (f: FormData) => ({
 
 export async function addTrainingAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
+  const establishmentId = str(f, "establishmentId");
   return run(
     f,
-    (rows: unknown[]) => (rows.length > 1 ? `Formation notée pour ${rows.length} salariés.` : "Formation notée."),
-    (ctx) =>
-      addSafetySession(
+    ({ count, already }: { count: number; already: string[] }) =>
+      (count > 1 ? `Formation notée pour ${count} salariés.` : "Formation notée.") +
+      twins(already, "Si c'est la même formation"),
+    async (ctx) => {
+      const rows = await addSafetySession(
         ctx,
         {
-          establishmentId: str(f, "establishmentId"),
+          establishmentId,
           employeeIds: [str(f, "employeeId"), ...f.getAll("alsoEmployee").map(String)],
           ...trainingOf(f),
         },
         todayParis(),
-      ),
+      );
+      return {
+        count: rows.length,
+        already: await alreadyTrained(ctx, establishmentId, rows).catch(
+          logged<string[]>("formation, doublon du jour", []),
+        ),
+      };
+    },
   );
 }
 
@@ -221,14 +241,21 @@ export async function restoreEntryAction(_p: FormState, f: FormData): Promise<Fo
 
 export async function addDeviceAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
-  return run(f, "Moyen de secours ajouté.", (ctx) =>
-    addSafetyDevice(ctx, {
-      establishmentId: str(f, "establishmentId"),
-      kind: str(f, "kind") as DeviceKind,
-      location: str(f, "location"),
-      detail: str(f, "detail"),
-      installedOn: str(f, "installedOn"),
-    }),
+  return run(
+    f,
+    (rows: unknown[]) =>
+      rows.length > 1 ? `${rows.length} moyens de secours ajoutés, un par emplacement.` : "Moyen de secours ajouté.",
+    (ctx) =>
+      addSafetyDevices(
+        ctx,
+        {
+          establishmentId: str(f, "establishmentId"),
+          kind: str(f, "kind") as DeviceKind,
+          detail: str(f, "detail"),
+          installedOn: str(f, "installedOn"),
+        },
+        deviceLocations(str(f, "location")),
+      ),
   );
 }
 

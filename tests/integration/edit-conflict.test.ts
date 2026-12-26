@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createSupplier, updateSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
@@ -9,6 +10,7 @@ import { depositPiece, editDocument } from "@/lib/services/administratif/adminis
 import { saveContact, type ContactInput } from "@/lib/services/administratif/administratif-annuaire";
 import { saveJobSheet, type JobSheetInput } from "@/lib/services/administratif/administratif-postes";
 import { salesGuide, saveQuestion, saveStep } from "@/lib/services/administratif/administratif-ventes";
+import { saveEquipment, type EquipmentInput } from "@/lib/services/haccp/haccp-materiel";
 import { saveSalesGoal } from "@/lib/services/finance/budget";
 import { writeAudit } from "@/lib/services/core/audit";
 import { db, pool } from "@/lib/db/pool";
@@ -161,6 +163,34 @@ describe("fiche modifiée par deux personnes en même temps", () => {
     await saveJobSheet(deMarie, { ...sheet, mission: "Aider partout" }, j.id);
     for (const w of cases) expect(await changedByOther(A.ctx, w, form(60_000)), w.action).toMatch(/^Marie Fictive a/);
   });
+  it("un équipement renommé dans HACCP prévient aussi sa fiche d'entretien, et l'inverse (C05-125)", async () => {
+    const values = {
+      establishmentId: est,
+      name: "Frigo fictif",
+      kind: "refrigerateur",
+      location: "Cuisine",
+      tempTracked: false,
+      tempMin: "",
+      tempMax: "",
+      readingsPerDay: "2",
+    } as unknown as EquipmentInput;
+    const e = await saveEquipment(A.ctx, null, values);
+    const autre = () =>
+      changedByOther(
+        A.ctx,
+        { entityType: "equipment", entityId: e.id, action: ["equipment.details", "equipment.update"] },
+        form(60_000),
+      );
+    expect(await autre()).toBeNull();
+    await saveEquipment({ ...A.ctx, userId: marie }, e.id, { ...values, name: "Frigo du bar" });
+    expect(await autre()).toMatch(/^Marie Fictive a/);
+    // Les deux écrans surveillent les deux gestes : ils écrivent le même nom et le même emplacement.
+    for (const f of ["src/app/(app)/administratif/pannes/actions.ts", "src/app/(app)/haccp/actions.ts"])
+      expect(readFileSync(f, "utf8")).toMatch(
+        /action: \["equipment\.(details|update)", "equipment\.(update|details)"\]/,
+      );
+  });
+
   it("commande en brouillon : dit ce qui diffère entre les deux versions", async () => {
     const item = async (name: string) =>
       (await createProduct(A.ctx, { name, unit: "kg", category: "food" } as never)).id;

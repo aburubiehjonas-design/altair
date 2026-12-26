@@ -277,7 +277,7 @@ export async function saveEquipmentAction(_p: FormState, f: FormData): Promise<F
     const id = str(f, "id") || null;
     const autre = await changedByOther(
       s.ctx,
-      { entityType: "equipment", entityId: id ?? "", action: "equipment.update" },
+      { entityType: "equipment", entityId: id ?? "", action: ["equipment.update", "equipment.details"] },
       f,
     );
     if (autre) return { status: "error", message: autre };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toCollect } from "@/app/(app)/finance/factures/clients/state";
+import { toCollect } from "@/lib/pennylane/sale-state";
 
 const row = (paymentStatus: string, remaining: string | null, amount: string | null) => ({
   paymentStatus,

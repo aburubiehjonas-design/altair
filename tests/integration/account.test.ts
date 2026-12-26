@@ -80,7 +80,7 @@ describe("Double authentification", () => {
     expect((await login(email, P, meta)).ok).toBe(true); // pas encore active
     await expect(confirmTotpEnrollment(T.userId, "000000", meta)).rejects.toThrow(/Code incorrect/);
     // Code de la fenêtre précédente : le code courant restera utilisable à la connexion (anti-rejeu par pas).
-    codes = await confirmTotpEnrollment(T.userId, totpAt(secret, Date.now() - 30_000), meta);
+    ({ codes } = await confirmTotpEnrollment(T.userId, totpAt(secret, Date.now() - 30_000), meta));
     expect(codes).toHaveLength(10);
     expect(new Set(codes).size).toBe(10);
     expect((await getSecurityStatus(T.userId)).recoveryCodesRemaining).toBe(10);
@@ -150,7 +150,7 @@ describe("Double authentification", () => {
   });
 
   it("régénère les codes (anciens invalidés), ferme les autres sessions, puis désactive", async () => {
-    const fresh = await regenerateRecoveryCodes(T.userId, P, meta);
+    const { codes: fresh } = await regenerateRecoveryCodes(T.userId, P, meta);
     const r = await login(email, P, meta);
     if (r.ok !== "mfa") throw new Error("mfa attendu");
     expect((await completeMfaLogin(r.challengeToken, codes[1]!, meta)).ok).toBe(false);
