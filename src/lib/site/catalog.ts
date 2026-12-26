@@ -775,7 +775,7 @@ export const FAQ: { q: string; a: string }[] = frDeep([
   },
   {
     q: "Quels modules sont disponibles aujourd'hui ?",
-    a: "HACCP, RH & Planning (planning, pointeuse, équipe, congés, contrats), Achats (commandes, réceptions, inventaires, fiches techniques), Marketing (avis et fiche Google, Instagram et Facebook, Mes fichiers, AltairPDF, newsletter), Administratif (documents, dossiers de contrôle, affichage obligatoire, registre de sécurité, pannes et entretien) et Finance (factures Pennylane reliées aux commandes, ce qu'il faut payer, trésorerie et bénéfice, avec votre compte Pennylane), avec la gestion de plusieurs sociétés et établissements. Les autres modules portent la mention « Bientôt ».",
+    a: "HACCP, RH & Planning, Achats, Marketing, Finance et Administratif. Vous pouvez aussi gérer plusieurs sociétés et établissements. Finance lit votre compte Pennylane. La page Écosystème détaille chaque module : ceux qui arrivent portent la mention « Bientôt ».",
   },
   {
     q: "Que veut dire « Bientôt » ?",

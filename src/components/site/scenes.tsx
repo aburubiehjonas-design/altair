@@ -164,7 +164,7 @@ export function FaqList({ items }: { items: { q: string; a: string }[] }) {
       {items.map((f) => (
         <details key={f.q} className="group px-6 py-1 sm:px-8">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 font-display text-lg font-semibold tracking-[-0.01em] [&::-webkit-details-marker]:hidden">
-            {f.q}
+            {frShown(f.q)}
             <ChevronDown
               className="h-5 w-5 shrink-0 text-muted transition-transform duration-300 group-open:rotate-180"
               aria-hidden
