@@ -577,7 +577,7 @@ export function templateDraft(f: PostFacts, e: EstablishmentInfo): GeneratedDraf
               ? "approchent"
               : "approche";
       summary = end(
-        `${emoji} ${cap(f.moment.label)}${arrive.startsWith("c'est") ? "," : ""} ${arrive} ! ${name} vous accueille pour l'occasion. ${f.moment.hint}\n\n📅 Réservez dès maintenant votre table chez ${where}.`,
+        `${emoji} ${cap(f.moment.label)}${arrive.startsWith("c'est") ? "," : ""} ${arrive} ! ${isPeriod(f.moment.code) ? "" : `${name} vous accueille pour l'occasion. `}${f.moment.hint}\n\n📅 Réservez dès maintenant votre table chez ${where}.`,
       );
       rationale = `Calendrier fixe des moments de l'année (${f.moment.label}).`;
       break;
@@ -850,6 +850,24 @@ export function seasonalMoments(day: string): SeasonalMoment[] {
         (m.code.startsWith("ete-") && day >= m.day && day <= addDaysIso(m.day, 14)),
     )
     .map(({ window: _w, ...m }) => m);
+}
+
+/** Périodes : leur date n'est qu'un repère, un jour de repos habituel n'y change rien. */
+export const isPeriod = (code: string) => /^(?:ete|rentree|fetes)-/.test(code);
+
+/**
+ * Fête qui tombe un jour où le restaurant n'ouvre jamais (C04-229) : la fête des mères est toujours un dimanche, « vous
+ * accueille pour l'occasion » était faux dans un restaurant fermé le dimanche. `openWeekdays` : jours ouverts connus
+ * (1 = lundi), null = horaires inconnus ; `specialDays` : ouverture ou fermeture particulière notée sur la fiche Google.
+ */
+export function momentOnRestDay(
+  m: Pick<SeasonalMoment, "code" | "day">,
+  h: { openWeekdays: readonly number[] | null; specialDays: readonly { date: string; closed: boolean }[] },
+): boolean {
+  if (isPeriod(m.code)) return false;
+  const special = h.specialDays.filter((s) => s.date === m.day);
+  if (special.length) return special.every((s) => s.closed);
+  return !!h.openWeekdays && !h.openWeekdays.includes(isoWeekday(m.day));
 }
 
 /* ──────────────── Suggestion de l'IA ──────────────── */
