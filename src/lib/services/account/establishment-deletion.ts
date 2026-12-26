@@ -648,6 +648,10 @@ export async function purgeScope(tx: Tx, root: PurgeRoot, scope: string[]) {
     .where(inArray(schema.tabletDevices.establishmentId, scope));
   await forgetTabletPeople(tx, root.organizationId, { deviceIds: devices.map((d) => d.id) });
   const { counts, blockers } = await walk(tx, root, scope, "delete");
+  // Mentions employeur du restaurant (URSSAF, santé au travail) : rangées dans la fiche de la société, hors des liens de la base (C07-112).
+  for (const id of scope)
+    await tx.execute(sql`UPDATE companies SET hr_settings = hr_settings #- ARRAY['restaurants', ${id}::text]
+      WHERE organization_id = ${root.organizationId} AND hr_settings -> 'restaurants' ? ${id}::text`);
   if (cancelled) counts.set("stock_transfers", (counts.get("stock_transfers") ?? 0) + cancelled);
   await tx.execute(sql`SELECT set_config('altair.purge_establishment', '', true)`);
   return { counts, blockers };

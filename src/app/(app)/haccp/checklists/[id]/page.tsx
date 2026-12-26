@@ -24,7 +24,7 @@ export default async function FillChecklistPage({ params }: { params: Promise<{ 
   if (t.archivedAt) notFound();
   const faite = await checklistDoneToday(s.ctx, t.id);
   return (
-    <div className="mx-auto max-w-xl md:max-w-3xl">
+    <div className="max-w-xl md:max-w-3xl">
       <PageHeader
         eyebrow="ALTAIR HACCP · Liste de contrôle"
         title={t.name}

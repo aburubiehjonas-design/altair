@@ -79,6 +79,15 @@ describe("échéances annoncées à l'avance", () => {
     expect((await bell("entretien_a_suivre"))[0]!.readAt).not.toBeNull();
   });
 
+  it("restaurant tout neuf : le registre de sécurité se commence dans ALTAIR (C06-179)", async () => {
+    expect((await adminBoard(A.ctx, est.id, { only: ["secu"] })).pieces[0]).toMatchObject({
+      state: "manquant",
+      source: "document",
+      detail: "À commencer dans ALTAIR, ou ancien registre à déposer",
+      href: `/administratif/securite?e=${est.id}#noter`,
+    });
+  });
+
   it("contrôle de sécurité : à prévoir, jamais urgent, et la pièce reste « Prête »", async () => {
     await addRegisterEntry(
       A.ctx,
@@ -97,6 +106,14 @@ describe("échéances annoncées à l'avance", () => {
     expect((await todo(T))[0]).toEqual([expect.stringMatching(/extincteurs : à prévoir$/i), "semaine"]);
     expect((await todo(day(21)))[0]).toEqual([expect.stringMatching(/extincteurs : à refaire$/i), "urgent"]);
     expect((await adminBoard(A.ctx, est.id, { only: ["secu"] })).pieces[0]!.state).toBe("pret");
+    // C06-178 : le dossier dit que le contrôle est noté, seul le rapport manque ; l'électricité, jamais notée, ne change pas.
+    const [elec, ext] = (await adminBoard(A.ctx, est.id, { only: ["elec", "ext"] })).pieces;
+    expect(elec).toMatchObject({ code: "elec", state: "manquant", detail: "À déposer" });
+    expect(ext).toMatchObject({
+      code: "ext",
+      state: "manquant",
+      detail: `Contrôle noté le ${day(-5).split("-").reverse().join("/")} au registre, rapport à déposer`,
+    });
     expect(await runSafetyReminders(now, 11)).toBe(0);
     expect(await runSafetyReminders(at(8), 11)).toBe(1);
   });

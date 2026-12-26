@@ -5,7 +5,7 @@
  * Les accidents touchent à la santé : textes chiffrés, page et PDF réservés à la gestion de la conformité, jamais joints au
  * dossier de la commission de sécurité.
  */
-import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -194,6 +194,34 @@ export async function registerDigest(organizationId: string, establishmentId: st
       ),
     );
   return { count: r?.n ?? 0, last: r?.last ?? null };
+}
+
+/**
+ * Dernier contrôle noté à la main par type de rapport (`checklistCode` : extincteurs, gaz…). Le dossier de la commission et
+ * l'accueil ne regardaient que les rapports déposés : un contrôle noté la veille restait « À déposer » ou « à refaire »,
+ * sans un mot du registre (C06-178).
+ */
+export async function notedControls(organizationId: string, establishmentId: string, today: string, dbx: DB) {
+  const topics = SAFETY_TOPICS.filter((t) => t.checklistCode);
+  const rows = await dbx
+    .select({ topic: R.topic, on: sql<string>`max(${R.performedOn})::text` })
+    .from(R)
+    .where(
+      and(
+        eq(R.organizationId, organizationId),
+        eq(R.establishmentId, establishmentId),
+        eq(R.kind, "controle"),
+        eq(R.source, "saisie"),
+        inArray(
+          R.topic,
+          topics.map((t) => t.code),
+        ),
+        lte(R.performedOn, today),
+        isNull(R.cancelledAt),
+      ),
+    )
+    .groupBy(R.topic);
+  return new Map(rows.map((r) => [topics.find((t) => t.code === r.topic)!.checklistCode!, r.on]));
 }
 
 /**

@@ -8,6 +8,9 @@
 .site h1, .site h2, .site h3 { font-family: var(--font-display); text-wrap: balance; }
 .site p { text-wrap: pretty; }
 .site p.text-balance { text-wrap: balance; }
+/* Texte agrandi à 200 % au téléphone : un mot long (« enregistrements ») élargissait la carte, dont le bord coupait la phrase. */
+.site .st-card { overflow-wrap: anywhere; }
+@media (max-width: 16rem) { .site .st-card { hyphens: auto; } }
 .st-wrap { max-width: var(--st-max); margin-inline: auto; padding-inline: 20px; }
 @media (min-width: 640px) { .st-wrap { padding-inline: 32px; } }
 
@@ -314,7 +317,7 @@ a.st-store:hover { transform: translateY(-2px); }
 
 /* Icône puis texte : le texte passe sous l'icône quand la personne agrandit les caractères, au lieu d'être coupé. */
 .st-ligne { flex-wrap: wrap; }
-.st-ligne > :last-child { flex: 1 1 9rem; min-width: 0; overflow-wrap: break-word; }
+.st-ligne > :last-child { flex: 1 1 9rem; min-width: 0; overflow-wrap: anywhere; }
 
 /* Impression (une fiche « Conseils » s'affiche en cuisine) : texte noir sur blanc, sans menu, bouton ni pied de page. */
 @media print {

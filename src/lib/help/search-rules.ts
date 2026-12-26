@@ -140,3 +140,8 @@ const otherLoss =
 /** Page quittée ou fermée avant l'enregistrement : la personne cherche ce qu'elle avait écrit. */
 export const lostText = (asked: string): boolean =>
   !otherLoss.test(asked) && [leftUnsaved, forgotSave, lostWords, textGone].some((r) => r.test(asked));
+
+/** « Le planning », « planning de la semaine prochaine » : sans verbe, c'est d'abord le faire, pas l'imprimer. */
+export const PLAIN_SUBJECT: Readonly<Record<string, RegExp>> = {
+  "faire-le-planning": /^ (?:(?:le|mon|un|du|notre) )?planning(?: de)? $/,
+};

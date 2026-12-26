@@ -104,12 +104,15 @@ export default async function OilsPage({
                             {fmtDateTime(c.checkedAt)}
                             <p className="text-xs font-normal text-muted">par {by}</p>
                           </td>
-                          <td data-label="Bac">{fryer}</td>
-                          <td data-label="Type" className="text-xs">
+                          <td data-label="Bac" data-suite="">
+                            {fryer}
+                          </td>
+                          <td data-label="Type" data-suite="" className="text-xs">
                             {oilCheckKindLabel(c.kind).split(" (")[0]}
                           </td>
                           <td
                             data-label="T°"
+                            data-suite=""
                             data-vide={c.temperature ? undefined : ""}
                             className="num whitespace-nowrap text-right"
                           >
@@ -117,12 +120,13 @@ export default async function OilsPage({
                           </td>
                           <td
                             data-label="Polaires"
+                            data-suite="polaires "
                             data-vide={c.polarPct ? undefined : ""}
                             className="num whitespace-nowrap text-right"
                           >
-                            {c.polarPct ? `${c.polarPct.replace(/\.0$/, "").replace(".", ",")} %` : "—"}
+                            {c.polarPct ? `${c.polarPct.replace(/\.0$/, "").replace(".", ",")}\u00a0%` : "—"}
                           </td>
-                          <td data-label="Conformité">
+                          <td data-label="Conformité" data-etat>
                             {c.conform ? (
                               <Badge tone="success">Conforme</Badge>
                             ) : (
