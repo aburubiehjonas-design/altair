@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.9450.0 (audit 360°, chantier 11, tour 66) : contrats et courriers relus mot à mot (accords, « d' », « qu' », « au »), feuille de présence du mois sur une page avec sa signature.
+- [x] v0.2595.0 (audit 360°, chantier 11, tour 66) : contrats et courriers relus mot à mot (accords, « d' », « qu' », « au »), feuille de présence du mois sur une page avec sa signature.
 - [x] v0.2567.0 : audit 360°, chantier 11, tour 65 : noms accordés avec « de » dans les pages, contrats et e-mails (C11-106) ; écart nul sans signe (C11-107).
 - [x] v0.2545.0 : audit 360°, chantier 11, tour 63 : une période en perte se compare en euros, jamais en pourcentage (C11-104) ; même signe moins partout (C11-105).
 - [x] v0.2563.0 : audit 360°, chantier 18, tour 16 : appareil retenu dès l'invitation, ordinateur partagé, mot de passe oublié par identifiant (C18-073 à 075).
