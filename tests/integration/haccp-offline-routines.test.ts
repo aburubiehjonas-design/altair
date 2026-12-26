@@ -11,6 +11,8 @@ import {
 } from "@/lib/services/haccp/haccp-listes-controle";
 import { saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
+import { readDossier } from "@/lib/services/haccp/haccp-dossier-lecture";
+import { checklistBlocks } from "@/lib/services/haccp/haccp-dossier-registres";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -150,6 +152,28 @@ describe("Nettoyage et listes saisis sans réseau (H-12)", () => {
     expect(ca!.title).toContain("Portes");
     const same = { ...input, labels: ["Portes", "Gaz"] };
     expect((await submitChecklist(A.ctx, same, db, {}, now)).answers[1]!.label).toBe("Gaz");
+  });
+  it("C01-300 : photo devenue obligatoire pendant l'attente du réseau, la liste gardée est enregistrée", async () => {
+    const fiche = { establishmentId: est, name: "Réserve", items: ["Sol", "Rayons"] };
+    await saveChecklistTemplate(A.ctx, null, fiche);
+    const t = (await listChecklistTemplates(A.ctx, est)).find((x) => x.template.name === "Réserve")!.template.id;
+    const input = {
+      templateId: t,
+      labels: fiche.items,
+      answers: [{ answer: "oui" as const }, { answer: "non" as const, comment: "Carton au sol rangé" }],
+      comment: "Livraison en cours",
+    };
+    await saveChecklistTemplate(A.ctx, t, { ...fiche, photoItems: [0] });
+    await expect(submitChecklist(A.ctx, input, db, {}, now)).rejects.toThrow(/photo de preuve obligatoire/);
+    const offline = { at: "2026-12-14T14:10:00.000Z", clientRef: "77777777-7777-4777-8777-777777777777" };
+    const kept = await submitChecklist(A.ctx, { ...input, offline }, db, {}, now);
+    expect([kept.yesCount, kept.noCount]).toEqual([1, 1]);
+    // C01-301 : le commentaire général de la liste figure au dossier de contrôle, comme à l'écran.
+    const bloc = JSON.stringify(
+      checklistBlocks(await readDossier(A.ctx, est, { from: "2026-12-14", to: "2026-12-14" }, now, db, 1000)),
+    );
+    expect(bloc).toContain("Carton au sol rangé");
+    expect(bloc).toContain("Commentaire : Livraison en cours");
   });
   it("C01-088 : poste ou liste retirés après la saisie sans réseau, huile sans action : enregistrés quand même", async () => {
     const mark = (n: number) => ({

@@ -943,6 +943,19 @@ const SUITES: readonly Suite[] = [
     apres: ["achats"],
     question: (a) => (/(?<= )chez /.test(a.question) ? a.question : `total des achats ${a.quand}`.trim()),
   },
+  // « TVA de novembre », puis « et à 10 % ? » (C19-281).
+  {
+    mots: seule("(?:celle )?(?:a |au taux de |de )?(\\d{1,2}(?:,\\d{1,2})?) ?%"),
+    apres: ["tva"],
+    question: (a, m) => `tva a ${m[1]} % ${a.quand}`.trim(),
+  },
+  // « Combien de remises en novembre ? », puis « et en pourcentage ? » (C19-283).
+  {
+    mots: seule("(?:en |ca fait quel |quel |le )?(?:pourcentage|pour ?cent|%|taux)(?: du ca| des ventes)?"),
+    apres: ["caisse"],
+    question: (a) =>
+      /(?<= |^)(?:remises?|offerts?)(?= |$)/.test(a.question) ? `taux de remises ${a.quand}`.trim() : null,
+  },
   // « Factures à payer », puis « et le total ? » (C19-277).
   {
     mots: seule(
@@ -1175,6 +1188,8 @@ const SUITES: readonly Suite[] = [
       return jour ? `combien de couverts le ${jour} en moyenne` : `combien de couverts par jour ${a.quand}`.trim();
     },
   },
+  // « Total des achats de novembre », puis « par fournisseur ? » : toujours novembre (C19-287).
+  { mots: seule("par fournisseurs?"), apres: ["achats"], question: avec("achats par fournisseur") },
   // « Les charges fixes, c'est combien ? », puis « par jour ça fait combien ? » : ces charges, et non les ventes.
   {
     mots: seule("(?:ca fait )?(?:combien )?par jour|par jour ca fait combien"),

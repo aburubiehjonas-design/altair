@@ -7,7 +7,6 @@ import { anonymizeReviewExcerpt, foodEmoji } from "@/lib/google-posts/rules";
 import { countHashtags, parseHashtags, withHashtags } from "@/lib/social/rules";
 import { adaptCaption, parseUsernames } from "@/lib/social/engagement";
 import { MetaError, replyToComment } from "@/lib/social/meta";
-import { themeOf } from "@/lib/seo/weekly";
 import { draftDescription } from "@/lib/seo/rules";
 
 // Audit 360°, chantier 04 (Marketing), tour 15 : textes écrits tout seuls, parfois publiés sans relecture.
@@ -139,13 +138,6 @@ describe("réseaux sociaux", () => {
 });
 
 describe("référencement", () => {
-  it("thèmes écrits avec leurs accents, pluriels et tirets reconnus", () => {
-    expect(themeOf("restaurant vegetarien paris")).toBe("végétarien");
-    expect(themeOf("petit-déjeuner paris 11")).toBe("petit déjeuner");
-    expect(themeOf("terrasses paris")).toBe("terrasse");
-    expect(themeOf("plats à emporter")).toBe("à emporter");
-    expect(themeOf("matcha latte")).toBeNull();
-  });
   it("la description proposée ne dit que ce qui est dans la fiche", () => {
     const d = draftDescription({ name: "Le Bistrot", city: "Paris", cuisines: [], priceRange: null, bookingUrl: null });
     expect(d).not.toMatch(/maison|frais|privatisation|téléphone|cuisine/);

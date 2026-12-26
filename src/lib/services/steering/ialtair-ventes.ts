@@ -31,7 +31,13 @@ import {
   dernieresVentes,
   LIGNES_MAX,
 } from "@/lib/services/steering/ialtair-commun";
-import { frDate, PAR_RAPPORT_A_L_AN, parRestaurant, classement } from "@/lib/services/steering/ialtair-finance-commun";
+import {
+  comparaisonPartielle,
+  frDate,
+  PAR_RAPPORT_A_L_AN,
+  parRestaurant,
+  classement,
+} from "@/lib/services/steering/ialtair-finance-commun";
 
 /** CA HT, TTC et couverts d'une période depuis les ventes : le seul droit nécessaire est « Voir les ventes ». */
 export async function ventes(d: Demande, period: Period, rangs: readonly number[] | null = null) {
@@ -244,10 +250,17 @@ export const ca: Reponseur = async (d) => {
   const c = references(d, p);
   const [v, avant, an] = await Promise.all([ventes(d, p.period), ventes(d, c.avant), ventes(d, c.an)]);
   const dit = p.period.from === p.period.to ? p.dit : periodeTexte(p.period);
+  // Un restaurant ouvert au milieu de la période comparée : « +305 % » ne mesurerait que son ouverture (C19-295).
+  const [avantPartiel, anPartiel] = absent(v.ca)
+    ? [null, null]
+    : await Promise.all([
+        absent(avant.ca) ? null : comparaisonPartielle(d, c.avant),
+        absent(an.ca) ? null : comparaisonPartielle(d, c.an),
+      ]);
   const points = [
-    evolution(v.ca, avant.ca, avecDates(minuscule(c.avantDit), c.avant)),
+    avantPartiel ? null : evolution(v.ca, avant.ca, avecDates(minuscule(c.avantDit), c.avant)),
     // « Depuis l'ouverture » : sur plus d'un an, la même durée un an plus tôt recouvre la période et ne compare rien.
-    nbJours(p.period) > 366 ? null : evolution(v.ca, an.ca, avecDates(minuscule(c.anDit), c.an)),
+    nbJours(p.period) > 366 || anPartiel ? null : evolution(v.ca, an.ca, avecDates(minuscule(c.anDit), c.an)),
   ]
     .filter((x) => x !== null)
     .map((t) => `CA HT ${t}.`);
@@ -262,7 +275,10 @@ export const ca: Reponseur = async (d) => {
   const [base, baseDite] = anDemande
     ? [an, avecDates(minuscule(c.anDit), c.an)]
     : [avant, avecDates(minuscule(c.avantDit), c.avant)];
-  const verdict = (d.contre || avantDemande || anDemande) && !absent(v.ca) ? evolution(v.ca, base.ca, baseDite) : null;
+  const demandee = d.contre || avantDemande || anDemande;
+  const partielle = anDemande ? anPartiel : avantPartiel;
+  const verdict = demandee && !absent(v.ca) ? evolution(v.ca, base.ca, baseDite) : null;
+  if (demandee && partielle) points.unshift(partielle);
   // L'écart en euros, seulement quand il se calcule sur des périodes finies de même nature.
   const euros =
     verdict && base.ca.value !== null && !p.enCours ? Money.of(v.ca.value!).sub(Money.of(base.ca.value)).round() : null;
@@ -277,7 +293,7 @@ export const ca: Reponseur = async (d) => {
   // D'où vient l'écart : plus de clients, ou des clients qui dépensent plus.
   const dc = figureChange(v.couverts, avant.couverts),
     dt = figureChange(v.ticket, avant.ticket);
-  if (dc.text && dt.text)
+  if (dc.text && dt.text && !avantPartiel)
     points.push(
       `D'où vient l'écart (${minuscule(c.avantDit)}) : couverts ${dc.text.replace(/^-/, "−")}, ticket moyen ${dt.text.replace(/^-/, "−")}.`,
     );
@@ -304,10 +320,8 @@ export const ca: Reponseur = async (d) => {
       : "";
   const compare = (k: "ca" | "couverts" | "ticket"): Chiffre => ({
     figure: v[k],
-    avant: avant[k],
-    avantDit: c.avantDit,
-    an: an[k],
-    anDit: c.anDit,
+    ...(avantPartiel ? {} : { avant: avant[k], avantDit: c.avantDit }),
+    ...(anPartiel ? {} : { an: an[k], anDit: c.anDit }),
   });
   return blocChiffres("ca", d, p, {
     texte: absent(v.ca)
@@ -315,11 +329,18 @@ export const ca: Reponseur = async (d) => {
       : `${verdict ? classement(d, p, v.ca, avant.ca, " HT") : ""}${moyenne ? `${formatEUR(moyenne)} HT en moyenne par jour de vente (${v.parJour.size} jours). En tout : ` : premier}${valeur(v.ca)} HT, soit ${valeur(v.caTtc)} TTC (${dit}).${verdict ? ` C'est ${verdict}${euros && !euros.isZero() ? `, soit ${formatEUR(euros.isNegative() ? euros.negate() : euros)} HT de ${euros.isNegative() ? "moins" : "plus"}` : ""}.` : ""}`,
     points,
     chiffres: absent(v.ca) ? [] : [compare("ca"), compare("couverts"), compare("ticket")],
-    certitude: absent(v.ca) ? "absente" : v.jours < v.attendus && v.jours < 0.6 * v.attendus ? "partielle" : "sure",
+    certitude: absent(v.ca)
+      ? "absente"
+      : (demandee && partielle) || (v.jours < v.attendus && v.jours < 0.6 * v.attendus)
+        ? "partielle"
+        : "sure",
     aSavoir: [
       ...(!absent(v.ca) && v.jours < v.attendus
         ? [`Ventes trouvées sur ${v.jours} des ${v.attendus} jours : les autres sont fermés ou pas encore importés.`]
         : []),
+      ...[...new Set([avantPartiel, anPartiel])]
+        .filter((x) => x !== null && !(demandee && x === partielle))
+        .map((x) => x!),
       ...(absent(v.ca) ? ["Vérifiez que votre caisse est reliée et que les ventes de ces jours sont importées."] : []),
     ],
     ...(d.ids.length > 1 && !absent(v.ca) && d.ids.length <= 40

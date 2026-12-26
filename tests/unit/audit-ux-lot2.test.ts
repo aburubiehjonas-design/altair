@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { moduleBar, moduleBarActive } from "@/components/shell/tab-bar";
+import { moduleBar, moduleBarActive } from "@/components/shell/unified-tab-bar";
 import type { NavCategory } from "@/lib/shell/categories";
 import { replacementCandidates } from "@/lib/team/planning";
 

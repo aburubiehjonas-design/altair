@@ -8,7 +8,7 @@ import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs
 import { createProduct } from "@/lib/services/purchasing/products";
 import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
 import { saveRecipe } from "@/lib/services/purchasing/recipes";
-import { alertingPriceRises, priceRiseAlerts } from "@/lib/services/purchasing/price-rise-alerts";
+import { alertingPriceRises, priceRiseAlerts, priceRiseRecipes } from "@/lib/services/purchasing/price-rise-alerts";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
 
@@ -189,6 +189,17 @@ describe("Alertes de hausse de prix (lot Achats 5)", () => {
     expect(x!.draft.text).toContain("Votre prix pour « Poireau » est de 3,00 € HT / kg (20/11/2026).");
     expect(x!.draft.text).toContain("Notre précédent prix d'achat était de 2,00 € HT / kg (01/11/2026).");
     expect(x!.draft.text).not.toMatch(/hausse|est passé|ancien tarif|nous vous en achetons|Martin/i);
+  });
+
+  it("lecture légère de Mon argent : mêmes produits, mêmes fiches, mêmes montants (C10-081)", async () => {
+    const { alerts } = await priceRiseAlerts(A.ctx, TODAY);
+    const light = await priceRiseRecipes(A.ctx, TODAY);
+    expect(alerts.some((a) => a.recipes?.length)).toBe(true);
+    // Seule l'heure du calcul diffère d'une lecture à l'autre.
+    const text = (v: unknown) => JSON.stringify(v, (k, x) => (k === "computedAt" ? null : x));
+    expect(text(light)).toBe(text(alerts.map(({ row, recipes }) => ({ row, recipes }))));
+    await expect(priceRiseRecipes({ ...A.ctx, role: "staff" }, TODAY)).rejects.toThrow(PermissionDeniedError);
+    expect(await priceRiseRecipes(B.ctx, TODAY)).toEqual([]);
   });
 
   it("droits et isolation", async () => {

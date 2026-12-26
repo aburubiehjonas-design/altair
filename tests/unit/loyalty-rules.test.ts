@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loyaltyState, loyaltySummary } from "@/lib/loyalty/rules";
+import { loyaltyState, memberVisits, loyaltySummary } from "@/lib/loyalty/rules";
 import { inSegment } from "@/lib/marketing/rules";
 
 describe("fidélité : règles", () => {
@@ -52,5 +52,15 @@ describe("fidélité : règles", () => {
     expect(inSegment("presque", { ...base, loyalty: { available: 0, toNext: 1 } }, "2026-11-30")).toBe(true);
     expect(inSegment("presque", { ...base, loyalty: { available: 1, toNext: 1 } }, "2026-11-30")).toBe(false);
     expect(inSegment("presque", base, "2026-11-30")).toBe(false);
+  });
+});
+
+describe("venues d'un membre (C04-265)", () => {
+  it("un tampon est une visite, une carte sans tampon n'est pas « 0 visite »", () => {
+    expect(memberVisits(0, 3)).toBe("3 visites tamponnées");
+    expect(memberVisits(2, 1)).toBe("3 visites, dont 1 par tampon");
+    expect(memberVisits(1, 0)).toBe("1 visite");
+    expect(memberVisits(5, -1)).toBe("5 visites · 1 visite retirée");
+    expect(memberVisits(0, 0)).toBe("Carte prise, pas encore de visite");
   });
 });

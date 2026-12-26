@@ -8,12 +8,14 @@ import { btn } from "./commun";
 /** QR d'inscription à afficher, et tampon d'une carte. */
 export function CarteDuClient({
   establishmentId,
+  active,
   signup,
   qr,
   wallets,
   manage,
 }: {
   establishmentId: string;
+  /** Programme en marche ; en pause, le QR n'inscrit personne. */ active: boolean;
   /** Adresse d'inscription ; null tant que le QR n'est pas créé. */ signup: string | null;
   /** QR de cette adresse (SVG). */ qr: string | null;
   /** Wallets reliés. */ wallets: unknown[];
@@ -25,7 +27,9 @@ export function CarteDuClient({
       {qr && signup ? (
         <>
           <p className="mb-2 text-sm text-muted">
-            À afficher au comptoir : le client scanne, s&apos;inscrit et reçoit sa carte sur son téléphone.
+            {active
+              ? "À afficher au comptoir : le client scanne, s'inscrit et reçoit sa carte sur son téléphone."
+              : "Programme en pause : ce QR n'inscrit personne pour le moment. Il reprendra avec le programme, inutile de le réimprimer."}
           </p>
           <div
             className="mx-auto w-48 [&_svg]:h-auto [&_svg]:w-full"

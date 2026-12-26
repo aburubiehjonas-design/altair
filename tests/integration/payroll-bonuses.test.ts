@@ -12,8 +12,10 @@ import {
   listPayrollBonuses,
   PayrollBonusError,
 } from "@/lib/services/team/payroll-bonuses";
+import { createExpense } from "@/lib/services/finance/expenses";
+import { importSalesFile } from "@/lib/services/finance/sales";
 import { getPayrollTracking } from "@/lib/services/team/payroll-tracking";
-import { getOperatingResult } from "@/lib/services/steering/reporting";
+import { getOperatingResult, goodsAndRevenue } from "@/lib/services/steering/reporting";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -117,6 +119,56 @@ describe("FIN-PAYROLL-014 : primes et repas dans la masse salariale", () => {
     );
     const list = await listPayrollBonuses(A.ctx, est, week);
     expect(list.map((x) => x.label)).toEqual(["Prime exceptionnelle", "Prime d'objectif"]);
+  });
+
+  it("achats et ventes lus sans les salaires : les mêmes que dans le résultat complet (C10-084)", async () => {
+    await importSalesFile(A.ctx, {
+      establishmentId: est,
+      fileName: "ventes.csv",
+      content: [
+        "date;reference;categorie;montant_ttc;taux_tva;couverts",
+        "2026-11-03;T1;Cuisine;1100,00;10;20",
+        "2026-11-04;T2;Boissons;240,00;20;6",
+      ].join("\n"),
+      today: "2026-11-09",
+    });
+    for (const [category, amountHt] of [
+      ["food", "280.00"],
+      ["beverage", "45.50"],
+      ["rent", "900.00"],
+    ] as const)
+      await createExpense(A.ctx, {
+        establishmentId: est,
+        category,
+        label: `Charge ${category}`,
+        periodStart: "2026-11-02",
+        periodEnd: "2026-11-08",
+        amountHt,
+        vatRate: "0",
+        dataStatus: "real_unvalidated",
+      });
+    const full = await getOperatingResult(A.ctx, [est], week),
+      goods = await goodsAndRevenue(A.ctx, [est], week);
+    // Le résultat complet compte bien des salaires : la comparaison porte sur un cas où ils existent.
+    expect(full.payrollLoaded.value).not.toBeNull();
+    // Seule la source « planning et contrats » s'en va des deux parts, qui n'utilisent pas les salaires.
+    const hours = (v: string) => v.startsWith("Planning publié") || v.startsWith("masse-salariale:");
+    const same = (x: typeof goods) =>
+      JSON.parse(
+        JSON.stringify({
+          revenueHt: x.revenueHt,
+          revenueFromBooks: x.revenueFromBooks,
+          food: x.foodCostRatio,
+          drinks: x.beverageCostRatio,
+          cogs: x.cogsMethod,
+          charges: x.chargesByCategory.filter((c) => c.category === "food" || c.category === "beverage"),
+        }),
+        (k, v) =>
+          k === "computedAt" ? null : k === "sources" || k === "evidence" ? v.filter((t: string) => !hours(t)) : v,
+      );
+    expect(same(goods)).toEqual(same(full));
+    expect(goods.chargesByCategory.map((c) => c.category).sort()).toEqual(["beverage", "food"]);
+    await expect(goodsAndRevenue(B.ctx, [est], week)).rejects.toThrow();
   });
 
   it("suppression avec motif et audit ; droits « team.sensitive » ; isolation des organisations", async () => {

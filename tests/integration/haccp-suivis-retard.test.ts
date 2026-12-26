@@ -81,4 +81,13 @@ describe("C01-296 : suivis de température en retard", () => {
     await settleSolvedAlerts();
     expect((await alerts(r.id))[0]!.readAt).not.toBeNull();
   });
+
+  it("personne pour recevoir l'alerte : elle n'est pas notée comme dite, et part dès que quelqu'un revient (C16-207)", async () => {
+    const c = await cooling("Fumet fictif");
+    await db.update(schema.users).set({ disabledAt: new Date() });
+    expect((await runRunningLateAlerts(plus(125))).sent).toBe(0);
+    await db.update(schema.users).set({ disabledAt: null });
+    expect((await runRunningLateAlerts(plus(140))).sent).toBe(1);
+    expect(await alerts(c.id)).toHaveLength(1);
+  });
 });

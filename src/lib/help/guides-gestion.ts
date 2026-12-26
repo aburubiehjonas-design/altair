@@ -941,7 +941,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
       "Touchez « Noter la formation » : l'accueil et la cloche vous préviennent avant la date.",
       "Une erreur ? Touchez « Corriger » sous la formation : l'attestation déjà rangée reste.",
     ],
-    tip: "Le registre en PDF donne le nombre de personnes formées, jamais leurs noms. La formation à l'hygiène se note dans HACCP.",
+    tip: "Le registre en PDF donne le nombre de personnes formées, jamais leurs noms. Les secouristes à jour s'écrivent sur l'affiche des urgences. La formation à l'hygiène se note dans HACCP.",
     href: "/administratif/securite",
     open: "Registre de sécurité",
     needs: ["compliance.view", "compliance.manage"],

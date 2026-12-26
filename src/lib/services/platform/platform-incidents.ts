@@ -18,6 +18,7 @@ import {
   type Seen,
 } from "@/lib/platform/incidents";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { reachedSomeone } from "@/lib/services/core/notification-commun";
 import { assertPlatformAdmin } from "@/lib/services/platform/platform";
 import { collectChecks } from "@/lib/services/platform/supervision";
 
@@ -68,7 +69,9 @@ export async function recordIncidents(
       }
       for (const o of open) {
         const c = seen.find((x) => x.code === o.code);
-        if (c && waitsSecondPass(o.code) && !o.notifiedAt && mustAlert(c)) alerts.push({ id: o.id, check: c });
+        // Jamais signalé : tâche à sa deuxième passe, personne à prévenir la première fois, ou défaut revenu et qui dure (C16-212).
+        if (c && !o.notifiedAt && mustAlert(c) && !alerts.some((a) => a.id === o.id))
+          alerts.push({ id: o.id, check: c });
       }
       if (plan.end.length) await tx.update(I).set({ endedAt: now }).where(inArray(I.id, plan.end));
       await tx.delete(I).where(lt(I.endedAt, new Date(now.getTime() - INCIDENT_KEEP_DAYS * 86_400_000)));
@@ -106,8 +109,9 @@ async function alertAdmins(tx: Tx, incidentId: string, c: Seen, now: Date): Prom
     .innerJoin(U, eq(U.id, M.userId))
     .innerJoin(O, eq(O.id, M.organizationId))
     .where(and(eq(U.platformAdmin, true), isNull(U.disabledAt), eq(O.isTest, true), eq(O.isDemo, false)));
-  for (const org of new Set(admins.map((a) => a.org)))
-    await dispatchNotification(
+  let told = false;
+  for (const org of new Set(admins.map((a) => a.org))) {
+    const r = await dispatchNotification(
       tx,
       org,
       admins.filter((a) => a.org === org).map((a) => a.user),
@@ -120,8 +124,12 @@ async function alertAdmins(tx: Tx, incidentId: string, c: Seen, now: Date): Prom
         email: false,
       },
     );
+    told ||= reachedSomeone(r);
+  }
+  // Personne ne l'a reçue : l'incident reste à signaler (C16-212).
+  if (!told) return false;
   await tx.update(I).set({ notifiedAt: now }).where(eq(I.id, incidentId));
-  return admins.length > 0;
+  return true;
 }
 
 export type PlatformIncident = {

@@ -7,6 +7,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { type Period, Money, formatEUR, sigFigure, yearLabel } from "@/lib/finance";
 import { lirePeriode, periodeTexte } from "@/lib/ialtair/periode";
 import { type Bloc, type Lien, type Reponse, chiffre, evolution, valeur } from "@/lib/ialtair/reponse";
+import { normaliser } from "@/lib/ialtair/texte";
 import { pathHidden } from "@/lib/modules/packs";
 import { addDaysIso } from "@/lib/reports/period";
 import { type CompanyLoans, accountingView, companyLoans } from "@/lib/services/finance/accounting-balance";
@@ -15,6 +16,9 @@ import { bloc } from "@/lib/services/steering/ialtair-exemples";
 
 const PAGE = "/finance/comptable";
 const EBE = /(?<= |^)(?:ebitda|ebe|excedent brut(?: d exploitation)?|capacite d autofinancement|caf)(?= |$)/;
+/** « Mon résultat net comptable » (C19-289) : celui du comptable, et non l'estimation d'ALTAIR. */
+const RESULTAT_NET =
+  /(?<= |^)(?:resultat|benefice)(?: net)? (?:comptable|(?:du|de mon|chez (?:le|mon)|d apres (?:le|mon)|selon (?:le|mon)|pour (?:le|mon)) comptable)(?= |$)/;
 const INTERETS =
   /(?<= |^)interets?(?= |$)(?! (?:a|de (?:faire|passer|venir|changer)|pour|que)(?= |$))(?<!(?:un|quel|aucun|l|d|mon|centres? d) interet)/;
 const EMPRUNTS =
@@ -26,20 +30,66 @@ const AUTRE_DEMANDE =
 const fr = (iso: string) => iso.split("-").reverse().join("/");
 
 /** EBE, emprunts ou intérêts, lus dans la balance du comptable ; null quand elle ne répond pas à la question. */
-export async function repondreComptable(e: Echange, c: Cloture): Promise<Reponse | null> {
+export async function repondreComptable(posee: Echange, c: Cloture): Promise<Reponse | null> {
+  const suite = suiteComptable(posee);
+  const e = suite ?? posee;
   const { ctx, vue, l, compte } = e;
   if (compte || AUTRE_DEMANDE.test(l.texte)) return null;
   if (!hasPermission(ctx, "accounting.view") || !hasPermission(ctx, "finance.view") || pathHidden(PAGE, vue.view))
     return null;
-  const lire = EBE.test(l.texte) ? ebe : INTERETS.test(l.texte) || EMPRUNTS.test(l.texte) ? emprunts : null;
-  const b = lire && (await lire(e));
-  return b && c.fin([b], [], { sujets: [], periode: null, question: null, etablissement: e.site.id });
+  const lire =
+    EBE.test(l.texte) || RESULTAT_NET.test(l.texte)
+      ? solde
+      : INTERETS.test(l.texte) || EMPRUNTS.test(l.texte)
+        ? emprunts
+        : null;
+  if (!lire) return null;
+  const b = await lire(e);
+  if (b)
+    return c.fin([b], [], { sujets: [], periode: null, precision: l.texte, question: null, etablissement: e.site.id });
+  // « Et à la Brasserie ? » sans Pennylane : le manque est dit, au lieu de changer de sujet.
+  return suite
+    ? c.refuser(
+        bloc({
+          sujet: "incompris",
+          titre: "Chiffres du comptable",
+          texte: `Donnée manquante : Pennylane n'est pas relié pour ${etendue(e).noms.join(", ")}.`,
+          liens: [{ href: PAGE, label: "Voir les chiffres du comptable" }],
+        }),
+        [],
+      )
+    : null;
+}
+
+/** « Et en octobre ? », « et au Café ? » après une de ces réponses : la même demande, avec la période ou le lieu nommé (C19-279). */
+function suiteComptable(e: Echange): Echange | null {
+  const { l, avant, site, today } = e;
+  const demande = avant?.precision && [EBE, RESULTAT_NET, INTERETS, EMPRUNTS].find((x) => x.test(avant.precision!));
+  if (!demande || !l.suite || (l.intentions.length && !l.devine)) return null;
+  if (EBE.test(l.texte) || RESULTAT_NET.test(l.texte) || INTERETS.test(l.texte) || EMPRUNTS.test(l.texte)) return null;
+  const p = lirePeriode(l.texte, today);
+  if (!p && !site.id) return null;
+  const mot =
+    demande === EBE
+      ? "ebe"
+      : demande === RESULTAT_NET
+        ? "resultat net comptable"
+        : demande === INTERETS
+          ? "interets"
+          : "emprunts";
+  const quand = p ?? lirePeriode(avant.precision!, today);
+  const texte = quand ? `${mot} ${normaliser(periodeTexte(quand.entiere))}` : mot;
+  return { ...e, l: { ...l, texte }, site: { ...site, id: site.id ?? avant.etablissement } };
 }
 
 /** Le restaurant nommé, sinon tous ceux de ce compte, et ce qu'il faut dire de l'étendue lue. */
 function etendue(e: Echange) {
   const sites = e.site.id ? e.tousSites.filter((s) => s.id === e.site.id) : e.tousSites;
-  return { ids: sites.map((s) => s.id), dit: sites.length === 1 ? sites[0]!.name : "tous les établissements" };
+  return {
+    ids: sites.map((s) => s.id),
+    noms: sites.map((s) => s.name),
+    dit: sites.length === 1 ? sites[0]!.name : "tous les établissements",
+  };
 }
 
 function lien(e: Echange, p: Period): Lien[] {
@@ -52,14 +102,18 @@ function lien(e: Echange, p: Period): Lien[] {
 const illisibles = (lues: readonly { name: string; error: string | null }[]) =>
   lues.flatMap((x) => (x.error ? [`${x.name} n'est pas comprise : ${x.error}`] : []));
 
-async function ebe(e: Echange): Promise<Bloc | null> {
+/** L'EBE ou le résultat net des soldes de gestion du comptable. */
+async function solde(e: Echange): Promise<Bloc | null> {
   const { ids, dit } = etendue(e);
   // Le mois en cours n'est presque jamais saisi chez le comptable : le dernier mois entier, sauf période écrite.
   const p = lirePeriode(e.l.texte, e.today) ?? lirePeriode("le mois dernier", e.today)!;
   const v = await accountingView(e.ctx, ids, p.period, { today: e.today, now: e.now.getTime() });
   if (!v.connected) return null;
-  const f = sigFigure(v.sig, "ebe", "Excédent brut d'exploitation (EBE)", v.period);
-  const avant = sigFigure(v.sigPrevious, "ebe", "EBE un an plus tôt", v.previousPeriod);
+  const [cle, titre, court] = RESULTAT_NET.test(e.l.texte)
+    ? (["resultatNet", "Résultat net du comptable", "résultat net"] as const)
+    : (["ebe", "Excédent brut d'exploitation (EBE)", "EBE"] as const);
+  const f = sigFigure(v.sig, cle, titre, v.period);
+  const avant = sigFigure(v.sigPrevious, cle, `${titre}, un an plus tôt`, v.previousPeriod);
   const manques = illisibles(v.companies);
   const bouge = evolution(f, avant, "la même période un an plus tôt");
   const autre = /(?<= |^)(?:capacite d autofinancement|caf)(?= |$)/.test(e.l.texte)
@@ -74,7 +128,7 @@ async function ebe(e: Echange): Promise<Bloc | null> {
         ? manques.length
           ? "Je n'ai pas pu lire les chiffres de votre comptable dans Pennylane."
           : "Donnée manquante : aucune écriture dans Pennylane sur cette période."
-        : `${autre}Votre EBE est de ${valeur(f)}${bouge ? `, ${bouge}` : ""}, d'après les écritures de votre comptable.`,
+        : `${autre}Votre ${court} est de ${valeur(f)}${bouge ? `, ${bouge}` : ""}, d'après les écritures de votre comptable.`,
     chiffres:
       f.value === null
         ? []

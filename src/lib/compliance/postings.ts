@@ -35,6 +35,7 @@ export type Prefill =
   | "health_address"
   | "health_phone"
   | "emergency_numbers"
+  | "first_aiders"
   | "collective_hours"
   | "convention_title"
   | "consultation_place"
@@ -152,7 +153,7 @@ export const POSTINGS: PostingModel[] = [
     fields: [
       { key: "numeros", label: "Numéros", long: true, prefill: "emergency_numbers" },
       { key: "hopital", label: "Hôpital le plus proche (adresse)", optional: true },
-      { key: "sst", label: "Secouristes (noms)", optional: true },
+      { key: "sst", label: "Secouristes (noms)", optional: true, prefill: "first_aiders" },
     ],
     legal: {
       level: "obligatoire",

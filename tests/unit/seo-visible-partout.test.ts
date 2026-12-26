@@ -10,7 +10,7 @@ import {
   normWebsite,
   weekFromServices,
 } from "@/lib/seo/consistency";
-import { isBranded, isoWeek, themeOf, weeklyTasks, type WeeklyInput } from "@/lib/seo/weekly";
+import { isBranded } from "@/lib/seo/branded";
 import { publicRestaurantLd, restaurantSlug, SLUG_RE } from "@/lib/seo/public-page";
 import { emptyWeek } from "@/lib/google/fiche-edit";
 
@@ -98,42 +98,10 @@ describe("Horaires : la fiche Google d'abord, l'estimation sinon (tour 7)", () =
   });
 });
 
-describe("Visible partout : à faire de la semaine", () => {
-  const base: WeeklyInput = {
-    name: "Le Bistrot du Port",
-    description: "Restaurant à Lyon, cuisine française.",
-    keywords: [],
-    hours: week,
-    googlePostsLast7Days: 0,
-    unrepliedReviews: 0,
-    mismatchSites: 0,
-    publicPage: true,
-    missingMain: [],
-  };
-
-  it("semaine ISO", () => {
-    expect(isoWeek("2026-12-13")).toBe("2026-W50");
-    expect(isoWeek("2026-12-14")).toBe("2026-W51");
-    expect(isoWeek("2027-01-01")).toBe("2026-W53");
-    expect(isoWeek("2021-01-04")).toBe("2021-W01");
-  });
-
-  it("ignore les recherches sur le nom, propose les autres", () => {
+describe("Recherches sur le nom du restaurant", () => {
+  it("le nom, même sans son article", () => {
     expect(isBranded("bistrot du port lyon", "Le Bistrot du Port")).toBe(true);
-    expect(themeOf("Brunch Lyon 2e")).toBe("brunch");
-    const t = weeklyTasks({
-      ...base,
-      keywords: [
-        { keyword: "bistrot du port", count: 300, below: null },
-        { keyword: "brunch lyon", count: 120, below: null },
-        { keyword: "restaurant ouvert dimanche lyon", count: null, below: 15 },
-      ],
-    });
-    const codes = t.map((x) => x.code);
-    expect(codes).toContain("desc:brunch lyon");
-    expect(codes).not.toContain("desc:bistrot du port");
-    expect(codes).toContain("jour:SUNDAY");
-    expect(t.find((x) => x.code === "post")!.label).toContain("brunch");
+    expect(isBranded("brunch lyon", "Le Bistrot du Port")).toBe(false);
   });
 
   it("mots courants et ville du nom : « brasserie lyon » reste une recherche à gagner", () => {
@@ -142,20 +110,6 @@ describe("Visible partout : à faire de la semaine", () => {
     expect(isBranded("restaurant lyon", "Restaurant de Lyon", "Lyon")).toBe(false);
     expect(isBranded("restaurant de lyon avis", "Restaurant de Lyon", "Lyon")).toBe(true);
     expect(isBranded("chez paul", "Chez Ida")).toBe(false);
-  });
-
-  it("sans recherches Google : seulement les tâches réelles", () => {
-    expect(weeklyTasks({ ...base, googlePostsLast7Days: 1 })).toEqual([]);
-    const t = weeklyTasks({
-      ...base,
-      googlePostsLast7Days: 1,
-      unrepliedReviews: 3,
-      mismatchSites: 2,
-      publicPage: false,
-      missingMain: [{ code: "apple", label: "Apple Plans", url: "https://businessconnect.apple.com/" }],
-    });
-    expect(t.map((x) => x.code)).toEqual(["avis", "coherence", "page", "site:apple"]);
-    expect(t.length).toBeLessThanOrEqual(7);
   });
 });
 

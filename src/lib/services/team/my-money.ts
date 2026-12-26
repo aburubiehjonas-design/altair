@@ -25,7 +25,7 @@ import {
 } from "@/lib/finance";
 import { getOperatingResult, getTicketMetrics } from "@/lib/services/steering/reporting";
 import { LOSS_REASONS } from "@/lib/services/purchasing/products-commun";
-import { priceRiseAlerts } from "@/lib/services/purchasing/price-rise-alerts";
+import { priceRiseRecipes } from "@/lib/services/purchasing/price-rise-alerts";
 import { ProfitError, getProfitBreakdown, type ProfitBreakdown } from "@/lib/services/finance/profit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { TtlCache } from "@/lib/cache/ttl";
@@ -38,6 +38,8 @@ export interface MoneyYear {
   marketingHt: string | null;
   /** Tout le CA vient du comptable (mois entiers) : aucune vente de caisse n'est attendue. */
   revenueFromBooks: boolean;
+  /** Une partie du CA au moins vient du comptable : les mois sans vente de caisse peuvent être couverts. */
+  withBooks: boolean;
 }
 export interface MyMoney {
   period: Period;
@@ -147,7 +149,7 @@ export async function moneyLinks(
 
   let dishes: DishToReview[] | null = null;
   if (hasPermission(ctx, "purchases.view") && hasPermission(ctx, "recipes.view")) {
-    const { alerts } = await priceRiseAlerts(ctx, today, dbx);
+    const alerts = await priceRiseRecipes(ctx, today, dbx);
     const map = new Map<string, DishToReview & { extra: Money }>();
     for (const a of alerts)
       for (const r of a.recipes ?? []) {
@@ -265,13 +267,15 @@ export async function revenueSplit(
  * Le même résultat, avec les coûts nourriture et boissons sur leur propre CA (`costOnSide`) : ce que montrent Mon argent,
  * Budget et Résultat. `foodBaseHt` est le CA qui sert de base au coût nourriture (C19-099).
  */
-export async function withSideRatios(
+export async function withSideRatios<
+  R extends Pick<OperatingResult, "revenueHt" | "chargesByCategory" | "foodCostRatio" | "beverageCostRatio">,
+>(
   ctx: AccessContext,
   establishmentIds: string[],
   p: Period,
-  r: OperatingResult,
+  r: R,
   dbx: DB = defaultDb,
-): Promise<OperatingResult & { foodBaseHt: string | null; foodOnSide: boolean }> {
+): Promise<R & { foodBaseHt: string | null; foodOnSide: boolean }> {
   const split = await revenueSplit(ctx, establishmentIds, p, dbx);
   const food = costOnSide(r, split, "food");
   const foodOnSide = split !== null && food !== r.foodCostRatio;
@@ -354,6 +358,7 @@ export async function myMoney(
       cards: canSeeLosses ? cards : cards.filter((c) => c.key !== "losses"),
       marketingHt: mk ? Money.of(mk.amountHt).round().toFixed() : null,
       revenueFromBooks: r.revenueFromBooks === "all",
+      withBooks: r.revenueFromBooks !== null,
     };
   };
   // Audit Finance F-23 : les deux années passées ne bougent presque plus ; gardées 10 minutes (clé : organisation,

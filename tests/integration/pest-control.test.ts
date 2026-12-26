@@ -234,6 +234,13 @@ describe("nuisibles", () => {
     expect(await at("2026-05-31")).toEqual([true, false]);
     expect(await at("2026-06-30")).toEqual([true, false]);
     expect(await at("2026-07-01")).toEqual([false, true]);
+    // C01-310 : société suspendue, aucun écart ne s'ouvre à sa charge ; à sa réouverture, si.
+    const O = schema.organizations;
+    const suspendre = (suspendedAt: Date | null) =>
+      db.update(O).set({ suspendedAt }).where(eq(O.id, B.ctx.organizationId));
+    await suspendre(now);
+    expect((await runPestReminders(now)).opened).toBe(0);
+    await suspendre(null);
     const r = await runPestReminders(now);
     expect(r.opened).toBe(2);
     expect((await runPestReminders(new Date(now.getTime() + 86_400_000))).opened).toBe(0);
