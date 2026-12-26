@@ -2,25 +2,22 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
+import { HaccpError } from "@/lib/haccp/errors";
+import { haccpDashboard, temperatureTotals } from "@/lib/services/haccp/haccp";
+import { cancelReading, listReadings, recordTemperatures, todayRound } from "@/lib/services/haccp/haccp-temperatures";
+import { cancelReceptionControl, createReceptionControl } from "@/lib/services/haccp/haccp-livraisons";
 import {
-  HaccpError,
-  cancelReading,
-  cancelReceptionControl,
-  createReceptionControl,
   getReceptionControl,
   readReceptionPhoto,
-  haccpDashboard,
-  temperatureTotals,
-  listEquipment,
-  listReadings,
   listReceptionControls,
-  recordTemperatures,
+} from "@/lib/services/haccp/haccp-livraisons-lecture";
+import {
+  listEquipment,
   saveEquipment,
   setEquipmentArchived,
   deleteEquipment,
-  todayRound,
-} from "@/lib/services/haccp/haccp";
+} from "@/lib/services/haccp/haccp-materiel";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { createUser } from "@/lib/services/core/auth";
 import { makeTenant, resetTestDatabase } from "./helpers";

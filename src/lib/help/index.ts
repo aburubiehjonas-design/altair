@@ -15,7 +15,7 @@ import { HACCP_GUIDES } from "./guides-haccp";
 import { RH_GUIDES } from "./guides-rh";
 import { GLOSSARY } from "./glossary";
 import { chosenFor, pageMatches } from "./page-guides";
-import { HURT_GUIDES, NO_RETURN, atHome, erasesAccount, someoneHurt } from "./search-rules";
+import { ALTAIR_BILLING, HURT_GUIDES, NO_RETURN, atHome, erasesAccount, lostText, someoneHurt } from "./search-rules";
 import type { GlossaryTerm, HelpGuide } from "./types";
 
 export { GLOSSARY, SALARIE_GUIDES, pageMatches };
@@ -332,6 +332,7 @@ export type HelpHits = {
   /** Ce qu'ALTAIR ne fait pas, dit franchement. */ missing: string | null;
   /** Mots de la question dont aucun guide ne parle (« hôtel ») : dits à la personne quand les réponses n'en tiennent pas compte. */ unknown: string[];
   /** La question n'a rien à voir avec un restaurant (« prix du bitcoin ») : ni guide, ni page, ni mot à proposer. */ offTopic?: true;
+  /** Combien de guides, en tête, répondent vraiment : les suivants sont proposés à part (« Peut-être aussi »). */ sure?: number;
   /** Question dont on doute : guides à proposer à part, jamais comme une réponse. */ maybe?: HelpGuide[];
 };
 
@@ -423,8 +424,9 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     text: "Les entretiens annuels ne se font pas dans ALTAIR. Rangez le compte rendu dans les documents du salarié.",
   },
   {
-    words: ["prix d'altair", "coûte altair", "facture altair", "facture d'altair", "payer altair"],
-    text: "Pour toute question sur votre compte ALTAIR ou son prix, écrivez à l'équipe depuis la page « Écrire à ALTAIR ».",
+    words: ["prix d'altair", "coûte altair", "prix altair", "prix du logiciel"],
+    guide: "voir-le-prix-daltair",
+    text: "L'abonnement, la période gratuite et vos factures ALTAIR se voient sur le site, depuis un navigateur, dans Réglages › Abonnement. Seul le propriétaire du compte ouvre cette page. Une question ? Écrivez à l'équipe depuis la page « Écrire à ALTAIR ».",
   },
   {
     words: ["mode sombre", "mode nuit", "écran noir et blanc"],
@@ -523,19 +525,35 @@ const missingFor = (asked: string, answers: readonly Answer[]) =>
   });
 
 /**
- * Tour 51 : ordre imposé par une règle, ou `null`. Une blessure donne la déclaration (48 heures) et le registre ; un geste
+ * Tour 51 : guides mis en tête par une règle, ou `null`. Une blessure donne la déclaration (48 heures) et le registre ; un geste
  * sans retour passe derrière les autres quand la question ne nomme pas ce qu'il efface.
  */
-function byRules(asked: string, found: readonly HelpGuide[], guides: readonly HelpGuide[]): HelpGuide[] | null {
+function byRules(asked: string, guides: readonly HelpGuide[]): HelpGuide[] | null {
   const first = (slugs: readonly string[]) => {
     const top = slugs.map((x) => guides.find((g) => g.slug === x)).filter((g) => g !== undefined);
-    return top.length ? [...top, ...found.filter((g) => !top.includes(g))] : null;
+    return top.length ? top : null;
   };
   const hurt = someoneHurt(asked);
   if (hurt) return first(hurt === "petit" ? [...HURT_GUIDES].reverse() : HURT_GUIDES);
   if (erasesAccount(asked)) return first(["fermer-son-compte"]);
+  if (lostText(asked)) return first(["retrouver-un-texte-non-enregistre"]);
   return null;
 }
+
+/** « C'est quoi l'EBE ? », « que veut dire franco » : la personne demande un sens. */
+const DEFINES =
+  / (?:c est quoi|c quoi|qu est ce|veut dire|veulent dire|signifi\w*|definition|expliqu\w*|comprend\w*|difference entre|sens de) /;
+/**
+ * Le mot est-il écrit dans la question ? Son nom, un sigle ou une expression, pas un mot de tous les jours : « le chèque du
+ * fournisseur est parti » expliquait les heures complémentaires, et une brûlure la masse salariale (CA17-01, tour 55).
+ */
+const names = (asked: string, t: GlossaryTerm): boolean =>
+  [...t.term.split(/[(),/:]| et | ou /), ...t.words.filter((w) => w.trim().includes(" ") || /^[A-Z]{2,}/.test(w))]
+    .map((w) => answerKey(w.trim()))
+    .some((w) => w.length > 1 && asked.includes(` ${w} `));
+
+/** Part des points du premier guide sous laquelle un autre n'est plus une réponse, seulement un voisin. */
+const SURE = 0.5;
 
 /** Recherche dans l'aide : accents, pluriels, fautes de frappe, mots de tous les jours et phrases entières acceptés. */
 export function searchHelp(
@@ -620,6 +638,7 @@ export function searchHelp(
   };
   const terms = useful.length
     ? rank(GLOSSARY, (t) => indexed(t.term, t.words))
+        .filter((r) => names(asked, r.x) || (DEFINES.test(asked) ? r.share >= 0.5 : all.length < 3 && r.share >= 0.99))
         .slice(0, 4)
         .map((r) => r.x)
     : [];
@@ -643,7 +662,7 @@ export function searchHelp(
     0.1 * (place.get(byWords[0]?.x as HelpGuide) ?? 0);
   const exact = knownExactly(all.join(" ")) || knownExactly(useful.join(" "));
   if (!exact && (!heard || off < OFF_MAYBE)) return { ...NOTHING, offTopic: true };
-  const found = guides
+  const ranked = guides
     .map((g, i) => ({
       g,
       points: (sense?.[i] ?? 0) + (place.get(g) ?? 0) + 0.1 * (voices[i]! - loudest),
@@ -652,10 +671,20 @@ export function searchHelp(
     .filter((r) => r.keep)
     .sort((p, q) => q.points - p.points)
     // Des réponses bien moins bonnes que la première embrouillent plus qu'elles n'aident.
-    .filter((r, i, l) => i < 3 || r.points >= l[0]!.points * 0.55)
-    .map((r) => r.g);
-  const ruled = byRules(asked, found, guides);
-  if (ruled) return { guides: ruled.slice(0, limit), terms, missing: null, unknown: [] };
+    .filter((r, i, l) => i < 3 || r.points >= l[0]!.points * 0.55);
+  // Deux voisins restent proposés, mais à part : « souris en réserve » ne doit pas dire « Faire l'inventaire » sur le même ton.
+  const far = new Set(ranked.filter((r) => r.points < ranked[0]!.points * SURE).map((r) => r.g));
+  const found = ranked.map((r) => r.g);
+  const sure = (list: readonly HelpGuide[]) => {
+    const n = list.findIndex((g) => far.has(g));
+    return n < 1 ? list.length : n;
+  };
+  const ruled = byRules(asked, guides);
+  if (ruled) {
+    for (const g of ruled) far.delete(g);
+    const list = [...ruled, ...found.filter((g) => !ruled.includes(g))].slice(0, limit);
+    return { guides: list, sure: sure(list), terms, missing: null, unknown: [] };
+  }
   // « réserver un hôtel » : les guides trouvés répondent à « réserver » seulement. La page le dit, au lieu de faire croire.
   const covers = (d: Indexed) =>
     d.phrases.some((p) => asked.includes(` ${p} `)) || d.groups.some((g) => g.every((w) => useful.includes(w)));
@@ -680,8 +709,10 @@ export function searchHelp(
     return off < (lost.length ? OFF_MAYBE_UNKNOWN : OFF_MAYBE)
       ? { ...NOTHING, offTopic: true }
       : { ...NOTHING, offTopic: true, maybe: found.slice(0, 3) };
+  const list = saferFirst(asked, found).slice(0, limit);
   return {
-    guides: saferFirst(asked, found).slice(0, limit),
+    guides: list,
+    sure: sure(list),
     terms,
     missing: null,
     unknown: lost.map((x) => typed.find((w) => searchKey(w) === x) ?? x).slice(0, 2),
@@ -717,18 +748,25 @@ export function searchTerms(raw: string): GlossaryTerm[] {
 }
 
 /** « Effacer définitivement » : tant que l'on ne dit pas quoi, un guide sans retour ne vient pas en premier. */
+const FIRST_ONLY_IF: Readonly<Record<string, RegExp | undefined>> = { ...NO_RETURN, ...ALTAIR_BILLING };
 function saferFirst(asked: string, found: readonly HelpGuide[]): readonly HelpGuide[] {
-  const vague = (g: HelpGuide) => !!NO_RETURN[g.slug] && !NO_RETURN[g.slug]!.test(asked);
+  const vague = (g: HelpGuide) => FIRST_ONLY_IF[g.slug]?.test(asked) === false;
   if (!found[0] || !vague(found[0])) return found;
   return [...found.filter((g) => !vague(g)), ...found.filter(vague)];
 }
 
 /** Résultat dit en une phrase, sous la recherche : le lecteur d'écran l'annonce, la page se lit d'un coup d'œil. */
+const guidesFound = (all: number, sure: number): string => {
+  const first = sure > 1 ? `${sure} guides trouvés, le plus proche en premier.` : "1 guide trouvé.";
+  const rest = all - sure;
+  return rest ? `${first} ${rest > 1 ? `${rest} autres sont proposés` : "1 autre est proposé"} plus bas.` : first;
+};
+
 export const foundText = (hits: HelpHits): string =>
   hits.missing
     ? "Une réponse trouvée."
     : hits.guides.length
-      ? `${hits.guides.length} guide${hits.guides.length > 1 ? "s trouvés, le plus proche en premier." : " trouvé."}`
+      ? guidesFound(hits.guides.length, hits.sure ?? hits.guides.length)
       : hits.terms.length
         ? "Aucun guide, mais ce mot est expliqué."
         : hits.maybe?.length
@@ -737,7 +775,8 @@ export const foundText = (hits: HelpHits): string =>
 
 /** Groupe « Aide » de la recherche générale (Ctrl K et /recherche) : quelques guides, après les pages et les fiches. */
 export function helpGroup(q: string, guides: readonly HelpGuide[], limit = 3): SearchGroup | null {
-  const items = searchHelp(q, guides, limit).guides.map((g) => ({
+  const hits = searchHelp(q, guides, limit);
+  const items = hits.guides.slice(0, hits.sure).map((g) => ({
     id: `aide:${g.slug}`,
     title: g.title,
     detail: "Étape par étape",

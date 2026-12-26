@@ -15,18 +15,16 @@ import {
   productTempKindLabel,
   traceUsageLabel,
 } from "@/lib/haccp/rules";
-import {
-  decisionLabel,
-  listEquipment,
-  listReadings,
-  listReceptionControls,
-  readingCounts,
-  receptionLinesFor,
-} from "@/lib/services/haccp/haccp";
+import { decisionLabel } from "@/lib/services/haccp/haccp-livraisons";
+import { listEquipment } from "@/lib/services/haccp/haccp-materiel";
+import { listReadings, readingCounts } from "@/lib/services/haccp/haccp-temperatures";
+import { listReceptionControls, receptionLinesFor } from "@/lib/services/haccp/haccp-livraisons-lecture";
 import { pageDemandee } from "@/lib/format/pagination";
 import { trouve } from "@/lib/format/sans-accent";
 import { listImportedRecords } from "@/lib/services/haccp/haccp-import";
-import { listChecklistRuns, listCleaningRecords, listOilChecks } from "@/lib/services/haccp/haccp-routines";
+import { listChecklistRuns } from "@/lib/services/haccp/haccp-listes-controle";
+import { listCleaningRecords } from "@/lib/services/haccp/haccp-nettoyage-releves";
+import { listOilChecks } from "@/lib/services/haccp/haccp-huiles";
 import { listProductTemperatures, listTraces } from "@/lib/services/haccp/haccp-trace";
 import { listCoolings } from "@/lib/services/haccp/haccp-cooling";
 import { coolingCurveText, coolingSummaryText } from "@/lib/haccp/cooling-text";

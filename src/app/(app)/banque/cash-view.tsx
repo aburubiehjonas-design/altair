@@ -7,7 +7,9 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { Money, allMissing, formatEUR } from "@/lib/finance";
 import { bankCategoryLabel } from "@/lib/bank/rules";
 import { VAT_REGIMES } from "@/lib/bank/cash-rules";
-import { CASH_HORIZONS, cashAlertsOf, cashPosition, type DueItem } from "@/lib/services/finance/cash-position";
+import { CASH_HORIZONS, cashPosition } from "@/lib/services/finance/cash-position";
+import { cashAlertsOf } from "@/lib/services/finance/cash-position-alertes";
+import type { DueItem } from "@/lib/services/finance/cash-position-commun";
 import { FigureCard } from "@/components/finance/figure";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, Input, Label, PageHeader, tableClass } from "@/components/ui/primitives";
@@ -158,7 +160,7 @@ export async function CashView({
       )}
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <Card className="min-w-0">
+        <Card id="echeancier" className="min-w-0 scroll-mt-20">
           <h2 className="mb-2 text-lead font-semibold text-fg">
             Échéancier <span className="text-sm font-normal text-muted">({p.due.length})</span>
           </h2>

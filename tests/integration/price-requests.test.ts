@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
@@ -16,7 +16,7 @@ import {
   sendOrderGroup,
 } from "@/lib/services/purchasing/order-groups";
 import { cancelInvoice, createInvoice } from "@/lib/services/purchasing/purchases";
-import { saveStockSettings } from "@/lib/services/purchasing/products";
+import { saveStockSettings } from "@/lib/services/purchasing/stocks-niveaux";
 import { D } from "@/lib/finance";
 import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
 import {

@@ -16,7 +16,7 @@ import { SiretAutofill } from "@/components/structure/siret-autofill";
 import { AddressField } from "@/app/(app)/equipe/address-field";
 import { lookupStructureAddressAction } from "./siret-actions";
 import { ESTABLISHMENT_KINDS, ESTABLISHMENT_KIND_LABEL } from "@/lib/compliance/rules";
-import { IDCC_DISCLAIMER, IDCC_OPTIONS } from "@/lib/structure/identifiers";
+import { AVIS_HORS_HCR, IDCC_DISCLAIMER, IDCC_OPTIONS, horsHcr } from "@/lib/structure/identifiers";
 import { apeExample, commonApe } from "@/lib/structure/naf";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
@@ -293,12 +293,25 @@ export function CompanyFiscalForm({
   );
 }
 
-export function EstablishmentForm({ companies }: { companies: { id: string; legalName: string }[] }) {
+export function EstablishmentForm({
+  companies,
+  billed = false,
+}: {
+  companies: { id: string; legalName: string }[];
+  /** Compte abonné : le restaurant ajouté aura besoin de son abonnement, on le dit avant. */
+  billed?: boolean;
+}) {
   const [s, a, p] = useActionState(sansCoupure(createEstablishmentAction, { uneFois: true }), init);
   const aSubmit = useKeptSubmit(s, a);
   if (!companies.length) return <p className="text-sm text-muted">Créez d&apos;abord une société.</p>;
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-4">
+      {billed && (
+        <p className="text-meta text-muted" data-etablissement-facture>
+          Ce restaurant aura besoin de son propre abonnement : vous aurez au moins 14 jours pour le signer dans
+          Abonnement.
+        </p>
+      )}
       <div>
         <Label htmlFor="e-co" required>
           Société exploitante
@@ -530,6 +543,11 @@ export function IdentityFields({ prefix, values = {} }: { prefix: string; values
           </div>
         )}
       </div>
+      {horsHcr(choice === "autre" ? other : choice) && (
+        <p role="status" className="text-xs font-medium text-wait-deep" data-hors-hcr>
+          {AVIS_HORS_HCR}
+        </p>
+      )}
       <p className="text-xs text-muted">{IDCC_DISCLAIMER}</p>
     </fieldset>
   );

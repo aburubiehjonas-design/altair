@@ -2,7 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { cancelInvoice, createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { cancelInvoice, createInvoice } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import {
   createInventory,
   listItems,
@@ -12,20 +13,17 @@ import {
 } from "@/lib/services/purchasing/stock";
 import { getRecipe, saveRecipe } from "@/lib/services/purchasing/recipes";
 import { createOrder, saveOrderDraft } from "@/lib/services/purchasing/orders";
+import { cancelLoss, listLosses, recordLoss } from "@/lib/services/purchasing/stocks-pertes";
 import {
-  cancelLoss,
   createProduct,
   getProduct,
-  listLosses,
-  productMovements,
   productVocabulary,
-  recordLoss,
-  saveStockSettings,
   setProductArchived,
   setProductFamily,
-  stockLevels,
   updateProduct,
 } from "@/lib/services/purchasing/products";
+import { productMovements } from "@/lib/services/purchasing/stocks-mouvements";
+import { saveStockSettings, stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

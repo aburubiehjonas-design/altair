@@ -5,7 +5,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { runCorrectiveReminders } from "@/lib/services/haccp/haccp-corrective";
 import { runPestReminders, saveContract } from "@/lib/services/haccp/pest-control";
 import { runDeliveryAlerts } from "@/lib/services/purchasing/delivery-alerts";
-import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Audit 360° C12-026 et C12-027 : une panne chez un restaurant n'arrête pas la tâche pour les suivants, et une alerte dont

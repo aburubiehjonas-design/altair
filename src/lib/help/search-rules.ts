@@ -50,11 +50,15 @@ const ache = / a (?:tre )?mal (?:au|a la|a l|aux|a son|a sa) /;
 const trip = / accident .*(?:allant|venant|rentrant|trajet|boulot|travail|chemin) /;
 /** « Les pompiers l'ont emmené », pas « les pompiers passent jeudi ». */
 const taken = / (?:pompier|samu|ambulance) .*(?:emmene|cherche|embarque|transporte|pour (?:un|une|mon|ma|le|la)) ?/;
+/** « Accident d'un employé », « mon commis a eu un accident » ; « le registre des accidents » ne nomme personne. */
+const accident = new RegExp(
+  ` accident (?:grave )?(?:(?:d|de|du|chez|pour) )?(?:(?:un|une|mon|ma|le|la|notre) )?${SOMEONE.replace(/il\|elle\|je\|/, "")} | (?:a|ai) (?:eu|fait) un (?:grave )?accident | accident (?:en|dans? la|dans? le) (?:cuisine|salle|cave|bar|escalier) `,
+);
 const fall = new RegExp(` ${FALL} `);
 const someone = new RegExp(` ${SOMEONE} `);
 /** Un client blessé n'est pas un accident du travail, et ces mots-là parlent d'autre chose. */
 const notWork = new RegExp(
-  ` ${oneOf("client, cliente, clients, risques, duerp, prévention, extincteur, extincteurs, numéro, numéros, téléphone, prix, vente, ventes, chiffre, alarme, revenu, revenue, reprend, reprise, corriger, combien, annuler, liste, visite, affiche, affichage, contrôle, commission, internet, courant, électricité, caisse s'est, veau, bœuf, porc, agneau, cochon, vendu, vendue, marge, menu, recette, CA")} `,
+  ` ${oneOf("accès, client, cliente, clients, risques, duerp, prévention, extincteur, extincteurs, numéro, numéros, téléphone, prix, vente, ventes, chiffre, alarme, revenu, revenue, reprend, reprise, corriger, combien, annuler, liste, visite, affiche, affichage, contrôle, commission, internet, courant, électricité, caisse s'est, veau, bœuf, porc, agneau, cochon, vendu, vendue, marge, menu, recette, CA")} `,
 );
 /** « Le frigo, il s'est coupé » : c'est l'appareil. */
 const thing = new RegExp(
@@ -78,6 +82,7 @@ export function someoneHurt(asked: string): "petit" | "oui" | null {
       !/ (?:en panne|malade|enceinte|shift|planning|horaire|photo|fichier) /.test(asked)) ||
     hurtMe.test(asked) ||
     trip.test(asked) ||
+    accident.test(asked) ||
     (ache.test(asked) && someone.test(asked) && body.test(asked)) ||
     ((hurtBy.test(asked) || wound.test(asked) || itself.test(asked)) && body.test(asked.replace(" a la main ", " ")));
   return hurt ? (SMALL.test(asked) ? "petit" : "oui") : null;
@@ -86,9 +91,9 @@ export function someoneHurt(asked: string): "petit" | "oui" | null {
 /** La déclaration a 48 heures : pour une blessure, elle sort toujours, avec le registre des petites blessures à côté. */
 export const HURT_GUIDES = ["declarer-un-accident-du-travail", "tenir-le-registre-de-securite"] as const;
 
-const ERASE = / (?:supprim|effac|resili|clotur|detrui)\w* /;
+const ERASE = / (?:supprim|effac|resili|clotur|detrui|ferm)\w* /;
 const MY_ACCOUNT =
-  / (?:mon|notre|le|ce|tout mon) compte(?: altair| client altair)?(?: (?:definitivement|pour toujour|maintenant|entierement|completement))* $/;
+  / (?:mon|notre|le|ce|tout mon) (?:compte|profil)(?: altair| client altair| (?:du|de mon|de notre|de ce|d un) (?:restaurant|resto|etablissement|entreprise|societe))?(?: (?:definitivement|pour toujour|maintenant|entierement|completement))* $/;
 
 /** « Supprimer définitivement mon compte » : le compte ALTAIR, pas un restaurant ni le compte d'un réseau. */
 export const erasesAccount = (asked: string): boolean => ERASE.test(asked) && MY_ACCOUNT.test(asked);
@@ -100,9 +105,38 @@ export const NO_RETURN: Readonly<Record<string, RegExp>> = {
   "effacer-les-donnees-dun-client": / (?:client|cliente|convive|habitue|rgpd|coordonnee|fiche|personnelle) /,
 };
 
+const ABOUT_ALTAIR =
+  / (?:altair|logiciel|application|appli|site|abonn\w*|desabonn\w*|mandat|sepa|acce|bloque\w*|gratuit\w*|essai|iban|rib|(?:ma|notre) carte bancaire|moyen de paiement|autorisation|prelevement (?:refuse|signe)\w*|impaye) /;
+/** Payer ALTAIR n'est pas payer l'URSSAF, ni encaisser un client : ces guides demandent un mot sur le logiciel. */
+export const ALTAIR_BILLING: Readonly<Record<string, RegExp>> = {
+  "gerer-son-abonnement": ABOUT_ALTAIR,
+  "regler-une-facture-altair": ABOUT_ALTAIR,
+};
+
 const HOME_THING =
   / (?:machine a laver|lave linge|seche linge|aspirateur|tele|television|canape|lit|frigo|frigidaire|four|lave vaisselle|congelateur|chaudiere|cuisine|salon|jardin|baignoire|douche|evier|chauffage|climatisation|robinet) (?:\w+ ){0,3}(?:(?:de|a) la maison|chez (?:moi|nou)|(?:de|dan) (?:mon|notre) (?:appartement|appart|salon|logement)) /;
 
 /** « La machine à laver de la maison » : un appareil personnel, sans guide ici. */
 export const atHome = (asked: string): boolean =>
   HOME_THING.test(asked) && !/ (?:alerte|temperature|surveill\w*|voir|suivre) /.test(asked);
+
+const LINK_WORDS = "(?:(?:mon|ma|me|le|la|ce|cette|un|une|l) )?";
+const LEFT = "(?:quitt|ferm|sorti|parti|chang|cliqu|eteint|plant|coup|recharg|retour)\\w*";
+const SAVE = "(?:enregistr|sauvegard|sauv)\\w*";
+const WRITTEN = "(?:texte|saisie|formulaire|brouillon|modification|changement|page|ecran|appli|application)";
+/** « J'ai fermé la page sans sauver mon texte », « j'ai oublié de sauvegarder ». */
+const leftUnsaved = new RegExp(
+  ` ${LEFT} (?:\\w+ )*(?:san|avant|pa|oublie) (?:\\w+ ){0,3}${SAVE} (?:$|${LINK_WORDS}${WRITTEN} )| pa ${SAVE} (?:\\w+ ){0,3}${LEFT} `,
+);
+const forgotSave = new RegExp(` oublie (?:de|d) ${SAVE} (?:$|${LINK_WORDS}(?:${WRITTEN}|recette|fiche|commande) )`);
+/** « Tout ce que j'avais écrit a disparu ». */
+const lostWords =
+  / (?:perdu|disparu|parti|efface|envole|retrouver?|recuperer?|reprendre) (?:\w+ )*ce que j \w+ (?:\w+ ){0,3}(?:ecri\w*|tap\w*|rempli\w*|saisi\w*|commenc\w*) | ce que j \w+ (?:\w+ )?(?:ecri\w*|tap\w*|rempli\w*|saisi\w*|commenc\w*) (?:\w+ )*(?:perdu|disparu|parti|efface|envole|plus la) /;
+const textGone = / (?:texte|saisie|formulaire|brouillon) (?:\w+ ){0,4}(?:disparu|perdue?|efface|vide|envole|plus la) /;
+/** Une saisie sans réseau, un fichier ou le texte d'un PDF ont leur propre guide. */
+const otherLoss =
+  / (?:reseau|internet|wifi|connexion|livraison|reception|pdf|document|contrat|salaire|donnee|compte|vente|menu|erreur) /;
+
+/** Page quittée ou fermée avant l'enregistrement : la personne cherche ce qu'elle avait écrit. */
+export const lostText = (asked: string): boolean =>
+  !otherLoss.test(asked) && [leftUnsaved, forgotSave, lostWords, textGone].some((r) => r.test(asked));

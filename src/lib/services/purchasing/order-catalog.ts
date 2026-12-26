@@ -9,7 +9,7 @@
 import { packKey } from "@/lib/purchasing/cart-packs";
 import { orderAmountHt } from "@/lib/purchasing/order-amount";
 import { francoOf, type Franco } from "@/lib/purchasing/franco";
-import { orderMailboxes } from "@/lib/services/purchasing/purchases";
+import { orderMailboxes } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { itemDisplayPhotos } from "@/lib/services/purchasing/product-photo-library";
 import { createHash } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
@@ -28,7 +28,7 @@ const frDay = (iso: string) =>
 import { rankOffers } from "@/lib/purchasing/best-supplier";
 import { productImage } from "@/lib/purchasing/product-images";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { stockLevels } from "@/lib/services/purchasing/products";
+import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { offerPricesForSuppliers } from "@/lib/services/purchasing/supplier-offers";
 import { orderPlan } from "@/lib/services/purchasing/order-planning";
 import { orderPack, type OrderPack } from "@/lib/purchasing/pack-count";
@@ -44,6 +44,7 @@ import {
 } from "@/lib/services/purchasing/orders";
 import { emailOrderToSupplier, type OrderEmailResult } from "@/lib/services/purchasing/orders-envoi";
 import { COST_CENTERS } from "@/lib/purchasing/cost-centers";
+import { removeOrderedLines } from "@/lib/services/purchasing/purchase-cart";
 import { writeAudit } from "@/lib/services/core/audit";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { orderMailStates } from "@/lib/services/purchasing/order-mail";
@@ -673,6 +674,7 @@ export async function submitCart(
         }
         out.push({ id: o.id, supplierId: sid, expectedDate });
       }
+      await removeOrderedLines(tx, ctx, data.establishmentId, data.lines);
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,

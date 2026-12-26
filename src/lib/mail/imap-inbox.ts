@@ -8,6 +8,7 @@
  */
 import { ImapFlow } from "imapflow";
 import { simpleParser } from "mailparser";
+import { dansLaDuree } from "@/lib/mail/duree-totale";
 import type { InboxFetcher, InboxMessage } from "@/lib/services/purchasing/price-list-inbox";
 import {
   INBOX_MAX_ATTACHMENT_BYTES,
@@ -43,6 +44,32 @@ const gmail = (box: { user: string; pass: string }) =>
     socketTimeout: 60_000,
   });
 
+/** Durée d'un passage au plus : moins que la limite d'une étape du planificateur. */
+const PASS_MS = 8 * 60_000;
+
+/** Ouvre la boîte en lecture seule le temps de `lire`, puis la referme ; au bout de `ms`, la connexion est coupée. */
+export function boiteOuverte<T>(client: ImapFlow, lire: () => Promise<T>, ms = PASS_MS): Promise<T> {
+  // Coupure en pleine lecture : l'appel en cours la rend déjà ; sans écouteur, elle ressort en erreur du serveur entier.
+  client.on("error", () => {});
+  return dansLaDuree(
+    ms,
+    async () => {
+      await client.connect();
+      try {
+        const lock = await client.getMailboxLock("INBOX", { readOnly: true });
+        try {
+          return await lire();
+        } finally {
+          lock.release();
+        }
+      } finally {
+        await client.logout().catch(() => client.close());
+      }
+    },
+    () => client.close(),
+  );
+}
+
 /** Avis lus au plus par passage, et début lu de chacun : les en-têtes recopiés viennent avant le corps et ses pièces. */
 const MAX_BOUNCES = 100;
 const BOUNCE_BYTES = 100_000;
@@ -56,128 +83,112 @@ export const rereadBounces = () => readBounces.clear();
 export async function fetchBounceSources(box: { user: string; pass: string }, since: Date) {
   const client = gmail(box);
   const out: string[] = [];
-  await client.connect();
-  try {
-    const lock = await client.getMailboxLock("INBOX", { readOnly: true });
-    try {
-      const uids = (await client.search({ since, from: "mailer-daemon" }, { uid: true })) || [];
-      const fresh = uids.filter((u) => !readBounces.has(`${box.user} ${u}`)).slice(0, MAX_BOUNCES);
-      for (const uid of fresh) {
-        const m = await client.fetchOne(String(uid), { source: { start: 0, maxLength: BOUNCE_BYTES } }, { uid: true });
-        if (!m || !m.source) continue;
-        out.push(m.source.toString("latin1"));
-        if (readBounces.size > 5000) readBounces.clear();
-        readBounces.add(`${box.user} ${uid}`);
-      }
-    } finally {
-      lock.release();
+  await boiteOuverte(client, async () => {
+    const uids = (await client.search({ since, from: "mailer-daemon" }, { uid: true })) || [];
+    const fresh = uids.filter((u) => !readBounces.has(`${box.user} ${u}`)).slice(0, MAX_BOUNCES);
+    for (const uid of fresh) {
+      const m = await client.fetchOne(String(uid), { source: { start: 0, maxLength: BOUNCE_BYTES } }, { uid: true });
+      if (!m || !m.source) continue;
+      out.push(m.source.toString("latin1"));
+      if (readBounces.size > 5000) readBounces.clear();
+      readBounces.add(`${box.user} ${uid}`);
     }
-  } finally {
-    await client.logout().catch(() => client.close());
-  }
+  });
   return out;
 }
 
 export const fetchInboxMessages: InboxFetcher = async (box, since, aLire) => {
   const client = gmail(box);
   const out: InboxMessage[] = [];
-  await client.connect();
-  try {
-    const lock = await client.getMailboxLock("INBOX", { readOnly: true });
-    try {
-      const uids = (await client.search({ since }, { uid: true })) || [];
-      // En-têtes d'abord : on ne télécharge que les e-mails adressés à un alias de mercuriales.
-      const seen: {
-        uid: number;
-        size: number;
-        messageId: string;
-        rcpt: string[];
-        tokens: string[];
-        /** E-mail trop lourd pour être téléchargé : signalé au restaurant d'après ses seuls en-têtes (C03-199). */
-        tropLourd: { from: string | null; subject: string | null; date: Date } | null;
-      }[] = [];
-      for await (const m of client.fetch(
-        uids.slice(-MAX_HEADERS),
-        { uid: true, envelope: true, size: true, headers: ["delivered-to", "x-original-to"] },
-        { uid: true },
-      )) {
-        const env = m.envelope;
-        const rcpt = [
-          ...(env?.to ?? []).map((a) => a.address ?? ""),
-          ...(env?.cc ?? []).map((a) => a.address ?? ""),
-          m.headers?.toString() ?? "",
-        ];
-        const tokens = tokensFromRecipients(rcpt),
-          size = m.size ?? 0;
-        if (tokens.length)
-          seen.push({
-            uid: m.uid,
-            size: size <= MAX_SOURCE_BYTES ? size : 0,
-            messageId: env?.messageId ?? `uid-${m.uid}`,
-            rcpt,
-            tokens,
-            tropLourd:
-              size <= MAX_SOURCE_BYTES
-                ? null
-                : {
-                    from: env?.from?.[0]?.address ?? null,
-                    subject: env?.subject ?? null,
-                    date: env?.date instanceof Date ? env.date : new Date(),
-                  },
-          });
-      }
-      const keep = await aLire(seen);
-      let bytes = 0;
-      // Les plus anciens d'abord : ce qui ne tient pas dans ce passage est pris au suivant, jamais oublié.
-      for (const { uid, size, messageId, rcpt, tropLourd } of seen.filter((_, i) => keep[i]).slice(0, MAX_MESSAGES)) {
-        if (tropLourd) {
-          out.push({ messageId, ...tropLourd, recipients: rcpt, attachments: [], tooHeavy: { fileName: null } });
-          continue;
-        }
-        if (bytes && bytes + size > MAX_PASS_BYTES) break;
-        bytes += size;
-        const msg = await client.fetchOne(String(uid), { source: true }, { uid: true });
-        if (!msg || !msg.source) continue;
-        // Le corps HTML n'est jamais lu (seules les pièces jointes servent) : mailparser ne le convertit pas.
-        // E-mail fabriqué que la lecture refuse : noté sans pièce jointe, il n'arrête pas les mercuriales des autres.
-        const p = await simpleParser(msg.source, SAFE_PARSE).catch(() => null);
-        if (!p) {
-          out.push({ messageId, from: null, subject: null, date: new Date(), recipients: rcpt, attachments: [] });
-          continue;
-        }
-        // Un seul expéditeur, avec une vraie adresse : un « De » sans adresse ou à plusieurs ne désigne personne.
-        const from = p.from?.value.length === 1 && p.from.value[0]!.address ? p.from.text : null;
-        const lourde = p.attachments
-          .map((a) => ({ fileName: a.filename ?? "piece-jointe", mime: a.contentType, size: a.size }))
-          .find(tooHeavyPriceList);
-        out.push({
-          ...(lourde ? { tooHeavy: { fileName: lourde.fileName } } : {}),
-          // Identifiant et destinataires du tri : relus autrement, un e-mail fabriqué serait téléchargé à chaque passage.
-          messageId,
-          from,
-          // Premier en-tête Authentication-Results (écrit par Gmail à la réception) : seul lui prouve l'expéditeur.
-          senderVerified: senderAuthenticated(
-            p.headerLines.find((h) => h.key === "authentication-results")?.line.replace(/^[^:]*:/, "") ?? null,
-            from,
-          ),
-          subject: p.subject ?? null,
-          date: p.date ?? new Date(),
-          recipients: rcpt,
-          attachments: p.attachments
-            .filter((a) => a.size <= INBOX_MAX_ATTACHMENT_BYTES)
-            .map((a) => ({
-              fileName: a.filename ?? "piece-jointe",
-              mime: a.contentType,
-              size: a.size,
-              content: new Uint8Array(a.content),
-            })),
+  await boiteOuverte(client, async () => {
+    const uids = (await client.search({ since }, { uid: true })) || [];
+    // En-têtes d'abord : on ne télécharge que les e-mails adressés à un alias de mercuriales.
+    const seen: {
+      uid: number;
+      size: number;
+      messageId: string;
+      rcpt: string[];
+      tokens: string[];
+      /** E-mail trop lourd pour être téléchargé : signalé au restaurant d'après ses seuls en-têtes (C03-199). */
+      tropLourd: { from: string | null; subject: string | null; date: Date } | null;
+    }[] = [];
+    for await (const m of client.fetch(
+      uids.slice(-MAX_HEADERS),
+      { uid: true, envelope: true, size: true, headers: ["delivered-to", "x-original-to"] },
+      { uid: true },
+    )) {
+      const env = m.envelope;
+      const rcpt = [
+        ...(env?.to ?? []).map((a) => a.address ?? ""),
+        ...(env?.cc ?? []).map((a) => a.address ?? ""),
+        m.headers?.toString() ?? "",
+      ];
+      const tokens = tokensFromRecipients(rcpt),
+        size = m.size ?? 0;
+      if (tokens.length)
+        seen.push({
+          uid: m.uid,
+          size: size <= MAX_SOURCE_BYTES ? size : 0,
+          messageId: env?.messageId ?? `uid-${m.uid}`,
+          rcpt,
+          tokens,
+          tropLourd:
+            size <= MAX_SOURCE_BYTES
+              ? null
+              : {
+                  from: env?.from?.[0]?.address ?? null,
+                  subject: env?.subject ?? null,
+                  date: env?.date instanceof Date ? env.date : new Date(),
+                },
         });
-      }
-    } finally {
-      lock.release();
     }
-  } finally {
-    await client.logout().catch(() => client.close());
-  }
+    const keep = await aLire(seen);
+    let bytes = 0;
+    // Les plus anciens d'abord : ce qui ne tient pas dans ce passage est pris au suivant, jamais oublié.
+    for (const { uid, size, messageId, rcpt, tropLourd } of seen.filter((_, i) => keep[i]).slice(0, MAX_MESSAGES)) {
+      if (tropLourd) {
+        out.push({ messageId, ...tropLourd, recipients: rcpt, attachments: [], tooHeavy: { fileName: null } });
+        continue;
+      }
+      if (bytes && bytes + size > MAX_PASS_BYTES) break;
+      bytes += size;
+      const msg = await client.fetchOne(String(uid), { source: true }, { uid: true });
+      if (!msg || !msg.source) continue;
+      // Le corps HTML n'est jamais lu (seules les pièces jointes servent) : mailparser ne le convertit pas.
+      // E-mail fabriqué que la lecture refuse : noté sans pièce jointe, il n'arrête pas les mercuriales des autres.
+      const p = await simpleParser(msg.source, SAFE_PARSE).catch(() => null);
+      if (!p) {
+        out.push({ messageId, from: null, subject: null, date: new Date(), recipients: rcpt, attachments: [] });
+        continue;
+      }
+      // Un seul expéditeur, avec une vraie adresse : un « De » sans adresse ou à plusieurs ne désigne personne.
+      const from = p.from?.value.length === 1 && p.from.value[0]!.address ? p.from.text : null;
+      const lourde = p.attachments
+        .map((a) => ({ fileName: a.filename ?? "piece-jointe", mime: a.contentType, size: a.size }))
+        .find(tooHeavyPriceList);
+      out.push({
+        ...(lourde ? { tooHeavy: { fileName: lourde.fileName } } : {}),
+        // Identifiant et destinataires du tri : relus autrement, un e-mail fabriqué serait téléchargé à chaque passage.
+        messageId,
+        from,
+        // Premier en-tête Authentication-Results (écrit par Gmail à la réception) : seul lui prouve l'expéditeur.
+        senderVerified: senderAuthenticated(
+          p.headerLines.find((h) => h.key === "authentication-results")?.line.replace(/^[^:]*:/, "") ?? null,
+          from,
+        ),
+        subject: p.subject ?? null,
+        date: p.date ?? new Date(),
+        recipients: rcpt,
+        attachments: p.attachments
+          .filter((a) => a.size <= INBOX_MAX_ATTACHMENT_BYTES)
+          .map((a) => ({
+            fileName: a.filename ?? "piece-jointe",
+            mime: a.contentType,
+            size: a.size,
+            content: new Uint8Array(a.content),
+          })),
+      });
+    }
+  });
   return out;
 };

@@ -6,7 +6,8 @@ import { maintenanceTodos } from "@/lib/services/administratif/administratif-ent
 import { gapEquipment } from "@/lib/services/compliance/maintenance-gaps";
 import { reportIssue, saveEquipmentDetails, setIssueStatus } from "@/lib/services/compliance/maintenance";
 import { listCorrectiveActions, reportCorrectiveAction } from "@/lib/services/haccp/haccp-corrective";
-import { recordTemperatures, saveEquipment, setEquipmentArchived } from "@/lib/services/haccp/haccp";
+import { recordTemperatures } from "@/lib/services/haccp/haccp-temperatures";
+import { saveEquipment, setEquipmentArchived } from "@/lib/services/haccp/haccp-materiel";
 import { addDays } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";

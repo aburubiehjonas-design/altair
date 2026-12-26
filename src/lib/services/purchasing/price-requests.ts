@@ -41,8 +41,9 @@ import {
   syncCatalogFromOfferUnchecked,
 } from "@/lib/services/purchasing/supplier-offers";
 import { amountInCurrentPack, orderPack } from "@/lib/purchasing/pack-count";
-import { stockLevels } from "@/lib/services/purchasing/products";
-import { PURCHASE_UNITS, orderMailboxes } from "@/lib/services/purchasing/purchases";
+import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
+import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases-commun";
+import { orderMailboxes } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";

@@ -11,7 +11,10 @@ import { pool, db, schema } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { seal } from "@/lib/auth/secret-box";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import * as bank from "@/lib/services/finance/bank";
+import * as banqueComptes from "@/lib/services/finance/bank";
+import * as banqueMouvements from "@/lib/services/finance/bank-mouvements";
+import * as banqueReleves from "@/lib/services/finance/bank-releves";
+import * as banqueTresorerie from "@/lib/services/finance/bank-tresorerie";
 import { operationDetail } from "@/lib/services/finance/bank-operations";
 import { applyBudgetFromHistory, saveBudget } from "@/lib/services/finance/budget";
 import { saveCashSettings } from "@/lib/services/finance/cash-position";
@@ -20,10 +23,15 @@ import * as expenses from "@/lib/services/finance/expenses";
 import { createForecastEvent, deleteForecastEvent } from "@/lib/services/finance/forecast-calendar";
 import { invoiceFile } from "@/lib/services/finance/invoice-detail";
 import { setPayDecision } from "@/lib/services/finance/payables";
-import { disconnectPennylane, savePennylaneToken, syncPennylane } from "@/lib/services/finance/pennylane";
+import { disconnectPennylane, savePennylaneToken } from "@/lib/services/finance/pennylane-connexion";
+import { syncPennylane } from "@/lib/services/finance/pennylane";
 import { setPennylaneCategoryTarget } from "@/lib/services/finance/pennylane-categories";
 import { decidePennylaneMatch, undoPennylaneMatch } from "@/lib/services/finance/pennylane-matches";
-import * as write from "@/lib/services/finance/pennylane-write";
+import * as ecrituresFactures from "@/lib/services/finance/pennylane-write";
+import * as ecrituresBanque from "@/lib/services/finance/pennylane-write-banque";
+import * as ecrituresCommandes from "@/lib/services/finance/pennylane-write-commandes";
+import * as ecrituresCreation from "@/lib/services/finance/pennylane-write-creation";
+import * as ecrituresVentes from "@/lib/services/finance/pennylane-write-ventes";
 import { closePeriod, reopenPeriod } from "@/lib/services/finance/period-close";
 import { resetCorporateTaxSettings } from "@/lib/services/finance/profit";
 import { importSalesFile, revertImport } from "@/lib/services/finance/sales";
@@ -31,13 +39,24 @@ import { deleteImportProfile } from "@/lib/services/finance/sales-import-profile
 import * as sales from "@/lib/services/finance/sales-settings";
 import { requestExport } from "@/lib/services/finance/accounting-ledger";
 import { saveFeeRule, setFeeRuleArchived } from "@/lib/services/purchasing/fee-rules";
-import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { createInvoice } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { setPaymentNoticesEnabled, setSupplierPaymentNotice } from "@/lib/services/purchasing/supplier-payment-notices";
 import { createPayrollBonus, deletePayrollBonus } from "@/lib/services/team/payroll-bonuses";
 import { deletePayrollParameterVersion, savePayrollParameters } from "@/lib/services/team/payroll-cost";
 import { setServerLink } from "@/lib/services/team/server-productivity";
 import { createEmployee } from "@/lib/services/team/team";
 import { makeTenant, resetTestDatabase } from "./helpers";
+
+/** Banque et écritures Pennylane sont rangées en plusieurs fichiers : on les relit ici d'un bloc. */
+const bank = { ...banqueComptes, ...banqueMouvements, ...banqueReleves, ...banqueTresorerie };
+const write = {
+  ...ecrituresFactures,
+  ...ecrituresBanque,
+  ...ecrituresCommandes,
+  ...ecrituresCreation,
+  ...ecrituresVentes,
+};
 
 let V: Awaited<ReturnType<typeof makeTenant>>;
 let attackers: { nom: string; ctx: AccessContext }[];

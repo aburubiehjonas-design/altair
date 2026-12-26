@@ -13,12 +13,8 @@ import { signalerConnexionsCoupees } from "@/lib/services/core/connexions-coupee
 import { signalerPagesCoupees } from "@/lib/services/reservations/online-booking";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { runMissedClockAlerts } from "@/lib/services/team/missed-clock";
-import {
-  deliverPendingPush,
-  purgeOldDeliveries,
-  purgeOldNotifications,
-  resumePushFlush,
-} from "@/lib/services/core/notification-center";
+import { deliverPendingPush, schedulePushFlush } from "@/lib/services/core/notification-envois";
+import { purgeOldDeliveries, purgeOldNotifications } from "@/lib/services/core/notification-center";
 import { runPlanningSignatureAuto } from "@/lib/services/team/planning-signatures";
 import { runOrderTemplates } from "@/lib/services/purchasing/order-templates";
 import { runDeliveryAlerts } from "@/lib/services/purchasing/delivery-alerts";
@@ -26,6 +22,8 @@ import { runWeeklyPurchasingDigest } from "@/lib/services/account/establishment-
 import { runWeeklyHaccpDigest } from "@/lib/services/haccp/haccp-weekly";
 import { runClubSyncs } from "@/lib/services/marketing/group-bookings";
 import { purgeUnverifiedSignups } from "@/lib/services/account/signup";
+import { runBilling } from "@/lib/services/billing/billing-run";
+import { runEinvoices } from "@/lib/services/billing/einvoices";
 import { closeDueAccounts } from "@/lib/services/account/account-closure";
 import { runEmployeeExits } from "@/lib/services/team/employee-exit";
 import { runDpaeReceipts } from "@/lib/services/team/dpae";
@@ -33,7 +31,7 @@ import { runHaccpAutomation } from "@/lib/services/haccp/haccp-corrective";
 import { runThermometerReminders } from "@/lib/services/haccp/haccp-thermometers";
 import { runHaccpLateAlerts } from "@/lib/services/haccp/haccp-now";
 import { runCorrectiveReminders } from "@/lib/services/haccp/haccp-corrective";
-import { runClockAutoApply } from "@/lib/services/team/clock";
+import { runClockAutoApply } from "@/lib/services/team/clock-validation";
 import { runApeRefresh } from "@/lib/services/account/ape-refresh";
 import { runAutoSyncs } from "@/lib/services/account/connect";
 import { CHANGES_EVERY_MS, runPennylaneChanges } from "@/lib/services/finance/pennylane-changes";
@@ -45,7 +43,7 @@ import { runAuditChainChecks } from "@/lib/services/core/audit-chain";
 import { runRetention } from "@/lib/services/compliance/retention";
 import { sealLegacyEmployeeFiles, sealLegacySignaturePdfs } from "@/lib/services/team/file-encryption";
 import { entretenirDossierPreuves } from "@/lib/services/team/preuves-pointage";
-import { purgeExpiredPunchProofs } from "@/lib/services/team/clock";
+import { purgeExpiredPunchProofs } from "@/lib/services/team/clock-preuves";
 import { runObjectiveSendings } from "@/lib/services/administratif/administratif-objectifs-envois";
 import { indexDocumentContents } from "@/lib/services/administratif/administratif-contenu";
 import { runDocumentReminders } from "@/lib/services/administratif/administratif-rappels";
@@ -57,7 +55,7 @@ import { runSignatureReminders } from "@/lib/services/team/signatures";
 import { runTransportReminders } from "@/lib/services/team/transport";
 import { syncTeamsFromContracts } from "@/lib/services/team/team-contrats";
 import { runGoogleReviews } from "@/lib/services/marketing/google-business";
-import { runGooglePosts } from "@/lib/services/marketing/google-posts";
+import { runGooglePosts } from "@/lib/services/marketing/google-posts-envoi";
 import { syncAdSpend } from "@/lib/services/marketing/ads";
 import { runMonthlyMarketingReports } from "@/lib/services/marketing/monthly-report";
 import { runPresenceAlerts } from "@/lib/services/marketing/presence";
@@ -75,7 +73,8 @@ import { moduleOfferedAnywhere } from "@/lib/modules/packs";
 import { runMaintenanceReminders } from "@/lib/services/administratif/administratif-entretien";
 import { runSafetyReminders } from "@/lib/services/administratif/administratif-securite";
 import { generateAutoPosts } from "@/lib/services/marketing/social-auto";
-import { refreshSocialStats, renderPendingImages, runSocialPublisher } from "@/lib/services/marketing/social";
+import { refreshSocialStats, runSocialPublisher } from "@/lib/services/marketing/social-envoi";
+import { renderPendingImages } from "@/lib/services/marketing/social-images";
 
 /** Adresse publique du site pour les liens des e-mails automatiques (aucune requête HTTP à laquelle la demander). */
 export function publicAppUrl(env: NodeJS.ProcessEnv = process.env): string | null {
@@ -774,7 +773,8 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       name: "notifications push",
       run: async () => {
         const pp = await deliverPendingPush(undefined, now);
-        resumePushFlush();
+        // Reprend les heures prévues, perdues à chaque redémarrage : sans elle, attente du quart d'heure suivant (C16-140).
+        schedulePushFlush();
         if (pp.sent || pp.failed) info(`notifications push envoyées : ${pp.sent}, en échec : ${pp.failed}`);
       },
     },
@@ -806,6 +806,25 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
         if (pd) info(`historique des notifications de plus de 180 jours effacé : ${pd}`);
         const pn = await purgeOldNotifications(now);
         if (pn) info(`notifications de plus d'un an effacées : ${pn}`);
+      },
+    },
+    // Abonnements : factures du mois suivant, engagements, accès, rappels et avis de prélèvement.
+    {
+      name: "abonnements des membres",
+      run: async () => {
+        const b = await runBilling(now);
+        if (b.mails || b.invoices || b.failed)
+          info(`abonnements : ${b.mails} e-mail(s), ${b.invoices} facture(s), ${b.failed} en échec`);
+        // Facture, fermeture ou avis de prélèvement manqué : la supervision doit le dire (C14-157).
+        if (b.failed) throw new Error(`abonnements : ${b.failed} traitement(s) en échec, repris à la passe suivante`);
+      },
+    },
+    // Factures d'abonnement transmises en facture électronique par le Pennylane d'AJM (rien sans sa clé).
+    {
+      name: "factures électroniques des membres",
+      run: async () => {
+        const e = await runEinvoices(now);
+        if (e.sent || e.failed) info(`factures électroniques : ${e.sent} transmise(s), ${e.failed} en échec`);
       },
     },
     // Comptes dont le propriétaire a demandé la fermeture il y a 30 jours (AUTONOMIE-004) : tout est effacé.

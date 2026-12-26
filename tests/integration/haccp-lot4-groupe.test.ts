@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { haccpDashboard, recordTemperatures, saveEquipment } from "@/lib/services/haccp/haccp";
+import { haccpDashboard } from "@/lib/services/haccp/haccp";
+import { recordTemperatures } from "@/lib/services/haccp/haccp-temperatures";
+import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { reportCorrectiveAction } from "@/lib/services/haccp/haccp-corrective";
 import { haccpGroupBoard } from "@/lib/services/haccp/haccp-group";
 import { makeTenant, resetTestDatabase } from "./helpers";

@@ -20,8 +20,11 @@ import {
   weeksOfMonth,
   type DayGoal,
   type DaySales,
+  shareOf,
+  percent,
 } from "@/lib/administratif/objectives";
-import { heatLevel } from "@/lib/administratif/objective-pdf";
+import { heatLevel, priorities } from "@/lib/administratif/objective-pdf";
+import type { MonthReview, ObjectiveMonth } from "@/lib/services/administratif/administratif-objectifs";
 import { D } from "@/lib/finance";
 
 const sales = (date: string, ttc: string): DaySales => ({ date, ttc, ht: ttc, covers: 10, status: "real_unvalidated" });
@@ -127,6 +130,30 @@ describe("Écarts", () => {
   });
 });
 
+describe("Priorités du mois suivant (C05-100)", () => {
+  const titles = (average: string | null) =>
+    priorities(
+      {
+        month: "2026-11",
+        average,
+        weeks: [],
+        totals: { sales: null },
+        partial: false,
+        nextGrowth: null,
+      } as unknown as MonthReview,
+      {
+        month: "2026-12",
+        goal: { ttc: "131000", covers: 4300, average: "30.47" },
+        monthHours: null,
+      } as unknown as ObjectiveMonth,
+    ).map((x) => x.title)[1];
+  it("ne demande jamais de viser moins que le mois fini", () => {
+    expect(titles("37.38")).toMatch(/^Garder un couvert moyen de 37,38/);
+    expect(titles("28.10")).toMatch(/^Viser 30,47/);
+    expect(titles(null)).toMatch(/^Viser 30,47/);
+  });
+});
+
 describe("Saisie et créneaux", () => {
   it("montants tapés à la française", () => {
     expect(amountInput("132 000")).toBe("132000");
@@ -137,5 +164,13 @@ describe("Saisie et créneaux", () => {
     expect([1, 8, 12, 16, 20].map(slotOf)).toEqual([3, 0, 1, 2, 3]);
     expect(heatLevel(0, 100)).toBe(0);
     expect(heatLevel(100, 100)).toBe(4);
+  });
+});
+
+describe("parts arrondies une seule fois (C05-108)", () => {
+  it("55 620 sur 131 000 fait 42 %, pas 43 %", () => {
+    expect(percent(shareOf("55620", "131000"), 0)).toBe("42\u00a0%");
+    expect(percent(shareOf("55620", "131000"))).toBe("42,5\u00a0%");
+    expect(shareOf("1", "0")).toBeNull();
   });
 });

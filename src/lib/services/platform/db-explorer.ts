@@ -97,7 +97,9 @@ async function tablesAndColumns(tx: Conn) {
     tx,
     sql`SELECT table_name AS t, column_name AS c, data_type AS ty FROM information_schema.columns WHERE table_schema = 'public'`,
   );
-  return { tables, cols };
+  // Une vue (extension) n'est pas une table d'ALTAIR : ses colonnes ne comptent nulle part.
+  const names = new Set(tables.map((t) => t.t));
+  return { tables, cols: cols.filter((c) => names.has(c.t)) };
 }
 
 function summarize(tables: RawTable[], cols: RawCol[]): TableRow[] {
@@ -542,6 +544,9 @@ export async function dbHealth(userId: string, dbx: DB = defaultDb, now: Date = 
   await assertDbAdmin(userId, dbx);
   return readOnly(dbx, async (tx) => {
     const list = async (q: SQL) => (await rows<{ x: string }>(tx, q)).map((r) => r.x);
+    // Tables d'ALTAIR seulement : les vues d'une extension (pg_stat_statements, en ligne) comptent en virgule flottante (C14-152).
+    const tableColumns = sql`information_schema.columns JOIN information_schema.tables USING (table_schema, table_name)
+      WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`;
     // Clé « même restaurant » (organization_id, col), v0.622 : l'index de col suffit, organization_id est retiré de la comparaison.
     const fkNoIndex = await list(sql`
       WITH k AS (
@@ -552,14 +557,15 @@ export async function dbHealth(userId: string, dbx: DB = defaultDb, now: Date = 
       WHERE NOT EXISTS (SELECT 1 FROM pg_index i WHERE i.indrelid = k.conrelid
           AND (i.indkey::int2[])[0:array_length(k.cols, 1) - 1] @> k.cols AND (i.indkey::int2[])[0:array_length(k.cols, 1) - 1] <@ k.cols)`);
     const floats = await list(
-      sql`SELECT table_name || '.' || column_name AS x FROM information_schema.columns WHERE table_schema = 'public' AND data_type IN ('real', 'double precision')`,
+      sql`SELECT table_name || '.' || column_name AS x FROM ${tableColumns} AND data_type IN ('real', 'double precision')`,
     );
     const money = (
-      await list(sql`SELECT table_name || '.' || column_name AS x FROM information_schema.columns
-      WHERE table_schema = 'public' AND data_type = 'numeric' AND column_name ~ ${MONEY_COLUMN} AND numeric_precision IS DISTINCT FROM 19`)
+      await list(
+        sql`SELECT table_name || '.' || column_name AS x FROM ${tableColumns} AND data_type = 'numeric' AND column_name ~ ${MONEY_COLUMN} AND numeric_precision IS DISTINCT FROM 19`,
+      )
     ).filter((c) => !NOT_EUROS.includes(c));
     const noTz = await list(
-      sql`SELECT table_name || '.' || column_name AS x FROM information_schema.columns WHERE table_schema = 'public' AND data_type = 'timestamp without time zone'`,
+      sql`SELECT table_name || '.' || column_name AS x FROM ${tableColumns} AND data_type = 'timestamp without time zone'`,
     );
     const noDate = (
       await list(sql`

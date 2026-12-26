@@ -3,7 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { bindTenant, currentTenant, withTenant, withoutTenant } from "@/lib/db/tenant";
 import { createCompany, createEstablishment, listEstablishments } from "@/lib/services/account/structure";
-import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { writeAudit } from "@/lib/services/core/audit";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

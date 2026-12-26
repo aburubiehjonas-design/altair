@@ -10,13 +10,14 @@ import { openPennylaneToken } from "@/lib/pennylane/token";
 import { Money, addDays } from "@/lib/finance";
 import { PennylaneError, cancelledInPennylane, pennylaneGet, safeFileUrl, type Fetcher } from "@/lib/pennylane/client";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { connection, defaultFileFetcher, type FileFetcher } from "@/lib/services/finance/pennylane";
+import { connection } from "@/lib/services/finance/pennylane-commun";
+import { defaultFileFetcher, type FileFetcher } from "@/lib/services/finance/pennylane-synchro";
 import { isCreditNote } from "@/lib/pennylane/categories";
 import { invoiceBoard, type InvoiceRow } from "@/lib/services/finance/invoice-board";
 import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { orderPdf } from "@/lib/services/purchasing/orders-envoi";
 import { parisDate } from "@/lib/team/clock";
-import type { OrderForPennylane } from "@/lib/services/finance/pennylane-write";
+import type { OrderForPennylane } from "@/lib/services/finance/pennylane-write-commandes";
 
 /** Fenêtre des paiements proposés : 10 jours avant la facture, 90 jours après. */
 export const MATCH_WINDOW = { before: 10, after: 90 } as const;

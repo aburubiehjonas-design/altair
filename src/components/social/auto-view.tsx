@@ -7,7 +7,7 @@ import { saveSocialAutoAction } from "@/app/(app)/reseaux-sociaux/actions";
 import type { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { spreadWeekdays } from "@/lib/google-posts/rules";
-import { getMetaStatus } from "@/lib/services/marketing/social";
+import { getMetaStatus } from "@/lib/services/marketing/social-connexion";
 import { getSocialAuto } from "@/lib/services/marketing/social-auto";
 import { SOCIAL_NETWORKS, type SocialNetwork } from "@/lib/social/rules";
 

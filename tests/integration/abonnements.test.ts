@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { createInvoice } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createExpense } from "@/lib/services/finance/expenses";
 import { subscriptionsOverview } from "@/lib/services/finance/subscriptions";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";

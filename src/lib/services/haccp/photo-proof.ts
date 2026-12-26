@@ -3,7 +3,7 @@
  * Même règle que les pannes : 5 Mo au plus, JPEG, PNG ou WebP reconnus par leur signature (jamais par le nom du fichier).
  */
 import { HaccpError } from "@/lib/haccp/errors";
-import { sniffMime } from "@/lib/services/team/employee-space";
+import { sniffMime } from "@/lib/services/team/employee-commun";
 
 export const MAX_PROOF_PHOTO = 5 * 1024 * 1024;
 

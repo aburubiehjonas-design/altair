@@ -332,9 +332,11 @@ export default async function DuerpPage({
             )}
             {manage && (
               <div className={`mt-3 ${rowActions}`}>
-                <RiskAdd unitId={u.id} />
+                <RiskAdd unitId={u.id} unit={u.name} />
                 <details>
-                  <summary className={opener}>Modifier ou supprimer l&apos;unité</summary>
+                  <summary className={opener} aria-label={`Modifier ou supprimer l'unité : ${u.name}`}>
+                    Modifier ou supprimer l&apos;unité
+                  </summary>
                   <div className="mt-2 space-y-2">
                     <ActionForm
                       action={saveUnitAction}
@@ -441,13 +443,7 @@ export default async function DuerpPage({
               <Label htmlFor="pub-note" required>
                 Motif de cette version
               </Label>
-              <Input
-                id="pub-note"
-                name="note"
-                maxLength={500}
-                required
-                placeholder="Création, mise à jour annuelle, accident, nouvel équipement…"
-              />
+              <Input id="pub-note" name="note" maxLength={500} required placeholder="Mise à jour annuelle, accident…" />
             </div>
             {d.counts.toEvaluate > 0 && (
               <p className="text-xs text-warning">

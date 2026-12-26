@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { todayParis } from "@/lib/services/team/employee-space";
+import { todayParis } from "@/lib/services/team/employee-commun";
 import { createShift, setWeekPublished } from "@/lib/services/team/planning";
 import { getWeek } from "@/lib/services/team/planning-semaine";
 import { createEmployee } from "@/lib/services/team/team";

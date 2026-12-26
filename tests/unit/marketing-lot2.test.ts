@@ -8,7 +8,7 @@ import {
   reportMailText,
   type MonthlyReport,
 } from "@/lib/marketing/monthly-report";
-import { pageHoursFromWeek } from "@/lib/services/marketing/social";
+import { pageHoursFromWeek } from "@/lib/services/marketing/social-page";
 import { auditChecks, type SeoInput } from "@/lib/seo/rules";
 import { DAYS, type WeekHours } from "@/lib/google/fiche-edit";
 

@@ -6,7 +6,7 @@ import { db, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { importSalesFile } from "@/lib/services/finance/sales";
 import { gatherCommonFacts } from "@/lib/services/marketing/post-facts";
-import { saveMetaConnection } from "@/lib/services/marketing/social";
+import { saveMetaConnection } from "@/lib/services/marketing/social-connexion";
 import { generateAutoPosts, saveSocialAuto, type SocialAutoInput } from "@/lib/services/marketing/social-auto";
 import { linkXhsAccount, prepareXhsPosts, saveXhsSettings } from "@/lib/services/marketing/xiaohongshu";
 import { saveRecipe } from "@/lib/services/purchasing/recipes";
@@ -87,6 +87,25 @@ describe("alcool : jamais mis en avant sans une personne (C04-217)", () => {
     await photo("Coq au vin", "2026-09-01");
     await generateAutoPosts(NOW);
     expect((await posts())[0]).toMatchObject({ status: "planifie", lastError: null });
+  });
+
+  it("boisson de la carte au nom maison, ou apéro : à valider aussi (CA04-04)", async () => {
+    const f = await saveRecipe(A.ctx, null, {
+      name: "Le Soir Fictif",
+      course: "boisson",
+      portions: "1",
+      sellingPriceTtc: "10,00",
+      lines: [],
+    });
+    await saveSocialAuto(A.ctx, est, AUTO, NOW);
+    for (const title of ["Le soir fictif", "Pichet de rouge", "Apéro entre amis"]) {
+      await db.delete(P);
+      await db.delete(M);
+      await photo(title, "2026-09-01");
+      await generateAutoPosts(NOW);
+      expect((await posts())[0], title).toMatchObject({ status: "a_valider" });
+    }
+    await db.delete(schema.recipes).where(eq(schema.recipes.id, f.id));
   });
 
   it("une fermeture prend une autre photo que celle du verre de vin, et part seule", async () => {

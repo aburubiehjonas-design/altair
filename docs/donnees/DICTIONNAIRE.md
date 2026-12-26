@@ -5,12 +5,12 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-323 tables, 4301 colonnes, 1446 clés étrangères, 1532 index, 592 contrôles, 170 déclencheurs.
+331 tables, 4403 colonnes, 1451 clés étrangères, 1553 index, 598 contrôles, 170 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
 | [Comptes et sécurité](#securite) | 21 | [erd/securite.mmd](erd/securite.mmd) |
-| [Structure](#structure) | 22 | [erd/structure.mmd](erd/structure.mmd) |
+| [Structure](#structure) | 30 | [erd/structure.mmd](erd/structure.mmd) |
 | [RH et planning](#rh) | 48 | [erd/rh.mmd](erd/rh.mmd) |
 | [HACCP et hygiène](#haccp) | 60 | [erd/haccp.mmd](erd/haccp.mmd) |
 | [Achats et stocks](#achats) | 61 | [erd/achats.mmd](erd/achats.mmd) |
@@ -310,7 +310,7 @@ Registre des demandes RGPD (accès, rectification, effacement, opposition).
 | `subject_kind` | text | non |  |  |
 | `employee_id` | uuid | oui |  |  |
 | `customer_id` | uuid | oui |  |  |
-| `subject_label` | text | non |  |  |
+| `subject_label` | text | non |  | personnel |
 | `request_type` | text | non |  |  |
 | `channel` | text | non |  |  |
 | `received_on` | date | non |  |  |
@@ -536,7 +536,7 @@ Rôle non décrit dans le schéma.
 | `platform_admin` | boolean | non | `false` |  |
 | `notification_phone` | text | oui |  | personnel |
 | `platform_purchasing` | boolean | non | `false` |  |
-| `username` | text | oui |  |  |
+| `username` | text | oui |  | personnel |
 | `password_must_change` | boolean | non | `false` | secret |
 | `photo_at` | timestamptz | oui |  |  |
 
@@ -554,6 +554,14 @@ Organisations, sociétés, établissements, membres, réglages.
 
 | Table | Rôle | Colonnes | Isolation |
 |---|---|---|---|
+| [billing_accounts](#t-billing_accounts) | Offre d'un compte : une ligne par organisation. | 8 | RLS par organisation |
+| [billing_batches](#t-billing_batches) | Fichier de prélèvements remis à la banque : son contenu ne change plus une fois créé. | 9 | commune |
+| [billing_counters](#t-billing_counters) | Dernier numéro de facture de chaque année : incrémenté dans la transaction de la facture, donc sans trou. | 2 | commune |
+| [billing_invoices](#t-billing_invoices) | Facture (ou avoir) émise par l'éditeur. | 33 | RLS par organisation |
+| [billing_mandates](#t-billing_mandates) | Mandat de prélèvement SEPA signé par une société, avec la preuve de la signature. | 24 | RLS par organisation |
+| [billing_settings](#t-billing_settings) | Réglages de l'éditeur (une seule ligne) : sans identifiant créancier ni IBAN, les abonnements restent fermés. | 7 | commune |
+| [billing_subscriptions](#t-billing_subscriptions) | Abonnement d'un établissement : engagement d'un an, repris pour un an à chaque date anniversaire. | 12 | RLS par organisation |
+| [billing_trials](#t-billing_trials) | Empreintes (HMAC) des entreprises qui ont eu une période gratuite : une seule par entreprise, et une dette suit l'entreprise sur un nouveau compte. | 6 | commune |
 | [change_marks](#t-change_marks) | Témoins de modification (audit vitesse 360°, chantier 10, tour 29) : une ligne par écriture dans une table suivie, posée par un déclencheur de la base dans la même transaction que l'écriture (`altair_mark_change`, mig… | 7 | RLS par organisation |
 | [client_measures](#t-client_measures) | Mesures des vrais utilisateurs (audit performance PERF-15, v0.643) : Core Web Vitals (LCP, INP, CLS, FCP, TTFB) et erreurs du navigateur ou des applis, envoyées par les écrans eux-mêmes (aucun service extérieur). | 8 | commune |
 | [companies](#t-companies) | — | 11 | RLS par organisation |
@@ -572,10 +580,213 @@ Organisations, sociétés, établissements, membres, réglages.
 | [notification_preferences](#t-notification_preferences) | Préférences par personne, par sujet et par canal (seuls les choix différents du réglage par défaut sont utiles). | 6 | RLS par organisation |
 | [notification_templates](#t-notification_templates) | Modèles personnalisés par l'organisation (un par sujet et par canal) ; sans ligne : modèle par défaut. | 7 | RLS par organisation |
 | [notifications](#t-notifications) | Notifications dans l'application (cloche de l'en-tête) ; lues quand la personne ouvre la page des notifications. | 9 | RLS par organisation |
-| [organizations](#t-organizations) | — | 18 | RLS par organisation |
+| [organizations](#t-organizations) | — | 19 | RLS par organisation |
 | [platform_costs](#t-platform_costs) | Coûts d'ALTAIR (serveur, domaine, applications, IA…), saisis par l'administrateur de la plateforme (audit 360°, C14-020). | 9 | commune |
 | [platform_incidents](#t-platform_incidents) | Incidents du site ALTAIR (audit 360°, C14-025) : relevés à chaque passe du planificateur, du premier contrôle en défaut au retour à la normale. | 8 | commune |
 | [platform_settings](#t-platform_settings) | Réglages de la plateforme (une seule ligne, id = 1), communs à toutes les organisations. | 8 | commune |
+
+<a id="t-billing_accounts"></a>
+
+### billing_accounts
+
+Offre d'un compte : une ligne par organisation.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `organization_id` | uuid | non |  |  |
+| `offer` | text | non |  |  |
+| `free_until` | timestamptz | non |  |  |
+| `missing_since` | timestamptz | oui |  |  |
+| `alert` | text | oui |  |  |
+| `reminders` | jsonb | non | `'{}'::jsonb` |  |
+| `created_at` | timestamptz | non | `now()` |  |
+| `updated_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `organization_id` → organizations(id), suppression en cascade.
+
+Index : `billing_accounts_pkey` (clé primaire) `btree (organization_id)`.
+
+Contrôles : `billing_accounts_offer_ck` `CHECK ((offer = ANY (ARRAY['lancement'::text, 'essai'::text])))`.
+
+<a id="t-billing_batches"></a>
+
+### billing_batches
+
+Fichier de prélèvements remis à la banque : son contenu ne change plus une fois créé.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `reference` | text | non |  |  |
+| `collect_on` | date | non |  |  |
+| `count` | integer | non |  |  |
+| `total_cents` | bigint | non |  |  |
+| `confirmed_at` | timestamptz | oui |  |  |
+| `cancelled_at` | timestamptz | oui |  |  |
+| `created_by` | uuid | oui |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Index : `billing_batches_pkey` (clé primaire) `btree (id)` ; `billing_batches_reference_unique` (unique) `btree (reference)`.
+
+<a id="t-billing_counters"></a>
+
+### billing_counters
+
+Dernier numéro de facture de chaque année : incrémenté dans la transaction de la facture, donc sans trou.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `year` | integer | non |  |  |
+| `last` | integer | non |  |  |
+
+Index : `billing_counters_pkey` (clé primaire) `btree (year)`.
+
+<a id="t-billing_invoices"></a>
+
+### billing_invoices
+
+Facture (ou avoir) émise par l'éditeur.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | oui |  |  |
+| `account_ref` | uuid | non |  |  |
+| `subscription_id` | uuid | oui |  |  |
+| `mandate_id` | uuid | oui |  |  |
+| `number` | text | non |  |  |
+| `kind` | text | non | `'facture'::text` |  |
+| `cancels_id` | uuid | oui |  |  |
+| `place` | text | non |  |  |
+| `buyer` | jsonb | non |  |  |
+| `lines` | jsonb | non |  |  |
+| `issued_on` | date | non |  |  |
+| `due_on` | date | non |  |  |
+| `period_start` | date | non |  |  |
+| `period_end` | date | non |  |  |
+| `ht_cents` | integer | non |  |  |
+| `vat_cents` | integer | non |  |  |
+| `ttc_cents` | integer | non |  |  |
+| `status` | text | non |  |  |
+| `batch_id` | uuid | oui |  |  |
+| `blocks_from` | timestamptz | oui |  |  |
+| `refusal` | text | oui |  |  |
+| `declared_at` | timestamptz | oui |  |  |
+| `paid_at` | timestamptz | oui |  |  |
+| `paid_by` | text | oui |  |  |
+| `mailed_at` | timestamptz | oui |  |  |
+| `pennylane_id` | bigint | oui |  |  |
+| `einvoice_status` | text | oui |  |  |
+| `einvoice_sent_at` | timestamptz | oui |  |  |
+| `einvoice_error` | text | oui |  |  |
+| `einvoice_attempts` | integer | non | `0` |  |
+| `einvoice_next_at` | timestamptz | oui |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `batch_id` → billing_batches(id), suppression refusée ; `organization_id` → organizations(id), suppression mise à vide.
+
+Index : `billing_invoices_account_idx` `btree (account_ref)` ; `billing_invoices_batch_idx` `btree (batch_id)` ; `billing_invoices_cancels_uq` (unique) `btree (cancels_id) WHERE (cancels_id IS NOT NULL)` ; `billing_invoices_number_unique` (unique) `btree (number)` ; `billing_invoices_org_idx` `btree (organization_id, issued_on)` ; `billing_invoices_period_uq` (unique) `btree (subscription_id, period_start) WHERE ((kind = 'facture'::text) AND (status <> 'annulee'::text))` ; `billing_invoices_pkey` (clé primaire) `btree (id)` ; `billing_invoices_status_idx` `btree (status)`.
+
+Contrôles : `billing_invoices_kind_ck` `CHECK ((kind = ANY (ARRAY['facture'::text, 'avoir'::text])))` ; `billing_invoices_status_ck` `CHECK ((status = ANY (ARRAY['a-prelever'::text, 'en-banque'::text, 'a-regler'::text, 'payee'::text, 'annulee'::text])))` ; `billing_invoices_total_ck` `CHECK (((ht_cents + vat_cents) = ttc_cents))`.
+
+<a id="t-billing_mandates"></a>
+
+### billing_mandates
+
+Mandat de prélèvement SEPA signé par une société, avec la preuve de la signature.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | oui |  |  |
+| `company_id` | uuid | non |  |  |
+| `rum` | text | non |  |  |
+| `debtor_name` | text | non |  |  |
+| `siren` | text | non |  |  |
+| `address` | text | non |  | personnel |
+| `postal_code` | text | non |  | personnel |
+| `city` | text | non |  | personnel |
+| `email` | text | non |  | personnel |
+| `iban_enc` | text | non |  | secret |
+| `iban_last4` | text | non |  |  |
+| `creditor_id` | text | non |  |  |
+| `signed_at` | timestamptz | non |  |  |
+| `signer_name` | text | non |  | personnel |
+| `signer_user_id` | uuid | oui |  |  |
+| `ip` | text | oui |  | personnel |
+| `user_agent` | text | oui |  | personnel |
+| `signed_text_enc` | text | non |  | secret |
+| `signed_hash` | text | non |  | secret |
+| `refusals` | integer | non | `0` |  |
+| `mailed_at` | timestamptz | oui |  |  |
+| `ended_at` | timestamptz | oui |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `organization_id` → organizations(id), suppression mise à vide.
+
+Index : `billing_mandates_active_uq` (unique) `btree (organization_id, company_id) WHERE (ended_at IS NULL)` ; `billing_mandates_org_idx` `btree (organization_id)` ; `billing_mandates_pkey` (clé primaire) `btree (id)` ; `billing_mandates_rum_unique` (unique) `btree (rum)`.
+
+<a id="t-billing_settings"></a>
+
+### billing_settings
+
+Réglages de l'éditeur (une seule ligne) : sans identifiant créancier ni IBAN, les abonnements restent fermés.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | integer | non | `1` |  |
+| `creditor_id` | text | non |  |  |
+| `iban_enc` | text | non |  | secret |
+| `iban_last4` | text | non |  |  |
+| `file_version` | text | non | `'08'::text` |  |
+| `pennylane_token_enc` | text | oui |  | secret |
+| `updated_at` | timestamptz | non | `now()` |  |
+
+Index : `billing_settings_pkey` (clé primaire) `btree (id)`.
+
+Contrôles : `billing_settings_single_ck` `CHECK ((id = 1))` ; `billing_settings_version_ck` `CHECK ((file_version = ANY (ARRAY['08'::text, '02'::text])))`.
+
+<a id="t-billing_subscriptions"></a>
+
+### billing_subscriptions
+
+Abonnement d'un établissement : engagement d'un an, repris pour un an à chaque date anniversaire.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `company_id` | uuid | non |  |  |
+| `establishment_id` | uuid | non |  |  |
+| `place` | text | non |  |  |
+| `price_cents` | integer | non |  |  |
+| `starts_on` | date | non |  |  |
+| `engaged_until` | date | non |  |  |
+| `invoiced_until` | date | oui |  |  |
+| `ends_on` | date | oui |  |  |
+| `ended_at` | timestamptz | oui |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `organization_id` → organizations(id), suppression en cascade.
+
+Index : `billing_subscriptions_live_uq` (unique) `btree (establishment_id) WHERE (ended_at IS NULL)` ; `billing_subscriptions_org_idx` `btree (organization_id)` ; `billing_subscriptions_pkey` (clé primaire) `btree (id)`.
+
+<a id="t-billing_trials"></a>
+
+### billing_trials
+
+Empreintes (HMAC) des entreprises qui ont eu une période gratuite : une seule par entreprise, et une dette suit l'entreprise sur un nouveau compte.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `key_hash` | text | non |  | secret |
+| `account_ref` | uuid | non |  |  |
+| `free_until` | timestamptz | non |  |  |
+| `debts` | jsonb | non | `'{}'::jsonb` |  |
+| `debt_at` | timestamptz | oui |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Index : `billing_trials_pkey` (clé primaire) `btree (key_hash)`.
 
 <a id="t-change_marks"></a>
 
@@ -1026,6 +1237,7 @@ Rôle non décrit dans le schéma.
 | `modules_chosen_at` | timestamptz | oui | `now()` |  |
 | `closure_requested_at` | timestamptz | oui |  |  |
 | `closure_requested_by` | uuid | oui |  |  |
+| `service_stopped_at` | timestamptz | oui |  |  |
 
 Index : `organizations_pkey` (clé primaire) `btree (id)` ; `organizations_slug_unique` (unique) `btree (slug)`.
 
@@ -1376,7 +1588,7 @@ Contrat de travail (et ses avenants : un avenant crée une nouvelle ligne liée 
 | `hourly_rate_gross` | numeric(12,4) | oui |  | personnel |
 | `monthly_gross` | numeric(19,4) | oui |  | personnel |
 | `cdd_reason` | text | oui |  | personnel |
-| `replaced_person` | text | oui |  |  |
+| `replaced_person` | text | oui |  | personnel |
 | `meal_benefit` | text | oui |  |  |
 | `end_reason` | text | oui |  | personnel |
 | `created_by` | uuid | non |  |  |
@@ -1683,7 +1895,7 @@ Salarié (ou dirigeant) d'un établissement.
 | `social_security_enc` | text | oui |  | secret |
 | `iban_enc` | text | oui |  | secret |
 | `bic` | text | oui |  | personnel |
-| `account_holder` | text | oui |  |  |
+| `account_holder` | text | oui |  | personnel |
 | `email` | text | oui |  | personnel |
 | `phone` | text | oui |  | personnel |
 | `address_line` | text | oui |  | personnel |
@@ -1726,7 +1938,7 @@ Signature de l'employeur tracée une fois à l'écran (PNG, 100 Ko au plus), app
 | `organization_id` | uuid | non |  |  |
 | `company_id` | uuid | non |  |  |
 | `png` | bytea | oui |  |  |
-| `signer_name` | text | non |  |  |
+| `signer_name` | text | non |  | personnel |
 | `updated_by` | uuid | non |  |  |
 | `updated_at` | timestamptz | non | `now()` |  |
 | `initials` | text | oui |  |  |
@@ -2454,7 +2666,7 @@ Signature électronique simple d'un document RH par le salarié : lien personnel
 | `codes_sent` | integer | non | `0` |  |
 | `code_attempts` | integer | non | `0` |  |
 | `signed_at` | timestamptz | oui |  |  |
-| `signed_name` | text | oui |  |  |
+| `signed_name` | text | oui |  | personnel |
 | `signed_pdf` | bytea | oui |  |  |
 | `signed_sha256` | text | oui |  |  |
 | `refusal_note` | text | oui |  | personnel |
@@ -2508,7 +2720,7 @@ Repas du personnel saisi depuis la fiche technique du plat : offert, au coût de
 | `meal_date` | date | non |  |  |
 | `service` | text | oui |  |  |
 | `employee_id` | uuid | oui |  |  |
-| `beneficiary_name` | text | oui |  |  |
+| `beneficiary_name` | text | oui |  | personnel |
 | `recipe_id` | uuid | oui |  |  |
 | `dish_label` | text | non |  |  |
 | `portions` | numeric(10,2) | non | `'1'::numeric` |  |
@@ -2614,7 +2826,7 @@ Registre des accidents du travail bénins : une ligne par accident, numérotée 
 | `establishment_id` | uuid | non |  |  |
 | `record_no` | integer | non |  |  |
 | `employee_id` | uuid | oui |  |  |
-| `person_name` | text | non |  |  |
+| `person_name` | text | non |  | personnel |
 | `occurred_on` | date | non |  |  |
 | `occurred_time` | text | non |  |  |
 | `place` | text | non |  |  |
@@ -2622,7 +2834,7 @@ Registre des accidents du travail bénins : une ligne par accident, numérotée 
 | `injury` | text | non |  |  |
 | `care` | text | oui |  |  |
 | `caregiver` | text | oui |  |  |
-| `witness` | text | oui |  |  |
+| `witness` | text | oui |  | personnel |
 | `created_by` | uuid | non |  |  |
 | `created_at` | timestamptz | non | `now()` |  |
 | `cancelled_at` | timestamptz | oui |  |  |
@@ -3018,7 +3230,7 @@ Version publiée du DUERP : instantané figé (ajout seul, trigger altair_forbid
 | `note` | text | non |  | personnel |
 | `snapshot` | jsonb | non |  |  |
 | `published_by` | uuid | oui |  |  |
-| `published_by_name` | text | non |  |  |
+| `published_by_name` | text | non |  | personnel |
 | `published_at` | timestamptz | non | `now()` |  |
 
 Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade.
@@ -3241,7 +3453,7 @@ Une ligne d'historique importée : valeurs du fichier d'origine, auteur écrit p
 | `conform` | boolean | oui |  |  |
 | `corrective_action` | text | oui |  |  |
 | `comment` | text | oui |  | personnel |
-| `done_by` | text | oui |  |  |
+| `done_by` | text | oui |  | personnel |
 | `dedup_key` | text | non |  |  |
 | `cancelled_at` | timestamptz | oui |  |  |
 | `cancelled_by` | uuid | oui |  |  |
@@ -3286,7 +3498,7 @@ Plan de maîtrise sanitaire (v0.390) : ce qu'ALTAIR ne peut pas déduire des ré
 |---|---|---|---|---|
 | `establishment_id` | uuid | non |  |  |
 | `organization_id` | uuid | non |  |  |
-| `responsible_name` | text | oui |  |  |
+| `responsible_name` | text | oui |  | personnel |
 | `on_site` | boolean | oui |  |  |
 | `takeaway` | boolean | oui |  |  |
 | `delivery` | boolean | oui |  |  |
@@ -3295,7 +3507,7 @@ Plan de maîtrise sanitaire (v0.390) : ce qu'ALTAIR ne peut pas déduire des ré
 | `waste_note` | text | oui |  | personnel |
 | `validated_at` | timestamptz | oui |  |  |
 | `validated_by` | uuid | oui |  |  |
-| `validated_by_name` | text | oui |  |  |
+| `validated_by_name` | text | oui |  | personnel |
 | `validated_fingerprint` | text | oui |  |  |
 | `updated_by` | uuid | oui |  |  |
 | `updated_at` | timestamptz | non | `now()` |  |
@@ -3323,7 +3535,7 @@ HX-05 (v0.612) : chaque validation du plan de maîtrise sanitaire garde sa versi
 | `fingerprint` | text | non |  |  |
 | `content` | jsonb | non |  |  |
 | `validated_by` | uuid | non |  |  |
-| `validated_by_name` | text | non |  |  |
+| `validated_by_name` | text | non |  | personnel |
 | `validated_at` | timestamptz | non |  |  |
 | `created_at` | timestamptz | non | `now()` |  |
 
@@ -3460,7 +3672,7 @@ Lien temporaire en lecture seule pour un contrôleur (mode S.O.S., v0.95, ADR-10
 | `token_hash` | text | non |  | secret |
 | `label` | text | oui |  |  |
 | `created_by` | uuid | oui |  |  |
-| `created_by_name` | text | non |  |  |
+| `created_by_name` | text | non |  | personnel |
 | `expires_at` | timestamptz | non |  |  |
 | `revoked_at` | timestamptz | oui |  |  |
 | `access_count` | integer | non | `0` |  |
@@ -3512,7 +3724,7 @@ Contrôles : `inspection_shares_scope_ck` `CHECK (((scope = ANY (ARRAY['conformi
 | `cancelled_by` | uuid | oui |  |  |
 | `cancel_reason` | text | oui |  | personnel |
 | `created_at` | timestamptz | non | `now()` |  |
-| `prepared_by` | text | oui |  |  |
+| `prepared_by` | text | oui |  | personnel |
 | `original_date_kind` | text | oui |  |  |
 
 Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression refusée ; `item_id` → purchase_items(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, item_id` → purchase_items(organization_id, id), suppression mise à vide ; `organization_id, recipe_id` → recipes(organization_id, id), suppression mise à vide ; `organization_id, trace_label_id` → trace_labels(organization_id, id), suppression mise à vide ; `printed_by` → users(id), suppression aucune action ; `recipe_id` → recipes(id), suppression mise à vide ; `trace_label_id` → trace_labels(id), suppression mise à vide.
@@ -3598,7 +3810,7 @@ Rôle non décrit dans le schéma.
 | `establishment_id` | uuid | non |  |  |
 | `contract_id` | uuid | oui |  |  |
 | `visit_on` | date | non |  |  |
-| `technician_name` | text | oui |  |  |
+| `technician_name` | text | oui |  | personnel |
 | `samples` | text | oui |  |  |
 | `result` | text | non | `'en_attente'::text` |  |
 | `result_note` | text | oui |  | personnel |
@@ -3877,7 +4089,7 @@ Passage du prestataire nuisibles (v0.172) : constat, nuisibles vus, mesures, sig
 | `contract_id` | uuid | oui |  |  |
 | `visit_on` | date | non |  |  |
 | `kind` | text | non | `'contrat'::text` |  |
-| `technician_name` | text | oui |  |  |
+| `technician_name` | text | oui |  | personnel |
 | `activity` | text | oui |  |  |
 | `pests` | text[] | non | `'{}'::text[]` |  |
 | `findings` | text | oui |  |  |
@@ -3887,7 +4099,7 @@ Passage du prestataire nuisibles (v0.172) : constat, nuisibles vus, mesures, sig
 | `sign_token_hash` | text | oui |  | secret |
 | `sign_token_expires_at` | timestamptz | oui |  |  |
 | `signed_at` | timestamptz | oui |  |  |
-| `signer_name` | text | oui |  |  |
+| `signer_name` | text | oui |  | personnel |
 | `signature` | bytea | oui |  | personnel |
 | `corrective_action_id` | uuid | oui |  |  |
 | `recorded_by` | uuid | non |  |  |
@@ -3923,7 +4135,7 @@ Affichages (v0.94, ADR-104) : une ligne par affiche préparée pour un établiss
 | `photo_size` | integer | oui |  |  |
 | `photo` | bytea | oui |  | personnel |
 | `validated_by` | uuid | oui |  |  |
-| `validated_by_name` | text | oui |  |  |
+| `validated_by_name` | text | oui |  | personnel |
 | `validated_at` | timestamptz | oui |  |  |
 | `updated_by` | uuid | oui |  |  |
 | `created_at` | timestamptz | non | `now()` |  |
@@ -4197,7 +4409,7 @@ Référentiel des obligations réglementaires (ADR-092) : donnée de référence
 | `catalogued_on` | date | non |  |  |
 | `verified_at` | date | oui |  |  |
 | `validation_status` | text | non | `'non_validee'::text` |  |
-| `validator_name` | text | oui |  |  |
+| `validator_name` | text | oui |  | personnel |
 | `validator_quality` | text | oui |  |  |
 | `validated_on` | date | oui |  |  |
 | `legal_delay_text` | text | oui |  |  |
@@ -4377,7 +4589,7 @@ Vérification d'un thermomètre dans l'eau glacée (v0.399) : valeur lue, écart
 | `conform` | boolean | non |  |  |
 | `action` | text | oui |  |  |
 | `comment` | text | oui |  | personnel |
-| `performed_by` | text | oui |  |  |
+| `performed_by` | text | oui |  | personnel |
 | `recorded_by` | uuid | non |  |  |
 | `cancelled_at` | timestamptz | oui |  |  |
 | `cancelled_by` | uuid | oui |  |  |
@@ -5245,7 +5457,7 @@ Fournisseur consulté : lien personnel (empreinte seule), réponse et origine (e
 | `emailed` | boolean | non | `false` |  |
 | `answered_at` | timestamptz | oui |  |  |
 | `answered_via` | text | oui |  |  |
-| `answered_name` | text | oui |  |  |
+| `answered_name` | text | oui |  | personnel |
 | `answer_note` | text | oui |  | personnel |
 | `created_at` | timestamptz | non | `now()` |  |
 
@@ -6563,7 +6775,7 @@ Envois automatiques d'Objectif et analyses (v0.805) : point de la semaine (lundi
 | `week_on` | boolean | non | `false` |  |
 | `review_on` | boolean | non | `false` |  |
 | `plan_on` | boolean | non | `false` |  |
-| `recipients` | uuid[] | non | `'{}'::uuid[]` |  |
+| `recipients` | uuid[] | non | `'{}'::uuid[]` | personnel |
 | `last_week` | date | oui |  |  |
 | `last_month` | date | oui |  |  |
 | `updated_by` | uuid | oui |  |  |
@@ -6745,7 +6957,7 @@ Rapports envoyés automatiquement par e-mail (lot 8, étape 3) : chaque lundi (s
 | `organization_id` | uuid | non |  |  |
 | `establishment_id` | uuid | oui |  |  |
 | `frequency` | text | non |  |  |
-| `recipients` | jsonb | non | `'[]'::jsonb` |  |
+| `recipients` | jsonb | non | `'[]'::jsonb` | personnel |
 | `last_period_from` | date | oui |  |  |
 | `last_sent_at` | timestamptz | oui |  |  |
 | `active` | boolean | non | `true` |  |
@@ -6797,7 +7009,7 @@ Rôle non décrit dans le schéma.
 | `service` | text | oui |  |  |
 | `product` | text | oui |  |  |
 | `quantity` | numeric(12,3) | oui |  |  |
-| `server_name` | text | oui |  |  |
+| `server_name` | text | oui |  | personnel |
 | `table_label` | text | oui |  |  |
 | `channel` | text | oui |  |  |
 | `discount_ttc` | numeric(19,4) | oui |  |  |
@@ -7029,7 +7241,7 @@ Serveurs de caisse reliés aux salariés (FIN-SALES-010) : association choisie p
 | `organization_id` | uuid | non |  |  |
 | `establishment_id` | uuid | non |  |  |
 | `server_key` | text | non |  |  |
-| `server_label` | text | non |  |  |
+| `server_label` | text | non |  | personnel |
 | `employee_id` | uuid | oui |  |  |
 | `created_by` | uuid | non |  |  |
 | `created_at` | timestamptz | non | `now()` |  |
@@ -8015,7 +8227,7 @@ Devis (lot 8, étape 1) : privatisations, groupes, séminaires, traiteur.
 | `sent_at` | timestamptz | oui |  |  |
 | `viewed_at` | timestamptz | oui |  |  |
 | `accepted_at` | timestamptz | oui |  |  |
-| `accepted_name` | text | oui |  |  |
+| `accepted_name` | text | oui |  | personnel |
 | `accepted_via` | text | oui |  |  |
 | `accepted_meta` | jsonb | oui |  |  |
 | `refused_reason` | text | oui |  | personnel |
@@ -8414,7 +8626,7 @@ Avis client saisi, importé ou lu chez Google (v0.132) ; réponse publiée sur G
 | `source` | text | non |  |  |
 | `reviewed_on` | date | non |  |  |
 | `rating` | integer | non |  |  |
-| `author` | text | oui |  |  |
+| `author` | text | oui |  | personnel |
 | `text` | text | oui |  |  |
 | `url` | text | oui |  |  |
 | `fingerprint` | text | non |  |  |
@@ -8648,7 +8860,7 @@ Charte graphique d'un établissement pour le Studio : couleurs, police, nom affi
 | `organization_id` | uuid | non |  |  |
 | `display_name` | text | oui |  | personnel |
 | `handle` | text | oui |  |  |
-| `contact` | text | oui |  |  |
+| `contact` | text | oui |  | personnel |
 | `background` | text | non | `'#1f2a24'::text` |  |
 | `primary` | text | non | `'#d9a441'::text` |  |
 | `text` | text | non | `'#fbf7ee'::text` |  |
@@ -9498,7 +9710,7 @@ E-mail reçu dans une boîte reliée (copie en lecture : rien n'est modifié ni 
 | `account_id` | uuid | non |  |  |
 | `external_id` | text | non |  |  |
 | `thread_id` | text | oui |  |  |
-| `from_name` | text | oui |  |  |
+| `from_name` | text | oui |  | personnel |
 | `from_email` | text | oui |  | personnel |
 | `to_text` | text | oui |  |  |
 | `subject` | text | oui |  |  |

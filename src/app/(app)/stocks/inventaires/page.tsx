@@ -12,6 +12,7 @@ import { todayParis } from "@/lib/web/scope";
 import { Alert, Card, CardTitle, EmptyState, Select, buttonClass, tableClass } from "@/components/ui/primitives";
 import { ModuleHeader } from "@/components/purchasing/module-header";
 import { StatusTabs } from "@/components/purchasing/status-tabs";
+import { FirstProducts } from "@/components/purchasing/first-products";
 import { loadScope } from "../../scope-data";
 import { NewInventoryForm, ValuationForm } from "../forms";
 import { getValuationMethod } from "@/lib/services/purchasing/valuation";
@@ -19,13 +20,13 @@ import { raisonLisible } from "@/lib/errors";
 
 export const metadata: Metadata = { title: "Inventaires" };
 const day = (d: string) => d.split("-").reverse().join("/");
-const longDay = (iso: string) =>
-  new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+const LONG_DAY = new Intl.DateTimeFormat("fr-FR", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+const longDay = (iso: string) => LONG_DAY.format(new Date(`${iso}T12:00:00Z`));
 const initials = (name: string) =>
   name
     .split(/\s+/)
@@ -119,8 +120,17 @@ export default async function StocksPage({
       />
       <section className="mb-8" aria-label="Inventaires" data-inventory-cards>
         {!shown.length ? (
-          <EmptyState title={etat ? "Rien dans cet onglet" : "Aucun inventaire"}>
-            {!etat && "Les articles proposés au comptage sont ceux suivis dans vos factures d'achat."}
+          <EmptyState
+            title={etat ? "Rien dans cet onglet" : "Aucun inventaire"}
+            action={
+              // Compte neuf : sans produit, un inventaire commencé s'ouvrait sur une feuille vide (tour 98).
+              !etat && !totalItems && canManage ? <FirstProducts center /> : undefined
+            }
+          >
+            {!etat &&
+              (totalItems
+                ? "Tous vos produits sont proposés au comptage."
+                : "Il faut d'abord des produits à compter : importez les prix d'un fournisseur ou créez vos produits un par un.")}
           </EmptyState>
         ) : (
           <div className="space-y-6">

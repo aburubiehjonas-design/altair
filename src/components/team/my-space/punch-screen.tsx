@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { ClockError, myPhoneClock, qrOtherCompany, qrPunchInfo } from "@/lib/services/team/clock";
+import { ClockError } from "@/lib/services/team/clock-commun";
+import { myPhoneClock } from "@/lib/services/team/clock-telephone";
+import { qrOtherCompany, qrPunchInfo } from "@/lib/services/team/clock-qr";
 import { COMPANY_PARAM, companyKey, companySwitchUrl } from "@/lib/notify/company-link";
 import { CLOCK_KIND_LABEL, CLOCK_SOURCE_LABEL, CLOCK_STATE_LABEL } from "@/lib/team/clock";
 import { Alert, Card, EmptyState, PageHeader } from "@/components/ui/primitives";

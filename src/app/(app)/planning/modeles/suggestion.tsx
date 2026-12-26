@@ -14,7 +14,12 @@ export function SuggestionButton({
   s: { name: string; team: string; startTime: string; endTime: string; breakMinutes: number; tag: string | null };
 }) {
   const [st, a, p] = useActionState(sansCoupure(saveTemplateAction), init);
-  if (st.status === "success") return <span className="text-xs text-success">Ajouté</span>;
+  if (st.status === "success")
+    return (
+      <span role="status" className="text-xs text-success">
+        Ajouté
+      </span>
+    );
   return (
     <form action={a} className="ml-auto">
       <input type="hidden" name="establishmentId" value={c.establishmentId} />
@@ -31,7 +36,11 @@ export function SuggestionButton({
       >
         Garder
       </button>
-      {st.status === "error" && <span className="ml-2 text-xs text-danger">{st.message}</span>}
+      {st.status === "error" && (
+        <span role="alert" className="ml-2 text-xs text-danger">
+          {st.message}
+        </span>
+      )}
     </form>
   );
 }

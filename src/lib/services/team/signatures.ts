@@ -29,7 +29,8 @@ import {
 import { assertNotAssistance, inAssistance, lecteurReel } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
-import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
+import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
+import { membersWith } from "@/lib/services/core/notification-commun";
 import { hashToken } from "@/lib/services/core/auth";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { generateHrDocument, type DocOptions } from "@/lib/services/team/hr-documents";
@@ -953,6 +954,8 @@ async function finalizeSignature(
   });
   const signedSha = sha256(sealed);
   const cfg = await teamMailConfig(r.organizationId, dbx);
+  // Dit au salarié seulement si l'e-mail est vraiment parti : sans boîte reliée, son exemplaire est dans Mon espace.
+  let emailed = false;
   await dbx.transaction(async (tx) => {
     const [done] = await tx
       .update(schema.signatureRequests)
@@ -1000,7 +1003,7 @@ async function finalizeSignature(
         employee: `${e.firstName} ${e.lastName}`,
         sender: cfg.senderName,
       };
-      await enqueueMail(
+      emailed = !!(await enqueueMail(
         tx,
         r.organizationId,
         {
@@ -1010,7 +1013,7 @@ async function finalizeSignature(
           signatureRequestId: r.id,
         },
         cfg,
-      );
+      ));
       // Copie pour l'employeur : seulement vers sa propre boîte (jamais vers la boîte ALTAIR en secours).
       if (!cfg.via)
         await enqueueMail(
@@ -1044,7 +1047,7 @@ async function finalizeSignature(
       },
     });
   });
-  return { organizationId: r.organizationId };
+  return { organizationId: r.organizationId, emailed };
 }
 
 /**

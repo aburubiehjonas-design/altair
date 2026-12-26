@@ -1,4 +1,4 @@
-import type { ImgHTMLAttributes } from "react";
+import type { ComponentProps } from "react";
 
 /**
  * Balise image d'ALTAIR, utilisée à la place de `next/image` partout (règle `@next/next/no-img-element`) :
@@ -9,7 +9,7 @@ import type { ImgHTMLAttributes } from "react";
  *   sans calcul d'image en plus sur le serveur partagé.
  * Toujours donner un `alt` (vide si décoratif).
  */
-export function Img({ alt, ...props }: ImgHTMLAttributes<HTMLImageElement> & { alt: string }) {
+export function Img({ alt, ...props }: ComponentProps<"img"> & { alt: string }) {
   // eslint-disable-next-line @next/next/no-img-element -- raisons ci-dessus : images privées, locales ou déjà optimisées.
   return <img alt={alt} {...props} />;
 }

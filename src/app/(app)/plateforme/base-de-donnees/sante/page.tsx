@@ -118,7 +118,7 @@ export default async function DatabaseHealthPage() {
               <h3 className="mt-4 mb-1 text-sm font-semibold text-fg">
                 Tables qui grossissent le plus (mesure du {dateFr(guard.statsDay ? new Date(guard.statsDay) : null)})
               </h3>
-              <table className={tableClass}>
+              <table className={`${tableClass} max-sm:[&_td]:min-w-0! [&_td]:px-1.5! [&_th]:px-1.5!`}>
                 <caption className="sr-only">Croissance des tables</caption>
                 <thead>
                   <tr>
@@ -145,6 +145,9 @@ export default async function DatabaseHealthPage() {
                   ))}
                 </tbody>
               </table>
+              {guard.top.some((t) => t.month === null) && (
+                <p className="mt-2 text-xs text-muted">« — » : pas encore assez de jours de mesure pour comparer.</p>
+              )}
             </>
           ) : null}
         </Card>
@@ -157,14 +160,17 @@ export default async function DatabaseHealthPage() {
               ? `Comptage depuis ${speed.statsExact ? "" : "au moins "}le ${dateTimeFr(speed.statsSince)}`
               : "Comptage non disponible"}{" "}
             · lectures servies par la mémoire :{" "}
-            {speed.cacheHitPct === null ? "Donnée manquante" : `${speed.cacheHitPct.toLocaleString("fr-FR")} %`}
+            {speed.cacheHitPct === null ? "Donnée manquante" : `${speed.cacheHitPct.toLocaleString("fr-FR")}\u00a0%`}
           </p>
           <h3 className="mt-4 mb-1 text-sm font-semibold text-fg">Requêtes les plus coûteuses</h3>
           {speed.statements ? (
             <>
-              <QueryTable caption="Requêtes au temps total le plus long" list={speed.statements.byTotal} />
+              <p className="mb-1 text-xs text-muted">
+                Pages des restaurants et de l&apos;administration, sans les contrôles qu&apos;ALTAIR fait sur sa base.
+              </p>
+              <Queries caption="Requêtes au temps total le plus long" list={speed.statements.byTotal} />
               <h3 className="mt-4 mb-1 text-sm font-semibold text-fg">Requêtes les plus lentes en moyenne</h3>
-              <QueryTable caption="Requêtes au temps moyen le plus long" list={speed.statements.byMean} />
+              <Queries caption="Requêtes au temps moyen le plus long" list={speed.statements.byMean} />
             </>
           ) : (
             <p className="text-sm text-muted" data-db-statements-off>
@@ -252,38 +258,48 @@ export default async function DatabaseHealthPage() {
   );
 }
 
-function QueryTable({ caption, list }: { caption: string; list: SlowQuery[] }) {
+/** 376 → « 376 ms », 12 340 → « 12 s », 200 000 → « 3 min ». */
+const duration = (ms: number) =>
+  ms < 1000
+    ? `${num(ms)} ms`
+    : ms < 120_000
+      ? `${num(Math.round(ms / 1000))} s`
+      : `${num(Math.round(ms / 60_000))} min`;
+
+/** Requêtes montrées d'abord : les cinq premières, les suivantes à la demande. */
+const QUERIES_SHOWN = 5;
+function Queries({ caption, list }: { caption: string; list: SlowQuery[] }) {
   if (!list.length) return <p className="text-sm text-muted">Aucune requête mesurée pour l&apos;instant.</p>;
+  const rest = list.slice(QUERIES_SHOWN);
   return (
-    <div className="overflow-x-auto">
-      <table className={tableClass} data-db-statements>
-        <caption className="sr-only">{caption}</caption>
-        <thead>
-          <tr>
-            <th scope="col">Requête (sans valeurs)</th>
-            <th scope="col" className="text-right">
-              Appels
-            </th>
-            <th scope="col" className="text-right">
-              Moyenne
-            </th>
-            <th scope="col" className="text-right">
-              Total
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {list.map((q, i) => (
-            <tr key={i}>
-              <td className="max-w-[48ch] break-all font-mono text-xs">{q.query}</td>
-              <td className="text-right tabular-nums">{num(q.calls)}</td>
-              <td className="text-right tabular-nums">{`${q.meanMs.toLocaleString("fr-FR")} ms`}</td>
-              <td className="text-right tabular-nums">{`${num(Math.round(q.totalMs / 1000))} s`}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <>
+      <QueryList caption={caption} list={list.slice(0, QUERIES_SHOWN)} />
+      {rest.length ? (
+        <details className="text-sm">
+          <summary className="flex min-h-11 cursor-pointer items-center font-medium text-accent">
+            {rest.length > 1 ? `Voir les ${rest.length} suivantes` : "Voir la suivante"}
+          </summary>
+          <QueryList caption={`${caption} (suite)`} list={rest} />
+        </details>
+      ) : null}
+    </>
+  );
+}
+
+/** Une requête sur toute la largeur, ses mesures dessous : en tableau, le texte tenait sur 10 lettres au téléphone. */
+function QueryList({ caption, list }: { caption: string; list: SlowQuery[] }) {
+  return (
+    <ul className="divide-y divide-border" aria-label={caption} data-db-statements>
+      {list.map((q, i) => (
+        <li key={i} className="py-2">
+          <p className="font-mono text-xs text-fg wrap-anywhere">{q.query}</p>
+          <p className="mt-1 text-sm tabular-nums text-muted">
+            {num(q.calls)} {q.calls > 1 ? "appels" : "appel"} · {q.meanMs.toLocaleString("fr-FR")} ms en moyenne ·{" "}
+            {duration(q.totalMs)} en tout
+          </p>
+        </li>
+      ))}
+    </ul>
   );
 }
 

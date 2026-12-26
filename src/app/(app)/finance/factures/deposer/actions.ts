@@ -5,13 +5,13 @@ import { requirePage } from "@/lib/auth/session";
 import { PennylaneError } from "@/lib/pennylane/client";
 import { sniff } from "@/lib/services/finance/invoice-detail";
 import { pennylaneSuppliers } from "@/lib/services/finance/pennylane-lists";
+import { PennylaneAlreadySentError } from "@/lib/services/finance/pennylane-write-commun";
 import {
-  PennylaneAlreadySentError,
   checkNewInvoice,
   createSupplierInPennylane,
   importInvoiceToPennylane,
-  matchInvoiceToTransaction,
-} from "@/lib/services/finance/pennylane-write";
+} from "@/lib/services/finance/pennylane-write-creation";
+import { matchInvoiceToTransaction } from "@/lib/services/finance/pennylane-write-banque";
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { asForm } from "@/lib/web/action-args";
 

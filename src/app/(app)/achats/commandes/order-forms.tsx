@@ -14,7 +14,7 @@ import { receptionDoubt } from "@/lib/purchasing/typing-doubts";
 import { useChanged } from "@/lib/react/use-changed";
 import { useDraft } from "@/lib/react/use-draft";
 import { parseOrderDraft, type OrderDraft } from "@/lib/purchasing/form-drafts";
-import { AlertTriangle, Check, Printer } from "lucide-react";
+import { AlertTriangle, Check } from "lucide-react";
 import { OfflineNotice, useOfflineQueue } from "@/components/purchasing/offline-queue";
 import {
   cancelOrderAction,
@@ -983,7 +983,9 @@ export function ReceptionForm({
                     {(gap || priceGap) && (
                       <>
                         {" "}
-                        · reçu {okNum(v.q) ? unitCount(norm(v.q), l.unit) : `${v.q} ${l.unit}`}
+                        <span className="whitespace-nowrap">
+                          · reçu {okNum(v.q) ? unitCount(norm(v.q), l.unit) : `${v.q} ${l.unit}`}
+                        </span>
                         {priceGap && ` à ${okNum(v.p) ? formatUnitPrice(norm(v.p)) : `${v.p.trim() || "…"} €`}`}
                       </>
                     )}
@@ -1383,17 +1385,14 @@ export function CancelOrderForm({ id }: { id: string }) {
         Confirmer l&apos;annulation
       </Button>
       {s.message && (
-        <span className={`text-xs ${s.status === "error" ? "text-danger" : "text-success"}`}>{s.message}</span>
+        <span
+          role={s.status === "error" ? "alert" : "status"}
+          className={`text-xs ${s.status === "error" ? "text-danger" : "text-success"}`}
+        >
+          {s.message}
+        </span>
       )}
     </form>
-  );
-}
-
-export function PrintButton() {
-  return (
-    <Button type="button" variant="secondary" size="sm" onClick={() => window.print()} className="print:hidden">
-      <Printer className="h-4 w-4" /> Imprimer / PDF
-    </Button>
   );
 }
 

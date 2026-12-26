@@ -8,7 +8,7 @@ import { permissionLabel } from "@/lib/auth/permission-catalog";
 import { PERMISSIONS, hasPermission } from "@/lib/auth/permissions";
 import { accessAdmins } from "@/lib/services/account/members";
 import { storeAppFromUserAgent, storeAppsForAccess } from "@/lib/pwa/store-apps";
-import { myEmployee } from "@/lib/services/team/employee-space";
+import { myEmployee } from "@/lib/services/team/my-employee";
 import { AppNotIncluded } from "@/components/shell/app-not-included";
 import { InstalledAppField } from "@/components/shell/installed-app-field";
 import { AuthShell } from "../inscription/shell";

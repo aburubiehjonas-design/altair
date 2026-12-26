@@ -3,7 +3,7 @@ import { routeSession } from "@/lib/auth/session";
 import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
 import { requestIp } from "@/lib/web/request-ip";
 import { hasPermission } from "@/lib/auth/permissions";
-import { listReadings } from "@/lib/services/haccp/haccp";
+import { listReadings } from "@/lib/services/haccp/haccp-temperatures";
 import { equipmentKindLabel } from "@/lib/haccp/rules";
 import { resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { listEstablishments } from "@/lib/services/account/structure";

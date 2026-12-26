@@ -1,17 +1,21 @@
 /**
  * AltairPDF : briques communes aux outils (écriture, contrôle, images, lecture OCR). Serveur seulement.
  */
-import { randomBytes } from "node:crypto";
-import { readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFStream, type PDFRef } from "pdf-lib";
 import { openPdf } from "./open-pdf";
 import { cleanJpeg, cleanPhotos } from "./photo-metadata";
+import { logged } from "@/lib/fallback";
 import { completePng, loadImageSafe, readImageHeader } from "@/lib/images/safe-image";
 import { tooManyAnnots } from "./stream-bytes";
 import { PdfEngineError, runEngine } from "./exec";
 import { ensureSize, jpegOrientation } from "./geometry";
 import { IMAGE_MAX_PIXELS, IMAGE_MAX_SIDE, RENDER_MAX_PIXELS, RENDER_MAX_SIDE, TIFF_MAX_PAGES } from "./limits";
+import { bent, flattenFile, type Bend } from "./flatten";
+import { missedIn } from "./ocr-unread";
+import { loneFigures } from "./lone-figures";
 import { evenLight, strokesOnly } from "./ocr-light";
 import { straighten, tiltOfImage } from "./skew";
 import { embedPixels, pixelsOf, renderPage, writeWorkPng } from "./page-raster";
@@ -169,6 +173,8 @@ export interface OcrWord {
   line: number;
   /** Cadre du mot en pixels de l'image lue. */
   box: { x: number; y: number; w: number; h: number };
+  /** Nombre court lu seul, après la page. */
+  alone?: true;
 }
 
 /** Sortie TSV de Tesseract → texte par lignes + mots avec confiance. Règle pure. */
@@ -204,14 +210,149 @@ export function parseTesseractTsv(tsv: string, page: number): { text: string; wo
   return { text: order.map((k) => lines.get(k)!.join(" ")).join("\n"), words };
 }
 
-/** `mode` : découpage de Tesseract, 3 = page entière par paragraphes, 11 = mots isolés où qu'ils soient. */
-export async function ocrImageFile(dir: string, img: string, lang: string, page: number, mode: "3" | "11" = "3") {
+/** Cadre lu sur la page remise à plat → cadre dans l'image d'origine. Règle pure. */
+export function unbend(box: OcrWord["box"], bend: Bend, width: number, height: number): OcrWord["box"] {
+  const at = (x: number, y: number) => bent(bend, x / width, y / height) * height;
+  const [l, r, t, b] = [box.x, box.x + box.w, box.y, box.y + box.h];
+  const [top, low] = [Math.min(at(l, t), at(r, t)), Math.max(at(l, b), at(r, b))];
+  const y = Math.max(0, Math.floor(top));
+  return { x: box.x, y, w: box.w, h: Math.min(height, Math.ceil(low)) - y };
+}
+
+/**
+ * De deux lectures, la meilleure : chaque mot sûr compte pour, chaque mot douteux contre (une ligne coupée se lit deux fois).
+ * Un nombre lu seul ne dit rien de la lecture de la page.
+ */
+export const merit = (words: OcrWord[]) =>
+  words.reduce((n, w) => n + (/[\p{L}\d]{2}/u.test(w.text) && !w.alone ? Math.max(w.conf - 70, -20) : 0), 0);
+
+/** Lecture d'une image telle quelle. `mode` : découpage de Tesseract, 3 = page entière par paragraphes, 11 = mots isolés. */
+async function readAsIs(dir: string, img: string, lang: string, page: number, mode: "3" | "11" = "3") {
   const r = await runEngine("tesseract", [img, "stdout", "-l", lang, "--psm", mode, "tsv"], {
     cwd: dir,
     maxOutputBytes: 32 * 1024 * 1024,
   });
   if (r.code !== 0) throw new PdfEngineError("La lecture (OCR) a échoué sur cette image.");
   return parseTesseractTsv(r.stdout.toString("utf8"), page);
+}
+
+/** Quantités oubliées par la lecture `seen` d'une image, et retrouvées en les lisant une par une. */
+export const forgottenFigures = (dir: string, img: string, page: number, seen: OcrWord[]) =>
+  loneFigures(dir, img, seen, page).catch(logged("altair-pdf-chiffres", [] as OcrWord[]));
+
+/**
+ * Complète une lecture : `missed` cadres d'écriture sans mot sûr, `again` lit les mots un par un sans chercher de paragraphes.
+ * Un mot trouvé rejoint la ligne qui est à sa hauteur. Règle pure, à la seconde lecture près.
+ */
+export async function withMissed(
+  seen: { text: string; words: OcrWord[] },
+  missed: OcrWord["box"][],
+  again: () => Promise<{ words: OcrWord[] }>,
+): Promise<{ text: string; words: OcrWord[] }> {
+  if (!missed.length) return seen;
+  const holds = (b: OcrWord["box"], a: OcrWord["box"]) => {
+    const [x, y] = [a.x + a.w / 2, a.y + a.h / 2];
+    return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+  };
+  const found = (await again()).words.filter(
+    (w) => w.conf >= 60 && /[\p{L}\d]/u.test(w.text) && missed.some((m) => holds(m, w.box)),
+  );
+  if (!found.length) return seen;
+  const words = seen.words.filter(
+    (w) => w.conf >= 60 || !found.some((f) => holds(f.box, w.box) || holds(w.box, f.box)),
+  );
+  let next = Math.max(0, ...seen.words.map((w) => w.line));
+  for (const f of found) {
+    const middle = f.box.y + f.box.h / 2;
+    const beside = words
+      .filter((w) => middle > w.box.y && middle < w.box.y + w.box.h && w.box.h < 2.5 * f.box.h)
+      .sort((a, b) => Math.abs(a.box.x - f.box.x) - Math.abs(b.box.x - f.box.x))[0];
+    words.push({ ...f, line: beside ? beside.line : ++next });
+  }
+  const byLine = new Map<number, OcrWord[]>();
+  for (const w of words) byLine.set(w.line, [...(byLine.get(w.line) ?? []), w]);
+  const lines = [...byLine.values()].map((l) => l.sort((a, b) => a.box.x - b.box.x));
+  // Une ligne entièrement retrouvée se range à sa hauteur, sans déplacer les autres (colonnes comprises).
+  const old = lines.filter((l) => l[0]!.line <= Math.max(0, ...seen.words.map((w) => w.line)));
+  for (const l of lines) {
+    if (old.includes(l)) continue;
+    const at = old.findIndex((o) => o[0]!.box.y > l[0]!.box.y);
+    old.splice(at < 0 ? old.length : at, 0, l);
+  }
+  const placed = old.flatMap((l, i) => l.map((w) => ({ ...w, line: i + 1 })));
+  return { text: old.map((l) => l.map((w) => w.text).join(" ")).join("\n"), words: placed };
+}
+
+export interface OcrRead {
+  text: string;
+  /** Mots, aux places de l'image reçue. */
+  words: OcrWord[];
+  /** Page déformée : mêmes mots, aux places de la page remise à plat. */
+  level?: OcrWord[];
+  /** Page déformée : mots de la lecture écartée, aux places de l'image reçue. */
+  other?: OcrWord[];
+}
+
+/**
+ * Texte et mots d'une image. Départager deux préparations d'une page oblige à les lire en entier : la lecture est gardée
+ * dans le dossier du travail (effacé avec lui), et la page retenue n'est pas lue une seconde fois.
+ * `complete` : ce que la lecture laisse de côté est relu mot à mot ; inutile à qui relit déjà toute la page ainsi.
+ */
+export async function ocrImageFile(
+  dir: string,
+  img: string,
+  lang: string,
+  page: number,
+  mode: "3" | "11" = "3",
+  complete = true,
+): Promise<OcrRead> {
+  if (mode !== "3") return readImage(dir, img, lang, page, mode, false);
+  const { mtimeMs, size } = await stat(img);
+  const key = createHash("sha256").update(JSON.stringify([img, mtimeMs, size, lang, complete]));
+  const kept = join(dir, `lu-${key.digest("hex").slice(0, 32)}.json`);
+  const before = await readFile(kept, "utf8").catch(() => null);
+  if (!before) {
+    const read = await readImage(dir, img, lang, page, mode, complete);
+    await writeFile(kept, JSON.stringify(read));
+    return read;
+  }
+  const read = JSON.parse(before) as OcrRead;
+  for (const w of [...read.words, ...(read.level ?? []), ...(read.other ?? [])]) w.page = page;
+  return read;
+}
+
+/** Une page déformée est lue aussi à plat, et la meilleure des deux lectures est rendue. */
+async function readImage(
+  dir: string,
+  img: string,
+  lang: string,
+  page: number,
+  mode: "3" | "11",
+  complete: boolean,
+): Promise<OcrRead> {
+  const read = async (path: string) => {
+    const seen = await readAsIs(dir, path, lang, page, mode);
+    if (!complete) return seen;
+    const more = await withMissed(seen, await missedIn(path, seen.words), () => readAsIs(dir, path, lang, page, "11"));
+    const lone = await forgottenFigures(dir, path, page, more.words);
+    return withMissed(
+      more,
+      lone.map((w) => w.box),
+      async () => ({ words: lone }),
+    );
+  };
+  const file = join(dir, `plat-${randomUUID()}.png`);
+  const bend = await flattenFile(img, file).catch(logged("altair-pdf-plat", null));
+  const plain = await (bend ? readAsIs(dir, img, lang, page, mode) : read(img));
+  if (!bend) return plain;
+  const flat = await read(file);
+  await rm(file, { force: true });
+  const { width, height } = readImageHeader(await readFile(img))!;
+  const back = flat.words.map((w) => ({ ...w, box: unbend(w.box, bend, width, height) }));
+  // À peu près à égalité, la page plate est la bonne : une ligne courbe se lit en morceaux, dont certains deux fois.
+  return merit(flat.words) > 0.85 * merit(plain.words)
+    ? { text: flat.text, words: back, level: flat.words, other: plain.words }
+    : { ...plain, other: back };
 }
 
 /**
@@ -339,10 +480,9 @@ export function parseOsd(out: string): 0 | 90 | 180 | 270 {
   return conf >= 2 && (rot === 90 || rot === 180 || rot === 270) ? rot : 0;
 }
 
-/** Mots lus sans hésitation : départage deux lectures de la même page. */
-async function sureWords(dir: string, path: string): Promise<number> {
-  const { words } = await ocrImageFile(dir, path, "fra+eng", 1);
-  return words.filter((w) => w.conf >= 70 && /[\p{L}\d]{2}/u.test(w.text)).length;
+/** Valeur de la lecture d'une image, une fois à plat : départage deux préparations de la même page. */
+async function worth(dir: string, path: string): Promise<number> {
+  return Math.max(0, merit((await ocrImageFile(dir, path, "fra+eng", 1)).words));
 }
 
 export interface UprightImage {
@@ -364,13 +504,20 @@ export async function uprightForOcr(dir: string, path: string, added = false): P
   if (!img || !tilt) return { ...(await quarterTurned(dir, path)), tilt: 0 };
   const flat = path.replace(/\.[a-z]+$/i, "-redresse.png");
   await writeFile(flat, await straighten(img, tilt).encode("png"));
+  // Encore gondolée une fois redressée : ses lignes ne penchent pas toutes pareil, la mise à plat s'en charge mieux.
+  if (!added && Math.abs(tilt) <= 6 && (await flattenFile(flat, null).catch(logged("altair-pdf-plat", null))))
+    return { ...(await quarterTurned(dir, path)), tilt: 0 };
   const level = await quarterTurned(dir, flat);
   if (added) return { ...level, tilt };
   const plain = await quarterTurned(dir, path);
-  // Penchée, une page donne des mots coupés en deux, qui comptent double : à peu près à égalité, la page droite est la bonne.
-  const better = (await sureWords(dir, level.path)) > 0.7 * (await sureWords(dir, plain.path));
+  const better = (await worth(dir, level.path)) > (await worth(dir, plain.path));
   return better ? { ...level, tilt } : { ...plain, tilt: 0 };
 }
+
+/** De combien la lecture des traits seuls doit être meilleure pour être retenue. */
+const LAST_RESORT = 2;
+/** À peu près à égalité, la page éclaircie est la bonne : dans l'ombre, les filets donnent des mots inventés. */
+const EVENED = 0.85;
 
 async function quarterTurned(dir: string, path: string): Promise<Omit<UprightImage, "tilt">> {
   const even = await evenLight(path);
@@ -379,12 +526,13 @@ async function quarterTurned(dir: string, path: string): Promise<Omit<UprightIma
   const turn = r ? parseOsd(r.stdout.toString("utf8") + r.stderr) : 0;
   const plain = await turned(path, turn);
   if (!even.length) return plain;
-  let best = { ...plain, sure: await sureWords(dir, plain.path) };
+  let best = { ...plain, worth: await worth(dir, plain.path) };
   const strokes = await strokesOnly(path);
   for (const e of strokes ? [...even, strokes] : even) {
     const clear = await turned(e, turn);
-    const sure = clear.turn === plain.turn ? await sureWords(dir, clear.path) : 0;
-    if (sure > best.sure) best = { ...clear, sure };
+    const value = clear.turn === plain.turn ? await worth(dir, clear.path) : 0;
+    // Les traits seuls sortent un mot de l'ombre, mais rongent les chiffres (un 8 devient 3) : en dernier recours seulement.
+    if (value > best.worth * (e === strokes ? LAST_RESORT : EVENED)) best = { ...clear, worth: value };
   }
   return { path: best.path, turn: best.turn };
 }

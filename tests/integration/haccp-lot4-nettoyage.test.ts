@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { listCleaningRecords, recordCleaning, saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-routines";
+import { listCleaningRecords, recordCleaning } from "@/lib/services/haccp/haccp-nettoyage-releves";
+import { saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 /** HX-16 (audit HACCP v0.610) : validation en un geste gardée, mais pas de revalidation le même jour ni d'heure future. */

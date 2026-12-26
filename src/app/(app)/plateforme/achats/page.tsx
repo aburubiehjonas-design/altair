@@ -6,7 +6,7 @@ import { requirePage } from "@/lib/auth/session";
 import { BASE_ACHATS_ACTIVE } from "@/lib/purchasing/central";
 import Link from "next/link";
 import { listCatalog, listCatalogSuppliers, platformPurchasingRole } from "@/lib/services/platform/platform-catalog";
-import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
+import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases-commun";
 import { D } from "@/lib/finance";
 import { ActionForm } from "@/components/ui/action-form";
 import { PRODUCT_VAT_OPTIONS, vatLabel, vatOptionValue } from "@/lib/purchasing/product-vat";

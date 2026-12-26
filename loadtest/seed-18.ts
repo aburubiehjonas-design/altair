@@ -8,10 +8,12 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift } from "@/lib/services/team/planning";
 import { punch } from "@/lib/services/team/clock";
-import { saveEquipment, recordTemperatures } from "@/lib/services/haccp/haccp";
-import { createCleaningPreset, cleaningDueOn, recordCleaning } from "@/lib/services/haccp/haccp-routines";
+import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
+import { recordTemperatures } from "@/lib/services/haccp/haccp-temperatures";
+import { createCleaningPreset } from "@/lib/services/haccp/haccp-nettoyage-plan";
+import { cleaningDueOn, recordCleaning } from "@/lib/services/haccp/haccp-nettoyage-releves";
 import { recordTrace } from "@/lib/services/haccp/haccp-trace";
-import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
 import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
 import { receiveOrder } from "@/lib/services/purchasing/orders-reception";

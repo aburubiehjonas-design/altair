@@ -383,7 +383,7 @@ export default async function RecallsPage({
                 <Input
                   name="q"
                   defaultValue={q}
-                  placeholder="Nom, marque, lot, code-barres"
+                  placeholder="Nom, lot, code…"
                   maxLength={80}
                   aria-label="Produit, marque, n° de lot ou code-barres"
                 />

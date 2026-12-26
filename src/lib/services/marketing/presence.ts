@@ -15,13 +15,14 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { loadAccessContext } from "@/lib/services/core/access";
-import { membersWith, settleNotifications } from "@/lib/services/core/notification-center";
+import { membersWith } from "@/lib/services/core/notification-commun";
+import { settleNotifications } from "@/lib/services/core/notification-center";
 import { notify } from "@/lib/services/core/feedback";
 import { percentFigure } from "@/lib/reports/closing";
 import { alertSummary, isCopyField, presenceReport, type CopyField } from "@/lib/seo/presence";
 import type { MetaFetcher } from "@/lib/social/meta";
 import { getVisibility } from "./visibility";
-import { getFacebookPage, getMetaStatus } from "./social";
+import { getFacebookPage, getMetaStatus } from "./social-connexion";
 import { GOOGLE_LISTING_PROVIDER } from "./google-review-cleanup";
 import { SeoError } from "./seo";
 

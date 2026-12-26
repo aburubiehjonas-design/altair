@@ -20,10 +20,17 @@ import { pluriel } from "@/lib/format/pluriel";
 import { CURRENT_ESTABLISHMENT } from "@/lib/shell/settings-index";
 import { loadScope } from "../../../scope-data";
 import { EstablishmentEditForm } from "../../forms";
+import { siretOtherCompany } from "@/lib/services/account/structure";
 import { canDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
 import { logged } from "@/lib/fallback";
 
 export const metadata: Metadata = { title: "Fiche de l'établissement" };
+
+const DESCRIPTION: Record<string, string> = {
+  identite: "Reprise sur vos contrats et devis. Tapez le SIRET : la fiche se remplit seule.",
+  employeur: "Ce que vos contrats et vos DPAE reprennent sur l'employeur.",
+  signature: "Signature, paraphe et tampon de l'employeur.",
+};
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -54,6 +61,7 @@ export default async function EstablishmentPage({
     throw err;
   }
   const missing = establishmentIdentityMissing(e);
+  const otherCompany = await siretOtherCompany(s.ctx, e).catch(logged("etablissements/[id]", null));
   // v0.286 : signataire des documents (président ou gérant), signature, paraphe et tampon de la société.
   // Mentions employeur (avant : page cachée Équipe › Employeur) : l'employeur, c'est la société de l'établissement.
   const canTeam = hasPermission(s.ctx, "team.manage");
@@ -84,11 +92,7 @@ export default async function EstablishmentPage({
     `/administration/etablissements/${e.id}${code === "identite" ? "" : `?onglet=${code}`}`;
   return (
     <>
-      <PageHeader
-        eyebrow="Mes restaurants"
-        title={`Fiche de « ${e.name} »`}
-        description="Reprise sur vos contrats et devis. Tapez le SIRET : la fiche se remplit seule."
-      />
+      <PageHeader eyebrow="Mes restaurants" title={`Fiche de « ${e.name} »`} description={DESCRIPTION[tab]} />
       {tabs.length > 1 && (
         <nav
           aria-label="Parties de la fiche"
@@ -147,6 +151,12 @@ export default async function EstablishmentPage({
                 {e.siret
                   ? `${e.siret}${isValidSiret(e.siret) ? "" : " (clé de contrôle invalide)"}`
                   : "Donnée manquante"}
+                {otherCompany && (
+                  <span className="block text-xs text-wait-deep" data-siret-autre-societe>
+                    Ce n&apos;est pas celui de « {otherCompany.legalName} » (SIREN {otherCompany.siren}). Corrigez le
+                    SIRET ici, ou le SIREN dans la fiche de la société.
+                  </span>
+                )}
               </dd>
               <dt className="text-muted">Code APE</dt>
               <dd>

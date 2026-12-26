@@ -12,7 +12,8 @@ import { addDaysIso, monthOf } from "@/lib/reports/period";
 import { cashPosition } from "@/lib/services/finance/cash-position";
 import { profitability } from "@/lib/services/finance/forecast";
 import { salesGrouped } from "@/lib/services/finance/sales";
-import { purchaseLinesOf, signed } from "@/lib/services/purchasing/purchases";
+import { purchaseLinesOf } from "@/lib/services/purchasing/purchases-analyse";
+import { signed } from "@/lib/services/purchasing/purchases-commun";
 import {
   LIGNES_MAX,
   absent,
@@ -27,7 +28,8 @@ import {
   periodeDe,
   type Demande,
 } from "@/lib/services/steering/ialtair-commun";
-import { chargeDite, ventes } from "@/lib/services/steering/ialtair-finance";
+import { chargeDite } from "@/lib/services/steering/ialtair-postes";
+import { ventes } from "@/lib/services/steering/ialtair-ventes";
 import { getOperatingResult, getSalesMetrics } from "@/lib/services/steering/reporting";
 
 type De<G extends Mesure["genre"]> = Extract<Mesure, { genre: G }>;

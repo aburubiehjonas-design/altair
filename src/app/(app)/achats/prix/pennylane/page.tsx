@@ -5,7 +5,7 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { pennylanePriceReview } from "@/lib/services/finance/pennylane-prices";
-import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
+import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases-commun";
 import { formatQuantity, formatUnitPrice } from "@/lib/finance";
 import {
   Alert,

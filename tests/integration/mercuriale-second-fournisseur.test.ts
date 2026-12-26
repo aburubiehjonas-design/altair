@@ -7,7 +7,7 @@ import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { addDays } from "@/lib/finance";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createProduct, getProduct } from "@/lib/services/purchasing/products";
 import { getRecipe, saveRecipe } from "@/lib/services/purchasing/recipes";
 import { applyPriceList, previewPriceList, recentPriceChanges } from "@/lib/services/purchasing/price-import";

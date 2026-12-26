@@ -9,10 +9,11 @@ import { serviceDay } from "@/lib/haccp/service-time";
 import { correspond, motsPropres } from "@/lib/ialtair/precision";
 import { lirePeriode, nomJour } from "@/lib/ialtair/periode";
 import type { Bloc } from "@/lib/ialtair/reponse";
-import { readingsByEquipment, todayRound } from "@/lib/services/haccp/haccp";
+import { readingsByEquipment, todayRound } from "@/lib/services/haccp/haccp-temperatures";
 import { pestOverview } from "@/lib/services/haccp/pest-control";
 import { openRecallAlerts } from "@/lib/services/haccp/product-recalls";
-import { cleaningPlan, listFryers, listOilChecks } from "@/lib/services/haccp/haccp-routines";
+import { cleaningPlan } from "@/lib/services/haccp/haccp-nettoyage-plan";
+import { listFryers, listOilChecks } from "@/lib/services/haccp/haccp-huiles";
 import {
   LIGNES_MAX,
   SITES_MAX,

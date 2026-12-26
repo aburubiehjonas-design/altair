@@ -10,14 +10,12 @@ import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { coversAllEstablishments } from "@/lib/services/core/scope";
-import {
-  LOSS_REASONS,
-  getProduct,
-  productMovements,
-  productVocabulary,
-  stockLevels,
-} from "@/lib/services/purchasing/products";
-import { PURCHASE_UNITS, listSuppliers } from "@/lib/services/purchasing/purchases";
+import { LOSS_REASONS } from "@/lib/services/purchasing/products-commun";
+import { getProduct, productVocabulary } from "@/lib/services/purchasing/products";
+import { productMovements } from "@/lib/services/purchasing/stocks-mouvements";
+import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
+import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases-commun";
+import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { D, EXPENSE_CATEGORIES, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Button, Card, CardTitle, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";

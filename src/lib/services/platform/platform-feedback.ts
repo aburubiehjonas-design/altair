@@ -13,7 +13,8 @@ import { STATUS_CODES, cleanText, statusDef, type AdminFilter, KIND_CODES } from
 import { feedbackAnswerMail } from "@/lib/mail/messages";
 import { CURRENT_RELEASE } from "@/lib/releases";
 import { writeAudit } from "@/lib/services/core/audit";
-import { dispatchNotification, type NotificationInput } from "@/lib/services/core/notification-center";
+import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { type NotificationInput } from "@/lib/services/core/notification-commun";
 import { PlatformActionError, assertPlatformAdmin } from "@/lib/services/platform/platform";
 import { sansFichiers } from "@/lib/db/sans-fichiers";
 

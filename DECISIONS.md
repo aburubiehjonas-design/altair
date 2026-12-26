@@ -1111,3 +1111,11 @@ parce que des relances partaient vers 2 h ; chaque personne peut l'arrêter. Ran
 - Décision : un volume du serveur, gratuit, plutôt qu'un stockage payant. Éteint par défaut : avec quelques restaurants, tout garder dans la base reste plus simple. À allumer quand la base dépasse environ 10 Go (Admin ALTAIR › Base de données › Santé).
 - Sans migration : la ligne garde un contenu vide. Le retour arrière est un réglage, et les images restent lisibles pendant le déplacement.
 - Limite : avec plusieurs serveurs, ce dossier doit être commun à tous.
+
+## ADR-470 : abonnement prélevé par la banque de l'éditeur, sans prestataire de paiement (v0.2297, 25/12/2026)
+- Contexte : décisions de Jonas du 25/12. Une formule à 249 € HT par mois et par restaurant, un an d'engagement repris pour un an, prélèvement fait par lui avec sa banque, accès fermé sans paiement.
+- Décision : ALTAIR recueille le mandat SEPA et la signature (case et bouton, texte exact chiffré, empreinte, date, adresse IP), émet les factures et le fichier `pain.008` ; le fondateur le dépose à sa banque et enregistre la réponse. La version Stripe préparée du 21 au 23/12 est retirée du code.
+- Paiement d'avance : facture le 10, débit le 15 pour le mois suivant, donc une marge pour régler un refus avant le 1er. Un premier mois demandé trop tard se règle par virement, plutôt que d'ouvrir l'accès sans être payé.
+- Un fichier non confirmé ne ferme aucun compte : l'oubli vient de l'éditeur. Un fichier n'est jamais modifié ; il s'abandonne en entier si la banque ne l'a pas pris.
+- Écarté : contrat Core remplacé par B2B (mandat à faire enregistrer par chaque membre dans sa banque) ; coupure immédiate d'une équipe quand un restaurant s'ajoute (sept jours pour le virement).
+- Retour arrière : supprimer la ligne `billing_settings` ferme les abonnements ; plus personne n'est coupé et aucune facture ne part.

@@ -31,8 +31,9 @@ import {
   PRODUCTION_FAMILIES,
   resolveFamilies,
 } from "@/lib/haccp/ccp";
-import { listEquipment } from "@/lib/services/haccp/haccp";
-import { cleaningPlan, listChecklistTemplates } from "@/lib/services/haccp/haccp-routines";
+import { listEquipment } from "@/lib/services/haccp/haccp-materiel";
+import { cleaningPlan } from "@/lib/services/haccp/haccp-nettoyage-plan";
+import { listChecklistTemplates } from "@/lib/services/haccp/haccp-listes-controle";
 import { listCoolingMethods } from "@/lib/services/haccp/haccp-cooling";
 import { shelfLifeSettings } from "@/lib/services/haccp/kitchen-labels";
 import { haccpPeriodSummary } from "@/lib/services/haccp/haccp-period-summary";

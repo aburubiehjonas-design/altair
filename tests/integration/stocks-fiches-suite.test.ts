@@ -3,7 +3,8 @@ import { and, eq } from "drizzle-orm";
 import { D } from "@/lib/finance";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { cancelInvoice, createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { cancelInvoice, createInvoice } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { importSalesFile } from "@/lib/services/finance/sales";
 import {
   createInventory,
@@ -13,7 +14,7 @@ import {
   StockError,
 } from "@/lib/services/purchasing/stock";
 import { recipeVersionHistory, saveRecipe } from "@/lib/services/purchasing/recipes";
-import { saveStockSettings, stockLevels } from "@/lib/services/purchasing/products";
+import { saveStockSettings, stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import {
   SalesRecipeError,
   listProductMappings,

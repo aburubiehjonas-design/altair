@@ -278,7 +278,7 @@ async function setEstablishmentLocationUneFois(
         )
         .returning({ id: schema.reviewAutopublish.establishmentId });
       autopublishReset = del.length > 0;
-      const r = await forgetSyncedReviews(tx, ctx.organizationId, eq(V.establishmentId, establishmentId), new Date());
+      const r = await forgetSyncedReviews(tx, ctx.organizationId, establishmentId, new Date());
       reviewsDeleted = r.deleted;
       reviewsUnlinked = r.unlinked;
       // Actualités Google (v0.133) : préparées pour l'ancienne fiche, annulées ; publication automatique à reconfirmer.

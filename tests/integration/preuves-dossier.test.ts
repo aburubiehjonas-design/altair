@@ -8,14 +8,15 @@ import { collectStream, zipStream } from "@/lib/files/zip";
 import { exportOrganizationData } from "@/lib/services/account/organization-export";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { clockEventPhoto, clockEventSignature, punch, purgeExpiredPunchProofs } from "@/lib/services/team/clock";
+import { clockEventPhoto, clockEventSignature, purgeExpiredPunchProofs } from "@/lib/services/team/clock-preuves";
+import { punch } from "@/lib/services/team/clock";
 import {
   deplacerPreuves,
   entretenirDossierPreuves,
   nettoyerDossierPreuves,
 } from "@/lib/services/team/preuves-pointage";
 import { createEmployee } from "@/lib/services/team/team";
-import { testPng } from "../fixtures/png";
+import { testJpeg, testPng } from "../fixtures/png";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // C12-010 : photos et signatures de pointage dans un dossier du serveur. Données fictives uniquement.
@@ -23,9 +24,7 @@ let A: Awaited<ReturnType<typeof makeTenant>>;
 let B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, emp: string, dossier: string;
 let minute = 0;
-const JPEG = new Uint8Array([
-  0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xd9,
-]);
+const JPEG = testJpeg();
 const T0 = new Date("2026-11-24T09:00:00+01:00");
 
 beforeAll(async () => {

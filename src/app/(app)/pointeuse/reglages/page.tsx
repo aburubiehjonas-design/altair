@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
-import { PHOTO_MODES, PHOTO_MODE_LABEL, getPhotoMode, getQrEnabled } from "@/lib/services/team/clock";
+import { PHOTO_MODES, PHOTO_MODE_LABEL, getPhotoMode } from "@/lib/services/team/clock-preuves";
+import { getQrEnabled } from "@/lib/services/team/clock-qr";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";

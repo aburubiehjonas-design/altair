@@ -9,7 +9,7 @@ import { D, Money } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { receptionExpirySchema, insertReceptionLotsUnchecked } from "@/lib/services/haccp/stock-expiry";
 import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
-import { countCovering } from "@/lib/services/purchasing/products";
+import { countCovering } from "@/lib/services/purchasing/stocks-mouvements";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import {
   isoDate,
@@ -201,6 +201,12 @@ export async function receiveOrder(ctx: AccessContext, id: string, input: Recept
 export async function receptionCountedOn(ctx: AccessContext, id: string, dbx: DB = defaultDb): Promise<string | null> {
   const o = await mustLoad(ctx, id, dbx, ["received"]);
   return o.receivedDate ? countCovering(ctx, o.establishmentId, o.receivedDate, dbx) : null;
+}
+
+/** Aucun inventaire validé dans ce restaurant : le stock reste inconnu, l'écran ne dit pas « le stock est à jour ». */
+export async function receptionNeverCounted(ctx: AccessContext, id: string, dbx: DB = defaultDb): Promise<boolean> {
+  const o = await mustLoad(ctx, id, dbx, ["received"]);
+  return (await countCovering(ctx, o.establishmentId, "1900-01-01", dbx)) === null;
 }
 
 /**

@@ -12,7 +12,7 @@ vi.mock("@/lib/services/team/signatures", () => ({
   mySignatures: async () =>
     Array.from({ length: etat.aSigner }, () => ({ status: "en_attente", expiresAt: new Date("2999-01-01") })),
 }));
-vi.mock("@/lib/services/team/employee-space", () => ({
+vi.mock("@/lib/services/team/employee-mon-planning", () => ({
   publishedWeek: async () => ({
     published: true,
     changedAt: null,

@@ -2,7 +2,7 @@ import { ChevronDown } from "lucide-react";
 import { ponctuation } from "@/lib/format/ponctuation";
 import Link from "next/link";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { getPreferences } from "@/lib/services/core/notification-center";
+import { getPreferences } from "@/lib/services/core/notification-preferences";
 import { CHANNELS, TOPIC_GROUPS, topicShown } from "@/lib/notify/catalog";
 import { LEAVE_PREF, NIGHT_FROM, NIGHT_PREF, NIGHT_TO } from "@/lib/notify/priority";
 import { moduleVisible, type ModuleView } from "@/lib/modules/packs";

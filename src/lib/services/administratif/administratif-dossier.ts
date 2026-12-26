@@ -24,7 +24,7 @@ import { siteUrl } from "@/lib/site/url";
 import { fichierRemplace, pieceOuAvis } from "@/lib/files/piece-illisible";
 import { readPayslip } from "@/lib/services/administratif/administratif-paie";
 import { purchasesPdf } from "@/lib/services/administratif/administratif-achats";
-import { sniffMime } from "@/lib/services/team/employee-space";
+import { sniffMime } from "@/lib/services/team/employee-commun";
 import { fileSensitivity } from "@/lib/team/file-rules";
 import { logged } from "@/lib/fallback";
 import { printCopy } from "@/lib/pdf-engine/print-copy";
@@ -34,7 +34,7 @@ import { sealedHaccpDossier, sealedHaccpPms } from "@/lib/services/haccp/haccp-s
 import { labOverview, readLabDocument } from "@/lib/services/haccp/lab-sampling";
 import { pestOverview, readPestDocument } from "@/lib/services/haccp/pest-control";
 import { duerpPdf, getDuerpVersion } from "@/lib/services/compliance/compliance-duerp";
-import { postingsPdf } from "@/lib/services/compliance/compliance-postings";
+import { listPostings, postingsPdf } from "@/lib/services/compliance/compliance-postings";
 import { rhInspectionDossier, rhPartOf, type RhPart } from "@/lib/services/team/rh-inspection";
 import {
   adminBoard,
@@ -156,19 +156,33 @@ async function modulePlan(
       ];
     default: {
       const codes = pieceByCode(p.code)?.postings;
+      if (!codes) return [];
+      // Le contrôleur ne reçoit que des affiches complètes, jamais une feuille « À compléter » (C05-104).
+      const { postings } = await listPostings(ctx, est, dbx, {}, today);
+      const ready = new Set(postings.filter((x) => x.applies && !x.missing.length).map((x) => x.model.code));
       if (codes === "salaries")
         return [
           one(
             "affiches-du-personnel.pdf",
-            async () => (await postingsPdf(ctx, est, { paper: "A4", today, audience: "salaries" }, dbx)).bytes,
+            async () =>
+              (
+                await postingsPdf(
+                  ctx,
+                  est,
+                  { paper: "A4", today, audience: "salaries", skip: (code) => !ready.has(code) },
+                  dbx,
+                )
+              ).bytes,
           ),
         ];
-      return (codes ?? []).map((code) =>
-        one(
-          `affiche-${code.replace(/_/g, "-")}.pdf`,
-          async () => (await postingsPdf(ctx, est, { paper: "A4", today, code }, dbx)).bytes,
-        ),
-      );
+      return codes
+        .filter((code) => ready.has(code))
+        .map((code) =>
+          one(
+            `affiche-${code.replace(/_/g, "-")}.pdf`,
+            async () => (await postingsPdf(ctx, est, { paper: "A4", today, code }, dbx)).bytes,
+          ),
+        );
     }
   }
 }

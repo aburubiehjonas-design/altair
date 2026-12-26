@@ -14,7 +14,8 @@ import {
 } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { mustChangePassword } from "@/lib/services/team/own-password";
-import { CORRECTION_FIELDS, myProfile } from "@/lib/services/team/employee-space";
+import { CORRECTION_FIELDS } from "@/lib/services/team/employee-demandes";
+import { myProfile } from "@/lib/services/team/employee-space";
 import { categoryLabel, contractKindLabel } from "@/lib/team/hr";
 import { initials } from "@/lib/team/emargement";
 import { otherToolsHref } from "@/lib/team/my-space";
@@ -203,7 +204,8 @@ export default async function MyProfilePage() {
                       : categoryLabel(c.category)}
                   </Row>
                   <Row label="Depuis le">{day(c.startDate)}</Row>
-                  {c.endDate && <Row label="Jusqu'au">{day(c.endDate)}</Row>}
+                  {p.currentEnd && <Row label="Jusqu'au">{day(p.currentEnd)}</Row>}
+                  {p.nextAmendment && <Row label="Avenant à partir du">{day(p.nextAmendment.startDate)}</Row>}
                   {p.trialEndDate && <Row label="Fin d'essai">{day(p.trialEndDate)}</Row>}
                   <Row label="Durée">
                     {c.weeklyHours ? `${String(Number(c.weeklyHours)).replace(".", ",")} h par semaine` : null}

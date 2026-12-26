@@ -72,7 +72,7 @@ function Step({
 
 /** Fermeture du compte par le propriétaire (AUTONOMIE-004) : archive, nom retapé, effacement 30 jours plus tard (annulable). */
 export default async function CloseAccountPage() {
-  const s = await requirePage();
+  const s = await requirePage(undefined, { arret: true });
   const owner = s.ctx.role === "owner" && s.ctx.establishmentIds === null;
   if (!owner || s.org.isTest) {
     return (

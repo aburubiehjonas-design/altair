@@ -4,7 +4,8 @@ import "../globals.css";
 import Link from "next/link";
 import { closureDate } from "@/lib/services/account/account-closure";
 import { FlaskConical, LifeBuoy, LogOut } from "lucide-react";
-import { requestPath, requestPathAndSearch, requirePage } from "@/lib/auth/session";
+import { BillingBanner } from "@/components/shell/billing-banner";
+import { currentBilling, requestPath, requestPathAndSearch, requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL, hasPermission } from "@/lib/auth/permissions";
 import { storeAppTabs } from "@/lib/pwa/store-tabs";
 import { unreadNotificationCount } from "@/lib/services/core/feedback";
@@ -57,11 +58,7 @@ import { headers, cookies } from "next/headers";
 import { peutDemander } from "@/lib/ialtair/droits";
 import { storeAppAllows, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { listEstablishments } from "@/lib/services/account/structure";
-import {
-  ESTABLISHMENT_COOKIE,
-  PAGE_ESTABLISHMENT_HEADER,
-  rememberedEstablishment,
-} from "@/lib/web/establishment-choice";
+import { ESTABLISHMENT_COOKIE, rememberedEstablishment } from "@/lib/web/establishment-choice";
 import { RestaurantSwitcher, type RestaurantGroup } from "@/components/shell/restaurant-switcher";
 import { Breadcrumbs } from "@/components/shell/breadcrumbs";
 import { NavCategoriesProvider } from "@/components/shell/crumb-trail";
@@ -92,7 +89,7 @@ import { initiales } from "@/lib/format/initiales";
 import { switchRestaurantAction } from "./restaurant-actions";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const s = await requirePage();
+  const s = await requirePage(undefined, { arret: true });
   const refusal = (await cookies()).get(REFUSAL_COOKIE)?.value ?? null;
   const chosenRestaurant = (await cookies()).get(ESTABLISHMENT_COOKIE)?.value ?? "all";
   // Tablette ou téléphone appairé (HACCP ou Achats) : son module seul, sans menu ni compte.
@@ -209,7 +206,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const limited = !hasPermission(s.ctx, "dashboard.view");
   // Audit vitesse du 21/12 : les lectures de l'en-tête partent ensemble (avant, le bouton « Restaurant » et le sélecteur
   // de société attendaient la fin des quatre premières, soit trois allers-retours de base au lieu d'un).
-  const [notes, seen, me, layout, restaurants, switchGroups] = await Promise.all([
+  const [notes, seen, me, layout, restaurants, switchGroups, billing] = await Promise.all([
     // Accessoires de l'en-tête : en panne, chacun s'efface et la page s'ouvre quand même (audit 360°, chantier 08, tour 31).
     unreadNotificationCount(s.ctx).catch(logged("en-tete-cloche", 0)),
     seenRelease(s.ctx.userId).catch(logged("en-tete-nouveautes", CURRENT_RELEASE.version)),
@@ -220,6 +217,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     // Sélecteur sous le logo : ses sociétés ; équipe ALTAIR (v0.307), aussi les restaurants clients (tous pour le
     // super-administrateur, ceux confiés pour un pôle), y compris pendant une assistance pour passer de l'un à l'autre.
     organizationSwitchGroups(s).catch(logged("en-tete-societes", [])),
+    currentBilling().catch(logged("en-tete-abonnement", null)),
   ]);
   // Menu et onglets calculés depuis les droits réels (MET-001/002, UX-004) : aucun lien vers « Accès refusé ».
   const nav = navigationFor(s.ctx, {
@@ -247,6 +245,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         members: hasPermission(s.ctx, "members.manage"),
         journal: hasPermission(s.ctx, "audit.view"),
         console: platformConsole,
+        billing: !!billing && hasPermission(s.ctx, "structure.manage"),
       },
     },
   );
@@ -432,6 +431,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </span>
           </div>
         )}
+        {/* Offre payante : fin proche de la période gratuite ou paiement refusé. Jamais dans une application des stores. */}
+        {!storeApp && s.ctx.role === "owner" && billing && <BillingBanner state={billing} />}
         {annonceErreurs && (
           <div
             role="status"
@@ -616,11 +617,9 @@ async function restaurantChoices(
   const ests = (await listEstablishments(s.ctx)).map((r) => ({ id: r.e.id, name: r.e.name }));
   const others = s.orgs.filter((o) => o.id !== s.org.id);
   if (ests.length < 2 && !others.length) return null;
-  // L'en-tête montre le restaurant de la page (« ?e= », UX-10), sinon le choix retenu.
+  // Choix retenu ; le restaurant de la page (« ?e= », UX-10) passe devant dans `RestaurantSwitcher`, qui suit l'adresse.
   const ids = ests.map((e) => e.id);
-  const remembered =
-    rememberedEstablishment((await headers()).get(PAGE_ESTABLISHMENT_HEADER), ids) ??
-    rememberedEstablishment((await cookies()).get(ESTABLISHMENT_COOKIE)?.value, ids);
+  const remembered = rememberedEstablishment((await cookies()).get(ESTABLISHMENT_COOKIE)?.value, ids);
   const groups: RestaurantGroup[] = [
     {
       label: s.org.name,

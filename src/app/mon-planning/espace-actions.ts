@@ -3,13 +3,9 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import {
-  SpaceError,
-  cancelAbsenceRequest,
-  requestAbsence,
-  requestProfileCorrection,
-  updateMyContact,
-} from "@/lib/services/team/employee-space";
+import { SpaceError } from "@/lib/services/team/employee-commun";
+import { cancelAbsenceRequest, requestAbsence, requestProfileCorrection } from "@/lib/services/team/employee-demandes";
+import { updateMyContact } from "@/lib/services/team/employee-space";
 import { CONTACT_FIELDS, readShownContact } from "@/lib/team/contact-shown";
 import { readShownAvailability } from "@/lib/team/availability";
 import { deliverAfterResponse } from "@/lib/web/mail-after";

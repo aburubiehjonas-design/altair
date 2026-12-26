@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { REQUEST_STATUS_LABEL, holidaysInRequest, listAbsenceRequests } from "@/lib/services/team/employee-space";
+import { REQUEST_STATUS_LABEL, holidaysInRequest, listAbsenceRequests } from "@/lib/services/team/employee-demandes";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { absenceLabel, postedAbsencesText } from "@/lib/team/planning";
 import { awayText, type AwayColleague } from "@/lib/team/absence-overlap";
@@ -16,6 +16,8 @@ export const metadata: Metadata = { title: "Demandes d'absence" };
 const day = (d: string) => d.split("-").reverse().join("/");
 const period = (r: { startDate: string; endDate: string; part: string }) =>
   `${r.startDate === r.endDate ? `le ${day(r.startDate)}` : `du ${day(r.startDate)} au ${day(r.endDate)}`}${r.part === "matin" ? " (matin)" : r.part === "apres_midi" ? " (après-midi)" : ""}`;
+
+const DATE = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris" });
 
 export default async function AbsenceRequests() {
   const s = await requirePage("team.view");
@@ -60,9 +62,7 @@ export default async function AbsenceRequests() {
             const holidays = holidaysInRequest(r, unit, postalCode);
             return (
               <Card key={r.id}>
-                <CardTitle
-                  hint={`${team} · demandé le ${r.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}`}
-                >
+                <CardTitle hint={`${team} · demandé le ${DATE.format(r.createdAt)}`}>
                   {firstName} {lastName}
                 </CardTitle>
                 <p className="text-sm">

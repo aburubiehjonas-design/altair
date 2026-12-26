@@ -10,36 +10,38 @@ import { ZodError, z } from "zod";
 import { currentSession, refusPrenom, requirePage } from "@/lib/auth/session";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
-import { PurchaseError, findOrCreateSupplierByName } from "@/lib/services/purchasing/purchases";
+import { PurchaseError } from "@/lib/services/purchasing/purchases-commun";
+import { findOrCreateSupplierByName } from "@/lib/services/purchasing/purchases-fournisseurs";
+import { HaccpError } from "@/lib/haccp/errors";
+import { cancelReading, recordTemperatures } from "@/lib/services/haccp/haccp-temperatures";
 import {
-  HaccpError,
-  cancelReading,
   cancelReceptionControl,
   createReceptionControl,
-  recordTemperatures,
+  type ReceptionInput,
+} from "@/lib/services/haccp/haccp-livraisons";
+import {
   addStarterEquipment,
   saveEquipment,
   setEquipmentArchived,
   deleteEquipment,
   type EquipmentInput,
-  type ReceptionInput,
-} from "@/lib/services/haccp/haccp";
+} from "@/lib/services/haccp/haccp-materiel";
 import {
   archiveChecklistTemplate,
-  archiveCleaning,
   cancelChecklistRun,
-  cancelCleaningRecord,
-  cancelOilCheck,
-  createCleaningPreset,
-  recordCleaning,
-  recordOilCheck,
   saveChecklistTemplate,
+  submitChecklist,
+} from "@/lib/services/haccp/haccp-listes-controle";
+import {
+  archiveCleaning,
+  createCleaningPreset,
   saveCleaningTask,
   saveZone,
-  submitChecklist,
   deleteCleaning,
   moveCleaning,
-} from "@/lib/services/haccp/haccp-routines";
+} from "@/lib/services/haccp/haccp-nettoyage-plan";
+import { cancelCleaningRecord, recordCleaning } from "@/lib/services/haccp/haccp-nettoyage-releves";
+import { cancelOilCheck, recordOilCheck } from "@/lib/services/haccp/haccp-huiles";
 import {
   UNIDENTIFIED_TRACE_LABEL,
   readTraceLabel,

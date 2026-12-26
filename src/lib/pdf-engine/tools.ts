@@ -50,7 +50,7 @@ import {
   type PDFFont,
   type PDFObject,
 } from "pdf-lib";
-import { settleLayer } from "./ocr-layer";
+import { settleLayer, type Found } from "./ocr-layer";
 import { openPdf } from "./open-pdf";
 import { EDIT_COLORS, parseEdits, shownSize, toPdfPoint, type Edit } from "./annotate";
 import {
@@ -65,7 +65,7 @@ import {
   textWidth,
   type FontVerdict,
 } from "./text-edit";
-import { checkFinancialText, type FinanceReport } from "./finance-check";
+import { checkFinancialText, financeTries, INVOICE_MAX_TEXT, type FinanceReport } from "./finance-check";
 import { PdfEngineError, oneJobAtATime, qpdfJobFile, reportStep, runEngine, withWorkDir } from "./exec";
 import { addNote, changeImages, dropImages, fillFields, type ImageChange } from "./page-objects";
 import { fullPagePlacement, pageView } from "./geometry";
@@ -77,9 +77,12 @@ import {
   embedImage,
   imageForOcr,
   eraseImages,
+  forgottenFigures,
   mapLanes,
   type EmbeddedImage,
   ocrImageFile,
+  merit,
+  unbend,
   pageForOcr,
   pageImage,
   parseTesseractTsv,
@@ -129,9 +132,12 @@ import { verifySignatures, type SignatureReport } from "./signatures";
 import { lineDiff, pairPages, type DiffLine } from "./diff";
 import { OFFICE_RUNNERS } from "./office";
 import { pdfVersExcel } from "./excel";
-import { loadImageSafe } from "@/lib/images/safe-image";
+import { logged } from "@/lib/fallback";
+import { loadImageSafe, readImageHeader } from "@/lib/images/safe-image";
+import { unreadAfter, unreadCheck, type Box } from "./ocr-unread";
 import { type RealFormat } from "./sniff";
 import { removeLines } from "./text-remove";
+import { flattenFile, type Bend } from "./flatten";
 
 const optBool = (o: Opts, k: string, d: boolean) => (o[k] === undefined ? d : o[k] === "1" || o[k] === "true");
 /** Réglage chiffré : un nombre refusé est dit, jamais remplacé en silence par un autre. */
@@ -981,25 +987,32 @@ async function recadrer(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
 /** Au-delà, l'image et son masque restent deux fichiers : les réunir demanderait trop de mémoire. */
 const ALPHA_MAX_PIXELS = 12_000_000;
 
+/** Lignes de `pdfimages -list` : page, numéro, type, largeur, hauteur… */
+async function imageRows(dir: string, pdf: string): Promise<string[][]> {
+  const list = await runEngine("pdfimages", ["-list", pdf], { cwd: dir, maxOutputBytes: 32 * 1024 * 1024 });
+  return list.stdout
+    .toString("utf8")
+    .split("\n")
+    .slice(2)
+    .map((l) => l.trim().split(/\s+/))
+    .filter((r) => r.length > 5);
+}
+/** Colonnes « object ID » : numéro et génération ; une image écrite dans la page (« [inline] ») n'en a pas. */
+const imageId = (row: string[]) => (/^\d+$/.test(row[10] ?? "") ? `${row[10]} ${row[11]}` : null);
+
 /**
  * Chaque image une seule fois : un logo répété sur 40 pages n'est rangé qu'une fois dans le PDF, mais Poppler l'écrit à chaque
  * page. Logo détouré : le PDF range à part les couleurs et la transparence, réunies ici dans un seul PNG.
  */
 async function separateImages(dir: string, pdf: string, files: string[]): Promise<string[]> {
-  const list = await runEngine("pdfimages", ["-list", pdf], { cwd: dir, maxOutputBytes: 32 * 1024 * 1024 });
-  const rows = list.stdout
-    .toString("utf8")
-    .split("\n")
-    .slice(2)
-    .map((l) => l.trim().split(/\s+/));
-  if (rows.filter((r) => r.length > 5).length !== files.length) return files;
+  const rows = await imageRows(dir, pdf);
+  if (rows.length !== files.length) return files;
   const { createCanvas } = await import("@napi-rs/canvas");
   const out: string[] = [];
   const seen = new Set<string>();
   let repeated = false;
   for (const [i, file] of files.entries()) {
-    // Colonnes « object ID » : numéro et génération ; une image écrite dans la page (« [inline] ») n'en a pas.
-    const id = /^\d+$/.test(rows[i]![10]!) ? `${rows[i]![10]} ${rows[i]![11]}` : null;
+    const id = imageId(rows[i]!);
     if (rows[i]![2] !== "smask" && rows[i]![2] !== "mask") repeated = id !== null && seen.has(id);
     if (repeated) continue;
     if (id) seen.add(id);
@@ -1035,16 +1048,38 @@ async function separateImages(dir: string, pdf: string, files: string[]): Promis
   return out;
 }
 
+/**
+ * Pages qui apportent au moins une image pas encore vue : un logo repris sur toutes les pages n'est ainsi écrit qu'une
+ * fois sur le disque (C13-161). `null` : toutes.
+ */
+async function pagesWithNewImages(dir: string, p: PreparedPdf): Promise<number[] | null> {
+  const seen = new Set<string>();
+  const pages = new Set<number>();
+  const all = new Set<number>();
+  for (const row of await imageRows(dir, p.path)) {
+    const [page, id] = [Number(row[0]), imageId(row)];
+    if (!Number.isInteger(page) || page < 1 || page > p.info.pages) return null;
+    all.add(page);
+    if (id && seen.has(id)) continue;
+    if (id) seen.add(id);
+    pages.add(page);
+  }
+  return pages.size && pages.size < all.size ? [...pages] : null;
+}
+
 async function extraireImages(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "copy");
   if (!p.info.imagesCount) return { outputs: [], notes: ["Ce PDF ne contient aucune image."], engines: ["Poppler"] };
   // Les photos gardent leurs octets ; une page de fax (CCITT, JBIG2), illisible hors d'un PDF, devient un PNG sans perte ;
   // une image JPEG 2000 aussi : ni Windows, ni les navigateurs, ni Word ne l'ouvrent.
-  await runEngine("pdfimages", ["-q", "-png", "-j", p.path, join(dir, "img")], { cwd: dir });
+  const useful = await pagesWithNewImages(dir, p);
+  const src = useful ? join(dir, "pages-utiles.pdf") : p.path;
+  if (useful) await qpdfOk(dir, [p.path, "--pages", ".", useful.join(","), "--", src], "Extraction");
+  await runEngine("pdfimages", ["-q", "-png", "-j", src, join(dir, "img")], { cwd: dir });
   const all = await listFiles(dir, "img-");
   if (!all.length) throw new PdfEngineError("Aucune image n'a pu être extraite.");
-  const files = await separateImages(dir, p.path, all);
+  const files = await separateImages(dir, src, all);
   const data = files.map((f) => ({
     name: `${stem(p.name)}-${basename(f).replace(/^img-/, "")}`,
     read: () => readFile(f),
@@ -1255,6 +1290,8 @@ interface ReadResult {
   nativePages: number[];
   ocrPages: number[];
   meanConf: number | null;
+  /** Passages que l'OCR n'a pas su lire, par page. */
+  unread: Map<number, Box[]>;
   /** Texte de chaque page (natif, ou lu par OCR), et le PDF d'où il vient. */
   pdf?: { path: string; pages: string[] };
 }
@@ -1268,9 +1305,13 @@ async function readDocument(dir: string, f: InputFile, lang: string): Promise<Re
     if (images.length > OCR_MAX_PAGES_PER_JOB)
       throw new PdfEngineError(`${images.length} pages à lire par OCR, ${OCR_MAX_PAGES_PER_JOB} au plus en une fois.`);
     const read = [];
+    const unread = new Map<number, Box[]>();
     for (const [i, m] of images.entries()) {
       if (images.length > 1) reportStep(`Lecture de la page ${i + 1} sur ${images.length}`);
-      read.push(await ocrImageFile(dir, (await uprightForOcr(dir, await imageForOcr(dir, m, i))).path, lang, i + 1));
+      const { path } = await uprightForOcr(dir, await imageForOcr(dir, m, i));
+      const r = await ocrImageFile(dir, path, lang, i + 1);
+      unread.set(i + 1, await unreadAfter(path, r.words));
+      read.push(r);
     }
     const words = read.flatMap((r) => r.words);
     return {
@@ -1279,6 +1320,7 @@ async function readDocument(dir: string, f: InputFile, lang: string): Promise<Re
       nativePages: [],
       ocrPages: read.map((_, i) => i + 1),
       meanConf: mean(words),
+      unread,
     };
   }
   const p = await preparePdf(dir, 0, f);
@@ -1291,6 +1333,7 @@ async function readDocument(dir: string, f: InputFile, lang: string): Promise<Re
   if (toOcr.length) await assertLang(dir, lang);
   const texts: string[] = [];
   const words: OcrWord[] = [];
+  const unread = new Map<number, Box[]>();
   for (let pg = 1; pg <= p.info.pages; pg++) {
     if (!toOcr.includes(pg)) {
       texts.push(p.seenText[pg - 1] ?? "");
@@ -1299,6 +1342,7 @@ async function readDocument(dir: string, f: InputFile, lang: string): Promise<Re
     reportStep(`Lecture de la page ${toOcr.indexOf(pg) + 1} sur ${toOcr.length}`);
     const image = await pageForOcr(dir, p, pg);
     const r = await ocrImageFile(dir, image.path, lang, pg);
+    unread.set(pg, await unreadAfter(image.path, r.words));
     await eraseImages(dir, `ocr-${pg}`);
     texts.push(r.text);
     words.push(...r.words);
@@ -1309,6 +1353,7 @@ async function readDocument(dir: string, f: InputFile, lang: string): Promise<Re
     nativePages: p.info.textPages,
     ocrPages: toOcr,
     meanConf: mean(words),
+    unread,
     pdf: { path: p.viewPath, pages: texts },
   };
 }
@@ -1336,6 +1381,7 @@ async function ocrTexte(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
       status: (r.meanConf ?? 0) >= 85 && doubtful.length / Math.max(1, r.words.length) < 0.05 ? "ok" : "attention",
       detail: `${r.meanConf ?? 0} % en moyenne, ${pluriel(doubtful.length, "mot")} douteux à relire`,
     });
+  checks.push(...unreadCheck(r.unread));
   return {
     outputs: [{ name: `${stem(inputs[0]!.name)}-texte.txt`, path: out, mime: "text/plain; charset=utf-8", checks }],
     notes: [
@@ -1395,31 +1441,50 @@ async function ocrPdf(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRu
   const layers: string[] = [];
   const words: OcrWord[] = [];
   const turns: UprightImage[] = [];
+  const bends: (Bend | null)[] = [];
+  const added: (Found | null)[] = [];
+  const unread = new Map<number, Box[]>();
   for (const [i, pg] of toOcr.entries()) {
     reportStep(`Lecture de la page ${i + 1} sur ${toOcr.length}`);
     const prefix = join(dir, `ocr-${pg}`);
     const img = await uprightForOcr(dir, await hideOwnText(dir, p, pg, await pageImage(dir, p, pg)));
     turns.push(img);
-    const r = await runEngine(
-      "tesseract",
-      [img.path, `${prefix}-texte`, "-l", lang, "--psm", "3", "-c", "textonly_pdf=1", "pdf", "tsv"],
-      { cwd: dir },
-    );
-    if (r.code !== 0) throw new PdfEngineError(`La lecture de la page ${pg} a échoué.`);
-    await eraseImages(dir, `ocr-${pg}`);
-    layers.push(`${prefix}-texte.pdf`);
-    try {
-      words.push(...parseTesseractTsv(await readFile(`${prefix}-texte.tsv`, "utf8"), pg).words);
-    } catch {
-      /* TSV absent : la confiance n'est pas affichée pour cette page */
+    const read = async (path: string, to: string) => {
+      const args = [path, to, "-l", lang, "--psm", "3", "-c", "textonly_pdf=1", "pdf", "tsv"];
+      const r = await runEngine("tesseract", args, { cwd: dir });
+      if (r.code !== 0) throw new PdfEngineError(`La lecture de la page ${pg} a échoué.`);
+      // TSV absent : la confiance n'est pas affichée pour cette page.
+      const tsv = await readFile(`${to}.tsv`, "utf8").catch(() => null);
+      return { layer: `${to}.pdf`, words: tsv === null ? null : parseTesseractTsv(tsv, pg).words };
+    };
+    let best = await read(img.path, `${prefix}-texte`);
+    let bend = await flattenFile(img.path, `${prefix}-plat.png`).catch(logged("altair-pdf-plat", null));
+    if (bend) {
+      const flat = await read(`${prefix}-plat.png`, `${prefix}-texte-plat`);
+      if (merit(flat.words ?? []) > merit(best.words ?? [])) best = flat;
+      else bend = null;
     }
+    const { width, height } = readImageHeader(await readFile(img.path))!;
+    // Quantité seule dans sa case : oubliée par la lecture, elle serait introuvable dans le document rendu.
+    const found = best.words ? await forgottenFigures(dir, bend ? `${prefix}-plat.png` : img.path, pg, best.words) : [];
+    added.push(found.length ? { words: found, w: width, h: height } : null);
+    const seen =
+      best.words &&
+      [...best.words, ...found].map((w) => (bend ? { ...w, box: unbend(w.box, bend, width, height) } : w));
+    bends.push(bend);
+    layers.push(best.layer);
+    if (seen) {
+      words.push(...seen);
+      unread.set(pg, await unreadAfter(img.path, seen));
+    }
+    await eraseImages(dir, `ocr-${pg}`);
   }
   const layer = join(dir, "couche-texte.pdf");
   await qpdfOk(dir, ["--empty", "--pages", ...layers, "--", layer], "OCR");
   // La couche est mise à l'échelle de chaque page d'origine (pages de tailles différentes) par pdf-lib.
   const out = await withPdfLib(dir, p, async (doc) => {
     const src = await openPdf(await readFile(layer));
-    turns.forEach(({ tilt }, i) => tilt && settleLayer(src, i, tilt));
+    turns.forEach(({ tilt }, i) => (tilt || bends[i] || added[i]) && settleLayer(src, i, tilt, bends[i], added[i]));
     const embedded = await doc.embedPdf(src, src.getPageIndices());
     toOcr.forEach((pg, i) => {
       const page = doc.getPage(pg - 1);
@@ -1450,6 +1515,7 @@ async function ocrPdf(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRu
       status: m >= 85 ? "ok" : "attention",
       detail: `${m} % en moyenne`,
     });
+  res.checks.push(...unreadCheck(unread));
   return {
     outputs: [res],
     notes: [
@@ -1506,16 +1572,24 @@ async function textByRows(dir: string, r: ReadResult): Promise<string> {
   return r.pdf.pages.map((page, i) => (r.ocrPages.includes(i + 1) ? read(i + 1) : (rows[i] ?? page))).join("\n");
 }
 
-async function verifierFacture(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
-  const r = await readDocument(dir, inputs[0]!, o.lang || "fra+eng");
-  let text = r.text.replace(/\f/g, "");
-  if (text.length > 1_000_000)
+function refuseTooLong(text: string): void {
+  if (text.length > INVOICE_MAX_TEXT)
     throw new PdfEngineError(
       "Ce document contient trop de texte pour une facture : gardez seulement ses pages, puis réessayez.",
     );
-  let report: FinanceReport = checkFinancialText(text);
-  const byRows = await textByRows(dir, r);
-  const other = byRows ? checkFinancialText(byRows) : report;
+}
+
+async function verifierFacture(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
+  const r = await readDocument(dir, inputs[0]!, o.lang || "fra+eng");
+  let text = r.text.replace(/\f/g, "");
+  refuseTooLong(text);
+  // Les deux lectures se partagent les mêmes essais : c'est un seul document (C13-170).
+  const left = financeTries();
+  let report: FinanceReport = checkFinancialText(text, left);
+  // Lu rangée par rangée, un petit PDF rend jusqu'à 128 Mo, surtout des espaces de mise en page.
+  const byRows = (await textByRows(dir, r)).replace(/ {4,}/g, "   ");
+  refuseTooLong(byRows);
+  const other = byRows ? checkFinancialText(byRows, left) : report;
   if (understood(other) > understood(report)) [text, report] = [byRows, other];
   const doubtful = r.words.filter((w) => w.conf < LOW_CONFIDENCE && /\d/.test(w.text));
   return {

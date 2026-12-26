@@ -10,6 +10,7 @@ import { isTheme, sentimentOf, sourceLabel, themeLabel } from "@/lib/reputation/
 import {
   REVIEW_FILTERS,
   listReviews,
+  assigneesGone,
   reputationComparison,
   reputationMonthly,
 } from "@/lib/services/marketing/reputation";
@@ -81,6 +82,7 @@ export default async function ReputationPage({
     s.ctx,
     rows.map((r) => r.id),
   );
+  const gone = await assigneesGone(s.ctx, rows);
   // « Répondre à tous les anciens avis » (v0.329) : pour un établissement précis (ou le seul accessible).
   const bulkEst =
     scope.establishments.find((e) => e.id === scope.selection) ??
@@ -240,7 +242,13 @@ export default async function ReputationPage({
                           {sourceLabel(r.source)} · {frDay(r.reviewedOn)}
                           {scope.selection === "all" ? ` · ${r.establishmentName}` : ""}
                         </span>
-                        {r.assignedTo && !r.repliedAt && <Badge tone="info">Transmis</Badge>}
+                        {r.assignedTo &&
+                          !r.repliedAt &&
+                          (gone.has(r.id) ? (
+                            <Badge tone="warning">À transmettre de nouveau</Badge>
+                          ) : (
+                            <Badge tone="info">Transmis</Badge>
+                          ))}
                         <GoogleReplyBadge origin={r.replyOrigin} pub={pubs.get(r.id)} />
                         <span className="sm:ml-auto">
                           {r.repliedAt ? (

@@ -455,4 +455,22 @@ describe("durées de conservation", () => {
     );
     expect(passees).toHaveLength(RETENTION_RULES.length);
   });
+
+  it("notes lues chez Google par un compte déconnecté depuis : effacées ; celles d'un compte relié ou tapées à la main restent (C13-188)", async () => {
+    await db
+      .insert(schema.integrationConnections)
+      .values({ organizationId: B.ctx.organizationId, provider: "google_account", status: "error" });
+    const note = { rating: "4.6", reviewCount: 10, recordedOn: "2030-06-01" };
+    const a = { ...note, organizationId: A.ctx.organizationId, establishmentId: est };
+    await db.insert(schema.reviewPlatformRatings).values([
+      { ...a, platform: "google", origin: "google" },
+      { ...a, platform: "tripadvisor", origin: "saisie" },
+      { ...note, organizationId: B.ctx.organizationId, establishmentId: estB, platform: "google", origin: "google" },
+    ]);
+    expect((await runRetention(NOW)).failed).toEqual([]);
+    expect(await q(`SELECT organization_id AS org, origin FROM review_platform_ratings ORDER BY origin`)).toEqual([
+      { org: B.ctx.organizationId, origin: "google" },
+      { org: A.ctx.organizationId, origin: "saisie" },
+    ]);
+  });
 });

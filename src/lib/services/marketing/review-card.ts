@@ -23,7 +23,7 @@ import { reviewCardPdf, type CardLogo } from "@/lib/reputation/review-card-pdf";
 import { isBleed } from "@/lib/typo/rules";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
-import { sniffMime } from "@/lib/services/team/employee-space";
+import { sniffMime } from "@/lib/services/team/employee-commun";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { establishmentConnection, googleReviewUri } from "@/lib/services/marketing/google-connection";
 import { contactShown, googleListingInfo } from "@/lib/services/marketing/seo";

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { isPlanningOnly } from "@/lib/team/access-parts";
-import { publishedWeek } from "@/lib/services/team/employee-space";
+import { publishedWeek } from "@/lib/services/team/employee-mon-planning";
 import { requestMyEmployee } from "@/app/(app)/request-cache";
 import { mySignatures } from "@/lib/services/team/signatures";
 import { DAY_LABELS, absenceShort, addDays, mondayOf, shortDate } from "@/lib/team/planning";

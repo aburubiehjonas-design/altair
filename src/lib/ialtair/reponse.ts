@@ -73,6 +73,8 @@ export interface Contexte {
   calcul?: string | null;
   /** La réponse d'avant était un refus : « pourquoi ? » le répète au lieu de parler du sujet encore d'avant. */
   refus?: { titre: string; texte: string } | null;
+  /** La question qui vient d'être posée, même si sa réponse n'avait pas de chiffre : « qui j'appelle ? » après une panne. */
+  derniere?: string | null;
   /** Établissements choisis (identifiants) ; null = tous. */
   etablissement: string | null;
 }

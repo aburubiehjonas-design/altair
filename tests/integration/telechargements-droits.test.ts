@@ -4,10 +4,10 @@ import { randomUUID } from "node:crypto";
 import { hasPermission, type AccessContext, type Permission } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { saveEquipment } from "@/lib/services/haccp/haccp";
+import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { createProduct } from "@/lib/services/purchasing/products";
-import { createSupplier } from "@/lib/services/purchasing/purchases";
-import { uploadEmployeeFile } from "@/lib/services/team/employee-space";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
+import { uploadEmployeeFile } from "@/lib/services/team/employee-fichiers";
 import { createEmployee } from "@/lib/services/team/team";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

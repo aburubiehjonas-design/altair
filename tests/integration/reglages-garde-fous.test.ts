@@ -7,6 +7,7 @@ import {
   createEstablishment,
   createHolding,
   sameSiretName,
+  siretOtherCompany,
   updateCompany,
   updateEstablishment,
 } from "@/lib/services/account/structure";
@@ -16,7 +17,8 @@ import {
   isTransferBlocker,
   previewEstablishmentDeletion,
 } from "@/lib/services/account/establishment-deletion";
-import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { createInvoice } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { cancelTransfer, createTransfer } from "@/lib/services/purchasing/stock-transfers";
 import { makeTenant, markArchivesTaken, resetTestDatabase } from "./helpers";
@@ -85,6 +87,28 @@ describe("C07-005 : SIREN et SIRET", () => {
     expect(await sameSiretName(A.ctx, alone)).toBeNull();
     // Un accès limité n'apprend pas le nom d'un restaurant hors de son périmètre.
     expect(await sameSiretName(limited([lyon]), { id: lyon, siret: SIRET })).toBeNull();
+  });
+});
+
+describe("C07-108 et C07-109 : TVA et SIRET cohérents avec la société", () => {
+  it("refuse une clé de TVA fausse, garde une ancienne fiche modifiable", async () => {
+    await expect(createCompany(A.ctx, { legalName: "TVA fausse", vatNumber: "FR45732829320" })).rejects.toThrow(/clé/);
+    const c = await createCompany(A.ctx, { legalName: "TVA juste", vatNumber: "FR44732829320" });
+    await expect(updateCompany(A.ctx, c.id, { legalName: "TVA juste", vatNumber: "FR45732829320" })).rejects.toThrow(
+      /clé/,
+    );
+    await db.update(schema.companies).set({ vatNumber: "FR45732829320" }).where(eq(schema.companies.id, c.id));
+    const u = await updateCompany(A.ctx, c.id, { legalName: "TVA ancienne", vatNumber: "FR45732829320" });
+    expect(u.legalName).toBe("TVA ancienne");
+  });
+  it("un SIRET d'une autre société est signalé, jamais refusé", async () => {
+    const e = await createEstablishment(A.ctx, { companyId: one, name: "Annexe", siret: "73282932000074" });
+    expect(await siretOtherCompany(A.ctx, e)).toEqual({ legalName: "Une SAS", siren: SIREN });
+    expect(await siretOtherCompany(A.ctx, { companyId: one, siret: SIRET })).toBeNull();
+    expect(await siretOtherCompany(A.ctx, { companyId: two, siret: SIRET })).toBeNull();
+    // Société d'un autre compte : rien n'est révélé.
+    expect(await siretOtherCompany(B.ctx, e)).toBeNull();
+    await db.delete(schema.establishments).where(eq(schema.establishments.id, e.id));
   });
 });
 

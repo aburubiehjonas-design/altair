@@ -1,0 +1,258 @@
+import { type IntentionId, INTENTION } from "@/lib/ialtair/intentions";
+import { nbJours } from "@/lib/ialtair/periode";
+import { achatDemande, stockDemande, chezQui } from "@/lib/ialtair/filtres";
+import {
+  jourNonSepare,
+  serviceDemande,
+  moisAClasser,
+  produitsQuiBougentDans,
+  priseDemandee,
+  simulationDemandee,
+  produitsVendus,
+  lieuDemande,
+  limiteIgnoree,
+  prixDeVenteDemande,
+  prixDeRevientDemande,
+  documentDemande,
+  nonPrisEnCompte,
+  nonCompris,
+  canalDemande,
+  joursHabituels,
+  avisDemandes,
+  motifAbsence,
+  conditionFournisseur,
+  compteDeCaisse,
+  demandeProductivite,
+  motDansAvis,
+  demandeAlertesPlanning,
+  demandeCongesEnAttente,
+  demandeHuile,
+  demandeHeures,
+  demandeDeparts,
+  demandeNouveaux,
+  demandePertes,
+  demandeTemperatures,
+  demandeNettoyage,
+  demandeCoutHoraire,
+  demandeRecord,
+  demandeParDate,
+  demandeRemplacant,
+  demandePointageDe,
+  demandeReposDe,
+  demandeTvaAchats,
+  demandeBudgetAchats,
+  demandePointages,
+} from "@/lib/ialtair/precision";
+import { type Bloc } from "@/lib/ialtair/reponse";
+import * as finance from "@/lib/services/steering/ialtair-finance";
+import { ventesDe, ventesDuService, prixDeVente, documentsQuiParlent } from "@/lib/services/steering/ialtair-precision";
+import * as terrain from "@/lib/services/steering/ialtair-terrain";
+import { moisClasses } from "@/lib/services/steering/ialtair-mois";
+import * as calculs from "@/lib/services/steering/ialtair-calculs";
+import * as achats from "@/lib/services/steering/ialtair-achats";
+import { produitsQuiBougent, tauxDePrise } from "@/lib/services/steering/ialtair-produits";
+import * as projets from "@/lib/services/steering/ialtair-projets";
+import { type DemandeVue, sujetOuvert } from "@/lib/services/steering/ialtair-synthese";
+import { connu } from "@/lib/format/dictionnaire";
+import { compteDe } from "@/lib/services/steering/ialtair-base";
+import { REPONSEURS } from "@/lib/services/steering/ialtair-reponseurs";
+
+/** Une question de ventes qui précise un produit, un endroit ou un service ne reçoit pas le total à la place. */
+export const VENTES_FILTRABLES = new Set<IntentionId>(["ca", "meilleures_ventes", "ventes_detail"]);
+export async function repondreSujet(id: IntentionId, d: DemandeVue): Promise<Bloc[]> {
+  const blocs = await repondreSujetBrut(id, d);
+  // « Le résultat du samedi en novembre » : la réponse porte sur tout le mois, elle le dit.
+  const jour = d.periode && nbJours(d.periode.entiere) > 7 && TOUT_LE_MOIS.has(id) ? jourNonSepare(d.texte) : null;
+  // « Quel dessert se vend le mieux le soir » : les ventes d'un produit ne sont pas séparées par service.
+  const service = blocs[0]?.titre.startsWith("Ventes : ") ? serviceDemande(d.texte) : null;
+  if (service && !blocs[0]!.texte.toLowerCase().includes(service))
+    return blocs.map((b, i) => (i ? b : sansPrecision(b, [service])));
+  // « Est-ce que je peux embaucher ? » : la réponse dit ce qui manque, au lieu de laisser deviner (CA15-36).
+  if (id === "personnel" && /(?<= |^)(?:embaucher|recruter)(?= |$)/.test(d.texte) && blocs[0])
+    return blocs.map((b, i) =>
+      i
+        ? b
+        : {
+            ...b,
+            texte: `Je ne peux pas dire oui ou non sans le salaire : demandez « Combien de ventes pour payer un salarié à 2 000 € ? ». ${b.texte}`,
+          },
+    );
+  return jour && blocs[0] && !JSON.stringify(blocs[0]).toLowerCase().includes(jour.replace(" ", "-"))
+    ? blocs.map((b, i) => (i ? b : sansPrecision(b, [jour])))
+    : blocs;
+}
+async function repondreSujetBrut(id: IntentionId, d: DemandeVue): Promise<Bloc[]> {
+  const mois = moisAClasser(d.texte);
+  if (mois?.sujet === id) return [await moisClasses(d, mois)];
+  const bougent = id === "meilleures_ventes" ? produitsQuiBougentDans(d.texte) : null;
+  if (bougent) return [await produitsQuiBougent(d, bougent)];
+  const prise = id === "meilleures_ventes" ? priseDemandee(d.texte) : null;
+  if (prise) return [await tauxDePrise(d, prise)];
+  const compte = compteDe(d.texte, d.today, d.periode);
+  if (compte && calculs.sujetDuCalcul(compte) === id) return [await calculs.calculer(d, compte)];
+  const simulation = id === "ca" || id === "couverts" || id === "resultat" ? simulationDemandee(d.texte) : null;
+  if (simulation && (id !== "resultat" || simulation.genre === "ventes" || simulation.genre === "prix"))
+    return [await projets.simulation(d, simulation)];
+  if (VENTES_FILTRABLES.has(id)) {
+    const produits = produitsVendus(d.texte),
+      lieu = lieuDemande(d.texte),
+      service =
+        id === "ca" || (id === "ventes_detail" && !/quel|heure|jour|meilleur|pire|mieux/.test(d.texte))
+          ? serviceDemande(d.texte)
+          : null;
+    if (produits.length) {
+      const blocs = await Promise.all(produits.map((x) => ventesDe(d, x, x === lieu ? "endroit" : "article")));
+      return service ? blocs.map((b) => sansPrecision(b, [service])) : blocs;
+    }
+    if (lieu) return [await ventesDe(d, lieu, "endroit")];
+    if (service) {
+      const b = await ventesDuService(d, service),
+        borne = limiteIgnoree(d.texte, "ca");
+      return [borne ? motsInconnus(b, [borne]) : b];
+    }
+  }
+  if (id === "prix_produit") {
+    const vente = prixDeVenteDemande(d.texte);
+    if (vente && sujetOuvert(d, "ca")) return [await prixDeVente(d, vente)];
+    const revient = prixDeRevientDemande(d.texte);
+    if (revient && sujetOuvert(d, "plats")) return [await terrain.plats({ ...d, texte: `marge sur le ${revient}` })];
+    if (/(?<= |^)prix de revient$/.test(d.texte) && sujetOuvert(d, "plats")) return [await achats.coutRecette(d)];
+  }
+  const mots = id === "documents" ? documentDemande(d.texte) : null;
+  if (mots) return [await documentsQuiParlent(d, mots)];
+  const r = await REPONSEURS[id]!(d);
+  const blocs = Array.isArray(r) ? r : [r];
+  // La réponse peut venir d'un autre sujet (« combien de personnes demain midi » : les réservations, lues par service).
+  const dit = blocs[0]?.sujet;
+  // « Frais bancaires » : la réponse donne déjà cette charge à part, sous ce nom (C19-165).
+  const ignores = nonPrisEnCompte(d.texte, dit && connu(INTENTION, dit) ? dit : id).filter(
+    (m) => dit !== "charges" || !finance.chargeDite(m)?.[1].test(m),
+  );
+  if (ignores.length) return blocs.map((b, i) => (i ? b : sansPrecision(b, ignores)));
+  // Les factures appliquent la leur.
+  const limite =
+    blocs[0]?.titre === "Factures d'achat" ? null : limiteIgnoree(d.texte, dit && connu(INTENTION, dit) ? dit : id);
+  if (limite) return blocs.map((b, i) => (i ? b : motsInconnus(b, [limite])));
+  const inconnus = nonCompris(d.texte, dit && connu(INTENTION, dit) ? dit : id, !!d.periode);
+  return inconnus.length ? blocs.map((b, i) => (i ? b : motsInconnus(b, inconnus))) : blocs;
+}
+/** Sujets donnés pour toute la période : un jour de la semaine nommé à côté du mois n'y est pas séparé. */
+const TOUT_LE_MOIS = new Set<IntentionId>([
+  "ca",
+  "couverts",
+  "personnel",
+  "matiere",
+  "marge",
+  "prime_cost",
+  "resultat",
+  "paiements",
+  "meilleures_ventes",
+  "achats",
+]);
+/** Sujets qui se répondent aussi pour un seul produit, avec la tournure qui le demande. */
+export const MEME_QUESTION: Partial<Record<IntentionId, string>> = {
+  ca: "ventes de",
+  meilleures_ventes: "ventes de",
+  ventes_detail: "ventes de",
+  achats: "achats de",
+  stock: "stock de",
+  prix_produit: "prix du",
+};
+/** Sujets chiffrés sans tableau par adresse : « par restaurant » demande alors une réponse pour chacune. */
+export const UN_PAR_SITE = new Set<IntentionId>([
+  "personnel",
+  "matiere",
+  "prime_cost",
+  "marge",
+  "resultat",
+  "achats",
+  "tva",
+  "paiements",
+  "ventes_detail",
+  "meilleures_ventes",
+  "prevision_ca",
+  "objectif",
+  "avis",
+  "stock",
+]);
+/** Leur réponse nomme déjà l'établissement de chaque ligne : une seule suffit pour « quel restaurant ». */
+export const LUS_ENSEMBLE = new Set<IntentionId>([
+  "retards",
+  "absences",
+  "haccp",
+  "stock",
+  "livraisons",
+  "pannes",
+  "avoirs",
+]);
+export const QUEL_SITE = /(?<= |^)quel(?:le)?s? (?:restaurants?|etablissements?|sites?|adresses?)(?= |$)/;
+export const PAR_SITE =
+  /(?<= |^)(?:par|chaque|dans chaque|de chaque|(?:de |dans |pour )?(?:mes|les|nos) (?:deux|trois|quatre)) (?:restaurants?|etablissements?|sites?|adresses?)(?= |$)/;
+export const SUR_UNE_PERSONNE = new Set<IntentionId>(["equipe_jour", "absences", "personnel", "retards"]);
+export const CHEZ_UN_FOURNISSEUR = new Set<IntentionId>(["achats", "a_payer", "livraisons"]);
+/** La question vise un produit, un endroit, un service, un canal ou un fournisseur, et non le total. */
+export const precise = (texte: string): boolean =>
+  [lieuDemande, serviceDemande, canalDemande, achatDemande, stockDemande, chezQui].some((f) => f(texte) !== null) ||
+  produitsVendus(texte).length > 0 ||
+  FACETTES.some((f) => f(texte)) ||
+  finance.chargeDite(texte) !== null ||
+  /(?<= |^)(?:(?:mes|quel|chaque|par|les) (?:deux |trois )?(?:restaurants?|etablissements?))(?= |$)/.test(texte) ||
+  [
+    joursHabituels,
+    avisDemandes,
+    motifAbsence,
+    conditionFournisseur,
+    compteDeCaisse,
+    demandeProductivite,
+    motDansAvis,
+  ].some((f) => f(texte) !== null) ||
+  /(?<= |^)(?:evolution|moins vendus?|pires? ventes?|flops?)(?= |$)/.test(texte);
+/** Un angle du sujet que la question suivante ne redit pas : « combien de démissions ? », puis « et l'année dernière ? ». */
+const FACETTES = [
+  (t: string) => priseDemandee(t) !== null || produitsQuiBougentDans(t) !== null,
+  // « Ce qui va sortir la semaine prochaine », puis « et la semaine d'après ? ».
+  (t: string) => finance.SORTIES_PREVUES.test(t) || finance.RENTREES_PREVUES.test(t),
+  (t: string) => finance.QUEL_JOUR_SERA.test(t),
+  // « Le café gagne combien par mois », puis « et la brasserie ? ».
+  (t: string) => /(?<= |^)(?:resultat|benefices?|gagne|perd)(?= |$).*(?<= )par mois(?= |$)/.test(t),
+  demandeAlertesPlanning,
+  demandeCongesEnAttente,
+  demandeHuile,
+  demandeHeures,
+  demandeDeparts,
+  demandeNouveaux,
+  demandePertes,
+  demandeTemperatures,
+  demandeNettoyage,
+  demandeCoutHoraire,
+  demandeRecord,
+  demandeParDate,
+  demandeRemplacant,
+  demandePointageDe,
+  demandeReposDe,
+  demandeTvaAchats,
+  demandeBudgetAchats,
+  demandePointages,
+];
+/** Le chiffre donné est un total : la réponse écrit ce qu'elle n'a pas su séparer. */
+const sansPrecision = (b: Bloc, mots: readonly string[]): Bloc =>
+  b.certitude === "absente"
+    ? b
+    : {
+        ...b,
+        texte: `${b.texte} Attention : ce chiffre compte tout, je ne sais pas isoler ${mots.map((m) => `« ${m} »`).join(" ni ")}.`,
+        certitude: "partielle",
+      };
+
+const motsInconnus = (b: Bloc, mots: readonly string[]): Bloc =>
+  b.certitude === "absente"
+    ? b
+    : {
+        ...b,
+        texte: `${b.texte} Attention : je n'ai pas compris ${mots.map((m) => `« ${m} »`).join(" ni ")}, ce chiffre n'en tient pas compte.`,
+        certitude: "partielle",
+      };
+
+export const AVENIR =
+  /(?<= |^)(?:(?:vais|va|allons|vont) (?:\w+ ){0,2}\w+(?:er|ir|re|oir)|devrai|devrons|paierai|paierons|sera|seront|aurai|aurons)(?= |$)/;
+export const SANS_SUITE = new Set<IntentionId>(["capacites", "politesse", "definition", "calcul", "page", "action"]);

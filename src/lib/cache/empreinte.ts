@@ -12,6 +12,7 @@ import { and, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql, type SQL } 
 import type { PgTable } from "drizzle-orm/pg-core";
 import { db, schema, type DB } from "@/lib/db/pool";
 import { anyUuid } from "@/lib/db/uuid-list";
+import { currentTenant, withTenant } from "@/lib/db/tenant";
 
 /** Âge maximal d'une lecture gardée ; les témoins de modification vivent deux fois plus longtemps. */
 const MAX_AGE_MS = 86_400_000;
@@ -111,15 +112,53 @@ const temoins = ({ suivie, org, scopes, jours, recues }: Extract<Source, { suivi
   )})`;
 };
 
-/** Empreinte de plusieurs lectures en une seule requête. */
-export async function empreinteDe(dbx: DB, sources: readonly Source[]) {
-  const parts = sources.map((x) =>
-    "suivie" in x
-      ? temoins(x)
-      : sql`(select count(*) || ':' || coalesce(sum(${x.table}.xmin::text::bigint), 0) from ${x.table} where ${and(x.where)})`,
+const printOf = (sources: readonly Source[]) =>
+  sql.join(
+    sources.map((x) =>
+      "suivie" in x
+        ? temoins(x)
+        : sql`(select count(*) || ':' || coalesce(sum(${x.table}.xmin::text::bigint), 0) from ${x.table} where ${and(x.where)})`,
+    ),
+    sql` || '|' || `,
   );
-  const r = await dbx.execute<{ print: string }>(sql`select ${sql.join(parts, sql` || '|' || `)} as print`);
-  return r.rows[0]!.print;
+
+type Demande = { part: SQL; ok: (print: string) => void; ko: (e: unknown) => void };
+/** Demandes du même instant, par organisation liée : jamais deux organisations dans la même requête. */
+const ATTENTE = new Map<string, Demande[]>();
+
+async function envoyer(lot: readonly Demande[]) {
+  try {
+    const r = await db.execute<{ prints: string[] }>(
+      sql`select array[${sql.join(
+        lot.map((x) => sql`(${x.part})`),
+        sql`, `,
+      )}] as prints`,
+    );
+    lot.forEach((x, i) => x.ok(r.rows[0]!.prints[i]!));
+  } catch (e) {
+    for (const x of lot) x.ko(e);
+  }
+}
+
+/**
+ * Empreinte de plusieurs lectures en une seule requête. Hors transaction, les empreintes demandées au même instant par les
+ * parties d'une page partent ensemble : l'accueil en envoyait vingt-quatre, une par une (C10-062). Chacune est toujours lue
+ * après sa demande et avant ses données.
+ */
+export async function empreinteDe(dbx: DB, sources: readonly Source[]) {
+  const part = printOf(sources);
+  if (dbx !== db) return (await dbx.execute<{ print: string }>(sql`select ${part} as print`)).rows[0]!.print;
+  const tenant = currentTenant() ?? "";
+  return new Promise<string>((ok, ko) => {
+    const lot = ATTENTE.get(tenant);
+    if (lot) return void lot.push({ part, ok, ko });
+    const neuf: Demande[] = [{ part, ok, ko }];
+    ATTENTE.set(tenant, neuf);
+    process.nextTick(() => {
+      ATTENTE.delete(tenant);
+      void (tenant ? withTenant(tenant, () => envoyer(neuf)) : envoyer(neuf));
+    });
+  });
 }
 
 /** Témoins d'une ou plusieurs tables, par salarié ou établissement : `portée → empreinte` (une portée sans témoin est absente). */

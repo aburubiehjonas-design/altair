@@ -3,7 +3,7 @@ import { Money } from "./money";
 import type { Reliability } from "./data-status";
 import type { GraphLine, GraphRecipe } from "./recipe-graph";
 import { addDays } from "./recurrence";
-import { coverageReliability } from "./sales-metrics";
+import { coverageReliability } from "./sales-metrics-commun";
 import type { TheoreticalResult } from "./theoretical-stock";
 
 /**

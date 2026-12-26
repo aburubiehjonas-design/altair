@@ -5,7 +5,7 @@ import { open, seal } from "@/lib/auth/secret-box";
 import { resealAll } from "@/lib/auth/secret-rotate";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import { readEmployeeFile, uploadEmployeeFile } from "@/lib/services/team/employee-space";
+import { readEmployeeFile, uploadEmployeeFile } from "@/lib/services/team/employee-fichiers";
 import { openFileData, sealFileData } from "@/lib/team/file-crypt";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

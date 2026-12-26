@@ -19,7 +19,8 @@ import { saveMailSettings } from "@/lib/services/core/mail";
 import { openFileData } from "@/lib/team/file-crypt";
 import { requestSignature, signWithMySignature, SignatureError } from "@/lib/services/team/signatures";
 import { PlanningSignatureError, mySignatureOnFile, saveMySignature } from "@/lib/services/team/planning-signatures";
-import { acceptInvite, grantEmployeeAccess, setEmployeePassword } from "@/lib/services/team/employee-space";
+import { acceptInvite } from "@/lib/services/team/employee-invitations";
+import { grantEmployeeAccess, setEmployeePassword } from "@/lib/services/team/employee-acces";
 import { changePassword } from "@/lib/services/account/account";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -245,7 +246,16 @@ describe("Mon planning › Ma signature (v0.286)", () => {
       .where(mine);
     await expect(signWithMySignature(empCtx, id, META)).rejects.toThrow(/abîmée/);
     await db.update(schema.employeeSignatures).set({ png: row!.png }).where(mine);
-    await signWithMySignature(empCtx, id, META);
+    // Boîte du restaurant déliée entre-temps : aucun e-mail ne part, ALTAIR ne l'annonce pas au salarié.
+    await db
+      .delete(schema.integrationConnections)
+      .where(
+        and(
+          eq(schema.integrationConnections.organizationId, A.org.id),
+          eq(schema.integrationConnections.provider, "gmail"),
+        ),
+      );
+    expect(await signWithMySignature(empCtx, id, META)).toMatchObject({ emailed: false });
     const [r] = await db.select().from(schema.signatureRequests).where(eq(schema.signatureRequests.id, id));
     expect(r!.status).toBe("signe");
     expect(r!.signedName).toBe("Léa Martin");

@@ -8,7 +8,7 @@ import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { D, packsFor } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
-import { stockLevels } from "@/lib/services/purchasing/products";
+import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { offerPricesFor } from "@/lib/services/purchasing/supplier-offers";
 import { type PriceSource } from "@/lib/services/purchasing/stock";
 import {
@@ -67,9 +67,11 @@ export async function listOrders(
           ? inArray(schema.purchaseOrders.status, ["draft", "sent", "confirmed"])
           : opts.status === "a_recevoir"
             ? inArray(schema.purchaseOrders.status, ["sent", "confirmed"])
-            : opts.status
-              ? eq(schema.purchaseOrders.status, opts.status)
-              : undefined,
+            : opts.status === "bon"
+              ? hasNotePhoto()
+              : opts.status
+                ? eq(schema.purchaseOrders.status, opts.status)
+                : undefined,
         opts.supplierId && isUuid(opts.supplierId) ? eq(schema.purchaseOrders.supplierId, opts.supplierId) : undefined,
       ),
     )
@@ -91,6 +93,25 @@ export async function listOrders(
     late: (r.order.status === "sent" || r.order.status === "confirmed") && r.order.expectedDate < t,
     daysLate: Math.max(0, Math.round((Date.parse(t) - Date.parse(r.order.expectedDate)) / 86_400_000)),
   }));
+}
+
+const hasNotePhoto = () =>
+  sql`exists (select 1 from ${schema.deliveryNoteScans} n where n.order_id = ${schema.purchaseOrders.id} and n.organization_id = ${schema.purchaseOrders.organizationId})`;
+
+/** Commandes dont le bon de livraison a été photographié ou joint : onglet « Bons en photo » de l'historique (tour 96). */
+export async function ordersWithNotePhoto(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  dbx: DB = defaultDb,
+): Promise<Set<string>> {
+  assertPermission(ctx, "purchases.view");
+  if (!establishmentIds.length) return new Set();
+  const O = schema.purchaseOrders;
+  const rows = await dbx
+    .select({ id: O.id })
+    .from(O)
+    .where(and(eq(O.organizationId, ctx.organizationId), inArray(O.establishmentId, establishmentIds), hasNotePhoto()));
+  return new Set(rows.map((r) => r.id));
 }
 
 /** Nombre de commandes par statut (onglets de l'historique). */

@@ -2,7 +2,17 @@
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2, Globe, Images, Lightbulb, Megaphone, Network, Wrench, type LucideIcon } from "lucide-react";
+import {
+  Building2,
+  CreditCard,
+  Globe,
+  Images,
+  Lightbulb,
+  Megaphone,
+  Network,
+  Wrench,
+  type LucideIcon,
+} from "lucide-react";
 import { cn } from "@/components/ui/cn";
 
 type Page = { href: string; label: string };
@@ -15,7 +25,7 @@ type Section = {
 };
 
 /**
- * Les sept onglets de l'administration (audit admin AD-17) et leurs pages. Technique est rangé en deux familles
+ * Les huit onglets de l'administration (audit admin AD-17) et leurs pages. Technique est rangé en deux familles
  * (Code et surveillance · Base de données) au lieu de huit pastilles à la suite.
  */
 export function adminSections(baseAchats: boolean): Section[] {
@@ -32,6 +42,22 @@ export function adminSections(baseAchats: boolean): Section[] {
             { href: "/plateforme/comptes", label: "Comptes" },
             { href: "/plateforme/chiffres", label: "Chiffres clés" },
             { href: "/plateforme/couts", label: "Coûts" },
+          ],
+        },
+      ],
+    },
+    {
+      key: "abonnements",
+      label: "Abonnements",
+      icon: CreditCard,
+      hint: "Membres abonnés, prélèvements, impayés",
+      groups: [
+        {
+          pages: [
+            { href: "/plateforme/abonnements", label: "Membres" },
+            { href: "/plateforme/abonnements/prelevements", label: "Prélèvements" },
+            { href: "/plateforme/abonnements/impayes", label: "Impayés" },
+            { href: "/plateforme/abonnements/reglages", label: "Réglages" },
           ],
         },
       ],
@@ -160,7 +186,7 @@ export function AdminNav({ baseAchats, requests }: { baseAchats: boolean; reques
       {/* Onglets : une ligne qui défile sur téléphone, jamais deux lignes de pastilles. */}
       <nav
         aria-label="Administration ALTAIR"
-        className="-mx-4 flex gap-1 overflow-x-auto border-b border-border px-4 [scrollbar-width:none] sm:mx-0 sm:px-0"
+        className="print:hidden -mx-4 flex gap-1 overflow-x-auto border-b border-border px-4 [scrollbar-width:none] sm:mx-0 sm:px-0"
         data-admin-tabs
       >
         {sections.map((s) => {
@@ -193,7 +219,7 @@ export function AdminNav({ baseAchats, requests }: { baseAchats: boolean; reques
       {subPages.length > 1 && (
         <nav
           aria-label={`Pages de ${section.label}`}
-          className="-mx-4 mt-3 flex items-center gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0"
+          className="print:hidden -mx-4 mt-3 flex items-center gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0"
           data-platform-subtabs
         >
           {section.groups.map((g, i) => (

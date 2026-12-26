@@ -12,14 +12,8 @@ import {
   reportIssue,
   setIssueStatus,
 } from "@/lib/services/compliance/maintenance";
-import {
-  addQuote,
-  attachInvoice,
-  decideQuote,
-  detachInvoice,
-  releaseQuote,
-  withdrawQuote,
-} from "@/lib/services/compliance/maintenance-repairs";
+import { addQuote, decideQuote, releaseQuote, withdrawQuote } from "@/lib/services/compliance/maintenance-devis";
+import { attachInvoice, detachInvoice } from "@/lib/services/compliance/maintenance-factures";
 import { Money, formatEUR } from "@/lib/finance";
 import type { FormState } from "@/components/ui/action-form";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
@@ -180,7 +174,7 @@ export async function addQuoteAction(_p: FormState, f: FormData): Promise<FormSt
       await fileOf(f, "document"),
     );
     const read = r.read
-      ? ` Lu dans le PDF${r.read.method === "facturx" ? " (facture électronique)" : ""} : ${[r.read.totalHt && `${euros(r.read.totalHt)} HT`, r.read.totalTtc && `${euros(r.read.totalTtc)} TTC`].filter(Boolean).join(", ") || "aucun montant"}.`
+      ? ` Lu dans le PDF${r.read.method === "facturx" ? " (facture électronique)" : ""} : ${[r.read.totalHt && `${euros(r.read.totalHt)} HT`, r.read.totalTtc && `${euros(r.read.totalTtc)} TTC`].filter(Boolean).join(", ") || "aucun montant, ceux que vous avez saisis sont gardés"}.`
       : "";
     return `Devis de ${r.repairer} ajouté : la direction est prévenue pour le valider.${read}`;
   });

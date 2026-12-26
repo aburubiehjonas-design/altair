@@ -24,6 +24,8 @@ export interface Employer {
   rcsCity?: string | null;
   urssafNumber?: string | null;
   mobilityArea?: string | null;
+  /** Secteur écrit au contrat tant que `mobilityArea` est vide, selon la commune du restaurant. */
+  mobilityDefault?: string;
   urssaf: string | null;
   pensionFund: string | null;
   healthInsurer: string | null;

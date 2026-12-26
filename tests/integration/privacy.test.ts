@@ -7,22 +7,24 @@ import * as tables from "@/lib/db/schema";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift, setAbsence } from "@/lib/services/team/planning";
-import { acceptInvite, grantEmployeeAccess, uploadEmployeeFile } from "@/lib/services/team/employee-space";
+import { acceptInvite } from "@/lib/services/team/employee-invitations";
+import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
+import { uploadEmployeeFile } from "@/lib/services/team/employee-fichiers";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { anonymizeCustomer, createCustomer } from "@/lib/services/reservations/customers";
+import { CUSTOMER_EXPORT_TABLES, EMPLOYEE_EXPORT_TABLES } from "@/lib/services/compliance/privacy-export-commun";
+import { PrivacyError } from "@/lib/services/compliance/privacy-commun";
 import {
-  CUSTOMER_EXPORT_TABLES,
-  EMPLOYEE_EXPORT_TABLES,
-  PrivacyError,
   createPrivacyRequest,
-  exportCustomerData,
-  exportEmployeeData,
   listPrivacyRequests,
   privacyTemplate,
   updatePrivacyRequest,
 } from "@/lib/services/compliance/privacy";
+import { exportCustomerData } from "@/lib/services/compliance/privacy-export-client";
+import { exportEmployeeData } from "@/lib/services/compliance/privacy-export-salarie";
 import { collectStream, zipStream, type ZipEntry } from "@/lib/files/zip";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { testJpeg, testPng } from "../fixtures/png";
 import { abimer, makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement.
@@ -397,6 +399,90 @@ describe("export RGPD d'un salarié", () => {
     expect(log).toMatchObject({ userId: A.userId, disposition: "zip", ip: "198.51.100.1" });
   });
 
+  it("compte qui sert aussi ailleurs : ni appareils, ni adresse IP, ni dernière connexion (C13-186)", async () => {
+    const [e] = await db.select().from(schema.employees).where(eq(schema.employees.id, X));
+    const uid = e!.userId!;
+    const vuLe = new Date("2026-10-07T21:14:00Z");
+    await db.update(schema.users).set({ lastLoginAt: vuLe }).where(eq(schema.users.id, uid));
+    await db.insert(schema.knownDevices).values({
+      userId: uid,
+      tokenHash: "empreinte-appareil-fictive",
+      label: "Téléphone fictif",
+      lastIp: "203.0.113.77",
+    });
+    const compte = async () => {
+      const z = await unzip((await exportEmployeeData(A.ctx, X)).entries);
+      return { texte: strFromU8(z["compte.json"]!), lisezMoi: strFromU8(z["LISEZMOI.txt"]!) };
+    };
+    // Compte de cette seule organisation : tout est joint.
+    const seul = await compte();
+    expect(seul.texte).toContain("203.0.113.77");
+    expect(seul.texte).toContain("2026-10-07T21:14");
+    // La même personne travaille aussi dans une autre organisation.
+    await db.insert(schema.memberships).values({ organizationId: B.org.id, userId: uid, role: "staff" });
+    try {
+      const partage = await compte();
+      for (const interdit of ["203.0.113.77", "Téléphone fictif", "2026-10-07", "doubleAuthentification"])
+        expect(partage.texte, interdit).not.toContain(interdit);
+      expect(partage.texte).toContain("roleDansOrganisation");
+      expect(partage.lisezMoi).toContain("sert aussi dans une autre organisation");
+    } finally {
+      await db
+        .delete(schema.memberships)
+        .where(and(eq(schema.memberships.userId, uid), eq(schema.memberships.organizationId, B.org.id)));
+      await db.delete(schema.knownDevices).where(eq(schema.knownDevices.userId, uid));
+    }
+  });
+
+  it("remet ses photos et signatures de pointage, jamais celles d'un collègue (C12-135) ; sa photo de profil reste à elle (C13-187)", async () => {
+    const at = new Date("2026-12-20T09:00:00Z");
+    const pointer = async (employeeId: string, photo: Uint8Array, signature: Uint8Array) => {
+      const [k] = await db
+        .insert(schema.clockEvents)
+        .values({
+          organizationId: A.org.id,
+          establishmentId: est1,
+          employeeId,
+          kind: "out",
+          at,
+          day: "2026-12-20",
+          source: "borne",
+          createdBy: A.userId,
+          mealTaken: true,
+        })
+        .returning();
+      const ligne = { eventId: k!.id, organizationId: A.org.id };
+      await db.insert(schema.clockEventPhotos).values({ ...ligne, mime: "image/jpeg", data: Buffer.from(photo) });
+      await db
+        .insert(schema.clockEventSignatures)
+        .values({ ...ligne, mime: "image/png", data: Buffer.from(signature) });
+    };
+    const photo = testJpeg(),
+      signature = testPng(130, 41),
+      collegue = testPng(77, 33);
+    await pointer(X, photo, signature);
+    await pointer(Y, photo, collegue);
+    await db.insert(schema.userPhotos).values({ userId: xCtx.userId, data: Buffer.from(photo) });
+
+    const out = await exportEmployeeData(A.ctx, X);
+    const z = await unzip(out.entries);
+    expect(Object.keys(z)).toHaveLength(out.count);
+    expect(Object.keys(z).filter((n) => n.startsWith("pointages/"))).toEqual([
+      "pointages/2026-12-20 photo.jpg",
+      "pointages/2026-12-20 signature.png",
+    ]);
+    expect(Buffer.from(z["pointages/2026-12-20 photo.jpg"]!).equals(Buffer.from(photo))).toBe(true);
+    expect(Buffer.from(z["pointages/2026-12-20 signature.png"]!).equals(Buffer.from(signature))).toBe(true);
+    // « Vous seul la voyez » : l'archive passe par le responsable, elle dit où la personne la retrouve.
+    expect(Object.keys(z).some((n) => n.startsWith("photo_de_profil"))).toBe(false);
+    expect(strFromU8(z["LISEZMOI.txt"]!)).toContain("photo de profil, vue par la personne seule");
+    expect(strFromU8(z["pointages_images.csv"]!)).toContain("2026-12-20T09:00:00.000Z");
+    expect(strFromU8(z["pointages.csv"]!)).toMatch(/Repas pris sur place[\s\S]*oui/);
+    expect(strFromU8(z["LISEZMOI.txt"]!)).toContain("pointages_images.csv");
+    const chezY = await unzip((await exportEmployeeData(A.ctx, Y)).entries);
+    expect(Buffer.from(chezY["pointages/2026-12-20 signature.png"]!).equals(Buffer.from(collegue))).toBe(true);
+  });
+
   it("un fichier illisible (clé changée) est remplacé par un avis, le reste de l'archive est remis (C13-153)", async () => {
     await uploadEmployeeFile(A.ctx, Y, {
       category: "autre",
@@ -523,10 +609,12 @@ describe("export RGPD d'un client", () => {
       "carte_fidelite.csv",
       "demandes_commerciales.csv",
       "demandes_rgpd.csv",
+      "demandes_suivi.csv",
       "devis.csv",
       "devis.json",
       "fiche.json",
       "fidelite.csv",
+      "liste_attente.csv",
       "reservations.csv",
       "whatsapp.csv",
     ]);
@@ -549,6 +637,44 @@ describe("export RGPD d'un client", () => {
         .from(schema.auditLog)
         .where(and(eq(schema.auditLog.action, "privacy.export_customer"), eq(schema.auditLog.entityId, c1))),
     ).toHaveLength(1);
+  });
+
+  it("remet les notes de l'équipe, le suivi des demandes et la liste d'attente, retrouvées par le numéro aussi (C12-136)", async () => {
+    const c = await createCustomer(A.ctx, { lastName: "Clienttrois", firstName: "Sacha", phone: "0612345678" });
+    const lead = (contactName: string, phone: string) =>
+      db
+        .insert(schema.leads)
+        .values({
+          organizationId: A.org.id,
+          establishmentId: est1,
+          title: `Groupe ${contactName}`,
+          contactName,
+          phone,
+          notes: `note de ${contactName}`,
+          createdBy: A.userId,
+        })
+        .returning();
+    const [sien] = await lead("Sacha", "+33 6 12 34 56 78");
+    const [autre] = await lead("Voisinage", "0698765432");
+    const activite = { organizationId: A.org.id, kind: "appel", createdBy: A.userId } as const;
+    await db.insert(schema.leadActivities).values([
+      { ...activite, leadId: sien!.id, text: "préfère une table au calme" },
+      { ...activite, leadId: autre!.id, text: "appel du voisinage" },
+    ]);
+    const attente = {
+      organizationId: A.org.id,
+      establishmentId: est1,
+      day: "2026-12-30",
+      covers: 2,
+      createdBy: A.userId,
+    };
+    await db.insert(schema.reservationWaitlist).values([
+      { ...attente, timeFrom: "19:00", timeTo: "21:00", name: "Sacha C.", phone: "06 12 34 56 78", note: "poussette" },
+      { ...attente, timeFrom: "19:00", timeTo: "21:00", name: "Voisinage", phone: "0698765432", note: "fauteuil" },
+    ]);
+    const text = allText(await unzip((await exportCustomerData(A.ctx, c.id)).entries));
+    for (const s of ["note de Sacha", "préfère une table au calme", "poussette"]) expect(text, s).toContain(s);
+    for (const s of ["Voisinage", "voisinage", "fauteuil", "tokenHash"]) expect(text, s).not.toContain(s);
   });
 
   it("périmètre limité refusé ; gérant refusé ; client anonymisé : ce qui reste et la date d'anonymisation", async () => {
@@ -582,9 +708,15 @@ describe("modèles et couverture", () => {
     )) {
       const c = getTableConfig(t);
       const cols = c.columns.map((x) => x.name);
-      if (cols.includes("employee_id"))
+      // Rattachée directement, ou par une autre ligne du salarié (photo d'un pointage…) : C12-135.
+      const parLien = (fiche: string, colonne: string) =>
+        c.foreignKeys.some((k) => {
+          const cible = getTableConfig(k.reference().foreignTable);
+          return cible.name === fiche || cible.columns.some((x) => x.name === colonne);
+        });
+      if (cols.includes("employee_id") || parLien("employees", "employee_id"))
         expect(EMPLOYEE_EXPORT_TABLES, `${c.name} (employee_id)`).toHaveProperty([c.name]);
-      if (cols.includes("customer_id"))
+      if (cols.includes("customer_id") || parLien("customers", "customer_id"))
         expect(CUSTOMER_EXPORT_TABLES, `${c.name} (customer_id)`).toHaveProperty([c.name]);
     }
     for (const x of [...Object.values(EMPLOYEE_EXPORT_TABLES), ...Object.values(CUSTOMER_EXPORT_TABLES)])

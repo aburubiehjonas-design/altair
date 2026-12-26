@@ -2,11 +2,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { saveEquipment, setEquipmentArchived } from "@/lib/services/haccp/haccp";
+import { saveEquipment, setEquipmentArchived } from "@/lib/services/haccp/haccp-materiel";
 import { registerCompleteness } from "@/lib/services/haccp/haccp-completeness";
 import { openDaysOf, runHaccpAutomation } from "@/lib/services/haccp/haccp-corrective";
 import { haccpDailyGrid } from "@/lib/services/haccp/haccp-daily";
-import { archiveCleaning, saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-routines";
+import { archiveCleaning, saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 /** C01-201 : changer un réglage ne rejuge pas les jours d'avant, ni dans le dossier ni dans le suivi. Données fictives. */

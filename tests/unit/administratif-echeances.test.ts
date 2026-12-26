@@ -1,6 +1,13 @@
 /** v0.897 (audit 360°, chantier 05) : étapes des rappels, documents encore en cours et ordre d'urgence. */
 import { describe, expect, it } from "vitest";
-import { reminderKey, reminderText, remindersOf, stillCurrent, type DatedDoc } from "@/lib/administratif/echeances";
+import {
+  reminderKey,
+  reminderText,
+  remindersOf,
+  stillCurrent,
+  stillValid,
+  type DatedDoc,
+} from "@/lib/administratif/echeances";
 import {
   documentVerdict,
   toHandle,
@@ -75,6 +82,16 @@ describe("document dont la suite est déposée à côté", () => {
     const other = { ...next, party: "Autre société" };
     expect(stillCurrent([old, other])).toHaveLength(2);
     expect(stillCurrent([{ ...old, checklistCode: null }, next])).toHaveLength(2);
+  });
+});
+
+describe("renouvellement en avance (C05-105)", () => {
+  it("signale le fichier encore valable, seulement si le nouveau va plus loin", () => {
+    const docs = [{ until: "2027-03-01" }, { until: "2027-01-14" }, {}];
+    expect(stillValid(docs, "2028-01-14")).toHaveLength(2);
+    expect(stillValid(docs, "2027-02-01")).toEqual([{ until: "2027-01-14" }]);
+    expect(stillValid(docs, "2027-01-14")).toEqual([]);
+    expect(stillValid(docs, "")).toEqual([]);
   });
 });
 

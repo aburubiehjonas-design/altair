@@ -2,7 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { PURCHASE_UNITS, createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases-commun";
+import { createInvoice } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createProduct } from "@/lib/services/purchasing/products";
 import {
   archiveOffer,
@@ -13,7 +15,7 @@ import {
   setOfferHidden,
   supplierComparison,
 } from "@/lib/services/purchasing/supplier-offers";
-import { setSupplierArchived } from "@/lib/services/purchasing/purchases";
+import { setSupplierArchived } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { addDays } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";

@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Download, Lightbulb } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { fmtMark, quizDayLabel } from "@/lib/administratif/sales-steps";
+import { fmtMark, noAnswerLabel, quizDayLabel } from "@/lib/administratif/sales-steps";
 import { quizResults, type QuizResults } from "@/lib/services/administratif/administratif-qcm";
 import { Badge, Card, CardTitle, EmptyState } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
@@ -175,9 +175,11 @@ export default async function ResultatsPage({
               label="Réponses"
               value={`${r.answers} sur ${r.expected}`}
               sub={
-                r.answers < r.expected
-                  ? `${pluriel(r.expected - r.answers, "salarié")} sans réponse`
-                  : "Tout le monde a répondu"
+                r.expected === 0
+                  ? "Aucun salarié n'a encore pu l'ouvrir"
+                  : r.answers < r.expected
+                    ? `${pluriel(r.expected - r.answers, "salarié")} sans réponse`
+                    : "Tout le monde a répondu"
               }
             />
             <Tile
@@ -206,7 +208,7 @@ export default async function ResultatsPage({
                     </span>
                     <span className="num text-right">
                       {x.mark === null ? (
-                        <span className="text-sm text-muted">Pas répondu</span>
+                        <span className="text-sm text-muted">{noAnswerLabel(x.waiting)}</span>
                       ) : (
                         <strong className="text-lg">{fmtMark(x.mark)} / 20</strong>
                       )}

@@ -26,6 +26,11 @@ const NOTIONS: readonly Notion[] = [
     repris: /frigo|froid|congel|temperature|refriger|panne|materiel/,
     sansTableau: true,
   },
+  // « Le frigo 2 est ok ? » : la température d'un autre frigo ne répond pas.
+  {
+    mots: /(?<= |^)((?:frigo|congelateur|chambre froide|vitrine) (?:n |numero )?\d{1,2})(?! (?:degres?|°|c)(?= |$))(?= |$)/,
+    repris: /(?:frigo|congelateur|chambre froide|vitrine) (?:n |numero )?\d/,
+  },
   // Le dernier relevé date souvent de la veille au soir : il ne dit rien de la nuit.
   { mots: /(?<= |^)(?:frigos?|froide?s?|congelateurs?|temperatures?) .*?(cette nuit)(?= |$)/, repris: /(?<= |^)nuit/ },
   // « L'électricité par jour » : la charge du mois n'est pas un montant par jour.
@@ -72,7 +77,7 @@ const NOTIONS: readonly Notion[] = [
   { mots: mot("marges?"), repris: /marge|cout|resultat/ },
   { mots: mot("retards?"), repris: /retard|echu|heure|livraison|avance|par rapport/ },
   { mots: mot("pannes?"), repris: /panne|maintenance|reparation/ },
-  { mots: mot("avis|etoiles?"), repris: /avis|etoile/ },
+  { mots: mot("(?<!a ton |a votre )avis|etoiles?"), repris: /avis|etoile/ },
   { mots: mot("inventaires?"), repris: /inventaire/ },
   { mots: mot("reservations?"), repris: /reserv/ },
   { mots: mot("allergenes?|gluten"), repris: /allergene|gluten/ },
@@ -82,9 +87,27 @@ const NOTIONS: readonly Notion[] = [
   { mots: mot("vins?"), repris: /(?<= |^)vins?(?= |$)|boisson/ },
   { mots: mot("bieres?"), repris: /biere|boisson/ },
   { mots: mot("cocktails?"), repris: /cocktail|boisson/ },
-  { mots: mot("cafes?"), repris: /cafe/ },
+  { mots: /(?<= |^)(?<!machines? a )cafes?(?= |$)/, repris: /cafe/ },
   { mots: mot("pizzas?"), repris: /pizza/ },
   { mots: mot("burgers?"), repris: /burger/ },
+  // « Combien coûte la viande par semaine ? » : ni toutes les ventes, ni tous les achats (tour 50).
+  ...(
+    [
+      ["viandes?", /viande|boucher/],
+      ["poissons?", /poisson/],
+      ["legumes?", /legume/],
+      ["fruits?", /fruit/],
+      ["volailles?|poulets?", /volaille|poulet/],
+      ["fromages?", /fromage|cremerie/],
+      ["pains?", /(?<= |^)pain|boulang/],
+      ["surgeles?", /surgele/],
+      // « La boucherie a augmenté ses prix ? » : un fournisseur nommé par son métier.
+      ["bouche(?:rs?|ries?)", /boucher|viande/],
+      ["poissonn(?:iers?|eries?)", /poisson/],
+      ["primeurs?|maraichers?", /primeur|maraicher|legume/],
+      ["boulang(?:ers?|eries?)", /boulang|pain/],
+    ] as const
+  ).map(([mots, repris]) => ({ mots: mot(mots), repris })),
 ];
 
 const ecrit = (b: Bloc, tableau: boolean) =>
@@ -111,6 +134,10 @@ const nombresDits = (b: Bloc) =>
     .replace(/(\d)[\s\u202f\u00a0.](?=\d{3})/g, "$1");
 
 /** Mots de la question que la réponse ne reprend pas ; `noms` : personnes ou produits reconnus, à retrouver tels quels. */
+/** Ce qui se compte sans être un sujet : une durée, de l'argent, des gens. */
+const MESURES =
+  /^(?:habitude|jours?|jrs|temps|fois|semaines?|mois|annees?|heures?|minutes?|monde|gens|personnes?|clients?|clientes?|couverts?|euros?|sous|argent|fric|thunes?|ventes?|chiffre|chiffres|benefices?|marge|bouffe|tables?|services?|soirs?|midis?|dimanches?|samedis?|lundis?|mardis?|mercredis?|jeudis?|vendredis?|plus|moins|pourcent|pourcentage|choses?|trucs?|salaries?|employes?|mecs?|tickets?|notes?|additions?|commandes?|produits?|plats?|cash|especes?|restaurants?|etablissements?|sites?)$/;
+
 export function motsOublies(question: string, blocs: readonly Bloc[], noms: readonly string[] = []): string[] {
   if (!blocs.length || blocs.some((b) => MUETS.has(b.sujet) || b.certitude === "absente")) return [];
   // « Couverts hors café » : ce que la personne écarte n'a pas à être dans la réponse.
@@ -134,6 +161,29 @@ export function motsOublies(question: string, blocs: readonly Bloc[], noms: read
   const montants = [...voulu.matchAll(/(?<= |^)(\d+(?:,\d+)?) ?(€|euros?|%)(?= |$)/g)]
     .filter((m) => !lus.has(net(m[1]!)))
     .map((m) => `${m[1]} ${m[2] === "%" ? "%" : "€"}`);
+  // « Le fournisseur de légumes livre quand ? » : la réponse donne toutes les livraisons, elle doit le dire.
+  const vend =
+    /(?<= |^)fournisseurs? (?:de |d |du |des )(?!(?:la|l|ce|cette|mon|ma|mes)(?= |$))([a-z]{4,})(?= |$)/.exec(voulu);
+  if (vend && !tout.includes(vend[1]!.replace(/s$/, ""))) notions.push(vend[1]!);
+  // « Combien je dépense en emballages ? » : toutes les charges ne répondent pas.
+  const poste =
+    /(?<= |^)(?:(?:depens\w*|pay\w*|achet\w*) (?:en|pour|comme)|cou(?:te|tent)) (?:la |le |les |l |mes |mon |ma |nos |notre )?([a-z]{4,})(?= |$)/.exec(
+      voulu,
+    )?.[1];
+  if (
+    poste &&
+    blocs[0]!.sujet === "charges" &&
+    // Seul le total de toutes les charges est donné : aucune charge reconnue.
+    /^[\d\s\u202f\u00a0,.]+€ de charges/.test(blocs[0]!.texte) &&
+    !MESURES.test(poste) &&
+    !tout.includes(poste.replace(/(?:s|x)$/, "").slice(0, 7))
+  )
+    notions.push(poste);
+  // « Combien de poubelles on sort ? » : ce que la personne compte doit être dans la réponse, ou dit absent.
+  const compte = /(?<= |^)combien (?:de |d )([a-z]{4,})(?= |$)/.exec(voulu)?.[1];
+  const total = blocs[0]!.sujet === "ca" && /^(?:chiffre d affaires|ventes par )/.test(normaliser(blocs[0]!.titre));
+  if (total && compte && !MESURES.test(compte) && !tout.includes(compte.replace(/(?:s|x)$/, "").slice(0, 7)))
+    notions.push(compte);
   return [
     ...new Set([...notions, ...montants, ...noms.filter((n) => !tout.includes(normaliser(n).replace(/s$/, "")))]),
   ];

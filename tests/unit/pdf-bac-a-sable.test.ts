@@ -1,7 +1,14 @@
 import { deflateSync } from "node:zlib";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { describe, expect, it } from "vitest";
-import { PdfSandboxError, itemsText, readPdfSandboxed, readPdfsSandboxed } from "@/lib/files/pdf-sandbox";
+import {
+  PDF_SANDBOX_MAX_WAITING,
+  PdfSandboxError,
+  itemsText,
+  readPdfSandboxed,
+  readPdfsSandboxed,
+} from "@/lib/files/pdf-sandbox";
+import { withTenant } from "@/lib/db/tenant";
 
 /** PDF d'une page dont le flux de contenu se décompresse en `size` octets d'espaces (bombe de décompression). */
 function bombPdf(size: number): Uint8Array {
@@ -52,6 +59,18 @@ describe("lecture des PDF dans un processus borné (audit cyber 20/12, CX-08)", 
     expect(r.attachments).toEqual([]);
   }, 30_000);
 
+  it("rend entière la réponse d'un gros registre, bien plus longue qu'un envoi du processus (C13-184)", async () => {
+    const d = await PDFDocument.create();
+    const font = await d.embedFont(StandardFonts.Helvetica);
+    for (let p = 0; p < 100; p++) {
+      const page = d.addPage();
+      for (let i = 0; i < 60; i++) page.drawText(`Frigo ${p}-${i}`, { x: 50, y: 800 - i * 12, size: 9, font });
+    }
+    const r = await readPdfSandboxed(await d.save(), { items: true, maxPages: 200 });
+    expect(r.items).toHaveLength(100);
+    expect(r.items![99]!.some((i) => i.str === "Frigo 99-59")).toBe(true);
+  }, 60_000);
+
   it("une bombe de décompression est arrêtée sans faire grossir le serveur", async () => {
     const bomb = bombPdf(1_500_000_000);
     expect(bomb.length).toBeLessThan(2_000_000);
@@ -80,4 +99,50 @@ describe("lecture des PDF dans un processus borné (audit cyber 20/12, CX-08)", 
       PdfSandboxError,
     );
   }, 30_000);
+
+  // C13-163 : la file était commune à tous les restaurants, et un lot la gardait jusqu'à sa fin.
+  const [A, B] = ["a0000000-0000-4000-8000-000000000000", "b0000000-0000-4000-8000-000000000000"] as const;
+  const small = async () => {
+    const d = await PDFDocument.create();
+    d.addPage();
+    return d.save();
+  };
+  it("un lot de PDF longs à lire laisse passer un autre restaurant avant sa fin", async () => {
+    const [bomb, page] = [bombPdf(1_500_000_000), await small()];
+    const order: string[] = [];
+    const lot = withTenant(A, () => readPdfsSandboxed(Array(8).fill(bomb), { merged: true }, { turnMs: 0 })).then(
+      (r) => {
+        order.push("lot");
+        return r;
+      },
+    );
+    await new Promise((r) => setTimeout(r, 100));
+    await withTenant(B, () => readPdfSandboxed(page, { merged: true })).then(() => order.push("voisin"));
+    expect(await lot).toEqual(Array(8).fill(null));
+    expect(order).toEqual(["voisin", "lot"]);
+  }, 150_000);
+
+  it("un lot dont les réponses dépassent leur place s'arrête, sans remplir la mémoire (C13-185)", async () => {
+    const files = Array(3).fill(await small()) as Uint8Array[];
+    expect(await readPdfsSandboxed(files, { merged: true }, { room: 20 })).toEqual([null, null, null]);
+    expect((await readPdfsSandboxed(files, { merged: true })).every(Boolean)).toBe(true);
+  }, 60_000);
+
+  it("un lot dépasse son temps de lecture : la suite est illisible, le début est gardé", async () => {
+    const [bomb, page] = [bombPdf(1_500_000_000), await small()];
+    const r = await readPdfsSandboxed([page, ...Array(12).fill(bomb), page], { merged: true }, { lotMs: 1, turnMs: 0 });
+    expect(r).toHaveLength(14);
+    expect(r[0]).toMatchObject({ numPages: 1 });
+    expect(r[13]).toBeNull();
+  }, 60_000);
+
+  it("un restaurant qui envoie beaucoup de PDF ne fait pas refuser ceux des autres", async () => {
+    const page = await small();
+    const read = (who: string) => withTenant(who, () => readPdfSandboxed(page, { merged: true }));
+    const mine = Array.from({ length: PDF_SANDBOX_MAX_WAITING + 4 }, () => read(A).catch((e: Error) => e.message));
+    await expect(read(B)).resolves.toMatchObject({ numPages: 1 });
+    const refused = (await Promise.all(mine)).filter((x) => typeof x === "string");
+    expect(refused.length).toBeGreaterThan(0);
+    expect(refused[0]).toContain("Trop de PDF en cours");
+  }, 60_000);
 });

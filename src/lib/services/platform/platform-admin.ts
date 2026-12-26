@@ -510,6 +510,10 @@ async function purgeOrganizationData(tx: Tx, orgId: string) {
     counts.set(table, (counts.get(table) ?? 0) + (r.rowCount ?? 0));
   }
   await visit("organizations", `id = '${orgId}'::uuid`, ["organizations"]);
+  // Factures et mandats d'abonnement gardés (obligation légale) : détachés, le compte n'existe plus. Le planificateur ferme
+  // alors le mandat, et l'Admin dit « Ancien compte » (C14-158).
+  for (const t of [schema.billingInvoices, schema.billingMandates])
+    await tx.update(t).set({ organizationId: null }).where(eq(t.organizationId, orgId));
   // En dernier : la base note aussi les effacements ci-dessus, et ces témoins n'ont pas de lien vers l'organisation.
   await tx.delete(schema.changeMarks).where(eq(schema.changeMarks.organizationId, orgId));
   await tx.execute(sql`SELECT set_config('altair.purge_organization', '', true)`);

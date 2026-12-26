@@ -11,7 +11,7 @@ Fiche relevée dans le code le 19/12/2026 (v0.622, audit d'architecture ARC-05).
 
 ## Services
 
-`src/lib/services/team/clock.ts`
+`src/lib/services/team/clock.ts`, `src/lib/services/team/clock-commun.ts`, `src/lib/services/team/clock-preuves.ts`, `src/lib/services/team/clock-qr.ts`, `src/lib/services/team/clock-hors-ligne.ts`, `src/lib/services/team/clock-tableaux.ts`, `src/lib/services/team/clock-corrections.ts`, `src/lib/services/team/clock-validation.ts`, `src/lib/services/team/clock-telephone.ts`
 
 ## Tables
 

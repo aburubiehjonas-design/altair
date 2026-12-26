@@ -5,13 +5,10 @@ import type { Fetcher } from "@/lib/pennylane/client";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { runAutoSyncs, setAutoSync } from "@/lib/services/account/connect";
 import { createTablet, pairTablet, tabletServiceUser } from "@/lib/services/account/tablets";
-import {
-  deliverPendingPush,
-  dispatchNotification,
-  pushToHaccpTablets,
-  saveNativePushSubscription,
-} from "@/lib/services/core/notification-center";
-import { savePennylaneToken } from "@/lib/services/finance/pennylane";
+import { deliverPendingPush, pushToHaccpTablets } from "@/lib/services/core/notification-envois";
+import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { saveNativePushSubscription } from "@/lib/services/core/notification-appareils";
+import { savePennylaneToken } from "@/lib/services/finance/pennylane-connexion";
 import { runPennylaneChanges } from "@/lib/services/finance/pennylane-changes";
 import { clearPublicAllergensCache, publicAllergenMenu, setAllergenPage } from "@/lib/services/haccp/allergen-matrix";
 import { createSensor, ingestSensorReading, SensorAuthError } from "@/lib/services/haccp/haccp-sensors";
@@ -25,7 +22,7 @@ import {
   sendPriceRequest,
 } from "@/lib/services/purchasing/price-requests";
 import { createProduct } from "@/lib/services/purchasing/products";
-import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { getOnlineSettings, publicBookingPage, saveOnlineSettings } from "@/lib/services/reservations/online-booking";
 import { createDefaultServices } from "@/lib/services/reservations/reservations-services";
 import { makeTenant, resetTestDatabase } from "./helpers";

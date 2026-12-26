@@ -24,6 +24,7 @@ import {
   saveStep,
   sendQuizNotes,
 } from "@/lib/services/administratif/administratif-ventes";
+import { quizDaysOf } from "@/lib/services/administratif/administratif-objectifs-envois";
 import { saveMailSettings } from "@/lib/services/core/mail";
 import { createEmployee } from "@/lib/services/team/team";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -133,7 +134,10 @@ describe("QCM", () => {
         name: "Bistrot Sans Équipe",
       })
     ).id;
+    await saveQuizSettings(A.ctx, extra, { ...settings, days: [1, 2, 3, 4, 5, 6, 7], positions: ["Serveur"] }, true);
+    expect((await quizDaysOf(A.ctx, extra)).quizDays).toBe("tous les jours");
     await saveQuizSettings(A.ctx, extra, { ...settings, positions: ["Serveur"] }, true);
+    expect((await quizDaysOf(A.ctx, extra)).quizDays).toBe("lundi");
     let b = await quizBoard(A.ctx, extra, "2026-12-20");
     expect([b.positions, b.chosen]).toEqual([[{ position: "Serveur", count: 0 }], ["Serveur"]]);
     // Retraits jusqu'à ne plus pouvoir faire dix questions : le dernier le dit, et le QCM n'a plus rien à poser.
@@ -251,6 +255,17 @@ describe("QCM", () => {
     const r = (await quizResults(A.ctx, est, null, next)).result!;
     expect([r.averageBefore, r.series.length, r.rows[0]!.before]).toEqual([14, 2, 14]);
     expect((await quizResults(A.ctx, est, "2026-12-21", next)).result!.expected).toBe(1);
+    // Noa n'a pas travaillé depuis ce QCM : ni en faute, ni compté (C05-109).
+    const waits = async () => {
+      const x = (await quizResults(A.ctx, est, null, next)).result!;
+      return [x.expected, x.rows.map((row) => row.waiting)];
+    };
+    expect(await waits()).toEqual([1, [null, "repos"]]);
+    const R = schema.signatureRequests;
+    const noas = and(eq(R.kind, "note_qcm"), eq(R.employeeId, noa));
+    await db.update(R).set({ status: "en_attente", signedAt: null }).where(noas);
+    expect(await waits()).toEqual([1, [null, "note"]]);
+    await db.update(R).set({ status: "signe", signedAt: NOON }).where(noas);
   });
   it("sans pointeuse, le shift du planning publié fait foi", async () => {
     const at = new Date("2027-01-25T11:00:00Z");

@@ -2,20 +2,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
-import {
-  categoryBreakdown,
-  deleteAccount,
-  deleteImport,
-  importStatement,
-  listAccounts,
-  listImports,
-  listTransactions,
-  saveAccount,
-  setAccountArchived,
-  setInvoicePaid,
-  treasury,
-} from "@/lib/services/finance/bank";
+import { createInvoice } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
+import { categoryBreakdown, treasury } from "@/lib/services/finance/bank-tresorerie";
+import { deleteAccount, deleteImport, importStatement, listImports } from "@/lib/services/finance/bank-releves";
+import { listAccounts, saveAccount, setAccountArchived } from "@/lib/services/finance/bank";
+import { listTransactions, setInvoicePaid } from "@/lib/services/finance/bank-mouvements";
 import { dashboardTiles } from "@/lib/services/steering/dashboard";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";

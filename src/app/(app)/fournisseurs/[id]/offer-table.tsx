@@ -34,7 +34,11 @@ function Table({ rows, canDelete }: { rows: readonly OfferRow[]; canDelete: bool
             <th className="text-right">Contenu</th>
             <th className="text-right">Prix normalisé</th>
             <th>Date</th>
-            {canDelete && <th className="sr-only">Actions</th>}
+            {canDelete && (
+              <th>
+                <span className="sr-only">Actions</span>
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>

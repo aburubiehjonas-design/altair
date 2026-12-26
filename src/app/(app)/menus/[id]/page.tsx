@@ -173,7 +173,7 @@ export default async function RecipePage({
                 <UtensilsCrossed className="h-4 w-4" /> Repas du personnel
               </Link>
             )}
-            <PrintButton />
+            <PrintButton pdf={`/menus/${r.id}/pdf`} />
             {canManage && (
               <form action={duplicateRecipeAction}>
                 <FormPending />

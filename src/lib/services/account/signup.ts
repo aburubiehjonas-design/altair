@@ -28,7 +28,7 @@ import { withoutTenant } from "@/lib/db/tenant";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import { signupVerifyMail } from "@/lib/mail/messages";
 import { PACK_CODES } from "@/lib/modules/packs";
-import { apeField, isValidIdcc, siretField } from "@/lib/structure/identifiers";
+import { apeField, isValidIdcc, siretField, vatError } from "@/lib/structure/identifiers";
 import { lookupCompanyFacts, type CompanyFacts } from "@/lib/structure/company-facts";
 import { DirectoryError, type DirectoryFetcher } from "@/lib/structure/company-directory";
 import { eraseSignupDetails } from "@/lib/services/account/account-erasure";
@@ -48,6 +48,7 @@ import {
 import { enqueueMail, type MailConfig } from "@/lib/services/core/mail";
 import { getPlatformSettings } from "@/lib/services/platform/platform-settings";
 import { platformMail } from "@/lib/services/core/mail";
+import { grantOffer } from "@/lib/services/billing/offer";
 import { BOITE_PLATEFORME } from "@/lib/services/account/password-reset";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { slugify } from "@/lib/services/account/setup";
@@ -127,7 +128,8 @@ export const signupSchema = z.object({
     .refine(
       (v) => v === null || /^[A-Z]{2}[0-9A-Z]{2,13}$/.test(v),
       "Numéro de TVA intracommunautaire invalide (ex. FR12345678901)",
-    ),
+    )
+    .refine((v) => !vatError(v), "Numéro de TVA invalide : vérifiez une faute de frappe, ou laissez vide."),
   registeredAddress: opt(200),
   representativeName: opt(120),
   representativeTitle: opt(80),
@@ -772,6 +774,8 @@ export async function confirmSignupEmail(
       entityId: r.user.id,
       ip: meta.ip,
     });
+    // Offre de lancement ou essai gratuit : décidée ici, une fois l'adresse confirmée (la place est alors réellement prise).
+    await grantOffer(tx, r.inv.organizationId);
     return { ok: true as const, email: r.user.email };
   });
 }

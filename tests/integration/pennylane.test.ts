@@ -2,14 +2,15 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { createInvoice } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import {
   disconnectPennylane,
   getPennylaneSettings,
-  pennylaneOverview,
   savePennylaneToken,
-  syncPennylane,
-} from "@/lib/services/finance/pennylane";
+} from "@/lib/services/finance/pennylane-connexion";
+import { pennylaneOverview } from "@/lib/services/finance/pennylane-apercu";
+import { syncPennylane } from "@/lib/services/finance/pennylane";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { Fetcher } from "@/lib/pennylane/client";
 import { makeTenant, resetTestDatabase } from "./helpers";

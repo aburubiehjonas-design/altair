@@ -2,14 +2,16 @@
 import { sansCoupureErreur } from "@/lib/web/coupure-reseau";
 import { apeExample } from "@/lib/structure/naf";
 import Link from "next/link";
-import { useActionState, useEffect, useState, type ReactNode } from "react";
+import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
+import { MailCheck } from "lucide-react";
 import { signupAction, signupSiretAction, type SignupState } from "./actions";
-import { Button, Input, Label } from "@/components/ui/primitives";
+import { Button, Input, Label, buttonClass } from "@/components/ui/primitives";
 import { EmailInput } from "@/components/ui/email-input";
 import { PasswordInput, verifierConfirmation } from "@/components/ui/password-input";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { SiretAutofill } from "@/components/structure/siret-autofill";
 import type { CompanyFacts } from "@/lib/structure/company-facts";
+import { AuthResult } from "./auth-result";
 import { SIGNUP_DONE, SIGNUP_NOT_RECEIVED } from "./texts";
 
 /** Champs remplis par l'annuaire public : identifiant HTML = nom du champ envoyé. */
@@ -56,7 +58,28 @@ export function SignupForm({ stamp }: { stamp: string }) {
     done: false,
     error: null,
   });
-  const submit = useKeptSubmit(state, action);
+  // Adresse e-mail mal tapée, vue seulement après l'envoi : « Corriger mon adresse » rouvre le formulaire, saisie gardée.
+  const saisie = useRef<FormData | null>(null);
+  const [repris, setRepris] = useState<SignupState | null>(null);
+  const envoyer = (f: FormData) => {
+    saisie.current = f;
+    action(f);
+  };
+  const submit = useKeptSubmit(state, envoyer);
+  const parti = state.done && repris !== state;
+  useEffect(() => {
+    if (parti) window.scrollTo({ top: 0 });
+  }, [parti]);
+  useEffect(() => {
+    if (!repris || !saisie.current) return;
+    for (const [nom, valeur] of saisie.current) {
+      const el = document.getElementById(nom);
+      if (el instanceof HTMLInputElement && typeof valeur === "string" && !["password", "confirm"].includes(nom))
+        if (el.type === "checkbox") el.checked = true;
+        else el.value = valeur;
+    }
+    document.getElementById("email")?.focus();
+  }, [repris]);
   const [auto, setAuto] = useState<ReadonlySet<string>>(new Set());
 
   // E-mail de la société : reprend l'e-mail de connexion tant qu'il n'a pas été changé à la main.
@@ -73,36 +96,34 @@ export function SignupForm({ stamp }: { stamp: string }) {
     };
     login.addEventListener("input", sync);
     return () => login.removeEventListener("input", sync);
-  }, []);
+  }, [repris]);
 
-  if (state.done)
+  if (parti)
     return (
-      <div role="status" className="space-y-3 text-sm" data-signup-done>
-        <p className="font-medium text-fg">Dernière étape : confirmez votre adresse e-mail.</p>
-        <p>
-          {state.email ? (
-            <>
-              Un e-mail vient de partir à <strong className="break-all">{state.email}</strong>.{" "}
-            </>
-          ) : null}
-          {SIGNUP_DONE}
-        </p>
-        <p className="text-muted">{SIGNUP_NOT_RECEIVED}</p>
-        <div className="flex flex-wrap gap-4">
-          <Link
-            href="/inscription/renvoyer"
-            className="text-accent hover:underline inline-flex min-h-6 items-center pointer-coarse:min-h-11"
-          >
-            Recevoir un nouveau lien
-          </Link>
-          <Link
-            href="/login"
-            className="text-accent hover:underline inline-flex min-h-6 items-center pointer-coarse:min-h-11"
-          >
-            Aller à la connexion
-          </Link>
-        </div>
-      </div>
+      <AuthResult
+        icon={MailCheck}
+        tone="accent"
+        title="Dernière étape : confirmez votre adresse e-mail"
+        data-signup-done
+        actions={
+          <>
+            <Link href="/inscription/renvoyer" className={buttonClass("primary")}>
+              Recevoir un nouveau lien
+            </Link>
+            <button type="button" className={buttonClass("secondary")} onClick={() => setRepris(state)}>
+              Corriger mon adresse e-mail
+            </button>
+          </>
+        }
+      >
+        {state.email && (
+          <p>
+            Un e-mail vient de partir à <strong className="text-fg [overflow-wrap:anywhere]">{state.email}</strong>.
+          </p>
+        )}
+        <p>{SIGNUP_DONE}</p>
+        <p>{SIGNUP_NOT_RECEIVED}</p>
+      </AuthResult>
     );
 
   const onFacts = (f: CompanyFacts): string[] => {
@@ -187,7 +208,7 @@ export function SignupForm({ stamp }: { stamp: string }) {
   );
 
   return (
-    <form action={action} onSubmit={submit} onInput={verifierConfirmation} className="space-y-8" data-signup-form>
+    <form action={envoyer} onSubmit={submit} onInput={verifierConfirmation} className="space-y-8" data-signup-form>
       <input type="hidden" name="stamp" value={state.stamp ?? stamp} />
       {/* Champ piège invisible : laissé vide par une personne, rempli par les robots. */}
       <div aria-hidden="true" className="absolute -left-[10000px] top-auto h-px w-px overflow-hidden">
@@ -247,8 +268,8 @@ export function SignupForm({ stamp }: { stamp: string }) {
               "L'annuaire public ne donne pas le téléphone.",
             )}
           </div>
+          <input type="hidden" id="urssaf" name="urssaf" defaultValue="" />
         </details>
-        <input type="hidden" id="urssaf" name="urssaf" defaultValue="" />
       </fieldset>
 
       <fieldset className="space-y-3" data-signup-restaurant>

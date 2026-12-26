@@ -39,6 +39,7 @@ import {
   receptionAlreadySaved,
   type ReceptionInput,
   receptionCountedOn,
+  receptionNeverCounted,
 } from "@/lib/services/purchasing/orders-reception";
 import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { COST_CENTERS } from "@/lib/purchasing/cost-centers";
@@ -185,7 +186,9 @@ export async function deleteDraftOrderAction(f: FormData): Promise<void> {
 /** `&compte=<date>` si un inventaire validé couvre déjà le jour de la livraison : l'écran suivant dit que le stock ne bouge pas. */
 async function countedParam(ctx: AccessContext, orderId: string): Promise<string> {
   const on = await receptionCountedOn(ctx, orderId).catch(logged("inventaire du jour de réception", null));
-  return on ? `&compte=${on}` : "";
+  if (on) return `&compte=${on}`;
+  const never = await receptionNeverCounted(ctx, orderId).catch(logged("premier inventaire", false));
+  return never ? "&compte=jamais" : "";
 }
 
 export async function receiveOrderAction(_p: OrderState, f: FormData): Promise<OrderState> {

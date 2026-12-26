@@ -2,7 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { createInvoice } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import {
   createInventory,
   lastPricesUnchecked,
@@ -10,7 +11,9 @@ import {
   validateInventory,
 } from "@/lib/services/purchasing/stock";
 import { recipeItemOptions } from "@/lib/services/purchasing/recipes";
-import { createProduct, productMovements, stockLevels } from "@/lib/services/purchasing/products";
+import { createProduct } from "@/lib/services/purchasing/products";
+import { productMovements } from "@/lib/services/purchasing/stocks-mouvements";
+import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { setValuationMethod } from "@/lib/services/purchasing/valuation";
 import {
   cancelTransfer,

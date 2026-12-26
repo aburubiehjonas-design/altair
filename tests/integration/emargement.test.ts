@@ -4,23 +4,18 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift } from "@/lib/services/team/planning";
 import { validateShift } from "@/lib/services/team/planning-validation";
+import { addManualEvent, cancelEvent, validatedHoursNotice } from "@/lib/services/team/clock-corrections";
+import { applyToPlanning, approveDay, pendingPunchDays } from "@/lib/services/team/clock-validation";
+import { dayBoard, weekBoard } from "@/lib/services/team/clock-tableaux";
+import { ClockError } from "@/lib/services/team/clock-commun";
 import {
-  addManualEvent,
-  applyToPlanning,
-  approveDay,
-  dayBoard,
-  pendingPunchDays,
-  weekBoard,
-  cancelEvent,
-  ClockError,
   clockEventSignature,
   getPhotoMode,
   kioskPhotoNeeded,
-  punch,
   punchSignature,
   setPhotoMode,
-  validatedHoursNotice,
-} from "@/lib/services/team/clock";
+} from "@/lib/services/team/clock-preuves";
+import { punch } from "@/lib/services/team/clock";
 import {
   EmargementError,
   emargementDay,
@@ -32,6 +27,7 @@ import { payrollMonth } from "@/lib/services/team/payroll";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { testJpeg, testPng } from "../fixtures/png";
 
 // Données fictives uniquement.
 let A: Awaited<ReturnType<typeof makeTenant>>;
@@ -41,10 +37,8 @@ const DAY = "2026-11-24";
 const t = (hhmm: string) => new Date(`${DAY}T${hhmm}:00+01:00`);
 const as = (role: AccessContext["role"]): AccessContext => ({ ...A.ctx, role });
 // PNG minimal (signature 89 50 4E 47 0D 0A 1A 0A) : suffit au contrôle de type.
-const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52]);
-const JPEG = new Uint8Array([
-  0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xd9,
-]);
+const PNG = testPng();
+const JPEG = testJpeg();
 const contract = {
   kind: "cdi" as const,
   startDate: "2026-01-01",

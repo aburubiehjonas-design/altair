@@ -3,14 +3,17 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createExpense, deleteExpense, setDoubleCountDecision } from "@/lib/services/finance/expenses";
-import { addManualEvent, approveEvent, cancelEvent, ClockError } from "@/lib/services/team/clock";
+import { addManualEvent, approveEvent, cancelEvent } from "@/lib/services/team/clock-corrections";
+import { ClockError } from "@/lib/services/team/clock-commun";
 import { createInventory, StockError } from "@/lib/services/purchasing/stock";
 import {
   PennylaneMatchError,
   decidePennylaneMatch,
   undoPennylaneMatch,
 } from "@/lib/services/finance/pennylane-matches";
-import { cancelInvoice, createInvoice, createSupplier, PurchaseError } from "@/lib/services/purchasing/purchases";
+import { cancelInvoice, createInvoice } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
+import { PurchaseError } from "@/lib/services/purchasing/purchases-commun";
 import { createEmployee } from "@/lib/services/team/team";
 import { addContract } from "@/lib/services/team/team-contrats";
 import { TeamError } from "@/lib/services/team/team-commun";

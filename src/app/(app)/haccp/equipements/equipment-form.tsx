@@ -67,7 +67,7 @@ export function EquipmentForm({
           required
           maxLength={80}
           defaultValue={initial.name}
-          placeholder="Ex. Frigo cuisine 1, Chambre négative"
+          placeholder="Ex. Frigo cuisine 1"
         />
       </div>
       <div>

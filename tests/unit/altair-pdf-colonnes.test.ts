@@ -16,8 +16,8 @@ const book = (sheet: string) =>
     ),
     "xl/worksheets/s.xml": strToU8(`<worksheet>${sheet}</worksheet>`),
   });
-const cols = (sheet: string, chars = 14) => {
-  const out = widenColumns(book(sheet), chars);
+const cols = async (sheet: string, chars = 14) => {
+  const out = await widenColumns(book(sheet), chars);
   const xml = out && strFromU8(unzipSync(out)["xl/worksheets/s.xml"]!);
   return xml && [...xml.matchAll(/<col [^>]*>/g)].map((m) => m[0]);
 };
@@ -25,29 +25,29 @@ const row = (a: string, b: string) => `<sheetData><row r="1">${a}${b}</row></she
 const name = '<c r="A1" t="s"><v>0</v></c>';
 const price = '<c r="B1" s="1"><v>1200.5</v></c>';
 
-it("élargit la colonne d'un texte coupé par sa voisine, et celle d'un montant", () => {
-  expect(cols(row(name, price))).toEqual([
+it("élargit la colonne d'un texte coupé par sa voisine, et celle d'un montant", async () => {
+  expect(await cols(row(name, price))).toEqual([
     '<col min="1" max="1" width="27" customWidth="1"/>',
     '<col min="2" max="2" width="14" customWidth="1"/>',
   ]);
 });
 
-it("laisse un texte qui a la place de déborder, un texte à la ligne, une colonne masquée ou déjà large", () => {
-  expect(cols(row(name, ""))).toBeNull();
-  expect(cols(row(name.replace("<c ", '<c s="2" '), price), 5)).toBeNull();
-  expect(cols(`<cols><col min="1" max="2" width="2" hidden="1"/></cols>${row(name, price)}`)).toBeNull();
-  expect(cols(`<cols><col min="1" max="9" width="40"/></cols>${row(name, price)}`)).toBeNull();
+it("laisse un texte qui a la place de déborder, un texte à la ligne, une colonne masquée ou déjà large", async () => {
+  expect(await cols(row(name, ""))).toBeNull();
+  expect(await cols(row(name.replace("<c ", '<c s="2" '), price), 5)).toBeNull();
+  expect(await cols(`<cols><col min="1" max="2" width="2" hidden="1"/></cols>${row(name, price)}`)).toBeNull();
+  expect(await cols(`<cols><col min="1" max="9" width="40"/></cols>${row(name, price)}`)).toBeNull();
 });
 
-it("coupe une plage de colonnes sans perdre son style", () => {
-  expect(cols(`<cols><col min="1" max="4" width="3" style="7"/></cols>${row("", price)}`)).toEqual([
+it("coupe une plage de colonnes sans perdre son style", async () => {
+  expect(await cols(`<cols><col min="1" max="4" width="3" style="7"/></cols>${row("", price)}`)).toEqual([
     '<col min="1" max="1" width="3" style="7"/>',
     '<col min="2" max="2" style="7" width="14" customWidth="1"/>',
     '<col min="3" max="4" width="3" style="7"/>',
   ]);
 });
 
-it("fichier illisible : rien à changer", () => expect(widenColumns(new Uint8Array([1, 2]), 14)).toBeNull());
+it("fichier illisible : rien à changer", async () => expect(await widenColumns(new Uint8Array([1, 2]), 14)).toBeNull());
 
 it("un tableau aux colonnes étroites sort avec un avertissement, une vraie perte reste un échec", () => {
   const words = Array.from({ length: 10 }, (_, i) => `mot${"abcdefghij"[i]}`);
@@ -64,16 +64,16 @@ it("texte dont les lignes finissent par un seul retour chariot", () => {
   expect(new TextDecoder().decode(out!)).toBe("un\ndeux\n");
 });
 
-it("texte masqué d'un document Word : retiré du texte à comparer, et lui seul", () => {
+it("texte masqué d'un document Word : retiré du texte à comparer, et lui seul", async () => {
   const word = (body: string) => zipSync({ "word/document.xml": strToU8(`<w:document>${body}</w:document>`) });
   const run = (t: string, props = "") => `<w:r><w:rPr>${props}</w:rPr><w:t>${t}</w:t></w:r>`;
-  const left = (body: string) => {
-    const out = withoutHiddenText(word(body));
+  const left = async (body: string) => {
+    const out = await withoutHiddenText(word(body));
     return out && strFromU8(unzipSync(out)["word/document.xml"]!).replace(/<[^>]*>/g, "");
   };
-  expect(left(run("Prix") + run("marge", "<w:vanish/>") + run("TTC", '<w:vanish w:val="0"/>'))).toBe("PrixTTC");
-  expect(left(run("Prix"))).toBeNull();
-  expect(withoutHiddenText(new Uint8Array([1, 2]))).toBeNull();
+  expect(await left(run("Prix") + run("marge", "<w:vanish/>") + run("TTC", '<w:vanish w:val="0"/>'))).toBe("PrixTTC");
+  expect(await left(run("Prix"))).toBeNull();
+  expect(await withoutHiddenText(new Uint8Array([1, 2]))).toBeNull();
 });
 
 it("texte de Poppler : codes lus une seule fois", () => {

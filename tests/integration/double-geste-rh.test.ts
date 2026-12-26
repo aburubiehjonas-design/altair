@@ -8,9 +8,9 @@ import { createDeduction } from "@/lib/services/team/payroll-deductions";
 import { createPayrollBonus } from "@/lib/services/team/payroll-bonuses";
 import { addHourBankCorrection, reportHourBank } from "@/lib/services/team/hour-bank";
 import { addLeaveAdjustment } from "@/lib/services/team/leave";
-import { addManualEvent } from "@/lib/services/team/clock";
+import { addManualEvent } from "@/lib/services/team/clock-corrections";
 import { addCoverage } from "@/lib/services/team/employee-file";
-import { requestAbsence } from "@/lib/services/team/employee-space";
+import { requestAbsence } from "@/lib/services/team/employee-demandes";
 import { createShift, duplicateWeek, setAbsence, setWeekPublished } from "@/lib/services/team/planning";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

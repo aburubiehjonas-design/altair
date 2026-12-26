@@ -5,6 +5,8 @@
  * - base de données joignable et temps de réponse ;
  * - migrations : toutes celles du dépôt appliquées en base (l'incident du 30/11/2026 venait de migrations ignorées) ;
  * - planificateur : dernière passe de moins de 35 minutes (il tourne toutes les 15 minutes) ;
+ * - sauvegarde de la nuit et test de restauration, relevés par deploy/backup.sh et deploy/restore-test.sh ;
+ * - interrupteurs d'urgence du RUNBOOK restés actifs (e-mails, notifications, cloisonnement, tâches coupés) ;
  * - e-mails en file depuis plus d'une heure ; connecteurs en échec ou suspendus.
  * Le résultat s'affiche dans la console de la plateforme (/plateforme). `/api/health` ne renvoie que « ok / dégradé ».
  *
@@ -29,6 +31,8 @@ import { assertPlatformAdmin } from "@/lib/services/platform/platform";
 import { dbGuardCheck } from "@/lib/services/platform/db-guard";
 import { publicSourcesCheck } from "@/lib/services/platform/public-sources";
 import { etatAntivirus } from "@/lib/files/antivirus";
+import { backupCheck, readBackupReports } from "@/lib/platform/backup-status";
+import { emergencySwitches } from "@/lib/platform/emergency-switches";
 import { serverResources } from "@/lib/platform/server-resources";
 import { CONNECTORS } from "@/lib/integrations/registry";
 import { schedulerPlacement } from "@/lib/scheduler-placement";
@@ -338,6 +342,21 @@ export async function collectChecks(
         }`,
       });
     }
+    // Sauvegarde de la nuit et test de restauration du dimanche (C14-156) : ligne absente hors du serveur en ligne.
+    const reports = await readBackupReports(env);
+    if (reports) checks.push(backupCheck(reports, now));
+    // Interrupteurs d'urgence du RUNBOOK oubliés en position « coupé » (C14-155).
+    const switches = emergencySwitches(env, await ownerConnection(dbx));
+    if (switches)
+      checks.push({
+        code: "interrupteurs",
+        label: "Interrupteurs d'urgence",
+        status: switches.status,
+        detail: switches.parts.length
+          ? `Resté coupé : ${switches.parts.join(" ; ")}. À remettre en marche une fois l'urgence passée.`
+          : "Aucun actif : envois, tâches automatiques et protections en marche.",
+        parts: switches.parts,
+      });
     // Surveillance extérieure
     const hb = !!env.ALTAIR_HEARTBEAT_URL?.trim();
     checks.push({
@@ -350,6 +369,16 @@ export async function collectChecks(
     });
     return checks;
   });
+}
+
+/** Vrai si le site est connecté à la base avec un compte tout-puissant (retour d'urgence ALTAIR_APP_DB=off). Illisible : faux. */
+async function ownerConnection(dbx: DB): Promise<boolean> {
+  try {
+    const r = await dbx.execute(sql`SELECT rolsuper AS on FROM pg_roles WHERE rolname = session_user`);
+    return (r.rows[0] as { on?: unknown } | undefined)?.on === true;
+  } catch {
+    return false;
+  }
 }
 
 /**

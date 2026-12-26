@@ -3,18 +3,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { saveEquipment } from "@/lib/services/haccp/haccp";
+import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { registerCompleteness } from "@/lib/services/haccp/haccp-completeness";
 import { openDaysOf, openOnDay } from "@/lib/services/haccp/haccp-corrective";
 import { haccpDailyGrid } from "@/lib/services/haccp/haccp-daily";
 import { haccpGroupBoard } from "@/lib/services/haccp/haccp-group";
-import {
-  fryerChecks,
-  recordCleaning,
-  recordOilCheck,
-  saveCleaningTask,
-  saveZone,
-} from "@/lib/services/haccp/haccp-routines";
+import { fryerChecks, recordOilCheck } from "@/lib/services/haccp/haccp-huiles";
+import { recordCleaning } from "@/lib/services/haccp/haccp-nettoyage-releves";
+import { saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { haccpVisiteBlanche } from "@/lib/services/haccp/haccp-visite-blanche";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { redirect } from "next/navigation";
 import { hasPermission } from "@/lib/auth/permissions";
-import { weekBoard } from "@/lib/services/team/clock";
+import { weekBoard } from "@/lib/services/team/clock-tableaux";
 import { fmtMinutes, serviceDay } from "@/lib/team/clock";
 import { Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
@@ -26,10 +26,8 @@ const addDays = (d: string, n: number) => {
   t.setUTCDate(t.getUTCDate() + n);
   return t.toISOString().slice(0, 10);
 };
-const dayLabel = (d: string) =>
-  new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "short", day: "numeric" }).format(
-    new Date(`${d}T12:00:00Z`),
-  );
+const DAY = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "short", day: "numeric" });
+const dayLabel = (d: string) => DAY.format(new Date(`${d}T12:00:00Z`));
 
 /** Les premiers salariés, puis les autres juste après : un écran n'en montre pas plus. */
 function suite<T>(rows: T[], lignes: boolean, dessine: (r: T) => ReactNode) {

@@ -19,7 +19,7 @@ import { userColumns } from "@/lib/db/user-columns";
 import { passwordResetMail } from "@/lib/mail/messages";
 import { eraseSignupDetails } from "@/lib/services/account/account-erasure";
 import { writeAudit } from "@/lib/services/core/audit";
-import { forgetPushAfterPassword } from "@/lib/services/core/notification-center";
+import { forgetPushAfterPassword } from "@/lib/services/core/notification-appareils";
 import {
   clearAccountFailures,
   hashPassword,

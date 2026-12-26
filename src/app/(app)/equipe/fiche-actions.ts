@@ -21,7 +21,7 @@ import {
   setManager,
 } from "@/lib/services/team/employee-file";
 import { HrDocumentError, DOC_OPTION_KEYS } from "@/lib/services/team/hr-documents";
-import { SpaceError } from "@/lib/services/team/employee-space";
+import { SpaceError } from "@/lib/services/team/employee-commun";
 import { SignatureError, requestSignature } from "@/lib/services/team/signatures";
 import { sendSheetWithContract } from "@/lib/services/administratif/administratif-postes";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
@@ -229,8 +229,12 @@ export async function generateDocumentAction(_p: FormState, f: FormData): Promis
     } catch (e) {
       return fail(e);
     }
-    // À l'embauche, la fiche du poste part à signer avec le contrat (v0.801) ; sans fiche, rien ne change.
-    if (kind === "contrat") await sendSheetWithContract(s.ctx, id).catch(logged("fiche-de-poste-embauche", null));
+    // La fiche du poste part à signer avec le contrat d'embauche (v0.801) ou l'avenant qui change de poste (C05-103) ;
+    // sans fiche, rien ne change.
+    if (kind === "contrat" || kind === "avenant")
+      await sendSheetWithContract(s.ctx, id, undefined, modelContract || null).catch(
+        logged("fiche-de-poste-embauche", null),
+      );
     deliverAfterResponse(s.ctx.organizationId);
     revalidatePath(`/equipe/${id}`);
     redirect(back(id, "documents", "&signature=envoyee#signatures"));

@@ -859,7 +859,7 @@ export const INTENTIONS: readonly Intention[] = [
       // « Quelle pause doit avoir un salarié » : le verbe, et non la note de crédit d'un fournisseur.
       [
         12,
-        "(?<!(?:doit|dois|doivent|peut|peux|puis|pour|va|vais|faut) )avoirs?(?= |$)|remboursements? fournisseurs?|litiges? (?:de |avec )?(?:livraison|fournisseurs?)?",
+        "(?:(?<=^|(?:un|cet|mon|l|d|de|quel|en|par|son|notre|dernier|gros|vieil) )avoir|avoirs)(?= |$)|remboursements? fournisseurs?|litiges? (?:de |avec )?(?:livraison|fournisseurs?)?",
       ],
     ],
     exemples: ["Quels avoirs fournisseurs sont en attente ?"],
@@ -1760,7 +1760,7 @@ export const JUSTES: ReadonlySet<string> = new Set([
  */
 const COURANTS: ReadonlySet<string> = new Set([
   ...JUSTES,
-  ..."centre canard canards mojito frequence frequences envoyer interet interets brancher annuler import imports importer export exports exporter presence presences marque marques marquer masque masques petits gardee gardes ouverts relier relire retiree retires interne internes revenir derriere previent contient remplir rappelee sondes premiers chargement repart partait demandez repere reperes courir poires mangue mangues chaise chaises mixeur pastis importante importantes payant payante parait preferer serait devait connecter deconnecter".split(
+  ..."fermons fermais fermait huitaine quinzaine vingtaine couteau couteaux chevre chevres chauffage chauffe clim climatisation arrhes trousse pompiers samu suicide suicider monoxyde detecteur arete coince coincee tranche brulure brulures ascenseur diabetique hypoglycemie tremble disparu disparue accouche accoucher contractions bombe attentat colis souris rat rats cafard blatte livreur embauche saigne saignent hemorragie sang electrocute electrise menace menacent agresse agressif agressive violent violente bagarre frappe fume fumee brule etincelles siffle debordee plaque plaques gonfle gonflent gonflee gonfler enfle bouton boutons urticaire quincke levre levres langue gorge poitrine convulse convulsions avc javel detartrant decapant degraissant desinfectant soude acide ammoniaque inhale avale giclee gicle eclabousse plafond tuyau goutte coule deborde pue puent evanouit bruleur bruleurs centre canard canards mojito rouget rougets chapon chapons veloute veloutes merlan merlans colin truite truites frequence frequences envoyer interet interets brancher annuler import imports importer export exports exporter presence presences marque marques marquer masque masques petits gardee gardes ouverts relier relire retiree retires interne internes revenir derriere previent contient remplir rappelee sondes premiers chargement repart partait demandez repere reperes courir poires mangue mangues chaise chaises mixeur pastis importante importantes payant payante parait preferer serait devait connecter deconnecter".split(
     " ",
   ),
 ]);
@@ -1873,7 +1873,7 @@ export function reconnaitre(texte: string): IntentionId[] {
 
 /** Verbes d'action : IA.LTAIR n'exécute rien, il ouvre la page où la personne confirme elle-même. */
 const ORDRE =
-  /^(?:(?:peux tu|tu peux|pourrais tu|pouvez vous|je veux que tu|je voudrais que tu|il faut|merci de|stp|s il te plait|s il vous plait|va|vas y) )?(?:me |m |nous )?(mets|mettre|supprime|supprimer|efface|effacer|envoie|envoyer|envoye|commande|commander|paie|paye|payer|vire|virer|publie|publier|valide|valider|embauche|embaucher|licencie|licencier|modifie|modifier|change|changer|ajoute|ajouter|cree|creer|annule|annuler|enregistre|enregistrer|programme|programmer|relance|relancer|declare|declarer|cloture|cloturer|reponds|repondre|inscris|saisis|saisir|remplis|deplace|archive|archiver|planifie|planifier|exporte|exporter|importe|importer|telecharge|imprime|imprimer|appelle|appeler|contacte|contacter|(?:reserve|reserver)(?= (?:moi |nous )?(?:(?:une|la|\d{1,2}) )?(?:tables?|salle|creneau)))(?= )(?! (?:en cours|attendue|en retard|du jour|de la|d hier|recue|un (?:taxi|uber|vtc)))/;
+  /^(?:(?:peux tu|tu peux|pourrais tu|pouvez vous|je veux que tu|je voudrais que tu|il faut|merci de|stp|s il te plait|s il vous plait|va|vas y) )?(?:me |m |nous )?(mets|mettre|supprime|supprimer|efface|effacer|envoie|envoyer|envoye|commande|commander|paie|paye|payer|vire|virer|publie|publier|valide|valider|embauche|embaucher|licencie|licencier|modifie|modifier|change|changer|ajoute|ajouter|cree|creer|annule|annuler|enregistre|enregistrer|programme|programmer|relance|relancer|declare|declarer|cloture|cloturer|reponds|repondre|inscris|saisis|saisir|remplis|deplace|archive|archiver|planifie|planifier|exporte|exporter|importe|importer|telecharge|imprime|imprimer|appelle|appeler|contacte|contacter|(?:passe|passer|passes)(?= (?:moi |nous )?(?:la |une |ma |notre )?commande(?= |$))|(?:reserve|reserver)(?= (?:moi |nous )?(?:(?:une|la|\d{1,2}) )?(?:tables?|salle|creneau)))(?= )(?! (?:en cours|attendue|en retard|du jour|de la|d hier|recue|un (?:taxi|uber|vtc)))/;
 
 /** Ces verbes demandent un document : si le sujet est compris, la réponse est donnée et s'imprime depuis l'écran. */
 const DOCUMENT = /^(?:imprime|imprimer|exporte|exporter|telecharge)$/;
@@ -1965,8 +1965,15 @@ function deuxSujets(texte: string): IntentionId[] | null {
   return [x[0]!, y[0]!].map((s) => (futur && s === "ca" ? "prevision_ca" : s));
 }
 
+/** Ce qui parle vraiment de l'équipe ou de sa paie, et non de la salle ou de la cuisine comme lieu. */
+const PARLE_DE_L_EQUIPE =
+  /(?<= |^)(?:combien|cout\w*|cher\w*|depens\w*|charges?|pay\w*|paie\w*|salaires?|salari\w*|masse|personnel|equipe|staff|monde|personnes?|gens|heures?|ratio|taux|serveu\w*|cuisinier\w*)(?= |$)|[€%]/;
+
+/** La question sans ses fautes de frappe, avec les mots de la personne. */
+export const sansFautes = (brut: string) => corriger(normaliser(brut), VOCABULAIRE, COURANTS);
+
 export function lireQuestion(brut: string): Lecture {
-  const entier = corriger(normaliser(brut), VOCABULAIRE, COURANTS);
+  const entier = sansFautes(brut);
   // « Bonjour, on en est où ce mois-ci » : la politesse ne cache pas la question.
   const texte = entier.replace(/^(?:bonjour|bonsoir|salut|hello|coucou)(?: ia ltair| ialtair)? (?=\w+ \w)/, "");
   // « Il va faire beau demain ? » n'est pas une prévision de CA.
@@ -1982,7 +1989,13 @@ export function lireQuestion(brut: string): Lecture {
   const suite = /^(?:et|puis|ainsi que|meme chose|pareil|idem)(?= |$)/.test(texte);
   const lu = proche && !ordre && !ouComment ? trancher(texte, reconnus, proche, suite) : { precis: reconnus };
   const seul = "seul" in lu ? (lu.seul ?? null) : null;
-  const intentions = deuxSujets(texte) ?? (seul ? [seul] : lu.precis);
+  // « La salle est trop bruyante » : la salle est ici un lieu, et non la masse salariale.
+  const sansDemande =
+    seul === "personnel" &&
+    !reconnus.length &&
+    /(?<= |^)(?:salle|cuisine)(?= |$)/.test(texte) &&
+    !PARLE_DE_L_EQUIPE.test(texte);
+  const intentions = sansDemande ? [] : (deuxSujets(texte) ?? (seul ? [seul] : lu.precis));
   return {
     texte,
     intentions,
@@ -1993,7 +2006,7 @@ export function lireQuestion(brut: string): Lecture {
       ordre || ouComment || !proche || (!proche.sujet && proche.score >= 0.5 && !intentions.length)
         ? []
         : autresSujets(texte, proche).filter((x) => !intentions.includes(x)),
-    devine: !!seul && !lu.vague,
+    devine: !!seul && !lu.vague && !sansDemande,
     incertain: !lu.precis.length,
   };
 }

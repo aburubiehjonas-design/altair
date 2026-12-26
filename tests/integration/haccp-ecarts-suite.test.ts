@@ -2,11 +2,11 @@ import { and, asc, eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { cancelLoss, recordLoss } from "@/lib/services/purchasing/products";
+import { cancelLoss, recordLoss } from "@/lib/services/purchasing/stocks-pertes";
 import { addExpiryLot, closeExpiryLot } from "@/lib/services/haccp/stock-expiry";
 import { closeCorrectiveAction, runHaccpAutomation } from "@/lib/services/haccp/haccp-corrective";
 import { createSensor } from "@/lib/services/haccp/haccp-sensors";
-import { saveEquipment } from "@/lib/services/haccp/haccp";
+import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 /** Tour 18 : un écart par panne de sonde, et l'écart « DLC dépassée » suit le lot. Données fictives. */

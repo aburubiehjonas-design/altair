@@ -5,7 +5,8 @@
  */
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { membersWith } from "@/lib/services/core/notification-commun";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 
 /**

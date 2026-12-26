@@ -2,17 +2,15 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { listCleaningRecords, recordCleaning } from "@/lib/services/haccp/haccp-nettoyage-releves";
+import { recordOilCheck } from "@/lib/services/haccp/haccp-huiles";
 import {
-  listCleaningRecords,
-  recordCleaning,
-  recordOilCheck,
   saveChecklistTemplate,
-  saveCleaningTask,
-  saveZone,
   submitChecklist,
   listChecklistTemplates,
-} from "@/lib/services/haccp/haccp-routines";
-import { saveEquipment } from "@/lib/services/haccp/haccp";
+} from "@/lib/services/haccp/haccp-listes-controle";
+import { saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-nettoyage-plan";
+import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;

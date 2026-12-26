@@ -2,16 +2,17 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { savePennylaneToken } from "@/lib/services/finance/pennylane";
+import { savePennylaneToken } from "@/lib/services/finance/pennylane-connexion";
+import { linkOrderInPennylane, pennylaneVatCode } from "@/lib/services/finance/pennylane-write-commandes";
 import {
-  linkOrderInPennylane,
   markPaidInPennylane,
-  unmatchTransactionInPennylane,
   markToBePaidInPennylane,
-  matchTransactionInPennylane,
-  pennylaneVatCode,
   updateInvoiceInPennylane,
 } from "@/lib/services/finance/pennylane-write";
+import {
+  unmatchTransactionInPennylane,
+  matchTransactionInPennylane,
+} from "@/lib/services/finance/pennylane-write-banque";
 import { invoiceDetail, invoiceFile, sniff } from "@/lib/services/finance/invoice-detail";
 import { PennylaneError, type Fetcher } from "@/lib/pennylane/client";
 import { makeTenant, resetTestDatabase } from "./helpers";

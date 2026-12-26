@@ -3,22 +3,24 @@ import { and, eq, sql } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift } from "@/lib/services/team/planning";
-import { punch, setPhoneSettings } from "@/lib/services/team/clock";
+import { punch } from "@/lib/services/team/clock";
+import { setPhoneSettings } from "@/lib/services/team/clock-telephone";
 import { matchingShifts, validateEmargement, validateMatching } from "@/lib/services/team/emargement";
 import { runMissedClockAlerts } from "@/lib/services/team/missed-clock";
 import { verifyAuditChain } from "@/lib/services/core/audit-chain";
 import { completeMyFile, myMissingFields, quickHire } from "@/lib/services/account/onboarding";
-import { acceptInvite } from "@/lib/services/team/employee-space";
+import { acceptInvite } from "@/lib/services/team/employee-invitations";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { testPng } from "../fixtures/png";
 
 // Données fictives uniquement (audit RH lot 2 : R-17 et R-18).
 let A: Awaited<ReturnType<typeof makeTenant>>;
 let B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, ana: string, bob: string, cyd: string;
-const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52]);
+const PNG = testPng();
 const contract = {
   kind: "cdi" as const,
   startDate: "2026-01-01",

@@ -8,6 +8,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/components/ui/cn";
 import { Img } from "@/components/ui/img";
+import { ImgOr } from "@/components/ui/img-or";
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { Badge, tableClass } from "@/components/ui/primitives";
 import { useStaged } from "@/components/ui/use-staged";
@@ -161,7 +162,13 @@ export function RecipeCards({ groups }: { groups: readonly RecipeGroupView[] }) 
             >
               <span className="fiche-photo relative block aspect-square bg-surface-2">
                 {r.photo ? (
-                  <Img src={`/media/${r.photo}`} alt="" className="h-full w-full object-cover" loading="lazy" />
+                  <ImgOr
+                    src={`/media/${r.photo}`}
+                    alt=""
+                    className="h-full w-full object-cover"
+                    loading="lazy"
+                    fallback={<Img src={r.fallback} alt="" className="h-full w-full object-contain p-[22%]" />}
+                  />
                 ) : (
                   <Img
                     src={r.fallback}

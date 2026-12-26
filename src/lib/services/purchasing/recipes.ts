@@ -2,6 +2,9 @@
  * ALTAIR Menus : fiches techniques, coût matière, versions, plan de production. Sorti de stock.ts (ARC-23, v0.621),
  * code inchangé. Chaque fonction : permission, filtrage organization_id, audit pour toute écriture.
  */
+import { anyUuid } from "@/lib/db/uuid-list";
+import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
+import { parAffichage } from "@/lib/cache/par-affichage";
 import { cache } from "react";
 import { allFor } from "@/lib/db/concurrency";
 import { typedNumber } from "@/lib/format/nombre-saisi";
@@ -177,7 +180,27 @@ export function loadRecipeGraphUnchecked(ctx: AccessContext, dbx: DB = defaultDb
   return dbx === defaultDb ? recipeGraphMemo(ctx.organizationId) : readRecipeGraph(ctx.organizationId, dbx);
 }
 /** Une page qui affiche les fiches et les ventes associées lisait toute la carte deux fois : une seule lecture par page. */
-const recipeGraphMemo = cache((organizationId: string) => readRecipeGraph(organizationId, defaultDb));
+const recipeGraphMemo = cache((organizationId: string) =>
+  KEPT_GRAPHS.lire(
+    organizationId,
+    () => recipesPrint(organizationId),
+    () => readRecipeGraph(organizationId, defaultDb),
+  ),
+);
+/** Fiches, lignes et versions relues seulement si l'une d'elles a changé (vitesse, tour 35) : une seule empreinte par page. */
+const recipesPrint = cache((org: string) =>
+  empreinteDe(
+    defaultDb,
+    [schema.recipes, schema.recipeLines, schema.recipeVersions].map((table) => ({
+      table,
+      where: eq(table.organizationId, org),
+    })),
+  ),
+);
+const KEPT_GRAPHS = new LectureGardee<Awaited<ReturnType<typeof readRecipeGraph>>>(
+  (v) => v.reduce((n, g) => n + 1 + g.lines.length, 0),
+  60_000,
+);
 
 async function readRecipeGraph(organizationId: string, dbx: DB) {
   const recipes = await dbx.select().from(schema.recipes).where(eq(schema.recipes.organizationId, organizationId));
@@ -217,10 +240,12 @@ export async function recipeGraphMaps(ctx: AccessContext, dbx: DB = defaultDb) {
     () => loadRecipeGraphUnchecked(ctx, dbx),
     () => loadRecipeVersionsUnchecked(ctx, dbx),
   ]);
-  const items = await dbx
-    .select(ITEM_UNIT_COLS)
-    .from(schema.purchaseItems)
-    .where(eq(schema.purchaseItems.organizationId, ctx.organizationId));
+  const items = await parAffichage(dbx, ["unités", ctx.organizationId], async () =>
+    dbx
+      .select(ITEM_UNIT_COLS)
+      .from(schema.purchaseItems)
+      .where(eq(schema.purchaseItems.organizationId, ctx.organizationId)),
+  );
   return {
     graph: new Map(graph.map((g) => [g.recipe.id, { ...g.recipe, lines: g.lines } as GraphRecipe])),
     recipes: new Map(graph.map((g) => [g.recipe.id, g.recipe])),
@@ -229,17 +254,24 @@ export async function recipeGraphMaps(ctx: AccessContext, dbx: DB = defaultDb) {
   };
 }
 
+async function readRecipeVersions(organizationId: string, dbx: DB) {
+  const V = schema.recipeVersions;
+  return dbx.select().from(V).where(eq(V.organizationId, organizationId)).orderBy(asc(V.recipeId), asc(V.version));
+}
+/** Une version porte toutes ses lignes : elle compte pour elles. */
+const KEPT_VERSIONS = new LectureGardee<Awaited<ReturnType<typeof readRecipeVersions>>>(
+  (v) => v.reduce((n, r) => n + 1 + r.lines.length, 0),
+  120_000,
+);
+
 /** Versions des fiches de l'organisation (K-115), par fiche. Ne vérifie aucun droit : l'appelant le fait. */
 export async function loadRecipeVersionsUnchecked(
   ctx: AccessContext,
   dbx: DB = defaultDb,
 ): Promise<Map<string, RecipeVersionInput[]>> {
-  const V = schema.recipeVersions;
-  const rows = await dbx
-    .select()
-    .from(V)
-    .where(eq(V.organizationId, ctx.organizationId))
-    .orderBy(asc(V.recipeId), asc(V.version));
+  const org = ctx.organizationId,
+    read = () => readRecipeVersions(org, dbx);
+  const rows = dbx === defaultDb ? await KEPT_VERSIONS.lire(org, () => recipesPrint(org), read) : await read();
   const out = new Map<string, RecipeVersionInput[]>();
   for (const r of rows) {
     const xs = out.get(r.recipeId) ?? [];
@@ -724,7 +756,7 @@ async function costRecipes(ctx: AccessContext, wanted: RecipeRow[], dbx: DB) {
         })
         .from(schema.purchaseItems)
         .where(
-          and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, itemIds)),
+          and(eq(schema.purchaseItems.organizationId, ctx.organizationId), anyUuid(schema.purchaseItems.id, itemIds)),
         )
     : [];
   const itemsById = new Map(items.map((i) => [i.id, i]));
@@ -740,6 +772,7 @@ async function costRecipes(ctx: AccessContext, wanted: RecipeRow[], dbx: DB) {
         { unit: i.unit, content: resolveItemContent(i), price: prices.get(i.id)?.price ?? null },
       ]),
     ),
+    wanted.map((r) => r.id),
   );
   const recipesById = new Map(graph.map((g) => [g.recipe.id, g]));
 
@@ -815,7 +848,12 @@ async function costRecipes(ctx: AccessContext, wanted: RecipeRow[], dbx: DB) {
   });
 }
 
-export async function listRecipes(ctx: AccessContext, opts: { includeArchived?: boolean } = {}, dbx: DB = defaultDb) {
+/** `ids` : seulement ces fiches (chiffrer toute la carte pour les plats vendus prenait la moitié du calcul). */
+export async function listRecipes(
+  ctx: AccessContext,
+  opts: { includeArchived?: boolean; ids?: readonly string[] } = {},
+  dbx: DB = defaultDb,
+) {
   assertPermission(ctx, "recipes.view");
   const rows = await dbx
     .select()
@@ -824,6 +862,7 @@ export async function listRecipes(ctx: AccessContext, opts: { includeArchived?: 
       and(
         eq(schema.recipes.organizationId, ctx.organizationId),
         opts.includeArchived ? undefined : isNull(schema.recipes.archivedAt),
+        opts.ids && inArray(schema.recipes.id, [...opts.ids]),
       ),
     )
     .orderBy(asc(schema.recipes.course), asc(sql`lower(${schema.recipes.name})`));
@@ -942,7 +981,7 @@ export async function soldMenuUnchecked(ctx: AccessContext, dbx: DB = defaultDb)
         })
         .from(schema.purchaseItems)
         .where(
-          and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, itemIds)),
+          and(eq(schema.purchaseItems.organizationId, ctx.organizationId), anyUuid(schema.purchaseItems.id, itemIds)),
         )
     : [];
   const itemsById = new Map(items.map((i) => [i.id, i]));
@@ -1001,7 +1040,7 @@ export async function productionPlan(
         .select({ id: schema.purchaseItems.id, name: schema.purchaseItems.name })
         .from(schema.purchaseItems)
         .where(
-          and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, itemIds)),
+          and(eq(schema.purchaseItems.organizationId, ctx.organizationId), anyUuid(schema.purchaseItems.id, itemIds)),
         )
     : [];
   const sold = new Set(dishes.map((d) => d.id));

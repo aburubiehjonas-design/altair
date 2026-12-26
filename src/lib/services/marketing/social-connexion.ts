@@ -1,0 +1,612 @@
+import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
+import { connexionInchangee } from "@/lib/services/core/sync-journal";
+import { randomBytes } from "node:crypto";
+import { and, eq } from "drizzle-orm";
+import { type DB, db as defaultDb } from "@/lib/db/pool";
+import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
+import { encryptionAvailable, seal, open } from "@/lib/auth/secret-box";
+import {
+  metaLoginUrl,
+  type MetaPage,
+  type MetaFetcher,
+  exchangeMetaCode,
+  listMetaPages,
+  MetaError,
+  verifyPage,
+  type MetaConnection,
+  instagramProfile,
+  readPageInfo,
+  readPageRatings,
+  type PageRecommendation,
+} from "@/lib/social/meta";
+import { writeAudit } from "@/lib/services/core/audit";
+import { requireEstablishment } from "@/lib/services/core/scope";
+import { IC, META_PROVIDER, SocialError } from "@/lib/services/marketing/social-commun";
+
+/* ──────────────── Connexion Meta ──────────────── */
+
+type MetaConfig = {
+  pageId: string;
+  pageName: string | null;
+  igUserId: string | null;
+  igUsername: string | null;
+  tokenHint: string;
+  via?: "facebook" | "jeton";
+};
+/** Connexion en attente du choix de la page (la personne administre plusieurs pages) : pages proposées, sans jeton. */
+type MetaChoices = { choices: { id: string; name: string; igUsername: string | null }[] };
+/**
+ * Choix en attente gardé à part de la connexion en service (audit ChatGPT SEC-12) : la page déjà reliée continue de
+ * publier jusqu'au choix, réservé à la personne qui a ouvert la fenêtre Facebook et valable une heure.
+ */
+type MetaPending = MetaChoices & { enc: string; by: string; exp: number };
+const META_PENDING_MS = 60 * 60_000;
+function metaPending(cfg: unknown, userId: string, now: Date): MetaPending | null {
+  const p = (cfg as { pending?: MetaPending } | null)?.pending;
+  if (!p || typeof p.enc !== "string" || !Array.isArray(p.choices)) return null;
+  return p.by === userId && p.exp > now.getTime() ? p : null;
+}
+
+async function metaRow(organizationId: string, establishmentId: string, dbx: DB) {
+  const [c] = await dbx
+    .select()
+    .from(IC)
+    .where(
+      and(
+        eq(IC.organizationId, organizationId),
+        eq(IC.provider, META_PROVIDER),
+        eq(IC.establishmentId, establishmentId),
+      ),
+    );
+  return c ?? null;
+}
+
+/** État affichable de la connexion Meta (jamais le jeton). « awaiting » : aucun accès Meta enregistré. */
+export async function getMetaStatus(
+  ctx: AccessContext,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+  now: Date = new Date(),
+) {
+  assertPermission(ctx, "marketing.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const c = await metaRow(ctx.organizationId, establishmentId, dbx);
+  const cfg = (c?.publicConfig ?? null) as (Partial<MetaConfig> & Partial<MetaChoices>) | null;
+  const pending = metaPending(cfg, ctx.userId, now);
+  const choices = pending
+    ? pending.choices
+    : c?.status === "pending_verification" && Array.isArray(cfg?.choices)
+      ? cfg.choices
+      : [];
+  const state = choices.length
+    ? ("choose" as const)
+    : !c?.secretEnc
+      ? ("awaiting" as const)
+      : c.status === "connected"
+        ? ("connected" as const)
+        : c.status === "error"
+          ? ("error" as const)
+          : ("pending" as const);
+  const app = metaAppConfig();
+  return {
+    state,
+    choices,
+    pageId: cfg?.pageId ?? null,
+    pageName: cfg?.pageName ?? null,
+    igUsername: cfg?.igUsername ?? null,
+    hasInstagram: !!cfg?.igUserId,
+    tokenHint: cfg?.tokenHint ?? null,
+    lastError: c?.lastError ?? null,
+    lastSyncAt: c?.lastSyncAt ?? null,
+    appReady: app.ok,
+    appReason: app.ok ? null : app.reason,
+  };
+}
+
+/* ──────────────── Connexion Meta en un clic (v0.449) ──────────────── */
+
+export type MetaAppConfig =
+  { ok: true; appId: string; appSecret: string; redirectUri: string } | { ok: false; reason: string };
+/** Application Meta d'ALTAIR déclarée sur le serveur (META_APP_ID / META_APP_SECRET, secrets GitHub). */
+export function metaAppConfig(env: NodeJS.ProcessEnv = process.env): MetaAppConfig {
+  const appId = env.META_APP_ID?.trim(),
+    appSecret = env.META_APP_SECRET?.trim();
+  const base = env.APP_URL
+    ? env.APP_URL.replace(/\/$/, "")
+    : env.ALTAIR_DOMAIN && /^[a-z0-9.-]+$/i.test(env.ALTAIR_DOMAIN)
+      ? `https://${env.ALTAIR_DOMAIN}`
+      : null;
+  if (!appId || !appSecret || !/^\d{5,30}$/.test(appId))
+    return {
+      ok: false,
+      reason: "L'application Meta d'ALTAIR n'est pas encore créée : la connexion en un clic arrive dès qu'elle l'est.",
+    };
+  if (!base) return { ok: false, reason: "Adresse publique du site non configurée (APP_URL)." };
+  if (!encryptionAvailable()) return { ok: false, reason: "Chiffrement des accès non configuré sur le serveur." };
+  return { ok: true, appId, appSecret, redirectUri: `${base}/connect/oauth/meta/retour` };
+}
+export function requireMetaApp(): Extract<MetaAppConfig, { ok: true }> {
+  const c = metaAppConfig();
+  if (!c.ok) throw new SocialError(c.reason);
+  return c;
+}
+export const META_FLOW_TTL_MS = 10 * 60_000;
+export interface MetaFlow {
+  s: string;
+  o: string;
+  u: string;
+  e: string;
+  b: string;
+  exp: number;
+  /** « ads » : connexion « Publicité Meta (lecture) » (v0.639), même adresse de retour. */
+  p?: "ads";
+}
+/** Page où revenir après la connexion : Réglages › Connexions (v0.569), ou Instagram, Facebook, Réseaux sociaux. */
+export const metaBack = (back: string | null | undefined) =>
+  back && /^\/(instagram|facebook|reseaux-sociaux|administration\/connexions)(\/[a-z-]*)?$/.test(back)
+    ? back
+    : "/administration/connexions";
+
+/** Début de connexion : adresse de la fenêtre Facebook et cookie chiffré qui protège le retour. */
+export async function beginMetaConnect(
+  ctx: AccessContext,
+  establishmentId: string,
+  back: string | null,
+  dbx: DB = defaultDb,
+  now = new Date(),
+): Promise<{ url: string; cookie: string }> {
+  assertPermission(ctx, "connect.manage");
+  const app = requireMetaApp();
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  const flow: MetaFlow = {
+    s: randomBytes(24).toString("base64url"),
+    o: ctx.organizationId,
+    u: ctx.userId,
+    e: e.id,
+    b: metaBack(back),
+    exp: now.getTime() + META_FLOW_TTL_MS,
+  };
+  return { url: metaLoginUrl(app.appId, app.redirectUri, flow.s), cookie: seal(JSON.stringify(flow)) };
+}
+
+export function readMetaFlow(raw: string | null | undefined): MetaFlow | null {
+  if (!raw) return null;
+  try {
+    const f = JSON.parse(open(raw)) as MetaFlow;
+    return f && typeof f.s === "string" && typeof f.e === "string" ? f : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Enregistre une page choisie (jeton de page chiffré) : la connexion est « connectée » d'emblée, la page vient d'être lue chez Meta. */
+const storeMetaPage = recommenceSiDoublon(storeMetaPageUneFois);
+async function storeMetaPageUneFois(ctx: AccessContext, establishmentId: string, page: MetaPage, dbx: DB, now: Date) {
+  const publicConfig: MetaConfig = {
+    pageId: page.id,
+    pageName: page.name,
+    igUserId: page.igUserId,
+    igUsername: page.igUsername,
+    tokenHint: page.token.slice(-4),
+    via: "facebook",
+  };
+  await dbx.transaction(async (tx) => {
+    const [row] = await tx
+      .select({ id: IC.id })
+      .from(IC)
+      .where(
+        and(
+          eq(IC.organizationId, ctx.organizationId),
+          eq(IC.provider, META_PROVIDER),
+          eq(IC.establishmentId, establishmentId),
+        ),
+      )
+      .for("update");
+    const values = {
+      status: "connected" as const,
+      secretEnc: seal(page.token),
+      publicConfig,
+      lastError: null,
+      lastSyncAt: now,
+    };
+    if (row) await tx.update(IC).set(values).where(eq(IC.id, row.id));
+    else
+      await tx
+        .insert(IC)
+        .values({ organizationId: ctx.organizationId, establishmentId, provider: META_PROVIDER, ...values });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "social.meta_connect",
+      entityType: "integration",
+      entityId: establishmentId,
+      after: {
+        pageId: page.id,
+        pageName: page.name,
+        instagram: page.igUsername,
+        tokenHint: publicConfig.tokenHint,
+        via: "facebook",
+        ok: true,
+      },
+    });
+  });
+}
+
+/**
+ * Retour de la fenêtre Facebook : échange du code, jeton longue durée, pages administrées. Une seule page (ou une seule avec
+ * Instagram) : reliée tout de suite. Plusieurs : la personne choisit (jetons gardés chiffrés en attendant, jamais affichés).
+ */
+export async function finishMetaConnect(
+  ctx: AccessContext,
+  params: { code?: string | null; state?: string | null; error?: string | null },
+  flowCookie: string | null | undefined,
+  dbx: DB = defaultDb,
+  now = new Date(),
+  fetcher?: MetaFetcher,
+): Promise<{ back: string; linked: string | null }> {
+  assertPermission(ctx, "connect.manage");
+  const app = requireMetaApp();
+  const flow = readMetaFlow(flowCookie);
+  const back = flow?.b ?? "/administration/connexions";
+  if (params.error)
+    throw new SocialError(
+      params.error === "access_denied"
+        ? "Connexion annulée sur Facebook : rien n'a été enregistré."
+        : "Facebook a refusé la connexion : réessayez.",
+    );
+  if (
+    !flow ||
+    flow.p === "ads" ||
+    flow.exp < now.getTime() ||
+    !params.state ||
+    flow.s !== params.state ||
+    flow.o !== ctx.organizationId ||
+    flow.u !== ctx.userId ||
+    !params.code
+  )
+    throw new SocialError("Demande de connexion expirée ou invalide : relancez « Relier Facebook et Instagram ».");
+  const e = await requireEstablishment(ctx, flow.e, dbx);
+  let pages: MetaPage[];
+  try {
+    const userToken = await exchangeMetaCode(app, params.code, fetcher);
+    pages = await listMetaPages(userToken, fetcher);
+  } catch (err) {
+    if (err instanceof MetaError) throw new SocialError(err.message);
+    throw err;
+  }
+  if (!pages.length)
+    throw new SocialError(
+      "Aucune page Facebook trouvée : vous devez être administrateur de la page du restaurant, et la cocher dans la fenêtre Facebook.",
+    );
+  const withIg = pages.filter((p) => p.igUserId);
+  const only = pages.length === 1 ? pages[0]! : withIg.length === 1 ? withIg[0]! : null;
+  if (only) {
+    await storeMetaPage(ctx, e.id, only, dbx, now);
+    return { back, linked: only.igUsername ? `${only.name} et @${only.igUsername}` : only.name };
+  }
+  // Plusieurs pages : choix à faire dans ALTAIR, gardé à part ; la connexion en service n'est pas touchée.
+  const pending: MetaPending = {
+    choices: pages.slice(0, 25).map((p) => ({ id: p.id, name: p.name, igUsername: p.igUsername })),
+    enc: seal(JSON.stringify(pages.slice(0, 25))),
+    by: ctx.userId,
+    exp: now.getTime() + META_PENDING_MS,
+  };
+  await dbx.transaction(async (tx) => {
+    const [row] = await tx
+      .select({ id: IC.id, publicConfig: IC.publicConfig })
+      .from(IC)
+      .where(
+        and(eq(IC.organizationId, ctx.organizationId), eq(IC.provider, META_PROVIDER), eq(IC.establishmentId, e.id)),
+      )
+      .for("update");
+    if (row) {
+      const cfg = { ...((row.publicConfig as Record<string, unknown> | null) ?? {}) };
+      delete cfg.choices;
+      await tx
+        .update(IC)
+        .set({ publicConfig: { ...cfg, pending } })
+        .where(eq(IC.id, row.id));
+    } else
+      await tx.insert(IC).values({
+        organizationId: ctx.organizationId,
+        establishmentId: e.id,
+        provider: META_PROVIDER,
+        status: "pending_verification" as const,
+        publicConfig: { pending },
+        lastError: null,
+      });
+  });
+  return { back, linked: null };
+}
+
+/** Choix de la page parmi celles rendues par Facebook. */
+export async function chooseMetaPage(
+  ctx: AccessContext,
+  establishmentId: string,
+  pageId: string,
+  dbx: DB = defaultDb,
+  now = new Date(),
+) {
+  assertPermission(ctx, "connect.manage");
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  const c = await metaRow(ctx.organizationId, e.id, dbx);
+  const pending = metaPending(c?.publicConfig, ctx.userId, now);
+  const legacy = !pending && c?.secretEnc && c.status === "pending_verification" ? c.secretEnc : null;
+  if (!pending && !legacy)
+    throw new SocialError(
+      "Aucun choix de page en attente (ou choix expiré) : relancez « Relier Facebook et Instagram ».",
+    );
+  let pages: MetaPage[];
+  try {
+    pages = JSON.parse(open(pending ? pending.enc : legacy!)) as MetaPage[];
+  } catch {
+    throw new SocialError("Choix expiré : relancez « Relier Facebook et Instagram ».");
+  }
+  const page = Array.isArray(pages) ? pages.find((p) => p.id === pageId) : undefined;
+  if (!page) throw new SocialError("Page introuvable dans la liste rendue par Facebook.", { code: "introuvable" });
+  await storeMetaPage(ctx, e.id, page, dbx, now);
+  return page.igUsername ? `${page.name} et @${page.igUsername}` : page.name;
+}
+
+/** Enregistre le jeton de page Meta (chiffré) et le vérifie aussitôt ; la connexion n'est « connectée » qu'après vérification. */
+export const saveMetaConnection = recommenceSiDoublon(saveMetaConnectionUneFois);
+async function saveMetaConnectionUneFois(
+  ctx: AccessContext,
+  establishmentId: string,
+  rawToken: string,
+  rawPageId: string,
+  dbx: DB = defaultDb,
+  fetcher?: MetaFetcher,
+) {
+  assertPermission(ctx, "connect.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const token = rawToken.trim(),
+    pageId = rawPageId.trim();
+  if (!/^[A-Za-z0-9_.|-]{30,600}$/.test(token))
+    throw new SocialError("Jeton Meta invalide : copiez-le en entier, sans espace.");
+  if (!/^\d{3,30}$/.test(pageId)) throw new SocialError("Identifiant de page Facebook invalide (chiffres seulement).");
+  if (!encryptionAvailable())
+    throw new SocialError(
+      "Rien n'a été enregistré : la protection des mots de passe est arrêtée. Prévenez ALTAIR depuis l'aide.",
+    );
+  const existing = await metaRow(ctx.organizationId, establishmentId, dbx);
+  const base: MetaConfig = { pageId, pageName: null, igUserId: null, igUsername: null, tokenHint: token.slice(-4) };
+  const values = {
+    status: "pending_verification" as const,
+    secretEnc: seal(token),
+    lastError: null,
+    publicConfig: base,
+  };
+  if (existing) await dbx.update(IC).set(values).where(eq(IC.id, existing.id));
+  else
+    await dbx
+      .insert(IC)
+      .values({ organizationId: ctx.organizationId, establishmentId, provider: META_PROVIDER, ...values });
+  // Connexion retirée ou changée pendant la vérification (C12-036) : le dernier geste l'emporte.
+  const encore = and(
+    eq(IC.organizationId, ctx.organizationId),
+    eq(IC.provider, META_PROVIDER),
+    eq(IC.establishmentId, establishmentId),
+    eq(IC.secretEnc, values.secretEnc),
+  );
+  let result: { ok: boolean; error: string | null };
+  try {
+    const v = await verifyPage(token, pageId, fetcher);
+    await dbx
+      .update(IC)
+      .set({
+        status: "connected",
+        lastError: null,
+        lastSyncAt: new Date(),
+        publicConfig: { ...base, pageName: v.pageName, igUserId: v.igUserId, igUsername: v.igUsername },
+      })
+      .where(encore);
+    result = { ok: true, error: null };
+  } catch (e) {
+    const error = e instanceof MetaError ? e.message : "Erreur technique pendant la vérification.";
+    if (!(e instanceof MetaError)) console.error("[réseaux sociaux] vérification Meta", e);
+    await dbx.update(IC).set({ status: "error", lastError: error }).where(encore);
+    result = { ok: false, error };
+  }
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "social.meta_connect",
+    entityType: "integration",
+    entityId: establishmentId,
+    after: { pageId, tokenHint: base.tokenHint, ...result },
+  });
+  return result;
+}
+
+/** Retire la connexion Meta : le jeton est effacé, les publications planifiées restent en attente d'accès. */
+export async function disconnectMeta(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "connect.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  await dbx.transaction(async (tx) => {
+    await tx
+      .delete(IC)
+      .where(
+        and(
+          eq(IC.organizationId, ctx.organizationId),
+          eq(IC.provider, META_PROVIDER),
+          eq(IC.establishmentId, establishmentId),
+        ),
+      );
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "social.meta_disconnect",
+      entityType: "integration",
+      entityId: establishmentId,
+    });
+  });
+}
+
+/** Délai entre deux recherches du compte Instagram quand la page n'en avait pas encore. */
+const IG_RECHECK_MS = 5 * 60_000;
+
+export async function activeConnection(
+  organizationId: string,
+  establishmentId: string,
+  dbx: DB,
+  fetcher?: MetaFetcher,
+): Promise<MetaConnection | null> {
+  const c = await metaRow(organizationId, establishmentId, dbx);
+  if (!c?.secretEnc || c.status !== "connected" || !encryptionAvailable()) return null;
+  const cfg = c.publicConfig as MetaConfig;
+  let token: string;
+  try {
+    token = open(c.secretEnc);
+  } catch {
+    // Clé de chiffrement changée ou accès abîmé (tour 6 Marketing) : les pages s'affichent avec « connexion en
+    // erreur, reliez de nouveau » au lieu d'une erreur 500.
+    await dbx
+      .update(IC)
+      .set({
+        status: "error",
+        lastError: "Accès Meta illisible sur le serveur : reliez de nouveau Facebook et Instagram.",
+      })
+      .where(connexionInchangee(c));
+    return null;
+  }
+  const conn: MetaConnection = { token, pageId: cfg.pageId, igUserId: cfg.igUserId };
+  // Instagram rattaché à la page APRÈS la liaison : on le retrouve seul, sans « Relier de nouveau ».
+  if (!conn.igUserId && (!c.lastSyncAt || Date.now() - c.lastSyncAt.getTime() > IG_RECHECK_MS)) {
+    let found: Awaited<ReturnType<typeof verifyPage>> | null = null;
+    try {
+      found = await verifyPage(conn.token, conn.pageId, fetcher);
+    } catch {
+      found = null; // Meta indisponible : on réessaiera au prochain passage.
+    }
+    // Page changée ou retirée pendant la recherche (C12-053) : l'Instagram de l'ancienne page ne la remplace pas.
+    const [encore] = await dbx
+      .update(IC)
+      .set({
+        lastSyncAt: new Date(),
+        ...(found?.igUserId
+          ? {
+              publicConfig: {
+                ...cfg,
+                pageName: found.pageName,
+                igUserId: found.igUserId,
+                igUsername: found.igUsername,
+              },
+            }
+          : {}),
+      })
+      .where(connexionInchangee(c))
+      .returning({ id: IC.id });
+    if (!encore) return null;
+    if (found?.igUserId) {
+      conn.igUserId = found.igUserId;
+      await writeAudit(dbx, {
+        organizationId,
+        userId: null,
+        action: "social.meta_instagram_found",
+        entityType: "integration",
+        entityId: establishmentId,
+        after: { igUsername: found.igUsername },
+      });
+    }
+  }
+  return conn;
+}
+
+/** Connexion vérifiée de l'établissement, sinon une erreur lisible (pages Profil et Ma page). */
+export async function requireConnection(ctx: AccessContext, establishmentId: string, dbx: DB): Promise<MetaConnection> {
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  const conn = await activeConnection(ctx.organizationId, e.id, dbx);
+  if (!conn) throw new SocialError("Reliez d'abord Facebook et Instagram (onglet Connexion).");
+  return conn;
+}
+/**
+ * Connexion Meta active de l'établissement pour les commentaires et la comparaison (v0.699,
+ * `social-engagement.ts`) : jeton de la page et nom du compte Instagram relié. null = rien de relié.
+ */
+export async function engagementConnection(
+  organizationId: string,
+  establishmentId: string,
+  dbx: DB,
+  fetcher?: MetaFetcher,
+): Promise<{ conn: MetaConnection; igUsername: string | null } | null> {
+  const conn = await activeConnection(organizationId, establishmentId, dbx, fetcher);
+  if (!conn) return null;
+  const row = await metaRow(organizationId, establishmentId, dbx);
+  return { conn, igUsername: (row?.publicConfig as MetaConfig | undefined)?.igUsername ?? null };
+}
+export const metaMessage = (e: unknown) => {
+  if (e instanceof MetaError) return new SocialError(e.message);
+  return e;
+};
+
+/** Profil Instagram (lecture seule). null quand rien n'est relié. */
+export async function getInstagramProfile(
+  ctx: AccessContext,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+  fetcher?: MetaFetcher,
+) {
+  assertPermission(ctx, "marketing.view");
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  const conn = await activeConnection(ctx.organizationId, e.id, dbx, fetcher);
+  if (!conn) return null;
+  if (!conn.igUserId)
+    throw new SocialError(
+      "Aucun compte Instagram professionnel n'est rattaché à votre page Facebook. Rattachez-le dans Facebook (page › Paramètres › Comptes liés › Instagram) : ALTAIR le retrouvera seul en quelques minutes.",
+    );
+  try {
+    return await instagramProfile(conn, fetcher);
+  } catch (err) {
+    throw metaMessage(err);
+  }
+}
+
+/** Infos de la page Facebook. null quand rien n'est relié. */
+export async function getFacebookPage(
+  ctx: AccessContext,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+  fetcher?: MetaFetcher,
+) {
+  assertPermission(ctx, "marketing.view");
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  const conn = await activeConnection(ctx.organizationId, e.id, dbx);
+  if (!conn) return null;
+  try {
+    return await readPageInfo(conn, fetcher);
+  } catch (err) {
+    throw metaMessage(err);
+  }
+}
+
+/**
+ * Avis Facebook (v0.698, Marketing lot 3) : recommandations de la page reliée lues en direct, sans enregistrement ni
+ * réponse automatique. null = page non reliée. Une permission manquante (connexion faite avant la v0.698) donne un
+ * message « reliez de nouveau la page ».
+ */
+export async function getFacebookRecommendations(
+  ctx: AccessContext,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+  fetcher?: MetaFetcher,
+) {
+  assertPermission(ctx, "reviews.view");
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  const conn = await activeConnection(ctx.organizationId, e.id, dbx);
+  if (!conn) return null;
+  try {
+    const items = await readPageRatings(conn, fetcher);
+    return { items, error: null as string | null, pageId: conn.pageId };
+  } catch (err) {
+    if (!(err instanceof MetaError)) throw err;
+    const missing = /Permission Meta manquante/.test(err.message);
+    return {
+      items: [] as PageRecommendation[],
+      error: missing
+        ? "Facebook n'a pas encore autorisé la lecture des avis : reliez de nouveau la page dans Réglages › Connexions et acceptez « avis de la page »."
+        : err.message,
+      pageId: conn.pageId,
+    };
+  }
+}

@@ -2,8 +2,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { recordTemperatures, saveEquipment } from "@/lib/services/haccp/haccp";
-import { saveChecklistTemplate, saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-routines";
+import { recordTemperatures } from "@/lib/services/haccp/haccp-temperatures";
+import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
+import { saveChecklistTemplate } from "@/lib/services/haccp/haccp-listes-controle";
+import { saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import {
   getHaccpDaySettings,
   haccpNow,

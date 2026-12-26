@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { addDaysIso } from "@/lib/social/rules";
-import { getGooglePostSettings } from "@/lib/services/marketing/google-posts";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { contenuRepris } from "@/lib/google-posts/rules";
+import { getGooglePost } from "@/lib/services/marketing/google-posts";
+import { GooglePostError } from "@/lib/services/marketing/google-posts-commun";
+import { getGooglePostSettings } from "@/lib/services/marketing/google-posts-reglages";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
-import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { Alert, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
 import { createGooglePostAction } from "../../actualites-actions";
 import { EstablishmentPost } from "./establishment-post";
@@ -18,7 +22,8 @@ export default async function NewGooglePostPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("reviews.manage");
-  const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
   if (!scope.establishments.length) return <EmptyState title="Aucun établissement accessible" />;
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0]!;
   const establishments = await Promise.all(
@@ -36,7 +41,17 @@ export default async function NewGooglePostPage({
       };
     }),
   );
-  const tomorrow = addDaysIso(todayParis(), 1);
+  const today = todayParis();
+  const tomorrow = addDaysIso(today, 1);
+  // « Reprendre ce texte » (tour 62) : introuvable ou d'un autre restaurant, le formulaire s'ouvre vide.
+  const old =
+    typeof sp.depuis === "string"
+      ? await getGooglePost(s.ctx, sp.depuis).catch((e) => {
+          if (e instanceof GooglePostError || e instanceof PermissionDeniedError) return null;
+          throw e;
+        })
+      : null;
+  const from = old && old.establishmentId === est.id ? contenuRepris(old, today) : null;
   return (
     <>
       <PageHeader
@@ -44,22 +59,35 @@ export default async function NewGooglePostPage({
         title="Écrire une actualité"
         description="Elle part sans autre validation, entre 8 h et 22 h, si l'accès Google est actif."
       />
+      {from?.hasImage && (
+        <div className="mb-4">
+          <Alert tone="info" title="Le texte est repris, sans l'image de l'ancienne actualité." />
+        </div>
+      )}
       <Card>
         <ActionForm action={createGooglePostAction} submit="Planifier l'actualité" pending="Enregistrement…">
           <EstablishmentPost
-            establishments={establishments}
+            establishments={
+              // Le bouton de l'actualité reprise, pour son restaurant seulement.
+              from
+                ? establishments.map((e) =>
+                    e.id === est.id ? { ...e, ctaType: from.ctaType, ctaUrl: from.ctaUrl } : e,
+                  )
+                : establishments
+            }
             selected={est.id}
+            key={from?.id ?? "vide"}
             v={{
-              topicType: "STANDARD",
-              summary: "",
-              eventTitle: null,
-              eventStartDate: null,
-              eventStartTime: null,
-              eventEndDate: null,
-              eventEndTime: null,
-              offerCoupon: null,
-              offerUrl: null,
-              offerTerms: null,
+              topicType: from?.topicType ?? "STANDARD",
+              summary: from?.summary ?? "",
+              eventTitle: from?.eventTitle ?? null,
+              eventStartDate: from?.eventStartDate ?? null,
+              eventStartTime: from?.eventStartTime ?? null,
+              eventEndDate: from?.eventEndDate ?? null,
+              eventEndTime: from?.eventEndTime ?? null,
+              offerCoupon: from?.offerCoupon ?? null,
+              offerUrl: from?.offerUrl ?? null,
+              offerTerms: from?.offerTerms ?? null,
               scheduledFor: `${tomorrow}T${establishments.find((e) => e.id === est.id)!.postTime}`,
             }}
           />

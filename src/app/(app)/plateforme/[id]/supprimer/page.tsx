@@ -4,6 +4,8 @@ import { ArrowLeft } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { PlatformActionError, isPlatformAdmin } from "@/lib/services/platform/platform";
 import { clientDeletionPreview } from "@/lib/services/platform/platform-admin";
+import { billingBeforeDeletion } from "@/lib/services/billing/billing-admin";
+import { centsLabel } from "@/lib/billing/pricing";
 import { AdminCodeField } from "../../admin-code-field";
 import { dateFr } from "../../tabs";
 import { ActionForm } from "@/components/ui/action-form";
@@ -31,6 +33,7 @@ export default async function DeleteClientPage({ params }: { params: Promise<{ i
     if (e instanceof PlatformActionError) notFound();
     throw e;
   });
+  const billing = await billingBeforeDeletion(s.user.id, id);
   return (
     <div className="mx-auto max-w-lg">
       <Link
@@ -51,6 +54,17 @@ export default async function DeleteClientPage({ params }: { params: Promise<{ i
               {pluriel(c.members.length, "compte")} et toutes leurs données. Aucun e-mail ne part : prévenez vous-même
               le propriétaire.
             </p>
+            {billing && (
+              <div className="mt-4" data-suppression-abonnement>
+                <Alert tone="warning" title="Ce client a un abonnement">
+                  {billing.live > 0 && `L'effacement arrête ${pluriel(billing.live, "abonnement")}. `}
+                  {billing.invoices > 0
+                    ? `${pluriel(billing.invoices, "facture")} de ${centsLabel(billing.ttcCents)} ${billing.invoices > 1 ? "restent dues" : "reste due"} : le prélèvement ou le virement suit son cours après l'effacement. Pour y renoncer, annulez-${billing.invoices > 1 ? "les" : "la"} d'abord par un avoir, depuis sa fiche.`
+                    : "Aucune facture en cours."}{" "}
+                  Les factures déjà émises sont gardées dix ans, comme la loi le demande.
+                </Alert>
+              </div>
+            )}
             {c.eraseOn ? (
               <div className="mt-4">
                 <Alert tone="info" title={`Effacement déjà prévu le ${dateFr(c.eraseOn)}`}>

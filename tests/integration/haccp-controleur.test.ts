@@ -3,14 +3,9 @@ import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import {
-  createCleaningPreset,
-  cleaningPlan,
-  listCleaningRecords,
-  readCleaningPhoto,
-  recordCleaning,
-} from "@/lib/services/haccp/haccp-routines";
-import { createReceptionControl } from "@/lib/services/haccp/haccp";
+import { createCleaningPreset, cleaningPlan } from "@/lib/services/haccp/haccp-nettoyage-plan";
+import { listCleaningRecords, readCleaningPhoto, recordCleaning } from "@/lib/services/haccp/haccp-nettoyage-releves";
+import { createReceptionControl } from "@/lib/services/haccp/haccp-livraisons";
 import { haccpDailyGrid } from "@/lib/services/haccp/haccp-daily";
 import {
   createInspectionShare,

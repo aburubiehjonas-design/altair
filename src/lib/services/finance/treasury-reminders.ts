@@ -6,9 +6,9 @@
  *
  * Mémoire : le journal d'audit (action treasury.reminder), sans nouvelle table.
  */
-import { and, eq, gte, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { hasPermission } from "@/lib/auth/permissions";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   isFresh,
   treasuryAlertsToSend,
@@ -20,12 +20,8 @@ import { moduleVisible, viewOf } from "@/lib/modules/packs";
 import { chacun } from "@/lib/ops/chacun";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { writeAudit } from "@/lib/services/core/audit";
-import {
-  dispatchNotification,
-  membersWith,
-  settleNotifications,
-  reachedSomeone,
-} from "@/lib/services/core/notification-center";
+import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
+import { membersWith, reachedSomeone } from "@/lib/services/core/notification-commun";
 import { cashPosition } from "@/lib/services/finance/cash-position";
 import { overduePayables } from "@/lib/services/finance/payables";
 import { todayParis } from "@/lib/web/scope";
@@ -35,6 +31,34 @@ const ACTION = "treasury.reminder";
 const FROM_HOUR = 8,
   TO_HOUR = 20;
 const STALE_MS = 3 * 86_400_000;
+
+/**
+ * Prévision des restaurants dont Pennylane a été relu depuis trois jours, pour « À faire » (C08-170) : la même que la cloche.
+ * Les autres sont absents, rien n'est affirmé sur des soldes anciens, et la prévision, lourde, n'est pas calculée pour eux.
+ */
+export async function freshCashPositions(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  today: string,
+  now: Date,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "bank.view");
+  if (!establishmentIds.length) return [];
+  const rows = await dbx
+    .selectDistinct({ id: C.establishmentId })
+    .from(C)
+    .where(
+      and(
+        eq(C.organizationId, ctx.organizationId),
+        inArray(C.establishmentId, establishmentIds),
+        eq(C.provider, "pennylane"),
+        isNotNull(C.secretEnc),
+        gte(C.lastSyncAt, new Date(now.getTime() - STALE_MS)),
+      ),
+    );
+  return Promise.all(rows.map(async (r) => ({ id: r.id!, position: await cashPosition(ctx, r.id!, today, 30, dbx) })));
+}
 
 const E = schema.establishments,
   O = schema.organizations,

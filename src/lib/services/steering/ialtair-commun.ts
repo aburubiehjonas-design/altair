@@ -155,8 +155,23 @@ export function references(d: Demande, p: PeriodeLue) {
   const { period: q } = d.contre;
   const avant =
     p.arret && nbJours(q) === nbJours(p.period) + p.arret ? { from: q.from, to: addDaysIso(q.to, -p.arret) } : q;
-  return { avant, avantDit: majuscule(d.contre.dit), an: c.an, anDit: c.anDit };
+  return {
+    avant,
+    avantDit: majuscule(p.enCours ? avecDates(d.contre.dit, avant) : d.contre.dit),
+    an: c.an,
+    anDit: c.anDit,
+  };
 }
+
+/** Période finie comparée à une période encore en cours, sur un nombre de jours différent. */
+const contreInacheve = (d: Demande, p: PeriodeLue | null): boolean =>
+  Boolean(
+    p &&
+    d.contre?.enCours &&
+    !p.enCours &&
+    nbJours(d.contre.entiere) > 1 &&
+    nbJours(d.contre.period) !== nbJours(p.period),
+  );
 
 export function blocChiffres(
   sujet: IntentionId,
@@ -165,7 +180,8 @@ export function blocChiffres(
   b: { texte: string; chiffres: Chiffre[] } & Partial<Bloc>,
 ): Bloc {
   const figures = b.chiffres.map((c) => c.figure);
-  const certitude = b.certitude ?? certitudeDe(figures);
+  const lue = b.certitude ?? certitudeDe(figures);
+  const certitude = lue === "sure" && contreInacheve(d, p) ? "partielle" : lue;
   // « Les congés de Karim » sans Karim dans l'équipe : dit d'abord, et la réponse de toute l'équipe n'est plus « sûre ».
   const introuvables = (d.absents ?? []).filter(() => !b.texte.startsWith("Je ne trouve personne"));
   return {
@@ -173,8 +189,8 @@ export function blocChiffres(
     titre: INTENTION[sujet].label,
     portee: portee(d, p),
     sources: sourcesDe(figures),
-    certitude: certitudeDe(figures),
     ...b,
+    certitude,
     ...(introuvables.length
       ? {
           texte: `${introuvables.map((n) => `Je ne trouve personne du nom de « ${majuscule(n)} » dans votre équipe.`).join(" ")} ${b.texte}`,
@@ -189,6 +205,12 @@ export function blocChiffres(
             p.arret
               ? `Aucune vente reçue après le ${frDate(p.period.to)} (fermeture, ou caisse pas encore importée) : calcul arrêté à cette date, comparé à la même durée.`
               : "Période en cours : calcul arrêté à hier soir, comparé à la même durée.",
+          ]
+        : []),
+      // « Compare novembre et décembre » le 24 décembre : un mois fini face à un mois qui ne l'est pas.
+      ...(contreInacheve(d, p)
+        ? [
+            `Attention : ${d.contre!.dit === "ce mois-ci" || d.contre!.dit === "cette semaine" || d.contre!.dit === "cette année" ? `« ${d.contre!.dit} »` : d.contre!.dit} n'est pas fini. Je compte ${nbJours(d.contre!.period)} jours d'un côté et ${nbJours(p!.period)} de l'autre : l'écart changera d'ici la fin.`,
           ]
         : []),
       ...(p && SUIVENT_LES_VENTES.has(sujet)
@@ -231,8 +253,10 @@ export const quantiteFr = (d: D | string, unite: string) =>
   `${nombreFr(d)} ${unite}${/^[a-zàâéèêîôû]{4,}[^sx]$/.test(unite) && toDecimal(d).abs().gte(2) ? "s" : ""}`;
 /** « le mois d'avant (novembre 2026) », sans répéter une période que le libellé dit déjà. */
 export const avecDates = (dit: string, p: Period) => {
-  if (p.from === p.to) return dit;
+  if (p.from === p.to || dit.endsWith(")")) return dit;
   const dates = periodeTexte(p);
+  // « Du 1er au 23 novembre 2026 » pour « novembre 2026 » : un mois coupé se dit, sinon on le croit entier.
+  if (dates.startsWith("du ") && dates.endsWith(` ${dit}`)) return `${dit} (${dates.slice(0, -dit.length - 1)})`;
   return normaliser(dates).endsWith(normaliser(dit)) || normaliser(dit).endsWith(normaliser(dates))
     ? dit
     : `${dit} (${dates})`;

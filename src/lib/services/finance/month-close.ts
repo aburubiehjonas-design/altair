@@ -410,7 +410,8 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
       )
     : new Map<string, { text: string; status: string }>();
   const transportMissing: { id: string; name: string }[] = [],
-    transportPending: { id: string; name: string }[] = [];
+    transportPending: { id: string; name: string }[] = [],
+    transportTwice: { id: string; name: string }[] = [];
 
   const payroll = new Map(p.rows.map((r) => [r.employee.id, r]));
   const rows: VariableRow[] = [];
@@ -433,7 +434,9 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
     const myBonuses = bonuses.filter((b) => b.employeeId === id);
     // Comme les titres vérifiés : un seul remboursement, par l'établissement de rattachement (C02-055). Un salarié prêté
     // l'avait dans l'export des deux restaurants.
-    const myTransport = homeIds.includes(id) ? transports.filter((t) => t.employeeId === id) : [];
+    const atHome = homeIds.includes(id);
+    const myTransport = atHome ? transports.filter((t) => t.employeeId === id) : [];
+    // Même règle pour la mutuelle : la part du salarié prêté partait dans les deux fichiers, donc retenue deux fois (C02-193).
     const myHealth = health.filter((h) => h.employeeId === id).at(-1);
     const myPass = passText.get(id);
     const hasMoney = Boolean(d?.acompte || d?.saisie || myBonuses.length || myPass?.text);
@@ -514,7 +517,7 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
         .filter(Boolean)
         .join(" · "),
       mutuelle:
-        !sensitive || !current || current.kind === "extra"
+        !sensitive || !atHome || !current || current.kind === "extra"
           ? ""
           : !myHealth
             ? "Non renseignée"
@@ -525,6 +528,7 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
     rows.push({ employeeId: id, name, team, values });
     if (myPass && (myPass.status === "manquant" || myPass.status === "expire")) transportMissing.push({ id, name });
     if (myPass?.status === "a_verifier") transportPending.push({ id, name });
+    if (myPass?.text && myTransport.some((t) => t.kind === "transports_publics")) transportTwice.push({ id, name });
     if (mv.entry) {
       const root = own.find((c) => c.startDate === mv.entry && !c.amendsId);
       if (root && !root.dpaeStatus && !["stage", "dirigeant"].includes(root.kind))
@@ -610,6 +614,7 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
     exits,
     transportMissing,
     transportPending,
+    transportTwice,
   });
   // Lot 3 « paie sans oubli » (audit RH 20/12) : comparaison avec le mois précédent tel qu'envoyé à la comptable.
   const prevMonth = previousMonthOf(month);

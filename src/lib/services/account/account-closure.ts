@@ -8,6 +8,7 @@
  * - Refusée pour la société de test interne (is_test) et pour un compte dont un administrateur ALTAIR est membre.
  * Chaque écriture : propriétaire vérifié (assertCanDeleteStructure), filtrage organization_id, audit.
  */
+import { assertNoSubscription } from "@/lib/services/billing/accounts";
 import { memeNom } from "@/lib/platform/texte";
 import { and, eq, gte, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -76,6 +77,7 @@ export async function requestAccountClosure(
     throw new AccountClosureError(
       "Un administrateur ALTAIR est membre de ce compte : retirez-le des accès (Réglages › Accès), puis demandez la fermeture.",
     );
+  await assertNoSubscription(dbx, org.id, (m) => new AccountClosureError(m), undefined, now);
   await assertRecentExport(org.id, dbx);
   await dbx.transaction(async (tx) => {
     const [done] = await tx

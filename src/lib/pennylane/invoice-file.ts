@@ -24,6 +24,8 @@ export interface InvoiceFileRead {
 /** Le plus gros fichier accepté (une facture de grossiste fait rarement plus de 2 Mo). */
 export const INVOICE_FILE_MAX_BYTES = 10 * 1024 * 1024;
 const MAX_PAGES = 8;
+/** Lignes d'une facture électronique au plus : au-delà, fichier fabriqué, rien n'est lu à moitié (C13-182). */
+const MAX_LINES = 5_000;
 
 /** Codes d'unité UN/ECE (Factur-X) les plus courants en restauration → unité lisible. */
 const UNIT: Record<string, string> = {
@@ -74,8 +76,10 @@ export function parseFacturXLines(xml: string): { lines: PennylaneLine[]; delive
   const lines: PennylaneLine[] = [];
   let fee = new D(0);
   let hasFee = false;
-  const items = [...balises(xml, "IncludedSupplyChainTradeLineItem", true)].map((b) => b.contenu ?? "");
-  for (const it of items) {
+  let seen = 0;
+  for (const { contenu } of balises(xml, "IncludedSupplyChainTradeLineItem", true)) {
+    if (++seen > MAX_LINES) return null;
+    const it = contenu ?? "";
     const product = contenuDe(it, "SpecifiedTradeProduct", true) ?? "";
     const label = (tagIn(product, "Name") ?? "").slice(0, 300);
     if (!label) continue;

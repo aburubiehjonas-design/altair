@@ -8,7 +8,7 @@
  */
 import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, ne, notInArray, or, sql } from "drizzle-orm";
 import { openFileData } from "@/lib/team/file-crypt";
-import nodemailer, { type Transporter } from "nodemailer";
+import nodemailer, { type SendMailOptions, type Transporter } from "nodemailer";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -17,6 +17,7 @@ import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import { settleNightMails } from "@/lib/services/core/night-mails";
 import { writeAudit } from "@/lib/services/core/audit";
 import { connexionCommuneTenue, connexionInchangee } from "@/lib/services/core/sync-journal";
+import { dansLaDuree } from "@/lib/mail/duree-totale";
 import { maskLinkKeys } from "@/lib/mail/liens";
 import { ADDRESS_REFUSED } from "@/lib/mail/refus";
 import { SEND_ID_HEADER } from "@/lib/mail/retours";
@@ -163,13 +164,17 @@ const isSuspended = async (organizationId: string, dbx: DB | Tx) => (await sendi
 /** Ce qui retient les e-mails d'une organisation : démonstration, suspension, ou rien. */
 async function sendingBlock(organizationId: string, dbx: DB | Tx): Promise<"demo" | "suspendue" | null> {
   const [o] = await dbx
-    .select({ suspendedAt: schema.organizations.suspendedAt, isDemo: schema.organizations.isDemo })
+    .select({
+      suspendedAt: schema.organizations.suspendedAt,
+      serviceStoppedAt: schema.organizations.serviceStoppedAt,
+      isDemo: schema.organizations.isDemo,
+    })
     .from(schema.organizations)
     .where(eq(schema.organizations.id, organizationId))
     .limit(1);
   // Démonstration : rien ne part (seul le transport « log » des tests et de l'e2e construit les messages sans les envoyer).
   if (o?.isDemo && !logTransport()) return "demo";
-  return o?.suspendedAt ? "suspendue" : null;
+  return o?.suspendedAt || o?.serviceStoppedAt ? "suspendue" : null;
 }
 
 export async function activeMailConfig(organizationId: string, dbx: DB | Tx = defaultDb): Promise<MailConfig | null> {
@@ -476,7 +481,7 @@ export async function testMail(
     const name = isPlatform ? BRAND_NAME : cfg.senderName;
     const subject = "ALTAIR : envoi d'e-mails activé";
     const text = `Bonjour,\n\nCet e-mail confirme qu'ALTAIR peut envoyer des messages depuis ${cfg.address} : invitations, plannings, réponses aux demandes d'absence et documents à signer.\n\n${name}`;
-    await t.sendMail({
+    await envoyer(t, {
       from: { name, address: cfg.address },
       to: cfg.address,
       subject,
@@ -634,10 +639,14 @@ function transporter(user: string, pass: string): Transporter {
   });
 }
 
+/** Durée d'un envoi au plus, pièces jointes comprises : un serveur trop lent ne retient pas les e-mails des autres. */
+const SEND_MS = 3 * 60_000;
+const envoyer = (t: Transporter, mail: SendMailOptions) => dansLaDuree(SEND_MS, () => t.sendMail(mail));
+
 /** Ouvre la boîte (identification seule, aucun e-mail). Lève l'erreur de Gmail. */
 async function checkLogin(user: string, pass: string): Promise<Transporter> {
   const t = transporter(user, pass);
-  if (!logTransport()) await t.verify();
+  if (!logTransport()) await dansLaDuree(SEND_MS, () => t.verify());
   // Mode « log » (tests, e2e) : adresses qui simulent un refus d'identification et un serveur injoignable.
   else if (user.endsWith("@refus-identification.invalid")) throw Object.assign(new Error("simulé"), { code: "EAUTH" });
   else if (user.endsWith("@injoignable.invalid")) throw Object.assign(new Error("simulé"), { code: "ETIMEDOUT" });
@@ -843,7 +852,7 @@ export async function deliverOutbox(
           (viaPlat
             ? `\n\n--\n${PLATFORM_FALLBACK_FOOTER} ${senderLabel(org?.name ?? "")}. Merci de ne pas répondre à cet e-mail : pour toute question, adressez-vous directement au restaurant.`
             : "");
-        await t.sendMail({
+        await envoyer(t, {
           from: { name: sender.senderName, address: sender.address },
           replyTo: viaPlat ? undefined : sender.address,
           to: m.toEmail,

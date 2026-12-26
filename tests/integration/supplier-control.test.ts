@@ -2,14 +2,15 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { createInvoice } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { listItems } from "@/lib/services/purchasing/stock";
 import { cancelOrder, createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
-import { getOrder } from "@/lib/services/purchasing/orders-lecture";
+import { getOrder, listOrders, ordersWithNotePhoto } from "@/lib/services/purchasing/orders-lecture";
 import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import { AI_PROVIDER, aiMonthSpend } from "@/lib/services/steering/ai-budget";
 import { seal } from "@/lib/auth/secret-box";
-import { savePennylaneToken } from "@/lib/services/finance/pennylane";
+import { savePennylaneToken } from "@/lib/services/finance/pennylane-connexion";
 import {
   MAX_NOTE_PAGES,
   SupplierControlError,
@@ -237,6 +238,12 @@ describe("Bon de livraison photographié", () => {
     const shown = { id: r.scanId, orderId: po, extracted: null };
     expect(await deliveryNotePages(V.ctx, shown)).toEqual([{ id: r.scanId, pdf: false }]);
     expect(await deliveryNotePages(B.ctx, shown).catch(() => [])).toEqual([]);
+    // Onglet « Bons en photo » de l'historique (tour 96).
+    const [o1] = await db.select().from(schema.purchaseOrders).where(eq(schema.purchaseOrders.id, po));
+    const est = [o1!.establishmentId];
+    expect([...(await ordersWithNotePhoto(V.ctx, est))]).toContain(po);
+    expect((await listOrders(V.ctx, est, { status: "bon" })).map((x) => x.order.id)).toContain(po);
+    expect((await ordersWithNotePhoto(B.ctx, est)).size).toBe(0);
     expect(Number(await aiMonthSpend(A.ctx.organizationId, new Date(), db))).toBeGreaterThan(0);
     const audit = await db
       .select()

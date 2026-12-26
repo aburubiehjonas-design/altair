@@ -34,7 +34,7 @@ import { telHref } from "@/components/purchasing/order-mail-notice";
 import { todayParis } from "@/lib/web/scope";
 import { francoAmount } from "@/lib/purchasing/franco";
 import { lineQuantityText } from "@/lib/purchasing/order-note";
-import { orderMailboxes } from "@/lib/services/purchasing/purchases";
+import { orderMailboxes } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Commande groupée" };

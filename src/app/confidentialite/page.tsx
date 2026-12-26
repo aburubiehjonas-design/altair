@@ -1,7 +1,14 @@
 import type { Metadata } from "next";
 import { LegalPage, Value } from "@/components/legal/legal-page";
 import { EDITOR, HOST, SUIVI_ERREURS_DEBUT_LABEL } from "@/lib/site/legal";
-import { AUDIT_IP_MONTHS, NOTICE_DAYS, durationLabel, ruleOf, type RetentionRuleKey } from "@/lib/privacy/retention";
+import {
+  AUDIT_IP_MONTHS,
+  BACKUP_KEEP_DAYS,
+  NOTICE_DAYS,
+  durationLabel,
+  ruleOf,
+  type RetentionRuleKey,
+} from "@/lib/privacy/retention";
 
 export const metadata: Metadata = {
   title: "Politique de confidentialité",
@@ -19,7 +26,7 @@ export default function PrivacyPage() {
     <LegalPage
       title="Politique de confidentialité d'ALTAIR"
       essentials={[
-        "Vos données sont hébergées en France.",
+        "Le site et la base sont hébergés en France. Leur copie de secours est chiffrée et reste dans l'Union européenne.",
         "Les données sensibles, comme le numéro de sécurité sociale et l'IBAN, sont chiffrées.",
         "Aucune question posée à IA.LTAIR n'est transmise à un service d'intelligence artificielle.",
         "Vous pouvez demander l'accès, la correction ou la suppression de vos données. Réponse sous un mois.",
@@ -64,6 +71,11 @@ export default function PrivacyPage() {
             <strong>Restaurant</strong> : sociétés, établissements, achats, fournisseurs, stocks, recettes, relevés
             d&apos;hygiène. Pour le service (contrat) et les obligations d&apos;hygiène du restaurant (obligation
             légale).
+          </li>
+          <li data-confidentialite-abonnement>
+            <strong>Abonnement</strong> : société, SIREN, adresse, e-mail de facturation, IBAN chiffré, factures, et
+            preuve de la signature en ligne (nom, date, adresse IP, navigateur). Pour facturer et prélever (contrat) et
+            tenir la comptabilité de l&apos;éditeur (obligation légale). L&apos;éditeur en est responsable.
           </li>
           <li>
             <strong>Salariés</strong>, si le restaurant les saisit : identité, contrat, planning, heures, absences,
@@ -119,10 +131,20 @@ export default function PrivacyPage() {
             le restaurant relie.
           </li>
           <li>
+            <strong>Abonnement</strong> : pour chaque prélèvement, la banque de l&apos;éditeur reçoit le nom de la
+            société, son IBAN, la référence du mandat et le montant. Une fois la facture électronique activée,
+            Pennylane, plateforme agréée par l&apos;État, reçoit la facture (nom, SIREN, adresse, e-mail) pour la
+            transmettre à la plateforme du membre et à l&apos;administration fiscale.
+          </li>
+          <li>
             <strong>Services reliés par le restaurant</strong>, seulement s&apos;il le fait : Pennylane (lecture, et les
             écritures que le restaurant demande lui-même : facture, catégorie, paiement, selon les droits de son jeton),
-            Google (fiche d&apos;établissement), Meta (Instagram, Facebook), URSSAF (déclaration d&apos;embauche envoyée
-            par le restaurant).
+            Cashpad (lecture des ventes), Google (fiche d&apos;établissement), Meta (Instagram, Facebook), URSSAF
+            (déclaration d&apos;embauche envoyée par le restaurant).
+          </li>
+          <li>
+            <strong>Recherche d&apos;adresse</strong> : l&apos;adresse tapée dans une fiche est envoyée par notre
+            serveur à l&apos;IGN, service public français, pour proposer la suite. Jamais le nom ni une autre donnée.
           </li>
           <li>
             <strong>IA.LTAIR</strong> : les réponses sont calculées sur nos serveurs, par des règles, avec les données
@@ -225,8 +247,21 @@ export default function PrivacyPage() {
             signatures que le restaurant doit garder.
           </li>
           <li>
+            Abonnement : factures 10 ans après l&apos;année comptable (Code de commerce, art. L123-22), mandats de
+            prélèvement et preuves de signature 5 ans après leur fin. Ils restent gardés si le compte est fermé.
+          </li>
+          <li>
+            Empreintes servant à n&apos;accorder qu&apos;une période gratuite par entreprise (SIREN, e-mail, nom et code
+            postal du restaurant, transformés par un calcul à sens unique), avec la référence d&apos;une facture impayée
+            s&apos;il y en a une : tant que le compte existe, puis 3 ans (intérêt légitime de l&apos;éditeur).
+          </li>
+          <li>
             Compte du restaurant fermé : données supprimées dans les 30 jours. Le journal des actions (sans les données
             sensibles, masquées) est gardé pour la preuve des modifications.
+          </li>
+          <li>
+            Sauvegardes : ce qui est effacé d&apos;ALTAIR reste encore {BACKUP_KEEP_DAYS} jours au plus dans les copies
+            de sauvegarde, puis en disparaît. Elles ne servent qu&apos;à remettre le service en marche après une panne.
           </li>
         </ul>
       </section>
