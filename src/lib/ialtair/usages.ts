@@ -57,9 +57,213 @@ const USAGES: readonly RegleDite[] = [
   PERSONNE_MANQUE,
   {
     si: [
+      mots("titres? de sejour|cartes? de sejour|recepisses?|autorisation de travail"),
+      mots("expiree?s?|perimee?s?|expire|termine\\w*|(?:plus|pas) (?:valable|valide)|finie?|pas renouvelee?|perdue?"),
+    ],
+    sauf: mots("combien|qui|quels?|liste|bientot|dans \\d+ jours?|le mois prochain|a renouveler"),
+    dit: {
+      titre: "Un titre de séjour expiré",
+      texte:
+        "Demandez-lui aujourd'hui la preuve de sa demande de renouvellement. Sans titre valable, il ne peut plus travailler tant qu'il n'a pas un récépissé ou une attestation de prolongation qui l'autorise à travailler. Exception : avec une carte de 4 ans ou une carte de résident, et une demande déposée avant la fin, il peut continuer 3 mois. Gardez une copie du document. Avant de suspendre ou de rompre le contrat, voyez un avocat ou votre gestionnaire de paie. Source : Service-Public Entreprendre.",
+      source: {
+        label: "Service-Public Entreprendre, autorisation de travail",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F31696",
+      },
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+    },
+  },
+  {
+    si: [
+      mots("heures?|salaire|paie|heures sup\\w*"),
+      mots(
+        "(?:mon |le )?patron (?:me|m|ne|refuse)|mon (?:employeur|chef) (?:me|m|ne)|(?:sont|ete|est) (?:pas|jamais) payee?s?|pas ete payee?s?",
+      ),
+      mots("doit|dois|paye|paie|payer|payee?s?"),
+    ],
+    sauf: mots("combien|factures?|clients?|fournisseurs?|loyer|sous|taux|majoree?s?"),
+    dit: {
+      titre: "Des heures qui ne sont pas payées",
+      texte:
+        "Comparez d'abord les heures pointées, le planning et la fiche de paie, jour par jour. S'il en manque, demandez la correction par écrit, avec la liste des dates et des heures. L'employeur doit payer toute heure faite avec son accord, même au-delà du contrat. Un salaire peut être réclamé pendant 3 ans. Sans réponse, le salarié peut voir l'inspection du travail ou le conseil de prud'hommes. Source : Code du travail, L3245-1.",
+      source: {
+        label: "Justice.fr, saisir le conseil de prud'hommes",
+        url: "https://www.justice.fr/fiche/saisine-conseil-prud-hommes-cph",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("musique|sono|enceintes?|dj"),
+      mots("(?:trop|moins|plus) (?:forte?|bas|basse|haut)|baisser|volume|decibels?|a fond"),
+    ],
+    sauf: mots("voisins?|voisine|voisinage|plaint\\w*|combien coute|ventes?"),
+    dit: {
+      titre: "Le volume de la musique",
+      texte:
+        "Baissez dès que les clients doivent hausser la voix pour se parler, ou qu'on l'entend chez les voisins : le bruit ne doit pas les gêner, surtout la nuit. Si vous passez souvent de la musique forte, la loi fixe un maximum de 102 décibels en moyenne sur 15 minutes. Demandez alors à votre mairie si vous devez faire une étude de bruit. Source : ministère de la Santé.",
+      source: {
+        label: "Ministère de la Santé, bruit et sons amplifiés",
+        url: "https://sante.gouv.fr/reglementation-en-matiere-de-prevention-des-risques-lies-au-bruit-et-aux-sons-amplifies",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("licences?(?: (?:3|4|iii|iv|restaurant|a emporter))?|permis d exploitation"),
+      mots("perdue?s?|egaree?s?|trouve (?:plus|pas)|retrouve (?:plus|pas)|volee?"),
+    ],
+    sauf: mots("combien|coute\\w*|prix|vendre"),
+    dit: {
+      titre: "Une licence perdue",
+      texte:
+        "Si c'est la licence pour servir de l'alcool, votre preuve est le récépissé donné lors de la déclaration. Demandez-en une copie là où elle a été faite : la mairie, ou la préfecture de police à Paris. Si c'est le permis d'exploitation, demandez un duplicata à l'organisme qui vous a formé. Rangez ensuite une copie dans vos documents : un contrôleur peut la demander.",
+      source: {
+        label: "Service-Public Entreprendre, licence de débit de boissons",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F22379",
+      },
+      page: { href: "/administratif/documents", label: "Ouvrir les documents" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?<!re)congeler|congele|surgeler"),
+      mots("(?:je|on) (?:peux|peut|a le droit de|ai le droit de)|(?:puis je|peut on)|droit|autorise|possible|interdit"),
+    ],
+    sauf: mots("(?:deja |etait |ete )?decongel\\w*|recongel\\w*|combien|temperature"),
+    dit: {
+      titre: "Congeler un produit soi-même",
+      texte:
+        "Oui, de temps en temps et si votre plan de maîtrise sanitaire le prévoit. Le produit doit être frais, avant sa date limite, jamais déjà décongelé. Emballez-le, puis écrivez son nom, sa date limite d'origine et le jour de congélation. Il doit descendre vite à -18 °C : petites quantités, sans tasser. Gardez-le 2 mois au plus. Évitez les poissons et les viandes grasses. Source : guide de l'académie de Strasbourg pour les restaurants.",
+      source: {
+        label: "Académie de Strasbourg, congélation des matières premières",
+        url: "https://pedagogie.ac-strasbourg.fr/fileadmin/pedagogie/ecogestionpro/filieres_et_ressources/hotellerie_restauration/PMS_-_PRP/guide_PMS/4._EXIGENCES_TECHNIQUES_SPE__CIFIQUES/4.8_CONGELATION_DES_MATIERES_PREMIERES.pdf",
+      },
+      page: { href: "/haccp/etiquettes", label: "Ouvrir les étiquettes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("affich\\w*"),
+      mots("prix|tarifs?|carte|cartes|menus?|ardoise"),
+      mots("dehors|exterieur|devant|vitrine|facade|entree|porte|rue|obligatoires?|obliges?|obligation|faut|dois|doit"),
+    ],
+    sauf: mots("allergenes?|carte bancaire|livraison|google|site|combien coute|imprim\\w*|ecran|chiens?|chat"),
+    dit: {
+      titre: "Afficher la carte et les prix dehors",
+      texte:
+        "Oui. Vos menus ou cartes du jour doivent se lire de l'extérieur pendant tout le service, au moins dès 11 h 30 le midi et 18 h le soir. Affichez aussi le prix d'au moins cinq vins, ou de cinq boissons si vous n'en servez pas. Les prix sont service compris. À l'intérieur, le client doit trouver les mêmes cartes. Source : arrêté du 27 mars 1987, fiche de la CCI Paris Île-de-France.",
+      source: {
+        label: "CCI Paris Île-de-France, affichages d'un restaurant",
+        url: "https://www.entreprises.cci-paris-idf.fr/fiches-pratiques/les-affichages-obligatoires-dun-restaurant",
+      },
+    },
+  },
+  {
+    si: [
+      mots(
+        "retour sur investissement|(?:recuperer|rentabiliser|amortir|rembourser|rentrer dans) (?:mon |ma |mes |l |un |une |cet |cette )?(?:investissement|investissements|argent investi|mise|frais|travaux|achat|machine|four|materiel)",
+      ),
+    ],
+    sauf: mots("pret|credit|emprunt|client|clients"),
+    dit: {
+      titre: "Récupérer un investissement",
+      texte:
+        "Divisez ce que vous avez payé par ce que cela vous fait gagner ou économiser chaque mois, une fois les coûts retirés. Exemple : 6 000 € payés et 200 € gagnés par mois, il faut 30 mois. Je ne connais pas la somme investie. Pour tout le restaurant, comparez-la à votre résultat : demandez-moi « Mon résultat cette année ? », en gardant de quoi payer l'impôt et les prêts.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("extincteurs?"),
+      mots("faut|faut il|obligatoires?|obliges?|dois|doit|combien|quel|quels|besoin|loi|avoir"),
+    ],
+    sauf: mots(
+      "ou|ou est|quand|changer|remplacer|vide|perimee?|control\\w*|verifi\\w*|dernier|prochain|coute\\w*|prix",
+    ),
+    dit: {
+      titre: "Les extincteurs obligatoires",
+      texte:
+        "Il faut au moins un extincteur à eau pulvérisée de 6 litres pour 200 m² de plancher, et au moins un par étage. S'il y a un risque particulier, comme l'électricité ou l'huile chaude, il en faut un adapté, choisi avec la société qui les installe. Jamais d'eau sur une friteuse en feu : une couverture anti-feu sert à cela. Ils doivent rester en bon état, faciles à atteindre et connus de l'équipe. Source : Code du travail, R4227-29.",
+      source: {
+        label: "Code du travail, article R4227-29",
+        url: "https://code.travail.gouv.fr/code-du-travail/r4227-29",
+      },
+      page: { href: "/administratif/securite", label: "Ouvrir le registre de sécurité" },
+    },
+  },
+  {
+    si: [
+      mots("clients?|clientes?|gens|on me dit|on se plaint"),
+      mots("plaint|plaignent|trouvent?|rale\\w*|disent|dit"),
+      mots("prix|chere?s?|tarifs?"),
+    ],
+    sauf: mots("combien|fournisseurs?|avis|google"),
+    dit: {
+      titre: "Un client trouve que c'est cher",
+      texte:
+        "Écoutez-le et vérifiez d'abord la note : une erreur se corrige tout de suite. Si le prix est juste, dites en une phrase ce qu'il paie, comme un produit frais ou une cuisson maison, et proposez une formule ou un plat moins cher la prochaine fois. Notez la remarque et le plat : une seule plainte ne dit rien, cinq sur le même plat demandent de revoir la portion ou le prix. Le prix affiché est celui à payer.",
+      page: { href: "/reputation", label: "Voir les avis clients" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("changer|change|refaire|renouveler|nouvelle|revoir|modifier"),
+      mots("(?:la|ma|notre|une|de|nouvelle) carte"),
+    ],
+    sauf: mots("combien|bancaire|bleue|sejour|prix|vitale|menu|plats?|sim|quand|grise"),
+    dit: {
+      titre: "Changer la carte du restaurant",
+      texte:
+        "Gardez ce qui se vend et ce qui rapporte. Demandez-moi « Quels plats rapportent le plus ? » et « Quels sont mes produits les moins vendus ? ». Pour chaque nouveau plat : une fiche technique avec son coût, les allergènes écrits, et un essai en plat du jour pendant une semaine. Changez deux ou trois plats à la fois, écoulez d'abord le stock, et formez la salle. Mettez à jour les prix dans la caisse le même jour que sur la carte.",
+      page: { href: "/menus", label: "Voir les fiches techniques" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("combien"),
+      mots("tables?|clients?|couverts?|personnes?"),
+      mots("(?:on peut|je peux|peut on|puis je|pouvons nous) (?:faire|servir|accueillir|prendre|mettre|recevoir)"),
+    ],
+    sauf: mots("reste\\w*|encore|budget|embauch\\w*"),
+    dit: {
+      titre: "Combien de clients vous pouvez servir",
+      texte:
+        "Je ne connais pas ce maximum : il dépend de vos places et de votre équipe. Calculez-le ainsi : nombre de places, multiplié par le nombre de fois où une table sert dans le service, puis retirez environ un cinquième, car des tables de quatre reçoivent souvent deux ou trois personnes. Exemple : 50 places, deux services, environ 80 couverts. Comparez avec un jour connu : demandez « Combien de couverts samedi dernier ? ».",
+      page: { href: "/reservations-google", label: "Voir les réservations" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("combien"),
+      mots(
+        "(?:gagne|rapporte|fais|fait|benefice|marge|reste)(?= ).*(?<= )(?:par heure|l heure|a l heure)(?: d ouverture)?|(?:par heure|l heure) d ouverture",
+      ),
+      mots("je|on|j|nous|restaurant|ouverture"),
+    ],
+    sauf: mots("salariee?s?|serveu\\w+|paye\\w*|smic|ventes?|ca|chiffre|coute"),
+    dit: {
+      titre: "Le gain par heure d'ouverture",
+      texte:
+        "Je ne calcule pas le bénéfice d'une heure : le loyer et beaucoup de charges courent même fermé. Deux chiffres aident à décider : demandez « Mes ventes par heure ce mois-ci ? » et « Combien coûte une heure de travail ? ». Une heure vaut la peine si ses ventes, moins les marchandises, dépassent le coût de l'équipe présente.",
+      page: { href: "/ventes/analyse", label: "Voir les ventes par heure" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
       mots("ferme\\w*|chome\\w*|ferment"),
-      mots("feries?"),
-      mots("paye\\w*|payer|paie|salaires?|sans payer|recuper\\w*"),
+      mots(
+        "feries?|14 juillet|15 aout|8 mai|11 novembre|1er novembre|1er janvier|25 decembre|noel|toussaint|ascension",
+      ),
+      mots("(?:paye\\w*|payer|paie|salaires?|recuper\\w*)"),
+      mots("salariee?s?|equipe|employee?s?|serveu\\w+|sans payer|salaires?|recuper\\w*|personnel|extras?"),
     ],
     sauf: mots("combien|double|1er mai|travaille\\w*"),
     dit: {
@@ -107,7 +311,7 @@ const USAGES: readonly RegleDite[] = [
     si: [
       mots("clients?|clientes?|reservations?|monde"),
       mots(
-        "(?:grace a|a cause de|par|depuis|via|venus? de|viennent de) (?:google|instagram|tiktok|facebook|internet|tripadvisor|la pub|le site)",
+        "(?:grace a|a cause de|par|depuis|via|venus? de|viennent de) (?:google|instagram|tiktok|facebook|internet|tripadvisor|la pub|le site)|d ou (?:viennent|arrivent|sont)|(?:viennent|arrivent|sont) d ou|de quels? (?:quartiers?|villes?|pays)",
       ),
     ],
     sauf: mots("avis|note|combien de reservations"),
@@ -141,7 +345,9 @@ const USAGES: readonly RegleDite[] = [
         "(?:demain|bientot|semaine prochaine|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi)(?: prochain)?|dans \\d+ jours?|prevue?|annoncee?)",
       ),
     ],
-    sauf: mots("combien|pret|prets|prete|travail|urssaf|fiscal|eu|passee?|derniere?|resultats?|note|quand|livraisons?"),
+    sauf: mots(
+      "combien|pret|prets|prete|travail|urssaf|fiscal|eu|passee|est passe|a passe|derniere?|resultats?|note|quand|livraisons?",
+    ),
     dit: CONTROLE_HYGIENE,
   },
   {
@@ -165,7 +371,9 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots("dollars?|livres sterling|francs suisses|(?:devises?|monnaies?) etrangeres?|billets? de (?:100|200|500)"),
-      mots("clients?|clientes?|touristes?|payer|paye|paie|accepter|accepte|refuser|refuse|droit|prendre|peux"),
+      mots(
+        "clients?|clientes?|touristes?|payer|paye|paie|regle|regler|accepter|accepte|refuser|refuse|droit|prendre|peux",
+      ),
     ],
     sauf: mots("combien|banque|depot|deposer"),
     dit: {
@@ -180,10 +388,12 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("restes|doggy ?bags?|gourmet bags?|(?:finir|reste de|fin de) (?:son|leur) (?:plat|repas|assiette)|boite"),
-      mots("emporter|emmener|ramener|partir avec|doggy ?bags?|gourmet bags?"),
+      mots(
+        "restes|doggy ?bags?|gourmet bags?|(?:finir|reste de|fin de) (?:son|leur) (?:plat|repas|assiette)|boites?(?= ).*(?<= )(?:client|cliente)|(?:client|cliente)(?= ).*(?<= )boites?",
+      ),
+      mots("emporter|emmener|ramener|partir avec|boites?|barquettes?|contenants?|doggy ?bags?|gourmet bags?"),
     ],
-    sauf: mots("combien|vente a emporter|commandes?|livraison"),
+    sauf: mots("combien|vente a emporter|commandes?|livraison|conserve\\w*|frigo|cafard|stock|jeter"),
     dit: {
       titre: "Un client veut emporter ses restes",
       texte:
@@ -1252,7 +1462,9 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots("especes?|liquide|cash"),
-      mots("max\\w*|limite|plafond|jusqu a combien|refuser|obliges?|droit|accepter|interdit"),
+      mots(
+        "max\\w*|limite|plafond|jusqu a combien|refuser|obliges?|droit|accepter|interdit|(?:payer|regler|paye|regle)(?= ).*(?<= )[1-9]\\d{3,} ?(?:€|euros?)",
+      ),
     ],
     sauf: mots("salariee?s?|salaires?|extras?|hier|mois|semaine|encaiss\\w*|recu\\w*"),
     dit: {

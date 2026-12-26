@@ -88,6 +88,26 @@ const surAchat = (dire: (x: string, reste: string) => string) => (a: Avant, m: R
 };
 
 const SUITES: readonly Suite[] = [
+  // « J'ai trop de factures à payer », puis « je paie laquelle en premier ? » : ces factures, et non les salaires.
+  {
+    mots: seule(
+      "(?:je |on )?(?:paie|paye|regle|dois payer|commence par)? ?(?:laquelle|lesquelles) (?:je |on )?(?:paie |paye |regle |dois payer )?(?:en premier|d abord|avant les autres)",
+    ),
+    apres: ["a_payer"],
+    question: () => "quelle facture payer en premier",
+  },
+  // « Tout le monde a pointé hier ? », puis « qui a oublié ? ».
+  {
+    mots: seule("(?:c est )?qui (?:a oublie|n a pas pointe|manque|a pas pointe)"),
+    dite: /(?<= |^)(?:pointe|pointee?s?|badge|pointages?)(?= |$)/,
+    question: (a) => `qui a oublie de pointer ${a.quand}`.trim(),
+  },
+  // « Combien de fournisseurs j'ai ? », puis « lequel est le plus cher ? ».
+  {
+    mots: seule("(?:lequel|laquelle)(?: est| me coute| coute| c est)? (?:le |la )?(?:plus (?:cher|gros)|plus)"),
+    dite: /(?<= |^)fournisseurs?(?= |$)/,
+    question: (a) => `quel fournisseur coute le plus ${a.quand}`.trim(),
+  },
   // « Combien je dois à Metro ? », puis « je paie quand ? » : ces factures, et non les salaires.
   {
     mots: seule("(?:je (?:les |la |le )?(?:paie|paye|regle)|c est a payer|il faut payer|a payer) (?:pour )?quand"),
@@ -1025,11 +1045,63 @@ const CHIFFRE_SEUL =
 
 /** La question complète, ou `null` si la suite se comprend déjà ou si rien ne la relie à la réponse d'avant. */
 /** Après une règle du métier, sans chiffre : seule la question écrite dit de quoi on parle. */
+const ALLERGIQUE = /(?<= )allergiques? (?:a la |a l |au |aux |a )([a-z]{3,}(?: a coques?)?)/;
+const SALAIRE_DE =
+  /(?<= |^)(?:salaire|remuneration|paie|fiche de paie) (?:de |d )(?!la |le |les |l |mon |ma |mes )([a-z]{3,})$/;
+const VENTES_DE =
+  /^combien ([a-z]{3,}) a (?:vendu|encaisse|fait)(?= |$)(?: de (?:ca|chiffre|ventes?))?|^(?:le |la |les |quel est le )?(?:chiffre|ca|ventes?|ticket moyen|part) (?:de |d )(?!la |le |les |l |mon |ma |mes )([a-z]{3,})(?= |$)/;
 const APRES_UNE_REGLE: readonly {
   mots: RegExp;
   dite: RegExp;
-  question: string | ((m: RegExpExecArray) => string);
+  question: string | ((m: RegExpExecArray, derniere: string) => string);
 }[] = [
+  // « Combien Lou a vendu hier ? », puis « et ses horaires ? » : la même personne, les mêmes jours.
+  {
+    mots: seule("(?:quels sont |c est quoi )?(?:ses|leurs?) (?:horaires?|heures?|shifts?)"),
+    dite: VENTES_DE,
+    question: (_, derniere) => {
+      const m = VENTES_DE.exec(derniere)!;
+      return `les horaires de ${m[1] ?? m[2]}${derniere.slice(m[0].length)}`;
+    },
+  },
+  // « Une cliente est allergique aux arachides », puis « quels plats elle peut manger ? ».
+  {
+    mots: seule(
+      "(?:quels? plats? |qu est ce qu |que )(?:est ce qu )?(?:il |elle |ils |elles |on )?(?:peut|peuvent|peux)(?: il| elle| on| t on| je)?(?: lui)? (?:manger|prendre|commander|servir|proposer)",
+    ),
+    dite: ALLERGIQUE,
+    question: (_, derniere) => `plats sans ${ALLERGIQUE.exec(derniere)![1]}`,
+  },
+  // « Quel est le salaire de Lou ? », puis « et son contrat finit quand ? » : toujours Lou.
+  {
+    mots: seule("(?:quand (?:finit|se termine) )?son contrat(?: (?:finit|se termine|s arrete) quand)?"),
+    dite: SALAIRE_DE,
+    question: (_, derniere) => `le contrat de ${SALAIRE_DE.exec(derniere)![1]} finit quand`,
+  },
+  // « Un client a trouvé un cheveu », puis « je dois le rembourser ? ».
+  {
+    mots: seule(
+      "(?:est ce que )?(?:je |on |il faut )?(?:dois |doit |vais |peux |faut )?(?:le |la |les |lui )?rembourser(?: (?:le |son )?(?:plat|repas|client))?",
+    ),
+    dite: /(?<= |^)(?:clients?|clientes?|tables?)(?= |$)/,
+    question: "je dois rembourser un client",
+  },
+  // « Je veux ouvrir le dimanche », puis « ça me coûterait combien ? » : le coût d'un jour ouvert.
+  {
+    mots: seule(
+      "(?:ca |cela )?(?:me |nous )?(?:coute|couterait|couterai|va couter|coutera) combien|combien (?:ca |cela )?(?:me |nous )?(?:coute|couterait|coutera|va couter)",
+    ),
+    dite: /(?<= |^)ouvrir (?:le |les |un )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|midi|soir|jour)/,
+    question: "combien coute une journee d ouverture",
+  },
+  // « Je veux embaucher un cuisinier », puis « c'est possible avec mes chiffres ? » : la simulation.
+  {
+    mots: seule(
+      "(?:est ce que )?(?:c est |ce serait )?(?:possible|faisable|raisonnable|rentable)(?: avec mes chiffres| pour moi)?|(?:j |je |on )(?:peux|peut|ai les moyens|a les moyens)(?: me le permettre| se le permettre)?",
+    ),
+    dite: /(?<= |^)(?:embauch\w*|recrut\w*)(?= |$)/,
+    question: "si j embauche",
+  },
   // « Je peux embaucher mon fils ? », puis « il a 15 ans » : l'âge change la réponse.
   {
     mots: seule("(?:il|elle) (?:a|n a que|aura) (1[2-7]) ans"),
@@ -1061,7 +1133,7 @@ const APRES_UNE_REGLE: readonly {
 export function relireApresUneRegle(texte: string, derniere: string): string | null {
   for (const x of APRES_UNE_REGLE) {
     const m = x.mots.exec(texte);
-    if (m && x.dite.test(derniere)) return typeof x.question === "string" ? x.question : x.question(m);
+    if (m && x.dite.test(derniere)) return typeof x.question === "string" ? x.question : x.question(m, derniere);
   }
   return null;
 }
