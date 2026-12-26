@@ -26,7 +26,12 @@ import { DEFAULT_TEAMS } from "@/lib/team/hr";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { loadEmployer, withCompanyMarks } from "@/lib/services/team/hr-documents";
-import { SignatureError, cancelSheetSignatures, sendForSignature } from "@/lib/services/team/signatures";
+import {
+  SignatureError,
+  cancelSheetSignatures,
+  sendForSignature,
+  signatureMailReady,
+} from "@/lib/services/team/signatures";
 import { DomainError, NotFoundError } from "@/lib/errors";
 import { todayParis } from "@/lib/web/scope";
 
@@ -226,11 +231,11 @@ async function mustSheet(ctx: AccessContext, id: string, dbx: DB, retired = fals
 export async function getJobSheet(ctx: AccessContext, id: string, today = todayParis(), dbx: DB = defaultDb) {
   assertPermission(ctx, "compliance.view");
   const s = await mustSheet(ctx, id, dbx);
-  if (!hasPermission(ctx, "team.view")) return { ...s, holders: null };
+  if (!hasPermission(ctx, "team.view")) return { ...s, holders: null, mailReady: true };
   // Toutes les fiches comptent : un intitulé rattaché à une autre fiche ne doit pas apparaître ici.
   const all = await loadSheets(ctx, s.establishmentId, dbx);
   const { by } = await holders(ctx, all, s.establishmentId, today, dbx);
-  return { ...s, holders: by.get(s.id) ?? [] };
+  return { ...s, holders: by.get(s.id) ?? [], mailReady: await signatureMailReady(ctx, dbx) };
 }
 
 /** Une écriture de fiche à la fois par établissement : sans lui, deux enregistrements simultanés créent la fiche en double. */

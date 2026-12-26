@@ -252,6 +252,22 @@ const nth = (d: string) => (d.slice(8) === "01" ? "1er" : String(Number(d.slice(
 export const dayLabel = (d: string) => `${WEEKDAYS[isoWeekday(d) - 1]!.toLowerCase()} ${nth(d)}`;
 /** Semaine sans toutes ses ventes : encore « en cours », ou finie avec des ventes pas encore reçues (C05-117). */
 export const openWeekLabel = (to: string, today: string) => (to >= today ? "En cours" : "Ventes à compléter");
+/**
+ * Où en est une semaine : « à venir » seulement si elle n'a pas commencé. Une semaine passée sans aucune vente reçue est
+ * « sans ventes », pas « à venir » (C05-131).
+ */
+export const weekState = (
+  w: { from: string; to: string },
+  through: string | null,
+  today: string,
+): "a_venir" | "en_cours" | "sans_ventes" | "finie" => {
+  if (through !== null && through >= w.to) return "finie";
+  if (w.from > today) return "a_venir";
+  return w.to < today && (through === null || through < w.from) ? "sans_ventes" : "en_cours";
+};
+/** Créneaux vides, à l'écran et sur le PDF : vrai aussi quand aucune vente n'est encore importée (C05-131). */
+export const NO_SLOTS =
+  "Donnée manquante : aucune vente avec l'heure du ticket dans les 8 semaines d'avant. Le détail par créneau apparaît dès que la caisse la donne.";
 export const WEEKDAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 export const WEEKDAYS_SHORT = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 /** « 1er au 6 », « 30 ». */
