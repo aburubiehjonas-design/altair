@@ -4,9 +4,10 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
+import { addContract } from "@/lib/services/team/team-contrats";
 import { updateEmployer } from "@/lib/services/team/hr-documents";
 import { DpaeError, dpaeOverview, runDpaeReceipts, sendDpae } from "@/lib/services/team/dpae";
-import { listEmployeeFiles } from "@/lib/services/team/employee-space";
+import { listEmployeeFiles } from "@/lib/services/team/employee-fichiers";
 import { acceptDpaeMandate, getDpaeMandate, revokeDpaeMandate, testDpaeLink } from "@/lib/services/team/dpae-login";
 import { DPAE_API } from "@/lib/integrations/dpae";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -178,6 +179,48 @@ describe("« Envoyer la DPAE » par l'API URSSAF (simulée)", () => {
     expect(c!.dpaeStatus).toBeNull();
     expect((await listEmployeeFiles(A.ctx, emp)).filter((f) => f.category === "dpae")).toHaveLength(0);
     // RHP-21 (v0.597) : l'essai est le défaut ; l'envoi réel demande DPAE_URSSAF_TEST=non (posé par deploy.sh).
+    process.env.DPAE_URSSAF_TEST = "non";
+    ccoReady = false;
+    sent.length = 0;
+  });
+
+  it("CDD prolongé par un avenant avant la DPAE : le terme déclaré est celui du contrat entier (C02-196)", async () => {
+    process.env.DPAE_URSSAF_TEST = "oui";
+    ccoReady = true;
+    const cdd = {
+      kind: "cdd" as const,
+      cddReason: "accroissement" as const,
+      position: "Serveuse",
+      weeklyHours: "35",
+      hourlyRateGross: "12,5",
+    };
+    const zoe = (
+      await createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        gender: "F",
+        firstName: "Zoé",
+        birthName: "Fictive",
+        birthDate: "1996-04-02",
+        birthPlace: "Lyon",
+        birthDepartment: "69",
+        contract: { ...cdd, startDate: inDays(2), endDate: inDays(40) },
+      })
+    ).id;
+    const C = schema.employeeContracts;
+    const [first] = await db.select().from(C).where(eq(C.employeeId, zoe));
+    await addContract(A.ctx, zoe, { ...cdd, startDate: inDays(20), endDate: inDays(90), amendsId: first!.id });
+    // L'avenant a bien clos la première version la veille de son effet.
+    const [closed] = await db.select().from(C).where(eq(C.id, first!.id));
+    expect(closed).toMatchObject({ endDate: inDays(19), endReason: "avenant" });
+    sent.length = 0;
+    await sendDpae(A.ctx, first!.id, { hireTime: "09:30" }, db, fakeUrssaf);
+    expect(sent.find((s) => s.url === DEPOT)!.body).toContain(
+      `<FR_Contract.EndContract.Date>${inDays(90)}</FR_Contract.EndContract.Date>`,
+    );
+    // La fiche garde ses propres dates : seule la déclaration lit le contrat entier.
+    const [after] = await db.select().from(C).where(eq(C.id, first!.id));
+    expect(after).toMatchObject({ endDate: inDays(19), hireTime: "09:30" });
     process.env.DPAE_URSSAF_TEST = "non";
     ccoReady = false;
     sent.length = 0;

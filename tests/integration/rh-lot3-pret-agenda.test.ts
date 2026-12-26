@@ -7,12 +7,8 @@ import { testPng } from "../fixtures/png";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift, deleteShift, setWeekPublished } from "@/lib/services/team/planning";
-import {
-  grantEmployeeAccess,
-  myCalendarShifts,
-  myPlanningWeek,
-  publishedWeek,
-} from "@/lib/services/team/employee-space";
+import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
+import { myCalendarShifts, myPlanningWeek, publishedWeek } from "@/lib/services/team/employee-mon-planning";
 import { myMonthHours } from "@/lib/services/team/my-counters";
 import { kioskBoard } from "@/lib/services/team/emargement";
 import { runPlanningNotices } from "@/lib/services/team/planning-notices";

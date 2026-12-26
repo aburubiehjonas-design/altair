@@ -8,7 +8,8 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { loadAccessContext } from "@/lib/services/core/access";
 import { monthCloseView } from "@/lib/services/finance/month-close";
 import { transferEmployee } from "@/lib/services/team/employee-transfer";
-import { acceptInvite, grantEmployeeAccess } from "@/lib/services/team/employee-space";
+import { acceptInvite } from "@/lib/services/team/employee-invitations";
+import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
 import { createEmployee } from "@/lib/services/team/team";
 import { addPass, myTransport, transportBoard } from "@/lib/services/team/transport";
 import { monthLast } from "@/lib/team/transport";

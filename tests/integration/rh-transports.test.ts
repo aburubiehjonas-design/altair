@@ -2,8 +2,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, isNull } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
+import { addContract } from "@/lib/services/team/team-contrats";
 import { addTransport } from "@/lib/services/team/employee-file";
-import { acceptInvite, grantEmployeeAccess } from "@/lib/services/team/employee-space";
+import { acceptInvite } from "@/lib/services/team/employee-invitations";
+import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
 import { loadAccessContext } from "@/lib/services/core/access";
 import {
   TransportError,
@@ -401,6 +403,43 @@ describe("Navigo et transports", () => {
       askedMonth: "2027-02",
       openRequest: null,
     });
+  });
+
+  it("avenant à temps très partiel en cours de mois : le salarié lit le même montant que la direction (C02-197)", async () => {
+    const base = { ...contract, position: "Serveuse" };
+    const ivy = (
+      await createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        firstName: "Ivy",
+        birthName: "Fictif",
+        email: "ivy@exemple.test",
+        contract: base,
+      })
+    ).id;
+    const g = await grantEmployeeAccess(A.ctx, ivy);
+    const s = await acceptInvite(g.token!, "MotDePasse-Ivy-1", { ip: "203.0.113.9", userAgent: "vitest" });
+    const ctx = (await loadAccessContext(s.userId, A.org.id))!;
+    const C = schema.employeeContracts;
+    const [first] = await db.select().from(C).where(eq(C.employeeId, ivy));
+    await addContract(A.ctx, ivy, {
+      ...base,
+      startDate: "2026-06-16",
+      weeklyHours: "7",
+      partTimeSchedule: "Samedi 10 h à 17 h",
+      amendsId: first!.id,
+      retroReason: "Avenant saisi après coup (test)",
+    });
+    await addPass(
+      A.ctx,
+      ivy,
+      { kind: "navigo_annuel", amount: "1000", coverStart: "2026-01-01", coverEnd: "2026-12-31", verified: true },
+      pdf("ivy-annuel"),
+    );
+    for (const day of ["2026-05-10", "2026-06-10", "2026-06-20", "2026-07-10"]) {
+      const row = (await transportBoard(A.ctx, est, day.slice(0, 7), day)).rows.find((r) => r.employeeId === ivy)!;
+      expect([day, (await myTransport(ctx, day)).perMonth]).toEqual([day, row.payroll]);
+    }
   });
 
   it("Navigo vérifié et montant fixe de transports publics : signalé en fin de mois (C02-187)", async () => {

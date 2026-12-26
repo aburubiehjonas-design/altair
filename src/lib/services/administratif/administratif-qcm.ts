@@ -2,7 +2,7 @@
  * QCM des étapes de vente (v0.804), côté salarié (Mon espace) et résultats de la direction. Un QCM s'ouvre seulement pendant le
  * service, après signature de la note d'information. La bonne réponse ne quitte le serveur qu'une fois le QCM rendu.
  */
-import { and, asc, desc, eq, gte, inArray, lt } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -17,7 +17,7 @@ import {
 import { writeAudit } from "@/lib/services/core/audit";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { myEmployee } from "@/lib/services/team/employee-space";
+import { myEmployee } from "@/lib/services/team/my-employee";
 import { drawFor, loadGuide, quizAudience, quizNotes } from "@/lib/services/administratif/administratif-ventes";
 import { parisDate, parisHHMM, serviceDay, stateAfter, type ClockKind } from "@/lib/team/clock";
 import { publishedForTeam } from "@/lib/team/planning";
@@ -238,6 +238,42 @@ export async function submitMyQuiz(
   return { mark: markOf(correct, n) };
 }
 
+/** Pourquoi le QCM ne s'est pas ouvert : note d'information pas signée, ou aucun pointage depuis ce QCM. */
+export type Unoffered = "note" | "repos";
+/**
+ * Salariés à qui le QCM n'a jamais été proposé. « Pas répondu » les mettait en faute devant la direction (C05-109). Le repos ne
+ * se déduit que d'un restaurant qui pointe : sinon, rien n'est supposé.
+ */
+async function notOffered(
+  ctx: AccessContext,
+  establishmentId: string,
+  day: string,
+  people: readonly { id: string }[],
+  now: Date,
+  dbx: DB,
+): Promise<Map<string, Unoffered>> {
+  const ids = people.map((p) => p.id);
+  if (!ids.length) return new Map();
+  const notes = await quizNotes(ctx.organizationId, ids, dbx);
+  const came = await dbx
+    .selectDistinct({ id: C.employeeId, since: sql<boolean>`${C.day} >= ${day}` })
+    .from(C)
+    .where(
+      and(
+        eq(C.organizationId, ctx.organizationId),
+        eq(C.establishmentId, establishmentId),
+        eq(C.status, "ok"),
+        gte(C.day, [day, parisDate(new Date(now.getTime() - 14 * 86_400_000))].sort()[0]!),
+      ),
+    );
+  const here = new Set(came.filter((x) => x.since).map((x) => x.id));
+  const out = new Map<string, Unoffered>();
+  for (const id of ids)
+    if (notes.get(id) !== "signee") out.set(id, "note");
+    else if (came.length && !here.has(id)) out.set(id, "repos");
+  return out;
+}
+
 /* ── Résultats (direction) ─────────────────────────────────────────────── */
 /** Résultats d'un jour de QCM (le dernier par défaut), comparés au précédent, et moyennes des sept derniers. */
 export async function quizResults(
@@ -290,6 +326,7 @@ export async function quizResults(
   const g = await loadGuide(ctx.organizationId, est.id, dbx);
   const audience = await quizAudience(ctx, est.id, g, parisDate(now), dbx);
   const position = new Map(audience.map((p) => [p.id, p.position]));
+  const absent = at === 0 ? await notOffered(ctx, est.id, quiz.day, audience, now, dbx) : new Map<string, Unoffered>();
   const title = (id: string) => quiz.stepTitles[id] ?? "Étape retirée";
   const previous = (id: string) => {
     const b = before.find((x) => x.who === id);
@@ -302,6 +339,7 @@ export async function quizResults(
       position: position.get(a.who) ?? null,
       mark: mark(a) as number | null,
       before: previous(a.who),
+      waiting: null as Unoffered | null,
       review: errorsByStep(quiz.questions, [a])
         .slice(0, 2)
         .map((x) => title(x.stepId)),
@@ -316,6 +354,7 @@ export async function quizResults(
             position: p.position,
             mark: null as number | null,
             before: previous(p.id),
+            waiting: absent.get(p.id) ?? null,
             review: [] as string[],
           }))
       : []),
@@ -330,7 +369,8 @@ export async function quizResults(
       average: averageMark(here.map(mark)),
       averageBefore: averageMark(before.map(mark)),
       answers: here.length,
-      expected: rows.length,
+      // Seulement ceux qui ont pu l'ouvrir : note signée et venus travailler (C05-109).
+      expected: rows.filter((x) => !x.waiting).length,
       toReview: worst ? { step: title(worst.stepId), people: worst.people } : null,
       rows,
       series: shown

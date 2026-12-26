@@ -39,7 +39,7 @@ import { allergenLabel } from "@/lib/recipes/allergens";
 import { Money, formatEUR } from "@/lib/finance";
 import { soldMenuUnchecked } from "@/lib/services/purchasing/recipes";
 import { renderPosters, type PosterInput } from "@/lib/compliance/posting-pdf";
-import { myEmployee } from "@/lib/services/team/employee-space";
+import { myEmployee } from "@/lib/services/team/my-employee";
 import { ComplianceError } from "@/lib/services/compliance/compliance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";

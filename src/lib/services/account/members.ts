@@ -42,7 +42,7 @@ import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { hashToken, insertUser } from "@/lib/services/core/auth";
 import { teamMailConfig, enqueueMail } from "@/lib/services/core/mail";
-import { INVITE_DAYS } from "@/lib/services/team/employee-space";
+import { INVITE_DAYS } from "@/lib/services/team/employee-commun";
 import {
   RESET_ADMIN_HOURS,
   assertAttachable,

@@ -4,12 +4,8 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { validateShift } from "@/lib/services/team/planning-validation";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift, setAbsence, setWeekPublished, updateShift } from "@/lib/services/team/planning";
-import {
-  grantEmployeeAccess,
-  myCalendarShifts,
-  myPlanningWeek,
-  publishedWeek,
-} from "@/lib/services/team/employee-space";
+import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
+import { myCalendarShifts, myPlanningWeek, publishedWeek } from "@/lib/services/team/employee-mon-planning";
 import { runPlanningNotices, sendWeekNotice } from "@/lib/services/team/planning-notices";
 import { myCounters, myMonthHours, myWeekMinutes } from "@/lib/services/team/my-counters";
 import { setHourBank } from "@/lib/services/team/hour-bank";

@@ -2,6 +2,7 @@
  * Ce que IA.LTAIR explique et calcule sans lire aucune donnée (v0.907) : définitions de la restauration, règles HCR déjà
  * sourcées dans l'aide (`RULE_HELP`), conversions HT/TTC, pourcentages et prix de vente. Aucun flottant : `Money`/`D`.
  */
+import { enChiffres } from "./nombres";
 import { normaliser } from "./texte";
 import { D, Money, formatEUR, toDecimal } from "@/lib/finance";
 import { BENCHMARKS } from "@/lib/finance/explain";
@@ -393,7 +394,24 @@ const tauxDeMarge = (q: string): boolean =>
   (/(?<= |^)marges?(?= |$)/.test(q) && !/(?<= |^)(?:cout matiere|matiere|food cost|ratio)(?= |$)/.test(q));
 
 /** « Coûte 9 €, je le vends combien ? », puis « et avec 75 % de marge ? », « et s'il coûte 10 € ? » : le même calcul, refait. */
-export function memeCalcul(avant: string, suite: string): string | null {
+export function memeCalcul(ecrit: string, dite: string): string | null {
+  const suite = enChiffres(dite);
+  // Une marge déjà calculée a son prix et son coût : ils sont repris tels qu'ils ont été lus, dans n'importe quel ordre.
+  const marge = calculer(ecrit)?.marge;
+  const avant = marge
+    ? `${marge.alcool ? "vin" : "plat"} vendu ${marge.prix} €${marge.taxe ? ` ${marge.taxe}` : ""} cout ${marge.cout} €`
+    : ecrit;
+  // « Combien de portions de 180 g dans 5 kilos ? », puis « et avec 200 g ? », « et dans 8 kilos ? ».
+  if (/(?<= |^)(?:portions?|parts?|assiettes?|paves?|steaks?)(?= |$)/.test(ecrit)) {
+    const autre =
+      /^(?:et |mais )*(?:avec |a |de |en |pour |dans |sur |si je fais )*(\d+(?:,\d+)?) ?(kg|kilos?|g|grammes?)$/.exec(
+        suite,
+      );
+    const unite = autre && (/^k/.test(autre[2]!) ? "(?:kg|kilos?)" : "(?:g|grammes?)");
+    const place = new RegExp(`(?<= |^)\\d+(?:,\\d+)? ?${unite}(?= |$)`, "g");
+    const lu = enChiffres(ecrit);
+    return autre && lu.match(place)?.length === 1 ? lu.replace(place, `${autre[1]} ${autre[2]}`) : null;
+  }
   // « 250 € HT en TTC à 20 % », puis « et à 10 % ? ».
   if (new RegExp(` a ${NOMBRE} ?%`).test(avant) && / (?:ht|ttc)(?: |$)/.test(avant)) {
     const autre = new RegExp(`^(?:et |mais )*(?:a |avec )?(?:une tva (?:de |a ))?${NOMBRE} ?%$`).exec(suite);
@@ -410,20 +428,27 @@ export function memeCalcul(avant: string, suite: string): string | null {
     return cout ? `prix de vente pour un cout de ${cout[1] ?? cout[2]} € avec ${taux[2]} % de ${nature}` : null;
   }
   // « Je vends mon burger 14 €, il me coûte 4 », puis « et si je le mets à 15 ? » : le même plat, avec cet autre prix.
-  // « Et à 17 ? » : après un prix de vente, c'est ce prix qui change, et non le coût.
+  // « Et à 17 ? » : après un prix de vente, c'est ce prix qui change ; le coût ne bouge que s'il est nommé.
   const vendu = /(?<= |^)(?:vendu\w*|prix de vente(?! pour un cout)|vends?)(?= |$)/.test(avant);
   const prix = new RegExp(
-    `^(?:et |mais )*(?:si )?${vendu ? "(?:" : ""}(?:je |on )(?:le |la |les )?(?:vends?|vend|vendais|mets?|passe|affiche)(?: a)?${vendu ? "|a)" : ""} ${NOMBRE}(?: ?(?:€|euros?))?$`,
+    `^(?:et |mais )*(?:si )?(?:(?:je |on )(?:le |la |les )?(?:re)?(?:vends?|vend|vendais|mets?|passe|affiche|facture)(?: a)?${vendu ? "|(?:re)?vendue?(?: a)?|a|pour|au prix de|un prix de" : ""}) ${NOMBRE}(?: ?(?:€|euros?))?(?: (ht|ttc))?$`,
   ).exec(suite);
   if (prix) {
     const vente = new RegExp(
-      `((?:vendu\\w*|prix de vente|vends?|vend)(?: (?!cout|achet|pay|marge)[a-z]+){0,4}? )${NOMBRE}`,
+      `((?:vendu\\w*|prix de vente|vends?|vend)(?: (?!cout|achet|pay|marge)[a-z]+){0,4}? )${NOMBRE}(?: ?(?:€|euros?))?(?: (ht|ttc))?`,
     );
-    return vente.test(avant) ? avant.replace(vente, `$1${prix[1]}`) : null;
+    return vente.test(avant)
+      ? avant.replace(vente, (_, debut: string, _n: string, taxe?: string) => {
+          const t = prix[2] ?? taxe;
+          return `${debut}${prix[1]} €${t ? ` ${t}` : ""}`;
+        })
+      : null;
   }
-  const cout = new RegExp(
-    `^(?:et |mais )*(?:si |s )?(?:il |elle |ca )?(?:me )?(?:coute |a |pour |avec )${NOMBRE} ?(?:€|euros?)$`,
-  ).exec(suite);
+  const cout =
+    new RegExp(
+      `^(?:et |mais )*(?:si |s )?(?:je |on )?(?:il |elle |ca |l |le |la )?(?:me |nous )?(?:coute|coutait|revient a|revenait a|achete(?: a)?|paie|paye|(?:avec |a )?(?:un )?cout(?: de| a)?) ${NOMBRE}(?: ?(?:€|euros?))?$`,
+    ).exec(suite) ??
+    (vendu ? null : new RegExp(`^(?:et |mais )*(?:a |pour |avec )${NOMBRE} ?(?:€|euros?)$`).exec(suite));
   return cout
     ? avant.replace(new RegExp(`((?:cout(?: matiere)?|coute)(?: de| est| a)? )${NOMBRE}`), `$1${cout[1]}`)
     : null;
@@ -439,6 +464,8 @@ export interface Calcul {
   titre: string;
   texte: string;
   detail: string[];
+  /** Le prix et le coût lus dans la question, pour refaire le calcul avec un autre. */
+  marge?: { prix: string; cout: string; taxe?: string; alcool: boolean };
 }
 
 /** Vendu à 20 % de TVA, et non à 10 % comme un plat. */
@@ -460,6 +487,11 @@ export function calculer(texte: string): Calcul | null {
     // « Mon menu à 22 € est-il rentable s'il coûte 7 € ? »
     .replace(
       /^(?:est ce que |est ce qu )?((?:un |une |mon |ma |le |la )(?:[a-z]+ ){1,3})a (\d+(?:,\d+)?) €(?: (ht|ttc))? (?:est(?: il| elle)? |c est )?(?:assez )?(?:rentable|interessant|bien) (?:si |s )(?:il |elle |ca )?(?:me |nous )?(?:coute|revient a) /,
+      (_, x: string, prix: string, t?: string) => `${x}a ${prix} €${t ? ` ${t}` : ""} coute `,
+    )
+    // « Combien je gagne sur un café à 2,50 qui coûte 0,35 », « quelle marge sur un burger à 15 avec un coût de 4,20 ».
+    .replace(
+      /^(?:combien|quelle?|je|on|c est|ca)(?: [a-z]+){0,5} (?:sur|avec|pour) ((?:un |une |mon |ma |le |la )(?:[a-z]+ ){1,3})a (\d+(?:,\d+)?)(?: €)?(?: (ht|ttc))? (?:(?:si|s|et|qui|avec) )?(?:(?:il|elle|ca) )?(?:me |nous )?(?:revient a |coute |(?:un )?cout (?:matiere )?(?:de )?)(?=\d)/,
       (_, x: string, prix: string, t?: string) => `${x}a ${prix} €${t ? ` ${t}` : ""} coute `,
     )
     .replace(/(?<= |^)(?:me |nous )?revien(?:t|nent) a (?=\d)/, "coute ")
@@ -541,6 +573,7 @@ export function calculer(texte: string): Calcul | null {
       const marge = ht.sub(cout);
       return {
         titre: "Marge d'un plat",
+        marge: { prix: vendu[1]!, cout: m[1]!, alcool: tva === "20", ...(vendu[2] ? { taxe: vendu[2] } : {}) },
         texte: `Marge : ${formatEUR(marge)} HT par portion, soit ${pc(marge.amount.div(ht.amount).times(100))} du prix.`,
         detail: [
           ttc

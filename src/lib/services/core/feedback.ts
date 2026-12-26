@@ -29,7 +29,7 @@ import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { CURRENT_RELEASE } from "@/lib/releases";
 import { DAILY_LIMIT, KIND_CODES, cleanText, isSilentClose, kindDef, safePagePath } from "@/lib/feedback/rules";
 import { moduleForPath } from "@/lib/feedback/module";
-import { sniffMime } from "@/lib/services/team/employee-space";
+import { sniffMime } from "@/lib/services/team/employee-commun";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { dispatchNotification } from "@/lib/services/core/notification-center";

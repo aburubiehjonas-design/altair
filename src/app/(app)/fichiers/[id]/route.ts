@@ -1,6 +1,7 @@
 import { nomSur } from "@/lib/files/nom-fichier";
 import { routeSession } from "@/lib/auth/session";
-import { SpaceError, readEmployeeFile } from "@/lib/services/team/employee-space";
+import { SpaceError } from "@/lib/services/team/employee-commun";
+import { readEmployeeFile } from "@/lib/services/team/employee-fichiers";
 import { requestIp } from "@/lib/web/request-ip";
 
 /**

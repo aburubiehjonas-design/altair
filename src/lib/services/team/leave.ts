@@ -33,7 +33,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { absenceWhileEmployed } from "@/lib/services/team/expected-shifts";
 import { employeeTransfers, homeOn } from "@/lib/services/team/employee-homes";
 import { restRules } from "@/lib/services/team/rest-settings";
-import { myEmployee } from "@/lib/services/team/employee-space";
+import { myEmployee } from "@/lib/services/team/my-employee";
 import { departmentOf } from "@/lib/forecast/calendar";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";

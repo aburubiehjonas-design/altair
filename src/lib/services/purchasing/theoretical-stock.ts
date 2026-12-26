@@ -4,8 +4,9 @@
  * sur le théorique que si l'établissement l'a choisi (K-118, réglage « Base du stock », défaut : compté).
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  */
+import { anyUuid } from "@/lib/db/uuid-list";
 import { pluriel } from "@/lib/format/pluriel";
-import { and, eq, gte, inArray, isNull, lte, max, min, sql } from "drizzle-orm";
+import { and, eq, gte, isNull, lte, max, min, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
@@ -278,7 +279,7 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
         })
         .from(schema.purchaseItems)
         .where(
-          and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, [...ids])),
+          and(eq(schema.purchaseItems.organizationId, ctx.organizationId), anyUuid(schema.purchaseItems.id, [...ids])),
         )
     : [];
   const missingCost = items.filter((i) => !bLines.get(i.id)?.line.unitCost).map((i) => i.id);

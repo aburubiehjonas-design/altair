@@ -3,7 +3,7 @@ import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { seal } from "@/lib/auth/secret-box";
 import { login } from "@/lib/services/core/auth";
-import { acceptInvite, inviteInfo } from "@/lib/services/team/employee-space";
+import { acceptInvite, inviteInfo } from "@/lib/services/team/employee-invitations";
 import { inviteMember, listMembers, memberResetLink } from "@/lib/services/account/members";
 import {
   PLATFORM_RESET_MAX_PER_ORG_HOUR,

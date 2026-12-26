@@ -82,9 +82,27 @@ const NOTIONS: readonly Notion[] = [
   { mots: mot("vins?"), repris: /(?<= |^)vins?(?= |$)|boisson/ },
   { mots: mot("bieres?"), repris: /biere|boisson/ },
   { mots: mot("cocktails?"), repris: /cocktail|boisson/ },
-  { mots: mot("cafes?"), repris: /cafe/ },
+  { mots: /(?<= |^)(?<!machines? a )cafes?(?= |$)/, repris: /cafe/ },
   { mots: mot("pizzas?"), repris: /pizza/ },
   { mots: mot("burgers?"), repris: /burger/ },
+  // « Combien coûte la viande par semaine ? » : ni toutes les ventes, ni tous les achats (tour 50).
+  ...(
+    [
+      ["viandes?", /viande|boucher/],
+      ["poissons?", /poisson/],
+      ["legumes?", /legume/],
+      ["fruits?", /fruit/],
+      ["volailles?|poulets?", /volaille|poulet/],
+      ["fromages?", /fromage|cremerie/],
+      ["pains?", /(?<= |^)pain|boulang/],
+      ["surgeles?", /surgele/],
+      // « La boucherie a augmenté ses prix ? » : un fournisseur nommé par son métier.
+      ["bouche(?:rs?|ries?)", /boucher|viande/],
+      ["poissonn(?:iers?|eries?)", /poisson/],
+      ["primeurs?|maraichers?", /primeur|maraicher|legume/],
+      ["boulang(?:ers?|eries?)", /boulang|pain/],
+    ] as const
+  ).map(([mots, repris]) => ({ mots: mot(mots), repris })),
 ];
 
 const ecrit = (b: Bloc, tableau: boolean) =>

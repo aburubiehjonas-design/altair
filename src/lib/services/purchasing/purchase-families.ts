@@ -20,7 +20,7 @@ import {
   cleanFamilyName,
   type FamilySettings,
 } from "@/lib/purchasing/family-settings";
-import { sniffMime } from "@/lib/services/team/employee-space";
+import { sniffMime } from "@/lib/services/team/employee-commun";
 import { writeAudit } from "@/lib/services/core/audit";
 import { DomainError } from "@/lib/errors";
 

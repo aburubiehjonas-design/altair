@@ -6,7 +6,7 @@ import { createEmployee } from "@/lib/services/team/team";
 import { createShift, saveDayNote, setWeekPublished } from "@/lib/services/team/planning";
 import { getWeek } from "@/lib/services/team/planning-semaine";
 import { publishedPlanningPdf } from "@/lib/services/team/planning-impression";
-import { publishedWeek } from "@/lib/services/team/employee-space";
+import { publishedWeek } from "@/lib/services/team/employee-mon-planning";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;

@@ -36,6 +36,16 @@ export function ProductThumb({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- une vérification par adresse d'image
   }, [src]);
+  // Le réseau revient : on redemande la photo, sans attendre que la page soit rouverte.
+  useEffect(() => {
+    if (failed === null) return;
+    const again = () => {
+      setFailed(null);
+      setNone(null);
+    };
+    window.addEventListener("online", again);
+    return () => window.removeEventListener("online", again);
+  }, [failed]);
   const photo =
     src.startsWith("/produits/photo/") ||
     src.startsWith("/produits/phototheque/") ||

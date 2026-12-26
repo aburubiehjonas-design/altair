@@ -15,6 +15,7 @@
  * - avoirs en attente : demandes à envoyer ou envoyées depuis plus de `PENDING_CREDIT_DAYS` jours (toutes dates) ;
  * - argent récupéré : avoirs obtenus (demandes acceptées) soldés dans la période.
  */
+import { anyUuid } from "@/lib/db/uuid-list";
 import { and, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { groupBy } from "@/lib/cache/memo";
@@ -179,7 +180,7 @@ export async function orderControlBoard(
     ? await dbx
         .select({ orderId: C.purchaseOrderId, status: C.status, totalHt: C.totalHt, creditedHt: C.creditedHt })
         .from(C)
-        .where(and(eq(C.organizationId, ctx.organizationId), inArray(C.purchaseOrderId, ids)))
+        .where(and(eq(C.organizationId, ctx.organizationId), anyUuid(C.purchaseOrderId, ids)))
     : [];
 
   // Audit Finance F-22 + test de charge 20 restaurants (v0.468) : factures, lignes attendues et bons de livraison lus une fois pour tout le tableau.

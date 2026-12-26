@@ -4,7 +4,7 @@ import { and, desc, eq, isNull } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import { decideAbsenceRequest } from "@/lib/services/team/employee-space";
+import { decideAbsenceRequest } from "@/lib/services/team/employee-demandes";
 import { decideAdvance } from "@/lib/services/team/payroll-deductions";
 import { runRequestReminders } from "@/lib/services/team/request-reminders";
 import { addDays } from "@/lib/team/planning";

@@ -24,7 +24,7 @@ import { PullToRefresh } from "@/components/shell/pull-to-refresh";
 import { cookies, headers } from "next/headers";
 import { MyHelpLink } from "@/components/help/my-help-link";
 import { storeAppFromUserAgent, storeAppsForAccess } from "@/lib/pwa/store-apps";
-import { myEmployee } from "@/lib/services/team/employee-space";
+import { myEmployee } from "@/lib/services/team/my-employee";
 import { accessAdmins } from "@/lib/services/account/members";
 import { AppNotIncluded } from "@/components/shell/app-not-included";
 import { logged } from "@/lib/fallback";

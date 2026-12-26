@@ -59,7 +59,7 @@ export default async function AllergenMatrixPage({
             {est && (
               <EstablishmentPicker action="/menus/allergenes" establishments={scope.establishments} selected={est.id} />
             )}
-            <PrintButton label="Imprimer la matrice" />
+            <PrintButton label="Imprimer la matrice" pdf={est && `/menus/allergenes/pdf?e=${est.id}`} />
           </div>
         }
       />
