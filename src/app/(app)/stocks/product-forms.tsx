@@ -1,4 +1,5 @@
 "use client";
+import { ChevronDown } from "lucide-react";
 import { PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { ChampsLus, ValeurLue } from "@/components/ui/champs-lus";
@@ -283,14 +284,15 @@ export function ProductForm({
         </div>
       </div>
       <details
-        className="rounded-xl border border-border bg-surface-2/60 px-4 py-3"
+        className="group rounded-xl border border-border bg-surface-2/60 px-4 py-1"
         open={!!(initial.allergens?.length || initial.allergenTraces?.length)}
       >
-        <summary className="text-sm font-medium">
+        <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm font-medium">
           <span>
             Allergènes{" "}
             <span className="font-normal text-muted">(repris automatiquement dans les fiches techniques)</span>
           </span>
+          <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
         </summary>
         <AllergenPicker contains={initial.allergens ?? []} traces={initial.allergenTraces ?? []} />
         <input type="hidden" name="allergensVerifiedShown" value="1" />
@@ -481,18 +483,22 @@ export function LossForm({
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
-        <div>
-          <Label htmlFor="l-est" required>
-            Établissement
-          </Label>
-          <Select id="l-est" name="establishmentId" defaultValue={defaults.establishmentId}>
-            {establishments.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.name}
-              </option>
-            ))}
-          </Select>
-        </div>
+        {establishments.length > 1 ? (
+          <div>
+            <Label htmlFor="l-est" required>
+              Établissement
+            </Label>
+            <Select id="l-est" name="establishmentId" defaultValue={defaults.establishmentId}>
+              {establishments.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+        ) : (
+          <input type="hidden" name="establishmentId" value={defaults.establishmentId} />
+        )}
         <div>
           <Label htmlFor="l-date" required>
             Date

@@ -23,6 +23,53 @@ export interface LatenessLine {
   noShows: string[];
 }
 
+/**
+ * Quelqu'un a pointé, ou un responsable a validé un shift, ce mois-ci. Sinon les retards sont inconnus : « Aucun retard ni
+ * shift manqué » serait une affirmation sans preuve (C11-092).
+ */
+export async function presenceKnownInMonth(
+  ctx: AccessContext,
+  establishmentId: string,
+  month: string,
+  dbx: DB = defaultDb,
+): Promise<boolean> {
+  assertPermission(ctx, "clock.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const first = `${month}-01`,
+    last = monthEndOf(month);
+  const C = schema.clockEvents,
+    S = schema.shifts;
+  const [punches, validated] = await Promise.all([
+    dbx
+      .select({ id: C.id })
+      .from(C)
+      .where(
+        and(
+          eq(C.organizationId, ctx.organizationId),
+          eq(C.establishmentId, establishmentId),
+          eq(C.status, "ok"),
+          gte(C.day, first),
+          lte(C.day, last),
+        ),
+      )
+      .limit(1),
+    dbx
+      .select({ id: S.id })
+      .from(S)
+      .where(
+        and(
+          eq(S.organizationId, ctx.organizationId),
+          eq(S.establishmentId, establishmentId),
+          isNotNull(S.validatedAt),
+          gte(S.date, first),
+          lte(S.date, last),
+        ),
+      )
+      .limit(1),
+  ]);
+  return punches.length + validated.length > 0;
+}
+
 export async function latenessOfMonth(
   ctx: AccessContext,
   establishmentId: string,

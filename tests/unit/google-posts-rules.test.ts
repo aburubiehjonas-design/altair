@@ -119,7 +119,7 @@ describe("Actualités Google : brouillons par modèle", () => {
       expect(postProblems({ topicType: a.topicType, summary: a.summary })).toEqual([]);
     }
     expect(templateDraft(facts[0]!, est).summary).toMatch(/aujourd'hui[\s\S]*Blanquette\n🍰 Tarte fine/);
-    expect(templateDraft(facts[2]!, est).summary).toMatch(/fermé le jeudi 24 décembre/);
+    expect(templateDraft(facts[2]!, est).summary).toMatch(/fermeture exceptionnelle le jeudi 24 décembre/);
     const long = templateDraft(
       { ...facts[3]!, items: Array.from({ length: 400 }, (_, i) => `Plat ${i}`) } as PostFacts,
       est,
@@ -208,7 +208,7 @@ describe("audit 360°, lot 8 : dates et textes justes", () => {
   it("textes de fermeture : période, service nommé, raison interne jamais publiée", () => {
     const f = { source: "horaires" as const, key: "a", day: "2027-02-10", closed: true, note: "dégât des eaux" };
     expect(templateDraft({ ...f, until: "2027-02-14" }, est).summary).toMatch(
-      /fermé du mercredi 10 février au dimanche 14 février/,
+      /fermeture exceptionnelle du mercredi 10 février au dimanche 14 février/,
     );
     const lunch = templateDraft({ ...f, closed: false, service: "Midi" }, est).summary;
     expect(lunch).toMatch(/service « Midi » sera exceptionnellement fermé le mercredi 10 février/);
