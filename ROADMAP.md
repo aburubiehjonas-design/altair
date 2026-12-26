@@ -1,6 +1,6 @@
 # Feuille de route
 
-**26/12/2026 (v0.6410.0)** : audit 360°, chantier 21 (Google), tour 46 : réponses plus sûres aux avis en cinq langues (C21-157).
+**26/12/2026 (v0.2476.0)** : audit 360°, chantier 21 (Google), tour 46 : réponses plus sûres aux avis en cinq langues (C21-157).
 **26/12/2026 (v0.2424.0)** : Mon compte, alertes en attente envoyées à la nouvelle adresse, copie de ses données complétée (audit 360°, chantier 18, tour 12).
 **26/12/2026 (v0.2431.0)** : Aide, audit 360°, tour 61 : tous les guides rejoués au téléphone et à l'ordinateur, quatre corrigés, un guide de plus (borne de pointage), trois réponses franches. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
 
