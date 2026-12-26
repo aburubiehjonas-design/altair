@@ -555,6 +555,25 @@ describe("plusieurs restaurants", () => {
     const july = (await invoices(m)).filter((x) => x.periodStart === "2027-07-01");
     expect(july.map((x) => [x.subscriptionId, x.htCents])).toEqual([[old!.id, 24900]]);
   });
+  it("un restaurant abonné sur deux pendant la période gratuite : ouvert jusqu'au bout, e-mails à la bonne date", async () => {
+    const m = await member("Avance", "2027-03-01");
+    await place(m, "Avance bis");
+    await sign(m, "2026-12-26");
+    await runBilling(at("2026-12-26"));
+    const end = parisMidnight("2027-03-01");
+    expect(await state(m, "2026-12-27")).toMatchObject({ kind: "impaye", why: "etablissement", until: end });
+    await runBilling(at("2027-01-10"));
+    const marks = async () => {
+      const B = schema.billingAccounts;
+      const [a] = await db.select({ r: B.reminders }).from(B).where(eq(B.organizationId, m.org.id));
+      return Object.keys(a!.r).filter((k) => k.startsWith("sans-abonnement"));
+    };
+    expect(await marks()).toEqual(["sans-abonnement:2026-12-26"]);
+    expect((await state(m, "2027-02-28"))?.kind).toBe("impaye");
+    await runBilling(at("2027-02-27"));
+    expect(await marks()).toContain("sans-abonnement-rappel:2026-12-26");
+    expect((await state(m, "2027-03-02"))?.kind).toBe("coupe");
+  });
   it("deux sociétés : un mandat et une facture au nom de chacune", async () => {
     const m = await member("Holding", "2027-05-01");
     await place(m, "Filiale");

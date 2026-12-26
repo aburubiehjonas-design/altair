@@ -40,7 +40,7 @@ import {
 } from "@/lib/billing/calendar";
 import { contractPdf } from "@/lib/billing/documents";
 import { centsLabel } from "@/lib/billing/pricing";
-import { GRACE_DAYS, MARK, dueFreeReminder, warnedOfEnd, type BillingState } from "@/lib/billing/state";
+import { MARK, dueFreeReminder, missingUntil, warnedOfEnd, type BillingState } from "@/lib/billing/state";
 import { pluriel } from "@/lib/format/pluriel";
 import {
   accountWithState,
@@ -138,7 +138,7 @@ export function dueNotices({ account: a, state, live, owed, received, iban }: Fa
       receivedMail({ ...b, number: i.number, ttcCents: i.ttcCents, open: state.kind !== "coupe" }),
     );
   if (live.length && a.missingSince && !owed.length) {
-    const until = new Date(a.missingSince.getTime() + GRACE_DAYS * DAY);
+    const until = missingUntil(a.missingSince, a.freeUntil);
     const cut = now >= until;
     const step = cut ? "-ferme" : until.getTime() - now.getTime() <= LAST_CALL_DAYS * DAY ? "-rappel" : "";
     add(`sans-abonnement${step}:${parisDay(a.missingSince)}`, (b) => missingPlaceMail({ ...b, until, cut }));

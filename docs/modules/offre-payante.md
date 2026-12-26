@@ -23,6 +23,7 @@ paiement : le membre signe dans ALTAIR, le fondateur prélève avec sa banque. D
 ## Règles
 - **Premier mois** : prélevé s'il est signé au plus tard le 10 du mois d'avant ; sinon par virement, au jour près. L'accès ouvre à
   la réception. Un restaurant ajouté à un compte à jour a sept jours pour ce virement.
+- **Restaurant sans abonnement** quand un autre du compte en a un : quatorze jours, et jamais avant la fin de la période gratuite.
 - **Refus** : virement. Au deuxième fichier refusé de suite, ou tout de suite si le compte est fermé ou contesté, la société paie
   par virement jusqu'à un nouvel IBAN.
 - **Remise** : 15 % sur chaque facture dès deux restaurants abonnés pour le mois facturé.
