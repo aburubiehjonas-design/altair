@@ -5,11 +5,8 @@ import { describe, expect, it } from "vitest";
  * Tour 71 : la tablette appairée a sa propre mise en page. Les veilleurs ajoutés aux comptes n'y étaient jamais arrivés :
  * la touche « retour » d'Android quittait la page avec la fiche ouverte, et la saisie avec.
  */
-const code = readFileSync("src/app/(app)/layout.tsx", "utf8");
-const debut = code.indexOf("if (s.tablet) {");
-const fin = code.indexOf("const limited = ");
-const tablette = code.slice(debut, fin);
-const compte = code.slice(fin);
+const tablette = readFileSync("src/app/(app)/cadre-tablette.tsx", "utf8");
+const compte = readFileSync("src/app/(app)/layout.tsx", "utf8");
 const veilleurs = (source: string) =>
   new Set(
     [...source.matchAll(/<Suspense fallback=\{null\}>([\s\S]*?)<\/Suspense>/g)].flatMap((m) =>
@@ -22,8 +19,8 @@ const COMPTE_SEULEMENT = ["SessionWatch", "RestaurantWatch"];
 
 describe("la tablette appairée a les mêmes veilleurs qu'un compte", () => {
   it("les deux mises en page sont bien trouvées", () => {
-    expect(debut).toBeGreaterThan(0);
-    expect(fin).toBeGreaterThan(debut);
+    expect(compte).toContain("if (s.tablet) return cadreTablette(");
+    expect(veilleurs(tablette)).toContain("BackCloses");
     expect(veilleurs(compte)).toContain("BackCloses");
   });
   it("aucun veilleur n'est réservé aux comptes sans raison", () => {

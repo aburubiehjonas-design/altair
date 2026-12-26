@@ -35,8 +35,7 @@ describe("appli HACCP, tour 7 : registres sur tablette et téléphone couché", 
 
 describe("appli HACCP, tour 9 : saisie gardée et listes repliées", () => {
   it("la tablette remet la saisie après un envoi refusé, comme le téléphone", () => {
-    const src = lire("src/app/(app)/layout.tsx");
-    const tablette = src.slice(src.indexOf("if (s.tablet) {"), src.indexOf("const limited ="));
+    const tablette = lire("src/app/(app)/cadre-tablette.tsx");
     expect(tablette).toMatch(/<KeepInput\s+owner=/);
   });
 

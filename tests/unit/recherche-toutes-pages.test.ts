@@ -285,8 +285,8 @@ describe("abonnement ALTAIR (C08-178)", () => {
       const block = /reglages: \{([^}]*)\}/.exec(readFileSync(`${APP}/${file}`, "utf8"))![1]!;
       return [...block.matchAll(/^\s*(\w+)[:,]/gm)].map((m) => m[1]).sort();
     };
-    expect(keys("menu-categories.ts")).toEqual(keys("layout.tsx"));
-    expect(keys("layout.tsx")).toContain("billing");
+    expect(keys("menu-categories.ts")).toEqual(keys("cadre-menu.ts"));
+    expect(keys("cadre-menu.ts")).toContain("billing");
   });
 });
 

@@ -39,7 +39,7 @@ describe("tablette HACCP, prénom expiré", () => {
     expect(rendu(false)).toBe("<div><p>relevés</p></div>");
   });
   it("la mise en page garde la page derrière « Qui êtes-vous ? »", () => {
-    expect(readFileSync("src/app/(app)/layout.tsx", "utf8")).toContain(
+    expect(readFileSync("src/app/(app)/cadre-tablette.tsx", "utf8")).toContain(
       "<BehindGate closed={needPerson}>{children}</BehindGate>",
     );
   });

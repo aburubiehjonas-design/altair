@@ -30,7 +30,7 @@ describe("le retour en arrière retrouve la page comme on l'a laissée", () => {
 /** Réseau lent : 354 envois touchés deux fois, trois endroits où le bouton ne montrait rien pendant l'attente. */
 describe("un formulaire branché directement sur une action montre qu'il attend", () => {
   it.each([
-    ["src/app/(app)/layout.tsx", "annonceErreursLueAction"],
+    ["src/app/(app)/cadre-bandeaux.tsx", "annonceErreursLueAction"],
     ["src/app/(app)/haccp/nettoyage/plan/page.tsx", "moveCleaningAction"],
     ["src/app/(app)/planning/bande-heures/page.tsx", "toggleHourBankAction"],
   ])("%s", (f, action) => {
