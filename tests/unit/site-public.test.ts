@@ -983,17 +983,12 @@ describe("inscription et mentions légales : l'étape suivante se voit", () => {
     const f = lirePage("src/app/inscription/signup-form.tsx");
     expect(f).toContain("Corriger mon adresse e-mail");
     expect(f).toContain('!["password", "confirm"].includes(nom)');
-<<<<<<< HEAD
-    for (const page of ["signup-form", "renvoyer/resend-form", "confirmer/confirm-box"])
-      expect(readFileSync(`src/app/inscription/${page}.tsx`, "utf8"), page).toContain("<AuthResult");
-    // « Si un compte existe… » ne dit pas que l'adresse est fausse : la faute de frappe se voit avant l'envoi (tour 53).
-    expect(readFileSync("src/app/mot-de-passe-oublie/forgot-form.tsx", "utf8")).toContain("<EmailInput");
-=======
     // La saisie se remet par identifiant : sans lui, les conditions acceptées étaient à recocher (C12-153).
     expect(f).toMatch(/type="checkbox"\s+id="acceptTerms"\s+name="acceptTerms"/);
-    for (const page of ["signup-form", "renvoyer/resend-form"])
+    for (const page of ["signup-form", "renvoyer/resend-form", "confirmer/confirm-box"])
       expect(lirePage(`src/app/inscription/${page}.tsx`), page).toContain("<AuthResult");
->>>>>>> t/2128
+    // « Si un compte existe… » ne dit pas que l'adresse est fausse : la faute de frappe se voit avant l'envoi (tour 53).
+    expect(readFileSync("src/app/mot-de-passe-oublie/forgot-form.tsx", "utf8")).toContain("<EmailInput");
   });
   it("mentions légales : téléphone et e-mail se touchent, les montants ne se coupent pas", () => {
     const page = readFileSync("src/app/mentions-legales/page.tsx", "utf8");
