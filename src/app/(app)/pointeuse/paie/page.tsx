@@ -57,6 +57,9 @@ export default async function PayrollPage({
   const label = `${MONTHS[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
   const cherche = nomCherche(sp.q);
   const rows = parNom(p?.rows ?? [], cherche);
+  // Colonnes vides pour toute l'équipe : dites en une phrase, le tableau respire (C02-204).
+  const withComp = !!p?.rows.some((r) => r.split.comp10 + r.split.comp25 > 0),
+    withMeals = !!p?.rows.some((r) => r.meals > 0);
   const planned = p?.rows.reduce((t, r) => t + r.days.planned, 0) ?? 0;
   const pending = p?.rows.reduce((t, r) => t + r.pendingClock, 0) ?? 0;
   const absentClocked = p?.rows.flatMap((r) => r.absentClocked).sort() ?? [];
@@ -92,7 +95,7 @@ export default async function PayrollPage({
               <label htmlFor="p-m" className="mb-1.5 block text-meta font-medium text-fg">
                 Mois
               </label>
-              <Input id="p-m" name="m" type="month" defaultValue={month} className="w-auto" />
+              <Input id="p-m" name="m" type="month" defaultValue={month} className="h-10 w-auto" />
             </div>
             <SubmitOnChange />
             <button
@@ -120,7 +123,7 @@ export default async function PayrollPage({
           </Alert>
           <p className="text-sm text-muted">
             {est.name} · paie {deMois(label)} : semaines du lundi {fr(p.from)} au dimanche {fr(p.to)} ({p.weeks}{" "}
-            semaines dont le lundi tombe dans le mois). Absences : mois civil.
+            semaines dont le lundi tombe dans le mois). Absences&nbsp;: mois civil.
           </p>
           {p.hourBank && (
             <Alert tone="info" title="Bande d'heures activée">
@@ -184,6 +187,15 @@ export default async function PayrollPage({
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs text-muted">
                   Heures en décimal (7,50 = 7 h 30). Source : shift validé, sinon pointage, sinon planning.
+                  {(!withComp || !withMeals) && (
+                    <span className="block" data-paie-colonnes-vides>
+                      {!withComp && !withMeals
+                        ? "Aucune heure complémentaire ni repas ce mois-ci."
+                        : withMeals
+                          ? "Aucune heure complémentaire ce mois-ci."
+                          : "Aucun repas ce mois-ci."}
+                    </span>
+                  )}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <a
@@ -227,8 +239,8 @@ export default async function PayrollPage({
                       <th>Salarié</th>
                       <th>Contrat</th>
                       <th className="!text-right">Travaillées</th>
-                      <th className="!text-right">Complém. +10 %</th>
-                      <th className="!text-right">Complém. +25 %</th>
+                      {withComp && <th className="!text-right">Complém. +10 %</th>}
+                      {withComp && <th className="!text-right">Complém. +25 %</th>}
                       <th
                         className="!text-right"
                         title="Heures majorées prévues au contrat (39 h : 36e à 39e heure), déjà dans le salaire mensuel"
@@ -238,7 +250,7 @@ export default async function PayrollPage({
                       <th className="!text-right">Sup. +10 %</th>
                       <th className="!text-right">Sup. +20 %</th>
                       <th className="!text-right">Sup. +50 %</th>
-                      <th className="!text-right">Repas</th>
+                      {withMeals && <th className="!text-right">Repas</th>}
                       <th>Absences</th>
                       <th>Sources</th>
                     </tr>
@@ -280,12 +292,16 @@ export default async function PayrollPage({
                             </span>
                           )}
                         </td>
-                        <td className="num text-right" data-vide={r.split.comp10 === 0 || undefined}>
-                          {hh(r.split.comp10)}
-                        </td>
-                        <td className="num text-right" data-vide={r.split.comp25 === 0 || undefined}>
-                          {hh(r.split.comp25)}
-                        </td>
+                        {withComp && (
+                          <td className="num text-right" data-vide={r.split.comp10 === 0 || undefined}>
+                            {hh(r.split.comp10)}
+                          </td>
+                        )}
+                        {withComp && (
+                          <td className="num text-right" data-vide={r.split.comp25 === 0 || undefined}>
+                            {hh(r.split.comp25)}
+                          </td>
+                        )}
                         <td
                           className="num text-right text-muted"
                           data-vide={r.contractOt.ot10 + r.contractOt.ot20 + r.contractOt.ot50 === 0 || undefined}
@@ -309,9 +325,11 @@ export default async function PayrollPage({
                             </span>
                           )}
                         </td>
-                        <td className="num text-right" data-vide={!r.meals || undefined}>
-                          {r.meals || "—"}
-                        </td>
+                        {withMeals && (
+                          <td className="num text-right" data-vide={!r.meals || undefined}>
+                            {r.meals || "—"}
+                          </td>
+                        )}
                         <td className="text-xs">
                           {Object.entries(r.absences)
                             .map(([k, n]) => `${absenceShort(k)} ${String(n).replace(".", ",")} j`)
