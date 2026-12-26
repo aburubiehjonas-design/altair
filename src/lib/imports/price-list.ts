@@ -4,7 +4,7 @@
  * un en-tête contenant une colonne de prix et une colonne désignation ou référence.
  * Les .xls (Excel 97-2003) ne sont pas lus : il faut les réenregistrer en .xlsx ou .csv.
  */
-import { balises, balisesSeules, contenuDe } from "@/lib/files/balises";
+import { balises, balisesSeules } from "@/lib/files/balises";
 import { euroCents } from "@/lib/format/nombre-saisi";
 import Papa from "papaparse";
 import { strFromU8 } from "fflate";
@@ -109,7 +109,34 @@ const unescapeXml = (s: string) =>
     const n = e[1]?.toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
     return n <= 0x10ffff ? String.fromCodePoint(n) : _;
   });
-const texts = (xml: string) => [...balises(xml, "t")].map((b) => unescapeXml(b.contenu ?? "")).join("");
+/** Longueur au plus d'une case (limite d'Excel). */
+const CELL_MAX_TEXT = 32_767;
+/** Compte chaque balise lue, vide ou non, et refuse le classeur au-delà du plafond (C13-176). */
+type Count = (tags: number) => void;
+/** Début d'un texte de case, seul à être lu : un signe s'écrit en dix au plus (« &#x10ffff; »). Remplacer ces codes compte aussi. */
+function cellText(raw: string, count: Count): string {
+  const start = raw.length > CELL_MAX_TEXT * 10 ? raw.slice(0, CELL_MAX_TEXT * 10) : raw;
+  if (!start.includes("&")) return start;
+  count(Math.ceil(start.length / 20));
+  return unescapeXml(start);
+}
+/** Texte d'une case, morceaux mis bout à bout. */
+function texts(xml: string, count: Count): string {
+  let out = "";
+  for (const b of balises(xml, "t")) {
+    count(1);
+    if (b.contenu && out.length < CELL_MAX_TEXT) out += cellText(b.contenu, count);
+  }
+  return out.slice(0, CELL_MAX_TEXT);
+}
+/** Contenu de la première balise `name` qui en a un. */
+function firstContent(xml: string, name: string, count: Count): string | null {
+  for (const b of balises(xml, name)) {
+    count(1);
+    if (b.contenu !== null) return b.contenu;
+  }
+  return null;
+}
 const attr = (attrs: string, name: string) => new RegExp(`\\b${name}="([^"]*)"`).exec(attrs)?.[1] ?? null;
 function colIndex(ref: string): number {
   const letters = /^[A-Z]+/.exec(ref)?.[0] ?? "A";
@@ -137,13 +164,13 @@ export const XLSX_MAX_TOTAL_BYTES = 160_000_000;
 const XLSX_MAX_SHEETS = 300;
 /** Texte des cases au plus : un même texte peut remplir des millions de cases sans alourdir le fichier. */
 export const XLSX_MAX_TEXT = 20_000_000;
-/** Longueur au plus d'une case (limite d'Excel). */
-const CELL_MAX_TEXT = 32_767;
 /** Cases gardées pour tout le classeur, vides comprises : une feuille compte aussi les cases à gauche de la dernière (C13-171). */
 export const XLSX_MAX_CELLS = 4_000_000;
 /** Une ligne ou une case réellement écrite coûte plus à lire qu'une case vide : un million de cases écrites au plus. */
 const ROW_COST = 5;
 const WRITTEN_COST = 3;
+/** Balises lues au plus hors des feuilles (textes partagés, styles, liens) : un vrai classeur de 5 Mo en a bien moins (C13-176). */
+export const XLSX_MAX_TAGS = 1_500_000;
 
 class XlsxTooBigError extends Error {}
 
@@ -171,14 +198,21 @@ export function readXlsxSheets(bytes: Uint8Array, opts: XlsxReadOptions = {}): X
   const read = (p: string) => (files[p] ? strFromU8(files[p]) : null);
   const wb = read("xl/workbook.xml"),
     rels = read("xl/_rels/workbook.xml.rels");
+  let tags = XLSX_MAX_TAGS;
+  const count: Count = (n) => {
+    tags -= n;
+    if (tags < 0) throw new PriceListError("Ce classeur contient trop de textes ou de styles : découpez-le.");
+  };
   const targets = new Map<string | null, string | null>();
   for (const r of rels ? balisesSeules(rels, "Relationship") : []) {
+    count(1);
     const id = attr(r, "Id");
     if (!targets.has(id)) targets.set(id, attr(r, "Target"));
   }
   const sheets: { name: string; path: string | null; hidden?: true }[] = [];
   const known = new Set<string>();
   for (const a of wb ? balisesSeules(wb, "sheet") : []) {
+    count(1);
     const rid = /\br:id="([^"]+)"/.exec(a)?.[1];
     const target = (rid && targets.get(rid)) || null;
     const path = target ? (target.startsWith("/") ? target.slice(1) : `xl/${target.replace(/^\.\//, "")}`) : null;
@@ -186,12 +220,16 @@ export function readXlsxSheets(bytes: Uint8Array, opts: XlsxReadOptions = {}): X
     if (path) known.add(path);
     if (sheets.length >= XLSX_MAX_SHEETS) throw new PriceListError("Trop de feuilles dans ce classeur : découpez-le.");
     const hidden = /^(hidden|veryHidden)$/.test(attr(a, "state") ?? "") ? { hidden: true as const } : {};
-    sheets.push({ name: unescapeXml(attr(a, "name") ?? ""), path, ...hidden });
+    sheets.push({ name: cellText(attr(a, "name") ?? "", count), path, ...hidden });
   }
   if (!sheets.length || sheets.every((x) => !x.path))
     sheets.splice(0, sheets.length, { name: "", path: "xl/worksheets/sheet1.xml" });
-  const shared = [...balises(read("xl/sharedStrings.xml") ?? "", "si")].map((b) => texts(b.contenu ?? ""));
-  const styles = opts.typed || opts.percent ? cellStyles(read("xl/styles.xml") ?? "") : null;
+  const shared: string[] = [];
+  for (const b of balises(read("xl/sharedStrings.xml") ?? "", "si")) {
+    count(1);
+    shared.push(texts(b.contenu ?? "", count));
+  }
+  const styles = opts.typed || opts.percent ? cellStyles(read("xl/styles.xml") ?? "", count) : null;
   const out: XlsxSheet[] = [];
   const room = { text: XLSX_MAX_TEXT, cells: XLSX_MAX_CELLS };
   for (const sh of sheets) {
@@ -266,17 +304,20 @@ function kindOfFormat(code: string): CellKind {
   if (/[dy]/.test(c)) return time ? "datetime" : "date";
   return time ? "time" : c.includes("%") ? "percent" : null;
 }
-function cellStyles(xml: string): CellKind[] {
+function cellStyles(xml: string, count: Count): CellKind[] {
   const custom = new Map<number, string>();
   for (const a of balisesSeules(xml, "numFmt")) {
+    count(1);
     const id = Number(attr(a, "numFmtId"));
-    custom.set(id, unescapeXml(attr(a, "formatCode") ?? ""));
+    custom.set(id, cellText(attr(a, "formatCode") ?? "", count));
   }
-  const xfs = contenuDe(xml, "cellXfs") ?? "";
-  return [...balisesSeules(xfs, "xf")].map((a) => {
+  const kinds: CellKind[] = [];
+  for (const a of balisesSeules(firstContent(xml, "cellXfs", count) ?? "", "xf")) {
+    count(1);
     const id = Number(attr(a, "numFmtId") ?? 0);
-    return custom.has(id) ? kindOfFormat(custom.get(id)!) : (BUILTIN_DATE[id] ?? null);
-  });
+    kinds.push(custom.has(id) ? kindOfFormat(custom.get(id)!) : (BUILTIN_DATE[id] ?? null));
+  }
+  return kinds;
 }
 const pad = (n: number) => String(n).padStart(2, "0");
 /** Nombre de jours Excel (système 1900) → texte, sans flottant dans le résultat : calcul en secondes entières. */
@@ -325,11 +366,11 @@ function sheetRows(
         body = cellule.contenu ?? "";
       const ref = attr(a, "r"),
         t = attr(a, "t");
-      const v = contenuDe(body, "v") ?? undefined;
+      const v = firstContent(body, "v", spend) ?? undefined;
       let value = "";
       if (t === "s") value = v !== undefined ? (shared[Number(v)] ?? "") : "";
-      else if (t === "inlineStr") value = texts(body);
-      else if (v !== undefined) value = unescapeXml(v);
+      else if (t === "inlineStr") value = texts(body, spend);
+      else if (v !== undefined) value = cellText(v, spend);
       if (styles && v !== undefined && (t === null || t === "n")) {
         const kind = styles[Number(attr(a, "s") ?? 0)] ?? null;
         if (kind === "percent" && opts.percent) value = percentCell(value);
