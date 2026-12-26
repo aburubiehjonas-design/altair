@@ -1,8 +1,9 @@
-import { and, eq, asc, or, isNull, sql } from "drizzle-orm";
+import { and, eq, asc, inArray, isNull, or } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission, PermissionDeniedError } from "@/lib/auth/permissions";
 import { type ZipEntry } from "@/lib/files/zip";
 import { writeAudit } from "@/lib/services/core/audit";
+import { memesCoordonnees } from "@/lib/services/reservations/customers";
 import { todayParis } from "@/lib/web/scope";
 import { lecteurReel } from "@/lib/services/core/assistance-guard";
 import {
@@ -70,6 +71,7 @@ export async function exportCustomerData(
         "Téléphone",
         "E-mail",
         "Demande du client",
+        "Note de l'équipe",
         "Créée le",
         "Annulée le",
         "Motif d'annulation",
@@ -85,6 +87,7 @@ export async function exportCustomerData(
         r.phone,
         r.email,
         r.request,
+        r.internalNote,
         iso(r.createdAt),
         iso(r.cancelledAt),
         r.cancelReason,
@@ -141,22 +144,24 @@ export async function exportCustomerData(
       ]),
     ),
   );
-  entries.push(json("devis.json", quotes));
+  // Sans l'empreinte du lien de signature : elle ne dit rien de la personne.
+  entries.push(
+    json(
+      "devis.json",
+      quotes.map(({ tokenHash: _lien, ...q }) => q),
+    ),
+  );
 
   const L = schema.leads;
+  const sansFiche = memesCoordonnees(c, L.email, L.phone);
   const leads = await dbx
     .select()
     .from(L)
-    // Une demande de groupe faite en ligne n'est liée à aucune fiche : retrouvée par l'adresse e-mail du client.
+    // Une demande de groupe faite en ligne n'est liée à aucune fiche : retrouvée par l'adresse ou le numéro du client.
     .where(
       and(
         eq(L.organizationId, org),
-        or(
-          eq(L.customerId, c.id),
-          c.email
-            ? and(isNull(L.customerId), sql`lower(trim(${L.email})) = ${c.email.trim().toLowerCase()}`)
-            : undefined,
-        ),
+        sansFiche ? or(eq(L.customerId, c.id), and(isNull(L.customerId), sansFiche)) : eq(L.customerId, c.id),
       ),
     )
     .orderBy(asc(L.createdAt));
@@ -174,6 +179,7 @@ export async function exportCustomerData(
         "E-mail",
         "Téléphone",
         "Étape",
+        "Notes de l'équipe",
         "Créée le",
       ],
       leads.map((l) => [
@@ -187,7 +193,66 @@ export async function exportCustomerData(
         l.email,
         l.phone,
         l.stage,
+        l.notes,
         iso(l.createdAt),
+      ]),
+    ),
+  );
+
+  const LA = schema.leadActivities;
+  const suivi = leads.length
+    ? await dbx
+        .select({ title: L.title, kind: LA.kind, text: LA.text, at: LA.createdAt })
+        .from(LA)
+        .innerJoin(L, eq(L.id, LA.leadId))
+        .where(
+          and(
+            eq(LA.organizationId, org),
+            inArray(
+              LA.leadId,
+              leads.map((l) => l.id),
+            ),
+          ),
+        )
+        .orderBy(asc(LA.createdAt))
+    : [];
+  entries.push(
+    csvEntry(
+      "demandes_suivi.csv",
+      ["Demande", "Type", "Texte", "Le"],
+      suivi.map((x) => [x.title, x.kind, x.text, iso(x.at)]),
+    ),
+  );
+
+  const W = schema.reservationWaitlist;
+  const reservees = res.map((r) => r.id);
+  const attendu = or(
+    memesCoordonnees(c, W.email, W.phone),
+    reservees.length ? inArray(W.reservationId, reservees) : undefined,
+  );
+  const attente = attendu
+    ? await dbx
+        .select()
+        .from(W)
+        .where(and(eq(W.organizationId, org), attendu))
+        .orderBy(asc(W.day), asc(W.timeFrom))
+    : [];
+  entries.push(
+    csvEntry(
+      "liste_attente.csv",
+      ["Établissement", "Date", "De", "À", "Couverts", "Nom", "Téléphone", "E-mail", "Note", "Statut", "Créée le"],
+      attente.map((x) => [
+        estName.get(x.establishmentId) ?? "",
+        x.day,
+        x.timeFrom,
+        x.timeTo,
+        x.covers,
+        x.name,
+        x.phone,
+        x.email,
+        x.note,
+        x.status,
+        iso(x.createdAt),
       ]),
     ),
   );
@@ -285,9 +350,14 @@ export async function exportCustomerData(
       dbx,
       c.anonymizedAt ? "client anonymisé" : `client ${[c.firstName, c.lastName].filter(Boolean).join(" ")}`,
       CUSTOMER_EXPORT_TABLES,
-      c.anonymizedAt
-        ? [`fiche anonymisée le ${c.anonymizedAt.toISOString()} : seules les données restantes figurent dans l'export`]
-        : [],
+      [
+        "notes de l'équipe et suivi des demandes : à relire avant remise, ils peuvent parler d'une autre personne",
+        ...(c.anonymizedAt
+          ? [
+              `fiche anonymisée le ${c.anonymizedAt.toISOString()} : seules les données restantes figurent dans l'export`,
+            ]
+          : []),
+      ],
     ),
   );
 
