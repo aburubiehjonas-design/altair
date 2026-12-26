@@ -153,7 +153,7 @@ export async function noticeIbanChange(
     });
     if (r.inApp) return;
   }
-  const cfg = employee.email ? await teamMailConfig(employee.organizationId, tx) : null;
+  const cfg = employee.email ? await teamMailConfig(employee.organizationId, tx, "securite") : null;
   if (cfg)
     await enqueueMail(
       tx,
@@ -161,6 +161,7 @@ export async function noticeIbanChange(
       {
         kind: "alerte_securite",
         to: employee.email!,
+        security: true,
         ...ibanChangeMail({ firstName: employee.firstName, what, sender: cfg.senderName }),
       },
       cfg,
