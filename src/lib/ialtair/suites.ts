@@ -745,6 +745,30 @@ const SUITES: readonly Suite[] = [
         : null;
     },
   },
+  // « La semaine de Noël l'an dernier », puis « et cette année ? » : la même fête, et non toute l'année.
+  {
+    mots: seule("cette annee"),
+    question: (a) =>
+      /(?<= |^)(?:noel|paques|nouvel an|reveillon|saint valentin|fete des \w+|toussaint|ascension|pentecote)(?= |$)/.test(
+        a.derniere ?? "",
+      ) && /(?<= )(?:de )?l an(?:nee)? (?:dernier|derniere|passee?)$/.test(a.derniere ?? "")
+        ? a.derniere!.replace(/ (?:de )?l an(?:nee)? (?:dernier|derniere|passee?)$/, " cette annee")
+        : null,
+  },
+  // « Je peux embaucher un extra ? », puis « ça me coûterait combien ? » : l'extra, et non le CA.
+  {
+    mots: seule(
+      "(?:et )?(?:ca|il|elle) (?:me |nous )?(?:couterait|coutera|coute|revient a|reviendrait a) combien|combien (?:ca|il|elle) (?:me |nous )?(?:couterait|coutera|coute)",
+    ),
+    dite: /(?<= |^)(?:extras?|embauch\w*|recrut\w*|renforts?|serveu\w*|cuisinier\w*)(?= |$)/,
+    question: () => "combien coute un extra",
+  },
+  // « Combien d'heures Yanis a fait ? », puis « c'est trop ? » : la durée maximale.
+  {
+    mots: seule("(?:est ce que )?(?:et )?c est (?:trop|legal|beaucoup|autorise|normal)"),
+    apres: ["absences", "personnel"],
+    question: (a) => (/(?<= |^)heures?(?= |$)/.test(a.derniere ?? "") ? "combien d heures maximum par semaine" : null),
+  },
   // « Le gaz a augmenté de combien ? », puis « sur un an ».
   {
     mots: seule(

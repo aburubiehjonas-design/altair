@@ -864,7 +864,7 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("terminal|tpe|lecteur de cartes?|machine a carte|appareil a carte|carte bancaire|cb"),
+      mots("terminal|tpe|lecteur de cartes?|machine a carte|appareil a carte|cartes? (?:bancaires?|bleues?)|cb"),
       mots("en panne|(?:marche|fonctionne|passe)(?:nt)? (?:plus|pas)|bloquee?|a lache|connecte plus"),
     ],
     sauf: mots("combien|hier|encaiss\\w*"),
@@ -929,7 +929,9 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("manqu\\w*|pas tout recu|(?:est|etait|encore|toujours) incomplete?s?"),
+      mots(
+        "manqu\\w*|pas tout recu|(?:moins|pas) (?:que |ce qui (?:etait|est) |autant que )?(?:prevue?s?|commandee?s?)|(?:est|etait|encore|toujours) incomplete?s?",
+      ),
       mots("livraisons?|livreu\\w*|livre|livree?s?"),
     ],
     sauf: mots("combien|quelles?|liste|livreurs?|retards?|ce mois|cette semaine"),
@@ -2054,7 +2056,9 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("differences?|ecarts?|rapprocher|rapprochement|correspond\\w*|compare\\w*"),
+      mots(
+        "differences?|ecarts?|(?:pas|jamais) (?:pareil|les memes?|le meme|d accord|egales?)|rapprocher|rapprochement|correspond\\w*|compare\\w*",
+      ),
       mots("caisse|encaissements?|ventes"),
       mots("banque|bancaires?|releves?"),
     ],
@@ -2091,7 +2095,7 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("besoin(?: de| d| urgent)?|manque|trouver|emprunter|avoir"),
+      mots("besoin(?: de| d| urgent)?|il (?:me|nous) faut|manque|trouver|emprunter|avoir"),
       mots("\\d{3,6} ?(?:€|euros?)|argent|tresorerie|cash"),
       mots("vite|rapidement|urgence|urgent|tout de suite|emprunter|pret|avance"),
     ],
@@ -2262,6 +2266,33 @@ const USAGES: readonly RegleDite[] = [
       texte:
         "Rassis mais sain, il se cuisine : pain perdu, croûtons, chapelure, farce. Gardez-le au sec, avec la date, et servez-vous-en vite. Une seule trace de moisi : jetez tout le pain, pas seulement le morceau. Ne resservez jamais le pain revenu d'une table. Pour en avoir moins, notez ce qui reste chaque soir et baissez la commande.",
       page: { href: "/stocks/pertes", label: "Noter une perte" },
+    },
+  },
+  {
+    si: [
+      mots("frigos?|refrigerateurs?|chambres? froides?"),
+      mots("rang\\w*|mettre|mets|met|place\\w*|poser|pose"),
+      mots("en haut|en bas|haut|bas|etageres?|ou|comment|ranger|range"),
+    ],
+    sauf: mots("combien|temperature|hier|degres?|panne|neuf|nouveau|installer|acheter"),
+    dit: {
+      titre: "Ranger une chambre froide",
+      texte:
+        "En haut, ce qui est prêt à manger : plats cuits, desserts, charcuterie. Au milieu, les produits laitiers et les préparations. En bas, la viande et le poisson crus, pour que leur jus ne coule sur rien d'autre. Les légumes non lavés restent à part. Tout est couvert, daté, et rien n'est posé au sol. Laissez de la place pour que l'air circule. C'est un usage du métier : votre plan de maîtrise sanitaire passe avant.",
+    },
+  },
+  {
+    si: [
+      mots("chef|cuisinier\\w*|serveu\\w*|second|plongeu\\w*|barman|responsable|salariee?|employee?"),
+      mots("(?:part|est|sera|etre) (?:\\w+ )?(?:en )?(?:vacances|conges?|absente?|arret)"),
+      mots("comment|quoi|organis\\w*|remplac\\w*"),
+    ],
+    sauf: mots("combien|quand|qui|solde|payer|paye\\w*|droit|refuser"),
+    dit: {
+      titre: "Remplacer une personne absente",
+      texte:
+        "Regardez d'abord qui, dans l'équipe, sait tenir le poste et combien d'heures il lui reste. Ensuite, un extra ou un contrat court pour remplacer cette personne, avec une déclaration avant l'embauche. Faites écrire les fiches des plats, les commandes et les contacts avant le départ, et raccourcissez la carte si besoin. Demandez « Qui peut remplacer » avec le prénom et le jour, je cherche dans le planning. C'est un usage du métier.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
     },
   },
 ];

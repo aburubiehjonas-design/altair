@@ -272,7 +272,7 @@ const DEMANDE_PRECISE =
   /(?<= |^)(?:combien|quels?|quelles?|quand|comment|temperatures?|releve\w*|degres?|conformes?|limites?|normes?|historique|liste|montre\w*|donne\w*|controle\w*|qui a (?!laisse|oublie)|ou (?:est|sont|trouver)|nettoy\w*|lav(?:e|er|ee|ees)|menage|degivrer|rang\w*|stock\w*|achet\w*|achat|ajout\w*|cree\w*|supprim\w*|prix|cout\w*|factures?|entretien|revision|garantie|devis|inventaire)(?= |$)/;
 /** « Chaud », « ne ferme plus », « de l'eau dessous », « a décongelé » : ce que la personne voit. */
 const SYMPTOME =
-  /(?<= |^)(?:chaude?s?|tiedes?|chauff\w*|decongel\w*|fond|fondent|fondue?s?|mous?|molles?|ramolli\w*|givre\w*|gele\w*|glace partout|degivre\w*|ouverte?s?|(?:pas|mal|plus) (?:bien )?(?:ferme\w*|froid\w*|etanche)|(?:ferme|fait|refroidi\w*|marche|fonctionne|tourne|demarre|s allume)(?:nt)? (?:plus|pas|mal)|bruits?|odeurs?|sent|pue\w*|eau|fuites?|fuit|coule\w*|goutte\w*|flaques?|bizarres?|tourne\w*|perime\w*|pourri\w*|hs|mort\w*|lache\w*|eteinte?s?|arrete\w*|debranche\w*|saute|disjonct\w*|problemes?|soucis?|(?:monte|grimpe|augmente)(?:nt)?|trop (?:haute?|elevee?)|anormale?)(?= |$)/;
+  /(?<= |^)(?:chaude?s?|tiedes?|chauff\w*|decongel\w*|fond|fondent|fondue?s?|mous?|molles?|ramolli\w*|givre\w*|gele\w*|glace partout|degivre\w*|ouverte?s?|(?:pas|mal|plus) (?:bien )?(?:ferme\w*|froid\w*|etanche)|(?:ferme|fait|refroidi\w*|marche|fonctionne|tourne|demarre|s allume)(?:nt)? (?:plus|pas|mal)|bruits?|bips?|bipe\w*|sonne\w*|alarmes?|clignote\w*|coupee?s?|odeurs?|sent|pue\w*|eau|fuites?|fuit|coule\w*|goutte\w*|flaques?|bizarres?|tourne\w*|perime\w*|pourri\w*|hs|mort\w*|lache\w*|eteinte?s?|arrete\w*|debranche\w*|saute|disjonct\w*|problemes?|soucis?|(?:monte|grimpe|augmente)(?:nt)?|trop (?:haute?|elevee?)|anormale?)(?= |$)/;
 /** « La température du frigo monte », « trop haute » : décrit un défaut, même avec le mot « température ». */
 const TEMPERATURE_ANORMALE =
   /(?<= |^)temperatures? (?:\w+ ){0,4}(?:(?:monte|grimpe|augmente)(?:nt)?|(?:trop|tres) (?:haute?s?|elevee?s?)|anormale?s?|bizarres?)(?= |$)/;
@@ -287,6 +287,10 @@ const NOM_SEUL = new RegExp(
   `^(?:(?:et|puis|pour|dans|le|la|les|l|mon|ma|mes|nos|notre|du|de|des|celui|celle) )*${APPAREIL}(?: (?:(?:du|de la|de l|des|de|d|au) )?[a-z]+)?(?: \\d{1,2})?(?: (?:hier|aujourd hui|ce|cette|la|le|en|soir|matin|midi|nuit|semaine|mois|derniere?|passee?|week|end|\\d{1,2}|[a-z]+bre|janvier|fevrier|mars|avril|mai|juin|juillet|aout|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche))*$`,
 );
 
+/** « Les glaces sont toutes molles » : le congélateur, même sans le nommer. Une glace servie en salle fond, c'est normal. */
+const GLACE_MOLLE =
+  /^(?!.*(?<= |^)(?:clients?|terrasse|tables?|assiettes?|coupes?|recettes?|livr\w*|arrive\w*)(?= |$)).*(?<= |^)(?:glaces?|sorbets?|surgeles?)(?= ).*(?<= )(?:mous?|molles?|fondue?s?|fondent|ramolli\w*|(?:ont|sont|a|est) decongele\w*)(?= |$)/;
+
 /**
  * « La chambre froide est chaude », « les produits du congélateur ont décongelé » : la personne décrit un défaut. Un ancien relevé
  * « dans les limites » la rassurerait à tort (CA15-87). La règle est inversée : un relevé n'est donné que s'il est demandé, toute
@@ -295,7 +299,7 @@ const NOM_SEUL = new RegExp(
 export function appareilDecrit(ecrit: string, avant?: string | null): Definition | null {
   const dit = ecrit.replace(PLACE, "$1").replace(CHALEUR, "");
   const deja = !NOMME.test(dit) && /^(?:et )?(?:il|elle|ils|elles|ca) /.test(dit) ? NOMME.exec(avant ?? "")?.[0] : null;
-  const texte = deja ? `${deja} ${dit}` : dit;
+  const texte = deja || GLACE_MOLLE.test(dit) ? `${deja || "congelateur"} ${dit}` : dit;
   if (!NOMME.test(texte)) return null;
   if (QUESTION_SUR_LES_RELEVES.test(texte)) return null;
   const defaut = TEMPERATURE_ANORMALE.test(texte) || (SYMPTOME.test(texte) && !DEMANDE_PRECISE.test(texte));
