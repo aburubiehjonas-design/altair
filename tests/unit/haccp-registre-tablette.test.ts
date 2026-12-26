@@ -5,7 +5,7 @@ import { tableClass } from "@/components/ui/primitives";
 /** Appli HACCP, tour 58 : sur un iPad, « Conformité » et « Fait par » étaient cachés à droite de huit registres. */
 describe("registre HACCP sur tablette", () => {
   const css = readFileSync("src/app/(app)/haccp/haccp.css", "utf8");
-  const debut = css.indexOf("@media screen and (min-width: 640px) and (max-width: 1279.98px)");
+  const debut = css.indexOf("@media screen and (min-width: 640px) and (max-width: 1919.98px)");
   const regles = css.slice(debut, css.indexOf("\n}\n", debut));
 
   it("les colonnes se resserrent entre le téléphone et l'ordinateur", () => {
