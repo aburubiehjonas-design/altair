@@ -6297,15 +6297,15 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("clotur\\w*|fin d exercice"),
-      mots("comptes?|exercice|bilan|annee comptable"),
-      mots("quand|date|quel jour"),
+      mots("clotur\\w*|fin d exercice|(?:se )?(?:termine|finit)|fin de (?:mon|l|notre|mes)"),
+      mots("comptes?|exercice|bilan|annee comptable|comptables?"),
+      mots("quand|date|quel (?:jour|mois)"),
     ],
     sauf: mots("banque|bancaire|caisse|journee"),
     dit: {
       titre: "Clôture des comptes",
       texte:
-        "La date est écrite dans vos statuts et sur votre dernier bilan : c'est souvent le 31 décembre, mais pas toujours. Je ne la connais pas. Avant ce jour, comptez le stock, réunissez les factures qui manquent et vérifiez les notes à recevoir. Une société fait ensuite approuver ses comptes dans les six mois. Votre expert-comptable fixe le calendrier.",
+        "La date est écrite dans vos statuts et sur votre dernier bilan : c'est souvent le 31 décembre, mais pas toujours. Si vous l'avez indiquée dans ALTAIR, elle est dans Administration, « Exercice et impôt ». Avant ce jour, comptez le stock, réunissez les factures qui manquent et vérifiez les notes à recevoir. Une société fait ensuite approuver ses comptes dans les six mois. Votre expert-comptable fixe le calendrier.",
       certitude: "partielle",
     },
   },
