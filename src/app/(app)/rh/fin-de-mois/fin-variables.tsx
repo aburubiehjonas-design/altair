@@ -44,7 +44,7 @@ export function Variables({ m }: { m: FinDeMois }) {
                 <tr>
                   <th className="align-bottom">Salarié</th>
                   {fields.map((f) => (
-                    <th key={f.key} className="min-w-22 align-bottom">
+                    <th key={f.key} className={cn("align-bottom", f.key === "absences" ? "min-w-44" : "min-w-22")}>
                       {f.label.replace(/ (?=%|h\b|\d)/g, "\u00a0")}
                     </th>
                   ))}
@@ -53,7 +53,7 @@ export function Variables({ m }: { m: FinDeMois }) {
               <tbody>
                 {v.rows.map((r) => (
                   <tr key={r.employeeId} data-variable-row={r.name}>
-                    <td className="whitespace-nowrap align-top">
+                    <td className="min-w-32 align-top">
                       <Link href={`/equipe/${r.employeeId}`} className="font-medium hover:underline">
                         {r.name}
                       </Link>
