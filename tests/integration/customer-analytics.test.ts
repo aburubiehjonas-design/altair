@@ -7,7 +7,7 @@ import { customerAnalysis } from "@/lib/services/reservations/customer-analytics
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
-let est: string, est2: string;
+let est: string, est2: string, companyId: string;
 const TODAY = "2026-11-30";
 const ids: Record<string, string> = {};
 
@@ -33,6 +33,7 @@ beforeAll(async () => {
   A = await makeTenant("Analyse");
   B = await makeTenant("Autre");
   const co = await createCompany(A.ctx, { legalName: "Bistrot SAS" });
+  companyId = co.id;
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Bistrot" })).id;
   est2 = (await createEstablishment(A.ctx, { companyId: co.id, name: "La Cave" })).id;
   for (const k of ["perdu", "fidele", "nouveau", "efface"])
@@ -62,6 +63,28 @@ describe("analyse de la clientèle (service)", () => {
     const one = await customerAnalysis(A.ctx, est2, TODAY);
     expect(one.figures.active!.value).toBe("1");
     expect(one.top.map((t) => t.name)).toEqual(["An nouveau"]);
+  });
+
+  it("plus de 50 habitués déjà attendus ne cachent pas ceux qui ne viennent plus (C12-304)", async () => {
+    const habitue = async (name: string, last: string, booked = false) => {
+      const [c] = await db
+        .insert(schema.customers)
+        .values({ organizationId: A.ctx.organizationId, lastName: name })
+        .returning({ id: schema.customers.id });
+      for (const d of ["2025-01-10", "2025-02-10", last]) await visit(c!.id, d, "terminee", est3);
+      if (booked) await visit(c!.id, "2026-12-20", "confirmee", est3);
+    };
+    const est3 = (await createEstablishment(A.ctx, { companyId, name: "Le Troisième" })).id;
+    for (let i = 0; i < 51; i++) await habitue(`Attendu ${i}`, "2026-08-10", true);
+    await habitue("Perdu de vue", "2026-05-10");
+    const a = await customerAnalysis(A.ctx, est3, TODAY);
+    expect(a.atRisk.map((x) => x.name)).toEqual(["Perdu de vue"]);
+    expect(a.atRiskTotal).toBe(1);
+    // La liste s'arrête à 50, le nombre exact est rendu à part.
+    for (let i = 0; i < 50; i++) await habitue(`Parti ${i}`, "2026-06-10");
+    const b = await customerAnalysis(A.ctx, est3, TODAY);
+    expect([b.atRisk.length, b.atRiskTotal]).toEqual([50, 51]);
+    expect(b.atRisk.some((x) => x.name === "Perdu de vue")).toBe(false);
   });
 
   it("sans droit finance : pas de croisement avec le chiffre d'affaires", async () => {

@@ -23,6 +23,261 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 
 /* ───────────── Export du mois pour la comptabilité ───────────── */
 
+type Lectures = Awaited<ReturnType<typeof lireLeMois>>;
+type Contrat = Lectures["contracts"][number];
+type Ligne = { id: string; position: string; team: string; sort: string; row: MonthGridRow };
+
+/** Shifts, pointages, salariés, contrats et absences du mois. */
+async function lireLeMois(org: string, establishmentId: string, first: string, last: string, dbx: DB) {
+  const shifts = await dbx
+    .select()
+    .from(schema.shifts)
+    .where(
+      and(
+        eq(schema.shifts.organizationId, org),
+        eq(schema.shifts.establishmentId, establishmentId),
+        expectedShift(),
+        gte(schema.shifts.date, first),
+        lte(schema.shifts.date, last),
+      ),
+    )
+    .orderBy(asc(schema.shifts.date), asc(schema.shifts.startTime));
+  const events = await dbx
+    .select({
+      employeeId: schema.clockEvents.employeeId,
+      day: schema.clockEvents.day,
+      kind: schema.clockEvents.kind,
+      at: schema.clockEvents.at,
+      status: schema.clockEvents.status,
+      mealTaken: schema.clockEvents.mealTaken,
+    })
+    .from(schema.clockEvents)
+    .where(
+      and(
+        eq(schema.clockEvents.organizationId, org),
+        eq(schema.clockEvents.establishmentId, establishmentId),
+        eq(schema.clockEvents.status, "ok"),
+        gte(schema.clockEvents.day, first),
+        lte(schema.clockEvents.day, last),
+      ),
+    )
+    .orderBy(asc(schema.clockEvents.at));
+  const local = await dbx
+    .select()
+    .from(schema.employees)
+    .where(and(eq(schema.employees.organizationId, org), eq(schema.employees.establishmentId, establishmentId)));
+  const extraIds = [
+    ...new Set(
+      [...shifts, ...events]
+        .map((s) => s.employeeId)
+        .filter((id): id is string => !!id && !local.some((e) => e.id === id)),
+    ),
+  ];
+  const emps = extraIds.length
+    ? [
+        ...local,
+        ...(await dbx
+          .select()
+          .from(schema.employees)
+          .where(and(eq(schema.employees.organizationId, org), inArray(schema.employees.id, extraIds)))),
+      ]
+    : local;
+  const ids = emps.map((e) => e.id);
+  const [contracts, allAbsences] = ids.length
+    ? await allFor(dbx, [
+        () => dbx.select().from(schema.employeeContracts).where(inArray(schema.employeeContracts.employeeId, ids)),
+        () =>
+          dbx
+            .select()
+            .from(schema.planningAbsences)
+            .where(
+              and(
+                eq(schema.planningAbsences.organizationId, org),
+                inArray(schema.planningAbsences.employeeId, ids),
+                gte(schema.planningAbsences.date, first),
+                lte(schema.planningAbsences.date, last),
+              ),
+            ),
+      ])
+    : [[], []];
+  return { shifts, events, emps, contracts, allAbsences };
+}
+
+/** Case d'une journée, avec ses minutes, et le jour travaillé et les repas qu'elle ajoute au total. */
+function caseDuJour(
+  d: string,
+  mine: Lectures["shifts"],
+  clocked: Lectures["events"],
+  abs: Lectures["allAbsences"],
+  inContract: (d: string) => boolean,
+) {
+  const ds = mine.filter((s) => s.date === d),
+    da = abs.filter((a) => a.date === d && a.kind !== "repos_hebdo");
+  const present = ds.filter((s) => !(s.validatedAt && s.noShow));
+  // Mêmes heures que la préparation de la paie : validées, sinon pointées, sinon prévues (v0.855).
+  const ev = clocked.filter((x) => x.day === d);
+  const h = chooseDayMinutes(ds, ev, { plannedFallback: "any" });
+  const m = h.minutes;
+  // Absence de la journée (la journée entière d'abord) : son code, ou la moitié de la case si le salarié a aussi travaillé.
+  const main = da.find((a) => a.part === "journee") ?? da[0];
+  const jour = (cell: MonthGridCell, worked = 0, meals = 0) => ({ cell, minutes: m, worked, meals });
+  if (present.length || (h.method === "clock" && m > 0)) {
+    const eaten = dayMeals(ds, ev, h);
+    return jour(
+      {
+        text: fmtHours(m),
+        style: "work",
+        ...(main ? { half: main.kind } : {}),
+        ...(eaten ? { meals: eaten } : {}),
+      },
+      1,
+      eaten,
+    );
+  }
+  if (main)
+    return jour({
+      text: gridStyle(main.kind).code,
+      style: main.kind,
+      ...(main.part !== "journee" && !da.some((a) => a.part === "journee") ? { halfDay: true } : {}),
+    });
+  if (ds.length) return jour({ text: "NV", style: "noshow" });
+  if (!inContract(d)) return jour({ text: "-", style: "off" });
+  return jour({ text: "R", style: "rest" });
+}
+
+/** Ligne d'un salarié, ou rien s'il n'a rien dans le mois et pas de contrat qui le couvre. */
+function ligneDuSalarie(
+  e: Lectures["emps"][number],
+  { shifts, events, contracts, allAbsences: absences }: Lectures,
+  days: string[],
+): Ligne | null {
+  const first = days[0]!,
+    last = days[days.length - 1]!;
+  const own = contracts.filter((c) => c.employeeId === e.id);
+  const mine = shifts.filter((s) => s.employeeId === e.id),
+    clocked = events.filter((x) => x.employeeId === e.id),
+    abs = absences.filter((a) => a.employeeId === e.id);
+  const covering = own
+    .filter((c) => c.startDate <= last && (c.endDate === null || c.endDate >= first))
+    .sort((a, b) => (a.startDate < b.startDate ? 1 : -1));
+  if (!mine.length && !clocked.length && !abs.length && (e.archivedAt || !covering.length)) return null;
+  const inContract = (d: string) => !own.length || own.some((c) => isActiveOn(c, d));
+  const parJour = days.map((d) => caseDuJour(d, mine, clocked, abs, inContract));
+  const somme = (k: "minutes" | "worked" | "meals") => parJour.reduce((n, j) => n + j[k], 0);
+  const minutes = somme("minutes");
+  const position = covering[0]?.position?.trim() || e.team;
+  return {
+    id: e.id,
+    position,
+    team: e.team,
+    sort: `${e.lastName.toLowerCase()} ${e.firstName.toLowerCase()}`,
+    row: {
+      id: e.id,
+      team: e.team,
+      minutes,
+      bank: undefined,
+      name: `${e.firstName} ${e.lastName}`,
+      contract: dureeDuContrat(covering[0]),
+      cells: parJour.map((j) => j.cell),
+      hours: fmtHours(minutes),
+      workedDays: somme("worked"),
+      meals: somme("meals"),
+    },
+  };
+}
+
+const dureeDuContrat = (k: Contrat | undefined) =>
+  k?.timeMeasure === "jours" ? "Forfait" : k?.weeklyHours ? `${String(Number(k.weeklyHours)).replace(".", ",")}h` : "";
+
+/** Colonnes du comptable : compteur d'heures, acomptes et saisies. */
+async function colonnesDuComptable(
+  ctx: AccessContext,
+  establishmentId: string,
+  month: string,
+  last: string,
+  rows: Ligne[],
+  dbx: DB,
+) {
+  // Bande d'heures activée : solde du compteur à la fin de la semaine du dernier jour du mois.
+  if (await hourBankEnabled(ctx, establishmentId, dbx)) {
+    const bank = new Map((await hourBankBalances(ctx, establishmentId, last, {}, dbx)).map((b) => [b.id, b.balance]));
+    for (const x of rows) {
+      const m = bank.get(x.id) ?? 0;
+      x.row.bank = m === 0 ? "0h" : `${m > 0 ? "+" : "-"}${fmtHours(Math.abs(m))}`;
+    }
+  }
+  // Acomptes et saisies sur salaire du mois (v0.267) : montants individuels, seulement pour la direction et la comptable.
+  if (hasPermission(ctx, "team.sensitive")) {
+    const ded = await monthDeductions(ctx, [establishmentId], month, dbx);
+    for (const x of rows) {
+      const d = ded.get(x.id);
+      x.row.acompte = d?.acompte ? fmtCents(d.acompte) : "";
+      x.row.saisie = d?.saisie ? fmtCents(d.saisie) : "";
+    }
+  }
+}
+
+const etatSignature = (g: SignatureDuMois) =>
+  g.status === "signe"
+    ? `Signé le ${g.signedAt!.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit" })}`
+    : g.status === "partiel"
+      ? `Partiel ${g.weeksSigned}/${g.weeksTotal} sem.`
+      : g.status === "a_resigner"
+        ? "À re-signer"
+        : g.status === "non_signe"
+          ? "Non signé"
+          : "-";
+
+type SignatureDuMois = Awaited<ReturnType<typeof monthSignatures>> extends Map<string, infer G> ? G : never;
+
+async function colonneSignature(ctx: AccessContext, month: string, rows: Ligne[], dbx: DB) {
+  // v0.323 : signature du mois par salarié (dernière colonne + page de preuve), demande de Jonas du 11/12 (contrôle URSSAF).
+  const sigs = await monthSignatures(
+    ctx,
+    rows.map((x) => x.id),
+    month,
+    dbx,
+  );
+  const at = (d: Date) =>
+    d
+      .toLocaleString("fr-FR", {
+        timeZone: "Europe/Paris",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+      .replace(" ", " à ");
+  for (const x of rows) {
+    const g = sigs.get(x.id);
+    if (!g) continue;
+    x.row.signature = {
+      status: g.status,
+      label: etatSignature(g),
+      png: g.png,
+      periods: g.periods.map((q) => ({ label: q.label, signedAt: at(q.signedAt) })),
+    };
+  }
+}
+
+function parPoste(rows: Ligne[]) {
+  // Groupes par poste (intitulé du contrat, sinon l'équipe), rangés par équipe puis par poste.
+  const groups: MonthGridGroup[] = [];
+  for (const x of [...rows].sort(
+    (a, b) =>
+      a.team.localeCompare(b.team, "fr") ||
+      a.position.localeCompare(b.position, "fr") ||
+      a.sort.localeCompare(b.sort, "fr"),
+  )) {
+    const g =
+      groups.find((y) => y.name === x.position) ??
+      (groups.push({ name: x.position, rows: [] }), groups[groups.length - 1]!);
+    g.rows.push(x.row);
+  }
+  return groups;
+}
+
 /**
  * Planning d'un mois (AAAA-MM) en PDF pour la ou le comptable : récapitulatif puis une page par salarié, chaque jour avec
  * heures (validées, sinon pointées, sinon planifiées : comme la préparation de la paie), repos et absences. Exportable avant la fin
@@ -50,229 +305,15 @@ export async function monthPlanningData(
     .from(schema.establishments)
     .where(eq(schema.establishments.id, establishmentId));
   const department = departmentOf(est?.postalCode);
-  const shifts = await dbx
-    .select()
-    .from(schema.shifts)
-    .where(
-      and(
-        eq(schema.shifts.organizationId, ctx.organizationId),
-        eq(schema.shifts.establishmentId, establishmentId),
-        expectedShift(),
-        gte(schema.shifts.date, first),
-        lte(schema.shifts.date, last),
-      ),
-    )
-    .orderBy(asc(schema.shifts.date), asc(schema.shifts.startTime));
-  const events = await dbx
-    .select({
-      employeeId: schema.clockEvents.employeeId,
-      day: schema.clockEvents.day,
-      kind: schema.clockEvents.kind,
-      at: schema.clockEvents.at,
-      status: schema.clockEvents.status,
-      mealTaken: schema.clockEvents.mealTaken,
-    })
-    .from(schema.clockEvents)
-    .where(
-      and(
-        eq(schema.clockEvents.organizationId, ctx.organizationId),
-        eq(schema.clockEvents.establishmentId, establishmentId),
-        eq(schema.clockEvents.status, "ok"),
-        gte(schema.clockEvents.day, first),
-        lte(schema.clockEvents.day, last),
-      ),
-    )
-    .orderBy(asc(schema.clockEvents.at));
-  const local = await dbx
-    .select()
-    .from(schema.employees)
-    .where(
-      and(
-        eq(schema.employees.organizationId, ctx.organizationId),
-        eq(schema.employees.establishmentId, establishmentId),
-      ),
-    );
-  const extraIds = [
-    ...new Set(
-      [...shifts, ...events]
-        .map((s) => s.employeeId)
-        .filter((id): id is string => !!id && !local.some((e) => e.id === id)),
-    ),
-  ];
-  const emps = extraIds.length
-    ? [
-        ...local,
-        ...(await dbx
-          .select()
-          .from(schema.employees)
-          .where(and(eq(schema.employees.organizationId, ctx.organizationId), inArray(schema.employees.id, extraIds)))),
-      ]
-    : local;
-  const ids = emps.map((e) => e.id);
-  const [contracts, allAbsences] = ids.length
-    ? await allFor(dbx, [
-        () => dbx.select().from(schema.employeeContracts).where(inArray(schema.employeeContracts.employeeId, ids)),
-        () =>
-          dbx
-            .select()
-            .from(schema.planningAbsences)
-            .where(
-              and(
-                eq(schema.planningAbsences.organizationId, ctx.organizationId),
-                inArray(schema.planningAbsences.employeeId, ids),
-                gte(schema.planningAbsences.date, first),
-                lte(schema.planningAbsences.date, last),
-              ),
-            ),
-      ])
-    : [[], []];
-  const absences = withVisibleKinds(ctx, allAbsences);
+  const lu = await lireLeMois(ctx.organizationId, establishmentId, first, last, dbx);
+  const mois = { ...lu, allAbsences: withVisibleKinds(ctx, lu.allAbsences) };
   const fr = (d: string, o: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", ...o }).format(new Date(`${d}T12:00:00Z`));
   const now = opts.now ?? new Date();
-  let total = 0;
-  const rows = emps
-    .map((e) => {
-      const own = contracts.filter((c) => c.employeeId === e.id);
-      const mine = shifts.filter((s) => s.employeeId === e.id),
-        clocked = events.filter((x) => x.employeeId === e.id),
-        abs = absences.filter((a) => a.employeeId === e.id);
-      const covering = own
-        .filter((c) => c.startDate <= last && (c.endDate === null || c.endDate >= first))
-        .sort((a, b) => (a.startDate < b.startDate ? 1 : -1));
-      if (!mine.length && !clocked.length && !abs.length && (e.archivedAt || !covering.length)) return null;
-      const inContract = (d: string) => !own.length || own.some((c) => isActiveOn(c, d));
-      let minutes = 0,
-        worked = 0,
-        meals = 0;
-      const cells: MonthGridCell[] = days.map((d) => {
-        const ds = mine.filter((s) => s.date === d),
-          da = abs.filter((a) => a.date === d && a.kind !== "repos_hebdo");
-        const present = ds.filter((s) => !(s.validatedAt && s.noShow));
-        // Mêmes heures que la préparation de la paie : validées, sinon pointées, sinon prévues (v0.855).
-        const ev = clocked.filter((x) => x.day === d);
-        const h = chooseDayMinutes(ds, ev, { plannedFallback: "any" });
-        const m = h.minutes;
-        minutes += m;
-        // Absence de la journée (la journée entière d'abord) : son code, ou la moitié de la case si le salarié a aussi travaillé.
-        const main = da.find((a) => a.part === "journee") ?? da[0];
-        if (present.length || (h.method === "clock" && m > 0)) {
-          worked += 1;
-          const eaten = dayMeals(ds, ev, h);
-          meals += eaten;
-          return {
-            text: fmtHours(m),
-            style: "work",
-            ...(main ? { half: main.kind } : {}),
-            ...(eaten ? { meals: eaten } : {}),
-          };
-        }
-        if (main)
-          return {
-            text: gridStyle(main.kind).code,
-            style: main.kind,
-            ...(main.part !== "journee" && !da.some((a) => a.part === "journee") ? { halfDay: true } : {}),
-          };
-        if (ds.length) return { text: "NV", style: "noshow" };
-        if (!inContract(d)) return { text: "-", style: "off" };
-        return { text: "R", style: "rest" };
-      });
-      total += minutes;
-      const position = covering[0]?.position?.trim() || e.team;
-      return {
-        id: e.id,
-        position,
-        team: e.team,
-        sort: `${e.lastName.toLowerCase()} ${e.firstName.toLowerCase()}`,
-        row: {
-          id: e.id,
-          team: e.team,
-          minutes,
-          bank: undefined as string | undefined,
-          name: `${e.firstName} ${e.lastName}`,
-          contract:
-            covering[0]?.timeMeasure === "jours"
-              ? "Forfait"
-              : covering[0]?.weeklyHours
-                ? `${String(Number(covering[0].weeklyHours)).replace(".", ",")}h`
-                : "",
-          cells,
-          hours: fmtHours(minutes),
-          workedDays: worked,
-          meals,
-        } as MonthGridRow,
-      };
-    })
-    .filter((x): x is NonNullable<typeof x> => !!x);
-  // Bande d'heures activée : solde du compteur à la fin de la semaine du dernier jour du mois.
-  if (!opts.screen && (await hourBankEnabled(ctx, establishmentId, dbx))) {
-    const bank = new Map((await hourBankBalances(ctx, establishmentId, last, {}, dbx)).map((b) => [b.id, b.balance]));
-    for (const x of rows) {
-      const m = bank.get(x.id) ?? 0;
-      x.row.bank = m === 0 ? "0h" : `${m > 0 ? "+" : "-"}${fmtHours(Math.abs(m))}`;
-    }
-  }
-  // Acomptes et saisies sur salaire du mois (v0.267) : montants individuels, seulement pour la direction et la comptable.
-  if (!opts.screen && hasPermission(ctx, "team.sensitive")) {
-    const ded = await monthDeductions(ctx, [establishmentId], month, dbx);
-    for (const x of rows) {
-      const d = ded.get(x.id);
-      x.row.acompte = d?.acompte ? fmtCents(d.acompte) : "";
-      x.row.saisie = d?.saisie ? fmtCents(d.saisie) : "";
-    }
-  }
-  // v0.323 : signature du mois par salarié (dernière colonne + page de preuve), demande de Jonas du 11/12 (contrôle URSSAF).
-  const sigs: Awaited<ReturnType<typeof monthSignatures>> = opts.screen
-    ? new Map()
-    : await monthSignatures(
-        ctx,
-        rows.map((x) => x.id),
-        month,
-        dbx,
-      );
-  const at = (d: Date) =>
-    d
-      .toLocaleString("fr-FR", {
-        timeZone: "Europe/Paris",
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      })
-      .replace(" ", " à ");
-  for (const x of rows) {
-    const g = sigs.get(x.id);
-    if (!g) continue;
-    const label =
-      g.status === "signe"
-        ? `Signé le ${g.signedAt!.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit" })}`
-        : g.status === "partiel"
-          ? `Partiel ${g.weeksSigned}/${g.weeksTotal} sem.`
-          : g.status === "a_resigner"
-            ? "À re-signer"
-            : g.status === "non_signe"
-              ? "Non signé"
-              : "-";
-    x.row.signature = {
-      status: g.status,
-      label,
-      png: g.png,
-      periods: g.periods.map((q) => ({ label: q.label, signedAt: at(q.signedAt) })),
-    };
-  }
-  // Groupes par poste (intitulé du contrat, sinon l'équipe), rangés par équipe puis par poste.
-  const groups: MonthGridGroup[] = [];
-  for (const x of [...rows].sort(
-    (a, b) =>
-      a.team.localeCompare(b.team, "fr") ||
-      a.position.localeCompare(b.position, "fr") ||
-      a.sort.localeCompare(b.sort, "fr"),
-  )) {
-    const g =
-      groups.find((y) => y.name === x.position) ??
-      (groups.push({ name: x.position, rows: [] }), groups[groups.length - 1]!);
-    g.rows.push(x.row);
+  const rows = lu.emps.map((e) => ligneDuSalarie(e, mois, days)).filter((x) => x !== null);
+  if (!opts.screen) {
+    await colonnesDuComptable(ctx, establishmentId, month, last, rows, dbx);
+    await colonneSignature(ctx, month, rows, dbx);
   }
   const today = now.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
   const isoToday = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(now);
@@ -287,8 +328,8 @@ export async function monthPlanningData(
       weekend: [0, 6].includes(new Date(`${d}T12:00:00Z`).getUTCDay()),
       holiday: publicHolidayOn(d, department),
     })),
-    groups,
-    totalHours: fmtHours(total),
+    groups: parPoste(rows),
+    totalHours: fmtHours(rows.reduce((n, x) => n + (x.row.minutes ?? 0), 0)),
   };
   return input;
 }
