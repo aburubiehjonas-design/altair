@@ -10,7 +10,7 @@ import { type AccessContext, hasPermission, assertPermission, PermissionDeniedEr
 import { scoreCandidates, issueStage } from "@/lib/maintenance/rules";
 import { getIssue, MaintenanceError } from "@/lib/services/compliance/maintenance";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { Q, I, V, parisDay, isUuid, P } from "@/lib/services/compliance/maintenance-repairs-commun";
+import { Q, I, V, parisDay, isUuid, P, costAwaited } from "@/lib/services/compliance/maintenance-repairs-commun";
 import { pennylaneCandidates, usedRecordIds } from "@/lib/services/compliance/maintenance-factures";
 
 /* ──────────────── Lecture ──────────────── */
@@ -132,6 +132,16 @@ export async function issueRepairs(ctx: AccessContext, issueId: string, dbx: DB 
     }
   }
   const costs = seesRepairCosts(ctx);
+  const { waitingInvoice, ...stage } = issueStage({ status: issue.status, quotes, invoices: active.length });
+  // Réparée avec une visite chiffrée depuis l'accord : le coût est connu, rien n'est plus attendu (C06-253).
+  const paid =
+    waitingInvoice &&
+    !(
+      await dbx
+        .select({ id: Q.id })
+        .from(Q)
+        .where(and(eq(Q.issueId, issue.id), eq(Q.status, "valide"), costAwaited))
+    ).length;
   return {
     issue,
     costs,
@@ -139,7 +149,11 @@ export async function issueRepairs(ctx: AccessContext, issueId: string, dbx: DB 
     invoices: costs ? invoices : [],
     validated: costs ? validated : null,
     suggestions,
-    ...issueStage({ status: issue.status, quotes, invoices: active.length }),
+    ...stage,
+    waitingInvoice: waitingInvoice && !paid,
+    closed: stage.closed || paid,
+    /** Clôturée par le coût noté avec la visite, sans facture. */
+    pricedVisit: paid,
   };
 }
 

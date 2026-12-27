@@ -30,6 +30,8 @@ export const VISITE_CHECK_TO_HREF: Record<string, string> = {
   "nuisibles-suivi": "/haccp/nuisibles",
   "autocontroles-labo": "/haccp/laboratoire",
   "autocontroles-listes": "/haccp/checklists",
+  "froid-thermometres": "/haccp/thermometres",
+  "documents-allergenes": "/haccp/allergenes",
   "documents-pms": "/haccp/pms",
   "documents-formation": "/haccp/personnel",
 };

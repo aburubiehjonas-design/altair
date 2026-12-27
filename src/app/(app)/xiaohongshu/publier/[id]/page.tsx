@@ -5,13 +5,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { alerteDatePassee } from "@/lib/social/date-passee";
+import { parisDay } from "@/lib/social/rules";
 import { requestNow } from "@/lib/request-now";
 import { XiaohongshuError, getXhsPost, getXhsProfile } from "@/lib/services/marketing/xiaohongshu";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { STATUSES, fullText, type XhsStatus } from "@/lib/xiaohongshu/rules";
 import { XhsNotLinked, XhsThumb, xhsWhen } from "@/components/xiaohongshu/shared";
 import { XhsPublishSteps } from "@/components/xiaohongshu/publish-steps";
-import { Card, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { Alert, Card, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 
 export const metadata: Metadata = { title: "Publier · Xiaohongshu" };
 export const dynamic = "force-dynamic";
@@ -43,6 +45,9 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         action={back}
       />
     );
+  const now = requestNow();
+  const past =
+    p.status === "prete" ? alerteDatePassee(`${p.title}\n${p.body}`, parisDay(p.scheduledAt), parisDay(now)) : null;
   return (
     <div className="mx-auto max-w-2xl">
       <RestaurantFiche id={p.establishmentId} />
@@ -62,6 +67,15 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         actions={back}
       />
       <XhsNotLinked linked={profile.linked} name={est.name} />
+      {past && (
+        <div className="mb-4" data-xhs-past>
+          <Alert tone="warning" title={past}>
+            <Link href={`/xiaohongshu/preparer?e=${est.id}&p=${p.id}`} className="underline">
+              Modifier le texte
+            </Link>
+          </Alert>
+        </div>
+      )}
       <Card>
         <div className="flex items-center gap-4 pb-2">
           <XhsThumb mediaId={p.mediaIds[0]} />
@@ -80,7 +94,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             title={p.title}
             text={fullText(p.body, p.hashtags)}
             photos={p.mediaIds.map((_, i) => `/xiaohongshu/photo/${p.id}/${i + 1}`)}
-            canSchedule={p.scheduledAt > requestNow()}
+            canSchedule={p.scheduledAt > now}
             confirmOnly={p.status === "programmee"}
           />
         )}

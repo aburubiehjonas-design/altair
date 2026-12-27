@@ -7,13 +7,15 @@ const COMMON_WORDS = new Set(
     " ",
   ),
 );
+/** Chinois, japonais, arabe… : un nom court désigne déjà le restaurant, et la recherche s'écrit sans espace (« 巴黎老四川 »). */
+const isOtherScript = (w: string) => w.length >= 2 && /^[^\p{Script=Latin}\p{N}]+$/u.test(w);
 /** Recherche sur le nom du restaurant (« lion d'argent paris ») : déjà gagnée, rien à faire. */
 export function isBranded(keyword: string, name: string, city: string | null = null): boolean {
   const k = ` ${normName(keyword)} `;
   const place = new Set(normName(city).split(" "));
   const own = normName(name)
     .split(" ")
-    .filter((w) => w.length >= 4 && !COMMON_WORDS.has(w) && !place.has(w));
+    .filter((w) => (w.length >= 4 || isOtherScript(w)) && !COMMON_WORDS.has(w) && !place.has(w));
   // Nom fait seulement de mots courants (« Brasserie de Lyon ») : il faut le nom entier, sinon « brasserie lyon » serait perdue.
-  return own.length ? own.some((w) => k.includes(` ${w} `)) : k.includes(` ${normName(name)} `);
+  return own.length ? own.some((w) => k.includes(isOtherScript(w) ? w : ` ${w} `)) : k.includes(` ${normName(name)} `);
 }

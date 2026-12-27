@@ -7,6 +7,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
+import { alerteDatePassee } from "@/lib/social/date-passee";
 import { frLongDay } from "@/lib/social/rules";
 import {
   CTA_LABELS,
@@ -71,6 +72,7 @@ export default async function GooglePostPage({
   const st = statusInfo(p.status);
   const ready = publishReadiness(await accessState(s.ctx.organizationId, p.establishmentId));
   const today = todayParis();
+  const past = EDITABLE.includes(p.status as GooglePostStatus) ? alerteDatePassee(p.summary, p.day, today) : null;
   const facts = p.facts as PostFacts | null;
   const info = { name: p.establishmentName, city: null, today };
   return (
@@ -210,6 +212,13 @@ export default async function GooglePostPage({
             }
             title={p.lastError}
           />
+        </div>
+      )}
+      {past && (
+        <div className="mb-4" data-gpost-past>
+          <Alert tone="warning" title={past}>
+            {editable ? "Corrigez le texte ou la date avant l'envoi. Rien n'est bloqué." : null}
+          </Alert>
         </div>
       )}
       {p.blockedWords?.length ? (

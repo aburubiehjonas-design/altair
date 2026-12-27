@@ -36,6 +36,7 @@ import {
   type RuleParams,
   type Situation,
 } from "@/lib/automations/rules";
+import { automationState } from "@/lib/services/steering/automation-state";
 import { computedSituations } from "@/lib/services/steering/automation-triggers";
 import { IMMEDIATE_WINDOW_DAYS, reviewAlertsEnabled, sourceLabel as reviewSourceLabel } from "@/lib/reputation/rules";
 import { prepareDrafts } from "@/lib/services/steering/automation-drafts";
@@ -226,14 +227,6 @@ export async function setPaused(
       after: { paused, reason: why },
     });
   });
-}
-
-export async function automationState(organizationId: string, dbx: DB = defaultDb) {
-  const [s] = await dbx
-    .select()
-    .from(schema.automationSettings)
-    .where(eq(schema.automationSettings.organizationId, organizationId));
-  return s ?? { organizationId, paused: false, pausedReason: null, pausedBy: null, pausedAt: null };
 }
 
 /** Situations visibles par une personne, pour un type donné, sur les établissements de la règle. */

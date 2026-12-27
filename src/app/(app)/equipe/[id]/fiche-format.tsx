@@ -3,8 +3,6 @@ import { dateFr } from "@/lib/format/premier-du-mois";
 
 /** Petits formats et éléments de la fiche salarié (sortis de page.tsx, ARC-03, v0.621). */
 export const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : "");
-export const dec = (v: string | null, unit: string) =>
-  v ? `${String(Number(v)).replace(".", ",")} ${unit}` : "Donnée manquante";
 // Onglets de la fiche (demande du porteur, 05/12/2026, mise en page d'après sa capture).
 export const TABS = [
   { key: "informations", label: "Informations personnelles" },

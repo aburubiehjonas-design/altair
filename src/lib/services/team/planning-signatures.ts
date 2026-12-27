@@ -8,6 +8,7 @@
  * empreinte des horaires signés. Si le planning de la période change ensuite, la signature n'est plus à jour : à signer
  * à nouveau. Une semaine est couverte par sa signature ou par celles des mois qui la contiennent.
  */
+import { myEmployee } from "@/lib/services/team/my-employee";
 import { seesCivilStatus } from "@/lib/services/team/team-commun";
 import { mustChangePassword, OWN_PASSWORD_REQUIRED } from "@/lib/services/team/own-password";
 import { groupBy } from "@/lib/cache/memo";
@@ -183,11 +184,7 @@ const coveringRange = (start: string, end: string) => {
 
 async function me(ctx: AccessContext, dbx: DB) {
   assertPermission(ctx, "self.view");
-  const [e] = await dbx
-    .select()
-    .from(schema.employees)
-    .where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.userId, ctx.userId)))
-    .orderBy(sql`${schema.employees.archivedAt} IS NULL DESC`, desc(schema.employees.createdAt));
+  const e = await myEmployee(ctx, dbx);
   if (!e) throw new PlanningSignatureError("Votre compte n'est relié à aucune fiche salarié.");
   return e;
 }

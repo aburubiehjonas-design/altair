@@ -92,6 +92,13 @@ describe("mes notes partout", () => {
     expect(await resolveReviewQr(token)).toEqual({ url: "https://g.page/r/terrasse/review", platform: "google" });
     expect(await reviewQrUrl(A.ctx, est, O)).toBe("https://g.page/r/terrasse/review");
     expect(await resolveReviewQr("inconnu-inconnu-inconnu")).toBeNull();
+    // Tour 72 : « toujours Google » sans lien Google (compte déconnecté) : le QR déjà imprimé mène à l'autre site.
+    await saveSettings(A.ctx, est, { reviewUrl: "" });
+    expect((await resolveReviewQr(token))?.platform).toBe("tripadvisor");
+    await savePlatform(A.ctx, est, "facebook", { reviewUrl: "https://www.facebook.com/x/reviews", inQr: true });
+    expect(await reviewQrUrl(A.ctx, est, O)).toBe(link);
+    await savePlatform(A.ctx, est, "facebook", { inQr: false });
+    await saveSettings(A.ctx, est, { reviewUrl: "https://g.page/r/terrasse/review" });
   });
   it("v0.430 : pages retrouvées sur la fiche Google, confirmées d'un clic ; sinon recherche avec le nom et l'adresse de la fiche", async () => {
     const est2 = (

@@ -21,6 +21,130 @@ const NOMBRES = "(?:deux|trois|quatre|cinq|six|sept|huit|neuf|dix)";
 const PAS_UN_PRODUIT =
   "(?!.*(?<= |^)(?:ca|chiffre|marge|seuil|loyer|salaires?|smic|ticket|panier|solde|compte|banque|frigos?|chambres?|congel\\w*|temperature|vitrine|huile de|note|objectif|resultat|benefice|charges?|tva|taux|couverts?|menu|carte|plat|heure|frais|ratio|cout|prime)(?= |$))";
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // « Ma recette d'hier en liquide » : les espèces, et non toutes les ventes.
+  [
+    /^(?!.*(?<= |^)(?:peu\w*|pay\w*|droit|maximum|max|plafond|limite|accepte\w*|refuse\w*|savon|creme|produit|manque\w*|vole\w*|pourboires?|verser|deposer)(?= |$))(?=.*(?<= |^)(?:recettes?|chiffre|ca|ventes?|encaissements?|encaisse\w*|combien|total)(?= |$))(.* )?(?:en |du |de )?(?:argent )?liquide( .+)?$/,
+    (m) => `paiements en especes${PERIODE_DITE.exec(`${m[1] ?? ""}${m[2] ?? ""}`)?.[0] ?? ""}`,
+  ],
+  // « Un contrôleur est là, il veut voir les températures » : ce qu'il faut montrer, et non un appareil de ce nom.
+  [
+    /^(?=.*(?<= |^)(?:controleu\w*|inspect\w*|controle|services? veterinaires?|ddpp)(?= |$))(?=.*(?<= |^)(?:temperatures?|releves?)(?= |$)).*(?<= |^)(?:veut|veulent|demande\w*|voir|montrer|reclame\w*|donner|exige\w*)(?= |$).*$/,
+    "un controle d hygiene est arrive",
+  ],
+  // « Est-ce que j'ai assez vendu aujourd'hui ? » : l'objectif du jour, et non la liste des tâches.
+  [
+    /^(?:est ce que )?(?:j ai|on a) (?:assez|suffisamment) (?:vendu|travaille|encaisse) (aujourd hui|hier|cette semaine|ce mois ci|ce mois)$/,
+    (m) => (/^ce mois/.test(m[1]!) ? "objectif du mois" : `ca ${m[1]} par rapport a la semaine derniere`),
+  ],
+  // « La pâtisserie, ça marche ? » : les ventes de ce produit.
+  [
+    /^(?:est ce que )?(?:la |le |les |mes |ma |mon )(?!(?:midi|soir|matin|restaurant|resto|equipe|cuisine|salle|terrasse|site|caisse|affaire|business|commerce|application|appli|logiciel|wifi|four|frigo|machine|tablette|imprimante|terminal)(?= ))(\w+) (?:est ce que )?(?:ca |elle |il )(?:marche|se vend)(?: bien| mal)?$/,
+    (m) => `ventes de ${m[1]}`,
+  ],
+  // « Je cherche la fiche technique du tiramisu » : le coût de ce plat.
+  [
+    /^(?:je cherche |montre moi |affiche |ouvre |je veux (?:voir )?|ou est |donne moi )(?:la |une )?(?:fiche technique|fiche|recette) (?:du |de la |de l |des |de |d )(\w+(?: \w+){0,2})$/,
+    (m) => `combien coute le plat ${m[1]}`,
+  ],
+  // « Combien de gants il me reste ? » : un stock, même pour un objet qu'ALTAIR ne suit pas (CA15-180).
+  [
+    new RegExp(
+      `^combien (?:de |d )(?!(?:mes |nos )?(?:argent|euros?|points?|sous|cash|jours?|temps|heures?|semaines?|mois|conges?|repos|rtt|places?|tables?|couverts?|taches?|controles?|releves?|factures?|essais?|salariee?s?|personnes?|produits?|marge|budget|reservations?|ca|chiffre|ventes|commandes?|livraisons?|choses?|budgets?|benefices?|bons?|avis|places|marche|tresorerie)(?= ))((?:\\w+ ){0,3}?\\w+) (?:est ce qu )?(?:il )?(?:(?:me |nous )?reste(?: t il)?|(?:j ai|on a) encore)(?: en stock| en reserve| encore)?$`,
+    ),
+    (m) => `stock de ${m[1]}`,
+  ],
+  // « Coût des pertes ce mois-ci », « combien d'argent j'ai perdu avec les pertes ? » : ce qui est jeté, et non le résultat.
+  [
+    /^(?:quel est )?(?:le |les |mon |mes )?(?:couts?|prix|montant|valeur|total) des (?:pertes|produits jetes)( .+)?$/,
+    (m) => `combien de pertes${m[1] ?? ""}`,
+  ],
+  [
+    /^combien (?:d argent |d euros )(?:est ce qu(?:e)? )?(?:j ai|on a|je|on) (?:perdu?s?|perds|perd) (?:avec|en|dans|a cause de|a cause des) (?:la |les |mes |le |l )?(?:casse|pertes?|poubelles?|gaspillage|produits? (?:jetes?|perimes?))( .+)?$/,
+    (m) => `combien de pertes${m[1] ?? ""}`,
+  ],
+  // « Les ventes d'hier heure par heure » : le détail par heure, et non le total.
+  [
+    /^(?:montre moi |donne moi |affiche )?(?:les |mes |le |mon )?(?:ventes|ca|chiffre)( .+?)? heure par heure( .+)?$/,
+    (m) => `ventes par heure${(m[1] ?? "").replace(/^ (?:de |d |du )/, " ")}${m[2] ?? ""}`,
+  ],
+  // « Le vin rouge se vend bien ? » : le vin rouge, et non tout ce qui est « rouge » (C15-1179).
+  [
+    /^(?:est ce que )?(?:le |la |les |mon |mes )((?:vins?|bieres?|cafes?|thes?|cidres?) \w+) (?:se )?(?:vend|vendent|marche|marchent) (?:bien|mal|mieux)$/,
+    (m) => `ventes de ${m[1]}`,
+  ],
+  // « Une réservation de 8 ce soir, ma salle est prête ? » : les réservations de ce jour (C15-1072).
+  [
+    /^.*(?<= |^)(?:reservation|groupe|table) (?:de |d |pour )\d+(?: personnes?| couverts?)? (ce soir|ce midi|demain(?: soir| midi)?|aujourd hui|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: soir| midi)?) (?:est ce que )?(?:(?:ma |la )?salle (?:est |sera )?(?:elle )?prete|(?:j ai|on a) (?:assez de )?(?:la )?place|ca (?:passe|rentre|va))$/,
+    (m) => `reservations ${m[1]}`,
+  ],
+  // « Quantité de lait achetée ce mois-ci », « combien de litres de lait par semaine ? » : les achats de ce produit.
+  [
+    /^(?:quelle )?quantite (?:de |d )(\w+(?: \w+)?) (?:achetee?s?|commandee?s?|consommee?s?)( .+)?$/,
+    (m) => `combien de ${m[1]} j ai achete${m[2] ?? ""}`,
+  ],
+  [
+    /^combien de (?:litres?|kilos?|kg) (?:de |d )(\w+(?: \w+)?) (?:par semaine|chaque semaine|a la semaine)$/,
+    (m) => `combien de ${m[1]} j ai achete la semaine derniere`,
+  ],
+  // « Donner un accès à mon comptable » : un compte pour lui, et non la banque ni ses honoraires.
+  [
+    /^(?:est ce que )?(?:comment |je peux |on peut |je veux )?(?:ouvrir|creer|donner|faire|ajouter)(?: un| des)? (?:compte|acces|identifiants?|codes?) (?:pour |a )(?:mon |ma |le |la |un )?(?:comptable|associee?|manager|directeur|directrice|gerante?)$/,
+    "acces pour le comptable ou un associe",
+  ],
+  // « Ma facture est perdue », « j'ai perdu le ticket d'une dépense » : la pièce à redemander, et non les factures dues.
+  [
+    /^(?:j ai|on a) (?:perdu|egare|jete) (?:la |le |une |un |mon |ma |des |les |mes )(?:factures?|tickets?|justificatifs?|recus?|notes? de frais)(?: (?:de |d |du )?(?:une |un |la |mon |ma )?(?:depenses?|achats?|fournisseurs?|metro|courses?|essence|frais))?$/,
+    "justificatif de depense perdu",
+  ],
+  // « Qui arrive demain matin ? » : l'équipe, et non les livraisons.
+  [
+    /^qui (?:arrive|commence|vient|est la|sera la) ((?:demain|aujourd hui|ce|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: (?:matin|midi|soir))?)$/,
+    (m) => `qui travaille ${m[1]}`,
+  ],
+  // « Quel jour j'ai le plus de personnel ? » : l'équipe, et non les ventes.
+  [
+    /^quel jour (?:est ce que )?(?:j ai|on a|il y a|je mets|on met) (?:le plus|trop|le plus grand nombre) (?:de |d )(?:personnel|salaries|employes|serveurs|equipe)$/,
+    "quel jour le personnel coute le plus",
+  ],
+  // « Les ventes de desserts marchent bien ? » : les ventes de desserts.
+  [
+    /^(?:est ce que )?(?:les |mes |nos )?ventes? (?:de |d |du |des )((?:\w+ ){0,1}\w+) (?:marchent?|vont|se portent|sont) (?:bien|mal|mieux|bonnes?|mauvaises?|fortes?|faibles?)$/,
+    (m) => `ventes de ${m[1]}`,
+  ],
+  // « Est-ce que je suis dans les clous côté hygiène ? » : ce qui reste à faire aujourd'hui. « Bilan HACCP » : l'hygiène seule.
+  [
+    /^(?:est ce que )?(?:je suis|on est|nous sommes) (?:bien )?(?:dans les clous|en regle|a jour|aux normes|conforme|bon|bons) (?:cote |pour |sur |en |niveau )?(?:l |le |la )?(?:hygiene|haccp)$/,
+    "controles haccp manquants",
+  ],
+  [
+    /^(?:fais moi |donne moi )?(?:le |un |mon )?bilan (?:de |d )?(?:l |du |la )?(?:hygiene|haccp)$/,
+    "mes controles haccp cette semaine",
+  ],
+  // « Dans combien de temps je serai rentable ? » : le seuil de rentabilité.
+  [
+    /^(?:dans |au bout de )?(?:combien de temps|quand)(?: avant (?:que |d ))?(?: est ce que)? ?(?:je |j |on )?(?:suis|sois|serai|soit|sera|etre|commence a etre|deviens|devient) (?:enfin )?rentable$/,
+    "seuil de rentabilite",
+  ],
+  // « Le fournisseur s'est trompé de facture » : le litige, et non le total des achats.
+  [
+    /^(?:le |mon |un )?(?:fournisseur|\w+) (?:s est trompe|a fait une erreur) (?:de |dans |sur )?(?:la |ma |une )?factures?$/,
+    "erreur sur une facture fournisseur",
+  ],
+  // « Il faut que je déclare quoi en janvier ? » : le calendrier fiscal.
+  [
+    /^(?:il faut que je |je dois |qu est ce que je dois |on doit |quoi )(?:declarer?)(?: quoi)?( (?:en|ce|le) .+)?$/,
+    (m) => `mes prochaines echeances fiscales${m[1] ?? ""}`,
+  ],
+  // « Combien de commandes en livraison aujourd'hui ? » : les ventes livrées aux clients, et non les livraisons des fournisseurs.
+  [
+    /^combien (?:de |d )(?:commandes?|plats?|tickets?) (?:\w+ )?en livraison(?: (.+))?$/,
+    (m) => `ventes en livraison ${m[1] ?? ""}`.trim(),
+  ],
+  // « C'est quand le prochain contrôle du matériel ? » : les entretiens à prévoir.
+  [
+    /^(?:c est quand |quand est |quand (?:a lieu )?|quel est |date (?:de |du ))?(?:le |la |les |mes |mon |ma )?(?:prochaine?s? )?(?:controles?|verifications?|revisions?) (?:du|de|des) (?:le |la |mon |mes )?(?:materiels?|equipements?|machines?|appareils?)$/,
+    "prochains entretiens du materiel",
+  ],
   // « Combien on a perdu avec la casse ? », « il me reste combien de steaks ? » : le stock, et non le résultat.
   [
     /^combien (?:est ce qu(?:e)? )?(?:j ai|on a|nous avons|a t on|on) (?:perdu|jete|casse) (?:avec|en|dans|a cause de) (?:la |les |le |l )?(?:casse|pertes?|poubelles?|gaspillage|produits? (?:jetes?|perimes?))((?: .*)?)$/,
@@ -1884,6 +2008,11 @@ export function deuxPeriodes(ecrit: string): boolean {
   const et = /^(.+?) et (.+)$/.exec(texte);
   return !!et && seule(et[1]!) && (PERIODE_VOISINE.test(et[2]!) || D_AVANT.test(et[2]!));
 }
+
+/** Les mots de temps d'une phrase, pour les garder quand le reste est récrit. */
+const PERIODE_DITE = new RegExp(
+  `(?:^| )(?:hier|avant hier|aujourd hui|ce mois ci|ce mois|cette semaine|la semaine(?: derniere)?|cette annee|(?:le mois|l annee) (?:dernier|derniere)|${JOUR_SEUL}(?: derniere?)?|(?:en |de |d )?${MOIS_DIT})(?= |$)`,
+);
 
 const TROIS_MOIS = new RegExp(
   `^compare(?:r|z)?(?: moi)?(?: (?:le ca|les ventes))?(?: (?:de|d|du mois de|en))? (${MOIS_DIT})(?: ${MOIS_DIT})+ et (${MOIS_DIT})$`,

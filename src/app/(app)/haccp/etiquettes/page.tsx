@@ -188,10 +188,10 @@ export default async function LabelsPage({
               </button>
             </form>
             {!rows.length ? (
-              <EmptyState title={q ? "Aucun résultat" : "Aucune étiquette imprimée"}>
+              <EmptyState title={q ? "Aucun résultat" : "Aucune étiquette imprimée ces 30 derniers jours"}>
                 {q
                   ? "Essayez un autre nom ou n° de lot."
-                  : "La première étiquette apparaîtra ici avec son lot et sa DLC."}
+                  : "La prochaine apparaîtra ici avec son lot et sa DLC. Une plus ancienne se retrouve par la recherche."}
               </EmptyState>
             ) : (
               <PhoneMore key={page} count={shown.length} partout>

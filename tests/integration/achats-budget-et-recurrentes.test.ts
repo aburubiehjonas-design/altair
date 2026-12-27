@@ -4,7 +4,13 @@ import { db, pool, schema } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { createUser } from "@/lib/services/core/auth";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createOrder, saveOrderDraft, sendOrder, sendOrRequestApproval } from "@/lib/services/purchasing/orders";
+import {
+  createOrder,
+  rescheduleOrder,
+  saveOrderDraft,
+  sendOrder,
+  sendOrRequestApproval,
+} from "@/lib/services/purchasing/orders";
 import {
   getOrderTemplate,
   listOrderTemplates,
@@ -123,6 +129,42 @@ describe("Commandes récurrentes", () => {
     // Le jour de la livraison, la suivante se prépare normalement.
     expect((await runOrderTemplates(new Date("2027-02-04T07:00:00Z"))).prepared).toBe(1);
     expect((await orders()).map((o) => o.day).sort()).toEqual(["2027-02-04", "2027-02-11"]);
+    await db.update(schema.orderTemplates).set({ active: false }).where(eq(schema.orderTemplates.id, t.id));
+    await db.update(schema.orderTemplates).set({ active: true }).where(eq(schema.orderTemplates.id, id));
+  });
+
+  it("jour de livraison changé : ni deuxième commande pour la même livraison, ni commande suivante oubliée (CMD-327)", async () => {
+    await db.update(schema.orderTemplates).set({ active: false });
+    const jeudi = (await createSupplier(A.ctx, { name: "Livreur décalé", leadTimeDays: 1, deliveryDays: [4] } as never))
+      .id;
+    const t = await saveOrderTemplate(chef, null, {
+      establishmentId: est,
+      supplierId: jeudi,
+      name: "Décalée",
+      weekdays: [1, 2, 3, 4, 5, 6, 7],
+      lines: [{ itemId: beurre, amount: "2" }],
+    });
+    const orders = () =>
+      db
+        .select({ id: schema.purchaseOrders.id, day: schema.purchaseOrders.expectedDate })
+        .from(schema.purchaseOrders)
+        .where(eq(schema.purchaseOrders.templateId, t.id));
+    const pass = async (day: string) => (await runOrderTemplates(new Date(`${day}T07:00:00Z`))).prepared;
+    expect(await pass("2027-03-01")).toBe(1);
+    const [first] = await orders();
+    expect(first!.day).toBe("2027-03-04");
+    // Brouillon déplacé au vendredi avant l'envoi : le lendemain, la livraison du jeudi n'est pas préparée une deuxième fois.
+    await saveOrderDraft(A.ctx, first!.id, {
+      expectedDate: "2027-03-05",
+      lines: [{ itemId: beurre, amount: "2", unitPriceHt: "10" }],
+    });
+    expect(await pass("2027-03-02")).toBe(0);
+    // Partie, puis repoussée d'une semaine par le fournisseur : la commande de la semaine suivante se prépare quand même.
+    await sendOrder(A.ctx, first!.id);
+    await rescheduleOrder(A.ctx, first!.id, "2027-03-11");
+    expect(await pass("2027-03-03")).toBe(0);
+    expect(await pass("2027-03-04")).toBe(1);
+    expect((await orders()).map((o) => o.day)).toEqual(["2027-03-11", "2027-03-11"]);
     await db.update(schema.orderTemplates).set({ active: false }).where(eq(schema.orderTemplates.id, t.id));
     await db.update(schema.orderTemplates).set({ active: true }).where(eq(schema.orderTemplates.id, id));
   });
