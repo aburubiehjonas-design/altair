@@ -1,6 +1,6 @@
 /** Registre de sécurité (audit 360°, chantier 06) : règles pures, sans base de données. */
 import { addMonthsClamped } from "@/lib/finance/recurrence";
-import { TOPICS, topicKey } from "./registers";
+import { TOPICS, WORKS_TOPIC, isNamedTopic, topicKey } from "./registers";
 
 export const DEVICE_KINDS = [
   { code: "extincteur", label: "Extincteur", topic: "extincteurs" },
@@ -21,9 +21,11 @@ const HACCP_TOPICS = ["deratisation", "analyses"];
 export const SAFETY_TOPICS = TOPICS.controle.filter((t) => !HACCP_TOPICS.includes(t.code));
 export const isSafetyTopic = (code: string) => SAFETY_TOPICS.some((t) => t.code === code);
 /** Contrôles qu'une intervention d'entretien peut noter au registre en même temps (C06-057). */
-export const REGISTER_CHOICES = SAFETY_TOPICS.filter((t) => t.code !== "autre" && t.code !== "commission_securite").map(
-  ({ code, label }) => ({ code, label }),
-);
+export const REGISTER_CHOICES = SAFETY_TOPICS.filter(
+  (t) => !isNamedTopic(t.code) && t.code !== "commission_securite",
+).map(({ code, label }) => ({ code, label }));
+/** Contrôles et visites du formulaire : les travaux ont le leur (C06-281). */
+export const CONTROL_CHOICES = SAFETY_TOPICS.filter((t) => t.code !== WORKS_TOPIC);
 
 export const RESULTS = [
   { code: "conforme", label: "Conforme" },
@@ -50,7 +52,7 @@ export const dueAfterRepair = (
   line: { topic: string; rework: string | null; last: { nextDueOn: string | null } | null } | undefined,
   today: string,
 ): string =>
-  line?.rework && line.topic !== "autre" && line.last?.nextDueOn && line.last.nextDueOn > today
+  line?.rework && !isNamedTopic(line.topic) && line.last?.nextDueOn && line.last.nextDueOn > today
     ? line.last.nextDueOn
     : "";
 /** Contrôles attendus parce qu'un moyen de secours les demande (éclairage de sécurité, alarme, extincteurs, trousse, défibrillateur). */
