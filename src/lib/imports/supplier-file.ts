@@ -13,7 +13,7 @@ import { D } from "@/lib/finance";
 import {
   PriceListError,
   normalizeLabel,
-  parsePriceCell,
+  parseAmountCell,
   readTable,
   readXlsxSheets,
   scientificCell,
@@ -98,7 +98,7 @@ const headerIndex = (header: string[]) => {
   };
 };
 const amount = (raw: string) => {
-  const p = parsePriceCell(raw);
+  const p = parseAmountCell(raw);
   return p === null ? null : new D(p).toDecimalPlaces(2).toFixed(2);
 };
 
@@ -415,7 +415,7 @@ export function readPackaging(
     }
   }
   // Seule l'équivalence est connue : un nombre entier (> 1) de pièces par conditionnement.
-  const eq = equivalence ? parsePriceCell(equivalence) : null;
+  const eq = equivalence ? parseAmountCell(equivalence) : null;
   if (eq && new D(eq).gt(1) && new D(eq).isInteger()) {
     return { unit: "pièce", packLabel: (l || "Colis").slice(0, 40), packSize: new D(eq).toFixed(4) };
   }
@@ -445,7 +445,7 @@ export function articlesFromTable(table: string[][]): ArticleCandidate[] {
   for (const r of table.slice(hi + 1)) {
     const name = cell(r, cName).slice(0, 120),
       sup = cell(r, cSup),
-      price = parsePriceCell(cell(r, cPrice));
+      price = parseAmountCell(cell(r, cPrice));
     if (name.length < 2 || !sup || price === null) continue;
     const status = normalizeLabel(cell(r, cStatus));
     if (status && !["enabled", "actif", "active", "oui"].includes(status)) continue;
@@ -473,7 +473,7 @@ export function articlesFromTable(table: string[][]): ArticleCandidate[] {
  * Le conditionnement commandé (« Caisse », 6 unités facturées) donne le colis de commande. */
 
 const num = (raw: string) => {
-  const p = parsePriceCell(raw);
+  const p = parseAmountCell(raw);
   return p === null ? null : new D(p);
 };
 
@@ -587,7 +587,7 @@ export function articlesFromReferences(table: string[][]): ArticleCandidate[] {
   const out: ArticleCandidate[] = [];
   for (const r of table.slice(hi + 1)) {
     const sup = cell(r, cSup),
-      price = parsePriceCell(cell(r, cPrice)),
+      price = parseAmountCell(cell(r, cPrice)),
       refText = cell(r, cRef);
     const name = (cell(r, cProduct) || refText.replace(/^[^·]*·\s*/, "")).slice(0, 120);
     if (name.length < 2 || !sup || price === null) continue;
@@ -637,7 +637,7 @@ export function articlesFromProducts(table: string[][]): ArticleCandidate[] {
   for (const r of table.slice(hi + 1)) {
     const name = cell(r, cName).slice(0, 120),
       sup = cell(r, cSup),
-      price = parsePriceCell(cell(r, cPrice)),
+      price = parseAmountCell(cell(r, cPrice)),
       family = fileFamily(cell(r, cFam));
     if (name.length < 2 || !sup || price === null) continue;
     const cond = cell(r, cCond);

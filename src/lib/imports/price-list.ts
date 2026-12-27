@@ -470,8 +470,8 @@ export function fractionCell(raw: string): string {
   return value.toFixed().replace(".", ",") + s.slice(m[0].length);
 }
 
-/** Prix texte (« 1 234,50 € », « 2.5 », « 1,2E-2 », « 12,50 € H.T.* ») → décimal normalisé ≥ 0, ou null. */
-export function parsePriceCell(raw: string): string | null {
+/** Montant texte (« 1 234,50 € », « 2.5 », « 1,2E-2 », « 12,50 € H.T.* ») → décimal normalisé ≥ 0, ou null. */
+export function parseAmountCell(raw: string): string | null {
   if (raw.length > 60) return null;
   // Renvoi « * », remarque sans chiffre « (promo) », « 12,- » et milliers à la suisse « 1'234,50 » (C03-300).
   let s = euroCents(raw.replace(/\([^()\d]*\)\s*$/, "").replace(/[\s*]+$/, ""))
@@ -489,6 +489,12 @@ export function parsePriceCell(raw: string): string | null {
   if (!/^\d+(\.\d+)?([eE][+-]?\d{1,2})?$/.test(s)) return null; // « 1e50000000 » : 50 millions de chiffres
   const d = new D(s).toDecimalPlaces(6, D.ROUND_HALF_UP);
   return d.isNegative() ? null : d.toFixed();
+}
+
+/** Prix d'un produit : « 0,00 » veut dire « pas de prix » (rupture, nous consulter), jamais « gratuit » (C03-288). */
+export function parsePriceCell(raw: string): string | null {
+  const price = parseAmountCell(raw);
+  return price !== null && new D(price).isZero() ? null : price;
 }
 
 /**

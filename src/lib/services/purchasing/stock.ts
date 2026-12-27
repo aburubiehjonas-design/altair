@@ -292,7 +292,8 @@ export async function lastPricesUnchecked(
     .where(
       and(
         eq(schema.purchaseItems.organizationId, ctx.organizationId),
-        sql`${schema.purchaseItems.catalogPriceHt} IS NOT NULL`,
+        // 0 € sur une fiche = pas de prix : ni recette, ni stock, ni commande à 0 € (C03-288).
+        gt(schema.purchaseItems.catalogPriceHt, "0"),
         itemIds ? anyUuid(schema.purchaseItems.id, itemIds) : undefined,
       ),
     );
@@ -388,6 +389,7 @@ async function catalogPricesAsOf(ctx: AccessContext, asOf: string, itemIds: stri
       and(
         eq(schema.catalogPriceChanges.organizationId, ctx.organizationId),
         anyUuid(schema.catalogPriceChanges.itemId, itemIds),
+        gt(schema.catalogPriceChanges.newPriceHt, "0"),
       ),
     )
     .orderBy(asc(schema.catalogPriceChanges.effectiveDate), asc(schema.catalogPriceChanges.createdAt));
@@ -405,7 +407,14 @@ async function catalogPricesAsOf(ctx: AccessContext, asOf: string, itemIds: stri
     const b = before.get(id),
       a = firstAfter.get(id);
     if (b) out.set(id, { price: b.newPrice, date: b.date, supplier: b.supplier });
-    else if (a && a.source === "manual" && a.oldPrice !== null && firstCreated.get(id)?.id === a.id)
+    // Ancien prix à 0 = pas de prix (C03-298).
+    else if (
+      a &&
+      a.source === "manual" &&
+      a.oldPrice !== null &&
+      new D(a.oldPrice).gt(0) &&
+      firstCreated.get(id)?.id === a.id
+    )
       out.set(id, { price: a.oldPrice, date: "", supplier: a.supplier });
   }
   return out;
@@ -733,7 +742,10 @@ export async function validateInventory(ctx: AccessContext, id: string, dbx: DB 
     data.lines.map((l) => l.line.itemId),
     dbx,
   );
-  const missing = data.lines.filter((l) => !prices.has(l.line.itemId)).map((l) => l.name);
+  // Compté à 0 : rien en stock vaut 0 € quel que soit le prix. Le vider, comme demandé avant, le disait « non compté » (C03-297).
+  const missing = data.lines
+    .filter((l) => !prices.has(l.line.itemId) && new D(l.line.quantity).gt(0))
+    .map((l) => l.name);
   if (missing.length)
     throw new StockError(
       `Prix d'achat inconnu à cette date pour : ${missing.slice(0, 5).join(", ")}${missing.length > 5 ? ` et ${missing.length - 5} autre${missing.length - 5 > 1 ? "s" : ""}` : ""}. Leur prix vient de la première commande réceptionnée (ou de la fiche du produit) : videz leur quantité (bouton « Vider ces produits » sous le chiffrage) pour valider cet inventaire aujourd'hui, ils seront comptés au prochain.`, // AC-07 : la saisie de facture est réservée à l'administration
@@ -788,17 +800,18 @@ export async function validateInventory(ctx: AccessContext, id: string, dbx: DB 
         throw new StockError(
           "Les quantités de cet inventaire viennent d'être modifiées : rechargez la page puis validez à nouveau.",
         );
-      const valued: { id: string; cost: string; value: string }[] = [];
+      const valued: { id: string; cost: string | null; value: string }[] = [];
       for (const l of data.lines) {
-        const last = prices.get(l.line.itemId)!.price;
+        const last = prices.get(l.line.itemId)?.price ?? null;
         const pl = prevLines.get(l.line.itemId);
         const v = valueStock(method, l.line.quantity, {
           baseline: pl ? { quantity: pl.quantity, unitCost: pl.unitCost } : null,
           lots: lots.get(l.line.itemId) ?? [],
           lastPrice: last,
         });
-        const cost = (v.unitCost ?? toDecimal(last)).toDecimalPlaces(6, D.ROUND_HALF_UP).toFixed();
-        const value = v.value ?? inventoryLineValue(l.line.quantity, last)!;
+        const known = v.unitCost ?? (last === null ? null : toDecimal(last));
+        const cost = known?.toDecimalPlaces(6, D.ROUND_HALF_UP).toFixed() ?? null;
+        const value = v.value ?? inventoryLineValue(l.line.quantity, last!)!;
         total = total.add(value);
         valued.push({ id: l.line.id, cost, value: value.toFixed() });
       }
