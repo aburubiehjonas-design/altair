@@ -145,14 +145,20 @@ export default async function IssuePage({
           <InterventionsPanne
             data={data}
             interventions={interventions}
-            facturee={!!active}
+            facturee={!!active || pricedVisit}
             canManage={canManage}
             today={today}
           />
         </div>
         {costs && (
           <div className="min-w-0 space-y-6">
-            <DevisPanne data={data} facturee={!!active} today={today} canManage={canManage} canApprove={canApprove} />
+            <DevisPanne
+              data={data}
+              facturee={!!active || pricedVisit}
+              today={today}
+              canManage={canManage}
+              canApprove={canApprove}
+            />
             <FacturePanne data={data} active={active} canManage={canManage} today={today} />
           </div>
         )}
