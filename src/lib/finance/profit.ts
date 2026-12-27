@@ -328,8 +328,10 @@ export function chargesWithoutSales(
 const RANK: Record<Reliability, number> = { high: 3, medium: 2, low: 1, none: 0 };
 const minRel = (...r: Reliability[]) => r.reduce((a, b) => (RANK[b] < RANK[a] ? b : a), "high" as Reliability);
 const money = (f: Figure) => (f.value === null ? null : Money.of(f.value));
+/** Plus de remboursements que de ventes : une perte ÷ des ventes négatives ferait une belle marge, donc aucune (C19-404). */
+const sold = (den: Money) => den.amount.gt(0);
 const pctOf = (num: Money, den: Money) =>
-  den.isZero() ? null : num.amount.div(den.amount).times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2);
+  !sold(den) ? null : num.amount.div(den.amount).times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2);
 
 export const PROFIT_DISCLAIMER =
   "Estimation de gestion : hors charges financières et éléments exceptionnels, amortissements estimés en ligne droite depuis le registre des immobilisations ; ne remplace pas le résultat comptable établi dans Pennylane ni l'impôt calculé par l'expert-comptable.";
@@ -471,7 +473,7 @@ export function profitLineFromResult(r: OperatingResult, tax: EffectiveTaxRate):
       label: "Marge nette estimée",
       unit: "percent",
       value: after && revenue ? pctOf(after, revenue) : null,
-      status: after && revenue && !revenue.isZero() ? "estimated" : "missing",
+      status: after && revenue && sold(revenue) ? "estimated" : "missing",
       reliability: after && revenue ? rel : "none",
       formula: "Bénéfice après impôt estimé ÷ CA HT × 100",
       evidence: [],
@@ -525,7 +527,7 @@ export function sumProfitLines(lines: readonly ProfitLine[]): ProfitLine {
   out.netMargin = {
     ...lines[0]!.netMargin,
     value: after && rev ? pctOf(after, rev) : null,
-    status: after && rev && !rev.isZero() ? "estimated" : "missing",
+    status: after && rev && sold(rev) ? "estimated" : "missing",
   };
   return out;
 }
@@ -788,8 +790,8 @@ export function computeHourlyProfit(input: HourlyInput): HourlyProfit {
       netMargin: {
         ...day.netMargin,
         period,
-        value: after && rev && !rev.isZero() ? pctOf(after, rev) : null,
-        status: after && rev && !rev.isZero() ? "estimated" : "missing",
+        value: after && rev ? pctOf(after, rev) : null,
+        status: after && rev && sold(rev) ? "estimated" : "missing",
       },
     };
   };

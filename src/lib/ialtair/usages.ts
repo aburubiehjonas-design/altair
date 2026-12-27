@@ -313,13 +313,28 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // CA19-249 : la date de cette taxe, et non les prochaines échéances de l'URSSAF.
+  {
+    si: [mots("taxes? foncieres?"), mots("quand|date|jour")],
+    sauf: mots("plusieurs|etaler|delais?"),
+    dit: {
+      titre: "Date de la taxe foncière",
+      texte:
+        "À la mi-octobre. En 2026, c'était le 15 octobre, ou le 20 en payant en ligne. La date de l'année est écrite sur l'avis. Si vous louez, c'est le propriétaire qui la paie : s'il vous la refacture, suivez la date de sa facture.",
+      source: {
+        label: "impots.gouv.fr, calendrier d'octobre 2026",
+        url: "https://www.impots.gouv.fr/particulier/calendrier-fiscal/2026-10",
+      },
+      certitude: "partielle",
+    },
+  },
   {
     si: [mots("taxe d apprentissage")],
     sauf: mots("plusieurs|etaler|delais?"),
     dit: {
       titre: "Taxe d'apprentissage",
       texte:
-        "Elle se calcule sur les salaires bruts : 0,59 % chaque mois, puis un solde de 0,09 % une fois par an, exigible en mai. L'Alsace-Moselle a son propre taux. Votre cabinet de paie la déclare avec les cotisations. ALTAIR ne la montre pas à part.",
+        "Elle se calcule sur les salaires bruts : 0,59 % chaque mois, puis un solde de 0,09 % une fois par an, exigible en mai. En Alsace-Moselle : 0,44 % chaque mois et pas de solde. Votre cabinet de paie la déclare avec les cotisations. ALTAIR ne la montre pas à part.",
       source: {
         label: "URSSAF, taxe d'apprentissage",
         url: "https://www.urssaf.fr/accueil/employeur/cotisations/liste-cotisations/taxe-apprentissage-csa.html",
