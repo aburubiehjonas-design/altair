@@ -48,7 +48,7 @@ export async function deliveriesWithoutInvoiceUnchecked(
   );
 }
 /** Relues seulement quand un achat a changé (vitesse, tour 29). */
-const KEPT = new LectureGardee<readonly UninvoicedDelivery[]>((v) => v.length, 20_000);
+const KEPT = new LectureGardee<readonly UninvoicedDelivery[]>((v) => v.length);
 
 async function deliveriesUncached(org: string, establishmentIds: string[], period: Period, dbx: DB) {
   const O = schema.purchaseOrders,

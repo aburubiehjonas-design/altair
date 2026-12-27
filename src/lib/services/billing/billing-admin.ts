@@ -40,6 +40,8 @@ export type MemberRow = {
   name: string;
   state: BillingState;
   live: Subscription[];
+  /** Compte suspendu par ALTAIR : ses mois ne sont pas facturés, il ne compte pas dans les totaux (C14-268). */
+  suspended: boolean;
   monthlyHt: number;
   owedTtc: number;
   freeUntil: Date;
@@ -50,7 +52,7 @@ export type MemberRow = {
 export async function billingMembers(dbx: DB, now: Date): Promise<MemberRow[]> {
   const today = parisDay(now);
   const accounts = await dbx
-    .select({ a: B, name: O.name })
+    .select({ a: B, name: O.name, suspendedAt: O.suspendedAt })
     .from(B)
     .innerJoin(O, eq(O.id, B.organizationId))
     .where(and(isNull(O.deletedAt), eq(O.isDemo, false), eq(O.isTest, false)));
@@ -66,7 +68,7 @@ export async function billingMembers(dbx: DB, now: Date): Promise<MemberRow[]> {
   ]);
   const rank: Record<BillingState["kind"], number> = { coupe: 0, impaye: 1, abonne: 2, gratuit: 3 };
   return accounts
-    .map(({ a, name }) => {
+    .map(({ a, name, suspendedAt }) => {
       const mine = subs.filter((s) => s.organizationId === a.organizationId);
       const live = mine.filter((s) => !s.endedAt && (!s.endsOn || s.endsOn >= today));
       const due = owed.filter((i) => i.organizationId === a.organizationId);
@@ -86,6 +88,7 @@ export async function billingMembers(dbx: DB, now: Date): Promise<MemberRow[]> {
         name,
         state,
         live,
+        suspended: !!suspendedAt,
         monthlyHt: monthlyHt(live),
         owedTtc: due.reduce((n, i) => n + i.ttcCents, 0),
         freeUntil: a.freeUntil,
@@ -114,12 +117,13 @@ export async function billingOverview(adminUserId: string, now = new Date(), dbx
         .from(I)
         .where(eq(I.status, "a-regler")),
     ]);
+    const billed = members.filter((m) => !m.suspended);
     return {
       open,
       todo,
       members,
-      places: members.reduce((n, m) => n + m.live.length, 0),
-      monthlyHt: members.reduce((n, m) => n + m.monthlyHt, 0),
+      places: billed.reduce((n, m) => n + m.live.length, 0),
+      monthlyHt: billed.reduce((n, m) => n + m.monthlyHt, 0),
       owedTtc: owed!.ttc,
     };
   });

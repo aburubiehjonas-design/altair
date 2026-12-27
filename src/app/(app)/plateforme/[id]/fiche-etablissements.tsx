@@ -26,11 +26,14 @@ function GroupesDuRestaurant({ e, free }: { e: Etablissement; free: Groupes }) {
       {e.groups.map((g) => (
         <span
           key={g.id}
-          className="inline-flex h-8 items-center gap-1 rounded-full bg-surface-2 pl-3 pr-1 text-xs"
+          className="inline-flex min-h-8 items-center gap-1 rounded-full bg-surface-2 pl-3 pr-1 text-xs"
           data-groupes-etablissement
         >
           <Network className="h-3.5 w-3.5 text-muted" aria-hidden />
-          <Link href={`/plateforme/groupes/${g.id}`} className="font-medium hover:text-accent">
+          <Link
+            href={`/plateforme/groupes/${g.id}`}
+            className="inline-flex min-h-8 items-center font-medium hover:text-accent pointer-coarse:min-h-11"
+          >
             {g.name}
           </Link>
           <ActionForm
@@ -39,7 +42,7 @@ function GroupesDuRestaurant({ e, free }: { e: Etablissement; free: Groupes }) {
             pending="…"
             className="space-y-0"
             confirm={`Retirer ${e.name} du groupe ${g.name} ?`}
-            buttonClass="inline-flex h-6 w-6 items-center justify-center rounded-full text-muted hover:bg-surface hover:text-danger"
+            buttonClass="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted pointer-coarse:h-11 pointer-coarse:w-11 hover:bg-surface hover:text-danger"
             submit={
               <>
                 <X className="h-3.5 w-3.5" aria-hidden />

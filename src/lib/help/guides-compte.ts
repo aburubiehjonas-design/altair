@@ -1128,6 +1128,7 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
       "Touchez « Envoyer la demande ».",
       "La réponse de votre responsable s'affiche sur la même page.",
     ],
+    tip: "Quand votre responsable note l'argent versé, vous recevez une alerte avec la date.",
     href: "/mon-planning/acompte",
     open: "Acompte",
     needs: ["self.view"],

@@ -199,9 +199,8 @@ const recipesPrint = cache((org: string) =>
     })),
   ),
 );
-const KEPT_GRAPHS = new LectureGardee<Awaited<ReturnType<typeof readRecipeGraph>>>(
-  (v) => v.reduce((n, g) => n + 1 + g.lines.length, 0),
-  60_000,
+const KEPT_GRAPHS = new LectureGardee<Awaited<ReturnType<typeof readRecipeGraph>>>((v) =>
+  v.reduce((n, g) => n + 1 + g.lines.length, 0),
 );
 
 async function readRecipeGraph(organizationId: string, dbx: DB) {
@@ -261,9 +260,8 @@ async function readRecipeVersions(organizationId: string, dbx: DB) {
   return dbx.select().from(V).where(eq(V.organizationId, organizationId)).orderBy(asc(V.recipeId), asc(V.version));
 }
 /** Une version porte toutes ses lignes : elle compte pour elles. */
-const KEPT_VERSIONS = new LectureGardee<Awaited<ReturnType<typeof readRecipeVersions>>>(
-  (v) => v.reduce((n, r) => n + 1 + r.lines.length, 0),
-  120_000,
+const KEPT_VERSIONS = new LectureGardee<Awaited<ReturnType<typeof readRecipeVersions>>>((v) =>
+  v.reduce((n, r) => n + 1 + r.lines.length, 0),
 );
 
 /** Versions des fiches de l'organisation (K-115), par fiche. Ne vérifie aucun droit : l'appelant le fait. */
@@ -689,6 +687,8 @@ export type RecipeLineView = {
   allergens: RecipeAllergens;
   /** Produit ou préparation archivé : la fiche garde son dernier coût, mais il n'est plus proposé à la commande. */
   archived: boolean;
+  /** Pourquoi la quantité ne se convertit plus dans l'unité d'achat (contenance retirée, unité changée) ; null = tout va bien. */
+  issue: string | null;
 };
 
 /**
@@ -797,6 +797,7 @@ async function costRecipes(ctx: AccessContext, wanted: RecipeRow[], dbx: DB) {
     const lines: RecipeLineView[] = own.map((l) => {
       if (l.itemId) {
         const it = itemsById.get(l.itemId);
+        const issue = it ? conversionIssue(l.unit, it.unit, resolveItemContent(it)) : null;
         return {
           line: l,
           kind: "item",
@@ -805,6 +806,7 @@ async function costRecipes(ctx: AccessContext, wanted: RecipeRow[], dbx: DB) {
           price: prices.get(l.itemId) ?? null,
           allergens: itemAllergens(it),
           archived: !!it?.archivedAt,
+          issue: issue && conversionIssueMessage(issue, it!.name, it!.unit, l.unit),
         };
       }
       const sub = recipesById.get(l.subRecipeId!)?.recipe;
@@ -816,6 +818,7 @@ async function costRecipes(ctx: AccessContext, wanted: RecipeRow[], dbx: DB) {
         price: null,
         allergens: allergensOf(l.subRecipeId!),
         archived: !!sub?.archivedAt,
+        issue: null,
       };
     });
     const cost = costs.get(r.id)!;

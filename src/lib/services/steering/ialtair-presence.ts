@@ -88,7 +88,7 @@ export const supDe = (texte: string): boolean => {
 };
 /** « Est-ce que Kevin travaille lundi ? », « quand Kevin est en repos ? » : le mot avant le verbe, sans article, est un nom. */
 const NOM_SUJET =
-  /^(?:est ce que |est ce qu |quand (?:est ce que |est ce qu )?|a quelle heure |quels? jours? )?([a-z]{3,}) (?:travaille|bosse|commence|finit|pointe|a pointe|est (?:bien )?(?:en (?:repos|retard|conges?|vacances|arret)|absente?|malade|presente?|de repos|au planning))(?= |$)/;
+  /^(?:est ce que |est ce qu |quand (?:est ce que |est ce qu )?|a quelle heure |quels? jours? )?([a-z]{3,}) (?:travaille|bosse|commence|finit|pointe|a pointe|(?:arrive|vient) (?:toujours |souvent |encore |tout le temps )?en retard|est (?:bien |toujours |souvent |encore )?(?:en (?:repos|retard|conges?|vacances|arret)|absente?|malade|presente?|de repos|au planning))(?= |$)/;
 /** « Les heures de Lou Martin », « combien Lou Martin a travaillé ? » : un prénom suivi d'un nom. */
 const NOM_COMPLET =
   /(?<= |^)(?:heures?|plannings?|horaires?|conges?|absences?|retards?) (?:a fait|de|d|pour) ([a-z]{3,}) ([a-z]{3,})(?= |$)|^(?:combien )?(?:de temps |d heures )?([a-z]{3,}) ([a-z]{3,}) (?:a|ont) (?:travaille|bosse|fait)(?= |$)/;

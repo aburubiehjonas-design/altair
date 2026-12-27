@@ -212,6 +212,16 @@ const viewOf = (s: Spot) => s.view.map((v) => (typeof v === "string" ? N(v) : v)
 export type Part = { guide: Guide; pages: number[]; title?: string };
 
 const LAYER_OFF = N("AltairOff");
+/** Calque que le document ne déclare pas : les lecteurs l'ignorent et montrent tout ; le déclarer cacherait du contenu. */
+const LAYER_LOST = N("AltairLibre");
+
+/** Tous les calques décrits dans le fichier, déclarés ou non. */
+const layersOf = (doc: PDFDocument): [PDFRef, PDFDict][] =>
+  doc.context
+    .enumerateIndirectObjects()
+    .flatMap(([ref, o]) =>
+      o instanceof PDFDict && doc.context.lookup(o.get(N("Type"))) === N("OCG") ? [[ref, o] as [PDFRef, PDFDict]] : [],
+    );
 
 /** Calques éteints par défaut dans un document. */
 function layersShut(doc: PDFDocument): { all: PDFDict[]; off: Set<PDFDict> } {
@@ -231,16 +241,19 @@ function layersShut(doc: PDFDocument): { all: PDFDict[]; off: Set<PDFDict> } {
   return { all, off };
 }
 
-/** Copie dont chaque calque éteint porte une marque, relue après la fusion ; le fichier tel quel s'il n'en a pas. */
+/** Copie dont chaque calque éteint ou non déclaré porte une marque, relue après la fusion ; le fichier tel quel s'il n'en a pas. */
 export async function tagLayers(path: string, copy: string): Promise<string> {
   const bytes = await readFile(path);
   // Un document sans calque, de loin le plus courant, n'est pas réécrit.
   if (bytes.length > MAX_BYTES) return path;
   const doc = await openPdf(bytes, { updateMetadata: false }).catch(() => null);
   if (!doc) return path;
-  const { off } = layersShut(doc);
-  if (!off.size) return path;
-  for (const g of off) g.set(LAYER_OFF, N("Oui"));
+  const { all, off } = layersShut(doc);
+  const known = new Set(all);
+  const lost = layersOf(doc).filter(([, g]) => !known.has(g));
+  if (!off.size && !lost.length) return path;
+  for (const [, g] of lost) g.set(LAYER_LOST, N("Oui"));
+  for (const g of off) if (!g.has(LAYER_LOST)) g.set(LAYER_OFF, N("Oui"));
   await writeFile(copy, await enregistrerPdf(doc, { useObjectStreams: true, updateFieldAppearances: false }));
   return copy;
 }
@@ -251,8 +264,10 @@ export function applyLayers(doc: PDFDocument): void {
   const c = doc.context;
   const all: PDFRef[] = [];
   const off: PDFRef[] = [];
-  for (const [ref, o] of c.enumerateIndirectObjects()) {
-    if (!(o instanceof PDFDict) || c.lookup(o.get(N("Type"))) !== N("OCG")) continue;
+  for (const [ref, o] of layersOf(doc)) {
+    const lost = o.has(LAYER_LOST);
+    o.delete(LAYER_LOST);
+    if (lost) continue;
     all.push(ref);
     if (o.has(LAYER_OFF)) off.push(ref);
     o.delete(LAYER_OFF);
@@ -310,15 +325,18 @@ export async function guideOf(p: PreparedPdf): Promise<Guide | null> {
   return guide.marks.length || guide.names.size || guide.links.size || guide.lang ? guide : null;
 }
 
-/** Remet sommaire et liens dans `file` (réécrit sur place). Faux si le fichier ne s'y prête pas : il reste tel quel. */
-export async function carryGuide(file: string, parts: Part[]): Promise<boolean> {
+/**
+ * Remet sommaire et liens dans `file` (réécrit sur place). Faux si le fichier ne s'y prête pas : il reste tel quel.
+ * `layers` : fichier fait d'une copie de `tagLayers`, dont le réglage des calques est à refaire.
+ */
+export async function carryGuide(file: string, parts: Part[], layers: boolean): Promise<boolean> {
   const bytes = await readFile(file);
   if (bytes.length > MAX_BYTES) return false;
   const doc = await openPdf(bytes, { updateMetadata: false }).catch(() => null);
   if (!doc || doc.getPageCount() !== parts.reduce((n, p) => n + p.pages.length, 0)) return false;
   if (tooManyAnnots(doc)) return false;
   applyGuide(doc, parts);
-  applyLayers(doc);
+  if (layers) applyLayers(doc);
   await writeFile(file, await enregistrerPdf(doc, { useObjectStreams: true, updateFieldAppearances: false }));
   return true;
 }

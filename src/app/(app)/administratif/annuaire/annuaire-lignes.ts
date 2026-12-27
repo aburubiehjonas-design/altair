@@ -1,5 +1,6 @@
 /** Annuaire : lignes affichées, recherche et filtres (sans affichage). */
 import { TRADE_GROUPS, tradeOf } from "@/lib/administratif/directory";
+import { motsMetier } from "@/lib/administratif/mots-cherches";
 import { chiffresTelephone, trouveMots } from "@/lib/format/sans-accent";
 import type { DirectoryContact, LinkedContact } from "@/lib/services/administratif/administratif-annuaire";
 import { type ContactDraft } from "./contact-dialog";
@@ -71,7 +72,7 @@ export const lignesTrouvees = (rows: Row[], needle: string, filter: string) => {
   const phone = digits(needle).length > 2 ? chiffresTelephone(needle) : "";
   return rows.filter((r) => {
     if (needle) {
-      const trade = r.group === "fournisseurs" ? null : tradeOf(r.trade).short;
+      const trade = r.group === "fournisseurs" ? null : `${tradeOf(r.trade).short} ${motsMetier(r.trade)}`;
       return (
         trouveMots([r.name, r.what, trade, r.note, r.email].filter(Boolean).join(" "), needle) ||
         (!!phone && digits(r.phone ?? "").includes(phone))

@@ -550,7 +550,9 @@ export async function adminBoard(
       // Audit 360°, C06-042 : un contrôle non conforme ou en retard n'est jamais annoncé « Prêt » avant une visite.
       verdict = reopen.length
         ? v("verifier", toReopen)
-        : v("pret", `Tenu dans ALTAIR, dernière ligne du ${fr(register!.last!)}`);
+        : register!.last
+          ? v("pret", `Tenu dans ALTAIR, dernière ligne du ${fr(register!.last)}`)
+          : v("verifier", "Travaux notés, aucun contrôle ni exercice");
     else if (toStart && can.docs) verdict = v("manquant", "À commencer dans ALTAIR, ou ancien registre à déposer");
     else if (!can.docs || (mine.length && !docs.length)) verdict = RESERVED;
     else {

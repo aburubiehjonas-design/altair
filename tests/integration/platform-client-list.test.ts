@@ -4,6 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { clientList, exportClients } from "@/lib/services/platform/client-list";
+import { getPlatformClient } from "@/lib/services/platform/platform-admin";
 import { PlatformAccessError } from "@/lib/services/platform/platform";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -11,7 +12,7 @@ let A: Awaited<ReturnType<typeof makeTenant>>;
 let R: Awaited<ReturnType<typeof makeTenant>>;
 let S: Awaited<ReturnType<typeof makeTenant>>;
 const later = new Date(Date.now() + 40 * 86_400_000);
-const names = async (q: string, filter: "tous" | "inactifs" = "tous", now?: Date) =>
+const names = async (q: string, filter: "tous" | "inactifs" | "a-confirmer" = "tous", now?: Date) =>
   (await clientList(A.userId, { q, filter, sort: "nom" }, db, now)).found.map((x) => x.name);
 
 beforeAll(async () => {
@@ -47,6 +48,26 @@ describe("liste des clients", () => {
     expect(r).not.toContain("Bistrot");
     // Inscrit à l'instant : trop tôt pour le dire.
     expect(await names("", "inactifs")).toEqual([]);
+  });
+  it("une inscription non confirmée se voit dans la liste, le fichier et la fiche (C14-265)", async () => {
+    const N = await makeTenant("Bloqué");
+    await db
+      .update(schema.organizations)
+      .set({ createdVia: "inscription" })
+      .where(eq(schema.organizations.id, N.org.id));
+    await db.update(schema.users).set({ emailVerificationPending: true }).where(eq(schema.users.id, N.userId));
+    expect(await names("", "a-confirmer")).toEqual(["Bloqué"]);
+    // Client sans aucun propriétaire : ce n'est pas une adresse à confirmer.
+    await db.update(schema.memberships).set({ role: "manager" }).where(eq(schema.memberships.userId, S.userId));
+    await db
+      .update(schema.organizations)
+      .set({ createdVia: "inscription" })
+      .where(eq(schema.organizations.id, S.org.id));
+    expect(await names("", "a-confirmer")).toEqual(["Bloqué"]);
+    const { body } = await exportClients(A.userId, { filter: "a-confirmer", sort: "nom" });
+    expect(body.split("\r\n")[1]).toContain("Bloqué;Adresse non confirmée;");
+    expect((await getPlatformClient(A.userId, N.org.id)).members).toMatchObject([{ unconfirmed: true }]);
+    expect((await getPlatformClient(A.userId, R.org.id)).members).toMatchObject([{ unconfirmed: false }]);
   });
   it("le fichier suit la recherche, neutralise les formules, dit ce qui manque et laisse une trace", async () => {
     const { body, fileName } = await exportClients(A.userId, { q: "0612345678", filter: "tous", sort: "nom" });

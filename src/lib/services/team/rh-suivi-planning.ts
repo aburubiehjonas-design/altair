@@ -73,7 +73,7 @@ export async function planningAndHoursItems(
       title: "Marqué absent, mais pointé",
       detail: `${came
         .slice(0, 4)
-        .map((r) => `${r.name} (${r.absentClocked!.map(frShort).join(", ")})`)
+        .map((r) => `${r.name} (${r.absentClocked!.map((d) => frShort(d)).join(", ")})`)
         .join(", ")}${came.length > 4 ? "…" : ""} : aucune heure comptée pour la paie`,
       href: `/pointeuse/emargement${e}&d=${came.flatMap((r) => r.absentClocked!).sort()[0]}`,
       action: "Émargement",
