@@ -384,7 +384,7 @@ describe("affichage obligatoire (RH) et affichage numérique pour le salarié", 
     );
     expect(get("harcelement").state).toBe("prete");
     expect(harassmentContacts({ service: "S" }, {})).toBe("");
-    expect(l.headcount).toBeGreaterThanOrEqual(0);
+    expect(l.employed).toBeGreaterThanOrEqual(0);
   });
 });
 
