@@ -598,6 +598,12 @@ const SUITES: readonly Suite[] = [
     ecrite: true,
     question: pareil,
   },
+  // « Combien je dois payer ? », puis « combien par mois ? » : les charges de chaque mois, et non le résultat (C19-379).
+  {
+    mots: seule("(?:ca fait )?(?:combien )?(?:par|chaque) mois(?: en moyenne)?"),
+    apres: ["a_payer"],
+    question: () => "mes charges par mois",
+  },
   // « Mes 3 plus gros fournisseurs ? », puis « combien ils représentent ? » (C19-377).
   {
     mots: seule(
@@ -606,7 +612,13 @@ const SUITES: readonly Suite[] = [
     apres: ["achats"],
     dite: /(?<= |^)fournisseurs(?= |$)/,
     ecrite: true,
-    question: (a) => `achats par fournisseur ${a.quand}`.trim(),
+    // Le nombre demandé reste : « mes 3 plus gros » donne la somme des trois, et sa part du total.
+    question: (a) => {
+      const n = /(?<= |^)(\d+|deux|trois|quatre|cinq|dix) (?:plus )?(?:gros|grands?|principaux|premiers)(?= |$)/.exec(
+        `${a.derniere ?? ""} ${a.question}`,
+      )?.[1];
+      return `${n ? `mes ${n} plus gros fournisseurs` : "achats par fournisseur"} ${a.quand}`.trim();
+    },
   },
   // « Combien de factures j'ai reçues ? », puis « il en manque ? ».
   {
