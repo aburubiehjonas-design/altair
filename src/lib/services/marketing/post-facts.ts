@@ -6,6 +6,7 @@
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { schema, type DB } from "@/lib/db/pool";
+import { allFor } from "@/lib/db/concurrency";
 import { logged } from "@/lib/fallback";
 import {
   anonymizeReviewExcerpt,
@@ -113,25 +114,27 @@ export async function estInfo(
 export async function closedDays(organizationId: string, establishmentId: string, from: string, to: string, dbx: DB) {
   const X = schema.reservationExceptions,
     H = schema.haccpDaySettings;
-  const [exceptions, [haccp], google] = await Promise.all([
-    dbx
-      .select({ day: X.day })
-      .from(X)
-      .where(
-        and(
-          eq(X.organizationId, organizationId),
-          eq(X.establishmentId, establishmentId),
-          eq(X.closed, true),
-          isNull(X.serviceId),
-          gte(X.day, from),
-          lte(X.day, to),
+  const [exceptions, [haccp], google] = await allFor(dbx, [
+    () =>
+      dbx
+        .select({ day: X.day })
+        .from(X)
+        .where(
+          and(
+            eq(X.organizationId, organizationId),
+            eq(X.establishmentId, establishmentId),
+            eq(X.closed, true),
+            isNull(X.serviceId),
+            gte(X.day, from),
+            lte(X.day, to),
+          ),
         ),
-      ),
-    dbx
-      .select({ closures: H.closures, openDays: H.openDays, openOn: H.openOn })
-      .from(H)
-      .where(and(eq(H.organizationId, organizationId), eq(H.establishmentId, establishmentId))),
-    googleListingInfo(organizationId, establishmentId, dbx),
+    () =>
+      dbx
+        .select({ closures: H.closures, openDays: H.openDays, openOn: H.openOn })
+        .from(H)
+        .where(and(eq(H.organizationId, organizationId), eq(H.establishmentId, establishmentId))),
+    () => googleListingInfo(organizationId, establishmentId, dbx),
   ]);
   const reopened = new Set([...(haccp?.openDays ?? []), haccp?.openOn]);
   const days = new Set(exceptions.map((x) => String(x.day)));

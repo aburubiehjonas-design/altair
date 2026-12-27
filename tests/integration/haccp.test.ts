@@ -113,7 +113,8 @@ describe("relevés de température", () => {
         { equipmentId: congel, temperature: "" },
       ],
     });
-    expect(r).toEqual({ count: 1, nonConform: 1 });
+    // Le seul responsable est le compte qui saisit : personne d'autre n'est prévenu (C16-231).
+    expect(r).toEqual({ count: 1, nonConform: 1, told: false });
   });
   it("refuse une saisie illisible ou vide", async () => {
     await expect(

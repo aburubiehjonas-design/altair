@@ -16,6 +16,7 @@ import { issueNotes, pastRepairs } from "@/lib/services/compliance/maintenance-s
 import { whoToCall } from "@/lib/services/compliance/maintenance-contacts";
 import { issueRepairs } from "@/lib/services/compliance/maintenance-repairs";
 import { isPremises, skippedStages } from "@/lib/maintenance/rules";
+import { siPersonne } from "@/lib/notify/prevenu";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, PageHeader } from "@/components/ui/primitives";
 import { fmtDateTime } from "@/lib/format/date-heure";
@@ -37,6 +38,9 @@ export default async function IssuePage({
   const s = await requirePage("maintenance.view");
   const { id } = await params;
   const sp = await searchParams;
+  // Rien ne dit « prévenus » quand personne n'a reçu l'alerte (C16-231).
+  const chef = hasPermission(s.ctx, "maintenance.manage") || hasPermission(s.ctx, "maintenance.approve");
+  const personne = siPersonne(sp.ok === "personne" ? false : undefined, chef);
   let data;
   try {
     data = await issueRepairs(s.ctx, id);
@@ -80,9 +84,12 @@ export default async function IssuePage({
         title={issue.title}
         meta={`${issue.equipmentName} · signalée le ${fmtDateTime(issue.reportedAt)} par ${issue.by}`}
       />
-      {sp.ok === "1" && (
+      {(sp.ok === "1" || sp.ok === "personne" || sp.ok === "deja") && (
         <div className="mb-4">
-          <Alert tone="success" title="Panne signalée. La direction et les responsables maintenance sont prévenus." />
+          <Alert
+            tone={personne ? "warning" : "success"}
+            title={`Panne signalée.${sp.ok === "1" ? " La direction et les responsables maintenance sont prévenus." : personne}`}
+          />
         </div>
       )}
 
