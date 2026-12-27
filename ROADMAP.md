@@ -1,5 +1,7 @@
 # Feuille de route
 
+**27/12/2026 (v0.11810.0)** : Aide, audit 360°, tours 90 à 92 : confier un avis à un collègue, 85 questions nouvelles, guides du salarié rejoués.
+
 **27/12/2026 (v0.11380.0)** : Aide, audit 360°, tours 87 à 89 : l'aide d'une page mène à tous ses gestes, cinq guides suivis jusqu'au bout.
 
 **27/12/2026 (v0.2753)** : Marketing, tours 63 à 65 : allergies, préférences et récompense du client dans la liste des réservations ; avis confié sans réponse automatique ; jours fermés de HACCP comparés à la réservation en ligne ; publicité pendant une fermeture signalée ; plats retirés hors des publications automatiques.

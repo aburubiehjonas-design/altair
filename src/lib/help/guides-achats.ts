@@ -1292,7 +1292,7 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
       "Regardez « Écart inexpliqué » : ce qui est sorti du stock sans vente ni perte notée.",
       "Commencez par les premiers produits : l'écart coûte le plus cher. Vérifiez les portions, les pertes oubliées et le comptage.",
     ],
-    tip: "Le calcul est juste si vos plats vendus sont reliés à leurs fiches techniques.",
+    tip: "Le calcul est juste si vos plats vendus sont reliés à leurs fiches. Un produit a changé d'unité ? Choisissez deux inventaires faits après ce changement.",
     href: "/stocks/ecarts",
     open: "Théorique / réel",
     needs: ["stock.view"],

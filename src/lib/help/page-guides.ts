@@ -181,11 +181,12 @@ export const PAGE_GUIDES: Record<string, readonly string[]> = {
   ],
   "/mon-planning/compte": [
     "changer-mon-mot-de-passe",
+    "changer-ma-photo-de-profil",
     "me-deconnecter",
-    "telecharger-ce-qualtair-sait-de-moi",
+    "telecharger-mes-donnees",
     "supprimer-mon-compte",
   ],
-  "/mon-planning/compte/appareils": ["me-deconnecter", "changer-mon-mot-de-passe"],
+  "/mon-planning/compte/appareils": ["deconnecter-mon-telephone-perdu", "me-deconnecter", "changer-mon-mot-de-passe"],
   "/mon-planning/documents": [
     "trouver-ma-fiche-de-paie",
     "envoyer-mon-arret-maladie",

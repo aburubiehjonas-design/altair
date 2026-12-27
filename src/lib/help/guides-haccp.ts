@@ -614,7 +614,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
       "Pour des vacances ou un jour férié, allez dans « Fermetures exceptionnelles ».",
       "Mettez les dates, le motif, puis touchez « Ajouter ».",
     ],
-    tip: "Ces jours-là, aucun relevé n'est attendu ni rappelé. Pour vos clients, changez aussi vos horaires Google.",
+    tip: "Ces jours-là, aucun relevé n'est attendu ni rappelé. Pour vos clients, fermez aussi les réservations et changez vos horaires Google.",
     href: "/haccp/heures",
     open: "Heures et jours",
     needs: ["haccp.view", "haccp.manage"],
