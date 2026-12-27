@@ -340,6 +340,51 @@ const CONSTATS: readonly RegleDite[] = [
     },
   },
   // La sécurité des personnes.
+  // Tour 111. Une alarme qui ne s'arrête plus : d'abord s'assurer que ce n'est pas un feu.
+  {
+    si: [
+      mots("alarmes?|sirene"),
+      mots(
+        "(?:arrive|arrivons|peux|peut|reussi\\w*) (?:pas|plus) (?:a )?(?:\\w+ )?(?:l )?(?:arreter|couper|eteindre)|(?:s |ne s )arrete (?:pas|plus)|comment (?:\\w+ ){0,2}?(?:l )?(?:arreter|couper|eteindre)|impossible (?:de |d )(?:l )?(?:arreter|couper|eteindre)",
+      ),
+    ],
+    sauf: mots("frigos?|congel\\w*|chambre froide|four|minuteur|voiture"),
+    dit: {
+      titre: "L'alarme ne s'arrête pas",
+      texte:
+        "Est-ce l'alarme incendie ? Faites sortir tout le monde d'abord, et appelez le 18 ou le 112 s'il y a de la fumée, une odeur de brûlé ou un doute. Si toutes les pièces sont vérifiées et qu'il n'y a rien, arrêtez-la sur le boîtier central, puis réarmez le déclencheur appuyé. Pour l'alarme contre le vol, tapez le code sur le clavier. Si elle continue, appelez la société dont le numéro est sur le boîtier. Ne la débranchez pas pour rouvrir : sans alarme incendie, vous n'êtes plus en règle pour recevoir du public.",
+      page: { href: "/administratif/securite", label: "Ouvrir le registre de sécurité" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:oublie|laisse|perdu|retrouve|trouve) (?:un |une |son |sa |leur |ses |mon |ma )(?:enfant|fils|fille|bebe|petit|petite)|(?:un |une )?(?:enfant|bebe|gamin|petite? fille|petit garcon) (?:est |a ete |tout |toute )*(?:perdue?|seule?|abandonnee?|oubliee?|sans (?:ses |son |sa )\\w+)",
+      ),
+    ],
+    sauf: mots("combien|menus?|doudou|anniversaire|chaise|jouet|poussette"),
+    dit: {
+      titre: "Un enfant seul au restaurant",
+      texte:
+        "Gardez l'enfant à l'intérieur, au calme, avec deux adultes de l'équipe, et ne le laissez partir avec personne que vous ne connaissez pas. Appelez tout de suite le numéro de la réservation ou du client, et demandez à l'enfant le prénom de ses parents. Si personne ne répond en quelques minutes, appelez le 17 ou le 112. Si c'est un enfant qui a disparu du restaurant, regardez les toilettes, la cuisine et la rue, puis appelez le 17 sans attendre.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:salariee?|employee?|serveu\\w*|cuisini\\w*|\\w+) (?:a |s est fait )?(?:perdu|perdue|vole|voler) (?:son |sa )(?:telephone|portable|tablette|smartphone)|(?:telephone|portable) (?:d un|de mon|d une|de ma|du) (?:\\w+ )?(?:est |a ete |a )?(?:perdu|vole)",
+      ),
+    ],
+    sauf: mots("clients?|clientes?|combien"),
+    dit: {
+      titre: "Un téléphone perdu par un salarié",
+      texte:
+        "Déconnectez-le d'ALTAIR tout de suite : la personne change son mot de passe depuis un autre appareil, ou vous coupez son accès. Ses horaires et ses fiches ne sont pas sur le téléphone, rien n'est perdu. Demandez-lui de faire bloquer sa ligne. En attendant, elle peut pointer sur la tablette du restaurant.",
+      page: { href: "/aide/deconnecter-un-appareil-perdu", label: "Déconnecter un appareil perdu" },
+    },
+  },
   {
     si: [
       mots(

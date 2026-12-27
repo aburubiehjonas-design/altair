@@ -2369,6 +2369,73 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     /^(?=.*(?<= |^)(?:recue?s?|receptionnee?s?|(?:est|sont|a ete|ont ete) (?:arrivee?s?|livree?s?))(?= |$))(?=.*(?<= |^)(?:livraisons?|receptions?|commandes?|quoi|qu est ce qu\w*|marchandises?|produits?)(?= |$))(?!.*(?<= |^)(?:pas|plus|si|sera|seront|attend\w*|prevue?s?|doi\w*|va|vont)(?= |$))(.*?(?<= |^)(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche))(?! (?:prochaine?|derniere?|passee?|\d)(?= |$))((?: .*)?)$/,
     (m) => `${m[1]} dernier${m[2]}`,
   ],
+  // Tour 111. « Qui a encore des heures à faire cette semaine ? » : le planning face au contrat, et non la liste des tâches.
+  [
+    /^(?:qui|est ce que quelqu un|quelqu un|quels? salaries?) (?:est ce qui )?(?:(?:n )?(?:a|ont|a t il) )?(?:encore |toujours |il |pas )*(?:(?:des |d |ses |assez d |leurs |son compte d )heures(?: (?:a|de) (?:faire|donner|planifier|rattraper|caser))?|(?:est )?en dessous de son contrat|(?:fait|est a) moins que son contrat|(?:n est )?(?:pas )?au (?:complet|contrat)|manque d heures)(?: (cette semaine|(?:la )?semaine (?:prochaine|derniere)))?$/,
+    (m) => `ecart au contrat ${m[1] ?? "cette semaine"}`,
+  ],
+  [
+    /^(?:un salarie|une personne|on|je) (?:gagne|touche|est paye|est payee) combien (?:en )?net (?:au|avec le) smic$|^(?:combien (?:(?:gagne|touche) (?:un salarie|une personne|on)|(?:un salarie|une personne|on) (?:gagne|touche)) )(?:en )?net au smic$/,
+    "estimation du net au smic",
+  ],
+  [
+    /^(?:un |une |mon |ma )?\w+ (?:est )?(?:arrive|arrivee|vient|revient|m a donne|me donne|m apporte|a) (?:avec )?un (?:mot|papier|certificat|arret)(?: de travail| maladie)? (?:du |de son |de mon |de )(?:medecin|docteur|toubib)$/,
+    "un salarie m a donne son arret de travail",
+  ],
+  [
+    /^(?:mes |les |nos )?(?:serveu\w*|equipe) (?:oublie\w*|ne propose\w* (?:pas|jamais)|pense\w* pas) (?:de |a )?(?:proposer |vendre )?(?:un |une |des |de |les |le |la |l )?(vins?|desserts?|cafes?|aperitifs?|boissons?)$/,
+    (m) => `comment vendre plus de ${m[1]}`,
+  ],
+  [
+    /^combien (?:me |nous )?coute (?:une |un |le |la |l )((?:bouteille|canette|kilo|litre|portion|barquette|boite|verre|piece|sachet)(?= ).*) pour (?:moi|nous)$/,
+    (m) => `prix de la ${m[1]}`,
+  ],
+  [
+    /^(?:un |une |mon |ma |des )?(?:clients?|clientes?|table) (?:m a |a |nous a |ont )?(?:laisse\w*|donne\w*|mis) (?:un |des |de )?(?:gros |bon |beaux |petit )?pourboires?(?: .{1,25})?$/,
+    "les pourboires par carte je les donne comment",
+  ],
+  [/^(?:la |ma |notre )?salle (?:est|etait) (?:vide|deserte|a moitie vide)(?: .{1,15})?$/, "salle vide que faire"],
+  [
+    /^(?:j ai|on a|je dois de l argent|on doit de l argent) (?:une |des |un )?(?:dettes?|retards?|impayes?)? ?(?:de paiement )?(?:a|avec|chez|envers) (?:l |les )?(urssaf|impots?)$/,
+    "payer l urssaf en plusieurs fois",
+  ],
+  [
+    /^(?:le |un |l )?(?:controleu\w*|inspect\w*) du travail (?:me |nous )?(?:demande|veut|veut voir|reclame) .{3,40}$/,
+    "l inspecteur du travail est la que montrer",
+  ],
+  // Tour 112.
+  [
+    /^(?:mon |le |un )?(four|gril|grill|piano|chauffe eau) (?:met|prend) (?:trop |tres |beaucoup de |bien )*(?:de )?(?:longtemps|temps|long) (?:a|pour) chauffer$/,
+    (m) => `mon ${m[1]} met trop de temps a chauffer`,
+  ],
+  [
+    /^(?:comment (?:je fais pour |je peux |faire pour )?|je veux |ou )(?:voir|savoir|consulter)? ?(?:toutes )?les heures de (?:tout le monde|tous|toute l equipe|chacun|mes salaries)(?: ce mois(?: ci)?)?$/,
+    "heures de l equipe ce mois ci",
+  ],
+  [
+    /^(?:combien vaut (?:mon |le )(?:restaurant|resto|affaire|commerce)|(?:mon |le )(?:restaurant|resto|commerce) (?:vaut|il vaut) combien|(?:quelle est )?la valeur de mon (?:restaurant|resto|commerce))$/,
+    "combien vaut mon fonds de commerce",
+  ],
+  [
+    /^(?:canicule|(?:il fait |il y a )?(?:trop |tres )?(?:chaud|chaleur) en cuisine|quand il fait (?:trop )?chaud) (?:.{0,20} )?(?:obligations?|j ai le droit|loi|regles?|oblige)(?: .{1,20})?$/,
+    "il fait trop chaud en cuisine",
+  ],
+  [
+    /^(?:un |une |mon |ma |mes |le |la )?(?:serveu\w*|salariee?s?|barman|equipe) (?:ne |n )?(?:sourit|souri\w*|dit bonjour|disent bonjour|est aimable|est souriante?|est poli|est polie) (?:jamais|pas|plus)$|^(?:un |une |mon |ma )?serveu\w* (?:ne |n est |est )?(?:jamais |pas |mal )(?:aimable|souriante?|polie?)$/,
+    "un serveur est desagreable avec les clients",
+  ],
+  [
+    /^(?:est ce qu |est ce que )?(?:il )?faut (?:il )?(?:un |une )?(?:permis|autorisation|papier|droit) pour (?:une |la |ma |avoir une |mettre une |installer une )?terrasse$/,
+    "autorisation pour une terrasse",
+  ],
+  [
+    /^(?:je veux |je voudrais |comment )?(?:augmenter|monter|faire monter) (?:mon |le )(?:panier|ticket) moyen de (\d+(?:,\d+)?)(?: euros?| €)?$/,
+    (m) => `si mon ticket moyen augmente de ${m[1]} euros`,
+  ],
+  [
+    /^(?=.* (?:quand|quel)|quand )(?:quand |est ce que )?(?:un |le |les |l )?(?:controles?|inspections?|inspecteurs?) (?:d hygiene|sanitaires?|veterinaires?) (?:peut|peuvent|va|vont|risque de) (?:arriver|venir|passer|tomber|debarquer)(?: (?:quand|a quel moment|quel jour))?$/,
+    "le controle d hygiene c est quand",
+  ],
 ];
 export function reposer(ecrit: string): string | null {
   for (const [mots, dit] of REPOSEES) {
