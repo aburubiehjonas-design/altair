@@ -580,9 +580,10 @@ export async function prixChange(
   // À x € de plus, les ventes du produit restent égales tant qu'il n'en part pas plus de x ÷ nouveau prix.
   const seuil = ecart.amount.div(nouveau.amount).times(100);
   const nb = nombreFr(n);
+  const parAn = /(?<= |^)(?:par an|(?:sur|en) (?:un|1) an|sur l annee)(?= |$)/.test(d.texte);
   return blocChiffres("ca", d, p, {
     ...base,
-    texte: `Avec ${change} de ${hausse ? "plus" : "moins"} (de ${formatEUR(prix)} à ${formatEUR(nouveau)} TTC), vous auriez fait ${formatEUR(effetHt)} HT de ${hausse ? "plus" : "moins"} en 4 semaines, avec les mêmes ventes (${nb} vendus).`,
+    texte: `Avec ${change} de ${hausse ? "plus" : "moins"} (de ${formatEUR(prix)} à ${formatEUR(nouveau)} TTC), vous auriez fait ${formatEUR(effetHt)} HT de ${hausse ? "plus" : "moins"} en 4 semaines, avec les mêmes ventes (${nb} vendus).${parAn ? ` Au même rythme, environ ${formatEUR(effetHt.mul(365).div(28).round())} HT par an.` : ""}`,
     points: [
       hausse
         ? `Ce produit rapporte autant qu'avant tant que vous n'en vendez pas ${pct1(seuil)} de moins.`
@@ -590,7 +591,10 @@ export async function prixChange(
       ...(noms.length > 1 ? [`Compté ensemble : ${noms.slice(0, 5).join(", ")}${noms.length > 5 ? "…" : ""}.`] : []),
     ],
     certitude: "partielle",
-    aSavoir: ["C'est un calcul, pas une prévision : je ne sais pas comment vos clients réagiraient."],
+    aSavoir: [
+      "C'est un calcul, pas une prévision : je ne sais pas comment vos clients réagiraient.",
+      ...(parAn ? ["Le montant par an prolonge les 4 dernières semaines : il ne suit pas les saisons."] : []),
+    ],
   });
 }
 

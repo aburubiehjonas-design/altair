@@ -526,7 +526,7 @@ export const LIMITES: readonly {
       "Je ne sais pas quel membre de l'équipe a fait une remise, un offert ou une annulation. Cette information est dans votre caisse. Demandez « Combien de remises ce mois-ci ? » pour le montant.",
   },
   {
-    mots: /(?<= |^)(?:quand|quel jour|quels jours|combien d heures?|a quelle heure|mes heures) (?:\w+ ){0,3}(?:je|me|j) (?:travaille|bosse|commence|finis|termine|reste)(?= |$)(?! (?:a perte|plus|dans|de l|pour))|(?<= |^)combien de (?:jours|heures) (?:est ce que )?(?:j ai|je|ai je) (?:travaille|bosse|fait)(?= |$)(?! a perte)|(?<= |^)mes (?:prochains? )?(?:shifts?|horaires?)(?= |$)(?! d ouverture)|(?<= |^)mon (?:conge|absence|arret) (?:\w+ ){0,3}(?:accepte\w*|valide\w*|refuse\w*)(?= |$)/,
+    mots: /(?<= |^)(?:quand|quel jour|quels jours|combien d heures?|a quelle heure|mes heures) (?:\w+ ){0,3}(?:je|me|j) (?:travaille|bosse|commence|finis|termine|reste)(?= |$)(?! (?:a (?:perte|planifier|donner|mettre|distribuer|placer)|plus|dans|de l|pour))|(?<= |^)combien de (?:jours|heures) (?:est ce que )?(?:j ai|je|ai je) (?:travaille|bosse|fait)(?= |$)(?! a perte)|(?<= |^)mes (?:prochains? )?(?:shifts?|horaires?)(?= |$)(?! d ouverture)|(?<= |^)mon (?:conge|absence|arret) (?:\w+ ){0,3}(?:accepte\w*|valide\w*|refuse\w*)(?= |$)/,
     titre: "Mon planning",
     texte: "Vos propres horaires, vos heures et la réponse à vos demandes sont dans « Mon planning ».",
     lien: { href: "/mon-planning", label: "Ouvrir Mon planning" },
@@ -748,6 +748,13 @@ export const LIMITES: readonly {
     titre: "Prix d'un appareil",
     texte:
       "Je n'ai pas les prix du matériel. Demandez deux ou trois devis, puis demandez-moi « Combien de ventes pour payer 3 000 € ? » avec le montant pour savoir s'il se rembourse vite.",
+  },
+  {
+    mots: /(?<= |^)(?:mois|annee|periode|trimestre) (?:ou |que )?(?:\w+ ){0,4}(?:embauche\w*|recrute\w*)(?= |$)|(?<= |^)(?:embauches|recrutements|departs) (?:par|chaque) (?:mois|an|annee)(?= |$)/,
+    titre: "Embauches par mois",
+    texte:
+      "Je ne compte pas les embauches mois par mois. Demandez-moi « Combien de salariés j'ai ? » pour l'équipe d'aujourd'hui ; les dates d'entrée sont sur les fiches.",
+    lien: { href: "/equipe", label: "Ouvrir l'équipe" },
   },
   {
     mots: /(?<= |^)(?:contester|litige|reclamer sur|refuser de payer) (?:\w+ ){0,3}(?:factures?|livraisons?)(?= |$)/,

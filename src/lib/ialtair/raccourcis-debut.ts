@@ -55,9 +55,9 @@ export const raccourcisOraux = (texte: string): string =>
       /^(?:est ce que |est ce qu )?tout le monde (?:est|etait) (?:bien )?(?:venu|la|present|arrive)(?= |$)/,
       "qui n a pas pointe",
     )
-    // « Donne-moi trois idées pour vendre plus » : les pistes de rentabilité.
+    // « Donne-moi trois idées pour gagner plus » : les pistes de rentabilité.
     .replace(
-      /^(?:donne moi |as tu |tu as |j aimerais )?(?:une?|des|deux|trois|quatre|cinq|\d{1,2}|quelques) (?:idees?|conseils?|pistes?|astuces?) pour (?:vendre|gagner|ameliorer|augmenter|etre).*$/,
+      /^(?:donne moi |as tu |tu as |j aimerais )?(?:une?|des|deux|trois|quatre|cinq|\d{1,2}|quelques) (?:idees?|conseils?|pistes?|astuces?) pour (?:gagner|etre|(?:ameliorer|augmenter)(?! (?:mon |mes |le |les |nos )?(?:chiffre|ca|ventes)(?= |$))).*$/,
       "comment etre plus rentable",
     );
 

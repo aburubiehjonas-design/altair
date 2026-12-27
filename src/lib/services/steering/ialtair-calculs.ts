@@ -952,10 +952,9 @@ async function duree(d: Demande, c: De<"duree">): Promise<Bloc> {
 
 /** « Le meilleur trimestre » : ceux de l'année dite ; le trimestre en cours est montré, pas classé. */
 async function trimestres(d: Demande): Promise<Bloc> {
-  const p =
-    d.periode && addDaysIso(d.periode.period.from, 180) <= d.periode.period.to
-      ? d.periode
-      : lirePeriode("cette annee", d.today)!;
+  // « Le meilleur trimestre en 2025 » : l'année dite, et non le trimestre en cours.
+  const lue = lirePeriode(d.texte.replace(/(?<= |^)trimestres?(?= |$)/g, ""), d.today);
+  const p = lue && addDaysIso(lue.period.from, 180) <= lue.period.to ? lue : lirePeriode("cette annee", d.today)!;
   const v = await ventes(d, p.period);
   if (absent(v.ca)) return sansVente(d, p, "Ventes par trimestre");
   const par = new Map<string, Money>();
