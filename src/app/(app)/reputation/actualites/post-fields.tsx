@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { AlcoholHint } from "@/components/marketing/alcohol-hint";
+import { ContactHint } from "@/components/marketing/contact-hint";
 import { Input, Label, Select } from "@/components/ui/primitives";
 
 const area = "min-h-40 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:text-sm";
@@ -105,34 +106,41 @@ export function PostFields({
           {text.length} / {SUMMARY_LIMIT} caractères{over ? " : trop long pour Google" : ""}
         </p>
         <AlcoholHint text={text} onAdd={setText} google />
+        <ContactHint text={text} offer={topic === "OFFER"} />
       </div>
-      <div className="grid gap-3 lg:grid-cols-2">
-        <div>
-          <Label htmlFor="ctaType">Bouton d&apos;action</Label>
-          <Select id="ctaType" name="ctaType" value={cta} onChange={(e) => setCta(e.target.value)}>
-            {CTAS.map((c) => (
-              <option key={c.code} value={c.code}>
-                {c.label}
-              </option>
-            ))}
-          </Select>
-        </div>
-        {cta && cta !== "CALL" && (
+      {topic === "OFFER" ? (
+        <p className="text-sm text-muted" data-offer-button>
+          Google met lui-même le bouton « Voir l&apos;offre » : donnez son adresse dans « Lien de l&apos;offre ».
+        </p>
+      ) : (
+        <div className="grid gap-3 lg:grid-cols-2">
           <div>
-            <Label htmlFor="ctaUrl" required>
-              Adresse du bouton (https://…)
-            </Label>
-            <Input
-              id="ctaUrl"
-              name="ctaUrl"
-              type="url"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              placeholder="https://"
-            />
+            <Label htmlFor="ctaType">Bouton d&apos;action</Label>
+            <Select id="ctaType" name="ctaType" value={cta} onChange={(e) => setCta(e.target.value)}>
+              {CTAS.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.label}
+                </option>
+              ))}
+            </Select>
           </div>
-        )}
-      </div>
+          {cta && cta !== "CALL" && (
+            <div>
+              <Label htmlFor="ctaUrl" required>
+                Adresse du bouton (https://…)
+              </Label>
+              <Input
+                id="ctaUrl"
+                name="ctaUrl"
+                type="url"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                placeholder="https://"
+              />
+            </div>
+          )}
+        </div>
+      )}
       {(topic === "EVENT" || topic === "OFFER") && (
         <fieldset
           className="grid gap-3 rounded-xl border border-border bg-surface-2/60 p-4 lg:grid-cols-2"
@@ -152,7 +160,7 @@ export function PostFields({
             <Input id="eventStartDate" name="eventStartDate" type="date" defaultValue={v.eventStartDate ?? ""} />
           </div>
           <div>
-            <Label htmlFor="eventStartTime">Heure de début (facultatif)</Label>
+            <Label htmlFor="eventStartTime">Heure de début (sinon, dès minuit)</Label>
             <Input id="eventStartTime" name="eventStartTime" type="time" defaultValue={v.eventStartTime ?? ""} />
           </div>
           <div>
@@ -162,7 +170,7 @@ export function PostFields({
             <Input id="eventEndDate" name="eventEndDate" type="date" defaultValue={v.eventEndDate ?? ""} />
           </div>
           <div>
-            <Label htmlFor="eventEndTime">Heure de fin (facultatif)</Label>
+            <Label htmlFor="eventEndTime">Heure de fin (sinon, 23 h 59)</Label>
             <Input id="eventEndTime" name="eventEndTime" type="time" defaultValue={v.eventEndTime ?? ""} />
           </div>
           {topic === "OFFER" && (

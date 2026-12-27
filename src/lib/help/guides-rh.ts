@@ -456,8 +456,8 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     title: "Installer la pointeuse sur une tablette",
     steps: [
       "Installez l'application Pointeuse sur la tablette.",
-      "Donnez un nom à la tablette, puis touchez « Créer le code d'appairage ».",
-      "Tapez ce code sur la tablette : elle s'ouvre sur la borne.",
+      "Donnez un nom à la tablette, puis touchez « Créer le code ».",
+      "Sur la tablette, touchez « Relier cet appareil », puis tapez ce code : elle s'ouvre sur la borne.",
       "Chaque salarié touche sa carte, puis signe au doigt.",
     ],
     href: "/pointeuse/appareils",

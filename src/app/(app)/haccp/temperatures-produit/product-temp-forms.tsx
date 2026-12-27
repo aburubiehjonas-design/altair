@@ -1,7 +1,8 @@
 "use client";
+import { useActionGardee } from "@/components/ui/action-gardee";
 import { useHeureServeur } from "@/lib/haccp/heure-serveur";
 import { dureeEcoulee, dureeMinutes } from "@/lib/haccp/service-time";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { finishProductTempAction, startProductTempAction } from "../actions";
 import { Alert, Input, Label } from "@/components/ui/primitives";
@@ -165,7 +166,7 @@ export function FinishForm({
   /** Heure du serveur à la préparation de la page (voir useHeureServeur). */
   depart: number;
 }) {
-  const [s, action, pending] = useActionState(sansCoupure(finishProductTempAction), idle);
+  const [s, action, pending] = useActionGardee(finishProductTempAction);
   const actionSubmit = useKeptSubmit(s, action);
   const [temp, setTemp] = useState("");
   const now = useHeureServeur(30_000, depart);

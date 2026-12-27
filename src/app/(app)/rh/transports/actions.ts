@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { pluriel } from "@/lib/format/pluriel";
 import { TransportError, addPass, deletePass, reviewPass, sendTransportRequests } from "@/lib/services/team/transport";
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { todayParis } from "@/lib/web/scope";
@@ -95,9 +96,17 @@ export async function sendRequestsAction(_p: FormState, f: FormData): Promise<Fo
       todayParis(),
       one ? [one] : undefined,
     );
-    if (!r.sent) return r.skipped ? "Déjà demandé ce mois-ci : pas de nouvelle relance." : "Personne à relancer.";
-    return r.sent === 1
-      ? "Demande envoyée dans l'appli du salarié."
-      : `${r.sent} demandes envoyées dans l'appli des salariés.`;
+    const without = !r.noAccess
+      ? ""
+      : one
+        ? "Ce salarié n'a pas encore l'appli : demandez-lui son justificatif, ou donnez-lui l'accès depuis sa fiche."
+        : `${pluriel(r.noAccess, "salarié n'a", "salariés n'ont")} pas encore l'appli : demandez le justificatif directement.`;
+    if (!r.sent && !r.skipped) return without || "Personne à relancer.";
+    const said = !r.sent
+      ? "Déjà demandé ce mois-ci : pas de nouvelle relance."
+      : r.sent === 1
+        ? "Demande envoyée dans l'appli du salarié."
+        : `${r.sent} demandes envoyées dans l'appli des salariés.`;
+    return [said, without].filter(Boolean).join(" ");
   });
 }
