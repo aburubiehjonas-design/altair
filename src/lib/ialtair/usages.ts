@@ -6999,21 +6999,6 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("verres?|assiettes?|couverts|vaisselle"),
-      mots("sales?|taches?|tachee?s?|blancs|voilee?s?|mal lavee?s?|pas propres?|traces?|opaques?"),
-      mots("lave (?:vaisselle|verres?)|machine|plonge|sort(?:ent)?|ressort(?:ent)?"),
-    ],
-    sauf: mots("combien"),
-    dit: {
-      titre: "La vaisselle sort sale de la machine",
-      texte:
-        "Ne servez pas dedans : relavez à la main en attendant. Videz la machine et nettoyez les filtres, puis débouchez les bras de lavage. Regardez les bidons de lavage et de rinçage, puis le sel. Rincez les assiettes avant et ne chargez pas trop le panier. Des verres blancs viennent souvent du calcaire. Si l'eau reste tiède, appelez le dépanneur : la chaleur fait partie du lavage.",
-      page: { href: "/administratif/pannes", label: "Signaler la panne" },
-      certitude: "partielle",
-    },
-  },
-  {
-    si: [
       mots("clients?|clientele|habitues"),
       mots(
         "viennent (?:de )?moins(?: en moins)?(?: souvent)?|ne (?:reviennent|viennent) (?:plus|pas)|reviennent (?:pas|plus|moins)|desertent",

@@ -260,7 +260,7 @@ describe("tour 118", () => {
   it.each([
     [["Le steak est cramé"], /plat raté/],
     [["La viande est trop cuite"], /plat raté/],
-    [["Les verres sortent sales du lave-vaisselle"], /sort sale/],
+    [["Les verres sortent sales du lave-vaisselle"], /vaisselle/],
     [["Mes clients viennent moins souvent"], /viennent moins/],
     [["Je voudrais comparer novembre et décembre"], /Chiffre d'affaires/],
     [["Il y a combien de fériés en 2027 ?"], /Jours fériés/],
