@@ -7,6 +7,7 @@ import { Alert, EmptyState } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { SignPeriodForm } from "../sign-period";
 import { NotLinked } from "@/components/team/my-space/not-linked";
+import { topFirst } from "@/components/team/my-space/recent-first";
 import { BackLink } from "@/components/team/my-space/back-link";
 
 const dayName = (d: string) => DAY_LABELS[(new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7]!.slice(0, 3);
@@ -28,7 +29,9 @@ export default async function SignPage({
   const focus = all.find((p) => p.period === sp.periode && p.start === sp.debut);
   // Alerte ancienne : sans un mot, une autre période s'affichait à la place de celle qu'elle annonçait.
   const gone = !focus && !!sp.debut && all.length > 0;
-  const list = focus ? [focus, ...all.filter((p) => p !== focus)] : all;
+  const isDone = (p: (typeof all)[number]) => p.upToDate && !!p.signedAt;
+  // Ce qui reste à signer avant les périodes déjà signées : un vieux mois oublié était tout en bas, sous douze semaines (tour 110).
+  const list = topFirst(focus ? [focus, ...all.filter((p) => p !== focus)] : all, (p) => p === focus || !isDone(p));
   return (
     <>
       <BackLink href="/mon-planning">Mon planning</BackLink>
@@ -41,13 +44,13 @@ export default async function SignPage({
         <div className="space-y-4" data-sign-periods>
           {gone && (
             <Alert tone="info" title="La période de ce lien n'est plus à signer">
-              {all.some((p) => !(p.upToDate && p.signedAt))
+              {all.some((p) => !isDone(p))
                 ? "Voici les autres périodes envoyées par votre responsable."
                 : "Vous n'avez rien à signer. Voici les dernières périodes envoyées."}
             </Alert>
           )}
           {list.map((p) => {
-            const done = p.upToDate && p.signedAt;
+            const done = isDone(p);
             return (
               <section
                 key={p.period + p.start}

@@ -18,6 +18,7 @@ import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
 import { assertEmployeePeriodOpen, assertPeriodOpen } from "@/lib/services/finance/period-guard";
 import { timesheetDays, timesheetTotals, monthDays } from "@/lib/team/timesheet";
+import { dayHalves, onDayRate } from "@/lib/team/day-rate";
 import { HR_DOC_LABELS, type HrDocKind } from "@/lib/team/documents";
 import { CATEGORIES, HCR_LEVELS, HCR_STEPS, MEAL_BENEFITS, CDD_REASONS, hcrPosition } from "@/lib/team/hr";
 import { generateHrDocument, type DocOptions } from "@/lib/services/team/hr-documents";
@@ -204,7 +205,14 @@ export async function monthlyWorkedHours(
         ),
       ),
   ]);
-  const out: { month: string; minutes: number; partial: boolean; pendingClock: number }[] = [];
+  const contracts = await dbx
+    .select()
+    .from(schema.employeeContracts)
+    .where(and(eq(schema.employeeContracts.organizationId, org), eq(schema.employeeContracts.employeeId, e.id)))
+    .orderBy(asc(schema.employeeContracts.startDate));
+  const halfDays = new Set(absences.filter((a) => a.part !== "journee").map((a) => a.date));
+  /** `dayRate` : demi-journées travaillées au forfait en jours (C02-263), null pour un contrat aux heures. */
+  const out: { month: string; minutes: number; partial: boolean; pendingClock: number; dayRate: number | null }[] = [];
   for (let i = 0; i < months; i++) {
     const m = monthBefore(last, i);
     const days = timesheetDays(
@@ -215,11 +223,13 @@ export async function monthlyWorkedHours(
     ).filter((d) => d.date <= today);
     const t = timesheetTotals(days);
     if (!t.minutes && !shifts.some((s) => s.date.startsWith(m))) continue;
+    const inDays = days.filter((d) => d.minutes > 0 && onDayRate(contracts, d.date));
     out.push({
       month: m,
       minutes: t.minutes,
       partial: m === last && monthDays(m).at(-1)! > today,
       pendingClock: t.pendingClock,
+      dayRate: inDays.length ? inDays.reduce((n, d) => n + dayHalves(halfDays.has(d.date)), 0) : null,
     });
   }
   return out;

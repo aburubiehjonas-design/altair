@@ -17,6 +17,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { allFor } from "@/lib/db/concurrency";
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { dueWeeklyHours, isActiveOn } from "@/lib/team/hr";
+import { workRegime } from "@/lib/team/heures-legales";
 import { visibleAbsenceKind } from "@/lib/team/absence-privacy";
 import { contractWeek, paidAbsenceTenths } from "@/lib/team/hour-bank-absences";
 import { dayMinutesAcross } from "@/lib/team/day-hours";
@@ -290,6 +291,10 @@ async function workedDaysUncached(
 const rbDaysOf = (rows: readonly { kind: string; part: string }[]) =>
   rows.filter((a) => a.kind === "recup_bande").reduce((n, a) => n + (a.part === "journee" ? 1 : 0.5), 0);
 
+/** Durée due à la semaine : un dirigeant ou un stagiaire n'a pas d'heures à rattraper ni à récupérer (C02-262). */
+const bankHours = (c: Parameters<typeof dueWeeklyHours>[0] & Parameters<typeof workRegime>[0]) =>
+  c && workRegime(c) === "heures" ? dueWeeklyHours(c) : null;
+
 /** Calcul commun (droits vérifiés par l'appelant). */
 async function computeHourBank(
   ctx: AccessContext,
@@ -359,7 +364,7 @@ async function computeHourBank(
     const current = own
       .filter((c) => isActiveOn(c, asOf) || c.startDate <= asOf)
       .sort((a, b) => (a.startDate < b.startDate ? 1 : -1))[0];
-    const contractMinutes = dueWeeklyHours(current) ? Math.round(Number(dueWeeklyHours(current)) * 60) : null;
+    const contractMinutes = bankHours(current) ? Math.round(Number(bankHours(current)) * 60) : null;
     // Corrections et reports (v0.295) : le report de l'année précédente ouvre le compteur au 1er janvier.
     const adj = adjustmentsBy.get(e.id) ?? [];
     const opening = adj
@@ -383,10 +388,13 @@ async function computeHourBank(
     };
     const corrUpTo = (d: string) => corr.filter((a) => a.effectiveDate <= d).reduce((n, a) => n + a.minutes, 0);
     const hasAdj = opening !== 0 || corr.length > 0 || !!report;
-    // Forfait en jours : pas de ligne vide à 0 h, sauf solde ancien à régler (C02-214).
-    const daysOnly = current?.timeMeasure === "jours" && !hasAdj;
+    // Forfait en jours, dirigeant, stagiaire, extra sans durée : pas de ligne vide à 0 h, sauf solde ancien à régler (C02-214, C02-262).
+    const noHours =
+      !!current &&
+      !hasAdj &&
+      (workRegime(current) !== "heures" || (current.kind === "extra" && contractMinutes === null));
     if (!dates.length) {
-      if (daysOnly) continue;
+      if (noHours) continue;
       if (!e.archivedAt && ((current && (current.endDate === null || current.endDate >= yearStart)) || hasAdj)) {
         const bal = opening + corrUpTo(addDays(refMonday, 6));
         out.push({
@@ -416,7 +424,7 @@ async function computeHourBank(
       const week = contractWeek(
         days.map((date) => {
           const c = own.find((x) => isActiveOn(x, date)),
-            hours = dueWeeklyHours(c);
+            hours = bankHours(c);
           return { date, weeklyMinutes: c && (hours ? Math.round(Number(hours) * 60) : null) };
         }),
       );
@@ -475,7 +483,7 @@ async function computeHourBank(
             !counted.has(mondayOf(a.effectiveDate)),
         )
         .reduce((n, a) => n + a.minutes, 0);
-    if (daysOnly && !weeks.length) continue;
+    if (noHours && !weeks.length) continue;
     const rbPlanned = rbDaysOf(abs.filter((a) => a.date > addDays(refMonday, 6)));
     out.push({
       id: e.id,

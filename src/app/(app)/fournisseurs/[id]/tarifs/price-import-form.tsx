@@ -12,7 +12,7 @@ import { PricePreview } from "./price-preview";
 const idle: PriceImportState = { status: "idle" };
 // Tour 16 (v0.875) : une coupure de réseau pendant la lecture du fichier affiche un message au lieu de la page d'erreur.
 const readList = (p: PriceImportState, f: FormData): Promise<PriceImportState> =>
-  envoiSansCoupure(previewPriceListAction(p, f), { status: "error" as const, message: MESSAGE_COUPURE });
+  envoiSansCoupure(previewPriceListAction(p, f), { status: "error" as const, message: MESSAGE_COUPURE }, f);
 /** Photo prise de travers : redressée sur l'appareil, puis relue une seule fois. */
 const previewSansCoupure = async (p: PriceImportState, f: FormData): Promise<PriceImportState> => {
   const r = await readList(p, f);

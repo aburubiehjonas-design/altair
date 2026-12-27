@@ -46,7 +46,7 @@ export async function notifyListingClosed(
 /**
  * Note changée par le client. La règle de l'avis suit la nouvelle note. Tombée à 3 étoiles ou moins : les responsables sont
  * prévenus, car rien ne le montrait, surtout quand la réponse déjà en ligne remercie encore pour l'ancienne note.
- * Même chose si un avis de 3 étoiles ou moins parle maintenant d'un sujet sensible (C16-173).
+ * Même chose si l'avis parle maintenant d'un sujet sensible, à toute note (C16-173, C21-233).
  */
 export async function reviewRewritten(
   tx: Tx,
@@ -62,7 +62,7 @@ export async function reviewRewritten(
     .set({ ruleAction: policy.levels[Number(levelOf(r.to)) as Level].action })
     .where(and(eq(V.id, reviewId), eq(V.organizationId, organizationId)));
   const lower = r.to < r.from;
-  if ((!lower && !r.topics.length) || r.to > 3 || r.settled) return;
+  if ((!lower && !r.topics.length) || (r.to > 3 && !r.topics.length) || r.settled) return;
   const about = r.topics.join(", ");
   const [est] = await tx
     .select({ name: schema.establishments.name })

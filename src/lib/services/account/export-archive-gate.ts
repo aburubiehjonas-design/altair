@@ -31,6 +31,14 @@ export async function recentExportAt(
   return r?.at ?? null;
 }
 
+/** Passé ce délai, la page de suppression rappelle que les saisies faites depuis ne sont pas dans l'archive (C07-173). */
+const ARCHIVE_FRAICHE_MS = 3_600_000;
+
+/** L'archive date-t-elle de plus d'une heure ? Elle reste acceptée, mais ce qui a été saisi depuis n'y est pas. */
+export function archiveAncienne(at: Date | null, now = new Date()): boolean {
+  return at !== null && now.getTime() - at.getTime() > ARCHIVE_FRAICHE_MS;
+}
+
 /** Une archive complète a-t-elle été téléchargée ces derniers jours (condition d'une suppression ou d'une fermeture) ? */
 export async function hasRecentExport(organizationId: string, dbx: DB = defaultDb, now = new Date()): Promise<boolean> {
   return (await recentExportAt(organizationId, dbx, now)) !== null;

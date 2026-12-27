@@ -222,7 +222,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
           )}
           {c.results && (
             <Card className="min-w-0 space-y-2 text-sm">
-              <h2 className="text-lead font-semibold text-fg">Réservations</h2>
+              <h2 className="text-lead font-semibold text-fg">Ce que l&apos;envoi a donné</h2>
               <dl className="space-y-1">
                 <div className="flex justify-between gap-3">
                   <dt>Destinataires</dt>
@@ -242,15 +242,31 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
                   <dt>Couverts réservés</dt>
                   <dd className="num">{c.results.covers}</dd>
                 </div>
+                {c.results.walkIns !== null && (
+                  <div className="flex justify-between gap-3">
+                    <dt>Clients revenus sans réserver (carte tamponnée)</dt>
+                    <dd className="num" data-result-walkins>
+                      {c.results.walkIns}
+                    </dd>
+                  </div>
+                )}
+                {c.results.groupRequests !== null && (
+                  <div className="flex justify-between gap-3">
+                    <dt>Demandes de groupe</dt>
+                    <dd className="num" data-result-groups>
+                      {c.results.groupRequests}
+                    </dd>
+                  </div>
+                )}
                 <div className="flex justify-between gap-3">
                   <dt>Désabonnements</dt>
                   <dd className="num">{c.results.unsubscribed}</dd>
                 </div>
               </dl>
               <p className="text-xs text-muted">
-                Réservations prises par les destinataires après l&apos;envoi : un indice d&apos;efficacité, pas une
-                preuve que l&apos;e-mail les a provoquées. Le chiffre d&apos;affaires par client n&apos;est pas connu
-                (la caisse ne relie pas les tickets aux clients).
+                Ce que les destinataires ont fait après l&apos;envoi : un indice d&apos;efficacité, pas une preuve que
+                l&apos;e-mail en est la cause. Le chiffre d&apos;affaires par client n&apos;est pas connu (la caisse ne
+                relie pas les tickets aux clients).
               </p>
             </Card>
           )}

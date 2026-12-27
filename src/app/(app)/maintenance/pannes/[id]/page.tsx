@@ -12,10 +12,10 @@ import {
   listInterventions,
 } from "@/lib/services/compliance/maintenance";
 import { plannedVisits } from "@/lib/services/compliance/maintenance-passages";
-import { issueNotes, pastRepairs } from "@/lib/services/compliance/maintenance-suivi";
+import { canSayStillBroken, issueNotes, pastRepairs } from "@/lib/services/compliance/maintenance-suivi";
 import { whoToCall } from "@/lib/services/compliance/maintenance-contacts";
 import { issueRepairs } from "@/lib/services/compliance/maintenance-repairs";
-import { isPremises, skippedStages } from "@/lib/maintenance/rules";
+import { TEAM_STAGES, isPremises, skippedStages } from "@/lib/maintenance/rules";
 import { siPersonne } from "@/lib/notify/prevenu";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, PageHeader } from "@/components/ui/primitives";
@@ -70,8 +70,6 @@ export default async function IssuePage({
   ]);
   const active = invoices.find((i) => !i.cancelledAt) ?? null;
   const today = todayParis();
-  // L'équipe ne voit pas les devis : rien n'est dit d'eux.
-  const skipped = costs ? skippedStages(data) : new Set<string>();
   return (
     <>
       <RestaurantFiche id={issue.establishmentId} />
@@ -95,9 +93,14 @@ export default async function IssuePage({
       )}
 
       <div className={costs ? undefined : "max-w-3xl"}>
-        <Stages stage={stage} closed={closed} skipped={skipped} />
+        {costs ? (
+          <Stages stage={stage} closed={closed} skipped={skippedStages(data)} />
+        ) : (
+          // L'équipe ne voit pas les devis : rien n'est dit d'eux.
+          <Stages stage={issue.status} closed={issue.status === "resolu"} stages={TEAM_STAGES} />
+        )}
       </div>
-      {closed && issue.status === "resolu" && (
+      {costs && closed && issue.status === "resolu" && (
         <div className="mb-4">
           <Alert
             tone="success"
@@ -135,6 +138,15 @@ export default async function IssuePage({
             today={today}
             canManage={canManage}
             canCorrect={canCorrect}
+            precision={
+              canManage || issue.retired || !hasPermission(s.ctx, "maintenance.report")
+                ? null
+                : issue.status !== "resolu"
+                  ? "precision"
+                  : canSayStillBroken(issue)
+                    ? "revenue"
+                    : null
+            }
             others={others}
           />
 

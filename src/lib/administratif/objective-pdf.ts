@@ -18,7 +18,6 @@ import {
   SLOTS,
   WEEKDAYS_SHORT,
   type WeekNote,
-  byGap,
   cents,
   dayLabel,
   divide,
@@ -32,6 +31,7 @@ import {
   payrollGap,
   percent,
   rangeLabel,
+  rankedWeeks,
   shareOf,
   shiftMonth,
   signed,
@@ -440,7 +440,7 @@ export function priorities(r: MonthReview, next: ObjectiveMonth): Insight[] {
       text: `C'est ${percent(next.maxPct)} des ventes hors taxes.`,
     });
   else {
-    const best = [...r.weeks].filter((w) => w.totals.gap !== null).sort(byGap)[0];
+    const best = rankedWeeks(r.weeks)[0];
     if (best && !isNegative(best.totals.gap!))
       out.push({
         title: `Refaire la semaine du ${rangeLabel(best.from, best.to)}`,
@@ -499,19 +499,19 @@ export async function reviewPdf(r: MonthReview, next: ObjectiveMonth, team: bool
     500,
     370,
   );
-  const ranked = [...r.weeks].filter((w) => w.totals.gap !== null).sort(byGap);
+  const ranked = rankedWeeks(r.weeks);
   const silent = r.totals.silent;
   d.points(
     ranked.length
       ? [
           {
-            title: `Meilleure semaine : ${rangeLabel(ranked[0]!.from, ranked[0]!.to)}`,
+            title: `Meilleure semaine : du ${rangeLabel(ranked[0]!.from, ranked[0]!.to)}`,
             text: `${signed(ranked[0]!.totals.gap!)} par rapport à son objectif.`,
           },
           ...(ranked.length > 1
             ? [
                 {
-                  title: `La plus basse : ${rangeLabel(ranked.at(-1)!.from, ranked.at(-1)!.to)}`,
+                  title: `La plus basse : du ${rangeLabel(ranked.at(-1)!.from, ranked.at(-1)!.to)}`,
                   text: `${signed(ranked.at(-1)!.totals.gap!)} par rapport à son objectif.`,
                 },
               ]

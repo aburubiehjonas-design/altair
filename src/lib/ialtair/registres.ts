@@ -93,7 +93,7 @@ const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
       "(?:controles?|temperatures?) (?:de |des |du |de la )(?:plats?|cuissons?|remises? en temperature)|remises? en temperature|plats? (?:\\w+ ){0,2}remis en temperature|(?:cuissons?|temperatures? a coeur) (?:\\w+ ){0,2}(?:d |de )?(?:aujourd hui|hier|ce midi|ce matin|cette semaine)",
     ),
     sauf: mot(
-      "comment|pourquoi|quelle|combien de temps|norme|regles?|doit|faut|que faire|minimum|maximum|minutes?|heures?|obligatoires?|noter|c est quoi|temoins?",
+      "comment|pourquoi|quelle|combien de temps|norme|regles?|doit|faut|que faire|minimum|maximum|minutes?|heures?|obligatoires?|noter|c est quoi|temoins?|temperatures? de cuisson (?:d|du|de|des|pour)",
     ),
   },
   {

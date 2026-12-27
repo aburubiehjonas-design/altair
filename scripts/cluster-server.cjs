@@ -50,7 +50,8 @@ function stripInternalHeaders(http) {
  * attendent leur tour ici, avant tout calcul. Sans cette file, une seule personne qui ouvre beaucoup de pages lourdes en
  * même temps occupe la mémoire et les accès à la base de tous les restaurants.
  * - Lectures et envois comptés à part : l'envoi d'un formulaire peut relire une page du site avant de répondre, il ne doit
- *   jamais attendre une place qu'il occupe lui-même.
+ *   jamais attendre une place qu'il occupe lui-même. Un envoi qui n'est pas un geste d'ALTAIR (C13-241) ne fait
+ *   qu'afficher la page : il compte comme une lecture.
  * - Les pages préparées à l'avance par le navigateur passent après celle que la personne vient de demander.
  * - Une demande en attente dont la page a été fermée est oubliée sans être calculée.
  * - Une page fermée en plein calcul garde sa place tant que ses lectures de la base continuent (src/lib/db/travail-demande.ts) :
@@ -58,13 +59,17 @@ function stripInternalHeaders(http) {
  * - Visiteur sans connexion et fichiers fixes : non comptés.
  */
 const REGLES = {
-  places: { lecture: 2, envoi: 6 },
-  /** Un navigateur envoie jusqu'à 128 demandes à la fois (HTTP/2) : les photos d'une grande équipe attendent, jamais refusées. */
+  places: { lecture: 2, envoi: 2 },
+  /** Un navigateur en HTTP/2 envoie jusqu'à 128 demandes à la fois (photos d'une grande équipe) : aucune n'est refusée. */
   attente: 150,
   /** Page abandonnée : place rendue après `calme` ms sans lecture de la base, et de toute façon après `auPlus` ms. */
   abandon: { calme: 250, auPlus: 60_000 },
 };
 const COOKIE_CONNEXION = /(?:^|;\s*)(?:__Host-)?altair_(?:session|tablet)=([^;]+)/;
+/** Action serveur de Next : en-tête « next-action », ou formulaire en plusieurs parties quand la page n'a pas fini de charger. */
+const estUnGeste = (req) =>
+  req.method === "POST" &&
+  ("next-action" in req.headers || /^multipart\/form-data/i.test(req.headers["content-type"] ?? ""));
 function chacunSesPages(http, { places, attente, abandon } = REGLES) {
   /** Par connexion et par sorte : demandes en cours, demandes en attente. */
   const files = new Map();
@@ -75,7 +80,7 @@ function chacunSesPages(http, { places, attente, abandon } = REGLES) {
     if (event !== "request" || req.url.startsWith("/_next/static/")) return passer();
     const connexion = COOKIE_CONNEXION.exec(req.headers.cookie ?? "")?.[1];
     if (!connexion) return passer();
-    const sorte = req.method === "GET" || req.method === "HEAD" ? "lecture" : "envoi";
+    const sorte = estUnGeste(req) ? "envoi" : "lecture";
     const cle = `${sorte} ${connexion}`;
     let file = files.get(cle);
     if (!file) files.set(cle, (file = { enCours: 0, enAttente: [] }));

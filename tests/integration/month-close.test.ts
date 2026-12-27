@@ -159,6 +159,16 @@ describe("RH › Fin de mois", () => {
     expect(lines).toMatchObject([{ byKind: { conge_paye: 14 }, cpCounted: "6" }]);
     await db.delete(schema.planningAbsences).where(eq(schema.planningAbsences.employeeId, eva));
   });
+  it("mutuelle : rien à réclamer pour un stagiaire (C02-257)", async () => {
+    const c = schema.employeeContracts;
+    const [k] = await db.select().from(c).where(eq(c.employeeId, eva));
+    const mutuelle = async () =>
+      (await monthCloseView(A.ctx, est, "2026-11")).rows.find((r) => r.employeeId === eva)!.values.mutuelle;
+    await db.update(c).set({ kind: "stage" }).where(eq(c.id, k!.id));
+    expect(await mutuelle()).toBe("");
+    await db.update(c).set({ kind: k!.kind }).where(eq(c.id, k!.id));
+    expect(await mutuelle()).toBe("Non renseignée");
+  });
   it("variables de paie : heures, repas, absences, mouvements et montants", async () => {
     const v = await monthCloseView(A.ctx, est, "2026-11");
     const e = v.rows.find((r) => r.employeeId === eva)!.values;

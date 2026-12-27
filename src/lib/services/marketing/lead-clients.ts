@@ -9,7 +9,7 @@ import { anyUuid } from "@/lib/db/uuid-list";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { leadShown, type LeadStage } from "@/lib/commercial/rules";
 import { normalizePhone } from "@/lib/reservations/rules";
-import { loadCustomer, memesCoordonnees } from "@/lib/services/reservations/customers";
+import { clientDici, loadCustomer, memesCoordonnees } from "@/lib/services/reservations/customers";
 import { stampVisits, visitNotStamped } from "@/lib/services/reservations/visits";
 import { todayParis } from "@/lib/web/scope";
 
@@ -56,6 +56,30 @@ export async function customerLeads(ctx: AccessContext, customerId: string, now 
     shown: leadShown({ stage: r.stage as LeadStage, eventDate: r.eventDate, closedAt }, today, now),
   }));
 }
+/**
+ * Demandes de groupe encore en cours que l'effacement du client supprimera avec lui (C04-337) : tous les restaurants, comme
+ * l'effacement. La plus proche d'abord, une demande sans date à la fin.
+ */
+export async function leadsToErase(ctx: AccessContext, customerId: string, today: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "customers.manage");
+  const c = await loadCustomer(ctx, customerId, dbx);
+  if (c.anonymizedAt) return [];
+  const loose = memesCoordonnees(c, L.email, L.phone);
+  return dbx
+    .select({ eventDate: L.eventDate, guests: L.guests, stage: L.stage })
+    .from(L)
+    .where(
+      and(
+        eq(L.organizationId, ctx.organizationId),
+        ne(L.stage, "perdu"),
+        or(eq(L.customerId, c.id), loose ? and(isNull(L.customerId), loose) : undefined),
+        // Sans date : 90 jours, comme `awaitedForGroup`.
+        sql`coalesce(${L.eventDate}, (${L.createdAt} at time zone 'Europe/Paris')::date + 90) >= ${today}::date`,
+      ),
+    )
+    .orderBy(sql`${L.eventDate} asc nulls last`, asc(L.createdAt));
+}
+
 export type CustomerLead = Awaited<ReturnType<typeof customerLeads>>[number];
 
 export type KnownClient = {
@@ -85,6 +109,7 @@ export async function knownClients(
       email: C.email,
       vip: C.vip,
       allergies: C.allergies,
+      mine: sql<boolean>`${clientDici(ctx) ?? sql`true`}`,
     })
     .from(C)
     .where(
@@ -112,9 +137,8 @@ export async function knownClients(
     .groupBy(R.customerId);
   const sp = stampVisits(dbx, ctx.organizationId, own);
   const stamps = await dbx.select({ id: sp.customerId, n: sp.n }).from(sp).where(anyUuid(sp.customerId, ids));
-  // Même règle que la fiche client : une personne limitée à son restaurant ne lit que les clients qui y ont réservé.
-  const reads = (id: string) =>
-    hasPermission(ctx, "customers.view") && (own === null || booked.some((b) => b.id === id));
+  // Même règle que la fiche client : une personne limitée à son restaurant ne lit que les clients de ce restaurant.
+  const reads = (id: string) => hasPermission(ctx, "customers.view") && files.some((f) => f.id === id && f.mine);
   const out = new Map<string, KnownClient>();
   for (const l of leads) {
     const phone = normalizePhone(l.phone),

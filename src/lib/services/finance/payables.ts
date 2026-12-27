@@ -8,13 +8,14 @@
  *   ALTAIR relit ensuite l'état du paiement à chaque synchronisation. La décision reste dans ALTAIR, jamais envoyée.
  * Montants au centime (`Money`) ; une échéance absente s'affiche « Sans échéance », jamais inventée.
  */
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, addDays } from "@/lib/finance";
 import { invoiceBoard } from "@/lib/services/finance/invoice-board";
 import { isUuid, requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
+import { pluriel } from "@/lib/format/pluriel";
 import { DomainError } from "@/lib/errors";
 import { UNPROCESSED_PAYMENT_STATUS } from "@/lib/pennylane/client";
 
@@ -39,7 +40,13 @@ export const PAYMENT_DETAIL: Record<string, string> = {
   fully_paid: "Payée",
 };
 /** Paiement déjà lancé dans Pennylane : plus rien à faire, on attend qu'il passe. */
-const ON_ITS_WAY = new Set(["payment_scheduled", "payment_in_progress", "payment_emitted", "payment_found"]);
+const ON_ITS_WAY: ReadonlySet<string> = new Set([
+  "payment_scheduled",
+  "payment_in_progress",
+  "payment_emitted",
+  "payment_found",
+]);
+export const paymentOnItsWay = (status: string | null) => status !== null && ON_ITS_WAY.has(status);
 
 export interface Payable {
   id: string;
@@ -185,7 +192,7 @@ export async function payables(
         decisionReason: manual ? r.payDecisionReason : autoHold,
         decisionAuto: !manual,
         paymentDetail: st && st !== "to_be_paid" ? (PAYMENT_DETAIL[st] ?? null) : null,
-        onItsWay: ON_ITS_WAY.has(st),
+        onItsWay: paymentOnItsWay(st),
       };
     })
     .sort(
@@ -222,6 +229,48 @@ export async function unprocessedPayables(
     );
   const open = rows.filter((r) => isOpen(leftOf(r)));
   return { count: open.length, totalTtc: open.reduce((t, r) => t.add(Money.of(leftOf(r)!)), Money.zero()) };
+}
+
+/**
+ * Factures à payer dont Pennylane ne donne pas le reste (C19-372) : sans aucun montant, elles manquent à la liste ; payées en
+ * partie sans reste, elles y sont comptées en entier. La page et IA.LTAIR le disent. Droit « finance.view ».
+ */
+export async function unreadPayables(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  dbx: DB = defaultDb,
+): Promise<string[]> {
+  assertPermission(ctx, "finance.view");
+  const scope = establishmentIds.filter((id) => ctx.establishmentIds === null || ctx.establishmentIds.includes(id));
+  if (!scope.length) return [];
+  const R = schema.pennylaneRecords;
+  const rows = await dbx
+    .select({ status: R.paymentStatus, amount: R.amount })
+    .from(R)
+    .where(
+      and(
+        eq(R.organizationId, ctx.organizationId),
+        inArray(R.establishmentId, scope),
+        eq(R.kind, "supplier_invoice"),
+        inArray(R.paymentStatus, ["unpaid", "partial"]),
+        isNull(R.remaining),
+        sql`coalesce(${R.raw}->>'payment_status', '') <> ${UNPROCESSED_PAYMENT_STATUS}`,
+      ),
+    );
+  const lost = rows.filter((r) => r.amount === null).length;
+  const whole = rows.filter((r) => r.amount !== null && r.status === "partial" && isOpen(r.amount)).length;
+  return [
+    ...(lost
+      ? [
+          `${pluriel(lost, "facture")} sans montant lu dans Pennylane : non ${lost > 1 ? "comptées" : "comptée"}, le total à payer est plus élevé.`,
+        ]
+      : []),
+    ...(whole
+      ? [
+          `${pluriel(whole, "facture payée", "factures payées")} en partie, reste inconnu : ${whole > 1 ? "comptées" : "comptée"} en entier.`,
+        ]
+      : []),
+  ];
 }
 
 /** Avoir fournisseur pas encore utilisé (reste négatif dans Pennylane) : à déduire du total à payer (audit FI-13). */

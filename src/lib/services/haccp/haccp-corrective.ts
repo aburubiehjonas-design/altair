@@ -16,7 +16,7 @@ import { aLieu } from "@/lib/format/lieu";
 import { serviceDayBetween, serviceDayStart } from "@/lib/db/service-day";
 import { serviceDayIs, serviceDayOf, serviceTimeOf } from "@/lib/db/service-day";
 import { serviceDay } from "@/lib/haccp/service-time";
-import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { chacun } from "@/lib/ops/chacun";
@@ -30,6 +30,7 @@ import { silentSensorIds } from "@/lib/services/haccp/sensor-watch";
 import { previousDay, SENSOR_SILENT_MINUTES, type CorrectiveSource } from "@/lib/haccp/automation";
 import { HaccpError } from "@/lib/haccp/errors";
 import { openFromSettings } from "@/lib/haccp/opening";
+import { addDaysIso } from "@/lib/haccp/kitchen-labels";
 import { countsAsRound } from "@/lib/db/reading-rounds";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -185,6 +186,34 @@ export async function closeForSettledLotsTx(tx: Tx | DB, ctx: AccessContext, lot
     why: how,
     label: "Lot sorti du stock",
   });
+}
+
+/**
+ * C16-275 : sonde ou frigo retiré, ou suivi coupé. L'écart « sonde muette » demandait encore de vérifier la pile, relances à la
+ * direction comprises, pour un appareil qui n'est plus là. Un écart de température, lui, reste à juger.
+ */
+export async function closeForRetiredSensorsTx(tx: Tx | DB, ctx: AccessContext, sensorIds: string[], label: string) {
+  return closeForCancelledSourceTx(tx, ctx, {
+    source: "sonde_muette",
+    sourceIds: sensorIds,
+    why: "ses mesures ne sont plus attendues.",
+    label,
+  });
+}
+
+/** Même règle pour toutes les sondes d'un équipement. */
+export async function closeForRetiredEquipmentTx(tx: Tx | DB, ctx: AccessContext, equipmentId: string, label: string) {
+  const T = schema.temperatureSensors;
+  const sensors = await tx
+    .select({ id: T.id })
+    .from(T)
+    .where(and(eq(T.organizationId, ctx.organizationId), eq(T.equipmentId, equipmentId)));
+  return closeForRetiredSensorsTx(
+    tx,
+    ctx,
+    sensors.map((s) => s.id),
+    label,
+  );
 }
 
 export const manualSchema = z.object({
@@ -639,7 +668,13 @@ export async function openDaysOf(
       if (rule) out.add(`${est}|${day}`);
       else if (rule === null) unset.push({ est, day });
     }
-  if (!unset.length) return out;
+  if (unset.length) await openByPlanning(dbx, unset, out);
+  await sansLesConges(dbx, establishmentIds, days, settings, out);
+  return out;
+}
+
+/** Aucun jour réglé : le planning, puis ce qui a été fait, disent si le restaurant a ouvert. */
+async function openByPlanning(dbx: DB, unset: { est: string; day: string }[], out: Set<string>) {
   const weeks = unset.map((x) => weekOf(x.day)).sort();
   const sh = schema.shifts;
   // Semaines entières (lundi-dimanche) : l'index (établissement, date) ne lit que cette période.
@@ -657,7 +692,81 @@ export async function openDaysOf(
   for (const { est, day } of unset)
     if (!inWeek.has(`${est}|${weekOf(day)}`) || onDay.has(`${est}|${day}`) || (await activityOnDay(dbx, est, day)))
       out.add(`${est}|${day}`);
-  return out;
+}
+
+/** Une privatisation ferme les réservations un jour ou deux, cuisine ouverte ; à partir de trois jours de suite, ce sont des congés. */
+const CONGES_JOURS = 3;
+
+/**
+ * Congés notés seulement dans Réservations (C16-273) : les relevés étaient réclamés chaque jour à un restaurant fermé, téléphone et
+ * e-mail compris. Fermé si trois jours de suite ou plus y sont notés fermés, sans créneau au planning, sans rien de fait ce jour-là,
+ * et si personne n'a touché « On est ouvert ». Retire ces jours de `out`.
+ */
+async function sansLesConges(
+  dbx: DB,
+  establishmentIds: readonly string[],
+  days: readonly string[],
+  settings: ReadonlyMap<string, { openOn: string | null; openDays: string[] | null }>,
+  out: Set<string>,
+) {
+  if (!out.size) return;
+  const X = schema.reservationExceptions,
+    sh = schema.shifts;
+  const sorted = [...days].sort();
+  const [from, to] = [addDaysIso(sorted[0]!, 1 - CONGES_JOURS), addDaysIso(sorted.at(-1)!, CONGES_JOURS - 1)];
+  const noted = new Set(
+    (
+      await dbx
+        .select({ est: X.establishmentId, day: X.day })
+        .from(X)
+        .where(
+          and(
+            inArray(X.establishmentId, [...establishmentIds]),
+            eq(X.closed, true),
+            isNull(X.serviceId),
+            gte(X.day, from),
+            lte(X.day, to),
+          ),
+        )
+    ).map((x) => `${x.est}|${x.day}`),
+  );
+  if (!noted.size) return;
+  const inLeave = (est: string, day: string) => {
+    if (!noted.has(`${est}|${day}`)) return false;
+    let run = 1;
+    for (const step of [-1, 1])
+      for (let d = addDaysIso(day, step); run < CONGES_JOURS && noted.has(`${est}|${d}`); d = addDaysIso(d, step))
+        run++;
+    return run >= CONGES_JOURS;
+  };
+  const maybe = establishmentIds.flatMap((est) =>
+    days
+      .filter((day) => {
+        const st = settings.get(est);
+        const saidOpen = st?.openOn === day || !!st?.openDays?.includes(day);
+        return out.has(`${est}|${day}`) && !saidOpen && inLeave(est, day);
+      })
+      .map((day) => ({ est, day })),
+  );
+  if (!maybe.length) return;
+  const planned = new Set(
+    (
+      await dbx
+        .selectDistinct({ est: sh.establishmentId, day: sql<string>`${sh.date}::text` })
+        .from(sh)
+        .where(
+          and(
+            inArray(sh.establishmentId, [...establishmentIds]),
+            inArray(
+              sh.date,
+              maybe.map((m) => m.day),
+            ),
+          ),
+        )
+    ).map((x) => `${x.est}|${x.day}`),
+  );
+  for (const { est, day } of maybe)
+    if (!planned.has(`${est}|${day}`) && !(await activityOnDay(dbx, est, day))) out.delete(`${est}|${day}`);
 }
 
 /** Quelque chose a été fait ce jour-là dans l'établissement (enregistrement HACCP, pointage ou vente). */
@@ -728,7 +837,8 @@ async function sondesMuettes({ now, today, dbx, suite, rep, open }: PasseHaccp) 
       `sonde ${s.id}`,
       async () => {
         if (!silentIds.has(s.id)) return;
-        // C01-173 : une sonde en panne une semaine ouvrait sept écarts à clore. Le premier suffit tant qu'il est ouvert.
+        // C01-173 : une sonde en panne une semaine ouvrait sept écarts à clore. Le premier suffit tant qu'il est ouvert, et
+        // que la sonde n'a rien renvoyé depuis (C16-276) : revenue puis de nouveau muette, c'est une autre coupure, à dire.
         const [waiting] = await dbx
           .select({ id: CA.id })
           .from(CA)
@@ -738,6 +848,7 @@ async function sondesMuettes({ now, today, dbx, suite, rep, open }: PasseHaccp) 
               eq(CA.source, "sonde_muette"),
               eq(CA.sourceId, s.id),
               isNull(CA.closedAt),
+              s.lastSeenAt ? gte(CA.detectedAt, s.lastSeenAt) : undefined,
             ),
           )
           .limit(1);
@@ -1020,6 +1131,15 @@ export const REMINDER_STEPS = [
   { key: "72h", hours: 72, direction: true },
 ] as const;
 const REMINDER_LOOKBACK_DAYS = 30;
+/**
+ * Rien ne presse tant que le restaurant est fermé (C16-274) : l'oubli de la veille du départ relançait la direction le lendemain puis
+ * trois jours plus tard, en pleins congés. Ces relances partent le jour de la réouverture ; sondes, rappels et TIAC n'attendent pas.
+ */
+const ATTEND_LA_REOUVERTURE: ReadonlySet<string> = new Set<CorrectiveSource>([
+  "releves_manquants",
+  "nettoyage_manquant",
+  "date_limite",
+]);
 /** Établissements lus à la fois. */
 const REMINDER_BATCH = 100;
 
@@ -1044,6 +1164,9 @@ export async function runCorrectiveReminders(
     organisationOuverte(CA.organizationId),
     gte(CA.detectedAt, since),
     lt(CA.detectedAt, new Date(now.getTime() - REMINDER_STEPS[0].hours * 3_600_000)),
+    // La sonde transmet de nouveau (C16-277) : l'écart reste à clore, mais « n'envoie plus de mesure » ne se relance pas.
+    sql`not (${CA.source} = 'sonde_muette' and exists (select 1 from ${schema.temperatureSensors} s
+      where s.id = ${CA.sourceId} and s.last_seen_at > ${CA.detectedAt}))`,
   );
   // Lus par lots d'établissements (C12-111) : un plafond commun de 5 000 écarts, les plus anciens d'abord, laissait les écarts
   // récents de tout le monde sans relance dès que quelques restaurants n'en fermaient plus.
@@ -1058,6 +1181,7 @@ export async function runCorrectiveReminders(
         id: CA.id,
         org: CA.organizationId,
         est: CA.establishmentId,
+        source: CA.source,
         title: CA.title,
         detectedAt: CA.detectedAt,
         proposed: CA.proposedAt,
@@ -1073,20 +1197,24 @@ export async function runCorrectiveReminders(
       if (list) list.push(r);
       else byEst.set(r.est, [r]);
     }
+    const enAttente = [...new Set(open.filter((r) => ATTEND_LA_REOUVERTURE.has(r.source)).map((r) => r.est))];
+    const ouverts = await openDaysOf(dbx, enAttente, [serviceDay(now)]);
     for (const [est, rows] of byEst) {
       await suite.essayer(`établissement ${est}`, async () => {
+        const ouvert = ouverts.has(`${est}|${serviceDay(now)}`);
         const due = rows.map((r) => ({ r, step: reminderStep(new Date(r.detectedAt), now)! })).filter((x) => x.step);
-        if (!due.length) return;
+        const aDire = due.filter(({ r }) => ouvert || !ATTEND_LA_REOUVERTURE.has(r.source));
+        if (!aDire.length) return;
         let told = 0;
         // Marque et message ensemble (C12-027), et rien si personne ne le reçoit (C16-207) : la relance repart à la passe suivante.
         const reached = await ifSomeoneTold(dbx, async (tx) => {
           // Par paquets (règle 23) : au-delà de 13 000 écarts, une seule écriture dépassait la limite de la base (C12-116).
           const keys = new Set<string>();
-          for (let k = 0; k < due.length; k += 500) {
+          for (let k = 0; k < aDire.length; k += 500) {
             const inserted = await tx
               .insert(A)
               .values(
-                due.slice(k, k + 500).map(({ r, step }) => ({
+                aDire.slice(k, k + 500).map(({ r, step }) => ({
                   organizationId: r.org,
                   establishmentId: est,
                   day: parisDay(new Date(r.detectedAt)),

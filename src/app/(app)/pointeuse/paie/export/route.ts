@@ -3,6 +3,7 @@ import { DomainError } from "@/lib/errors";
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { payrollMonth } from "@/lib/services/team/payroll";
+import { daysOf } from "@/lib/team/day-rate";
 import { contractKindLabel } from "@/lib/team/hr";
 import { decimalHours } from "@/lib/team/payroll";
 import { csvCell as cell } from "@/lib/web/csv";
@@ -60,6 +61,7 @@ export async function GET(req: Request) {
     "Congés payés comptés dans le seuil des heures sup (heures, non travaillées)",
     // C02-255 : la colonne « Congé payé (jours) » compte les jours posés, dimanche compris.
     `Congés payés décomptés du solde (jours ${p.cpUnit === "ouvres" ? "ouvrés" : "ouvrables"})`,
+    "Jours travaillés (forfait en jours)",
   ];
   const rows = p.rows.map((r) =>
     [
@@ -91,6 +93,7 @@ export async function GET(req: Request) {
       cpCounted(r.absenceDates.conge_paye ?? [], p.cpUnit)
         .toString()
         .replace(".", ","),
+      r.dayRate ? daysOf(r.dayRate.halves) : "",
     ].join(";"),
   );
   const body = "﻿" + [head.join(";"), ...rows].join("\r\n");
