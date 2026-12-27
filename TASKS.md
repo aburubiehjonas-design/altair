@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.14800.0 : aide, tours 123 à 125 (huit guides, 76 questions rejouées, thème « Les mots de l'écran » du lexique).
 - [x] Audit 360°, chantier 08, tours 112 à 114 (v0.2975.0) : mots anglais, espagnols et chinois dans la recherche, appareils de cuisson vers les pannes (C08-274, C08-275).
 - [x] Audit 360°, chantier 08, tours 109 à 111 (v0.2956.0) : consignes et numéros d'urgence dans la recherche, planning du week-end, « fermer pour travaux » (C08-271 à C08-273).
 - [x] v0.2963.0 : Aide, audit 360°, tours 120 à 122 : sept guides (recettes, stagiaire, deuxième restaurant…), 65 questions nouvelles dont 25 de salariés, plus de rappel de DPAE pour un stagiaire.

@@ -617,6 +617,9 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   {
     words: [
       "texte trop petit",
+      "c'est trop petit",
+      "lettres trop petites",
+      "je n'arrive pas à lire",
       "écrit trop petit",
       "agrandir le texte",
       "agrandir les lettres",

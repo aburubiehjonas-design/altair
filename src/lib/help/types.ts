@@ -40,6 +40,7 @@ export type HelpGuide = {
 };
 
 export const GLOSSARY_THEMES = [
+  { code: "ecran", label: "Les mots de l'écran" },
   { code: "chiffres", label: "Les chiffres" },
   { code: "achats", label: "Les achats et le stock" },
   { code: "hygiene", label: "L'hygiène" },
