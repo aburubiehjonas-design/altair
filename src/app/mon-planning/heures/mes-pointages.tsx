@@ -2,12 +2,11 @@
 import type { MyClockDay } from "@/lib/services/team/my-clock-days";
 import { FoldedList } from "@/components/team/my-space/folded-list";
 import { fmtHours } from "@/lib/team/planning";
+import { dateFr } from "@/lib/format/premier-du-mois";
 import { pluriel } from "@/lib/format/pluriel";
 
 const dayName = (iso: string) =>
-  new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(
-    new Date(`${iso}T12:00:00Z`),
-  );
+  dateFr({ weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
 const hour = (t: string) => t.replace(":", "h");
 
 /** Ce que le salarié doit savoir de cette journée, en phrases. */
