@@ -119,7 +119,7 @@ export async function saveLabContract(
         );
       if (!before) throw new HaccpError("Contrat introuvable.", { code: "introuvable" });
       // Écran resté ouvert pendant un changement de prestataire : la modification partait dans l'ancien contrat, sans le dire.
-      if (before.archivedAt) throw new HaccpError("Ce contrat a été remplacé depuis. Rechargez la page.");
+      if (before.archivedAt) throw new HaccpError("Ce contrat a été remplacé depuis. Rouvrez la page.");
       const [after] = await tx
         .update(C)
         .set({ ...data, updatedAt: new Date() })
@@ -386,9 +386,7 @@ async function lockDocTarget(tx: Pick<DB, "select">, t: { contractId: string | n
   }
   const [v] = await tx.select({ cancelledAt: V.cancelledAt }).from(V).where(eq(V.id, t.visitId!)).for("update");
   if (!v || v.cancelledAt)
-    throw new HaccpError(
-      "Un collègue vient d'annuler ce passage : le fichier n'est pas enregistré. Rechargez la page.",
-    );
+    throw new HaccpError("Un collègue vient d'annuler ce passage : le fichier n'est pas enregistré. Rouvrez la page.");
 }
 
 /** Fichiers relus avant toute écriture : un refus après l'enregistrement ferait saisir le passage deux fois (C01-077). */

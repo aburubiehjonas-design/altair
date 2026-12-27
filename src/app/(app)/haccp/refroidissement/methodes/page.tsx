@@ -12,6 +12,7 @@ import { Badge, buttonClass, Card, CardTitle, EmptyState, PageHeader } from "@/c
 import { loadScope } from "../../../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { ArchiveMethod, MethodForm } from "../method-forms";
+import { cellulesAuChoix } from "@/lib/haccp/cooling";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Méthodes de refroidissement" };
@@ -26,9 +27,12 @@ export default async function CoolingMethodsPage({
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const [methods, equipment] = est
-    ? await Promise.all([listCoolingMethods(s.ctx, est.id, { includeArchived: true }), listEquipment(s.ctx, [est.id])])
+    ? await Promise.all([
+        listCoolingMethods(s.ctx, est.id, { includeArchived: true }),
+        listEquipment(s.ctx, [est.id], { includeArchived: true }),
+      ])
     : [[], []];
-  const cells = equipment.filter((e) => e.kind === "cellule").map((e) => ({ id: e.id, name: e.name }));
+  const cells = cellulesAuChoix(equipment);
   return (
     <>
       <PageHeader
@@ -68,10 +72,10 @@ export default async function CoolingMethodsPage({
               </p>
             ) : (
               <ul className="divide-y divide-border">
-                {methods.map(({ method: m, equipmentName }) => (
+                {methods.map(({ method: m }) => (
                   <li
                     key={m.id}
-                    className={`py-4 first:pt-0 last:pb-0 ${m.archivedAt ? "ligne-annulee rounded-btn px-3" : ""}`}
+                    className={`py-4 ${m.archivedAt ? "ligne-annulee rounded-btn px-3" : "first:pt-0 last:pb-0"}`}
                     data-cooling-method={m.name}
                   >
                     <div className="flex flex-wrap items-center gap-2">
@@ -90,7 +94,10 @@ export default async function CoolingMethodsPage({
                           ],
                           ["Quantité", m.maxQuantityKg ? `${kgText(m.maxQuantityKg)} kg max.` : null],
                           ["Contenant", m.container],
-                          ["Équipement", equipmentName],
+                          [
+                            "Équipement",
+                            cellulesAuChoix(equipment, m.equipmentId).find((e) => e.id === m.equipmentId)?.name,
+                          ],
                           ["Type", m.archivedAt ? coolingMethodLabel(m.method) : null],
                         ] as const
                       ).map(([k, v]) =>
@@ -129,7 +136,7 @@ export default async function CoolingMethodsPage({
                               <MethodForm
                                 establishmentId={est.id}
                                 kinds={COOLING_METHODS}
-                                equipment={cells}
+                                equipment={cellulesAuChoix(equipment, m.equipmentId)}
                                 initial={{
                                   id: m.id,
                                   name: m.name,
