@@ -4,6 +4,7 @@ import { Download, Eye, FileText, PenLine } from "lucide-react";
 import { mySignatures } from "@/lib/services/team/signatures";
 import { myProfile } from "@/lib/services/team/employee-space";
 import { todayParis } from "@/lib/web/scope";
+import { contractChains, endedChains } from "@/lib/team/hr";
 import { requirePage } from "@/lib/auth/session";
 import { SELF_UPLOAD_CATEGORIES, fileCategoryLabel, myFiles } from "@/lib/services/team/employee-fichiers";
 import { myEmployee } from "@/lib/services/team/my-employee";
@@ -146,15 +147,16 @@ export default async function MyDocuments() {
   ]);
   // v0.276 (Mon espace) : documents à signer et attestations à générer, repris de l'Espace salarié.
   const toSign = signatures.filter((x) => x.status === "en_attente" && x.expiresAt > new Date());
-  const lastContract = profile?.contracts[0];
-  const left = !profile?.current && !!lastContract?.endDate && lastContract.endDate <= todayParis();
+  // Dernier emploi terminé, même après une réembauche ou avec un contrat à venir (C12-208).
+  const ended = endedChains(contractChains(profile?.contracts ?? []), todayParis())[0];
+  const leftOn = ended?.versions.at(-1)?.endDate;
   const gen =
     "inline-flex h-11 shrink-0 items-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
   const contracts = files.filter((f) => f.category === "contrat");
   // Audit RH du 21/12 (RH-07) : un contrat existe sur la fiche mais son document n'est pas encore déposé.
   const cur = profile?.current ?? null;
   const contractEmpty = emptyContractText(
-    cur ? { ...cur, endDate: profile?.currentEnd ?? null } : (lastContract ?? null),
+    cur ? { ...cur, endDate: profile?.currentEnd ?? null } : (profile?.contracts[0] ?? null),
     todayParis(),
     profile?.nextAmendment ?? null,
   );
@@ -298,9 +300,14 @@ export default async function MyDocuments() {
               </a>
             )}
           </li>
-          {left && (
+          {leftOn && (
             <li className="flex flex-wrap items-center gap-3 py-3">
-              <span className="min-w-32 flex-1 text-sm font-semibold text-fg">Certificat de travail</span>
+              <span className="min-w-32 flex-1 text-sm font-semibold text-fg">
+                Certificat de travail
+                <span className="block text-xs font-normal text-muted">
+                  Emploi terminé le {leftOn.split("-").reverse().join("/")}
+                </span>
+              </span>
               <a href="/moi/document?type=certificat" target="_blank" rel="noopener" className={gen}>
                 Générer
               </a>

@@ -123,6 +123,12 @@ it("signé à temps : rupture possible, second renouvellement refusé, rappel et
   await expect(generateHrDocument(A.ctx, emp, "renouvellement_essai", contractId)).rejects.toThrow(/qu'une fois/);
   expect((await breakOff()).bytes.length).toBeGreaterThan(1000);
   expect((await myProfile(A.ctx))!.trialEndDate).toBe(renewedEnd);
+  // C12-207 : l'attestation remise à une banque ou un bailleur ne dit pas l'essai validé tant qu'il court.
+  const { getDocumentProxy, extractText } = await import("unpdf");
+  const { bytes } = await generateHrDocument(A.ctx, emp, "attestation", null);
+  const { text } = await extractText(await getDocumentProxy(new Uint8Array(bytes)), { mergePages: true });
+  expect(text).toMatch(/toujours\s+en\s+période\s+d.essai/);
+  expect(text).not.toMatch(/validée\s+à\s+son\s+terme/);
   const watch = (await rhWatch(A.ctx, est, addDays(renewedEnd, -5))).items.find((i) => i.key === `essai-${emp}`);
   expect(watch?.date).toBe(renewedEnd);
 });

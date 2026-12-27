@@ -209,7 +209,7 @@ export async function sendForSignature(
       if (
         kind === "releve_heures"
           ? p.title === doc.info.title
-          : (row?.contractId ?? null) === contractId || !["contrat", "avenant"].includes(kind)
+          : (row?.contractId ?? null) === contractId || !["contrat", "avenant", "solde_tout_compte"].includes(kind)
       ) {
         await tx
           .update(schema.signatureRequests)
