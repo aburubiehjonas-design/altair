@@ -2,8 +2,11 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 08, tours 109 à 111 (v0.2956.0) : consignes et numéros d'urgence dans la recherche, planning du week-end, « fermer pour travaux » (C08-271 à C08-273).
 - [x] Audit 360°, chantier 06 Sécurité, tours 105 à 107 (v0.2943.0) : panne revenue rouverte depuis le signalement, contrôles et formations écrits de deux façons, noms en chinois (C06-273 à C06-275).
 - [x] Audit 360°, chantier 04 Marketing, tours 90 à 92 (v0.2952) : noms et cartes de clients d'un autre restaurant, demandes de groupe avant effacement, habitués à faire revenir, résultats d'une newsletter (C04-335 à C04-339).
+- [x] v0.2955.0 (audit 360°, chantier 20, tours 66 à 68) : AltairPDF, formulaires remplis dans « Modifier » : réponses remplacées sans refus, cases « Oui / Non » une par une, coches visibles, longueurs respectées (CA20-189 à CA20-193). Reste : listes à plusieurs réponses, champs calculés.
+- [x] Audit 360°, chantier 03 Achats, tours 79 à 82 (v0.2957) : unités des documents et des imports, petits liens sur tablette (C03-358, C03-359).
 - [x] Audit 360°, chantier 04 Marketing, tours 87 à 89 (v0.2931) : clients à carte de fidélité visibles d'un responsable, fidélité et publicité au rapport du mois (C04-332 à C04-334).
 - [x] v0.2935.0 (audit 360°, chantier 11, tours 105 à 107) : photo coupée, vide ou faux fichier image refusés dès leur choix (C11-147 à C11-149).
 - [x] Audit 360°, chantier 14 Administration ALTAIR, tours 97 à 99 (v0.2946.0) : téléphone volé déconnecté à distance, journal qui nomme la personne aidée et se télécharge (C14-257 à C14-260).
@@ -840,7 +843,7 @@
 - [x] v0.2934.0 : Audit 360°, chantier 16, notifications, tours 130 à 132 : pendant les congés, commandes récurrentes en pause, relevés non réclamés, relances sans urgence reportées à la réouverture (C16-272 à C16-274).
 - [x] v0.2954.0 : Audit 360°, chantier 16, notifications, tours 133 à 135 : sondes muettes, nouvelle coupure annoncée, sonde revenue non relancée, sonde ou frigo retiré clos (C16-275 à C16-277).
 - [x] v0.2954.0 : Audit 360°, chantier 16, notifications, tours 136 à 138 : page de réservation recoupée, départ oublié après un service prolongé, retard HACCP d'un jour noté fermé (C16-278 à C16-280).
-- [x] Audit 360°, chantier 16, notifications, tours 139 à 141 : relevé annulé après son rappel, accident remis « à déclarer », mesure de refroidissement annulée (C16-281 à C16-283).
+- [x] v0.2958.0 : Audit 360°, chantier 16, notifications, tours 139 à 141 : relevé annulé après son rappel, accident remis « à déclarer », mesure de refroidissement annulée (C16-281 à C16-283).
 - [ ] Audit 360°, chantier 16, notifications, tours 142 à 144 : oubli de pointage d'un service changé, confirmations et plannings en attente devenus faux (C16-284 à C16-286).
 - [ ] Audit 360°, chantier 16, notifications, tours 145 à 147 : demande d'avoir, avis de paiement et demande d'absence en attente devenus faux (C16-287 à C16-289).
 - [x] v0.2894.0 : audit 360°, chantier 16, notifications, tours 124 à 126 : la cloche suit les droits du moment, accès de direction retiré annoncé au propriétaire (C16-265 à C16-268).

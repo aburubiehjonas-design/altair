@@ -39,7 +39,7 @@ function Ajouts({ s, r, fills, images }: Calque & { fills: GestesLignes["fills"]
           fill={e.t === "remplacer" ? fills[lineKey(e.p, e)] : undefined}
           url={"i" in e && e.i !== undefined ? images[e.i]?.url : undefined}
           from={e.t === "image-doc" ? r.images.find((m) => m.k === e.k) : undefined}
-          field={e.t === "champ" ? r.fields.find((f) => f.name === e.n) : undefined}
+          fields={e.t === "champ" ? r.fields.filter((f) => f.name === e.n) : undefined}
           pageUrl={r.image}
         />
       ))}

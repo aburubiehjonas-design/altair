@@ -17,13 +17,24 @@ describe("bouton Catégories de Mercuriales (v0.419)", () => {
   });
 });
 
-describe("noms touchables au téléphone (C03-209, contrôle UX de nuit du 25/12)", () => {
+describe("noms touchables au téléphone et sur tablette (C03-209, contrôle UX de nuit du 25/12)", () => {
   const page = lirePage("src/app/(app)/achats/mercuriales/page.tsx");
   it("20 px de texte et deux marges de 12 px : 44 px ; « N offres » a sa propre cible", () => {
-    expect(page).toMatch(/PHONE_TAP = "[^"]*max-md:-my-3 max-md:py-3"/);
+    expect(page).toMatch(/NAME_TAP = "[^"]*relative block -my-3 py-3"/);
     for (const mark of ["data-product-link", "data-offer-link"])
-      expect(page).toMatch(new RegExp(`\\$\\{PHONE_TAP\\}[^>]*\\s${mark}`));
+      expect(page).toMatch(new RegExp(`\\$\\{NAME_TAP\\}[^>]*\\s${mark}`));
     expect(page).toMatch(/min-h-11[^>]*data-phone-offers-link/);
+  });
+});
+
+describe("petits liens des achats (C03-358)", () => {
+  it.each([
+    ["src/app/(app)/achats/controle/order-cards.tsx", "Voir la photo"],
+    ["src/app/(app)/achats/avoirs/[id]/demande-suivi.tsx", "Ou l&apos;enregistrer comme pièce"],
+    ["src/app/(app)/fournisseurs/[id]/mercuriale.tsx", "Chercher dans la mercuriale"],
+  ])("%s : au moins 32 px à toucher", (file, text) => {
+    const code = lirePage(file);
+    expect(code.slice(0, code.indexOf(text)).split("<Link").at(-1)).toContain("inline-block py-2");
   });
 });
 

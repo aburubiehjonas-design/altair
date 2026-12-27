@@ -2,10 +2,10 @@
 /** Les gestes de l'éditeur PDF : poser, corriger, déplacer, dessiner, remplir. Rien n'est envoyé avant l'enregistrement. */
 import { useRef, useState, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent } from "react";
 import type { Edit } from "@/lib/pdf-engine/annotate";
-import type { PageField } from "@/lib/pdf-engine/page-objects";
+import type { PageField } from "@/lib/pdf-engine/form-fields";
 import type { FontVerdict, TextLine } from "@/lib/pdf-engine/text-edit";
 import { DRAWS, lineKey, measure, sampleFill } from "./editor-commun";
-import { boxOf, nearestLine, newImageBox, type EditorImage, type ItemBox } from "./editor-items";
+import { answerLabel, boxOf, nearestLine, newImageBox, type EditorImage, type ItemBox } from "./editor-items";
 import type { EtatEditeur } from "./editor-etat";
 
 /** Le point touché, en fractions de la page affichée. */
@@ -151,7 +151,7 @@ export function useGestesObjets(
   const fill = (f: PageField, v: string) =>
     setEdits((cur) => {
       const rest = cur.filter((x) => !(x.t === "champ" && x.n === f.name));
-      return v === f.value ? rest : [...rest, { t: "champ", p: page, n: f.name, v }];
+      return v === f.value ? rest : [...rest, { t: "champ", p: page, n: f.name, v, q: answerLabel(f, v) }];
     }, `champ:${f.name}`);
 
   return { sending, picker, choisirImage, onImage, docEdit, changeDoc, fieldValue, fill };
