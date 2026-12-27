@@ -1,5 +1,6 @@
 # Feuille de route
 
+**27/12/2026 (v0.9980.0)** : HACCP, audit 360°, tour 83 : le journal complet montre et exporte aussi la décongélation, les thermomètres, les actions correctives, les nuisibles et le laboratoire (C01-359).
 **27/12/2026 (v0.9970.0)** : HACCP, audit 360°, tours 77 à 82 : plus de faux retard au retour des congés, la vue de groupe ne signale un relevé qu'une fois son heure passée, la visite blanche nomme les nettoyages de la semaine ou du mois oubliés (C01-352 à 358).
 **27/12/2026 (v0.2770)** : Marketing, tour 68 : une allergie notée est dite aussi à qui voit les réservations sans voir les fiches clients.
 **27/12/2026 (v0.2791.0)** : audit 360°, chantier 13, tours 112 à 114 : historique des ventes et outils PDF sans pause sur un très gros fichier (C13-225) ; textes à la place des montants et fichiers publics du site vérifiés.
