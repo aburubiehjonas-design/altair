@@ -6,7 +6,7 @@ import { withTenant } from "@/lib/db/tenant";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { dayFr, parisDay, parisMidnight } from "@/lib/billing/calendar";
 import { MARK } from "@/lib/billing/state";
-import { accountBillingState, assertNoSubscription } from "@/lib/services/billing/accounts";
+import { accountBillingState, assertNoSubscription, debitStaysNote } from "@/lib/services/billing/accounts";
 import { countRealAccounts, grantOffer } from "@/lib/services/billing/offer";
 import { saveSettings, settingsView } from "@/lib/services/billing/settings";
 import {
@@ -1084,6 +1084,12 @@ describe("cas du fondateur", () => {
     await runBilling(at("2027-04-10"));
     await runBilling(at("2027-05-20"));
     expect(await invoices(m)).toEqual([]);
+    // C14-268 : l'Admin ne compte pas ce que personne ne paiera, comme les Chiffres clés.
+    const paused = await billingOverview(admin, at("2027-05-20"));
+    expect(paused.members.find((x) => x.id === m.org.id)).toMatchObject({ suspended: true, state: { kind: "abonne" } });
+    const others = paused.members.filter((x) => !x.suspended);
+    expect(paused.places).toBe(others.reduce((n, x) => n + x.live.length, 0));
+    expect(paused.monthlyHt).toBe(others.reduce((n, x) => n + x.monthlyHt, 0));
     await db.update(schema.organizations).set({ suspendedAt: null }).where(eq(schema.organizations.id, m.org.id));
     await runBilling(at("2027-06-10"));
     expect((await invoices(m)).map((x) => x.periodStart)).toEqual(["2027-06-01", "2027-07-01"]);
@@ -1091,6 +1097,21 @@ describe("cas du fondateur", () => {
     await setFreeUntil(admin, free.org.id, "2027-07-15", meta, db, at("2027-05-10"));
     expect(await state(free, "2027-07-31")).toMatchObject({ kind: "gratuit" });
     expect(() => setFreeUntil(admin, free.org.id, "2037-07-15", meta, db, at("2027-05-10"))).toThrow(/un an/);
+  });
+  it("direction transférée : l'avis dit quel compte bancaire reste prélevé, et rien sans abonnement (C14-267)", async () => {
+    const m = await member("Vendu", "2027-05-01");
+    expect(await debitStaysNote(db, m.org.id, at("2027-04-05"))).toBe("");
+    await sign(m, "2027-04-05");
+    const note = await debitStaysNote(db, m.org.id, at("2027-04-06"));
+    expect(note).toContain(`IBAN ···· ${IBANS[0]!.replaceAll(" ", "").slice(-4)}`);
+    expect(note).toContain("SAS Vendu");
+    expect(note).not.toContain(IBANS[0]!.replaceAll(" ", ""));
+    const [s] = await db
+      .select()
+      .from(schema.billingSubscriptions)
+      .where(eq(schema.billingSubscriptions.organizationId, m.org.id));
+    await stopNow(admin, m.org.id, s!.id, meta, db, at("2027-04-07"));
+    expect(await debitStaysNote(db, m.org.id, at("2027-04-08"))).toBe("");
   });
   it("fin de période jamais annoncée : pas de fermeture surprise, la date est repoussée une seule fois", async () => {
     const m = await member("Surprise", "2027-05-01");

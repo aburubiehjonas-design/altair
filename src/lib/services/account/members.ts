@@ -37,6 +37,7 @@ import {
 } from "@/lib/auth/module-roles";
 import { memberInvitationMail } from "@/lib/mail/messages";
 import { noticeOwners } from "@/lib/services/account/owner-notices";
+import { debitStaysNote } from "@/lib/services/billing/accounts";
 import { withoutTenant } from "@/lib/db/tenant";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
@@ -906,7 +907,7 @@ export async function transferOwnershipByAltair(
         {
           kind: "direction_transferee",
           title: `Direction transférée à ${next.name}`,
-          body: "L'équipe ALTAIR l'a fait à la demande de votre restaurant. Le nouveau propriétaire a tous les droits, l'ancien devient administrateur. Si ce n'était pas voulu, prévenez tout de suite l'équipe ALTAIR.",
+          body: `L'équipe ALTAIR l'a fait à la demande de votre restaurant. Le nouveau propriétaire a tous les droits, l'ancien devient administrateur. Si ce n'était pas voulu, prévenez tout de suite l'équipe ALTAIR.${await debitStaysNote(tx, input.organizationId)}`,
           href: "/administration/membres",
         },
         previous.map((p) => p.userId),
@@ -965,7 +966,7 @@ export async function transferOwnership(ctx: AccessContext, membershipId: string
       {
         kind: "direction_transferee",
         title: `Direction transférée à ${t.name}`,
-        body: "Le nouveau propriétaire a tous les droits, l'ancien devient administrateur. Si ce n'était pas voulu, prévenez tout de suite l'équipe ALTAIR.",
+        body: `Le nouveau propriétaire a tous les droits, l'ancien devient administrateur. Si ce n'était pas voulu, prévenez tout de suite l'équipe ALTAIR.${await debitStaysNote(tx, ctx.organizationId)}`,
         href: "/administration/membres",
       },
       [ctx.userId],
