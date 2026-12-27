@@ -117,7 +117,7 @@ it("l'allergie, les préférences et la récompense gagnée se lisent dans la li
   const guest = async (who = ctx) =>
     (await upcomingReservations(who, est, todayParis())).days.flatMap((d) => d.rows).find((r) => r.name === "Durand")!
       .guest;
-  const known = { id: c.id, vip: true, allergies: "Arachide", preferences: "Table au calme" };
+  const known = { id: c.id, vip: true, allergies: "Arachide", preferences: "Table au calme", noShows: 0, twin: null };
   expect(await guest()).toEqual({ ...known, reward: null });
   await saveProgram(ctx, {
     establishmentId: est,
@@ -136,4 +136,37 @@ it("l'allergie, les préférences et la récompense gagnée se lisent dans la li
   expect(await guest()).toEqual({ ...known, reward: null });
   const permissions = new Set(["reservations.view"] as const);
   expect(await guest({ ...ctx, role: "manager", permissions })).toBeNull();
+});
+
+it("même téléphone, autre e-mail : l'allergie de l'ancienne fiche est dite ; non-venues comptées (C04-299)", async () => {
+  const phone = "06 55 55 55 55";
+  const old = await createCustomer(ctx, { lastName: "Petit", phone, allergies: "Sésame", allergyConsent: true });
+  const add = async (time: string) =>
+    (
+      await createReservation(ctx, {
+        establishmentId: est,
+        day: todayParis(),
+        time,
+        covers: 2,
+        name: "Petit",
+        phone,
+        email: "nouvelle@example.com",
+        status: "confirmee",
+        publicBooking: true,
+        force: true,
+      })
+    ).reservation;
+  const first = await add("12:30");
+  expect(first.customerId).not.toBe(old.id);
+  await setReservationStatus(ctx, first.id, "no_show");
+  const second = await add("20:00");
+  const row = async (who = ctx) =>
+    (await upcomingReservations(who, est, todayParis())).days.flatMap((d) => d.rows).find((r) => r.id === second.id)!;
+  expect((await row()).guest).toMatchObject({
+    allergies: null,
+    twin: { id: old.id, allergies: "Sésame" },
+    noShows: 1,
+  });
+  // Personne limitée à ce restaurant : la fiche d'un client jamais venu ici reste cachée.
+  expect((await row({ ...ctx, role: "manager", establishmentIds: [est] })).guest?.twin).toBeNull();
 });

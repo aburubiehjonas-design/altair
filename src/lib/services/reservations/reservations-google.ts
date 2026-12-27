@@ -2,14 +2,16 @@
  * Marketing › Réservations Google (v0.447) : réservations à venir jour par jour (couverts) et clients récupérés.
  * Lecture seule ; droits `reservations.view` (réservations) et `customers.view` (chiffres clients) ; établissement vérifié.
  */
-import { and, asc, desc, eq, gte, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { anyUuid } from "@/lib/db/uuid-list";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { addDays, isCounted } from "@/lib/reservations/rules";
+import { seulementRefus } from "@/lib/errors";
 import { activeMailConfig } from "@/lib/services/core/mail";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { loyaltyStatesFor } from "@/lib/services/marketing/loyalty";
+import { loadCustomer } from "@/lib/services/reservations/customers";
 
 export const UPCOMING_DAYS = 14;
 
@@ -27,6 +29,10 @@ export interface Guest {
   preferences: string | null;
   /** Récompense de fidélité gagnée et pas encore remise. */
   reward: string | null;
+  /** Réservations où le client n'est pas venu dans cet établissement. */
+  noShows: number;
+  /** Allergie notée sur une autre fiche au même téléphone ou au même e-mail. */
+  twin: { id: string; allergies: string } | null;
 }
 
 /**
@@ -47,12 +53,68 @@ async function guestsOf(
     .from(C)
     .where(and(eq(C.organizationId, ctx.organizationId), isNull(C.anonymizedAt), anyUuid(C.id, ids)));
   const loyalty = await loyaltyStatesFor(ctx.organizationId, establishmentId, today, dbx, ids);
+  const R = schema.reservations;
+  const missed = await dbx
+    .select({ id: R.customerId, n: sql<number>`count(*)::int` })
+    .from(R)
+    .where(
+      and(
+        eq(R.organizationId, ctx.organizationId),
+        eq(R.establishmentId, establishmentId),
+        eq(R.status, "no_show"),
+        anyUuid(R.customerId, ids),
+      ),
+    )
+    .groupBy(R.customerId);
   return new Map(
     people.map((p) => [
       p.id,
-      { ...p, reward: loyalty?.states.get(p.id)?.available ? loyalty.program.rewardLabel : null },
+      {
+        ...p,
+        reward: loyalty?.states.get(p.id)?.available ? loyalty.program.rewardLabel : null,
+        noShows: missed.find((m) => m.id === p.id)?.n ?? 0,
+        twin: null,
+      },
     ]),
   );
+}
+
+/**
+ * Un client connu qui réserve en ligne avec une autre adresse reçoit une fiche à part (MK-02) : son allergie restait sur
+ * l'ancienne, et la liste ne la disait pas (C04-299). Rend l'autre fiche par téléphone et par e-mail (minuscules).
+ */
+async function allergyTwins(ctx: AccessContext, contacts: { phone: string | null; email: string | null }[], dbx: DB) {
+  const out = new Map<string, { id: string; allergies: string }>();
+  const phones = [...new Set(contacts.map((c) => c.phone).filter((x) => x !== null))],
+    emails = [...new Set(contacts.flatMap((c) => (c.email ? [c.email.trim().toLowerCase()] : [])))];
+  if (!hasPermission(ctx, "customers.view") || (!phones.length && !emails.length)) return out;
+  const C = schema.customers;
+  const rows = await dbx
+    .select({ id: C.id, phone: C.phone, email: C.email, allergies: C.allergies })
+    .from(C)
+    .where(
+      and(
+        eq(C.organizationId, ctx.organizationId),
+        isNull(C.anonymizedAt),
+        sql`coalesce(${C.allergies}, '') <> ''`,
+        or(
+          phones.length ? inArray(C.phone, phones) : undefined,
+          emails.length ? inArray(sql`lower(trim(${C.email}))`, emails) : undefined,
+        ),
+      ),
+    )
+    .orderBy(asc(C.createdAt));
+  for (const r of rows) {
+    try {
+      await loadCustomer(ctx, r.id, dbx);
+    } catch (e) {
+      seulementRefus(e); // client d'un autre restaurant, hors de portée de cette personne
+      continue;
+    }
+    for (const key of [r.phone, r.email?.trim().toLowerCase()])
+      if (key && !out.has(key)) out.set(key, { id: r.id, allergies: r.allergies! });
+  }
+  return out;
 }
 
 /**
@@ -100,11 +162,13 @@ export async function upcomingReservations(
     .orderBy(asc(R.day), asc(R.time));
   const expected = read.filter((r) => r.day >= today).map((r) => r.customerId);
   const guests = await guestsOf(ctx, establishmentId, [...new Set(expected.filter((x) => x !== null))], today, dbx);
-  const rows = read.map(({ customerId, ...r }) => ({
-    ...r,
-    told: mailReady && !!r.email,
-    guest: (r.day >= today && customerId && guests.get(customerId)) || null,
-  }));
+  const unknown = read.filter((r) => r.customerId && guests.has(r.customerId) && !guests.get(r.customerId)!.allergies);
+  const twins = await allergyTwins(ctx, unknown, dbx);
+  const rows = read.map(({ customerId, ...r }) => {
+    const known = (r.day >= today && customerId && guests.get(customerId)) || null;
+    const twin = twins.get(r.phone ?? "") ?? twins.get(r.email?.trim().toLowerCase() ?? "") ?? null;
+    return { ...r, told: mailReady && !!r.email, guest: known && { ...known, twin: known.allergies ? null : twin } };
+  });
   // Annulées à venir : par erreur (à remettre) ou par le client. Les plus récentes d'abord.
   const cancelled = await dbx
     .select({
