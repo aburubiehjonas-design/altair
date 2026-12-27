@@ -63,9 +63,7 @@ export default async function CashpadPage({
         </div>
       </div>
 
-      {st.closures.length > 0 && (
-        <ClosuresCard estId={est.id} closures={st.closures} canReread={canSync && ready} />
-      )}
+      {st.closures.length > 0 && <ClosuresCard estId={est.id} closures={st.closures} canReread={canSync && ready} />}
     </>
   );
 }
