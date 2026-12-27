@@ -1,5 +1,7 @@
 # Feuille de route
 
+**27/12/2026 (v0.11370.0)** : audit 360°, chantier 13, tours 109 à 111 : liens d'invitation toujours à l'adresse officielle (C13-223), import fournisseurs mieux contrôlé (C13-224) ; nombres impossibles, en-têtes truqués et noms piégés essayés.
+
 **27/12/2026 (v0.2700)** : Marketing, tours 55 à 58 : newsletter non partie annoncée et renvoyée d'un bouton, une alerte d'échec par réseau, scans du QR code d'avis affichés, client sans e-mail à appeler.
 
 **27/12/2026 (v0.2702.0)** : audit 360°, chantier 13, tours 103 à 105 : les 226 sorties volontaires de la séparation des restaurants relues, règle automatique pour les suivantes, alerte d'e-mail refusé au renvoi manuel (C13-221, C13-222).
