@@ -2,7 +2,6 @@
 
 ## V2 · Préparation du restaurant pilote
 
-<<<<<<< HEAD
 - [x] Audit 360°, chantier 04 Marketing, tours 84 à 86 (v0.2915) : clients reconnus dans les demandes de groupe, jour de congés refusé à la saisie, groupes au rapport du mois (C04-327 à C04-331).
 - [x] Audit 360°, chantier 04 Marketing, tours 81 à 83 (v0.2896) : demandes de groupe acceptées suivies jusqu'à leur jour (C04-323 à C04-326).
 - [x] v0.2898.0 (audit 360°, chantier 11, tours 101 à 104) : code postal en deux groupes, code de signature collé, molette sur une case de nombre, catégorie refusée, jours vendus dits « sans vente » (C11-142 à C11-146).
@@ -11,17 +10,11 @@
 - [x] v0.2913.0 : audit 360°, chantier 14, tours 94 à 96 : impressions sans boutons, gestes sensibles ni champs à remplir, « comptes restaurants » au lieu de « ouverts », nombres jamais seuls en bout de ligne (C14-253 à C14-256).
 - [x] Audit 360°, chantier 08, tours 100 à 102 (v0.2916.0) : groupe « Avant ce soir » dans « À faire », recherche de fin d'année (C08-264, C08-265).
 - [x] v0.2917.0 : audit 360°, chantier 13, tours 130 à 132 : envois d'une même personne servis chacun à leur tour (C13-241).
-- [x] v0.13910.0 : audit 360°, chantier 13, tours 127 à 129 : pages d'une même personne servies chacune à leur tour, textes importés nettoyés (C13-239, C13-240).
 - [x] Audit 360°, chantier 08, tours 103 à 105 (v0.2918.0) : jours de fête et numéros de semaine dans la recherche, « avant ce soir » dans « En bref » (C08-266, C08-267).
-- [x] Audit 360°, chantier 08, tours 100 à 102 (v0.13900.0) : groupe « Avant ce soir » dans « À faire », recherche de fin d'année (C08-264, C08-265).
 - [x] Audit 360°, chantier 20, tours 63 à 65 (v0.2919.0) : « Vérifier une facture » lit les factures électroniques Factur-X, « Extraire les images » les trouve toutes, SIRET et codes-barres hors des calculs, TIFF transparents (CA20-185 à CA20-188).
 - [x] Audit 360°, chantier 06 Sécurité, tours 102 à 104 (v0.2920.0) : « Toujours en panne ? » et précision de l'équipe, étapes sans devis pour l'équipe, devis retiré, factures rapprochées par mots entiers (C06-268 à C06-272).
 - [x] v0.2922.0 : Aide, audit 360°, tours 114 à 116 : onze guides, bons gestes proposés sur onze sortes de fiches ouvertes, trente questions nouvelles posées à la recherche.
-- [x] v0.13780.0 : Aide, audit 360°, tours 111 à 113 : quatorze guides (compte et publication Xiaohongshu, informations de l'employeur, heures pointées, marge d'un plat, documents d'un salarié…) et sept guides complétés jusqu'au dernier bouton.
-- [x] Audit 360°, chantier 04 Marketing, tours 81 à 83 (v0.2896) : demandes de groupe acceptées suivies jusqu'à leur jour (C04-323 à C04-326).
-=======
-- [x] Audit 360°, chantier 03 Achats, tours 75 à 78 (v0.14020.0) : bon sans prix connu, papiers au téléphone, petites doses en mise en place, longs délais au panier (C03-351 à C03-357).
->>>>>>> f69f2ad8989 (Achats : livraisons sans prix nommées sous la consommation, version 0.14020.0)
+- [x] Audit 360°, chantier 03 Achats, tours 75 à 78 (v0.2921.0) : bon sans prix connu, papiers au téléphone, petites doses en mise en place, longs délais au panier (C03-351 à C03-357).
 - [x] Audit 360°, chantier 04 Marketing, tours 78 à 80 (v0.2871) : groupes du Club comptés à côté des réservations et signalés un jour de fermeture (C04-319 à C04-322).
 - [x] Audit 360°, chantier 04 Marketing, tours 75 à 77 (v0.2843) : allergie dans le message, jour fermé, message signalé, effacement d'un client attendu, clients d'accord comptés comme les envois (C04-314 à C04-318).
 - [x] v0.2849.0 : audit 360°, chantier 14, tours 88 à 90 : client retrouvé par téléphone ou SIREN, filtre « Sans action (30 jours) », liste à télécharger, téléphone dans « Qui appeler » (C14-244 à C14-248).
