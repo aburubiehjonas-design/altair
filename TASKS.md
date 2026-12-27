@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.10830.0 : audit 360°, chantier 14, tours 70 à 72 : publications à cocher, rôle en français de chaque table, nouveau prix d'un coût en un geste (C14-214 à C14-217).
+- [x] v0.2722.0 : audit 360°, chantier 14, tours 70 à 72 : publications à cocher, rôle en français de chaque table, nouveau prix d'un coût en un geste (C14-214 à C14-217).
 - [x] v0.2697.0 : audit 360°, chantier 14, tours 68 et 69 : une sélection de texte ne ferme plus une fenêtre, choix de fichier visible au clavier, Photothèque au doigt et saisie protégée (C14-210 à C14-213).
 - [x] v0.2665.0 : audit 360°, chantier 03, tours 49 à 51 : prix inconnu jamais pris pour 0 € (mercuriales, stock, avoirs, bons), produits sans prix dans Commander, inventaires et écarts (C03-288 à C03-298).
 - [x] Audit 360°, chantier 04 Marketing, tours 52 à 54 (v0.2669) : lien pour réserver dans la newsletter, liens suivis à copier, e-mails aux clients dans le rapport du mois, publicité et WhatsApp plus justes (C04-269 à C04-275).
