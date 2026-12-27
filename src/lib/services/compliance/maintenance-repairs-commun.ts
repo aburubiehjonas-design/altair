@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { type DB, schema } from "@/lib/db/pool";
@@ -17,6 +17,17 @@ export const Q = schema.maintenanceQuotes,
   P = schema.maintenanceIssues,
   V = schema.maintenanceInterventions,
   R = schema.pennylaneRecords;
+/**
+ * Devis validé dont le coût reste à venir : ni facture rattachée, ni panne réparée par une visite chiffrée depuis l'accord
+ * (C06-253). Sans cela, la visite comptait dans les coûts et le devis restait « engagé », puis réclamé chaque semaine.
+ */
+export const costAwaited = sql`(NOT EXISTS (
+    SELECT 1 FROM maintenance_invoices mi WHERE mi.issue_id = ${Q.issueId} AND mi.cancelled_at IS NULL)
+  AND NOT EXISTS (
+    SELECT 1 FROM maintenance_interventions mv JOIN maintenance_issues mp ON mp.id = mv.issue_id
+    WHERE mv.issue_id = ${Q.issueId} AND mp.status = 'resolu' AND mv.cancelled_at IS NULL AND mv.cost_ht IS NOT NULL
+      AND mv.created_at > ${Q.decidedAt}
+      AND mv.performed_on >= (${Q.decidedAt} AT TIME ZONE 'Europe/Paris')::date))`;
 export const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 export const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
 export const optText = (max: number) =>

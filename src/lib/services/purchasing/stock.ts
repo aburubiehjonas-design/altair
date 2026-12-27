@@ -3,6 +3,7 @@
  * et consommation réelle entre deux inventaires validés. ALTAIR Menus : fiches techniques et coût matière.
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  */
+import { unitWhenSaved } from "@/lib/services/purchasing/purchases-commun";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { createHash } from "node:crypto";
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
@@ -599,7 +600,10 @@ export async function getInventory(ctx: AccessContext, id: string, dbx: DB = def
     .select({
       line: schema.inventoryLines,
       name: schema.purchaseItems.name,
-      unit: schema.purchaseItems.unit,
+      // Validé en fûts avant le passage au litre : « 4 fûts » s'affichait « 4 L » (CMD-328).
+      unit: inv.validatedAt
+        ? unitWhenSaved(sql`${inv.validatedAt.toISOString()}::timestamptz`)
+        : sql<string>`${schema.purchaseItems.unit}`,
       category: schema.purchaseItems.category,
       zone: schema.purchaseItems.storageZone,
     })

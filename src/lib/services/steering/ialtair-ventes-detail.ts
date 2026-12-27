@@ -62,8 +62,11 @@ async function ventesParMois(d: Demande): Promise<Bloc> {
     lue.from.endsWith("-01") &&
     lue.from.slice(0, 7) !== lue.to.slice(0, 7) &&
     (addDaysIso(lue.to, 1).endsWith("-01") || lue.to.slice(0, 7) === d.today.slice(0, 7));
-  const annee =
+  const dite =
     d.periode && (d.periode.nature === "annee" || plusieurs) ? d.periode : lirePeriode("cette annee", d.today)!;
+  // En janvier et en février, l'année en cours n'a pas deux mois finis : les douze derniers mois répondent (C19-354).
+  const debutAnnee = dite.period.from === `${d.today.slice(0, 4)}-01-01` && d.today.slice(5, 7) < "03";
+  const annee = debutAnnee ? lirePeriode("12 derniers mois", d.today)! : dite;
   const v = await ventes(d, annee.period);
   const par = new Map<string, Money[]>();
   for (const [j, m] of v.parJour) par.set(j.slice(0, 7), [...(par.get(j.slice(0, 7)) ?? []), m]);
@@ -103,6 +106,7 @@ async function ventesParMois(d: Demande): Promise<Bloc> {
       : "";
   // « Quel mois sera le plus dur l'an prochain ? » : une habitude, dite comme telle.
   const futur = /(?<= |^)(?:sera|seront|prochaine?|marchera|fera|va etre)(?= |$)/.test(d.texte);
+  const sur = debutAnnee ? "Cette année n'a pas encore deux mois terminés, voici les douze derniers mois. " : "";
   const aPrevoir = futur
     ? "Je ne prévois pas toute une année mois par mois. Voici ce qu'ont donné vos derniers mois. "
     : "";
@@ -110,7 +114,7 @@ async function ventesParMois(d: Demande): Promise<Bloc> {
     titre: "Ventes par mois",
     texte:
       premier && dernier && finis.length > 1
-        ? `${aPrevoir}${lePlace}${moyenne}Votre meilleur mois est ${nom(premier.m)} (${formatEUR(premier.total)} HT), le plus faible ${nom(dernier.m)} (${formatEUR(dernier.total)} HT).`
+        ? `${aPrevoir}${sur}${lePlace}${moyenne}Votre meilleur mois est ${nom(premier.m)} (${formatEUR(premier.total)} HT), le plus faible ${nom(dernier.m)} (${formatEUR(dernier.total)} HT).`
         : "Il n'y a pas assez de mois terminés pour les comparer.",
     chiffres: [],
     certitude: finis.length > 1 ? (futur ? "partielle" : "sure") : "absente",

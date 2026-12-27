@@ -105,7 +105,8 @@ export async function saveSeoProfile(
   inchanges: ReadonlySet<string> = new Set(),
 ) {
   assertPermission(ctx, "marketing.manage");
-  const v = seoProfileSchema.parse(input);
+  // Le site repris de Google peut commencer par http:// : non touché, il ne bloque pas l'enregistrement du reste.
+  const v = seoProfileSchema.parse(inchanges.has("website") ? { ...input, website: "" } : input);
   await requireEstablishment(ctx, v.establishmentId, dbx);
   let phone: string | null = null;
   if (v.phone) {

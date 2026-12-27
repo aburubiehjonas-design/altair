@@ -319,6 +319,20 @@ describe("veille RappelConso", () => {
     expect(apres[0]!.title).toContain("(probablement concerné)");
     expect(await passe(["3760007777777$R100$$"])).toHaveLength(2);
   });
+  it("une fiche illisible n'arrête pas la lecture des suivantes, et la lecture se dit incomplète (C13-232)", async () => {
+    await runRecallWatch(now, {
+      fetchImpl: fakeFetch([
+        null,
+        record({ id: 9_001, date_de_fin_de_la_procedure_de_rappel: "2026-99-99" }),
+        record({ id: 9_002, libelle: "Saumon fumé" }),
+      ]),
+      force: true,
+    });
+    const lues = await db.select({ id: schema.productRecalls.sourceId }).from(schema.productRecalls);
+    expect(lues.map((r) => r.id)).toContain(9_002);
+    expect((await recallOverview(A.ctx, est)).state?.lastError).toMatch(/2 fiches illisibles/);
+  });
+
   it("note l'erreur sans rien casser quand la source est injoignable", async () => {
     const down = (async () => new Response("", { status: 503 })) as typeof fetch;
     const r = await runRecallWatch(now, { fetchImpl: down, force: true });

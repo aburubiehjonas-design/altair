@@ -146,7 +146,11 @@ export default async function ReviewLinkPage({
               <p className="text-center text-sm">Votre avis compte ! Scannez pour nous laisser un mot.</p>
             </div>
           ) : (
-            <p className="text-sm text-muted">Renseignez le lien pour obtenir le QR code.</p>
+            <p className="text-sm text-muted">
+              {manage
+                ? "Renseignez le lien pour obtenir le QR code."
+                : "Pas encore de QR code : une personne qui gère les avis doit d'abord renseigner le lien."}
+            </p>
           )}
         </Card>
       </div>

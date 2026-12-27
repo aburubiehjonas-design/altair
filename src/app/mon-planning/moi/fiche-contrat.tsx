@@ -1,6 +1,6 @@
 /** Mon espace, onglet Moi : contrat, identité et santé au travail. */
 import { CORRECTION_FIELDS } from "@/lib/services/team/employee-demandes";
-import { categoryLabel, contractKindLabel } from "@/lib/team/hr";
+import { categoryLabel, contractDuration, contractKindLabel } from "@/lib/team/hr";
 import { ActionForm } from "@/components/ui/action-form";
 import { Input, Label, Select } from "@/components/ui/primitives";
 import { requestCorrectionAction } from "../espace-actions";
@@ -28,13 +28,7 @@ export function MonContrat({ p }: { p: Profil }) {
           {p.currentEnd && <Row label="Jusqu'au">{day(p.currentEnd)}</Row>}
           {p.nextAmendment && <Row label="Avenant à partir du">{day(p.nextAmendment.startDate)}</Row>}
           {p.trialEndDate && <Row label="Fin d'essai">{day(p.trialEndDate)}</Row>}
-          <Row label="Durée">
-            {c.timeMeasure === "jours"
-              ? "Forfait en jours"
-              : c.weeklyHours
-                ? `${String(Number(c.weeklyHours)).replace(".", ",")} h par semaine`
-                : null}
-          </Row>
+          <Row label="Durée">{contractDuration(c)}</Row>
         </dl>
       ) : (
         <p className="text-sm text-muted">{noCurrentContractText(p.contracts[0] ?? null, todayParis())}</p>
@@ -50,7 +44,9 @@ export function MonIdentite({ p }: { p: Profil }) {
       <h3 className="mb-1 text-body font-bold text-fg">Identité</h3>
       <dl className="divide-y divide-border">
         <Row label="Civilité">{e.gender ? GENDER[e.gender] : null}</Row>
-        <Row label="Né(e) le">{[day(e.birthDate), e.birthPlace && `à ${e.birthPlace}`].filter(Boolean).join(" ")}</Row>
+        <Row label={e.birthDate || !e.birthPlace ? "Né(e) le" : "Né(e)"}>
+          {[e.birthDate && day(e.birthDate), e.birthPlace && `à ${e.birthPlace}`].filter(Boolean).join(" ")}
+        </Row>
         <Row label="Nationalité">{e.nationality}</Row>
         <Row label="Sécurité sociale">{p.socialSecurity}</Row>
         <Row label="IBAN">{p.iban}</Row>

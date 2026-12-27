@@ -30,7 +30,7 @@ import { SocialError } from "@/lib/services/marketing/social-commun";
 import { activeConnection } from "@/lib/services/marketing/social-connexion";
 import { marketingManagers } from "@/lib/services/marketing/social-envoi";
 import { socialPhotoQueue, toJpeg } from "@/lib/services/marketing/social-images";
-import { automationState } from "@/lib/services/steering/automations";
+import { automationState } from "@/lib/services/steering/automation-state";
 import {
   addDaysIso,
   captionProblems,

@@ -6,7 +6,7 @@ import { AUTOPUBLISH_CONFIRMATION } from "@/lib/google/publishing";
 import { isCta, isHttpsUrl, slotsFor } from "@/lib/google-posts/rules";
 import { addDaysIso, parisDay } from "@/lib/social/rules";
 import { avantComme, writeAudit } from "@/lib/services/core/audit";
-import { automationState } from "@/lib/services/steering/automations";
+import { automationState } from "@/lib/services/steering/automation-state";
 import { aiConnection } from "@/lib/services/steering/ai-budget";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import {
