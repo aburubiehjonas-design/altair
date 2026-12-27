@@ -6,6 +6,7 @@ import { hideToast, joindreToast, showToast } from "@/components/ui/toast";
 import { CLE_SAISIE, oublierSaisie } from "@/lib/web/cle-saisie";
 import { ENVOI_COUPURE, ENVOI_MUET, MESSAGE_COUPURE, MESSAGE_MUET } from "@/lib/web/coupure-reseau";
 import { SAISIE_A_GARDER, SAISIE_A_REMETTRE } from "@/lib/web/saisie-signaux";
+import { texteCoupe } from "@/lib/web/texte-coupe";
 import { oublierPremiersGestes, premiersGestes } from "@/lib/web/premiers-gestes";
 import {
   DELAI_REFUS_MS,
@@ -86,6 +87,15 @@ export function GardeSaisie({ owner, prenom, prenomRefuse = false }: GardeSaisie
     };
   }, [owner]);
 
+  // Un texte collé ou dicté trop long était coupé par le champ sans un mot : la fin manquait dans le registre (tour 115).
+  useEffect(() => {
+    const plein = (e: Event) => {
+      const texte = texteCoupe(e.target);
+      if (texte && e.isTrusted) showToast(texte, "erreur");
+    };
+    document.addEventListener("input", plein, true);
+    return () => document.removeEventListener("input", plein, true);
+  }, []);
   // Formulaire commencé, pas encore envoyé (appli HACCP, tours 12 et 13).
   useEffect(() => {
     const tape = (e: Event) => {
