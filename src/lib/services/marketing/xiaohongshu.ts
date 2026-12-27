@@ -414,6 +414,26 @@ export async function getXhsPost(ctx: AccessContext, id: string, dbx: DB = defau
   return loadPost(ctx, id, dbx);
 }
 
+const RECENT_MS = 90 * 86_400_000;
+/** Publiées avant les 90 jours de `listXhsPosts`, les 100 plus récentes (tour 115) : elles n'étaient plus visibles nulle part. */
+export async function listXhsOlder(ctx: AccessContext, establishmentId: string, now = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.view");
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  return dbx
+    .select({ id: P.id, title: P.title, label: P.label, publishedAt: P.publishedAt, scheduledAt: P.scheduledAt })
+    .from(P)
+    .where(
+      and(
+        eq(P.organizationId, ctx.organizationId),
+        eq(P.establishmentId, e.id),
+        eq(P.status, "publiee"),
+        lt(P.publishedAt, new Date(now.getTime() - RECENT_MS)),
+      ),
+    )
+    .orderBy(desc(P.publishedAt))
+    .limit(100);
+}
+
 /** À venir (les plus proches d'abord), puis publiées des 90 derniers jours (les plus récentes d'abord). */
 export async function listXhsPosts(ctx: AccessContext, establishmentId: string, now = new Date(), dbx: DB = defaultDb) {
   assertPermission(ctx, "marketing.view");
@@ -429,7 +449,7 @@ export async function listXhsPosts(ctx: AccessContext, establishmentId: string, 
     dbx
       .select()
       .from(P)
-      .where(and(mine, eq(P.status, "publiee"), gte(P.publishedAt, new Date(now.getTime() - 90 * 86_400_000))))
+      .where(and(mine, eq(P.status, "publiee"), gte(P.publishedAt, new Date(now.getTime() - RECENT_MS))))
       .orderBy(desc(P.publishedAt))
       .limit(200),
   ]);

@@ -7,7 +7,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { requestNow } from "@/lib/request-now";
 import { alerteDatePassee } from "@/lib/social/date-passee";
 import { addDaysIso, frLongDay, parisDay, parisTime, semaineEnMots } from "@/lib/social/rules";
-import { getXhsProfile, listXhsCancelled, listXhsPosts } from "@/lib/services/marketing/xiaohongshu";
+import { getXhsProfile, listXhsCancelled, listXhsOlder, listXhsPosts } from "@/lib/services/marketing/xiaohongshu";
 import { STATUSES, weekdayOf, type XhsStatus } from "@/lib/xiaohongshu/rules";
 import { XhsNotLinked, XhsThumb, xhsScope, xhsWhen, type SP } from "@/components/xiaohongshu/shared";
 import { ActionForm } from "@/components/ui/action-form";
@@ -28,14 +28,15 @@ export default async function XiaohongshuPage({ searchParams }: { searchParams: 
   const now = requestNow(),
     today = parisDay(now);
   const manage = hasPermission(s.ctx, "marketing.manage");
-  const [profile, { waiting, published }, cancelled] = await Promise.all([
+  const [profile, { waiting, published }, cancelled, older] = await Promise.all([
     getXhsProfile(s.ctx, est.id),
     listXhsPosts(s.ctx, est.id, now),
     manage ? listXhsCancelled(s.ctx, est.id, now) : Promise.resolve([]),
+    listXhsOlder(s.ctx, est.id, now),
   ]);
   const monday = addDaysIso(today, -weekdayOf(today));
   const week = DAYS.map((l, i) => ({ l, day: addDaysIso(monday, i) }));
-  const dayOf = (p: (typeof waiting)[number]) => parisDay(p.publishedAt ?? p.scheduledAt);
+  const dayOf = (p: { publishedAt: Date | null; scheduledAt: Date }) => parisDay(p.publishedAt ?? p.scheduledAt);
   const all = [...waiting, ...published];
   const next = waiting.find((p) => p.status !== "a_valider" && p.scheduledAt >= now);
   const month = published.filter((p) => dayOf(p).slice(0, 7) === today.slice(0, 7)).length;
@@ -185,6 +186,25 @@ export default async function XiaohongshuPage({ searchParams }: { searchParams: 
             );
           })}
         </ul>
+        {older.length > 0 && (
+          <details className="mt-2" data-xhs-older>
+            <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-accent">
+              Publiées il y a plus de trois mois ({older.length === 100 ? "les 100 dernières" : older.length})
+            </summary>
+            <ul className="divide-y divide-border">
+              {older.map((p) => (
+                <li key={p.id} className="py-3">
+                  <p lang="zh" className="font-semibold text-fg wrap-anywhere">
+                    {p.title}
+                  </p>
+                  <p className="text-sm text-muted">
+                    {p.label} · {frLongDay(dayOf(p), today)}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
       </Card>
       {cancelled.length > 0 && (
         <Card className="mt-4" data-xhs-cancelled>
