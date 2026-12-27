@@ -751,7 +751,7 @@ function CreateDrawer({ cell, onClose, onType }: { cell: CellInfo; onClose: () =
         className="absolute inset-y-0 right-0 flex w-full max-w-[440px] flex-col border-l border-border bg-surface shadow-pop"
       >
         <DialogKeyboard escape={false} />
-        <header className="flex items-start justify-between gap-3 px-5 pt-5">
+        <div className="flex items-start justify-between gap-3 px-5 pt-5">
           <div>
             <h2 className="font-display text-xl font-semibold text-fg">
               {tab === "shift" ? "Créer un shift" : "Créer une absence"}
@@ -770,7 +770,7 @@ function CreateDrawer({ cell, onClose, onType }: { cell: CellInfo; onClose: () =
           >
             <X className="h-5 w-5" />
           </button>
-        </header>
+        </div>
         <div className="mx-5 mt-4 grid grid-cols-2 rounded-full bg-surface-2 p-1 text-meta" role="tablist">
           {(["shift", "absence"] as const).map((t) => (
             <button

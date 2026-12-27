@@ -1,5 +1,7 @@
 // Panier partagé entre appareils : règles pures de la synchronisation (chantier appli Commande, 23/12/2026).
 
+import { D } from "@/lib/finance";
+
 export type SyncLine = { itemId: string; supplierId: string; amount: string };
 
 /**
@@ -35,6 +37,21 @@ export function sameCart(a: readonly SyncLine[], b: readonly SyncLine[]): boolea
   const key = (l: SyncLine) => `${l.itemId}:${l.supplierId}:${l.amount}`;
   const seen = new Set(a.map(key));
   return b.every((l) => seen.has(key(l)));
+}
+
+/**
+ * Le panier après un envoi réussi : tout ce qui n'est pas parti. L'envoi peut prendre 45 secondes et « Ajouter d'autres
+ * produits » reste ouvert : le panier était vidé d'un bloc, un produit ajouté pendant ce temps disparaissait sans un mot
+ * (C12-172). Une quantité augmentée laisse la différence.
+ */
+export function resteApresEnvoi<L extends SyncLine>(cart: readonly L[], sent: readonly SyncLine[]): L[] {
+  const gone = new Map(sent.map((l) => [`${l.itemId}:${l.supplierId}`, l.amount]));
+  return cart.flatMap((l) => {
+    const amount = gone.get(`${l.itemId}:${l.supplierId}`);
+    if (amount === undefined) return [l];
+    const more = new D(l.amount || "0").minus(amount || "0");
+    return more.gt(0) ? [{ ...l, amount: more.toString() }] : [];
+  });
 }
 
 /**

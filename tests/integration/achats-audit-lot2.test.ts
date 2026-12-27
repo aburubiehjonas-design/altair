@@ -49,6 +49,8 @@ describe("Date de livraison d'une commande faite à la main (AC-05)", () => {
     );
     // Fournisseur sans rythme : toute date à partir de demain.
     await expect(assertDeliveryDate(A.ctx, libre, "2026-12-18", NOW)).resolves.toBeUndefined();
+    // Aucun fournisseur choisi : le champ est nommé, pas d'« erreur technique ».
+    await expect(assertDeliveryDate(A.ctx, "", "2026-12-18", NOW)).rejects.toThrow(/Fournisseur obligatoire/);
   });
 });
 

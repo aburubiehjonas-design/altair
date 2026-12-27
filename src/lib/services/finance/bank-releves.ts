@@ -1,7 +1,7 @@
-import { and, eq, inArray, type SQL, sql, desc } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, ne, type SQL, sql, desc } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
-import { Money } from "@/lib/finance";
+import { Money, addDays } from "@/lib/finance";
 import { invoicesByAmount, matchScore, categorize } from "@/lib/bank/rules";
 import { parseStatement } from "@/lib/bank/statement";
 import { souffleur } from "@/lib/web/souffleur";
@@ -10,6 +10,51 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { loadAccount, BankError, isUuid } from "@/lib/services/finance/bank-commun";
 import { listRules } from "@/lib/services/finance/bank";
 import { openInvoices } from "@/lib/services/finance/bank-mouvements";
+
+/**
+ * Même compte importé en CSV puis en OFX (ou l'inverse) : les empreintes diffèrent, et chaque opération comptait deux fois
+ * (C19-315). Une opération du même jour et du même montant déjà lue dans l'autre format est la même ; chacune ne sert qu'une
+ * fois, deux paiements identiques restent donc deux paiements.
+ * `shifted` : opérations gardées dont une jumelle de l'autre format tombe à quelques jours près (CA19-244). Certaines banques
+ * datent autrement selon le format ; rien n'est retiré, l'import le signale.
+ */
+const SHIFT_DAYS = 3;
+async function withoutOtherFormat<R extends { bookingDate: string; amount: string }>(
+  tx: DB,
+  accountId: string,
+  format: "csv" | "ofx",
+  rows: R[],
+): Promise<{ fresh: R[]; shifted: number }> {
+  if (!rows.length) return { fresh: rows, shifted: 0 };
+  const t = schema.bankTransactions,
+    i = schema.bankImports;
+  const days = rows.map((r) => r.bookingDate).sort();
+  const others = await tx
+    .select({ date: t.bookingDate, amount: t.amount })
+    .from(t)
+    .innerJoin(i, eq(i.id, t.importId))
+    .where(
+      and(
+        eq(t.accountId, accountId),
+        ne(i.format, format),
+        gte(t.bookingDate, addDays(days[0]!, -SHIFT_DAYS)),
+        lte(t.bookingDate, addDays(days.at(-1)!, SHIFT_DAYS)),
+      ),
+    );
+  const key = (date: string, amount: string) => `${date}|${Money.of(amount).toFixed()}`;
+  const left = new Map<string, number>();
+  for (const o of others) left.set(key(o.date, o.amount), (left.get(key(o.date, o.amount)) ?? 0) + 1);
+  const take = (date: string, amount: string) => {
+    const k = key(date, amount);
+    const n = left.get(k) ?? 0;
+    if (n) left.set(k, n - 1);
+    return n > 0;
+  };
+  const fresh = rows.filter((r) => !take(r.bookingDate, r.amount));
+  const near = Array.from({ length: SHIFT_DAYS }, (_, n) => [n + 1, -n - 1]).flat();
+  const shifted = fresh.filter((r) => near.some((n) => take(addDays(r.bookingDate, n), r.amount))).length;
+  return { fresh, shifted };
+}
 
 /** Importe un relevé : renvoie les lignes ajoutées, les doublons ignorés, les classements et rapprochements faits. */
 export async function importStatement(
@@ -58,7 +103,7 @@ export async function importStatement(
         .from(t)
         .where(and(eq(t.accountId, account.id), inArray(t.rowHash, hashes.slice(i, i + 1000)))))
         present.set(x.h, x.amount);
-    const fresh = parsed.rows.flatMap((r) => {
+    const unread = parsed.rows.flatMap((r) => {
       const known = present.get(r.rowHash);
       if (known === undefined) return [r];
       // Même identifiant de banque, autre montant : ce n'est pas la même opération.
@@ -66,6 +111,7 @@ export async function importStatement(
         return [{ ...r, rowHash: r.altHash }];
       return [];
     });
+    const { fresh, shifted } = await withoutOtherFormat(tx as unknown as DB, account.id, parsed.format, unread);
     // Factures lues puis tenues ici : payée, rapprochée ou annulée pendant l'import, elle n'est plus proposée (C12-072).
     const open = await openInvoices(tx as unknown as DB, ctx, account.establishmentId);
     const souffle = souffleur();
@@ -165,6 +211,8 @@ export async function importStatement(
       rows: parsed.rows.length,
       inserted: inserted.length,
       duplicates: parsed.rows.length - inserted.length,
+      /** Opérations sans doute comptées deux fois ; 0 tant que ce peut être le hasard (moins de 3, ou moins de la moitié). */
+      maybeTwice: shifted >= 3 && shifted * 2 >= inserted.length ? shifted : 0,
       categorized,
       matched,
       errors: parsed.errors,

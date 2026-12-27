@@ -1,7 +1,11 @@
 "use client";
 import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { VEILLE_COOKIE, doitMettreAJour } from "@/lib/haccp/ecran-a-jour";
+import { VEILLE_COOKIE, doitMettreAJour, rouverteParRetour } from "@/lib/haccp/ecran-a-jour";
+
+/** Dernier « retour » ou « avancer » du navigateur, noté pour toutes les pages : l'accueil n'est pas monté à ce moment-là. */
+let dernierRetour = -Infinity;
+if (typeof window !== "undefined") window.addEventListener("popstate", () => (dernierRetour = Date.now()));
 
 /** Met à jour l'écran resté ouvert (voir `src/lib/haccp/ecran-a-jour.ts`). Rien n'est rechargé : ce qui est ouvert le reste. */
 export function EcranAJour() {
@@ -11,11 +15,13 @@ export function EcranAJour() {
   const geste = useRef(0);
   const fait = useRef(0);
   const enCours = useRef(false);
+  const gardee = useRef(false);
 
-  // Page ouverte à l'instant : ses chiffres sont justes.
+  // Page ouverte à l'instant : ses chiffres sont justes, sauf rouverte par « retour ».
   useEffect(() => {
     fait.current = Date.now();
     saisie.current = false;
+    gardee.current = rouverteParRetour(dernierRetour, Date.now());
   }, [path]);
 
   useEffect(() => {
@@ -37,15 +43,18 @@ export function EcranAJour() {
         dernierGeste: geste.current,
         derniereMiseAJour: fait.current,
         retour,
+        gardee: gardee.current,
       });
       if (enCours.current || !doitMettreAJour(etat(), Date.now())) return;
       enCours.current = true;
       try {
-        document.cookie = `${VEILLE_COOKIE}=1; path=/; max-age=15; samesite=lax`;
+        // Un « retour » est un geste de la personne, pas une veille.
+        if (!gardee.current) document.cookie = `${VEILLE_COOKIE}=1; path=/; max-age=15; samesite=lax`;
         // Le serveur doit répondre : sans réseau, Next remplacerait la page par un chargement complet.
         const r = await fetch("/api/session", { cache: "no-store" });
         if (r.ok && doitMettreAJour(etat(), Date.now())) {
           fait.current = Date.now();
+          gardee.current = false;
           router.refresh();
         }
       } catch {
@@ -54,6 +63,7 @@ export function EcranAJour() {
         enCours.current = false;
       }
     };
+    if (gardee.current) void verifier(true);
     const minuterie = setInterval(() => void verifier(false), 30_000);
     const visible = () => void verifier(true);
     document.addEventListener("visibilitychange", visible);

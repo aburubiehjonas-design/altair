@@ -6,12 +6,13 @@
  * - Prévision de trésorerie : solde actuel + factures fournisseurs à payer + flux prévus + encaissements estimés.
  *   Le solde vient des relevés (donnée réelle non validée) ; la prévision est toujours une donnée prévisionnelle.
  */
-import { eq, and, isNull, asc, sql, inArray, isNotNull, desc } from "drizzle-orm";
+import { eq, and, isNull, asc, sql, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { Money } from "@/lib/finance";
 import { isBankCategory, categorize, DEFAULT_RULES } from "@/lib/bank/rules";
+import { statementGap } from "@/lib/bank/closing-balance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment, requireAllEstablishments } from "@/lib/services/core/scope";
 import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
@@ -124,7 +125,7 @@ export async function listAccounts(
     .orderBy(asc(a.createdAt));
   if (!rows.length) return [];
   const ids = rows.map((r) => r.id);
-  const [sums, imports, lastTx] = await Promise.all([
+  const [sums, imports, lastDay] = await Promise.all([
     dbx
       .select({
         accountId: t.accountId,
@@ -142,21 +143,22 @@ export async function listAccounts(
       .from(schema.bankImports)
       .where(inArray(schema.bankImports.accountId, ids))
       .groupBy(schema.bankImports.accountId),
-    // Dernier solde lu sur le relevé (contrôle).
+    // Opérations du dernier jour lu, pour le contrôle avec le solde du relevé.
     dbx
-      .selectDistinctOn([t.accountId], { accountId: t.accountId, balanceAfter: t.balanceAfter, date: t.bookingDate })
+      .select({ accountId: t.accountId, amount: t.amount, balanceAfter: t.balanceAfter })
       .from(t)
-      .where(and(inArray(t.accountId, ids), isNotNull(t.balanceAfter)))
-      .orderBy(t.accountId, desc(t.bookingDate), desc(t.createdAt)),
+      .where(
+        and(
+          inArray(t.accountId, ids),
+          sql`${t.bookingDate} = (select max(d.booking_date) from ${t} d where d.account_id = ${t.accountId})`,
+        ),
+      ),
   ]);
   return rows.map((r) => {
     const s = sums.find((x) => x.accountId === r.id);
     const balance = Money.of(r.openingBalance)
       .add(Money.of(s?.total ?? "0"))
       .toFixed();
-    const stmt = lastTx.find((x) => x.accountId === r.id);
-    const gap =
-      stmt?.balanceAfter && stmt.date === s?.last ? Money.of(stmt.balanceAfter).sub(Money.of(balance)).round() : null;
     return {
       account: r,
       balance,
@@ -167,7 +169,10 @@ export async function listAccounts(
         const v = imports.find((x) => x.accountId === r.id)?.at;
         return v ? new Date(v) : null;
       })(),
-      statementGap: gap && !gap.isZero() ? gap.toFixed() : null,
+      statementGap: statementGap(
+        lastDay.filter((x) => x.accountId === r.id),
+        balance,
+      ),
     };
   });
 }

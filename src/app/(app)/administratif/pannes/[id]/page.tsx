@@ -8,6 +8,8 @@ import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { formatPhone, telHref } from "@/lib/administratif/directory";
 import { MaintenanceError, equipmentSheet, listIssues } from "@/lib/services/compliance/maintenance";
 import { equipmentInvoices, seesRepairCosts } from "@/lib/services/compliance/maintenance-repairs";
+import { plannedVisits } from "@/lib/services/compliance/maintenance-passages";
+import { dayWords } from "@/lib/maintenance/passage";
 import { otherEquipment } from "@/lib/services/compliance/maintenance-visite";
 import { INTERVENTION_KINDS, issueStatusLabel } from "@/lib/ops/rules";
 import { Money, formatEUR } from "@/lib/finance";
@@ -23,7 +25,7 @@ import { DetachInvoiceForm, InterventionForm, InvoiceForm } from "../../../maint
 import { InterventionList } from "../../../maintenance/intervention-list";
 import { AdminShell, linkButton } from "../../admin-shell";
 import { LongList } from "../../long-list";
-import { retireEquipmentAction, saveSheetAction } from "../actions";
+import { planVisitAction, retireEquipmentAction, saveSheetAction } from "../actions";
 
 export const metadata: Metadata = { title: "Administratif · Fiche d'un équipement" };
 const fr = (iso: string) => iso.split("-").reverse().join("/");
@@ -139,11 +141,12 @@ export default async function EquipmentPage({
   // Un frigo suivi en température se retire dans HACCP, avec ses relevés et sa sonde.
   const canRetire = hasPermission(s.ctx, "haccp.manage") && (!!retired || !e.tempTracked);
   const menu = hasPermission(s.ctx, "compliance.view");
-  const [scope, issues, invoices, others] = await Promise.all([
+  const [scope, issues, invoices, others, visit] = await Promise.all([
     loadScope(s.ctx, { e: e.establishmentId }, { allowAll: false }),
     listIssues(s.ctx, e.establishmentId, { equipmentId: e.id }),
     costs ? equipmentInvoices(s.ctx, e.id) : [],
     manage ? otherEquipment(s.ctx, e.establishmentId, e.id) : [],
+    retired ? null : plannedVisits(s.ctx.organizationId, "equipment", [e.id]).then((m) => m.get(e.id) ?? null),
   ]);
   const q = `?e=${e.establishmentId}`;
   const today = todayParis();
@@ -218,6 +221,14 @@ export default async function EquipmentPage({
                     "Non prévu"
                   )}
                 </Line>
+                {visit && (
+                  <Line label="Rendez-vous">
+                    <span data-planned-visit={visit}>
+                      {dayWords(visit)}
+                      {visit < today && ", passage à noter"}
+                    </span>
+                  </Line>
+                )}
                 <Line label="Périodicité">
                   {e.serviceEveryMonths ? `Tous les ${e.serviceEveryMonths} mois` : "Donnée manquante"}
                 </Line>
@@ -256,7 +267,29 @@ export default async function EquipmentPage({
                 )}
               </dl>
               {manage && (
-                <div className="mt-3">
+                <div className="mt-3 space-y-2">
+                  <AddFold label={visit ? "Déplacer ou annuler le rendez-vous" : "Noter un rendez-vous d'entretien"}>
+                    <ActionForm
+                      action={planVisitAction}
+                      hidden={{ id: e.id }}
+                      submit={visit ? "Déplacer le rendez-vous" : "Noter le rendez-vous"}
+                      reset
+                    >
+                      <Label htmlFor="fe-v" required>
+                        Jour du passage
+                      </Label>
+                      <Input id="fe-v" name="visitOn" type="date" min={today} required />
+                    </ActionForm>
+                    {visit && (
+                      <ActionForm
+                        action={planVisitAction}
+                        hidden={{ id: e.id, off: "1" }}
+                        submit="Annuler le rendez-vous"
+                        buttonClass={linkButton("secondary")}
+                        className="mt-3"
+                      />
+                    )}
+                  </AddFold>
                   <AddFold label="Modifier la fiche">
                     <SheetForm e={e} />
                     {canRetire && (

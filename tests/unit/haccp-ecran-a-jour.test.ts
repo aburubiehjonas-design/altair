@@ -1,6 +1,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { CALME_MS, MISE_A_JOUR_MS, doitMettreAJour, ecranVivant, type EtatEcran } from "@/lib/haccp/ecran-a-jour";
+import {
+  CALME_MS,
+  MISE_A_JOUR_MS,
+  doitMettreAJour,
+  rouverteParRetour,
+  ecranVivant,
+  type EtatEcran,
+} from "@/lib/haccp/ecran-a-jour";
 
 const T = 10_000_000;
 const etat = (e: Partial<EtatEcran> = {}): EtatEcran => ({
@@ -27,6 +34,16 @@ describe("écran HACCP laissé ouvert", () => {
     const touche = { dernierGeste: T - CALME_MS + 1 };
     expect(doitMettreAJour(etat(touche), T)).toBe(false);
     expect(doitMettreAJour(etat({ ...touche, retour: true }), T)).toBe(true);
+  });
+  it("rouverte par « retour », la page se relit tout de suite ; un vieux retour ne compte plus (C08-231)", () => {
+    const aLinstant = { derniereMiseAJour: T, dernierGeste: T };
+    expect(doitMettreAJour(etat(aLinstant), T)).toBe(false);
+    expect(doitMettreAJour(etat({ ...aLinstant, gardee: true }), T)).toBe(true);
+    expect(doitMettreAJour(etat({ ...aLinstant, gardee: true, occupe: true }), T)).toBe(false);
+    expect(doitMettreAJour(etat({ ...aLinstant, gardee: true, enLigne: false }), T)).toBe(false);
+    expect(rouverteParRetour(T - 200, T)).toBe(true);
+    expect(rouverteParRetour(T - 60_000, T)).toBe(false);
+    expect(rouverteParRetour(-Infinity, T)).toBe(false);
   });
   it("les historiques et les réglages ne bougent pas", () => {
     // L'accueil aussi : resté affiché au bureau, il montrait encore à midi les tâches de 9 h.

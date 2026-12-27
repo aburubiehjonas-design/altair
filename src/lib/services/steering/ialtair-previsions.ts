@@ -17,7 +17,7 @@ import {
   lienSite,
   lienPeriode,
 } from "@/lib/services/steering/ialtair-commun";
-import { frDate, manque } from "@/lib/services/steering/ialtair-finance-commun";
+import { frDate, manque, nomMois } from "@/lib/services/steering/ialtair-finance-commun";
 import { ventes } from "@/lib/services/steering/ialtair-ventes";
 
 export const objectif: Reponseur = async (d) => {
@@ -53,13 +53,20 @@ export const objectif: Reponseur = async (d) => {
     openDaysLeft: b.openDaysLeft,
   });
   const cible = Money.of(l.target);
+  // « Objectif de l'année prochaine » : les objectifs se fixent par mois, la réponse le dit.
+  const parMois =
+    p.nature === "annee"
+      ? `Les objectifs se fixent mois par mois. Voici celui du mois (${nomMois(`${mois}-01`)}). `
+      : "";
   const jusquA = b.current && b.elapsed ? " jusqu'à hier" : "";
   return blocChiffres("objectif", d, lue, {
-    texte: absent(l.actual)
-      ? `Objectif : ${formatEUR(cible)} HT. Aucune vente n'est encore importée ce mois-ci.`
-      : rythme
-        ? `${valeur(l.actual)} HT réalisés sur ${formatEUR(cible)}${jusquA}. Il reste ${formatEUR(rythme.remaining)}, soit ${formatEUR(rythme.perDay)} par jour pendant ${pluriel(rythme.daysLeft, "jour")} d'ouverture.`
-        : `${valeur(l.actual)} HT réalisés pour un objectif de ${formatEUR(cible)}${jusquA}.`,
+    texte: `${parMois}${
+      absent(l.actual)
+        ? `Objectif : ${formatEUR(cible)} HT. Aucune vente n'est encore importée ce mois-ci.`
+        : rythme
+          ? `${valeur(l.actual)} HT réalisés sur ${formatEUR(cible)}${jusquA}. Il reste ${formatEUR(rythme.remaining)}, soit ${formatEUR(rythme.perDay)} par jour pendant ${pluriel(rythme.daysLeft, "jour")} d'ouverture.`
+          : `${valeur(l.actual)} HT réalisés pour un objectif de ${formatEUR(cible)}${jusquA}.`
+    }`,
     points: l.attainment
       ? [
           b.elapsed >= b.daysInMonth
@@ -68,7 +75,7 @@ export const objectif: Reponseur = async (d) => {
         ]
       : [],
     chiffres: [{ figure: l.actual }],
-    certitude: absent(l.actual) || !b.complete ? "partielle" : "sure",
+    certitude: absent(l.actual) || !b.complete || parMois ? "partielle" : "sure",
     tableau: {
       colonnes: ["", "Objectif", "Réalisé"],
       nombres: [1, 2],
@@ -179,9 +186,12 @@ export async function resultatAVenir(d: Demande): Promise<Bloc | null> {
   if (!prevu || absent(prevu.total) || !faut || !avant)
     return blocChiffres("resultat", d, p, {
       titre,
-      texte: loin
-        ? "C'est trop loin : je ne prévois pas vos ventes jusque-là, donc je ne peux pas dire si vous gagnerez de l'argent."
-        : "Je ne peux pas dire d'avance si vous gagnerez de l'argent : demandez les ventes prévues d'un mois précis, puis votre seuil de rentabilité.",
+      texte:
+        p.nature === "annee"
+          ? `Je ne prévois pas une année entière : je ne peux pas dire ce que vous gagnerez en ${p.entiere.from.slice(0, 4)}. Demandez un seul mois, par exemple « Est-ce que je gagnerai de l'argent en février ? ».`
+          : loin
+            ? "C'est trop loin : je ne prévois pas vos ventes jusque-là, donc je ne peux pas dire si vous gagnerez de l'argent."
+            : "Je ne peux pas dire d'avance si vous gagnerez de l'argent : demandez les ventes prévues d'un mois précis, puis votre seuil de rentabilité.",
       chiffres: [],
       certitude: "absente",
       liens,

@@ -866,7 +866,9 @@ const CONSTATS: readonly RegleDite[] = [
         "sans contrat|(?:pas|jamais) (?:de|signe de|signe son|signe le|encore signe\\w*(?: \\w+)?) contrat|contrat (?:n est |est )?(?:pas|jamais) (?:encore )?signe|risque\\w* (?:\\w+ ){0,4}(?:sans contrat|contrat (?:n est )?pas signe)|(?:pas|jamais) (?:ete )?declaree?s?|au noir|sans dpae",
       ),
     ],
-    sauf: mots("combien|quels?|clients?|fournisseurs?|revenus?|ventes?|location|assurance|accident|bail"),
+    sauf: mots(
+      "combien|quels?|clients?|fournisseurs?|revenus?|ventes?|location|assurance|accident|bail|(?:peux|peut|puis|pouvons|ai le droit)(?: je| on)? (?:de )?(?:\\w+ ){0,3}(?:payer|regler|embaucher|prendre|faire (?:travailler|bosser))",
+    ),
     dit: {
       titre: "Un salarié sans contrat ou non déclaré",
       texte:

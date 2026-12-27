@@ -153,6 +153,9 @@ const ROLE: Record<
   "montant eur": "montant",
   "montant en euros": "montant",
   "montant euros": "montant",
+  "montant en euro": "montant",
+  "montant operation en euro": "montant",
+  "montant operation en euros": "montant",
   "montant operation": "montant",
   "montant de l operation": "montant",
   amount: "montant",
@@ -173,6 +176,14 @@ const ROLE: Record<
   currency: "devise",
 };
 
+/**
+ * « ANCIEN SOLDE », « SOLDE CRÉDITEUR AU 30/11/2026 » : un solde écrit au milieu des opérations n'est pas une opération, il
+ * comptait comme un encaissement (C19-316). Le libellé entier doit le dire : « SOLDE DE TOUT COMPTE » reste un paiement.
+ */
+const BALANCE_LINE =
+  /^(?:(?:ancien|nouveau) solde(?: crediteur| debiteur)?|solde (?:crediteur|debiteur|precedent|initial|final|d ouverture|de cloture))(?: (?:au|du|en|le))?[ \d]*$|^solde (?:au|du|le) \d[ \d]*$/;
+export const isBalanceLine = (label: string) => BALANCE_LINE.test(norm(label));
+
 const EURO = /^(eur|euros?|€)$/i;
 const notEuro = (currency: string) =>
   new FinancialInputError(`opération en ${currency} : ALTAIR ne lit que les comptes en euros`);
@@ -188,28 +199,39 @@ function withDirection(amount: string, direction: string): string {
   throw new FinancialInputError(`sens « ${direction} » inconnu (débit ou crédit attendu)`);
 }
 
+/** Ligne d'en-tête : la première qui contient une date, un libellé et un montant (ou débit/crédit). */
+function findHeader(rows: string[][]): { head: number; roles: (string | undefined)[] } | null {
+  for (const [head, cells] of rows.entries()) {
+    const roles = cells.map((c) => valeurDe(ROLE, norm(c)));
+    if (
+      roles.includes("date") &&
+      (roles.includes("montant") || roles.includes("debit") || roles.includes("credit")) &&
+      roles.includes("libelle")
+    )
+      return { head, roles };
+  }
+  return null;
+}
+
 export function parseCsvStatement(content: string): ParsedStatement {
   const errors: StatementIssue[] = [];
   const text = content.replace(/^﻿/, "");
   // Séparateur deviné sans les lignes vides, puis lecture avec elles : les numéros de ligne affichés sont ceux du fichier.
-  const { delimiter } = Papa.parse<string[]>(text, { delimiter: "", skipEmptyLines: "greedy" }).meta;
-  // Lignes vides comprises : au-delà, le relevé est refusé plus bas sans avoir lu tout le fichier.
-  const table = Papa.parse<string[]>(text, { delimiter, preview: 3 * MAX_STATEMENT_ROWS }).data;
-  // Ligne d'en-tête : la première qui contient une date et un montant (ou débit/crédit).
-  let head = -1;
-  let roles: (string | undefined)[] = [];
-  for (let i = 0; i < Math.min(table.length, 60); i++) {
-    const r = table[i]!.map((c) => valeurDe(ROLE, norm(c)));
-    if (
-      r.includes("date") &&
-      (r.includes("montant") || r.includes("debit") || r.includes("credit")) &&
-      r.includes("libelle")
-    ) {
-      head = i;
-      roles = r;
+  const guess = Papa.parse<string[]>(text, { delimiter: "", skipEmptyLines: "greedy", preview: 60 }).meta.delimiter;
+  // La virgule des centimes trompe parfois la devinette, et le relevé était refusé (C19-318) : le bon séparateur est celui
+  // qui fait apparaître la ligne d'en-tête.
+  let delimiter = guess;
+  let header: ReturnType<typeof findHeader> = null;
+  for (const d of new Set([guess, ";", "\t", ",", "|"])) {
+    header = findHeader(Papa.parse<string[]>(text, { delimiter: d, preview: 60 }).data);
+    if (header) {
+      delimiter = d;
       break;
     }
   }
+  const { head, roles } = header ?? { head: -1, roles: [] };
+  // Lignes vides comprises : au-delà, le relevé est refusé plus bas sans avoir lu tout le fichier.
+  const table = header ? Papa.parse<string[]>(text, { delimiter, preview: 3 * MAX_STATEMENT_ROWS }).data : [];
   if (head < 0)
     return {
       format: "csv",
@@ -261,6 +283,7 @@ export function parseCsvStatement(content: string): ParsedStatement {
       if (Money.of(amount).isZero()) continue;
       const label =
         labelCols.map(cell).filter(Boolean).join(" · ").replace(/\s+/g, " ").slice(0, 300) || "(sans libellé)";
+      if (isBalanceLine(label)) continue;
       const balanceAfter = cell(idx("solde")) ? montant(cell(idx("solde"))) : null;
       out.push({ line, bookingDate, valueDate, label, amount, balanceAfter });
     } catch (e) {

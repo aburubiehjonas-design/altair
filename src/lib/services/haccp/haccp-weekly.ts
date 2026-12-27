@@ -21,6 +21,8 @@ import { membersWith } from "@/lib/services/core/notification-commun";
 
 export const HACCP_DIGEST = "resume_haccp";
 export const HACCP_DIGEST_HOUR = 8;
+/** Lundi avant midi, un résumé incomplet attend le passage suivant. */
+const RETRY_UNTIL = 12;
 
 const addDay = (iso: string, n: number) =>
   new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -81,14 +83,25 @@ export async function runWeeklyHaccpDigest(
       // Module fermé : rien ne partira, inutile de recalculer sa semaine toutes les 15 minutes.
       if (!moduleVisible("haccp", viewOf(o))) continue;
       const users = await subscribers(dbx, o.id);
+      const unreadable = new Set<string>();
       const prepared: { userId: string; mail: { subject: string; text: string } }[] = [];
       for (const u of users) {
         const ctx = await loadAccessContext(u, o.id, dbx);
         if (!ctx || !hasPermission(ctx, "haccp.manage")) continue;
         const establishments: WeeklyEstablishment[] = [];
+        const unread: string[] = [];
         for (const e of await listEstablishments(ctx, dbx)) {
-          const grid = await haccpDailyGrid(ctx, e.e.id, { days: 7, endDay: week.to, now }, dbx);
-          if (weeklyLines(grid).expected > 0) establishments.push({ name: e.e.name, grid });
+          try {
+            const grid = await haccpDailyGrid(ctx, e.e.id, { days: 7, endDay: week.to, now }, dbx);
+            if (weeklyLines(grid).expected > 0) establishments.push({ name: e.e.name, grid });
+          } catch (err) {
+            // Un restaurant illisible privait toute la société de son résumé (C16-226) : le matin, tout est réessayé ; ensuite
+            // les autres partent, et le texte nomme celui qui manque.
+            if (today === monday && hour < RETRY_UNTIL) throw err;
+            if (!unreadable.has(e.e.id)) suite.rater(`établissement ${e.e.id}`, err);
+            unreadable.add(e.e.id);
+            unread.push(e.e.name);
+          }
         }
         if (establishments.length)
           prepared.push({
@@ -97,6 +110,7 @@ export async function runWeeklyHaccpDigest(
               organizationName: o.name,
               week,
               establishments,
+              unread,
               link: appUrl ? `${appUrl}/haccp/suivi` : null,
             }),
           });

@@ -54,6 +54,8 @@ export interface HomeFigures {
   noSales: boolean;
   /** Dernier jour de vente connu quand plus rien n'arrive depuis six semaines ; null si la caisse n'a jamais rien envoyé. */
   lastSale: string | null;
+  /** Tous les restaurants affichés sont fermés aujourd'hui par une fermeture notée : l'absence de ventes est normale. */
+  shut: boolean;
 }
 
 /** L'accueil montre-t-il des chiffres à cette personne ? */
@@ -149,13 +151,21 @@ export async function homeFigures(
       : `moins d'un an de ventes pour ${pluriel(young.length, "restaurant")} sur ${establishmentIds.length}`;
   const alone = !!late || young.length > 0;
   const monthName = frDate(period.from, "mois");
+  const notedDays = new Set(noted.map((c) => `${c.establishmentId}|${c.date}`));
+  /** Fermeture notée tous les jours de la période, pour tous les restaurants affichés. */
+  const shutAll = (p: Period) => {
+    for (let d = p.from; d <= p.to; d = addDaysIso(d, 1))
+      if (!establishmentIds.every((id) => notedDays.has(`${id}|${d}`))) return false;
+    return true;
+  };
   tiles.push({
     key: "ca-mois",
     label: `Ventes ${deMois(monthName)}`,
     figure: revenue,
     second: null,
     change: alone ? null : tileChange(revenue, card(before, "revenue").amount),
-    note: late ?? youngNote,
+    // « Donnée manquante » tout seul se lisait comme une panne de caisse au retour des congés (C08-234).
+    note: late ?? (revenue.value === null && shutAll(period) ? "fermé sur ces jours" : youngNote),
     alert: !!late,
     href: money,
   });
@@ -271,7 +281,7 @@ export async function homeFigures(
   const noSales = !last && revenue.value === null;
   // Des ventes existent mais elles se sont arrêtées : ce n'est pas un nouveau restaurant, l'accueil dit depuis quand.
   const lastSale = noSales && first.size ? await latestSale(ctx, [...first.keys()], dbx) : null;
-  return { tiles, period, previous, monthName, noSales, lastSale };
+  return { tiles, period, previous, monthName, noSales, lastSale, shut: shutAll({ from: today, to: today }) };
 }
 
 const trim = (pct: string) => toDecimal(pct, "seuil").toDecimalPlaces(1).toString();

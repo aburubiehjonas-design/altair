@@ -19,6 +19,7 @@ import { MessageSquare, Phone } from "lucide-react";
 import { telHref } from "@/lib/administratif/directory";
 import { CopyButton } from "@/components/ui/copy-button";
 import { callMessage, plateOf, smsHref } from "@/lib/maintenance/call";
+import { dayWords, newsText } from "@/lib/maintenance/passage";
 import { isPremises } from "@/lib/maintenance/rules";
 import { linkButton } from "../../../administratif/admin-shell";
 import { fr, type Panne } from "./panne-commun";
@@ -27,6 +28,8 @@ export function SignalementPanne({
   issue,
   taken,
   notes,
+  visit,
+  today,
   canManage,
   canCorrect,
   others,
@@ -34,6 +37,9 @@ export function SignalementPanne({
   issue: Panne["issue"];
   taken: { by: string; at: Date } | undefined;
   notes: NonNullable<ReturnType<Awaited<ReturnType<typeof issueNotes>>["get"]>>;
+  /** Jour du prochain passage du dépanneur, ou null. */
+  visit: string | null;
+  today: string;
   canManage: boolean;
   canCorrect: boolean;
   others: Awaited<ReturnType<typeof equipmentForCorrection>>;
@@ -52,11 +58,25 @@ export function SignalementPanne({
           Prise en charge par {taken.by} le {fmtDateTime(taken.at)}
         </p>
       )}
+      {visit && (
+        <div className="mb-3" data-planned-visit={visit}>
+          <Alert
+            tone={visit < today ? "warning" : "info"}
+            title={
+              visit < today
+                ? `Le dépanneur devait passer ${dayWords(visit)}`
+                : `Le dépanneur passe ${visit === today ? "aujourd'hui" : dayWords(visit)}`
+            }
+          >
+            {visit < today && canManage && "Notez l'intervention plus bas, ou donnez la nouvelle date."}
+          </Alert>
+        </div>
+      )}
       {notes.length > 0 && (
         <ul className="mb-3 space-y-1.5" data-issue-notes>
           {notes.map((n) => (
             <li key={n.id} className="break-words text-sm">
-              <span className="font-medium">{n.text}</span>{" "}
+              <span className="font-medium">{newsText(n)}</span>{" "}
               <span className="text-xs text-muted">
                 {n.by}, le {fmtDateTime(n.at)}
               </span>
@@ -88,17 +108,22 @@ export function SignalementPanne({
         <div className="mt-3">
           <AddFold label="Donner une nouvelle à l'équipe">
             <ActionForm action={addIssueNoteAction} hidden={{ id: issue.id }} submit="Noter" reset>
-              <Label htmlFor="iss-n" required>
-                Nouvelle
-              </Label>
-              <Input
-                id="iss-n"
-                name="note"
-                required
-                minLength={3}
-                maxLength={300}
-                placeholder="Réparateur attendu jeudi à 14 h"
-              />
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <Label htmlFor="iss-v">Jour du passage, s&apos;il est connu</Label>
+                  <Input id="iss-v" name="visitOn" type="date" min={today} />
+                </div>
+                <div>
+                  <Label htmlFor="iss-n">Nouvelle</Label>
+                  <Input id="iss-n" name="note" maxLength={300} placeholder="Vers 14 h, pièce commandée" />
+                </div>
+              </div>
+              {visit && (
+                <label className="flex min-h-11 items-center gap-3 text-sm lg:min-h-8">
+                  <input type="checkbox" name="visitOff" className="h-5 w-5 shrink-0" />
+                  Le passage prévu {dayWords(visit)} est annulé
+                </label>
+              )}
             </ActionForm>
           </AddFold>
         </div>
