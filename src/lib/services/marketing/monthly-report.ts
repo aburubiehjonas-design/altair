@@ -20,7 +20,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { textForMember } from "@/lib/services/core/company-mail";
 import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
-import { loadAccessContext } from "@/lib/services/core/access";
+import { loadAccessContext, moduleOuvert } from "@/lib/services/core/access";
 import {
   establishmentConnection,
   isConnected,
@@ -433,7 +433,11 @@ export async function runMonthlyMarketingReports(
     .from(RS)
     .innerJoin(schema.organizations, eq(schema.organizations.id, RS.organizationId))
     .where(
-      and(isNotNull(RS.monthlyReportBy), sql`(${RS.monthlyReportLast} IS NULL OR ${RS.monthlyReportLast} < ${month})`),
+      and(
+        moduleOuvert(RS.organizationId, "marketing"),
+        isNotNull(RS.monthlyReportBy),
+        sql`(${RS.monthlyReportLast} IS NULL OR ${RS.monthlyReportLast} < ${month})`,
+      ),
     );
   let sent = 0,
     skipped = 0;

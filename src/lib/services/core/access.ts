@@ -1,4 +1,5 @@
 import { and, asc, eq, isNull, sql, type Column, type SQL } from "drizzle-orm";
+import { PACK_CODES, type PackCode } from "@/lib/modules/packs";
 import { withoutTenant } from "@/lib/db/tenant";
 import { anyUuid } from "@/lib/db/uuid-list";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -84,6 +85,20 @@ export async function loadAccessContexts(
 export function organisationOuverte(organizationId: Column): SQL {
   const O = schema.organizations;
   return sql`EXISTS (SELECT 1 FROM ${O} soc WHERE soc.id = ${organizationId} AND soc.suspended_at IS NULL AND soc.service_stopped_at IS NULL AND soc.deleted_at IS NULL)`;
+}
+
+/**
+ * Comme `organisationOuverte`, et le module est pris par cette société (C07-182). À poser sur ce qui part tout seul vers
+ * l'extérieur (publication, e-mail à un fournisseur) : module masqué, personne ne pourrait voir, corriger ni arrêter
+ * l'envoi. Même règle que `normalizePacks` : aucun module reconnu vaut tous les modules.
+ */
+export function moduleOuvert(organizationId: Column, pack: PackCode): SQL {
+  const O = schema.organizations;
+  const connus = sql.join(
+    PACK_CODES.map((c) => sql`${c}::text`),
+    sql`, `,
+  );
+  return sql`(${organisationOuverte(organizationId)} AND EXISTS (SELECT 1 FROM ${O} md WHERE md.id = ${organizationId} AND (jsonb_exists(md.module_packs, ${pack}) OR NOT coalesce(jsonb_exists_any(md.module_packs, ARRAY[${connus}]), false))))`;
 }
 
 /**

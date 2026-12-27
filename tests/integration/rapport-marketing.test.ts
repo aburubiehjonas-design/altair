@@ -35,8 +35,8 @@ async function review(rating: number, reviewedOn: string, replied = false) {
 
 beforeAll(async () => {
   await resetTestDatabase();
-  A = await makeTenant("Mois");
-  B = await makeTenant("Autre");
+  A = await makeTenant("Mois", "owner", ["haccp", "rh", "achats", "marketing"]);
+  B = await makeTenant("Autre", "owner", ["haccp", "rh", "achats", "marketing"]);
   const co = await createCompany(A.ctx, { legalName: "Mois SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Mois" })).id;
 });
