@@ -11,6 +11,7 @@ import type { fetchBounceSources } from "@/lib/mail/imap-inbox";
 import { ADDRESS_REFUSED } from "@/lib/mail/refus";
 import { readBounce } from "@/lib/mail/retours";
 import { platformInboxBox } from "@/lib/services/core/mail";
+import { leadHref } from "@/lib/commercial/rules";
 import { reservationNoticeHref } from "@/lib/reservations/links";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
@@ -71,6 +72,7 @@ export async function tellUndelivered(tx: Tx, mail: FailedMail, reason: string) 
   if (mail.kind === "invitation") await tellInviter(tx, mail, reason);
   if (mail.kind === "planning") await tellPlanner(tx, mail, reason);
   if (mail.kind.startsWith("reservation_")) await tellHost(tx, mail, reason);
+  if (mail.kind === "groupe_demande") await tellGroupHost(tx, mail, reason);
   if (mail.kind === "demande_avoir") await tellBuyer(tx, mail, reason);
   if (mail.kind === "dossier_controle_lien") await tellSharer(tx, mail, reason);
   if (mail.kind === "abonnement") await tellBilling(tx, mail, reason);
@@ -223,6 +225,29 @@ async function tellHost(tx: Tx, mail: FailedMail, reason: string) {
     title: `Réservation sans e-mail reçu : ${r.name}, ${r.covers} pers.`,
     body: `${day} à ${r.time.replace(":", " h ")}. ${reason} ${r.phone ? "Appelez le client pour le prévenir." : "Aucun téléphone n'est noté : vérifiez l'adresse."}`,
     href: reservationNoticeHref(r.est, r.day),
+  });
+}
+
+/** Accusé de réception d'une demande de groupe jamais reçu : le devis partirait à la même adresse, et le client serait perdu. */
+async function tellGroupHost(tx: Tx, mail: FailedMail, reason: string) {
+  const L = schema.leads;
+  const [l] = await tx
+    .select({ id: L.id, est: L.establishmentId, guests: L.guests, phone: L.phone })
+    .from(L)
+    .where(and(eq(L.organizationId, mail.org), eq(L.source, "site"), sameAddress(L.email, mail.to)))
+    .orderBy(desc(L.createdAt))
+    .limit(1);
+  if (!l) return;
+  const hosts = await membersWith(tx, mail.org, "quotes.manage", l.est);
+  if (!hosts.length) return;
+  await dispatchNotification(tx, mail.org, hosts, {
+    category: "reservations",
+    kind: "groupe_non_remise",
+    establishmentId: l.est,
+    // Sans le nom : l'effacement d'un client ne retouche que les titres de réservation (customers.ts).
+    title: `Demande de groupe, e-mail non reçu${l.guests ? ` : ${l.guests} pers.` : ""}`,
+    body: `${reason} ${l.phone ? "Appelez cette personne avant d'envoyer un devis." : "Aucun téléphone n'est noté : vérifiez l'adresse avant d'envoyer un devis."}`,
+    href: leadHref(l.est, l.id),
   });
 }
 

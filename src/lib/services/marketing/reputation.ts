@@ -289,10 +289,16 @@ export async function applyReviewRules(
               eq(schema.reviewAutopublish.organizationId, ctx.organizationId),
             ),
           );
-        const auto = !!ap && !ap.paused && Object.values(ap.levels ?? {}).some((l) => l?.enabled);
+        // La note de CES avis : une autre note en automatique ne dit rien de la réponse attendue ici.
+        const auto =
+          !!ap &&
+          !ap.paused &&
+          alerted.some(
+            (r) => r.source === "google" && !!ap.levels?.[levelOf(r.rating) as keyof typeof ap.levels]?.enabled,
+          );
         const publishNote = auto
-          ? "La publication automatique des réponses sur Google est activée pour certaines notes : vérifiez dans ALTAIR la réponse prévue (modifiable ou annulable avant publication)."
-          : "ALTAIR ne publie rien : la réponse se prépare dans ALTAIR puis se copie sur la plateforme.";
+          ? "Les réponses à cette note partent seules sur Google : vérifiez dans ALTAIR la réponse prévue (modifiable ou annulable avant publication)."
+          : "Aucune réponse n'est partie : préparez-la dans ALTAIR, puis publiez-la sur Google ou copiez-la sur la plateforme.";
         const wait = await nightWait(tx, ctx.organizationId, "avis_alerte");
         for (const p of people) {
           // Minimisation : ni le texte de l'avis ni son auteur dans l'e-mail.

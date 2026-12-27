@@ -9,7 +9,12 @@ import { reservationNoticeHref } from "@/lib/reservations/links";
 import { and, eq, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
-import { MANAGE_TOKEN_RE, SELF_CANCEL_DEFAULT_MINUTES, selfCancelState } from "@/lib/reservations/self-cancel";
+import {
+  MANAGE_TOKEN_RE,
+  bookingLink,
+  SELF_CANCEL_DEFAULT_MINUTES,
+  selfCancelState,
+} from "@/lib/reservations/self-cancel";
 import { reservationCancelledMail } from "@/lib/mail/messages";
 import { writeAudit } from "@/lib/services/core/audit";
 import { openBookingToken } from "@/lib/services/reservations/online-booking";
@@ -167,6 +172,11 @@ async function annuler(token: string, now: Date, dbx: DB) {
               day: r.day,
               time: r.time,
               sender: cfg.senderName,
+              bookingLink: bookingLink(
+                s?.onlineEnabled
+                  ? await openBookingToken(r.organizationId, r.establishmentId, tx as unknown as DB)
+                  : null,
+              ),
             }),
           },
           cfg,

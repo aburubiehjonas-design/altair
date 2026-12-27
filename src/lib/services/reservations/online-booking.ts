@@ -877,9 +877,10 @@ async function enregistrerDemandeGroupe(
     .limit(1);
   if (twin) {
     await rendre();
-    return { leadId: twin.id, organizationId: p.s.organizationId };
+    return { leadId: twin.id, organizationId: p.s.organizationId, emailed: await mailPossible(p, d.email, dbx) };
   }
   // Demande et alerte d'un seul tenant (C16-213).
+  let emailed = false;
   const lead = await dbx.transaction(async (tx) => {
     const lead = await createLead(
       p.ctx,
@@ -911,7 +912,7 @@ async function enregistrerDemandeGroupe(
     if (d.email) {
       const cfg = await activeMailConfig(p.s.organizationId, tx);
       if (cfg)
-        await enqueueMail(
+        emailed = await enqueueMail(
           tx,
           p.s.organizationId,
           {
@@ -931,5 +932,5 @@ async function enregistrerDemandeGroupe(
     }
     return lead;
   });
-  return { leadId: lead.id, organizationId: p.s.organizationId };
+  return { leadId: lead.id, organizationId: p.s.organizationId, emailed };
 }

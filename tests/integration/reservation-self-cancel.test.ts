@@ -4,7 +4,13 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { seal } from "@/lib/auth/secret-box";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createDefaultServices } from "@/lib/services/reservations/reservations-services";
-import { createReservation, getReservation, searchReservations } from "@/lib/services/reservations/reservations";
+import {
+  createReservation,
+  getReservation,
+  searchReservations,
+  setReservationStatus,
+  updateReservation,
+} from "@/lib/services/reservations/reservations";
 import { dayAgenda, weekAgenda } from "@/lib/services/reservations/reservations-agenda";
 import { getReminderSettings, saveSelfCancelSettings } from "@/lib/services/reservations/reservations-salle";
 import {
@@ -126,6 +132,24 @@ describe("annulation par le client depuis le lien de l'e-mail", () => {
     expect(n.length).toBeGreaterThan(0);
     expect(await mails("reservation_annulation")).toHaveLength(1);
     await expect(publicCancelReservation(r!.manageToken, meta, BEFORE)).rejects.toThrow(/déjà annulée/);
+  });
+
+  it("demande modifiée puis refusée par le restaurant : l'e-mail dit vrai et garde le lien du client", async () => {
+    const who = { establishmentId: est, day: DAY, covers: 2, name: "Petit", email: "petit.test@example.com" };
+    const { reservation: r } = await createReservation(A.ctx, { ...who, time: "12:30", status: "en_attente" });
+    await updateReservation(A.ctx, r.id, { ...who, time: "13:00", status: "en_attente", sendEmail: true });
+    const [changed] = await mails("reservation_modification");
+    expect(changed!.subject).toMatch(/^Demande de réservation modifiée/);
+    expect(changed!.text).toContain("pas encore confirmée");
+    expect(changed!.text).toContain(`https://altair.test/ma-reservation/${r.manageToken}`);
+    await setReservationStatus(A.ctx, r.id, "annulee", {
+      reason: "Complet",
+      notify: true,
+      bookingLink: "https://altair.test/reserver/page-test",
+    });
+    const refused = (await mails("reservation_annulation")).find((m) => m.toEmail === who.email);
+    expect(refused!.subject).toMatch(/^Demande de réservation non acceptée/);
+    expect(refused!.text).toContain("https://altair.test/reserver/page-test");
   });
 
   it("réglage : désactivable par la direction, délai contrôlé, isolement", async () => {

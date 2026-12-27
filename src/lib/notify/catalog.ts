@@ -203,6 +203,7 @@ export const CATEGORIES: readonly Category[] = [
       "groupe_club",
       "reservation_annulee_client",
       "reservation_non_remise",
+      "groupe_non_remise",
       "page_reservation_coupee",
     ],
     modules: ["reservations-google", "groupes"],
