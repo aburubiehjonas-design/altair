@@ -14,6 +14,11 @@
 
 **27/12/2026 (v0.15130.0)** : aide, tours 126 à 128 : tablette d'hygiène, scan d'un carton, frigo arrêté la nuit, actualité republiée.
 **28/12/2026 (v0.3025.0)** : HACCP, audit 360°, tours 97 et 98 : message orange quand une partie n'est pas enregistrée, lot lu à la douchette gardé seul dans les dates limites du stock.
+**28/12/2026 (v0.9998.0)** : HACCP, audit 360°, tours 97 et 98 : message orange quand une partie n'est pas enregistrée, lot lu à la douchette gardé seul dans les dates limites du stock.
+**28/12/2026 (v0.3032.0)** : HACCP, audit 360°, tour 99 : un produit rappelé se reconnaît aussi par le code de son carton.
+
+**27/12/2026 (v0.3011.0)** : Sécurité, tours 114 à 116 : une panne mal placée passe sur les locaux, registre « Prêt » seulement avec un contrôle noté.
+**27/12/2026 (v0.3012.0)** : aide, tours 126 à 128 : tablette d'hygiène, scan d'un carton, frigo arrêté la nuit, actualité republiée.
 
 **27/12/2026 (v0.2990.0)** : Sécurité, tours 111 à 113 : travaux, consignes et personnes chargées de la sécurité au registre et dans son PDF.
 **27/12/2026 (v0.2997.0)** : Marketing, tours 99 à 101 : un lien « Réserver » ancien ou fermé mène quand même à la bonne page, alertes d'« Aujourd'hui » sans contradiction.
