@@ -3,6 +3,12 @@
 **27/12/2026 (v0.2770)** : Marketing, tour 68 : une allergie notée est dite aussi à qui voit les réservations sans voir les fiches clients.
 **27/12/2026 (v0.2791.0)** : audit 360°, chantier 13, tours 112 à 114 : historique des ventes et outils PDF sans pause sur un très gros fichier (C13-225) ; textes à la place des montants et fichiers publics du site vérifiés.
 
+**27/12/2026 (v0.2797.0)** : Aide, audit 360°, tours 93 à 95 : guides rangés par thème, étapes lues à voix haute, signature et pointage du salarié corrigés après essai.
+
+**27/12/2026 (v0.11810.0)** : Aide, audit 360°, tours 90 à 92 : confier un avis à un collègue, 85 questions nouvelles, guides du salarié rejoués.
+
+**27/12/2026 (v0.11380.0)** : Aide, audit 360°, tours 87 à 89 : l'aide d'une page mène à tous ses gestes, cinq guides suivis jusqu'au bout.
+
 **27/12/2026 (v0.2759)** : Marketing, tours 66 et 67 : allergie notée sur une autre fiche du même client signalée, non-venues et carte tamponnée dans la liste des réservations, newsletter avant une fermeture.
 
 **27/12/2026 (v0.2776.0)** : HACCP, audit 360°, tours 70 à 75 : la visite blanche juge les thermomètres, les allergènes et les résultats d'analyse en retard ; refroidissements sans mesure de fin annoncés au contrôleur (C01-345 à 351).
