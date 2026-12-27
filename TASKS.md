@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.14030.0 : audit 360°, chantier 13, tours 130 à 132 : envois d'une même personne servis chacun à leur tour (C13-241).
 - [x] v0.13910.0 : audit 360°, chantier 13, tours 127 à 129 : pages d'une même personne servies chacune à leur tour, textes importés nettoyés (C13-239, C13-240).
 - [x] Audit 360°, chantier 04 Marketing, tours 78 à 80 (v0.2871) : groupes du Club comptés à côté des réservations et signalés un jour de fermeture (C04-319 à C04-322).
 - [x] Audit 360°, chantier 04 Marketing, tours 75 à 77 (v0.2843) : allergie dans le message, jour fermé, message signalé, effacement d'un client attendu, clients d'accord comptés comme les envois (C04-314 à C04-318).
