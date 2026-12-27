@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 08, tours 121 à 123 (v0.15300.0) : fautes de frappe dans les petits mots, « eau » dans la recherche rapide (C08-278, C08-279).
+- [x] Audit 360°, chantier 08, tours 121 à 123 (v0.3028.0) : fautes de frappe dans les petits mots, « eau » dans la recherche rapide (C08-278, C08-279).
 - [x] Audit 360°, chantier 06 Sécurité, tours 114 à 116 (v0.3011.0) : panne à passer sur les locaux, registre sans contrôle jamais dit prêt (C06-283, C06-284).
 - [x] v0.3012.0 : aide, tours 126 à 128 (4 guides, 120 questions rejouées, réponses « pas dans ALTAIR »).
 - [x] Audit 360°, chantier 08, tours 118 à 120 (v0.3017.0) : mots de stage, de congés, d'impôts locaux et de groupes dans la recherche (C08-277).
