@@ -82,6 +82,13 @@ const withFormats = (codes: string[]) =>
 const PRECISE_EUROS = '#,##0.00##\\ "€"';
 const euroStyle = (num: string) => (/\.\d{2}\d*[1-9]/.test(num) ? 8 : 2);
 
+/** Place que prend un nombre une fois affiché : « 1234567.89 » devient « 1 234 567,89 € » dans une colonne de montants. */
+function displayedLength(num: string, euros: boolean): number {
+  if (!euros) return num.length;
+  const [whole, decimals = ""] = num.split(".");
+  return whole!.length + Math.ceil(whole!.length / 3) + Math.max(2, decimals.length) + 3;
+}
+
 type DocRow = (string | number | null)[];
 
 /** Une feuille avec sa ligne d'en-tête, écrite par morceaux et compressée hors du fil principal, comme `xlsxBook` (C13-204). */
@@ -107,6 +114,8 @@ function* docFiles(
     if (v === null || v === "") return "";
     return `<c r="${ref}" t="inlineStr"${bold ? ' s="1"' : ""}><is><t xml:space="preserve">${esc(String(v))}</t></is></c>`;
   };
+  // Un nombre ou une date plus large que sa colonne s'affiche « ##### » : toutes les lignes comptent, surtout le total du bas (C12-221).
+  const numbers = head.map(() => 0);
   const letters: string[] = [];
   const tired = compteur();
   const written: Buffer[] = [];
@@ -115,6 +124,9 @@ function* docFiles(
     part += `<row r="${i + 1}">`;
     for (const [j, v] of r.entries()) {
       part += cell(v, `${(letters[j] ??= colName(j))}${i + 1}`, i === 0, j);
+      const num = i ? numericCell(v) : null;
+      const shown = num !== null ? displayedLength(num, money.has(j)) : i && dateSerial(v) !== null ? 10 : 0;
+      if (shown > (numbers[j] ?? Infinity)) numbers[j] = shown;
       if (tired(typeof v === "string" ? v.length : 10)) yield;
     }
     part += "</row>";
@@ -126,7 +138,7 @@ function* docFiles(
   // Une remarque sous le tableau déborde à droite : elle n'élargit pas la première colonne.
   const sized = rows.slice(0, 500).filter((r, i) => i < body || r.filter((v) => v !== null && v !== "").length > 1);
   const widths = head.map((h, j) =>
-    Math.min(60, Math.max(h.length, ...sized.map((r) => String(r[j] ?? "").length)) + 2),
+    Math.min(60, Math.max(h.length, numbers[j]!, ...sized.map((r) => String(r[j] ?? "").length)) + 2),
   );
   // Le total et les remarques restent sous le tableau quand on trie ou filtre.
   const last = Math.max(1, body + 1);
