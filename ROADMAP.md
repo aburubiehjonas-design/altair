@@ -1,5 +1,6 @@
 # Feuille de route
 
+**27/12/2026 (v0.9995.0)** : HACCP, audit 360°, tours 90 à 92 : un relevé n'est plus bloqué quand la plage d'un frigo change pendant la tournée ; équipement à corriger visible malgré le filtre de zone ; durées de refroidissement et export des livraisons plus clairs (C01-369 à 372).
 **27/12/2026 (v0.2896)** : Marketing, tours 81 à 83 : groupes acceptés gardés à l'écran jusqu'à leur jour et rappelés à l'accueil tant qu'ils ne sont pas notés, ce qui est déjà pris dit sur chaque demande.
 
 **27/12/2026 (v0.2871)** : Marketing, tours 78 à 80 : groupes du Club dits à l'accueil, sur la page Réservations et par IA.LTAIR, et rappelés s'ils tombent un jour de fermeture.
