@@ -3,6 +3,9 @@
  * Meta ne prévient pas ALTAIR : la connexion restait « reliée » et chaque publication prévue échouait une par une. L'accès
  * est relu une fois par jour ; retiré, la connexion passe en erreur, une seule notification part et les publications
  * attendent. Redevenu bon sans nouvelle liaison (contrôle de sécurité Facebook levé, panne de Meta), il est repris tout seul.
+ *
+ * La même lecture suit ce qui change chez Facebook après la liaison (tour 80) : page ou compte Instagram renommés, Instagram
+ * remplacé ou détaché de la page. Avant, l'ancien compte restait enregistré et ses publications échouaient.
  */
 import { and, asc, eq, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { schema, type DB, db as defaultDb } from "@/lib/db/pool";
@@ -12,7 +15,7 @@ import { chacun } from "@/lib/ops/chacun";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
-import { connexionInchangee } from "@/lib/services/core/sync-journal";
+import { connexionInchangee, connexionTenue } from "@/lib/services/core/sync-journal";
 import { connectManagers } from "@/lib/services/marketing/google-connection";
 import { IC, META_PROVIDER } from "@/lib/services/marketing/social-commun";
 
@@ -91,9 +94,57 @@ export async function confirmMetaRevoked(
   }
 }
 
+type PageRead = Awaited<ReturnType<typeof verifyPage>>;
+type PageConfig = { pageId: string; pageName?: string | null; igUserId?: string | null; igUsername?: string | null };
+
+/** Enregistre ce que la page dit aujourd'hui ; compte Instagram remplacé ou détaché : la direction est prévenue. */
+async function followPage(c: typeof IC.$inferSelect, read: PageRead, dbx: DB): Promise<boolean> {
+  return dbx.transaction(async (tx) => {
+    // Relue sous verrou : une nouvelle liaison faite pendant l'appel a le dernier mot.
+    const held = await connexionTenue(tx, c);
+    const cfg = held?.publicConfig as PageConfig | null | undefined;
+    if (!held || !cfg || cfg.pageId !== (c.publicConfig as PageConfig).pageId) return false;
+    const next = { pageName: read.pageName, igUserId: read.igUserId, igUsername: read.igUsername };
+    const old = { pageName: cfg.pageName ?? null, igUserId: cfg.igUserId ?? null, igUsername: cfg.igUsername ?? null };
+    if (old.pageName === next.pageName && old.igUserId === next.igUserId && old.igUsername === next.igUsername)
+      return false;
+    await tx
+      .update(IC)
+      .set({ publicConfig: { ...cfg, ...next } })
+      .where(eq(IC.id, held.id));
+    await writeAudit(tx, {
+      organizationId: c.organizationId,
+      userId: null,
+      action: "social.meta_changed",
+      entityType: "integration",
+      entityId: c.establishmentId!,
+      before: old,
+      after: next,
+    });
+    if (!old.igUserId || old.igUserId === next.igUserId) return true;
+    const [est] = await tx
+      .select({ name: schema.establishments.name })
+      .from(schema.establishments)
+      .where(eq(schema.establishments.id, c.establishmentId!));
+    const account = (name: string | null) => (name ? `@${name}` : "un autre compte");
+    await notify(tx, c.organizationId, await connectManagers(tx, c.organizationId), {
+      kind: "social_echec",
+      establishmentId: c.establishmentId,
+      title: next.igUserId ? "Instagram : le compte a changé" : "Instagram n'est plus rattaché à la page Facebook",
+      body: `${est ? `${est.name} : ` : ""}${
+        next.igUserId
+          ? `les publications partent maintenant sur ${account(next.igUsername)}, rattaché à la page Facebook « ${next.pageName} ».`
+          : `plus rien ne se publie sur Instagram. Rattachez le compte dans Facebook (page › Paramètres › Comptes liés) : ALTAIR le retrouvera seul.`
+      }`,
+      href: `/administration/connexions?instagram=${next.igUserId ? "change" : "detache"}&e=${c.establishmentId}`,
+    });
+    return true;
+  });
+}
+
 /** Relit l'accès des pages reliées, une fois par jour chacune (planificateur). Lecture seule chez Meta. */
 export async function checkMetaAccess(now = new Date(), dbx: DB = defaultDb, fetcher?: MetaFetcher) {
-  const out = { revoked: 0, restored: 0 };
+  const out = { revoked: 0, restored: 0, changed: 0 };
   if (!encryptionAvailable()) return out;
   const O = schema.organizations;
   const due = and(
@@ -128,13 +179,18 @@ export async function checkMetaAccess(now = new Date(), dbx: DB = defaultDb, fet
         } catch {
           return; // Accès illisible : dit à la prochaine utilisation (`activeConnection`).
         }
+        const cfg = c.publicConfig as PageConfig;
+        let read: PageRead;
         try {
-          await verifyPage(token, (c.publicConfig as { pageId: string }).pageId, fetcher);
+          read = await verifyPage(token, cfg.pageId, fetcher);
+          // Instagram absent de la réponse : relu une fois, une réponse incomplète ne détache pas le compte.
+          if (cfg.igUserId && !read.igUserId) read = await verifyPage(token, cfg.pageId, fetcher);
         } catch (e) {
           if (!(e instanceof MetaError)) throw e;
           if (e.revoked && c.status === "connected" && (await markMetaRevoked(c, now, dbx))) out.revoked++;
           return;
         }
+        if (await followPage(c, read, dbx)) out.changed++;
         if (c.status !== "error") return;
         const back = await dbx.transaction(async (tx) => {
           const [ligne] = await tx

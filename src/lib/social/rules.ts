@@ -4,7 +4,7 @@
  * chez Meta est une « Donnée manquante ».
  */
 import type { Figure } from "@/lib/finance/data-status";
-import { shortAuthor, type EventContent, type ReviewContent, type StudioFormat } from "@/lib/studio/rules";
+import { type StudioFormat } from "@/lib/studio/rules";
 
 export const SOCIAL_NETWORKS = [
   { code: "instagram", label: "Instagram" },
@@ -83,6 +83,17 @@ export const MAX_HASHTAGS = 30;
 export const MAX_MENTIONS = 20;
 /** Largeur ÷ hauteur acceptée par le fil Instagram : de 4:5 à 1,91:1 (documentation Meta relue le 26/12/2026). */
 export const IG_FEED_RATIO = { min: 4 / 5, max: 1.91 };
+/**
+ * Rangs (à partir de 1) des photos qu'Instagram recadrera dans un carrousel : il donne à toutes le format de la première
+ * (guide « Content Publishing », relu le 26/12/2026). `ratios` : largeur ÷ hauteur, null si pas encore connue. Une
+ * différence de moins de 3 % ne se voit pas.
+ */
+export function carouselCrops(ratios: readonly (number | null)[]): number[] {
+  const inFeed = (r: number) => Math.min(IG_FEED_RATIO.max, Math.max(IG_FEED_RATIO.min, r));
+  const first = ratios[0];
+  if (!first) return [];
+  return ratios.flatMap((r, i) => (i && r && Math.abs(inFeed(r) / inFeed(first) - 1) > 0.03 ? [i + 1] : []));
+}
 export const MAX_ATTEMPTS = 3;
 
 /* ──────────────── Heure de Paris ──────────────── */
@@ -223,34 +234,6 @@ export function captionProblems(caption: string, networks: readonly string[], ki
   if (networks.includes("instagram") && countMentions(c) > MAX_MENTIONS)
     p.push(`Instagram accepte ${MAX_MENTIONS} comptes cités (@) au plus.`);
   return p;
-}
-
-/* ──────────────── Contenus générés automatiquement ──────────────── */
-
-/** Visuel « Événement » annonçant une fermeture exceptionnelle (jour entier), à partir du calendrier des réservations. */
-export function closureEventContent(day: string, note: string | null, today: string): EventContent {
-  return {
-    title: "Fermeture exceptionnelle",
-    when: frLongDay(day, today).replace(/^./, (c) => c.toUpperCase()),
-    description:
-      (note ?? "").trim().slice(0, 300) || "Nous serons fermés ce jour-là. Merci de votre compréhension, à très vite !",
-    cta: "Réservez pour un autre jour",
-  };
-}
-
-/** Visuel « Avis » : seulement le prénom et l'initiale du client, texte repris tel quel. */
-export function reviewVisualContent(r: {
-  rating: number;
-  author: string | null;
-  text: string;
-  sourceLabel: string;
-}): ReviewContent {
-  return {
-    text: r.text.trim().slice(0, 600),
-    author: shortAuthor(r.author),
-    rating: r.rating,
-    source: r.sourceLabel.slice(0, 40),
-  };
 }
 
 /* ──────────────── Statistiques ──────────────── */

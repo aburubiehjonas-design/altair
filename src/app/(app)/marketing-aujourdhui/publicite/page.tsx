@@ -38,7 +38,9 @@ export default async function AdsPage({
   const ok = lireMessage(s.user.id, sp.pub_relie),
     err = lireMessage(s.user.id, sp.pub_erreur);
   const pct =
-    m.spend && m.budget && m.level ? m.spend.mul("100").div(m.budget).round().toFixed().replace(/\.00$/, "") : null;
+    m.spend && m.budget && m.level
+      ? m.spend.mul("100").div(m.budget).round().toFixed().replace(/\.00$/, "").replace(".", ",")
+      : null;
   return (
     <>
       <PageHeader
@@ -67,12 +69,22 @@ export default async function AdsPage({
       )}
       {m.level === "depasse" && (
         <div className="mb-4">
-          <Alert tone="danger" title="Budget Meta du mois dépassé." />
+          <Alert tone="danger" title={m.reached ? "Budget Meta du mois atteint." : "Budget Meta du mois dépassé."} />
         </div>
       )}
       {m.level === "attention" && (
         <div className="mb-4">
           <Alert tone="warning" title="Au moins 80 % du budget Meta du mois déjà dépensés." />
+        </div>
+      )}
+
+      {m.tokenSoon && m.state !== "erreur" && (
+        <div className="mb-4" data-ads-token>
+          <Alert tone="warning" title="L'accès à la publicité Meta expire bientôt : ALTAIR ne lira plus vos dépenses.">
+            {connect
+              ? "Appuyez sur «\u00a0Relier de nouveau\u00a0» ci-dessous."
+              : "Demandez à la direction de relier de nouveau la publicité Meta."}
+          </Alert>
         </div>
       )}
 
@@ -91,6 +103,11 @@ export default async function AdsPage({
               )}
             </div>
           )}
+          {m.state === "choisir" && !connect && (
+            <p className="mt-2 text-sm text-muted">
+              Compte publicitaire à choisir : demandez à la personne qui gère les connexions.
+            </p>
+          )}
           {m.state === "choisir" && connect && (
             <div className="mt-2 space-y-2 text-sm">
               <p>Plusieurs comptes publicitaires : lequel est celui {deLieu(est.name)} ?</p>
@@ -104,37 +121,44 @@ export default async function AdsPage({
               ))}
             </div>
           )}
+          {m.state === "choisir" && !connect && (
+            <p className="mt-2 text-sm text-muted">
+              Plusieurs comptes publicitaires : demandez à la direction de choisir celui {deLieu(est.name)}.
+            </p>
+          )}
           {m.state === "erreur" && <p className="mt-2 text-sm text-danger">{m.lastError ?? "Lecture en erreur."}</p>}
           {(m.state === "relie" || m.state === "erreur") && (
-            <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
-              <div>
-                <dt className="text-muted">Dépensé ce mois</dt>
-                <dd className="text-lg font-semibold" data-ads-spend>
-                  {m.spend
-                    ? m.currency === "EUR"
-                      ? formatEUR(m.spend)
-                      : `${m.spend.toFixed()} ${m.currency}`
-                    : missing}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted">Budget prévu</dt>
-                <dd className="text-lg font-semibold">
-                  {eur(m.budget) ?? <span className="text-sm font-normal text-muted">Non prévu</span>}
-                  {pct && <span className="ml-1 text-sm font-normal text-muted">({pct} %)</span>}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted">Affichages</dt>
-                <dd className="font-semibold tabular-nums">
-                  {m.spend ? m.impressions.toLocaleString("fr-FR") : missing}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted">Clics</dt>
-                <dd className="font-semibold tabular-nums">{m.spend ? m.clicks.toLocaleString("fr-FR") : missing}</dd>
-              </div>
-              <p className="col-span-2 text-xs text-muted">
+            <>
+              <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
+                <div>
+                  <dt className="text-muted">Dépensé ce mois</dt>
+                  <dd className="text-lg font-semibold" data-ads-spend>
+                    {m.spend
+                      ? m.currency === "EUR"
+                        ? formatEUR(m.spend)
+                        : `${m.spend.toFixed()} ${m.currency}`
+                      : missing}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted">Budget prévu</dt>
+                  <dd className="text-lg font-semibold">
+                    {eur(m.budget) ?? <span className="text-sm font-normal text-muted">Non prévu</span>}
+                    {pct && <span className="ml-1 text-sm font-normal text-muted">({pct} % dépensés)</span>}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted">Affichages</dt>
+                  <dd className="font-semibold tabular-nums">
+                    {m.spend ? m.impressions.toLocaleString("fr-FR") : missing}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted">Clics</dt>
+                  <dd className="font-semibold tabular-nums">{m.spend ? m.clicks.toLocaleString("fr-FR") : missing}</dd>
+                </div>
+              </dl>
+              <p className="mt-3 text-xs text-muted">
                 Compte {m.accountName ?? "?"} ·{" "}
                 {m.lastReadAt
                   ? `lu le ${m.lastReadAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}`
@@ -142,7 +166,7 @@ export default async function AdsPage({
                 {m.currency && m.currency !== "EUR" ? " · devise autre que l'euro : pas de comparaison au budget" : ""}.
                 Chiffres de Meta, la veille peut encore changer.
               </p>
-            </dl>
+            </>
           )}
           {m.state !== "absent" && connect && (
             <div className="mt-3 flex flex-wrap gap-3">

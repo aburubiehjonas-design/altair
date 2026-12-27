@@ -41,3 +41,40 @@ export function firstChunkOffset(b: Uint8Array): number {
   const s = Buffer.from(b).indexOf("stco");
   return new DataView(b.buffer, b.byteOffset).getUint32(s + 4 + 8);
 }
+
+/** Petit MP4 avec une vraie piste vidéo (tour 74) : largeur, codec, cadence, téléphone tenu debout ou non. */
+export function mp4Track(o: {
+  w: number;
+  h: number;
+  codec?: string;
+  fps?: number;
+  seconds?: number;
+  upright?: boolean;
+}) {
+  const { w, h, codec = "avc1", fps = 30, seconds = 5, upright = false } = o;
+  const ascii = (t: string) => new TextEncoder().encode(t);
+  const one = 0x10000;
+  const turn = upright ? [0, one, 0, 0xffff0000, 0, 0, 0, 0, 0x40000000] : [one, 0, 0, 0, one, 0, 0, 0, 0x40000000];
+  const length = Math.round(seconds * 1000);
+  const track = (kind: string, sample: string, count: number) =>
+    box(
+      "trak",
+      box("tkhd", u32(0, 0, 0, 1, 0, length, 0, 0, 0, 0, ...turn, w * one, h * one)),
+      box(
+        "mdia",
+        box("mdhd", u32(0, 0, 0, 1000, length, 0)),
+        box("hdlr", u32(0, 0), ascii(kind), u32(0, 0, 0)),
+        box(
+          "minf",
+          box("stbl", box("stsd", u32(0, 1), box(sample, new Uint8Array(8))), box("stts", u32(0, 1, count, 1))),
+        ),
+      ),
+    );
+  const mvhd = box("mvhd", u32(0, 0, 0, 1000, length), new Uint8Array(80));
+  const parts = [
+    box("ftyp", ascii("isom"), u32(512)),
+    box("moov", mvhd, track("soun", "mp4a", 1), track("vide", codec, Math.round(fps * seconds))),
+    box("mdat", new Uint8Array(64)),
+  ];
+  return new Uint8Array(Buffer.concat(parts));
+}

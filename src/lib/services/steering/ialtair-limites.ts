@@ -200,6 +200,12 @@ export const LIMITES: readonly {
       "Je ne calcule pas le coût d'un arrêt ou d'une absence : il dépend de l'ancienneté, du contrat et de la prise en charge. Votre cabinet de paie peut vous le donner. Je sais compter les jours d'absence.",
   },
   {
+    mots: /^(?:a quelle heure|quand)(?: est ce qu(?:e|il))? (?:part|partent|s en vont?|quittent?) (?:le |les )derniers? clients?$|^(?:le |les )derniers? clients? (?:part|partent|s en vont?) (?:quand|a quelle heure)$/,
+    titre: "Départ du dernier client",
+    texte:
+      "Je ne sais pas à quelle heure partent les clients : la caisse me donne les ventes, pas les départs. Je peux donner les ventes heure par heure, quand votre caisse envoie l'heure.",
+  },
+  {
     mots: /(?<= |^)(?:metres? carres?|m2|rotation des tables|(?:ca|chiffre|ventes) par (?:places?|chaises?|sieges?)(?: assises?)?|temps (?:\w+ ){0,3}(?:un |les |mes )?clients? (?:\w+ )?restent?|duree (?:moyenne )?(?:d un repas|des repas))(?= |$)/,
     titre: "Surface et durée des repas",
     texte:
@@ -425,6 +431,19 @@ export const LIMITES: readonly {
     titre: "Consommation d'un produit",
     texte:
       "Je ne mesure pas ce que la cuisine consomme. Je sais donner ce que vous achetez : demandez par exemple « Combien j'ai acheté de beurre ce mois-ci ? ».",
+  },
+  {
+    mots: /(?<= |^)(?:produits?|bacs?|boites?|bouteilles?|etiquettes?|dlc secondaires?)(?: (?:que )?(?:j ai|on a|nous avons|sont|ete|deja))* (?:ouverte?s?|entamee?s?|imprimee?s?)(?= |$)/,
+    titre: "Produits ouverts",
+    texte:
+      "Je ne liste pas ici les produits ouverts. La page Étiquettes montre ceux qui ont une étiquette, avec leur date d'ouverture et leur date limite.",
+    lien: { href: "/haccp/etiquettes", label: "Ouvrir les étiquettes" },
+  },
+  {
+    mots: /^(?:quelle |quand )?(?:sera |seront )(?:ma |mes |la |les |ma prochaine )?(?:plus (?:mauvaise|faible|calme|grosse|forte|creuse)|meilleure|pire)s? (?:semaines?|journees?)(?= |$)|(?<= |^)semaines? (?:la |les )?plus (?:faibles?|calmes?|fortes?|creuses?) a venir(?= |$)/,
+    titre: "La semaine la plus calme à venir",
+    texte:
+      "Je ne classe pas les semaines à venir. Je prévois les ventes d'une période : demandez « Prévision du CA la semaine prochaine » ou « Prévision du CA en janvier ».",
   },
   {
     mots: /(?<= |^)(?:age moyen|moyenne d age)(?= |$)/,

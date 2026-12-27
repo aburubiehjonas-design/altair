@@ -304,7 +304,10 @@ const applySchema = z.object({
     .array(
       z.object({
         itemId: z.string().uuid(),
-        priceHt: z.string().regex(/^\d{1,13}(\.\d{1,6})?$/, "Prix illisible (ex. 14,50)."),
+        priceHt: z
+          .string()
+          .regex(/^\d{1,13}(\.\d{1,6})?$/, "Prix illisible (ex. 14,50).")
+          .refine((v) => !/^0+(\.0+)?$/.test(v), "Un prix à 0 € n'est pas un prix : décochez cette ligne."),
         /** Unité et colis de la fiche quand ce prix a été lu : un prix au fût ne devient jamais un prix au litre (tour 68). */
         unit: z.string().nullable().optional(),
         packSize: z

@@ -144,7 +144,7 @@ export type CheckInput = {
   unpaidAdvances?: { month: string; people: { name: string }[] };
   sickness: { name: string; days: number }[];
   entriesWithoutDpae: { id: string; name: string }[];
-  exits: { id: string; name: string; date: string }[];
+  exits: { id: string; name: string; date: string; left?: string }[];
   /** Audit RH v0.631 : extras (CDD d'usage) et jours travaillés dans le trimestre civil (60 au plus en HCR). */
   extrasDays?: { id: string; name: string; days: number }[];
   /** Audit RH v0.631 : heures au-delà de 35 h par semaine depuis le 1er janvier (contingent HCR : 360 h). */
@@ -373,7 +373,7 @@ export function monthChecks(i: CheckInput): MonthCheck[] {
       key: "sorties",
       severity: "bleu",
       title: "Sorties du mois",
-      detail: `${i.exits.map((x) => `${x.name} le ${fr(x.date)}`).join(", ")} : solde de tout compte, certificat de travail et attestation France Travail à préparer`,
+      detail: `${i.exits.map((x) => `${x.name} le ${fr(x.date)}${x.left ? ` (${x.left})` : ""}`).join(", ")} : solde de tout compte, certificat de travail et attestation France Travail à préparer`,
       href: i.exits.length === 1 ? `/equipe/${i.exits[0]!.id}?onglet=contrats` : "/equipe",
       action: "Fiche",
     });

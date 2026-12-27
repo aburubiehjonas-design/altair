@@ -3,8 +3,15 @@ import { strFromU8, unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { docx, PAGE_MARK, PAGES_MARK, type Item, type Para, type Table } from "@/lib/pdf-engine/docx";
 import type { PlacedWord } from "@/lib/pdf-engine/rows";
-import { flowPages, takeBand } from "@/lib/pdf-engine/word-flow";
-import { gatherSigns, markedWords, pageItems, solidLine, type WordPage } from "@/lib/pdf-engine/word-layout";
+import { flowPages, loneFoot, spareRoom, takeBand } from "@/lib/pdf-engine/word-flow";
+import {
+  gatherSigns,
+  markedWords,
+  pageItems,
+  sideBySide,
+  solidLine,
+  type WordPage,
+} from "@/lib/pdf-engine/word-layout";
 
 // Chantier 20, tour 43 : ce qui passe d'une page à l'autre dans « PDF en Word ».
 const line = (text: string, y: number, x = 50, h = 10): PlacedWord[] => {
@@ -47,6 +54,27 @@ describe("en-tête et pied communs", () => {
     expect(await band(pages, none, "top", 1, 4)).toMatchObject({ cover: true, from: 1 });
     expect(await band(pages, none, "bottom", 1, 4)).toMatchObject({ cover: true, shift: -1 });
     expect(read(pages[0]!)).toHaveLength(2);
+  });
+  it("document relié : les pages paires ont leur propre en-tête, numéro au bord extérieur", async () => {
+    const bound = (n: number) =>
+      Array.from({ length: n }, (_, i) =>
+        i % 2
+          ? page(line(`${i + 1} Manuel du personnel`, 30), body(i))
+          : page(line(`Chapitre un ${i + 1}`, 30, 400), body(i)),
+      );
+    const pages = bound(5);
+    const top = (await band(pages, none, "top", 1, 5))!;
+    expect(top).toMatchObject({ cover: false, from: 0, shift: 0, other: { from: 1, shift: 0 } });
+    expect([read(top.page), read(top.other!.page)]).toEqual([
+      [`Chapitre un ${PAGE_MARK}`],
+      [`${PAGE_MARK} Manuel du personnel`],
+    ]);
+    expect(pages.map((p) => read(p).length)).toEqual([1, 1, 1, 1, 1]);
+    // Avec une couverture devant, et trop peu de pages pour en être sûr.
+    const covered = [page(line("Couverture", 30, 200), body(5)), ...bound(4)];
+    expect(await band(covered, none, "top", 1, 5)).toMatchObject({ cover: true, from: 1, shift: -1 });
+    expect(read(covered[0]!)).toHaveLength(2);
+    expect(await band(bound(3), none, "top", 1, 3)).toBeNull();
   });
   it("un nombre qui change sans être un numéro de page reste dans sa page", async () => {
     const pages = ["412", "97"].map((n, i) => page(line(`Total reporté ${n}`, 30), body(i)));
@@ -206,4 +234,90 @@ it("Word reçoit un vrai en-tête, un vrai pied et des numéros qui se recalcule
   expect(target("header", "default", 1)).not.toContain("Contrat");
   for (const name of Object.keys(files).filter((f) => /(header|footer)\d/.test(f)))
     expect(strFromU8(files["[Content_Types].xml"]!)).toContain(`/${name}"`);
+});
+
+describe("ce qui est côte à côte le reste", () => {
+  const para = (text: string): Para => ({
+    ...{ kind: "para", align: "right", line: 12, before: 0, left: 0, right: 0, first: 0, title: 0, shade: null },
+    runs: [{ text, font: "Arial", size: 10, bold: false, italic: false, color: "000000" }],
+  });
+  const grid = (): Table => ({
+    ...{ kind: "table", left: 0, cols: [100, 100], borders: true, before: 0 },
+    rows: [{ height: 60, cells: [] }],
+  });
+  const at = (x0: number, x1: number, y0: number, y1: number, item: Item) => ({ x0, x1, y0, y1, item });
+  it("deux lignes à droite d'un tableau, le reste de la page garde sa place", () => {
+    const placed = sideBySide(
+      [
+        at(50, 300, 40, 52, para("Titre")),
+        at(50, 250, 100, 160, grid()),
+        at(50, 200, 200, 212, para("Suite")),
+        at(300, 400, 105, 117, para("Droite 1")),
+        at(300, 420, 130, 142, para("Droite 2")),
+      ],
+      50,
+      550,
+    );
+    expect(placed.map((p) => p.item.kind)).toEqual(["para", "table", "para"]);
+    const both = placed[1]!.item as Table;
+    expect([both.borders, both.cols]).toEqual([false, [225, 275]]);
+    const [left, right] = both.rows[0]!.cells;
+    expect(left!.content.map((x) => x.kind)).toEqual(["table"]);
+    expect(right!.content).toMatchObject([
+      { align: "left", before: 5, left: 23.5 },
+      { align: "left", before: 13, left: 23.5 },
+    ]);
+  });
+  it("téléphone à gauche, adresse au bord droit de la même ligne", () => {
+    const [one, ...rest] = sideBySide(
+      [at(50, 120, 700, 712, para("01 23")), at(430, 549, 700, 712, para("Rue"))],
+      50,
+      550,
+    );
+    expect(rest).toEqual([]);
+    expect((one!.item as Table).rows[0]!.cells[1]!.content).toMatchObject([{ align: "right", left: 0 }]);
+  });
+  it("l'un sous l'autre, ou trop mêlés pour des colonnes : rien ne change", () => {
+    const under = [at(50, 250, 100, 160, grid()), at(300, 400, 170, 200, para("Plus bas"))];
+    expect(sideBySide(under, 50, 550)).toEqual(under);
+    const many = Array.from({ length: 8 }, (_, i) => at(50 + 60 * i, 90 + 60 * i, 100, 112, para(`n${i}`)));
+    expect(sideBySide(many, 50, 550)).toEqual(many);
+  });
+  it("une puce écrite à part ouvre son paragraphe", () => {
+    const items = pageItems(
+      page(line("•", 100, 50), line("Laver les légumes avant de les ranger", 100, 80)),
+      undefined,
+      undefined,
+      { left: 40, right: 40, top: 40 },
+    );
+    expect(items).toHaveLength(1);
+    const [p] = items as [Para];
+    expect(p.runs.map((r) => r.text).join("")).toBe("•\tLaver les légumes avant de les ranger");
+    expect([p.left, p.first]).toEqual([40, -30]);
+    const file = docx([{ w: 600, h: 800, margin: { top: 40, right: 40, bottom: 40, left: 40 }, pages: [items] }], "t");
+    expect(strFromU8(unzipSync(file)["word/document.xml"]!)).toContain("<w:tab/>");
+  });
+  it("une page pleine garde un peu d'air en bas, une page aérée ne change pas", () => {
+    const items = [para("a"), { ...para("b"), before: 60 }, { ...para("c"), before: 40 }];
+    spareRoom(items, 50, 40);
+    expect(items.map((x) => x.before)).toEqual([0, 60, 40]);
+    spareRoom(items, 10, 40);
+    expect(items.map((x) => x.before)).toEqual([0, 42, 28]);
+  });
+  it("pied d'une page unique, et texte qui descend simplement jusqu'en bas", () => {
+    const one = page(body(0), line("SIRET 123 456 789 00012", 770));
+    expect(read(loneFoot(one)!.page)).toEqual(["SIRET 123 456 789 00012"]);
+    expect(read(one)).toHaveLength(1);
+    const full = page(...Array.from({ length: 63 }, (_, i) => line(`Ligne ${i}`, 40 + i * 12)));
+    expect(loneFoot(full)).toBeNull();
+    expect(read(full)).toHaveLength(63);
+  });
+  it("document resserré : lettres et espaces, pas les largeurs", () => {
+    const pages = [[{ ...para("Texte"), before: 20, left: 30 }]];
+    const section = { w: 600, h: 800, margin: { top: 40, right: 40, bottom: 40, left: 40 }, pages };
+    const xml = strFromU8(unzipSync(docx([section], "t", null, 0.9))["word/document.xml"]!);
+    expect(xml).toContain('<w:sz w:val="18"/>');
+    expect(xml).toContain('w:before="360"');
+    expect(xml).toContain('w:left="600"');
+  });
 });

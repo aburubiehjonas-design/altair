@@ -12,6 +12,7 @@ import {
   photoSubject,
   type EstablishmentInfo,
   templateDraft,
+  nextTemplateTurn,
   factLines,
   CTA_LABELS,
   parseAiSuggestion,
@@ -76,17 +77,14 @@ export async function regenerateSuggestion(
   const info = await estInfo(ctx.organizationId, p.establishmentId, now, dbx);
   const st = await settingsRow(ctx.organizationId, p.establishmentId, dbx);
   const words = await forbiddenFor(ctx, p.establishmentId, dbx);
-  const d = await suggest(
-    ctx.organizationId,
-    facts,
-    { ...info, publishDay: parisDay(p.scheduledFor) },
-    st,
-    words,
-    [p.summary],
-    now,
-    dbx,
-  );
+  const shown = { ...info, publishDay: parisDay(p.scheduledFor) };
+  const turn = nextTemplateTurn(facts, shown, p.summary);
+  const d = await suggest(ctx.organizationId, facts, shown, st, words, [p.summary], now, dbx, turn);
   const bad = findForbiddenWords(d.summary, words);
+  // Même règle qu'à la préparation (C04-217) : le nouveau texte peut parler d'alcool, ou la photo en montrer.
+  const drinks = await menuDrinks(ctx.organizationId, dbx);
+  const alcohol =
+    mentionsAlcohol(d.summary, drinks) || (facts.source === "photo" && mentionsAlcohol(facts.title ?? null, drinks));
   await dbx.transaction(async (tx) => {
     const [change] = await tx
       .update(P)
@@ -96,7 +94,8 @@ export async function regenerateSuggestion(
         generator: d.generator,
         status: bad.length ? "bloque" : "brouillon",
         blockedWords: bad.length ? bad : null,
-        lastError: bad.length ? "Mot interdit dans le texte proposé." : null,
+        lastError: bad.length ? "Mot interdit dans le texte proposé." : alcohol ? ALCOHOL_HOLD : null,
+        ...(alcohol && p.ctaType !== "CALL" ? { ctaType: null, ctaUrl: null } : {}),
         aiCostUsd: d.cost
           ? toDecimal(p.aiCostUsd ?? "0")
               .add(d.cost)
@@ -193,8 +192,9 @@ async function suggest(
   recent: string[],
   now: Date,
   dbx: DB,
+  turn = 0,
 ): Promise<Suggestion> {
-  const tpl = templateDraft(facts, info);
+  const tpl = templateDraft(facts, info, turn);
   const fallback = (why: string, cost: string | null = null): Suggestion => ({
     summary: tpl.summary,
     rationale: `${tpl.rationale} ${why}`.trim(),

@@ -745,7 +745,7 @@ function CreateDrawer({ cell, onClose, onType }: { cell: CellInfo; onClose: () =
         className="absolute inset-0 bg-fg/10"
         onClick={(e) => (e.detail >= 2 ? onType() : onClose())}
       />
-      <aside
+      <div
         role="dialog"
         aria-label={tab === "shift" ? "Créer un shift" : "Créer une absence"}
         className="absolute inset-y-0 right-0 flex w-full max-w-[440px] flex-col border-l border-border bg-surface shadow-pop"
@@ -797,7 +797,7 @@ function CreateDrawer({ cell, onClose, onType }: { cell: CellInfo; onClose: () =
         ) : (
           <NewAbsenceForm cell={cell} onDone={onClose} />
         )}
-      </aside>
+      </div>
     </div>,
     document.body,
   );

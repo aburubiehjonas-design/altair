@@ -43,6 +43,16 @@ describe("contrôles légaux du planning", () => {
     ).toBe(false);
   });
 
+  it("mineur un jour férié : journée payée double pour un apprenti ; rien pour un majeur ni un jour ordinaire (C02-231)", () => {
+    // Lundi 14 juillet 2025.
+    const on = (day: string, birthDate: string) =>
+      msgs(checkEmployeeWeek("e", "Salle", "2025-07-14", [sh(day, "10:00", "14:00")], [], { birthDate })).filter((m) =>
+        m.includes("jour férié"),
+      );
+    expect(on("2025-07-14", "2009-06-01")).toEqual([expect.stringContaining("Fête nationale")]);
+    expect(on("2025-07-15", "2009-06-01")).toEqual([]);
+    expect(on("2025-07-14", "2000-06-01")).toEqual([]);
+  });
   it("mineur : nuit après 23h30 interdite, 8 h par jour, 35 h, 12 h de repos, 2 jours de repos consécutifs", () => {
     const late = checkEmployeeWeek("e", "Salle", MON, [sh(MON, "19:00", "00:30", 30)], [], { birthDate: "2009-06-01" });
     expect(late.find((x) => x.message.includes("Mineur la nuit"))?.level).toBe("danger");

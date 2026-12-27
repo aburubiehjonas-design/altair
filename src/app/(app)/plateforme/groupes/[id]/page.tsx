@@ -198,7 +198,7 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
                   <li key={m.userId} className="flex items-start justify-between gap-3 py-3">
                     <div className="min-w-0">
                       <p className="font-medium">{m.displayName}</p>
-                      <p className="truncate text-xs text-muted">{m.email}</p>
+                      <p className="break-all text-xs text-muted">{m.email}</p>
                       <p className="text-xs text-muted">Dernière connexion : {dateTimeFr(m.lastLoginAt)}</p>
                       {m.ownAccess.length > 0 && (
                         <p className="mt-1 text-xs text-muted">

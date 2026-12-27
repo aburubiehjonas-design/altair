@@ -6,6 +6,7 @@
 import type { NavCategory } from "@/lib/shell/categories";
 import type { SearchGroup } from "@/lib/services/core/search";
 import { withoutPeriod } from "@/lib/search/phrase";
+import { droitsEnPlus } from "@/lib/auth/droits-des-pages";
 import { subPagesOf } from "@/lib/search/sub-pages";
 
 /** Accents, casse, « œ » et pluriel simple ignorés (« journaux » : un x après « u ». « Alex » perdait le sien et ouvrait « Alerte sanitaire »). */
@@ -425,18 +426,20 @@ const subRank = (rank: number) =>
 
 /**
  * Les plus proches d'abord ; une simple ressemblance ne sort que si rien de plus sûr n'existe. `loose` : la recherche ne fait
- * que commencer un mot courant de la page (« Eva » et « évacuation »), ou en contient un.
+ * que commencer un mot courant de la page (« Eva » et « évacuation »), ou en contient un. `partial` : la page ne répond qu'à
+ * un mot de la phrase (« téléphone volé » et l'annuaire).
  */
 export function bestMatches<T>(
   list: readonly { item: T; rank: number }[],
   limit: number,
-): { items: T[]; weak: boolean; loose: boolean; exact: boolean } {
+): { items: T[]; weak: boolean; loose: boolean; partial: boolean; exact: boolean } {
   const best = Math.min(...list.map((x) => x.rank));
   const kept = list.filter((x) => (best < WEAK ? x.rank < WEAK : x.rank === best)).sort((a, b) => a.rank - b.rank);
   return {
     items: kept.slice(0, limit).map((x) => x.item),
     weak: best >= WEAK,
     loose: best === 2 || best >= 3,
+    partial: best >= 3,
     exact: best < 0,
   };
 }
@@ -482,6 +485,7 @@ function rankPages(
     seen.add(path);
     found.push({ item: { id: `page:${path}`, title: label, detail: where, href }, rank: sub ? subRank(match) : match });
   };
+  const opens = (p: { href: string; permission: string }) => can(p.permission) && droitsEnPlus(p.href).every(can);
   const entries = categories.flatMap((c) =>
     c.entries.map((e) => ({ c, e, under: e.label === c.label ? c.label : `${c.label} › ${e.label}` })),
   );
@@ -491,8 +495,9 @@ function rankPages(
     for (const ch of e.children ?? []) consider(ch.href, ch.label, under);
   }
   for (const { e, under } of entries)
-    for (const sub of MODULE_PAGES[e.href] ?? []) if (can(sub.permission)) consider(sub.href, sub.label, under);
+    for (const sub of MODULE_PAGES[e.href] ?? []) if (opens(sub)) consider(sub.href, sub.label, under);
   // Après toutes les pages du menu : une page présente des deux côtés garde son nom du menu.
-  for (const c of categories) for (const p of subPagesOf(c, can)) consider(p.href, p.label, c.label, p.words ?? []);
+  for (const c of categories)
+    for (const p of subPagesOf(c, can)) if (opens(p)) consider(p.href, p.label, c.label, p.words ?? []);
   return found;
 }

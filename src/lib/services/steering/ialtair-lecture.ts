@@ -72,6 +72,7 @@ function avantLu(avant: Contexte, today: string): Avant {
     sujets: avant.sujets,
     quand,
     unAnAvant: memesJoursAvant(quand, today),
+    avantCelle: avant.periodeAvant ? motsDePeriode(avant.periodeAvant, today) || null : null,
     contre: avant.contre ? motsDePeriode(avant.contre, today) || null : null,
     derniere: avant.derniere ?? "",
     question: !quand || sien === quand ? dit : sien ? dit.replace(sien, quand) : `${dit} ${quand}`.trim(),

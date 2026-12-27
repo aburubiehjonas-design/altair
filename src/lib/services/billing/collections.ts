@@ -263,6 +263,7 @@ export async function batchLines(adminUserId: string, id: string, meta: Meta, db
         refusal: i.refusal,
         ttcCents: i.ttcCents,
         debtor: m.debtorName,
+        organizationId: i.organizationId,
         iban: open(m.ibanEnc),
         rum: m.rum,
         signedOn: parisDay(m.signedAt),

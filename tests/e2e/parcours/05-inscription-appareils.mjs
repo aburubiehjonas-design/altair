@@ -237,7 +237,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
       await p.locator('[data-cart-day][aria-pressed="true"]').first().waitFor();
       const overflow3 = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       assert.ok(overflow3 <= 1, `panier : pas de défilement horizontal (${overflow3} px)`);
-      await p.locator("[data-cart] button[aria-label^='Retirer un']").first().click();
+      await p.locator("[data-cart] button[aria-label^='Un de moins']").first().click();
     }
     await ctx.close();
   });
@@ -616,7 +616,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
       const est = new URL(p.url()).searchParams.get("e");
       await p.goto(BASE + "/haccp/appareils" + (est ? `?e=${est}` : ""));
       await p.fill('input[name="name"]', "Téléphone cuisine (e2e)");
-      await p.click('button:has-text("Créer le code d\'appairage")');
+      await p.click('button:has-text("Créer le code")');
       const code = await p.locator("[data-pairing-code]").getAttribute("data-pairing-code");
       await shot(p, "74-haccp-appareils");
       await ctx.close();
@@ -624,7 +624,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
       const phone = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
       const m = await phone.newPage();
       await m.goto(BASE + "/tablette?code=" + code);
-      await m.click('button:has-text("Appairer l\'appareil")');
+      await m.click('button:has-text("Relier l\'appareil")');
       // Aucun code : l'HACCP s'ouvre directement, puis le prénom est demandé d'un appui (HX-10, v0.618.2).
       await m.waitForURL(/\/haccp$/);
       await m.locator("[data-haccp-gate]").waitFor();
@@ -683,14 +683,14 @@ export default async function parcours({ browser, step, shot, owner, state }) {
       await p.goto(BASE + "/achats/appareils");
       await pickBrasserie(p);
       await p.fill('input[name="name"]', "Réserve (e2e)");
-      await p.click('button:has-text("Créer le code d\'appairage")');
+      await p.click('button:has-text("Créer le code")');
       const code = await p.locator("[data-pairing-code]").getAttribute("data-pairing-code");
       await ctx.close();
 
       const tab = await browser.newContext({ ...devices["iPad Mini"], locale: "fr-FR" });
       const m = await tab.newPage();
       await m.goto(BASE + "/tablette?code=" + code);
-      await m.click('button:has-text("Appairer l\'appareil")');
+      await m.click('button:has-text("Relier l\'appareil")');
       await m.waitForURL(/\/achats\/accueil$/);
       await m.locator('[data-tablet="achats"]').waitFor();
       await shot(m, "75b-achats-tablette-direct");
@@ -730,7 +730,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
         await p.goto(BASE + url);
         await pickBrasserie(p);
         await p.fill('input[name="name"]', name);
-        await p.click('button:has-text("Créer le code d\'appairage")');
+        await p.click('button:has-text("Créer le code")');
         return p.locator("[data-pairing-code]").getAttribute("data-pairing-code");
       };
       const achatsCode = await newCode("/achats/appareils", "Téléphone double Achats (e2e)");
@@ -740,11 +740,11 @@ export default async function parcours({ browser, step, shot, owner, state }) {
       const phone = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
       const m = await phone.newPage();
       await m.goto(BASE + "/tablette?code=" + achatsCode);
-      await m.click('button:has-text("Appairer l\'appareil")');
+      await m.click('button:has-text("Relier l\'appareil")');
       await m.waitForURL(/\/achats\/accueil$/);
       // QR code HACCP scanné ensuite : le formulaire s'affiche (avant : retour direct sur Achats).
       await m.goto(BASE + "/tablette?code=" + haccpCode);
-      await m.click('button:has-text("Appairer l\'appareil")');
+      await m.click('button:has-text("Relier l\'appareil")');
       await m.waitForURL(/\/haccp$/);
       // HX-10 (v0.618.2) : prénom obligatoire, un appui.
       await m.locator("[data-haccp-gate-person]").first().click();

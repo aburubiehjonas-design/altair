@@ -3,7 +3,7 @@
  * libre, page personnelle du client sans e-mail.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, like, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { addDays } from "@/lib/reservations/rules";
 import { todayParis } from "@/lib/web/scope";
@@ -132,5 +132,32 @@ describe("Réservation en ligne : renvoi, prochaine date, page du client", () =>
     );
     expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(NEXT_DAY_IP_LIMIT);
     expect(await publicNextDayFor(token, DAY, 2, { ...meta, ip: "203.0.113.79" })).not.toBeNull();
+  });
+
+  it("alerte de l'équipe impossible : rien n'est gardé, le client recommence et l'équipe est prévenue (C16-213)", async () => {
+    const table = guest({ day: addDays(DAY, 8), name: "Coupure" });
+    const group = () =>
+      publicGroupRequest(
+        token,
+        { eventKind: "groupe", eventDate: DAY, guests: "30", contactName: "Coupure", phone: "0611223344" },
+        META,
+      );
+    const leads = () => db.$count(schema.leads, eq(schema.leads.contactName, "Coupure"));
+    await db.execute(
+      sql`alter table notifications add constraint panne_test check (kind not in ('reservation_en_ligne', 'groupe_en_ligne')) not valid`,
+    );
+    try {
+      await expect(publicBook(token, table, META)).rejects.toThrow();
+      await expect(group()).rejects.toThrow();
+    } finally {
+      await db.execute(sql`alter table notifications drop constraint panne_test`);
+    }
+    expect(await rows("Coupure")).toHaveLength(0);
+    expect(await leads()).toBe(0);
+    await publicBook(token, table, META);
+    await group();
+    const N = schema.notifications;
+    expect(await db.$count(N, and(eq(N.kind, "reservation_en_ligne"), like(N.title, "%Coupure%")))).toBe(1);
+    expect(await db.$count(N, and(eq(N.kind, "groupe_en_ligne"), like(N.body, "Coupure%")))).toBe(1);
   });
 });

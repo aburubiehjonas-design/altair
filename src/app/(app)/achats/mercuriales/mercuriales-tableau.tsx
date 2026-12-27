@@ -198,7 +198,7 @@ export function MercurialesTable({
                   action={setOfferHiddenAction}
                   submit={r.offer.hiddenAt ? "Afficher" : "Masquer"}
                   hidden={{ id: r.offer.id, hidden: r.offer.hiddenAt ? "0" : "1" }}
-                  buttonClass="text-xs font-medium text-muted hover:text-fg hover:underline"
+                  buttonClass="min-h-7 text-xs font-medium text-muted hover:text-fg hover:underline"
                   className="space-y-0"
                 />
               )}
@@ -207,7 +207,7 @@ export function MercurialesTable({
                   action={archiveOfferAction}
                   submit="Supprimer"
                   hidden={{ id: r.offer.id }}
-                  buttonClass="text-xs font-medium text-danger hover:underline"
+                  buttonClass="min-h-7 text-xs font-medium text-danger hover:underline"
                   confirm={`Supprimer « ${r.offer.label ?? r.itemName} » de la mercuriale ${deNom(r.supplierName)} ? Il ne sera plus proposé chez ce fournisseur dans Commandes ; les commandes passées restent intactes.`}
                   className="space-y-0"
                 />
@@ -217,7 +217,7 @@ export function MercurialesTable({
                   action={deleteProductAction}
                   submit="Supprimer le produit"
                   hidden={{ itemId: r.offer.itemId }}
-                  buttonClass="text-xs font-medium text-danger hover:underline"
+                  buttonClass="min-h-7 text-xs font-medium text-danger hover:underline"
                   confirm={`Supprimer le produit « ${r.itemName} » chez tous les fournisseurs ? Il disparaît des mercuriales et de Commandes ; commandes, factures et historique des prix restent intacts, et il se réactive depuis sa fiche produit.`}
                   className="space-y-0"
                 />

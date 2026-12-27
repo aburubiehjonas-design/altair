@@ -11,6 +11,12 @@ export type ClosedStatus = "temporaire" | "definitif" | null;
 export const closedStatus = (openStatus: string | null | undefined): ClosedStatus =>
   openStatus === "CLOSED_TEMPORARILY" ? "temporaire" : openStatus === "CLOSED_PERMANENTLY" ? "definitif" : null;
 
+/** Ce que Google Maps montre aux clients. */
+export const CLOSED_LABELS: Record<NonNullable<ClosedStatus>, string> = {
+  temporaire: "Fermé temporairement",
+  definitif: "Fermé définitivement",
+};
+
 const allDay = (s: Slot) => s.open === "00:00" && s.close === "00:00";
 /** « 12 h 00 – 14 h 30 », ou « 24 h sur 24 ». */
 export const slotLabel = (s: Slot) =>

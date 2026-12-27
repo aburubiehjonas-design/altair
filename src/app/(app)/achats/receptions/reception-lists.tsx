@@ -157,7 +157,9 @@ function ReceptionTable({ rows, multi }: { rows: { o: ReceptionView; day: string
               <th className="px-3 py-3">Livraison prévue</th>
               <th className="px-3 py-3">Statut</th>
               <th className="px-3 py-3 text-right">Montant HT</th>
-              <th className="w-10" />
+              <th className="w-10">
+                <span className="sr-only">Ouvrir</span>
+              </th>
             </tr>
           </thead>
           <tbody>

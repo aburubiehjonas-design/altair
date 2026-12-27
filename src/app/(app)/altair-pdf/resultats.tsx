@@ -299,7 +299,15 @@ function AnalyseView({ data }: { data: { info: PdfInspection; signatures: { sign
       />
       <Row k="Champs de formulaire" v={i.formFields} />
       <Row k="Signets" v={i.outlines} />
-      <Row k="Pièces jointes" v={i.attachments.length ? i.attachments.slice(0, 5).join(", ") : "Aucune"} />
+      <Row
+        k="Pièces jointes"
+        v={
+          i.attachments.length
+            ? i.attachments.slice(0, 5).join(", ") +
+              (i.attachments.length > 5 ? ` et ${pluriel(i.attachments.length - 5, "autre")}` : "")
+            : "Aucune"
+        }
+      />
       <Row k="Contenu actif" v={active.length ? <Badge tone="warning">{active.join(", ")}</Badge> : "Aucun"} />
       <Row
         k="Structure"
@@ -427,7 +435,12 @@ function OcrView({ data }: { data: { text: string; doubtful: { text: string; con
   return (
     <Card className="p-3" data-pdf-ocr>
       <p className="mb-2 text-xs text-muted">Mots surlignés : lecture incertaine, à relire ({data.doubtful.length}).</p>
-      <pre tabIndex={0} aria-label="Texte lu" className="max-h-96 overflow-auto whitespace-pre-wrap text-sm">
+      <pre
+        tabIndex={0}
+        role="group"
+        aria-label="Texte lu"
+        className="max-h-96 overflow-auto whitespace-pre-wrap text-sm"
+      >
         {parts.slice(0, 20000).map((p, i) =>
           doubt.has(p) ? (
             <mark key={i} className="rounded bg-warning/20 px-0.5">

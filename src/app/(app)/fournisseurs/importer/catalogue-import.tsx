@@ -193,7 +193,9 @@ export function CatalogueImport() {
             <PhoneTable className="w-full text-sm" roomy>
               <thead className="text-left text-xs text-muted">
                 <tr>
-                  <th className="w-10 px-3 py-2" />
+                  <th className="w-10 px-3 py-2">
+                    <span className="sr-only">Importer</span>
+                  </th>
                   <th className="px-3 py-2">Fournisseur</th>
                   <th className="px-3 py-2">Reçoit les bons</th>
                   <th className="px-3 py-2">Commande et livraison</th>

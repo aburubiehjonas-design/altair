@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
+import { setPreference } from "@/lib/services/core/notification-preferences";
 import { NextRequest } from "next/server";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -15,6 +16,7 @@ import {
 import {
   BookingChannelError,
   getBookingChannels,
+  newsletterBookingLinks,
   resolveBookingButton,
   saveBookingChannels,
 } from "@/lib/services/reservations/booking-channels";
@@ -104,6 +106,20 @@ describe("bouton « Réserver » au choix", () => {
     await expect(saveBookingChannels({ ...A.ctx, role: "chef" }, choice())).rejects.toThrow(PermissionDeniedError);
     await expect(saveBookingChannels(B.ctx, choice())).rejects.toThrow(PermissionDeniedError);
     await expect(getBookingChannels(B.ctx, est)).rejects.toThrow(PermissionDeniedError);
+  });
+
+  it("lien suivi pour la newsletter : celui du restaurant, cloisonné, sans le droit de voir les réservations : aucun", async () => {
+    const url = `https://altair.test/reserver/${token}/bouton/newsletter`;
+    expect(await newsletterBookingLinks(A.ctx, [est], "https://altair.test/")).toEqual({ [est]: url });
+    expect((await resolveBookingButton(token, "newsletter", NOW, undefined, false))?.url).toBe(
+      `/reserver/${token}?via=newsletter`,
+    );
+    await expect(newsletterBookingLinks(B.ctx, [est], "https://altair.test")).rejects.toThrow(PermissionDeniedError);
+    // Page fermée, aucune plateforme choisie : pas de lien qui ne mène nulle part.
+    const RS = schema.reservationSettings;
+    await db.update(RS).set({ onlineEnabled: false }).where(eq(RS.establishmentId, est));
+    expect(await newsletterBookingLinks(A.ctx, [est], "https://altair.test")).toEqual({});
+    await db.update(RS).set({ onlineEnabled: true }).where(eq(RS.establishmentId, est));
   });
 
   it("une plateforme exige son lien, sur son propre domaine", async () => {
@@ -296,6 +312,14 @@ describe("bouton « Réserver » au choix", () => {
     ];
     expect(await links()).toEqual([null, null]);
     expect(await isPublicBookingOpen(token)).toBe(false);
+    // C16-217 : sujet coupé par tous, la coupure reste à dire.
+    const cut = async (enabled: boolean) => {
+      for (const channel of ["in_app", "email", "push"] as const)
+        await setPreference(A.ctx, { category: "reservations", channel, enabled });
+    };
+    await cut(false);
+    expect(await signalerPagesCoupees()).toBe(0);
+    await cut(true);
     expect(await signalerPagesCoupees()).toBe(1);
     expect(await signalerPagesCoupees()).toBe(0);
     const n = await told();

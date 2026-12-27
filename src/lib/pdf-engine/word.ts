@@ -10,7 +10,7 @@ import { openPdf } from "./open-pdf";
 import { logged } from "@/lib/fallback";
 import { parMorceaux } from "@/lib/files/par-morceaux";
 import { loadImageSafe } from "@/lib/images/safe-image";
-import { longDocx, type Repeated, type Section } from "./docx";
+import { longDocx, type Repeated, type Item, type Section } from "./docx";
 import { PdfEngineError, reportStep, runEngine } from "./exec";
 import { assertLang, eraseImages, ocrImageFile, pageForOcr, qpdfOk, type OcrWord } from "./helpers";
 import { OCR_MAX_PAGES_PER_JOB } from "./limits";
@@ -27,7 +27,7 @@ import type { PlacedWord } from "./rows";
 import { scanLayout } from "./scan-words";
 import { textFreeCopy } from "./text-edit";
 import { uprightText } from "./upright";
-import { flowPages, takeBand } from "./word-flow";
+import { flowPages, loneFoot, spareRoom, takeBand } from "./word-flow";
 import {
   bareLines,
   gatherSigns,
@@ -96,6 +96,35 @@ async function crop(page: Raster, m: { x: number; y: number; w: number; h: numbe
     : { bytes: new Uint8Array(await c.encode("jpeg", 88)), ext: "jpg" as const };
 }
 
+/** Part de blanc et uniformité d'un morceau de page (fractions), lues un pixel sur quelques-uns. */
+export function toneOf(page: Raster, m: { x: number; y: number; w: number; h: number }) {
+  const [x0, y0] = [Math.max(0, Math.round(m.x * page.width)), Math.max(0, Math.round(m.y * page.height))];
+  const x1 = Math.min(page.width, Math.round((m.x + m.w) * page.width));
+  const y1 = Math.min(page.height, Math.round((m.y + m.h) * page.height));
+  const step = Math.max(1, Math.floor(Math.sqrt(((x1 - x0) * (y1 - y0)) / 4000)));
+  let [low, high, white, count] = [255, 0, 0, 0];
+  for (let y = y0; y < y1; y += step)
+    for (let x = x0; x < x1; x += step) {
+      const v = page.data[(y * page.width + x) * page.per + (page.per > 1 ? 1 : 0)]!;
+      low = Math.min(low, v);
+      high = Math.max(high, v);
+      if (v > 244) white++;
+      count++;
+    }
+  return { flat: count > 0 && high - low < 8, dark: low, white: count ? white / count : 0 };
+}
+
+/** Image à peine plus haute que la ligne de texte qu'elle porte, et presque aussi large : l'ombre d'un texte de PowerPoint. */
+function hugsText(m: Where, page: WordPage): boolean {
+  const [x0, y0, x1, y1] = [m.x * page.w, m.y * page.h, (m.x + m.w) * page.w, (m.y + m.h) * page.h];
+  const on = page.blocks.flat(2).filter((w) => w.x1 > x0 && w.x0 < x1 && w.y1 > y0 && w.y0 < y1);
+  if (!on.length) return false;
+  const tall = Math.max(...on.map((w) => w.y1 - w.y0));
+  const wide = Math.min(x1, Math.max(...on.map((w) => w.x1))) - Math.max(x0, Math.min(...on.map((w) => w.x0)));
+  return y1 - y0 < 2.6 * tall && wide > 0.3 * (x1 - x0);
+}
+const cyOf = (w: PlacedWord) => (w.y0 + w.y1) / 2;
+
 async function placeImages(dir: string, p: PreparedPdf, pages: WordPage[], scans: Set<number>): Promise<number> {
   const shown = (await imagesOf(p.viewPath)).filter((m) => {
     const page = pages[m.page - 1];
@@ -125,6 +154,12 @@ async function placeImages(dir: string, p: PreparedPdf, pages: WordPage[], scans
     if (!render) continue;
     const page = pages[n - 1]!;
     for (const m of kept.filter((k) => k.page === n)) {
+      // L'ombre d'un texte déjà repris le doublerait d'un fantôme gris ; un bandeau de couleur, lui, n'est pas blanc.
+      if (!page.scan && hugsText(m, page) && toneOf(render, m).white > 0.4) {
+        const [x0, y0] = [m.x * page.w, m.y * page.h];
+        (page.shadows ??= []).push({ x0, y0, x1: x0 + m.w * page.w, y1: y0 + m.h * page.h });
+        continue;
+      }
       const cut = await crop(render, m);
       if (!cut) continue;
       // Le logo répété sur chaque page n'est rangé qu'une fois.
@@ -215,6 +250,7 @@ function drawingsOf(page: WordPage, rules: Rules | undefined, image: Raster, pap
   });
   const skip = [
     ...page.images.map((m) => ({ x0: m.x, y0: m.y, x1: m.x + m.w, y1: m.y + m.h })),
+    ...(page.shadows ?? []),
     ...filled.map((g) => ({ x0: g.xs[0]!, y0: g.y0, x1: g.xs.at(-1)!, y1: g.y1 })),
   ];
   return findDrawings(image, RULES_DPI / 72, page.blocks.flat(), rules, skip, paper, scan ? 70 : undefined);
@@ -254,13 +290,14 @@ async function takeDrawings(
       if (!sharp) continue;
       for (const b of found) {
         const at = { x: b.x0, y: b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0 };
-        const cut = await crop(
-          sharp,
-          { x: at.x / page.w, y: at.y / page.h, w: at.w / page.w, h: at.h / page.h },
-          page.scan,
-        );
-        if (!cut) continue;
+        const part = { x: at.x / page.w, y: at.y / page.h, w: at.w / page.w, h: at.h / page.h };
         const taken = drawnWords(words, [b]);
+        // Bout du fond pâle d'une ligne de tableau : la couleur de la ligne le remplace.
+        const beside = () => words.some((w) => cyOf(w) > b.y0 && cyOf(w) < b.y1);
+        const tone = !page.scan && !taken.size && at.h < 40 ? toneOf(sharp, part) : null;
+        if (tone?.flat && tone.dark > 150 && beside()) continue;
+        const cut = await crop(sharp, part, page.scan);
+        if (!cut) continue;
         const alt = [...taken].map((w) => w.text).join(" ");
         page.images.push({ ...at, ...cut, alt });
         drawn.push(alt);
@@ -329,6 +366,8 @@ function marginOf(pages: WordPage[]): Section["margin"] {
   };
 }
 
+const isBeside = (x: Item) => x.kind === "table" && !x.borders && x.rows.length === 1;
+
 /** Écrit le document Word et rend son chemin, avec ce qu'il faut dire à l'utilisateur. */
 export async function editableWord(
   dir: string,
@@ -336,6 +375,10 @@ export async function editableWord(
   title: string,
 ): Promise<{
   file: string;
+  /** Le même document, textes et espaces réduits à cette part de leur taille, ou en présentation simple. */
+  again: (tight: number, simple?: boolean) => Promise<string>;
+  /** Des colonnes y sont côte à côte. */
+  beside: boolean;
   tables: number;
   images: number;
   left: number;
@@ -408,35 +451,51 @@ export async function editableWord(
   });
   let tables = 0;
   const sections: Section[] = [];
+  /** Les mêmes pages en présentation simple, si la première ne tient pas. */
+  const plains: Section[] = [];
   let shift = 0;
   for (const g of groups) {
     const sides = marginOf(g.pages);
     const { w, h } = g.pages[0]!;
     const rulesAt = (i: number) => rules.get(g.from + i);
     const top = await parMorceaux(takeBand(g.pages, rulesAt, "top", g.from, pages.length));
-    const bottom = await parMorceaux(takeBand(g.pages, rulesAt, "bottom", g.from, pages.length));
+    const bottom =
+      pages.length === 1
+        ? loneFoot(pages[0]!)
+        : await parMorceaux(takeBand(g.pages, rulesAt, "bottom", g.from, pages.length));
     const margin = { ...marginOf(g.pages), left: sides.left, right: sides.right };
     const section: Section = { w, h, margin, pages: [] };
+    const printed = bottom?.shift ?? top?.shift ?? shift;
+    if (printed !== shift) section.start = Math.max(0, g.from + printed);
+    const opensEven = (g.from + printed) % 2 === 0;
     const repeated = async (
       band: typeof top,
       edge: (b: { y0: number; y1: number }) => number,
     ): Promise<Repeated | undefined> => {
       if (!band) return undefined;
-      const n = g.from + band.from;
-      const image = (await renderPages(dir, p.viewPath, [[n, n]], RULES_DPI)).get(n);
-      const seen = image && { image, scale: RULES_DPI / 72, paper };
-      const items = pageItems(band.page, rules.get(n), seen, { ...margin, top: band.y0 });
+      const sides = band.other ? [band, band.other] : [band];
+      const whole = { y0: Math.min(...sides.map((b) => b.y0)), y1: Math.max(...sides.map((b) => b.y1)) };
+      const itemsOf = async (b: { page: WordPage; from: number }) => {
+        const n = g.from + b.from;
+        const image = (await renderPages(dir, p.viewPath, [[n, n]], RULES_DPI)).get(n);
+        const seen = image && { image, scale: RULES_DPI / 72, paper };
+        const items = pageItems(b.page, rules.get(n), seen, { ...margin, top: whole.y0 });
+        return items.map((x) => (x.kind === "para" ? { ...x, title: 0 as const } : x));
+      };
+      const [one, two] = [await itemsOf(band), band.other && (await itemsOf(band.other))];
+      const oneIsEven = opensEven === (band.from % 2 === 0);
       return {
-        items: items.map((x) => (x.kind === "para" ? { ...x, title: 0 } : x)),
-        edge: edge(band),
+        items: two && oneIsEven ? two : one,
+        ...(two ? { even: oneIsEven ? one : two } : {}),
+        edge: edge(whole),
         cover: band.cover,
       };
     };
+    section.opensEven = opensEven;
     section.top = await repeated(top, (b) => b.y0);
     section.bottom = await repeated(bottom, (b) => Math.max(0, h - b.y1));
-    const printed = bottom?.shift ?? top?.shift ?? shift;
-    if (printed !== shift) section.start = Math.max(0, g.from + printed);
     shift = printed;
+    const plain: Section = { ...section, pages: [] };
     for (let at = 0; at < g.pages.length; at += BATCH) {
       const part = g.pages.slice(at, at + BATCH);
       const first = g.from + at;
@@ -445,22 +504,49 @@ export async function editableWord(
       for (const [i, page] of part.entries()) {
         await setImmediate();
         const image = seen.get(first + i);
-        const items = pageItems(page, rules.get(first + i), image && { image, scale: RULES_DPI / 72, paper }, margin);
+        const seenAs = image && { image, scale: RULES_DPI / 72, paper };
+        const items = pageItems(page, rules.get(first + i), seenAs, margin);
         tables += items.filter((x) => x.kind === "table" && x.rows.length > 1).length;
         section.pages.push(items);
+        await setImmediate();
+        plain.pages.push(pageItems(page, rules.get(first + i), seenAs, margin, true));
       }
     }
     const ends = g.pages.map((page) =>
       Math.max(0, ...page.blocks.flat(2).map((x) => x.y1), ...page.images.map((m) => m.y + m.h)),
     );
-    const flow = flowPages(section.pages, ends, h);
-    section.pages = flow.pages;
-    // Le texte s'arrête où il s'arrêtait : les lignes ajoutées passent d'elles-mêmes à la page suivante.
-    if (flow.joined) section.margin = { ...margin, bottom: Math.max(8, h - Math.max(...ends) - 6) };
+    // Le texte s'arrête au pied, ou à la marge.
+    const floor = h - Math.max(margin.bottom, bottom ? h - bottom.y0 : 0);
+    for (const one of [section, plain]) {
+      const flow = flowPages(one.pages, ends, h);
+      one.pages = flow.pages;
+      // Le texte s'arrête où il s'arrêtait : les lignes ajoutées passent d'elles-mêmes à la page suivante.
+      if (flow.joined) one.margin = { ...margin, bottom: Math.max(8, h - Math.max(...ends) - 6) };
+      else one.pages.forEach((items, i) => spareRoom(items, floor - ends[i]!, 0.05 * h));
+    }
     sections.push(section);
+    plains.push(plain);
   }
   const file = join(dir, "document.docx");
   await writeFile(file, await longDocx(sections, title, paper));
+  const again = async (tight: number, simple = false) => {
+    const path = join(dir, `document-${simple ? "simple" : Math.round(tight * 100)}.docx`);
+    await writeFile(path, await longDocx(simple ? plains : sections, title, paper, tight));
+    return path;
+  };
   const images = pages.reduce((n, x) => n + x.images.length, 0) - drawings;
-  return { file, tables, images, left, drawings, drawn, vast, scans: scans.words.size, read: read.join(" "), signed };
+  return {
+    file,
+    again,
+    beside: sections.some((s) => s.pages.some((items) => items.some(isBeside))),
+    tables,
+    images,
+    left,
+    drawings,
+    drawn,
+    vast,
+    scans: scans.words.size,
+    read: read.join(" "),
+    signed,
+  };
 }

@@ -2,7 +2,10 @@ import { RestaurantFiche } from "@/components/ui/lien-ici";
 import type { Metadata } from "next";
 import { versionCampagne } from "@/lib/marketing/version-vue";
 import { notFound, redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { requirePage } from "@/lib/auth/session";
+import { publicOrigin } from "@/lib/http/public-origin";
+import { newsletterBookingLinks } from "@/lib/services/reservations/booking-channels";
 import { CampaignError, getCampaign, segmentCounts } from "@/lib/services/marketing/marketing";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
@@ -24,6 +27,11 @@ export default async function EditCampaignPage({ params }: { params: Promise<{ i
   if (c.status !== "brouillon") redirect(`/marketing/${id}`);
   const scope = await loadScope(s.ctx, {}, { allowAll: false });
   const counts = await segmentCounts(s.ctx, c.establishmentId, today);
+  const bookingLinks = await newsletterBookingLinks(
+    s.ctx,
+    scope.establishments.map((e) => e.id),
+    publicOrigin(await headers()),
+  );
   return (
     <>
       <RestaurantFiche id={c.establishmentId} />
@@ -36,7 +44,7 @@ export default async function EditCampaignPage({ params }: { params: Promise<{ i
           pending="Enregistrement…"
           buttonClass="inline-flex h-11 items-center justify-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-5 text-sm font-semibold text-white disabled:opacity-50"
         >
-          <CampaignFields c={c} establishments={scope.establishments} counts={counts} />
+          <CampaignFields c={c} establishments={scope.establishments} counts={counts} bookingLinks={bookingLinks} />
         </ActionForm>
       </Card>
     </>

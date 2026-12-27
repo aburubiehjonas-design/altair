@@ -16,7 +16,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { and, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import type { Tx } from "@/lib/services/core/notification-commun";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, hasPermission, type AccessContext, canReadResult } from "@/lib/auth/permissions";
 import { Money, formatEUR, type Figure, type Period } from "@/lib/finance";
 import { goodsHt, purchasesGap } from "@/lib/finance/purchases-check";
 import { addDaysIso } from "@/lib/social/rules";
@@ -327,7 +327,7 @@ export async function compareEstablishments(ctx: AccessContext, period: Period, 
   const ests = (await listEstablishments(ctx, dbx)).map((r) => ({ id: r.e.id, name: r.e.name }));
   const ids = ests.map((e) => e.id);
   const isDemo = await orgIsDemo(ctx, dbx);
-  const canFinance = hasPermission(ctx, "finance.view"),
+  const canFinance = canReadResult(ctx),
     canStock = hasPermission(ctx, "stock.view");
   const noRight = (key: string, label: string, unit: Figure["unit"], right: string) =>
     missingFigure(key, label, unit, `Réservé aux personnes qui ont le droit « ${right} ».`, {
@@ -462,7 +462,7 @@ export async function weeklyDigestFor(
   const ids = ests.map((e) => e.id);
   const name = new Map(ests.map((e) => [e.id, e.name]));
   const isDemo = await orgIsDemo(ctx, dbx);
-  const canFinance = hasPermission(ctx, "finance.view"),
+  const canFinance = canReadResult(ctx),
     canStock = hasPermission(ctx, "stock.view");
   const [cur, prev, losses, gaps, credits, rises, lateSince] = await Promise.all([
     purchasesByEstablishment(ctx, ids, week, isDemo, dbx),

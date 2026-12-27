@@ -34,9 +34,10 @@ export default async function NotorieteAdsPage() {
   const keywords = CAMPAIGNS.reduce((n, c) => n + c.adGroups.reduce((m, g) => m + g.keywords.length, 0), 0);
   return (
     <div className="grid gap-6">
-      <Alert tone="info" title="Rien n'est dépensé tant que vous n'importez pas le fichier">
+      <Alert tone="info" title="Rien n'est dépensé tant que vous n'activez pas les campagnes dans Google Ads">
         Les campagnes ci-dessous sont prêtes. Le jour où vous décidez de payer, vous choisissez un budget, téléchargez
-        le fichier et l&apos;importez dans Google Ads Editor. Aucun nom de logiciel concurrent n&apos;est utilisé.
+        le fichier et l&apos;importez dans Google Ads Editor. Elles y arrivent en pause : c&apos;est vous qui les
+        activez. Aucun nom de logiciel concurrent n&apos;est utilisé.
       </Alert>
 
       <div className="grid gap-6">
@@ -78,7 +79,7 @@ export default async function NotorieteAdsPage() {
 
         <Card data-ads-steps>
           <CardTitle hint="Dans l'ordre, le jour où vous lancez.">Lancer les campagnes</CardTitle>
-          <ol className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          <ol className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
             {ADS_STEPS.map((st, i) => (
               <li key={st.title} className="flex gap-3">
                 <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-accent">
