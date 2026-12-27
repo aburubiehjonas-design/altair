@@ -1,6 +1,7 @@
 import { normalizePacks } from "@/lib/modules/packs";
 import { grantableModuleLevelsFor, grantableRolesFor } from "@/lib/services/account/members";
 import { listEstablishments } from "@/lib/services/account/structure";
+import { accessGap } from "@/lib/auth/module-roles";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, CardTitle } from "@/components/ui/primitives";
 import { resendInviteAction, resetLinkAction, updateMemberAction } from "../../member-actions";
@@ -23,6 +24,7 @@ export function AccessCard({
   /** Empreinte de l'accès affiché : une page restée ouverte ne l'écrase pas. */
   shown: string;
 }) {
+  const gap = accessGap(m.role, m.permissionsAdded, m.permissionsRemoved);
   return (
     <Card className="mb-4" data-member-access>
       <CardTitle hint="Ce que la personne voit, et où. Changer son rôle ou ses établissements la déconnecte.">
@@ -43,6 +45,11 @@ export function AccessCard({
           allowedLevels={grantableModuleLevelsFor(ctx)}
         />
       </ActionForm>
+      {m.moduleRoles && (gap.added.length > 0 || gap.removed.length > 0) && (
+        <p className="mt-3 text-xs text-muted" data-fine-kept>
+          Son réglage fin est gardé si vous changez ses restaurants, pas si vous changez ses modules.
+        </p>
+      )}
       <div className="mt-4 flex flex-wrap gap-3 border-t border-border pt-4">
         {m.shared ? (
           <p className="text-xs text-muted" data-shared>

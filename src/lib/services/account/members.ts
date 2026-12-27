@@ -29,6 +29,7 @@ import { findProfile, profilePermissions } from "@/lib/auth/job-profiles";
 import { withoutOrphans } from "@/lib/auth/permission-catalog";
 import {
   MODULE_ROLES,
+  accessGap,
   describeModuleRoles,
   moduleRolesOf,
   normalizeModuleRoles,
@@ -639,8 +640,14 @@ export async function updateMember(
     const prev = await assertAccessShown(tx, before.m, shown);
     // Les accès personnalisés restent, ramenés au nouveau rôle (un ajout déjà compris dans le rôle disparaît).
     // Rôles par module : les droits sont exactement ceux des modules choisis ; en quittant ce rôle, ils ne suivent pas.
-    const custom =
-      d.role === "module"
+    // Mêmes modules (seul un restaurant change) : le réglage fin du propriétaire reste, il s'effaçait sans un mot (C12-270).
+    const sameModules =
+      d.role === "module" &&
+      before.m.role === "module" &&
+      moduleGrants(d).join() === permissionsForModuleRoles(moduleRolesOf(before.m)).join();
+    const custom = sameModules
+      ? { added: before.m.permissionsAdded as Permission[], removed: before.m.permissionsRemoved as Permission[] }
+      : d.role === "module"
         ? { added: moduleGrants(d), removed: [] as Permission[] }
         : before.m.role === "module"
           ? { added: [] as Permission[], removed: [] as Permission[] }
@@ -939,14 +946,15 @@ export async function getMemberAccess(ctx: AccessContext, membershipId: string, 
   if (ctx.role !== "owner") throw new MemberError("Seul le propriétaire personnalise les accès d'une personne.");
   const m = await loadMember(ctx, membershipId, dbx);
   const role = m.m.role as Role;
+  const { base, added, removed } = accessGap(role, m.m.permissionsAdded, m.m.permissionsRemoved);
   return {
     id: m.m.id,
     name: m.displayName,
     email: m.email,
     role,
-    roleDefaults: [...ROLE_PERMISSIONS[role]] as Permission[],
-    added: m.m.permissionsAdded as Permission[],
-    removed: m.m.permissionsRemoved as Permission[],
+    roleDefaults: base,
+    added,
+    removed,
   };
 }
 
@@ -1033,9 +1041,17 @@ export async function applyJobProfile(ctx: AccessContext, membershipId: string, 
   return setMemberPermissions(ctx, membershipId, profilePermissions(p), dbx, { code: p.code, label: p.label }, m.role);
 }
 
-/** Revenir aux droits du rôle, sans accès personnalisé. */
-export async function resetMemberPermissions(ctx: AccessContext, membershipId: string, dbx: DB = defaultDb) {
+/** Revenir aux droits du rôle, ou des modules affichés, sans accès personnalisé. */
+export async function resetMemberPermissions(
+  ctx: AccessContext,
+  membershipId: string,
+  dbx: DB = defaultDb,
+  /** `accessFingerprint` de l'accès affiché : les modules retirés entre-temps ne reviennent pas. */
+  shown?: string,
+) {
   assertNotAssistance((m) => new MemberError(m));
   const m = await getMemberAccess(ctx, membershipId, dbx);
-  return setMemberPermissions(ctx, membershipId, m.roleDefaults, dbx, undefined, m.role);
+  if (!m.roleDefaults.length)
+    throw new MemberError("Cette personne n'a plus aucun module complet : choisissez ses modules dans « Accès ».");
+  return setMemberPermissions(ctx, membershipId, m.roleDefaults, dbx, undefined, m.role, shown);
 }

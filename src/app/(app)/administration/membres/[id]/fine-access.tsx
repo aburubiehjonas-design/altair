@@ -139,10 +139,10 @@ export function FineAccess({
             ))}
           </LinkedRights>
         </ActionForm>
-        {diff > 0 && (
+        {diff > 0 && base.size > 0 && (
           <ActionForm
             action={resetMemberPermissionsAction}
-            hidden={{ id: m.id }}
+            hidden={{ id: m.id, shown }}
             submit="Revenir aux accès du rôle"
             buttonClass={small}
             confirm="Revenir aux accès du rôle ? Les accès ajoutés ou retirés un par un pour cette personne sont effacés. Il faudra les cocher à nouveau pour les remettre."
