@@ -4,7 +4,7 @@ config({ quiet: true });
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";
-import { ensureAppRole } from "./db-roles";
+import { ensureAppRole, journalSansDonnees } from "./db-roles";
 
 async function main() {
   const target = process.argv.includes("--test") ? process.env.TEST_DATABASE_URL : process.env.DATABASE_URL;
@@ -22,6 +22,11 @@ async function main() {
   if (appUser && appPassword) {
     await ensureAppRole(pool, appUser, appPassword);
     console.log(`Rôle applicatif ${appUser} à jour (lecture et écriture des lignes seulement)`);
+  }
+  try {
+    await journalSansDonnees(pool);
+  } catch (e) {
+    console.warn(`Journal de la base non raccourci : ${e instanceof Error ? e.message : String(e)}`);
   }
   // Mesure des requêtes (audit base du 21/12) : l'extension n'est créée que si le serveur la charge
   // (shared_preload_libraries de docker-compose.prod.yml) ; sinon rien ne change. Lue par Admin › Base de données › Santé.

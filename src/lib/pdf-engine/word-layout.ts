@@ -310,6 +310,16 @@ function liftOf(w: PlacedWord, beside: PlacedWord | undefined): "up" | "down" | 
 /** Comparaisons au plus pour les exposants d'une page : au-delà, elle est fabriquée, et ses signes restent où ils sont. */
 const MOST_PAIRS = 5_000_000;
 
+/**
+ * Comparaisons et points d'image au plus pour poser une page : une page ordinaire en demande cent fois moins. Une page
+ * fabriquée (des milliers de morceaux mêlés) garde son texte, sans la mise en page fine, au lieu d'arrêter le site (C13-235).
+ */
+const MOST_STEPS = 30_000_000;
+const stepsOf = (max: number) => {
+  let left = max;
+  return (n: number) => (left -= n) >= 0;
+};
+
 /** Mot qui finit juste avant chaque exposant ou indice, même rangé dans une autre ligne ou une autre case. */
 function basesOf(words: PlacedWord[]): Map<PlacedWord, PlacedWord> {
   const STEP = 4;
@@ -419,11 +429,13 @@ const oneLine = (o: Placed) => o.item.kind === "para" && o.y1 - o.y0 < 1.6 * o.i
 /** Puce ou numéro écrits à part, devant leur texte : ils ouvrent le paragraphe, qui garde son retrait. */
 function joinLabels(placed: Placed[], start: number): Placed[] {
   const out = new Set(placed);
+  const spend = stepsOf(MOST_STEPS / 10);
   for (const label of placed) {
     if (label.item.kind !== "para" || !oneLine(label) || !/^\S{1,4}$/.test(textAt(label).trim())) continue;
     const tall = label.y1 - label.y0;
+    if (!spend(placed.length)) break;
     const next = placed
-      .filter((o) => o !== label && out.has(o) && o.x0 >= label.x1 - 1 && Math.abs(o.y0 - label.y0) < 0.6 * tall)
+      .filter((o) => o.x0 >= label.x1 - 1 && Math.abs(o.y0 - label.y0) < 0.6 * tall && o !== label && out.has(o))
       .sort((a, b) => a.x0 - b.x0)[0];
     if (!next || next.item.kind !== "para" || next.x0 - label.x1 > 45 || textAt(next).length < 6) continue;
     if (Math.abs(next.item.first) > 2 || /\t/.test(textAt(next))) continue;
@@ -473,10 +485,12 @@ export function sideBySide(placed: Placed[], start: number, end: number, most = 
     else bands.at(-1)!.push(o);
     low = Math.max(low, o.y1);
   }
+  const rank = new Map(placed.map((o, i) => [o, i]));
+  const inOrder = (a: Placed, b: Placed) => rank.get(a)! - rank.get(b)!;
   return bands.flatMap((band) => {
     const columns = band.length > 1 && band.length <= most ? sideColumns(band) : [];
     // Trop mêlé pour des colonnes : l'ordre de lecture du PDF.
-    if (columns.length < 2 || columns.length > MOST_COLUMNS) return placed.filter((o) => band.includes(o));
+    if (columns.length < 2 || columns.length > MOST_COLUMNS) return [...band].sort(inOrder);
     const edges = [
       Math.min(start, columns[0]!.x0),
       ...columns.slice(1).map((c, i) => (columns[i]!.x1 + c.x0) / 2),
@@ -485,7 +499,7 @@ export function sideBySide(placed: Placed[], start: number, end: number, most = 
     const [y0, y1] = [Math.min(...band.map((o) => o.y0)), Math.max(...band.map((o) => o.y1))];
     const cells = columns.map((c, i): TableCell => {
       const [from, to] = [edges[i]!, edges[i + 1]!];
-      c.held.sort((a, b) => placed.indexOf(a) - placed.indexOf(b));
+      c.held.sort(inOrder);
       const inner = depth ? c.held : sideBySide(c.held, from, to, most, depth + 1);
       let bottom = y0;
       const content = inner.map((o): Item => {
@@ -543,15 +557,27 @@ export function pageItems(
     italic: false,
     color: "000000",
   };
+  const spend = stepsOf(MOST_STEPS);
+  // Rangées par hauteur : chaque mot ne regarde que ses voisines, et une page très dense garde toutes ses polices.
+  const zones = page.zones.map((z, i) => ({ z, i, y: cy(z) })).sort((a, b) => a.y - b.y);
   const styleAt = (w: PlacedWord): Style => {
-    let best: StyledZone | undefined;
-    let far = Infinity;
-    for (const z of page.zones) {
-      if (cx(w) < z.x0 - 2 || cx(w) > z.x1 + 2) continue;
-      const d = Math.abs(cy(z) - cy(w));
-      if (d < far && d < (w.y1 - w.y0) * 0.8) [best, far] = [z, d];
+    const reach = (w.y1 - w.y0) * 0.8;
+    let [low, high] = [0, zones.length];
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if (zones[mid]!.y < cy(w) - reach) low = mid + 1;
+      else high = mid;
     }
-    return best?.style ?? fallback;
+    let best: (typeof zones)[number] | undefined;
+    let far = Infinity;
+    for (; low < zones.length && zones[low]!.y <= cy(w) + reach && spend(1); low++) {
+      const o = zones[low]!;
+      if (cx(w) < o.z.x0 - 2 || cx(w) > o.z.x1 + 2) continue;
+      const d = Math.abs(o.y - cy(w));
+      // À distance égale, la première écrite dans le document.
+      if (d < reach && (d < far || (d === far && o.i < best!.i))) [best, far] = [o, d];
+    }
+    return best?.z.style ?? fallback;
   };
   const styles = new Map(words.map((w) => [w, styleAt(w)]));
   if (!page.scan) {
@@ -563,13 +589,24 @@ export function pageItems(
       styles.set(w, { ...styles.get(w)!, size, lift: w.sign.lift, ...(mark ? { mark } : {}) });
     }
   }
-  const shade = (b: { x0: number; y0: number; x1: number; y1: number }) => {
+  // Des milliers de textes grands comme la page feraient relire l'image entière à chacun : huit fois la page au plus.
+  const area = raster ? raster.image.width * raster.image.height : 0;
+  const look = stepsOf(Math.max(MOST_STEPS / 2, 8 * area));
+  const mayLook = (b: Box) => {
+    if (!raster) return false;
+    const across = Math.min(raster.image.width, Math.max(0, b.x1 - b.x0) * raster.scale + 1);
+    return look(across * Math.min(raster.image.height, Math.max(0, b.y1 - b.y0) * raster.scale + 1));
+  };
+  const shade = (b: Box) => {
+    if (!mayLook(b)) return null;
     const color = shadeOf(raster?.image, raster?.scale ?? 1, b, page.scan);
     return color === raster?.paper ? null : color;
   };
   if (raster && !page.scan) {
     // Mots surlignés : la couleur derrière chacun, gardée à la fin seulement si ce n'est pas celle de tout le paragraphe.
+    const compare = stepsOf(MOST_STEPS);
     for (const w of words) {
+      if (!compare(page.images.length)) break;
       if (page.images.some((m) => cx(w) > m.x && cx(w) < m.x + m.w && cy(w) > m.y && cy(w) < m.y + m.h)) continue;
       const back = shade(w);
       // Un surlignage déborde au-dessus des lettres ; l'encre d'une grosse lettre étroite, non.
@@ -579,7 +616,7 @@ export function pageItems(
     const paper = parseInt(raster.paper ?? "ffffff", 16);
     for (const w of words) {
       const style = styles.get(w)!;
-      if (alike(parseInt(style.color, 16), paper) && onPicture(raster.image, raster.scale, w, paper))
+      if (alike(parseInt(style.color, 16), paper) && mayLook(w) && onPicture(raster.image, raster.scale, w, paper))
         styles.set(w, { ...style, pale: true });
     }
   }
@@ -587,7 +624,10 @@ export function pageItems(
 
   /** Mot posé sur le papier : le reste de sa ligne peut être surligné, pas lui. */
   const onPaper = (w: PlacedWord) =>
-    !!raster && !shade(w) && !onPicture(raster.image, raster.scale, w, parseInt(raster.paper ?? "ffffff", 16));
+    !!raster &&
+    !shade(w) &&
+    mayLook(w) &&
+    !onPicture(raster.image, raster.scale, w, parseInt(raster.paper ?? "ffffff", 16));
 
   const runsOf = (lines: PlacedWord[][]): Run[] => {
     const runs: Run[] = [];
@@ -834,23 +874,20 @@ export function pageItems(
   for (const { g } of grids) for (const w of g.words) taken.add(w);
 
   let placed: Placed[] = [];
+  const frames = page.blocks.map((o) => boxOf(o.flat()));
+  const beyond = stepsOf(MOST_STEPS / 4);
   for (const block of wholeRows(page.blocks)) {
     const lines = block.map((l) => l.filter((w) => !taken.has(w))).filter((l) => l.length);
     if (!lines.length) continue;
     // Colonne de journal : le texte reprend toute la largeur, ses retraits ne sont pas ceux de la page.
     const at = boxOf(lines.flat());
-    const beside = page.blocks.some((o) => {
-      if (o === block) return false;
-      const b = boxOf(o.flat());
-      return (
+    const others = beyond(frames.length) ? frames : [];
+    const beside = others.some(
+      (b) =>
         Math.min(b.y1, at.y1) - Math.max(b.y0, at.y0) > 0.5 * Math.min(b.y1 - b.y0, at.y1 - at.y0) &&
-        (b.x0 > at.x1 || b.x1 < at.x0)
-      );
-    });
-    const across = page.blocks.flatMap((o) => {
-      const b = boxOf(o.flat());
-      return b.x0 > at.x1 && b.y1 > at.y0 && b.y0 < at.y1 ? [b.x0] : [];
-    });
+        (b.x0 > at.x1 || b.x1 < at.x0),
+    );
+    const across = others.flatMap((b) => (b.x0 > at.x1 && b.y1 > at.y0 && b.y0 < at.y1 ? [b.x0] : []));
     for (const p of split(lines, Math.min(page.w - margin.right, ...across))) {
       const box = boxOf(p.flat());
       const marked = p.flat().some((w) => styles.get(w)!.back) && p.flat().some(onPaper);
