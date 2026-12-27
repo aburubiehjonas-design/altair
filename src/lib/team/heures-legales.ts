@@ -221,7 +221,7 @@ export function overText(o: LegalOver): string {
         ? `${done} la semaine du ${day} (un temps partiel reste sous ${max})`
         : `${done} la semaine du ${day} (${max} au plus pour ce temps partiel)`;
     case "stage":
-      return `${done} la semaine du ${day} (${max} au plus : un stagiaire ne fait pas d'heures supplémentaires)`;
+      return `${done} la semaine du ${day} (${max} au plus pour ce stage, sans heures supplémentaires)`;
     case "repos":
       return `${done} de repos avant le ${day} (${max} au moins)`;
     case "repos_hebdo":

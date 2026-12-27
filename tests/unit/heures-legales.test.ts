@@ -235,7 +235,7 @@ describe("stagiaire : pas d'heures supplémentaires (C02-258)", () => {
     ]);
     expect(legalOvers("Salle", null, five(600)).map((o) => o.kind)).toEqual(["semaine"]);
     expect(overText({ kind: "stage", date: MON, minutes: 2400, limit: 2100 })).toBe(
-      "40h la semaine du 02/11 (35h au plus : un stagiaire ne fait pas d'heures supplémentaires)",
+      "40h la semaine du 02/11 (35h au plus pour ce stage, sans heures supplémentaires)",
     );
   });
   it("planning : une alerte de stage, jamais d'heures complémentaires ; aucun repos gagné", () => {
