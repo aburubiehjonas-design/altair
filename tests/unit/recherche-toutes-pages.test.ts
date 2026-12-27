@@ -366,6 +366,14 @@ describe("une lettre fausse dans un titre de plusieurs mots (C08-180)", () => {
   });
 
   it("un mot juste garde sa place : « facture altair » reste devant", () => {
+    // C08-278 : une lettre fausse dans un petit mot d'une phrase courante.
+    for (const [q, href] of [
+      ["fin de cddd", "/equipe"],
+      ["congé sanns solde", "/rh/absences"],
+      ["objectif du mosi", "/administratif/objectif"],
+      ["avis cleint", "/reputation"],
+    ] as const)
+      expect(searchPages(fullMenu, q, () => true)?.items[0]?.href, q).toBe(href);
     // C08-277 : mots de stage, d'impôts locaux et de groupes qui ne menaient à aucune page.
     for (const [q, href] of [
       ["convention de stage", "/equipe"],
