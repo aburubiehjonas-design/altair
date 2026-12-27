@@ -36,7 +36,8 @@ export function normName(s: string | null | undefined): string {
   return (
     plain(s ?? "")
       .replace(/[’'`]/g, " ")
-      .replace(/[^a-z0-9]+/g, " ")
+      // Toutes les écritures : « 老四川 » devenait un nom vide, donc identique à n'importe quel autre.
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
       .trim()
       // « Le St-Paul » et « Le Saint-Paul » : le même restaurant.
       .replace(/\bst(e?)\b/g, "saint$1")
