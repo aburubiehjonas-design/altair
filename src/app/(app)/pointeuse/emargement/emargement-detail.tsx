@@ -60,7 +60,7 @@ export function DetailShift({
             {open.punches.map((p) => (
               <li
                 key={p.id}
-                className={`flex flex-wrap items-center gap-3 rounded-2xl border border-border p-3 ${p.status === "annule" ? "opacity-60" : ""}`}
+                className={`flex flex-wrap items-center gap-3 rounded-2xl border border-border p-3 ${p.status === "annule" ? "border-dashed bg-surface-2/40" : ""}`}
               >
                 <div className="min-w-[150px]">
                   <p className={`font-semibold ${p.status === "annule" ? "line-through" : ""}`}>

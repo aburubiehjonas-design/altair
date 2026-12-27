@@ -76,7 +76,7 @@ export function FichePassage({
 function ResultatDuPassage({ v, ouvert }: { v: Passage; ouvert: boolean }) {
   return (
     <details open={ouvert || undefined}>
-      <summary className="cursor-pointer text-meta font-medium text-accent">
+      <summary className="cursor-pointer py-1 text-meta font-medium text-accent">
         {v.result === "en_attente" ? "Noter le résultat" : "Corriger le résultat"}
       </summary>
       <ActionForm

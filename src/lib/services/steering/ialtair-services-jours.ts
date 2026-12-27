@@ -35,7 +35,8 @@ async function mesurer(d: Demande, p: PeriodeLue, service: NomDuService, jours: 
   const n = xs.length;
   const ht = Money.sum(xs.map((x) => x.ht));
   const couverts = xs.some((x) => x.sansCouverts) ? null : xs.reduce((s, x) => s + x.couverts, 0);
-  const ttc = Money.sum(xs.map((x) => x.ttc));
+  const assis = xs.reduce((s, x) => s + x.assis, 0);
+  const ttc = Money.sum(xs.map((x) => x.ttcAssis));
   const flou = Money.sum(lus.map((x) => x.flou));
   return {
     dit: ditDuService(jours.dit, service),
@@ -45,7 +46,7 @@ async function mesurer(d: Demande, p: PeriodeLue, service: NomDuService, jours: 
     couverts,
     ca: n ? ht.div(n).round() : null,
     parService: n && couverts !== null ? toDecimal(String(couverts)).div(n) : null,
-    ticket: n && couverts ? ttc.div(couverts).round() : null,
+    ticket: n && assis ? ttc.div(assis).round() : null,
     flou: flou.isZero() || !lus.length ? null : flou.div(lus.length).round(),
   };
 }

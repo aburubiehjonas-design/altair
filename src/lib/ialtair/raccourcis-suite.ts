@@ -214,7 +214,7 @@ export const raccourcisBanqueEtMateriel = (texte: string): string =>
     )
     .replace(/(?<= |^)par (?:tranches?|creneaux?|plages?) horaires?(?= |$)/, "par heure")
     .replace(
-      /^(?:faut il|est ce qu il faut|je dois|dois je|ca vaut le coup d|est ce que je dois) (?:ouvrir|rester ouvert) l apres midi$/,
+      /^(?:faut il|est ce qu il faut|je dois|dois je|(?:est ce que )?(?:ca vaut (?:le coup|la peine)|c est (?:rentable|utile)) d|est ce que je dois) ?(?:ouvrir|rester ouvert) l apres midi$/,
       "ventes entre 14h et 18h",
     )
     .replace(

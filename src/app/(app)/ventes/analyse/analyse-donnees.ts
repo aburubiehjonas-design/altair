@@ -2,7 +2,7 @@ import { Money, comparisonPeriod, daysInPeriod, type Figure } from "@/lib/financ
 import type { requirePage } from "@/lib/auth/session";
 import { connu } from "@/lib/format/dictionnaire";
 import { previousPeriod } from "@/lib/reports/period";
-import { lateSalesSeen } from "@/lib/services/finance/forecast";
+import { lateSalesSeen, salesStarts } from "@/lib/services/finance/forecast";
 import { SalesVolumeError } from "@/lib/services/finance/sales";
 import { getSalesDetail } from "@/lib/services/finance/sales-detail";
 import { yearCompareMode } from "@/lib/services/team/my-money";
@@ -44,6 +44,8 @@ export async function lireAnalyse(s: Session, sp: Record<string, string | string
     whole && short
       ? { from: whole.from, to: addDaysIso(whole.to, 1 - daysInPeriod({ from: until, to: scope.period.to })) }
       : whole;
+  // C19-296 : ventes connues en cours de route seulement sur la période comparée, l'évolution ne mesure que l'ouverture.
+  const starts = await salesStarts(s.ctx, scope.establishmentIds, compare);
   const sort: SortKey = typeof sp.tri === "string" && connu(SORTS, sp.tri) ? sp.tri : "ca";
   const d = await getSalesDetail(s.ctx, scope.establishmentIds, scope.period, { compare, filters }).catch(
     (e: unknown) => {
@@ -51,7 +53,7 @@ export async function lireAnalyse(s: Session, sp: Record<string, string | string
       throw e;
     },
   );
-  return { d, scope, cmp, compare, until, short, late, sort } as const;
+  return { d, scope, cmp, compare, until, short, late, starts, sort } as const;
 }
 type Lecture = Awaited<ReturnType<typeof lireAnalyse>>;
 export type DetailVentes = Exclude<Lecture["d"], SalesVolumeError>;

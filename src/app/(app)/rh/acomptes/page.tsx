@@ -108,7 +108,9 @@ export default async function RhAdvancesPage({
                   <th className="!text-right">Montant</th>
                   <th className="whitespace-nowrap">Demandé le</th>
                   <th className="w-1/4">Statut</th>
-                  <th />
+                  <th>
+                    <span className="sr-only">Actions</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>

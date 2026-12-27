@@ -47,7 +47,7 @@ Part imputée = montant HT × jours de chevauchement ÷ jours de la période de 
 - Coût des marchandises (food + beverage) = consommation entre inventaires validés (FIN-RESULT-001) ou, à défaut, achats nets à la date de facture (FIN-PURCH-001) ; la méthode et son motif sont affichés.
 - Résultat = CA HT − charges. **Statut toujours « estimé »** (ou « manquant » s'il n'y a aucune vente). Sa fiabilité (et celle de la marge opérationnelle) est plafonnée par celle du coût des marchandises, et sa formule nomme la méthode du coût des marchandises.
 - Ratios : food, beverage, labor = charge de la catégorie ÷ CA HT ; prime cost = (food + beverage + payroll) ÷ CA HT. Ratio « manquant » si la catégorie n'a aucune charge. Depuis v0.82, labor cost = (charges « payroll » retenues après FIN-PAYROLL-003 + masse salariale chargée estimée, FIN-PAYROLL-002) ÷ CA HT × 100 ; la formule nomme la méthode (heures validées, sinon pointées, sinon planning publié × taux du contrat × (1 + coefficient à valider par l'expert-comptable)) ; la fiabilité du labor cost, du prime cost, des charges et du résultat est plafonnée par celle de l'estimation (§16). La formule des ratios food et beverage nomme la méthode (consommation ou achats à la date de facture) ; les justificatifs citent les inventaires utilisés.
-- Panier moyen = CA TTC ÷ couverts, calculé seulement si toutes les lignes portent des couverts.
+- Panier moyen = CA TTC des tickets avec couverts ÷ couverts, comme Ventes détaillées (FIN-SALES-007) : les tickets sans couverts, ou à 0 couvert, sont écartés et leur montant est dit (C19-307). Même règle dans IA.LTAIR, la clientèle et le retour des campagnes.
 - Fiabilité : aucune (pas de ventes) / faible (≥ 3 catégories essentielles manquantes) / moyenne (manques ou jours sans ventes) / élevée.
 - Catégories essentielles : achats alimentaires, boissons, salaires, loyer, énergie.
 - Statut d'un agrégat = statut le moins fiable de ses composants.
@@ -121,24 +121,24 @@ Le format `csv_altair_v2` est un format pivot ALTAIR (aucune hypothèse sur l'ex
 - Paiements : lignes de paiement v2 du ticket. Écart = Σ paiements − TTC, signalé (jamais corrigé). Signaux : ligne négative (montant ou quantité), ticket à 0, remise, offert, écart de paiement, plusieurs serveurs. Ce sont des faits du fichier, à contrôler dans la caisse officielle.
 
 ### FIN-SALES-007 — indicateurs détaillés et comparaison
-- Ticket moyen TTC = CA TTC ÷ tickets ; dépense par couvert = CA TTC ÷ couverts (tickets sans couverts inclus au numérateur, avertissement) ; articles par ticket = Σ quantités ÷ tickets (seulement si toutes les lignes ont une quantité). Arrondis au centime (Money) ou au centième.
+- Ticket moyen TTC = CA TTC ÷ tickets ; dépense par couvert = CA TTC des tickets avec couverts ÷ couverts (tickets sans couverts, comme le bar ou l'emporté, écartés et comptés dans l'avertissement, C19-301) ; articles par ticket = Σ quantités ÷ tickets (seulement si toutes les lignes ont une quantité). Arrondis au centime (Money) ou au centième.
 - Comparaison : période précédente de même durée (de 2 à 6 jours : les mêmes jours, la semaine d'avant, C19-175 ; mois entiers : autant de mois entiers juste avant, C19-265) ou même période N-1 (mois entiers : mêmes dates ; sinon mêmes jours de la semaine, 364 jours avant, comme Mon argent, C19-086), avec les mêmes filtres. Évolution en % (pt pour un pourcentage), aucune si l'une des valeurs manque.
 - Filtres (service, jour de semaine ISO, canal, serveur, table) appliqués ligne à ligne : un ticket partagé est réparti entre les groupes. Le filtre et le détail serveur exigent « team.view » (K-114).
 
 ### FIN-SALES-008 — produits
-- Regroupement par libellé normalisé (sans accents, casse ni espaces multiples). Prix moyen encaissé TTC = CA TTC ÷ quantité (après remise ; les offerts le font baisser). Taux de présence = tickets contenant le produit ÷ tickets × 100. Parts au centième par le plus fort reste (somme 100,00 %), non calculées si un montant est négatif.
-- Comparaison : CA et quantité du produit sur la période de comparaison ; 0 s'il n'y était pas vendu alors que la période a des ventes avec produit ; « Donnée manquante » si elle n'a aucune vente avec produit. Les produits vendus seulement sur la période de comparaison sont listés.
+- Regroupement par libellé normalisé (sans accents, casse ni espaces multiples). Prix moyen encaissé TTC = CA TTC ÷ quantité (après remise ; les offerts le font baisser). Taux de présence = tickets contenant le produit ÷ tickets dont au moins un produit est connu × 100 (C19-302). Parts au centième par le plus fort reste (somme 100,00 %), non calculées si un montant est négatif.
+- Comparaison : CA et quantité du produit sur la période de comparaison ; 0 s'il n'y était pas vendu alors que la période a des ventes avec produit ; « Donnée manquante » si elle n'a aucune vente avec produit. Les produits vendus seulement sur la période de comparaison sont listés (20 plus gros, nombre total dit). Période de comparaison en partie sans nom de produit : c'est dit sous le tableau (C19-304).
 
 ### FIN-SALES-009 — jours × heures, services, serveurs, tables
-- Grille : CA HT d'un créneau (jour de semaine de la date de service × heure de vente) ÷ jours de vente de ce jour de semaine (jours où l'établissement a au moins une vente), arrondi au centime. Lignes sans heure hors grille (couverture affichée).
+- Grille : CA HT d'un créneau (jour de semaine de la date de service × heure de vente) ÷ jours de ce jour de semaine où l'établissement a au moins une vente avec son heure (C19-300), arrondi au centime. Lignes sans heure hors grille (couverture affichée).
 - Service : colonne « service », sinon déduit de l'heure et des horaires réglés. CA moyen par service = CA HT ÷ occurrences (établissement × date × service).
-- Taux de remise d'un groupe = remises TTC ÷ (CA TTC + remises TTC) × 100.
+- Taux de remise d'un groupe = remises TTC ÷ (CA TTC + remises TTC) × 100, sur les seuls fichiers qui donnent la colonne remise (C19-303).
 - Table : rotation = tickets de la table ÷ services occupés (jour × service) ; rotation moyenne = tickets avec table ÷ (table × jour × service) occupés.
 
 ### FIN-SALES-010 — serveurs reliés aux salariés et CA par heure travaillée (v0.102, `src/lib/finance/server-productivity.ts`)
 - Clé d'un serveur : établissement + nom de caisse normalisé (casse, accents et espaces ignorés).
 - Association : celle enregistrée par la direction prime (y compris « pas un salarié ») ; sinon automatique quand **un seul** salarié de l'établissement correspond, au premier niveau non vide parmi : prénom + nom (dans les deux ordres), « Prénom N. », prénom seul. Plusieurs candidats : « à choisir », jamais deviné. Les associations automatiques ne sont pas stockées.
-- Heures : minutes retenues par jour pour ce salarié **dans le même établissement** sur la période (validées, sinon pointées, sinon planning publié ; même règle que FIN-PAYROLL-001).
+- Heures : minutes retenues par jour pour ce salarié **dans le même établissement** sur la période (validées, sinon pointées, sinon planning publié ; même règle que FIN-PAYROLL-001), les seuls jours où cet établissement a une vente au nom d'un serveur, quel qu'il soit : planning à venir et fichier de caisse pas encore reçu restent dehors, et c'est dit (C19-306).
 - CA HT par heure = CA HT du serveur × 60 ÷ minutes, arrondi au centime ; tickets par heure = tickets × 60 ÷ minutes, deux décimales. Statut « estimé ». Fiabilité haute si aucune minute ne vient du planning, moyenne si une partie, basse si toutes.
 - Sans association ou sans heures : « Donnée manquante » avec la raison, jamais 0. Classement par CA HT par heure ; les serveurs sans heures sont listés sans rang.
 
@@ -534,6 +534,7 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 ### FIN-FEES-001 — commissions et redevances estimées
 - Règle × ventes concernées de chaque jour. Une charge réelle du même poste remplace l'estimation des jours qu'elle couvre : si son fournisseur ou son libellé nomme une plateforme (« Uber »), elle ne remplace que la règle de cette plateforme, ou à défaut les règles qui n'en nomment aucune (« Livraison ») ; sans nom connu, elle remplace toutes les règles du poste, pour ne jamais compter deux fois (`estimateFees`, C19-103 et C19-106).
 - Une vente ne paie qu'une commission de plateforme : celle de la règle la plus précise du jour (moyen de paiement et canal, puis moyen de paiement, puis canal ; à égalité, toutes). Les redevances de franchise s'y ajoutent (C19-139).
+- Ticket réglé par des lignes de paiement (format v2) : ses articles n'ont pas de moyen de paiement, il est donc lu dans ces lignes. Un ticket réglé à plusieurs moyens est partagé au prorata de chaque paiement (`platformPaidSales`, C19-308).
 - Deux règles de même nom, mêmes ventes et mêmes dates sont refusées (C19-141). Créer, modifier, archiver ou rétablir une règle est refusé si un jour dont le montant change est dans un mois clôturé (FIN-004, C19-140).
 
 ### FIN-PROFIT-004 — comparaisons
@@ -611,9 +612,9 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 
 - Un restaurant sans vente datée, dont le chiffre d'affaires vient du comptable au mois, n'entre pas dans les réponses par jour d'IA.LTAIR : il y est nommé (C19-284). Dans le bénéfice par jour, ses ventes ne sont que dans le total, et c'est écrit sous le tableau (C19-285).
 
-## FIN-COMPARE-002 — Période comparée incomplète
+## FIN-COMPARE-003 — Période comparée incomplète
 
-- Un restaurant dont la première vente connue tombe au moins 7 jours après le début de la période comparée (28 jours ou plus), ou après sa fin quand un autre vendait déjà, rend l'écart trompeur : Mon argent, ses fichiers, Bénéfice et IA.LTAIR le disent, avec la date (C19-295). Rien n'est dit quand le comptable couvre ces mois.
+- Un restaurant dont la première vente connue tombe au moins 7 jours après le début de la période comparée (28 jours ou plus), ou après sa fin quand un autre vendait déjà, rend l'écart trompeur : Mon argent, ses fichiers, Bénéfice, Ventes détaillées, Pré-bilan, RH › Masse salariale et IA.LTAIR le disent, avec la date (C19-295 à C19-299). La phrase « … € vs la période d'avant » de Bénéfice et du Pré-bilan disparaît alors. Rien n'est dit quand le comptable couvre ces mois.
 - Un coût sans aucun chiffre n'est pas retiré du bénéfice, et c'est écrit (C19-292).
 
 ## 8. Ce que le moteur ne fait pas (encore)

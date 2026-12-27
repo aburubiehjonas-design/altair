@@ -65,6 +65,24 @@ async function finsReelles<
 const suiteDite = (x: { avenant: string | null } | null) =>
   x?.avenant ? ` Un avenant est déjà prévu à partir du ${frDate(x.avenant)}.` : "";
 
+/** « Qui est le chef de cuisine ? », « qui sont mes cuisiniers ? » : le poste écrit au contrat, et non le planning du jour. */
+export async function parPoste(d: Demande): Promise<Bloc | null> {
+  const poste = d.periode || !/^qui (?:est|sont|c est)(?= )/.test(d.texte) ? null : posteNomme(d.texte);
+  if (!poste) return null;
+  const noms = (await fiches(d))
+    .filter((x) => x.contract && estCePoste(poste, normaliser(x.contract.position)))
+    .map((x) => `${nomDe(x.employee)} (${x.contract!.position})`);
+  return blocChiffres("equipe_jour", d, null, {
+    titre: `Poste : ${poste}`,
+    texte: noms.length ? `${enListe(noms)}.` : `Aucun contrat de l'équipe ne porte le poste « ${poste} ».`,
+    chiffres: [],
+    certitude: noms.length ? "sure" : "absente",
+    sources: ["Équipe › contrats"],
+    aSavoir: ["Lu dans le poste écrit au contrat de chacun."],
+    liens: [{ href: "/equipe", label: "Ouvrir l'équipe" }],
+  });
+}
+
 /** « Qui est le plus ancien ? » : la date d'embauche des contrats, de la plus ancienne à la plus récente. */
 export const anciennete: Reponseur = async (d) => {
   const tous = await fiches(d);
@@ -629,6 +647,10 @@ export const soldeConges: Reponseur = async (d) => {
     const r = soldes.get(e.id);
     return r?.cp.eligible ? [{ e, cp: r.cp }] : [];
   });
+  // « Qui a le plus de congés à prendre ? » : cette personne d'abord, et la liste dans cet ordre.
+  const rang = /(?<= |^)le (plus|moins)(?= |$)/.exec(d.ecrit)?.[1];
+  if (rang)
+    lignes.sort((a, b) => toDecimal(b.cp.total).comparedTo(toDecimal(a.cp.total)) * (rang === "moins" ? -1 : 1));
   const un = lignes.length === 1 ? lignes[0]! : null;
   // « Qui n'a pas encore posé de vacances ? » : les noms d'abord.
   const sansPose = /(?<= |^)pas (?:encore )?pose(?= |$)/.test(d.texte)
@@ -643,7 +665,7 @@ export const soldeConges: Reponseur = async (d) => {
           ? `${pluriel(sansPose.length, "personne n'a", "personnes n'ont")} aucun congé payé posé à venir : ${enListe(sansPose)}.`
           : "Tout le monde a des congés payés posés."
         : lignes.length
-          ? `Solde de ${pluriel(lignes.length, "personne")}.`
+          ? `${rang ? `Le ${rang} : ${enListe(lignes.filter((x) => toDecimal(x.cp.total).eq(toDecimal(lignes[0]!.cp.total))).map((x) => nomDe(x.e)))}, ${nombreFr(lignes[0]!.cp.total)} jours. ` : ""}Solde de ${pluriel(lignes.length, "personne")}.`
           : "Aucun compteur de congés payés pour cette question.",
     chiffres: [],
     certitude: lignes.length ? "sure" : "absente",
