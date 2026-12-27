@@ -6,13 +6,11 @@ import type { ReactNode } from "react";
  * sous le doigt pendant le chargement, et la touche Tab la visitait en dernier (C11-159).
  */
 export function DeuxColonnes({
-  gauche,
-  droite,
   droiteDabord,
+  children: [gauche, droite],
 }: {
-  gauche: ReactNode;
-  droite: ReactNode;
   droiteDabord: boolean;
+  /** La colonne de gauche, puis celle de droite. */ children: [ReactNode, ReactNode];
 }) {
   const g = <div className="grid min-w-0 grid-cols-1 xl:col-start-1 xl:row-start-1">{gauche}</div>;
   const d = <div className="grid min-w-0 grid-cols-1 xl:col-start-2 xl:row-start-1">{droite}</div>;

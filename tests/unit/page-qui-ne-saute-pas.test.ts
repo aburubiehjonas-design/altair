@@ -1,5 +1,4 @@
 import { readFileSync } from "node:fs";
-import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { DeuxColonnes } from "@/components/ui/deux-colonnes";
@@ -24,7 +23,7 @@ describe("la page ne saute pas pendant le chargement", () => {
 
   it("une colonne montrée en premier sur téléphone est aussi écrite en premier (C11-159)", () => {
     const rendu = (droiteDabord: boolean) =>
-      renderToStaticMarkup(createElement(DeuxColonnes, { gauche: "réglages", droite: "liste", droiteDabord }));
+      renderToStaticMarkup(DeuxColonnes({ droiteDabord, children: ["réglages", "liste"] }));
     expect(rendu(true).indexOf("liste")).toBeLessThan(rendu(true).indexOf("réglages"));
     expect(rendu(false).indexOf("liste")).toBeGreaterThan(rendu(false).indexOf("réglages"));
     // Sur grand écran, la liste reste à droite dans les deux cas.
