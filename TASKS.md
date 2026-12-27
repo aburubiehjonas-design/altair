@@ -785,6 +785,7 @@
 - [x] Audit 360°, chantier 16, notifications, tour 38 (v0.1438) : avis répondu par un collègue, publication reprogrammée, panne rouverte ou réparée : l'alerte dépassée s'éteint chez tout le monde.
 - [x] Audit 360°, chantier 16, notifications, tour 39 (v0.1442) : le lien d'un e-mail vers un endroit précis d'une page ouvre la bonne société et marque l'alerte comme lue.
 - [ ] Audit 360°, chantier 16, notifications, tours 103 à 105 : documents déposés annoncés au salarié, salariés sans accès nommés, aucun lien refusé vers Mon planning (C16-247 à C16-250).
+- [ ] Audit 360°, chantier 16, notifications, tours 106 à 108 : pointage corrigé et congé accepté puis retiré, le salarié est prévenu (C16-251, C16-252).
 - [x] Notifications, lot 2 (v0.935) : un téléphone rattaché à toutes les sociétés de la personne, alerte ouverte dans la bonne société (migration 0311, K-901).
 - [x] IA.LTAIR, assistant de direction (v0.913, chantier 15 de l'audit 360°) : questions, comptes rendus, points anormaux, pistes de rentabilité, historique privé ; ciel 3D allégé.
 - [ ] IA.LTAIR : enrichir les tournures comprises avec les questions réelles (K-915).
