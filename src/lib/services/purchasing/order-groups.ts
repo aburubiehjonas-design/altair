@@ -8,7 +8,7 @@
  * Droits : voir = purchases.view ; créer, envoyer, annuler = purchases.manage. Tous les établissements du groupe vérifiés.
  */
 import { unpricedLinesSql } from "@/lib/purchasing/unpriced-sql";
-import { raisonLisible } from "@/lib/errors";
+import { isDuplicate, raisonLisible } from "@/lib/errors";
 import { pluriel } from "@/lib/format/pluriel";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -44,8 +44,6 @@ const G = schema.purchaseOrderGroups,
   O = schema.purchaseOrders,
   OL = schema.purchaseOrderLines;
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-const dup = (e: unknown) =>
-  /purchase_order_groups_number_uq|duplicate key/.test(String(e) + String((e as { cause?: unknown }).cause ?? ""));
 export const GROUP_STATUS: Record<string, string> = { draft: "Brouillon", sent: "Envoyée", cancelled: "Annulée" };
 
 /** Statut affiché : une commande envoyée dont tous les bons ont été annulés est annulée. */
@@ -553,7 +551,7 @@ export async function sendOrderGroup(ctx: AccessContext, id: string, today: stri
         return number;
       });
     } catch (e) {
-      if (!dup(e)) throw e;
+      if (!isDuplicate(e, "purchase_order_groups_number_uq")) throw e;
     }
   }
   throw new OrderError("Numérotation impossible, réessayez.");

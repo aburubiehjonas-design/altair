@@ -48,13 +48,15 @@ export async function setMappingAction(_p: FormState, f: FormData): Promise<Form
   const s = await requirePage("recipes.manage");
   return run("association", async () => {
     const scope = parseMappingScope(str(f, "scope"));
-    await setProductMapping(s.ctx, {
+    const { olderUntil } = await setProductMapping(s.ctx, {
       label: str(f, "label"),
       recipeId: str(f, "recipeId"),
       portionsPerSale: str(f, "portionsPerSale"),
       code: f.has("code") ? str(f, "code") : undefined,
       scope,
     });
+    if (olderUntil)
+      return `« ${str(f, "label").trim()} » associé. Les ventes jusqu'au ${olderUntil.split("-").reverse().join("/")} gardent l'association qu'elles avaient.`;
     return `« ${str(f, "label").trim()} » associé (${scope === "toujours" ? "appliqué aussi aux ventes passées" : "à partir d'aujourd'hui : les ventes d'avant gardent l'ancienne association"}).`;
   });
 }

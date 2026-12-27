@@ -19,7 +19,7 @@ import { countCovering } from "@/lib/services/purchasing/stocks-mouvements";
 import { getValuationMethod } from "@/lib/services/purchasing/valuation";
 import { transferValuesByCategoryUnchecked } from "@/lib/services/purchasing/stock-transfer-moves";
 import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
-import { DomainError } from "@/lib/errors";
+import { DomainError, isDuplicate } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { motifSaisi } from "@/lib/format/motif";
 
@@ -245,8 +245,7 @@ async function createTransferLocked(ctx: AccessContext, input: TransferInput, db
         return row!;
       });
     } catch (e) {
-      if (!/stock_transfers_number_uq|duplicate key/.test(String(e) + String((e as { cause?: unknown }).cause ?? "")))
-        throw e;
+      if (!isDuplicate(e, "stock_transfers_number_uq")) throw e;
     }
   }
   throw new StockTransferError("Numérotation impossible, réessayez.");
