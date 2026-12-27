@@ -663,7 +663,8 @@ function standardWidths(f: PDFDict, reads: Reads): { map: Map<number, number>; d
   const base = f.lookup(PDFName.of("BaseFont"));
   const name = base instanceof PDFName ? base.decodeText() : "";
   const looks = STANDARD.find(([is]) => is.test(name))?.[1];
-  if (!looks) return null;
+  // Ses 224 signes comptent comme ceux d'un tableau : 40 000 polices sur une page arrêtaient le site 4,5 s (C13-238).
+  if (!looks || (reads.left -= 224) < 0) return null;
   const font = Font.load(looks[(/bold/i.test(name) ? 1 : 0) + (/italic|oblique/i.test(name) ? 2 : 0)]!);
   const map = new Map<number, number>();
   for (const [ch, code] of simpleCodes(f, reads).map) {

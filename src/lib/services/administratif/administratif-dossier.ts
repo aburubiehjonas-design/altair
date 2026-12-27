@@ -47,6 +47,7 @@ import {
 import { safetyRegisterPdf } from "./administratif-registre";
 import { todayParis } from "@/lib/web/scope";
 import { lecteurReel } from "@/lib/services/core/assistance-guard";
+import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 
 export class AdminDossierError extends DomainError {}
 const MAX_BYTES = 200 * 1024 * 1024;
@@ -513,7 +514,7 @@ export async function printableDossier(entries: AsyncIterable<ZipEntry>, title: 
       .addPage([595, 842])
       .drawText(pdfText(avis, new Set(font.getCharacterSet())).slice(0, 90), { x: 40, y: 780, size: 11, font });
   }
-  return out.save();
+  return enregistrerPdf(out);
 }
 
 /** Premier fichier d'une pièce qui n'en a qu'un, avec son type. */

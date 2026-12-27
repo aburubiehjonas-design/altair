@@ -19,6 +19,7 @@ import { canWrite, isJoined, plainFonts, writtenWith } from "./plain-font";
 import type { PlacedWord } from "./rows";
 import { readTextLines, textFreeCopy, type TextLine } from "./text-edit";
 import { lettersDrawn, parseLayout } from "./word-layout";
+import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 
 /** Au-delà, la réécriture ligne à ligne prendrait trop longtemps. */
 const MOST_PAGES = 60;
@@ -174,7 +175,7 @@ export async function rewrittenText(dir: string, path: string, pages: number): P
     await setImmediate();
   }
   const out = join(dir, "texte-reecrit.pdf");
-  await writeFile(out, await doc.save({ useObjectStreams: true }));
+  await writeFile(out, await enregistrerPdf(doc, { useObjectStreams: true }));
   return out;
 }
 
@@ -250,7 +251,7 @@ export async function drawnAsPictures(
     behind.drawImage(await under.embedJpg(jpeg), { x: 0, y: 0, width: media.width, height: media.height });
   }
   const pictures = join(dir, "diapos-images.pdf");
-  await writeFile(pictures, await under.save());
+  await writeFile(pictures, await enregistrerPdf(under));
   const out = join(dir, "diapos.pdf");
   const laid = await runEngine("qpdf", [texts, "--underlay", pictures, "--", out], { cwd: dir });
   return laid.code === 0 || laid.code === 3 ? out : null;
