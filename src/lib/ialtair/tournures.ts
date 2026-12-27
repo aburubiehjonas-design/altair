@@ -2319,6 +2319,28 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     /^((?:mon |ma |un |une |le |la |l )?\w+) (?:est|reste) (?:coincee?|bloquee?) (?:dans|sur) (?:le |la |les |l )?(?:bouchons?|embouteillages?|metro|train|rer|transports?|route|trafic|circulation|periph\w*)$/,
     (m) => `${m[1]} est en retard`,
   ],
+  // Tour 109. « Combien je rembourse par mois pour 30 000 euros sur 5 ans ? » : la mensualité.
+  [
+    /^(?:combien (?:je |on )?(?:vais |va )?rembourser? par mois|je rembourse combien par mois) (?:pour |si j emprunte )?(?:un (?:pret|credit|emprunt) de )?(\d{4,7})(?: euros| €)? sur (\d{1,2}) ans$/,
+    (m) => `mensualite pour un emprunt de ${m[1]} sur ${m[2]} ans`,
+  ],
+  [
+    /^comment (?:je peux |je fais pour |faire pour |on peut )?(?:descendre|baisser|passer|reduire|ramener) (?:a |mon |le )?(?:cout matiere|food cost|ratio matiere)(?: (?:a|sous|en dessous de) \d+(?:,\d+)? ?(?:%|pour cent)?)?$/,
+    "comment baisser mon cout matiere",
+  ],
+  [
+    /^mon (boucher|boulanger|primeur|poissonnier|maraicher|grossiste|brasseur|caviste) (?:livre|arrive|est) (?:toujours |souvent |tout le temps |encore )?en retard$/,
+    "mon fournisseur livre toujours en retard",
+  ],
+  [
+    /^(?:on me propose|je dois signer|on m a propose) un contrat (?:de |d )(maintenance|entretien) (?:a|de|pour) (\d+(?:,\d+)? (?:euros|€) (?:par|chaque) mois)$/,
+    (m) => `on me propose un contrat de ${m[1]} a ${m[2]}`,
+  ],
+  [
+    /^(?:il me faut quoi|qu est ce qu il (?:me |nous )?faut|que faut il|quels papiers|j ai besoin de quoi) (?:il faut )?pour (?:vendre|servir) (?:de l |du |des )(?:alcools?|vin|bieres?|cocktails?)$/,
+    "ce qu il faut pour vendre de l alcool",
+  ],
+  [/^mon apprentie? a 1[67] ans$/, "quelles regles pour embaucher un mineur"],
 ];
 export function reposer(ecrit: string): string | null {
   for (const [mots, dit] of REPOSEES) {

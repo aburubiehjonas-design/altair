@@ -6330,6 +6330,98 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  {
+    si: [
+      mots(
+        "ce qu il faut pour vendre de l alcool|(?:vendre|servir) (?:de l |du |des )(?:alcools?|vin|bieres?) sans licence",
+      ),
+    ],
+    dit: {
+      titre: "Ce qu'il faut pour vendre de l'alcool",
+      texte:
+        "Deux choses : une licence et le permis d'exploitation. Pour servir seulement avec les repas, une licence restaurant suffit : la petite pour le vin et la bière, la grande pour tous les alcools. Déclarez-la au moins 15 jours avant à la mairie, ou à la préfecture de police à Paris. Le permis d'exploitation s'obtient après une formation d'au moins 20 heures. Jamais d'alcool à un mineur. Gardez les deux papiers sur place pour un contrôle. Source : Service-Public Entreprendre.",
+      source: {
+        label: "Service-Public Entreprendre, licence de débit de boissons",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F22379",
+      },
+      page: { href: "/administratif/documents", label: "Ouvrir les documents" },
+    },
+  },
+  // Tour 109. « Je le répare ou je le change ? » : l'appareil, et non les pistes de rentabilité.
+  {
+    si: [mots("reparer ou (?:le |la |en |un |une )?(?:changer|remplacer|racheter)")],
+    dit: {
+      titre: "Réparer ou remplacer un appareil",
+      texte:
+        "Demandez un devis écrit au technicien, puis comparez-le au prix d'un appareil neuf livré et posé. Réparez s'il est sous garantie, encore récent, ou si la panne est petite et n'est jamais arrivée. Remplacez s'il tombe souvent en panne, si la pièce n'existe plus, ou si la réparation coûte environ la moitié d'un neuf. Comptez aussi les produits perdus et les services gâchés. C'est un usage du métier : je ne connais pas l'état de l'appareil.",
+      page: { href: "/administratif/pannes", label: "Voir les pannes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:au|en|du|le|tout|passer|cuisine|100) (?:\\w+ )?(?:bio|biologiques?)"),
+      mots(
+        "passer|cher|carte|annoncer|ecrire|mettre|afficher|proposer|servir|label|coute\\w*|cuisiner|cuisine|droit|restaurant",
+      ),
+    ],
+    sauf: mots("vendu\\w*|ventes|biodechets?|fournisseurs?|chiffre|ca"),
+    dit: {
+      titre: "Passer au bio",
+      texte:
+        "Commencez par deux ou trois produits qui se voient, comme les œufs, le pain ou le vin, et faites chiffrer le reste. Le bio coûte souvent plus cher à l'achat : refaites la fiche de chaque plat avec le nouveau prix avant de changer la carte. Pour écrire « bio » sur la carte, déclarez-vous d'abord à l'Agence Bio et faites contrôler vos plats par un organisme agréé. Dites clairement quels ingrédients sont bio et lesquels ne le sont pas, et gardez les factures. Source : guide de Certipaq Bio, à confirmer avec l'organisme.",
+      source: {
+        label: "Certipaq Bio, guide de la restauration commerciale",
+        url: "https://www.certipaq.com/wp-content/uploads/2023/04/BIO_Guide_Restauration_Commerciale_21102022.pdf",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("(?:donner|faire|envoyer|mettre|ecrire|rediger) (?:un |mon |l )?avertissements?")],
+    sauf: mots("combien|hygiene|controle\\w*|avis"),
+    dit: {
+      titre: "Donner un avertissement",
+      texte:
+        "Écrivez une lettre datée avec les faits précis : jours, heures, ce qui a été dit. Remettez-la en main propre contre signature, ou envoyez-la en recommandé avec accusé de réception. Vous avez deux mois après avoir appris les faits. Un entretien n'est pas obligatoire pour un simple avertissement. Une seule sanction pour les mêmes faits, et jamais une amende ni une retenue. Faites relire la lettre par votre cabinet de paie ou un avocat : elle peut être contestée. Source : Service-Public.",
+      source: {
+        label: "Service-Public, sanctions disciplinaires dans le secteur privé",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F2234",
+      },
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("(?:propose\\w*|juger|signer|prendre|cher) (?:\\w+ ){0,2}?contrat (?:de |d )(?:maintenance|entretien)")],
+    sauf: mots("echeances?|expire\\w*|combien de"),
+    dit: {
+      titre: "Un contrat d'entretien proposé",
+      texte:
+        "Ne signez pas le jour même. Regardez ce qui est compris : le nombre de visites, le déplacement, les pièces, le délai pour venir un soir ou un dimanche. Regardez aussi la durée, la date limite pour arrêter et la hausse prévue chaque année. Puis comparez avec un deuxième devis et avec ce que vos pannes vous ont coûté sur un an. La hotte, l'extincteur, le gaz et le froid ont déjà des visites obligatoires : demandez si le contrat les couvre.",
+      page: { href: "/administratif/pannes", label: "Voir les pannes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("combien de baisse pour une promo\\w*")],
+    dit: {
+      titre: "De combien baisser pour une promotion",
+      texte:
+        "Partez de ce que le produit vous coûte, jamais du prix affiché. Prenez le prix hors taxe, retirez le coût d'achat : la baisse doit rester bien en dessous de cette marge. Demandez-moi « Si je baisse mes prix de 10 % ? » pour voir ce que cela enlève. Pour écouler un vin, vendez-le plutôt au verre ou avec un plat, sans toucher au prix de la bouteille. Fixez une date de fin.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("economiser combien sur l energie")],
+    dit: {
+      titre: "Ce que vous pouvez économiser sur l'énergie",
+      texte:
+        "Je ne peux pas l'annoncer d'avance : cela dépend de vos appareils et de votre contrat. Demandez-moi « Et si mes charges d'énergie baissent de 10 % ? » : je calcule la somme avec vos factures. Relevez ensuite le compteur chaque lundi pendant un mois, avant et après vos changements, pour voir le vrai gain.",
+      page: { href: "/finance/charges", label: "Ouvrir les charges" },
+      certitude: "partielle",
+    },
+  },
   // « L'équipe est à bout de souffle » : sa fatigue, et non le planning (CA15-202).
   {
     si: [
