@@ -1,5 +1,7 @@
 # Feuille de route
 
+**27/12/2026 (v0.2931)** : Marketing, tours 87 à 89 : un responsable voit les clients inscrits par la carte de fidélité ; le rapport du mois compte la fidélité et la publicité.
+
 **27/12/2026 (v0.2915)** : Marketing, tours 84 à 86 : client connu et allergie dits sur chaque demande de groupe, demandes de groupe sur la fiche client et au rapport du mois, réservation refusée un jour de congés sauf accord.
 
 **27/12/2026 (v0.2928.0)** : HACCP, audit 360°, tours 90 à 92 : un relevé n'est plus bloqué quand la plage d'un frigo change pendant la tournée ; équipement à corriger visible malgré le filtre de zone ; durées de refroidissement et export des livraisons plus clairs (C01-369 à 372).
