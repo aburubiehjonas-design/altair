@@ -858,7 +858,24 @@ describe("calendrier fiscal et social", () => {
       "Soleil SAS : mois de clôture de l'exercice",
       "Soleil SAS : soumise ou non à l'impôt sur les sociétés",
     ]);
-    expect(cal.companies[0]!.headcount).toBe(2);
+    expect(cal.companies[0]).toMatchObject({ headcount: 2, employed: 2 });
+    // Un apprenti est salarié et déclaré, mais ne compte pas dans les seuils (L1111-3, C02-254).
+    const { id: apprenti } = await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Cuisine",
+      firstName: "Lou",
+      birthName: "Apprenante",
+      contract: {
+        kind: "apprentissage",
+        startDate: "2026-09-01",
+        endDate: "2027-08-31",
+        position: "Apprentie cuisine",
+        weeklyHours: "35",
+        hourlyRateGross: "12.02",
+      },
+    });
+    expect((await adminCalendar(A.ctx, today)).companies[0]).toMatchObject({ headcount: 2, employed: 3 });
+    await db.delete(schema.employees).where(eq(schema.employees.id, apprenti));
     expect(cal.deadlines.filter((d) => d.kind === "social")[0]).toMatchObject({ date: "2026-12-15" });
     await saveCashSettings(A.ctx, est, { vatRegime: "monthly", vatDueDay: "19" } as never);
     await expect(
