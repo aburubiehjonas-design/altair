@@ -116,7 +116,7 @@ describe("tours 105 et 106", () => {
     ["Combien de temps je paie un salarié malade ?", "Payer un salarié en arrêt maladie"],
     ["Combien de tables pour 80 personnes ?", "Nombre de tables"],
     ["Je veux changer de caisse", "Changer de caisse"],
-    ["J'ai trop de stock", "Écouler un stock trop gros"],
+    ["Que faire avec trop de stock ?", "Écouler un stock trop gros"],
     ["Les frites sont trop salées", "Un plat raté en cuisine"],
     ["Un client a oublié sa carte bancaire", "La carte bancaire d'un client oubliée"],
     ["Salaire d'un temps partiel", "Le salaire à temps partiel"],
@@ -175,6 +175,7 @@ describe("tours 105 et 106", () => {
   it.each([
     ["Mon four chauffe mal", "Quel est mon CA hier ?", "ca"],
     ["Mon chef demande une augmentation", "Combien j'ai en banque ?", "tresorerie"],
+    ["Mon four chauffe mal", "CA hier", "ca"],
     ["La hotte est sale", "C'est quoi mon chiffre d'affaires de novembre ?", "ca"],
   ])("%s puis %s : le chiffre demandé", async (avant, suite, sujet) => {
     expect((await dire(avant, suite)).sujet).toBe(sujet);

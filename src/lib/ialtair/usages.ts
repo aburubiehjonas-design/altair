@@ -5354,7 +5354,7 @@ const USAGES: readonly RegleDite[] = [
     dit: {
       titre: "Nettoyer la hotte",
       texte:
-        "Oui, c'est obligatoire. Le conduit se fait ramoner au moins une fois par an : la graisse qu'il contient peut prendre feu. Hotte et conduits se dégraissent aussi souvent que nécessaire, et un professionnel les vérifie. Les filtres se lavent souvent : une fois par semaine est un bon rythme, plus avec des friteuses. Gardez l'attestation de ramonage, la commission de sécurité et l'assurance la demandent. Source : Ville de Strasbourg, règles des petits établissements (article PE 4).",
+        "Oui, c'est obligatoire. Le conduit se fait ramoner au moins une fois par an : la graisse qu'il contient peut prendre feu. Hotte et conduits se dégraissent aussi souvent que nécessaire, et un professionnel les vérifie. Les filtres se lavent souvent, au rythme de votre plan de nettoyage : une fois par semaine est un bon repère, plus avec des friteuses. Gardez l'attestation de ramonage, la commission de sécurité et l'assurance la demandent. Source : Ville de Strasbourg, règles des petits établissements (article PE 4).",
       source: {
         label: "Ville de Strasbourg, sécurité incendie des petits établissements",
         url: "https://www.strasbourg.eu/documents/d/strasbourg.eu/principales_regles_erp_5e_sans_hebergement-202606",

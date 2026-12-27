@@ -40,10 +40,10 @@ export const reponseAuHasard = (ecrit: string, b: { sujet: string; certitude: st
 
 /** « Il… », « c'est… », « je le… », « … avec ? » : la phrase parle de ce qui vient d'être dit. */
 const PARLE_DE_LUI =
-  /^(?:(?:et|mais|alors|donc|du coup|est ce que|est ce qu|comment|quand|pourquoi|combien|ou) )*(?:(?:il|elle|ils|elles) (?!(?:(?:me|nous|te|lui|leur|n|ne) )?(?:faut|reste|manque|y|pleut|fait (?:chaud|froid|beau))(?= |$))|(?:c est|c|ca|cela) |(?:je|on|tu|nous) (?:(?:ne|n) )?(?:le|la|les|l|lui|leur|en|y) )|(?<= )(?:avec|dedans|dessus|aussi)$/;
+  /^(?:(?:et|mais|alors|donc|du coup|est ce que|est ce qu|comment|quand|pourquoi|combien|ou) )*(?:(?:il|elle|ils|elles) (?!(?:(?:me|nous|te|lui|leur|n|ne) )?(?:faut|reste|manque|y|pleut|fait (?:chaud|froid|beau))(?= |$))|(?:c est|c|cela) |ca (?=(?:coute\w*|marche|fait|va|vaut|me|nous|se|s|sert|change|prend|dure|compte|suffit|peut|doit|risque|arrive|depend|represente|rapporte|m|n|ne)(?= |$))|(?:je|on|tu|nous) (?:(?:ne|n) )?(?:le|la|les|l|lui|leur|en|y) )|(?<= )(?:avec|dedans|dessus|aussi)$/;
 /** Des mots qui nomment un sujet ailleurs, mais pas ici : « il gagne combien », « je le paie ». */
 const PAS_UN_SUJET =
-  /(?<= |^)(?:(?:il|elle|ils|elles) gagne(?:nt)?|(?:le|la|les|l|lui|leur) (?:paie|paye|dois|compte|faire|fais)|(?:peux|peut|dois|doit) (?:en )?faire|ca)(?= |$)/g;
+  /(?<= |^)(?:(?:il|elle|ils|elles) gagne(?:nt)?|(?:le|la|les|l|lui|leur) (?:paie|paye|dois|compte|faire|fais)|(?:peux|peut|dois|doit) (?:en )?faire|ca(?= (?:coute\w*|marche|fait|va|vaut|me|nous|se|s|sert|change|prend|dure|compte|suffit|peut|doit|risque|arrive|depend|represente|rapporte|m|n|ne)(?= |$)))(?= |$)/g;
 
 /**
  * Après une règle du métier, « il ne répond pas » ou « je peux en faire une sauce avec ? » ne nomme aucun autre sujet :

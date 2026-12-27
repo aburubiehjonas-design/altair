@@ -2,6 +2,7 @@
  * Dernier recours d'IA.LTAIR quand aucune tournure connue n'est reconnue : les mots du métier désignent le sujet.
  * « * » accepte toutes les fins (« nettoy* » : nettoyer, nettoyage). Un mot partagé entre deux sujets pèse moins.
  */
+import { connu } from "@/lib/format/dictionnaire";
 import type { IntentionId } from "./intentions";
 
 /** Mots qui désignent un sujet à eux seuls. */
@@ -74,7 +75,7 @@ export const horsSujet = (texte: string): boolean => HORS_SUJET.test(texte);
 
 /** La question contient-elle un mot de ce sujet ? `null` : ce sujet n'a pas de mots à lui. */
 export const nommeLeSujet = (texte: string, sujet: string): boolean | null =>
-  sujet in FORTS ? texte.split(" ").some((w) => sujetsDuMot(w).includes(sujet as IntentionId)) : null;
+  connu(FORTS, sujet) ? texte.split(" ").some((w) => sujetsDuMot(w).includes(sujet as IntentionId)) : null;
 
 /** Sujets qui partagent un mot : « menage » → haccp. */
 export const sujetsDuMot = (mot: string): IntentionId[] => [
