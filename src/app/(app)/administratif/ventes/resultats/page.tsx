@@ -246,9 +246,11 @@ export default async function ResultatsPage({
             <Lightbulb className="mt-0.5 h-5 w-5 shrink-0 text-[var(--mod-administratif)]" aria-hidden />
             <p className="text-sm">
               <strong>Pour progresser.</strong>{" "}
-              {r.toReview
-                ? `Le prochain QCM reprend plus de questions sur «\u00a0${r.toReview.step}\u00a0». `
-                : "Le prochain QCM reprend toutes les étapes. "}
+              {!r.coming
+                ? ""
+                : r.toReview?.next
+                  ? `Le prochain QCM reprend plus de questions sur «\u00a0${r.toReview.step}\u00a0». `
+                  : "Le prochain QCM reprend toutes les étapes. "}
               La note aide à former : elle ne décide jamais seule d&apos;une prime ou d&apos;une sanction. Elle
               s&apos;efface après 12 mois.
             </p>
