@@ -286,7 +286,9 @@ h1, h2 { font-family: var(--font-display); letter-spacing: -0.018em; text-wrap: 
 :where(a, button, input, select, textarea, summary) { scroll-margin-block: 5.5rem; }
 /* Contrastes forcés (Windows) : les fonds disparaissent, un trait garde la forme des boutons et le nom ALTAIR reste dessiné. */
 @media (forced-colors: active) {
-  :where(button) { border: 1px solid; }
+  :where(button, a.rounded-btn) { border: 1px solid; }
+  :where([aria-current], [aria-pressed="true"]) { outline: 3px solid Highlight; outline-offset: -3px; }
+  [data-barre] { forced-color-adjust: none; background: CanvasText; }
   [data-wordmark] { forced-color-adjust: none; background: CanvasText; }
 }
 /* Texte à lire (pages légales, inscription) : sans chiffres de largeur fixe, qui élargissaient aussi les tirets (« Faites - vous »). */
