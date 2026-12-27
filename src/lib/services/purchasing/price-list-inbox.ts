@@ -430,7 +430,8 @@ async function applyInOrg(
       { fileName: `${file.fileName} (reçue par e-mail)`.slice(0, 200), effectiveDate, basis: "unit", lines: toApply },
       dbx,
     );
-    applied = r.applied;
+    // Prix plus ancien que le prix en cours : dans l'historique seulement, pas « mis à jour » (C03-332).
+    applied = r.applied - r.outdated;
     increases = r.increases;
   }
   return {

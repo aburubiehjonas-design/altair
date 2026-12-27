@@ -22,6 +22,7 @@ import { type Block, renderPdf } from "@/lib/documents/pdf";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { pluriel } from "@/lib/format/pluriel";
 import { allergenLabel } from "@/lib/recipes/allergens";
+import { uncheckedAllergens } from "@/lib/recipes/recipe-allergens";
 import { kitchenQty } from "@/lib/recipes/kitchen-quantity";
 import { dateFr } from "@/lib/format/premier-du-mois";
 
@@ -92,13 +93,15 @@ export async function productionSheet(ctx: AccessContext, id: string, asked: str
 }
 
 function allergenBlocks(a: Recipe["allergens"]): Block[] {
+  const unchecked = uncheckedAllergens(a);
   const lines = [
     ...(a.contains.length ? [`Contient : ${a.contains.map(allergenLabel).join(", ")}`] : []),
     ...(a.traces.length ? [`Traces possibles : ${a.traces.map(allergenLabel).join(", ")}`] : []),
+    ...(unchecked ? [unchecked] : []),
   ];
   return [
     { kind: "heading", text: "Allergènes" },
-    { kind: "para", text: lines.length ? lines.join("\n") : "Aucun allergène déclaré. Vérifiez les fiches produits." },
+    { kind: "para", text: lines.length ? lines.join("\n") : "Aucun des 14 allergènes déclaré." },
   ];
 }
 const stepBlocks = (r: Recipe["recipe"]): Block[] => [

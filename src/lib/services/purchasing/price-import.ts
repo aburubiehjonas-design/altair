@@ -874,3 +874,28 @@ export async function itemHasHistory(
     OR EXISTS (SELECT 1 FROM item_stock_settings WHERE item_id = ${itemId}) OR EXISTS (SELECT 1 FROM stock_expiry_lots WHERE item_id = ${itemId}) AS used`);
   return Boolean((r.rows[0] as { used?: boolean } | undefined)?.used);
 }
+
+/**
+ * Mercuriale importée à l'écran : produits cochés « à créer » puis prix, tout ou rien (audit 360°, C03-331). Un prix refusé
+ * (fiche convertie entre-temps, date invalide) laissait sinon des produits créés sans prix alors que l'écran annonçait que rien n'était
+ * enregistré.
+ */
+export async function importPriceList(
+  ctx: AccessContext,
+  supplierId: string,
+  input: ApplyPriceListInput & { create: readonly unknown[] },
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "stock.manage");
+  const { create, ...prices } = input;
+  return dbx.transaction(async (raw) => {
+    const tx = raw as unknown as DB;
+    const made = create.length
+      ? await createItemsFromPriceList(ctx, supplierId, create, tx)
+      : { created: 0, restored: 0, lines: [] };
+    const known = new Set(prices.lines.map((l) => l.itemId));
+    const lines = [...prices.lines, ...made.lines.filter((l) => !known.has(l.itemId))];
+    const applied = await applyPriceList(ctx, supplierId, { ...prices, lines }, tx);
+    return { ...applied, created: made.created, restored: made.restored };
+  });
+}

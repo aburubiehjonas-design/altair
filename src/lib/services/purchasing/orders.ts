@@ -4,6 +4,7 @@
  * Envoi au fournisseur : seulement quand la personne valide la commande (v0.196), par la boîte d'envoi de l'organisation
  * (Réglages › E-mails) à l'adresse de la fiche fournisseur ; sinon e-mail prérempli ou bon imprimable.
  */
+import { orderMailboxes } from "@/lib/purchasing/order-mailboxes";
 import { orderPack } from "@/lib/purchasing/pack-count";
 import { francoOf, francoStatus, francoAmount, type FrancoLine } from "@/lib/purchasing/franco";
 import { customerRefFor } from "@/lib/services/purchasing/supplier-customer-refs";
@@ -684,7 +685,7 @@ async function notifyApproval(
   const ids = to.filter((u) => u !== ctx.userId);
   if (!ids.length) return;
   const [sup] = await dbx
-    .select({ name: schema.suppliers.name })
+    .select({ name: schema.suppliers.name, email: schema.suppliers.email, orderEmail: schema.suppliers.orderEmail })
     .from(schema.suppliers)
     .where(eq(schema.suppliers.id, o.supplierId));
   const name = sup?.name ?? "fournisseur";
@@ -693,13 +694,17 @@ async function notifyApproval(
     kind === "commande_a_valider"
       ? `Commande à valider : ${name} (${total})`
       : kind === "commande_validee"
-        ? `Commande ${name} validée et envoyée`
+        ? `Commande ${name} validée`
         : `Commande ${name} refusée`;
   await dispatchNotification(dbx, ctx.organizationId, ids, {
     category: "achats",
     kind,
     title,
-    body: detail,
+    // Sans adresse, aucun e-mail n'est parti : la personne qui a passé la commande doit le savoir (C03-329).
+    body:
+      kind === "commande_validee" && !(sup && orderMailboxes(sup).length)
+        ? `${detail ?? ""} Ce fournisseur n'a pas d'adresse e-mail : transmettez-lui le bon.`.trim()
+        : detail,
     establishmentId: o.establishmentId,
     href: orderHref(o.id),
   });
