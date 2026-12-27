@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AltairMark } from "@/components/brand/logo";
 import { closedBookingRestaurant, publicBookingPage } from "@/lib/services/reservations/online-booking";
+import { siteBookingUrl } from "@/lib/services/reservations/booking-channels";
 import { isLinkPlacement } from "@/lib/reservations/channels";
 import { PublicBooking } from "./booking";
 import { headers } from "next/headers";
@@ -31,6 +32,8 @@ export default async function ReservePage({
   }
   // La page dit « appelez le restaurant » quand c'est complet : le numéro public est donc à portée de doigt.
   const closed = info ? null : await closedBookingRestaurant(jeton);
+  // Page fermée, mais le restaurant prend des réservations sur TheFork, OpenTable ou Zenchef : le client y va d'ici (C04-354).
+  const elsewhere = closed ? await siteBookingUrl(closed.organizationId, closed.establishmentId, null) : null;
   const phone = closed
     ? await publicPhone(closed.establishmentId, closed.organizationId)
     : typeof ld?.telephone === "string"
@@ -61,7 +64,20 @@ export default async function ReservePage({
             role="alert"
           >
             <h1 className="mb-2 text-base font-bold text-fg">{closed?.restaurant ?? "Réservation en ligne"}</h1>
-            La réservation en ligne n&apos;est pas disponible pour le moment. Appelez directement le restaurant.
+            {elsewhere ? (
+              <>
+                Ce restaurant prend ses réservations sur une autre page.
+                <a
+                  href={elsewhere}
+                  className="mt-4 flex min-h-11 items-center justify-center rounded-full bg-accent px-5 font-semibold text-white hover:bg-accent-strong"
+                  data-elsewhere
+                >
+                  Réserver une table
+                </a>
+              </>
+            ) : (
+              "La réservation en ligne n'est pas disponible pour le moment. Appelez directement le restaurant."
+            )}
             {call && <div className="mt-2">{call}</div>}
           </div>
         ) : (

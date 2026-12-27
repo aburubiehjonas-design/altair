@@ -13,7 +13,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { addDaysIso } from "@/lib/reputation/fiche";
 import { leadHref } from "@/lib/commercial/rules";
 import { acceptedNotBooked } from "@/lib/services/marketing/commercial";
-import { getOnlineSettings, isPublicBookingOpen } from "@/lib/services/reservations/online-booking";
+import { getOnlineSettings, isPublicBookingOpen, openBookingToken } from "@/lib/services/reservations/online-booking";
 import { pluriel } from "@/lib/format/pluriel";
 import { reservationNoticeHref } from "@/lib/reservations/links";
 import { waitingCustomers } from "@/lib/services/reservations/reservations-google";
@@ -35,7 +35,7 @@ import { googlePostQueue, isStoppedGooglePost } from "@/lib/services/marketing/g
 import { needsPerson } from "@/lib/services/marketing/reputation";
 import { listGroupBookings } from "@/lib/services/marketing/group-bookings";
 import { dateFr } from "@/lib/format/premier-du-mois";
-import { closingSoon } from "@/lib/services/marketing/post-facts";
+import { closedDays, closingSoon } from "@/lib/services/marketing/post-facts";
 import {
   bookingsWhileClosed,
   closedAmong,
@@ -300,9 +300,10 @@ async function reservationAlerts(
       text: `${toValidate} groupe${toValidate > 1 ? "s" : ""} à valider sous 48 h.`,
       href: `/groupes?e=${establishmentId}`,
     });
+  // Page fermée ou coupée : plus rien n'est réservable, le dire contredirait l'alerte « Page de réservation coupée » (C04-352).
+  const open = toValidate !== null && !!(await openBookingToken(ctx.organizationId, establishmentId, dbx));
   // Places encore proposées en ligne alors qu'un groupe les occupe (C04-290) : dit ici, la page Réservations les ajuste.
-  const taken =
-    toValidate !== null ? (await groupShortfalls(ctx, establishmentId, today, dbx)).filter((r) => r.people > 0) : [];
+  const taken = open ? (await groupShortfalls(ctx, establishmentId, today, dbx)).filter((r) => r.people > 0) : [];
   if (taken.length)
     alerts.push({
       tone: "warning",
@@ -310,7 +311,7 @@ async function reservationAlerts(
       href: `/reservations-google?e=${establishmentId}`,
     });
   // Congés notés dans HACCP ou jour fermé sur Google, mais page de réservation ouverte (C04-291).
-  const shut = toValidate !== null ? (await closedElsewhere(ctx, establishmentId, today, dbx))[0] : null;
+  const shut = open ? (await closedElsewhere(ctx, establishmentId, today, dbx))[0] : null;
   if (shut)
     alerts.push({
       tone: "warning",
@@ -358,7 +359,12 @@ async function googleAlerts(
     );
   // Fiche fermée sur Google, parfois sans que le restaurant l'ait demandé : les clients ne viennent plus (tour 81).
   const closed = closedStatus(openStatus);
-  if (closed)
+  // « Fermé temporairement » pendant les congés notés dans ALTAIR : c'est voulu, l'accueil n'en dit rien non plus (C04-353).
+  const today = parisDay(now);
+  const wanted =
+    closed === "temporaire" &&
+    (await closedDays(ctx.organizationId, establishmentId, today, today, dbx)).includes(today);
+  if (closed && !wanted)
     alerts.push({
       tone: closed === "definitif" ? "danger" : "warning",
       text: `Google affiche « ${CLOSED_LABELS[closed]} » : si ce n'est pas voulu, rouvrez la fiche ici sur ordinateur, ou dans Google Maps au téléphone.`,

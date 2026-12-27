@@ -1,4 +1,6 @@
+import { useState } from "react";
 import Link from "next/link";
+import { trouveMots } from "@/lib/format/sans-accent";
 import { Img } from "@/components/ui/img";
 import { cn } from "@/components/ui/cn";
 import { Card, CardTitle, Input, Label, buttonClass } from "@/components/ui/primitives";
@@ -14,16 +16,42 @@ export function CartePhotos({ r, p }: Props) {
   const { media, setMedia } = r;
   const { photos, photosTotal, establishmentId } = p;
   const known = new Set(photos.map((p) => p.id));
-  const shownPhotos = [
+  const [q, setQ] = useState("");
+  const allPhotos = [
     ...media.filter((id) => !known.has(id)).map((id) => ({ id, title: null, recipeId: null, used: true })),
     ...photos,
   ];
+  // Les photos déjà choisies restent à l'écran pendant une recherche : elles partiront aussi.
+  const shownPhotos = q.trim() ? allPhotos.filter((p) => media.includes(p.id) || trouveMots(p.title, q)) : allPhotos;
   return (
     <Card>
       <CardTitle hint={`${media.length} choisie${media.length > 1 ? "s" : ""}, ${PHOTOS_MAX} au plus`}>
         Photos
       </CardTitle>
-      {shownPhotos.length ? (
+      {allPhotos.length > 12 && (
+        <Input
+          type="search"
+          aria-label="Chercher une photo"
+          placeholder="Nom de la photo ou du plat"
+          enterKeyHint="search"
+          maxLength={80}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter") return;
+            e.preventDefault();
+            e.currentTarget.blur();
+          }}
+          className="mb-3 w-full sm:max-w-sm"
+          data-xhs-photo-search
+        />
+      )}
+      {q.trim() && !shownPhotos.some((p) => trouveMots(p.title, q)) && (
+        <p className="mb-3 text-sm text-muted" role="status">
+          Aucune photo à ce nom{photosTotal > photos.length ? ` parmi les ${photos.length} proposées` : ""}.
+        </p>
+      )}
+      {allPhotos.length ? (
         <div className="grid max-h-96 grid-cols-[repeat(auto-fill,minmax(84px,1fr))] gap-2 overflow-y-auto p-0.5">
           <StagedRows
             first={40}

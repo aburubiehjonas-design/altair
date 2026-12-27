@@ -27,6 +27,7 @@ import {
 import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
 import { DISH_RETIRED, noLongerTrue, PHOTO_REMOVED } from "@/lib/services/marketing/post-facts";
+import { liveBookingText } from "@/lib/services/reservations/booking-channels";
 import { automationState } from "@/lib/services/steering/automation-state";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
 import { chacun } from "@/lib/ops/chacun";
@@ -306,6 +307,8 @@ async function envoyerPartout(p: Publication, conn: Connexion, external: Publica
   let retryable = false;
   let pending = false;
   let revoked = false;
+  // Lien « Réserver » écrit avant son renouvellement : celui du moment, comme les newsletters et les actualités (C04-355).
+  const { text: caption } = await liveBookingText(p.caption, p.organizationId, p.establishmentId, dbx);
   for (const n of p.networks as SocialNetwork[]) {
     if (external[n]) continue;
     const reseau = n === "instagram" ? "Instagram" : "Facebook";
@@ -324,7 +327,7 @@ async function envoyerPartout(p: Publication, conn: Connexion, external: Publica
       break;
     }
     try {
-      if (await envoyerSur(n, p, conn, external, passe)) pending = true;
+      if (await envoyerSur(n, { ...p, caption }, conn, external, passe)) pending = true;
       // Gardé tout de suite : si le serveur s'arrête pendant le réseau suivant, celui-ci n'est pas publié une 2e fois.
       if (external[n]) await dbx.update(P).set({ external }).where(eq(P.id, p.id));
     } catch (e) {

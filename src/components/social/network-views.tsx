@@ -109,6 +109,8 @@ const primary =
 const area = "min-h-32 w-full rounded-btn border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm";
 const box = "h-5 w-5 shrink-0";
 
+/** Une publication se programme sans limite de date : au-delà de 60 jours, l'écran la disait « Aucune » (C12-306). */
+const PLANNED_AHEAD_DAYS = 3650;
 function monday(day: string) {
   const d = new Date(`${day}T12:00:00Z`);
   return addDaysIso(day, -((d.getUTCDay() + 6) % 7));
@@ -228,7 +230,7 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
   const range = byMonth ? monthGrid(month) : days;
   const [all, openAll, meta, pending, lib, stats, failedAll, cancelledAll] = await Promise.all([
     listPosts(s.ctx, [est.id], range[0]!, range.at(-1)!),
-    listPosts(s.ctx, [est.id], addDaysIso(today, -LATE_APPROVAL_DAYS), addDaysIso(today, 60)),
+    listPosts(s.ctx, [est.id], addDaysIso(today, -LATE_APPROVAL_DAYS), addDaysIso(today, PLANNED_AHEAD_DAYS)),
     getMetaStatus(s.ctx, est.id),
     manage ? postsNeedingImage(s.ctx, [est.id]) : Promise.resolve([]),
     socialPhotoLibrary(s.ctx, est.id),
@@ -287,7 +289,12 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
         <div className={kpi}>
           <p className="text-xs text-muted">Prochaine publication</p>
           <p className="mt-1 text-lg font-bold">
-            {next ? `${frLongDay(next.day, today).split(" ").slice(0, 3).join(" ")} ${next.time}` : "Aucune"}
+            {next
+              ? `${frLongDay(next.day, today)
+                  .split(" ")
+                  .slice(0, next.day > addDaysIso(today, 330) ? 4 : 3)
+                  .join(" ")} ${next.time}`
+              : "Aucune"}
           </p>
         </div>
         <div className={kpi}>
@@ -403,7 +410,11 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
           >
             {(
               [
-                ["Semaine", `${base(network)}?w=${byMonth ? `${month}-01` : w}${q}`, !byMonth],
+                [
+                  "Semaine",
+                  `${base(network)}?w=${!byMonth ? w : month === today.slice(0, 7) ? today : `${month}-01`}${q}`,
+                  !byMonth,
+                ],
                 [
                   "Mois",
                   `${base(network)}?vue=mois&m=${byMonth ? month : (w === monday(today) ? today : w).slice(0, 7)}${q}`,
@@ -517,7 +528,9 @@ export async function NetworkSchedule({ s, network, sp }: { s: Session; network:
       ? socialInsights(s.ctx, est.id).then((r) => r.ideas.find((i) => i.key === ideaKey) ?? null)
       : Promise.resolve(null),
   ]);
-  const ideaPhoto = lib.photos.find((p) => p.id === idea?.mediaId);
+  // « Publier » depuis Mes photos : la photo touchée, même ancienne et hors du choix proposé.
+  const asked = typeof sp.photo === "string" && !reel ? lib.photos.find((p) => p.id === sp.photo) : undefined;
+  const ideaPhoto = asked ?? lib.photos.find((p) => p.id === idea?.mediaId);
   const choices = newestUnusedFirst(lib.photos);
   const pickable = ideaPhoto ? [ideaPhoto, ...choices.filter((p) => p.id !== ideaPhoto.id)] : choices;
   const slot = nextSlot(new Date(requestNow().getTime() + 15 * 60_000), "12:00");
@@ -532,7 +545,7 @@ export async function NetworkSchedule({ s, network, sp }: { s: Session; network:
         {POST_KINDS.map((k) => (
           <Link
             key={k.code}
-            href={`${base(network)}/programmer?type=${k.code}${q}`}
+            href={`${base(network)}/programmer?type=${k.code}${q}${asked ? `&photo=${asked.id}` : ""}`}
             aria-current={kind === k.code ? "page" : undefined}
             className={tab(kind === k.code)}
           >
@@ -576,11 +589,12 @@ export async function NetworkSchedule({ s, network, sp }: { s: Session; network:
               {kind === "carrousel" ? "Photos" : "Photo"}
             </CardTitle>
             <PhotoPicker
-              key={kind}
+              key={`${kind}:${asked?.id ?? ""}`}
               multiple={kind === "carrousel"}
               establishmentId={est.id}
               total={lib.photos.length}
               initial={ideaPhoto ? [ideaPhoto.id] : []}
+              asked={!!asked}
               photos={pickable.map((p) => ({
                 id: p.id,
                 title: p.title,
@@ -715,6 +729,16 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
                   <Badge tone="neutral">Publiée le {fmt.format(p.lastUse)}</Badge>
                 ) : (
                   <Badge tone="success">{p.rank <= 3 ? `Prochaine n° ${p.rank}` : "Jamais publiée"}</Badge>
+                )}
+                {manage && (
+                  <Link
+                    href={`${base(network)}/programmer?e=${est.id}&photo=${p.id}`}
+                    aria-label={`Publier ${p.title}`}
+                    className={`${buttonClass("secondary")} w-full pointer-coarse:h-11`}
+                    data-photo-publish
+                  >
+                    Publier
+                  </Link>
                 )}
               </div>
             </li>

@@ -11,6 +11,7 @@ import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { haccpWait, useEnvoiGarde } from "../offline-sync";
 import { useLabelReading } from "./use-label-reading";
 import { AllergenPicker, LotAndDate, MomentPicker, MoreDetails, ProductField, SavedPhotos } from "./trace-champs";
+import { tonReponse } from "@/lib/haccp/ton-reponse";
 
 const idle: FormState = { status: "idle", message: null };
 export function TraceForm({
@@ -100,9 +101,7 @@ export function TraceForm({
         <Label htmlFor="tr-c">Commentaire</Label>
         <Input id="tr-c" name="comment" maxLength={500} className={big} />
       </div>
-      <div aria-live="polite">
-        {s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}
-      </div>
+      <div aria-live="polite">{s.message && <Alert tone={tonReponse(s.status, s.message)} title={s.message} />}</div>
       <button
         type="submit"
         disabled={pending || busy}

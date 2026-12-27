@@ -55,7 +55,7 @@ function Poste({
     <li
       // Tour 3 (HACCP 100/100) : au téléphone, les boutons passent sous le nom au lieu de le serrer
       // sur un tiers de la largeur (page de 3 800 px).
-      className={`flex flex-col py-2.5 first:pt-0 last:pb-0 max-sm:pb-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 ${t.archivedAt ? "ligne-annulee" : ""}`}
+      className={`flex flex-col py-2.5 max-sm:pb-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 ${t.archivedAt ? "ligne-annulee" : "first:pt-0 last:pb-0"}`}
     >
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium">

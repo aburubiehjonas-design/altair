@@ -12,6 +12,7 @@ import { temperatureTapee } from "@/lib/haccp/offline-queue";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { estMessageCoupure, sansCoupure } from "@/lib/web/coupure-reseau";
 import { haccpWait, useEnvoiGarde } from "../offline-sync";
+import { tonReponse } from "@/lib/haccp/ton-reponse";
 
 const idle: FormState = { status: "idle", message: null };
 /** Aides à la saisie uniquement : la conformité officielle est recalculée par le serveur. */
@@ -138,9 +139,7 @@ export function StartForm({
           calculée automatiquement.
         </p>
       )}
-      <div aria-live="polite">
-        {s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}
-      </div>
+      <div aria-live="polite">{s.message && <Alert tone={tonReponse(s.status, s.message)} title={s.message} />}</div>
       <button
         type="submit"
         disabled={pending}

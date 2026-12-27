@@ -4,6 +4,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { ExplicationAuDoigt } from "@/components/ui/explication-au-doigt";
 import { ecouterChiffre } from "@/lib/web/chiffre-ouvert";
 import { suivreDeparts } from "@/lib/web/choix-suivis";
+import { ecouterFocus } from "@/lib/web/focus-entier";
 import { ecouterMolette } from "@/lib/web/molette-nombre";
 import { garderReponse } from "@/lib/web/reponse-rechargee";
 import { ecouterReseauMuet } from "@/lib/web/reseau-muet";
@@ -18,7 +19,7 @@ export function ApresEcran() {
   const departs = useRef<ReturnType<typeof suivreDeparts> | null>(null);
 
   useEffect(() => {
-    const arrets = [garderReponse(), ecouterReseauMuet(), ecouterMolette(), ecouterChiffre()];
+    const arrets = [garderReponse(), ecouterReseauMuet(), ecouterMolette(), ecouterChiffre(), ecouterFocus()];
     const suivi = (departs.current = suivreDeparts());
     // Juste avant l'ouverture d'un lien : les champs arrivés depuis (fenêtre, liste déroulée) sont notés aussi.
     const lien = (e: Event) => {
