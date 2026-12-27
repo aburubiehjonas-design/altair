@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { requirePage } from "@/lib/auth/session";
+import { codePostalSerre } from "@/lib/contact";
 import { PennylaneError } from "@/lib/pennylane/client";
 import { pennylaneCustomers } from "@/lib/services/finance/pennylane-lists";
 import { PennylaneAlreadySentError } from "@/lib/services/finance/pennylane-write-commun";
@@ -88,7 +89,7 @@ export async function newSaleAction(f: FormData): Promise<void> {
         firstName: v("cfirst"),
         lastName: v("clast"),
         email: v("cemail") || null,
-        address: { address: v("caddress"), postalCode: v("cpostal"), city: v("ccity") },
+        address: { address: v("caddress"), postalCode: codePostalSerre(v("cpostal")), city: v("ccity") },
       });
     } else {
       const found = (await pennylaneCustomers(s.ctx, est))?.find((c) => c.id === customerId);

@@ -3,7 +3,7 @@
  * est passé, contrôle de produit jamais terminé, passage ou contrat des prestataires (nuisibles, laboratoire), résultat
  * d'analyse attendu. Une requête par sorte pour tous les restaurants. Lecture seule ; les gestes restent dans les pages du module.
  */
-import { and, asc, eq, gte, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { nextContractVisit, REGISTRE_LABO_JOURS, REGISTRE_NUISIBLES_JOURS } from "@/lib/haccp/contrat-passages";
@@ -89,7 +89,7 @@ export async function providersToFollow(
     PV = schema.pestControlVisits,
     LC = schema.labContracts,
     LV = schema.labVisits;
-  const [pest, pestLast, lab, labVisits] = await Promise.all([
+  const [pest, pestLast, unsigned, lab, labVisits] = await Promise.all([
     dbx
       .select({
         e: PC.establishmentId,
@@ -114,6 +114,23 @@ export async function providersToFollow(
         ),
       )
       .groupBy(PV.establishmentId),
+    // C01-366 : le technicien devait dire l'activité en signant et son lien a expiré. Personne n'était prévenu, même avec
+    // des nuisibles cochés.
+    dbx
+      .select({ id: PV.id, e: PV.establishmentId, on: PV.visitOn })
+      .from(PV)
+      .where(
+        and(
+          eq(PV.organizationId, ctx.organizationId),
+          inArray(PV.establishmentId, ids),
+          isNull(PV.cancelledAt),
+          isNull(PV.signedAt),
+          isNull(PV.activity),
+          lte(PV.signTokenExpiresAt, now),
+          gte(PV.visitOn, addDays(today, -REGISTRE_NUISIBLES_JOURS)),
+        ),
+      )
+      .orderBy(asc(PV.visitOn)),
     dbx
       .select({
         e: LC.establishmentId,
@@ -145,16 +162,17 @@ export async function providersToFollow(
     const visits = labVisits.filter((v) => v.e === id);
     const awaited = visits.filter((v) => v.result === "en_attente").map((v) => ({ id: v.id, on: v.on }));
     const last = pestLast.find((v) => v.e === id)?.last ?? null;
+    const toSign = unsigned.filter((v) => v.e === id).map((v) => ({ id: v.id, on: v.on }));
     return [
-      ...(p
+      ...(p || toSign.length
         ? [
             {
               establishmentId: id,
               kind: "nuisibles" as const,
-              provider: p.name,
-              due: nextContractVisit(last, p.startsOn, p.perYear),
-              endsOn: p.endsOn,
-              awaited: [],
+              provider: p?.name ?? null,
+              due: p ? nextContractVisit(last, p.startsOn, p.perYear) : null,
+              endsOn: p?.endsOn ?? null,
+              awaited: toSign,
             },
           ]
         : []),

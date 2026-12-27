@@ -15,6 +15,7 @@
  * - Annuaire en panne au moment de relire : les coordonnées déjà trouvées restent. Sinon trois affiches au mur repassaient
  *   « À compléter » et quittaient le dossier de contrôle le temps de la panne (C05-152).
  */
+import { codePostalSerre } from "@/lib/contact";
 import { appelExterne } from "@/lib/http/appel-externe";
 
 export const ANNUAIRE_URL =
@@ -49,7 +50,7 @@ const first = (v: unknown): Obj | null => {
 
 /** Département depuis le code postal : 2 chiffres, 3 pour l'outre-mer (971 à 976), 2A ou 2B pour la Corse. */
 export function departmentFromPostalCode(postal: string | null | undefined): string | null {
-  const p = String(postal ?? "").trim();
+  const p = codePostalSerre(String(postal ?? "").trim());
   if (!/^\d{5}$/.test(p)) return null;
   if (p.startsWith("97") || p.startsWith("98")) return p.slice(0, 3);
   if (p.startsWith("20")) return Number(p) < 20200 ? "2A" : "2B";

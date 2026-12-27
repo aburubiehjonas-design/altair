@@ -18,6 +18,7 @@ import { leadHref } from "@/lib/commercial/rules";
 import { reservationNoticeHref } from "@/lib/reservations/links";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { ifSomeoneTold, membersWith, mustReach } from "@/lib/services/core/notification-commun";
+import { authorOrTeam } from "@/lib/services/core/notification-reglages";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 export interface FailedMail {
@@ -264,7 +265,7 @@ async function tellPlanner(tx: Tx, mail: FailedMail, reason: string) {
     .orderBy(desc(W.publishedAt))
     .limit(1);
   const managers = await membersWith(tx, mail.org, "team.manage", e.est);
-  const to = week?.by && managers.includes(week.by) ? [week.by] : managers;
+  const to = await authorOrTeam(tx, mail.org, week?.by, managers);
   if (!to.length) return;
   await dispatchNotification(tx, mail.org, to, {
     category: "planning",
@@ -380,7 +381,7 @@ async function tellBuyer(tx: Tx, mail: FailedMail, reason: string) {
     );
   if (!r) return;
   const buyers = await membersWith(tx, mail.org, "purchases.manage", r.est);
-  const to = r.by && buyers.includes(r.by) ? [r.by] : buyers;
+  const to = await authorOrTeam(tx, mail.org, r.by, buyers);
   if (!to.length) return;
   await dispatchNotification(tx, mail.org, to, {
     category: "achats",
@@ -440,7 +441,7 @@ async function tellOrderer(tx: Tx, mail: FailedMail, reason: string) {
     .orderBy(desc(A.createdAt))
     .limit(1);
   const buyers = await membersWith(tx, mail.org, "purchases.manage", r.est);
-  const to = sent?.by && buyers.includes(sent.by) ? [sent.by] : buyers;
+  const to = await authorOrTeam(tx, mail.org, sent?.by, buyers);
   if (!to.length) return;
   await dispatchNotification(tx, mail.org, to, {
     category: "achats",
@@ -472,7 +473,7 @@ async function tellSender(tx: Tx, org: string, requestId: string, reason: string
     .where(and(eq(S.id, requestId), eq(S.organizationId, org), eq(S.status, "en_attente")));
   if (!r) return;
   const managers = await membersWith(tx, org, "team.manage", r.est, r.userId);
-  const to = managers.includes(r.by) ? [r.by] : managers;
+  const to = await authorOrTeam(tx, org, r.by, managers);
   if (!to.length) return;
   await dispatchNotification(tx, org, to, {
     category: "documents_rh",
@@ -522,7 +523,7 @@ async function tellInviter(tx: Tx, mail: FailedMail, reason: string) {
     U = schema.users,
     E = schema.employees;
   const [invite] = await tx
-    .select({ by: I.createdBy, userId: U.id, name: U.displayName, employee: E.id })
+    .select({ by: I.createdBy, userId: U.id, name: U.displayName, employee: E.id, est: E.establishmentId })
     .from(I)
     .innerJoin(U, eq(U.id, I.userId))
     .leftJoin(E, and(eq(E.userId, U.id), eq(E.organizationId, mail.org), isNull(E.archivedAt)))
@@ -537,7 +538,17 @@ async function tellInviter(tx: Tx, mail: FailedMail, reason: string) {
     .orderBy(desc(I.createdAt))
     .limit(1);
   if (!invite || invite.by === invite.userId) return;
-  await dispatchNotification(tx, mail.org, [invite.by], {
+  // Celui qui a invité, sinon ceux qui peuvent refaire l'invitation : parti depuis, plus personne ne l'apprenait (C16-270).
+  const able = await membersWith(
+    tx,
+    mail.org,
+    invite.employee ? "team.manage" : "members.manage",
+    invite.est,
+    invite.userId,
+  );
+  const to = await authorOrTeam(tx, mail.org, invite.by, able);
+  if (!to.length) return;
+  await dispatchNotification(tx, mail.org, to, {
     category: "systeme",
     kind: "invitation_non_remise",
     title: `Invitation non remise à ${invite.name}`,

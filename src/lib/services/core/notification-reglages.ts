@@ -61,6 +61,28 @@ export async function onLeave(
   return new Set(rows.map((r) => r.userId!));
 }
 
+/**
+ * Suite d'un geste (document non signé à temps, commande jamais reçue) : son auteur l'apprend seul, sinon toute l'équipe `team`. Un
+ * auteur parti n'en fait plus partie ; en congé, il restait seul prévenu jusqu'à son retour (C16-269).
+ */
+export async function authorOrTeam(
+  dbx: DB | Tx,
+  organizationId: string,
+  author: string | readonly string[] | null | undefined,
+  team: readonly string[],
+  now = new Date(),
+): Promise<readonly string[]> {
+  const authors = team.filter((u) => (typeof author === "string" ? u === author : author?.includes(u)));
+  if (!authors.length || team.length === authors.length) return team;
+  const away = await onLeave(
+    dbx,
+    organizationId,
+    authors.map((id) => ({ id })),
+    now,
+  );
+  return away.size === authors.length ? team : authors;
+}
+
 export async function reglagesDeLEnvoi(
   dbx: DB | Tx,
   organizationId: string,

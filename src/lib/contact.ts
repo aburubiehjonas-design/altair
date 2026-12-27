@@ -26,6 +26,13 @@ export const isPhoneComplete = (v: string) => /^\+[1-9]\d{7,14}$/.test(normalize
 export const isPostalCodePlausible = (v: string) => /^(?=.*\d)[\dA-Za-z][\dA-Za-z -]{2,9}$/.test(v.trim());
 
 /**
+ * Code postal français tapé « 75 011 » ou « 75.011 », rendu « 75011 ». Sinon il s'enregistrait avec son espace : à l'écran tout
+ * paraît juste, mais la déclaration d'embauche et les jours fériés ne le reconnaissaient pas. Un code étranger garde ses espaces.
+ */
+export const codePostalSerre = <T extends string | null | undefined>(v: T): T =>
+  (v && /^\s*\d{2}[\s.]\d{3}\s*$/.test(v) ? v.replace(/[\s.]/g, "") : v) as T;
+
+/**
  * Coordonnées tapées par le salarié : la première erreur, ou `null`. Une ancienne valeur laissée telle quelle ne bloque pas
  * l'enregistrement des autres champs.
  */

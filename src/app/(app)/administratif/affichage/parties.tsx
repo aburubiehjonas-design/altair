@@ -1,3 +1,4 @@
+import { pluriel } from "@/lib/format/pluriel";
 import { DansLeVolet } from "@/components/ui/dans-le-volet";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { Info, Printer } from "lucide-react";
@@ -85,7 +86,7 @@ export function Summary({
   onWall,
   outdated,
   toPost,
-  headcount,
+  employed,
   print,
 }: {
   estId: string;
@@ -94,7 +95,7 @@ export function Summary({
   onWall: number;
   outdated: number;
   toPost: number;
-  headcount: number;
+  employed: number;
   print: string;
 }) {
   return (
@@ -106,7 +107,7 @@ export function Summary({
             {ready}/{due} affiches prêtes
           </p>
           <p className="text-xs text-muted">
-            {onWall}/{due} au mur · {headcount} salarié{headcount > 1 ? "s" : ""} sous contrat dans ALTAIR
+            {onWall}/{due} au mur · {pluriel(employed, "salarié")} sous contrat dans ALTAIR
           </p>
         </div>
         <a

@@ -53,6 +53,9 @@ export type SupplierDeletionPreview = {
     /** Bons en brouillon, qui ne pourront plus partir, et commandes encore attendues (C03-308). */
     drafts: number;
     pending: number;
+    /** Demandes d'avoir non soldées et montant HT encore à récupérer : l'adresse e-mail part avec le fournisseur (CMD-341). */
+    credits: number;
+    creditsHt: string;
     history: number;
   };
 };
@@ -176,9 +179,25 @@ async function buildPreview(
     .where(
       and(eq(schema.purchaseOrders.organizationId, ctx.organizationId), inArray(schema.purchaseOrders.supplierId, ids)),
     );
+  const C = schema.creditRequests;
+  const [claims] = await dbx
+    .select({
+      n: sql<number>`count(*)::int`,
+      ht: sql<string>`coalesce(sum(greatest(${C.totalHt} - coalesce(${C.creditedHt}, 0), 0)), 0)::text`,
+    })
+    .from(C)
+    .where(
+      and(
+        eq(C.organizationId, ctx.organizationId),
+        inArray(C.supplierId, ids),
+        inArray(C.status, ["open", "sent", "partial"]),
+      ),
+    );
   return {
     lines,
     totals: {
+      credits: claims!.n,
+      creditsHt: claims!.ht,
       drafts: open!.drafts,
       pending: open!.pending,
       suppliers: lines.length,
@@ -261,7 +280,8 @@ export async function deleteSuppliers(
       );
     await tx
       .update(schema.purchaseItems)
-      .set({ defaultSupplierId: null })
+      // Sa référence part avec lui : sans fournisseur sur la fiche, elle s'écrivait sur le bon du suivant (CMD-339).
+      .set({ defaultSupplierId: null, supplierRef: null })
       .where(
         and(
           eq(schema.purchaseItems.organizationId, ctx.organizationId),

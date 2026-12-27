@@ -704,7 +704,8 @@ async function releaseDefaultSupplier(
     I = schema.purchaseItems;
   const r = await tx
     .update(I)
-    .set({ defaultSupplierId: null, updatedAt: new Date() })
+    // Sa référence part avec lui : sans fournisseur sur la fiche, elle s'écrivait sur le bon du suivant (CMD-339).
+    .set({ defaultSupplierId: null, supplierRef: null, updatedAt: new Date() })
     .where(
       and(
         eq(I.organizationId, ctx.organizationId),

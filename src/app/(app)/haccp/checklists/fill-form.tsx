@@ -1,7 +1,5 @@
 "use client";
-import { LABEL_PHOTO, shrinkInputPhoto } from "@/lib/web/shrink-photo";
 import { useEffect, useRef, useState } from "react";
-import { Camera } from "lucide-react";
 import { submitChecklistAction } from "../actions";
 import { Alert } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
@@ -15,8 +13,6 @@ import {
 } from "@/lib/haccp/checklist-draft";
 import { usePret } from "@/lib/react/use-pret";
 import { readStored, writeStored } from "@/lib/react/use-stored";
-import { heureParis } from "@/lib/format/heure-paris";
-import { pluriel } from "@/lib/format/pluriel";
 import { checklistFromForm } from "@/lib/haccp/offline-actions";
 import { TECHNICAL_FAILURE, haccpWait, isOffline, keepOffline, useEnvoiGarde, useOfflineSent } from "../offline-sync";
 import {
@@ -28,15 +24,9 @@ import {
   MESSAGE_MUET,
 } from "@/lib/web/coupure-reseau";
 import { isRedirect } from "@/lib/web/envoi-reussi";
+import { type A, ChecklistPoint, Reprise } from "./fill-form-parts";
 
 const idle: FormState = { status: "idle", message: null };
-type A = "oui" | "non" | "na";
-const OPTIONS: { v: A; label: string; on: string }[] = [
-  { v: "oui", label: "Oui", on: "border-success bg-success text-white" },
-  { v: "non", label: "Non", on: "border-danger bg-danger text-white" },
-  { v: "na", label: "Non évalué", on: "border-border-strong bg-surface-3 text-fg" },
-];
-
 type Props = {
   templateId: string;
   items: string[];
@@ -146,6 +136,8 @@ function FillForm({
       return;
     }
     setProblem(null);
+    // Un ancien « Pas de réseau » cachait le refus de cet envoi : la liste semblait gardée alors qu'elle ne l'était pas (C12-278).
+    setOfflineMsg(null);
     if (!isOffline()) return keptSubmit(e);
     e.preventDefault();
     // Audit ChatGPT OPS-04 (v0.563) : une photo de preuve obligatoire ne peut pas attendre le réseau (les photos ne sont
@@ -186,35 +178,7 @@ function FillForm({
       onClick={remember}
       className="space-y-3"
     >
-      {kept && (
-        <div
-          ref={reprise}
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-accent-soft px-4 py-3 text-sm text-fg"
-          role="status"
-          data-checklist-reprise
-        >
-          <p className="min-w-0 flex-1 basis-56">
-            {kept.modifiee && "Cette liste vient d'être modifiée : répondez aux points sans réponse. "}
-            Liste commencée à {heureParis(kept.at)} :{" "}
-            {pluriel(
-              kept.answers.filter(Boolean).length,
-              "réponse reprise, pas encore enregistrée",
-              "réponses reprises, pas encore enregistrées",
-            )}
-            . Les photos sont à reprendre.
-          </p>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              clear();
-            }}
-            className="inline-flex min-h-11 items-center rounded-btn border border-border bg-surface px-4 font-semibold shadow-xs"
-          >
-            Recommencer à vide
-          </button>
-        </div>
-      )}
+      {kept && <Reprise ref={reprise} kept={kept} onRestart={clear} />}
       <input type="hidden" name="templateId" value={templateId} />
       <input type="hidden" name="clientRef" value={ref} />
       <input type="hidden" name="count" value={items.length} />
@@ -227,79 +191,18 @@ function FillForm({
       </button>
       <ol className="space-y-3">
         {items.map((label, i) => (
-          <li
-            key={i}
-            className={`rounded-2xl border bg-surface p-4 shadow-xs ${answers[i] === "non" ? "border-danger" : "border-border"}`}
-          >
-            <p className="mb-3 font-medium text-fg">
-              <span className="mr-2 text-muted">{i + 1}.</span>
-              {label}
-            </p>
-            <input type="hidden" name={`r:${i}`} value={answers[i] ?? ""} />
-            <input type="hidden" name="label" value={label} />
-            <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={label}>
-              {OPTIONS.map((o) => (
-                <button
-                  key={o.v}
-                  type="button"
-                  role="radio"
-                  aria-checked={answers[i] === o.v}
-                  onClick={() => setAnswers((a) => a.map((x, j) => (j === i ? o.v : x)))}
-                  className={`h-12 rounded-btn border text-sm font-medium touch-manipulation ${answers[i] === o.v ? o.on : "border-border"}`}
-                >
-                  {o.label}
-                </button>
-              ))}
-            </div>
-            <label
-              className={`relative mt-3 flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-dashed px-3 text-sm touch-manipulation focus-within:ring-2 focus-within:ring-accent ${photos[i] ? "border-success bg-success/8 text-fg" : photoItems.includes(i) ? "border-accent text-fg" : "border-border text-muted"}`}
-            >
-              <Camera className="h-5 w-5 shrink-0" aria-hidden />
-              <span className="flex-1" data-photo-point={i}>
-                {photos[i]
-                  ? "Photo prise : toucher pour la refaire"
-                  : photoItems.includes(i)
-                    ? "Photo de preuve (obligatoire)"
-                    : "Ajouter une photo (facultatif)"}
-              </span>
-              <input
-                type="file"
-                name={`p:${i}`}
-                accept="image/jpeg,image/png,image/webp"
-                capture="environment"
-                aria-label={`Photo : ${label}`}
-                // Tour 3 : « Choisir le fichier, aucun fichier… » du navigateur débordait sur le texte ; tout le cadre se touche.
-                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                onChange={(e) => {
-                  const taken = Boolean(e.currentTarget.files?.length);
-                  setPhotos((x) => x.map((v, k) => (k === i ? taken : v)));
-                  void shrinkInputPhoto(e.currentTarget, LABEL_PHOTO);
-                }}
-              />
-            </label>
-            {answers[i] === "non" && (
-              <>
-                <input
-                  name={`c:${i}`}
-                  defaultValue={kept?.notes[i]}
-                  required
-                  maxLength={300}
-                  aria-label={`Ce qui a été fait : ${label}`}
-                  aria-invalid={problem?.index === i || undefined}
-                  aria-describedby={`aide-${i}`}
-                  placeholder="Ce qui a été fait (obligatoire)"
-                  className="mt-3 h-12 w-full rounded-xl border border-danger px-3 text-sm text-fg"
-                />
-                <p
-                  id={`aide-${i}`}
-                  role={problem?.index === i ? "alert" : undefined}
-                  className={`mt-1.5 text-xs ${problem?.index === i ? "font-medium text-danger" : "text-muted"}`}
-                >
-                  {problem?.index === i ? problem.text : "Un écart sera ouvert et suivi par un responsable."}
-                </p>
-              </>
-            )}
-          </li>
+          <ChecklistPoint
+            key={`${ref}:${i}`} // liste recommencée : les textes tapés repartent aussi à vide
+            index={i}
+            label={label}
+            answer={answers[i] ?? null}
+            onAnswer={(j, v) => setAnswers((a) => a.map((x, k) => (k === j ? v : x)))}
+            photo={!!photos[i]}
+            photoRequired={photoItems.includes(i)}
+            onPhoto={(j, taken) => setPhotos((x) => x.map((v, k) => (k === j ? taken : v)))}
+            note={kept?.notes[i]}
+            problem={problem?.index === i ? problem.text : null}
+          />
         ))}
       </ol>
       <input

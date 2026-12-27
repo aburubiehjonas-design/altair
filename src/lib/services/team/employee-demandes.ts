@@ -292,12 +292,22 @@ export async function myAbsenceRequests(ctx: AccessContext, dbx: DB = defaultDb)
     .where(
       and(eq(schema.absenceRequests.organizationId, ctx.organizationId), eq(schema.absenceRequests.employeeId, me.id)),
     )
-    // En attente d'abord : une demande faite tôt reste visible, et annulable, même après beaucoup d'autres.
-    .orderBy(sql`${schema.absenceRequests.status} = 'en_attente' DESC`, desc(schema.absenceRequests.createdAt))
+    // En attente d'abord : une demande faite tôt reste visible, et annulable, même après beaucoup d'autres. Puis les absences
+    // acceptées à venir, que la limite ne doit pas couper (tour 106).
+    .orderBy(
+      sql`${schema.absenceRequests.status} = 'en_attente' DESC`,
+      sql`(${schema.absenceRequests.status} = 'acceptee' and ${schema.absenceRequests.endDate} >= ${todayParis()}) DESC`,
+      desc(schema.absenceRequests.createdAt),
+    )
     .limit(100);
   // Acceptée, puis retirée du planning par le responsable : la liste affichait encore « Acceptée » (C16-252).
   const removed = await removedLeaveDays(dbx, ctx.organizationId, me.id, rows);
-  return rows.map((r) => ({ ...r, removedDays: removed.get(r.id) ?? [] }));
+  // Jours retirés : en haut avec les demandes en attente. Une demande ancienne était repliée sous « Plus anciens », et l'alerte
+  // menait à une page où rien ne se voyait.
+  const first = (r: (typeof rows)[number]) => (r.status === "en_attente" ? 0 : removed.has(r.id) ? 1 : 2);
+  return rows
+    .map((r) => ({ ...r, removedDays: removed.get(r.id) ?? [] }))
+    .sort((a, b) => first(a) - first(b) || b.createdAt.getTime() - a.createdAt.getTime());
 }
 
 export async function cancelAbsenceRequest(ctx: AccessContext, id: string, dbx: DB = defaultDb) {

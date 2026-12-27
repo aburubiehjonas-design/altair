@@ -38,7 +38,7 @@ export function Tiles({ items }: { items: [string, ReactNode, string][] }) {
 export function MemberName({ name, id }: { name: string; id: string | null }) {
   if (!id) return name;
   return (
-    <Link href={`/plateforme/${id}`} className="inline-flex min-h-6 items-center text-accent underline">
+    <Link href={`/plateforme/${id}`} className="inline-flex min-h-8 items-center text-accent underline">
       {name}
     </Link>
   );

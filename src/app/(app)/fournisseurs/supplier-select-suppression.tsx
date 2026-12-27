@@ -2,6 +2,7 @@
 /** Fournisseurs cochés : ce qui sera effacé et gardé, avant la suppression définitive. */
 import { X } from "lucide-react";
 import { Button, buttonClass } from "@/components/ui/primitives";
+import { formatEUR, Money } from "@/lib/finance/money";
 import type { SupplierDeletionPreview } from "@/lib/services/purchasing/supplier-deletion";
 import { fermerFenetre, surAnnulation } from "@/lib/web/fermer-fenetre";
 import { plural, type ChoixFournisseurs } from "./supplier-select-etat";
@@ -88,7 +89,7 @@ function EffaceEtGarde({ preview }: { preview: SupplierDeletionPreview }) {
           </p>
         </section>
       )}
-      {preview.totals.drafts + preview.totals.pending > 0 && (
+      {preview.totals.drafts + preview.totals.pending + preview.totals.credits > 0 && (
         <section className="rounded-2xl bg-surface-2 px-4 py-3" data-supplier-delete-open>
           <p className="font-semibold">Encore en cours</p>
           <ul className="mt-1 list-disc space-y-1 pl-5 text-muted">
@@ -108,6 +109,13 @@ function EffaceEtGarde({ preview }: { preview: SupplierDeletionPreview }) {
                   "brouillon : il ne pourra plus partir",
                   "brouillons : ils ne pourront plus partir",
                 )}
+              </li>
+            )}
+            {preview.totals.credits > 0 && (
+              <li>
+                {plural(preview.totals.credits, "demande d'avoir", "demandes d'avoir")} (
+                {formatEUR(Money.of(preview.totals.creditsHt))} HT à récupérer) : relancez avant de supprimer,
+                l&apos;adresse e-mail sera effacée
               </li>
             )}
           </ul>

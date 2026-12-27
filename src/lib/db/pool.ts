@@ -6,6 +6,7 @@ import * as schema from "./schema";
 import { differerJournal } from "./journal-differe";
 import { poserGardeFichiers } from "./garde-fichiers";
 import { currentTenant, rlsEnabled, syncConnection } from "./tenant";
+import { suivreEmprunt } from "./travail-demande";
 
 type Db = NodePgDatabase<typeof schema> & { $client: Pool };
 const globalForDb = globalThis as unknown as { altairPool?: Pool; altairDb?: Db };
@@ -47,28 +48,37 @@ class TenantPool extends Pool {
   override connect(cb?: ConnectCallback): Promise<PoolClient> | void {
     // Lu AVANT d'attendre une connexion libre : la file d'attente du pool ne garde pas le contexte asynchrone.
     const orgId = rlsEnabled() ? currentTenant() : null;
+    const suivre = suivreEmprunt();
     if (cb) {
       super.connect((err, client, done) => {
+        suivre(client);
         if (err || !client) return cb(err, client, done);
         syncConnection(client, orgId).then(
-          () => cb(undefined, client, done),
+          () => cb(undefined, client, (e) => client.release(e as Error)),
           (e: Error) => {
-            done(e);
+            client.release(e);
             cb(e, undefined, () => {});
           },
         );
       });
       return;
     }
-    return super.connect().then(async (client) => {
-      try {
-        await syncConnection(client, orgId);
-      } catch (e) {
-        client.release(e as Error);
+    return super.connect().then(
+      async (client) => {
+        suivre(client);
+        try {
+          await syncConnection(client, orgId);
+        } catch (e) {
+          client.release(e as Error);
+          throw e;
+        }
+        return rendreSiOuvertureEchoue(client);
+      },
+      (e: Error) => {
+        suivre();
         throw e;
-      }
-      return rendreSiOuvertureEchoue(client);
-    });
+      },
+    );
   }
 }
 
