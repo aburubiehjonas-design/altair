@@ -441,8 +441,8 @@ export function unitFromText(raw: string | null | undefined): string | null {
     ut: "pièce",
     uv: "pièce",
     bt: "bouteille",
+    // « Bte » est une boîte, pas une bouteille (C03-364) : lu avec les autres contenants (`file-unit.ts`).
     btl: "bouteille",
-    bte: "bouteille",
     bouteille: "bouteille",
     bouteilles: "bouteille",
     colis: "colis",

@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.14740.0 : Achats, tours 83 à 86 de l'audit 360° (C03-360 à C03-364)
 - [x] Audit 360°, chantier 08, tours 109 à 111 (v0.2956.0) : consignes et numéros d'urgence dans la recherche, planning du week-end, « fermer pour travaux » (C08-271 à C08-273).
 - [x] Audit 360°, chantier 06 Sécurité, tours 105 à 107 (v0.2943.0) : panne revenue rouverte depuis le signalement, contrôles et formations écrits de deux façons, noms en chinois (C06-273 à C06-275).
 - [x] Audit 360°, chantier 04 Marketing, tours 90 à 92 (v0.2952) : noms et cartes de clients d'un autre restaurant, demandes de groupe avant effacement, habitués à faire revenir, résultats d'une newsletter (C04-335 à C04-339).

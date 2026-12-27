@@ -701,9 +701,9 @@ export function groupEmailText(
       "",
     ].join("\n");
   });
-  // Un produit commandé par plusieurs établissements ne se compte qu'une fois.
-  const prices = new Map(d.orders.flatMap((o) => o.lines.map((l) => [l.line.itemId, l.line.unitPriceHt])));
-  const without = unpricedInTotal([...prices.values()]);
+  const prices = d.orders.flatMap((o) => o.lines.map((l) => l.line.unitPriceHt));
+  // Un produit commandé par plusieurs établissements ne se compte qu'une fois, même si son prix ne manque que sur un bon (C03-360).
+  const without = unpricedInTotal(d.items.map((i) => (i.unpriced ? "0" : "1")));
   return {
     subject:
       `Commande groupée ${d.group.number ?? ""} — ${orgName} — ${pluriel(d.orders.length, "établissement")} — livraison le ${date}`.replace(
@@ -720,7 +720,7 @@ export function groupEmailText(
       ...d.items.map((i) => `- ${i.name} : ${lineQuantityText(i, i.unit)}`),
       "",
       comment ? `Commentaire : ${comment}` : "",
-      noPriceKnown([...prices.values()])
+      noPriceKnown(prices)
         ? `Montant : ${PRICE_TO_CONFIRM}.`
         : `Montant estimé : ${d.totals.totalHt.toFixed().replace(".", ",")} € HT, livraison comprise${without ? ` (${without})` : ""}.`,
       "",

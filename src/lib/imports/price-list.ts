@@ -32,6 +32,8 @@ export interface PriceListRow {
   place?: string;
   ref: string | null;
   name: string | null;
+  /** Désignation sans son calibre (« Crevettes » pour « Crevettes 16/20 ») : le nom que portait la fiche avant C03-363. */
+  shortName?: string;
   unit: string | null;
   /** Prix HT normalisé (point décimal, 6 décimales max), null si illisible. */
   price: string | null;
