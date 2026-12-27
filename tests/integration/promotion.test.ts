@@ -77,6 +77,9 @@ describe("Faire connaître ALTAIR (administration)", () => {
     await setActionDone(A.userId, "post-1-lundi", true, { ip: null }, db, "2026-12-27");
     expect((await readPromotion()).done).toEqual({ "post-1-lundi": "2026-12-27" });
     await expect(setActionDone(A.userId, "post-9-lundi", true)).rejects.toBeInstanceOf(PlatformActionError);
+    await setActionDone(A.userId, "ads-compte", true);
+    expect((await readPromotion()).done["ads-compte"]).toBeTruthy();
+    await setActionDone(A.userId, "ads-compte", false);
     await setActionDone(A.userId, "post-1-lundi", false);
     expect((await readPromotion()).done).toEqual({});
   });

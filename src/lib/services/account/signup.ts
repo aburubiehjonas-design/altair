@@ -33,6 +33,7 @@ import { apeField, siretField } from "@/lib/structure/identifiers-champs";
 import { lookupCompanyFacts, type CompanyFacts } from "@/lib/structure/company-facts";
 import { DirectoryError, type DirectoryFetcher } from "@/lib/structure/company-directory";
 import { eraseSignupDetails } from "@/lib/services/account/account-erasure";
+import { tellTeam } from "@/lib/services/platform/team-notice";
 import { writeAudit } from "@/lib/services/core/audit";
 import { LEGAL_VERSION } from "@/lib/site/legal";
 import {
@@ -724,7 +725,7 @@ export async function confirmSignupEmail(
     }
     return { ok: false, reason: "password" };
   }
-  return dbx.transaction(async (tx) => {
+  const done = await dbx.transaction(async (tx) => {
     // Le compte d'abord, puis ses liens : même ordre que le nettoyage des inscriptions, sinon les deux se bloquent (C12-074).
     await tx
       .select({ id: schema.users.id })
@@ -759,6 +760,9 @@ export async function confirmSignupEmail(
     await grantOffer(tx, r.inv.organizationId);
     return { ok: true as const, email: r.user.email };
   });
+  if (done.ok && r.inv.organizationId)
+    await tellTeam(r.inv.organizationId, { kind: "client_inscrit", what: "vient de s'inscrire" }, dbx);
+  return done;
 }
 
 /**

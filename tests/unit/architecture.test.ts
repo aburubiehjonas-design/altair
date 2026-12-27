@@ -121,6 +121,8 @@ const NO_ORGANIZATION: Record<string, string> = {
   "product-photos.ts": "cache en mémoire des photos publiques",
   "client-measures.ts":
     "mesures de vitesse de la plateforme, sans organisation ni donnée d'un restaurant (route et métrique seulement)",
+  "platform-incidents.ts":
+    "pannes du site ALTAIR lui-même, communes à tous ; prévient les administrateurs de la plateforme (altairAdmins)",
 };
 
 /** Écrans qui interrogent encore la base directement (à déplacer dans un service au lot 3). Ne rien ajouter ici. */

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Square, SquareCheck } from "lucide-react";
 import Link from "next/link";
+import { phraseExoneration } from "@/lib/team/transport";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { needsAction, transportBoard } from "@/lib/services/team/transport";
@@ -129,8 +130,8 @@ export default async function RhTransportsPage({
       </Card>
       <p className="mt-3 text-xs text-muted" data-transport-rules>
         Prise en charge minimale 50 % (art. L3261-2, R3261-1). Titre annuel payé par part mensuelle (R3261-4). Temps
-        partiel sous le mi-temps : au prorata (R3261-9). Exonération jusqu&apos;à 75 % en 2026. Un justificatif
-        n&apos;est jamais validé automatiquement.
+        partiel sous le mi-temps : au prorata (R3261-9). {phraseExoneration(month)} Un justificatif n&apos;est jamais
+        validé automatiquement.
       </p>
     </RhShell>
   );

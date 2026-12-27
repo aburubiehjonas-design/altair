@@ -902,7 +902,12 @@ export async function sendForSignature(
       "Aucun salarié à qui envoyer : choisissez au moins un salarié qui n'a pas encore signé.",
     );
   const emps = await dbx
-    .select({ id: schema.employees.id, userId: schema.employees.userId, firstName: schema.employees.firstName })
+    .select({
+      id: schema.employees.id,
+      userId: schema.employees.userId,
+      firstName: schema.employees.firstName,
+      lastName: schema.employees.lastName,
+    })
     .from(schema.employees)
     .where(
       and(
@@ -915,6 +920,8 @@ export async function sendForSignature(
     );
   const R = schema.planningSignatureRequests;
   const href = `/mon-planning/signer?periode=${period}&debut=${start}`;
+  /** Ni e-mail ni téléphone : ils ne le verront qu'en ouvrant Mon planning (C16-232). */
+  const silent: string[] = [];
   await dbx.transaction(async (tx) => {
     for (const e of emps) {
       await tx
@@ -934,7 +941,7 @@ export async function sendForSignature(
         });
       // Relance : elle remplace la demande encore non lue, au lieu de compter deux plannings à signer (C16-204).
       await settleNotifications(tx, ctx.organizationId, { kinds: ["planning"], href, userIds: [e.userId!] });
-      await dispatchNotification(tx, ctx.organizationId, [e.userId!], {
+      const r = await dispatchNotification(tx, ctx.organizationId, [e.userId!], {
         category: "planning",
         title: `Votre planning à signer : ${label}`,
         body: "Vérifiez vos horaires et signez en un clic dans Mon planning.",
@@ -944,6 +951,7 @@ export async function sendForSignature(
           text: `Bonjour ${e.firstName},\n\nMerci de vérifier vos horaires (${label}) et de les signer dans votre application Mon planning :\n${cfg.appUrl}${href}\n\n${cfg.senderName}`,
         }),
       });
+      if (!r.email && !r.push && !r.repeated) silent.push(`${e.firstName} ${e.lastName}`.trim());
     }
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -954,7 +962,7 @@ export async function sendForSignature(
       after: { period, start, end, employees: emps.map((e) => e.id) },
     });
   });
-  return { sent: emps.length, label };
+  return { sent: emps.length, label, silent };
 }
 
 /**

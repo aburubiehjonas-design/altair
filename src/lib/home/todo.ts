@@ -352,6 +352,24 @@ const RH_MINUTES: Record<string, number> = {
   bande: 10,
   signatures: 2,
 };
+/**
+ * Minutes de plus par geste au-delà du premier (C08-241) : douze visites médicales étaient annoncées en 10 min, comme une
+ * seule, et trente journées à confirmer en 5 min.
+ */
+const RH_MORE: Record<string, number> = {
+  "visites-retard": 5,
+  visites: 5,
+  fractionnement: 3,
+  "feries-a-verifier": 5,
+  "cp-a-confirmer": 3,
+  "cp-n1": 3,
+  bande: 2,
+  signatures: 1,
+  "planning-alertes": 1,
+  "heures-a-confirmer": 1,
+  "absent-pointe": 2,
+  "pointages-a-valider": 1,
+};
 /** Libellé du bouton : ce qu'il y a à faire, pas le nom de la page (« Fiche », « Congés », « Émargement »). Clé entière d'abord. */
 const RH_ACTION: Record<string, string> = {
   essai: "Décider",
@@ -405,6 +423,7 @@ const RH_SHORT: Record<string, ReturnType<typeof cut>> = {
 /** Une alerte RH devient une tâche : rouge = urgent, orange = cette semaine, bleu = quand vous avez le temps. */
 export function fromWatchItem(item: WatchItem, suffix = ""): TodoTask {
   const kind = item.key.split("-")[0] === "cp" ? "cp-n1" : item.key.split("-")[0]!;
+  const n = item.n ?? 1;
   const said = { ...item, ...RH_SHORT[item.key.split("-")[0]!]?.(item), ...RH_PLAIN[item.key]?.(item) };
   return {
     key: `rh-${item.key}${suffix}`,
@@ -414,7 +433,8 @@ export function fromWatchItem(item: WatchItem, suffix = ""): TodoTask {
     detail: said.detail,
     date: item.date ?? null,
     amount: null,
-    minutes: RH_MINUTES[kind] ?? 5,
+    minutes: (RH_MINUTES[kind] ?? 5) + (n - 1) * (RH_MORE[item.key] ?? 0),
+    ...(n > 1 ? { parts: n } : {}),
     href: item.href,
     action: RH_ACTION[item.key] ?? RH_ACTION[kind] ?? item.action,
   };
