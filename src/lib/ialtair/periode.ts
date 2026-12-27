@@ -211,7 +211,7 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
   if (sansJours !== texte.trim()) return lirePeriode(sansJours, today, futur);
   // « Du premier trimestre au deuxième trimestre », « du premier au troisième trimestre » : toute la durée.
   const de =
-    /(?<= |^)(?:du|de) (\w+)(?: (?:trimestre|semestre))?( 20\d\d)? (?:au|a) (\w+) (trimestre|semestre)( 20\d\d)?(?= |$)/.exec(
+    /(?<= |^)(?:du|de) (premier|deuxieme|second|troisieme|quatrieme|\d(?:er|e|eme|nd)?)(?: (?:trimestre|semestre))?( 20\d\d)? (?:au|a) (\w+) (trimestre|semestre)( 20\d\d)?(?= |$)/.exec(
       texte,
     );
   const [debut, fin] = de

@@ -12,6 +12,26 @@ const MOIS_DIT =
 const JOUR_NOMME = "(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week end)";
 const JOUR_SEUL = "(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)";
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // « Quand est-ce que j'atteindrai 200 000 € ce mois-ci ? » : ce qui manque, et le jour prévu.
+  [
+    /^quand (?:est ce que )?(?:je |j |on |nous )?(?:vais |va |allons )?(?:atteindr\w+|passer\w*|depasser\w*|arriver\w*|fer(?:ai|a|ons))(?: je| t on)? (?:a |les )?(\d[\d ]*\d)(?: ?(?:€|euros?))?(?: de (?:ca|chiffre))?( .+)?$/,
+    (m) => `est ce que je vais atteindre ${m[1]!.replace(/ /g, "")}${m[2] ?? " ce mois ci"}`,
+  ],
+  // « Il faudra combien de personnes en août ? » : l'équipe, et non les clients.
+  [
+    /^(?:il (?:me |nous )?faudra|faudra t il) combien de (?:personnes|monde|gens)(?: en (?:salle|cuisine))?( .+)?$/,
+    (m) => `il faudra combien de serveurs${m[1] ?? ""}`,
+  ],
+  // « La semaine prochaine sera meilleure que celle-ci ? » : cette semaine.
+  [
+    /^(?:est ce que )?((?:la |le )?(semaine|mois) prochaine?) (sera|va etre) (.+) que (?:celle|celui) ci$/,
+    (m) => `${m[1]} ${m[3]} ${m[4]} que ${m[2] === "mois" ? "ce mois ci" : "cette semaine"}`,
+  ],
+  // « Combien vais-je faire au premier trimestre ? » : le verbe à l'endroit.
+  [
+    /^combien (vais|va|allons) (?:je|t on|nous) (.+)$/,
+    (m) => `combien ${m[1] === "vais" ? "je" : m[1] === "va" ? "on" : "nous"} ${m[1]} ${m[2]}`,
+  ],
   // « Le chiffre de mardi et mercredi de la semaine dernière » : les deux jours de cette semaine-là (C15-869).
   [
     new RegExp(
@@ -105,7 +125,7 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
   ],
   // « Combien je gagnerai en 2027 ? » : le résultat à venir, et non les ventes (CA15-140).
   [
-    /^combien (?:est ce que )?(?:je |on |nous )(?:gagnerai|gagnera|gagnerons|vais gagner|va gagner|allons gagner)(?: d argent| de benefice)?( (?:en|l|le|au) .+)$/,
+    /^combien (?:est ce que )?(?:je |on |nous )(?:gagnerai|gagnera|gagnerons|vais gagner|va gagner|allons gagner)(?: d argent| de benefice)?( (?:en|l|le|au|cet) .+)$/,
     (m) => `est ce que je gagnerai de l argent${m[1]}`,
   ],
   // « Ma plus grosse semaine depuis juin » : la meilleure, et non toutes les ventes.

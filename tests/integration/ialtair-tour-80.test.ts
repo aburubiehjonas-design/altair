@@ -1,4 +1,4 @@
-/** IA.LTAIR : questions neuves du tour 80 (CA15-140 à 143, C15-869 à 896). */
+/** IA.LTAIR : questions neuves du tour 80 (CA15-140 à 147, C15-869 à 896). */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { HELP_GUIDES } from "@/lib/help";
@@ -363,4 +363,51 @@ describe("une règle utile, ou une limite dite", () => {
     expect(b.texte).toContain("Je ne sais pas si c'est payé");
     expect(b.certitude).toBe("partielle");
   });
+});
+
+describe("une question au futur ne répond jamais sur une période finie (CA15-144 à 147)", () => {
+  it.each([
+    "Combien je vais faire cet été ?",
+    "Prévision pour le 14 juillet",
+    "Combien on va vendre le 14 juillet ?",
+    "Combien vais-je faire au premier trimestre ?",
+    "Combien de clients on aura en septembre ?",
+    "Ce qu'on va faire en octobre",
+    "Quel chiffre pour Pâques ?",
+    "Combien je ferai de couverts en avril ?",
+  ])("%s", async (q) => {
+    const b = await seul(q);
+    expect(b.sujet).toBe("prevision_ca");
+    expect(b.portee).toContain("2027");
+    expect(b.certitude).not.toBe("sure");
+  });
+  it.each(["Combien il me restera en janvier ?", "Mon bénéfice prévu en juin", "Combien je gagnerai cet été ?"])(
+    "%s",
+    async (q) => {
+      const b = await seul(q);
+      expect(b.portee).toContain("2027");
+      expect(b.certitude).not.toBe("sure");
+    },
+  );
+  it("le passé dit reste le passé", async () => {
+    expect((await seul("Combien on a fait pour la Saint-Valentin ?")).portee).toContain("14 février 2026");
+    expect((await seul("Je vais regarder les ventes de juillet")).portee).toContain("juillet 2026");
+  });
+  it("le deuxième semestre 2027 commence en juillet", async () =>
+    expect((await seul("Combien de chiffre au deuxième semestre 2027 ?")).portee).toContain("1er juillet"));
+  it("janvier face à décembre entier, mars face au février qui vient", async () => {
+    expect(plat((await seul("Janvier sera mieux que décembre ?")).texte)).toContain(
+      "par rapport à décembre 2026 en entier",
+    );
+    expect(plat((await seul("Mars sera meilleur que février ?")).texte)).toContain("par rapport à février 2027, prévu");
+  });
+  it("l'année prochaine se compare aux mêmes jours, un an avant", async () =>
+    expect(plat((await seul("L'année prochaine sera meilleure ?")).texte)).toContain("par rapport à un an avant"));
+  it("le jour où un montant sera atteint", async () => {
+    const b = await seul("Quand est-ce que j'atteindrai 11 000 € ce mois-ci ?");
+    expect(b.texte).toMatch(/^Sans doute le .+ si les ventes suivent la prévision/);
+    expect(b.certitude).toBe("partielle");
+  });
+  it("les produits ne se prévoient pas, et c'est dit", async () =>
+    expect((await seul("Quel plat se vendra le mieux en janvier ?")).texte).toMatch(/^Je ne prévois pas ce détail/));
 });

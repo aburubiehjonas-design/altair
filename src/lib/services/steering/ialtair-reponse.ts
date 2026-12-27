@@ -4,7 +4,7 @@ import { hasPermission, PermissionDeniedError } from "@/lib/auth/permissions";
 import { SITES_MAX, TROP_BEAU } from "@/lib/services/steering/ialtair-commun";
 import { DomainError } from "@/lib/errors";
 import { INTENTION, type IntentionId } from "@/lib/ialtair/intentions";
-import { lirePeriode, nbJours, type PeriodeLue } from "@/lib/ialtair/periode";
+import { lirePeriode, nbJours, periodeTexte, type PeriodeLue } from "@/lib/ialtair/periode";
 import { demandeHeuresSup, demandeHeures, produitsVendus } from "@/lib/ialtair/precision";
 import { DEJA_FAIT } from "@/lib/ialtair/deja-fait";
 import { relire } from "@/lib/ialtair/relance";
@@ -22,6 +22,7 @@ import {
   SUR_DEUX_PERIODES,
   SE_COMPARENT,
 } from "@/lib/services/steering/ialtair-periodes";
+import { DEJA_VENDU, DEMANDE_POLIE, parleAuFutur } from "@/lib/ialtair/avenir";
 import { bloc, sujetPermis } from "@/lib/services/steering/ialtair-exemples";
 import { type Echange } from "@/lib/services/steering/ialtair-echange";
 import { type Aides } from "@/lib/services/steering/ialtair-gestes";
@@ -29,9 +30,28 @@ import { type Portee } from "@/lib/services/steering/ialtair-portee";
 
 type LirePeriode = (texte: string | null, sujet: IntentionId) => PeriodeLue | null;
 
+/** « Quel chiffre pour Pâques ? » : la fête qui vient, tant que la vente n'est pas dite faite. */
+const FETE_A_VENIR =
+  /^(?!.*(?<= )(?:20\d\d|dernier|derniere)(?= |$)).*(?<= |^)pour (?:le |la |les |l )?(?:paques|pentecote|ascension|noel|nouvel an|jour de l an|reveillon|saint valentin|fete des (?:meres?|peres?)|14 juillet|8 mai|15 aout|toussaint)$/;
+const pourUneFete = (texte: string) => FETE_A_VENIR.test(texte) && !DEJA_VENDU.test(texte);
 /** « Quel bénéfice pour janvier ? », sans année ni « dernier ». */
 const POUR_UN_MOIS =
   /(?<= |^)pour (?:le mois de |mois de )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)$/;
+/** Ces détails ne se prévoient pas : la réponse montre le passé, et le dit. */
+const DETAIL_DES_VENTES = new Set<IntentionId>(["meilleures_ventes", "ventes_detail"]);
+
+/** Les mots écrits comptent autant que la question relue : une récriture perd parfois le futur. */
+const auFutur = (e: Echange) => parleAuFutur(e.l.texte) || parleAuFutur(e.ditBrut);
+
+/** « Combien de clients on aura en septembre ? » : des ventes à venir se prévoient, elles ne se lisent pas. */
+export function versLAvenir(e: Echange, p: Portee, lire: LirePeriode): Portee {
+  const vise = auFutur(e) || pourUneFete(e.l.texte);
+  if (!vise || !p.sujets.some((x) => x === "ca" || x === "couverts")) return p;
+  if ((lire(p.textePeriode, "ca")?.entiere.from ?? "") <= e.today) return p;
+  const sujets = p.sujets.map((x) => (x === "ca" || x === "couverts" ? ("prevision_ca" as const) : x));
+  return { ...p, sujets: [...new Set(sujets)] };
+}
+
 /** Lit une période comme le sujet la comprend : vers l'avenir pour un planning, vers le passé pour des ventes. */
 export function lecteurDePeriode(e: Echange, p: Portee): LirePeriode {
   const { today, l } = e;
@@ -47,15 +67,24 @@ export function lecteurDePeriode(e: Echange, p: Portee): LirePeriode {
         return vient;
     }
     // « Quel bénéfice pour janvier ? », demandé en décembre : le mois qui vient, et non celui d'il y a un an (CA15-141).
-    if ((sujet === "resultat" || sujet === "ca") && POUR_UN_MOIS.test(l.texte)) {
+    if ((sujet === "resultat" || sujet === "ca") && POUR_UN_MOIS.test(l.texte) && !DEJA_VENDU.test(l.texte)) {
       const vient = lirePeriode(texte, today, true);
       if (vient?.nature === "mois" && vient.entiere.from > today && vient.entiere.from <= addDaysIso(today, 62))
         return vient;
     }
+    // « Quel chiffre pour Pâques ? » : la fête qui vient.
+    if ((sujet === "ca" || sujet === "prevision_ca") && pourUneFete(l.texte)) return lirePeriode(texte, today, true);
+    // « Combien je vais faire cet été ? » : l'été qui vient, jamais une période finie (CA15-144).
+    if (auFutur(e) && !DEJA_FAIT.test(l.texte) && !DETAIL_DES_VENTES.has(sujet)) {
+      const vient = lirePeriode(texte.replace(/(?<= |^)cet (?=ete|hiver|automne)/, "l "), today, true);
+      if (vient && vient.entiere.to >= today) return vient;
+    }
     // « Qui a travaillé dimanche ? » : le dimanche passé, même pour le planning.
     const futur =
       !DEJA_FAIT.test(l.texte) &&
-      (INTENTION[sujet].sens === "futur" || AVENIR.test(l.texte) || (reprend && suiteAVenir));
+      (INTENTION[sujet].sens === "futur" ||
+        (AVENIR.test(l.texte) && !DEMANDE_POLIE.test(l.texte)) ||
+        (reprend && suiteAVenir));
     const lue = lirePeriode(texte, today, futur);
     // « Solde au 15 novembre » demandé en décembre : le mois passé, et non dans onze mois.
     const passee =
@@ -202,6 +231,21 @@ async function calculerSujet(
         ],
       };
   }
+  // « Quel plat se vendra le mieux en janvier ? » : le dernier mois de janvier, donné comme tel.
+  if (
+    DETAIL_DES_VENTES.has(id) &&
+    lus[0] &&
+    lus[0].certitude !== "absente" &&
+    !lus[0].texte.startsWith("Je ne prévois") &&
+    demande.periode &&
+    demande.periode.period.to < e.today &&
+    auFutur(e)
+  )
+    lus[0] = {
+      ...lus[0],
+      texte: `Je ne prévois pas ce détail : voici ce qui s'est passé la dernière fois (${periodeTexte(demande.periode.period)}). ${lus[0].texte}`,
+      certitude: "partielle",
+    };
   return rel ? lus.map((b) => relire(b, rel.genre)) : lus;
 }
 
