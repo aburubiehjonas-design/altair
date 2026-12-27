@@ -58,6 +58,26 @@ describe("C07-001 : chaque réglage courant se trouve par son mot", () => {
     ["plats témoins", "/haccp/heures"],
   ])("%s", (q, href) => expect(first(q)).toContain(href));
 
+  // C07-171 : la phrase entière, comme on la dit ; le bon réglage doit être le premier.
+  it.each([
+    ["modifier mon mail", "/profil"],
+    ["quelqu'un utilise mon compte", "/profil/appareils"],
+    ["notifications sur mon téléphone", "/notifications/preferences"],
+    ["créer un établissement", "/administration"],
+    ["nouveau restaurant", "/administration"],
+    ["supprimer un restaurant", "/administration/etablissements/courant"],
+    ["transférer la direction", "/administration/membres"],
+    ["changer de propriétaire", "/administration/membres"],
+    ["renvoyer une invitation", "/administration/membres"],
+    ["relier instagram", "/administration/connexions"],
+    ["identifiants dpae", "/administration/etablissements/courant?onglet=employeur"],
+    ["connecter pennylane", "/administration/connexions"],
+    ["brancher la caisse", "/administration/connexions"],
+    ["historique des modifications", "/administration/journal"],
+    ["horaires prédéfinis", "/planning/modeles"],
+    ["résilier mon abonnement", "/administration/fermer"],
+  ])("« %s » ouvre le bon réglage en premier", (q, href) => expect(first(q)[0]).toBe(href));
+
   it("une faute de frappe est pardonnée, un mot sans rapport ne donne rien", () => {
     expect(first("tampn")).toContain("/administration/etablissements/courant?onglet=signature");
     expect(searchSettings(owner, "saumon")).toBeNull();
