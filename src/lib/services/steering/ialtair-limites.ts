@@ -419,7 +419,7 @@ export const LIMITES: readonly {
     mots: /(?<= |^)combien (?:de |d )(?:portions?|assiettes?) (?:\w+ ){0,5}(?:avec|dans|pour|a partir) (?:\w+ ){0,2}\d/,
     titre: "Nombre de portions",
     texte:
-      "Je ne fais pas ce calcul ici : il dépend de la quantité par assiette et des pertes, écrites dans la fiche technique du plat.",
+      "Je ne fais pas ce calcul ici : il dépend de la quantité par assiette et des pertes, écrites dans la fiche technique du plat. Donnez-moi le poids par assiette, par exemple « Combien de portions dans 10 kg à 80 grammes ? » : je calcule.",
     lien: { href: "/menus", label: "Ouvrir les fiches techniques" },
   },
   {
@@ -626,7 +626,7 @@ export const LIMITES: readonly {
     lien: { href: "/finance/simulations", label: "Ouvrir Simulations" },
   },
   {
-    mots: /(?<= |^)si (?:\w+ ){0,2}(?:augmente|baisse|monte|diminue)\w* (?:\w+ ){1,5}(?:de )?\d+(?:,\d+)? ?(?:€|euros?|centimes?|cts?)(?= |$)(?<!moyen(?: \w+){0,4} \d+(?:,\d+)? ?(?:€|euros?))/,
+    mots: /^(?!.*(?:ticket|panier)(?: moyen)?$).*(?<= |^)si (?:\w+ ){0,2}(?:augmente|baisse|monte|diminue)\w* (?:\w+ ){1,5}(?:de )?\d+(?:,\d+)? ?(?:€|euros?|centimes?|cts?)(?= |$)(?<!moyen(?: \w+){0,4} \d+(?:,\d+)? ?(?:€|euros?))/,
     titre: "Changer un prix",
     texte:
       "Je sais simuler toute la carte en pourcentage, ou un seul produit en euros : demandez par exemple « Si j'augmente mes prix de 5 % ? » ou « Si je monte le café de 0,50 € ? ». La marge de chaque plat est dans Fiches techniques.",
@@ -791,7 +791,7 @@ export const LIMITES: readonly {
     lien: { href: "/banque/operations", label: "Voir les opérations" },
   },
   {
-    mots: /^(?:combien (?:me )?coute|combien je (?:paie|paye|rembourse)|quel est|c est quoi) (?:mon |mes |le |pour mon )(?:credits?|prets?)(?= |$)(?!.*\d)|(?<= |^)(?:mensualites?|echeances?) (?:de |du |d )(?:mon |mes )?(?:credits?|prets?)(?= |$)(?!.*\d)|(?<= |^)(?:emprunts?|(?:dois|doit|devons|remboursements?|rembourse\w*) (?:\w+ ){0,3}(?:banque|credits?|prets?)|capital (?:\w+ )?restant)(?= |$)/,
+    mots: /^(?:combien (?:me )?coute|combien je (?:paie|paye|rembourse)|quel est|c est quoi) (?:mon |mes |le |pour mon )(?:credits?|prets?)(?= |$)(?! (?:de |d )?(?:la )?tva)(?!.*\d)|(?<= |^)(?:mensualites?|echeances?) (?:de |du |d )(?:mon |mes )?(?:credits?|prets?)(?= |$)(?!.*\d)|(?<= |^)(?:emprunts?|(?:dois|doit|devons|remboursements?|rembourse\w*) (?:\w+ ){0,3}(?:banque|credits?|prets?)|capital (?:\w+ )?restant)(?= |$)/,
     titre: "Emprunts",
     texte:
       "Je ne lis pas vos emprunts ici. Quand Pennylane est relié, ce qu'il reste à rembourser est dans Chiffres du comptable. L'échéancier exact se demande à votre banque. Je peux calculer une mensualité : demandez « Crédit de 30 000 € sur 5 ans à 4 % ».",
@@ -838,7 +838,14 @@ export const LIMITES: readonly {
     lien: { href: "/planning", label: "Ouvrir le planning" },
   },
   {
-    mots: /(?<= |^)(?:exporte\w*|telecharge\w*|extraire|extraction)(?= |$)/,
+    mots: /(?<= |^)(?:combien de )?(?:jours|semaines) de stocks?(?= |$)(?! d[eu] )|(?<= |^)rotation (?:des |de mes |du |de mon |de )?stocks?(?= |$)/,
+    titre: "Rotation du stock",
+    texte:
+      "Je ne calcule pas combien de jours durent vos stocks. Vos inventaires donnent la valeur du stock et ce qui a été consommé entre deux comptages.",
+    lien: { href: "/stocks", label: "Voir les stocks" },
+  },
+  {
+    mots: /(?<= |^)(?:exports?|exporte\w*|telecharge\w*|extraire|extraction)(?= |$)/,
     titre: "Exporter des données",
     texte:
       "Je réponds ici, mais je ne crée pas de fichier. Les fichiers pour votre comptable se téléchargent dans Finance.",
@@ -879,7 +886,13 @@ export const LIMITES: readonly {
       "ALTAIR ne connaît pas le nombre de vos tables ni de vos places : je ne peux pas calculer de taux d'occupation ni ce que rapporte une table. Je sais donner les couverts et le ticket moyen.",
   },
   {
-    mots: /(?<= |^)coute(?:nt)? (?:un |une |les |mes )?extras?(?= |$)|(?<= |^)(?:cout|prix) d un extra(?= |$)|(?<= |^)combien (?:je |on )?(?:dois |doit |faut il )?(?:payer|paye|paie|verser) (?:un |une |a un |l )extra(?= |$)|(?<= |^)extra (?:.+ )?(?:ca |cela )?(?:coute|revient)(?: a)? combien(?= |$)/,
+    mots: /^(?:qui|quels? salaries?|lesquels?) .*(?:pas eu|sans|jamais|pas pris|travaille tous) (?:de |un |leur |les |leurs |aucun )?(?:week ends?|samedis?|dimanches?)(?= |$)/,
+    titre: "Week-ends de repos par personne",
+    texte:
+      "Je ne compte pas les week-ends de repos de chacun. Demandez-le pour une personne, par exemple « Combien de jours de repos a Lou ce mois-ci ? » avec un prénom de votre équipe, ou regardez le planning du mois.",
+  },
+  {
+    mots: /(?<= |^)coute(?:nt)? (?:un |une |les |mes )?extras?(?= |$)|(?<= |^)(?:cout|prix) (?:d un |des |de mes |de l )extras?(?= |$)|(?<= |^)extras? (?:me |nous )?(?:coute(?:nt)?|reviennent)(?: a)? combien(?= |$)|(?<= |^)combien (?:je |on )?(?:dois |doit |faut il )?(?:payer|paye|paie|verser) (?:un |une |a un |l )extra(?= |$)|(?<= |^)extra (?:.+ )?(?:ca |cela )?(?:coute|revient)(?: a)? combien(?= |$)/,
     titre: "Coût d'un extra",
     texte:
       "Je n'ai pas le coût d'un extra à part : il dépend du taux écrit dans son contrat. Demandez « Combien coûte une heure de travail ? » pour la moyenne de l'équipe.",
@@ -938,7 +951,7 @@ export const LIMITES: readonly {
     lien: { href: "/reseaux-sociaux/statistiques", label: "Voir les statistiques" },
   },
   {
-    mots: /(?<= |^)(?:paye|payes|regle|regles) par (?:mes |les |nos |des )?clients(?= |$)|factures? (?:de |des |a |aux )?(?:mes |nos )?clients?(?= |$)|(?<= |^)clients? (?:\w+ ){0,3}(?:doivent|doit)(?= |$)|(?<= |^)(?:doivent|doit) (?:mes |les |nos )clients?(?= |$)|(?<= |^)argent (?:\w+ ){0,2}(?:dehors|chez) (?:\w+ ){0,2}clients?(?= |$)/,
+    mots: /(?<= |^)(?:paye|payes|regle|regles) par (?:mes |les |nos |des )?clients(?= |$)|factures? (?:de |des |a |aux )?(?:mes |nos )?clients?(?= |$)|(?<= |^)clients? (?:\w+ ){0,3}(?:doivent|doit)(?= |$)|(?<= |^)(?:doivent|doit) (?:mes |les |nos )clients?(?= |$)|(?<= |^)argent (?:\w+ ){0,2}(?:dehors|chez) (?:\w+ ){0,2}clients?(?= |$)|^qui (?:me |nous )doit (?:encore )?(?:de l argent|des sous)$/,
     titre: "Factures de vos clients",
     texte:
       "Je ne donne pas ce montant ici. La page Factures client montre ce que vos clients vous doivent encore, lu dans Pennylane.",

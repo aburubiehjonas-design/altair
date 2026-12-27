@@ -129,7 +129,9 @@ function openDocx(bytes: Uint8Array): Record<string, Uint8Array> {
     });
   } catch (e) {
     if (e instanceof TrameError) throw e;
-    throw new TrameError("Fichier Word illisible.");
+    throw new TrameError(
+      "Fichier Word illisible : ouvrez-le dans Word, enregistrez-le en .docx, puis déposez-le à nouveau.",
+    );
   }
   if (!files["word/document.xml"]) throw new TrameError("Ce fichier n'est pas un document Word (.docx).");
   let parts = 0;

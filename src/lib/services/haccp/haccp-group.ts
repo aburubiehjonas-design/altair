@@ -7,6 +7,7 @@
  * groupées quel que soit le nombre d'établissements : l'ancien calcul établissement par établissement prenait 1,3 à 1,5 s
  * à 50 sites.
  */
+import { compareNoms } from "@/lib/format/ordre";
 import { and, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -55,7 +56,7 @@ export function rankGroupSites(sites: readonly GroupSite[]): GroupSite[] {
       t(a.oldestOpen) - t(b.oldestOpen) ||
       b.lateReadings - a.lateReadings ||
       b.nonConform7d - a.nonConform7d ||
-      a.name.localeCompare(b.name, "fr"),
+      compareNoms(a.name, b.name),
   );
 }
 

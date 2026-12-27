@@ -25,16 +25,29 @@ const PREMIERS = [
     `(?<= |^)(?:les|mes|nos|vos|des|sont) ([2-9]|10|${DIT}) (?:premiere?s |derniere?s )?(?:meilleure?s?|pires?|plus|moins|principa(?:ux|les)|premiere?s)(?= |$)`,
   ),
   new RegExp(
-    `(?<= |^)(?:les|mes|nos|des|sont) ([2-9]|10|${DIT}) (?!(?:derniere?s?|prochaine?s?|jours?|semaines?|mois|annees?|heures?) )[a-z]+ (?:qui |que |les |le |la |mieux |plus )`,
+    `(?<= |^)(?:les|mes|nos|des|sont) ([2-9]|10|${DIT}) (?!(?:derniere?s?|prochaine?s?|jours?|semaines?|mois|annees?|heures?|restaurants?|restos?|etablissements?|sites?) )[a-z]+ (?:qui |que |les |le |la |mieux |plus )`,
   ),
   new RegExp(`(?<= |^)top (?:des )?([2-9]|10|${DIT})(?= |$)`),
 ];
+/** Un montant affiché, relu comme un nombre exact. */
+const enNombre = (x: string) =>
+  toDecimal(
+    x
+      .replace(/[^\d,−-]/g, "")
+      .replace("−", "-")
+      .replace(",", "."),
+  );
 const montant = (x: string) => /€/.test(x) && !/€ ?\/|%/.test(x);
 
 /** « Quel est mon pire mois ? », « et le pire ? » : le plus faible se dit en premier (C15-909). */
 function direLePire(question: string, bloc: Bloc): Bloc {
   if (bloc.titre !== "Ventes par mois") return bloc;
-  if (!/(?<= |^)(?:pire|plus (?:mauvais|faible|calme|bas|petit)|moins (?:bon|fort))(?= |$)/.test(question)) return bloc;
+  if (
+    !/(?<= |^)(?:pire|plus (?:mauvais|faible|calme|bas|petit)|moins (?:bon|fort)|(?:le |vend\w* )moins)(?= |$)/.test(
+      question,
+    )
+  )
+    return bloc;
   return {
     ...bloc,
     texte: bloc.texte.replace(
@@ -58,18 +71,13 @@ export function direPremiers(question: string, tous: Bloc[]): Bloc[] {
       premier.titre,
     );
   // « Les plus vendus en quantité » : le nombre vendu, puisque l'ordre en dépend.
-  const enNombre = t.colonnes[1] === "Quantité" && premier.aSavoir?.includes("Classement par quantité vendue.");
-  const colonne = enNombre ? 1 : (t.lignes[0]?.findIndex(montant) ?? -1);
+  const parQuantite = t.colonnes[1] === "Quantité" && premier.aSavoir?.includes("Classement par quantité vendue.");
+  const colonne = parQuantite ? 1 : (t.lignes[0]?.findIndex(montant) ?? -1);
   const chrono = /^Ventes par (?:mois|semaine)$/.test(premier.titre);
   const banque = t.colonnes[0] === "Date" && /plus (?:gros|grand)/.test(question);
   if (!(classe || chrono || banque) || colonne < 1) return blocs;
   // Les mois et les semaines sont dans l'ordre des dates : rangés ici par montant, sans ceux qui ne sont pas finis.
-  const valeurDe = (x: readonly string[]) =>
-    toDecimal(
-      x[colonne]!.replace(/[^\d,−-]/g, "")
-        .replace("−", "-")
-        .replace(",", "."),
-    );
+  const valeurDe = (x: readonly string[]) => enNombre(x[colonne]!);
   const pire = /(?<= |^)(?:pires?|plus (?:mauvais\w*|faibles?|calmes?)|moins)(?= |$)/.test(question);
   const lignes = (
     chrono
@@ -107,6 +115,20 @@ export function direRang(question: string, blocs: Bloc[]): Bloc[] {
   const [premier, ...reste] = blocs;
   const t = premier?.tableau;
   if (!rang || !premier || !t || premier.certitude === "absente") return blocs;
+  // Les mois sont dans l'ordre des dates : le deuxième se cherche dans leurs montants (C15-998).
+  const mois = /^Ventes par (?:mois|semaine)$/.test(premier.titre);
+  if (mois) {
+    const pire = /(?<= |^)(?:pires?|plus (?:mauvais\w*|faibles?|calmes?)|moins)(?= |$)/.test(question);
+    const x = t.lignes
+      .filter((l) => montant(l[1] ?? "") && !/en cours|incompl/.test(l[0]!))
+      .sort((a, b) => enNombre(pire ? a[1]! : b[1]!).cmp(enNombre(pire ? b[1]! : a[1]!)))[rang - 1];
+    return x
+      ? [
+          { ...premier, texte: `N° ${rang}${pire ? " des plus faibles" : ""} : ${x[0]}, ${x[1]}. ${premier.texte}` },
+          ...reste,
+        ]
+      : blocs;
+  }
   if (!CLASSEMENT.has(t.colonnes[0]!) && premier.titre !== "Meilleures journées") return blocs;
   const ligne = t.lignes[rang - 1];
   const dit = ligne

@@ -10,7 +10,8 @@ import type { Bloc } from "@/lib/ialtair/reponse";
 import { majuscule } from "@/lib/ialtair/texte";
 import { CONTRACT_KINDS, contractKindLabel } from "@/lib/team/hr";
 import { leaveBalancesFor } from "@/lib/services/team/leave";
-import { renewedTrialEnds } from "@/lib/services/team/trial-renewals";
+import { extensionText } from "@/lib/team/trial-extension";
+import { renewedTrialEnds, trialExtension } from "@/lib/services/team/trial-renewals";
 import { absencesOfPeriod, rhWatch } from "@/lib/services/team/rh-overview";
 import { lirePeriode, type PeriodeLue } from "@/lib/ialtair/periode";
 import { addDaysIso } from "@/lib/reports/period";
@@ -488,16 +489,20 @@ export async function essaiDe(d: Demande): Promise<Bloc | null> {
     const o = origine(c?.id);
     return (o && (renouveles.get(o.id) ?? o.trialEndDate)) ?? c?.trialEndDate ?? null;
   };
-  const dire = ({ employee: e, contract: c }: (typeof xs)[number]) => {
+  const dire = async ({ employee: e, contract: c }: (typeof xs)[number]) => {
     if (!c) return `Aucun contrat n'est enregistré pour ${nomDe(e)}.`;
     const fin = finDe(c);
     if (!fin) return `Aucune période d'essai n'est notée dans le contrat de ${nomDe(e)}.`;
     const renouvelee = renouveles.has(origine(c.id)?.id ?? "") ? " renouvelée" : "";
+    // Ses absences repoussent la fin d'essai d'autant (C02-239).
+    const { longer } = await trialExtension(d.ctx.organizationId, origine(c.id) ?? c, fin, d.today);
+    if (longer)
+      return `La période d'essai${renouvelee} de ${nomDe(e)}, prévue jusqu'au ${frDate(fin)}, est ${extensionText(longer)}.`;
     return `La période d'essai${renouvelee} de ${nomDe(e)} ${fin < d.today ? "s'est terminée" : "se termine"} le ${frDate(fin)}.`;
   };
   return blocChiffres("equipe_jour", d, null, {
     titre: "Période d'essai",
-    texte: xs.map(dire).join(" "),
+    texte: (await Promise.all(xs.map(dire))).join(" "),
     chiffres: [],
     certitude: xs.every((x) => finDe(x.contract)) ? "sure" : "absente",
     sources: ["Équipe › contrats"],

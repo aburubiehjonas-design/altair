@@ -227,7 +227,7 @@ export function LockedField({ label, value, required }: { label: string; value: 
           <path d="M8 11V7a4 4 0 0 1 8 0v4" />
         </svg>
       </p>
-      <div className="flex h-10 items-center rounded-btn border border-border bg-surface-2 px-3 text-sm text-muted">
+      <div className="flex min-h-10 items-center rounded-btn border border-border bg-surface-2 px-3 py-1.5 text-sm text-muted">
         {value || "Non renseigné"}
       </div>
     </div>

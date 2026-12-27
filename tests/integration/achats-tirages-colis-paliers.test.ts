@@ -4,10 +4,17 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
-import { getOrder } from "@/lib/services/purchasing/orders-lecture";
+import { getOrder, listOrders } from "@/lib/services/purchasing/orders-lecture";
 import { backorderLinks, receiveOrder } from "@/lib/services/purchasing/orders-reception";
-import { createOrderGroup, getOrderGroup, sendOrderGroup } from "@/lib/services/purchasing/order-groups";
+import {
+  createOrderGroup,
+  getOrderGroup,
+  listOrderGroups,
+  sendOrderGroup,
+} from "@/lib/services/purchasing/order-groups";
 import { weekSpendUnchecked } from "@/lib/services/purchasing/purchase-budgets";
+import { receptionsByDate } from "@/lib/services/purchasing/order-catalog";
+import { unpricedLines } from "@/lib/purchasing/unpriced-note";
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -177,4 +184,55 @@ describe("colis et frais par paliers, recalculés à part", () => {
       expect(await getOrderGroup(A.ctx, g.id)).toBeTruthy();
     }
   }, 120_000);
+
+  it("prix inconnu : compté dans Commandes, Réceptions, Contrôle et les commandes groupées, avant puis après la réception (C03-322)", async () => {
+    const o = await createOrder(A.ctx, { establishmentId: ests[0]!, supplierId: sup, expectedDate: DAY });
+    await saveOrderDraft(A.ctx, o.id, {
+      expectedDate: DAY,
+      lines: [
+        { itemId: ids[0]!, amount: "1", unitPriceHt: "2" },
+        { itemId: ids[1]!, amount: "1", unitPriceHt: "0" },
+        { itemId: ids[3]!, amount: "4", unitPriceHt: "0" },
+      ],
+    });
+    await sendOrder(A.ctx, o.id);
+    const seen = async () => {
+      const list = (await listOrders(A.ctx, [ests[0]!])).find((x) => x.order.id === o.id)!;
+      const board = (await receptionsByDate(A.ctx, [ests[0]!])).days
+        .flatMap((d) => d.orders)
+        .find((x) => x.id === o.id)!;
+      const all = (await getOrder(A.ctx, o.id))!.lines.map((l) => l.line);
+      const memory = unpricedLines(all, list.order.status === "received");
+      return [list.unpriced, board.unpriced, memory];
+    };
+    expect(await seen()).toEqual([2, 2, 2]);
+    const got = (await getOrder(A.ctx, o.id))!;
+    // Le premier arrive avec son prix, le second sans : il n'en reste qu'un à confirmer.
+    await receiveOrder(A.ctx, o.id, {
+      receivedDate: TODAY,
+      backorder: false,
+      lines: got.lines.map((l) => ({
+        lineId: l.line.id,
+        receivedQuantity: l.line.quantity,
+        receivedUnitPriceHt: l.line.itemId === ids[3] ? "0" : "2",
+      })),
+    });
+    expect(await seen()).toEqual([1, 1, 1]);
+
+    const g = await createOrderGroup(A.ctx, {
+      supplierId: sup,
+      establishmentIds: ests,
+      expectedDate: DAY,
+      prefill: false,
+    });
+    const rows = await db.select().from(schema.purchaseOrders).where(eq(schema.purchaseOrders.groupId, g.id));
+    for (const r of rows)
+      await saveOrderDraft(A.ctx, r.id, {
+        expectedDate: DAY,
+        lines: [{ itemId: ids[0]!, amount: "1", unitPriceHt: "0" }],
+      });
+    expect((await listOrderGroups(A.ctx, ests)).find((x) => x.g.id === g.id)!.unpriced).toBe(3);
+    const detail = (await getOrderGroup(A.ctx, g.id))!;
+    expect([detail.totals.unpriced, detail.items.map((i) => i.unpriced)]).toEqual([3, [3]]);
+  });
 });

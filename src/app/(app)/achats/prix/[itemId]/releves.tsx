@@ -12,16 +12,19 @@ export function Releves({
   pts,
   threshold,
   central,
+  unit = null,
 }: {
   pts: NonNullable<Awaited<ReturnType<typeof priceHistory>>>["points"];
   threshold: string;
   central: boolean;
+  /** Unité du produit quand elle vient de changer : les achats d'avant existent, mais pas encore dans celle-ci. */
+  unit?: string | null;
 }) {
   return (
     <Card>
       <CardTitle>Relevés</CardTitle>
       {!pts.length ? (
-        <EmptyState title="Aucun achat de cet article">
+        <EmptyState title={unit ? `Aucun achat en « ${unit} » pour le moment` : "Aucun achat de cet article"}>
           Son prix apparaîtra ici dès la première facture ou réception qui le contient.
         </EmptyState>
       ) : (

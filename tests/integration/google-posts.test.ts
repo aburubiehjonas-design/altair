@@ -42,6 +42,7 @@ import {
   saveGooglePostSettings,
   setGooglePostAutopublish,
 } from "@/lib/services/marketing/google-posts-reglages";
+import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { publishDueGooglePosts } from "@/lib/services/marketing/google-posts-envoi";
 import { readPublicGooglePostImage } from "@/lib/services/marketing/google-posts-visuels";
 import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
@@ -646,6 +647,38 @@ describe("validation et publication", () => {
     await cancelGooglePost(A.ctx, id, at);
   });
 
+  it("envoi interrompu que Google ne laisse pas vérifier : après un jour, plus « en cours », une seule alerte", async () => {
+    const at = new Date("2026-12-02T10:00:00Z");
+    const id = await createGooglePost(
+      A.ctx,
+      est2,
+      MANUAL("2026-12-02T09:00", "Actualité envoyée, puis droits retirés sur la fiche."),
+      T,
+    );
+    await db
+      .update(G)
+      .set({ status: "publishing", attempts: 1, updatedAt: later(-60, at) })
+      .where(eq(G.id, id));
+    const refused: typeof fake = async (url, init) =>
+      init.method === "GET" ? res(403, { error: { status: "PERMISSION_DENIED" } }) : fake(url, init);
+    const n = posts();
+    await publishDueGooglePosts(at, null, db, refused);
+    expect((await postOf(id)).status).toBe("publishing");
+    await publishDueGooglePosts(later(24 * 60, at), null, db, refused);
+    await publishDueGooglePosts(later(25 * 60, at), null, db, refused);
+    expect(await postOf(id)).toMatchObject({
+      status: "expire",
+      lastError: expect.stringMatching(/regardez votre fiche/),
+    });
+    expect(posts()).toBe(n);
+    const told = await db
+      .select({ title: schema.notifications.title, userId: schema.notifications.userId })
+      .from(schema.notifications)
+      .where(like(schema.notifications.href, `/reputation/actualites/${id}%`));
+    expect(told.length).toBeGreaterThan(0);
+    expect(new Set(told.map((x) => x.userId)).size).toBe(told.length);
+  });
+
   it("Google ne répond pas pendant l'envoi : vérifié chez Google avant tout nouvel essai, jamais en double", async () => {
     const at = new Date("2026-12-02T10:00:00Z");
     const id = await createGooglePost(
@@ -1067,6 +1100,45 @@ describe("garde-fous : rythme, désactivation, annulation pendant l'envoi, retar
       .where(eq(schema.notifications.organizationId, C.ctx.organizationId));
     expect(notes.some((x) => x.title === "Échec de publication d'une actualité Google")).toBe(true);
     expect(notes.some((x) => /non publiée/.test(x.title))).toBe(true);
+  });
+
+  it("fiche introuvable chez Google : l'actualité attend sans perdre d'essai ; un échec définitif n'alerte pas deux fois", async () => {
+    const at = new Date("2026-12-06T10:00:00Z");
+    const id = await createGooglePost(C.ctx, estC, MANUAL("2026-12-06T10:00", "Soirée jazz tous les jeudis."), T);
+    failures.push(404);
+    await publishDueGooglePosts(at, null, db, fake);
+    expect(await postOf(id)).toMatchObject({
+      status: "planifie",
+      attempts: 0,
+      lastError: expect.stringMatching(/^En/),
+    });
+    await publishDueGooglePosts(later(6 * 60, at), null, db, fake);
+    expect((await postOf(id)).status).toBe("publie");
+    const ko = await createGooglePost(C.ctx, estC, MANUAL("2026-12-06T10:00", "Nouvelle terrasse chauffée."), T);
+    failures.push(4031);
+    await publishDueGooglePosts(at, null, db, fake);
+    const late = async () =>
+      (
+        await db
+          .select({ t: schema.notifications.title })
+          .from(schema.notifications)
+          .where(eq(schema.notifications.organizationId, C.ctx.organizationId))
+      ).filter((x) => /non publiée/.test(x.t)).length;
+    const before = await late();
+    await expireGoogleDrafts(later(26 * 60, at));
+    expect(await postOf(ko)).toMatchObject({
+      status: "expire",
+      lastError: expect.stringMatching(/droits insuffisants/),
+    });
+    expect(await late()).toBe(before);
+    // L'alerte d'échec reste visible, elle n'est pas réglée toute seule.
+    await settleSolvedAlerts(db);
+    const kept = await db
+      .select({ readAt: schema.notifications.readAt })
+      .from(schema.notifications)
+      .where(like(schema.notifications.href, `/reputation/actualites/${ko}%`));
+    expect(kept.length).toBeGreaterThan(0);
+    expect(kept.every((x) => x.readAt === null)).toBe(true);
   });
 });
 

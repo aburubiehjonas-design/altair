@@ -29,6 +29,7 @@ import { openingHours } from "@/lib/seo/rules";
 import { establishmentConnection, type GoogleEstConfig } from "@/lib/services/marketing/google-connection";
 import { googleListingInfo } from "@/lib/services/marketing/seo";
 import { menuEngineering } from "@/lib/services/purchasing/menu-engineering";
+import { dayRanges } from "@/lib/reservations/closed-ranges";
 import { addDaysIso, parisDay } from "@/lib/social/rules";
 import { formatPrice } from "@/lib/studio/rules";
 import { parseContent } from "@/lib/studio/content-schema";
@@ -397,4 +398,14 @@ export async function gatherCommonFacts(
     }
   }
   return out;
+}
+
+/**
+ * Fermeture d'au moins trois jours, en cours ou qui commence d'ici deux jours : une annonce payée ou une newsletter
+ * envoyée maintenant tomberait porte close (C04-295, C04-301). Null sinon.
+ */
+export async function closingSoon(org: string, est: string, today: string, dbx: DB) {
+  const days = await closedDays(org, est, today, addDaysIso(today, 62), dbx);
+  const range = dayRanges(days, 63).find((r) => r.from <= addDaysIso(today, 2) && r.to >= addDaysIso(r.from, 2));
+  return range ? { ...range, now: range.from === today } : null;
 }

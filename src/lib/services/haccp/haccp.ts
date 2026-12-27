@@ -3,6 +3,7 @@
  * Règles : un relevé n'est jamais inventé ni modifié (spec §20) ; l'heure est celle de l'enregistrement ;
  * une erreur s'annule avec un motif (trace conservée, garde en base) ; une non-conformité exige une action corrective.
  */
+import { rangerParNom } from "@/lib/format/ordre";
 import { sql, and, eq, inArray, isNull, asc, desc, gte, lte } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
@@ -67,7 +68,7 @@ export async function haccpDashboard(
     c = schema.receptionControls;
   const since = new Date(now.getTime() - 7 * 86_400_000);
   const out: HaccpEstablishmentStatus[] = [];
-  for (const e of ests) {
+  for (const e of rangerParNom(ests, (x) => x.name)) {
     await requireEstablishment(ctx, e.id, dbx);
     const [t] = await dbx
       .select({ last: r.readAt })

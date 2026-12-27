@@ -15,12 +15,13 @@ import { sujetPermis } from "@/lib/services/steering/ialtair-exemples";
 import { SUITES } from "@/lib/services/steering/ialtair-reponseurs";
 import { type Echange, type Cloture } from "@/lib/services/steering/ialtair-echange";
 import { type Portee } from "@/lib/services/steering/ialtair-portee";
+import { MOUVEMENTS } from "@/lib/services/steering/ialtair-tresorerie";
 import { lecteurDePeriode } from "@/lib/services/steering/ialtair-reponse";
 
 /** « Résume-moi la semaine en 3 lignes » : le compte rendu seul, sans les cinq autres sujets. */
 const enBref = (question: string, blocs: Bloc[]): Bloc[] =>
   blocs[0]?.sujet === "compte_rendu" &&
-  /(?<= |^)(?:en (?:\d|une|deux|trois|quatre|cinq|quelques) (?:lignes?|phrases?|mots)|en bref|en resume|vite fait|rapidement)(?= |$)/.test(
+  /(?<= |^)(?:en (?:\d|une|deux|trois|quatre|cinq|quelques) (?:lignes?|phrases?|mots)|en bref|en resume|plus court|trop long|raccourcis|vite fait|rapidement)(?= |$)/.test(
     question,
   )
     ? blocs.slice(0, 1)
@@ -62,7 +63,8 @@ export function conclure(
   const lus = direPremiers(
     motsEcrits,
     direRang(
-      motsEcrits,
+      // « Mon pire mois », puis « et le deuxième ? » : le rang se compte dans le sens de la question d'avant.
+      / (?:pire|faible) /.test(e.suiteLue ?? "") ? e.suiteLue! : motsEcrits,
       direTendance(
         e.suiteLue ?? motsEcrits,
         direPaiement(motsEcrits, enBref(motsEcrits, sansDoublon(blocs.flat())).map(sansRedite)),
@@ -90,6 +92,8 @@ export function conclure(
           (!garde && gardes.includes("personnel") && demandeHeuresSup(l.texte, true)) ||
           // « Mes charges fixes », puis « et en octobre ? » : encore les charges fixes (C19-286).
           (!garde && gardes.includes("charges") && /(?<= |^)(?:fixes?|variables?)(?= |$)/.test(l.texte)) ||
+          // « Combien d'argent est sorti en novembre », puis « et en octobre ? » : encore les sorties, et non le solde (C19-327).
+          (!garde && gardes.includes("tresorerie") && MOUVEMENTS.test(l.texte)) ||
           (gardes.includes("prix_produit") && !garde) ||
           (!garde && blocs.flat().some((b) => /^Horaires : /.test(b.titre)))
         ? l.texte
@@ -98,7 +102,7 @@ export function conclure(
     etablissement: sites.length === 1 && tousSites.length > 1 ? sites[0]!.id : null,
     // Le classement garde ses deux périodes : « lequel est le pire ? », puis « et le meilleur ? ».
     periodeAvant: rang
-      ? avant!.periodeAvant
+      ? (avant?.periodeAvant ?? null)
       : avant?.periode &&
           reprend &&
           avant.periode !== textePeriode &&

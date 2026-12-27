@@ -148,7 +148,7 @@ export type WageContract = {
 };
 
 /** Âge en années révolues à une date (AAAA-MM-JJ). */
-const ageAt = (birth: string, on: string) => {
+export const ageAt = (birth: string, on: string) => {
   const [by, bm, bd] = birth.split("-").map(Number) as [number, number, number];
   const [y, m, d] = on.split("-").map(Number) as [number, number, number];
   return y - by - (m < bm || (m === bm && d < bd) ? 1 : 0);

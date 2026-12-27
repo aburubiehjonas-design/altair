@@ -203,7 +203,15 @@ export async function lastPricesUnchecked(
   asOf: string | null,
   itemIds?: string[],
   dbx: DB = defaultDb,
-  opts: { preferNewerCatalog?: boolean; excludeTransfers?: boolean } = {},
+  opts: {
+    preferNewerCatalog?: boolean;
+    excludeTransfers?: boolean;
+    /**
+     * La quantité à chiffrer est dans l'unité actuelle du produit. Passé du fût au litre après `asOf`, son prix de ce jour-là est un
+     * prix par fût : le prix converti de la fiche le remplace, sinon 60 L comptés la veille valaient 60 fûts (CMD-324).
+     */
+    currentUnit?: boolean;
+  } = {},
 ) {
   /** supplierId : fournisseur du prix retenu (null pour un transfert ou un prix catalogue sans fournisseur), ajout v0.88. */
   const out = new Map<
@@ -331,6 +339,16 @@ export async function lastPricesUnchecked(
   );
   const typedAtCreation = new Set(sameDay.filter((c) => !changed.has(c.id)).map((c) => c.id));
   for (const c of catalog) {
+    if (opts.currentUnit && c.convertedAt && parisDate(c.convertedAt) > day) {
+      out.set(c.id, {
+        price: c.price!,
+        date: c.date ?? "",
+        supplier: c.supplier ?? "Prix catalogue",
+        source: "catalogue",
+        supplierId: c.supplierId,
+      });
+      continue;
+    }
     let cand: { price: string; date: string; supplier: string | null } | undefined;
     if ((c.date ?? "0001-01-01") <= day) cand = { price: c.price!, date: c.date ?? "", supplier: c.supplier };
     else {
@@ -741,6 +759,7 @@ export async function validateInventory(ctx: AccessContext, id: string, dbx: DB 
     data.inv.countDate,
     data.lines.map((l) => l.line.itemId),
     dbx,
+    { currentUnit: true },
   );
   // Compté à 0 : rien en stock vaut 0 € quel que soit le prix. Le vider, comme demandé avant, le disait « non compté » (C03-297).
   const missing = data.lines
@@ -785,7 +804,20 @@ export async function validateInventory(ctx: AccessContext, id: string, dbx: DB 
           data.inv.countDate,
           data.lines.map((l) => l.line.itemId),
           dbx,
+          true,
         );
+  // Compté en fûts la fois d'avant, en litres aujourd'hui : l'ancien comptage ne sert pas de stock de départ (CMD-324).
+  if (prev)
+    for (const c of await dbx
+      .select({ id: schema.purchaseItems.id })
+      .from(schema.purchaseItems)
+      .where(
+        and(
+          eq(schema.purchaseItems.organizationId, ctx.organizationId),
+          gt(schema.purchaseItems.unitConvertedAt, prev.validatedAt ?? prev.createdAt),
+        ),
+      ))
+      prevLines.delete(c.id);
   let total = Money.zero();
   try {
     await dbx.transaction(async (tx) => {

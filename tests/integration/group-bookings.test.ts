@@ -4,7 +4,7 @@
  * chiffré, isolation. Le site du Club n'est JAMAIS appelé (exemples fictifs).
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, sql, desc } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { ClubReader, ClubReadResult } from "@/lib/integrations/club-groupes";
@@ -251,6 +251,44 @@ describe("compte du Club", () => {
           eq(schema.groupBookingChanges.createdAt, new Date("2026-12-15T12:30:00Z")),
         ),
       );
+  });
+
+  it("C16-238 : l'alerte d'une annulation a échoué, la lecture suivante la donne", async () => {
+    const N = schema.notifications;
+    const told = () =>
+      db
+        .select({ title: N.title, body: N.body })
+        .from(N)
+        .where(and(eq(N.organizationId, A.org.id), eq(N.kind, "groupe_club")))
+        .orderBy(desc(N.createdAt));
+    // La même annulation vient d'être dite plus haut : sans ce ménage, l'anti-doublon de 10 minutes la tairait ici.
+    await db.delete(N).where(and(eq(N.organizationId, A.org.id), eq(N.kind, "groupe_club")));
+    const before = 0;
+    const groups = page.groups;
+    const [saved] = await db.select().from(schema.groupBookings).where(eq(schema.groupBookings.externalRef, "EX-2"));
+    page.groups = [groups[0]!, { ...g2, state: "annulee" }];
+    await db.execute(sql`alter table notifications add constraint panne_test check (kind <> 'groupe_club') not valid`);
+    try {
+      expect((await syncClub(A.ctx, est, new Date("2026-12-15T13:00:00Z"), db, reader, "auto")).cancelled).toBe(1);
+    } finally {
+      await db.execute(sql`alter table notifications drop constraint panne_test`);
+    }
+    expect((await told()).length).toBe(before);
+    // Plus rien n'a changé chez le Club : l'annulation est dite quand même, une seule fois.
+    expect((await syncClub(A.ctx, est, new Date("2026-12-15T13:15:00Z"), db, reader, "auto")).cancelled).toBe(0);
+    expect((await told()).length).toBe(before + 1);
+    expect((await told())[0]!.title.replace(/\s/g, " ")).toBe("Groupe annulé : jeu. 21 janv., 20 personnes");
+    await syncClub(A.ctx, est, new Date("2026-12-15T13:30:00Z"), db, reader, "auto");
+    expect((await told()).length).toBe(before + 1);
+    // Remis comme avant pour la suite.
+    page.groups = groups;
+    await db
+      .update(schema.groupBookings)
+      .set({ state: saved!.state, cancelledAt: null, unseen: false })
+      .where(eq(schema.groupBookings.id, saved!.id));
+    await db
+      .delete(schema.groupBookingChanges)
+      .where(eq(schema.groupBookingChanges.createdAt, new Date("2026-12-15T13:00:00Z")));
   });
 });
 

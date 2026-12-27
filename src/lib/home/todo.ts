@@ -70,6 +70,15 @@ const WORTH_STARTING = 5;
 const partsOf = (t: TodoTask) => t.parts ?? t.tally?.n ?? 1;
 
 /**
+ * Le restaurant d'abord (C08-245) : à la fin d'un détail long (« 12 salariés sans visite à jour (…) · Café Démo »), il était coupé
+ * au téléphone et rien ne disait où agir.
+ */
+function placeFirst(t: TodoTask): TodoTask {
+  const end = ` · ${t.place}`;
+  return t.detail.endsWith(end) ? { ...t, detail: `${t.place} · ${t.detail.slice(0, -end.length)}` } : t;
+}
+
+/**
  * Une même tâche dans plusieurs établissements (audit UX lot 4, UX-28 : « CP N-1 à solder » × 15 restaurants) devient une
  * seule ligne : « Brasserie Démo, Café Démo (2) », durées additionnées, échéance la plus proche, lien du premier.
  */
@@ -91,7 +100,7 @@ export function groupAcrossPlaces(tasks: readonly TodoTask[]): TodoTask[] {
   return out.map((x) => {
     if (typeof x !== "string") return x;
     const list = groups.get(x)!;
-    if (list.length === 1) return list[0]!;
+    if (list.length === 1) return placeFirst(list[0]!);
     const counts = new Map<string, number>();
     for (const t of list) counts.set(t.place!, (counts.get(t.place!) ?? 0) + 1);
     const first = list[0]!;
@@ -394,11 +403,28 @@ const RH_PLAIN: Record<string, (i: WatchItem) => Partial<Pick<WatchItem, "title"
   }),
 };
 
+const cut = (re: RegExp, by: string) => (i: WatchItem) => ({ detail: i.detail.replace(re, by) });
+/**
+ * Alertes RH au détail long, par début de clé (C08-246) : au téléphone, trois lignes seulement se lisent, et la date limite
+ * venait après. Qui et pour quand d'abord ; le reste de l'explication est sur la fiche que le bouton ouvre.
+ */
+const RH_SHORT: Record<string, ReturnType<typeof cut>> = {
+  contrat_remis: cut(/ · en poste .* (au plus tard le \S+) : .*$/, " · $1"),
+  titre_prefecture: cut(/ · embauche .* (au plus tard le [^\s,]+).*$/, " · demande à envoyer $1"),
+  visite_reprise: cut(/ · (retour prévu|de retour) le .* (avant le [^\s,]+), puis .*$/, " · $2"),
+  visites: cut(/ : à convoquer .*$/, ""),
+  rupture: cut(/, contrat toujours ouvert : .*$/, ", contrat toujours ouvert"),
+  retour: cut(/^(Reprise .*?) · nombre de jours .* (avant le \S+)$/, "$2 · $1"),
+  cp: cut(/ : reprendre les soldes .*$/, ""),
+  fractionnement: cut(/ : 1 ou 2 jours .*$/, ""),
+  feries: cut(/ : information écrite .*$/, ""),
+};
+
 /** Une alerte RH devient une tâche : rouge = urgent, orange = cette semaine, bleu = quand vous avez le temps. */
 export function fromWatchItem(item: WatchItem, suffix = ""): TodoTask {
   const kind = item.key.split("-")[0] === "cp" ? "cp-n1" : item.key.split("-")[0]!;
   const n = item.n ?? 1;
-  const said = { ...item, ...RH_PLAIN[item.key]?.(item) };
+  const said = { ...item, ...RH_SHORT[item.key.split("-")[0]!]?.(item), ...RH_PLAIN[item.key]?.(item) };
   return {
     key: `rh-${item.key}${suffix}`,
     module: "rh",

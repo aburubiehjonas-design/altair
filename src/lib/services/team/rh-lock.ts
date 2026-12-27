@@ -127,7 +127,8 @@ export async function unlockRhMonth(
   if (row.snapshot?.source !== RH_LOCK_SOURCE && !hasPermission(ctx, "budget.manage"))
     throw new RhLockError("Ce mois a été clôturé dans Finance : rouvrez-le dans Finance › Clôtures.");
   await dbx.transaction(async (tx) => {
-    await tx.delete(C).where(eq(C.id, row.id));
+    const gone = await tx.delete(C).where(eq(C.id, row.id)).returning({ id: C.id });
+    if (!gone.length) throw new RhLockError("Ce mois n'est pas verrouillé.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

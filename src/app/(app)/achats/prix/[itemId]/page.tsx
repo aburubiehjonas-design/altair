@@ -105,7 +105,13 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
         )}
         {canManage && <AjoutOffre itemId={itemId} unit={h.item.unit} suppliers={suppliers} />}
       </Card>
-      <Releves pts={pts} threshold={threshold} central={central} />
+      {h.beforeUnitChange > 0 && (
+        <p className="mb-3 text-sm text-muted" data-old-unit>
+          {pluriel(h.beforeUnitChange, "achat")} d&apos;avant le passage de ce produit en « {h.item.unit} » : prix dans
+          l&apos;ancienne unité, non comparés.
+        </p>
+      )}
+      <Releves pts={pts} threshold={threshold} central={central} unit={h.beforeUnitChange ? h.item.unit : null} />
     </>
   );
 }

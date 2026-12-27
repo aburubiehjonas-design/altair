@@ -2,7 +2,7 @@ import { LienIci, RestaurantFiche } from "@/components/ui/lien-ici";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { GroupBookingError, getGroupBooking } from "@/lib/services/marketing/group-bookings";
 import { changeText, paidPax, serviceLabel, stateLabel, totalMismatch, vatSummary } from "@/lib/groups/club";
 import { Money, formatEUR } from "@/lib/finance";
@@ -43,13 +43,7 @@ const Row = ({ k, v }: { k: string; v: React.ReactNode }) => (
 );
 
 export default async function GroupePage({ params }: { params: Promise<{ id: string }> }) {
-  const s = await requirePage("marketing.view");
-  if (!hasPermission(s.ctx, "reservations.view"))
-    return (
-      <EmptyState title="Accès aux réservations non accordé">
-        Demandez à la direction le droit de voir les réservations.
-      </EmptyState>
-    );
+  const s = await requirePage("reservations.view");
   let d;
   try {
     d = await getGroupBooking(s.ctx, (await params).id);
