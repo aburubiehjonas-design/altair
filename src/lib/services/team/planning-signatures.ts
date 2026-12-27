@@ -23,6 +23,7 @@ import { frDate } from "@/lib/team/documents";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { employeesWithAccess } from "@/lib/services/team/employee-commun";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
 import { loadAccessContext, organisationOuverte } from "@/lib/services/core/access";
@@ -861,8 +862,19 @@ export async function signatureCandidates(
     end,
     dbx,
   );
+  const reachable = await employeesWithAccess(
+    ctx.organizationId,
+    people.map((e) => e.id),
+    dbx,
+  );
   for (const e of people) {
-    const reason = e.archivedAt ? "salarié sorti" : !e.userId ? "accès à Mon espace pas encore ouvert" : null;
+    const reason = e.archivedAt
+      ? "salarié sorti"
+      : !e.userId
+        ? "accès à Mon espace pas encore ouvert"
+        : !reachable.has(e.id)
+          ? "son accès n'ouvre pas Mon planning"
+          : null;
     candidates.push({
       id: e.id,
       name: `${e.firstName} ${e.lastName}`.trim(),

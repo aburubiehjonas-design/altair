@@ -13,6 +13,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { and, eq, gte, inArray, isNotNull, isNull, lte, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
+import { employeesWithAccess } from "@/lib/services/team/employee-commun";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { allFor } from "@/lib/db/concurrency";
 import { planningMail, planningWithdrawnMail } from "@/lib/mail/messages";
@@ -111,21 +112,12 @@ async function mailToFile(
 export const missedNames = (names: readonly string[]) =>
   names.slice(0, 3).join(", ") + (names.length > 3 ? ` et ${pluriel(names.length - 3, "autre")}` : "");
 
-/** Compte encore ouvert dans cette organisation : ses préférences décident, on n'écrit pas à l'adresse de la fiche à sa place. */
-export async function hasActiveAccount(dbx: DB | Tx, organizationId: string, userId: string): Promise<boolean> {
-  const [acc] = await dbx
-    .select({ id: schema.memberships.userId })
-    .from(schema.memberships)
-    .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
-    .where(
-      and(
-        eq(schema.memberships.organizationId, organizationId),
-        eq(schema.memberships.userId, userId),
-        isNull(schema.users.disabledAt),
-      ),
-    );
-  return !!acc;
-}
+/**
+ * Le salarié ouvre Mon planning : ses préférences décident, on n'écrit pas à l'adresse de la fiche à sa place. Un accès « HACCP »
+ * seul ne l'ouvre pas : il recevait « Planning publié » avec un lien refusé, et l'e-mail avec les horaires ne partait pas (C16-249).
+ */
+export const opensMySpace = async (dbx: DB | Tx, organizationId: string, employeeId: string): Promise<boolean> =>
+  (await employeesWithAccess(organizationId, [employeeId], dbx)).has(employeeId);
 
 const weekHref = (monday: string) => `/mon-planning?date=${monday}`;
 const weekTitle = (state: "publié" | "modifié" | "retiré", monday: string, place?: string | null) =>
@@ -171,7 +163,7 @@ export async function sendWithdrawnNotice(
       sender,
       place: o.place,
     });
-  if (e.userId) {
+  if (e.userId && (await opensMySpace(dbx, organizationId, e.id))) {
     await replaceWeekNotice(dbx, organizationId, e, { monday: o.monday, place: o.place, days: [] });
     const r = await dispatchNotification(dbx, organizationId, [e.userId], {
       category: "planning",
@@ -181,8 +173,7 @@ export async function sendWithdrawnNotice(
       nightOk: [0, 1, 2, 3, 4, 5, 6].some((i) => nightDays(new Date()).includes(addDays(o.monday, i))),
       email: ({ cfg }) => mail(cfg.senderName),
     });
-    if (r.email) return "parti";
-    if (await hasActiveAccount(dbx, organizationId, e.userId)) return null;
+    return r.email ? "parti" : null;
   }
   return mailToFile(dbx, organizationId, e, o.cfg, (cfg) => mail(cfg.senderName));
 }
@@ -229,7 +220,7 @@ export async function sendWeekNotice(
   // (l'e-mail reste pour un salarié sans accès, qui ne le saurait pas autrement).
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
   const past = o.changed && o.changedDays.length > 0 && o.changedDays.every((d) => d < today);
-  if (e.userId) {
+  if (e.userId && (await opensMySpace(dbx, organizationId, e.id))) {
     const r = await dispatchNotification(dbx, organizationId, [e.userId], {
       category: "planning",
       bellOnly: past ? [e.userId] : [],
@@ -243,9 +234,8 @@ export async function sendWeekNotice(
       ),
       email: ({ cfg: c }) => mail(`${c.appUrl}${href}`, c.senderName),
     });
-    if (r.email) return "parti";
-    // Compte rattaché mais e-mail coupé ou compte désactivé : on n'écrit pas à l'adresse de la fiche à sa place.
-    if (await hasActiveAccount(dbx, organizationId, e.userId)) return null;
+    // E-mail coupé par la personne : on n'écrit pas à l'adresse de la fiche à sa place.
+    return r.email ? "parti" : null;
   }
   return mailToFile(dbx, organizationId, e, o.cfg, (cfg) => mail(null, cfg.senderName));
 }
