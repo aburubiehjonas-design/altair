@@ -23,8 +23,8 @@ export const packPrice = (o: { priceHt: string; contentQuantity: string; content
     : `${formatEUR(Money.of(o.priceHt))} / ${unitCount(o.contentQuantity, o.contentUnit)}`;
 
 export const vatText = (rate: string | null) => (rate === null ? vatLabel(null) : `TVA ${vatLabel(rate)}`);
-/** Nom touchable au téléphone : 44 px de haut au moins, pris sur les marges de la ligne, sans allonger la liste. */
-export const PHONE_TAP = "block max-md:relative max-md:-my-3 max-md:py-3";
+/** Nom touchable au téléphone et sur tablette (20 px avant, C03-358) : 44 px de haut au moins, pris sur les marges de la ligne, sans allonger la liste. */
+export const NAME_TAP = "relative block -my-3 py-3";
 
 /** Le mode « Sélectionner » n'enveloppe la table que dans l'onglet Références. */
 export function MaybeBulk({

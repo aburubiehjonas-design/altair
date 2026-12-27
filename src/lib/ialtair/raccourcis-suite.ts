@@ -222,6 +222,16 @@ export const raccourcisBanqueEtMateriel = (texte: string): string =>
       /^combien (?:il |ca )?(?:me |nous )?(?:reste|je garde|je touche|je gagne)(?: t il)?(?: vraiment)? (?:sur |avec |d )?(?:une |les |mes |chaque )(?:commandes?|livraisons?)(?: (?:sur |de |en |par )?(?:uber eats|uber|deliveroo|just eat|livraison))?$/,
       "combien uber eats me prend par commande",
     )
+    // « Combien de tickets resto j'ai encaissés ? » : ce moyen de paiement, et non les couverts (C19-391).
+    .replace(
+      /^(?:combien (?:de |en )?)?(?:tickets?|titres?) (?:restos?|restaurants?) (?:j ai |on a |ai je )?(?:encaissee?s?|recus?|pris|touchee?s?)(?= |$)/,
+      "encaissements en titres restaurant",
+    )
+    // « Combien il reste à payer sur mon prêt ? » : l'emprunt, et non les factures (C19-392).
+    .replace(
+      /^(?:combien )?(?:il )?(?:me |nous )?reste(?: t il)? (?:encore )?a payer (?:sur |de |du |pour )(?:mon |le |notre |l )?(?:pret|credit|emprunt)(?: bancaire)?$/,
+      "combien il me reste a rembourser sur mon pret",
+    )
     // « Combien j'économise si j'enlève un serveur » : ce que coûte ce poste, et non les ventes d'un service (C19-373).
     .replace(
       /^(?:combien )?(?:est ce que )?(?:j |je |on )(?:economise\w*|gagne\w*) (?:combien )?(?:si |en )(?:j |je |on )?(?:enlev|retir|supprim)\w+ (une? (?:serveu\w+|cuisinier\w*|commis|plongeu\w+|salariee?|barman|extra|poste de \w+))(?: par mois)?$/,

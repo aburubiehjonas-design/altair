@@ -586,12 +586,16 @@ export async function runSignatureReminders(
             .where(and(eq(sr.id, r.id), eq(sr.status, "en_attente"), eq(sr.remindersSent, r.remindersSent)))
             .returning({ id: sr.id });
           if (!done) return;
+          const space = (await employeesWithAccess(r.organizationId, [r.employeeId], tx as unknown as DB)).has(
+            r.employeeId,
+          );
           const m = signatureReminderMail({
             firstName: e?.firstName ?? "",
             title: HR_DOC_LABELS[r.kind as HrDocKind] ?? r.title,
             organization: o?.name ?? "",
             link: `${cfg.appUrl}/signer#jeton=${token}`,
             expiresAt: r.expiresAt,
+            space,
             sender: cfg.senderName,
           });
           const queued = await enqueueMail(
@@ -1103,6 +1107,7 @@ async function finalizeSignature(
         title: r.title,
         signedAt,
         employee: `${e.firstName} ${e.lastName}`,
+        space: (await employeesWithAccess(r.organizationId, [r.employeeId], tx as unknown as DB)).has(r.employeeId),
         sender: cfg.senderName,
       };
       emailed = !!(await enqueueMail(

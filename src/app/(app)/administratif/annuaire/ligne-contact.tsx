@@ -1,8 +1,8 @@
 "use client";
 /** Annuaire : une ligne de la liste. */
+import { telHref } from "@/lib/contact";
 import Link from "next/link";
 import { ExternalLink, Mail, Pencil, Phone } from "lucide-react";
-import { telHref } from "@/lib/administratif/directory";
 import { type ContactDraft } from "./contact-dialog";
 import { toDraft, type Row } from "./annuaire-lignes";
 

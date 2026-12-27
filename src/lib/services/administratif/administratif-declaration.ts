@@ -61,6 +61,8 @@ export interface StopToDeclare {
   declared: boolean;
   /** Moment où l'arrêt a été noté dans ALTAIR. */
   notedAt: Date;
+  /** « Déclaré » cliqué par erreur puis retiré : l'accident attend de nouveau depuis ce moment. */
+  reopenedAt: Date | null;
 }
 
 type Found = StopToDeclare & { person: string; to: string };
@@ -85,6 +87,7 @@ async function findStops(
     .select({
       person: G.entityId,
       action: G.action,
+      at: G.createdAt,
       from: sql<string>`${G.after}->>'from'`,
       to: sql<string>`${G.after}->>'to'`,
     })
@@ -116,6 +119,7 @@ async function findStops(
         late: isPast(by, now),
         declared: last?.action === "accident.declare",
         notedAt: s.notedAt,
+        reopenedAt: last?.action === "accident.undeclare" ? last.at : null,
       };
     });
 }
@@ -132,7 +136,15 @@ export async function stopsToDeclare(
   dbx: DB,
 ): Promise<StopToDeclare[]> {
   const found = await findStops(organizationId, establishmentId, now, today, dbx);
-  return found.map(({ id, on, by, late, declared, notedAt }) => ({ id, on, by, late, declared, notedAt }));
+  return found.map(({ id, on, by, late, declared, notedAt, reopenedAt }) => ({
+    id,
+    on,
+    by,
+    late,
+    declared,
+    notedAt,
+    reopenedAt,
+  }));
 }
 
 /** « C'est déclaré » (ou l'inverse, après une erreur) : ALTAIR garde qui l'a dit et quand, sans le nom du blessé. */

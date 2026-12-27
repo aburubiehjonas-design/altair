@@ -32,7 +32,7 @@ export default async function TicketsPage({
 }) {
   const s = await requirePage("sales.view");
   const sp = await searchParams;
-  const scope = await loadScope(s.ctx, sp);
+  const scope = await loadScope(s.ctx, sp, { salesDays: true });
   const filters = parseDetailFilters(sp);
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
   const search = one(sp.q).slice(0, 80);

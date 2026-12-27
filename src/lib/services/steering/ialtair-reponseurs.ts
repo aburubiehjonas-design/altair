@@ -149,25 +149,27 @@ export const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<
         : terrain.plats(d),
   equipe_jour: async (d) =>
     (await rh.parPoste(d)) ??
-    (demandeAlertesPlanning(d.texte)
-      ? personne.alertesPlanning(d)
-      : demandeDeparts(d.texte)
-        ? rh.departs(d)
-        : demandeRemplacant(d.texte)
-          ? personne.remplacant(d)
-          : demandeFinContrat(d.texte)
-            ? rh.finsDeContrat(d)
-            : demandeAnciennete(d.texte) || demandeNouveaux(d.texte)
-              ? rh.anciennete(d)
-              : demandePlanningFait(d.texte)
-                ? presence.planningFait(d)
-                : demandeSignatures(d.texte)
-                  ? presence.signaturesPlanning(d)
-                  : demandeRepos(d.texte)
-                    ? presence.repos(d)
-                    : demandeEffectif(d.texte)
-                      ? rh.effectif(d)
-                      : ((await presence.horairesDe(d)) ?? terrain.equipeJour(d))),
+    (/(?<= |^)ecart au contrat(?= |$)/.test(d.texte)
+      ? personne.heuresPrevuesEtContrat(d)
+      : demandeAlertesPlanning(d.texte)
+        ? personne.alertesPlanning(d)
+        : demandeDeparts(d.texte)
+          ? rh.departs(d)
+          : demandeRemplacant(d.texte)
+            ? personne.remplacant(d)
+            : demandeFinContrat(d.texte)
+              ? rh.finsDeContrat(d)
+              : demandeAnciennete(d.texte) || demandeNouveaux(d.texte)
+                ? rh.anciennete(d)
+                : demandePlanningFait(d.texte)
+                  ? presence.planningFait(d)
+                  : demandeSignatures(d.texte)
+                    ? presence.signaturesPlanning(d)
+                    : demandeRepos(d.texte)
+                      ? presence.repos(d)
+                      : demandeEffectif(d.texte)
+                        ? rh.effectif(d)
+                        : ((await presence.horairesDe(d)) ?? terrain.equipeJour(d))),
   absences: async (d) =>
     (demandeReposDe(d.texte) ? await personne.reposDe(d) : null) ??
     (demandeCongesPris(d.texte) ? await rh.congesPris(d) : null) ??

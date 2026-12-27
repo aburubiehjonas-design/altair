@@ -51,7 +51,7 @@ export function BreakEvenCard({
         }
       >
         Seuil de rentabilité — {monthLabel(month)}
-        {prof.inProgress ? `, du 1er au ${fmtDay(prof.period.to)}` : ""}
+        {!prof.inProgress ? "" : prof.period.to.endsWith("-01") ? ", le 1er" : `, du 1er au ${fmtDay(prof.period.to)}`}
       </CardTitle>
       {prof.salesLate.length > 0 && (
         <div className="mb-3" data-late-sales>

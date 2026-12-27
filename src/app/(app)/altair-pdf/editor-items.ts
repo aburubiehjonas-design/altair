@@ -9,6 +9,10 @@ export type Measure = (line: string) => number;
 /** Côté du pictogramme d'une note, en points. */
 export const NOTE_PT = 22;
 /** Ajouts que l'on peut saisir et déplacer (une ligne réécrite et un champ restent à leur place). */
+/** Réponse donnée à un champ, telle que la liste des ajouts la montre. Règle pure. */
+export const answerLabel = (f: { label: string; kind: string }, v: string) =>
+  f.kind === "case" ? `${f.label}${v ? "" : " (décoché)"}` : `${f.label} : ${v || "vidé"}`;
+
 export type Movable = Exclude<Edit, { t: "remplacer" } | { t: "champ" }>;
 export const isMovable = (e: Edit): e is Movable => e.t !== "remplacer" && e.t !== "champ";
 

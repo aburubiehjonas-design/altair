@@ -13,7 +13,7 @@ import { readFile, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { runEngine, qpdfArgFile } from "./exec";
 import { fittingRuns, takePnm } from "./page-raster";
-import { splitPages } from "./parse";
+import { oneWordPerLine, splitPages } from "./parse";
 import { missingAmounts, wordRetention } from "./retention";
 import { checkStructure } from "./structure";
 import { sniffFormat, type RealFormat } from "./sniff";
@@ -121,6 +121,8 @@ export interface PdfExpectations {
   mustBeDecrypted?: boolean;
   /** Copie dont lire le texte à la place du fichier produit : la même, pages remises droites. */
   readBack?: string;
+  /** Du texte a pu être posé par-dessus celui du document. */
+  addedOver?: boolean;
   /** Le texte est volontairement retiré (caviardage, aplatissement) : pas de contrôle de conservation. */
   textMayChange?: boolean;
 }
@@ -240,15 +242,29 @@ export async function checkPdf(dir: string, file: string, expect: PdfExpectation
         cwd: dir,
         maxOutputBytes: 128 * 1024 * 1024,
       });
-      const after = splitPages(t.stdout.toString("utf8"), pages).join("\n");
-      const ret = await wordRetention(before, after);
+      let after = splitPages(t.stdout.toString("utf8"), pages).join("\n");
+      let ret = await wordRetention(before, after);
       const min = expect.minRetention ?? 0.98;
+      let lost = await missingAmounts(before, after);
+      // Un ajout posé sur du texte se lit mêlé à lui : on relit alors dans l'ordre d'écriture, où l'ajout vient après.
+      if (expect.addedOver && (ret < min || lost.length)) {
+        const args = ["-q", "-raw", "-enc", "UTF-8", readable, "-"];
+        const raw = await runEngine("pdftotext", args, { cwd: dir, maxOutputBytes: 128 * 1024 * 1024 });
+        const again = splitPages(raw.stdout.toString("utf8"), pages).join("\n");
+        const rawRet = await wordRetention(before, again);
+        if (rawRet > ret) [ret, after] = [rawRet, again];
+        if (lost.length) {
+          // Mot par mot : une référence voisine (« 313000001 179.48 ») ne passe pas pour le début du montant.
+          const still = new Set(await missingAmounts(oneWordPerLine(before), oneWordPerLine(again)));
+          // « 1 234,50 » n'y garde que son dernier groupe.
+          lost = lost.filter((m) => still.has(m) || still.has(m.slice(-6)));
+        }
+      }
       checks.push({
         label: "Texte conservé",
         status: ret >= min ? "ok" : ret >= min - 0.1 ? "attention" : "echec",
         detail: `${(Math.floor(ret * 1000) / 10).toString().replace(".", ",")} % des mots retrouvés`,
       });
-      const lost = await missingAmounts(before, after);
       checks.push({
         label: "Montants conservés",
         status: lost.length ? "echec" : "ok",

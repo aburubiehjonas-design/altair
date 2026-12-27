@@ -4,6 +4,7 @@ import { META_PROVIDER } from "@/lib/services/marketing/social-commun";
 import { GOOGLE_LISTING_PROVIDER } from "@/lib/services/marketing/google-review-cleanup";
 import type { CorrectiveSource } from "@/lib/haccp/automation";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { awayAtStart } from "@/lib/services/team/expected-shifts";
 import { dropWaiting } from "@/lib/services/core/notification-waiting";
 
 /**
@@ -37,6 +38,14 @@ const FROM_CORRECTIVE: readonly (readonly [kind: string, ...sources: CorrectiveS
   ["tiac", "tiac"],
   ["nuisibles_activite", "nuisibles"],
 ];
+
+/**
+ * Oubli de pointage annoncé pour un service qui n'attend plus personne (C16-284) : décalé plus tard, donné à un autre, supprimé,
+ * ou absence notée depuis. L'heure de la marque relie l'alerte à son service.
+ */
+const missedShift = (whose: SQL) => sql`exists (select 1 from ${schema.shifts}
+  where ${schema.shifts.organizationId} = ${N}.organization_id and ${whose} and not ${awayAtStart()}
+    and ${schema.shifts.missedClockAlertAt} between ${N}.created_at - interval '30 minutes' and ${N}.created_at + interval '30 minutes')`;
 
 const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
   ...FROM_CORRECTIVE.map(([kind, ...sources]) => ({
@@ -448,10 +457,13 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
     // Rappel au salarié seulement : le responsable garde l'information d'une arrivée non pointée à l'heure.
     // Un jour après l'envoi, le service est fini : « Pensez à pointer » ne peut plus se faire, l'alerte ne compte plus.
     kinds: ["oubli_pointage"],
-    open: sql`select 1 where ${HREF} not like '/mon-planning%' or (${N}.created_at > now() - interval '1 day' and not exists (
-      select 1 from ${schema.clockEvents} x join ${schema.employees} e on e.id = x.employee_id
-      where x.organization_id = ${N}.organization_id and e.user_id = ${N}.user_id and x.kind = 'in'
-        and x.status <> 'annule' and x.created_at >= ${N}.created_at))`,
+    open: sql`select 1 where case when ${HREF} not like '/mon-planning%'
+      then ${missedShift(sql`${HREF} like '%e=' || ${schema.shifts.establishmentId}::text || '%'`)}
+      else ${N}.created_at > now() - interval '1 day'
+        and ${missedShift(sql`${schema.shifts.employeeId} in (select e.id from ${schema.employees} e where ${mine(sql`e`)})`)}
+        and not exists (select 1 from ${schema.clockEvents} x join ${schema.employees} e on e.id = x.employee_id
+          where x.organization_id = ${N}.organization_id and e.user_id = ${N}.user_id and x.kind = 'in'
+            and x.status <> 'annule' and x.created_at >= ${N}.created_at) end`,
   },
   {
     // Départ pointé ou ajouté par le responsable depuis, ou service trop ancien pour s'en occuper encore.

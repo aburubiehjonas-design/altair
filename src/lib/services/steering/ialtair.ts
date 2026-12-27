@@ -50,6 +50,7 @@ import { repondrePrevention } from "@/lib/services/steering/ialtair-prevention";
 import { repondreDepanneurs } from "@/lib/services/steering/ialtair-depanneurs";
 import { repondreMateriel } from "@/lib/services/steering/ialtair-materiel";
 import { repondreReparations } from "@/lib/services/steering/ialtair-reparations";
+import { repondreReparees } from "@/lib/services/steering/ialtair-reparees";
 import { repondreRegistres } from "@/lib/services/steering/ialtair-registres";
 import { repondreAbonnements } from "@/lib/services/steering/ialtair-abonnements";
 import { repondreClients } from "@/lib/services/steering/ialtair-clients";
@@ -119,6 +120,8 @@ export async function repondre(
   // L'ordre compte : une urgence d'abord, puis les règles et les refus, et seulement ensuite les chiffres.
   const consigne =
     (await repondreMateriel(e, c, true)) ??
+    // « Le frigo est toujours en panne » : sa panne déjà notée, avec les mêmes précautions (C06-277).
+    (await repondreReparees(e, c)) ??
     repondreUrgence(e, c) ??
     (await repondreRegistres(e, c)) ??
     (await repondrePrevention(e, c)) ??

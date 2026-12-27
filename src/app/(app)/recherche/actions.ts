@@ -14,6 +14,8 @@ import { logged } from "@/lib/fallback";
 import { todayParis } from "@/lib/web/scope";
 import { searchPages } from "@/lib/search/pages";
 import { helpGroup, missingAnswer } from "@/lib/help";
+import { enFrancais, motFrancais } from "@/lib/search/autres-langues";
+import { emergencyFor, type Emergency } from "@/lib/search/secours";
 import { guidesOf } from "@/lib/help/access";
 import { searchSettings, withSettings } from "@/lib/shell/settings-index";
 import { menuCategories, settingEntries } from "../menu-categories";
@@ -31,6 +33,7 @@ export async function quickSearchAction(raw: string): Promise<{
   suggestion?: string | null;
   answer?: string | null;
   ask?: boolean;
+  emergency?: Emergency | null;
 }> {
   raw = asText(raw);
   const s = await routeSession();
@@ -46,25 +49,35 @@ export async function quickSearchAction(raw: string): Promise<{
     menuCategories(session),
     guidesOf(session),
   ]);
-  const pages = searchPages(menu, q, (permission) =>
+  const french = enFrancais(q);
+  const words = french ?? q;
+  const pages = searchPages(menu, words, (permission) =>
     hasPermission(ctx, permission as Parameters<typeof hasPermission>[1]),
   );
-  const help = helpGroup(q, guides);
+  const help = helpGroup(words, guides);
   const open = openSearchGroups(
-    [...withSettings(pages, searchSettings(settingEntries(session), q), groups, q), ...(help ? [help] : [])],
+    [...withSettings(pages, searchSettings(settingEntries(session), words), groups, words), ...(help ? [help] : [])],
     viewOf(s.org),
     isCentralPurchasing(s.user),
   );
   // Rien d'autre que des guides d'aide : le mot connu le plus proche, comme sur la page Recherche.
-  const suggestion = incomplete
-    ? null
-    : await dansLeDelai(
-        suggestionFor(
-          ctx,
-          q,
-          todayParis(),
-          open.filter((g) => g.key !== help?.key),
-        ),
-      ).catch(logged("recherche-proposition", null));
-  return { groups: open, incomplete, suggestion, answer: missingAnswer(q), ask: isQuestion(q) && peutDemander(ctx) };
+  const suggestion =
+    incomplete || french
+      ? null
+      : await dansLeDelai(
+          suggestionFor(
+            ctx,
+            q,
+            todayParis(),
+            open.filter((g) => g.key !== help?.key),
+          ),
+        ).catch(logged("recherche-proposition", null));
+  return {
+    groups: open,
+    incomplete,
+    suggestion,
+    answer: french ? motFrancais(french) : missingAnswer(q),
+    ask: isQuestion(q) && peutDemander(ctx),
+    emergency: emergencyFor(words),
+  };
 }

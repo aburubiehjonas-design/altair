@@ -3,6 +3,8 @@
  * Publications (semaine), Programmer (photo, carrousel, story), Mes photos (photothèque commune avec Google),
  * Statistiques, Profil (Instagram, lecture seule) ou Ma page (Facebook, modifiable), Connexion et automatique.
  */
+import { trouveMots } from "@/lib/format/sans-accent";
+import { PhotoSearch, photoQuery } from "@/components/social/photo-search";
 import { apercu } from "@/lib/format/apercu";
 import { Suspense } from "react";
 import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
@@ -638,7 +640,9 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
   const { est, filter } = await oneEstablishment(s, sp, `${base(network)}/photos`);
   const manage = hasPermission(s.ctx, "marketing.manage");
   const [lib, auto] = await Promise.all([socialPhotoLibrary(s.ctx, est.id), getSocialAuto(s.ctx, est.id)]);
-  const { items, page, pages } = photoPage(nextThenNewest(lib.photos), sp.p);
+  const q = photoQuery(sp.q);
+  const found = q ? lib.photos.filter((p) => trouveMots(p.title, q)) : lib.photos;
+  const { items, page, pages } = photoPage(nextThenNewest(found), sp.p);
   // « IMG_1234 » : la publication part avec un texte général, et un verre de vin n'est pas reconnu (C04-228).
   const unnamed = lib.photos.filter((p) => !photoSubject(p.title)).length;
   return (
@@ -684,10 +688,17 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
           </Link>
         </Card>
       </div>
-      {lib.photos.length > 0 && (
+      <PhotoSearch
+        page={`${base(network)}/photos`}
+        establishmentId={est.id}
+        q={q}
+        total={lib.photos.length}
+        found={found.length}
+      />
+      {found.length > 0 && (
         <ul
           id="photos"
-          className="grid scroll-mt-20 grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6"
+          className="mt-4 grid scroll-mt-20 grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6"
           data-social-photos
         >
           {items.map((p) => (
@@ -713,7 +724,9 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
       <Pager
         page={page}
         pages={pages}
-        href={(n) => `${base(network)}/photos?e=${est.id}${n > 1 ? `&p=${n}` : ""}#photos`}
+        href={(n) =>
+          `${base(network)}/photos?e=${est.id}${q ? `&q=${encodeURIComponent(q)}` : ""}${n > 1 ? `&p=${n}` : ""}#photos`
+        }
         label="Pages des photos"
         className="mt-4"
       />

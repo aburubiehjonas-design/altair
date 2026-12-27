@@ -45,7 +45,12 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
     ),
     idle,
   );
-  const [checked, setChecked] = useState<Set<string>>(new Set());
+  const [ticked, setChecked] = useState<Set<string>>(new Set());
+  // Poste retiré du plan pendant la saisie : il quitte l'écran, il ne doit plus être compté ni renvoyé (C01-374).
+  const checked = useMemo(() => {
+    const known = new Set(zones.flatMap((z) => z.tasks.map((t) => t.id)));
+    return new Set([...ticked].filter((id) => known.has(id)));
+  }, [ticked, zones]);
   const [shots, setShots] = useState<Map<string, Shot>>(new Map());
   const [busy, setBusy] = useState<string | null>(null);
   const [comment, setComment] = useState("");

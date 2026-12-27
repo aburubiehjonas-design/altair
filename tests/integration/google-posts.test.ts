@@ -885,6 +885,20 @@ describe("fin de l'accès Google et isolation", () => {
     const r = await googlePostsOutside(A.ctx, [est1], "2026-11-01", "2026-12-14");
     expect(r.later.map((p) => p.id)).toEqual([loin]);
     expect(r.older.map((p) => p.id)).toEqual([vieux]);
+    // Expirée, annulée ou retirée : listée 30 jours, sauf si le calendrier la montre déjà (tour 114).
+    await db
+      .update(schema.googlePosts)
+      .set({ status: "expire", scheduledFor: new Date("2026-11-29T10:00:00Z"), updatedAt: T })
+      .where(eq(schema.googlePosts.id, vieux));
+    const non = async (now: Date) =>
+      (await googlePostsOutside(A.ctx, [est1], "2026-11-01", "2026-12-14", now)).dropped.map((p) => p.id);
+    expect(await non(T)).toContain(vieux);
+    expect(await non(new Date(T.getTime() + 31 * 86_400_000))).not.toContain(vieux);
+    await db
+      .update(schema.googlePosts)
+      .set({ scheduledFor: new Date("2026-12-05T10:00:00Z") })
+      .where(eq(schema.googlePosts.id, vieux));
+    expect(await non(T)).not.toContain(vieux);
     // Le dernier jour du calendrier n'est pas répété.
     expect((await googlePostsOutside(A.ctx, [est1], "2026-11-01", "2027-03-03")).later).toEqual([]);
     await expect(googlePostsOutside(A.ctx, [estB], "2026-11-01", "2026-12-14")).rejects.toThrow();
@@ -1210,6 +1224,14 @@ describe("audit 360°, lot 8 : dates et suggestions", () => {
     };
     await expect(createGooglePost(E.ctx, est, ev, NOW)).rejects.toThrow(/sera terminé avant la publication/);
     await expect(createGooglePost(E.ctx, est, { ...ev, scheduledFor: "2027-03-10T10:00" }, NOW)).resolves.toBeTruthy();
+    // Fini à 14 h, publication à 18 h le même jour (C21-240).
+    const midi = { ...ev, eventStartTime: "11:00", eventEndTime: "14:00" };
+    await expect(createGooglePost(E.ctx, est, { ...midi, scheduledFor: "2027-03-12T18:00" }, NOW)).rejects.toThrow(
+      /sera terminé avant la publication/,
+    );
+    await expect(
+      createGooglePost(E.ctx, est, { ...midi, scheduledFor: "2027-03-12T09:00" }, NOW),
+    ).resolves.toBeTruthy();
   });
 
   it("fermeture de plusieurs jours : une seule actualité, sans la raison ; avis importé ancien ignoré", async () => {

@@ -63,12 +63,13 @@ import {
   addNote,
   changeImages,
   dropImages,
-  fillFields,
   drawnLooks,
   type DrawnLook,
   namedWords,
   type ImageChange,
 } from "./page-objects";
+import { fillFields, hideAnswered } from "./form-fields";
+import { countUnder, hideMasked } from "./over-annots";
 import { fullPagePlacement, pageView } from "./geometry";
 import { exactFontkit } from "@/lib/documents/pdf-scripts";
 import { pdfwrite } from "./pdfwrite";
@@ -563,8 +564,10 @@ async function numeroter(dir: string, inputs: InputFile[], o: Opts): Promise<Too
       });
     }
   });
+  const output = await pdfOut(dir, out, `${stem(p.name)}-numerote.pdf`, p, { pages: p.info.pages });
+  output.checks.push(...(await unseenOn(dir, p.path, out, chosen, "Numéros")));
   return {
-    outputs: [await pdfOut(dir, out, `${stem(p.name)}-numerote.pdf`, p, { pages: p.info.pages })],
+    outputs: [output],
     notes: [
       chosen.length === p.info.pages
         ? "Numéros ajoutés par-dessus le contenu, sans rien déplacer."
@@ -578,6 +581,39 @@ async function numeroter(dir: string, inputs: InputFile[], o: Opts): Promise<Too
     engines: ["pdf-lib", "Poppler"],
   };
 }
+/** Page abîmée où rien de ce qui a été ajouté ne s'affiche : dite, car le document sort quand même. */
+async function unseenOn(
+  dir: string,
+  before: string,
+  after: string,
+  chosen: number[],
+  label: string,
+): Promise<QcCheck[]> {
+  const lettersOf = async (file: string) => {
+    const r = await runEngine("pdftotext", ["-q", "-raw", "-enc", "UTF-8", file, "-"], {
+      cwd: dir,
+      maxOutputBytes: 128 * 1024 * 1024,
+      timeoutMs: 120_000,
+    });
+    return r.code === 0
+      ? r.stdout
+          .toString("utf8")
+          .split("\f")
+          .map((t) => t.replace(/\s/g, "").length)
+      : null;
+  };
+  const [old, now] = [await lettersOf(before), await lettersOf(after)];
+  const unseen = old && now ? chosen.filter((n) => (now[n - 1] ?? 0) <= (old[n - 1] ?? 0)) : [];
+  if (!unseen.length) return [];
+  return [
+    {
+      label,
+      status: "attention",
+      detail: `Peut ne pas se voir : ${pageList(unseen)}, écrite de façon abîmée. Passez le document dans « Réparer », puis recommencez.`,
+    },
+  ];
+}
+
 async function filigrane(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "modify");
@@ -614,8 +650,13 @@ async function filigrane(dir: string, inputs: InputFile[], o: Opts): Promise<Too
       });
     }
   });
+  const output = await pdfOut(dir, out, `${stem(p.name)}-filigrane.pdf`, p, {
+    pages: p.info.pages,
+    minRetention: 0.95,
+  });
+  output.checks.push(...(await unseenOn(dir, p.path, out, chosen, "Filigrane")));
   return {
-    outputs: [await pdfOut(dir, out, `${stem(p.name)}-filigrane.pdf`, p, { pages: p.info.pages, minRetention: 0.95 })],
+    outputs: [output],
     notes: [
       `« ${text} » à ${Math.round(opacity * 100)} % d'opacité sur ${chosen.length === p.info.pages ? "chaque page" : pluriel(chosen.length, "page")}.`,
     ],
@@ -652,7 +693,7 @@ async function modifier(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
   const edits = parseEdits(o.modifs ?? "", p.info.pages);
   const masks = edits.filter((e) => e.t === "masquer").length;
   const replaced = edits.filter((e) => e.t === "remplacer").length;
-  const { out, fontNotes, removed, tight, kept } = await applyEdits(dir, p, edits, inputs.slice(1));
+  const { out, fontNotes, removed, tight, kept, before, under } = await applyEdits(dir, p, edits, inputs.slice(1));
   const covered = replaced - removed.length;
   const gone = edits.filter((e) => e.t === "image-doc" && (e.d || e.i !== undefined)).length;
   const count = (t: string) => edits.filter((e) => e.t === t).length;
@@ -674,8 +715,16 @@ async function modifier(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
   const output = await pdfOut(dir, out, `${stem(p.name)}-modifie.pdf`, p, {
     pages: p.info.pages,
     minRetention: 0.95,
+    addedOver: count("texte") + replaced > 0,
+    ...(before ? { sourceTextPages: before } : {}),
     removedLines: removed.map((e) => ({ p: e.p, text: e.o })),
   });
+  if (under)
+    output.checks.push({
+      label: "Ajouts visibles",
+      status: "attention",
+      detail: `${pluriel(under, "ajout passe", "ajouts passent")} en partie sous un champ, un tampon ou une note du document, toujours dessinés par-dessus la page. Déplacez l'ajout, ou couvrez l'élément entier avec « Masquer ».`,
+    });
   if (tight.length)
     output.checks.push({
       label: "Champs du formulaire",
@@ -721,16 +770,22 @@ async function applyContentEdits(
   p: PreparedPdf,
   edits: Edit[],
   images: InputFile[],
-): Promise<{ p: PreparedPdf; tight: string[]; kept: number }> {
+): Promise<{ p: PreparedPdf; tight: string[]; kept: number; before?: string[] }> {
   const pics = edits.filter(
     (e): e is Extract<Edit, { t: "image" | "image-doc" }> => e.t === "image" || e.t === "image-doc",
   );
   const fields = edits.filter((e): e is Extract<Edit, { t: "champ" }> => e.t === "champ");
   let tight: string[] = [];
   let kept = 0;
+  let before: string[] | undefined;
   if (!pics.length && !fields.length) return { p, tight, kept };
   const edited = await withPdfLib(dir, p, async (doc) => {
-    if (fields.length) tight = fillFields(doc, fields, await fieldFont(doc, fields));
+    before = await textWithoutAnswers(
+      dir,
+      doc,
+      fields.map((e) => e.n),
+    );
+    if (fields.length) tight = await fillFields(doc, fields, await fieldFont(doc, fields));
     const embedded = new Map<number, EmbeddedImage>();
     const pageOf = new Map<number, ImageChange[]>();
     for (const e of pics) {
@@ -755,7 +810,27 @@ async function applyContentEdits(
   });
   // Réécriture : les images retirées ne restent pas dans le fichier.
   const path = await rewriteClean(dir, edited);
-  return { p: { ...p, path, viewPath: path }, tight, kept };
+  return { p: { ...p, path, viewPath: path }, tight, kept, before };
+}
+
+/** Texte des pages sans les réponses que l'on remplace, à comparer au résultat ; rien si aucun champ n'était déjà rempli. */
+async function textWithoutAnswers(dir: string, doc: PDFDocument, names: string[]): Promise<string[] | undefined> {
+  const restore = names.length ? hideAnswered(doc, names) : null;
+  if (!restore) return undefined;
+  const text = await textOf(dir, doc);
+  restore();
+  return text;
+}
+
+/** Texte des pages du document tel qu'il est en ce moment, avant de l'enregistrer pour de bon. */
+async function textOf(dir: string, doc: PDFDocument): Promise<string[] | undefined> {
+  const copy = join(dir, "avant-ajouts.pdf");
+  await writeFile(copy, await enregistrerPdf(doc, { useObjectStreams: true, updateFieldAppearances: false }));
+  const r = await runEngine("pdftotext", ["-q", "-enc", "UTF-8", copy, "-"], {
+    cwd: dir,
+    maxOutputBytes: 128 * 1024 * 1024,
+  });
+  return r.code === 0 ? splitPages(r.stdout.toString("utf8"), doc.getPageCount()) : undefined;
 }
 
 /** Cadre en points d'une zone donnée en fractions de la page affichée. */
@@ -813,6 +888,10 @@ export async function applyEdits(
   removed: Extract<Edit, { t: "remplacer" }>[];
   tight: string[];
   kept: number;
+  /** Ajouts passés sous un champ, un tampon ou une note de la page. */
+  under: number;
+  /** Texte des pages sans les anciennes réponses des champs remplis. */
+  before?: string[];
 }> {
   const content = await applyContentEdits(dir, p, edits, images);
   const { tight, kept } = content;
@@ -830,10 +909,16 @@ export async function applyEdits(
   // page ne peint rien).
   const background = covered ? await openPdf(await textFreeCopy(dir, p.path)) : null;
   const fontNotes: string[] = [];
+  let under = 0;
+  let before = content.before;
+  const byPage = new Map<number, Edit[]>();
+  for (const e of edits) pushTo(byPage, e.p, e);
   const out = await withPdfLib(dir, p, async (doc) => {
     doc.registerFontkit(exactFontkit);
     const fontFor = plainFonts(doc);
     const pages = doc.getPages();
+    const hidden = [...byPage].map(([n, own]) => hideMasked(pages[n - 1]!, own)).some((k) => k > 0);
+    if (hidden) before = (await textOf(dir, doc)) ?? before;
     const measure = replaced.length ? linePen(dir, doc, drawn) : null;
     const bgPages = new Map<number, Awaited<ReturnType<typeof doc.embedPage>>>();
     let fontKey = 0;
@@ -950,11 +1035,15 @@ export async function applyEdits(
         }
       }
     }
+    for (const [n, own] of byPage) {
+      const { box, rot } = pageView(pages[n - 1]!);
+      under += countUnder(pages[n - 1]!, own, shownSize(box, rot));
+    }
   });
   // Réécriture : l'ancien contenu des pages, remplacé, ne reste pas dans le fichier.
   const done = removed.size ? await rewriteClean(dir, out) : out;
   await textIsThere(dir, done, edits);
-  return { out: done, fontNotes, removed: [...removed], tight, kept };
+  return { out: done, fontNotes, removed: [...removed], tight, kept, before, under };
 }
 
 /**
@@ -963,17 +1052,21 @@ export async function applyEdits(
  */
 async function textIsThere(dir: string, out: string, edits: Edit[]) {
   const written = edits.flatMap((e) => ((e.t === "remplacer" || e.t === "texte") && e.v ? [{ p: e.p, v: e.v }] : []));
-  for (const n of new Set(written.map((e) => e.p))) {
+  const lostIn = async (n: number, order: string[]) => {
     const pg = ["-f", String(n), "-l", String(n)];
-    const r = await runEngine("pdftotext", ["-q", ...pg, "-enc", "UTF-8", out, "-"], { cwd: dir });
-    if (r.code !== 0) continue;
+    const r = await runEngine("pdftotext", ["-q", ...order, ...pg, "-enc", "UTF-8", out, "-"], { cwd: dir });
+    if (r.code !== 0) return false;
     const there = r.stdout.toString("utf8");
     const words = new Set(normalizedWords(there));
     const tight = there.replace(/\s/g, "");
-    const lost = written.some(({ p, v }) => {
+    return written.some(({ p, v }) => {
       const own = p === n ? normalizedWords(v).filter((w) => /[a-z0-9]{2}/.test(w)) : [];
       return own.length > 0 && !own.some((w) => words.has(w)) && !tight.includes(v.replace(/\s/g, ""));
     });
+  };
+  for (const n of new Set(written.map((e) => e.p))) {
+    // Posé sur un autre texte, l'ajout se lit mêlé à lui : relu dans l'ordre d'écriture avant de conclure.
+    const lost = (await lostIn(n, [])) && (await lostIn(n, ["-raw"]));
     if (lost)
       throw new PdfEngineError(
         `La page ${n} est écrite de façon abîmée : le texte modifié ne s'y afficherait pas. Passez le document dans « Réparer », puis recommencez.`,
@@ -2324,24 +2417,44 @@ async function comparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
     const seen = pa && pb ? await pageChange(pa, pb) : null;
     return seen !== null && !seen.changed;
   };
+  const readScan = async (p: PreparedPdf, n: number) => {
+    reportStep(`Lecture de la page scannée ${n} ${deNom(p.name)}`);
+    const image = await pageImage(dir, p, n);
+    const same = createHash("sha256")
+      .update(await readFile(image))
+      .digest("hex");
+    let text = known.get(same);
+    if (text === undefined) {
+      text = (await ocrImageFile(dir, (await uprightForOcr(dir, image)).path, "fra+eng", n)).text;
+      known.set(same, text);
+    }
+    await eraseImages(dir, `ocr-${n}`);
+    return text;
+  };
   for (const [i, p] of [a, b].entries())
+    for (const n of tooMany ? [] : bare[i]!)
+      texts[i]![n - 1] = i && (await resaved(n)) ? texts[0]![n - 1]! : await readScan(p, n);
+  // Scan annoté dans une seule version : son peu de texte ne dit rien de la page. Elle est lue comme l'autre, sinon tout le
+  // scan passerait pour retiré ou ajouté.
+  const amount = (t: string) => t.replace(/\s/g, "").length;
+  let left = OCR_MAX_PAGES_PER_JOB - count;
+  for (const [i, p] of [b, a].entries())
     for (const n of tooMany ? [] : bare[i]!) {
-      reportStep(`Lecture de la page scannée ${n} ${deNom(p.name)}`);
-      if (i && (await resaved(n))) {
-        texts[1]![n - 1] = texts[0]![n - 1]!;
+      const other = texts[1 - i]!;
+      const written = amount(other[n - 1] ?? "");
+      if (bare[1 - i]!.includes(n) || n > other.length || amount(texts[i]![n - 1]!) < 2 * written || left-- <= 0)
         continue;
-      }
-      const image = await pageImage(dir, p, n);
-      const same = createHash("sha256")
-        .update(await readFile(image))
-        .digest("hex");
-      let text = known.get(same);
-      if (text === undefined) {
-        text = (await ocrImageFile(dir, (await uprightForOcr(dir, image)).path, "fra+eng", n)).text;
-        known.set(same, text);
-      }
-      texts[i]![n - 1] = text;
-      await eraseImages(dir, `ocr-${n}`);
+      const text = await readScan(p, n);
+      if (amount(text) <= 1.5 * written) continue;
+      // Ligne écrite que la lecture n'a pas vue : elle est exacte, elle reste.
+      const read = new Set(text.split(/\s+/));
+      const missed = other[n - 1]!.split("\n").filter((l) =>
+        l
+          .trim()
+          .split(/\s+/)
+          .some((w) => w && !read.has(w)),
+      );
+      other[n - 1] = [text.trimEnd(), ...missed].join("\n");
     }
   const [ta, tb] = [texts[0]!, texts[1]!];
   const scans = !tooMany && texts.some((t, i) => bare[i]!.some((n) => t[n - 1]!.trim()));

@@ -36,7 +36,7 @@ export function CompteursCp({
   const periods = [...cp.periods].reverse();
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-3 gap-2 sm:gap-3 lg:grid-cols-6" data-leave-detail>
+      <div className="grid grid-cols-2 gap-2 min-[23rem]:grid-cols-3 sm:gap-3 lg:grid-cols-6" data-leave-detail>
         <Stat label="Acquis N-1" v={cp.acquiredPrev} />
         <Stat label="Pris N-1" v={cp.takenPrev} />
         <Stat label="Solde N-1" v={cp.balancePrev} />
@@ -48,7 +48,7 @@ export function CompteursCp({
         <Stat label="Pris N" v={cp.takenCur} />
         <Stat label="Solde N" v={cp.balanceCur} />
       </div>
-      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+      <div className="grid grid-cols-2 gap-2 min-[23rem]:grid-cols-3 sm:gap-3">
         <Stat label="Solde total" v={cp.total} />
         <Stat label="CP posés à venir" v={cp.upcoming} />
         <Stat label="Solde prévisionnel" v={cp.projected} hint="après les CP déjà posés" />

@@ -236,6 +236,13 @@ describe("état d'une pièce", () => {
   it("équipe : sans salarié, sans objet", () => {
     expect(teamVerdict([], ["dpae"]).state).toBe("na");
   });
+  it("équipe : les salariés à vérifier sont dits même quand un autre manque (C11-154)", () => {
+    const rows = (["manquant", "alerte", "alerte", "ok"] as const).map((status) => ({
+      filed: [],
+      pieces: [{ code: "visite" as const, status, detail: "" }],
+    }));
+    expect(teamVerdict(rows as never, ["visite"]).detail).toBe("1 salarié sur 4, 1 manquant, 2 à vérifier");
+  });
   it("équipe : « Voir » seulement s'il y a un fichier rangé (C11-095)", () => {
     const row = (code: "dpae" | "titre" | "contrat", status: "ok" | "alerte", filed: string[]) => ({
       filed,

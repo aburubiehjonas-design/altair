@@ -5,6 +5,7 @@ import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import Link from "next/link";
 import { D, Money, formatEUR } from "@/lib/finance";
 import { type listStaffMeals, mealPricingLabel, type staffMealRecap } from "@/lib/services/haccp/staff-meals";
+import { cn } from "@/components/ui/cn";
 import { Alert, Badge, Card, CardTitle, EmptyState, tableClass } from "@/components/ui/primitives";
 import { CancelForm } from "../../haccp/cancel-form";
 import { cancelStaffMealAction } from "./actions";
@@ -32,13 +33,21 @@ const shiftMonth = (m: string, n: number) => {
   const d = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1 + n, 1));
   return d.toISOString().slice(0, 7);
 };
-const eur = (v: string | null) => (v === null ? "Donnée manquante" : formatEUR(Money.of(v)));
+const MANQUE = "Donnée manquante";
+const eur = (v: string | null) => (v === null ? MANQUE : formatEUR(Money.of(v)));
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="min-w-0 rounded-xl bg-surface-2/60 p-4">
       <p className="text-meta font-medium text-muted">{label}</p>
-      <p className="num mt-2 text-h3 font-bold leading-none tracking-tight text-fg">{value}</p>
+      <p
+        className={cn(
+          "num mt-2 font-bold tracking-tight text-fg",
+          value === MANQUE ? "text-sm leading-tight" : "text-h3 leading-none",
+        )}
+      >
+        {value}
+      </p>
       {hint && <p className="mt-1.5 text-xs text-muted">{hint}</p>}
     </div>
   );
@@ -46,7 +55,7 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
 
 /** Un total dont aucun repas n'a de valeur connue n'est pas « 0,00 € » (C12-229). */
 const known = (total: Money, unknown: number, meals: number) =>
-  meals > 0 && unknown === meals ? "Donnée manquante" : formatEUR(total);
+  meals > 0 && unknown === meals ? MANQUE : formatEUR(total);
 
 /** Les quatre totaux du mois. */
 function Totaux({ totals }: { totals: Recap["totals"] }) {
@@ -139,6 +148,7 @@ export function Recapitulatif({
     <Card>
       <CardTitle
         hint="Estimation de gestion, non validée par la paie"
+        wrap
         action={
           <span className="flex items-center gap-3 text-sm">
             <Link href={qs(shiftMonth(month, -1))} className="font-medium text-accent hover:underline">

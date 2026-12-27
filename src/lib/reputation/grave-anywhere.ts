@@ -20,13 +20,16 @@ const GRAVE_ANYWHERE: RegExp[] = [
   ),
   /\b(?:stranger|waiter|man|guy|customer) (?:\w+ )?(?:took|taking) (?:\w+ )?(?:photos?|pictures?|videos?) of my (?:daughter|son|kids?|children|wife|sister)\b(?! for us)/,
   /\b(?:serv|vend|donn)\w* (?:du |de l'|de la |des )(?:vin|alcool|biere|bieres|cocktails) a (?:des |un |une )?(?:ados?|adolescents?|mineure?s?|enfants?)\b/,
-  /\b(?:livreur|serveur|serveuse|patron|client|videur|cuisinier) (?:\w+ )?a (?:bouscul|insult|humili|menac|touch|dragu)\w+\b/,
+  /\b(?:livreur|serveur|serveuse|patron|client|videur|cuisinier|barman|inconnu|homme) (?:\w+ )?a (?:(?:bouscul|insult|humili|menac|dragu|tripot|pelot)\w+\b|(?:touch|caress|embrass)\w+ (?:m[ao]n?|mes|sa|notre|nos) )/,
   /\bplafond (?:\w+ ){0,2}tomb\w+/,
   // Personnel qui a bu.
   /\b(?:sent(?:ait|aient|ant) (?:tres |fort )?(?:l'alcool|la vinasse|la biere)|(?:smell(?:ed|ing|s|t)?|reek(?:ed|ing|s)?|stank|stunk) (?:\w+ )?(?:of|like) (?:alcohol|booze|beer|weed)|olia\w* a (?:alcohol|cerveza)|puzzava\w* di (?:alcol\w*|vino|birra)|(?:roch|stank)\w* nach (?:alkohol|bier)|cheirava\w* a (?:alcool|vinho|cerveja)|(?:rook|stonk) naar (?:alcohol|drank|bier)|(?:smierdzial|pachnial)\w* alkoholem)/,
   /пахло (?:алкоголем|перегаром)|酒臭|满身酒气|滿身酒氣|一身酒气|一身酒氣|술 ?냄새|رائحة (?:الكحول|الخمر)/,
   // Fils électriques à nu.
   /\b(?:(?:fils?|cables?|prises?) (?:electriques? )?(?:\w+ )?(?:denudee?s?|a nu|arrachee?s?)|(?:exposed|bare|live|loose) (?:electric\w* )?(?:wir(?:es?|ing)|cables?)|cables? (?:electricos? )?(?:sueltos?|pelados?)|(?:fili|cavi) (?:elettrici )?scopert\w+|offene\w* (?:strom)?kabel|losse (?:stroom)?(?:kabels?|draden)|fios? (?:eletricos? )?(?:soltos?|descarnados?)|(?:gole|wystajace) (?:kable|przewody))\b/,
+  // Client en fauteuil ou handicapé laissé dehors ou porté (tour 84) ; « accessible en fauteuil » reste un compliment.
+  /\b(?:pas|aucun|sans|impossible) (?:d'|de |un )?(?:acces|accessible|entrer|accueillir)\b[^.!?]{0,30}\b(?:fauteuils?|handicap\w*|pmr|mobilite reduite)\b|\b(?:fauteuil|handicap\w*|pmr)\b[^.!?]{0,40}\b(?:ne (?:passe|rentre|passait|rentrait) pas|(?:du|fallu) (?:me|le|la|nous) porter)\b/,
+  /\b(?:not|no|isn't|wasn't|without) (?:\w+ )?(?:wheelchair|disabled|step-free) (?:access\w*|friendly)\b|\bcarr(?:y|ied) (?:me|him|her|my \w+) (?:up|down|in|inside|over)\b[^.!?]{0,30}\b(?:steps?|stairs|wheelchair)\b/,
   // Français
   /\bmal au (?:ventre|coeur)\b|\bmaux? d(?:e |'\s?)(?:ventre|estomac)\b|\bmal a l'estomac\b/,
   /\b(?:criait?|criaient|crie|hurlait?|hurlaient|hurle|gueulait?|gueulaient) (?:\w+ )?(?:sur|apres|contre) (?:l[ae]s? |l'|un |une |s(?:on|a|es) |nous\b|moi\b|m(?:on|a|es) )/,

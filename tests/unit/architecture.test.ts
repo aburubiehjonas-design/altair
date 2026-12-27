@@ -100,7 +100,6 @@ const NO_PERMISSION: Record<string, string> = {
   "product-photos.ts": "cache en mémoire des photos publiques",
   "reservation-self-service.ts": "page publique du client, protégée par un jeton secret à usage limité",
   "setup.ts": "installation initiale, protégée par ALTAIR_SETUP_TOKEN et refusée dès qu'un compte existe",
-  "signup.ts": "inscription publique d'un nouveau restaurant",
   "stock-expiry-auto.ts": "tâche planifiée du serveur (dates limites), aucune personne derrière",
   "edit-conflict.ts":
     "lit seulement le nom et l'heure du dernier changement d'une fiche, appelé par des actions déjà gardées",

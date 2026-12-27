@@ -10,7 +10,13 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D } from "@/lib/finance";
-import { labelMatcher, labelSimilarity, normalizeLabel, MATCH_THRESHOLD } from "@/lib/finance/document-match";
+import {
+  knownUnit,
+  labelMatcher,
+  labelSimilarity,
+  normalizeLabel,
+  MATCH_THRESHOLD,
+} from "@/lib/finance/document-match";
 import type { InventoryFileRow } from "@/lib/imports/inventory-file";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -21,7 +27,6 @@ import { PURCHASE_UNITS as PURCHASE_UNITS_FOR_IMPORT } from "@/lib/services/purc
 import { DomainError } from "@/lib/errors";
 import { souffleur } from "@/lib/web/souffleur";
 import { isCalendarDay } from "@/lib/format/date-heure";
-import { valeurDe } from "@/lib/format/dictionnaire";
 
 export class InventoryImportError extends DomainError {}
 
@@ -78,52 +83,7 @@ export function guessCategory(category: string | null, name: string): "food" | "
 
 /** Unité de stock reconnue d'une cellule (kg, g, L, cl, pièce, bouteille…), sinon null. */
 export function stockUnitOf(raw: string | null): string | null {
-  if (!raw) return null;
-  const u = normalizeLabel(raw).replace(/ /g, "");
-  const map: Record<string, string> = {
-    kg: "kg",
-    kgs: "kg",
-    kilo: "kg",
-    kilos: "kg",
-    g: "g",
-    gr: "g",
-    gramme: "g",
-    grammes: "g",
-    l: "L",
-    lt: "L",
-    litre: "L",
-    litres: "L",
-    cl: "cl",
-    piece: "pièce",
-    pieces: "pièce",
-    pce: "pièce",
-    pces: "pièce",
-    pc: "pièce",
-    u: "pièce",
-    unite: "pièce",
-    unites: "pièce",
-    botte: "botte",
-    bottes: "botte",
-    bouteille: "bouteille",
-    bouteilles: "bouteille",
-    btl: "bouteille",
-    fut: "fût",
-    futs: "fût",
-    colis: "colis",
-    carton: "carton",
-    cartons: "carton",
-    lot: "lot",
-    lots: "lot",
-    caisse: "caisse",
-    caisses: "caisse",
-    pack: "pack",
-    packs: "pack",
-    bib: "BIB",
-    bibs: "BIB",
-    sachet: "sachet",
-    sachets: "sachet",
-  };
-  const v = valeurDe(map, u) ?? null;
+  const v = knownUnit(raw);
   return v && (PURCHASE_UNITS_FOR_IMPORT as readonly string[]).includes(v) ? v : null;
 }
 
