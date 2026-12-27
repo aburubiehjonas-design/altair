@@ -6,6 +6,7 @@
  * dans les documents du salarié : rien n'est saisi deux fois. Ici, un responsable HACCP (haccp.manage) peut les ajouter
  * sans avoir les droits RH ; l'équipe (haccp.record, tablette comprise) fait signer les règles.
  */
+import { rangerParNom } from "@/lib/format/ordre";
 import { allFor } from "@/lib/db/concurrency";
 import { openFileData, sealFileData } from "@/lib/team/file-crypt";
 import { createHash } from "node:crypto";
@@ -64,7 +65,11 @@ export async function renfortsASigner(
       ),
     )
     .orderBy(asc(E.lastName), asc(E.firstName));
-  return rows.map((r) => ({ employeeId: r.id, name: `${r.firstName} ${r.lastName}`.trim() }));
+  return rangerParNom(
+    rows,
+    (r) => r.lastName,
+    (r) => r.firstName,
+  ).map((r) => ({ employeeId: r.id, name: `${r.firstName} ${r.lastName}`.trim() }));
 }
 
 /** Salarié actif de l'établissement, sinon refus (un autre établissement ou une autre organisation ne passent pas). */
@@ -173,7 +178,11 @@ export async function personnelBoard(
     training: (StaffRow["training"] & { fileTrainingId: string | null }) | null;
     /** Jour d'arrivée, tant qu'il n'est pas passé. */
     arrivesOn: string | null;
-  })[] = staff.map((s) => {
+  })[] = rangerParNom(
+    staff,
+    (s) => s.lastName,
+    (s) => s.firstName,
+  ).map((s) => {
     const t = lastTraining.get(s.id),
       sig = lastSignature.get(s.id);
     const withFile = trainings.find((x) => x.employeeId === s.id && x.fileId);
