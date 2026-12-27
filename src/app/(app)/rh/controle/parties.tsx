@@ -146,7 +146,30 @@ export const groupes = (pieces: Piece[], gaps: Controle["gaps"]) =>
 type Lien = (code: string, employeeId: string) => string;
 type Groupe = ReturnType<typeof groupes>[number];
 
+/** Au-delà, les noms se replient : 50 salariés sans DPAE poussaient les autres pièces hors de l'écran (C02-275). */
+const NAMES = 12;
+
+function Noms({ list, href }: { list: Groupe["list"]; href: Lien }) {
+  return (
+    <div className="mt-2 flex flex-wrap gap-1.5">
+      {list.map((x) => (
+        <Link
+          key={x.employeeId}
+          href={href(x.code, x.employeeId)}
+          title={x.detail}
+          className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-xs font-semibold hover:border-accent"
+        >
+          <span className={cn("h-2 w-2 rounded-full", DOT[x.status])} />
+          {x.name}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
 function PieceAFaire({ g, href }: { g: Groupe; href: Lien }) {
+  // Trois noms de trop ne valent pas un repli.
+  const more = g.list.length > NAMES + 3 ? g.list.length - NAMES : 0;
   return (
     <li className="py-3" data-gap={g.piece.code}>
       <p className="flex items-center gap-2 font-semibold">
@@ -154,19 +177,15 @@ function PieceAFaire({ g, href }: { g: Groupe; href: Lien }) {
         {g.piece.label}
         <span className="whitespace-nowrap font-normal text-muted">· {g.list.length}</span>
       </p>
-      <div className="mt-2 flex flex-wrap gap-1.5">
-        {g.list.map((x) => (
-          <Link
-            key={x.employeeId}
-            href={href(x.code, x.employeeId)}
-            title={x.detail}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-xs font-semibold hover:border-accent"
-          >
-            <span className={cn("h-2 w-2 rounded-full", DOT[x.status])} />
-            {x.name}
-          </Link>
-        ))}
-      </div>
+      <Noms list={more ? g.list.slice(0, NAMES) : g.list} href={href} />
+      {more > 0 && (
+        <details className="text-xs text-muted" data-gap-more>
+          <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-accent lg:min-h-8">
+            Voir les {more} autres
+          </summary>
+          <Noms list={g.list.slice(NAMES)} href={href} />
+        </details>
+      )}
       {new Set(g.list.map((x) => x.detail)).size === 1 ? (
         <p className="mt-1.5 text-xs text-muted">{g.list[0]!.detail}</p>
       ) : (
