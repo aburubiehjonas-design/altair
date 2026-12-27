@@ -27,6 +27,7 @@ import {
   approveGooglePost,
   cancelGooglePost,
   createGooglePost,
+  googlePostsOutside,
   listGooglePosts,
   publishGooglePostNow,
   retryGooglePost,
@@ -872,6 +873,22 @@ describe("fin de l'accès Google et isolation", () => {
       label: "réglages des actualités Google",
       count: 1,
     });
+  });
+
+  it("hors du calendrier : prévues plus tard et publiées il y a longtemps restent visibles (tour 111)", async () => {
+    const loin = await createGooglePost(A.ctx, est1, { ...MANUAL("2027-03-03T10:00"), summary: "Dans trois mois" }, T);
+    const vieux = await createGooglePost(A.ctx, est1, { ...MANUAL("2027-03-04T10:00"), summary: "Déjà ancienne" }, T);
+    await db
+      .update(schema.googlePosts)
+      .set({ status: "publie", scheduledFor: new Date("2026-06-01T10:00:00Z") })
+      .where(eq(schema.googlePosts.id, vieux));
+    const r = await googlePostsOutside(A.ctx, [est1], "2026-11-01", "2026-12-14");
+    expect(r.later.map((p) => p.id)).toEqual([loin]);
+    expect(r.older.map((p) => p.id)).toEqual([vieux]);
+    // Le dernier jour du calendrier n'est pas répété.
+    expect((await googlePostsOutside(A.ctx, [est1], "2026-11-01", "2027-03-03")).later).toEqual([]);
+    await expect(googlePostsOutside(A.ctx, [estB], "2026-11-01", "2026-12-14")).rejects.toThrow();
+    await db.delete(schema.googlePosts).where(inArray(schema.googlePosts.id, [loin, vieux]));
   });
 
   it("calendrier : seulement les établissements de l'organisation", async () => {

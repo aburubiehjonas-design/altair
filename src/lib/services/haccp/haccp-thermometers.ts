@@ -200,7 +200,13 @@ export async function retireThermometer(ctx: AccessContext, id: string, dbx: DB 
   await requireEstablishment(ctx, t.establishmentId, dbx);
   if (t.archivedAt) return;
   await dbx.transaction(async (tx) => {
-    await tx.update(H).set({ archivedAt: new Date() }).where(eq(H.id, id));
+    // Déjà retiré entre-temps par une vérification : sa date reste, elle sert à le remettre si la vérification est annulée.
+    const [done] = await tx
+      .update(H)
+      .set({ archivedAt: new Date() })
+      .where(and(eq(H.id, id), isNull(H.archivedAt)))
+      .returning({ id: H.id });
+    if (!done) return;
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

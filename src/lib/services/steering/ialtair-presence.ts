@@ -912,7 +912,7 @@ export const heuresSup: Reponseur = async (d) => {
         const vus = contratsDe.get(l)!;
         const jours = dates.get(l)!;
         const contrat = contratLe(e.id, jours.toSorted().at(-1)!);
-        // Forfait en jours ou dirigeant : pas d'heures supplémentaires (L3121-62), quelle que soit la durée d'origine (C02-249).
+        // Forfait en jours, stage ou dirigeant : pas d'heures supplémentaires (L3121-62), quelle que soit la durée d'origine (C02-249).
         if (workRegime(contrat) !== "heures") {
           forfaits.add(e.id);
           return n;
@@ -960,7 +960,9 @@ export const heuresSup: Reponseur = async (d) => {
     aSavoir: [
       "Heures au-delà de 35 h et du contrat, par semaine du lundi au dimanche. Une semaine compte dans la période où elle finit.",
       ...(forfaits.size
-        ? ["Un contrat au forfait en jours ou de dirigeant n'a pas d'heures supplémentaires : ses heures n'y sont pas."]
+        ? [
+            "Un stagiaire, un forfait en jours ou un dirigeant n'a pas d'heures supplémentaires : ses heures n'y sont pas.",
+          ]
         : []),
       ...(avecConges
         ? ["Un jour de congé payé dans la semaine compte pour savoir si les 35 h sont dépassées, comme dans la paie."]

@@ -14,6 +14,7 @@ import { REGISTER_REMINDER_DAYS } from "@/lib/admin/registers";
 import { dueState } from "@/lib/business-docs/rules";
 import { DomainError, NotFoundError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { cleNom } from "@/lib/format/sans-accent";
 import { leftOn } from "@/lib/team/hr";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -25,7 +26,7 @@ const uuid = z.string().uuid();
 
 /** Une formation en remplace une autre de même nature ; seules les « autres » se distinguent par leur nom. */
 const sameAs = (r: { employeeId: string; category: string; title: string }) =>
-  `${r.employeeId}|${r.category}${r.category === "securite" ? `|${r.title.trim().toLocaleLowerCase("fr")}` : ""}`;
+  `${r.employeeId}|${r.category}${r.category === "securite" ? `|${cleNom(r.title) || r.title.trim()}` : ""}`;
 
 async function rowsOf(organizationId: string, establishmentId: string, dbx: DB) {
   return dbx
@@ -153,10 +154,12 @@ export async function trainingsDigest(organizationId: string, establishmentId: s
   const by = new Map<string, { category: string; label: string; people: Set<string>; last: string }>();
   for (const r of valid) {
     const label = safetyTrainingLabel(r.category, r.title);
-    const g = by.get(label) ?? { category: r.category, label, people: new Set<string>(), last: r.doneOn! };
+    // « Travail en hauteur » et « travail en  hauteur » : une seule ligne au registre.
+    const key = cleNom(label) || label;
+    const g = by.get(key) ?? { category: r.category, label, people: new Set<string>(), last: r.doneOn! };
     g.people.add(r.employeeId);
     if (r.doneOn! > g.last) g.last = r.doneOn!;
-    by.set(label, g);
+    by.set(key, g);
   }
   return [...by.values()].map((g) => ({ category: g.category, label: g.label, people: g.people.size, last: g.last }));
 }

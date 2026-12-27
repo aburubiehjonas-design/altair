@@ -164,7 +164,7 @@ describe("tour 36 : tournures des prix, des heures et du crédit (CA15-52)", () 
   });
   it("crédit, quantité à vendre, fraction", () => {
     expect(dire("Un crédit de 30 000 € sur 5 ans, ça fait combien par mois ?")).toContain(
-      "500,00 € par mois sans compter",
+      "500,00 € par mois sur 60 mois, sans compter",
     );
     expect(dire("crédit de 30 000 € sur 5 ans à 4 %")).toContain("552,50 € par mois");
     expect(dire("Combien de burgers à 16 € pour faire 2 000 € ?")).toContain("125 burgers");

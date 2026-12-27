@@ -211,6 +211,7 @@ export async function rhInspectionCheck(
         contractKind: root.kind,
         hiredOn: root.startDate,
         leftOn: exit,
+        birthDate: e.birthDate,
         registerGaps: registerGaps({
           birthDate: e.birthDate,
           nationality: e.nationality,

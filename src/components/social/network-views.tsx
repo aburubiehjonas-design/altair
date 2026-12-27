@@ -3,6 +3,7 @@
  * Publications (semaine), Programmer (photo, carrousel, story), Mes photos (photothèque commune avec Google),
  * Statistiques, Profil (Instagram, lecture seule) ou Ma page (Facebook, modifiable), Connexion et automatique.
  */
+import { apercu } from "@/lib/format/apercu";
 import { Suspense } from "react";
 import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import { versionPublication } from "@/lib/marketing/version-vue";
@@ -824,7 +825,7 @@ export async function SocialStatsAll({ s, sp }: { s: Session; sp: SP }) {
                 {rows.map(({ p, n }) => (
                   <li key={`${p.id}-${n}`} className="rounded-2xl border border-border bg-surface p-4 shadow-xs">
                     <Link href={`/reseaux-sociaux/${p.id}`} className="block text-sm font-semibold hover:text-accent">
-                      {p.visualTitle ?? (p.caption.slice(0, 40) || kindLabel(p.kind))}
+                      {p.visualTitle ?? (apercu(p.caption, 40) || kindLabel(p.kind))}
                     </Link>
                     <p className="text-xs text-muted">
                       {LABEL[n]} · {frLongDay(p.day, todayParis())} à {p.time} · {kindLabel(p.kind)}
@@ -875,7 +876,7 @@ export async function SocialStatsAll({ s, sp }: { s: Session; sp: SP }) {
                       <tr key={`${p.id}-${n}`}>
                         <td className="min-w-48">
                           <Link href={`/reseaux-sociaux/${p.id}`} className="hover:text-accent">
-                            {p.visualTitle ?? (p.caption.slice(0, 40) || kindLabel(p.kind))}
+                            {p.visualTitle ?? (apercu(p.caption, 40) || kindLabel(p.kind))}
                           </Link>
                           <span className="block text-xs text-muted">
                             {frLongDay(p.day, todayParis())} à {p.time} · {kindLabel(p.kind)}

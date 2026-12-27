@@ -46,8 +46,10 @@ function oversights(people: readonly EmployeeMonth[], first: string, last: strin
     if (myPass?.status === "a_verifier") transportPending.push({ id, name });
     if (myPass?.text && myTransport.some((t) => t.kind === "transports_publics")) transportTwice.push({ id, name });
     if (own.some((c) => hiredWithin(own, c, first, last) && !c.dpaeStatus)) entriesWithoutDpae.push({ id, name });
-    const date = mv.exits.at(-1);
-    if (date) exits.push({ id, name, date, earlier: mv.exits.slice(0, -1) });
+    // Fin d'un stage ou d'un mandat : ni solde de tout compte ni attestation France Travail (C02-261).
+    const left = mv.exits.filter((d) => own.some((c) => c.endDate === d && isEmployment(c.kind)));
+    const date = left.at(-1);
+    if (date) exits.push({ id, name, date, earlier: left.slice(0, -1) });
     if (r && r.workedMin > 0 && !r.contract) withoutContract.push({ id, name });
     else if (
       r &&

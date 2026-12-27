@@ -19,6 +19,8 @@ import {
   reviewAssignees,
   saveReputationPolicy,
 } from "@/lib/services/marketing/reputation-policy";
+import { marketingMonthlyReport } from "@/lib/services/marketing/monthly-report";
+import { seriousTopics } from "@/lib/reputation/avis-grave";
 import { listAlerts } from "@/lib/services/core/alerts";
 import { createRule, runAutomations } from "@/lib/services/steering/automations";
 import { PermissionDeniedError, type AccessContext, type Role } from "@/lib/auth/permissions";
@@ -346,6 +348,40 @@ describe("alerte sujet sensible (v0.698)", () => {
     );
     expect(await bell(u.director!, "avis_alerte")).toHaveLength(before + 1);
     expect(await bell(u.manager!, "avis_alerte")).toHaveLength(0);
+  });
+});
+
+describe("alerte sujet sensible à toute note et dans toutes les langues (C21-233)", () => {
+  it.each([
+    [5, "Très bon. Ma fille a fait une réaction allergique dans la soirée.", 1],
+    [3, "Buena comida. Mi bolso desapareció durante la cena.", 1],
+    [5, "Super repas, équipe attentive à mon allergie, merci !", 0],
+    [3, "The waiter was a bit rude and slow.", 0],
+    [5, "Parfait, jamais malade en dix ans.", 0],
+    [5, "Délicieux, mais mon mari a été malade toute la nuit.", 1],
+  ])("%i ★ « %s » : %i alerte", async (rating, text, expected) => {
+    const before = (await bell(u.director!, "avis_alerte")).length;
+    await addReview(
+      ctxOf.manager!,
+      { establishmentId: est1, source: "google", reviewedOn: TODAY, rating, author: `Fictif ${text.length}`, text },
+      TODAY,
+    );
+    expect(await bell(u.director!, "avis_alerte")).toHaveLength(before + expected);
+  });
+
+  it("le rapport du mois compte les mêmes avis", async () => {
+    const report = await marketingMonthlyReport({ ...ctxOf.director! }, est1, TODAY.slice(0, 7));
+    const rows = await db
+      .select({ rating: schema.reviews.rating, text: schema.reviews.text })
+      .from(schema.reviews)
+      .where(
+        and(
+          eq(schema.reviews.establishmentId, est1),
+          sql`to_char(${schema.reviews.reviewedOn}, 'YYYY-MM') = '2026-11'`,
+        ),
+      );
+    expect(report.reviews!.sensitive).toBe(rows.filter((r) => seriousTopics(r.rating, r.text).length).length);
+    expect(report.reviews!.sensitive).toBeGreaterThanOrEqual(3);
   });
 });
 

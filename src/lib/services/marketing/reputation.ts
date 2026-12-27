@@ -48,7 +48,8 @@ import {
 } from "@/lib/reports/closing";
 import { TAKEN_BY_PERSON } from "@/lib/reputation/reponse-annulee";
 import { REVIEW_GONE, splitTranslation } from "@/lib/google/moderation";
-import { checkAutoReply, draftLanguage, sensitiveTopics } from "@/lib/reputation/reply-safety";
+import { apologyInstead, seriousTopics } from "@/lib/reputation/avis-grave";
+import { checkAutoReply, draftLanguage } from "@/lib/reputation/reply-safety";
 import { writeAudit } from "@/lib/services/core/audit";
 import { automationState } from "@/lib/services/steering/automation-state";
 import { replyKeywords } from "@/lib/services/marketing/reply-keywords";
@@ -258,17 +259,17 @@ export async function applyReviewRules(
   const recent = rows.filter((r) => r.reviewedOn >= since && r.reviewedOn <= today);
   const toAlert = recent.filter((r) => out.actions.get(r.id) === "alerte");
   const toPass = recent.filter((r) => out.actions.get(r.id) === "transmettre");
-  // Sujet sensible (v0.698) : un avis 1 à 3 ★ qui parle d'hygiène, d'intoxication, d'allergie, de facturation… alerte
-  // tout de suite, même si la règle de sa note ne le prévoit pas.
-  const lowIds = recent.filter((r) => r.rating <= 3 && out.actions.get(r.id) !== "alerte").map((r) => r.id);
-  const sensitive = lowIds.length
+  // Sujet sensible (v0.698) : un avis qui parle d'hygiène, d'intoxication, d'allergie, de facturation… alerte tout de suite,
+  // même si la règle de sa note ne le prévoit pas ; à toute note et dans toutes les langues (C21-233).
+  const otherIds = recent.filter((r) => out.actions.get(r.id) !== "alerte").map((r) => r.id);
+  const sensitive = otherIds.length
     ? (
         await tx
-          .select({ id: V.id, text: V.text })
+          .select({ id: V.id, rating: V.rating, text: V.text })
           .from(V)
-          .where(and(eq(V.organizationId, ctx.organizationId), inArray(V.id, lowIds), isNull(V.alertedAt)))
+          .where(and(eq(V.organizationId, ctx.organizationId), inArray(V.id, otherIds), isNull(V.alertedAt)))
       )
-        .map((x) => ({ id: x.id, topics: sensitiveTopics(x.text).map((t) => t.label) }))
+        .map((x) => ({ id: x.id, topics: seriousTopics(x.rating, x.text) }))
         .filter((x) => x.topics.length)
     : [];
   if (!toAlert.length && !toPass.length && !sensitive.length) return out;
@@ -836,16 +837,19 @@ export async function getReview(ctx: AccessContext, id: string, dbx: DB = defaul
   const level = policy.levels[Number(levelOf(r.rating)) as Level];
   // Même langue que la publication automatique : un avis en espagnol reçoit une proposition en espagnol.
   const { language, template } = draftLanguage(splitTranslation(r.text).original, level.template, policy.language);
-  const built = buildReplyDraft(r, {
-    establishment: name,
-    signature: signatureFor(settings.signature, name, language),
-    action: level.action,
-    template,
-    keywords: await replyKeywords(ctx.organizationId, r.establishmentId, level.keywords, policy.forbiddenWords, dbx),
-    tone: policy.tone,
-    language,
-    forbiddenWords: policy.forbiddenWords,
-  });
+  const built = buildReplyDraft(
+    r,
+    apologyInstead(r, {
+      establishment: name,
+      signature: signatureFor(settings.signature, name, language),
+      action: level.action,
+      template,
+      keywords: await replyKeywords(ctx.organizationId, r.establishmentId, level.keywords, policy.forbiddenWords, dbx),
+      tone: policy.tone,
+      language,
+      forbiddenWords: policy.forbiddenWords,
+    }),
+  );
   const [assignee] = r.assignedTo
     ? await dbx
         .select({ id: schema.users.id, name: schema.users.displayName })
