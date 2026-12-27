@@ -306,3 +306,34 @@ describe("tour 119", () => {
     expect(JSON.stringify(b)).toMatch(/31 décembre|31\/12/);
   });
 });
+
+describe("moins de 16 ans et tournures relues (CA15-217, CA15-218)", () => {
+  it.each(["Un jeune de 15 ans peut faire 35 h", "Quel repos entre deux journées pour un apprenti de 15 ans ?"])(
+    "%s : 14 heures de repos",
+    async (q) => {
+      const r = await dire(q);
+      expect(r.titre).toMatch(/moins de 16 ans/);
+      expect(r.texte).toMatch(/14 heures de repos/);
+    },
+  );
+  it("à 17 ans, le repos reste de 12 heures", async () => {
+    expect((await dire("Quel repos entre deux journées pour un apprenti de 17 ans ?")).texte).toMatch(
+      /12 heures de repos/,
+    );
+  });
+  it.each([
+    ["Heures d'un salarié de moins de 18 ans", /moins de 18 ans/],
+    ["Un serveur de 15 ans peut finir à 21 h ?", /mineur le soir/],
+    ["Je n'arrive pas à joindre Karim", /sans nouvelles/],
+    ["Je n'arrive pas à joindre l'Urssaf", /Urssaf/],
+    ["Lightspeed ne répond plus", /caisse/],
+    ["Mon compte Lightspeed ne répond plus", /compte relié/],
+    ["Karim et Emma ne sont pas venus", /personne manque/],
+    ["Deux serveurs ne sont pas venus", /personne manque/],
+    ["Les clients ne sont pas venus", /Réservations/],
+    ["Paul et Lina vomissent", /va mal/],
+    ["Un client vomit", /client a été malade/],
+    ["J'ai oublié la déclaration d'embauche", /non déclaré/],
+    ["La tablette est perdue", /couper l'accès/],
+  ])("%s", async (q, titre) => expect((await dire(q)).titre).toMatch(titre));
+});
