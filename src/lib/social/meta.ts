@@ -585,6 +585,27 @@ export async function publishFacebookVideo(
   return { id: b.id, permalink };
 }
 
+/**
+ * Où en est une vidéo envoyée à Facebook (tour 82) : la page rend son identifiant tout de suite, puis la prépare ; la vidéo
+ * peut encore être refusée. Documentation de Meta relue le 27/12/2026, « Video Status » (`video_status` : ready, processing, error)
+ * et « Reels Publishing API » (`processing_phase.error.message`). null : réponse sans état connu.
+ */
+export async function facebookVideoStatus(
+  c: MetaConnection,
+  id: string,
+  fetcher: MetaFetcher = defaultFetcher(),
+): Promise<{ state: "ready" | "processing" | "error"; reason: string | null } | null> {
+  const b = await call(fetcher, c.token, "GET", `/${id}`, { fields: "status" });
+  const s = (b.status ?? {}) as Record<string, unknown>;
+  const state = s.video_status;
+  if (state !== "ready" && state !== "processing" && state !== "error") return null;
+  const phases = [s.uploading_phase, s.processing_phase, s.publishing_phase] as (
+    { error?: { message?: unknown } } | undefined
+  )[];
+  const reason = phases.map((p) => p?.error?.message).find((m): m is string => typeof m === "string" && !!m.trim());
+  return { state, reason: reason?.trim().slice(0, 200) ?? null };
+}
+
 /* ──────────────── Statistiques ──────────────── */
 
 /** Valeur d'un indicateur dans une réponse « insights » (values[0].value ou total_value.value). */
@@ -1146,6 +1167,7 @@ function mockResponse(method: string, url: URL, body: URLSearchParams): { status
     };
   if (method === "GET" && /\/insights$/.test(p))
     return { status: 200, body: { data: [{ name: "post_total_media_view_unique", values: [{ value: 80 }] }] } };
+  if (method === "GET" && fields === "status") return { status: 200, body: { status: { video_status: "ready" } } };
   if (method === "GET" && fields === "permalink")
     return { status: 200, body: { permalink: `https://www.instagram.com/p/test${p.slice(1)}/` } };
   if (method === "GET" && fields === "permalink_url")

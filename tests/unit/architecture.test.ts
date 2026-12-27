@@ -33,6 +33,7 @@ const NO_PERMISSION: Record<string, string> = {
   "offer.ts": "offre attribuée à l'inscription, dans la transaction de la confirmation, sans personne connectée",
   "google-posts-envoi.ts":
     "passe du planificateur ; « publier maintenant » passe par publishGooglePostNow (google-posts), qui vérifie marketing.manage",
+  "social-video-suivi.ts": "planificateur : relit chez Facebook les vidéos déjà envoyées, sans personne connectée",
   "social-commun.ts": "aucune écriture en base : le seul « update » calcule l'empreinte d'une légende",
   "pennylane-synchro.ts":
     "étapes internes de la lecture Pennylane, lancées par runPennylaneSync (pennylane) ; à la main, syncPennylane vérifie bank.manage",
