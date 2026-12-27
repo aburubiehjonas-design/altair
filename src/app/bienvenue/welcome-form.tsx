@@ -5,6 +5,7 @@ import { CoupureLien } from "@/app/reinitialiser/reset-form";
 import Link from "next/link";
 import { Link2Off } from "lucide-react";
 import { AuthResult } from "@/app/inscription/auth-result";
+import { DejaConnecte, type Connecte } from "@/app/inscription/deja-connecte";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
 import { hideUrlToken, useUrlToken } from "@/lib/react/use-url-token";
@@ -44,7 +45,7 @@ function DeadLink({ status }: { status: "expired" | "invalid" | "missing" }) {
 }
 
 /** Le jeton arrive dans le fragment d'URL (#jeton=…) : il n'apparaît jamais dans les journaux du serveur web. */
-export function WelcomeForm() {
+export function WelcomeForm({ connecte }: { connecte: Connecte }) {
   const urlToken = useUrlToken({ onglet: true });
   const token = urlToken ?? "";
   const router = useRouter();
@@ -84,6 +85,7 @@ export function WelcomeForm() {
   return (
     <form action={action} onSubmit={submit} onInput={verifierConfirmation} className="space-y-4">
       <input type="hidden" name="token" value={token} />
+      <DejaConnecte connecte={connecte} pour={info} />
       <p className="text-sm">
         Bonjour <strong>{info.name}</strong>, choisissez votre mot de passe pour accéder à l&apos;espace{" "}
         <strong>{deLieu(info.organization)}</strong>.

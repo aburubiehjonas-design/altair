@@ -4,7 +4,7 @@ import { Mail, Network, Phone, X } from "lucide-react";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, CardTitle, Select } from "@/components/ui/primitives";
 import { LongList } from "@/components/ui/long-list";
-import { formatPhone } from "@/lib/contact";
+import { formatPhone, telHref } from "@/lib/contact";
 import { RESTAURANT_STYLES } from "@/lib/etablissement/style";
 import { pluriel } from "@/lib/format/pluriel";
 import { formatSiret } from "@/lib/platform/assistance";
@@ -134,7 +134,7 @@ function Restaurant({ e, company, allGroups }: { e: Etablissement; company: stri
         <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs">
           {e.contactPhone && (
             <a
-              href={`tel:${e.contactPhone}`}
+              href={telHref(e.contactPhone)}
               className="inline-flex min-h-8 items-center gap-1 text-accent hover:underline pointer-coarse:min-h-11"
             >
               <Phone className="h-3.5 w-3.5" aria-hidden />

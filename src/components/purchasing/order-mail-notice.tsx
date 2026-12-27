@@ -1,4 +1,4 @@
-import { formatPhone } from "@/lib/contact";
+import { formatPhone, telHref } from "@/lib/contact";
 import { Phone } from "lucide-react";
 import { MailLink } from "./mail-link";
 import { buttonClass } from "@/components/ui/primitives";
@@ -6,8 +6,6 @@ import type { PrefilledMail } from "@/lib/purchasing/mail-link";
 import type { OrderMailState } from "@/lib/purchasing/order-mail-state";
 
 const at = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
-/** « 01 23 45 67 89 » → « tel:0123456789 » (le + international est gardé). */
-export const telHref = (phone: string) => `tel:${phone.replace(/\(0\)/, "").replace(/[^\d+]/g, "")}`;
 
 /**
  * Transmission de la commande au fournisseur (audit Achats AC-01 et AC-02, v0.587) : ce qui est vraiment parti, et quoi faire

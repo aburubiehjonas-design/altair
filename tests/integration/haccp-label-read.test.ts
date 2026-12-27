@@ -59,6 +59,8 @@ describe("Produit retrouvé par son code-barres (H-16)", () => {
       name: "Crème 35 % 1 L",
       error: null,
     });
+    // Tour 147 : le code du carton retrouve le produit dont la fiche porte le code de l'unité.
+    expect((await traceItemByBarcode(A.ctx, "13017620422000")).name).toBe("Crème 35 % 1 L");
     expect((await traceItemByBarcode(B.ctx, "3017620422003")).name).toBeNull();
     expect((await traceItemByBarcode(A.ctx, "3017620422004")).error).not.toBeNull();
   });

@@ -17,6 +17,7 @@ import { dbActivity } from "@/lib/services/platform/db-explorer";
 import {
   clientUsage,
   closeAccountSessions,
+  correctAccountEmail,
   searchAccounts,
   sendAccountResetLink,
   setClientModules,
@@ -59,6 +60,7 @@ describe("accès réservé", () => {
       () => unlockAccount(R.userId, C.userId),
       () => sendAccountResetLink(R.userId, C.userId),
       () => closeAccountSessions(R.userId, C.userId),
+      () => correctAccountEmail(R.userId, C.userId, { email: "autre@essai.test", reason: "au téléphone" }),
       () => exportAdminJournal(R.userId, {}),
       () => setClientModules(R.userId, C.org.id, ["haccp"]),
       () => clientUsage(R.userId, C.org.id),
@@ -460,5 +462,50 @@ describe("téléphone perdu ou volé (C14-257)", () => {
       label: "Journal de l'administration téléchargé",
       detail: expect.stringMatching(new RegExp(`^${f.fileName}, ${total} actions?$`)),
     });
+  });
+});
+
+describe("adresse e-mail fausse ou perdue (C14-261)", () => {
+  const fix = (userId: string, email: string, reason = "la personne, au téléphone") =>
+    correctAccountEmail(A.userId, userId, { email, reason }, META);
+
+  it("corrige l'adresse, annule les anciens liens, l'écrit au journal du restaurant", async () => {
+    const old = await emailOf(C.userId);
+    await db.insert(schema.accountInvites).values({
+      userId: C.userId,
+      organizationId: C.org.id,
+      createdBy: C.userId,
+      tokenHash: "lien-ouvert",
+      expiresAt: new Date(Date.now() + 3_600_000),
+    });
+    expect(await fix(C.userId, "  Bonne.Adresse@Essai.TEST ")).toMatchObject({ email: "bonne.adresse@essai.test" });
+    expect(await emailOf(C.userId)).toBe("bonne.adresse@essai.test");
+    const links = await db
+      .select({ usedAt: schema.accountInvites.usedAt })
+      .from(schema.accountInvites)
+      .where(eq(schema.accountInvites.userId, C.userId));
+    expect(links.every((l) => l.usedAt)).toBe(true);
+    const [line] = await audits("platform.account_email");
+    // Adresses masquées au journal, comme partout.
+    expect(line!.org).toBe(C.org.id);
+    expect(JSON.stringify(line)).toContain("masqué");
+    expect(JSON.stringify(line)).not.toContain(old);
+    // Le journal de l'administration dit la personne et le motif, jamais ses adresses.
+    const { lines } = await adminJournal(A.userId, { kind: "comptes" });
+    expect(lines[0]!.label).toBe("E-mail de connexion corrigé par ALTAIR");
+    expect(lines[0]!.detail).toContain("Motif : la personne, au téléphone");
+    expect(lines[0]!.detail).not.toContain("@");
+  });
+
+  it("refuse une adresse prise, mal écrite, inchangée, un motif vide, un administrateur ALTAIR", async () => {
+    const before = await emailOf(C.userId);
+    await db.update(schema.users).set({ email: "prise@essai.test" }).where(eq(schema.users.id, R.userId));
+    await expect(fix(C.userId, "Prise@essai.test")).rejects.toThrow(/déjà utilisée/);
+    await expect(fix(C.userId, "pas une adresse")).rejects.toThrow(/mal écrite/);
+    await expect(fix(C.userId, before)).rejects.toThrow(/déjà l'adresse/);
+    await expect(fix(C.userId, "x@essai.test", " ")).rejects.toThrow(/qui l'a demandé/);
+    await expect(fix(A.userId, "x@essai.test")).rejects.toThrow(/administrateur ALTAIR/);
+    expect(await emailOf(C.userId)).toBe(before);
+    expect(await audits("platform.account_email")).toHaveLength(1);
   });
 });

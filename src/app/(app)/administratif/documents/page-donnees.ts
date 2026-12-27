@@ -1,4 +1,5 @@
 /** Recherche et choix de dépôt de la page Administratif › Documents, sans affichage (découpée au tour 124 de l'audit 360°, chantier 12). */
+import { motsDe } from "@/lib/administratif/mots-cherches";
 import { FAMILIES, pieceByCode } from "@/lib/administratif/catalogue";
 import { type AdminDoc, type PieceView } from "@/lib/services/administratif/administratif-board";
 import { type DocumentExtra } from "@/lib/services/administratif/administratif-documents";
@@ -33,7 +34,7 @@ export function searchDocuments({
       t = plain([...named(d), ...more].filter(Boolean).join(" "));
     return !!has && words.every((w) => has.has(w) || t.includes(w));
   };
-  const pieceNamed = (x: PieceView) => matches(x.label, x.hint, ...x.docs.flatMap(named));
+  const pieceNamed = (x: PieceView) => matches(x.label, x.hint, motsDe(x.code), ...x.docs.flatMap(named));
   const found = all.filter((x) => pieceNamed(x) || x.docs.some((d) => reads(d, x.label, x.hint)));
   const foundArchives = archives.filter((d) => matches(...named(d)) || reads(d));
   // Pourquoi un document sort alors que son nom ne dit rien du mot cherché.

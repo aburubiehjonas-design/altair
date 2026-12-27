@@ -9,13 +9,20 @@ import { ACCOUNT_FILTERS, parseAccountFilter, searchAccounts } from "@/lib/servi
 import { ActionForm } from "@/components/ui/action-form";
 import { FilterChips } from "@/components/ui/filter-chips";
 import { Pager } from "@/components/ui/pager";
-import { Badge, Card, EmptyState, buttonClass } from "@/components/ui/primitives";
+import { Badge, Card, EmptyState, Input, Label, buttonClass } from "@/components/ui/primitives";
 import { pluriel } from "@/lib/format/pluriel";
 import { pageParam, param } from "@/lib/web/params";
+import { AdminCodeField } from "../admin-code-field";
 import { AdminDialog } from "../admin-dialog";
 import { platformMetadata } from "../metadata";
 import { dateTimeFr, iconButton, num } from "../tabs";
-import { closeAccountSessionsAction, sendAccountResetLinkAction, unlockAccountAction } from "./actions";
+import {
+  closeAccountSessionsAction,
+  correctAccountEmailAction,
+  resendConfirmationAction,
+  sendAccountResetLinkAction,
+  unlockAccountAction,
+} from "./actions";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR · Comptes");
 export const dynamic = "force-dynamic";
@@ -96,6 +103,7 @@ export default async function PlatformAccountsPage({
                     <p className="flex flex-wrap items-center gap-1.5">
                       <span className="font-semibold text-fg">{a.displayName}</span>
                       {a.lock && <Badge tone="danger">{LOCK_LABEL[a.lock]}</Badge>}
+                      {a.unconfirmed && <Badge tone="warning">Adresse non confirmée</Badge>}
                       {a.disabled && <Badge tone="neutral">Désactivé</Badge>}
                       {a.platformAdmin && <Badge tone="info">Admin ALTAIR</Badge>}
                     </p>
@@ -158,37 +166,103 @@ export default async function PlatformAccountsPage({
                         </>
                       }
                     >
-                      <h3 className="mb-1 font-semibold text-fg">Mot de passe oublié</h3>
-                      <ActionForm
-                        action={sendAccountResetLinkAction}
-                        uneFois
-                        hidden={{ userId: a.id }}
-                        submit="Envoyer le lien"
-                        pending="Envoi…"
-                      >
-                        <p className="text-muted">
-                          Un e-mail part à <span className="break-all font-medium text-fg">{a.email}</span> avec un lien
-                          valable 1 heure. Vous ne voyez pas ce lien, et le mot de passe actuel marche tant que la
-                          personne n&apos;en choisit pas un autre.
-                        </p>
-                      </ActionForm>
+                      {a.unconfirmed && (
+                        <>
+                          <h3 className="mb-1 font-semibold text-fg">Lien de confirmation jamais ouvert</h3>
+                          <ActionForm
+                            action={resendConfirmationAction}
+                            uneFois
+                            hidden={{ userId: a.id }}
+                            submit="Renvoyer le lien de confirmation"
+                            pending="Envoi…"
+                          >
+                            <p className="text-muted">
+                              La personne ne peut pas se connecter avant d&apos;ouvrir le lien envoyé à{" "}
+                              <span className="break-all font-medium text-fg">{a.email}</span>. Sans confirmation,
+                              l&apos;inscription est effacée au bout de 7 jours. Adresse mal tapée ? Corrigez-la plus
+                              bas : le lien repart tout seul.
+                            </p>
+                          </ActionForm>
+                        </>
+                      )}
+                      {!a.unconfirmed && (
+                        <>
+                          <h3 className="mb-1 font-semibold text-fg">Mot de passe oublié</h3>
+                          <ActionForm
+                            action={sendAccountResetLinkAction}
+                            uneFois
+                            hidden={{ userId: a.id }}
+                            submit="Envoyer le lien"
+                            pending="Envoi…"
+                          >
+                            <p className="text-muted">
+                              Un e-mail part à <span className="break-all font-medium text-fg">{a.email}</span> avec un
+                              lien valable 1 heure. Vous ne voyez pas ce lien, et le mot de passe actuel marche tant que
+                              la personne n&apos;en choisit pas un autre.
+                            </p>
+                          </ActionForm>
+                          <h3 className="mb-1 mt-5 border-t border-border pt-4 font-semibold text-fg">
+                            Téléphone perdu ou volé
+                          </h3>
+                          <ActionForm
+                            action={closeAccountSessionsAction}
+                            hidden={{ userId: a.id }}
+                            submit="Déconnecter tous ses appareils"
+                            pending="Déconnexion…"
+                            buttonClass={`${buttonClass("secondary", "md")} pointer-coarse:min-h-11`}
+                          >
+                            <p className="text-muted">
+                              {a.sessions > 0
+                                ? `${pluriel(a.sessions, "connexion ouverte", "connexions ouvertes")} en ce moment. Tout se ferme, et les notifications s'arrêtent sur ses appareils.`
+                                : "Aucune connexion ouverte en ce moment. Les notifications s'arrêtent sur ses appareils."}{" "}
+                              Son mot de passe ne change pas : si quelqu&apos;un d&apos;autre le connaît, envoyez aussi
+                              le lien ci-dessus.
+                            </p>
+                          </ActionForm>
+                        </>
+                      )}
                       <h3 className="mb-1 mt-5 border-t border-border pt-4 font-semibold text-fg">
-                        Téléphone perdu ou volé
+                        Adresse e-mail fausse ou perdue
                       </h3>
                       <ActionForm
-                        action={closeAccountSessionsAction}
+                        action={correctAccountEmailAction}
+                        uneFois
                         hidden={{ userId: a.id }}
-                        submit="Déconnecter tous ses appareils"
-                        pending="Déconnexion…"
+                        submit="Corriger l'adresse"
                         buttonClass={`${buttonClass("secondary", "md")} pointer-coarse:min-h-11`}
                       >
                         <p className="text-muted">
-                          {a.sessions > 0
-                            ? `${pluriel(a.sessions, "connexion ouverte", "connexions ouvertes")} en ce moment. Tout se ferme, et les notifications s'arrêtent sur ses appareils.`
-                            : "Aucune connexion ouverte en ce moment. Les notifications s'arrêtent sur ses appareils."}{" "}
-                          Son mot de passe ne change pas : si quelqu&apos;un d&apos;autre le connaît, envoyez aussi le
-                          lien ci-dessus.
+                          La personne se connectera avec la nouvelle adresse.
+                          {!a.unconfirmed && " L'ancienne reçoit un e-mail qui le dit."} Vérifiez d&apos;abord que
+                          c&apos;est bien cette personne qui vous appelle.
                         </p>
+                        <div>
+                          <Label htmlFor={`mail-${a.id}`} required>
+                            Nouvelle adresse
+                          </Label>
+                          <Input
+                            id={`mail-${a.id}`}
+                            name="email"
+                            type="email"
+                            autoComplete="off"
+                            required
+                            maxLength={200}
+                          />
+                        </div>
+                        <div>
+                          <Label htmlFor={`motif-${a.id}`} required>
+                            Demandé par (qui, comment)
+                          </Label>
+                          <Input
+                            id={`motif-${a.id}`}
+                            name="motif"
+                            required
+                            minLength={5}
+                            maxLength={200}
+                            placeholder="Ex. : la personne, au téléphone"
+                          />
+                        </div>
+                        <AdminCodeField id={`code-${a.id}`} />
                       </ActionForm>
                     </AdminDialog>
                   </div>

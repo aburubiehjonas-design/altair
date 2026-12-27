@@ -368,7 +368,7 @@ export async function createReceptionAction(_p: FormState, f: FormData): Promise
   try {
     payload = JSON.parse(str(f, "payload")) as ReceptionInput;
   } catch {
-    return { status: "error", message: "Formulaire illisible : rechargez la page." };
+    return { status: "error", message: "Formulaire illisible : rouvrez la page." };
   }
   let id: string;
   const file = f.get("photo");
@@ -438,14 +438,15 @@ async function run(
 
 export async function recordCleaningAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
-  return run("haccp.record", async (ctx) => {
+  const r = await run("haccp.record", async (ctx) => {
     const taskIds = f.getAll("taskId").map(String);
     const photos: Record<string, Uint8Array> = {};
     for (const id of taskIds) {
       const file = f.get(`p:${id}`);
       if (file instanceof File && file.size > 0) photos[id] = await octetsRecus(file);
     }
-    let retires: string[] = [];
+    let retires: string[] = [],
+      dejaFaits: string[] = [];
     const n = await recordCleaning(
       ctx,
       {
@@ -456,13 +457,21 @@ export async function recordCleaningAction(_p: FormState, f: FormData): Promise<
         auRetrait: (noms) => {
           retires = noms;
         },
+        dejaFaits: (noms) => {
+          dejaFaits = noms;
+        },
       },
       undefined,
       photos,
     );
     const ecartes = retires.length ? ` Plus au plan, non enregistré : ${retires.join(", ")}.` : "";
-    return `${pluriel(n, "poste nettoyé enregistré")}.${ecartes}`;
+    // Un collègue l'avait validé entre-temps : « 2 postes enregistrés » pour 3 cochés ne disait pas lequel manquait (C01-373).
+    const faits = dejaFaits.length ? ` Déjà validé aujourd'hui, non compté deux fois : ${dejaFaits.join(", ")}.` : "";
+    return `${pluriel(n, "poste nettoyé enregistré")}.${ecartes}${faits}`;
   });
+  // La tablette n'a pas de bouton pour recharger : la liste reprend les postes et leurs validations du moment (C01-374).
+  if (r.status === "error") revalidatePath("/haccp/nettoyage", "layout");
+  return r;
 }
 export async function cancelCleaningAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);

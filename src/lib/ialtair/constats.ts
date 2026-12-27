@@ -28,7 +28,7 @@ const SALE =
 const APPAREIL =
   "fours?|clim|climatisation|ventilation|chauffe (?:plats?|assiettes?)|plonge|lave (?:vaisselle|verres?|linge)|friteuses?|plaques?|piano|hottes?|extraction|grills?|salamandre|micro ondes?|machines? (?:a (?:cafe|glacons?|laver)|sous vide)|robots?|mixeurs?|batteurs?|bain marie|toaster|gaufrier|crepiere|planchas?|percolateur|tireuse|trancheuse|petrin|monte charge|monte plats?|cellule(?: de refroidissement)?|balances?";
 const EN_PANNE =
-  "en panne|(?:marche|chauffe|fonctionne|s allume|demarre|tourne|ferme|refroidit|vidange|evacue|aspire|repond)(?:nt)? (?:plus|pas|mal)|a(?: \\w+)? lache|hs|cassee?s?|est morte?|disjoncte\\w*|fait (?:tout )?sauter|fait des etincelles";
+  "en panne|remarche (?:plus|pas)|(?:marche|chauffe|fonctionne|s allume|demarre|tourne|ferme|refroidit|vidange|evacue|aspire|repond)(?:nt)? (?:plus|pas|mal)|a(?: \\w+)? lache|hs|cassee?s?|est morte?|disjoncte\\w*|fait (?:tout )?sauter|fait des etincelles";
 const PERSONNE =
   "(?:(?:le|la|mon|ma|un|une|notre) )?(?:serveu\\w+|cuisini\\w+|cuistot|commis|plongeu\\w+|chef|cheffe|second|barman|barmaid|pizzaiolo|patissi\\w+|runner|manager|apprentie?|stagiaire|extra|salariee?|employee?|equipiere?|collegue|responsable)|(?!(?:le|la|les|l|un|une|des|du|de|mon|ma|mes|ca|cela|tout|rien|on|ils?|elles?|je|et|personne|livraison|commande|marchandise|facture|loyer|client|cliente|groupe|depanneur|livreur|fournisseur|colis|bebe|chien)(?= ))[a-z]{3,}";
 const PAPIER =

@@ -24,6 +24,8 @@ export function useLabelReading({
   // réception ; ailleurs elle est rappelée, et l'équipe tape la date après ouverture.
   const [printedDlc, setPrintedDlc] = useState<string | null>(null);
   const usageRef = useRef(usage);
+  /** Date du code scanné sur le carton : plus sûre que la lecture d'une photo, qui ne la remplace pas. */
+  const scannedDlc = useRef<string | null>(null);
   /** Ce qui a été rempli d'après la photo, à distinguer de ce que l'équipe a tapé. */
   const filled = useRef({ lot: "", dlc: "" });
   /** Lecture en cours : une réponse arrivée après l'enregistrement, ou après une autre photo, ne vaut plus (C12-256). */
@@ -58,16 +60,35 @@ export function useLabelReading({
       const r = await readTraceLabelAction(fd);
       if (mine !== turn.current) return;
       fill(r.lot, r.dlc);
-      setPrintedDlc(r.dlc ?? null);
+      setPrintedDlc(scannedDlc.current ?? r.dlc ?? null);
       setRead(r.lot || r.dlc ? "found" : "none");
     } catch {
       if (mine === turn.current) setRead("none");
     }
   };
+  /** Code scanné sur le carton : remplit les champs vides ou remplis par la photo, jamais ce que l'équipe a tapé. */
+  const scanned = (lot: string | null, dlc: string | null) => {
+    if (dlc) {
+      scannedDlc.current = dlc;
+      setPrintedDlc(dlc);
+    }
+    const put = (field: HTMLInputElement | null, key: "lot" | "dlc", value: string | null) => {
+      if (!field || !value || (field.value && field.value !== filled.current[key])) return;
+      field.value = value;
+      filled.current[key] = "";
+    };
+    put(lotRef.current, "lot", lot);
+    put(dlcRef.current, "dlc", usageRef.current === "reception" ? dlc : null);
+  };
+  /** Photo retirée : ce qui vient du code scanné reste. */
+  const forgetPhoto = () => {
+    setRead("idle");
+    setPrintedDlc(scannedDlc.current);
+  };
   /** L'étiquette suivante repart de zéro. */
   const forget = () => {
-    setRead("idle");
-    setPrintedDlc(null);
+    scannedDlc.current = null;
+    forgetPhoto();
   };
   useEffect(() => {
     if (!complete?.photoIds.length) return;
@@ -85,7 +106,7 @@ export function useLabelReading({
       if (!turn.current) return;
       turn.current++;
       fill(null, null);
-      forget();
+      forgetPhoto();
       return;
     }
     const fd = new FormData();
@@ -100,5 +121,5 @@ export function useLabelReading({
     filled.current = { lot: "", dlc: "" };
     usageRef.current = "reception";
   };
-  return { lotRef, dlcRef, read, printedDlc, follow, forget, backToReception };
+  return { lotRef, dlcRef, read, printedDlc, follow, forget, scanned, backToReception };
 }

@@ -77,7 +77,7 @@ export async function recordTemperatures(
       );
     }
     if (data.entries.some((e) => e.temperature.trim() !== "" && !e.clientRef))
-      throw new HaccpError("Relevé hors ligne invalide : rechargez la page.");
+      throw new HaccpError("Relevé hors ligne invalide : rouvrez la page.");
   }
   let filled = data.entries.filter((e) => e.temperature.trim() !== "");
   const refs = filled.map((e) => e.clientRef).filter((r): r is string => !!r);
@@ -148,7 +148,7 @@ export async function recordTemperatures(
   const rows = filled.map((e) => {
     const q = byId.get(e.equipmentId);
     if (!q || q.establishmentId !== data.establishmentId || !activeAt(q.archivedAt, readAt))
-      throw new HaccpError("Un équipement est introuvable ou archivé : rechargez la page.", { code: "introuvable" });
+      throw new HaccpError("Un équipement est introuvable ou archivé : rouvrez la page.", { code: "introuvable" });
     let t: string;
     try {
       t = parseTemperature(e.temperature);

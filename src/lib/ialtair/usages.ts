@@ -4450,7 +4450,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:m a|nous a|a ete|ont|a|s est fait) (?:vole|volee|voles|cambriole|cambriolee|braque)|cambriolage|braquage",
+        "(?:m a|nous a|a ete|ont|a|s est fait) (?:vole|volee|voles|cambriole|cambriolee|braque)|cambriolage|braquage|(?:que faire|quoi faire|qui (?:appeler|prevenir)) (?:\\w+ ){0,2}(?:en cas de|apres un) vol",
       ),
     ],
     sauf: mots("combien|quels?|quelles?|liste"),
@@ -6294,6 +6294,20 @@ const USAGES: readonly RegleDite[] = [
   // « On peut servir un tartare ? », puis « et à un enfant ? » (C15-1517).
   {
     si: [
+      mots("quand|quelle date|date de fin|fin"),
+      mots("prets?|credits?|emprunts?"),
+      mots("finit|fini|termine\\w*|fin|solde\\w*|rembourse\\w*|dernier\\w*"),
+    ],
+    sauf: mots("impots?|tva|avoir|avoirs|fournisseurs?|salariee?s?|materiel|combien|stock"),
+    dit: {
+      titre: "Fin d'un prêt",
+      texte:
+        "La date est sur le tableau d'amortissement remis par votre banque, à la dernière ligne. Il est souvent dans votre espace bancaire en ligne, avec le contrat de prêt. Ce tableau n'est pas dans ALTAIR. Pour ce qu'il reste à rembourser, demandez « Combien il me reste à rembourser sur mon prêt ? ».",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
       mots("tartares?|carpaccios?|viande crue|steak (?:cru|bleu|saignant)"),
       mots("enfants?|bebe|petits?|gamins?|enceintes?|agees?"),
     ],
@@ -6327,15 +6341,15 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("clotur\\w*|fin d exercice"),
-      mots("comptes?|exercice|bilan|annee comptable"),
-      mots("quand|date|quel jour"),
+      mots("clotur\\w*|fin d exercice|(?:se )?(?:termine|finit)|fin de (?:mon|l|notre|mes)"),
+      mots("comptes?|exercice|bilan|annee comptable|comptables?"),
+      mots("quand|date|quel (?:jour|mois)"),
     ],
     sauf: mots("banque|bancaire|caisse|journee"),
     dit: {
       titre: "Clôture des comptes",
       texte:
-        "La date est écrite dans vos statuts et sur votre dernier bilan : c'est souvent le 31 décembre, mais pas toujours. Je ne la connais pas. Avant ce jour, comptez le stock, réunissez les factures qui manquent et vérifiez les notes à recevoir. Une société fait ensuite approuver ses comptes dans les six mois. Votre expert-comptable fixe le calendrier.",
+        "La date est écrite dans vos statuts et sur votre dernier bilan : c'est souvent le 31 décembre, mais pas toujours. Si vous l'avez indiquée dans ALTAIR, elle est dans Administration, « Exercice et impôt ». Avant ce jour, comptez le stock, réunissez les factures qui manquent et vérifiez les notes à recevoir. Une société fait ensuite approuver ses comptes dans les six mois. Votre expert-comptable fixe le calendrier.",
       certitude: "partielle",
     },
   },

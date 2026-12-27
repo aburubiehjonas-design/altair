@@ -64,6 +64,20 @@ export function dedupPurchaseWindow(expenses: readonly ExpenseInput[], period: P
   };
 }
 
+/** Une facture a plusieurs lignes ici quand ses articles n'entrent pas ensemble en stock : son montant entier se compare à la charge. */
+function wholeInvoices(purchases: readonly CogsPurchaseInput[]): CogsPurchaseInput[] {
+  const parts = groupBy(purchases, (p) => [p.invoiceId, p.establishmentId, p.category].join("|"));
+  // Une pièce étalée sur plusieurs dates garde ses parts : seules celles du même jour se réunissent.
+  return [...parts.values()].flatMap((ps) =>
+    ps.length === 1
+      ? ps
+      : [...groupBy(ps, (p) => p.date).values()].map((same) => ({
+          ...same[0]!,
+          amountHt: Money.sum(same.map((p) => Money.of(p.amountHt))).toStorage(),
+        })),
+  );
+}
+
 /**
  * `purchases` doit couvrir au moins {@link dedupPurchaseWindow} : une facture est recherchée sur toute la période de la charge.
  * `period` ne sert qu'à proratiser le montant exclu affiché (FIN-ALLOC-001).
@@ -81,7 +95,7 @@ export function detectDoubleCounting(
   };
   // Factures rangées par restaurant et catégorie : tout relire pour chaque charge arrêtait le serveur (C13-208).
   const shelf = (x: { establishmentId: string; category: string }) => `${x.establishmentId}|${x.category}`;
-  const byShelf = groupBy(expenses.some(isDedupCandidate) ? purchases : [], shelf);
+  const byShelf = groupBy(expenses.some(isDedupCandidate) ? wholeInvoices(purchases) : [], shelf);
   for (const e of expenses) {
     if (!isDedupCandidate(e)) {
       kept.push(strip(e));

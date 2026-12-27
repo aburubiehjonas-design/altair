@@ -24,7 +24,7 @@ export async function createGroupCampaignAction(_p: FormState, f: FormData): Pro
         sites: ids.map((id) => ({ establishmentId: id, budget: String(f.get(`budget_${id}`) ?? "") })),
       });
       revalidatePath("/marketing-aujourdhui/campagnes");
-      const base = `Campagne créée : ${r.created} établissement${r.created > 1 ? "s" : ""} ${r.created > 1 ? "doivent" : "doit"} la valider.`;
+      const base = `Campagne créée : ${r.created} établissement${r.created > 1 ? "s" : ""} ${r.created > 1 ? "doivent" : "doit"} la valider.${r.closed.length ? ` Ce jour-là, noté fermé : ${r.closed.join(", ")}.` : ""}`;
       return {
         status: r.notes.length ? "error" : "success",
         message: r.notes.length

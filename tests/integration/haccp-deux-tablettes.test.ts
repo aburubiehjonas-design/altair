@@ -16,6 +16,11 @@ import { addCoolingPoint, finishCooling, startCooling } from "@/lib/services/hac
 import { closeCorrectiveAction, openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
 import { saveContract } from "@/lib/services/haccp/pest-control";
 import { recordLabVisit, saveLabContract, setLabResult } from "@/lib/services/haccp/lab-sampling";
+import {
+  cancelProductTemperature,
+  finishProductTemperature,
+  startProductTemperature,
+} from "@/lib/services/haccp/haccp-trace";
 import { addThermometer, recordThermometerCheck } from "@/lib/services/haccp/haccp-thermometers";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -69,6 +74,35 @@ describe("deux tablettes au même instant", () => {
       ]);
       expect(reussis(r)).toBe(1);
     }
+  });
+
+  it("C01-375 : suivi fini ou annulé par un collègue, le refus dit sa mesure et que l'autre n'est pas gardée", async () => {
+    const s = await startCooling(lea, { establishmentId: est, productLabel: "Velouté", temperature: "75" });
+    await finishCooling(tom, { id: s.id, temperature: "3.5" });
+    const refus = /« Velouté » est déjà terminé à 3,5 °C \(à .+\) : votre mesure n'est pas enregistrée/;
+    await expect(finishCooling(lea, { id: s.id, temperature: "8" })).rejects.toThrow(refus);
+    await expect(addCoolingPoint(lea, { id: s.id, temperature: "8" })).rejects.toThrow(refus);
+
+    const chaud = () =>
+      startProductTemperature(lea, {
+        establishmentId: est,
+        kind: "remise_en_temperature",
+        productLabel: "Gratin",
+        temperature: "4",
+      });
+    const g = await chaud();
+    const r = await Promise.allSettled(
+      [lea, tom].map((c) => finishProductTemperature(c, { id: g.id, temperature: "70" })),
+    );
+    expect(reussis(r)).toBe(1);
+    expect(String((r.find((x) => x.status === "rejected") as PromiseRejectedResult).reason)).toMatch(
+      /« Gratin » est déjà terminé à 70,0 °C .+votre mesure n'est pas enregistrée/,
+    );
+    const h = await chaud();
+    await cancelProductTemperature(A.ctx, h.id, "Plat jeté avant la fin");
+    await expect(finishProductTemperature(lea, { id: h.id, temperature: "70" })).rejects.toThrow(
+      /« Gratin » est annulé/,
+    );
   });
 
   it("liste déjà remplie : l'écran sait par qui, sans compter la veille ni un passage annulé", async () => {

@@ -5,6 +5,8 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { GroupBookingError, getGroupBooking } from "@/lib/services/marketing/group-bookings";
 import { changeText, paidPax, serviceLabel, stateLabel, totalMismatch, vatSummary } from "@/lib/groups/club";
+import { closedAmong } from "@/lib/services/reservations/reservations-fermetures";
+import { todayParis } from "@/lib/web/scope";
 import { Money, formatEUR } from "@/lib/finance";
 import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { dateFr, premierDuMois } from "@/lib/format/premier-du-mois";
@@ -62,6 +64,8 @@ export default async function GroupePage({ params }: { params: Promise<{ id: str
     throw e;
   }
   const g = d.group;
+  // Ouverte depuis l'alerte ou « Aujourd'hui », la fiche taisait la fermeture que la liste signale (C04-348).
+  const shut = g.state !== "annulee" && (await closedAmong(s.ctx, d.establishmentId, todayParis(), [g.day])).size > 0;
   const mismatch = d.prices ? totalMismatch(g) : null;
   const vat = d.prices ? vatSummary(g) : null;
   return (
@@ -86,6 +90,13 @@ export default async function GroupePage({ params }: { params: Promise<{ id: str
           <Alert tone="danger" title="Groupe annulé par le Club">
             {d.cancelledAt ? `Annulation reçue le ${stamp(d.cancelledAt)}.` : null} Il n&apos;est plus compté au
             planning.
+          </Alert>
+        </div>
+      )}
+      {shut && (
+        <div className="mb-4" data-group-closed>
+          <Alert tone="warning" title="Restaurant noté fermé ce jour-là">
+            Prévenez le Club, ou corrigez vos fermetures si vous ouvrez pour ce groupe.
           </Alert>
         </div>
       )}

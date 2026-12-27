@@ -24,6 +24,7 @@ import {
   type PartnerTarget,
 } from "@/lib/reservations/channels";
 import { addDays } from "@/lib/reservations/rules";
+import { siteBase } from "@/lib/reservations/self-cancel";
 import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -72,6 +73,43 @@ export async function trackedBookingLink(
     : null;
 }
 
+/** Jeton d'une page de réservation dans un lien : 18 octets tirés au sort. */
+const BOOKING_LINK = /^\/reserver\/([\w-]{24})(?![\w-])/;
+
+/**
+ * Texte prêt depuis un moment (newsletter gardée en brouillon ou dupliquée) : un lien « Réserver » d'avant le renouvellement
+ * ne mène plus nulle part, il prend le jeton du moment (C04-345). `closed` : le lien mène à une page fermée, sans autre canal.
+ * Ne vérifie aucun droit : appelé par des services qui l'ont déjà fait.
+ */
+export async function liveBookingText(
+  text: string,
+  organizationId: string,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+): Promise<{ text: string; closed: boolean }> {
+  const base = siteBase();
+  if (!base || !text.includes(`${base}/reserver/`)) return { text, closed: false };
+  const RS = schema.reservationSettings;
+  const links = await dbx
+    .select({ establishmentId: RS.establishmentId, token: RS.onlineToken })
+    .from(RS)
+    .where(eq(RS.organizationId, organizationId));
+  const token = links.find((l) => l.establishmentId === establishmentId)?.token;
+  const known = new Set(links.map((l) => l.token));
+  const fresh = token
+    ? text
+        .split(base)
+        .map((part, i) =>
+          i ? part.replace(BOOKING_LINK, (m, used: string) => (known.has(used) ? m : `/reserver/${token}`)) : part,
+        )
+        .join(base)
+    : text;
+  return {
+    text: fresh,
+    closed: !(await trackedBookingLink(organizationId, establishmentId, "newsletter", base, dbx)),
+  };
+}
+
 /** Lien « Réserver » à mettre dans les e-mails aux clients, par établissement (ceux qui n'en ont pas sont absents). */
 export async function newsletterBookingLinks(
   ctx: AccessContext,
@@ -88,6 +126,42 @@ export async function newsletterBookingLinks(
     if (url) out[id] = url;
   }
   return out;
+}
+
+/**
+ * Où réserver depuis une page publique du restaurant : le canal choisi pour le site, sinon le premier qui prend vraiment des
+ * réservations (C04-340, C04-351). Null s'il n'y en a aucun, ou si l'adresse du site n'est pas configurée (`origin` null). Ne vérifie aucun droit : pages publiques, ou appelant qui l'a fait.
+ */
+export async function siteBookingUrl(
+  organizationId: string,
+  establishmentId: string,
+  origin: string | null,
+  dbx: DB = defaultDb,
+): Promise<string | null> {
+  const [ch] = await dbx
+    .select()
+    .from(BC)
+    .where(and(eq(BC.establishmentId, establishmentId), eq(BC.organizationId, organizationId)));
+  const token = await openBookingToken(organizationId, establishmentId, dbx);
+  const choice = choiceOf(ch, !!token);
+  const to = resolveTarget(choice, "site");
+  if (!to) return null;
+  if (to.target !== "altair") return choice.urls[to.target] ?? null;
+  return origin === null ? null : `${origin.replace(/\/+$/, "")}/reserver/${token}`;
+}
+
+/** Lien « Réserver » d'une annonce WhatsApp, pour qui voit les réservations. */
+export async function announcementBookingLink(
+  ctx: AccessContext,
+  establishmentId: string,
+  origin: string,
+  dbx: DB = defaultDb,
+): Promise<string | null> {
+  assertPermission(ctx, "marketing.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  return hasPermission(ctx, "reservations.view")
+    ? siteBookingUrl(ctx.organizationId, establishmentId, origin, dbx)
+    : null;
 }
 
 /** Réglages, destination actuelle de chaque bouton et statistiques des 30 derniers jours. */

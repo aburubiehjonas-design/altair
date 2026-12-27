@@ -1,3 +1,4 @@
+import { telHref } from "@/lib/contact";
 import type { Metadata } from "next";
 import { Phone } from "lucide-react";
 import { AltairMark } from "@/components/brand/logo";
@@ -104,15 +105,15 @@ export default async function MyReservationPage({ params }: { params: Promise<{ 
                 </p>
               )}
               {v.phone && (
-                <a href={`tel:${v.phone.replace(/\s/g, "")}`} className={linkBtn} data-call>
+                <a href={telHref(v.phone)} className={linkBtn} data-call>
                   <Phone className="h-4 w-4" aria-hidden />
                   <span>
                     Appeler le restaurant : <span className="whitespace-nowrap">{formatPhone(v.phone)}</span>
                   </span>
                 </a>
               )}
-              {!v.state.canCancel && v.bookingToken && (
-                <a href={`/reserver/${v.bookingToken}`} className={linkBtn} data-rebook>
+              {!v.state.canCancel && v.bookingUrl && (
+                <a href={v.bookingUrl} className={linkBtn} data-rebook>
                   Réserver une autre table
                 </a>
               )}

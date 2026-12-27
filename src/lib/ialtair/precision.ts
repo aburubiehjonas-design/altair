@@ -143,11 +143,18 @@ export function lieuDemande(texte: string): string | null {
 }
 
 const PAIEMENTS = {
-  "carte bancaire": [/cartes?(?: bancaires?| bleues?)?|cb/, CARD_METHOD],
+  "carte bancaire": [/cartes?(?! cadeaux?)(?: bancaires?| bleues?)?|cb/, CARD_METHOD],
   espèces: [/especes|liquide|cash/, CASH_METHOD],
   chèque: [/cheques?(?! (?:dejeuners?|vacances))/, /^cheques?(?! (?:dejeuner|vacance))/],
   "titre restaurant": [/(?:tickets?|titres?|cheques?) (?:restaurants?|resto|dejeuners?)|swile|edenred/, VOUCHER_METHOD],
   virement: [/virements?/, /virement/],
+  // Nommés dans la question : jamais « le moyen le plus utilisé » à la place (C19-393).
+  "chèque-vacances": [/cheques? vacances|ancv/, /vacances|ancv/],
+  "carte cadeau": [/cartes? cadeaux?|bons? cadeaux?/, /cadeau/],
+  "paiement en ligne": [
+    /(?:pai?ements?|payee?s?|reglements?|encaissee?s?|encaissements?) en ligne/,
+    /en ligne|online|internet|stripe/,
+  ],
 } as const;
 const CANAUX = {
   "à emporter": [/(?:a )?emporter/, /emporter/],

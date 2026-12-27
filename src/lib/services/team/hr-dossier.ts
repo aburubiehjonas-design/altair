@@ -6,6 +6,7 @@ import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/
 import { dossierCompletion, dossierItems } from "@/lib/team/dossier";
 import { NOT_GENERATED } from "@/lib/team/documents";
 import { nextMedicalVisit } from "@/lib/team/medical-visit";
+import { nightWorkersForVisits } from "@/lib/services/team/holiday-rights";
 
 import { todayParis, load } from "@/lib/services/team/hr-documents-commun";
 
@@ -59,6 +60,7 @@ export async function employeeDossier(ctx: AccessContext, employeeId: string, db
   const categories = files
     .filter((f) => !HIRE_FILES.has(f.category) || (ofThisHire(f.createdAt) && !signedForOther.has(f.id)))
     .map((f) => f.category);
+  const night = sensitive && (await nightWorkersForVisits(ctx, [e], todayParis(), todayParis(), dbx)).has(e.id);
   const items = dossierItems({
     today: todayParis(),
     hasEmail: !!e.email,
@@ -72,7 +74,13 @@ export async function employeeDossier(ctx: AccessContext, employeeId: string, db
     workPermitExpiry: sensitive ? e.workPermitExpiry : null,
     medicalVisitDate: sensitive ? e.medicalVisitDate : undefined,
     medicalVisitNext: sensitive
-      ? nextMedicalVisit({ last: e.medicalVisitDate, next: e.medicalVisitNextDue, reinforced: e.reinforcedMedical })?.on
+      ? nextMedicalVisit({
+          last: e.medicalVisitDate,
+          next: e.medicalVisitNextDue,
+          reinforced: e.reinforcedMedical,
+          disability: e.disability,
+          night,
+        })?.on
       : undefined,
     fileCategories: [...new Set(categories)].filter((c) => c !== "sante" || sensitive),
     signedKinds: forCurrent.filter((x) => x.status === "signe").map((x) => x.kind),
