@@ -23,6 +23,9 @@
 - [x] v0.12310.0 : Aide, audit 360°, tours 96 à 98 : gestes du responsable menés jusqu'au bout, huit guides complétés, 61 questions nouvelles.
 - [x] v0.12010.0 : Aide, audit 360°, tours 93 à 95 : guides rangés par thème, étapes lues à voix haute, signature et pointage du salarié corrigés après essai.
 - [x] Audit 360°, chantier 13 Cybersécurité, tours 118 à 120 (v0.2830) : réponses piégées des services extérieurs, vie des liens publics (C13-229 à C13-232).
+- [x] v0.2844.0 (audit 360°, chantier 11, tours 95 à 97) : objectif du mois enregistré sans faire glisser le budget hors taxes, quatre formulaires de plus préviennent quand un collègue vient de modifier la même fiche (C11-137 à C11-139).
+- [x] v0.11930.0 (audit 360°, chantier 11, tours 92 à 94) : fuseau horaire étranger, noms difficiles et formulaires enregistrés sans changement essayés ; prix d'un fournisseur archivé exportables, émoji composé gardé dans le nom du compte (C11-135, C11-136).
+- [x] Audit 360°, chantier 04 Marketing, tours 69 à 71 (v0.2800) : demandes sans réponse, e-mails après l'heure, doublons du jour, fiches au même téléphone, publication un jour fermé, groupe à date passée (C04-304 à C04-308).
 - [x] Audit 360°, chantier 04 Marketing, tour 68 (v0.2770) : allergie dite sans détail à qui ne lit pas la fiche (C04-302, C04-303).
 - [x] v0.2791.0 : audit 360°, chantier 13, tours 112 à 114 : pauses du site sur de très gros fichiers (C13-225), deux essais de robustesse.
 - [x] Audit 360°, chantier 04 Marketing, tours 66 et 67 (v0.2759) : allergie sur l'autre fiche du client, non-venues, carte tamponnée, newsletter avant une fermeture (C04-299 à C04-301).

@@ -109,6 +109,17 @@ export async function setLabResultAction(_p: FormState, f: FormData): Promise<Fo
   const s = await requirePage("haccp.record");
   let r: Awaited<ReturnType<typeof setLabResult>>;
   try {
+    const autre = await changedByOther(
+      s.ctx,
+      {
+        entityType: "lab_visit",
+        entityId: str(f, "id"),
+        action: ["lab_visit.result", "lab_visit.result_correct"],
+        label: "ce résultat",
+      },
+      f,
+    );
+    if (autre) return { status: "error", message: autre };
     r = await setLabResult(s.ctx, str(f, "id"), {
       result: str(f, "result"),
       resultNote: str(f, "resultNote"),

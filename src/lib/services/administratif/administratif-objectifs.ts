@@ -652,6 +652,13 @@ export async function saveObjective(
   let revenueHt = v.revenueHt?.trim() ? amountInput(v.revenueHt) : null;
   if (v.revenueHt?.trim() && !revenueHt) throw new ObjectiveError("Montant HT invalide.");
   if (!revenueHt) {
+    // Montant TTC laissé tel quel (couverts changés, fenêtre enregistrée sans rien toucher) : le hors taxes du budget ne bouge pas.
+    // Recalculé avec la TVA des ventes du moment, il glissait à chaque enregistrement (C11-137).
+    const { data } = await loadMonths(ctx, est, [v.month], today, dbx);
+    const shown = data[0]?.goal;
+    if (shown && new D(shown.ttc).eq(revenueTtc)) revenueHt = shown.ht;
+  }
+  if (!revenueHt) {
     const from = `${v.month}-01`;
     const start = addDays(historyEnd(from, today), -HISTORY_DAYS);
     const rows = await dailySales(ctx, est.id, start, monthPeriod(v.month).to, dbx);

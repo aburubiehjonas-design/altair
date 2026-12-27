@@ -13,6 +13,10 @@ import { salesGuide, saveQuestion, saveStep } from "@/lib/services/administratif
 import { saveEquipment, type EquipmentInput } from "@/lib/services/haccp/haccp-materiel";
 import { saveSalesGoal } from "@/lib/services/finance/budget";
 import { writeAudit } from "@/lib/services/core/audit";
+import { saveAccount } from "@/lib/services/finance/bank";
+import { createCustomer, setConsent } from "@/lib/services/reservations/customers";
+import { recordLabVisit, setLabResult } from "@/lib/services/haccp/lab-sampling";
+import { ignoreProduct, mappingIdOf } from "@/lib/services/purchasing/sales-recipes";
 import { db, pool } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -268,5 +272,71 @@ describe("fiche modifiée par deux personnes en même temps", () => {
       );
     expect(await ask("2027-02")).toMatch(/^Marie Fictive a modifié cet objectif/);
     expect(await ask("2027-03")).toBeNull();
+  });
+
+  it("compte bancaire, accord d'un client, analyse et plat vendu : le premier enregistrement ne disparaît plus (C11-138)", async () => {
+    const deMarie = { ...A.ctx, userId: marie };
+    const account = {
+      establishmentId: est,
+      name: "Compte courant",
+      openingBalance: "0",
+      openingDate: "2026-12-01",
+      alertThreshold: "0",
+    };
+    const compte = await saveAccount(A.ctx, null, account);
+    await saveAccount(deMarie, compte.id, { ...account, name: "Compte principal" });
+    const client = await createCustomer(A.ctx, {
+      firstName: "Ana",
+      lastName: "Fictive",
+      email: "ana.fictive@example.invalid",
+    } as never);
+    await setConsent(deMarie, client.id, {
+      email: true,
+      sms: false,
+      whatsapp: false,
+      tracking: false,
+      source: "oral",
+    });
+    const visite = await recordLabVisit(A.ctx, {
+      establishmentId: est,
+      visitOn: "2026-12-01",
+      result: "en_attente",
+    } as never);
+    await setLabResult(deMarie, visite.id, { result: "conforme", resultNote: "", correctionReason: "" });
+    await ignoreProduct(deMarie, "Carte cadeau");
+    const plat = await mappingIdOf(A.ctx, " carte  CADEAU");
+    const cas: [string, string, string | string[]][] = [
+      ["bank_account", compte.id, "bank_account.update"],
+      ["customer", client.id, "customer.consent"],
+      ["lab_visit", visite.id, ["lab_visit.result", "lab_visit.result_correct"]],
+      ["sales_product_recipe", plat, ["sales.product_recipe.set", "sales.product_recipe.ignore"]],
+    ];
+    for (const [entityType, entityId, action] of cas) {
+      const what = { entityType, entityId, action };
+      expect(await changedByOther(A.ctx, what, form(60_000)), entityType).toMatch(/^Marie Fictive a modifié/);
+      expect(await changedByOther(A.ctx, what, form(0)), entityType).toBeNull();
+    }
+    expect(await mappingIdOf(A.ctx, "Jamais vendu")).toBe("");
+    // Les quatre formulaires envoient bien le temps passé, et leur action le lit.
+    const page = (p: string) => readFileSync(`src/app/(app)/${p}`, "utf8");
+    for (const p of [
+      "banque/comptes/page.tsx",
+      "clients/[id]/consentements.tsx",
+      "haccp/laboratoire/registre.tsx",
+      "menus/correspondances/association.tsx",
+    ])
+      expect(page(p), p).toContain("<OpenedSince />");
+    for (const geste of [
+      "bank_account.update",
+      "customer.consent",
+      "lab_visit.result_correct",
+      "sales.product_recipe.set",
+    ])
+      expect(
+        ["banque", "clients", "haccp/laboratoire", "menus/correspondances"].some((d) =>
+          page(`${d}/actions.ts`).includes(`"${geste}"`),
+        ),
+        geste,
+      ).toBe(true);
   });
 });
