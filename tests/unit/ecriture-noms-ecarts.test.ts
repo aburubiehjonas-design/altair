@@ -56,3 +56,11 @@ describe("écart nul", () => {
     expect(["0.0", "-0.0", "1.5", "-2"].map(nombreSigne)).toEqual(["0,0", "0,0", "+1,5", "−2"]);
   });
 });
+
+/** « Ajouter un Crème entière » : le genre d'un produit n'est pas connu (lecteur d'écran, tour 71). */
+it("aucun article « un » devant un nom variable", () => {
+  const fautes = readdirSync("src", { recursive: true, encoding: "utf8" })
+    .filter((p) => p.endsWith(".tsx"))
+    .filter((p) => /(?:Ajouter|Retirer|Enlever|Supprimer) une? \$\{/.test(readFileSync(join("src", p), "utf8")));
+  expect(fautes).toEqual([]);
+});

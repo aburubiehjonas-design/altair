@@ -5,7 +5,7 @@
  */
 import { and, between, eq, gte, inArray, isNull, isNotNull, lte } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, type AccessContext, canReadResult } from "@/lib/auth/permissions";
 import { Money, type Figure } from "@/lib/finance";
 import {
   averageDaysFigure,
@@ -129,7 +129,7 @@ export async function customerAnalysis(
   };
 
   // Liaison avec les ventes : seulement pour qui voit la finance (le CA ne doit pas fuiter par cette page).
-  if (hasPermission(ctx, "finance.view") && ids.length) {
+  if (canReadResult(ctx) && ids.length) {
     const res = await getOperatingResult(ctx, ids, period, dbx);
     const salesCovers = res.covers.value === null ? null : Number(res.covers.value);
     const both: Partial<FigureOpts> = { sources: [RESA, SALES], evidence: res.covers.evidence };

@@ -13,7 +13,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, EmptyState } from "@/components/ui/primitives";
 import { platformMetadata } from "../../metadata";
 import { createBatchAction } from "../actions";
-import { CreditDialog, INVOICES, InvoicePager, InvoiceSearch } from "../parts";
+import { CreditDialog, INVOICES, InvoicePager, InvoiceSearch, MemberName } from "../parts";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR · Prélèvements");
 export const dynamic = "force-dynamic";
@@ -48,7 +48,7 @@ export default async function DebitsPage({
                   <span className="min-w-0 flex-1 basis-56">
                     <span className="block break-words font-semibold">{i.place}</span>
                     <span className="block break-words text-meta text-muted">
-                      {i.debtor} · {i.number} · le {dayFr(i.dueOn)}
+                      <MemberName name={i.debtor} id={i.organizationId} /> · {i.number} · le {dayFr(i.dueOn)}
                     </span>
                   </span>
                   <span className="num font-semibold">{centsLabel(i.ttcCents)}</span>

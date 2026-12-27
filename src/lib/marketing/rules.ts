@@ -278,6 +278,7 @@ export const CAMPAIGN_TEMPLATES = [
     title: "Vous nous manquez",
     subject: "{prénom}, vous nous manquez",
     body: "Bonjour {prénom},\n\nCela fait un moment que nous n'avons pas eu le plaisir de vous recevoir.\n\nNous serions ravis de vous accueillir de nouveau et de vous faire découvrir nos plats du moment.\n\nRéservez en répondant à cet e-mail ou par téléphone.\n\nÀ très vite,\nL'équipe",
+    ask: ["Réservez en répondant à cet e-mail ou par téléphone.", "Réservez en ligne : {lien}"],
     sms: "{prénom}, vous nous manquez ! On vous garde une table ? Réservez par téléphone. {restaurant}",
   },
   {
@@ -286,6 +287,10 @@ export const CAMPAIGN_TEMPLATES = [
     title: "Joyeux anniversaire",
     subject: "{prénom}, votre anniversaire approche",
     body: "Bonjour {prénom},\n\nVotre anniversaire approche et nous serions heureux de le fêter avec vous.\n\nRéservez votre table : nous préparerons une attention pour l'occasion.\n\nÀ très bientôt,\nL'équipe",
+    ask: [
+      "nous préparerons une attention pour l'occasion.",
+      "nous préparerons une attention pour l'occasion.\n\nRéserver en ligne : {lien}",
+    ],
     sms: "{prénom}, votre anniversaire approche : venez le célébrer, une attention vous attend. Réservez par téléphone. {restaurant}",
   },
   {
@@ -294,6 +299,7 @@ export const CAMPAIGN_TEMPLATES = [
     title: "Votre récompense fidélité",
     subject: "{prénom}, votre récompense vous attend",
     body: "Bonjour {prénom},\n\nMerci pour votre fidélité : une récompense vous attend lors de votre prochaine visite.\n\nIl suffit de vous présenter à l'accueil.\n\nÀ très vite,\nL'équipe",
+    ask: ["vous présenter à l'accueil.", "vous présenter à l'accueil.\n\nRéserver en ligne : {lien}"],
     sms: "{prénom}, merci pour votre fidélité : une récompense vous attend à votre prochaine visite ! {restaurant}",
   },
   {
@@ -302,6 +308,10 @@ export const CAMPAIGN_TEMPLATES = [
     title: "Plus qu'une visite",
     subject: "{prénom}, plus qu'une visite avant votre récompense",
     body: "Bonjour {prénom},\n\nPlus qu'une visite et vous profiterez de votre récompense fidélité.\n\nNous vous attendons : réservez en répondant à cet e-mail.\n\nÀ bientôt,\nL'équipe",
+    ask: [
+      "Nous vous attendons : réservez en répondant à cet e-mail.",
+      "Nous vous attendons. Réservez en ligne : {lien}",
+    ],
     sms: "{prénom}, plus qu'une visite avant votre récompense fidélité ! On vous attend. {restaurant}",
   },
   {
@@ -313,6 +323,40 @@ export const CAMPAIGN_TEMPLATES = [
     sms: "{prénom}, merci de votre visite ! Au plaisir de vous revoir très vite. {restaurant}",
   },
 ] as const;
+/** Ce qu'ALTAIR connaît du restaurant et qu'un message proposé peut donner au client (absent : le texte s'en passe). */
+export interface TemplateLinks {
+  booking?: string | null;
+  review?: string | null;
+  phone?: string | null;
+}
+/**
+ * Texte proposé avec le lien pour réserver, celui pour laisser un avis et le téléphone du restaurant (C04-269) : « Votre avis
+ * nous aide beaucoup » ne disait pas où le donner, et « Réservez par téléphone » n'indiquait aucun numéro.
+ */
+export function templateTexts(t: (typeof CAMPAIGN_TEMPLATES)[number], links: TemplateLinks) {
+  const { booking, review, phone } = links;
+  let body: string = t.body;
+  if ("ask" in t && booking) body = body.replace(t.ask[0], () => t.ask[1].replace("{lien}", () => booking));
+  else if (phone) body = body.replace("ou par téléphone.", () => `ou au ${phone}.`);
+  if (review)
+    body = body.replace(
+      "Votre avis nous aide beaucoup, et nous serons",
+      () => `Votre avis nous aide beaucoup : ${review}\n\nNous serons`,
+    );
+  return { body, sms: phone ? t.sms.replace("Réservez par téléphone.", () => `Réservez au ${phone}.`) : t.sms };
+}
+
+/** Ajoute une ligne avant la formule de fin (« À très vite, L'équipe »), sinon à la fin du message. */
+export function insertBeforeClosing(text: string, line: string): string {
+  const body = text.trimEnd();
+  if (!body) return line;
+  const cut = body.lastIndexOf("\n\n");
+  const last = body.slice(cut + 2);
+  return cut > 0 && last.length <= 120 && /^(?:à |au plaisir|cordialement|l['’]équipe|merci|bien à)/iu.test(last)
+    ? `${body.slice(0, cut)}\n\n${line}\n\n${last}`
+    : `${body}\n\n${line}`;
+}
+
 export const findTemplate = (code: string | null | undefined) =>
   CAMPAIGN_TEMPLATES.find((t) => t.code === code) ?? null;
 

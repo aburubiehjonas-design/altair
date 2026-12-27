@@ -529,6 +529,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Donnez un nom à l'envoi, choisissez à qui écrire, puis tapez l'objet de l'e-mail : c'est la ligne que vos clients voient d'abord.",
       "Écrivez votre message. Tapez {prénom} et {restaurant}, avec les accolades : ALTAIR met le bon nom pour chaque client.",
+      "Touchez « Ajouter le lien pour réserver » si vous prenez des réservations en ligne.",
       "Touchez « Enregistrer et relire ».",
       "Touchez « M'envoyer un test » et lisez-le sur votre téléphone avant l'envoi aux clients.",
     ],
@@ -847,7 +848,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     title: "Tenir le registre de sécurité",
     steps: [
       "Regardez la carte « À faire » : chaque point a son bouton, comme « Noter » pour un contrôle à refaire.",
-      "Pour un autre, touchez « Noter un contrôle ou une visite » ou « Noter un exercice d'évacuation ».",
+      "Pour un autre, touchez « Noter un contrôle ou une visite » ou « Noter un exercice d'évacuation », et cochez ce que vous avez fait le même jour.",
       "Remplissez la date et l'organisme, puis touchez « Ajouter au registre ». Une visite de plusieurs contrôles ? Cochez-les sous « Cette visite couvrait aussi un autre contrôle ».",
       "Inscrivez vos extincteurs, alarmes, trousse de secours et défibrillateur avec « Ajouter un moyen de secours », un emplacement par ligne.",
       "Une petite blessure sans arrêt de travail se note dans « Noter un accident bénin ».",

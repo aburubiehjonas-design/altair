@@ -26,6 +26,7 @@ import { CartAside, CartBanner } from "./panier-apercu";
 import { useConseils, useGroupes } from "./panier-groupes";
 import { usePanierPartage } from "./panier-partage";
 import { CartDone } from "./panier-valide";
+import { type UnpricedItem, UnpricedItems } from "./sans-prix";
 import { SupplierDrawer } from "./volet-fournisseurs";
 import { useEnvoiPanier } from "./envoi-panier";
 import { OngletsCommande } from "./onglets-commande";
@@ -43,6 +44,7 @@ export function CatalogShop({
   families,
   familyImages,
   itemsJson,
+  unpriced = [],
   suppliers,
 }: {
   establishmentId: string;
@@ -55,6 +57,8 @@ export function CatalogShop({
   familyImages?: Readonly<Record<string, string>>;
   /** Produits en texte JSON (v0.677), champs vides omis (absents = null). */
   itemsJson: string;
+  /** Produits suivis sans aucun prix : pas commandables ici, mais annoncés. */
+  unpriced?: readonly UnpricedItem[];
   suppliers: Supplier[];
 }) {
   const items = useMemo(() => JSON.parse(itemsJson) as CatalogItem[], [itemsJson]);
@@ -264,6 +268,7 @@ export function CatalogShop({
           <Rayons {...{ sections, cartById, favSet, onlySup, view, canManage, sup, act }} />
 
           <CatalogPages liste={liste} />
+          {!favOnly && !onlySup.length && <UnpricedItems items={unpriced} q={liste.q} />}
           {shown.length > 0 && (
             <p className="mt-2 text-xs text-muted">
               <Link href="/produits/credits" className="hover:underline">

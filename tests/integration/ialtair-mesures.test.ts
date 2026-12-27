@@ -851,9 +851,10 @@ describe("argent qui va sortir, part des clients, suites (C15-223 à C15-230)", 
       covers: 2,
       rowHash: "bar-1",
     });
-    // Bar : 120 € pour 2 couverts. Café Martin : 11 700 € pour 580 couverts, soit 20,17 €.
+    // Bar : 120 € pour 2 couverts. Café Martin : 8 700 € pour 580 couverts, soit 15 € ; les 3 000 € de
+    // privatisations, à 0 couvert, n'y entrent pas (C19-307).
     expect((await un("quel restaurant a le meilleur ticket moyen en novembre")).texte).toMatch(
-      /^Bar Colette a le meilleur ticket moyen : 60,00 € TTC, contre 20,17 € pour Café Martin\./,
+      /^Bar Colette a le meilleur ticket moyen : 60,00 € TTC, contre 15,00 € pour Café Martin\./,
     );
     expect((await un("quel restaurant reçoit le plus de monde en novembre")).texte).toMatch(
       /^Café Martin reçoit le plus/,

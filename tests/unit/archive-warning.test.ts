@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { itemOrdersText } from "@/lib/purchasing/supplier-archive-warning";
 import { archiveWarning } from "@/lib/recipes/archive-warning";
 
 describe("archiver un produit encore utilisé", () => {
@@ -21,5 +22,11 @@ describe("archiver un produit encore utilisé", () => {
       "Archiver « Beurre » ? Il en reste 4 kg en stock (Paris) : ce stock ne comptera plus dans la valeur du stock ni dans les prochains inventaires.",
     );
     expect(archiveWarning("Beurre", ["Purée"], false, "4 kg en stock")).toMatch(/cette fiche\. Il en reste 4 kg/);
+  });
+  it("prévient quand il est encore sur une commande en cours", () => {
+    expect(archiveWarning("Beurre", [], false, null, itemOrdersText({ pending: 2, drafts: 1 }))).toBe(
+      "Archiver « Beurre » ? Il est encore sur 2 commandes attendues et 1 brouillon (il partira sans lui).",
+    );
+    expect(itemOrdersText({ pending: 0, drafts: 0 })).toBeNull();
   });
 });

@@ -185,7 +185,10 @@ export default async function BilanPage({
         after={next <= today.slice(0, 7) ? { href: link(next), label: `Mois d'après : ${monthTitle(next)}` } : null}
       />
       {!r.until ? (
-        <NoSales />
+        <NoSales
+          canConnect={hasPermission(s.ctx, "connect.manage")}
+          last={r.source.through ? { through: r.source.through, href: link(r.source.through.slice(0, 7)) } : null}
+        />
       ) : (
         <>
           <Hero r={r} />
@@ -279,7 +282,7 @@ export default async function BilanPage({
         </>
       )}
       <PhoneFold label="Envoi automatique par e-mail" className="max-sm:mt-3">
-        <Sendings s={sendings} establishmentId={est.id} />
+        <Sendings s={sendings} establishmentId={est.id} canConnect={hasPermission(s.ctx, "connect.manage")} />
       </PhoneFold>
       <Provenance source={r.source}>
         {r.payroll && "Masse salariale estimée d'après le planning, la pointeuse, les contrats et les charges connues."}

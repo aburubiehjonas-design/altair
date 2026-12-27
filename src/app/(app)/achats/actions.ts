@@ -5,6 +5,7 @@ import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
+import { itemOpenOrdersText } from "@/lib/services/purchasing/supplier-usage";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { SharedSettingError } from "@/lib/services/core/scope";
@@ -276,9 +277,12 @@ export async function archiveOfferAction(_p: FormState, f: FormData): Promise<Fo
 export async function deleteProductAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("purchases.manage");
-  let name = "";
+  const id = String(f.get("itemId") ?? "");
+  let name = "",
+    orders: string | null = null;
   try {
-    name = (await deleteProduct(s.ctx, String(f.get("itemId") ?? ""))).name;
+    name = (await deleteProduct(s.ctx, id)).name;
+    orders = await itemOpenOrdersText(s.ctx, id);
   } catch (e) {
     return formError(e, "produits");
   }
@@ -287,7 +291,7 @@ export async function deleteProductAction(_p: FormState, f: FormData): Promise<F
   revalidatePath("/stocks/produits", "layout");
   return {
     status: "success",
-    message: `« ${name} » supprimé. Les commandes et l'historique des prix restent intacts.`,
+    message: `« ${name} » supprimé. ${orders ? `${orders} ` : ""}Les commandes et l'historique des prix restent intacts.`,
   };
 }
 

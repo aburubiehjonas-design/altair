@@ -25,13 +25,18 @@ import { moduleVisible, viewOf } from "@/lib/modules/packs";
 import { menuCategories } from "../menu-categories";
 import { MODULE_PAGES } from "@/lib/search/pages";
 import type { CategoryTone, NavCategory } from "@/lib/shell/categories";
+import { droitsEnPlus } from "@/lib/auth/droits-des-pages";
 import { hasPermission, type Permission } from "@/lib/auth/permissions";
 
 /** Pages d'un module en une ligne (« et 2 autres » au-delà de 6) ; le HACCP, une seule entrée, montre ses écrans. */
 function pagesOf(c: NavCategory, can: (permission: string) => boolean) {
   const labels = [
     ...c.entries.filter((e) => e.label !== c.label).map((e) => e.label),
-    ...c.entries.flatMap((e) => (MODULE_PAGES[e.href] ?? []).filter((x) => can(x.permission)).map((x) => x.label)),
+    ...c.entries.flatMap((e) =>
+      (MODULE_PAGES[e.href] ?? [])
+        .filter((x) => can(x.permission) && droitsEnPlus(x.href).every(can))
+        .map((x) => x.label),
+    ),
   ];
   const more = labels.length - 6;
   return labels.slice(0, 6).join("\u00a0· ") + (more > 0 ? `\u00a0· et ${more} ${more > 1 ? "autres" : "autre"}` : "");

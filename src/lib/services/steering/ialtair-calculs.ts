@@ -169,17 +169,21 @@ async function limite(d: Demande, c: De<"limite">): Promise<Bloc> {
   const pleines = [...parts.values()].filter(({ b }) => b.from >= p.period.from && b.to <= p.period.to);
   const mesurees = pleines.map(({ b, jours }) => {
     if (c.mesure === "ca") return { b, x: Money.sum(jours.map((j) => v.parJour.get(j)!)).amount };
+    if (!enCouverts) {
+      const assis = jours.map((j) => v.assisParJour.get(j)!);
+      const n = assis.reduce((s, y) => s + y.n, 0);
+      return {
+        b,
+        x: n
+          ? Money.sum(assis.map((y) => y.ttc))
+              .div(n)
+              .round().amount
+          : null,
+      };
+    }
     const ns = jours.map((j) => v.couvertsParJour.get(j) ?? null);
     const n = ns.some((y) => y === null) ? 0 : ns.reduce<number>((s, y) => s + y!, 0);
-    if (!n) return { b, x: null };
-    return {
-      b,
-      x: enCouverts
-        ? toDecimal(String(n))
-        : Money.sum(jours.map((j) => v.ttcParJour.get(j)!))
-            .div(n)
-            .round().amount,
-    };
+    return { b, x: n ? toDecimal(String(n)) : null };
   });
   const connues = mesurees.filter((y): y is { b: Period; x: D } => y.x !== null);
   const inconnues = mesurees.length - connues.length;
@@ -283,17 +287,20 @@ function couvertsParSemaine(d: Demande, p: PeriodeLue, v: Awaited<ReturnType<typ
   const xs = lundis.map((l) => {
     const jours = [...v.couvertsParJour].filter(([j]) => weekOf(j).from === l);
     const n = jours.some(([, c]) => c === null) ? null : jours.reduce((s, [, c]) => s + (c ?? 0), 0);
-    const ttc = Money.sum([...v.ttcParJour].filter(([j]) => weekOf(j).from === l).map(([, m]) => m));
+    const assis = [...v.assisParJour].filter(([j]) => weekOf(j).from === l).map(([, x]) => x);
+    const connus = assis.reduce((s, x) => s + x.n, 0);
+    const ttc = Money.sum(assis.map((x) => x.ttc));
     return {
       l,
       n: n || null,
+      connus,
       ttc,
-      ticket: n ? ttc.div(n).round() : null,
+      ticket: connus ? ttc.div(connus).round() : null,
       pleine: l >= p.period.from && addDaysIso(l, 6) <= p.period.to,
     };
   });
-  const pleines = xs.filter((x): x is typeof x & { n: number } => x.pleine && x.n !== null);
-  const servis = pleines.reduce((s, x) => s + x.n, 0);
+  const pleines = xs.filter((x) => x.pleine && (ticket ? x.connus > 0 : x.n !== null));
+  const servis = pleines.reduce((s, x) => s + (ticket ? x.connus : x.n!), 0);
   return blocChiffres("couverts", d, p, {
     titre: "Couverts et ticket moyen par semaine",
     texte: pleines.length
@@ -1007,7 +1014,9 @@ async function pourGagner(d: Demande, c: De<"gagner">): Promise<Bloc> {
 /** « Combien je dois vendre pour payer mon loyer ? » : cette charge, lue dans le dernier mois fini. */
 async function couvrir(d: Demande, c: De<"couvrir">): Promise<Bloc> {
   const p = moisFini(d);
-  const dite = chargeDite(c.charge);
+  // Les salaires ne sont pas une facture : leur ligne se lit à part.
+  const dite =
+    chargeDite(c.charge) ?? (/^salaires$/.test(c.charge) ? ([/salaires/, /salaire/, "salaires"] as const) : null);
   const { chargesByCategory } = await getOperatingResult(d.ctx, d.ids, p.period);
   const ligne = dite && chargesByCategory.find((x) => dite[1].test(normaliser(x.label)));
   if (!ligne || !Money.of(ligne.amountHt).amount.gt(0))
@@ -1034,18 +1043,36 @@ async function ticketPour(d: Demande, c: De<"ticket_pour">): Promise<Bloc> {
   if (absent(v.ticket) || !v.jours)
     return blocChiffres("couverts", d, p, {
       titre,
-      texte: "Il me manque un nombre de couverts complet sur les 4 dernières semaines : je ne peux pas le calculer.",
+      texte: "Il me manque le nombre de couverts des 4 dernières semaines : je ne peux pas le calculer.",
       chiffres: [],
       certitude: "absente",
       liens: lienVentes(d, p),
     });
   const parJour = toDecimal(v.couverts.value!).div(v.jours);
+  // Bar et vente à emporter font déjà une part de la journée : le reste seul est à répartir entre les couverts (C19-307).
+  const sansCouvert = v.aPart.div(v.jours).round();
+  const reste = cible.sub(sansCouvert);
+  if (reste.isZero() || reste.isNegative())
+    return blocChiffres("couverts", d, p, {
+      titre,
+      texte: `Vos tickets sans couverts (bar, vente à emporter) font déjà ${formatEUR(sansCouvert)} TTC par jour de vente : l'objectif est atteint sans compter les tables.`,
+      chiffres: [{ figure: v.ticket }],
+      certitude: "partielle",
+      liens: lienVentes(d, p),
+    });
   return blocChiffres("couverts", d, p, {
     titre,
-    texte: `Il faudrait ${formatEUR(cible.div(parJour).round())} TTC par couvert, avec vos ${parJour.toDecimalPlaces(0, D.ROUND_HALF_UP).toString()} couverts par jour de vente. Aujourd'hui : ${valeur(v.ticket)}.`,
+    texte: `Il faudrait ${formatEUR(reste.div(parJour).round())} TTC par couvert, avec vos ${parJour.toDecimalPlaces(0, D.ROUND_HALF_UP).toString()} couverts par jour de vente. Aujourd'hui : ${valeur(v.ticket)}.`,
     chiffres: [{ figure: v.ticket }],
     certitude: "partielle",
-    aSavoir: ["Couverts et ticket moyen des 4 dernières semaines. L'objectif est compté TTC."],
+    aSavoir: [
+      "Couverts et ticket moyen des 4 dernières semaines. L'objectif est compté TTC.",
+      ...(sansCouvert.isZero()
+        ? []
+        : [
+            `Les tickets sans couverts (bar, vente à emporter) restent à ${formatEUR(sansCouvert)} TTC par jour de vente.`,
+          ]),
+    ],
     liens: lienVentes(d, p),
   });
 }

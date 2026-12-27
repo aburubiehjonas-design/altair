@@ -8,12 +8,12 @@ import { getPayrollParameters } from "@/lib/services/team/payroll-cost";
 import { PayrollTrackingError } from "@/lib/services/team/payroll-tracking";
 import { getRhPayroll } from "@/lib/services/team/rh-payroll";
 import { listPayrollBonuses } from "@/lib/services/team/payroll-bonuses";
-import { salesArrivals } from "@/lib/services/finance/forecast";
+import { salesArrivals, salesStarts } from "@/lib/services/finance/forecast";
 import { listEmployees } from "@/lib/services/team/team-lecture";
 import { Alert, Card, CardTitle, EmptyState, Input, tableClass } from "@/components/ui/primitives";
 import { FigureCard } from "@/components/finance/figure";
 import { PayrollTrackingView, eur } from "@/components/finance/payroll-tracking-view";
-import { LateSalesAlert } from "@/components/finance/late-sales";
+import { LateSalesAlert, LateStartsAlert } from "@/components/finance/late-sales";
 import { PayrollSettings } from "@/components/finance/payroll-settings";
 import { cn } from "@/components/ui/cn";
 import { fmtPayrollHours, type YearCompareRow } from "@/lib/finance";
@@ -110,6 +110,11 @@ export default async function RhPayrollPage({
     data?.current.canSales && data.compared && hasPermission(s.ctx, "finance.view")
       ? await salesArrivals(s.ctx, [est.id], data.compared, today)
       : null;
+  // C19-298 : ouvert en cours de période l'an dernier, le CA et la part des salaires ne se comparent pas.
+  const starts =
+    data?.current.canSales && hasPermission(s.ctx, "sales.view")
+      ? await salesStarts(s.ctx, [est.id], data.comparedPrevious)
+      : [];
   const hasCoef = versions.some((v) => v.effectiveFrom <= today && v.employerChargePct !== null);
   const base = `/rh/masse-salariale?e=${est.id}`;
 
@@ -176,6 +181,7 @@ export default async function RhPayrollPage({
               holesEffect="la comparaison des ventes avec l'an dernier est faussée"
             />
           )}
+          <LateStartsAlert starts={starts} label="l'an dernier" names={new Map([[est.id, est.name]])} />
           <section
             aria-label="L'essentiel"
             className="grid items-start grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4"

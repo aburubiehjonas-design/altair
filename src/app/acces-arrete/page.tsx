@@ -36,6 +36,14 @@ export default async function AccessStopped() {
             Réessayer
           </Link>
         )}
+        <p className="mt-4 text-sm">
+          <Link
+            href="/assistance"
+            className="inline-flex min-h-11 items-center font-medium text-accent hover:underline"
+          >
+            Une question ? Écrire ou appeler ALTAIR
+          </Link>
+        </p>
         {s && !s.tablet && (
           <form action={logoutAction} className="mt-6">
             <InstalledAppField />

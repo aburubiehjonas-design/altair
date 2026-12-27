@@ -63,6 +63,12 @@ export function SubNav({
       <div
         className={`relative -mt-2 mb-1 lg:hidden ${phoneHiddenAt.includes(path) ? "hidden" : ""}`}
         data-subnav-picker
+        // Clavier : Échap referme la liste et revient au bouton, comme le choix du module (C05-132).
+        onKeyDown={(e) => {
+          if (e.key !== "Escape" || !open) return;
+          setOpenAt(null);
+          e.currentTarget.querySelector<HTMLButtonElement>("[aria-expanded]")?.focus();
+        }}
       >
         <button
           type="button"

@@ -208,7 +208,7 @@ const registry = (locale: string) => `<?xml version="1.0" encoding="UTF-8"?>
 </oor:items>
 `;
 
-async function soffice(dir: string, args: string[], outDir: string): Promise<void> {
+async function soffice(dir: string, args: string[], outDir: string, timeoutMs?: number): Promise<void> {
   // PDF et texte à la française, comme l'Excel de la personne : sinon 1234,5 s'imprime « 1,234.50 € ». Un classeur, lui,
   // s'écrit à l'anglaise : en français, LibreOffice change « 0.00 € » en « 0.00,€ », et 1 200,50 € devient 1,20 €.
   const locale = args.some((a) => a.startsWith("xlsx")) ? "en-US" : "fr-FR";
@@ -229,7 +229,7 @@ async function soffice(dir: string, args: string[], outDir: string): Promise<voi
       "--outdir",
       outDir,
     ],
-    { cwd: dir },
+    { cwd: dir, ...(timeoutMs ? { timeoutMs } : {}) },
   );
   // 137 et 152 : arrêté par la limite de mémoire ou de temps de calcul.
   if (r.code === 137 || r.code === 152)
@@ -592,9 +592,10 @@ async function reread(
   drawn = "",
   /** Nombres suivis d'un exposant : [collé, séparé], comparés séparés des deux côtés. */
   signed: [string, string][] = [],
-) {
+  timeoutMs?: number,
+): Promise<QcCheck[] & { pages?: number }> {
   const back = join(dir, `relu-${tag}`);
-  await soffice(dir, ["--convert-to", "pdf", file], back);
+  await soffice(dir, ["--convert-to", "pdf", file], back, timeoutMs);
   // Rien d'écrit, sans erreur : LibreOffice a manqué de mémoire sur un fichier qu'il venait pourtant de produire.
   if (!(await readdir(back)).length)
     throw new PdfEngineError("Ce document est trop chargé pour être vérifié en une fois : divisez-le.");
@@ -618,9 +619,13 @@ async function reread(
       ? await contentChecks(source, await slidesText(await readFile(file)), 0.95)
       : null;
   checks.push(...(written && written.every((c) => c.status === "ok") ? written : seen));
-  return checks;
+  return Object.assign(checks, { pages: backPages });
 }
 
+/** Pages au-delà desquelles un document qui déborde n'est plus resserré : chaque essai le refait en entier. */
+const TIGHTEN_MAX_PAGES = 20;
+/** Temps laissé à LibreOffice pour ouvrir un document à colonnes : au-delà, la présentation simple prend le relais. */
+const BESIDE_MS = 60_000;
 const failed = (checks: QcCheck[]) => checks.some((c) => c.status === "echec");
 
 /**
@@ -693,21 +698,50 @@ export async function pdfVersOffice(
   if (mode === "modifiable") {
     refuseTooManyWords(p.seenText, "word");
     const word = await editableWord(dir, p, stem(p.name));
-    checks = await reread(
-      dir,
-      word.file,
-      p.info.pages,
-      `${sourceText}\n${word.read}`,
-      "docx",
-      "modifiable",
-      word.drawn,
-      word.signed,
-    );
+    const text = `${sourceText}\n${word.read}`;
+    const look = (path: string, tag: string, most?: number) =>
+      reread(dir, path, p.info.pages, text, "docx", tag, word.drawn, word.signed, most);
+    const first = await look(word.file, "modifiable", word.beside ? BESIDE_MS : undefined).catch((e: unknown) => {
+      if (word.beside && e instanceof PdfEngineError) return null;
+      throw e;
+    });
+    let best = { file: word.file, tight: 1, checks: first ?? ([] as Awaited<ReturnType<typeof look>>) };
+    // Colonnes trop imbriquées : trop lourdes à ouvrir, ou bien plus de pages que le PDF. L'une sous l'autre, elles passent.
+    const messy = !first || failed(first) || first.pages! > p.info.pages + Math.max(1, 0.3 * p.info.pages);
+    if (word.beside && messy) {
+      const path = await word.again(1, true);
+      const seen = await look(path, "simple");
+      if (!first || failed(first) || (!failed(seen) && seen.pages! < first.pages!))
+        best = { file: path, tight: 1, checks: seen };
+    }
+    const simple = best.file !== word.file;
+    // Une page très remplie déborde d'une ligne : tout y est resserré d'un rien, comme « Réduire d'une page » dans Word.
+    // Trois pages de trop ne se rattrapent pas ainsi.
+    const far = best.checks.pages! > p.info.pages + Math.max(1, 0.3 * p.info.pages);
+    const tries = simple || far || p.info.pages > TIGHTEN_MAX_PAGES || failed(best.checks) ? [] : [0.96, 0.92, 0.88];
+    for (const tight of tries) {
+      if (best.checks.pages! <= p.info.pages) break;
+      const path = await word.again(tight);
+      const seen = await look(path, `serre-${tight * 100}`);
+      if (!failed(seen) && seen.pages! < best.checks.pages!) best = { file: path, tight, checks: seen };
+    }
+    checks = best.checks;
+    const over = best.checks.pages! > p.info.pages;
     if (!failed(checks))
       return {
-        outputs: [{ name: `${stem(p.name)}.docx`, path: word.file, mime: MIME.docx, checks }],
+        outputs: [{ name: `${stem(p.name)}.docx`, path: best.file, mime: MIME.docx, checks }],
         notes: [
           `Paragraphes${word.tables ? `, ${pluriel(word.tables, "tableau", "tableaux")}` : ""}${word.images ? `, ${pluriel(word.images, "image")}` : ""}${word.drawings ? `, ${pluriel(word.drawings, "dessin repris", "dessins repris")} en image` : ""} : tout se modifie comme dans un document Word ordinaire. Pour garder l'aspect exact, choisissez « Même mise en page ».`,
+          ...(best.tight < 1
+            ? [
+                `Texte et espaces réduits de ${Math.round(100 - best.tight * 100)} % pour garder le même nombre de pages.`,
+              ]
+            : []),
+          ...(over
+            ? [
+                `Dans Word, le document peut prendre plus de pages que le PDF (${best.checks.pages} au lieu de ${p.info.pages}).`,
+              ]
+            : []),
           ...(word.scans
             ? [
                 `${pluriel(word.scans, "page scannée lue", "pages scannées lues")} par OCR : relisez le texte et les chiffres avant de vous en servir.`,

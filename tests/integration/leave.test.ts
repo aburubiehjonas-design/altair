@@ -16,6 +16,7 @@ import { acceptInvite } from "@/lib/services/team/employee-invitations";
 import {
   addLeaveAdjustment,
   adoptPayslipBalance,
+  balancesOnExit,
   deleteLeaveAdjustment,
   getLeaveSettings,
   leaveBalancesFor,
@@ -390,5 +391,58 @@ describe("compteurs de congés payés", () => {
       { name: "Milo Croisé", from: "2027-09-07", to: "2027-09-08", waiting: false },
     ]);
     expect(pending.find((p) => p.r.employeeId === chef)!.away).toEqual([]);
+  });
+});
+
+describe("jours fériés et travail de nuit (HCR, C02-229)", () => {
+  it("férié travaillé à rendre, récupération déduite, repos de nuit gagné ; heures de l'autre restaurant comprises", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Nuits SAS" });
+    const [one, two] = [
+      (await createEstablishment(A.ctx, { companyId: co.id, name: "Bar de Nuit" })).id,
+      (await createEstablishment(A.ctx, { companyId: co.id, name: "Bar du Matin" })).id,
+    ];
+    const { id } = await createEmployee(A.ctx, {
+      establishmentId: one,
+      team: "Bar",
+      firstName: "Ugo",
+      birthName: "Exemple",
+      email: null,
+      contract: { kind: "cdi", startDate: "2024-01-01", position: "Barman", weeklyHours: "39", hourlyRateGross: "13" },
+    });
+    const shift = (date: string, establishmentId = one) =>
+      createShift(A.ctx, {
+        establishmentId,
+        employeeId: id,
+        date,
+        startTime: "18:00",
+        endTime: "02:00",
+        breakMinutes: 0,
+      });
+    // Deux semaines à trois nuits de 4 h, dont le mercredi 11 novembre ; et le 14 juillet dans l'autre restaurant.
+    for (const d of ["2026-11-03", "2026-11-04", "2026-11-05", "2026-11-10", "2026-11-11", "2026-11-12"])
+      await shift(d);
+    await shift("2026-07-14", two);
+    await setAbsence(A.ctx, { employeeId: id, date: "2026-11-17", until: "2026-11-17", kind: "recup_ferie" });
+    await setAbsence(A.ctx, { employeeId: id, date: "2026-11-18", until: "2026-11-18", kind: "repos_comp_nuit" });
+    const { holidays, night } = await leaveDetail(A.ctx, id, { today: TODAY });
+    const state = (d: string) => holidays!.current.days.find((x) => x.date === d)?.state;
+    expect([state("2026-07-14"), state("2026-11-11"), state("2026-01-01")]).toEqual([
+      "travaille",
+      "travaille",
+      "inconnu",
+    ]);
+    expect(holidays!.current).toMatchObject({ worked: 2, topUp: null, takenHalves: 2, dueHalves: 2 });
+    expect(night).toMatchObject({ nightMin: 7 * 240, nightWorker: true, flat: true, takenHalves: 2 });
+    expect(night.quarters.map((q) => q.restMin)).toEqual([0, 0, 0, 14]);
+    // Départ le 20 novembre : les fériés travaillés non rendus partent avec le solde de tout compte (C02-232).
+    const left = (await balancesOnExit(A.ctx, [{ id, date: "2026-11-20" }])).get(id)!;
+    expect(left).toMatchObject({ holidayHalves: 2, restMin: 0, cp: { toConfirm: true } });
+    expect((await balancesOnExit(B.ctx, [{ id, date: "2026-11-20" }])).size).toBe(0);
+    // Le rappel de janvier porte sur l'année finie.
+    const { rhWatch } = await import("@/lib/services/team/rh-overview");
+    const { items } = await rhWatch(A.ctx, one, "2027-01-05", undefined, { staffOnly: true });
+    expect(items.find((x) => x.key === "feries-a-verifier")?.detail).toContain("Ugo Exemple");
+    const june = await rhWatch(A.ctx, one, "2026-12-01", undefined, { staffOnly: true });
+    expect(june.items.some((x) => x.key === "feries-a-verifier")).toBe(false);
   });
 });

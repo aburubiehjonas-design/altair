@@ -124,7 +124,9 @@ export default async function RhHourBankPage({
                   <th className="!text-right">Contrat</th>
                   <th className="!text-right">Solde au {frShort(asOf)}</th>
                   <th className="!text-right">{past ? `Fin ${year}, après report` : "Avec le planning de l'année"}</th>
-                  <th />
+                  <th>
+                    <span className="sr-only">Actions</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>

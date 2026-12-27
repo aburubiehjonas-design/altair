@@ -108,7 +108,7 @@ export function Ingredients({ f }: { f: Fiche }) {
   const { items, lines, allowedSubs, add } = f;
   return (
     <section>
-      <h3 className="mb-3 text-body font-semibold text-fg">Ingrédients et préparations (pour la recette entière)</h3>
+      <h2 className="mb-3 text-body font-semibold text-fg">Ingrédients et préparations (pour la recette entière)</h2>
       {!items.length && !allowedSubs.length ? (
         <Alert tone="info" title="Aucun produit disponible">
           Créez d&apos;abord vos produits dans Stock, ou saisissez une facture d&apos;achat.

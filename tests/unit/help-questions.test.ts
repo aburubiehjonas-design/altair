@@ -774,4 +774,24 @@ describe("aide : questions tapées en plein service", () => {
     expect(ask("coupure de courant cette nuit").guides[0]?.slug).toBe("traiter-une-action-corrective");
     expect(ask("copier la semaine dernière").guides[0]?.slug).toBe("faire-le-planning");
   });
+
+  it("tours 75 à 77 : caisse, sinistre, déchets, caméras, SMIC et note d'hygiène", () => {
+    const ask = (q: string) => searchHelp(q, manager);
+    expect(ask("fond de caisse").missing).toMatch(/logiciel de caisse/);
+    expect(ask("la caisse ne remonte plus les ventes").missing).toBeNull();
+    expect(ask("le terminal de carte bleue est en panne").guides[0]?.slug).toBe("signaler-une-panne");
+    expect(ask("dégât des eaux").missing).toMatch(/assurance/);
+    expect(ask("incendie dans la cuisine").missing).toMatch(/18/);
+    expect(ask("tri des déchets").missing).toMatch(/2024/);
+    expect(ask("caméras de surveillance").missing).toMatch(/préfecture/);
+    expect(ask("faire un tiktok").missing).toMatch(/Instagram/);
+    expect(ask("imprimer mes affiches obligatoires").missing).toBeNull();
+    expect(ask("salaire minimum serveur").guides[0]?.slug).toBe("payer-au-minimum-legal");
+    expect(ask("note alim confiance").guides[0]?.slug).toBe("lire-ses-controles-officiels");
+    expect(
+      ask("mon restaurant n'apparait pas sur google maps")
+        .guides.slice(0, 2)
+        .map((g) => g.slug),
+    ).toContain("verifier-ses-infos-en-ligne");
+  });
 });

@@ -1,7 +1,7 @@
 /** Trésorerie : sorties habituelles (salaires, cotisations, loyer, achats) reconnues dans le passé (C19-001). */
 
 import { pluriel } from "@/lib/format/pluriel";
-import { hasPermission } from "@/lib/auth/permissions";
+import { canReadResult } from "@/lib/auth/permissions";
 import { Money } from "@/lib/finance";
 import { addMonths, bankCategoryLabel, occurrences, type BankCategory } from "@/lib/bank/rules";
 import {
@@ -72,7 +72,7 @@ export async function addHabitualOutflows(
   const needPay = !seen.has("salaires") && !seen.has("charges_sociales");
   // Loyer : seulement sans achats lus dans la banque (un loyer payé sur facture y est déjà compté avec les fournisseurs).
   const needRent = !seen.has("loyer") && !purchases;
-  if ((needPay || needRent) && hasPermission(ctx, "finance.view")) {
+  if ((needPay || needRent) && canReadResult(ctx)) {
     // Secours sans historique bancaire : salaires, cotisations et loyer du dernier mois complet, saisis ou lus dans les charges.
     const month = addMonths(`${today.slice(0, 7)}-01`, -1, 1);
     const books = await getOperatingResult(

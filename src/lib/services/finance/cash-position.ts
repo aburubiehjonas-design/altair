@@ -129,7 +129,7 @@ export async function saveCashSettings(
       entityType: "establishment",
       entityId: establishmentId,
       before,
-      after: values,
+      after: { vatRegime: values.vatRegime, vatDueDay: values.vatDueDay, alertThreshold: values.alertThreshold },
     });
   });
 }

@@ -4,6 +4,7 @@
  * « Accès refusé ». Règle pure, sans base : le serveur revérifie toujours le droit sur chaque page.
  */
 import { isPlanningOnly } from "@/lib/team/access-parts";
+import { droitManquant } from "@/lib/auth/droits-des-pages";
 import { hasPermission, type AccessContext, type Permission } from "@/lib/auth/permissions";
 import { suggestedPreset, type PresetCode } from "@/lib/dashboard/layouts";
 import { visibleModules } from "@/lib/modules/registry";
@@ -187,13 +188,14 @@ export function navigationFor(
     if ("kioskOnly" in e && e.kioskOnly)
       return (e.permission === null ? noSelf : kiosk) && can(e.permission) && open(e.href);
     if (noSelf && e.permission === "self.view") return false;
-    if (!can(e.permission) || !open(e.href)) return false;
+    if (!can(e.permission) || droitManquant(ctx, e.href) || !open(e.href)) return false;
     if (!limited) return e.office && (!e.needsEmployee || opts.hasEmployee);
     return true;
   }).map((e): string => e.href);
   const modules = visibleModules()
     .filter((m) => m.menu !== false)
     .filter((m) => (MODULE_ENTRY[m.slug] ?? null)?.every(can) ?? false)
+    .filter((m) => !droitManquant(ctx, m.href))
     .filter((m) => !view || moduleVisible(m.slug, view))
     // L'espace personnel n'est plus affiché dans le menu (05/12/2026) : un module qui y figure (HACCP d'un compte sans tableau
     // de bord, rôles par module v0.251) reste donc dans les modules, sinon il disparaîtrait du menu.
@@ -216,7 +218,8 @@ export function navigationFor(
           ? "achats"
           : suggestedPreset(ctx.role);
   // Accueil « / » : centre de commande, ou accueil des modules quand le pilotage est masqué (toujours ouvert).
-  const pick = (set: readonly string[]) => set.filter((h) => connu(TAB_ENTRY, h) && can(TAB_ENTRY[h]!) && open(h));
+  const pick = (set: readonly string[]) =>
+    set.filter((h) => connu(TAB_ENTRY, h) && can(TAB_ENTRY[h]!) && !droitManquant(ctx, h) && open(h));
   let tabs = pick(TAB_SETS[fn] ?? TAB_SETS.complet!);
   // Fonction sans assez d'onglets accessibles : complétée par les écrans du quotidien accessibles.
   if (tabs.length < 4)
@@ -234,7 +237,7 @@ export function landingFor(
   opts: { hasEmployee: boolean; view?: ModuleView | null; centralPurchasing?: boolean },
 ): string {
   const can = (p: Permission) => hasPermission(ctx, p);
-  const open = (href: string) => !opts.view || !pathHidden(href, opts.view);
+  const open = (href: string) => (!opts.view || !pathHidden(href, opts.view)) && !droitManquant(ctx, href);
   if (can("dashboard.view")) return "/";
   if (isPlanningOnly(ctx)) return "/mon-planning";
   // Audit rôles RO-02 (21/12) : le rôle complet « Achats » arrivait sur un « Mon espace » vide (aucune fiche salarié) alors

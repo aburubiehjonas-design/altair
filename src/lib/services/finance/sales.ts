@@ -424,26 +424,60 @@ const salesTotalsMemo = cache(
 /** Totaux relus seulement quand une vente de ces établissements a changé (vitesse, tour 29). */
 const KEPT_TOTALS = new LectureGardee<Awaited<ReturnType<typeof salesTotalsUncached>>>((v) => v.length, 80_000);
 
-async function salesTotalsUncached(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB) {
+/**
+ * Ventes de la période, chacune avec les couverts de son ticket (C19-307) : ils donnent la part du CA TTC à diviser par les
+ * couverts. Un ticket de bar ou à emporter (aucun couvert, ou 0) n'y entre pas. Une fenêtre lue dans l'ordre des jours, et
+ * non une jointure : sur une base qui vient de recevoir un gros import, la jointure prenait plus de 30 secondes.
+ */
+function salesWithTicketCovers(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB) {
   const e = schema.salesEntries;
-  const coversMissing = sql`(${e.covers} IS NULL)`;
-  return await dbx
+  const v = dbx
     .select({
-      id: sql<string>`min(${e.id}::text)`,
+      id: e.id,
       establishmentId: e.establishmentId,
       businessDate: e.businessDate,
-      amountHt: sql<string>`sum(${e.amountHt})::text`,
-      amountTtc: sql<string>`sum(${e.amountTtc})::text`,
-      covers: sql<number | null>`sum(${e.covers})::int`,
-      lines: sql<number>`count(*)::int`,
+      amountHt: e.amountHt,
+      amountTtc: e.amountTtc,
+      covers: e.covers,
       dataStatus: e.dataStatus,
       batchId: e.batchId,
       channel: e.channel,
       paymentMethod: e.paymentMethod,
+      service: e.service,
+      soldTime: e.soldTime,
+      ticketCovers: sql<
+        number | null
+      >`max(${e.covers}) OVER (PARTITION BY ${e.establishmentId}, ${e.businessDate}, btrim(${e.ticketRef}))`.as(
+        "ticket_covers",
+      ),
     })
     .from(e)
     .where(salesWhere(ctx, establishmentIds, period))
-    .groupBy(e.establishmentId, e.businessDate, e.dataStatus, e.batchId, e.channel, e.paymentMethod, coversMissing);
+    .as("ventes");
+  return { v, seatedTtc: sql<string>`coalesce(sum(${v.amountTtc}) FILTER (WHERE ${v.ticketCovers} > 0), 0)::text` };
+}
+
+async function salesTotalsUncached(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB) {
+  const { v, seatedTtc } = salesWithTicketCovers(ctx, establishmentIds, period, dbx);
+  const coversMissing = sql`(${v.covers} IS NULL)`;
+  return await dbx
+    .select({
+      id: sql<string>`min(${v.id}::text)`,
+      establishmentId: v.establishmentId,
+      businessDate: v.businessDate,
+      amountHt: sql<string>`sum(${v.amountHt})::text`,
+      amountTtc: sql<string>`sum(${v.amountTtc})::text`,
+      covers: sql<number | null>`sum(${v.covers})::int`,
+      /** Part du TTC des tickets qui portent des couverts. */
+      seatedTtc,
+      lines: sql<number>`count(*)::int`,
+      dataStatus: v.dataStatus,
+      batchId: v.batchId,
+      channel: v.channel,
+      paymentMethod: v.paymentMethod,
+    })
+    .from(v)
+    .groupBy(v.establishmentId, v.businessDate, v.dataStatus, v.batchId, v.channel, v.paymentMethod, coversMissing);
 }
 
 /**
@@ -561,7 +595,8 @@ export async function lastSalesDays(
 
 /**
  * Ventes HT et couverts de chaque jour, par service. L'heure n'est rendue que sans service écrit : elle permet de le
- * déduire des horaires réglés. `covers` est null si une ligne n'a pas de couverts.
+ * déduire des horaires réglés. `covers` est null si une ligne n'a pas de couverts ; `coversKnown` additionne ceux qui sont
+ * connus, et `seatedTtc` le TTC de leurs tickets (dépense par couvert, C19-307).
  */
 export async function salesByDayAndService(
   ctx: AccessContext,
@@ -572,22 +607,23 @@ export async function salesByDayAndService(
   assertPermission(ctx, "sales.view");
   if (!establishmentIds.length) return [];
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
-  const e = schema.salesEntries;
-  const service = sql<string | null>`nullif(trim(${e.service}), '')`;
-  const soldTime = sql<string | null>`CASE WHEN nullif(trim(${e.service}), '') IS NULL THEN ${e.soldTime}::text END`;
+  const { v, seatedTtc } = salesWithTicketCovers(ctx, establishmentIds, period, dbx);
+  const service = sql<string | null>`nullif(trim(${v.service}), '')`;
+  const soldTime = sql<string | null>`CASE WHEN nullif(trim(${v.service}), '') IS NULL THEN ${v.soldTime}::text END`;
   return dbx
     .select({
-      establishmentId: e.establishmentId,
-      businessDate: e.businessDate,
+      establishmentId: v.establishmentId,
+      businessDate: v.businessDate,
       service,
       soldTime,
-      amountHt: sql<string>`sum(${e.amountHt})::text`,
-      amountTtc: sql<string>`sum(${e.amountTtc})::text`,
-      covers: sql<number | null>`CASE WHEN bool_and(${e.covers} IS NOT NULL) THEN sum(${e.covers})::int END`,
+      amountHt: sql<string>`sum(${v.amountHt})::text`,
+      amountTtc: sql<string>`sum(${v.amountTtc})::text`,
+      covers: sql<number | null>`CASE WHEN bool_and(${v.covers} IS NOT NULL) THEN sum(${v.covers})::int END`,
+      coversKnown: sql<number>`coalesce(sum(${v.covers}), 0)::int`,
+      seatedTtc,
     })
-    .from(e)
-    .where(salesWhere(ctx, establishmentIds, period))
-    .groupBy(e.establishmentId, e.businessDate, service, soldTime);
+    .from(v)
+    .groupBy(v.establishmentId, v.businessDate, service, soldTime);
 }
 
 /**

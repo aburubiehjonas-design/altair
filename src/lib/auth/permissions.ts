@@ -498,6 +498,14 @@ export function hasPermission(subject: PermissionSubject, permission: Permission
   return ROLE_PERMISSIONS[subject.role].includes(permission);
 }
 
+/**
+ * Le résultat d'exploitation et les prévisions lisent les ventes et les charges. Un appelant qui ne vérifiait que
+ * « finance.view » tombait en erreur chez un compte dont « Voir les dépenses » a été retiré : la cloche, le comparatif des
+ * restaurants, les clients, le bilan du mois (audit 360°, C08-227).
+ */
+export const canReadResult = (subject: PermissionSubject): boolean =>
+  (["finance.view", "sales.view", "expenses.view"] as const).every((p) => hasPermission(subject, p));
+
 /** Droits effectifs d'un rôle après ajouts et retraits individuels (le propriétaire garde tout). */
 export function effectivePermissions(
   role: Role,
@@ -540,6 +548,9 @@ export class PermissionDeniedError extends DomainError {
     this.digest = permission === "establishment" ? REFUS_ETABLISSEMENT : REFUS_DROIT;
   }
 }
+
+/** Lecture refusée faute de droit : rien n'est en panne (repéré par sa marque, une classe pouvant exister en double). */
+export const estRefusDeDroit = (e: unknown): boolean => (e as { digest?: unknown } | null)?.digest === REFUS_DROIT;
 
 export interface AccessContext {
   userId: string;

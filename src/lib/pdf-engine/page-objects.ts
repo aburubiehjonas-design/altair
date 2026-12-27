@@ -172,6 +172,8 @@ export interface TextShow {
   y: number;
   /** Instruction à laisser à la place si le texte est retiré (passage à la ligne de `'` et `"`). */
   leave: string;
+  /** Points PDF pour une avance de 1 : taille, étirement et repère compris. */
+  em: number;
   /** Lettres et espacements du texte, dans l'ordre ; null si les chasses de la police sont inconnues. */
   parts: (Glyph | { kern: number })[] | null;
 }
@@ -296,14 +298,33 @@ export function scanShows(b: Uint8Array, fonts: (name: string) => Widths | null 
           }
         }
       }
-      out.push({ start: o.start, end: o.end, x: from[4], y: from[5], leave, parts });
+      const em = size * g.stretch * Math.hypot(from[0], from[1]);
+      out.push({ start: o.start, end: o.end, x: from[4], y: from[5], leave, em, parts });
     }
   }
   return out;
 }
 
+type Parts = NonNullable<TextShow["parts"]>;
+/**
+ * Même texte dont chaque lettre avance de `by` millièmes de sa taille ; ce qui vient après, dans la page, ne bouge pas.
+ * Règle pure.
+ */
+export function showMoved(parts: Parts, by: (p: Parts[number]) => number): string {
+  const moved: Parts = [];
+  let on = 0;
+  for (const p of parts) {
+    const want = "hex" in p ? by(p) : on;
+    if (want !== on) moved.push({ kern: on - want });
+    on = want;
+    moved.push(p);
+  }
+  if (on) moved.push({ kern: on });
+  return showWithout(moved, new Set());
+}
+
 /** Même texte sans les lettres de `gone`, chaque lettre retirée laissant exactement sa place. Règle pure. */
-export function showWithout(parts: NonNullable<TextShow["parts"]>, gone: Set<unknown>): string {
+export function showWithout(parts: Parts, gone: Set<unknown>): string {
   let body = "";
   let hex = "";
   let kern = 0;
@@ -639,6 +660,24 @@ function replaceParts(bytes: Uint8Array, cuts: { start: number; end: number; tex
   return Buffer.concat([...chunks, bytes.subarray(at)]);
 }
 
+/** Chasses des polices d'une page, lues une fois chacune. */
+function pageWidths(page: PDFPage): (name: string) => Widths | null {
+  const dict = page.node.Resources()?.lookupMaybe(PDFName.of("Font"), PDFDict);
+  const known = new Map<string, Widths | null>();
+  const reads = fontReads();
+  return (name) => {
+    if (!known.has(name)) {
+      const f = dict?.lookup(PDFName.of(name));
+      known.set(name, f instanceof PDFDict ? glyphWidths(f, reads) : null);
+    }
+    return known.get(name)!;
+  };
+}
+function setContent(page: PDFPage, bytes: Uint8Array, cuts: { start: number; end: number; text: string }[]) {
+  const body = replaceParts(bytes, cuts);
+  page.node.set(PDFName.of("Contents"), page.doc.context.register(page.doc.context.flateStream(body)));
+}
+
 /**
  * Retire du contenu de la page les lettres écrites dans un des cadres (fractions de la page affichée) ; un texte dont la
  * police ne dit pas ses chasses part en entier, s'il commence dans le cadre. Renvoie le nombre de textes touchés. À vérifier
@@ -652,26 +691,55 @@ export function cutText(page: PDFPage, lines: FracBox[]): number {
     const [x, y] = toShownPoint(p.x, p.y, box, rot);
     return lines.some((l) => x > l.x - side && x < l.x + l.w + side && y > l.y - my && y < l.y + l.h + my);
   };
-  const dict = page.node.Resources()?.lookupMaybe(PDFName.of("Font"), PDFDict);
-  const known = new Map<string, Widths | null>();
-  const reads = fontReads();
-  const widths = (name: string) => {
-    if (!known.has(name)) {
-      const f = dict?.lookup(PDFName.of(name));
-      known.set(name, f instanceof PDFDict ? glyphWidths(f, reads) : null);
-    }
-    return known.get(name)!;
-  };
-  const cuts = scanShows(bytes, widths).flatMap(({ parts, start, end, leave, ...from }) => {
+  const cuts = scanShows(bytes, pageWidths(page)).flatMap(({ parts, start, end, leave, ...from }) => {
     if (!parts) return inside(from, mx) ? [{ start, end, text: ` ${leave} ` }] : [];
     const gone = new Set<unknown>(parts.filter((p) => "hex" in p && inside(p, 0)));
     return gone.size ? [{ start, end, text: ` ${leave} ${showWithout(parts, gone)} ` }] : [];
   });
-  if (cuts.length) {
-    const body = replaceParts(bytes, cuts);
-    page.node.set(PDFName.of("Contents"), page.doc.context.register(page.doc.context.flateStream(body)));
-  }
+  if (cuts.length) setContent(page, bytes, cuts);
   return cuts.length;
+}
+
+/**
+ * Pousse de `dx` points, vers la droite de la page affichée, les lettres écrites dans chaque cadre : les mêmes lettres, dans
+ * la même police. Renvoie les cadres dont au moins une lettre a bougé. À vérifier ensuite sur le texte lu.
+ */
+export function pushText<T extends FracBox & { dx: number }>(page: PDFPage, boxes: T[]): Set<T> {
+  const { box, rot, shown } = pageView(page);
+  const bytes = pageContentBytes(page);
+  const my = 1 / shown.h;
+  const pushed = new Set<T>();
+  // `blank` : le texte peut commencer par une espace, que le cadre des mots ne compte pas.
+  const boxAt = (p: { x: number; y: number }, blank = 0) => {
+    const [x, y] = toShownPoint(p.x, p.y, box, rot);
+    const b = boxes.find(
+      (l) => x > l.x - (blank * l.h * shown.h) / shown.w && x < l.x + l.w && y > l.y - my && y < l.y + l.h + my,
+    );
+    if (b) pushed.add(b);
+    return b;
+  };
+  const cuts = scanShows(bytes, pageWidths(page)).flatMap(({ parts, start, end, leave, em, ...from }) => {
+    if (!em) return [];
+    if (!parts) {
+      // Chasses inconnues (Helvetica du lecteur) : le texte entier avance, puis l'avance est rendue.
+      const b = leave.includes("Tw") ? undefined : boxAt(from, 0.4);
+      if (!b) return [];
+      const kern = (by: number) => `[${((by * 1000) / em).toFixed(3)}] TJ`;
+      const show = Buffer.from(bytes.subarray(start, end)).toString("latin1").replace(/'$/, "Tj");
+      return [{ start, end, text: ` ${leave} ${kern(-b.dx)} ${show} ${kern(b.dx)} ` }];
+    }
+    let any = false;
+    const text = showMoved(parts, (p) => {
+      if (!("hex" in p)) return 0;
+      const b = boxAt(p);
+      if (!b) return 0;
+      any = true;
+      return (b.dx * 1000) / em;
+    });
+    return any ? [{ start, end, text: ` ${leave} ${text} ` }] : [];
+  });
+  if (cuts.length) setContent(page, bytes, cuts);
+  return pushed;
 }
 
 /** Pose d'image à réécrire : nouveau repère, ou null pour la retirer. */

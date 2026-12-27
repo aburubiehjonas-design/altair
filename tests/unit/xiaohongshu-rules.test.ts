@@ -121,6 +121,12 @@ describe("contrôle avant publication", () => {
     for (const t of ["加微信 abc", "https://altair.paris", "01 23 45 67 89", "contact@exemple.fr", "扫码订位"])
       expect(bad({ body: t }), t).toBe("contact");
   });
+  it("C13-215 : un texte démesuré est refusé tout de suite", () => {
+    const debut = performance.now();
+    expect(bad({ body: ";·".repeat(200_000) })).toBe("texte");
+    expect(bad({ title: "a".repeat(400_000) })).toBe("titre");
+    expect(performance.now() - debut).toBeLessThan(2000);
+  });
   it("signale sans bloquer un mot excessif et un jour fermé", () => {
     const c = checkPost({ ...ok, body: "巴黎最好吃", closedDays: ["2026-12-23"] });
     expect(firstBlocking(c)).toBeNull();

@@ -91,6 +91,15 @@ export function relireFamille(ecrit: string): string {
     );
   const mois = MOIS_CONTRE_MOIS.exec(texte);
   if (mois) return `compare ${mois[1]} et ${mois[2]}`;
+  // « Entre octobre et décembre, quel mois a le mieux marché ? » : novembre compte aussi (CA15-136).
+  const entre = /^entre .* quel mois(?= |$)/.test(texte)
+    ? DE_CES_MOIS_LEQUEL.exec(texte)
+    : new RegExp(`^quel mois .+ entre (${MOIS}) et (${MOIS})$`).exec(texte);
+  if (entre) {
+    const rang = (x: string) => MOIS.split("|").indexOf(x.split(" ")[0]!);
+    if ((rang(entre[2]!) - rang(entre[1]!) + 12) % 12 > 1)
+      return `quel est le meilleur mois de ${entre[1]} a ${entre[2]}`;
+  }
   const lequel = LEQUEL_DES_MOIS.exec(texte) ?? DE_CES_MOIS_LEQUEL.exec(texte);
   if (lequel) return `compare ${lequel[1]} et ${lequel[2]}`;
   const quotidien = relireQuotidien(texte);
