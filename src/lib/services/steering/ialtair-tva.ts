@@ -1,4 +1,4 @@
-import { Money, type Period, formatEUR, toDecimal } from "@/lib/finance";
+import { Money, NO_PAYMENT_METHOD, type Period, formatEUR, toDecimal } from "@/lib/finance";
 import { hasPermission } from "@/lib/auth/permissions";
 import { addDaysIso } from "@/lib/reports/period";
 import { type PeriodeLue, periodeTexte, lirePeriode } from "@/lib/ialtair/periode";
@@ -179,7 +179,11 @@ export const paiements: Reponseur = async (d) => {
   const m = await metriques(d, p.period);
   const rows = m.paymentSplit.filter((r) => r.ttc.value !== null);
   const connu = rows.length > 0 && m.paymentCoverage.value !== null;
-  const tete = [...rows].sort((a, b) => toDecimal(b.ttc.value!).comparedTo(toDecimal(a.ttc.value!)))[0];
+  // Des ventes sans moyen de paiement : jamais « le moyen le plus utilisé », et le montant demandé est un minimum (C19-311).
+  const inconnu = rows.find((r) => r.method === NO_PAYMENT_METHOD && !Money.of(r.ttc.value!).isZero());
+  const tete = rows
+    .filter((r) => r.method !== NO_PAYMENT_METHOD)
+    .sort((a, b) => toDecimal(b.ttc.value!).comparedTo(toDecimal(a.ttc.value!)))[0];
   // Un moyen nommé reçoit son montant, pas celui du moyen le plus utilisé.
   const voulu = paiementDemande(d.texte);
   const trouves = voulu ? rows.filter((r) => voulu.libelle.test(normaliser(r.method))) : [];
@@ -205,11 +209,17 @@ export const paiements: Reponseur = async (d) => {
             ? `Moyen le plus utilisé : ${tete.method}, ${valeur(tete.ttc)} TTC${absent(tete.sharePct) ? "" : ` (${valeur(tete.sharePct)})`}.`
             : "Vos ventes importées ne disent pas comment les clients ont payé.",
     chiffres: [],
-    certitude: !connu || (voulu && !trouves.length) ? "absente" : mixte ? "partielle" : "sure",
-    ...(mixte
+    certitude:
+      !connu || (voulu && !trouves.length) ? "absente" : mixte || (inconnu && nommes.length) ? "partielle" : "sure",
+    ...(connu && (mixte || inconnu)
       ? {
           aSavoir: [
-            `${valeur(mixte.ttc)} sont notés « ${mixte.method} » par la caisse : la part en ${nommes.map((x) => x.dit).join(" et en ")} n'y est pas connue.`,
+            ...(mixte
+              ? [
+                  `${valeur(mixte.ttc)} sont notés « ${mixte.method} » par la caisse : la part en ${nommes.map((x) => x.dit).join(" et en ")} n'y est pas connue.`,
+                ]
+              : []),
+            ...(inconnu ? [`${valeur(inconnu.ttc)} de ventes ne disent pas comment les clients ont payé.`] : []),
           ],
         }
       : {}),

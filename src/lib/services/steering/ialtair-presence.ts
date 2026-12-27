@@ -693,12 +693,22 @@ export async function horairesDe(d: Demande): Promise<Bloc | null> {
     )
     .orderBy(S.date, S.startTime);
   const noms = cites.map(nomDe);
+  // « Yanis finit à quelle heure demain ? » : ses deux services du jour, avec leurs heures.
+  const unJour = rows.length > 1 && rows.every((r) => r.date === rows[0]!.date && r.employeeId === rows[0]!.employeeId);
+  // « Sasha et Lou demain » : celui qui n'a pas d'horaire est nommé aussi.
+  const sansHoraire = rows.length
+    ? cites
+        .filter((e) => !rows.some((r) => r.employeeId === e.id))
+        .map((e) => ` Aucun horaire prévu pour ${nomDe(e)}.`)
+        .join("")
+    : "";
+  const heures = (r: (typeof rows)[number]) => `de ${r.startTime.slice(0, 5)} à ${r.endTime.slice(0, 5)}`;
   return blocChiffres("equipe_jour", d, p, {
     titre: `Horaires : ${noms.join(", ")}`,
     texte: rows.length
-      ? rows.length === 1
-        ? `${nomDe(cites.find((e) => e.id === rows[0]!.employeeId)!)} travaille le ${frDate(rows[0]!.date)} de ${rows[0]!.startTime.slice(0, 5)} à ${rows[0]!.endTime.slice(0, 5)}.`
-        : `${pluriel(rows.length, "horaire prévu", "horaires prévus")}.`
+      ? rows.length === 1 || unJour
+        ? `${nomDe(cites.find((e) => e.id === rows[0]!.employeeId)!)} travaille le ${frDate(rows[0]!.date)} ${rows.map(heures).join(", puis ")}.${sansHoraire}`
+        : `${pluriel(rows.length, "horaire prévu", "horaires prévus")}.${sansHoraire}`
       : `Aucun horaire prévu pour ${noms.join(", ")} sur cette période.`,
     chiffres: [],
     certitude: "sure",

@@ -13,7 +13,13 @@ import { activeMailConfig } from "@/lib/services/core/mail";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, Input, Label, PageHeader } from "@/components/ui/primitives";
-import { deleteCampaignAction, duplicateCampaignAction, sendCampaignAction, testCampaignAction } from "../actions";
+import {
+  deleteCampaignAction,
+  duplicateCampaignAction,
+  resendCampaignAction,
+  sendCampaignAction,
+  testCampaignAction,
+} from "../actions";
 import { pluriel } from "@/lib/format/pluriel";
 import { nombre } from "@/lib/format/nombre";
 
@@ -43,6 +49,8 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
   const draft = c.status === "brouillon";
   const mail = manage ? await activeMailConfig(s.ctx.organizationId) : null;
   const ret = await campaignReturn(s.ctx, c, todayParis());
+  // Boîte refusée par Gmail ou déliée : la file attend, « Envoi en cours » n'était plus vrai (C04-279).
+  const stopped = manage && !mail && !s.org.isDemo && !!c.delivery?.pending;
   const hid = { id: c.id };
   // Au-delà de la limite, le service refuse : pas de bouton qui échoue à coup sûr (C04-114).
   const tooMany = (c.audienceCount ?? 0) > MAX_PER_CAMPAIGN;
@@ -64,13 +72,13 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
       />
       <div className="mb-4">
         <Badge tone={draft ? "neutral" : c.delivery?.pending ? "warning" : "success"}>
-          {draft ? "Brouillon" : c.delivery?.pending ? "Envoi en cours" : "Envoyée"}
+          {draft ? "Brouillon" : c.delivery?.pending ? (stopped ? "Envoi arrêté" : "Envoi en cours") : "Envoyée"}
         </Badge>
       </div>
       {c.delivery && c.delivery.pending + c.delivery.failed > 0 && (
         <div className="mb-4" data-delivery>
           <Alert
-            tone={c.delivery.failed ? "warning" : "info"}
+            tone={c.delivery.failed || stopped ? "warning" : "info"}
             title={[
               c.delivery.pending ? `${pluriel(c.delivery.pending, "e-mail")} encore à envoyer` : "",
               c.delivery.failed ? `${pluriel(c.delivery.failed, "e-mail non remis", "e-mails non remis")}` : "",
@@ -78,8 +86,24 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
               .filter(Boolean)
               .join(" · ")}
           >
-            {c.delivery.pending > 0 && "Les e-mails partent par lots ; ceux que Gmail refuse sont réessayés. "}
-            {c.delivery.failed > 0 && "Le détail est dans « Derniers e-mails » (Réglages › Connexions)."}
+            {stopped &&
+              "La boîte Gmail d'envoi ne répond plus : reliez-la dans Réglages › Connexions dans les 7 jours après l'envoi, sinon ces e-mails ne partiront pas. "}
+            {c.delivery.pending > 0 &&
+              !stopped &&
+              "Les e-mails partent par lots ; ceux que Gmail refuse sont réessayés. "}
+            {c.delivery.failed > 0 &&
+              "Le détail est dans « Derniers e-mails » (Réglages › Connexions › Boîte Gmail d'envoi)."}
+            {manage && mail && c.delivery.resendable > 0 && !s.org.isDemo && (
+              <ActionForm
+                action={resendCampaignAction}
+                hidden={hid}
+                submit={`Renvoyer ${pluriel(c.delivery.resendable, "e-mail")}`}
+                pending="Envoi…"
+                confirm={`Renvoyer « ${c.subject} » à ${pluriel(c.delivery.resendable, "client")} qui ne l'${c.delivery.resendable > 1 ? "ont" : "a"} pas reçu ? Le texte ne change pas : vérifiez que ses dates sont encore à venir.`}
+                className="mt-2 space-y-1"
+                buttonClass={small}
+              />
+            )}
           </Alert>
         </div>
       )}

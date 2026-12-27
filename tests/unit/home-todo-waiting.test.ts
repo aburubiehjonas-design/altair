@@ -36,7 +36,7 @@ describe("accueil « À faire » : ce que les modules annonçaient déjà (tour 
   it("marketing : une ligne par sorte, le lien ouvre ce qui attend", () => {
     const r = fromMarketingWaiting(
       {
-        failed: { count: 1, href: "/reseaux-sociaux/p9" },
+        failed: [{ count: 1, href: "/reseaux-sociaux/p9", network: null }],
         toApprove: [{ id: "p1" }, { id: "p2" }],
         groups: 1,
         broken: 2,
@@ -54,7 +54,7 @@ describe("accueil « À faire » : ce que les modules annonçaient déjà (tour 
       ["Publication Xiaohongshu à valider", "semaine", "/xiaohongshu?e=e1"],
     ]);
     // Clients sans réponse : avant tout le reste (C04-259).
-    const none = { failed: null, toApprove: [], groups: 0, broken: 0, stuckNews: [], xhs: 0 };
+    const none = { failed: [], toApprove: [], groups: 0, broken: 0, stuckNews: [], xhs: 0 };
     const calls = (bookings: number, ids: string[]) =>
       fromMarketingWaiting(
         { ...none, groups: 1, waiting: { bookings, href: "/jour", requests: ids.map((id) => ({ id })) } },
@@ -71,7 +71,7 @@ describe("accueil « À faire » : ce que les modules annonçaient déjà (tour 
       "Groupe à valider sous 48 h",
     ]);
     const two = fromMarketingWaiting(
-      { failed: null, toApprove: [], groups: 0, broken: 0, stuckNews: [{ id: "n1" }, { id: "n2" }], xhs: 2 },
+      { failed: [], toApprove: [], groups: 0, broken: 0, stuckNews: [{ id: "n1" }, { id: "n2" }], xhs: 2 },
       place,
     );
     // Actualités Google à valider : elles expirent à leur heure (C04-261).
@@ -80,6 +80,29 @@ describe("accueil « À faire » : ce que les modules annonçaient déjà (tour 
     expect(drafts()).toEqual([]);
     expect(drafts("n1")).toEqual([["Actualité Google à valider", "/reputation/actualites/n1"]]);
     expect(drafts("n1", "n2")).toEqual([["2 actualités Google à valider", "/reputation/actualites?e=e1"]]);
+    // Des échecs sur les deux réseaux : une ligne par page où les corriger (C04-277).
+    expect(
+      fromMarketingWaiting(
+        {
+          ...none,
+          failed: [
+            { count: 2, href: "/instagram", network: "Instagram" },
+            { count: 1, href: "/reseaux-sociaux/f1", network: "Facebook" },
+          ],
+        },
+        place,
+      ).map((x) => [x.key, x.title]),
+    ).toEqual([
+      ["marketing-echecs-instagram-e1", "2 publications Instagram en échec"],
+      ["marketing-echecs-facebook-e1", "Publication Facebook en échec"],
+    ]);
+    // Newsletter dont des e-mails ne sont pas partis (C04-276).
+    expect(fromMarketingWaiting({ ...none, unsent: [{ id: "c1", unsent: 12 }] }, place)[0]).toMatchObject({
+      title: "Newsletter à renvoyer",
+      level: "urgent",
+      detail: "12 e-mails non partis : possible dans les 7 jours après l'envoi",
+      href: "/marketing/c1",
+    });
     // Au pluriel, les noms propres gardent leur majuscule (C08-174).
     expect(two.map((x) => x.title)).toEqual([
       "2 actualités Google non parties",
@@ -87,7 +110,7 @@ describe("accueil « À faire » : ce que les modules annonçaient déjà (tour 
     ]);
     expect(r[0]).toMatchObject({ detail: "à confirmer sur le site du Club · Café fictif", place: "Café fictif" });
     expect(
-      fromMarketingWaiting({ failed: null, toApprove: [], groups: 0, broken: 0, stuckNews: [], xhs: 0 }, place),
+      fromMarketingWaiting({ failed: [], toApprove: [], groups: 0, broken: 0, stuckNews: [], xhs: 0 }, place),
     ).toEqual([]);
   });
 

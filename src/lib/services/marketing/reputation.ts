@@ -776,6 +776,11 @@ export async function getReview(ctx: AccessContext, id: string, dbx: DB = defaul
         .from(schema.users)
         .where(eq(schema.users.id, r.assignedTo))
     : [];
+  // Par qui et quand (C04-282) : gardés depuis toujours, affichés nulle part. Sans personne, c'est la règle automatique.
+  const [by] =
+    assignee && r.assignedBy && r.assignedBy !== assignee.id
+      ? await dbx.select({ name: schema.users.displayName }).from(schema.users).where(eq(schema.users.id, r.assignedBy))
+      : [];
   const gone = !!assignee && !r.repliedAt && (await assigneesGone(ctx, [r], dbx)).has(r.id);
   return {
     review: r,
@@ -790,7 +795,7 @@ export async function getReview(ctx: AccessContext, id: string, dbx: DB = defaul
     language,
     forbiddenWords: policy.forbiddenWords,
     /** `gone` : parti de l'équipe ou sans droit sur les avis de ce restaurant depuis la transmission. */
-    assignee: assignee ? { ...assignee, gone } : null,
+    assignee: assignee ? { ...assignee, gone, by: by?.name ?? null, at: r.assignedAt } : null,
     /** Assistant IA non branché sur les réponses (clé absente, K-152) : brouillons par modèle seulement. */
     aiActive: false as const,
   };

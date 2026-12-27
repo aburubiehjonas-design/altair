@@ -42,11 +42,14 @@ export async function loadScope(
     { closedDays: opts.closedDays, today: opts.today },
   );
   let selection = parsed.selection;
+  const auto = opts.allowAll === false && selection === "all" && !fiche.defaut;
   if (opts.allowAll === false && selection === "all") selection = fiche.defaut ?? ests[0]?.id ?? "all";
   const establishmentIds = ests.length ? await resolveEstablishmentScope(ctx, selection) : [];
   return {
     establishments: ests,
     selection,
+    /** Page d'un seul restaurant, et personne n'en a choisi un : c'est le premier de la liste. */
+    auto,
     period: parsed.period,
     error: parsed.error,
     defaulted: parsed.defaulted,

@@ -34,6 +34,8 @@ export async function fixedChargesOfMonth(
   ctx: AccessContext,
   establishmentIds: string[],
   period: Period,
+  /** Les saisies sont listées jusqu'à cette date : celle d'aujourd'hui se voit tout de suite. */
+  opts: { listTo?: string } = {},
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "finance.view");
@@ -79,7 +81,9 @@ export async function fixedChargesOfMonth(
   const fixed = rows.filter((r) => r.amountHt !== null);
   const fixedTotalHt = fixed.length ? Money.sum(fixed.map((r) => Money.of(r.amountHt!))).toFixed() : null;
   const manual = hasPermission(ctx, "expenses.view")
-    ? (await listExpenses(ctx, establishmentIds, period, dbx)).filter((e) => isFixedCategory(e.category))
+    ? (await listExpenses(ctx, establishmentIds, { ...period, to: opts.listTo ?? period.to }, dbx)).filter((e) =>
+        isFixedCategory(e.category),
+      )
     : [];
   return {
     result,

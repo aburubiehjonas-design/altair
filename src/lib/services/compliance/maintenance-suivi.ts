@@ -12,17 +12,15 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { MaintenanceError, getIssue } from "./maintenance";
+import { plannedVisits, visitDay } from "./maintenance-passages";
 
 const G = schema.auditLog,
   P = schema.maintenanceIssues;
 const ACTION = "maintenance_issue.note";
-const noteSchema = z
-  .string()
-  .trim()
-  .min(3, "Écrivez la nouvelle en quelques mots")
-  .max(300, "Nouvelle : 300 caractères au plus");
+const noteSchema = z.string().trim().max(300, "Nouvelle : 300 caractères au plus");
 
-export type IssueNote = { id: string; text: string; by: string; at: Date };
+/** `visitOn` : passage annoncé (une date) ou annulé (`null`) par cette nouvelle ; absent, elle n'en parle pas (C06-211). */
+export type IssueNote = { id: string; text: string; visitOn?: string | null; by: string; at: Date };
 
 /** Nouvelles de chaque panne, la plus récente d'abord. L'appelant a déjà lu ces pannes avec ses droits. */
 export async function issueNotes(
@@ -47,18 +45,27 @@ export async function issueNotes(
     )
     .orderBy(desc(G.createdAt), desc(G.id));
   for (const r of rows) {
-    const text = (r.after as { note?: string } | null)?.note;
-    if (!text) continue;
+    const { note: text = "", visitOn } = (r.after ?? {}) as { note?: string; visitOn?: string | null };
+    if (!text && visitOn === undefined) continue;
     const list = out.get(r.issueId!) ?? [];
-    list.push({ id: String(r.id), text, by: r.by, at: r.at });
+    list.push({ id: String(r.id), text, ...(visitOn === undefined ? {} : { visitOn }), by: r.by, at: r.at });
     out.set(r.issueId!, list);
   }
   return out;
 }
 
-export async function addIssueNote(ctx: AccessContext, id: string, text: string, dbx: DB = defaultDb) {
+/** Une nouvelle, un passage prévu, ou les deux. `visit` : jour du passage, `null` pour l'annuler, vide pour ne pas en parler. */
+export async function addIssueNote(
+  ctx: AccessContext,
+  id: string,
+  text: string,
+  dbx: DB = defaultDb,
+  visit: string | null = "",
+) {
   assertPermission(ctx, "maintenance.manage");
   const note = noteSchema.parse(text);
+  const visitOn = visit === null ? null : visit.trim() ? visitDay(visit) : undefined;
+  if (visitOn === undefined && note.length < 3) throw new MaintenanceError("Écrivez la nouvelle en quelques mots.");
   await getIssue(ctx, id, dbx);
   await dbx.transaction(async (tx) => {
     await unSeulGeste(tx, `panne-nouvelle:${id}`);
@@ -66,14 +73,19 @@ export async function addIssueNote(ctx: AccessContext, id: string, text: string,
     if (issue.status === "resolu") throw new MaintenanceError("Cette panne est réparée : il n'y a plus rien à suivre.");
     // Double appui : la même nouvelle n'est écrite qu'une fois.
     const [last] = (await issueNotes(ctx, [id], tx as unknown as DB)).get(id) ?? [];
-    if (last?.text === note) return;
+    if (last?.text === note && last.visitOn === visitOn) return;
+    if (
+      visitOn === null &&
+      !(await plannedVisits(ctx.organizationId, "maintenance_issue", [id], tx as unknown as DB)).size
+    )
+      throw new MaintenanceError("Aucun passage n'est prévu pour cette panne.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
       action: ACTION,
       entityType: "maintenance_issue",
       entityId: id,
-      after: { note },
+      after: visitOn === undefined ? { note } : { note, visitOn },
     });
   });
 }

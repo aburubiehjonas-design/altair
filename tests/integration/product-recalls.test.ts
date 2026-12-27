@@ -115,6 +115,11 @@ describe("veille RappelConso", () => {
     expect(o.mine).toHaveLength(2);
     expect(o.recent.map((x) => x.label)).toEqual(["Comté AOP 18 mois"]);
     expect(o.state?.lastSuccessAt).toBeTruthy();
+    // Tour 113 : mots dans un autre ordre, au pluriel, avec un espace en trop, ou pris dans deux colonnes.
+    for (const search of ["aop comtés", "comté  18", "Dupont comté"])
+      expect((await recallOverview(A.ctx, est, { search, days: 365 })).recent.map((x) => x.label)).toEqual([
+        "Comté AOP 18 mois",
+      ]);
     const byCode = await recallOverview(A.ctx, est, { search: "3760001234565", days: 365 });
     expect(byCode.recent).toHaveLength(1);
     // C01-229 : le lot de l'emballage, quelle que soit son écriture.

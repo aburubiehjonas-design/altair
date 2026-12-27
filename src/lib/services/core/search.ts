@@ -6,6 +6,7 @@
  * consulter ; tout est filtré par organisation et par établissements accessibles. Lecture seule, 6 résultats par famille ;
  * une famille demandée seule (« Voir tous ») en montre jusqu'à 100, avec les mêmes droits et les mêmes règles.
  */
+import { dansLeDelai } from "@/lib/delai";
 import { rechercheNettoyee } from "@/lib/search/numbers";
 import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -94,7 +95,7 @@ async function searchOnce(
     chercher(f.key, async (max) => ({ key: f.key, label: f.label, items: await f.run(max) }));
 
   // Une famille en panne ne cache plus les autres : la page dit que la liste est incomplète.
-  const found = await Promise.all(tasks.map((t) => t.catch(logged("recherche", "error" as const))));
+  const found = await Promise.all(tasks.map((t) => dansLeDelai(t).catch(logged("recherche", "error" as const))));
   // « Chercher le lot » est un raccourci : il suit les fiches réellement trouvées (« 4 883,39 » ouvre d'abord l'opération).
   const groups = found
     .filter((g): g is SearchGroup => !!g && g !== "error" && g.items.length > 0)

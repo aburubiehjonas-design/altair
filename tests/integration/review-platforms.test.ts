@@ -82,6 +82,7 @@ describe("mes notes partout", () => {
     expect(b.target?.code).toBe("tripadvisor");
     expect(b.scans30).toEqual([{ platform: "tripadvisor", scans: 1 }]);
     expect(await reviewQrChoice(A.ctx, est)).toEqual({
+      scans: [{ label: "Tripadvisor", scans: 1 }],
       mode: "equilibre",
       platforms: [expect.objectContaining({ label: "Google" }), expect.objectContaining({ label: "Tripadvisor" })],
     });

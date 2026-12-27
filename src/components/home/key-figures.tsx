@@ -104,10 +104,10 @@ export function KeyFigures({
           <PlugZap className="h-5 w-5 shrink-0 text-accent" aria-hidden />
           <p className="min-w-0 flex-1 basis-56 text-sm text-fg">
             {f.lastSale
-              ? `${salesStoppedSince(f.lastSale)}. Vos chiffres reviendront ici dès la prochaine.`
+              ? `${f.shut ? "Restaurant fermé" : salesStoppedSince(f.lastSale)}. Vos chiffres reviendront ici ${f.shut ? "à la reprise" : "dès la prochaine"}.`
               : "Vos chiffres s'afficheront ici dès que les ventes de la caisse arriveront dans ALTAIR."}
           </p>
-          {connectHref && (
+          {connectHref && !(f.shut && f.lastSale) && (
             <Link href={connectHref} className="inline-flex min-h-11 items-center text-sm font-semibold text-accent">
               {f.lastSale ? "Vérifier la caisse" : "Relier la caisse"}
             </Link>

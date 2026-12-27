@@ -34,7 +34,7 @@ export function ResetForm() {
   if (info === undefined && coupure) return <CoupureLien onRetry={() => (setCoupure(false), setEssai((n) => n + 1))} />;
   if (info === undefined)
     return (
-      <p role="status" className="text-sm text-muted">
+      <p role="status" className="min-h-72 text-sm text-muted">
         Vérification du lien…
       </p>
     );

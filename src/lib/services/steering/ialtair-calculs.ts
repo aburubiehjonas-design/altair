@@ -1,5 +1,5 @@
 /** Réponses d'IA.LTAIR aux questions qui demandent un calcul sur les ventes ou les achats, et non leur total. Lecture seule. */
-import { D, Money, formatEUR, toDecimal, type Period } from "@/lib/finance";
+import { D, FORECAST_MAX_DAYS, Money, formatEUR, toDecimal, type Period } from "@/lib/finance";
 import { salesSide } from "@/lib/finance/my-money";
 import { pluriel } from "@/lib/format/pluriel";
 import type { Calcul } from "@/lib/ialtair/calculs";
@@ -7,6 +7,7 @@ import { desSalaires, toutesLesCharges } from "@/lib/ialtair/mesures";
 import { lirePeriode, nbJours, nomJour, type PeriodeLue } from "@/lib/ialtair/periode";
 import { evolution, valeur, type Bloc } from "@/lib/ialtair/reponse";
 import { addDaysIso, monthOf, weekOf } from "@/lib/reports/period";
+import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
 import { profitability } from "@/lib/services/finance/forecast";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { countTicketsByAmount, salesGrouped } from "@/lib/services/finance/sales";
@@ -407,15 +408,17 @@ async function semaines(d: Demande, { mesure }: De<"semaines">): Promise<Bloc> {
   const [tete] = classees,
     queue = classees.at(-1);
   const semaine = (l: string) => `du ${frDate(l)} au ${frDate(addDaysIso(l, 6))}`;
+  // « Et la pire ? » après la meilleure : celle qui est demandée d'abord.
+  const pire = /(?<= |^)(?:pires?|moins bonnes?|plus (?:faibles?|calmes?|mauvaises?|basses?))(?= |$)/.test(d.texte);
   return blocChiffres("ca", d, p, {
     titre: "Ventes par semaine",
     texte:
       pleines.length > 1
-        ? `${formatEUR(
+        ? `${pire ? `Votre semaine la plus faible : ${semaine(queue![0])}, ${formatEUR(queue![1])}. ` : ""}${formatEUR(
             Money.sum(pleines.map(([, m]) => m))
               .div(pleines.length)
               .round(),
-          )} HT en moyenne sur ${pleines.length} semaines entières. La meilleure : ${semaine(tete![0])}, ${formatEUR(tete![1])}. La plus faible : ${semaine(queue![0])}, ${formatEUR(queue![1])}.`
+          )} HT en moyenne sur ${pleines.length} semaines entières. La meilleure : ${semaine(tete![0])}, ${formatEUR(tete![1])}.${pire ? "" : ` La plus faible : ${semaine(queue![0])}, ${formatEUR(queue![1])}.`}`
         : "Il n'y a pas assez de semaines entières sur cette période pour les comparer.",
     chiffres: [],
     certitude: pleines.length > 1 ? "sure" : "absente",
@@ -551,6 +554,21 @@ async function familles(d: Demande, c: De<"familles">): Promise<Bloc> {
   });
 }
 
+/** Le jour où les ventes prévues couvrent ce qui manque, dit comme une prévision. Vide si un jour ne se prévoit pas. */
+async function jourAtteint(d: Demande, reste: Period, manquant: Money): Promise<string> {
+  const max = addDaysIso(reste.from, FORECAST_MAX_DAYS - 1);
+  const to = reste.to < max ? reste.to : max;
+  let cumul = Money.zero();
+  for (const j of (await calendarForecast(d.ctx, d.ids, { from: reste.from, to })).days) {
+    if (j.closed) continue;
+    if (j.revenue.value === null) return "";
+    cumul = cumul.add(Money.of(j.revenue.value));
+    if (cumul.compare(manquant) >= 0)
+      return `Sans doute le ${nomJour(j.date)} ${frDate(j.date)}, si les ventes suivent la prévision. `;
+  }
+  return `Sans doute pas avant le ${frDate(to)} : la prévision donne ${formatEUR(cumul.round())} HT d'ici là. `;
+}
+
 /** « Il me manque combien pour faire 200 000 € ce mois-ci ? » : le montant écrit, et non l'objectif enregistré. */
 async function manque(d: Demande, c: { cible: string }, titre?: string): Promise<Bloc> {
   const lue = periodeDe(d, "ca");
@@ -564,6 +582,11 @@ async function manque(d: Demande, c: { cible: string }, titre?: string): Promise
   const manquant = cible.sub(realise);
   const restants =
     to < d.today ? 0 : Math.round((Date.parse(to) - Date.parse(d.today > from ? d.today : from)) / 86_400_000) + 1;
+  // « Quand est-ce que j'atteindrai 200 000 € ce mois-ci ? » : le jour où les ventes prévues y arrivent (CA15-147).
+  const quand =
+    /(?<= |^)quand(?= |$)/.test(normaliser(d.ecrit)) && restants && manquant.compare(Money.zero()) > 0
+      ? await jourAtteint(d, { from: d.today > from ? d.today : from, to }, manquant)
+      : "";
   const deja =
     v && !absent(v.ca)
       ? `${formatEUR(realise)} HT déjà faits.`
@@ -578,10 +601,10 @@ async function manque(d: Demande, c: { cible: string }, titre?: string): Promise
         manquant.compare(Money.zero()) <= 0
           ? `C'est déjà atteint : ${formatEUR(realise)} HT.`
           : restants
-            ? `Il manque ${formatEUR(manquant.round())} HT, soit ${formatEUR(manquant.div(restants).round())} par jour pendant ${pluriel(restants, "jour")}, aujourd'hui compris. ${deja}`
+            ? `${quand}Il manque ${formatEUR(manquant.round())} HT, soit ${formatEUR(manquant.div(restants).round())} par jour pendant ${pluriel(restants, "jour")}, aujourd'hui compris. ${deja}`
             : `La période est finie : il a manqué ${formatEUR(manquant.round())} HT. ${deja}`,
       chiffres: v && !absent(v.ca) ? [{ figure: v.ca }] : [],
-      certitude: v && !absent(v.ca) ? "sure" : "partielle",
+      certitude: v && !absent(v.ca) && !quand ? "sure" : "partielle",
       aSavoir: [
         ...(lue.parDefaut ? [`Pas de période dans votre question : j'ai pris ${lue.dit}.`] : []),
         `Je compte ${formatEUR(cible)} hors taxes, et les ventes importées jusqu'à hier.`,

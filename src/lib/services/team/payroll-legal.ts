@@ -12,8 +12,10 @@ import { chooseDayMinutes, dayNightMinutes, type DayClockEvent, type DayShift } 
 import {
   averageOvers,
   doneBounds,
+  PART_TIME_WINDOW_WEEKS,
   legalOvers,
   mergeBounds,
+  partTimeHabit,
   workRegime,
   type DoneDay,
   type LegalOver,
@@ -22,7 +24,13 @@ import { isActiveOn } from "@/lib/team/hr";
 import { addDays, mondayOf } from "@/lib/team/planning";
 
 type SiteDay = { shifts: DayShift[]; events: DayClockEvent[] };
-type Contract = { kind: string; timeMeasure?: string | null; startDate: string; endDate: string | null };
+type Contract = {
+  kind: string;
+  timeMeasure?: string | null;
+  weeklyHours: string | null;
+  startDate: string;
+  endDate: string | null;
+};
 
 /** Journée faite dans un ou plusieurs restaurants : heures validées ou pointées seulement. */
 export function doneDay(date: string, contracts: readonly Contract[], sites: readonly SiteDay[]): DoneDay | null {
@@ -136,7 +144,9 @@ export async function payrollLegalOvers(
   const eve = addDays(from, -1);
   const eves = await doneBefore(organizationId, sites, working, eve, eve, dbx);
   const long = working.filter((p) => p.done.some((d) => d.regime === "heures"));
-  const past = await doneBefore(organizationId, sites, long, addDays(from, -77), eve, dbx);
+  // 11 semaines d'avant pour la moyenne ; 14 pour l'habitude d'un temps partiel, lues seulement s'il y en a un.
+  const back = long.some((p) => p.partTime.size) ? PART_TIME_WINDOW_WEEKS - 1 : 11;
+  const past = await doneBefore(organizationId, sites, long, addDays(from, -7 * back), eve, dbx);
   return new Map(
     working.map((p) => {
       const overs = legalOvers(p.team, p.birthDate, p.done, eves.get(p.id)?.[0] ?? null, p.partTime);
@@ -144,7 +154,12 @@ export async function payrollLegalOvers(
       const weeks = new Map<string, number>();
       for (const d of past.get(p.id)!)
         if (d.regime === "heures") weeks.set(mondayOf(d.date), (weeks.get(mondayOf(d.date)) ?? 0) + d.minutes);
-      return [p.id, [...overs, ...averageOvers(p.birthDate, p.done, weeks)]];
+      const average = averageOvers(p.birthDate, p.done, weeks);
+      if (!p.partTime.size) return [p.id, [...overs, ...average]];
+      for (const d of p.done)
+        if (d.regime === "heures") weeks.set(mondayOf(d.date), (weeks.get(mondayOf(d.date)) ?? 0) + d.minutes);
+      const habit = partTimeHabit(p.contracts, weeks, [...new Set(p.done.map((d) => mondayOf(d.date)))]);
+      return [p.id, [...overs, ...average, ...(habit ? [habit] : [])]];
     }),
   );
 }

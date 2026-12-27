@@ -569,11 +569,11 @@ export async function testMail(
   }
 }
 
-/** Arrête les envois et efface le mot de passe enregistré. */
-export async function disconnectMail(ctx: AccessContext, dbx: DB = defaultDb) {
+/** Arrête les envois et efface le mot de passe enregistré. Rend le nombre d'e-mails en attente qui ne partiront pas. */
+export async function disconnectMail(ctx: AccessContext, dbx: DB = defaultDb): Promise<number> {
   assertPermission(ctx, "connect.manage");
   await requireAllEstablishments(ctx, dbx);
-  await dbx.transaction(async (tx) => {
+  return dbx.transaction(async (tx) => {
     await connexionCommuneTenue(tx, ctx.organizationId, MAIL_PROVIDER);
     // Toutes les lignes : deux propriétaires qui reliaient au même instant en laissaient deux (C12-096).
     const coupees = await tx
@@ -581,8 +581,8 @@ export async function disconnectMail(ctx: AccessContext, dbx: DB = defaultDb) {
       .set({ status: "disabled", secretEnc: null, lastError: null })
       .where(sharedConnection(ctx.organizationId))
       .returning({ id: schema.integrationConnections.id });
-    if (!coupees.length) return;
-    await tx
+    if (!coupees.length) return 0;
+    const lost = await tx
       .update(schema.emailOutbox)
       .set({ status: "echec", lastError: "Boîte déliée avant l'envoi" })
       .where(
@@ -592,13 +592,16 @@ export async function disconnectMail(ctx: AccessContext, dbx: DB = defaultDb) {
           // Ceux confiés à la boîte ALTAIR ne dépendent pas de cette boîte : ils partent quand même.
           isNull(schema.emailOutbox.via),
         ),
-      );
+      )
+      .returning({ id: schema.emailOutbox.id });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
       action: "mail.disconnect",
       entityType: "integration",
+      after: { mailsCancelled: lost.length },
     });
+    return lost.length;
   });
 }
 
@@ -765,8 +768,13 @@ async function dropRefusedCampaigns(organizationId: string, dbx: DB) {
  * Envoie les e-mails en attente d'une organisation (5 essais au plus par e-mail, avec une attente croissante
  * entre deux essais : voir RETRY_DELAYS_MIN). Ne lève jamais d'erreur. Chaque e-mail est réservé avant l'envoi
  * (SELECT … FOR UPDATE SKIP LOCKED, puis prochain essai repoussé de CLAIM_MIN minutes) : deux passes simultanées ne l'envoient pas deux fois.
+ *
+ * Sans isolation (ADR-180), même demandé depuis une page (« Renvoyer », « Tester ») : la file lue est celle de cette
+ * organisation seulement, mais un refus se signale dans une autre quand l'e-mail part de la boîte d'ALTAIR (C13-221).
  */
-export async function deliverOutbox(
+export const deliverOutbox = (...a: Parameters<typeof deliverOutboxUnscoped>) =>
+  withoutTenant(() => deliverOutboxUnscoped(...a));
+async function deliverOutboxUnscoped(
   organizationId: string,
   dbx: DB = defaultDb,
   now = new Date(),
@@ -865,7 +873,12 @@ export async function deliverOutbox(
             fileName: schema.signatureRequests.fileName,
           })
           .from(schema.signatureRequests)
-          .where(inArray(schema.signatureRequests.id, signIds))
+          .where(
+            and(
+              inArray(schema.signatureRequests.id, signIds),
+              eq(schema.signatureRequests.organizationId, organizationId),
+            ),
+          )
       : [];
     const attIds = [...new Set(pending.map((m) => m.attachmentId).filter((x): x is string => !!x))];
     const atts = attIds.length
@@ -1127,6 +1140,11 @@ export async function deliverAllPending(
   const o = schema.emailOutbox;
   await scrubExpiredLinks(dbx, now);
   await expireStaleMails(dbx, now);
+  try {
+    await (await import("@/lib/services/core/mail-retours")).tellAbandonedMails(now, dbx);
+  } catch (e) {
+    console.error("[mail] alerte des e-mails abandonnés", e);
+  }
   const orgs = await dbx
     .selectDistinct({ id: o.organizationId })
     .from(o)

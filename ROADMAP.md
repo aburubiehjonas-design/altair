@@ -1,5 +1,10 @@
 # Feuille de route
 
+**27/12/2026 (v0.2700)** : Marketing, tours 55 à 58 : newsletter non partie annoncée et renvoyée d'un bouton, une alerte d'échec par réseau, scans du QR code d'avis affichés, client sans e-mail à appeler.
+
+**27/12/2026 (v0.2702.0)** : audit 360°, chantier 13, tours 103 à 105 : les 226 sorties volontaires de la séparation des restaurants relues, règle automatique pour les suivantes, alerte d'e-mail refusé au renvoi manuel (C13-221, C13-222).
+**27/12/2026 (v0.2705.0)** : audit 360°, chantier 03, tours 52 à 54 : prix à confirmer signalés dans les budgets, pages du stock ouvertes sur un restaurant qui a ses inventaires, image des plats (C03-305 à C03-311).
+
 **27/12/2026 (v0.2665.0)** : audit 360°, chantier 03, tours 49 à 51 : prix inconnu jamais pris pour 0 €, produits sans prix annoncés dans Commander, inventaire avec un produit épuisé sans prix (C03-288 à C03-298).
 **27/12/2026 (v0.2669)** : Marketing, tours 52 à 54 : lien pour réserver suivi dans la newsletter, liens à copier pour Instagram, Facebook et le site, e-mails aux clients dans le rapport du mois, budget de publicité « atteint », fixes écartés de WhatsApp.
 
@@ -167,6 +172,7 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 
 - v0.2658.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 72 et 73. Exercices du même jour notés ensemble, salariés partis hors des listes (C06-203 à C06-207).
 - v0.2679.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 74 et 75. Document unique à relire après un accident, et ce qui change dit avant de publier (C06-208 à C06-210).
+- v0.2696.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 76 et 77. Passage prévu du dépanneur, pour une panne ou un entretien, rappelé la veille (C06-211, C06-212).
 - v0.2188.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 50. Coréen et thaï écrits dans les PDF (C06-165).
 **25/12/2026 (v0.2189)** : Aide, tour 46 : recherche deux fois plus rapide, guides rejoués sur la version 0.2148.
 **25/12/2026 (v0.2650)** : Aide, tour 44 : recherche des salariés enrichie (260 phrases), nombre de réponses annoncé, guides rejoués après les changements d'écrans.

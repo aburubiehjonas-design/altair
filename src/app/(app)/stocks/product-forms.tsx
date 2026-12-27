@@ -1,4 +1,5 @@
 "use client";
+import { showToast } from "@/components/ui/toast";
 import { deNom } from "@/lib/format/lieu";
 import { ChevronDown } from "lucide-react";
 import { PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
@@ -577,8 +578,15 @@ export function LossForm({
   );
 }
 
+/** La ligne perd son formulaire une fois annulée : la confirmation s'affiche en bas de l'écran, sinon personne ne la lisait. */
+const cancelLossAloud: typeof cancelLossAction = (prev, f) =>
+  cancelLossAction(prev, f).then((r) => {
+    if (r.status === "success" && r.message) showToast(r.message, "ok", 9000);
+    return r;
+  });
+
 export function CancelLossForm({ id, name }: { id: string; name: string }) {
-  const [s, a, p] = useActionState(sansCoupure(cancelLossAction), idle);
+  const [s, a, p] = useActionState(sansCoupure(cancelLossAloud), idle);
   const aSubmit = useKeptSubmit(s, a);
   const [open, setOpen] = useState(false);
   if (!open)

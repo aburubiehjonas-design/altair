@@ -30,7 +30,7 @@ import {
 } from "@/lib/services/steering/ialtair-gestes";
 import { repondreComptable } from "@/lib/services/steering/ialtair-comptable";
 import { lirePortee, repondreSansSujet } from "@/lib/services/steering/ialtair-portee";
-import { lecteurDePeriode, repondreAuxSujets } from "@/lib/services/steering/ialtair-reponse";
+import { lecteurDePeriode, repondreAuxSujets, versLAvenir } from "@/lib/services/steering/ialtair-reponse";
 import { repondrePlateforme } from "@/lib/services/steering/ialtair-plateformes";
 import { repondreClotures } from "@/lib/services/steering/ialtair-clotures";
 import { repondreClients } from "@/lib/services/steering/ialtair-clients";
@@ -105,10 +105,11 @@ export async function repondre(
     (await repondreLimite(e, c, a)) ??
     (await refuserDonnee(e, c));
   if (sansChiffre) return sansChiffre;
-  const p = lirePortee(e, a);
-  const sansSujet = await repondreSansSujet(e, c, a, p);
+  const portee = lirePortee(e, a);
+  const sansSujet = await repondreSansSujet(e, c, a, portee);
   if (sansSujet) return sansSujet;
-  const lire = lecteurDePeriode(e, p);
+  const lire = lecteurDePeriode(e, portee);
+  const p = versLAvenir(e, portee, lire);
   return conclure(e, c, p, await repondreAuxSujets(e, a, p, lire), lire);
 }
 

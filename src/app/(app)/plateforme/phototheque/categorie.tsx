@@ -17,20 +17,22 @@ export function Categorie({ e, f }: { e: Etat; f: ManagedFolder }) {
     <Card className="mb-4" data-library-folder={f.folder}>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         {list.length > 0 && (
-          <input
-            type="checkbox"
-            checked={allOn}
-            onChange={(e) => {
-              // On voit tout ce qu'on coche.
-              if (e.target.checked) unfold(f.folder, true);
-              toggle(
-                list.map((p) => p.id),
-                e.target.checked,
-              );
-            }}
-            aria-label={`Tout cocher : ${f.label}`}
-            className="h-4 w-4 accent-[var(--accent)]"
-          />
+          <label className="-m-2 grid h-8 w-8 cursor-pointer place-items-center pointer-coarse:h-11 pointer-coarse:w-11">
+            <input
+              type="checkbox"
+              checked={allOn}
+              onChange={(e) => {
+                // On voit tout ce qu'on coche.
+                if (e.target.checked) unfold(f.folder, true);
+                toggle(
+                  list.map((p) => p.id),
+                  e.target.checked,
+                );
+              }}
+              aria-label={`Tout cocher : ${f.label}`}
+              className="h-4 w-4 accent-[var(--accent)]"
+            />
+          </label>
         )}
         <h2 className="text-lead font-semibold">{f.label}</h2>
         <span className="text-xs text-muted">
@@ -87,7 +89,7 @@ export function Categorie({ e, f }: { e: Etat; f: ManagedFolder }) {
                   loading="lazy"
                   className={`aspect-square w-full rounded-xl border bg-white object-cover ${selected.has(p.id) ? "border-accent ring-2 ring-accent" : "border-border"}`}
                 />
-                <span className="mt-1 block truncate text-xs" title={p.name}>
+                <span className="mt-1 line-clamp-2 break-words text-xs" title={p.name}>
                   {p.name}
                 </span>
                 {p.aliases.length > 0 && (
@@ -97,7 +99,7 @@ export function Categorie({ e, f }: { e: Etat; f: ManagedFolder }) {
                   </span>
                 )}
               </button>
-              <label className="absolute left-1 top-1 grid h-7 w-7 cursor-pointer place-items-center rounded-full bg-white/90 shadow-xs">
+              <label className="absolute left-1 top-1 grid h-7 w-7 cursor-pointer pointer-coarse:h-9 pointer-coarse:w-9 place-items-center rounded-full bg-white/90 shadow-xs">
                 <input
                   type="checkbox"
                   checked={selected.has(p.id)}
@@ -146,7 +148,7 @@ export function ProduitsSansPhoto({ e, missing }: { e: Etat; missing: Manquants 
       <ul className="divide-y divide-border/70 text-sm">
         {missing.top.map((m) => (
           <li key={m.name} className="flex items-center gap-3 py-2">
-            <span className="min-w-0 flex-1 truncate">{m.name}</span>
+            <span className="min-w-0 flex-1 break-words">{m.name}</span>
             <Badge>
               {m.restaurants} restaurant{m.restaurants > 1 ? "s" : ""}
             </Badge>
@@ -159,6 +161,7 @@ export function ProduitsSansPhoto({ e, missing }: { e: Etat; missing: Manquants 
               }}
             >
               <Plus className="h-4 w-4" aria-hidden /> Photo
+              <span className="sr-only">: {m.name}</span>
             </button>
           </li>
         ))}

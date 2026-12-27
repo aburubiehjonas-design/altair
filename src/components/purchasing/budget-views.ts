@@ -10,5 +10,6 @@ export function budgetViews(board: BudgetBoard): PosteBudgetView[] {
     spent: p.gauge.spent.toFixed(),
     pending: p.gauge.pending.toFixed(),
     pendingCount: p.pendingCount,
+    unpricedCount: p.unpricedCount,
   }));
 }
