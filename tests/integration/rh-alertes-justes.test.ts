@@ -4,6 +4,8 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { addContract } from "@/lib/services/team/team-contrats";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift } from "@/lib/services/team/planning";
+import { employeeDossier } from "@/lib/services/team/hr-dossier";
+import { rhInspectionCheck } from "@/lib/services/team/rh-inspection";
 import { rhWatch } from "@/lib/services/team/rh-overview";
 import { serviceDay } from "@/lib/team/clock";
 import { addDays, mondayOf } from "@/lib/team/planning";
@@ -101,6 +103,59 @@ describe("audit RH 21/12 · RH › À faire reprend ce qui compte", () => {
     // Une date suivante restée d'avant la visite qui vient d'être faite n'est pas un retard.
     await setVisit({ medicalVisitDate: today, medicalVisitNextDue: addDays(today, -10) });
     expect(await overdue()).toBe(false);
+  });
+  it("travailleur de nuit : visite à refaire après 3 ans, 5 ans pour un collègue de jour (C02-265)", async () => {
+    const late = async () =>
+      (await rhWatch(A.ctx, est, today, undefined, { staffOnly: true })).items
+        .filter((i) => i.key === "visites-retard")
+        .flatMap((i) => i.who?.map((w) => w.id) ?? []);
+    const ids: string[] = [];
+    for (const [firstName, startTime, endTime] of [
+      ["Nuitée", "19:00", "02:00"],
+      ["Jour", "10:00", "17:00"],
+    ] as const) {
+      const { id } = await createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        firstName,
+        birthName: "Fictif",
+        medicalVisitDate: addDays(today, -1200),
+        contract: {
+          kind: "cdi",
+          startDate: addDays(today, -1200),
+          position: "Serveur",
+          weeklyHours: "35",
+          hourlyRateGross: "13",
+        },
+      });
+      await db.insert(schema.shifts).values(
+        [1, 2, 3, 4, 5, 6].flatMap((w) =>
+          [0, 1, 2].map((d) => ({
+            organizationId: A.ctx.organizationId,
+            establishmentId: est,
+            employeeId: id,
+            date: addDays(monday, d - 7 * w),
+            startTime,
+            endTime,
+            team: "Salle",
+            createdBy: A.ctx.userId,
+          })),
+        ),
+      );
+      ids.push(id);
+    }
+    const who = await late();
+    expect(who).toContain(ids[0]);
+    expect(who).not.toContain(ids[1]);
+    const visit = (id: string) =>
+      employeeDossier(A.ctx, id).then((d) => d.items.find((i) => i.code === "visite")?.status);
+    expect(await visit(ids[0]!)).toBe("alerte");
+    expect(await visit(ids[1]!)).toBe("ok");
+    const month = today.slice(0, 7);
+    const check = await rhInspectionCheck(A.ctx, est, { from: month, to: month });
+    const piece = (id: string) => check.rows.find((r) => r.id === id)?.pieces.find((p) => p.code === "visite")?.status;
+    expect(piece(ids[0]!)).toBe("alerte");
+    expect(piece(ids[1]!)).toBe("ok");
   });
   it("étudiant étranger : prévenu avant 964 heures dans l'année de son titre, puis en rouge (C02-235)", async () => {
     const { id } = await createEmployee(A.ctx, {
