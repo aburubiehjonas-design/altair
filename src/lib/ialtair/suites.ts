@@ -5673,6 +5673,12 @@ const APRES_UNE_REGLE: readonly {
     dite: /(?<= |^)(?:cliente?s?|table|plat)(?= |$)/,
     question: (_, d) => d,
   },
+  // Tour 115. « Qui a encore des heures à faire cette semaine ? », puis « et la semaine prochaine ? » (CA15-216).
+  {
+    mots: seule("(?:et )?(?:pour )?(la semaine (?:prochaine|derniere|d apres)|cette semaine)"),
+    dite: /(?<= |^)(?:heures a faire|ecart au contrat|assez d heures)(?= |$)/,
+    question: (m) => `ecart au contrat ${m[1]!.replace("d apres", "prochaine")}`,
+  },
 ];
 export function relireApresUneRegle(texte: string, derniere: string): string | null {
   for (const x of APRES_UNE_REGLE) {

@@ -4504,10 +4504,12 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "sans nouvelles?|abandon(?:ne)? (?:de |son )?poste|ne (?:vient|donne) plus (?:venir|travailler|signe de vie|de nouvelles?)|ne vient plus",
+        "sans nouvelles?|abandon(?:ne)? (?:de |son )?poste|ne (?:vient|donne) plus (?:venir|travailler|signe de vie|de nouvelles?)|ne vient plus|injoignable|(?:repond|repondent) (?:plus|pas) (?:a (?:mes|nos|ses|mon|l|aucun) (?:appels?|messages?|sms|e ?mails?|mails?|textos?)|au telephone|a mon (?:appel|message|sms|mail))",
       ),
     ],
-    sauf: mots("combien|clients?|fournisseurs?"),
+    sauf: mots(
+      "combien|clients?|clientes?|fournisseurs?|livreurs?|grossistes?|comptable|banque|banquier|proprietaire|bailleur|depanneurs?|plombier|electricien|technicien|assurance|avocat|mairie|sav|service|support|assistance|syndic|candidats?|boucher|poissonnier|primeur|boulanger|brasseur|caisse|logiciel",
+    ),
     dit: {
       titre: "Un salarié absent sans nouvelles",
       texte:
@@ -4686,7 +4688,9 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots("appel\\w*|contact\\w*|joindre|numero|telephone\\w*"),
-      mots("repar\\w*|depann\\w*|pannes?|marche (?:pas|plus)|chauffe (?:pas|plus)|fuite"),
+      mots(
+        "repar\\w*|depann\\w*|pannes?|marche (?:pas|plus)|chauffe (?:pas|plus)|fuite|pour (?:le |la |les |l |mon |ma |mes )(?:fours?|frigos?|hotte|clim|climatisation|lave (?:vaisselle|verres?)|friteuse|plaques?|piano|chambre froide|congelateur|chaudiere|plomberie|electricite|serrure|ascenseur|machine a (?:cafe|glacons))$",
+      ),
     ],
     sauf: mots("combien|gaz|feu|fumee|electrocut\\w*|blesse\\w*|client\\w*"),
     dit: {
