@@ -160,7 +160,7 @@ async function refusees(d: Demande): Promise<Bloc> {
   const xs = toutes.filter((x) => x.control.decision === "refuse" || !x.control.conform);
   const refus = xs.filter((x) => x.control.decision === "refuse").length;
   return blocChiffres("haccp", d, null, {
-    titre: "Livraisons refusées ou non conformes",
+    titre: "Livraisons refusées",
     texte: !toutes.length
       ? `Aucune réception n'est notée dans HACCP : ${periodeTexte(p)}.`
       : !xs.length
