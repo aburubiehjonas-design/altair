@@ -8,6 +8,7 @@ import { createDefaultServices } from "@/lib/services/reservations/reservations-
 import { createReservation, getReservation, setReservationStatus } from "@/lib/services/reservations/reservations";
 import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { upcomingReservations } from "@/lib/services/reservations/reservations-google";
+import { seal } from "@/lib/auth/secret-box";
 import { STAMP_LABEL } from "@/lib/services/reservations/visits";
 import { createCustomer } from "@/lib/services/reservations/customers";
 import { adjustLoyalty, redeemReward, saveProgram } from "@/lib/services/marketing/loyalty";
@@ -26,6 +27,7 @@ vi.mock("next/server", () => ({ after: () => {} }));
 vi.mock("@/lib/auth/session", () => ({ requirePage: async () => ({ ctx: session.ctx }) }));
 const { editBookingAction, reservationStatusAction } = await import("@/app/(app)/reservations-google/actions");
 
+process.env.ALTAIR_ENCRYPTION_KEY = process.env.ALTAIR_ENCRYPTION_KEY ?? "a".repeat(64);
 let ctx: AccessContext, est: string;
 const day = addDays(todayParis(), 3);
 const form = (o: Record<string, string>) => {
@@ -215,4 +217,46 @@ it("carte tamponnée pendant la réservation : la liste dit que le client est ve
     createdAt: new Date(r.startsAt.getTime() + 30 * 60_000),
   });
   expect(await stamped()).toBe(true);
+});
+
+it("demande jamais confirmée : gardée après son heure, sans e-mail au client ; doublon du même jour dit (C04-304, C04-305)", async () => {
+  await db.insert(schema.integrationConnections).values({
+    organizationId: ctx.organizationId,
+    provider: "gmail",
+    status: "connected",
+    secretEnc: seal("abcdabcdabcdabcd"),
+    publicConfig: { address: "resto.test@example.com", senderName: "Le Bistrot", appUrl: "http://localhost:3000" },
+  });
+  const add = async (d: string, time: string, status: "en_attente" | "confirmee", phone: string) =>
+    (
+      await createReservation(ctx, {
+        establishmentId: est,
+        day: d,
+        time,
+        covers: 2,
+        name: `Attente ${time}`,
+        phone,
+        email: `c${phone.slice(-2)}@example.com`,
+        status,
+        force: true,
+      })
+    ).reservation;
+  const past = await add(addDays(todayParis(), -1), "20:00", "en_attente", "06 77 77 77 71");
+  const list = await upcomingReservations(ctx, est, todayParis());
+  expect(list.toRecord.find((r) => r.id === past.id)).toMatchObject({ status: "en_attente", over: true, told: false });
+  const mails = () =>
+    db
+      .select({ kind: schema.emailOutbox.kind })
+      .from(schema.emailOutbox)
+      .where(eq(schema.emailOutbox.toEmail, "c71@example.com"));
+  const dropped = await setReservationStatus(ctx, past.id, "annulee", { reason: "Sans réponse", notify: true });
+  expect(dropped.emailed).toBe(false);
+  expect(await mails()).toEqual([]);
+
+  const a = await add(day, "12:00", "confirmee", "06 77 77 77 72"),
+    b = await add(day, "20:30", "en_attente", "06 77 77 77 72");
+  const rows = (await upcomingReservations(ctx, est, todayParis())).days.flatMap((d) => d.rows);
+  expect(rows.find((r) => r.id === a.id)!.sameDay).toEqual(["20:30"]);
+  expect(rows.find((r) => r.id === b.id)!.sameDay).toEqual(["12:00"]);
+  expect(rows.find((r) => r.name === "Durand")!.sameDay).toEqual([]);
 });
