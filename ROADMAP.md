@@ -177,6 +177,7 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 
 - v0.2658.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 72 et 73. Exercices du même jour notés ensemble, salariés partis hors des listes (C06-203 à C06-207).
 - v0.2715.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 78 et 79. Équipement rendu par un salarié (C06-213), IA.LTAIR dit quand passe le dépanneur (C06-214).
+- v0.11400.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 84 à 86. Doublons d'accidents et de moyens de secours signalés (C06-221, C06-222), pannes passées, dépanneur, frais, emplacements de secours et protections dans IA.LTAIR (C06-223 à C06-226).
 - v0.11200.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 82 et 83. Équipements à récupérer rappelés après un départ (C06-218), devis, garanties et numéros de série dans IA.LTAIR (C06-219, C06-220).
 - v0.2725.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 80 et 81. Équipements à récupérer dits au départ d'un salarié (C06-215, C06-216), prévention et secouristes dans IA.LTAIR (C06-217).
 - v0.10760.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 78 et 79. Équipement rendu par un salarié (C06-213), IA.LTAIR dit quand passe le dépanneur (C06-214).
