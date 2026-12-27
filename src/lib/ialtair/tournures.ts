@@ -2197,7 +2197,7 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
   ],
   // « Je n'arrive pas à joindre Karim » : une personne, et non un fournisseur ou un service.
   [
-    /^(?:je |on |nous )(?:n )?(?:arrive|arrivons) (?:pas|plus) a (?:joindre|contacter|avoir) (?!(?:l|le|la|les|un|une|mon|ma|mes|notre|nos|ce|cet|cette|des|du|de|metro|transgourmet|sysco|pomona|promocash|brake|episaveurs|passionfroid|terreazur|edf|engie|enedis|grdf|orange|sfr|free|bouygues|google|urssaf|altair|pennylane|cashpad|lightspeed|zelty|innovorder|popina|uber|deliveroo|personne|quelqu) ?)([a-z]{2,})(?: (?:au telephone|depuis .*))?$/,
+    /^(?:je |on |nous )(?:n )?(?:arrive|arrivons) (?:pas|plus) a (?:joindre|contacter|avoir) (?!(?:l|le|la|les|un|une|mon|ma|mes|notre|nos|ce|cet|cette|des|du|de|metro|transgourmet|sysco|pomona|promocash|brake|episaveurs|passionfroid|terreazur|edf|engie|enedis|grdf|orange|sfr|free|bouygues|google|urssaf|altair|pennylane|cashpad|lightspeed|zelty|innovorder|popina|uber|deliveroo|personne|quelqu)(?: |$))([a-z]{2,})(?: (?:au telephone|depuis .*))?$/,
     (m) => `${m[1]} est injoignable`,
   ],
   [
