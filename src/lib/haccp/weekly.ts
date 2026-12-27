@@ -61,6 +61,8 @@ export function haccpWeeklyText(
     organizationName: string;
     week: { from: string; to: string };
     establishments: WeeklyEstablishment[];
+    /** Établissements dont les chiffres n'ont pas pu être lus : nommés, jamais passés sous silence. */
+    unread?: string[];
     link: string | null;
   },
   firstName = "{{prenom}}",
@@ -79,9 +81,11 @@ export function haccpWeeklyText(
     const closed = w.closedDays ? [`  Jours fermés : ${w.closedDays}.`] : [];
     blocks.push([head, ...lines, ...miss, ...closed].join("\n"));
   }
+  const unread = input.unread ?? [];
+  for (const name of unread) blocks.push(`${name} : chiffres non lus cette fois-ci, à vérifier dans HACCP › Suivi.`);
   const period = `du ${dayLabel(input.week.from)} au ${dayLabel(input.week.to)}`;
   const subject =
-    worst === null
+    worst === null || (worst >= 100 && unread.length)
       ? `HACCP : votre semaine ${period}`
       : worst >= 100
         ? `HACCP : tout est fait la semaine dernière`

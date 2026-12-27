@@ -4,7 +4,7 @@ import { runWeeklyPurchasingDigest } from "@/lib/services/account/establishment-
 import { runWeeklyHaccpDigest } from "@/lib/services/haccp/haccp-weekly";
 import { runApeRefresh } from "@/lib/services/account/ape-refresh";
 import { runAutoSyncs } from "@/lib/services/account/connect";
-import { runSignatureReminders } from "@/lib/services/team/signatures";
+import { runExpiredSignatures, runSignatureReminders } from "@/lib/services/team/signatures";
 import { runTransportReminders } from "@/lib/services/team/transport";
 import { syncTeamsFromContracts } from "@/lib/services/team/team-contrats";
 import { syncAdSpend } from "@/lib/services/marketing/ads";
@@ -140,6 +140,13 @@ export const etapesEchanges = (now: Date): SchedulerStep[] => [
     run: async () => {
       const sig = await runSignatureReminders(now, parisHour(now));
       if (sig.sent) info(`relances de signature : ${sig.sent}`);
+    },
+  },
+  {
+    name: "documents non signés à temps",
+    run: async () => {
+      const late = await runExpiredSignatures(now, parisHour(now));
+      if (late.told) info(`documents non signés à temps : ${late.told} alerte(s)`);
     },
   },
   // Résumé Achats du lundi (lot 6) : à partir du lundi 8 h, une fois par organisation et par semaine, à ceux qui l'ont demandé.
