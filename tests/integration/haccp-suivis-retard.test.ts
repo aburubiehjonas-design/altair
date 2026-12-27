@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, inArray } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { addCoolingPoint, finishCooling, startCooling } from "@/lib/services/haccp/haccp-cooling";
+import { addCoolingPoint, cancelCoolingPoint, finishCooling, startCooling } from "@/lib/services/haccp/haccp-cooling";
 import {
   cancelProductTemperature,
   finishProductTemperature,
@@ -64,6 +64,26 @@ describe("C01-296 : suivis de température en retard", () => {
     expect((await alerts(c.id)).map((x) => x.kind)).toEqual(["suivi_a_terminer"]);
     await cancelProductTemperature(A.ctx, c.id, "saisi en double");
     expect((await alerts(c.id))[0]!.readAt).not.toBeNull();
+  });
+  it("la mesure sous la cible est annulée : l'alerte « délai dépassé » part enfin (C16-283)", async () => {
+    const c = await cooling("Bouillon fictif");
+    await addCoolingPoint(A.ctx, { id: c.id, temperature: "30" }, plus(60));
+    await addCoolingPoint(A.ctx, { id: c.id, temperature: "8" }, plus(90));
+    await runRunningLateAlerts(plus(130));
+    const points = await db
+      .select()
+      .from(schema.productTemperaturePoints)
+      .where(eq(schema.productTemperaturePoints.productTemperatureId, c.id));
+    const point = (t: number) => points.find((p) => Number(p.temperature) === t)!.id;
+    // Une mesure qui ne prouvait rien : l'alerte reste telle quelle.
+    await cancelCoolingPoint(A.ctx, point(30), "saisie en double");
+    expect((await runRunningLateAlerts(plus(145))).sent).toBe(0);
+    expect((await alerts(c.id)).map((x) => [x.kind, !!x.readAt])).toEqual([["suivi_a_terminer", false]]);
+    await cancelCoolingPoint(A.ctx, point(8), "mauvais produit");
+    expect((await runRunningLateAlerts(plus(160))).sent).toBe(1);
+    expect((await runRunningLateAlerts(plus(175))).sent).toBe(0);
+    const unread = (await alerts(c.id)).filter((x) => !x.readAt);
+    expect(unread.map((x) => x.kind)).toEqual(["refroidissement_hors_delai"]);
   });
   it("remise en température oubliée : signalée après deux heures ; un suivi vieux de plus d'un jour ne sonne pas", async () => {
     const r = await startProductTemperature(A.ctx, {

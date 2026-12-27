@@ -11,6 +11,8 @@ import {
   setPaymentNoticesEnabled,
   setSupplierPaymentNotice,
 } from "@/lib/services/purchasing/supplier-payment-notices";
+import { canResend } from "@/lib/services/core/mail-envoi";
+import { dropPastMails, PAST_REASON } from "@/lib/services/core/mail-perimes";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { addDays } from "@/lib/finance";
 import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
@@ -151,6 +153,45 @@ describe("Avis de paiement aux fournisseurs", () => {
       m.nextAttemptAt!.toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }),
     ).toBe("07:00");
     await db.delete(schema.emailOutbox).where(eq(schema.emailOutbox.id, m.id));
+  });
+
+  it("facture dénotée avant 7 h : l'avis ne part pas, l'autre facture en reçoit un nouveau (C16-288)", async () => {
+    const [kept, undone] = await db
+      .insert(schema.pennylaneRecords)
+      .values(
+        ["MD-GARDE", "MD-ERREUR"].map((number, i) => ({
+          ...base(),
+          externalId: number,
+          number,
+          thirdParty: "MAREE DURAND",
+          date: addDays(TODAY, -4),
+          amount: `4${i}.00`,
+          remaining: "0",
+          paymentStatus: "paid",
+        })),
+      )
+      .returning();
+    expect(await run()).toMatchObject({ emails: 1, invoices: 2 });
+    const first = (await outbox()).find((x) => x.text.includes("MD-ERREUR"))!;
+    await db
+      .update(schema.pennylaneRecords)
+      .set({ paymentStatus: "unpaid", remaining: "41.00" })
+      .where(eq(schema.pennylaneRecords.id, undone!.id));
+    // Celui d'un autre fournisseur, toujours payé, n'est pas touché.
+    await dropPastMails(A.org.id, db, new Date());
+    const after = (await outbox()).find((x) => x.id === first.id)!;
+    expect(after).toMatchObject({ status: "echec", lastError: PAST_REASON.payment });
+    expect(canResend(after)).toBe(false);
+    expect((await outbox()).filter((x) => x.lastError === PAST_REASON.payment)).toHaveLength(1);
+    expect(await run()).toMatchObject({ emails: 1, invoices: 1 });
+    const again = (await outbox()).filter((x) => x.status === "en_attente" && x.text.includes("MD-GARDE"));
+    expect(again).toHaveLength(1);
+    expect(again[0]!.text).not.toContain("MD-ERREUR");
+    await dropPastMails(A.org.id, db, new Date());
+    expect((await outbox()).find((x) => x.id === again[0]!.id)!.status).toBe("en_attente");
+    for (const id of [first.id, again[0]!.id]) await db.delete(schema.emailOutbox).where(eq(schema.emailOutbox.id, id));
+    for (const r of [kept!, undone!])
+      await db.delete(schema.pennylaneRecords).where(eq(schema.pennylaneRecords.id, r.id));
   });
 
   it("virement fait depuis la banque sans Pennylane : retrouvé dans les transactions, prévenu une fois, même quand Pennylane rapproche ensuite", async () => {

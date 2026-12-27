@@ -287,8 +287,11 @@ const UNIT_ALIASES: Record<string, string> = {
   kilo: "kg",
   kilos: "kg",
   kgs: "kg",
+  kilogramme: "kg",
+  kilogrammes: "kg",
   g: "g",
   gr: "g",
+  gramme: "g",
   grammes: "g",
   l: "L",
   litre: "L",
@@ -296,7 +299,11 @@ const UNIT_ALIASES: Record<string, string> = {
   lt: "L",
   ltr: "L",
   cl: "cl",
+  centilitre: "cl",
+  centilitres: "cl",
   ml: "ml",
+  millilitre: "ml",
+  millilitres: "ml",
   piece: "pièce",
   pieces: "pièce",
   pce: "pièce",
@@ -307,20 +314,30 @@ const UNIT_ALIASES: Record<string, string> = {
   un: "pièce",
   unite: "pièce",
   unites: "pièce",
+  canette: "pièce",
+  canettes: "pièce",
   colis: "colis",
   carton: "carton",
   cartons: "carton",
   ct: "carton",
   crt: "carton",
+  ctn: "carton",
   bouteille: "bouteille",
   bouteilles: "bouteille",
   btl: "bouteille",
+  btls: "bouteille",
   bt: "bouteille",
+  bts: "bouteille",
+  bout: "bouteille",
+  bouts: "bouteille",
+  magnum: "bouteille",
+  magnums: "bouteille",
   botte: "botte",
   bottes: "botte",
   fut: "fût",
   futs: "fût",
   bib: "BIB",
+  bibs: "BIB",
   caisse: "caisse",
   caisses: "caisse",
   cs: "caisse",
@@ -346,13 +363,56 @@ const UNIT_ALIASES: Record<string, string> = {
   lots: "lot",
   sachet: "sachet",
   sachets: "sachet",
+  palette: "palette",
+  palettes: "palette",
+  cageot: "cageot",
+  cageots: "cageot",
+  cagette: "cagette",
+  cagettes: "cagette",
+  bourriche: "bourriche",
+  bourriches: "bourriche",
+  paquet: "paquet",
+  paquets: "paquet",
+  pqt: "paquet",
+  etui: "étui",
+  etuis: "étui",
+  bac: "bac",
+  bacs: "bac",
+  rouleau: "rouleau",
+  rouleaux: "rouleau",
+  pot: "pot",
+  pots: "pot",
+  poche: "poche",
+  poches: "poche",
+  col: "colis",
+  cart: "carton",
+  btes: "boîte",
 };
 /** Unités de comptage interchangeables entre elles quand le produit n'a pas de conditionnement (« pce » sur le bon, « bouteille » en stock). */
 const COUNT = new Set(["pièce", "bouteille", "botte"]);
-function unitOf(u: string | null | undefined): string | null {
-  if (!u) return null;
-  return valeurDe(UNIT_ALIASES, normalizeLabel(u).replace(/ /g, "")) ?? u;
+/** Mesures et comptes qui valent plusieurs unités connues : « 2 dz » d'œufs font 24 pièces, jamais deux colis (C03-359). */
+const MULTIPLE_UNITS: Record<string, { unit: string; factor: string }> = {
+  mg: { unit: "g", factor: "0.001" },
+  tonne: { unit: "kg", factor: "1000" },
+  tonnes: { unit: "kg", factor: "1000" },
+  dl: { unit: "L", factor: "0.1" },
+  hl: { unit: "L", factor: "100" },
+  dz: { unit: "pièce", factor: "12" },
+  douz: { unit: "pièce", factor: "12" },
+  douzaine: { unit: "pièce", factor: "12" },
+  douzaines: { unit: "pièce", factor: "12" },
+};
+const UNIT_PREFIXES = new Set(["a", "au", "en", "l", "la", "le", "les", "par", "1"]);
+/** « le kg », « par pièce », « 1 kg », « kg net » : le mot qui compte. « l » seul reste le litre. */
+function unitWord(u: string): string {
+  const words = normalizeLabel(u).split(" ");
+  while (words.length > 1 && UNIT_PREFIXES.has(words[0]!)) words.shift();
+  if (words.length > 1 && /^(net|nets|brut|bruts)$/.test(words.at(-1)!)) words.pop();
+  return words.join("");
 }
+/** Unité reconnue sous toutes ses écritures (« Kilogrammes », « bout. », « pcs »), null si elle ne l'est pas. */
+export const knownUnit = (u: string | null | undefined): string | null =>
+  u ? (valeurDe(UNIT_ALIASES, unitWord(u)) ?? null) : null;
 
 /**
  * Quantité du document en unité de stock, ou la raison pour laquelle elle ne peut pas l'être (Jonas, 15/12/2026 : « il
@@ -370,7 +430,12 @@ export function toStock(
   rawUnit: string | null | undefined,
   label = "",
 ): { q: D | null; why: string | null } {
-  const unit = unitOf(rawUnit);
+  const several = rawUnit ? valeurDe(MULTIPLE_UNITS, unitWord(rawUnit)) : undefined;
+  if (several) {
+    const r = toStock(e, q.times(several.factor), several.unit, label);
+    return r.q ? r : { q: null, why: `unité « ${rawUnit} » non convertible en ${e.unit}` };
+  }
+  const unit = knownUnit(rawUnit) ?? (rawUnit || null);
   const pack = e.packSize && new D(e.packSize).gt(0) ? new D(e.packSize) : null;
   const expected = e.quantity !== undefined ? new D(e.quantity) : null;
   const fromLabel = (container: string) => {
@@ -406,11 +471,14 @@ export function toStock(
         /* contenance d'une autre famille */
       }
     }
-    return { q: null, why: `« ${rawUnit} » sur le bon : indiquez la contenance d'un ${e.unit} sur la fiche produit` };
+    return { q: null, why: `« ${rawUnit} » sur le bon : indiquez la contenance (${e.unit}) sur la fiche produit` };
   }
   // Unité de comptage ou de conditionnement sur le bon.
   if (COUNT.has(unit) && COUNT.has(e.unit) && !pack) return { q, why: null };
-  if (pack && !COUNT.has(unit)) return { q: q.times(pack), why: null };
+  // Un mot inconnu n'est pas un colis : « 2 bout. » d'un carton de 6 donnait 12 bouteilles (C03-359). Il ne l'est que si
+  // la commande tombe juste ainsi.
+  if (pack && !COUNT.has(unit) && (knownUnit(rawUnit) || (expected && q.times(pack).eq(expected))))
+    return { q: q.times(pack), why: null };
   const c = fromLabel(unit);
   if (c) return { q: c, why: null };
   if (COUNT.has(unit) && COUNT.has(e.unit)) return { q, why: null };

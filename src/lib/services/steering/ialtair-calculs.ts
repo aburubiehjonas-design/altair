@@ -993,6 +993,53 @@ async function trimestres(d: Demande): Promise<Bloc> {
   });
 }
 
+/**
+ * « Mon CA par an », « évolution sur 3 ans » (C19-388) : une ligne par année. L'année en cours se compare aux mêmes jours de
+ * l'année d'avant, jusqu'à la dernière vente reçue ; une année commencée en cours de route est dite incomplète, jamais comparée.
+ */
+async function annees(d: Demande): Promise<Bloc> {
+  const titre = "Ventes par année";
+  // Les jours finis seulement : la journée en cours n'est pas une baisse.
+  const p = lirePeriode(`du 01/01/${Number(d.today.slice(0, 4)) - 3} au ${frDate(addDaysIso(d.today, -1))}`, d.today)!;
+  const v = await ventes(d, p.period);
+  if (absent(v.ca)) return sansVente(d, p, titre);
+  const jours = [...v.parJour].sort(([a], [b]) => a.localeCompare(b));
+  const premier = jours[0]![0],
+    dernier = jours.at(-1)![0];
+  const total = (from: string, to: string) =>
+    Money.sum(jours.filter(([j]) => j >= from && j <= to).map(([, m]) => m)).round();
+  const lignes = [...new Set(jours.map(([j]) => j.slice(0, 4)))].map((an) => ({
+    an,
+    m: total(`${an}-01-01`, `${an}-12-31`),
+    // Une fermeture début janvier n'est pas un trou : au-delà du 15, les ventes de l'année ont commencé en route.
+    debut: premier.slice(0, 4) === an && premier.slice(5) > "01-15" ? premier : null,
+    fin: dernier.slice(0, 4) === an && dernier.slice(5) < "12-31" ? dernier : null,
+  }));
+  const finDe = lignes.at(-1)!;
+  const avant = lignes.at(-2);
+  let compare = "";
+  if (avant && !avant.debut && Number(finDe.an) - Number(avant.an) === 1) {
+    const borne = `${avant.an}${(finDe.fin ?? `${finDe.an}-12-31`).slice(4)}`;
+    const ref = total(`${avant.an}-01-01`, borne);
+    if (ref.amount.gt(0)) {
+      const ecart = finDe.m.sub(ref).amount.div(ref.amount).mul(100);
+      const jusque = finDe.fin ? `, comparé aux mêmes dates de ${avant.an}` : ` par rapport à ${avant.an}`;
+      compare = ` C'est ${ecart.lt(0) ? "" : "+"}${pct(ecart)}${jusque}.`;
+    }
+  }
+  const nom = (l: (typeof lignes)[number]) =>
+    `${l.an}${l.debut ? `, depuis le ${frDate(l.debut)}` : ""}${l.fin ? `, jusqu'au ${frDate(l.fin)}` : ""}`;
+  return blocChiffres("ca", d, p, {
+    titre,
+    texte: `${nom(finDe)} : ${formatEUR(finDe.m)} HT.${compare}`,
+    chiffres: [],
+    certitude: "sure",
+    sources: v.ca.sources,
+    tableau: { colonnes: ["Année", "CA HT"], nombres: [1], lignes: lignes.map((l) => [nom(l), formatEUR(l.m)]) },
+    liens: lienVentes(d, p),
+  });
+}
+
 /** « C'est normal que lundi soit si bas ? » : ce jour face aux huit mêmes jours d'avant, sans deviner la cause. */
 async function jourHabituel(d: Demande, c: De<"jour_habituel">): Promise<Bloc> {
   const lue = lirePeriode(c.jour, d.today);
@@ -1430,6 +1477,8 @@ export const calculer = (d: Demande, c: Calcul): Promise<Bloc> => {
       return postes(d, c);
     case "trimestres":
       return trimestres(d);
+    case "annees":
+      return annees(d);
     case "part_jours":
       return partJours(d, c);
     case "jour_habituel":

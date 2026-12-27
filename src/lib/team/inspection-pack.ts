@@ -207,7 +207,15 @@ export interface PackEmployeeInput {
     pending: boolean;
     copy: boolean;
   };
-  medical: null | { lastVisit: string | null; nextDue: string | null; reinforced?: boolean; file: boolean };
+  medical: null | {
+    lastVisit: string | null;
+    nextDue: string | null;
+    reinforced?: boolean;
+    disability?: boolean;
+    /** Travailleur de nuit (`nightWorkersForVisits`). */
+    night?: boolean;
+    file: boolean;
+  };
   periodStart: string;
   periodEnd: string;
   today: string;
@@ -346,9 +354,7 @@ export function employeePieces(i: PackEmployeeInput): PieceCheck[] {
     else out.push({ code: "titre", status: "ok", detail: `Valable jusqu'au ${fr(p.expiry)}, copie déposée` });
   }
 
-  const visit =
-    i.medical &&
-    nextMedicalVisit({ last: i.medical.lastVisit, next: i.medical.nextDue, reinforced: i.medical.reinforced });
+  const visit = i.medical && nextMedicalVisit({ ...i.medical, last: i.medical.lastVisit, next: i.medical.nextDue });
   if (!i.medical)
     out.push({ code: "visite", status: "reserve", detail: "Réservé aux rôles qui voient les données de santé" });
   else if (manager) out.push({ code: "visite", status: "na", detail: "Dirigeant" });
@@ -432,7 +438,8 @@ export function packSummary(rows: { pieces: PieceCheck[] }[]): PackSummary {
   const counted = rows.flatMap((r) => r.pieces).filter((p) => p.status !== "na" && p.status !== "reserve");
   const ready = counted.filter((p) => p.status === "ok").length;
   return {
-    employees: rows.length,
+    // Un dirigeant non salarié garde sa ligne, il ne fait pas partie des salariés comptés.
+    employees: rows.filter((r) => !r.pieces.some((p) => p.code === "registre" && p.status === "na")).length,
     ready,
     total: counted.length,
     pct: counted.length ? Math.floor((ready * 100) / counted.length) : 100,

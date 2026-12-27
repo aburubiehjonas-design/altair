@@ -153,7 +153,8 @@ export async function withPdfLib(
     );
   }
   const out = join(dir, `edit-${randomBytes(6).toString("hex")}.pdf`);
-  await writeFile(out, await enregistrerPdf(doc, { useObjectStreams: true }));
+  // Un formulaire garde l'aspect de ses champs : pdf-lib redessinerait à sa façon ceux que personne n'a remplis.
+  await writeFile(out, await enregistrerPdf(doc, { useObjectStreams: true, updateFieldAppearances: false }));
   return out;
 }
 

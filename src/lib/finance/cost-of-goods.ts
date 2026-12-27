@@ -32,6 +32,8 @@ export interface CogsPurchaseInput {
   date: string;
   /** Jour de la livraison, quand il diffère de la date de facture (C19-216). Voir {@link entryDates}. */
   stockDate?: string;
+  /** Catégorie actuelle du produit, quand elle diffère de celle de la ligne de facture (C19-390). Voir {@link stockCategories}. */
+  stockCategory?: ExpenseCategory;
   amountHt: string;
   supplier: string | null;
   status: DataStatus;
@@ -139,6 +141,17 @@ function entryDates(purchases: readonly CogsPurchaseInput[], inventories: readon
     return inventories.some((i) => i.countDate >= a && i.countDate < b) ? { ...p, date: p.stockDate } : p;
   });
 }
+/**
+ * C19-390 : les inventaires rangent un produit dans sa catégorie actuelle. Entre deux inventaires, ses achats la suivent, sinon un
+ * produit reclassé aurait son stock en boissons et ses achats en alimentaire. Les autres jours gardent la catégorie de la facture.
+ */
+function stockCategories(purchases: readonly CogsPurchaseInput[], chain: readonly InventorySnapshot[]) {
+  const first = chain[0]!.countDate,
+    last = chain[chain.length - 1]!.countDate;
+  return purchases.map((p) =>
+    p.stockCategory && p.date > first && p.date <= last ? { ...p, category: p.stockCategory } : p,
+  );
+}
 const isTransfer = (p: CogsPurchaseInput) => p.source === "transfer";
 
 /**
@@ -162,13 +175,13 @@ export function costOfGoodsInputs(input: {
 
   for (const est of input.establishmentIds) {
     const counted = input.inventories.filter((i) => i.establishmentId === est);
-    const purchases = entryDates(
+    const dated = entryDates(
       input.purchases.filter((p) => p.establishmentId === est),
       counted,
     );
     const found = inventoryChain(counted, period);
     if (!found.chain) {
-      const used = purchases.filter((p) => inWindow(p.date));
+      const used = dated.filter((p) => inWindow(p.date));
       for (const p of used) expenses.push(purchaseExpense(p));
       detail.push({
         establishmentId: est,
@@ -185,6 +198,7 @@ export function costOfGoodsInputs(input: {
     }
     const transferIds = new Set<string>();
     const chain = found.chain;
+    const purchases = stockCategories(dated, chain);
     const segments: CogsSegment[] = [];
     const fallbackCategories: { category: ExpenseCategory; reason: string }[] = [];
     const warnings: string[] = [];
@@ -266,18 +280,18 @@ export function costOfGoodsInputs(input: {
       !notes.length &&
       chain[0]!.countDate === addDays(period.from, -1) &&
       chain[chain.length - 1]!.countDate === period.to;
-    const dated = found.uncovered.map((u) =>
+    const joursAuxAchats = found.uncovered.map((u) =>
       u.from === u.to ? `le ${fr(u.from)}` : `du ${fr(u.from)} au ${fr(u.to)}`,
     );
-    if (segments.length && dated.length)
+    if (segments.length && joursAuxAchats.length)
       notes.unshift(
-        `Marchandises comptées à la date de facture ${dated.join(" et ")} : pas d'inventaire validé ${found.uncovered.length > 1 ? "de part et d'autre" : found.uncovered[0]!.from === period.from ? "avant" : "après"}.`,
+        `Marchandises comptées à la date de facture ${joursAuxAchats.join(" et ")} : pas d'inventaire validé ${found.uncovered.length > 1 ? "de part et d'autre" : found.uncovered[0]!.from === period.from ? "avant" : "après"}.`,
       );
     const method: CogsMethod = !segments.length ? "purchases" : exact ? "stock_variation" : "stock_variation_prorata";
     const reliability: Reliability = !segments.length ? "medium" : warnings.length ? "low" : exact ? "high" : "medium";
     const reason = !segments.length
       ? "Achats à la date de facture : ni les achats alimentaires ni les boissons ne figurent dans les inventaires."
-      : `Variation de stock (stock initial + achats − stock final), ${found.reason}${exact ? "" : dated.length ? ", et achats à la date de facture pour les autres jours" : ", proratisée aux jours de la période"}.`;
+      : `Variation de stock (stock initial + achats − stock final), ${found.reason}${exact ? "" : joursAuxAchats.length ? ", et achats à la date de facture pour les autres jours" : ", proratisée aux jours de la période"}.`;
     detail.push({
       establishmentId: est,
       method,

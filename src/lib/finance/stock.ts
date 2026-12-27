@@ -64,7 +64,25 @@ const NAME_UNIT: Record<string, string> = {
   litres: "L",
   lt: "L",
   gr: "g",
+  kgs: "kg",
+  kilo: "kg",
+  kilos: "kg",
+  kilogramme: "kg",
+  kilogrammes: "kg",
+  grs: "g",
+  gramme: "g",
+  grammes: "g",
+  centilitre: "cl",
+  centilitres: "cl",
+  millilitre: "ml",
+  millilitres: "ml",
 };
+/** Contenances écrites à la française : « 1kg200 », « 2 kg 500 », « 1L5 », « 0L75 », « 1 000 ml » (C03-362). Sans regard en arrière, illisible en iOS 15. */
+const plainContent = (name: string): string =>
+  name
+    .replace(/(^|[^\d.,])(\d{1,3})\s?kg(?:(\d{3})|\s(\d{2}0))(?:\s?gr?)?(?![\d.,]|\s?[a-zà-ÿ%/×*])/gi, "$1$2,$3$4 kg")
+    .replace(/(^|[^\d.,])(\d{1,3})l(5|25|33|50|75)(?![\d.,]|\s?[a-zà-ÿ%/×*])/gi, "$1$2,$3 L")
+    .replace(/(^|[^\d.,\s]\s|[a-zà-ÿ])([1-9]) 000(?=\s?(?:ml|gr?)(?![a-zà-ÿ]))/gi, "$1$2000");
 
 const FRACTIONS = new Set(["1/2", "1/4", "3/4"]);
 /**
@@ -72,11 +90,13 @@ const FRACTIONS = new Set(["1/2", "1/4", "3/4"]);
  * « 6x33 cl » (ou « 33 cl x6 ») vaut 33 cl pour une bouteille ou une pièce, 198 cl pour un carton, un colis ou un lot.
  * Rien n'est inventé : sans quantité lisible dans le nom, null.
  */
-export function contentFromName(name: string, itemUnit: string): ItemContent | null {
+export function contentFromName(written: string, itemUnit: string): ItemContent | null {
   if (isMeasureUnit(itemUnit)) return null;
-  const m = /(?:^|[^\d.,])(?:(\d{1,3})\s*[x×]\s*)?(\d+(?:[.,]\d+)?)\s*(kg|gr?|litres?|lt?|cl|ml)(?![a-zà-ÿ])/i.exec(
-    name,
-  );
+  const name = plainContent(written);
+  const m =
+    /(?:^|[^\d.,])(?:(\d{1,3})\s*[x×]\s*)?(\d+(?:[.,]\d+)?)\s*(kgs?|kilo(?:gramme)?s?|grammes?|grs?|g|litres?|lt?|cl|centilitres?|ml|millilitres?)(?![a-zà-ÿ])/i.exec(
+      name,
+    );
   if (!m) return null;
   // « Crème 1/2 L » : une demie, pas 2 L. « Saumon 1-2 kg », « Poulet 1,2/1,4 kg » : un calibre, la contenance n'est pas connue.
   const start = m.index + m[0].length - m[0].replace(/^[^\d]/, "").length;
@@ -92,13 +112,14 @@ export function contentFromName(name: string, itemUnit: string): ItemContent | n
   let q = new D(m[2]!.replace(",", "."));
   if (q.lte(0)) return null;
   // Multiplicateur écrit après la contenance (« Coca 33 cl x24 », « Lait 1L X 6 ») : même règle qu'avant (« 24x33 cl »).
-  const after = m[1]
-    ? null
-    : /^\s*[x×*]\s*(\d{1,3})(?![\d.,]|\s*(?:kg|gr?|litres?|lt?|cl|ml|%)(?![a-zà-ÿ]))/i.exec(
-        name.slice(m.index + m[0].length),
-      );
-  const times = m[1] ?? after?.[1];
-  if (times && !PER_PIECE_UNITS.has(itemUnit)) q = q.times(times);
+  const after = /^\s*[x×*]\s*(\d{1,3})(?![\d.,]|\s*(?:kg|gr?|litres?|lt?|cl|ml|%)(?![a-zà-ÿ]))/i.exec(
+    name.slice(m.index + m[0].length),
+  );
+  // « 6x4x33 cl » : 24 fois 33 cl, le premier nombre était oublié.
+  const outer = m[1] ? /(?:^|\D)(\d{1,3})\s?[x×]$/i.exec(name.slice(0, start).trimEnd()) : null;
+  // « 4x125 g x6 » : 24 pots ; « 24x33 cl x24 » répète le même nombre.
+  const last = after && after[1] !== m[1] ? after[1] : null;
+  if (!PER_PIECE_UNITS.has(itemUnit)) for (const times of [outer?.[1], m[1], last]) if (times) q = q.times(times);
   return { quantity: q.toString(), unit, detected: true };
 }
 

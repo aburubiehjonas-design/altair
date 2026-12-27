@@ -69,6 +69,7 @@ function screen(href: string): string {
 }
 /** Gestes qui se finissent sur une autre page, ouverte depuis celle du guide. */
 const NEXT_PAGE: Record<string, string> = {
+  "prendre-un-stagiaire": "/equipe/[id]",
   "ranger-une-operation-et-les-suivantes": "/banque/operations/[id]",
   "annuler-une-liste-de-controle-remplie": "/haccp/checklists/resultats/[id]",
   "corriger-une-actualite-avant-envoi": "/reputation/actualites/[id]",
@@ -579,7 +580,7 @@ describe("aide : recherche comme on parle", () => {
     ["nouvelle tablette pour la cuisine", "relier-une-tablette"],
     ["exporter mes données", "telecharger-ses-donnees"],
     ["augmenter mes prix", "simuler-un-changement-de-prix"],
-    ["imprimante", "imprimer-une-etiquette-dlc"],
+    ["imprimante", "choisir-son-imprimante-detiquettes"],
     ["mon apprenti est absent demain", "poser-une-absence"],
     ["congé maternité", "poser-une-absence"],
     ["changer les horaires d'un serveur", "faire-le-planning"],
@@ -646,7 +647,7 @@ describe("aide : recherche comme on parle", () => {
     ["fuite d'eau", "signaler-une-panne"],
     ["cafards en cuisine", "suivre-les-nuisibles"],
     ["faire une facture client", "faire-une-facture-client"],
-    ["stagiaire", "ajouter-un-salarie"],
+    ["stagiaire", "prendre-un-stagiaire"],
   ])("« %s »", (q, slug) => {
     expect(first(q)).toBe(slug);
   });

@@ -16,7 +16,9 @@ import { bloc, sujetPermis } from "@/lib/services/steering/ialtair-exemples";
 
 export const lire = (motif: string) => new RegExp(`(?<= |^)(?:${motif})(?= |$)`);
 const DEVIS = lire("devis");
-const A_VALIDER = lire("attend\\w*|attente|valider|accepter|signer|accord|approuver|en cours|recus?|repondre");
+const A_VALIDER = lire(
+  "attend\\w*|attente|valider|validee?s?|accepter|signer|accord|approuver|en cours|recus?|repondre",
+);
 const GARANTIE = lire("garanties?");
 const SERIE = lire("numeros? de serie|n de serie");
 /** Un groupe, un contrat d'assurance ou une règle : une autre réponse s'en charge. */

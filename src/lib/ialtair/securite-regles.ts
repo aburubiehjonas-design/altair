@@ -37,7 +37,76 @@ const CHIFFRE = mots(
   "combien (?:de |d )?(?:couterait|coute|coutent|prix)|combien ca coute|prix|tarifs?|devis|factures?",
 );
 
+const URGENCES = {
+  label: "Service-Public, numéros d'urgence",
+  url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F33954",
+};
+const GRAVE =
+  "feu|flammes?|incendies?|fumees?|accidents?(?! (?:du|de) (?:travail|trajet))|malaises?|agressions?|agresse\\w*|bagarres?|intoxications?|empoisonnements?|blessures?|blesse\\w*|coupures?|se coupe|s est coupee?|saigne\\w*|inconscien\\w*|respire (?:plus|pas)|s etouffe|infarctus|explosions?|noyades?|electrocution";
+
 const REGLES: readonly RegleDite[] = [
+  // « Qui appeler en cas de feu ? » n'était pas compris, ou renvoyait vers les fiches de l'équipe (C06-279).
+  {
+    si: [
+      new RegExp(
+        `(?<= |^)(?:qui|quels? numeros?|numeros?|telephone)(?: \\w+){0,3}(?: (?:appeler|appelle|appelons|contacter|joindre|prevenir|faire))?(?: \\w+){0,3} (?:en cas d(?:e|u)?|pour|si|quand|contre)(?: \\w+){0,3} (?:${GRAVE})(?= |$)|(?<= |^)(?:appeler|appelle|faire) (?:le )?(?:15|17|18|112|114) ou (?:le )?(?:15|17|18|112|114)(?= |$)|(?<= |^)c est (?:quoi )?le (?:15|17|18|112|114) (?:ou|et) le (?:15|17|18|112|114)(?= |$)`,
+      ),
+    ],
+    sauf: mots(
+      "combien|factures?|assurances?|assureurs?|planning|remplac\\w*|gaz|brul\\w*|courant|electricite|internet",
+    ),
+    dit: {
+      titre: "Qui appeler en urgence",
+      texte:
+        "18 : les pompiers, pour un feu, un accident ou une personne coincée. 15 : le SAMU, pour un malaise, une blessure grave ou une intoxication. 17 : la police ou la gendarmerie, pour une agression ou un vol. En cas de doute, le 112 vous dirige vers le bon service. Par SMS, le 114, si vous ne pouvez pas parler ou entendre. Dites l'adresse exacte, ce qui se passe et le nombre de blessés, et ne raccrochez pas le premier.",
+      source: URGENCES,
+      page: { href: "/administratif/annuaire", label: "Ouvrir l'annuaire" },
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:comment|mode d emploi|notice) (?:\\w+ ){0,5}extincteurs?|(?:utiliser|se servir|servir|percuter|declencher) (?:\\w+ ){0,3}extincteurs?",
+      ),
+    ],
+    sauf: mots(
+      "combien|ajout\\w*|not\\w*|enregistr\\w*|verifi\\w*|control\\w*|choisir|acheter|recharg\\w*|formation|former|exercices?|remplac\\w*|factures?|supprim\\w*",
+    ),
+    dit: {
+      titre: "Se servir d'un extincteur",
+      texte:
+        "Faites d'abord donner l'alerte : 18 ou 112. Vérifiez que l'extincteur convient au feu : pour l'huile et la friteuse, il faut la classe F, jamais d'eau. Retirez la goupille, puis percutez si le modèle le demande, sans vous pencher au-dessus. Approchez baissé, de profil, dos à la sortie, et visez la base des flammes. Si le feu grandit ou si la fumée gagne, partez en fermant la porte. Après usage, même court, faites-le recharger.",
+      source: {
+        label: "INRS, les extincteurs d'incendie (ED 6054)",
+        url: "https://www.inrs.fr/dms/inrs/CataloguePapier/ED/TI-ED-6054/ed6054.pdf",
+      },
+      page: REGISTRE,
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:points?|lieu|endroit) (?:de )?rassemblement|ou (?:\\w+ ){0,3}(?:se rassembl\\w*|se retrouve\\w*) (?:\\w+ ){0,4}(?:evacuation|feu|incendie|alarme)",
+      ),
+    ],
+    dit: {
+      titre: "Le point de rassemblement",
+      texte:
+        "C'est l'endroit, dehors, où tout le monde se retrouve après une évacuation, pour compter les personnes. Il est écrit sur l'affiche des consignes d'incendie de votre restaurant. S'il manque, choisissez un endroit loin de la façade et du passage des pompiers, écrivez-le sur l'affiche et dites-le à l'équipe.",
+      page: { href: "/administratif/affichage", label: "Ouvrir l'affichage" },
+    },
+  },
+  // « En cas de coupure » parlait des coupures d'un temps partiel (C06-280).
+  {
+    si: [mots("(?:que|quoi) faire (?:\\w+ ){0,2}(?:en cas de|si|pour une) coupures?")],
+    sauf: mots("courant|electricite|electrique|eau|gaz|internet|wifi|planning|horaires?|temps partiel|entre deux"),
+    dit: {
+      titre: "En cas de coupure",
+      texte:
+        "Quelqu'un s'est coupé : si le sang coule beaucoup, appuyez avec un linge propre et appelez le 15 ou le 112. Sinon, lavez à l'eau et au savon, couvrez d'un pansement, puis d'un gant en cuisine, et notez l'accident. Pour une coupure de courant, d'eau ou de gaz, écrivez-moi laquelle : la consigne n'est pas la même.",
+      page: REGISTRE,
+    },
+  },
   {
     si: [
       mots("rapports?|attestations?|certificats?"),

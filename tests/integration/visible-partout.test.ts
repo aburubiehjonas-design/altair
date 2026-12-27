@@ -154,7 +154,7 @@ describe("Visible partout", () => {
       city: "Lyon",
       phone: "+33478000000",
       cuisines: ["française"],
-      bookingToken: null,
+      bookingUrl: null,
       menuUrl: null,
     });
     expect(page!.hours!.SUNDAY).toEqual([{ open: "12:00", close: "15:00" }]);

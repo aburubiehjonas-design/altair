@@ -28,7 +28,7 @@ const SALE =
 const APPAREIL =
   "fours?|clim|climatisation|ventilation|chauffe (?:plats?|assiettes?)|plonge|lave (?:vaisselle|verres?|linge)|friteuses?|plaques?|piano|hottes?|extraction|grills?|salamandre|micro ondes?|machines? (?:a (?:cafe|glacons?|laver)|sous vide)|robots?|mixeurs?|batteurs?|bain marie|toaster|gaufrier|crepiere|planchas?|percolateur|tireuse|trancheuse|petrin|monte charge|monte plats?|cellule(?: de refroidissement)?";
 const EN_PANNE =
-  "en panne|(?:marche|chauffe|fonctionne|s allume|demarre|tourne|ferme|refroidit|vidange|evacue|aspire|repond)(?:nt)? (?:plus|pas|mal)|a(?: \\w+)? lache|hs|cassee?s?|est morte?|disjoncte\\w*|fait (?:tout )?sauter|fait des etincelles";
+  "en panne|remarche (?:plus|pas)|(?:marche|chauffe|fonctionne|s allume|demarre|tourne|ferme|refroidit|vidange|evacue|aspire|repond)(?:nt)? (?:plus|pas|mal)|a(?: \\w+)? lache|hs|cassee?s?|est morte?|disjoncte\\w*|fait (?:tout )?sauter|fait des etincelles";
 const PERSONNE =
   "(?:(?:le|la|mon|ma|un|une|notre) )?(?:serveu\\w+|cuisini\\w+|cuistot|commis|plongeu\\w+|chef|cheffe|second|barman|barmaid|pizzaiolo|patissi\\w+|runner|manager|apprentie?|stagiaire|extra|salariee?|employee?|equipiere?|collegue|responsable)|(?!(?:le|la|les|l|un|une|des|du|de|mon|ma|mes|ca|cela|tout|rien|on|ils?|elles?|je|et|personne|livraison|commande|marchandise|facture|loyer|client|cliente|groupe|depanneur|livreur|fournisseur|colis|bebe|chien)(?= ))[a-z]{3,}";
 const PAPIER =
@@ -115,7 +115,7 @@ const CONSTATS: readonly RegleDite[] = [
   {
     si: [
       new RegExp(
-        `^(?:il n y a |y a )?plus (?:du tout )?(?:de|d) (?:(?:${ALIMENT}|tomates?|oignons?|frites|pommes de terre|pain|baguettes?|citrons?|cafe|vin|biere)(?: (?:\\w+ ){0,2}(?:pour|ce|en)(?: \\w+){1,3})?|(?!(?:clients?|monde|personnes?|personnel|serveu\\w*|cuisini\\w*|tables?|places?|couverts|reservations?|ventes?|chiffre|ca|marge|temps|papier|gaz|eau|courant|electricite|tickets?|commandes?|livraisons?|heures?)(?= ))[a-z]{3,} pour (?:ce (?:soir|midi)|demain|le service|le (?:midi|soir)))$`,
+        `^(?:il n y a |y a )?plus (?:du tout )?(?:de|d) (?:(?:${ALIMENT}|tomates?|oignons?|frites|pommes de terre|pain|baguettes?|citrons?|cafe|vin|biere)(?: (?:\\w+ ){0,2}(?:pour|ce|en)(?: \\w+){1,3})?|(?!(?:clients?|monnaie|pieces|monde|personnes?|personnel|serveu\\w*|cuisini\\w*|tables?|places?|couverts|reservations?|ventes?|chiffre|ca|marge|temps|papier|gaz|eau|courant|electricite|tickets?|commandes?|livraisons?|heures?)(?= ))[a-z]{3,} pour (?:ce (?:soir|midi)|demain|le service|le (?:midi|soir)))$`,
       ),
     ],
     dit: PRODUIT_FINI,
@@ -340,6 +340,51 @@ const CONSTATS: readonly RegleDite[] = [
     },
   },
   // La sécurité des personnes.
+  // Tour 111. Une alarme qui ne s'arrête plus : d'abord s'assurer que ce n'est pas un feu.
+  {
+    si: [
+      mots("alarmes?|sirene"),
+      mots(
+        "(?:arrive|arrivons|peux|peut|reussi\\w*) (?:pas|plus) (?:a )?(?:\\w+ )?(?:l )?(?:arreter|couper|eteindre)|(?:s |ne s )arrete (?:pas|plus)|comment (?:\\w+ ){0,2}?(?:l )?(?:arreter|couper|eteindre)|impossible (?:de |d )(?:l )?(?:arreter|couper|eteindre)",
+      ),
+    ],
+    sauf: mots("frigos?|congel\\w*|chambre froide|four|minuteur|voiture"),
+    dit: {
+      titre: "L'alarme ne s'arrête pas",
+      texte:
+        "Est-ce l'alarme incendie ? Faites sortir tout le monde d'abord, et appelez le 18 ou le 112 s'il y a de la fumée, une odeur de brûlé ou un doute. Si toutes les pièces sont vérifiées et qu'il n'y a rien, arrêtez-la sur le boîtier central, puis réarmez le déclencheur appuyé. Pour l'alarme contre le vol, tapez le code sur le clavier. Si elle continue, appelez la société dont le numéro est sur le boîtier. Ne la débranchez pas pour rouvrir : sans alarme incendie, vous n'êtes plus en règle pour recevoir du public.",
+      page: { href: "/administratif/securite", label: "Ouvrir le registre de sécurité" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:oublie|laisse|perdu|retrouve|trouve) (?:un |une |son |sa |leur |ses |mon |ma )(?:enfant|fils|fille|bebe|petit|petite)|(?:un |une )?(?:enfant|bebe|gamin|petite? fille|petit garcon) (?:est |a ete |tout |toute )*(?:perdue?|seule?|abandonnee?|oubliee?|sans (?:ses |son |sa )\\w+)",
+      ),
+    ],
+    sauf: mots("combien|menus?|doudou|anniversaire|chaise|jouet|poussette"),
+    dit: {
+      titre: "Un enfant seul au restaurant",
+      texte:
+        "Gardez l'enfant à l'intérieur, au calme, avec deux adultes de l'équipe, et ne le laissez partir avec personne que vous ne connaissez pas. Appelez tout de suite le numéro de la réservation ou du client, et demandez à l'enfant le prénom de ses parents. Si personne ne répond en quelques minutes, appelez le 17 ou le 112. Si c'est un enfant qui a disparu du restaurant, regardez les toilettes, la cuisine et la rue, puis appelez le 17 sans attendre.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:salariee?|employee?|serveu\\w*|cuisini\\w*|\\w+) (?:a |s est fait )?(?:perdu|perdue|vole|voler) (?:son |sa )(?:telephone|portable|tablette|smartphone)|(?:telephone|portable) (?:d un|de mon|d une|de ma|du) (?:\\w+ )?(?:est |a ete |a )?(?:perdu|vole)",
+      ),
+    ],
+    sauf: mots("clients?|clientes?|combien"),
+    dit: {
+      titre: "Un téléphone perdu par un salarié",
+      texte:
+        "Déconnectez-le d'ALTAIR tout de suite : la personne change son mot de passe depuis un autre appareil, ou vous coupez son accès. Ses horaires et ses fiches ne sont pas sur le téléphone, rien n'est perdu. Demandez-lui de faire bloquer sa ligne. En attendant, elle peut pointer sur la tablette du restaurant.",
+      page: { href: "/aide/deconnecter-un-appareil-perdu", label: "Déconnecter un appareil perdu" },
+    },
+  },
   {
     si: [
       mots(
@@ -1167,7 +1212,7 @@ const CONSTATS: readonly RegleDite[] = [
         "salariee?s?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|extra|employee?s?|apprentie?|personne|equipe|il|elle|quelqu un|travaille|bosse",
       ),
       mots(
-        "sans contrat|(?:pas|jamais) (?:de|signe de|signe son|signe le|encore signe\\w*(?: \\w+)?) contrat|contrat (?:n est |est )?(?:pas|jamais) (?:encore )?signe|risque\\w* (?:\\w+ ){0,4}(?:sans contrat|contrat (?:n est )?pas signe)|(?:pas|jamais) (?:ete )?declaree?s?|au noir|sans dpae",
+        "oublie\\w* (?:de |d )?(?:le |la |les )?declarer|sans contrat|(?:pas|jamais) (?:de|signe de|signe son|signe le|encore signe\\w*(?: \\w+)?) contrat|contrat (?:n est |est )?(?:pas|jamais) (?:encore )?signe|risque\\w* (?:\\w+ ){0,4}(?:sans contrat|contrat (?:n est )?pas signe)|(?:pas|jamais) (?:ete )?declaree?s?|au noir|sans dpae",
       ),
     ],
     sauf: mots(
@@ -1251,7 +1296,7 @@ const CONSTATS: readonly RegleDite[] = [
   // Le stock.
   {
     si: [
-      /(?<= |^)(?:(?:n ai|n a|n avons|y a|j ai|on a|reste|avons) (?:presque |deja )?plus (?:du tout )?(?:de|d|aucun|aucune) (?!(?:argent|tresorerie|sous|cash|clients?|monde|personnes?|personnel|temps|places?|tables?|couverts|reservations?|eau|gaz|electricite|courant|lumiere|internet|wifi|reseau|chauffage|clim|papier|batterie|cuisinier\w*|serveu\w*|chef|salarie\w*|staff|equipe|vingt|trente|quarante|cinquante|cent|mille|la|l|le|un|une|deux|trois|quatre|cinq|six|sept|huit|dix|\d+|nouvelles?|problemes?|force|motivation|envie|contrat|conges?|idees?|donnees?|chiffres?|heures?|jours?|marge|frigos?|froid)(?= |$))[a-z]{2,}|(?:en rupture|a court|tombe en panne) (?:de|d) [a-z]{2,}|(?:vendu|servi|utilise|pris|fini) (?:le |la |les |l |mon |ma |mes )?dernie?r?e?s? (?!mois|semaine|service|jour|jours|semaines|heures?|client)[a-z]{2,})(?= |$)|^(?:il |on )?(?:me |nous )?manque (?:de |du |de la |des |de l |d )(?!(?:argent|justificatifs?|pieces?|tickets?|bons?|notes?|horaires?|photos?|commandes?|livraisons?|controles?|formations?|jours?|informations?|infos?|monde|personnel|personnes?|serveu\w*|cuisinier\w*|bras|temps|place|heures?|clients?|ventes?|factures?|documents?|contrats?|sommeil|couverts|tables?|donnees?|chiffres?|pointages?|releves?|papiers?|signatures?|motivation|tresorerie|marge)(?= |$))[a-z]{3,}$|^(?:le|la|les|mes|nos) [a-z]{3,}(?: [a-z]+){0,2} (?:sont (?:tous |toutes )?(?:finie?s|terminee?s)|(?:est|sont) (?:tous |toutes )?epuisee?s?)$/,
+      /(?<= |^)(?:(?:n ai|n a|n avons|y a|j ai|on a|reste|avons) (?:presque |deja )?plus (?:du tout )?(?:de|d|aucun|aucune) (?!(?:argent|monnaie|pieces|petite monnaie|tresorerie|sous|cash|clients?|monde|personnes?|personnel|temps|places?|tables?|couverts|reservations?|eau|gaz|electricite|courant|lumiere|internet|wifi|reseau|chauffage|clim|papier|batterie|cuisinier\w*|serveu\w*|chef|salarie\w*|staff|equipe|vingt|trente|quarante|cinquante|cent|mille|la|l|le|un|une|deux|trois|quatre|cinq|six|sept|huit|dix|\d+|nouvelles?|problemes?|force|motivation|envie|contrat|conges?|idees?|donnees?|chiffres?|heures?|jours?|marge|frigos?|froid)(?= |$))[a-z]{2,}|(?:en rupture|a court|tombe en panne) (?:de|d) [a-z]{2,}|(?:vendu|servi|utilise|pris|fini) (?:le |la |les |l |mon |ma |mes )?dernie?r?e?s? (?!mois|semaine|service|jour|jours|semaines|heures?|client)[a-z]{2,})(?= |$)|^(?:il |on )?(?:me |nous )?manque (?:de |du |de la |des |de l |d )(?!(?:argent|justificatifs?|pieces?|tickets?|bons?|notes?|horaires?|photos?|commandes?|livraisons?|controles?|formations?|jours?|informations?|infos?|monde|personnel|personnes?|serveu\w*|cuisinier\w*|bras|temps|place|heures?|clients?|ventes?|factures?|documents?|contrats?|sommeil|couverts|tables?|donnees?|chiffres?|pointages?|releves?|papiers?|signatures?|motivation|tresorerie|marge)(?= |$))[a-z]{3,}$|^(?:le|la|les|mes|nos) [a-z]{3,}(?: [a-z]+){0,2} (?:sont (?:tous |toutes )?(?:finie?s|terminee?s)|(?:est|sont) (?:tous |toutes )?epuisee?s?)$/,
     ],
     sauf: mots(
       "vacances|travaux|fetes?|conges|equipe|salaries|soldes|clients?|heures|a la place|autre chose|je mets quoi|je propose quoi|substitu\\w*|que (?:le|la|l|les|hier|avant|d)|en rupture de contrat|j ai plus de .* que",

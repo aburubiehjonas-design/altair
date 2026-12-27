@@ -30,8 +30,8 @@ export type Edit =
   | ({ t: "image"; p: number; i: number } & Box)
   /** Image du document (`k` = son rang sur la page) déplacée ou redimensionnée, remplacée (`i`) ou retirée (`d`). */
   | ({ t: "image-doc"; p: number; k: number; i?: number; d?: boolean } & Box)
-  /** Champ de formulaire rempli (`n` = nom du champ ; case cochée = « 1 »). */
-  | { t: "champ"; p: number; n: string; v: string }
+  /** Champ de formulaire rempli (`n` = nom du champ ; case = état du cadre coché, « 1 » pour une case seule ; `q` = ce que montre la liste des ajouts). */
+  | { t: "champ"; p: number; n: string; v: string; q?: string }
   /** Ligne déjà écrite dans le PDF, réécrite dans sa police (`f` = police, `o` = texte d'origine, `k` = couleur). */
   | ({ t: "remplacer"; p: number; v: string; o: string; f: string; s: number; k: string; a: "g" | "c" | "d" } & Box);
 
@@ -128,7 +128,7 @@ export function parseEdits(json: string, pages: number): Edit[] {
         break;
       }
       case "champ": {
-        if (typeof o.n !== "string" || !o.n || o.n.length > 300 || typeof o.v !== "string") throw bad();
+        if (typeof o.n !== "string" || !o.n || o.n.length > 1000 || typeof o.v !== "string") throw bad();
         out.push({ t: "champ", p, n: o.n, v: o.v.replace(/\r\n?/g, "\n").slice(0, 2000) });
         break;
       }

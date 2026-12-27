@@ -233,20 +233,27 @@ describe("Notifications", () => {
     await decideAbsenceRequest(A.ctx, muted, true);
     expect(await outbox("absence_reponse")).toHaveLength(1);
     await db.delete(P).where(eq(P.userId, empCtx.userId));
-    // Accès retiré : la réponse part à l'adresse de la fiche, avec un lien qui ouvre bien ses absences.
+    // Accès retiré : la réponse part à l'adresse de la fiche, sans lien vers un espace qu'elle n'ouvre plus (tour 115).
     const last = await requestAbsence(empCtx, { kind: "conge_paye", startDate: future(50), endDate: future(51) });
     await db.update(schema.users).set({ disabledAt: new Date() }).where(eq(schema.users.id, empCtx.userId));
     await decideAbsenceRequest(A.ctx, last, true);
     await db.update(schema.users).set({ disabledAt: null }).where(eq(schema.users.id, empCtx.userId));
     const byFile = await outbox("absence_reponse");
     expect(byFile).toHaveLength(2);
-    for (const m of byFile) expect(m.text).toContain("/mon-planning/absences");
+    expect(byFile.filter((m) => m.text.includes("/mon-planning/absences"))).toHaveLength(1);
 
     const d = await deliverOutbox(A.org.id);
     expect(d.failed).toBe(0);
     // L'invitation a déjà servi : son e-mail, encore en file ici, n'a plus de lien valable (C16-181).
     const rest = (await outbox()).filter((m) => m.kind !== "invitation");
-    expect(rest.every((m) => m.status === "envoye")).toBe(true);
+    // Le premier planning attendait encore quand il a été modifié : seule la dernière version part (C16-286).
+    // Les trois demandes d'absence ont été traitées avant l'envoi : le restaurant ne les reçoit plus (C16-289).
+    expect(
+      rest
+        .filter((m) => m.status !== "envoye")
+        .map((m) => m.subject)
+        .sort(),
+    ).toEqual([ask!.subject, ask!.subject, ask!.subject, plans[0]!.subject].sort());
   });
 });
 

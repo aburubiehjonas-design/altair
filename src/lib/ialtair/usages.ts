@@ -343,9 +343,11 @@ const USAGES: readonly RegleDite[] = [
       mots(
         "(?:renvoyer?|renvoie|laisser? partir|laisse partir|liberer?|libere|fais partir|faire partir) (?:\\w+ ){0,3}(?:plus tot|chez (?:lui|elle|eux)|a la maison|avant l heure|avant la fin)",
       ),
-      mots("calme|vide|personne|pas de (?:monde|clients?)|peu de (?:monde|clients?)|rien a faire|creux"),
+      mots(
+        "calme|vide|personne|pas de (?:monde|clients?)|peu de (?:monde|clients?)|rien a faire|creux|ce soir|ce midi|aujourd hui",
+      ),
     ],
-    sauf: mots("malade|ivre|blessee?|bourre\\w*"),
+    sauf: mots("malade|ivre|blessee?|bourre\\w*|combien|qui"),
     dit: {
       titre: "Laisser partir quelqu'un un soir calme",
       texte:
@@ -4445,7 +4447,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:m a|nous a|a ete|ont|a|s est fait) (?:vole|volee|voles|cambriole|cambriolee|braque)|cambriolage|braquage",
+        "(?:m a|nous a|a ete|ont|a|s est fait) (?:vole|volee|voles|cambriole|cambriolee|braque)|cambriolage|braquage|(?:que faire|quoi faire|qui (?:appeler|prevenir)) (?:\\w+ ){0,2}(?:en cas de|apres un) vol",
       ),
     ],
     sauf: mots("combien|quels?|quelles?|liste"),
@@ -4826,7 +4828,9 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots("fournisseurs?|livreur|grossiste"),
-      mots("d avance|avant (?:la livraison|de livrer)|a la commande|comptant|cash"),
+      mots(
+        "d avance|avant (?:la livraison|de livrer)|a la commande|comptant|cash|(?:paie|paye|payer|paiement|regle|regler|payee?) (?:tout de suite |direct\\w* )?(?:a|des) (?:la )?(?:livraison|reception)",
+      ),
     ],
     sauf: mots("combien|quels?|liste"),
     dit: {
@@ -6264,6 +6268,20 @@ const USAGES: readonly RegleDite[] = [
   // « On peut servir un tartare ? », puis « et à un enfant ? » (C15-1517).
   {
     si: [
+      mots("quand|quelle date|date de fin|fin"),
+      mots("prets?|credits?|emprunts?"),
+      mots("finit|fini|termine\\w*|fin|solde\\w*|rembourse\\w*|dernier\\w*"),
+    ],
+    sauf: mots("impots?|tva|avoir|avoirs|fournisseurs?|salariee?s?|materiel|combien|stock"),
+    dit: {
+      titre: "Fin d'un prêt",
+      texte:
+        "La date est sur le tableau d'amortissement remis par votre banque, à la dernière ligne. Il est souvent dans votre espace bancaire en ligne, avec le contrat de prêt. Ce tableau n'est pas dans ALTAIR. Pour ce qu'il reste à rembourser, demandez « Combien il me reste à rembourser sur mon prêt ? ».",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
       mots("tartares?|carpaccios?|viande crue|steak (?:cru|bleu|saignant)"),
       mots("enfants?|bebe|petits?|gamins?|enceintes?|agees?"),
     ],
@@ -6297,15 +6315,15 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("clotur\\w*|fin d exercice"),
-      mots("comptes?|exercice|bilan|annee comptable"),
-      mots("quand|date|quel jour"),
+      mots("clotur\\w*|fin d exercice|(?:se )?(?:termine|finit)|fin de (?:mon|l|notre|mes)"),
+      mots("comptes?|exercice|bilan|annee comptable|comptables?"),
+      mots("quand|date|quel (?:jour|mois)"),
     ],
     sauf: mots("banque|bancaire|caisse|journee"),
     dit: {
       titre: "Clôture des comptes",
       texte:
-        "La date est écrite dans vos statuts et sur votre dernier bilan : c'est souvent le 31 décembre, mais pas toujours. Je ne la connais pas. Avant ce jour, comptez le stock, réunissez les factures qui manquent et vérifiez les notes à recevoir. Une société fait ensuite approuver ses comptes dans les six mois. Votre expert-comptable fixe le calendrier.",
+        "La date est écrite dans vos statuts et sur votre dernier bilan : c'est souvent le 31 décembre, mais pas toujours. Si vous l'avez indiquée dans ALTAIR, elle est dans Administration, « Exercice et impôt ». Avant ce jour, comptez le stock, réunissez les factures qui manquent et vérifiez les notes à recevoir. Une société fait ensuite approuver ses comptes dans les six mois. Votre expert-comptable fixe le calendrier.",
       certitude: "partielle",
     },
   },
@@ -6488,6 +6506,129 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Tour 111.
+  {
+    si: [mots("heures? d ouverture"), mots("combien|total|par semaine")],
+    sauf: mots("rapporte\\w*|ventes?|chiffre|coute\\w*|salaries?|travaille\\w*|jours?"),
+    dit: {
+      titre: "Vos heures d'ouverture",
+      texte:
+        "Je ne connais pas vos heures d'ouverture au public. Comptez-les par service : l'heure de fermeture moins l'heure d'ouverture, puis multipliez par le nombre de services dans la semaine. Pour les heures de l'équipe, demandez-moi « Combien d'heures l'équipe a fait cette semaine ? ».",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:quelles? |la |les |une )(?:meilleures? )?tables?"),
+      mots("rapporte\\w*|(?:plus|mieux) (?:vend\\w*|chiffre)|rentables?"),
+    ],
+    sauf: mots("serveu\\w*|heure|combien"),
+    dit: {
+      titre: "Les ventes par table",
+      texte:
+        "Je n'ai pas les ventes table par table : votre caisse ne me les envoie pas. Regardez sur la caisse le total de chaque table pendant deux semaines, et le temps passé à table. Souvent, une petite table qui tourne deux fois rapporte plus qu'une grande. Je peux vous donner le ticket moyen et les ventes par serveur.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("qr ?codes?"), mots("cartes?|menus?|papier|plats")],
+    sauf: mots("avis|google|combien|pointe\\w*|frigo|etiquettes?|fidelite"),
+    dit: {
+      titre: "La carte par QR code",
+      texte:
+        "Vous pouvez proposer un QR code, mais pas seulement : gardez des cartes et des menus à donner en salle, les mêmes que ceux affichés dehors. Un client sans téléphone doit pouvoir choisir. La carte en ligne montre les mêmes prix, les allergènes et l'origine des viandes, et se change le même jour que la carte papier. ALTAIR ne fabrique pas de carte. Source : répression des fraudes (DGCCRF).",
+      source: {
+        label: "DGCCRF, droits et obligations des restaurants",
+        url: "https://www.economie.gouv.fr/dgccrf/les-fiches-pratiques/restaurants-droits-et-obligations-des-professionnels",
+      },
+    },
+  },
+  {
+    si: [
+      mots(
+        "biodechets?|tri(?:er)? (?:des |les |mes |de )?(?:dechets?|poubelles?|ordures)|(?:dechets?|poubelles?|ordures)(?= ).*(?<= )tri(?:er|e|ees?)?|(?:poubelles?|bacs?) (?:obligatoires?|differentes?)",
+      ),
+    ],
+    sauf: mots("sorti\\w*|sortir|vide\\w*|plan de nettoyage"),
+    dit: {
+      titre: "Trier les déchets du restaurant",
+      texte:
+        "Séparez les restes de cuisine et d'assiettes (biodéchets) : c'est obligatoire pour tous les professionnels depuis le 31 décembre 2023. Le papier et le carton, le métal, le plastique, le verre et le bois se trient aussi. En pratique : un bac pour les restes, un pour les emballages et le carton, un pour le verre, un pour le reste. L'huile de friture part à part, chez un collecteur qui vous donne un bon. Demandez à votre mairie ce qu'elle ramasse et avec quels bacs ; sinon, prenez un collecteur privé et gardez ses attestations.",
+      source: {
+        label: "Ministère de la Transition écologique, tri des déchets",
+        url: "https://www.ecologie.gouv.fr/politiques-publiques/tri-dechets",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("vacances|conges?(?: payes)?"),
+      mots(
+        "patron|patronne|gerante?|dirigeante?|president|presidente|independant|chef d entreprise|a mon compte|en tant que (?:patron|gerant|dirigeant)",
+      ),
+      mots("combien|droit|prendre|ai je|j ai|avoir"),
+    ],
+    sauf: mots("salaries?|equipe|serveurs?|cuisiniers?|demande\\w*"),
+    dit: {
+      titre: "Les vacances du patron",
+      texte:
+        "Un dirigeant sans contrat de travail n'a pas de congés payés prévus par la loi : vous prenez les vacances que vous voulez, sans jours à compter, et votre rémunération ne change que si vous le décidez. Si vous avez aussi un vrai contrat de travail avec la société, vous avez des congés comme les autres salariés : demandez à votre cabinet comptable. Avant de partir, demandez-moi « Je pars en vacances, je prépare quoi ? ».",
+      source: {
+        label: "Bpifrance Création, situation du président de SAS",
+        url: "https://bpifrance-creation.fr/moment-de-vie/quelle-est-situation-sociale-fiscale-du-president-sas",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("papiers?|documents?|dossier|pieces?|preparer|prepare|apporter|montrer|fournir"),
+      mots(
+        "(?:pret|credit|emprunt)(?: (?:bancaire|pro|professionnel|a la banque))?|(?:pour|a|voir) (?:la |une |ma |mon )?(?:banque|banquier)|rendez vous (?:a la |avec (?:la |ma |mon )?)(?:banque|banquier)",
+      ),
+    ],
+    sauf: mots("combien|rembours\\w*|mensualites?|payer|taux|fiches? de paie|salarie|releves?"),
+    dit: {
+      titre: "Le dossier pour un prêt",
+      texte:
+        "Préparez un dossier court : ce que vous voulez acheter avec les devis, la somme et la durée demandées, vos trois derniers bilans si vous les avez, vos relevés de compte récents, la liste des crédits en cours, un prévisionnel sur trois ans et un plan de trésorerie qui montre que les mensualités passent. Ajoutez l'extrait Kbis, les statuts, le bail et votre pièce d'identité. La banque demande souvent un apport et une caution personnelle : lisez bien jusqu'où elle vous engage. Voyez deux banques pour comparer, et demandez-moi « Combien je rembourse par mois pour 30 000 € sur 5 ans ? ».",
+      source: {
+        label: "Bpifrance Création, recourir à un prêt bancaire",
+        url: "https://bpifrance-creation.fr/encyclopedie/financements/lemprunt/recourir-a-pret-bancaire-financer-son-projet-creation",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("creux|calme|vide|mort|personne|heures? creuses?"),
+      mots("(?:a |vers )?1[4-8] ?h(?:eures?)?|l apres midi|entre les (?:deux )?services|heures? creuses?"),
+      mots("pourquoi|comment|que faire|remplir|occuper|y a|il y a"),
+    ],
+    sauf: mots("qui|planning|combien|telephone"),
+    dit: {
+      titre: "Le creux de l'après-midi",
+      texte:
+        "C'est normal entre deux services : peu de gens mangent entre 15 h et 18 h. Je vois vos ventes, pas la raison du creux chez vous. Trois choix : fermer entre les services et économiser les heures, garder une équipe réduite qui prépare le soir, ou essayer une offre simple comme un goûter, un café avec un dessert ou un apéritif tôt. Essayez quatre semaines, puis comparez les ventes de ces heures au coût de l'équipe.",
+      page: { href: "/aide/voir-les-heures-qui-marchent", label: "Voir les ventes par heure" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:jeunes?|gens|personne) (?:ne |n )?(?:veu\\w*|veut) (?:plus|pas) (?:\\w+ )?(?:travailler|bosser|venir travailler)|(?:arrive|arrivons|trouve|trouvons) (?:pas|plus) (?:a )?(?:recruter|embaucher|trouver (?:de |du |un |des |quelqu un)(?:\\w+ )?(?:personnel|serveurs?|cuisiniers?|monde|salaries?|candidats?)?)|(?:personne|aucun candidat) ne repond a mon annonce|(?:pas|plus|aucun|manque) (?:de |d )?candidats?",
+      ),
+    ],
+    sauf: mots("combien|remplac\\w*|altair|bouton|page"),
+    dit: {
+      titre: "Du mal à recruter",
+      texte:
+        "Écrivez dans l'annonce ce qu'on cherche à savoir : le salaire, les horaires exacts, les jours de repos, si les services sont coupés, et une photo de l'équipe. Répondez dans la journée et proposez un essai rapide. Deux jours de repos de suite et un planning donné tôt comptent souvent autant que le salaire. Demandez à votre équipe de proposer quelqu'un, et déposez l'annonce chez France Travail et au lycée hôtelier le plus proche. Puis gardez ceux que vous avez : c'est toujours moins cher.",
+      certitude: "partielle",
+    },
+  },
   // « L'équipe est à bout de souffle » : sa fatigue, et non le planning (CA15-202).
   {
     si: [
@@ -6513,6 +6654,142 @@ const USAGES: readonly RegleDite[] = [
       titre: "Quand c'est trop",
       texte:
         "Prenez d'abord une pause, même dix minutes. Ensuite, une seule chose à la fois : demandez « Que faire en premier ? », je vous donne la plus pressée. Confiez ce qu'un autre peut faire, et reportez le reste. Si la fatigue dure, parlez-en à un proche ou à votre médecin. Si vous avez des idées noires, appelez le 3114 : c'est gratuit, jour et nuit.",
+    },
+  },
+  // Tours 113 et 114.
+  {
+    si: [
+      mots("qui (?:me |le |la |l )?paie|qui (?:doit )?payer?"),
+      mots("arrets?(?: maladie| de travail)?|malade|maladie"),
+    ],
+    sauf: mots("combien|liste|qui est"),
+    dit: {
+      titre: "Qui paie pendant un arrêt maladie",
+      texte:
+        "L'Assurance Maladie verse des indemnités au salarié après quelques jours sans paiement. Vous ajoutez un complément si son ancienneté ou la convention collective le prévoit. Transmettez l'arrêt à votre cabinet de paie dès que vous le recevez : c'est lui qui le déclare et calcule ce qui reste à votre charge.",
+      source: {
+        label: "Assurance Maladie, espace entreprise",
+        url: "https://www.ameli.fr/entreprise/vos-salaries/arret-de-travail/indemnites-journalieres",
+      },
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("sign\\w+"),
+      mots("plannings?"),
+      mots("refuse\\w*|veut pas|doit|obligee?|obligatoire|sans signer|pas signe"),
+    ],
+    sauf: mots("combien|qui|quels?|liste|cette semaine|semaine derniere"),
+    dit: {
+      titre: "Un planning non signé",
+      texte:
+        "La signature sert surtout de preuve qu'il a vu ses horaires. Demandez-lui d'abord ce qui ne va pas : une heure, un repos, un transport. S'il refuse encore, envoyez-lui le planning par écrit et gardez la date d'envoi. Prévenez assez tôt : un changement de dernière minute se discute. En temps partiel, lisez le délai écrit dans son contrat. En cas de blocage, demandez conseil avant toute sanction.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:soirees?|journees?|semaines?|menus?) (?:a |avec un )?(?:theme|speciale?s?|thematiques?)"),
+      mots("faire|organiser|lancer|prevoir|preparer|idees?|comment"),
+    ],
+    sauf: mots("combien|ventes?|vendu\\w*|rapporte\\w*"),
+    dit: {
+      titre: "Organiser une soirée spéciale",
+      texte:
+        "Choisissez un soir calme, pas un samedi déjà plein. Prévoyez un menu court à prix fixe et calculez son coût avant de l'annoncer. Prenez les réservations, demandez les allergies et prévoyez l'équipe d'après les couverts attendus. Annoncez-la deux à trois semaines avant. S'il y a de la musique, déclarez-la à la Sacem. Le lendemain, comparez les ventes avec le même soir des semaines d'avant.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:comptable|expert comptable|cabinet)"),
+      mots("reclame\\w*|demande\\w*|attend|veut|transmettre|donner"),
+      mots("factures?|pieces|justificatifs?"),
+    ],
+    sauf: mots("combien|payer|impayee?s?|en retard"),
+    dit: {
+      titre: "Les factures pour le comptable",
+      texte:
+        "Ouvrez les factures d'achat, choisissez la période et vérifiez qu'il n'en manque pas. Celles qui viennent de Pennylane y sont déjà : votre comptable peut les lire là-bas si vous lui avez donné un accès. Pour les autres, ajoutez la photo ou le PDF. Je n'envoie rien à votre place.",
+      page: { href: "/achats/factures", label: "Voir les factures d'achat" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("fermer une heure calme")],
+    dit: {
+      titre: "Fermer aux heures calmes",
+      texte:
+        "Avant de fermer, comparez deux sommes sur quatre semaines : ce que ces heures rapportent une fois les marchandises payées, et ce que coûte l'équipe présente à ce moment. Si l'équipe prépare le service suivant, elle coûte presque autant porte fermée. Vous pouvez aussi garder ouvert avec une seule personne et une carte courte. Demandez-moi « Ventes par heure ce mois-ci » pour voir vos chiffres.",
+      page: { href: "/ventes", label: "Voir les ventes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "salariee?s?|serveu\\w+|cuisini\\w+|cuisine|salle|commis|plongeu\\w+|chefs?|seconds?|employee?s?|apprentie?s?|equipe|collegues?|managers?",
+      ),
+      mots(
+        "se disput\\w+|se crient dessus|se detestent|s engueul\\w+|(?:se |s )(?:parlent|entendent|supportent|entend|parle|supporte) (?:pas|plus)|ne (?:se |s )(?:parlent|entendent|supportent|entend|parle|supporte) (?:pas|plus)|en conflit|(?:un |des )?conflits? (?:entre|dans|avec)|embrouilles?|se prennent la tete",
+      ),
+    ],
+    sauf: mots("combien|clients?|associee?s?|fournisseurs?|voisins?"),
+    dit: {
+      titre: "Un conflit dans l'équipe",
+      texte:
+        "Séparez-les d'abord sur le service, sans prendre parti. Voyez ensuite chacun seul, au calme, et demandez des faits : quand, quoi, devant qui. Réunissez-les après, avec une règle simple et une date pour refaire le point. Notez ce qui a été dit. S'il y a des menaces, des coups, ou si la même personne est visée à chaque fois, ce n'est plus un simple conflit : vous devez la protéger tout de suite, et demander conseil à un avocat ou au médecin du travail.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:je|on) (?:pars?|part|m en vais|prends?|m absente|s absente)|patron|gerant"),
+      mots("vacances|conges?|absente?|m en vais"),
+      mots("qui (?:gere|s occupe|me remplace|prend|tient|surveille|dirige)|comment (?:faire|gerer|m organiser)"),
+    ],
+    sauf: mots("combien|quand"),
+    dit: {
+      titre: "Préparer votre absence",
+      texte:
+        "Je ne choisis pas la personne à votre place. Prenez quelqu'un qui connaît déjà l'ouverture, la fermeture et les commandes, et dites-le à toute l'équipe. Donnez-lui les droits utiles dans ALTAIR, publiez le planning de toute la période, payez les factures qui tombent pendant l'absence et laissez les numéros en cas de panne. Fixez un seul moment par jour pour faire le point.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:plus|pas|manque|besoin) (?:assez )?(?:de |d )(?:petite )?(?:monnaie|pieces|petits billets)"),
+      mots("plus|pas assez|manque|besoin|n ai pas|a pas"),
+    ],
+    sauf: mots("combien|etrangere|fausse|refuser|droit|accepter"),
+    dit: {
+      titre: "Plus de monnaie pour rendre",
+      texte:
+        "Demandez d'abord la carte ou l'appoint : le client doit faire l'appoint s'il paie en espèces. Un commerce voisin peut vous dépanner. Ensuite, commandez des rouleaux de pièces à votre banque, avant les week-ends et les jours fériés. Ne notez pas cet échange comme une vente.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "viandes?|poissons?|poulets?|volailles?|sauces?|produits?|plats?|creme|lait|oeufs?|jambon|fromages?|restes?",
+      ),
+      mots(
+        "(?:est|sont) (?:elles? |ils? )?(?:encore |toujours )?(?:bon(?:ne)?s?|mangeables?|consommables?|utilisables?)|encore (?:bon(?:ne)?s?|consommables?|utilisables?)",
+      ),
+    ],
+    sauf: mots("combien|ventes?|vendu\\w*|marge|avis|bon marche|prix|rentables?"),
+    dit: {
+      titre: "Savoir si un produit est encore bon",
+      texte:
+        "Je ne peux pas le voir d'ici. Regardez l'étiquette : après une date limite de consommation (DLC), jetez, même si le produit a l'air bon. Après une date de durabilité minimale (DDM), il peut servir s'il est intact. Produit ouvert ou préparé chez vous : comptez depuis la date écrite dessus ; sans date, jetez. Vérifiez aussi que le frigo est resté froid. Au moindre doute, jetez et notez la perte.",
+      page: { href: "/haccp", label: "Ouvrir l'hygiène" },
+      certitude: "partielle",
     },
   },
   // Le cas général, après toutes les plaintes qui ont leur propre règle.

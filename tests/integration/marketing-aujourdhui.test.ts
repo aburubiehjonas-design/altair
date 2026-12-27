@@ -54,6 +54,7 @@ describe("Marketing › Aujourd'hui", () => {
     const t = await marketingToday(A.ctx, est, TODAY, NOW);
     expect(t.rating).toBeNull();
     expect(t.views).toBeNull();
+    expect(t.newThisWeek).toBeNull(); // affichait « 0 » (C12-301)
     expect(t.toReviewCount).toBe(0);
     expect(t.alerts.some((a) => a.href === "/administration/connexions")).toBe(true);
   });
@@ -223,7 +224,17 @@ describe("Marketing › Aujourd'hui", () => {
     const attente = await post("planifie", before(0.02), "Instagram est en panne pour le moment.");
     const apres = await marketingToday(A.ctx, est, TODAY, NOW);
     expect(apres.posts.find((p) => p.id === attente)).toMatchObject({ status: "planifie", waiting: true });
-    await db.delete(schema.socialPosts).where(eq(schema.socialPosts.id, attente));
+    // Trois à l'écran au plus ; les autres sont annoncées avec leur réseau (C12-302).
+    expect(apres).toMatchObject({ morePosts: 0, morePostsOn: [] });
+    const suite = [
+      await post("planifie", before(-1)),
+      await post("planifie", before(-2)),
+      await post("planifie", before(-3)),
+    ];
+    const plein = await marketingToday(A.ctx, est, TODAY, NOW);
+    expect(plein.posts).toHaveLength(3);
+    expect(plein).toMatchObject({ morePosts: 2, morePostsOn: [{ network: "instagram", day: "2026-12-22" }] });
+    for (const id of [attente, ...suite]) await db.delete(schema.socialPosts).where(eq(schema.socialPosts.id, id));
     await expect(failedPosts(B.ctx, est, NOW)).rejects.toThrow(PermissionDeniedError);
   });
 

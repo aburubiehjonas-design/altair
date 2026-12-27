@@ -202,6 +202,22 @@ export async function photoRemoved(organizationId: string, mediaIds: readonly st
   return kept.length < ids.length;
 }
 
+export const DISH_RETIRED = "Le plat de la photo n'est plus à la carte : relisez avant de publier.";
+
+/** Le plat d'une des photos a été retiré de la carte depuis la préparation (C04-350) : la file de photos l'écartait déjà. */
+export async function dishRetired(organizationId: string, mediaIds: readonly string[], dbx: DB): Promise<boolean> {
+  if (!mediaIds.length) return false;
+  const M = schema.mediaAssets,
+    R = schema.recipes;
+  const [gone] = await dbx
+    .select({ id: M.id })
+    .from(M)
+    .innerJoin(R, eq(R.id, M.recipeId))
+    .where(and(eq(M.organizationId, organizationId), inArray(M.id, [...mediaIds]), isNotNull(R.archivedAt)))
+    .limit(1);
+  return !!gone;
+}
+
 /**
  * Relecture juste avant un envoi que personne n'a validé (C04-211) : entre la préparation et l'heure prévue, une fermeture
  * a pu être ajoutée, déplacée ou retirée du calendrier. Rend la raison de ne pas l'envoyer, ou null si tout est encore vrai.
@@ -237,6 +253,7 @@ export async function noLongerTrue(
       : "Les dates de fermeture ont changé depuis la préparation : corrigez le texte avant de publier.";
   }
   if (!INVITES.includes(p.source)) return null;
+  if (await dishRetired(p.organizationId, p.mediaIds, dbx)) return DISH_RETIRED;
   const closed = await closedDays(p.organizationId, p.establishmentId, p.day, addDaysIso(p.day, 60), dbx);
   if (closed.includes(p.day)) return "Le restaurant est fermé ce jour-là : relisez avant de publier.";
   const moment = p.source === "saison" ? seasonalMoments(p.day).find((m) => m.code === p.sourceKey) : undefined;

@@ -66,12 +66,14 @@ function quantityHeader(h: string): { score: number; unit: string | null } | nul
 }
 
 /** Nombre décimal d'une cellule (« 2,5 », « 1 250,00 », « 3 kg » → 3). null si illisible ou négatif. */
-export function parseQuantityCell(raw: string): string | null {
+export function parseQuantityCell(written: string): string | null {
+  // « 1'250 » à la suisse se lisait 1 (C03-362).
+  const raw = String(written ?? "").replace(/(\d)['’](?=\d{3}(?!\d))/g, "$1");
   // Excel enregistre 0,012 sous la forme « 1.2E-2 » : lu « 1,2 », le stock était cent fois trop grand (audit 24/12).
   const sci = scientificCell(raw);
   if (sci !== null) return new D(sci).lt(1_000_000_000) ? new D(sci).toDecimalPlaces(4).toString() : null;
-  if (/^\s*\d{1,4}[/-]\d{1,2}[/-]\d{1,4}\b/.test(String(raw ?? ""))) return null; // une date n'est pas une quantité
-  const m = /^\s*([0-9][0-9\s.,]*)/.exec(String(raw ?? "").replace(/ | /g, " "));
+  if (/^\s*\d{1,4}[/-]\d{1,2}[/-]\d{1,4}\b/.test(raw)) return null; // une date n'est pas une quantité
+  const m = /^\s*([0-9][0-9\s.,]*)/.exec(raw.replace(/ | /g, " "));
   if (!m) return null;
   // « 2 x 6 » ou « 3 + 2 » : seul le premier nombre était compté. La personne corrige la cellule (C03-211).
   if (/^\s*[x×*+/-]\s*\d/i.test(raw.slice(m[0].length))) return null;

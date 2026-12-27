@@ -146,7 +146,7 @@ describe("formulaires publics : coupure réseau", () => {
   // Signalé par le chantier Site : sans la garde, une coupure pendant l'envoi affichait l'écran d'erreur au client.
   const publics = ["fidelite", "reserver", "ma-reservation"].flatMap((d) =>
     (readdirSync(`src/app/${d}`, { recursive: true }) as string[])
-      .filter((f) => f.endsWith(".tsx"))
+      .filter((f) => /\.tsx?$/.test(f))
       .map((f) => `src/app/${d}/${f}`),
   );
   const branches = publics.filter((f) => /= useActionState/.test(readFileSync(f, "utf8")));

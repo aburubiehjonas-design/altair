@@ -195,6 +195,11 @@ describe("« C'est déclaré » arrête le rappel (C06-160)", () => {
     await expect(markDeclared(A.ctx, e.id, s!.id, true, now, T, db)).rejects.toThrow(/déjà/);
     await markDeclared(A.ctx, e.id, s!.id, false, now, T, db);
     expect(await todo(e)).toHaveLength(1);
+    // C16-282 : la cloche aussi, une seule fois. Le délai de 48 heures court toujours.
+    await runSafetyReminders(now, 11);
+    expect(await unread()).toBe(1);
+    await runSafetyReminders(now, 11);
+    expect(await unread()).toBe(1);
   });
 
   it("noté il y a une semaine et jamais déclaré : le rappel dit que le délai est passé", async () => {

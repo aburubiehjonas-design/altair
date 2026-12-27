@@ -80,7 +80,7 @@ export function TraceForm({
         <PhotoPicker picker={shots} busy={busy} onFiles={onFiles} />
       )}
       <MomentPicker usages={usages} usage={usage} onChoose={chooseUsage} />
-      <ProductField items={items} saved={s.status === "success" ? s : null} />
+      <ProductField items={items} saved={s.status === "success" ? s : null} onLabel={reading.scanned} />
       <LotAndDate usage={usage} reading={reading} />
       {usage === "production" && (
         <div>

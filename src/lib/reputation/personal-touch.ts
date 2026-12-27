@@ -579,6 +579,10 @@ const NEGATIVE_PHRASES = [
   " room for improvement ",
   " coup de peinture ",
   " coup de neuf ",
+  // Tour 84 : « laissé sur ma faim » est une déception, pas une remarque sur les portions.
+  " sur ma faim ",
+  " sur notre faim ",
+  " sur sa faim ",
 ];
 /** Reproches sur un prix ou une portion, que les mots seuls ne montrent pas (« le prix est élevé », « portions petites »). */
 const NEGATIVE_PATTERNS = [
@@ -597,6 +601,8 @@ const NEGATIVE_PATTERNS = [
   / meriterai(?:t|ent) | aurai(?:t|ent) merite /,
   / pourrai(?:t|ent) etre (?:[a-z]+ )?(?:plus|moins|mieux|meilleure?s?) | could (?:be|have been) (?:[a-z]+ )?(?:better|quicker|faster|warmer|friendlier|bigger|cleaner|quieter|more) /,
   / laiss\w* (?:un peu |vraiment |parfois )?a desirer /,
+  // « Le bruit de la rue gâche un peu la terrasse », sans retenir « rien n'a gâché la soirée ».
+  /(?<! rien ne| rien n a| rien n est venu| pas) gach(?:e|ent|ait|aient|ee?s?|er) /,
   / (?:est|sont|reste|restent) a (?:travailler|revoir|ameliorer) /,
   / prices? (?:[a-z]+ ){0,3}(?:high|steep) | high prices? /,
   / (?<!(?:not|never|without) )(?:had to|have to) wait | long wait | wait was (?:[a-z]+ )?long | waited (?:[a-z]+ )?(?:an?|half|\d+) /,
@@ -606,7 +612,8 @@ const NEGATIVE_PATTERNS = [
   /(?<! (?:ne|n)) manqu(?:e|ent|ait|aient) (?!de rien)(?:un peu |cruellement |clairement |vraiment )?d(?:e|u)? /,
 ];
 /** Une réserve annoncée (« sauf les toilettes », « malgré l'attente ») regrette ce qu'elle nomme, même sans mot négatif. */
-const RESERVE = /^ (?:sauf|hormis|excepte|malgre|meme si|seule?s? (?:le|la|les|l)|except|despite) /;
+const RESERVE =
+  /^ (?:sauf|hormis|excepte|malgre|meme si|seule?s? (?:le|la|les|l)|a cause d(?:u|e|es)|except|despite|shame about) /;
 /** « Mieux que le voisin où le service est lent » : le reproche vise un autre restaurant. */
 const COMPARED = / (?:mieux|meilleure?s?) que | contrairement a | better than /;
 /** « Cher mais ça les vaut » : le client ne se plaint pas du prix. */
@@ -651,7 +658,7 @@ export function reviewPlain(s: string): string {
  * cuisine », « l'entrée du restaurant », « musique trop forte à mon goût », « cher par rapport aux plats ».
  */
 const NOT_A_TOPIC =
-  / (?:(?:pres|cote|proche|face|devant|derriere|loin|vue) (?:de la|de l|des|du|a la|aux|a l|sur la|sur l) (?:toilettes|wc|cuisines?|entree)|(?:a|vers|des|de) l entree(?! (?:au|aux|a la|et|ou|le|la|puis|jusqu) )|entree (?:du|de la|de l|de ce|de cette|de votre) (?:restaurant|resto|salle|bar|brasserie|bistrot|etablissement|immeuble)|cuisine ouverte|(?:a|au) (?:mon|notre|son|leur) gout|a (?:mes|nos) gouts|par rapport (?:au|aux|a la|a l) [a-z]+|(?:next to|near|by) the (?:toilets?|kitchen))(?= )/g;
+  / (?:(?:pres|cote|proche|face|devant|derriere|loin|vue) (?:de la|de l|des|du|a la|aux|a l|sur la|sur l) (?:toilettes|wc|cuisines?|entree)|(?:a|vers|des|de) l entree(?! (?:au|aux|a la|et|ou|le|la|puis|jusqu) )|(?:trouver|trouve|refuse|refusee|chercher|cherche) l entree|sur (?:ma|notre|sa) faim|entree (?:du|de la|de l|de ce|de cette|de votre) (?:restaurant|resto|salle|bar|brasserie|bistrot|etablissement|immeuble)|cuisine ouverte|(?:a|au) (?:mon|notre|son|leur) gout|a (?:mes|nos) gouts|par rapport (?:au|aux|a la|a l) [a-z]+|(?:next to|near|by) the (?:toilets?|kitchen))(?= )/g;
 /** « Addition salée », « note salée » : le prix, pas le sel. */
 const SALTY_BILL =
   / (addition|note|facture|prix|tarifs?) ((?:(?:un peu|tres|trop|bien|assez|plutot|est|etait) )*)salee(?= )/g;
@@ -669,7 +676,7 @@ function clauses(text: string): string[] {
     .normalize("NFC")
     .replace(/(?<!\p{L})dommage,? (?:car|parce qu(?:e |['’]))/giu, " ; ")
     .split(
-      /[.!?;\n]+|,\s*(?=(?:tout )?le reste\s)|\s(?:mais|but|par contre|cependant|however)\s|(?<!(?:pas de|aucun|sans|zéro)\s)(?<!\p{L})(?=(?:(?:seul|petit|unique)\s+)*b[ée]mol(?!\p{L})|(?:dommage|hélas|malheureusement)(?!\p{L}))|(?<!tout\s)(?<!\p{L})(?=(?:sauf|hormis|excepté|malgré|même si|seule?s? l(?:e|a|es)|except|despite)\s|seule?s? l['’])/iu,
+      /[.!?;\n]+|,\s*(?=(?:tout )?le reste\s)|\s(?:mais|but|par contre|cependant|however)\s|(?<!(?:pas de|aucun|sans|zéro)\s)(?<!\p{L})(?=(?:(?:seul|petit|unique)\s+)*b[ée]mol(?!\p{L})|(?:dommage|hélas|malheureusement)(?!\p{L}))|(?<!tout\s)(?<!\p{L})(?=(?:sauf|hormis|excepté|malgré|même si|seule?s? l(?:e|a|es)|à cause d(?:u|es|e)|except|despite|shame about)\s|seule?s? l['’])/iu,
     )
     .flatMap(parts)
     .map((c) => c.trim())
@@ -743,7 +750,14 @@ const WAITING =
 const COLD_WEATHER = / (?:dehors|exterieur|hiver|terrasse|salle|faisait|fait) /;
 const COLD_FOOD = / (?:plats?|viande|poisson|cuisine|assiettes?|repas|entrees?|desserts?|servie?s?) /;
 function withoutFalseFriends(p: string, rating: number): string {
-  let out = p.replace(/ cold (?=(?:beers?|drinks?|wines?|cocktails?|water) )/g, " ");
+  let out = p
+    .replace(/ cold (?=(?:beers?|drinks?|wines?|cocktails?|water) )/g, " ")
+    // « Malgré notre retard » : c'est le client qui était en retard, pas le service (tour 84).
+    .replace(/ (?:notre|mon|nos) (?:[a-z]+ )?retards? /g, " ")
+    .replace(
+      / (on|nous|je|j) (?:est|sommes|suis|etions|etait|etais)(?: arrivee?s?)? (?:[a-z]+ ){0,2}en retard /g,
+      " $1 ",
+    );
   if (rating >= 4 && !WAITING.test(out)) out = out.replace(/ long(?:ue)? /g, " ");
   if (COLD_WEATHER.test(out) && !COLD_FOOD.test(out)) out = out.replace(/ froide? /g, " ");
   return out;
@@ -808,6 +822,16 @@ const praisedApart = (clause: string, t: ReviewTheme): boolean =>
     return has(p, THEME_WORDS[t]) && has(p, POSITIVE);
   });
 
+/** « Cuisine correcte sans plus, joli cadre » : le passage tiède n'est jamais remercié, le reste de la phrase oui. */
+const LUKEWARM = / (?:sans plus|nothing special|rien de special|rien d exceptionnel|rien d extraordinaire) /;
+const onlyLukewarm = (clause: string, t: ReviewTheme): boolean => {
+  if (!LUKEWARM.test(reviewPlain(clause))) return false;
+  return !clause.split(",").some((piece) => {
+    const p = reviewPlain(piece);
+    return has(p, THEME_WORDS[t]) && !LUKEWARM.test(p);
+  });
+};
+
 /** Ce que le client a aimé et regretté, thème par thème. */
 export function reviewFeel(text: string | null, rating: number): ReviewFeel {
   const praised = new Set<ReviewTheme>(),
@@ -830,7 +854,7 @@ export function reviewFeel(text: string | null, rating: number): ReviewFeel {
     for (const t of themes) {
       if (t === "attente" && SOME_WAIT.test(p)) regretted.add(t);
       else if (feel === "good") {
-        if (reallyPraised(t, p) && (rating > 3 || praisedApart(c, t))) praised.add(t);
+        if (reallyPraised(t, p) && !onlyLukewarm(c, t) && (rating > 3 || praisedApart(c, t))) praised.add(t);
       } else if (feel === "bad") regretted.add(t);
     }
   }

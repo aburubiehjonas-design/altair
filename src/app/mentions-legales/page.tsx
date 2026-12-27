@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { LegalPage, Value } from "@/components/legal/legal-page";
 import { EDITOR, HOST } from "@/lib/site/legal";
-import { formatPhone } from "@/lib/contact";
+import { formatPhone, telHref } from "@/lib/contact";
 
 export const metadata: Metadata = {
   title: "Mentions légales",
@@ -21,7 +21,7 @@ const Ligne = ({ label, children }: { label: string; children: ReactNode }) => (
   </div>
 );
 const Telephone = ({ n }: { n: string }) => (
-  <a href={`tel:${n.replace(/\s/g, "")}`} className={LIEN}>
+  <a href={telHref(n)} className={LIEN}>
     {formatPhone(n) || n}
   </a>
 );

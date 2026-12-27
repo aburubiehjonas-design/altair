@@ -15,7 +15,7 @@ import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/
 import { HaccpError } from "@/lib/haccp/errors";
 import { correctiveTextProblem, offlineCorrectiveText } from "@/lib/haccp/corrective-text";
 import { openRecordedNcTx } from "@/lib/services/haccp/haccp-corrective";
-import { settleRunningLate } from "@/lib/services/haccp/haccp-suivis-retard";
+import { reopenRunningLate, settleRunningLate, underTargetInTime } from "@/lib/services/haccp/haccp-suivis-retard";
 import { parseTemperature } from "@/lib/haccp/rules";
 import {
   COOLING_LIMIT,
@@ -31,6 +31,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { offlineTime, type OfflineMark } from "@/lib/haccp/offline-time";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { motifSaisi } from "@/lib/format/motif";
+import { aMoment } from "@/lib/format/date-heure";
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const optText = (max: number) =>
@@ -303,17 +304,24 @@ export async function startCooling(ctx: AccessContext, input: z.input<typeof coo
 }
 
 /**
+ * C01-375 : contrôle fini ou annulé par un collègue pendant la saisie. Le refus dit sa mesure et son heure, et que la sienne
+ * n'est pas gardée : « déjà terminé » laissait croire qu'elle était au registre.
+ */
+export function refusSuiviClos(r: Pick<typeof P.$inferSelect, "productLabel" | "cancelledAt" | "endAt" | "endTemp">) {
+  const fin = r.endAt && r.endTemp ? ` à ${r.endTemp.replace(".", ",")} °C (${aMoment(r.endAt)})` : "";
+  return new HaccpError(
+    `« ${r.productLabel} » est ${r.cancelledAt ? "annulé" : `déjà terminé${fin}`} : votre mesure n'est pas enregistrée.`,
+  );
+}
+
+/**
  * Appli HACCP, tour 15 : deux tablettes sur le même refroidissement. Dans la transaction, la ligne est verrouillée : une mesure
  * ne s'ajoute plus après la fin, et la fin est jugée avec toutes les mesures, même celle qu'un collègue prend au même moment.
  */
 async function lockRunning(tx: Pick<DB, "select">, id: string) {
-  const [cur] = await tx
-    .select({ status: P.status, cancelledAt: P.cancelledAt })
-    .from(P)
-    .where(eq(P.id, id))
-    .for("update");
-  if (cur?.status !== "en_cours" || cur.cancelledAt)
-    throw new HaccpError("Ce refroidissement vient d'être terminé par quelqu'un d'autre : rechargez la page.");
+  const [cur] = await tx.select().from(P).where(eq(P.id, id)).for("update");
+  if (!cur) throw new HaccpError("Refroidissement introuvable.", { code: "introuvable" });
+  if (cur.status !== "en_cours" || cur.cancelledAt) throw refusSuiviClos(cur);
 }
 
 async function loadRunning(ctx: AccessContext, id: string, dbx: DB) {
@@ -324,7 +332,7 @@ async function loadRunning(ctx: AccessContext, id: string, dbx: DB) {
     .where(and(eq(P.id, id), eq(P.organizationId, ctx.organizationId), eq(P.kind, "refroidissement")));
   if (!r) throw new HaccpError("Refroidissement introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
-  if (r.status !== "en_cours" || r.cancelledAt) throw new HaccpError("Ce refroidissement est déjà terminé ou annulé.");
+  if (r.status !== "en_cours" || r.cancelledAt) throw refusSuiviClos(r);
   return r;
 }
 
@@ -597,12 +605,15 @@ export async function cancelCoolingPoint(ctx: AccessContext, pointId: string, re
     throw new HaccpError("Refroidissement terminé : annulez le refroidissement entier avec un motif.");
   await dbx.transaction(async (tx) => {
     await lockRunning(tx, p.productTemperatureId);
+    const proved = await underTargetInTime(tx, p.productTemperatureId);
     const [row] = await tx
       .update(PT)
       .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) })
       .where(and(eq(PT.id, pointId), isNull(PT.cancelledAt)))
       .returning();
     if (!row) throw new HaccpError("Cette mesure est déjà annulée.");
+    if (proved && !(await underTargetInTime(tx, p.productTemperatureId)))
+      await reopenRunningLate(tx, { ...p, id: p.productTemperatureId, kind: "refroidissement" });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

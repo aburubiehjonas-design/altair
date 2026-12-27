@@ -16,6 +16,9 @@ import { MODULE_PAGES, searchPages } from "@/lib/search/pages";
 import { SPLIT_NOTICE, isQuestion } from "@/lib/search/phrase";
 import { peutDemander } from "@/lib/ialtair/droits";
 import { helpGroup, missingAnswer } from "@/lib/help";
+import { enFrancais, motFrancais } from "@/lib/search/autres-langues";
+import { emergencyFor } from "@/lib/search/secours";
+import { EmergencyNotice } from "@/components/emergency-notice";
 import { guidesOf } from "@/lib/help/access";
 import { searchSettings, withSettings } from "@/lib/shell/settings-index";
 import { menuCategories, settingEntries } from "../menu-categories";
@@ -61,22 +64,25 @@ export default async function SearchPage({
     family ? [] : guidesOf(s),
   ]);
   const q = found.q;
+  // « Payslip » : les pages se cherchent avec le mot français, les fiches avec le mot tapé.
+  const french = family ? null : enFrancais(q);
+  const words = french ?? q;
   // Audit 100/100 C-12 : les pages du menu de ce compte d'abord (même calcul que le menu : aucune page refusée).
   const central = isCentralPurchasing(s.user);
   const pages = family
     ? null
     : searchPages(
         menu,
-        found.q,
+        words,
         (permission) => hasPermission(s.ctx, permission as Parameters<typeof hasPermission>[1]),
         PAGES_LIMIT,
       );
-  const help = family ? null : helpGroup(found.q, guides);
+  const help = family ? null : helpGroup(words, guides);
   const groups = openSearchGroups(
     family
       ? found.groups
       : [
-          ...withSettings(pages, searchSettings(settingEntries(s), found.q, PAGES_LIMIT), found.groups, found.q),
+          ...withSettings(pages, searchSettings(settingEntries(s), words, PAGES_LIMIT), found.groups, words),
           ...(help ? [help] : []),
         ],
     viewOf(s.org),
@@ -84,16 +90,17 @@ export default async function SearchPage({
   );
   const total = groups.reduce((a, g) => a + g.items.length, 0);
   const more = groups.some((g) => g.more);
-  const suggestion = found.incomplete
-    ? null
-    : await dansLeDelai(
-        suggestionFor(
-          s.ctx,
-          q,
-          todayParis(),
-          groups.filter((g) => g.key !== help?.key),
-        ),
-      ).catch(logged("recherche-proposition", null));
+  const suggestion =
+    found.incomplete || french
+      ? null
+      : await dansLeDelai(
+          suggestionFor(
+            s.ctx,
+            q,
+            todayParis(),
+            groups.filter((g) => g.key !== help?.key),
+          ),
+        ).catch(logged("recherche-proposition", null));
   const didYouMean = suggestion && (
     <span className="mb-2 block text-base text-fg" data-search-suggestion>
       Vouliez-vous dire{" "}
@@ -106,7 +113,8 @@ export default async function SearchPage({
       ?
     </span>
   );
-  const missing = family ? null : missingAnswer(q);
+  const missing = family ? null : french ? motFrancais(french) : missingAnswer(q);
+  const emergency = family ? null : emergencyFor(words);
   // « Combien j'ai vendu hier ? » : la recherche ouvre une page, IA.LTAIR donne le chiffre.
   const ask = !family && isQuestion(q) && !s.tablet && peutDemander(s.ctx) && (
     <p className="mb-3">
@@ -159,6 +167,11 @@ export default async function SearchPage({
         title="Recherche"
         description="Une page, un réglage, un nom, un produit, une facture ou un lot."
       />
+      {emergency && (
+        <div className="mb-4 max-w-3xl">
+          <EmergencyNotice e={emergency} />
+        </div>
+      )}
       <form method="get" action="/recherche" role="search" className="mb-6 flex gap-2">
         <label htmlFor="search-q" className="sr-only">
           Rechercher
@@ -170,7 +183,8 @@ export default async function SearchPage({
           defaultValue={q}
           minLength={2}
           maxLength={60}
-          autoFocus
+          // Sinon la page défile jusqu'au champ et cache la consigne sur un petit écran.
+          autoFocus={!emergency}
           placeholder="Ex. saumon, Lefèvre"
           autoComplete="off"
           className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-surface-2 px-3 text-base sm:max-w-lg lg:h-10 lg:text-sm"
@@ -205,7 +219,7 @@ export default async function SearchPage({
           {q && <p className="mb-4 text-sm text-muted">Tapez au moins 2 caractères.</p>}
           {shortcuts}
         </>
-      ) : total === 0 && missing ? null : total === 0 ? (
+      ) : total === 0 && (missing || emergency) ? null : total === 0 ? (
         <>
           <EmptyState title={`Aucun résultat pour « ${q} »`}>
             {didYouMean}

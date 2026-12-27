@@ -30,6 +30,7 @@ import {
 } from "@/lib/services/marketing/google-connection";
 import { readingComplete } from "@/lib/reputation/trend";
 import { themeStats } from "@/lib/reputation/rules";
+import { clientDici } from "@/lib/services/reservations/customers";
 import { STAMP_LABEL } from "@/lib/services/reservations/visits";
 import { seriousTopics } from "@/lib/reputation/avis-grave";
 import { expectedGroups } from "@/lib/services/reservations/reservations-groupes";
@@ -226,6 +227,8 @@ export async function marketingMonthlyReport(
         and(
           eq(C.organizationId, ctx.organizationId),
           isNull(C.anonymizedAt),
+          // Accès limité à un restaurant : ses clients seulement, comme dans sa liste (C04-344).
+          clientDici(ctx),
           sql`${day} >= ${from}::date AND ${day} < ${to}::date`,
         ),
       );
@@ -233,7 +236,11 @@ export async function marketingMonthlyReport(
       .select({ n: sql<number>`count(*)::int` })
       .from(schema.establishments)
       .where(eq(schema.establishments.organizationId, ctx.organizationId));
-    customers = { created: c?.n ?? 0, emailConsent: c?.mail ?? 0, restaurants: e?.n ?? 1 };
+    customers = {
+      created: c?.n ?? 0,
+      emailConsent: c?.mail ?? 0,
+      restaurants: ctx.establishmentIds?.length ?? e?.n ?? 1,
+    };
   }
 
   let loyalty: MonthlyReport["loyalty"] = null;

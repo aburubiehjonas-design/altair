@@ -271,7 +271,7 @@ function Ajouts({ p }: { p: Panneau }) {
               <span className="min-w-0 flex-1 truncate">
                 {editLabel(e)}
                 {"v" in e && e.t !== "champ" && e.v ? ` · ${e.v}` : ""}
-                {e.t === "champ" ? ` · ${e.n}` : ""}
+                {e.t === "champ" ? ` · ${e.q ?? e.n}` : ""}
                 {e.t === "remplacer" && !e.v ? " · ligne effacée" : ""}
               </span>
               <button
@@ -433,6 +433,7 @@ export function ToolPanel(props: ReglagesPanneau) {
       <input
         ref={input}
         type="file"
+        data-fichier-abime
         className="sr-only"
         accept={acceptOf(tool) + (heic && /image/.test(acceptOf(tool)) ? HEIC : "")}
         multiple={tool.maxFiles > 1}

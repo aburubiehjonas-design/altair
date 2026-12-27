@@ -5,17 +5,19 @@ import { IdCard, Smartphone } from "lucide-react";
 import { EmployeeForm } from "../employee-form";
 import { nextMedicalVisit } from "@/lib/team/medical-visit";
 import { employeeWorkPermits } from "@/lib/team/work-permits";
-import { formatPhone } from "@/lib/contact";
+import { formatPhone, telHref } from "@/lib/contact";
 import { day, GENDER, Row } from "./fiche-format";
 import type { EmployeeView } from "./view-data";
 
 /** Onglet Informations personnelles (lecture ou modification). */
 export function InformationsSection({ v }: { v: EmployeeView }) {
-  const { sp, tab, data, canManage, e, ests, teams } = v;
+  const { sp, tab, data, canManage, e, ests, teams, nightWorker } = v;
   const visit = nextMedicalVisit({
     last: e.medicalVisitDate,
     next: e.medicalVisitNextDue,
     reinforced: e.reinforcedMedical,
+    disability: e.disability,
+    night: nightWorker,
   });
   return (
     <>
@@ -107,7 +109,7 @@ export function InformationsSection({ v }: { v: EmployeeView }) {
                 </Row>
                 <Row label="Téléphone">
                   {e.phone && (
-                    <a href={`tel:${e.phone}`} className="hover:text-accent">
+                    <a href={telHref(e.phone)} className="hover:text-accent">
                       {formatPhone(e.phone)}
                     </a>
                   )}
@@ -188,7 +190,11 @@ export function InformationsSection({ v }: { v: EmployeeView }) {
                 )}
                 {data.canSeeSensitive && (
                   <Row label="Prochaine visite">
-                    {visit ? (visit.legal ? `au plus tard le ${day(visit.on)}` : day(visit.on)) : null}
+                    {visit
+                      ? visit.legal
+                        ? `au plus tard le ${day(visit.on)}${nightWorker ? " (3 ans, travail de nuit)" : ""}`
+                        : day(visit.on)
+                      : null}
                   </Row>
                 )}
                 <Row label="Contact d'urgence">
@@ -199,7 +205,7 @@ export function InformationsSection({ v }: { v: EmployeeView }) {
                         <>
                           {" "}
                           ·{" "}
-                          <a href={`tel:${e.emergencyPhone}`} className="hover:text-accent">
+                          <a href={telHref(e.emergencyPhone)} className="hover:text-accent">
                             {formatPhone(e.emergencyPhone)}
                           </a>
                         </>

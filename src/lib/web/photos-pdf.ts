@@ -2,7 +2,7 @@
  * Photos des pages d'un même papier réunies en un seul PDF, dans le navigateur (audit 360°, C05-039). Photographié page par
  * page, un bail devenait autant de documents, et sur une pièce à fichier unique la page 2 remplaçait la page 1.
  */
-import { preparerPhotos } from "@/lib/web/shrink-photo";
+import { decodePhoto, photoFile, preparerPhotos, shrinkPhoto } from "@/lib/web/shrink-photo";
 import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 
 export const MAX_PAGES = 12;
@@ -29,6 +29,27 @@ export async function pdfDePhotos(photos: readonly Uint8Array[]): Promise<Uint8A
     doc.addPage([w, h]).drawImage(img, { x: (w - width) / 2, y: (h - height) / 2, width, height });
   }
   return enregistrerPdf(doc);
+}
+
+/**
+ * Pages photographiées couchées, remises droites (C05-158). Le sens est lu sur la première : seules celles prises comme elle
+ * (en largeur, ou en hauteur) sont tournées, une page déjà droite au milieu ne l'est jamais.
+ */
+export async function redresserPages(photos: readonly File[], turn: 90 | 270): Promise<File[]> {
+  const lying: boolean[] = [];
+  for (const f of photos) {
+    const p = await decodePhoto(f);
+    lying.push(p.width > p.height);
+    p.free();
+  }
+  const out: File[] = [];
+  for (const [i, f] of photos.entries())
+    out.push(
+      lying[i] === lying[0]
+        ? photoFile(await shrinkPhoto(f, { maxSide: 2200, quality: 0.85, turn }), f.name, f.lastModified)
+        : f,
+    );
+  return out;
 }
 
 /** Le PDF, ou la raison pour laquelle il n'est pas fait : jamais un document auquel il manque une page sans le dire. */
