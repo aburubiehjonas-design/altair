@@ -424,6 +424,7 @@ export async function revenueReader(
     lastSyncAt,
     payrollInputs: AUCUN_SALAIRE,
     pennylane: { invoices: [], mapping: new Map(), spreads: new Map(), decisions: new Map(), altairDocs: [] },
+    platformPaid: [],
     feeRules: [],
     deliveries: [],
     assets: [],

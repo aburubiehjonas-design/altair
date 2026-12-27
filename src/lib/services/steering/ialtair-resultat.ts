@@ -576,8 +576,11 @@ async function resultatParJour(d: Demande): Promise<Bloc> {
   });
 }
 
-/** « Combien de jours j'ai perdu de l'argent en novembre ? » : les jours de vente en perte, comptés et nommés (C19-282). */
-async function joursEnPerte(tous: Demande): Promise<Bloc> {
+/**
+ * « Combien de jours j'ai perdu de l'argent en novembre ? » : les jours de vente en perte, comptés et nommés (C19-282). Avec
+ * `gain`, les jours qui ont rapporté (CA19-243) ; avec `extreme`, le seul jour le plus bas ou le plus haut (CA19-241).
+ */
+async function joursEnPerte(tous: Demande, gain = false, extreme = false): Promise<Bloc> {
   const p = periodeDe(tous, "resultat");
   const { d, ecartes } = await avecVentesParJour(tous, p);
   // Mois par mois : la part des marchandises est celle du mois, et une année entière se lit aussi.
@@ -606,17 +609,28 @@ async function joursEnPerte(tous: Demande): Promise<Bloc> {
     });
   });
   const connu = lus.length > 0;
-  const pertes = lus.filter((x) => x.reste.isNegative()).sort((a, b) => a.reste.compare(b.reste));
+  const bon = (x: Money) => !x.isNegative() && !x.isZero();
+  const pertes = lus
+    .filter((x) => (gain ? bon(x.reste) : x.reste.isNegative()))
+    .sort((a, b) => (gain ? b.reste.compare(a.reste) : a.reste.compare(b.reste)));
+  const nomme = (jour: string) => `${JOURS_FR[rangJour(jour)]!} ${jour.split("-").reverse().join("/")}`;
+  // Aucun jour du côté demandé : le plus proche est donné, sans le présenter comme une perte ou un gain.
+  const moindre = [...lus].sort((a, b) => (gain ? b.reste.compare(a.reste) : a.reste.compare(b.reste)))[0];
+  const total = formatEUR(Money.sum(pertes.map((x) => (x.reste.isNegative() ? x.reste.negate() : x.reste))));
+  const compte = pertes.length
+    ? `${pluriel(pertes.length, "jour")} ${gain ? "avec un gain" : "en perte"} sur ${pluriel(lus.length, "jour")} de vente, pour ${total} en tout.`
+    : `Aucun jour ${gain ? "avec un gain" : "en perte"} sur ${pluriel(lus.length, "jour")} de vente.`;
+  const seul = pertes[0]
+    ? `Le jour où vous avez ${gain ? "gagné" : "perdu"} le plus : ${nomme(pertes[0].jour)}, ${formatEUR(gain ? pertes[0].reste : pertes[0].reste.negate())} de ${gain ? "gain" : "perte"} estimé${gain ? "" : "e"}. `
+    : moindre
+      ? `Le ${gain ? "meilleur" : "plus faible"} : ${nomme(moindre.jour)}, ${formatEUR(moindre.reste)}. `
+      : "";
   const beau = connu && lectures.some((x) => achatsIncomplets(x.total.line));
   return blocChiffres("resultat", d, p, {
-    titre: "Jours en perte",
+    titre: gain ? "Jours avec un gain" : "Jours en perte",
     texte: !connu
       ? "Je ne peux pas estimer le résultat de chaque jour : il manque les ventes, les achats ou les salaires de cette période."
-      : `${beau ? `${TROP_BEAU} ` : ""}${
-          pertes.length
-            ? `${pluriel(pertes.length, "jour")} en perte sur ${pluriel(lus.length, "jour")} de vente, pour ${formatEUR(Money.sum(pertes.map((x) => x.reste)).negate())} en tout.`
-            : `Aucun jour en perte sur ${pluriel(lus.length, "jour")} de vente.`
-        }`,
+      : `${beau ? `${TROP_BEAU} ` : ""}${extreme ? (pertes.length ? `${seul}${compte}` : `${compte} ${seul}`.trim()) : compte}`,
     points: beau ? [ACHATS_INCOMPLETS] : [],
     chiffres: [],
     certitude: connu ? "partielle" : "absente",
@@ -628,11 +642,7 @@ async function joursEnPerte(tous: Demande): Promise<Bloc> {
             nombres: [1, 2],
             lignes: pertes
               .slice(0, LIGNES_MAX)
-              .map((x) => [
-                `${majuscule(JOURS_FR[rangJour(x.jour)]!)} ${x.jour.split("-").reverse().join("/")}`,
-                formatEUR(x.ca),
-                formatEUR(x.reste),
-              ]),
+              .map((x) => [majuscule(nomme(x.jour)), formatEUR(x.ca), formatEUR(x.reste)]),
             ...(pertes.length > LIGNES_MAX
               ? { reste: `${pluriel(pertes.length - LIGNES_MAX, "autre jour", "autres jours")}.` }
               : {}),
@@ -655,6 +665,9 @@ async function joursEnPerte(tous: Demande): Promise<Bloc> {
 
 export const resultat: Reponseur = async (d) => {
   if (/(?<= |^)combien de jours (?:\w+ ){0,4}(?:pertes?|perdu|perds|perd)(?= |$)/.test(d.texte)) return joursEnPerte(d);
+  if (/(?<= |^)combien de jours j ai gagne(?= |$)/.test(d.texte)) return joursEnPerte(d, true);
+  const extreme = /(?<= |^)le jour ou j ai (perdu|gagne) le plus d argent(?= |$)/.exec(d.texte);
+  if (extreme) return joursEnPerte(d, extreme[1] === "gagne", true);
   if (/(?<= |^)impots?(?= |$)/.test(d.texte)) return impot(d, periodeDe(d, "resultat"));
   if (
     /(?<= |^)(?:quels? mois|par mois|mois par mois|chaque mois|(?:meilleur|pire) mois)(?= |$)/.test(d.texte) ||
