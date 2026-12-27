@@ -93,7 +93,7 @@ export async function dailyActuals(
 const ACTUALS = new WeakMap<object, readonly DailyActual[]>();
 
 /** Ventes additionnées par jour : relues seulement quand une vente de ces établissements a changé (vitesse, tour 29). */
-const KEPT_DAILY = new LectureGardee<Awaited<ReturnType<typeof dailyRows>>>((v) => v.length, 60_000);
+const KEPT_DAILY = new LectureGardee<Awaited<ReturnType<typeof dailyRows>>>((v) => v.length);
 async function dailyRows(org: string, establishmentIds: string[], period: Period, dbx: DB) {
   const s = schema.salesEntries;
   return dbx

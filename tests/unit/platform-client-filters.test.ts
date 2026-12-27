@@ -38,7 +38,22 @@ describe("filtres de la liste des clients", () => {
       [org(), org({ suspendedAt: now }), org({ suspendedAt: now, closureRequestedAt: now }), org({ createdAt: now })],
       now,
     );
-    expect(c).toEqual({ tous: 4, actifs: 2, nouveaux: 1, inactifs: 0, suspendus: 1, suppression: 1, internes: 0 });
+    expect(c).toEqual({
+      tous: 4,
+      actifs: 2,
+      nouveaux: 1,
+      "a-confirmer": 0,
+      inactifs: 0,
+      suspendus: 1,
+      suppression: 1,
+      internes: 0,
+    });
+  });
+  it("inscription non confirmée : jamais un client suspendu (C14-265)", () => {
+    const m = (o: object) => matchesClientFilter({ ...org(), ...o }, "a-confirmer", now);
+    expect(m({ ownerUnconfirmed: true })).toBe(true);
+    expect(m({ ownerUnconfirmed: false })).toBe(false);
+    expect(m({ ownerUnconfirmed: true, suspendedAt: now })).toBe(false);
   });
   it("sans action depuis 30 jours : client ouvert, inscrit depuis 30 jours au moins (C14-244)", () => {
     const m = (o: object) => matchesClientFilter({ ...org(), ...o }, "inactifs", now);

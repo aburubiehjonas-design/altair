@@ -406,8 +406,7 @@ export interface PresenceMonth {
 }
 
 type LignePresence = PresenceMonth & { id: string };
-/** Environ cinquante dossiers d'un an d'un restaurant de vingt personnes par processus. */
-const KEPT_MONTHS = new LectureGardee<LignePresence[]>((v) => v.length, 15_000);
+const KEPT_MONTHS = new LectureGardee<LignePresence[]>((v) => v.length);
 
 /**
  * Mêmes réponses que `presenceSheet` en vue mois (signature, jours manquants, mois prévu), sans construire les feuilles :

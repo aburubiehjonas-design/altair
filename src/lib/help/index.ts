@@ -462,6 +462,42 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     text: "ALTAIR ne suit pas les clés. Clé perdue ? Prévenez votre responsable, changez la serrure s'il y a un risque, et vérifiez ce que demande votre assurance.",
   },
   {
+    words: [
+      "consigne de bouteille",
+      "consigne au fournisseur",
+      "consignes au fournisseur",
+      "fût consigné",
+      "fûts consignés",
+      "fûts de bière consignés",
+      "bière consignés",
+      "bouteilles consignées",
+      "rendre les fûts",
+      "rendre des consignes",
+    ],
+    text: "ALTAIR ne suit pas les consignes. Notez les fûts et les bouteilles rendus sur le bon de livraison, et vérifiez que le fournisseur les déduit de sa facture.",
+  },
+  {
+    words: [
+      "parti sans payer",
+      "partis sans payer",
+      "partie sans payer",
+      "pas payé son addition",
+      "client qui ne paye pas l'addition",
+    ],
+    text: "Ne le poursuivez pas. Gardez l'addition et ce qui aide à le retrouver, puis portez plainte à la police ou à la gendarmerie. Dans votre caisse, suivez la règle de votre comptable.",
+  },
+  {
+    words: [
+      "tablette s'éteint",
+      "écran s'éteint",
+      "tablette se met en veille",
+      "tablette est lente",
+      "tablette rame",
+      "tablette n'a plus de batterie",
+    ],
+    text: "Cela se règle sur la tablette, pas dans ALTAIR. Elle s'éteint ? Dans ses réglages, partie Écran, allongez la mise en veille et laissez-la branchée. Elle est lente ? Éteignez-la, puis rallumez-la.",
+  },
+  {
     words: ["faux billet", "fausse monnaie"],
     text: "Ne remettez pas un faux billet en caisse : c'est interdit. Notez l'heure, mettez-le dans une enveloppe et remettez-le à la police, à la gendarmerie ou à votre banque. Il n'est pas remboursé.",
   },

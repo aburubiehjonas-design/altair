@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { db, pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
+import { deleteEquipment, listEquipment, saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import {
   addCoolingPoint,
   archiveCoolingMethod,
@@ -17,6 +17,7 @@ import { finishProductTemperature, traceStats } from "@/lib/services/haccp/haccp
 import { haccpHistory } from "@/lib/services/haccp/haccp-history";
 import { haccpPeriodSummary } from "@/lib/services/haccp/haccp-period-summary";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { cellulesAuChoix } from "@/lib/haccp/cooling";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -267,6 +268,24 @@ describe("refroidissement tracé : départ, points, fin", () => {
       nonConform: 1,
     });
     expect(sum.cooling).toEqual({ done: 3, measured: 3, unfinished: 1, maxMinutes: 140, medianMinutes: 75, late: 1 });
+  });
+
+  it("C01-377 et 378 : cellule supprimée, la méthode garde son nom et une modification ne l'efface pas", async () => {
+    const cell = await saveEquipment(A.ctx, null, {
+      establishmentId: est,
+      name: "Cellule sous-sol",
+      kind: "cellule",
+      tempMax: "3",
+    });
+    const base = { establishmentId: est, name: "Cellule du sous-sol", method: "cellule" as const };
+    const m = await saveCoolingMethod(A.ctx, { ...base, equipmentId: cell.id });
+    expect(await deleteEquipment(A.ctx, cell.id)).toBe("archived");
+    const [row] = (await listCoolingMethods(A.ctx, est)).filter((x) => x.method.id === m.id);
+    expect(row).toMatchObject({ equipmentName: "Cellule sous-sol", method: { equipmentId: cell.id } });
+    const tout = await listEquipment(A.ctx, [est], { includeArchived: true });
+    expect(cellulesAuChoix(tout, cell.id)).toContainEqual({ id: cell.id, name: "Cellule sous-sol (retirée)" });
+    // Une nouvelle méthode ne la propose plus.
+    expect(cellulesAuChoix(tout).map((c) => c.id)).not.toContain(cell.id);
   });
 
   it("cloisonnement : une autre organisation ne voit ni n'écrit rien", async () => {

@@ -13,6 +13,7 @@ import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { PurchaseError } from "@/lib/services/purchasing/purchases-commun";
 import { findOrCreateSupplierByName } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { HaccpError } from "@/lib/haccp/errors";
+import { messageHeures } from "@/lib/haccp/now";
 import { cancelReading, recordTemperatures } from "@/lib/services/haccp/haccp-temperatures";
 import {
   cancelReceptionControl,
@@ -21,10 +22,12 @@ import {
 } from "@/lib/services/haccp/haccp-livraisons";
 import {
   addStarterEquipment,
+  equipementHomonyme,
   saveEquipment,
   setEquipmentArchived,
   deleteEquipment,
   type EquipmentInput,
+  listEquipment,
 } from "@/lib/services/haccp/haccp-materiel";
 import {
   archiveChecklistTemplate,
@@ -56,6 +59,7 @@ import {
   startProductTemperature,
 } from "@/lib/services/haccp/haccp-trace";
 import { productTempKindLabel } from "@/lib/haccp/rules";
+import { avisDatePassee } from "@/lib/haccp/date-passee";
 import { STARTER_EQUIPMENT } from "@/lib/haccp/starter";
 import {
   markOpenToday,
@@ -298,6 +302,12 @@ export async function saveEquipmentAction(_p: FormState, f: FormData): Promise<F
       thresholdReason: str(f, "thresholdReason"),
     };
     try {
+      const homonyme = id ? null : await equipementHomonyme(s.ctx, input);
+      if (homonyme)
+        return {
+          status: "error",
+          message: `« ${homonyme} » existe déjà au même endroit : donnez un autre nom, par exemple « ${homonyme} 2 », ou précisez l'emplacement.`,
+        };
       await saveEquipment(s.ctx, id, input);
     } catch (e) {
       return toError(e);
@@ -709,7 +719,8 @@ export async function recordTraceAction(_p: FormState, f: FormData): Promise<For
       photo,
     );
     const rappel = await recalledLotNotice(ctx, str(f, "lotNumber"));
-    if (rappel) return `Étiquette enregistrée. ${rappel}`;
+    const passee = avisDatePassee(str(f, "dlc"), todayParis());
+    if (rappel || passee) return ["Étiquette enregistrée.", rappel, passee].filter(Boolean).join(" ");
     return photo.length > 1
       ? `Étiquette enregistrée avec ${photo.length} photos.`
       : photo.length
@@ -814,7 +825,7 @@ export async function completeTraceAction(_p: FormState, f: FormData): Promise<F
       comment: str(f, "comment"),
     });
     const rappel = await recalledLotNotice(ctx, str(f, "lotNumber"));
-    return rappel ? `Étiquette complétée. ${rappel}` : "Étiquette complétée.";
+    return ["Étiquette complétée.", rappel, avisDatePassee(str(f, "dlc"), todayParis())].filter(Boolean).join(" ");
   });
 }
 export async function cancelTraceAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -884,13 +895,19 @@ export async function saveHaccpDaySettingsAction(_p: FormState, f: FormData): Pr
     );
     if (autre) throw new HaccpError(autre);
     const alert = str(f, "alertAfterMinutes");
+    const establishmentId = str(f, "establishmentId");
+    const readingTimes = f.getAll("readingTime").map(String);
     await saveHaccpDaySettings(ctx, {
-      establishmentId: str(f, "establishmentId"),
-      readingTimes: f.getAll("readingTime").map(String),
+      establishmentId,
+      readingTimes,
       alertAfterMinutes: alert === "off" ? null : Number(alert),
       ...(f.has("defaultDueBy") ? { defaultDueBy: str(f, "defaultDueBy") } : {}),
     });
-    return "Enregistré.";
+    const suivis = (await listEquipment(ctx, [establishmentId])).filter((e) => e.tempTracked && !e.archivedAt);
+    return messageHeures(
+      readingTimes,
+      suivis.map((e) => e.readingsPerDay),
+    );
   });
 }
 

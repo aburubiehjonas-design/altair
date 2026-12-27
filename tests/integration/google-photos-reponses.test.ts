@@ -3,13 +3,15 @@
  * clients, ajouter ou retirer une photo de la fiche. Google n'est JAMAIS appelé : un faux Google (fetcher injecté) répond.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { createCanvas } from "@napi-rs/canvas";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { LISTING_PHOTO_GONE, LISTING_PHOTO_UNSURE } from "@/lib/google/listing-photos";
 import type { GoogleFetcher } from "@/lib/google/business";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createUser } from "@/lib/services/core/auth";
+import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { GOOGLE_ACCOUNT_PROVIDER, sealGoogleTokens } from "@/lib/services/account/google-account";
 import { runGoogleReviews } from "@/lib/services/marketing/google-business";
 import {
@@ -383,5 +385,59 @@ describe("photos de la fiche", () => {
     expect(await recheck("2026-12-28T12:00:00Z")).toEqual({ checked: 1, gone: 1 });
     expect(await told()).toHaveLength(before);
     lecture = 200;
+  });
+
+  it("plusieurs photos refusées le même jour : une seule alerte, à la personne qui les a ajoutées aussi (C16-297)", async () => {
+    await db.delete(L);
+    await db.delete(schema.notifications);
+    const org = A.ctx.organizationId;
+    const adder = await createUser({
+      email: "photos@test.local",
+      displayName: "Marie Fictive",
+      password: "MotDePasseTest-123",
+    });
+    await db.insert(schema.memberships).values({ userId: adder, organizationId: org, role: "manager" });
+    const M = schema.mediaAssets;
+    const [model] = await db.select().from(M).where(eq(M.id, photo));
+    const media = [photo];
+    for (const n of [2, 3, 4, 5]) {
+      const [m] = await db
+        .insert(M)
+        .values({ ...model!, id: undefined, title: `Photo ${n}`, sha256: String(n).repeat(64) })
+        .returning({ id: M.id });
+      media.push(m!.id);
+    }
+    for (const [i, mediaId] of media.entries())
+      await db.insert(L).values({
+        organizationId: org,
+        establishmentId: est,
+        mediaId,
+        locationName: LOC,
+        category: "MENU",
+        status: "envoyee",
+        googleName: `${LOC}/media/refusee${i}`,
+        sentBy: adder,
+        createdAt: at("2026-12-20T12:00:00Z"),
+        updatedAt: at("2026-12-20T12:00:00Z"),
+      });
+    fiche = 200;
+    expect(await recheckListingPhotos(org, at("2026-12-21T12:00:00Z"), db, fake)).toEqual({ checked: 5, gone: 5 });
+    const N = schema.notifications;
+    const all = () => db.select().from(N).where(eq(N.kind, "avis_alerte"));
+    const rows = await all();
+    expect(rows.map((r) => r.userId).sort()).toEqual([A.userId, adder].sort());
+    expect(rows[0]!.title).toContain("5 photos absentes de votre fiche Google");
+    expect(rows[0]!.body).toContain("et 2 autres : retirées ou refusées par Google");
+
+    // Tant qu'une photo manque, l'alerte reste ; toutes renvoyées ou retirées de la photothèque, elle se règle seule.
+    await settleSolvedAlerts();
+    expect((await all()).every((r) => !r.readAt)).toBe(true);
+    await db.update(L).set({ status: "envoyee", lastError: null }).where(ne(L.mediaId, photo));
+    await settleSolvedAlerts();
+    expect((await all()).every((r) => !r.readAt)).toBe(true);
+    await db.update(M).set({ archivedAt: new Date() }).where(eq(M.id, photo));
+    await settleSolvedAlerts();
+    expect((await all()).every((r) => !!r.readAt)).toBe(true);
+    await db.update(M).set({ archivedAt: null }).where(eq(M.id, photo));
   });
 });

@@ -219,7 +219,7 @@ async function lockLiveTrace(tx: Pick<DB, "select">, id: string) {
   const [cur] = await tx.select({ cancelledAt: T.cancelledAt }).from(T).where(eq(T.id, id)).for("update");
   if (!cur || cur.cancelledAt)
     throw new HaccpError(
-      "Un collègue vient de compléter ou d'annuler cette étiquette : rechargez la page pour voir la bonne.",
+      "Un collègue vient de compléter ou d'annuler cette étiquette : rouvrez la page pour voir la bonne.",
     );
 }
 

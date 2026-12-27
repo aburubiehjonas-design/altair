@@ -667,6 +667,16 @@ export function minorRules(birthDate: string | null | undefined, day: string): M
   return age >= 18 ? null : age < 16 ? MINOR_UNDER_16 : MINOR_16_17;
 }
 
+/**
+ * Deux jours de repos de suite d'un mineur (L3164-2), du lundi au dimanche. Un restaurant fermé le dimanche et le lundi donne deux
+ * jours qui se suivent, mais de part et d'autre de la semaine : aucune source officielle trouvée ne tranche (cherché le
+ * 27/12/2026), ce rythme est donc signalé sans être compté comme une faute (CA02-95).
+ */
+export function minorWeekRest(free: readonly boolean[]): "ok" | "dimanche_lundi" | "manque" {
+  if (free.some((f, i) => f && free[i + 1])) return "ok";
+  return free[0] && free[6] ? "dimanche_lundi" : "manque";
+}
+
 /** De la première arrivée au dernier départ : ce que le repos quotidien laisse dans 24 heures (13 h pour un adulte). */
 export const dayAmplitudeMax = (dailyRest: number) => 24 * 60 - dailyRest;
 
@@ -752,8 +762,15 @@ function legalChecks(
       add(null, "danger", `${fmtHours(total)} planifiées : 35 h maximum par semaine pour un mineur (${minor.ref})`);
     if (week.length) {
       const worked = new Set(week.map((s) => s.date));
-      const twoOff = days.some((d, i) => i < 6 && !worked.has(d) && !worked.has(days[i + 1]!));
-      if (!twoOff) add(null, "danger", "Mineur : 2 jours de repos consécutifs par semaine (C. trav. L3164-2)");
+      const rest = minorWeekRest(days.map((d) => !worked.has(d)));
+      if (rest === "manque")
+        add(null, "danger", "Mineur : 2 jours de repos consécutifs par semaine (C. trav. L3164-2)");
+      if (rest === "dimanche_lundi")
+        add(
+          null,
+          "warning",
+          "Mineur : repos le dimanche et le lundi, qui se suivent d'une semaine à l'autre. La loi demande 2 jours consécutifs par semaine sans préciser ce cas (C. trav. L3164-2)",
+        );
     }
   }
   const nightShifts = week.filter((s) => minutesInWindow(s, HCR_NIGHT_START, HCR_NIGHT_END) >= 180).length;

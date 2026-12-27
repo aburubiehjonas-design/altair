@@ -15,6 +15,7 @@ import {
   type ArticleCandidate,
   type CatalogueFile,
   type SupplierCandidate,
+  francoInText,
 } from "@/lib/imports/supplier-file";
 import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases-commun";
 import { createSupplier, orderMailboxes, setSupplierArchived } from "@/lib/services/purchasing/purchases-fournisseurs";
@@ -40,6 +41,7 @@ export interface CataloguePreviewRow {
   archived: boolean;
   orderEmails: string[];
   minOrderHt: string | null;
+  minimumText: string | null;
   deliveryFeeHt: string | null;
   articles: number;
   customerRef: string | null;
@@ -95,6 +97,7 @@ export async function previewCatalogue(
       archived: known.get(key(s.name))?.archived ?? false,
       orderEmails: s.orderEmails,
       minOrderHt: s.minOrderHt,
+      minimumText: s.minimumText ?? null,
       deliveryFeeHt: s.deliveryFeeHt,
       articles: perSupplier.get(s.key) ?? 0,
       customerRef: s.customerRef,
@@ -118,7 +121,14 @@ export function feeRuleOf(s: Pick<SupplierCandidate, "deliveryFeeHt" | "feeWaive
   return { deliveryFeeMode: "fixed" as const, deliveryFeeFixed: s.deliveryFeeHt };
 }
 
+/** Minimum qu'ALTAIR ne sait pas suivre (« 6 cartons ») : noté sur la fiche, au lieu de disparaître (C03-366). */
+const minimumNote = (s: SupplierCandidate) =>
+  s.minimumText && !francoInText(s.minimumText)
+    ? (/^franco/i.test(s.minimumText) ? s.minimumText : `Franco : ${s.minimumText}`).slice(0, 300)
+    : undefined;
+
 function supplierInput(s: SupplierCandidate) {
+  const counted = s.minOrderHt ? null : francoInText(s.minimumText);
   return {
     name: s.name.slice(0, 120),
     defaultCategory: s.defaultCategory,
@@ -131,7 +141,9 @@ function supplierInput(s: SupplierCandidate) {
     addressLine: s.addressLine?.slice(0, 200) ?? undefined,
     postalCode: s.postalCode?.slice(0, 10) ?? undefined,
     city: s.city?.slice(0, 80) ?? undefined,
-    minOrderHt: s.minOrderHt && new D(s.minOrderHt).gt(0) ? s.minOrderHt : null,
+    minOrderHt: counted?.quantity ?? (s.minOrderHt && new D(s.minOrderHt).gt(0) ? s.minOrderHt : null),
+    ...(counted ? { minOrderUnit: counted.unit } : {}),
+    orderNote: minimumNote(s),
     ...feeRuleOf(s),
     family: s.family?.slice(0, 60) ?? undefined,
     ...(s.planning
@@ -301,6 +313,11 @@ async function completeSupplier(ctx: AccessContext, id: string, s: SupplierCandi
   // Franco déjà réglé en bouteilles ou en litres : le minimum en euros du fichier ne s'y ajoute pas.
   if (!cur.minOrderHt && !cur.minOrderQuantity && s.minOrderHt && new D(s.minOrderHt).gt(0))
     patch.minOrderHt = s.minOrderHt;
+  else if (!cur.minOrderHt && !cur.minOrderQuantity && s.minimumText) {
+    const counted = francoInText(s.minimumText);
+    if (counted) Object.assign(patch, { minOrderQuantity: counted.quantity, minOrderUnit: counted.unit });
+  }
+  if (!cur.orderNote && minimumNote(s)) patch.orderNote = minimumNote(s);
   if (!cur.contactName && s.contactName) patch.contactName = s.contactName.slice(0, 120);
   if (!cur.phone && s.phone) patch.phone = s.phone;
   if (!cur.family && s.family) patch.family = s.family.slice(0, 60);

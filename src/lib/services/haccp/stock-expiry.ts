@@ -11,9 +11,11 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D } from "@/lib/finance";
+import { groupBy } from "@/lib/cache/memo";
 import { writeAudit } from "@/lib/services/core/audit";
 import { closeForSettledLotsTx } from "@/lib/services/haccp/haccp-corrective";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { inflowDaysUnchecked } from "@/lib/services/purchasing/stocks-mouvements";
 import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { getRotationSettings } from "@/lib/services/purchasing/theoretical-stock";
 import { allocateFifo, lotsInCurrentUnitUnchecked } from "@/lib/services/haccp/stock-expiry-auto";
@@ -192,7 +194,7 @@ export type ExpiryState = "perime" | "bientot" | "ok" | "ecoule_probable";
 export interface ExpiryRow {
   lot: typeof schema.stockExpiryLots.$inferSelect;
   item: { id: string; name: string; unit: string };
-  /** Reste estimé en stock (premier entré, premier sorti) ; null = stock du produit inconnu (aucun inventaire validé). */
+  /** Reste estimé en stock (premier entré, premier sorti) ; null = inconnu (aucun inventaire validé, ou lot absent du stock). */
   remaining: D | null;
   daysLeft: number;
   state: ExpiryState;
@@ -218,11 +220,33 @@ async function openLotsUnchecked(
   const lots = await lotsInCurrentUnitUnchecked(ctx.organizationId, stored, dbx);
   const levels = await stockLevels(ctx, establishmentId, { asOf, includeArchived: true }, dbx);
   const byItem = new Map(levels.map((r) => [r.item.id, r]));
-  const groups = new Map<string, typeof lots>();
-  for (const l of lots) groups.set(l.itemId, [...(groups.get(l.itemId) ?? []), l]);
+  // Lot noté à la main ou au contrôle HACCP depuis le dernier inventaire, sans entrée de stock ce jour-là : le stock ne le
+  // compte pas. Réparti dessus, il passait « probablement écoulé » et sa DLC ne prévenait plus personne (CMD-350).
+  const countedOn = (l: (typeof lots)[number]) => byItem.get(l.itemId)?.baseline?.date;
+  const byHand = lots.filter((l) => !l.orderLineId && countedOn(l) && l.receivedOn > countedOn(l)!);
+  const entered = byHand.length
+    ? await inflowDaysUnchecked(
+        ctx,
+        establishmentId,
+        byHand.map((l) => countedOn(l)!).sort()[0]!,
+        [...new Set(byHand.map((l) => l.itemId))],
+        dbx,
+      )
+    : new Set<string>();
+  const outOfStock = new Set(byHand.filter((l) => !entered.has(`${l.itemId}|${l.receivedOn}`)).map((l) => l.id));
   const remaining = new Map<string, D | null>();
-  for (const [itemId, xs] of groups)
-    for (const [l, r] of allocateFifo(xs, byItem.get(itemId)?.levelQuantity ?? null)) remaining.set(l.id, r);
+  for (const [itemId, xs] of groupBy(lots, (l) => l.itemId)) {
+    const stock = byItem.get(itemId)?.levelQuantity ?? null;
+    const inside = xs.filter((l) => !outOfStock.has(l.id));
+    for (const [l, r] of allocateFifo(inside, stock)) remaining.set(l.id, r);
+    // Ce que les lots comptés laissent couvre-t-il ceux-ci en entier ? Sinon, leur reste est inconnu, jamais zéro.
+    const free = stock?.minus(D.sum(0, ...inside.map((l) => l.quantity))) ?? null;
+    for (const [l, r] of allocateFifo(
+      xs.filter((x) => outOfStock.has(x.id)),
+      free,
+    ))
+      remaining.set(l.id, r?.eq(l.quantity) ? r : null);
+  }
   const missingItems = lots.filter((l) => !byItem.has(l.itemId)).map((l) => l.itemId);
   const extra = missingItems.length
     ? await dbx

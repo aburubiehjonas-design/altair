@@ -52,7 +52,7 @@ export function rechercheUtile(path: string, search: string): string {
   if (!suitLeRestaurant(path)) return "";
   const lu = new URLSearchParams(search);
   const garde = new URLSearchParams();
-  for (const k of ["type", "e"]) {
+  for (const k of ["type", "e", "photo"]) {
     const v = lu.get(k);
     if (v && /^[\w-]{1,40}$/.test(v)) garde.set(k, v);
   }

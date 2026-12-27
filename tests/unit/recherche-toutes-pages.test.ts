@@ -366,6 +366,27 @@ describe("une lettre fausse dans un titre de plusieurs mots (C08-180)", () => {
   });
 
   it("un mot juste garde sa place : « facture altair » reste devant", () => {
+    // C08-277 : mots de stage, d'impôts locaux et de groupes qui ne menaient à aucune page.
+    for (const [q, href] of [
+      ["convention de stage", "/equipe"],
+      ["quelqu'un démissionne", "/equipe"],
+      ["congé sans solde", "/rh/absences"],
+      ["congé maternité", "/rh/absences"],
+      ["taxe foncière", "/finance/charges-fixes"],
+      ["leasing", "/finance/charges-fixes"],
+      ["avoir reçu", "/achats/avoirs"],
+      ["permis d'exploitation", "/administratif/documents"],
+      ["privatisation", "/groupes"],
+      ["sonde muette", "/haccp/sondes"],
+      ["combien je gagne", "/finance/mon-argent"],
+    ] as const)
+      expect(searchPages(fullMenu, q, () => true)?.items[0]?.href, q).toBe(href);
+    expect(
+      searchPages(fullMenu, "inspecteur du travail", () => true)
+        ?.items.slice(0, 2)
+        .map((i) => i.href)
+        .sort(),
+    ).toEqual(["/administratif/controles", "/rh/controle"]);
     expect(searchPages(fullMenu, "facture altair", () => true)?.items[0]?.href).toBe("/administration/abonnement");
     expect(searchPages(fullMenu, "mon abonnement", () => true)?.items[0]?.href).toBe("/administration/abonnement");
     expect(searchPages(fullMenu, "ma facture altair", () => true)?.items[0]?.href).toBe("/administration/abonnement");
