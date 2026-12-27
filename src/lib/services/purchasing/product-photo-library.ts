@@ -30,6 +30,10 @@ const F = schema.productPhotoFolders;
 const M = schema.mediaAssets;
 const I = schema.purchaseItems;
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+/** Bibliothèque commune à tous les restaurants : écrite par l'administration ALTAIR seule, hors isolation (scripts/db-roles.ts). */
+const ecrire = <T>(dbx: DB, geste: (tx: Tx) => Promise<T>) => withoutTenant(() => dbx.transaction(geste));
+
 /** Préfixe des photos de la photothèque dans les cartes « produit → photo » (voir `productImage`). */
 export const LIBRARY_PREFIX = "lib:";
 
@@ -230,7 +234,7 @@ export async function addLibraryPhotos(
       continue;
     }
     const dossier = rangement(libraryFolder(file));
-    await dbx.transaction(async (tx) => {
+    await ecrire(dbx, async (tx) => {
       const [r] = await tx
         .insert(L)
         .values({
@@ -283,7 +287,7 @@ export async function listLibrary(adminUserId: string, dbx: DB = defaultDb) {
 export async function deleteLibraryPhoto(adminUserId: string, id: string, dbx: DB = defaultDb) {
   await assertPlatformAdmin(adminUserId, dbx);
   if (!isUuid(id)) return false;
-  const done = await dbx.transaction(async (tx) => {
+  const done = await ecrire(dbx, async (tx) => {
     const [r] = await tx.delete(L).where(eq(L.id, id)).returning({ name: L.name });
     if (r)
       await writeAudit(tx, {
@@ -393,7 +397,7 @@ export async function createLibraryFolder(adminUserId: string, rawLabel: string,
   const folder = folderKey(label);
   if (!folder) throw new LibraryError("Donnez un nom à la catégorie.");
   const [inUse] = await dbx.select({ id: L.id }).from(L).where(eq(L.folder, folder)).limit(1);
-  return dbx.transaction(async (tx) => {
+  return ecrire(dbx, async (tx) => {
     const [r] = await tx.insert(F).values({ folder, label }).onConflictDoNothing().returning({ folder: F.folder });
     if (!r || inUse) throw new LibraryError(`La catégorie « ${label} » existe déjà.`);
     await writeAudit(tx, {
@@ -419,7 +423,7 @@ export async function renameLibraryFolder(adminUserId: string, folder: string, r
     throw new LibraryError("Catégorie introuvable.", { code: "introuvable" });
   if (others.some((o) => o.folder !== folder && folderKey(o.label) === folderKey(label)))
     throw new LibraryError(`La catégorie « ${label} » existe déjà.`);
-  await dbx.transaction(async (tx) => {
+  await ecrire(dbx, async (tx) => {
     const [before] = await tx.select({ label: F.label }).from(F).where(eq(F.folder, folder));
     await tx.insert(F).values({ folder, label }).onConflictDoUpdate({ target: F.folder, set: { label } });
     await writeAudit(tx, {
@@ -439,7 +443,7 @@ export async function deleteLibraryFolder(adminUserId: string, folder: string, m
   await assertPlatformAdmin(adminUserId, dbx);
   if (!folder) throw new LibraryError("« Sans catégorie » ne se supprime pas.");
   if (moveTo === folder) throw new LibraryError("Choisissez une autre catégorie pour ses photos.");
-  return dbx.transaction(async (tx) => {
+  return ecrire(dbx, async (tx) => {
     await requireFolder(tx, moveTo);
     const [old] = await tx.select({ label: F.label }).from(F).where(eq(F.folder, folder));
     const moved = await tx.update(L).set({ folder: moveTo }).where(eq(L.folder, folder)).returning({ id: L.id });
@@ -468,7 +472,7 @@ export async function moveLibraryPhotos(
   const list = [...new Set(ids.filter(isUuid))];
   if (!list.length) throw new LibraryError("Cochez au moins une photo.");
   const target = folder.slice(0, 60);
-  return dbx.transaction(async (tx) => {
+  return ecrire(dbx, async (tx) => {
     await requireFolder(tx, target);
     await keepFolders(tx, list);
     const moved = await tx.update(L).set({ folder: target }).where(inArray(L.id, list)).returning({ id: L.id });
@@ -489,7 +493,7 @@ export async function deleteLibraryPhotos(adminUserId: string, ids: readonly str
   await assertPlatformAdmin(adminUserId, dbx);
   const list = [...new Set(ids.filter(isUuid))];
   if (!list.length) throw new LibraryError("Cochez au moins une photo.");
-  const n = await dbx.transaction(async (tx) => {
+  const n = await ecrire(dbx, async (tx) => {
     const gone = await tx.delete(L).where(inArray(L.id, list)).returning({ id: L.id, name: L.name });
     for (const r of gone)
       await writeAudit(tx, {
@@ -538,7 +542,7 @@ export async function updateLibraryPhoto(
     const owner = taken.get(libraryKey(n));
     if (owner) throw new LibraryError(`« ${n} » est déjà le nom de la photo « ${owner} ».`);
   }
-  await dbx.transaction(async (tx) => {
+  await ecrire(dbx, async (tx) => {
     await keepFolders(tx, [id]);
     await tx
       .update(L)

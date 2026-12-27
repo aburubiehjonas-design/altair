@@ -223,7 +223,9 @@ export async function setPublicPage(
   assertPermission(ctx, "marketing.manage");
   const v = z.object({ establishmentId: z.string().uuid(), enabled: z.boolean() }).parse(input);
   const est = await requireEstablishment(ctx, v.establishmentId, dbx);
-  return dbx.transaction((tx) => writePublicPage(ctx, est, v.enabled, tx));
+  // Sans isolation dès l'ouverture : l'adresse publique doit être libre dans TOUT ALTAIR, et une transaction garde
+  // l'isolation avec laquelle elle s'ouvre (C13-219). Seule la fiche de ce restaurant est écrite.
+  return withoutTenant(() => dbx.transaction((tx) => writePublicPage(ctx, est, v.enabled, tx)));
 }
 
 async function writePublicPage(
@@ -243,12 +245,10 @@ async function writePublicPage(
     // Adresse publique unique entre tous les restaurants : lecture hors organisation limitée à la colonne d'adresse.
     const taken = new Set(
       (
-        await withoutTenant(() =>
-          tx
-            .select({ s: sp.publicSlug })
-            .from(sp)
-            .where(sql`${sp.publicSlug} LIKE ${`${base}%`}`),
-        )
+        await tx
+          .select({ s: sp.publicSlug })
+          .from(sp)
+          .where(sql`${sp.publicSlug} LIKE ${`${base}%`}`)
       ).map((r) => r.s),
     );
     slug = base;
