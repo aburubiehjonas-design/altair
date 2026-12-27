@@ -69,12 +69,19 @@ function screen(href: string): string {
 }
 /** Gestes qui se finissent sur une autre page, ouverte depuis celle du guide. */
 const NEXT_PAGE: Record<string, string> = {
+  "ranger-une-operation-et-les-suivantes": "/banque/operations/[id]",
+  "annuler-une-liste-de-controle-remplie": "/haccp/checklists/resultats/[id]",
+  "corriger-une-actualite-avant-envoi": "/reputation/actualites/[id]",
+  "donner-une-carte-de-fidelite-a-un-client": "/carte/[code]",
+  "retirer-une-fiche-de-poste": "/administratif/postes/[id]",
+  "annuler-une-commande-groupee": "/achats/commandes-groupees/[id]",
   "envoyer-sa-publication-xiaohongshu": "/xiaohongshu/publier/[id]",
   "preparer-xiaohongshu": "/xiaohongshu/preparer",
   "voir-ce-que-rapporte-un-plat": "/menus/[id]",
   "retrouver-un-document-dun-salarie": "/equipe/[id]",
   "ecrire-son-numero-client": "/fournisseurs/[id]",
   "noter-un-rendez-vous-dentretien": "/administratif/pannes/[id]",
+  "ajouter-une-facture-dentretien": "/administratif/pannes/[id]",
   "suivre-la-bande-dheures": "/planning/bande-heures",
   "comprendre-un-ecart-avec-la-caisse": "/ventes/caisse",
   "rendre-les-jours-feries-travailles": "/equipe/conges/[id]",
@@ -160,7 +167,7 @@ describe("aide : contenu exact", () => {
         .filter(
           (s) =>
             (/\b(enregistrez|validez)\b/i.test(s) && !quotedLabels(s).length) ||
-            /\b(enregistrez|validez|appliquez|lancez l'import)\.$/i.test(s),
+            /(?<!')\b(enregistrez?|validez?|appliquez?|lancez l'import)\.$/i.test(s),
         )
         .map((s) => `${g.slug} : ${s}`),
     );
@@ -344,7 +351,9 @@ describe("aide : sur la page ouverte", () => {
   });
   it("une fiche ouverte propose les gestes de cette fiche", () => {
     const id = "0b6e1c2a-1111-4222-8333-444455556666";
-    expect(slugs(`/administratif/pannes/${id}`)[0]).toBe("suivre-une-panne");
+    // « administratif/pannes/… » est la fiche d'un équipement ; la panne s'ouvre sous « maintenance/pannes/… » (tour 114).
+    expect(slugs(`/administratif/pannes/${id}`)[0]).toBe("prevoir-lentretien-dun-equipement");
+    expect(slugs(`/maintenance/pannes/${id}`)[0]).toBe("suivre-une-panne");
     expect(slugs(`/achats/commandes/${id}`)).toContain("annuler-une-commande");
     expect(slugs(`/achats/commandes/recurrentes/${id}`)[0]).toBe("programmer-une-commande-habituelle");
     expect(slugs(`/administration/societes/${id}/supprimer`)[0]).toBe("supprimer-une-societe");
