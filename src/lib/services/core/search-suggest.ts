@@ -6,7 +6,7 @@
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { closestWord } from "@/lib/search/suggest";
+import { closestWord, gluedName } from "@/lib/search/suggest";
 import { globalSearch, type SearchGroup } from "@/lib/services/core/search";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { resolveEstablishmentScope } from "@/lib/services/core/scope";
@@ -14,6 +14,9 @@ import { listEmployees } from "@/lib/services/team/team-lecture";
 
 /** Noms lus par famille : au-delà, la proposition reste possible mais sur une partie des noms. */
 const NAMES_MAX = 3000;
+
+/** « Chercher le lot « 7up » » est un raccourci offert pour tout numéro, pas une réponse (C08-244). */
+const answers = (g: SearchGroup) => g.key !== "lots";
 
 /**
  * Proposition à montrer pour ces résultats : quand rien n'est trouvé, ou quand il n'y a que des pages qui ressemblent au mot.
@@ -28,8 +31,9 @@ export async function suggestionFor(
   groups: readonly SearchGroup[],
   dbx: DB = defaultDb,
 ): Promise<string | null> {
-  if (q.length < 2 || groups.some((g) => !g.weak)) return null;
-  return searchSuggestion(ctx, q, today, dbx, groups.length > 0);
+  const real = groups.filter(answers);
+  if (q.length < 2 || real.some((g) => !g.weak)) return null;
+  return searchSuggestion(ctx, q, today, dbx, real.length > 0);
 }
 
 export async function searchSuggestion(
@@ -39,8 +43,8 @@ export async function searchSuggestion(
   dbx: DB = defaultDb,
   strict = false,
 ): Promise<string | null> {
-  // Un numéro ou une adresse e-mail ne se devine pas.
-  if (!/\p{L}{4}/u.test(q) || /[\d@]/.test(q)) return null;
+  // Une adresse e-mail ou un numéro sans lettre ne se devine pas.
+  if (q.includes("@") || !/\p{L}/u.test(q)) return null;
   const { purchaseItems: P, suppliers: S, recipes: R, customers: C, equipment: E, directoryContacts: D } = schema;
   const org = ctx.organizationId;
   const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(ctx, p);
@@ -92,10 +96,18 @@ export async function searchSuggestion(
       : [],
     listEstablishments(ctx, dbx).then((r) => r.map((x) => ({ name: x.e.name }))),
   ]);
+  /** La proposition n'est faite que si elle trouve vraiment quelque chose. */
+  const useful = async (text: string | null) =>
+    text && text !== q && (await globalSearch(ctx, text, today, dbx)).groups.some(answers) ? text : null;
+  const glued = await useful(
+    gluedName(
+      q,
+      names.flat().map((n) => n.name),
+    ),
+  );
+  // Un mot avec des chiffres ne se corrige pas lettre par lettre : ce serait un autre numéro.
+  if (glued || !/\p{L}{4}/u.test(q) || /\d/.test(q)) return glued;
   const words = [...new Set(names.flat().flatMap((n) => n.name.toLocaleLowerCase("fr-FR").match(/\p{L}{3,}/gu) ?? []))];
   const typed = q.split(/\s+/);
-  const fixed = typed.map((w) => closestWord(w, words, strict) ?? w).join(" ");
-  if (fixed === q) return null;
-  const { groups } = await globalSearch(ctx, fixed, today, dbx);
-  return groups.length ? fixed : null;
+  return useful(typed.map((w) => closestWord(w, words, strict) ?? w).join(" "));
 }
