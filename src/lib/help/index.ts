@@ -402,6 +402,11 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     guide: "creer-une-fiche-technique",
   },
   {
+    words: ["cfe", "cotisation foncière", "taxe foncière", "taxe d'apprentissage", "taxe sur les salaires"],
+    text: "ALTAIR ne calcule pas cet impôt : votre comptable ou impots.gouv.fr donne le montant. Demandez à IA.LTAIR qui le paie et quand. Une fois la date connue, notez la dépense dans votre trésorerie.",
+    guide: "noter-une-depense-a-venir",
+  },
+  {
     words: ["pourboire"],
     unless: ["prime"],
     text: "ALTAIR ne suit pas les pourboires. Pour les partager, demandez à IA.LTAIR : « partager 450 € de pourboires entre 6 ». Voyez avec votre comptable comment les déclarer.",

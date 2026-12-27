@@ -1,5 +1,7 @@
 # Feuille de route
 
+**28/12/2026 (v0.15300.0)** : aide, tours 132 à 134 : une urgence montre la consigne et le numéro à appeler, coût d'un plat qui manque expliqué.
+
 **28/12/2026 (v0.15260.0)** : aide, tours 129 à 131 : le 15 d'abord pour un malaise, six guides dont quatre pour les salariés.
 
 **27/12/2026 (v0.3011.0)** : Sécurité, tours 114 à 116 : une panne mal placée passe sur les locaux, registre « Prêt » seulement avec un contrôle noté.
