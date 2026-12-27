@@ -1,6 +1,6 @@
 # Feuille de route
 
-**27/12/2026 (v0.12010.0)** : Aide, audit 360°, tours 93 à 95 : guides rangés par thème, étapes lues à voix haute, signature et pointage du salarié corrigés après essai.
+**27/12/2026 (v0.2797.0)** : Aide, audit 360°, tours 93 à 95 : guides rangés par thème, étapes lues à voix haute, signature et pointage du salarié corrigés après essai.
 
 **27/12/2026 (v0.11810.0)** : Aide, audit 360°, tours 90 à 92 : confier un avis à un collègue, 85 questions nouvelles, guides du salarié rejoués.
 
