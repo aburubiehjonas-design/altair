@@ -1,4 +1,5 @@
 "use client";
+import { isUnpriced } from "@/lib/purchasing/unpriced-note";
 import { unitCount } from "@/lib/format/quantite";
 import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
 import { AlertTriangle } from "lucide-react";
@@ -19,7 +20,7 @@ function champs({ vals, extra, setVals, setExtra }: Reception, l: ReceptionLine)
   const q = okNum(v.q) ? new D(norm(v.q)) : null,
     pr = okNum(v.p) ? new D(norm(v.p)) : null;
   const diffQ = q ? q.minus(l.quantity) : null,
-    diffP = pr ? pr.minus(l.unitPriceHt) : null;
+    diffP = pr && !isUnpriced(l.unitPriceHt) ? pr.minus(l.unitPriceHt) : null;
   const step = (dir: 1 | -1) => setV({ q: fmtQ(D.max(0, (q ?? new D(0)).plus(dir)).toString()) });
   return { v, x, setV, setX, q, diffQ, diffP, step };
 }
@@ -108,7 +109,9 @@ function ReceptionPrice({ r, l }: LigneProps) {
       <div className="mt-3 grid grid-cols-2 gap-2.5">
         <div className="rounded-2xl border border-border p-3">
           <p className="text-xs font-bold uppercase tracking-wider text-muted">Prix commandé HT</p>
-          <p className="num mt-1.5 text-xl font-extrabold">{formatUnitPrice(l.unitPriceHt)}</p>
+          <p className="num mt-1.5 text-xl font-extrabold">
+            {isUnpriced(l.unitPriceHt) ? "À confirmer" : formatUnitPrice(l.unitPriceHt)}
+          </p>
         </div>
         <label className={`rounded-2xl border p-3 ${diffP?.gt(0) ? "border-danger bg-danger/8" : "border-border"}`}>
           <span

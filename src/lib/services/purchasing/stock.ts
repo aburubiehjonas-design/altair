@@ -292,7 +292,8 @@ export async function lastPricesUnchecked(
     .where(
       and(
         eq(schema.purchaseItems.organizationId, ctx.organizationId),
-        sql`${schema.purchaseItems.catalogPriceHt} IS NOT NULL`,
+        // 0 € sur une fiche = pas de prix : ni recette, ni stock, ni commande à 0 € (C03-288).
+        gt(schema.purchaseItems.catalogPriceHt, "0"),
         itemIds ? anyUuid(schema.purchaseItems.id, itemIds) : undefined,
       ),
     );
@@ -388,6 +389,7 @@ async function catalogPricesAsOf(ctx: AccessContext, asOf: string, itemIds: stri
       and(
         eq(schema.catalogPriceChanges.organizationId, ctx.organizationId),
         anyUuid(schema.catalogPriceChanges.itemId, itemIds),
+        gt(schema.catalogPriceChanges.newPriceHt, "0"),
       ),
     )
     .orderBy(asc(schema.catalogPriceChanges.effectiveDate), asc(schema.catalogPriceChanges.createdAt));

@@ -9,6 +9,7 @@ import { Money, formatEUR, formatUnitPrice } from "@/lib/finance";
 import { PrintButton } from "@/components/ui/print-button";
 import { orderPdfFileName } from "@/lib/purchasing/order-pdf-link";
 import { OrderPdfButton } from "../pdf-button";
+import { PRICE_TO_CONFIRM, isUnpriced, unpricedInTotal } from "@/lib/purchasing/unpriced-note";
 import { formatPhone } from "@/lib/contact";
 import { todayParis } from "@/lib/web/scope";
 
@@ -24,6 +25,7 @@ export default async function PrintOrderPage({ params }: { params: Promise<{ id:
   if (!data || !data.order.number) notFound();
   const { order: o, supplier, lines } = data;
   const comment = supplierComment(o.comment);
+  const without = unpricedInTotal(lines.map((l) => l.line.unitPriceHt));
   const file = orderPdfFileName({
     number: o.number!,
     supplier: supplier.name,
@@ -81,13 +83,17 @@ export default async function PrintOrderPage({ params }: { params: Promise<{ id:
           <tbody>
             {lines.map((l) => (
               <tr key={l.line.id} className="border-b border-gray-200">
-                <td className="py-1.5 text-gray-600">{l.supplierRef ?? ""}</td>
+                <td className="py-1.5 pr-2 text-gray-600">{l.supplierRef ?? ""}</td>
                 <td>{l.name}</td>
                 <td className="text-right">{lineQuantityText(l.line, l.unit)}</td>
                 <td className="text-right">
-                  {formatUnitPrice(l.line.unitPriceHt)} / {l.unit}
+                  {isUnpriced(l.line.unitPriceHt)
+                    ? PRICE_TO_CONFIRM
+                    : `${formatUnitPrice(l.line.unitPriceHt)} / ${l.unit}`}
                 </td>
-                <td className="text-right">{formatEUR(Money.of(l.line.lineHt))}</td>
+                <td className="text-right">
+                  {isUnpriced(l.line.unitPriceHt) ? "—" : formatEUR(Money.of(l.line.lineHt))}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -100,6 +106,7 @@ export default async function PrintOrderPage({ params }: { params: Promise<{ id:
         <dd className="text-right">{formatEUR(Money.of(o.deliveryFeeHt))}</dd>
         <dt className="font-semibold">Total HT estimé</dt>
         <dd className="text-right font-semibold">{formatEUR(Money.of(o.totalHt))}</dd>
+        {without && <dd className="col-span-2 text-right text-xs text-gray-600">{without}</dd>}
       </dl>
       {comment && (
         <p className="mt-6">

@@ -71,7 +71,11 @@ export function scoreSupplier(input: {
   const counted = input.lines.filter((l) => l.receivedQuantity !== null);
   const conform = counted.filter((l) => {
     const okQty = new D(l.receivedQuantity!).gte(new D(l.quantity).times(tol));
-    const okPrice = l.receivedUnitPriceHt === null || new D(l.receivedUnitPriceHt).lte(l.unitPriceHt);
+    // Commandé à 0 € = commandé sans prix : le prix livré ne s'écarte de rien (C03-290).
+    const okPrice =
+      l.receivedUnitPriceHt === null ||
+      new D(l.unitPriceHt).isZero() ||
+      new D(l.receivedUnitPriceHt).lte(l.unitPriceHt);
     return okQty && okPrice;
   }).length;
 
