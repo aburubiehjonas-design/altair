@@ -32,6 +32,8 @@ import { renewalText } from "@/lib/social/renouvellement";
 import { googlePostQueue, isStoppedGooglePost } from "@/lib/services/marketing/google-posts";
 import { needsPerson } from "@/lib/services/marketing/reputation";
 import { listGroupBookings } from "@/lib/services/marketing/group-bookings";
+import { dateFr } from "@/lib/format/premier-du-mois";
+import { closedElsewhere } from "@/lib/services/reservations/reservations-fermetures";
 import { groupShortfalls } from "@/lib/services/reservations/reservations-groupes";
 import { getMetaStatus } from "@/lib/services/marketing/social-connexion";
 import { unsentCampaigns } from "@/lib/services/marketing/newsletter-renvoi";
@@ -158,6 +160,9 @@ async function xhsWaiting(ctx: AccessContext, establishmentId: string, now: Date
     });
   return out;
 }
+
+const DAY_MONTH = dateFr({ timeZone: "UTC", day: "numeric", month: "long" });
+const frDay = (iso: string) => DAY_MONTH.format(new Date(`${iso}T12:00:00Z`));
 
 export async function marketingToday(
   ctx: AccessContext,
@@ -299,6 +304,14 @@ export async function marketingToday(
     alerts.push({
       tone: "warning",
       text: `Des places retenues par un groupe sont encore proposées en ligne (${pluriel(taken.length, "service")}).`,
+      href: `/reservations-google?e=${est.id}`,
+    });
+  // Congés notés dans HACCP ou jour fermé sur Google, mais page de réservation ouverte (C04-291).
+  const shut = g ? (await closedElsewhere(ctx, est.id, today, dbx))[0] : null;
+  if (shut)
+    alerts.push({
+      tone: "warning",
+      text: `Restaurant fermé ${shut.from === shut.to ? `le ${frDay(shut.from)}` : `du ${frDay(shut.from)} au ${frDay(shut.to)}`}, mais encore réservable en ligne.`,
       href: `/reservations-google?e=${est.id}`,
     });
   // Avis et vues de la fiche : seulement pour qui a accès aux avis (tour 70).
