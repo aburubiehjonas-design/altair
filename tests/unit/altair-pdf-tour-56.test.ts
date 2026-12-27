@@ -88,6 +88,27 @@ describe("« Modifier » : lettres dessinées", () => {
       ["net", "Maigre"],
     ]);
   });
+
+  it("une page très chargée est lue vite, chaque ligne gardant ses mots", () => {
+    const words = Array.from({ length: 20_000 }, (_, i) => {
+      const [x, y] = [0.05 + (i % 10) * 0.09, Math.floor(i / 10) / 2100];
+      return { x0: x, x1: x + 0.08, y0: y, y1: y + 0.0004, t: `m${i}`, f: "Modele" };
+    });
+    const lines = Array.from({ length: 2000 }, (_, r) =>
+      line(
+        words
+          .slice(r * 10, r * 10 + 10)
+          .map((w) => w.t)
+          .join(" "),
+        { x: 0.05, y: r / 2100, w: 0.9, h: 0.0004 },
+      ),
+    );
+    const start = performance.now();
+    const read = refineLines(lines, words, 600, 800);
+    expect(performance.now() - start).toBeLessThan(1500);
+    const texts = read.map((l) => l.text).join(" ");
+    expect(texts).toBe(words.map((w) => w.t).join(" "));
+  });
 });
 
 describe("« PDF en Word », présentation", () => {

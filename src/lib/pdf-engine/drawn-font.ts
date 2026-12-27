@@ -3,6 +3,7 @@
  * sa police : une ligne puise dans plusieurs, et aucune ne sait l'écrire seule. Leurs dessins sont réunis ici dans une seule.
  */
 import { PDFArray, PDFDict, PDFName, PDFNumber, PDFRef, type PDFContext } from "pdf-lib";
+import { groupBy } from "@/lib/cache/memo";
 import type { DocFont } from "./text-edit";
 
 const N = PDFName.of;
@@ -113,8 +114,10 @@ function joined(context: PDFContext, parts: DocFont[]): DocFont | null {
 
 /** Polices dessinées réunies, une par nom rangé en plusieurs paquets. */
 export function joinedDrawnFonts(context: PDFContext, fonts: DocFont[]): DocFont[] {
-  const byName = new Map<string, DocFont[]>();
-  for (const f of fonts) if (f.drawn) byName.set(f.name, [...(byName.get(f.name) ?? []), f]);
+  const byName = groupBy(
+    fonts.filter((f) => f.drawn),
+    (f) => f.name,
+  );
   return [...byName.values()].flatMap((parts) => {
     const one = parts.length > 1 && parts.length <= 64 ? joined(context, parts) : null;
     return one ? [one] : [];

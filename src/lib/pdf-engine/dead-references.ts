@@ -8,7 +8,11 @@ import { compteur, parMorceaux, remplacerMotif, zipParMorceaux, type Morceaux } 
 import { openZip } from "@/lib/files/unzip";
 
 const PART = /^word\/(document|footnotes|endnotes|header\d*|footer\d*)\.xml$/;
-const MAX_TEXT = 200 * 1024 * 1024;
+const MAX_SIZE = 200 * 1024 * 1024;
+/** Texte et mise en page, ensemble : un Word de mille pages en fait moins de la moitié. */
+const MAX_TEXT = 50 * 1024 * 1024;
+/** Champs ouverts l'un dans l'autre : au-delà, le fichier n'a pas été écrit par un traitement de texte. */
+const MAX_DEPTH = 200;
 
 /** Cible d'un renvoi ; null pour tout autre champ. Règle pure. */
 export function referenceTarget(order: string): string | null {
@@ -28,15 +32,18 @@ function* deadOrders(xml: string, targets: Set<string>): Morceaux<Set<number>> {
     if (m[1] !== undefined) {
       const field = open.at(-1);
       if (field && !field.result) {
-        field.order += m[1];
+        if (field.order.length < 1000) field.order += m[1];
         field.places.push(rank);
       }
       rank++;
       continue;
     }
     const kind = /\bw:fldCharType="(\w+)"/.exec(m[0])?.[1];
-    if (kind === "begin") open.push({ order: "", places: [], result: false });
-    else if (kind === "separate" && open.length) open.at(-1)!.result = true;
+    if (kind === "begin") {
+      if (open.length >= MAX_DEPTH) return new Set();
+      open.push({ order: "", places: [], result: false });
+    }
+    if (kind === "separate" && open.length) open.at(-1)!.result = true;
     else if (kind === "end") {
       const field = open.pop();
       const target = field?.result ? referenceTarget(field.order) : null;
@@ -67,9 +74,14 @@ export const withoutDeadReferences = (bytes: Uint8Array) => parMorceaux(everyPar
 
 function* everyPart(bytes: Uint8Array): Morceaux<Uint8Array | null> {
   try {
-    let size = 0;
-    const files = openZip(bytes, { filter: (f) => (size += f.originalSize) <= MAX_TEXT });
-    if (size > MAX_TEXT) return null;
+    let [size, text] = [0, 0];
+    const files = openZip(bytes, {
+      filter: (f) => {
+        if (PART.test(f.name)) text += f.originalSize;
+        return (size += f.originalSize) <= MAX_SIZE && text <= MAX_TEXT;
+      },
+    });
+    if (size > MAX_SIZE || text > MAX_TEXT) return null;
     const names = Object.keys(files).filter((f) => PART.test(f));
     const parts = new Map<string, string>();
     const targets = new Set<string>();

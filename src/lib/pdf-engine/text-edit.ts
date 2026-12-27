@@ -163,6 +163,25 @@ export function parseBboxWords(html: string, landscape: boolean): Word[] {
 /** Ligne de base d'un mot : Poppler place le haut du cadre à 0,95 fois la taille au-dessus, le bas à 0,35 en dessous. */
 export const baseOf = (w: { y0: number; y1: number }) => w.y0 + ((w.y1 - w.y0) * 0.95) / 1.3;
 
+/** Mots rangés par hauteur, rendus dans leur ordre de lecture : chaque ligne ne regarde que ses voisins, pas toute la page. */
+function heightIndex(words: readonly Word[], at: (w: Word) => number) {
+  const list = words.map((w, i) => ({ w, i, y: at(w) })).sort((a, b) => a.y - b.y);
+  const first = (y: number) => {
+    let [low, high] = [0, list.length];
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if (list[mid]!.y < y) low = mid + 1;
+      else high = mid;
+    }
+    return low;
+  };
+  return (from: number, to: number): Word[] => {
+    const out: typeof list = [];
+    for (let k = first(from); k < list.length && list[k]!.y <= to; k++) out.push(list[k]!);
+    return out.sort((a, b) => a.i - b.i).map((x) => x.w);
+  };
+}
+
 /**
  * Affine le cadre de chaque ligne avec les mots qu'il contient (même ligne de base, même étendue), et la coupe là où
  * les mots sont très espacés (un prix, puis une icône, puis un autre prix) : chaque morceau se corrige à sa place.
@@ -171,6 +190,11 @@ export const baseOf = (w: { y0: number; y1: number }) => w.y0 + ((w.y1 - w.y0) *
 export function refineLines(lines: TextLine[], words: Word[], pageW: number, pageH: number): TextLine[] {
   // Un même morceau lu deux fois (texte doublé par le logiciel d'origine) n'est proposé qu'une fois.
   const seen = new Set<string>();
+  const byTop = heightIndex(words, (w) => w.y0);
+  const byBase = heightIndex(
+    words.filter((w) => w.f),
+    baseOf,
+  );
   return lines.flatMap(split).filter((l) => {
     const k = `${l.x.toFixed(4)}:${l.y.toFixed(4)}`;
     if (seen.has(k)) return false;
@@ -179,10 +203,10 @@ export function refineLines(lines: TextLine[], words: Word[], pageW: number, pag
   });
   /** Mots d'une ligne dont les deux lectures n'ont pas la même hauteur (lettres dessinées) : la rangée qui dit le même texte. */
   function rowOf(l: Omit<TextLine, "wordFonts">): Word[] {
-    const near = words
+    const near = byBase(l.y, l.y + l.h)
       .filter((w) => {
         const x = (w.x0 + w.x1) / 2;
-        return w.f && x > l.x && x < l.x + l.w && baseOf(w) > l.y && baseOf(w) < l.y + l.h;
+        return x > l.x && x < l.x + l.w && baseOf(w) > l.y && baseOf(w) < l.y + l.h;
       })
       .sort((a, b) => a.x0 - b.x0);
     const letters = (t: string) => t.normalize("NFKC").replace(/\s/g, "");
@@ -197,15 +221,16 @@ export function refineLines(lines: TextLine[], words: Word[], pageW: number, pag
     // Un mot à cheval sur deux styles (« **Modèle**, ») est lu d'un bloc : chaque ligne n'en prend que ce qui lui revient.
     const edge = 1 / Math.max(1, pageW);
     // Un autre morceau de la page porte-t-il le reste de ce mot ? Deux polices n'ont pas la même hauteur : un tiers suffit.
+    let level: TextLine[] | undefined;
     const shared = (w: Word) =>
-      lines.some(
+      (level ??= lines.filter((o) => o.y < l.y + l.h + tol && o.y + o.h > l.y - tol)).some(
         (o) =>
           (o.x !== l.x || o.y !== l.y || o.text !== l.text) &&
           Math.min(o.y + o.h, w.y1) - Math.max(o.y, w.y0) > 0.3 * Math.min(o.h, w.y1 - w.y0) &&
           Math.min(w.x1, o.x + o.w) - Math.max(w.x0, o.x) > edge / 2,
       );
     const tokens = l.text.split(" ");
-    const inside = words
+    const inside = byTop(l.y - tol, l.y + tol)
       .filter(
         (w) =>
           Math.abs(w.y0 - l.y) < tol &&
@@ -230,7 +255,7 @@ export function refineLines(lines: TextLine[], words: Word[], pageW: number, pag
         if (more) [w.x0, w.x1] = [from.x0, from.x1];
         return { ...w, t, f: w.f ?? wordFonts?.[i] };
       });
-    const row = words.some((w) => w.f) ? rowOf(l) : [];
+    const row = rowOf(l);
     if (row.length > inside.length) inside.splice(0, inside.length, ...row);
     if (!inside.length) return [l];
     const groups: Word[][] = [[inside[0]!]];

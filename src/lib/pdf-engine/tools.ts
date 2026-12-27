@@ -12,6 +12,7 @@
  *
  * Chaque fichier produit passe par le contrôle qualité (`qc.ts`) avant d'être proposé.
  */
+import { setImmediate } from "node:timers/promises";
 import { deNom } from "@/lib/format/lieu";
 import { toRows } from "./rows";
 import { shrinkImages } from "./shrink-images";
@@ -777,6 +778,8 @@ async function placesOf(
   if (!doc) return { pushes: [], places: new Map(), drawn };
   // Taille écrite dans la page, tant que l'ancien texte y est encore.
   for (const n of new Set(replaced.map((e) => e.p))) {
+    // Relire une page chargée prend du temps : le site répond aux autres entre deux pages.
+    await setImmediate();
     const own = replaced.filter((e) => e.p === n);
     drawnLooks(doc.getPage(n - 1), own).forEach((look, i) => look && drawn.set(own[i]!, look));
   }

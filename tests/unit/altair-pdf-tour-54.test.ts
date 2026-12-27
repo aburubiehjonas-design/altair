@@ -45,6 +45,22 @@ describe("renvois Word dont la cible a été supprimée", () => {
     expect(referenceTarget(' REF "Mon_Repere" \\h ')).toBe("mon_repere");
     expect(referenceTarget(" REFERENCE x ")).toBeNull();
   });
+
+  it("un document aux champs anormalement imbriqués part tel quel, sans attendre", async () => {
+    const dead = field(order(" REF Perdu "), "article 3");
+    expect(await withoutDeadReferences(word({ document: mark("begin").repeat(150) + dead }))).not.toBeNull();
+    const start = performance.now();
+    expect(await withoutDeadReferences(word({ document: dead + mark("begin").repeat(300) }))).toBeNull();
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
+
+  it("un ordre écrit en de très nombreux morceaux est lu sur son début seulement", async () => {
+    const out = await withoutDeadReferences(
+      word({ document: field(order(" REF Perdu ") + order("x".repeat(100)).repeat(500), "article 3") }),
+    );
+    expect(read(out!)).toContain("article 3");
+    expect(read(out!)).not.toContain("Perdu");
+  });
 });
 
 it("contrôle du texte : un numéro collé à son titre n'est pas un mot perdu, un chiffre différent si", async () => {
