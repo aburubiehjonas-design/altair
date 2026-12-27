@@ -533,6 +533,41 @@ describe("publication automatique", () => {
     await db.delete(P).where(inArray(P.id, [(await pubOf(it5.reviewId))!.id, (await pubOf(grave.reviewId))!.id]));
   });
 
+  it("avis récent d'abord noté à la main : rattaché, et répondu tout seul sauf s'il a déjà une réponse", async () => {
+    const now = at("2026-12-01T10:20:00Z");
+    const byHand = (author: string) =>
+      addReview(
+        A.ctx,
+        {
+          establishmentId: est1,
+          source: "google",
+          reviewedOn: "2026-12-01",
+          rating: 5,
+          author,
+          text: "Très bon repas",
+        },
+        "2026-12-01",
+      );
+    const seen = await byHand("Lina Morel");
+    const done = await byHand("Hugo Petit");
+    await db
+      .update(schema.reviews)
+      .set({ replyText: "Merci Hugo !", repliedAt: now })
+      .where(eq(schema.reviews.id, done.id));
+    const [a, b] = ["Lina Morel", "Hugo Petit"].map((displayName) =>
+      gReview(LOC10, 5, at("2026-12-01T10:15:00Z"), { reviewer: { displayName }, comment: "Très bon repas" }),
+    );
+    expect(await syncGoogleReviews(A.ctx, est1, now, db, fake)).toMatchObject({ added: 0, linked: 2, scheduled: 1 });
+    expect((await reviewByExt(a!.reviewId)).id).toBe(seen.id);
+    expect(await pubOf(a!.reviewId)).toMatchObject({ status: "scheduled", rating: 5 });
+    expect(await pubOf(b!.reviewId)).toBeUndefined();
+    await db.delete(schema.reviews).where(inArray(schema.reviews.id, [seen.id, done.id]));
+    store.set(
+      LOC10,
+      store.get(LOC10)!.filter((r) => r !== a && r !== b),
+    );
+  });
+
   it("mot interdit ajouté après la programmation : bloqué, alerte, 0 PUT ; programmé avec un mot interdit : bloqué d'emblée", async () => {
     calls.length = 0;
     await saveReputationPolicy(A.ctx, { establishmentId: null, forbiddenWords: ["bistrot"] });

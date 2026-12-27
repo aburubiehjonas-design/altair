@@ -4,6 +4,8 @@
 **27/12/2026 (v0.2735)** : Marketing, tour 62 : congés notés dans HACCP, réservation en ligne et fiche Google comparés, un jour fermé est signalé là où il reste ouvert.
 
 **27/12/2026 (v0.2737.0)** : HACCP, audit 360°, tours 68 et 69 : accessibilité relue sur 44 pages, la synthèse du contrôleur dit sur combien de refroidissements porte la durée (C01-342 à 344).
+**27/12/2026 (v0.2744)** : Google, tours 60 à 62 : e-mails d'avis à couper pour soi, pages en lecture seule sans geste impossible, réponse automatique aussi pour un avis d'abord noté à la main.
+
 **27/12/2026 (v0.2700)** : Marketing, tours 55 à 58 : newsletter non partie annoncée et renvoyée d'un bouton, une alerte d'échec par réseau, scans du QR code d'avis affichés, client sans e-mail à appeler.
 
 **27/12/2026 (v0.2702.0)** : audit 360°, chantier 13, tours 103 à 105 : les 226 sorties volontaires de la séparation des restaurants relues, règle automatique pour les suivantes, alerte d'e-mail refusé au renvoi manuel (C13-221, C13-222).
