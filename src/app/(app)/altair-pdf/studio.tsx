@@ -49,7 +49,7 @@ export function Studio(props: {
   useRaccourcis(leave, riskRef, search);
 
   const toggleFav = (id: string) => {
-    const next = favs.includes(id) ? favs.filter((f) => f !== id) : [id, ...favs].slice(0, 12);
+    const next = favs.includes(id) ? favs.filter((f) => f !== id) : [id, ...favs];
     writeList(FAV_KEY, next);
   };
   const open = (id: string) => {
@@ -81,6 +81,8 @@ export function Studio(props: {
   const basculer = (code: ToolCategory) =>
     setOpenFamilies((cur) => (cur.includes(code) ? cur.filter((x) => x !== code) : [...cur, code]));
   const montrerFamille = (family: ToolCategory) => {
+    // Une recherche tapée remplace les familles : « Convertir » ne faisait rien (C12-298).
+    setQ("");
     setOpenFamilies((c) => [...new Set([...c, family])]);
     setTimeout(() => document.getElementById(`famille-${family}`)?.scrollIntoView({ behavior: "smooth" }), 0);
   };

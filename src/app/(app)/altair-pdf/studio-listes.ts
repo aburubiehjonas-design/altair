@@ -20,7 +20,7 @@ const readList = (k: string): string[] => {
   let list: string[] = EMPTY;
   try {
     const v = JSON.parse(raw ?? "[]");
-    if (Array.isArray(v)) list = v.filter((x) => typeof x === "string").slice(0, 12);
+    if (Array.isArray(v)) list = v.filter((x) => typeof x === "string").slice(0, 100);
   } catch {
     list = EMPTY;
   }

@@ -71,30 +71,27 @@ function FavorisEtRecents({
   recentTools: ToolDef[];
   open: Gestes["open"];
 }) {
+  if (!favTools.length && !recentTools.length) return null;
   return (
-    <>
-      {(favTools.length > 0 || recentTools.length > 0) && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-          {favTools.length > 0 && (
-            <>
-              <Star className="h-4 w-4 fill-warning text-warning" aria-hidden />
-              <span className="text-muted">Favoris</span>
-              {favTools.map((t) => (
-                <Puce key={t.id} t={t} open={open} />
-              ))}
-            </>
-          )}
-          {recentTools.length > 0 && (
-            <>
-              <span className="ml-1 text-muted">Récents</span>
-              {recentTools.map((t) => (
-                <Puce key={t.id} t={t} open={open} />
-              ))}
-            </>
-          )}
-        </div>
+    <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+      {favTools.length > 0 && (
+        <>
+          <Star className="h-4 w-4 fill-warning text-warning" aria-hidden />
+          <span className="text-muted">Favoris</span>
+          {favTools.map((t) => (
+            <Puce key={t.id} t={t} open={open} />
+          ))}
+        </>
       )}
-    </>
+      {recentTools.length > 0 && (
+        <>
+          <span className="ml-1 text-muted">Récents</span>
+          {recentTools.map((t) => (
+            <Puce key={t.id} t={t} open={open} />
+          ))}
+        </>
+      )}
+    </div>
   );
 }
 
