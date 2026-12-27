@@ -236,6 +236,8 @@
 - [x] v0.2715.0 : audit 360° Sécurité, tours 78 et 79, équipement rendu et passages prévus dans IA.LTAIR (C06-213, C06-214).
 - [x] v0.2784.0 : audit 360° Sécurité, tours 84 à 86, doublons du registre signalés et questions de matériel comprises par IA.LTAIR (C06-221 à C06-226).
 - [x] v0.2786.0 : audit 360° Sécurité, tours 87 à 89, factures de réparation comptées une fois et équipements lus par IA.LTAIR (C06-227 à C06-235).
+- [x] v0.2801.0 : audit 360° Sécurité, tours 90 à 92, règles de sécurité dans IA.LTAIR et moyens de secours dans la recherche (C06-236 à C06-240).
+- [x] v0.11900.0 : audit 360° Sécurité, tours 87 à 89, factures de réparation comptées une fois et équipements lus par IA.LTAIR (C06-227 à C06-235).
 - [x] v0.11480.0 : audit 360° Sécurité, tours 84 à 86, doublons du registre signalés et questions de matériel comprises par IA.LTAIR (C06-221 à C06-226).
 - [x] v0.2749.0 : audit 360° Sécurité, tours 82 et 83, rappel des équipements à récupérer, devis et garanties dans IA.LTAIR (C06-218 à C06-220).
 - [x] v0.2725.0 : audit 360° Sécurité, tours 80 et 81, équipements à récupérer au départ et prévention dans IA.LTAIR (C06-215 à C06-217).
