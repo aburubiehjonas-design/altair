@@ -3,7 +3,7 @@ import { mixedWeekMinutes } from "@/lib/team/hour-bank-absences";
 import { DEJA_FAIT } from "@/lib/ialtair/deja-fait";
 import { and, between, eq, inArray, ne, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db/pool";
-import { expectedShift } from "@/lib/services/team/expected-shifts";
+import { absenceWhileEmployed, expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, Money, toDecimal } from "@/lib/finance";
 import { accord, pluriel } from "@/lib/format/pluriel";
@@ -36,7 +36,8 @@ import { absencesOfPeriod } from "@/lib/services/team/rh-overview";
 import { listEmployees } from "@/lib/services/team/team-lecture";
 import { isActiveOn } from "@/lib/team/hr";
 import { absenceLabel } from "@/lib/team/planning";
-import { splitBeyondContract } from "@/lib/team/payroll";
+import { workRegime } from "@/lib/team/heures-legales";
+import { paidLeaveThresholdMinutes, splitBeyondContract } from "@/lib/team/payroll";
 import { weekMinutes } from "@/lib/services/team/transport";
 import { timesheetDays } from "@/lib/team/timesheet";
 import { addDaysIso, weekOf } from "@/lib/reports/period";
@@ -827,6 +828,7 @@ export const heuresSup: Reponseur = async (d) => {
           endDate: C.endDate,
           weeklyHours: C.weeklyHours,
           kind: C.kind,
+          timeMeasure: C.timeMeasure,
         })
         .from(C)
         .where(
@@ -840,39 +842,76 @@ export const heuresSup: Reponseur = async (d) => {
         )
         .orderBy(C.startDate)
     : [];
-  const heuresLe = (id: string, jour: string) =>
-    contrats.findLast((c) => c.id === id && isActiveOn(c, jour))?.weeklyHours ?? null;
+  const contratLe = (id: string, jour: string) => contrats.findLast((c) => c.id === id && isActiveOn(c, jour));
+  const heuresLe = (id: string, jour: string) => contratLe(id, jour)?.weeklyHours ?? null;
+  // Congés payés de la semaine : comptés dans le seuil des heures supplémentaires, comme la paie (C02-001, C02-249).
+  const A = schema.planningAbsences;
+  const conges = equipe.length
+    ? await db
+        .select({ id: A.employeeId, date: A.date, part: A.part })
+        .from(A)
+        .where(
+          and(
+            eq(A.organizationId, d.ctx.organizationId),
+            inArray(
+              A.employeeId,
+              equipe.map((x) => x.employee.id),
+            ),
+            eq(A.kind, "conge_paye"),
+            between(A.date, lundi(from), to),
+            absenceWhileEmployed(),
+          ),
+        )
+    : [];
   // Un contrat qui change en cours de semaine : le seuil au prorata des jours, comme la paie (C02-182).
   const semaineMelee = (id: string, l: string) =>
     mixedWeekMinutes(
       [0, 1, 2, 3, 4, 5, 6].map((i) => {
         const jour = addDaysIso(l, i);
-        const c = contrats.findLast((x) => x.id === id && isActiveOn(x, jour));
+        const c = contratLe(id, jour);
         return c && c.kind !== "extra" ? weekMinutes(c.weeklyHours) : null;
       }),
     );
   let planning = 0,
     connues = 0,
     melees = 0,
-    prorata = 0;
+    prorata = 0,
+    avecConges = 0;
+  const forfaits = new Set<string>();
   const lignes = equipe
     .map(({ employee: e }) => {
       const semaines = new Map<string, number>();
       const contratsDe = new Map<string, (string | null)[]>();
+      const dates = new Map<string, string[]>();
       for (const j of joursDe(e.id)) {
         const l = lundi(j.date);
         if (!finie(l)) continue;
         connues += 1;
         if (j.method === "planning") planning += 1;
         semaines.set(l, (semaines.get(l) ?? 0) + j.minutes);
+        dates.set(l, [...(dates.get(l) ?? []), j.date]);
         contratsDe.set(l, [...(contratsDe.get(l) ?? []), heuresLe(e.id, j.date)]);
       }
       const minutes = [...semaines].reduce((n, [l, m]) => {
         const vus = contratsDe.get(l)!;
+        const jours = dates.get(l)!;
+        const contrat = contratLe(e.id, jours.toSorted().at(-1)!);
+        // Forfait en jours ou dirigeant : pas d'heures supplémentaires (L3121-62), quelle que soit la durée d'origine (C02-249).
+        if (workRegime(contrat) !== "heures") {
+          forfaits.add(e.id);
+          return n;
+        }
         const melee = semaineMelee(e.id, l);
         if (melee !== null) prorata += 1;
         else if (new Set(vus).size > 1) melees += 1;
-        const s = splitBeyondContract(m, melee ?? weekMinutes(vus.at(-1)!));
+        const seuil = contrat?.kind === "extra" ? null : (melee ?? weekMinutes(vus.at(-1)!));
+        const conge = paidLeaveThresholdMinutes(
+          seuil,
+          conges.filter((a) => a.id === e.id && lundi(a.date) === l),
+          jours,
+        );
+        const s = splitBeyondContract(m + conge, seuil);
+        if (conge && s.ot10 + s.ot20 + s.ot50 > 0) avecConges += 1;
         return n + s.ot10 + s.ot20 + s.ot50;
       }, 0);
       return { nom: nomDe(e), minutes };
@@ -904,6 +943,12 @@ export const heuresSup: Reponseur = async (d) => {
       : {}),
     aSavoir: [
       "Heures au-delà de 35 h et du contrat, par semaine du lundi au dimanche. Une semaine compte dans la période où elle finit.",
+      ...(forfaits.size
+        ? ["Un contrat au forfait en jours ou de dirigeant n'a pas d'heures supplémentaires : ses heures n'y sont pas."]
+        : []),
+      ...(avecConges
+        ? ["Un jour de congé payé dans la semaine compte pour savoir si les 35 h sont dépassées, comme dans la paie."]
+        : []),
       ...(prorata
         ? [
             "Un contrat a changé en milieu de semaine : le seuil de cette semaine suit chaque contrat, au prorata des jours.",

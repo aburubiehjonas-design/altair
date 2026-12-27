@@ -1,5 +1,6 @@
 /** IA.LTAIR : heures d'une personne, retards, repos, réservations, hausse d'un produit (contre-audit du 24/12/2026). */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { ROLE_PERMISSIONS, type AccessContext } from "@/lib/auth/permissions";
 import { PACKS, viewOf } from "@/lib/modules/packs";
@@ -15,6 +16,8 @@ import { addReview } from "@/lib/services/marketing/reputation";
 import { saveRecipe } from "@/lib/services/purchasing/recipes";
 import { createShift, setAbsence } from "@/lib/services/team/planning";
 import { createEmployee } from "@/lib/services/team/team";
+import { monthPlanningData } from "@/lib/services/team/planning-export-mois";
+import { cpMonthly } from "@/lib/services/team/rh-overview";
 import { listEmployees } from "@/lib/services/team/team-lecture";
 import { repondre } from "@/lib/services/steering/ialtair";
 import type { Reponse } from "@/lib/ialtair/reponse";
@@ -431,6 +434,32 @@ describe("questions de chef, de comptable et de salarié (24/12/2026)", () => {
     expect(b.aSavoir!.join(" ")).toMatch(/5 journées comptées d'après le planning/);
     expect((await un("les heures sup d'Alex en novembre")).texte).toMatch(/^Aucune heure .* pour Alex Fictif/);
     expect((await un("combien d'heures sup")).sujet).toBe("definition");
+    // C02-249 : un jour de congé payé dans la semaine compte dans le seuil, comme la paie (4 × 8 h + 7 h = 39 h).
+    const id = mael!.employee.id;
+    const lundi = (await db.select().from(schema.shifts).where(eq(schema.shifts.employeeId, id))).find(
+      (s) => s.date === "2026-11-16",
+    )!;
+    await db.delete(schema.shifts).where(eq(schema.shifts.id, lundi.id));
+    await setAbsence(A.ctx, { employeeId: id, date: "2026-11-16", kind: "conge_paye", part: "journee" });
+    const conge = await un("combien d'heures sup en novembre");
+    expect(conge.texte).toBe("Maël Fictif : 4 h supplémentaires.");
+    expect(conge.aSavoir!.join(" ")).toMatch(/congé payé dans la semaine compte/);
+    // Au forfait en jours, la durée d'origine reste au contrat mais aucune heure n'est supplémentaire.
+    const C = schema.employeeContracts;
+    await db.update(C).set({ timeMeasure: "jours" }).where(eq(C.employeeId, id));
+    const forfait = await un("combien d'heures sup en novembre");
+    expect(forfait.texte).toMatch(/^Aucune heure supplémentaire/);
+    expect(forfait.aSavoir!.join(" ")).toMatch(/forfait en jours/);
+    // C02-250 : partout, « forfait en jours » et non les anciennes heures du contrat.
+    expect((await un("quel est le contrat de Maël")).texte).toMatch(/, forfait en jours\. /);
+    const pleins = await un("combien de temps pleins j'ai");
+    expect(pleins.tableau!.lignes.find((l) => l[0] === "Maël Fictif")![2]).toBe("Forfait en jours");
+    expect(personnes(await un("les salariés à plus de 30 heures"))).not.toContain("Maël Fictif");
+    const mois = await monthPlanningData(A.ctx, est, "2026-11");
+    expect(mois.groups.flatMap((g) => g.rows).find((r) => r.name === "Maël Fictif")!.contract).toBe("Forfait");
+    const cp = await cpMonthly(A.ctx, est, "2026-11", "2026-12-23");
+    expect(cp.lines.find((l) => l.name === "Maël Fictif")!.subtitle).toMatch(/forfait en jours/);
+    await db.update(C).set({ timeMeasure: "heures" }).where(eq(C.employeeId, id));
   });
   it("les pointages oubliés, sans nommer personne quand la pointeuse ne sert pas", async () => {
     // Le 16/12, Maël et Alex sont prévus ; seul Alex a pointé.
