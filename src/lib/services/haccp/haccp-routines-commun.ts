@@ -3,6 +3,7 @@ import { z } from "zod";
 import { type DB, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
+import { closureDaysBetween } from "@/lib/haccp/opening";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { closeForCancelledSourceTx } from "@/lib/services/haccp/haccp-corrective";
@@ -63,4 +64,14 @@ export async function cancelRow(
     if (table === schema.checklistRuns)
       await closeForCancelledSourceTx(tx, ctx, { source: "liste_controle", sourceIds: [id], why });
   });
+}
+
+/** Jours de fermeture exceptionnelle d'un établissement entre deux dates (C01-355) ; droits déjà vérifiés par l'appelant. */
+export async function closuresOf(dbx: DB, establishmentId: string): Promise<(after: string, before: string) => number> {
+  const S = schema.haccpDaySettings;
+  const [st] = await dbx
+    .select({ closures: S.closures, openOn: S.openOn, openDays: S.openDays })
+    .from(S)
+    .where(eq(S.establishmentId, establishmentId));
+  return (after, before) => closureDaysBetween(st ?? null, after, before);
 }

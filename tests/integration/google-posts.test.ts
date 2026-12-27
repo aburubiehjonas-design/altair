@@ -1350,3 +1350,46 @@ describe("audit 360°, tour 14 : une actualité rendue à une personne peut enco
     expect(await bell(/plus rien ne se prépare/)).toHaveLength(1);
   });
 });
+
+describe("audit 360°, tour 69 : préparation en panne", () => {
+  it("nouvel essai une heure plus tard, pas à chaque passage ; tout de suite si les réglages changent", async () => {
+    const P = await makeTenant("Tour 69", "owner", ["marketing"]);
+    const co = await createCompany(P.ctx, { legalName: "P SAS" });
+    const est = (await createEstablishment(P.ctx, { companyId: co.id, name: "Le Pic" })).id;
+    // Mardi 30 juin 2026 : la fermeture du 2 juillet est à annoncer.
+    const at = (min: number) => new Date(Date.parse("2026-06-30T07:00:00Z") + min * 60_000);
+    await db.insert(schema.reservationExceptions).values({
+      organizationId: P.ctx.organizationId,
+      establishmentId: est,
+      day: "2026-07-02",
+      closed: true,
+      createdBy: P.userId,
+    });
+    await saveGooglePostSettings(P.ctx, est, SETTINGS, at(0));
+    let tries = 0;
+    const broken = new Proxy(db, {
+      get(t, k) {
+        if (k === "transaction")
+          return async () => {
+            tries++;
+            throw new Error("panne d'essai");
+          };
+        const v = Reflect.get(t, k);
+        return typeof v === "function" ? v.bind(t) : v;
+      },
+    });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    await generateGooglePostDrafts(at(1), broken);
+    // Les restaurants des autres essais tombent en panne aussi : seul compte le nombre d'essais de plus.
+    const once = tries;
+    expect(once).toBeGreaterThan(0);
+    await generateGooglePostDrafts(at(2), broken);
+    expect(tries).toBe(once);
+    await generateGooglePostDrafts(at(62), broken);
+    expect(tries).toBe(2 * once);
+    log.mockRestore();
+    await saveGooglePostSettings(P.ctx, est, SETTINGS, at(63));
+    await generateGooglePostDrafts(at(64));
+    expect(await db.select().from(G).where(eq(G.establishmentId, est))).toHaveLength(1);
+  });
+});

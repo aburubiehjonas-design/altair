@@ -1,5 +1,5 @@
 import { typedNumber } from "@/lib/format/nombre-saisi";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { type DB, schema } from "@/lib/db/pool";
 import { type AccessContext } from "@/lib/auth/permissions";
@@ -95,3 +95,12 @@ export async function lockOrder(tx: Tx, ctx: AccessContext, id: string, allowed:
 }
 
 export type Order = typeof schema.purchaseOrders.$inferSelect;
+
+/**
+ * Jour de livraison convenu au départ : le premier, même si le fournisseur l'a repoussé après l'envoi (CMD-326). La requête
+ * lit `purchase_orders`.
+ */
+export const agreedDeliveryDate = sql<string>`coalesce((select l.before ->> 'expectedDate' from audit_log l
+  where l.organization_id = purchase_orders.organization_id and l.entity_type = 'purchase_order'
+  and l.entity_id = purchase_orders.id::text and l.action = 'purchase_order.reschedule'
+  order by l.created_at limit 1), purchase_orders.expected_date::text)`;

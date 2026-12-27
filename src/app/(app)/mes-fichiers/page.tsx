@@ -1,3 +1,4 @@
+import { DansLeVolet } from "@/components/ui/dans-le-volet";
 import { StagedRows } from "@/components/ui/staged-rows";
 import { OpenedSince } from "@/components/ui/opened-since";
 import type { Metadata } from "next";
@@ -171,39 +172,41 @@ export default async function MesFichiersPage({
                   {manage && (
                     <details className="text-sm">
                       <summary className="cursor-pointer text-muted hover:text-fg">Modifier</summary>
-                      <div className="mt-2 space-y-3">
-                        <ActionForm action={updateFileAction} hidden={{ id: f.id }} submit="Enregistrer">
-                          <OpenedSince />
-                          <div>
-                            <Label htmlFor={`t-${f.id}`}>Nom</Label>
-                            <Input id={`t-${f.id}`} name="title" defaultValue={f.title} maxLength={120} required />
-                          </div>
-                          <div className="grid grid-cols-2 gap-2">
+                      <DansLeVolet>
+                        <div className="mt-2 space-y-3">
+                          <ActionForm action={updateFileAction} hidden={{ id: f.id }} submit="Enregistrer">
+                            <OpenedSince />
                             <div>
-                              <Label htmlFor={`k-${f.id}`}>Rangement</Label>
-                              <Select id={`k-${f.id}`} name="kind" defaultValue={f.kind}>
-                                {FILE_KINDS.map((k) => (
-                                  <option key={k.code} value={k.code}>
-                                    {k.one}
-                                  </option>
-                                ))}
-                              </Select>
+                              <Label htmlFor={`t-${f.id}`}>Nom</Label>
+                              <Input id={`t-${f.id}`} name="title" defaultValue={f.title} maxLength={120} required />
                             </div>
-                            <div>
-                              <Label htmlFor={`d-${f.id}`}>Date</Label>
-                              <Input id={`d-${f.id}`} name="fileDate" type="date" defaultValue={f.fileDate ?? ""} />
+                            <div className="grid grid-cols-2 gap-2">
+                              <div>
+                                <Label htmlFor={`k-${f.id}`}>Rangement</Label>
+                                <Select id={`k-${f.id}`} name="kind" defaultValue={f.kind}>
+                                  {FILE_KINDS.map((k) => (
+                                    <option key={k.code} value={k.code}>
+                                      {k.one}
+                                    </option>
+                                  ))}
+                                </Select>
+                              </div>
+                              <div>
+                                <Label htmlFor={`d-${f.id}`}>Date</Label>
+                                <Input id={`d-${f.id}`} name="fileDate" type="date" defaultValue={f.fileDate ?? ""} />
+                              </div>
                             </div>
-                          </div>
-                        </ActionForm>
-                        <ActionForm
-                          action={archiveFileAction}
-                          hidden={{ id: f.id }}
-                          submit="Retirer"
-                          pending="…"
-                          confirm={`Retirer « ${f.title} » de Mes fichiers ? Vous pourrez le remettre depuis « Fichiers retirés », en bas de la page.`}
-                          buttonClass="inline-flex h-11 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-danger hover:bg-surface-2 lg:h-10"
-                        />
-                      </div>
+                          </ActionForm>
+                          <ActionForm
+                            action={archiveFileAction}
+                            hidden={{ id: f.id }}
+                            submit="Retirer"
+                            pending="…"
+                            confirm={`Retirer « ${f.title} » de Mes fichiers ? Vous pourrez le remettre depuis « Fichiers retirés », en bas de la page.`}
+                            buttonClass="inline-flex h-11 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-danger hover:bg-surface-2 lg:h-10"
+                          />
+                        </div>
+                      </DansLeVolet>
                     </details>
                   )}
                 </div>

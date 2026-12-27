@@ -13,6 +13,7 @@ import { deuxProduits, entreesEtSorties } from "@/lib/ialtair/familles";
 import { toDecimal } from "@/lib/finance";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { accentuer, majuscule, normaliser } from "@/lib/ialtair/texte";
+import { demandeLesGestes, renvoieALaRegle } from "@/lib/ialtair/renvoi";
 import { calculNomme } from "@/lib/ialtair/relance";
 import { type Contexte, type Reponse } from "@/lib/ialtair/reponse";
 import { listEstablishments } from "@/lib/services/account/structure";
@@ -105,6 +106,8 @@ export async function repondre(
     (await repondreDepanneurs(e, c)) ??
     (await repondreReparations(e, c)) ??
     (await repondreMateriel(e, c)) ??
+    // Après une règle, « qui j'appelle ? » a parfois la sienne ; sinon « c'est grave ? » parle de celle d'avant.
+    (e.avant?.derniere && !e.avant.sujets.length ? (repondreRegle(e, c) ?? (await redireLaRegle(e, now))) : null) ??
     repondreSansContexte(e, c) ??
     repondreRegle(e, c);
   if (consigne) return consigne;
@@ -125,6 +128,24 @@ export async function repondre(
   const lire = lecteurDePeriode(e, portee);
   const p = versLAvenir(e, portee, lire);
   return conclure(e, c, p, await repondreAuxSujets(e, a, p, lire), lire);
+}
+
+/** « Ça dure combien de temps ? » après une règle du métier : la règle, sans chiffre au hasard, et en disant que le détail manque. */
+async function redireLaRegle(e: Echange, now: Date): Promise<Reponse | null> {
+  const { avant } = e;
+  if (!avant?.derniere || avant.sujets.length || e.suiteLue || !renvoieALaRegle(normaliser(e.motsEcrits))) return null;
+  const r = await repondre(e.ctx, avant.derniere, e.vue, null, now);
+  const [b, ...reste] = r.blocs;
+  if (!b || reste.length || b.titre === "Je n'ai pas compris") return null;
+  // « Je ne conseille pas sur un licenciement », puis « combien de temps ça prend ? » : le même refus, jamais un chiffre au hasard.
+  if (b.certitude === "absente") return { ...r, contexte: avant };
+  if (!["definition", "page"].includes(b.sujet)) return null;
+  if (demandeLesGestes(normaliser(e.motsEcrits))) return { ...r, contexte: avant };
+  const texte =
+    b.sujet === "page"
+      ? "Je n'ai pas ce détail. Voici le guide le plus proche."
+      : `Je n'ai pas ce détail à part. Voici ce que je sais sur ce sujet. ${b.texte}`;
+  return { ...r, contexte: avant, blocs: [{ ...b, texte, certitude: "partielle" }] };
 }
 
 /** Lit la question : complétée par la conversation, située, puis corrigée. */

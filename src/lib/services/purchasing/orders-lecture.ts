@@ -14,7 +14,11 @@ import {
 import { enteredClosuresUnchecked } from "@/lib/services/finance/forecast";
 import { todayParis } from "@/lib/web/scope";
 import { francoOf, francoStatus } from "@/lib/purchasing/franco";
-import { unitsBeforeChangeUnchecked } from "@/lib/services/purchasing/purchases-commun";
+import {
+  closedLineUnit,
+  unitsBeforeChangeUnchecked,
+  type UnitChange,
+} from "@/lib/services/purchasing/purchases-commun";
 import { customerRefFor } from "@/lib/services/purchasing/supplier-customer-refs";
 import { z } from "zod";
 import { sql, eq, and, isNull, inArray, desc, asc, gte, ne } from "drizzle-orm";
@@ -280,21 +284,11 @@ export async function getOrder(ctx: AccessContext, id: string, dbx: DB = default
         rawLines.flatMap((l) => (l.convertedAt && l.line.createdAt < l.convertedAt ? [l.line.itemId] : [])),
         dbx,
       )
-    : new Map<string, { unit: string; factor: string }>();
-  const unitOf = (l: (typeof rawLines)[number]) => {
-    const before = past.get(l.line.itemId);
-    if (!before) return l.unit;
-    const pack = l.line.packSize ? new D(l.line.packSize) : null;
-    // Colis de 30 commandé en « fûts » : c'étaient déjà des litres.
-    if (pack?.eq(before.factor)) return l.unit;
-    if (o.updatedAt < l.convertedAt!) return before.unit;
-    // Bon modifié depuis (reçu après le changement, écart traité…) : passée en litres, la ligne a un colis d'un nombre entier de fûts.
-    return pack?.mod(before.factor).isZero() ? l.unit : before.unit;
-  };
+    : new Map<string, UnitChange>();
   const refs = await orderLineRefs(ctx, o.supplierId, rawLines, dbx);
   const lines = rawLines.map(({ defaultSupplierId: _habitual, convertedAt: _converted, ...l }) => ({
     ...l,
-    unit: unitOf({ ...l, defaultSupplierId: _habitual, convertedAt: _converted }),
+    unit: closedLineUnit(o, l.line, l.unit, past.get(l.line.itemId)),
     supplierRef: refs.get(l.line.itemId) ?? null,
   }));
   const [invoice] = await dbx

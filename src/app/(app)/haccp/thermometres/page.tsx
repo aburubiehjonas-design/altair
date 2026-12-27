@@ -150,7 +150,7 @@ export default async function ThermometersPage({
               Registre des vérifications
             </CardTitle>
             {!checks.length ? (
-              <EmptyState title="Aucune vérification enregistrée">La première vérification apparaîtra ici.</EmptyState>
+              <EmptyState title="Aucune vérification ces 12 derniers mois">La prochaine apparaîtra ici.</EmptyState>
             ) : (
               <ul className="divide-y divide-border" data-thermo-register>
                 {checks.map((c) => (

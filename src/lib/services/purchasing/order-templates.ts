@@ -12,6 +12,7 @@ import { D, packsFor } from "@/lib/finance";
 import { earliestDelivery, isoWeekdayOf, normalizeDays } from "@/lib/purchasing/order-day";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { agreedDeliveryDate } from "@/lib/services/purchasing/orders-commun";
 import { createOrder, holdItemsUnchecked, orderPacksUnchecked, saveOrderDraft } from "@/lib/services/purchasing/orders";
 import { supplierCatalogUnchecked, otherOrderableItems } from "@/lib/services/purchasing/orders-lecture";
 import { packKey } from "@/lib/purchasing/cart-packs";
@@ -323,7 +324,17 @@ export async function prepareFromTemplate(
             eq(O.organizationId, ctx.organizationId),
             eq(O.templateId, t.id),
             inArray(O.status, auto ? ["draft", "sent", "confirmed", "received"] : ["draft"]),
-            eq(O.expectedDate, expectedDate),
+            // Jour changé depuis (brouillon modifié, ou livraison repoussée par le fournisseur) : celle du modèle est déjà
+            // commandée, la préparer encore ferait livrer deux fois. Repoussée d'une semaine, elle ne remplace pas la
+            // commande de la semaine suivante (CMD-327).
+            auto
+              ? or(
+                  sql`${agreedDeliveryDate} = ${expectedDate}`,
+                  sql`exists (select 1 from audit_log l where l.organization_id = purchase_orders.organization_id
+                    and l.entity_type = 'purchase_order' and l.entity_id = purchase_orders.id::text
+                    and l.action = 'purchase_order.from_template' and l.after ->> 'expectedDate' = ${expectedDate})`,
+                )
+              : eq(O.expectedDate, expectedDate),
           ),
         )
         .limit(1)

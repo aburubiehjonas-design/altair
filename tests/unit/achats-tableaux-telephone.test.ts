@@ -11,7 +11,11 @@ const pages = ["achats", "stocks", "menus", "fournisseurs"].flatMap((d) =>
 );
 
 /** Tableaux de moins de quatre colonnes ou déjà doublés d'une liste au téléphone : ils tiennent dans l'écran. */
-const FITS = new Set(["achats/page.tsx", "achats/tableau-de-bord/page.tsx", "stocks/inventaires/[id]/page.tsx"]);
+const FITS = new Set([
+  "achats/page.tsx",
+  "achats/tableau-de-bord/page.tsx",
+  "stocks/inventaires/[id]/stock-compte.tsx",
+]);
 
 describe("tableaux Achats au téléphone (C03-044)", () => {
   it("aucun tableau large ne reste sans présentation en cartes", () => {
@@ -36,7 +40,7 @@ const VUS = [
   "menus/allergenes/page.tsx",
   "menus/importer/recipe-import.tsx",
   "menus/recipe-form-suite.tsx",
-  "stocks/inventaires/[id]/page.tsx",
+  "stocks/inventaires/[id]/stock-compte.tsx",
 ];
 
 describe("tout nouveau tableau Achats a sa version téléphone (C03-094)", () => {
