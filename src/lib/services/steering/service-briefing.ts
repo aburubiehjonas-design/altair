@@ -10,6 +10,9 @@ import { needsTransmission } from "@/lib/purchasing/order-mail-state";
 import { parisHHMM, serviceDay } from "@/lib/team/clock";
 import { busiest, splitServices } from "@/lib/home/briefing";
 import { busiestPlace, type TilePlace } from "@/lib/home/lieu";
+import { fermeturesDuJour, HORIZON_FERMETURE, phrasesFermeture } from "@/lib/home/fermeture";
+import { logged } from "@/lib/fallback";
+import { enteredClosuresUnchecked } from "@/lib/services/finance/forecast";
 import { todayParis } from "@/lib/web/scope";
 import { addDaysIso } from "@/lib/reports/period";
 
@@ -37,6 +40,8 @@ export type ServiceBriefing = {
   } | null;
   /** Réservations du jour, seulement pour un restaurant qui en reçoit dans ALTAIR (au moins une sur 90 jours). */
   bookings?: { count: number; covers: number; at?: TilePlace } | null;
+  /** Restaurants fermés aujourd'hui par une fermeture notée, une phrase par date de réouverture. */
+  closed?: { lines: string[]; all: boolean };
 };
 
 export async function serviceBriefing(
@@ -204,6 +209,22 @@ export async function serviceBriefing(
       ),
     );
   }
+  jobs.push(
+    dansLeDelai(
+      enteredClosuresUnchecked(ctx, ids, { from: today, to: addDaysIso(today, HORIZON_FERMETURE) }, dbx),
+    ).then(
+      (days) => {
+        const fermes = fermeturesDuJour(places, days, today);
+        if (fermes.length)
+          out.closed = {
+            lines: phrasesFermeture(fermes, today, places.length > 1),
+            all: fermes.length === places.length,
+          };
+      },
+      // Simple précision : illisible, la journée s'affiche sans elle.
+      logged("accueil-fermetures", undefined),
+    ),
+  );
   await Promise.all(jobs);
   return out;
 }

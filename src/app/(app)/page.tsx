@@ -182,7 +182,7 @@ async function FiguresBlock({
     ...brief,
     tiles: known?.tiles ?? [],
     monthName: known?.monthName ?? "",
-    lastSale: known?.lastSale,
+    lastSale: known?.shut ? null : known?.lastSale,
   });
   const tiles = known?.tiles.filter((t) => !hidden.has(t.key)) ?? [];
   return (

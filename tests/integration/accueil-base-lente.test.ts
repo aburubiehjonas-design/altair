@@ -10,13 +10,14 @@ import { serviceBriefing } from "@/lib/services/steering/service-briefing";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 const now = new Date("2026-12-23T14:00:00Z");
-let ctx: AccessContext;
+let ctx: AccessContext, resto: string;
 
 beforeAll(async () => {
   await resetTestDatabase();
   ctx = (await makeTenant("Base lente")).ctx;
   const co = await createCompany(ctx, { legalName: "Fictive SAS" });
-  await createEstablishment(ctx, { companyId: co.id, name: "Restaurant fictif" });
+  const e = await createEstablishment(ctx, { companyId: co.id, name: "Restaurant fictif" });
+  resto = e.id;
 });
 afterAll(() => pool.end());
 
@@ -53,6 +54,18 @@ describe("une table occupée", () => {
     expect(ms).toBeLessThan(ASSEZ_VITE);
     expect(r.team).toBeNull();
     expect(r.deliveries).toEqual({ today: [], late: 0, unsent: 0 });
+  }, 40_000);
+
+  it("la fermeture notée se lit avec sa date, et la journée s'affiche sans elle si elle est illisible", async () => {
+    await pool.query(
+      `insert into haccp_day_settings (organization_id, establishment_id, closures) values ($1, $2, $3::jsonb)`,
+      [ctx.organizationId, resto, JSON.stringify([{ from: "2026-12-21", to: "2027-01-10", label: "Congés" }])],
+    );
+    const b = await serviceBriefing(ctx, ["rh"], now);
+    expect(b.closed).toEqual({ lines: ["Fermé jusqu'au dimanche 10 janvier inclus"], all: true });
+    const { r } = await tableOccupee("haccp_day_settings", () => serviceBriefing(ctx, ["rh"], now));
+    expect(r.closed).toBeUndefined();
+    expect(r.team).toMatchObject({ midi: 0, soir: 0 });
   }, 40_000);
 
   it("la recherche répond et se dit incomplète", async () => {

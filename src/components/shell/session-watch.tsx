@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { TriangleAlert } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { compteChange, suiteOnglet } from "@/lib/web/onglet-du-compte";
 
 /** Au plus une question toutes les 5 minutes, et seulement quand la personne revient sur la page ou commence à saisir. */
 const RYTHME_MS = 5 * 60_000;
@@ -13,32 +15,51 @@ type Etat = "ok" | "expiree" | "autre";
 export function SessionWatch({ owner }: { owner: string }) {
   const [etat, setEtat] = useState<Etat>("ok");
   const vu = useRef(0);
+  const saisie = useRef(false);
+  const path = usePathname();
   const enAlerte = etat !== "ok";
+  useEffect(() => {
+    saisie.current = false;
+  }, [path]);
   useEffect(() => {
     vu.current ||= Date.now();
     let actif = true;
-    const verifier = async () => {
+    const verifier = async (depart = false) => {
       // En alerte, chaque retour sur l'onglet revérifie : le message disparaît dès la reconnexion.
-      if (document.visibilityState !== "visible" || (!enAlerte && Date.now() - vu.current < RYTHME_MS)) return;
+      if (!depart && (document.visibilityState !== "visible" || (!enAlerte && Date.now() - vu.current < RYTHME_MS)))
+        return;
       vu.current = Date.now();
       try {
         const r = await fetch("/api/session", { cache: "no-store" });
         if (!r.ok) return;
         const { owner: ouvert } = (await r.json()) as { owner: string | null };
-        if (actif) setEtat(ouvert === owner ? "ok" : ouvert ? "autre" : "expiree");
+        if (!actif) return;
+        const occupe = saisie.current || !!document.querySelector("dialog[open]");
+        if (depart && !enAlerte && suiteOnglet(owner, ouvert, occupe) === "recharger") return location.reload();
+        setEtat(ouvert === owner ? "ok" : ouvert ? "autre" : "expiree");
       } catch {
         // Hors réseau : rien à dire ici, l'envoi a son propre message.
       }
+    };
+    const compte = (e: StorageEvent) => {
+      if (compteChange(e.key, e.newValue, owner)) void verifier(true);
+    };
+    const taper = (e: Event) => {
+      if ((e.target as HTMLInputElement).type !== "search") saisie.current = true;
     };
     const surveiller = () => void verifier();
     document.addEventListener("visibilitychange", surveiller);
     window.addEventListener("focus", surveiller);
     document.addEventListener("focusin", surveiller);
+    window.addEventListener("storage", compte);
+    document.addEventListener("input", taper, true);
     return () => {
       actif = false;
       document.removeEventListener("visibilitychange", surveiller);
       window.removeEventListener("focus", surveiller);
       document.removeEventListener("focusin", surveiller);
+      window.removeEventListener("storage", compte);
+      document.removeEventListener("input", taper, true);
     };
   }, [owner, enAlerte]);
 

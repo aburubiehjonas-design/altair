@@ -241,6 +241,25 @@ describe("Accueil › chiffres clés", () => {
     expect((await tiles([vide], B.ctx)).f).toMatchObject({ noSales: true, lastSale: null });
   });
 
+  it("C08-234 : fermeture notée, le mois sans vente dit « fermé » et l'arrêt des ventes n'alerte pas", async () => {
+    const H = schema.haccpDaySettings;
+    await db.insert(H).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: bistrot,
+      closures: [{ from: "2026-12-21", to: "2027-03-14", label: "Fermeture d'hiver" }],
+    });
+    const at = async (ids: string[], day: string) => (await homeFigures(A.ctx, FINANCE, ids, day))!;
+    const month = (f: Awaited<ReturnType<typeof at>>) => f.tiles.find((t) => t.key === "ca-mois")!;
+    const f = await at([bistrot], "2027-01-08");
+    expect(month(f)).toMatchObject({ note: "fermé sur ces jours", alert: false });
+    expect(month(f).figure.value).toBeNull();
+    expect(f.shut).toBe(true);
+    expect(await at([bistrot], "2027-02-28")).toMatchObject({ noSales: true, lastSale: "2026-12-20", shut: true });
+    // Un seul des deux est fermé : l'alerte reste.
+    expect((await at([cafe, bistrot], "2027-02-28")).shut).toBe(false);
+    await db.delete(H).where(eq(H.establishmentId, bistrot));
+  });
+
   it("ventes arrêtées depuis plus de six semaines : la dernière date connue, pas l'accueil d'un nouveau restaurant", async () => {
     const f = await homeFigures(A.ctx, FINANCE, [cafe, bistrot], "2027-02-28");
     expect(f).toMatchObject({ noSales: true, lastSale: "2026-12-22" });
