@@ -21,6 +21,31 @@ const NOMBRES = "(?:deux|trois|quatre|cinq|six|sept|huit|neuf|dix)";
 const PAS_UN_PRODUIT =
   "(?!.*(?<= |^)(?:ca|chiffre|marge|seuil|loyer|salaires?|smic|ticket|panier|solde|compte|banque|frigos?|chambres?|congel\\w*|temperature|vitrine|huile de|note|objectif|resultat|benefice|charges?|tva|taux|couverts?|menu|carte|plat|heure|frais|ratio|cout|prime)(?= |$))";
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // « Ma recette d'hier en liquide » : les espèces, et non toutes les ventes.
+  [
+    /^(?!.*(?<= |^)(?:peu\w*|pay\w*|droit|maximum|max|plafond|limite|accepte\w*|refuse\w*|savon|creme|produit|manque\w*|vole\w*|pourboires?|verser|deposer)(?= |$))(?=.*(?<= |^)(?:recettes?|chiffre|ca|ventes?|encaissements?|encaisse\w*|combien|total)(?= |$))(.* )?(?:en |du |de )?(?:argent )?liquide( .+)?$/,
+    (m) => `paiements en especes${PERIODE_DITE.exec(`${m[1] ?? ""}${m[2] ?? ""}`)?.[0] ?? ""}`,
+  ],
+  // « Un contrôleur est là, il veut voir les températures » : ce qu'il faut montrer, et non un appareil de ce nom.
+  [
+    /^(?=.*(?<= |^)(?:controleu\w*|inspect\w*|controle|services? veterinaires?|ddpp)(?= |$))(?=.*(?<= |^)(?:temperatures?|releves?)(?= |$)).*(?<= |^)(?:veut|veulent|demande\w*|voir|montrer|reclame\w*|donner|exige\w*)(?= |$).*$/,
+    "le controleur demande les releves de temperature",
+  ],
+  // « Est-ce que j'ai assez vendu aujourd'hui ? » : l'objectif du jour, et non la liste des tâches.
+  [
+    /^(?:est ce que )?(?:j ai|on a) (?:assez|suffisamment) (?:vendu|travaille|encaisse) (aujourd hui|hier|cette semaine|ce mois ci|ce mois)$/,
+    (m) => (/^ce mois/.test(m[1]!) ? "objectif du mois" : `ca ${m[1]} par rapport a la semaine derniere`),
+  ],
+  // « La pâtisserie, ça marche ? » : les ventes de ce produit.
+  [
+    /^(?:est ce que )?(?:la |le |les |mes |ma |mon )(?!(?:midi|soir|matin|restaurant|resto|equipe|cuisine|salle|terrasse|site|caisse|affaire|business|commerce|application|appli|logiciel|wifi|four|frigo|machine|tablette|imprimante|terminal)(?= ))(\w+) (?:est ce que )?(?:ca |elle |il )(?:marche|se vend)(?: bien| mal)?$/,
+    (m) => `ventes de ${m[1]}`,
+  ],
+  // « Je cherche la fiche technique du tiramisu » : le coût de ce plat.
+  [
+    /^(?:je cherche |montre moi |affiche |ouvre |je veux (?:voir )?|ou est |donne moi )(?:la |une )?(?:fiche technique|fiche|recette) (?:du |de la |de l |des |de |d )(\w+(?: \w+){0,2})$/,
+    (m) => `combien coute le plat ${m[1]}`,
+  ],
   // « Combien de gants il me reste ? » : un stock, même pour un objet qu'ALTAIR ne suit pas (CA15-180).
   [
     new RegExp(
@@ -1983,6 +2008,11 @@ export function deuxPeriodes(ecrit: string): boolean {
   const et = /^(.+?) et (.+)$/.exec(texte);
   return !!et && seule(et[1]!) && (PERIODE_VOISINE.test(et[2]!) || D_AVANT.test(et[2]!));
 }
+
+/** Les mots de temps d'une phrase, pour les garder quand le reste est récrit. */
+const PERIODE_DITE = new RegExp(
+  `(?:^| )(?:hier|avant hier|aujourd hui|ce mois ci|ce mois|cette semaine|la semaine(?: derniere)?|cette annee|(?:le mois|l annee) (?:dernier|derniere)|${JOUR_SEUL}(?: derniere?)?|(?:en |de |d )?${MOIS_DIT})(?= |$)`,
+);
 
 const TROIS_MOIS = new RegExp(
   `^compare(?:r|z)?(?: moi)?(?: (?:le ca|les ventes))?(?: (?:de|d|du mois de|en))? (${MOIS_DIT})(?: ${MOIS_DIT})+ et (${MOIS_DIT})$`,

@@ -2834,7 +2834,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "manqu\\w*|oublie|oublies|pas tout recu|(?:moins|pas) (?:que |ce qui (?:etait|est) |autant que )?(?:prevue?s?|commandee?s?)|(?:est|etait|encore|toujours) incomplete?s?",
+        "manqu\\w*|oublie|oublies|pas tout recu|(?:moins|pas) (?:que |ce qui (?:etait|est) |autant que )?(?:prevue?s?|commandee?s?)|(?:est|etait|encore|toujours|livraison|commande) incomplete?s?",
       ),
       mots("livraisons?|livreu\\w*|livre|livree?s?"),
     ],
@@ -4241,6 +4241,107 @@ const USAGES: readonly RegleDite[] = [
       texte:
         "Oui. Dans « Équipe et accès », touchez « Inviter un membre », tapez son nom et son e-mail, puis choisissez ce qu'il peut voir, module par module. Il reçoit un lien pour créer son mot de passe. Pour un comptable, laissez-lui seulement la lecture des finances. Ne lui donnez jamais votre mot de passe.",
       page: { href: "/administration/membres", label: "Équipe et accès" },
+    },
+  },
+  {
+    si: [
+      mots("clients?|clientes?|tables?|enfants?|quelqu un"),
+      mots("allergiques?|allergie|intolerante?s?|coeliaques?|diabetiques?"),
+      mots(
+        "je (?:lui |leur )?(?:sers|propose|donne|fais|conseille|dis)|on (?:lui |leur )?(?:sert|propose|donne|fait)|veut|voudrait|demande|(?:peut|peuvent) (?:il |elle |ils )?manger|que faire|quoi",
+      ),
+    ],
+    sauf: mots("malaise|gonfle|respire\\w*|epipen|crise|urgence|combien|quels? plats|lesquels|boutons?|vomi\\w*"),
+    dit: {
+      titre: "Un client avec une allergie ou un régime",
+      texte:
+        "Ne devinez jamais. Demandez-lui ce qu'il ne peut pas manger, même en petite trace, puis vérifiez chaque ingrédient avec la cuisine : sauces, bouillons, pain, huile de friture, décor. Préparez son assiette à part, avec un plan et des ustensiles propres. Si vous n'êtes pas sûr, dites-le lui et proposez un produit simple ou emballé avec son étiquette. Pour un diabétique, c'est lui qui choisit : dites ce qui est sucré. S'il se sent mal après avoir mangé, appelez le 15 ou le 112.",
+      page: { href: "/haccp/allergenes", label: "Voir les allergènes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("payer seulement ce qui est arrive")],
+    dit: {
+      titre: "Payer une livraison incomplète",
+      texte:
+        "Payez ce que vous avez reçu, pas ce qui manque. Le bon de livraison annoté et vos photos servent de preuve. Demandez un avoir ou une facture corrigée avant de régler. Si la facture est déjà payée ou prélevée, demandez un avoir pour la prochaine. Ne bloquez pas toute la facture sans l'écrire au fournisseur : la partie reçue reste due à la date prévue.",
+      page: { href: "/achats/avoirs", label: "Voir les avoirs" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("chute d un client qui paie")],
+    dit: {
+      titre: "Un client blessé : qui paie ?",
+      texte:
+        "Prévenez vite votre assurance : c'est la responsabilité civile professionnelle qui prend en charge ce genre d'accident, si votre responsabilité est retenue. Ne promettez rien et ne signez rien avant sa réponse. Notez l'heure, le lieu, l'état du sol ou de l'escalier, prenez des photos et gardez les noms des témoins. Le délai pour déclarer est écrit dans votre contrat, souvent cinq jours ouvrés.",
+      page: { href: "/administratif/documents", label: "Voir vos documents" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:toucher?|verser?|sortir|prendre|recuperer?|distribuer?|partager?)"),
+      mots("(?:mes |les |mon |le |nos )?(?:benefices?|dividendes?)"),
+    ],
+    sauf: mots("combien|quel est|impots?"),
+    dit: {
+      titre: "Toucher les bénéfices",
+      texte:
+        "En société, après la fin de l'année : le comptable arrête les comptes, puis les associés votent la part versée en dividendes. Avant, les pertes passées et une réserve obligatoire peuvent en prendre une partie. En entreprise individuelle, vous prélevez librement, mais gardez de quoi payer les impôts et les cotisations. Un bon mois ne suffit pas : regardez l'argent en banque et les paiements à venir. Voyez le montant avec votre expert-comptable.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("poubelles?|bacs?|dechets|ordures|encombrants"), mots("quand|quel jour|quelle heure|a quelle")],
+    sauf: mots("sent\\w*|pue\\w*|odeurs?|nettoy\\w*|combien"),
+    dit: {
+      titre: "Le jour des poubelles",
+      texte:
+        "Je ne connais pas les jours de collecte : votre mairie les donne, par adresse et par type de bac. Sortez les bacs le moins tôt possible et rentrez-les après le passage, car une ville peut mettre une amende. Notez le jour dans le nettoyage pour que l'équipe y pense.",
+      page: { href: "/haccp/nettoyage", label: "Ouvrir le nettoyage" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("four|plaques?|friteuse|plancha|salamandre|lave (?:vaisselle|verres)|cafetiere|machine a cafe"),
+      mots(
+        "(?:met|prend|mettent|prennent) (?:trop de |du |beaucoup de |trop |plus de )temps|(?:chauffe|marche|tourne) (?:mal|lentement|moins bien|trop lentement)|trop lente?|lente? a",
+      ),
+    ],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Un appareil qui chauffe mal",
+      texte:
+        "Regardez le plus simple : porte qui ferme mal, joint usé, tartre, filtre ou brûleur encrassé, trop d'appareils sur la même prise. Nettoyez-le une fois froid et débranché. Si cela continue, signalez la panne avant qu'il s'arrête en plein service. En attendant, contrôlez la température au cœur des plats avec une sonde : un four faible cuit moins que ce qu'il affiche. Au gaz, une flamme jaune ou une odeur : coupez, aérez et appelez.",
+      page: { href: "/administratif/pannes", label: "Signaler la panne" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("livreurs?|coursiers?"), mots("attend\\w*|patiente\\w*|s impatiente|perd patience")],
+    sauf: mots("combien|commandes? attendues?"),
+    dit: {
+      titre: "Un livreur qui attend",
+      texte:
+        "Dites-lui un délai vrai, puis faites passer sa commande avant celles qui viennent d'arriver. Si elle dépasse dix minutes de plus, prévenez la plateforme sur la tablette, et mettez le service en pause si la cuisine est débordée. Vérifiez le contenu et les boissons avant de fermer le sac. Si cela arrive souvent, allongez le temps de préparation annoncé.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:veut|demande|voudrait|reclame|si j augmente|augmenter|je donne|je lui donne)"),
+      mots("\\d+ ?(?:euros?|€) (?:de |en )?plus|\\d+ ?(?:euros?|€) d augmentation|augmentation de \\d+ ?(?:euros?|€)"),
+      mots("par mois|mensuels?|sur (?:son |le )?salaire|d augmentation|augmentation"),
+    ],
+    sauf: mots("loyer|proprietaire|fournisseurs?|clients?|heure|smic"),
+    dit: {
+      titre: "Une augmentation demandée",
+      texte:
+        "Demandez d'abord s'il parle de brut ou de net : 200 € net coûtent bien plus que 200 € brut. Sur un an, comptez douze mois, puis ajoutez les cotisations de l'employeur, que votre cabinet de paie vous donnera pour ce salaire. Comparez avec le coût d'un départ : annonce, extra, formation. Vous pouvez aussi proposer une prime ou une hausse en deux fois. Demandez-moi « Combien coûte un salarié à 2 200 € brut ? » pour situer.",
+      certitude: "partielle",
     },
   },
   {

@@ -10,6 +10,18 @@ export const LIMITES: readonly {
   lien?: { href: string; label: string };
 }[] = [
   {
+    mots: /^(?:il (?:me |nous )?reste )?combien (?:de temps|d heures?|de minutes?) (?:il )?(?:(?:me |nous )?reste(?: t il)? )?(?:avant|jusqu au?|d ici) (?:le |l |la )?(?:service|ouverture|coup de feu|rush|midi|soir)$|^(?:quelle )?heure (?:est il|il est)$|^il est quelle heure$/,
+    titre: "L'heure",
+    texte:
+      "Je ne donne pas l'heure et je ne connais pas l'heure de votre service. Pour ce qui presse avant d'ouvrir, demandez « Que faire en premier ? ». Pour l'équipe, demandez « Qui arrive le premier aujourd'hui ? ».",
+  },
+  {
+    mots: /^(?:si )?(?:je |on |nous )?(?:passe|passons|ajoute|ajoutons|rajoute|mets|met|enleve|enlevons)(?: de)? \d+(?: a \d+)? (?:tables?|places?|couverts?|chaises?)(?: (?:en plus|de plus|en moins))?(?: .*)?$/,
+    titre: "Changer le nombre de tables",
+    texte:
+      "Je ne peux pas le chiffrer : cela dépend du nombre de services où vous êtes complet, et ALTAIR ne connaît pas votre taux de remplissage. Une table de plus ne rapporte que si vous refusez du monde. Comptez les refus pendant deux semaines, puis multipliez les couverts gagnés par votre ticket moyen : demandez « Quel est mon ticket moyen ? ».",
+  },
+  {
     mots: /(?<= |^)(?:(?:mon|mes|les|le|un|ce|ces) )?(?:voisins?|concurrents?|concurrence|(?:autres|d autres) (?:restaurants?|restos?|restaurateurs?|etablissements? du quartier)|restos? d a cote|restaurants? d a cote)(?= |$)(?!.*(?:se plaint|plaint|bruit|plainte|copi\w*|avis|prix|carte|ouvr\w*|chere?s?))(?<=(?:combien|plus|moins|mieux|fait|font|gagne\w*|vend\w*) .*)/,
     titre: "Les autres restaurants",
     texte:
@@ -279,7 +291,7 @@ export const LIMITES: readonly {
       "Je ne choisis pas vos dates. Pour repérer une période calme, demandez-moi « Quel mois est le plus faible ? » ou « Quel jour est le plus calme ? ».",
   },
   {
-    mots: /^(?:quelle quantite (?:de |d )|combien (?:de |d ))(?:pains?|baguettes?|viandes?|poissons?|legumes?|oeufs?|boissons?|bieres?|frites|salades?|desserts?|fromages?)(?: \w+){0,2} (?:commander|prevoir|acheter|preparer|pour(?! \d))(?: .+)?$/,
+    mots: /^(?:quelle quantite (?:de |d )|combien (?:de |d ))(?:(?:bouteilles?|litres?|kilos?|caisses?|cartons?) (?:de |d ))?(?:champagnes?|vins?|huitres?|saumons?|foies? gras|glaces?|fruits?|pains?|baguettes?|viandes?|poissons?|legumes?|oeufs?|boissons?|bieres?|frites|salades?|desserts?|fromages?)(?: \w+){0,2} (?:commander|prevoir|acheter|preparer|pour(?! \d))(?: .+)?$/,
     titre: "Quantité à prévoir",
     texte:
       "Je ne calcule pas la quantité d'un produit pour un jour. Partez des clients : demandez-moi « Combien de couverts prévus samedi prochain ? », puis multipliez par ce que vous servez à une personne. Notez ce qui reste le soir, et corrigez la fois suivante.",
