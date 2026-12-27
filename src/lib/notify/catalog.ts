@@ -216,7 +216,7 @@ export const CATEGORIES: readonly Category[] = [
     code: "avis",
     label: "Avis clients",
     description:
-      "Avis à traiter, avis transmis, actualités Google à valider. L'e-mail ne part que pour un avis mécontent à traiter tout de suite.",
+      "Avis à traiter, avis transmis, actualités Google à valider. Par e-mail : la direction seulement, pour un avis à traiter tout de suite.",
     kinds: ["avis_alerte", "avis_transmis", "google_post_a_valider"],
     modules: ["reputation"],
     needs: ["reviews.view", "reviews.manage"],
