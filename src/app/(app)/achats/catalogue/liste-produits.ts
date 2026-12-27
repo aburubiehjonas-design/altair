@@ -10,6 +10,8 @@ import { useRetrouve } from "@/lib/web/retrouve";
 
 import { familyIcon } from "@/lib/purchasing/product-images";
 
+import { petitEcran, useDuServeur } from "@/components/ui/du-serveur";
+import { apresImage } from "@/lib/web/apres-image";
 import { type CatalogItem, FIRST, PAGE } from "./commun";
 /** La liste des produits : recherche, filtres, pages et dessin par morceaux. */
 export function useListeProduits({
@@ -98,7 +100,10 @@ export function useListeProduits({
   // affichage, ~0,3 s de plus qu'une autre page sur un téléphone lent.
   // Au retour en arrière, toute la page tout de suite : avec 12 lignes seulement, le navigateur ne pouvait pas rendre la place.
   const [opened, setOpened] = useState(estUnRetour);
-  useEffect(() => startTransition(() => setOpened(true)), []);
+  useEffect(() => (opened ? undefined : apresImage(() => startTransition(() => setOpened(true)))), [opened]);
+  // Au téléphone, six produits remplissent l'écran : les autres arrivent dès que la page est affichée.
+  const duServeur = useDuServeur();
+  const [debut] = useState(() => (!duServeur && petitEcran() ? FIRST / 2 : FIRST));
   if (useChanged(`${showAll}|${dq}|${df}|${onlySup}|${favOnly}`)) setDrawn(PAGE);
   useEffect(() => {
     if (!showAll || drawn >= shown.length) return;
@@ -136,7 +141,7 @@ export function useListeProduits({
           a.family.localeCompare(b.family, "fr"),
       );
     let skip = showAll ? 0 : (current - 1) * PAGE,
-      left = Math.min(showAll ? drawn : PAGE, opened ? Infinity : FIRST);
+      left = Math.min(showAll ? drawn : PAGE, opened ? Infinity : debut);
     const out: typeof all = [];
     for (const sec of all) {
       if (left <= 0) break;
@@ -150,7 +155,7 @@ export function useListeProduits({
       out.push({ ...sec, items: part });
     }
     return out;
-  }, [shown, current, showAll, drawn, opened, families]);
+  }, [shown, current, showAll, drawn, opened, debut, families]);
 
   return {
     q,
