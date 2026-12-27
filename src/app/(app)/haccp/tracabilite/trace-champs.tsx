@@ -4,6 +4,8 @@ import { Img } from "@/components/ui/img";
 import { useChanged } from "@/lib/react/use-changed";
 import { useRef, useState } from "react";
 import type { Gs1 } from "@/lib/stock/gs1";
+import { avisDatePassee } from "@/lib/haccp/date-passee";
+import { todayParis } from "@/lib/web/scope";
 import { traceItemByBarcodeAction } from "../actions";
 import { BarcodeScan } from "@/components/stock/barcode-scan";
 import { Input, Label } from "@/components/ui/primitives";
@@ -91,7 +93,9 @@ export function ProductField({
     if (gtin) await onScan(gtin);
     else setScanMsg(null);
     const lus = lot && dlc ? "Lot et date lus" : lot ? "Lot lu" : dlc ? "Date lue" : null;
-    if (lus) setScanMsg((m) => [m, `${lus} sur l'étiquette du carton : à vérifier.`].filter(Boolean).join(" "));
+    // Dit devant le livreur, tant que le carton peut encore être refusé.
+    const passee = avisDatePassee(dlc, todayParis());
+    if (lus) setScanMsg((m) => [passee, m, `${lus} sur l'étiquette du carton : à vérifier.`].filter(Boolean).join(" "));
   };
   return (
     <>
@@ -113,7 +117,11 @@ export function ProductField({
           <BarcodeScan onCode={(c) => void onScan(c)} onGs1={(x) => void onGs1(x)} label="Scanner" />
         </div>
         {scanMsg && (
-          <p data-trace-scan aria-live="polite" className="mt-1 text-xs text-muted">
+          <p
+            data-trace-scan
+            aria-live="polite"
+            className={`mt-1 ${scanMsg.startsWith("Attention") ? "text-sm font-semibold text-danger" : "text-xs text-muted"}`}
+          >
             {scanMsg}
           </p>
         )}
