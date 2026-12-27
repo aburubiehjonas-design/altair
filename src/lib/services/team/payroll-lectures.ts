@@ -8,6 +8,34 @@ import { absenceWhileEmployed, expectedShift, halfAbsent } from "@/lib/services/
 import { canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { payrollSpan } from "@/lib/team/payroll-span";
 
+/** Colonnes utiles au calcul : un mois lit des milliers de pointages, relire les 20 colonnes prenait un tiers du temps (C10-087). */
+const S = schema.shifts;
+const SHIFT_COLUMNS = {
+  id: S.id,
+  establishmentId: S.establishmentId,
+  employeeId: S.employeeId,
+  date: S.date,
+  startTime: S.startTime,
+  endTime: S.endTime,
+  breakMinutes: S.breakMinutes,
+  actualStart: S.actualStart,
+  actualEnd: S.actualEnd,
+  actualBreakMinutes: S.actualBreakMinutes,
+  meals: S.meals,
+  noShow: S.noShow,
+  validatedAt: S.validatedAt,
+};
+const E = schema.clockEvents;
+const EVENT_COLUMNS = {
+  establishmentId: E.establishmentId,
+  employeeId: E.employeeId,
+  kind: E.kind,
+  at: E.at,
+  day: E.day,
+  status: E.status,
+  mealTaken: E.mealTaken,
+};
+
 const cell = (est: string, employeeId: string | null, day: string) => `${est}|${employeeId}|${day}`;
 
 /** Tout ce qu'il faut pour calculer le mois d'un établissement, lu une seule fois. */
@@ -23,7 +51,7 @@ export async function lireMoisDePaie(
   const org = eq(schema.shifts.organizationId, ctx.organizationId);
   const [shifts, events, staff, halfRows] = await Promise.all([
     dbx
-      .select()
+      .select(SHIFT_COLUMNS)
       .from(schema.shifts)
       .where(
         and(
@@ -35,7 +63,7 @@ export async function lireMoisDePaie(
         ),
       ),
     dbx
-      .select()
+      .select(EVENT_COLUMNS)
       .from(schema.clockEvents)
       .where(
         and(
@@ -151,7 +179,7 @@ export async function lireMoisDePaie(
     siblings.length && peopleIds.length
       ? await Promise.all([
           dbx
-            .select()
+            .select(SHIFT_COLUMNS)
             .from(schema.shifts)
             .where(
               and(
@@ -164,7 +192,7 @@ export async function lireMoisDePaie(
               ),
             ),
           dbx
-            .select()
+            .select(EVENT_COLUMNS)
             .from(schema.clockEvents)
             .where(
               and(
