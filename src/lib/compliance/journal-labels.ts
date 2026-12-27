@@ -366,6 +366,7 @@ const EXACT: Record<string, string> = {
   "connect.google_account": "Google : compte choisi",
   "tablet.person_choose": "Tablette : salarié choisi",
   "google.booking_button": "Google : bouton « Réserver » modifié",
+  "google.booking_button_remove": "Google : bouton « Réserver » retiré",
   "review.bulk_reply": "Avis client : réponses groupées",
   "review.reply_correction": "Avis client : réponse corrigée",
   "review.autopublish": "Avis client : publication automatique d'une réponse",
