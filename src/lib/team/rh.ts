@@ -255,7 +255,9 @@ export interface WatchEmployee {
 
 const daysBetween = (a: string, b: string) =>
   Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
-export const frShort = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+/** « 03/01 », avec l'année si elle n'est pas celle de `today` : une DPAE oubliée depuis un an se lisait « embauché le 30/12 » le 28 décembre (C16-294). */
+export const frShort = (iso: string, today?: string) =>
+  `${iso.slice(8, 10)}/${iso.slice(5, 7)}${today && today.slice(0, 4) !== iso.slice(0, 4) ? `/${iso.slice(0, 4)}` : ""}`;
 export const frDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 const inDays = (n: number) => (n === 0 ? "aujourd'hui" : n === 1 ? "demain" : n < 0 ? `il y a ${-n} j` : `dans ${n} j`);
 const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? "s" : ""}`;
@@ -284,7 +286,7 @@ function trialItems(e: WatchEmployee, today: string): WatchItem[] {
       severity: "rouge",
       title: "Rupture d'essai : date de fin à saisir",
       date: e.trialBrokenOn,
-      detail: `${e.name} · lettre envoyée le ${frShort(e.trialBrokenOn)}, contrat toujours ouvert : planning et paie le comptent encore`,
+      detail: `${e.name} · lettre envoyée le ${frShort(e.trialBrokenOn, today)}, contrat toujours ouvert : planning et paie le comptent encore`,
       who: [who],
       href: `${ficheOf(e.id)}?onglet=contrats`,
       action: "Contrat",
@@ -300,7 +302,7 @@ function trialItems(e: WatchEmployee, today: string): WatchItem[] {
         severity: n <= 7 ? "rouge" : "orange",
         title: "Fin de période d'essai",
         date: on,
-        detail: `${e.name}${e.position ? `, ${e.position}` : ""} · le ${frShort(on)} (${inDays(n)})${x ? ` · ${on === c.trialEndDate ? extensionText(x) : `${x.days} jour${x.days > 1 ? "s" : ""} d'absence compris`}` : ""}`,
+        detail: `${e.name}${e.position ? `, ${e.position}` : ""} · le ${frShort(on, today)} (${inDays(n)})${x ? ` · ${on === c.trialEndDate ? extensionText(x) : `${x.days} jour${x.days > 1 ? "s" : ""} d'absence compris`}` : ""}`,
         who: [who],
         href: ficheOf(e.id),
         action: "Fiche",
@@ -333,7 +335,7 @@ function permitItems(e: WatchEmployee, today: string): WatchItem[] {
       severity: "orange",
       title: "Titre de séjour à faire vérifier par la préfecture",
       date: e.permitCheck.before,
-      detail: `${e.name} · embauche le ${frShort(e.permitCheck.startsOn)}, demande à envoyer au plus tard le ${frShort(e.permitCheck.before)}, sauf inscription à France Travail`,
+      detail: `${e.name} · embauche le ${frShort(e.permitCheck.startsOn, today)}, demande à envoyer au plus tard le ${frShort(e.permitCheck.before, today)}, sauf inscription à France Travail`,
       who: [who],
       href: ficheOf(e.id),
       action: "Fiche",
@@ -367,7 +369,7 @@ function contractItems(e: WatchEmployee, today: string): WatchItem[] {
         severity: "orange",
         title: c.kind === "cdd" ? "Fin de CDD" : "Fin de contrat",
         date: c.endDate,
-        detail: `${e.name}${e.position ? `, ${e.position}` : ""} · le ${frShort(c.endDate)} · renouveler ou certificat de travail`,
+        detail: `${e.name}${e.position ? `, ${e.position}` : ""} · le ${frShort(c.endDate, today)} · renouveler ou certificat de travail`,
         who: [who],
         href: `${ficheOf(e.id)}?onglet=contrats`,
         action: "Contrat",
@@ -380,7 +382,7 @@ function contractItems(e: WatchEmployee, today: string): WatchItem[] {
       severity: before < today ? "rouge" : "orange",
       title: before < today ? "Contrat à durée déterminée pas encore remis" : "Contrat à durée déterminée à remettre",
       date: before,
-      detail: `${e.name} · en poste depuis le ${frShort(startedOn)}, à remettre au plus tard le ${frShort(before)} : l'envoyer pour signature, ou ranger l'exemplaire signé dans ses documents`,
+      detail: `${e.name} · en poste depuis le ${frShort(startedOn, today)}, à remettre au plus tard le ${frShort(before, today)} : l'envoyer pour signature, ou ranger l'exemplaire signé dans ses documents`,
       who: [who],
       href: `${ficheOf(e.id)}?onglet=contrats`,
       action: "Contrat",
@@ -393,8 +395,8 @@ function contractItems(e: WatchEmployee, today: string): WatchItem[] {
       title: "DPAE non enregistrée",
       detail:
         e.dpaeHireDate && e.dpaeHireDate <= today
-          ? `${e.name} · en poste depuis le ${frShort(e.dpaeHireDate)} · à déclarer, ou à noter si c'est déjà fait`
-          : `${e.name} · à déclarer avant l'embauche${e.dpaeHireDate ? ` du ${frShort(e.dpaeHireDate)}` : ""}`,
+          ? `${e.name} · en poste depuis le ${frShort(e.dpaeHireDate, today)} · à déclarer, ou à noter si c'est déjà fait`
+          : `${e.name} · à déclarer avant l'embauche${e.dpaeHireDate ? ` du ${frShort(e.dpaeHireDate, today)}` : ""}`,
       who: [{ ...who, since: e.dpaeHireDate ?? undefined }],
       href: `${ficheOf(e.id)}?onglet=contrats#dpae`,
       action: "Contrat",
@@ -428,7 +430,7 @@ function healthItems(list: readonly WatchEmployee[], today: string): WatchItem[]
         key: `visite-mineur-${e.id}`,
         severity: "orange",
         title: "Visite médicale avant l'embauche",
-        detail: `${e.name} · moins de 18 ans : la visite se fait avant le premier jour, le ${frShort(e.minorStartsOn)}`,
+        detail: `${e.name} · moins de 18 ans : la visite se fait avant le premier jour, le ${frShort(e.minorStartsOn, today)}`,
         who: [{ id: e.id, name: e.name, since: e.minorStartsOn }],
         href: `${ficheOf(e.id)}#sante`,
         action: "Voir",
@@ -458,7 +460,7 @@ function healthItems(list: readonly WatchEmployee[], today: string): WatchItem[]
         severity: tooLate ? "rouge" : "orange",
         title: tooLate ? "Visite de reprise en retard" : "Visite de reprise à demander",
         date: before,
-        detail: `${e.name} · ${returnOn > today ? "retour prévu" : "de retour"} le ${frShort(returnOn)} : visite auprès du service de santé au travail avant le ${frShort(before)}, puis date à noter sur sa fiche`,
+        detail: `${e.name} · ${returnOn > today ? "retour prévu" : "de retour"} le ${frShort(returnOn, today)} : visite auprès du service de santé au travail avant le ${frShort(before, today)}, puis date à noter sur sa fiche`,
         who: [{ id: e.id, name: e.name, since: returnOn }],
         href: `${ficheOf(e.id)}#sante`,
         action: "Voir",
@@ -497,7 +499,7 @@ function leaveItems(list: readonly WatchEmployee[], today: string, at: string): 
         key: `retour-arret-${e.id}`,
         severity: "orange",
         title: `${e.name} : congés à lui indiquer après son arrêt`,
-        detail: `Reprise après un arrêt fini le ${frShort(e.sickReturn.to)} · nombre de jours et date limite de report (15 mois) à lui donner avant le ${frShort(e.sickReturn.informBy)}`,
+        detail: `Reprise après un arrêt fini le ${frShort(e.sickReturn.to, today)} · nombre de jours et date limite de report (15 mois) à lui donner avant le ${frShort(e.sickReturn.informBy, today)}`,
         href: `/equipe/conges/${e.id}#retour-arret`,
         action: "Congés",
         date: e.sickReturn.informBy,
@@ -557,7 +559,7 @@ function leaveItems(list: readonly WatchEmployee[], today: string, at: string): 
       n: cpLeft.length,
       // À cinq mois de la date limite, rien ne presse : l'accueil l'annonçait « cette semaine » en décembre (C08-262).
       severity: end <= addDays(today, 60) ? "orange" : "bleu",
-      title: `CP N-1 à solder avant le ${frShort(end)}`,
+      title: `CP N-1 à solder avant le ${frShort(end, today)}`,
       detail: `${plural(cpLeft.length, "salarié")} · ${daysFr(sum)} au total`,
       href: `/rh/conges${at}`,
       action: "Congés",

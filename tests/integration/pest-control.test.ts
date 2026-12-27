@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { providersToFollow } from "@/lib/services/haccp/haccp-attente";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import {
@@ -332,6 +332,15 @@ describe("tour 17 : changement de prestataire, constat, relances", () => {
       .where(eq(CA.establishmentId, e));
     await runPestReminders(new Date("2027-01-06T09:00:00Z"));
     expect(await gaps()).toHaveLength(2);
+    // Clos le 31 janvier : il ne revient pas dès le lendemain, mais après quinze jours (C16-295).
+    await db
+      .update(CA)
+      .set({ closedAt: new Date("2027-01-31T15:00:00Z"), closedBy: A.ctx.userId, actionTaken: "Rendez-vous demandé" })
+      .where(and(eq(CA.establishmentId, e), isNull(CA.closedAt)));
+    await runPestReminders(new Date("2027-02-01T09:00:00Z"));
+    expect(await gaps()).toHaveLength(2);
+    await runPestReminders(new Date("2027-02-16T09:00:00Z"));
+    expect(await gaps()).toHaveLength(3);
   });
 
   it("C01-161 : des nuisibles cochés demandent une activité, sauf si le technicien la remplit sur son lien", async () => {

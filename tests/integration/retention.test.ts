@@ -5,6 +5,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import {
   RetentionError,
   holdRecord,
+  monthsAgo,
   releaseHold,
   retentionOverview,
   runRetention,
@@ -527,4 +528,15 @@ describe("durées de conservation", () => {
     await nuit(91);
     expect(await nom()).toBe("Client anonymisé");
   });
+});
+
+it("C16-293 : en fin de mois, la durée de conservation n'est jamais raccourcie", () => {
+  const cut = (d: string, n: number) =>
+    monthsAgo(new Date(`${d}T03:00:00.000Z`), n)
+      .toISOString()
+      .slice(0, 10);
+  expect(cut("2027-03-31", 1)).toBe("2027-02-28");
+  expect(cut("2027-05-31", 6)).toBe("2026-11-30");
+  expect(cut("2028-02-29", 36)).toBe("2025-02-28");
+  expect(cut("2030-06-15", 24)).toBe("2028-06-15");
 });
