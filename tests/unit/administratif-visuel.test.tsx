@@ -1,13 +1,16 @@
 /** Audit 360°, chantier 05, tour 36 : pages Administratif plus claires, sans rien retirer. Données fictives. */
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { ActivityAsk } from "@/app/(app)/administratif/activity-ask";
 import { ActivityForm } from "@/app/(app)/administratif/controles/activity-form";
 import { GapChart } from "@/app/(app)/administratif/objectif/parts";
 import { SheetForm, type SheetDraft } from "@/app/(app)/administratif/postes/sheet-form";
+import { SettingsForm } from "@/app/(app)/administratif/ventes/qcm/settings-form";
 import { ACTIVITY_QUESTIONS, type Activity } from "@/lib/administratif/catalogue";
 import { SHEET_SECTIONS } from "@/lib/administratif/job-sheets";
 
 vi.mock("@/app/(app)/administratif/controles/actions", () => ({ saveActivityAction: vi.fn() }));
+vi.mock("@/app/(app)/administratif/ventes/actions", () => ({ saveQuizAction: vi.fn() }));
 vi.mock("@/app/(app)/administratif/postes/actions", () => ({ saveSheetAction: vi.fn() }));
 vi.mock("@/app/(app)/administratif/admin-shell", () => ({ AdminShell: () => null }));
 
@@ -57,5 +60,40 @@ describe("Administratif, tour 36", () => {
       );
     expect(chart("16 au 22").match(/h-9 sm:h-auto/g)).toHaveLength(2);
     expect(chart("Lun")).not.toContain("h-9 sm:h-auto");
+  });
+  it("restaurant tout neuf : la liste mène aux questions sur l'activité, déjà ouvertes, et se tait une fois répondu", () => {
+    const flags = (v: boolean | null) =>
+      Object.fromEntries(ACTIVITY_QUESTIONS.map((q) => [q.flag, v])) as unknown as Activity;
+    const ask = (activity: Activity, editable = true) =>
+      renderToStaticMarkup(<ActivityAsk activity={activity} est="e1" editable={editable} />);
+    expect(ask(flags(null))).toContain("5 réponses à donner");
+    expect(ask(flags(null))).toContain("/administratif/controles?e=e1&amp;activite=1");
+    expect(ask({ ...flags(true), terrace: null })).toContain("(terrasse)");
+    expect(ask(flags(false))).toBe("");
+    expect(ask(flags(null), false)).toBe("");
+    const form = (open: boolean) =>
+      renderToStaticMarkup(
+        <ActivityForm establishmentId="e" kind="bar" activity={flags(null)} editable kindEditable open={open} />,
+      );
+    expect(form(true)).toMatch(/<details[^>]* open/);
+    expect(form(false)).not.toMatch(/<details[^>]* open/);
+  });
+  it("QCM sans aucun salarié : pas de bouton qui refuse toujours, mais l'arrêt reste possible", () => {
+    const form = (enabled: boolean, positions: { position: string; count: number }[], hire = true) =>
+      renderToStaticMarkup(
+        <SettingsForm
+          establishmentId="e1"
+          enabled={enabled}
+          initial={{ size: 10, days: [1], positions: [] }}
+          positions={positions}
+          manage
+          hire={hire}
+        />,
+      );
+    expect(form(false, [])).not.toContain("Activer le QCM");
+    expect(form(false, [])).toContain("/equipe/nouveau?e=e1");
+    expect(form(false, [], false)).not.toContain("/equipe/nouveau");
+    expect(form(true, [])).toContain("Arrêter");
+    expect(form(false, [{ position: "Serveur", count: 1 }])).toContain("Activer le QCM");
   });
 });

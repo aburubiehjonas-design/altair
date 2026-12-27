@@ -72,7 +72,7 @@ export default async function AdsPage({
       )}
       {m.level === "attention" && (
         <div className="mb-4">
-          <Alert tone="warning" title="80 % du budget Meta du mois déjà dépensés." />
+          <Alert tone="warning" title="Au moins 80 % du budget Meta du mois déjà dépensés." />
         </div>
       )}
 

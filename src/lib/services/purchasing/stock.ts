@@ -109,6 +109,8 @@ async function derniersAchatsUncached(
         inArray(schema.purchaseInvoices.establishmentId, establishmentIds),
         isNull(schema.purchaseInvoices.cancelledAt),
         eq(schema.purchaseInvoices.kind, "invoice"),
+        // Une ligne offerte (0 €) n'est pas un prix : recettes et stock tombaient à 0 € (C03-285).
+        gt(schema.purchaseInvoiceLines.unitPriceHt, "0"),
         asOf ? lte(schema.purchaseInvoices.invoiceDate, asOf) : undefined,
         itemIds
           ? anyUuid(schema.purchaseInvoiceLines.itemId, itemIds)
@@ -143,8 +145,8 @@ async function derniersAchatsUncached(
           inArray(schema.purchaseOrders.establishmentId, establishmentIds),
           eq(schema.purchaseOrders.status, "received"),
           sql`${schema.purchaseOrderLines.receivedQuantity} > 0`,
-          // Comme la boucle d'avant : seule une ligne avec prix et date compte comme dernier prix.
-          sql`${schema.purchaseOrderLines.receivedUnitPriceHt} IS NOT NULL`,
+          // Seule une ligne avec prix et date compte comme dernier prix ; 0 € = prix inconnu ou offert (C03-285).
+          gt(schema.purchaseOrderLines.receivedUnitPriceHt, "0"),
           sql`${schema.purchaseOrders.receivedDate} IS NOT NULL`,
           asOf ? lte(schema.purchaseOrders.receivedDate, asOf) : undefined,
           ...extra,
@@ -248,6 +250,7 @@ export async function lastPricesUnchecked(
       and(
         eq(P.organizationId, ctx.organizationId),
         inArray(P.establishmentId, establishmentIds),
+        gt(P.unitPriceHt, "0"),
         asOf ? lte(P.invoiceDate, asOf) : undefined,
         itemIds ? anyUuid(P.itemId, itemIds) : undefined,
       ),

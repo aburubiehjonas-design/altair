@@ -13,9 +13,10 @@ import { PhoneMore } from "@/components/ui/phone-more";
 import { loadScope } from "../../scope-data";
 import { pluriel } from "@/lib/format/pluriel";
 import { lienEtablissement } from "@/lib/web/lien-etablissement";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 export const metadata: Metadata = { title: "Analyse de la clientèle" };
-const DAY = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
+const DAY = dateFr({ timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
 const MONTH = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", month: "short", year: "2-digit" });
 const fmt = (iso: string) => DAY.format(new Date(`${iso}T12:00:00Z`));
 const monthLabel = (m: string) => MONTH.format(new Date(`${m}-15T12:00:00Z`));

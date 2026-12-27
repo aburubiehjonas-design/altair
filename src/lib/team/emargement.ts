@@ -15,6 +15,7 @@ import {
   type ClockKind,
   type ClockSession,
 } from "./clock";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 /** « HH:MM » → minutes depuis le début de la journée de service (avant 5 h : +24 h). */
 export function serviceMinutes(hhmm: string): number {
@@ -271,7 +272,7 @@ export function missedClockDue(start: string, nowHHMM: string): boolean {
 export function kioskEveLabel(now: Date): string | null {
   const day = serviceDay(now);
   if (day === parisDate(now)) return null;
-  return new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(
+  return dateFr({ timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(
     new Date(`${day}T12:00:00Z`),
   );
 }

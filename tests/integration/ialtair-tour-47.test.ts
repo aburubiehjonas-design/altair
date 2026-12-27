@@ -70,7 +70,7 @@ describe("la question suivante garde le sujet (C15-429, C15-430)", () => {
   it.each([
     ["Le ticket moyen du soir ?", "et celui du midi ?", /midi/i],
     ["Est-ce que j'ai des contrats qui se terminent bientôt ?", "lesquels en janvier ?", /contrat/i],
-    ["Combien de cafés vendus hier ?", "c'est combien d'argent ?", /cafes/i],
+    ["Combien de cafés vendus hier ?", "c'est combien d'argent ?", /cafés/i],
   ])("%s puis %s", async (q, puis, attendu) => {
     await dire(q);
     expect((await dire(puis, suite)).titre).toMatch(attendu);

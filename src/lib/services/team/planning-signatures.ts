@@ -23,7 +23,7 @@ import { frDate } from "@/lib/team/documents";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
 import { loadAccessContext, organisationOuverte } from "@/lib/services/core/access";
 import { DomainError } from "@/lib/errors";
@@ -919,6 +919,8 @@ export async function sendForSignature(
           target: [R.employeeId, R.period, R.periodStart],
           set: { sentAt: new Date(), sends: sql`${R.sends} + 1`, sentBy: ctx.userId, establishmentId },
         });
+      // Relance : elle remplace la demande encore non lue, au lieu de compter deux plannings à signer (C16-204).
+      await settleNotifications(tx, ctx.organizationId, { kinds: ["planning"], href, userIds: [e.userId!] });
       await dispatchNotification(tx, ctx.organizationId, [e.userId!], {
         category: "planning",
         title: `Votre planning à signer : ${label}`,

@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { BillingState } from "@/lib/billing/state";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
-const day = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long" });
+const day = (d: Date) => dateFr({ timeZone: "Europe/Paris", day: "numeric", month: "long" }).format(d);
 /** Dernier jour gratuit, comme sur la page Abonnement : une période finie à minuit s'arrête la veille. */
 const lastFreeMoment = (until: Date) => new Date(until.getTime() - 1);
 /** Le bandeau n'apparaît que le dernier mois : avant, la date est dans Réglages › Abonnement. */

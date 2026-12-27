@@ -27,6 +27,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
 import { pickEstablishment } from "../../rh/rh-shell";
+import { issueNotes } from "@/lib/services/compliance/maintenance-suivi";
 import { InterventionForm } from "../../maintenance/forms";
 import { AdminShell, linkButton } from "../admin-shell";
 import { LongList, opener } from "../long-list";
@@ -36,7 +37,7 @@ export const metadata: Metadata = { title: "Administratif · Pannes et entretien
 const fr = (iso: string) => iso.split("-").reverse().join("/");
 
 type Issue = Awaited<ReturnType<typeof listIssues>>[number];
-function IssueRow({ i, taken }: { i: Issue; taken?: string }) {
+function IssueRow({ i, taken, news }: { i: Issue; taken?: string; news?: string }) {
   return (
     <li data-issue={i.status}>
       <Link
@@ -51,6 +52,11 @@ function IssueRow({ i, taken }: { i: Issue; taken?: string }) {
             {i.retired && i.status !== "resolu" ? "Équipement retiré" : issueStatusLabel(i.status)}
             {taken && ` par ${taken}`} · {taken && "signalée "}le {fmtDateTime(i.reportedAt)}
           </span>
+          {news && (
+            <span className="mt-0.5 block break-words text-xs font-medium" data-issue-news>
+              {news}
+            </span>
+          )}
         </span>
         {i.status !== "resolu" && !i.retired && (
           <Badge tone={i.severity === "bloquant" ? "danger" : i.severity === "genant" ? "warning" : "neutral"}>
@@ -89,7 +95,13 @@ export default async function IssuesPage({
     retiredEquipment(s.ctx, est.id),
   ]);
   const open = issues.filter((i) => i.status !== "resolu" && !i.retired);
-  const taken = await issuesTakenBy(s.ctx, open);
+  const [taken, notes] = await Promise.all([
+    issuesTakenBy(s.ctx, open),
+    issueNotes(
+      s.ctx,
+      open.map((i) => i.id),
+    ),
+  ]);
   // Un équipement retiré garde ses pannes dans l'historique : elles ne sont plus à suivre.
   const fixed = issues.filter((i) => i.status === "resolu" || i.retired);
   const planned = [...equipment].sort(
@@ -167,7 +179,7 @@ export default async function IssuesPage({
           {open.length ? (
             <LongList
               rows={open.map((i) => (
-                <IssueRow key={i.id} i={i} taken={taken.get(i.id)?.by} />
+                <IssueRow key={i.id} i={i} taken={taken.get(i.id)?.by} news={notes.get(i.id)?.[0]?.text} />
               ))}
             />
           ) : (

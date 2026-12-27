@@ -10,12 +10,11 @@ import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { pluriel } from "@/lib/format/pluriel";
 import { nombre } from "@/lib/format/nombre";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 export const metadata: Metadata = { title: "Fiches clients" };
 const fmt = (iso: string) =>
-  new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(
-    new Date(`${iso}T12:00:00Z`),
-  );
+  dateFr({ timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(new Date(`${iso}T12:00:00Z`));
 
 export default async function CustomersPage({
   searchParams,

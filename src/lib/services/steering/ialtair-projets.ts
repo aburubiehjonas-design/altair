@@ -173,7 +173,12 @@ export async function finDePeriode(d: Demande): Promise<Bloc | null> {
   if (addDaysIso(d.today, FORECAST_MAX_DAYS - 1) < to) return null;
   // Une semaine se compare aux mêmes jours (364 jours avant), un mois ou une année aux mêmes dates.
   const recul = (j: string) => (p.nature === "semaine" ? addDaysIso(j, -364) : unAnAvant(j));
-  const an = d.contre?.entiere ?? { from: recul(from), to: recul(to) };
+  const unAn = { from: recul(from), to: recul(to) };
+  // « C'est mieux que l'an dernier ? » : tout le mois, et non les seuls jours déjà passés (C15-789).
+  const lAnDernier =
+    !!d.contre && d.contre.entiere.from >= addDaysIso(unAn.from, -3) && d.contre.entiere.to <= addDaysIso(unAn.to, 3);
+  const contreDit = d.contre && !lAnDernier ? minuscule(d.contre.dit) : null;
+  const an = d.contre && !lAnDernier ? d.contre.entiere : unAn;
   const hier = { from, to: addDaysIso(d.today, -1) };
   const [fait, avant, f, retard] = await Promise.all([
     ventes(d, hier),
@@ -190,13 +195,13 @@ export async function finDePeriode(d: Demande): Promise<Bloc | null> {
   const estime = { ...fait.ca, value: total.toFixed() };
   // Un an avant à moitié vide ferait croire à une très bonne année.
   const comparable = !absent(avant.ca) && (!!d.contre || avant.jours * 10 >= fait.jours * 9);
-  const e = comparable ? evolution(estime, avant.ca, d.contre?.dit ?? "un an avant") : null;
+  const e = comparable ? evolution(estime, avant.ca, contreDit ?? "un an avant") : null;
   // « Décembre sera meilleur que novembre ? » : oui ou non d'abord, et de combien.
   const plus = d.contre && e ? total.sub(Money.of(avant.ca.value!)).round() : null;
   const enTete =
     !plus || plus.isZero()
       ? ""
-      : `${plus.isNegative() ? "Sans doute moins" : "Sans doute plus"} que ${minuscule(d.contre!.dit)} : ${formatEUR(plus.isNegative() ? plus.negate() : plus)} HT de ${plus.isNegative() ? "moins" : "plus"}. `;
+      : `${plus.isNegative() ? "Sans doute moins" : "Sans doute plus"} ${contreDit ? `que ${contreDit}` : "qu'un an avant"} : ${formatEUR(plus.isNegative() ? plus.negate() : plus)} HT de ${plus.isNegative() ? "moins" : "plus"}. `;
   return blocChiffres("prevision_ca", d, entiere, {
     texte: `${enTete}Environ ${formatEUR(total)} HT à la fin de la période : ${formatEUR(realise)} déjà faits et ${formatEUR(prevu)} prévus d'ici au ${frDate(to)}.`,
     points: [

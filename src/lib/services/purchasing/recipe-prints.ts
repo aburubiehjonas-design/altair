@@ -23,6 +23,7 @@ import { typedNumber } from "@/lib/format/nombre-saisi";
 import { pluriel } from "@/lib/format/pluriel";
 import { allergenLabel } from "@/lib/recipes/allergens";
 import { kitchenQty } from "@/lib/recipes/kitchen-quantity";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 export interface PrintedFile {
   bytes: Uint8Array;
@@ -32,7 +33,7 @@ type Recipe = NonNullable<Awaited<ReturnType<typeof getRecipe>>>;
 
 const MISSING = "Donnée manquante";
 const longDay = (d: Date) =>
-  d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", year: "numeric" });
+  dateFr({ timeZone: "Europe/Paris", day: "numeric", month: "long", year: "numeric" }).format(d);
 const portions = (n: string) => pluriel(formatQuantity(n), "portion");
 const pct = (d: { toString(): string }) => `${d.toString().replace(".", ",").replace(/^-/, "−")} %`;
 const courseLabel = (code: string) => COURSES.find((c) => c.code === code)?.label ?? code;

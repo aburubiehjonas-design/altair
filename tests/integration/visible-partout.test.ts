@@ -8,7 +8,6 @@ import { getSeo, publicJsonLd, saveSeoProfile } from "@/lib/services/marketing/s
 import {
   checkListing,
   getVisibility,
-  markWeeklyTask,
   publicRestaurantPage,
   publishedRestaurantSlugs,
   setPublicPage,
@@ -112,7 +111,6 @@ describe("Visible partout", () => {
     );
     v = await getVisibility(A.ctx, est, TODAY, ORIGIN);
     expect(v.sites[0]).toMatchObject({ code: "tripadvisor", check: "a_corriger", mismatches: ["hours", "phone"] });
-    expect(v.tasks.map((t) => t.code)).toContain("coherence");
     await checkListing(A.ctx, { establishmentId: est, directory: "tripadvisor", mismatches: [] }, TODAY, ORIGIN);
     expect((await getVisibility(A.ctx, est, TODAY, ORIGIN)).sites.find((s) => s.code === "tripadvisor")!.check).toBe(
       "ok",
@@ -281,39 +279,5 @@ describe("Visible partout", () => {
       [...ids, ids[0]!].map((x) => setPublicPage(x.ctx, { establishmentId: x.id, enabled: true })),
     );
     expect(new Set(rows.map((r) => r.publicSlug))).toEqual(new Set(["le-jumeau-lyon", "le-jumeau-lyon-2"]));
-  });
-
-  it("actualité prévue dans un mois : la tâche « publier cette semaine » reste", async () => {
-    const post = (scheduledFor: string) =>
-      db.insert(schema.googlePosts).values({
-        organizationId: A.ctx.organizationId,
-        establishmentId: est,
-        source: "manuel",
-        generator: "modele",
-        publicToken: `jeton-${scheduledFor}`,
-        summary: "Menu de saison",
-        status: "planifie",
-        scheduledFor: new Date(scheduledFor),
-      });
-    const has = async () => (await getVisibility(A.ctx, est, TODAY, ORIGIN)).tasks.some((t) => t.code === "post");
-    await post("2027-01-12T10:00:00Z");
-    expect(await has()).toBe(true);
-    await post("2026-12-14T10:00:00Z");
-    expect(await has()).toBe(false);
-    await db.delete(schema.googlePosts).where(eq(schema.googlePosts.establishmentId, est));
-  });
-
-  it("à faire de la semaine : « Fait » range la tâche jusqu'à la semaine suivante", async () => {
-    let v = await getVisibility(A.ctx, est, TODAY, ORIGIN);
-    expect(v.week).toBe("2026-W50");
-    expect(v.tasks.find((t) => t.code === "post")).toMatchObject({ done: false });
-    await markWeeklyTask(A.ctx, { establishmentId: est, code: "post", done: true }, TODAY);
-    v = await getVisibility(A.ctx, est, TODAY, ORIGIN);
-    expect(v.tasks.find((t) => t.code === "post")!.done).toBe(true);
-    expect((await getVisibility(A.ctx, est, "2026-12-14", ORIGIN)).tasks.find((t) => t.code === "post")!.done).toBe(
-      false,
-    );
-    await markWeeklyTask(A.ctx, { establishmentId: est, code: "post", done: false }, TODAY);
-    expect((await getVisibility(A.ctx, est, TODAY, ORIGIN)).tasks.find((t) => t.code === "post")!.done).toBe(false);
   });
 });

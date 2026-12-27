@@ -55,13 +55,13 @@ describe("journal lisible", () => {
     const { rows } = await listAuditLog(A.ctx, {});
     const est = rows.find((r) => r.action === "establishment.update")!;
     expect(est).toMatchObject({
-      label: "Établissement : modification",
+      label: "Fiche de l'établissement modifiée",
       module: "compte",
       moduleLabel: "Compte et accès",
       entityLabel: "Établissement",
       entityName: "Café du Port",
     });
-    expect(est.summary).toBe("Établissement : modification · Modifié : nom");
+    expect(est.summary).toBe("Fiche de l'établissement modifiée · Modifié : nom");
     const po = rows.find((r) => r.action === "purchase_order.send")!;
     expect(po).toMatchObject({ label: "Commande fournisseur envoyée", module: "achats", entityName: "BC-42" });
     const unknown = rows.find((r) => r.action === "zz_inconnu.faire")!;

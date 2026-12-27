@@ -29,6 +29,7 @@ import {
   orderPacksUnchecked,
   saveOrderDraft,
 } from "@/lib/services/purchasing/orders";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 /* ───────────── Lecture ───────────── */
 
@@ -431,12 +432,12 @@ export async function assertDeliveryDate(
   if (isDeliverable(d, today, hhmm, s)) return;
   const first = earliestDelivery(today, hhmm, s);
   const fr = (iso: string) =>
-    new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", {
+    dateFr({
       weekday: "long",
       day: "numeric",
       month: "long",
       timeZone: "UTC",
-    });
+    }).format(new Date(`${iso}T12:00:00Z`));
   throw new OrderError(
     `${s.name} ne peut pas livrer le ${fr(d)}${first ? ` : première livraison possible le ${fr(first)}` : ""}.`,
   );

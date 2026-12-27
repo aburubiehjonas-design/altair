@@ -1,5 +1,6 @@
 /** Détail des congés : soldes de congés payés et ce qui reste à vérifier. */
 import { fmtDays, isNegative } from "@/lib/team/leave";
+import { pluriel } from "@/lib/format/pluriel";
 import { Alert } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { fr, type Detail } from "./conges-commun";
@@ -75,6 +76,22 @@ export function CompteursCp({
           Le contrat précédent s&apos;est terminé le {fr(cp.settledOn)} : ses congés non pris sont en principe payés
           avec le solde de tout compte. S&apos;ils ont été conservés, ajoutez-les plus bas comme reprise.
         </Alert>
+      )}
+
+      {row.splitLeave && (
+        <div id="fractionnement" className="scroll-mt-24">
+          <Alert
+            tone="info"
+            title={`Fractionnement : ${pluriel(row.splitLeave.extra, "jour")} de congés en plus à vérifier`}
+          >
+            Au moins 12 jours de suite pris avant le 31 octobre, puis {fmtDays(row.splitLeave.winter)} ouvrables posés
+            entre le {fr(row.splitLeave.from)} et le {fr(row.splitLeave.to)}, 5e semaine non comprise (C. trav. art.
+            L3141-23). Ces jours ne sont pas dans le solde. Un accord d&apos;entreprise ou une renonciation écrite du
+            salarié peut les écarter.
+            {canManage &&
+              " S'ils sont dus, ajoutez-les plus bas, dans Reprises et corrections, avec le motif « Fractionnement »."}
+          </Alert>
+        </div>
       )}
 
       {row.sickReturn && <RetourArret row={row} retour={row.sickReturn} toldOn={toldOn} canManage={canManage} />}

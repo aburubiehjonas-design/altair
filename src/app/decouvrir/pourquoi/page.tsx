@@ -26,7 +26,7 @@ const BELIEFS: [string, string][] = [
   ],
   [
     "Ceux qui ne savent pas par où commencer",
-    "Les logiciels du métier sont nombreux, chers et compliqués à comparer. ALTAIR réunit l'essentiel au même endroit, avec les mêmes gestes partout.",
+    "Les logiciels du métier sont nombreux et difficiles à comparer. ALTAIR réunit l'essentiel au même endroit, avec les mêmes gestes partout.",
   ],
   [
     "Ceux qui veulent juste que ça marche",

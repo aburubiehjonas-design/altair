@@ -219,7 +219,7 @@ export default async function RhHourBankPage({
                         </Label>
                         <Input id="r-h" name="hours" defaultValue={asInput(yearEnd)} className="w-28" />
                       </div>
-                      <div className="min-w-64 flex-1">
+                      <div className="min-w-[min(16rem,100%)] flex-1">
                         <Label htmlFor="r-m" required>
                           Motif
                         </Label>
@@ -247,7 +247,7 @@ export default async function RhHourBankPage({
                         <Label htmlFor="c-d">Date</Label>
                         <Input id="c-d" name="date" type="date" defaultValue={past ? `${year}-12-31` : today} />
                       </div>
-                      <div className="min-w-64 flex-1">
+                      <div className="min-w-[min(16rem,100%)] flex-1">
                         <Label htmlFor="c-m" required>
                           Motif
                         </Label>

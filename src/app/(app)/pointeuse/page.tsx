@@ -16,6 +16,7 @@ import { StaffSearch, nomCherche, parNom } from "./staff-search";
 import { ChoixDuJour, Chiffres } from "./jour";
 import { CartesJournee, TableauJournee } from "./journee";
 import { Saisie } from "./saisie";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 export const metadata: Metadata = { title: "Pointeuse" };
 
@@ -42,7 +43,7 @@ export default async function ClockDayPage({
   const aRegarder = sp.voir === "regarder";
   const rows = parNom(b?.rows ?? [], cherche).filter((r) => !aRegarder || r.issues.length > 0);
   const waiting = b?.rows.reduce((t, r) => t + r.pending, 0) ?? 0;
-  const label = new Intl.DateTimeFormat("fr-FR", {
+  const label = dateFr({
     timeZone: "UTC",
     weekday: "long",
     day: "numeric",

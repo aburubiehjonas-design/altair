@@ -12,6 +12,7 @@ import { EstablishmentSelect } from "./grid";
 import { LatinNamesNotice } from "@/components/team/latin-names-notice";
 import { hm } from "./format";
 import { ViewSwitch } from "./view-switch";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 type Props = {
   m: PlanningMonthView;
@@ -21,12 +22,12 @@ type Props = {
   today: string;
 };
 const longDay = (iso: string) =>
-  new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", {
+  dateFr({
     weekday: "long",
     day: "numeric",
     month: "long",
     timeZone: "UTC",
-  });
+  }).format(new Date(`${iso}T12:00:00Z`));
 const hours = (t: string[]) =>
   t
     .map((x) => {

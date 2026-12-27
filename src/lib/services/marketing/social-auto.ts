@@ -21,6 +21,7 @@ import { loadAccessContext, organisationOuverte } from "@/lib/services/core/acce
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { notify } from "@/lib/services/core/feedback";
+import { settleNotifications } from "@/lib/services/core/notification-center";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { closedDays, estInfo, gatherCommonFacts, menuDrinks } from "@/lib/services/marketing/post-facts";
 import { reputationPolicyFor } from "@/lib/services/marketing/reputation-policy";
@@ -278,14 +279,30 @@ export async function generateAutoPosts(now = new Date(), dbx: DB = defaultDb): 
       if ((await automationState(st.organizationId, dbx)).paused) continue;
       const r = await prepareFor(st, now, dbx);
       created += r.created;
-      if (r.toApprove)
-        await notify(dbx, st.organizationId, await marketingManagers(st.organizationId, st.establishmentId, dbx), {
-          kind: "social_a_valider",
-          establishmentId: st.establishmentId,
-          title: `${r.toApprove} publication${r.toApprove > 1 ? "s" : ""} Instagram / Facebook à valider`,
-          body: `${r.toApprove > 1 ? "Préparées" : "Préparée"} automatiquement par ALTAIR : relisez puis validez ou écartez.`,
-          href: st.autoNetworks.includes("instagram") ? "/instagram" : "/facebook",
+      if (r.toApprove) {
+        const to = await marketingManagers(st.organizationId, st.establishmentId, dbx);
+        const href = `/${st.autoNetworks.includes("instagram") ? "instagram" : "facebook"}?e=${st.establishmentId}`;
+        // Le nouveau message compte tout ce qui attend et remplace celui de la veille, encore non lu (C16-206).
+        await dbx.transaction(async (tx) => {
+          const n = await tx.$count(
+            P,
+            and(
+              eq(P.organizationId, st.organizationId),
+              eq(P.establishmentId, st.establishmentId),
+              eq(P.status, "a_valider"),
+            ),
+          );
+          if (!n) return;
+          await settleNotifications(tx, st.organizationId, { kinds: ["social_a_valider"], href, userIds: to });
+          await notify(tx, st.organizationId, to, {
+            kind: "social_a_valider",
+            establishmentId: st.establishmentId,
+            title: `${n} publication${n > 1 ? "s" : ""} Instagram / Facebook à valider`,
+            body: `${n > 1 ? "Préparées" : "Préparée"} automatiquement par ALTAIR : relisez puis validez ou écartez.`,
+            href,
+          });
         });
+      }
     } catch (e) {
       console.error("[réseaux sociaux] préparation", st.establishmentId, e);
     }

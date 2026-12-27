@@ -1,5 +1,5 @@
 import { formulaireRefuse } from "@/lib/web/poids-envoi";
-import { SAISIE_A_REMETTRE } from "@/lib/web/saisie-gardee";
+import { SAISIE_A_REMETTRE } from "@/lib/web/saisie-signaux";
 
 /**
  * Coupure de réseau pendant un envoi (cave, cuisine, 4G faible) : la saisie reste à l'écran avec un message, au lieu de la

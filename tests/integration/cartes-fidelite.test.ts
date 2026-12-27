@@ -5,7 +5,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { anonymizeCustomer, createCustomer, mergeCustomers, setConsent } from "@/lib/services/reservations/customers";
 import { runAccountClosures } from "@/lib/services/account/account-closure";
-import { customerLoyalty, saveProgram } from "@/lib/services/marketing/loyalty";
+import { customerLoyalty, loyaltyOverview, saveProgram } from "@/lib/services/marketing/loyalty";
 import {
   canStampCards,
   cardKpis,
@@ -130,6 +130,11 @@ describe("cartes de fidélité (v0.571)", () => {
       .returning();
     await createCardForCustomer(A.ctx, { customerId: vide!.id, establishmentId: est });
     expect(await cardKpis(A.ctx, p, TODAY)).toMatchObject({ cards: 2, active90: 1, returning: 1 });
+    // Carte prise au comptoir, pas encore de tampon : le client est dans la liste des membres (C04-265).
+    const o = await loyaltyOverview(A.ctx, est, TODAY);
+    expect(o.members.map((m) => m.lastName).sort()).toEqual(["Jamais venue", "Test"]);
+    expect(o.members.find((m) => m.lastName === "Jamais venue")).toMatchObject({ visits: 0, state: { progress: 0 } });
+    expect(o.totals).toMatchObject({ members: 2, rewardsAvailable: 0 });
     await db.delete(schema.loyaltyCards).where(eq(schema.loyaltyCards.customerId, vide!.id));
   });
 

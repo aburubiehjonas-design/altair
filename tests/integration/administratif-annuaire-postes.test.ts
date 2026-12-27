@@ -275,12 +275,14 @@ describe("fiches de poste", () => {
     await expect(saveJobSheet(A.ctx, { ...f, mission: "" })).rejects.toThrow(JobSheetError);
   });
   it("signature : envoi, version suivante à renvoyer, salarié d'un autre poste refusé", async () => {
+    expect((await getJobSheet(A.ctx, sheet)).mailReady).toBe(false);
     await expect(sendJobSheet(A.ctx, sheet, serveuse)).rejects.toThrow(SignatureError);
     await saveMailSettings(
       A.ctx,
       { address: "resto@gmail.com", senderName: "Bistrot Fiches", appPassword: "abcdabcdabcdabcd" },
       "https://altair.exemple.test",
     );
+    expect((await getJobSheet(A.ctx, sheet)).mailReady).toBe(true);
     await sendJobSheet(A.ctx, sheet, serveuse);
     const S = schema.signatureRequests;
     const [r] = await db.select().from(S).where(eq(S.jobSheetId, sheet));

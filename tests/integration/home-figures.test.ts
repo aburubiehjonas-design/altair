@@ -296,7 +296,11 @@ describe("Accueil › À faire et Aujourd'hui", () => {
     expect(await papersToDeposit(A.ctx, [...board.pieces, ...board.others])).toHaveLength(papers!.missing);
     expect(plain(todo.tasks[1]!.detail)).toBe("201,00 € TTC · la plus ancienne était due le 10/12/2026");
     expect(todo).toMatchObject({ covered: ["finance", "administratif"], failed: [], sites: { read: 1, total: 1 } });
-    expect((await homeTodo(A.ctx, FINANCE, NOW, [bistrot])).tasks.map((t) => t.level)).toEqual(["temps"]);
+    // Le bistrot n'a plus de ventes depuis le 20 (C08-224) ; rien du café ne s'y mêle.
+    expect((await homeTodo(A.ctx, FINANCE, NOW, [bistrot])).tasks.map((t) => [t.level, t.title])).toEqual([
+      ["semaine", "Ventes à importer"],
+      ["temps", expect.stringMatching(/^\d+ papiers à déposer$/)],
+    ]);
   });
 
   it("salarié au planning puis déclaré malade : compté absent, pas présent ; un repos travaillé reste présent", async () => {

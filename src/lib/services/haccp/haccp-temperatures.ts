@@ -219,7 +219,11 @@ export async function recordTemperatures(
         category: "hygiene",
         kind: "temperature_hors_plage",
         title: one ? `${line(one)} hors plage` : `${bad.length} équipements hors plage`,
-        body: one ? `Action indiquée : ${one.correctiveAction ?? "—"}` : bad.map(line).join(" · "),
+        body: one
+          ? `Action indiquée : ${one.correctiveAction ?? "—"}`
+          : [...bad.slice(0, 5).map(line), ...(bad.length > 5 ? [`et ${pluriel(bad.length - 5, "autre")}`] : [])].join(
+              " · ",
+            ),
         href: `/haccp/temperatures?e=${data.establishmentId}`,
       });
     }
@@ -232,7 +236,7 @@ export async function recordTemperatures(
         kind: "releve_saisi_en_retard",
         title: `${pluriel(late.length, "relevé saisi")} en retard`,
         // Tous nommés : seul le premier l'était, les autres se découvraient en ouvrant la page.
-        body: `${late.map((r) => byId.get(r.equipmentId)?.name ?? "Équipement").join(", ")} : ${lateEntryText(late[0]!.readAt, late[0]!.createdAt) ?? "saisi en retard"}`,
+        body: `${late.map((r) => byId.get(r.equipmentId)?.name ?? "Équipement").join(", ")} : ${(lateEntryText(late[0]!.readAt, late[0]!.createdAt) ?? "saisi en retard").replace(/^saisi en retard : /, "")}`,
         href: `/haccp/temperatures?e=${data.establishmentId}`,
       });
     }

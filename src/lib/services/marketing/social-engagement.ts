@@ -7,6 +7,7 @@
  * - Comparer son compte Instagram à 5 comptes professionnels publics (Business Discovery, lecture seule).
  */
 import { and, desc, eq, gte, inArray, isNull, ne, sql } from "drizzle-orm";
+import { deLieu } from "@/lib/format/lieu";
 import { randomBytes } from "node:crypto";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { siLibre } from "@/lib/db/verrou";
@@ -17,6 +18,7 @@ import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { writeAudit } from "@/lib/services/core/audit";
 import { SocialError } from "@/lib/services/marketing/social-commun";
 import { engagementConnection } from "@/lib/services/marketing/social-connexion";
+import { tellPostToApprove } from "@/lib/services/marketing/social-envoi";
 import {
   COMMENT_MAX_CHARS,
   MetaError,
@@ -343,6 +345,11 @@ export async function copyPostToEstablishments(
         entityType: "social_post",
         entityId: r!.id,
         after: { from: p.id, establishmentId: t, scheduledAt: at.toISOString() },
+      });
+      await tellPostToApprove(tx, ctx.organizationId, ctx.userId, {
+        id: r!.id,
+        establishmentId: t,
+        from: `Copie d'une publication ${deLieu(from.name)}`,
       });
     }
     return { created: created.length, skipped, scheduledAt: at };

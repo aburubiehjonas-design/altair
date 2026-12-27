@@ -969,26 +969,7 @@ export async function prepareXhsPosts(now = new Date(), dbx: DB = defaultDb): Pr
         or(eq(F.autoPhotos, true), eq(F.autoClosures, true), eq(F.autoMenus, true), eq(F.autoInstagram, true)),
       ),
     );
-  let total = 0;
-  for (const { f, name } of list) {
-    try {
-      const { n, held } = await prepareFor(f, now, dbx);
-      const ready = f.autoReady && !held;
-      total += n;
-      if (n)
-        await notify(dbx, f.organizationId, await managers(f.organizationId, f.establishmentId, dbx), {
-          kind: "xiaohongshu_a_valider",
-          title: `${n} publication${n > 1 ? "s" : ""} Xiaohongshu ${ready ? (n > 1 ? "prêtes" : "prête") : "à valider"}`,
-          body: ready
-            ? `${name} : le téléphone sonnera à l'heure de publier.`
-            : `${name} : relisez, puis validez ou annulez.`,
-          href: `/xiaohongshu?e=${f.establishmentId}`,
-        });
-    } catch (e) {
-      console.error("[xiaohongshu] préparation", f.establishmentId, e);
-    }
-  }
-  // Une proposition jamais validée, dont la date est passée depuis deux jours, est écartée.
+  // Une proposition jamais validée, dont la date est passée depuis deux jours, est écartée : avant l'annonce, qui compte ce qui reste.
   await dbx
     .update(P)
     .set({ status: "annulee", updatedAt: now })
@@ -999,7 +980,39 @@ export async function prepareXhsPosts(now = new Date(), dbx: DB = defaultDb): Pr
         lt(P.scheduledAt, new Date(now.getTime() - 2 * 86_400_000)),
       ),
     );
+  let total = 0;
+  for (const { f, name } of list) {
+    try {
+      const { n, held } = await prepareFor(f, now, dbx);
+      const ready = f.autoReady && !held;
+      total += n;
+      if (n) await annoncer(f, name, ready, dbx);
+    } catch (e) {
+      console.error("[xiaohongshu] préparation", f.establishmentId, e);
+    }
+  }
   return total;
+}
+
+/** Compte tout ce qui attend dans cet état ; le planificateur règle l'annonce précédente, encore non lue (C16-210). */
+async function annoncer(f: typeof F.$inferSelect, name: string, ready: boolean, dbx: DB) {
+  const n = await dbx.$count(
+    P,
+    and(
+      eq(P.organizationId, f.organizationId),
+      eq(P.establishmentId, f.establishmentId),
+      eq(P.status, ready ? "prete" : "a_valider"),
+    ),
+  );
+  if (!n) return;
+  await notify(dbx, f.organizationId, await managers(f.organizationId, f.establishmentId, dbx), {
+    kind: "xiaohongshu_a_valider",
+    title: `${n} publication${n > 1 ? "s" : ""} Xiaohongshu ${ready ? (n > 1 ? "prêtes" : "prête") : "à valider"}`,
+    body: ready
+      ? `${name} : le téléphone sonnera à l'heure de publier.`
+      : `${name} : relisez, puis validez ou annulez.`,
+    href: `/xiaohongshu?e=${f.establishmentId}`,
+  });
 }
 
 async function prepareFor(f: typeof F.$inferSelect, now: Date, dbx: DB): Promise<{ n: number; held: number }> {

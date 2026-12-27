@@ -291,3 +291,86 @@ export function fromCredits(
     };
   });
 }
+
+/**
+ * Papiers de sortie à remettre le jour du départ (C08-223). Une personne : sa fiche s'ouvre sur les documents à préparer ;
+ * plusieurs : la liste des anciens salariés.
+ */
+export function fromExitPapers(
+  rows: readonly { id: string; establishmentId: string; name: string; leftOn: string }[],
+  place: (establishmentId: string) => string | null,
+): TodoTask[] {
+  return [...new Set(rows.map((r) => r.establishmentId))].map((id) => {
+    const mine = rows.filter((r) => r.establishmentId === id);
+    const one = mine.length === 1 ? mine[0]! : null;
+    return {
+      ...line(
+        "rh-sortie",
+        mine.length,
+        { one: "Départ", many: "Départs", end: " : papiers de sortie à remettre" },
+        { id, name: place(id) },
+        {
+          module: "rh",
+          level: "semaine",
+          minutes: 10 * mine.length,
+          detail: one
+            ? `${one.name}, contrat terminé le ${one.leftOn.split("-").reverse().join("/")}`
+            : names(mine.map((r) => r.name)),
+          href: one ? `/equipe/${one.id}?onglet=documents&fenetre=generer` : `/equipe?statut=sortis&e=${id}`,
+          action: "Préparer",
+        },
+      ),
+      date: mine[0]!.leftOn,
+    };
+  });
+}
+
+/** Heures du mois passé à envoyer à la comptable, attendues le 10 ; après, le retard se dit (C08-222). */
+export function fromMonthToSend(
+  m: { establishmentId: string; month: string; late: boolean },
+  today: string,
+  place: string | null,
+): TodoTask {
+  return {
+    key: `rh-mois-${m.establishmentId}`,
+    module: "rh",
+    level: "semaine",
+    title: `Envoyer ${monthLabel(m.month)} à la comptable${m.late ? " : en retard" : ""}`,
+    detail: [m.late ? "attendu avant le 10" : "avant le 10", place].filter(Boolean).join(" · "),
+    date: `${today.slice(0, 7)}-10`,
+    amount: null,
+    minutes: 10,
+    href: `/rh/fin-de-mois?e=${m.establishmentId}&mois=${m.month}`,
+    action: "Préparer",
+    ...(place ? { place } : {}),
+  };
+}
+
+/** Ventes qui n'arrivent plus (C08-224) : « En bref » disait les chiffres incomplets, rien ne disait quoi faire. */
+export function fromMissingSales(
+  rows: readonly { id: string; until: string; missing: number; linked: boolean }[],
+  place: (establishmentId: string) => string | null,
+): TodoTask[] {
+  return rows.map((r) => {
+    const name = place(r.id);
+    return {
+      key: `finance-ventes-${r.id}`,
+      module: "finance",
+      level: "semaine",
+      title: r.linked ? "La caisse n'envoie plus de ventes" : "Ventes à importer",
+      detail: [
+        `dernière vente reçue le ${r.until.split("-").reverse().join("/")}`,
+        `${r.missing} jours d'ouverture sans vente`,
+        name,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      date: r.until,
+      amount: null,
+      minutes: 5,
+      href: `${r.linked ? "/ventes/caisse" : "/ventes"}?e=${r.id}`,
+      action: r.linked ? "Vérifier" : "Importer",
+      ...(name ? { place: name } : {}),
+    };
+  });
+}

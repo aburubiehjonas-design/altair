@@ -1,5 +1,6 @@
 /** Journal d'administration : dates et mots communs (voir `page.tsx`). */
 import { parseAuditFilters, auditAuthor, type ReadableAuditRow } from "@/lib/services/compliance/audit-journal";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 /** Filtres lus dans l'adresse, sans le numéro de page. */
 export type Filtres = Omit<ReturnType<typeof parseAuditFilters>, "page">;
@@ -22,7 +23,7 @@ export const SHORT = new Intl.DateTimeFormat("fr-FR", {
   dateStyle: "short",
   timeStyle: "short",
 });
-const DAY = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", dateStyle: "full" });
+const DAY = dateFr({ timeZone: "Europe/Paris", dateStyle: "full" });
 export const HOUR = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", timeStyle: "short" });
 export const author = (r: ReadableAuditRow) => auditAuthor(r);
 export const place = (r: ReadableAuditRow) =>

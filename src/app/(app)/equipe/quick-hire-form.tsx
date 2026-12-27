@@ -15,11 +15,9 @@ import {
   hcrPosition,
   type ContractKind,
 } from "@/lib/team/hr";
-import { minimumHourlyOn } from "@/lib/team/minimum-wage";
+import { tauxAPreremplir } from "@/lib/team/minimum-wage";
 
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
-const fr = (v: string) =>
-  (v.split(".")[1]?.length === 4 ? v.replace(/0+$/, "").replace(/\.$/, "") : v).replace(".", ",");
 
 /**
  * Embauche en 8 champs (audit RH R-13) : ce qui fait le contrat, plus l'e-mail. Le salarié complète ensuite lui-même son
@@ -45,13 +43,22 @@ export function QuickHireForm({ establishments }: { establishments: { id: string
   // Minimum proposé par ALTAIR : tant que personne ne l'a corrigé, il suit le poste et la date. Il restait celui du
   // premier poste choisi, donc trop bas pour un poste mieux classé (C02-135).
   const [proposed, setProposed] = useState("");
-  const propose = (posLabel: string, on: string) => {
+  const propose = (posLabel: string, on: string, genre = kind) => {
     const pos = hcrPosition(posLabel);
-    if (!pos || (rate.trim() && rate !== proposed)) return;
-    const m = minimumHourlyOn(pos.level, pos.step, /^\d{4}-\d{2}-\d{2}$/.test(on) ? on : today());
-    if (!m) return;
-    setRate(fr(m.hourlyGross));
-    setProposed(fr(m.hourlyGross));
+    if (!pos) return;
+    const taux = tauxAPreremplir({
+      kind: genre,
+      level: pos.level,
+      step: pos.step,
+      start: on,
+      today: today(),
+      hourly: rate,
+      monthly: "",
+      proposed,
+    });
+    if (taux === null) return;
+    setRate(taux);
+    setProposed(taux);
   };
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-5" data-quick-hire>
@@ -133,6 +140,7 @@ export function QuickHireForm({ establishments }: { establishments: { id: string
             onChange={(e) => {
               if ((e.target.value === "dirigeant") !== boss) setPosition("");
               setKind(e.target.value);
+              propose(position, start, e.target.value);
             }}
           >
             {CONTRACT_KINDS.map((k) => (

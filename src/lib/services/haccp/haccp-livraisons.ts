@@ -490,6 +490,8 @@ export async function createReceptionControl(
         title: `Livraison non conforme : ${supplierName}`.slice(0, 200),
         body: `${decisionLabel(data.decision)} · ${data.correctiveAction}`.slice(0, 300),
         href: `/haccp/actions-correctives?e=${data.establishmentId}`,
+        // Deux livraisons du même fournisseur refusées pour le même motif : deux alertes, pas un doublon (C16-209).
+        sansDoublon: true,
       });
     }
     return row!;

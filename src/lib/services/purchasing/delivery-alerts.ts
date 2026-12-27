@@ -17,7 +17,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { chacun } from "@/lib/ops/chacun";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
-import { membersWith, reachedSomeone } from "@/lib/services/core/notification-commun";
+import { ifSomeoneTold, membersWith, mustReach } from "@/lib/services/core/notification-commun";
 import { parisDate, parisHHMM } from "@/lib/team/clock";
 
 const O = schema.purchaseOrders;
@@ -106,19 +106,21 @@ export async function runDeliveryAlerts(
       await suite.essayer(`établissement ${first.est}`, async () => {
         const ids = g.map((r) => r.id);
         // Réservation des commandes avant l'envoi : deux passes simultanées ne préviennent qu'une fois. Même
-        // transaction que l'alerte : une coupure entre les deux ne la perd plus.
+        // transaction que l'alerte : une coupure entre les deux ne la perd plus. Personne n'a été prévenu : rien n'est écrit,
+        // les livraisons restent à annoncer (C16-192) sans une ligne d'historique à chaque passe (C16-208).
         const col = kind === "du_jour" ? O.deliveryDueAlertAt : O.deliveryLateAlertAt;
-        await dbx.transaction(async (tx) => {
+        let n = 0;
+        const told = await ifSomeoneTold(dbx, async (tx) => {
           const claimed = await tx
             .update(O)
             .set(kind === "du_jour" ? { deliveryDueAlertAt: now } : { deliveryLateAlertAt: now })
             .where(and(inArray(O.id, ids), isNull(col)))
             .returning({ id: O.id });
           const mine = g.filter((r) => claimed.some((c) => c.id === r.id));
-          if (!mine.length) return;
+          if (!mine.length) return false;
           const users = await membersWith(tx, first.org, "purchases.manage", first.est);
           const m = deliveryMessage(kind, first.estName, mine);
-          const told = await dispatchNotification(tx, first.org, users, {
+          const r = await dispatchNotification(tx, first.org, users, {
             category: "achats",
             kind: kind === "du_jour" ? "livraison_du_jour" : "livraison_en_retard",
             title: m.title,
@@ -126,22 +128,13 @@ export async function runDeliveryAlerts(
             establishmentId: first.est,
             href: mine.length === 1 ? `/achats/commandes/${mine[0]!.id}` : `/achats/receptions`,
           });
-          if (!reachedSomeone(told)) {
-            // Personne n'a été prévenu : les livraisons restent à annoncer (C16-192).
-            await tx
-              .update(O)
-              .set(kind === "du_jour" ? { deliveryDueAlertAt: null } : { deliveryLateAlertAt: null })
-              .where(
-                inArray(
-                  O.id,
-                  mine.map((r) => r.id),
-                ),
-              );
-            return;
-          }
-          if (kind === "du_jour") nDue += mine.length;
-          else nLate += mine.length;
+          mustReach(r);
+          n = mine.length;
+          return true;
         });
+        if (!told) return;
+        if (kind === "du_jour") nDue += n;
+        else nLate += n;
       });
     }
   }

@@ -31,12 +31,20 @@ export function rhDeadlines(items: readonly WatchItem[], today: string): RhDeadl
         case "dpae":
           if (d > addDays(today, DPAE_DAYS)) return [];
           return out("faire", `DPAE à faire : ${name}, ${d >= today ? "embauche" : "embauché"} le ${frShort(d)}`);
+        case "contrat_remis":
+          return out(i.severity, `Contrat à remettre : ${name}, au plus tard le ${frShort(d)}`);
+        case "titre_prefecture":
+          return out("verifier", `Un titre de séjour est à faire vérifier par la préfecture avant le ${frShort(d)}`);
         case "sejour":
           return d < today
             ? out("expire", "Un titre de séjour est expiré")
             : out(i.severity, `Un titre de séjour expire le ${frShort(d)}`);
         case "autorisation":
           return out("attente", "Une autorisation de travail n'est pas encore reçue");
+        case "visite_reprise":
+          return i.severity === "rouge"
+            ? out("retard", "Une visite médicale de reprise est en retard")
+            : out("faire", "Une visite médicale de reprise est à demander");
         case "visites":
           return i.key === "visites-retard" ? out("retard", "Une visite médicale est en retard") : [];
         default:
