@@ -22,6 +22,8 @@ import { addMonthsClamped } from "@/lib/finance/recurrence";
 import {
   REGISTER_KINDS,
   TOPICS,
+  WORKS_TOPIC,
+  isNamedTopic,
   latestByTopic,
   proposedNextDue,
   topicKey,
@@ -125,7 +127,9 @@ export async function addRegisterEntry(
   // Un nom écrit sous un autre type était perdu : le monte-charge devenait un contrôle des extincteurs (C06-074).
   if (d.kind === "controle" && d.topic === "autre" && !d.title)
     throw new RegisterError("Écrivez le nom de ce contrôle : ascenseur, monte-charge…");
-  if (d.kind === "controle" && d.topic !== "autre" && d.title && d.title !== topic.label)
+  if (d.kind === "controle" && d.topic === WORKS_TOPIC && !d.title)
+    throw new RegisterError("Écrivez la nature des travaux : cloison déplacée, cuisine refaite…");
+  if (d.kind === "controle" && !isNamedTopic(d.topic) && d.title && d.title !== topic.label)
     throw new RegisterError(
       `Vous avez écrit « ${d.title} » mais choisi « ${topic.label} ». Choisissez « Autre contrôle », ou videz le nom.`,
     );
@@ -244,7 +248,7 @@ export async function addControlVisit(
 ) {
   assertPermission(ctx, "compliance.manage");
   const others = [...new Set(also)].filter((t) => t && t !== input.topic);
-  if (others.includes("autre")) throw new RegisterError("Un autre contrôle se note à part, avec son nom.");
+  if (others.some(isNamedTopic)) throw new RegisterError("Un autre contrôle se note à part, avec son nom.");
   return dbx.transaction(async (tx) => {
     const t = tx as unknown as DB;
     const rows = [await addRegisterEntry(ctx, { ...input, kind }, today, t)];

@@ -367,5 +367,7 @@ describe("une lettre fausse dans un titre de plusieurs mots (C08-180)", () => {
 
   it("un mot juste garde sa place : « facture altair » reste devant", () => {
     expect(searchPages(fullMenu, "facture altair", () => true)?.items[0]?.href).toBe("/administration/abonnement");
+    expect(searchPages(fullMenu, "mon abonnement", () => true)?.items[0]?.href).toBe("/administration/abonnement");
+    expect(searchPages(fullMenu, "ma facture altair", () => true)?.items[0]?.href).toBe("/administration/abonnement");
   });
 });

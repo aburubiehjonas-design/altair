@@ -8,13 +8,13 @@ import { db, schema } from "@/lib/db/pool";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { stoppedFirst } from "@/lib/admin/accidents";
-import { TOPICS } from "@/lib/admin/registers";
+import { TOPICS, WORKS_TOPIC } from "@/lib/admin/registers";
 import { reportToDeposit } from "@/lib/administratif/piece-action";
 import {
   ACCIDENT_NOTE,
   deviceLabel,
   dueAfterRepair,
-  isSafetyTopic,
+  CONTROL_CHOICES,
   resultLabel,
   safetyTrainingLabel,
 } from "@/lib/admin/safety";
@@ -34,6 +34,7 @@ import {
   safetyTrainings,
   type SafetyTrainingRow,
 } from "@/lib/services/administratif/administratif-formations";
+import { fireInstructions } from "@/lib/services/compliance/compliance-postings";
 import { safetyPoints, type SafetyReminder } from "@/lib/services/administratif/administratif-securite";
 import { viewOf } from "@/lib/modules/packs";
 import { AddFold, rowActions } from "@/components/ui/add-fold";
@@ -246,6 +247,41 @@ function DueCard({
           ))}
       </ul>
       {children}
+    </Card>
+  );
+}
+
+/** Qui fait quoi pendant une évacuation : écrit une seule fois, sur l'affiche des consignes d'incendie (C06-282). */
+function FireCard({
+  fire,
+  est,
+  manage,
+}: {
+  fire: Awaited<ReturnType<typeof fireInstructions>>;
+  est: string;
+  manage: boolean;
+}) {
+  return (
+    <Card className="mb-5 scroll-mt-24" id="consignes" data-safety-fire>
+      <CardTitle hint="Écrit une seule fois, sur l'affiche des consignes d'incendie">En cas d&apos;incendie</CardTitle>
+      <dl className="divide-y divide-border text-sm">
+        {fire.lines.map((l) => (
+          <div key={l.key} className="py-2" data-fire-line={l.key}>
+            <dt className="text-xs text-muted">{l.label}</dt>
+            <dd className={`whitespace-pre-line break-words ${l.value ? "font-medium" : "text-muted"}`}>
+              {l.value ?? "Donnée manquante"}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {manage && (
+        <Link
+          href={`/administratif/affichage?e=${est}&modifier=incendie#affiche-incendie`}
+          className={linkButton("secondary", "mt-3")}
+        >
+          {fire.lines.some((l) => !l.value) ? "Compléter l'affiche" : "Modifier l'affiche"}
+        </Link>
+      )}
     </Card>
   );
 }
@@ -723,13 +759,15 @@ export default async function SafetyPage({
   // « Noter » depuis un rappel ou une ligne : le formulaire est ouvert sur le bon contrôle (C06-170).
   const noter = typeof params.noter === "string" ? params.noter : "";
   const isDrill = TOPICS.exercice_incendie.some((t) => t.code === noter);
+  const isControl = CONTROL_CHOICES.some((t) => t.code === noter);
   const est = pickEstablishment(scope.establishments, scope.selection);
   if (!est) return <EmptyState title="Aucun établissement" />;
   const manage = hasPermission(s.ctx, "compliance.manage");
   const today = todayParis();
   const E = schema.employees;
-  const [r, points, people, retired, gear, vigilance, trainings] = await Promise.all([
+  const [r, fire, points, people, retired, gear, vigilance, trainings] = await Promise.all([
     safetyRegister(s.ctx, est.id, today),
+    fireInstructions(s.ctx, est.id),
     safetyPoints(s.ctx, est.id, { rh: viewOf(s.org).packs.includes("rh"), today }),
     manage
       ? db
@@ -786,12 +824,12 @@ export default async function SafetyPage({
             >
               {manage && (
                 <div id="noter" className="mt-3 scroll-mt-24 space-y-2" data-safety-add>
-                  <AddFold label="Noter un contrôle ou une visite" open={isSafetyTopic(noter)}>
+                  <AddFold label="Noter un contrôle ou une visite" open={isControl}>
                     <EntryForm
                       kind="controle"
                       est={est.id}
                       today={today}
-                      topic={isSafetyTopic(noter) ? noter : ""}
+                      topic={isControl ? noter : ""}
                       due={dueAfterRepair(
                         r.due.find((l) => l.kind === "controle" && l.topic === noter),
                         today,
@@ -801,10 +839,14 @@ export default async function SafetyPage({
                   <AddFold label="Noter un exercice d'évacuation" open={isDrill}>
                     <EntryForm kind="exercice_incendie" est={est.id} today={today} topic={isDrill ? noter : ""} />
                   </AddFold>
+                  <AddFold label="Noter des travaux" open={noter === WORKS_TOPIC}>
+                    <EntryForm kind="controle" est={est.id} today={today} topic={WORKS_TOPIC} />
+                  </AddFold>
                   <p className="text-xs text-muted">Un rapport déposé dans Documents s&apos;ajoute tout seul.</p>
                 </div>
               )}
             </DueCard>
+            <FireCard fire={fire} est={est.id} manage={manage} />
             <DevicesCard r={r} retired={retired} est={est.id} manage={manage} today={today} />
             {(names.length > 0 || gear.length > 0) && (
               <PeopleProvider people={names}>

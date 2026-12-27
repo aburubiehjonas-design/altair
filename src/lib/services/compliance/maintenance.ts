@@ -31,6 +31,7 @@ import { membersWith, reachedSomeone } from "@/lib/services/core/notification-co
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { motifSaisi } from "@/lib/format/motif";
+import { isNamedTopic } from "@/lib/admin/registers";
 import { isSafetyTopic } from "@/lib/admin/safety";
 import { addRegisterEntry, uncompleteReport } from "./registers";
 
@@ -1114,7 +1115,7 @@ export const interventionSchema = z.object({
   nextDueOn: optDate,
   resolveIssue: z.boolean().default(false),
   /** Contrôle du registre de sécurité à noter en même temps (nettoyage de la hotte, extincteurs…) ; vide : aucun. */
-  registerTopic: optText(40).refine((v) => v === null || (isSafetyTopic(v) && v !== "autre"), "Contrôle inconnu"),
+  registerTopic: optText(40).refine((v) => v === null || (isSafetyTopic(v) && !isNamedTopic(v)), "Contrôle inconnu"),
 });
 
 export async function recordIntervention(
