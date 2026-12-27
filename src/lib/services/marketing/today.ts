@@ -31,6 +31,7 @@ import { CLOSED_LABELS, closedStatus } from "@/lib/seo/opening-ld";
 import { googlePostQueue, isStoppedGooglePost } from "@/lib/services/marketing/google-posts";
 import { needsPerson } from "@/lib/services/marketing/reputation";
 import { listGroupBookings } from "@/lib/services/marketing/group-bookings";
+import { groupShortfalls } from "@/lib/services/reservations/reservations-groupes";
 import { getMetaStatus } from "@/lib/services/marketing/social-connexion";
 import { listPosts, pendingApprovalCount } from "@/lib/services/marketing/social";
 import { LATE_APPROVAL_DAYS, failedPosts, failedPostsAlert } from "@/lib/services/marketing/social-suivi";
@@ -289,6 +290,14 @@ export async function marketingToday(
       tone: "warning",
       text: `${groups.toValidate} groupe${groups.toValidate > 1 ? "s" : ""} à valider sous 48 h.`,
       href: `/groupes?e=${est.id}`,
+    });
+  // Places encore proposées en ligne alors qu'un groupe les occupe (C04-290) : dit ici, la page Réservations les ajuste.
+  const taken = groups ? (await groupShortfalls(ctx, est.id, today, dbx)).filter((r) => r.people > 0) : [];
+  if (taken.length)
+    alerts.push({
+      tone: "warning",
+      text: `Des places prises par un groupe sont encore proposées en ligne (${pluriel(taken.length, "service")}).`,
+      href: `/reservations-google?e=${est.id}`,
     });
   // Avis et vues de la fiche : seulement pour qui a accès aux avis (tour 70).
   if (reviewsOk) {

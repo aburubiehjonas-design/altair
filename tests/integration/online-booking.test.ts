@@ -7,6 +7,7 @@ import { createDefaultServices, listServices, saveService } from "@/lib/services
 import {
   getOnlineSettings,
   publicBook,
+  closedBookingRestaurant,
   publicBookingPage,
   publicTimes,
   saveOnlineSettings,
@@ -103,6 +104,9 @@ describe("réservation en ligne", () => {
     const row = await saveOnlineSettings(A.ctx, settings({ enabled: false }));
     token = row.onlineToken!;
     expect(await publicBookingPage(token, NOW)).toBeNull();
+    // Fermée, le lien reste sur Google : la page dit au moins quel restaurant appeler (C04-287).
+    expect(await closedBookingRestaurant(token)).toMatchObject({ restaurant: "Le Bistrot", establishmentId: est });
+    expect(await closedBookingRestaurant("inconnu")).toBeNull();
     await saveOnlineSettings(A.ctx, settings());
     expect(await publicBookingPage(token, NOW)).toMatchObject({
       restaurant: "Le Bistrot",
@@ -176,6 +180,7 @@ describe("réservation en ligne", () => {
     const row = await saveOnlineSettings(A.ctx, settings(), { newLink: true });
     expect(row.onlineToken).not.toBe(token);
     expect(await publicBookingPage(token, NOW)).toBeNull();
+    expect(await closedBookingRestaurant(token)).toBeNull();
     await db.update(schema.memberships).set({ role: "viewer" }).where(eq(schema.memberships.userId, A.ctx.userId));
     expect(await publicBookingPage(row.onlineToken!, NOW)).toBeNull();
     await db.update(schema.memberships).set({ role: "owner" }).where(eq(schema.memberships.userId, A.ctx.userId));

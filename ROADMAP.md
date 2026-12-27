@@ -1,5 +1,7 @@
 # Feuille de route
 
+**27/12/2026 (v0.10780)** : Marketing, tours 59 à 61 : groupes du Club et places en ligne d'accord entre eux, demande de groupe notée en réservation d'un bouton, page de réservation fermée avec le téléphone, lien d'avis qui peut être réessayé.
+
 **27/12/2026 (v0.2665.0)** : audit 360°, chantier 03, tours 49 à 51 : prix inconnu jamais pris pour 0 €, produits sans prix annoncés dans Commander, inventaire avec un produit épuisé sans prix (C03-288 à C03-298).
 **27/12/2026 (v0.2669)** : Marketing, tours 52 à 54 : lien pour réserver suivi dans la newsletter, liens à copier pour Instagram, Facebook et le site, e-mails aux clients dans le rapport du mois, budget de publicité « atteint », fixes écartés de WhatsApp.
 
