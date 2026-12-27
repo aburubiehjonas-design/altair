@@ -145,7 +145,7 @@ export function LabelForm({
             onFormat={(f) => setPrinter({ format: f })}
             dispatch={dispatch}
             pending={pending}
-            state={s}
+            state={etat.etatFiche}
             onClose={() => fermerFenetre(dialog.current)}
           />
         )}

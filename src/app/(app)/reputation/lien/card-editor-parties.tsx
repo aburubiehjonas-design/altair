@@ -1,6 +1,6 @@
 "use client";
 /** Morceaux de l'éditeur de carte d'avis : format, impression, messages. */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Download, Send, Undo2 } from "lucide-react";
 import {
   CARD_EXAMPLES,
@@ -50,9 +50,12 @@ export function FormatCarte({ etat, canManage }: { etat: EtatCarte; canManage: b
                 key={`${size[k]}-${sizeError}`}
                 defaultValue={size[k]}
                 className="h-10 w-28 rounded-btn border border-border bg-surface px-3"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.currentTarget.blur();
+                }}
                 onBlur={(e) => {
                   const v = Number(e.target.value);
-                  if (v === size[k]) return;
+                  if (v === size[k]) return setSizeError(0);
                   if (!(v >= CARD_MIN_MM && v <= CARD_MAX_MM)) return setSizeError((x) => x + 1);
                   setSizeError(0);
                   save({ ...card, custom: { ...size, [k]: v } });
@@ -76,6 +79,17 @@ export function ImprimerCarte({ etat, establishmentId }: { etat: EtatCarte; esta
   const [bleed, setBleed] = useState(true);
   const [marks, setMarks] = useState(true);
   const [sheet, setSheet] = useState(true);
+  // Touché pendant l'enregistrement (une taille tapée juste avant), le bouton ne répondait pas : le PDF part à la fin (C12-294).
+  const [attendu, setAttendu] = useState(false);
+  const lien = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    if (!attendu || saving) return;
+    const t = setTimeout(() => {
+      setAttendu(false);
+      if (!error) lien.current?.click();
+    }, 0);
+    return () => clearTimeout(t);
+  }, [attendu, saving, error]);
   const size = cardSize(card);
   const verso = hasVerso(card);
   const canSheet = !!cardSheet(size);
@@ -110,16 +124,19 @@ export function ImprimerCarte({ etat, establishmentId }: { etat: EtatCarte; esta
         perdu et traits de coupe pour un imprimeur.
       </p>
       <a
+        ref={lien}
         href={pdfHref}
         aria-disabled={saving || !!error}
         onClick={(e) => {
           // Le PDF se fait avec la carte enregistrée : jamais une ancienne version imprimée sans le savoir.
           if (saving || error) e.preventDefault();
+          if (saving) setAttendu(true);
         }}
         className="inline-flex h-11 items-center gap-2 rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong"
         data-card-pdf
       >
-        <Download size={16} aria-hidden /> Télécharger pour imprimer (PDF)
+        <Download size={16} aria-hidden />{" "}
+        {attendu ? "Enregistrement, puis téléchargement…" : "Télécharger pour imprimer (PDF)"}
       </a>
       {error && (
         <div className="flex flex-wrap items-center gap-3 text-sm" role="alert" data-card-unsaved>
