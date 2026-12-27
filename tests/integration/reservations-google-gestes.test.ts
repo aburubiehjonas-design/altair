@@ -1,12 +1,13 @@
 /** Marketing › Réservations : le client ou un collègue a changé la réservation pendant que la page était ouverte (chantier 21, tour 22). */
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { pool } from "@/lib/db/pool";
+import { db, pool, schema } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createDefaultServices } from "@/lib/services/reservations/reservations-services";
 import { createReservation, getReservation, setReservationStatus } from "@/lib/services/reservations/reservations";
 import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { upcomingReservations } from "@/lib/services/reservations/reservations-google";
+import { STAMP_LABEL } from "@/lib/services/reservations/visits";
 import { createCustomer } from "@/lib/services/reservations/customers";
 import { adjustLoyalty, redeemReward, saveProgram } from "@/lib/services/marketing/loyalty";
 import { addDays } from "@/lib/reservations/rules";
@@ -117,7 +118,7 @@ it("l'allergie, les préférences et la récompense gagnée se lisent dans la li
   const guest = async (who = ctx) =>
     (await upcomingReservations(who, est, todayParis())).days.flatMap((d) => d.rows).find((r) => r.name === "Durand")!
       .guest;
-  const known = { id: c.id, vip: true, allergies: "Arachide", preferences: "Table au calme" };
+  const known = { id: c.id, vip: true, allergies: "Arachide", preferences: "Table au calme", noShows: 0, twin: null };
   expect(await guest()).toEqual({ ...known, reward: null });
   await saveProgram(ctx, {
     establishmentId: est,
@@ -136,4 +137,66 @@ it("l'allergie, les préférences et la récompense gagnée se lisent dans la li
   expect(await guest()).toEqual({ ...known, reward: null });
   const permissions = new Set(["reservations.view"] as const);
   expect(await guest({ ...ctx, role: "manager", permissions })).toBeNull();
+});
+
+it("même téléphone, autre e-mail : l'allergie de l'ancienne fiche est dite ; non-venues comptées (C04-299)", async () => {
+  const phone = "06 55 55 55 55";
+  const old = await createCustomer(ctx, { lastName: "Petit", phone, allergies: "Sésame", allergyConsent: true });
+  const add = async (time: string) =>
+    (
+      await createReservation(ctx, {
+        establishmentId: est,
+        day: todayParis(),
+        time,
+        covers: 2,
+        name: "Petit",
+        phone,
+        email: "nouvelle@example.com",
+        status: "confirmee",
+        publicBooking: true,
+        force: true,
+      })
+    ).reservation;
+  const first = await add("12:30");
+  expect(first.customerId).not.toBe(old.id);
+  await setReservationStatus(ctx, first.id, "no_show");
+  const second = await add("20:00");
+  const row = async (who = ctx) =>
+    (await upcomingReservations(who, est, todayParis())).days.flatMap((d) => d.rows).find((r) => r.id === second.id)!;
+  expect((await row()).guest).toMatchObject({
+    allergies: null,
+    twin: { id: old.id, allergies: "Sésame" },
+    noShows: 1,
+  });
+  // Personne limitée à ce restaurant : la fiche d'un client jamais venu ici reste cachée.
+  expect((await row({ ...ctx, role: "manager", establishmentIds: [est] })).guest?.twin).toBeNull();
+});
+
+it("carte tamponnée pendant la réservation : la liste dit que le client est venu (C04-300)", async () => {
+  const phone = "06 66 66 66 66";
+  const c = await createCustomer(ctx, { lastName: "Tampon", phone });
+  const past = addDays(todayParis(), -1);
+  const { reservation: r } = await createReservation(ctx, {
+    establishmentId: est,
+    day: past,
+    time: "20:00",
+    covers: 2,
+    name: "Tampon",
+    phone,
+    status: "confirmee",
+    force: true,
+  });
+  const stamped = async () =>
+    (await upcomingReservations(ctx, est, todayParis())).toRecord.find((x) => x.id === r.id)!.stamped;
+  expect(await stamped()).toBe(false);
+  await db.insert(schema.loyaltyEvents).values({
+    organizationId: ctx.organizationId,
+    establishmentId: est,
+    customerId: c.id,
+    kind: "ajustement",
+    visits: 1,
+    label: STAMP_LABEL,
+    createdAt: new Date(r.startsAt.getTime() + 30 * 60_000),
+  });
+  expect(await stamped()).toBe(true);
 });

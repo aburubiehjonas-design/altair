@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { crc32, deflate } from "node:zlib";
 import { PDFRawStream, type PDFDocument, type PDFRef } from "pdf-lib";
+import { compteur, parMorceaux, type Morceaux } from "@/lib/files/par-morceaux";
 import { runEngine } from "./exec";
 
 const pack = promisify(deflate);
@@ -149,17 +150,68 @@ export async function renderPages(
 /** Poussières admises sur une page blanche rendue à 72 points par pouce : bien moins que le plus petit mot. */
 const SPECKS = 8;
 
-/** Part des points qui changent nettement entre deux images ; 1 si leur taille diffère, null si l'une manque. Règle pure. */
-export function changedShare(a: Raster | undefined, b: Raster | undefined): number | null {
+/** Résolution de deux pages comparées : une coche de quelques points y garde assez de points pour se voir. */
+export const COMPARE_DPI = 72;
+/** Pour deux scans, sans texte à comparer : un seul chiffre changé, même écrit en 6 points, y laisse des points nets. */
+export const SCAN_COMPARE_DPI = 200;
+/** Écart d'un point qui se remarque à l'œil, et celui d'un fond à peine teinté. */
+const [PLAIN, PALE] = [70, 20];
+/** Points nets à partir desquels une page a changé ; part de la page pour un changement pâle. */
+const [FEW, WASHED] = [3, 0.005];
+
+/** Changement d'aspect entre deux pages : `where` le situe, vide s'il occupe une grande partie de la page. */
+export interface PageChange {
+  changed: boolean;
+  where: string;
+}
+
+/**
+ * Deux pages se voient-elles différentes ? Un point compte s'il s'écarte aussi de tous ses voisins dans l'autre image : le
+ * même texte posé un demi-point plus loin ne change rien, une petite coche ajoutée se voit. null si une page manque.
+ */
+export const pageChange = (a: Raster | undefined, b: Raster | undefined) => parMorceaux(pageChanged(a, b));
+
+function* pageChanged(a: Raster | undefined, b: Raster | undefined): Morceaux<PageChange | null> {
   if (!a || !b) return null;
-  if (a.width !== b.width || a.height !== b.height || a.per !== b.per) return 1;
-  let changed = 0;
-  for (let i = 0; i < a.data.length; i += a.per) {
-    let gap = 0;
-    for (let c = 0; c < a.per; c++) gap += Math.abs(a.data[i + c]! - b.data[i + c]!);
-    if (gap > 20 * a.per) changed++;
+  if (a.width !== b.width || a.height !== b.height || a.per !== b.per) return { changed: true, where: "" };
+  const { width: w, height: h, per } = a;
+  const tired = compteur();
+  let [plain, pale] = [0, 0];
+  const box = { x0: w, y0: h, x1: 0, y1: 0 };
+  /** Écart de `v` avec les neuf points de `q` autour de lui, 0 s'il se trouve entre eux. */
+  const apart = (v: number, q: Raster, x: number, y: number, c: number) => {
+    let [low, high] = [255, 0];
+    for (let ny = Math.max(0, y - 1); ny <= Math.min(h - 1, y + 1); ny++)
+      for (let nx = Math.max(0, x - 1); nx <= Math.min(w - 1, x + 1); nx++) {
+        const z = q.data[(ny * w + nx) * per + c]!;
+        if (z < low) low = z;
+        if (z > high) high = z;
+      }
+    return Math.max(low - v, v - high);
+  };
+  for (let y = 0, i = 0; y < h; y++) {
+    if (tired(w * per)) yield;
+    for (let x = 0; x < w; x++, i += per) {
+      let most = 0;
+      for (let c = 0; c < per; c++) {
+        const [p, q] = [a.data[i + c]!, b.data[i + c]!];
+        if (Math.abs(p - q) > PALE) most = Math.max(most, apart(p, b, x, y, c), apart(q, a, x, y, c));
+      }
+      if (most > PALE) pale++;
+      if (most <= PLAIN) continue;
+      plain++;
+      box.x0 = Math.min(box.x0, x);
+      box.x1 = Math.max(box.x1, x);
+      box.y0 = Math.min(box.y0, y);
+      box.y1 = Math.max(box.y1, y);
+    }
   }
-  return changed / (a.data.length / a.per);
+  if (plain < FEW) return { changed: pale > WASHED * w * h, where: "" };
+  if (box.x1 - box.x0 > w / 2 || box.y1 - box.y0 > h / 2) return { changed: true, where: "" };
+  const third = (from: number, to: number, size: number) => Math.min(2, Math.floor(((from + to) * 1.5) / size));
+  const row = ["en haut", "au milieu", "en bas"][third(box.y0, box.y1, h)]!;
+  const side = ["à gauche", "", "à droite"][third(box.x0, box.x1, w)]!;
+  return { changed: true, where: [row, side].filter(Boolean).join(" ") };
 }
 
 /** Quelque chose est-il déjà dessiné dans cette zone (en points du PDF, depuis le haut) ? Un fond uni ne compte pas. */

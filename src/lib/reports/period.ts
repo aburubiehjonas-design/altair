@@ -31,6 +31,17 @@ export function previousPeriod(p: Period): Period {
 }
 
 /**
+ * Période de comparaison `whole` de `p`, quand les ventes de `p` ne sont reçues que jusqu'à `until` : autant de jours,
+ * comptés depuis le début. Retirer les jours manquants par la fin ne marche pas quand les deux mois n'ont pas la même
+ * longueur : 10 jours de mars se comparaient à 7 jours de février (C12-199).
+ */
+export function comparedUntil(whole: Period, p: Period, until: string): Period {
+  const elapsed = Math.round((d(until).getTime() - d(p.from).getTime()) / 86_400_000);
+  const to = addDaysIso(whole.from, elapsed);
+  return { from: whole.from, to: to < whole.to ? to : whole.to };
+}
+
+/**
  * Même période `years` ans plus tôt (FIN-COMPARE-002) : mois entier → même mois de l'année visée ;
  * un 29 février devient le 28 quand l'année visée n'est pas bissextile.
  */
