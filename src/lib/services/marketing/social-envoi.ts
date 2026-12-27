@@ -1,9 +1,10 @@
-import { and, eq, lt, sql, lte, or, gte, asc, inArray, exists, isNotNull } from "drizzle-orm";
+import { and, eq, lt, sql, lte, or, gte, asc, inArray, exists, isNotNull, isNull } from "drizzle-orm";
 import { type DB, schema, db as defaultDb } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { hasPermission } from "@/lib/auth/permissions";
 import {
   MAX_ATTEMPTS,
+  RETRY_WAIT_MIN,
   parisDay,
   type PostKind,
   isPostKind,
@@ -145,8 +146,8 @@ async function expireLatePosts(now: Date, dbx: DB) {
 
 /**
  * Publie les publications planifiées dont l'heure est passée. Sans connexion Meta vérifiée : rien n'est envoyé, la
- * publication reste planifiée avec la mention « en attente d'accès ». Erreur passagère : nouvel essai à la passe
- * suivante, jusqu'à 3 essais. Un réseau déjà publié n'est jamais republié. Toujours en attente après 24 h : elle ne part
+ * publication reste planifiée avec la mention « en attente d'accès ». Erreur passagère : jusqu'à 4 essais, de plus en
+ * plus espacés (`RETRY_WAIT_MIN`). Un réseau déjà publié n'est jamais republié. Toujours en attente après 24 h : elle ne part
  * plus d'elle-même (`expireLatePosts`).
  */
 export async function runSocialPublisher(
@@ -162,6 +163,14 @@ export async function runSocialPublisher(
     eq(P.status, "planifie"),
     lte(P.scheduledAt, now),
     lt(P.attempts, MAX_ATTEMPTS),
+    // Après un essai raté, l'attente s'allonge (tour 86). Corrigée par une personne (`lastError` vidé) : elle part sans attendre.
+    or(
+      eq(P.attempts, 0),
+      isNull(P.lastError),
+      ...RETRY_WAIT_MIN.map((min, i) =>
+        and(eq(P.attempts, i + 1), lte(P.updatedAt, new Date(now.getTime() - min * 60_000))),
+      ),
+    ),
     // En retard de plus de 24 h : jamais envoyée, même si son passage en échec n'a pas pu s'écrire (C12-047).
     or(gte(P.scheduledAt, limite), gte(P.updatedAt, limite)),
   );
