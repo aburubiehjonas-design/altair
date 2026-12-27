@@ -2149,7 +2149,7 @@ const USAGES: readonly RegleDite[] = [
     si: [
       mots("inspect(?:eur|rice|ion)s?|ddpp|services? veterinaires?|controles? (?:d hygiene|sanitaires?)"),
       mots(
-        "arriv\\w*|debarqu\\w*|vien(?:t|nent)|est (?:la|ici|passee?)|sont la|surprise|en cours|quoi|que faire|comment (?:faire|reagir|me preparer)",
+        "arriv\\w*|debarqu\\w*|vien(?:t|nent)|est (?:la|ici|passee?)|sont la|surprise|en cours|quoi|que faire|comment (?:faire|reagir|me preparer)|(?:j ai|on a) un controle|demain",
       ),
     ],
     sauf: mots(
@@ -3479,7 +3479,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "accidents? (?:d[eu] travail|au travail|en cuisine)|(?:salariee?|serveu\\w+|cuisini\\w+|cuistots?|barmaids?|barmans?|pizzaiolos?|patissi\\w+|livreurs?|runners?|managers?|seconde?|gars|commis|plongeu\\w+|chef|equipier|quelqu un|employee?)(?: \\w+)? (?:s est|a ete) (?:\\w+ )?(?:coupee?|brulee?|blessee?|fait mal|tordue?|ouverte?|entaillee?|cassee?|foulee?|electrocutee?|ebouillantee?)|(?:salariee?|serveu\\w+|cuisini\\w+|cuistots?|barmaids?|barmans?|pizzaiolos?|patissi\\w+|livreurs?|runners?|managers?|seconde?|gars|commis|plongeu\\w+|chef|equipier|equipiere|quelqu un|employee?|apprentie?|extra)(?: \\w+)? (?:est tombee?(?! (?:malade|enceinte|d accord|sur))|(?:a|vient de) (?:gliss\\w+|chut\\w+|tomber|fait un malaise|recu un choc)|s est (?:ouverte?|evanouie?|electrocutee?|ebouillantee?|coincee?|cassee?|foulee?))|est tombee? (?:en cuisine|en salle|au travail|dans l escalier)",
+        "accidents? (?:d[eu] travail|au travail|en cuisine)|accidents? vient d arriver|(?:il y a eu|on a eu|je viens d avoir|on vient d avoir) un accident(?! de (?:trajet|voiture))|(?:salariee?|serveu\\w+|cuisini\\w+|cuistots?|barmaids?|barmans?|pizzaiolos?|patissi\\w+|livreurs?|runners?|managers?|seconde?|gars|commis|plongeu\\w+|chef|equipier|quelqu un|employee?)(?: \\w+)? (?:s est|a ete) (?:\\w+ )?(?:coupee?|brulee?|blessee?|fait mal|tordue?|ouverte?|entaillee?|cassee?|foulee?|electrocutee?|ebouillantee?)|(?:salariee?|serveu\\w+|cuisini\\w+|cuistots?|barmaids?|barmans?|pizzaiolos?|patissi\\w+|livreurs?|runners?|managers?|seconde?|gars|commis|plongeu\\w+|chef|equipier|equipiere|quelqu un|employee?|apprentie?|extra)(?: \\w+)? (?:est tombee?(?! (?:malade|enceinte|d accord|sur))|(?:a|vient de) (?:gliss\\w+|chut\\w+|tomber|fait un malaise|recu un choc)|s est (?:ouverte?|evanouie?|electrocutee?|ebouillantee?|coincee?|cassee?|foulee?))|est tombee? (?:en cuisine|en salle|au travail|dans l escalier)",
       ),
     ],
     sauf: mots(

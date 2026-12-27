@@ -95,6 +95,7 @@ const NEXT_PAGE: Record<string, string> = {
   "retirer-une-actualite-de-google": "/reputation/actualites/[id]",
   "arreter-une-reponse-a-un-avis": "/reputation/[id]",
   "signer-un-document": "/mon-planning/documents/signer/[id]",
+  "signer-avec-un-code-recu-par-e-mail": "/mon-planning/documents/signer/[id]",
 };
 
 const pageFile = (href: string) =>

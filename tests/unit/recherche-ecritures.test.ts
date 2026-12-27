@@ -14,6 +14,12 @@ describe("ce qui est tapé ou collé dans la recherche", () => {
     ["tel:+33123456789", "+33123456789"],
     ["menu\u202f été\n", "menu été"],
     ["plat n1", "plat n1"],
+    // C08-247 : dictée et clavier du téléphone.
+    ["Boucherie.", "Boucherie"],
+    ["Camille, Dupont", "Camille Dupont"],
+    ["Camille (cuisine) !", "Camille cuisine"],
+    ["48,50 €", "48,50 €"],
+    ["où est le lot ?", "où est le lot ?"],
   ])("nettoie %s", (tape, propre) => expect(rechercheNettoyee(tape)).toBe(propre));
 
   it.each(
