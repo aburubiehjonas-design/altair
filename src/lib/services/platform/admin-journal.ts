@@ -4,9 +4,10 @@
  * d'audit est en ajout seul et chaîné. Super-administrateur seulement, lu hors cloisonnement (withoutTenant).
  */
 import { uneLigne } from "@/lib/platform/texte";
-import { and, asc, desc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { isCalendarDay } from "@/lib/format/date-heure";
 import { contient } from "@/lib/db/contient";
 import { withoutTenant } from "@/lib/db/tenant";
 import { describeAction } from "@/lib/compliance/journal-labels";
@@ -27,6 +28,8 @@ export type AdminJournalLine = {
   admin: string;
   client: { id: string; name: string; deleted: boolean } | null;
   detail: string | null;
+  /** Ce que le geste a touché, s'il a sa page : la demande, le groupe ou le fichier de prélèvements. */
+  href: string | null;
 };
 
 /**
@@ -53,7 +56,7 @@ const others = (actions: readonly string[]) =>
 
 export async function adminJournal(
   adminUserId: string,
-  input: { kind?: AdminJournalKind; q?: string; page?: number } = {},
+  input: { kind?: AdminJournalKind; q?: string; since?: string; until?: string; page?: number } = {},
   dbx: DB = defaultDb,
 ): Promise<{ lines: AdminJournalLine[]; total: number; page: number; pages: number }> {
   await assertPlatformAdmin(adminUserId, dbx);
@@ -79,6 +82,11 @@ export async function adminJournal(
         sql`(${contient(sql`coalesce(${o.name}, '')`, like)} OR ${contient(sql`coalesce(${u.displayName}, '')`, like)} OR ${group})`,
       );
     }
+    // Jours de Paris, comme les dates affichées : un geste de 0 h 30 est bien rangé à son jour.
+    if (input.since && isCalendarDay(input.since))
+      conds.push(sql`${l.createdAt} >= (${input.since}::date::timestamp AT TIME ZONE 'Europe/Paris')`);
+    if (input.until && isCalendarDay(input.until))
+      conds.push(sql`${l.createdAt} < ((${input.until}::date + 1)::timestamp AT TIME ZONE 'Europe/Paris')`);
     const where = and(...conds);
     const [c] = await dbx
       .select({ n: sql<number>`count(*)::int` })
@@ -125,7 +133,7 @@ export async function adminJournal(
     // Lecture d'un fichier de prélèvements : la référence n'était pas écrite au journal, elle est relue (C14-163).
     const L = schema.billingBatches;
     const batchIds = rows
-      .filter((r) => r.action === "platform.billing_batch_read" && z.string().uuid().safeParse(r.entityId).success)
+      .filter((r) => r.action.startsWith("platform.billing_batch") && z.string().uuid().safeParse(r.entityId).success)
       .map((r) => r.entityId!);
     const batches = batchIds.length
       ? await dbx.select({ id: L.id, reference: L.reference }).from(L).where(inArray(L.id, batchIds))
@@ -161,6 +169,25 @@ export async function adminJournal(
       const named = ["platform.group_create", "platform.group_rename", "platform.group_delete"].includes(r.action);
       return named ? detail : `${group} · ${detail}`;
     };
+    // Une demande regroupée ou d'un client supprimé n'a plus de page.
+    const F = schema.feedbackItems;
+    const requestIds = rows
+      .filter(
+        (r) => r.action.startsWith("feedback.") && !r.orgDeletedAt && z.string().uuid().safeParse(r.entityId).success,
+      )
+      .map((r) => r.entityId!);
+    const requests = requestIds.length
+      ? await dbx
+          .select({ id: F.id, title: F.title })
+          .from(F)
+          .where(and(inArray(F.id, requestIds), isNull(F.mergedIntoId)))
+      : [];
+    const hrefOf = (r: (typeof rows)[number]) => {
+      if (requests.some((x) => x.id === r.entityId)) return `/plateforme/demandes/${r.entityId}`;
+      if (groups.some((x) => x.id === r.entityId)) return `/plateforme/groupes/${r.entityId}`;
+      if (batches.some((x) => x.id === r.entityId)) return `/plateforme/abonnements/prelevements/${r.entityId}`;
+      return null;
+    };
     return {
       lines: rows.map((r) => ({
         id: String(r.id),
@@ -169,7 +196,10 @@ export async function adminJournal(
         admin: r.admin ?? "Automatique",
         client: r.orgId ? { id: r.orgId, name: r.orgName ?? "Client", deleted: !!r.orgDeletedAt } : null,
         // Client supprimé : son nom est déjà sur la ligne.
-        detail: ((d) => (d === r.orgName ? null : d))(detailOf(r)),
+        detail: ((d) => (d === r.orgName ? null : d))(
+          detailOf(r) ?? requests.find((x) => x.id === r.entityId)?.title ?? null,
+        ),
+        href: hrefOf(r),
       })),
       total,
       page,
