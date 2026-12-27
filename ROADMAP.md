@@ -1,5 +1,7 @@
 # Feuille de route
 
+**27/12/2026 (v0.13620.0)** : Achats, audit 360°, tours 71 à 74 : prix inconnus jamais comptés 0 €, vrais écarts de stock en premier, consigne d'un avoir, hausses de prix plus claires.
+
 **27/12/2026 (v0.2843)** : Marketing, tours 75 à 77 : allergie écrite par le client mise en rouge, jour de fermeture dit dans la liste des réservations, effacement d'un client encore attendu.
 **27/12/2026 (v0.2850.0)** : Aide, audit 360°, tours 102 à 104 : gestes d'hygiène, de stocks et de recettes rejoués au téléphone, onze guides complétés, nouveautés 0.2796 à 0.2819 ajoutées, 59 questions nouvelles.
 

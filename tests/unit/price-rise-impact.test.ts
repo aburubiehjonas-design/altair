@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { D, annualRiseImpact, cheaperSupplier, totalRiseImpact } from "@/lib/finance";
+import { D, annualRiseImpact, cheaperSupplier, hasNoRise, totalRiseImpact } from "@/lib/finance";
 
 const impact = (ref: string, cur: string, q: string) =>
   annualRiseImpact({
@@ -24,6 +24,11 @@ describe("Alertes de hausse : calculs purs (v0.397)", () => {
     expect(t.reliability).toBe("medium");
     expect(t.warnings[0]).toMatch(/1 produit en hausse sans quantité/);
     expect(totalRiseImpact([], "2026-11-28", false)).toMatchObject({ value: null, status: "missing" });
+  });
+
+  it("prix stable ou en baisse : pas de hausse ; variation inconnue : on ne conclut rien (C03-350)", () => {
+    expect([0, -4].map((n) => hasNoRise({ pct: new D(n) }))).toEqual([true, true]);
+    expect([hasNoRise({ pct: new D("0.1") }), hasNoRise({ pct: null })]).toEqual([false, false]);
   });
 
   it("fournisseur moins cher : autre fournisseur, offre commandable, strictement moins chère", () => {

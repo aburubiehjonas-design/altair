@@ -331,6 +331,8 @@ export async function listOrderGroups(ctx: AccessContext, establishmentIds: stri
       orders: sql<number>`count(${O.id}) filter (where ${O.status} <> 'cancelled')::int`,
       totalHt: sql<string>`coalesce(sum(${O.totalHt}) filter (where ${O.status} <> 'cancelled'), 0)::text`,
       unpriced: sql<number>`coalesce(sum(${unpricedLinesSql()}) filter (where ${O.status} <> 'cancelled'), 0)::int`,
+      // Aucun produit dans aucun bon : « Vide » se lit mieux que « 0,00 € » (C03-341).
+      empty: sql<boolean>`not coalesce(bool_or(exists (select 1 from ${OL} l where l.order_id = ${O.id})), false)`,
       outside: sql<number>`count(${O.id}) filter (where not (${inArray(O.establishmentId, establishmentIds)}))::int`,
     })
     .from(G)
