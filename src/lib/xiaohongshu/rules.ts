@@ -613,9 +613,15 @@ export const METRICS = [
   { code: "comments", label: "Commentaires" },
 ] as const;
 export type Metric = (typeof METRICS)[number]["code"];
-/** « 1 240 » → 1240 ; vide → null (donnée manquante) ; autre chose → undefined (refusé). */
+/** Unités de Xiaohongshu : au-delà de 10 000, l'application n'affiche que « 1.2万 » (12 000) ; « 1.2w » s'écrit aussi. */
+const COUNT_UNITS: Record<string, number> = { 万: 4, 萬: 4, w: 4, 千: 3, k: 3 };
+/** « 1 240 », « 1,240 » → 1240 ; « 1.2万 » → 12000 ; vide → null (donnée manquante) ; autre chose → undefined (refusé). */
 export function parseCount(raw: string): number | null | undefined {
-  const v = raw.replace(/[\s\u00a0\u202f]/g, "");
+  const v = raw.replace(/[\s\u00a0\u202f]/g, "").toLowerCase();
   if (!v) return null;
+  const u = /^(\d{1,5})(?:[.,](\d{1,3}))?([万萬w千k])$/.exec(v);
+  // Virgule déplacée dans le texte, sans calcul à virgule. Plus de chiffres que l'unité n'en porte : refusé.
+  if (u) return Number(u[1]! + (u[2] ?? "").padEnd(COUNT_UNITS[u[3]!]!, "0"));
+  if (/^\d{1,3}(?:[.,]\d{3}){1,2}$/.test(v)) return Number(v.replace(/[.,]/g, ""));
   return /^\d{1,9}$/.test(v) ? Number(v) : undefined;
 }

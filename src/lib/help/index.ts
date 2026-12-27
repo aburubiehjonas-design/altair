@@ -565,7 +565,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   },
   {
     words: ["biodéchet", "bio déchet", "tri des déchet", "trier les déchet", "poubelle"],
-    unless: ["nettoyage", "nettoyer"],
+    unless: ["nettoyage", "nettoyer", "checklist", "liste de contrôle"],
     text: "Le tri des biodéchets est obligatoire depuis 2024. ALTAIR n'organise pas la collecte : gardez le contrat du collecteur dans vos papiers, un contrôleur peut le demander.",
     guide: "ranger-les-papiers-du-restaurant",
   },

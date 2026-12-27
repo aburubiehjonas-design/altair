@@ -48,7 +48,7 @@ describe("ALTAIR qui redémarre n'est pas une coupure de réseau (chantier 11, t
     // Comparer au seul message de coupure faisait perdre « Renvoyer » (photo), la perte de stock gardée et les lignes cochées.
     for (const f of [
       "src/components/purchasing/photo-buttons.tsx",
-      "src/app/(app)/stocks/product-forms.tsx",
+      "src/app/(app)/stocks/loss-forms.tsx",
       "src/app/(app)/haccp/tracabilite/rafale-photos.ts",
       "src/app/(app)/pointeuse/emargement/emargement-etat.ts",
     ]) {

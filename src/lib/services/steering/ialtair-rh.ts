@@ -4,7 +4,7 @@ import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { db, schema } from "@/lib/db/pool";
 import { assertPermission, hasPermission } from "@/lib/auth/permissions";
 import { demandeNouveaux, estCePoste, posteNomme } from "@/lib/ialtair/precision";
-import { toDecimal } from "@/lib/finance";
+import { toDecimal, type D } from "@/lib/finance";
 import { pluriel } from "@/lib/format/pluriel";
 import { normaliser } from "@/lib/ialtair/texte";
 import { minuscule, type Bloc } from "@/lib/ialtair/reponse";
@@ -619,15 +619,16 @@ export async function congesPris(d: Demande): Promise<Bloc> {
       certitude: "absente",
     });
   const du = { from: p.entiere.from, to: p.entiere.to < d.today ? p.entiere.to : d.today };
-  const demies = new Map<string, number>();
+  // Jours décomptés du solde, comme RH › Congés : une semaine posée en entier en décompte 6, pas 7 (C02-255).
+  const pris = new Map<string, D>();
   for (const s of d.ids.slice(0, SITES_MAX))
     for (const l of (await absencesOfPeriod(d.ctx, s, du)).lines)
-      demies.set(l.id, (demies.get(l.id) ?? 0) + (l.byKind.conge_paye ?? 0));
+      pris.set(l.id, toDecimal(l.cpCounted).plus(pris.get(l.id) ?? 0));
   // « Quels serveurs n'ont pas pris de congés ? » : ce poste seulement.
   const poste = posteNomme(d.texte);
   const tous = (await fiches(d))
     .filter((x) => !poste || estCePoste(poste, normaliser(x.contract?.position ?? "")))
-    .map((x) => ({ nom: nomDe(x.employee), n: toDecimal(demies.get(x.employee.id) ?? 0).div(2) }))
+    .map((x) => ({ nom: nomDe(x.employee), n: toDecimal(pris.get(x.employee.id) ?? 0) }))
     .sort((a, b) => b.n.comparedTo(a.n) || a.nom.localeCompare(b.nom, "fr"));
   const jours = (x: (typeof tous)[number]) => `${nombreFr(x.n.toFixed())} j`;
   const avec = tous.filter((x) => x.n.gt(0)),
@@ -662,7 +663,9 @@ export async function congesPris(d: Demande): Promise<Bloc> {
             },
           }
         : {}),
-      aSavoir: ["Compté : les congés payés notés dans ALTAIR jusqu'à aujourd'hui, pour l'équipe actuelle."],
+      aSavoir: [
+        "Compté : les congés payés notés dans ALTAIR jusqu'à aujourd'hui et décomptés du solde, pour l'équipe actuelle.",
+      ],
     },
   );
 }

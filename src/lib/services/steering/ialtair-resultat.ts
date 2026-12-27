@@ -852,7 +852,7 @@ export const resultat: Reponseur = async (d) => {
   // L'écart demandé et refusé se dit en premier : la réponse n'est pas celle attendue (C15-1178).
   const sansEcart =
     connu && d.contre && !comparable(r, avant)
-      ? `${`Je ne compare pas à ${minuscule(d.contre.dit)}`.replace(" à le ", " au ")} : des achats manquent, l'écart serait faux. `
+      ? `${`Je ne compare pas à ${minuscule(d.contre.dit)}`.replace(" à le ", " au ").replace(" à du ", " à la période du ")} : des achats manquent, l'écart serait faux. `
       : "";
   return blocChiffres("resultat", d, p, {
     texte: connu

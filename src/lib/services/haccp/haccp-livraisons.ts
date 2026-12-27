@@ -195,6 +195,27 @@ export function receptionProblemText(
   );
 }
 
+/** Détail d'une livraison au journal (C01-365) : bon, camion, puis température, date limite et lot de chaque produit. */
+export const receptionDetailText = (
+  c: { deliveryNote: string | null; truckTemperature: string | null },
+  lines: readonly { label: string; temperature: string | null; dlc: string | null; lotNumber: string | null }[],
+): string =>
+  [
+    c.deliveryNote && `BL ${c.deliveryNote}`,
+    c.truckTemperature && `camion ${formatTemperature(c.truckTemperature)}`,
+    ...lines.map((l) =>
+      [
+        [l.label, l.temperature && formatTemperature(l.temperature)].filter(Boolean).join(" "),
+        l.dlc && `DLC ${l.dlc.split("-").reverse().join("/")}`,
+        l.lotNumber && `lot ${l.lotNumber}`,
+      ]
+        .filter(Boolean)
+        .join(", "),
+    ),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
 /** Lignes enregistrées : une par catégorie livrée qui demande une température, puis les contrôles complémentaires. */
 function receptionLines(data: z.output<typeof receptionSchema>) {
   const out: {

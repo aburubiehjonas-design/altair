@@ -13,6 +13,7 @@ import { parseFrenchAmount } from "@/lib/maintenance/invoice-text";
 import { parseDeliveryNoteText } from "@/lib/ocr/delivery-note-text";
 import type { PennylaneLine } from "./client";
 import { valeurDe } from "@/lib/format/dictionnaire";
+import { withoutInvisible } from "@/lib/web/action-args";
 
 export type FileSource = "facturx" | "pdf_texte" | "illisible" | "absent" | "erreur";
 export interface InvoiceFileRead {
@@ -177,7 +178,7 @@ export async function readInvoiceFile(
     const { readPdfSandboxed, itemsText } = await import("@/lib/files/pdf-sandbox");
     const pdf = await readPdfSandboxed(bytes, { attachments: true, items: true, maxPages: MAX_PAGES });
     for (const a of pdf.attachments ?? []) {
-      const fx = parseFacturXLines(new TextDecoder().decode(a.content));
+      const fx = parseFacturXLines(withoutInvisible(new TextDecoder().decode(a.content)));
       if (fx && fx.lines.length) return { source: "facturx", ...fx };
     }
     const text = itemsText(pdf.items ?? []);

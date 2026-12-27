@@ -12,7 +12,13 @@ import {
 } from "@/lib/services/reservations/online-booking";
 import { createReservation, setReservationStatus } from "@/lib/services/reservations/reservations";
 import { publicPhone } from "@/lib/services/marketing/seo";
-import { dueFollowUps, listLeads, setLeadStage } from "@/lib/services/marketing/commercial";
+import {
+  acceptedNotBooked,
+  coversOnDays,
+  dueFollowUps,
+  listLeads,
+  setLeadStage,
+} from "@/lib/services/marketing/commercial";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>;
@@ -138,24 +144,44 @@ describe("demandes de groupe en ligne", () => {
     const [l] = await listLeads(A.ctx, est);
     await setLeadStage(A.ctx, l!.id, "gagne");
     const noted = async () => (await listLeads(A.ctx, est)).find((x) => x.id === l!.id)!.noted;
-    const book = (day: string, phone: string) =>
+    const state = async () => (await listLeads(A.ctx, est)).find((x) => x.id === l!.id)!;
+    const todo = async () => (await acceptedNotBooked(A.ctx, est, NOW)).map((x) => x.id);
+    const book = (day: string, phone: string, covers = 35) =>
       createReservation(A.ctx, {
         establishmentId: est,
         day,
         time: "12:30",
-        covers: 35,
+        covers,
         name: "Sophie Martin",
         phone,
         source: "telephone",
       } as never);
     expect(await noted()).toBe(false);
-    await book("2027-03-13", "06 12 34 56 78");
+    expect(await todo()).toEqual([l!.id]);
+    // Une table pour deux, un autre jour : ce n'est pas le groupe.
+    await book("2027-03-13", "06 12 34 56 78", 2);
     await book("2027-03-12", "06 00 00 00 00");
     expect(await noted()).toBe(false);
     const { reservation } = await book("2027-03-12", "+33 6 12 34 56 78");
     expect(await noted()).toBe(true);
+    expect(await todo()).toEqual([]);
+    expect((await coversOnDays(A.ctx, est, ["2027-03-12", "2027-03-14"])).get("2027-03-12")).toBe(70);
+    // Annulée ensuite : dite annulée, et l'accueil ne demande pas de la noter de nouveau (C04-326).
     await setReservationStatus(A.ctx, reservation.id, "annulee", { reason: "Reporté" });
-    expect(await noted()).toBe(false);
+    expect(await state()).toMatchObject({ noted: false, cancelled: true });
+    expect(await todo()).toEqual([]);
+    // Reportée au lendemain avec le client : même contact, même nombre de personnes.
+    const moved = await book("2027-03-14", "+33 6 12 34 56 78");
+    expect(await state()).toMatchObject({ noted: true, cancelled: false });
+    await setReservationStatus(A.ctx, moved.reservation.id, "annulee", { reason: "Annulé" });
+    // Acceptée depuis plus de 30 jours : elle reste à l'écran jusqu'à son jour, puis la quitte (C04-323).
+    await db
+      .update(schema.leads)
+      .set({ closedAt: new Date("2026-12-03T10:00:00Z") })
+      .where(eq(schema.leads.id, l!.id));
+    const shown = async (at: string) => (await listLeads(A.ctx, est, new Date(at))).some((x) => x.id === l!.id);
+    expect(await shown("2027-03-12T10:00:00Z")).toBe(true);
+    expect(await shown("2027-03-13T10:00:00Z")).toBe(false);
     await setLeadStage(A.ctx, l!.id, "contacte");
   });
 

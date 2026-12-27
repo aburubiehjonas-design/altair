@@ -10,10 +10,11 @@
  * - Jours fermés exclus, même règle que la détection automatique (`openDaysOf`) ; un équipement ou un poste compte à partir
  *   du lendemain de sa création et jusqu'à son retrait. Le jour en cours n'est pas jugé (journée pas finie).
  * - Un réglage changé (relevés par jour, rythme, retrait, remise en service) ne rejuge pas les jours d'avant (C01-201).
- * - « En retard » : relevé reçu plus de 15 minutes après l'heure indiquée (HX-02).
+ * - « En retard » : saisie reçue plus de 15 minutes après l'heure indiquée (HX-02), pour les trois registres (C01-364).
  * Lecture seule ; droits haccp.view, filtrage organisation et établissement.
  */
 import { and, eq, inArray, sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { Period } from "@/lib/finance";
@@ -28,6 +29,9 @@ import { SERVICE_SPLIT } from "@/lib/haccp/rules";
 import { LATE_ENTRY_MINUTES } from "@/lib/haccp/offline-time";
 
 const nextDay = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+
+const lateCount = (declaredAt: AnyPgColumn, receivedAt: AnyPgColumn) =>
+  sql<number>`count(*) filter (where ${receivedAt} > ${declaredAt} + make_interval(mins => ${LATE_ENTRY_MINUTES}))::int`;
 
 export type RegisterTotals = { expected: number; done: number; late: number; missing: number };
 export type IncompleteDay = {
@@ -92,7 +96,7 @@ export async function registerCompleteness(
           eq: R.equipmentId,
           day: readDay,
           n: sql<number>`(count(*) filter (where ${countsAsRound(R)}))::int`,
-          late: sql<number>`count(*) filter (where ${R.createdAt} > ${R.readAt} + make_interval(mins => ${LATE_ENTRY_MINUTES}))::int`,
+          late: lateCount(R.readAt, R.createdAt),
         })
         .from(R)
         .where(
@@ -133,7 +137,7 @@ export async function registerCompleteness(
   const runDay = sql<string>`${serviceDayOf(CR.doneAt)}::text`;
   const runs = lists.length
     ? await dbx
-        .selectDistinct({ list: CR.templateId, day: runDay })
+        .select({ list: CR.templateId, day: runDay, late: lateCount(CR.doneAt, CR.createdAt) })
         .from(CR)
         .where(
           and(
@@ -143,8 +147,9 @@ export async function registerCompleteness(
             serviceDayBetween(CR.doneAt, first, last),
           ),
         )
+        .groupBy(CR.templateId, runDay)
     : [];
-  const filled = new Set(runs.map((r) => `${r.list}|${r.day}`));
+  const filled = new Map(runs.map((r) => [`${r.list}|${r.day}`, r]));
   // Chaque jour est jugé avec les réglages qui valaient ce jour-là (C01-201).
   const org = [ctx.organizationId];
   const [eqAt, taskAt, zoneAt, listAt] = await Promise.all([
@@ -178,6 +183,7 @@ export async function registerCompleteness(
           task: C.taskId,
           day: doneDay,
           n: sql<number>`count(*)::int`,
+          late: lateCount(C.doneAt, C.createdAt),
           evening: sql<number>`(count(*) filter (where ${serviceTimeOf(C.doneAt)} >= ${SERVICE_SPLIT}))::int`,
         })
         .from(C)
@@ -260,6 +266,7 @@ export async function registerCompleteness(
       if (!rythme) continue;
       out.cleaning.expected += 1;
       const c = ck.get(`${t.id}|${day}`);
+      out.cleaning.late += Number(c?.late ?? 0);
       const eveningMissing = !!c && rythme === "service" && evenings.has(day) && Number(c.evening) === 0;
       if (c && !eveningMissing) out.cleaning.done += 1;
       else {
@@ -271,6 +278,7 @@ export async function registerCompleteness(
       if (serviceDay(l.createdAt) >= day) continue;
       if (!listAt(l.id, day, { archivedAt: l.archivedAt }).every((r) => enService(r, day))) continue;
       out.checklists.expected += 1;
+      out.checklists.late += Number(filled.get(`${l.id}|${day}`)?.late ?? 0);
       if (filled.has(`${l.id}|${day}`)) out.checklists.done += 1;
       else {
         lMissing += 1;

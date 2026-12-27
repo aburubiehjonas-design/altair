@@ -3,6 +3,7 @@
  * Mêmes règles : horodatage serveur, auteur enregistré, jamais modifié ni supprimé, annulation avec motif.
  * Exception encadrée en base : la fin d'un refroidissement ou d'une remise en température s'ajoute une seule fois.
  */
+import { minutesEntamees } from "@/lib/haccp/service-time";
 import { rangerParNom } from "@/lib/format/ordre";
 import { serviceDayBetween } from "@/lib/db/service-day";
 import { and, asc, desc, eq, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
@@ -669,8 +670,7 @@ export async function finishProductTemperature(
   // Refroidissement rapide : courbe complète (points intermédiaires, sortie de zone de danger), v0.319.
   if (r.kind === "refroidissement") return finishCooling(ctx, input, now, dbx);
   const t = temp(input.temperature);
-  // Minutes entamées comptées : 60 min 20 s dépasse une heure (arrondi au plus proche, c'était jugé conforme).
-  const minutes = Math.ceil((now.getTime() - new Date(r.startAt).getTime()) / 60_000);
+  const minutes = minutesEntamees(r.startAt, now);
   const check = productTempCheck(r.kind as ProductTempKind, r.startTemp, t, minutes);
   const action = input.correctiveAction?.trim() || null;
   if (!check.conform && !action)
@@ -737,7 +737,12 @@ export async function listProductTemperatures(
   await scopeAll(ctx, establishmentIds, dbx);
   const p = schema.productTemperatures;
   return dbx
-    .select({ row: p, establishmentName: schema.establishments.name, by: schema.users.displayName })
+    .select({
+      row: p,
+      establishmentName: schema.establishments.name,
+      by: schema.users.displayName,
+      endBy: sql<string | null>`(SELECT display_name FROM users WHERE users.id = ${p.completedBy})`,
+    })
     .from(p)
     .innerJoin(schema.establishments, eq(schema.establishments.id, p.establishmentId))
     .innerJoin(schema.users, eq(schema.users.id, p.recordedBy))
