@@ -3,6 +3,7 @@ import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { ScopeFilter } from "@/components/shell/period-filter";
 import { Ensuite } from "@/components/ui/ensuite";
+import { LateStartsAlert } from "@/components/finance/late-sales";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { Alert, Badge, Card, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { requirePage } from "@/lib/auth/session";
@@ -96,6 +97,13 @@ export default async function SalesDetailPage({
           <Alert tone="warning" title={scope.error} />
         </div>
       )}
+      <LateStartsAlert
+        starts={vue.starts}
+        label={cmp === "n1" ? "l'an dernier" : "la période précédente"}
+        names={
+          new Map(scope.establishments.filter((e) => scope.establishmentIds.includes(e.id)).map((e) => [e.id, e.name]))
+        }
+      />
       <DetailFilterForm
         action="/ventes/analyse"
         establishments={scope.establishments}

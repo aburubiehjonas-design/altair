@@ -52,14 +52,17 @@ export const FEE_CATEGORY: Record<FeeRule["kind"], ExpenseCategory> = {
 
 const norm = (v: string) => v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
+/** Le moyen de paiement est celui que vise une règle : « Uber Eats » pour « uber », sans majuscules ni accents. */
+export const paymentMatches = (matchPayment: string, method: string) =>
+  norm(method).includes(norm(matchPayment.trim()));
+
 /** Vrai si la vente entre dans l'assiette de la règle. */
 export function saleMatchesRule(
   rule: Pick<FeeRule, "matchChannel" | "matchPayment">,
   sale: Pick<FeeSale, "channel" | "paymentMethod">,
 ): boolean {
   if (rule.matchChannel && sale.channel !== rule.matchChannel) return false;
-  if (rule.matchPayment && !(sale.paymentMethod && norm(sale.paymentMethod).includes(norm(rule.matchPayment.trim()))))
-    return false;
+  if (rule.matchPayment && !(sale.paymentMethod && paymentMatches(rule.matchPayment, sale.paymentMethod))) return false;
   return true;
 }
 

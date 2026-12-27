@@ -147,10 +147,12 @@ export function explainProfit(input: {
     );
     const best = sorted[0]!,
       worst = sorted[sorted.length - 1]!;
-    out.push({
-      tone: "neutral",
-      text: `Meilleur : ${best.label} (${eur(toDecimal(best.line.profitAfterTax.value!))} après impôt). Moins bon : ${worst.label} (${eur(toDecimal(worst.line.profitAfterTax.value!))}).`,
-    });
+    // Tous au même montant : « moins bon » ne désignerait rien.
+    if (best.line.profitAfterTax.value !== worst.line.profitAfterTax.value)
+      out.push({
+        tone: "neutral",
+        text: `Meilleur : ${best.label} (${eur(toDecimal(best.line.profitAfterTax.value!))} après impôt). Moins bon : ${worst.label} (${eur(toDecimal(worst.line.profitAfterTax.value!))}).`,
+      });
   }
 
   // Plats.

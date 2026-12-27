@@ -1,4 +1,5 @@
 import { PhoneFold } from "@/components/ui/phone-fold";
+import { LateStartsAlert } from "@/components/finance/late-sales";
 import { FirstFigures } from "@/components/finance/first-figures";
 import { PhoneTable } from "@/components/ui/phone-table";
 import { Fragment } from "react";
@@ -85,9 +86,11 @@ export default async function PreBilanPage({
   const explained = data
     ? explainProfit({
         total: data.months.total.line,
-        compare: data.months.total.compare
-          ? { line: data.months.total.compare.line, label: `la même période de ${year - 1}` }
-          : null,
+        // Exercice précédent incomplet : la phrase « plus qu'en … » vanterait l'ouverture (C19-297).
+        compare:
+          data.months.total.compare && !data.prevStarts.length
+            ? { line: data.months.total.compare.line, label: `la même période de ${year - 1}` }
+            : null,
         rows: data.months.rows,
       })
     : [];
@@ -156,6 +159,17 @@ export default async function PreBilanPage({
             </FirstFigures>
           ) : (
             <>
+              <LateStartsAlert
+                starts={data.prevStarts}
+                label={String(year - 1)}
+                names={
+                  new Map(
+                    scope.establishments
+                      .filter((e) => scope.establishmentIds.includes(e.id))
+                      .map((e) => [e.id, e.name]),
+                  )
+                }
+              />
               {explained.length > 0 && (
                 <Card data-section="prebilan-explained">
                   <CardTitle hint="Phrases calculées par ALTAIR à partir des chiffres ci-dessous, sans intelligence artificielle payante.">
