@@ -30,9 +30,11 @@ export function FacturePanne({
           <p className="mb-3 text-sm text-muted">
             {data.pricedVisit
               ? "Pas de facture : le coût noté avec l'intervention compte. Si elle arrive quand même, déposez-la, elle le remplacera."
-              : validated
-                ? "Pas encore de facture. Elle se rattache automatiquement dès qu'elle arrive dans Pennylane (même réparateur, montant à 10 % près du devis validé)."
-                : "Pas de facture. Une fois le devis validé, la facture Pennylane du réparateur se rattache automatiquement."}
+              : !data.invoicesArrive
+                ? "Pas de facture. Déposez-la ici quand elle arrive : son montant comptera dans les coûts."
+                : validated
+                  ? "Pas encore de facture. Elle se rattache automatiquement dès qu'elle arrive dans Pennylane (même réparateur, montant à 10 % près du devis validé)."
+                  : "Pas de facture. Une fois le devis validé, la facture Pennylane du réparateur se rattache automatiquement."}
           </p>
           {suggestions.length > 0 && <FacturesProposees issueId={issue.id} suggestions={suggestions} />}
           {canManage && (
