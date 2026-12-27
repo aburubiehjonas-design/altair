@@ -1,6 +1,6 @@
 # Feuille de route
 
-**27/12/2026 (v0.11370.0)** : audit 360°, chantier 13, tours 109 à 111 : liens d'invitation toujours à l'adresse officielle (C13-223), import fournisseurs mieux contrôlé (C13-224) ; nombres impossibles, en-têtes truqués et noms piégés essayés.
+**27/12/2026 (v0.2757.0)** : audit 360°, chantier 13, tours 109 à 111 : liens d'invitation toujours à l'adresse officielle (C13-223), import fournisseurs mieux contrôlé (C13-224) ; nombres impossibles, en-têtes truqués et noms piégés essayés.
 
 **27/12/2026 (v0.2730)** : Achats, tours 55 à 57 : même restaurant sur toutes les pages du stock, écart de réception calculé sur les prix connus, choix du restaurant dans l'inventaire express.
 
