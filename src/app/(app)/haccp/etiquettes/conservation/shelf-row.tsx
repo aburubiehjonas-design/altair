@@ -3,6 +3,7 @@ import { deNom } from "@/lib/format/lieu";
 import { memo, startTransition, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { FormState } from "@/components/ui/action-form";
 import { saveShelfLifeAction } from "../actions";
+import { useImpression } from "@/lib/react/use-impression";
 import { usePret } from "@/lib/react/use-pret";
 import { useRetrouve } from "@/lib/web/retrouve";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
@@ -62,11 +63,12 @@ export function ShelfList({ target, rows, canManage }: { target: Target; rows: S
     [rows],
   );
   const pret = usePret();
+  const imprime = useImpression();
   const rest = rows.length - shown;
   return (
     <>
       <ul className="divide-y divide-border">
-        {rows.slice(0, shown).map((r) => (
+        {(imprime ? rows : rows.slice(0, shown)).map((r) => (
           <ShelfRow
             key={r[0]}
             target={target}

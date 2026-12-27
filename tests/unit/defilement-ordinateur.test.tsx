@@ -40,3 +40,20 @@ describe("Longues listes déroulantes (C10-113)", () => {
     expect(src).toContain('el.addEventListener("pointerdown", now)');
   });
 });
+
+describe("Impression d'une liste repliée (C10-114)", () => {
+  it.each(["stocks/dates-limites/lot-table", "haccp/etiquettes/conservation/shelf-row"])(
+    "%s : toutes les lignes",
+    (f) => {
+      const src = readFileSync(`src/app/(app)/${f}.tsx`, "utf8");
+      expect(src).toContain("useImpression()");
+      expect(src).toMatch(/\(imprime \? rows : rows\.slice\(0, \w+\)\)\.map/);
+    },
+  );
+
+  it("les lignes sont écrites avant le dessin de la feuille", () => {
+    const src = readFileSync("src/lib/react/use-impression.ts", "utf8");
+    expect(src).toMatch(/flushSync\(\(\) => setImprime\(true\)\)/);
+    expect(src).toContain('addEventListener("beforeprint", avant)');
+  });
+});

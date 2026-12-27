@@ -12,6 +12,7 @@ import { KeptSelect } from "@/components/ui/kept-select";
 import { PHONE_CARDS_LONGUES, PHONE_CARDS_TABLETTE, vide } from "@/components/ui/phone-cards";
 import { PresDeLecran } from "@/components/ui/pres-de-lecran";
 import { Badge, buttonClass, tableClass } from "@/components/ui/primitives";
+import { useImpression } from "@/lib/react/use-impression";
 import { useRetrouve } from "@/lib/web/retrouve";
 import { useStaged } from "@/components/ui/use-staged";
 import { closeExpiryLotAction } from "./actions";
@@ -73,6 +74,7 @@ export function LotTable({
     target.current = null;
     el.scrollIntoView();
   }, [n]);
+  const imprime = useImpression();
   const rest = rows.length - limit;
   return (
     <div className="overflow-x-auto">
@@ -92,7 +94,7 @@ export function LotTable({
           </tr>
         </thead>
         <tbody>
-          {rows.slice(0, n).map((r, i) => (
+          {(imprime ? rows : rows.slice(0, n)).map((r, i) => (
             <LotRow
               key={r.id}
               debut={i < 30}
