@@ -206,6 +206,12 @@ export function moduleVisible(slug: string, view: ModuleView): boolean {
 export const moduleOfferedAnywhere = (slug: string, sides: Readonly<Record<Side, boolean>> = SIDES): boolean =>
   moduleVisible(slug, viewFor(PACK_CODES, sides));
 
+/**
+ * Contrats et DPAE proposés à cette organisation ? Sans RH & Planning, une mention absente ne bloque aucun document : rien
+ * n'est réclamé dans Réglages (C07-180).
+ */
+export const contractsOffered = (view: ModuleView): boolean => view.packs.includes("rh");
+
 /** Onglets « développement de l'équipe » masqués avec les outils secondaires (demande du porteur, 05/12/2026). */
 export const TEAM_DEVELOPMENT_PATHS: readonly string[] = [
   "/equipe/recrutement",

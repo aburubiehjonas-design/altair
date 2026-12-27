@@ -28,7 +28,7 @@ import { parisDay, parisInstant, addDaysIso, isHHMM } from "@/lib/social/rules";
 import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
 import { settleNotifications } from "@/lib/services/core/notification-center";
-import { loadAccessContext, organisationOuverte } from "@/lib/services/core/access";
+import { loadAccessContext, moduleOuvert } from "@/lib/services/core/access";
 import { automationState } from "@/lib/services/steering/automation-state";
 import { aiConnection, type AiBudgetConfig, aiMonthSpend } from "@/lib/services/steering/ai-budget";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
@@ -280,7 +280,7 @@ export async function expireGoogleDrafts(
       and(
         inArray(P.status, ["planifie", "echec", "brouillon", "bloque"]),
         lt(P.scheduledFor, now),
-        organisationOuverte(P.organizationId),
+        moduleOuvert(P.organizationId, "marketing"),
       ),
     );
   const byEst = new Map<
@@ -380,7 +380,12 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
     .from(S)
     .innerJoin(O, eq(O.id, S.organizationId))
     .where(
-      and(eq(S.enabled, true), eq(O.isDemo, false), organisationOuverte(S.organizationId), isNotNull(S.updatedBy)),
+      and(
+        eq(S.enabled, true),
+        eq(O.isDemo, false),
+        moduleOuvert(S.organizationId, "marketing"),
+        isNotNull(S.updatedBy),
+      ),
     );
   const today = parisDay(now);
   let created = 0;

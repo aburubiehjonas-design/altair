@@ -17,7 +17,7 @@ import { assertPermission, canAccessEstablishment, hasPermission, type AccessCon
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { photoSubject, pickSource, slotsFor, templateDraft, type PostFacts } from "@/lib/google-posts/rules";
 import { findForbiddenWords } from "@/lib/reputation/rules";
-import { loadAccessContext, organisationOuverte } from "@/lib/services/core/access";
+import { loadAccessContext, moduleOuvert } from "@/lib/services/core/access";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { notify } from "@/lib/services/core/feedback";
@@ -271,7 +271,12 @@ export async function generateAutoPosts(now = new Date(), dbx: DB = defaultDb): 
     .from(S)
     .innerJoin(O, eq(O.id, S.organizationId))
     .where(
-      and(eq(O.isDemo, false), organisationOuverte(S.organizationId), isNotNull(S.updatedBy), eq(S.autoPhotos, true)),
+      and(
+        eq(O.isDemo, false),
+        moduleOuvert(S.organizationId, "marketing"),
+        isNotNull(S.updatedBy),
+        eq(S.autoPhotos, true),
+      ),
     );
   let created = 0;
   for (const { s: st } of list) {
