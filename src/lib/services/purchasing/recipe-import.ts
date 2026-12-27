@@ -257,9 +257,7 @@ export async function planRecipeImport(
     changed = false;
     for (const r of planned) {
       if (r.status !== "ready") continue;
-      const dep = r.lines.find(
-        (l) => l.match?.kind === "file" && byName.get(cleNom(l.match.name))?.status === "blocked",
-      );
+      const dep = r.lines.find((l) => l.match?.kind === "file" && byName.get(cleNom(l.match.name))?.status !== "ready");
       if (dep) {
         r.status = "blocked";
         r.problems.push(`ligne ${dep.row} : la préparation « ${dep.match!.name} » ne peut pas être importée`);

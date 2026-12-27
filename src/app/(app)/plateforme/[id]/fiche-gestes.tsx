@@ -1,8 +1,13 @@
 import Link from "next/link";
-import { Ban, Trash2 } from "lucide-react";
+import { Ban, KeyRound, Trash2 } from "lucide-react";
 import { ActionForm } from "@/components/ui/action-form";
-import { Card, CardTitle, Input } from "@/components/ui/primitives";
-import { cancelClientDeletionAction, reactivateOrganizationAction, suspendOrganizationAction } from "../actions";
+import { Alert, Card, CardTitle, Input, Label, Select } from "@/components/ui/primitives";
+import {
+  cancelClientDeletionAction,
+  changeOwnerAction,
+  reactivateOrganizationAction,
+  suspendOrganizationAction,
+} from "../actions";
 import { AdminCodeField } from "../admin-code-field";
 import { AdminDialog } from "../admin-dialog";
 import { dateFr } from "../tabs";
@@ -12,7 +17,7 @@ const sideButton =
   "inline-flex h-10 w-full items-center justify-center gap-2 rounded-btn border border-border bg-surface px-4 text-sm font-semibold hover:border-border-strong disabled:opacity-50";
 
 /** Suspendre, réactiver, annuler un effacement, supprimer : le code de l'application est demandé. */
-export function GestesSensibles({ c, protectedOrg }: Pick<FicheClient, "c" | "protectedOrg">) {
+export function GestesSensibles({ c, protectedOrg, billing }: Pick<FicheClient, "c" | "protectedOrg" | "billing">) {
   return (
     <Card data-gestes-sensibles className="print:hidden">
       <CardTitle
@@ -57,6 +62,12 @@ export function GestesSensibles({ c, protectedOrg }: Pick<FicheClient, "c" | "pr
                 buttonClass="inline-flex h-10 w-full items-center justify-center rounded-btn bg-danger px-4 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-50"
               >
                 <p className="text-muted">Plus personne ne pourra s&apos;y connecter. Rien n&apos;est supprimé.</p>
+                {!!billing?.live.length && (
+                  <Alert tone="info" title="Client abonné">
+                    Les mois de la suspension ne lui sont pas facturés. Une facture déjà émise reste due et sera
+                    prélevée, sauf si vous l&apos;annulez dans Abonnements.
+                  </Alert>
+                )}
                 <label htmlFor="pf-suspend-reason" className="mb-1 block text-xs font-medium text-muted">
                   Motif (facultatif, écrit au journal et dans l&apos;e-mail)
                 </label>
@@ -84,6 +95,7 @@ export function GestesSensibles({ c, protectedOrg }: Pick<FicheClient, "c" | "pr
             buttonClass={sideButton}
           />
         )}
+        {!protectedOrg && !c.eraseOn && <ChangerProprietaire c={c} billing={billing} />}
         {!protectedOrg && (
           <Link
             href={`/plateforme/${c.id}/supprimer`}
@@ -95,5 +107,83 @@ export function GestesSensibles({ c, protectedOrg }: Pick<FicheClient, "c" | "pr
         )}
       </div>
     </Card>
+  );
+}
+
+/** Restaurant vendu, propriétaire parti ou injoignable : la direction passe à un membre déjà connecté (C14-264). */
+function ChangerProprietaire({ c, billing }: Pick<FicheClient, "c" | "billing">) {
+  const candidats = c.members.filter((m) => m.role !== "owner" && !m.disabled && m.lastLoginAt);
+  return (
+    <AdminDialog
+      id="proprietaire"
+      title="Changer le propriétaire"
+      triggerClass={sideButton}
+      trigger={
+        <>
+          <KeyRound className="h-4 w-4" aria-hidden />
+          Changer le propriétaire
+        </>
+      }
+    >
+      {candidats.length === 0 ? (
+        <p className="text-muted">
+          Aucun autre membre ne s&apos;est déjà connecté. Si le propriétaire a perdu son adresse e-mail, corrigez-la
+          dans{" "}
+          <Link href="/plateforme/comptes" className="font-medium text-accent hover:underline">
+            Comptes
+          </Link>
+          .
+        </p>
+      ) : (
+        <ActionForm
+          action={changeOwnerAction}
+          uneFois
+          hidden={{ organizationId: c.id }}
+          submit="Changer le propriétaire"
+          pending="…"
+        >
+          <p className="text-muted">
+            Pour un restaurant vendu, ou un propriétaire parti ou injoignable. L&apos;ancien devient administrateur, et
+            les deux sont prévenus par e-mail. Vérifiez d&apos;abord la demande, par exemple avec un extrait Kbis.
+          </p>
+          {!!billing?.live.length && billing.mandates.length > 0 && (
+            <Alert tone="warning" title="Le même compte bancaire reste prélevé">
+              {billing.mandates.map((m) => `${m.name}, IBAN ···· ${m.last4}`).join(" ; ")}. Même société : le nouveau
+              propriétaire change l&apos;IBAN dans son Administration › Abonnement. Autre société : arrêtez aussi
+              l&apos;abonnement dans cette fiche, le repreneur signera le sien.
+            </Alert>
+          )}
+          <div>
+            <Label htmlFor="pf-owner" required>
+              Nouveau propriétaire
+            </Label>
+            <Select id="pf-owner" name="userId" required defaultValue="" className="w-full">
+              <option value="" disabled>
+                Choisir une personne
+              </option>
+              {candidats.map((m) => (
+                <option key={m.userId} value={m.userId}>
+                  {m.displayName} ({m.email})
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div>
+            <Label htmlFor="pf-owner-motif" required>
+              Demandé par (qui, comment)
+            </Label>
+            <Input
+              id="pf-owner-motif"
+              name="motif"
+              required
+              minLength={5}
+              maxLength={200}
+              placeholder="Ex. : le repreneur, Kbis reçu"
+            />
+          </div>
+          <AdminCodeField id="pf-owner-code" />
+        </ActionForm>
+      )}
+    </AdminDialog>
   );
 }

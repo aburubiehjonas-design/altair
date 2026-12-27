@@ -229,7 +229,7 @@ export async function recipePdf(
       {
         kind: "para",
         size: 8,
-        text: `${cost.missingPrices > 0 ? `${pluriel(cost.missingPrices, "ingrédient")} sans prix d'achat : coût incomplet. ` : ""}Estimation de gestion, non validée par la comptabilité.`,
+        text: `${cost.missingPrices > 0 ? `${pluriel(cost.missingPrices, "ingrédient")} sans prix d'achat : coût incomplet. ` : ""}${lines.flatMap((l) => (l.issue ? [`Coût inconnu : ${l.issue} `] : [])).join("")}Estimation de gestion, non validée par la comptabilité.`,
       },
       ...allergenBlocks(allergens),
       ...stepBlocks(r),

@@ -2,6 +2,7 @@
 import { DEFAULT_TARGET_MARGIN_PCT, FOOD_COST_ALERT_PCT } from "@/lib/services/purchasing/recipes";
 import { D, Money, formatEUR, formatVatRate, suggestedPrice } from "@/lib/finance";
 import { Alert, Badge, Card, CardTitle } from "@/components/ui/primitives";
+import { pluriel } from "@/lib/format/pluriel";
 import { pct, type Cout, type Recette } from "./commun";
 
 /** Coût, marge et alertes (prix manquants, marge sous l'objectif). */
@@ -21,6 +22,14 @@ export function CoutDeRevient({ r, cost }: { r: Recette; cost: Cout }) {
           >
             Saisissez une facture ou un prix catalogue sur la fiche produit (ou complétez la préparation) pour obtenir
             le coût complet.
+          </Alert>
+        </div>
+      )}
+      {cost.unconvertible > 0 && (
+        <div className="mt-4">
+          <Alert tone="warning" title={`${pluriel(cost.unconvertible, "ingrédient")} à redoser`}>
+            Le coût ne se calcule plus : la quantité ne se convertit pas dans l&apos;unité d&apos;achat. La liste des
+            ingrédients dit lequel et quoi corriger.
           </Alert>
         </div>
       )}

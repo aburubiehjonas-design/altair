@@ -13,6 +13,7 @@ import {
   listReceptionControls,
 } from "@/lib/services/haccp/haccp-livraisons-lecture";
 import {
+  equipementHomonyme,
   listEquipment,
   saveEquipment,
   setEquipmentArchived,
@@ -66,6 +67,14 @@ describe("équipements", () => {
     const list = await listEquipment(A.ctx, [est]);
     expect(list.map((e) => e.name)).toEqual(["Frigo cuisine 1", "Congélateur glaces"]);
     expect(list[1]!.tempMax).toBe("-18.0");
+  });
+  it("repère un équipement de même nom au même endroit, pas ailleurs (C07-178)", async () => {
+    const homonyme = (name: string, location = "") =>
+      equipementHomonyme(A.ctx, { establishmentId: est, name, location });
+    expect(await homonyme("  FRIGO  cuisine 1 ")).toBe("Frigo cuisine 1");
+    expect(await homonyme("Frigo cuisine 1", "Bar")).toBeNull();
+    expect(await homonyme("Frigo cuisine 2")).toBeNull();
+    expect(await homonyme("congelateur GLACES")).toBe("Congélateur glaces");
   });
   it("refuse une plage incohérente ou absente", async () => {
     await expect(

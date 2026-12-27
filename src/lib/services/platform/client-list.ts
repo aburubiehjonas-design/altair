@@ -101,7 +101,14 @@ export async function clientList(
   };
 }
 
-const STATE = (o: ClientRow) => (o.closureRequestedAt ? "Suppression prévue" : o.suspendedAt ? "Suspendu" : "Ouvert");
+const STATE = (o: ClientRow) =>
+  o.closureRequestedAt
+    ? "Suppression prévue"
+    : o.suspendedAt
+      ? "Suspendu"
+      : matchesClientFilter(o, "a-confirmer")
+        ? "Adresse non confirmée"
+        : "Ouvert";
 
 /** La liste affichée, en fichier pour tableur. Le téléchargement est écrit au journal de l'administration. */
 export async function exportClients(

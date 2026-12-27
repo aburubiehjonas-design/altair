@@ -422,7 +422,7 @@ const salesTotalsMemo = cache(
     ),
 );
 /** Totaux relus seulement quand une vente de ces établissements a changé (vitesse, tour 29). */
-const KEPT_TOTALS = new LectureGardee<Awaited<ReturnType<typeof salesTotalsUncached>>>((v) => v.length, 80_000);
+const KEPT_TOTALS = new LectureGardee<Awaited<ReturnType<typeof salesTotalsUncached>>>((v) => v.length);
 
 /**
  * Ventes de la période, chacune avec les couverts de son ticket (C19-307) : ils donnent la part du CA TTC à diviser par les

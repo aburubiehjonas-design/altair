@@ -102,7 +102,7 @@ export async function inspectPdf(
   dir: string,
   file: string,
   /** `onText` : reçoit le texte page par page, pour ne pas le relire ensuite. */
-  opts: { password?: string | null; size: number; onText?: (pages: string[]) => void },
+  opts: { name?: string; password?: string | null; size: number; onText?: (pages: string[]) => void },
 ): Promise<PdfInspection> {
   const needs = await requiresPassword(dir, file);
   const pw = await passwordArgs(dir, opts.password);
@@ -142,14 +142,14 @@ export async function inspectPdf(
   // Mots exacts de qpdf 11 : chiffrement par certificat (« Adobe.PubSec ») plutôt que par mot de passe.
   if (meta.code === 2 && errText.includes("unsupported encryption filter"))
     throw new PdfEngineError(
-      "Ce PDF est protégé par un certificat, pas par un mot de passe. Seul le logiciel où ce certificat est installé peut l'ouvrir : enregistrez-y une copie sans protection.",
+      `${opts.name ?? "Ce PDF"} est protégé par un certificat, pas par un mot de passe. Seul le logiciel où ce certificat est installé peut l'ouvrir : enregistrez-y une copie sans protection.`,
       { reason: "mot_de_passe" },
     );
   let json: QpdfJson;
   try {
     json = await parseQpdfJson<QpdfJson>(meta.stdout);
   } catch {
-    throw new PdfEngineError("Ce fichier n'est pas un PDF lisible : essayez l'outil « Réparer ».", {
+    throw new PdfEngineError(`${opts.name ?? "Ce fichier"} n'est pas un PDF lisible : essayez l'outil « Réparer ».`, {
       reason: "illisible",
     });
   }

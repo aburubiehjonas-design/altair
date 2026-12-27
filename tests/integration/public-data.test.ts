@@ -159,7 +159,13 @@ describe("API publiques gratuites", () => {
       .from(schema.purchaseItems)
       .where(eq(schema.purchaseItems.name, "Produit inconnu XYZ"));
     expect((await searchCiqual(A.ctx, "oeuf")).map((f) => f.code)).toEqual([22000]);
+    // Produit archivé encore dans une fiche : son aliment se choisit aussi (CMD-354).
+    await db
+      .update(schema.purchaseItems)
+      .set({ archivedAt: new Date() })
+      .where(eq(schema.purchaseItems.id, unknown!.id));
     await setProductCiqual(A.ctx, unknown!.id, 22000);
+    await db.update(schema.purchaseItems).set({ archivedAt: null }).where(eq(schema.purchaseItems.id, unknown!.id));
     await expect(setProductCiqual(B.ctx, unknown!.id, 16400)).rejects.toThrow();
     await db
       .update(schema.purchaseItems)
