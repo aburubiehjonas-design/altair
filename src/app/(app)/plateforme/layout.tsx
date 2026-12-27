@@ -17,7 +17,7 @@ export default async function PlatformLayout({ children }: { children: ReactNode
   if (!(await isPlatformAdmin(s.user.id))) notFound();
   const requests = await countToHandle(s.user.id).catch(logged("plateforme/demandes", 0));
   return (
-    <div data-admin-altair>
+    <div data-admin-altair className="print:[&_form]:hidden">
       <AdminNav baseAchats={BASE_ACHATS_ACTIVE} requests={requests} />
       {children}
     </div>

@@ -14,7 +14,7 @@ const sideButton =
 /** Suspendre, réactiver, annuler un effacement, supprimer : le code de l'application est demandé. */
 export function GestesSensibles({ c, protectedOrg }: Pick<FicheClient, "c" | "protectedOrg">) {
   return (
-    <Card data-gestes-sensibles>
+    <Card data-gestes-sensibles className="print:hidden">
       <CardTitle
         hint={protectedOrg ? "Compte protégé : ni suspension ni suppression." : "Code de l'application demandé"}
       >
