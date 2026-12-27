@@ -13,6 +13,7 @@
 - [x] v0.2622.0 : audit 360°, chantier 13, tours 94 et 95 : gros calculs de Finance et de planning par morceaux (C13-209, C13-210, C13-212).
 - [x] v0.9580.0 : audit 360°, chantier 13, tour 93 : gros exports et grands tableaux par morceaux (C13-204 à C13-208).
 - [x] v0.8790.0 : audit 360°, chantier 13, tour 92 : gros classeurs Excel écrits par morceaux (C13-203).
+- [x] v0.2657.0 : audit 360°, chantier 14, tours 65 à 67 : demande suivante, réseau coupé juste après l'ouverture d'une page (C14-205), retard et total dû par client dans Impayés (C14-202 à C14-208).
 - [x] v0.2625.0 : audit 360°, chantier 14, tours 62 à 64 : réseau coupé et session expirée, saisie gardée partout (C14-193 à C14-196) ; fiche client longue, Comptes et Journal au téléphone, sécurité comparée à l'habitude (C14-197 à C14-201).
 - [x] v0.2567.0 : audit 360°, chantier 11, tour 65 : noms accordés avec « de » dans les pages, contrats et e-mails (C11-106) ; écart nul sans signe (C11-107).
 - [x] v0.2545.0 : audit 360°, chantier 11, tour 63 : une période en perte se compare en euros, jamais en pourcentage (C11-104) ; même signe moins partout (C11-105).
