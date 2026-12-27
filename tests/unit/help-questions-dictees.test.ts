@@ -17,6 +17,13 @@ import {
  * Le bon guide sortait en premier 57 fois sur 100. Une question d'ici qui change de réponse se regarde à la main.
  */
 const GERANT: Record<string, string[]> = {
+  "choisir-son-prenom-sur-la-tablette": [
+    "la tablette est restée au nom d'un collègue",
+    "je me suis trompé de prénom sur la tablette",
+  ],
+  "scanner-un-carton-fournisseur": ["scanner le code-barres d'un carton"],
+  "reprendre-une-ancienne-actualite": ["republier une ancienne actualité google"],
+  "reagir-apres-une-coupure-de-froid": ["le congélateur est tombé en panne cette nuit"],
   "annuler-une-perte": ["annuler une perte notée par erreur"],
   "annuler-un-repas-du-personnel": ["annuler un repas du personnel"],
   "changer-la-regle-de-fidelite": ["changer la récompense de la carte de fidélité", "arrêter la carte de fidélité"],
