@@ -1124,6 +1124,14 @@ const CONSTATS: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // « Je n'arrive plus à payer le loyer » : que faire, et non le guide des charges.
+  {
+    si: [
+      /^(?:mais )?(?:je|j|on|nous) (?:n |ne )?(?:(?:arrive|arrivons) (?:\\w+ )?(?:pas|plus) a|(?:peux|peut|pouvons) (?:\\w+ )?(?:pas|plus)) (?:payer|regler|rembourser)(?= |$)/,
+    ],
+    sauf: mots("especes|carte|cheque|cb|sans contact|caisse|factures? ici|altair|payer (?:au|a l) "),
+    dit: { ...A_DECOUVERT, titre: "Quand on ne peut plus payer" },
+  },
   {
     si: [
       mots(

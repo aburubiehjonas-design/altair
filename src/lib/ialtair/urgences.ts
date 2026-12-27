@@ -36,11 +36,25 @@ const FEU_EN_CUISINE: Definition = {
 const FEU_QUI_CONTINUE = mots(
   "(?:pas|plus|jamais|toujours|mal|peine|impossible|difficile|arrive|reussi\\w*) (?:encore |toujours |completement |totalement |tout a fait |vraiment |entierement |bien )?(?:reussi |pu |arrive |parvenu )?(?:a |de |d )?(?:l |le |les )?(?:etre )?(?:eteinte?s?|eteindre|maitrise\\w*)|(?:eteint|eteignent|eteindre|eteinte?s?|maitrise\\w*) (?:toujours |encore |vraiment )?(?:pas|plus(?! de)|mal)|(?:a |ont )?(?:repris|reprend|reprennent)|(?:est |sont )?(?:reparti\\w*|repart|repartent|revenue?s?)|continue(?:nt)?|rallumee?s?|se propage\\w*|s etend\\w*|grandit|grossit|avance",
 );
+/** « La friteuse ne s'éteint plus », « je n'arrive pas à éteindre le four » : l'appareil, avec ou sans flammes (CA15-197). */
+const APPAREIL_DE_CUISSON = mots(
+  "friteuses?|fours?|plaques?|pianos?|gazinieres?|cuisinieres?|grills?|planchas?|salamandres?|bain marie|huile|poeles?|casseroles?|marmites?|sauteuses?|bruleurs?",
+);
+const NE_S_ETEINT_PAS = mots(
+  "(?:pas|plus|jamais|toujours|mal|peine|impossible|difficile) (?:encore |toujours |completement |vraiment )?(?:reussi |pu |arrive |parvenu )?(?:a |de |d )?(?:l |le |les |la |s )?(?:etre )?(?:eteinte?s?|eteindre|arreter|couper)|(?:s eteint|s eteignent|s eteindre|s arrete|s arretent|eteindre) (?:toujours |encore |vraiment )?(?:pas|plus)",
+);
 const FEU_QUI_RESISTE: Definition = {
   titre: "Un feu qui ne s'éteint pas",
   texte:
     "N'essayez plus de l'éteindre. Faites sortir tout le monde maintenant, fermez les portes derrière vous sans les verrouiller, et appelez le 18 ou le 112 une fois dehors. Baissez-vous s'il y a de la fumée, et ne prenez pas l'ascenseur. Ne revenez pas à l'intérieur avant l'accord des pompiers. Jamais d'eau sur de l'huile en feu. Source : UFC-Que Choisir.",
   source: FEU_EN_CUISINE.source,
+};
+const APPAREIL_QUI_RESISTE: Definition = {
+  titre: "Un appareil de cuisson qui ne s'éteint plus",
+  texte:
+    "Coupez-lui l'énergie : le disjoncteur s'il est électrique, le robinet de gaz s'il est au gaz. Restez à côté tant qu'il est chaud, et ne posez rien dessus. S'il y a des flammes ou de la fumée, faites sortir tout le monde et appelez le 18 ou le 112. Si vous sentez le gaz, ne touchez à aucun interrupteur, sortez et appelez le 0 800 47 33 33. Ne vous en servez plus avant le passage du technicien.",
+  page: { href: "/administratif/pannes", label: "Signaler la panne" },
+  certitude: "partielle",
 };
 /** Des feux qui ne sont pas un incendie. */
 const PAS_UN_INCENDIE =
@@ -362,7 +376,7 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "respir\\w* (?:tres )?(?:mal|difficilement)|(?:mal|peine|difficultes?) a respirer|(?:mal|douleurs?|serre\\w*) (?:dans |a |au )(?:le |la |son |l )?bras gauche|(?:mal|douleurs?|serre\\w*) (?:a |dans |a la |dans la |au niveau de la )(?:la )?poitrine|avc|convuls\\w*|crise d epilepsie|bouche (?:de travers|tordue)|n arrive plus a (?:parler|respirer)|(?:salariee?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|quelqu un|barman|apprentie?|equipier|personne) (?:fait un malaise|s evanouit|convulse)",
+        "respir\\w* (?:tres )?(?:mal|difficilement)|(?:mal|peine|difficultes?) a respirer|(?:mal|douleurs?|serre\\w*) (?:dans |a |au )(?:le |la |son |l )?bras gauche|(?:mal|douleurs?|serre\\w*) (?:a |dans |a la |dans la |au niveau de la )(?:la )?poitrine|avc|convuls\\w*|crise d epilepsie|bouche (?:de travers|tordue)|arrive (?:plus|pas) a (?:parler$|(?:bien )?respirer)|(?:arrive plus a|peut (?:plus|pas)) parler$|(?:peut|peux) (?:\\w+ )?(?:plus|pas) (?:bien )?respirer|(?:salariee?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|quelqu un|barman|apprentie?|equipier|personne) (?:fait un malaise|s evanouit|convulse)",
       ),
     ],
     sauf: mots("combien|formation"),
@@ -390,6 +404,25 @@ const URGENCES: readonly RegleDite[] = [
   },
   // Un feu qui continue passe avant « c'est éteint » : dire d'aérer serait dangereux (CA15-194).
   { si: [mots("feu|incendie|flammes?"), FEU_QUI_CONTINUE], sauf: mots(PAS_UN_INCENDIE), dit: FEU_QUI_RESISTE },
+  {
+    si: [APPAREIL_DE_CUISSON, NE_S_ETEINT_PAS, mots("brule(?:nt)?|crame(?:nt)?|flambe(?:nt)?|fume(?:nt)?|fumee")],
+    sauf: mots(PAS_UN_INCENDIE),
+    dit: FEU_QUI_RESISTE,
+  },
+  {
+    si: [APPAREIL_DE_CUISSON, NE_S_ETEINT_PAS],
+    sauf: mots(
+      `${PAS_UN_INCENDIE}|minuteur|minuterie|lumiere|oublie\\w*|faut|dois|doit|(?:ai|a|avons|ont) (?:pas|jamais) (?:ete )?eteinte?s?|bip\\w*|sonne\\w*`,
+    ),
+    dit: APPAREIL_QUI_RESISTE,
+  },
+  // « Je n'arrive pas à l'éteindre », sans dire quoi : la même prudence.
+  {
+    si: [
+      /^(?:mais |et )?(?:je |j |on )(?:n |ne )?(?:(?:arrive|reussis|reussit) (?:toujours )?(?:pas|plus) a|(?:peux|peut) (?:pas|plus)) l eteindre$/,
+    ],
+    dit: APPAREIL_QUI_RESISTE,
+  },
   {
     si: [
       /^(?:(?:au secours|a l aide|vite|aidez moi|aide|alerte|merde|urgent|urgence) )*(?:au feu$|(?:(?:il y a|ya|y a|on a|j ai) )(?:le |un |du )feu(?= |$)|(?:ca|tout) (?:brule|crame|flambe)(?: (?:en|dans|partout|a la|au|sur|derriere|tout|de partout)(?= |$).*)?$)/,
