@@ -3,6 +3,7 @@
  * la valorisation (couches d'entrée CUMP / FIFO), le dernier prix connu et le coût des marchandises.
  * Ne vérifie aucun droit : chaque appelant a déjà vérifié la permission et le périmètre. Transferts annulés exclus.
  */
+import { pushTo } from "@/lib/cache/memo";
 import { anyUuid } from "@/lib/db/uuid-list";
 import { and, eq, gt, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -62,11 +63,7 @@ export async function transferMovementsUnchecked(
     }
     const m = r.to === establishmentId ? transferIn : transferOut;
     m.set(r.itemId, (m.get(r.itemId) ?? new D(0)).plus(r.quantity));
-    if (r.to === establishmentId)
-      lots.set(r.itemId, [
-        ...(lots.get(r.itemId) ?? []),
-        { date: r.date, quantity: r.quantity, unitPrice: r.unitCost },
-      ]);
+    if (r.to === establishmentId) pushTo(lots, r.itemId, { date: r.date, quantity: r.quantity, unitPrice: r.unitCost });
   }
   return { transferIn, transferOut, last, lots, lastIn, lastInBefore };
 }

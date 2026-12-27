@@ -1,3 +1,4 @@
+import { compareNoms } from "@/lib/format/ordre";
 import { deLieu } from "@/lib/format/lieu";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -40,9 +41,7 @@ export default async function LotSearchPage({
   ]);
   const canAlert = hasPermission(s.ctx, "haccp.record");
   const total = r.receptions.length + r.labels.length + r.lots.length + r.preparations.length + imported.length;
-  const sites = [...new Set([...r.sites, ...imported.map((x) => x.establishmentName)])].sort((a, b) =>
-    a.localeCompare(b, "fr"),
-  );
+  const sites = [...new Set([...r.sites, ...imported.map((x) => x.establishmentName)])].sort(compareNoms);
   const sections = [
     { id: "lot-preparations", n: r.preparations.length, label: pluriel(r.preparations.length, "préparation") },
     { id: "lot-livraisons", n: r.receptions.length, label: pluriel(r.receptions.length, "livraison") },

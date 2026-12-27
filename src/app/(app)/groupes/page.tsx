@@ -51,13 +51,7 @@ export default async function GroupesPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const s = await requirePage("marketing.view");
-  if (!hasPermission(s.ctx, "reservations.view"))
-    return (
-      <EmptyState title="Accès aux réservations non accordé">
-        Demandez à la direction le droit de voir les réservations.
-      </EmptyState>
-    );
+  const s = await requirePage("reservations.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
@@ -238,12 +232,14 @@ export default async function GroupesPage({
                 </Alert>
               </div>
             )}
-            <LienIci
-              href="/administration/connexions#cx-club"
-              className="mt-2 inline-flex min-h-11 items-center text-sm text-accent underline"
-            >
-              Ouvrir Connexions
-            </LienIci>
+            {hasPermission(s.ctx, "reservations.settings") && (
+              <LienIci
+                href="/administration/connexions#cx-club"
+                className="mt-2 inline-flex min-h-11 items-center text-sm text-accent underline"
+              >
+                Ouvrir Connexions
+              </LienIci>
+            )}
           </Card>
           {list.stats.toValidate > 0 && (
             <Alert tone="warning" title={`${pluriel(list.stats.toValidate, "fiche")} à valider sous 48 h`}>

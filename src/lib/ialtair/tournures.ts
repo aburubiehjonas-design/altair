@@ -797,6 +797,34 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
     /^(?:est ce que |ai je le droit de |j ai le droit de )?(?:je |on )?(?:(?:peux|peut|puis je|dois|doit) )?(?:faire )?(?:travaill\w+|bosser)(?: (?:quelqu un|un salarie|mes salaries|mon equipe|l equipe|des gens))? le (?:1er|premier) mai$/,
     "1er mai paye double",
   ],
+  // « Combien j'ai versé à l'URSSAF » : les opérations de la banque, et non un fournisseur de ce nom (C19-328).
+  [
+    /^combien (?:est ce que )?(?:j ai|on a|nous avons|ai je|a t on) (?:deja )?(?:paye|verse|regle|donne) (?:a l |aux? |les |l |d )(urssaf|impots?)( .+)?$/,
+    (m) => `prelevements ${m[1]}${m[2] ?? ""}`,
+  ],
+  // « Remises carte de décembre » : l'argent des cartes arrivé en banque, et non les remises faites aux clients (C19-329).
+  [
+    /^(?:(?:combien|montant|total) (?:de |des ))?(?:les |mes )?remises? (?:de |des |par |en )?(?:cartes?|cb)(?: bancaires?)?( .+)?$/,
+    (m) => `operations bancaires remises cartes${m[1] ?? ""}`,
+  ],
+  // « Combien j'ai dépensé en banque en novembre » : ce qui en est sorti, et non le solde.
+  [
+    /^combien (?:est ce que )?(?:j ai|on a|nous avons|ai je|a t on) (?:depense|sorti|debite) (?:en banque|(?:de|sur) (?:la banque|le compte|mon compte))( .+)?$/,
+    (m) => `argent sorti${m[1] ?? ""}`,
+  ],
+  // « Qu'est-ce qui est sorti de la banque hier », « montant des prélèvements du mois ».
+  [
+    /^(?:qu est ce qui|qu est ce qu il|quoi|que) (?:est|a ete) (?:sorti|parti|preleve|debite)(?: (?:de|sur|du) (?:la |ma |mon |le )?(?:banque|compte))?( .+)?$/,
+    (m) => `argent sorti${m[1] ?? ""}`,
+  ],
+  [
+    /^(?:quel est )?(?:le )?(?:montant|total|somme) (?:de |des )(?:les |mes )?(prelevements?|virements?)( .+)?$/,
+    (m) => `${m[1]}${m[2] ?? ""}`,
+  ],
+  [
+    /^combien (?:est ce que )?(?:la |ma )banque (?:me |m |nous )(?:coute|a (?:coute|pris|preleve|facture))( .+)?$/,
+    (m) => `frais bancaires${m[1] ?? ""}`,
+  ],
   // « La boucherie m'a facturé combien ce mois-ci ? » : les achats chez elle, et non toutes les charges.
   [
     /^(?:le |la |les |l |mon |ma )?([a-z]{3,}(?: [a-z]{3,})?) (?:m |nous )a(?:ont)? (?:facture|coute|pris|compte) combien( .+)?$/,

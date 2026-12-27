@@ -1,3 +1,4 @@
+import { unpricedShort } from "@/lib/purchasing/unpriced-note";
 import type { Metadata } from "next";
 import { AutoForm } from "@/components/purchasing/auto-form";
 import { LienIci } from "@/components/ui/lien-ici";
@@ -147,6 +148,7 @@ export default async function ReceptionsPage({
               toTransmit: o.toTransmit,
               logo: logos.get(o.supplierId) ?? null,
               total: formatEUR(Money.of(o.totalHt)),
+              unpriced: unpricedShort(o.unpriced),
               chip: chipLabel(o.state, d.day, o.confirmed),
               ordered: o.orderedOn ? shortDay(o.orderedOn) : "Non datée",
               planned: o.state === "recue" ? `Reçue le ${shortDay(d.day)}` : `Prévue le ${shortDay(o.expectedDate)}`,

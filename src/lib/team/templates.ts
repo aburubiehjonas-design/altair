@@ -1127,6 +1127,7 @@ export function trialEndDoc(
   endDate: string,
   now: Date,
   renewedUntil: string | null = null,
+  longer: { end: string; days: number } | null = null,
 ): Block[] {
   const notice = trialNotice(root.startDate, now.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }));
   const contract = root.kind === "cdi" ? "à durée indéterminée" : "à durée déterminée";
@@ -1140,7 +1141,7 @@ export function trialEndDoc(
       ? [
           {
             kind: "para" as const,
-            text: `Votre période d'essai, d'une durée de ${trialLength(root.startDate, root.trialEndDate)}, devait initialement prendre fin le ${frDate(root.trialEndDate)}.${renewedUntil ? ` Elle a été renouvelée, avec votre accord, jusqu'au ${frDate(renewedUntil)}.` : ""}`,
+            text: `Votre période d'essai, d'une durée de ${trialLength(root.startDate, root.trialEndDate)}, devait initialement prendre fin le ${frDate(root.trialEndDate)}.${renewedUntil ? ` Elle a été renouvelée, avec votre accord, jusqu'au ${frDate(renewedUntil)}.` : ""}${longer ? ` Elle a été prolongée de ${longer.days} jour${longer.days > 1 ? "s" : ""}, durée de la suspension de votre contrat, jusqu'au ${frDate(longer.end)}.` : ""}`,
           },
         ]
       : []),
@@ -1153,7 +1154,7 @@ export function trialEndDoc(
       text:
         endDate < notice.until
           ? `Votre période d'essai prendra fin le ${frDate(endDate)} au soir. Le délai de prévenance de ${notice.label} prévu par l'article L1221-25 du Code du travail n'étant pas entièrement respecté, vous percevrez une indemnité compensatrice égale aux salaires et avantages que vous auriez perçus jusqu'au ${frDate(notice.until)}, indemnité de congés payés comprise.`
-          : `Conformément au délai de prévenance applicable, prévu par l'article L1221-25 du Code du travail, votre période d'essai prendra fin le ${frDate(endDate)} au soir, sans que cela ait pour effet de prolonger la période d'essai au-delà de son terme initial.`,
+          : `Conformément au délai de prévenance applicable, prévu par l'article L1221-25 du Code du travail, votre période d'essai prendra fin le ${frDate(endDate)} au soir, sans que cela ait pour effet de prolonger la période d'essai au-delà de son terme${longer ? "" : " initial"}.`,
     },
     { kind: "para", text: "En conséquence, votre contrat de travail prendra fin à cette même date." },
     {

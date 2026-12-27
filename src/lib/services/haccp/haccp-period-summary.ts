@@ -20,6 +20,8 @@ export type HaccpShareCount = { label: string; total: number; nonConform: number
 export type HaccpCoolingSummary = {
   done: number;
   measured: number;
+  /** Commencés sur la période et sans mesure de fin (C01-345). */
+  unfinished: number;
   maxMinutes: number | null;
   medianMinutes: number | null;
   late: number;
@@ -63,15 +65,24 @@ export async function haccpPeriodSummary(
   if (imported.total) counts.push({ label: "Importés d'un autre logiciel", ...imported });
   // Refroidissement rapide : « en combien de temps le produit a quitté la zone de danger ? » (mesures réelles, refroidissements terminés).
   const co =
-    await dbx.execute(sql`SELECT count(*)::int AS done, count(danger_minutes)::int AS measured, max(danger_minutes)::int AS max,
-      percentile_disc(0.5) WITHIN GROUP (ORDER BY danger_minutes)::int AS median,
-      count(*) FILTER (WHERE conform = false)::int AS late
+    await dbx.execute(sql`SELECT count(*) FILTER (WHERE status = 'termine')::int AS done, count(*) FILTER (WHERE status = 'en_cours')::int AS unfinished,
+      count(danger_minutes) FILTER (WHERE status = 'termine')::int AS measured, max(danger_minutes) FILTER (WHERE status = 'termine')::int AS max,
+      percentile_disc(0.5) WITHIN GROUP (ORDER BY danger_minutes) FILTER (WHERE status = 'termine')::int AS median,
+      count(*) FILTER (WHERE status = 'termine' AND conform = false)::int AS late
     FROM product_temperatures WHERE organization_id = ${organizationId} AND establishment_id = ${establishmentId} AND cancelled_at IS NULL
-      AND kind = 'refroidissement' AND status = 'termine' AND ${between("start_at")}`);
-  const cr = co.rows[0] as { done: number; measured: number; max: number | null; median: number | null; late: number };
+      AND kind = 'refroidissement' AND ${between("start_at")}`);
+  const cr = co.rows[0] as {
+    done: number;
+    unfinished: number;
+    measured: number;
+    max: number | null;
+    median: number | null;
+    late: number;
+  };
   const cooling: HaccpCoolingSummary = {
     done: Number(cr.done),
     measured: Number(cr.measured),
+    unfinished: Number(cr.unfinished),
     maxMinutes: cr.max === null ? null : Number(cr.max),
     medianMinutes: cr.median === null ? null : Number(cr.median),
     late: Number(cr.late),

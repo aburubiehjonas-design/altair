@@ -5,6 +5,7 @@
  * Google (v0.132) : avis lus par API et réponses publiées automatiquement quand le porteur l'a activé (services google-business
  * et review-autopublish) ; l'accès à l'API Business Profile doit d'abord être accordé par Google (K-221).
  */
+import { REWRITTEN_DAYS, REWRITTEN_MARGIN_MIN } from "@/lib/reputation/avis-change";
 import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lte, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
@@ -606,7 +607,7 @@ export type ReviewFilter = (typeof REVIEW_FILTERS)[number];
 /**
  * Avis Google qui attendent une personne : réponse ou correction retenue (1-2 ★, sensible, autre langue, mot interdit) ;
  * réponse que Google n'a pas prise et qui ne repartira plus seule (30 jours, hors avis supprimé) ; avis 1-2 ★ des 30
- * derniers jours sans réponse prévue. À joindre à un filtre d'organisation et d'établissement.
+ * derniers jours sans réponse prévue ; avis tombé à 1-2 ★ après la réponse (même règle que `avisChange`). À joindre à un filtre d'organisation et d'établissement.
  */
 export function needsPerson(today: string, now: Date) {
   const P = schema.reviewPublications;
@@ -632,6 +633,14 @@ export function needsPerson(today: string, now: Date) {
         lte(V.rating, 2),
         gte(V.reviewedOn, monthAgo),
         sql`NOT ${publication(notInArray(P.status, ["cancelled", "skipped"]))}`,
+      ),
+      and(
+        isNotNull(V.replyText),
+        lte(V.rating, 2),
+        gte(V.externalUpdatedAt, new Date(now.getTime() - REWRITTEN_DAYS * 86_400_000)),
+        sql`${V.externalUpdatedAt} > ${V.repliedAt} + make_interval(mins => ${REWRITTEN_MARGIN_MIN})`,
+        // Correction déjà prévue : elle part toute seule.
+        sql`NOT ${publication(inArray(P.status, ["scheduled", "publishing"]))}`,
       ),
     ),
   );

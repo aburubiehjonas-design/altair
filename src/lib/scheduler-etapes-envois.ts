@@ -1,8 +1,12 @@
 import { purgeOldMarks } from "@/lib/cache/empreinte";
 import { purgeOldTracePhotos } from "@/lib/services/haccp/haccp-trace";
 import { purgeOldClientMeasures } from "@/lib/services/platform/client-measures";
-import { deliverAllPending } from "@/lib/services/core/mail";
-import { signalerConnexionsCoupees, signalerLecturesIncompletes } from "@/lib/services/core/connexions-coupees";
+import { deliverAllPending } from "@/lib/services/core/mail-envoi";
+import {
+  signalerConnexionsCoupees,
+  signalerLecturesIncompletes,
+  signalerVentesIncompletes,
+} from "@/lib/services/core/connexions-coupees";
 import { signalerPagesCoupees } from "@/lib/services/reservations/online-booking";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { deliverPendingPush, schedulePushFlush } from "@/lib/services/core/notification-envois";
@@ -46,6 +50,13 @@ export const etapesEnvois = (now: Date): SchedulerStep[] => [
     run: async () => {
       const n = await signalerLecturesIncompletes();
       if (n) info(`lectures Pennylane incomplètes signalées : ${n}`);
+    },
+  },
+  {
+    name: "ventes incomplètes",
+    run: async () => {
+      const n = await signalerVentesIncompletes();
+      if (n) info(`clôtures de caisse incomplètes signalées : ${n}`);
     },
   },
   {

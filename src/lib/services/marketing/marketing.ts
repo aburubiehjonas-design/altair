@@ -34,6 +34,7 @@ import { CHANGE_AVANT_ENVOI, CHANGE_AVANT_SAISIE, versionCampagne } from "@/lib/
 import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { tagSegment } from "@/lib/customers/tags";
 import { loyaltyStatesFor } from "@/lib/services/marketing/loyalty";
+import { closingSoon } from "@/lib/services/marketing/post-facts";
 import { notRefusedElsewhere } from "@/lib/services/reservations/customers";
 import { NO_DELIVERY, campaignDeliveries } from "@/lib/services/marketing/newsletter-renvoi";
 import { stampVisits, visitNotStamped } from "@/lib/services/reservations/visits";
@@ -462,6 +463,8 @@ export async function getCampaign(ctx: AccessContext, id: string, today: string,
     ...c,
     establishment: est?.name ?? "",
     audienceCount: pending,
+    /** Brouillon : fermeture proche, les clients liraient l'invitation pendant les congés (C04-301). */
+    away: c.status === "brouillon" ? await closingSoon(ctx.organizationId, c.establishmentId, today, dbx) : null,
     smsAudienceCount,
     results: res,
     delivery:

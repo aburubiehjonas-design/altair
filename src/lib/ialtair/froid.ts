@@ -641,7 +641,20 @@ const COURANT_COUPE: Definition = {
   page: { href: "/haccp/temperatures", label: "Noter un relevé" },
 };
 
+/** « Le disjoncteur saute » : trouver l'appareil en cause, avant de parler des produits froids (C06-232). */
+const DISJONCTE =
+  /(?<= |^)(?:(?:disjoncteurs?|plombs?|fusibles?) (?:\w+ ){0,3}(?:saut\w*|tomb\w*|declench\w*|grille\w*|remont\w*|disjonct\w*|part|partent)|(?:fait|font) (?:tout )?(?:sauter|disjoncter)|(?:ca|tout) (?:a )?disjonct\w*)(?= |$)/;
+const DISJONCTEUR: Definition = {
+  titre: "Le disjoncteur saute",
+  texte:
+    "Débranchez ou éteignez les appareils, baissez toutes les manettes du tableau, remettez la principale, puis les autres une par une. Celle qui refait sauter le courant est en cause : laissez-la baissée et ne forcez pas. Une odeur de brûlé, de l'eau ou des étincelles : n'y touchez pas, appelez un électricien, et le 18 s'il y a de la fumée. Si les frigos ont été coupés, gardez leurs portes fermées et mesurez les produits avant de les servir. Signalez ensuite la panne.",
+  page: { href: "/administratif/pannes", label: "Signaler la panne" },
+};
+const PARLE_DU_FROID =
+  /(?<= |^)(?:frigos?|congel\w*|chambres? froides?|produits?|viandes?|poissons?|jeter|bons?|heures?|temperatures?)(?= |$)/;
+
 export function temperatureConseillee(texte: string): Definition | null {
+  if (DISJONCTE.test(texte) && !PARLE_DU_FROID.test(texte)) return DISJONCTEUR;
   if (
     SANS_COURANT.test(texte) &&
     !/(?<= |^)(?:combien coute|coutent?|factures?|prix|liste|historique)(?= |$)/.test(texte)

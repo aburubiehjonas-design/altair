@@ -8,11 +8,10 @@ import {
   PLATFORM_FALLBACK_NEW_PER_DAY,
   PLATFORM_FALLBACK_PER_DAY,
   PLATFORM_FALLBACK_PER_HOUR,
-  canResend,
   getMailSettings,
-  recentMails,
   teamMailState,
 } from "@/lib/services/core/mail";
+import { canResend, recentMails } from "@/lib/services/core/mail-envoi";
 import { mailKindLabel } from "@/lib/mail/kinds";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Input, Label, PageHeader } from "@/components/ui/primitives";

@@ -38,3 +38,26 @@ export function closestWord(typed: string, words: readonly string[], strict = fa
   }
   return best?.word ?? null;
 }
+
+const cle = (v: string) => sansAccent(v).replace(/[^\p{L}\p{Nd}]/gu, "");
+
+/**
+ * Nom connu écrit autrement, collé ou séparé (C08-244) : « dangelo » pour « D'Angelo », « cocacola », « 7up », « st honoré » pour
+ * « Saint-Honoré ». Rend le morceau du nom tel qu'il est écrit ; null si aucun nom n'a exactement ces lettres à la suite.
+ */
+export function gluedName(typed: string, names: readonly string[]): string | null {
+  const t = cle(typed.replace(/(^|\s)st(e?)(?=[\s.-])\.?/giu, "$1saint$2"));
+  if (t.length < 3 || !/\p{L}/u.test(t)) return null;
+  for (const name of names) {
+    if (!cle(name).includes(t)) continue;
+    const words = [...name.matchAll(/[\p{L}\p{M}\p{Nd}]+/gu)];
+    for (let i = 0; i < words.length; i++) {
+      let run = "";
+      for (let j = i; j < words.length && run.length < t.length; j++) {
+        run += cle(words[j]![0]);
+        if (run === t) return name.slice(words[i]!.index, words[j]!.index + words[j]![0].length);
+      }
+    }
+  }
+  return null;
+}

@@ -23,7 +23,7 @@ import {
 } from "@/lib/services/platform/platform-accounts";
 import { PlatformAccessError, PlatformActionError, listPlatformOrganizations } from "@/lib/services/platform/platform";
 import { systemChecks } from "@/lib/services/platform/supervision";
-import { expireStaleMails } from "@/lib/services/core/mail";
+import { expireStaleMails } from "@/lib/services/core/mail-envoi";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Audit 360° chantier 14 (v0.901). Comptes fictifs, aucun e-mail réel.

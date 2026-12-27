@@ -1,5 +1,6 @@
 /** Onglet « Contrats » de la fiche salarié (v0.211) : contrat en cours et ses actions, historique, mutuelle, indemnités de transport. */
 
+import Link from "next/link";
 import { Alert } from "@/components/ui/primitives";
 import { type EntreeContrats, lireContrats } from "./contrats-donnees";
 import { ContratEnCours } from "./contrats-en-cours";
@@ -22,7 +23,9 @@ export async function ContratsTab(entree: EntreeContrats) {
             ? "Mutuelle enregistrée."
             : sp.ok === "transport"
               ? "Indemnité de transport enregistrée."
-              : null;
+              : sp.ok === "reembauche"
+                ? "Contrat enregistré : le salarié est de nouveau dans les effectifs."
+                : null;
   return (
     <div className="space-y-6">
       {flash && <Alert tone="success" title={flash} />}
@@ -30,6 +33,14 @@ export async function ContratsTab(entree: EntreeContrats) {
         <Alert tone="warning" title="La demande de signature en cours est annulée">
           Le document envoyé au salarié ne correspond plus au contrat. Renvoyez-le à signer depuis l&apos;onglet
           Documents.
+        </Alert>
+      )}
+      {sp.ok === "reembauche" && sp.acces === "a-rouvrir" && (
+        <Alert tone="warning" title="Son accès à ALTAIR est à rouvrir">
+          Il a été retiré à son départ : sans lui, ce salarié ne voit pas son planning sur son téléphone.{" "}
+          <Link href={`/equipe/${entree.employee.id}?onglet=acces`} className="font-semibold underline">
+            Ouvrir l&apos;onglet Accès
+          </Link>
         </Alert>
       )}
       <h2 className="font-display text-2xl font-bold tracking-[-0.02em] text-fg">Contrats</h2>

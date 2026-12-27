@@ -1,3 +1,4 @@
+import { adresseEnLigne } from "@/lib/format/adresse";
 import Link from "next/link";
 import { FileSpreadsheet, Plus } from "lucide-react";
 import { getSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
@@ -53,12 +54,7 @@ export function EnteteFournisseur({
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <SupplierAvatar id={sup.id} name={sup.name} logo={logo} size="lg" />
         <p className="text-xs text-muted">
-          {[
-            sup.siret ? `SIRET ${sup.siret}` : null,
-            [sup.addressLine, sup.postalCode, sup.city].filter(Boolean).join(" "),
-          ]
-            .filter(Boolean)
-            .join(" · ") ||
+          {[sup.siret ? `SIRET ${sup.siret}` : null, adresseEnLigne(sup)].filter(Boolean).join(" · ") ||
             (canManage && !sup.archivedAt ? (
               <Link
                 href={`/fournisseurs/${sup.id}?modifier=1#modifier`}

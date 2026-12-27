@@ -3,6 +3,7 @@
  * Règles pures, sans base de données. Publication sur Google seulement par la publication automatique (v0.132, ADR-141),
  * une fois l'accès à l'API Business Profile accordé par Google (K-221) ; ailleurs, la réponse se copie.
  */
+import { formatDiffere } from "@/lib/format/format-differe";
 import { EVERYDAY_FOOD, EVERYDAY_PLACE, EVERYDAY_SERVICE } from "./theme-words";
 import { FOREIGN, isForeign, type ReplyKind } from "./replies-foreign";
 import type { ReplyLanguage } from "./review-language";
@@ -763,7 +764,7 @@ export function replyDraft(
 /* ───────── Analyse : courbe mensuelle, délais de réponse, comparatif ───────── */
 
 // Un seul formateur (tour 7 Marketing) : en créer un par avis coûtait ~0,4 s au comparatif sur 13 000 avis.
-const PARIS_DAY = new Intl.DateTimeFormat("en-CA", {
+const PARIS_DAY = formatDiffere("en-CA", {
   timeZone: "Europe/Paris",
   year: "numeric",
   month: "2-digit",

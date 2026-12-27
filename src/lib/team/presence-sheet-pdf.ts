@@ -107,6 +107,30 @@ const parisStamp = (d: Date) =>
     .format(d)
     .replace(" ", " à ");
 
+/**
+ * Case « Prévu au planning » : les shifts, puis l'absence d'une demi-journée. Deux lignes au plus, en écrivant plus petit
+ * s'il le faut : un troisième shift était coupé et l'absence d'un jour travaillé ne s'affichait pas (C12-223).
+ */
+function plannedLines(d: PresencePdfDay, measure: (s: string, size: number) => number, width: number) {
+  const absences = d.absences.map((a) => `${absenceLabel(a.kind)}${a.part !== "journee" ? " (1/2 j)" : ""}`).join(", ");
+  const shifts = d.planned.map((s) => `${s.start}-${s.end}`);
+  const lay = (size: number) => {
+    const out: string[] = [];
+    for (const s of shifts) {
+      const next = out.length ? `${out.at(-1)} / ${s}` : s;
+      if (out.length && measure(next, size) <= width) out[out.length - 1] = next;
+      else out.push(s);
+    }
+    return [
+      ...out.map((text) => ({ text, absence: false })),
+      ...(absences || !out.length ? [{ text: absences || "-", absence: true }] : []),
+    ];
+  };
+  let size = lay(8).length > 1 ? 7 : 8;
+  while (size > 5 && lay(size).length > 2) size -= 0.5;
+  return { size, lines: lay(size) };
+}
+
 export async function renderPresenceSheetPdf(p: PresencePdfInput): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle(`Feuille de présence ${p.periodLabel} · ${p.establishment}`);
@@ -187,8 +211,12 @@ export async function renderPresenceSheetPdf(p: PresencePdfInput): Promise<Uint8
   const pages: PDFPage[] = [];
   const header = (pg: PDFPage) => {
     put(pg, "Feuille de présence", M, H - M - 4, { size: 15, font: bold, color: NAVY });
-    put(pg, `${p.establishment} · ${p.periodLabel}`, M, H - M - 20, { size: 10 });
-    put(pg, `Édité le ${p.generatedAt} par ALTAIR`, M, H - M - 20, {
+    const edited = `Édité le ${p.generatedAt} par ALTAIR`,
+      period = ` · ${p.periodLabel}`;
+    // Un nom d'établissement très long est raccourci : il recouvrait la date d'édition, la période reste entière (C12-223).
+    const room = W - 2 * M - textWidth(reg, clean(edited), 7.5) - textWidth(reg, clean(period), 10) - 10;
+    put(pg, `${fit(clean(p.establishment), reg, 10, room)}${period}`, M, H - M - 20, { size: 10 });
+    put(pg, edited, M, H - M - 20, {
       size: 7.5,
       color: MUTED,
       width: W - 2 * M,
@@ -235,15 +263,13 @@ export async function renderPresenceSheetPdf(p: PresencePdfInput): Promise<Uint8
     const room = (H - M - 44 - 32 - headH - signH - BOTTOM) / Math.max(shown.length, 1);
     rowH = p.newPagePerEmployee && room >= 18 ? Math.min(22, room) : 22;
     ensure(40 + headH + rowH * 2, false);
-    put(page, r.employee.name, M, y - 12, { size: 11.5, font: bold });
+    const summary = `Prévu ${fmtHours(r.plannedMin)} · Réalisé ${fmtHours(r.workedMin)} · ${pluriel(r.daysPresent, "jour")} de présence · ${pluriel(r.daysEmarged, "émargé")}${r.daysMissing ? ` · ${r.daysMissing} sans pointage` : ""}`;
+    // Nom long : le résumé descend d'une ligne au lieu de s'écrire par-dessus.
+    const sideBySide =
+      textWidth(bold, clean(r.employee.name), 11.5) + textWidth(reg, clean(summary), 8) + 10 <= W - 2 * M;
+    put(page, r.employee.name, M, y - 12, { size: 11.5, font: bold, width: W - 2 * M });
     put(page, r.employee.team, M, y - 24, { size: 8, color: MUTED });
-    put(
-      page,
-      `Prévu ${fmtHours(r.plannedMin)} · Réalisé ${fmtHours(r.workedMin)} · ${pluriel(r.daysPresent, "jour")} de présence · ${pluriel(r.daysEmarged, "émargé")}${r.daysMissing ? ` · ${r.daysMissing} sans pointage` : ""}`,
-      M,
-      y - 12,
-      { size: 8, color: MUTED, width: W - 2 * M, align: "right" },
-    );
+    put(page, summary, M, y - (sideBySide ? 12 : 24), { size: 8, color: MUTED, width: W - 2 * M, align: "right" });
     y -= 32;
     tableHead();
     if (!shown.length) {
@@ -255,14 +281,14 @@ export async function renderPresenceSheetPdf(p: PresencePdfInput): Promise<Uint8
       page.drawLine({ start: { x: M, y: y - rowH }, end: { x: W - M, y: y - rowH }, thickness: 0.5, color: LINE });
       const ty = y - rowH / 2 - 3;
       put(page, dayLabel(d.date), xs[0]! + 4, ty, { size: 8, font: bold, width: cols[0]!.w - 6 });
-      const plan = d.planned.length
-        ? d.planned.map((s) => `${s.start}-${s.end}`).join(" / ")
-        : d.absences.map((a) => `${absenceLabel(a.kind)}${a.part !== "journee" ? " (1/2 j)" : ""}`).join(", ") || "-";
-      put(page, plan, xs[1]! + 4, ty, {
-        size: 8,
-        width: cols[1]!.w - 6,
-        color: d.planned.length ? INK : hex("#7A2E6E"),
-      });
+      const plan = plannedLines(d, (s, size) => textWidth(reg, clean(s), size), cols[1]!.w - 6);
+      plan.lines.forEach((s, i) =>
+        put(page, s.text, xs[1]! + 4, plan.lines.length > 1 ? ty + 4 - i * 8.5 : ty, {
+          size: plan.size,
+          width: cols[1]!.w - 6,
+          color: s.absence ? hex("#7A2E6E") : INK,
+        }),
+      );
       put(page, d.arrival?.time ?? "-", xs[2]! + 4, ty, { size: 8, width: cols[2]!.w - 6 });
       put(page, d.departure?.time ?? "-", xs[3]! + 4, ty, { size: 8, width: cols[3]!.w - 6 });
       put(page, d.breakMin != null ? `${d.breakMin} min` : "-", xs[4]! + 4, ty, { size: 8, width: cols[4]!.w - 6 });

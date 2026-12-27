@@ -266,6 +266,8 @@ export interface ProfitBreakdown {
   revenueFromBooks: boolean;
 }
 
+/** Jours après lesquels le taux d'un exercice arrêté peut être gardé. */
+const TAUX_FIGE_APRES = 62;
 /** Taux d'impôt des exercices déjà passés (comparaison N-1), 10 minutes (v0.572). */
 const PAST_TAX_RATES = new TtlCache<EffectiveTaxRate[]>(10 * 60 * 1000, 300);
 
@@ -433,12 +435,13 @@ export async function getProfitBreakdown(
     return effectiveTaxRate(Money.of(amount), daysInPeriod(covered), g.settings, p, covered);
   };
   /**
-   * Taux de chaque société pour un exercice arrêté au jour `to`. Un exercice qui s'arrête avant aujourd'hui (comparaison avec
-   * l'an passé) ne bouge presque plus : son taux est gardé 10 minutes (v0.572), comme les années passées de Mon argent,
-   * au lieu de relire et chiffrer toute une année de ventes, d'achats et d'heures à chaque ouverture.
+   * Taux de chaque société pour un exercice arrêté au jour `to`. Un exercice arrêté depuis deux mois (comparaison avec l'an
+   * passé) ne bouge presque plus : son taux est gardé 10 minutes (v0.572), comme les années passées de Mon argent, au lieu de
+   * relire et chiffrer toute une année de ventes, d'achats et d'heures à chaque ouverture. Jamais plus près d'aujourd'hui :
+   * Mon argent s'arrête souvent à hier, et une facture saisie laissait l'ancien impôt affiché dix minutes (C11-132).
    */
   const ratesFor = async (to: string) => {
-    const past = to < todayParis();
+    const past = to < addDays(todayParis(), -TAUX_FIGE_APRES);
     const key = `${ctx.organizationId}|${[...establishmentIds].sort().join(",")}|${to}|${withDetail ? 1 : 0}|${JSON.stringify(groups)}`;
     const hit = past ? PAST_TAX_RATES.get(key) : undefined;
     if (hit) return hit;

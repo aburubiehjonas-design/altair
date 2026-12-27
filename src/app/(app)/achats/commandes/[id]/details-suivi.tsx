@@ -6,7 +6,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { Money, formatEUR } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { Button, Card, CardTitle, buttonClass } from "@/components/ui/primitives";
-import { CancelOrderForm, ReorderForm } from "../order-forms";
+import { CancelOrderForm, ReorderForm, RescheduleForm } from "../order-forms";
 import { confirmOrderAction } from "../actions";
 import { CREDIT_STATUS_LABELS, type CreditStatus } from "@/lib/services/finance/credit-requests";
 import { day } from "./order-format";
@@ -63,6 +63,9 @@ function Suivi({ v }: { v: OrderView }) {
           </Button>
         </form>
       )}
+      <div id="jour-de-livraison" className="scroll-mt-24">
+        <RescheduleForm id={id} expectedDate={o.expectedDate} today={todayParis()} />
+      </div>
       <CancelOrderForm id={id} />
     </div>
   );

@@ -4,6 +4,7 @@
  */
 import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { RESULTAT_LABO_JOURS } from "@/lib/haccp/contrat-passages";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { visiteBlanche, type Completion, type VisiteInput, type VisiteResult } from "@/lib/haccp/visite-blanche";
 import { haccpDashboard } from "@/lib/services/haccp/haccp";
@@ -18,6 +19,9 @@ import { labOverview } from "@/lib/services/haccp/lab-sampling";
 import { haccpPms } from "@/lib/services/haccp/haccp-pms";
 import { personnelBoard } from "@/lib/services/haccp/haccp-personnel";
 import { runningPastDue } from "@/lib/services/haccp/haccp-attente";
+import { thermometersDue } from "@/lib/services/haccp/haccp-thermometers";
+import { haccpAllergens } from "@/lib/services/haccp/allergen-matrix";
+import { dishesToComplete } from "@/lib/haccp/allergens";
 import { todayParis } from "@/lib/web/scope";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
@@ -70,21 +74,37 @@ export async function haccpVisiteBlanche(
   assertPermission(ctx, "haccp.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const yesterday = addDays(serviceDay(now), -1);
-  const [grid, [board], routines, traces, opened, corrective, pest, lab, fryers, pms, staff, running] =
-    await Promise.all([
-      haccpDailyGrid(ctx, establishmentId, { days: VISITE_WINDOW_DAYS, endDay: yesterday, now }, dbx),
-      haccpDashboard(ctx, [establishmentId], now, dbx),
-      routineStats(ctx, establishmentId, now, dbx),
-      traceStats(ctx, establishmentId, now, dbx),
-      openedProductsWatch(ctx, establishmentId, now, dbx),
-      openCorrectiveCount(ctx, establishmentId, dbx),
-      pestOverview(ctx, establishmentId, now, dbx),
-      labOverview(ctx, establishmentId, now, dbx),
-      fryerChecks(ctx, establishmentId, dbx),
-      haccpPms(ctx, establishmentId, now, dbx),
-      personnelBoard(ctx, establishmentId, todayParis(now), dbx),
-      runningPastDue(ctx, [establishmentId], now, dbx),
-    ]);
+  const [
+    grid,
+    [board],
+    routines,
+    traces,
+    opened,
+    corrective,
+    pest,
+    lab,
+    fryers,
+    pms,
+    staff,
+    running,
+    thermometers,
+    allergens,
+  ] = await Promise.all([
+    haccpDailyGrid(ctx, establishmentId, { days: VISITE_WINDOW_DAYS, endDay: yesterday, now }, dbx),
+    haccpDashboard(ctx, [establishmentId], now, dbx),
+    routineStats(ctx, establishmentId, now, dbx),
+    traceStats(ctx, establishmentId, now, dbx),
+    openedProductsWatch(ctx, establishmentId, now, dbx),
+    openCorrectiveCount(ctx, establishmentId, dbx),
+    pestOverview(ctx, establishmentId, now, dbx),
+    labOverview(ctx, establishmentId, now, dbx),
+    fryerChecks(ctx, establishmentId, dbx),
+    haccpPms(ctx, establishmentId, now, dbx),
+    personnelBoard(ctx, establishmentId, todayParis(now), dbx),
+    runningPastDue(ctx, [establishmentId], now, dbx),
+    thermometersDue(ctx, establishmentId, now, dbx),
+    haccpAllergens(ctx, establishmentId, dbx),
+  ]);
   const zero: Completion = { done: 0, expected: 0, expectedDays: 0, missedDays: 0 };
   // C01-114 : la friteuse la moins suivie, pas la dernière contrôlée, qui cachait les autres.
   const fryer = [...fryers].sort((a, b) => (a.last?.getTime() ?? 0) - (b.last?.getTime() ?? 0))[0];
@@ -92,6 +112,7 @@ export async function haccpVisiteBlanche(
   const input: VisiteInput = {
     equipment: board?.today.equipment ?? 0,
     temperatures: completionOf(grid, "temperatures") ?? zero,
+    thermometers,
     receptionsExpected: completionOf(grid, "receptions"),
     receptionsTotal: board?.receptions.total ?? 0,
     receptionLastDays: ageDays(board?.receptions.last ?? null, now),
@@ -119,8 +140,13 @@ export async function haccpVisiteBlanche(
     },
     lab: {
       contract: !!lab.contract,
+      contractExpired: lab.contractExpired,
       late: lab.late,
       nonConform12m: openLabNonConform(lab.visits, addDays(serviceDay(now), -365)),
+      visits12m: lab.last12,
+      overdueResults: lab.visits.filter(
+        (v) => !v.cancelledAt && v.result === "en_attente" && addDays(v.visitOn, RESULTAT_LABO_JOURS) < serviceDay(now),
+      ).length,
     },
     pms: {
       validated: !!pms.validation,
@@ -128,6 +154,7 @@ export async function haccpVisiteBlanche(
       reviewOverdue: pms.review.overdue,
     },
     training: { staff: staff.status.staff, trained: staff.status.trained, proven: staff.status.proven },
+    allergens: { dishes: allergens.dishes.length, incomplete: dishesToComplete(allergens.dishes).length },
   };
   return { ...visiteBlanche(input, `?e=${establishmentId}`), from: grid.days[0]!.day, to: yesterday, computedAt: now };
 }

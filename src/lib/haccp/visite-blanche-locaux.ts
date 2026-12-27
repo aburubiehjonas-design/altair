@@ -192,7 +192,20 @@ export function autocontroles(v: Visite): void {
       href: `/haccp/laboratoire${q}`,
       cta: "Voir les analyses",
     });
-  } else if (!i.lab.contract) {
+  } else if (i.lab.overdueResults > 0) {
+    // C01-349 : un prélèvement sans résultat depuis des semaines passait pour « Analyses de laboratoire à jour ».
+    const n = i.lab.overdueResults;
+    gaps.push({
+      id: "autocontroles-labo",
+      domain: "autocontroles",
+      severity: "mineur",
+      title: n > 1 ? `${n} résultats d'analyse toujours attendus` : "Un résultat d'analyse toujours attendu",
+      why: "Un prélèvement sans résultat ne prouve rien, et une analyse non conforme resterait sans suite.",
+      todo: "Demander le rapport au laboratoire, puis noter le résultat.",
+      href: `/haccp/laboratoire${q}`,
+      cta: "Noter le résultat",
+    });
+  } else if (!i.lab.contract && !i.lab.visits12m) {
     gaps.push({
       id: "autocontroles-labo",
       domain: "autocontroles",
@@ -211,6 +224,28 @@ export function autocontroles(v: Visite): void {
       title: "Passage du laboratoire en retard",
       why: "Les prélèvements doivent suivre la fréquence du contrat.",
       todo: "Relancer le laboratoire.",
+      href: `/haccp/laboratoire${q}`,
+      cta: "Voir le laboratoire",
+    });
+  } else if (i.lab.contract && i.lab.contractExpired) {
+    gaps.push({
+      id: "autocontroles-labo",
+      domain: "autocontroles",
+      severity: "conseil",
+      title: "Le contrat du laboratoire est terminé",
+      why: "Sans contrat en cours, plus aucun prélèvement n'est prévu.",
+      todo: "Renouveler le contrat et l'enregistrer.",
+      href: `/haccp/laboratoire${q}`,
+      cta: "Mettre à jour le contrat",
+    });
+  } else if (!i.lab.visits12m) {
+    gaps.push({
+      id: "autocontroles-labo",
+      domain: "autocontroles",
+      severity: "conseil",
+      title: "Aucune analyse de laboratoire sur les 12 derniers mois",
+      why: "Un contrat sans analyse ne prouve pas que le nettoyage et les cuissons sont efficaces.",
+      todo: "Demander un premier passage au laboratoire, puis noter le résultat.",
       href: `/haccp/laboratoire${q}`,
       cta: "Voir le laboratoire",
     });

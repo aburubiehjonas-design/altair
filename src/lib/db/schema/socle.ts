@@ -456,7 +456,7 @@ export const membershipEstablishments = pgTable(
   (t) => [primaryKey({ columns: [t.membershipId, t.establishmentId] })],
 );
 
-/** Journal d'audit append-only (aucune mise à jour/suppression applicative). */
+/** Journal « qui a fait quoi » : jamais modifié ni effacé par l'application (ajout seulement). */
 export const auditLog = pgTable(
   "audit_log",
   {

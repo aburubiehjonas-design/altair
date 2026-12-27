@@ -86,6 +86,23 @@ describe("photo de profil", () => {
     expect(await photoAt(b.userId)).toBeNull();
   });
 
+  it("refuse une photo arrivée incomplète et garde la précédente", async () => {
+    await saveProfilePhoto(a.userId, image(300, 300), meta);
+    const avant = (await readProfilePhoto(a.userId))!;
+    const c = createCanvas(300, 300);
+    const g = c.getContext("2d");
+    for (let i = 0; i < 300; i += 3) {
+      g.fillStyle = `rgb(${i % 255},${(i * 7) % 255},99)`;
+      g.fillRect(i, 0, 3, 300);
+    }
+    const jpeg = c.toBuffer("image/jpeg", 90);
+    await expect(saveProfilePhoto(a.userId, jpeg.subarray(0, jpeg.length - 400), meta)).rejects.toThrow(/incomplète/);
+    // En-tête seul : le décodeur rendait une image vide, enregistrée avec « Photo enregistrée. ».
+    const png = Buffer.concat([image(300, 300).subarray(0, 33), Buffer.alloc(27)]);
+    await expect(saveProfilePhoto(a.userId, png, meta)).rejects.toThrow(/incomplète|illisible/);
+    expect(avant.equals((await readProfilePhoto(a.userId))!)).toBe(true);
+  });
+
   it("disparaît avec le compte", async () => {
     const m = (await makeTenant("PhotoPart", "manager")).userId;
     await saveProfilePhoto(m, image(300, 300), meta);
