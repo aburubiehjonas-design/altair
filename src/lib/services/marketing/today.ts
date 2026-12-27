@@ -28,6 +28,7 @@ import { googleReadingProblems } from "@/lib/services/marketing/google-fiche";
 import { brokenPublishedReplies } from "@/lib/services/marketing/avis-auto-anciens";
 import { activeCtx } from "@/lib/services/marketing/google-posts-brouillons";
 import { CLOSED_LABELS, closedStatus } from "@/lib/seo/opening-ld";
+import { renewalText } from "@/lib/social/renouvellement";
 import { googlePostQueue, isStoppedGooglePost } from "@/lib/services/marketing/google-posts";
 import { needsPerson } from "@/lib/services/marketing/reputation";
 import { listGroupBookings } from "@/lib/services/marketing/group-bookings";
@@ -331,6 +332,16 @@ export async function marketingToday(
   else if (meta?.refused)
     alerts.push(
       toConnect("warning", `Facebook n'a pas autorisé ALTAIR à\u00a0: ${meta.refused}.`, " Reliez de nouveau la page."),
+    );
+
+  // Accès de 90 jours bientôt fini : Instagram peut s'arrêter sans aucune erreur (tour 83).
+  if (meta?.renewal)
+    alerts.push(
+      toConnect(
+        meta.renewal.expired ? "danger" : "warning",
+        `${renewalText(meta.renewal)}.`,
+        " Reliez de nouveau la page.",
+      ),
     );
 
   const failedAlert = social ? failedPostsAlert(await failedPosts(ctx, est.id, now, dbx), est.id) : null;

@@ -57,6 +57,8 @@ describe("légendes", () => {
     ]);
     expect(parseHashtags(null)).toEqual([]);
     expect(withHashtags("Bonjour #cafe", ["#cafe", "#paris"])).toBe("Bonjour #cafe\n\n#paris");
+    // Instagram n'en accepte plus que 5 par légende : les suivants ne sont pas ajoutés (tour 83).
+    expect(withHashtags("Bonjour #cafe", ["#a1", "#a2", "#a3", "#a4", "#a5"])).toBe("Bonjour #cafe\n\n#a1 #a2 #a3 #a4");
     const full = Array.from({ length: 30 }, (_, i) => `#t${i}`).join(" ");
     expect(withHashtags(full, ["#paris"])).toBe(full);
     // Tour 19 de l'appli MARKETING : autant de hashtags qu'il en tient, et jamais une légende coupée en silence.
