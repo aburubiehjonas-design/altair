@@ -1,6 +1,6 @@
 # Feuille de route
 
-**27/12/2026 (v0.2670)** : Marketing, tours 52 à 54 : lien pour réserver suivi dans la newsletter, liens à copier pour Instagram, Facebook et le site, e-mails aux clients dans le rapport du mois, budget de publicité « atteint », fixes écartés de WhatsApp.
+**27/12/2026 (v0.2669)** : Marketing, tours 52 à 54 : lien pour réserver suivi dans la newsletter, liens à copier pour Instagram, Facebook et le site, e-mails aux clients dans le rapport du mois, budget de publicité « atteint », fixes écartés de WhatsApp.
 
 **26/12/2026 (v0.2638.0)** : audit 360°, chantier 13, tours 96 et 97 : recherche de produits rapide sur les très gros catalogues, textes démesurés sans effet sur le site.
 **26/12/2026 (v0.2649.0)** : HACCP, audit 360°, tours 55 à 59 : dossier de contrôle, photos et lots, rappels de produits, attestations, accès contrôleur, anciens historiques importés relus (C01-299 à 317, 319 à 321).
