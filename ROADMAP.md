@@ -1,5 +1,6 @@
 # Feuille de route
 
+**27/12/2026 (v0.15220.0)** : Sécurité, tours 117 à 119 : facture de réparation au bon mois, rattachement Pennylane promis seulement s'il est relié, doublons dits quand une ligne est remise.
 **27/12/2026 (v0.15120.0)** : Sécurité, tours 114 à 116 : une panne mal placée passe sur les locaux, registre « Prêt » seulement avec un contrôle noté.
 **27/12/2026 (v0.2990.0)** : Sécurité, tours 111 à 113 : travaux, consignes et personnes chargées de la sécurité au registre et dans son PDF.
 **27/12/2026 (v0.2987.0)** : aide, tours 123 à 125 : huit guides, surtout pour corriger une saisie faite par erreur, et les mots de l'écran expliqués dans le lexique.
