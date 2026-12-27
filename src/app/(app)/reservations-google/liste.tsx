@@ -17,6 +17,10 @@ const SEARCH_FROM = 8;
 /** Réservations trouvées montrées d'un coup. */
 const FOUND_SHOWN = 40;
 
+/** Tout ce que la liste montre : à venir, annulées, passées à noter. */
+export const nombreDeReservations = (u: AVenir) =>
+  [...u.days, ...u.later].reduce((n, d) => n + d.rows.length, 0) + u.cancelled.length + u.toRecord.length;
+
 /** Les jours proches en entier, les autres repliés. */
 export function ListeReservations({
   est,
@@ -78,12 +82,8 @@ export function ListeReservations({
         href={`/reservations-google?${new URLSearchParams({ e: est.id, ...(onlyGoogle ? { v: "google" } : {}), j: d.day })}#jour-${d.day}`}
       />
     );
-  const total =
-    [...upcoming.days, ...upcoming.later].reduce((n, d) => n + d.rows.length, 0) +
-    upcoming.cancelled.length +
-    upcoming.toRecord.length;
-  // Téléphone : la liste passait sous tous les réglages. Dès qu'il y a une réservation, elle vient en premier.
-  const place = `min-w-0 scroll-mt-20 space-y-4 ${total || q ? "order-first xl:order-none" : ""}`;
+  const total = nombreDeReservations(upcoming);
+  const place = "min-w-0 scroll-mt-20 space-y-4";
   // Le même en-tête avec ou sans recherche : la page reprend où elle était, la case reste sous les yeux.
   const titre = (
     <div className="flex flex-wrap items-center justify-between gap-2">

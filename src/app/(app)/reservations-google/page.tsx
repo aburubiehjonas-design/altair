@@ -1,3 +1,4 @@
+import { DeuxColonnes } from "@/components/ui/deux-colonnes";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
@@ -25,7 +26,7 @@ import { GoogleButtonState } from "./bouton-google";
 import { Chiffres } from "./chiffres";
 import { Clients } from "./clients";
 import { H2 } from "./commun";
-import { ListeReservations } from "./liste";
+import { ListeReservations, nombreDeReservations } from "./liste";
 import { listLeads } from "@/lib/services/marketing/commercial";
 import { eventKindLabel } from "@/lib/quotes/rules";
 import { formatPhone } from "@/lib/contact";
@@ -97,6 +98,7 @@ export default async function ReservationsGooglePage({
   const pageCut = online.enabled && Boolean(online.token) && !(await isPublicBookingOpen(online.token!));
   const pageUrl = online.token ? `${origin}/reserver/${online.token}` : null;
   const covers = upcoming.days.reduce((a, d) => a + d.covers, 0);
+  const q = bookingQuery(sp.q);
   const ready = online.enabled && services.some((x) => x.active);
   return (
     <>
@@ -111,79 +113,84 @@ export default async function ReservationsGooglePage({
 
       <Chiffres covers={covers} groups={groups.filter((g) => g.day <= near)} upcoming={upcoming} clients={clients} />
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <div className="min-w-0 space-y-4">
-          <H2 n={canGoogle ? 1 : undefined}>Votre page de réservation</H2>
-          <PlacesDesGroupes
-            establishmentId={est.id}
-            rows={shortfalls}
-            notes={exceptions.map((x) => x.note)}
-            manage={canSettings}
-          />
-          <PagePublique
+      {/* Téléphone : dès qu'il y a une réservation, la liste vient avant les réglages. */}
+      <DeuxColonnes
+        droiteDabord={nombreDeReservations(upcoming) > 0 || Boolean(q)}
+        gauche={
+          <div className="min-w-0 space-y-4">
+            <H2 n={canGoogle ? 1 : undefined}>Votre page de réservation</H2>
+            <PlacesDesGroupes
+              establishmentId={est.id}
+              rows={shortfalls}
+              notes={exceptions.map((x) => x.note)}
+              manage={canSettings}
+            />
+            <PagePublique
+              est={est}
+              today={today}
+              services={services}
+              online={online}
+              exceptions={exceptions}
+              listing={listing}
+              elsewhere={elsewhere}
+              stillOpen={stillOpen}
+              closedWeekdays={weekdays}
+              pageCut={pageCut}
+              pageUrl={pageUrl}
+              canSettings={canSettings}
+              canManage={canManage}
+              canGroups={hasPermission(s.ctx, "quotes.manage")}
+              canGoogle={canGoogle}
+            />
+
+            {canGoogle && (
+              <>
+                <H2 n={2}>Bouton « Réserver » sur Google</H2>
+                <Card data-google-button>
+                  {/* Relu en direct chez Google : la page et ses réservations s'affichent sans l'attendre (appli MARKETING, tour 40). */}
+                  <Suspense
+                    key={est.id}
+                    fallback={
+                      <p role="status" className="text-sm text-muted">
+                        Lecture de votre fiche Google…
+                      </p>
+                    }
+                  >
+                    <GoogleButtonState
+                      read={() => getGoogleButton(s.ctx, est.id, origin)}
+                      establishmentId={est.id}
+                      canPlace={canPlace}
+                      ready={ready}
+                    />
+                  </Suspense>
+                </Card>
+              </>
+            )}
+
+            <H2>Clients</H2>
+            <Clients
+              clients={clients}
+              est={est}
+              canWrite={hasPermission(s.ctx, "marketing.manage")}
+              canWhatsapp={canGoogle}
+            />
+          </div>
+        }
+        droite={
+          <ListeReservations
             est={est}
             today={today}
-            services={services}
-            online={online}
-            exceptions={exceptions}
-            listing={listing}
-            elsewhere={elsewhere}
-            stillOpen={stillOpen}
-            closedWeekdays={weekdays}
-            pageCut={pageCut}
-            pageUrl={pageUrl}
-            canSettings={canSettings}
+            jour={jour}
+            onlyGoogle={onlyGoogle}
+            q={q}
+            upcoming={upcoming}
             canManage={canManage}
-            canGroups={hasPermission(s.ctx, "quotes.manage")}
-            canGoogle={canGoogle}
+            closed={closed}
+            groups={groups}
+            from={from}
           />
-
-          {canGoogle && (
-            <>
-              <H2 n={2}>Bouton « Réserver » sur Google</H2>
-              <Card data-google-button>
-                {/* Relu en direct chez Google : la page et ses réservations s'affichent sans l'attendre (appli MARKETING, tour 40). */}
-                <Suspense
-                  key={est.id}
-                  fallback={
-                    <p role="status" className="text-sm text-muted">
-                      Lecture de votre fiche Google…
-                    </p>
-                  }
-                >
-                  <GoogleButtonState
-                    read={() => getGoogleButton(s.ctx, est.id, origin)}
-                    establishmentId={est.id}
-                    canPlace={canPlace}
-                    ready={ready}
-                  />
-                </Suspense>
-              </Card>
-            </>
-          )}
-
-          <H2>Clients</H2>
-          <Clients
-            clients={clients}
-            est={est}
-            canWrite={hasPermission(s.ctx, "marketing.manage")}
-            canWhatsapp={canGoogle}
-          />
-        </div>
-
-        <ListeReservations
-          est={est}
-          today={today}
-          jour={jour}
-          onlyGoogle={onlyGoogle}
-          q={bookingQuery(sp.q)}
-          upcoming={upcoming}
-          canManage={canManage}
-          closed={closed}
-          groups={groups}
-          from={from}
-        />
-      </div>
+        }
+      />
     </>
   );
 }
