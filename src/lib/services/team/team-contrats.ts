@@ -60,7 +60,7 @@ export async function addContract(
   employeeId: string,
   input: ContractInput & { amendsId?: string | null; retroReason?: string | null },
   dbx: DB = defaultDb,
-): Promise<typeof schema.employeeContracts.$inferSelect & { retroImpact: RetroImpact | null }> {
+): Promise<typeof schema.employeeContracts.$inferSelect & { retroImpact: RetroImpact | null; rehired: boolean }> {
   assertPermission(ctx, "team.manage");
   const emp = await loadEmployee(ctx, employeeId, dbx);
   if (!emp) throw new TeamError("Salarié introuvable.", { code: "introuvable" });
@@ -156,7 +156,8 @@ export async function addContract(
           createdBy: ctx.userId,
         })
         .returning();
-      if (emp.archivedAt && (!data.endDate || data.endDate >= now)) {
+      const rehired = !!emp.archivedAt && (!data.endDate || data.endDate >= now);
+      if (rehired) {
         await tx
           .update(schema.employees)
           .set({ archivedAt: null, updatedAt: new Date() })
@@ -195,7 +196,7 @@ export async function addContract(
         before: amended ?? null,
         after: retroImpact ? { ...row, reason: retroReason, retroImpact } : row,
       });
-      return { ...row!, retroImpact };
+      return { ...row!, retroImpact, rehired };
     })
     .then(async (r) => {
       await syncTeamsFromContracts(
