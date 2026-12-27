@@ -86,6 +86,66 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
     /^(?:la |ma |notre )?(?:machine a cafe|cafetiere|percolateur) (?:est |ne )?(?:cassee|en panne|hs|morte|marche (?:plus|pas))(?: (?:et )?(?:ca |cela )?(?:je|on|me|nous) (?:perds|perd|fait perdre|coute) combien| combien (?:je|on) perds?)$/,
     "combien de cafes par jour",
   ],
+  // Tour 88. « Quel mois je vends le plus de vin ? » : ce produit, mois par mois.
+  [
+    /^(?:quel mois|dans quel mois|en quel mois|quel est le mois ou)(?: est ce que)? (?:je |on |j |nous )?(?:ai |a |avons )?(?:vends|vend|vendu|vendons) (?:le )?plus de ([a-z]{3,}(?: [a-z]{3,})?)$/,
+    (m) => `ventes de ${m[1]} par mois`,
+  ],
+  // « Quels plats se vendent le midi ? » : ce service, et non toute la journée.
+  [
+    /^(?:quels? |quelles? |les |mes )(?:plats?|produits?|articles?) (?:se vendent|partent|marchent|sont vendus|vend on|je vends)(?: le (?:plus|mieux)| bien)? (?:le |au )?(midi|soir)s?( .+)?$/,
+    (m) => `produits les plus vendus le ${m[1]}${m[2] ?? ""}`,
+  ],
+  // « On a une fête de 40 personnes samedi, je prévois combien de personnel ? »
+  [
+    /^(?=.*(?<= |^)(\d{1,3}) (?:personnes?|couverts?|clients?|invites?)(?= )).*(?<= )(?:combien de (?:personnel|personnes? en salle|serveu\w+|salaries?|monde en (?:salle|cuisine)|extras?)|quel personnel)(?: .+)?$/,
+    (m) => `combien de serveurs pour ${m[1]} personnes`,
+  ],
+  // « Je commande quoi pour samedi ? » : ce qu'il faut commander, et non les achats de samedi dernier.
+  [
+    /^(?:je |on )(?:commande|achete|dois commander|doit commander|dois acheter|doit acheter) quoi( (?:pour |avant )?(?:demain|ce soir|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: prochain)?|le week end|la semaine(?: prochaine)?))$/,
+    (m) => `quoi commander${m[1]}`,
+  ],
+  // « Le livreur est arrivé avec les frites décongelées »
+  [
+    /^(?=.*(?<= |^)(?:livr\w*|arrivee?s?|recue?s?)(?= |$))(?=.*(?<= |^)(?:decongelee?s?|degelee?s?|fondue?s?|ramollie?s?)(?= |$))(?!.*(?<= |^)(?:combien|clients?|chocolat|fromages?)(?= |$)).+$/,
+    "surgeles arrives decongeles",
+  ],
+  // « Et si je monte à 32 euros le ticket ? » : le niveau visé, et non une hausse de 32 €.
+  [
+    /^(?:et )?si (?:je |on )(?:monte|passe|arrive|suis|descends?|tombe) a (\d{1,3}(?:,\d{1,2})?) ?(?:€|euros?) (?:de |le |par |en )?(?:ticket|panier|couvert|client)(?: moyen)?$/,
+    (m) => `si mon ticket moyen passe a ${m[1]} euros`,
+  ],
+  // « Mon planning de samedi coûte combien ? » : samedi qui vient, puisqu'un planning se prépare.
+  [
+    /^(?:combien (?:me |nous |va me )?coute(?:r|ra)? |cout (?:du |de mon )|(?:le |mon |notre )(?=planning.* combien$))(?:le |mon |notre )?planning (?:de |du )?(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain|aujourd hui)(?: prochain)?(?: (?:me |nous |va me )?coute(?:r|ra)? combien)?$/,
+    (m) => `masse salariale ${m[1]}${/di$/.test(m[1]!) || m[1] === "dimanche" ? " prochain" : ""}`,
+  ],
+  // « Quel jour on n'a rien vendu ce mois-ci ? » : les jours sans vente, et non le meilleur jour (CA15-172).
+  [
+    /^(?:quels?|quelles?) (?:jours?|journees?)(?: est ce que)? (?:je |on |nous |j )(?:n )?(?:ai|a|avons|ne|n) ?(?:rien |pas |aucune? )(?:fait |eu )?(?:(?:de |d )?(?:vendu|ventes?|encaisse|chiffre|ca|recettes?))( .+)?$/,
+    (m) => `combien de jours fermes${m[1] ?? ""}`,
+  ],
+  // « Quel fournisseur je paie en premier ? » : les factures à payer, de la plus urgente à la moins urgente.
+  [
+    /^(?:quel fournisseur|qui|lequel de mes fournisseurs|quelle facture)(?: est ce que)? (?:je |on )?(?:dois |doit |faut il )?(?:paie|paye|payer|regle|regler)(?: (?:en premier|d abord|en priorite|avant les autres))$/,
+    "factures a payer",
+  ],
+  // « Quel produit a doublé de prix ? » : les hausses de prix.
+  [
+    /^(?:quels?|quelles?|qu est ce qui|c est quoi les?) ?(?:produits?|articles?|ingredients?|aliments?)?(?: qui)? (?:a|ont) (?:le plus |beaucoup |presque |plus que )?(?:double|triple|explose|flambe|bondi|grimpe)(?: (?:de |en |les? )?(?:prix|tarifs?))?( .+)?$/,
+    (m) => `quels prix ont augmente${m[1] ?? ""}`,
+  ],
+  // « À combien doit être le cœur d'un steak haché ? »
+  [
+    /^(?:a combien|a quelle temperature|quelle temperature)(?: est ce que)? (?:doit |il faut |faut il )?(?:etre |avoir |monter |que soit )?(?:le |au )?(?:coeur|centre|milieu) (?:du |de la |des |de l |d un |d une |de )(.+)$/,
+    (m) => `quelle temperature a coeur pour ${m[1]}`,
+  ],
+  // « Comment je fais un inventaire ? » : le guide de l'inventaire, et non celui de sa suppression.
+  [
+    /^(?:comment (?:est ce que )?(?:je |on |puis je )?(?:peux |dois |dois je )?|je veux |je voudrais |aide moi a )?(?:fais|fait|faire|lance|lancer|commence|commencer|demarrer|creer) (?:un |l |mon |mes )(?:nouvel )?inventaires?$/,
+    "comment faire l inventaire",
+  ],
   // Tour 87. « Quel est mon produit le plus rentable ? » : la marge des plats, et non les ventes du midi.
   [
     /^(?:(?:quel(?:le)?s? (?:est|sont) )?(?:mon |ma |mes |le |la |les )?(?:produits?|articles?|assiettes?) (?:qui (?:est|sont) )?(?:le |la |les )?(plus|moins) rentables?|quel(?:le)?s? (?:produits?|articles?) (?:est|sont) (?:le |la |les )?(plus|moins) rentables?)( .+)?$/,
@@ -120,7 +180,7 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
   ],
   // « Combien de jours sans vente ce mois-ci ? » : les jours fermés, et non un produit nommé « vente » (CA15-170).
   [
-    /^(?:combien (?:de |il y a (?:eu )?de |j ai eu de )?|quels? (?:sont les )?|nombre de |les |des |liste des )(?:jours?|journees?) (?:sans|a zero) (?:aucune |une seule )?(?:ventes?|chiffre|ca|recettes?|encaissement)( .+)?$/,
+    /^(?:combien (?:de |il y a (?:eu )?de |j ai eu de )?|quels? (?:sont les )?|nombre de |les |des |liste des |)(?:jours?|journees?) (?:sans|a zero) (?:aucune |une seule )?(?:ventes?|chiffre|ca|recettes?|encaissement)( .+)?$/,
     (m) => `combien de jours fermes${m[1] ?? ""}`,
   ],
   // « La température du poisson à la livraison, c'est combien ? » : la limite à respecter.

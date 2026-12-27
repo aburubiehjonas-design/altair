@@ -146,6 +146,67 @@ export const estimationDemandee = (texte: string, precision: string | null | und
   TON_ESTIMATION.test(texte) && /(?<= |^)(?:resultat|benefice)(?= |$).* comptable(?= |$)/.test(precision ?? "");
 
 const SUITES: readonly Suite[] = [
+  // Tour 88. « Quels plats se vendent le midi ? », puis « et le soir ? ».
+  {
+    mots: seule("(?:le |au )?(midi|soir)s?"),
+    apres: ["meilleures_ventes"],
+    question: (a, m) => `produits les plus vendus le ${m[1]} ${a.quand}`.trim(),
+  },
+  // « Combien d'additions hier ? », puis « la plus grosse ? ».
+  {
+    mots: seule(
+      "(?:quelle est )?(?:la )?plus (?:grosse|petite|grande|elevee)(?: addition)?|(?:quel est )?le plus (?:gros|petit)(?: ticket)?",
+    ),
+    apres: ["caisse"],
+    dite: /(?<= |^)(?:additions?|tickets?|tables?)(?= |$)/,
+    ecrite: true,
+    question: (a) => `la plus grosse addition ${a.quand}`.trim(),
+  },
+  // « Je perds de l'argent où ? », puis « lequel je règle en premier ? » : les pistes, de la plus lourde à la plus légère.
+  {
+    mots: seule(
+      "(?:je |on )?(?:regle |corrige |commence par |attaque )?(?:lequel|laquelle|quoi|par quoi|par laquelle|par lequel)(?: (?:je |on )?(?:regle|corrige|commence|attaque|fais|traite))?(?: (?:en premier|d abord|en priorite))",
+    ),
+    apres: ["rentabilite"],
+    question: pareil,
+  },
+  // « Bilan de novembre », puis « par rapport à octobre ».
+  {
+    mots: seule(
+      `(?:c est (?:mieux|moins bien) (?:que |qu )|par rapport (?:a |au )|compare (?:a |au )|contre |face a )(?:en |le )?(${MOIS_ECRIT}|mois d avant|mois dernier)`,
+    ),
+    apres: ["compte_rendu"],
+    question: (a, m) =>
+      MOIS.test(a.quand) ? `ca ${duMois(a.quand)} par rapport ${/^mois/.test(m[1]!) ? "au" : "a"} ${m[1]}` : null,
+  },
+  // « Mes charges fixes », puis « et les variables ? ».
+  {
+    mots: seule("(?:les |mes )?(?:charges )?(fixes|variables)"),
+    apres: ["charges"],
+    dite: /(?<= |^)(?:fixes?|variables?)(?= |$)/,
+    ecrite: true,
+    // Sans mois dans la question, les charges fixes sont celles du dernier mois fini : les variables aussi.
+    question: (a, m) => `mes charges ${m[1]} ${a.quand || "le mois dernier"}`,
+  },
+  // « Prévision pour la semaine prochaine », puis « c'est mieux que cette semaine ? ».
+  {
+    mots: seule(
+      "(?:c est |ce sera |on fera |je ferai )?(?:mieux|plus|moins|moins bien|pareil|autant) que (cette semaine|la semaine derniere|ce mois(?: ci)?|le mois dernier)",
+    ),
+    apres: ["prevision_ca"],
+    question: (a, m) =>
+      a.quand
+        ? `prevision ${sansDe(a.quand).replace(/^/, "de ")} par rapport a ${m[1]}`.replace(/ a le /, " au ")
+        : null,
+  },
+  // « Je vais finir le mois à combien ? », puis « et avec 5 % de plus ? ».
+  {
+    mots: seule(
+      "(?:si je fais |avec |a )(\\d{1,2}(?:,\\d)?) ?(?:%|pour ?cent) (?:de )?(?:ventes? )?(?:(?:de |en )?(plus|moins))",
+    ),
+    apres: ["prevision_ca", "ca"],
+    question: (_, m) => `si je fais ${m[1]} % de ${m[2]}`,
+  },
   // « Qui travaille en cuisine demain ? », puis « à quelle heure ils arrivent ? » : leurs horaires.
   {
     mots: seule(
@@ -865,6 +926,15 @@ const SUITES: readonly Suite[] = [
     dite: /(?<= |^)(?:masse salariale|personnel|salaires?|equipe)(?= |$)/,
     ecrite: true,
     question: () => "reduire la masse salariale sans licencier",
+  },
+  // « Bilan de mars », « comparé à avril », puis « lequel est le mieux ? » : ces deux mois, départagés.
+  {
+    mots: seule(
+      "(?:lequel|laquelle)(?: des deux)? (?:est|a ete|etait) (?:le |la )?(?:mieux|meilleure?|pire|moins bon(?:ne)?|plus (?:fort|faible)e?)",
+    ),
+    apres: ["ca", "resultat"],
+    question: (a) =>
+      a.contre && a.quand ? `${a.sujets[0] === "ca" ? "ca" : "resultat"} ${a.quand} par rapport a ${a.contre}` : null,
   },
   // « Et l'an dernier ? », puis « c'est mieux ? » : les deux périodes comparées, et non le chiffre du mois.
   {
@@ -2061,6 +2131,22 @@ const APRES_UNE_REGLE: readonly {
   dite: RegExp;
   question: string | ((m: RegExpExecArray, derniere: string) => string);
 }[] = [
+  // « Lou me demande une augmentation », puis « de 100 euros par mois, ça me coûte combien ? ».
+  {
+    mots: seule(
+      "(?:une augmentation |une hausse |si je (?:donne|mets) |pour )?(?:de )?(\\d{2,4}) ?(?:€|euros?)(?: (?:brut|net))?(?: (?:de plus|par mois|en plus))*(?: (?:ca |cela )?(?:me |nous )?(?:coute(?:rait)?|fait|revient a) combien| combien ca coute)?",
+    ),
+    dite: /(?<= |^)augment\w*(?= |$)/,
+    question: (m) => `une augmentation de ${m[1]} euros brut coute combien`,
+  },
+  // « Combien coûte Yanis par mois ? », puis « il coûte plus que Lou ? » : aucun salaire n'est comparé ici.
+  {
+    mots: seule(
+      "(?:est ce qu )?(?:il |elle )?(?:coute|gagne|touche|est paye|est payee) (?:plus|moins|autant|pareil)(?: cher)? (?:que |qu )[a-z]{3,}",
+    ),
+    dite: /(?<= |^)(?:coute|gagne|touche|salaires?|payee?)(?= |$)/,
+    question: "qui est mon salarie le plus cher",
+  },
   // Tour 87. « Je peux recongeler de la viande ? », puis « et du pain ? ».
   {
     mots: seule("(?:pour )?(?:du |de la |de l |des |le |la |les |l |un |une )([a-z]{3,}(?: [a-z]+)?)"),

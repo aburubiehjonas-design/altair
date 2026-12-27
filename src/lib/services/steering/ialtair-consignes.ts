@@ -60,7 +60,7 @@ export function repondreUrgence(e: Echange, c: Cloture): Reponse | null {
 
 /** Une question vide, sans rien à expliquer ou à départager, ou un calcul écrit en entier. */
 export function repondreSansContexte(e: Echange, c: Cloture): Reponse | null {
-  const { ditBrut, avant, site, l } = e;
+  const { ditBrut, avant, site, l, tousSites } = e;
   const { fin, propose } = c;
   if (!l.texte)
     return fin([bloc({ sujet: "incompris", titre: "Question vide", texte: "Écrivez votre question." })], propose());
@@ -96,6 +96,27 @@ export function repondreSansContexte(e: Echange, c: Cloture): Reponse | null {
       ],
       propose(),
     );
+  // « Combien j'ai de restaurants ? » : ceux que cette personne peut voir.
+  if (
+    /^(?:combien (?:de |d )?(?:j ai |ai je |on a )?(?:de |d )?(?:restaurants?|etablissements?|adresses?|sites)(?: (?:j ai|ai je|on a))?|(?:quels? sont |c est quoi |liste (?:de |des )?)?mes (?:restaurants|etablissements|adresses|sites))$/.test(
+      ditBrut,
+    )
+  ) {
+    const noms = tousSites.map((x) => x.name);
+    return fin(
+      [
+        bloc({
+          sujet: "definition",
+          titre: "Vos restaurants",
+          texte: noms.length
+            ? `Vous voyez ${noms.length > 1 ? `${noms.length} restaurants` : "1 restaurant"} dans ALTAIR : ${noms.join(", ").replace(/, ([^,]+)$/, " et $1")}.`
+            : "Aucun restaurant n'est ouvert pour votre compte.",
+          certitude: noms.length ? "sure" : "absente",
+        }),
+      ],
+      [],
+    );
+  }
   const calcul = calculette(ditBrut) ?? calculer(l.texte);
   if (calcul)
     return fin(

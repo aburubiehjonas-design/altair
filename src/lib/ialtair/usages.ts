@@ -2303,6 +2303,73 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
+    si: [
+      mots("accidents? de trajet|accidents? (?:en venant|sur le trajet|sur la route|en allant)"),
+      mots("salaires?|paie|paye|payer|payee?|garde|maintien\\w*|carence|indemni\\w*|complement"),
+    ],
+    sauf: mots("conges?|combien (?:de|d)"),
+    dit: {
+      titre: "Payer un salarié après un accident de trajet",
+      texte:
+        "Le complément de l'employeur suit la règle de l'arrêt maladie, et non celle de l'accident du travail : il commence après 7 jours d'absence, si la personne a au moins 1 an d'ancienneté. La Sécurité sociale verse ses indemnités à part. Déclarez l'accident dans les 48 heures et envoyez l'arrêt à votre cabinet de paie, qui fait le calcul.",
+      source: {
+        label: "Code du travail, article D1226-3",
+        url: "https://www.legifrance.gouv.fr/codes/id/LEGISCTA000018537772/",
+      },
+      page: { href: "/equipe/conges", label: "Noter l'absence" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:laits?|cremes?|sauces?|beurres?|jus|bouteilles?|pots?|sachets?|bocal|boites?|bidons?|bricks?|briques?|produits?|fromages?|jambons?|yaourts?|mayonnaises?|coulis)",
+      ),
+      mots("ouverte?s?|entamee?s?"),
+      mots(
+        "(?:depuis|il y a) (?:\\d+ (?:jours?|semaines?|mois)|une semaine|un mois|hier|avant hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)",
+      ),
+    ],
+    sauf: mots("restaurant|terrasse|cuisine|caisse|compte|combien coute|ventes?|vins?"),
+    dit: {
+      titre: "Un produit ouvert depuis plusieurs jours",
+      texte:
+        "Regardez l'emballage : le fabricant écrit souvent « après ouverture, à consommer dans les… jours ». Si ce délai est dépassé, jetez-le et notez la perte, même s'il sent bon. S'il n'est pas écrit, suivez la durée de votre plan de maîtrise sanitaire, et jetez en cas de doute. La date imprimée ne vaut que pour un produit fermé.",
+      page: { href: "/haccp/etiquettes", label: "Ouvrir les étiquettes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("oeufs?|coquilles?"), mots("casse\\w*|fele\\w*|fendue?s?|abimee?s?|sales?")],
+    sauf: mots("combien|noix|jacques|moules|huitres?|recettes?|blancs?|neige|vend\\w*"),
+    dit: {
+      titre: "Un œuf cassé ou fêlé",
+      texte:
+        "Jetez l'œuf cassé ou fêlé : la coquille ne le protège plus. Gardez les autres s'ils sont entiers et propres, dans une boîte propre. Ne les lavez pas avant de les ranger : l'eau peut faire entrer les microbes dans la coquille. Lavez-vous les mains et nettoyez ce qui a coulé. Si beaucoup sont cassés à la livraison, faites une réserve sur le bon.",
+      source: {
+        label: "Anses, la salmonellose (ne pas laver les œufs)",
+        url: "https://www.anses.fr/fr/content/quest-ce-que-la-salmonellose-et-comment-sen-premunir",
+      },
+      page: { href: "/stocks/pertes", label: "Noter la perte" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("allergenes?"),
+      mots("oubli\\w*|manqu\\w*|faux|fausses?|erreurs?|pas (?:ecrits?|notes?|indiques?|marques?)|trompee?s?"),
+      mots("cartes?|menus?|liste|affich\\w*|ardoise|fiches?"),
+    ],
+    sauf: mots("combien|quels? plats?|clients? a mange"),
+    dit: {
+      titre: "Un allergène oublié sur la carte",
+      texte:
+        "Corrigez-le avant le prochain service. Prévenez toute l'équipe maintenant, puis écrivez l'allergène à la main sur la carte et sur la liste, en attendant la nouvelle version. Vérifiez les autres plats qui utilisent le même produit ou la même sauce. Corrigez aussi la fiche technique, et votre site ou vos plateformes de livraison. Si un client allergique en a déjà mangé et se sent mal, appelez le 15 ou le 112.",
+      page: { href: "/haccp/allergenes", label: "Voir les allergènes" },
+      certitude: "partielle",
+    },
+  },
+  {
     si: [mots("recongel\\w*|(?:re|de nouveau) ?congeler")],
     dit: {
       titre: "Recongeler un produit",

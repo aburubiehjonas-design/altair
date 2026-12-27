@@ -99,7 +99,7 @@ export function conclure(
     etablissement: sites.length === 1 && tousSites.length > 1 ? sites[0]!.id : null,
     // Le classement garde ses deux périodes : « lequel est le pire ? », puis « et le meilleur ? ».
     periodeAvant: rang
-      ? avant!.periodeAvant
+      ? (avant?.periodeAvant ?? null)
       : avant?.periode &&
           reprend &&
           avant.periode !== textePeriode &&

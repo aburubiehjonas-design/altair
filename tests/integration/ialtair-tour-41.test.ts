@@ -44,7 +44,7 @@ describe("chaud et froid", () => {
   it.each([
     ["Je réchauffe un plat à combien ?", /63 °C au moins, en moins d'une heure/],
     ["Remise en température d'une sauce, quelle règle ?", /63 °C au moins/],
-    ["Le poulet est à 60 °C à coeur, c est bon ?", /pas assez, il faut 63 °C/],
+    ["Le poulet est à 60 °C à coeur, c est bon ?", /pas assez pour cuire une volaille ou du porc, il faut 70 °C/],
     ["Le gratin est à 58 degrés au service, je fais quoi ?", /pas assez, il faut 63 °C/],
     ["Ma soupe est à 63 °C", /juste le minimum de 63 °C/],
     ["Ma soupe est à 65 °C", /au-dessus du minimum de 63 °C/],
@@ -62,10 +62,10 @@ describe("chaud et froid", () => {
     expect((await dire(q)).texte).toMatch(attendu);
   });
 
-  it("ne donne aucun chiffre de cuisson pour une volaille", async () => {
+  it("donne pour une volaille la seule valeur de l'Anses, jamais les 63 °C du service (CA15-171)", async () => {
     const b = await dire("Quelle température à cœur pour le poulet ?");
-    expect(b.certitude).toBe("absente");
-    expect(b.texte).not.toMatch(/\d+ °C/);
+    expect(b.texte.match(/\d+ °C/g)).toEqual(["70 °C"]);
+    expect(b.texte).toContain("Anses");
   });
   it("ne garde que les relevés de température quand on parle des frigos", async () => {
     expect((await dire("Est-ce que tous les frigos ont été relevés aujourd'hui ?")).titre).toBe(

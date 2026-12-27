@@ -626,7 +626,7 @@ export const LIMITES: readonly {
     lien: { href: "/finance/simulations", label: "Ouvrir Simulations" },
   },
   {
-    mots: /(?<= |^)si (?:\w+ ){0,2}(?:augmente|baisse|monte|diminue)\w* (?:\w+ ){1,5}(?:de )?\d+(?:,\d+)? ?(?:€|euros?|centimes?|cts?)(?= |$)(?<!moyen(?: \w+){0,4} \d+(?:,\d+)? ?(?:€|euros?))/,
+    mots: /^(?!.*(?:ticket|panier)(?: moyen)?$).*(?<= |^)si (?:\w+ ){0,2}(?:augmente|baisse|monte|diminue)\w* (?:\w+ ){1,5}(?:de )?\d+(?:,\d+)? ?(?:€|euros?|centimes?|cts?)(?= |$)(?<!moyen(?: \w+){0,4} \d+(?:,\d+)? ?(?:€|euros?))/,
     titre: "Changer un prix",
     texte:
       "Je sais simuler toute la carte en pourcentage, ou un seul produit en euros : demandez par exemple « Si j'augmente mes prix de 5 % ? » ou « Si je monte le café de 0,50 € ? ». La marge de chaque plat est dans Fiches techniques.",
@@ -877,6 +877,12 @@ export const LIMITES: readonly {
     titre: "Tables de la salle",
     texte:
       "ALTAIR ne connaît pas le nombre de vos tables ni de vos places : je ne peux pas calculer de taux d'occupation ni ce que rapporte une table. Je sais donner les couverts et le ticket moyen.",
+  },
+  {
+    mots: /^(?:qui|quels? salaries?|lesquels?) .*(?:pas eu|sans|jamais|pas pris|travaille tous) (?:de |un |leur |les |leurs |aucun )?(?:week ends?|samedis?|dimanches?)(?= |$)/,
+    titre: "Week-ends de repos par personne",
+    texte:
+      "Je ne compte pas les week-ends de repos de chacun. Demandez-le pour une personne, par exemple « Combien de jours de repos a Lou ce mois-ci ? » avec un prénom de votre équipe, ou regardez le planning du mois.",
   },
   {
     mots: /(?<= |^)coute(?:nt)? (?:un |une |les |mes )?extras?(?= |$)|(?<= |^)(?:cout|prix) (?:d un |des |de mes |de l )extras?(?= |$)|(?<= |^)extras? (?:me |nous )?(?:coute(?:nt)?|reviennent)(?: a)? combien(?= |$)|(?<= |^)combien (?:je |on )?(?:dois |doit |faut il )?(?:payer|paye|paie|verser) (?:un |une |a un |l )extra(?= |$)|(?<= |^)extra (?:.+ )?(?:ca |cela )?(?:coute|revient)(?: a)? combien(?= |$)/,
