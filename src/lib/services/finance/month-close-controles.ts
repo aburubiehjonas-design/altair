@@ -7,6 +7,7 @@ import { and, asc, eq, gte, lt, lte } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
 import { shiftAfterLeaving } from "@/lib/services/team/expected-shifts";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { seesAbsenceReason } from "@/lib/team/absence-privacy";
 import { SICKNESS_KINDS } from "@/lib/team/rh";
 import { monthChecks, type MonthCheck } from "@/lib/team/month-close";
 import { listAdvances, pendingAdvanceCount } from "@/lib/services/team/payroll-deductions";
@@ -14,7 +15,7 @@ import { todayParis } from "@/lib/web/scope";
 import { type MonthData } from "@/lib/services/finance/month-close-lectures";
 import { fullName } from "@/lib/services/finance/month-close-commun";
 import { type EmployeeMonth } from "@/lib/services/finance/month-close-ligne";
-import { yearCounters } from "@/lib/services/finance/month-close-annee";
+import { longFamilyLeaves, yearCounters } from "@/lib/services/finance/month-close-annee";
 
 type Person = { id: string; name: string };
 
@@ -107,8 +108,19 @@ export async function closeChecks(
     .orderBy(asc(S.date));
   // Ce qui reste au départ se paie avec le solde de tout compte. Un accès sans la fiche des salariés ne le lit pas.
   const exitLeft = hasPermission(ctx, "team.view") ? await balancesOnExit(ctx, seen.exits, dbx) : null;
+  // Le motif d'une absence familiale reste réservé à la direction et aux RH.
+  const leaveOverCaps = seesAbsenceReason(ctx)
+    ? await longFamilyLeaves(
+        ctx,
+        p.rows.map((r) => ({ id: r.employee.id, name: r.employee.name })),
+        first,
+        last,
+        dbx,
+      )
+    : [];
   return monthChecks({
     ...seen,
+    leaveOverCaps,
     afterEnd: [...groupBy(afterEnd, (x) => x.id)].map(([id, l]) => ({
       id,
       name: fullName(l[0]!),

@@ -31,6 +31,8 @@ export type CheckInput = {
   legalOvers?: { id: string; name: string; overs: LegalOver[] }[];
   /** Services longs sans la pause légale notée (C02-221). */
   withoutBreak?: { name: string; days: string[] }[];
+  /** Congés familiaux au-delà de leur durée légale (C02-242) ; absent quand le motif est réservé. */
+  leaveOverCaps?: { name: string; overs: string[] }[];
   noShows: { name: string; count: number; first?: string }[];
   withoutContract: { id: string; name: string }[];
   /** Services passés ni pointés ni validés, après la fin du dernier contrat : hors du compte (C02-181). */
@@ -246,6 +248,21 @@ function hoursChecks(i: CheckInput): MonthCheck[] {
 function absenceChecks(i: CheckInput): MonthCheck[] {
   const e = `?e=${i.establishmentId}`;
   const out: MonthCheck[] = [];
+  const longLeave = i.leaveOverCaps ?? [];
+  if (longLeave.length)
+    out.push({
+      key: "conges-familiaux",
+      severity: "orange",
+      title: "Congé plus long que la durée légale",
+      detail: `${longLeave
+        .slice(0, 6)
+        .map((x) => `${x.name} : ${x.overs.join(", ")}`)
+        .join(
+          " ; ",
+        )}${andMore(longLeave)}. Corrigez le motif si besoin, ou confirmez au cabinet que vous accordez plus`,
+      href: `/rh/absences${e}`,
+      action: "Absences",
+    });
   if (i.idle?.length)
     out.push({
       key: "sans-activite",
