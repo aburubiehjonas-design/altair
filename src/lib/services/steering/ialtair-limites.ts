@@ -10,6 +10,18 @@ export const LIMITES: readonly {
   lien?: { href: string; label: string };
 }[] = [
   {
+    mots: /^(?:il (?:me |nous )?reste )?combien (?:de temps|d heures?|de minutes?) (?:il )?(?:(?:me |nous )?reste(?: t il)? )?(?:avant|jusqu au?|d ici) (?:le |l |la )?(?:service|ouverture|coup de feu|rush|midi|soir)$|^(?:quelle )?heure (?:est il|il est)$|^il est quelle heure$/,
+    titre: "L'heure",
+    texte:
+      "Je ne donne pas l'heure et je ne connais pas l'heure de votre service. Pour ce qui presse avant d'ouvrir, demandez « Que faire en premier ? ». Pour l'équipe, demandez « Qui arrive le premier aujourd'hui ? ».",
+  },
+  {
+    mots: /^(?:si )?(?:je |on |nous )?(?:passe|passons|ajoute|ajoutons|rajoute|mets|met|enleve|enlevons)(?: de)? \d+(?: a \d+)? (?:tables?|places?|couverts?|chaises?)(?: (?:en plus|de plus|en moins))?(?: .*)?$/,
+    titre: "Changer le nombre de tables",
+    texte:
+      "Je ne peux pas le chiffrer : cela dépend du nombre de services où vous êtes complet, et ALTAIR ne connaît pas votre taux de remplissage. Une table de plus ne rapporte que si vous refusez du monde. Comptez les refus pendant deux semaines, puis multipliez les couverts gagnés par votre ticket moyen : demandez « Quel est mon ticket moyen ? ».",
+  },
+  {
     mots: /(?<= |^)(?:(?:mon|mes|les|le|un|ce|ces) )?(?:voisins?|concurrents?|concurrence|(?:autres|d autres) (?:restaurants?|restos?|restaurateurs?|etablissements? du quartier)|restos? d a cote|restaurants? d a cote)(?= |$)(?!.*(?:se plaint|plaint|bruit|plainte|copi\w*|avis|prix|carte|ouvr\w*|chere?s?))(?<=(?:combien|plus|moins|mieux|fait|font|gagne\w*|vend\w*) .*)/,
     titre: "Les autres restaurants",
     texte:
@@ -279,6 +291,40 @@ export const LIMITES: readonly {
       "Je ne choisis pas vos dates. Pour repérer une période calme, demandez-moi « Quel mois est le plus faible ? » ou « Quel jour est le plus calme ? ».",
   },
   {
+    mots: /^(?:quelle quantite (?:de |d )|combien (?:de |d ))(?:(?:bouteilles?|litres?|kilos?|caisses?|cartons?) (?:de |d ))?(?:champagnes?|vins?|huitres?|saumons?|foies? gras|glaces?|fruits?|pains?|baguettes?|viandes?|poissons?|legumes?|oeufs?|boissons?|bieres?|frites|salades?|desserts?|fromages?)(?: \w+){0,2} (?:commander|prevoir|acheter|preparer|pour(?! \d))(?: .+)?$/,
+    titre: "Quantité à prévoir",
+    texte:
+      "Je ne calcule pas la quantité d'un produit pour un jour. Partez des clients : demandez-moi « Combien de couverts prévus samedi prochain ? », puis multipliez par ce que vous servez à une personne. Notez ce qui reste le soir, et corrigez la fois suivante.",
+    lien: { href: "/achats/commandes", label: "Préparer une commande" },
+  },
+  {
+    mots: /(?<= |^)salaires? nets?(?= |$)|(?<= |^)(?:masse salariale|paies?|payes?) nettes?(?= |$)|^combien (?:je |on |nous )?(?:verse|paie|paye)\w* (?:\w+ ){0,3}(?:en |de )net(?= |$)/,
+    titre: "Salaires nets",
+    texte:
+      "Je ne connais pas le total des salaires nets : je compte le coût complet, cotisations comprises. Vos bulletins de paie donnent le net de chaque salarié. Demandez « Ma masse salariale » pour le coût complet.",
+    lien: { href: "/finance/masse-salariale", label: "Voir la masse salariale" },
+  },
+  {
+    mots: /(?<= |^)derniers? (?:pointages?|a (?:avoir )?pointer?)(?= |$)|^qui (?:a |vient de |est )?(?:pointe|pointer)(?: \w+)? (?:en dernier|le dernier|dernierement)$/,
+    titre: "Dernier pointage",
+    texte:
+      "Je ne donne pas ici le dernier pointage. La page Pointages montre les arrivées et les départs du jour, dans l'ordre. Je sais dire qui est prévu aujourd'hui, et qui est arrivé en retard.",
+    lien: { href: "/pointeuse", label: "Voir les pointages" },
+  },
+  {
+    mots: /(?<= |^)(?:commandes?|ventes?|ca|chiffre) (?:\w+ ){0,2}(?:en ligne|sur internet|sur le site|click and collect|click et collect|click collect)(?= |$)/,
+    titre: "Ventes en ligne",
+    texte:
+      "Je ne sépare pas les ventes en ligne. Si elles passent par votre caisse, elles sont déjà dans vos ventes. Demandez « Mes ventes en livraison » pour les plateformes, si votre caisse les note à part.",
+  },
+  {
+    mots: /(?<= |^)(?:produits?|articles?|choses?)(?= |$).*(?<= )(?:pas|plus|jamais) (?:ete )?(?:re)?(?:commandee?s?|commande|achetee?s?|achete)(?= |$)(?!.*(?<= )combien(?= |$))/,
+    titre: "Produits plus commandés",
+    texte:
+      "Je ne sais pas lister les produits que vous ne commandez plus. Je sais dire quand un produit a été acheté la dernière fois : demandez par exemple « Dernier achat de beurre ». Les anciennes commandes sont dans la page Commandes.",
+    lien: { href: "/achats/commandes", label: "Voir les commandes" },
+  },
+  {
     mots: /(?<= |^)(?:cotisations?(?: (?:sociales?|patronales?|salariales?))?|charges? (?:sociales?|patronales?))(?= |$)/,
     titre: "Cotisations sociales",
     texte:
@@ -526,7 +572,7 @@ export const LIMITES: readonly {
       "Je ne sais pas quel membre de l'équipe a fait une remise, un offert ou une annulation. Cette information est dans votre caisse. Demandez « Combien de remises ce mois-ci ? » pour le montant.",
   },
   {
-    mots: /(?<= |^)(?:quand|quel jour|quels jours|combien d heures?|a quelle heure|mes heures) (?:\w+ ){0,3}(?:je|me|j) (?:travaille|bosse|commence|finis|termine|reste)(?= |$)(?! (?:a perte|plus|dans|de l|pour))|(?<= |^)combien de (?:jours|heures) (?:est ce que )?(?:j ai|je|ai je) (?:travaille|bosse|fait)(?= |$)(?! a perte)|(?<= |^)mes (?:prochains? )?(?:shifts?|horaires?)(?= |$)(?! d ouverture)|(?<= |^)mon (?:conge|absence|arret) (?:\w+ ){0,3}(?:accepte\w*|valide\w*|refuse\w*)(?= |$)/,
+    mots: /(?<= |^)(?:quand|quel jour|quels jours|combien d heures?|a quelle heure|mes heures) (?:\w+ ){0,3}(?:je|me|j) (?:travaille|bosse|commence|finis|termine|reste)(?= |$)(?! (?:a (?:perte|planifier|donner|mettre|distribuer|placer)|plus|dans|de l|pour))|(?<= |^)combien de (?:jours|heures) (?:est ce que )?(?:j ai|je|ai je) (?:travaille|bosse|fait)(?= |$)(?! a perte)|(?<= |^)mes (?:prochains? )?(?:shifts?|horaires?)(?= |$)(?! d ouverture)|(?<= |^)mon (?:conge|absence|arret) (?:\w+ ){0,3}(?:accepte\w*|valide\w*|refuse\w*)(?= |$)/,
     titre: "Mon planning",
     texte: "Vos propres horaires, vos heures et la réponse à vos demandes sont dans « Mon planning ».",
     lien: { href: "/mon-planning", label: "Ouvrir Mon planning" },
@@ -748,6 +794,13 @@ export const LIMITES: readonly {
     titre: "Prix d'un appareil",
     texte:
       "Je n'ai pas les prix du matériel. Demandez deux ou trois devis, puis demandez-moi « Combien de ventes pour payer 3 000 € ? » avec le montant pour savoir s'il se rembourse vite.",
+  },
+  {
+    mots: /(?<= |^)(?:mois|annee|periode|trimestre) (?:ou |que )?(?:\w+ ){0,4}(?:embauche\w*|recrute\w*)(?= |$)|(?<= |^)(?:embauches|recrutements|departs) (?:par|chaque) (?:mois|an|annee)(?= |$)/,
+    titre: "Embauches par mois",
+    texte:
+      "Je ne compte pas les embauches mois par mois. Demandez-moi « Combien de salariés j'ai ? » pour l'équipe d'aujourd'hui ; les dates d'entrée sont sur les fiches.",
+    lien: { href: "/equipe", label: "Ouvrir l'équipe" },
   },
   {
     mots: /(?<= |^)(?:contester|litige|reclamer sur|refuser de payer) (?:\w+ ){0,3}(?:factures?|livraisons?)(?= |$)/,

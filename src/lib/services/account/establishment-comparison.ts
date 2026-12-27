@@ -13,7 +13,7 @@
  */
 import { chacun } from "@/lib/ops/chacun";
 import { pluriel } from "@/lib/format/pluriel";
-import { and, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import type { Tx } from "@/lib/services/core/notification-commun";
 import { assertPermission, hasPermission, type AccessContext, canReadResult } from "@/lib/auth/permissions";
@@ -83,14 +83,21 @@ async function purchasesByEstablishment(
   const out = new Map<string, Purchases>();
   if (!ids.length) return out;
   const lines = await queryPurchaseLines(ctx, ids, period, dbx);
-  const O = schema.purchaseOrders;
+  const O = schema.purchaseOrders,
+    L = schema.purchaseOrderLines,
+    I = schema.purchaseItems;
+  // Nourriture et boissons seulement, comme les factures en face : les produits d'entretien livrés gonflaient les
+  // « marchandises » et faisaient croire à des factures en retard (C03-323).
   const received = await dbx
     .select({
       establishmentId: O.establishmentId,
-      total: sql<string>`coalesce(sum(${O.receivedHt}), 0)::text`,
+      total: sql<string>`coalesce(sum(${L.receivedLineHt}), 0)::text`,
       n: sql<number>`count(*)::int`,
+      unpriced: sql<number>`(count(*) filter (where ${L.unitPriceHt} = 0 and coalesce(${L.receivedUnitPriceHt}, 0) = 0))::int`,
     })
-    .from(O)
+    .from(L)
+    .innerJoin(O, eq(O.id, L.orderId))
+    .innerJoin(I, eq(I.id, L.itemId))
     .where(
       and(
         eq(O.organizationId, ctx.organizationId),
@@ -98,13 +105,19 @@ async function purchasesByEstablishment(
         eq(O.status, "received"),
         gte(O.receivedDate, period.from),
         lte(O.receivedDate, period.to),
-        sql`${O.receivedHt} IS NOT NULL`,
+        inArray(I.category, [...GOODS]),
+        gt(L.receivedQuantity, "0"),
       ),
     )
     .groupBy(O.establishmentId);
   for (const id of ids) {
     const mine = lines.filter((l) => l.establishmentId === id && GOODS.has(l.category));
     const r = received.find((x) => x.establishmentId === id);
+    const unpriced = r?.unpriced
+      ? [
+          `${pluriel(r.unpriced, "produit reçu", "produits reçus")} sans prix : le total ne ${r.unpriced > 1 ? "les" : "le"} compte pas.`,
+        ]
+      : [];
     if (mine.length) {
       const invoiced = Money.sum(mine.map((l) => Money.of(l.amountHt)));
       // Une seule facture suffisait à cacher toutes les livraisons du mois, avec une fiabilité « élevée ».
@@ -128,23 +141,27 @@ async function purchasesByEstablishment(
     out.set(id, {
       receivedAhead: null,
       figure:
-        r && r.n > 0
+        r && r.n > r.unpriced
           ? eurFigure("compare.purchases", "Achats de marchandises HT", r.total, {
               period,
               status: "estimated",
               reliability: "medium",
               isDemo,
-              formula: "Σ valeur reçue des commandes réceptionnées sur la période (aucune facture d'achat saisie)",
+              formula:
+                "Σ quantités livrées × prix livrés des produits « nourriture » et « boissons » reçus sur la période (aucune facture d'achat saisie)",
               sources: ["Réceptions des commandes ALTAIR"],
               warnings: [
-                "Sans facture : valeur des réceptions (prix commandés ou corrigés à la réception), frais de livraison inclus.",
+                "Sans facture : valeur des réceptions (prix commandés ou corrigés à la réception), hors frais de livraison.",
+                ...unpriced,
               ],
             })
           : missingFigure(
               "compare.purchases",
               "Achats de marchandises HT",
               "EUR",
-              "Aucune facture ni réception sur la période.",
+              r?.n
+                ? `Aucune facture, et ${pluriel(r.n, "produit reçu", "produits reçus")} sans prix connu.`
+                : "Aucune facture ni réception de nourriture ou de boisson sur la période.",
               {
                 period,
                 formula: "Σ factures d'achat − avoirs, à défaut Σ réceptions",

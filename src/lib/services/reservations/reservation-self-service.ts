@@ -52,10 +52,15 @@ const settingsOf = (s: typeof schema.reservationSettings.$inferSelect | null) =>
 });
 
 /** Ce que voit le client (jamais la note interne, l'historique ni les autres clients). null si le lien n'existe pas. */
+/** Jours après la venue où le lien montre encore le nom et la demande du client (allergie, anniversaire…) (C13-230). */
+const DETAILS_DAYS = 30;
+
 export async function publicReservationView(token: string, now = new Date(), dbx: DB = defaultDb) {
   const row = await load(token, dbx);
   if (!row) return null;
   const { r, e, s } = row;
+  // Le lien d'un vieil e-mail, transféré ou resté sur un ordinateur partagé, ne dit plus qui est venu ni ce qui a été demandé.
+  const past = now.getTime() - r.startsAt.getTime() > DETAILS_DAYS * 86_400_000;
   const address = [e.addressLine, [e.postalCode, e.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || null;
   return {
     restaurant: e.name,
@@ -64,12 +69,12 @@ export async function publicReservationView(token: string, now = new Date(), dbx
     phone: (await publicPhone(r.establishmentId, r.organizationId, dbx)) ?? (e.contactPhone || null),
     /** Pour réserver à nouveau après une annulation, si la réservation en ligne est ouverte. */
     bookingToken: s?.onlineEnabled ? await openBookingToken(r.organizationId, r.establishmentId, dbx) : null,
-    name: r.name,
+    name: past ? null : r.name,
     day: r.day,
     time: r.time,
     covers: r.covers,
     status: r.status,
-    request: r.request,
+    request: past ? null : r.request,
     cancelledAt: r.cancelledAt,
     state: selfCancelState(r, settingsOf(s), now),
   };

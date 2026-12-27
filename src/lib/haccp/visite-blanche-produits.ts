@@ -1,5 +1,5 @@
 /** Visite blanche HACCP : ce qui touche les produits (froid, cuisson, traçabilité, réception). */
-import { pct, days, completionGap, type Visite } from "./visite-blanche-commun";
+import { activeDays, pct, completionGap, type Visite } from "./visite-blanche-commun";
 
 /** Chaîne du froid. */
 export function chaineDuFroid(v: Visite): void {
@@ -130,7 +130,7 @@ export function cuisson(v: Visite): void {
             title:
               i.oilLastDays === null
                 ? `Aucun contrôle d'huile de friture enregistré${fryer}`
-                : `Dernier contrôle d'huile il y a ${days(i.oilLastDays)}${fryer}`,
+                : `Dernier contrôle d'huile il y a ${activeDays(i, i.oilLastDays)}${fryer}`,
             why: "Une huile trop utilisée devient toxique (composés polaires au-delà de 25 %) : l'inspecteur demande la preuve des contrôles.",
             todo: "Tester l'huile de chaque friteuse avec la bandelette ou le testeur et noter le résultat.",
             href: `/haccp/huiles${q}`,
@@ -141,7 +141,7 @@ export function cuisson(v: Visite): void {
               id: "cuisson-huiles",
               domain: "cuisson",
               severity: "mineur",
-              title: `Dernier contrôle d'huile il y a ${days(i.oilLastDays)}${fryer}`,
+              title: `Dernier contrôle d'huile il y a ${activeDays(i, i.oilLastDays)}${fryer}`,
               why: "Un contrôle par semaine au moins montre que les huiles sont suivies.",
               todo: "Tester l'huile de chaque friteuse et noter le résultat.",
               href: `/haccp/huiles${q}`,
@@ -180,7 +180,7 @@ export function tracabilite(v: Visite): void {
           title:
             i.traceLastDays === null
               ? "Aucune étiquette de traçabilité enregistrée"
-              : `Aucune étiquette photographiée depuis ${days(i.traceLastDays)}`,
+              : `Aucune étiquette photographiée depuis ${activeDays(i, i.traceLastDays)}`,
           why: "En cas d'intoxication ou de rappel, il faut retrouver le lot et le fournisseur de chaque produit utilisé.",
           todo: "Prendre en photo l'étiquette de chaque produit au moment où on l'ouvre.",
           href: `/haccp/tracabilite${q}`,
@@ -191,7 +191,7 @@ export function tracabilite(v: Visite): void {
             id: "tracabilite-etiquettes",
             domain: "tracabilite",
             severity: "mineur",
-            title: `Dernière étiquette photographiée il y a ${days(i.traceLastDays)}`,
+            title: `Dernière étiquette photographiée il y a ${activeDays(i, i.traceLastDays)}`,
             why: "La traçabilité se tient au fil de l'eau, pas seulement de temps en temps.",
             todo: "Photographier les étiquettes des produits ouverts cette semaine.",
             href: `/haccp/tracabilite${q}`,
@@ -236,7 +236,7 @@ export function reception(v: Visite): void {
             title:
               i.receptionsTotal === 0
                 ? "Aucun contrôle à réception enregistré"
-                : `Aucun contrôle à réception depuis ${days(i.receptionLastDays!)}`,
+                : `Aucun contrôle à réception depuis ${activeDays(i, i.receptionLastDays!)}`,
             why: "Chaque livraison doit être contrôlée (température, emballage, date) avant d'entrer en chambre froide.",
             todo: "Faire le contrôle à réception à chaque livraison, avant de ranger.",
             href: `/haccp/receptions/nouvelle${q}`,
@@ -247,7 +247,7 @@ export function reception(v: Visite): void {
               id: "reception-controles",
               domain: "reception",
               severity: "mineur",
-              title: `Dernier contrôle à réception il y a ${days(i.receptionLastDays)}`,
+              title: `Dernier contrôle à réception il y a ${activeDays(i, i.receptionLastDays)}`,
               why: "Les livraisons de la semaine doivent toutes avoir leur contrôle.",
               todo: "Contrôler chaque livraison avant de ranger.",
               href: `/haccp/receptions/nouvelle${q}`,

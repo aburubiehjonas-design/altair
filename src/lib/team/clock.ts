@@ -116,6 +116,17 @@ export function allowedNext(last: ClockKind | null): ClockKind[] {
   }
 }
 
+/**
+ * Ce que propose le téléphone, et si la période encore ouverte date de la veille (tour 100). Passé 5 h, un départ oublié la
+ * veille laissait seulement « Départ » : le salarié qui reprend à 10 h ne pouvait pas pointer son arrivée. Elle est
+ * proposée en plus, car un service de nuit peut aussi être encore en cours.
+ */
+export function phoneNext(last: ClockKind | null, day: string, now: Date): { next: ClockKind[]; eve: boolean } {
+  const next = allowedNext(last);
+  const eve = last !== null && last !== "out" && day < serviceDay(now);
+  return { next: eve ? [...next, "in"] : next, eve };
+}
+
 export type ClockEventLite = { kind: ClockKind; at: Date };
 export type ClockSession = {
   start: Date;

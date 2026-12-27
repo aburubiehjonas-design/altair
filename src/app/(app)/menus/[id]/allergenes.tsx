@@ -1,15 +1,17 @@
 /** Fiche technique : allergènes contenus et traces. */
 import { allergenLabel } from "@/lib/recipes/allergens";
+import { uncheckedAllergens } from "@/lib/recipes/recipe-allergens";
 import { Badge, Card, CardTitle } from "@/components/ui/primitives";
 import { type Donnees } from "./commun";
 
 /** Allergènes des ingrédients, des préparations et ajoutés par la cuisine. */
 export function Allergenes({ allergens }: { allergens: Donnees["allergens"] }) {
+  const unchecked = uncheckedAllergens(allergens);
   return (
     <Card>
       <CardTitle hint="Ingrédients, préparations et ajouts de la cuisine">Allergènes</CardTitle>
       {!allergens.contains.length && !allergens.traces.length ? (
-        <p className="text-sm text-muted">Aucun allergène déclaré. Vérifiez les fiches produits.</p>
+        !unchecked && <p className="text-sm text-muted">Aucun des 14 allergènes déclaré.</p>
       ) : (
         <div className="space-y-2 text-sm">
           {allergens.contains.length > 0 && (
@@ -33,6 +35,9 @@ export function Allergenes({ allergens }: { allergens: Donnees["allergens"] }) {
             </p>
           )}
         </div>
+      )}
+      {unchecked && (
+        <p className="mt-2 text-sm text-warning">{unchecked} Vérifiez-les depuis la fiche de chaque produit.</p>
       )}
     </Card>
   );

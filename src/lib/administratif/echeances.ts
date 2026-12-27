@@ -47,12 +47,20 @@ export type ReminderStage = "rappel" | "j30" | "j7" | "passe";
 const stageOf = (days: number, reminderDays: number): ReminderStage | null =>
   days < 0 ? "passe" : days > reminderDays ? null : days <= 7 ? "j7" : days <= 30 ? "j30" : "rappel";
 
+/** Le premier rappel mensuel laisse au moins deux semaines après celui de la date passée. */
+const AGAIN_AFTER_DAYS = 14;
+
 export interface Reminder {
   kind: "echeance" | "preavis";
   stage: ReminderStage;
   /** Date visée : une date corrigée relance les rappels. */
   on: string;
   days: number;
+  /**
+   * Papier expiré et toujours pas remplacé : mois en cours. Un rappel au début de chaque mois au lieu d'un seul, le même
+   * jour pour tous les papiers (C05-146).
+   */
+  again?: string;
 }
 
 /** Rappels dus aujourd'hui pour un document (l'échéance, et le préavis tant qu'il a un sens). */
@@ -62,7 +70,9 @@ export function remindersOf(d: Pick<DatedDoc, "expiresOn" | "noticeOn" | "remind
     notice = noticeState(d.noticeOn, d.reminderDays, today);
   if (due.days !== null) {
     const stage = stageOf(due.days, d.reminderDays);
-    if (stage) out.push({ kind: "echeance", stage, on: d.expiresOn!, days: due.days });
+    const month = today.slice(0, 7);
+    const again = dueState(d.expiresOn, 0, `${month}-01`).days! <= -AGAIN_AFTER_DAYS ? month : null;
+    if (stage) out.push({ kind: "echeance", stage, on: d.expiresOn!, days: due.days, ...(again ? { again } : {}) });
   }
   if (notice.days !== null && noticeToSignal(notice.state, d.expiresOn, today)) {
     const stage = stageOf(notice.days, d.reminderDays);
@@ -71,7 +81,8 @@ export function remindersOf(d: Pick<DatedDoc, "expiresOn" | "noticeOn" | "remind
   return out;
 }
 
-export const reminderKey = (r: Pick<Reminder, "kind" | "stage" | "on">) => `${r.kind}:${r.stage}:${r.on}`;
+export const reminderKey = (r: Pick<Reminder, "kind" | "stage" | "on" | "again">) =>
+  `${r.kind}:${r.stage}:${r.on}${r.again ? `:${r.again}` : ""}`;
 
 const fr = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
 /** « expire le 12/01/2027 », « expiré depuis le… », « préavis à envoyer avant le… ». */
@@ -79,4 +90,12 @@ export function reminderText(r: Pick<Reminder, "kind" | "days" | "on">): string 
   if (r.kind === "preavis")
     return r.days < 0 ? `date de préavis passée le ${fr(r.on)}` : `préavis à envoyer au plus tard le ${fr(r.on)}`;
   return r.days < 0 ? `expiré depuis le ${fr(r.on)}` : r.days === 0 ? "expire aujourd'hui" : `expire le ${fr(r.on)}`;
+}
+
+/** Le geste à faire. Un préavis n'est pas un papier à redéposer : l'ancien texte le demandait quand même (C05-145). */
+export function reminderAdvice(r: Pick<Reminder, "kind" | "days">): string {
+  if (r.kind === "echeance") return "Déposez le nouveau document, ou corrigez sa date.";
+  return r.days < 0
+    ? "Relisez le contrat : il a pu se reconduire. Corrigez la date si besoin."
+    : "Pour arrêter ce contrat, envoyez votre préavis avant cette date.";
 }

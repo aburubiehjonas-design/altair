@@ -71,6 +71,9 @@ export async function recordDishCheck(
   await requireEstablishment(ctx, d.establishmentId, dbx);
   const recipe = await loadRecipe(ctx, d.recipeId, dbx);
   if (!d.platingOk && !d.comment) throw new QualityError("Dressage non conforme : indiquez ce qui ne va pas.");
+  // C01-357 : une assiette servie trop froide restait au registre sans un mot sur ce qui a été fait.
+  if (d.temperatureOk === false && !d.comment)
+    throw new QualityError("Température non conforme : indiquez ce qui a été fait (plat réchauffé, refait…).");
   const w = weightVerdict(d.weightG, recipe.portionWeightG, recipe.tolerancePct);
   const conform = checkConform({ verdict: w.verdict, platingOk: d.platingOk, temperatureOk: d.temperatureOk });
   const p = proofPhoto(photo);
@@ -164,6 +167,7 @@ export function dishStats(checks: Awaited<ReturnType<typeof listDishChecks>>) {
       light: number;
       heavy: number;
       platingKo: number;
+      temperatureKo: number;
       deltaSum: number;
       weighed: number;
     }
@@ -177,12 +181,14 @@ export function dishStats(checks: Awaited<ReturnType<typeof listDishChecks>>) {
       light: 0,
       heavy: 0,
       platingKo: 0,
+      temperatureKo: 0,
       deltaSum: 0,
       weighed: 0,
     };
     s.count++;
     if (c.conform) s.conform++;
     if (!c.platingOk) s.platingKo++;
+    if (c.temperatureOk === false) s.temperatureKo++;
     const w = weightVerdict(c.weightG, c.targetWeightG, c.tolerancePct);
     if (w.verdict === "trop_leger") s.light++;
     if (w.verdict === "trop_lourd") s.heavy++;

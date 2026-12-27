@@ -15,8 +15,9 @@ import { listEmployees } from "@/lib/services/team/team-lecture";
 /** Noms lus par famille : au-delà, la proposition reste possible mais sur une partie des noms. */
 const NAMES_MAX = 3000;
 
-/** « Chercher le lot « 7up » » est un raccourci offert pour tout numéro, pas une réponse (C08-244). */
-const answers = (g: SearchGroup) => g.key !== "lots";
+/** « Chercher le lot « 7up » » est un raccourci offert pour tout numéro, pas une réponse (C08-244) ; une fiche trouvée sur un
+ * seul des mots tapés non plus (C08-252). */
+const answers = (g: SearchGroup) => g.key !== "lots" && !g.split;
 
 /**
  * Proposition à montrer pour ces résultats : quand rien n'est trouvé, ou quand il n'y a que des pages qui ressemblent au mot.

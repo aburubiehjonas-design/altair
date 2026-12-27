@@ -102,7 +102,10 @@ it("commande à valider dont la date est passée : le responsable est prévenu, 
   expect(await approve()).toMatchObject({ status: "error", message: expect.stringContaining("date de livraison") });
   expect(await status(id)).toBe("draft");
   await waiting(expectedDate);
-  expect((await approve()).status).toBe("success");
+  // Aucun e-mail n'a pu partir : la commande s'ouvre avec la raison (C03-329).
+  await expect(approve()).rejects.toMatchObject({
+    digest: expect.stringMatching(new RegExp(`/achats/commandes/${id}\\?ok=envoyee&mail=sans_adresse`)),
+  });
   expect(await status(id)).toBe("sent");
 });
 

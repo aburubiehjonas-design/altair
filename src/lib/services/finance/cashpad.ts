@@ -9,6 +9,7 @@
 import { pluriel } from "@/lib/format/pluriel";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { jsonSur } from "@/lib/db/json-sur";
 import { siLibre } from "@/lib/db/verrou";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
@@ -294,7 +295,7 @@ export async function testCashpad(
         consecutiveFailures: 0,
         nextSyncAt: new Date(),
         // Seul l'exemple change : une lecture en cours garde sa dernière clôture et son journal (C19-060).
-        ...(sample ? { publicConfig: sql`${IC.publicConfig} || ${JSON.stringify({ sample })}::jsonb` } : {}),
+        ...(sample ? { publicConfig: sql`${IC.publicConfig} || ${jsonSur({ sample })}::jsonb` } : {}),
       })
       .where(connexionInchangee(c));
     const shown = sample ?? cfg.sample ?? null;

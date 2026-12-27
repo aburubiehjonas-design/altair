@@ -55,6 +55,20 @@ describe("accueil « À faire » : ce que les modules annonçaient déjà (tour 
     ]);
     // Clients sans réponse : avant tout le reste (C04-259).
     const none = { failed: [], toApprove: [], groups: 0, broken: 0, stuckNews: [], xhs: 0 };
+    // Clients attendus pendant les congés notés : à prévenir (C08-253).
+    const shut = (count: number, firstDay: string | null) =>
+      fromMarketingWaiting({ ...none, whileClosed: { count, firstDay, href: "/jour" } }, { id: "e1", name: null }).map(
+        (x) => [x.title, x.level, x.detail, x.href],
+      );
+    expect(shut(0, null)).toEqual([]);
+    expect(shut(1, "2027-02-01")).toEqual([
+      ["Réservation un jour de fermeture", "urgent", "le 01/02, prévenir le client", "/jour"],
+    ]);
+    expect(shut(3, "2027-02-01")[0]!.slice(0, 3)).toEqual([
+      "3 réservations un jour de fermeture",
+      "urgent",
+      "le 01/02, prévenir ces clients",
+    ]);
     const calls = (bookings: number, ids: string[]) =>
       fromMarketingWaiting(
         { ...none, groups: 1, waiting: { bookings, href: "/jour", requests: ids.map((id) => ({ id })) } },

@@ -2,8 +2,9 @@
 
 import { deNom } from "@/lib/format/lieu";
 import { endReasonsFor } from "@/lib/services/team/team-contrats";
-import { CDD_REASONS, MEAL_BENEFITS, categoryLabel, contractKindLabel } from "@/lib/team/hr";
 import { extensionText } from "@/lib/team/trial-extension";
+import { DISMISSALS } from "@/lib/team/dismissal-protection";
+import { CDD_REASONS, MEAL_BENEFITS, categoryLabel, contractDuration, contractKindLabel } from "@/lib/team/hr";
 import { endReasonHint } from "@/lib/team/notice-period";
 import { employedSince } from "@/lib/team/holiday-rights";
 import { DISPENSE_REASONS, TRANSPORT_KINDS } from "@/lib/services/team/employee-file";
@@ -14,7 +15,7 @@ import { addTransportAction } from "../fiche-actions";
 import { deleteContractAction } from "../actions";
 import { CoverageForm } from "./fiche-forms";
 import { Drawer, LockedField, Modal } from "./fiche-parts";
-import { type DonneesContrats, day, num, measure, pay } from "./contrats-donnees";
+import { type DonneesContrats, day, measure, pay } from "./contrats-donnees";
 /** Tous les champs du contrat, en lecture seule. */
 export function DetailContrat({ v }: { v: DonneesContrats }) {
   const { e, canSeePay, base, detail, renewedEnd, trialLonger } = v;
@@ -33,7 +34,7 @@ export function DetailContrat({ v }: { v: DonneesContrats }) {
               value={`${day(renewedEnd ?? detail.trialEndDate)}${renewedEnd ? " (renouvelée)" : ""}${trialLonger ? `, ${extensionText(trialLonger)}` : ""}`}
             />
           )}
-          <LockedField label="Durée hebdomadaire" value={detail.weeklyHours ? `${num(detail.weeklyHours)} h` : null} />
+          <LockedField label="Durée" value={contractDuration(detail)} />
           <LockedField label="Rémunération brute" value={pay(detail, canSeePay)} />
           {detail.partTimeSchedule && <LockedField label="Répartition par jour" value={detail.partTimeSchedule} />}
           {detail.kind === "stage" && (
@@ -136,12 +137,16 @@ export function FenetresSaisie({ v }: { v: DonneesContrats }) {
 
 /** Fin du contrat et ce qu'elle entraîne. */
 export function FenetreFin({ v }: { v: DonneesContrats }) {
-  const { e, contracts, current, base, editable, win, today, rootOf } = v;
+  const { e, contracts, current, base, editable, win, today, rootOf, protectedBy } = v;
   const name = `${e.firstName}`;
   const hint = (reason: string, c: NonNullable<typeof current>) =>
     endReasonHint(
       reason,
-      { ...c, startDate: rootOf(c).startDate, since: employedSince(contracts, today) ?? rootOf(c).startDate },
+      {
+        ...c,
+        startDate: rootOf(c).startDate,
+        since: employedSince(contracts, today) ?? rootOf(c).startDate,
+      },
       today,
     );
   return (
@@ -162,7 +167,11 @@ export function FenetreFin({ v }: { v: DonneesContrats }) {
           </div>
           <EndContractForm
             contractId={current.id}
-            reasons={endReasonsFor(current.kind).map((r) => ({ ...r, hint: hint(r.code, current) }))}
+            reasons={endReasonsFor(current.kind).map((r) => ({
+              ...r,
+              hint: hint(r.code, current),
+              warning: DISMISSALS.has(r.code) ? protectedBy : null,
+            }))}
             defaultDate={current.endDate ?? undefined}
             defaultReason={current.endReason ?? undefined}
           />

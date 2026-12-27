@@ -2,6 +2,7 @@
  * Une question qui ne se comprend qu'après la réponse d'avant (IA.LTAIR, audit 360°, C15-098) : « pourquoi ? », « c'est
  * trop ? », « d'où vient ce chiffre ? », « montre-les ». Lue seule, elle partait vers un autre sujet.
  */
+import { toDecimal } from "@/lib/finance";
 import type { IntentionId } from "./intentions";
 import { evolution, minuscule, type Bloc } from "./reponse";
 
@@ -22,7 +23,7 @@ export type Relance =
 
 const toute = (re: string) => new RegExp(`^(?:(?:et|mais|ok|oui|ah|bon|alors|donc) )*(?:${re})$`);
 const POURQUOI = toute(
-  "pourquoi(?: (?:ca|cela|c est)(?: (?:baisse|monte|augmente|diminue|chute|bouge))|(?: (?:ca|cela|donc|si (?:bas|haut|peu|eleve|cher)|autant|c est (?:(?:si |aussi |plus |moins )?(?:bas|haut|eleve|peu|bien|bon|faible|fort|cher)|plus|moins))))?|pourquoi (?:il|elle|ils|elles) (?:est|sont|a|ont) (?:si |aussi |trop )?\\w+|comment (?:ca se fait|ca|l expliquer)|a cause de quoi|(?:et )?(?:la |cette )?(?:difference|baisse|hausse|ecart|l ecart) (?:vient|viens) d ou|d ou vient (?:la |cette |l |cet )?(?:difference|baisse|hausse|ecart)|qu est ce qui explique (?:ca|cela)|explique moi pourquoi",
+  "pourquoi(?: (?:ca|cela|c est)(?: (?:baisse|monte|augmente|diminue|chute|bouge))|(?: (?:ca|cela|donc|si (?:bas|haut|peu|eleve|cher)|autant|c est (?:(?:si |aussi |plus |moins )?(?:bas|haut|eleve|peu|bien|bon|faible|fort|cher)|plus|moins|mieux|pire|moins bien))))?|pourquoi (?:il|elle|ils|elles) (?:est|sont|a|ont) (?:si |aussi |trop )?\\w+|comment (?:ca se fait|ca|l expliquer)|a cause de quoi|(?:et )?(?:la |cette )?(?:difference|baisse|hausse|ecart|l ecart) (?:vient|viens) d ou|d ou vient (?:la |cette |l |cet )?(?:difference|baisse|hausse|ecart)|qu est ce qui explique (?:ca|cela)|explique moi pourquoi",
 );
 const JUGER = toute(
   "(?:est ce que )?(?:c est|est ce)(?: que c est)? (?:pas )?(?:bien|bon|mal|mauvais|trop|beaucoup|peu|normal(?: pour (?:un|une|mon|ma) \\w+)?|correct|grave|cher|eleve|inquietant|bon signe)(?: ou (?:pas|non|mauvais|mal))?|(?:c est |est ce |(?:il|elle|ils|elles) (?:est|sont) )?(?:trop|un peu|assez) (?:hauts?|hautes?|bas|basses?|elevee?s?|cher|chere)|ca va|bien ou pas|(?:c est quoi |quelle est |et )?la (?:moyenne (?:du secteur|des (?:autres )?restaurants|en restauration)|norme)|c est quoi un bon (?:chiffre|taux|niveau)|(?:elle|il|ca|elles|ils) (?:(?:a|ont) )?(?:augmente|baisse|monte|diminue|progresse)(?:nt)?",
@@ -30,7 +31,7 @@ const JUGER = toute(
 const HABITUDE =
   /^(?:c est|on est) (?:mieux|plus|moins|pire)(?: \w+)? (?:que|qu) (?:d habitude|d ordinaire|la normale|la moyenne|avant)$/;
 const FORMULE = toute(
-  "c est quoi(?: ca)?|ca veut dire quoi|(?:tu peux )?(?:m )?(?:explique\\w*|detaille\\w*)(?: moi)?(?: (?:ca|le calcul|ce chiffre))?|(?:c est quoi|quelle est|donne)(?: moi)? (?:la |ta )?(?:formule|source|methode)|comment (?:tu |c est |est ce |as tu )?(?:calcules?|calcule|trouves?|obtenu)(?: (?:ca|ce chiffre))?|d ou (?:vient|sort|viennent|sortent)(?: (?:ce|ces|ca|le|tes))?(?: (?:chiffres?|calcul))?|tu es sur|c est (?:sur|fiable|exact)",
+  "c est quoi(?: ca)?|ca veut dire quoi|(?:tu peux )?(?:m )?(?:explique\\w*|detaille\\w*)(?: moi)?(?: (?:ca|le calcul|ce chiffre))?|(?:c est quoi|quelle est|donne)(?: moi)? (?:la |ta )?(?:formule|source|methode)|(?:est ce que )?(?:je peux|on peut) (?:(?:me |se )?fier a|faire confiance a|croire) (?:ce chiffre|ca|cela)|comment (?:tu |c est |est ce |as tu )?(?:l as |as )?(?:calculee?|calcules?|trouvee?|trouves?|obtenue?)(?: (?:ca|ce chiffre))?|d ou (?:vient|sort|viennent|sortent)(?: (?:ce|ces|ca|le|tes))?(?: (?:chiffres?|calcul))?|tu es sur|c est (?:sur|fiable|exact)",
 );
 const MEME = toute(
   "combien|(?:quelle est |c est quoi )?(?:la |l )?(?:difference|ecart)(?: en euros)?|c est (?:mieux ou moins bien|mieux ou pire|bien ou pas)|(?:combien )?en euros|les dernier(?:e)?s|c est quoi (?:le|la|les) plus \\w+|(?:qu est ce qu il|qu est ce qui) y a dedans|et (?:le|la|les) prochaine?s?|qui(?: (?:ca|donc|exactement))?|(?:le|la|les)?(?:quels?|quelles?)|lequel|laquelle|lesquels|lesquelles|(?:montre|donne|affiche|liste)(?: (?:moi|les|la|le))+|(?:le |la )?(?:detail|liste)|a quelle heure|(?:le|la) plus (?:vieux|vieille|ancien|ancienne|recente?|gros|grosse|grande?|haute?|chere?|urgente?)|(?:lequel|laquelle|lesquels|lesquelles) (?:est|sont) .+|(?:chez|avec|pour|a|de) qui(?: surtout| exactement| d autre)?|(?:chez qui|ou) (?:c est|est ce)(?: le)? moins cher|(?:ca|cela) (?:fait|represente) (?:quelle part|combien de (?:mon|mes|ma) \\w+|quel pourcentage)|quelle part|(?:a )?quel prix|(?:(?:et )?(?:ca|cela) )?(?:c est )?(?:(?:en )?ht ou (?:en )?ttc|en (?:ht|ttc|pourcentage|pourcent))|(?:qui|lequel|laquelle) en (?:a |fait |ont )?(?:\\w+ )?(?:le )?(?:plus|moins)|(?:lequel|laquelle|lesquels|lesquelles) (?:se |s )?(?:vend|marche|part|sort|vendent|marchent)(?: \\w+){0,2}|(?:a (?:faire|payer|rendre) )?avant quand|(?:c est )?pour quand|(?:le|la) (?:deuxieme|second|seconde|cinquieme|quatrieme|troisieme|dernier|derniere)|quel(?:le)?s? (?:frigo|appareil|congelateur|produit|plat|fournisseur|facture|charge|document|personne)s?|(?:il|elle|ca|c est) (?:date|remonte)(?: a)?(?: de)? quand|(?:j ai|on a) (?:deja )?(?:repondu|paye|regle|commande)|(?:j |on |je )?en (?:suis|est|sommes)(?: je| on)? ou|ca (?:represente|fait) combien|quoi(?: exactement)?|(?:combien )?(?:en tout|au total)|(?:tu peux )?(?:dis m en|m en dire|en dire) plus|(?:je |on )?(?:l |y )(?:ai |a |est |suis )?(?:deja )?atteinte?|c est atteint|(?:combien )?(?:en (?:cuisine|salle)|au bar|a la plonge)|(?:faut il|je dois|dois je|il faut) en (?:re)?(?:commander|racheter|prendre)|(?:je vais|on va|vais je) y arriver|c est tout|(?:et )?apres|quand|(?:pour )?quand au plus tard|depuis quand|jusqu a quand|(?:pour|de) combien|c est (?:urgent|souvent|frequent)|(?:en |plus de )(?:detail|details|precis)|en resume|resume|(?:qui (?:doit|peut) le faire)|(?:ca|je) (?:va |vais )?ten(?:ir|dra|iendra)(?: jusqu a quand)?|et si je paie tout",
@@ -311,7 +312,7 @@ export function relance(ecrit: string, sujets: readonly IntentionId[]): Relance 
 }
 
 /** La réponse d'avant, relue pour ce que la relance demande. Rien n'est ajouté qui ne soit déjà calculé. */
-export function relire(b: Bloc, genre: Relance["genre"]): Bloc {
+export function relire(b: Bloc, genre: Relance["genre"], ecrit = ""): Bloc {
   if (b.sujet === "refus" || b.sujet === "module" || b.sujet === "erreur" || b.certitude === "absente") return b;
   if (genre === "formule") {
     const calculs = (b.chiffres ?? []).map(
@@ -348,6 +349,22 @@ export function relire(b: Bloc, genre: Relance["genre"]): Bloc {
       : points.length
         ? "Jugez avec ces repères."
         : "Je n'ai pas de repère pour juger ce chiffre.";
+  // « Pourquoi il a baissé ? » alors que le chiffre a monté : le dire d'abord (C15-1134).
+  const c = genre === "pourquoi" ? b.chiffres?.[0] : undefined;
+  const dit = /(?<= |^)(?:(baiss\w*|chut\w*|recul\w*|diminu\w*|moins)|(augment\w*|mont\w*|hausse|plus))(?= |$)/.exec(
+    ecrit,
+  );
+  const ecart =
+    dit && c?.avant && c.figure.value !== null && c.avant.value !== null
+      ? toDecimal(c.figure.value).comparedTo(toDecimal(c.avant.value))
+      : 0;
+  const contraire = dit && (dit[1] ? ecart > 0 : ecart < 0);
+  if (contraire)
+    return {
+      ...b,
+      texte: `En fait, ce chiffre a ${dit[1] ? "augmenté" : "baissé"}. ${b.texte}`,
+      ...(points.length ? { points } : {}),
+    };
   return { ...b, texte: `${debut} ${b.texte}`, ...(points.length ? { points } : {}) };
 }
 

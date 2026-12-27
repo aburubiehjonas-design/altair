@@ -70,3 +70,29 @@ describe("aide : questions du tour 95", () => {
       "declarer-un-accident-du-travail",
     ));
 });
+
+describe("aide : questions du tour 98", () => {
+  const manager = guidesFor({ can: () => true, open: () => true });
+
+  it.each([
+    ["renvoyer un salarié", "enregistrer-un-depart"],
+    ["comment on remplit le cahier d'hygiène", "relever-les-temperatures"],
+    ["je veux le total des ventes de l'année dernière", "demander-un-chiffre"],
+    ["renvoyer la marchandise", "demander-un-avoir"],
+  ])("« %s »", (q, slug) => expect(searchHelp(q, manager).guides[0]?.slug).toBe(slug));
+
+  it.each([
+    ["je peux pas venir ce soir", "prevenir-dun-retard"],
+    ["il manque des heures sur ma paye", "voir-mes-heures"],
+    ["où est mon contrat", "voir-mon-contrat"],
+    ["j'ai eu un bébé", "demander-une-absence"],
+    ["me déconnecter", "me-deconnecter"],
+  ])("salarié : « %s »", (q, slug) =>
+    expect(searchHelp(q, SALARIE_GUIDES, 4, SALARIE_ANSWERS).guides[0]?.slug).toBe(slug),
+  );
+
+  it("un salarié déconnecté chaque jour apprend que l'application le garde connecté", () =>
+    expect(
+      searchHelp("l'appli me demande de me reconnecter tout le temps", SALARIE_GUIDES, 4, SALARIE_ANSWERS).missing,
+    ).toContain("Dans l'application Planning"));
+});

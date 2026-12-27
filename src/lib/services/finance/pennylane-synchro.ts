@@ -1,6 +1,7 @@
 import { isPublicHost, pinnedGet } from "@/lib/purchasing/supplier-logo-fetch";
 import { and, eq, isNull, gte, sql, desc, inArray, lt, or, asc } from "drizzle-orm";
 import { type DB, schema } from "@/lib/db/pool";
+import { jsonSur } from "@/lib/db/json-sur";
 import {
   type Fetcher,
   pennylaneList,
@@ -338,7 +339,7 @@ export async function syncSupplierNames(
   // FIN-21 : une seule mise à jour pour tous les fournisseurs (et non une par fournisseur).
   const map = Object.fromEntries(Object.entries(names).filter(([id]) => ids.includes(id)));
   if (Object.keys(map).length) {
-    const json = JSON.stringify(map);
+    const json = jsonSur(map);
     const name = sql`(${json}::jsonb ->> (${R.raw}->'supplier'->>'id'))`;
     await dbx
       .update(R)

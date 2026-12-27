@@ -137,11 +137,9 @@ function Calcul({
 /** Inventaires, achats, transferts et pertes, du plus récent au plus ancien. */
 export function Mouvements({
   moves,
-  unit,
   central,
 }: {
   moves: Awaited<ReturnType<typeof productMovements>>;
-  unit: string;
   central: boolean;
 }) {
   return (
@@ -181,7 +179,7 @@ export function Mouvements({
                   </td>
                   <td data-label="Quantité" className="num text-right">
                     {m.kind === "inventaire" ? "= " : m.quantity.isNegative() ? "" : "+"}
-                    {unitCount(m.quantity, unit)}
+                    {unitCount(m.quantity, m.unit)}
                   </td>
                 </tr>
               ))}

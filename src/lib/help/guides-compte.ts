@@ -160,7 +160,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     title: "Changer son mot de passe",
     steps: [
       "Ouvrez « Mot de passe », puis tapez votre mot de passe actuel.",
-      "Choisissez le nouveau : 12 caractères au moins, par exemple trois mots sans rapport.",
+      "Choisissez le nouveau : 12 caractères au moins, par exemple trois mots sans rapport. Puis retapez-le dessous.",
       "Touchez « Changer le mot de passe ».",
     ],
     tip: "Mot de passe oublié ? Sur la page de connexion, touchez « Mot de passe oublié ».",
@@ -207,8 +207,8 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     title: "Changer le nom ou l'adresse du restaurant",
     steps: [
       "À côté du restaurant, touchez « Identité ».",
-      "Changez le nom, l'adresse, le téléphone ou l'e-mail.",
-      "Le SIRET remplit la fiche tout seul.",
+      "Écrivez d'abord le SIRET : il remplit le nom et l'adresse tout seul.",
+      "Changez ou complétez le nom, l'adresse, le téléphone ou l'e-mail.",
       "Touchez « Enregistrer ». Vos prochains contrats et devis reprennent ces informations.",
     ],
     href: "/administration",
@@ -370,6 +370,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
       "Touchez le bouton de votre magasin d'applications, ou visez le QR code avec le téléphone.",
       "Ouvrez-la : elle demande votre compte ou un code, c'est écrit sous chaque application.",
     ],
+    tip: "Dans l'application, vous restez connecté plusieurs semaines. Dans un navigateur, il faut se reconnecter au bout de quelques heures.",
     href: "/aide/applications",
     open: "Les applications",
     needs: [],
@@ -559,7 +560,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Rouvrez la même page, sur le même appareil et avec le même navigateur.",
       "Fiche technique, commande, facture, avoir, comptage : un message propose de reprendre la saisie. Acceptez.",
-      "Réponse à un avis, texte Instagram, fiche de poste, accident, document administratif, équipement HACCP : il revient seul pendant 30 minutes, si l'onglet est resté ouvert.",
+      "Réponse à un avis, texte Instagram, fiche de poste, accident, panne, document administratif, équipement HACCP : il revient seul pendant 30 minutes, si l'onglet est resté ouvert.",
       "Rien ne revient ? Le texte n'a pas été gardé : il faut l'écrire de nouveau.",
       "Vérifiez la saisie retrouvée, puis enregistrez-la.",
     ],

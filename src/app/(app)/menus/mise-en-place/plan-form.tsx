@@ -64,7 +64,7 @@ export function PlanForm({ dishes, asked }: { dishes: Dish[]; asked: boolean }) 
       <ul className="max-h-[60vh] space-y-1 overflow-y-auto pr-1">
         {dishes.map((d) => (
           <li key={d.id} className={shown && !shown.has(d.id) ? "hidden" : "flex items-center justify-between gap-3"}>
-            <label htmlFor={`q_${d.id}`} className="min-w-0 flex-1 truncate text-sm">
+            <label htmlFor={`q_${d.id}`} className="line-clamp-2 min-w-0 flex-1 break-words text-sm">
               {d.name}
             </label>
             <input

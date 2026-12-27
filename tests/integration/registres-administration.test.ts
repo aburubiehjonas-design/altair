@@ -940,12 +940,16 @@ describe("contrôle qualité par plat", () => {
     await expect(recordDishCheck(cook(), { establishmentId: est, recipeId: recipe, platingOk: "non" })).rejects.toThrow(
       /dressage/i,
     );
+    // C01-357 : une assiette trop froide se note avec ce qui a été fait.
+    await expect(
+      recordDishCheck(cook(), { establishmentId: est, recipeId: recipe, platingOk: "oui", temperatureOk: "non" }),
+    ).rejects.toThrow(/Température non conforme : indiquez/);
     await expect(recordDishCheck(B.ctx, { establishmentId: estB, recipeId: recipe, platingOk: "oui" })).rejects.toThrow(
       /Plat introuvable/,
     );
     const checks = await listDishChecks(A.ctx, est, "2026-11-01", today);
     expect(checks).toHaveLength(2);
-    expect(dishStats(checks)[0]).toMatchObject({ count: 2, conform: 1, light: 1, avgDeltaG: -15 });
+    expect(dishStats(checks)[0]).toMatchObject({ count: 2, conform: 1, light: 1, temperatureKo: 0, avgDeltaG: -15 });
   });
 });
 
