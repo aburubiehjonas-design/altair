@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.11960.0 : audit 360°, chantier 13, tours 112 à 114 : pauses du site sur de très gros fichiers (C13-225), deux essais de robustesse.
+- [x] v0.2791.0 : audit 360°, chantier 13, tours 112 à 114 : pauses du site sur de très gros fichiers (C13-225), deux essais de robustesse.
 - [x] Audit 360°, chantier 04 Marketing, tours 66 et 67 (v0.2759) : allergie sur l'autre fiche du client, non-venues, carte tamponnée, newsletter avant une fermeture (C04-299 à C04-301).
 - [x] Audit 360°, chantier 04 Marketing, tours 63 à 65 (v0.2753) : avis confié et réponse automatique, jours fermés face à la réservation, à la publicité et aux groupes, plats retirés, allergies dans la liste des réservations (C04-293 à C04-298).
 - [x] Audit 360°, chantier 04 Marketing, tour 62 (v0.2735) : jours fermés dans HACCP, sur Google et à la réservation en ligne comparés (C04-291, C04-292).
