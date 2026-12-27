@@ -17,8 +17,13 @@ import {
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import type { FormState } from "@/components/ui/action-form";
 import { toHygieneError } from "../hygiene-errors";
+import { hasPermission } from "@/lib/auth/permissions";
+import { siPersonne } from "@/lib/notify/prevenu";
 import { asForm } from "@/lib/web/action-args";
 import { str } from "@/app/(app)/haccp/champ";
+
+const ecartDit = (told: boolean | undefined, chef: boolean) =>
+  `Analyse non conforme : un écart est ouvert${told ? ", les responsables sont prévenus" : ""}.${siPersonne(told, chef)}`;
 
 async function docsOf(f: FormData) {
   const files = f.getAll("doc").filter((x): x is File => x instanceof File && x.size > 0);
@@ -69,6 +74,7 @@ export async function recordLabVisitAction(_p: FormState, f: FormData): Promise<
   if (refus) return { status: "error", message: refus };
   const s = await requirePage("haccp.record");
   return uneSeuleFois(f, s.ctx.userId, async () => {
+    let told: boolean | undefined;
     try {
       const docs = await docsOf(f);
       if (docs.length) checkLabFiles(docs);
@@ -80,6 +86,7 @@ export async function recordLabVisitAction(_p: FormState, f: FormData): Promise<
         result: str(f, "result") as "en_attente",
         resultNote: str(f, "resultNote"),
       });
+      told = v.told;
       if (docs.length) await addLabDocuments(s.ctx, "rapport", v.id, docs);
     } catch (e) {
       return toHygieneError(e);
@@ -89,7 +96,7 @@ export async function recordLabVisitAction(_p: FormState, f: FormData): Promise<
       status: "success",
       message:
         str(f, "result") === "non_conforme"
-          ? "Passage enregistré. Analyse non conforme : un écart est ouvert, les responsables sont prévenus."
+          ? `Passage enregistré. ${ecartDit(told, hasPermission(s.ctx, "haccp.manage"))}`
           : "Passage enregistré.",
     };
   });
@@ -100,17 +107,25 @@ export async function setLabResultAction(_p: FormState, f: FormData): Promise<Fo
   const refus = await refusPrenom("haccp.record");
   if (refus) return { status: "error", message: refus };
   const s = await requirePage("haccp.record");
+  let told: boolean | undefined;
   try {
-    await setLabResult(s.ctx, str(f, "id"), {
+    const r = await setLabResult(s.ctx, str(f, "id"), {
       result: str(f, "result"),
       resultNote: str(f, "resultNote"),
       correctionReason: str(f, "correctionReason"),
     });
+    told = r.told;
   } catch (e) {
     return toHygieneError(e);
   }
   revalidatePath("/haccp/laboratoire");
-  return { status: "success", message: "Résultat enregistré." };
+  return {
+    status: "success",
+    message:
+      told === undefined
+        ? "Résultat enregistré."
+        : `Résultat enregistré. ${ecartDit(told, hasPermission(s.ctx, "haccp.manage"))}`,
+  };
 }
 
 export async function cancelLabVisitAction(_p: FormState, f: FormData): Promise<FormState> {

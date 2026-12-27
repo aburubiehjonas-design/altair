@@ -104,7 +104,7 @@ export async function addQuote(
       createdBy: ctx.userId,
     };
     const deja = await dejaSaisi(tx, Q, `devis:${issue.id}`, { ...saisie, status: "a_valider" });
-    if (deja) return { id: deja.id, repairer, amountHt, amountTtc, read };
+    if (deja) return { id: deja.id, repairer, amountHt, amountTtc, read, told: undefined };
     await pasEncoreReparee(tx, issue.id);
     // Page restée ouverte pendant qu'un devis était validé : celui-ci ne pourrait plus jamais être décidé.
     if (await hasValidQuote(tx, issue.id))
@@ -131,13 +131,13 @@ export async function addQuote(
         read: read ? { method: read.method, totalHt: read.totalHt, totalTtc: read.totalTtc } : null,
       },
     });
-    await notifyApprovers(tx, ctx.organizationId, issue.establishmentId, ctx.userId, {
+    const told = await notifyApprovers(tx, ctx.organizationId, issue.establishmentId, ctx.userId, {
       kind: "devis_a_valider",
       title: `Devis à valider : ${issue.equipmentName}`,
       body: `${repairer} · ${amountText(amountHt, amountTtc)} · ${issue.title}`,
       href: `/maintenance/pannes/${issue.id}`,
     });
-    return { id: row!.id, repairer, amountHt, amountTtc, read };
+    return { id: row!.id, repairer, amountHt, amountTtc, read, told };
   });
 }
 

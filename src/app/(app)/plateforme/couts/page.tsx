@@ -42,6 +42,8 @@ export default async function PlatformCostsPage() {
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();
   const today = todayParis();
+  /** Échéance annuelle dans le mois : mise en avant, le temps de la garder ou de l'arrêter. */
+  const soon = addDays(today, 30);
   const [c, revenue] = await Promise.all([platformCosts(s.user.id, today), billingRevenue(s.user.id)]);
   const price = monthQuote().ht;
   const needed = restaurantsToCover(c.yearly && c.yearly.div(12), price);
@@ -162,6 +164,15 @@ export default async function PlatformCostsPage() {
                     {costCategoryLabel(l.category)} · depuis le {dayFr(l.startedOn)}
                     {l.endedOn ? `, jusqu'au ${dayFr(l.endedOn)}` : ""}
                   </p>
+                  {l.renewsOn && (
+                    <p
+                      className={`text-xs ${l.renewsOn <= soon ? "font-medium text-fg" : "text-muted"}`}
+                      data-cout-echeance={l.renewsOn}
+                    >
+                      {formatEUR(Money.of(l.amount))} à payer le {dayFr(l.renewsOn)}
+                      {l.renewsOn <= soon ? " : bientôt" : ""}
+                    </p>
+                  )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="num mr-1 font-semibold max-sm:basis-full sm:text-right">
@@ -209,7 +220,14 @@ export default async function PlatformCostsPage() {
                               type="date"
                               required
                               min={addDays(l.startedOn, 1)}
-                              defaultValue={l.startedOn < today ? today : addDays(l.startedOn, 1)}
+                              defaultValue={
+                                // Un abonnement annuel change de prix à son échéance : l'anniversaire reste le même.
+                                l.renewsOn && l.renewsOn > l.startedOn
+                                  ? l.renewsOn
+                                  : l.startedOn < today
+                                    ? today
+                                    : addDays(l.startedOn, 1)
+                              }
                             />
                           </div>
                         </div>

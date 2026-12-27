@@ -43,7 +43,6 @@ describe("retour d'arrêt maladie", () => {
       workPermitExpiry: null,
       medicalVisitDate: "2025-01-10",
       medicalVisitNextDue: null,
-      lastProfessionalReview: "2026-01-01",
       pendingSignatures: 0,
       cpPrevBalance: null,
       bankYearEnd: null,
