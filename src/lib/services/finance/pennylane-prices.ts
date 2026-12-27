@@ -303,11 +303,7 @@ const confirmSchema = z.object({
 });
 
 /** Confirme une fois pour toutes le libellé d'un fournisseur (vers un article, ou « pas un produit stocké »), puis recalcule. */
-export async function confirmInvoiceLabel(
-  ctx: AccessContext,
-  input: z.input<typeof confirmSchema>,
-  dbx: DB = defaultDb,
-) {
+async function linkInvoiceLabel(ctx: AccessContext, input: z.input<typeof confirmSchema>, dbx: DB) {
   assertPermission(ctx, "purchases.manage");
   const d = confirmSchema.parse(input);
   await requireEstablishment(ctx, d.establishmentId, dbx);
@@ -349,7 +345,15 @@ export async function confirmInvoiceLabel(
       after: { supplier: d.supplier, label: d.label, itemId: d.itemId },
     });
   });
-  return refreshPennylanePricesUnchecked(ctx.organizationId, d.establishmentId, dbx, { userId: ctx.userId });
+}
+
+export async function confirmInvoiceLabel(
+  ctx: AccessContext,
+  input: z.input<typeof confirmSchema>,
+  dbx: DB = defaultDb,
+) {
+  await linkInvoiceLabel(ctx, input, dbx);
+  return refreshPennylanePricesUnchecked(ctx.organizationId, input.establishmentId, dbx, { userId: ctx.userId });
 }
 
 const createSchema = z.object({
@@ -372,11 +376,18 @@ export async function createItemFromInvoiceLabel(
   await requireEstablishment(ctx, d.establishmentId, dbx);
   if (!looksLikeProduct(d.label))
     throw new PennylanePriceError("Cette ligne ne ressemble pas à un produit (frais, remise…).");
-  const item = await createProduct(ctx, { name: d.name, unit: d.unit, category: d.category }, dbx);
-  const res = await confirmInvoiceLabel(
-    ctx,
-    { establishmentId: d.establishmentId, supplier: d.supplier, label: d.label, itemId: item.id },
-    dbx,
-  );
-  return { itemId: item.id, ...res };
+  // Le produit et son lien ensemble : une coupure laissait le produit seul, et recommencer sous ce nom était refusé (C13-228).
+  const itemId = await dbx.transaction(async (tx) => {
+    const item = await createProduct(ctx, { name: d.name, unit: d.unit, category: d.category }, tx);
+    await linkInvoiceLabel(
+      ctx,
+      { establishmentId: d.establishmentId, supplier: d.supplier, label: d.label, itemId: item.id },
+      tx,
+    );
+    return item.id;
+  });
+  const res = await refreshPennylanePricesUnchecked(ctx.organizationId, d.establishmentId, dbx, {
+    userId: ctx.userId,
+  });
+  return { itemId, ...res };
 }
