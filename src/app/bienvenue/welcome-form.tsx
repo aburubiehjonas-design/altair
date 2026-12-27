@@ -74,7 +74,7 @@ export function WelcomeForm() {
     return <CoupureLien onRetry={() => (setCoupure(false), setEssai((n) => n + 1))} />;
   if (loaded === undefined || loaded.status === "active")
     return (
-      <p role="status" className="text-sm text-muted">
+      <p role="status" className="min-h-72 text-sm text-muted">
         Vérification du lien…
       </p>
     );

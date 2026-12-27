@@ -133,6 +133,13 @@ const NOMS_COMPARES: Partial<Record<IntentionId, string>> = {
   charges: "charges",
 };
 
+const TON_ESTIMATION = seule(
+  "(?:quelle est |c est quoi )?(?:ton|votre|l|une) estimation(?: (?:d |de )?altair)?|(?:selon|d apres|pour) (?:toi|vous|altair)",
+);
+/** La réponse du comptable ne garde pas de sujet, seulement sa question : « et ton estimation ? » la reprend (C19-312). */
+export const estimationDemandee = (texte: string, precision: string | null | undefined) =>
+  TON_ESTIMATION.test(texte) && /(?<= |^)(?:resultat|benefice)(?= |$).* comptable(?= |$)/.test(precision ?? "");
+
 const SUITES: readonly Suite[] = [
   // « Le CA de lundi et mardi dernier », puis « ça fait combien d'écart ? » : ces deux jours comparés (CA15-135).
   {
@@ -146,6 +153,17 @@ const SUITES: readonly Suite[] = [
         ? `compare ${/couvert/.test(a.derniere!) ? "les couverts de " : ""}${m[1]}${m[2] ?? m[4] ?? ""} et ${m[3]}${m[4] ?? ""}`
         : null;
     },
+  },
+  // « Résultat du comptable pour novembre », puis « et ton estimation ? » ; et l'inverse (C19-312).
+  {
+    mots: TON_ESTIMATION,
+    apres: ["resultat"],
+    question: avec("resultat estime"),
+  },
+  {
+    mots: seule("(?:(?:selon|d apres|chez|pour|celui (?:de|du)) )?(?:le |mon |du )?comptable|en comptabilite"),
+    apres: ["resultat"],
+    question: avec("resultat net du comptable"),
   },
   // « Mes charges », « mon résultat », puis « et par rapport à novembre ? » : la même chose, comparée.
   {
@@ -344,6 +362,40 @@ const SUITES: readonly Suite[] = [
       const reste = ecrite.slice(Math.min(ecrite.indexOf(jours[0]!), service.index)).replace(/^(?:du|des|les) /, "le ");
       return `${m[1]!.replace(/ moyen$/, "")} moyen ${reste.replace(/^(le [a-z]+?)s /, "$1 ")}`;
     },
+  },
+  // « Ma meilleure semaine de l'année », puis « et la pire ? » : l'autre bout du même classement.
+  {
+    mots: seule("(?:(?:c est |quelle est )?(?:la |ma |le )?)(pire|moins bonne?|plus (?:faible|calme|mauvaise?))"),
+    apres: ["ca", "ventes_detail"],
+    dite: /(?<= |^)(?:meilleures?|plus (?:grosses?|fortes?)) semaines?(?= |$)/,
+    ecrite: true,
+    question: (a) => `ma pire semaine ${duMois(a.quand)}`.trim(),
+  },
+  // « CA prévu en février », puis « ce sera mieux que cette année ? » : la prévision face aux ventes d'un an avant (CA15-142).
+  {
+    mots: seule(
+      "(?:est ce que )?(?:ce |ca |cela )(?:sera|va etre|fera|serait) (?:mieux|plus|moins|moins bien|meilleur|pire|autant|pareil)(?: (?:que|qu)(?: (?:l |en )?(?:cette annee|an dernier|an passe|annee derniere|annee passee|celui de cette annee|20\\d\\d))?)?",
+    ),
+    apres: ["prevision_ca"],
+    question: (a) => (a.quand ? `ca prevu ${a.quand} par rapport a l an dernier` : null),
+  },
+  // « Achats de décembre », puis « chez la boucherie ? » : sans « et », la suite est la même.
+  {
+    mots: /^(chez (?!quel|qui|moi|nous)(?:le |la |l |les )?[a-z]{3,}(?: [a-z]{3,})?)$/,
+    apres: ["achats", "a_payer", "livraisons"],
+    question: (_, m) => `et ${m[1]}`,
+  },
+  // « TVA collectée en novembre », puis « et récupérée ? » : celle des achats.
+  {
+    mots: seule("(?:la |celle )?(?:recuperee?|recuperable|deductible|deduite|(?:de |sur )(?:mes |les )?achats)"),
+    apres: ["tva"],
+    question: avec("tva recuperable"),
+  },
+  // « Quel vin se vend le mieux ? », puis « à combien ? » : son prix de vente.
+  {
+    mots: seule("(?:je le vends |on le vend |il est vendu )?a (?:combien|quel prix)"),
+    apres: ["ca", "meilleures_ventes"],
+    question: (a) => (a.produit ? `prix de vente du ${a.produit}` : null),
   },
   // « Mon pire dimanche », puis « et mon meilleur ? » : le même jour de la semaine.
   {
@@ -1598,6 +1650,12 @@ const APRES_UNE_REGLE: readonly {
   dite: RegExp;
   question: string | ((m: RegExpExecArray, derniere: string) => string);
 }[] = [
+  // « Combien m'a coûté Uber Eats ? », puis « et Deliveroo ? » : la même question pour l'autre plateforme.
+  {
+    mots: seule("(?:(?:pour|chez|avec|sur) )?(uber(?: eats)?|deliveroo|just eat)"),
+    dite: /(?<= |^)(?:uber(?: eats)?|deliveroo|just eat)(?= |$)/,
+    question: (m, derniere) => derniere.replace(/(?<= |^)(?:uber(?: eats)?|deliveroo|just eat)(?= |$)/, m[1]!),
+  },
   // « Combien de temps garder les tickets de caisse ? », puis « et les fiches de paie ? ».
   {
     mots: seule(

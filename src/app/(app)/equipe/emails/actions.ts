@@ -68,15 +68,18 @@ export async function testMailAction(_p: FormState): Promise<FormState> {
 export async function disconnectMailAction(_p: FormState): Promise<FormState> {
   const s = await requirePage("connect.manage");
   try {
-    await disconnectMail(s.ctx);
+    const lost = await disconnectMail(s.ctx);
     revalidatePath("/equipe/emails");
     // Sans boîte à lui, le restaurant envoie par la boîte ALTAIR : ne pas annoncer que plus rien ne part.
     const relay = await teamMailState(s.ctx.organizationId);
+    const unsent = lost
+      ? ` ${lost > 1 ? `${lost} e-mails en attente ne partiront pas` : "1 e-mail en attente ne partira pas"} : la liste est dans « Derniers e-mails ».`
+      : "";
     return {
       status: "success",
       message: relay
-        ? `Boîte déliée, mot de passe effacé. Les e-mails de l'équipe partent maintenant par ALTAIR${relay === "limite" ? ", dès que sa limite d'envoi du moment sera passée" : ""}.`
-        : "Boîte déliée, mot de passe effacé. Plus aucun e-mail ne part.",
+        ? `Boîte déliée, mot de passe effacé. Les e-mails de l'équipe partent maintenant par ALTAIR${relay === "limite" ? ", dès que sa limite d'envoi du moment sera passée" : ""}.${unsent}`
+        : `Boîte déliée, mot de passe effacé. Plus aucun e-mail ne part.${unsent}`,
     };
   } catch (e) {
     return fail(e, "désactivation");

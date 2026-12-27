@@ -1,9 +1,10 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { runWeeklyHaccpDigest } from "@/lib/services/haccp/haccp-weekly";
+import * as daily from "@/lib/services/haccp/haccp-daily";
 import { setPreference } from "@/lib/services/core/notification-preferences";
 import { seal } from "@/lib/auth/secret-box";
 import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
@@ -103,6 +104,30 @@ describe("Résumé HACCP du lundi (H-14)", () => {
     expect(await runWeeklyHaccpDigest(NOW)).toEqual({ organizations: 1, recipients: 1 });
     expect(await runWeeklyHaccpDigest(later)).toEqual({ organizations: 0, recipients: 0 });
     expect(await mails()).toBe(1);
+  });
+
+  it("C16-226 : un restaurant illisible, le résumé attend midi puis part en le nommant", async () => {
+    await db.delete(schema.notificationDeliveries);
+    await db.delete(schema.emailOutbox);
+    const [co] = await db.select().from(schema.companies).where(eq(schema.companies.organizationId, A.org.id));
+    const broken = (await createEstablishment(A.ctx, { companyId: co!.id, name: "Le Fournil" })).id;
+    const real = daily.haccpDailyGrid;
+    const spy = vi.spyOn(daily, "haccpDailyGrid").mockImplementation(async (ctx, id, ...rest) => {
+      if (id === broken) throw new Error("illisible");
+      return real(ctx, id, ...rest);
+    });
+    try {
+      await expect(runWeeklyHaccpDigest(NOW)).rejects.toThrow(/illisible/);
+      expect(await mails()).toBe(0);
+      await expect(runWeeklyHaccpDigest(new Date("2026-12-14T12:00:00Z"))).rejects.toThrow(/illisible/);
+      const [m] = await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.kind, "resume_haccp"));
+      expect(m!.text).toContain("Relevés de température : 3/7");
+      expect(m!.text).toContain("Le Fournil : chiffres non lus cette fois-ci");
+      expect(await runWeeklyHaccpDigest(new Date("2026-12-14T12:15:00Z"))).toMatchObject({ recipients: 0 });
+    } finally {
+      spy.mockRestore();
+      await db.delete(schema.establishments).where(eq(schema.establishments.id, broken));
+    }
   });
 
   it("module HACCP fermé : aucun résumé", async () => {

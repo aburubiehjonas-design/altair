@@ -11,9 +11,11 @@ describe("en-tête du site › un accessoire en panne ne bloque pas la page", ()
     "requestMyEmployee(s.ctx)",
     "requestDashboardLayout(s.ctx)",
     "organizationSwitchGroups(s)",
-  ])("%s a une valeur de repli", (call) => {
-    const uses = LAYOUT.split(call).slice(1);
+  ])("%s a une limite de temps et une valeur de repli", (call) => {
+    // Limite de temps ajoutée au tour 68 : une table occupée retenait toutes les pages.
+    const uses = LAYOUT.split(`dansLeDelai(${call})`).slice(1);
     expect(uses.length).toBeGreaterThan(0);
+    expect(uses.length).toBe(LAYOUT.split(call).length - 1);
     for (const after of uses) expect(after.trimStart().startsWith(".catch(logged(")).toBe(true);
   });
 });

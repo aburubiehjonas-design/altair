@@ -71,9 +71,9 @@ export function CartSummary({
   // Sans e-mail sur aucune fiche, rien ne part : « Valider et envoyer » faisait croire le fournisseur prévenu.
   const joignables = groups.filter((g) => g.s.email).length;
   return (
-    <aside className="min-w-0 lg:sticky lg:top-[96px] lg:self-start">
+    <div className="min-w-0 lg:sticky lg:top-[96px] lg:self-start">
       <div className="rounded-3xl border border-border bg-surface p-5 shadow-xs" data-cart-summary>
-        <h3 className="text-lg font-bold">Récapitulatif</h3>
+        <h2 className="text-lg font-bold">Récapitulatif</h2>
         <ul className="mt-3 space-y-2 border-b border-border pb-3 text-meta">
           {groups.map((g) => (
             <li key={g.s.id} className="flex justify-between gap-3">
@@ -219,6 +219,6 @@ export function CartSummary({
           {groups.length} commande{groups.length > 1 ? "s" : ""} fournisseur
         </p>
       </div>
-    </aside>
+    </div>
   );
 }

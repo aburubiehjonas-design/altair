@@ -28,6 +28,8 @@ import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
 import { pickEstablishment } from "../../rh/rh-shell";
 import { issueNotes } from "@/lib/services/compliance/maintenance-suivi";
+import { plannedVisits } from "@/lib/services/compliance/maintenance-passages";
+import { dayWords, newsText } from "@/lib/maintenance/passage";
 import { InterventionForm } from "../../maintenance/forms";
 import { AdminShell, linkButton } from "../admin-shell";
 import { LongList, opener } from "../long-list";
@@ -95,13 +97,31 @@ export default async function IssuesPage({
     retiredEquipment(s.ctx, est.id),
   ]);
   const open = issues.filter((i) => i.status !== "resolu" && !i.retired);
-  const [taken, notes] = await Promise.all([
+  const [taken, notes, visits, services] = await Promise.all([
     issuesTakenBy(s.ctx, open),
     issueNotes(
       s.ctx,
       open.map((i) => i.id),
     ),
+    plannedVisits(
+      s.ctx.organizationId,
+      "maintenance_issue",
+      open.map((i) => i.id),
+    ),
+    plannedVisits(
+      s.ctx.organizationId,
+      "equipment",
+      equipment.map((r) => r.equipment.id),
+    ),
   ]);
+  // La dernière nouvelle, et le passage prévu si elle n'en parle pas.
+  const newsOf = (id: string) => {
+    const last = notes.get(id)?.[0],
+      on = visits.get(id);
+    return [on && last?.visitOn !== on && `Passage prévu ${dayWords(on)}`, last && newsText(last)]
+      .filter(Boolean)
+      .join(" · ");
+  };
   // Un équipement retiré garde ses pannes dans l'historique : elles ne sont plus à suivre.
   const fixed = issues.filter((i) => i.status === "resolu" || i.retired);
   const planned = [...equipment].sort(
@@ -179,7 +199,7 @@ export default async function IssuesPage({
           {open.length ? (
             <LongList
               rows={open.map((i) => (
-                <IssueRow key={i.id} i={i} taken={taken.get(i.id)?.by} news={notes.get(i.id)?.[0]?.text} />
+                <IssueRow key={i.id} i={i} taken={taken.get(i.id)?.by} news={newsOf(i.id)} />
               ))}
             />
           ) : (
@@ -203,6 +223,7 @@ export default async function IssuesPage({
                           {[
                             r.equipment.location,
                             r.lastServiceOn ? `dernier passage le ${fr(r.lastServiceOn)}` : "aucun passage noté",
+                            services.has(r.equipment.id) && `passage prévu ${dayWords(services.get(r.equipment.id)!)}`,
                             costs && r.cost12Ht && `${formatEUR(Money.of(r.cost12Ht))} HT sur 12 mois`,
                           ]
                             .filter(Boolean)
