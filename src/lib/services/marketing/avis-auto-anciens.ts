@@ -72,6 +72,8 @@ async function unansweredOld(organizationId: string, establishmentId: string, db
           eq(V.source, "google"),
           isNull(V.replyText),
           isNotNull(V.externalName),
+          // Avis confié à quelqu'un (pas la transmission automatique) : c'est cette personne qui répond (C04-294).
+          isNull(V.assignedBy),
           or(isNull(P.id), eq(P.status, "cancelled"), and(eq(P.status, "failed"), isNull(P.nextAttemptAt))),
         ),
       )
@@ -99,6 +101,7 @@ export async function oldReviewsState(ctx: AccessContext, establishmentId: strin
         eq(V.source, "google"),
         isNull(V.replyText),
         isNotNull(V.externalName),
+        isNull(V.assignedBy),
         or(isNull(P.id), eq(P.status, "cancelled"), and(eq(P.status, "failed"), isNull(P.nextAttemptAt))),
       ),
     );

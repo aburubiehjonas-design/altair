@@ -10,6 +10,7 @@ import {
   signatureView,
   type Locator,
 } from "@/lib/services/team/signatures";
+import { DIT_LE } from "@/lib/notify/prevenu";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { asForm } from "@/lib/web/action-args";
 import { estRefus } from "@/lib/errors";
@@ -87,7 +88,10 @@ export async function refuseAction(l: ClientLocator, _p: SignState, f: FormData)
   try {
     const r = await refuseSignature(await toLocator(l), String(f.get("note") ?? ""), await requestMeta());
     deliverAfterResponse(r.organizationId);
-    return { status: "success", message: "Refus enregistré : votre responsable est prévenu." };
+    return {
+      status: "success",
+      message: r.told ? "Refus enregistré : votre responsable est prévenu." : `Refus enregistré. ${DIT_LE}`,
+    };
   } catch (e) {
     return { status: "error", message: message(e, "refus") };
   }

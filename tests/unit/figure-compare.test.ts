@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { amountChange, figureChange, type Figure } from "@/lib/finance";
+import { amountChange, figureChange, quelleComparaison, type Figure } from "@/lib/finance";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { sameLastYear, sameYearsBack } from "@/lib/reports/period";
@@ -89,5 +89,15 @@ describe("même période deux ans avant (N-2, FIN-COMPARE-002)", () => {
     expect(html).toMatch(/data-last-year[^>]*>N-1 : 1.000,00/);
     expect(html).toMatch(/data-year-minus-2[^>]*>N-2 : Donnée manquante/);
     expect(renderToStaticMarkup(createElement(FigureCard, { figure: f("1") }))).not.toMatch(/data-year-minus-2/);
+  });
+});
+
+describe("infobulle d'une comparaison (C11-129)", () => {
+  it("dit la période vraiment comparée", () => {
+    expect(quelleComparaison("2026-12-28", "2026-12-21")).toBe("Période comparée");
+    expect(quelleComparaison("2026-12-01", "2026-11-01")).toBe("Période comparée");
+    expect(quelleComparaison("2026-12-28", "2025-12-29")).toBe("Même période un an avant");
+    expect(quelleComparaison("2026-12-01", "2025-12-02")).toBe("Même période un an avant");
+    expect(quelleComparaison("2027-01-01", "2025-01-01")).toBe("Même période deux ans avant");
   });
 });

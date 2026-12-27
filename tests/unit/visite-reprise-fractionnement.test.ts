@@ -99,7 +99,6 @@ describe("RH, À faire", () => {
     workPermitExpiry: null,
     medicalVisitDate: "2025-02-01",
     medicalVisitNextDue: null,
-    lastProfessionalReview: null,
     pendingSignatures: 0,
     cpPrevBalance: "0.00",
     bankYearEnd: null,

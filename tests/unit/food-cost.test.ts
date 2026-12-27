@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Money } from "@/lib/finance";
 import { DEFAULT_STORAGE_ZONES, NO_ZONE, totalsByZone, zoneOf, zoneOptions } from "@/lib/stock/storage-zones";
 import { foodCostFigures, ratioPct, type FoodCostRow } from "@/lib/stock/food-cost";
-import { isClosingIncomplete, uncountedCloseWarning } from "@/lib/services/purchasing/theoretical-stock";
+import { isClosingIncomplete, uncountedCloseWarning } from "@/lib/services/purchasing/ecart-stock-commun";
 
 const P = { from: "2026-11-01", to: "2026-11-30" };
 const m = (v: string | null) => (v === null ? null : Money.of(v));
