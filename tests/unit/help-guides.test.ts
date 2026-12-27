@@ -138,6 +138,24 @@ describe("aide : contenu exact", () => {
     expect(missing).toEqual([]);
   }, 60_000);
 
+  it("tour 109 : une étape qui dit d'enregistrer ou de valider nomme le bouton à toucher", () => {
+    // Le guide des bulletins disait « déposez » et s'arrêtait avant « Distribuer » : personne ne les recevait.
+    // Hors d'ALTAIR (navigateur, tableur), ou bouton différent selon la page : pas de nom à donner.
+    const ailleurs = new Set([
+      "retrouver-un-texte-non-enregistre",
+      "imprimer-ou-envoyer-une-page",
+      "faire-mon-attestation-employeur",
+      "importer-un-releve-de-banque",
+      "retirer-une-absence-notee-par-erreur",
+    ]);
+    const vagues = HELP_GUIDES.filter((g) => !ailleurs.has(g.slug)).flatMap((g) =>
+      g.steps
+        .filter((s) => /\b(enregistrez|validez)\b/i.test(s) && !quotedLabels(s).length)
+        .map((s) => `${g.slug} : ${s}`),
+    );
+    expect(vagues).toEqual([]);
+  });
+
   it("tour 38 : un geste rangé dans un bloc replié au téléphone nomme ce bloc, avant le geste", () => {
     // `PhoneFold` : ouvert sur ordinateur, replié au téléphone. Sans son nom, l'étape cite un bouton que l'on ne voit pas.
     const split = (file: string) => {

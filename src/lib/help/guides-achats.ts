@@ -801,8 +801,8 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
     title: "Ajouter les photos des produits d'un coup",
     steps: [
       "Donnez à chaque image le nom de son produit, puis réunissez-les dans un fichier ZIP : sélectionnez-les, clic droit, puis compresser.",
-      "Déposez ce fichier et regardez l'aperçu.",
-      "Une image sur le mauvais produit ? Corrigez-la avant de valider.",
+      "Touchez « Choisir le ZIP des photos » et regardez l'aperçu.",
+      "Une image sur le mauvais produit ? Corrigez-la, ou touchez « Ne pas poser ». Touchez ensuite Poser les photos, en haut.",
     ],
     tip: "Vos propres photos sont gardées, sauf si vous demandez de les remplacer.",
     href: "/achats/mercuriales/photos",
@@ -1071,7 +1071,7 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
     title: "Compter un produit en litres ou en kilos",
     steps: [
       "Touchez le produit dans la liste.",
-      "Un cadre propose de le compter en litres ou en kilos : lisez l'exemple, puis touchez le bouton du cadre.",
+      "Un cadre propose de le compter en litres ou en kilos : lisez l'exemple, puis touchez Compter en litres (ou en kilos).",
       "Recomptez ce produit au prochain inventaire.",
     ],
     tip: "Le cadre apparaît quand ALTAIR connaît la contenance, par exemple un fût de 30 L. Le prix, les seuils et les fiches techniques sont convertis tout seuls.",

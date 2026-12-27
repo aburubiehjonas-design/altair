@@ -1,5 +1,7 @@
 # Feuille de route
 
+**27/12/2026 (v0.13610.0)** : Aide, audit 360°, tours 108 à 110 : quatre guides (mois de paie verrouillé, signature du dératiseur, jour noté fermé, logo sur la carte d'avis), test qui impose le nom du bouton final, 42 questions nouvelles.
+
 **27/12/2026 (v0.13360.0)** : Aide, audit 360°, tours 105 à 107 : dernier bouton de chaque geste écrit (bulletins de paie, facture client, commande groupée, accès d'un salarié…), une trentaine de guides corrigés, 61 questions nouvelles.
 
 **27/12/2026 (v0.2843)** : Marketing, tours 75 à 77 : allergie écrite par le client mise en rouge, jour de fermeture dit dans la liste des réservations, effacement d'un client encore attendu.
