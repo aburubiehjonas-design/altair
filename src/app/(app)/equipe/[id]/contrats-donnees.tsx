@@ -9,6 +9,9 @@ import { contractKindLabel, endAfterAmendments, type contractChains } from "@/li
 import { periodOf, listCoverages, listTransport } from "@/lib/services/team/employee-file";
 import { renewedTrialEnds, trialExtension } from "@/lib/services/team/trial-renewals";
 import { dpaeOverview, type DpaeOverview } from "@/lib/services/team/dpae";
+import { addDays } from "@/lib/team/planning";
+import { dismissalProtection } from "@/lib/team/dismissal-protection";
+import { employeeAbsences } from "@/lib/services/team/trial-renewals";
 import type { schema } from "@/lib/db/pool";
 export type Contract = typeof schema.employeeContracts.$inferSelect;
 export const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : "");
@@ -132,6 +135,10 @@ export async function lireContrats({
   const trialEnd = renewedEnd ?? detail?.trialEndDate;
   const trialLonger =
     detail && trialEnd ? (await trialExtension(ctx.organizationId, detail, trialEnd, today)).longer : null;
+  const protectedBy =
+    win === "terminer" && canManage && current
+      ? dismissalProtection(await employeeAbsences(ctx.organizationId, e.id, addDays(today, -300)), today)
+      : null;
   const period = sp.mutuelle === "futur" ? "futur" : sp.mutuelle === "passe" ? "passe" : "en_cours";
   const covShown = coverages.filter((c) => periodOf(c, today) === period);
   const contractLabel = (id: string | null) => {
@@ -175,6 +182,7 @@ export async function lireContrats({
     detail,
     renewedEnd,
     trialLonger,
+    protectedBy,
     period,
     covShown,
     contractLabel,

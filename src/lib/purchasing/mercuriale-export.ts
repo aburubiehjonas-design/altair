@@ -94,7 +94,8 @@ export function parseExportRequest(sp: URLSearchParams): (ExportRequest & { form
     return null;
   const supplierId = sp.get("fournisseur")?.trim() || null;
   const family = sp.get("famille")?.trim() || null;
-  if (scope === "fournisseur" && !(supplierId && /^[0-9a-f-]{36}$/i.test(supplierId))) return null;
+  if (scope === "fournisseur" && !(supplierId && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(supplierId)))
+    return null;
   if (scope === "famille" && !family) return null;
   return {
     scope: scope as ExportScope,

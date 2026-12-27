@@ -50,7 +50,7 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
     <>
       <Link
         href="/plateforme/groupes"
-        className="mb-3 inline-flex min-h-6 items-center gap-1.5 text-sm text-muted hover:text-fg pointer-coarse:min-h-11"
+        className="mb-3 inline-flex min-h-8 items-center gap-1.5 text-sm text-muted hover:text-fg pointer-coarse:min-h-11"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden />
         Tous les groupes
@@ -63,7 +63,7 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
               id="renommer-groupe"
               title={`Renommer « ${g.name} »`}
               triggerLabel="Renommer le groupe"
-              triggerClass="grid h-9 w-9 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-fg"
+              triggerClass="grid h-9 w-9 place-items-center pointer-coarse:h-11 pointer-coarse:w-11 rounded-lg text-muted hover:bg-surface-2 hover:text-fg"
               trigger={<Pencil className="h-4 w-4" aria-hidden />}
             >
               <ActionForm action={renameGroupAction} hidden={{ groupId: g.id }} submit="Renommer" pending="…">

@@ -430,7 +430,8 @@ async function applyInOrg(
       { fileName: `${file.fileName} (reçue par e-mail)`.slice(0, 200), effectiveDate, basis: "unit", lines: toApply },
       dbx,
     );
-    applied = r.applied;
+    // Prix plus ancien que le prix en cours : dans l'historique seulement, pas « mis à jour » (C03-332).
+    applied = r.applied - r.outdated;
     increases = r.increases;
   }
   return {
@@ -772,7 +773,14 @@ async function saveOutcome(mailId: string, inbox: Inbox, out: OrgOutcome, msg: I
           : out.pending.length
             ? `Mercuriale reçue : ${pluriel(out.pending.length, "ligne")} à vérifier`
             : `Mercuriale reçue : ${pluriel(out.increases, "hausse")} de prix`,
-    body: `${bareEmail(msg.from) ?? "Expéditeur inconnu"}${msg.subject ? ` · ${msg.subject.slice(0, 120)}` : ""}`,
+    // Le titre seul ne disait pas quoi faire d'une mercuriale restée sans effet.
+    body: [
+      `${bareEmail(msg.from) ?? "Expéditeur inconnu"}${msg.subject ? ` · ${msg.subject.slice(0, 120)}` : ""}`,
+      ...(out.status === "erreur" ? ["Aucun prix n'a changé : ouvrez-la pour voir pourquoi."] : []),
+      ...(out.status === "fournisseur_inconnu"
+        ? ["Aucun prix n'a changé : ajoutez cette adresse sur la fiche du bon fournisseur."]
+        : []),
+    ].join(" · "),
     href: `/achats/mercuriales/recues#r-${row.id}`,
   });
 }

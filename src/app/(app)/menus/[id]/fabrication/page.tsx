@@ -8,6 +8,7 @@ import { kitchenQty } from "@/lib/recipes/kitchen-quantity";
 import { KeepAwake } from "@/components/pwa/keep-awake";
 import { SheetCheck, SheetReset } from "./sheet-check";
 import { allergenLabel } from "@/lib/recipes/allergens";
+import { uncheckedAllergens } from "@/lib/recipes/recipe-allergens";
 import { Badge, Button, Input, PageHeader } from "@/components/ui/primitives";
 import { PrintButton } from "@/components/ui/print-button";
 import { frDecimal } from "../../recipe-data";
@@ -27,6 +28,7 @@ export default async function ProductionSheetPage({
   const made = await productionSheet(s.ctx, id, typeof sp.portions === "string" ? sp.portions : null);
   if (!made) notFound();
   const { recipe: r, allergens, rows, base, wanted, factor, unread, course } = made;
+  const unchecked = uncheckedAllergens(allergens);
   const sheet = `${r.id}|${wanted.toString()}`;
 
   return (
@@ -153,7 +155,7 @@ export default async function ProductionSheetPage({
         <section className="mb-6">
           <h2 className="mb-2 text-lead font-semibold">Allergènes</h2>
           {!allergens.contains.length && !allergens.traces.length ? (
-            <p className="text-sm">Aucun allergène déclaré.</p>
+            !unchecked && <p className="text-sm">Aucun des 14 allergènes déclaré.</p>
           ) : (
             <div className="space-y-1 text-body">
               {allergens.contains.length > 0 && (
@@ -168,6 +170,7 @@ export default async function ProductionSheetPage({
               )}
             </div>
           )}
+          {unchecked && <p className="mt-1 text-body font-semibold">{unchecked}</p>}
         </section>
 
         {r.method && (

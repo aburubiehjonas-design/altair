@@ -135,7 +135,7 @@ function Restaurant({ e, company, allGroups }: { e: Etablissement; company: stri
           {e.contactPhone && (
             <a
               href={`tel:${e.contactPhone}`}
-              className="inline-flex min-h-6 items-center gap-1 text-accent hover:underline pointer-coarse:min-h-11"
+              className="inline-flex min-h-8 items-center gap-1 text-accent hover:underline pointer-coarse:min-h-11"
             >
               <Phone className="h-3.5 w-3.5" aria-hidden />
               {formatPhone(e.contactPhone)}
@@ -144,7 +144,7 @@ function Restaurant({ e, company, allGroups }: { e: Etablissement; company: stri
           {e.contactEmail && (
             <a
               href={`mailto:${e.contactEmail}`}
-              className="inline-flex min-h-6 items-center gap-1 text-accent hover:underline pointer-coarse:min-h-11"
+              className="inline-flex min-h-8 items-center gap-1 text-accent hover:underline pointer-coarse:min-h-11"
             >
               <Mail className="h-3.5 w-3.5" aria-hidden />
               {e.contactEmail}

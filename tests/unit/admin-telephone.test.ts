@@ -22,7 +22,7 @@ describe("Admin ALTAIR sur téléphone", () => {
   });
 
   it("Réseaux sociaux et Google : le bouton passe sous le texte au lieu de le serrer", () => {
-    expect(page("notoriete/reseaux")).toMatch(/flex-col [^"]*sm:flex-row[^"]*">\s*<p[^>]*>\{n\.bio\}/);
+    expect(page("notoriete/reseaux")).toMatch(/flex-col [^"]*sm:flex-row[^"]*">\s*<p[^>]*>\{insecables\(n\.bio\)\}/);
     expect(page("notoriete")).toMatch(/<li\s+key=\{a\.id\}\s+className="flex flex-col [^"]*sm:flex-row/);
   });
 

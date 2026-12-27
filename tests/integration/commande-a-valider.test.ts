@@ -72,7 +72,13 @@ it("commande modifiée pendant l'attente : l'alerte donne le nouveau montant, l'
   await expect(approveOrder(A.ctx, id, db, "200.0000")).rejects.toThrow(/vient d'être modifiée.*5.000,00/);
   await approveOrder(A.ctx, id, db, "5000.0000");
   expect(await alerts(A.ctx.userId, id)).toEqual([]);
-  expect(await alerts(chef.userId, id)).toEqual(["Commande Grossiste validée et envoyée"]);
+  expect(await alerts(chef.userId, id)).toEqual(["Commande Grossiste validée"]);
+  // Fournisseur sans adresse : l'alerte ne dit plus « envoyée » (C03-329).
+  const [n] = await db
+    .select({ body: schema.notifications.body })
+    .from(schema.notifications)
+    .where(and(eq(schema.notifications.userId, chef.userId), eq(schema.notifications.href, `/achats/commandes/${id}`)));
+  expect(n!.body).toContain("transmettez-lui le bon");
 });
 
 it("brouillon à valider supprimé : son alerte ne mène plus à une page introuvable", async () => {
@@ -85,5 +91,5 @@ it("envoyée depuis le bon par un responsable : l'alerte s'éteint et la personn
   const id = await waiting("40");
   expect((await sendOrRequestApproval(A.ctx, id)).sent).toBe(true);
   expect(await alerts(A.ctx.userId, id)).toEqual([]);
-  expect(await alerts(chef.userId, id)).toEqual(["Commande Grossiste validée et envoyée"]);
+  expect(await alerts(chef.userId, id)).toEqual(["Commande Grossiste validée"]);
 });

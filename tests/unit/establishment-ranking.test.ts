@@ -150,7 +150,9 @@ describe("classement des établissements", () => {
       "Jonas",
     );
     expect(t.subject).toBe("Résumé Achats : semaine du 30/11/2026");
-    expect(t.text).toContain("- A : Donnée manquante HT");
+    // C16-246 : ni « Donnée manquante HT », ni « ratio matière Donnée manquante ».
+    expect(t.text).toContain("- A : Donnée manquante\n");
+    expect(t.text).not.toMatch(/Donnée manquante HT|[a-zé] Donnée manquante/);
     expect(t.text).toContain("Beurre : +12,5 % chez Crèmerie");
     // Seul le montant facturé en trop est à réclamer ; un manque non facturé n'a pas de montant (C03-172).
     expect(t.text).toMatch(/Primeur : 1 prix différent \(9,00\s€ HT à réclamer\)/);

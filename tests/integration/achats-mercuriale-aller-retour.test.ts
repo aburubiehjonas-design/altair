@@ -158,4 +158,17 @@ describe("Mercuriale exportée puis réimportée (C03-274, C03-275)", () => {
     await apply({ offerPriceHt: "6", offerPackSize: "6", priceHt: "1" }, "pack", "2026-11-01");
     expect(await pack()).toEqual(["1.100000", "12.0000", "Caisse de 12"]);
   });
+
+  it("fournisseur archivé : sa fiche exporte encore ses prix, la page Mercuriales ne les montre plus", async () => {
+    const avant = (await listAllOffers(A.ctx)).filter((r) => r.offer.supplierId === supA).length;
+    expect(avant).toBeGreaterThan(0);
+    await pool.query("UPDATE suppliers SET archived_at = now() WHERE id = $1", [supA]);
+    const demande = { scope: "fournisseur", detail: "references", supplierId: supA, family: null } as const;
+    expect((await listAllOffers(A.ctx)).filter((r) => r.offer.supplierId === supA)).toEqual([]);
+    const fiche = buildMercurialeExport(await listAllOffers(A.ctx, undefined, supA), demande, place);
+    expect(fiche?.rows.length).toBe(avant);
+    // Un autre compte n'obtient rien.
+    expect(await listAllOffers(B.ctx, undefined, supA)).toEqual([]);
+    await pool.query("UPDATE suppliers SET archived_at = NULL WHERE id = $1", [supA]);
+  });
 });

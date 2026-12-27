@@ -24,6 +24,7 @@ import { serviceDay } from "@/lib/haccp/service-time";
 import { HaccpError } from "@/lib/haccp/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
+import { aLieu } from "@/lib/format/lieu";
 import { lotsEnStock } from "@/lib/haccp/lots-en-stock";
 
 const DAY = 86_400_000;
@@ -127,7 +128,10 @@ export async function startSupplierRecall(
       const preps = listeCourte(s.preparations.map((p) => `${p.productLabel} (${p.lotNumber})`));
       const lines = [
         `${data.product}, lot ${data.lot}${data.supplier ? `, fournisseur ${data.supplier}` : ""}${data.reason ? ` : ${data.reason}` : ""}.`,
-        `Trouvé ici : ${pluriel(s.receptions, "livraison")}, ${pluriel(s.labels, "étiquette")}, ${lotsEnStock(s.lots)}, ${pluriel(s.preparations.length, "préparation")}${preps ? ` : ${preps}` : ""}.`,
+        // « Trouvé ici : 0 livraison, 0 étiquette… » se lisait comme une bonne nouvelle : le lot peut être là sans avoir été noté.
+        s.receptions + s.labels + s.lots.length + s.preparations.length + s.imported === 0
+          ? "Aucune trace de ce lot dans ALTAIR ici : vérifiez les réserves, les frigos et les congélateurs."
+          : `Trouvé ici : ${pluriel(s.receptions, "livraison")}, ${pluriel(s.labels, "étiquette")}, ${lotsEnStock(s.lots)}, ${pluriel(s.preparations.length, "préparation")}${preps ? ` : ${preps}` : ""}.`,
         ...(s.imported
           ? [`Dans l'historique importé : ${pluriel(s.imported, "ligne")}, à relire dans « Retrouver un lot ».`]
           : []),
@@ -156,7 +160,7 @@ export async function startSupplierRecall(
         await warnManagersTx(tx, ctx, {
           establishmentId: e.id,
           kind: "rappel_fournisseur",
-          title: `${e.name} : ${title}`,
+          title: `Rappel fournisseur ${aLieu(e.name)} : ${data.product} (lot ${data.lot})`,
           body: lines.join(" "),
         });
       out.push({ establishmentId: e.id, establishmentName: e.name, actionId });
@@ -253,7 +257,7 @@ export async function startTiacSuspicion(
       await warnManagersTx(tx, ctx, {
         establishmentId: est.id,
         kind: "tiac",
-        title: `${est.name} : ${title}`,
+        title: `Suspicion d'intoxication ${aLieu(est.name)} : repas du ${frDay(data.mealDate)}`,
         body: lines.join(" "),
       });
     return id;

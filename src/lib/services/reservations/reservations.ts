@@ -156,6 +156,43 @@ export async function upsertCustomer(
   return row!.id;
 }
 
+/**
+ * Coordonnées corrigées sur une réservation : la fiche liée est-elle encore celle du client ? Un numéro mal saisi rattachait la
+ * réservation à un inconnu, et elle y restait après correction : son allergie affichée, la visite sur sa carte (C04-312).
+ * Un client qui change simplement de numéro garde sa fiche : même nom, et personne d'autre au nouveau contact.
+ */
+async function otherGuest(
+  tx: Tx,
+  before: { organizationId: string; customerId: string | null; phone: string | null; email: string | null },
+  now: { name: string; firstName: string | null; phone: string | null; email: string | null },
+): Promise<boolean> {
+  const low = (v: string | null | undefined) => v?.trim().toLowerCase() || null;
+  const email = low(now.email);
+  if ((now.phone === before.phone && email === low(before.email)) || (!now.phone && !email)) return false;
+  const cu = schema.customers;
+  const files = await tx
+    .select({ id: cu.id, lastName: cu.lastName, firstName: cu.firstName, phone: cu.phone, email: cu.email })
+    .from(cu)
+    .where(
+      and(
+        eq(cu.organizationId, before.organizationId),
+        isNull(cu.anonymizedAt),
+        or(
+          eq(cu.id, before.customerId!),
+          now.phone ? eq(cu.phone, now.phone) : undefined,
+          email ? sql`lower(${cu.email}) = ${email}` : undefined,
+        ),
+      ),
+    );
+  const linked = files.find((f) => f.id === before.customerId);
+  if (!linked) return true;
+  if ((now.phone && linked.phone === now.phone) || (email && low(linked.email) === email)) return false;
+  if (files.length > 1) return true;
+  const words = (...v: (string | null)[]) => low(v.filter(Boolean).join(" "))!.split(/\s+/);
+  const theirs = words(linked.firstName, linked.lastName);
+  return !words(now.firstName, now.name).some((w) => w.length > 1 && theirs.includes(w));
+}
+
 /** Contrôle service, horaires et capacité ; renvoie le service retenu et l'instant de début. */
 async function checkSlot(ctx: AccessContext, d: z.output<typeof reservationSchema>, excludeId: string | null, dbx: DB) {
   const avail = await availability(
@@ -476,9 +513,11 @@ export async function updateReservation(
       if (!tenue || !isActive(tenue)) throw new ReservationError(CHANGEE);
       const slot = await checkSlot(ctx, d, id, tx);
       const name = d.firstName ? `${d.firstName} ${d.name}` : d.name;
+      const guest = { name: d.name, firstName: d.firstName, phone, email: d.email };
       const customerId =
-        before.customerId ??
-        (await upsertCustomer(tx, ctx.organizationId, { name: d.name, firstName: d.firstName, phone, email: d.email }));
+        before.customerId && !(await otherGuest(tx, before, guest))
+          ? before.customerId
+          : ((await upsertCustomer(tx, ctx.organizationId, guest)) ?? before.customerId);
       const [row] = await tx
         .update(schema.reservations)
         .set({

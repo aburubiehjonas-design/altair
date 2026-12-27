@@ -2,6 +2,7 @@
  * Une question qui ne se comprend qu'après la réponse d'avant (IA.LTAIR, audit 360°, C15-098) : « pourquoi ? », « c'est
  * trop ? », « d'où vient ce chiffre ? », « montre-les ». Lue seule, elle partait vers un autre sujet.
  */
+import { toDecimal } from "@/lib/finance";
 import type { IntentionId } from "./intentions";
 import { evolution, minuscule, type Bloc } from "./reponse";
 
@@ -22,7 +23,7 @@ export type Relance =
 
 const toute = (re: string) => new RegExp(`^(?:(?:et|mais|ok|oui|ah|bon|alors|donc) )*(?:${re})$`);
 const POURQUOI = toute(
-  "pourquoi(?: (?:ca|cela|c est)(?: (?:baisse|monte|augmente|diminue|chute|bouge))|(?: (?:ca|cela|donc|si (?:bas|haut|peu|eleve|cher)|autant|c est (?:(?:si |aussi |plus |moins )?(?:bas|haut|eleve|peu|bien|bon|faible|fort|cher)|plus|moins))))?|pourquoi (?:il|elle|ils|elles) (?:est|sont|a|ont) (?:si |aussi |trop )?\\w+|comment (?:ca se fait|ca|l expliquer)|a cause de quoi|(?:et )?(?:la |cette )?(?:difference|baisse|hausse|ecart|l ecart) (?:vient|viens) d ou|d ou vient (?:la |cette |l |cet )?(?:difference|baisse|hausse|ecart)|qu est ce qui explique (?:ca|cela)|explique moi pourquoi",
+  "pourquoi(?: (?:ca|cela|c est)(?: (?:baisse|monte|augmente|diminue|chute|bouge))|(?: (?:ca|cela|donc|si (?:bas|haut|peu|eleve|cher)|autant|c est (?:(?:si |aussi |plus |moins )?(?:bas|haut|eleve|peu|bien|bon|faible|fort|cher)|plus|moins|mieux|pire|moins bien))))?|pourquoi (?:il|elle|ils|elles) (?:est|sont|a|ont) (?:si |aussi |trop )?\\w+|comment (?:ca se fait|ca|l expliquer)|a cause de quoi|(?:et )?(?:la |cette )?(?:difference|baisse|hausse|ecart|l ecart) (?:vient|viens) d ou|d ou vient (?:la |cette |l |cet )?(?:difference|baisse|hausse|ecart)|qu est ce qui explique (?:ca|cela)|explique moi pourquoi",
 );
 const JUGER = toute(
   "(?:est ce que )?(?:c est|est ce)(?: que c est)? (?:pas )?(?:bien|bon|mal|mauvais|trop|beaucoup|peu|normal(?: pour (?:un|une|mon|ma) \\w+)?|correct|grave|cher|eleve|inquietant|bon signe)(?: ou (?:pas|non|mauvais|mal))?|(?:c est |est ce |(?:il|elle|ils|elles) (?:est|sont) )?(?:trop|un peu|assez) (?:hauts?|hautes?|bas|basses?|elevee?s?|cher|chere)|ca va|bien ou pas|(?:c est quoi |quelle est |et )?la (?:moyenne (?:du secteur|des (?:autres )?restaurants|en restauration)|norme)|c est quoi un bon (?:chiffre|taux|niveau)|(?:elle|il|ca|elles|ils) (?:(?:a|ont) )?(?:augmente|baisse|monte|diminue|progresse)(?:nt)?",
@@ -311,7 +312,7 @@ export function relance(ecrit: string, sujets: readonly IntentionId[]): Relance 
 }
 
 /** La réponse d'avant, relue pour ce que la relance demande. Rien n'est ajouté qui ne soit déjà calculé. */
-export function relire(b: Bloc, genre: Relance["genre"]): Bloc {
+export function relire(b: Bloc, genre: Relance["genre"], ecrit = ""): Bloc {
   if (b.sujet === "refus" || b.sujet === "module" || b.sujet === "erreur" || b.certitude === "absente") return b;
   if (genre === "formule") {
     const calculs = (b.chiffres ?? []).map(
@@ -348,6 +349,22 @@ export function relire(b: Bloc, genre: Relance["genre"]): Bloc {
       : points.length
         ? "Jugez avec ces repères."
         : "Je n'ai pas de repère pour juger ce chiffre.";
+  // « Pourquoi il a baissé ? » alors que le chiffre a monté : le dire d'abord (C15-1134).
+  const c = genre === "pourquoi" ? b.chiffres?.[0] : undefined;
+  const dit = /(?<= |^)(?:(baiss\w*|chut\w*|recul\w*|diminu\w*|moins)|(augment\w*|mont\w*|hausse|plus))(?= |$)/.exec(
+    ecrit,
+  );
+  const ecart =
+    dit && c?.avant && c.figure.value !== null && c.avant.value !== null
+      ? toDecimal(c.figure.value).comparedTo(toDecimal(c.avant.value))
+      : 0;
+  const contraire = dit && (dit[1] ? ecart > 0 : ecart < 0);
+  if (contraire)
+    return {
+      ...b,
+      texte: `En fait, ce chiffre a ${dit[1] ? "augmenté" : "baissé"}. ${b.texte}`,
+      ...(points.length ? { points } : {}),
+    };
   return { ...b, texte: `${debut} ${b.texte}`, ...(points.length ? { points } : {}) };
 }
 

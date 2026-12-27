@@ -349,6 +349,7 @@ const RH_MINUTES: Record<string, number> = {
   entretien: 30,
   visites: 10,
   "cp-n1": 10,
+  conge: 10,
   bande: 10,
   signatures: 2,
 };
@@ -363,6 +364,7 @@ const RH_MORE: Record<string, number> = {
   "feries-a-verifier": 5,
   "cp-a-confirmer": 3,
   "cp-n1": 3,
+  "conge-principal": 3,
   bande: 2,
   signatures: 1,
   "planning-alertes": 1,
@@ -379,6 +381,7 @@ const RH_ACTION: Record<string, string> = {
   retour: "Informer",
   "cp-a-confirmer": "Confirmer",
   "cp-n1": "Planifier",
+  "conge-principal": "Planifier",
   bande: "Régler",
   "planning-alertes": "Regarder",
   "heures-a-confirmer": "Confirmer",
@@ -735,7 +738,7 @@ export function fromAbsenceRequests(
 }
 
 /** « du 04/01 » : la semaine se reconnaît à son lundi. */
-const dayMonth = (iso: string) => iso.slice(5).split("-").reverse().join("/");
+export const dayMonth = (iso: string) => iso.slice(5).split("-").reverse().join("/");
 
 /**
  * Planning pas encore publié : l'équipe ne voit pas ses horaires. Urgent si la semaine a déjà commencé, sinon à faire avant

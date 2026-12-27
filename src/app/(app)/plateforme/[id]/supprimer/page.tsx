@@ -38,7 +38,7 @@ export default async function DeleteClientPage({ params }: { params: Promise<{ i
     <div className="mx-auto max-w-lg">
       <Link
         href={`/plateforme/${c.id}`}
-        className="mb-4 inline-flex min-h-6 items-center gap-1.5 text-sm text-muted hover:text-fg pointer-coarse:min-h-11"
+        className="mb-4 inline-flex min-h-8 items-center gap-1.5 text-sm text-muted hover:text-fg pointer-coarse:min-h-11"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden />
         {c.name}

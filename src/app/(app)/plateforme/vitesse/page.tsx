@@ -88,7 +88,7 @@ export default async function PlatformSpeedPage({
               </p>
               <Link
                 href={slowFirst ? "/plateforme/vitesse" : "/plateforme/vitesse?tri=lents"}
-                className="inline-flex min-h-6 items-center font-medium text-accent hover:underline pointer-coarse:min-h-11"
+                className="inline-flex min-h-8 items-center font-medium text-accent hover:underline pointer-coarse:min-h-11"
               >
                 {slowFirst ? "Trier par nombre d'affichages" : "Voir les plus lents d'abord"}
               </Link>

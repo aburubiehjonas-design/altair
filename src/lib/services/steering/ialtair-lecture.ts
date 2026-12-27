@@ -62,6 +62,25 @@ function memesJoursAvant(quand: string, today: string): string | null {
   return `du ${jour(p.period.from)} au ${jour(p.period.to)}`;
 }
 
+/** « Ça me coûte combien ? », « combien ça rapporte par an ? » : un prix demandé sans dire de quoi. */
+const PRONOM_SEUL =
+  /^(?:(?:et|mais|donc|du coup) )*(?:combien (?:est ce que )?)?(?:ca|cela|il|elle|c) (?:me |m |nous |va me |va nous |va )?(?:a )?(?:coute(?:ra|rait|r)?|rapporte(?:ra|rait|r)?|revient|est paye)(?: a)?(?: combien)?(?: (?:par (?:mois|an|semaine|jour)|(?:sur|pour) l annee|en tout|au total))?$/;
+
+const HORAIRES =
+  /(?<= |^)(?:plannings?|heures?|shifts?|horaires?|services?|equipe|travaill\w*|boss\w*|presents?)(?= |$)/;
+/** Les réponses qui ne parlent pas d'argent : « ça coûte combien ? » n'a rien à y reprendre. */
+const SANS_PRIX: ReadonlySet<string> = new Set([
+  "absences",
+  "equipe_jour",
+  "retards",
+  "allergenes",
+  "haccp",
+  "avis",
+  "reservations",
+  "a_faire",
+  "anomalies",
+]);
+
 /** La question d'avant, avec la période de sa réponse, telle que `relireSuite` la reprend. */
 function avantLu(avant: Contexte, today: string): Avant {
   const dit = avant.precision ?? avant.question ?? "";
@@ -198,11 +217,22 @@ export function situerQuestion(
   if (avant?.sujets.length) brut = avecEt(normaliser(brut), avant, tousSites) ?? brut;
   const site = trouverSite(normaliser(brut), tousSites, avant !== null);
   // « Pourquoi ? », « c'est trop ? », « montre-les » : la question ne se comprend qu'avec la réponse d'avant.
-  const rel = avant
+  let rel = avant
     ? (suiteChiffree(normaliser(site.texte || brut), avant, today) ??
       suiteDe(normaliser(site.texte || brut), avant, today) ??
       relance(normaliser(site.texte || brut), avant.sujets))
     : null;
+  // « Trois tables ont annulé », puis « ça me coûte combien ? » : rien ne dit ce qu'est « ça », donc aucun total au hasard.
+  const vague =
+    !suiteLue &&
+    PRONOM_SEUL.test(ecrit) &&
+    (avant?.sujets.length
+      ? SANS_PRIX.has(avant.sujets[0]!) && !HORAIRES.test(`${avant.question} ${avant.derniere ?? ""}`)
+      : !rel);
+  if (vague) {
+    brut = "de quoi parlez vous";
+    rel = null;
+  }
   if (avant && rel?.genre === "autre" && rel.sansPeriode) avant = { ...avant, periode: null };
   const rang =
     rel?.genre === "autre" && rel.question.startsWith("et par rapport a ")
@@ -211,7 +241,7 @@ export function situerQuestion(
         /(?<= |^)(?:lequel|laquelle)(?= )/.test(ecrit)
         ? rangDemande(ecrit)
         : null;
-  const posee = normaliser(rel?.genre === "autre" ? rel.question : site.texte || brut);
+  const posee = normaliser(vague ? brut : rel?.genre === "autre" ? rel.question : site.texte || brut);
   const relu = relireRaccourci(posee);
   // « Évolution des salaires sur 6 mois », puis « et la marge » : les six mêmes mois, et non les douze d'une première question.
   const lue = lireQuestion(rel && avant?.periode && / sur les 12 derniers mois$/.test(relu) ? posee : relu);

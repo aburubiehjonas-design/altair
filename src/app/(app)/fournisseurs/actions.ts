@@ -14,6 +14,7 @@ import {
   type CataloguePreview,
   type CatalogueImportResult,
 } from "@/lib/services/purchasing/supplier-import";
+import { DomainError } from "@/lib/errors";
 import { PriceListError } from "@/lib/imports/price-list";
 import { todayParis } from "@/lib/web/scope";
 import { PurchaseError } from "@/lib/services/purchasing/purchases-commun";
@@ -170,7 +171,15 @@ export async function importCatalogueAction(f: FormData): Promise<CatalogueState
     revalidatePath("/stocks", "layout");
     return { status: "done", result, logos };
   } catch (e) {
-    return importError(e);
+    const state = importError(e);
+    // Chaque fournisseur est enregistré l'un après l'autre : une panne au milieu laisse les premiers en place (C03-331).
+    return state.status === "error" && !(e instanceof DomainError || e instanceof PermissionDeniedError)
+      ? {
+          status: "error",
+          message:
+            "Import interrompu : une partie des fournisseurs est peut-être déjà enregistrée. Relancez le même fichier, rien ne sera créé en double.",
+        }
+      : state;
   }
 }
 

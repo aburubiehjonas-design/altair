@@ -6,6 +6,7 @@ import { saveRecipeAction, type StockState } from "../stocks/actions";
 import { recipeUnitChoices, type ItemContent } from "@/lib/finance/stock";
 import { costShares, suggestedPrice } from "@/lib/finance/recipe-graph";
 import { mergeAllergens } from "@/lib/recipes/allergens";
+import { uncheckedAllergens } from "@/lib/recipes/recipe-allergens";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
@@ -125,6 +126,17 @@ export function useFiche({ items, subs, initial, defaultMarginPct, categories = 
     }),
   );
   const total = mergeAllergens([derived, extra]);
+  const unchecked = uncheckedAllergens({
+    ...total,
+    undeclared: [
+      ...new Set(
+        lines.flatMap((l) => {
+          const r = resolve(l.source);
+          return (r.item ?? r.sub)?.allergensToCheck ?? [];
+        }),
+      ),
+    ],
+  });
   const toggle = (k: "contains" | "traces", code: string) =>
     setExtra((e) => ({ ...e, [k]: e[k].includes(code) ? e[k].filter((c) => c !== code) : [...e[k], code] }));
 
@@ -190,6 +202,7 @@ export function useFiche({ items, subs, initial, defaultMarginPct, categories = 
     suggestion,
     derived,
     total,
+    unchecked,
     toggle,
     payload,
     onSubmit,
