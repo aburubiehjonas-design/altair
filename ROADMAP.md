@@ -1,6 +1,6 @@
 # Feuille de route
 
-**27/12/2026 (v0.10950)** : Achats, tours 55 à 57 : même restaurant sur toutes les pages du stock, écart de réception calculé sur les prix connus, choix du restaurant dans l'inventaire express.
+**27/12/2026 (v0.2730)** : Achats, tours 55 à 57 : même restaurant sur toutes les pages du stock, écart de réception calculé sur les prix connus, choix du restaurant dans l'inventaire express.
 
 **27/12/2026 (v0.2700)** : Marketing, tours 55 à 58 : newsletter non partie annoncée et renvoyée d'un bouton, une alerte d'échec par réseau, scans du QR code d'avis affichés, client sans e-mail à appeler.
 
