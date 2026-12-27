@@ -33,6 +33,7 @@ const page = (rows: ReturnType<typeof row>[]) => {
           opening: inv("2026-11-01"),
           closing: inv("2026-11-30"),
           byCategory: rows,
+          unpricedDeliveries: [],
           total: {
             opening: sum("opening"),
             purchases: sum("purchases"),
