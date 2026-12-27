@@ -22,6 +22,7 @@ import {
   setReservationStatus,
   updateReservation,
 } from "@/lib/services/reservations/reservations";
+import { formatPhone } from "@/lib/contact";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { pluriel } from "@/lib/format/pluriel";
 import { refreshCardsAfterResponse } from "@/lib/web/cartes-after";
@@ -136,7 +137,16 @@ export async function reservationStatusAction(_p: FormState, f: FormData): Promi
   if (customerId) refreshCardsAfterResponse(s.ctx.organizationId, customerId);
   revalidatePath(PATH);
   const warn = r.overbooked.length ? ` Attention : ${r.overbooked.join(", ")}.` : "";
-  return { status: "success", message: `${r.emailed ? "Fait · e-mail envoyé au client." : "Fait."}${warn}` };
+  // Réponse au client restée sans e-mail (aucune adresse, ou boîte non reliée) : « Fait. » le laissait croire prévenu (C04-281).
+  const seen = str(f, "vu");
+  const answer =
+    status === "annulee" ||
+    (status === "confirmee" && (seen === "annulee" || (seen === "en_attente" && !r.reservation.confirmationSentAt)));
+  const call =
+    answer && !r.emailed
+      ? ` ALTAIR n'a pas prévenu le client${r.reservation.phone ? ` : appelez-le au ${formatPhone(r.reservation.phone)}` : ", qui n'a pas laissé de téléphone"}.`
+      : "";
+  return { status: "success", message: `${r.emailed ? "Fait · e-mail envoyé au client." : "Fait."}${call}${warn}` };
 }
 
 /** Ajouter ou modifier un service (jours, horaires, capacité) : formulaire de la page Réservations Google. */
