@@ -8,7 +8,7 @@ import { guessDocument, type DocumentGuess } from "@/lib/administratif/read-docu
 import { pdfText } from "@/lib/business-docs/date-detect";
 import { logged } from "@/lib/fallback";
 import { loadImageSafe, readImageHeader, safeToDecode } from "@/lib/images/safe-image";
-import { ocrDocument, photoTurn, turnedPhoto, type OcrMime } from "@/lib/ocr/tesseract";
+import { firstPagePhoto, ocrDocument, photoTurn, turnedPhoto, type OcrMime } from "@/lib/ocr/tesseract";
 import { fileSha256, findDuplicate, type DocFile, type DuplicateInfo } from "@/lib/services/finance/business-docs";
 import { pdfProblem } from "@/lib/pdf-engine/print-copy";
 import { sniffMime } from "@/lib/services/team/employee-commun";
@@ -19,7 +19,7 @@ export interface DepositReading extends DocumentGuess {
   locked: boolean;
   /** Fichier abîmé (envoi coupé, photo incomplète) ou d'un format que personne n'ouvrirait ici (C05-118). */
   unreadable: "abime" | "format" | null;
-  /** Photo couchée ou à l'envers, donc illisible : degrés à tourner. Elle est lue droite ici, l'écran la redresse avant de l'envoyer (C05-157). */
+  /** Photo, ou scan, couchée ou à l'envers, donc illisible : degrés à tourner. Elle est lue droite ici, l'écran la redresse avant de l'envoyer (C05-157). */
   turn: 90 | 180 | 270 | null;
 }
 
@@ -79,8 +79,11 @@ export async function readDeposit(ctx: AccessContext, file: DocFile, dbx: DB = d
   if (mime && !locked && !guess.issuedOn && !guess.expiresOn) {
     const read = await ocrDocument(file.bytes, mime as OcrMime).catch(logged("lecture-document", ""));
     if (read.trim()) guess = guessDocument(read, file.fileName);
-    if (mime !== "application/pdf" && !problem && !dup && saysNothing(guessDocument(read, ""))) {
-      const turned = await readTurned(file.bytes, mime as OcrMime, file.fileName);
+    if (!problem && !dup && saysNothing(guessDocument(read, ""))) {
+      // Scan de plusieurs pages : la première, qui porte le titre, donne le sens (C05-158).
+      const pdf = mime === "application/pdf";
+      const photo = pdf ? await firstPagePhoto(file.bytes).catch(logged("lecture-page", null)) : file.bytes;
+      const turned = photo && (await readTurned(photo, pdf ? "image/jpeg" : (mime as OcrMime), file.fileName));
       if (turned) ({ turn, guess } = turned);
     }
   }

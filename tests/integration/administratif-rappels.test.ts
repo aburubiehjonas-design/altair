@@ -11,6 +11,7 @@ import {
   editDocument,
   setDocumentDates,
 } from "@/lib/services/administratif/administratif-documents";
+import { pdfDePhotos } from "@/lib/web/photos-pdf";
 import { ocrAvailable } from "@/lib/ocr/tesseract";
 import { readDeposit } from "@/lib/services/administratif/administratif-lecture";
 import { setPreference } from "@/lib/services/core/notification-preferences";
@@ -565,6 +566,11 @@ describe("factures reprises d'Achats", () => {
     expect(await read(90)).toMatchObject({ piece: "ext", issuedOn: "2026-11-04", turn: 270 });
     expect(await read(180)).toMatchObject({ piece: "ext", expiresOn: "2027-11-04", turn: 180 });
     expect(await read(0, [])).toMatchObject({ piece: null, turn: null });
+    // Les mêmes photos réunies en un PDF (C05-158).
+    const scan = async (deg: number) =>
+      readDeposit(A.ctx, { fileName: "scan.pdf", bytes: await pdfDePhotos([photo(deg, lines).bytes]) });
+    expect(await scan(0)).toMatchObject({ piece: "ext", turn: null });
+    expect(await scan(90)).toMatchObject({ piece: "ext", issuedOn: "2026-11-04", expiresOn: "2027-11-04", turn: 270 });
   });
 });
 
