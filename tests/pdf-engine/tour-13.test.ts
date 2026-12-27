@@ -138,7 +138,7 @@ it("comparer : le rapport nomme les pages dont seul l'aspect change, et dit quan
     const r = await runPdfTool(owner, "comparer", [await make(false), await make(box)], {});
     return new TextDecoder().decode((await readResult(owner, r.token!, 0))!.data);
   };
-  expect(await report(true)).toContain("Aspect modifié : page 2");
+  expect(await report(true)).toContain("Aspect modifié dans la seconde version : page 2");
   expect(await report(false)).toContain("Aucune différence trouvée");
 });
 
