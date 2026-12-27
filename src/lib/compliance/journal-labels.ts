@@ -329,6 +329,7 @@ const EXACT: Record<string, string> = {
   "platform.catalog_offer_account_price": "Catalogue commun : prix propre à un compte",
   "platform.catalog_vat_fill": "Catalogue commun : TVA complétée",
   "transport.request_again": "Navigo et transports : justificatif redemandé",
+  "dpae.alerte": "DPAE refusée ou sans réponse : responsable prévenu",
   "dpae.ar": "DPAE : accusé de réception de l'Urssaf",
   "allergen_page.plats": "Tableau des allergènes : plats affichés modifiés",
   "haccp.pms_families": "Plan de maîtrise sanitaire : familles de production modifiées",

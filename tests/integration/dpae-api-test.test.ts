@@ -6,6 +6,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createEmployee } from "@/lib/services/team/team";
 import { addContract } from "@/lib/services/team/team-contrats";
 import { updateEmployer } from "@/lib/services/team/hr-documents";
+import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { DpaeError, dpaeOverview, runDpaeReceipts, sendDpae } from "@/lib/services/team/dpae";
 import { listEmployeeFiles } from "@/lib/services/team/employee-fichiers";
 import { acceptDpaeMandate, getDpaeMandate, revokeDpaeMandate, testDpaeLink } from "@/lib/services/team/dpae-login";
@@ -27,6 +28,7 @@ const CREDS = {
 };
 const sent: { url: string; body: string }[] = [];
 let arReady = false;
+let refused = false;
 let ccoReady = false;
 // Concentrateur : port 8443 partout sauf l'authentification.
 const port = (u: string) => u.replace(".urssaf.fr", ".urssaf.fr:8443");
@@ -41,7 +43,7 @@ const fakeUrssaf = (async (url: string, init?: RequestInit) => {
   if (url === DEPOT) return new Response("<aee><idflux>FLUX1</idflux></aee>", { status: 200 });
   if (url === `${port(DPAE_API.consultationUrl)}/lister-retours-flux/1.0/FLUX1`)
     return new Response(
-      `<retours><flux><id>FLUX1</id><retour><nature>10</nature><statut>OK</statut><id>1</id></retour>${ccoReady ? "<retour><nature>11</nature><statut>OK</statut><id>3</id></retour>" : ""}${arReady ? `<retour><nature>41</nature><statut>OK</statut><id>2</id><url>${AR_URL}</url></retour>` : ""}</flux></retours>`,
+      `<retours><flux><id>FLUX1</id><retour><nature>10</nature><statut>OK</statut><id>1</id></retour>${ccoReady ? "<retour><nature>11</nature><statut>OK</statut><id>3</id></retour>" : ""}${refused ? "<retour><nature>11</nature><statut>KO</statut><id>4</id></retour>" : ""}${arReady ? `<retour><nature>41</nature><statut>OK</statut><id>2</id><url>${AR_URL}</url></retour>` : ""}</flux></retours>`,
     );
   if (url === AR_URL)
     return new Response(
@@ -236,6 +238,42 @@ describe("« Envoyer la DPAE » par l'API URSSAF (simulée)", () => {
     sent.length = 0;
   });
 
+  it("C16-228 : DPAE sans réponse depuis un jour, puis refusée : celui qui l'a envoyée l'apprend, une fois chacune", async () => {
+    const N = schema.notifications;
+    const bell = async (kind: string) => (await db.select().from(N).where(eq(N.kind, kind))).filter((n) => !n.readAt);
+    const at = (ms: number) => new Date(Math.floor((Date.now() + ms) / 600_000) * 600_000);
+    const run = (ms = 600_000) => runDpaeReceipts(at(ms), db, fakeUrssaf);
+    const first = await sendDpae(A.ctx, contractId, { hireTime: "09:30" }, db, fakeUrssaf);
+    expect(first).toMatchObject({ registered: false, refused: false });
+    await run();
+    expect(await bell("dpae_sans_reponse")).toHaveLength(0);
+    await run(26 * 3_600_000);
+    await run(27 * 3_600_000);
+    expect(await bell("dpae_sans_reponse")).toMatchObject([
+      { userId: A.userId, title: "DPAE sans réponse de l'URSSAF : Léa Fictive" },
+    ]);
+    refused = true;
+    await run();
+    await run();
+    const [no, ...more] = await bell("dpae_refusee");
+    expect(more).toHaveLength(0);
+    expect(no).toMatchObject({ userId: A.userId, title: "DPAE refusée par l'URSSAF : Léa Fictive" });
+    expect(no!.href).toContain(`/equipe/${emp}?onglet=contrats`);
+    expect(no!.body).toContain("n'est pas déclarée");
+    await settleSolvedAlerts();
+    expect(await bell("dpae_refusee")).toHaveLength(1);
+
+    // Renvoyée et refusée tout de suite : l'écran le dit, pas de seconde alerte, l'ancienne est réglée.
+    const again = await sendDpae(A.ctx, contractId, {}, db, fakeUrssaf);
+    expect(again).toMatchObject({ accepted: true, registered: false, refused: true });
+    await run();
+    await settleSolvedAlerts();
+    expect(await bell("dpae_refusee")).toHaveLength(0);
+    expect(await bell("dpae_sans_reponse")).toHaveLength(0);
+    refused = false;
+    sent.length = 0;
+  });
+
   it("envoi réel : indicateur 120, DPAE rangée, accusé rangé par le planificateur, DPAE enregistrée ; permissions et isolation", async () => {
     await expect(sendDpae(as("chef"), contractId, {}, db, fakeUrssaf)).rejects.toThrow(PermissionDeniedError);
     await expect(sendDpae(B.ctx, contractId, {}, db, fakeUrssaf)).rejects.toThrow();
@@ -260,7 +298,7 @@ describe("« Envoyer la DPAE » par l'API URSSAF (simulée)", () => {
     const r = (
       both.find((x) => x.status === "fulfilled") as PromiseFulfilledResult<Awaited<ReturnType<typeof sendDpae>>>
     ).value;
-    expect(r).toEqual({ accepted: true, test: false, fluxId: "FLUX1", registered: false });
+    expect(r).toEqual({ accepted: true, test: false, fluxId: "FLUX1", registered: false, refused: false });
     const file = sent.find((s) => s.url === DEPOT)!.body;
     expect(file).toContain("<FR_DUE_Upload.Test.Indicator>120</FR_DUE_Upload.Test.Indicator>");
     expect(sent.find((s) => s.url === DPAE_API.authUrl)!.body).toContain("<service>98</service>");
