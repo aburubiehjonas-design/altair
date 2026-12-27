@@ -62,12 +62,12 @@ import {
   addNote,
   changeImages,
   dropImages,
-  fillFields,
   drawnLooks,
   type DrawnLook,
   namedWords,
   type ImageChange,
 } from "./page-objects";
+import { fillFields, hideAnswered } from "./form-fields";
 import { fullPagePlacement, pageView } from "./geometry";
 import { exactFontkit } from "@/lib/documents/pdf-scripts";
 import { pdfwrite } from "./pdfwrite";
@@ -650,7 +650,7 @@ async function modifier(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
   const edits = parseEdits(o.modifs ?? "", p.info.pages);
   const masks = edits.filter((e) => e.t === "masquer").length;
   const replaced = edits.filter((e) => e.t === "remplacer").length;
-  const { out, fontNotes, removed, tight, kept } = await applyEdits(dir, p, edits, inputs.slice(1));
+  const { out, fontNotes, removed, tight, kept, before } = await applyEdits(dir, p, edits, inputs.slice(1));
   const covered = replaced - removed.length;
   const gone = edits.filter((e) => e.t === "image-doc" && (e.d || e.i !== undefined)).length;
   const count = (t: string) => edits.filter((e) => e.t === t).length;
@@ -672,6 +672,7 @@ async function modifier(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
   const output = await pdfOut(dir, out, `${stem(p.name)}-modifie.pdf`, p, {
     pages: p.info.pages,
     minRetention: 0.95,
+    ...(before ? { sourceTextPages: before } : {}),
     removedLines: removed.map((e) => ({ p: e.p, text: e.o })),
   });
   if (tight.length)
@@ -719,15 +720,21 @@ async function applyContentEdits(
   p: PreparedPdf,
   edits: Edit[],
   images: InputFile[],
-): Promise<{ p: PreparedPdf; tight: string[]; kept: number }> {
+): Promise<{ p: PreparedPdf; tight: string[]; kept: number; before?: string[] }> {
   const pics = edits.filter(
     (e): e is Extract<Edit, { t: "image" | "image-doc" }> => e.t === "image" || e.t === "image-doc",
   );
   const fields = edits.filter((e): e is Extract<Edit, { t: "champ" }> => e.t === "champ");
   let tight: string[] = [];
   let kept = 0;
+  let before: string[] | undefined;
   if (!pics.length && !fields.length) return { p, tight, kept };
   const edited = await withPdfLib(dir, p, async (doc) => {
+    before = await textWithoutAnswers(
+      dir,
+      doc,
+      fields.map((e) => e.n),
+    );
     if (fields.length) tight = fillFields(doc, fields, await fieldFont(doc, fields));
     const embedded = new Map<number, EmbeddedImage>();
     const pageOf = new Map<number, ImageChange[]>();
@@ -753,7 +760,22 @@ async function applyContentEdits(
   });
   // Réécriture : les images retirées ne restent pas dans le fichier.
   const path = await rewriteClean(dir, edited);
-  return { p: { ...p, path, viewPath: path }, tight, kept };
+  return { p: { ...p, path, viewPath: path }, tight, kept, before };
+}
+
+/** Texte des pages sans les réponses que l'on remplace, à comparer au résultat ; rien si aucun champ n'était déjà rempli. */
+async function textWithoutAnswers(dir: string, doc: PDFDocument, names: string[]): Promise<string[] | undefined> {
+  const restore = names.length ? hideAnswered(doc, names) : null;
+  if (!restore) return undefined;
+  const bytes = await enregistrerPdf(doc, { useObjectStreams: true, updateFieldAppearances: false });
+  restore();
+  const copy = join(dir, "sans-reponses.pdf");
+  await writeFile(copy, bytes);
+  const r = await runEngine("pdftotext", ["-q", "-enc", "UTF-8", copy, "-"], {
+    cwd: dir,
+    maxOutputBytes: 128 * 1024 * 1024,
+  });
+  return r.code === 0 ? splitPages(r.stdout.toString("utf8"), doc.getPageCount()) : undefined;
 }
 
 /** Cadre en points d'une zone donnée en fractions de la page affichée. */
@@ -811,9 +833,11 @@ export async function applyEdits(
   removed: Extract<Edit, { t: "remplacer" }>[];
   tight: string[];
   kept: number;
+  /** Texte des pages sans les anciennes réponses des champs remplis. */
+  before?: string[];
 }> {
   const content = await applyContentEdits(dir, p, edits, images);
-  const { tight, kept } = content;
+  const { tight, kept, before } = content;
   p = content.p;
   const replaced = edits.filter((e): e is Extract<Edit, { t: "remplacer" }> => e.t === "remplacer");
   const { pushes, places, drawn } = await placesOf(dir, p, replaced);
@@ -952,7 +976,7 @@ export async function applyEdits(
   // Réécriture : l'ancien contenu des pages, remplacé, ne reste pas dans le fichier.
   const done = removed.size ? await rewriteClean(dir, out) : out;
   await textIsThere(dir, done, edits);
-  return { out: done, fontNotes, removed: [...removed], tight, kept };
+  return { out: done, fontNotes, removed: [...removed], tight, kept, before };
 }
 
 /**

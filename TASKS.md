@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.14480.0 (audit 360°, chantier 20, tours 66 à 68) : AltairPDF, formulaires remplis dans « Modifier » : réponses remplacées sans refus, cases « Oui / Non » une par une, coches visibles, longueurs respectées (CA20-189 à CA20-193). Reste : listes à plusieurs réponses, champs calculés.
 - [x] Audit 360°, chantier 04 Marketing, tours 84 à 86 (v0.2915) : clients reconnus dans les demandes de groupe, jour de congés refusé à la saisie, groupes au rapport du mois (C04-327 à C04-331).
 - [x] Audit 360°, chantier 04 Marketing, tours 81 à 83 (v0.2896) : demandes de groupe acceptées suivies jusqu'à leur jour (C04-323 à C04-326).
 - [x] v0.2898.0 (audit 360°, chantier 11, tours 101 à 104) : code postal en deux groupes, code de signature collé, molette sur une case de nombre, catégorie refusée, jours vendus dits « sans vente » (C11-142 à C11-146).
