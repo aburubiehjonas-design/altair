@@ -39,6 +39,20 @@ export default async function CleaningPlanPage({
       : undefined;
   const editZone = typeof sp.zone === "string" ? active.find((z) => z.zone.id === sp.zone)?.zone : undefined;
   const base = est ? `/haccp/nettoyage/plan?e=${est.id}${showArchived ? "&archives=1" : ""}` : "/haccp/nettoyage/plan";
+  const modification = Boolean(editTask || editZone);
+  // C01-050 : sur tablette, le plan vient avant le formulaire d'ajout ; en modification, le formulaire passe en tête, et il est
+  // écrit en premier : posé après puis remonté, il poussait le plan sous le doigt pendant le chargement (C11-121).
+  const formulaires = est && (
+    <div className={`space-y-6 xl:self-start ${modification ? "xl:col-start-2 xl:row-start-1" : "max-sm:order-first"}`}>
+      {editTask ? (
+        <ModifierPoste editTask={editTask} active={active} base={base} est={est} />
+      ) : editZone ? (
+        <RenommerZone editZone={editZone} base={base} est={est} />
+      ) : (
+        <Ajouter active={active} est={est} />
+      )}
+    </div>
+  );
   return (
     <>
       <PageHeader
@@ -66,6 +80,7 @@ export default async function CleaningPlanPage({
         <EmptyState title="Aucun établissement accessible" />
       ) : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.6fr_1fr]">
+          {modification && formulaires}
           <div className="space-y-4">
             {!all.length && (
               <EmptyState title="Aucune zone">
@@ -92,18 +107,7 @@ export default async function CleaningPlanPage({
               <Zone key={zone.id} zone={zone} tasks={tasks} active={active} base={base} />
             ))}
           </div>
-          {/* C01-050 : sur tablette, le plan vient avant le formulaire d'ajout ; en modification, le formulaire passe en tête. */}
-          <div
-            className={`space-y-6 xl:order-none xl:self-start ${editTask || editZone ? "order-first" : "max-sm:order-first"}`}
-          >
-            {editTask ? (
-              <ModifierPoste editTask={editTask} active={active} base={base} est={est} />
-            ) : editZone ? (
-              <RenommerZone editZone={editZone} base={base} est={est} />
-            ) : (
-              <Ajouter active={active} est={est} />
-            )}
-          </div>
+          {!modification && formulaires}
         </div>
       )}
     </>

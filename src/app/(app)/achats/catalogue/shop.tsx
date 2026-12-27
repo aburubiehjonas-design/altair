@@ -294,7 +294,7 @@ export function CatalogShop({
           >
             <ArrowLeft className="h-6 w-6" />
           </button>
-          <h2 className="text-h2 font-bold leading-tight tracking-tight">Mon panier</h2>
+          <h1 className="text-h2 font-bold leading-tight tracking-tight">Mon panier</h1>
         </div>
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6">
           <div className="min-w-0 space-y-4 sm:space-y-5">

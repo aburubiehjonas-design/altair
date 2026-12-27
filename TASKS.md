@@ -8,6 +8,7 @@
 - [x] v0.10220.0 : Aide, audit 360°, tours 75 à 77 : aide à la connexion, note d'hygiène, salaire minimum.
 - [x] v0.2687.0 : audit 360°, chantier 13, tours 100 à 102 : connexions et invitations cloisonnées dans la base (K-773), réglages communs en lecture seule, invitation d'une adresse déjà prise ailleurs, page publique de deux restaurants du même nom (C13-217 à C13-220).
 - [x] v0.2630.0 : audit 360°, chantier 03, tour 48 : export de la mercuriale sur la fiche du fournisseur, prix à 0 € écartés, délais longs (C03-284 à C03-286).
+- [x] v0.2691.0 (audit 360°, chantier 11, tours 75 à 77) : 2 348 boutons ouverts et contrôlés, textes espacés, formulaires vides ; 601 pages mesurées sur un appareil ralenti, trois causes de saut au chargement corrigées.
 - [x] v0.2659.0 (audit 360°, chantier 11, tours 71 à 74) : accessibilité contrôlée sur 786 pages au téléphone et à l'ordinateur (colonnes nommées, titres, fenêtres, contrastes, petites cibles) ; 14 largeurs inhabituelles et v0.2649 contrôlées.
 - [x] v0.2633.0 (audit 360°, chantier 11, tours 67 et 68) : 537 e-mails et 795 notifications relus mot à mot, boutons nommés, « 1er » du mois partout, prix et accords ; plus rien ne dépasse de son cadre à 320 px.
 - [x] v0.2638.0 (audit 360°, chantier 13, tours 96 et 97) : recherche de produits rapide sur les très gros catalogues (C13-213) ; listes de contrôle HACCP lues en une passe (C13-214) ; test des validations sur un texte démesuré.

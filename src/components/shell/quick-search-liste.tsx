@@ -46,13 +46,14 @@ export function ListeRecherche({ r }: { r: RechercheRapide }) {
   return (
     <ul
       id={listId}
-      role="listbox"
-      aria-label="Résultats"
+      // Sans résultat, il n'y a qu'une phrase : une liste de choix vide serait annoncée à tort.
+      role={rows.length ? "listbox" : undefined}
+      aria-label={rows.length ? "Résultats" : undefined}
       className="max-h-[min(60vh,calc(100dvh-10rem))] overflow-y-auto p-2"
       data-quick-results
     >
       {rows.length === 0 && (
-        <li className="px-3 py-6 text-center text-sm text-muted" role="presentation">
+        <li className="px-3 py-6 text-center text-sm text-muted">
           {query.trim()
             ? pending
               ? "Recherche…"
