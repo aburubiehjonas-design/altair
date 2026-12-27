@@ -11,6 +11,7 @@ import { STORE_APPS, storeAppAllows, storeAppFromUserAgent, storeAppOwns } from 
 import { canSearch } from "@/lib/shell/navigation";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { tabletAllowedPath } from "@/lib/services/account/tablets";
+import { dansLeDelai } from "@/lib/delai";
 import { myEmployee } from "@/lib/services/team/my-employee";
 import { siteUrl } from "@/lib/site/url";
 import { SALARIE_GUIDES, guidesFor, guidesForPage, searchHelp, type HelpGuide } from ".";
@@ -34,9 +35,9 @@ const fits = cache(async (s: Ready): Promise<(g: HelpGuide) => boolean> => {
   // Base muette : mieux vaut un guide de trop que pas d'aide.
   const [me, several] = await Promise.all([
     hasPermission(s.ctx, "self.view")
-      ? myEmployee(s.ctx).then((e) => !!e, logged("aide", true))
+      ? dansLeDelai(myEmployee(s.ctx)).then((e) => !!e, logged("aide", true))
       : Promise.resolve(false),
-    listEstablishments(s.ctx).then((l) => l.length > 1, logged("aide", true)),
+    dansLeDelai(listEstablishments(s.ctx)).then((l) => l.length > 1, logged("aide", true)),
   ]);
   const team = !s.tablet && equipeDansHaccp(viewOf(s.org));
   return (g) =>

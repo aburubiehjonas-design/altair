@@ -20,6 +20,9 @@ export interface WeekToPublish {
   empty: boolean;
 }
 
+/** Une saison de fermeture (plage, montagne) et les quatre semaines d'avant. */
+const LONGEST_CLOSURE_WEEKS = 30;
+
 /**
  * Semaine en cours et, à partir du jeudi, semaine prochaine, pas encore publiées. Seulement pour un restaurant qui a publié
  * une des quatre dernières semaines : les autres ne se servent pas de la publication. Une semaine sans shift où le
@@ -48,7 +51,7 @@ export async function weeksToPublish(
         and(
           eq(W.organizationId, ctx.organizationId),
           inArray(W.establishmentId, ids),
-          gte(W.weekStart, addDays(monday, -28)),
+          gte(W.weekStart, addDays(monday, -7 * LONGEST_CLOSURE_WEEKS)),
           lte(W.weekStart, next),
           sql`${W.publishedAt} is not null`,
         ),
@@ -72,7 +75,6 @@ export async function weeksToPublish(
   const nextDue = today >= addDays(monday, 3);
   return ids.flatMap((id) => {
     const mine = published.filter((p) => p.e === id);
-    if (!mine.some((p) => p.week < next)) return [];
     // Publiée pour la salle seulement : la semaine reste à publier tant que la cuisine y a des shifts (C02-108).
     const isDone = (monday: string, isNext: boolean) =>
       mine.some(
@@ -87,6 +89,14 @@ export async function weeksToPublish(
       Array.from({ length: 7 }, (_, i) => addDays(week, i))
         .filter((d) => d >= from)
         .every((d) => openFromSettings(own ? { ...own, closed: own.closed ?? null } : null, d) === false);
+    // Quatre semaines ouvertes sans rien publier : le restaurant ne se sert plus du planning. Les semaines de congés ne
+    // comptent pas, sinon la reprise après une longue fermeture n'était jamais rappelée (C08-235).
+    let since = monday;
+    for (let i = 1, open = 0; i <= LONGEST_CLOSURE_WEEKS && open < 4; i++) {
+      since = addDays(monday, -7 * i);
+      if (!shut(since, since)) open++;
+    }
+    if (!mine.some((p) => p.week >= since && p.week < next)) return [];
     const out: WeekToPublish[] = [];
     if (!isDone(monday, false) && (has(false) || !shut(today, monday)))
       out.push({ establishmentId: id, weekStart: monday, empty: !has(false) });
