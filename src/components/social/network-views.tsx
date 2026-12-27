@@ -517,7 +517,9 @@ export async function NetworkSchedule({ s, network, sp }: { s: Session; network:
       ? socialInsights(s.ctx, est.id).then((r) => r.ideas.find((i) => i.key === ideaKey) ?? null)
       : Promise.resolve(null),
   ]);
-  const ideaPhoto = lib.photos.find((p) => p.id === idea?.mediaId);
+  // « Publier » depuis Mes photos : la photo touchée, même ancienne et hors du choix proposé.
+  const asked = typeof sp.photo === "string" && !reel ? lib.photos.find((p) => p.id === sp.photo) : undefined;
+  const ideaPhoto = asked ?? lib.photos.find((p) => p.id === idea?.mediaId);
   const choices = newestUnusedFirst(lib.photos);
   const pickable = ideaPhoto ? [ideaPhoto, ...choices.filter((p) => p.id !== ideaPhoto.id)] : choices;
   const slot = nextSlot(new Date(requestNow().getTime() + 15 * 60_000), "12:00");
@@ -532,7 +534,7 @@ export async function NetworkSchedule({ s, network, sp }: { s: Session; network:
         {POST_KINDS.map((k) => (
           <Link
             key={k.code}
-            href={`${base(network)}/programmer?type=${k.code}${q}`}
+            href={`${base(network)}/programmer?type=${k.code}${q}${asked ? `&photo=${asked.id}` : ""}`}
             aria-current={kind === k.code ? "page" : undefined}
             className={tab(kind === k.code)}
           >
@@ -576,11 +578,12 @@ export async function NetworkSchedule({ s, network, sp }: { s: Session; network:
               {kind === "carrousel" ? "Photos" : "Photo"}
             </CardTitle>
             <PhotoPicker
-              key={kind}
+              key={`${kind}:${asked?.id ?? ""}`}
               multiple={kind === "carrousel"}
               establishmentId={est.id}
               total={lib.photos.length}
               initial={ideaPhoto ? [ideaPhoto.id] : []}
+              asked={!!asked}
               photos={pickable.map((p) => ({
                 id: p.id,
                 title: p.title,
@@ -715,6 +718,16 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
                   <Badge tone="neutral">Publiée le {fmt.format(p.lastUse)}</Badge>
                 ) : (
                   <Badge tone="success">{p.rank <= 3 ? `Prochaine n° ${p.rank}` : "Jamais publiée"}</Badge>
+                )}
+                {manage && (
+                  <Link
+                    href={`${base(network)}/programmer?e=${est.id}&photo=${p.id}`}
+                    aria-label={`Publier ${p.title}`}
+                    className={`${buttonClass("secondary")} w-full pointer-coarse:h-11`}
+                    data-photo-publish
+                  >
+                    Publier
+                  </Link>
                 )}
               </div>
             </li>
