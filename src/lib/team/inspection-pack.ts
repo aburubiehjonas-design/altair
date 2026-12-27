@@ -212,6 +212,8 @@ export interface PackEmployeeInput {
     nextDue: string | null;
     reinforced?: boolean;
     disability?: boolean;
+    /** Travailleur de nuit (`nightWorkersForVisits`). */
+    night?: boolean;
     file: boolean;
   };
   periodStart: string;

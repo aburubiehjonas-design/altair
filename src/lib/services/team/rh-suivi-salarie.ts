@@ -71,6 +71,8 @@ export interface WatchFacts {
   cdd: { recent: readonly Contract[]; handed: ReadonlySet<string> } | null;
   holidays: Awaited<ReturnType<typeof holidayRights>> | null;
   students: Awaited<ReturnType<typeof studentHours>> | null;
+  /** Travailleurs de nuit dont la visite approche ; null sans droit de voir la santé. */
+  nights: ReadonlySet<string> | null;
 }
 
 /** Échéances d'un salarié sous contrat aujourd'hui (`cur` : contrat ou avenant en vigueur). */
@@ -139,6 +141,7 @@ export function presentEmployee(e: Employee, own: Contract[], cur: Contract, r: 
           next: e.medicalVisitNextDue,
           reinforced: e.reinforcedMedical,
           disability: e.disability,
+          night: r.nights?.has(e.id),
         })?.on ?? null)
       : null,
     birthDate: r.sensitive ? e.birthDate : null,

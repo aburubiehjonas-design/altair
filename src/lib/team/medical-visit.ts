@@ -2,7 +2,8 @@
  * Prochaine visite de suivi en santé au travail (C02-234). Une visite notée sans date suivante ne donnait plus jamais d'alerte :
  * le délai légal la remplace, lu le 27/12/2026 sur le Code du travail numérique (C02-264) :
  * - suivi simple : 5 ans au plus (R4624-16) ;
- * - travailleur handicapé (RQTH) : 3 ans au plus (R4624-17). Nuit et invalidité aussi, mais ALTAIR ne le sait pas : à saisir ;
+ * - travailleur handicapé (RQTH) ou travailleur de nuit (`isNightWorker`, C02-265) : 3 ans au plus (R4624-17). Une pension
+ *   d'invalidité aussi, mais ALTAIR ne la connaît pas : date à saisir ;
  * - suivi renforcé : examen du médecin tous les 4 ans et visite intermédiaire au plus tard 2 ans après (R4624-28), donc jamais
  *   plus de 2 ans entre deux visites.
  * Le médecin du travail peut fixer moins : la date saisie, plus proche, l'emporte alors. Module pur.
@@ -10,6 +11,9 @@
 import { addMonths } from "./development";
 import { isEmployment } from "./embauches";
 import { addDays, ageOn } from "./planning";
+
+/** Suivi rapproché : handicap et travail de nuit. */
+const CLOSE_VISIT_MONTHS = 36;
 
 export interface NextMedicalVisit {
   on: string;
@@ -24,12 +28,25 @@ export function nextMedicalVisit(e: {
   reinforced?: boolean;
   /** Travailleur handicapé (RQTH). */
   disability?: boolean;
+  /** Travailleur de nuit : horaires habituels, lus sur les heures faites (`nightWorkersForVisits`). */
+  night?: boolean;
 }): NextMedicalVisit | null {
   const typed = e.next && (!e.last || e.next > e.last) ? e.next : null;
-  const limit = e.last ? addMonths(e.last, e.reinforced ? 24 : e.disability ? 36 : 60) : null;
+  const limit = e.last
+    ? addMonths(e.last, e.reinforced ? 24 : e.disability || e.night ? CLOSE_VISIT_MONTHS : 60)
+    : null;
   if (typed && (!limit || typed <= limit)) return { on: typed, legal: false };
   return limit ? { on: limit, legal: true } : null;
 }
+
+/**
+ * Faut-il lire ses heures de nuit ? Seulement si la réponse peut changer l'échéance : visite faite, délai de 5 ans sinon, et 3 ans
+ * atteints avant `before` (sans `before` : toujours).
+ */
+export const nightChangesVisit = (
+  e: { last: string | null | undefined; reinforced?: boolean; disability?: boolean },
+  before?: string,
+) => !!e.last && !e.reinforced && !e.disability && (!before || addMonths(e.last, CLOSE_VISIT_MONTHS) <= before);
 
 /**
  * Dernier jour pour la première visite : avant l'embauche pour un mineur (R4624-18), 2 mois pour un apprenti majeur

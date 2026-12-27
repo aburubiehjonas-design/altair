@@ -14,7 +14,7 @@ import { isActiveOn } from "@/lib/team/hr";
 import { addDays, mondayOf, workedMinutes } from "@/lib/team/planning";
 import { sickReturnsTold } from "@/lib/services/team/sick-return";
 import { cpCounted, type LeaveUnit } from "@/lib/team/leave";
-import { holidayRights } from "@/lib/services/team/holiday-rights";
+import { holidayRights, nightWorkersForVisits } from "@/lib/services/team/holiday-rights";
 import { studentHours } from "@/lib/services/team/student-hours";
 import { employeeWorkPermits } from "@/lib/team/work-permits";
 import {
@@ -125,6 +125,8 @@ export async function rhWatch(
         dbx,
       )
     : null;
+  // Visite médicale tous les 3 ans pour un travailleur de nuit (C02-265) ; l'alerte commence 30 jours avant.
+  const nights = sensitive ? await nightWorkersForVisits(ctx, emps, today, addDays(today, 31), dbx) : null;
   const facts: WatchFacts = {
     today,
     sensitive,
@@ -139,6 +141,7 @@ export async function rhWatch(
     cdd,
     holidays,
     students,
+    nights,
   };
   const list: WatchEmployee[] = [];
   let entries = 0,

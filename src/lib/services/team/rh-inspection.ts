@@ -66,6 +66,7 @@ import {
 } from "@/lib/services/compliance/compliance-share";
 import { postingsPdf } from "@/lib/services/compliance/compliance-postings";
 import { presenceMonths, presenceSheetPdf } from "@/lib/services/team/presence-sheet";
+import { nightWorkersForVisits } from "@/lib/services/team/holiday-rights";
 import { personnelRegister } from "@/lib/services/team/team-lecture";
 import { seesCivilStatus } from "@/lib/services/team/team-commun";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -196,6 +197,16 @@ export async function rhInspectionCheck(
   // Mois par mois : signature du planning et jours prévus sans pointage.
   const presence = await presenceMonths(ctx, est.id, months, now, dbx);
 
+  const nights = sensitive
+    ? await nightWorkersForVisits(
+        ctx,
+        people.filter((p) => !p.away).map((p) => p.e),
+        today,
+        pEnd,
+        dbx,
+      )
+    : null;
+
   const out: PackRow[] = people.map(({ e, chains, stays, until, away }) => {
     const permits = employeeWorkPermits(e);
     const p = currentWorkPermit(permits);
@@ -249,6 +260,7 @@ export async function rhInspectionCheck(
                 nextDue: e.medicalVisitNextDue,
                 reinforced: e.reinforcedMedical,
                 disability: e.disability,
+                night: nights?.has(e.id),
                 file: has(e.id, "sante"),
               }
             : null,
