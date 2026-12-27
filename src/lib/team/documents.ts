@@ -270,7 +270,7 @@ export function missingFor(
   if (!em.representativeName) m.push("Nom du représentant de l'employeur (Réglages › Mes restaurants)");
   if (!em.siret && !em.siren) m.push("SIRET de l'établissement ou SIREN de la société");
   if (!em.address) m.push("Adresse de l'établissement");
-  // Un nom en chinois, arabe ou cyrillique sortirait « ?? » dans le PDF (v0.885).
+  // Le nom du contrat est celui de la pièce d'identité, en lettres latines ; la déclaration d'embauche refuse les autres.
   if (horsAlphabetLatin(`${p.firstName}${p.lastName}${p.birthName}`))
     m.push("Nom et prénom du salarié en lettres latines, comme sur sa pièce d'identité ou son titre de séjour");
   if (kind === "contrat" || kind === "avenant") {

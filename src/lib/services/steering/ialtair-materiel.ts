@@ -63,7 +63,7 @@ const GRAVE = lire("bloquantes?|graves?|urgentes?|a l arret|prioritaires?");
 const HORS_SERVICE = lire("(?:equipements?|appareils?|machines?) (?:\\w+ ){0,3}(?:hors service|hs|a l arret)");
 const ENTRETIEN = lire("entretiens?|revisions?|revisee?s?|reviser|entretenue?s?|entretenir|ramonages?|ramonee?s?");
 const REMARCHE = lire(
-  "remarche\\w*|refonctionne\\w*|(?:est|sont) (?:enfin |bien |deja )?reparee?s?|(?:marche|fonctionne)(?: encore| toujours| bien| correctement)?$",
+  "(?:remarche|refonctionne)(?:nt)?(?! (?:pas|plus))|remarcher|(?:est|sont|ete|sera|seront) (?:(?:il|elle|ils|elles|enfin|bien|deja) ){0,3}reparee?s?|(?:marche|fonctionne)(?: encore| toujours| bien| correctement)?$",
 );
 const QUAND = lire(
   "quand|prochaine?s?|derniere?s?|date|entretenue?s?|revisee?s?|ramonee?s?|(?:a jour|en retard)|depuis (?:quand|combien de temps)",
@@ -148,7 +148,10 @@ export function materielDemande(t: string): Materiel | null {
   if (IDENTITE.test(t) && !PANNES.test(t) && !LIVRAISON.test(t)) return { quoi: "identite" };
   if (PANNES.test(t) && GRAVE.test(t) && !REPAREES.test(t)) return { quoi: "graves" };
   if (HORS_SERVICE.test(t)) return { quoi: "graves" };
-  if (REMARCHE.test(t) && !PANNES.test(t) && !lire("quand|qui|combien").test(t)) return { quoi: "remarche" };
+  // « Quand le four a-t-il été réparé ? » disait « aucune panne en cours », sans la date (C06-277).
+  const jourDeReparation = lire("quand (?:\\w+ ){0,6}(?:est|sont|ete|sera|seront) (?:\\w+ ){0,2}reparee?s?").test(t);
+  if (REMARCHE.test(t) && !PANNES.test(t) && (jourDeReparation || !lire("quand|qui|combien").test(t)))
+    return { quoi: "remarche" };
   if (ENTRETIEN.test(t) && QUAND.test(t) && !PANNES.test(t)) return { quoi: "service" };
   return null;
 }
