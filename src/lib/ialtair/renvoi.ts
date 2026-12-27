@@ -24,6 +24,17 @@ export function renvoieALaRegle(ecrit: string): boolean {
   return mots.length <= 10 && !AUTRE_SUJET.test(ecrit) && mots.every((m) => LIAISON.has(m));
 }
 
+/** « Je peux… », « il doit… », « je lui dois… », sans dire de quoi : la suite d'une conversation. */
+const SANS_SUJET =
+  /^(?:(?:et|mais|alors|donc|du coup) )*(?:est ce que )?(?:je|on|il|elle|ils|elles) (?:(?:le|la|les|l|lui|leur|en|y|ne) )*(?:peux|peut|peuvent|dois|doit|doivent|risque|risquent)(?= |$)/;
+const PARLE_D_ARGENT =
+  /(?<= |^)(?:argent|banque|compte|treso\w*|solde|sous|pay\w*|regl\w*|achet\w*|invest\w*|cash|tenir|tient|finir|depens\w*|decouvert|virements?|prelev\w*|financ\w*|permettre|moyens|euros?|factur\w*|fournisseurs?|echeances?|combien)(?= |$)|\d/;
+/** Une suite sans sujet tombée par hasard sur la banque, les factures ou un guide lointain : mieux vaut dire qu'on n'a pas compris. */
+export const reponseAuHasard = (ecrit: string, b: { sujet: string; certitude: string }): boolean =>
+  SANS_SUJET.test(ecrit) &&
+  ((b.sujet === "page" && b.certitude === "partielle") ||
+    (["tresorerie", "a_payer"].includes(b.sujet) && !PARLE_D_ARGENT.test(ecrit)));
+
 /** « Je fais quoi ? », « je prépare quoi ? » : la règle répond en entier. */
 export const demandeLesGestes = (ecrit: string): boolean =>
   /^(?:et )?en attendant$|(?<= |^)(?:fais|fait|faire|prepare|preparer|commence|commencer) (?:quoi|comment)(?= |$)|(?<= |^)(?:que|quoi|comment) (?:je |on |dois je )?(?:dois |doit |peux |peut )?(?:faire|fais|preparer|commencer)(?= |$)/.test(

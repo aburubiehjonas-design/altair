@@ -1078,6 +1078,21 @@ export const heuresTravail: Reponseur = async (d) => {
     parSemaine && total
       ? `${heures(Math.round(total / semaines))} par semaine en moyenne${lignes.length > 1 ? ", toute l'équipe réunie" : ""}. `
       : "";
+  const rang = /(?<= |^)(?:qui|lequel) (?:\w+ ){0,5}(plus|moins)(?= |$)/.exec(d.texte)?.[1];
+  const borneHeures = rang === "moins" ? lignes.at(-1)?.minutes : lignes[0]?.minutes;
+  // À égalité, tous les noms : en citer un seul laisserait croire qu'il a fait plus que les autres.
+  const egaux = lignes.filter((l) => l.minutes === borneHeures);
+  const extreme =
+    !rang || borneHeures === undefined
+      ? ""
+      : egaux.length === lignes.length
+        ? `Tous autant : ${heures(borneHeures)} chacun. `
+        : `Le ${rang} : ${egaux
+            .slice(0, 6)
+            .map((l) => l.nom)
+            .join(
+              ", ",
+            )}${egaux.length > 6 ? ` et ${egaux.length - 6} autres` : ""}, ${heures(borneHeures)}${egaux.length > 1 ? " chacun" : ""}. `;
   return blocChiffres("absences", d, p, {
     ...base,
     texte: borne
@@ -1091,7 +1106,7 @@ export const heuresTravail: Reponseur = async (d) => {
         ? "Aucune heure pointée, validée ou prévue sur cette période."
         : lignes.length === 1
           ? `${moyenne}${lignes[0]!.nom} : ${heures(total)} sur ${pluriel(jours, "jour")}.`
-          : `${moyenne}${/(?<= |^)(?:qui|lequel) (?:\w+ ){0,5}(?:plus|moins)(?= |$)/.test(d.texte) ? `${/moins/.test(d.texte) ? "Le moins" : "Le plus"} : ${(/moins/.test(d.texte) ? lignes.at(-1)! : lignes[0]!).nom}, ${heures((/moins/.test(d.texte) ? lignes.at(-1)! : lignes[0]!).minutes)}. ` : ""}${heures(total)} en tout pour ${pluriel(lignes.length, "personne")}.`,
+          : `${moyenne}${extreme}${heures(total)} en tout pour ${pluriel(lignes.length, "personne")}.`,
     certitude: !lignes.length && !borne ? "absente" : planning ? "partielle" : "sure",
     sources: ["Heures validées, sinon pointages, sinon planning"],
     ...(lignes.length > 1

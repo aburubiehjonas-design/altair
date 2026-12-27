@@ -106,6 +106,68 @@ const APPRENTI: Definition = {
 };
 
 const USAGES: readonly RegleDite[] = [
+  // Tour 103. « Je peux payer la TVA en plusieurs fois ? » : la demande à faire, et non l'argent en banque.
+  {
+    si: [
+      mots("tva|impots?|urssaf|cotisations|taxes?|cfe"),
+      mots(
+        "(?:en )?(?:plusieurs|deux|trois|quatre|2|3|4) (?:fois|mois)|etaler|echelonner|echeancier|delais?(?: de paiement)?",
+      ),
+      mots("pay\\w*|regler|demander|etaler|echelonner|obtenir|avoir"),
+    ],
+    sauf: mots("combien|clients?|fournisseurs?|declar\\w*"),
+    dit: {
+      titre: "Payer un impôt ou l'URSSAF en plusieurs fois",
+      texte:
+        "C'est possible sur demande, mais ce n'est pas un droit. Déclarez toujours à la date prévue, même si vous ne pouvez pas tout payer. Écrivez avant l'échéance : au service des impôts des entreprises pour la TVA et les impôts, depuis votre espace professionnel, ou à l'URSSAF depuis votre compte en ligne. Dites combien vous pouvez payer tout de suite et proposez des dates. Vérifiez avec votre expert-comptable avant d'envoyer la demande.",
+      page: { href: "/banque", label: "Voir la banque" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("bruit|tapage|nuisances? sonores?|musique"),
+      mots("amendes?|risques?|risquer|sanctions?|fermeture administrative|pv"),
+    ],
+    sauf: mots("combien j ai|sacem|equipe|salariee?s?"),
+    dit: {
+      titre: "Ce que vous risquez pour le bruit",
+      texte:
+        "Un bruit constaté par la police ou la gendarmerie : 68 € d'amende, ou 180 € après 45 jours. Un juge peut aller plus loin : amende jusqu'à 1 500 €, travaux et argent dû aux voisins. Si les troubles sont graves et se répètent, le préfet peut fermer le restaurant un temps. Notez ce que vous avez changé après la visite : c'est votre meilleure défense. Source : Service-Public.",
+      source: {
+        label: "Service-Public, bruits d'une activité professionnelle",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F31117",
+      },
+    },
+  },
+  {
+    si: [mots("filtr\\w+"), mots("huiles?|friteuses?|friture")],
+    sauf: mots("combien|quand|dernier\\w*|note|notee?"),
+    dit: {
+      titre: "Filtrer l'huile de friture",
+      texte:
+        "Oui, filtrez-la souvent : les miettes brûlées l'abîment. Attendez qu'elle ait refroidi. Mais filtrer ne répare pas une huile usée : si elle est foncée, fume, mousse ou sent mauvais, changez-la.",
+      page: { href: "/haccp/huiles", label: "Noter un contrôle d'huile" },
+      certitude: "partielle",
+    },
+  },
+  // « Un serveur est arrivé avec 45 minutes de retard » : quoi faire, et non les livraisons en retard.
+  {
+    si: [
+      mots(`${EMPLOYE}|il|elle`),
+      mots(
+        "(?:arrivee?|venue?|la|est) (?:\\w+ ){0,2}(?:avec )?(?:\\d{1,3}|une|un|deux|trois) ?(?:minutes?|min|h|heures?|quart d heure) (?:de |en )retard",
+      ),
+    ],
+    sauf: mots("combien|qui|livreu\\w*|livraisons?|fournisseurs?|clients?|toujours|encore|souvent|fois"),
+    dit: {
+      titre: "Un salarié arrive en retard",
+      texte:
+        "Demandez-lui d'abord ce qui s'est passé, seul à seul. Vérifiez que son heure d'arrivée est juste dans ALTAIR. Vous pouvez ne pas payer le temps qui n'a pas été travaillé, à la minute près, et rien de plus : une amende est interdite. Pour un premier retard, un rappel suffit. Si cela se répète, notez les dates : un avertissement écrit est possible.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
   // Tour 102. « L'huile, je la change tous les combien ? » : la règle, et non le dernier contrôle noté.
   {
     si: [

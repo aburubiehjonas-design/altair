@@ -21,6 +21,28 @@ const NOMBRES = "(?:deux|trois|quatre|cinq|six|sept|huit|neuf|dix)";
 const PAS_UN_PRODUIT =
   "(?!.*(?<= |^)(?:ca|chiffre|marge|seuil|loyer|salaires?|smic|ticket|panier|solde|compte|banque|frigos?|chambres?|congel\\w*|temperature|vitrine|huile de|note|objectif|resultat|benefice|charges?|tva|taux|couverts?|menu|carte|plat|heure|frais|ratio|cout|prime)(?= |$))";
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // « Il reste du poulet rôti d'hier » : un plat déjà cuit, et non le stock.
+  [
+    /^(?:est ce que )?(?:(?:il (?:me |nous )?reste|j ai|on a) (?:encore )?(?:du |de la |de l |des |un |une )(?:\w+ ){0,3}(?:roti\w*|cuite?s?|grille\w*|braise\w*|saute\w*|prepare\w*|mijote\w*|en sauce)|(?:je |on )(?:peux|peut) (?:resservir|reservir|reutiliser|servir) (?:les |des )restes)(?: (?:d hier|de la veille|d avant hier|de ce midi|d hier soir))$/,
+    "que faire des restes de la cuisine",
+  ],
+  // « J'ai deux tables qui n'ont pas payé » : des clients, et non des factures.
+  [
+    /^(?:(?:j ai|on a|il y a) )?(?:une|deux|trois|\d) (?:tables?|clients?) (?:qui )?(?:n ont|n a|ont|a|est|sont) (?:pas paye|partie?s? sans payer|oublie de payer)$/,
+    "un client n a pas paye",
+  ],
+  // « Je pars en vacances une semaine » : ce qu'il faut préparer, et non les congés de l'équipe.
+  [
+    /^je (?:pars|serai|suis) (?:en (?:vacances|conges?)|absente?)(?: (?:pour |pendant )?(?:une semaine|(?:deux|trois|\d) (?:semaines|jours)|la semaine prochaine|demain|bientot))?$/,
+    "je pars en vacances que preparer",
+  ],
+  // « Le steak est revenu trois fois ce soir » : une assiette renvoyée.
+  [
+    /^(?:le|la|les|un|une) (?:\w+ ){1,3}(?:est|sont|a ete|ont ete) (?:revenue?s?|renvoyee?s?)(?: en cuisine)?(?: (?:une|deux|trois|quatre|\d) fois)?(?: (?:ce soir|ce midi|aujourd hui|hier(?: soir| midi)?))?$/,
+    "un client renvoie son plat",
+  ],
+  // « La TVA, c'est pour quand ? » : sa date, et non son montant.
+  [/^(?:et )?(?:la )?tva c est (?:pour )?quand$/, "quand declarer la tva"],
   // « Je veux augmenter mes prix de 3 % » : le calcul, et non la page où le faire.
   [
     /^(?:je veux|je voudrais|j aimerais|je pense|je vais|j envisage d|on veut|on va) (augmenter|monter|baisser|diminuer) (?:tous )?(?:mes|les|nos) prix de (\d+(?:,\d+)?) ?(?:%|pour ?cent)$/,
@@ -2141,6 +2163,32 @@ const PERIODE_DITE = new RegExp(
 const TROIS_MOIS = new RegExp(
   `^compare(?:r|z)?(?: moi)?(?: (?:le ca|les ventes))?(?: (?:de|d|du mois de|en))? (${MOIS_DIT})(?: ${MOIS_DIT})+ et (${MOIS_DIT})$`,
 );
+
+/** Des questions entières reposées avant toute lecture : le calcul, les limites et l'Aide les lisent aussi avec ces mots. */
+const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // « Je voudrais faire un menu à 25 euros » : ce qu'il peut coûter en marchandises.
+  [
+    /^(?:je (?:voudrais|veux|vais|pense)|j aimerais|on (?:veut|voudrait|va)) (?:faire|proposer|creer|lancer|mettre|vendre) (?:un |une )(menu|plat|formule|dessert|entree)(?: \w+){0,3} a (\d{1,3}(?:,\d{1,2})?) ?(?:€|euros?)$/,
+    (m) => `un ${m[1]} a ${m[2]} euros doit me couter combien`,
+  ],
+  // « Je dois changer les prix de la carte » : par où commencer.
+  [
+    /^(?:je|on) (?:dois|doit|veux|veut|voudrais|devrais) (?:changer|revoir|refaire) (?:les |mes |tous les |tous mes )prix(?: (?:de (?:la|ma) carte|du menu))?$/,
+    "comment fixer mes prix",
+  ],
+  // « Je me sers un salaire de combien ? » : celui du patron, et non la masse salariale.
+  [
+    /^(?:(?:je|on) (?:me|se) (?:sers|sert|verse|paie|paye|donne) (?:un salaire (?:de )?)?combien|combien (?:je|on) (?:peux |peut |dois |doit )?(?:me|se) (?:verser?|payer?|servir|donner))$/,
+    "quel salaire je peux me verser",
+  ],
+];
+export function reposer(ecrit: string): string | null {
+  for (const [mots, dit] of REPOSEES) {
+    const m = mots.exec(ecrit);
+    if (m) return typeof dit === "string" ? dit : dit(m);
+  }
+  return null;
+}
 
 /** La question avec les mots connus, ou telle quelle. */
 export function relireTournure(ecrit: string): string {

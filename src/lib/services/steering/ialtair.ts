@@ -13,12 +13,19 @@ import { deuxProduits, entreesEtSorties } from "@/lib/ialtair/familles";
 import { toDecimal } from "@/lib/finance";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { accentuer, majuscule, normaliser } from "@/lib/ialtair/texte";
-import { demandeLesGestes, renvoieALaRegle } from "@/lib/ialtair/renvoi";
+import { demandeLesGestes, renvoieALaRegle, reponseAuHasard } from "@/lib/ialtair/renvoi";
+import { FILET_URGENCE } from "@/lib/ialtair/urgences";
 import { calculNomme } from "@/lib/ialtair/relance";
 import { type Contexte, type Reponse } from "@/lib/ialtair/reponse";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { todayParis } from "@/lib/web/scope";
-import { type Demandeur, type Echange, type Vue, cloturer } from "@/lib/services/steering/ialtair-echange";
+import {
+  type Cloture,
+  type Demandeur,
+  type Echange,
+  type Vue,
+  cloturer,
+} from "@/lib/services/steering/ialtair-echange";
 import { completerQuestion, situerQuestion, reprendreConversation } from "@/lib/services/steering/ialtair-lecture";
 import { corrigerSujet, corrigerSelonNoms } from "@/lib/services/steering/ialtair-corrections";
 import { repondreUrgence, repondreSansContexte, repondreRegle } from "@/lib/services/steering/ialtair-consignes";
@@ -30,6 +37,7 @@ import {
   refuserDonnee,
 } from "@/lib/services/steering/ialtair-gestes";
 import { repondreComptable } from "@/lib/services/steering/ialtair-comptable";
+import { bloc } from "@/lib/services/steering/ialtair-exemples";
 import { lirePortee, repondreSansSujet } from "@/lib/services/steering/ialtair-portee";
 import { lecteurDePeriode, repondreAuxSujets, versLAvenir } from "@/lib/services/steering/ialtair-reponse";
 import { repondrePlateforme } from "@/lib/services/steering/ialtair-plateformes";
@@ -121,19 +129,34 @@ export async function repondre(
     (await repondrePlateforme(e, c)) ??
     (await repondreLimite(e, c, a)) ??
     (await refuserDonnee(e, c));
-  if (sansChiffre) return sansChiffre;
+  if (sansChiffre) return jamaisAuHasard(e, c, sansChiffre, now);
   const portee = lirePortee(e, a);
   const sansSujet = await repondreSansSujet(e, c, a, portee);
-  if (sansSujet) return sansSujet;
+  if (sansSujet) return jamaisAuHasard(e, c, sansSujet, now);
   const lire = lecteurDePeriode(e, portee);
   const p = versLAvenir(e, portee, lire);
-  return conclure(e, c, p, await repondreAuxSujets(e, a, p, lire), lire);
+  return jamaisAuHasard(e, c, conclure(e, c, p, await repondreAuxSujets(e, a, p, lire), lire), now);
+}
+
+const PAS_COMPRIS = bloc({
+  sujet: "incompris",
+  titre: "Je n'ai pas compris",
+  texte: "Je ne vois pas de quoi parle cette suite. Écrivez la question en entier, avec le sujet.",
+  aSavoir: [FILET_URGENCE],
+});
+
+/** « Je peux dire non ? » après une réponse : jamais le solde de la banque ni un guide sans rapport. */
+async function jamaisAuHasard(e: Echange, c: Cloture, r: Reponse, now: Date): Promise<Reponse> {
+  const [b, ...reste] = r.blocs;
+  if (!e.avant?.derniere || e.suiteLue || !b || reste.length || !reponseAuHasard(normaliser(e.motsEcrits), b)) return r;
+  return (await redireLaRegle(e, now, true)) ?? c.fin([PAS_COMPRIS], c.propose());
 }
 
 /** « Ça dure combien de temps ? » après une règle du métier : la règle, sans chiffre au hasard, et en disant que le détail manque. */
-async function redireLaRegle(e: Echange, now: Date): Promise<Reponse | null> {
+async function redireLaRegle(e: Echange, now: Date, certaine = false): Promise<Reponse | null> {
   const { avant } = e;
-  if (!avant?.derniere || avant.sujets.length || e.suiteLue || !renvoieALaRegle(normaliser(e.motsEcrits))) return null;
+  if (!avant?.derniere || avant.sujets.length || e.suiteLue || !(certaine || renvoieALaRegle(normaliser(e.motsEcrits))))
+    return null;
   const r = await repondre(e.ctx, avant.derniere, e.vue, null, now);
   const [b, ...reste] = r.blocs;
   if (!b || reste.length || b.titre === "Je n'ai pas compris") return null;
