@@ -248,7 +248,15 @@ describe("dossier contrôle URSSAF", () => {
     // Le lien RH n'ouvre pas le dossier du module Conformité.
     await expect(publicShareView(r.token, T, null)).rejects.toThrow(ShareUnavailableError);
     const list = await listRhShares(A.ctx, est);
-    expect(list[0]!.accessCount).toBe(2);
+    expect(list[0]).toMatchObject({ accessCount: 2, state: "actif" });
+    // C16-254 : la personne qui a donné le lien est partie, la liste ne dit plus « Actif » à côté d'un lien mort.
+    const [gone] = await db
+      .insert(schema.users)
+      .values({ email: "partie-rh@example.test", displayName: "Partie", passwordHash: "x" })
+      .returning();
+    await db.update(schema.inspectionShares).set({ createdBy: gone!.id }).where(eq(schema.inspectionShares.id, r.id));
+    expect((await listRhShares(A.ctx, est))[0]!.state).toBe("sans_auteur");
+    await expect(publicRhShareView(r.token, null)).rejects.toThrow(ShareUnavailableError);
     await revokeRhShare(A.ctx, est, r.id);
     await expect(publicRhShareView(r.token, null)).rejects.toThrow(ShareUnavailableError);
     await expect(

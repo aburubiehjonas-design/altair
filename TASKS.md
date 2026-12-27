@@ -719,7 +719,7 @@
 - [x] Audit 360°, chantier 16, notifications, tours 87 et 88 (v0.2727) : DPAE refusée ou sans réponse signalée à celui qui l'a envoyée, lecture Pennylane incomplète dite une fois, commande récurrente non préparée jamais tue.
 - [x] Audit 360°, chantier 16, notifications, tours 89 et 90 (v0.2753) : « prévenu » affiché seulement si quelqu'un a reçu l'alerte (C16-231), planning à signer non reçu nommé (C16-232), deux envois en tout ou rien (C16-233).
 - [x] Audit 360°, chantier 16, notifications, tours 91 à 96 : le maître d'hôtel et le serveur ouvrent la page Réservations où mènent leurs alertes (C16-234), clôture Cashpad incomplète dite une fois (C16-235), chaque page ouverte avec 20 comptes de rôles différents (C16-236, C16-237). v0.2783.0.
-- [ ] Audit 360°, chantier 16, notifications, tours 100 à 102 : tous les textes d'alerte et d'e-mail produits par les tests relus, 9 corrigés (C16-240 à C16-246).
+- [x] v0.2809.0 : audit 360°, chantier 16, notifications, tours 100 à 102 : tous les textes d'alerte et d'e-mail produits par les tests relus, 9 corrigés (C16-240 à C16-246).
 - [x] Audit 360°, chantier 16, notifications, tours 97 à 99 : alerte d'un groupe du Club jamais perdue (C16-238), contrôle du journal et son alerte ensemble (C16-239), alertes des autres chantiers relues. v0.2795.0.
 - [x] Audit 360°, chantier 16, notifications, tour 52 (v0.2485) : connexion Apple coupée reprise tout de suite, téléphones Android gardés si Firebase est mal réglé, alertes avant la newsletter, nouveaux essais à l'heure.
 - [x] Audit 360°, chantier 16, notifications, tour 53 (v0.2158) : un seul rappel non lu à la fois pour les papiers, l'entretien, la sécurité et les thermomètres.
@@ -777,6 +777,7 @@
 - [x] Audit 360°, chantier 16, notifications, tour 39 (v0.1442) : le lien d'un e-mail vers un endroit précis d'une page ouvre la bonne société et marque l'alerte comme lue.
 - [ ] Audit 360°, chantier 16, notifications, tours 103 à 105 : documents déposés annoncés au salarié, salariés sans accès nommés, aucun lien refusé vers Mon planning (C16-247 à C16-250).
 - [ ] Audit 360°, chantier 16, notifications, tours 106 à 108 : pointage corrigé et congé accepté puis retiré, le salarié est prévenu (C16-251, C16-252).
+- [ ] Audit 360°, chantier 16, notifications, tours 109 à 111 : bon de commande refusé par la boîte du fournisseur annoncé à l'acheteur, liens de contrôleur sans auteur affichés comme arrêtés (C16-253, C16-254).
 - [x] Notifications, lot 2 (v0.935) : un téléphone rattaché à toutes les sociétés de la personne, alerte ouverte dans la bonne société (migration 0311, K-901).
 - [x] IA.LTAIR, assistant de direction (v0.913, chantier 15 de l'audit 360°) : questions, comptes rendus, points anormaux, pistes de rentabilité, historique privé ; ciel 3D allégé.
 - [ ] IA.LTAIR : enrichir les tournures comprises avec les questions réelles (K-915).

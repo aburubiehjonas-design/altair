@@ -60,6 +60,8 @@ import {
   MAX_ACTIVE_SHARES,
   SHARE_DURATIONS,
   ShareUnavailableError,
+  auteurValable,
+  etatDesLiens,
   shareState,
 } from "@/lib/services/compliance/compliance-share";
 import { postingsPdf } from "@/lib/services/compliance/compliance-postings";
@@ -758,6 +760,8 @@ export async function listRhShares(ctx: AccessContext, establishmentId: string, 
       id: S.id,
       inspectorCode: S.inspectorCode,
       label: S.label,
+      scope: S.scope,
+      createdBy: S.createdBy,
       createdByName: S.createdByName,
       createdAt: S.createdAt,
       expiresAt: S.expiresAt,
@@ -771,7 +775,10 @@ export async function listRhShares(ctx: AccessContext, establishmentId: string, 
     .where(and(eq(S.organizationId, ctx.organizationId), eq(S.establishmentId, est.id), eq(S.scope, "rh")))
     .orderBy(desc(S.createdAt))
     .limit(30);
-  return rows.map((r) => ({ ...r, state: shareState(r, now), inspectorLabel: packInspectorLabel(r.inspectorCode) }));
+  return (await etatDesLiens(rows, ctx.organizationId, est.id, now, dbx)).map((r) => ({
+    ...r,
+    inspectorLabel: packInspectorLabel(r.inspectorCode),
+  }));
 }
 
 /** Coupe un lien contrôleur RH (il reste dans la liste, marqué « Révoqué »). */
@@ -822,8 +829,7 @@ async function resolveRhShare(token: string, now: Date, dbx: DB) {
   )
     throw new ShareUnavailableError();
   const ctx = await loadAccessContext(share.createdBy, share.organizationId, dbx);
-  if (!ctx || !hasPermission(ctx, "team.manage")) throw new ShareUnavailableError();
-  if (ctx.establishmentIds && !ctx.establishmentIds.includes(share.establishmentId)) throw new ShareUnavailableError();
+  if (!auteurValable("rh", ctx, share.establishmentId)) throw new ShareUnavailableError();
   return {
     share,
     ctx,

@@ -25,7 +25,7 @@ import {
   pickPieces,
   type PieceView,
 } from "@/lib/services/administratif/administratif-board";
-import { canGive } from "@/lib/services/administratif/administratif-dossier";
+import { canGive } from "@/lib/administratif/droits";
 import { consentedPieces, listAdminShares } from "@/lib/services/administratif/administratif-share";
 import { SHARE_DURATIONS } from "@/lib/services/compliance/compliance-share";
 import { pluriel } from "@/lib/format/pluriel";
@@ -292,7 +292,10 @@ export default async function ControlePage({
                   fileQuery={file(given)}
                   active={shares.map((x) => ({
                     id: x.id,
-                    text: `${x.label ? `Donné à ${x.label}, ` : "Accès "}valable jusqu'au ${dt(x.expiresAt)} · ${pluriel(x.accessCount, "ouverture")}`,
+                    text:
+                      x.state === "sans_auteur"
+                        ? `${x.label ? `Donné à ${x.label}` : "Accès"} : ne s'ouvre plus, ${x.createdByName} n'a plus les droits sur ce dossier. Donnez un nouvel accès.`
+                        : `${x.label ? `Donné à ${x.label}, ` : "Accès "}valable jusqu'au ${dt(x.expiresAt)} · ${pluriel(x.accessCount, "ouverture")}`,
                   }))}
                 />
               ) : (

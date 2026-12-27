@@ -13,7 +13,7 @@ import { PDFDocument, StandardFonts } from "pdf-lib";
 import { openPdf } from "@/lib/pdf-engine/open-pdf";
 import { pdfText } from "@/lib/documents/pdf-text";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { type AccessContext } from "@/lib/auth/permissions";
 import { STATE_LABEL, cleanPieces, pieceByCode, type ControlDef } from "@/lib/administratif/catalogue";
 import { mustLogDownload } from "@/lib/business-docs/rules";
 import { renderPdf, type Block } from "@/lib/documents/pdf";
@@ -405,11 +405,6 @@ export async function adminDossier(ctx: AccessContext, o: DossierInput, dbx: DB 
     fileName: `dossier-${o.bare ? given[0]!.code.replace(/[^a-z0-9]/gi, "-") : o.control.code}-${todayParis(now)}.zip`,
   };
 }
-
-/** Droit de donner un dossier : gérer la conformité ou l'équipe (rôle RH). */
-export const canGive = (ctx: AccessContext) =>
-  hasPermission(ctx, "compliance.view") &&
-  (hasPermission(ctx, "compliance.manage") || hasPermission(ctx, "team.manage"));
 
 const MIME: Record<string, string> = {
   pdf: "application/pdf",

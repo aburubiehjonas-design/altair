@@ -18,8 +18,9 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { inspectorByCode } from "@/lib/compliance/inspections";
 import { docCategoryLabel } from "@/lib/business-docs/rules";
+import { canGive } from "@/lib/administratif/droits";
 import { hashToken } from "@/lib/services/core/auth";
-import { loadAccessContext } from "@/lib/services/core/access";
+import { loadAccessContext, loadAccessContexts } from "@/lib/services/core/access";
 import { ComplianceError } from "@/lib/services/compliance/compliance";
 import { sosDossier, sosFile } from "@/lib/services/compliance/compliance-sos";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -35,6 +36,39 @@ export const MAX_ACTIVE_SHARES = 10;
 export type ShareState = "actif" | "expire" | "revoque";
 export const shareState = (r: { revokedAt: Date | null; expiresAt: Date }, now: Date): ShareState =>
   r.revokedAt ? "revoque" : r.expiresAt.getTime() <= now.getTime() ? "expire" : "actif";
+
+/** Droits que l'auteur d'un lien doit garder, par sorte de dossier. */
+const DROITS_AUTEUR: Record<string, (author: AccessContext) => boolean> = {
+  haccp: (a) => hasPermission(a, "haccp.view"),
+  rh: (a) => hasPermission(a, "team.manage"),
+  conformite: (a) => hasPermission(a, "compliance.view") && hasPermission(a, "documents.view"),
+  administratif: canGive,
+};
+/** Le lien agit avec les droits de son auteur : parti, ou privé de ce dossier ou de ce restaurant, il ne s'ouvre plus. */
+export const auteurValable = (
+  scope: string,
+  author: AccessContext | null | undefined,
+  establishmentId: string,
+): author is AccessContext =>
+  !!author &&
+  !!DROITS_AUTEUR[scope]?.(author) &&
+  (!author.establishmentIds || author.establishmentIds.includes(establishmentId));
+
+/**
+ * État de chaque lien d'un restaurant, tel que le contrôleur le constate (C01-314, C16-254) : « sans_auteur » quand il est encore
+ * dans les temps mais ne s'ouvre plus. L'écran disait « Actif » en vert à côté d'un lien mort.
+ */
+export async function etatDesLiens<
+  T extends { scope: string; createdBy: string | null; revokedAt: Date | null; expiresAt: Date },
+>(rows: T[], organizationId: string, establishmentId: string, now: Date, dbx: DB) {
+  const actifs = rows.filter((r) => shareState(r, now) === "actif").flatMap((r) => (r.createdBy ? [r.createdBy] : []));
+  const authors = await loadAccessContexts([...new Set(actifs)], organizationId, dbx);
+  return rows.map(({ createdBy, ...r }) => {
+    const state = shareState(r, now);
+    const mort = state === "actif" && !auteurValable(r.scope, authors.get(createdBy ?? ""), establishmentId);
+    return { ...r, state: mort ? ("sans_auteur" as const) : state };
+  });
+}
 
 export type CreateShareInput = {
   establishmentId: string;
@@ -124,6 +158,8 @@ export async function listInspectionShares(
       id: S.id,
       inspectorCode: S.inspectorCode,
       label: S.label,
+      scope: S.scope,
+      createdBy: S.createdBy,
       createdByName: S.createdByName,
       createdAt: S.createdAt,
       expiresAt: S.expiresAt,
@@ -135,9 +171,8 @@ export async function listInspectionShares(
     .where(and(eq(S.organizationId, ctx.organizationId), eq(S.establishmentId, est.id), eq(S.scope, "conformite")))
     .orderBy(desc(S.createdAt))
     .limit(50);
-  return rows.map((r) => ({
+  return (await etatDesLiens(rows, ctx.organizationId, est.id, now, dbx)).map((r) => ({
     ...r,
-    state: shareState(r, now),
     inspectorLabel: inspectorByCode(r.inspectorCode)?.label ?? r.inspectorCode,
   }));
 }
@@ -197,9 +232,7 @@ async function resolveShare(token: string, now: Date, dbx: DB) {
   if (!share || share.scope !== "conformite" || shareState(share, now) !== "actif" || !share.createdBy)
     throw new ShareUnavailableError();
   const ctx = await loadAccessContext(share.createdBy, share.organizationId, dbx);
-  if (!ctx || !hasPermission(ctx, "compliance.view") || !hasPermission(ctx, "documents.view"))
-    throw new ShareUnavailableError();
-  if (ctx.establishmentIds && !ctx.establishmentIds.includes(share.establishmentId)) throw new ShareUnavailableError();
+  if (!auteurValable("conformite", ctx, share.establishmentId)) throw new ShareUnavailableError();
   return { share, ctx };
 }
 
