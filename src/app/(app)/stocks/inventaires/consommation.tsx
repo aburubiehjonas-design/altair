@@ -30,6 +30,8 @@ export function ConsommationReelle({
   const uncounted =
     calc &&
     Money.sum(calc.opening.lines.filter((l) => !atEnd.has(l.line.itemId)).map((l) => Money.of(l.line.value ?? "0")));
+  // Une catégorie négative se cachait derrière un total positif (CMD-345).
+  const negative = calc?.byCategory.filter((c) => c.consumption.isNegative()) ?? [];
   return (
     <Card>
       <CardTitle
@@ -158,9 +160,12 @@ export function ConsommationReelle({
                   </Alert>
                 </div>
               )}
-              {calc.total.consumption.isNegative() && (
-                <div className="mt-3">
-                  <Alert tone="warning" title="Consommation négative">
+              {negative.length > 0 && (
+                <div className="mt-3" data-consommation-negative>
+                  <Alert
+                    tone="warning"
+                    title={`Consommation négative : ${negative.map((c) => catLabel(c.category)).join(", ")}`}
+                  >
                     Le stock final dépasse le stock initial plus les achats : une facture manque probablement, ou un
                     comptage est erroné.
                   </Alert>
