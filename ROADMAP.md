@@ -1,6 +1,6 @@
 # Feuille de route
 
-**27/12/2026 (v0.11800)** : Google, tours 63 à 68 : réponses et actualités gardées en attente si la fiche est suspendue, une seule alerte, rien ne reste « en cours » sans fin, réponse prévue quand le client monte sa note.
+**27/12/2026 (v0.2781)** : Google, tours 63 à 68 : réponses et actualités gardées en attente si la fiche est suspendue, une seule alerte, rien ne reste « en cours » sans fin, réponse prévue quand le client monte sa note.
 
 **27/12/2026 (v0.2753)** : Marketing, tours 63 à 65 : allergies, préférences et récompense du client dans la liste des réservations ; avis confié sans réponse automatique ; jours fermés de HACCP comparés à la réservation en ligne ; publicité pendant une fermeture signalée ; plats retirés hors des publications automatiques.
 
