@@ -37,8 +37,10 @@ export interface CalendarCompany {
   id: string;
   name: string;
   settings: { fiscalYearEndMonth: number | null; corporateTax: boolean | null; dsnDay: 5 | 15 | null } | null;
-  /** Salariés sous contrat à la date du jour (module Équipe). */
+  /** Salariés sous contrat à la date du jour qui comptent dans les seuils (sans apprentis ni professionnalisation). */
   headcount: number;
+  /** Tous les salariés sous contrat, apprentis compris : une DSN est due dès le premier. */
+  employed: number;
   establishments: { id: string; name: string; vatRegime: VatRegime | null; vatDueDay: number | null }[];
 }
 
@@ -113,7 +115,7 @@ export function buildDeadlines(
       }
     }
     // DSN et cotisations : chaque mois où la société emploie au moins une personne.
-    if (c.headcount > 0) {
+    if (c.employed > 0) {
       const day = dsnDayFor(c);
       for (let m = `${from.slice(0, 7)}-01`; m <= to; m = addMonthsClamped(m, 1)) {
         const due = `${m.slice(0, 7)}-${pad(day)}`;
@@ -123,7 +125,7 @@ export function buildDeadlines(
           date: due,
           kind: "social",
           title: `DSN et cotisations URSSAF (paie ${deMois(monthName(addMonthsClamped(m, -1)))})`,
-          detail: `${pluriel(c.headcount, "salarié")} sous contrat aujourd'hui : DSN le ${day} du mois. Préparée par le cabinet de paie avec les éléments variables d'ALTAIR (Équipe › Paie).`,
+          detail: `${pluriel(c.employed, "salarié")} sous contrat aujourd'hui : DSN le ${day} du mois. Préparée par le cabinet de paie avec les éléments variables d'ALTAIR (Équipe › Paie).`,
           source: DSN_SOURCE,
         });
       }

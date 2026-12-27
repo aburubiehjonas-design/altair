@@ -17,7 +17,7 @@ import { attachInvoice, detachInvoice, invoiceElsewhere } from "@/lib/services/c
 import { db } from "@/lib/db/pool";
 import { dayWords } from "@/lib/maintenance/passage";
 import { visitMessage } from "@/lib/maintenance/visit";
-import { addIssueNote } from "@/lib/services/compliance/maintenance-suivi";
+import { addIssueNote, addPrecision } from "@/lib/services/compliance/maintenance-suivi";
 import { recordVisit } from "@/lib/services/compliance/maintenance-visite";
 import { siPersonne } from "@/lib/notify/prevenu";
 import { Money, formatEUR } from "@/lib/finance";
@@ -120,6 +120,14 @@ export async function addIssueNoteAction(_p: FormState, f: FormData): Promise<Fo
       : visitOn
         ? `Passage noté pour le ${dayWords(visitOn)}, toute l'équipe le voit.`
         : "Nouvelle notée, toute l'équipe la voit.";
+  });
+}
+/** « Toujours en panne », ou une précision : pour qui signale sans gérer (C06-270). */
+export async function addPrecisionAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run("maintenance.report", async (ctx) => {
+    const r = await addPrecision(ctx, str(f, "id"), str(f, "note"));
+    return `${r.reopened ? "Panne rouverte." : "Précision ajoutée."}${siPersonne(r.told, false) || (r.told ? " Les responsables sont prévenus." : "")}`;
   });
 }
 export async function setIssueStatusAction(_p: FormState, f: FormData): Promise<FormState> {

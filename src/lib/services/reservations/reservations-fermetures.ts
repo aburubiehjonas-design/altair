@@ -13,6 +13,7 @@ import { hoursFromWeek } from "@/lib/seo/consistency";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { closedDays } from "@/lib/services/marketing/post-facts";
 import { googleListingInfo } from "@/lib/services/marketing/seo";
+import { ReservationError } from "@/lib/services/reservations/reservations-commun";
 import { getOnlineSettings } from "@/lib/services/reservations/online-booking";
 import { listServices, MAX_CLOSED_DAYS, upcomingExceptions } from "@/lib/services/reservations/reservations-services";
 
@@ -131,6 +132,24 @@ export async function closedAmong(
   await requireEstablishment(ctx, establishmentId, dbx);
   const isShut = await notedClosures(ctx, establishmentId, today, dbx);
   return new Set(isShut ? days.filter((d) => d >= today && isShut(d)) : []);
+}
+
+/**
+ * Réservation prise ou déplacée par l'équipe un jour de congés ou de travaux (C04-327) : seule la fermeture de la page en
+ * ligne était contrôlée, et l'alerte n'arrivait qu'après, une fois le client confirmé.
+ */
+export async function refuseClosedDay(
+  ctx: AccessContext,
+  establishmentId: string,
+  today: string,
+  day: string,
+  dbx: DB = defaultDb,
+): Promise<void> {
+  assertPermission(ctx, "reservations.view");
+  if ((await closedAmong(ctx, establishmentId, today, [day], dbx)).size)
+    throw new ReservationError(
+      "Impossible : le restaurant est noté fermé ce jour-là. Cochez « Accepter quand même » pour forcer.",
+    );
 }
 
 /**

@@ -114,13 +114,13 @@ const PHRASES: Record<string, string> = {
   "demander-un-acces":
     "je n'ai pas le droit d'ouvrir la page | accès refusé | on me dit que je n'ai pas l'autorisation | je n'ai pas le droit d'ouvrir cette page | page interdite | je ne vois pas les finances | il manque un bouton chez moi | vous n'avez pas accès à cette page",
   "relever-les-temperatures":
-    "remplir le cahier d'hygiène | on écrit où les températures du jour | le cahier haccp papier c'est fini | noter la température du matin | prendre la température des frigos | faire les relevés du jour | noter la température de la chambre froide | faire le relevé du matin | le frigo est trop chaud | le congélateur est remonté en température | j'ai oublié le relevé d'hier | prendre les températures | combien doit faire un frigo | quelle température pour le congélateur | combien il fait dans le frigo | la vitrine est à dix degrés | le frigo est à sept | température anormale dans la chambre froide | thermomètre du frigo trop haut | la glace fond",
+    "noter un relevé de température | remplir le cahier d'hygiène | on écrit où les températures du jour | le cahier haccp papier c'est fini | noter la température du matin | prendre la température des frigos | faire les relevés du jour | noter la température de la chambre froide | faire le relevé du matin | le frigo est trop chaud | le congélateur est remonté en température | j'ai oublié le relevé d'hier | prendre les températures | combien doit faire un frigo | quelle température pour le congélateur | combien il fait dans le frigo | la vitrine est à dix degrés | le frigo est à sept | température anormale dans la chambre froide | thermomètre du frigo trop haut | la glace fond",
   "ajouter-un-frigo":
     "j'ai acheté un nouveau frigo | nouvelle chambre froide | ajouter un congélateur ou une vitrine réfrigérée | nouveau frigo en cuisine | acheté une armoire froide | créer une chambre froide | ajouter un congélateur | mettre la vitrine réfrigérée dans les relevés | un frigo manque dans la liste | changer le nom d'un frigo",
   "controler-une-livraison":
-    "on m'a livré du poulet trop chaud | viande livrée trop chaude | livré trop chaud | le camion est arrivé chaud | poisson arrivé chaud | vérifier la température à la livraison | le livreur a laissé les produits dehors | produits frais livrés tièdes | refuser un produit abîmé | vérifier la marchandise à l'arrivée | prendre la température du camion | refuser un colis abîmé | le poisson livré n'est pas frais | contrôle à réception | la viande est arrivée tiède | produit livré avec une date trop courte | noter la température à la réception | le poisson sent mauvais | le lait est arrivé chaud | le livreur a laissé la glace au soleil | les cartons sont mouillés | colis ouvert à la livraison | produits surgelés arrivés fondus | les légumes arrivent abîmés | le poisson livré ne sent pas bon | le camion n'était pas froid | la marchandise est arrivée tiède | refuser une livraison | la barquette est ouverte",
+    "noter une réception | noter une livraison reçue | on m'a livré du poulet trop chaud | viande livrée trop chaude | livré trop chaud | le camion est arrivé chaud | poisson arrivé chaud | vérifier la température à la livraison | le livreur a laissé les produits dehors | produits frais livrés tièdes | refuser un produit abîmé | vérifier la marchandise à l'arrivée | prendre la température du camion | refuser un colis abîmé | le poisson livré n'est pas frais | contrôle à réception | la viande est arrivée tiède | produit livré avec une date trop courte | noter la température à la réception | le poisson sent mauvais | le lait est arrivé chaud | le livreur a laissé la glace au soleil | les cartons sont mouillés | colis ouvert à la livraison | produits surgelés arrivés fondus | les légumes arrivent abîmés | le poisson livré ne sent pas bon | le camion n'était pas froid | la marchandise est arrivée tiède | refuser une livraison | la barquette est ouverte",
   "cocher-le-nettoyage":
-    "la hotte n'est pas nettoyée | nettoyer la chambre froide | on a fini le ménage | qui doit nettoyer ce soir | nettoyer les frigos et les sols | valider le nettoyage | valider le ménage du soir | j'ai nettoyé la hotte | dire que le sol est lavé | nettoyage fait | qui a fait le ménage | plan de nettoyage du jour | la plonge est propre | qui a lavé les toilettes | qui a nettoyé la cuisine hier | est-ce que le sol a été lavé | qui a fait le ménage hier soir",
+    "noter un nettoyage | la hotte n'est pas nettoyée | nettoyer la chambre froide | on a fini le ménage | qui doit nettoyer ce soir | nettoyer les frigos et les sols | valider le nettoyage | valider le ménage du soir | j'ai nettoyé la hotte | dire que le sol est lavé | nettoyage fait | qui a fait le ménage | plan de nettoyage du jour | la plonge est propre | qui a lavé les toilettes | qui a nettoyé la cuisine hier | est-ce que le sol a été lavé | qui a fait le ménage hier soir",
   "changer-le-plan-de-nettoyage":
     "ajouter une tâche de ménage | nettoyer la hotte une fois par mois | modifier qui nettoie quoi | nettoyer la hotte chaque semaine | modifier la fréquence du nettoyage | enlever une zone à nettoyer | créer le plan de nettoyage | changer le produit utilisé | ajouter les toilettes au nettoyage",
   "annuler-un-releve-faux":
@@ -146,7 +146,7 @@ const PHRASES: Record<string, string> = {
   "verifier-les-rappels-de-produits":
     "un produit rappelé à la radio | lot contaminé à la listeria | rappel conso | est-ce que j'ai ce produit dangereux | un produit est rappelé | alerte listeria | un lot dangereux vendu par mon fournisseur | produits retirés de la vente | salmonelle dans des œufs | ai-je un produit concerné par un rappel | une alerte sur un fromage | on parle d'un produit dangereux aux informations | des boîtes de conserve à ne pas manger | camembert contaminé",
   "remplir-une-liste-de-controle":
-    "la check-list d'ouverture | vérifications avant le service | liste de fermeture | checklist d'ouverture | contrôle avant de fermer | liste des choses à faire à la fermeture | vérifier le gaz avant de partir | tâches du matin avant le service | qui a fermé hier soir",
+    "remplir une checklist | remplir une liste de contrôle | la check-list d'ouverture | vérifications avant le service | liste de fermeture | checklist d'ouverture | contrôle avant de fermer | liste des choses à faire à la fermeture | vérifier le gaz avant de partir | tâches du matin avant le service | qui a fermé hier soir",
   "preparer-un-controle-dhygiene":
     "la répression des fraudes arrive | l'inspecteur vient d'entrer | contrôle des services vétérinaires | être prêt pour une inspection | les services vétérinaires sont là | contrôle sanitaire surprise | la ddpp arrive | l'inspectrice d'hygiène demande le classeur | montrer les relevés au contrôleur | quoi montrer aux services d'hygiène | sortir le dossier haccp en pdf | la dame de l'hygiène est arrivée | on m'annonce un contrôle sanitaire demain | il veut voir les températures | un inspecteur est en cuisine | l'inspecteur arrive dans dix minutes | un inspecteur est à la porte | l'inspecteur est là | inspection surprise | comment prouver que la chambre froide est propre | montrer que le nettoyage est fait | prouver mes relevés de température | montrer que tout est aux normes",
   "donner-un-acces-au-controleur":
@@ -334,7 +334,7 @@ const PHRASES: Record<string, string> = {
   "declarer-une-perte":
     "combien j'ai perdu en poubelle ce mois | ce qu'on a jeté ce mois | je jette trop de nourriture | on a jeté des plats ce soir | le poulet a une drôle d'odeur | la viande sent mauvais | deux kilos de saumon à jeter | j'ai de la viande à jeter | jeter de la marchandise | j'ai cassé des bouteilles | plat renversé | produits périmés à la poubelle | j'ai jeté de la viande | produit périmé à la poubelle | assiette cassée | gaspillage | une bouteille s'est brisée | plat renvoyé par un client et jeté | vol de marchandise | nourriture perdue | j'ai fait brûler un gratin | la salade ne sent pas bon | j'ai fait tomber une caisse | œufs périmés | mon apprenti a renversé la sauce | le plat est raté | tout le bac est à jeter | casse de verres | les avocats sont trop mûrs | fruits pourris | légumes fanés à jeter | les légumes sont pourris | des fruits abîmés à jeter | la marchandise a tourné | on a brûlé une plaque | un plat est tombé par terre | des bouteilles cassées | les fruits sont trop mûrs | tout le bac est à la poubelle | la viande sent mauvais | le frigo est tombé en panne et tout est perdu | on a trop cuisiné hier | il reste trop de plats en fin de service | trop de préparation à jeter | j'ai commandé trop de poisson il part à la poubelle | trop de légumes ils vont pourrir | on m'a volé une bouteille | il manque une bouteille au bar | tout ce qu'on a jeté cette semaine | invendus du jour",
   "creer-une-fiche-technique":
-    "combien de verres par bouteille de vin | coût d'un verre de vin | mettre un menu enfant | ajouter un plat à la carte | faire un nouveau plat | écrire la recette d'un plat | nouveau plat à la carte | combien me coûte un plat | quantités d'une recette | écrire une recette | calculer le coût d'un plat | ingrédients d'un plat | nouvelle recette à la carte | coût matière | ajouter un nouveau dessert | grammage | c'est quoi une fiche technique | modifier une recette | j'ai changé un ingrédient dans mon plat | combien me revient ma pizza | ce que me rapporte un plat | coût d'une assiette | combien de portions je fais avec dix kilos | la part de gâteau me revient à combien | mettre ma carte dans le logiciel | recette du jour | la recette d'un dessert | une recette de mousse au chocolat | combien me coûte vraiment un plat | le coût d'une assiette | combien coûte mon steak frites | ce que me revient un dessert | calculer le coût des ingrédients | coût matière d'une pizza | changer le menu du midi | mettre un nouveau plat à la carte | je change ma carte | on ne sert plus ce plat | enlever un plat de la carte | arrêter un plat | retirer un dessert du menu",
+    "créer un menu à 25 euros | faire une formule entrée plat dessert | créer la formule du midi | combien de verres par bouteille de vin | coût d'un verre de vin | mettre un menu enfant | ajouter un plat à la carte | faire un nouveau plat | écrire la recette d'un plat | nouveau plat à la carte | combien me coûte un plat | quantités d'une recette | écrire une recette | calculer le coût d'un plat | ingrédients d'un plat | nouvelle recette à la carte | coût matière | ajouter un nouveau dessert | grammage | c'est quoi une fiche technique | modifier une recette | j'ai changé un ingrédient dans mon plat | combien me revient ma pizza | ce que me rapporte un plat | coût d'une assiette | combien de portions je fais avec dix kilos | la part de gâteau me revient à combien | mettre ma carte dans le logiciel | recette du jour | la recette d'un dessert | une recette de mousse au chocolat | combien me coûte vraiment un plat | le coût d'une assiette | combien coûte mon steak frites | ce que me revient un dessert | calculer le coût des ingrédients | coût matière d'une pizza | changer le menu du midi | mettre un nouveau plat à la carte | je change ma carte | on ne sert plus ce plat | enlever un plat de la carte | arrêter un plat | retirer un dessert du menu",
   "suivre-une-fiche-de-fabrication":
     "préparer dix litres de sauce | faire une recette pas à pas | adapter les quantités à cinquante couverts | faire dix litres de sauce | multiplier une recette | préparer une recette pour cinquante personnes | peser les ingrédients | suivre la recette étape par étape | production du jour",
   "trouver-son-prix-de-vente":
@@ -469,6 +469,56 @@ const PHRASES: Record<string, string> = {
     "un client veut verser un acompte pour un groupe | demander des arrhes | un séminaire de cinquante couverts | repas de fin d'année d'une société | privatiser le restaurant | demande pour quarante personnes | repas d'entreprise | devis pour un mariage | mariage de cinquante personnes | devis pour un anniversaire | un car de touristes | menu de groupe | demande de séminaire | baptême dimanche | fêter un anniversaire chez nous | trente personnes pour un repas | un pot d'entreprise | une famille veut toute la salle | cinquante couverts d'un coup | fêter un départ à la retraite | privatisation | privatisation de la salle",
   "ecrire-sur-whatsapp":
     "envoyer un whatsapp à un client | répondre aux messages whatsapp | envoyer un whatsapp aux clients | message whatsapp | répondre aux clients sur whatsapp | relier whatsapp",
+  "envoyer-sa-publication-xiaohongshu":
+    "mettre en ligne ma publication xiaohongshu | mon téléphone sonne pour publier en chinois | comment envoyer la publication chinoise | copier le texte chinois dans l'application | la publication xiaohongshu est prête et maintenant | dire que c'est publié sur xiaohongshu",
+  "repondre-a-un-commentaire-xiaohongshu":
+    "un client m'a écrit en chinois | répondre à un commentaire chinois | je comprends pas le commentaire en chinois | que répondre à un client chinois",
+  "noter-les-vues-xiaohongshu":
+    "combien de vues sur xiaohongshu | noter les statistiques xiaohongshu | est-ce que mes publications chinoises marchent | j'aime sur xiaohongshu",
+  "ranger-ses-plats-par-categorie":
+    "créer une catégorie de plats | mettre les desserts à part | changer l'ordre entrées plats desserts | renommer une catégorie de la carte | ajouter une catégorie cocktails | supprimer une catégorie de plats | mes fiches techniques sont en vrac",
+  "creer-une-liste-de-controle":
+    "ajouter sortir les poubelles à la checklist du soir | photo obligatoire dans la liste de fermeture | rajouter une ligne à la checklist | faire ma propre checklist | ajouter un point à la liste d'ouverture | modifier la liste de fermeture | créer une liste de tâches de fin de service | demander une photo dans la checklist | changer les questions du contrôle d'ouverture",
+  "remplir-les-mentions-employeur":
+    "où mettre mon numéro urssaf | numéro de cotisant urssaf | mettre le siret sur les contrats | changer le nom de celui qui signe les contrats | l'adresse de l'employeur est fausse sur le contrat | renseigner la mutuelle et la prévoyance de la société | code santé au travail pour la dpae | caisse de retraite sur le contrat",
+  "reporter-les-heures-pointees":
+    "mettre les heures pointées dans le planning | les heures de la pointeuse vont pas dans le planning | valider la journée avec les pointages | reprendre les heures réelles de la badgeuse",
+  "ecrire-son-numero-client":
+    "mon fournisseur me demande mon code | où mettre mon numéro client | mon code client chez le grossiste | le fournisseur demande mon numéro de client | numéro client sur le bon de commande",
+  "refaire-le-code-dune-tablette":
+    "le code de la tablette a expiré | la tablette redemande un code | j'ai perdu le code de la tablette | refaire un code pour la tablette | la tablette s'est déconnectée",
+  "ajouter-ses-equipements":
+    "j'ai acheté un four comment je l'enregistre | rentrer une nouvelle machine | ajouter mes machines | mettre la liste de mes équipements | ajouter la hotte et le four | enregistrer le lave-vaisselle | j'ai acheté un nouveau four",
+  "noter-un-rendez-vous-dentretien":
+    "le ramonage est reporté | le ramonage est décalé à une autre date | le passage du technicien est décalé | le ramoneur vient mardi | noter le passage pour la hotte | déplacer le rendez-vous de la maintenance | annuler le rendez-vous d'entretien | le technicien de la clim passe la semaine prochaine",
+  "voir-ce-que-rapporte-un-plat":
+    "combien je gagne sur le tartare | combien me rapporte un dessert | ce que je gagne sur une entrecôte | quel plat me rapporte le plus | sur quel plat je gagne le plus | ma marge sur chaque plat | quels plats sont rentables | ce plat me fait perdre de l'argent | combien je gagne sur une pizza | classer mes plats par marge",
+  "retrouver-un-document-dun-salarie":
+    "le contrat de mon plongeur il est où | je cherche le contrat de ma serveuse | retrouver le contrat signé d'un salarié | où est le contrat de mon serveur | voir le dossier d'un employé | la carte d'identité de mon cuisinier | les papiers d'un ancien salarié | où est rangé le titre de séjour",
+  "relier-xiaohongshu":
+    "brancher mon compte xiaohongshu | connecter xiaohongshu | mon compte chinois n'est pas relié | délier xiaohongshu | changer de compte xiaohongshu",
+  "ranger-une-operation-et-les-suivantes":
+    "ranger tous les prélèvements edf pareil | cette dépense est mal classée à la banque | mettre une catégorie sur un prélèvement | classer cette opération et les prochaines",
+  "annuler-une-liste-de-controle-remplie":
+    "je me suis trompé dans la checklist du matin | annuler la liste de contrôle de ce matin | j'ai coché oui au lieu de non | refaire la checklist d'ouverture",
+  "corriger-une-actualite-avant-envoi":
+    "l'annonce google a une faute | corriger une faute dans l'annonce google | modifier l'actualité google avant qu'elle parte | l'actualité google est en brouillon | google a refusé mon actualité | changer le texte de l'annonce google | annuler l'actualité prévue demain",
+  "donner-une-carte-de-fidelite-a-un-client":
+    "inscrire madame martin à la fidélité | un client veut s'inscrire à la fidélité | inscrire un habitué",
+  "retirer-une-fiche-de-poste":
+    "supprimer une fiche de poste | cette fiche de poste ne sert plus | enlever l'ancienne fiche de poste",
+  "annuler-une-commande-groupee":
+    "annuler la commande des trois restaurants | arrêter la commande groupée | la commande groupée est une erreur | supprimer une commande groupée",
+  "signaler-un-probleme-dhygiene":
+    "noter un problème d'hygiène | le colis était ouvert à la livraison | j'ai vu quelque chose de pas propre en cuisine | déclarer une non-conformité | signaler un écart haccp",
+  "annuler-un-refroidissement":
+    "je me suis trompé dans le refroidissement | annuler le refroidissement de la sauce | j'ai mis une mauvaise température au refroidissement | supprimer une mesure de refroidissement",
+  "accueillir-une-recrue-en-cuisine":
+    "un nouveau commence en cuisine | que montrer au nouveau cuisinier | faire signer les règles d'hygiène au nouveau | premier jour d'un commis | l'extra doit signer les règles d'hygiène",
+  "ajouter-une-facture-dentretien":
+    "où mettre la facture du ramonage | ranger la facture de la maintenance de la clim | joindre la facture du technicien à la hotte | facture du contrat d'entretien",
+  "voir-ses-abonnements":
+    "combien je paie d'abonnements | la liste de mes abonnements | mettre canal plus dans les abonnements | l'abonnement internet du restaurant a augmenté | trouver un abonnement que je n'utilise plus | combien me coûtent mes logiciels par mois",
   "preparer-xiaohongshu":
     "attirer des clients chinois | réseau social chinois | attirer les clients chinois | publier en chinois | petit livre rouge | touristes chinois | traduction xiaohongshu | traduire pour xiaohongshu",
   "trouver-un-numero-utile":
@@ -784,6 +834,8 @@ const PHRASES: Record<string, string> = {
     "supprimer une société | effacer une société créée par erreur | la société n'existe plus | j'ai vendu ma société | une boîte qui n'existe plus dans altair",
   "refuser-un-devis-de-reparation":
     "refuser un devis de réparation | le devis du réparateur est trop cher | je refuse de payer ce prix pour réparer | dire non au réparateur | valider le devis du frigoriste | donner mon accord pour une réparation | devis à valider",
+  "dire-toujours-en-panne":
+    "le four est toujours en panne | la réparation n'a pas tenu | c'est marqué réparé mais ça ne marche pas | le frigo est encore en panne après la réparation | rouvrir une panne",
   "annuler-une-intervention":
     "annuler une intervention de maintenance | intervention saisie par erreur | je me suis trompé dans le montant de la réparation | supprimer une réparation notée",
   "corriger-une-livraison-controlee":

@@ -62,7 +62,7 @@ export function RoundRowCard({
   return (
     <li
       ref={card}
-      hidden={hidden && !out}
+      hidden={hidden && !out && !faute}
       data-round-fait={folded ? "" : undefined}
       className={`rounded-2xl border bg-surface p-4 shadow-xs ${out ? "border-danger" : "border-border"}`}
     >

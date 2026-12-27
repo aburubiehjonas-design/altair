@@ -11,6 +11,8 @@ import {
   runMonthlyMarketingReports,
   setMonthlyReport,
 } from "@/lib/services/marketing/monthly-report";
+import { reportLines } from "@/lib/marketing/monthly-report";
+import { STAMP_LABEL } from "@/lib/services/reservations/visits";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>, est: string;
@@ -57,6 +59,35 @@ describe("rapport marketing du mois", () => {
     expect(r.googlePosts).toBe(0);
     await expect(marketingMonthlyReport(B.ctx, est, "2026-11")).rejects.toThrow();
     await expect(marketingMonthlyReport(A.ctx, est, "2026-13")).rejects.toThrow("Mois invalide");
+  });
+
+  it("fidélité et publicité du mois : lues, et rien d'inventé quand rien n'a été lu (C04-333, C04-334)", async () => {
+    const titles = async () => reportLines(await marketingMonthlyReport(A.ctx, est, "2026-08"));
+    expect((await titles()).some((s) => /Fidélité|Publicité/.test(s.title))).toBe(false);
+    const own = { organizationId: A.ctx.organizationId, establishmentId: est };
+    const [c] = await db
+      .insert(schema.customers)
+      .values({ organizationId: A.ctx.organizationId, lastName: "Fidèle" })
+      .returning();
+    const at = new Date("2026-08-12T10:00:00Z");
+    const loyal = { ...own, customerId: c!.id };
+    await db.insert(schema.loyaltyCards).values({ ...loyal, code: "T".repeat(24), source: "equipe", createdAt: at });
+    await db.insert(schema.loyaltyEvents).values([
+      { ...loyal, kind: "ajustement", visits: 1, label: STAMP_LABEL, createdAt: at },
+      // 1er septembre à Paris : pas ce mois-là.
+      { ...loyal, kind: "ajustement", visits: 1, label: STAMP_LABEL, createdAt: new Date("2026-08-31T22:30:00Z") },
+      { ...loyal, kind: "ajustement", visits: 2, label: "Correction", createdAt: at },
+      { ...loyal, kind: "recompense", visits: -10, label: "Café", createdAt: at },
+    ]);
+    const ad = { ...own, platform: "meta", currency: "EUR" };
+    await db.insert(schema.adSpendDays).values([
+      { ...ad, day: "2026-08-01", spend: "10.10", clicks: 3 },
+      { ...ad, day: "2026-08-31", spend: "20.20", clicks: 4 },
+      { ...ad, day: "2026-09-01", spend: "99.00", clicks: 9 },
+    ]);
+    const lines = async (t: RegExp) => (await titles()).find((s) => t.test(s.title))?.lines;
+    expect(await lines(/Fidélité/)).toEqual(["1 nouvelle carte", "1 tampon donné", "1 récompense remise"]);
+    expect((await lines(/Publicité/))!.join(" ").replace(/\s/g, " ")).toBe("Dépense lue chez Meta : 30,30 € 7 clics");
   });
 
   it("campagnes e-mail envoyées dans le mois, à l'heure de Paris, avec leurs désabonnements", async () => {

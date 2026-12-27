@@ -1,3 +1,4 @@
+import { entryNote } from "@/lib/haccp/offline-time";
 import { type DB, db as defaultDb } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { type Block, renderPdf } from "@/lib/documents/pdf";
@@ -134,7 +135,7 @@ export async function checklistRunPdf(ctx: AccessContext, id: string, org: strin
   const blocks: Block[] = [
     { kind: "title", text: "Liste de contrôle" },
     { kind: "subtitle", text: `${r.templateName} · ${fmtDateTime(r.doneAt)}` },
-    para(`${row.establishmentName} · par ${row.by}`),
+    para([row.establishmentName, `par ${row.by}`, entryNote(r.doneAt, r.createdAt)].filter(Boolean).join(" · ")),
     ...(r.cancelledAt
       ? [para(`Annulée le ${fmtDateTime(r.cancelledAt)}${r.cancelReason ? ` : ${r.cancelReason}` : ""}`, true)]
       : []),

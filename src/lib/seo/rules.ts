@@ -63,14 +63,26 @@ const addMinutes = (hhmm: string, minutes: number) => {
 
 /**
  * Horaires déduits des services de réservation actifs : de la première arrivée à la dernière arrivée + durée d'une table
- * (plafonné à 23 h 59). Un jour sans service actif n'apparaît pas.
+ * (plafonné à 23 h 59). Un jour sans service actif n'apparaît pas. Les services qui se chevauchent forment une seule plage.
  */
 export function openingHours(services: readonly ServiceHours[]) {
   const out: { day: number; opens: string; closes: string }[] = [];
   for (const s of services)
     for (const d of s.weekdays)
       if (d >= 1 && d <= 7) out.push({ day: d, opens: s.firstTime, closes: addMinutes(s.lastTime, s.durationMinutes) });
-  return out.sort((a, b) => a.day - b.day || a.opens.localeCompare(b.opens));
+  out.sort((a, b) => a.day - b.day || a.opens.localeCompare(b.opens));
+  // Deux services qui se chevauchent (salle et terrasse) : une seule plage, jamais deux fois « 12 h – 15 h 30 » (C21-231).
+  // Une soirée finie après minuit (« 19:00 – 01:30 ») se termine le lendemain.
+  const end = (h: { opens: string; closes: string }) => (h.closes <= h.opens ? `+${h.closes}` : h.closes);
+  const later = (x: string, y: string) => (x[0] === y[0] || (x[0] !== "+" && y[0] !== "+") ? x > y : x[0] === "+");
+  const merged: typeof out = [];
+  for (const h of out) {
+    const last = merged[merged.length - 1];
+    if (last?.day === h.day && !later(h.opens, end(last))) {
+      if (later(end(h), end(last))) last.closes = h.closes;
+    } else merged.push(h);
+  }
+  return merged;
 }
 export const hoursText = (h: ReturnType<typeof openingHours>) =>
   DAYS_FR.map((label, i) => {
@@ -215,6 +227,21 @@ export function cuisineKeywords(cuisine: string): { restaurant: string; dish: st
   const f = cuisineStyle(x);
   const style = r !== x || f !== x || /(?:ique|aire|erne)$/.test(x);
   return { restaurant: `restaurant ${r}`, dish: style ? `cuisine ${f.replace(/^cuisine /, "")}` : x };
+}
+
+/**
+ * Titre et description de la page publique, d'après les deux premières cuisines : « Restaurant italien, français » et « cuisine
+ * italienne, française ». Google affichait « Restaurant Italienne, Française » (C21-228).
+ */
+export function kitchenWords(cuisines: readonly string[]): { restaurant: string; kitchen: string } {
+  const [a, b] = cuisines.flatMap((c) => cuisineKeywords(c) ?? []);
+  if (!a) return { restaurant: "Restaurant", kitchen: "" };
+  const second = (x: string, first: string) => (x && x !== first ? `, ${x}` : "");
+  const plain = (x: string) => x.replace(/^(?:restaurant|cuisine) /, "");
+  return {
+    restaurant: `${a.restaurant.charAt(0).toLocaleUpperCase("fr-FR")}${a.restaurant.slice(1)}${second(plain(b?.restaurant ?? ""), plain(a.restaurant))}`,
+    kitchen: `${a.dish}${second(a.dish.startsWith("cuisine ") ? plain(b?.dish ?? "") : (b?.dish ?? ""), plain(a.dish))}`,
+  };
 }
 
 /**

@@ -622,6 +622,24 @@ const REGLES: readonly Regle[] = [
       };
     },
   ],
+  // « Combien de tables pour 80 personnes ? » (C15-1521).
+  [
+    new RegExp(
+      "^(?:il (?:me )?faut )?combien de tables (?:il (?:me )?faut )?(?:pour|avec) (\\d{1,3}) (?:personnes?|couverts?|clients?|invites?)$",
+    ),
+    (m) => {
+      const n = Number(m[1]);
+      if (!n) return null;
+      return {
+        titre: "Nombre de tables",
+        texte: `${Math.ceil(n / 4)} tables de 4, ou ${Math.ceil(n / 6)} tables de 6, pour ${n} personnes en une seule fois.`,
+        detail: [
+          `${n} ÷ 4 et ${n} ÷ 6, arrondis au-dessus`,
+          "Avec des couples, il en faut davantage : une table de 4 prend souvent 2 personnes.",
+        ],
+      };
+    },
+  ],
   // « Partager 450 € de pourboires entre 6 »
   [
     new RegExp(
@@ -952,6 +970,45 @@ const REGLES: readonly Regle[] = [
             texte: `${eur(prix.minus(remise))}${m[3] ? ` ${m[3].toUpperCase()}` : ""} à payer, soit ${eur(remise)} de moins.`,
             detail: [`${eur(prix)} × ${dit(taux)} % = ${eur(remise)}`],
           };
+    },
+  ],
+  // « Il faut vendre combien de plus pour payer 200 € ? » : le montant, une fois les marchandises payées.
+  [
+    new RegExp(
+      `^(?:il (?:me )?faut |je dois )?(?:vendre )?combien (?:de |d )?(?:ventes |ca |chiffre )?(?:vendre )?(?:en |de )?plus pour (?:payer|couvrir|compenser|rembourser) (?:un |une |le |la |les |mon |ma )?(?:[a-z]+ (?:de |a ))?${N}${E}(?: (?:par mois|de plus|en plus|de loyer|de charges))*$`,
+    ),
+    (m) => {
+      const montant = lire(m[1]!);
+      const garde = new D(100).minus(BENCHMARKS.materialPct);
+      const ventes = montant.times(100).div(garde);
+      return {
+        titre: "Ventes à faire en plus",
+        texte: `Environ ${eur(ventes)} HT de ventes en plus pour couvrir ${eur(montant)}, si les marchandises coûtent ${dit(BENCHMARKS.materialPct)} % de vos ventes et que l'équipe reste la même.`,
+        detail: [
+          `${eur(montant)} ÷ ${dit(garde)} %`,
+          `${dit(BENCHMARKS.materialPct)} % est le repère courant. Pour votre propre taux, demandez « Quel est mon coût matière ? ».`,
+        ],
+      };
+    },
+  ],
+  // « Mes achats augmentent de 8 %, je monte mes prix de combien ? » : la part des marchandises seulement.
+  [
+    new RegExp(
+      `^(?:si )?(?:mes achats|mes fournisseurs|les marchandises|mes marchandises) (?:augmentent|montent|ont augmente|prennent) (?:de )?${N} ?%(?: (?:je|on|faut il))?(?: (?:dois|doit))? (?:monte|monter|augmente|augmenter) (?:mes |les )prix de combien$`,
+    ),
+    (m) => {
+      const hausse = lire(m[1]!);
+      if (hausse.gt(100)) return null;
+      const prix = hausse.times(BENCHMARKS.materialPct).div(100);
+      const exemple = new D(18).times(prix).div(100);
+      return {
+        titre: "Hausse de carte pour compenser",
+        texte: `Environ ${dit(prix, 1)} % sur les plats concernés, pour garder le même bénéfice en euros. Sur un plat à 18 €, cela fait ${eur(exemple)}.`,
+        detail: [
+          `${dit(hausse)} % × ${dit(BENCHMARKS.materialPct)} % de marchandises dans le prix = ${dit(prix, 1)} %`,
+          "Avant de monter les prix, demandez un devis à un autre fournisseur et revoyez les portions.",
+        ],
+      };
     },
   ],
 ];

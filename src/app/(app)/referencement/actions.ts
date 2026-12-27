@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { ZodError } from "zod";
 import { VisibilityError, setPublicPage } from "@/lib/services/marketing/visibility";
 import { requirePage } from "@/lib/auth/session";
+import { codePostalSerre } from "@/lib/contact";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { LINK_KEYS } from "@/lib/seo/rules";
 import { SeoError, markListing, saveSeoProfile, saveSeoProfileField } from "@/lib/services/marketing/seo";
@@ -83,7 +84,7 @@ function sectionChanges(section: GoogleSection, f: FormData): FicheChanges {
       return {
         address: {
           lines: Array.from({ length: MAX_ADDRESS_LINES }, (_, i) => str(f, `addr_line_${i}`)),
-          postalCode: str(f, "addr_postal"),
+          postalCode: codePostalSerre(str(f, "addr_postal")),
           locality: str(f, "addr_city"),
           regionCode: str(f, "addr_region"),
         },

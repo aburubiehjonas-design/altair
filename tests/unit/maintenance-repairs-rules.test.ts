@@ -255,3 +255,25 @@ describe("étapes passées sans avoir eu lieu", () => {
     expect(skippedStages({ quotes: [{ status: "refuse" }, { status: "valide" }] }).size).toBe(0);
   });
 });
+
+describe("nom du réparateur dans le libellé d'une facture (C06-268)", () => {
+  const facture = (label: string) => ({
+    id: "f1",
+    thirdParty: null,
+    label,
+    number: null,
+    date: "2026-12-10",
+    amountHt: "100.00",
+    amountTtc: null,
+  });
+  const cherche = (repairer: string, label: string) =>
+    scoreCandidates({ repairer, amountHt: "100.00", amountTtc: null, from: "2026-12-01" }, [facture(label)]).length;
+
+  it("un nom court n'est pas trouvé au milieu d'un autre mot", () => {
+    expect(cherche("Ali", "Facture alimentation générale")).toBe(0);
+    expect(cherche("Ali", "Facture ALI dépannage")).toBe(1);
+  });
+  it("un nom sans lettre latine ne correspond pas à toutes les factures", () => {
+    expect(cherche("水管工", "Facture Grossiste Fictif")).toBe(0);
+  });
+});

@@ -86,6 +86,9 @@ export function absenceDays(days: readonly { date: string; part: string }[]): st
 const sansDemiJournee = (v: string) =>
   v.replace(/, (?:matin|après-midi)(?: seulement le \d\d\/\d\d(?:, \d\d\/\d\d)*)?(?=[,)])/g, "");
 
+/** Congés payés tels qu'ils étaient écrits avant C02-255, sans les jours décomptés. */
+const sansDecompte = (v: string) => v.replace(/ dont [\d,]+ décomptés?(?= \()/g, "");
+
 /** Une valeur vide s'affiche « — » et ne compte pas comme une variable. */
 export const EMPTY = "";
 
@@ -133,8 +136,12 @@ export function diffVariables(sent: readonly VariableRow[], now: readonly Variab
       // Un mois envoyé avant que les heures après minuit soient précisées n'est pas « modifié » pour autant.
       if (f.key === "feries" && !x.includes("après minuit") && x === feriesSansMinuit(y)) continue;
       if ((f.key === "absences" || f.key === "transport") && sansOrdre(x) === sansOrdre(y)) continue;
-      // Mois envoyé avant que la moitié de journée soit écrite : rien n'a changé non plus.
-      if (f.key === "absences" && x === sansDemiJournee(x) && sansOrdre(x) === sansOrdre(sansDemiJournee(y))) continue;
+      // Mois envoyé avant que la moitié de journée ou les congés décomptés soient écrits : rien n'a changé non plus.
+      if (f.key === "absences") {
+        const z = x === sansDecompte(x) ? sansDecompte(y) : y;
+        if (sansOrdre(x) === sansOrdre(z)) continue;
+        if (x === sansDemiJournee(x) && sansOrdre(x) === sansOrdre(sansDemiJournee(z))) continue;
+      }
       if (f.key === "primes" && primesSansOrdre(x) === primesSansOrdre(y)) continue;
       if (x !== y) out.push({ employeeId: id, name, field: f.key, label: f.label, before: x, after: y });
     }

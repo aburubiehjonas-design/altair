@@ -84,7 +84,7 @@ export interface ProviderFollowUp {
   /** Prochain passage du contrat. */
   due: string | null;
   endsOn: string | null;
-  /** Prélèvements dont le résultat n'est pas noté, le plus ancien d'abord. */
+  /** Prélèvements sans résultat noté ; passages nuisibles au lien de signature expiré. Le plus ancien d'abord. */
   awaited: readonly { id: string; on: string }[];
 }
 
@@ -139,7 +139,18 @@ export function fromProviders(
           action: "Renouveler",
         }),
       );
-    const old = r.awaited.filter((v) => addDays(v.on, RESULTAT_LABO_JOURS) < today);
+    if (pest && r.awaited.length)
+      out.push(
+        task("signature", {
+          title: r.awaited.length > 1 ? "Passages nuisibles jamais signés" : "Passage nuisibles jamais signé",
+          detail: `${r.awaited.length > 1 ? `${r.awaited.length} passages, le premier` : "passage"} du ${frDay(r.awaited[0]!.on)}, activité non notée`,
+          date: r.awaited[0]!.on,
+          minutes: 3 * r.awaited.length,
+          href: `${page}&passage=${r.awaited[0]!.id}#passage-${r.awaited[0]!.id}`,
+          action: "Faire signer",
+        }),
+      );
+    const old = (pest ? [] : r.awaited).filter((v) => addDays(v.on, RESULTAT_LABO_JOURS) < today);
     if (old.length)
       out.push(
         task("resultat", {

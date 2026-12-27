@@ -8,7 +8,7 @@ import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { formatQuantity } from "@/lib/finance";
 import { Card, CardTitle, EmptyState, Input, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
-import { SettingsForm } from "../product-forms";
+import { SettingsForm } from "../settings-form";
 import { ActionForm } from "@/components/ui/action-form";
 import { getRotationSettings } from "@/lib/services/purchasing/theoretical-stock";
 import { saveStockPreferencesAction } from "../preferences-actions";

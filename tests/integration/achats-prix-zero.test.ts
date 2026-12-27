@@ -23,6 +23,7 @@ import { createProduct, getProduct, updateProduct } from "@/lib/services/purchas
 import { createInvoice } from "@/lib/services/purchasing/purchases";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import {
+  consumptionBetween,
   createInventory,
   getInventory,
   lastPricesUnchecked,
@@ -33,6 +34,8 @@ import {
 import { importCatalogue } from "@/lib/services/purchasing/supplier-import";
 import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
 import { stockLotsUnchecked } from "@/lib/services/purchasing/valuation";
+import { Money, addDays } from "@/lib/finance";
+import { listAmount } from "@/lib/purchasing/unpriced-note";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>;
@@ -171,6 +174,32 @@ describe("prix à 0 €", () => {
     expect([note.criteria.conformity.good, note.criteria.conformity.total]).toEqual([1, 1]);
   });
 
+  it("bon de commande sans aucun prix : le total est à confirmer, jamais 0,00 € (C03-351)", async () => {
+    const frs = (await createSupplier(A.ctx, { name: "Maraîcher" })).id;
+    const ail = (await createProduct(A.ctx, { name: "Ail rose", unit: "kg", category: "food" })).id;
+    const o = (await createOrder(A.ctx, { establishmentId: est, supplierId: frs, expectedDate: today })).id;
+    await saveOrderDraft(A.ctx, o, {
+      expectedDate: today,
+      lines: [{ itemId: ail, amount: "2", unitPriceHt: "0" }],
+    });
+    await sendOrder(A.ctx, o);
+    const { text } = await extractText(await getDocumentProxy((await orderPdf(A.ctx, o, "Zéro"))!.bytes), {
+      mergePages: true,
+    });
+    expect(text).toContain("TOTAL HT");
+    expect(text).not.toContain("0,00 €");
+    expect(text).not.toContain("TOTAL TTC");
+    const mail = orderEmailText((await getOrder(A.ctx, o))!, "Zéro").body;
+    expect(mail).toContain("Montant : à confirmer.");
+    expect(mail).not.toContain("0,00");
+  });
+
+  it("listes : un montant nul faute de prix se lit « à confirmer », un vrai montant garde sa note", () => {
+    expect(listAmount(Money.of("0"), 2)).toEqual({ amount: "À confirmer", unpriced: "" });
+    expect(listAmount(Money.of("0"), 0).amount).toMatch(/^0,00/);
+    expect(listAmount(Money.of("40"), 1).unpriced).toBe("hors 1 prix à confirmer");
+  });
+
   it("bon de commande : « à confirmer » au lieu de 0,00 €, et le total dit ce qu'il ne compte pas (C03-291)", async () => {
     const frs = (await createSupplier(A.ctx, { name: "Caviste" })).id;
     const creme = (await createProduct(A.ctx, { name: "Crème crue", unit: "kg", category: "food" })).id;
@@ -229,5 +258,11 @@ describe("prix à 0 €", () => {
     await validateInventory(A.ctx, inv);
     const line = (await getInventory(A.ctx, inv))!.lines.find((l) => l.line.itemId === morille)!.line;
     expect([line.quantity, line.unitCost, line.value]).toEqual(["0.0000", null, "0.0000"]);
+
+    // Consommation entre deux inventaires : la crème livrée sans prix ni facture est nommée, jamais comptée 0 € sans le dire (C03-357).
+    const avant = (await createInventory(A.ctx, { establishmentId: est, countDate: addDays(today, -1) })).id;
+    await saveInventoryCounts(A.ctx, avant, [{ itemId: morille, quantity: "0" }]);
+    await validateInventory(A.ctx, avant);
+    expect((await consumptionBetween(A.ctx, avant, inv)).unpricedDeliveries).toContain("Crème crue");
   });
 });

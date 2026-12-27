@@ -55,7 +55,7 @@ export async function GET(req: Request) {
     "Fait par",
     "Annulé ou corrigé le",
     "Motif",
-    "Corrige le contrôle",
+    "Remplace un contrôle annulé",
   ];
   const out: string[] = [];
   try {
@@ -99,7 +99,8 @@ export async function GET(req: Request) {
             cell(by),
             c.cancelledAt ? fmtDateTime(c.cancelledAt) : "",
             cell(c.cancelReason),
-            c.replacesId ?? "",
+            // Un identifiant interne ne menait à aucune ligne du fichier (C01-372).
+            c.replacesId ? "oui" : "",
           ].join(";"),
         );
     }

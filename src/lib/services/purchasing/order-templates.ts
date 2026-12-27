@@ -27,6 +27,7 @@ import { parisHHMM } from "@/lib/team/clock";
 import { templateNote } from "@/lib/purchasing/order-note";
 import { archivedNote, isUnpriced, shownNames, unpricedNote } from "@/lib/purchasing/unpriced-note";
 import { enteredClosuresUnchecked } from "@/lib/services/finance/forecast";
+import { addDays } from "@/lib/finance/recurrence";
 
 export class OrderTemplateError extends DomainError {}
 
@@ -278,6 +279,54 @@ export async function templateItemOptions(ctx: AccessContext, dbx: DB = defaultD
   }));
 }
 
+/** Heure limite passée : la livraison suivante, sinon le bon ne pourrait plus partir à cette date. */
+const nextDelivery = (
+  sup: Pick<typeof schema.suppliers.$inferSelect, "deliveryDays" | "orderCutoff" | "leadTimeDays">,
+  now: Date,
+) => {
+  const day = todayParis(now);
+  return (
+    earliestDelivery(day, parisHHMM(now), {
+      deliveryDays: sup.deliveryDays,
+      cutoff: sup.orderCutoff,
+      leadTimeDays: sup.leadTimeDays,
+    }) ?? day
+  );
+};
+
+/** Plus longue fermeture qu'on puisse noter d'un coup dans HACCP. */
+const CLOSURE_MAX_DAYS = 92;
+/** Livrée aussi près de la réouverture, la commande sert à la préparer : le brouillon est fait comme d'habitude. */
+const REOPENING_DAYS = 2;
+
+/**
+ * Restaurant noté fermé aujourd'hui, le jour de la livraison et les deux jours suivants (C16-272) : premier et dernier jour de cette
+ * fermeture. Trois semaines de congés préparaient autant de brouillons à supprimer, chacun avec son alerte. Null : on commande.
+ */
+async function pausedByClosure(
+  ctx: AccessContext,
+  t: { establishmentId: string; supplierId: string },
+  now: Date,
+  dbx: DB,
+): Promise<{ from: string; to: string } | null> {
+  const S = schema.suppliers;
+  const [sup] = await dbx
+    .select()
+    .from(S)
+    .where(and(eq(S.id, t.supplierId), eq(S.organizationId, ctx.organizationId)));
+  if (!sup) return null;
+  const day = todayParis(now),
+    delivery = nextDelivery(sup, now);
+  const period = { from: addDays(day, -CLOSURE_MAX_DAYS), to: addDays(day, CLOSURE_MAX_DAYS) };
+  const closed = new Set((await enteredClosuresUnchecked(ctx, [t.establishmentId], period, dbx)).map((c) => c.date));
+  if (!closed.has(day)) return null;
+  let from = day,
+    to = day;
+  while (closed.has(addDays(from, -1))) from = addDays(from, -1);
+  while (closed.has(addDays(to, 1))) to = addDays(to, 1);
+  return addDays(delivery, REOPENING_DAYS) <= to ? { from, to } : null;
+}
+
 /**
  * Prépare le brouillon d'une commande récurrente (bouton « Préparer maintenant » ou planificateur) : livraison = prochain jour
  * de livraison du fournisseur, prix du jour. Produits archivés depuis : ignorés. Retourne le brouillon existant s'il y en a déjà
@@ -306,13 +355,7 @@ export async function prepareFromTemplate(
     );
   if (!sup) throw new OrderTemplateError("Fournisseur archivé : commande récurrente impossible.");
   const day = todayParis(now);
-  const expectedDate =
-    // Heure limite passée : la livraison suivante, sinon le bon ne pourrait plus partir à cette date.
-    earliestDelivery(day, parisHHMM(now), {
-      deliveryDays: sup.deliveryDays,
-      cutoff: sup.orderCutoff,
-      leadTimeDays: sup.leadTimeDays,
-    }) ?? day;
+  const expectedDate = nextDelivery(sup, now);
   const O = schema.purchaseOrders;
   const existingDraft = async (x: Pick<DB, "select">) =>
     (
@@ -450,6 +493,8 @@ export async function runOrderTemplates(now = new Date(), dbx: DB = defaultDb): 
       createdBy: T.createdBy,
       name: T.name,
       establishmentId: T.establishmentId,
+      supplierId: T.supplierId,
+      lastPreparedOn: T.lastPreparedOn,
     })
     .from(T)
     .innerJoin(schema.organizations, eq(schema.organizations.id, T.organizationId))
@@ -490,6 +535,23 @@ export async function runOrderTemplates(now = new Date(), dbx: DB = defaultDb): 
               });
           })
           .catch(logged("order-templates", undefined));
+        continue;
+      }
+      const pause = await pausedByClosure(ctx, t, now, dbx);
+      if (pause) {
+        // Dit une fois par fermeture, le premier jour sauté ; le jour et l'alerte ensemble, comme plus haut.
+        const to = !t.lastPreparedOn || t.lastPreparedOn < pause.from ? await recipients(t) : [];
+        await dbx.transaction(async (tx) => {
+          await tx.update(T).set({ lastPreparedOn: day }).where(eq(T.id, t.id));
+          await dispatchNotification(tx, t.organizationId, to, {
+            category: "commandes",
+            establishmentId: t.establishmentId,
+            kind: "commande_recurrente",
+            title: `Commande récurrente en pause : ${t.name}`,
+            body: `Le restaurant est noté fermé jusqu'au ${pause.to.split("-").reverse().join("/")}. Les brouillons reprendront pour la réouverture. Pour commander avant, ouvrez-la et touchez « Préparer maintenant ».`,
+            href: "/achats/commandes/recurrentes",
+          });
+        });
         continue;
       }
       const r = await prepareFromTemplate(ctx, t.id, now, dbx, true);

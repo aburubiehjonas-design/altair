@@ -21,6 +21,7 @@ import { addDays, fmtHours, mondayOf, workedMinutes } from "@/lib/team/planning"
 import { NOTICE_QUIET_MINUTES, changedDays, daysLabel, weekLines, type NoticeLine } from "@/lib/team/planning-notices";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
+import { authorOrTeam } from "@/lib/services/core/notification-reglages";
 import { enqueueMail, teamMailConfig, type MailConfig } from "@/lib/services/core/mail";
 import { writeAudit } from "@/lib/services/core/audit";
 import { nightDays } from "@/lib/notify/priority";
@@ -353,7 +354,7 @@ async function tellMissed(
   names: string[],
 ) {
   const managers = await membersWith(tx, w.organizationId, "team.manage", w.establishmentId);
-  const to = w.publishedBy && managers.includes(w.publishedBy) ? [w.publishedBy] : managers;
+  const to = await authorOrTeam(tx, w.organizationId, w.publishedBy, managers);
   await dispatchNotification(tx, w.organizationId, to, {
     category: "planning",
     kind: "planning_non_prevenu",

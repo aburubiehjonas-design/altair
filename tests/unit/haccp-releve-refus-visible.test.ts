@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { commentAlone, roundRefusal } from "@/lib/haccp/round-check";
 import { lirePage } from "../lire-page";
@@ -48,12 +47,14 @@ describe("relevés : une température refusée est expliquée sur sa carte", () 
 
 /** Tour 64 : la même chose pour une photo de nettoyage illisible, prise téléphone couché. */
 describe("nettoyage : une photo refusée est expliquée sous son poste", () => {
-  const nettoyage = readFileSync("src/app/(app)/haccp/nettoyage/cleaning-form.tsx", "utf8");
+  const nettoyage = lirePage("src/app/(app)/haccp/nettoyage/cleaning-form.tsx");
   it("le motif suit le poste photographié, à la hauteur où la barre du bas n'est plus collée", () => {
     const hauteur = /\[@media\(max-height:(\d+)px\)\]:static/.exec(nettoyage)?.[1];
     expect(hauteur).toBeTruthy();
     expect(nettoyage).toMatch(/setPhotoDe\(id\);\s*setPhotoMsg\(/);
-    expect(nettoyage).toContain("photoMsg && photoDe === t.id");
-    expect(nettoyage).toContain(`[@media(max-height:${hauteur}px)]:block"\n                        data-photo-refusee`);
+    expect(nettoyage).toContain("photoRefused={photoDe === t.id ? photoMsg : null}");
+    expect(nettoyage).toMatch(
+      new RegExp(String.raw`\[@media\(max-height:${hauteur}px\)\]:block"\s+data-photo-refusee`),
+    );
   });
 });

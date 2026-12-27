@@ -243,11 +243,14 @@ export function MeasureForm({
   const elapsed = Math.max(0, Math.round((now - start) / 60_000));
   const target = num(targetTemp);
   const exitMin = exitAt ? Math.round((Date.parse(exitAt) - start) / 60_000) : null;
-  const late = exitMin === null && elapsed > maxMinutes;
+  // À la seconde, comme le serveur (C01-368) : arrondi à la minute, « Terminer » était refusé sans champ pour l'action.
+  const over = (exitAt ? Date.parse(exitAt) : now) - start > maxMinutes * 60_000;
+  const late = exitMin === null && over;
+  const asked = s.status === "error" && !!s.message?.includes("indiquez l'action corrective");
   const due = exitAt || !checkEveryMinutes ? null : Date.parse(lastAt) + checkEveryMinutes * 60_000;
   const t = num(temp);
   const wouldExit = temp !== "" && !Number.isNaN(t) && t < target;
-  const finishBad = temp !== "" && !Number.isNaN(t) && (!(t < target) || (exitMin ?? elapsed) > maxMinutes);
+  const finishBad = temp !== "" && !Number.isNaN(t) && (!(t < target) || over || asked);
   const pct = Math.min(100, Math.round((elapsed / maxMinutes) * 100));
   return (
     <form
@@ -262,12 +265,13 @@ export function MeasureForm({
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <span
           className={
-            late ? "font-semibold text-danger" : exitMin !== null ? "font-semibold text-success" : "text-muted"
+            over ? "font-semibold text-danger" : exitMin !== null ? "font-semibold text-success" : "text-muted"
           }
           data-chrono
         >
           {exitMin !== null
-            ? `Sorti de la zone de danger en ${dur(exitMin)}`
+            ? // Dépassé de quelques secondes : « en 2 h » en rouge se contredisait (C01-370).
+              `Sorti de la zone de danger ${over && exitMin <= maxMinutes ? `après plus de ${dur(maxMinutes)}` : `en ${dur(exitMin)}`}`
             : `${dureeEcoulee(elapsed)} sur ${dur(maxMinutes)}${late ? " : délai dépassé" : ""}`}
         </span>
         {due && (

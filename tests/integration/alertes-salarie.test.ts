@@ -110,6 +110,26 @@ describe("congé accepté puis retiré du planning (C16-252)", () => {
     expect(`${sent[0]!.title} ${sent[0]!.body}`).not.toMatch(/payé/);
     expect((await myAbsenceRequests(me))[0]!.removedDays).toEqual([monday, addDays(monday, 1)]);
 
+    // Beaucoup de demandes plus récentes : celle que l'alerte annonce reste en haut de la liste (appli Planning, tour 106).
+    const old = {
+      organizationId: A.org.id,
+      employeeId: lina,
+      kind: "conge_paye" as const,
+      part: "journee",
+      createdBy: me.userId,
+    };
+    await db.insert(schema.absenceRequests).values(
+      Array.from({ length: 101 }, (_, i) => ({
+        ...old,
+        startDate: addDays(monday, 60 + i),
+        endDate: addDays(monday, 60 + i),
+        status: "annulee",
+        createdAt: new Date(Date.now() + 60_000 + i),
+      })),
+    );
+    expect((await myAbsenceRequests(me))[0]!.id).toBe(r!.id);
+    await db.delete(schema.absenceRequests).where(eq(schema.absenceRequests.status, "annulee"));
+
     await settleSolvedAlerts();
     expect((await bells("conge_retire"))[0]!.readAt).toBeNull();
     await setAbsence(A.ctx, { employeeId: lina, date: monday, until: addDays(monday, 1), kind: "conge_paye" });

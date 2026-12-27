@@ -154,7 +154,9 @@ export default async function HaccpHistoryPage({
                         <p className="min-w-0 font-medium text-fg">{r.item}</p>
                         <p className="num shrink-0 font-semibold text-fg">{insecable(r.value || "—")}</p>
                       </div>
-                      {r.detail && <p className="text-xs text-muted">{r.detail}</p>}
+                      {(r.shownDetail ?? r.detail) && (
+                        <p className="text-xs text-muted">{insecable(r.shownDetail ?? r.detail)}</p>
+                      )}
                       <p className="mt-0.5 text-xs text-muted">
                         <span className="num">
                           {r.hasTime === false ? fmtDateTime(r.at).slice(0, 10) : fmtDateTime(r.at)}
@@ -173,6 +175,7 @@ export default async function HaccpHistoryPage({
                       {r.problem && <p className="mt-1 text-xs text-muted">Problème&nbsp;: {insecable(r.problem)}</p>}
                       {r.action && <p className="mt-1 text-xs text-muted">Action&nbsp;: {r.action}</p>}
                       {r.comment && <p className="mt-1 text-xs text-muted">{r.comment}</p>}
+                      {r.late && <p className="mt-1 text-xs text-warning first-letter:uppercase">{r.late}</p>}
                       {r.cancelledAt && (
                         <p className="mt-1 text-xs">
                           <Badge>Annulé</Badge> {r.cancelReason}
@@ -206,7 +209,9 @@ export default async function HaccpHistoryPage({
                           </td>
                           <td>
                             {r.item}
-                            {r.detail && <p className="text-xs text-muted">{r.detail}</p>}
+                            {(r.shownDetail ?? r.detail) && (
+                              <p className="text-xs text-muted">{insecable(r.shownDetail ?? r.detail)}</p>
+                            )}
                           </td>
                           <td className="num whitespace-nowrap">{insecable(r.value || "—")}</td>
                           <td>
@@ -222,6 +227,9 @@ export default async function HaccpHistoryPage({
                             )}
                             {r.action && <p className="mt-1 max-w-64 text-xs text-muted">Action&nbsp;: {r.action}</p>}
                             {r.comment && <p className="mt-1 max-w-64 text-xs text-muted">{r.comment}</p>}
+                            {r.late && (
+                              <p className="mt-1 max-w-64 text-xs text-warning first-letter:uppercase">{r.late}</p>
+                            )}
                             {r.cancelledAt && (
                               <p className="mt-1 text-xs">
                                 <Badge>Annulé</Badge> {r.cancelReason}

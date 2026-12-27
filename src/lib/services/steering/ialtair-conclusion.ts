@@ -61,7 +61,8 @@ export function conclure(
   // « Factures de la boucherie Léa » : un fournisseur, et non la personne.
   const noms = sujets.some((x) => SUR_UNE_PERSONNE.has(x)) ? (personnes?.cites.map((e) => e.firstName) ?? []) : [];
   const lus = direPremiers(
-    motsEcrits,
+    // « Mes 3 plus gros fournisseurs », puis « combien ils représentent ? » : les trois restent demandés (C19-377).
+    / plus gros fournisseurs/.test(e.suiteLue ?? "") ? e.suiteLue! : motsEcrits,
     direRang(
       // « Mon pire mois », puis « et le deuxième ? » : le rang se compte dans le sens de la question d'avant.
       / (?:pire|faible) /.test(e.suiteLue ?? "") ? e.suiteLue! : motsEcrits,

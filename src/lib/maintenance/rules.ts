@@ -41,6 +41,16 @@ export const ISSUE_STAGES = [
 export type IssueStage = (typeof ISSUE_STAGES)[number]["code"];
 
 /**
+ * Étapes lues par qui ne voit ni devis ni factures : une panne réparée sans devis y montrait « Devis reçu » et « Devis validé »
+ * cochés (C06-271). Seul ce que la personne connaît est dit.
+ */
+export const TEAM_STAGES = [
+  { code: "ouvert", label: "Signalée" },
+  { code: "en_cours", label: "Prise en charge" },
+  { code: "resolu", label: "Réparée" },
+] as const;
+
+/**
  * Étape d'une panne : clôturée quand elle est réparée et que sa facture est rattachée (ou réparée sans devis ni frais
  * attendus) ; sinon réparée, devis validé, devis reçu ou signalée.
  */
@@ -136,11 +146,13 @@ const fmt = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : 
 /** Factures candidates d'un réparateur, triées (montant proche puis date proche du devis). */
 export function scoreCandidates(t: MatchTarget, candidates: readonly MatchCandidate[]): ScoredCandidate[] {
   const out: ScoredCandidate[] = [];
+  // Mots entiers, et un nom qui en contient : « Ali » n'est pas dans « alimentation », un nom en chinois n'est pas partout (C06-268).
+  const name = normalized(t.repairer);
   for (const c of candidates) {
     if (c.date && c.date < minusDays(t.from, MATCH_DAYS_BEFORE)) continue;
     const nameScore = Math.max(
       c.thirdParty ? labelSimilarity(t.repairer, c.thirdParty) : 0,
-      c.label && normalized(c.label).includes(normalized(t.repairer)) ? 0.8 : 0,
+      name && c.label && ` ${normalized(c.label)} `.includes(` ${name} `) ? 0.8 : 0,
     );
     if (nameScore < NAME_MIN_SIMILARITY) continue;
     const gap = amountGap(t, c);
