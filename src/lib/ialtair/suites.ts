@@ -3117,7 +3117,7 @@ const APRES_UNE_REGLE: readonly {
   // « Emma arrive toujours en retard », puis « je peux la sanctionner ? » : la règle, et non les retards.
   {
     mots: seule(
-      "(?:et )?(?:est ce que )?(?:je |on )?(?:peux |peut |dois |doit |puis )?(?:je )?(?:la |le |l |les |lui )?(?:sanctionner|avertir|punir|virer|licencier|renvoyer|donner un avertissement|mettre un avertissement)",
+      "(?:et )?(?:est ce que )?(?:je |on )?(?:peux |peut |dois |doit |puis )?(?:je )?(?:la |le |l |les |lui )?(?:sanctionner|avertir|punir|donner un avertissement|mettre un avertissement)",
     ),
     dite: /(?<= |^)(?:en retards?|retards?)(?= |$)/,
     question: (_, d) => (/\blivr/.test(d) ? d : "un salarie est toujours en retard que faire"),
@@ -3128,7 +3128,7 @@ const APRES_UNE_REGLE: readonly {
       "(?:et )?(?:est ce que )?(?:je |on )?(?:dois |doit |faut |il faut |peux )?(?:je )?(?:le |la |l |ca )?(?:declarer?)(?: (?:ca|cela|comment|a qui|ou|quand))?",
     ),
     dite: /(?<= |^)(?:salariee?|employee?|serveu\w+|cuisini\w+|commis|plongeu\w+|apprentie?|stagiaire|chef|second|barman)(?= ).*(?<= )(?:coupee?|brulee?|blessee?|tombee?|gliss\w*|fait mal|accident|malaise)(?= |$)/,
-    question: "declarer un accident du travail",
+    question: "accident du travail",
   },
   // « Yanis est malade », puis « qui le remplace ? », « il faut que je le paie ? ».
   {
@@ -4617,7 +4617,7 @@ const APRES_UNE_REGLE: readonly {
       "(?:je |on |il faut )?(?:dois |doit |peux )?(?:le |la |l |les )?(?:declare|declarer)(?: ou| comment| quand| a qui)?|(?:ou|comment|quand) (?:je |on )?(?:le |la |l )?(?:declare|declarer)",
     ),
     dite: /(?<= |^)(?:brulee?s?|blessee?s?|coupee?s?|tombee?s?)(?= |$)/,
-    question: "declarer un accident du travail",
+    question: "accident du travail",
   },
   {
     mots: seule(
@@ -5712,7 +5712,7 @@ const APRES_UNE_REGLE: readonly {
   },
   {
     mots: seule("(?:et )?(?:c est (?:quoi |laquelle )?)?(?:la |quelle est la )?plus (chere|grosse|elevee|petite)"),
-    dite: /(?<= |^)factures?(?= |$)/,
+    dite: /^(?!.*(?<= |^)(?:payer|payees?|impayees?|attente|regler|retard|dues?|doit|dois|clients?)(?= |$)).*(?<= |^)factures?(?= |$)/,
     question: (m, d) =>
       `quelle est ma facture la plus ${m[1]} ${/(?<= |^)(?:hier|cette semaine|la semaine derniere|le mois dernier|ce trimestre|cette annee|l annee derniere)(?= |$)/.exec(d)?.[0] ?? "ce mois ci"}`,
   },
