@@ -2432,6 +2432,46 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     /^(?=.* (?:quand|quel)|quand )(?:quand |est ce que )?(?:un |le |les |l )?(?:controles?|inspections?|inspecteurs?) (?:d hygiene|sanitaires?|veterinaires?) (?:peut|peuvent|va|vont|risque de) (?:arriver|venir|passer|tomber|debarquer)(?: (?:quand|a quel moment|quel jour))?$/,
     "le controle d hygiene c est quand",
   ],
+  // Tours 113 et 114. « Heures en trop » : les heures supplémentaires, et non toutes les heures.
+  [
+    /^(?:combien d |les |mes )?heures (?:j ai |on a |que j ai |a t on )?(?:fait )?(?:faire |faites )?(?:en trop|en plus)(?: (ce mois(?: ci)?|cette semaine|la semaine derniere|le mois dernier))?$/,
+    (m) => `heures supplementaires ${m[1] ?? "ce mois"}`,
+  ],
+  // « On ferme quel jour férié en janvier ? » : la liste des jours fériés du mois.
+  [
+    /^(?:(?:on|je) (?:ferme|est ferme|ouvre) )?(?:quels? )?jours? feries? (?:en|de|du mois de|au mois de) (janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)$/,
+    (m) => `jours feries en ${m[1]}`,
+  ],
+  [
+    /^(?:est ce que )?(?:(?:tous )?(?:mes|les|nos) (?:salaries|employes|serveurs|extras)|mon equipe|(?:toute )?l equipe)(?: (?:sont|est|ont|ont ils))?(?: ils| elle)?(?: tous| toutes| bien| en regle| tout le monde)* declare\w*$/,
+    "mes salaries ont ils tous une dpae",
+  ],
+  [
+    /^(?:le |mon |ma )?(?:banquier|banque) (?:me )?(?:demande|veut|reclame|veut voir|attend) (?:mes |les |des |mon )?(?:chiffres?|bilans?|documents?|papiers?|comptes?|dossier)$/,
+    "quels papiers pour voir la banque",
+  ],
+  [/^(?:quel est )?(?:mon |le )?taux d absence$/, "taux d absenteisme"],
+  // « 10 % de clients en plus » avec le même ticket moyen : 10 % de ventes en plus.
+  [
+    /^(?:et )?(?:si |avec )?(?:(?:j ai|j avais|on a|je fais|j aurais) )?(\d+) (?:pour ?cent|%) (?:de |d )?(?:clients?|couverts?|monde|frequentation) (?:en |de )?plus(?: (?:ca |cela )?(?:fait|donne|rapporte|ferait|change) (?:combien|quoi))?$/,
+    (m) => `que se passe t il si je fais ${m[1]} % de ventes en plus`,
+  ],
+  [
+    /^(?:et )?si (?:ma |la )?(?:frequentation|clientele) (?:augmente|monte|progresse) de (\d+) (?:pour ?cent|%)$/,
+    (m) => `que se passe t il si je fais ${m[1]} % de ventes en plus`,
+  ],
+  [
+    /^(?:il fait |c est |on a )?(?:trop |tres |super )?(?:chaud|canicule|une chaleur \w+)(?: (?:est|c est))? (?:en|dans la|dans ma) cuisine$/,
+    "il fait trop chaud en cuisine 38 degres",
+  ],
+  [
+    /^quel mois (?:je |on )?(?:devrais|dois|peux|devrait|faut il|il faut)(?: je| on)? (?:fermer|prendre (?:mes |des )?(?:vacances|conges))(?: pour (?:les |mes )?(?:vacances|conges))?$/,
+    "quel est mon mois le plus faible",
+  ],
+  [
+    /^(?:quelle est la date de |quand (?:est|sera|aura lieu|a lieu) |c est quand )?(?:mon|le) prochain controle(?: (?:d |de l )?hygiene| sanitaire| dd ?pp)?$/,
+    "que regarde un inspecteur de l hygiene",
+  ],
 ];
 export function reposer(ecrit: string): string | null {
   for (const [mots, dit] of REPOSEES) {

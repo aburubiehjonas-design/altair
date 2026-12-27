@@ -343,9 +343,11 @@ const USAGES: readonly RegleDite[] = [
       mots(
         "(?:renvoyer?|renvoie|laisser? partir|laisse partir|liberer?|libere|fais partir|faire partir) (?:\\w+ ){0,3}(?:plus tot|chez (?:lui|elle|eux)|a la maison|avant l heure|avant la fin)",
       ),
-      mots("calme|vide|personne|pas de (?:monde|clients?)|peu de (?:monde|clients?)|rien a faire|creux"),
+      mots(
+        "calme|vide|personne|pas de (?:monde|clients?)|peu de (?:monde|clients?)|rien a faire|creux|ce soir|ce midi|aujourd hui",
+      ),
     ],
-    sauf: mots("malade|ivre|blessee?|bourre\\w*"),
+    sauf: mots("malade|ivre|blessee?|bourre\\w*|combien|qui"),
     dit: {
       titre: "Laisser partir quelqu'un un soir calme",
       texte:
@@ -6638,6 +6640,142 @@ const USAGES: readonly RegleDite[] = [
       titre: "Quand c'est trop",
       texte:
         "Prenez d'abord une pause, même dix minutes. Ensuite, une seule chose à la fois : demandez « Que faire en premier ? », je vous donne la plus pressée. Confiez ce qu'un autre peut faire, et reportez le reste. Si la fatigue dure, parlez-en à un proche ou à votre médecin. Si vous avez des idées noires, appelez le 3114 : c'est gratuit, jour et nuit.",
+    },
+  },
+  // Tours 113 et 114.
+  {
+    si: [
+      mots("qui (?:me |le |la |l )?paie|qui (?:doit )?payer?"),
+      mots("arrets?(?: maladie| de travail)?|malade|maladie"),
+    ],
+    sauf: mots("combien|liste|qui est"),
+    dit: {
+      titre: "Qui paie pendant un arrêt maladie",
+      texte:
+        "L'Assurance Maladie verse des indemnités au salarié après quelques jours sans paiement. Vous ajoutez un complément si son ancienneté ou la convention collective le prévoit. Transmettez l'arrêt à votre cabinet de paie dès que vous le recevez : c'est lui qui le déclare et calcule ce qui reste à votre charge.",
+      source: {
+        label: "Assurance Maladie, espace entreprise",
+        url: "https://www.ameli.fr/entreprise/vos-salaries/arret-de-travail/indemnites-journalieres",
+      },
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("sign\\w+"),
+      mots("plannings?"),
+      mots("refuse\\w*|veut pas|doit|obligee?|obligatoire|sans signer|pas signe"),
+    ],
+    sauf: mots("combien|qui|quels?|liste|cette semaine|semaine derniere"),
+    dit: {
+      titre: "Un planning non signé",
+      texte:
+        "La signature sert surtout de preuve qu'il a vu ses horaires. Demandez-lui d'abord ce qui ne va pas : une heure, un repos, un transport. S'il refuse encore, envoyez-lui le planning par écrit et gardez la date d'envoi. Prévenez assez tôt : un changement de dernière minute se discute. En temps partiel, lisez le délai écrit dans son contrat. En cas de blocage, demandez conseil avant toute sanction.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:soirees?|journees?|semaines?|menus?) (?:a |avec un )?(?:theme|speciale?s?|thematiques?)"),
+      mots("faire|organiser|lancer|prevoir|preparer|idees?|comment"),
+    ],
+    sauf: mots("combien|ventes?|vendu\\w*|rapporte\\w*"),
+    dit: {
+      titre: "Organiser une soirée spéciale",
+      texte:
+        "Choisissez un soir calme, pas un samedi déjà plein. Prévoyez un menu court à prix fixe et calculez son coût avant de l'annoncer. Prenez les réservations, demandez les allergies et prévoyez l'équipe d'après les couverts attendus. Annoncez-la deux à trois semaines avant. S'il y a de la musique, déclarez-la à la Sacem. Le lendemain, comparez les ventes avec le même soir des semaines d'avant.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:comptable|expert comptable|cabinet)"),
+      mots("reclame\\w*|demande\\w*|attend|veut|transmettre|donner"),
+      mots("factures?|pieces|justificatifs?"),
+    ],
+    sauf: mots("combien|payer|impayee?s?|en retard"),
+    dit: {
+      titre: "Les factures pour le comptable",
+      texte:
+        "Ouvrez les factures d'achat, choisissez la période et vérifiez qu'il n'en manque pas. Celles qui viennent de Pennylane y sont déjà : votre comptable peut les lire là-bas si vous lui avez donné un accès. Pour les autres, ajoutez la photo ou le PDF. Je n'envoie rien à votre place.",
+      page: { href: "/achats/factures", label: "Voir les factures d'achat" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("fermer une heure calme")],
+    dit: {
+      titre: "Fermer aux heures calmes",
+      texte:
+        "Avant de fermer, comparez deux sommes sur quatre semaines : ce que ces heures rapportent une fois les marchandises payées, et ce que coûte l'équipe présente à ce moment. Si l'équipe prépare le service suivant, elle coûte presque autant porte fermée. Vous pouvez aussi garder ouvert avec une seule personne et une carte courte. Demandez-moi « Ventes par heure ce mois-ci » pour voir vos chiffres.",
+      page: { href: "/ventes", label: "Voir les ventes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "salariee?s?|serveu\\w+|cuisini\\w+|cuisine|salle|commis|plongeu\\w+|chefs?|seconds?|employee?s?|apprentie?s?|equipe|collegues?|managers?",
+      ),
+      mots(
+        "se disput\\w+|se crient dessus|se detestent|s engueul\\w+|(?:se |s )(?:parlent|entendent|supportent|entend|parle|supporte) (?:pas|plus)|ne (?:se |s )(?:parlent|entendent|supportent|entend|parle|supporte) (?:pas|plus)|en conflit|(?:un |des )?conflits? (?:entre|dans|avec)|embrouilles?|se prennent la tete",
+      ),
+    ],
+    sauf: mots("combien|clients?|associee?s?|fournisseurs?|voisins?"),
+    dit: {
+      titre: "Un conflit dans l'équipe",
+      texte:
+        "Séparez-les d'abord sur le service, sans prendre parti. Voyez ensuite chacun seul, au calme, et demandez des faits : quand, quoi, devant qui. Réunissez-les après, avec une règle simple et une date pour refaire le point. Notez ce qui a été dit. S'il y a des menaces, des coups, ou si la même personne est visée à chaque fois, ce n'est plus un simple conflit : vous devez la protéger tout de suite, et demander conseil à un avocat ou au médecin du travail.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:je|on) (?:pars?|part|m en vais|prends?|m absente|s absente)|patron|gerant"),
+      mots("vacances|conges?|absente?|m en vais"),
+      mots("qui (?:gere|s occupe|me remplace|prend|tient|surveille|dirige)|comment (?:faire|gerer|m organiser)"),
+    ],
+    sauf: mots("combien|quand"),
+    dit: {
+      titre: "Préparer votre absence",
+      texte:
+        "Je ne choisis pas la personne à votre place. Prenez quelqu'un qui connaît déjà l'ouverture, la fermeture et les commandes, et dites-le à toute l'équipe. Donnez-lui les droits utiles dans ALTAIR, publiez le planning de toute la période, payez les factures qui tombent pendant l'absence et laissez les numéros en cas de panne. Fixez un seul moment par jour pour faire le point.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:plus|pas|manque|besoin) (?:assez )?(?:de |d )(?:petite )?(?:monnaie|pieces|petits billets)"),
+      mots("plus|pas assez|manque|besoin|n ai pas|a pas"),
+    ],
+    sauf: mots("combien|etrangere|fausse|refuser|droit|accepter"),
+    dit: {
+      titre: "Plus de monnaie pour rendre",
+      texte:
+        "Demandez d'abord la carte ou l'appoint : le client doit faire l'appoint s'il paie en espèces. Un commerce voisin peut vous dépanner. Ensuite, commandez des rouleaux de pièces à votre banque, avant les week-ends et les jours fériés. Ne notez pas cet échange comme une vente.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "viandes?|poissons?|poulets?|volailles?|sauces?|produits?|plats?|creme|lait|oeufs?|jambon|fromages?|restes?",
+      ),
+      mots(
+        "(?:est|sont) (?:elles? |ils? )?(?:encore |toujours )?(?:bon(?:ne)?s?|mangeables?|consommables?|utilisables?)|encore (?:bon(?:ne)?s?|consommables?|utilisables?)",
+      ),
+    ],
+    sauf: mots("combien|ventes?|vendu\\w*|marge|avis|bon marche|prix|rentables?"),
+    dit: {
+      titre: "Savoir si un produit est encore bon",
+      texte:
+        "Je ne peux pas le voir d'ici. Regardez l'étiquette : après une date limite de consommation (DLC), jetez, même si le produit a l'air bon. Après une date de durabilité minimale (DDM), il peut servir s'il est intact. Produit ouvert ou préparé chez vous : comptez depuis la date écrite dessus ; sans date, jetez. Vérifiez aussi que le frigo est resté froid. Au moindre doute, jetez et notez la perte.",
+      page: { href: "/haccp", label: "Ouvrir l'hygiène" },
+      certitude: "partielle",
     },
   },
   // Le cas général, après toutes les plaintes qui ont leur propre règle.
