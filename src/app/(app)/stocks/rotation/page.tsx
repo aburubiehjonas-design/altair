@@ -1,3 +1,5 @@
+import { restaurantDuStock } from "../commun";
+import { ChoixRestaurant } from "../choix-restaurant";
 import { unitCount } from "@/lib/format/quantite";
 import { requireCentralPurchasingPage } from "@/lib/purchasing/central-guard";
 import type { Metadata } from "next";
@@ -8,18 +10,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { formatEUR } from "@/lib/finance";
 import { stockRotation, type RotationRow } from "@/lib/services/purchasing/theoretical-stock";
 import { todayParis } from "@/lib/web/scope";
-import {
-  Alert,
-  Badge,
-  Card,
-  CardTitle,
-  EmptyState,
-  Label,
-  PageHeader,
-  Select,
-  buttonClass,
-  tableClass,
-} from "@/components/ui/primitives";
+import { Alert, Badge, Card, CardTitle, EmptyState, Label, PageHeader, tableClass } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
 import { FigureCard } from "@/components/finance/figure";
 import { loadScope } from "../../scope-data";
@@ -27,7 +18,6 @@ import { saveRotationAction } from "./actions";
 import { Pager } from "@/components/ui/pager";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { PHONE_CARDS_TROIS, vide } from "@/components/ui/phone-cards";
-import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Rotation du stock" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -52,7 +42,7 @@ export default async function RotationPage({
   const s = await requirePage("stock.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
-  const est = scope.establishmentIds[0];
+  const est = await restaurantDuStock(s.ctx, scope);
   const header = (
     <PageHeader
       eyebrow="ALTAIR Stocks"
@@ -80,26 +70,7 @@ export default async function RotationPage({
   return (
     <>
       {header}
-      {scope.establishments.length > 1 && (
-        <form method="get" className="mb-6 flex flex-wrap items-end gap-2">
-          <div>
-            <label htmlFor="r-e" className="mb-1.5 block text-meta font-medium text-fg">
-              Établissement
-            </label>
-            <Select id="r-e" name="e" defaultValue={est} className="h-10 text-sm">
-              {scope.establishments.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.name}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <SubmitOnChange />
-          <button data-soc-fallback className={buttonClass("secondary", "sm") + " h-10"}>
-            Afficher
-          </button>
-        </form>
-      )}
+      <ChoixRestaurant id="r-e" establishments={scope.establishments} est={est} />
       <div className="space-y-3">
         {r.warnings.map((w) => (
           <Alert key={w} tone="info" title={w} />

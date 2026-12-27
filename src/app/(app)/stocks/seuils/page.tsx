@@ -1,3 +1,4 @@
+import { restaurantDuStock } from "../commun";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { requireCentralPurchasingPage } from "@/lib/purchasing/central-guard";
 import type { Metadata } from "next";
@@ -30,7 +31,7 @@ export default async function SettingsPage({
   const s = await requirePage("stock.manage");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
-  const est = scope.establishmentIds[0];
+  const est = await restaurantDuStock(s.ctx, scope);
   const [rows, prefs] = est
     ? await Promise.all([stockLevels(s.ctx, est), getRotationSettings(s.ctx, est)])
     : [[], null];
