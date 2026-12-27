@@ -1,5 +1,6 @@
 # Feuille de route
 
+**27/12/2026 (v0.14020.0)** : Achats, audit 360°, tours 75 à 78 : un bon sans prix connu dit « à confirmer », les bons et demandes d'avoir se lisent en entier au téléphone, et un fournisseur à long délai se règle au panier.
 **27/12/2026 (v0.2871)** : Marketing, tours 78 à 80 : groupes du Club dits à l'accueil, sur la page Réservations et par IA.LTAIR, et rappelés s'ils tombent un jour de fermeture.
 **27/12/2026 (v0.2882.0)** : Cybersécurité, audit 360°, tours 124 à 126 : enregistrement des très gros PDF sans arrêter le site (toute l'application), polices sans nombre dans « PDF en Excel », composants et serveur vérifiés à jour.
 
