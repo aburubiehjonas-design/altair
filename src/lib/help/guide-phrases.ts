@@ -3,6 +3,8 @@
  * compare la question à chaque phrase. Une question tombe à côté ? Ajoutez une phrase ici, puis lancez les tests de l'aide.
  */
 const PHRASES: Record<string, string> = {
+  "signer-avec-un-code-recu-par-e-mail":
+    "le code pour signer n'arrive pas | je n'ai pas reçu les six chiffres | on me demande un code pour signer mon contrat | signer avec le code du mail | le code de signature est faux | demander un nouveau code pour signer",
   "transmettre-un-avis":
     "je veux qu'un collègue réponde à cet avis | à qui est attribué cet avis | qui s'occupe de cet avis | passer l'avis à mon responsable de salle",
   "suivre-les-heures-dun-etudiant-etranger":
@@ -236,7 +238,7 @@ const PHRASES: Record<string, string> = {
   "noter-une-saisie-sur-salaire":
     "un huissier réclame une partie du salaire | pension alimentaire retenue sur la paie | lettre d'huissier pour un employé | retenue sur salaire | pension alimentaire à prélever | dette d'un salarié à retenir | courrier du tribunal sur la paie d'un employé | saisie attribution",
   "faire-un-avenant":
-    "augmenter un salarié | passer à temps plein | changer les heures du contrat | nouveau poste pour un employé | augmentation de salaire | passer à temps partiel | il devient chef de rang | changer de poste | modifier le contrat | augmenter le taux horaire | prolonger un cdd | baisser ses heures | passer en cdi | il passe chef | augmenter quelqu'un | elle veut faire plus d'heures | passer un cdd en cdi | il veut passer à mi-temps | changer son contrat | nouvelle fonction pour un salarié | ma serveuse change de poste | il passe chef de rang | elle passe à temps partiel après sa maternité | plus de responsabilités et meilleur salaire | il gagne plus à partir de mars | augmenter le salaire de mon second",
+    "le contrat de quelqu'un se termine bientôt | son cdd finit à la fin du mois je veux le garder | prolonger un contrat qui se termine | augmenter un salarié | passer à temps plein | changer les heures du contrat | nouveau poste pour un employé | augmentation de salaire | passer à temps partiel | il devient chef de rang | changer de poste | modifier le contrat | augmenter le taux horaire | prolonger un cdd | baisser ses heures | passer en cdi | il passe chef | augmenter quelqu'un | elle veut faire plus d'heures | passer un cdd en cdi | il veut passer à mi-temps | changer son contrat | nouvelle fonction pour un salarié | ma serveuse change de poste | il passe chef de rang | elle passe à temps partiel après sa maternité | plus de responsabilités et meilleur salaire | il gagne plus à partir de mars | augmenter le salaire de mon second",
   "saisir-une-prime":
     "récompenser un serveur | prime de fin d'année | bonus exceptionnel | bonus pour l'équipe | récompenser un employé | prime exceptionnelle | treizième mois | verser un 13e mois | payer le 13e mois à un salarié | ajouter une prime sur la paie | gratification | donner 200 euros de plus à quelqu'un | donner un bonus | remercier un employé avec de l'argent | un petit plus sur la paie | je veux récompenser mon équipe | cadeau de fin d'année en argent | primer le chef | primes de fin d'année | prime de noël | donner une prime à toute l'équipe",
   "voir-le-cout-de-lequipe":
@@ -278,7 +280,7 @@ const PHRASES: Record<string, string> = {
   "programmer-une-commande-habituelle":
     "commander la même chose chaque semaine | commande automatique | arrêter la commande du mardi | la même commande toutes les semaines | commande automatique du lundi | commande récurrente | commander le pain chaque jour | répéter une commande | le boulanger livre tous les matins | recommander comme la semaine dernière | toujours la même liste le vendredi",
   "recevoir-une-livraison":
-    "le maraîcher a livré trop de salades | livré en trop | la marchandise est arrivée | cocher ce qui est livré | le bon de livraison | le livreur est là | ranger la marchandise dans le stock | valider un bon de livraison | la commande est arrivée | entrer les produits reçus | livraison incomplète | colis reçu | le livreur attend | un camion est devant la porte | metro vient de livrer | bon de livraison | revoir la photo du bon de livraison | retrouver le bon du livreur",
+    "le livreur a laissé la moitié de la commande | il manque la moitié des cartons | livraison incomplète | le maraîcher a livré trop de salades | livré en trop | la marchandise est arrivée | cocher ce qui est livré | le bon de livraison | le livreur est là | ranger la marchandise dans le stock | valider un bon de livraison | la commande est arrivée | entrer les produits reçus | livraison incomplète | colis reçu | le livreur attend | un camion est devant la porte | metro vient de livrer | bon de livraison | revoir la photo du bon de livraison | retrouver le bon du livreur",
   "demander-un-avoir":
     "deux caisses oubliées et livreur reparti | faire un avoir au poissonnier | le poisson n'était pas frais je veux un avoir | me faire rembourser par le fournisseur | légumes abîmés à la livraison | produit facturé mais pas reçu | produit abîmé à rembourser | le fournisseur doit me rembourser | tomates pourries à la livraison | il manque un carton | marchandise renvoyée | note de crédit | on m'a facturé un produit non livré | les salades sont pourries | les fruits livrés sont trop mûrs | la moitié est abîmée | marchandise immangeable | je veux être remboursé par mon fournisseur | ils ont oublié la moitié de la commande | les fruits sont noirs | des légumes abîmés sont arrivés | les herbes sont fanées | j'ai payé deux fois le même boucher | réglé la même facture deux fois | payé en double | mon fournisseur me doit de l'argent | me faire rembourser par un fournisseur | j'ai trop payé mon fournisseur | facture réglée en double",
   "exporter-les-prix":
@@ -614,7 +616,7 @@ const PHRASES: Record<string, string> = {
   "voir-mes-heures":
     "je travaille trop | j'ai trop d'heures | combien d'heures j'ai fait | mes heures supplémentaires | combien de jours j'ai travaillé | mes heures sup sont payées | total de mes heures | mes heures de la semaine dernière | j'ai travaillé plus que prévu | compter mes heures | le compteur d'heures est faux | heures de nuit",
   "pointer-avec-mon-telephone":
-    "je viens de finir mon service | badger avec mon portable | je suis arrivé | je suis trop loin du restaurant | le téléphone ne trouve pas ma position | le gps ne marche pas | je commence mon service | j'ai fini mon service | pointer ma pause | dire que je suis là | enregistrer mon départ | le bouton arrivée ne marche pas | je suis sur place mais ça refuse",
+    "le bouton arrivée est gris | je ne peux pas appuyer sur arrivée | pourquoi je dois signer pour pointer | le bouton départ ne marche pas | je viens de finir mon service | badger avec mon portable | je suis arrivé | je suis trop loin du restaurant | le téléphone ne trouve pas ma position | le gps ne marche pas | je commence mon service | j'ai fini mon service | pointer ma pause | dire que je suis là | enregistrer mon départ | le bouton arrivée ne marche pas | je suis sur place mais ça refuse",
   "changer-mes-coordonnees":
     "mon code postal est faux | mon adresse est mal écrite | mon nom est mal écrit | j'ai déménagé | nouveau rib | mon numéro a changé | changer mon adresse mail | nouvelle adresse | nouveau portable | je me suis marié | contact d'urgence | changer de numéro | mon adresse est fausse | mettre à jour mes infos | qui prévenir s'il m'arrive quelque chose | personne à prévenir en cas d'accident",
   "changer-mon-mot-de-passe":
@@ -622,7 +624,7 @@ const PHRASES: Record<string, string> = {
   "changer-ma-photo-de-profil":
     "mettre une autre photo de moi | ma photo est moche | changer ma tête | ajouter mon portrait | enlever ma photo | une image de moi | changer mon avatar",
   "signer-un-document":
-    "je ne veux pas signer | refuser de signer | refuser un document | signer mon contrat | on m'a envoyé un papier à signer | le patron veut que je signe un document | signer un avenant | j'ai reçu un contrat | je ne trouve pas le papier à signer | signer sur mon téléphone | le code pour signer n'arrive pas | un document m'attend",
+    "je ne veux pas signer | refuser de signer | refuser un document | signer mon contrat | on m'a envoyé un papier à signer | le patron veut que je signe un document | signer un avenant | j'ai reçu un contrat | je ne trouve pas le papier à signer | signer sur mon téléphone | un document m'attend",
   "etre-prevenu-sur-mon-telephone":
     "recevoir une alerte quand le planning change | l'appli ne sonne pas | je ne reçois pas d'alerte | activer les notifications | je n'ai pas été prévenu du changement | on a changé mon planning sans me le dire | recevoir un message quand il y a du nouveau | trop de notifications | couper les alertes",
   "prevenir-dun-retard":
@@ -734,7 +736,7 @@ const PHRASES: Record<string, string> = {
   "changer-ladresse-des-factures-altair":
     "changer l'adresse des factures altair | recevoir la facture altair sur un autre mail | mon comptable veut recevoir les factures altair",
   "voir-la-feuille-de-presence":
-    "qui était là mardi dernier | qui a travaillé le mois dernier | preuve de présence | feuille d'émargement du mois | prouver les heures travaillées",
+    "qui était en retard cette semaine | qui est arrivé en retard | les retards du mois | qui était là mardi dernier | qui a travaillé le mois dernier | preuve de présence | feuille d'émargement du mois | prouver les heures travaillées",
   "comprendre-un-ecart-de-stock":
     "l'unité du produit a changé entre deux inventaires | produit dont l'unité a changé | on me vole des bouteilles | il me manque des bouteilles | il manque des bouteilles de vin | il manque de la viande dans le stock | des bouteilles disparaissent | on me vole de l'alcool | mon stock ne correspond pas aux ventes | où part la marchandise",
   "importer-un-releve-de-banque":
