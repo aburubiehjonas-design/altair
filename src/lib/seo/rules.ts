@@ -218,6 +218,21 @@ export function cuisineKeywords(cuisine: string): { restaurant: string; dish: st
 }
 
 /**
+ * Titre et description de la page publique, d'après les deux premières cuisines : « Restaurant italien, français » et « cuisine
+ * italienne, française ». Google affichait « Restaurant Italienne, Française » (C21-228).
+ */
+export function kitchenWords(cuisines: readonly string[]): { restaurant: string; kitchen: string } {
+  const [a, b] = cuisines.flatMap((c) => cuisineKeywords(c) ?? []);
+  if (!a) return { restaurant: "Restaurant", kitchen: "" };
+  const second = (x: string, first: string) => (x && x !== first ? `, ${x}` : "");
+  const plain = (x: string) => x.replace(/^(?:restaurant|cuisine) /, "");
+  return {
+    restaurant: `${a.restaurant.charAt(0).toLocaleUpperCase("fr-FR")}${a.restaurant.slice(1)}${second(plain(b?.restaurant ?? ""), plain(a.restaurant))}`,
+    kitchen: `${a.dish}${second(a.dish.startsWith("cuisine ") ? plain(b?.dish ?? "") : (b?.dish ?? ""), plain(a.dish))}`,
+  };
+}
+
+/**
  * Mots-clés proposés à partir de la ville et des cuisines (recherches locales typiques), sans doublon.
  * `closedSunday` : horaires connus, sans le dimanche ; « ouvert dimanche » n'est alors pas proposé.
  */
