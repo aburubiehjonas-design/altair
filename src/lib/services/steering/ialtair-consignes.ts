@@ -98,7 +98,7 @@ export function repondreSansContexte(e: Echange, c: Cloture): Reponse | null {
     );
   // « Combien j'ai de restaurants ? » : ceux que cette personne peut voir.
   if (
-    /^(?:combien (?:de |d )?(?:j ai |ai je |on a )?(?:de |d )?(?:restaurants?|etablissements?|adresses?|sites)(?: (?:j ai|ai je|on a))?|(?:quels? sont |c est quoi |liste (?:de |des )?)?mes (?:restaurants|etablissements|adresses|sites))$/.test(
+    /^(?:combien (?:de |d )?(?:j ai |ai je |on a )?(?:de |d )?(?:restaurants?|etablissements?|adresses?|sites)(?: (?:j ai|ai je|on a|(?:est ce que )?(?:je|on|nous) (?:gere|gerons|possede|dirige|tiens|exploite)))?|(?:quels? sont |c est quoi |liste (?:de |des )?)?mes (?:restaurants|etablissements|adresses|sites))$/.test(
       ditBrut,
     )
   ) {

@@ -4,6 +4,7 @@
  * d'argent. Lue seule, elle partait vers un autre sujet ou perdait la période.
  */
 import { posteNomme } from "./precision";
+import { toDecimal } from "@/lib/finance";
 import { addDaysIso } from "@/lib/reports/period";
 import type { IntentionId } from "./intentions";
 import { seulementPeriode } from "./periode";
@@ -146,6 +147,47 @@ export const estimationDemandee = (texte: string, precision: string | null | und
   TON_ESTIMATION.test(texte) && /(?<= |^)(?:resultat|benefice)(?= |$).* comptable(?= |$)/.test(precision ?? "");
 
 const SUITES: readonly Suite[] = [
+  // Tour 89. « Combien de retards de Lou ? », puis « c'est plus que Yanis ? ».
+  {
+    mots: seule("(?:c est |il en a |elle en a )?(?:plus|moins|autant|pire|mieux) (?:que |qu )([a-z]{3,})"),
+    apres: ["retards"],
+    question: (a, m) => `combien de retards de ${m[1]} ${a.quand}`.trim(),
+  },
+  // « La température de la chambre froide ? », puis « elle est bonne ? » : le relevé, qui dit s'il est dans les limites.
+  {
+    mots: seule(
+      "(?:est ce qu )?(?:elle|il|c|ca|tout) (?:est|va) (?:bonne?|normale?|correcte?|ok|bien|dans les (?:limites|normes|clous))",
+    ),
+    apres: ["haccp"],
+    dite: /(?<= |^)(?:temperatures?|frigos?|chambres?|congelateurs?|vitrines?)(?= |$)/,
+    question: (a) => a.question.replace(a.quand, "").trim(),
+  },
+  // « Combien de contrôles oubliés cette semaine ? », puis « lesquels ? ».
+  {
+    mots: seule("(?:c est )?(?:lesquels|quoi|quels controles|lesquelles)(?: exactement)?"),
+    apres: ["haccp"],
+    dite: /(?<= |^)(?:oublie\w*|rate\w*|manque\w*)(?= |$)/,
+    question: pareil,
+  },
+  // « Combien on fait sur Uber Eats ? », puis « et combien ils me prennent ? ».
+  {
+    mots: seule(
+      "(?:combien )?(?:ils |elle |il |ca )?(?:me |nous )?(?:prennent|prend|coutent|coute|facturent|facture)(?: combien)?(?: de commissions?)?",
+    ),
+    apres: VENTES,
+    dite: /(?<= |^)(?:uber\w*|deliveroo|just eat|livraisons?|plateformes?)(?= |$)/,
+    ecrite: true,
+    question: () => "commission uber eats",
+  },
+  // « Mon food cost ? », puis « et l'objectif, c'est quoi ? » : son repère, et non l'objectif de ventes.
+  {
+    mots: seule(
+      "(?:c est quoi |quel est )(?:l |le |un )?(?:objectif|repere|norme|bon (?:chiffre|taux|niveau))|(?:l |le )?(?:objectif|repere|norme|bon (?:chiffre|taux|niveau)) c est (?:quoi|combien)|(?:il faut|je dois) (?:etre|viser) (?:a )?combien",
+    ),
+    apres: ["matiere", "personnel"],
+    question: (a) =>
+      a.sujets[0] === "matiere" ? "c est quoi le food cost ideal" : "part habituelle des salaires en restauration",
+  },
   // Tour 88. « Quels plats se vendent le midi ? », puis « et le soir ? ».
   {
     mots: seule("(?:le |au )?(midi|soir)s?"),
@@ -983,7 +1025,7 @@ const SUITES: readonly Suite[] = [
       "(?:qu est ce qu(?:e | )(?:on|j|je) (?:a|ai) (?:le plus )?(?:jete|perdu|gaspille|casse)(?: le plus)?|(?:on|j) (?:a|ai) (?:jete|perdu) quoi(?: le plus)?|quoi (?:surtout|le plus))",
     ),
     apres: ["stock"],
-    dite: /(?<= |^)(?:pertes?|gaspillage|jete\\w*|casse)(?= |$)/,
+    dite: /(?<= |^)(?:pertes?|gaspillage|jete\w*|casse)(?= |$)/,
     ecrite: true,
     question: (a) => `pertes ${a.quand}`.trim(),
   },
@@ -1598,9 +1640,10 @@ const SUITES: readonly Suite[] = [
   },
   {
     mots: seule(
-      "(?:il )?(?:me |nous )?(?:restera|reste) combien|combien (?:il )?(?:me |nous )?(?:restera|reste)(?: t il)?",
+      "(?:(?:apres|ensuite) )?(?:(?:il )?(?:me |nous )?(?:restera|reste) combien|combien (?:il )?(?:me |nous )?(?:restera|reste)(?: t il)?)(?: (?:apres|ensuite))?",
     ),
     apres: ["tresorerie"],
+    // « Je peux payer mes fournisseurs vendredi ? », puis « et après il me reste combien ? » : la même réponse le dit déjà.
     question: avec("combien il me restera en banque"),
   },
   // « Seuil de rentabilité », puis « en couverts ? », « j'y suis ? », « à quelle date ? ».
@@ -1953,7 +1996,7 @@ const SUITES: readonly Suite[] = [
   // « Donne-moi trois conseils », puis « développe le premier ».
   {
     mots: seule(
-      "(?:(?:tu peux )?(?:developpe\\w*|explique\\w*|detaille\\w*|precise\\w*|parle moi du|dis m en plus sur)(?: moi)? )?(?:le |la )?(premiere?|deuxieme|second|seconde|troisieme|dernier)(?: (?:conseil|idee|piste))?",
+      "(?:(?:tu peux )?(?:developpe\\w*|explique\\w*|detaille\\w*|precise\\w*|parle moi du|dis m en plus sur)(?: moi)? )?(?:le |la )?(premiere?|deuxieme|second|seconde|troisieme|dernier)(?: (?:conseil|idee|piste))?(?: (?:explique|developpe|detaille|precise)\\w*(?: moi)?)?",
     ),
     apres: ["rentabilite"],
     question: (a, m) =>
@@ -2146,6 +2189,27 @@ const APRES_UNE_REGLE: readonly {
     ),
     dite: /(?<= |^)(?:coute|gagne|touche|salaires?|payee?)(?= |$)/,
     question: "qui est mon salarie le plus cher",
+  },
+  // « On m'a livré 8 kilos au lieu de 10 », puis « je fais quoi avec la facture ? ».
+  {
+    mots: seule(
+      "(?:je |on )?(?:fais |fait )?(?:quoi )?(?:avec |de |pour )?(?:et )?la facture(?: (?:je|on) (?:fais|fait|en fais) quoi)?",
+    ),
+    dite: /(?<= |^)(?:livr\w*|livraisons?|recue?s?|manque\w*)(?= |$)/,
+    question: "la facture ne correspond pas a la livraison",
+  },
+  // « Le salaire minimum d'un serveur ? », puis « et pour un apprenti ? ».
+  {
+    mots: seule("(?:pour |d )?(?:un |une |les |mon |l )?(?:apprentie?s?|alternante?s?|contrat d apprentissage)"),
+    dite: /(?<= |^)(?:smic|salaires?|minimum|paye\w*)(?= |$)/,
+    question: "salaire d un apprenti",
+  },
+  // « J'embauche un plongeur à 1 800 € brut, ça me coûte combien ? », puis « et à mi-temps ? » : la moitié du salaire.
+  {
+    mots: seule("(?:a |en )?mi temps"),
+    dite: /(?<= |^)(?:embauch\w*|recrut\w*)(?= ).*(?<= )\d{3,5} ?(?:€|euros?)(?= |$)/,
+    question: (_, avant) =>
+      avant.replace(/\d{3,5}(?= ?(?:€|euros?))/, (n) => toDecimal(n).div(2).toString().replace(".", ",")),
   },
   // Tour 87. « Je peux recongeler de la viande ? », puis « et du pain ? ».
   {

@@ -30,7 +30,7 @@ const SANS_CHAUFFAGE = {
 const MALADE_EN_CUISINE: Definition = {
   titre: "Un salarié malade en cuisine",
   texte:
-    "Avec une diarrhée, une gastro, des vomissements ou une plaie infectée, il ne doit pas toucher aux aliments ni entrer en cuisine s'il y a un risque de les contaminer : c'est la règle d'hygiène européenne. Il doit vous le dire tout de suite. Pour un rhume ou une toux : masque, mains lavées souvent, et plutôt un poste loin des plats prêts à servir. En cas de doute, demandez un avis médical avant de le remettre en cuisine.",
+    "Avec une diarrhée, une gastro, des vomissements ou une plaie infectée, il ne doit pas toucher aux aliments ni entrer en cuisine s'il y a un risque de les contaminer : c'est la règle d'hygiène européenne. Il doit vous le dire tout de suite. Pour un rhume ou une toux : masque, mains lavées souvent, et plutôt un poste loin des plats prêts à servir. Avec de la fièvre, laissez-le rentrer et voir un médecin ; s'il respire mal ou perd connaissance, appelez le 15. En cas de doute, demandez un avis médical avant de le remettre en cuisine.",
   source: {
     label: "Règlement européen 852/2004, annexe II, chapitre VIII",
     url: "https://eur-lex.europa.eu/legal-content/FR/TXT/?uri=CELEX:32004R0852",
@@ -1561,10 +1561,27 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots("cuisini\\w*|commis|chef|plongeu\\w*|serveu\\w*|salariee?s?|employee?s?|equipier|apprentie?|extra"),
-      mots("(?:a|ont) (?:\\w+ )?(?:la |une )?(?:gastro|diarrhee|plaie infectee)|(?:a|ont) vomi"),
+      mots("(?:a|ont) (?:\\w+ )?(?:la |une )?(?:gastro|diarrhee|plaie infectee)|(?:a|ont) vomi|vomit|fievre"),
     ],
     sauf: mots("combien|arret|paye\\w*|salaire|remplac\\w*|clients?|cliente"),
     dit: MALADE_EN_CUISINE,
+  },
+  {
+    si: [
+      mots("avis|commentaires?"),
+      mots("(?:dit|dise|ecrit|parle|raconte|se plaint|critique|reproche)(?: (?:que|qu|du|de|des|un|une|le|la|les|d))?"),
+      mots(
+        "froid\\w*|long\\w*|attente|cher|chere|sale|bruit\\w*|mauvais\\w*|desagreable|crue?|dur|sale|service|menti\\w*|faux",
+      ),
+    ],
+    sauf: mots("combien|quels?|quelles?|cette semaine|ce mois|hier|avis google sont"),
+    dit: {
+      titre: "Un avis qui se plaint",
+      texte:
+        "Répondez sous deux jours, en quelques lignes : remerciez, dites que vous comprenez, et ce que vous allez changer. N'accusez pas le client et ne donnez aucun détail sur lui. Proposez-lui de vous écrire. Regardez aussi la date de l'avis : qui était de service, et est-ce que d'autres avis disent la même chose ? Si c'est faux, signalez-le au site avec vos preuves.",
+      page: { href: "/reputation", label: "Voir les avis" },
+      certitude: "partielle",
+    },
   },
   {
     si: [

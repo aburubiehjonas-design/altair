@@ -7,6 +7,10 @@ import { PERIODE_VOISINE, seulementPeriode } from "./periode";
 const APPAREIL = "(?:frigo|refrigerateur|congelateur|congelo|chambre froide)";
 const POSTE = "(?:loyer|electricite|gaz|energie|eau|assurance|telephone|entretien)";
 
+/** Les allergènes à signaler, dits par leur nom. Le lait, les œufs et le poisson s'achètent aussi : la phrase doit parler de carte. */
+const ALLERGENES_NOMMES =
+  "gluten|arachides?|cacahuetes?|soja|sesame|lupin|moutarde|celeri|sulfites?|noix|noisettes?|amandes?|pistaches?|fruits a coque|lactose|lait|oeufs?|poissons?|crustaces?|crevettes?|mollusques?|moules";
+
 const MOIS_DIT =
   "(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: 20\\d\\d)?";
 const JOUR_NOMME = "(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week end)";
@@ -85,6 +89,28 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
   [
     /^(?:la |ma |notre )?(?:machine a cafe|cafetiere|percolateur) (?:est |ne )?(?:cassee|en panne|hs|morte|marche (?:plus|pas))(?: (?:et )?(?:ca |cela )?(?:je|on|me|nous) (?:perds|perd|fait perdre|coute) combien| combien (?:je|on) perds?)$/,
     "combien de cafes par jour",
+  ],
+  // Tour 89. « Un client dit qu'on n'a pas signalé le gluten » : le nom de l'allergène vaut le mot (CA15-174).
+  [
+    new RegExp(
+      `^(?=.*(?<= |^)(?:${ALLERGENES_NOMMES})(?= |$))(?=.*(?<= |^)(?:(?:pas|jamais|rien) (?:\\w+ )?(?:signale\\w*|indique\\w*|ecrite?s?|ecrire|note\\w*|marque\\w*|mentionne\\w*|affiche\\w*|precise\\w*|dit|prevenue?s?)|(?:oublie\\w*|manque\\w*)(?= ).*(?<= )(?:cartes?|menus?|ardoise|affich\\w*|liste|signaler|indiquer|ecrire|noter|marquer|prevenir|mentionner))(?= |$))(?!.*(?<= |^)(?:combien|commande\\w*|commander|stock|livr\\w*|acheter|gonfl\\w*|respir\\w*|vomi\\w*)(?= |$)).+$`,
+    ),
+    "un allergene a ete oublie sur la carte",
+  ],
+  // « À quel degré cuire un magret ? »
+  [
+    /^(?:a |de )?(?:quels?|combien de) degres? (?:je |on |il faut |faut il |dois je )*(?:cuire|cuis|cuit|faire cuire) (.+)$/,
+    (m) => `a quelle temperature cuire ${m[1]}`,
+  ],
+  // « Combien de fois Lou a été en retard en décembre ? »
+  [
+    /^combien de fois (?:est ce que )?([a-z]{2,}(?: [a-z]{3,})?) (?:a ete|a t (?:il|elle) ete|est arrivee?|etait|arrive) en retard( .+)?$/,
+    (m) => `combien de retards de ${m[1]}${m[2] ?? ""}`,
+  ],
+  // « Je n'arrive pas à exporter la paie » : le fichier de fin de mois pour la comptable.
+  [
+    /^(?:je n arrive pas a |j arrive pas a |comment (?:est ce que je peux |je peux |puis je |on peut )?|je veux |je voudrais )?(?:exporter|telecharger|sortir|extraire|envoyer) (?:la |les |mes |ma )(?:paies?|heures?|elements? de paie|variables? de paie|heures? de l equipe)(?: (?:pour|a|au|vers) .+)?$/,
+    "comment envoyer les heures au comptable",
   ],
   // Tour 88. « Quel mois je vends le plus de vin ? » : ce produit, mois par mois.
   [
