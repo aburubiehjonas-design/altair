@@ -1,6 +1,6 @@
 # Feuille de route
 
-**27/12/2026 (v0.14860.0)** : Sécurité, tours 111 à 113 : travaux, consignes et personnes chargées de la sécurité au registre et dans son PDF.
+**27/12/2026 (v0.2990.0)** : Sécurité, tours 111 à 113 : travaux, consignes et personnes chargées de la sécurité au registre et dans son PDF.
 **27/12/2026 (v0.2987.0)** : aide, tours 123 à 125 : huit guides, surtout pour corriger une saisie faite par erreur, et les mots de l'écran expliqués dans le lexique.
 **27/12/2026 (v0.2988.0)** : Marketing, tours 96 à 98 : clients et groupes attendus un jour fermé signalés dans Marketing, plat retiré de la carte jamais publié tout seul, même lien « Réserver » partout.
 **27/12/2026 (v0.2963.0)** : Aide, audit 360°, tours 120 à 122 : sept guides (recettes, stagiaire, deuxième restaurant…), 65 questions nouvelles dont 25 de salariés, plus de rappel de DPAE pour un stagiaire.
