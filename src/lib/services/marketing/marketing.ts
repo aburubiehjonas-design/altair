@@ -36,6 +36,7 @@ import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/
 import { tagSegment } from "@/lib/customers/tags";
 import { loyaltyStatesFor } from "@/lib/services/marketing/loyalty";
 import { closingSoon } from "@/lib/services/marketing/post-facts";
+import { liveBookingText } from "@/lib/services/reservations/booking-channels";
 import { notRefusedElsewhere } from "@/lib/services/reservations/customers";
 import { NO_DELIVERY, campaignDeliveries } from "@/lib/services/marketing/newsletter-renvoi";
 import { awaitedForGroup } from "@/lib/services/marketing/lead-clients";
@@ -526,6 +527,9 @@ export async function getCampaign(ctx: AccessContext, id: string, today: string,
   const smsAudienceCount = c.smsText
     ? (await audience(ctx, c.establishmentId, c.segment, today, dbx, "sms")).length
     : null;
+  // Brouillon gardé ou dupliqué : relu avec le lien « Réserver » du moment, celui qui partira (C04-345).
+  const live = (text: string) => liveBookingText(text, ctx.organizationId, c.establishmentId, dbx);
+  const body = c.status === "brouillon" ? await live(c.body) : { text: c.body, closed: false };
   const res = c.status === "envoyee" ? (await results(ctx, [c.id], dbx)).get(c.id)! : null;
   return {
     ...c,
@@ -533,13 +537,16 @@ export async function getCampaign(ctx: AccessContext, id: string, today: string,
     audienceCount: pending,
     /** Brouillon : fermeture proche, les clients liraient l'invitation pendant les congés (C04-301). */
     away: c.status === "brouillon" ? await closingSoon(ctx.organizationId, c.establishmentId, today, dbx) : null,
+    /** Brouillon : le lien « Réserver » du message mène à une page fermée (C04-346). */
+    bookingClosed: body.closed,
     smsAudienceCount,
+    sms: c.smsText ? (await live(c.smsText)).text : null,
     results: res,
     delivery:
       c.status === "envoyee"
         ? ((await campaignDeliveries([c.id], ctx.organizationId, dbx)).get(c.id) ?? NO_DELIVERY)
         : null,
-    preview: campaignText(c.body, "Camille", {
+    preview: campaignText(body.text, "Camille", {
       establishment: est?.name ?? "",
       unsubscribe: "(lien personnel de désabonnement)",
     }),
@@ -557,6 +564,7 @@ export async function sendTest(ctx: AccessContext, id: string, to: string, dbx: 
     .select({ name: schema.establishments.name })
     .from(schema.establishments)
     .where(eq(schema.establishments.id, c.establishmentId));
+  const body = (await liveBookingText(c.body, ctx.organizationId, c.establishmentId, dbx)).text;
   await enqueueMail(
     dbx,
     ctx.organizationId,
@@ -564,7 +572,7 @@ export async function sendTest(ctx: AccessContext, id: string, to: string, dbx: 
       kind: "campagne_test",
       to,
       subject: `[Test] ${personalize(c.subject, "Camille", est?.name)}`,
-      text: campaignText(c.body, "Camille", {
+      text: campaignText(body, "Camille", {
         establishment: est?.name ?? "",
         unsubscribe: "(lien personnel dans l'envoi réel)",
       }),
@@ -611,6 +619,8 @@ export async function sendCampaign(
     .select({ name: schema.establishments.name })
     .from(schema.establishments)
     .where(eq(schema.establishments.id, c.establishmentId));
+  // Gardé avec la campagne : les liens suivis renvoient vers les liens de ce texte.
+  const body = (await liveBookingText(c.body, ctx.organizationId, c.establishmentId, dbx)).text;
 
   await dbx.transaction(async (tx) => {
     // Deux campagnes envoyées au même instant : la seconde attend, puis compte aussi les e-mails de la première.
@@ -618,7 +628,7 @@ export async function sendCampaign(
     // Exactement le texte lu plus haut : une modification au même instant n'est ni perdue ni envoyée sans relecture.
     const claimed = await tx
       .update(schema.marketingCampaigns)
-      .set({ status: "envoyee", sentAt: new Date(), recipientsCount: list.length, updatedAt: new Date() })
+      .set({ status: "envoyee", body, sentAt: new Date(), recipientsCount: list.length, updatedAt: new Date() })
       .where(
         and(
           eq(schema.marketingCampaigns.id, id),
@@ -669,7 +679,7 @@ export async function sendCampaign(
           kind: "campagne",
           to: p.email,
           subject: personalize(c.subject, p.firstName, est?.name),
-          text: campaignText(c.body, p.firstName, {
+          text: campaignText(body, p.firstName, {
             establishment: est?.name ?? "",
             unsubscribe: `${cfg.appUrl}/desabonnement#jeton=${token}`,
             trackLink: track ? (i) => `${cfg.appUrl}/api/campagne/lien/${track}/${i}` : undefined,
@@ -858,6 +868,7 @@ export async function smsExport(ctx: AccessContext, id: string, today: string, d
   const c = await load(ctx, id, dbx);
   if (!c.smsText) throw new CampaignError("Cette campagne n'a pas de version SMS.");
   const list = await audience(ctx, c.establishmentId, c.segment, today, dbx, "sms");
+  const sms = (await liveBookingText(c.smsText, ctx.organizationId, c.establishmentId, dbx)).text;
   const [est] = await dbx
     .select({ name: schema.establishments.name })
     .from(schema.establishments)
@@ -875,7 +886,7 @@ export async function smsExport(ctx: AccessContext, id: string, today: string, d
     rows: list.map((p) => ({
       phone: p.phone!,
       firstName: p.firstName ?? "",
-      message: personalize(c.smsText!, p.firstName, est?.name),
+      message: personalize(sms, p.firstName, est?.name),
     })),
   };
 }

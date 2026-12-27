@@ -1,8 +1,19 @@
 # Feuille de route
 
+**27/12/2026 (v0.2987.0)** : aide, tours 123 à 125 : huit guides, surtout pour corriger une saisie faite par erreur, et les mots de l'écran expliqués dans le lexique.
+**27/12/2026 (v0.2988.0)** : Marketing, tours 96 à 98 : clients et groupes attendus un jour fermé signalés dans Marketing, plat retiré de la carte jamais publié tout seul, même lien « Réserver » partout.
+
+**27/12/2026 (v0.2963.0)** : Aide, audit 360°, tours 120 à 122 : sept guides (recettes, stagiaire, deuxième restaurant…), 65 questions nouvelles dont 25 de salariés, plus de rappel de DPAE pour un stagiaire.
+
+**27/12/2026 (v0.2964.0)** : Sécurité, tours 108 à 110 : IA.LTAIR dit qui appeler en urgence et pour un appareil, reconnaît une panne revenue, explique l'extincteur.
+**27/12/2026 (v0.2966.0)** : Marketing, tours 93 à 95 : une annonce, une actualité ou une campagne qui tombe un jour fermé est signalée ; le lien « Réserver » d'une newsletter ou de WhatsApp mène toujours à une page ouverte.
+**27/12/2026 (v0.2980)** : Google, tours 84 à 86 : réponses aux avis plus justes, anglais très court reconnu, faits graves en langue étrangère mieux retenus.
+**27/12/2026 (v0.2984.0)** : Achats, audit 360° chantier 03, tours 83 à 86. Calibres gardés dans les noms lus sur un tarif PDF, « 12/carton » lu comme un carton de douze, contenances écrites à la française, montant d'une commande groupée et conseils du panier plus justes (C03-360 à C03-364).
+
 **27/12/2026 (v0.2943.0)** : Sécurité, tours 105 à 107 : une panne revenue se rouvre depuis « Signaler une panne », contrôles et formations reconnus malgré l'orthographe.
 **27/12/2026 (v0.2952)** : Marketing, tours 90 à 92 : clients d'un autre restaurant mieux protégés, résultats d'une newsletter avec les clients revenus sans réserver et les demandes de groupe.
 **27/12/2026 (v0.2957)** : Achats, tours 79 à 82 : une unité inconnue n'est plus comptée comme un colis, plus d'écritures reconnues dans les fichiers, petits liens agrandis sur tablette.
+**27/12/2026 (v0.2960)** : HACCP, audit 360°, tours 93 et 94 : deux personnes sur le même nettoyage ou le même refroidissement, chacune lit ce que l'autre a déjà enregistré.
 
 **27/12/2026 (v0.2931)** : Marketing, tours 87 à 89 : un responsable voit les clients inscrits par la carte de fidélité ; le rapport du mois compte la fidélité et la publicité.
 **27/12/2026 (v0.2945)** : Google, tours 82 et 83 : alerte immédiate pour un fait grave à toute note et dans toutes les langues, réponse proposée avec des excuses.

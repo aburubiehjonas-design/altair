@@ -153,7 +153,7 @@ export const urgencesBloquees = (d: Connues): readonly RegleDite[] => [
   {
     si: [
       mots(
-        `(?:${QUI}) (?:\\w+ ){0,6}?(?:(?:ne |n )?(?:va|vont|est) (?:pas|plus) (?:bien|tres bien)|(?:va|vont|se sent|se sentent) (?:tres |vraiment |super )?mal|(?:ne |n )?se (?:releve|leve|sent) (?:pas|plus)(?: bien)?|(?:est |a l air )(?:tres |toute? )?(?:pale|livide|confuse?|desorientee?|tremblante?))|(?:il|elle) (?:ne |n )?se (?:releve pas|releve plus|sent pas bien|sent mal)|je (?:ne )?me sens (?:pas (?:tres )?bien|(?:tres |vraiment )?mal)`,
+        `(?:${QUI}) (?:\\w+ ){0,6}?(?:(?:ne |n )?(?:va|vont|est) (?:pas|plus) (?:bien|tres bien)|(?:va|vont|se sent|se sentent) (?:tres |vraiment |super )?mal|(?:ne |n )?se (?:releve|leve|sent) (?:pas|plus)(?: bien)?|(?:est |a l air )(?:tres |toute? )?(?:pale|livide|confuse?|desorientee?|tremblante?))|(?:${QUI}|il|elle) (?:\\w+ ){0,3}?(?:ne |n )?tien(?:t|nent) (?:plus|pas) (?:debout|sur ses jambes)|(?:${QUI}) (?:\\w+ ){0,3}?tremble\\w* (?:de )?(?:partout|tout le corps|comme une feuille)|(?:${QUI}|il|elle) (?:\\w+ ){0,3}?(?:fait|a fait|a) une crise(?: (?:d epilepsie|de convulsions?|cardiaque|bizarre|de quelque chose))?$|convuls\\w*|epilep\\w*|(?:il|elle) (?:ne |n )?se (?:releve pas|releve plus|sent pas bien|sent mal)|je (?:ne )?me sens (?:pas (?:tres )?bien|(?:tres |vraiment )?mal)`,
       ),
     ],
     sauf: mots(

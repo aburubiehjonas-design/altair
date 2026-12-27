@@ -1,8 +1,9 @@
 import { createCanvas } from "@napi-rs/canvas";
 import { readFileSync } from "node:fs";
+import { PDFDocument } from "pdf-lib";
 import { describe, expect, it, vi } from "vitest";
 import { OcrError, ocrDocument } from "@/lib/ocr/tesseract";
-import { aVerifier, contenuReconnu, photosSeulement, trierPhotos } from "@/lib/web/photo-lisible";
+import { aVerifier, contenuReconnu, pdfCoupe, photosSeulement, trierPhotos } from "@/lib/web/photo-lisible";
 
 /** C11-147 et C11-148 : photo coupée gardée sans un mot, fichier texte nommé .jpg annoncé comme « Photo prise ». */
 const canvas = createCanvas(80, 60);
@@ -36,14 +37,31 @@ describe("photos vérifiées dès leur choix", () => {
     expect((await trierPhotos([vide])).message).toContain("le fichier est vide");
     const r = await trierPhotos([coupee, bonne, texte]);
     expect(r.bonnes).toEqual([bonne]);
-    expect(r.message).toMatch(/^2 photos .*« etiquette.jpg », « note.jpg »/);
+    expect(r.message).toMatch(/^2 fichiers .*« etiquette.jpg », « note.jpg »/);
   });
 
   it("ne lit que ce qui est annoncé comme une photo", () => {
-    expect(aVerifier([f("a.pdf", "application/pdf", "x")])).toBe(false);
+    expect(aVerifier([f("a.csv", "text/csv", "x")])).toBe(false);
     expect(aVerifier([f("a.JPG", "", "x")])).toBe(true);
     expect(aVerifier(null)).toBe(false);
     expect(contenuReconnu(new Uint8Array())).toBe(false);
+  });
+
+  it("un PDF coupé est refusé, un PDF entier ou avec une suite passe (C11-151)", async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage().drawText("Contrat signé");
+    const entier = await doc.save({ useObjectStreams: false });
+    const o = (t: string) => new TextEncoder().encode(t);
+    expect(pdfCoupe(entier)).toBe(false);
+    expect(pdfCoupe(entier.subarray(0, Math.floor(entier.length / 2)))).toBe(true);
+    expect(pdfCoupe(new Uint8Array([...entier, ...new Uint8Array(100_000)]))).toBe(false);
+    expect(pdfCoupe(o("%PDF-1.4\n%fictif\n"))).toBe(false);
+    expect(pdfCoupe(o("bonjour"))).toBe(false);
+    const r = await trierPhotos([f("bail.pdf", "application/pdf", entier.subarray(0, 300))]);
+    expect(r.message).toBe(
+      "« bail.pdf » : le document est incomplet (copie interrompue). Déposez à nouveau le fichier d'origine.",
+    );
+    expect(readFileSync("src/app/(app)/altair-pdf/outil.tsx", "utf8")).toContain("data-fichier-abime");
   });
 
   it("dans un champ réservé aux photos, un PDF ou un texte est refusé, un logo SVG passe", async () => {

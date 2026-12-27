@@ -9,8 +9,9 @@ import { GoogleError } from "@/lib/google/business";
 import { publicOrigin } from "@/lib/http/public-origin";
 import { fitPlacesToGroups } from "@/lib/services/reservations/reservations-groupes";
 import { refuseClosedDay } from "@/lib/services/reservations/reservations-fermetures";
-import { getOnlineSettings, openBookingToken, saveOnlineSettings } from "@/lib/services/reservations/online-booking";
-import { bookingLink } from "@/lib/reservations/self-cancel";
+import { getOnlineSettings, saveOnlineSettings } from "@/lib/services/reservations/online-booking";
+import { siteBase } from "@/lib/reservations/self-cancel";
+import { siteBookingUrl } from "@/lib/services/reservations/booking-channels";
 import { placeGoogleButton } from "@/lib/services/marketing/google-booking-button";
 import { ReservationError } from "@/lib/services/reservations/reservations-commun";
 import {
@@ -125,16 +126,16 @@ export async function reservationStatusAction(_p: FormState, f: FormData): Promi
     return { status: "error", message: "Action inconnue : rechargez la page." };
   let r;
   try {
-    // Refus ou annulation : l'e-mail mène à la page de réservation quand elle est ouverte.
-    const token =
+    // Refus ou annulation : l'e-mail mène à la page de réservation ouverte ou à la plateforme choisie (C04-351).
+    const again =
       status === "annulee"
         ? await getReservation(s.ctx, str(f, "id")).then(({ reservation: x }) =>
-            openBookingToken(x.organizationId, x.establishmentId),
+            siteBookingUrl(x.organizationId, x.establishmentId, siteBase()),
           )
         : null;
     r = await setReservationStatus(s.ctx, str(f, "id"), status as (typeof ROW_STATUSES)[number], {
       notify: true,
-      bookingLink: bookingLink(token),
+      bookingLink: again,
       vu: str(f, "vu") || undefined,
       // Motif obligatoire pour une annulation (historique) : il manquait, « Refuser » échouait toujours (C04-037).
       reason: status === "annulee" ? CANCEL_REASON : null,

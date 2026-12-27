@@ -15,10 +15,13 @@ import {
   PAUSE_MIN,
   addDays,
   ageOn,
+  dayAmplitudeMax,
   fmtHours,
   legalLimits,
+  minorRules,
   mondayOf,
   shiftInstants,
+  weekDates,
 } from "./planning";
 import { isActiveOn } from "./hr";
 import { LEGAL_WEEK_MIN } from "./payroll";
@@ -72,8 +75,19 @@ export function shiftsWithoutBreak(
 }
 
 export interface LegalOver {
-  /** `partiel` : temps partiel trop dépassé ; `partiel_habituel` : dépassé 12 semaines (`limit` : durée du contrat) ; `repos_hebdo` : repos d'affilée de la semaine ; `moyenne` : sur 12 semaines. */
-  kind: "jour" | "semaine" | "repos" | "partiel" | "repos_hebdo" | "moyenne" | "partiel_habituel" | "stage";
+  /** `partiel` : temps partiel trop dépassé ; `partiel_habituel` : dépassé 12 semaines (`limit` : durée du contrat) ; `repos_hebdo` : repos d'affilée de la semaine ; `moyenne` : sur 12 semaines ; `amplitude` : de la première arrivée au dernier départ ; `nuit_mineur` : minutes de nuit avant 18 ans (`limit` : début de la nuit) ; `repos_mineur` : jours travaillés d'une semaine sans deux jours de repos de suite. */
+  kind:
+    | "jour"
+    | "amplitude"
+    | "semaine"
+    | "repos"
+    | "partiel"
+    | "repos_hebdo"
+    | "moyenne"
+    | "partiel_habituel"
+    | "stage"
+    | "nuit_mineur"
+    | "repos_mineur";
   /** Jour concerné ; lundi pour une semaine et pour la dernière d'une moyenne ; jour de la reprise pour un repos. */
   date: string;
   minutes: number;
@@ -226,6 +240,12 @@ export function overText(o: LegalOver): string {
       return `${done} de repos avant le ${day} (${max} au moins)`;
     case "repos_hebdo":
       return `plus long repos de ${done} la semaine du ${day} (${max} d'affilée au moins)`;
+    case "amplitude":
+      return `${done} du début à la fin de la journée du ${day} (${max} au plus)`;
+    case "nuit_mineur":
+      return `${done} de travail entre ${max} et 6h le ${day} (${o.limit < 22 * 60 ? "interdit avant 16 ans" : "mineur : seulement sur dérogation, et jusqu'à 23h30"})`;
+    case "repos_mineur":
+      return `${o.minutes} jours travaillés sans 2 jours de repos de suite la semaine du ${day} (mineur)`;
     case "partiel_habituel":
       return `${done} par semaine en moyenne pour ${max} au contrat`;
     case "moyenne":
@@ -233,11 +253,24 @@ export function overText(o: LegalOver): string {
   }
 }
 
+/** Minutes d'une journée faite qui tombent dans la nuit interdite aux moins de 18 ans (L3163-1, L3163-2), le matin compris. */
+function minorNight(d: DoneDay, from: number): number {
+  if (!d.bounds) return 0;
+  const { start, end } = d.bounds;
+  return [addDays(d.date, -1), d.date].reduce((n, eve) => {
+    const night = shiftInstants(eve, `${from / 60}:00`, "06:00");
+    const ms = Math.min(+end, +night.end) - Math.max(+start, +night.start);
+    return n + Math.max(0, Math.floor(ms / 60_000));
+  }, 0);
+}
+
 /**
  * Journées, semaines et repos hors limites. Une semaine en partie faite compte ses seules heures faites. `eve` : la veille du
  * premier jour, déjà comptée le mois d'avant ; elle sert seulement au repos avant la première reprise (C02-216).
  * `partTime` : durée du contrat des semaines à temps partiel, par lundi ; les heures faites en plus y restent sous le tiers
  * du contrat et sous 35 h (L3123-28, L3123-9 ; C02-217).
+ * Avant 18 ans, la nuit et les deux jours de repos de suite (L3164-2) se vérifient aussi : une fin prévue à 21 h 30 et faite à
+ * 23 h 15 ne se voyait nulle part (C02-266).
  */
 export function legalOvers(
   team: string,
@@ -260,6 +293,13 @@ export function legalOvers(
       weeks.set(monday, (weeks.get(monday) ?? 0) + d.minutes);
       if (d.regime === "stage") interns.add(monday);
     }
+    // Une coupure trop longue tient sous la durée du jour, mais ne laisse plus le repos quotidien (C02-267).
+    const amplitude = d.bounds ? Math.floor((+d.bounds.end - +d.bounds.start) / 60_000) : 0;
+    const widest = dayAmplitudeMax(limits.rest);
+    if (amplitude > widest) out.push({ kind: "amplitude", date: d.date, minutes: amplitude, limit: widest });
+    const young = minorRules(birthDate, d.date);
+    const night = young ? minorNight(d, young.nightStart) : 0;
+    if (young && night > 0) out.push({ kind: "nuit_mineur", date: d.date, minutes: night, limit: young.nightStart });
     const before = done[i - 1] ?? (eve && eve.minutes > 0 ? eve : null);
     if (!before?.bounds || !d.bounds) continue;
     const rest = Math.floor((d.bounds.start.getTime() - before.bounds.end.getTime()) / 60_000);
@@ -283,6 +323,9 @@ export function legalOvers(
   for (const monday of new Set(done.map((d) => mondayOf(d.date)))) {
     const first = done.findIndex((d) => mondayOf(d.date) === monday);
     const week = done.filter((d) => mondayOf(d.date) === monday);
+    const off = weekDates(monday).map((day) => !week.some((d) => d.date === day));
+    if (minorRules(birthDate, monday) && !off.some((free, i) => free && off[i + 1]))
+      out.push({ kind: "repos_mineur", date: monday, minutes: week.length, limit: 5 });
     const before = done[first - 1] ?? (eve && eve.minutes > 0 ? eve : null);
     const rest = weeklyRest(monday, week, before, done[first + week.length] ?? null);
     if (rest !== null && rest < WEEKLY_REST_MIN)

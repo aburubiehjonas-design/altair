@@ -1,9 +1,9 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
+import { lirePage } from "../lire-page";
 import { xhsWhen } from "@/components/xiaohongshu/shared";
 
-const page = (p: string) => readFileSync(`src/app/(app)/${p}/page.tsx`, "utf8");
+const page = (p: string) => lirePage(`src/app/(app)/${p}/page.tsx`);
 
 describe("Marketing, tour 35 : listes lisibles au téléphone (C04-212 à C04-215)", () => {
   it("Xiaohongshu : l'année n'est écrite que si ce n'est pas l'année en cours", () => {

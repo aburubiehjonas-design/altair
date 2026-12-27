@@ -1,6 +1,7 @@
 import { Money, formatEcart } from "@/lib/finance";
 import { Alert } from "@/components/ui/primitives";
 import { pluriel } from "@/lib/format/pluriel";
+import { apresEmbauche } from "@/lib/team/dpae";
 import type { EmployeeView } from "./view-data";
 
 /** Messages après une création, une embauche rapide ou un avenant. */
@@ -32,7 +33,7 @@ export function FicheNotices({ v }: { v: EmployeeView }) {
           return (
             <div className="mb-4" data-quick-hired={k}>
               <Alert tone={k === "acces-refuse" ? "warning" : "success"} title={title}>
-                {text} Pensez à la DPAE avant le premier jour.
+                {text} {apresEmbauche(v.contracts.at(-1)?.kind)}
               </Alert>
             </div>
           );

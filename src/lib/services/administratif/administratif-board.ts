@@ -305,7 +305,12 @@ export function teamVerdict(rows: readonly PackRow[], codes: readonly PieceCheck
     alert = due.filter((x) => !x.includes("manquant") && x.includes("alerte")).length,
     ok = due.length - missing - alert;
   const base = `${ok} salarié${ok > 1 ? "s" : ""} sur ${due.length}`;
-  if (missing) return v("manquant", `${base}, ${pluriel(missing, "manquant")}`, ok + alert > 0);
+  if (missing)
+    return v(
+      "manquant",
+      `${base}, ${pluriel(missing, "manquant")}${alert ? `, ${alert} à vérifier` : ""}`,
+      ok + alert > 0,
+    );
   if (alert) return v("verifier", `${base}, ${alert} à vérifier`);
   return v("pret", base);
 }

@@ -25,6 +25,12 @@ const f = (value: string | null, unit: Figure["unit"] = "EUR"): Figure => ({
   isDemo: false,
 });
 
+/** C11-153 : dans une carte de demi-largeur au téléphone, l'explication ouverte tenait sur 88 px. */
+it("« D'où vient ce chiffre ? » ouvert : la carte prend toute la largeur au téléphone", () => {
+  const html = renderToStaticMarkup(createElement(FigureCard, { figure: f("10"), compact: true }));
+  expect(html.match(/<article class="([^"]*)"/)?.[1]).toContain("max-sm:has-[details[open]]:col-span-full");
+});
+
 describe("comparaison N-1", () => {
   it("évolution en pourcentage, exacte", () => {
     expect(figureChange(f("1100.00"), f("1000.00"))).toEqual({ text: "+10,0 %", direction: "up" });

@@ -10,7 +10,7 @@ const DIR = "src/app/(app)/haccp";
 const files = readdirSync(DIR, { recursive: true }).map(String);
 const read = (f: string) => readFileSync(join(DIR, f), "utf8");
 const actions = files.filter((f) => /actions\.ts$/.test(f)).map(read);
-const screens = files.filter((f) => f.endsWith(".tsx")).map(read);
+const screens = files.filter((f) => /\.tsx?$/.test(f) && !/actions\.ts$/.test(f)).map(read);
 
 const CREATIONS = [
   "addTracePhotosAction",

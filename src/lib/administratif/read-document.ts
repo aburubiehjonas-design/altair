@@ -204,7 +204,7 @@ function controlDate(body: string): string | null {
 }
 
 const LIFESPAN = new RegExp(
-  String.raw`\bduree de la (?:personne morale|societe)\b[^0-9]{0,40}(?:\d{2} (?:ans|annees)[^0-9]{0,90})?${DATE}`,
+  String.raw`\bduree de la (?:personne morale|societe)\b[^0-9]{0,40}(?:\d{2} (?:ans|annees)[^0-9]{0,90})?${DATE}(?:[^0-9]{0,40}\bjusqu'au ${DATE})?`,
   "g",
 );
 const SEVERAL_DAYS = new RegExp(

@@ -6,7 +6,7 @@ import { isLinkPlacement } from "@/lib/reservations/channels";
 import { PublicBooking } from "./booking";
 import { headers } from "next/headers";
 import { publicJsonLd, publicPhone } from "@/lib/services/marketing/seo";
-import { formatPhone } from "@/lib/contact";
+import { formatPhone, telHref } from "@/lib/contact";
 import { publicOrigin } from "@/lib/http/public-origin";
 
 export const metadata: Metadata = { title: "Réserver une table", robots: { index: false } };
@@ -37,11 +37,7 @@ export default async function ReservePage({
       ? ld.telephone
       : null;
   const call = phone && (
-    <a
-      href={`tel:${phone.replace(/[^+\d]/g, "")}`}
-      className="inline-flex min-h-11 items-center text-sm text-accent underline"
-      data-call
-    >
+    <a href={telHref(phone)} className="inline-flex min-h-11 items-center text-sm text-accent underline" data-call>
       Appeler : {formatPhone(phone)}
     </a>
   );

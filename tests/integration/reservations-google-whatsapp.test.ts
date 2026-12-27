@@ -456,7 +456,7 @@ describe("WhatsApp (gratuit seulement depuis la v0.477)", () => {
   });
 
   it("clients d'accord comptés une fois par numéro ; aucun envoi, aucun réglage Meta ; audit du numéro", async () => {
-    expect(await getWhatsapp(A.ctx, est)).toEqual({ contactPhone: "33612345678", audience: 2 });
+    expect(await getWhatsapp(A.ctx, est)).toMatchObject({ contactPhone: "33612345678", audience: 2 });
     await expect(getWhatsapp(B.ctx, est)).rejects.toThrow();
     expect(await db.select().from(schema.whatsappSends)).toEqual([]);
     const actions = (

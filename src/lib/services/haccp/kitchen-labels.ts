@@ -6,6 +6,7 @@
  * Droits : haccp.record pour imprimer (comptes cuisine compris, sans accès aux coûts), haccp.manage pour annuler et régler
  * les durées de conservation. Filtrage organization_id, établissement contrôlé, audit de chaque écriture.
  */
+import { optLot } from "@/lib/services/haccp/haccp-commun";
 import { compareNoms } from "@/lib/format/ordre";
 import { loadRecipeGraphUnchecked } from "@/lib/services/purchasing/recipes";
 import { DLC_TROP_LOIN, dlcTropLoin } from "@/lib/haccp/rules";
@@ -304,7 +305,7 @@ export const printLabelSchema = z.object({
     .nullable()
     .transform((v) => (v === "ddm" ? ("ddm" as const) : v === "dlc" ? ("dlc" as const) : null))
     .refine((v) => v === null || v === "dlc" || v === "ddm", "Date d'origine : DLC ou DDM"),
-  supplierLot: optText(60),
+  supplierLot: optLot,
   quantity: optText(40),
   service: z
     .string()

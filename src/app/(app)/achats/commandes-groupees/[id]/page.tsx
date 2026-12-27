@@ -42,7 +42,11 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
   // Rien à transmettre quand tous les bons sont reçus ou annulés.
   const toSend = g.status === "sent" && orders.some(({ order: o }) => o.status === "sent" || o.status === "confirmed");
   const waiting = orders.some(({ order: o }) => o.status === "sent");
-  const mail = toSend && boxes.length ? groupEmailText(d, s.org.name) : null;
+  const partly = orders.some(({ order: o }) => o.status === "received");
+  const mail =
+    toSend && boxes.length
+      ? groupEmailText(partly ? await getOrderGroup(s.ctx, id, undefined, { awaited: true }) : d, s.org.name)
+      : null;
   const mailto = mail && { to: boxes, ...mail };
   // Congés ou travaux notés : personne pour recevoir dans ces restaurants (C03-311).
   // Aussi une fois envoyée, tant que la livraison est attendue : la date peut encore changer (C12-262).

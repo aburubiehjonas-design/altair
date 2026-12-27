@@ -72,6 +72,7 @@ const order = (name: string, status: string, expectedDate = DAY) => ({
   order: { id: name, number: null, status, expectedDate, linesHt: "10", deliveryFeeHt: "0", totalHt: "10" },
   establishment: { id: name, name },
   lines: [],
+  backorders: [],
 });
 const group = (status: string, orders: ReturnType<typeof order>[]) => ({
   group: { id: "g1", number: null, status, expectedDate: DAY, comment: null },

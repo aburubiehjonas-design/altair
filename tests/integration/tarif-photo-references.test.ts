@@ -8,7 +8,7 @@ import { priceRowsFromText } from "@/lib/imports/price-list-text";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>;
-let sup: string, veau: string, bavette: string;
+let sup: string, veau: string, bavette: string, crevettes: string;
 const product = async (name: string, supplierRef: string | null) =>
   (
     await createProduct(A.ctx, {
@@ -26,6 +26,7 @@ beforeAll(async () => {
   sup = (await createSupplier(A.ctx, { name: "Boucher photo" })).id;
   veau = await product("Mignon de veau", "VL0450");
   bavette = await product("Bavette d'aloyau kg", null);
+  crevettes = await product("Crevettes", null);
 });
 afterAll(async () => {
   await pool.end();
@@ -47,5 +48,16 @@ describe("tarif lu sur une photo", () => {
     expect(l.map((x) => x.item?.id ?? null)).toEqual([null, veau]);
     const excel = rows.slice(0, 1).map((r) => ({ ...r, scanned: undefined }));
     expect((await previewPriceList(A.ctx, sup, excel, "unit"))[0]!.item).toBeNull();
+  });
+
+  it("deux calibres sont deux produits ; la fiche d'avant, sans calibre, sert si une seule ligne peut la désigner (C03-363)", async () => {
+    const both = priceRowsFromText("Crevettes 16/20 2 kg 32,00\nCrevettes 21/30 2 kg 28,00").rows;
+    const l = await previewPriceList(A.ctx, sup, both, "unit");
+    expect(l.map((x) => [x.name, x.item, x.status])).toEqual([
+      ["Crevettes 16/20", null, "non_reconnu"],
+      ["Crevettes 21/30", null, "non_reconnu"],
+    ]);
+    const one = await previewPriceList(A.ctx, sup, both.slice(0, 1), "unit");
+    expect(one[0]!.item?.id).toBe(crevettes);
   });
 });

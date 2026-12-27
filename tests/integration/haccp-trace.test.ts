@@ -241,7 +241,7 @@ describe("températures produit", () => {
       temperature: "64",
     });
     await cancelProductTemperature(A.ctx, s.id, "Doublon");
-    await expect(finishProductTemperature(cook, { id: s.id, temperature: "5" })).rejects.toThrow(/déjà terminé/);
+    await expect(finishProductTemperature(cook, { id: s.id, temperature: "5" })).rejects.toThrow(/est annulé/);
     const st = await traceStats(A.ctx, est);
     expect(st.traces.total).toBe(1);
     expect(st.productTemps.total).toBe(5);

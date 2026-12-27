@@ -22,6 +22,15 @@ describe("Période par défaut des écrans de comparaison (UX-002)", () => {
       parseScope({ from: "2026-12-01", to: "2026-12-02" }, ["e"], { closedDays: true, today: "2026-12-02" }),
     ).toMatchObject({ period: { from: "2026-12-01", to: "2026-12-02" }, defaulted: false });
   });
+  it("listes de ventes : le 1er du mois montre le mois fini, jamais une page vide (C19-387)", () => {
+    const lire = (today: string, sp = {}) => parseScope(sp, ["e"], { today, salesDays: true }).period;
+    expect(lire("2027-01-01")).toEqual({ from: "2026-12-01", to: "2026-12-31" });
+    expect(lire("2027-01-02")).toEqual({ from: "2027-01-01", to: "2027-01-02" });
+    expect(lire("2027-01-01", { from: "2027-01-01", to: "2027-01-01" })).toEqual({
+      from: "2027-01-01",
+      to: "2027-01-01",
+    });
+  });
   it("une seule borne dans l'adresse : l'autre est complétée sans la règle des jours clos", () => {
     expect(parseScope({ from: "2026-12-01" }, ["e"], { closedDays: true, today: "2026-12-02" })).toMatchObject({
       period: { from: "2026-12-01", to: "2026-12-02" },

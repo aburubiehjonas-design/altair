@@ -219,6 +219,14 @@ export async function previewPriceList(
     seen.add(key);
     return false;
   };
+  // Fiche créée avant que le calibre reste dans le nom lu (« Crevettes » pour « Crevettes 16/20 ») : retrouvée si une seule ligne
+  // du document peut la désigner, jamais entre deux calibres (C03-363).
+  const shortNames = new Map<string, number>();
+  if (rows.some((r) => r.shortName))
+    for (const r of rows) {
+      const k = cleNom(r.shortName ?? r.name ?? "");
+      shortNames.set(k, (shortNames.get(k) ?? 0) + 1);
+    }
   return rows.map((r) => {
     const repeated = alreadyRead(r);
     const refHit = r.ref
@@ -230,7 +238,8 @@ export async function previewPriceList(
         (r.scanned && r.unit
           ? (byName.get(cleNom(`${r.name} ${r.unit}`)) ??
             byName.get(cleNom(`${r.name} ${r.unit.replace(/^[\d.,\s]+/, "")}`)))
-          : undefined))
+          : undefined) ??
+        (r.shortName && shortNames.get(cleNom(r.shortName)) === 1 ? byName.get(cleNom(r.shortName)) : undefined))
       : undefined;
     // Un rapprochement ambigu (plusieurs produits) ou déjà pris par une autre ligne n'est pas retenu.
     const pick = (l: typeof items | undefined) => (l && l.length === 1 && !used.has(l[0]!.id) ? l[0]! : null);

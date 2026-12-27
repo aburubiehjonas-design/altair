@@ -14,6 +14,8 @@ import { isFrenchLandline, waNumber } from "@/lib/whatsapp/rules";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { notRefusedElsewhere } from "@/lib/services/reservations/customers";
+import { closingSoon } from "@/lib/services/marketing/post-facts";
+import { todayParis } from "@/lib/web/scope";
 import { DomainError } from "@/lib/errors";
 
 export class WhatsappError extends DomainError {}
@@ -84,14 +86,24 @@ export async function whatsappContacts(
   return rows;
 }
 
-export async function getWhatsapp(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+export async function getWhatsapp(
+  ctx: AccessContext,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+  today = todayParis(),
+) {
   assertPermission(ctx, "marketing.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const [s] = await dbx
     .select({ contactPhone: WS.contactPhone })
     .from(WS)
     .where(and(eq(WS.establishmentId, establishmentId), eq(WS.organizationId, ctx.organizationId)));
-  return { contactPhone: s?.contactPhone ?? null, audience: (await audienceRows(ctx, establishmentId, dbx)).length };
+  return {
+    contactPhone: s?.contactPhone ?? null,
+    audience: (await audienceRows(ctx, establishmentId, dbx)).length,
+    /** Congés proches ou en cours : dits avant l'annonce, comme pour la newsletter et les publicités (C04-341). */
+    away: await closingSoon(ctx.organizationId, establishmentId, today, dbx),
+  };
 }
 
 /** Numéro du bouton « Écrire sur WhatsApp » (vide = bouton retiré). */

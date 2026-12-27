@@ -1,3 +1,4 @@
+import { telHref } from "@/lib/contact";
 import Link from "next/link";
 import { StagedRows } from "@/components/ui/staged-rows";
 import { Mail, Phone } from "lucide-react";
@@ -167,10 +168,7 @@ export function GroupRequests({
                   {known.has(l.id) && <Known k={known.get(l.id)!} />}
                   <div className="flex flex-wrap gap-x-5">
                     {l.phone && (
-                      <ContactLink
-                        href={`tel:${l.phone.replace(/\(0\)/, "").replace(/[^\d+]/g, "")}`}
-                        icon={<Phone className="h-4 w-4 shrink-0" aria-hidden />}
-                      >
+                      <ContactLink href={telHref(l.phone)} icon={<Phone className="h-4 w-4 shrink-0" aria-hidden />}>
                         {formatPhone(l.phone)}
                       </ContactLink>
                     )}

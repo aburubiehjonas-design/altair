@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   DPAE_NOT_APPLICABLE,
+  apresEmbauche,
   bornInFrance,
   dpaeBlocking,
   dpaeContractNature,
@@ -189,5 +190,13 @@ describe("DPAE préparée depuis la fiche", () => {
       "visite manquant",
       "stc manquant",
     ]);
+  });
+});
+
+describe("rappel après une embauche", () => {
+  it("ne réclame pas de DPAE pour un stagiaire ni un dirigeant non salarié", () => {
+    expect(apresEmbauche("cdi")).toBe("Pensez à la DPAE avant le premier jour.");
+    expect(apresEmbauche("stage")).toContain("convention de stage avant le premier jour");
+    expect(apresEmbauche("dirigeant")).toBe(DPAE_NOT_APPLICABLE.dirigeant);
   });
 });
