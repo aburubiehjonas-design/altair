@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.15180.0 (audit 360°, chantier 11, tour 116) : nom de la fiche dans l'onglet du navigateur et l'historique (C11-158).
 - [x] v0.14760.0 (audit 360°, chantier 11, tours 112 et 113) : élément choisi au clavier toujours visible dans les onglets et tableaux qui défilent (C11-156, C11-157).
 - [x] v0.2987.0 : aide, tours 123 à 125 (huit guides, 76 questions rejouées, thème « Les mots de l'écran » du lexique).
 - [x] Audit 360°, chantier 04 Marketing, tours 96 à 98 (v0.2988.0) : alertes de fermeture dans « Aujourd'hui », groupes du Club un jour fermé, plat retiré de la carte, lien « Réserver » de la plateforme choisie (C04-347 à C04-351).
