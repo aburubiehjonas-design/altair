@@ -17,7 +17,8 @@ import { supplierCatalogUnchecked, otherOrderableItems } from "@/lib/services/pu
 import { packKey } from "@/lib/purchasing/cart-packs";
 import { orderPack } from "@/lib/purchasing/pack-count";
 import { loadAccessContext, organisationOuverte } from "@/lib/services/core/access";
-import { dispatchNotification, onLeave } from "@/lib/services/core/notification-center";
+import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { onLeave } from "@/lib/services/core/notification-reglages";
 import { membersWith } from "@/lib/services/core/notification-commun";
 import { logged } from "@/lib/fallback";
 import { DomainError } from "@/lib/errors";

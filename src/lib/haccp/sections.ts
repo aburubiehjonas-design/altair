@@ -75,7 +75,7 @@ export const HACCP_REGISTER_GROUPS = [
       {
         href: "/haccp/thermometres",
         label: "Thermomètres",
-        hint: "Vérification mensuelle dans l'eau glacée (0 °C).",
+        hint: "Vérification mensuelle dans l'eau glacée (0 °C).",
         keywords: "sonde étalonnage eau glacée vérification",
       },
       {

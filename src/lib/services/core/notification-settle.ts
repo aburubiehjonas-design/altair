@@ -166,6 +166,9 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
     // Instagram détaché de la page (tour 80) : réglé une fois un compte retrouvé. Compte remplacé : une information, à lire.
     open: sql`select 1 where case
       when ${HREF} like '/administration/connexions?instagram=change%' then true
+      when ${HREF} like '/administration/connexions?acces=%' then exists (
+        select 1 from ${schema.integrationConnections} x where x.provider = ${META_PROVIDER}
+          and x.public_config->>'renewalTold' = substring(${HREF} from 'acces=([a-z]+)') and ${sameScope(sql`x`)})
       when ${HREF} like '/administration/connexions?instagram=detache%' then exists (
         select 1 from ${schema.integrationConnections} x where x.provider = ${META_PROVIDER} and x.status = 'connected'
           and x.public_config->>'igUserId' is null and ${sameScope(sql`x`)})
@@ -265,7 +268,7 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
   },
   {
     // C16-134 : demande de groupe déjà rappelée, chiffrée, gagnée ou perdue.
-    kinds: ["groupe_en_ligne"],
+    kinds: ["groupe_en_ligne", "groupe_non_remise"],
     open: sql`select 1 from ${schema.leads} x where x.organization_id = ${N}.organization_id and x.stage = 'nouveau'
       and ${HREF} like '%demande=' || x.id::text || '%'`,
   },

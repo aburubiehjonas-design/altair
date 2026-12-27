@@ -21,10 +21,17 @@ import {
   readPageRatings,
   type PageRecommendation,
 } from "@/lib/social/meta";
+import { metaRenewal, type MetaExpiry } from "@/lib/social/renouvellement";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { markMetaRevoked } from "@/lib/services/marketing/social-acces";
-import { IC, META_PROVIDER, SocialError } from "@/lib/services/marketing/social-commun";
+import {
+  IC,
+  META_PROVIDER,
+  metaAppConfig,
+  type MetaAppConfig,
+  SocialError,
+} from "@/lib/services/marketing/social-commun";
 
 /* ──────────────── Connexion Meta ──────────────── */
 
@@ -37,6 +44,9 @@ type MetaConfig = {
   via?: "facebook" | "jeton";
   /** Autorisations décochées dans la fenêtre Facebook (tour 75). */
   refused?: string[];
+  /** Fin de l'accès lue chez Meta, et ce qui a déjà été annoncé (tour 83). Une nouvelle liaison repart de zéro. */
+  expiry?: MetaExpiry | null;
+  renewalTold?: "bientot" | "termine" | null;
 };
 /** Page rendue par Facebook, avec les autorisations décochées ce jour-là. */
 type GrantedPage = MetaPage & { refused?: string[] };
@@ -106,6 +116,8 @@ export async function getMetaStatus(
     lastError: c?.lastError ?? null,
     /** Ce que Facebook n'a pas autorisé (« publier sur Instagram »), ou null. */
     refused: state === "connected" ? declinedUses(cfg?.refused) : null,
+    /** Accès qui se termine bientôt, ou déjà terminé : à renouveler en reliant de nouveau (tour 83). */
+    renewal: state === "connected" ? metaRenewal(cfg?.expiry, !!cfg?.igUserId, now) : null,
     lastSyncAt: c?.lastSyncAt ?? null,
     appReady: app.ok,
     appReason: app.ok ? null : app.reason,
@@ -114,26 +126,6 @@ export async function getMetaStatus(
 
 /* ──────────────── Connexion Meta en un clic (v0.449) ──────────────── */
 
-export type MetaAppConfig =
-  { ok: true; appId: string; appSecret: string; redirectUri: string } | { ok: false; reason: string };
-/** Application Meta d'ALTAIR déclarée sur le serveur (META_APP_ID / META_APP_SECRET, secrets GitHub). */
-export function metaAppConfig(env: NodeJS.ProcessEnv = process.env): MetaAppConfig {
-  const appId = env.META_APP_ID?.trim(),
-    appSecret = env.META_APP_SECRET?.trim();
-  const base = env.APP_URL
-    ? env.APP_URL.replace(/\/$/, "")
-    : env.ALTAIR_DOMAIN && /^[a-z0-9.-]+$/i.test(env.ALTAIR_DOMAIN)
-      ? `https://${env.ALTAIR_DOMAIN}`
-      : null;
-  if (!appId || !appSecret || !/^\d{5,30}$/.test(appId))
-    return {
-      ok: false,
-      reason: "L'application Meta d'ALTAIR n'est pas encore créée : la connexion en un clic arrive dès qu'elle l'est.",
-    };
-  if (!base) return { ok: false, reason: "Adresse publique du site non configurée (APP_URL)." };
-  if (!encryptionAvailable()) return { ok: false, reason: "Chiffrement des accès non configuré sur le serveur." };
-  return { ok: true, appId, appSecret, redirectUri: `${base}/connect/oauth/meta/retour` };
-}
 export function requireMetaApp(): Extract<MetaAppConfig, { ok: true }> {
   const c = metaAppConfig();
   if (!c.ok) throw new SocialError(c.reason);
@@ -175,7 +167,9 @@ export async function beginMetaConnect(
     b: metaBack(back),
     exp: now.getTime() + META_FLOW_TTL_MS,
   };
-  return { url: metaLoginUrl(app.appId, app.redirectUri, flow.s), cookie: seal(JSON.stringify(flow)) };
+  const cfg = ((await metaRow(ctx.organizationId, e.id, dbx))?.publicConfig ?? null) as Partial<MetaConfig> | null;
+  const renew = !!metaRenewal(cfg?.expiry, !!cfg?.igUserId, now);
+  return { url: metaLoginUrl(app.appId, app.redirectUri, flow.s, renew), cookie: seal(JSON.stringify(flow)) };
 }
 
 export function readMetaFlow(raw: string | null | undefined): MetaFlow | null {

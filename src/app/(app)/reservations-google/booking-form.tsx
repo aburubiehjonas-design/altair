@@ -1,4 +1,5 @@
 "use client";
+import { deNom } from "@/lib/format/lieu";
 import { OpenedSince, useLoadedAt } from "@/components/ui/opened-since";
 import { useState, type ReactNode } from "react";
 import { ActionForm } from "@/components/ui/action-form";
@@ -53,7 +54,7 @@ const Check = ({ name, on, children }: { name: string; on?: boolean; children: R
   </label>
 );
 
-function Fields({ k, today, v }: { k: string; today: string; v?: BookingValues }) {
+function Fields({ k, today, v }: { k: string; today: string; v?: Partial<BookingValues> }) {
   return (
     <>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -120,17 +121,26 @@ export function AddBooking({
   establishmentId,
   today,
   buttonClass,
+  from,
 }: {
   establishmentId: string;
   today: string;
   buttonClass: string;
+  /** Demande de groupe acceptée : il ne reste que l'heure à écrire (C04-289). */ from?: Partial<BookingValues> | null;
 }) {
+  // Ouvert à l'arrivée seulement : une fois la réservation ajoutée, « Réservation ajoutée » reste lisible.
+  const [open] = useState(!!from);
   return (
-    <details data-add-booking>
+    <details data-add-booking id="ajouter" open={open} className="scroll-mt-20">
       <summary className={`${buttonClass} cursor-pointer list-none`}>Ajouter une réservation</summary>
       <div className="mt-3 rounded-card border border-border bg-surface p-5">
         <ActionForm action={addBookingAction} hidden={{ establishmentId }} submit="Ajouter" reset uneFois>
-          <Fields k="rg-new" today={today} />
+          {from && (
+            <p className="text-sm text-muted">
+              Demande de groupe{from.name ? ` ${deNom(from.name)}` : ""} : indiquez l&apos;heure.
+            </p>
+          )}
+          <Fields k="rg-new" today={today} v={from ?? undefined} />
           <div className="max-w-48">
             <Label htmlFor="rg-new-source">Prise</Label>
             <Select id="rg-new-source" name="source" defaultValue="telephone">

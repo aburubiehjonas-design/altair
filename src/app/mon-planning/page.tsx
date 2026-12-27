@@ -96,7 +96,7 @@ export default async function MyPlanningApp({
           {!w.ownPublished && (
             <div className="mb-4" data-own-unpublished>
               <Alert tone="info" title="Le planning de votre restaurant n'est pas encore publié">
-                Seuls vos shifts en prêt sont affichés : les autres jours peuvent encore changer.
+                Seuls vos shifts déjà publiés sont affichés : les autres jours peuvent encore changer.
               </Alert>
             </div>
           )}

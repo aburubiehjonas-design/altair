@@ -340,14 +340,21 @@ export const tresorerie: Reponseur = async (d) => {
           solde,
         )
       : "";
+  // « Combien j'avais en banque le 1er décembre ? » : la réponse commence par dire que ce n'est pas ce jour-là (C15-906).
+  const passe =
+    !!d.periode &&
+    d.periode.entiere.to < d.today &&
+    !paie &&
+    !decision &&
+    !/(?<= |^)(?:compte rendu|point|bilan|resume|journee|semaine a ete|assez|payer|regler|verser)(?= |$)/.test(d.texte);
   return blocChiffres("tresorerie", d, null, {
-    texte: `${paie}${decision}${tenir.length ? `${tenir.join(" ")} ` : ""}${valeur(solde)} en banque. ${prevu ? `Solde prévu le ${frDate(visee!)} : ${formatEUR(prevu)}.` : `Solde prévu dans ${horizon} jours : ${valeur(fin)}.`}`,
+    texte: `${passe ? "Je ne garde pas les soldes passés : voici celui d'aujourd'hui. " : ""}${paie}${decision}${tenir.length ? `${tenir.join(" ")} ` : ""}${valeur(solde)} en banque. ${prevu ? `Solde prévu le ${frDate(visee!)} : ${formatEUR(prevu)}.` : `Solde prévu dans ${horizon} jours : ${valeur(fin)}.`}`,
     points: alertes.map(
       (x) =>
         `${x.s.name} passerait sous son seuil d'alerte (${formatEUR(Money.of(x.t.threshold))}) le ${frDate(x.t.breach!.date)}.`,
     ),
     chiffres: [{ figure: solde }, { figure: fin }],
-    ...(manquants ? { certitude: "partielle" as const } : {}),
+    ...(manquants || passe ? { certitude: "partielle" as const } : {}),
     aSavoir: [
       ...(/(?<= |^)(?:salaires?|payes?|paies?)(?= |$)/.test(d.texte)
         ? [
@@ -363,7 +370,6 @@ export const tresorerie: Reponseur = async (d) => {
       ...(visee && !prevu
         ? [`Je ne prévois pas le solde au-delà de 90 jours : pas de chiffre pour le ${frDate(visee)}.`]
         : []),
-      ...(d.periode && d.periode.entiere.to < d.today ? ["C'est le solde actuel, pas celui d'une date passée."] : []),
       ...solde.warnings.slice(0, 2),
       "La prévision compte les factures à payer et à encaisser, les mouvements prévus, la TVA estimée, les ventes attendues et les sorties habituelles.",
       ...fin.warnings.slice(0, 2),

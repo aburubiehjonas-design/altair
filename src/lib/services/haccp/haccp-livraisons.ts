@@ -169,6 +169,12 @@ export function savedLineProblems(l: SavedLine, receivedAt: Date): string[] {
   return out.length ? out : ["non conforme"];
 }
 
+/** Les mêmes raisons sous le badge « Non conforme » (fiche et PDF), où la température et son maximum se lisent déjà (C01-339). */
+export const savedLineReasons = (l: SavedLine, receivedAt: Date): string[] =>
+  savedLineProblems(l, receivedAt)
+    .filter((p) => p !== "non conforme")
+    .map((p) => (p.endsWith("au plus") ? "Température trop élevée" : p[0]!.toUpperCase() + p.slice(1)));
+
 /** Problèmes d'un contrôle enregistré, en une phrase : produits, camion, texte de l'équipe. Null si tout est conforme. */
 export function receptionProblemText(
   c: { receivedAt: Date; vehicleClean: boolean | null; problem: string | null },

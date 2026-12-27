@@ -226,22 +226,22 @@ async function myAwayShifts(ctx: AccessContext, me: { id: string; establishmentI
       actualEnd: s.actualEnd?.slice(0, 5) ?? null,
       realMinutes: s.validatedAt ? realWorkedMinutes(s) : null,
       place: place as string | null,
+      establishmentId: s.establishmentId,
     }));
 }
 
 /**
- * Semaine d'avant une mutation : le restaurant actuel ne l'a pas publiée pour lui, l'ancien oui. Ses absences y restent
- * visibles (C02-097). `complete` : tous les jours de la semaine relèvent d'un restaurant qui l'a publiée.
+ * Semaine d'avant une mutation : chaque jour suit la publication du restaurant où il travaillait ce jour-là, même si le
+ * restaurant actuel a publié cette semaine pour sa propre équipe. Ses absences y restent visibles (C02-097).
+ * `complete` : tous les jours de la semaine relèvent d'un restaurant qui l'a publiée.
  */
 async function myWeekBeforeTransfer(
   ctx: AccessContext,
   me: { id: string; establishmentId: string; team: string },
   monday: string,
+  homes: ReadonlyMap<string, string>,
   dbx: DB,
 ) {
-  const transfers = await employeeTransfers(ctx.organizationId, dbx, me.id);
-  if (!transfers.length) return null;
-  const homes = new Map(weekDates(monday).map((d) => [d, homeOn(transfers, me, d)]));
   const W = schema.planningWeeks;
   const weeks = await dbx
     .select({ est: W.establishmentId, publishedAt: W.publishedAt, teams: W.publishedTeams })
@@ -291,13 +291,20 @@ export async function myPlanningWeek(ctx: AccessContext, anyDate: string, dbx: D
   const mine = w.people.find((p) => p.isMe);
   // Audit RH v0.632 : shifts « en prêt » dans un autre restaurant de la même société, montrés dès que ce restaurant a
   // publié la semaine (sans eux, le salarié prêté ne voyait pas où il travaillait).
-  const away = await myAwayShifts(ctx, w.me, w.monday, dbx);
-  const shifts = [...(mine?.shifts ?? []).map((s) => ({ ...s, place: null as string | null })), ...away].sort(
-      (a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime),
-    ),
-    absences = mine?.absences ?? [];
-  const before = w.published ? null : await myWeekBeforeTransfer(ctx, w.me, w.monday, dbx);
-  if (before) absences.push(...before.absences);
+  const [others, transfers] = await Promise.all([
+    myAwayShifts(ctx, w.me, w.monday, dbx),
+    employeeTransfers(ctx.organizationId, dbx, w.me.id),
+  ]);
+  const homes = new Map(w.days.map((d) => [d, homeOn(transfers, w.me, d)]));
+  // Un shift d'avant sa mutation se passait dans son restaurant de l'époque : ce n'est pas un prêt (tour 88).
+  const away = others.map(({ establishmentId, ...s }) => ({ ...s, loan: homes.get(s.date) !== establishmentId }));
+  const shifts = [
+    ...(mine?.shifts ?? []).map((s) => ({ ...s, place: null as string | null, loan: false })),
+    ...away,
+  ].sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime));
+  const moved = [...homes.values()].some((est) => est !== w.me.establishmentId);
+  const before = moved ? await myWeekBeforeTransfer(ctx, w.me, w.monday, homes, dbx) : null;
+  const absences = moved ? (before?.absences ?? []) : (mine?.absences ?? []);
   // v0.395 : SES jours changés (dernière alerte reçue, et changements pas encore signalés : l'alerte part 10 min après).
   let myChange: { at: Date; days: string[] } | null = null;
   if (w.published) {
@@ -321,9 +328,9 @@ export async function myPlanningWeek(ctx: AccessContext, anyDate: string, dbx: D
     monday: w.monday,
     days: w.days,
     holidays: await weekHolidays(w.me.establishmentId, w.days, dbx),
-    published: w.published || !!before || away.length > 0,
+    published: moved ? !!before || shifts.length > 0 : w.published || away.length > 0,
     // Prêté ailleurs, mais son propre restaurant n'a rien publié : ses autres jours ne sont pas libres, ils sont inconnus.
-    ownPublished: w.published || !!before?.complete,
+    ownPublished: moved ? !!before?.complete : w.published,
     changedAt: w.changedAt,
     myChange,
     notes: w.notes,
@@ -429,6 +436,7 @@ export async function myCalendarShifts(ctx: AccessContext, today: string, dbx: D
             team: s.team,
             tag: s.tag,
             place: s.place,
+            loan: s.loan,
           }))
         : [],
     ),

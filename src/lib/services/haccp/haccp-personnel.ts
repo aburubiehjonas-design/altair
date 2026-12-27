@@ -106,14 +106,15 @@ export async function personnelBoard(
   await requireEstablishment(ctx, establishmentId, dbx);
   const E = schema.employees,
     T = schema.employeeTrainings,
-    S = schema.hygieneRuleSignatures;
+    S = schema.hygieneRuleSignatures,
+    C = schema.employeeContracts;
   const staff = await dbx
     .select({ id: E.id, firstName: E.firstName, lastName: E.lastName, team: E.team })
     .from(E)
     .where(and(eq(E.organizationId, ctx.organizationId), eq(E.establishmentId, establishmentId), isNull(E.archivedAt)))
     .orderBy(E.lastName, E.firstName);
   const ids = staff.map((s) => s.id);
-  const [trainings, signatures] = ids.length
+  const [trainings, signatures, arrivals] = ids.length
     ? await allFor(dbx, [
         () =>
           dbx
@@ -141,8 +142,23 @@ export async function personnelBoard(
             .from(S)
             .where(and(eq(S.organizationId, ctx.organizationId), inArray(S.employeeId, ids)))
             .orderBy(desc(S.signedAt)),
+        // Embauche à venir : un contrat commence plus tard et aucun ne court ce jour-là. Sans contrat saisi, la personne
+        // compte comme présente.
+        () =>
+          dbx
+            .select({
+              employeeId: C.employeeId,
+              on: sql<string>`(min(${C.startDate}) filter (where ${C.startDate} > ${today}::date))::text`,
+            })
+            .from(C)
+            .where(and(eq(C.organizationId, ctx.organizationId), inArray(C.employeeId, ids)))
+            .groupBy(C.employeeId)
+            .having(
+              sql`bool_or(${C.startDate} > ${today}::date)
+                and not bool_or(${C.startDate} <= ${today}::date and (${C.endDate} is null or ${C.endDate} >= ${today}::date))`,
+            ),
       ])
-    : [[], []];
+    : [[], [], []];
   // La formation la plus récente compte ; une attestation déposée sur une plus ancienne reste une preuve.
   const lastTraining = new Map<string, (typeof trainings)[number]>(),
     anyFile = new Set<string>();
@@ -152,30 +168,37 @@ export async function personnelBoard(
   }
   const lastSignature = new Map<string, (typeof signatures)[number]>();
   for (const s of signatures) if (!lastSignature.has(s.employeeId)) lastSignature.set(s.employeeId, s);
-  const rows: (StaffRow & { training: (StaffRow["training"] & { fileTrainingId: string | null }) | null })[] =
-    staff.map((s) => {
-      const t = lastTraining.get(s.id),
-        sig = lastSignature.get(s.id);
-      const withFile = trainings.find((x) => x.employeeId === s.id && x.fileId);
-      return {
-        employeeId: s.id,
-        name: `${s.firstName} ${s.lastName}`.trim(),
-        team: s.team,
-        training: t
-          ? {
-              id: t.id,
-              title: t.title,
-              doneOn: t.doneOn,
-              validUntil: t.validUntil,
-              hasFile: anyFile.has(s.id),
-              fileTrainingId: withFile?.id ?? null,
-            }
-          : null,
-        signedAt: sig?.signedAt ?? null,
-        signedVersion: sig?.version ?? null,
-      };
-    });
-  return { rows, status: personnelStatus(rows, today), version: HYGIENE_RULES_VERSION };
+  const arrival = new Map(arrivals.map((a) => [a.employeeId, a.on]));
+  const rows: (StaffRow & {
+    training: (StaffRow["training"] & { fileTrainingId: string | null }) | null;
+    /** Jour d'arrivée, tant qu'il n'est pas passé. */
+    arrivesOn: string | null;
+  })[] = staff.map((s) => {
+    const t = lastTraining.get(s.id),
+      sig = lastSignature.get(s.id);
+    const withFile = trainings.find((x) => x.employeeId === s.id && x.fileId);
+    return {
+      employeeId: s.id,
+      name: `${s.firstName} ${s.lastName}`.trim(),
+      team: s.team,
+      training: t
+        ? {
+            id: t.id,
+            title: t.title,
+            doneOn: t.doneOn,
+            validUntil: t.validUntil,
+            hasFile: anyFile.has(s.id),
+            fileTrainingId: withFile?.id ?? null,
+          }
+        : null,
+      signedAt: sig?.signedAt ?? null,
+      signedVersion: sig?.version ?? null,
+      arrivesOn: arrival.get(s.id) ?? null,
+    };
+  });
+  // C12-176 : une recrue formée qui arrive dans trois semaines ne remplit pas l'obligation d'aujourd'hui.
+  const present = rows.filter((r) => !r.arrivesOn);
+  return { rows, status: personnelStatus(present, today), version: HYGIENE_RULES_VERSION };
 }
 
 const proofSchema = z.object({
