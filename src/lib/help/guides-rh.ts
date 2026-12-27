@@ -1668,4 +1668,20 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     needs: ["compliance.view", "compliance.manage"],
     words: ["ajouter un risque", "nouveau danger", "nouvelle machine", "unité de travail", "risque oublié"],
   },
+  {
+    slug: "prendre-un-stagiaire",
+    area: "rh",
+    title: "Prendre un stagiaire",
+    steps: [
+      "Remplissez son nom, son poste et ses dates. Dans « Contrat », choisissez « Stage (convention) ».",
+      "Écrivez la gratification par heure dans « Taux horaire brut », puis touchez « Embaucher ».",
+      "Sur sa fiche, onglet « Contrats », touchez « Corriger la saisie » : écrivez le « Tuteur du stage » et le « Motif de la correction », puis touchez « Enregistrer la correction ».",
+      "Rangez la convention signée par l'école, le stagiaire et vous dans l'onglet « Documents ».",
+    ],
+    tip: "Pas de DPAE pour un stagiaire. Sa fiche prévient si le stage est trop long ou si la gratification est trop basse.",
+    href: "/equipe/nouveau",
+    open: "Nouveau salarié",
+    needs: ["team.manage"],
+    words: ["stagiaire", "convention de stage", "gratification", "tuteur de stage", "élève en stage"],
+  },
 ];

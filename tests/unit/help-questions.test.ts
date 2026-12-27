@@ -340,11 +340,11 @@ const QUESTIONS: Record<string, string[]> = {
     "le réparateur est passé",
   ],
   "relever-les-temperatures": ["temperature du congelateur", "j'ai oublié de relever la température ce matin"],
+  "choisir-son-imprimante-detiquettes": ["imprimante etiquette marche pas"],
   "imprimer-une-etiquette-dlc": [
     "étiquette sans fiche",
     "etiqueter les barquettes",
     "barquette ouverte",
-    "imprimante etiquette marche pas",
     "date limite sauce maison",
   ],
   "declarer-une-perte": ["viande pas fraîche", "poulet perimé", "jeter des produits", "j'ai cassé des verres"],

@@ -3,6 +3,19 @@
  * compare la question à chaque phrase. Une question tombe à côté ? Ajoutez une phrase ici, puis lancez les tests de l'aide.
  */
 const PHRASES: Record<string, string> = {
+  "copier-une-recette":
+    "faire une variante d'un plat | même plat en version végétarienne | recopier une fiche technique",
+  "changer-une-recette":
+    "changer le nom d'un plat | la recette a changé | remplacer un ingrédient dans un plat | j'ai changé la sauce du plat | corriger les quantités d'une recette",
+  "choisir-son-imprimante-detiquettes":
+    "l'étiquette sort mal | changer d'imprimante à étiquettes | l'imprimante n'imprime pas les étiquettes | brancher la brother | mauvais rouleau",
+  "voir-ce-qua-donne-un-email":
+    "mon mail aux clients a servi à quelque chose | l'e-mail aux clients a marché | qui est revenu après l'e-mail",
+  "viser-un-benefice": "vendre combien de plus pour gagner plus | je veux gagner mille euros de plus par mois",
+  "simuler-un-deuxieme-restaurant":
+    "est-ce que j'ai les moyens d'un deuxième restaurant | me payer un deuxième resto | ouvrir une autre adresse | acheter un autre restaurant | combien emprunter pour un deuxième resto",
+  "prendre-un-stagiaire":
+    "un élève vient en stage | élève de l'école hôtelière | une stagiaire arrive en janvier | stagiaire de troisième | le stage est payé combien | signer une convention de stage",
   "mettre-une-photo-sur-la-fiche-google":
     "changer la photo du restaurant sur google | envoyer une photo sur google | photo de la devanture sur google | mettre une image sur ma fiche google | les photos google sont moches",
   "chercher-un-avis":
@@ -82,7 +95,7 @@ const PHRASES: Record<string, string> = {
   "retirer-un-acces":
     "couper l'accès d'un ancien collègue | il ne doit plus pouvoir se connecter | bloquer un utilisateur | supprimer un utilisateur | mon ancien manager peut encore se connecter | enlever quelqu'un du compte | l'ancien directeur a toujours ses codes | bloquer l'accès de mon ex associé | il voit encore mes chiffres alors qu'il est parti | désactiver le compte de quelqu'un | un ancien employé entre encore dans altair | mon ex associé se connecte toujours | mon associé s'en va | la personne ne travaille plus ici mais a encore le code",
   "ajouter-un-restaurant":
-    "ouvrir un deuxième établissement | nouvelle adresse dans le groupe | j'ai racheté un restaurant | ajouter un point de vente | j'ouvre une deuxième adresse | on a un nouveau local | créer un autre établissement | nouveau restaurant dans le même compte | ouverture d'une succursale | j'ai deux restaurants",
+    "ouvrir un deuxième restaurant | j'ouvre un deuxième restaurant | ouvrir un deuxième établissement | nouvelle adresse dans le groupe | j'ai racheté un restaurant | ajouter un point de vente | j'ouvre une deuxième adresse | on a un nouveau local | créer un autre établissement | nouveau restaurant dans le même compte | ouverture d'une succursale | j'ai deux restaurants",
   "changer-son-mot-de-passe":
     "impossible de me connecter | je n'arrive plus à entrer dans altair | un salarié a perdu son mot de passe | mot de passe oublié | je n'arrive plus à me connecter | mon code ne passe pas | choisir un nouveau mot de passe | je veux un autre code | quelqu'un connaît mon mot de passe | modifier mon code secret | mot de passe refusé | j'ai oublié mon mot de passe | réinitialiser le mot de passe | mdp oublié | mdp perdu | je ne me souviens plus de mon code pour entrer | je ne me rappelle plus mon mot de passe | je n'arrive plus à entrer | j'ai oublié comment me connecter",
   "changer-son-e-mail-de-connexion":
@@ -106,7 +119,7 @@ const PHRASES: Record<string, string> = {
   "telecharger-ses-donnees":
     "récupérer toutes mes informations | sauvegarder mes données | exporter tout mon compte | exporter toutes les données | faire une sauvegarde | partir avec mes données | copie de tout ce qu'il y a dans mon compte | je change de logiciel et je veux garder mes informations | télécharger l'ensemble de mes fichiers",
   "savoir-qui-a-fait-un-changement":
-    "voir ce que mon directeur a modifié | qu'est-ce que mon associé a changé | qui a effacé | qui a modifié ça | l'historique des actions | quelqu'un a touché à mes réglages | qui a supprimé ça | quelqu'un a changé les prix | voir l'historique | qui a annulé la commande | une donnée a disparu | qui a touché au planning | trace des modifications | ma fiche a disparu qui l'a effacée | les horaires ont changé tout seuls",
+    "voir ce que mon chef a fait aujourd'hui | qui a fait quoi aujourd'hui | voir ce que mon directeur a modifié | qu'est-ce que mon associé a changé | qui a effacé | qui a modifié ça | l'historique des actions | quelqu'un a touché à mes réglages | qui a supprimé ça | quelqu'un a changé les prix | voir l'historique | qui a annulé la commande | une donnée a disparu | qui a touché au planning | trace des modifications | ma fiche a disparu qui l'a effacée | les horaires ont changé tout seuls",
   "demander-de-laide":
     "comment vous appeler | le téléphone d'altair | le numéro du support altair | je veux vous parler | parler à quelqu'un | contacter le support | je suis bloqué | j'ai besoin d'un coup de main | j'ai un problème avec le logiciel | téléphoner à altair | envoyer un message à l'équipe d'altair | signaler un bug | j'ai une idée d'amélioration | je ne comprends rien | qui peut m'aider | contacter altair | le site ne marche pas",
   "retrouver-un-texte-non-enregistre":
@@ -312,7 +325,7 @@ const PHRASES: Record<string, string> = {
   "passer-une-commande":
     "il manque des verres je les commande où | la commande minimum n'est pas atteinte | je n'atteins pas le franco | commander du poisson pour vendredi | il faut que je commande | commander des légumes | racheter du café | il me faut du beurre pour demain | faire les courses | commander chez metro | commander de la viande | il me faut des légumes pour demain | faire une commande fournisseur | envoyer un bon de commande | je n'ai plus de lait il faut en racheter | acheter de la marchandise | commander à boire | il n'y a plus de sel | on n'a plus de pain | il manque des citrons pour ce soir | faut que je rachète des serviettes | je dois refaire le plein de boissons | commander des œufs | plus de sucre | on n'a plus de gobelets | on n'a plus de serviettes en papier | il n'y a plus de produit vaisselle | plus de gaz pour les siphons | on manque de tout | je n'ai plus d'huile",
   "programmer-une-commande-habituelle":
-    "commander la même chose chaque semaine | commande automatique | arrêter la commande du mardi | la même commande toutes les semaines | commande automatique du lundi | commande récurrente | commander le pain chaque jour | répéter une commande | le boulanger livre tous les matins | recommander comme la semaine dernière | toujours la même liste le vendredi",
+    "arrêter les commandes automatiques pendant les vacances | commander la même chose chaque semaine | commande automatique | arrêter la commande du mardi | la même commande toutes les semaines | commande automatique du lundi | commande récurrente | commander le pain chaque jour | répéter une commande | le boulanger livre tous les matins | recommander comme la semaine dernière | toujours la même liste le vendredi",
   "recevoir-une-livraison":
     "le livreur a laissé la moitié de la commande | il manque la moitié des cartons | livraison incomplète | le maraîcher a livré trop de salades | livré en trop | la marchandise est arrivée | cocher ce qui est livré | le bon de livraison | le livreur est là | ranger la marchandise dans le stock | valider un bon de livraison | la commande est arrivée | entrer les produits reçus | livraison incomplète | colis reçu | le livreur attend | un camion est devant la porte | metro vient de livrer | bon de livraison | revoir la photo du bon de livraison | retrouver le bon du livreur",
   "demander-un-avoir":
@@ -709,7 +722,7 @@ const PHRASES: Record<string, string> = {
   "pointer-avec-mon-telephone":
     "le bouton arrivée est gris | je ne peux pas appuyer sur arrivée | pourquoi je dois signer pour pointer | le bouton départ ne marche pas | je viens de finir mon service | badger avec mon portable | je suis arrivé | je suis trop loin du restaurant | le téléphone ne trouve pas ma position | le gps ne marche pas | je commence mon service | j'ai fini mon service | pointer ma pause | dire que je suis là | enregistrer mon départ | le bouton arrivée ne marche pas | je suis sur place mais ça refuse",
   "changer-mes-coordonnees":
-    "mon code postal est faux | mon adresse est mal écrite | mon nom est mal écrit | j'ai déménagé | nouveau rib | mon numéro a changé | changer mon adresse mail | nouvelle adresse | nouveau portable | je me suis marié | contact d'urgence | changer de numéro | mon adresse est fausse | mettre à jour mes infos | qui prévenir s'il m'arrive quelque chose | personne à prévenir en cas d'accident",
+    "je change de compte bancaire | nouveau compte bancaire | mon nouveau rib | mon code postal est faux | mon adresse est mal écrite | mon nom est mal écrit | j'ai déménagé | nouveau rib | mon numéro a changé | changer mon adresse mail | nouvelle adresse | nouveau portable | je me suis marié | contact d'urgence | changer de numéro | mon adresse est fausse | mettre à jour mes infos | qui prévenir s'il m'arrive quelque chose | personne à prévenir en cas d'accident",
   "changer-mon-mot-de-passe":
     "j'ai pas de lien pour rentrer dans l'appli | le lien pour créer mon mot de passe ne marche plus | j'ai oublié mon mot de passe | mon code ne marche pas | choisir un autre code | quelqu'un connaît mon mot de passe | mot de passe trop compliqué | je n'arrive plus à me connecter | nouveau mot de passe | on a volé mon téléphone | je veux un code plus simple",
   "changer-ma-photo-de-profil":
@@ -839,7 +852,7 @@ const PHRASES: Record<string, string> = {
   "verifier-ses-infos-en-ligne":
     "mon restaurant n'apparaît pas sur google maps | mauvaise adresse sur google | mon numéro est faux sur internet | mes horaires sont faux sur tripadvisor | mauvais numéro sur les pages jaunes | mon adresse est fausse sur internet | mettre à jour mes infos partout",
   "noter-une-reservation-par-telephone":
-    "prendre une réservation par téléphone | un client appelle pour réserver une table | enregistrer une réservation | mettre une réservation au nom d'un client",
+    "réserver pour douze samedi soir | une table de dix samedi | noter une table pour ce soir | prendre une réservation par téléphone | un client appelle pour réserver une table | enregistrer une réservation | mettre une réservation au nom d'un client",
   "couper-un-pdf-en-plusieurs":
     "scinder un pdf en deux | mon pdf est trop long je veux le couper | garder quelques pages d'un pdf",
   "retirer-une-photo-de-google":

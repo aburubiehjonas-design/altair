@@ -17,6 +17,13 @@ import {
  * Le bon guide sortait en premier 57 fois sur 100. Une question d'ici qui change de réponse se regarde à la main.
  */
 const GERANT: Record<string, string[]> = {
+  "prendre-un-stagiaire": ["j'ai une élève de l'école hôtelière qui vient en janvier"],
+  "simuler-un-deuxieme-restaurant": ["est-ce que je peux me payer un deuxième resto"],
+  "viser-un-benefice": ["combien vendre en plus pour gagner deux mille euros"],
+  "voir-ce-qua-donne-un-email": ["mon mail aux clients a servi à quelque chose"],
+  "choisir-son-imprimante-detiquettes": ["l'étiquette sort toute petite"],
+  "changer-une-recette": ["changer le nom d'un plat"],
+  "copier-une-recette": ["faire une version végétarienne d'un plat"],
   "planifier-une-coupure": ["il finit à 15h et reprend à 18h30", "mon serveur fait midi et soir comment je le mets"],
   "mettre-les-memes-horaires-plusieurs-jours": [
     "mettre les mêmes heures du mardi au samedi",
@@ -644,7 +651,12 @@ const SALARIE: Record<string, string[]> = {
   "donner-mes-disponibilites": ["je suis pas dispo le mardi", "j'ai cours le jeudi"],
   "pointer-avec-mon-telephone": ["la pointeuse ne me reconnait pas", "pointer arrivée"],
   "prevenir-dun-retard": ["j'ai oublié de badger en partant", "je vais arriver en retard", "bouchons metro en panne"],
-  "changer-mes-coordonnees": ["j'ai déménagé", "nouveau numéro de téléphone", "j'ai changé de banque"],
+  "changer-mes-coordonnees": [
+    "je change de compte bancaire",
+    "j'ai déménagé",
+    "nouveau numéro de téléphone",
+    "j'ai changé de banque",
+  ],
   "changer-mon-mot-de-passe": ["mot de passe perdu"],
   "etre-prevenu-sur-mon-telephone": ["je reçois pas les notifications"],
   "signer-un-document": ["mon contrat a signer"],
