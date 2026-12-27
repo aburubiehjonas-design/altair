@@ -3,7 +3,14 @@ import { z } from "zod";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { toDecimal } from "@/lib/finance";
-import { type MatchCandidate, autoMatches, MATCH_DAYS_AFTER_REPAIR, scoreCandidates } from "@/lib/maintenance/rules";
+import { labelSimilarity } from "@/lib/finance/document-match";
+import {
+  type MatchCandidate,
+  autoMatches,
+  MATCH_DAYS_AFTER_REPAIR,
+  NAME_MIN_SIMILARITY,
+  scoreCandidates,
+} from "@/lib/maintenance/rules";
 import { cost, getIssue, MaintenanceError } from "@/lib/services/compliance/maintenance";
 import { settleNotifications } from "@/lib/services/core/notification-center";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -83,6 +90,55 @@ export async function usedRecordIds(dbx: DB | Tx, organizationId: string, active
       ),
     );
   return rows.map((r) => r.id!).filter(Boolean);
+}
+
+const numberKey = (n: string | null) => (n ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+/** Même facture : même numéro, et rien ne dit que ce sont deux réparateurs différents. */
+const isSameInvoice = (
+  a: { number: string | null; repairer: string | null },
+  b: { number: string | null; repairer: string | null },
+) =>
+  !!numberKey(a.number) &&
+  numberKey(a.number) === numberKey(b.number) &&
+  (!a.repairer || !b.repairer || labelSimilarity(a.repairer, b.repairer) >= NAME_MIN_SIMILARITY);
+
+/** Factures actives de l'établissement qui portent un numéro, avec l'équipement et la panne où elles sont comptées. */
+const numberedInvoices = (dbx: DB | Tx, organizationId: string, establishmentId: string) =>
+  dbx
+    .select({
+      id: I.id,
+      number: I.invoiceNumber,
+      repairer: I.repairer,
+      equipmentName: schema.equipment.name,
+      issueTitle: P.title,
+    })
+    .from(I)
+    .innerJoin(schema.equipment, eq(schema.equipment.id, I.equipmentId))
+    .leftJoin(P, eq(P.id, I.issueId))
+    .where(
+      and(
+        eq(I.organizationId, organizationId),
+        eq(I.establishmentId, establishmentId),
+        isNull(I.cancelledAt),
+        isNotNull(I.invoiceNumber),
+      ),
+    );
+
+/**
+ * La même facture est déjà comptée ailleurs (C06-228). Elle peut couvrir deux pannes : rien n'est refusé, mais la personne doit
+ * savoir que son montant entre deux fois dans les coûts.
+ */
+export async function invoiceElsewhere(ctx: AccessContext, invoiceId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "maintenance.manage");
+  if (!isUuid(invoiceId)) return null;
+  const [mine] = await dbx
+    .select({ establishmentId: I.establishmentId, number: I.invoiceNumber, repairer: I.repairer })
+    .from(I)
+    .where(and(eq(I.id, invoiceId), eq(I.organizationId, ctx.organizationId)));
+  if (!mine?.number) return null;
+  await requireEstablishment(ctx, mine.establishmentId, dbx);
+  const all = await numberedInvoices(dbx, ctx.organizationId, mine.establishmentId);
+  return all.find((o) => o.id !== invoiceId && isSameInvoice(o, mine)) ?? null;
 }
 
 export async function pennylaneCandidates(
@@ -207,12 +263,12 @@ export async function autoLinkInvoices(
     );
   if (!open.length) return 0;
   let linked = 0;
-  const all = await pennylaneCandidates(
-    dbx,
-    organizationId,
-    establishmentId,
-    await usedRecordIds(dbx, organizationId, false),
-  );
+  // Facture déjà déposée à la main sur une autre panne, puis arrivée dans Pennylane : la rattacher ici la compterait deux fois
+  // et priverait cette panne de la sienne (C06-227). Elle reste proposée, une personne peut encore la choisir.
+  const known = await numberedInvoices(dbx, organizationId, establishmentId);
+  const all = (
+    await pennylaneCandidates(dbx, organizationId, establishmentId, await usedRecordIds(dbx, organizationId, false))
+  ).filter((c) => !known.some((k) => isSameInvoice(k, { number: c.number, repairer: c.thirdParty })));
   const matches = autoMatches(
     open.map((o) => {
       const until = o.resolvedAt && parisDay(new Date(o.resolvedAt.getTime() + MATCH_DAYS_AFTER_REPAIR * 86_400_000));

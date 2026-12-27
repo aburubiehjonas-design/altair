@@ -141,6 +141,10 @@ async function fiche(
   const vises = equipementsVises(e.l.texte, tous);
   const serie = quoi === "serie";
   // Sans équipement reconnu : la liste de ce qui est sous garantie, mais jamais tous les numéros de série.
+  // « Lesquels ne sont plus sous garantie ? » : les garanties terminées, et non celles en cours (C06-234).
+  const finie = lire(
+    "(?:plus|pas) (?:\\w+ )?sous garantie|garanties? (?:terminees?|finies?|expirees?|depassees?)",
+  ).test(e.l.texte);
   const general = lire("quels?|quelles?|equipements?|appareils?|machines?|materiels?").test(e.l.texte);
   if (!vises.length && (serie || dit)) {
     return {
@@ -163,7 +167,7 @@ async function fiche(
         : x.until >= e.today
           ? `Jusqu'au ${fr(x.until)}`
           : `Terminée le ${fr(x.until)}`;
-  const xs = vises.length ? vises : tous.filter((x) => x.until && x.until >= e.today);
+  const xs = vises.length ? vises : tous.filter((x) => x.until && x.until >= e.today !== finie);
   const seul = vises.length === 1 ? vises[0]! : null;
   const connus = xs.filter((x) => (serie ? x.serial : x.until)).length;
   const texte = seul
@@ -178,9 +182,13 @@ async function fiche(
           : `Non, la garantie de « ${seul.name} » est terminée depuis le ${fr(seul.until)}.`
     : vises.length
       ? `${pluriel(vises.length, "équipement correspond", "équipements correspondent")} à votre question.`
-      : xs.length
-        ? `${pluriel(xs.length, "équipement est encore", "équipements sont encore")} sous garantie.`
-        : "Aucun équipement n'a de garantie en cours notée.";
+      : finie
+        ? xs.length
+          ? `La garantie de ${pluriel(xs.length, "équipement")} est terminée.`
+          : "Aucune garantie terminée n'est notée."
+        : xs.length
+          ? `${pluriel(xs.length, "équipement est encore", "équipements sont encore")} sous garantie.`
+          : "Aucun équipement n'a de garantie en cours notée.";
   return {
     titre: serie ? "Numéro de série" : "Garantie du matériel",
     texte,
