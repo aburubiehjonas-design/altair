@@ -13,7 +13,7 @@
  */
 import { pluriel } from "@/lib/format/pluriel";
 import { logged } from "@/lib/fallback";
-import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { strFromU8, strToU8 } from "fflate";
 import {
@@ -41,10 +41,12 @@ import { widenColumns } from "./column-widths";
 import { MAX_UNZIPPED, fitSheets } from "./sheet-fit";
 import { scansWithText } from "./scan-slides";
 import { uprightText } from "./upright";
-import { framesOnPage, slidesText } from "./office-place";
-import { drawnFields, rewrittenText } from "./slide-rewrite";
+import { framedPages, slidesText } from "./office-place";
+import { drawnAsPictures, drawnFields, rewrittenText } from "./slide-rewrite";
 import { editableSlides } from "./slide-text";
 import { editableWord } from "./word";
+import { boxOf, parseLayout } from "./word-layout";
+import { pageByPage } from "./page-by-page";
 
 export type OfficeFamily = "texte" | "tableur" | "presentation";
 export interface OfficeFormat {
@@ -620,16 +622,21 @@ async function reread(
   /** Nombres suivis d'un exposant : [collé, séparé], comparés séparés des deux côtés. */
   signed: [string, string][] = [],
   timeoutMs?: number,
+  /** Le même document en tranches : LibreOffice met un temps qui croît comme le carré des pages. */
+  slices = [file],
 ): Promise<QcCheck[] & { pages?: number }> {
   const back = join(dir, `relu-${tag}`);
-  await soffice(dir, ["--convert-to", "pdf", file], back, timeoutMs);
+  await soffice(dir, ["--convert-to", "pdf", ...slices], back, timeoutMs);
   // Rien d'écrit, sans erreur : LibreOffice a manqué de mémoire sur un fichier qu'il venait pourtant de produire.
-  if (!(await readdir(back)).length)
+  if ((await readdir(back)).length < slices.length)
     throw new PdfEngineError("Ce document est trop chargé pour être vérifié en une fois : divisez-le.");
-  const backPdf = await onlyFile(back, "pdf");
   const checks: QcCheck[] = [{ label: "Fichier relu", status: "ok", detail: "Ouvert à nouveau par LibreOffice" }];
-  const backText = `${await pdfText(dir, backPdf)}\n${drawn}`;
-  const backPages = await pageCount(dir, backPdf);
+  let [backText, backPages] = [drawn, 0];
+  for (const slice of slices) {
+    const backPdf = join(back, basename(slice).replace(/\.[^.]+$/, ".pdf"));
+    backText += `\n${await pdfText(dir, backPdf)}`;
+    backPages += await pageCount(dir, backPdf);
+  }
   checks.push({
     label: target === "pptx" ? "Diapositives" : "Pages",
     status: target === "pptx" ? (backPages === sourcePages ? "ok" : "echec") : backPages ? "ok" : "echec",
@@ -653,6 +660,36 @@ async function reread(
 const TIGHTEN_MAX_PAGES = 20;
 /** Temps laissé à LibreOffice pour ouvrir un document à colonnes : au-delà, la présentation simple prend le relais. */
 const BESIDE_MS = 60_000;
+/** Pages d'un Word en cadres tenues ensemble en mémoire, au plus. */
+const MOST_FRAMED_BYTES = 200 * 1024 * 1024;
+/** Pages relues ensemble au contrôle d'un Word en cadres. */
+const FRAMED_SLICE = 10;
+/** Temps laissé à la reprise d'une présentation en cadres : au-delà, le document suivi est livré. */
+const SLIDES_MS = 60_000;
+type Sheet = { w: number; h: number; blocks: { text: string }[][][] };
+/** Arabe ou hébreu : les cadres de LibreOffice ne disent pas le sens de lecture, la page suivie si. */
+const RIGHT_TO_LEFT = /[\p{Script=Arabic}\p{Script=Hebrew}]/u;
+const isSlide = (page: Sheet) => {
+  const words = page.blocks.flat(2);
+  return (
+    page.w >= 600 && page.w > 1.2 * page.h && words.length <= 200 && !words.some((w) => RIGHT_TO_LEFT.test(w.text))
+  );
+};
+/** Feuille A4 ou Letter couchée : souvent un tableau ou une affichette, non une diapositive (4:3 ou 16:9). */
+const isPaper = ({ w, h }: Sheet) => [1.414, 1.294].some((ratio) => Math.abs(w / h - ratio) < 0.012);
+/**
+ * Présentation : des pages couchées, peu écrites. Des tableaux sur beaucoup de pages et peu de dessins, ou du texte seul sur une feuille
+ * ordinaire, restent un document suivi : les tableaux y sont de vrais tableaux. Règle pure.
+ */
+export function isSlides(pages: Sheet[], { drawings, tables }: { drawings: number; tables: number }): boolean {
+  const drawn = drawings > 0 && drawings >= 2 * tables;
+  return (
+    pages.length > 0 &&
+    pages.length <= 60 &&
+    pages.every(isSlide) &&
+    (drawn || (tables <= pages.length / 4 && !pages.some(isPaper)))
+  );
+}
 const failed = (checks: QcCheck[]) => checks.some((c) => c.status === "echec");
 
 /**
@@ -722,10 +759,107 @@ export async function pdfVersOffice(
   let checks: QcCheck[] = [];
   // La durée de la mise en page croît comme le carré du nombre de pages : au-delà, le texte suivi, lui, reste rapide.
   const long = target === "docx" && p.info.pages > WORD_LAYOUT_MAX_PAGES;
+  /** Le PDF tel que LibreOffice le reprend en cadres : page rognée sans ce qui dépasse, champs dessinés. */
+  const framesFrom = async () => drawnFields(dir, p.viewPath !== p.path ? await withoutCropped(dir, from) : from);
+  /** Lignes de chaque page ; aucune si Poppler ne les donne pas : les largeurs de LibreOffice suffisent alors. */
+  const layoutOf = async (pdf: string) => {
+    const read = await runEngine("pdftotext", ["-q", "-bbox-layout", "-enc", "UTF-8", pdf, "-"], {
+      cwd: dir,
+      maxOutputBytes: 128 * 1024 * 1024,
+    }).catch(logged("altair-pdf-diapositives", null));
+    return pageByPage(read?.stdout.toString("utf8") ?? "", parseLayout);
+  };
+  /** Un Word en cadres, page par page : LibreOffice 7.4, celui du serveur, ne sépare pas les pages d'un PDF. */
+  const pagesInFrames = async (pdf: string, out: string, timeoutMs?: number) => {
+    const sizes = await layoutOf(pdf);
+    const apart = join(out, "pages");
+    await mkdir(apart, { recursive: true });
+    const cut = await runEngine("qpdf", [pdf, "--split-pages", join(apart, "p-%d.pdf")], { cwd: dir });
+    const pages = (await readdir(apart)).sort();
+    const refused = new PdfEngineError("La mise en page de ce PDF n'a pas pu être reprise.");
+    if ((cut.code !== 0 && cut.code !== 3) || pages.length !== p.info.pages || sizes.length !== pages.length)
+      throw refused;
+    const files = pages.map((f) => join(apart, f));
+    await soffice(dir, ["--infilter=writer_pdf_import", "--convert-to", "docx", ...files], apart, timeoutMs);
+    const made = files.map((f) => f.replace(/pdf$/, "docx"));
+    const weights = await Promise.all(made.map((f) => stat(f).catch(() => null)));
+    if (weights.some((w) => !w) || weights.reduce((n, w) => n + w!.size, 0) > MOST_FRAMED_BYTES) throw refused;
+    const read = await Promise.all(made.map((f) => readFile(f)));
+    const together = async (name: string, from: number, to: number) => {
+      const whole = await framedPages(read.slice(from, to), sizes.slice(from, to));
+      if (!whole) throw refused;
+      await writeFile(join(out, name), whole);
+      return join(out, name);
+    };
+    const file = await together("cadres.docx", 0, read.length);
+    const slices: string[] = [];
+    if (read.length > FRAMED_SLICE)
+      for (let i = 0; i < read.length; i += FRAMED_SLICE)
+        slices.push(await together(`tranche-${i}.docx`, i, i + FRAMED_SLICE));
+    return { file, slices: slices.length ? slices : [file] };
+  };
+  const convert = async (pdf: string, tag: string, timeoutMs?: number) => {
+    const out = join(dir, `office-${tag}`);
+    if (target === "docx") {
+      const framed = await pagesInFrames(pdf, out, timeoutMs);
+      const count = p.info.pages;
+      const read = await reread(
+        dir,
+        framed.file,
+        count,
+        sourceText,
+        target,
+        `cadres-${tag}`,
+        "",
+        [],
+        timeoutMs,
+        framed.slices,
+      );
+      // Des pages posées l'une sur l'autre gardent tous leurs mots : seul leur nombre le dit.
+      const stacked = read.pages! < p.info.pages;
+      const seen = stacked ? read.map((c) => (c.label === "Pages" ? { ...c, status: "echec" as const } : c)) : read;
+      return { file: framed.file, checks: Object.assign(seen, { pages: read.pages }), tables: 0, left: 0 };
+    }
+    await soffice(dir, ["--infilter=impress_pdf_import", "--convert-to", target, pdf], out, timeoutMs);
+    const made = await onlyFile(out, target);
+    const better = await editableSlides(
+      await readFile(made),
+      (await layoutOf(pdf)).map((page) => page.blocks.flat().map(boxOf)),
+    );
+    if (better) {
+      const path = join(dir, `paragraphes-${tag}.pptx`);
+      await writeFile(path, better.file);
+      // Relecture impossible : la version d'origine est livrée, la conversion n'échoue pas pour autant.
+      const read = await reread(dir, path, p.info.pages, sourceText, target, `paragraphes-${tag}`).catch(
+        logged("altair-pdf-diapositives", null),
+      );
+      if (read && !failed(read)) return { file: path, checks: read, tables: better.tables, left: better.left };
+    }
+    const read = await reread(dir, made, p.info.pages, sourceText, target, `cadres-${tag}`);
+    return { file: made, checks: read, tables: 0, left: 0 };
+  };
   if (mode === "modifiable") {
     refuseTooManyWords(p.seenText, "word");
     const word = await editableWord(dir, p, stem(p.name));
     const text = `${sourceText}\n${word.read}`;
+    // Une présentation : ses textes sont écrits dans les formes et autour des graphiques, une page suivie les en sépare.
+    if (!word.scans && isSlides(await layoutOf(p.viewPath), word)) {
+      const picture = await drawnAsPictures(dir, await framesFrom(), p.info.pages);
+      const framed =
+        picture &&
+        (await convert(picture, "diapos", SLIDES_MS).catch((e: unknown) => {
+          if (e instanceof PdfEngineError) return null;
+          throw e;
+        }));
+      if (framed && !failed(framed.checks) && framed.checks.pages === p.info.pages)
+        return {
+          outputs: [{ name: `${stem(p.name)}.docx`, path: framed.file, mime: MIME.docx, checks: framed.checks }],
+          notes: [
+            "Ce PDF est une présentation : chaque texte garde sa place, dans un cadre qui se modifie, les dessins et les traits de la page sont repris en image. Pour retravailler les diapositives et leurs tableaux, « PDF en PowerPoint » convient mieux.",
+          ],
+          engines: ["LibreOffice", "Ghostscript", "Poppler", "qpdf"],
+        };
+    }
     const look = (path: string, tag: string, most?: number) =>
       reread(dir, path, p.info.pages, text, "docx", tag, word.drawn, word.signed, most);
     const first = await look(word.file, "modifiable", word.beside ? BESIDE_MS : undefined).catch((e: unknown) => {
@@ -788,34 +922,17 @@ export async function pdfVersOffice(
   }
   refuse();
   if (mode !== "texte" && !long) {
-    if (p.viewPath !== p.path) from = await withoutCropped(dir, from);
-    from = await drawnFields(dir, from);
-    const convert = async (pdf: string, tag: string) => {
-      const out = join(dir, `office-${tag}`);
-      await soffice(
-        dir,
-        [`--infilter=${target === "docx" ? "writer_pdf_import" : "impress_pdf_import"}`, "--convert-to", target, pdf],
-        out,
-      );
-      const made = await onlyFile(out, target);
-      if (target === "docx") {
-        const placed = await framesOnPage(await readFile(made));
-        if (placed) await writeFile(made, placed);
-      }
-      const better = target === "pptx" ? await editableSlides(await readFile(made)) : null;
-      if (better) {
-        const path = join(dir, `paragraphes-${tag}.pptx`);
-        await writeFile(path, better.file);
-        // Relecture impossible : la version d'origine est livrée, la conversion n'échoue pas pour autant.
-        const read = await reread(dir, path, p.info.pages, sourceText, target, `paragraphes-${tag}`).catch(
-          logged("altair-pdf-diapositives", null),
-        );
-        if (read && !failed(read)) return { file: path, checks: read, tables: better.tables, left: better.left };
-      }
-      const read = await reread(dir, made, p.info.pages, sourceText, target, `cadres-${tag}`);
-      return { file: made, checks: read, tables: 0, left: 0 };
-    };
-    let done = await convert(from, "direct");
+    from = await framesFrom();
+    let done = await convert(from, "direct").catch((e: unknown) => {
+      // Word : le texte suivi prend le relais. PowerPoint n'a pas d'autre rendu, la raison est dite.
+      if (target === "pptx" || !(e instanceof PdfEngineError)) throw e;
+      return {
+        file: "",
+        checks: [{ label: "Pages", status: "echec", detail: e.message } as QcCheck],
+        tables: 0,
+        left: 0,
+      };
+    });
     if (failed(done.checks)) {
       const plain = await rewrittenText(dir, from, p.info.pages).catch(logged("altair-pdf-reecrit", null));
       const again = plain && (await convert(plain, "reecrit").catch(logged("altair-pdf-reecrit", null)));

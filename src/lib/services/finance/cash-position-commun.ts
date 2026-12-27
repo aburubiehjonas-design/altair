@@ -59,7 +59,7 @@ export const isDue = (r: Rec) =>
   !(r.kind === "supplier_invoice" && (awaitsProcessing(r.raw) || r.payDecision === "hold"));
 export const left = (r: Rec) => r.remaining ?? r.amount ?? "0";
 /** Catégories données à la transaction dans Pennylane. */
-export const txCategories = (r: Rec) => {
+export const txCategories = (r: { raw: Pick<Rec["raw"], "categories"> }) => {
   const cats = r.raw.categories;
   return Array.isArray(cats)
     ? (cats as { label?: unknown }[]).map((c) => (typeof c?.label === "string" ? c.label : "")).filter(Boolean)

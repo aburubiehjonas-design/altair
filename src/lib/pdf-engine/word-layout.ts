@@ -80,6 +80,10 @@ const FAMILIES: [RegExp, string][] = [
   [/^(courier|nimbusmono|liberationmono)/, "Courier New"],
   [/^(calibri|carlito)/, "Calibri"],
   [/^(cambria|caladea)/, "Cambria"],
+  [/^opensymbol/, "OpenSymbol"],
+  [/^freeserif/, "FreeSerif"],
+  [/^freesans/, "FreeSans"],
+  [/^freemono/, "FreeMono"],
 ];
 
 /** Nom de police d'un PDF (« ABCDEF+OpenSans-BoldItalic ») → police Word, gras et italique. */
@@ -89,7 +93,13 @@ export function fontOf(name: string): { font: string; bold: boolean; italic: boo
   const known = FAMILIES.find(([re]) => re.test(family.toLowerCase().replace(/\s/g, "")))?.[1];
   const bare = family.replace(/(Semi|Extra|Ultra)?(Bold|Black|Heavy|Italic|Oblique|Regular|Light|Medium)+$/, "");
   return {
-    font: known ?? ((bare || family).replace(/([a-z])([A-Z])/g, "$1 $2").trim() || "Arial"),
+    font:
+      known ??
+      ((bare || family)
+        .replace(/([a-z])([A-Z])/g, "$1 $2")
+        .replace(/^Deja Vu/, "DejaVu")
+        .trim() ||
+        "Arial"),
     bold: /bold|black|heavy/i.test(base),
     italic: /italic|oblique/i.test(base),
   };
@@ -130,7 +140,7 @@ export function parseStyles(xml: string, zoom: number, fonts = new Map<string, S
 const cx = (b: { x0: number; x1: number }) => (b.x0 + b.x1) / 2;
 const cy = (b: { y0: number; y1: number }) => (b.y0 + b.y1) / 2;
 type Box = { x0: number; y0: number; x1: number; y1: number };
-const boxOf = (words: PlacedWord[]) => ({
+export const boxOf = (words: PlacedWord[]) => ({
   x0: Math.min(...words.map((w) => w.x0)),
   y0: Math.min(...words.map((w) => w.y0)),
   x1: Math.max(...words.map((w) => w.x1)),
@@ -140,7 +150,7 @@ const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floo
 
 /** Débuts et fins de mots composés : le trait d'union en fin de ligne est alors gardé. */
 const COMPOUND_START =
-  /(^|[^\p{L}])(sous|sur|peut|rendez|vis|non|mi|demi|semi|ex|vice|après|avant|contre|celui|celle|ceux|celles|moi|toi|lui|elle|eux|nous|vous|grand|petit|haut|bas|bien|chef|porte|tout|self|e)-$/iu;
+  /(^|[^\p{L}])(sous|sur|peut|rendez|vis|non|mi|demi|semi|ex|vice|après|avant|contre|celui|celle|ceux|celles|moi|toi|lui|elle|eux|nous|vous|grand|petit|haut|bas|bien|chef|porte|tout|self|e|two|three|four|five|seven|eight|nine|well|half|high|state|user)-$/iu;
 const COMPOUND_END =
   /^(là|ci|même|mêmes|il|ils|elle|elles|on|vous|nous|je|tu|le|la|les|y|en|moi|toi|dessus|dessous|vous)\b/iu;
 

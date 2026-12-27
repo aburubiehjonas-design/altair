@@ -19,6 +19,7 @@ import {
   PriceListInboxError,
 } from "@/lib/services/purchasing/price-list-inbox";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
+import { publicOrigin } from "@/lib/http/public-origin";
 import type { FormState } from "@/components/ui/action-form";
 import { adminCodeError } from "../admin-code";
 import { asForm } from "@/lib/web/action-args";
@@ -38,9 +39,7 @@ function fail(e: unknown): FormState {
   return { status: "error", message: "Erreur technique : rien n'a été modifié." };
 }
 async function origin() {
-  if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, "");
-  const h = await headers();
-  return `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
+  return publicOrigin(await headers());
 }
 const refresh = () => {
   revalidatePath("/plateforme/groupes", "layout");
