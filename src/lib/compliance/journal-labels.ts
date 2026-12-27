@@ -489,6 +489,7 @@ const EXACT: Record<string, string> = {
   "billing.renewed": "Engagement repris",
   "billing.ended": "Abonnement terminé",
   "platform.billing_open": "Offre de lancement donnée aux membres inscrits",
+  "platform.billing_open_one": "Offre de lancement donnée à un membre",
   "platform.billing_settings": "Réglages des prélèvements modifiés",
   "platform.billing_batch": "Fichier de prélèvements créé",
   "platform.billing_batch_read": "Fichier de prélèvements consulté",

@@ -6,9 +6,9 @@ import { OFFER_LABEL, centsLabel } from "@/lib/billing/pricing";
 import { pluriel } from "@/lib/format/pluriel";
 import type { clientBilling } from "@/lib/services/billing/billing-admin";
 import { INVOICE_STATUS } from "../../administration/abonnement/sections";
-import { stopNowAction } from "../abonnements/actions";
-import { CreditDialog, STATE } from "../abonnements/parts";
-import { allowDespiteDebtAction, clearBillingAlertAction, setFreeUntilAction } from "../actions";
+import { stopNowAction, undoTransferAction } from "../abonnements/actions";
+import { CreditDialog, STATE, smallButton } from "../abonnements/parts";
+import { allowDespiteDebtAction, clearBillingAlertAction, openOfferAction, setFreeUntilAction } from "../actions";
 import { AdminCodeField } from "../admin-code-field";
 import { AdminDialog } from "../admin-dialog";
 
@@ -117,7 +117,10 @@ export function BillingCard({
           <ul className="divide-y divide-border">
             {b.invoices.map((i) => (
               <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <a href={`${docs}/facture/${i.id}`} className="underline">
+                <a
+                  href={`${docs}/facture/${i.id}`}
+                  className="inline-flex min-h-8 items-center underline pointer-coarse:min-h-11"
+                >
                   {i.number}
                 </a>
                 <span className="num">{centsLabel(i.ttcCents)}</span>
@@ -126,6 +129,17 @@ export function BillingCard({
                 </Badge>
                 {i.kind === "facture" && i.status !== "annulee" && i.status !== "en-banque" && (
                   <CreditDialog id={i.id} number={i.number} />
+                )}
+                {i.kind === "facture" && i.status === "payee" && i.paidBy === "virement" && (
+                  <ActionForm
+                    action={undoTransferAction}
+                    hidden={{ id: i.id }}
+                    submit="Virement noté par erreur"
+                    quoi={i.number}
+                    pending="…"
+                    confirm="Remettre cette facture à régler ? L'accès du membre se referme si son mois a commencé."
+                    buttonClass={smallButton}
+                  />
                 )}
               </li>
             ))}
@@ -160,6 +174,34 @@ export function BillingCard({
           </AdminDialog>
         )}
       </div>
+    </Card>
+  );
+}
+
+/** Membre inscrit avant l'offre payante : la lui donner, à lui seul (C14-225). */
+export function SansOffreCard({ organizationId }: { organizationId: string }) {
+  return (
+    <Card data-fiche-sans-offre>
+      <CardTitle hint="Inscrit avant l'offre payante : ni facturé, ni coupé.">Abonnement</CardTitle>
+      <AdminDialog
+        id="offre-membre"
+        title="Donner l'offre de lancement à ce membre"
+        triggerClass={button}
+        trigger="Donner l'offre de lancement"
+      >
+        <ActionForm
+          action={openOfferAction}
+          hidden={{ organizationId }}
+          submit="Donner l'offre et prévenir"
+          pending="…"
+        >
+          <p className="text-meta text-muted">
+            Six mois gratuits à partir d&apos;aujourd&apos;hui, puis 249 € HT par mois s&apos;il s&apos;abonne. Il
+            reçoit un e-mail tout de suite. Les autres membres ne changent pas.
+          </p>
+          <AdminCodeField id="code-offre-membre" />
+        </ActionForm>
+      </AdminDialog>
     </Card>
   );
 }
