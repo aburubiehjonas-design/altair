@@ -3,6 +3,7 @@ import { deNom } from "@/lib/format/lieu";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { temperatureTapee } from "@/lib/haccp/offline-queue";
+import { virguleOubliee } from "@/lib/haccp/virgule-oubliee";
 import { type RoundDraft } from "@/lib/haccp/round-draft";
 import { TemperatureInput, champSuivant, signedTemperature } from "@/components/haccp/temperature-input";
 
@@ -53,6 +54,7 @@ export function RoundRowCard({
   const t = value ? num(value) : NaN;
   const out =
     mode === "manuel" && !Number.isNaN(t) && ((r.min !== null && t < num(r.min)) || (r.max !== null && t > num(r.max)));
+  const virgule = out ? virguleOubliee(value, r.min, r.max) : null;
   const done = r.todayCount >= r.expected;
   // Relevés du jour déjà faits et conformes : la carte se replie, le reste à faire se voit d'un coup d'œil. Un relevé hors
   // plage reste ouvert (à contrôler de nouveau), une saisie en cours aussi. Les champs repliés restent dans le formulaire.
@@ -118,6 +120,11 @@ export function RoundRowCard({
       {mode === "manuel" && negative && !neg && value !== "" && (
         <p className="mt-2 text-sm font-medium text-warning" data-temp-sign-hint>
           Température positive pour un froid négatif&nbsp;? Touchez ± pour la passer en «&nbsp;−&nbsp;».
+        </p>
+      )}
+      {virgule && (
+        <p className="mt-2 text-sm font-medium text-warning" data-temp-virgule>
+          {value}&nbsp;°C&nbsp;? Si l&apos;afficheur indique {virgule}, ajoutez la virgule.
         </p>
       )}
       {out && <OutOfRange r={r} draft={draft} />}
