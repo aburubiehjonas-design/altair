@@ -618,19 +618,6 @@ export interface HourlyProfit {
   available: boolean;
 }
 
-/**
- * Coût des marchandises de chaque heure, dont la somme redonne le total. Une heure où les remboursements dépassent les ventes
- * est négative : la même formule s'y applique, au lieu d'arrêter toute la page (C19-385).
- */
-function costByHour(total: Money, rate: D, sales: readonly D[]): Money[] {
-  if (!sales.some((x) => x.isNegative())) return allocate(total, sales);
-  const parts = sales.map((x) => Money.of(x.times(rate)).round());
-  // Les centimes d'arrondi vont à l'heure qui pèse le plus.
-  const main = sales.reduce((best, x, i) => (x.abs().gt(sales[best]!.abs()) ? i : best), 0);
-  parts[main] = parts[main]!.add(total.sub(Money.sum(parts)));
-  return parts;
-}
-
 export function computeHourlyProfit(input: HourlyInput): HourlyProfit {
   const { day } = input;
   const base = day.profitBeforeTax;
@@ -667,8 +654,9 @@ export function computeHourlyProfit(input: HourlyInput): HourlyProfit {
   // Ventes sans heure : elles gardent leur part des charges (au prorata du CA), seules les ventes horodatées sont détaillées.
   // Ventes et remboursements qui se compensent : la part se lit sur les montants sans leur signe, sinon une heure pouvait porter
   // plus de charges que la journée entière, ou des charges négatives (C19-406).
-  const refunds = timed.isNegative() || untimed.isNegative();
-  const [timedWeight, untimedWeight] = [timed.amount.abs(), untimed.amount.abs()];
+  const refunds = untimed.isNegative() || sales.some((x) => x.isNegative());
+  const timedWeight = sales.reduce((t, x) => t.plus(x.amount.abs()), new D(0));
+  const untimedWeight = untimed.amount.abs();
   const share =
     !untimed.isZero() && !timed.isZero() && dayRevenue ? timedWeight.div(timedWeight.plus(untimedWeight)) : new D(1);
   // Aucune vente horodatée : toutes les ventes sont sans heure (« 0 % du CA » s'affichait, C19-149).
@@ -693,16 +681,10 @@ export function computeHourlyProfit(input: HourlyInput): HourlyProfit {
   const payTimed = payroll ? payroll.mul(share).round() : Money.zero();
   const otherTimed = other ? other.mul(share).round() : Money.zero();
   const cogsParts = !timed.isZero()
-    ? refunds
-      ? allocate(
-          cogsTimed,
-          open.map((h) => sales[h]!.amount.abs()),
-        )
-      : costByHour(
-          cogsTimed,
-          cogsRate ?? new D(0),
-          open.map((h) => sales[h]!.amount),
-        )
+    ? allocate(
+        cogsTimed,
+        open.map((h) => sales[h]!.amount.abs()),
+      )
     : open.map(() => Money.zero());
   const payParts = open.length
     ? allocate(
