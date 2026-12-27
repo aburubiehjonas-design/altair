@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Plus } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { formatEUR, type Money } from "@/lib/finance/money";
+import { formatEUR, Money } from "@/lib/finance/money";
 import { pluriel } from "@/lib/format/pluriel";
 import { monthQuote, priceLabel } from "@/lib/billing/pricing";
 import {
@@ -12,6 +12,7 @@ import {
   restaurantsToCover,
   underOneCent,
 } from "@/lib/platform/costs";
+import { addDays } from "@/lib/billing/calendar";
 import { billingRevenue } from "@/lib/services/billing/revenue";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { platformCosts } from "@/lib/services/platform/platform-costs";
@@ -22,7 +23,7 @@ import { AdminDialog } from "../admin-dialog";
 import { platformMetadata } from "../metadata";
 import { iconButton } from "../tabs";
 import { fitTable, moisFr } from "../chiffres/revenue-card";
-import { addCostAction, deleteCostAction, stopCostAction } from "./actions";
+import { addCostAction, changeCostPriceAction, deleteCostAction, stopCostAction } from "./actions";
 import { dateFr } from "@/lib/format/premier-du-mois";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR · Coûts");
@@ -76,7 +77,7 @@ export default async function PlatformCostsPage() {
 
       <Card data-couts-liste>
         <CardTitle
-          hint="Un prix change ? Arrêtez la ligne et ajoutez-en une autre : l'historique reste juste."
+          hint="Un prix change ? « Nouveau prix » : les mois passés gardent l'ancien."
           action={
             <AdminDialog
               id="ajouter-cout"
@@ -163,9 +164,58 @@ export default async function PlatformCostsPage() {
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="num mr-1 text-right font-semibold">
+                  <span className="num mr-1 font-semibold max-sm:basis-full sm:text-right">
                     {formatEUR(l.monthly)} <span className="text-xs font-normal text-muted">par mois</span>
                   </span>
+                  {!l.endedOn && (
+                    <AdminDialog
+                      id={`prix-${l.id}`}
+                      title={`Nouveau prix de « ${l.label} »`}
+                      triggerClass={`${iconButton} pointer-coarse:h-11`}
+                      trigger="Nouveau prix"
+                      triggerLabel={`Nouveau prix : ${l.label}`}
+                    >
+                      <ActionForm
+                        action={changeCostPriceAction}
+                        hidden={{ id: l.id }}
+                        submit="Enregistrer le nouveau prix"
+                        pending="…"
+                      >
+                        <p className="text-sm text-muted">
+                          Aujourd&apos;hui : {formatEUR(Money.of(l.amount))} par {l.period}, depuis le{" "}
+                          {dayFr(l.startedOn)}. Les mois passés gardent ce prix.
+                        </p>
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <Label htmlFor={`prix-montant-${l.id}`} required>
+                              TTC par {l.period} (€)
+                            </Label>
+                            <Input
+                              id={`prix-montant-${l.id}`}
+                              name="amount"
+                              required
+                              inputMode="decimal"
+                              maxLength={30}
+                              placeholder="12,50"
+                            />
+                          </div>
+                          <div>
+                            <Label htmlFor={`prix-date-${l.id}`} required>
+                              À partir du
+                            </Label>
+                            <Input
+                              id={`prix-date-${l.id}`}
+                              name="from"
+                              type="date"
+                              required
+                              min={addDays(l.startedOn, 1)}
+                              defaultValue={l.startedOn < today ? today : addDays(l.startedOn, 1)}
+                            />
+                          </div>
+                        </div>
+                      </ActionForm>
+                    </AdminDialog>
+                  )}
                   <AdminDialog
                     key={l.endedOn ?? "en-cours"}
                     id={`arreter-${l.id}`}

@@ -7,6 +7,7 @@ import { adminJournal } from "@/lib/services/platform/admin-journal";
 import { PlatformAccessError, PlatformActionError } from "@/lib/services/platform/platform";
 import {
   addPlatformCost,
+  changePlatformCostPrice,
   deletePlatformCost,
   platformCosts,
   stopPlatformCost,
@@ -123,5 +124,36 @@ describe("coûts d'ALTAIR", () => {
       });
     const c = await platformCosts(A.userId, TODAY);
     expect(c.usage).toEqual([{ id: R.org.id, name: "Bistrot", actions: 1, emails: 0 }]);
+  });
+
+  it("C14-216 : un nouveau prix suit l'ancien sans trou ni jour en double, une seule fois", async () => {
+    await db.delete(schema.platformCosts);
+    const { id } = await addPlatformCost(A.userId, cost({ amount: "31", startedOn: "2026-10-01" }));
+    const change = (o: object = {}) =>
+      changePlatformCostPrice(A.userId, id, { amount: "62", from: "2026-12-16", ...o });
+    await expect(changePlatformCostPrice(R.userId, id, { amount: "1", from: TODAY })).rejects.toBeInstanceOf(
+      PlatformAccessError,
+    );
+    await expect(change({ from: "2026-10-01" })).rejects.toThrow("commence le 1er octobre 2026");
+    await expect(change({ from: "bientôt" })).rejects.toThrow("Date du nouveau prix invalide");
+    await expect(change({ amount: "" })).rejects.toThrow("Montant invalide");
+    expect(await change({ amount: "31,00" })).toEqual({ changed: false });
+    expect(await change()).toEqual({ changed: true });
+    // Réponse perdue puis renvoi : rien de plus. Un autre prix sur la ligne arrêtée est refusé.
+    expect(await change()).toEqual({ changed: false });
+    await expect(change({ amount: "70" })).rejects.toThrow("déjà arrêté");
+    const c = await platformCosts(A.userId, TODAY);
+    expect(c.lines.map((l) => [l.startedOn, l.endedOn]).sort()).toEqual([
+      ["2026-10-01", "2026-12-15"],
+      ["2026-12-16", null],
+    ]);
+    // 15 jours à 31 € et 16 jours à 62 € par mois de 31 jours.
+    expect(c.months.at(-1)!.total!.toFixed()).toBe("47.00");
+    expect(c.months.at(-2)!.total!.toFixed()).toBe("31.00");
+    const { lines } = await adminJournal(A.userId, {});
+    expect(lines.find((l) => l.label === "Prix d'un coût d'ALTAIR changé")?.detail).toMatch(
+      /Serveur fictif, 31,00.€ → 62,00.€ par mois/,
+    );
+    await db.delete(schema.platformCosts);
   });
 });
