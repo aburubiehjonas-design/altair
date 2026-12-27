@@ -364,6 +364,8 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
     })
     .sort(
       (x, y) =>
+        // Stock final inconnu : à la fin, son « écart » est tout son stock de départ et passait devant les vrais (C03-295).
+        Number(x.uncountedAtClose) - Number(y.uncountedAtClose) ||
         (y.values.unexplained?.amount.abs() ?? new D(-1)).comparedTo(x.values.unexplained?.amount.abs() ?? new D(-1)) ||
         x.item.name.localeCompare(y.item.name, "fr"),
     );
@@ -485,13 +487,15 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
     b.inv.totalValue ?? "0",
     periodDays,
   );
+  // Inventaire de fin partiel : la consommation est surestimée comme les autres totaux, la rotation aussi (C03-296).
+  const rotation = closingIncomplete ? null : valueTurn.rotation;
   const rotationFigure: Figure = {
     key: "gap.rotation",
     label: "Rotation du stock (en valeur)",
-    value: valueTurn.rotation?.toFixed(2) ?? null,
+    value: rotation?.toFixed(2) ?? null,
     unit: "count",
-    status: valueTurn.rotation === null ? "missing" : "estimated",
-    reliability: valueTurn.rotation === null ? "none" : "medium",
+    status: rotation === null ? "missing" : "estimated",
+    reliability: rotation === null ? "none" : "medium",
     formula:
       "Consommation réelle valorisée (par catégorie) ÷ ((valeur inventaire initial + valeur inventaire final) ÷ 2)",
     sources: ["Inventaires validés", "Factures d'achat"],
@@ -500,9 +504,11 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
     computedAt: new Date().toISOString(),
     validation: "not_validated",
     evidence: [],
-    warnings: valueTurn.daysOfStock
-      ? [`Soit ${valueTurn.daysOfStock.toString().replace(".", ",")} jours de stock sur ${periodDays} jours.`]
-      : ["Stock moyen nul ou consommation négative : rotation non calculable."],
+    warnings: closingIncomplete
+      ? countWarnings
+      : valueTurn.daysOfStock
+        ? [`Soit ${valueTurn.daysOfStock.toString().replace(".", ",")} jours de stock sur ${periodDays} jours.`]
+        : ["Stock moyen nul ou consommation négative : rotation non calculable."],
     isDemo,
   };
   return {

@@ -239,6 +239,7 @@ export async function getOrder(ctx: AccessContext, id: string, dbx: DB = default
       supplierRef: schema.purchaseItems.supplierRef,
       defaultSupplierId: schema.purchaseItems.defaultSupplierId,
       vatRate: schema.purchaseItems.vatRate,
+      archivedAt: schema.purchaseItems.archivedAt,
     })
     .from(schema.purchaseOrderLines)
     .innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.purchaseOrderLines.itemId))

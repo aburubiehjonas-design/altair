@@ -176,7 +176,8 @@ export function SiteHeader({
               Connexion
             </Link>
           )}
-          <span className="hidden sm:block">
+          {/* Visible aussi au téléphone : une page de module laissait jusqu'à dix écrans sans bouton d'inscription (C09-178). */}
+          <span className="st-head-cta">
             <Link href={cta.href} className="st-btn st-btn-sm st-btn-red">
               {cta.label}
             </Link>

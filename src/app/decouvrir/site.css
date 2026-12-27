@@ -364,3 +364,8 @@ a.st-store:hover { transform: translateY(-2px); }
   .st-prix-modules { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
   .st-prix-modules > * { margin: 0; }
 }
+
+/* Bouton d'inscription de l'en-tête : dès 360 px de large. En em : un texte agrandi le retire avant qu'il ne déborde. */
+.st-head-cta { display: none; }
+@media (min-width: 22.5em) { .st-head-cta { display: block; } }
+@media (max-width: 639px) { .st-head-cta .st-btn { padding-inline: 14px; } }

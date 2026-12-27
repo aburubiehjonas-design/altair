@@ -124,6 +124,7 @@ export default async function CataloguePage({
           families={families}
           familyImages={familyImages}
           itemsJson={JSON.stringify(cat.items.map(toShopItem), (_k, v: unknown) => (v === null ? undefined : v))}
+          unpriced={cat.unpriced.map((x) => [x.itemId, x.name] as const)}
           suppliers={cat.suppliers.map((x) => ({
             ...x,
             logo: logos.get(x.id) ?? null,

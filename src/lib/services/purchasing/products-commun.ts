@@ -101,7 +101,8 @@ export const productSchema = z
         }
       })
       .transform((v) => (v === undefined ? undefined : normalizeBarcode(v))),
-    catalogPriceHt: decimalStr("Prix catalogue", 6),
+    /** « 0 » = pas de prix connu, comme un champ vide (C03-288). */
+    catalogPriceHt: decimalStr("Prix catalogue", 6).transform((v) => (v && /^0+(\.0+)?$/.test(v) ? null : v)),
     /** Taux de TVA (v0.290) : absent = inchangé, vide = à choisir. */
     vatRate: productVatField,
     allergens: z

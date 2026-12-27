@@ -5,6 +5,7 @@
  * 11 h par jour en cuisine et 11 h 30 pour le reste du personnel, 11 h de repos consécutives entre deux journées,
  * deux jours de repos par semaine. Ce sont des alertes d'aide : la décision reste à l'employeur.
  */
+import { publicHolidayOn } from "@/lib/forecast/calendar";
 import type { RuleCode } from "@/lib/help/rules";
 import { D } from "@/lib/finance";
 import { DomainError } from "@/lib/errors";
@@ -718,6 +719,14 @@ function legalChecks(
         `Shift de ${fmtHours(length)} le ${shortDate(s.date)} : pause de 20 min dès 6 h (C. trav. L3121-16)`,
       );
     }
+    // Les apprentis mineurs peuvent travailler un jour férié en hôtellerie-restauration, journée payée double (C02-231).
+    const holiday = young && s.date.slice(5) !== "05-01" ? publicHolidayOn(s.date) : null;
+    if (holiday)
+      add(
+        s.date,
+        "warning",
+        `Mineur un jour férié (${holiday}) : journée payée double pour un apprenti (HCR avenant 2 art. 11.3)`,
+      );
     if (s.date.slice(5) === "05-01") add(s.date, "warning", "Travail le 1er mai : payé double (C. trav. L3133-6)");
   }
   if (minor) {

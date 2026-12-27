@@ -16,6 +16,7 @@ import { todayParis } from "@/lib/web/scope";
 import { prepareXhsPosts } from "@/lib/services/marketing/xiaohongshu";
 import { generateAutoPosts } from "@/lib/services/marketing/social-auto";
 import { checkMetaAccess } from "@/lib/services/marketing/social-acces";
+import { recheckFacebookVideos } from "@/lib/services/marketing/social-video-suivi";
 import { refreshSocialStats, runSocialPublisher } from "@/lib/services/marketing/social-envoi";
 import { renderPendingImages } from "@/lib/services/marketing/social-images";
 import { info, parisHHMM, parisHour, publicAppUrl, type SchedulerStep } from "@/lib/scheduler-commun";
@@ -99,6 +100,15 @@ export const etapesEchanges = (now: Date): SchedulerStep[] => [
         info(
           `réseaux sociaux : ${sg} préparée(s), ${sp.published} publiée(s), ${sp.failed} en échec, ${ss} statistique(s) relue(s)`,
         );
+    },
+  },
+  // Étape à part : un échec ici ne retient pas les publications.
+  {
+    name: "vidéos Facebook",
+    module: "facebook",
+    run: async () => {
+      const fv = await recheckFacebookVideos(now);
+      if (fv.refused) info(`vidéos Facebook : ${fv.refused} refusée(s) après l'envoi`);
     },
   },
   // Xiaohongshu (v0.791) : publications préparées « à valider ». Aucun appel à Xiaohongshu ; les sonneries ont leur propre boucle.

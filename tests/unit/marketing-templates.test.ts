@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { CAMPAIGN_TEMPLATES, SEGMENTS, findTemplate, smsParts, suggestCampaigns } from "@/lib/marketing/rules";
+import {
+  CAMPAIGN_TEMPLATES,
+  SEGMENTS,
+  findTemplate,
+  insertBeforeClosing,
+  personalize,
+  smsParts,
+  suggestCampaigns,
+  templateTexts,
+} from "@/lib/marketing/rules";
 
 describe("campagnes suggérées et SMS", () => {
   it("chaque modèle vise un segment existant et tient dans les limites", () => {
@@ -17,6 +26,32 @@ describe("campagnes suggérées et SMS", () => {
       "inactifs",
     ]);
     expect(suggestCampaigns({})).toEqual([]);
+  });
+  it("texte proposé : lien pour réserver, lien d'avis et téléphone quand ALTAIR les connaît", () => {
+    const links = {
+      booking: "https://altair.test/reserver/x$&/bouton/newsletter",
+      review: "https://g.page/r/x/review",
+      phone: "01 42 00 00 00",
+    };
+    for (const t of CAMPAIGN_TEMPLATES) {
+      const full = templateTexts(t, links);
+      expect(full.body, t.code).toContain(
+        t.code === "nouveaux" ? `beaucoup : ${links.review}\n` : `en ligne : ${links.booking}\n`,
+      );
+      expect(full.body + full.sms).not.toMatch(/\{lien\}|par téléphone/);
+      for (const name of ["Alexandrine", null])
+        expect(smsParts(personalize(full.sms, name, "Le Bistrot des Amis")), t.code).toBe(1);
+      // Rien de connu : le texte d'origine, mot pour mot.
+      expect(templateTexts(t, {})).toEqual({ body: t.body, sms: t.sms });
+    }
+    expect(templateTexts(findTemplate("inactifs")!, { phone: links.phone }).body).toContain("ou au 01 42 00 00 00.");
+  });
+  it("le lien ajouté se place avant la formule de fin", () => {
+    expect(insertBeforeClosing("Bonjour,\n\nJazz jeudi.\n\nÀ très vite,\nL'équipe", "Lien")).toBe(
+      "Bonjour,\n\nJazz jeudi.\n\nLien\n\nÀ très vite,\nL'équipe",
+    );
+    expect(insertBeforeClosing("Jazz jeudi.\n", "Lien")).toBe("Jazz jeudi.\n\nLien");
+    expect(insertBeforeClosing("", "Lien")).toBe("Lien");
   });
   it("nombre de SMS", () => {
     expect(smsParts("")).toBe(0);

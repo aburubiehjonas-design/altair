@@ -1,4 +1,4 @@
-import { LienIci } from "@/components/ui/lien-ici";
+import { MailOff } from "../mail-off";
 import { ActionForm } from "@/components/ui/action-form";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { Alert, Card, CardTitle } from "@/components/ui/primitives";
@@ -14,7 +14,15 @@ const box =
   "flex cursor-pointer items-start gap-3 rounded-[var(--radius-card)] border border-border p-3.5 has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-disabled:cursor-default";
 
 /** Ce qui part tout seul, et à qui. Tout est coupé tant que la direction ne coche rien. */
-export function Sendings({ s, establishmentId }: { s: SendingSettings; establishmentId: string }) {
+export function Sendings({
+  s,
+  establishmentId,
+  canConnect,
+}: {
+  s: SendingSettings;
+  establishmentId: string;
+  canConnect: boolean;
+}) {
   // Départ ou droit retiré : l'envoi reste coché, mais plus personne ne le reçoit.
   const nobody = (s.week || s.review || s.plan) && !s.people.some((p) => s.recipients.includes(p.id));
   const fields = (
@@ -60,15 +68,7 @@ export function Sendings({ s, establishmentId }: { s: SendingSettings; establish
   return (
     <Card id="envois" className="mt-5" data-sendings>
       <CardTitle>Envoi automatique par e-mail</CardTitle>
-      {s.manage && !s.mailReady && (
-        <Alert tone="warning" title="L'envoi d'e-mails n'est pas activé">
-          Rien ne partira avant :{" "}
-          <LienIci href="/administration/connexions" className="font-semibold text-accent hover:underline">
-            activer l&apos;envoi dans Réglages › Connexions
-          </LienIci>
-          .
-        </Alert>
-      )}
+      {s.manage && !s.mailReady && <MailOff can={canConnect}>Rien ne partira avant.</MailOff>}
       {s.manage && nobody && (
         <Alert tone="warning" title="Plus personne ne reçoit ces envois">
           Les personnes choisies n&apos;ont plus accès aux ventes. Cochez-en au moins une autre.
