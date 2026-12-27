@@ -1,4 +1,5 @@
 "use client";
+import { showToast } from "@/components/ui/toast";
 import { useActionState, useState } from "react";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { ProductPicker } from "@/components/purchasing/product-picker";
@@ -120,8 +121,15 @@ export function TransferForm({
   );
 }
 
+/** Le formulaire disparaît une fois le transfert annulé : la confirmation s'affiche en bas de l'écran. */
+const cancelTransferAloud: typeof cancelTransferAction = (prev, f) =>
+  cancelTransferAction(prev, f).then((r) => {
+    if (r.status === "success" && r.message) showToast(r.message, "ok", 9000);
+    return r;
+  });
+
 export function CancelTransferForm({ id }: { id: string }) {
-  const [s, a, p] = useActionState(sansCoupure(cancelTransferAction), idle);
+  const [s, a, p] = useActionState(sansCoupure(cancelTransferAloud), idle);
   const aSubmit = useKeptSubmit(s, a);
   if (s.status === "success") return <Alert tone="success" title={s.message!} />;
   return (

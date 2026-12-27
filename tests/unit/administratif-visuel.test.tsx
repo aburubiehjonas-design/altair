@@ -1,8 +1,10 @@
 /** Audit 360°, chantier 05, tour 36 : pages Administratif plus claires, sans rien retirer. Données fictives. */
+import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { ActivityAsk } from "@/app/(app)/administratif/activity-ask";
 import { MailOff } from "@/app/(app)/administratif/mail-off";
+import { EditDocument } from "@/app/(app)/administratif/documents/edit-document";
 import { ActivityForm } from "@/app/(app)/administratif/controles/activity-form";
 import { GapChart, NoSales } from "@/app/(app)/administratif/objectif/parts";
 import { SheetForm, type SheetDraft } from "@/app/(app)/administratif/postes/sheet-form";
@@ -11,6 +13,7 @@ import { ACTIVITY_QUESTIONS, type Activity } from "@/lib/administratif/catalogue
 import { SHEET_SECTIONS } from "@/lib/administratif/job-sheets";
 
 vi.mock("@/app/(app)/administratif/controles/actions", () => ({ saveActivityAction: vi.fn() }));
+vi.mock("@/app/(app)/administratif/documents/actions", () => ({ editDocumentAction: vi.fn() }));
 vi.mock("@/app/(app)/administratif/ventes/actions", () => ({ saveQuizAction: vi.fn() }));
 vi.mock("@/app/(app)/administratif/postes/actions", () => ({ saveSheetAction: vi.fn() }));
 vi.mock("@/app/(app)/administratif/admin-shell", () => ({ AdminShell: () => null }));
@@ -112,5 +115,39 @@ describe("Administratif, tour 36", () => {
     expect(off(true)).toContain("/administration/connexions");
     expect(off(false)).not.toContain("/administration/connexions");
     expect(off(false)).toContain("propriétaire du compte");
+  });
+  it("document affiché à deux endroits : chaque champ garde son propre libellé, le bouton nomme le document", () => {
+    const d = {
+      id: "d1",
+      title: "Bail",
+      party: null,
+      reference: null,
+      issuedOn: null,
+      expiresOn: null,
+      noticeOn: null,
+      reminderDays: 30,
+      annualCost: null,
+      notes: null,
+    };
+    const html = renderToStaticMarkup(
+      <>
+        <EditDocument d={d} est="e1" start />
+        <EditDocument d={d} est="e1" start />
+      </>,
+    );
+    const ids = [...html.matchAll(/<(?:input|textarea)[^>]* id="([^"]+)"/g)].map((m) => m[1]);
+    expect(ids).toHaveLength(18);
+    expect(new Set(ids).size).toBe(18);
+    for (const id of ids) expect(html).toContain(`for="${id}"`);
+    expect(html).toContain('aria-label="Enregistrer : Bail"');
+    expect(html).toContain('aria-label="Modifier : Bail"');
+  });
+  it("contraste élevé : les barres restent dessinées et le choix en cours est entouré", () => {
+    const html = renderToStaticMarkup(<GapChart label="Écart" rows={[{ label: "Lun", gap: "10.00" }]} />);
+    expect(html).toContain("data-barre");
+    const css = readFileSync("src/app/globals.css", "utf8");
+    const forced = css.slice(css.indexOf("@media (forced-colors: active)")).split("\n}")[0];
+    expect(forced).toContain("[data-barre]");
+    expect(forced).toContain("[aria-current]");
   });
 });

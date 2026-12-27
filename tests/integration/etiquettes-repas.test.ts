@@ -256,6 +256,14 @@ describe("étiquettes cuisine", () => {
     const traces = await listTraces(A.ctx, [est], all, { search: r.lotNumber });
     expect(traces.map((t) => [t.usage, t.dlc, t.allergens])).toEqual([["ouverture", "2026-12-03", ["lait"]]]);
     expect((await searchLot(A.ctx, [est], r.lotNumber)).labels.length).toBe(1);
+    // Tour 113 : mots dans un autre ordre, au pluriel ou avec un espace en trop.
+    for (const q of ["fraîche crèmes", "creme  fraiche"]) {
+      expect((await tracePage(A.ctx, est, all, { search: q, size: 20 })).rows.map((t) => t.id)).toEqual([
+        traces[0]!.id,
+      ]);
+      expect((await searchLot(A.ctx, [est], q)).labels.length).toBe(1);
+      expect((await listKitchenLabels(A.ctx, est, { search: q }, NOW)).map((k) => k.id)).toContain(r.id);
+    }
     // C01-305 : le lot du fournisseur, noté à l'ouverture, se retrouve aussi dans le registre de traçabilité.
     for (const q of ["F-778", "f778"])
       expect((await tracePage(A.ctx, est, all, { search: q, size: 20 })).rows.map((t) => t.id)).toEqual([

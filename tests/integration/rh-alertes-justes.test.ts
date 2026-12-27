@@ -88,6 +88,81 @@ describe("audit RH 21/12 · RH › À faire reprend ce qui compte", () => {
     expect(await visit()).toMatchObject({ severity: "orange", date: addDays(today, 6) });
     await db.update(schema.employees).set({ medicalVisitDate: today }).where(eq(schema.employees.id, id));
     expect(await visit()).toBeUndefined();
+    // Dernière visite il y a plus de 5 ans, aucune date suivante : elle ne s'oublie plus (C02-234).
+    const overdue = async () =>
+      (await rhWatch(A.ctx, est, today, undefined, { staffOnly: true })).items.some(
+        (i) => i.key === "visites-retard" && i.who?.some((w) => w.id === id),
+      );
+    expect(await overdue()).toBe(false);
+    const setVisit = (v: Partial<typeof schema.employees.$inferInsert>) =>
+      db.update(schema.employees).set(v).where(eq(schema.employees.id, id));
+    await setVisit({ medicalVisitDate: addDays(today, -1840) });
+    expect(await overdue()).toBe(true);
+    // Une date suivante restée d'avant la visite qui vient d'être faite n'est pas un retard.
+    await setVisit({ medicalVisitDate: today, medicalVisitNextDue: addDays(today, -10) });
+    expect(await overdue()).toBe(false);
+  });
+  it("étudiant étranger : prévenu avant 964 heures dans l'année de son titre, puis en rouge (C02-235)", async () => {
+    const { id } = await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Nour",
+      birthName: "Fictif",
+      contract: {
+        kind: "cdi",
+        startDate: addDays(today, -400),
+        position: "Serveur",
+        weeklyHours: "24",
+        hourlyRateGross: "13",
+      },
+    });
+    const validFrom = addDays(today, -200);
+    await db
+      .update(schema.employees)
+      .set({
+        workPermits: [
+          {
+            type: "VLS-TS* ou Carte de séjour « Étudiant »",
+            number: null,
+            validFrom,
+            expiry: addDays(today, 160),
+            authorizationDate: null,
+            pending: false,
+          },
+        ],
+      })
+      .where(eq(schema.employees.id, id));
+    // 8 h par jour ; les jours d'avant le titre ne comptent pas.
+    const work = (from: number, days: number) =>
+      db.insert(schema.shifts).values(
+        Array.from({ length: days }, (_, i) => addDays(today, from + i)).map((date) => ({
+          organizationId: A.ctx.organizationId,
+          establishmentId: est,
+          employeeId: id,
+          team: "Salle",
+          date,
+          startTime: "10:00",
+          endTime: "18:00",
+          breakMinutes: 0,
+          validatedAt: new Date(),
+          createdBy: A.ctx.userId,
+        })),
+      );
+    const alert = async (ctx = A.ctx) =>
+      (await rhWatch(ctx, est, today, undefined, { staffOnly: true })).items.find(
+        (i) => i.key === `etudiant_heures-${id}`,
+      );
+    await work(-230, 30);
+    await work(-200, 107);
+    expect(await alert()).toBeUndefined();
+    await work(-93, 13);
+    const soon = await alert();
+    expect(soon).toMatchObject({ severity: "orange" });
+    expect(soon!.detail).toContain("960h faites ici depuis le");
+    await work(-80, 1);
+    expect(await alert()).toMatchObject({ severity: "rouge" });
+    // Titre de séjour : donnée réservée.
+    expect(await alert({ ...A.ctx, role: "manager" })).toBeUndefined();
   });
   it("mineur embauché bientôt : la visite médicale est rappelée avant son premier jour (C02-150)", async () => {
     const hire = async (firstName: string, birthDate: string) =>

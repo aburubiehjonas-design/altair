@@ -768,8 +768,13 @@ async function dropRefusedCampaigns(organizationId: string, dbx: DB) {
  * Envoie les e-mails en attente d'une organisation (5 essais au plus par e-mail, avec une attente croissante
  * entre deux essais : voir RETRY_DELAYS_MIN). Ne lève jamais d'erreur. Chaque e-mail est réservé avant l'envoi
  * (SELECT … FOR UPDATE SKIP LOCKED, puis prochain essai repoussé de CLAIM_MIN minutes) : deux passes simultanées ne l'envoient pas deux fois.
+ *
+ * Sans isolation (ADR-180), même demandé depuis une page (« Renvoyer », « Tester ») : la file lue est celle de cette
+ * organisation seulement, mais un refus se signale dans une autre quand l'e-mail part de la boîte d'ALTAIR (C13-221).
  */
-export async function deliverOutbox(
+export const deliverOutbox = (...a: Parameters<typeof deliverOutboxUnscoped>) =>
+  withoutTenant(() => deliverOutboxUnscoped(...a));
+async function deliverOutboxUnscoped(
   organizationId: string,
   dbx: DB = defaultDb,
   now = new Date(),
@@ -868,7 +873,12 @@ export async function deliverOutbox(
             fileName: schema.signatureRequests.fileName,
           })
           .from(schema.signatureRequests)
-          .where(inArray(schema.signatureRequests.id, signIds))
+          .where(
+            and(
+              inArray(schema.signatureRequests.id, signIds),
+              eq(schema.signatureRequests.organizationId, organizationId),
+            ),
+          )
       : [];
     const attIds = [...new Set(pending.map((m) => m.attachmentId).filter((x): x is string => !!x))];
     const atts = attIds.length

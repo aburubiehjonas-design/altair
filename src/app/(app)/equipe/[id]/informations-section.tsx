@@ -3,6 +3,7 @@ import { DEFAULT_TEAMS, formatIban } from "@/lib/team/hr";
 import { Card, CardTitle } from "@/components/ui/primitives";
 import { IdCard, Smartphone } from "lucide-react";
 import { EmployeeForm } from "../employee-form";
+import { nextMedicalVisit } from "@/lib/team/medical-visit";
 import { employeeWorkPermits } from "@/lib/team/work-permits";
 import { formatPhone } from "@/lib/contact";
 import { day, GENDER, Row } from "./fiche-format";
@@ -11,6 +12,11 @@ import type { EmployeeView } from "./view-data";
 /** Onglet Informations personnelles (lecture ou modification). */
 export function InformationsSection({ v }: { v: EmployeeView }) {
   const { sp, tab, data, canManage, e, ests, teams } = v;
+  const visit = nextMedicalVisit({
+    last: e.medicalVisitDate,
+    next: e.medicalVisitNextDue,
+    reinforced: e.reinforcedMedical,
+  });
   return (
     <>
       {tab === "informations" &&
@@ -181,8 +187,8 @@ export function InformationsSection({ v }: { v: EmployeeView }) {
                   <Row label="Dernière visite">{e.medicalVisitDate ? day(e.medicalVisitDate) : null}</Row>
                 )}
                 {data.canSeeSensitive && (
-                  <Row label="Prochaine visite (date saisie)">
-                    {e.medicalVisitNextDue ? day(e.medicalVisitNextDue) : null}
+                  <Row label="Prochaine visite">
+                    {visit ? (visit.legal ? `au plus tard le ${day(visit.on)}` : day(visit.on)) : null}
                   </Row>
                 )}
                 <Row label="Contact d'urgence">

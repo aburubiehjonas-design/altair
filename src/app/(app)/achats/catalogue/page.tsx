@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { ClosedDays } from "@/components/purchasing/closed-days";
+import { closedDeliveryDays } from "@/lib/services/purchasing/orders-lecture";
+import { todayParis } from "@/lib/web/scope";
 import { AutoForm } from "@/components/purchasing/auto-form";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -61,13 +64,14 @@ export default async function CataloguePage({
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.selection === "all" ? scope.establishments[0]?.id : scope.selection;
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
-  const [cat, logos, withRef, familyIcons, familySettings, board] = await Promise.all([
+  const [cat, logos, withRef, familyIcons, familySettings, board, closed] = await Promise.all([
     orderingCatalog(s.ctx, est),
     suppliersWithLogo(s.ctx),
     suppliersWithCustomerRef(s.ctx, est),
     listFamilyIcons(),
     listFamilySettings(s.ctx),
     budgetBoard(s.ctx, est),
+    closedDeliveryDays(s.ctx, est, todayParis()),
   ]);
   // Catégories du restaurant (v0.356) : son ordre et ses vignettes (image importée, icône choisie ou automatique).
   const families = orderFamilies(cat.families, familySettings);
@@ -114,23 +118,25 @@ export default async function CataloguePage({
             : "Un produit apparaît ici dès qu'un fournisseur a un prix pour lui : liste de prix importée, prix saisi sur le produit ou dernier prix payé."}
         </EmptyState>
       ) : (
-        <CatalogShop
-          establishmentId={est}
-          canManage={canManage}
-          canApprove={hasPermission(s.ctx, "purchases.approve")}
-          budgets={budgetViews(board)}
-          today={cat.today}
-          time={cat.time}
-          families={families}
-          familyImages={familyImages}
-          itemsJson={JSON.stringify(cat.items.map(toShopItem), (_k, v: unknown) => (v === null ? undefined : v))}
-          unpriced={cat.unpriced.map((x) => [x.itemId, x.name] as const)}
-          suppliers={cat.suppliers.map((x) => ({
-            ...x,
-            logo: logos.get(x.id) ?? null,
-            noCustomerRef: !withRef.has(x.id),
-          }))}
-        />
+        <ClosedDays days={closed}>
+          <CatalogShop
+            establishmentId={est}
+            canManage={canManage}
+            canApprove={hasPermission(s.ctx, "purchases.approve")}
+            budgets={budgetViews(board)}
+            today={cat.today}
+            time={cat.time}
+            families={families}
+            familyImages={familyImages}
+            itemsJson={JSON.stringify(cat.items.map(toShopItem), (_k, v: unknown) => (v === null ? undefined : v))}
+            unpriced={cat.unpriced.map((x) => [x.itemId, x.name] as const)}
+            suppliers={cat.suppliers.map((x) => ({
+              ...x,
+              logo: logos.get(x.id) ?? null,
+              noCustomerRef: !withRef.has(x.id),
+            }))}
+          />
+        </ClosedDays>
       )}
     </>
   );

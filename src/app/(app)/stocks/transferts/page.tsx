@@ -43,13 +43,6 @@ export default async function TransfersPage({
         description="Ce qu'un restaurant envoie à un autre. Le produit sort d'un stock et entre dans l'autre, au même coût. Ce n'est ni un achat ni une perte."
         actions={
           <div className="flex flex-wrap items-end gap-3">
-            <ScopeFilter
-              action="/stocks/transferts"
-              establishments={scope.establishments}
-              selected={scope.selection}
-              from={scope.period.from}
-              to={scope.period.to}
-            />
             {canManage && (
               <Link
                 href="/stocks/transferts/nouveau"
@@ -61,6 +54,15 @@ export default async function TransfersPage({
           </div>
         }
       />
+      <div className="mb-4">
+        <ScopeFilter
+          action="/stocks/transferts"
+          establishments={scope.establishments}
+          selected={scope.selection}
+          from={scope.period.from}
+          to={scope.period.to}
+        />
+      </div>
       {scope.error && (
         <div className="mb-4">
           <Alert tone="warning" title={scope.error} />

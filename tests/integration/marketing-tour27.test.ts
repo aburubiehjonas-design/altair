@@ -61,7 +61,7 @@ describe("newsletter envoyée", () => {
     expect((await getCampaign(A.ctx, first, TODAY)).delivery).toBeNull();
     await sendCampaign(A.ctx, first, TODAY);
     await sendCampaign(A.ctx, second, TODAY);
-    expect((await getCampaign(A.ctx, first, TODAY)).delivery).toEqual({ pending: 3, failed: 0 });
+    expect((await getCampaign(A.ctx, first, TODAY)).delivery).toEqual({ pending: 3, failed: 0, resendable: 0 });
 
     // Désabonnement avec le lien du premier e-mail, avant que la file ne parte.
     const mails = await db
@@ -78,8 +78,8 @@ describe("newsletter envoyée", () => {
       .where(and(eq(O.organizationId, A.org.id), inArray(O.kind, ["campagne"])));
     expect(left.filter((m) => m.to === "part@example.com")).toEqual([]);
     expect(left.filter((m) => m.to === "reste@example.com").map((m) => m.status)).toEqual(["envoye", "envoye"]);
-    expect((await getCampaign(A.ctx, first, TODAY)).delivery).toEqual({ pending: 0, failed: 1 });
-    expect((await getCampaign(A.ctx, second, TODAY)).delivery).toEqual({ pending: 0, failed: 1 });
+    expect((await getCampaign(A.ctx, first, TODAY)).delivery).toEqual({ pending: 0, failed: 1, resendable: 0 });
+    expect((await getCampaign(A.ctx, second, TODAY)).delivery).toEqual({ pending: 0, failed: 1, resendable: 0 });
   });
 });
 

@@ -7,6 +7,7 @@
  * officielle ni une liste exhaustive. Aucune obligation, aucun délai et aucune sanction ne sont déduits ici ; les repères
  * d'articles cités dans les libellés sont indicatifs et « à valider ».
  */
+import { nextMedicalVisit } from "./medical-visit";
 
 export type PackInspector = "urssaf" | "inspection_travail";
 export const PACK_INSPECTORS: { code: PackInspector; label: string; hint: string }[] = [
@@ -202,7 +203,7 @@ export interface PackEmployeeInput {
     pending: boolean;
     copy: boolean;
   };
-  medical: null | { lastVisit: string | null; nextDue: string | null; file: boolean };
+  medical: null | { lastVisit: string | null; nextDue: string | null; reinforced?: boolean; file: boolean };
   periodStart: string;
   periodEnd: string;
   today: string;
@@ -324,14 +325,19 @@ export function employeePieces(i: PackEmployeeInput): PieceCheck[] {
     else out.push({ code: "titre", status: "ok", detail: `Valable jusqu'au ${fr(p.expiry)}, copie déposée` });
   }
 
+  const visit =
+    i.medical &&
+    nextMedicalVisit({ last: i.medical.lastVisit, next: i.medical.nextDue, reinforced: i.medical.reinforced });
   if (!i.medical)
     out.push({ code: "visite", status: "reserve", detail: "Réservé aux rôles qui voient les données de santé" });
   else if (i.contractKind === "dirigeant") out.push({ code: "visite", status: "na", detail: "Dirigeant" });
-  else if (i.medical.nextDue && i.medical.nextDue < i.today)
+  else if (visit && visit.on < i.today)
     out.push({
       code: "visite",
       status: "alerte",
-      detail: `Prochaine visite prévue le ${fr(i.medical.nextDue)}, dépassée`,
+      detail: visit.legal
+        ? `Faite le ${fr(i.medical.lastVisit!)}, à refaire au plus tard le ${fr(visit.on)}, dépassé`
+        : `Prochaine visite prévue le ${fr(visit.on)}, dépassée`,
     });
   else if (i.medical.lastVisit)
     out.push({ code: "visite", status: "ok", detail: `Faite le ${fr(i.medical.lastVisit)}` });
