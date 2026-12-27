@@ -259,6 +259,20 @@ const THEME_WORDS: Record<ReviewTheme, readonly string[]> = {
 const NEGATION = ["pas", "ne", "n", "trop", "jamais", "rien", "not", "never"];
 
 const NEGATIVE = [
+  "corsee",
+  "corsees",
+  "surgele",
+  "surgeles",
+  "surgelee",
+  "surgelees",
+  "industriel",
+  "industriels",
+  "industrielle",
+  "industrielles",
+  "rechauffe",
+  "rechauffes",
+  "rechauffee",
+  "rechauffees",
   "decu",
   "decue",
   "decus",
@@ -702,6 +716,8 @@ function parts(clause: string): string[] {
       aboutTheme(p) &&
       (has(p, FEELING) ||
         [...NEGATIVE_PHRASES, ...POSITIVE_PHRASES].some((n) => p.includes(n)) ||
+        // « Service correct, desserts industriels » : le service n'est pas le reproche (tour 89).
+        / correcte?s? /.test(p) ||
         NEGATIVE_PATTERNS.some((n) => n.test(p)))
     );
   };
@@ -752,6 +768,16 @@ const COLD_FOOD = / (?:plats?|viande|poisson|cuisine|assiettes?|repas|entrees?|d
 function withoutFalseFriends(p: string, rating: number): string {
   let out = p
     .replace(/ cold (?=(?:beers?|drinks?|wines?|cocktails?|water) )/g, " ")
+    // « Le plat n'est jamais arrivé trop vite » : le contraire d'un reproche (tour 89).
+    .replace(/ (?:jamais|pas) (?:[a-z]+ ){0,2}trop (?:vite|rapides?|rapidement) /g, " ")
+    // « OK for a quick bite », « une pause rapide » : le repas est court, le service n'est pas complimenté (tour 91).
+    .replace(/ quick (?=(?:bite|lunch|stop|drink|meal|snack|dinner|coffee|break|visit|stopover) )/g, " ")
+    .replace(/ (pause|halte|escale|passage|visite) rapide /g, " $1 ")
+    // « Worried it would be noisy but it was quiet » : une crainte démentie n'est pas un reproche (tour 91).
+    .replace(
+      / (?:worried|afraid|feared|concerned) (?:[a-z]+ ){1,3}(?:would|might|could) be (?:[a-z]+ ){0,2}?(?=(?:but|it|and) |$)/g,
+      " ",
+    )
     // « Malgré notre retard » : c'est le client qui était en retard, pas le service (tour 84).
     .replace(/ (?:notre|mon|nos) (?:[a-z]+ )?retards? /g, " ")
     .replace(
@@ -893,8 +919,10 @@ export function personalTouch(r: { rating: number; text: string | null }, lang: 
   const P = PHRASE[lang];
   const out: string[] = [];
   if (praised.length) {
-    const x = (lang === "en" ? joinEn : joinFr)(praised.map((t) => PRAISE_PHRASE[lang][t] ?? P[t]));
-    const plural = praised.length > 1 || /^(les|the) /.test(x);
+    // « The service and the prompt service » : le service rapide dit déjà les deux (tour 91).
+    const said = lang === "en" && praised.includes("attente") ? praised.filter((t) => t !== "service") : praised;
+    const x = (lang === "en" ? joinEn : joinFr)(said.map((t) => PRAISE_PHRASE[lang][t] ?? P[t]));
+    const plural = said.length > 1 || /^(les|the) /.test(x);
     out.push(
       lang === "en"
         ? pick(
