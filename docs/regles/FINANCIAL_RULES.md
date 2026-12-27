@@ -450,6 +450,8 @@ Toute valeur de ce chapitre est une prévision de gestion : statut « Donnée pr
 - Paiements rapprochés d'une facture sur tout l'historique lu, pas seulement 90 jours ; à montant égal chez le même tiers, la facture la plus proche en date (C19-251).
 - TVA estimée non recomptée si un prélèvement portant « TVA » est lu dans les 12 jours avant l'échéance (C19-252), ou si un flux prévu portant « TVA » tombe à 12 jours près (C19-255). Encaissements du jour déjà lus : retirés de l'estimation du jour (C19-253).
 - Relevés importés (v0.932) : mêmes règles pour les sorties habituelles, lues dans les opérations des relevés.
+- Relevé importé deux fois : même fichier, une opération déjà lue est ignorée. Même compte en CSV puis en OFX (ou l'inverse) : une opération du même jour et du même montant lue dans l'autre format est la même, et chacune ne sert qu'une fois (C19-315). Si trois opérations au moins, et la moitié des nouvelles, ont leur jumelle dans l'autre format à 3 jours près, l'import prévient sans rien retirer (CA19-244). Une ligne « Ancien solde » ou « Solde créditeur au … » n'est pas une opération (C19-316).
+- Contrôle avec le solde du relevé (C19-314) : le solde de fin de journée est celui dont aucune autre opération du jour ne repart, quel que soit l'ordre des lignes.
 - Facture fournisseur reçue deux fois (même fournisseur, même numéro, à 300 jours au plus) : comptée une seule fois et signalée, sauf si la direction a choisi « Bon à payer » (C19-116). Le résultat, lui, ne retire rien à Pennylane : il dit la charge comptée deux fois (C19-119).
 - Caisse importée en retard (plus de 4 jours sans vente) : la moyenne des encaissements et la TVA collectée s'arrêtent au dernier jour lu, qui est affiché (C19-117). Au-delà d'un mois de retard, la moyenne reste calculée jusqu'à aujourd'hui.
 - Banque lue en retard (relevé pas encore importé, Pennylane qui ne reçoit plus la banque) : même règle pour les ventes et les achats. Sortie mensuelle absente ou partielle parce que le dernier mois n'est pas lu jusqu'au bout : les deux mois d'avant servent de repère, et ce qui reste dû compte dès aujourd'hui si le retard est de 7 jours au plus (C19-120).
@@ -613,6 +615,10 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 ## FIN-JOURS-001 — Ventes connues au mois seulement
 
 - Un restaurant sans vente datée, dont le chiffre d'affaires vient du comptable au mois, n'entre pas dans les réponses par jour d'IA.LTAIR : il y est nommé (C19-284). Dans le bénéfice par jour, ses ventes ne sont que dans le total, et c'est écrit sous le tableau (C19-285).
+
+## FIN-CHARGES-MOIS-001 — Charges fixes, mois en cours
+
+- Le mois en cours s'arrête à hier (le 1er : à aujourd'hui), comme Résultat et Bénéfice : la journée d'aujourd'hui a déjà ses salaires et son loyer, pas encore ses ventes (C19-319). Une charge saisie aujourd'hui reste visible dans la liste.
 
 ## FIN-COMPARE-003 — Période comparée incomplète
 

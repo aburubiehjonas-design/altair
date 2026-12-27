@@ -89,7 +89,7 @@ function Decision({ p, canManage, back }: { p: Payable; canManage: boolean; back
         <Badge tone="success">Bon à payer</Badge>
         <button
           type="submit"
-          className="text-xs font-medium text-muted underline-offset-2 hover:text-danger hover:underline"
+          className="inline-flex min-h-9 items-center text-xs font-medium text-muted underline-offset-2 hover:text-danger hover:underline"
         >
           Mettre en attente
         </button>
@@ -103,7 +103,7 @@ function Decision({ p, canManage, back }: { p: Payable; canManage: boolean; back
       <Badge tone="danger">En attente</Badge>
       <button
         type="submit"
-        className="text-xs font-medium text-muted underline-offset-2 hover:text-success hover:underline"
+        className="inline-flex min-h-9 items-center text-xs font-medium text-muted underline-offset-2 hover:text-success hover:underline"
       >
         Remettre à payer
       </button>
@@ -163,7 +163,7 @@ function Row({
             <input type="hidden" name="back" value={back} />
             <button
               type="submit"
-              className="text-xs font-medium text-muted underline-offset-2 hover:text-success hover:underline"
+              className="inline-flex min-h-9 items-center text-xs font-medium text-muted underline-offset-2 hover:text-success hover:underline"
             >
               Payée hors Pennylane
             </button>

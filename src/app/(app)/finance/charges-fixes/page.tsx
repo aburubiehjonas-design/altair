@@ -9,7 +9,7 @@ import { monthLabel, monthPeriod, parseMonth, allMissing } from "@/lib/finance";
 import { LateSalesAlert } from "@/components/finance/late-sales";
 import { salesArrivals } from "@/lib/services/finance/forecast";
 import { fixedChargesOfMonth } from "@/lib/services/finance/fixed-charges";
-import { todayParis } from "@/lib/web/scope";
+import { monthToYesterday, todayParis } from "@/lib/web/scope";
 import { Alert, PageHeader } from "@/components/ui/primitives";
 import { FigureCard } from "@/components/finance/figure";
 import { loadScope } from "../../scope-data";
@@ -39,12 +39,12 @@ export default async function FixedChargesPage({
   const month = parseMonth(one(sp.mois)) ?? todayParis().slice(0, 7);
   const fullMonth = monthPeriod(month);
   const today = todayParis();
-  // Audit v0.700 AX-01 (v0.701) : le mois en cours s'arrête à aujourd'hui, charges proratisées au jour comme sur
-  // Résultat et Bénéfice. Avant, les charges du mois entier face au CA à date donnaient un autre résultat.
-  const inProgress = fullMonth.from <= today && today < fullMonth.to;
-  const period = inProgress ? { from: fullMonth.from, to: today } : fullMonth;
+  // Audit v0.700 AX-01 (v0.701) : charges du mois en cours proratisées au jour, comme sur Résultat et Bénéfice, et
+  // arrêtées à hier comme eux (C19-319).
+  const toDate = monthToYesterday(fullMonth, today);
+  const period = toDate ?? fullMonth;
   const [data, arrivals] = await Promise.all([
-    fixedChargesOfMonth(s.ctx, scope.establishmentIds, period),
+    fixedChargesOfMonth(s.ctx, scope.establishmentIds, period, { listTo: toDate ? today : period.to }),
     salesArrivals(s.ctx, scope.establishmentIds, period, today),
   ]);
   const r = data.result;
@@ -91,10 +91,10 @@ export default async function FixedChargesPage({
         </section>
       )}
       <p className="mt-2 text-xs text-muted">
-        {inProgress && (
+        {toDate && (
           <span className="block font-medium" data-month-to-date>
-            Mois en cours : du 1er au {Number(today.slice(8, 10))} {monthLabel(month).split(" ")[0]}, charges comptées
-            au jour près (mêmes chiffres que Résultat et Bénéfice).
+            Mois en cours : du 1er au {Number(toDate.to.slice(8, 10))} {monthLabel(month).split(" ")[0]}, charges
+            comptées au jour près (mêmes chiffres que Résultat et Bénéfice).
           </span>
         )}
         Estimation de gestion (chiffre d&apos;affaires − achats, salaires et charges du mois), jamais un résultat
