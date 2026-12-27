@@ -1,3 +1,4 @@
+import { entryNote } from "@/lib/haccp/offline-time";
 import { RestaurantFiche } from "@/components/ui/lien-ici";
 import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
@@ -42,7 +43,9 @@ export default async function ChecklistResultPage({
       <PageHeader
         eyebrow="ALTAIR HACCP · Liste de contrôle"
         title={r.templateName}
-        meta={`${row.establishmentName} · ${fmtDateTime(r.doneAt)} · par ${row.by}`}
+        meta={[row.establishmentName, fmtDateTime(r.doneAt), `par ${row.by}`, entryNote(r.doneAt, r.createdAt)]
+          .filter(Boolean)
+          .join(" · ")}
         actions={
           <>
             <PrintButton pdf={`/haccp/checklists/resultats/${r.id}/pdf`} />

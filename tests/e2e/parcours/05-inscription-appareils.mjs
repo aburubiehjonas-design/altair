@@ -319,6 +319,14 @@ export default async function parcours({ browser, step, shot, owner, state }) {
       .locator("[data-catalogue-planning]")
       .getByText("J+2 · avant 15 h")
       .waitFor();
+    // C12-274 : réseau coupé pendant l'import, l'aperçu et ses choix restent à l'écran et l'import se relance.
+    await p.locator("[data-catalogue-replace]").uncheck();
+    const coupe = (r) => (r.request().method() === "POST" ? r.abort() : r.continue());
+    await p.route("**/fournisseurs/importer*", coupe);
+    await p.locator("[data-catalogue-import]").click();
+    await p.locator("[data-catalogue-preview]").getByText("votre saisie est gardée").waitFor();
+    assert.equal(await p.locator("[data-catalogue-replace]").isChecked(), false, "le choix fait reste");
+    await p.unroute("**/fournisseurs/importer*", coupe);
     await p.locator("[data-catalogue-import]").click();
     await p.locator("[data-catalogue-done]").waitFor({ timeout: 60000 });
     await shot(p, "18b-import-fournisseurs");

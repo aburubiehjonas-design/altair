@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { providersToFollow } from "@/lib/services/haccp/haccp-attente";
 import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -153,6 +154,29 @@ describe("nuisibles", () => {
     expect(notes.length).toBeGreaterThan(0);
     expect(await readVisitSignature(A.ctx, visit.id)).not.toBeNull();
     expect(await readVisitSignature(B.ctx, visit.id)).toBeNull();
+  });
+
+  it("C01-366 : nuisibles cochés, lien de signature expiré sans être signé : l'accueil le demande", async () => {
+    const asked = async (at: Date) =>
+      (await providersToFollow(A.ctx, [est], at)).find((r) => r.kind === "nuisibles")!.awaited;
+    const { visit } = await recordVisit(
+      A.ctx,
+      { establishmentId: est, visitOn: "2026-11-28", kind: "curatif", pests: ["rongeurs"] },
+      { withSignLink: true, now },
+    );
+    const later = new Date(now.getTime() + 8 * 86_400_000);
+    expect(await asked(now)).toEqual([]);
+    expect(await asked(later)).toEqual([{ id: visit.id, on: "2026-11-28" }]);
+    const token = await renewSignLink(A.ctx, visit.id, later);
+    expect(await asked(later)).toEqual([]);
+    await signVisit(
+      token,
+      { technicianName: "Paul Tech", activity: "forte", pests: ["rongeurs"], signature: pngDataUrl() },
+      {},
+      later,
+    );
+    expect(await asked(new Date(later.getTime() + 30 * 86_400_000))).toEqual([]);
+    await cancelVisit(A.ctx, visit.id, "essai du test");
   });
 
   it("C01-084 : activité faible notée par l'équipe, forte constatée par le technicien : écart et alerte de plus", async () => {
