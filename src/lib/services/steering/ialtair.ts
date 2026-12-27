@@ -39,6 +39,7 @@ import { repondreDepanneurs } from "@/lib/services/steering/ialtair-depanneurs";
 import { repondreMateriel } from "@/lib/services/steering/ialtair-materiel";
 import { repondreReparations } from "@/lib/services/steering/ialtair-reparations";
 import { repondreRegistres } from "@/lib/services/steering/ialtair-registres";
+import { repondreAbonnements } from "@/lib/services/steering/ialtair-abonnements";
 import { repondreClients } from "@/lib/services/steering/ialtair-clients";
 import { conclure } from "@/lib/services/steering/ialtair-conclusion";
 
@@ -115,6 +116,7 @@ export async function repondre(
   const sansChiffre =
     (await montrerPage(e, c, a)) ??
     (await repondreClients(e, c)) ??
+    (await repondreAbonnements(e, c)) ??
     (await repondreClotures(e, c)) ??
     repondreFeries(e, c) ??
     (await repondreComptable(e, c)) ??
