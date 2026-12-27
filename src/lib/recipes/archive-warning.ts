@@ -1,16 +1,18 @@
 /**
  * Question avant d'archiver un produit ou une préparation encore utilisé dans des fiches en service (audit de l'appli
- * Commande, tour 47) ; `null` si aucune fiche ne l'utilise et qu'il n'en reste pas en stock (`stock`, tour 50). Les fiches le gardent : rien n'est cassé, mais il faut le savoir.
+ * Commande, tour 47) ; `null` si aucune fiche ne l'utilise et qu'il n'en reste pas en stock (`stock`, tour 50), ni sur une commande en cours (`orders`, tour 138). Les fiches le gardent : rien n'est cassé, mais il faut le savoir.
  */
 export function archiveWarning(
   name: string,
   usedIn: readonly string[],
   preparation = false,
   stock: string | null = null,
+  orders: string | null = null,
 ): string | null {
-  const left = stock
+  const stockLeft = stock
     ? ` Il en reste ${stock} : ce stock ne comptera plus dans la valeur du stock ni dans les prochains inventaires.`
     : "";
+  const left = `${stockLeft}${orders ? ` ${orders}` : ""}`;
   if (!usedIn.length) return left ? `Archiver « ${name} » ?${left}` : null;
   const n = usedIn.length;
   const shown = usedIn

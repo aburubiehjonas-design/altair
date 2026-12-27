@@ -18,6 +18,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { OrderError } from "@/lib/services/purchasing/orders-commun";
 import {
   assertFranco,
+  assertNoArchivedItemUnchecked,
   confirmOrder,
   createOrder,
   francoLinesOf,
@@ -458,6 +459,11 @@ export async function sendOrderGroup(ctx: AccessContext, id: string, today: stri
     throw new OrderError("Ajoutez des produits dans au moins un établissement avant d'envoyer.");
   // Contrôles avant le premier bon : rien ne part si le groupe entier ne peut pas partir. Minimum du fournisseur vérifié sur
   // le total du groupe (une seule commande chez lui), numéro client exigé vérifié établissement par établissement.
+  if (filled.length)
+    await assertNoArchivedItemUnchecked(
+      dbx,
+      filled.map((c) => c.id),
+    );
   if (!alreadySent.length)
     await assertFranco(
       dbx,

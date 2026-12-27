@@ -50,6 +50,9 @@ export type SupplierDeletionPreview = {
     customerRefs: number;
     templates: number;
     logos: number;
+    /** Bons en brouillon, qui ne pourront plus partir, et commandes encore attendues (C03-308). */
+    drafts: number;
+    pending: number;
     history: number;
   };
 };
@@ -164,9 +167,20 @@ async function buildPreview(
     .sort((a, b) => a.name.localeCompare(b.name, "fr"));
   const sum = (k: "prices" | "priceHistory" | "customerRefs" | "templates" | "history") =>
     lines.reduce((a, l) => a + l[k], 0);
+  const [open] = await dbx
+    .select({
+      drafts: sql<number>`(count(*) filter (where ${schema.purchaseOrders.status} = 'draft'))::int`,
+      pending: sql<number>`(count(*) filter (where ${schema.purchaseOrders.status} in ('sent', 'confirmed')))::int`,
+    })
+    .from(schema.purchaseOrders)
+    .where(
+      and(eq(schema.purchaseOrders.organizationId, ctx.organizationId), inArray(schema.purchaseOrders.supplierId, ids)),
+    );
   return {
     lines,
     totals: {
+      drafts: open!.drafts,
+      pending: open!.pending,
       suppliers: lines.length,
       prices: sum("prices"),
       priceHistory: sum("priceHistory"),

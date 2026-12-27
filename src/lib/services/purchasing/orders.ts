@@ -7,7 +7,7 @@
 import { orderPack } from "@/lib/purchasing/pack-count";
 import { francoOf, francoStatus, francoAmount, type FrancoLine } from "@/lib/purchasing/franco";
 import { customerRefFor } from "@/lib/services/purchasing/supplier-customer-refs";
-import { and, eq, isNull, asc, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, isNull, isNotNull, asc, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
@@ -30,6 +30,7 @@ import {
   type Tx,
   feeRule,
   lockOrder,
+  archivedItemsText,
   ApprovalRequiredError,
   today,
 } from "@/lib/services/purchasing/orders-commun";
@@ -192,7 +193,18 @@ export async function saveOrderDraft(ctx: AccessContext, id: string, input: Orde
   const data = orderLinesSchema.parse(input);
   const kept = data.lines.filter((l) => new D(l.amount).gt(0));
   if (new Set(kept.map((l) => l.itemId)).size !== kept.length) throw new OrderError("Un produit apparaît deux fois.");
-  return dbx.transaction((tx) => writeDraftLines(ctx, o, data, kept, tx));
+  return dbx.transaction(async (tx) => {
+    const saved = await writeDraftLines(ctx, o, data, kept, tx);
+    // Commande à valider changée entre-temps : l'alerte des responsables annonçait encore l'ancien montant (C03-309).
+    const totalHt = saved.linesHt.add(saved.fee);
+    if (o.approvalRequestedAt && !totalHt.sub(Money.of(o.totalHt)).isZero()) {
+      await settleNotifications(tx, ctx.organizationId, { kinds: ["commande_a_valider"], href: orderHref(id) });
+      const approvers = await membersWith(tx, ctx.organizationId, "purchases.approve", o.establishmentId, ctx.userId);
+      const detail = `Montant modifié : ${formatEUR(Money.of(o.totalHt))} avant.`;
+      await notifyApproval(ctx, { ...o, totalHt: totalHt.toFixed() }, "commande_a_valider", approvers, detail, tx);
+    }
+    return saved;
+  });
 }
 
 /**
@@ -346,6 +358,52 @@ export async function rebalanceGroupFeesUnchecked(
   return out;
 }
 
+/**
+ * Frais de livraison des bons en brouillon, remis à la règle actuelle du fournisseur (C03-305) : gardés de l'enregistrement, ils
+ * restaient dans la liste, le PDF et le bon envoyé alors que la page du bon montrait déjà les nouveaux. `orderId` : ce bon seul.
+ */
+export async function refreshDraftFeesUnchecked(
+  tx: Tx | DB,
+  organizationId: string,
+  supplierId: string,
+  orderId?: string,
+): Promise<number> {
+  const O = schema.purchaseOrders;
+  const [sup] = await tx
+    .select()
+    .from(schema.suppliers)
+    .where(and(eq(schema.suppliers.id, supplierId), eq(schema.suppliers.organizationId, organizationId)));
+  if (!sup) return 0;
+  const drafts = await tx
+    .select({ id: O.id, groupId: O.groupId, linesHt: O.linesHt, feeHt: O.deliveryFeeHt })
+    .from(O)
+    .where(
+      and(
+        eq(O.organizationId, organizationId),
+        eq(O.supplierId, supplierId),
+        eq(O.status, "draft"),
+        orderId ? eq(O.id, orderId) : undefined,
+      ),
+    )
+    .orderBy(asc(O.id))
+    .for("update");
+  let changed = 0;
+  for (const o of drafts) {
+    if (o.groupId) continue;
+    const lines = Money.of(o.linesHt);
+    const fee = lines.isZero() ? Money.zero() : deliveryFee(feeRule(sup), lines);
+    if (fee.compare(Money.of(o.feeHt)) === 0) continue;
+    await tx
+      .update(O)
+      .set({ deliveryFeeHt: fee.toFixed(), totalHt: lines.add(fee).toFixed() })
+      .where(eq(O.id, o.id));
+    changed++;
+  }
+  for (const g of new Set(drafts.flatMap((o) => o.groupId ?? [])))
+    await rebalanceGroupFeesUnchecked(tx, organizationId, g);
+  return changed;
+}
+
 /** Envoi : attribue le numéro BC-AAAA-NNNN. L'envoi effectif au fournisseur reste à faire par l'utilisateur. */
 /** Refuse l'envoi d'une commande dont les produits HT n'atteignent pas le franco (minimum de commande) du fournisseur. */
 export async function assertFranco(
@@ -403,6 +461,20 @@ export async function francoLinesOf(dbx: DB, orderId: string | readonly string[]
 }
 
 /**
+ * Produit archivé alors qu'il restait sur un brouillon ou une commande à valider : il ne part pas chez le fournisseur, comme
+ * dans les commandes récurrentes (C03-306). Commande groupée : contrôlé sur tous ses bons, avant le premier envoi.
+ */
+export async function assertNoArchivedItemUnchecked(dbx: DB | Tx, orderIds: readonly string[]) {
+  const rows = await dbx
+    .selectDistinct({ name: schema.purchaseItems.name })
+    .from(schema.purchaseOrderLines)
+    .innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.purchaseOrderLines.itemId))
+    .where(and(inArray(schema.purchaseOrderLines.orderId, [...orderIds]), isNotNull(schema.purchaseItems.archivedAt)))
+    .orderBy(asc(schema.purchaseItems.name));
+  if (rows.length) throw new OrderError(archivedItemsText(rows.map((r) => r.name)));
+}
+
+/**
  * Budget du poste, relu au moment d'envoyer : deux commandes parties ensemble passaient chacune sous le budget et le dépassaient à
  * elles deux. La seconde attend la première, puis la compte.
  */
@@ -427,7 +499,7 @@ export async function sendOrder(
   ctx: AccessContext,
   id: string,
   dbx: DB = defaultDb,
-  opts: { fromGroup?: boolean; approved?: boolean } = {},
+  opts: { fromGroup?: boolean; approved?: boolean; seenTotalHt?: string } = {},
 ) {
   assertPermission(ctx, "purchases.manage");
   const o = await mustLoad(ctx, id, dbx, ["draft"]);
@@ -437,9 +509,15 @@ export async function sendOrder(
     );
   // Brouillon resté ouvert alors que le fournisseur a été archivé depuis (audit du 23/12, tour 40) : rien ne part chez lui.
   const [sup] = await dbx
-    .select({ name: schema.suppliers.name, archivedAt: schema.suppliers.archivedAt })
+    .select({
+      name: schema.suppliers.name,
+      archivedAt: schema.suppliers.archivedAt,
+      deletedAt: schema.suppliers.deletedAt,
+    })
     .from(schema.suppliers)
     .where(and(eq(schema.suppliers.id, o.supplierId), eq(schema.suppliers.organizationId, ctx.organizationId)));
+  // Supprimé : il ne se restaure pas, le conseil de le restaurer menait à un refus (C03-308).
+  if (sup?.deletedAt) throw new OrderError(`${sup.name} : ce fournisseur n'existe plus, supprimez ce brouillon.`);
   if (sup?.archivedAt)
     throw new OrderError(`${sup.name} est archivé : restaurez ce fournisseur avant de lui envoyer une commande.`);
   const [{ n }] = (await dbx
@@ -450,7 +528,10 @@ export async function sendOrder(
   // Franco (v0.296, demande du porteur du 09/12/2026 : « impossible de commander si pas franco effectué au minimum ») :
   // une commande sous le minimum du fournisseur reste en brouillon. Commande groupée : minimum vérifié sur le groupe.
   // Le groupe est contrôlé en une fois par sendOrderGroup, avant le premier bon.
-  if (!o.groupId) await assertFranco(dbx, o.supplierId, o.linesHt, o.id);
+  if (!o.groupId) {
+    await assertNoArchivedItemUnchecked(dbx, [o.id]);
+    await assertFranco(dbx, o.supplierId, o.linesHt, o.id);
+  }
   // Budget du poste (v0.401) : au-delà, la commande attend la validation d'un responsable (sauf commande groupée, préparée par la direction).
   if (!o.costCenter) o.costCenter = await assignCostCenterUnchecked(ctx, id, dbx);
   // Envoi sans numéro client bloqué si l'établissement l'a choisi (audit Achats du 20/12/2026, lot 2) ; sinon avertissement seul.
@@ -472,6 +553,8 @@ export async function sendOrder(
     try {
       await dbx.transaction(async (tx) => {
         await lockOrder(tx, ctx, id, ["draft"]);
+        if (opts.seenTotalHt) await assertSeenTotalUnchecked(tx, id, opts.seenTotalHt);
+        if (!opts.fromGroup) await refreshDraftFeesUnchecked(tx, ctx.organizationId, o.supplierId, id);
         if (!opts.fromGroup && !opts.approved) await assertBudgetUnchecked(tx, ctx, id);
         const [{ k }] = (await tx
           .select({ k: sql<number>`count(*)::int` })
@@ -498,6 +581,10 @@ export async function sendOrder(
           before: { status: o.status },
           after: { status: "sent", number, customerRef: customerRef || null },
         });
+        await settleNotifications(tx, ctx.organizationId, { kinds: ["commande_a_valider"], href: orderHref(id) });
+        // Envoyée depuis le bon par un responsable, sans passer par « Valider » : la personne qui attendait l'apprend aussi.
+        if (o.approvalRequestedAt && o.approvalRequestedBy)
+          await notifyApproval(ctx, o, "commande_validee", [o.approvalRequestedBy], `Bon ${number}.`, tx);
       });
       return number;
     } catch (e) {
@@ -546,6 +633,21 @@ async function assignCostCenterUnchecked(ctx: AccessContext, id: string, dbx: DB
  * Notifications de validation (lot 3 de l'audit Achats, A-19) : « commande à valider » aux personnes qui peuvent valider dans
  * l'établissement, puis « commande validée / refusée » à la personne qui l'a passée. Cloche et téléphone selon les préférences.
  */
+/** Lien d'un bon dans ses alertes : sert à les envoyer et à les retirer. */
+export const orderHref = (id: string) => `/achats/commandes/${id}`;
+
+async function assertSeenTotalUnchecked(tx: Tx, id: string, seen: string) {
+  const [o] = await tx
+    .select({ totalHt: schema.purchaseOrders.totalHt })
+    .from(schema.purchaseOrders)
+    .where(eq(schema.purchaseOrders.id, id));
+  if (/^\d+(\.\d+)?$/.test(seen) && Money.of(o!.totalHt).sub(Money.of(seen)).isZero()) return;
+  throw new OrderError(
+    `Cette commande vient d'être modifiée : elle est maintenant à ${formatEUR(Money.of(o!.totalHt))} HT. Relisez-la avant de la valider.`,
+    { code: "conflit" },
+  );
+}
+
 async function notifyApproval(
   ctx: AccessContext,
   o: typeof schema.purchaseOrders.$inferSelect,
@@ -561,7 +663,7 @@ async function notifyApproval(
     .from(schema.suppliers)
     .where(eq(schema.suppliers.id, o.supplierId));
   const name = sup?.name ?? "fournisseur";
-  const total = `${Money.of(o.totalHt).toFixed().replace(".", ",")} € HT`;
+  const total = `${formatEUR(Money.of(o.totalHt))} HT`;
   const title =
     kind === "commande_a_valider"
       ? `Commande à valider : ${name} (${total})`
@@ -574,7 +676,7 @@ async function notifyApproval(
     title,
     body: detail,
     establishmentId: o.establishmentId,
-    href: `/achats/commandes/${o.id}`,
+    href: orderHref(o.id),
   });
 }
 
@@ -630,11 +732,17 @@ export async function sendOrRequestApproval(
 }
 
 /** Validation en un clic (v0.401) : la commande à valider part chez le fournisseur, comme un envoi normal. */
-export async function approveOrder(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+export async function approveOrder(
+  ctx: AccessContext,
+  id: string,
+  dbx: DB = defaultDb,
+  /** Montant affiché au responsable : modifiée depuis, la commande est à relire avant de partir (C03-309). */
+  seenTotalHt?: string,
+) {
   assertPermission(ctx, "purchases.approve");
   const o = await mustLoad(ctx, id, dbx, ["draft"]);
   if (!o.approvalRequestedAt) throw new OrderError("Cette commande n'attend pas de validation.");
-  const number = await sendOrder(ctx, id, dbx, { approved: true });
+  const number = await sendOrder(ctx, id, dbx, { approved: true, seenTotalHt });
   await dbx.transaction(async (tx) => {
     await tx
       .update(schema.purchaseOrders)
@@ -648,12 +756,6 @@ export async function approveOrder(ctx: AccessContext, id: string, dbx: DB = def
       entityId: id,
       after: { number, totalHt: o.totalHt, costCenter: o.costCenter },
     });
-    await settleNotifications(tx, ctx.organizationId, {
-      kinds: ["commande_a_valider"],
-      href: `/achats/commandes/${id}`,
-    });
-    if (o.approvalRequestedBy)
-      await notifyApproval(ctx, o, "commande_validee", [o.approvalRequestedBy], `Bon ${number}.`, tx);
   });
   return number;
 }
@@ -688,7 +790,7 @@ export async function rejectOrder(ctx: AccessContext, id: string, reason: string
     });
     await settleNotifications(tx, ctx.organizationId, {
       kinds: ["commande_a_valider"],
-      href: `/achats/commandes/${id}`,
+      href: orderHref(id),
     });
     if (o.approvalRequestedBy)
       await notifyApproval(ctx, o, "commande_refusee", [o.approvalRequestedBy], `Motif : ${why.slice(0, 300)}`, tx);
@@ -736,7 +838,7 @@ export async function cancelOrder(ctx: AccessContext, id: string, reason: string
     });
     await settleNotifications(tx, ctx.organizationId, {
       kinds: ["commande_a_valider"],
-      href: `/achats/commandes/${id}`,
+      href: orderHref(id),
     });
   });
 }
