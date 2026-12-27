@@ -2699,7 +2699,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
       "Écrivez en quelques mots ce qui ne va pas, et ajoutez une photo si vous pouvez.",
       "Touchez « Signaler la panne » : la direction reçoit une notification.",
     ],
-    tip: "Déjà signalée ? L'écran le dit dès que vous choisissez l'équipement.",
+    tip: "Déjà signalée ? L'écran le dit : ouvrez-la et touchez « Ajouter une précision ». Notée réparée à tort ? Touchez « Toujours en panne ? ».",
     href: "/maintenance/panne",
     open: "Signaler une panne",
     needs: ["maintenance.report"],
