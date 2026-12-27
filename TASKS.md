@@ -341,6 +341,7 @@
 - [x] Audit 360°, chantier 07, Réglages, tours 67 à 69 : suppression bloquée (C07-144), liste des membres au téléphone (C07-145), signature en deux colonnes (C07-146), « Détail » du journal (C07-147), droits nommés au journal (C07-148).
 - [x] Audit 360°, chantier 07, Réglages, tours 70 à 72 : une ligne par restaurant dans les réglages Ventes (C07-149) et Achats (C07-150), Horaires types (C07-151) et réponses aux avis (C07-152) plus courts.
 - [x] Audit 360°, chantier 07, Réglages, tours 73 à 78 : SIRET en premier dans la fiche du restaurant (C07-153), adresses à la française (C07-154), zones à toucher (C07-155), image arrivée incomplète refusée (C07-156), lignes douteuses signalées à l'import de l'équipe (C07-157), deux finitions (C07-158, C07-159), 25 pages mesurées sur un téléphone lent.
+- [x] Audit 360°, chantier 07, Réglages, tours 79 à 82 : fiche du restaurant sans cadre en double (C07-160), fil d'Ariane de la fermeture (C07-161), tout cocher pour un grand groupe (C07-162), pages plus courtes (C07-163), premiers pas d'un compte neuf (C07-164, C07-165), saisie gardée en cas de panne vérifiée sur 8 pages.
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).
