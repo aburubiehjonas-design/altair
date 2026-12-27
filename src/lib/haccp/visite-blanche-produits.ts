@@ -63,12 +63,23 @@ export function cuisson(v: Visite): void {
       : null,
     { id: "cuisson-refroidissement", domain: "cuisson", title: "Aucun refroidissement hors délai en cours" },
   );
-  if (i.productTempsInProgress > 0)
+  if (i.coolingToEnd > 0)
+    gaps.push({
+      id: "cuisson-refroidissement-fin",
+      domain: "cuisson",
+      severity: "mineur",
+      title: `${i.coolingToEnd} refroidissement${i.coolingToEnd > 1 ? "s" : ""} sans mesure de fin`,
+      why: "Le produit est passé sous la cible à temps, mais le contrôle n'est pas terminé.",
+      todo: "Noter la température de fin et terminer le refroidissement.",
+      href: `/haccp/refroidissement${q}`,
+      cta: "Terminer les refroidissements",
+    });
+  if (i.productTempsLate > 0)
     gaps.push({
       id: "cuisson-produit",
       domain: "cuisson",
       severity: "mineur",
-      title: `${i.productTempsInProgress} contrôle${i.productTempsInProgress > 1 ? "s" : ""} de température produit pas terminé${i.productTempsInProgress > 1 ? "s" : ""}`,
+      title: `${i.productTempsLate} contrôle${i.productTempsLate > 1 ? "s" : ""} de température produit pas terminé${i.productTempsLate > 1 ? "s" : ""}`,
       why: "Un contrôle commencé sans température de fin ne prouve rien.",
       todo: "Noter la température de fin, ou annuler le contrôle s'il a été lancé par erreur.",
       href: `/haccp/temperatures-produit${q}`,

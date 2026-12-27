@@ -19,6 +19,7 @@ export const VISITE_CHECK_TO_HREF: Record<string, string> = {
   "froid-releves": "/haccp/temperatures",
   "froid-equipements": "/haccp/equipements",
   "cuisson-refroidissement": "/haccp/refroidissement",
+  "cuisson-refroidissement-fin": "/haccp/refroidissement",
   "cuisson-produit": "/haccp/temperatures-produit",
   "cuisson-huiles": "/haccp/huiles",
   "tracabilite-dlc": "/haccp/tracabilite",
@@ -28,6 +29,8 @@ export const VISITE_CHECK_TO_HREF: Record<string, string> = {
   "nuisibles-suivi": "/haccp/nuisibles",
   "autocontroles-labo": "/haccp/laboratoire",
   "autocontroles-listes": "/haccp/checklists",
+  "documents-pms": "/haccp/pms",
+  "documents-formation": "/haccp/personnel",
 };
 
 const RANK: Record<GapSeverity, number> = { urgent: 0, majeur: 1, mineur: 2, conseil: 3 };

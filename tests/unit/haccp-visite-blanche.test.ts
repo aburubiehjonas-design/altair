@@ -20,11 +20,14 @@ const perfect = (): VisiteInput => ({
   traceLastDays: 0,
   openedExpired: 0,
   coolingLate: 0,
-  productTempsInProgress: 0,
+  coolingToEnd: 0,
+  productTempsLate: 0,
   correctiveOpen: 0,
   correctiveOldestDays: null,
   pest: { contract: true, contractExpired: false, late: false, visited: true, scheduled: true, lastActivity: "aucune" },
   lab: { contract: true, late: false, nonConform12m: 0 },
+  pms: { validated: true, upToDate: true, reviewOverdue: false },
+  training: { staff: 5, trained: 1, proven: 1 },
 });
 
 describe("visite blanche HACCP (v0.384)", () => {
@@ -146,6 +149,23 @@ describe("visite blanche HACCP (v0.384)", () => {
     expect(openLabNonConform([v("2026-12-10", "conforme", new Date()), list[2]!], "2025-12-24")).toBe(1);
     const r = visiteBlanche({ ...perfect(), lab: { contract: false, late: false, nonConform12m: 1 } });
     expect(r.gaps[0]).toMatchObject({ id: "autocontroles-labo", severity: "majeur" });
+  });
+
+  it("C01-333 : plan jamais validé ou personne de formé, le niveau n'est plus « Très satisfaisant »", () => {
+    const of = (x: Partial<VisiteInput>) => visiteBlanche({ ...perfect(), ...x }, "?e=x").gaps[0];
+    expect(of({ pms: { validated: false, upToDate: false, reviewOverdue: true } })).toMatchObject({
+      id: "documents-pms",
+      severity: "majeur",
+      href: "/haccp/pms?e=x",
+    });
+    expect(of({ pms: { validated: true, upToDate: false, reviewOverdue: false } })?.title).toMatch(/a changé/);
+    expect(of({ pms: { validated: true, upToDate: true, reviewOverdue: true } })?.title).toMatch(/Revue annuelle/);
+    expect(of({ training: { staff: 3, trained: 0, proven: 0 } })).toMatchObject({
+      id: "documents-formation",
+      severity: "majeur",
+    });
+    expect(of({ training: { staff: 3, trained: 2, proven: 0 } })?.severity).toBe("mineur");
+    expect(of({ training: { staff: 0, trained: 0, proven: 0 } })?.title).toMatch(/donnée manquante/);
   });
 
   it("huiles : jugées seulement s'il y a une friteuse", () => {
