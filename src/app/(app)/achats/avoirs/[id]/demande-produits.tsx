@@ -160,7 +160,7 @@ function RetireDuStock({ removed, central }: { removed: Demande["removed"]; cent
   return (
     <p className="mt-3 text-sm">
       {removed.every((x) => x.cancelledAt) ? (
-        "La marchandise retirée du stock y est revenue (demande annulée)."
+        "La sortie du stock a été annulée avec la demande."
       ) : (
         <>
           Marchandise retirée du stock à la création ({removed.length} produit

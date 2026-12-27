@@ -181,6 +181,11 @@
   content-visibility: auto;
   contain-intrinsic-size: auto 7rem;
 }
+/* Firefox retient aussi la largeur d'une ligne passée hors écran et l'imposait à la grille : la page Laboratoire s'élargissait
+   à chaque volet ouvert. La liste ne demande plus de largeur, elle prend celle de sa place (C11-127). */
+[data-phone-more][data-more-tablet] ul:not(li ul) {
+  contain: inline-size;
+}
 [data-phone-more][data-more-tablet] ul > li:has(details[open]) {
   content-visibility: visible;
 }

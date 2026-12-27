@@ -527,4 +527,27 @@ describe("Délai d'attente", () => {
     const rows = await listCreditRequests(A.ctx, [est]);
     expect(ids.map((id) => rows.find((r) => r.req.id === id)!.waitingDays)).toEqual([0, 7]);
   });
+
+  it("demande annulée après un inventaire : dit que le stock ne change pas (CMD-317)", async () => {
+    const cree = async () =>
+      (
+        await createCreditRequest(A.ctx, {
+          establishmentId: est,
+          supplierId: other,
+          requestDate: "2026-11-25",
+          removeFromStock: true,
+          lines: [
+            { itemId: oeufs, label: "Œufs", unit: "pièce", reason: "abime", quantity: "10", unitPriceHt: "0.25" },
+          ],
+        })
+      ).id;
+    const avant = await cree();
+    expect(await closeCreditRequest(A.ctx, avant, "cancelled", "Erreur de saisie")).toEqual({ countedOn: null });
+    const id = await cree();
+    const inv = (await createInventory(A.ctx, { establishmentId: est, countDate: "2026-11-27" })).id;
+    await saveInventoryCounts(A.ctx, inv, [{ itemId: oeufs, quantity: "50" }]);
+    await validateInventory(A.ctx, inv);
+    expect(await closeCreditRequest(A.ctx, id, "cancelled", "Erreur de saisie")).toEqual({ countedOn: "2026-11-27" });
+    expect(await level(oeufs)).toBe("50");
+  });
 });

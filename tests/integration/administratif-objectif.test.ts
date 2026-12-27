@@ -121,6 +121,11 @@ describe("Objectif du mois", () => {
     await expect(
       saveObjective(A.ctx, empty, { month: "2026-12", revenueTtc: "10000", covers: "" }, TODAY),
     ).rejects.toThrow("hors taxes");
+    // Un zéro oublié (C05-138) ; un HT arrondi à la main reste accepté.
+    const ht = (revenueHt: string) =>
+      saveObjective(A.ctx, empty, { month: "2026-12", revenueTtc: "12000", revenueHt, covers: "" }, TODAY);
+    await expect(ht("1000")).rejects.toThrow("la TVA ne dépasse pas 20 %");
+    await ht("9900");
     await saveObjective(A.ctx, empty, { month: "2026-12", revenueTtc: "11000", revenueHt: "10000", covers: "" }, TODAY);
     const o = await objectiveMonth(A.ctx, empty, "2026-12", TODAY);
     expect(o.goal).toMatchObject({ ttc: "11000.00", covers: null, average: null });

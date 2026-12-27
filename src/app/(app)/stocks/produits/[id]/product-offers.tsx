@@ -5,7 +5,7 @@ import { Badge, Card, CardTitle } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
 import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
 import { cn } from "@/components/ui/cn";
-import { formatEUR, formatQuantity, formatUnitPrice, Money } from "@/lib/finance";
+import { D, formatEUR, formatQuantity, formatUnitPrice, Money } from "@/lib/finance";
 import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases-commun";
 import { offerPackSize, type offerComparison } from "@/lib/services/purchasing/supplier-offers";
 import { offerUnitPrice } from "@/lib/finance";
@@ -70,6 +70,12 @@ export function ProductOffers({
               { priceHt: o.priceHt, contentQuantity: o.contentQuantity, contentUnit: o.contentUnit },
               unit,
             );
+          // Vendu au kilo, à l'unité… : « 7,00 € / 1 kg » redisait « 7,00 € / kg » juste au-dessus (C03-320).
+          const repeated =
+            !!r.normalized &&
+            r.normalized.eq(o.priceHt) &&
+            new D(o.contentQuantity).eq(1) &&
+            cmp?.base.label === `par ${o.contentUnit}`;
           return (
             <li
               key={o.id}
@@ -101,7 +107,8 @@ export function ProductOffers({
                     {r.normalized ? `${formatUnitPrice(r.normalized)} ${per}` : "Donnée manquante"}
                   </p>
                   <p className="num text-xs text-muted">
-                    {formatEUR(Money.of(o.priceHt))} / {unitCount(o.contentQuantity, o.contentUnit)} ·{" "}
+                    {!repeated &&
+                      `${formatEUR(Money.of(o.priceHt))} / ${unitCount(o.contentQuantity, o.contentUnit)} · `}
                     {day(o.priceDate)}
                   </p>
                   {pack && unitPrice && (

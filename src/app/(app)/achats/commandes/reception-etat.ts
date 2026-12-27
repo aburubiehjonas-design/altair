@@ -1,10 +1,11 @@
 "use client";
+import { receptionTotals } from "@/lib/purchasing/reception-total";
 import { stillToMeasure } from "@/lib/purchasing/reception-temperatures";
 import { inPacks, stockQuantity, stockUnitPrice, type PackedLine } from "@/lib/purchasing/reception-packs";
 import { useMemo, useState } from "react";
 import { useOfflineQueue } from "@/components/purchasing/offline-queue";
 import { receiveOrderAction, type OrderState } from "./actions";
-import { D, Money } from "@/lib/finance";
+import { D } from "@/lib/finance";
 import { frPrice } from "@/lib/ui/quantity-input";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { useEnvoiGarde } from "@/lib/react/use-envoi-garde";
@@ -84,15 +85,20 @@ export function useReception({ orderId, lines: rawLines, prefill, haccp = false 
   const sentQ = (l: PackedLine<(typeof rawLines)[number]>, q: string) => (okNum(q) ? stockQuantity(l, norm(q)) : q);
   const sentP = (l: PackedLine<(typeof rawLines)[number]>, pr: string) =>
     okNum(pr) ? stockUnitPrice(l, norm(pr)) : pr;
-  const total = Money.sum(
+  const totals = receptionTotals(
     lines.map((l) => {
       const v = vals[l.id]!;
-      return okNum(v.q) && okNum(v.p) ? Money.of(new D(norm(v.q)).times(norm(v.p))).round() : Money.zero();
+      return {
+        quantity: String(l.quantity),
+        unitPriceHt: String(l.unitPriceHt),
+        received: okNum(v.q) ? norm(v.q) : null,
+        receivedPrice: okNum(v.p) ? norm(v.p) : null,
+      };
     }),
   );
-  const ordered = Money.sum(lines.map((l) => Money.of(new D(l.quantity).times(l.unitPriceHt)).round()));
+  const { total } = totals;
   const anyGap =
-    !total.equals(ordered) ||
+    !totals.gap.isZero() ||
     lines.some((l) => {
       const v = vals[l.id]!;
       return !okNum(v.q) || !new D(norm(v.q)).eq(l.quantity);
@@ -168,7 +174,7 @@ export function useReception({ orderId, lines: rawLines, prefill, haccp = false 
     sentQ,
     sentP,
     total,
-    ordered,
+    totals,
     anyGap,
     missingLines,
     backorder,
