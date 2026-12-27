@@ -216,7 +216,7 @@ export async function resetMemberPermissionsAction(_p: FormState, f: FormData): 
   f = asForm(f);
   const s = await requirePage("members.manage");
   try {
-    await resetMemberPermissions(s.ctx, str(f, "id"));
+    await resetMemberPermissions(s.ctx, str(f, "id"), undefined, str(f, "shown") || undefined);
   } catch (e) {
     return fail(e);
   }

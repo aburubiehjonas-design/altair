@@ -1669,6 +1669,22 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Heures en perte, heure par heure (C19-364) : la page Bénéfice le calcule pour une journée.
+  {
+    si: [
+      mots(
+        "quelles? heures? (?:\\w+ ){0,4}(?:perds?|perdons|rentables?|benefici\\w+|gagne|rapportent?)|heures? (?:\\w+ ){0,3}(?:rentables?|en perte|a perte|benefici\\w+)|(?:benefices?|rentabilite|resultats?|marges?) (?:\\w+ ){0,3}(?:heure par heure|par heures?|a l heure)|l heure de \\d{1,2} ?h?(?: \\w+){0,3} rentable",
+      ),
+    ],
+    sauf: mots("salariee?s?|serveu\\w+|paye\\w*|smic|ventes?|ca|chiffre|travail|livraisons?"),
+    dit: {
+      titre: "Le bénéfice heure par heure",
+      texte:
+        "La page Bénéfice le montre pour une journée, vue « Heure » : les ventes de chaque heure, moins les marchandises, l'équipe présente et une part des autres charges. Je ne le donne pas ici. Une heure en perte n'est pas forcément à fermer : le loyer court même fermé. Elle vaut la peine si ses ventes, moins les marchandises, dépassent le coût de l'équipe présente.",
+      page: { href: "/finance/benefice", label: "Voir le bénéfice par jour et par heure" },
+      certitude: "partielle",
+    },
+  },
   {
     si: [
       mots("combien"),
@@ -1681,8 +1697,8 @@ const USAGES: readonly RegleDite[] = [
     dit: {
       titre: "Le gain par heure d'ouverture",
       texte:
-        "Je ne calcule pas le bénéfice d'une heure : le loyer et beaucoup de charges courent même fermé. Deux chiffres aident à décider : demandez « Mes ventes par heure ce mois-ci ? » et « Combien coûte une heure de travail ? ». Une heure vaut la peine si ses ventes, moins les marchandises, dépassent le coût de l'équipe présente.",
-      page: { href: "/ventes/analyse", label: "Voir les ventes par heure" },
+        "La page Bénéfice l'estime pour une journée, vue « Heure ». Pour décider d'ouvrir ou non, demandez aussi « Mes ventes par heure ce mois-ci ? » et « Combien coûte une heure de travail ? » : le loyer et beaucoup de charges courent même fermé. Une heure vaut la peine si ses ventes, moins les marchandises, dépassent le coût de l'équipe présente.",
+      page: { href: "/finance/benefice", label: "Voir le bénéfice par jour et par heure" },
       certitude: "partielle",
     },
   },
