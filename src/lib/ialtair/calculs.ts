@@ -38,7 +38,7 @@ export type Calcul =
   /** « Combien de tickets à plus de 100 € » : les tickets un par un. */
   | ({ genre: "tickets" } & Pick<Limite, "de" | "a" | "compris">)
   | { genre: "semaines"; mesure: "ca" | "couverts" | "ticket" | "achats"; weekEnds?: true }
-  | { genre: "mois" }
+  | { genre: "mois"; douze?: true }
   | { genre: "postes"; sujet: "personnel" | "matiere" | "marge" }
   | { genre: "sauf"; rangs: readonly number[]; dit: string }
   | { genre: "mediane" }
@@ -46,6 +46,7 @@ export type Calcul =
   | { genre: "jour_habituel"; jour: string; service: "midi" | "soir" | null }
   | { genre: "duree"; cible: string }
   | { genre: "trimestres" }
+  | { genre: "annees" }
   | { genre: "part_jours"; rangs: readonly number[]; dit: string }
   | { genre: "financer"; montant: string; salaire: boolean }
   | { genre: "gagner"; cible: string; couverts: boolean; par?: "jour" | "semaine" }
@@ -314,6 +315,7 @@ export function calculDemande(
     !autre
   )
     return { genre: "trimestres" };
+  if (ANNEES.test(texte) && !autre) return { genre: "annees" };
   const partJours = autre
     ? null
     : ici(
@@ -413,6 +415,12 @@ export function calculDemande(
   return null;
 }
 
+/** « Mon CA par an », « évolution sur 3 ans », « comparer 2024, 2025 et 2026 » : une ligne par année (C19-388). */
+const VENTES_OU_RIEN =
+  "(?:evolution|evolue\\w*|compar\\w*|(?:l |d )?historique|(?:de |des |du |d )?(?:mes |mon |ma |le |les |nos |notre )?(?:ventes?|ca|chiffres?(?: d affaires?)?|recettes?|activite))";
+const ANNEES = new RegExp(
+  `^(?:quel(?:le)? (?:est |a ete )?|montre moi |donne moi )?(?:mon |ma |mes |le |les |l |nos |notre )?${VENTES_OU_RIEN}(?: ${VENTES_OU_RIEN})? (?:par an(?:nee)?|(?:pour )?chaque annee|annee (?:par|apres) annee|(?:sur|des|de|pour) (?:les )?(?:[2-9]|deux|trois|quatre|cinq) (?:dernieres )?(?:ans|annees)(?: passees)?|(?:en |entre |de )?20\\d\\d (?:et )?20\\d\\d (?:et )?20\\d\\d)$`,
+);
 const ECART = ici(
   "differences?|ecarts?|baisse\\w*|hausses?|augment\\w*|evolu\\w*|progress\\w*|croissance|chang\\w*|perdu|gagne|compar\\w*|(?:en|de) (?:plus|moins)",
 );
@@ -527,7 +535,7 @@ export function phraseDuCalcul(c: Calcul): string {
     case "semaines":
       return `${{ ca: "ventes", couverts: "couverts", ticket: "ticket moyen", achats: "achats" }[c.mesure]} semaine par semaine`;
     case "mois":
-      return "evolution des ventes";
+      return c.douze ? "ventes par mois des 12 derniers mois" : "evolution des ventes";
     case "postes":
       return `evolution ${{ personnel: "de la masse salariale", matiere: "du cout matiere", marge: "de la marge" }[c.sujet]}`;
     case "sauf":
@@ -542,6 +550,8 @@ export function phraseDuCalcul(c: Calcul): string {
       return `combien de temps pour faire ${ecrit(c.cible)}`;
     case "trimestres":
       return "ventes par trimestre";
+    case "annees":
+      return "ventes par an";
     case "financer":
       return `combien de ca pour financer ${c.salaire ? "un salaire de " : ""}${ecrit(c.montant)}`;
     case "gagner":
@@ -576,6 +586,8 @@ const SEUL = new RegExp(
 const UNITE_SEULE = new RegExp(
   `^(?:et )?(?:combien de |pour |que )?(?:les |des )?(jours|semaines|week ?ends|mois|${NOM_DE_JOUR}s(?: et (?:les )?${NOM_DE_JOUR}s)*)$`,
 );
+/** « Mon CA par an », puis « et par mois ? ». */
+const PAR_DUREE = /^(?:et )?par (?:an|annee|trimestre|mois)$/;
 const JOUR_SEUL =
   /^(?:et )?(?:sans |hors |sauf )?(?:le |les |du |des |de |la part du )?(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week ?end)s?$/;
 /** « Et pour 220 000 ? », « et en dessous de 5 000 ? », « et du dimanche ? » : le calcul d'avant, avec ce seul changement. */
@@ -666,6 +678,10 @@ export function suiteDuCalcul(texte: string, c: Calcul): Calcul | null {
                 : "couverts",
       };
   }
+  if ((c.genre === "annees" || c.genre === "trimestres" || c.genre === "mois") && PAR_DUREE.test(texte))
+    return /mois$/.test(texte)
+      ? { genre: "mois", douze: true }
+      : { genre: /trimestre$/.test(texte) ? "trimestres" : "annees" };
   if (c.genre === "postes" || c.genre === "mois") {
     const reste = /^(?:et )?(?:la |le |les |ma |mon |mes )?(.+)$/.exec(texte)?.[1] ?? "";
     if (/^(?:ca|ventes)$/.test(reste)) return { genre: "mois" };

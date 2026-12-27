@@ -2131,7 +2131,11 @@ const UN_JOUR = /(?<= |^)(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)
 
 /** « Compare octobre à septembre » : « octobre par rapport a septembre ». */
 const sansCompare = (texte: string): string =>
-  texte.replace(/^compare(?:r|z)?(?: moi)? (.+?) (?:a|au|aux|et|avec) (.+)$/, "$1 par rapport a $2");
+  // Trois années citées ne font pas une comparaison à deux : elles ont leur tableau, année par année (C19-388).
+  texte.replace(
+    /^compare(?:r|z)?(?: moi)? (?!(?:.* )?20\d\d (?:et )?20\d\d (?:et )?20\d\d)(.+?) (?:a|au|aux|et|avec) (.+)$/,
+    "$1 par rapport a $2",
+  );
 
 /** « Octobre contre septembre » : deux périodes, et rien d'autre. Dans une conversation, le sujet reste celui d'avant. */
 export function deuxPeriodes(ecrit: string): boolean {
