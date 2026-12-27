@@ -1581,6 +1581,32 @@ const SUITES: readonly Suite[] = [
     ecrite: true,
     question: () => "comment augmenter le ticket moyen",
   },
+  // « Mes avis sont bons ? », puis « le dernier disait quoi ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:il |que |qu est ce que )?(?:le |la )?(?:tout )?(?:dernier|derniere)(?: avis)? (?:disait|dit|dit il|raconte|etait)(?: quoi| bon| comment)?|(?:et )?(?:que|qu est ce que) (?:dit|disait) le dernier",
+    ),
+    apres: ["avis"],
+    question: () => "dernier avis",
+  },
+  // « Mes ventes sur Uber Eats », puis « combien de commission ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:combien |quelle )?(?:de |la |quelle )?commissions?(?: (?:ils prennent|je paie|je paye|ca fait))?|(?:et )?(?:ils|elle) (?:prennent|prend) combien",
+    ),
+    apres: ["ventes_detail"],
+    dite: /(?<= |^)(?:uber\w*|deliveroo|just eat|livraison|plateformes?)(?= |$)/,
+    ecrite: true,
+    question: () => "commission des plateformes",
+  },
+  // « Mon résultat après impôts ? », puis « et avant ? ».
+  {
+    mots: seule("(?:et )?(avant|apres)(?: (?:les |l )?impots?)?"),
+    apres: ["resultat"],
+    dite: /(?<= |^)(?:avant|apres) (?:les |l )?impots?(?= |$)/,
+    ecrite: true,
+    question: (a, m) => `resultat estime ${m[1]} impot ${a.quand}`.trim(),
+  },
   // « Mon food cost ? », puis « il devrait être à combien ? » et « comment y arriver ? ».
   {
     mots: seule(
@@ -2002,6 +2028,16 @@ const SUITES: readonly Suite[] = [
     mots: seule("(?:compare |compare a |par rapport )(?:a |au |aux )?((?:la |le |l |mois |semaine |annee |an ).+)"),
     apres: ["compte_rendu"],
     question: (a, m) => (a.quand ? `ca ${a.quand} par rapport a ${m[1]}` : null),
+  },
+  // « Combien de couverts le mardi en moyenne ? », puis « et le mercredi ? » : une moyenne aussi, et non un seul mercredi.
+  {
+    mots: seule(
+      "(?:et )?(?:pour )?(?:le |les )?(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?(?: en moyenne)?",
+    ),
+    apres: ["couverts"],
+    dite: /(?<= |^)(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: midi| soir)? en moyenne(?= |$)|^pourquoi .*(?<= )(?:couverts|clients|monde) .*(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?$/,
+    ecrite: true,
+    question: (_, m) => `combien de couverts le ${m[1]} en moyenne`,
   },
   // « Combien de clients le samedi ? », puis « et en moyenne ? ».
   {
@@ -2439,6 +2475,84 @@ const APRES_UNE_REGLE: readonly {
     ),
     dite: /(?<= |^)(?:oublie\w*|pas fait).*(?<= |^)(?:releves?|temperatures?|controles?)(?= |$)/,
     question: "j ai oublie de faire les releves",
+  },
+  // « Le prochain jour férié ? », puis « on ouvre ? » : l'équipe prévue ce jour-là dit si c'est préparé.
+  {
+    mots: seule(
+      "(?:et )?(?:est ce qu )?(?:on|je|nous) (?:est |suis )?(?:ouvre|ouvrons|ouverts?|ferme|fermons|fermes?|travaille)(?: ce jour la)?",
+    ),
+    dite: /(?<= |^)(?:prochain|quel est le) (?:jour )?ferie(?= |$)/,
+    question: "je peux ouvrir un jour ferie",
+  },
+  // « Je me suis trompé dans l'inventaire », puis « je corrige où ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?(?:le |la |l |les )?(?:corrige|change|modifie|refais|annule) (?:ou|comment)|(?:et )?(?:ou|comment) (?:je |on )?(?:le |la |l |les )?(?:corrige|corriger|change|modifier|modifie)",
+    ),
+    dite: /(?<= |^)inventaire(?= |$)/,
+    question: "je me suis trompe dans l inventaire",
+  },
+  // « Yanis arrive toujours en retard », puis « je peux lui retirer du salaire ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on )(?:peux |peut |dois )(?:lui |leur )?(?:retirer|enlever|deduire|retenir|baisser)(?: .*)?(?:salaire|paie|paye|argent)(?: .*)?",
+    ),
+    dite: /(?<= |^)(?:retards?|absente?|absences?|casse|cassee?)(?= |$)/,
+    question: "retirer du salaire pour un retard",
+  },
+  // « Le chauffe-eau est cassé », puis « je peux ouvrir sans eau chaude ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on )(?:peux |peut |dois |doit )(?:quand meme )?(?:ouvrir|fermer|servir|travailler|rester ouvert|continuer)(?: (?:sans eau chaude|quand meme|comme ca|sans))?",
+    ),
+    dite: /(?<= |^)(?:eau chaude|chauffe eau|cumulus|ballon)(?= |$)/,
+    question: "plus d eau chaude",
+  },
+  // « Que veut dire DLC ? », puis « et DDM ? ».
+  {
+    mots: seule("(?:et )?(?:la |le |l )?(ddm|dlc|dluo|haccp|pms|smic|dpae|tva|ebe|has)"),
+    dite: /^(?:que veut dire|que signifie|c est quoi|ca veut dire quoi|definition|qu est ce que?)(?= |$)/,
+    question: (m) => `que veut dire ${m[1]}`,
+  },
+  // « Un avis 1 étoile injuste », puis « je peux le supprimer ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on )?(?:peux |peut |fais pour )?(?:le |l |les )?(?:faire )?(?:supprimer|effacer|enlever|retirer|signaler|contester)(?: comment)?|(?:et )?comment (?:je |on )?(?:le |l )?(?:supprime|supprimer|efface|effacer|signaler?|retirer)",
+    ),
+    dite: /(?<= |^)(?:avis|commentaires?|etoiles?)(?= |$)/,
+    question: "supprimer un avis injuste",
+  },
+  // « Le poulet sent mauvais », puis « je le rends au fournisseur ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on )(?:peux |peut |dois )?(?:le |la |les )(?:rends?|rendre|renvoie|renvoyer|refuse|refuser|jette|jeter|garde|garder|sers|servir)(?: (?:au|a mon|a un) fournisseur| quand meme)?",
+    ),
+    dite: /(?<= |^)(?:sent (?:mauvais|fort|bizarre)|pue|odeur|douteux|douteuse|couleur bizarre)(?= |$)/,
+    question: "un produit sent mauvais",
+  },
+  // « J'ai trop de stock de vin », puis « comment l'écouler ? ».
+  {
+    mots: seule(
+      "(?:et )?comment (?:je |on )?(?:fais |fait )?(?:pour )?(?:l |le |la |les )?(?:ecouler|ecoule|vendre|vends|sortir|sors|baisser|reduire)",
+    ),
+    dite: /(?<= |^)trop de (?:stock|\w+ en stock)(?= |$)/,
+    question: "comment vendre plus de vin",
+  },
+  // « Un salarié me demande une avance », puis « je suis obligé ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je suis |on est |c est )?(?:oblige|obligatoire|force)|(?:et )?(?:je |on )(?:peux|peut|dois|doit) (?:refuser|accepter|dire non|la refuser|lui refuser)",
+    ),
+    dite: /(?<= |^)(?:avance|acompte)(?= |$)/,
+    question: "un salarie me demande une avance",
+  },
+  // « Une serveuse est enceinte », puis « elle peut porter des charges ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:est ce qu )?(?:elle|ma serveuse) (?:peut|a le droit de|doit) (?:porter|travailler|rester|continuer|faire|servir|soulever)(?: .+)?|(?:et )?(?:je |on )(?:peux|peut) (?:la )?(?:licencier|virer|changer de poste|garder)(?: .+)?",
+    ),
+    dite: /(?<= |^)(?:enceinte|grossesse)(?= |$)/,
+    question: "une salariee enceinte je fais quoi",
   },
   // « Lou me demande une augmentation », puis « de 100 euros par mois, ça me coûte combien ? ».
   {

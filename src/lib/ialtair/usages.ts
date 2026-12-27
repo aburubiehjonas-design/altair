@@ -4217,6 +4217,128 @@ const USAGES: readonly RegleDite[] = [
       certitude: "sure",
     },
   },
+  // « Trois idées pour vendre plus », « comment augmenter mon chiffre ? » : des gestes de vente, et non des coûts à baisser.
+  {
+    si: [
+      mots("comment|idees?|conseils?|astuces?|que faire|quoi faire|aide\\w*|facons?"),
+      mots(
+        "vendre (?:plus|davantage|mieux)|(?:augmenter|developper|booster|ameliorer|faire monter) (?:mon |mes |le |les |nos )?(?:chiffre(?: d affaires?)?|ca|ventes)|faire plus de (?:chiffre|ventes|ca)",
+      ),
+    ],
+    sauf: mots(
+      "combien|de \\d+|si|desserts?|vins?|boissons?|cafes?|midi|soir|emporter|livraison|terrasse|ete|hiver|pour cent|%",
+    ),
+    dit: {
+      titre: "Vendre plus",
+      texte:
+        "Trois idées, une à la fois. Un : proposez à chaque table une boisson à l'arrivée et un dessert à la fin, c'est le plus rapide. Deux : remplissez votre service le plus calme avec une formule ou une offre aux entreprises du quartier. Trois : répondez à tous vos avis et mettez vos photos et horaires à jour sur Google. Notez les couverts et le ticket moyen avant et après. Pour partir de vos chiffres, demandez-moi « Quel est mon jour le plus faible ? ».",
+      page: { href: "/ventes/analyse", label: "Analyser les ventes" },
+      certitude: "partielle",
+    },
+  },
+  // « Quels contrôles je dois faire tous les jours ? » : l'hygiène, et non les factures.
+  {
+    si: [
+      mots("controles?|releves?|verifications?"),
+      mots("tous les (?:jours|matins|soirs)|chaque (?:jour|matin|soir)|par jour|quotidiens?|quotidiennes?"),
+      mots("quels?|quelles?|quoi|liste|dois|faut|obligatoires?"),
+    ],
+    sauf: mots("combien|caisse|reste\\w*|manque\\w*|aujourd hui|hier|oublie\\w*|en retard"),
+    dit: {
+      titre: "Les contrôles d'hygiène de chaque jour",
+      texte:
+        "Votre plan de maîtrise sanitaire fixe la liste et le rythme. En général : la température de chaque frigo et congélateur, celle des produits reçus, le refroidissement des plats, l'huile de friture, les dates limites et le nettoyage. Demandez-moi « Quels contrôles restent à faire ? » pour voir ceux d'aujourd'hui.",
+      page: { href: "/haccp", label: "Ouvrir HACCP" },
+      certitude: "partielle",
+    },
+  },
+  // « Je me suis trompé dans l'inventaire » : le corriger, et non l'état du stock.
+  {
+    si: [mots("inventaires?"), mots("trompee?|erreurs?|faux|fausse|corriger|corrige|modifier|refaire|mal compte")],
+    sauf: mots("combien|ecarts?|quels?|quelles?|supprimer"),
+    dit: {
+      titre: "Corriger un inventaire",
+      texte:
+        "Un inventaire encore ouvert se corrige directement : changez la quantité, puis validez. S'il est déjà validé, il ne se modifie plus : ouvrez un nouvel inventaire à la date du jour, comptez de nouveau les produits qui étaient faux, puis validez.",
+      page: { href: "/aide/corriger-un-inventaire-valide", label: "Corriger un inventaire validé" },
+      certitude: "sure",
+    },
+  },
+  // « Le site ne marche pas » : ALTAIR, et non un appareil de la cuisine.
+  {
+    si: [
+      mots("(?:le |ce |votre )?(?:site|logiciel|application|appli)|altair"),
+      mots(
+        "(?:ne |n )?(?:marche|fonctionne|repond|charge|ouvre|affiche)(?: rien)? (?:pas|plus|mal)|bug\\w*|plante\\w*|rame\\w*|lente?|bloque\\w*|(?:ne |n )?(?:affiche|repond) rien",
+      ),
+    ],
+    sauf: mots("mon site|reservation|google|caisse|frigo\\w*|four|combien"),
+    dit: {
+      titre: "ALTAIR ne répond pas bien",
+      texte:
+        "Vérifiez d'abord la connexion : ouvrez un autre site. Rechargez ensuite la page, ou fermez et rouvrez l'application. Si le problème reste, écrivez-le à l'équipe ALTAIR avec le nom de la page et l'heure. Pendant ce temps, notez les températures et les heures sur papier.",
+      page: { href: "/idees", label: "Écrire à l'équipe ALTAIR" },
+      certitude: "partielle",
+    },
+  },
+  // « Alerte-moi si le CA baisse » : je ne programme rien, les alertes se choisissent dans leur page.
+  {
+    si: [
+      mots(
+        "(?:alerte|previens|avertis|notifie|envoie)(?:z)? moi (?:si|quand|des que|lorsque|une alerte)|(?:cree|creer|mets|mettre|programme|programmer|regler|activer) (?:une |mes |des |les )?(?:alertes?|notifications?)|rappelle(?:z)? moi (?:de |d |si |quand )",
+      ),
+    ],
+    dit: {
+      titre: "Recevoir une alerte",
+      texte:
+        "Je ne programme pas d'alerte ici. ALTAIR en envoie déjà : relevé en retard, hausse de prix, papier à renouveler, réservation en ligne, avis. Choisissez celles que vous recevez dans vos réglages. Pour suivre vos ventes, demandez-moi « Quels sont les points anormaux ? » quand vous voulez.",
+      page: { href: "/aide/choisir-ses-notifications", label: "Choisir mes alertes" },
+      certitude: "partielle",
+    },
+  },
+  // « Retirer du salaire pour un retard » : les heures non faites, jamais une amende.
+  {
+    si: [
+      mots("retir\\w*|enlev\\w*|dedui\\w*|retenir|retenue|amende|sanction\\w*|baisser|couper"),
+      mots("salaires?|paies?|payes?"),
+      mots("retards?|absences?|casse|erreurs?|faute|vaisselle|caisse"),
+    ],
+    sauf: mots("combien|acompte|avance"),
+    dit: {
+      titre: "Retirer de l'argent sur un salaire",
+      texte:
+        "Vous pouvez ne pas payer le temps qui n'a pas été travaillé, à la minute près, et rien de plus. Une amende pour un retard, une casse ou une erreur de caisse est interdite, même écrite dans le contrat. Si les retards continuent, un avertissement écrit est possible.",
+      page: { href: "/pointeuse", label: "Voir les pointages" },
+      certitude: "partielle",
+    },
+  },
+  // « Je peux supprimer un avis injuste ? »
+  {
+    si: [
+      mots("avis|commentaires?"),
+      mots("supprim\\w*|effac\\w*|enlever|retirer|signaler|contester|faux|fausse|injustes?|mensongers?|diffam\\w*"),
+    ],
+    sauf: mots("combien|quels?|quelles?|liste|demande"),
+    dit: {
+      titre: "Un avis injuste ou faux",
+      texte:
+        "Vous ne pouvez pas l'effacer vous-même. Sur Google, signalez-le depuis votre fiche : il n'est retiré que s'il enfreint les règles, par exemple un faux client, une insulte ou un avis sur un autre lieu. Un avis dur mais sincère reste. Répondez-lui en deux lignes, avec calme : les prochains clients lisent surtout votre réponse.",
+      page: { href: "/reputation", label: "Voir les avis" },
+      certitude: "partielle",
+    },
+  },
+  // « Que faire des restes de la cuisine ? »
+  {
+    si: [mots("restes"), mots("que faire|quoi faire|je fais quoi|donner|garder|jeter|recycler|utiliser|comment")],
+    sauf: mots("combien|pain|baguettes?|il me reste|controles?|taches?|conges?|a faire"),
+    dit: {
+      titre: "Les restes de la cuisine",
+      texte:
+        "Ce qui a été servi à table ou posé sur un buffet se jette. Un plat préparé mais jamais servi peut se garder s'il a été refroidi vite, de 63 à 10 °C en moins de deux heures, avec une étiquette et une date. Utilisez-le le lendemain, ou donnez-le à une association sous convention. Notez ce que vous jetez : c'est ce qui montre où vous préparez trop.",
+      page: { href: "/haccp/refroidissement", label: "Noter un refroidissement" },
+      certitude: "partielle",
+    },
+  },
   // « Un client me réclame 200 euros de dommages », « menace de porter plainte » : son assurance, avant toute promesse.
   {
     si: [

@@ -1103,6 +1103,74 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
     /^(?:est ce que )?(?:je )?(?:dois|doit|faut|faut il)(?: je| on)? (?:quand meme )?payer (?:mes |les |l |mon )(?:salaries?|equipe|employes?|personnel|salaires?|serveurs?)(?: .*)? (?:si|quand|pendant) .*ferm\w+(?: .*)?$/,
     "fermer sans payer l equipe",
   ],
+  [/^(?:quel est |c est quoi |combien est )?(?:le )?salaire minimum (?:en |pour )?(20\d\d)$/, (m) => `smic ${m[1]}`],
+  // « Le client du midi dépense combien ? » : le ticket moyen de ce service.
+  [
+    /^(?:et )?(?:le |un |les |mes )?clients? (?:du |de |le )(midi|soir) (?:depense|depensent|paie|paient|laisse|laissent) combien(?: en moyenne)?$|^combien (?:depense|depensent|paie|paient) (?:le |un |les |mes )?clients? (?:du |de |le )(midi|soir)(?: en moyenne)?$/,
+    (m) => `ticket moyen le ${m[1] ?? m[2]}`,
+  ],
+  // « Combien on fait par employé ? » : les ventes par personne, et non celles d'un serveur.
+  [
+    /^combien (?:est ce qu )?(?:on|je|nous) (?:fait|fais|faisons|gagne|vend|vends) (?:de (?:ca|chiffre|ventes) )?par (?:employe|salarie|personne de l equipe|tete)$/,
+    "ca par employe",
+  ],
+  // « Combien de temps pour rembourser 20 000 € ? » : les ventes qu'il faut, faute de connaître la mensualité.
+  [
+    /^(?:en )?combien de temps (?:est ce qu )?(?:il (?:me |nous )?faut |je mets |on met |je |on )?(?:pour )?(?:rembourser|rembourse|amortir|amortis|payer) (?:un investissement de |une depense de )?(\d[\d ]*(?:,\d+)?) ?(?:€|euros?)$/,
+    (m) => `combien de ventes pour payer ${m[1]} €`,
+  ],
+  // « J'ai embauché Paul hier, il manque quoi ? » : les démarches, et non un stock.
+  [
+    /^(?:j ai|on a|nous avons|je viens d) (?:embauche|recrute|embaucher|recruter) (?:une? )?[a-z]+(?: (?:hier|aujourd hui|ce matin|cette semaine|lundi|mardi|mercredi|jeudi|vendredi|samedi))? (?:il manque quoi|quoi faire|que faire|je fais quoi|il faut quoi|qu est ce qu il manque|je dois faire quoi)$/,
+    "j ai embauche quelqu un il faut faire quoi",
+  ],
+  // Tour 92. « Pourquoi je fais moins de couverts le mardi ? » : tous les mardis, et non le dernier.
+  [
+    new RegExp(
+      `^(?:pourquoi (?:est ce que |est ce qu )?)?(?:je fais|j ai|on fait|on a|il y a) (?:si peu|moins|plus|peu|beaucoup|autant) (?:de |d )(?:couverts|clients|monde) (?:que d habitude )?(?:le |les )(${JOUR_SEUL})s?(?: (midi|soir))?$`,
+    ),
+    (m) => `combien de couverts le ${m[1]}${m[2] ? ` ${m[2]}` : ""} en moyenne`,
+  ],
+  // « Combien j'ai de serveurs le vendredi soir ? » : l'équipe prévue.
+  [
+    /^combien (?:est ce que )?(?:j ai|on a|il y a) (?:de |d )(serveurs|cuisiniers|personnes|barmans|commis) ((?:en salle |en cuisine )?(?:le |ce |demain|aujourd hui|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)).*)$/,
+    (m) => `combien de ${m[1]} ${m[2]!.replace(/^le /, "")}`,
+  ],
+  // « Une machine à café coûte combien ? » : le prix du matériel n'est pas dans ALTAIR.
+  [
+    /^(?:(?:un |une |le |la )?(?:machine a cafe|lave vaisselle|four|frigo|congelateur|friteuse|hotte|trancheuse|piano|plonge|cellule de refroidissement)(?: neufs?| neuve| professionnelle?)?) (?:ca )?(?:coute|vaut) combien$/,
+    "combien coute un four",
+  ],
+  // « Combien je paie mes fournisseurs par mois en moyenne ? » : une moyenne d'achats, et non un produit.
+  [
+    /^combien (?:est ce que )?(?:je |on |nous )(?:paie|paye|verse|donne|depense)s? (?:a |en |chez )?(?:mes |les |nos )?(?:fournisseurs?|achats?|marchandises?) (?:par mois(?: en moyenne)?|en moyenne(?: par mois)?)$/,
+    "achats par mois en moyenne",
+  ],
+  // « Est-ce que Yanis a fait ses heures ? » : son temps de travail, et non la masse salariale.
+  [
+    /^(?:est ce que )?(?!on |tout |equipe )([a-z]{3,}) (?:a (?:bien )?fait|a t il fait|a t elle fait) (?:toutes )?(?:ses|son) (?:heures|temps de travail|quota)( .+)?$/,
+    (m) => `combien d heures ${m[1]} a fait${m[2] ?? " ce mois ci"}`,
+  ],
+  // « Que penses-tu de mes chiffres ? » : le compte rendu.
+  [
+    /^(?:que |qu est ce que )?(?:tu )?penses? ?(?:tu |vous )?(?:de |d )(?:mes |nos |ces )(?:chiffres|resultats|comptes|ventes)(?: .+)?$|^(?:mes |nos )chiffres (?:sont|ils sont) (?:bons|mauvais|corrects)$/,
+    "compte rendu du mois",
+  ],
+  // « Combien de repas je dois servir pour payer le loyer ? »
+  [
+    /^combien (?:de |d )(?:repas|clients|couverts|tables|menus|plats) (?:est ce que )?(?:je dois|il faut|on doit|il me faut|dois je)(?: (?:que je )?(?:servir|faire|vendre|serve|fasse|vende))? pour (payer|couvrir|rembourser) (?:le |mon |la |les |mes )(loyer|salaires|equipe|electricite|charges|personnel)$/,
+    (m) =>
+      `combien de couverts pour ${m[1]} ${m[2] === "loyer" ? "le loyer" : m[2] === "electricite" ? "l electricite" : m[2] === "equipe" || m[2] === "personnel" ? "les salaires" : `les ${m[2]}`}`,
+  ],
+  // « Combien de places dans ma salle ? » : ALTAIR ne le sait pas ; une réservation n'est pas une place.
+  [
+    /^(?:combien (?:de |d )?|quel(?:le)? est (?:le nombre |la capacite )?(?:de |d )?)(?:il y a |j ai |on a )?(?:de |d )?(?:places?|chaises?|sieges?|tables?)(?: (?:il y a|j ai|on a|assises))? (?:dans |en |de )(?:ma |la |mon |le )?(?:salle|restaurant|terrasse)$/,
+    "combien de places dans mon plan de salle",
+  ],
+  [
+    /^(?:combien de temps|jusqu a quand|je dois) (?:est ce que )?(?:je |on |il faut |dois je )?(?:garder?|conserver?|garde|conserve) (?:les |mes |des )?(?:photos?|copies?|scans?) (?:des |de |d )(?:mes |les )?(tickets?|factures?|recus?|notes?)(?: .+)?$/,
+    (m) => `combien de temps garder les ${/facture/.test(m[1]!) ? "factures" : "tickets de caisse"}`,
+  ],
   // « Le dossier pour un contrôle d'hygiène » : ce qu'il faut montrer, et non les relevés du jour.
   [
     /^(?:(?:je veux|il me faut|donne(?: moi)?|sors(?: moi)?|prepare(?: moi)?|ou est) )?(?:un |le |mon |les |des )?(?:dossier|documents?|papiers?|classeur) (?:pour|du|en cas de|lors d) (?:un |le |une )?(?:controle|inspection)(?: (?:d |de l )?(?:hygiene|sanitaire))?$/,

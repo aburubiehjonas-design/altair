@@ -26,6 +26,8 @@ const NOTIONS: readonly Notion[] = [
     repris: /frigo|froid|congel|temperature|refriger|panne|materiel/,
     sansTableau: true,
   },
+  // « Combien de kilos de viande achetés ? » : des euros ne donnent pas un poids.
+  { mots: /(?<= |^)combien de (kilos?|kg|litres?)(?= |$)/, repris: /kilo|kg|litre|\d ?l(?: |$)/ },
   // « Le frigo 2 est ok ? » : la température d'un autre frigo ne répond pas.
   {
     mots: /(?<= |^)((?:frigo|congelateur|chambre froide|vitrine) (?:n |numero )?\d{1,2})(?! (?:degres?|°|c)(?= |$))(?= |$)/,
