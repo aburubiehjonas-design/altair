@@ -425,7 +425,7 @@ const MONTER =
 
 /** « La viande est rouge à cœur », « le poulet est rosé », « pas assez cuit » : un défaut de cuisson, vu à l'œil (CA15-82). */
 const PAS_CUIT =
-  /(?<= |^)(?:(?:est|sont|encore|reste|restent|trop|tout|toute|un peu) (?:\w+ )?(?:rouges?|roses?|rosee?s?|crue?s?|sanguinolente?s?)|(?:rouges?|roses?|rosee?s?|crue?s?) (?:a coeur|au coeur|a l interieur|dedans|au milieu|au centre|a l os)|(?:pas|mal|peu) (?:assez |bien |tout a fait )?cuite?s?|(?:du |de )sang (?:a l os|a l interieur|dedans))(?= |$)/;
+  /(?<= |^)(?:(?:est|sont|encore|reste|restent|trop|tout|toute|un peu) (?:\w+ )?(?:rouges?|roses?|rosee?s?|crue?s?|sanguinolente?s?)|(?:rouges?|roses?|rosee?s?|crue?s?) (?:a coeur|au coeur|a l interieur|dedans|au milieu|au centre|a l os)|(?:pas|mal|peu) (?:assez |bien |tout a fait )?cuite?s?|(?:du |de )sang (?:a l os|a l interieur|dedans)|(?:renvoy\w*|renvoi\w*|rapport\w*|servi) (?:\w+ ){1,5}(?:crue?s?|roses?|rosee?s?))(?= |$)/;
 const CUIRE_VOLAILLE: Definition = {
   titre: "Une viande pas assez cuite",
   texte:

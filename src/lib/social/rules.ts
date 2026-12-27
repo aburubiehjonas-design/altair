@@ -99,7 +99,13 @@ export function carouselCrops(ratios: readonly (number | null)[]): number[] {
   if (!first) return [];
   return ratios.flatMap((r, i) => (i && r && Math.abs(inFeed(r) / inFeed(first) - 1) > 0.03 ? [i + 1] : []));
 }
-export const MAX_ATTEMPTS = 3;
+export const MAX_ATTEMPTS = 4;
+/**
+ * Attente avant le nouvel essai (essais déjà faits), en minutes. Le planificateur passe tous les quarts d'heure : 10, 25 et
+ * 55 donnent un essai environ 15 min, 45 min puis 1 h 45 après le premier. Trois essais en 30 min ne passaient ni une panne
+ * d'Instagram d'une heure, ni sa limite d'appels, comptée sur l'heure écoulée.
+ */
+export const RETRY_WAIT_MIN = [10, 25, 55] as const;
 
 /* ──────────────── Heure de Paris ──────────────── */
 

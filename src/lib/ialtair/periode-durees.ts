@@ -192,7 +192,7 @@ export function depuisToujours({ today, has, faire, jour }: Lecture): PeriodeLue
       `depuis le 1er janvier ${annee(today) - 3}`,
     );
   // « Le même jour de l'an dernier » : le même jour de la semaine, 52 semaines avant.
-  if (has("meme jour (?:de )?(?:l )?(?:an|annee) (?:dernier|derniere|passe|passee)"))
+  if (has("meme jour (?:(?:de )?(?:l )?(?:an|annee) (?:dernier|derniere|passe|passee|d avant)|il y a (?:un|1) an)"))
     return jour(addDaysIso(today, -364), "le même jour de la semaine, un an avant");
   return null;
 }

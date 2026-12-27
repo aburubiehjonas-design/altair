@@ -145,6 +145,63 @@ export const estimationDemandee = (texte: string, precision: string | null | und
   TON_ESTIMATION.test(texte) && /(?<= |^)(?:resultat|benefice)(?= |$).* comptable(?= |$)/.test(precision ?? "");
 
 const SUITES: readonly Suite[] = [
+  // « J'ai fait une bonne journée hier ? », puis « meilleure que la semaine d'avant ? » (C15-969).
+  {
+    mots: seule(
+      "(?:c est |c etait )?(?:meilleure?|mieux|pire|moins bien|plus|moins) (?:que|qu) (?:la semaine d avant|la semaine derniere|la semaine precedente|il y a une semaine)",
+    ),
+    apres: ["ca"],
+    question: (a) => {
+      const avant = septJoursAvant(a.quand);
+      if (avant) return `ca ${a.quand} par rapport ${avant.replace(/^le /, "au ")}`;
+      const hier = /^(?:d )?((?:avant )?hier)$/.exec(a.quand)?.[1];
+      return hier ? `ca d ${hier} par rapport a la semaine d avant` : null;
+    },
+  },
+  // « Je suis au-dessus du point mort ? », puis « depuis quel jour ? » (C15-959).
+  {
+    mots: seule("(?:depuis|a partir de|c etait|c est) (?:quel jour|quelle date|quand)"),
+    apres: ["seuil"],
+    question: avec("seuil de rentabilite"),
+  },
+  // « Ma masse salariale est trop haute ? », puis « de combien faut-il la baisser ? » (C15-960).
+  {
+    mots: seule(
+      "(?:de )?combien (?:est ce qu )?(?:il )?(?:faut|faudrait|je dois|dois je)(?: il)?(?: la| le)? (?:la |le )?(?:baisser|reduire|diminuer|descendre|en moins)|(?:elle est |c est )?trop (?:haute?|elevee?)|elle est (?:bonne|correcte|normale)",
+    ),
+    apres: ["personnel"],
+    question: avec("ma masse salariale est trop haute"),
+  },
+  // « Mon plus gros fournisseur ? », puis « je lui ai acheté pour combien cette année ? » (C15-956).
+  {
+    mots: seule(
+      "(?:je |j |on |nous )?(?:lui |leur )(?:ai |a |avons )?(?:achete|commande|paye|pris|verse)(?: (?:pour )?combien)?( .+)?|combien (?:est ce que )?(?:je |on |nous )(?:lui |leur )(?:ai |a |avons )?(?:achete|commande|paye|pris|verse)( .+)?",
+    ),
+    apres: ["achats"],
+    dite: /(?<= |^)(?:plus gros|premier|principal|plus grand) fournisseur(?= |$)/,
+    ecrite: true,
+    question: (a, m) => `quel est mon plus gros fournisseur ${(m[1] ?? m[2] ?? a.quand).trim()}`.trim(),
+  },
+  // « Midi ou soir ? », puis « et le week-end ? » : les deux services encore (C15-961).
+  {
+    mots: seule(
+      "(?:pour |pendant )?(?:le |les |en )(week ends?|semaine|lundis?|mardis?|mercredis?|jeudis?|vendredis?|samedis?|dimanches?)",
+    ),
+    apres: ["ventes_detail", "ca"],
+    dite: /(?<= |^)(?:midi ou (?:le )?soir|soir ou (?:le )?midi|midi et (?:le )?soir|quel service)(?= |$)/,
+    ecrite: true,
+    question: (_, m) => (m[1] === "semaine" ? "midi ou soir en semaine" : `midi ou soir le ${m[1]!.replace(/s$/, "")}`),
+  },
+  // « Compare novembre et décembre », puis « et la masse salariale ? » : les deux mêmes mois (C15-965).
+  {
+    mots: seule(
+      "(?:la |le |les |ma |mon |mes )?(masse salariale|charges|resultat|benefice|marge|cout matiere|couverts|ticket moyen)",
+    ),
+    apres: ["ca", "couverts", "personnel", "resultat", "marge", "matiere", "charges"],
+    dite: /(?<= |^)(?:compare\w*|par rapport|contre|face)(?= |$)/,
+    ecrite: true,
+    question: (a, m) => (a.quand && a.contre ? `${m[1]} ${duMois(a.quand)} par rapport a ${sansDe(a.contre)}` : null),
+  },
   // « Lequel de mes restaurants marche le mieux ? », puis « et le moins bien ? », « de combien ? ».
   {
     mots: seule(
@@ -1261,10 +1318,10 @@ const SUITES: readonly Suite[] = [
     question: (a) =>
       /(?<= |^)(?:remises?|offerts?)(?= |$)/.test(a.question) ? `taux de remises ${a.quand}`.trim() : null,
   },
-  // « Factures à payer », puis « et le total ? » (C19-277).
+  // « Factures à payer », puis « et le total ? » (C19-277), « ça fait combien en tout ? » (C15-973).
   {
     mots: seule(
-      "(?:(?:ca|cela) fait )?(?:le |un |au |en )?(?:montant )?totale?(?: de combien)?|(?:ca|cela) fait combien",
+      "(?:(?:ca|cela) fait )?(?:le |un |au |en )?(?:montant )?totale?(?: de combien)?|(?:(?:ca |cela )(?:fait|represente) )?combien(?: en tout| au total)?|(?:ca|cela) (?:fait|represente) combien(?: en tout| au total)?",
     ),
     apres: ["a_payer"],
     question: pareil,
@@ -1811,6 +1868,28 @@ const APRES_UNE_REGLE: readonly {
   dite: RegExp;
   question: string | ((m: RegExpExecArray, derniere: string) => string);
 }[] = [
+  // « La chambre froide est à 7 », puis « je jette tout ? » (C15-980).
+  {
+    mots: seule(
+      "(?:est ce que )?(?:je |on |il faut |faut il |je dois )*(?:jete?r?|jette|garder?|garde|servir|sers)(?: (?:tout|tous|les produits|ce qu il y a dedans|ca|quoi))?",
+    ),
+    dite: /(?<= |^)(?:chambres? froides?|frigos?|congelateurs?|vitrines?|refrigerateurs?)(?= ).*(?<= )(?:\d+|monte\w*|chaude?)(?= |$)/,
+    question: "le frigo est trop chaud je jette tous les produits",
+  },
+  // « Le jour de l'an, je suis ouvert ? », puis « combien de réservations ? » : ce jour-là, et non aujourd'hui (C15-958).
+  {
+    mots: seule(
+      "(?:j ai |on a |il y a )?(?:combien de |des |les |quelles )?(reservations?|couverts? reserves?)(?: j ai| on a)?",
+    ),
+    dite: /(?<= |^)(?:ouverte?s?|fermee?s?)(?= |$)/,
+    question: (_, derniere) => {
+      const jour =
+        /(?<= |^)(?:jour de l an|1er janvier|noel|\d{1,2} (?:janvier|decembre)|demain(?: soir| midi)?|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: prochain)?)(?= |$)/.exec(
+          derniere,
+        )?.[0];
+      return `combien de reservations ${jour ? (jour === "demain" || /^demain|di( prochain)?$|manche/.test(jour) ? jour : `le ${jour}`) : ""}`.trim();
+    },
+  },
   // « Combien m'a coûté Uber Eats ? », puis « et Deliveroo ? » : la même question pour l'autre plateforme.
   {
     mots: seule("(?:(?:pour|chez|avec|sur) )?(uber(?: eats)?|deliveroo|just eat)"),

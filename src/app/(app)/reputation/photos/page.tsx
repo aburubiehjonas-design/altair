@@ -122,7 +122,9 @@ export default async function GooglePhotosPage({
       {lib.photos.length === 0 ? (
         <div className="mt-4">
           <EmptyState title="Aucune photo pour l'instant">
-            Ajoutez vos photos de plats, de salle ou d&apos;équipe : elles partiront avec vos actualités Google.
+            {manage
+              ? "Ajoutez vos photos de plats, de salle ou d'équipe : elles partiront avec vos actualités Google."
+              : "Les photos ajoutées par l'équipe s'affichent ici."}
           </EmptyState>
         </div>
       ) : (

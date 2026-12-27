@@ -26,7 +26,7 @@ import {
 import { degreAnnonce, temperatureConseillee } from "@/lib/ialtair/froid";
 import { calendrierDemande } from "@/lib/ialtair/calendrier";
 import { urgenceDemandee, blessureDite } from "@/lib/ialtair/urgences";
-import { embaucheDemandee, salaireAugmente } from "@/lib/ialtair/embauche";
+import { demandeUneAugmentation, embaucheDemandee, salaireAugmente } from "@/lib/ialtair/embauche";
 import { usageDemande } from "@/lib/ialtair/usages";
 import { relance } from "@/lib/ialtair/relance";
 import { type Reponse } from "@/lib/ialtair/reponse";
@@ -120,6 +120,12 @@ export function repondreSansContexte(e: Echange, c: Cloture): Reponse | null {
 export function repondreRegle(e: Echange, c: Cloture): Reponse | null {
   const { vue, today, ditBrut, personnes, l, compte } = e;
   const { fin, refuser } = c;
+  // « Sacha demande une augmentation de 10 % » : la même règle que pour « mon cuisinier » (CA15-158).
+  const demande =
+    demandeUneAugmentation(ditBrut) && !embaucheDemandee(ditBrut, true)
+      ? usageDemande("mon cuisinier demande une augmentation")
+      : null;
+  if (demande) return fin([blocDefinition(demande, vue.view)], []);
   // Une personne de l'équipe est nommée, sans montant en euros : son salaire n'est pas lu ici, le calcul se fait sur le montant.
   if (personnes?.cites.length && salaireAugmente(ditBrut) && !embaucheDemandee(ditBrut, true))
     return fin(
