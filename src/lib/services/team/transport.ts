@@ -7,10 +7,11 @@
  * « Transmis » et « À régulariser » viennent de la dernière fin de mois envoyée (payroll_month_closings) : une validation
  * faite après l'envoi ne réécrit rien, elle apparaît comme une correction à transmettre.
  */
+import { myEmployee } from "@/lib/services/team/my-employee";
 import { chacun } from "@/lib/ops/chacun";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { createHash } from "node:crypto";
-import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
@@ -836,13 +837,8 @@ export async function runTransportReminders(
 /* ------------------------------------------------------------------ Côté salarié */
 
 async function me(ctx: AccessContext, dbx: DB) {
-  const [e] = await dbx
-    .select()
-    .from(schema.employees)
-    .where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.userId, ctx.userId)))
-    // Ancien contrat archivé puis réembauche : la fiche active, comme partout dans Mon espace.
-    .orderBy(sql`${schema.employees.archivedAt} IS NULL DESC`, desc(schema.employees.createdAt))
-    .limit(1);
+  // La même fiche que partout dans Mon espace.
+  const e = await myEmployee(ctx, dbx);
   if (!e) throw new TransportError("Votre fiche salarié n'est pas reliée à ce compte.");
   return e;
 }

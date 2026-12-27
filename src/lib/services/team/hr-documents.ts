@@ -2,12 +2,13 @@
  * Documents RH générés (lot 4, étape 4) : contrat, avenant, attestation employeur, certificat de travail.
  * Générés à la demande depuis la fiche salarié, sans saisie supplémentaire ; génération tracée dans l'audit.
  */
+import { myEmployee } from "@/lib/services/team/my-employee";
 import { secteurParDefaut } from "@/lib/team/secteur-mobilite";
 import { fusionner } from "@/lib/web/saisie-fusion";
 import { nomFichier } from "@/lib/format/sans-accent";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { isCalendarDay } from "@/lib/format/date-heure";
-import { and, desc, eq, gte, lte, ne, sql } from "drizzle-orm";
+import { and, eq, gte, lte, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { absenceWhileEmployed, expectedShift } from "@/lib/services/team/expected-shifts";
@@ -40,6 +41,7 @@ import {
   contractKindLabel,
   versionInPeriod,
   versionToday,
+  contractDuration,
 } from "@/lib/team/hr";
 import { monthDays, timesheetDays } from "@/lib/team/timesheet";
 import {
@@ -762,12 +764,7 @@ export async function generateOwnDocument(
   options: DocOptions = {},
 ) {
   assertPermission(ctx, "self.view");
-  const [me] = await dbx
-    .select({ id: schema.employees.id })
-    .from(schema.employees)
-    .where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.userId, ctx.userId)))
-    .orderBy(sql`${schema.employees.archivedAt} IS NULL DESC`, desc(schema.employees.createdAt))
-    .limit(1);
+  const me = await myEmployee(ctx, dbx);
   if (!me) throw new HrDocumentError("Votre compte n'est relié à aucune fiche salarié.");
   let contractId: string | null = null;
   if (kind === "certificat") {
@@ -784,12 +781,7 @@ export async function generateOwnDocument(
  */
 export async function ownAttestationBlocker(ctx: AccessContext, dbx: DB = defaultDb): Promise<string | null> {
   assertPermission(ctx, "self.view");
-  const [me] = await dbx
-    .select({ id: schema.employees.id })
-    .from(schema.employees)
-    .where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.userId, ctx.userId)))
-    .orderBy(sql`${schema.employees.archivedAt} IS NULL DESC`, desc(schema.employees.createdAt))
-    .limit(1);
+  const me = await myEmployee(ctx, dbx);
   if (!me) return "Votre compte n'est relié à aucune fiche salarié.";
   const { employer, person, chains } = await load(ctx, me.id, dbx);
   const missing = missingFor("attestation", employer, person, null);
@@ -925,7 +917,7 @@ async function generate(
       const until = to > t ? t : null;
       const contractLabel =
         inMonth &&
-        `${contractKindLabel(inMonth.kind)}${inMonth.weeklyHours ? `, ${inMonth.weeklyHours.replace(/\.0+$/, "").replace(".", ",")} h par semaine` : ""}`;
+        `${contractKindLabel(inMonth.kind)}${contractDuration(inMonth) ? `, ${contractDuration(inMonth)!.replace("Forfait", "forfait")}` : ""}`;
       blocks = timesheetDoc(
         employer,
         person,

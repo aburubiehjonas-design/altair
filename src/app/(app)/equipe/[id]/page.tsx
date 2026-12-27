@@ -3,7 +3,7 @@ import { ActiveTabInView } from "@/components/ui/active-tab-in-view";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
-import { contractKindLabel } from "@/lib/team/hr";
+import { contractDuration, contractKindLabel } from "@/lib/team/hr";
 import { Alert } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { ArrowLeft, Pencil } from "lucide-react";
@@ -19,7 +19,7 @@ import { FicheHeader } from "./fiche-header";
 import { FicheNotices } from "./fiche-notices";
 import { InformationsSection } from "./informations-section";
 import { AccesSection } from "./acces-section";
-import { dec, TABS } from "./fiche-format";
+import { TABS } from "./fiche-format";
 
 export const metadata: Metadata = { title: "Fiche salarié" };
 
@@ -93,7 +93,7 @@ export default async function EmployeePage({
           sp={sp}
           contractLine={
             current
-              ? `${contractKindLabel(current.kind)}${current.weeklyHours ? ` · ${dec(current.weeklyHours, "h par semaine")}` : ""} · ${current.position}`
+              ? `${contractKindLabel(current.kind)}${contractDuration(current) ? ` · ${contractDuration(current)}` : ""} · ${current.position}`
               : null
           }
         />

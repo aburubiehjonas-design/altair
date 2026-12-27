@@ -271,6 +271,14 @@ export function contractToShow<C extends { id: string; startDate: string; endDat
   return { version, since: chain?.root.startDate ?? version?.startDate ?? null };
 }
 
+/** Durée du contrat en mots : « Forfait en jours », même si l'ancienne durée horaire est gardée ; null si elle manque. */
+export const contractDuration = (c: { weeklyHours: string | null; timeMeasure?: string | null }): string | null =>
+  c.timeMeasure === "jours"
+    ? "Forfait en jours"
+    : c.weeklyHours
+      ? `${String(Number(c.weeklyHours)).replace(".", ",")} h par semaine`
+      : null;
+
 /**
  * Durée hebdomadaire à comparer aux heures faites. Passé au forfait en jours, un contrat garde sa durée d'origine (elle sert à
  * convertir le salaire), mais il n'a plus d'heures dues par semaine : null, comme une durée inconnue (C02-214).

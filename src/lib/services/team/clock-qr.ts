@@ -4,7 +4,7 @@ import { z } from "zod";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
-import { type ClockKind, stateAfter, allowedNext, parisHHMM } from "@/lib/team/clock";
+import { type ClockKind, stateAfter, phoneNext, parisHHMM } from "@/lib/team/clock";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -156,19 +156,14 @@ export async function qrPunchInfo(
   dbx: DB = defaultDb,
 ) {
   const { e, establishmentName } = await qrContext(ctx, establishmentId, token, now, dbx);
-  const mine = await dayEvents(
-    ctx,
-    establishmentId,
-    [await punchDay(ctx, establishmentId, e.id, now, null, dbx)],
-    dbx,
-    e.id,
-  );
+  const day = await punchDay(ctx, establishmentId, e.id, now, null, dbx);
+  const mine = await dayEvents(ctx, establishmentId, [day], dbx, e.id);
   const last = (mine[mine.length - 1]?.kind ?? null) as ClockKind | null;
   return {
     establishmentName,
     firstName: e.firstName,
     state: stateAfter(last),
-    next: allowedNext(last),
+    ...phoneNext(last, day, now),
     since: mine.length ? parisHHMM(mine[mine.length - 1]!.at) : null,
   };
 }
