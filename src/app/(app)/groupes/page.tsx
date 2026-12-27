@@ -12,6 +12,7 @@ import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui/prim
 import { loadScope } from "../scope-data";
 import { db } from "@/lib/db/pool";
 import { closedDays } from "@/lib/services/marketing/post-facts";
+import { closedAmong } from "@/lib/services/reservations/reservations-fermetures";
 import { listLeads } from "@/lib/services/marketing/commercial";
 import { getOnlineSettings } from "@/lib/services/reservations/online-booking";
 import { GroupRequests } from "./requests";
@@ -69,6 +70,14 @@ export default async function GroupesPage({
   const closed = asked.length
     ? await closedDays(s.ctx.organizationId, est.id, asked[0]!, asked[asked.length - 1]!, db)
     : [];
+  // Groupe déjà réservé par le Club pendant des congés ou des travaux notés (C04-321). Une journée seulement fermée à la
+  // réservation en ligne n'est pas dite : elle l'est peut-être pour ce groupe.
+  const shut = await closedAmong(
+    s.ctx,
+    est.id,
+    today,
+    list.items.map((g) => g.day),
+  );
   // Compte du Club non relié et aucun groupe lu : « 0 groupe, 0,00 € » serait une affirmation, on ne sait simplement pas.
   const inconnu = !conn.connected && !list.items.length;
   const months = new Map<string, GroupListItem[]>();
@@ -178,6 +187,11 @@ export default async function GroupesPage({
                           <span className="min-w-0 max-sm:order-3 max-sm:row-start-2 sm:flex-1">
                             <span className="font-medium">{g.agency || "Agence non précisée"}</span>
                             {g.groupName && <span className="text-muted"> · {g.groupName}</span>}
+                            {g.state !== "annulee" && shut.has(g.day) && (
+                              <span className="block text-xs font-semibold text-warning" data-group-closed>
+                                Restaurant noté fermé ce jour-là : prévenez le Club
+                              </span>
+                            )}
                             {g.menuTitle && <span className="block truncate text-xs text-muted">{g.menuTitle}</span>}
                           </span>
                           <span className="num text-right max-sm:order-4 max-sm:row-start-2">

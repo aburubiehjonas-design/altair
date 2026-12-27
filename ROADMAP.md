@@ -1,5 +1,7 @@
 # Feuille de route
 
+**27/12/2026 (v0.13400)** : Marketing, tours 78 à 80 : groupes du Club dits à l'accueil, sur la page Réservations et par IA.LTAIR, et rappelés s'ils tombent un jour de fermeture.
+
 **27/12/2026 (v0.2843)** : Marketing, tours 75 à 77 : allergie écrite par le client mise en rouge, jour de fermeture dit dans la liste des réservations, effacement d'un client encore attendu.
 **27/12/2026 (v0.2850.0)** : Aide, audit 360°, tours 102 à 104 : gestes d'hygiène, de stocks et de recettes rejoués au téléphone, onze guides complétés, nouveautés 0.2796 à 0.2819 ajoutées, 59 questions nouvelles.
 

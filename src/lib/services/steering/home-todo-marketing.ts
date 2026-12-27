@@ -9,7 +9,7 @@ import { failedByPage, failedPosts, postsToApprove } from "@/lib/services/market
 import { listGroupBookings } from "@/lib/services/marketing/group-bookings";
 import { listXhsPosts } from "@/lib/services/marketing/xiaohongshu";
 import { waitingCustomers } from "@/lib/services/reservations/reservations-google";
-import { bookingsWhileClosed } from "@/lib/services/reservations/reservations-fermetures";
+import { bookingsWhileClosed, closedAmong } from "@/lib/services/reservations/reservations-fermetures";
 import { reservationNoticeHref } from "@/lib/reservations/links";
 import type { LectureAccueil } from "@/lib/services/steering/home-todo-lecture";
 
@@ -67,6 +67,9 @@ export function marketingEnAttente({ ctx, packs, now, today, ests, where, can, j
             publish ? unsentCampaigns(ctx, e.id, now) : [],
             answer && can("reservations.manage") ? bookingsWhileClosed(ctx, e.id, today) : null,
           ]);
+          const groupDays = (club?.items ?? []).filter((g) => g.state !== "annulee").map((g) => g.day);
+          const shut = groupDays.length ? await closedAmong(ctx, e.id, today, groupDays) : null;
+          const lost = groupDays.filter((d) => shut?.has(d));
           return fromMarketingWaiting(
             {
               failed: failedByPage(failed, e.id),
@@ -77,6 +80,7 @@ export function marketingEnAttente({ ctx, packs, now, today, ests, where, can, j
               newsToApprove: news.filter((p) => p.status === "brouillon"),
               waiting: wait && { ...wait, href: reservationNoticeHref(e.id, wait.firstDay ?? today) },
               whileClosed: closed && { ...closed, href: reservationNoticeHref(e.id, closed.firstDay ?? today) },
+              groupsClosed: { count: lost.length, firstDay: lost[0] ?? null, href: `/groupes?e=${e.id}` },
               groups: club?.stats.toValidate ?? 0,
               xhs: xhs?.waiting.filter((p) => p.status === "a_valider" && p.scheduledAt >= now).length ?? 0,
             },
