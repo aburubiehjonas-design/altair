@@ -5,6 +5,7 @@
 import { constatDit } from "./constats";
 import { mots, type RegleDite } from "./regles-dites";
 import type { Definition } from "./savoir";
+import { urgencesBloquees } from "./urgences-bloquees";
 
 const ALLERGIE: Definition = {
   titre: "Une réaction allergique",
@@ -19,7 +20,7 @@ const ALLERGIE: Definition = {
 const ENFERMEE: Definition = {
   titre: "Une personne enfermée",
   texte:
-    "Parlez-lui et restez en contact. Dans une chambre froide : ouvrez de l'extérieur, coupez le froid, et appelez le 18 ou le 112 si la porte résiste ou si elle a froid. Dans des toilettes ou une réserve : cherchez la clé ou le passe, tournez le verrou de l'extérieur avec une pièce, ou démontez la poignée. Dans un ascenseur : appuyez sur le bouton d'alarme ou appelez le numéro affiché, et n'essayez pas de la sortir vous-même. Si elle va mal ou ne répond pas, appelez le 18 ou le 112.",
+    "Parlez-lui et restez en contact. Dans une chambre froide : ouvrez de l'extérieur, coupez le froid, et appelez le 18 ou le 112 si la porte résiste ou si elle a froid. Si c'est vous qui êtes dedans, poussez le bouton ou la barre d'ouverture à l'intérieur, tapez sur la porte et appelez le 112. Dans des toilettes ou une réserve : cherchez la clé ou le passe, tournez le verrou de l'extérieur avec une pièce, ou démontez la poignée. Dans un ascenseur : appuyez sur le bouton d'alarme ou appelez le numéro affiché, et n'essayez pas de la sortir vous-même. Si elle va mal ou ne répond pas, appelez le 18 ou le 112.",
 };
 
 const FEU_EN_CUISINE: Definition = {
@@ -372,7 +373,7 @@ const URGENCES: readonly RegleDite[] = [
         "(?:ne |n )?respir\\w* (?:plus|pas)|arret cardiaque|crise cardiaque|inconsciente?|(?:perdu|perd) connaissance|infarctus|coma|(?:s est|s etait|vient de s|est|a fait un) evanoui\\w*|(?:tombee?s?|tourne\\w*) dans les (?:pommes|vapes)|tourne de l oeil|(?:ne |n )?repond\\w* (?:plus|pas) (?:quand (?:je|on) (?:lui|leur) parle|a (?:ma|la) voix|quand (?:je|on) (?:le|la) (?:secoue|touche))|(?:ne |n )?se reveille (?:plus|pas)|(?:tombe\\w*|malaise|par terre|au sol|evanoui\\w*)(?= ).*(?<= )(?:repond\\w*|reagi\\w*|bouge\\w*) (?:plus|pas)|(?:clients?|clientes?|salariee?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|apprentie?|enfant|bebe|(?:table \\d+)|quelqu un|personne|collegue|il|elle) (?:ne |n )?(?:reagit|bouge) (?:plus|pas)",
       ),
     ],
-    sauf: mots("combien"),
+    sauf: mots("combien|a l heure|(?:le |chaque )matins?|tous les"),
     dit: {
       titre: "Une personne ne réagit plus",
       texte:
@@ -596,9 +597,23 @@ const URGENCES: readonly RegleDite[] = [
   },
 ];
 
+const consigne = (titre: string) => URGENCES.find((u) => u.dit.titre === titre)!.dit;
+/** Les cas précis d'abord, puis « on n'arrive pas à réveiller quelqu'un », « à couper le gaz » (CA15-201). */
+const TOUTES: readonly RegleDite[] = [
+  ...URGENCES,
+  ...urgencesBloquees({
+    inconsciente: consigne("Une personne ne réagit plus"),
+    enfermee: ENFERMEE,
+    blessee: PERSONNE_BLESSEE,
+    saigne: consigne("Une personne saigne beaucoup"),
+    machine: consigne("Une personne prise dans une machine"),
+    violente: consigne("Une personne violente"),
+  }),
+];
+
 /** Un danger pour quelqu'un, et rien d'autre. */
 export function dangerDit(texte: string): Definition | null {
-  return URGENCES.find((u) => u.si.every((re) => re.test(texte)) && !u.sauf?.test(texte))?.dit ?? null;
+  return TOUTES.find((u) => u.si.every((re) => re.test(texte)) && !u.sauf?.test(texte))?.dit ?? null;
 }
 
 /** Un danger d'abord, puis un problème annoncé : les deux passent avant tout chiffre enregistré. */

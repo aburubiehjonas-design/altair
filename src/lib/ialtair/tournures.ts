@@ -2314,6 +2314,11 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     /^(?:(?:je|on) (?:me|se) (?:sers|sert|verse|paie|paye|donne) (?:un salaire (?:de )?)?combien|combien (?:je|on) (?:peux |peut |dois |doit )?(?:me|se) (?:verser?|payer?|servir|donner))$/,
     "quel salaire je peux me verser",
   ],
+  // « Un serveur est coincé dans le métro » : un retard, et non un achat.
+  [
+    /^((?:mon |ma |un |une |le |la |l )?\w+) (?:est|reste) (?:coincee?|bloquee?) (?:dans|sur) (?:le |la |les |l )?(?:bouchons?|embouteillages?|metro|train|rer|transports?|route|trafic|circulation|periph\w*)$/,
+    (m) => `${m[1]} est en retard`,
+  ],
 ];
 export function reposer(ecrit: string): string | null {
   for (const [mots, dit] of REPOSEES) {

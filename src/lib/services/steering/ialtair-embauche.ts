@@ -6,8 +6,9 @@ import type { Bloc } from "@/lib/ialtair/reponse";
 import { getPayrollParameters } from "@/lib/services/team/payroll-cost";
 import { smicOn } from "@/lib/team/minimum-wage";
 
-/** Ce qui reste d'un salaire brut non cadre : ordre de grandeur, jamais un bulletin. */
-const NET_SUR_BRUT = "0.78";
+/** Ce qui reste d'un salaire brut non cadre : la part du SMIC officiel au 1er décembre 2026, 1 501,94 € sur 1 897,35 €
+ * (entreprendre.service-public.gouv.fr, actualité A17008, lue le 27/12/2026). Jamais un bulletin. */
+const NET_SUR_BRUT = "0.7916";
 
 const pct = (v: string) => `${toDecimal(v).toString().replace(".", ",")} %`;
 
@@ -42,7 +43,7 @@ export async function coutEmbauche(
     return {
       ...base,
       titre: "Salaire net estimé",
-      texte: `Environ ${formatEUR(Money.of(toDecimal(brut.toFixed()).times(NET_SUR_BRUT).div(10).toDecimalPlaces(0).times(10).toFixed(2)))} net par mois avant impôt, pour ${formatEUR(brut)} brut${e.brut ? "" : ` au SMIC et ${payees} h par semaine`}. Je compte 22 % de cotisations du salarié, l'ordre de grandeur pour un salarié non cadre. Pour un cadre, comptez plutôt 25 %.`,
+      texte: `Environ ${formatEUR(Money.of(toDecimal(brut.toFixed()).times(NET_SUR_BRUT).div(10).toDecimalPlaces(0).times(10).toFixed(2)))} net par mois avant impôt, pour ${formatEUR(brut)} brut${e.brut ? "" : ` au SMIC et ${payees} h par semaine`}. Je compte environ 21 % de cotisations du salarié, l'ordre de grandeur pour un salarié non cadre. Pour un cadre, comptez plutôt 25 %.`,
       aSavoir: [
         "Estimation : la mutuelle, les repas, les primes et l'impôt changent la somme versée. Seul le bulletin de paie fait foi. Le convertisseur officiel est sur mon-entreprise.urssaf.fr.",
       ],

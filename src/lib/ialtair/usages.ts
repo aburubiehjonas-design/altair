@@ -6330,6 +6330,21 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // « L'équipe est à bout de souffle » : sa fatigue, et non le planning (CA15-202).
+  {
+    si: [
+      mots("equipe|salaries|serveurs|cuisiniers|brigade"),
+      mots("a bout(?: de souffle)?|epuisee?s?|essoufflee?s?|crevee?s?|fatiguee?s?|sur les rotules|en burn out"),
+    ],
+    sauf: mots("combien|stocks?|patron|salaire"),
+    dit: {
+      titre: "Une équipe fatiguée",
+      texte:
+        "Regardez d'abord les heures : demandez-moi « Qui a fait des heures sup cette semaine ? » et vérifiez que chacun a eu ses jours de repos. Ensuite, allégez ce que vous pouvez dès demain : une carte plus courte, un renfort sur le service le plus dur, une vraie pause. Parlez à chacun seul à seul, et demandez ce qui pèse le plus. Si quelqu'un va mal, proposez-lui de voir son médecin ou la médecine du travail.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
   {
     si: [
       mots(
