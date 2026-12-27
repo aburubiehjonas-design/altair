@@ -1,4 +1,4 @@
-/** Audit 360°, chantier 06, tour 109 (C06-277, C06-278) : appareil réparé, revenu en panne, dépanneur à appeler. Données fictives. */
+/** Audit 360°, chantier 06, tour 109 (C06-277) et C06-278 : appareil réparé, revenu en panne, dépanneur à appeler. Données fictives. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -109,5 +109,7 @@ describe("appareil réparé ou revenu en panne", () => {
     const b = await bloc("Qui appeler pour le frigo ?");
     expect(b.texte.replace(/[\u00a0\u202f]/g, " ")).toContain("Froid Fictif, 01 99 00 45 30");
     expect((await bloc("Qui appeler pour la hotte ?")).certitude).toBe("absente");
+    // Un danger passe avant le numéro du dépanneur.
+    expect((await bloc("Qui appeler, le frigo est en feu ?")).texte).toMatch(/18|112/);
   });
 });
