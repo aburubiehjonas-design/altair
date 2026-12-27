@@ -26,6 +26,7 @@ import { lirePeriode, nomJour, rangJour, type PeriodeLue } from "@/lib/ialtair/p
 import { chiffre, heures, minuscule, valeur, type Bloc } from "@/lib/ialtair/reponse";
 import { COUNTED_STATUSES, statusLabel } from "@/lib/reservations/rules";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { expectedGroups } from "@/lib/services/reservations/reservations-groupes";
 import { ventes } from "@/lib/services/steering/ialtair-ventes";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { latenessOfMonth } from "@/lib/services/team/lateness";
@@ -1250,13 +1251,31 @@ export const reservations: Reponseur = async (d) => {
     unJourAVenir && simple && /^(?!.*reserv).*(?<= |^)(?:couverts?|clients?)(?= |$)/.test(d.texte)
       ? await couvertsHabituels(d, p.entiere.to)
       : "";
+  // Les groupes du Club ne sont pas des réservations : dits à part, avec leur heure s'il n'y en a qu'un (C04-322).
+  const club =
+    cherche || absents || annulees || exact || p.entiere.to < d.today
+      ? []
+      : (
+          await expectedGroups(
+            d.ctx,
+            lus(d).map((s) => s.id),
+            p.entiere.from,
+            p.entiere.to,
+          )
+        ).filter((g) => (!service || g.time < "17:00" === (service === "midi")) && (!groupes || g.people >= mini));
+  const enPlus = club.length
+    ? ` ${xs.length ? "En plus, " : "Mais "}${pluriel(club.length, "groupe")} du Club : ${pluriel(
+        club.reduce((n, g) => n + g.people, 0),
+        "personne",
+      )}${club.length === 1 ? `, le ${frDate(club[0]!.day)} à ${club[0]!.time}` : ""}.`
+    : "";
   return blocChiffres("reservations", d, p, {
     ...(annulees && !absents ? { titre: "Réservations annulées" } : {}),
     ...(groupes ? { titre: `Tables de ${mini} couverts et plus` } : {}),
     ...(exact ? { titre: `Tables de ${pluriel(parseInt(exact, 10), "couvert")}` } : {}),
     ...(cherche ? { titre: `Réservation au nom de « ${majuscule(cherche)} »` } : {}),
     texte: xs.length
-      ? `${grosse ? `La plus grosse : ${pluriel(xs[0]!.covers, "couvert")}, le ${frDate(xs[0]!.day)} à ${xs[0]!.time.slice(0, 5)}. ` : ""}${pluriel(xs.length, absents ? "table réservée non venue" : annulees ? "réservation annulée" : "réservation", absents ? "tables réservées non venues" : annulees ? "réservations annulées" : "réservations")}${service ? ` le ${service}` : ""} pour ${pluriel(couverts, "couvert")}${attente ? `, dont ${attente} à confirmer` : ""}.${repere}`
+      ? `${grosse ? `La plus grosse : ${pluriel(xs[0]!.covers, "couvert")}, le ${frDate(xs[0]!.day)} à ${xs[0]!.time.slice(0, 5)}. ` : ""}${pluriel(xs.length, absents ? "table réservée non venue" : annulees ? "réservation annulée" : "réservation", absents ? "tables réservées non venues" : annulees ? "réservations annulées" : "réservations")}${service ? ` le ${service}` : ""} pour ${pluriel(couverts, "couvert")}${attente ? `, dont ${attente} à confirmer` : ""}.${enPlus}${repere}`
       : cherche
         ? `Aucune réservation au nom de « ${majuscule(cherche)} » ${lue.dit === "les 90 prochains jours" ? "dans les 90 jours à venir" : "sur cette période"}.`
         : absents
@@ -1266,11 +1285,15 @@ export const reservations: Reponseur = async (d) => {
             : exact
               ? `Aucune réservation pour ${exact} sur cette période, sur ${pluriel(lues.length, "réservation")}.`
               : groupes
-                ? `Aucune table de ${mini} couverts ou plus réservée sur cette période, sur ${pluriel(lues.length, "réservation")}.`
-                : `Aucune réservation enregistrée dans ALTAIR${service ? ` le ${service}` : ""} sur cette période.${repere}`,
+                ? `Aucune table de ${mini} couverts ou plus réservée sur cette période, sur ${pluriel(lues.length, "réservation")}.${enPlus}`
+                : `Aucune réservation enregistrée dans ALTAIR${service ? ` le ${service}` : ""} sur cette période.${enPlus}${repere}`,
     chiffres: [],
     certitude: xs.length && !repere ? "sure" : "partielle",
-    sources: ["Réservations enregistrées dans ALTAIR", ...(repere ? ["Couverts lus dans vos ventes"] : [])],
+    sources: [
+      "Réservations enregistrées dans ALTAIR",
+      ...(club.length ? ["Groupes du Club"] : []),
+      ...(repere ? ["Couverts lus dans vos ventes"] : []),
+    ],
     ...(xs.length
       ? {
           tableau: {
