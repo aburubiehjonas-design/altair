@@ -59,7 +59,15 @@ const DAY_MS = 20 * 3600_000;
  */
 export const AUDIT_CHECK_BUDGET_MS = 60_000;
 
-export async function checkOneChain(organizationId: string, now: Date, dbx: DB = defaultDb) {
+type Check = typeof schema.auditChainChecks.$inferSelect;
+
+/** `alerter` part dans la même transaction que le résultat : un échec de l'alerte laisse le contrôle à refaire au passage suivant (C16-239). */
+export async function checkOneChain(
+  organizationId: string,
+  now: Date,
+  dbx: DB = defaultDb,
+  alerter?: (tx: Parameters<Parameters<DB["transaction"]>[0]>[0], broken: Check) => Promise<void>,
+) {
   const C = schema.auditChainChecks;
   const t0 = Date.now();
   const [bad, count, last, prev] = await Promise.all([
@@ -100,21 +108,24 @@ export async function checkOneChain(organizationId: string, now: Date, dbx: DB =
       reason = "fin de la chaîne réécrite depuis le contrôle précédent";
     }
   }
-  const [row] = await dbx
-    .insert(C)
-    .values({
-      organizationId,
-      checkedAt: now,
-      ok: !reason,
-      lines: Number(count.rows[0]?.n ?? 0),
-      lastSeq: l ? Number(l.s) : null,
-      lastHash: l?.h ?? null,
-      brokenSeq,
-      reason,
-      durationMs: Date.now() - t0,
-    })
-    .returning();
-  return row!;
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(C)
+      .values({
+        organizationId,
+        checkedAt: now,
+        ok: !reason,
+        lines: Number(count.rows[0]?.n ?? 0),
+        lastSeq: l ? Number(l.s) : null,
+        lastHash: l?.h ?? null,
+        brokenSeq,
+        reason,
+        durationMs: Date.now() - t0,
+      })
+      .returning();
+    if (!row!.ok) await alerter?.(tx, row!);
+    return row!;
+  });
 }
 
 type PlatformChain = "intact" | "altere" | "impossible";
@@ -149,18 +160,17 @@ export async function runAuditChainChecks(
       break;
     }
     try {
-      const r = await checkOneChain(o.id, now, dbx);
-      out.checked++;
-      if (r.ok) continue;
-      out.broken++;
-      const who = await membersWith(dbx, o.id, "audit.view");
-      await dispatchNotification(dbx, o.id, who, {
-        category: "securite",
-        kind: "journal_altere",
-        title: "Journal d'audit : contrôle de la nuit en échec",
-        body: `${r.reason}${r.brokenSeq === null ? "" : ` (ligne n° ${r.brokenSeq})`}. Prévenez l'exploitant : la dernière sauvegarde fait foi.`,
-        href: "/administration/journal",
+      const r = await checkOneChain(o.id, now, dbx, async (tx, b) => {
+        await dispatchNotification(tx, o.id, await membersWith(tx, o.id, "audit.view"), {
+          category: "securite",
+          kind: "journal_altere",
+          title: "Journal d'audit : contrôle de la nuit en échec",
+          body: `${b.reason}${b.brokenSeq === null ? "" : ` (ligne n° ${b.brokenSeq})`}. Prévenez l'exploitant : la dernière sauvegarde fait foi.`,
+          href: "/administration/journal",
+        });
       });
+      out.checked++;
+      if (!r.ok) out.broken++;
     } catch (e) {
       out.failed++;
       console.error(`[audit] contrôle de la chaîne en échec pour ${o.id}`, e);

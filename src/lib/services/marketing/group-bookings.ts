@@ -8,7 +8,7 @@
  * - Tarifs confidentiels : prix, TVA et totaux renvoyés seulement avec reservations.manage.
  * - Planning RH : couverts de groupe de chaque jour (team.view suffit, sans aucun prix).
  */
-import { and, asc, desc, eq, gte, lte, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, lt, lte, ne, notInArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, hasPermission, memberSubject, type AccessContext } from "@/lib/auth/permissions";
@@ -654,33 +654,84 @@ export async function disconnectClub(ctx: AccessContext, establishmentId: string
   });
 }
 
+/** Dernière lecture du Club dont les mouvements ont été annoncés, dans la configuration de la connexion. */
+const ANNONCE = "annonceJusqua";
+
+/** Mouvements enregistrés par une lecture passée mais jamais annoncés : son alerte avait échoué (C16-238). */
+async function unannounced(
+  ctx: AccessContext,
+  establishmentId: string,
+  since: Date,
+  now: Date,
+  events: readonly GroupEvent[],
+  dbx: Tx,
+): Promise<GroupEvent[]> {
+  const fresh = [...new Set(events.map((e) => e.id))];
+  const rows = await dbx
+    .select({ g: sansFichiers(G), kind: GC.kind, changes: GC.changes })
+    .from(GC)
+    .innerJoin(G, eq(G.id, GC.groupBookingId))
+    .where(
+      and(
+        eq(GC.organizationId, ctx.organizationId),
+        eq(G.establishmentId, establishmentId),
+        eq(GC.origin, "compte"),
+        gt(GC.createdAt, since),
+        lt(GC.createdAt, now),
+        fresh.length ? notInArray(G.id, fresh) : undefined,
+      ),
+    )
+    .orderBy(asc(GC.createdAt));
+  // Plusieurs mouvements du même groupe : le dernier dit où l'on en est.
+  const last = new Map<string, GroupEvent>();
+  for (const r of rows)
+    last.set(r.g.id, {
+      id: r.g.id,
+      kind: r.kind as GroupEvent["kind"],
+      group: toPivot(r.g),
+      changes: r.changes as FieldChange[],
+    });
+  return [...last.values()];
+}
+
 /**
  * Groupe arrivé, changé ou annulé chez le Club : les personnes qui gèrent les réservations de cet établissement sont
- * prévenues (C04-250). Avant, 46 couverts annulés la veille ne se voyaient qu'en ouvrant la page.
+ * prévenues (C04-250). Avant, 46 couverts annulés la veille ne se voyaient qu'en ouvrant la page. L'alerte et la date
+ * jusqu'où tout est annoncé vont ensemble : si l'une échoue, la lecture suivante reprend ce qui n'a pas été dit (C16-238).
  */
 async function announceGroups(
   ctx: AccessContext,
+  c: { id: string; since: Date },
   establishmentId: string,
   events: readonly GroupEvent[],
   now: Date,
   trigger: "manual" | "auto",
   dbx: DB,
 ) {
-  const alert = groupAlert(events, todayParis(now));
-  if (!alert) return;
-  const to = await membersWith(
-    dbx,
-    ctx.organizationId,
-    "reservations.manage",
-    establishmentId,
-    trigger === "manual" ? ctx.userId : null,
-  );
-  await notify(dbx, ctx.organizationId, to, {
-    kind: "groupe_club",
-    title: alert.title,
-    body: alert.body,
-    href: alert.groupId ? `/groupes/${alert.groupId}` : `/groupes?e=${establishmentId}`,
-    establishmentId,
+  await dbx.transaction(async (tx) => {
+    const late = await unannounced(ctx, establishmentId, c.since, now, events, tx);
+    await tx
+      .update(IC)
+      .set({
+        publicConfig: sql`coalesce(${IC.publicConfig}, '{}'::jsonb) || ${JSON.stringify({ [ANNONCE]: now.toISOString() })}::jsonb`,
+      })
+      .where(eq(IC.id, c.id));
+    const alert = groupAlert([...late, ...events], todayParis(now));
+    if (!alert) return;
+    const to = await membersWith(
+      tx,
+      ctx.organizationId,
+      "reservations.manage",
+      establishmentId,
+      trigger === "manual" ? ctx.userId : null,
+    );
+    await notify(tx, ctx.organizationId, to, {
+      kind: "groupe_club",
+      title: alert.title,
+      body: alert.body,
+      href: alert.groupId ? `/groupes/${alert.groupId}` : `/groupes?e=${establishmentId}`,
+      establishmentId,
+    });
   });
 }
 
@@ -728,16 +779,23 @@ export async function syncClub(
     const [encore] = await dbx.select({ id: IC.id }).from(IC).where(connexionInchangee(c));
     if (!encore) throw new GroupBookingError("Le compte du Club a été retiré ou changé pendant la lecture.");
     // Première lecture d'un compte : tout est nouveau, la personne qui relie a la liste sous les yeux.
+    const dite = (c.publicConfig as { [ANNONCE]?: string } | null)?.[ANNONCE];
+    const since = dite ? new Date(dite) : (c.lastSyncAt ?? now);
     const annoncer = async (events: GroupEvent[]) => {
       if (c.lastSyncAt)
-        await announceGroups(ctx, establishmentId, events, now, trigger, dbx).catch(
+        await announceGroups(ctx, { id: c.id, since }, establishmentId, events, now, trigger, dbx).catch(
           logged("groupes du Club, alerte", undefined),
         );
     };
     const s = await applyClubGroups(ctx, establishmentId, read, "compte", now, dbx, annoncer);
     s.skipped.push(...(read.skipped ?? []));
     // Motif par groupe resté sans fiche (montré sur sa page) : remplacé à chaque lecture.
-    const publicConfig = { ...(c.publicConfig as Record<string, unknown>), pdfMissing: read.pdfMissing ?? {} };
+    const publicConfig = {
+      ...(c.publicConfig as Record<string, unknown>),
+      pdfMissing: read.pdfMissing ?? {},
+      // Gardée telle quelle tant que l'alerte n'est pas partie : c'est elle qui dit d'où reprendre.
+      [ANNONCE]: since.toISOString(),
+    };
     await dbx
       .update(IC)
       .set({ status: "connected", lastSyncAt: now, lastError: null, publicConfig })
