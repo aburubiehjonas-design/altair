@@ -28,6 +28,7 @@ import {
 import { Encodings, Font, FontNames } from "@pdf-lib/standard-fonts";
 import { openPdf } from "./open-pdf";
 import { PdfEngineError, oneJobAtATime, runEngine, withWorkDir } from "./exec";
+import { joinedDrawnFonts } from "./drawn-font";
 import { plainXml } from "./parse";
 import { preparePdf, type InputFile } from "./prepare";
 import { streamBytes } from "./stream-bytes";
@@ -135,7 +136,7 @@ function attrs(s: string): Record<string, string> {
   return o;
 }
 
-type Word = { x0: number; y0: number; x1: number; y1: number; t: string; f?: string };
+export type Word = { x0: number; y0: number; x1: number; y1: number; t: string; f?: string };
 
 /** Mots de `pdftotext -bbox` (points, flottants) en fractions de la page. Règle pure. */
 export function parseBboxWords(html: string, landscape: boolean): Word[] {
@@ -159,6 +160,28 @@ export function parseBboxWords(html: string, landscape: boolean): Word[] {
   return out;
 }
 
+/** Ligne de base d'un mot : Poppler place le haut du cadre à 0,95 fois la taille au-dessus, le bas à 0,35 en dessous. */
+export const baseOf = (w: { y0: number; y1: number }) => w.y0 + ((w.y1 - w.y0) * 0.95) / 1.3;
+
+/** Mots rangés par hauteur, rendus dans leur ordre de lecture : chaque ligne ne regarde que ses voisins, pas toute la page. */
+function heightIndex(words: readonly Word[], at: (w: Word) => number) {
+  const list = words.map((w, i) => ({ w, i, y: at(w) })).sort((a, b) => a.y - b.y);
+  const first = (y: number) => {
+    let [low, high] = [0, list.length];
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if (list[mid]!.y < y) low = mid + 1;
+      else high = mid;
+    }
+    return low;
+  };
+  return (from: number, to: number): Word[] => {
+    const out: typeof list = [];
+    for (let k = first(from); k < list.length && list[k]!.y <= to; k++) out.push(list[k]!);
+    return out.sort((a, b) => a.i - b.i).map((x) => x.w);
+  };
+}
+
 /**
  * Affine le cadre de chaque ligne avec les mots qu'il contient (même ligne de base, même étendue), et la coupe là où
  * les mots sont très espacés (un prix, puis une icône, puis un autre prix) : chaque morceau se corrige à sa place.
@@ -167,18 +190,47 @@ export function parseBboxWords(html: string, landscape: boolean): Word[] {
 export function refineLines(lines: TextLine[], words: Word[], pageW: number, pageH: number): TextLine[] {
   // Un même morceau lu deux fois (texte doublé par le logiciel d'origine) n'est proposé qu'une fois.
   const seen = new Set<string>();
+  const byTop = heightIndex(words, (w) => w.y0);
+  const byBase = heightIndex(
+    words.filter((w) => w.f),
+    baseOf,
+  );
   return lines.flatMap(split).filter((l) => {
     const k = `${l.x.toFixed(4)}:${l.y.toFixed(4)}`;
     if (seen.has(k)) return false;
     seen.add(k);
     return true;
   });
+  /** Mots d'une ligne dont les deux lectures n'ont pas la même hauteur (lettres dessinées) : la rangée qui dit le même texte. */
+  function rowOf(l: Omit<TextLine, "wordFonts">): Word[] {
+    const near = byBase(l.y, l.y + l.h)
+      .filter((w) => {
+        const x = (w.x0 + w.x1) / 2;
+        return x > l.x && x < l.x + l.w && baseOf(w) > l.y && baseOf(w) < l.y + l.h;
+      })
+      .sort((a, b) => a.x0 - b.x0);
+    const letters = (t: string) => t.normalize("NFKC").replace(/\s/g, "");
+    for (const first of near.slice(0, 20)) {
+      const row = near.filter((w) => Math.abs(baseOf(w) - baseOf(first)) < 0.1 * (first.y1 - first.y0));
+      if (row[0] === first && letters(row.map((w) => w.t).join("")) === letters(l.text)) return row;
+    }
+    return [];
+  }
   function split({ wordFonts, ...l }: TextLine): TextLine[] {
     const tol = l.h * 0.35;
     // Un mot à cheval sur deux styles (« **Modèle**, ») est lu d'un bloc : chaque ligne n'en prend que ce qui lui revient.
     const edge = 1 / Math.max(1, pageW);
+    // Un autre morceau de la page porte-t-il le reste de ce mot ? Deux polices n'ont pas la même hauteur : un tiers suffit.
+    let level: TextLine[] | undefined;
+    const shared = (w: Word) =>
+      (level ??= lines.filter((o) => o.y < l.y + l.h + tol && o.y + o.h > l.y - tol)).some(
+        (o) =>
+          (o.x !== l.x || o.y !== l.y || o.text !== l.text) &&
+          Math.min(o.y + o.h, w.y1) - Math.max(o.y, w.y0) > 0.3 * Math.min(o.h, w.y1 - w.y0) &&
+          Math.min(w.x1, o.x + o.w) - Math.max(w.x0, o.x) > edge / 2,
+      );
     const tokens = l.text.split(" ");
-    const inside = words
+    const inside = byTop(l.y - tol, l.y + tol)
       .filter(
         (w) =>
           Math.abs(w.y0 - l.y) < tol &&
@@ -189,9 +241,22 @@ export function refineLines(lines: TextLine[], words: Word[], pageW: number, pag
         ...w,
         x0: w.x0 < l.x - edge ? l.x : w.x0,
         x1: w.x1 > l.x + l.w + edge ? l.x + l.w : w.x1,
+        from: w,
       }))
       .sort((a, b) => a.x0 - b.x0)
-      .map((w, i, all) => (all.length === tokens.length ? { ...w, t: tokens[i]!, f: wordFonts?.[i] } : w));
+      .map(({ from, ...w }, i, all) => {
+        if (all.length !== tokens.length) return w;
+        // Une parenthèse rangée dans une autre police échappe à la lecture par ligne, pas à la lecture par mot.
+        const seen = w.t.replace(/\s+/g, " ").trim();
+        const [before, after] = seen.split(tokens[i]!, 2);
+        const signs = /^[\p{P}\p{S}]+$/u.test(`${before}${after ?? "x"}`);
+        const more = signs && !shared(from);
+        const t = more ? seen : tokens[i]!;
+        if (more) [w.x0, w.x1] = [from.x0, from.x1];
+        return { ...w, t, f: w.f ?? wordFonts?.[i] };
+      });
+    const row = rowOf(l);
+    if (row.length > inside.length) inside.splice(0, inside.length, ...row);
     if (!inside.length) return [l];
     const groups: Word[][] = [[inside[0]!]];
     for (const w of inside.slice(1)) {
@@ -205,13 +270,22 @@ export function refineLines(lines: TextLine[], words: Word[], pageW: number, pag
         y = Math.min(...g.map((w) => w.y0));
       return { x, y, w: Math.max(...g.map((w) => w.x1)) - x, h: Math.max(...g.map((w) => w.y1)) - y };
     };
-    if (groups.length === 1) return [{ ...l, ...box(inside), font: inside[0]!.f ?? l.font }];
+    if (groups.length === 1) {
+      const text = inside.length === tokens.length ? inside.map((w) => w.t).join(" ") : l.text;
+      return [{ ...l, ...box(inside), text, font: inside[0]!.f ?? l.font }];
+    }
     return groups.map((g) => ({ ...l, ...box(g), text: g.map((w) => w.t).join(" "), font: g[0]!.f ?? l.font }));
   }
 }
 
 /** Lignes de texte d'une page (Poppler). `path` = PDF déjà déchiffré par `preparePdf`. */
-export async function readTextLines(dir: string, path: string, page: number): Promise<TextLine[]> {
+export async function readTextLines(
+  dir: string,
+  path: string,
+  page: number,
+  /** Complète les mots lus par Poppler (police des lettres dessinées). */
+  named: (words: Word[]) => Word[] = (words) => words,
+): Promise<TextLine[]> {
   const pg = ["-f", String(page), "-l", String(page)];
   const r = await runEngine(
     "pdftohtml",
@@ -229,7 +303,7 @@ export async function readTextLines(dir: string, path: string, page: number): Pr
     b.code === 0
       ? refineLines(
           lines,
-          parseBboxWords(b.stdout.toString("utf8"), shown.width > shown.height),
+          named(parseBboxWords(b.stdout.toString("utf8"), shown.width > shown.height)),
           shown.width,
           shown.height,
         )
@@ -526,6 +600,8 @@ export interface DocFont {
   serif: boolean;
   bold: boolean;
   italic: boolean;
+  /** Lettres dessinées (Type 3) : Poppler devine leur taille, elle se déduit de la largeur de la ligne. */
+  drawn: boolean;
   /** Chasse de chaque code (millièmes de la taille), lue dans /W ou /Widths ; null si la police n'en donne pas. */
   widths: { map: Map<number, number>; dflt: number } | null;
 }
@@ -617,10 +693,22 @@ function simpleWidths(
   return { map, dflt: numOf(desc?.lookup(PDFName.of("MissingWidth"))) ?? 0 };
 }
 
+/** Lettres dessinées (Type 3) : leurs chasses, données dans le repère de la police, ramenées en millièmes ; null si on ne sait pas. */
+function drawnWidths(f: PDFDict, reads: Reads): { map: Map<number, number>; dflt: number } | null {
+  const m = f.lookup(PDFName.of("FontMatrix"));
+  if (!(m instanceof PDFArray) || !(f.lookup(PDFName.of("Widths")) instanceof PDFArray)) return null;
+  const [across, up] = [numOf(m.lookup(0)) ?? 0, numOf(m.lookup(1)) ?? 0];
+  const w = across > 0 && !up ? simpleWidths(f, null, reads) : null;
+  return w && { map: new Map([...w.map].map(([code, v]) => [code, v * across * 1000])), dflt: 0 };
+}
+
 /** Chasses d'une police de la page, pour suivre le texte lettre à lettre ; null si on ne sait pas les lire. */
 export function glyphWidths(f: PDFDict, reads: Reads): { bytes: 1 | 2; map: Map<number, number>; dflt: number } | null {
   const sub = f.lookup(PDFName.of("Subtype"));
-  if (sub === PDFName.of("Type3")) return null;
+  if (sub === PDFName.of("Type3")) {
+    const w = drawnWidths(f, reads);
+    return w && { bytes: 1, ...w };
+  }
   if (sub !== PDFName.of("Type0")) {
     const w = simpleWidths(f, null, reads);
     return w && { bytes: 1, ...w };
@@ -662,7 +750,7 @@ export function docFonts(doc: PDFDocument): DocFont[] {
       }
   };
   for (const page of doc.getPages()) walk(page.node.Resources(), 0);
-  return out;
+  return [...out, ...joinedDrawnFonts(ctx, out)];
 }
 
 /** Hauteurs des polices que tout lecteur connaît, quand le PDF ne les donne pas. */
@@ -691,13 +779,29 @@ export function lineSize(height: number, span: number, read: number): number {
   return Math.abs(exact - read) <= 0.35 + 0.03 * read ? exact : read;
 }
 
+/** Nom d'une police. Lettres dessinées (pages imprimées par Chrome) : il n'est que dans sa description. */
+export function fontName(f: PDFDict): string {
+  const about = f.lookup(PDFName.of("FontDescriptor"));
+  const base =
+    f.lookup(PDFName.of("BaseFont")) ??
+    (about instanceof PDFDict ? about.lookup(PDFName.of("FontName")) : undefined) ??
+    f.lookup(PDFName.of("Name"));
+  return base instanceof PDFName ? base.decodeText() : "";
+}
+
 function describeFont(f: PDFDict, ref: PDFRef, reads: Reads): DocFont | null {
   if (reads.left <= 0) return null;
-  const base = f.lookup(PDFName.of("BaseFont"));
-  const name = base instanceof PDFName ? base.decodeText() : "";
-  if (!name) return null;
   let desc = f.lookup(PDFName.of("FontDescriptor"));
+  const name = fontName(f);
+  if (!name) return null;
   const sub = f.lookup(PDFName.of("Subtype"));
+  const drawn = sub === PDFName.of("Type3");
+  if (drawn) {
+    // Entre 500 et 4 096 unités par taille, comme toute police ; sinon la taille ne se lit pas en points.
+    const m = f.lookup(PDFName.of("FontMatrix"));
+    const unit = m instanceof PDFArray ? (numOf(m.lookup(0)) ?? 0) : 0;
+    if (unit < 1 / 4100 || unit > 1 / 490) return null;
+  }
   let cid: PDFDict | null = null;
   if (sub instanceof PDFName && sub.asString() === "/Type0") {
     const kids = f.lookup(PDFName.of("DescendantFonts"));
@@ -739,7 +843,8 @@ function describeFont(f: PDFDict, ref: PDFRef, reads: Reads): DocFont | null {
         : false,
     bold: weight >= 600 || /bold|black|heavy|semibold|demi/i.test(plain) || (flags & 0x40000) !== 0,
     italic: (flags & 64) !== 0 || /italic|oblique/i.test(plain),
-    widths: cid ? cidWidths(cid, reads) : simpleWidths(f, d, reads),
+    drawn,
+    widths: cid ? cidWidths(cid, reads) : drawn ? drawnWidths(f, reads) : simpleWidths(f, d, reads),
   };
 }
 
@@ -754,6 +859,7 @@ export function findDocFont(fonts: DocFont[], name: string, original: string, te
     (text ? same.find((f) => fits(f, text) && fits(f, original)) : undefined) ??
     (text ? same.find((f) => fits(f, text)) : undefined) ??
     same.find((f) => fits(f, original)) ??
+    same.findLast((f) => f.drawn) ??
     same[0] ??
     null
   );

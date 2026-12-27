@@ -40,7 +40,8 @@ describe("e-mails de réservation", () => {
   });
   it("le client ne lit pas les mots de l'équipe", () => {
     expect(clientStatus("en_attente")).toBe("En attente de la réponse du restaurant");
-    expect(["confirmee", "arrivee", "terminee", "no_show", "annulee"].map(clientStatus)).toEqual([
+    expect(clientStatus("en_attente", true)).toBe("Passée, sans réponse du restaurant");
+    expect(["confirmee", "arrivee", "terminee", "no_show", "annulee"].map((x) => clientStatus(x))).toEqual([
       "Confirmée",
       "Passée",
       "Passée",

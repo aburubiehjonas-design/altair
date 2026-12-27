@@ -14,11 +14,15 @@ export function StepText({ text }: { text: string }) {
   );
 }
 
-/** Étapes numérotées d'un guide, puis son conseil. Même rendu dans la page Aide et dans l'aide de chaque écran. */
+/**
+ * Étapes numérotées d'un guide, puis son conseil. Même rendu dans la page Aide et dans l'aide de chaque écran.
+ * Tour 94 : le numéro n'était qu'une pastille dessinée. Une liste sans puce n'est plus annoncée comme une liste sur
+ * iPhone, d'où le rôle écrit, et « Étape 2 sur 4 » se lit à voix haute.
+ */
 export function GuideSteps({ guide }: { guide: Pick<HelpGuide, "steps" | "tip"> }) {
   return (
     <div data-guide-steps>
-      <ol className="space-y-3">
+      <ol role="list" className="space-y-3">
         {guide.steps.map((s, i) => (
           <li key={s} className="flex gap-3">
             <span
@@ -28,6 +32,7 @@ export function GuideSteps({ guide }: { guide: Pick<HelpGuide, "steps" | "tip"> 
               {i + 1}
             </span>
             <p className="min-w-0 pt-0.5 text-body leading-relaxed text-fg">
+              <span className="sr-only">{`Étape ${i + 1} sur ${guide.steps.length} : `}</span>
               <StepText text={s} />
             </p>
           </li>

@@ -194,7 +194,7 @@ export const PAGE_GUIDES: Record<string, readonly string[]> = {
     "envoyer-un-papier-a-mon-responsable",
     "faire-mon-attestation-employeur",
   ],
-  "/mon-planning/documents/signer/[id]": ["signer-un-document"],
+  "/mon-planning/documents/signer/[id]": ["signer-un-document", "signer-avec-un-code-recu-par-e-mail"],
   "/maintenance/panne": ["signaler-une-panne", "suivre-une-panne"],
   "/pointeuse": ["corriger-un-pointage", "installer-la-pointeuse", "accepter-les-pointages-hors-ligne"],
   "/reputation/actualites": ["publier-une-actualite-google", "ajouter-des-photos"],

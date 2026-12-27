@@ -81,7 +81,7 @@ export default async function MyReservationPage({ params }: { params: Promise<{ 
                 <dd className="font-medium">{v.covers}</dd>
                 <dt className="text-muted">Statut</dt>
                 <dd className="font-medium" data-status={v.status}>
-                  {clientStatus(v.status)}
+                  {clientStatus(v.status, !v.state.canCancel && v.state.reason === "passee")}
                 </dd>
                 {v.request && (
                   <>

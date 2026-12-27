@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useRef, useState } from "react";
 import { Input, Select } from "@/components/ui/primitives";
 import { useSeen } from "@/components/ui/use-seen";
 import { filterProducts } from "@/lib/purchasing/product-filter";
@@ -36,7 +36,9 @@ export function ProductPicker({
   initial?: string;
 }) {
   const [own, setOwn] = useState(initial);
-  const [query, setQuery] = useState("");
+  const [tape, setQuery] = useState("");
+  // La lettre s'écrit d'abord, la liste suit : avec 2 000 produits, chaque lettre attendait la liste entière (C11-133).
+  const query = useDeferredValue(tape);
   const selected = value ?? own;
   const choose = (v: string) => {
     setOwn(v);
@@ -75,7 +77,7 @@ export function ProductPicker({
       {items.length >= SEARCH_FROM && (
         <Input
           type="search"
-          value={query}
+          value={tape}
           placeholder={`Rechercher parmi ${pluriel(items.length, "produit")}`}
           aria-label={label ? `Rechercher : ${label}` : "Rechercher un produit"}
           onKeyDown={(e) => {

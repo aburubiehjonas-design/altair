@@ -19,6 +19,8 @@ import {
 import { AWAITING_ACCESS } from "@/lib/services/marketing/social-envoi";
 import { SocialError } from "@/lib/services/marketing/social-commun";
 import { getPost, postWarnings, sourceText } from "@/lib/services/marketing/social";
+import { closedDays } from "@/lib/services/marketing/post-facts";
+import { db } from "@/lib/db/pool";
 import { getMetaStatus } from "@/lib/services/marketing/social-connexion";
 import { postsNeedingImage } from "@/lib/services/marketing/social-images";
 import { formatOf } from "@/lib/studio/rules";
@@ -96,6 +98,12 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   const waiting = p.status === "planifie" || p.status === "a_valider";
   const warnings = waiting ? await postWarnings(s.ctx, p) : [];
   const metaState = waiting ? (await getMetaStatus(s.ctx, p.establishmentId)).state : "connected";
+  // Annoncer une fermeture ce jour-là est normal ; pour tout le reste, le dire avant que les clients se déplacent (C04-307).
+  const day = parisDay(p.scheduledAt);
+  const closed =
+    waiting && p.source !== "fermeture"
+      ? (await closedDays(s.ctx.organizationId, p.establishmentId, day, day, db)).length > 0
+      : false;
   const targets = copyable ? await copyTargets(s.ctx, p.establishmentId) : [];
   return (
     <>
@@ -166,6 +174,13 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
         <div className="mb-4" data-post-warnings>
           <Alert tone="warning" title="À relire avant parution">
             {warnings.join(" ")}
+          </Alert>
+        </div>
+      )}
+      {closed && (
+        <div className="mb-4" data-post-closed>
+          <Alert tone="warning" title="Le restaurant est noté fermé ce jour-là.">
+            Vérifiez que la publication n&apos;invite pas à venir ce jour-là, ou changez sa date.
           </Alert>
         </div>
       )}

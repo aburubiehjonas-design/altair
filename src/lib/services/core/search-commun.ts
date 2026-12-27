@@ -32,6 +32,7 @@ const SEARCH_FAMILIES = [
   "operations",
   "annuaire",
   "pannes",
+  "securite",
   "postes",
   "avis",
   "groupes",

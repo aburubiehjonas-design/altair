@@ -956,12 +956,25 @@ export function emptyTodoMessage(
   failed: readonly TodoModule[],
   /** La carte « Mise en place » est affichée : un module pas encore paramétré n'est pas « à jour ». */
   settingUp = false,
+  /** Restaurants visibles par la personne. */
+  places = 1,
+  /** Elle peut créer un restaurant elle-même. */
+  canManage = false,
 ) {
   if (failed.length)
     return {
       ok: false,
       title: "Liste incomplète",
       text: `ALTAIR n'a pas pu lire ${failed.map((m) => TODO_MODULE_LABEL[m]).join(", ")}. Rechargez la page dans un instant.`,
+    };
+  // Restaurant supprimé, ou accès jamais ouvert (C08-249) : rien n'a été lu, « Tout est à jour » serait faux.
+  if (!places)
+    return {
+      ok: false,
+      title: "Aucun restaurant ouvert pour vous",
+      text: canManage
+        ? "Créez votre restaurant dans Réglages, Mes restaurants : ses tâches arriveront ici."
+        : "Rien n'a donc été vérifié. Demandez à la direction de vous ouvrir un restaurant dans Réglages, Équipe et accès.",
     };
   if (!covered.length)
     return {
