@@ -28,7 +28,7 @@ export async function suggestionFor(
   groups: readonly SearchGroup[],
   dbx: DB = defaultDb,
 ): Promise<string | null> {
-  if (q.length < 2 || groups.some((g) => !g.weak)) return null;
+  if (q.length < 2 || groups.some((g) => !g.weak && !g.split)) return null;
   return searchSuggestion(ctx, q, today, dbx, groups.length > 0);
 }
 
@@ -97,5 +97,5 @@ export async function searchSuggestion(
   const fixed = typed.map((w) => closestWord(w, words, strict) ?? w).join(" ");
   if (fixed === q) return null;
   const { groups } = await globalSearch(ctx, fixed, today, dbx);
-  return groups.length ? fixed : null;
+  return groups.some((g) => !g.split) ? fixed : null;
 }

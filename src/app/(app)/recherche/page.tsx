@@ -228,6 +228,11 @@ export default async function SearchPage({
               </Link>
             )}
           </p>
+          {groups.some((g) => g.split) && (
+            <p className="mb-3 text-sm text-fg" data-search-split>
+              Aucune fiche ne contient tous ces mots. Celles-ci en contiennent un.
+            </p>
+          )}
           <div
             className={family ? "max-w-3xl" : "grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3"}
             data-search-results
