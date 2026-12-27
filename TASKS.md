@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 08, tours 109 à 111 (v0.14300.0) : consignes et numéros d'urgence dans la recherche, planning du week-end, « fermer pour travaux » (C08-271 à C08-273).
 - [x] Audit 360°, chantier 08, tours 106 à 108 (v0.14100.0) : mois, week-ends, trimestres et « du … au … » dans la recherche, liste vide de l'accueil sans fausse assurance (C08-268 à C08-270).
 - [x] Audit 360°, chantier 04 Marketing, tours 87 à 89 (v0.2931) : clients à carte de fidélité visibles d'un responsable, fidélité et publicité au rapport du mois (C04-332 à C04-334).
 - [x] Audit 360°, chantier 04 Marketing, tours 84 à 86 (v0.2915) : clients reconnus dans les demandes de groupe, jour de congés refusé à la saisie, groupes au rapport du mois (C04-327 à C04-331).
