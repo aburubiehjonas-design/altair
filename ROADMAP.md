@@ -1,5 +1,7 @@
 # Feuille de route
 
+**27/12/2026 (v0.13990)** : Marketing, tours 84 à 86 : client connu et allergie dits sur chaque demande de groupe, demandes de groupe sur la fiche client et au rapport du mois, réservation refusée un jour de congés sauf accord.
+
 **27/12/2026 (v0.2896)** : Marketing, tours 81 à 83 : groupes acceptés gardés à l'écran jusqu'à leur jour et rappelés à l'accueil tant qu'ils ne sont pas notés, ce qui est déjà pris dit sur chaque demande.
 
 **27/12/2026 (v0.2871)** : Marketing, tours 78 à 80 : groupes du Club dits à l'accueil, sur la page Réservations et par IA.LTAIR, et rappelés s'ils tombent un jour de fermeture.

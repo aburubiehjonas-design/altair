@@ -9,11 +9,13 @@ import { viewOf } from "@/lib/modules/packs";
 import { todayParis } from "@/lib/web/scope";
 import { Alert } from "@/components/ui/primitives";
 import { fmtDateTime } from "@/lib/format/date-heure";
+import { customerLeads } from "@/lib/services/marketing/lead-clients";
 import { customerLoyalty } from "@/lib/services/marketing/loyalty";
 import { RowHistory } from "@/components/ui/row-history";
 import { pluriel } from "@/lib/format/pluriel";
 import { fmt } from "./commun";
 import { Coordonnees, Entete } from "./entete";
+import { Groupes } from "./groupes";
 import { Historique } from "./historique";
 import { Fidelite } from "./fidelite";
 import { Consentements } from "./consentements";
@@ -54,6 +56,7 @@ export default async function CustomerPage({
     ? await Promise.all([possibleDuplicates(s.ctx, c.id), customerTags(s.ctx)])
     : [[], []];
   const loyalty = await customerLoyalty(s.ctx, c.id, today);
+  const leads = hasPermission(s.ctx, "quotes.view") ? await customerLeads(s.ctx, c.id) : [];
   const tiles: [string, string][] = [
     ["Visites", String(st.visits)],
     ["Couverts servis", String(st.covers)],
@@ -108,6 +111,7 @@ export default async function CustomerPage({
             knownTags={known.map((t) => t.tag)}
             canManage={canManage}
           />
+          {leads.length > 0 && <Groupes leads={leads} open={hasPermission(s.ctx, "reservations.view")} />}
           <Historique history={g.history} bookings={st.bookings} resOpen={resOpen} />
         </div>
 
