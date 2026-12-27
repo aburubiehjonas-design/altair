@@ -17,6 +17,7 @@ import { withoutTenant } from "@/lib/db/tenant";
 import { accountLocks, clearAccountFailures } from "@/lib/services/core/auth";
 import { writeAudit } from "@/lib/services/core/audit";
 import { replaceEmailByAltair } from "@/lib/services/account/account";
+import { resendVerificationByAltair } from "@/lib/services/account/signup";
 import { requestPasswordReset } from "@/lib/services/account/password-reset";
 import { PACK_CODES, isPackCode, normalizePacks, type PackCode } from "@/lib/modules/packs";
 import { personOf, tabletPeopleJoin } from "@/lib/services/account/tablet-people";
@@ -31,6 +32,7 @@ export const ACCOUNTS_PER_PAGE = 25;
 export const ACCOUNT_FILTERS = [
   { key: "tous", label: "Tous" },
   { key: "bloques", label: "Connexion bloquée" },
+  { key: "non-confirmes", label: "Adresse non confirmée" },
   { key: "jamais", label: "Jamais connectés" },
   { key: "desactives", label: "Désactivés" },
 ] as const;
@@ -47,6 +49,8 @@ export type PlatformAccount = {
   lastLoginAt: Date | null;
   disabled: boolean;
   platformAdmin: boolean;
+  /** Inscription dont le lien de confirmation n'a pas été ouvert : connexion refusée, compte effacé après 7 jours. */
+  unconfirmed: boolean;
   /** Connexion bloquée en ce moment : trop d'essais ratés (« verrou »), ou compte visé depuis plusieurs endroits. */
   lock: "verrou" | "protection" | null;
   /** Connexions ouvertes en ce moment (téléphones, ordinateurs), sans les assistances d'ALTAIR. */
@@ -97,6 +101,7 @@ export async function searchAccounts(
     const only: Record<AccountFilter, SQL> = {
       tous: sql`true`,
       bloques: locked.length ? inArray(u.id, locked) : sql`false`,
+      "non-confirmes": sql`(${u.emailVerificationPending} AND ${u.disabledAt} IS NULL)`,
       jamais: sql`(${u.lastLoginAt} IS NULL AND ${u.disabledAt} IS NULL)`,
       desactives: sql`${u.disabledAt} IS NOT NULL`,
     };
@@ -105,6 +110,7 @@ export async function searchAccounts(
       .select({
         tous: sql<number>`count(*)::int`,
         bloques: sql<number>`count(*) filter (where ${only.bloques})::int`,
+        "non-confirmes": sql<number>`count(*) filter (where ${only["non-confirmes"]})::int`,
         jamais: sql<number>`count(*) filter (where ${only.jamais})::int`,
         desactives: sql<number>`count(*) filter (where ${only.desactives})::int`,
       })
@@ -124,6 +130,7 @@ export async function searchAccounts(
         lastLoginAt: u.lastLoginAt,
         disabledAt: u.disabledAt,
         platformAdmin: u.platformAdmin,
+        unconfirmed: u.emailVerificationPending,
       })
       .from(u)
       .where(where)
@@ -171,6 +178,7 @@ export async function searchAccounts(
         lastLoginAt: x.lastLoginAt,
         disabled: !!x.disabledAt,
         platformAdmin: x.platformAdmin,
+        unconfirmed: x.unconfirmed && !x.disabledAt,
         lock: locks.get(x.id) ?? null,
         sessions: open.find((s) => s.userId === x.id)?.n ?? 0,
         restaurants: links
@@ -202,6 +210,7 @@ async function helpTarget(dbx: DB, userId: string) {
       username: u.username,
       disabledAt: u.disabledAt,
       platformAdmin: u.platformAdmin,
+      unconfirmed: u.emailVerificationPending,
       organizationId: m.organizationId,
     })
     .from(u)
@@ -288,7 +297,8 @@ export async function closeAccountSessions(
 
 /**
  * Corrige l'e-mail de connexion d'une personne (C14-261) : mal tapé à l'inscription, ou boîte qu'elle n'a plus. Motif
- * obligatoire, ancienne adresse prévenue. Renvoie la nouvelle adresse et la boîte à relever.
+ * obligatoire, ancienne adresse prévenue. Inscription jamais confirmée : le lien de confirmation part à la nouvelle adresse
+ * (`confirmation` dit s'il est parti). Renvoie la nouvelle adresse et la boîte à relever.
  */
 export async function correctAccountEmail(
   adminUserId: string,
@@ -296,13 +306,16 @@ export async function correctAccountEmail(
   input: { email: string; reason: string },
   meta: Meta = { ip: null },
   dbx: DB = defaultDb,
-): Promise<{ email: string; mailOrganizationId: string | null }> {
+): Promise<{ email: string; mailOrganizationId: string | null; confirmation: boolean | null }> {
   await assertPlatformAdmin(adminUserId, dbx);
   const reason = uneLigne(input.reason).slice(0, 200);
   if (reason.length < 5) throw new PlatformActionError("Dites qui l'a demandé et comment (5 caractères au moins).");
   return withoutTenant(async () => {
     const t = await helpTarget(dbx, userId);
-    return replaceEmailByAltair(t, { email: input.email, reason, adminUserId, ip: meta.ip }, dbx);
+    const r = await replaceEmailByAltair(t, { email: input.email, reason, adminUserId, ip: meta.ip }, dbx);
+    if (!t.unconfirmed) return { ...r, confirmation: null };
+    const c = await resendVerificationByAltair(adminUserId, t.id, meta, dbx);
+    return { email: r.email, mailOrganizationId: c.mailOrganizationId, confirmation: c.sent };
   });
 }
 

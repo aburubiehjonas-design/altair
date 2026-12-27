@@ -11,6 +11,7 @@ import {
 import { PlatformAccessError, PlatformActionError, isPlatformAdmin } from "@/lib/services/platform/platform";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
+import { resendVerificationByAltair } from "@/lib/services/account/signup";
 import { AccountError } from "@/lib/services/account/account";
 import { adminCodeError } from "../admin-code";
 import { asForm } from "@/lib/web/action-args";
@@ -64,6 +65,24 @@ export async function closeAccountSessionsAction(_p: FormState, f: FormData): Pr
   }
 }
 
+const LIEN_NON_PARTI = "Trop de liens dans l'heure, ou aucune boîte d'envoi : réessayez dans une heure.";
+
+export async function resendConfirmationAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const a = await admin();
+  return uneSeuleFois(f, a.userId, async () => {
+    try {
+      const r = await resendVerificationByAltair(a.userId, String(f.get("userId") ?? ""), a.meta);
+      if (r.mailOrganizationId) deliverAfterResponse(r.mailOrganizationId);
+      return r.sent
+        ? { status: "success", message: "Lien de confirmation renvoyé. L'ancien lien ne marche plus." }
+        : { status: "error", message: `Aucun e-mail n'est parti. ${LIEN_NON_PARTI}` };
+    } catch (e) {
+      return fail(e);
+    }
+  });
+}
+
 export async function correctAccountEmailAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const a = await admin();
@@ -81,7 +100,12 @@ export async function correctAccountEmailAction(_p: FormState, f: FormData): Pro
       revalidatePath("/plateforme/comptes");
       return {
         status: "success",
-        message: `La personne se connecte maintenant avec ${r.email}. Vous pouvez lui envoyer un lien de mot de passe.`,
+        message:
+          r.confirmation === null
+            ? `La personne se connecte maintenant avec ${r.email}. Vous pouvez lui envoyer un lien de mot de passe.`
+            : r.confirmation
+              ? `Adresse corrigée. Le lien de confirmation part à ${r.email}, avec le mot de passe choisi à l'inscription.`
+              : `Adresse corrigée, mais le lien de confirmation n'est pas parti. ${LIEN_NON_PARTI}`,
       };
     } catch (e) {
       return fail(e);

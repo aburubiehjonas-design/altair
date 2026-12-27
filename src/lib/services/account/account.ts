@@ -246,7 +246,7 @@ async function exigerEmailLibre(u: { id: string; email: string }, email: string,
  * vérifié le compte ; le geste s'écrit au journal du restaurant.
  */
 export async function replaceEmailByAltair(
-  t: { id: string; email: string; organizationId: string },
+  t: { id: string; email: string; organizationId: string; unconfirmed: boolean },
   input: { email: string; reason: string; adminUserId: string; ip: string | null },
   dbx: DB = defaultDb,
 ): Promise<{ email: string; mailOrganizationId: string | null }> {
@@ -256,12 +256,10 @@ export async function replaceEmailByAltair(
     await exigerEmailLibre(t, email, dbx);
     if (email === t.email.toLowerCase()) throw new AccountError("C'est déjà l'adresse de ce compte.");
     return dbx.transaction(async (tx) => {
-      const mailOrganizationId = await noticeAccountChange(
-        tx,
-        t.id,
-        { kind: "email", newEmail: email },
-        { parAltair: true },
-      );
+      // Adresse jamais confirmée : mal tapée à l'inscription, elle est peut-être celle d'un inconnu. Rien ne lui est écrit (C14-262).
+      const mailOrganizationId = t.unconfirmed
+        ? null
+        : await noticeAccountChange(tx, t.id, { kind: "email", newEmail: email }, { parAltair: true });
       // Adresse changée entre-temps par la personne elle-même : la sienne est gardée.
       const done = await tx
         .update(schema.users)
