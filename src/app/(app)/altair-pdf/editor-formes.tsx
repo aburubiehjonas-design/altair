@@ -4,7 +4,8 @@ import { useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { Trash2, type Type } from "lucide-react";
 import { Alert, Button } from "@/components/ui/primitives";
 import type { Edit } from "@/lib/pdf-engine/annotate";
-import type { PageField, PageImage } from "@/lib/pdf-engine/page-objects";
+import type { PageField } from "@/lib/pdf-engine/form-fields";
+import type { PageImage } from "@/lib/pdf-engine/page-objects";
 import type { FontVerdict, TextLine } from "@/lib/pdf-engine/text-edit";
 import { CSS, cssFont, lineKey } from "./editor-commun";
 
@@ -31,7 +32,7 @@ export function Shape({
   fill,
   url,
   from,
-  field,
+  fields,
   pageUrl,
 }: {
   e: Edit;
@@ -43,21 +44,27 @@ export function Shape({
   url?: string;
   /** Place d'origine d'une image du document. */
   from?: PageImage;
-  field?: PageField;
+  /** Les cadres du champ sur la page. */
+  fields?: PageField[];
   pageUrl?: string;
 }) {
   if (e.t === "champ") {
-    if (hidden || !field) return null;
-    const f = { x: field.x * w, y: field.y * h, width: field.w * w, height: field.h * h };
-    const s = Math.max(6, Math.min(12, f.height * 0.65));
-    const v = field.kind === "case" ? (e.v ? "✓" : "") : e.v;
+    if (hidden) return null;
     return (
-      <g>
-        <rect {...f} fill="#fff" stroke="#cbd5e1" strokeWidth={0.6} />
-        <text x={f.x + 2} y={f.y + Math.min(f.height * 0.75, s * 1.2)} fontSize={s} fill="#121727">
-          {v}
-        </text>
-      </g>
+      <>
+        {fields?.map((field) => {
+          const f = { x: field.x * w, y: field.y * h, width: field.w * w, height: field.h * h };
+          const s = Math.max(6, Math.min(12, f.height * 0.65));
+          return (
+            <g key={`${f.x}:${f.y}`}>
+              <rect {...f} fill="#fff" stroke="#cbd5e1" strokeWidth={0.6} />
+              <text x={f.x + 2} y={f.y + Math.min(f.height * 0.75, s * 1.2)} fontSize={s} fill="#121727">
+                {field.kind === "case" ? (e.v === field.on ? "✓" : "") : e.v}
+              </text>
+            </g>
+          );
+        })}
+      </>
     );
   }
   if (e.t === "note") {

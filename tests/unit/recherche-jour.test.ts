@@ -3,6 +3,7 @@ import { addDaysIso } from "@/lib/reports/period";
 import { mondayOf } from "@/lib/team/planning";
 import { openSearchGroups } from "@/lib/search/visible";
 import { dayGroup, periodGroup, typedDay } from "@/lib/search/days";
+import { emergencyFor } from "@/lib/search/secours";
 import { namedPart } from "@/lib/search/phrase";
 
 // Audit 360°, chantier 08, tour 15 : une date tapée dans la recherche ouvre la journée.
@@ -258,4 +259,22 @@ describe("ce soir, ce midi (C08-257)", () => {
     expect(open("qui travaille ce midi")).not.toContain("Réservations du jour");
     expect(open("réservations ce soir", (p) => p !== "reservations.view")).toBeUndefined();
   });
+});
+
+describe("recherche › urgence (C08-272)", () => {
+  it.each([
+    ["Samu", "Besoin d'aide tout de suite", ["15", "17", "18", "112"]],
+    ["numéros d’urgence", "Besoin d'aide tout de suite", ["15", "17", "18", "112"]],
+    ["étouffement", "Une personne s'étouffe", ["15", "112"]],
+    ["client qui s'étouffe", "Une personne s'étouffe", ["15", "112"]],
+    ["réanimation", "Faire un massage cardiaque", ["15", "112"]],
+    ["feu", "Un feu en cuisine", ["18", "112"]],
+    ["fuite d'eau", "Une fuite d'eau", []],
+  ])("« %s » : la consigne et les numéros d'abord", (q, title, numbers) => {
+    expect(emergencyFor(q)).toMatchObject({ title, numbers });
+  });
+  it.each(["", "crème brûlée", "pot-au-feu", "arrêt maladie", "commande urgente", "carte d'hiver", "départ salarié"])(
+    "« %s » n'est pas une urgence",
+    (q) => expect(emergencyFor(q)).toBeNull(),
+  );
 });

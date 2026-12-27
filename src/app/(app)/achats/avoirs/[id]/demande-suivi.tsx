@@ -143,7 +143,7 @@ function ActionsDemande({
         {central && (
           <Link
             href={`/achats/factures/nouvelle?demande=${id}`}
-            className="mt-2 inline-block text-xs text-accent hover:underline"
+            className="-mb-2 inline-block py-2 text-xs text-accent hover:underline"
           >
             Ou l&apos;enregistrer comme pièce d&apos;achat (lignes préremplies)
           </Link>
