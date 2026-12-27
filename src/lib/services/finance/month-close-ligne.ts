@@ -4,7 +4,7 @@ import { lesJours } from "@/lib/format/pluriel";
 import { contractKindLabel } from "@/lib/team/hr";
 import { cpCounted, type LeaveUnit } from "@/lib/team/leave";
 import { absenceShort } from "@/lib/team/planning";
-import { movesBetween } from "@/lib/team/embauches";
+import { isEmployment, movesBetween } from "@/lib/team/embauches";
 import { decimalHours } from "@/lib/team/payroll";
 import { absenceDays, type VariableKey } from "@/lib/team/month-close";
 import { fmtAmount, fmtCents } from "@/lib/services/team/payroll-deductions";
@@ -174,7 +174,7 @@ export function variableValues(data: MonthData, m: EmployeeMonth, sensitive: boo
       .filter(Boolean)
       .join(" · "),
     mutuelle:
-      !sensitive || !atHome || !current || current.kind === "extra"
+      !sensitive || !atHome || !current || current.kind === "extra" || !isEmployment(current.kind)
         ? ""
         : !myHealth
           ? "Non renseignée"

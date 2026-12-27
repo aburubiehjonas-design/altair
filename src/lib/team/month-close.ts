@@ -142,6 +142,8 @@ export function diffVariables(sent: readonly VariableRow[], now: readonly Variab
         if (sansOrdre(x) === sansOrdre(z)) continue;
         if (x === sansDemiJournee(x) && sansOrdre(x) === sansOrdre(sansDemiJournee(z))) continue;
       }
+      // Mois envoyé quand la mutuelle était encore réclamée pour un stagiaire (C02-257).
+      if (f.key === "mutuelle" && x === "Non renseignée" && y === EMPTY) continue;
       if (f.key === "primes" && primesSansOrdre(x) === primesSansOrdre(y)) continue;
       if (x !== y) out.push({ employeeId: id, name, field: f.key, label: f.label, before: x, after: y });
     }
