@@ -27,6 +27,7 @@ import { searchDirectory, type DirectoryFetcher, type DirectorySuggestion } from
 import { writeAudit } from "@/lib/services/core/audit";
 import { citedProviders } from "@/lib/services/compliance/maintenance-contacts";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { codePostalSerre } from "@/lib/contact";
 import { DomainError, NotFoundError } from "@/lib/errors";
 
 const opt = (max: number, label: string) =>
@@ -53,7 +54,7 @@ export const contactSchema = z
       .transform((v) => v || null),
     siret: opt(20, "SIRET"),
     addressLine: opt(160, "Adresse"),
-    postalCode: opt(10, "Code postal"),
+    postalCode: opt(10, "Code postal").transform(codePostalSerre),
     city: opt(80, "Ville"),
     note: opt(200, "Note"),
     urgent: z.boolean().default(false),

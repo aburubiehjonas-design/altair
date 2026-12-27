@@ -181,14 +181,26 @@ export function bookingConflicts(services: readonly BookingService[], google: We
   });
 }
 
+/**
+ * Une journée comparable : « 12:00-15:00, 15:00-23:00 » et « 12:00-23:00 » disent la même chose aux clients, comme une
+ * fermeture à « 23:59 » ou à « 00:00 » (C21-232).
+ */
+function sameDayKey(slots: WeekHours[Day]): string {
+  const open: { from: number; to: number }[] = [];
+  for (const s of [...slots].sort((x, y) => x.open.localeCompare(y.open))) {
+    const from = minutes(s.open);
+    const close = s.close === "23:59" ? 1440 : minutes(s.close);
+    const to = close <= from ? close + 1440 : close;
+    const before = open[open.length - 1];
+    if (before && from <= before.to) before.to = Math.max(before.to, to);
+    else open.push({ from, to });
+  }
+  return open.map((o) => `${o.from}-${o.to}`).join(",");
+}
+
 /** Jours où les horaires diffèrent. */
 export function hoursDiff(a: WeekHours, b: WeekHours): Day[] {
-  const one = (h: WeekHours, d: Day) =>
-    [...h[d]]
-      .sort((x, y) => x.open.localeCompare(y.open))
-      .map((s) => `${s.open}-${s.close}`)
-      .join(",");
-  return DAYS.filter((d) => one(a, d) !== one(b, d));
+  return DAYS.filter((d) => sameDayKey(a[d]) !== sameDayKey(b[d]));
 }
 
 export type FieldState = "identique" | "different" | "absent_site" | "absent_reference";

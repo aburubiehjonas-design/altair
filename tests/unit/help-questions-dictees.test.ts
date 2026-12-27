@@ -17,6 +17,17 @@ import {
  * Le bon guide sortait en premier 57 fois sur 100. Une question d'ici qui change de réponse se regarde à la main.
  */
 const GERANT: Record<string, string[]> = {
+  "refaire-le-code-dune-tablette": ["la tablette dit que le code est expiré"],
+  "envoyer-sa-publication-xiaohongshu": ["je dois faire quoi pour la publication chinoise ce soir"],
+  "ranger-ses-plats-par-categorie": ["je veux mettre les cocktails avant les desserts dans mes fiches"],
+  "remplir-les-mentions-employeur": ["c'est où le numéro de cotisant", "qui signe les contrats chez nous"],
+  "ecrire-son-numero-client": ["mon grossiste me demande mon code client"],
+  "reporter-les-heures-pointees": ["les heures badgées sont pas dans le planning"],
+  "repondre-a-un-commentaire-xiaohongshu": ["une cliente écrit en mandarin"],
+  "noter-les-vues-xiaohongshu": ["noter les likes xiaohongshu"],
+  "retrouver-un-document-dun-salarie": ["retrouver le contrat signé de sofia"],
+  "creer-une-liste-de-controle": ["ajouter relever les poubelles à la checklist du soir"],
+  "voir-ce-que-rapporte-un-plat": ["quel plat me rapporte le plus"],
   "verrouiller-le-mois-de-paie": ["le mois est verrouillé je peux plus modifier"],
   "faire-signer-le-technicien-nuisibles": ["le dératiseur doit signer où"],
   "travailler-un-jour-note-ferme": ["l'application hygiène dit qu'on est fermé"],
@@ -219,7 +230,6 @@ const GERANT: Record<string, string[]> = {
   "demander-un-chiffre": [
     "mon chiffre d'affaires d'hier",
     "combien j'ai fait ce mois ci",
-    "quel plat me rapporte le plus",
     "combien j'ai gagné hier",
     "comparer juillet et aout",
     "chiffre du mois dernier",

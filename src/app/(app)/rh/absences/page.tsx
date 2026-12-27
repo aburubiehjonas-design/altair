@@ -151,6 +151,16 @@ export default async function RhAbsencesPage({
             </div>
           </>
         )}
+        {lines.some((l) => l.cpCounted !== String((l.byKind.conge_paye ?? 0) / 2)) && (
+          <p className="mt-3 text-xs text-muted" data-cp-counted>
+            Congés payés décomptés du solde :{" "}
+            {lines
+              .filter((l) => l.byKind.conge_paye)
+              .map((l) => `${l.name} ${l.cpCounted.replace(".", ",")} j`)
+              .join(" · ")}
+            . Le tableau compte tous les jours posés, dimanche compris.
+          </p>
+        )}
         {kinds.length > 0 && (
           <p className="mt-3 text-xs text-muted max-sm:hidden">
             {kinds.map((k) => `${gridStyle(k).code} = ${absenceLabel(k)}`).join(" · ")}. En jours (demi-journée = 0,5).

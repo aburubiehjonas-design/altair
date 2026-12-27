@@ -16,6 +16,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
 import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
+import { orderLineRefs } from "@/lib/services/purchasing/orders-lecture";
 import { receptionControlUnchecked } from "@/lib/services/purchasing/orders-controle";
 import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
 import { orderInvoiceUnchecked } from "@/lib/services/purchasing/supplier-control";
@@ -539,12 +540,28 @@ export async function getCreditRequest(ctx: AccessContext, id: string, dbx: DB =
     .select({ name: schema.establishments.name })
     .from(schema.establishments)
     .where(eq(schema.establishments.id, r.establishmentId));
-  const lines = await dbx
-    .select({ line: schema.creditRequestLines, supplierRef: schema.purchaseItems.supplierRef })
+  const rawLines = await dbx
+    .select({
+      line: schema.creditRequestLines,
+      unit: schema.purchaseItems.unit,
+      supplierRef: schema.purchaseItems.supplierRef,
+      defaultSupplierId: schema.purchaseItems.defaultSupplierId,
+    })
     .from(schema.creditRequestLines)
     .leftJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.creditRequestLines.itemId))
     .where(eq(schema.creditRequestLines.requestId, id))
     .orderBy(asc(schema.creditRequestLines.position));
+  // La référence de CE fournisseur, comme sur le bon de commande : la fiche peut porter celle d'un autre (CMD-338).
+  const refs = await orderLineRefs(
+    ctx,
+    r.supplierId,
+    rawLines.flatMap((l) => (l.line.itemId && l.unit ? [{ ...l, line: { itemId: l.line.itemId }, unit: l.unit }] : [])),
+    dbx,
+  );
+  const lines = rawLines.map(({ line }) => ({
+    line,
+    supplierRef: (line.itemId && refs.get(line.itemId)) || null,
+  }));
   const [order] = r.purchaseOrderId
     ? await dbx
         .select({

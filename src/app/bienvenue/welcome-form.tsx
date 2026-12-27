@@ -1,4 +1,5 @@
 "use client";
+import { deLieu } from "@/lib/format/lieu";
 import { estCoupureReseau, sansCoupureErreur } from "@/lib/web/coupure-reseau";
 import { CoupureLien } from "@/app/reinitialiser/reset-form";
 import Link from "next/link";
@@ -84,8 +85,8 @@ export function WelcomeForm() {
     <form action={action} onSubmit={submit} onInput={verifierConfirmation} className="space-y-4">
       <input type="hidden" name="token" value={token} />
       <p className="text-sm">
-        Bonjour <strong>{info.name}</strong>, choisissez votre mot de passe pour accéder à l&apos;espace de{" "}
-        <strong>{info.organization}</strong>.
+        Bonjour <strong>{info.name}</strong>, choisissez votre mot de passe pour accéder à l&apos;espace{" "}
+        <strong>{deLieu(info.organization)}</strong>.
       </p>
       <div>
         <Label htmlFor="email">Identifiant</Label>

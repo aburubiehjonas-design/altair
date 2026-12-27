@@ -10,6 +10,7 @@ import { SELF_UPLOAD_CATEGORIES, fileCategoryLabel, myFiles } from "@/lib/servic
 import { myEmployee } from "@/lib/services/team/my-employee";
 import { emptyContractText } from "./contract-text";
 import { FoldedList } from "@/components/team/my-space/folded-list";
+import { recentFirst } from "@/components/team/my-space/recent-first";
 import { ActionForm } from "@/components/ui/action-form";
 import { Input, Label, Select } from "@/components/ui/primitives";
 import { PhoneFileInput } from "@/components/team/phone-file-input";
@@ -117,7 +118,7 @@ function Section({
       <h2 className="text-body font-bold text-fg">{title}</h2>
       {files.length ? (
         <FoldedList>
-          {files.map((f) => (
+          {recentFirst(files).map((f) => (
             <FileRow key={f.id} f={f} label={label(f)} />
           ))}
         </FoldedList>

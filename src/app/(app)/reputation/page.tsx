@@ -18,7 +18,7 @@ import { oldReviewsState } from "@/lib/services/marketing/avis-auto-anciens";
 import { publicationsFor } from "@/lib/services/marketing/avis-auto-actions";
 import { todayParis } from "@/lib/web/scope";
 import { Pager } from "@/components/ui/pager";
-import { Badge, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { Badge, EmptyState, Input, PageHeader } from "@/components/ui/primitives";
 import { GoogleReadingAlert } from "@/components/google/reading-alert";
 import { googleReadingProblems } from "@/lib/services/marketing/google-fiche";
 import { loadScope } from "../scope-data";
@@ -46,6 +46,7 @@ export default async function ReputationPage({
   const filter = REVIEW_FILTERS.find((f) => f === sp.f) ?? "tous";
   const manage = hasPermission(s.ctx, "reviews.manage");
   const theme = typeof sp.t === "string" && isTheme(sp.t) ? sp.t : undefined;
+  const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 80) : "";
   const perPage =
     PER_PAGE_CHOICES.find((n) => String(n) === (typeof sp.n === "string" ? sp.n : "")) ?? DEFAULT_PER_PAGE;
   const showAll = sp.p === "tout";
@@ -54,7 +55,7 @@ export default async function ReputationPage({
   const [{ rows, total, stats, themes, themeTrend, isDemo }, monthly, cmp, problems] = await Promise.all([
     listReviews(
       s.ctx,
-      { selection: scope.selection, filter, theme, page: askedPage, perPage, all: showAll, statistics: !inApp },
+      { selection: scope.selection, filter, theme, q, page: askedPage, perPage, all: showAll, statistics: !inApp },
       today,
     ),
     inApp ? [] : reputationMonthly(s.ctx, { selection: scope.selection }, today),
@@ -77,7 +78,8 @@ export default async function ReputationPage({
   const old = manage && bulkEst ? await oldReviewsState(s.ctx, bulkEst.id) : null;
   const figs = reviewFigures(stats, today, isDemo);
   const link: Lien = (f, t, p = 1, n = perPage) =>
-    `/reputation?${new URLSearchParams({ f, ...(sp.e ? { e: String(sp.e) } : {}), ...(t ? { t } : {}), ...(n !== DEFAULT_PER_PAGE ? { n: String(n) } : {}), ...(p === "tout" || p > 1 ? { p: String(p) } : {}) })}`;
+    `/reputation?${new URLSearchParams({ f, ...(sp.e ? { e: String(sp.e) } : {}), ...(t ? { t } : {}), ...(q ? { q } : {}), ...(n !== DEFAULT_PER_PAGE ? { n: String(n) } : {}), ...(p === "tout" || p > 1 ? { p: String(p) } : {}) })}`;
+  const sansRecherche = `/reputation?${new URLSearchParams({ f: "tous", ...(sp.e ? { e: String(sp.e) } : {}) })}`;
   return (
     <>
       <FreshMarketing />
@@ -116,6 +118,35 @@ export default async function ReputationPage({
               href: link(f, theme),
             }))}
           />
+          {(total > 0 || q) && (
+            <form
+              method="get"
+              action="/reputation"
+              role="search"
+              className="mb-4 flex items-center gap-2"
+              data-reviews-search
+            >
+              <input type="hidden" name="f" value={filter} />
+              {typeof sp.e === "string" && <input type="hidden" name="e" value={sp.e} />}
+              {theme && <input type="hidden" name="t" value={theme} />}
+              {perPage !== DEFAULT_PER_PAGE && <input type="hidden" name="n" value={perPage} />}
+              <label htmlFor="avis-q" className="sr-only">
+                Chercher un avis
+              </label>
+              <Input
+                // Recherche effacée par un lien : la case suit l'adresse.
+                key={q}
+                id="avis-q"
+                name="q"
+                type="search"
+                enterKeyHint="search"
+                maxLength={80}
+                defaultValue={q}
+                placeholder="Nom du client ou mot de l'avis"
+                className="w-full sm:max-w-sm"
+              />
+            </form>
+          )}
           {theme && (
             <p className="mb-3 flex flex-wrap items-center gap-2 text-sm" id="theme-choisi" data-theme-filter={theme}>
               Avis qui parlent de : <Badge tone="info">{themeLabel(theme)}</Badge>
@@ -125,7 +156,18 @@ export default async function ReputationPage({
               </Link>
             </p>
           )}
-          {rows.length === 0 ? (
+          {rows.length === 0 && q ? (
+            <EmptyState title="Aucun avis ne correspond">
+              Rien pour « {q} »{filter !== "tous" || theme ? " parmi les avis affichés" : ""}.{" "}
+              <Link
+                href={filter !== "tous" || theme ? link("tous") : sansRecherche}
+                className="text-accent underline"
+                data-search-wider
+              >
+                {filter !== "tous" || theme ? "Chercher dans tous les avis" : "Revenir à tous les avis"}
+              </Link>
+            </EmptyState>
+          ) : rows.length === 0 ? (
             <EmptyState title={filter === "tous" ? "Aucun avis enregistré" : "Rien à traiter"}>
               Les avis Google arrivent ici automatiquement une fois votre fiche reliée (Réglages › Connexions), avec une
               réponse écrite pour chacun.

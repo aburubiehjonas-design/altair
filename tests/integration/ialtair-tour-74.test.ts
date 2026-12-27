@@ -148,6 +148,8 @@ beforeAll(async () => {
       [equipe[0]!, "2026-03-03", "conge_paye"],
       [equipe[0]!, "2026-03-04", "conge_paye"],
       [equipe[1]!, "2026-04-07", "conge_paye"],
+      // Un dimanche au milieu du congé : posé, mais jamais décompté du solde (C02-255).
+      [equipe[1]!, "2026-04-12", "conge_paye"],
       [equipe[2]!, "2026-04-08", "maladie"],
       // Posé, mais pas encore pris.
       [equipe[2]!, "2026-12-30", "conge_paye"],
@@ -176,6 +178,8 @@ describe("les congés et la maladie déjà pris (CA15-129, CA15-130)", () => {
       "Aucune absence (congés)",
     );
   });
+  it("un dimanche posé en congé payé n'est pas compté, comme dans le solde (C02-255)", async () =>
+    expect(plat((await dire("les congés pris par Yanis")).texte)).toContain("Yanis Fictif : 1 jour (congés)"));
   it("sans « pris » ni « combien », les dates à venir", async () =>
     expect(plat((await dire("Quand est-ce que Camille est en congé ?")).texte)).toContain("30/12/2026"));
   it("un poste : les personnes de ce poste, sinon la réponse le dit", async () => {

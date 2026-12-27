@@ -1,4 +1,6 @@
 /** Réponses d'IA.LTAIR sur les retards, les personnes en repos et les réservations (audit 360°, C15-045). Lecture seule. */
+import { cpDayValue, type LeaveUnit } from "@/lib/team/leave";
+import { leaveUnit } from "@/lib/services/team/rh-suivi-lectures";
 import { seesAbsenceReason } from "@/lib/team/absence-privacy";
 import { mixedWeekMinutes } from "@/lib/team/hour-bank-absences";
 import { DEJA_FAIT } from "@/lib/ialtair/deja-fait";
@@ -221,8 +223,19 @@ export async function absencesDe(d: Demande): Promise<Bloc | null> {
   const dates = (x: (typeof suites)[number]) =>
     x.du === x.au ? `le ${frDate(x.du)}${x.demi ? " (demi-journée)" : ""}` : `du ${frDate(x.du)} au ${frDate(x.au)}`;
   const premiere = suites[0];
-  const nombre = (id: string) =>
-    jours.filter((j) => j.employeeId === id).reduce((s, j) => s.plus(j.part === "journee" ? 1 : "0.5"), toDecimal("0"));
+  // Congé payé : les jours décomptés du solde, comme RH › Congés (C02-255) ; les autres absences, tous les jours notés.
+  const unites = new Map<string, LeaveUnit>();
+  if (motifs && jours.some((j) => j.kind === "conge_paye"))
+    for (const est of new Set(cites.map((e) => e.establishmentId))) unites.set(est, await leaveUnit(d.ctx, est, db));
+  const nombre = (id: string) => {
+    const unite = unites.get(cites.find((e) => e.id === id)!.establishmentId);
+    return jours
+      .filter((j) => j.employeeId === id)
+      .reduce(
+        (s, j) => s.plus(unite && j.kind === "conge_paye" ? cpDayValue(j, unite) : j.part === "journee" ? 1 : "0.5"),
+        toDecimal("0"),
+      );
+  };
   const enJours = (n: D) => `${n.toString().replace(".", ",")} ${n.gte(2) ? "jours" : "jour"}`;
   const quoi = motifs ? ` (${motifs.dit})` : " d'absence";
   return blocChiffres("absences", d, p, {

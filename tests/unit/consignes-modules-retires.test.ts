@@ -51,6 +51,7 @@ describe("consignes vers des modules retirés", () => {
           name: "Société fictive",
           settings: null,
           headcount: 0,
+          employed: 0,
           establishments: [{ id: "e", name: "Bistrot", vatRegime: null, vatDueDay: null }],
         },
       ],

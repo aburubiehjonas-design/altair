@@ -45,13 +45,39 @@ export async function dueItems(
       })),
   );
   const duplicated = (r: Rec) => duplicates.has(r.externalId) && r.payDecision !== "pay";
-  const openSuppliers = suppliers.filter((r) => isDue(r) && !duplicated(r));
+  // C19-371 : reste inconnu (aucun montant, ou facture client payée en partie sans dire combien) : jamais compté 0 € en silence
+  // ni en entier, comme la page Factures client. Une facture fournisseur payée en partie reste comptée en entier (prudent).
+  const noAmount = (r: Rec) => r.remaining === null && r.amount === null;
+  const partly = (r: Rec) => r.remaining === null && r.amount !== null && r.paymentStatus === "partial";
+  const openSuppliers = suppliers.filter((r) => isDue(r) && !duplicated(r) && !noAmount(r));
   const skipped = suppliers.filter((r) => isDue(r) && duplicated(r));
   const duplicateNotes = skipped.length
     ? [
         `${pluriel(skipped.length, "facture reçue deux fois", "factures reçues deux fois")} (${formatEUR(
           Money.sum(skipped.map((r) => Money.of(left(r)))),
         )}) : non ${skipped.length > 1 ? "comptées" : "comptée"}, à vérifier dans À payer.`,
+      ]
+    : [];
+  const lost = suppliers.filter((r) => isDue(r) && noAmount(r)).length;
+  const whole = openSuppliers.filter(partly).length;
+  const payableNotes = [
+    ...duplicateNotes,
+    ...(lost
+      ? [
+          `${pluriel(lost, "facture")} sans montant lu dans Pennylane : non ${lost > 1 ? "comptées" : "comptée"}, le total à payer est plus élevé.`,
+        ]
+      : []),
+    ...(whole
+      ? [
+          `${pluriel(whole, "facture payée", "factures payées")} en partie, reste inconnu : ${whole > 1 ? "comptées" : "comptée"} en entier.`,
+        ]
+      : []),
+  ];
+  const openCustomers = customers.filter(isDue);
+  const unread = openCustomers.filter((r) => noAmount(r) || partly(r)).length;
+  const receivableNotes = unread
+    ? [
+        `${pluriel(unread, "facture client", "factures client")} au reste inconnu : non ${unread > 1 ? "comptées" : "comptée"} dans les encaissements.`,
       ]
     : [];
   const bills: OpenBill[] = [
@@ -93,7 +119,7 @@ export async function dueItems(
         ref: r.externalId,
       });
   }
-  for (const r of customers.filter(isDue)) {
+  for (const r of openCustomers.filter((x) => !noAmount(x) && !partly(x))) {
     const d = dueOf(r);
     if (d <= end)
       due.push({
@@ -137,5 +163,5 @@ export async function dueItems(
       estimated: true,
       ref: f.item.id,
     });
-  return { flowsDue, due, duplicated, duplicateNotes, supplierCreditNotes, planItems };
+  return { flowsDue, due, duplicated, payableNotes, receivableNotes, supplierCreditNotes, planItems };
 }
