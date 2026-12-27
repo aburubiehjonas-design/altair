@@ -136,6 +136,8 @@ function FillForm({
       return;
     }
     setProblem(null);
+    // Un ancien « Pas de réseau » cachait le refus de cet envoi : la liste semblait gardée alors qu'elle ne l'était pas (C12-278).
+    setOfflineMsg(null);
     if (!isOffline()) return keptSubmit(e);
     e.preventDefault();
     // Audit ChatGPT OPS-04 (v0.563) : une photo de preuve obligatoire ne peut pas attendre le réseau (les photos ne sont
@@ -190,7 +192,7 @@ function FillForm({
       <ol className="space-y-3">
         {items.map((label, i) => (
           <ChecklistPoint
-            key={i}
+            key={`${ref}:${i}`} // liste recommencée : les textes tapés repartent aussi à vide
             index={i}
             label={label}
             answer={answers[i] ?? null}

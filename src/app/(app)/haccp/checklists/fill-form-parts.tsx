@@ -1,5 +1,5 @@
 "use client";
-import type { Ref } from "react";
+import { useState, type Ref } from "react";
 import { Camera } from "lucide-react";
 import { heureParis } from "@/lib/format/heure-paris";
 import { pluriel } from "@/lib/format/pluriel";
@@ -77,6 +77,8 @@ export function ChecklistPoint({
   /** Texte refusé pour ce point, null sinon. */
   problem: string | null;
 }) {
+  // Gardé quand la réponse quitte « Non » : un doigt à côté effaçait ce qui venait d'être écrit (C12-279).
+  const [text, setText] = useState(note ?? "");
   return (
     <li
       className={`rounded-2xl border bg-surface p-4 shadow-xs ${answer === "non" ? "border-danger" : "border-border"}`}
@@ -131,7 +133,8 @@ export function ChecklistPoint({
         <>
           <input
             name={`c:${i}`}
-            defaultValue={note}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
             required
             maxLength={300}
             aria-label={`Ce qui a été fait : ${label}`}
