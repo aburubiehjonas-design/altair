@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 13 Cybersécurité, tours 124 à 126 (v0.13530.0) : 330 essais des outils PDF sur 13 genres de fichiers démesurés, enregistrement par morceaux (C13-237), budget des polices standard (C13-238).
+- [x] Audit 360°, chantier 13 Cybersécurité, tours 124 à 126 (v0.2882.0) : 330 essais des outils PDF sur 13 genres de fichiers démesurés, enregistrement par morceaux (C13-237), budget des polices standard (C13-238).
 - [x] Audit 360°, chantier 04 Marketing, tours 75 à 77 (v0.2843) : allergie dans le message, jour fermé, message signalé, effacement d'un client attendu, clients d'accord comptés comme les envois (C04-314 à C04-318).
 - [x] v0.2849.0 : audit 360°, chantier 14, tours 88 à 90 : client retrouvé par téléphone ou SIREN, filtre « Sans action (30 jours) », liste à télécharger, téléphone dans « Qui appeler » (C14-244 à C14-248).
 - [x] v0.2850.0 : Aide, audit 360°, tours 102 à 104 : gestes d'hygiène, de stocks et de recettes rejoués au téléphone, onze guides complétés, nouveautés 0.2796 à 0.2819 ajoutées, 59 questions nouvelles.
