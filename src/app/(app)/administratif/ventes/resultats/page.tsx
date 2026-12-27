@@ -9,6 +9,7 @@ import { Badge, Card, CardTitle, EmptyState } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { pluriel } from "@/lib/format/pluriel";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { monthLabel } from "@/lib/team/inspection-pack";
 import { loadScope } from "../../../scope-data";
 import { pickEstablishment } from "../../../rh/rh-shell";
 import { linkButton } from "../../link-button";
@@ -72,10 +73,50 @@ function Chart({ series }: { series: QuizResults["series"] }) {
       </ol>
       {series.length > 1 && (
         <p className="mt-3 text-sm text-muted">
-          De {fmtMark(series[0]!.average)} à {fmtMark(series[series.length - 1]!.average)} en {series.length} QCM.
+          {series[0]!.average === series[series.length - 1]!.average
+            ? `Même moyenne au premier et au dernier de ces ${series.length} QCM.`
+            : `De ${fmtMark(series[0]!.average)} à ${fmtMark(series[series.length - 1]!.average)} en ${series.length} QCM.`}
         </p>
       )}
     </Card>
+  );
+}
+
+/** Tous les QCM gardés, par mois : flèche après flèche, un QCM quotidien d'il y a six mois demandait 180 touches (C05-147). */
+function PastQuizzes({ days, shown, link }: { days: readonly string[]; shown: string; link: (day: string) => string }) {
+  const months = [...new Set(days.map((d) => d.slice(0, 7)))];
+  return (
+    <details className="rounded-[var(--radius-card)] border border-border bg-surface" data-past-quizzes>
+      <summary className="flex min-h-11 cursor-pointer items-center px-4 py-2 font-semibold">
+        Tous les QCM gardés ({days.length})
+      </summary>
+      <dl className="divide-y divide-border border-t border-border">
+        {months.map((month) => (
+          <div key={month} className="px-4 py-2">
+            <dt className="text-sm text-muted">{monthLabel(month)}</dt>
+            <dd className="mt-1 flex flex-wrap gap-2">
+              {days
+                .filter((d) => d.startsWith(month))
+                .map((d) => (
+                  <Link
+                    key={d}
+                    href={link(d)}
+                    prefetch={false}
+                    aria-label={`QCM du ${quizDayLabel(d)}`}
+                    aria-current={d === shown ? "page" : undefined}
+                    className={cn(
+                      "num grid h-11 min-w-11 place-items-center rounded-btn border px-2 text-sm hover:bg-surface-2",
+                      d === shown ? "border-border-strong bg-surface-2 font-semibold" : "border-border",
+                    )}
+                  >
+                    {short(d)}
+                  </Link>
+                ))}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </details>
   );
 }
 
@@ -242,6 +283,7 @@ export default async function ResultatsPage({
             </section>
             {r.series.length > 0 && <Chart series={r.series} />}
           </div>
+          {days.length > 2 && <PastQuizzes days={days} shown={r.day} link={link} />}
           <Card className="flex gap-3">
             <Lightbulb className="mt-0.5 h-5 w-5 shrink-0 text-[var(--mod-administratif)]" aria-hidden />
             <p className="text-sm">
