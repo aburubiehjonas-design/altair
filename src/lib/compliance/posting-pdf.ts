@@ -9,6 +9,7 @@ import "@/lib/documents/pdf-rapide";
 import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import QRCode from "qrcode";
+import { souffleur } from "@/lib/web/souffleur";
 import { PAPER, POSTING_DISCLAIMER, type Paper } from "./postings";
 import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 
@@ -192,6 +193,11 @@ export async function renderPosters(posters: PosterInput[], paper: Paper, title:
   await pdfPen(doc, [posters, title], reg, bold);
   const size = PAPER[paper];
   const scale = paper === "A3" ? Math.SQRT2 : 1;
-  for (const p of posters) await drawPoster(doc, size, p, reg, bold, scale);
+  // Toutes les affiches d'un coup : les autres personnes sont servies entre deux affiches (C10-116).
+  const souffler = souffleur();
+  for (const p of posters) {
+    await souffler();
+    await drawPoster(doc, size, p, reg, bold, scale);
+  }
   return enregistrerPdf(doc);
 }
