@@ -1,5 +1,7 @@
 # Feuille de route
 
+**27/12/2026 (v0.14970.0)** : Marketing, tours 99 à 101 : un lien « Réserver » ancien ou fermé mène quand même à la bonne page, alertes d'« Aujourd'hui » sans contradiction.
+
 **27/12/2026 (v0.2987.0)** : aide, tours 123 à 125 : huit guides, surtout pour corriger une saisie faite par erreur, et les mots de l'écran expliqués dans le lexique.
 **27/12/2026 (v0.2988.0)** : Marketing, tours 96 à 98 : clients et groupes attendus un jour fermé signalés dans Marketing, plat retiré de la carte jamais publié tout seul, même lien « Réserver » partout.
 

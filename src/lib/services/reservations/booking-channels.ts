@@ -77,7 +77,7 @@ export async function trackedBookingLink(
 const BOOKING_LINK = /^\/reserver\/([\w-]{24})(?![\w-])/;
 
 /**
- * Texte prêt depuis un moment (newsletter gardée en brouillon ou dupliquée) : un lien « Réserver » d'avant le renouvellement
+ * Texte prêt depuis un moment (newsletter gardée en brouillon ou dupliquée, publication programmée, lien d'un e-mail reçu) : un lien « Réserver » d'avant le renouvellement
  * ne mène plus nulle part, il prend le jeton du moment (C04-345). `closed` : le lien mène à une page fermée, sans autre canal.
  * Ne vérifie aucun droit : appelé par des services qui l'ont déjà fait.
  */
