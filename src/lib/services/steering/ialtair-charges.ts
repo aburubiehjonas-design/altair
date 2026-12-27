@@ -103,11 +103,20 @@ export const charges: Reponseur = async (d) => {
     ligne && nbJours(p.period) > 1 && /(?<= |^)(?:par jour|chaque jour|journalieres?)(?= |$)/.test(d.texte)
       ? `Environ ${formatEUR(Money.of(ligne.amountHt).div(nbJours(p.period)).round())} HT par jour, en comptant tous les jours du calendrier. `
       : "";
-  const seule = !dite
-    ? ""
-    : ligne
-      ? `${ligneParJour}${ligne.label} : ${formatEUR(Money.of(ligne.amountHt))} HT${avantLigne ? `, contre ${formatEUR(Money.of(avantLigne))} ${d.contre ? `pour ${minuscule(c.avantDit)}` : anDernier ? "un an avant" : "la période d'avant"}` : ""}. `
-      : `Aucune charge « ${dite[2]} » n'est connue sur cette période. `;
+  // « Combien de commissions ? » sans dire lesquelles : celles des cartes et celles des plateformes, réunies puis séparées (C19-346).
+  const commissions =
+    !dite && !retire && !fixes && !variables && /(?<= |^)commissions(?= |$)/.test(d.texte)
+      ? rows.filter((x) => x.category === "bank_fees" || x.category === "platform_commissions")
+      : null;
+  const seule = commissions
+    ? commissions.length
+      ? `Commissions et frais bancaires : ${formatEUR(Money.sum(commissions.map((x) => Money.of(x.amountHt))))} HT${commissions.length > 1 ? ` (${commissions.map((x) => `${minuscule(x.label)} : ${formatEUR(Money.of(x.amountHt))}`).join(" ; ")})` : ""}. ${commissions.some((x) => x.category === "platform_commissions") ? "" : "Aucune commission de plateforme n'est connue. "}`
+      : "Aucune commission n'est connue sur cette période. "
+    : !dite
+      ? ""
+      : ligne
+        ? `${ligneParJour}${ligne.label} : ${formatEUR(Money.of(ligne.amountHt))} HT${avantLigne ? `, contre ${formatEUR(Money.of(avantLigne))} ${d.contre ? `pour ${minuscule(c.avantDit)}` : anDernier ? "un an avant" : "la période d'avant"}` : ""}. `
+        : `Aucune charge « ${dite[2]} » n'est connue sur cette période. `;
   // « Elle a augmenté ? » : ce poste face à la période de comparaison, et non toutes les charges.
   const bouge =
     ligne && avantLigne && !d.contre

@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import type { FormState } from "@/components/ui/action-form";
 import { loadScope } from "../../scope-data";
 import { addDays, type Period } from "@/lib/finance";
@@ -12,9 +12,11 @@ import {
   applyNameLinks,
   deleteProductMapping,
   ignoreProduct,
+  mappingIdOf,
   parseMappingScope,
   setProductMapping,
 } from "@/lib/services/purchasing/sales-recipes";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { asForm } from "@/lib/web/action-args";
 
 async function run(label: string, fn: () => Promise<string>): Promise<FormState> {
@@ -43,10 +45,26 @@ async function run(label: string, fn: () => Promise<string>): Promise<FormState>
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
+/** Même plat relié, corrigé ou mis hors stock par un collègue depuis l'ouverture de la page. */
+async function dejaChange(ctx: AccessContext, f: FormData): Promise<void> {
+  const autre = await changedByOther(
+    ctx,
+    {
+      entityType: "sales_product_recipe",
+      entityId: await mappingIdOf(ctx, str(f, "label")),
+      action: ["sales.product_recipe.set", "sales.product_recipe.ignore"],
+      label: "l'association de ce plat",
+    },
+    f,
+  );
+  if (autre) throw new SalesRecipeError(autre);
+}
+
 export async function setMappingAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("recipes.manage");
   return run("association", async () => {
+    await dejaChange(s.ctx, f);
     const scope = parseMappingScope(str(f, "scope"));
     await setProductMapping(s.ctx, {
       label: str(f, "label"),
@@ -63,6 +81,7 @@ export async function ignoreProductAction(_p: FormState, f: FormData): Promise<F
   f = asForm(f);
   const s = await requirePage("recipes.manage");
   return run("hors stock", async () => {
+    await dejaChange(s.ctx, f);
     await ignoreProduct(
       s.ctx,
       str(f, "label"),

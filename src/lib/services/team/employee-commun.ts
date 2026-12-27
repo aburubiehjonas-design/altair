@@ -1,8 +1,8 @@
 import { type ABSENCE_KIND_CODES } from "@/lib/db/value-lists";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { type DB, schema } from "@/lib/db/pool";
-import { type AccessContext } from "@/lib/auth/permissions";
+import { hasPermission, memberSubject, type AccessContext } from "@/lib/auth/permissions";
 import { ABSENCE_KINDS } from "@/lib/team/planning";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { myEmployee } from "@/lib/services/team/my-employee";
@@ -48,6 +48,32 @@ export function sniffMime(b: Uint8Array): string | null {
   if (starts(0x52, 0x49, 0x46, 0x46) && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50)
     return "image/webp";
   return null;
+}
+
+/**
+ * Salariés qui peuvent ouvrir Mon planning : compte actif, encore membre de la société (un accès retiré garde `user_id`), avec
+ * le droit de voir son espace (un accès « HACCP » seul ne l'ouvre pas).
+ */
+export async function employeesWithAccess(
+  organizationId: string,
+  employeeIds: string[],
+  dbx: DB,
+): Promise<Set<string>> {
+  if (!employeeIds.length) return new Set();
+  const E = schema.employees,
+    M = schema.memberships;
+  const rows = await dbx
+    .select({
+      id: E.id,
+      role: M.role,
+      permissionsAdded: M.permissionsAdded,
+      permissionsRemoved: M.permissionsRemoved,
+    })
+    .from(E)
+    .innerJoin(M, and(eq(M.userId, E.userId), eq(M.organizationId, E.organizationId)))
+    .innerJoin(schema.users, and(eq(schema.users.id, M.userId), isNull(schema.users.disabledAt)))
+    .where(and(eq(E.organizationId, organizationId), inArray(E.id, employeeIds)));
+  return new Set(rows.filter((r) => hasPermission(memberSubject(r), "self.view")).map((r) => r.id));
 }
 
 export async function loadEmployeeFor(ctx: AccessContext, employeeId: string, dbx: DB, lock = false) {

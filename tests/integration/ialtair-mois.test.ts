@@ -119,7 +119,7 @@ describe("« dans 3 mois », « dans 10 jours »", () => {
 describe("le bon sujet, ou la limite dite", () => {
   it.each([
     ["il reste des places ce soir", "reservations"],
-    ["quels produits périment bientôt", "stock"],
+    ["quels produits périment bientôt", "haccp"],
     ["est-ce que je peux payer les salaires ce mois", "tresorerie"],
     ["il y a eu des erreurs de livraison", "avoirs"],
     ["quels appareils doivent être révisés", "pannes"],

@@ -427,6 +427,19 @@ describe("accords pris en réservant et réservations à venir", () => {
     ]);
     const cl = await bookingClients(A.ctx, est, "2026-12-14");
     expect(cl).toMatchObject({ email: 1, whatsapp: 2 });
+    // Refus plus récent sur une autre fiche à la même adresse : aucun envoi ne partirait, le chiffre le suit (C04-318).
+    const [twin] = await db
+      .insert(schema.customers)
+      .values({
+        organizationId: A.ctx.organizationId,
+        lastName: "Martin (ancienne fiche)",
+        email: "lea@example.com",
+        consentEmailSource: "retrait",
+        consentEmailAt: new Date("2030-01-01T00:00:00Z"),
+      })
+      .returning({ id: schema.customers.id });
+    expect(await bookingClients(A.ctx, est, "2026-12-14")).toMatchObject({ email: 0, whatsapp: 2 });
+    await db.delete(schema.customers).where(eq(schema.customers.id, twin!.id));
     await expect(upcomingReservations(B.ctx, est, "2026-12-14")).rejects.toThrow();
   });
 });

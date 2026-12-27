@@ -17,6 +17,7 @@ import {
 import { addMonths, type BillingState } from "@/lib/billing/state";
 import { canSubscribe, memberBilling } from "@/lib/services/billing/subscription";
 import { monthlyHt } from "@/lib/services/billing/billing-admin";
+import { SettingsPage } from "@/components/ui/settings-list";
 import { pluriel } from "@/lib/format/pluriel";
 import { Alert, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import { BankAccounts, Hero, Invoices, Places, ToPay } from "./sections";
@@ -58,9 +59,11 @@ const lastDay = (until: Date) => day(new Date(until.getTime() - 1));
 const Notice = ({ title, children }: { title: string; children?: React.ReactNode }) => (
   <>
     <PageHeader title="Abonnement" />
-    <Alert tone="info" title={title}>
-      {children}
-    </Alert>
+    <SettingsPage>
+      <Alert tone="info" title={title}>
+        {children}
+      </Alert>
+    </SettingsPage>
   </>
 );
 

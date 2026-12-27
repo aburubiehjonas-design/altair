@@ -66,8 +66,13 @@ export interface HourBankEmployee {
   weeks: HourBankWeek[];
   /** Solde à la fin de la semaine de référence (minutes). */
   balance: number;
-  /** Jours de RB (journée de 8 h) à poser pour revenir à 0 (solde positif), arrondi à la demi-journée supérieure. */
+  /**
+   * Jours de RB (journée de 8 h) qu'il reste à poser pour revenir à 0, arrondi à la demi-journée supérieure : sans le
+   * solde déjà reporté sur l'année suivante ni les RB déjà placés après la semaine de référence (C12-239).
+   */
   daysToPost: number;
+  /** Jours de RB déjà placés après la semaine de référence (demi-journée = 0,5). */
+  rbPlanned: number;
   /** v0.295 : solde reporté de l'année précédente (minutes), compté dès le 1er janvier. */
   opening: number;
   /** v0.295 : corrections de l'année (minutes signées, toutes dates). */
@@ -281,6 +286,10 @@ async function workedDaysUncached(
   });
 }
 
+/** Jours de récupération bande d'heures parmi ces absences (demi-journée = 0,5). */
+const rbDaysOf = (rows: readonly { kind: string; part: string }[]) =>
+  rows.filter((a) => a.kind === "recup_bande").reduce((n, a) => n + (a.part === "journee" ? 1 : 0.5), 0);
+
 /** Calcul commun (droits vérifiés par l'appelant). */
 async function computeHourBank(
   ctx: AccessContext,
@@ -387,7 +396,8 @@ async function computeHourBank(
           contractMinutes,
           weeks: [],
           balance: bal,
-          daysToPost: bal > 0 ? Math.ceil((bal / HOUR_BANK_DAY_MINUTES) * 2) / 2 : 0,
+          daysToPost: daysLeftToPost(bal, extra.reportedOut, 0),
+          rbPlanned: 0,
           ...extra,
           projected: opening + extra.corrections,
         });
@@ -418,9 +428,7 @@ async function computeHourBank(
       // RH-03 : au plus 5 jours payés par semaine, jamais le dimanche (un congé posé sur 7 jours = la semaine du contrat).
       const tenths = paidAbsenceTenths(abs.filter((a) => inWeek(a.date) && CONTRACT_EXEMPT_ABSENCE_KINDS.has(a.kind)));
       const done = worked + Math.round([...tenths].reduce((n, [d, t]) => n + week.credit(d, t), 0));
-      const rbDays = abs
-        .filter((a) => inWeek(a.date) && a.kind === "recup_bande")
-        .reduce((n, a) => n + (a.part === "journee" ? 1 : 0.5), 0);
+      const rbDays = rbDaysOf(abs.filter((a) => inWeek(a.date)));
       const adjusted = corr
         .filter((a) => a.effectiveDate >= m && a.effectiveDate <= addDays(m, 6))
         .reduce((n, a) => n + a.minutes, 0);
@@ -468,7 +476,7 @@ async function computeHourBank(
         )
         .reduce((n, a) => n + a.minutes, 0);
     if (daysOnly && !weeks.length) continue;
-    const daysToPost = refBalance > 0 ? Math.ceil((refBalance / HOUR_BANK_DAY_MINUTES) * 2) / 2 : 0;
+    const rbPlanned = rbDaysOf(abs.filter((a) => a.date > addDays(refMonday, 6)));
     out.push({
       id: e.id,
       name: `${e.firstName} ${e.lastName}`,
@@ -476,12 +484,19 @@ async function computeHourBank(
       contractMinutes,
       weeks,
       balance: refBalance,
-      daysToPost,
+      daysToPost: daysLeftToPost(refBalance, extra.reportedOut, rbPlanned),
+      rbPlanned,
       ...extra,
       projected: balance + leftover,
     });
   }
   return out.sort((a, b) => a.team.localeCompare(b.team, "fr") || a.name.localeCompare(b.name, "fr"));
+}
+
+/** Jours de RB qu'il reste à poser, reports et RB déjà placés déduits. */
+export function daysLeftToPost(balance: number, reportedOut: number | null, rbPlanned: number) {
+  const due = balance - Math.max(0, reportedOut ?? 0);
+  return due > 0 ? Math.max(0, Math.ceil((due / HOUR_BANK_DAY_MINUTES) * 2) / 2 - rbPlanned) : 0;
 }
 
 /** Fin d'année : du 1er novembre à la fin de la semaine du Nouvel An, un solde non nul est à ramener à 0 ou à reporter. */

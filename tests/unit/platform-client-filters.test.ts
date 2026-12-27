@@ -1,6 +1,11 @@
 /** Refonte de l'administration ALTAIR (v0.660) : filtres de la liste des clients. */
 import { describe, expect, it } from "vitest";
-import { countClientFilters, matchesClientFilter, parseClientFilter } from "@/lib/platform/client-filters";
+import {
+  countClientFilters,
+  matchesClientFilter,
+  matchesNumber,
+  parseClientFilter,
+} from "@/lib/platform/client-filters";
 
 const now = new Date("2026-12-20T12:00:00Z");
 const day = 86_400_000;
@@ -33,6 +38,32 @@ describe("filtres de la liste des clients", () => {
       [org(), org({ suspendedAt: now }), org({ suspendedAt: now, closureRequestedAt: now }), org({ createdAt: now })],
       now,
     );
-    expect(c).toEqual({ tous: 4, actifs: 2, nouveaux: 1, suspendus: 1, suppression: 1, internes: 0 });
+    expect(c).toEqual({ tous: 4, actifs: 2, nouveaux: 1, inactifs: 0, suspendus: 1, suppression: 1, internes: 0 });
   });
+  it("sans action depuis 30 jours : client ouvert, inscrit depuis 30 jours au moins (C14-244)", () => {
+    const m = (o: object) => matchesClientFilter({ ...org(), ...o }, "inactifs", now);
+    expect(m({ active30: false })).toBe(true);
+    expect(m({ active30: true })).toBe(false);
+    // Activité non mesurée : jamais présentée comme une absence d'activité.
+    expect(m({})).toBe(false);
+    expect(m({ active30: false, createdAt: new Date(now.getTime() - 29 * day) })).toBe(false);
+    expect(m({ active30: false, suspendedAt: now })).toBe(false);
+    expect(m({ active30: false, closureRequestedAt: now })).toBe(false);
+    expect(m({ active30: false, kind: "test" })).toBe(false);
+  });
+});
+
+describe("retrouver un client par un numéro (C14-245)", () => {
+  const phones = ["+33 6 12 34 56 78"],
+    numbers = ["732829320", "73282932000074"];
+  it.each(["06 12 34 56 78", "+33612345678", "0033 6 12 34 56 78", "+33 (0)6 12 34 56 78", "06.12.34", "5678"])(
+    "téléphone « %s »",
+    (q) => expect(matchesNumber(q, phones, [])).toBe(true),
+  );
+  it.each(["732 829 320", "732 829 320 00074"])("SIREN ou SIRET « %s »", (q) =>
+    expect(matchesNumber(q, [], numbers)).toBe(true),
+  );
+  it.each(["123", "75011 Paris", "07 12 34 56 78", "", "Chez 5678"])("« %s » ne trouve rien", (q) =>
+    expect(matchesNumber(q, phones, numbers)).toBe(false),
+  );
 });
