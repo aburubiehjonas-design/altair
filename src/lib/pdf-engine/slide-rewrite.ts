@@ -130,7 +130,7 @@ export async function onePageSize(dir: string, path: string): Promise<{ path: st
     await setImmediate();
   }
   const out = join(dir, "un-seul-format.pdf");
-  await writeFile(out, await doc.save({ useObjectStreams: true }));
+  await writeFile(out, await enregistrerPdf(doc, { useObjectStreams: true }));
   return { path: out, changed };
 }
 
