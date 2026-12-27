@@ -176,7 +176,10 @@ export default async function parcours({ step, shot, owner, state }) {
         name: "bl.png",
         mimeType: "image/png",
         buffer: Buffer.concat([
-          Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+          // Signature PNG et bloc de fin : une image sans fin est refusée dès son choix (photo coupée).
+          Buffer.from([
+            0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+          ]),
           Buffer.from("ALTAIR-OCR:BON DE LIVRAISON N° BL-E2E\nTomates E2E 2 kg 12,345 24,69\nTotal HT 24,69", "utf8"),
         ]),
       });

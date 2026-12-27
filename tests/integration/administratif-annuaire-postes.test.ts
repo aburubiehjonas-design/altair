@@ -376,6 +376,12 @@ describe("fiches de poste", () => {
     expect(await sendSheetWithContract(A.ctx, id, db, hours.id)).toBeNull();
     const post = await amend(hours, { startDate: "2031-02-01", position: "Caviste" });
     expect(await sendSheetWithContract(A.ctx, id, db, post.id)).toBe("Caviste");
+    // C05-153 : la fiche d'un poste à venir est attendue ; le poste abandonné, l'ancienne demande est montrée.
+    const caviste = (await listJobSheets(A.ctx, est)).sheets.find((x) => x.title === "Caviste")!.id;
+    const moved = async () => (await getJobSheet(A.ctx, caviste)).moved.map((m) => m.id);
+    expect(await moved()).not.toContain(id);
+    await db.update(K).set({ position: "Barman" }).where(eq(K.id, post.id));
+    expect(await moved()).toEqual([id]);
   });
   it("envoi groupé : une adresse refusée n'arrête pas les autres et ne passe pas pour envoyée (C05-044)", async () => {
     const f = {

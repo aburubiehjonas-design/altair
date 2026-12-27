@@ -355,6 +355,15 @@ export function weekInsights(
   return out.slice(0, 4);
 }
 
+/**
+ * Semaines que l'on peut classer entre elles : un écart connu, et au moins quatre jours dans le mois. « La semaine la plus
+ * dure : 30 » comparait un seul jour, le dernier du mois, à des semaines entières (C19-380). Le graphique les montre toutes.
+ */
+export const rankedWeeks = <T extends { from: string; to: string; totals: Totals }>(weeks: readonly T[]): T[] =>
+  weeks
+    .filter((w) => w.totals.gap !== null && daysBetween(w.from, w.to).length >= 4)
+    .sort((a, b) => new D(b.totals.gap!).cmp(a.totals.gap!));
+
 /** Pourquoi le mois finit au-dessus ou en dessous : phrases tirées des chiffres, jamais d'une supposition. */
 export function monthInsights(o: {
   totals: Totals;
@@ -379,16 +388,16 @@ export function monthInsights(o: {
         : "Autant de clients que prévu.",
     });
   }
-  const weeks = o.weeks.filter((w) => w.totals.gap !== null);
+  const weeks = rankedWeeks(o.weeks);
   if (t.gap !== null && weeks.length > 1) {
-    const worst = [...weeks].sort((a, b) => new D(a.totals.gap!).cmp(b.totals.gap!))[0]!;
+    const worst = weeks.at(-1)!;
     if (isNegative(worst.totals.gap!)) {
       const without = new D(t.gap).minus(worst.totals.gap!);
       const closed = worst.totals.silent.length
         ? ` Aucune vente le ${worst.totals.silent.map(dayLabel).join(", le ")}.`
         : "";
       out.push({
-        title: `La semaine la plus dure : ${rangeLabel(worst.from, worst.to)}.`,
+        title: `La semaine la plus dure : du ${rangeLabel(worst.from, worst.to)}.`,
         text:
           `Elle finit à ${signed(worst.totals.gap!)}.${closed}` +
           (isNegative(t.gap) && without.gte(0) ? " Sans elle, l'objectif était atteint." : ""),
@@ -425,7 +434,6 @@ export const payrollGap = (pct: string | null, max: string | null): { text: stri
     ? { text: `+${d.toString().replace(".", ",")} point${d.gte(2) ? "s" : ""}`, good: false }
     : { text: "Tenue", good: true };
 };
-export const byGap = (a: { totals: Totals }, b: { totals: Totals }) => new D(b.totals.gap!).cmp(a.totals.gap!);
 
 /** Libellé d'un jour de fermeture noté au calendrier. */
 export const CLOSED = "Fermé";

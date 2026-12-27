@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { addDaysIso } from "@/lib/reports/period";
+import { mondayOf } from "@/lib/team/planning";
 import { openSearchGroups } from "@/lib/search/visible";
 import { dayGroup, periodGroup, typedDay } from "@/lib/search/days";
 import { namedPart } from "@/lib/search/phrase";
@@ -141,6 +143,63 @@ describe("recherche › période dite sans date (tour 29)", () => {
     expect(namedPart("ventes du 1er janvier")?.name).toBe("1er janvier");
   });
 
+  it.each([
+    ["bulletins de décembre", "/rh/bulletins?mois=2026-12"],
+    ["fiches de paie de novembre", "/rh/bulletins?mois=2026-11"],
+    ["fin de mois novembre", "/rh/fin-de-mois?mois=2026-11"],
+    ["acomptes du mois dernier", "/rh/acomptes?mois=2026-11"],
+    ["navigo novembre", "/rh/transports?mois=2026-11"],
+    ["congés de janvier", "/rh/absences?mois=2027-01"],
+    ["congés août 2026", "/rh/absences?mois=2026-08"],
+    ["absences janvier", "/rh/absences?mois=2027-01"],
+  ])("page mensuelle : « %s » (C08-268)", (q, href) => expect(first(q)).toBe(href));
+
+  it.each([
+    ["ventes du 1er au 15 décembre", "/finance/mon-argent?from=2026-12-01&to=2026-12-15"],
+    ["ventes du 1 au 15 décembre 2025", "/finance/mon-argent?from=2025-12-01&to=2025-12-15"],
+    ["ventes du 20 novembre au 5 décembre", "/finance/mon-argent?from=2026-11-20&to=2026-12-05"],
+    ["ventes du 5 au 10 janvier", "/finance/mon-argent?from=2026-01-05&to=2026-01-10"],
+    ["températures du 01/12 au 10/12", "/haccp/historique?from=2026-12-01&to=2026-12-10"],
+    ["ventes 1er trimestre", "/finance/mon-argent?from=2026-01-01&to=2026-03-31"],
+    ["résultat du trimestre dernier", "/finance/mon-argent?from=2026-07-01&to=2026-09-30"],
+    ["ventes 4e trimestre 2025", "/finance/mon-argent?from=2025-10-01&to=2025-12-31"],
+    ["pointages semaine dernière", null],
+    ["paie novembre", "/rh/bulletins?mois=2026-11"],
+    ["heures sup novembre", "/rh/fin-de-mois?mois=2026-11"],
+    ["ventes du 15 au 1er décembre", null],
+    ["ventes du 30 au 31 février", null],
+    ["masse salariale novembre", null],
+    ["vitrine du 1er au 15 décembre", null],
+  ])("plusieurs jours : « %s » (C08-270)", (q, href) => {
+    if (q.startsWith("pointages"))
+      expect(periodGroup(q, TODAY, () => true)?.items[0]?.href).toBe(
+        `/pointeuse/semaine?d=${addDaysIso(mondayOf(TODAY), -7)}`,
+      );
+    else expect(first(q)).toBe(href);
+  });
+
+  it("week-end : celui qui vient, celui en cours ou le dernier passé (C08-270)", () => {
+    const at = (q: string, today: string) => periodGroup(q, today, () => true)?.items.map((i) => i.href) ?? null;
+    const [wed, sun] = ["2026-12-23", "2026-12-27"];
+    for (const w of ["week-end", "weekend", "week end"]) {
+      expect(at(`planning ce ${w}`, wed)).toEqual(["/planning?semaine=2026-12-21"]);
+      expect(at(`ventes du ${w}`, wed)).toEqual(["/finance/mon-argent?from=2026-12-19&to=2026-12-20"]);
+    }
+    expect(at("ventes du week-end", sun)).toEqual(["/finance/mon-argent?from=2026-12-26&to=2026-12-27"]);
+    expect(at("ventes week-end dernier", sun)).toEqual(["/finance/mon-argent?from=2026-12-19&to=2026-12-20"]);
+    expect(at("réservations ce week-end", sun)).toEqual(["/reservations-google?j=2026-12-27#jour-2026-12-27"]);
+    expect(periodGroup("réservations week-end prochain", sun, () => true)?.items.map((i) => i.title)).toEqual([
+      "Réservations du samedi 2 janvier",
+      "Réservations du dimanche 3 janvier",
+    ]);
+  });
+
+  it("page mensuelle : seulement un mois, avec le droit de la page (C08-268)", () => {
+    for (const q of ["fin de mois", "bulletins", "congés Alex janvier", "congés semaine prochaine", "avance Metro"])
+      expect(first(q), q).toBeNull();
+    expect(periodGroup("bulletins de décembre", TODAY, (p) => p === "team.view")).toBeNull();
+  });
+
   it("autour du 1er janvier, l'année suit", () => {
     expect(first("ventes mois dernier", "2027-01-01")).toBe(money("2026-12-01", "2026-12-31"));
     expect(first("ventes décembre", "2027-01-01")).toBe(money("2026-12-01", "2026-12-31"));
@@ -151,7 +210,6 @@ describe("recherche › période dite sans date (tour 29)", () => {
 
   it.each([
     "facture Metro décembre",
-    "congés août",
     "avis samedi",
     "mardi gras",
     "ventes",
@@ -161,7 +219,6 @@ describe("recherche › période dite sans date (tour 29)", () => {
     "cours",
     "ventes prochaines",
     "planning Alex lundi",
-    "pointages semaine dernière",
   ])("« %s » garde ses résultats habituels", (q) => expect(first(q)).toBeNull());
 
   it("droits : pas de lien de remplacement quand la page demandée est refusée", () => {

@@ -30,7 +30,7 @@ import { availability } from "@/lib/services/reservations/reservations-agenda";
 import { createReservation } from "@/lib/services/reservations/reservations";
 import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import { notify } from "@/lib/services/core/feedback";
-import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { ifSomeoneTold, membersWith, mustReach } from "@/lib/services/core/notification-commun";
 import { writeAudit } from "@/lib/services/core/audit";
 import { sousLimite } from "@/lib/services/core/auth";
@@ -249,26 +249,42 @@ export async function openBookingToken(organizationId: string, establishmentId: 
 /**
  * Page restée « ouverte » dans les réglages, mais coupée pour les clients : la personne qui l'a ouverte a quitté l'équipe ou perdu
  * son accès (C21-129). Avant, rien ne le disait et le bouton Google menait à une page fermée. Passe du planificateur : un message
- * par coupure aux personnes qui peuvent la rouvrir, réarmé dès que les réglages sont enregistrés de nouveau.
+ * par coupure aux personnes qui peuvent la rouvrir, réarmé dès que les réglages sont enregistrés de nouveau, ou que la page est
+ * revenue toute seule (accès rendu à cette personne, C16-278) : la coupure suivante passait en silence.
  */
 export async function signalerPagesCoupees(dbx: DB = defaultDb): Promise<number> {
   const t = schema.reservationSettings,
     L = schema.auditLog;
+  const lastOf = (action: string) =>
+    sql`(select max(${L.createdAt}) from ${L} where ${L.organizationId} = ${t.organizationId} and ${L.action} = ${action} and ${L.entityId} = ${t.establishmentId}::text and ${L.createdAt} >= ${t.updatedAt})`;
   const rows = await dbx
-    .select({ org: t.organizationId, est: t.establishmentId, token: t.onlineToken })
+    .select({
+      org: t.organizationId,
+      est: t.establishmentId,
+      token: t.onlineToken,
+      said: sql<boolean>`coalesce(${lastOf("reservation.page_cut")} > coalesce(${lastOf("reservation.page_back")}, '-infinity'), false)`,
+    })
     .from(t)
-    .where(
-      and(
-        eq(t.onlineEnabled, true),
-        isNotNull(t.onlineToken),
-        organisationOuverte(t.organizationId),
-        sql`not exists (select 1 from ${L} where ${L.organizationId} = ${t.organizationId} and ${L.action} = 'reservation.page_cut' and ${L.entityId} = ${t.establishmentId}::text and ${L.createdAt} >= ${t.updatedAt})`,
-      ),
-    );
+    .where(and(eq(t.onlineEnabled, true), isNotNull(t.onlineToken), organisationOuverte(t.organizationId)));
   let n = 0;
   for (const r of rows)
     try {
-      if (await isPublicBookingOpen(r.token!, dbx)) continue;
+      const open = await isPublicBookingOpen(r.token!, dbx);
+      if (open && r.said)
+        await dbx.transaction(async (tx) => {
+          await settleNotifications(tx, r.org, {
+            kinds: ["page_reservation_coupee"],
+            href: `/reservations-google?e=${r.est}`,
+          });
+          await writeAudit(tx, {
+            organizationId: r.org,
+            userId: null,
+            action: "reservation.page_back",
+            entityType: "establishment",
+            entityId: r.est,
+          });
+        });
+      if (open || r.said) continue;
       const told = await ifSomeoneTold(dbx, async (tx) => {
         const who = await membersWith(tx, r.org, "reservations.settings", r.est);
         const reached = await dispatchNotification(tx, r.org, who, {

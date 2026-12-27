@@ -3,6 +3,7 @@
  * validé (réparateur + montant + date), et tableau des coûts de réparation et d'entretien par mois, équipement et réparateur.
  * Montants en Decimal (jamais de flottant).
  */
+import { cleNom } from "@/lib/format/sans-accent";
 import { D, toDecimal } from "@/lib/finance/decimal";
 import { labelSimilarity } from "@/lib/finance/document-match";
 
@@ -146,13 +147,13 @@ const fmt = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : 
 /** Factures candidates d'un réparateur, triées (montant proche puis date proche du devis). */
 export function scoreCandidates(t: MatchTarget, candidates: readonly MatchCandidate[]): ScoredCandidate[] {
   const out: ScoredCandidate[] = [];
-  // Mots entiers, et un nom qui en contient : « Ali » n'est pas dans « alimentation », un nom en chinois n'est pas partout (C06-268).
-  const name = normalized(t.repairer);
+  // Mots entiers, et un nom qui en contient : « Ali » n'est pas dans « alimentation » (C06-268).
+  const name = cleNom(t.repairer);
   for (const c of candidates) {
     if (c.date && c.date < minusDays(t.from, MATCH_DAYS_BEFORE)) continue;
     const nameScore = Math.max(
       c.thirdParty ? labelSimilarity(t.repairer, c.thirdParty) : 0,
-      name && c.label && ` ${normalized(c.label)} `.includes(` ${name} `) ? 0.8 : 0,
+      name && c.label && ` ${cleNom(c.label)} `.includes(` ${name} `) ? 0.8 : 0,
     );
     if (nameScore < NAME_MIN_SIMILARITY) continue;
     const gap = amountGap(t, c);
@@ -193,13 +194,6 @@ export function autoMatches(scored: readonly (readonly ScoredCandidate[])[]): (S
   });
 }
 
-const normalized = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
 function minusDays(iso: string, n: number) {
   return new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
 }
@@ -269,7 +263,7 @@ export function buildCostReport(year: number, lines: readonly CostLine[]): CostR
     add(e.bucket, l);
     eqs.set(l.equipmentId, e);
     const rName = l.repairer?.trim() || "Réparateur non renseigné";
-    const key = normalized(rName) || rName;
+    const key = cleNom(rName) || rName;
     const r = reps.get(key) ?? { name: rName, bucket: empty() };
     add(r.bucket, l);
     reps.set(key, r);

@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { contractDuration, contractKindLabel } from "@/lib/team/hr";
+import { workRegime } from "@/lib/team/heures-legales";
 import { Alert } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { ArrowLeft, Pencil } from "lucide-react";
@@ -91,6 +92,7 @@ export default async function EmployeePage({
           canManage={canManage}
           archived={!!e.archivedAt}
           sp={sp}
+          inDays={!!current && workRegime(current) === "jours"}
           contractLine={
             current
               ? `${contractKindLabel(current.kind)}${contractDuration(current) ? ` · ${contractDuration(current)}` : ""} · ${current.position}`

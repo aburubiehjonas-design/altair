@@ -1,6 +1,7 @@
 /** Préparation de la paie : les heures de chaque salarié. */
 import { PhoneTable } from "@/components/ui/phone-table";
 import { Hint } from "@/components/ui/hint";
+import { daysOf } from "@/lib/team/day-rate";
 import { contractKindLabel } from "@/lib/team/hr";
 import { absenceShort } from "@/lib/team/planning";
 import { Card, buttonClass, tableClass } from "@/components/ui/primitives";
@@ -123,7 +124,7 @@ function lignePaie(r: Ligne, { withComp, withMeals }: Colonnes) {
       </td>
       <td className="whitespace-nowrap text-xs">
         {r.contract ? (
-          `${contractKindLabel(r.contract.kind)}${r.contract.inDays ? " forfait jours" : r.contract.weeklyHours ? ` ${r.contract.weeklyHours.replace(/\.00$/, "").replace(".", ",")} h` : ""}`
+          `${contractKindLabel(r.contract.kind)}${r.contract.inDays ? ` forfait jours${r.dayRate ? ` · ${daysOf(r.dayRate.halves)} j` : ""}` : r.contract.weeklyHours ? ` ${r.contract.weeklyHours.replace(/\.00$/, "").replace(".", ",")} h` : ""}`
         ) : (
           <span className="text-warning">Aucun contrat</span>
         )}

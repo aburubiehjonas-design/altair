@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq, sql } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { workUnitAsyncStorage } from "next/dist/server/app-render/work-unit-async-storage.external";
 import { db, pool, schema } from "@/lib/db/pool";
 import { writeAudit } from "@/lib/services/core/audit";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import {
+  AUDIT_EXPORT_LOT,
   AUDIT_PAGE_SIZE,
   exportAuditLogCsv,
   listAuditLog,
@@ -202,6 +203,44 @@ describe("consultation du journal", () => {
     expect(lines[1]).toContain("'=HYPERLINK");
     expect(out).toMatchObject({ rows: 1, truncated: false });
     expect(out.fileName).toMatch(/^journal-audit-\d{4}-\d{2}-\d{2}\.csv$/);
+  });
+
+  it("export de plusieurs lots : toutes les lignes, une seule fois, de la plus récente à la plus ancienne (C10-115)", async () => {
+    const total = AUDIT_EXPORT_LOT + 7;
+    // Même instant pour toutes : seul le numéro dans la chaîne les départage.
+    await db.transaction(async (tx) => {
+      for (let i = 0; i < total; i++)
+        await writeAudit(tx, {
+          organizationId: A.org.id,
+          userId: A.userId,
+          action: "test.lots",
+          entityType: "test",
+          reason: `ligne ${i}`,
+        });
+    });
+    const lectures: number[] = [];
+    const espion = new Proxy(db, {
+      get(t, k, r) {
+        if (k === "select") lectures.push(1);
+        return Reflect.get(t, k, r);
+      },
+    });
+    const out = await exportAuditLogCsv(A.ctx, { action: "test.lots" }, espion);
+    const attendu = await db
+      .select({ n: schema.auditLog.chainSeq })
+      .from(schema.auditLog)
+      .where(eq(schema.auditLog.action, "test.lots"))
+      .orderBy(desc(schema.auditLog.createdAt), desc(schema.auditLog.chainSeq));
+    const numeros = out.body
+      .split("\r\n")
+      .slice(1)
+      .map((l) => Number(l.split(";")[1]));
+    expect(out).toMatchObject({ rows: total, truncated: false });
+    expect(numeros).toEqual(attendu.map((r) => r.n));
+    // L'ordre des lignes (2 lectures imbriquées), puis un lot de 500 et le reste : jamais tout d'un coup.
+    expect(lectures).toHaveLength(4);
+    // Une autre organisation n'en voit aucune.
+    expect((await exportAuditLogCsv(B.ctx, { action: "test.lots" })).rows).toBe(0);
   });
 
   it("filtres d'adresse : valeurs invalides ignorées", () => {

@@ -78,7 +78,11 @@ export async function employeeDossier(ctx: AccessContext, employeeId: string, db
     signedKinds: forCurrent.filter((x) => x.status === "signe").map((x) => x.kind),
     pendingKinds: forCurrent.filter((x) => x.status === "en_attente").map((x) => x.kind),
     hasContract: !!chain && !NOT_GENERATED[chain.root.kind],
+    contractKind: last?.kind ?? null,
     contractEnd: last?.endDate ?? null,
+    hiredOn: chain?.root.startDate ?? null,
+    // La date limite d'un mineur dirait son âge à qui ne lit pas les données de santé.
+    birthDate: sensitive ? e.birthDate : null,
   });
   return { items, ...dossierCompletion(items) };
 }

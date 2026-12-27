@@ -881,6 +881,19 @@ describe("alertes réglées", () => {
     );
   });
 
+  it("HACCP en retard : fermeture notée après le rappel, il ne reste pas « non lu » (C16-280)", async () => {
+    await db.delete(N);
+    const day = "2026-12-16";
+    const at = (h: string) => new Date(`${day}T${h}:00Z`);
+    expect((await runHaccpLateAlerts(at("12:20"))).sent).toBe(1);
+    await db.update(N).set({ createdAt: at("12:20") });
+    const H = schema.haccpDaySettings;
+    await db.update(H).set({ closures: [{ from: day, to: day, label: "Travaux" }] });
+    await runHaccpLateAlerts(at("12:40"));
+    expect(await unread()).toEqual([]);
+    await db.update(H).set({ closures: [] });
+  });
+
   it("restaurant supprimé ou accès retiré : l'alerte ne reste pas « non lue » (C16-121)", async () => {
     await db.delete(N);
     const M = schema.memberships,

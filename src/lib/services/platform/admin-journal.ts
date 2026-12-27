@@ -7,7 +7,7 @@ import { uneLigne } from "@/lib/platform/texte";
 import { and, asc, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { isCalendarDay } from "@/lib/format/date-heure";
+import { fmtDateTime, isCalendarDay } from "@/lib/format/date-heure";
 import { contient } from "@/lib/db/contient";
 import { withoutTenant } from "@/lib/db/tenant";
 import { describeAction } from "@/lib/compliance/journal-labels";
@@ -17,9 +17,14 @@ import {
   inAdminJournalKind,
   type AdminJournalKind,
 } from "@/lib/platform/admin-journal";
+import { csvTable, exportCutLine } from "@/lib/web/csv";
+import { todayParis } from "@/lib/web/scope";
+import { writeAudit } from "@/lib/services/core/audit";
 import { assertPlatformAdmin } from "@/lib/services/platform/platform";
 
 export const ADMIN_JOURNAL_PER_PAGE = 30;
+/** Lignes au plus dans le fichier : au-delà, sa dernière ligne le dit. */
+const ADMIN_JOURNAL_EXPORT_MAX = 10_000;
 
 export type AdminJournalLine = {
   id: string;
@@ -54,10 +59,13 @@ const others = (actions: readonly string[]) =>
     sql`(starts_with(${schema.auditLog.action}, 'feedback.') OR ${schema.auditLog.entityType} = 'establishment_group')`,
   )!;
 
+type JournalInput = { kind?: AdminJournalKind; q?: string; since?: string; until?: string };
+
 export async function adminJournal(
   adminUserId: string,
-  input: { kind?: AdminJournalKind; q?: string; since?: string; until?: string; page?: number } = {},
+  input: JournalInput & { page?: number } = {},
   dbx: DB = defaultDb,
+  perPage = ADMIN_JOURNAL_PER_PAGE,
 ): Promise<{ lines: AdminJournalLine[]; total: number; page: number; pages: number }> {
   await assertPlatformAdmin(adminUserId, dbx);
   return withoutTenant(async () => {
@@ -78,8 +86,9 @@ export async function adminJournal(
       const like = `%${q.replace(/[%_\\]/g, "\\$&")}%`;
       // Groupe : cherché sous son nom actuel, et sous le nom écrit au journal (groupe renommé ou supprimé depuis, C14-070).
       const group = sql`(${l.entityType} = 'establishment_group' AND (${contient(sql`coalesce(${l.after}->>'name', '')`, like)} OR ${contient(sql`coalesce(${l.before}->>'name', '')`, like)} OR EXISTS (SELECT 1 FROM ${schema.establishmentGroups} g WHERE g.id::text = ${l.entityId} AND ${contient(sql`g.name`, like)})))`;
+      const person = sql`(${l.entityType} = 'user' AND EXISTS (SELECT 1 FROM users p WHERE p.id::text = ${l.entityId} AND ${contient(sql`p.display_name`, like)}))`;
       conds.push(
-        sql`(${contient(sql`coalesce(${o.name}, '')`, like)} OR ${contient(sql`coalesce(${u.displayName}, '')`, like)} OR ${group})`,
+        sql`(${contient(sql`coalesce(${o.name}, '')`, like)} OR ${contient(sql`coalesce(${u.displayName}, '')`, like)} OR ${group} OR ${person})`,
       );
     }
     // Jours de Paris, comme les dates affichées : un geste de 0 h 30 est bien rangé à son jour.
@@ -95,7 +104,7 @@ export async function adminJournal(
       .leftJoin(u, eq(u.id, l.userId))
       .where(where);
     const total = c?.n ?? 0;
-    const pages = Math.max(1, Math.ceil(total / ADMIN_JOURNAL_PER_PAGE));
+    const pages = Math.max(1, Math.ceil(total / perPage));
     const page = Math.min(pages, Math.max(1, Math.trunc(input.page ?? 1) || 1));
     const rows = await dbx
       .select({
@@ -116,8 +125,8 @@ export async function adminJournal(
       .leftJoin(u, eq(u.id, l.userId))
       .where(where)
       .orderBy(desc(l.createdAt), desc(l.id))
-      .limit(ADMIN_JOURNAL_PER_PAGE)
-      .offset((page - 1) * ADMIN_JOURNAL_PER_PAGE);
+      .limit(perPage)
+      .offset((page - 1) * perPage);
     // Le journal d'un groupe ne garde que son identifiant : son nom est relu, pour que la ligne se comprenne seule.
     const g = schema.establishmentGroups;
     const groupIds = rows
@@ -129,6 +138,13 @@ export async function adminJournal(
       .map((r) => r.entityId!);
     const groups = groupIds.length
       ? await dbx.select({ id: g.id, name: g.name }).from(g).where(inArray(g.id, groupIds))
+      : [];
+    // Un accès dépanné ne disait pas de qui : le nom de la personne est relu, et mène à son compte (C14-258).
+    const personIds = rows
+      .filter((r) => r.action.startsWith("platform.account_") && z.string().uuid().safeParse(r.entityId).success)
+      .map((r) => r.entityId!);
+    const people = personIds.length
+      ? await dbx.select({ id: u.id, name: u.displayName }).from(u).where(inArray(u.id, personIds))
       : [];
     // Lecture d'un fichier de prélèvements : la référence n'était pas écrite au journal, elle est relue (C14-163).
     const L = schema.billingBatches;
@@ -164,7 +180,7 @@ export async function adminJournal(
       const detail = adminJournalDetail(
           reference && r.after && typeof r.after === "object" ? { ...r, after: { ...r.after, reference } } : r,
         ),
-        group = groupName(r);
+        group = groupName(r) ?? people.find((x) => x.id === r.entityId)?.name ?? null;
       if (!detail || !group) return detail ?? group;
       const named = ["platform.group_create", "platform.group_rename", "platform.group_delete"].includes(r.action);
       return named ? detail : `${group} · ${detail}`;
@@ -185,6 +201,8 @@ export async function adminJournal(
     const hrefOf = (r: (typeof rows)[number]) => {
       if (requests.some((x) => x.id === r.entityId)) return `/plateforme/demandes/${r.entityId}`;
       if (groups.some((x) => x.id === r.entityId)) return `/plateforme/groupes/${r.entityId}`;
+      const person = people.find((x) => x.id === r.entityId);
+      if (person && !r.orgDeletedAt) return `/plateforme/comptes?q=${encodeURIComponent(person.name)}`;
       if (batches.some((x) => x.id === r.entityId)) return `/plateforme/abonnements/prelevements/${r.entityId}`;
       return null;
     };
@@ -206,6 +224,41 @@ export async function adminJournal(
       pages,
     };
   });
+}
+
+/** Le journal affiché (type, recherche, dates), en CSV : une preuve à donner ou à garder (C14-259). Le téléchargement est journalisé. */
+export async function exportAdminJournal(
+  adminUserId: string,
+  input: JournalInput,
+  meta: { ip: string | null } = { ip: null },
+  dbx: DB = defaultDb,
+): Promise<{ body: string; fileName: string }> {
+  const { lines, total } = await adminJournal(adminUserId, input, dbx, ADMIN_JOURNAL_EXPORT_MAX);
+  const fileName = `altair-journal-administration-${todayParis()}.csv`;
+  const table = csvTable(
+    ["Date et heure", "Action", "Client", "Précision", "Fait par"],
+    lines.map((l) => [
+      fmtDateTime(l.at),
+      l.label,
+      l.client ? `${l.client.name}${l.client.deleted ? " (supprimé)" : ""}` : "",
+      l.detail,
+      l.admin,
+    ]),
+  );
+  await withoutTenant(() =>
+    writeAudit(dbx, {
+      organizationId: null,
+      userId: adminUserId,
+      action: "platform.journal_export",
+      entityType: "platform",
+      after: { fileName, rows: lines.length },
+      ip: meta.ip,
+    }),
+  );
+  return {
+    body: [table, ...(total > lines.length ? exportCutLine(lines.length, ADMIN_JOURNAL_EXPORT_MAX) : [])].join("\r\n"),
+    fileName,
+  };
 }
 
 export type PlatformAdministrator = {

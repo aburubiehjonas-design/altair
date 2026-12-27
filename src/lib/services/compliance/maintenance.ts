@@ -675,7 +675,8 @@ const issueCols = {
 export async function listIssues(
   ctx: AccessContext,
   establishmentId: string,
-  opts: { openOnly?: boolean; equipmentId?: string } = {},
+  /** `repairedSince` : avec `openOnly`, garde aussi les pannes réparées depuis ce jour. */
+  opts: { openOnly?: boolean; repairedSince?: Date; equipmentId?: string } = {},
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "maintenance.view");
@@ -690,7 +691,14 @@ export async function listIssues(
       and(
         eq(p.organizationId, ctx.organizationId),
         eq(p.establishmentId, establishmentId),
-        opts.openOnly ? sql`${p.status} <> 'resolu' AND ${schema.equipment.archivedAt} IS NULL` : undefined,
+        opts.openOnly
+          ? and(
+              isNull(schema.equipment.archivedAt),
+              opts.repairedSince
+                ? or(ne(p.status, "resolu"), gte(p.resolvedAt, opts.repairedSince))
+                : ne(p.status, "resolu"),
+            )
+          : undefined,
         opts.equipmentId && isUuid(opts.equipmentId) ? eq(p.equipmentId, opts.equipmentId) : undefined,
       ),
     )

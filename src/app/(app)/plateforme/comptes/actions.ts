@@ -2,9 +2,10 @@
 import { notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requestMeta, requirePage } from "@/lib/auth/session";
-import { sendAccountResetLink, unlockAccount } from "@/lib/services/platform/platform-accounts";
+import { closeAccountSessions, sendAccountResetLink, unlockAccount } from "@/lib/services/platform/platform-accounts";
 import { PlatformAccessError, PlatformActionError, isPlatformAdmin } from "@/lib/services/platform/platform";
 import type { FormState } from "@/components/ui/action-form";
+import { pluriel } from "@/lib/format/pluriel";
 import { asForm } from "@/lib/web/action-args";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
@@ -33,6 +34,23 @@ export async function unlockAccountAction(_p: FormState, f: FormData): Promise<F
       message: r.wasLocked
         ? "Connexion débloquée : la personne peut réessayer avec son mot de passe habituel."
         : "Ce compte n'est plus bloqué.",
+    };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function closeAccountSessionsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const a = await admin();
+  try {
+    const r = await closeAccountSessions(a.userId, String(f.get("userId") ?? ""), a.meta);
+    revalidatePath("/plateforme/comptes");
+    return {
+      status: "success",
+      message: r.closed
+        ? `${pluriel(r.closed, "connexion fermée", "connexions fermées")}. La personne se reconnecte avec son mot de passe.`
+        : "Cette personne n'était connectée nulle part.",
     };
   } catch (e) {
     return fail(e);

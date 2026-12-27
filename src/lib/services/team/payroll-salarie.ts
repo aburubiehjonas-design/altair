@@ -25,6 +25,7 @@ import {
   subSplits,
 } from "@/lib/team/payroll";
 import type { PayrollRow } from "@/lib/services/team/payroll";
+import { dayHalves, onDayRate } from "@/lib/team/day-rate";
 import type { LecturesPaie } from "@/lib/services/team/payroll-lectures";
 
 export type MoisDePaie = LecturesPaie & {
@@ -102,6 +103,12 @@ function compterJournee(
     shiftsWithoutBreak(p.birthDate, day, mine, ev, h.method) > 0
   )
     row.withoutBreak.push(day);
+  if (worked > 0 && onDayRate(own, day)) {
+    const n = dayHalves(m.halfDays.has(`${p.id}|${day}`));
+    row.dayRate ??= { halves: 0, upcoming: 0 };
+    row.dayRate.halves += n;
+    if (h.method === "planning" && day >= today) row.dayRate.upcoming += n;
+  }
   if (worked > 0) {
     row.nightMin += dayNightMinutes(mine, ev, h);
     const holiday = publicHolidayOn(day, department);
@@ -160,7 +167,7 @@ function majorerSemaine(
   // Bande d'heures (v0.241) : payé sur la base du contrat ; seules les heures sup « structurelles » du contrat (39 h → 36e à
   // 39e heure) restent majorées, l'écart de la semaine va au compteur de la bande d'heures.
   if (workRegime(wc) !== "heures") {
-    // Forfait en jours ou dirigeant : ni heures supplémentaires ni complémentaires (L3121-62). L'export en donnait à payer
+    // Forfait en jours, stage (C02-258) ou dirigeant : ni heures supplémentaires ni complémentaires (L3121-62). L'export en donnait à payer
     // au cadre passé au forfait, dont la durée hebdomadaire d'origine reste enregistrée (C02-213).
   } else if (hourBank && wc && wc.kind !== "extra" && contractMin !== null) {
     // Audit ChatGPT PEO-21 (v0.565) : les heures structurelles d'une semaine ne vont que dans UN export, celui de

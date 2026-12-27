@@ -15,6 +15,7 @@ import {
   PART_TIME_WINDOW_WEEKS,
   legalOvers,
   mergeBounds,
+  hasHourLimits,
   partTimeHabit,
   workRegime,
   type DoneDay,
@@ -143,7 +144,7 @@ export async function payrollLegalOvers(
   const working = people.filter((p) => p.done.length);
   const eve = addDays(from, -1);
   const eves = await doneBefore(organizationId, sites, working, eve, eve, dbx);
-  const long = working.filter((p) => p.done.some((d) => d.regime === "heures"));
+  const long = working.filter((p) => p.done.some((d) => hasHourLimits(d.regime)));
   // 11 semaines d'avant pour la moyenne ; 14 pour l'habitude d'un temps partiel, lues seulement s'il y en a un.
   const back = long.some((p) => p.partTime.size) ? PART_TIME_WINDOW_WEEKS - 1 : 11;
   const past = await doneBefore(organizationId, sites, long, addDays(from, -7 * back), eve, dbx);
@@ -153,11 +154,11 @@ export async function payrollLegalOvers(
       if (!past.has(p.id)) return [p.id, overs];
       const weeks = new Map<string, number>();
       for (const d of past.get(p.id)!)
-        if (d.regime === "heures") weeks.set(mondayOf(d.date), (weeks.get(mondayOf(d.date)) ?? 0) + d.minutes);
+        if (hasHourLimits(d.regime)) weeks.set(mondayOf(d.date), (weeks.get(mondayOf(d.date)) ?? 0) + d.minutes);
       const average = averageOvers(p.birthDate, p.done, weeks);
       if (!p.partTime.size) return [p.id, [...overs, ...average]];
       for (const d of p.done)
-        if (d.regime === "heures") weeks.set(mondayOf(d.date), (weeks.get(mondayOf(d.date)) ?? 0) + d.minutes);
+        if (hasHourLimits(d.regime)) weeks.set(mondayOf(d.date), (weeks.get(mondayOf(d.date)) ?? 0) + d.minutes);
       const habit = partTimeHabit(p.contracts, weeks, [...new Set(p.done.map((d) => mondayOf(d.date)))]);
       return [p.id, [...overs, ...average, ...(habit ? [habit] : [])]];
     }),

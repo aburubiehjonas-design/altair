@@ -3,6 +3,9 @@ import Link from "next/link";
 import { CalendarDays, Check, FileText, Pencil, SlidersHorizontal } from "lucide-react";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { WEEKDAY_LABELS, getAvailability, hoursLabel, monthlyWorkedHours } from "@/lib/services/team/employee-file";
+import { DAY_RATE_YEAR, daysOf } from "@/lib/team/day-rate";
+import { addMonths } from "@/lib/team/transport";
+import { todayParis } from "@/lib/web/scope";
 import { monthLabel } from "@/lib/team/timesheet";
 import { Alert, Badge } from "@/components/ui/primitives";
 import { AvailabilityForm } from "./fiche-forms";
@@ -15,6 +18,7 @@ export async function TempsTab({
   archived,
   sp,
   contractLine,
+  inDays,
 }: {
   ctx: AccessContext;
   employeeId: string;
@@ -22,12 +26,25 @@ export async function TempsTab({
   archived: boolean;
   sp: Record<string, string | undefined>;
   contractLine: string | null;
+  /** Contrat en cours au forfait en jours : les jours se comptent sur l'année (C02-263). */
+  inDays: boolean;
 }) {
   const history = sp.fenetre === "historique";
-  const [months, avail] = await Promise.all([
-    monthlyWorkedHours(ctx, employeeId, { months: history ? 24 : 4 }),
+  const today = todayParis();
+  const [all, avail] = await Promise.all([
+    monthlyWorkedHours(ctx, employeeId, {
+      months: history ? 24 : inDays ? Math.max(4, Number(today.slice(5, 7))) : 4,
+      today,
+    }),
     getAvailability(ctx, employeeId),
   ]);
+  const months = history ? all : all.filter((m) => m.month > addMonths(today.slice(0, 7), -4));
+  const withDays = all.some((m) => m.dayRate !== null);
+  const year = today.slice(0, 4);
+  const yearMonths = all.filter((m) => m.month.startsWith(year) && m.dayRate !== null);
+  const yearHalves = yearMonths.reduce((n, m) => n + (m.dayRate ?? 0), 0);
+  // Premier mois relevé : planning commencé en cours d'année, les mois d'avant ne sont pas dans le total.
+  const since = yearMonths.at(-1)?.month;
   const base = `/equipe/${employeeId}?onglet=temps`;
   const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
   const rows = (list: typeof months) => (
@@ -36,6 +53,7 @@ export async function TempsTab({
         <tr>
           <th>Période</th>
           <th>Heures travaillées</th>
+          {withDays && <th>Jours travaillés</th>}
         </tr>
       </thead>
       <tbody>
@@ -53,6 +71,7 @@ export async function TempsTab({
                 </Badge>
               )}
             </td>
+            {withDays && <td className="num">{m.dayRate === null ? "—" : daysOf(m.dayRate)}</td>}
           </tr>
         ))}
       </tbody>
@@ -72,6 +91,18 @@ export async function TempsTab({
           }
         >
           {contractLine && <p className="mb-3 text-sm text-muted">{contractLine}</p>}
+          {inDays && (
+            <p className="mb-3 text-sm" data-day-rate-year>
+              <strong className="num">{daysOf(yearHalves)} jours</strong> travaillés
+              {since && ` depuis ${monthLabel(since)}`}, sur {DAY_RATE_YEAR} au plus pour une année complète.
+            </p>
+          )}
+          {inDays && yearHalves > DAY_RATE_YEAR * 2 && (
+            <Alert tone="warning" title={`Plus de ${DAY_RATE_YEAR} jours travaillés cette année.`}>
+              Au-delà, il faut un accord écrit du salarié et une majoration d&apos;au moins 10 % : voyez votre
+              expert-comptable.
+            </Alert>
+          )}
           {months.length ? (
             rows(months)
           ) : (

@@ -1,3 +1,4 @@
+import { apercu } from "@/lib/format/apercu";
 import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import type { Metadata } from "next";
 import { Fragment } from "react";
@@ -135,13 +136,13 @@ export default async function ReplyRulesPage({
                     </Link>
                     {b.pending && <span className="text-xs text-muted">en cours d&apos;envoi</span>}
                   </p>
-                  <p className="text-muted line-through">{b.before.slice(0, 160)}</p>
+                  <p className="text-muted line-through">{apercu(b.before, 160)}</p>
                   {b.stuck ? (
                     <p className="text-warning" data-correction-stuck>
                       Non corrigée automatiquement : {b.stuck} Réponse à réécrire depuis l&apos;avis.
                     </p>
                   ) : (
-                    <p>{b.after ? b.after.slice(0, 160) : "À corriger directement sur Google (réponse à réécrire)."}</p>
+                    <p>{b.after ? apercu(b.after, 160) : "À corriger directement sur Google (réponse à réécrire)."}</p>
                   )}
                 </li>
               ))}
