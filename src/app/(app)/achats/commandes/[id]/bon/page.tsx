@@ -44,7 +44,7 @@ export default async function PrintOrderPage({ params }: { params: Promise<{ id:
           <h1 className="text-xl font-semibold">Bon de commande</h1>
           <p className="mt-1 text-gray-600">{o.number}</p>
         </div>
-        <div className="text-right">
+        <div className="ml-auto text-right">
           <p className="font-semibold">{s.org.name}</p>
           <p className="text-gray-600">Livraison : {data.establishmentName}</p>
           <p className="text-gray-600">Notre numéro client : {data.customerRef ?? "À communiquer"}</p>
