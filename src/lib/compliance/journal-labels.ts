@@ -624,6 +624,7 @@ const EXACT: Record<string, string> = {
   "platform.module_packs": "Modules changés par ALTAIR",
   "platform.establishment_style": "Type de restaurant changé par ALTAIR",
   "platform.account_unlock": "Connexion débloquée par ALTAIR",
+  "platform.account_email": "E-mail de connexion corrigé par ALTAIR",
   "platform.account_sessions_closed": "Appareils déconnectés par ALTAIR",
   "platform.account_reset_link": "Lien de nouveau mot de passe demandé par ALTAIR",
   "platform.signup_open": "Inscriptions ouvertes",

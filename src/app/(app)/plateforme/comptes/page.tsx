@@ -9,13 +9,19 @@ import { ACCOUNT_FILTERS, parseAccountFilter, searchAccounts } from "@/lib/servi
 import { ActionForm } from "@/components/ui/action-form";
 import { FilterChips } from "@/components/ui/filter-chips";
 import { Pager } from "@/components/ui/pager";
-import { Badge, Card, EmptyState, buttonClass } from "@/components/ui/primitives";
+import { Badge, Card, EmptyState, Input, Label, buttonClass } from "@/components/ui/primitives";
 import { pluriel } from "@/lib/format/pluriel";
 import { pageParam, param } from "@/lib/web/params";
+import { AdminCodeField } from "../admin-code-field";
 import { AdminDialog } from "../admin-dialog";
 import { platformMetadata } from "../metadata";
 import { dateTimeFr, iconButton, num } from "../tabs";
-import { closeAccountSessionsAction, sendAccountResetLinkAction, unlockAccountAction } from "./actions";
+import {
+  closeAccountSessionsAction,
+  correctAccountEmailAction,
+  sendAccountResetLinkAction,
+  unlockAccountAction,
+} from "./actions";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR · Comptes");
 export const dynamic = "force-dynamic";
@@ -189,6 +195,48 @@ export default async function PlatformAccountsPage({
                           Son mot de passe ne change pas : si quelqu&apos;un d&apos;autre le connaît, envoyez aussi le
                           lien ci-dessus.
                         </p>
+                      </ActionForm>
+                      <h3 className="mb-1 mt-5 border-t border-border pt-4 font-semibold text-fg">
+                        Adresse e-mail fausse ou perdue
+                      </h3>
+                      <ActionForm
+                        action={correctAccountEmailAction}
+                        uneFois
+                        hidden={{ userId: a.id }}
+                        submit="Corriger l'adresse"
+                        buttonClass={`${buttonClass("secondary", "md")} pointer-coarse:min-h-11`}
+                      >
+                        <p className="text-muted">
+                          La personne se connectera avec la nouvelle adresse. L&apos;ancienne reçoit un e-mail qui le
+                          dit. Vérifiez d&apos;abord que c&apos;est bien cette personne qui vous appelle.
+                        </p>
+                        <div>
+                          <Label htmlFor={`mail-${a.id}`} required>
+                            Nouvelle adresse
+                          </Label>
+                          <Input
+                            id={`mail-${a.id}`}
+                            name="email"
+                            type="email"
+                            autoComplete="off"
+                            required
+                            maxLength={200}
+                          />
+                        </div>
+                        <div>
+                          <Label htmlFor={`motif-${a.id}`} required>
+                            Demandé par (qui, comment)
+                          </Label>
+                          <Input
+                            id={`motif-${a.id}`}
+                            name="motif"
+                            required
+                            minLength={5}
+                            maxLength={200}
+                            placeholder="Ex. : la personne, au téléphone"
+                          />
+                        </div>
+                        <AdminCodeField id={`code-${a.id}`} />
                       </ActionForm>
                     </AdminDialog>
                   </div>

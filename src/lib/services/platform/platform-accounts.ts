@@ -16,6 +16,7 @@ import { contient } from "@/lib/db/contient";
 import { withoutTenant } from "@/lib/db/tenant";
 import { accountLocks, clearAccountFailures } from "@/lib/services/core/auth";
 import { writeAudit } from "@/lib/services/core/audit";
+import { replaceEmailByAltair } from "@/lib/services/account/account";
 import { requestPasswordReset } from "@/lib/services/account/password-reset";
 import { PACK_CODES, isPackCode, normalizePacks, type PackCode } from "@/lib/modules/packs";
 import { personOf, tabletPeopleJoin } from "@/lib/services/account/tablet-people";
@@ -282,6 +283,26 @@ export async function closeAccountSessions(
         });
       return { closed };
     });
+  });
+}
+
+/**
+ * Corrige l'e-mail de connexion d'une personne (C14-261) : mal tapé à l'inscription, ou boîte qu'elle n'a plus. Motif
+ * obligatoire, ancienne adresse prévenue. Renvoie la nouvelle adresse et la boîte à relever.
+ */
+export async function correctAccountEmail(
+  adminUserId: string,
+  userId: string,
+  input: { email: string; reason: string },
+  meta: Meta = { ip: null },
+  dbx: DB = defaultDb,
+): Promise<{ email: string; mailOrganizationId: string | null }> {
+  await assertPlatformAdmin(adminUserId, dbx);
+  const reason = uneLigne(input.reason).slice(0, 200);
+  if (reason.length < 5) throw new PlatformActionError("Dites qui l'a demandé et comment (5 caractères au moins).");
+  return withoutTenant(async () => {
+    const t = await helpTarget(dbx, userId);
+    return replaceEmailByAltair(t, { email: input.email, reason, adminUserId, ip: meta.ip }, dbx);
   });
 }
 

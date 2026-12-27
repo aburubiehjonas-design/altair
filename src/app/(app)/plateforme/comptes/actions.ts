@@ -2,10 +2,17 @@
 import { notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requestMeta, requirePage } from "@/lib/auth/session";
-import { closeAccountSessions, sendAccountResetLink, unlockAccount } from "@/lib/services/platform/platform-accounts";
+import {
+  closeAccountSessions,
+  correctAccountEmail,
+  sendAccountResetLink,
+  unlockAccount,
+} from "@/lib/services/platform/platform-accounts";
 import { PlatformAccessError, PlatformActionError, isPlatformAdmin } from "@/lib/services/platform/platform";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
+import { AccountError } from "@/lib/services/account/account";
+import { adminCodeError } from "../admin-code";
 import { asForm } from "@/lib/web/action-args";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
@@ -18,7 +25,7 @@ async function admin() {
 
 function fail(e: unknown): FormState {
   if (e instanceof PlatformAccessError) notFound();
-  if (e instanceof PlatformActionError) return { status: "error", message: e.message };
+  if (e instanceof PlatformActionError || e instanceof AccountError) return { status: "error", message: e.message };
   console.error("[plateforme, comptes]", e);
   return { status: "error", message: "Erreur technique : rien n'a été modifié." };
 }
@@ -55,6 +62,31 @@ export async function closeAccountSessionsAction(_p: FormState, f: FormData): Pr
   } catch (e) {
     return fail(e);
   }
+}
+
+export async function correctAccountEmailAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const a = await admin();
+  return uneSeuleFois(f, a.userId, async () => {
+    const refused = await adminCodeError(a.userId, f, a.meta);
+    if (refused) return refused;
+    try {
+      const r = await correctAccountEmail(
+        a.userId,
+        String(f.get("userId") ?? ""),
+        { email: String(f.get("email") ?? ""), reason: String(f.get("motif") ?? "") },
+        a.meta,
+      );
+      if (r.mailOrganizationId) deliverAfterResponse(r.mailOrganizationId);
+      revalidatePath("/plateforme/comptes");
+      return {
+        status: "success",
+        message: `La personne se connecte maintenant avec ${r.email}. Vous pouvez lui envoyer un lien de mot de passe.`,
+      };
+    } catch (e) {
+      return fail(e);
+    }
+  });
 }
 
 export async function sendAccountResetLinkAction(_p: FormState, f: FormData): Promise<FormState> {
