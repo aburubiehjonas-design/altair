@@ -589,6 +589,15 @@ export async function syncGoogleReviews(
             })
             .where(eq(V.id, manual.id));
           result.linked++;
+          // Avis récent déjà noté à la main : il a droit à la réponse automatique comme les autres, sauf réponse déjà donnée.
+          fresh.push({
+            id: manual.id,
+            rating: g.rating,
+            author: g.author,
+            text: g.text,
+            createdAt: g.createdAt,
+            hasReply: !!(g.reply || manual.replyText),
+          });
           continue;
         }
         // Nouvel avis : empreinte propre à l'identifiant Google (deux avis anonymes identiques le même jour restent distincts).
