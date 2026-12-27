@@ -1,7 +1,6 @@
 import { deNom } from "@/lib/format/lieu";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronDown } from "lucide-react";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
@@ -17,7 +16,7 @@ import { Alert, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import { DeleteCompanyForm } from "./form";
 import { TransferBlockerHelp } from "@/components/admin/transfer-blocker-help";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
-import { DeletionGroups, totalEfface } from "@/components/admin/deletion-groups";
+import { DeletionGroups, DeletionRow, totalEfface } from "@/components/admin/deletion-groups";
 import { ArchiveStep } from "@/components/admin/archive-step";
 import { recentExportAt } from "@/lib/services/account/export-archive-gate";
 import { canDeleteStructure, DELETE_RIGHT_MESSAGE } from "@/lib/services/account/structure-deletion-rights";
@@ -75,38 +74,32 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
       <div className="grid gap-6 xl:grid-cols-2">
         <Card data-deletion-preview>
           <CardTitle hint={p.total ? totalEfface(p.total) : undefined}>Ce qui sera effacé</CardTitle>
-          <ul className="space-y-3 text-sm">
-            <li data-deletion-company>
-              <p className="font-semibold text-fg">
+          <DeletionGroups groups={p.groups.filter((g) => g.key !== "structure")}>
+            <li className="flex min-h-11 items-center font-semibold text-fg" data-deletion-company>
+              <span>
                 Société « {p.company.legalName} »
                 {p.company.siren ? <span className="text-muted"> · SIREN {p.company.siren}</span> : null}
-              </p>
+              </span>
             </li>
             <li data-deletion-establishments={p.establishments.length}>
               {p.establishments.length === 0 ? (
-                <p className="font-semibold text-fg">Aucun établissement rattaché</p>
+                <p className="flex min-h-11 items-center font-semibold text-fg">Aucun établissement rattaché</p>
               ) : (
                 // Peu de restaurants : leurs noms se lisent sans rien ouvrir. Au-delà, la liste se déplie (C07-120).
-                <details className="group" open={p.establishments.length <= 5}>
-                  <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 font-semibold text-fg [&::-webkit-details-marker]:hidden">
-                    <span className="min-w-0 flex-1">{pluriel(p.establishments.length, "établissement")}</span>
-                    <ChevronDown
-                      aria-hidden
-                      className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180"
-                    />
-                  </summary>
-                  <ul className="space-y-0.5 text-meta text-muted">
-                    {p.establishments.map((e) => (
-                      <li key={e.id}>{e.name}</li>
-                    ))}
-                  </ul>
-                </details>
+                <DeletionRow
+                  label={p.establishments.length > 1 ? "Établissements" : "Établissement"}
+                  total={p.establishments.length}
+                  open={p.establishments.length <= 5}
+                >
+                  {p.establishments.map((e) => (
+                    <li key={e.id}>{e.name}</li>
+                  ))}
+                </DeletionRow>
               )}
             </li>
             {p.holdings.length > 0 && (
               <li data-deletion-holdings>
-                <p className="font-semibold text-fg">Participations ({p.holdings.length})</p>
-                <ul className="mt-1 space-y-0.5 text-meta text-muted">
+                <DeletionRow label="Participations" total={p.holdings.length} open={p.holdings.length <= 5}>
                   {p.holdings.map((h, i) => (
                     <li key={i}>
                       {h.direction === "détient" ? (
@@ -120,13 +113,10 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
                       )}
                     </li>
                   ))}
-                </ul>
+                </DeletionRow>
               </li>
             )}
-          </ul>
-          <div className="mt-4">
-            <DeletionGroups groups={p.groups.filter((g) => g.key !== "structure")} />
-          </div>
+          </DeletionGroups>
           <p className="mt-4 text-meta text-muted">
             Les photos et documents enregistrés pour ces établissements sont effacés avec eux, ainsi que les connexions
             (Pennylane…) et leurs clés.

@@ -1,3 +1,4 @@
+import { insecables } from "@/lib/format/insecables";
 import { notFound } from "next/navigation";
 import { Download, ExternalLink } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
@@ -40,9 +41,9 @@ export default async function NotorieteAdsPage() {
   return (
     <div className="grid gap-6">
       <Alert tone="info" title="Rien n'est dépensé tant que vous n'activez pas les campagnes dans Google Ads">
-        Les campagnes ci-dessous sont prêtes. Le jour où vous décidez de payer, vous choisissez un budget, téléchargez
-        le fichier et l&apos;importez dans Google Ads Editor. Elles y arrivent en pause : c&apos;est vous qui les
-        activez. Aucun nom de logiciel concurrent n&apos;est utilisé.
+        {insecables(
+          "Les campagnes ci-dessous sont prêtes. Le jour où vous décidez de payer, vous choisissez un budget, téléchargez le fichier et l'importez dans Google Ads Editor. Elles y arrivent en pause : c'est vous qui les activez. Aucun nom de logiciel concurrent n'est utilisé.",
+        )}
       </Alert>
 
       <div className="grid gap-6">

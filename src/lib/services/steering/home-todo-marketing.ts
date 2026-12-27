@@ -1,6 +1,13 @@
 /** Accueil « À faire » : marketing (avis sans réponse, publications et groupes en attente). */
+import { db } from "@/lib/db/pool";
 import { plural } from "@/lib/home/todo";
 import { fromMarketingWaiting } from "@/lib/home/todo-waiting";
+import { fromMarketingStopped } from "@/lib/home/todo-marketing";
+import { adsWhileClosed, pausedAutomatics, xhsWaiting } from "@/lib/services/marketing/a-reprendre";
+import { closedDays } from "@/lib/services/marketing/post-facts";
+import { googleListingInfo } from "@/lib/services/marketing/seo";
+import { getMetaStatus } from "@/lib/services/marketing/social-connexion";
+import { closedStatus } from "@/lib/seo/opening-ld";
 import { unansweredReviews } from "@/lib/services/marketing/reputation";
 import { googlePostQueue, isStoppedGooglePost } from "@/lib/services/marketing/google-posts";
 import { brokenPublishedReplies } from "@/lib/services/marketing/avis-auto-anciens";
@@ -9,7 +16,14 @@ import { failedByPage, failedPosts, postsToApprove } from "@/lib/services/market
 import { listGroupBookings } from "@/lib/services/marketing/group-bookings";
 import { listXhsPosts } from "@/lib/services/marketing/xiaohongshu";
 import { waitingCustomers } from "@/lib/services/reservations/reservations-google";
-import { bookingsWhileClosed } from "@/lib/services/reservations/reservations-fermetures";
+import {
+  bookingsWhileClosed,
+  closedAmong,
+  closedElsewhere,
+  closedWeekdaysBookable,
+} from "@/lib/services/reservations/reservations-fermetures";
+import { getOnlineSettings, isPublicBookingOpen } from "@/lib/services/reservations/online-booking";
+import { groupShortfalls } from "@/lib/services/reservations/reservations-groupes";
 import { reservationNoticeHref } from "@/lib/reservations/links";
 import type { LectureAccueil } from "@/lib/services/steering/home-todo-lecture";
 
@@ -67,6 +81,9 @@ export function marketingEnAttente({ ctx, packs, now, today, ests, where, can, j
             publish ? unsentCampaigns(ctx, e.id, now) : [],
             answer && can("reservations.manage") ? bookingsWhileClosed(ctx, e.id, today) : null,
           ]);
+          const groupDays = (club?.items ?? []).filter((g) => g.state !== "annulee").map((g) => g.day);
+          const shut = groupDays.length ? await closedAmong(ctx, e.id, today, groupDays) : null;
+          const lost = groupDays.filter((d) => shut?.has(d));
           return fromMarketingWaiting(
             {
               failed: failedByPage(failed, e.id),
@@ -77,6 +94,7 @@ export function marketingEnAttente({ ctx, packs, now, today, ests, where, can, j
               newsToApprove: news.filter((p) => p.status === "brouillon"),
               waiting: wait && { ...wait, href: reservationNoticeHref(e.id, wait.firstDay ?? today) },
               whileClosed: closed && { ...closed, href: reservationNoticeHref(e.id, closed.firstDay ?? today) },
+              groupsClosed: { count: lost.length, firstDay: lost[0] ?? null, href: `/groupes?e=${e.id}` },
               groups: club?.stats.toValidate ?? 0,
               xhs: xhs?.waiting.filter((p) => p.status === "a_valider" && p.scheduledAt >= now).length ?? 0,
             },
@@ -84,4 +102,55 @@ export function marketingEnAttente({ ctx, packs, now, today, ests, where, can, j
           );
         }),
       );
+}
+
+/**
+ * Marketing arrêté ou ouvert à tort (C08-255, C08-256) : réservable pendant les congés, places d'un groupe revendues,
+ * automatismes en pause, annonces payées restaurant fermé, accès Meta qui se termine, publications Xiaohongshu oubliées.
+ */
+export function marketingArrete({ ctx, packs, now, today, ests, where, can, jobs, safe }: LectureAccueil): void {
+  const publish = can("marketing.view") && can("marketing.manage"),
+    reply = can("reviews.view") && can("reviews.manage"),
+    book = can("reservations.view") && can("reservations.manage"),
+    reopen = can("reservations.view") && can("reservations.settings"),
+    relink = can("marketing.view") && can("connect.manage");
+  if (!packs.includes("marketing") || !(publish || reply || book || reopen || relink)) return;
+  for (const e of ests)
+    jobs.push(
+      safe("marketing", "arrete", async () => {
+        // Page fermée ou coupée : aucun client ne réserve, il n'y a pas de jour à fermer.
+        const online = book || reopen ? await getOnlineSettings(ctx, e.id) : null;
+        const open = !!online?.enabled && !!online.token && (await isPublicBookingOpen(online.token));
+        const [bookable, weekdays, shortfalls, paused, xhs, ads, listing, meta] = await Promise.all([
+          book && open ? closedElsewhere(ctx, e.id, today) : [],
+          book && open ? closedWeekdaysBookable(ctx, e.id) : [],
+          book && open ? groupShortfalls(ctx, e.id, today) : [],
+          reply ? pausedAutomatics(ctx, e.id) : null,
+          publish ? xhsWaiting(ctx, e.id, now) : null,
+          publish ? adsWhileClosed(ctx, e.id, today, now) : null,
+          publish && reply ? googleListingInfo(ctx.organizationId, e.id) : null,
+          relink ? getMetaStatus(ctx, e.id, undefined, now) : null,
+        ]);
+        const said = closedStatus(listing?.openStatus);
+        // « Fermé temporairement » pendant les congés notés dans ALTAIR : c'est voulu.
+        const wanted =
+          said === "temporaire" && (await closedDays(ctx.organizationId, e.id, today, today, db)).length > 0;
+        return fromMarketingStopped(
+          {
+            pageCut: reopen && !!online?.enabled && !!online.token && !open,
+            bookable,
+            weekdays,
+            groupServices: shortfalls.filter((r) => r.people > 0),
+            replies: paused?.replies ?? false,
+            posts: paused?.posts ?? null,
+            google: wanted ? null : said,
+            ads,
+            renewal: meta?.renewal ?? null,
+            xhs,
+          },
+          today,
+          { id: e.id, name: where(e.name) },
+        );
+      }),
+    );
 }

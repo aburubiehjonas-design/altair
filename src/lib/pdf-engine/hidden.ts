@@ -28,6 +28,7 @@ import { ensureSize } from "./geometry";
 import { renderPage, writeWorkPng } from "./page-raster";
 import { splitPages } from "./parse";
 import { contentBytes, tooManyAnnots } from "./stream-bytes";
+import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 
 const N = (s: string) => PDFName.of(s);
 const tooRepeated = () =>
@@ -331,7 +332,7 @@ export async function exposeText(dir: string, path: string): Promise<Exposed> {
   const copy = join(dir, `tout-visible-${randomBytes(6).toString("hex")}.pdf`);
   await writeFile(
     copy,
-    await doc.save({ useObjectStreams: true, addDefaultPage: false, updateFieldAppearances: false }),
+    await enregistrerPdf(doc, { useObjectStreams: true, addDefaultPage: false, updateFieldAppearances: false }),
   );
   const r = await runEngine("pdftotext", ["-q", "-enc", "UTF-8", copy, "-"], {
     cwd: dir,

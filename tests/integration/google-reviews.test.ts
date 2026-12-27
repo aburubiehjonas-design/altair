@@ -819,6 +819,45 @@ describe("publication automatique", () => {
     );
   });
 
+  it("note changée après la réponse d'une personne : son texte reste à relire, avec une alerte ; avis confié : rien ne part (tour 73)", async () => {
+    const r = gReview(LOC10, 3, at("2026-12-10T14:10:00Z"));
+    const c = gReview(LOC10, 4, at("2026-12-10T14:10:00Z"));
+    await syncGoogleReviews(A.ctx, est1, at("2026-12-10T14:11:00Z"), db, fake);
+    const idOf = async (ext: string) =>
+      (await db.select({ id: schema.reviews.id }).from(schema.reviews).where(eq(schema.reviews.externalId, ext)))[0]!
+        .id;
+    const id = await idOf(r.reviewId);
+    await editScheduledReply(A.ctx, id, "Merci Nadia, je vous appelle demain.", at("2026-12-10T14:12:00Z"));
+    await db
+      .update(schema.reviews)
+      .set({ assignedTo: A.ctx.userId, assignedAt: at("2026-12-10T14:12:00Z"), assignedBy: A.ctx.userId })
+      .where(eq(schema.reviews.externalId, c.reviewId));
+    r.starRating = "FOUR"; // niveau sans réponse automatique
+    c.starRating = "FIVE"; // niveau qui en a une
+    r.updateTime = c.updateTime = "2026-12-10T14:20:00Z";
+    expect(await syncGoogleReviews(A.ctx, est1, at("2026-12-10T14:21:00Z"), db, fake)).toMatchObject({
+      updated: 2,
+      scheduled: 0,
+    });
+    expect(await pubOf(r.reviewId)).toMatchObject({
+      status: "blocked",
+      rating: 4,
+      text: "Merci Nadia, je vous appelle demain.",
+      lastError: "À relire : le client a changé sa note (3 ★ → 4 ★).",
+    });
+    const told = await db
+      .select({ body: schema.notifications.body })
+      .from(schema.notifications)
+      .where(eq(schema.notifications.href, `/reputation/${id}`));
+    expect(told.some((n) => /a changé sa note \(3 ★ → 4 ★\)/.test(n.body ?? ""))).toBe(true);
+    expect(await pubOf(c.reviewId)).toBeUndefined();
+    await db.delete(schema.reviews).where(inArray(schema.reviews.externalId, [r.reviewId, c.reviewId]));
+    store.set(
+      LOC10,
+      store.get(LOC10)!.filter((x) => x !== r && x !== c),
+    );
+  });
+
   it("réponse enregistrée dans ALTAIR pendant la publication : jamais écrasée, rien publié ; saisie refusée pendant l'appel", async () => {
     calls.length = 0;
     const w = gReview(LOC10, 5, at("2026-12-10T15:00:00Z"));

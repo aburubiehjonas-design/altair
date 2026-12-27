@@ -173,4 +173,20 @@ describe("Import de fiches techniques (v0.325)", () => {
     expect(plan.recipes.every((r) => r.status === "blocked")).toBe(true);
     expect((await listRecipes(B.ctx)).length).toBe(0);
   });
+
+  it("portions illisibles : un seul motif, jamais « absentes du fichier » en plus (C03-342)", async () => {
+    const plan = await planRecipeImport(
+      A.ctx,
+      extractRecipes([
+        ["Fiche", "Portions", "Ingrédient", "Quantité", "Unité"],
+        ["Flan 342", "zéro", "Sucre", "100", "g"],
+        ["Riz 342", "", "Sucre", "100", "g"],
+      ]).recipes,
+      true,
+    );
+    const de = (n: string) => plan.recipes.find((r) => r.name === n)!;
+    expect(de("Flan 342").portionsAssumed).toBeUndefined();
+    expect(de("Flan 342").problems.join()).toContain("illisibles");
+    expect(de("Riz 342").portionsAssumed).toBe(true);
+  });
 });

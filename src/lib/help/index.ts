@@ -560,6 +560,10 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     guide: "ranger-les-papiers-du-restaurant",
   },
   {
+    words: ["sondage", "questionnaire client", "questionnaire de satisfaction", "enquête de satisfaction"],
+    text: "ALTAIR n'envoie pas de sondage. Pour savoir ce que pensent vos clients, demandez-leur un avis avec le QR code (Marketing, Lien et QR code d'avis) : vous lisez et répondez au même endroit.",
+  },
+  {
     words: ["biodéchet", "bio déchet", "tri des déchet", "trier les déchet", "poubelle"],
     unless: ["nettoyage", "nettoyer"],
     text: "Le tri des biodéchets est obligatoire depuis 2024. ALTAIR n'organise pas la collecte : gardez le contrat du collecteur dans vos papiers, un contrôleur peut le demander.",

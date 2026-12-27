@@ -190,7 +190,12 @@ export async function monthPlanningData(
           minutes,
           bank: undefined as string | undefined,
           name: `${e.firstName} ${e.lastName}`,
-          contract: covering[0]?.weeklyHours ? `${String(Number(covering[0].weeklyHours)).replace(".", ",")}h` : "",
+          contract:
+            covering[0]?.timeMeasure === "jours"
+              ? "Forfait"
+              : covering[0]?.weeklyHours
+                ? `${String(Number(covering[0].weeklyHours)).replace(".", ",")}h`
+                : "",
           cells,
           hours: fmtHours(minutes),
           workedDays: worked,

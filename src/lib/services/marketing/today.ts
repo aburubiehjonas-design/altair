@@ -6,7 +6,7 @@
  * (« Donnée manquante » à l'écran), jamais 0 inventé.
  */
 import { adsOverview } from "@/lib/services/marketing/ads";
-import { and, asc, desc, eq, gt, gte, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -26,17 +26,16 @@ import {
 } from "@/lib/services/marketing/google-connection";
 import { googleReadingProblems } from "@/lib/services/marketing/google-fiche";
 import { brokenPublishedReplies } from "@/lib/services/marketing/avis-auto-anciens";
-import { activeCtx } from "@/lib/services/marketing/google-posts-brouillons";
 import { CLOSED_LABELS, closedStatus } from "@/lib/seo/opening-ld";
 import { renewalText } from "@/lib/social/renouvellement";
 import { googlePostQueue, isStoppedGooglePost } from "@/lib/services/marketing/google-posts";
 import { needsPerson } from "@/lib/services/marketing/reputation";
 import { listGroupBookings } from "@/lib/services/marketing/group-bookings";
 import { dateFr } from "@/lib/format/premier-du-mois";
-import { Money } from "@/lib/finance";
 import { closingSoon } from "@/lib/services/marketing/post-facts";
 import { closedElsewhere } from "@/lib/services/reservations/reservations-fermetures";
 import { groupShortfalls } from "@/lib/services/reservations/reservations-groupes";
+import { adsRunning, pausedAutomatics, xhsWaiting } from "@/lib/services/marketing/a-reprendre";
 import { getMetaStatus } from "@/lib/services/marketing/social-connexion";
 import { unsentCampaigns } from "@/lib/services/marketing/newsletter-renvoi";
 import { listPosts, pendingApprovalCount } from "@/lib/services/marketing/social";
@@ -52,80 +51,31 @@ export interface TodayAlert {
   appHref?: string;
 }
 
-/**
- * Publications automatiques Google mises en pause par ALTAIR (tour 67), souvent parce que la personne qui les avait activées
- * est partie : une seule notification le disait, puis les avis restaient sans réponse sans aucun rappel.
- */
-async function pausedAutomatics(ctx: AccessContext, establishmentId: string, dbx: DB): Promise<TodayAlert[]> {
-  const A = schema.reviewAutopublish,
-    S = schema.googlePostSettings;
-  const [[replies], [posts]] = await Promise.all([
-    dbx
-      .select({ levels: A.levels })
-      .from(A)
-      .where(
-        and(
-          eq(A.organizationId, ctx.organizationId),
-          eq(A.establishmentId, establishmentId),
-          isNotNull(A.pausedReason),
-        ),
-      ),
-    dbx
-      .select({ updatedBy: S.updatedBy, autopublish: S.autopublish, pausedReason: S.pausedReason })
-      .from(S)
-      .where(
-        and(eq(S.organizationId, ctx.organizationId), eq(S.establishmentId, establishmentId), eq(S.enabled, true)),
-      ),
-  ]);
+/** Publications automatiques Google mises en pause par ALTAIR (tours 67 et 68). */
+async function pausedAlerts(ctx: AccessContext, establishmentId: string, dbx: DB): Promise<TodayAlert[]> {
+  const { replies, posts } = await pausedAutomatics(ctx, establishmentId, dbx);
   const out: TodayAlert[] = [];
-  // Tout décoché depuis : la personne répond elle-même, il n'y a rien à reprendre.
-  if (replies && Object.values(replies.levels).some((l) => l.enabled))
+  if (replies)
     out.push({
       tone: "warning",
       text: "Réponses automatiques aux avis en pause : à réactiver.",
       href: "/reputation/reponses",
     });
-  // Compte parti ou supprimé : plus aucune actualité n'est préparée, même à valider (tour 68).
-  const stopped = posts && !(await activeCtx(posts.updatedBy, ctx.organizationId, establishmentId, dbx));
-  if (stopped || (posts?.autopublish && posts.pausedReason))
+  if (posts)
     out.push({
       tone: "warning",
-      text: stopped
-        ? "Actualités Google : plus rien ne se prépare. Réglages à enregistrer de nouveau."
-        : "Actualités Google automatiques en pause : à réactiver.",
+      text:
+        posts === "arretees"
+          ? "Actualités Google : plus rien ne se prépare. Réglages à enregistrer de nouveau."
+          : "Actualités Google automatiques en pause : à réactiver.",
       href: "/reputation/actualites/reglages",
     });
   return out;
 }
 
-/**
- * Xiaohongshu (tour 69) : la personne publie elle-même. Un seul rappel partait à l'heure prévue ; manqué, la publication
- * restait prête sans que rien ne le redise. De même (tour 71) pour celle restée à valider ou retenue après son heure, et
- * pour celle programmée sur le site officiel : tant que personne ne confirme sa parution, ses chiffres ne peuvent pas être notés.
- */
-async function xhsWaiting(ctx: AccessContext, establishmentId: string, now: Date, dbx: DB): Promise<TodayAlert[]> {
-  const X = schema.xiaohongshuPosts,
-    F = schema.xiaohongshuProfiles;
-  const rows = await dbx
-    .select({ id: X.id, status: X.status, at: X.scheduledAt })
-    .from(X)
-    // Compte délié : rien à publier tant qu'il n'est pas relié de nouveau.
-    .innerJoin(
-      F,
-      and(eq(F.organizationId, X.organizationId), eq(F.establishmentId, X.establishmentId), isNotNull(F.accountKey)),
-    )
-    .where(
-      and(
-        eq(X.organizationId, ctx.organizationId),
-        eq(X.establishmentId, establishmentId),
-        inArray(X.status, ["prete", "a_valider", "programmee"]),
-      ),
-    )
-    .orderBy(asc(X.scheduledAt));
-  const due = rows.filter((r) => r.status === "prete" && r.at <= now);
-  const toApprove = rows.filter((r) => r.status === "a_valider" && r.at >= now).length;
-  const held = rows.filter((r) => r.status === "a_valider" && r.at < now).length;
-  const toConfirm = rows.filter((r) => r.status === "programmee" && r.at <= now);
+/** Xiaohongshu : ce que la personne doit publier, valider ou confirmer elle-même (tours 69 et 71). */
+async function xhsAlerts(ctx: AccessContext, establishmentId: string, now: Date, dbx: DB): Promise<TodayAlert[]> {
+  const { due, toApprove, held, toConfirm } = await xhsWaiting(ctx, establishmentId, now, dbx);
   const out: TodayAlert[] = [];
   if (due.length)
     out.push({
@@ -347,7 +297,7 @@ export async function marketingToday(
       // L'avis se corrige au téléphone : le premier dont la correction n'est pas déjà en route.
       appHref: `/reputation/${(rv.broken.find((b) => !b.pending) ?? rv.broken[0]!).reviewId}`,
     });
-  if (reviewsOk) alerts.push(...(await pausedAutomatics(ctx, est.id, dbx)));
+  if (reviewsOk) alerts.push(...(await pausedAlerts(ctx, est.id, dbx)));
   if (meta && meta.state === "error")
     alerts.push(toConnect("danger", "Instagram / Facebook : connexion en erreur, rien ne se publie."));
   else if (meta && meta.state !== "connected") alerts.push(toConnect("warning", "Instagram / Facebook non reliés."));
@@ -376,7 +326,7 @@ export async function marketingToday(
         href: `/marketing/${c.id}`,
       })),
     );
-  if (hasPermission(ctx, "marketing.manage")) alerts.push(...(await xhsWaiting(ctx, est.id, now, dbx)));
+  if (hasPermission(ctx, "marketing.manage")) alerts.push(...(await xhsAlerts(ctx, est.id, now, dbx)));
 
   // Actualités Google arrêtées (tour 24) : elles expirent si personne ne les relance ou ne les corrige à temps. Un nouvel
   // essai déjà prévu n'est pas annoncé.
@@ -418,7 +368,7 @@ export async function marketingToday(
       href: `/marketing-aujourdhui/publicite?e=${est.id}`,
     });
   // Des annonces payées pendant des congés (C04-295) : dépense lue hier ou aujourd'hui, fermeture d'au moins trois jours.
-  const running = ads?.days.some((d) => d.day >= addDaysIso(today, -1) && !Money.of(d.spend).isZero());
+  const running = !!ads && adsRunning(ads.days, today);
   const away = running ? await closingSoon(ctx.organizationId, est.id, today, dbx) : null;
   if (away)
     alerts.push({

@@ -197,7 +197,7 @@ export const templateSchema = z
     tag: z
       .string()
       .trim()
-      .max(30)
+      .max(40)
       .optional()
       .nullable()
       .transform((v) => v || null),

@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
+import { changeSince } from "@/lib/team/grid-memory";
 import { createGridStore } from "@/lib/team/grid-store";
+import type { ShiftState } from "@/lib/services/team/planning-retablir";
 
 /** Audit 360°, C02-023 : une case du planning ne se redessine que si sa part de l'état change. */
 describe("état vif de la grille du planning", () => {
@@ -49,5 +51,52 @@ describe("état vif de la grille du planning", () => {
     s.select(true); // rouvert avant l'image suivante : on reste en sélection
     for (const f of next) f();
     expect(s.get()).toMatchObject({ bar: true, selecting: true });
+  });
+
+  it("autre restaurant affiché : plus rien de coché, de copié ni d'ouvert (C12-250)", () => {
+    const s = createGridStore<{ date: string }>((f) => f());
+    s.select(true);
+    s.toggle("a");
+    s.set({ copied: "x", creating: { date: "2026-12-21" } });
+    s.leave();
+    expect(s.get()).toEqual({
+      creating: null,
+      bar: false,
+      selecting: false,
+      selected: new Set(),
+      copied: null,
+      typing: null,
+    });
+    const f = vi.fn();
+    s.subscribe(f);
+    s.leave(); // rien à oublier : personne n'est redessiné
+    expect(f).not.toHaveBeenCalled();
+  });
+});
+
+/** Audit 360°, C12-249 : ce que « Annuler » garde d'un geste. */
+describe("mémoire de « Annuler » sur la grille", () => {
+  const photo = (est: string, ...ids: string[]) =>
+    new Map(ids.map((id) => [id, { id, establishmentId: est, startTime: "09:00" } as ShiftState]));
+  const armed = { before: photo("A", "a1", "a2"), shown: "A|2026-12-21", until: 5000 };
+
+  it("retient les shifts modifiés, ajoutés et supprimés", () => {
+    const now = photo("A", "a1", "a3");
+    now.get("a1")!.startTime = "10:00";
+    const e = changeSince(armed, "A|2026-12-21", now, 100);
+    if (!e || e === "perime") throw new Error("changement attendu");
+    expect(e.before.map((x) => x.id)).toEqual(["a1", "a2"]);
+    expect(e.after.map((x) => x.id)).toEqual(["a1", "a3"]);
+  });
+
+  it("changer de restaurant n'est pas un changement : la semaine du nouveau n'est jamais proposée à l'annulation", () => {
+    const vide = { ...armed, before: photo("A") };
+    expect(changeSince(vide, "B|2026-12-21", photo("B", "b1", "b2"), 100)).toBe("perime");
+  });
+
+  it("attend tant que rien n'a bougé, et oublie après le délai ou sur une autre semaine", () => {
+    expect(changeSince(armed, "A|2026-12-21", photo("A", "a1", "a2"), 100)).toBeNull();
+    expect(changeSince(armed, "A|2026-12-28", photo("A", "a9"), 100)).toBe("perime");
+    expect(changeSince(armed, "A|2026-12-21", photo("A", "a1"), 5001)).toBe("perime");
   });
 });

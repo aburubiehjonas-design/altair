@@ -42,7 +42,7 @@ export function LateSalesAlert({
       {lateText && (
         <div className="mb-4" data-late-sales>
           <Alert tone="warning" title={`Ventes pas toutes reçues : ${effect}`}>
-            {lateText} Les charges des jours suivants sont déjà comptées, sans ventes en face. {link}
+            {lateText} Les charges connues des jours suivants comptent déjà, sans ventes en face. {link}
           </Alert>
         </div>
       )}

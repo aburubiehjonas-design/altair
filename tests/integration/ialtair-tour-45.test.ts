@@ -133,7 +133,7 @@ describe("questions du quotidien (C15-412 à 417)", () => {
     ["Que faire avec un stock de crème qui périme demain ?", "Un produit bientôt périmé", /jusqu'au jour écrit/],
     ["Numéro des pompiers", "Numéros d'urgence", /18 : pompiers/],
     ["Où est la trousse de secours ?", "Où est le matériel de secours", /registre de sécurité/],
-    ["Combien d'accidents cette année ?", "Compter les accidents", /ne compte pas/],
+    ["Combien d'accidents cette année ?", "Accidents du travail notés", /Aucun accident/],
     ["Le chauffage est en panne en salle, je peux ouvrir ?", "Pas de chauffage", /pas de température minimale/],
     ["Le chauffage est en panne", "Pas de chauffage", /chauffagiste/],
     ["Ça chauffe trop en salle", "Il fait trop chaud en salle", /climatisation/],

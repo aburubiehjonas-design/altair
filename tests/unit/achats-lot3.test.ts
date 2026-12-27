@@ -62,6 +62,7 @@ describe("Notifications Achats", () => {
       "commande_a_valider",
       "commande_validee",
       "commande_refusee",
+      "commande_annulee",
     ])
       expect(categoryOf(k).code).toBe("achats");
     expect(resolveEnabled("achats", "push", undefined)).toBe(true);
@@ -81,5 +82,7 @@ describe("Notifications Achats", () => {
     ]);
     expect(late.title).toBe("2 livraisons en retard à Bistrot");
     expect(late.body).toBe("Metro (prévue le 20/12) · Primeur (prévue le 19/12)");
+    const six = ["A", "B", "C", "D", "E", "F"].map((supplier) => ({ supplier, expectedDate: "2026-12-20" }));
+    expect(deliveryMessage("en_retard", "Bistrot", six).body).toMatch(/D \(prévue le 20\/12\) et 2 autres$/);
   });
 });

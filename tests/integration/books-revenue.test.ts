@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { Money } from "@/lib/finance";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createExpense } from "@/lib/services/finance/expenses";
 import { importSalesFile } from "@/lib/services/finance/sales";
 import { getOperatingResult, revenueReader } from "@/lib/services/steering/reporting";
 import { getProfitBreakdown } from "@/lib/services/finance/profit";
@@ -110,6 +111,16 @@ describe("société à deux restaurants, un seul Pennylane (C19-081)", () => {
 
 describe("impôt estimé sans caisse (C19-084)", () => {
   it("le taux vient des mois entiers du comptable, exercice dit partiel", async () => {
+    await createExpense(A.ctx, {
+      establishmentId: withoutTill,
+      category: "rent",
+      label: "Loyer fictif",
+      periodStart: "2026-11-01",
+      periodEnd: "2026-11-30",
+      amountHt: "1000",
+      vatRate: "20",
+      dataStatus: "real_unvalidated",
+    });
     const v = await getProfitBreakdown(A.ctx, [withoutTill], NOV, { granularity: "month", compare: "none" });
     const t = v.taxes[0]!.current;
     expect(t.ratePct).not.toBeNull();

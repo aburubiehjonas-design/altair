@@ -46,11 +46,28 @@ const G = schema.purchaseOrderGroups,
   O = schema.purchaseOrders,
   OL = schema.purchaseOrderLines;
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-export const GROUP_STATUS: Record<string, string> = { draft: "Brouillon", sent: "Envoyée", cancelled: "Annulée" };
+export const GROUP_STATUS: Record<string, string> = {
+  draft: "Brouillon",
+  sent: "Envoyée",
+  confirmed: "Confirmée",
+  partial: "Reçue en partie",
+  received: "Reçue",
+  cancelled: "Annulée",
+};
+export const groupTone = (status: string) =>
+  (({ sent: "warning", partial: "warning", cancelled: "danger", received: "success" }) as const)[status] ?? "neutral";
 
-/** Statut affiché : une commande envoyée dont tous les bons ont été annulés est annulée. */
-export const groupStatus = (status: string, liveOrders: number) =>
-  status === "sent" && liveOrders === 0 ? "cancelled" : status;
+/**
+ * Statut affiché : une commande envoyée avance avec ses bons (non annulés). « Envoyée » restait affiché une fois tout confirmé
+ * ou reçu (audit 360°, C12-260).
+ */
+export function groupStatus(status: string, orders: readonly string[]): string {
+  if (status !== "sent") return status;
+  if (!orders.length) return "cancelled";
+  if (orders.every((o) => o === "received")) return "received";
+  if (orders.includes("received")) return "partial";
+  return orders.includes("sent") ? "sent" : "confirmed";
+}
 
 /** Bon déjà parti (envoyé, confirmé ou reçu). */
 const isSent = (status: string) => status !== "draft" && status !== "cancelled";
@@ -329,8 +346,11 @@ export async function listOrderGroups(ctx: AccessContext, establishmentIds: stri
       supplierName: schema.suppliers.name,
       // Bons annulés après l'envoi : hors du compte et du total, comme sur la fiche de la commande groupée.
       orders: sql<number>`count(${O.id}) filter (where ${O.status} <> 'cancelled')::int`,
+      states: sql<string[]>`coalesce(array_agg(${O.status}::text) filter (where ${O.status} <> 'cancelled'), '{}')`,
       totalHt: sql<string>`coalesce(sum(${O.totalHt}) filter (where ${O.status} <> 'cancelled'), 0)::text`,
       unpriced: sql<number>`coalesce(sum(${unpricedLinesSql()}) filter (where ${O.status} <> 'cancelled'), 0)::int`,
+      // Aucun produit dans aucun bon : « Vide » se lit mieux que « 0,00 € » (C03-341).
+      empty: sql<boolean>`not coalesce(bool_or(exists (select 1 from ${OL} l where l.order_id = ${O.id})), false)`,
       outside: sql<number>`count(${O.id}) filter (where not (${inArray(O.establishmentId, establishmentIds)}))::int`,
     })
     .from(G)
@@ -344,7 +364,7 @@ export async function listOrderGroups(ctx: AccessContext, establishmentIds: stri
     )
     .orderBy(desc(G.createdAt))
     .limit(100);
-  return rows.map((r) => ({ ...r, status: groupStatus(r.g.status, r.orders) }));
+  return rows.map((r) => ({ ...r, status: groupStatus(r.g.status, r.states) }));
 }
 
 export async function getOrderGroup(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
@@ -472,7 +492,10 @@ export async function getOrderGroup(ctx: AccessContext, id: string, dbx: DB = de
   const franco = g.status === "draft" ? francoOf(supplier!) : null;
   return {
     group: g,
-    status: groupStatus(g.status, orders.length),
+    status: groupStatus(
+      g.status,
+      orders.map((o) => o.order.status),
+    ),
     /** Produits à 0 € dans un bon encore en brouillon : le fournisseur recevrait une commande sans prix. */
     unpriced: [
       ...new Set(

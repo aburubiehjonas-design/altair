@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CalendarPlus } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { myEmployee } from "@/lib/services/team/my-employee";
-import { myNightShiftOver, myPlanningWeek } from "@/lib/services/team/employee-mon-planning";
+import { inMyCalendar, myNightShiftOver, myPlanningWeek } from "@/lib/services/team/employee-mon-planning";
 import { addDays, fmtHours, mondayOf } from "@/lib/team/planning";
 import { parisHHMM } from "@/lib/team/clock";
 import { runningNightShift } from "@/lib/team/night-shift";
@@ -128,18 +128,20 @@ export default async function MyPlanningApp({
             Total de la semaine : <strong className="text-fg">{fmtHours(weekMinutes)}</strong>
             {weekMinutes !== w.minutes && <span data-week-planned> ({fmtHours(w.minutes)} au planning)</span>}
           </p>
-          {/* v0.632 (audit RH, lot 3) : la semaine en cours et les 4 suivantes dans l'agenda du téléphone, rappel 1 h avant. */}
-          <p className="text-center text-sm">
-            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- fichier .ics servi par une route, pas une page */}
-            <a
-              href="/mon-planning/agenda"
-              className="inline-flex min-h-11 items-center gap-1.5 px-3 font-medium text-accent"
-              data-agenda
-            >
-              <CalendarPlus className="h-4 w-4" aria-hidden />
-              Ajouter mes shifts à l&apos;agenda du téléphone
-            </a>
-          </p>
+          {/* v0.632 (audit RH, lot 3) : la semaine en cours et les 4 suivantes dans l'agenda du téléphone, rappel 1 h avant. Pas pour une semaine passée ni sans shift : le fichier serait vide. */}
+          {w.shifts.length > 0 && inMyCalendar(monday, today) && (
+            <p className="text-center text-sm">
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- fichier .ics servi par une route, pas une page */}
+              <a
+                href="/mon-planning/agenda"
+                className="inline-flex min-h-11 items-center gap-1.5 px-3 font-medium text-accent"
+                data-agenda
+              >
+                <CalendarPlus className="h-4 w-4" aria-hidden />
+                Ajouter mes shifts à l&apos;agenda du téléphone
+              </a>
+            </p>
+          )}
         </>
       )}
     </>

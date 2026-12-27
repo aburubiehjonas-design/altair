@@ -16,13 +16,13 @@ const NOMMES: readonly (readonly [cle: string, motif: string])[] = [
   ["controle:gaz", pres(VERIFIER, "gaz")],
   [
     "controle:hotte",
-    `ramonages?|${pres("(?:degraiss\\w*|ramon\\w*|nettoyages?|entretiens?|control\\w*|verif\\w*)", "(?:hottes?|conduits?)")}`,
+    `ramonages?|${pres("(?:degraiss\\w*|ramon\\w*|nettoyages?|entretiens?|control\\w*|verif\\w*|(?:non )?conformes?)", "(?:hottes?|conduits?)")}`,
   ],
   [
     "controle:alarme",
     `alarmes? incendie|desenfumage|${pres("(?:test\\w*|essai\\w*|control\\w*|verif\\w*)", "alarmes?")}`,
   ],
-  ["controle:eclairage_securite", "eclairages? (?:de )?securite|baes|blocs? de secours"],
+  ["controle:eclairage_securite", "eclairages? (?:de )?(?:securite|secours)|baes|blocs? de secours"],
   ["controle:trousse_secours", "trousses? (?:de |a )?(?:premiers )?(?:secours|pharmacie)"],
   ["controle:defibrillateur", "defibrillateurs?"],
   [
@@ -32,7 +32,7 @@ const NOMMES: readonly (readonly [cle: string, motif: string])[] = [
   ["exercice_incendie:evacuation", "exercices? (?:\\w+ ){0,2}(?:evacuation|incendie)"],
 ];
 const TOUS =
-  "(?:controles?|verifications?) (?:\\w+ ){0,2}(?:securite(?! (?:alimentaire|sanitaire))|obligatoires?)|registre de securite";
+  "(?:controles?|verifications?) (?:\\w+ ){0,2}(?:securite(?! (?:alimentaire|sanitaire))|obligatoires?)|registre de securite|reserves? (?:\\w+ ){0,4}(?:lever|levees?)|lever (?:\\w+ ){0,2}reserves?|controles? non conformes?|en regle (?:\\w+ ){0,3}securite(?! (?:alimentaire|sanitaire|sociale))";
 
 const QUAND = "(?:quand|prochaine?s?|dernier\\w*|remonte|date)";
 const lire = (motif: string) => new RegExp(`(?<= |^)(?:${motif.replaceAll("QUAND", QUAND)})(?= |$)`);
@@ -43,8 +43,14 @@ const AUTRE_SUJET = lire(
   "combien|cout\\w*|prix|tarifs?|factur\\w*|pay\\w*|depens\\w*|devis|charges?|pannes?|(?:ou est|ou trouver|trouve moi|retrouve\\w*)",
 );
 
+const PARTICIPANTS = lire(
+  "combien (?:de |d )?(?:personnes?|participants?|salaries) (?:\\w+ ){0,5}exercices? (?:\\w+ ){0,2}(?:evacuation|incendie)",
+);
+
 /** Clés « genre:contrôle » du registre, `[]` pour tous les contrôles, `null` si la question n'en parle pas. */
 export function controlesDemandes(texte: string): string[] | null {
+  // « Combien de personnes à l'exercice d'évacuation ? » donnait les couverts (C06-265).
+  if (PARTICIPANTS.test(texte)) return ["exercice_incendie:evacuation"];
   if (AUTRE_SUJET.test(texte)) return null;
   const cles = MOTIFS.filter(([, m]) => m.test(texte)).map(([cle]) => cle);
   if (cles.includes("exercice_incendie:manipulation_extincteurs"))

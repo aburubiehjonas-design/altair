@@ -1,14 +1,16 @@
 /** Réponses d'IA.LTAIR sur l'équipe : effectif, fins de contrat et titres de séjour, solde de congés. Lecture seule. */
-import { and, between, eq, inArray, isNotNull, notInArray, sql } from "drizzle-orm";
+import { seesAbsenceReason } from "@/lib/team/absence-privacy";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { db, schema } from "@/lib/db/pool";
 import { assertPermission, hasPermission } from "@/lib/auth/permissions";
 import { demandeNouveaux, estCePoste, posteNomme } from "@/lib/ialtair/precision";
 import { toDecimal } from "@/lib/finance";
 import { pluriel } from "@/lib/format/pluriel";
 import { normaliser } from "@/lib/ialtair/texte";
-import type { Bloc } from "@/lib/ialtair/reponse";
+import { minuscule, type Bloc } from "@/lib/ialtair/reponse";
 import { majuscule } from "@/lib/ialtair/texte";
-import { CONTRACT_KINDS, contractKindLabel } from "@/lib/team/hr";
+import { movesBetween } from "@/lib/team/embauches";
+import { CONTRACT_KINDS, contractDuration, contractKindLabel, dueWeeklyHours } from "@/lib/team/hr";
 import { leaveBalancesFor } from "@/lib/services/team/leave";
 import { extensionText } from "@/lib/team/trial-extension";
 import { renewedTrialEnds, trialExtension } from "@/lib/services/team/trial-renewals";
@@ -191,11 +193,15 @@ export const effectif: Reponseur = async (d) => {
     d.periode && !(d.periode.period.from === d.today && d.periode.period.to === d.today) ? d.periode : null;
   const trie = !!(type || equipe || partiel || plein || duree);
   const equipiers = await fiches(d);
-  const sansDuree = duree ? equipiers.filter((x) => !x.contract?.weeklyHours).length : 0;
+  const sansDuree = duree
+    ? equipiers.filter((x) => x.contract?.timeMeasure !== "jours" && !x.contract?.weeklyHours).length
+    : 0;
   const tous = equipiers.filter(
     ({ employee, contract: c }) =>
-      (!duree || dure(c?.weeklyHours)) &&
-      (!(partiel || plein) || (!!c?.weeklyHours && toDecimal(c.weeklyHours).lt(35) === partiel)) &&
+      (!duree || dure(dueWeeklyHours(c))) &&
+      (!(partiel || plein) ||
+        // Un forfait en jours n'a pas d'heures par semaine : c'est un temps plein (C02-250).
+        (c?.timeMeasure === "jours" ? plein : !!c?.weeklyHours && toDecimal(c.weeklyHours).lt(35) === partiel)) &&
       (!equipe || normaliser(employee.team ?? "").includes(equipe)) &&
       (!type || (c && type.test(`${c.kind} ${CONTRACT_KINDS.find((k) => k.code === c.kind)?.label ?? ""}`))),
   );
@@ -242,7 +248,11 @@ export const effectif: Reponseur = async (d) => {
               .map((x) => [
                 nomDe(x.employee),
                 x.contract ? contractKindLabel(x.contract.kind) : "Sans contrat enregistré",
-                x.contract?.weeklyHours ? `${nombreFr(x.contract.weeklyHours)} h` : "Donnée manquante",
+                x.contract?.timeMeasure === "jours"
+                  ? "Forfait en jours"
+                  : x.contract?.weeklyHours
+                    ? `${nombreFr(x.contract.weeklyHours)} h`
+                    : "Donnée manquante",
               ]),
             ...(tous.length > LIGNES ? { reste: `${tous.length - LIGNES} autres personnes.` } : {}),
           },
@@ -329,15 +339,14 @@ export async function contratDe(d: Demande): Promise<Bloc | null> {
   const xs = tous.filter((x) => cites.includes(x.employee));
   if (!xs.length) return null;
   const un = xs.length === 1 ? (await finsReelles(d, xs))[0]! : null;
-  const duree = (c: NonNullable<(typeof xs)[number]["contract"]>) =>
-    c.weeklyHours ? `${nombreFr(c.weeklyHours)} h par semaine` : "—";
+  const duree = (c: NonNullable<(typeof xs)[number]["contract"]>) => contractDuration(c) ?? "—";
   const c = un?.contract;
   return blocChiffres("documents", d, null, {
     titre: un ? `Contrat : ${nomDe(un.employee)}` : "Contrats",
     texte: !un
       ? "Voici les contrats de ces personnes."
       : c
-        ? `${contractKindLabel(c.kind)}, poste « ${c.position} »${c.weeklyHours ? `, ${duree(c)}` : ""}. ${un.fin ? `Du ${frDate(c.startDate)} au ${frDate(un.fin)}.` : `Depuis le ${frDate(c.startDate)}, sans date de fin.`}${suiteDite(un)}`
+        ? `${contractKindLabel(c.kind)}, poste « ${c.position} »${contractDuration(c) ? `, ${minuscule(contractDuration(c)!)}` : ""}. ${un.fin ? `Du ${frDate(c.startDate)} au ${frDate(un.fin)}.` : `Depuis le ${frDate(c.startDate)}, sans date de fin.`}${suiteDite(un)}`
         : `Aucun contrat n'est enregistré pour ${nomDe(un.employee)}.`,
     chiffres: [],
     certitude: un && !c ? "absente" : "sure",
@@ -364,6 +373,11 @@ export async function contratDe(d: Demande): Promise<Bloc | null> {
   });
 }
 
+type Ligne = Pick<
+  typeof schema.employeeContracts.$inferSelect,
+  "id" | "position" | "amendsId" | "kind" | "startDate" | "endDate"
+> & { motif: string | null };
+
 /** « Combien de personnes ont démissionné ? » : les contrats terminés sur la période, par motif et sans nom. */
 export const departs: Reponseur = async (d) => {
   assertPermission(d.ctx, "team.view");
@@ -379,20 +393,32 @@ export const departs: Reponseur = async (d) => {
   };
   const C = schema.employeeContracts,
     E = schema.employees;
-  const fins = await db
-    .select({ motif: C.endReason, n: sql<number>`count(*)::int` })
-    .from(C)
-    .innerJoin(E, eq(E.id, C.employeeId))
-    .where(
-      and(
-        eq(C.organizationId, d.ctx.organizationId),
-        inArray(E.establishmentId, d.ids),
-        between(C.endDate, p.period.from, p.period.to),
-        // Un avenant ou une mutation dans le groupe ferme un contrat, pas l'emploi de la personne.
-        notInArray(sql`coalesce(${C.endReason}, '')`, ["avenant", "mutation_groupe"]),
-      ),
-    )
-    .groupBy(C.endReason);
+  const finis = (
+    await db
+      .select({
+        employeeId: C.employeeId,
+        id: C.id,
+        position: C.position,
+        amendsId: C.amendsId,
+        kind: C.kind,
+        startDate: C.startDate,
+        endDate: C.endDate,
+        motif: C.endReason,
+      })
+      .from(C)
+      .innerJoin(E, eq(E.id, C.employeeId))
+      .where(and(eq(C.organizationId, d.ctx.organizationId), inArray(E.establishmentId, d.ids)))
+  ).reduce((m, c) => m.set(c.employeeId, [...(m.get(c.employeeId) ?? []), c]), new Map<string, Ligne[]>());
+  // Un CDD suivi d'un CDI dès le lendemain n'est pas un départ : même règle que les sorties de la page RH (C02-251).
+  const parMotif = new Map<string | null, number>();
+  for (const siens of finis.values())
+    for (const jour of movesBetween(siens, p.period.from, p.period.to).exits) {
+      const motif = siens.findLast((c) => c.endDate === jour)?.motif ?? null;
+      // Un avenant ou une mutation dans le groupe ferme un contrat, pas l'emploi de la personne.
+      if (motif === "avenant" || motif === "mutation_groupe") continue;
+      parMotif.set(motif, (parMotif.get(motif) ?? 0) + 1);
+    }
+  const fins = [...parMotif].map(([motif, n]) => ({ motif, n }));
   const total = fins.reduce((n, x) => n + x.n, 0);
   // Dans une petite équipe, « Licenciement : 1 » désigne une personne : le motif suit le même droit que sa fiche (C13-047).
   if (!seesCivilStatus(d.ctx))
@@ -433,7 +459,9 @@ export const departs: Reponseur = async (d) => {
           },
         }
       : {}),
-    aSavoir: ["Je compte les fins de contrat notées dans les fiches de l'équipe."],
+    aSavoir: [
+      "Je compte les fins de contrat notées dans les fiches de l'équipe, sauf quand un nouveau contrat a suivi dès le lendemain.",
+    ],
     liens: [{ href: "/equipe", label: "Ouvrir l'équipe" }],
   });
 };
@@ -584,7 +612,7 @@ const enListe = (noms: string[]) =>
 export async function congesPris(d: Demande): Promise<Bloc> {
   const p = d.periode ?? lirePeriode("cette annee", d.today)!;
   const base = { titre: "Congés payés pris", chiffres: [], liens: [lienSite(d, "/rh/conges", "Voir les congés")] };
-  if (!hasPermission(d.ctx, "team.sensitive"))
+  if (!seesAbsenceReason(d.ctx))
     return blocChiffres("absences", d, p, {
       ...base,
       texte: "Votre compte ne voit pas le motif des absences : c'est une donnée personnelle.",

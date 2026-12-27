@@ -25,6 +25,7 @@ export function Saisie({
   dernier,
   debut = "",
   max,
+  indice = "Votre question",
 }: {
   conversation?: string;
   exemples?: Exemple[];
@@ -33,6 +34,8 @@ export function Saisie({
   dernier?: string;
   debut?: string;
   max: number;
+  /** Exemple grisé du champ, à l'accueil : un sujet que cette personne peut demander. */
+  indice?: string;
 }) {
   const [s, envoyer, occupe] = useActionState(sansCoupure(demanderAction), IDLE);
   const garde = useKeptSubmit(s, envoyer);
@@ -150,7 +153,7 @@ export function Saisie({
             autoComplete="off"
             onInput={grandir}
             onKeyDown={touche}
-            placeholder={accueil ? "Le CA d’hier ?" : "Autre question"}
+            placeholder={accueil ? indice : "Autre question"}
             className="block max-h-40 min-h-14 w-full resize-none rounded-[1.25rem] border border-border-strong bg-surface py-4 pl-4 pr-16 text-body leading-6 text-fg shadow-sm placeholder:text-muted sm:pl-5"
           />
           <button

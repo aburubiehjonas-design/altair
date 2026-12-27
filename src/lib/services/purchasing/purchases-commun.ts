@@ -100,7 +100,11 @@ export const beforeUnitChange = (convertedAt: SQLWrapper, day: SQLWrapper, saved
     OR (${day} = (${convertedAt} at time zone 'Europe/Paris')::date AND ${savedAt} < ${convertedAt})))`;
 
 /** Unité d'avant et contenance (1 fût = 30 L) des produits passés au litre ou au kilo, relues dans le journal. */
-export async function unitsBeforeChangeUnchecked(organizationId: string, itemIds: readonly string[], dbx: DB) {
+export async function unitsBeforeChangeUnchecked(
+  organizationId: string,
+  itemIds: readonly string[],
+  dbx: Pick<DB, "select">,
+) {
   const out = new Map<string, UnitChange>();
   if (!itemIds.length) return out;
   const A = schema.auditLog,

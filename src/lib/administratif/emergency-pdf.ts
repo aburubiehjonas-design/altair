@@ -4,6 +4,7 @@ import "@/lib/documents/pdf-rapide";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { cleaner, wrap } from "@/lib/compliance/posting-pdf";
 import { NATIONAL_EMERGENCY, formatPhone, tradeOf } from "./directory";
+import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 
 export interface EmergencySheet {
   establishment: string;
@@ -97,5 +98,5 @@ export async function emergencyPdf(s: EmergencySheet, updatedOn: string): Promis
     y -= h;
   }
   foot();
-  return doc.save();
+  return enregistrerPdf(doc);
 }

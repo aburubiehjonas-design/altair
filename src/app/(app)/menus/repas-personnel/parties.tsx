@@ -255,15 +255,11 @@ export function RepasSaisis({ rows, canRecord }: { rows: Meal[]; canRecord: bool
   return (
     <Card>
       <CardTitle hint={`${rows.length} ligne${rows.length > 1 ? "s" : ""}`}>Repas saisis</CardTitle>
-      {!rows.length ? (
-        <EmptyState title="Aucun repas">Rien pour l&apos;instant.</EmptyState>
-      ) : (
-        <ul className="divide-y divide-border">
-          {rows.map((r) => (
-            <Repas key={r.id} r={r} canRecord={canRecord} />
-          ))}
-        </ul>
-      )}
+      <ul className="divide-y divide-border">
+        {rows.map((r) => (
+          <Repas key={r.id} r={r} canRecord={canRecord} />
+        ))}
+      </ul>
     </Card>
   );
 }

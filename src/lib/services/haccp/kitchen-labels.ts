@@ -574,6 +574,7 @@ export async function listKitchenLabels(
       productLabel: K.productLabel,
       lotNumber: K.lotNumber,
       supplierLot: K.supplierLot,
+      traceLabelId: K.traceLabelId,
       producedAt: K.producedAt,
       dlc: K.dlc,
       shelfLifeDays: K.shelfLifeDays,

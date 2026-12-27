@@ -84,7 +84,8 @@ export async function noticeAccountChange(
   tx: Tx,
   userId: string,
   change: AccountChange,
-  meta: { ip: string | null; userAgent: string | null },
+  /** `parResponsable` : mot de passe choisi par un responsable du restaurant, pas par la personne (C16-262). */
+  meta: { ip: string | null; userAgent: string | null } | { parResponsable: true },
   now = new Date(),
 ): Promise<string | null> {
   const org = await societeDuCompte(userId, tx);
@@ -106,12 +107,14 @@ export async function noticeAccountChange(
   // Nouvelle adresse masquée : l'alerte part à l'ancienne boîte, qui n'est peut-être plus celle de la personne.
   const detail =
     change.kind === "email" ? ` Nouvelle adresse : ${change.newEmail.replace(/^(.).*(@.*)$/, "$1…$2")}.` : "";
-  const from = depuisAppareil(meta.userAgent);
+  const boss = "parResponsable" in meta;
+  const from = boss ? "par un responsable de votre restaurant" : depuisAppareil(meta.userAgent);
+  const doubt = boss ? "Si vous ne l'aviez pas demandé" : "Si ce n'était pas vous";
   const r = await dispatchNotification(tx, org, [userId], {
     category: "securite",
     kind: `compte_${change.kind}`,
     title: what,
-    body: `Le ${when}, ${from}.${detail} Si c'était vous, rien à faire. Sinon, prévenez tout de suite le responsable de votre restaurant.`,
+    body: `Le ${when}, ${from}.${detail} ${boss ? "Demandez-lui le nouveau, vous en choisirez un à vous en vous connectant." : "Si ce n'était pas vous, prévenez tout de suite le responsable de votre restaurant."}`,
     href: "/profil",
     emailToujours: true,
     email: ({ firstName, cfg }) => ({
@@ -121,13 +124,12 @@ export async function noticeAccountChange(
         "",
         `${what} le ${when}, ${from}.${detail}`,
         "",
-        "Si c'était vous, il n'y a rien à faire.",
+        boss
+          ? "Demandez-lui ce mot de passe : vous en choisirez un à vous en vous connectant."
+          : "Si c'était vous, il n'y a rien à faire.",
         ...(change.kind === "email"
           ? ["Si ce n'était pas vous, prévenez tout de suite le responsable de votre restaurant ou l'équipe ALTAIR."]
-          : [
-              "Si ce n'était pas vous, choisissez tout de suite un nouveau mot de passe ici :",
-              `${cfg.appUrl}/mot-de-passe-oublie`,
-            ]),
+          : [`${doubt}, choisissez tout de suite un nouveau mot de passe ici :`, `${cfg.appUrl}/mot-de-passe-oublie`]),
         "",
         "ALTAIR ne vous demandera jamais votre mot de passe par e-mail.",
         "",

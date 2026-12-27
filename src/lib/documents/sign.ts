@@ -13,6 +13,7 @@ import { signedAtCaption } from "./drawn-signature";
 import { embedPngSafe } from "@/lib/images/safe-image";
 import { pluriel } from "@/lib/format/pluriel";
 import { logged } from "@/lib/fallback";
+import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 
 export const sha256 = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 
@@ -193,5 +194,5 @@ export async function sealSignedPdf(original: Uint8Array, s: SealInput): Promise
   drawText(page, stamp, { x: 56, y: 20, size: 7, font: reg, color: rgb(0.1, 0.35, 0.75) });
   doc.setSubject(`Signé électroniquement · ${s.title}`);
   doc.setModificationDate(s.signedAt);
-  return doc.save();
+  return enregistrerPdf(doc);
 }

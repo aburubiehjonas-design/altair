@@ -20,6 +20,7 @@ import {
 import { openPdf } from "./open-pdf";
 import type { PreparedPdf } from "./prepare";
 import { tooManyAnnots } from "./stream-bytes";
+import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 
 /** Position dans une page : les paramètres qui suivent la page dans une destination PDF (« XYZ 0 700 null »). */
 type Spot = { page: number; view: (string | number | null)[] };
@@ -240,7 +241,7 @@ export async function tagLayers(path: string, copy: string): Promise<string> {
   const { off } = layersShut(doc);
   if (!off.size) return path;
   for (const g of off) g.set(LAYER_OFF, N("Oui"));
-  await writeFile(copy, await doc.save({ useObjectStreams: true, updateFieldAppearances: false }));
+  await writeFile(copy, await enregistrerPdf(doc, { useObjectStreams: true, updateFieldAppearances: false }));
   return copy;
 }
 
@@ -318,6 +319,6 @@ export async function carryGuide(file: string, parts: Part[]): Promise<boolean> 
   if (tooManyAnnots(doc)) return false;
   applyGuide(doc, parts);
   applyLayers(doc);
-  await writeFile(file, await doc.save({ useObjectStreams: true, updateFieldAppearances: false }));
+  await writeFile(file, await enregistrerPdf(doc, { useObjectStreams: true, updateFieldAppearances: false }));
   return true;
 }
