@@ -1,3 +1,4 @@
+import { dansLeDelai } from "@/lib/delai";
 import "../application.css";
 import { currentBilling, requestPath, requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -68,16 +69,18 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // de société attendaient la fin des quatre premières, soit trois allers-retours de base au lieu d'un).
   const [notes, seen, me, layout, restaurants, switchGroups, billing] = await Promise.all([
     // Accessoires de l'en-tête : en panne, chacun s'efface et la page s'ouvre quand même (audit 360°, chantier 08, tour 31).
-    unreadNotificationCount(s.ctx).catch(logged("en-tete-cloche", 0)),
-    seenRelease(s.ctx.userId).catch(logged("en-tete-nouveautes", CURRENT_RELEASE.version)),
-    hasPermission(s.ctx, "self.view") ? requestMyEmployee(s.ctx).catch(logged("en-tete-salarie", null)) : null,
-    limited ? null : requestDashboardLayout(s.ctx).catch(logged("en-tete-menu", null)),
+    dansLeDelai(unreadNotificationCount(s.ctx)).catch(logged("en-tete-cloche", 0)),
+    dansLeDelai(seenRelease(s.ctx.userId)).catch(logged("en-tete-nouveautes", CURRENT_RELEASE.version)),
+    hasPermission(s.ctx, "self.view")
+      ? dansLeDelai(requestMyEmployee(s.ctx)).catch(logged("en-tete-salarie", null))
+      : null,
+    limited ? null : dansLeDelai(requestDashboardLayout(s.ctx)).catch(logged("en-tete-menu", null)),
     // Un seul choix du restaurant (UX-10, lot 2c) : le bouton « Restaurant » est aussi dans l'en-tête du site.
     restaurantChoices(s),
     // Sélecteur sous le logo : ses sociétés ; équipe ALTAIR (v0.307), aussi les restaurants clients (tous pour le
     // super-administrateur, ceux confiés pour un pôle), y compris pendant une assistance pour passer de l'un à l'autre.
-    organizationSwitchGroups(s).catch(logged("en-tete-societes", [])),
-    currentBilling().catch(logged("en-tete-abonnement", null)),
+    dansLeDelai(organizationSwitchGroups(s)).catch(logged("en-tete-societes", [])),
+    dansLeDelai(currentBilling()).catch(logged("en-tete-abonnement", null)),
   ]);
   const storeApp = storeAppFromUserAgent((await headers()).get("user-agent"));
   const { nav, platformConsole, categories, tabs } = menuDeLaPage(s, { me, layout, billing, storeApp });
