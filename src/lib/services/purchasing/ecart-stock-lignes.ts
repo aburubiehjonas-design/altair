@@ -3,7 +3,7 @@ import { anyUuid } from "@/lib/db/uuid-list";
 import { and, eq } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
 import { type AccessContext } from "@/lib/auth/permissions";
-import { D, consumptionGap, turnover, valueStock, type Figure, type Reliability } from "@/lib/finance";
+import { D, type Money, consumptionGap, turnover, valueStock, type Figure, type Reliability } from "@/lib/finance";
 import { allFor } from "@/lib/db/concurrency";
 import { COMP_LOSS_REASONS } from "@/lib/services/purchasing/stocks-niveaux";
 import { stockMovementsUnchecked } from "@/lib/services/purchasing/stocks-mouvements";
@@ -105,8 +105,7 @@ export async function gapRows(
         warnings.push(
           `Compté avant son passage en « ${item.unit} » : quantités dans l'ancienne unité, écart avec les fiches non calculé.`,
         );
-      else if (!covered)
-        warnings.push("Non couvert par les fiches : consommation attendue inconnue, écart non calculé.");
+      // Produit sans fiche : « non couvert » se lit dans sa ligne, et la page dit une fois ce que cela veut dire (C03-347).
       if (
         covered &&
         [...(moves.lossReasons.get(item.id) ?? [])].some((r) => (COMP_LOSS_REASONS as readonly string[]).includes(r))
@@ -153,11 +152,19 @@ export async function gapRows(
         closingOldUnit: oldUnit,
       };
     })
-    .sort(
-      (x, y) =>
-        // Stock final inconnu : à la fin, son « écart » est tout son stock de départ et passait devant les vrais (C03-295).
-        Number(x.uncountedAtClose) - Number(y.uncountedAtClose) ||
-        (y.values.unexplained?.amount.abs() ?? new D(-1)).comparedTo(x.values.unexplained?.amount.abs() ?? new D(-1)) ||
-        x.item.name.localeCompare(y.item.name, "fr"),
-    );
+    .sort(byGap);
+}
+
+const sizeOf = (m: Money | null) => m?.amount.abs() ?? new D(-1);
+/** Écart affiché d'un produit : seulement s'il est couvert par une fiche. Sans fiche, toute sa consommation passait pour un écart. */
+const shownGap = (r: GapRow) => sizeOf(r.covered ? r.values.unexplained : null);
+export function byGap(x: GapRow, y: GapRow): number {
+  return (
+    // Stock final inconnu : à la fin, son « écart » est tout son stock de départ et passait devant les vrais (C03-295).
+    Number(x.uncountedAtClose) - Number(y.uncountedAtClose) ||
+    shownGap(y).comparedTo(shownGap(x)) ||
+    // Écarts non calculés : les plus grosses consommations d'abord, plutôt que l'ordre alphabétique (C03-348).
+    sizeOf(y.values.actual).comparedTo(sizeOf(x.values.actual)) ||
+    x.item.name.localeCompare(y.item.name, "fr")
+  );
 }

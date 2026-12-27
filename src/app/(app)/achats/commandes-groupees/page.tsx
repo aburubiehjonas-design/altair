@@ -119,7 +119,7 @@ export default async function OrderGroupsPage({
                 </tr>
               </thead>
               <tbody>
-                {groups.map(({ g, status, supplierName, orders, totalHt, unpriced }) => (
+                {groups.map(({ g, status, supplierName, orders, totalHt, unpriced, empty }) => (
                   <tr key={g.id}>
                     <td>
                       <Link href={`/achats/commandes-groupees/${g.id}`} className="font-medium hover:text-accent">
@@ -135,7 +135,7 @@ export default async function OrderGroupsPage({
                     </td>
                     <td data-label="Total HT" className="num text-right">
                       <span className="text-right">
-                        {formatEUR(Money.of(totalHt))}
+                        {empty ? "Vide" : formatEUR(Money.of(totalHt))}
                         {unpriced > 0 && (
                           <span className="block text-xs font-normal text-warning">{unpricedShort(unpriced)}</span>
                         )}

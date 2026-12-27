@@ -9,6 +9,7 @@ import {
   type Period,
   type Reliability,
 } from "@/lib/finance";
+import { sumLosses } from "@/lib/stock/food-cost";
 import { THEORETICAL_MENTION } from "@/lib/services/purchasing/sales-recipes";
 import {
   isClosingIncomplete,
@@ -111,7 +112,9 @@ export function gapFigures({
     ...(u ? [`${pluriel(u, "ligne sans coût connu exclue", "lignes sans coût connu exclues")} du total.`] : []),
   ];
   const actualT = sum((r) => r.values.actual),
-    lostT = sum((r) => r.values.lost);
+    lostT = sumLosses(
+      rows.filter((r) => !r.uncountedAtClose).map((r) => ({ hasLoss: !r.lost.isZero(), values: r.values })),
+    );
   const theoT = sum(
       (r) => r.values.theoretical,
       (r) => r.covered,
@@ -166,7 +169,7 @@ export function gapFigures({
     lost: eurFigure(
       "gap.lost",
       "Pertes déclarées valorisées",
-      closingIncomplete ? null : lostT.total,
+      closingIncomplete ? null : lostT.value,
       period,
       "Σ pertes non annulées × coût unitaire",
       sources,

@@ -264,6 +264,15 @@ describe("Commande groupée, tour 12", () => {
     expect((await row()).status).toBe("cancelled");
     expect((await getOrderGroup(A.ctx, gid)).status).toBe("cancelled");
   });
+
+  it("aucun produit dans aucun bon : « Vide » dans la liste, pas « 0,00 € » (C03-341)", async () => {
+    const { id } = await createOrderGroup(A.ctx, { supplierId: second, expectedDate: DAY, establishmentIds: [e1, e2] });
+    const vides = async () => (await listOrderGroups(A.ctx, [e1, e2, e3])).find((r) => r.g.id === id)!.empty;
+    for (const o of (await getOrderGroup(A.ctx, id)).orders)
+      await saveOrderDraft(A.ctx, o.order.id, { expectedDate: DAY, comment: null, lines: [] });
+    expect(await vides()).toBe(true);
+    expect((await listOrderGroups(A.ctx, [e1, e2, e3])).find((r) => r.g.id === gid)!.empty).toBe(false);
+  });
 });
 
 describe("Commande groupée, envoi interrompu (tour 25)", () => {

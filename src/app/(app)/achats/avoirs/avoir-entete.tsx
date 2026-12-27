@@ -9,7 +9,7 @@ export function EnteteAvoir({
   suppliers,
   defaults,
 }: { d: DemandeAvoir } & Pick<CreditRequestProps, "establishments" | "suppliers" | "defaults">) {
-  const { locked, head, setHead } = d;
+  const { locked, head, setHead, pickSupplier } = d;
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <div>
@@ -20,7 +20,7 @@ export function EnteteAvoir({
           id="cr-sup"
           disabled={locked}
           value={head.supplierId}
-          onChange={(e) => setHead({ ...head, supplierId: e.target.value })}
+          onChange={(e) => pickSupplier(e.target.value)}
           required
         >
           <option value="">Choisir un fournisseur…</option>
