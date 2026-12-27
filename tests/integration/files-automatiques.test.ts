@@ -64,6 +64,12 @@ const post = (t: typeof A, establishmentId: string, v: Partial<typeof P.$inferIn
 const add = async (...rows: ReturnType<typeof post>[]) =>
   (await db.insert(P).values(rows).returning({ id: P.id })).map((r) => r.id);
 const read = async (id: string) => (await db.select().from(P).where(eq(P.id, id)))[0]!;
+/** Dernier essai vieilli de deux heures : l'attente entre deux essais (tour 86) est passée. */
+const attendre = (id: string) =>
+  db
+    .update(P)
+    .set({ updatedAt: new Date(NOW.getTime() - 2 * 3_600_000) })
+    .where(eq(P.id, id));
 const notifs = (t: typeof A) =>
   db
     .select({ title: schema.notifications.title })
@@ -218,7 +224,10 @@ describe("geste ou panne pendant la passe (C12-046 à C12-048)", () => {
       throw new Error("délai dépassé");
     }, envoyes);
     const [id] = await add(post(B, relie, { networks: ["facebook", "instagram"] }));
-    for (let i = 0; i < 4; i++) await runSocialPublisher(NOW, URL_SITE, db, f);
+    for (let i = 0; i < 4; i++) {
+      await attendre(id!);
+      await runSocialPublisher(NOW, URL_SITE, db, f);
+    }
     expect(surFacebook(envoyes)).toBe(1);
     expect(await read(id!)).toMatchObject({
       status: "echec",
@@ -447,6 +456,7 @@ describe("vidéo Instagram préparée avant un échec ou une correction (C12-059
     await runSocialPublisher(NOW, URL_SITE, db, f);
     expect((await read(id)).external).toEqual({});
     if ((await read(id)).status !== "planifie") await retryPost(B.ctx, id);
+    await attendre(id);
     await runSocialPublisher(new Date(NOW.getTime() + 3 * 3_600_000), URL_SITE, db, f);
     expect(await read(id)).toMatchObject({ status: "publie", external: { instagram: { id: "999" } } });
     expect(publies(envoyes)).toHaveLength(1);
