@@ -34,9 +34,11 @@ import { automationState } from "@/lib/services/steering/automation-state";
 import { applyReviewRules } from "@/lib/services/marketing/reputation";
 import { publishDueReplies } from "@/lib/services/marketing/avis-auto-publication";
 import {
+  keepWithdrawnReplies,
   releaseLanguageHolds,
   scheduleAutoReplies,
   type NewGoogleReview,
+  type WithdrawnReply,
 } from "@/lib/services/marketing/avis-auto-programmation";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { listEstablishments } from "@/lib/services/account/structure";
@@ -378,9 +380,10 @@ export async function syncGoogleReviews(
         insightsRefresh = true;
       const inserted: Passe["inserted"] = [];
       const fresh: NewGoogleReview[] = [];
+      const withdrawn: WithdrawnReply[] = [];
       const answered = mapped.flatMap((g) => (g?.reply ? [g.externalId] : []));
       await repliesBack(tx, ctx.organizationId, establishmentId, answered, now);
-      const passe: Passe = { tx, ctx, establishmentId, now, result, inserted, fresh };
+      const passe: Passe = { tx, ctx, establishmentId, now, result, inserted, fresh, withdrawn };
       for (const g of mapped) if (g) await enregistrerAvis(passe, g);
       if (inserted.length)
         await applyReviewRules(
@@ -393,6 +396,7 @@ export async function syncGoogleReviews(
           { actorId: null },
         );
       const sch = await scheduleAutoReplies(tx, ctx, establishmentId, fresh, now);
+      await keepWithdrawnReplies(tx, ctx, establishmentId, withdrawn, now);
       result.scheduled = sch.scheduled + (await releaseLanguageHolds(tx, ctx, establishmentId, now));
       result.blocked = sch.blocked;
       await notifyListingClosed(tx, ctx.organizationId, establishmentId, prevCfg.insights?.info, insights?.info);

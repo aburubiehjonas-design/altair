@@ -154,7 +154,7 @@ export async function draftFor(
     language,
     forbiddenWords: pol.forbiddenWords,
   });
-  const check = checkAutoReply({ ...review, text: original, translation }, d.text);
+  const check = checkAutoReply({ ...review, text: original, translation }, d.text, name);
   return {
     text: d.text,
     blocked: d.blocked,
