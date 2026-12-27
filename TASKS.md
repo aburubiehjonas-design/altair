@@ -815,7 +815,7 @@
 - [x] v0.2874.0 : audit 360°, chantier 16, notifications, tours 115 à 117 : alertes lues, réglées ou supprimées effacées une par une de l'écran du téléphone (C16-258).
 - [x] v0.2886.0 : audit 360°, chantier 16, notifications, tours 118 à 120 : commande annulée ou justificatif supprimé annoncés à la personne concernée, refus de commande éteint une fois corrigé (C16-259 à C16-261).
 - [ ] Audit 360°, chantier 16, notifications, tours 127 à 129 : auteur en congé ou parti, ses collègues sont prévenus ; écran verrouillé vidé avec les droits (C16-269 à C16-271).
-- [ ] Audit 360°, chantier 16, notifications, tours 124 à 126 : la cloche suit les droits du moment, accès de direction retiré annoncé au propriétaire (C16-265 à C16-268).
+- [x] v0.2894.0 : audit 360°, chantier 16, notifications, tours 124 à 126 : la cloche suit les droits du moment, accès de direction retiré annoncé au propriétaire (C16-265 à C16-268).
 - [x] v0.2890.0 : audit 360°, chantier 16, notifications, tours 121 à 123 : compte débranché par un collègue, mot de passe choisi par un responsable, devis retiré : la personne concernée est prévenue (C16-262 à C16-264).
 - [x] Notifications, lot 2 (v0.935) : un téléphone rattaché à toutes les sociétés de la personne, alerte ouverte dans la bonne société (migration 0311, K-901).
 - [x] IA.LTAIR, assistant de direction (v0.913, chantier 15 de l'audit 360°) : questions, comptes rendus, points anormaux, pistes de rentabilité, historique privé ; ciel 3D allégé.
