@@ -115,7 +115,7 @@ const CONSTATS: readonly RegleDite[] = [
   {
     si: [
       new RegExp(
-        `^(?:il n y a |y a )?plus (?:du tout )?(?:de|d) (?:(?:${ALIMENT}|tomates?|oignons?|frites|pommes de terre|pain|baguettes?|citrons?|cafe|vin|biere)(?: (?:\\w+ ){0,2}(?:pour|ce|en)(?: \\w+){1,3})?|(?!(?:clients?|monde|personnes?|personnel|serveu\\w*|cuisini\\w*|tables?|places?|couverts|reservations?|ventes?|chiffre|ca|marge|temps|papier|gaz|eau|courant|electricite|tickets?|commandes?|livraisons?|heures?)(?= ))[a-z]{3,} pour (?:ce (?:soir|midi)|demain|le service|le (?:midi|soir)))$`,
+        `^(?:il n y a |y a )?plus (?:du tout )?(?:de|d) (?:(?:${ALIMENT}|tomates?|oignons?|frites|pommes de terre|pain|baguettes?|citrons?|cafe|vin|biere)(?: (?:\\w+ ){0,2}(?:pour|ce|en)(?: \\w+){1,3})?|(?!(?:clients?|monnaie|pieces|monde|personnes?|personnel|serveu\\w*|cuisini\\w*|tables?|places?|couverts|reservations?|ventes?|chiffre|ca|marge|temps|papier|gaz|eau|courant|electricite|tickets?|commandes?|livraisons?|heures?)(?= ))[a-z]{3,} pour (?:ce (?:soir|midi)|demain|le service|le (?:midi|soir)))$`,
       ),
     ],
     dit: PRODUIT_FINI,
@@ -1212,7 +1212,7 @@ const CONSTATS: readonly RegleDite[] = [
         "salariee?s?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|extra|employee?s?|apprentie?|personne|equipe|il|elle|quelqu un|travaille|bosse",
       ),
       mots(
-        "sans contrat|(?:pas|jamais) (?:de|signe de|signe son|signe le|encore signe\\w*(?: \\w+)?) contrat|contrat (?:n est |est )?(?:pas|jamais) (?:encore )?signe|risque\\w* (?:\\w+ ){0,4}(?:sans contrat|contrat (?:n est )?pas signe)|(?:pas|jamais) (?:ete )?declaree?s?|au noir|sans dpae",
+        "oublie\\w* (?:de |d )?(?:le |la |les )?declarer|sans contrat|(?:pas|jamais) (?:de|signe de|signe son|signe le|encore signe\\w*(?: \\w+)?) contrat|contrat (?:n est |est )?(?:pas|jamais) (?:encore )?signe|risque\\w* (?:\\w+ ){0,4}(?:sans contrat|contrat (?:n est )?pas signe)|(?:pas|jamais) (?:ete )?declaree?s?|au noir|sans dpae",
       ),
     ],
     sauf: mots(
@@ -1296,7 +1296,7 @@ const CONSTATS: readonly RegleDite[] = [
   // Le stock.
   {
     si: [
-      /(?<= |^)(?:(?:n ai|n a|n avons|y a|j ai|on a|reste|avons) (?:presque |deja )?plus (?:du tout )?(?:de|d|aucun|aucune) (?!(?:argent|tresorerie|sous|cash|clients?|monde|personnes?|personnel|temps|places?|tables?|couverts|reservations?|eau|gaz|electricite|courant|lumiere|internet|wifi|reseau|chauffage|clim|papier|batterie|cuisinier\w*|serveu\w*|chef|salarie\w*|staff|equipe|vingt|trente|quarante|cinquante|cent|mille|la|l|le|un|une|deux|trois|quatre|cinq|six|sept|huit|dix|\d+|nouvelles?|problemes?|force|motivation|envie|contrat|conges?|idees?|donnees?|chiffres?|heures?|jours?|marge|frigos?|froid)(?= |$))[a-z]{2,}|(?:en rupture|a court|tombe en panne) (?:de|d) [a-z]{2,}|(?:vendu|servi|utilise|pris|fini) (?:le |la |les |l |mon |ma |mes )?dernie?r?e?s? (?!mois|semaine|service|jour|jours|semaines|heures?|client)[a-z]{2,})(?= |$)|^(?:il |on )?(?:me |nous )?manque (?:de |du |de la |des |de l |d )(?!(?:argent|justificatifs?|pieces?|tickets?|bons?|notes?|horaires?|photos?|commandes?|livraisons?|controles?|formations?|jours?|informations?|infos?|monde|personnel|personnes?|serveu\w*|cuisinier\w*|bras|temps|place|heures?|clients?|ventes?|factures?|documents?|contrats?|sommeil|couverts|tables?|donnees?|chiffres?|pointages?|releves?|papiers?|signatures?|motivation|tresorerie|marge)(?= |$))[a-z]{3,}$|^(?:le|la|les|mes|nos) [a-z]{3,}(?: [a-z]+){0,2} (?:sont (?:tous |toutes )?(?:finie?s|terminee?s)|(?:est|sont) (?:tous |toutes )?epuisee?s?)$/,
+      /(?<= |^)(?:(?:n ai|n a|n avons|y a|j ai|on a|reste|avons) (?:presque |deja )?plus (?:du tout )?(?:de|d|aucun|aucune) (?!(?:argent|monnaie|pieces|petite monnaie|tresorerie|sous|cash|clients?|monde|personnes?|personnel|temps|places?|tables?|couverts|reservations?|eau|gaz|electricite|courant|lumiere|internet|wifi|reseau|chauffage|clim|papier|batterie|cuisinier\w*|serveu\w*|chef|salarie\w*|staff|equipe|vingt|trente|quarante|cinquante|cent|mille|la|l|le|un|une|deux|trois|quatre|cinq|six|sept|huit|dix|\d+|nouvelles?|problemes?|force|motivation|envie|contrat|conges?|idees?|donnees?|chiffres?|heures?|jours?|marge|frigos?|froid)(?= |$))[a-z]{2,}|(?:en rupture|a court|tombe en panne) (?:de|d) [a-z]{2,}|(?:vendu|servi|utilise|pris|fini) (?:le |la |les |l |mon |ma |mes )?dernie?r?e?s? (?!mois|semaine|service|jour|jours|semaines|heures?|client)[a-z]{2,})(?= |$)|^(?:il |on )?(?:me |nous )?manque (?:de |du |de la |des |de l |d )(?!(?:argent|justificatifs?|pieces?|tickets?|bons?|notes?|horaires?|photos?|commandes?|livraisons?|controles?|formations?|jours?|informations?|infos?|monde|personnel|personnes?|serveu\w*|cuisinier\w*|bras|temps|place|heures?|clients?|ventes?|factures?|documents?|contrats?|sommeil|couverts|tables?|donnees?|chiffres?|pointages?|releves?|papiers?|signatures?|motivation|tresorerie|marge)(?= |$))[a-z]{3,}$|^(?:le|la|les|mes|nos) [a-z]{3,}(?: [a-z]+){0,2} (?:sont (?:tous |toutes )?(?:finie?s|terminee?s)|(?:est|sont) (?:tous |toutes )?epuisee?s?)$/,
     ],
     sauf: mots(
       "vacances|travaux|fetes?|conges|equipe|salaries|soldes|clients?|heures|a la place|autre chose|je mets quoi|je propose quoi|substitu\\w*|que (?:le|la|l|les|hier|avant|d)|en rupture de contrat|j ai plus de .* que",
