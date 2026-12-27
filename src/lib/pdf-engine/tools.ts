@@ -132,6 +132,7 @@ import {
 import { hasActiveContent, normalizedWords, parsePageRanges, parseSetting, plainDashes, splitPages } from "./parse";
 import {
   isOwnerPassword,
+  passwordError,
   passwordRoles,
   prepareFile,
   preparePdf,
@@ -273,8 +274,8 @@ async function withZip(dir: string, outputs: Produced[], name: string): Promise<
 const range = (p: PreparedPdf) => Array.from({ length: p.info.pages }, (_, i) => i + 1);
 
 /** Signets et liens du document `p` remis dans un fichier fait de ses pages `pages`. */
-async function keepGuide(guide: Guide | null, file: string, pages: number[]) {
-  if (guide) await carryGuide(file, [{ guide, pages }]);
+async function keepGuide(guide: Guide | null, file: string, pages: number[], layers = false) {
+  if (guide) await carryGuide(file, [{ guide, pages }], layers);
 }
 
 async function fusionner(dir: string, inputs: InputFile[]): Promise<ToolRun> {
@@ -297,7 +298,7 @@ async function fusionner(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   // Un signet par document, et dessous ceux qu'il avait déjà.
   const parts: Part[] = [];
   for (const p of pdfs) parts.push({ guide: (await guideOf(p)) ?? emptyGuide(), pages: range(p), title: stem(p.name) });
-  const marked = await carryGuide(out, parts);
+  const marked = await carryGuide(out, parts, true);
   const text = pdfs.flatMap((p) => p.textPages);
   return {
     outputs: [
@@ -339,7 +340,7 @@ async function diviser(dir: string, inputs: InputFile[], o: Opts): Promise<ToolR
     const to = Math.min(p.info.pages, from + size - 1);
     reportStep(`Contrôle du fichier ${i + 1} sur ${parts.length}`);
     const map = Array.from({ length: to - from + 1 }, (_, k) => from + k);
-    await keepGuide(guide, path, map);
+    await keepGuide(guide, path, map, true);
     return pdfOut(dir, path, `${stem(p.name)}-p${from}${to > from ? `-${to}` : ""}.pdf`, p, {
       pages: map.length,
       pageMap: map,
@@ -2118,6 +2119,11 @@ async function signatures(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const file = await prepareFile(dir, 0, inputs[0]!);
   if (file.format !== "pdf") throw new PdfEngineError("Ce fichier n'est pas un PDF.");
   const rep = await checkedSignatures(dir, file.path, inputs[0]!.password);
+  if (!rep.signatures.length) {
+    // « Aucune signature » ne se dit que d'un document réellement lu.
+    const info = await inspectPdf(dir, file.path, { password: inputs[0]!.password, size: file.size });
+    if (info.locked) throw passwordError(file.name, inputs[0]!.password);
+  }
   return {
     outputs: [],
     notes: rep.signatures.length
@@ -2206,10 +2212,14 @@ async function reparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
       : -1;
     if (score > bestScore) best = { ...a, checks, pages };
   }
-  if (!best || qcVerdict(best.checks) === "echec")
+  if (!best || qcVerdict(best.checks) === "echec") {
+    // Fermé par un mot de passe, le document n'est pas perdu : c'est la clé qui manque.
+    const info = await inspectPdf(dir, file.path, { password: inputs[0]!.password, size: file.size }).catch(() => null);
+    if (info?.locked) throw passwordError(file.name, inputs[0]!.password);
     throw new PdfEngineError(
       "Réparation impossible : ni qpdf ni Ghostscript n'ont pu reconstruire un PDF lisible. Les données sont probablement perdues.",
     );
+  }
   // Ghostscript rend une page blanche même d'octets pris au hasard : ce n'est pas un document retrouvé.
   if (!declared && (await onlyBlank(dir, best.path, best.pages)))
     throw new PdfEngineError(

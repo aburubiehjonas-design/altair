@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.15070.0 (audit 360°, chantier 20, tours 72 à 74) : AltairPDF, outils enchaînés sur 409 fusions, document fermé par un mot de passe, calques non déclarés, fichier abîmé nommé (CA20-199 à CA20-202).
 - [x] v0.14710.0 (audit 360°, chantier 20, tours 69 à 71) : AltairPDF, ajouts de « Modifier » près des champs et sur du texte, longues réponses de formulaire, « Comparer » sur un scan annoté (CA20-194 à CA20-198).
 - [x] Audit 360°, chantier 08, tours 109 à 111 (v0.2956.0) : consignes et numéros d'urgence dans la recherche, planning du week-end, « fermer pour travaux » (C08-271 à C08-273).
 - [x] Audit 360°, chantier 06 Sécurité, tours 105 à 107 (v0.2943.0) : panne revenue rouverte depuis le signalement, contrôles et formations écrits de deux façons, noms en chinois (C06-273 à C06-275).
