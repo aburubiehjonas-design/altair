@@ -665,10 +665,12 @@ export function computeHourlyProfit(input: HourlyInput): HourlyProfit {
   const payroll = money(day.payroll);
   const other = money(day.otherCharges);
   // Ventes sans heure : elles gardent leur part des charges (au prorata du CA), seules les ventes horodatées sont détaillées.
+  // Ventes et remboursements qui se compensent : la part se lit sur les montants sans leur signe, sinon une heure pouvait porter
+  // plus de charges que la journée entière, ou des charges négatives (C19-406).
+  const refunds = timed.isNegative() || untimed.isNegative();
+  const [timedWeight, untimedWeight] = [timed.amount.abs(), untimed.amount.abs()];
   const share =
-    !untimed.isZero() && !timed.isZero() && dayRevenue && !dayRevenue.isZero()
-      ? timed.amount.div(dayRevenue.amount)
-      : new D(1);
+    !untimed.isZero() && !timed.isZero() && dayRevenue ? timedWeight.div(timedWeight.plus(untimedWeight)) : new D(1);
   // Aucune vente horodatée : toutes les ventes sont sans heure (« 0 % du CA » s'affichait, C19-149).
   const untimedShare = timed.isZero() ? new D(1) : new D(1).minus(share);
   if (!untimed.isZero())
@@ -682,15 +684,25 @@ export function computeHourlyProfit(input: HourlyInput): HourlyProfit {
   const open = SERVICE_DAY_HOURS.filter((h) => input.staffMinutes[h]! > 0 || !sales[h]!.isZero());
   // Coût des marchandises : taux du jour (coût ÷ CA HT) appliqué au CA de chaque heure.
   const cogsRate = cogs && dayRevenue && !dayRevenue.isZero() ? cogs.amount.div(dayRevenue.amount) : null;
-  const cogsTimed = cogsRate ? Money.of(timed.amount.times(cogsRate)).round() : Money.zero();
+  const cogsTimed =
+    refunds && cogs && !timed.isZero()
+      ? cogs.mul(share).round()
+      : cogsRate
+        ? Money.of(timed.amount.times(cogsRate)).round()
+        : Money.zero();
   const payTimed = payroll ? payroll.mul(share).round() : Money.zero();
   const otherTimed = other ? other.mul(share).round() : Money.zero();
   const cogsParts = !timed.isZero()
-    ? costByHour(
-        cogsTimed,
-        cogsRate ?? new D(0),
-        open.map((h) => sales[h]!.amount),
-      )
+    ? refunds
+      ? allocate(
+          cogsTimed,
+          open.map((h) => sales[h]!.amount.abs()),
+        )
+      : costByHour(
+          cogsTimed,
+          cogsRate ?? new D(0),
+          open.map((h) => sales[h]!.amount),
+        )
     : open.map(() => Money.zero());
   const payParts = open.length
     ? allocate(
@@ -745,7 +757,9 @@ export function computeHourlyProfit(input: HourlyInput): HourlyProfit {
         "cost_of_goods",
         "Coût des marchandises",
         cogs && c,
-        "CA HT × (coût des marchandises du jour ÷ CA HT du jour)",
+        refunds
+          ? "Coût des marchandises du jour × poids des ventes et remboursements de l'heure dans la journée"
+          : "CA HT × (coût des marchandises du jour ÷ CA HT du jour)",
         day.costOfGoods,
       ),
       payroll: f(
@@ -810,7 +824,7 @@ export function computeHourlyProfit(input: HourlyInput): HourlyProfit {
     ? null
     : makeLine(
         untimed.round(),
-        cogsRate ? cogs!.round().sub(cogsTimed) : Money.zero(),
+        cogs && (cogsRate || refunds) ? cogs.round().sub(cogsTimed) : Money.zero(),
         payroll ? payroll.round().sub(payTimed) : Money.zero(),
         other ? other.round().sub(otherTimed) : Money.zero(),
         "sans heure",

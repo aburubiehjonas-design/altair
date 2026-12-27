@@ -2014,6 +2014,17 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Besoin en fonds de roulement (C19-412) : une notion du bilan, qu'ALTAIR ne calcule pas.
+  {
+    si: [mots("(?:besoins? (?:en |de ))?fonds de roulement|bfr")],
+    dit: {
+      titre: "Le besoin en fonds de roulement",
+      texte:
+        "C'est l'argent bloqué entre ce que vous payez et ce que vous encaissez : le stock et ce que vos clients vous doivent, moins ce que vous devez aux fournisseurs, à l'État et aux caisses sociales. Un restaurant encaisse tout de suite et paie plus tard : il est donc souvent négatif, ce qui est normal. Je ne le calcule pas : il se lit dans le bilan de votre expert-comptable. Je peux vous donner ce qui l'entoure : demandez « Combien je dois à mes fournisseurs ? » ou « Combien vaut mon stock ? ».",
+      page: { href: "/finance/comptable", label: "Voir les chiffres du comptable" },
+      certitude: "partielle",
+    },
+  },
   // Heures en perte, heure par heure (C19-364) : la page Bénéfice le calcule pour une journée.
   {
     si: [

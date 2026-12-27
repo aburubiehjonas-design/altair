@@ -1081,7 +1081,7 @@ const SUITES: readonly Suite[] = [
   // « Combien j'ai gagné samedi ? », « et dimanche ? », puis « la différence ? » : les deux jours comparés (C15-1178).
   {
     mots: seule(
-      "(?:et )?(?:(?:c est |ca fait )?(?:quoi |quelle |combien (?:de |d )?)?(?:est )?(?:la |l |une )?(?:difference|ecart))(?: entre les deux)?",
+      "(?:et )?(?:(?:c est |ca fait )?(?:quoi |quelle |combien (?:de |d )?)?(?:est )?(?:la |l |une )?(?:difference|ecart))(?: entre les deux)?(?: en (?:pourcentage|pour ?cent|%))?",
     ),
     apres: ["ca", "couverts", "resultat"],
     question: (a) =>
@@ -2105,6 +2105,35 @@ const SUITES: readonly Suite[] = [
     apres: ["livraisons"],
     question: pareil,
   },
+  // « Ventes à emporter en novembre », puis « quelle part du total ? » : la part de ce canal, et non les moyens de paiement (C19-414).
+  {
+    mots: seule(
+      "(?:(?:c est|ca fait|ca represente|soit) )?quelle? (?:part|pourcentage)(?: (?:du total|de mes ventes|des ventes|du ca|de mon ca))?|(?:ca (?:fait|represente) )?combien (?:du total|en pourcentage)",
+    ),
+    apres: ["ventes_detail"],
+    question: (a) => {
+      const quoi = /(?<= |^)(?:a |en |au )(?:emporter|livraison|terrasse|salle|bar|midi|soir)(?= |$)/.exec(
+        a.question,
+      )?.[0];
+      return quoi ? `part des ventes ${quoi.trim()} ${a.quand}`.trim() : null;
+    },
+  },
+  // « Budget de décembre », puis « on est dedans ? » (C19-414).
+  { mots: seule("(?:est ce que )?(?:je |on )(?:suis|est) dedans|on le tient"), apres: ["objectif"], question: pareil },
+  // « Mes 3 plus gros fournisseurs », puis « combien le premier ? » : le classement le dit déjà (C19-414).
+  {
+    mots: seule("(?:c est )?combien (?:pour |chez )?(?:le|la) (?:premiere?|deuxieme|troisieme|dernier)"),
+    apres: ["achats"],
+    dite: /(?<= |^)fournisseurs(?= |$)/,
+    ecrite: true,
+    question: pareil,
+  },
+  // « Bénéfice de novembre », puis « et par jour ? » : la moyenne du bénéfice, et non les ventes de chaque jour (C19-411).
+  {
+    mots: seule("(?:(?:ca|cela) fait )?(?:combien )?(?:par jour|en moyenne par jour)"),
+    apres: ["resultat"],
+    question: avec("benefice par jour"),
+  },
   // « Couverts de novembre », puis « par jour ? », « et le meilleur jour ? ».
   {
     mots: seule("(?:combien )?(?:par|chaque) (jour|semaine|mois)"),
@@ -2118,6 +2147,12 @@ const SUITES: readonly Suite[] = [
     apres: ["couverts"],
     question: (a, m) =>
       `quel jour j ai eu le ${/^(?:pire|plus (?:calme|faible))/.test(m[1]!) ? "moins" : "plus"} de couverts ${duMois(a.quand).replace(/^de /, "en ")}`.trim(),
+  },
+  // « Combien j'ai en banque ? », puis « et si je paie tout ? » : le solde une fois les factures payées (C19-400).
+  {
+    mots: seule("(?:et )?si (?:je |on )(?:paie|paye|regle) (?:tout|toutes mes factures|mes factures)"),
+    apres: ["tresorerie"],
+    question: () => "solde en banque apres toutes mes factures",
   },
   // « Ma trésorerie », puis « et si je perds 10 % de mes ventes ? » : combien de temps elle tient.
   {

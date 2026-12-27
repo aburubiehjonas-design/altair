@@ -419,4 +419,26 @@ export const raccourcisBanqueEtMateriel = (texte: string): string =>
     .replace(
       /^(?:quelles sont )?(?:les |mes )?depenses (?:non (?:categorisees|classees)|sans categorie|a (?:classer|categoriser))(?= |$)/,
       "operations bancaires a classer",
-    );
+    )
+    // « Combien de remboursements ce mois-ci ? » : ceux de la caisse, et non le résultat ni un plat de ce nom (C19-408).
+    .replace(
+      /^(?!.*(?<= )(?:tva|credits?|prets?|emprunts?|impots?|fournisseurs?|mutuelle|transports?|navigo|frais|avances?|notes?|urssaf|assurances?|consignes?|acomptes?|cautions?)(?= |$))(?:combien (?:(?:je |j |on |nous )(?:ai |a |avons )?(?:perds?|perdu|perdons|fais|fait|rembourse) )?|quel est (?:le |mon )|(?:le |mon )?(?:montant|total) )?(?:sur |avec |en |a cause )?(?:de |des |les |mes |d )*remboursements?(?: (?:de |des |aux |a des |des )?clients?)?(?: en caisse)?((?: (?:de |en |du |ce |cette |le mois|la semaine|l annee|au |depuis |hier|aujourd).*)?)$/,
+      "remboursements en caisse$1",
+    )
+    // « Le ticket moyen du midi comparé au soir » : les deux côte à côte, que « ticket moyen le midi » donne déjà (C19-410).
+    .replace(
+      /^(?:(?:quel est |compare |comparer )?(?:le |mon )?)?(ticket|panier) moyen (?:du |le |au |de )?midi (?:(?:est )?compare[es]* (?:a |au |avec )|face (?:a |au )|contre |par rapport (?:a |au )|et )(?:celui )?(?:le |du |au )?soir(?= |$)/,
+      "$1 moyen du midi",
+    )
+    // « Combien j'ai emprunté ? » : les emprunts, et non les achats (C19-413).
+    .replace(
+      /^combien (?:d argent )?(?:j ai |on a |nous avons )emprunte(?: (?:a la banque|en tout|au total))?$/,
+      "mes emprunts",
+    )
+    // « Combien j'ai économisé par rapport à l'an dernier ? » : les charges comparées, et non les ventes (C19-413).
+    .replace(
+      /^(?:combien |(?:est ce que )?)(?:j ai |on a |nous avons )economise (?:par rapport a |depuis )(l an dernier|l annee derniere|l an passe)$/,
+      "mes charges cette annee par rapport a l an dernier",
+    )
+    // « Et si je paie tout ? » : le solde une fois les factures payées (C19-400).
+    .replace(/^(?:et )?si (?:je |on )(?:paie|paye|regle) tout$/, "solde en banque apres toutes mes factures");
