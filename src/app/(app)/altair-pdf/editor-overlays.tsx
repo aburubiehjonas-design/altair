@@ -1,7 +1,7 @@
 "use client";
 /** Éditeur AltairPDF : saisir, déplacer et agrandir un ajout ou une image ; remplir un champ ; écrire une note. */
 import { useRef, useState, type ReactNode, type PointerEvent as RPointerEvent } from "react";
-import type { PageField } from "@/lib/pdf-engine/page-objects";
+import type { PageField } from "@/lib/pdf-engine/form-fields";
 import { moveBox, sizeBox, type ItemBox } from "./editor-items";
 
 const pct = (b: ItemBox) => ({
@@ -140,7 +140,8 @@ export function FieldInput({
 }) {
   const h = field.h * pageH * scale;
   const common = {
-    "aria-label": field.name,
+    "aria-label": field.label,
+    title: field.max ? `${field.max} caractère${field.max > 1 ? "s" : ""} au plus` : undefined,
     "data-pdf-field": field.name,
     // Taille exacte du champ : agrandi à 44 px comme un champ ordinaire, il recouvrait ses voisins sur téléphone.
     "data-touch-halo": true,
@@ -151,20 +152,30 @@ export function FieldInput({
     style: { ...pct(field), fontSize: `${Math.max(9, Math.min(18, h * 0.62))}px` },
   };
   if (field.kind === "case")
+    // Case à sa taille exacte, pour lire la réponse écrite à côté ; seule la zone à toucher, invisible, s'agrandit.
     return (
-      <input
-        {...common}
-        type="checkbox"
-        checked={value !== ""}
-        onChange={(e) => onChange(e.target.checked ? "1" : "")}
-        className="absolute min-h-0 min-w-0 -translate-x-1/2 -translate-y-1/2 accent-[var(--accent)]"
-        style={{
-          left: `${(field.x + field.w / 2) * 100}%`,
-          top: `${(field.y + field.h / 2) * 100}%`,
-          width: Math.max(h, Math.min(24, touch)),
-          height: Math.max(h, Math.min(24, touch)),
-        }}
-      />
+      <>
+        <input
+          {...common}
+          type="checkbox"
+          checked={value === field.on}
+          onChange={(e) => onChange(e.target.checked ? field.on! : "")}
+          className="peer absolute min-h-0 min-w-0 -translate-x-1/2 -translate-y-1/2 cursor-pointer opacity-0"
+          style={{
+            left: `${(field.x + field.w / 2) * 100}%`,
+            top: `${(field.y + field.h / 2) * 100}%`,
+            width: Math.max(h, Math.min(24, touch)),
+            height: Math.max(h, Math.min(24, touch)),
+          }}
+        />
+        <span
+          aria-hidden
+          className="pointer-events-none absolute grid place-items-center rounded-sm border border-accent bg-accent-soft font-bold leading-none text-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent"
+          style={{ ...pct(field), fontSize: `${h * 0.85}px` }}
+        >
+          {value === field.on ? "✓" : ""}
+        </span>
+      </>
     );
   if (field.kind === "liste")
     return (
@@ -177,9 +188,10 @@ export function FieldInput({
         ))}
       </select>
     );
+  const max = Math.min(2000, field.max ?? 2000);
   if (field.multiline)
-    return <textarea {...common} value={value} maxLength={2000} onChange={(e) => onChange(e.target.value)} />;
-  return <input {...common} type="text" value={value} maxLength={2000} onChange={(e) => onChange(e.target.value)} />;
+    return <textarea {...common} value={value} maxLength={max} onChange={(e) => onChange(e.target.value)} />;
+  return <input {...common} type="text" value={value} maxLength={max} onChange={(e) => onChange(e.target.value)} />;
 }
 
 /** Texte d'une note, écrit à côté de son pictogramme. */

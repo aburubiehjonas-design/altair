@@ -14,6 +14,7 @@ import { logged } from "@/lib/fallback";
 import { todayParis } from "@/lib/web/scope";
 import { searchPages } from "@/lib/search/pages";
 import { helpGroup, missingAnswer } from "@/lib/help";
+import { emergencyFor, type Emergency } from "@/lib/search/secours";
 import { guidesOf } from "@/lib/help/access";
 import { searchSettings, withSettings } from "@/lib/shell/settings-index";
 import { menuCategories, settingEntries } from "../menu-categories";
@@ -31,6 +32,7 @@ export async function quickSearchAction(raw: string): Promise<{
   suggestion?: string | null;
   answer?: string | null;
   ask?: boolean;
+  emergency?: Emergency | null;
 }> {
   raw = asText(raw);
   const s = await routeSession();
@@ -66,5 +68,12 @@ export async function quickSearchAction(raw: string): Promise<{
           open.filter((g) => g.key !== help?.key),
         ),
       ).catch(logged("recherche-proposition", null));
-  return { groups: open, incomplete, suggestion, answer: missingAnswer(q), ask: isQuestion(q) && peutDemander(ctx) };
+  return {
+    groups: open,
+    incomplete,
+    suggestion,
+    answer: missingAnswer(q),
+    ask: isQuestion(q) && peutDemander(ctx),
+    emergency: emergencyFor(q),
+  };
 }

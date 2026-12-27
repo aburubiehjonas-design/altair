@@ -197,7 +197,7 @@ const OrderCard = memo(function OrderCard({ r, canManage }: { r: OrderControlVie
           {r.bl.state !== "absent" && (
             <Link
               href={`/achats/commandes/${r.orderId}#bon-de-livraison`}
-              className="mt-1 inline-block text-xs font-medium text-accent underline"
+              className="-mb-2 inline-block py-2 text-xs font-medium text-accent underline"
             >
               Voir la photo
             </Link>

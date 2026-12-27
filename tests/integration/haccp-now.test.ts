@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { recordTemperatures } from "@/lib/services/haccp/haccp-temperatures";
+import { cancelReading, recordTemperatures } from "@/lib/services/haccp/haccp-temperatures";
 import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { saveChecklistTemplate } from "@/lib/services/haccp/haccp-listes-controle";
 import { saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-nettoyage-plan";
@@ -326,5 +326,63 @@ describe("Tournée du matin oubliée (C01-212)", () => {
       .from(schema.haccpLateAlerts)
       .where(eq(schema.haccpLateAlerts.establishmentId, e));
     expect(keys.map((x) => x.k)).toEqual(["releve:11:00"]);
+  });
+
+  it("relevé fait après le rappel puis annulé : la tâche est de nouveau en retard et se rappelle, une seule fois (C16-281)", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Annulé SAS" });
+    const e = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Midi" })).id;
+    const f = (
+      await saveEquipment(A.ctx, null, {
+        establishmentId: e,
+        name: "Frigo plats",
+        kind: "refrigerateur",
+        tempMin: "0",
+        tempMax: "4",
+        readingsPerDay: 2,
+      })
+    ).id;
+    await db.execute(sql`UPDATE equipment SET created_at = '2026-12-13T09:00:00Z' WHERE id = ${f}`);
+    const N = schema.notifications,
+      D = schema.notificationDeliveries;
+    const unread = async () =>
+      (
+        await db
+          .select()
+          .from(N)
+          .where(and(eq(N.kind, "haccp_en_retard"), eq(N.href, `/haccp?e=${e}`)))
+      ).filter((n) => !n.readAt).length;
+    // Les alertes de l'essai portent l'heure réelle : on les remet au jour joué.
+    const onThatDay = async (hhmm: string) => {
+      await db
+        .update(N)
+        .set({ createdAt: at(hhmm) })
+        .where(eq(N.href, `/haccp?e=${e}`));
+      await db
+        .update(D)
+        .set({ createdAt: at(hhmm) })
+        .where(eq(D.organizationId, A.ctx.organizationId));
+    };
+    expect((await runHaccpLateAlerts(at("12:45"))).sent).toBe(1);
+    await onThatDay("12:45");
+    await recordTemperatures(
+      A.ctx,
+      {
+        establishmentId: e,
+        entries: [{ equipmentId: f, temperature: "3", clientRef: "5b0b6f0e-1c1a-4d7e-9b44-2f6a1c3d9e13" }],
+        offline: { readAt: at("12:50").toISOString() },
+      },
+      db,
+      at("12:55"),
+    );
+    await runHaccpLateAlerts(at("13:05"));
+    expect(await unread()).toBe(0);
+    const [r] = await db
+      .select({ id: schema.temperatureReadings.id })
+      .from(schema.temperatureReadings)
+      .where(eq(schema.temperatureReadings.equipmentId, f));
+    await cancelReading(A.ctx, r!.id, "mauvais frigo");
+    expect((await runHaccpLateAlerts(at("13:20"))).sent).toBe(1);
+    expect(await unread()).toBe(1);
+    expect((await runHaccpLateAlerts(at("13:35"))).sent).toBe(0);
   });
 });

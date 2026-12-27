@@ -400,7 +400,8 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
       const stops = rh ? (await stopsToDeclare(e.org, e.id, now, today, dbx)).filter((s) => !s.declared) : [];
       const told = stops.length ? await toldThisWeek(urgent) : undefined;
       // Un autre accident noté depuis a son propre délai : l'alerte de la semaine ne le couvre pas (C16-170).
-      const fresh = told ? stops.filter((s) => s.notedAt > told) : stops;
+      // « C'est déclaré » cliqué par erreur puis retiré : l'alerte était classée « lue », elle repart (C16-282).
+      const fresh = told ? stops.filter((s) => (s.reopenedAt ?? s.notedAt) > told) : stops;
       if (fresh.length) {
         const stop = fresh[0]!;
         const who = await membersWith(dbx, e.org, "compliance.manage", e.id);
@@ -412,7 +413,7 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
               category: "securite_restaurant",
               kind: "securite_a_jour",
               title: urgent,
-              body: `Un arrêt pour accident vient d'être noté. ${stop.late ? "Déclarez-le à la CPAM sans attendre" : `Déclarez-le à la CPAM au plus tard le ${fr(stop.by.date)} à ${stop.by.time}`}, si ce n'est pas déjà fait.${more ? ` ${pluriel(more, "autre accident attend", "autres accidents attendent")} aussi d'être ${more > 1 ? "déclarés" : "déclaré"}.` : ""}`,
+              body: `${stop.reopenedAt ? "Un accident est de nouveau à déclarer." : "Un arrêt pour accident vient d'être noté."} ${stop.late ? "Déclarez-le à la CPAM sans attendre" : `Déclarez-le à la CPAM au plus tard le ${fr(stop.by.date)} à ${stop.by.time}`}, si ce n'est pas déjà fait.${more ? ` ${pluriel(more, "autre accident attend", "autres accidents attendent")} aussi d'être ${more > 1 ? "déclarés" : "déclaré"}.` : ""}`,
               href: `/administratif/securite?e=${e.id}#a-declarer`,
             });
             mustReach(r);

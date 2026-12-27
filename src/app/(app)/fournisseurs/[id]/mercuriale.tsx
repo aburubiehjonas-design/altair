@@ -64,7 +64,7 @@ export function MercurialeFournisseur({
           {offerRows.length > OFFERS_SHOWN && (
             <Link
               href={`/achats/mercuriales?fournisseur=${sup.id}`}
-              className="mt-2 inline-block text-sm font-medium text-accent hover:underline"
+              className="-mb-2 inline-block py-2 text-sm font-medium text-accent hover:underline"
             >
               Chercher dans la mercuriale {deNom(sup.name)} →
             </Link>
