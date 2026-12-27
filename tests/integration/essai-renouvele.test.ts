@@ -146,6 +146,13 @@ it("absences pendant l'essai : fin repoussée d'autant, rupture possible jusque-
   const found = await docs();
   expect(found.map((d) => d.kind)).toEqual(["fin_essai"]);
   expect(found[0]!.detail).toContain(`fin repoussée au ${fr(longer)} par ${late + 3} jours d'absence`);
+  expect((await myProfile(A.ctx))!.trialEndDate).toBe(longer);
+  const vue = { view: viewOf({ modulePacks: PACKS.map((p) => p.code) }), isDemo: false };
+  expect(
+    (await repondre(A.ctx, "Quand finit la période d'essai de Léa ?", vue, null, new Date())).blocs[0]!.texte,
+  ).toBe(
+    `La période d'essai de Léa Fictive, prévue jusqu'au ${fr(trialEnd)}, est repoussée au ${fr(longer)} par ${late + 3} jours d'absence.`,
+  );
   expect((await breakOff()).bytes.length).toBeGreaterThan(1000);
   await expect(generateHrDocument(A.ctx, emp, "renouvellement_essai", contractId)).rejects.toThrow(/déjà terminée/);
   const item = async (on: string) => (await rhWatch(A.ctx, est, on)).items.find((i) => i.key === `essai-${emp}`);
