@@ -65,8 +65,7 @@ export function LotTable({
     if (rang < 0) return;
     target.current = id;
     setLimit((l) => Math.max(l, Math.ceil((rang + 1) / PAGE) * PAGE));
-    // À l'arrivée seulement : un lot clos ensuite ne doit pas faire redescendre la page.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- À l'arrivée seulement : un lot clos ensuite ne doit pas faire redescendre la page.
   }, []);
   useEffect(() => {
     const el = target.current && document.getElementById(target.current);
