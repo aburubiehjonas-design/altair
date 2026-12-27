@@ -6,7 +6,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { HABIT_WINDOW_DAYS, habitsFromGroups, type Habit } from "@/lib/purchasing/order-habits";
 
 type Groupe = { itemId: string; supplierId: string; quantities: string[]; days: string[] };
-const KEPT_GROUPS = new LectureGardee<readonly Groupe[]>((v) => v.reduce((n, r) => n + r.days.length, 0), 80_000);
+const KEPT_GROUPS = new LectureGardee<readonly Groupe[]>((v) => v.reduce((n, r) => n + r.days.length, 0));
 const PARIS_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" });
 
 /**

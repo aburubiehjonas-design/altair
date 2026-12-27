@@ -91,6 +91,8 @@ export type PlatformClient = {
     lastLoginAt: Date | null;
     disabled: boolean;
     platformAdmin: boolean;
+    /** Lien de confirmation de l'inscription jamais ouvert : connexion refusée. */
+    unconfirmed: boolean;
   }[];
 };
 
@@ -156,6 +158,7 @@ async function getPlatformClientUnscoped(
         lastLoginAt: schema.users.lastLoginAt,
         disabledAt: schema.users.disabledAt,
         platformAdmin: schema.users.platformAdmin,
+        unconfirmed: schema.users.emailVerificationPending,
       })
       .from(schema.memberships)
       .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
@@ -203,6 +206,7 @@ async function getPlatformClientUnscoped(
       lastLoginAt: m.lastLoginAt,
       disabled: !!m.disabledAt,
       platformAdmin: m.platformAdmin,
+      unconfirmed: m.unconfirmed && !m.disabledAt,
     })),
   };
 }

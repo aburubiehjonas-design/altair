@@ -356,6 +356,8 @@ describe("dossier et accès du contrôleur", () => {
           : [],
       );
     expect(sizes.sort()).toEqual(["20x40", "40x20"]);
+    // Photo en largeur : page en largeur, pas une vignette sur une page debout (C05-162).
+    expect(doc.getPages().map((p) => p.getWidth() > p.getHeight())).toEqual([false, true]);
   });
 
   it("le contrôleur ouvre une pièce de plusieurs fichiers en un seul PDF, le dossier entier reste un ZIP (C05-060)", async () => {

@@ -248,7 +248,7 @@ export async function maintenanceCostReport(
   } | null = null;
   if (canReadResult(ctx) && to >= from) {
     try {
-      const res = await getOperatingResult(ctx, [establishmentId], { from, to }, dbx);
+      const res = await getOperatingResult(ctx, [establishmentId], { from, to }, dbx, { sansSalaires: true });
       const charge = res.chargesByCategory.find((c) => c.category === "cleaning_maintenance");
       const chargesMaintenanceHt = charge ? toDecimal(charge.amountHt, "Charges").toFixed(2) : null;
       const gap =

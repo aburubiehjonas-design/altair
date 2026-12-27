@@ -171,12 +171,13 @@ export default async function SubscriptionsPage({
                       </span>
                     </span>
                     <span className="flex shrink-0 flex-col items-end gap-1 text-right">
-                      {m.live.length > 0 && (
+                      {m.live.length > 0 && !m.suspended && (
                         <span className="num block text-sm font-semibold">{centsLabel(m.monthlyHt)}</span>
                       )}
                       {m.owedTtc > 0 && (
                         <span className="num block text-meta text-danger">Doit {centsLabel(m.owedTtc)}</span>
                       )}
+                      {m.suspended && <Badge tone="warning">Suspendu, non facturé</Badge>}
                       <Badge tone={STATE[m.state.kind].tone}>{STATE[m.state.kind].label}</Badge>
                       {m.alert && <Badge tone="warning">À vérifier</Badge>}
                     </span>

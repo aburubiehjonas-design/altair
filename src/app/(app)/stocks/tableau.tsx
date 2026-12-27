@@ -1,4 +1,5 @@
 /** Page Stock : le tableau des produits. */
+import { priceOrigin } from "@/lib/purchasing/price-origin";
 import { unitCount } from "@/lib/format/quantite";
 import Link from "next/link";
 import { ProductThumb } from "@/components/purchasing/module-header";
@@ -179,14 +180,7 @@ function LigneDuStock({
       )}
       <td data-label="Dernier prix HT" className="num text-right">
         {r.price ? (
-          <span
-            className="whitespace-nowrap"
-            title={
-              r.price.source === "catalogue"
-                ? "Prix catalogue (aucune facture)"
-                : `${r.price.supplier}, ${r.price.source === "pennylane" ? "facture Pennylane" : "facture"} du ${day(r.price.date)}`
-            }
-          >
+          <span className="whitespace-nowrap" title={priceOrigin(r.price)}>
             {formatUnitPrice(r.price.price)}
             <span className="block whitespace-normal text-xs text-muted">
               {`/ ${r.item.unit}${r.price.source === "catalogue" ? " · cat." : ""}`}

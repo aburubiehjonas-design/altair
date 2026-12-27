@@ -2,6 +2,7 @@ import { inArray, sql, type SQL } from "drizzle-orm";
 import { GOOGLE_ACCOUNT_PROVIDER } from "@/lib/services/account/google-account";
 import { META_PROVIDER } from "@/lib/services/marketing/social-commun";
 import { GOOGLE_LISTING_PROVIDER } from "@/lib/services/marketing/google-review-cleanup";
+import { LISTING_PHOTO_GONE } from "@/lib/google/listing-photos";
 import type { CorrectiveSource } from "@/lib/haccp/automation";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { awayAtStart } from "@/lib/services/team/expected-shifts";
@@ -230,6 +231,7 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
     // Un avis précis (C16-108) : réglé quand quelqu'un y a répondu depuis l'alerte, ou quand l'avis n'existe plus.
     // Fiche affichée fermée par Google (tour 81) : réglé dès qu'elle est de nouveau ouverte, ou déliée.
     // C04-255 : actualité corrigée, publiée ou écartée ; réglages enregistrés de nouveau ; réponses en attente reparties.
+    // Photo refusée par Google (C16-297) : réglé quand elle est renvoyée ou retirée de la photothèque.
     kinds: ["avis_alerte", "avis_transmis"],
     open: sql`select 1 where case
       when ${HREF} like '/administration/connexions%' then exists (
@@ -247,6 +249,9 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
             or (x.status = 'expire' and (${N}.title like 'Échec de publication%' or ${N}.title like 'Actualité refusée%' or ${N}.title like '%à vérifier sur votre fiche'))))
       when ${HREF} like '/reputation/actualites/reglages%' then exists (
         select 1 from ${schema.googlePostSettings} x where x.enabled and x.updated_at < ${N}.created_at and ${sameScope(sql`x`)})
+      when ${HREF} like '/reputation/photos%' then exists (
+        select 1 from ${schema.googleListingPhotos} x join ${schema.mediaAssets} m on m.id = x.media_id and m.archived_at is null
+          where x.status = 'echec' and x.last_error = ${LISTING_PHOTO_GONE} and ${sameScope(sql`x`)})
       when ${HREF} like '/reputation/reponses%' then exists (
         select 1 from ${schema.reviewAutopublish} x where x.paused_reason is not null and ${sameScope(sql`x`)})
       when ${N}.title like 'Réponses aux avis en attente%' then exists (

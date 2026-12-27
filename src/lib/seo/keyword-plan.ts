@@ -138,17 +138,17 @@ export function citedInReviews(
 
 /**
  * Recherche Google la plus proche d'un mot-clé dans un mois : même texte, sinon une recherche qui contient tous ses mots.
- * `branded` : « lion d'argent restaurant paris » cherche déjà ce restaurant, elle ne prouve pas que Google le montre sur
- * « restaurant paris ».
+ * `apart` : « lion d'argent restaurant paris » cherche déjà ce restaurant, et « restaurant coréen paris » une autre cuisine
+ * que la sienne : elles ne prouvent pas que Google le montre sur « restaurant paris » (C21-244).
  */
-function matchIn(month: MonthKeywords, keyword: string, branded: (search: string) => boolean) {
+function matchIn(month: MonthKeywords, keyword: string, apart: (search: string) => boolean) {
   const key = plainText(keyword);
   const need = tokens(keyword);
   let best: { keyword: string; count: number | null; below: number | null } | null = null;
   const val = (k: { count: number | null; below: number | null }) => k.count ?? k.below ?? 0;
   for (const k of month.keywords) {
     const exact = plainText(k.keyword) === key;
-    const covers = !exact && need.length > 0 && need.every((w) => tokens(k.keyword).includes(w)) && !branded(k.keyword);
+    const covers = !exact && need.length > 0 && need.every((w) => tokens(k.keyword).includes(w)) && !apart(k.keyword);
     if (!exact && !covers) continue;
     if (exact) return k;
     if (!best || val(k) > val(best)) best = k;
@@ -218,7 +218,9 @@ export function keywordPlan(i: KeywordPlanInput): KeywordPlan {
   const keywords: PlannedKeyword[] = [...out.entries()].map(([key, v]) => {
     const ownName = isBranded(v.keyword, i.name, i.city);
     const months = history.map((m) => {
-      const hit = matchIn(m, v.keyword, (x) => !ownName && isBranded(x, i.name, i.city));
+      const hit = matchIn(m, v.keyword, (x) =>
+        ownName ? false : isBranded(x, i.name, i.city) || (cuisineWords !== null && otherCuisine(x, cuisineWords)),
+      );
       return { month: m.month, count: hit?.count ?? null, below: hit?.below ?? null, search: hit?.keyword ?? null };
     });
     const lastHit = months[months.length - 1];

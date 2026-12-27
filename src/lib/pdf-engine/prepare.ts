@@ -82,23 +82,28 @@ export async function passwordRoles(dir: string, path: string, password?: string
 export const isOwnerPassword = async (dir: string, path: string, password?: string | null) =>
   (await passwordRoles(dir, path, password)).owner;
 
+/** Document fermé : mot de passe manquant ou faux. */
+export const passwordError = (name: string, password?: string | null) =>
+  new PdfEngineError(
+    password
+      ? `${name} : mot de passe incorrect. ALTAÏR ne cherche jamais à retrouver un mot de passe inconnu.`
+      : `${name} est protégé par un mot de passe d'ouverture : indiquez-le pour continuer.`,
+    { reason: "mot_de_passe" },
+  );
+
 /** Écrit, vérifie et analyse un PDF ; refuse un mot de passe manquant ou faux, sans jamais deviner. */
 export async function preparePdf(dir: string, i: number, f: InputFile): Promise<PreparedPdf> {
   const file = await prepareFile(dir, i, f);
   if (file.format !== "pdf") throw new PdfEngineError(`${f.name} n'est pas un PDF (contenu ${file.format}).`);
   let textPages: string[] = [];
   const info = await inspectPdf(dir, file.path, {
+    // Dans une fusion, dire lequel.
+    name: f.name,
     password: f.password,
     size: file.size,
     onText: (pages) => (textPages = pages),
   });
-  if (info.locked)
-    throw new PdfEngineError(
-      f.password
-        ? `${f.name} : mot de passe incorrect. ALTAÏR ne cherche jamais à retrouver un mot de passe inconnu.`
-        : `${f.name} est protégé par un mot de passe d'ouverture : indiquez-le pour continuer.`,
-      { reason: "mot_de_passe" },
-    );
+  if (info.locked) throw passwordError(f.name, f.password);
   if (info.pages < 1)
     throw new PdfEngineError(`${f.name} ne contient aucune page : le fichier est vide ou n'a pas été reçu en entier.`);
   if (info.pages > PDF_MAX_PAGES)

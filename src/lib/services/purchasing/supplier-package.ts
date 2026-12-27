@@ -9,6 +9,7 @@
  * ajouté que si le fournisseur n'a pas déjà une offre active pour ce produit et cette référence ; une catégorie déjà réglée
  * garde son réglage. Chaque fonction : permission, filtrage organization_id, établissement vérifié, journal pour toute écriture.
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { deNom } from "@/lib/format/lieu";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -627,6 +628,7 @@ async function importMercuriale(
       refused.push(`${it.name} (produit archivé, à réactiver)`);
       continue;
     }
+    const habituel = it.defaultSupplierKey ? (supplierIds.get(it.defaultSupplierKey) ?? null) : null;
     try {
       const row = await dbx.transaction(async (tx) => {
         const [r] = await tx
@@ -648,8 +650,9 @@ async function importMercuriale(
             allergenTraces: it.allergenTraces,
             openedShelfLifeDays: it.openedShelfLifeDays,
             thawedShelfLifeDays: it.thawedShelfLifeDays,
-            defaultSupplierId: it.defaultSupplierKey ? (supplierIds.get(it.defaultSupplierKey) ?? null) : null,
-            supplierRef: it.supplierRef,
+            defaultSupplierId: habituel,
+            // Référence de l'ancien fournisseur habituel, non repris : le prochain choisi préparerait un autre article (CMD-356).
+            supplierRef: habituel ? it.supplierRef : null,
           })
           .returning();
         await writeAudit(tx, {
@@ -725,7 +728,7 @@ async function importMercuriale(
     }
   }
   out.skipped.push(...refused.slice(0, 20));
-  if (refused.length > 20) out.skipped.push(`et ${refused.length - 20} autres`);
+  if (refused.length > 20) out.skipped.push(`et ${pluriel(refused.length - 20, "autre")}`);
 
   // Catégories : ordre, icône et image repris seulement si le restaurant n'a pas déjà réglé cette catégorie.
   const own = new Set((await dbx.select({ k: F.familyKey }).from(F).where(eq(F.organizationId, org))).map((r) => r.k));

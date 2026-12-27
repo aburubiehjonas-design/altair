@@ -475,9 +475,11 @@ export async function printableDossier(entries: AsyncIterable<ZipEntry>, title: 
             : await out.embedJpg(
                 await (await uprightCanvas(await decodeImage(e.bytes, e.name, format), 1)).encode("jpeg", 90),
               ));
-        const page = out.addPage([595, 842]);
-        const s = img.scaleToFit(535, 782);
-        page.drawImage(img, { x: (595 - s.width) / 2, y: (842 - s.height) / 2, width: s.width, height: s.height });
+        // Photo en largeur sur une page en largeur : debout, elle s'imprimait deux fois plus petite (C05-162).
+        const [w, h]: [number, number] = img.width > img.height ? [842, 595] : [595, 842];
+        const page = out.addPage([w, h]);
+        const s = img.scaleToFit(w - 60, h - 60);
+        page.drawImage(img, { x: (w - s.width) / 2, y: (h - s.height) / 2, width: s.width, height: s.height });
         continue;
       }
     } catch {

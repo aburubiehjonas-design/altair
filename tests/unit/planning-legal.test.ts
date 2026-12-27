@@ -67,6 +67,14 @@ describe("contrôles légaux du planning", () => {
     expect(msgs(checkEmployeeWeek("e", "Salle", MON, spread, [], { birthDate: "2009-06-01" }))).toContain(
       "Mineur : 2 jours de repos consécutifs par semaine (C. trav. L3164-2)",
     );
+    // Restaurant fermé le dimanche et le lundi : signalé en orange, jamais comme un manque (CA02-95).
+    const tueToSat = [1, 2, 3, 4, 5].map((i) => sh(weekDates(MON)[i]!, "11:00", "14:00"));
+    const rest = checkEmployeeWeek("e", "Salle", MON, tueToSat, [], { birthDate: "2009-06-01" }).filter((x) =>
+      x.message.includes("L3164-2"),
+    );
+    expect(rest).toEqual([
+      expect.objectContaining({ level: "warning", message: expect.stringContaining("le dimanche et le lundi") }),
+    ]);
     // Moins de 16 ans : 7 h par jour, nuit dès 20 h.
     const young = msgs(
       checkEmployeeWeek("e", "Salle", MON, [sh(MON, "13:00", "21:00", 30)], [], { birthDate: "2011-01-01" }),

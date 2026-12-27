@@ -8,15 +8,15 @@ import { PhotoSearch, photoQuery } from "@/components/social/photo-search";
 import { apercu } from "@/lib/format/apercu";
 import { Suspense } from "react";
 import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
-import { versionPublication } from "@/lib/marketing/version-vue";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { Img } from "@/components/ui/img";
 import { requestNow } from "@/lib/request-now";
 import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
+import { base, isLate, LABEL, monday, primary, small, thumbUrl } from "@/components/social/network-commun";
+import { AValider, BarreCalendrier, Indicateurs, Semaine } from "@/components/social/network-home-parties";
 import { FreshMarketing } from "@/components/social/fresh-marketing";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { hasPermission } from "@/lib/auth/permissions";
 import type { requirePage } from "@/lib/auth/session";
 
@@ -24,8 +24,6 @@ type Session = Awaited<ReturnType<typeof requirePage>>;
 import {
   POST_KINDS,
   SOCIAL_NETWORKS,
-  LATE_APPROVAL_CONFIRM,
-  SOCIAL_STATUSES,
   STAT_METRICS,
   networkMetrics,
   addDaysIso,
@@ -35,7 +33,6 @@ import {
   parisDay,
   parisTime,
   type SocialNetwork,
-  type SocialStatus,
 } from "@/lib/social/rules";
 import { renewalText } from "@/lib/social/renouvellement";
 import { PAGE_DAYS, inlineMetaPicture } from "@/lib/social/meta";
@@ -68,8 +65,6 @@ import {
 } from "@/components/ui/primitives";
 import { loadScope } from "@/app/(app)/scope-data";
 import {
-  approvePostAction,
-  cancelPostAction,
   chooseMetaPageAction,
   connectMetaAction,
   disconnectMetaAction,
@@ -91,29 +86,20 @@ import { FailedPosts, PostsToCheck, RemovedPosts, WaitingPosts } from "@/compone
 import { LATE_APPROVAL_DAYS, failedPosts } from "@/lib/services/marketing/social-suivi";
 import { CaptionField } from "@/components/social/caption-field";
 import { MonthCalendar } from "@/components/social/month-calendar";
-import { monthGrid, monthName, monthOf, shiftMonth } from "@/lib/social/month";
+import { monthGrid, monthOf } from "@/lib/social/month";
 import { socialInsights } from "@/lib/services/marketing/social-insights";
 import { VideoUpload } from "@/components/social/video-upload";
 import { lireMessage } from "@/lib/web/message-signe";
 import { dateFr } from "@/lib/format/premier-du-mois";
 
 type SP = Record<string, string | string[] | undefined>;
-const LABEL: Record<SocialNetwork, string> = { instagram: "Instagram", facebook: "Facebook" };
-const base = (n: SocialNetwork) => `/${n}`;
 /** Réglages › Connexions (v0.569) : seul endroit où Google, Facebook et Instagram se relient. */
 export const CONNECTIONS_PATH = "/administration/connexions";
-const small =
-  "inline-flex h-11 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
-const primary =
-  "inline-flex h-11 items-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong lg:h-10";
 const area = "min-h-32 w-full rounded-btn border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm";
 const box = "h-5 w-5 shrink-0";
 
-function monday(day: string) {
-  const d = new Date(`${day}T12:00:00Z`);
-  return addDaysIso(day, -((d.getUTCDay() + 6) % 7));
-}
-
+/** Une publication se programme sans limite de date : au-delà de 60 jours, l'écran la disait « Aucune » (C12-306). */
+const PLANNED_AHEAD_DAYS = 3650;
 /** Établissement affiché (un seul à la fois) et sélecteur quand il y en a plusieurs. */
 export async function oneEstablishment(s: Session, sp: SP, action: string) {
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
@@ -158,63 +144,7 @@ export function NotLinked({
   );
 }
 
-type Post = Awaited<ReturnType<typeof listPosts>>[number];
-const thumbUrl = (p: Post) =>
-  p.kind === "reel"
-    ? null
-    : p.mediaIds.length
-      ? `/media/${p.mediaIds[0]}?vignette=1`
-      : p.hasImage
-        ? `/reseaux-sociaux/image/${p.id}?v=${p.updatedAt.getTime()}`
-        : null;
-
-function Thumb({ p }: { p: Post }) {
-  const src = thumbUrl(p);
-  if (p.kind === "reel")
-    return (
-      <span className="flex aspect-square w-full items-center justify-center rounded-lg bg-surface-3 text-center text-xs font-semibold text-muted">
-        Vidéo
-      </span>
-    );
-  return src ? (
-    <Img src={src} alt="" className="aspect-square w-full rounded-lg object-cover" loading="lazy" />
-  ) : (
-    <span className="flex aspect-square w-full items-center justify-center rounded-lg bg-surface-3 text-center text-xs text-muted">
-      image à préparer
-    </span>
-  );
-}
-
 /* ──────────────── Publications ──────────────── */
-
-/** Nombre d'abonnés, lu en direct. */
-async function Followers({
-  s,
-  network,
-  establishmentId,
-  linked,
-}: {
-  s: Session;
-  network: SocialNetwork;
-  establishmentId: string;
-  linked: boolean;
-}) {
-  let followers: number | null = null;
-  if (linked) {
-    try {
-      const read = network === "instagram" ? getInstagramProfile : getFacebookPage;
-      followers = (await read(s.ctx, establishmentId))?.followers ?? null;
-    } catch (e) {
-      if (!(e instanceof SocialError)) throw e;
-    }
-  }
-  if (followers !== null) return nombre(followers);
-  return (
-    <span data-manque="Le réseau n'a pas donné ce chiffre à ALTAIR." className="text-sm font-normal text-muted">
-      Donnée manquante
-    </span>
-  );
-}
 
 export async function NetworkHome({ s, network, sp }: { s: Session; network: SocialNetwork; sp: SP }) {
   const { scope, est, filter } = await oneEstablishment(s, sp, base(network));
@@ -228,7 +158,7 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
   const range = byMonth ? monthGrid(month) : days;
   const [all, openAll, meta, pending, lib, stats, failedAll, cancelledAll] = await Promise.all([
     listPosts(s.ctx, [est.id], range[0]!, range.at(-1)!),
-    listPosts(s.ctx, [est.id], addDaysIso(today, -LATE_APPROVAL_DAYS), addDaysIso(today, 60)),
+    listPosts(s.ctx, [est.id], addDaysIso(today, -LATE_APPROVAL_DAYS), addDaysIso(today, PLANNED_AHEAD_DAYS)),
     getMetaStatus(s.ctx, est.id),
     manage ? postsNeedingImage(s.ctx, [est.id]) : Promise.resolve([]),
     socialPhotoLibrary(s.ctx, est.id),
@@ -238,7 +168,6 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
   ]);
   const posts = all.filter((p) => p.networks.includes(network));
   const open = openAll.filter((p) => p.networks.includes(network));
-  const isLate = (p: Post) => p.scheduledAt.getTime() < requestNow().getTime();
   const upcoming = open.filter((p) => !isLate(p));
   // Heure passée comprise : elle était comptée sur « Aujourd'hui » sans être montrée ici.
   const toApprove = open.filter((p) => p.status === "a_valider");
@@ -253,7 +182,6 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
   const views = stats.figures.find((f) => f.key === (network === "instagram" ? "social.views" : "social.reach"));
   const handle = network === "instagram" ? (meta.igUsername ? `@${meta.igUsername}` : null) : meta.pageName;
   const q = scope.establishments.length > 1 ? `&e=${est.id}` : "";
-  const kpi = "rounded-2xl border border-border bg-surface p-4";
   return (
     <>
       <FreshMarketing />
@@ -283,157 +211,23 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
       )}
       <NotLinked network={network} state={meta.state} />
       {manage && <ImageRenderer items={pending} />}
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4" data-network-kpis>
-        <div className={kpi}>
-          <p className="text-xs text-muted">Prochaine publication</p>
-          <p className="mt-1 text-lg font-bold">
-            {next ? `${frLongDay(next.day, today).split(" ").slice(0, 3).join(" ")} ${next.time}` : "Aucune"}
-          </p>
-        </div>
-        <div className={kpi}>
-          <p className="text-xs text-muted">{network === "instagram" ? "Vues (30 j)" : "Personnes touchées (30 j)"}</p>
-          <p className="mt-1 text-2xl font-bold">
-            {views?.value ? (
-              nombre(Number(views.value))
-            ) : (
-              <span
-                data-manque="Le réseau n'a pas donné ce chiffre à ALTAIR."
-                className="text-sm font-normal text-muted"
-              >
-                Donnée manquante
-              </span>
-            )}
-          </p>
-        </div>
-        <div className={kpi}>
-          <p className="text-xs text-muted">Abonnés</p>
-          <p className="mt-1 text-2xl font-bold">
-            {/* Lu en direct chez Meta : l'écran s'affiche sans l'attendre, un Meta lent le bloquait 20 secondes (tour 39). */}
-            <Suspense fallback={<span className="text-sm font-normal text-muted">Lecture…</span>}>
-              <Followers s={s} network={network} establishmentId={est.id} linked={meta.state === "connected"} />
-            </Suspense>
-          </p>
-        </div>
-        <div className={kpi}>
-          <p className="text-xs text-muted">Photos jamais publiées</p>
-          <p className="mt-1 text-2xl font-bold">{nombre(lib.unused)}</p>
-          <p className="text-xs text-muted">sur {nombre(lib.photos.length)}</p>
-        </div>
-      </div>
+      <Indicateurs
+        s={s}
+        network={network}
+        estId={est.id}
+        linked={meta.state === "connected"}
+        next={next}
+        views={views}
+        lib={lib}
+        today={today}
+      />
       <FailedPosts posts={failed} today={today} />
       <WaitingPosts posts={waiting} today={today} />
       <RemovedPosts posts={removed} today={today} reseau={LABEL[network]} />
       <PostsToCheck posts={upcoming.filter((p) => p.status === "planifie" || p.status === "a_valider")} today={today} />
-      {toApprove.length > 0 && (
-        <Card className="mb-4" data-to-approve>
-          <CardTitle>À valider ({toApprove.length})</CardTitle>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-6">
-            {toApprove.map((p) => (
-              <div key={p.id} className="space-y-1">
-                <Link
-                  href={`/reseaux-sociaux/${p.id}`}
-                  aria-label={`Ouvrir la publication du ${frLongDay(p.day, today)} à ${p.time}`}
-                >
-                  <Thumb p={p} />
-                </Link>
-                <p className="text-xs text-muted">
-                  {frLongDay(p.day, today)} {p.time}
-                </p>
-                {isLate(p) && (
-                  <p className="text-xs font-medium text-warning">Heure passée : validée, elle part tout de suite.</p>
-                )}
-                {manage && (
-                  <div className="flex gap-1">
-                    <ActionForm
-                      action={approvePostAction}
-                      hidden={{ id: p.id, vue: versionPublication(p) }}
-                      submit="Valider"
-                      pending="…"
-                      confirm={isLate(p) ? LATE_APPROVAL_CONFIRM : undefined}
-                      buttonClass={small}
-                      className="space-y-0"
-                    />
-                    <ActionForm
-                      action={cancelPostAction}
-                      hidden={{ id: p.id }}
-                      submit="Écarter"
-                      pending="…"
-                      confirm="Écarter cette publication ? Elle ne partira pas. Ce qui est déjà en ligne y reste."
-                      buttonClass={`${small} text-danger`}
-                      className="space-y-0"
-                    />
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
+      {toApprove.length > 0 && <AValider posts={toApprove} manage={manage} today={today} />}
       <Card>
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <Link
-            href={
-              byMonth
-                ? `${base(network)}?vue=mois&m=${shiftMonth(month, -1)}${q}`
-                : `${base(network)}?w=${addDaysIso(w, -7)}${q}`
-            }
-            className={small}
-            aria-label={byMonth ? "Mois précédent" : "Semaine précédente"}
-          >
-            <ChevronLeft className="h-4 w-4" aria-hidden />
-          </Link>
-          <p className="text-sm font-semibold first-letter:uppercase">
-            {byMonth ? monthName(month) : w === monday(today) ? "Cette semaine" : `Semaine du ${frLongDay(w, today)}`}
-          </p>
-          <Link
-            href={
-              byMonth
-                ? `${base(network)}?vue=mois&m=${shiftMonth(month, 1)}${q}`
-                : `${base(network)}?w=${addDaysIso(w, 7)}${q}`
-            }
-            className={small}
-            aria-label={byMonth ? "Mois suivant" : "Semaine suivante"}
-          >
-            <ChevronRight className="h-4 w-4" aria-hidden />
-          </Link>
-          <nav
-            aria-label="Affichage"
-            className="flex overflow-hidden rounded-btn border border-border"
-            data-view-switch
-          >
-            {(
-              [
-                ["Semaine", `${base(network)}?w=${byMonth ? `${month}-01` : w}${q}`, !byMonth],
-                [
-                  "Mois",
-                  `${base(network)}?vue=mois&m=${byMonth ? month : (w === monday(today) ? today : w).slice(0, 7)}${q}`,
-                  byMonth,
-                ],
-              ] as const
-            ).map(([label, href, on]) => (
-              <Link
-                key={label}
-                href={href}
-                aria-current={on ? "page" : undefined}
-                className={`inline-flex h-11 items-center px-3 text-sm font-semibold lg:h-9 ${on ? "bg-accent-soft text-accent" : "bg-surface text-muted hover:bg-surface-2"}`}
-              >
-                {label}
-              </Link>
-            ))}
-          </nav>
-          {manage && (
-            <div className="ml-auto flex flex-wrap gap-2">
-              {POST_KINDS.map((k) => (
-                <Link key={k.code} href={`${base(network)}/programmer?type=${k.code}${q}`} className={small}>
-                  {k.label}
-                </Link>
-              ))}
-              <Link href={`${base(network)}/programmer${q ? `?${q.slice(1)}` : ""}`} className={primary}>
-                + Programmer
-              </Link>
-            </div>
-          )}
-        </div>
+        <BarreCalendrier network={network} byMonth={byMonth} month={month} w={w} today={today} q={q} manage={manage} />
         {byMonth ? (
           <MonthCalendar
             month={month}
@@ -450,42 +244,7 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
             }))}
           />
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7" data-calendar>
-            {days.map((d) => {
-              const list = posts.filter((p) => p.day === d);
-              return (
-                <section key={d} aria-label={frLongDay(d, today)}>
-                  <h2 className={`mb-1 text-xs capitalize ${d === today ? "font-bold text-accent" : "text-muted"}`}>
-                    {new Date(`${d}T12:00:00Z`).toLocaleDateString("fr-FR", {
-                      weekday: "short",
-                      day: "numeric",
-                      timeZone: "UTC",
-                    })}
-                  </h2>
-                  <div className="space-y-2">
-                    {list.map((p) => {
-                      const st = SOCIAL_STATUSES[p.status as SocialStatus] ?? { label: p.status };
-                      return (
-                        <Link
-                          key={p.id}
-                          href={`/reseaux-sociaux/${p.id}`}
-                          className="block hover:opacity-90"
-                          data-post={p.visualTitle ?? p.id}
-                          data-post-status={p.status}
-                        >
-                          <Thumb p={p} />
-                          <span className="block text-xs text-muted">
-                            {p.time} · {p.kind === "post" ? "" : `${kindLabel(p.kind).toLowerCase()}, `}
-                            {st.label.toLowerCase()}
-                          </span>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                </section>
-              );
-            })}
-          </div>
+          <Semaine days={days} posts={posts} today={today} />
         )}
         {!byMonth && posts.length === 0 && <p className="mt-3 text-sm text-muted">Rien cette semaine.</p>}
       </Card>
@@ -517,7 +276,9 @@ export async function NetworkSchedule({ s, network, sp }: { s: Session; network:
       ? socialInsights(s.ctx, est.id).then((r) => r.ideas.find((i) => i.key === ideaKey) ?? null)
       : Promise.resolve(null),
   ]);
-  const ideaPhoto = lib.photos.find((p) => p.id === idea?.mediaId);
+  // « Publier » depuis Mes photos : la photo touchée, même ancienne et hors du choix proposé.
+  const asked = typeof sp.photo === "string" && !reel ? lib.photos.find((p) => p.id === sp.photo) : undefined;
+  const ideaPhoto = asked ?? lib.photos.find((p) => p.id === idea?.mediaId);
   const choices = newestUnusedFirst(lib.photos);
   const pickable = ideaPhoto ? [ideaPhoto, ...choices.filter((p) => p.id !== ideaPhoto.id)] : choices;
   const slot = nextSlot(new Date(requestNow().getTime() + 15 * 60_000), "12:00");
@@ -532,7 +293,7 @@ export async function NetworkSchedule({ s, network, sp }: { s: Session; network:
         {POST_KINDS.map((k) => (
           <Link
             key={k.code}
-            href={`${base(network)}/programmer?type=${k.code}${q}`}
+            href={`${base(network)}/programmer?type=${k.code}${q}${asked ? `&photo=${asked.id}` : ""}`}
             aria-current={kind === k.code ? "page" : undefined}
             className={tab(kind === k.code)}
           >
@@ -576,11 +337,12 @@ export async function NetworkSchedule({ s, network, sp }: { s: Session; network:
               {kind === "carrousel" ? "Photos" : "Photo"}
             </CardTitle>
             <PhotoPicker
-              key={kind}
+              key={`${kind}:${asked?.id ?? ""}`}
               multiple={kind === "carrousel"}
               establishmentId={est.id}
               total={lib.photos.length}
               initial={ideaPhoto ? [ideaPhoto.id] : []}
+              asked={!!asked}
               photos={pickable.map((p) => ({
                 id: p.id,
                 title: p.title,
@@ -715,6 +477,16 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
                   <Badge tone="neutral">Publiée le {fmt.format(p.lastUse)}</Badge>
                 ) : (
                   <Badge tone="success">{p.rank <= 3 ? `Prochaine n° ${p.rank}` : "Jamais publiée"}</Badge>
+                )}
+                {manage && (
+                  <Link
+                    href={`${base(network)}/programmer?e=${est.id}&photo=${p.id}`}
+                    aria-label={`Publier ${p.title}`}
+                    className={`${buttonClass("secondary")} w-full pointer-coarse:h-11`}
+                    data-photo-publish
+                  >
+                    Publier
+                  </Link>
                 )}
               </div>
             </li>

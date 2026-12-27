@@ -21,7 +21,8 @@ export interface RecipeView {
   photo: string | null;
   /** Image de remplacement (cartes), et si c'est une photo ou un dessin. */
   fallback: string;
-  missingPrices: number;
+  /** Ce qui empêche de calculer le coût (« 2 prix manquants · 1 unité à corriger »), ou texte vide. */
+  missing: string;
   /** Textes déjà mis en forme ; null = donnée absente. */
   cost: string | null;
   price: string | null;
@@ -54,8 +55,6 @@ function firstOf(groups: readonly RecipeGroupView[], n: number) {
 }
 
 const total = (groups: readonly RecipeGroupView[]) => groups.reduce((n, g) => n + g.rows.length, 0);
-const missingText = (n: number) => `${n} prix manquant${n > 1 ? "s" : ""}`;
-
 function CategoryIcon({ src, className }: { src: string; className: string }) {
   return <Img src={src} alt="" aria-hidden className={cn("shrink-0", className)} />;
 }
@@ -123,9 +122,9 @@ const RecipeRow = memo(function RecipeRow({ r }: { r: RecipeGroupView["rows"][nu
           )}
           {r.name}
         </Link>
-        {r.missingPrices > 0 && (
+        {r.missing && (
           <Badge tone="warning" className="ml-12">
-            {missingText(r.missingPrices)}
+            {r.missing}
           </Badge>
         )}
       </td>
@@ -189,9 +188,9 @@ const RecipeCard = memo(function RecipeCard({ r }: { r: RecipeGroupView["rows"][
               loading="lazy"
             />
           )}
-          {r.missingPrices > 0 && (
+          {r.missing && (
             <span className="absolute left-3 top-3 hidden rounded-lg bg-warning/15 px-2 py-1 text-xs font-bold text-warning md:block">
-              {missingText(r.missingPrices)}
+              {r.missing}
             </span>
           )}
         </span>
@@ -200,9 +199,7 @@ const RecipeCard = memo(function RecipeCard({ r }: { r: RecipeGroupView["rows"][
           <span className="mt-1 text-meta text-muted">
             {r.ingredients} ingrédient{r.ingredients > 1 ? "s" : ""}
           </span>
-          {r.missingPrices > 0 && (
-            <span className="text-meta font-semibold text-warning md:hidden">{missingText(r.missingPrices)}</span>
-          )}
+          {r.missing && <span className="text-meta font-semibold text-warning md:hidden">{r.missing}</span>}
           <span className="fiche-cout mt-auto block border-t border-border pt-3" data-absent={!r.cost || undefined}>
             <span className="block text-meta text-muted">Coût par portion</span>
             <span className="num text-xl font-bold">{r.cost ?? "Donnée manquante"}</span>

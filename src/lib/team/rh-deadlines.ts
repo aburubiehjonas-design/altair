@@ -25,20 +25,26 @@ export function rhDeadlines(items: readonly WatchItem[], today: string): RhDeadl
       const out = (step: string, text: string) => [{ employeeId: id, key: `${topic}:${d}:${step}`, text }];
       switch (topic) {
         case "essai":
-          return out(i.severity, `Période d'essai : ${name}, fin le ${frShort(d)}`);
+          return out(i.severity, `Période d'essai : ${name}, fin le ${frShort(d, today)}`);
         case "cdd":
-          return out("fin", `Contrat : ${name}, fin le ${frShort(d)}`);
+          return out("fin", `Contrat : ${name}, fin le ${frShort(d, today)}`);
         case "dpae":
           if (d > addDays(today, DPAE_DAYS)) return [];
-          return out("faire", `DPAE à faire : ${name}, ${d >= today ? "embauche" : "embauché"} le ${frShort(d)}`);
+          return out(
+            "faire",
+            `DPAE à faire : ${name}, ${d >= today ? "embauche" : "embauché"} le ${frShort(d, today)}`,
+          );
         case "contrat_remis":
-          return out(i.severity, `Contrat à remettre : ${name}, au plus tard le ${frShort(d)}`);
+          return out(i.severity, `Contrat à remettre : ${name}, au plus tard le ${frShort(d, today)}`);
         case "titre_prefecture":
-          return out("verifier", `Un titre de séjour est à faire vérifier par la préfecture avant le ${frShort(d)}`);
+          return out(
+            "verifier",
+            `Un titre de séjour est à faire vérifier par la préfecture avant le ${frShort(d, today)}`,
+          );
         case "sejour":
           return d < today
             ? out("expire", "Un titre de séjour est expiré")
-            : out(i.severity, `Un titre de séjour expire le ${frShort(d)}`);
+            : out(i.severity, `Un titre de séjour expire le ${frShort(d, today)}`);
         case "autorisation":
           return out("attente", "Une autorisation de travail n'est pas encore reçue");
         case "visite_reprise":

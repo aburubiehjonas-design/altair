@@ -13,8 +13,8 @@ import { readUntil } from "@/lib/bank/habitual";
 import { addDays } from "@/lib/reservations/rules";
 import { daysBetween, frDay, type CashTx } from "@/lib/services/finance/cash-position-commun";
 
-/** Environ quatre-vingts restaurants par processus : une année de jours, quelques moyens de paiement. */
-const KEPT_DAILY_SALES = new LectureGardee<{ d: string; m: string | null; total: string }[]>((v) => v.length, 100_000);
+/** Une année de jours, quelques moyens de paiement. */
+const KEPT_DAILY_SALES = new LectureGardee<{ d: string; m: string | null; total: string }[]>((v) => v.length);
 
 /**
  * Ventes par jour et moyen de paiement noté sur la ligne, dans les deux formats de fichier : le détaillé peut aussi le noter

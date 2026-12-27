@@ -48,7 +48,7 @@ export const qtyStr = z
 export type PriceSource = "facture" | "reception" | "catalogue" | "transfert" | "pennylane";
 type DerniersAchats = Awaited<ReturnType<typeof derniersAchatsUncached>>;
 /** Derniers prix facturés et reçus, relus seulement quand un achat a changé (vitesse, tour 29). */
-const KEPT_LAST = new LectureGardee<DerniersAchats>((v) => v.rows.length + v.rec.length, 120_000);
+const KEPT_LAST = new LectureGardee<DerniersAchats>((v) => v.rows.length + v.rec.length);
 
 async function derniersAchats(
   ctx: AccessContext,

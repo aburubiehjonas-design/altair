@@ -21,6 +21,8 @@ import {
   suspendOrganization,
 } from "@/lib/services/platform/platform";
 import { platformMailOrganizationId } from "@/lib/services/platform/platform-settings";
+import { MemberError, transferOwnershipByAltair } from "@/lib/services/account/members";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { setClientModules } from "@/lib/services/platform/platform-accounts";
 import { setOrganizationSuppliers } from "@/lib/services/platform/platform-catalog";
 import { allowDespiteDebt, clearBillingAlert, setFreeUntil } from "@/lib/services/billing/billing-admin";
@@ -134,6 +136,29 @@ export async function allowDespiteDebtAction(_p: FormState, f: FormData): Promis
 export async function clearBillingAlertAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return billingGesture(f, "Noté.", clearBillingAlert);
+}
+
+export async function changeOwnerAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const a = await admin();
+  return uneSeuleFois(f, a.userId, async () => {
+    const refused = await adminCodeError(a.userId, f, a.meta);
+    if (refused) return refused;
+    const organizationId = String(f.get("organizationId") ?? "");
+    try {
+      const r = await transferOwnershipByAltair(
+        a.userId,
+        { organizationId, userId: String(f.get("userId") ?? ""), reason: String(f.get("motif") ?? "") },
+        a.meta,
+      );
+      deliverAfterResponse(organizationId);
+      revalidatePath("/plateforme", "layout");
+      return { status: "success", message: `${r.name} est maintenant propriétaire. L'ancien devient administrateur.` };
+    } catch (e) {
+      if (e instanceof MemberError) return { status: "error", message: e.message };
+      return fail(e);
+    }
+  });
 }
 
 export async function suspendOrganizationAction(_p: FormState, f: FormData): Promise<FormState> {
