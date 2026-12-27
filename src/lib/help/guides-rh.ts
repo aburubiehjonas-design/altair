@@ -764,7 +764,8 @@ export const RH_GUIDES: readonly HelpGuide[] = [
       "Touchez le nom du salarié, puis l'onglet « Contrats ».",
       "Dans « Actions », touchez « Déclarer un changement ».",
       "Gardez « Créer un avenant », puis touchez « Suivant ».",
-      "Indiquez ce qui change et la date d'effet, puis touchez « Enregistrer l'avenant ».",
+      "Changez ce qui est nouveau, et écrivez dans « Date de début » le jour où cela commence. Un temps partiel ? Remplissez aussi « Répartition par jour (temps partiel) ».",
+      "Touchez « Enregistrer l'avenant ».",
     ],
     tip: "L'avenant se fait ensuite signer depuis l'onglet « Documents ».",
     href: "/equipe",
@@ -963,6 +964,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     area: "rh",
     title: "Suivre les heures en plus et en moins",
     steps: [
+      "Un message dit qu'elle est désactivée ? Touchez « L'activer », puis « Activer la bande d'heures ».",
       "Lisez le solde de chaque salarié : au-dessus de zéro, il a trop travaillé.",
       "Une erreur ? Touchez « Corriger », notez les heures et le motif, puis « Enregistrer ».",
       "En fin d'année, reportez le solde ou gardez-le en repos.",

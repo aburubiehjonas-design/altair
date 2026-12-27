@@ -199,7 +199,7 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Touchez « Nouveau fournisseur ».",
       "Tapez son nom : ALTAIR propose l'entreprise et remplit l'adresse.",
-      "Ajoutez l'adresse e-mail qui reçoit les commandes.",
+      "Dans « E-mails des commandes », écrivez l'adresse qui reçoit vos commandes. Sans elle, il faudra l'appeler.",
       "Indiquez ses jours de livraison, puis touchez « Créer le fournisseur ».",
     ],
     tip: "Pour corriger ses coordonnées plus tard, ouvrez sa page, puis « Modifier la fiche ».",
@@ -539,7 +539,7 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
     area: "achats",
     title: "Fixer un budget d'achat par semaine",
     steps: [
-      "Indiquez le budget de chaque poste : cuisine, bar, salle, entretien.",
+      "Pour chaque restaurant, écrivez le budget d'une semaine, sans la TVA (HT) : cuisine, bar, salle, entretien.",
       "Touchez « Enregistrer ».",
       "Une commande qui dépasse le budget attend l'accord d'un responsable.",
     ],
