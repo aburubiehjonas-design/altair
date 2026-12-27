@@ -53,8 +53,15 @@ export const CATEGORIES: readonly Category[] = [
     code: "planning",
     label: "Planning",
     description:
-      "Semaine publiée ou modifiée, vos horaires, oubli de pointage, pointage corrigé par votre responsable, planning jamais reçu par un salarié.",
-    kinds: ["planning", "oubli_pointage", "planning_non_remis", "planning_non_prevenu", "pointage_corrige"],
+      "Semaine publiée ou modifiée, vos horaires, oubli de pointage, départ oublié, pointage corrigé par votre responsable, planning jamais reçu par un salarié.",
+    kinds: [
+      "planning",
+      "oubli_pointage",
+      "depart_oublie",
+      "planning_non_remis",
+      "planning_non_prevenu",
+      "pointage_corrige",
+    ],
     modules: ["planning", "pointeuse", "rh"],
     channels: { in_app: on, email: on, push: on, sms: off },
   },

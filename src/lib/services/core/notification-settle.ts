@@ -446,6 +446,14 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
       where x.organization_id = ${N}.organization_id and e.user_id = ${N}.user_id and x.kind = 'in'
         and x.status <> 'annule' and x.created_at >= ${N}.created_at))`,
   },
+  {
+    // Départ pointé ou ajouté par le responsable depuis, ou service trop ancien pour s'en occuper encore.
+    kinds: ["depart_oublie"],
+    open: sql`select 1 where ${N}.created_at > now() - interval '2 days' and not exists (
+      select 1 from ${schema.clockEvents} x join ${schema.employees} e on e.id = x.employee_id
+      where x.organization_id = ${N}.organization_id and e.user_id = ${N}.user_id and x.kind = 'out'
+        and x.status <> 'annule' and x.created_at >= ${N}.created_at)`,
+  },
 ];
 
 /**

@@ -313,6 +313,7 @@ const EXACT: Record<string, string> = {
   "hour_bank.disable": "Bande d'heures : désactivée",
   "payroll.acompte.unpaid": "Acompte : versement annulé",
   "payroll.acompte.reminder": "Demande d'acompte sans réponse : rappel envoyé",
+  "clock.missed_out_reminder": "Départ non pointé : rappel envoyé au salarié",
   "absence_request.reminder": "Demande d'absence sans réponse : rappel envoyé",
   "price_rise.notice": "Hausses de prix : alerte envoyée",
   "haccp.hygiene_training.reminder": "Formation hygiène à renouveler : rappel envoyé",
