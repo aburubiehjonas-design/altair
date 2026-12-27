@@ -242,6 +242,17 @@ describe("Exporter ses fournisseurs vers un autre établissement", () => {
       fileName: "x.zip",
     });
     expect([r.suppliersCreated, r.productsCreated, r.offers]).toEqual([2, 0, 0]);
+    expect(r.skipped).toEqual([]);
+    // Prix demandés sans le droit de modifier les produits : dit dans le résultat, pas laissé de côté en silence (C03-334).
+    const permissions = new Set(["purchases.view", "purchases.manage"] as const);
+    const limited = await importSupplierPackage({ ...C.ctx, role: "manager", permissions }, pkg, {
+      withMercuriale: true,
+      establishmentId: null,
+      customerRefs: {},
+      fileName: "x.zip",
+    });
+    expect(limited.offers).toBe(0);
+    expect(limited.skipped).toEqual(["produits et prix (votre accès ne permet pas de modifier les produits)"]);
     await expect(
       importSupplierPackage(C.ctx, pkg, {
         withMercuriale: false,

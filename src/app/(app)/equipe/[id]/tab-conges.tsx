@@ -111,7 +111,7 @@ export async function CongesTab({ ctx, employeeId }: { ctx: AccessContext; emplo
             </table>
           ) : (
             <EmptyRows title="Aucune absence">
-              Congés payés, repos compensateurs, congés sans solde et arrêts maladie posés au planning apparaissent ici.
+              Les absences posées au planning apparaissent ici : congés, arrêts, formations, absences injustifiées.
             </EmptyRows>
           )}
         </Section>

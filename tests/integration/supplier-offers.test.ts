@@ -253,6 +253,30 @@ describe("Offres fournisseurs et comparatif (FIN-PURCH-006)", () => {
   });
 });
 
+describe("Première offre du fournisseur habituel (C03-335)", () => {
+  const fiche = async (id: string) =>
+    (await db.select().from(schema.purchaseItems).where(eq(schema.purchaseItems.id, id)))[0]!.catalogPriceHt;
+  const offre = (itemId: string, supplierId: string, priceHt: string, supplierRef?: string) =>
+    saveOffer(A.ctx, { itemId, supplierId, supplierRef, priceHt, contentQuantity: "5", contentUnit: "kg" });
+
+  it("donne son prix à la fiche ; ni un autre fournisseur, ni une seconde référence ne le changent", async () => {
+    const id = (
+      await createProduct(A.ctx, { name: "Semoule fine", unit: "kg", category: "food", defaultSupplierId: s1 })
+    ).id;
+    await offre(id, s2, "20");
+    expect(await fiche(id)).toBeNull();
+    await offre(id, s1, "10", "S-1");
+    expect(await fiche(id)).toBe("2.000000");
+    await offre(id, s1, "15", "S-2");
+    expect(await fiche(id)).toBe("2.000000");
+    const changes = await db
+      .select({ p: schema.catalogPriceChanges.newPriceHt })
+      .from(schema.catalogPriceChanges)
+      .where(eq(schema.catalogPriceChanges.itemId, id));
+    expect(changes).toEqual([{ p: "2.000000" }]);
+  });
+});
+
 describe("Comparatif fournisseurs (v0.366) : offres commandables, contenance, établissement, vue par fournisseur", () => {
   it("exclut offres masquées, fournisseurs archivés et produits d'un seul fournisseur ; prix payés par établissement", async () => {
     const C = await makeTenant("Comparatif");
