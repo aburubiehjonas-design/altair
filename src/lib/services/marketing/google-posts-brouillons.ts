@@ -340,7 +340,7 @@ export async function expireGoogleDrafts(
             organizationId,
             establishmentId,
             `${toTell} actualité${toTell > 1 ? "s" : ""} Google non publiée${toTell > 1 ? "s" : ""} à temps`,
-            "Google n'a pas pu les recevoir à leur heure (accès en attente ou erreur) : elles ont expiré pour ne pas publier un contenu périmé.",
+            `Google n'a pas pu ${toTell > 1 ? "les recevoir à leur heure" : "la recevoir à son heure"} (accès en attente ou erreur) : ${toTell > 1 ? "elles ont" : "elle a"} expiré pour ne pas publier un contenu périmé.`,
             "/reputation/actualites",
           );
         return n;

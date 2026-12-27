@@ -1,6 +1,6 @@
 "use client";
 import { useHeureServeur } from "@/lib/haccp/heure-serveur";
-import { aMoment, fmtTime } from "@/lib/format/date-heure";
+import { aMoment, fmtDateTime } from "@/lib/format/date-heure";
 import { dureeEcoulee, dureeMinutes as dur } from "@/lib/haccp/service-time";
 import { useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
@@ -254,7 +254,7 @@ export function MeasureForm({
       action={action}
       onSubmit={submit}
       className="space-y-2"
-      aria-label={`Mesure de ${productLabel}, départ ${fmtTime(startAt)}`}
+      aria-label={`Mesure de ${productLabel}, départ ${fmtDateTime(startAt)}`}
       data-testid="cooling-measure"
     >
       <input type="hidden" name="id" value={id} />

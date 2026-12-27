@@ -16,7 +16,7 @@ export async function coutEmbauche(
 ): Promise<Bloc> {
   const base = {
     sujet: "definition" as const,
-    titre: e.augmentation ? "Coût d'une augmentation" : "Coût d'une embauche",
+    titre: e.prime ? "Coût d'une prime" : e.augmentation ? "Coût d'une augmentation" : "Coût d'une embauche",
     portee: null,
     points: [] as string[],
     aSavoir: [] as string[],
@@ -24,10 +24,16 @@ export async function coutEmbauche(
     liens: [{ href: "/finance/simulations", label: "Ouvrir Simulations" }],
     certitude: "partielle" as const,
   };
+  const quand = e.prime ? "une seule fois" : "par mois";
   const payees = Math.min(e.heures, 35);
   const smic = smicOn(today);
   const taux1h = e.horaire ?? smic;
   if (!e.brut && !taux1h) return { ...base, certitude: "absente", texte: "Écrivez le salaire brut par mois." };
+  if (e.net && e.brut)
+    return {
+      ...base,
+      texte: `${formatEUR(Money.of(e.brut))} nets coûtent plus que ce montant : il faut y ajouter les cotisations du salarié, puis vos charges patronales. Je ne calcule pas le brut à partir du net. Demandez-le à votre cabinet de paie, puis reposez la question avec le montant brut.`,
+    };
   const brut = e.brut ? Money.of(e.brut) : Money.of(taux1h!).mul(toDecimal(payees).times(52).div(12)).round();
   const droit = hasPermission(ctx, "team.sensitive") || hasPermission(ctx, "finance.view");
   const taux = droit
@@ -42,7 +48,7 @@ export async function coutEmbauche(
   const differents = [...new Map(connus.map((t) => [toDecimal(t.pct).toString(), t])).values()];
   const complet = (p: string) => formatEUR(brut.mul(new D(1).plus(toDecimal(p).div(100))).round());
   const salaire = e.brut
-    ? `${formatEUR(brut)} brut par mois`
+    ? `${formatEUR(brut)} brut ${quand}`
     : `${formatEUR(brut)} brut par mois ${e.horaire ? `à ${formatEUR(Money.of(e.horaire))} de l'heure` : "au SMIC"}, pour ${payees} h par semaine`;
   const parAn = e.parAn
     ? ` Sur un an : ${formatEUR(brut.mul(12))} brut${
@@ -58,16 +64,16 @@ export async function coutEmbauche(
     : "";
   return {
     ...base,
-    texte: `${e.augmentation && e.pourTous ? "Pour chaque personne augmentée : " : ""}${parAn ? parAn.trim() + " " : ""}${
+    texte: `${e.augmentation && e.pourTous ? `Pour chaque personne ${e.prime ? "qui la reçoit" : "augmentée"} : ` : ""}${parAn ? parAn.trim() + " " : ""}${
       differents.length === 1
-        ? `Environ ${complet(differents[0]!.pct)} par mois : ${salaire}, plus ${pct(differents[0]!.pct)} de charges patronales, votre coefficient enregistré.`
+        ? `Environ ${complet(differents[0]!.pct)} ${quand} : ${salaire}, plus ${pct(differents[0]!.pct)} de charges patronales, votre coefficient enregistré.`
         : differents.length
           ? `${salaire}, plus les charges patronales de chaque établissement.`
           : `${salaire}, auxquels s'ajoutent les charges patronales. ${droit ? "Votre coefficient n'est pas enregistré : je ne donne donc pas le coût complet." : "Votre accès ne me permet pas de lire le coefficient de charges."}`
     }`,
     points: [
       ...(differents.length > 1
-        ? connus.map((t) => `${t.nom} : environ ${complet(t.pct)} par mois, avec ${pct(t.pct)} de charges.`)
+        ? connus.map((t) => `${t.nom} : environ ${complet(t.pct)} ${quand}, avec ${pct(t.pct)} de charges.`)
         : []),
       ...(e.heures > 35 ? [`Les heures au-delà de 35 sont majorées : je ne les compte pas ici.`] : []),
     ],
@@ -75,7 +81,7 @@ export async function coutEmbauche(
       ...(!e.dit && (e.brut || e.horaire)
         ? [
             e.brut
-              ? `Je lis ${formatEUR(brut)} comme ${e.augmentation ? "un montant" : "un salaire"} brut par mois.`
+              ? `Je lis ${formatEUR(brut)} comme ${e.augmentation ? "un montant" : "un salaire"} brut${e.prime ? "" : " par mois"}.`
               : `Je lis ${formatEUR(Money.of(e.horaire!))} comme un taux horaire brut.`,
           ]
         : []),

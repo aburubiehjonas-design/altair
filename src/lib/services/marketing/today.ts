@@ -32,6 +32,8 @@ import { renewalText } from "@/lib/social/renouvellement";
 import { googlePostQueue, isStoppedGooglePost } from "@/lib/services/marketing/google-posts";
 import { needsPerson } from "@/lib/services/marketing/reputation";
 import { listGroupBookings } from "@/lib/services/marketing/group-bookings";
+import { dateFr } from "@/lib/format/premier-du-mois";
+import { closedElsewhere } from "@/lib/services/reservations/reservations-fermetures";
 import { groupShortfalls } from "@/lib/services/reservations/reservations-groupes";
 import { getMetaStatus } from "@/lib/services/marketing/social-connexion";
 import { unsentCampaigns } from "@/lib/services/marketing/newsletter-renvoi";
@@ -159,6 +161,9 @@ async function xhsWaiting(ctx: AccessContext, establishmentId: string, now: Date
   return out;
 }
 
+const DAY_MONTH = dateFr({ timeZone: "UTC", day: "numeric", month: "long" });
+const frDay = (iso: string) => DAY_MONTH.format(new Date(`${iso}T12:00:00Z`));
+
 export async function marketingToday(
   ctx: AccessContext,
   establishmentId: string,
@@ -231,10 +236,8 @@ export async function marketingToday(
   // Réseaux sociaux (droit Marketing) : prochaines publications, à valider, connexion Meta.
   const listed = social
     ? (await listPosts(ctx, [est.id], addDaysIso(today, -LATE_APPROVAL_DAYS), addDaysIso(today, 13), dbx))
-        // À valider dont l'heure est passée : comptée dans le titre, donc montrée aussi.
-        .filter(
-          (p) => p.status === "a_valider" || (p.status === "planifie" && p.scheduledAt.getTime() >= now.getTime()),
-        )
+        // Heure passée comprise : à valider (comptée dans le titre) ou en attente d'un nouvel essai (tour 88).
+        .filter((p) => p.status === "a_valider" || p.status === "planifie")
     : [];
   // Les retards les plus récents d'abord, sans prendre toutes les places : les prochaines publications restent visibles (C04-189).
   const next = listed.filter((p) => p.scheduledAt.getTime() >= now.getTime());
@@ -299,6 +302,14 @@ export async function marketingToday(
     alerts.push({
       tone: "warning",
       text: `Des places retenues par un groupe sont encore proposées en ligne (${pluriel(taken.length, "service")}).`,
+      href: `/reservations-google?e=${est.id}`,
+    });
+  // Congés notés dans HACCP ou jour fermé sur Google, mais page de réservation ouverte (C04-291).
+  const shut = g ? (await closedElsewhere(ctx, est.id, today, dbx))[0] : null;
+  if (shut)
+    alerts.push({
+      tone: "warning",
+      text: `Restaurant fermé ${shut.from === shut.to ? `le ${frDay(shut.from)}` : `du ${frDay(shut.from)} au ${frDay(shut.to)}`}, mais encore réservable en ligne.`,
       href: `/reservations-google?e=${est.id}`,
     });
   // Avis et vues de la fiche : seulement pour qui a accès aux avis (tour 70).
@@ -432,6 +443,7 @@ export async function marketingToday(
       day: p.day,
       time: p.time,
       status: p.status,
+      waiting: p.status === "planifie" && p.scheduledAt.getTime() < now.getTime(),
       networks: p.networks,
       caption: p.caption,
     })),
