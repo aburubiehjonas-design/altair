@@ -279,6 +279,40 @@ export const LIMITES: readonly {
       "Je ne choisis pas vos dates. Pour repérer une période calme, demandez-moi « Quel mois est le plus faible ? » ou « Quel jour est le plus calme ? ».",
   },
   {
+    mots: /^(?:quelle quantite (?:de |d )|combien (?:de |d ))(?:pains?|baguettes?|viandes?|poissons?|legumes?|oeufs?|boissons?|bieres?|frites|salades?|desserts?|fromages?)(?: \w+){0,2} (?:commander|prevoir|acheter|preparer|pour(?! \d))(?: .+)?$/,
+    titre: "Quantité à prévoir",
+    texte:
+      "Je ne calcule pas la quantité d'un produit pour un jour. Partez des clients : demandez-moi « Combien de couverts prévus samedi prochain ? », puis multipliez par ce que vous servez à une personne. Notez ce qui reste le soir, et corrigez la fois suivante.",
+    lien: { href: "/achats/commandes", label: "Préparer une commande" },
+  },
+  {
+    mots: /(?<= |^)salaires? nets?(?= |$)|(?<= |^)(?:masse salariale|paies?|payes?) nettes?(?= |$)|^combien (?:je |on |nous )?(?:verse|paie|paye)\w* (?:\w+ ){0,3}(?:en |de )net(?= |$)/,
+    titre: "Salaires nets",
+    texte:
+      "Je ne connais pas le total des salaires nets : je compte le coût complet, cotisations comprises. Vos bulletins de paie donnent le net de chaque salarié. Demandez « Ma masse salariale » pour le coût complet.",
+    lien: { href: "/finance/masse-salariale", label: "Voir la masse salariale" },
+  },
+  {
+    mots: /(?<= |^)derniers? (?:pointages?|a (?:avoir )?pointer?)(?= |$)|^qui (?:a |vient de |est )?(?:pointe|pointer)(?: \w+)? (?:en dernier|le dernier|dernierement)$/,
+    titre: "Dernier pointage",
+    texte:
+      "Je ne donne pas ici le dernier pointage. La page Pointages montre les arrivées et les départs du jour, dans l'ordre. Je sais dire qui est prévu aujourd'hui, et qui est arrivé en retard.",
+    lien: { href: "/pointeuse", label: "Voir les pointages" },
+  },
+  {
+    mots: /(?<= |^)(?:commandes?|ventes?|ca|chiffre) (?:\w+ ){0,2}(?:en ligne|sur internet|sur le site|click and collect|click et collect|click collect)(?= |$)/,
+    titre: "Ventes en ligne",
+    texte:
+      "Je ne sépare pas les ventes en ligne. Si elles passent par votre caisse, elles sont déjà dans vos ventes. Demandez « Mes ventes en livraison » pour les plateformes, si votre caisse les note à part.",
+  },
+  {
+    mots: /(?<= |^)(?:produits?|articles?|choses?)(?= |$).*(?<= )(?:pas|plus|jamais) (?:ete )?(?:re)?(?:commandee?s?|commande|achetee?s?|achete)(?= |$)(?!.*(?<= )combien(?= |$))/,
+    titre: "Produits plus commandés",
+    texte:
+      "Je ne sais pas lister les produits que vous ne commandez plus. Je sais dire quand un produit a été acheté la dernière fois : demandez par exemple « Dernier achat de beurre ». Les anciennes commandes sont dans la page Commandes.",
+    lien: { href: "/achats/commandes", label: "Voir les commandes" },
+  },
+  {
     mots: /(?<= |^)(?:cotisations?(?: (?:sociales?|patronales?|salariales?))?|charges? (?:sociales?|patronales?))(?= |$)/,
     titre: "Cotisations sociales",
     texte:
