@@ -279,224 +279,238 @@ const names = (l: { name: string }[]) =>
     .join(", ") + (l.length > 6 ? ` et ${plural(l.length - 6, "autre")}` : "");
 const daysFr = (v: D) => `${v.toDecimalPlaces(1).toString().replace(".", ",")} j`;
 
-/**
- * Alertes RH du jour. `sensitive` : titre de séjour et visite médicale (données réservées, ADR-095).
- * `yearEndBank` : à partir du 1er novembre, une bande d'heures non soldée au 31/12 est signalée.
- */
-export function watchItems(
-  list: readonly WatchEmployee[],
-  today: string,
-  opts: { sensitive: boolean; yearEndBank: boolean; establishmentId?: string },
-): WatchItem[] {
+/** Lignes d'un salarié : essai, titre de séjour, fin et remise du contrat, DPAE. */
+function employeeItems(e: WatchEmployee, today: string, sensitive: boolean): WatchItem[] {
+  return [...trialItems(e, today), ...(sensitive ? permitItems(e, today) : []), ...contractItems(e, today)];
+}
+
+const ficheOf = (id: string) => `/equipe/${id}`;
+
+function trialItems(e: WatchEmployee, today: string): WatchItem[] {
   const out: WatchItem[] = [];
-  // Ces pages montrent un seul restaurant : sans lui dans l'adresse, elles ouvraient le premier du compte (C08-176).
-  const at = opts.establishmentId ? `?e=${opts.establishmentId}` : "";
-  const fiche = (id: string) => `/equipe/${id}`;
-  for (const e of list) {
-    const c = e.contract,
-      who = { id: e.id, name: e.name };
-    if (e.trialBrokenOn)
+  const c = e.contract,
+    who = { id: e.id, name: e.name };
+  if (e.trialBrokenOn)
+    out.push({
+      key: `rupture-essai-${e.id}`,
+      severity: "rouge",
+      title: "Rupture d'essai : date de fin à saisir",
+      date: e.trialBrokenOn,
+      detail: `${e.name} · lettre envoyée le ${frShort(e.trialBrokenOn)}, contrat toujours ouvert : planning et paie le comptent encore`,
+      who: [who],
+      href: `${ficheOf(e.id)}?onglet=contrats`,
+      action: "Contrat",
+    });
+  else if (c?.trialEndDate && (e.trialExtended?.end ?? c.trialEndDate) >= today) {
+    // Rappel à la fin d'origine d'abord : décider avant elle reste toujours possible. Passée, la fin repoussée la remplace.
+    const x = e.trialExtended;
+    const on = c.trialEndDate >= today ? c.trialEndDate : x!.end;
+    const n = daysBetween(today, on);
+    if (n <= 15)
       out.push({
-        key: `rupture-essai-${e.id}`,
-        severity: "rouge",
-        title: "Rupture d'essai : date de fin à saisir",
-        date: e.trialBrokenOn,
-        detail: `${e.name} · lettre envoyée le ${frShort(e.trialBrokenOn)}, contrat toujours ouvert : planning et paie le comptent encore`,
+        key: `essai-${e.id}`,
+        severity: n <= 7 ? "rouge" : "orange",
+        title: "Fin de période d'essai",
+        date: on,
+        detail: `${e.name}${e.position ? `, ${e.position}` : ""} · le ${frShort(on)} (${inDays(n)})${x ? ` · ${on === c.trialEndDate ? extensionText(x) : `${x.days} jour${x.days > 1 ? "s" : ""} d'absence compris`}` : ""}`,
         who: [who],
-        href: `${fiche(e.id)}?onglet=contrats`,
+        href: ficheOf(e.id),
+        action: "Fiche",
+      });
+  }
+  return out;
+}
+
+/** Titre de séjour et autorisation de travail : données réservées. */
+function permitItems(e: WatchEmployee, today: string): WatchItem[] {
+  const out: WatchItem[] = [];
+  const who = { id: e.id, name: e.name };
+  if (e.workPermitExpiry) {
+    const n = daysBetween(today, e.workPermitExpiry);
+    if (n <= 60)
+      out.push({
+        key: `sejour-${e.id}`,
+        severity: n <= 30 ? "rouge" : "orange",
+        title: "Titre de séjour",
+        date: e.workPermitExpiry,
+        detail: `${e.name} · ${n < 0 ? "expiré le" : "expire le"} ${frDate(e.workPermitExpiry)}`,
+        who: [who],
+        href: ficheOf(e.id),
+        action: "Fiche",
+      });
+  }
+  if (e.permitCheck)
+    out.push({
+      key: `titre_prefecture-${e.id}`,
+      severity: "orange",
+      title: "Titre de séjour à faire vérifier par la préfecture",
+      date: e.permitCheck.before,
+      detail: `${e.name} · embauche le ${frShort(e.permitCheck.startsOn)}, demande à envoyer au plus tard le ${frShort(e.permitCheck.before)}, sauf inscription à France Travail`,
+      who: [who],
+      href: ficheOf(e.id),
+      action: "Fiche",
+    });
+  if (e.workPermitPending)
+    out.push({
+      key: `autorisation-${e.id}`,
+      severity: "rouge",
+      title: "Autorisation de travail non reçue",
+      detail: `${e.name} · à recevoir avant de le faire travailler`,
+      who: [who],
+      href: `${ficheOf(e.id)}?modifier=1`,
+      action: "Fiche",
+    });
+  return out;
+}
+
+function contractItems(e: WatchEmployee, today: string): WatchItem[] {
+  const out: WatchItem[] = [];
+  const c = e.contract,
+    who = { id: e.id, name: e.name };
+  if (
+    c?.endDate &&
+    (c.kind === "cdd" || c.kind === "saisonnier" || c.kind === "apprentissage" || c.kind === "professionnalisation") &&
+    c.endDate >= today
+  ) {
+    const n = daysBetween(today, c.endDate);
+    if (n <= 30)
+      out.push({
+        key: `cdd-${e.id}`,
+        severity: "orange",
+        title: c.kind === "cdd" ? "Fin de CDD" : "Fin de contrat",
+        date: c.endDate,
+        detail: `${e.name}${e.position ? `, ${e.position}` : ""} · le ${frShort(c.endDate)} · renouveler ou certificat de travail`,
+        who: [who],
+        href: `${ficheOf(e.id)}?onglet=contrats`,
         action: "Contrat",
       });
-    else if (c?.trialEndDate && (e.trialExtended?.end ?? c.trialEndDate) >= today) {
-      // Rappel à la fin d'origine d'abord : décider avant elle reste toujours possible. Passée, la fin repoussée la remplace.
-      const x = e.trialExtended;
-      const on = c.trialEndDate >= today ? c.trialEndDate : x!.end;
-      const n = daysBetween(today, on);
-      if (n <= 15)
-        out.push({
-          key: `essai-${e.id}`,
-          severity: n <= 7 ? "rouge" : "orange",
-          title: "Fin de période d'essai",
-          date: on,
-          detail: `${e.name}${e.position ? `, ${e.position}` : ""} · le ${frShort(on)} (${inDays(n)})${x ? ` · ${on === c.trialEndDate ? extensionText(x) : `${x.days} jour${x.days > 1 ? "s" : ""} d'absence compris`}` : ""}`,
-          who: [who],
-          href: fiche(e.id),
-          action: "Fiche",
-        });
-    }
-    if (opts.sensitive && e.workPermitExpiry) {
-      const n = daysBetween(today, e.workPermitExpiry);
-      if (n <= 60)
-        out.push({
-          key: `sejour-${e.id}`,
-          severity: n <= 30 ? "rouge" : "orange",
-          title: "Titre de séjour",
-          date: e.workPermitExpiry,
-          detail: `${e.name} · ${n < 0 ? "expiré le" : "expire le"} ${frDate(e.workPermitExpiry)}`,
-          who: [who],
-          href: fiche(e.id),
-          action: "Fiche",
-        });
-    }
-    if (opts.sensitive && e.permitCheck)
+  }
+  if (e.unsignedCdd) {
+    const { startedOn, before } = e.unsignedCdd;
+    out.push({
+      key: `contrat_remis-${e.id}`,
+      severity: before < today ? "rouge" : "orange",
+      title: before < today ? "Contrat à durée déterminée pas encore remis" : "Contrat à durée déterminée à remettre",
+      date: before,
+      detail: `${e.name} · en poste depuis le ${frShort(startedOn)}, à remettre au plus tard le ${frShort(before)} : l'envoyer pour signature, ou ranger l'exemplaire signé dans ses documents`,
+      who: [who],
+      href: `${ficheOf(e.id)}?onglet=contrats`,
+      action: "Contrat",
+    });
+  }
+  if (e.dpaeMissing)
+    out.push({
+      key: `dpae-${e.id}`,
+      severity: "rouge",
+      title: "DPAE non enregistrée",
+      detail:
+        e.dpaeHireDate && e.dpaeHireDate <= today
+          ? `${e.name} · en poste depuis le ${frShort(e.dpaeHireDate)} · à déclarer, ou à noter si c'est déjà fait`
+          : `${e.name} · à déclarer avant l'embauche${e.dpaeHireDate ? ` du ${frShort(e.dpaeHireDate)}` : ""}`,
+      who: [{ ...who, since: e.dpaeHireDate ?? undefined }],
+      href: `${ficheOf(e.id)}?onglet=contrats#dpae`,
+      action: "Contrat",
+    });
+  // Entretien professionnel retiré du suivi à la demande du porteur (15/12/2026) : plus d'alerte ni de page ; données gardées.
+  return out;
+}
+
+/** Visites médicales et heures des étudiants étrangers : données réservées. */
+function healthItems(list: readonly WatchEmployee[], today: string): WatchItem[] {
+  const out: WatchItem[] = [];
+  // Visite d'information et de prévention : délais dans `firstVisitLimit`. Audit RH du 21/12
+  // (RH-01) : sans visite enregistrée, l'alerte restait seulement pendant ces 3 mois et disparaissait au moment précis où la
+  // visite devenait en retard. Le délai passé, elle passe en rouge, « en retard ».
+  const noVisit = (e: WatchEmployee) =>
+    Boolean(
+      e.contract &&
+      !e.medicalVisitDate &&
+      !e.medicalVisitNextDue &&
+      e.hiredOn &&
+      e.contract.kind !== "extra" &&
+      isEmployment(e.contract.kind),
+    );
+  const late = list.filter(
+    (e) =>
+      e.contract &&
+      ((e.medicalVisitNextDue && e.medicalVisitNextDue < today) ||
+        (noVisit(e) && firstVisitLimit(e.hiredOn!, e.contract.kind, e.birthDate) < today)),
+  );
+  const visits = list.filter(
+    (e) =>
+      !late.includes(e) &&
+      e.contract &&
+      ((e.medicalVisitNextDue && daysBetween(today, e.medicalVisitNextDue) <= 30) || noVisit(e)),
+  );
+  for (const e of list)
+    if (e.minorStartsOn)
       out.push({
-        key: `titre_prefecture-${e.id}`,
+        key: `visite-mineur-${e.id}`,
         severity: "orange",
-        title: "Titre de séjour à faire vérifier par la préfecture",
-        date: e.permitCheck.before,
-        detail: `${e.name} · embauche le ${frShort(e.permitCheck.startsOn)}, demande à envoyer au plus tard le ${frShort(e.permitCheck.before)}, sauf inscription à France Travail`,
-        who: [who],
-        href: fiche(e.id),
-        action: "Fiche",
+        title: "Visite médicale avant l'embauche",
+        detail: `${e.name} · moins de 18 ans : la visite se fait avant le premier jour, le ${frShort(e.minorStartsOn)}`,
+        who: [{ id: e.id, name: e.name, since: e.minorStartsOn }],
+        href: `${ficheOf(e.id)}#sante`,
+        action: "Voir",
       });
-    if (opts.sensitive && e.workPermitPending)
+  for (const e of list)
+    if (e.contract && e.studentYear && e.studentYear.minutes >= STUDENT_WARN_HOURS * 60) {
+      const { since, minutes } = e.studentYear;
+      const over = minutes > STUDENT_YEAR_HOURS * 60;
       out.push({
-        key: `autorisation-${e.id}`,
-        severity: "rouge",
-        title: "Autorisation de travail non reçue",
-        detail: `${e.name} · à recevoir avant de le faire travailler`,
-        who: [who],
-        href: `${fiche(e.id)}?modifier=1`,
+        key: `etudiant_heures-${e.id}`,
+        severity: over ? "rouge" : "orange",
+        title: over
+          ? `Étudiant étranger : plus de ${STUDENT_YEAR_HOURS} h`
+          : "Étudiant étranger : heures bientôt épuisées",
+        detail: `${e.name} · ${fmtHours(minutes)} faites ici depuis le ${frDate(since)}. Sans autorisation de travail : ${STUDENT_YEAR_HOURS} h par an au plus, tous employeurs compris`,
+        who: [{ id: e.id, name: e.name, since }],
+        href: ficheOf(e.id),
         action: "Fiche",
       });
-    if (
-      c?.endDate &&
-      (c.kind === "cdd" ||
-        c.kind === "saisonnier" ||
-        c.kind === "apprentissage" ||
-        c.kind === "professionnalisation") &&
-      c.endDate >= today
-    ) {
-      const n = daysBetween(today, c.endDate);
-      if (n <= 30)
-        out.push({
-          key: `cdd-${e.id}`,
-          severity: "orange",
-          title: c.kind === "cdd" ? "Fin de CDD" : "Fin de contrat",
-          date: c.endDate,
-          detail: `${e.name}${e.position ? `, ${e.position}` : ""} · le ${frShort(c.endDate)} · renouveler ou certificat de travail`,
-          who: [who],
-          href: `${fiche(e.id)}?onglet=contrats`,
-          action: "Contrat",
-        });
     }
-    if (e.unsignedCdd) {
-      const { startedOn, before } = e.unsignedCdd;
+  for (const e of list)
+    if (e.contract && e.returnVisit) {
+      const { returnOn, before } = e.returnVisit;
+      const tooLate = before < today;
       out.push({
-        key: `contrat_remis-${e.id}`,
-        severity: before < today ? "rouge" : "orange",
-        title: before < today ? "Contrat à durée déterminée pas encore remis" : "Contrat à durée déterminée à remettre",
+        key: `visite_reprise-${e.id}`,
+        severity: tooLate ? "rouge" : "orange",
+        title: tooLate ? "Visite de reprise en retard" : "Visite de reprise à demander",
         date: before,
-        detail: `${e.name} · en poste depuis le ${frShort(startedOn)}, à remettre au plus tard le ${frShort(before)} : l'envoyer pour signature, ou ranger l'exemplaire signé dans ses documents`,
-        who: [who],
-        href: `${fiche(e.id)}?onglet=contrats`,
-        action: "Contrat",
+        detail: `${e.name} · ${returnOn > today ? "retour prévu" : "de retour"} le ${frShort(returnOn)} : visite auprès du service de santé au travail avant le ${frShort(before)}, puis date à noter sur sa fiche`,
+        who: [{ id: e.id, name: e.name, since: returnOn }],
+        href: `${ficheOf(e.id)}#sante`,
+        action: "Voir",
       });
     }
-    if (e.dpaeMissing)
-      out.push({
-        key: `dpae-${e.id}`,
-        severity: "rouge",
-        title: "DPAE non enregistrée",
-        detail:
-          e.dpaeHireDate && e.dpaeHireDate <= today
-            ? `${e.name} · en poste depuis le ${frShort(e.dpaeHireDate)} · à déclarer, ou à noter si c'est déjà fait`
-            : `${e.name} · à déclarer avant l'embauche${e.dpaeHireDate ? ` du ${frShort(e.dpaeHireDate)}` : ""}`,
-        who: [{ ...who, since: e.dpaeHireDate ?? undefined }],
-        href: `${fiche(e.id)}?onglet=contrats#dpae`,
-        action: "Contrat",
-      });
-    // Entretien professionnel retiré du suivi à la demande du porteur (15/12/2026) : plus d'alerte ni de page ; données gardées.
-  }
-  // Lignes regroupées.
-  if (opts.sensitive) {
-    // Visite d'information et de prévention : délais dans `firstVisitLimit`. Audit RH du 21/12
-    // (RH-01) : sans visite enregistrée, l'alerte restait seulement pendant ces 3 mois et disparaissait au moment précis où la
-    // visite devenait en retard. Le délai passé, elle passe en rouge, « en retard ».
-    const noVisit = (e: WatchEmployee) =>
-      Boolean(
-        e.contract &&
-        !e.medicalVisitDate &&
-        !e.medicalVisitNextDue &&
-        e.hiredOn &&
-        e.contract.kind !== "extra" &&
-        isEmployment(e.contract.kind),
-      );
-    const late = list.filter(
-      (e) =>
-        e.contract &&
-        ((e.medicalVisitNextDue && e.medicalVisitNextDue < today) ||
-          (noVisit(e) && firstVisitLimit(e.hiredOn!, e.contract.kind, e.birthDate) < today)),
-    );
-    const visits = list.filter(
-      (e) =>
-        !late.includes(e) &&
-        e.contract &&
-        ((e.medicalVisitNextDue && daysBetween(today, e.medicalVisitNextDue) <= 30) || noVisit(e)),
-    );
-    for (const e of list)
-      if (e.minorStartsOn)
-        out.push({
-          key: `visite-mineur-${e.id}`,
-          severity: "orange",
-          title: "Visite médicale avant l'embauche",
-          detail: `${e.name} · moins de 18 ans : la visite se fait avant le premier jour, le ${frShort(e.minorStartsOn)}`,
-          who: [{ id: e.id, name: e.name, since: e.minorStartsOn }],
-          href: `${fiche(e.id)}#sante`,
-          action: "Voir",
-        });
-    for (const e of list)
-      if (e.contract && e.studentYear && e.studentYear.minutes >= STUDENT_WARN_HOURS * 60) {
-        const { since, minutes } = e.studentYear;
-        const over = minutes > STUDENT_YEAR_HOURS * 60;
-        out.push({
-          key: `etudiant_heures-${e.id}`,
-          severity: over ? "rouge" : "orange",
-          title: over
-            ? `Étudiant étranger : plus de ${STUDENT_YEAR_HOURS} h`
-            : "Étudiant étranger : heures bientôt épuisées",
-          detail: `${e.name} · ${fmtHours(minutes)} faites ici depuis le ${frDate(since)}. Sans autorisation de travail : ${STUDENT_YEAR_HOURS} h par an au plus, tous employeurs compris`,
-          who: [{ id: e.id, name: e.name, since }],
-          href: fiche(e.id),
-          action: "Fiche",
-        });
-      }
-    for (const e of list)
-      if (e.contract && e.returnVisit) {
-        const { returnOn, before } = e.returnVisit;
-        const tooLate = before < today;
-        out.push({
-          key: `visite_reprise-${e.id}`,
-          severity: tooLate ? "rouge" : "orange",
-          title: tooLate ? "Visite de reprise en retard" : "Visite de reprise à demander",
-          date: before,
-          detail: `${e.name} · ${returnOn > today ? "retour prévu" : "de retour"} le ${frShort(returnOn)} : visite auprès du service de santé au travail avant le ${frShort(before)}, puis date à noter sur sa fiche`,
-          who: [{ id: e.id, name: e.name, since: returnOn }],
-          href: `${fiche(e.id)}#sante`,
-          action: "Voir",
-        });
-      }
-    if (late.length)
-      out.push({
-        key: "visites-retard",
-        n: late.length,
-        severity: "rouge",
-        title: "Visite médicale en retard",
-        detail: `${plural(late.length, "salarié")} sans visite à jour (${names(late)}) : à convoquer auprès du service de santé au travail`,
-        who: late.map((e) => ({ id: e.id, name: e.name, since: e.medicalVisitNextDue ?? e.hiredOn ?? undefined })),
-        href: late.length === 1 ? `${fiche(late[0]!.id)}#sante` : "/equipe",
-        action: "Voir",
-      });
-    if (visits.length)
-      out.push({
-        key: "visites",
-        n: visits.length,
-        severity: "orange",
-        title: "Visite médicale",
-        detail: `${plural(visits.length, "salarié")} à convoquer (${names(visits)})`,
-        href: visits.length === 1 ? `${fiche(visits[0]!.id)}#sante` : "/equipe",
-        action: "Voir",
-      });
-  }
+  if (late.length)
+    out.push({
+      key: "visites-retard",
+      n: late.length,
+      severity: "rouge",
+      title: "Visite médicale en retard",
+      detail: `${plural(late.length, "salarié")} sans visite à jour (${names(late)}) : à convoquer auprès du service de santé au travail`,
+      who: late.map((e) => ({ id: e.id, name: e.name, since: e.medicalVisitNextDue ?? e.hiredOn ?? undefined })),
+      href: late.length === 1 ? `${ficheOf(late[0]!.id)}#sante` : "/equipe",
+      action: "Voir",
+    });
+  if (visits.length)
+    out.push({
+      key: "visites",
+      n: visits.length,
+      severity: "orange",
+      title: "Visite médicale",
+      detail: `${plural(visits.length, "salarié")} à convoquer (${names(visits)})`,
+      href: visits.length === 1 ? `${ficheOf(visits[0]!.id)}#sante` : "/equipe",
+      action: "Voir",
+    });
+  return out;
+}
+
+/** Congés : retour d'arrêt, fractionnement, congé principal, fériés dus, soldes. `at` : restaurant affiché. */
+function leaveItems(list: readonly WatchEmployee[], today: string, at: string): WatchItem[] {
+  const out: WatchItem[] = [];
   for (const e of list)
     if (e.contract && e.sickReturn)
       out.push({
@@ -569,7 +583,17 @@ export function watchItems(
       action: "Congés",
     });
   }
-  if (opts.yearEndBank) {
+  return out;
+}
+
+function bankAndSignatureItems(
+  list: readonly WatchEmployee[],
+  today: string,
+  at: string,
+  yearEndBank: boolean,
+): WatchItem[] {
+  const out: WatchItem[] = [];
+  if (yearEndBank) {
     const bank = list.filter((e) => e.bankYearEnd !== null && Math.abs(e.bankYearEnd) >= 30);
     if (bank.length)
       out.push({
@@ -592,10 +616,29 @@ export function watchItems(
       title: "Documents non signés",
       detail: `${plural(waiting, "document")} en attente (${names(unsigned)})`,
       // Pas de page « signatures » : la fiche de la personne, ou l'équipe quand il y en a plusieurs (noms dans le détail).
-      href: unsigned.length === 1 ? `${fiche(unsigned[0]!.id)}?onglet=documents` : "/equipe",
+      href: unsigned.length === 1 ? `${ficheOf(unsigned[0]!.id)}?onglet=documents` : "/equipe",
       action: "Voir",
     });
-  return sortWatchItems(out);
+  return out;
+}
+
+/**
+ * Alertes RH du jour. `sensitive` : titre de séjour et visite médicale (données réservées, ADR-095).
+ * `yearEndBank` : à partir du 1er novembre, une bande d'heures non soldée au 31/12 est signalée.
+ */
+export function watchItems(
+  list: readonly WatchEmployee[],
+  today: string,
+  opts: { sensitive: boolean; yearEndBank: boolean; establishmentId?: string },
+): WatchItem[] {
+  // Ces pages montrent un seul restaurant : sans lui dans l'adresse, elles ouvraient le premier du compte (C08-176).
+  const at = opts.establishmentId ? `?e=${opts.establishmentId}` : "";
+  return sortWatchItems([
+    ...list.flatMap((e) => employeeItems(e, today, opts.sensitive)),
+    ...(opts.sensitive ? healthItems(list, today) : []),
+    ...leaveItems(list, today, at),
+    ...bankAndSignatureItems(list, today, at, opts.yearEndBank),
+  ]);
 }
 
 const WATCH_RANK: Record<WatchSeverity, number> = { rouge: 0, orange: 1, bleu: 2 };
