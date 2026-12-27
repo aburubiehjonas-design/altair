@@ -6,7 +6,7 @@ import { monthPace } from "@/lib/ialtair/regles";
 import { type Bloc, valeur } from "@/lib/ialtair/reponse";
 import { profitability } from "@/lib/services/finance/forecast";
 import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
-import { budgetVsActual } from "@/lib/services/finance/budget";
+import { budgetVsActual, budgetYearGoal } from "@/lib/services/finance/budget";
 import {
   type Demande,
   type Reponseur,
@@ -21,8 +21,57 @@ import {
 import { frDate, manque, nomMois } from "@/lib/services/steering/ialtair-finance-commun";
 import { ventes } from "@/lib/services/steering/ialtair-ventes";
 
+/** « À combien je suis de mon objectif annuel ? » (C19-335) : l'objectif des douze mois et le réalisé de la page Budget. */
+async function objectifAnnuel(d: Demande, p: PeriodeLue): Promise<Bloc> {
+  const annee = Number(p.entiere.from.slice(0, 4));
+  const g = await budgetYearGoal(d.ctx, d.ids, annee, d.today);
+  const liens = [lienSite(d, "/finance/budget", "Voir le budget")];
+  const titre = `Objectif de l'année ${annee}`;
+  if (!g.any)
+    return blocChiffres("objectif", d, p, {
+      titre,
+      texte: `Aucun objectif de chiffre d'affaires n'est fixé pour ${annee}.`,
+      chiffres: [],
+      certitude: "absente",
+      aSavoir: ["L'objectif de l'année est la somme de ceux des douze mois, fixés dans la page Budget."],
+      liens,
+    });
+  const realise = g.actual && !absent(g.actual) ? g.actual : null;
+  const mois = (xs: readonly string[]) => xs.map((m) => nomMois(`${m}-01`)).join(", ");
+  const reste = g.target && realise ? Money.of(g.target).sub(Money.of(realise.value!)) : null;
+  const fini = p.entiere.to < d.today;
+  const avance = g.attainment ? toDecimal(g.attainment).gte(100) : null;
+  return blocChiffres("objectif", d, p, {
+    titre,
+    texte: g.target
+      ? realise
+        ? `${valeur(realise)} HT réalisés sur ${formatEUR(Money.of(g.target))} pour l'année${fini ? "" : ", jusqu'à hier"}. ${
+            reste!.amount.gt(0)
+              ? fini
+                ? `Il a manqué ${formatEUR(reste!)}.`
+                : `Il reste ${formatEUR(reste!)}.`
+              : "L'objectif de l'année est atteint."
+          }`
+        : `Objectif de l'année : ${formatEUR(Money.of(g.target))} HT. Les ventes ne sont pas connues.`
+      : `L'objectif de l'année n'est pas complet : ${pluriel(g.missingMonths.length, "mois", "mois")} sans objectif${d.ids.length > 1 ? " pour au moins un restaurant" : ""}${g.missingMonths.length > 4 ? "" : ` (${mois(g.missingMonths)})`}.${realise ? ` ${valeur(realise)} HT réalisés depuis janvier.` : ""}`,
+    points:
+      g.attainment && !fini
+        ? [
+            `Vous êtes à ${g.attainment.replace(".", ",")} % de l'objectif attendu à ce jour, ${avance ? "en avance ou dans les temps" : "en retard"}.`,
+          ]
+        : [],
+    chiffres: realise ? [{ figure: realise }] : [],
+    certitude: g.target && realise && !g.unknownMonths.length ? "sure" : "partielle",
+    aSavoir: g.unknownMonths.length
+      ? [`Ventes inconnues pour ${mois(g.unknownMonths)} : le réalisé de l'année est trop bas.`]
+      : [],
+    liens,
+  });
+}
+
 export const objectif: Reponseur = async (d) => {
   const p = periodeDe(d, "objectif");
+  if (p.nature === "annee" && p.entiere.from <= d.today) return objectifAnnuel(d, p);
   // Une année en cours finit plus tard : son objectif est celui du mois. « Objectif janvier » garde le mois demandé.
   const mois =
     p.nature !== "mois" && p.entiere.to.slice(0, 7) > d.today.slice(0, 7)

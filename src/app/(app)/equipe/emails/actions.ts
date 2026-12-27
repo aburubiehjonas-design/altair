@@ -4,14 +4,8 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import {
-  MailError,
-  deliverOutbox,
-  disconnectMail,
-  retryFailedMails,
-  teamMailState,
-  testMail,
-} from "@/lib/services/core/mail";
+import { MailError, disconnectMail, teamMailState, testMail } from "@/lib/services/core/mail";
+import { deliverOutbox, retryFailedMails } from "@/lib/services/core/mail-envoi";
 import { connectMailbox } from "@/lib/services/account/connect";
 import { publicOrigin } from "@/lib/http/public-origin";
 import type { FormState } from "@/components/ui/action-form";

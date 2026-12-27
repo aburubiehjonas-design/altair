@@ -30,3 +30,17 @@ export function unpricedInTotal(unitPrices: readonly string[]): string {
   const n = unitPrices.filter(isUnpriced).length;
   return n ? `hors ${pluriel(n, "produit")} au prix à confirmer` : "";
 }
+
+/** Lignes dont le prix reste inconnu, avant ou après la réception ; même règle que `unpricedLinesSql`. */
+export const unpricedLines = (
+  lines: readonly { unitPriceHt: string; receivedQuantity: string | null; receivedUnitPriceHt: string | null }[],
+  received: boolean,
+): number =>
+  lines.filter(
+    (l) =>
+      isUnpriced(l.unitPriceHt) &&
+      (!received || (!isUnpriced(l.receivedQuantity ?? "0") && isUnpriced(l.receivedUnitPriceHt ?? "0"))),
+  ).length;
+
+/** « hors 2 prix à confirmer », sous un montant de liste ; vide si tous les prix sont connus. */
+export const unpricedShort = (n: number): string => (n > 0 ? `hors ${n} prix à confirmer` : "");

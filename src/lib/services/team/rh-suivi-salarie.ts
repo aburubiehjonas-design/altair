@@ -12,6 +12,7 @@ import type { holidayRights } from "@/lib/services/team/holiday-rights";
 import type { studentHours } from "@/lib/services/team/student-hours";
 import { nextMedicalVisit } from "@/lib/team/medical-visit";
 import { returnVisitDue } from "@/lib/team/return-visit";
+import { extendTrial } from "@/lib/team/trial-extension";
 import type { WatchEmployee } from "@/lib/team/rh";
 import type { hourBankBalances } from "@/lib/services/team/hour-bank";
 import type { renewedTrialEnds } from "@/lib/services/team/trial-renewals";
@@ -103,6 +104,8 @@ export function presentEmployee(e: Employee, own: Contract[], cur: Contract, r: 
       ? hire
       : nextHireWithoutDpae(own, r.today);
   const trialEnd = r.renewals.get(root.id) ?? root.trialEndDate ?? cur.trialEndDate;
+  const trialLonger = trialEnd ? extendTrial(root.startDate, trialEnd, ownAbs) : null;
+  const trialLast = trialLonger?.end ?? trialEnd;
   const broken = r.breaks.get(root.id);
   // Fin réelle, avenants compris : un CDD modifié avant son terme garde son alerte de fin (C02-191).
   const end = endAfterAmendments(own, cur).endDate;
@@ -118,6 +121,7 @@ export function presentEmployee(e: Employee, own: Contract[], cur: Contract, r: 
       endDate: followed ? null : end,
       trialEndDate: trialEnd,
     },
+    trialExtended: trialLonger,
     hiredOn: since,
     dpaeMissing: undeclared !== null,
     dpaeHireDate: undeclared?.startDate ?? null,
@@ -144,7 +148,7 @@ export function presentEmployee(e: Employee, own: Contract[], cur: Contract, r: 
           })
         : null,
     pendingSignatures: r.pendingSigs.filter((s) => s.employeeId === e.id).length,
-    trialBrokenOn: broken && (!end || (trialEnd && end > trialEnd)) ? broken : null,
+    trialBrokenOn: broken && (!end || (trialLast && end > trialLast)) ? broken : null,
     cpPrevBalance: cp.eligible ? cp.balancePrev : null,
     cpToConfirm: cp.eligible && cp.toConfirm,
     splitDays: cp.eligible

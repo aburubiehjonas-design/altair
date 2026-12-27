@@ -35,7 +35,7 @@ import { groupNotifications } from "@/lib/notifications/group";
 import * as push from "@/lib/notify/push";
 import { sentPushLog } from "@/lib/notify/push";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
-import { deliverOutbox } from "@/lib/services/core/mail";
+import { deliverOutbox } from "@/lib/services/core/mail-envoi";
 import { seal } from "@/lib/auth/secret-box";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";

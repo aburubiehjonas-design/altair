@@ -4,7 +4,7 @@ import { salesSide } from "@/lib/finance/my-money";
 import { pluriel } from "@/lib/format/pluriel";
 import type { Calcul } from "@/lib/ialtair/calculs";
 import { desSalaires, toutesLesCharges } from "@/lib/ialtair/mesures";
-import { lirePeriode, nbJours, nomJour, type PeriodeLue } from "@/lib/ialtair/periode";
+import { lirePeriode, nbJours, nomJour, rangJour, type PeriodeLue } from "@/lib/ialtair/periode";
 import { evolution, minuscule, valeur, type Bloc } from "@/lib/ialtair/reponse";
 import { addDaysIso, monthOf, weekOf } from "@/lib/reports/period";
 import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
@@ -994,6 +994,57 @@ async function trimestres(d: Demande): Promise<Bloc> {
   });
 }
 
+/** « C'est normal que lundi soit si bas ? » : ce jour face aux huit mêmes jours d'avant, sans deviner la cause. */
+async function jourHabituel(d: Demande, c: De<"jour_habituel">): Promise<Bloc> {
+  const lue = lirePeriode(c.jour, d.today);
+  let jour = lue?.period.from ?? addDaysIso(d.today, -1);
+  // « Vendredi » un jeudi : celui de la semaine passée, car le prochain n'a pas encore de ventes.
+  while (jour >= d.today) jour = addDaysIso(jour, -7);
+  const p = lirePeriode(`le ${frDate(jour)}`, d.today)!;
+  const nom = nomJour(jour);
+  const avant = { from: addDaysIso(jour, -56), to: addDaysIso(jour, -7) };
+  const [v, autres] = await Promise.all([ventes(d, p.period), ventes(d, avant, [rangJour(jour)])]);
+  const titre = `Votre ${nom} face à d'habitude`;
+  const dit = `le ${nom} ${frDate(jour)}`;
+  if (absent(v.ca)) return sansVente(d, p, titre);
+  const ca = Money.of(v.ca.value!);
+  const refs = [...autres.parJour.entries()].sort((a, b) => a[1].compare(b[1]));
+  const moyenne = refs.length
+    ? Money.sum(refs.map(([, m]) => m))
+        .div(refs.length)
+        .round()
+    : null;
+  if (!moyenne || moyenne.isZero())
+    return blocChiffres("ca", d, p, {
+      titre,
+      texte: `${valeur(v.ca)} HT ${dit}. Je n'ai pas de ${nom} plus ancien pour comparer.`,
+      chiffres: [{ figure: v.ca }],
+      certitude: "partielle",
+      liens: lienVentes(d, p),
+    });
+  const [bas, haut] = [refs[0]!, refs.at(-1)!];
+  const ecart = ca.amount.minus(moyenne.amount).div(moyenne.amount).times(100);
+  const memeNiveau = ecart.abs().lt(0.5);
+  const sens = ecart.isNegative() ? "moins" : "plus";
+  const place =
+    ca.compare(bas[1]) < 0
+      ? `C'est plus bas que tous vos ${nom}s des 8 semaines d'avant.`
+      : ca.compare(haut[1]) > 0
+        ? `C'est plus haut que tous vos ${nom}s des 8 semaines d'avant.`
+        : `Cela reste dans vos habitudes : ces ${nom}s vont de ${formatEUR(bas[1])} à ${formatEUR(haut[1])}.`;
+  return blocChiffres("ca", d, p, {
+    titre,
+    texte: `${valeur(v.ca)} HT ${dit}, ${memeNiveau ? "comme un" : `soit ${pct(ecart.abs())} de ${sens} qu'un`} ${nom} habituel (${formatEUR(moyenne)} HT en moyenne sur ${pluriel(refs.length, "jour")}). ${place}`,
+    chiffres: [{ figure: v.ca }],
+    certitude: refs.length < 3 || c.service ? "partielle" : "sure",
+    aSavoir: [
+      "Je compare des ventes. Je ne connais pas les autres causes : météo, travaux, fête ou matériel en panne.",
+      ...(c.service ? [`Je compare la journée entière, et non le ${c.service} seul.`] : []),
+    ],
+    liens: lienVentes(d, p),
+  });
+}
+
 /** « La part du samedi dans mon CA ». */
 async function partJours(d: Demande, c: De<"part_jours">): Promise<Bloc> {
   const lue = periodeDe(d, "ca");
@@ -1039,10 +1090,25 @@ async function financer(d: Demande, c: Omit<De<"financer">, "genre">, dont?: str
   const part = connu ? toDecimal(taux.value!).div(taux.unit === "percent" ? 100 : 1) : null;
   const ca = part ? Money.of(m.amount.div(part).toFixed(2)) : null;
   const couverts = ca && enCouverts(ca, r);
+  // « Embaucher à 1 900 € net » : le coût complet est plus élevé, et la phrase le dit d'abord (C15-1012).
+  const enNet = /(?<= |^)nets?(?= |$)/.test(d.ecrit)
+    ? `${formatEUR(m)} nets coûtent plus que ce montant : il faut y ajouter toutes les cotisations. Sans elles, le calcul donne ceci. `
+    : "";
+  // « … combien de jours de ventes », « combien de couverts par jour » : ramené aux jours ouverts du mois lu (C15-991, 992).
+  const enJours = /(?<= |^)combien de jours?(?= |$)/.test(d.ecrit) || /(?<= |^)combien de jours?(?= |$)/.test(d.texte);
+  const parJour = /(?<= |^)par jour(?= |$)/.test(d.ecrit);
+  const ouverts = ca && (enJours || parJour) ? (await ventes(d, p.period)).parJour.size : 0;
+  const moyen = ouverts && !absent(r.revenueHt) ? toDecimal(r.revenueHt.value!).div(ouverts) : null;
+  const auJour =
+    !ca || !ouverts || !moyen?.gt(0)
+      ? ""
+      : enJours
+        ? `Environ ${pluriel(Number(ca.amount.div(moyen).toDecimalPlaces(0, D.ROUND_UP).toString()), "jour")} de ventes, au rythme de ${p.dit}. `
+        : `Environ ${formatEUR(Money.of(ca.amount.div(ouverts).toFixed(2)))} HT par jour${enCouverts(ca, r) ? `, soit ${enCouverts(Money.of(ca.amount.div(ouverts).toFixed(2)), r)} couverts par jour` : ""}, sur ${pluriel(ouverts, "jour ouvert", "jours ouverts")}. `;
   return blocChiffres("seuil", d, p, {
     titre: `Ventes pour financer ${formatEUR(m)}`,
     texte: ca
-      ? `${dont ?? ""}Il faut environ ${formatEUR(ca)} HT de ventes${dont ? "" : " en plus"}${couverts ? `, soit environ ${couverts} couverts,` : ""} pour couvrir ${formatEUR(m)}${dont ? "" : " de dépense"}.`
+      ? `${enNet}${auJour}${dont ?? ""}Il faut environ ${formatEUR(ca)} HT de ventes${dont ? "" : " en plus"}${couverts ? `, soit environ ${couverts} couverts,` : ""} pour couvrir ${formatEUR(m)}${dont ? "" : " de dépense"}.`
       : `Je ne peux pas le calculer : il manque les ventes ou les achats de ${p.dit}.`,
     points: part
       ? [
@@ -1347,6 +1413,8 @@ export const calculer = (d: Demande, c: Calcul): Promise<Bloc> => {
       return trimestres(d);
     case "part_jours":
       return partJours(d, c);
+    case "jour_habituel":
+      return jourHabituel(d, c);
     case "gagner":
       return pourGagner(d, c);
     case "financer":

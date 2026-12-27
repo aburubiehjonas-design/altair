@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { closeMonth } from "@/lib/services/finance/month-close";
+import { closeMonth, monthCloseView } from "@/lib/services/finance/month-close";
 import { rhWatch } from "@/lib/services/team/rh-overview";
 import { payrollMonth, payrollToConfirm } from "@/lib/services/team/payroll";
 import { getWeek } from "@/lib/services/team/planning-semaine";
@@ -167,5 +167,24 @@ describe("À faire : le mois à payer ne disparaît pas le 1er (C02-120)", () =>
     expect(await premier("2026-11-08")).toBe("2026-11");
     // Dimanche 1er novembre : la semaine du 26 octobre n'est pas finie, même si le mois est déjà parti.
     expect(await premier("2026-11-01")).toBe("2026-10");
+  });
+});
+
+describe("contrôles de fin de mois", () => {
+  it("chaque lien ouvre le premier jour à regarder du mois contrôlé, pas aujourd'hui (C12-210)", async () => {
+    await db
+      .insert(schema.shifts)
+      .values(
+        ["2026-11-17", "2026-11-12"].map((d) =>
+          shift("Bob", d, { validatedAt: new Date(`${d}T20:00:00Z`), noShow: true }),
+        ),
+      );
+    const { checks } = await monthCloseView(A.ctx, est, "2026-11");
+    expect(Object.fromEntries(checks.map((c) => [c.key, c.href]))).toMatchObject({
+      planning: `/pointeuse/emargement?e=${est}&d=2026-11-03`,
+      pointages: `/pointeuse?e=${est}&d=2026-11-06`,
+      injustifiees: `/pointeuse/emargement?e=${est}&d=2026-11-12`,
+      arrets: `/rh/absences?e=${est}&mois=2026-11`,
+    });
   });
 });

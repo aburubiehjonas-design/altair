@@ -234,19 +234,24 @@ describe("Pennylane dans ALTAIR, lot 4 : ventes", () => {
         fake,
       ),
     ).rejects.toThrow(/Date/);
-    await expect(
-      createCustomerInvoiceInPennylane(
-        A.ctx,
-        est,
-        {
-          ...base,
-          date: "2026-12-17",
-          deadline: "2026-12-31",
-          lines: [{ label: "a", quantity: "x", unitPriceHt: "1", vatRate: "0.1" }],
-        },
-        db,
-        fake,
-      ),
-    ).rejects.toThrow(/Ligne/);
+    // C11-131 : une quantité illisible est nommée ; « Ligne incomplète » reste pour un champ vide.
+    for (const [quantity, message] of [
+      ["", /Ligne incomplète/],
+      ["x", /Quantité illisible/],
+    ] as const)
+      await expect(
+        createCustomerInvoiceInPennylane(
+          A.ctx,
+          est,
+          {
+            ...base,
+            date: "2026-12-17",
+            deadline: "2026-12-31",
+            lines: [{ label: "a", quantity, unitPriceHt: "1", vatRate: "0.1" }],
+          },
+          db,
+          fake,
+        ),
+      ).rejects.toThrow(message);
   });
 });
