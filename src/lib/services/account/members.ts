@@ -36,6 +36,7 @@ import {
 } from "@/lib/auth/module-roles";
 import { memberInvitationMail } from "@/lib/mail/messages";
 import { noticeOwners } from "@/lib/services/account/owner-notices";
+import { withoutTenant } from "@/lib/db/tenant";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
@@ -411,6 +412,12 @@ export async function inviteMember(
   assertCanHandle(ctx, d.role);
   assertWithinOwnRights(ctx, grantedBy(d));
   const ests = await checkScope(ctx, d, dbx);
+  // Sans isolation : l'adresse peut être celle d'un compte d'une autre organisation, que ce restaurant ne voit pas
+  // (C13-218) ; il faut le trouver pour le refuser clairement. Tout le reste est filtré sur ctx.organizationId.
+  return withoutTenant(() => inviteUnscoped(ctx, d, ests, dbx));
+}
+
+function inviteUnscoped(ctx: AccessContext, d: z.output<typeof inviteSchema>, ests: string[], dbx: DB) {
   return dbx
     .transaction(async (tx) => {
       // Verrou sur le compte : deux organisations ne le reprennent pas en même temps.
