@@ -1,3 +1,4 @@
+import { telHref } from "@/lib/contact";
 import { aLieu } from "@/lib/format/lieu";
 import { Fragment } from "react";
 import type { Metadata } from "next";
@@ -96,7 +97,7 @@ export default async function RestaurantPage({ params }: Props) {
           )}
           {r.phone && (
             <a
-              href={`tel:${r.phone.replace(/\s/g, "")}`}
+              href={telHref(r.phone)}
               className={`${pill} border border-border bg-surface shadow-xs hover:bg-surface-2`}
             >
               <Phone className="h-4 w-4" aria-hidden />
@@ -185,7 +186,7 @@ export default async function RestaurantPage({ params }: Props) {
             {address && <p className="mt-2">{address}</p>}
             {r.phone && (
               <p className="mt-1">
-                <a href={`tel:${r.phone.replace(/\s/g, "")}`} className={lien}>
+                <a href={telHref(r.phone)} className={lien}>
                   {showPhone(r.phone)}
                 </a>
               </p>

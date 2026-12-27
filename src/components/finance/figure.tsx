@@ -159,6 +159,8 @@ export function FigureCard({
       className={cn(
         "relative flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] border bg-surface p-5 shadow-xs",
         compact && "max-sm:p-3",
+        // Deux cartes par ligne au téléphone : l'explication ouverte prend toute la largeur, sinon elle se lit sur 88 px (C11-153).
+        "max-sm:has-[details[open]]:col-span-full",
         emphasis ? "border-accent/40 shadow-[0_18px_44px_-28px_var(--accent)]" : "border-border",
       )}
       data-figure={figure.key}

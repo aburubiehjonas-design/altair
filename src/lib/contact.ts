@@ -20,6 +20,19 @@ export function normalizePhoneLikeDb(v: string | null | undefined): string | nul
   return v.trim();
 }
 
+/**
+ * Lien « appeler ». La fiche garde parfois un numéro tel qu'il a été tapé : « 01 23 45 67 89 / 06 12 34 56 78 » composait les
+ * vingt chiffres, et « +33 (0)1… » un zéro de trop. Le premier numéro complet est composé ; un numéro court (112) reste tel quel.
+ */
+export function telHref(phone: string): string {
+  const entier = normalizePhoneLikeDb(phone) ?? "";
+  if (/^\+\d+$/.test(entier)) return `tel:${entier}`;
+  const s = phone.replace(/\(0\)/g, "");
+  const francais = /(?:^|[^\d+])(0[1-9](?:[\s.-]*\d{2}){4})(?!\d)/.exec(s)?.[1];
+  const premier = francais ?? /\+?\d[\d\s.-]{6,}\d/.exec(s)?.[0] ?? s;
+  return `tel:${premier.replace(/[^\d+]/g, "")}`;
+}
+
 /** Numéro complet : français (10 chiffres) ou international (+ et l'indicatif). « 12 » n'appelle personne. */
 export const isPhoneComplete = (v: string) => /^\+[1-9]\d{7,14}$/.test(normalizePhoneLikeDb(v) ?? "");
 /** Code postal plausible, français ou étranger : au moins un chiffre, 3 à 10 caractères. */

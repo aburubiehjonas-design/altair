@@ -5,7 +5,7 @@ import { IdCard, Smartphone } from "lucide-react";
 import { EmployeeForm } from "../employee-form";
 import { nextMedicalVisit } from "@/lib/team/medical-visit";
 import { employeeWorkPermits } from "@/lib/team/work-permits";
-import { formatPhone } from "@/lib/contact";
+import { formatPhone, telHref } from "@/lib/contact";
 import { day, GENDER, Row } from "./fiche-format";
 import type { EmployeeView } from "./view-data";
 
@@ -107,7 +107,7 @@ export function InformationsSection({ v }: { v: EmployeeView }) {
                 </Row>
                 <Row label="Téléphone">
                   {e.phone && (
-                    <a href={`tel:${e.phone}`} className="hover:text-accent">
+                    <a href={telHref(e.phone)} className="hover:text-accent">
                       {formatPhone(e.phone)}
                     </a>
                   )}
@@ -199,7 +199,7 @@ export function InformationsSection({ v }: { v: EmployeeView }) {
                         <>
                           {" "}
                           ·{" "}
-                          <a href={`tel:${e.emergencyPhone}`} className="hover:text-accent">
+                          <a href={telHref(e.emergencyPhone)} className="hover:text-accent">
                             {formatPhone(e.emergencyPhone)}
                           </a>
                         </>

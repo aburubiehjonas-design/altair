@@ -7,7 +7,7 @@ import {
   publicGroupPage,
 } from "@/lib/services/reservations/online-booking";
 import { publicPhone } from "@/lib/services/marketing/seo";
-import { formatPhone } from "@/lib/contact";
+import { formatPhone, telHref } from "@/lib/contact";
 import { GroupRequest } from "./form";
 
 export const metadata: Metadata = { title: "Demande de groupe ou de privatisation", robots: { index: false } };
@@ -22,11 +22,7 @@ export default async function GroupPage({ params }: { params: Promise<{ jeton: s
   const contact = shown ?? (await closedBookingRestaurant(jeton));
   const phone = contact ? await publicPhone(contact.establishmentId, contact.organizationId) : null;
   const call = phone && (
-    <a
-      href={`tel:${phone.replace(/[^+\d]/g, "")}`}
-      className="inline-flex min-h-11 items-center text-sm text-accent underline"
-      data-call
-    >
+    <a href={telHref(phone)} className="inline-flex min-h-11 items-center text-sm text-accent underline" data-call>
       Appeler : {formatPhone(phone)}
     </a>
   );

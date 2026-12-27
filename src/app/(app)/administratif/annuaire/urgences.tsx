@@ -1,6 +1,7 @@
 "use client";
 /** Annuaire : numéros d'urgence, nationaux puis ceux de l'établissement. */
-import { NATIONAL_EMERGENCY, telHref, tradeOf } from "@/lib/administratif/directory";
+import { telHref } from "@/lib/contact";
+import { NATIONAL_EMERGENCY, tradeOf } from "@/lib/administratif/directory";
 import type { DirectoryContact } from "@/lib/services/administratif/administratif-annuaire";
 import { Card, CardTitle } from "@/components/ui/primitives";
 
