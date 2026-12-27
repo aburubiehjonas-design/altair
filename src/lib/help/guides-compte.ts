@@ -1286,7 +1286,7 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
     title: "Changer mon mot de passe",
     steps: [
       "Touchez « Mot de passe ».",
-      "Tapez l'ancien, puis le nouveau : 12 caractères au moins.",
+      "Tapez l'ancien, puis deux fois le nouveau : 12 caractères au moins. Enregistrez.",
       "Téléphone perdu ? Ouvrez « Appareils connectés » et déconnectez les autres appareils.",
     ],
     href: "/mon-planning/compte",

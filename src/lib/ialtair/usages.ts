@@ -91,6 +91,216 @@ const EMBAUCHER_UN_MINEUR: RegleDite["dit"] = {
 };
 
 const USAGES: readonly RegleDite[] = [
+  // Tour 98. « Rupture d'un CDD avant la fin » : la règle du contrat, et non les ruptures de stock.
+  {
+    si: [
+      mots("cdd|extras?|saisonniers?|contrat a duree determinee"),
+      mots("rupture|rompre|romps|arreter|arrete|casser|stopper|mettre fin|terminer|finir|licencier|virer|renvoyer"),
+    ],
+    sauf: mots(
+      "combien|quand|qui|liste|bientot|essai|renouvel\\w*|prime|indemnites?|transform\\w*|remplacer|stocks?|travail\\w*|arrete tot",
+    ),
+    dit: {
+      titre: "Arrêter un CDD ou un extra avant la fin",
+      texte:
+        "Un contrat court va normalement jusqu'à sa date. Avant, il ne s'arrête que dans cinq cas : un accord écrit entre vous deux, une faute grave, un cas de force majeure, une inaptitude dite par le médecin du travail, ou un CDI trouvé par le salarié. Sinon, vous lui devez au moins les salaires jusqu'à la fin prévue. Pendant la période d'essai, l'arrêt est plus simple. Si la mission est finie, ne faites pas un nouveau contrat : remettez les papiers de fin. Prenez conseil avant d'agir.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+      source: {
+        label: "Éditions Tissot, rompre un CDD",
+        url: "https://www.editions-tissot.fr/guide/rupture-cdd",
+      },
+    },
+  },
+  {
+    si: [mots("demission\\w*|demissionnaire"), mots("chomage|allocations?|france travail|pole emploi|indemnise\\w*")],
+    dit: {
+      titre: "Le chômage après une démission",
+      texte:
+        "En principe, non : une démission n'ouvre pas de droit au chômage. Trois exceptions existent : un motif reconnu légitime, un projet professionnel validé avant de partir, ou un nouvel examen de sa situation après 121 jours sans emploi. C'est France Travail qui décide, pas vous. Remettez-lui quand même tous ses papiers de fin de contrat, dont l'attestation pour France Travail.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      source: {
+        label: "Code du travail numérique, chômage du salarié démissionnaire",
+        url: "https://code.travail.gouv.fr/fiche-ministere-travail/le-droit-aux-allocations-chomage-du-salarie-demissionnaire",
+      },
+    },
+  },
+  // Congélateur trop chaud, puis « je peux garder les glaces ? ».
+  {
+    si: [
+      mots("garder|servir|vendre|jeter|jette|garde|sers|vends"),
+      mots("glaces?|sorbets?|surgeles?"),
+      mots("congelateur (?:trop chaud|en panne|coupe|arrete|hors limite)"),
+    ],
+    dit: {
+      titre: "Garder des surgelés après un écart",
+      texte:
+        "Seulement s'ils sont restés durs, et si l'écart est court et connu : passez-les tout de suite dans un congélateur à −18 °C. Mous, fondus ou pleins de cristaux : jetez-les, surtout les glaces, et ne les recongelez jamais. Si vous ne savez pas depuis quand le congélateur est trop chaud, jetez aussi. Notez le relevé et la perte.",
+      page: { href: "/haccp/temperatures", label: "Noter un relevé" },
+      certitude: "partielle",
+    },
+  },
+  // « Une table de 12 arrive dans 10 minutes » : des clients à recevoir, et non une livraison.
+  {
+    si: [
+      mots(
+        "(?:une |la )?(?:grande )?(?:table|tablee|reservation) (?:de |d )?(?:[8-9]|[1-9]\\d)|(?:un |le )?(?:groupe|car|bus)(?: (?:de |d )(?:\\d+|touristes)(?: personnes)?)?|(?:[8-9]|[1-9]\\d) (?:personnes|clients|touristes)",
+      ),
+      mots("arrive\\w*|debarque\\w*|vient d arriver|est la|sont la|sans (?:reserver|reservation)"),
+    ],
+    sauf: mots("combien|quand|quelle heure|liste|livr\\w*|commande|demain|hier|semaine"),
+    dit: {
+      titre: "Un groupe arrive maintenant",
+      texte:
+        "Gardez les tables côte à côte et prévenez la cuisine tout de suite, avec le nombre et l'heure. Demandez les allergies dès l'arrivée. Proposez deux ou trois plats rapides et une seule commande pour toute la table : la cuisine envoie ensemble. Servez l'eau, le pain et les boissons d'abord. Si vous n'avez pas la place ou l'équipe, dites-le franchement et donnez une heure.",
+      page: { href: "/reservations-google", label: "Ouvrir les réservations" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("brunchs?"), mots("faire|proposer|lancer|ouvrir|creer|commencer|idee|marche\\w*|rentable")],
+    sauf: mots("combien (?:de|d)|vendus?|ventes?|hier|mois|chiffre"),
+    dit: {
+      titre: "Lancer un brunch",
+      texte:
+        "Testez quatre dimanches avant de décider. Prenez un prix fixe et peu de choix : œufs, pain, une assiette salée, une assiette sucrée, une boisson. Calculez le coût matière d'une formule entière, puis comptez l'équipe du matin et les pertes du buffet. Comparez ensuite avec un dimanche normal : demandez-moi « CA moyen le dimanche ». Je ne peux pas prévoir les ventes d'une formule qui n'existe pas encore.",
+      page: { href: "/menus", label: "Ouvrir les fiches techniques" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:baisser|reduire|diminuer|payer moins de|eviter|changer) (?:de |la |ma |le taux de |mon taux de )*tva"),
+    ],
+    dit: {
+      titre: "Payer moins de TVA",
+      texte:
+        "Vous ne choisissez pas le taux : 10 % sur les plats et les boissons sans alcool, 20 % sur l'alcool. La TVA n'est pas votre argent : vous la gardez pour l'État. Ce que vous pouvez faire : réclamer chaque facture d'achat à votre nom, car sa TVA se déduit, et vérifier que chaque produit a le bon taux dans la caisse. Demandez à votre comptable avant tout changement.",
+      page: { href: "/ventes", label: "Voir les ventes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("fours?|materiel|machine|equipement|frigos?|vehicule|camion|lave vaisselle|acheter|achat"),
+      mots("credit|leasing|plusieurs fois|location longue duree|loa|mensualites?|echelonner"),
+    ],
+    sauf: mots("combien|carte|avoirs?|note de credit|client"),
+    dit: {
+      titre: "Payer un matériel en plusieurs fois",
+      texte:
+        "Trois façons. Le vendeur accepte souvent trois ou quatre paiements : demandez-le par écrit, sans frais. Un prêt de votre banque : le matériel est à vous, et vous payez des intérêts. Un crédit-bail ou une location : pas de grosse somme au départ, l'entretien est parfois compris, mais le total est plus cher. Comparez toujours le total payé, pas la mensualité, puis vérifiez que la trésorerie du mois le plus faible tient.",
+      page: { href: "/finance/simulations", label: "Faire une simulation" },
+      certitude: "partielle",
+    },
+  },
+  // Tour 97. « Durée du congé paternité » : la règle, et non les absents du mois (CA15-184).
+  {
+    si: [
+      mots(
+        "conges? (?:de )?(?:paternite|pater)|paternite|(?:devient|va etre|sera|est) (?:papa|pere)|jeune (?:papa|pere)|(?:sa femme|sa compagne) (?:accouche|va accoucher|a accouche)",
+      ),
+    ],
+    sauf: mots(
+      "qui|liste|planning|clients?|table|fete des peres|combien de (?:personnes|salaries)|revient|reprend|retour",
+    ),
+    dit: {
+      titre: "Le congé paternité",
+      texte:
+        "D'abord 3 jours ouvrables de congé de naissance, que vous payez. Puis 25 jours de congé paternité, week-ends compris (32 pour des jumeaux ou plus), indemnisés par la Sécurité sociale. Les 4 premiers se prennent juste après : vous ne pouvez pas le faire travailler pendant ces 7 jours. Le reste se prend dans les 6 mois, en une ou deux fois. Il vous prévient un mois avant. Depuis juillet 2026, chaque parent peut aussi demander un ou deux mois de congé supplémentaire de naissance.",
+      page: { href: "/equipe/conges", label: "Noter le congé" },
+      source: {
+        label: "Info.gouv.fr, congé de paternité et d'accueil de l'enfant",
+        url: "https://www.info.gouv.fr/actualite/conge-de-paternite-et-d-accueil-de-l-enfant-regles-demarches-et-evolutions-recentes",
+      },
+    },
+  },
+  // « Combien de jours pour un mariage ? » : le congé du salarié, et non une salle à réserver.
+  {
+    si: [
+      mots("mariage|pacs|se (?:marie|pacse|marier|pacser)"),
+      mots("(?:combien de |de |des |ses |quels? )?jours|conges?|droit|absence|absent"),
+    ],
+    sauf: mots(
+      "clients?|salle|privatis\\w*|reserv\\w*|groupe|menu|banquet|devis|acompte|couverts?|table|qui|organis\\w*|avant (?:un |le )mariage|quels? jours?",
+    ),
+    dit: {
+      titre: "Le congé pour un mariage ou un Pacs",
+      texte:
+        "Le salarié qui se marie ou se pacse a droit à 4 jours, payés normalement et sans condition d'ancienneté. Ils ne se retirent pas de ses congés payés. Il vous remet une copie de l'acte. Votre convention collective peut donner plus : vérifiez-la, surtout pour le mariage d'un enfant, qui suit une autre règle.",
+      page: { href: "/equipe/conges", label: "Noter l'absence" },
+      certitude: "partielle",
+      source: {
+        label: "Service-Public, congé du salarié pour mariage ou Pacs",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F34154",
+      },
+    },
+  },
+  // « Mon chef est en arrêt », puis « je dois faire quoi pour la sécu ? » : le signalement, et non la liste des tâches.
+  {
+    si: [
+      mots("arrets?(?: maladie| de travail)?"),
+      mots("secu|securite sociale|cpam|ameli|dsn|declar\\w*|signal\\w*|prevenir|formalites?|demarches?"),
+    ],
+    sauf: mots("combien|accidents?|qui|carence|paie|payer|licenci\\w*"),
+    dit: {
+      titre: "Déclarer un arrêt de travail",
+      texte:
+        "Signalez l'arrêt par la DSN dans les 5 jours ouvrés, en plus de la DSN du mois : c'est ce qui permet à la Sécurité sociale de payer les indemnités. Le plus souvent, votre cabinet de paie s'en charge : envoyez-lui l'arrêt le jour même. Notez aussi l'absence dans ALTAIR, pour le planning et les heures.",
+      page: { href: "/equipe/conges", label: "Noter l'absence" },
+      certitude: "partielle",
+      source: {
+        label: "Service-Public Entreprendre, déclaration sociale nominative",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F23892",
+      },
+    },
+  },
+  // « Le client dit que l'addition est fausse » : quoi faire à table, et non le ticket moyen.
+  {
+    si: [
+      mots("additions?|notes?|tickets?"),
+      mots(
+        "(?:est|etait|sont) (?:\\w+ )?(?:fausse?s?|pas (?:bonne|juste|correcte)|incorrecte)|erreurs?|se trompe\\w*|trompee?|en trop|trop elevee?|conteste\\w*",
+      ),
+      mots("clients?|clientes?|table|additions?"),
+    ],
+    sauf: mots("combien|moyen\\w*|avis|google|etoiles?|fournisseur|calcul\\w*|paie|frais"),
+    dit: {
+      titre: "Une erreur dans l'addition",
+      texte:
+        "Relisez la note avec le client, ligne par ligne. Si l'erreur est là, excusez-vous et corrigez-la sur la caisse, avant l'encaissement si possible : n'effacez rien à la main et gardez les deux notes. S'il a déjà payé trop, rendez la différence par le même moyen de paiement. ALTAIR ne modifie jamais la caisse. Si cela se répète, demandez-moi « Quelles annulations ce mois-ci ? ».",
+      page: { href: "/ventes", label: "Voir les ventes" },
+      certitude: "partielle",
+    },
+  },
+  // Après une odeur de gaz, « je rouvre quand ? ».
+  {
+    si: [mots("gaz"), mots("rouvr\\w*|reouvr\\w*|reprendre|rallum\\w*|remettre le gaz|rentrer")],
+    sauf: mots("combien|facture|prix"),
+    dit: {
+      titre: "Rouvrir après une odeur de gaz",
+      texte:
+        "Rouvrez seulement quand les secours ou le technicien du gaz vous ont dit que c'est sans danger. Ne remettez pas le gaz vous-même. Faites réparer la fuite par un professionnel du gaz et gardez son papier. Aérez, vérifiez chaque appareil, puis jetez les produits restés trop chauds pendant l'arrêt.",
+      page: { href: "/administratif/pannes", label: "Noter la panne" },
+      certitude: "partielle",
+    },
+  },
+  // « Les horaires affichés sont obligatoires ? ».
+  {
+    si: [
+      mots("horaires?|heures"),
+      mots("affich\\w*"),
+      mots("obligatoires?|obligation|doivent|doit|dois|faut|oblige\\w*"),
+    ],
+    sauf: mots("comment|imprimer|clients?|terrasse|musique|ou"),
+    dit: {
+      titre: "Afficher les horaires de l'équipe",
+      texte:
+        "Si toute l'équipe suit le même horaire, il doit être affiché dans le restaurant. Si chacun a ses heures, comme souvent en restauration, il faut un décompte par personne : ALTAIR le tient avec le planning et la pointeuse. La page Affichage prépare les panneaux et l'imprimé du planning.",
+      page: { href: "/administratif/affichage", label: "Ouvrir l'affichage" },
+      certitude: "partielle",
+    },
+  },
   // Tour 80.
   {
     si: [
@@ -481,7 +691,10 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
-    si: [mots("hotte|extraction|extracteur"), mots("bruit\\w*|vibre\\w*|siffle\\w*|grince\\w*|aspire\\w*|tire")],
+    si: [
+      mots("hotte|extraction|extracteur"),
+      mots("sales?|grasse?s?|encrassee?s?|bouchee?s?|bruit\\w*|vibre\\w*|siffle\\w*|grince\\w*|aspire\\w*|tire"),
+    ],
     sauf: mots("combien|quand"),
     dit: {
       titre: "La hotte fait du bruit ou aspire mal",
@@ -4558,7 +4771,9 @@ const USAGES: readonly RegleDite[] = [
   // « Il y a un bug dans le planning » : un défaut du site, et non l'équipe du jour.
   {
     si: [
-      mots("bugs?|bugue?|erreur d affichage|(?:signaler|dire|remonter) (?:un |une )?(?:probleme|bug|erreur)"),
+      mots(
+        "bugs?|bugue?|erreurs? (?:sur|dans) (?:la |le |ma |mon |une )?(?:page|site|appli\\w*|tableau de bord)|erreur d affichage|(?:signaler|dire|remonter) (?:un |une )?(?:probleme|bug|erreur)",
+      ),
       mots("planning|page|pointeuse|altair|site|appli\\w*|module|tableau de bord|stock|menu"),
     ],
     sauf: mots("caisse|four|frigo\\w*"),

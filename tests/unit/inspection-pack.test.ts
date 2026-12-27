@@ -118,6 +118,25 @@ describe("dossier contrôle URSSAF", () => {
     expect(st({ ...base, medical: { lastVisit: null, nextDue: null, file: false } }).visite).toBe("manquant");
   });
 
+  it("salarié parti : une date dépassée après son départ n'est pas un retard (C12-244)", () => {
+    const visite = { lastVisit: "2024-01-01", nextDue: "2026-12-01", file: false };
+    expect(st({ ...base, leftOn: "2026-11-20", medical: visite }).visite).toBe("ok");
+    expect(st({ ...base, leftOn: "2026-12-05", medical: visite }).visite).toBe("alerte");
+    // Fin de contrat à venir : le retard d'aujourd'hui reste un retard.
+    expect(st({ ...base, leftOn: "2027-03-31", medical: visite }).visite).toBe("alerte");
+    const titre = {
+      nationality: "marocaine",
+      type: "Carte de résident",
+      expiry: "2026-11-25",
+      validFrom: null,
+      pending: false,
+      copy: true,
+    };
+    expect(st({ ...base, permit: titre }).titre).toBe("manquant");
+    expect(st({ ...base, leftOn: "2026-11-20", permit: titre }).titre).toBe("ok");
+    expect(st({ ...base, leftOn: "2026-11-28", permit: titre }).titre).toBe("manquant");
+  });
+
   it("résumé et liste « À faire » triée (manquant avant à vérifier)", () => {
     const rows = [
       {
