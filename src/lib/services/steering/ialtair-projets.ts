@@ -6,10 +6,11 @@ import { D, FORECAST_MAX_DAYS, Money, formatEUR } from "@/lib/finance";
 import { hasPermission } from "@/lib/auth/permissions";
 import { pluriel } from "@/lib/format/pluriel";
 import type { PeriodeLue } from "@/lib/ialtair/periode";
+import { normaliser } from "@/lib/ialtair/texte";
 import type { Simulation } from "@/lib/ialtair/precision";
 import { evolution, minuscule, valeur, type Bloc } from "@/lib/ialtair/reponse";
 import { addDaysIso } from "@/lib/reports/period";
-import { lateSalesOn } from "@/lib/services/finance/forecast";
+import { lateSalesOn, profitability } from "@/lib/services/finance/forecast";
 import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
 import { budgetBoard } from "@/lib/services/purchasing/purchase-budgets";
 import {
@@ -19,9 +20,39 @@ import {
   blocChiffres,
   lienPeriode,
   lienSite,
+  moisFini,
   type Demande,
 } from "@/lib/services/steering/ialtair-commun";
+import { manque } from "@/lib/services/steering/ialtair-finance-commun";
 import { ventes } from "@/lib/services/steering/ialtair-ventes";
+
+/** « Est-ce que je perds de l'argent ? » : la question porte sur le résultat, et non sur les ventes en moins. */
+const SUR_LE_RESULTAT = /(?<= |^)(?:rentables?|perd\w*|pertes?|benefices?|resultats?|gagn\w*|rouge|vert)(?= |$)/;
+
+/**
+ * Le résultat du dernier mois fini avec x % de ventes en plus ou en moins (C19-340) : marge après marchandises et commissions,
+ * loyer et salaires inchangés. Null sans le droit ou sans charges connues.
+ */
+async function resultatAvec(d: Demande, variation: D): Promise<{ texte: string; aSavoir: string[] } | null> {
+  if (!hasPermission(d.ctx, "finance.view")) return null;
+  const p = moisFini(d);
+  const { breakEven, result } = await profitability(d.ctx, d.ids, p.period, {});
+  const taux = breakEven.contributionMarginRate;
+  if (absent(taux) || absent(result.operatingResult) || absent(result.revenueHt)) return null;
+  const avant = Money.of(result.operatingResult.value!);
+  const effet = Money.of(result.revenueHt.value!)
+    .mul(new D(taux.value!).div(taux.unit === "percent" ? 100 : 1))
+    .mul(variation)
+    .div(100);
+  const apres = avant.add(effet).round();
+  return {
+    texte: `Votre résultat serait d'environ ${formatEUR(apres)} sur le mois, au lieu de ${formatEUR(avant)} (${p.dit})${apres.isNegative() ? " : vous perdriez de l'argent" : ""}. `,
+    aSavoir: [
+      ...manque(result),
+      "Résultat estimé avant impôt : les marchandises et les commissions suivent les ventes, le loyer et les salaires ne bougent pas.",
+    ],
+  };
+}
 
 const frDate = (d: string) => d.split("-").reverse().join("/");
 const pct = (d: D) => `${d.toDecimalPlaces(1, D.ROUND_HALF_UP).toString().replace(".", ",")} %`;
@@ -55,9 +86,12 @@ export async function simulation(d: Demande, s: Exclude<Simulation, { genre: "pr
   if (absent(v.ca)) return rien("Je n'ai aucune vente sur les 4 dernières semaines : je ne peux rien simuler.");
   if (s.genre === "ventes") {
     const taux = new D(s.nombre);
+    const effet = SUR_LE_RESULTAT.test(normaliser(d.ecrit).replace(/^\D*/, ""))
+      ? await resultatAvec(d, taux.times(s.sens))
+      : null;
     return blocChiffres(sujet, d, p, {
       ...base,
-      texte: `Avec ${pct(taux)} de ventes en ${s.sens > 0 ? "plus" : "moins"}, vous auriez fait ${formatEUR(Money.of(v.ca.value!).mul(taux).div(100).round())} HT de ${s.sens > 0 ? "plus" : "moins"} en 4 semaines.`,
+      texte: `${effet?.texte ?? ""}Avec ${pct(taux)} de ventes en ${s.sens > 0 ? "plus" : "moins"}, vous auriez fait ${formatEUR(Money.of(v.ca.value!).mul(taux).div(100).round())} HT de ${s.sens > 0 ? "plus" : "moins"} en 4 semaines.`,
       points: [
         s.sens > 0
           ? "Tout n'est pas du gain : vendre plus demande plus de marchandises, et parfois plus de personnel."
@@ -65,7 +99,7 @@ export async function simulation(d: Demande, s: Exclude<Simulation, { genre: "pr
       ],
       chiffres: [{ figure: v.ca }],
       certitude: "partielle",
-      aSavoir: ["C'est un calcul sur les 4 dernières semaines, pas une prévision."],
+      aSavoir: ["C'est un calcul sur les 4 dernières semaines, pas une prévision.", ...(effet?.aSavoir ?? [])],
     });
   }
   if (s.genre === "prix") {

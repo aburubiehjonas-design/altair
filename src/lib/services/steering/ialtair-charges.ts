@@ -127,6 +127,15 @@ export const charges: Reponseur = async (d) => {
     )
       ? `C'est ${pct1(Money.of(ligne!.amountHt).amount.div(ventesHt.amount).times(100))} du CA HT. `
       : "";
+  // « Quel est mon taux de charges ? » : toutes les charges face aux ventes HT de la même période (C19-341).
+  const partTotale =
+    !ligne &&
+    r.revenueHt.value !== null &&
+    r.chargesHt.value !== null &&
+    !Money.of(r.revenueHt.value).isZero() &&
+    /(?<= |^)(?:taux|pourcent\w*|%)(?= |$)/.test(d.texte)
+      ? `, soit ${pct1(Money.of(r.chargesHt.value).amount.div(Money.of(r.revenueHt.value).amount).times(100))} du CA HT`
+      : "";
   // « Mon loyer est trop cher ? » : le repère du métier à côté de sa part. Les autres charges n'en ont pas de sourcé.
   const repere =
     part && dite![2] === "loyer"
@@ -240,7 +249,7 @@ export const charges: Reponseur = async (d) => {
       ? `${plusTard ? "Cette période n'a pas commencé : voici seulement ce qui est déjà noté, d'autres charges viendront. " : ""}${
           fixes || variables || retire
             ? `${fixesPar}${parCouvert}${formatEUR(total!)} HT de charges ${[fixes ? "fixes" : variables ? "variables" : "", retire ? `hors ${retire.dit}` : ""].filter(Boolean).join(" ")}. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
-            : `${seule ? "" : fixesPar}${parCouvert}${seule}${part}${seule || parCouvert ? "Toutes charges : " : ""}${valeur(r.chargesHt)}${seule || parCouvert ? "" : " de charges"}.${ecart && !seule ? ` C'est ${ecart}.` : ""} La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
+            : `${seule ? "" : fixesPar}${parCouvert}${seule}${part}${seule || parCouvert ? "Toutes charges : " : ""}${valeur(r.chargesHt)}${seule || parCouvert ? "" : ` de charges${partTotale}`}.${ecart && !seule ? ` C'est ${ecart}.` : ""} La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
         }`
       : (situer ?? "Aucune charge n'est connue sur cette période."),
     ...(bouge ? { points: [`${ligne!.label} ${bouge}.`] } : {}),
