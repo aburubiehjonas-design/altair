@@ -82,6 +82,9 @@ describe("simulations stratégiques (FIN-STRATEGY-001 à 003)", () => {
     const m = simulateHire({ ...base, employerChargePct: null }, { grossMonthly: "2000" });
     expect(m.figures[0]).toMatchObject({ value: null, status: "missing" });
     expect(() => simulateHire(base, { grossMonthly: "abc" })).toThrow(StrategyInputError);
+    // C19-344 : « 2.000 » se lisait 2 € brut par mois.
+    expect(() => simulateHire(base, { grossMonthly: "2.000" })).toThrow("écrivez 2 000 sans point");
+    expect(() => simulateHire(base, { grossMonthly: "2 000,50", chargePct: "31.330" })).not.toThrow();
   });
 
   it("mensualités et capital empruntable (annuités constantes)", () => {

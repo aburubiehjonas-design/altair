@@ -305,6 +305,11 @@ describe("Idées et demandes à ALTAIR", () => {
       [waiting, day(10).toISOString()],
       [old, day(20).toISOString()],
     ]);
+    // Répondue sans changer de statut : rangée dans « En cours », elle ne disparaît pas des onglets (C14-232).
+    const enCours = async () => (await listRequests(altair.userId, { filter: "en-cours" })).items.map((i) => i.id);
+    expect(await enCours()).not.toContain(waiting);
+    await answerRequest(altair.userId, waiting, { status: "recue", seenStatus: "recue", message: "On regarde." });
+    expect(await enCours()).toContain(waiting);
     for (const id of [old, waiting]) await db.delete(F).where(eq(F.id, id));
   });
 

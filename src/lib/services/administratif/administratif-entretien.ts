@@ -11,6 +11,7 @@ import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/
 import type { TodoTask } from "@/lib/home/todo";
 import { addDays } from "@/lib/team/planning";
 import { servicesToPlan } from "@/lib/services/compliance/maintenance";
+import { costAwaited } from "@/lib/services/compliance/maintenance-repairs-commun";
 import { plannedVisits } from "@/lib/services/compliance/maintenance-passages";
 import { dayWords, visitMoment } from "@/lib/maintenance/passage";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -127,7 +128,7 @@ async function remindersOf(
               eq(P.status, "resolu"),
               lte(P.resolvedAt, repairedBefore),
               isNull(E.archivedAt),
-              sql`not exists (select 1 from maintenance_invoices mi where mi.issue_id = ${P.id} and mi.cancelled_at is null)`,
+              costAwaited,
             ),
           )
           .orderBy(asc(P.resolvedAt))

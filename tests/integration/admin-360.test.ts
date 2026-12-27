@@ -89,6 +89,10 @@ describe("comptes de tous les restaurants", () => {
     for (let i = 0; i < MAX_FAILED_LOGINS; i++) await login(email, "mauvais", { ip: `198.51.100.7`, userAgent: null });
     const locked = await searchAccounts(A.userId, { filter: "bloques" });
     expect(locked.items.map((x) => [x.id, x.lock])).toEqual([[R.userId, "verrou"]]);
+    // Le nombre de chaque filtre se lit sans l'ouvrir (C14-233).
+    const { counts, total } = await searchAccounts(A.userId, {});
+    expect(counts).toMatchObject({ tous: total, bloques: 1, desactives: 0 });
+    expect((await searchAccounts(A.userId, { filter: "jamais" })).total).toBe(counts.jamais);
     expect(await unlockAccount(A.userId, R.userId, META)).toEqual({ wasLocked: true });
     expect((await searchAccounts(A.userId, { filter: "bloques" })).total).toBe(0);
     expect(await unlockAccount(A.userId, R.userId, META)).toEqual({ wasLocked: false });
@@ -209,6 +213,16 @@ describe("journal de l'administration", () => {
     const j = await adminJournal(A.userId, { kind: "groupes" });
     expect(j.lines.map((l) => l.detail)).toEqual(expect.arrayContaining(["Groupe fictif", "Ancien"]));
     expect(j.lines.every((l) => l.client === null)).toBe(true);
+    // Le groupe encore là s'ouvre depuis sa ligne ; celui qui est supprimé n'a plus de page (C14-237).
+    expect(j.lines.find((l) => l.detail === "Groupe fictif")!.href).toBe(`/plateforme/groupes/${g.id}`);
+    expect(j.lines.filter((l) => l.detail === "Ancien").every((l) => l.href === null)).toBe(true);
+    // Un jour précis, à l'heure de Paris (C14-236).
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+    const of = async (since: string, until: string) =>
+      (await adminJournal(A.userId, { kind: "groupes", since, until })).total;
+    expect(await of(today, today)).toBe(j.total);
+    expect(await of("2020-01-01", "2020-01-02")).toBe(0);
+    expect(await of("pas une date", "")).toBe(j.total);
   });
 
   it("recherche par nom de groupe, même renommé ou supprimé, et le détail garde le nom (C14-070)", async () => {

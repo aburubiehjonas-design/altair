@@ -955,7 +955,7 @@ describe("contrôle qualité par plat", () => {
     );
     const checks = await listDishChecks(A.ctx, est, "2026-11-01", today);
     expect(checks).toHaveLength(2);
-    expect(dishStats(checks)[0]).toMatchObject({ count: 2, conform: 1, light: 1, avgDeltaG: -15 });
+    expect(dishStats(checks)[0]).toMatchObject({ count: 2, conform: 1, light: 1, temperatureKo: 0, avgDeltaG: -15 });
   });
 
   it("C01-360 : un contrôle mal saisi s'annule avec un motif, reste visible et ne compte plus", async () => {

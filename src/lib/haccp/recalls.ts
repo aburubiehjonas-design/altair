@@ -284,3 +284,9 @@ export function strengthOfTitle(title: string): RecallMatch["strength"] {
   if (t.includes(`(${STRENGTH_LABEL.probable.toLowerCase()})`)) return "probable";
   return "certain";
 }
+
+/**
+ * Pourquoi ce rappel vous concerne, relu dans le détail de l'écart. Le motif, le risque, la consigne et la fiche officielle ont
+ * déjà leur place sur la carte : sans motif publié, tout était écrit deux fois, adresse web comprise (C01-362).
+ */
+export const recallWhy = (detail: string): string => detail.split(/ (?:Motif|Risque|À faire|Fiche officielle) : /)[0]!;

@@ -8,6 +8,7 @@
  * empreinte des horaires signés. Si le planning de la période change ensuite, la signature n'est plus à jour : à signer
  * à nouveau. Une semaine est couverte par sa signature ou par celles des mois qui la contiennent.
  */
+import { myEmployee } from "@/lib/services/team/my-employee";
 import { seesCivilStatus } from "@/lib/services/team/team-commun";
 import { mustChangePassword, OWN_PASSWORD_REQUIRED } from "@/lib/services/team/own-password";
 import { groupBy } from "@/lib/cache/memo";
@@ -49,7 +50,13 @@ export function periodBounds(period: SignPeriod, anyDate: string): { start: stri
 }
 export function periodLabel(period: SignPeriod, start: string, end: string) {
   if (period === "mois") return `mois de ${frDate(start).replace(/^1er /, "")}`;
-  return `semaine du ${frDate(start)} au ${frDate(end)}`;
+  // « semaine du 1er février 2027 au 7 février 2027 » : la fin était coupée sur un téléphone. Mois et année une seule fois.
+  const [debut, fin] = [frDate(start), frDate(end)];
+  const commun = start.slice(0, 7) === end.slice(0, 7) ? 2 : start.slice(0, 4) === end.slice(0, 4) ? 1 : 0;
+  return `semaine du ${debut
+    .split(" ")
+    .slice(0, 3 - commun)
+    .join(" ")} au ${fin}`;
 }
 const asPeriod = (v: string): SignPeriod => {
   if (v !== "semaine" && v !== "mois") throw new PlanningSignatureError("Période inconnue.");
@@ -176,11 +183,7 @@ const coveringRange = (start: string, end: string) => {
 
 async function me(ctx: AccessContext, dbx: DB) {
   assertPermission(ctx, "self.view");
-  const [e] = await dbx
-    .select()
-    .from(schema.employees)
-    .where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.userId, ctx.userId)))
-    .orderBy(sql`${schema.employees.archivedAt} IS NULL DESC`, desc(schema.employees.createdAt));
+  const e = await myEmployee(ctx, dbx);
   if (!e) throw new PlanningSignatureError("Votre compte n'est relié à aucune fiche salarié.");
   return e;
 }
@@ -943,7 +946,7 @@ export async function sendForSignature(
       await settleNotifications(tx, ctx.organizationId, { kinds: ["planning"], href, userIds: [e.userId!] });
       const r = await dispatchNotification(tx, ctx.organizationId, [e.userId!], {
         category: "planning",
-        title: `Votre planning à signer : ${label}`,
+        title: `Planning à signer : ${label}`,
         body: "Vérifiez vos horaires et signez en un clic dans Mon planning.",
         href,
         email: ({ cfg }) => ({

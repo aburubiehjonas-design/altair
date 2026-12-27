@@ -11,6 +11,7 @@ import { seulementRefus } from "@/lib/errors";
 import { activeMailConfig } from "@/lib/services/core/mail";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { loyaltyStatesFor } from "@/lib/services/marketing/loyalty";
+import { birthdayNear } from "@/lib/marketing/rules";
 import { loadCustomer } from "@/lib/services/reservations/customers";
 import { visitNotStamped } from "@/lib/services/reservations/visits";
 
@@ -28,6 +29,8 @@ export interface Guest {
   vip: boolean;
   allergies: string | null;
   preferences: string | null;
+  /** Anniversaire fêté à trois jours près de la réservation (AAAA-MM-JJ), sinon null (C04-311). */
+  birthday: string | null;
   /** Récompense de fidélité gagnée et pas encore remise. */
   reward: string | null;
   /** Réservations où le client n'est pas venu dans cet établissement. */
@@ -50,7 +53,7 @@ async function guestsOf(
   if (!ids.length || !hasPermission(ctx, "customers.view")) return new Map();
   const C = schema.customers;
   const people = await dbx
-    .select({ id: C.id, vip: C.vip, allergies: C.allergies, preferences: C.preferences })
+    .select({ id: C.id, vip: C.vip, allergies: C.allergies, preferences: C.preferences, birthday: C.birthday })
     .from(C)
     .where(and(eq(C.organizationId, ctx.organizationId), isNull(C.anonymizedAt), anyUuid(C.id, ids)));
   const loyalty = await loyaltyStatesFor(ctx.organizationId, establishmentId, today, dbx, ids);
@@ -136,7 +139,8 @@ async function allergyTwins(
 /**
  * Réservations à venir, regroupées par jour avec le total des couverts : `days` pour les 14 prochains jours, `later` au-delà
  * (la page publique accepte jusqu'à un an d'avance : une demande lointaine doit se voir et se confirmer, C04-039).
- * `toRecord` : réservations confirmées des 7 derniers jours dont personne n'a noté la venue. Une réservation « Non venue »
+ * `toRecord` : réservations confirmées des 7 derniers jours dont personne n'a noté la venue, et demandes jamais confirmées
+ * ni refusées : elles disparaissaient à minuit sans que personne ne le sache (C04-304). Une réservation « Non venue »
  * reste visible le jour même (pour corriger), sans compter dans les couverts. `told` : un e-mail préviendra le client.
  * `allergyHidden` : une allergie est notée, sur une fiche que cette personne ne peut pas lire.
  * `stamped` : sa carte de fidélité a été tamponnée pendant la réservation, il est donc venu (C04-300).
@@ -146,6 +150,7 @@ export async function upcomingReservations(
   establishmentId: string,
   today: string,
   dbx: DB = defaultDb,
+  now: Date = new Date(),
 ) {
   assertPermission(ctx, "reservations.view");
   await requireEstablishment(ctx, establishmentId, dbx);
@@ -166,6 +171,7 @@ export async function upcomingReservations(
       source: R.source,
       request: R.request,
       customerId: R.customerId,
+      startsAt: R.startsAt,
       stamped: sql<boolean>`not (${visitNotStamped})`,
     })
     .from(R)
@@ -183,14 +189,29 @@ export async function upcomingReservations(
   const guests = await guestsOf(ctx, establishmentId, [...new Set(expected.filter((x) => x !== null))], today, dbx);
   const unknown = read.filter((r) => r.day >= today && !guests.get(r.customerId ?? "")?.allergies);
   const twins = await allergyTwins(ctx, unknown, dbx);
-  const rows = read.map(({ customerId, ...r }) => {
+  // Même contact, même jour : souvent une réservation refaite sans annuler la première, deux tables gardées (C04-305).
+  const contacts = (r: { phone: string | null; email: string | null }) =>
+    [r.phone, r.email?.trim().toLowerCase()].filter((x) => !!x);
+  const sameDay = (r: (typeof read)[number]) =>
+    r.day >= today && isCounted(r.status)
+      ? (byDay.get(r.day) ?? [])
+          .filter((x) => x.id !== r.id && contacts(x).some((k) => contacts(r).includes(k)))
+          .map((x) => x.time)
+      : [];
+  const byDay = new Map<string, typeof read>();
+  for (const r of read) if (isCounted(r.status)) byDay.set(r.day, [...(byDay.get(r.day) ?? []), r]);
+  const rows = read.map(({ customerId, startsAt, ...r }) => {
+    const over = startsAt <= now;
     const known = (r.day >= today && customerId && guests.get(customerId)) || null;
     const keys = [customerId ?? "", r.phone ?? "", r.email?.trim().toLowerCase() ?? ""];
     const twin = keys.map((k) => twins.seen.get(k)).find(Boolean) ?? null;
     return {
       ...r,
-      told: mailReady && !!r.email,
-      guest: known && { ...known, twin: known.allergies ? null : twin },
+      /** L'heure est passée : plus aucun e-mail ne part au client. */
+      over,
+      told: mailReady && !!r.email && !over,
+      sameDay: sameDay({ ...r, customerId, startsAt }),
+      guest: known && { ...known, birthday: birthdayNear(known.birthday, r.day), twin: known.allergies ? null : twin },
       allergyHidden: r.day >= today && !known?.allergies && !(known && twin) && keys.some((k) => twins.hidden.has(k)),
     };
   });
@@ -229,7 +250,7 @@ export async function upcomingReservations(
     days: [...days.values()].filter((d) => d.day <= lastDay),
     later: [...days.values()].filter((d) => d.day > lastDay),
     cancelled: cancelled.map(({ email, ...r }) => ({ ...r, told: mailReady && !!email })),
-    toRecord: rows.filter((r) => r.day < today && r.status === "confirmee"),
+    toRecord: rows.filter((r) => r.day < today && (r.status === "confirmee" || r.status === "en_attente")),
     fromGoogle: future.filter((r) => r.source === "google" && r.day <= lastDay && isCounted(r.status)).length,
     pending: future.filter((r) => r.status === "en_attente").length,
   };

@@ -4,6 +4,7 @@
  * cherchée que si la page du résultat s'ouvre pour ce rôle, dans ses restaurants. Lecture seule.
  */
 import { and, asc, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { DEVICE_KINDS, deviceLabel } from "@/lib/admin/safety";
 import { CONTACT_TRADES, formatPhone, tradeOf } from "@/lib/administratif/directory";
 import { schema, type DB } from "@/lib/db/pool";
 import { contientMots, pertinence } from "@/lib/db/contient";
@@ -108,11 +109,13 @@ export function moreFamilies({ ctx, q, montant, ests, today, dbx }: MoreSearch):
             // Retirée de Pennylane : trouvable, mais jamais annoncée « à payer » (C19-201).
             x.gone
               ? "retirée de Pennylane"
-              : x.paid === "paid"
-                ? "payée"
-                : x.paid === "unpaid"
-                  ? "à payer"
-                  : x.paid === "partial" && "payée en partie",
+              : x.amount?.startsWith("-")
+                ? "avoir"
+                : x.paid === "paid"
+                  ? "payée"
+                  : x.paid === "unpaid"
+                    ? "à payer"
+                    : x.paid === "partial" && "payée en partie",
           ),
           href: `/finance/factures/${x.id}`,
           est: x.est,
@@ -191,6 +194,38 @@ export function moreFamilies({ ctx, q, montant, ests, today, dbx }: MoreSearch):
           title: x.name,
           detail: parts(tradeOf(x.trade).label, x.contact, formatPhone(x.phone)),
           href: `/administratif/annuaire?${new URLSearchParams({ e: x.est, q: x.name })}#prestataires`,
+          est: x.est,
+        })),
+    });
+
+    // « extincteur », « trousse de secours », « coupure gaz » : où ils sont, comme au registre de sécurité (C06-237).
+    const S = schema.safetyDevices;
+    const moyens = DEVICE_KINDS.filter((k) => k.code !== "autre" && q.trim() && trouveMots(k.label, q)).map(
+      (k) => k.code as string,
+    );
+    out.push({
+      key: "securite",
+      label: "Moyens de secours",
+      run: async (max) =>
+        (
+          await dbx
+            .select({ id: S.id, est: S.establishmentId, kind: S.kind, location: S.location, detail: S.detail })
+            .from(S)
+            .where(
+              and(
+                eq(S.organizationId, org),
+                inArray(S.establishmentId, ids),
+                isNull(S.archivedAt),
+                or(contientMots([S.location, S.detail], q), moyens.length ? inArray(S.kind, moyens) : undefined),
+              ),
+            )
+            .orderBy(asc(S.kind), asc(S.location), asc(S.id))
+            .limit(max)
+        ).map((x) => ({
+          id: x.id,
+          title: `${deviceLabel(x.kind)} : ${x.location}`,
+          detail: x.detail ?? "",
+          href: `/administratif/securite?e=${x.est}#moyens`,
           est: x.est,
         })),
     });

@@ -20,9 +20,16 @@ export async function loadScope(
     postalCode: r.e.postalCode,
   }));
   // Compte sans établissement (le dernier a été supprimé, v0.156) : les modules n'ont rien à afficher ; la direction est
-  // conduite à l'administration pour en créer un, les autres voient l'accueil (allowEmpty) ou leur profil.
+  // conduite à l'administration pour en créer un, les autres à l'accueil, ou à leur profil s'ils n'ont pas d'accueil : les
+  // deux disent pourquoi (C08-250). Avant, chaque page ouvrait le profil sans un mot.
   if (!ests.length && !opts.allowEmpty)
-    redirect(hasPermission(ctx, "structure.manage") ? "/administration?vide=1" : "/profil");
+    redirect(
+      hasPermission(ctx, "structure.manage")
+        ? "/administration?vide=1"
+        : hasPermission(ctx, "dashboard.view")
+          ? "/"
+          : "/profil?vide=1",
+    );
   // Bouton « Restaurant » des applications (v0.333) : l'établissement retenu sert quand l'adresse n'en précise pas.
   const remembered = sp.e
     ? null

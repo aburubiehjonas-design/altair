@@ -691,7 +691,7 @@ describe("aide : questions tapées en plein service", () => {
     ["je me suis trompé de montant acompte", "annuler-mon-acompte"],
     ["mauvaise photo transport", "envoyer-mon-justificatif-de-transport"],
     ["pointer depuis mon telephone", "pointer-avec-mon-telephone"],
-    ["je ne reçois pas le code pour signer", "signer-un-document"],
+    ["je ne reçois pas le code pour signer", "signer-avec-un-code-recu-par-e-mail"],
     ["position introuvable", "pointer-avec-mon-telephone"],
     ["je travaille pour deux restaurants", "passer-a-mon-autre-employeur"],
     ["changer de société dans mon espace", "passer-a-mon-autre-employeur"],

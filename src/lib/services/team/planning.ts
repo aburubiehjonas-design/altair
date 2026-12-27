@@ -2,6 +2,7 @@
  * Planning (lot 4, étape 2) : shifts, repos et absences, duplication et publication de semaine, contrôles HCR, compteurs.
  * Lecture : team.view. Écriture : team.manage. Toute écriture est auditée et marque la semaine « modifiée depuis publication ».
  */
+import { logged } from "@/lib/fallback";
 import { type ABSENCE_KIND_CODES } from "@/lib/db/value-lists";
 import { allFor } from "@/lib/db/concurrency";
 import { and, eq, sql, ne, inArray, asc, or, isNull, gte, lte } from "drizzle-orm";
@@ -948,6 +949,7 @@ export async function setWeekPublished(
   let emailed = 0,
     missed: string[] = [];
   let nowPublished = false;
+  const at = new Date();
   await dbx.transaction(async (tx) => {
     // Deux appuis sur « Publier » : le second attend, puis ne trouve rien de nouveau à annoncer à l'équipe.
     await unSeulGeste(tx, `publication:${establishmentId}:${monday}`);
@@ -968,11 +970,12 @@ export async function setWeekPublished(
     }
     nowPublished = team ? published || (teams !== null && teams.length > 0) : published;
     const set = {
-      publishedAt: nowPublished ? new Date() : null,
+      publishedAt: nowPublished ? at : null,
       publishedBy: nowPublished ? ctx.userId : null,
       publishedTeams: nowPublished ? teams : null,
       changedAt: null,
-      ...(nowPublished ? {} : { publishedPdf: null }),
+      // Refait juste après : un ancien PDF ne passe jamais pour celui de cette publication (C13-227).
+      publishedPdf: null,
     };
     await tx
       .insert(schema.planningWeeks)
@@ -1011,15 +1014,23 @@ export async function setWeekPublished(
     });
   });
   // Archive : PDF de ce qui est publié (toutes équipes ou équipes publiées), régénéré à chaque publication.
-  if (nowPublished) {
-    const { bytes } = await weekPlanningPdf(ctx, establishmentId, monday, { publishedOnly: true }, dbx);
-    await dbx
-      .update(schema.planningWeeks)
-      .set({ publishedPdf: Buffer.from(bytes) })
-      .where(
-        and(eq(schema.planningWeeks.establishmentId, establishmentId), eq(schema.planningWeeks.weekStart, monday)),
-      );
-  }
+  // Un échec ici ne dit pas « non publié » à tort, l'équipe est déjà prévenue : le PDF se refait à l'ouverture.
+  if (nowPublished)
+    await weekPlanningPdf(ctx, establishmentId, monday, { publishedOnly: true }, dbx)
+      .then(({ bytes }) =>
+        dbx
+          .update(schema.planningWeeks)
+          .set({ publishedPdf: Buffer.from(bytes) })
+          .where(
+            and(
+              eq(schema.planningWeeks.establishmentId, establishmentId),
+              eq(schema.planningWeeks.weekStart, monday),
+              // Publiée de nouveau entre-temps : c'est l'autre PDF qui compte.
+              eq(schema.planningWeeks.publishedAt, at),
+            ),
+          ),
+      )
+      .catch(logged("planning-pdf-publie", null));
   // Salariés sans accès à ALTAIR dont l'e-mail n'est pas parti (C16-195) : la publication le dit, avec la raison.
   return { emailed, missed, limit: missed.length > 0 && (await mailLimitReached(ctx.organizationId, dbx)) };
 }

@@ -3,7 +3,7 @@
  * que l'accueil taisait. Thermomètres à vérifier, publications en échec ou à valider, groupes à valider, réponses publiées
  * à corriger. Règles pures, une ligne par sorte et par restaurant.
  */
-import { plural, tallyTitle, type TodoTask } from "@/lib/home/todo";
+import { dayMonth, plural, tallyTitle, type TodoTask } from "@/lib/home/todo";
 import { addDays } from "@/lib/team/planning";
 import { leadHref } from "@/lib/commercial/rules";
 
@@ -97,6 +97,8 @@ export function fromMarketingWaiting(
     newsToApprove?: readonly { id: string }[];
     /** Clients sans réponse (C04-259) : réservations à confirmer, `href` au premier jour, et demandes de groupe jamais rappelées. */
     waiting?: { bookings: number; href: string; requests: readonly { id: string }[] } | null;
+    /** Clients attendus un jour noté fermé (C08-253) : `href` au premier de ces jours. */
+    whileClosed?: { count: number; firstDay: string | null; href: string } | null;
     /** Publications Xiaohongshu préparées, dont l'heure n'est pas passée. */
     xhs: number;
   },
@@ -105,6 +107,23 @@ export function fromMarketingWaiting(
   const out: TodoTask[] = [];
   const own = { module: "marketing" as const };
   const calls = w.waiting?.requests ?? [];
+  if (w.whileClosed?.count && w.whileClosed.firstDay)
+    out.push(
+      line(
+        "marketing-fermeture",
+        w.whileClosed.count,
+        { one: "Réservation", many: "Réservations", end: " un jour de fermeture" },
+        place,
+        {
+          ...own,
+          level: "urgent",
+          minutes: 5 * w.whileClosed.count,
+          detail: `le ${dayMonth(w.whileClosed.firstDay)}, prévenir ${w.whileClosed.count > 1 ? "ces clients" : "le client"}`,
+          href: w.whileClosed.href,
+          action: "Prévenir",
+        },
+      ),
+    );
   if (w.waiting?.bookings)
     out.push(
       line(

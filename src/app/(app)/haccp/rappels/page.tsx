@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { recallWhy } from "@/lib/haccp/recalls";
 import { recallOverview, strengthOfTitle, type RecallRow } from "@/lib/services/haccp/product-recalls";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, Input, PageHeader } from "@/components/ui/primitives";
@@ -77,7 +78,7 @@ function RecallCard({ r, canRecord, canManage }: { r: RecallRow; canRecord: bool
           )
         ) : null}
       </div>
-      {r.action?.detail && <p className="mt-2 text-sm text-fg">{r.action.detail.split(" Motif :")[0]}</p>}
+      {r.action?.detail && <p className="mt-2 text-sm text-fg">{recallWhy(r.action.detail)}</p>}
       <dl className="mt-2 grid gap-1 text-sm text-muted">
         {r.reason && (
           <div>

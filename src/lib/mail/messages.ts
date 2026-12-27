@@ -76,7 +76,7 @@ export function memberInvitationMail(o: {
 }) {
   return {
     subject: `${o.organization} : votre accès à ALTAIR`,
-    text: `Bonjour ${o.name},\n\nVous avez été invité(e) dans ALTAIR, l'outil de gestion ${deLieu(o.organization)}, avec le rôle « ${o.role} ».\n\nChoisissez votre mot de passe avec ce lien personnel (valable jusqu'au ${frDateTime(o.expiresAt)}, utilisable une fois) :\n${o.link}\n\nSi vous n'attendiez pas cet e-mail, ignorez-le.${sign(o.sender)}`,
+    text: `Bonjour ${o.name},\n\nVous avez reçu une invitation dans ALTAIR, l'outil de gestion ${deLieu(o.organization)}, avec le rôle « ${o.role} ».\n\nChoisissez votre mot de passe avec ce lien personnel (valable jusqu'au ${frDateTime(o.expiresAt)}, utilisable une fois) :\n${o.link}\n\nSi vous n'attendiez pas cet e-mail, ignorez-le.${sign(o.sender)}`,
   };
 }
 
@@ -257,7 +257,7 @@ export function signatureReminderMail(o: {
 }) {
   return {
     subject: docInSubject("Rappel : document à signer", o.title, ", "),
-    text: `Bonjour ${o.firstName},\n\n${o.organization} attend toujours votre signature électronique pour : ${o.title}.\n\nVoici votre lien personnel (le lien précédent ne fonctionne plus), valable jusqu'au ${frDateTime(o.expiresAt)} :\n${o.link}\n\nVous pouvez aussi signer depuis votre espace salarié ALTAIR (Mon profil). Si vous ne souhaitez pas signer, indiquez-le depuis le lien : votre responsable sera prévenu.\n\nNe transférez pas cet e-mail : le lien vous est personnel.${sign(o.sender)}`,
+    text: `Bonjour ${o.firstName},\n\n${o.organization} attend toujours votre signature électronique pour : ${o.title}.\n\nVoici votre lien personnel (le lien précédent ne fonctionne plus), valable jusqu'au ${frDateTime(o.expiresAt)} :\n${o.link}\n\nVous pouvez aussi signer depuis votre espace salarié ALTAIR, onglet Documents. Si vous ne souhaitez pas signer, indiquez-le depuis le lien : votre responsable sera prévenu.\n\nNe transférez pas cet e-mail : le lien vous est personnel.${sign(o.sender)}`,
   };
 }
 
@@ -283,7 +283,7 @@ export function signatureDoneMail(o: {
     subject: docInSubject(o.forEmployer ? `Document signé par ${o.employee}` : "Document signé", o.title),
     text: o.forEmployer
       ? `Bonjour,\n\n${o.employee} a signé « ${o.title} » le ${frDateTime(o.signedAt)}.\nLe document signé, avec son certificat de signature, est joint et rangé sur la fiche du salarié (onglet Documents).${sign(o.sender)}`
-      : `Bonjour ${o.firstName},\n\nVous avez signé « ${o.title} » le ${frDateTime(o.signedAt)}. Votre exemplaire signé est joint à cet e-mail et reste disponible dans votre espace salarié (Mon profil).${sign(o.sender)}`,
+      : `Bonjour ${o.firstName},\n\nVous avez signé « ${o.title} » le ${frDateTime(o.signedAt)}. Votre exemplaire signé est joint à cet e-mail et reste disponible dans votre espace salarié ALTAIR, onglet Documents.${sign(o.sender)}`,
   };
 }
 

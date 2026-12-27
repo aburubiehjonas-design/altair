@@ -105,12 +105,14 @@ export const GOOGLE_ACTIONS: PromoAction[] = [
     title: "Relier les réseaux d'ALTAIR au site",
     detail:
       "Enregistrez les adresses des comptes ALTAIR dans « Réseaux sociaux » : elles s'affichent en bas du site et sont annoncées à Google, qui relie ainsi la marque à ses comptes.",
+    href: "/plateforme/notoriete/reseaux",
   },
   {
     id: "stores",
     title: "Mots-clés dans les fiches App Store et Google Play",
     detail:
       "Les fiches des applications sont des pages que Google affiche aussi. Recollez les mots-clés ci-contre dans App Store Connect (champ « Mots-clés » de chaque application), puis cochez.",
+    href: "https://appstoreconnect.apple.com/apps",
   },
   {
     id: "partenaires",

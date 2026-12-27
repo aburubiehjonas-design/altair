@@ -199,9 +199,18 @@ describe("chiffres clés (lot A rachat)", () => {
     await db.update(schema.organizations).set({ suspendedAt: new Date() }).where(eq(schema.organizations.id, S.org.id));
     const d = await dataRoom(A.userId);
     expect(d.accounts.suspended).toBe(before.accounts.suspended + 1);
+    // Suppression prévue : une seule fois, dans les fermetures, comme sur la page Clients (C14-240).
+    const closing = (at: Date | null) =>
+      db.update(schema.organizations).set({ closureRequestedAt: at }).where(eq(schema.organizations.id, S.org.id));
+    await closing(new Date());
+    expect((await dataRoom(A.userId)).accounts).toMatchObject({
+      suspended: before.accounts.suspended,
+      closing: before.accounts.closing + 1,
+    });
+    await closing(null);
     expect(moduleOfAction("duerp.unit_update")).toBe("Administratif");
     const csv = dataRoomCsv(d);
-    expect(csv).toContain(`Dont suspendus;${d.accounts.suspended}`);
+    expect(csv).toContain(`Dont suspendus (hors fermetures demandées);${d.accounts.suspended}`);
     expect(csv).toContain(`${d.weekly.at(-1)!.week} (en cours);`);
     expect(csv).toContain(`${d.churn.at(-1)!.month} (en cours);`);
     expect(csv).not.toContain(`${d.weekly.at(-2)!.week} (en cours);`);

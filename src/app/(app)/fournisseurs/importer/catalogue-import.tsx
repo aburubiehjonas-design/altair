@@ -8,6 +8,7 @@ import { CheckCircle2, FileSpreadsheet, Upload, X } from "lucide-react";
 import { importCatalogueAction, previewCatalogueAction, type CatalogueState } from "../actions";
 import { Alert, Badge, Button } from "@/components/ui/primitives";
 import { formatUnitPrice } from "@/lib/finance/format";
+import { mergeImportFiles } from "@/lib/purchasing/import-files";
 import { cn } from "@/components/ui/cn";
 import { envoiSansCoupure, MESSAGE_COUPURE } from "@/lib/web/coupure-reseau";
 
@@ -22,6 +23,7 @@ const DAY_SHORT = ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"];
 export function CatalogueImport() {
   const input = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
   const [over, setOver] = useState(false);
   const [state, setState] = useState<CatalogueState>({ status: "idle" });
   const [skip, setSkip] = useState<Set<string>>(new Set());
@@ -33,6 +35,7 @@ export function CatalogueImport() {
     return fd;
   };
   const read = (list: File[]) => {
+    setNotice(null);
     setFiles(list);
     setSkip(new Set());
     if (!list.length) {
@@ -50,10 +53,11 @@ export function CatalogueImport() {
       ),
     );
   };
-  const add = (fl: FileList | null) =>
-    read(
-      [...files, ...Array.from(fl ?? [])].filter((f, i, a) => a.findIndex((x) => x.name === f.name) === i).slice(0, 5),
-    );
+  const add = (fl: FileList | null) => {
+    const r = mergeImportFiles(files, Array.from(fl ?? []));
+    read(r.files);
+    setNotice(r.notice);
+  };
   const run = () => {
     if (state.status !== "preview") return;
     const fd = form(files);
@@ -162,6 +166,7 @@ export function CatalogueImport() {
           ))}
         </ul>
       )}
+      {notice && <Alert tone="warning" title={notice} />}
       {pending && <p className="text-sm text-muted">Lecture…</p>}
       {state.status === "error" && <Alert tone="danger" title={state.message} />}
       {state.status === "preview" && (

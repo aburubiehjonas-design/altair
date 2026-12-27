@@ -1,5 +1,6 @@
 /** Recherche rapide : lignes proposées pour ce qui est tapé, et message quand il en manque. */
 import { parseStringList } from "@/lib/react/use-stored";
+import { SPLIT_NOTICE } from "@/lib/search/phrase";
 import { matchPages, recentPages, type QuickPage } from "@/lib/shell/quick";
 import type { SearchGroup } from "@/lib/services/core/search";
 
@@ -102,5 +103,7 @@ export function quickNotice(answered: boolean, found: Found, rows: Row[]): strin
           ? found.answer
           : rows.every((r) => r.kind === "all")
             ? "Aucun résultat. Vérifiez l'orthographe ou essayez une partie du nom."
-            : null;
+            : found.groups.some((g) => g.split)
+              ? SPLIT_NOTICE
+              : null;
 }

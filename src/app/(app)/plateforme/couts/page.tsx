@@ -53,7 +53,7 @@ export default async function PlatformCostsPage() {
   const balances = recent.slice(0, Math.max(3, recent.findLastIndex((m) => m.cost || !m.received.isZero()) + 1));
   const tiles: [string, Money | null, string][] = [
     ["Coût d'ALTAIR ce mois-ci", c.total, monthFr(c.month)],
-    ["Par restaurant ouvert", c.perRestaurant, pluriel(nf.format(c.restaurants), "restaurant")],
+    ["Par restaurant ouvert", c.perRestaurant, `${pluriel(nf.format(c.restaurants), "restaurant")}, hors suspendus`],
     ["Sur un an à ce rythme", c.yearly, "12 mois aux prix d'aujourd'hui"],
   ];
   return (
@@ -342,7 +342,7 @@ export default async function PlatformCostsPage() {
                 <li key={u.id} className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
                   <Link
                     href={`/plateforme/${u.id}`}
-                    className="inline-flex min-h-6 min-w-0 items-center break-words font-medium text-accent hover:underline pointer-coarse:min-h-11"
+                    className="inline-flex min-h-8 min-w-0 items-center break-words font-medium text-accent hover:underline pointer-coarse:min-h-11"
                   >
                     {u.name}
                   </Link>

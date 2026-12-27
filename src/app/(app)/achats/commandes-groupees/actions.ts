@@ -12,6 +12,7 @@ import {
   addGroupEstablishment,
   cancelOrderGroup,
   confirmOrderGroup,
+  rescheduleOrderGroup,
   createOrderGroup,
   getOrderGroup,
   sendOrderGroup,
@@ -104,6 +105,23 @@ export async function setGroupDateAction(_p: FormState, f: FormData): Promise<Fo
   }
   refresh();
   return { status: "success", message: "Date de livraison changée sur tous les bons." };
+}
+
+/** Le fournisseur livre un autre jour : tous les bons encore attendus changent, rien ne lui est envoyé. */
+export async function rescheduleGroupAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("purchases.manage");
+  let n: number;
+  try {
+    n = await rescheduleOrderGroup(s.ctx, str(f, "id"), str(f, "expectedDate"));
+  } catch (e) {
+    return fail(e);
+  }
+  refresh();
+  return {
+    status: "success",
+    message: `Jour de livraison changé sur ${pluriel(n, "bon")}. Aucun message n'est parti au fournisseur.`,
+  };
 }
 
 export async function confirmGroupAction(_p: FormState, f: FormData): Promise<FormState> {

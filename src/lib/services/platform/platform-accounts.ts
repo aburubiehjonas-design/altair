@@ -55,7 +55,14 @@ export async function searchAccounts(
   adminUserId: string,
   input: { q?: string; filter?: AccountFilter; page?: number },
   dbx: DB = defaultDb,
-): Promise<{ items: PlatformAccount[]; total: number; page: number; pages: number }> {
+): Promise<{
+  items: PlatformAccount[];
+  /** Comptes de chaque filtre, pour la même recherche. */
+  counts: Record<AccountFilter, number>;
+  total: number;
+  page: number;
+  pages: number;
+}> {
   await assertPlatformAdmin(adminUserId, dbx);
   return withoutTenant(async () => {
     const u = schema.users,
@@ -77,25 +84,32 @@ export async function searchAccounts(
       );
     }
     const filter = input.filter ?? "tous";
-    if (filter === "jamais") conds.push(sql`${u.lastLoginAt} IS NULL AND ${u.disabledAt} IS NULL`);
-    if (filter === "desactives") conds.push(sql`${u.disabledAt} IS NOT NULL`);
-    if (filter === "bloques") {
-      // Mêmes compteurs que la connexion. Le nombre d'essais du compte ne suffit pas : une connexion réussie sur un appareil
-      // connu le remet à zéro alors que les autres appareils restent bloqués (C14-104).
-      const all = await dbx
-        .select({ id: u.id, email: u.email, username: u.username })
-        .from(u)
-        .where(isNull(u.disabledAt));
-      const locked = [...(await accountLocks(all, dbx)).keys()];
-      if (!locked.length) return { items: [], total: 0, page: 1, pages: 1 };
-      conds.push(inArray(u.id, locked));
-    }
-    const where = and(...conds);
-    const [c] = await dbx
-      .select({ n: sql<number>`count(*)::int` })
+    // Mêmes compteurs que la connexion. Le nombre d'essais du compte ne suffit pas : une connexion réussie sur un appareil
+    // connu le remet à zéro alors que les autres appareils restent bloqués (C14-104).
+    const active = await dbx
+      .select({ id: u.id, email: u.email, username: u.username })
       .from(u)
-      .where(where);
-    const total = c?.n ?? 0;
+      .where(isNull(u.disabledAt));
+    const locked = [...(await accountLocks(active, dbx)).keys()];
+    const only: Record<AccountFilter, SQL> = {
+      tous: sql`true`,
+      bloques: locked.length ? inArray(u.id, locked) : sql`false`,
+      jamais: sql`(${u.lastLoginAt} IS NULL AND ${u.disabledAt} IS NULL)`,
+      desactives: sql`${u.disabledAt} IS NOT NULL`,
+    };
+    const base = and(...conds);
+    const [c] = await dbx
+      .select({
+        tous: sql<number>`count(*)::int`,
+        bloques: sql<number>`count(*) filter (where ${only.bloques})::int`,
+        jamais: sql<number>`count(*) filter (where ${only.jamais})::int`,
+        desactives: sql<number>`count(*) filter (where ${only.desactives})::int`,
+      })
+      .from(u)
+      .where(base);
+    const counts = c as Record<AccountFilter, number>;
+    const where = and(base, only[filter]);
+    const total = counts[filter];
     const pages = Math.max(1, Math.ceil(total / ACCOUNTS_PER_PAGE));
     const page = Math.min(pages, Math.max(1, Math.trunc(input.page ?? 1) || 1));
     const users = await dbx
@@ -113,7 +127,7 @@ export async function searchAccounts(
       .orderBy(sql`${u.lastLoginAt} DESC NULLS LAST`, u.id)
       .limit(ACCOUNTS_PER_PAGE)
       .offset((page - 1) * ACCOUNTS_PER_PAGE);
-    if (!users.length) return { items: [], total, page, pages };
+    if (!users.length) return { items: [], counts, total, page, pages };
     const [links, locks] = await Promise.all([
       dbx
         .select({ userId: m.userId, id: o.id, name: o.name, role: m.role, suspendedAt: o.suspendedAt })
@@ -145,6 +159,7 @@ export async function searchAccounts(
           .filter((l) => l.userId === x.id)
           .map((l) => ({ id: l.id, name: l.name, role: l.role, suspended: !!l.suspendedAt })),
       })),
+      counts,
       total,
       page,
       pages,

@@ -1,6 +1,6 @@
 import { closeInvites } from "@/lib/services/account/close-invites";
 import { randomBytes } from "node:crypto";
-import { eq, and, isNull, desc, sql } from "drizzle-orm";
+import { eq, and, isNull, desc, ne, sql } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { userColumns } from "@/lib/db/user-columns";
@@ -11,6 +11,7 @@ import {
   hasPermission,
   effectivePermissions,
   PermissionDeniedError,
+  canAccessEstablishment,
 } from "@/lib/auth/permissions";
 import { isErasedEmail } from "@/lib/services/account/account-erasure";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -276,6 +277,27 @@ export async function grantEmployeeAccess(
       });
     }
     const user = u!;
+    // Mon espace montre une seule fiche par compte : reliée à la fiche d'un second restaurant, la personne perdait le
+    // planning du premier (tour 98).
+    const E = schema.employees;
+    const [autre] = await tx
+      .select({ id: E.establishmentId, est: schema.establishments.name })
+      .from(E)
+      .innerJoin(schema.establishments, eq(schema.establishments.id, E.establishmentId))
+      .where(
+        and(
+          eq(E.organizationId, ctx.organizationId),
+          eq(E.userId, user.id),
+          ne(E.id, e.id),
+          isNull(E.archivedAt),
+          e.userId === user.id ? sql`false` : undefined,
+        ),
+      )
+      .limit(1);
+    if (autre)
+      throw new SpaceError(
+        `Cet e-mail ouvre déjà l'espace d'une autre fiche${canAccessEstablishment(ctx, autre.id) ? ` (${autre.est})` : ""}. Si c'est la même personne, gardez une seule fiche : dans la même société, elle se planifie en prêt dans l'autre restaurant. Sinon, corrigez l'e-mail de cette fiche.`,
+      );
     const repris = pw ? validatePasswordPolicy(pw, user) : null;
     if (repris) throw new SpaceError(repris);
     const [m] = await tx
