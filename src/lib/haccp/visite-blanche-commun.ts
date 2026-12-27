@@ -64,8 +64,17 @@ export type VisiteInput = {
     /** Activité au dernier passage ; null si personne ne l'a renseignée. */
     lastActivity: string | null;
   };
-  /** nonConform12m : analyses non conformes de l'année qu'aucune analyse conforme n'a suivies. */
-  lab: { contract: boolean; late: boolean; nonConform12m: number };
+  lab: {
+    contract: boolean;
+    contractExpired: boolean;
+    late: boolean;
+    /** Analyses non conformes de l'année qu'aucune analyse conforme n'a suivies. */
+    nonConform12m: number;
+    /** Prélèvements de l'année, résultat rendu ou non. */
+    visits12m: number;
+    /** Résultats attendus depuis trop longtemps (C01-349). */
+    overdueResults: number;
+  };
   /** Plan de maîtrise sanitaire : validé une fois, inchangé depuis, revu dans l'année (C01-333). */
   pms: { validated: boolean; upToDate: boolean; reviewOverdue: boolean };
   /** Personnel actif, formés à l'hygiène, formés dont l'attestation est jointe (C01-333). */

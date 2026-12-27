@@ -103,6 +103,27 @@ describe("prélèvements laboratoire (v0.252)", () => {
     await expect(labOverview(B.ctx, est, now)).rejects.toThrow();
   });
 
+  it("C01-348 : un résultat encore attendu n'est jamais annoncé comme rendu", async () => {
+    const v = await recordLabVisit(
+      staff,
+      { establishmentId: est, visitOn: "2026-07-02", samples: "Riz", result: "en_attente" },
+      now,
+    );
+    expect(await setLabResult(staff, v.id, { result: "en_attente" })).toBe("inchange");
+    expect(await setLabResult(staff, v.id, { result: "en_attente", resultNote: "Rapport promis lundi" })).toBe(
+      "en_attente",
+    );
+    expect(await setLabResult(staff, v.id, { result: "conforme", resultNote: "Rapport promis lundi" })).toBe("rendu");
+    // Renvoyé tel quel : aucune seconde ligne au journal.
+    expect(await setLabResult(staff, v.id, { result: "conforme", resultNote: "Rapport promis lundi" })).toBe(
+      "inchange",
+    );
+    const lignes = await db.execute(
+      sql`select action from audit_log where entity_id = ${v.id} and action like 'lab_visit.result%'`,
+    );
+    expect(lignes.rows.length).toBe(2);
+  });
+
   it("C01-158 : changer de laboratoire garde l'ancien contrat, consultable et figé", async () => {
     const { contract: old } = await labOverview(A.ctx, est, now);
     const next = await saveLabContract(A.ctx, null, { establishmentId: est, providerName: "Labo Deux" });

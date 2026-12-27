@@ -4,6 +4,7 @@
  */
 import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { RESULTAT_LABO_JOURS } from "@/lib/haccp/contrat-passages";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { visiteBlanche, type Completion, type VisiteInput, type VisiteResult } from "@/lib/haccp/visite-blanche";
 import { haccpDashboard } from "@/lib/services/haccp/haccp";
@@ -119,8 +120,13 @@ export async function haccpVisiteBlanche(
     },
     lab: {
       contract: !!lab.contract,
+      contractExpired: lab.contractExpired,
       late: lab.late,
       nonConform12m: openLabNonConform(lab.visits, addDays(serviceDay(now), -365)),
+      visits12m: lab.last12,
+      overdueResults: lab.visits.filter(
+        (v) => !v.cancelledAt && v.result === "en_attente" && addDays(v.visitOn, RESULTAT_LABO_JOURS) < serviceDay(now),
+      ).length,
     },
     pms: {
       validated: !!pms.validation,

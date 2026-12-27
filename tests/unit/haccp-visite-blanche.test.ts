@@ -4,6 +4,7 @@ import { completionOf, openLabNonConform } from "@/lib/services/haccp/haccp-visi
 import type { DailyGrid } from "@/lib/services/haccp/haccp-daily";
 
 /** Un établissement exemplaire : tout est tenu, rien en retard. */
+const LABO = { contract: true, contractExpired: false, late: false, nonConform12m: 0, visits12m: 2, overdueResults: 0 };
 const perfect = (): VisiteInput => ({
   equipment: 4,
   temperatures: { done: 240, expected: 240, expectedDays: 30, missedDays: 0 },
@@ -24,7 +25,7 @@ const perfect = (): VisiteInput => ({
   correctiveOpen: 0,
   correctiveOldestDays: null,
   pest: { contract: true, contractExpired: false, late: false, visited: true, scheduled: true, lastActivity: "aucune" },
-  lab: { contract: true, late: false, nonConform12m: 0 },
+  lab: LABO,
   pms: { validated: true, upToDate: true, reviewOverdue: false },
   training: { staff: 5, trained: 1, proven: 1 },
 });
@@ -150,8 +151,28 @@ describe("visite blanche HACCP (v0.384)", () => {
     expect(openLabNonConform(list, "2025-12-24")).toBe(0);
     expect(openLabNonConform([v("2026-12-10", "non_conforme"), ...list], "2025-12-24")).toBe(1);
     expect(openLabNonConform([v("2026-12-10", "conforme", new Date()), list[2]!], "2025-12-24")).toBe(1);
-    const r = visiteBlanche({ ...perfect(), lab: { contract: false, late: false, nonConform12m: 1 } });
+    const r = visiteBlanche({ ...perfect(), lab: { ...LABO, contract: false, nonConform12m: 1 } });
     expect(r.gaps[0]).toMatchObject({ id: "autocontroles-labo", severity: "majeur" });
+  });
+
+  it("C01-349 : le laboratoire n'est « à jour » qu'avec des analyses rendues", () => {
+    const of = (x: Partial<typeof LABO>) => {
+      const r = visiteBlanche({ ...perfect(), lab: { ...LABO, ...x } });
+      return [...r.gaps, ...r.ok].find((g) => g.id === "autocontroles-labo")!;
+    };
+    expect(of({}).title).toBe("Analyses de laboratoire à jour");
+    expect(of({ overdueResults: 1 })).toMatchObject({
+      severity: "mineur",
+      title: "Un résultat d'analyse toujours attendu",
+    });
+    expect(of({ overdueResults: 3 }).title).toBe("3 résultats d'analyse toujours attendus");
+    // Des analyses faites sans contrat enregistré : « Pas d'analyses enregistrées » était faux.
+    expect(of({ contract: false, visits12m: 2 }).title).toBe("Analyses de laboratoire à jour");
+    expect(of({ contractExpired: true })).toMatchObject({
+      severity: "conseil",
+      title: expect.stringMatching(/terminé/),
+    });
+    expect(of({ visits12m: 0 }).title).toMatch(/aucune analyse/);
   });
 
   it("C01-333 : plan jamais validé ou personne de formé, le niveau n'est plus « Très satisfaisant »", () => {
@@ -194,7 +215,7 @@ describe("visite blanche HACCP (v0.384)", () => {
   });
 
   it("pas de laboratoire : un simple conseil, sans effet sur le niveau", () => {
-    const r = visiteBlanche({ ...perfect(), lab: { contract: false, late: false, nonConform12m: 0 } });
+    const r = visiteBlanche({ ...perfect(), lab: { ...LABO, contract: false, visits12m: 0 } });
     expect(r.level).toBe("tres_satisfaisant");
     expect(r.gaps).toEqual([expect.objectContaining({ id: "autocontroles-labo", severity: "conseil" })]);
   });
@@ -205,7 +226,7 @@ describe("visite blanche HACCP (v0.384)", () => {
       openedExpired: 1,
       cleaningTasks: 0,
       oilLastDays: 10,
-      lab: { contract: false, late: false, nonConform12m: 0 },
+      lab: { ...LABO, contract: false, visits12m: 0 },
     });
     expect(r.gaps.map((g) => g.severity)).toEqual(["urgent", "majeur", "mineur", "conseil"]);
   });
