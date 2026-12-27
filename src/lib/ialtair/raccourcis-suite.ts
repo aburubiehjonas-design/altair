@@ -308,4 +308,14 @@ export const raccourcisBanqueEtMateriel = (texte: string): string =>
     .replace(
       /^quel(?:le)? (?:restaurant|etablissement|site|adresse) (?:a |fait |recoit |accueille )(?:eu |recu |accueilli )?(?:le |la )?(?:plus|moins) (?:de |d )(?:monde|clients?|couverts?|affluence)(?= |$)/,
       "couverts par restaurant",
+    )
+    // « Combien les commissions m'ont coûté ce mois-ci » : ces charges-là, et non le total des charges (C19-346).
+    .replace(
+      /^(?:combien (?:de |(?:(?:j ai |on a |je |on |nous )(?:payer?|paie|verse|donne) (?:de |en )?)|(?:coutent |m ont coute |me coutent )?(?:les |mes ))?|(?:quel est |quels sont )?(?:le |mon )?(?:total|montant|cout) (?:de |des )(?:mes |les )?|les |mes |quelles sont (?:les |mes ))?commissions?(?: (?:(?:m |nous )(?:ont|a) coute|me coutent|nous coutent|coutent|payees?|prelevees?|j ai paye|on a paye))?((?: (?:en |du |ce |cette |le mois|la semaine|l annee|au |depuis |hier).*)?)$/,
+      "charges de commissions$1",
+    )
+    // « À quelle date je couvre mes charges », « à partir de quand je gagne de l'argent dans le mois » : le jour du seuil (C19-347).
+    .replace(
+      /^(?:quand|a quelle date|quel jour(?: du mois)?|(?:a partir|depuis) (?:de )?(?:quand|quel jour|quelle date)) (?:est ce (?:que |qu )?)?(?:dans le mois )?(?:je |j |on |nous )(?:ai |a |avons |commence a |vais |peux )?(?:couvr\w*|couvert|gagn\w*|rembours\w*|suis (?:rentable|dans le vert)|fais (?:du |un )?(?:benefice|profit)) ?(?:toutes )?(?:(?:mes |les |nos )(?:charges|frais)(?: fixes)?|de l argent|de l argent)?(?: (?:dans|du|ce) (?:le )?mois(?: ci)?)?$/,
+      "seuil de rentabilite atteint quand ce mois ci",
     );
