@@ -25,7 +25,7 @@ import {
   deliveryNoteControlUnchecked,
   invoiceGapsAcknowledged,
   noteGapsAcknowledged,
-  invoicesByOrderUnchecked,
+  invoicesOfPeriodUnchecked,
   prefetchLatestScans,
   prefetchPennylaneInvoices,
   type PennylaneInvoiceState,
@@ -192,7 +192,7 @@ export async function orderControlBoard(
     ),
     prefetchLatestScans(ctx, ids, dbx),
   ]);
-  const invoices = await invoicesByOrderUnchecked(
+  const invoices = await invoicesOfPeriodUnchecked(
     ctx,
     list.map((x) => x.order),
     dbx,

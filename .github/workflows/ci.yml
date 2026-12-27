@@ -145,12 +145,13 @@ jobs:
       - name: Moteurs PDF (mêmes paquets que l'image du serveur)
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates git tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng poppler-utils qpdf ghostscript util-linux fonts-liberation fonts-dejavu-core fonts-droid-fallback fonts-nanum fonts-tlwg-garuda-ttf fontconfig libheif-examples \
+          apt-get install -y --no-install-recommends ca-certificates git tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng poppler-utils qpdf ghostscript util-linux fonts-liberation fonts-crosextra-carlito fonts-crosextra-caladea fonts-dejavu-core fonts-droid-fallback fonts-nanum fonts-tlwg-garuda-ttf fontconfig libheif-examples \
             libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui libreoffice-draw-nogui
           soffice --version; qpdf --version | head -1; gs --version; tesseract --version | head -1; pdftoppm -v 2>&1 | head -1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: pnpm install --frozen-lockfile
+      - run: cp deploy/polices-office.conf /etc/fonts/local.conf
       - run: pnpm test:pdf --shard=${{ matrix.part }}/2
 
   # Typage, règles de code, construction (cache Next.js) et dépendances de production sans faille connue.

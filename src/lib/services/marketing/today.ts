@@ -34,8 +34,7 @@ import { needsPerson } from "@/lib/services/marketing/reputation";
 import { listGroupBookings } from "@/lib/services/marketing/group-bookings";
 import { dateFr } from "@/lib/format/premier-du-mois";
 import { Money } from "@/lib/finance";
-import { dayRanges } from "@/lib/reservations/closed-ranges";
-import { closedDays } from "@/lib/services/marketing/post-facts";
+import { closingSoon } from "@/lib/services/marketing/post-facts";
 import { closedElsewhere } from "@/lib/services/reservations/reservations-fermetures";
 import { groupShortfalls } from "@/lib/services/reservations/reservations-groupes";
 import { getMetaStatus } from "@/lib/services/marketing/social-connexion";
@@ -420,15 +419,11 @@ export async function marketingToday(
     });
   // Des annonces payées pendant des congés (C04-295) : dépense lue hier ou aujourd'hui, fermeture d'au moins trois jours.
   const running = ads?.days.some((d) => d.day >= addDaysIso(today, -1) && !Money.of(d.spend).isZero());
-  const away = running
-    ? dayRanges(await closedDays(ctx.organizationId, est.id, today, addDaysIso(today, 62), dbx), 62).find(
-        (r) => r.from <= addDaysIso(today, 2) && r.to >= addDaysIso(r.from, 2),
-      )
-    : null;
+  const away = running ? await closingSoon(ctx.organizationId, est.id, today, dbx) : null;
   if (away)
     alerts.push({
       tone: "warning",
-      text: `Publicité Meta : des annonces tournent alors que le restaurant ${away.from === today ? `est fermé jusqu'au ${frDay(away.to)}` : `ferme du ${frDay(away.from)} au ${frDay(away.to)}`}. Mettez-les en pause dans Meta si vous ne voulez pas payer ces jours-là.`,
+      text: `Publicité Meta : des annonces tournent alors que le restaurant ${away.now ? `est fermé jusqu'au ${frDay(away.to)}` : `ferme du ${frDay(away.from)} au ${frDay(away.to)}`}. Mettez-les en pause dans Meta si vous ne voulez pas payer ces jours-là.`,
       href: `/marketing-aujourdhui/publicite?e=${est.id}`,
     });
   if (ads && (ads.state === "erreur" || ads.tokenSoon))

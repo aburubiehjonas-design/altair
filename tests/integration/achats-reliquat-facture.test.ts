@@ -10,6 +10,8 @@ import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import { receptionGaps } from "@/lib/services/purchasing/orders-controle";
 import { pennylaneInvoiceControl } from "@/lib/services/purchasing/supplier-control";
 import { suggestionsFromOrder } from "@/lib/services/finance/credit-requests";
+import { addDays } from "@/lib/finance";
+import { orderControlBoard } from "@/lib/services/purchasing/order-control";
 import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -30,20 +32,20 @@ afterAll(async () => {
   await pool.end();
 });
 
-const receive = async (id: string, quantity: string, backorder = false) => {
+const receive = async (id: string, quantity: string, backorder = false, receivedDate = T) => {
   const [l] = await db.select().from(schema.purchaseOrderLines).where(eq(schema.purchaseOrderLines.orderId, id));
   await receiveOrder(A.ctx, id, {
-    receivedDate: T,
+    receivedDate,
     backorder,
     lines: [{ lineId: l!.id, receivedQuantity: quantity, receivedUnitPriceHt: "2" }],
   });
 };
 /** 10 kg commandés, 8 livrés ; les 2 autres en reliquat. */
-const partial = async () => {
-  const { id } = await createOrder(A.ctx, { establishmentId: est, supplierId: sup, expectedDate: T });
-  await saveOrderDraft(A.ctx, id, { expectedDate: T, lines: [{ itemId: tomate, amount: "10", unitPriceHt: "2" }] });
+const partial = async (day = T) => {
+  const { id } = await createOrder(A.ctx, { establishmentId: est, supplierId: sup, expectedDate: day });
+  await saveOrderDraft(A.ctx, id, { expectedDate: day, lines: [{ itemId: tomate, amount: "10", unitPriceHt: "2" }] });
   await sendOrder(A.ctx, id);
-  await receive(id, "8", true);
+  await receive(id, "8", true, day);
   const [rest] = await db.select().from(schema.purchaseOrders).where(eq(schema.purchaseOrders.backorderOfId, id));
   return { id, rest: rest!.id };
 };
@@ -110,6 +112,32 @@ describe("Reliquat et demande d'avoir", () => {
     expect(await db.select().from(schema.creditRequests).where(eq(schema.creditRequests.purchaseOrderId, id))).toEqual(
       [],
     );
+  });
+
+  it("reliquat livré après la fin de la période affichée : rien n'est annoncé facturé en trop (CMD-320)", async () => {
+    sup = (await createSupplier(A.ctx, { name: "Jardinier Imaginaire" })).id;
+    const before = addDays(T, -5);
+    const { id, rest } = await partial(before);
+    await db.insert(schema.pennylaneRecords).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      kind: "supplier_invoice",
+      externalId: "3",
+      number: "JI-1",
+      date: before,
+      amount: "20",
+      thirdParty: "JARDINIER IMAGINAIRE",
+      lines: [{ label: "Tomate grappe", quantity: "10", unit: "kg", unitPriceHt: "2", lineHt: "20" }],
+      raw: {},
+    } as never);
+    const row = async () =>
+      (await orderControlBoard(A.ctx, [est], { from: addDays(T, -10), to: before })).rows.find(
+        (r) => r.orderId === id,
+      )!;
+    expect((await row()).status).toBe("ecart");
+    await receive(rest, "2");
+    const r = await row();
+    expect([r.invoice.number, r.invoice.status, r.status]).toEqual(["JI-1", "ok", "a_completer"]);
   });
 
   it("hausse d'un petit prix : l'avoir garde le montant exact au lieu de 0 € (C03-138)", async () => {
