@@ -29,6 +29,19 @@ describe("établissements d'un membre", () => {
   });
 });
 
+describe("grand groupe", () => {
+  it("propose de tout cocher dès que la liste se cherche, jamais pour quelques restaurants (C07-162)", () => {
+    expect(rendu({ all: false, selected: [], restricted: false })).toContain("Tout cocher");
+    const petit = createElement(EstablishmentScope, {
+      ests: ests.slice(0, 2),
+      all: false,
+      selected: [],
+      restricted: false,
+    });
+    expect(renderToStaticMarkup(petit)).not.toContain("Tout cocher");
+  });
+});
+
 /** C07-124 : 60 noms de restaurants remplissaient l'en-tête de la fiche. */
 describe("lieux d'une personne", () => {
   it("garde les noms d'un petit groupe et compte le reste d'un grand", () => {

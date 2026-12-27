@@ -117,7 +117,15 @@ export default async function CustomerPage({
           ))}
           <Consentements c={c} canManage={canManage} />
           {canManage && dups.length > 0 && <Doublons customerId={c.id} dups={dups} />}
-          {canManage && <Effacement customerId={c.id} />}
+          {canManage && (
+            <Effacement
+              customerId={c.id}
+              next={
+                st.next &&
+                `${fmt(st.next.day, { weekday: "long", day: "numeric", month: "long" })} à ${st.next.time.replace(":", " h ")}`
+              }
+            />
+          )}
           <p className="text-xs text-muted">Fiche créée le {fmtDateTime(c.createdAt)}.</p>
         </div>
       </div>

@@ -3,6 +3,7 @@ import { deNom } from "@/lib/format/lieu";
 import { KeptSelect } from "@/components/ui/kept-select";
 import { formatQuantity } from "@/lib/finance";
 import { ActionForm } from "@/components/ui/action-form";
+import { OpenedSince } from "@/components/ui/opened-since";
 import { ignoreProductAction, setMappingAction } from "./actions";
 import { RecipeChoice } from "./recipe-choice";
 import { input, small, type Fiche } from "./commun";
@@ -35,6 +36,7 @@ export function Association({
         className="flex flex-wrap items-end gap-2 space-y-0"
         buttonClass={small}
       >
+        <OpenedSince />
         <label className="sr-only" htmlFor={`r-${uid}`}>
           Fiche pour {label}
         </label>
@@ -91,7 +93,9 @@ export function Association({
           pending="…"
           className="space-y-0"
           buttonClass={small}
-        />
+        >
+          <OpenedSince />
+        </ActionForm>
       )}
     </div>
   );

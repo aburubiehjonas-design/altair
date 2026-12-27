@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { pieceAction, reportToDeposit } from "@/lib/administratif/piece-action";
+import { lirePage } from "../lire-page";
 
 /** Audit 360°, chantier 06, tour 57 : un bouton n'est proposé qu'à la personne qui peut s'en servir (C06-176, C06-177). */
 const all = { deposit: true, postings: true };
@@ -40,9 +40,8 @@ describe("bouton d'une pièce de contrôle", () => {
   });
 
   it("la tuile « Pannes et entretien » demande l'accès aux pannes", () => {
-    const page = readFileSync("src/app/(app)/administratif/page.tsx", "utf8");
-    expect(page).toMatch(
-      /hasPermission\(s\.ctx, "maintenance\.view"\)\s*\?\s*\[\s*\{\s*href: `\/administratif\/pannes/,
-    );
+    const page = lirePage("src/app/(app)/administratif/page.tsx");
+    expect(page).toContain('repairs={hasPermission(s.ctx, "maintenance.view")}');
+    expect(page).toMatch(/\.\.\.\(repairs\s*\?\s*\[\s*\{\s*href: `\/administratif\/pannes/);
   });
 });
