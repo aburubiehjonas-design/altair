@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { isSlides } from "@/lib/pdf-engine/office";
-import { slideText } from "@/lib/pdf-engine/office-place";
+import { framedPages, slideText } from "@/lib/pdf-engine/office-place";
 import { wordRetention } from "@/lib/pdf-engine/retention";
 import { editableSlide, officeFonts } from "@/lib/pdf-engine/slide-text";
 import { fontOf } from "@/lib/pdf-engine/word-layout";
@@ -124,4 +126,58 @@ describe("étiquettes écrites de biais", () => {
   it("un mot absent reste perdu, un chiffre aussi", async () => {
     expect(await wordRetention("pas de sel 12", "sel de", true)).toBe(0.5);
   });
+});
+
+describe("« Même mise en page » : pages converties une à une puis réunies", () => {
+  const page = (words: string, picture: string, { link = "" } = {}) =>
+    zipSync({
+      "[Content_Types].xml": strToU8('<Types><Default Extension="xml" ContentType="application/xml"/></Types>'),
+      "word/_rels/document.xml.rels": strToU8(
+        `<Relationships><Relationship Id="rId1" Type="http://x/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://x/image" Target="media/image1.png"/>${link ? `<Relationship Id="rId3" Type="http://x/hyperlink" Target="${link}" TargetMode="External"/>` : ""}</Relationships>`,
+      ),
+      "word/media/image1.png": strToU8(picture),
+      "word/document.xml": strToU8(
+        `<w:document><w:body><w:p><wp:anchor><wp:positionH relativeFrom="column"><wp:posOffset>5</wp:posOffset></wp:positionH><wp:docPr id="1" name=""/><a:blip r:embed="rId2"/><w:t>${words}</w:t></wp:anchor></w:p><w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr></w:body></w:document>`,
+      ),
+    });
+  const sizes = [
+    { w: 595, h: 842 },
+    { w: 842, h: 595 },
+  ];
+
+  it("garde le format de chaque page, range une fois l'image répétée et suit les liens", async () => {
+    const files = unzipSync(
+      (await framedPages([page("un", "logo"), page("deux", "logo", { link: "https://exemple.fr" })], sizes))!,
+    );
+    const xml = strFromU8(files["word/document.xml"]!);
+    expect([...xml.matchAll(/<w:pgSz [^>]*>/g)].map((m) => m[0])).toEqual([
+      '<w:pgSz w:w="11900" w:h="16840"/>',
+      '<w:pgSz w:w="16840" w:h="11900" w:orient="landscape"/>',
+    ]);
+    expect([...xml.matchAll(/docPr id="(\d+)"/g)].map((m) => m[1])).toEqual(["1", "2"]);
+    expect(xml).toContain('r:embed="p2rId2"');
+    expect(xml).not.toContain('relativeFrom="column"');
+    expect(Object.keys(files).filter((f) => f.startsWith("word/media/"))).toEqual(["word/media/image1.png"]);
+    const links = strFromU8(files["word/_rels/document.xml.rels"]!);
+    expect(links.match(/Target="media\/image1\.png"/g)).toHaveLength(2);
+    expect(links).toContain('Id="p2rId3" Type="http://x/hyperlink" Target="https://exemple.fr" TargetMode="External"');
+    expect(links.match(/styles\.xml/g)).toHaveLength(1);
+    expect(strFromU8(files["[Content_Types].xml"]!)).toContain('Extension="png" ContentType="image/png"');
+  });
+
+  it("deux images différentes de même nom restent deux images ; un compte de pages différent est refusé", async () => {
+    const files = unzipSync((await framedPages([page("un", "logo"), page("deux", "photo")], sizes))!);
+    expect(Object.keys(files).filter((f) => f.startsWith("word/media/"))).toHaveLength(2);
+    expect(await framedPages([page("un", "logo")], sizes)).toBeNull();
+  });
+});
+
+it("polices de bureau : le serveur et les contrôles en ligne ont les mêmes remplaçantes", () => {
+  const packages = [
+    "fonts-crosextra-carlito",
+    "fonts-crosextra-caladea",
+    "deploy/polices-office.conf /etc/fonts/local.conf",
+  ];
+  for (const file of ["Dockerfile", ".github/workflows/ci.yml"])
+    for (const p of packages) expect(readFileSync(file, "utf8"), file).toContain(p);
 });
