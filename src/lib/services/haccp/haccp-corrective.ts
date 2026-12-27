@@ -188,6 +188,34 @@ export async function closeForSettledLotsTx(tx: Tx | DB, ctx: AccessContext, lot
   });
 }
 
+/**
+ * C16-275 : sonde ou frigo retiré, ou suivi coupé. L'écart « sonde muette » demandait encore de vérifier la pile, relances à la
+ * direction comprises, pour un appareil qui n'est plus là. Un écart de température, lui, reste à juger.
+ */
+export async function closeForRetiredSensorsTx(tx: Tx | DB, ctx: AccessContext, sensorIds: string[], label: string) {
+  return closeForCancelledSourceTx(tx, ctx, {
+    source: "sonde_muette",
+    sourceIds: sensorIds,
+    why: "ses mesures ne sont plus attendues.",
+    label,
+  });
+}
+
+/** Même règle pour toutes les sondes d'un équipement. */
+export async function closeForRetiredEquipmentTx(tx: Tx | DB, ctx: AccessContext, equipmentId: string, label: string) {
+  const T = schema.temperatureSensors;
+  const sensors = await tx
+    .select({ id: T.id })
+    .from(T)
+    .where(and(eq(T.organizationId, ctx.organizationId), eq(T.equipmentId, equipmentId)));
+  return closeForRetiredSensorsTx(
+    tx,
+    ctx,
+    sensors.map((s) => s.id),
+    label,
+  );
+}
+
 export const manualSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
   title: z.string().trim().min(3, "Décrivez l'écart constaté").max(200),
@@ -809,7 +837,8 @@ async function sondesMuettes({ now, today, dbx, suite, rep, open }: PasseHaccp) 
       `sonde ${s.id}`,
       async () => {
         if (!silentIds.has(s.id)) return;
-        // C01-173 : une sonde en panne une semaine ouvrait sept écarts à clore. Le premier suffit tant qu'il est ouvert.
+        // C01-173 : une sonde en panne une semaine ouvrait sept écarts à clore. Le premier suffit tant qu'il est ouvert, et
+        // que la sonde n'a rien renvoyé depuis (C16-276) : revenue puis de nouveau muette, c'est une autre coupure, à dire.
         const [waiting] = await dbx
           .select({ id: CA.id })
           .from(CA)
@@ -819,6 +848,7 @@ async function sondesMuettes({ now, today, dbx, suite, rep, open }: PasseHaccp) 
               eq(CA.source, "sonde_muette"),
               eq(CA.sourceId, s.id),
               isNull(CA.closedAt),
+              s.lastSeenAt ? gte(CA.detectedAt, s.lastSeenAt) : undefined,
             ),
           )
           .limit(1);
@@ -1134,6 +1164,9 @@ export async function runCorrectiveReminders(
     organisationOuverte(CA.organizationId),
     gte(CA.detectedAt, since),
     lt(CA.detectedAt, new Date(now.getTime() - REMINDER_STEPS[0].hours * 3_600_000)),
+    // La sonde transmet de nouveau (C16-277) : l'écart reste à clore, mais « n'envoie plus de mesure » ne se relance pas.
+    sql`not (${CA.source} = 'sonde_muette' and exists (select 1 from ${schema.temperatureSensors} s
+      where s.id = ${CA.sourceId} and s.last_seen_at > ${CA.detectedAt}))`,
   );
   // Lus par lots d'établissements (C12-111) : un plafond commun de 5 000 écarts, les plus anciens d'abord, laissait les écarts
   // récents de tout le monde sans relance dès que quelques restaurants n'en fermaient plus.
