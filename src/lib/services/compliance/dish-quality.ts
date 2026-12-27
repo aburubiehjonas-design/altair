@@ -164,6 +164,7 @@ export function dishStats(checks: Awaited<ReturnType<typeof listDishChecks>>) {
       light: number;
       heavy: number;
       platingKo: number;
+      temperatureKo: number;
       deltaSum: number;
       weighed: number;
     }
@@ -177,12 +178,14 @@ export function dishStats(checks: Awaited<ReturnType<typeof listDishChecks>>) {
       light: 0,
       heavy: 0,
       platingKo: 0,
+      temperatureKo: 0,
       deltaSum: 0,
       weighed: 0,
     };
     s.count++;
     if (c.conform) s.conform++;
     if (!c.platingOk) s.platingKo++;
+    if (c.temperatureOk === false) s.temperatureKo++;
     const w = weightVerdict(c.weightG, c.targetWeightG, c.tolerancePct);
     if (w.verdict === "trop_leger") s.light++;
     if (w.verdict === "trop_lourd") s.heavy++;

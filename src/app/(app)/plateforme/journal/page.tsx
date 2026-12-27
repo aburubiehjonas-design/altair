@@ -8,6 +8,7 @@ import { FilterChips } from "@/components/ui/filter-chips";
 import { Pager } from "@/components/ui/pager";
 import { Card, CardTitle, EmptyState, Input, buttonClass } from "@/components/ui/primitives";
 import { pluriel } from "@/lib/format/pluriel";
+import { isCalendarDay } from "@/lib/format/date-heure";
 import { pageParam, param } from "@/lib/web/params";
 import { platformMetadata } from "../metadata";
 import { byDay, num, timeFr } from "../tabs";
@@ -26,11 +27,15 @@ export default async function PlatformJournalPage({
   const sp = await searchParams;
   const kind = parseAdminJournalKind(param(sp.type));
   const q = param(sp.q).trim().slice(0, 100);
-  const j = await adminJournal(s.user.id, { kind, q, page: pageParam(sp.page) });
+  const day = (k: string) => (isCalendarDay(param(sp[k])) ? param(sp[k]) : "");
+  const [since, until] = [day("du"), day("jusquau")];
+  const j = await adminJournal(s.user.id, { kind, q, since, until, page: pageParam(sp.page) });
   const href = (type: string, page = 1) => {
     const u = new URLSearchParams();
     if (type !== "actions") u.set("type", type);
     if (q) u.set("q", q);
+    if (since) u.set("du", since);
+    if (until) u.set("jusquau", until);
     if (page > 1) u.set("page", String(page));
     const str = u.toString();
     return `/plateforme/journal${str ? `?${str}` : ""}`;
@@ -46,7 +51,7 @@ export default async function PlatformJournalPage({
         <CardTitle hint="Chaque geste fait depuis cette administration. Personne ne peut modifier ni effacer ce journal.">
           Journal de l&apos;administration
         </CardTitle>
-        <form method="get" className="mb-4 flex gap-2" role="search">
+        <form method="get" className="mb-4 flex flex-wrap items-end gap-2" role="search">
           {kind !== "actions" && <input type="hidden" name="type" value={kind} />}
           <Input
             name="q"
@@ -55,14 +60,36 @@ export default async function PlatformJournalPage({
             maxLength={100}
             aria-label="Rechercher un client, un groupe ou un administrateur"
             placeholder="Client, groupe ou administrateur"
-            className="min-w-0 flex-1"
+            className="min-w-0 flex-1 basis-full sm:basis-60"
           />
+          <label className="grid min-w-0 flex-1 basis-2/5 gap-1 text-meta text-muted sm:flex-none">
+            Du
+            <Input name="du" type="date" defaultValue={since} className="w-full sm:w-40" />
+          </label>
+          <label className="grid min-w-0 flex-1 basis-2/5 gap-1 text-meta text-muted sm:flex-none">
+            Jusqu&apos;au
+            <Input name="jusquau" type="date" defaultValue={until} className="w-full sm:w-40" />
+          </label>
           <button type="submit" className={`${buttonClass("secondary", "sm")} h-10 shrink-0 pointer-coarse:h-11`}>
             Rechercher
           </button>
+          {(q || since || until) && (
+            <Link
+              href={kind === "actions" ? "/plateforme/journal" : `/plateforme/journal?type=${kind}`}
+              className={`${buttonClass("ghost", "sm")} h-10 shrink-0 pointer-coarse:h-11`}
+            >
+              Effacer
+            </Link>
+          )}
         </form>
         {j.lines.length === 0 ? (
-          <EmptyState title="Aucune action ne correspond" />
+          <EmptyState
+            title={
+              since && until && since > until
+                ? "La date de début est après la date de fin"
+                : "Aucune action ne correspond"
+            }
+          />
         ) : (
           <div className="grid gap-5">
             {byDay(j.lines).map(([day, lines]) => (
@@ -93,7 +120,20 @@ export default async function PlatformJournalPage({
                               )}
                             </span>
                           )}
-                          {l.detail && <span className="block break-words text-xs text-muted">{l.detail}</span>}
+                          {l.detail && (
+                            <span className="block break-words text-xs text-muted">
+                              {l.href ? (
+                                <Link
+                                  href={l.href}
+                                  className="inline-flex min-h-6 items-center text-accent underline underline-offset-2 pointer-coarse:min-h-11"
+                                >
+                                  {l.detail}
+                                </Link>
+                              ) : (
+                                l.detail
+                              )}
+                            </span>
+                          )}
                           {l.times.length > 1 && (
                             <span className="block text-xs text-muted">
                               à {[...new Set(l.times.map(timeFr))].join(", ")}

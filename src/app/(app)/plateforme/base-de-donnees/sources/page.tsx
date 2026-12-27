@@ -109,7 +109,7 @@ export default async function DatabaseSourcesPage() {
                         <p className="wrap-anywhere">
                           <Link
                             href={`/plateforme/${x.orgId}`}
-                            className="inline-flex min-h-6 max-w-full items-center font-medium text-accent hover:underline pointer-coarse:min-h-11"
+                            className="inline-flex min-h-8 max-w-full items-center font-medium text-accent hover:underline pointer-coarse:min-h-11"
                           >
                             {x.org}
                           </Link>{" "}

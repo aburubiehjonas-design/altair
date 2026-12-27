@@ -72,6 +72,14 @@ describe("documents ouverts depuis l'appli", () => {
     expect(t).not.toContain("0,00 €");
   });
 
+  it("fiches imprimées : un produit non vérifié n'est jamais lu « aucun allergène » (C03-328)", async () => {
+    for (const f of [await recipePdf(A.ctx, plat, "Imprime"), await productionSheetPdf(A.ctx, plat, null, "Imprime")]) {
+      const t = (await read(f)).replace(/\s+/g, " ");
+      expect(t).toMatch(/pas encore vérifiés pour .*Beurre doux/);
+      expect(t).not.toContain("Aucun des 14 allergènes");
+    }
+  });
+
   it("fiche de fabrication : quantités pour le nombre de portions demandé", async () => {
     const t = await read(await productionSheetPdf(A.ctx, plat, "40", "Imprime"));
     for (const x of ["Pour 40 portions", "recette de base × 10", "1 kg", "2. Ajouter le beurre"])

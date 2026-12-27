@@ -65,7 +65,7 @@ export function Etapes({ f }: { f: Fiche }) {
 
 /** Repris des ingrédients, et ajoutés à la main. */
 export function Allergenes({ f }: { f: Fiche }) {
-  const { extra, derived, total, toggle } = f;
+  const { extra, derived, total, unchecked, toggle } = f;
   return (
     <section>
       <h2 className="mb-1 text-body font-semibold text-fg">Allergènes</h2>
@@ -84,7 +84,7 @@ export function Allergenes({ f }: { f: Fiche }) {
             ))}
           </>
         ) : (
-          <span className="text-muted">Aucun allergène déclaré.</span>
+          !unchecked && <span className="text-muted">Aucun allergène déclaré.</span>
         )}
         {total.traces.length > 0 && (
           <span className="ml-2">
@@ -97,6 +97,7 @@ export function Allergenes({ f }: { f: Fiche }) {
           </span>
         )}
       </p>
+      {unchecked && <p className="mb-3 text-sm text-warning">{unchecked}</p>}
       <div className="overflow-x-auto">
         <table className="text-sm">
           <thead className="text-xs font-semibold text-muted">

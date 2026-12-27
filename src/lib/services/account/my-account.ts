@@ -68,7 +68,8 @@ export async function renameAccount(
   notAssisting();
   const name = input.name
     .normalize("NFC")
-    .replace(/[\p{Cc}\p{Cf}]/gu, "")
+    // Les liants des émojis et du persan (U+200C, U+200D) restent, comme dans tous les autres champs (C11-136).
+    .replace(/(?![\u200c\u200d])[\p{Cc}\p{Cf}]/gu, "")
     .replace(/\s+/g, " ")
     .trim();
   if (name.length < 2 || name.length > 80) throw new AccountError("Votre nom doit faire entre 2 et 80 caractères.");

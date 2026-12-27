@@ -85,6 +85,14 @@ describe("Navigo et transports", () => {
     const g = await grantEmployeeAccess(A.ctx, tom);
     await acceptInvite(g.token!, "MotDePasse-Essai-1", { ip: "203.0.113.10", userAgent: "vitest" });
     expect(await ask()).toEqual({ sent: 1, skipped: 0, noAccess: 0 });
+    const [demande] = await db
+      .select({ title: schema.notifications.title, body: schema.notifications.body })
+      .from(schema.notifications)
+      .where(eq(schema.notifications.kind, "justificatif_transport"));
+    expect(demande).toMatchObject({
+      title: "Votre abonnement de transport arrive à échéance",
+      body: expect.stringContaining("Déposez le nouveau en photo"),
+    });
     expect(await ask()).toEqual({ sent: 0, skipped: 1, noAccess: 0 });
   });
 
