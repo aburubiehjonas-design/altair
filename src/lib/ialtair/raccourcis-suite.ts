@@ -222,6 +222,18 @@ export const raccourcisBanqueEtMateriel = (texte: string): string =>
       /^combien (?:il |ca )?(?:me |nous )?(?:reste|je garde|je touche|je gagne)(?: t il)?(?: vraiment)? (?:sur |avec |d )?(?:une |les |mes |chaque )(?:commandes?|livraisons?)(?: (?:sur |de |en |par )?(?:uber eats|uber|deliveroo|just eat|livraison))?$/,
       "combien uber eats me prend par commande",
     )
+    // « CA moyen par service » : le midi et le soir, et non les couverts (C19-394).
+    .replace(
+      /^(?:quel est )?(?:mon |le )?(?:ca|chiffre d affaires) moyen par service(?= |$)/,
+      "ventes du midi et du soir",
+    )
+    // « Combien de tickets annulés ? » : les annulations, et non tous les tickets (C19-395).
+    .replace(/^(?:combien (?:de |d )?|mes |les )?tickets? (?:annulee?s?|supprimee?s?)(?= |$)/, "annulations en caisse")
+    // « Top 5 des charges » : les charges, et non les plats les plus vendus (C19-396).
+    .replace(
+      /^(?:mon |le |mes )?top (\d{1,2}) (?:de |des |de mes )(?:plus grosses )?(?:charges|depenses)(?= |$)/,
+      "les $1 plus grosses charges",
+    )
     // « Combien de tickets resto j'ai encaissés ? » : ce moyen de paiement, et non les couverts (C19-391).
     .replace(
       /^(?:combien (?:de |en )?)?(?:tickets?|titres?) (?:restos?|restaurants?) (?:j ai |on a |ai je )?(?:encaissee?s?|recus?|pris|touchee?s?)(?= |$)/,

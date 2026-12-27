@@ -38,6 +38,7 @@ import { employeeTransfers, homeOn } from "@/lib/services/team/employee-homes";
 import { holidayRights, nightRights } from "@/lib/services/team/holiday-rights";
 import { restRules } from "@/lib/services/team/rest-settings";
 import { myEmployee } from "@/lib/services/team/my-employee";
+import { tellCounterCorrected } from "@/lib/services/team/alertes-salarie";
 import { departmentOf } from "@/lib/forecast/calendar";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -620,6 +621,7 @@ export async function addLeaveAdjustment(
       entityId: e.id,
       after: row,
     });
+    await tellCounterCorrected(tx, ctx, e.id, "conges");
   });
 }
 
@@ -729,6 +731,7 @@ export async function adoptPayslipBalance(
       entityId: own.id,
       after: { bulletin: v.month, balancePrev: v.balancePrev, balanceCur: v.balanceCur, rows },
     });
+    await tellCounterCorrected(tx, ctx, own.id, "conges");
     return { changed: true };
   });
 }
@@ -753,5 +756,6 @@ export async function deleteLeaveAdjustment(ctx: AccessContext, id: string, dbx:
       entityId: r.a.employeeId,
       before: r.a,
     });
+    await tellCounterCorrected(tx, ctx, r.a.employeeId, "conges");
   });
 }

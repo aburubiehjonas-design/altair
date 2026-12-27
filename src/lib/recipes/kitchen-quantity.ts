@@ -6,13 +6,15 @@ const round = (q: D, places: number) => formatQuantity(q.toDecimalPlaces(places,
 /**
  * Quantités lisibles en cuisine : 0,25 kg → 250 g ; 1 500 g → 1,5 kg ; 0,05 L → 5 cl. Les petites quantités gardent leur
  * précision (safran, sel nitrité, agar-agar) : 0,0005 kg → 0,5 g et non « 1 g », 0,0002 kg → 0,2 g et non « 0 g ».
+ * Une recette saisie en grammes suit la même règle : pour 10 portions au lieu de 12, 333 g et non « 333,333 g ».
  */
 export function kitchenQty(q: D, unit: string): string {
-  if (unit === "g" && q.gte(1000)) return kitchenQty(q.div(1000), "kg");
-  if (unit === "cl" && q.gte(100)) return kitchenQty(q.div(100), "L");
+  if (unit === "g") return kitchenQty(q.div(1000), "kg");
+  if (unit === "cl") return kitchenQty(q.div(100), "L");
+  if (unit === "ml") return kitchenQty(q.div(1000), "L");
   if (unit === "kg" && q.lt(1)) {
     const g = q.times(1000);
-    return `${round(g, g.gte(10) ? 0 : g.gte(1) ? 1 : 3)} g`;
+    return `${round(g, g.gte(100) ? 0 : g.gte(1) ? 1 : 3)} g`;
   }
   if (unit === "L" && q.lt(1)) {
     const cl = q.times(100);

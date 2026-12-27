@@ -184,10 +184,14 @@ async function duerpBeforeAccident(
 }
 export type SafetyRegister = Awaited<ReturnType<typeof safetyRegister>>;
 
-/** Nombre de lignes tenues dans ALTAIR et date de la dernière : la pièce « Registre de sécurité » des contrôles. */
+/** Nombre de lignes tenues dans ALTAIR et date du dernier contrôle ou exercice : la pièce « Registre de sécurité » des contrôles. */
 export async function registerDigest(organizationId: string, establishmentId: string, dbx: DB) {
   const [r] = await dbx
-    .select({ n: sql<number>`count(*)::int`, last: sql<string | null>`max(${R.performedOn})::text` })
+    .select({
+      n: sql<number>`count(*)::int`,
+      // Des travaux ne vérifient rien : seuls, ils ne rendent pas le registre à jour devant la commission (C06-283).
+      last: sql<string | null>`max(${R.performedOn}) filter (where ${R.topic} <> ${WORKS_TOPIC})::text`,
+    })
     .from(R)
     .where(
       and(

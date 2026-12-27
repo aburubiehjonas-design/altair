@@ -123,6 +123,8 @@ export type PlatformOrganization = {
   lastLoginAt: Date | null;
   /** Inscription publique : true = adresse confirmée, false = en attente. null : compte créé autrement (installation, script). */
   emailVerified: boolean | null;
+  /** Un propriétaire n'a pas ouvert son lien de confirmation. Sans aucun propriétaire, `emailVerified` est faux aussi. */
+  ownerUnconfirmed: boolean;
   /** Un super-administrateur en est membre : la suspendre fermerait la console, c'est refusé. */
   hasPlatformAdmin: boolean;
   /** Un propriétaire actif existe : sans lui, « Se connecter » n'a aucun compte à ouvrir. */
@@ -189,6 +191,7 @@ async function listPlatformOrganizationsUnscoped(
       owners: sql<number>`count(*) filter (where ${m.role} = 'owner')::int`,
       activeOwners: sql<number>`count(*) filter (where ${m.role} = 'owner' and ${u.disabledAt} is null and not ${u.platformAdmin})::int`,
       ownersPending: sql<number>`count(*) filter (where ${m.role} = 'owner' and ${u.emailVerificationPending})::int`,
+      ownersBlocked: sql<number>`count(*) filter (where ${m.role} = 'owner' and ${u.emailVerificationPending} and ${u.disabledAt} is null)::int`,
       admins: sql<number>`count(*) filter (where ${u.platformAdmin})::int`,
       ownerEmail: sql<
         string | null
@@ -217,6 +220,7 @@ async function listPlatformOrganizationsUnscoped(
       activeMembers: mm?.active ?? 0,
       lastLoginAt: mm?.lastLogin ? new Date(mm.lastLogin) : null,
       emailVerified: x.createdVia === "inscription" ? (mm ? mm.owners > 0 && mm.ownersPending === 0 : false) : null,
+      ownerUnconfirmed: (mm?.ownersBlocked ?? 0) > 0,
       hasPlatformAdmin: (mm?.admins ?? 0) > 0,
       hasActiveOwner: (mm?.activeOwners ?? 0) > 0,
       ownerEmail: mm?.ownerEmail ?? null,

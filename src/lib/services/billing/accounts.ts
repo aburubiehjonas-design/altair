@@ -25,6 +25,23 @@ export const liveSubscriptions = (dbx: DB | Tx, organizationId: string, now: Dat
     .where(and(eq(S.organizationId, organizationId), liveOn(parisDay(now))))
     .orderBy(asc(S.createdAt), asc(S.id));
 
+/**
+ * Direction transférée d'un compte abonné (C14-267) : le mandat signé reste celui de l'ancienne direction, et son compte
+ * bancaire continue d'être prélevé. Phrases à ajouter à l'avis ; vide sans abonnement en cours.
+ */
+export async function debitStaysNote(dbx: DB | Tx, organizationId: string, now = new Date()): Promise<string> {
+  const M = schema.billingMandates;
+  if (!(await liveSubscriptions(dbx, organizationId, now)).length) return "";
+  const mandates = await dbx
+    .select({ name: M.debtorName, last4: M.ibanLast4 })
+    .from(M)
+    .where(and(eq(M.organizationId, organizationId), isNull(M.endedAt)))
+    .orderBy(asc(M.signedAt));
+  if (!mandates.length) return "";
+  const from = mandates.map((m) => `${m.name}, IBAN ···· ${m.last4}`).join(" ; ");
+  return ` L'abonnement ALTAIR reste prélevé sur le même compte bancaire (${from}) : le nouveau propriétaire le change dans Administration › Abonnement. Si la société change aussi, prévenez l'équipe ALTAIR.`;
+}
+
 /** Ces abonnements couvrent encore ce jour : un restaurant dont l'arrêt est prévu avant ne compte plus pour la remise. */
 export const coversDay = (day: string) => (s: Pick<Subscription, "endsOn">) => !s.endsOn || s.endsOn >= day;
 

@@ -27,13 +27,8 @@ export default async function parcours({ browser, step, shot, owner }) {
     await p.locator("[data-preview]", { hasText: "Bonjour Camille," }).waitFor();
     await p.locator("[data-preview]", { hasText: "Pour ne plus en recevoir" }).waitFor();
     await p.getByText("Organisation de démonstration : aucun e-mail n'est envoyé à des clients.").waitFor();
-    acceptNextConfirm(p);
-    await p.getByRole("button", { name: /^Envoyer à \d+ client/ }).click();
-    await p
-      .getByRole("alert")
-      .filter({ hasText: /démonstration/ })
-      .last()
-      .waitFor();
+    // Le service refuserait l'envoi : aucun bouton pour le tenter (C12-307).
+    assert.equal(await p.getByRole("button", { name: /^Envoyer à \d+ client/ }).count(), 0, "pas d'envoi en démo");
     const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);
     await p.goto(BASE + "/marketing");

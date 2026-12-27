@@ -78,6 +78,33 @@ describe("trouver un remplaçant", () => {
     expect(byName.eli?.added.some((a: { message: string }) => /complémentaires/i.test(a.message))).toBe(true);
   });
 
+  it("extra : jamais les règles du temps partiel, au planning comme pour un remplacement (C02-268)", async () => {
+    const hire = async (firstName: string, kind: string, weeklyHours: string) =>
+      (
+        await createEmployee(A.ctx, {
+          establishmentId: a1,
+          team: "Bar",
+          firstName,
+          birthName: "Fictif",
+          contract: { ...c(weeklyHours), kind, startDate: "2027-02-01", endDate: "2027-02-28", cddReason: "usage" },
+        } as never)
+      ).id;
+    const extra = await hire("Ivo", "extra", "20");
+    const partial = await hire("Jade", "cdd", "20");
+    for (const id of [extra, partial])
+      for (const d of ["2027-02-08", "2027-02-09", "2027-02-10"]) await shift(a1, id, d, "10:00", "17:30");
+    const w = await getWeek(A.ctx, a1, "2027-02-08");
+    const about = (id: string) =>
+      w.alerts.filter((x) => x.employeeId === id && /temps partiel|complémentaires/i.test(x.message));
+    expect(about(partial)).not.toHaveLength(0);
+    expect(about(extra)).toEqual([]);
+    const s = await shift(a1, null, "2027-02-11", "10:00", "15:00", "Bar");
+    const r = await suggestReplacements(A.ctx, s.id);
+    const added = (n: string) =>
+      r.suggestions.find((x) => x.name.startsWith(n))?.added.some((x) => /partiel|complémentaires/i.test(x.message));
+    expect(added("Ivo")).toBe(false);
+  });
+
   it("« Lui donner » : le shift change de salarié avec les contrôles habituels", async () => {
     const s = await shift(a1, ids.ana!, "2027-01-16", "11:00", "15:00");
     const best = (await suggestReplacements(A.ctx, s.id)).suggestions[0]!;
