@@ -123,7 +123,7 @@ export const ShopRow = memo(function ShopRow({
     <div className="flex min-w-0 max-w-full items-center gap-1" data-stepper>
       <button
         type="button"
-        aria-label={`Retirer un ${it.name}`}
+        aria-label={`Un de moins : ${it.name}`}
         onClick={(e) => {
           followFocus(e.currentTarget, "[data-add]");
           act.setLine(it.itemId, line.supplierId, step(line.amount, -1));
@@ -135,7 +135,7 @@ export const ShopRow = memo(function ShopRow({
       <CartQuantity name={it.name} amount={line.amount} onAmount={(v) => act.setLine(it.itemId, line.supplierId, v)} />
       <button
         type="button"
-        aria-label={`Ajouter un ${it.name}`}
+        aria-label={`Un de plus : ${it.name}`}
         onClick={() => act.setLine(it.itemId, line.supplierId, step(line.amount, 1))}
         className="grid h-12 w-12 place-items-center rounded-2xl bg-accent text-white touch-manipulation"
       >

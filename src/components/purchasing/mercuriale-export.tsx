@@ -71,94 +71,100 @@ export function MercurialeExport({
         <Download className="h-4 w-4" aria-hidden />
         Exporter
       </summary>
-      <form
-        method="get"
-        action="/achats/mercuriales/export"
-        className="fixed inset-x-4 top-[15vh] z-50 mx-auto max-h-[80dvh] max-w-sm overflow-y-auto space-y-3 rounded-2xl border border-border bg-surface p-4 text-left shadow-float"
+      <div
+        className="fixed inset-x-4 top-[15vh] z-50 mx-auto max-h-[80dvh] max-w-sm overflow-y-auto rounded-2xl border border-border bg-surface p-4 text-left shadow-float"
         role="dialog"
         aria-label="Exporter"
       >
-        <div className="flex items-center justify-between">
-          <p className="text-base font-semibold">Exporter</p>
-          <button
-            type="button"
-            aria-label="Fermer"
-            onClick={(e) => {
-              (e.currentTarget.closest("details") as HTMLDetailsElement).open = false;
-            }}
-            className="text-xl leading-none text-muted hover:text-fg"
-          >
-            ×
-          </button>
-        </div>
-        <div>
-          <p className="mb-1.5 text-xs font-semibold text-muted">Quoi</p>
-          <Choice
-            name="quoi"
-            value={scope}
-            onChange={setScope}
-            options={[
-              ["tout", "Tout"],
-              ...(suppliers.length ? [["fournisseur", "Un fournisseur"] as [Scope, string]] : []),
-              ...(families.length ? [["famille", "Une catégorie"] as [Scope, string]] : []),
-            ]}
-          />
-          {scope === "fournisseur" && (
-            <select
-              name="fournisseur"
-              defaultValue={supplierId ?? suppliers[0]?.id}
-              className={sel}
-              aria-label="Fournisseur"
-              required
+        <form method="get" action="/achats/mercuriales/export" className="space-y-3">
+          <div className="flex items-center justify-between">
+            <p className="text-base font-semibold">Exporter</p>
+            <button
+              type="button"
+              aria-label="Fermer"
+              onClick={(e) => {
+                (e.currentTarget.closest("details") as HTMLDetailsElement).open = false;
+              }}
+              className="text-xl leading-none text-muted hover:text-fg"
             >
-              {suppliers.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.name}
-                </option>
-              ))}
-            </select>
-          )}
-          {scope === "famille" && (
-            <select name="famille" defaultValue={family ?? families[0]} className={sel} aria-label="Catégorie" required>
-              {families.map((f) => (
-                <option key={f} value={f}>
-                  {f}
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
-        <div>
-          <p className="mb-1.5 text-xs font-semibold text-muted">Détail</p>
-          <Choice
-            name="detail"
-            value={detail}
-            onChange={setDetail}
-            options={[
-              ["references", "Toutes les références"],
-              ["produits", "Meilleur prix par produit"],
-            ]}
-          />
-        </div>
-        <div>
-          <p className="mb-1.5 text-xs font-semibold text-muted">Format</p>
-          <Choice
-            name="format"
-            value={format}
-            onChange={setFormat}
-            options={[
-              ["xlsx", "Excel"],
-              ["csv", "CSV"],
-              ["pdf", "PDF"],
-            ]}
-          />
-        </div>
-        {q && <input type="hidden" name="q" value={q} />}
-        <button type="submit" className={buttonClass("primary", "sm") + " h-10 w-full justify-center"}>
-          Télécharger
-        </button>
-        {q && <p className="text-xs text-muted">Recherche « {q} » appliquée.</p>}
-      </form>
+              ×
+            </button>
+          </div>
+          <div>
+            <p className="mb-1.5 text-xs font-semibold text-muted">Quoi</p>
+            <Choice
+              name="quoi"
+              value={scope}
+              onChange={setScope}
+              options={[
+                ["tout", "Tout"],
+                ...(suppliers.length ? [["fournisseur", "Un fournisseur"] as [Scope, string]] : []),
+                ...(families.length ? [["famille", "Une catégorie"] as [Scope, string]] : []),
+              ]}
+            />
+            {scope === "fournisseur" && (
+              <select
+                name="fournisseur"
+                defaultValue={supplierId ?? suppliers[0]?.id}
+                className={sel}
+                aria-label="Fournisseur"
+                required
+              >
+                {suppliers.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            {scope === "famille" && (
+              <select
+                name="famille"
+                defaultValue={family ?? families[0]}
+                className={sel}
+                aria-label="Catégorie"
+                required
+              >
+                {families.map((f) => (
+                  <option key={f} value={f}>
+                    {f}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+          <div>
+            <p className="mb-1.5 text-xs font-semibold text-muted">Détail</p>
+            <Choice
+              name="detail"
+              value={detail}
+              onChange={setDetail}
+              options={[
+                ["references", "Toutes les références"],
+                ["produits", "Meilleur prix par produit"],
+              ]}
+            />
+          </div>
+          <div>
+            <p className="mb-1.5 text-xs font-semibold text-muted">Format</p>
+            <Choice
+              name="format"
+              value={format}
+              onChange={setFormat}
+              options={[
+                ["xlsx", "Excel"],
+                ["csv", "CSV"],
+                ["pdf", "PDF"],
+              ]}
+            />
+          </div>
+          {q && <input type="hidden" name="q" value={q} />}
+          <button type="submit" className={buttonClass("primary", "sm") + " h-10 w-full justify-center"}>
+            Télécharger
+          </button>
+          {q && <p className="text-xs text-muted">Recherche « {q} » appliquée.</p>}
+        </form>
+      </div>
     </details>
   );
 }
