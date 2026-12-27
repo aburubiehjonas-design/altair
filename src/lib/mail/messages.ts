@@ -7,7 +7,7 @@ import { withoutAbsenceReason } from "@/lib/notify/private-push";
 /** Retirée quand l'e-mail part de la boîte ALTAIR de secours, qui ne transmet pas les réponses (mail.ts). */
 export const REPLY_HINT = " Pour répondre, répondez simplement à cet e-mail.";
 const sign = (sender: string) => `\n\n${sender}\n— Envoyé avec ALTAIR.${REPLY_HINT}`;
-const frDate = (iso: string) =>
+export const frDate = (iso: string) =>
   premierDuMois(
     new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", {
       weekday: "long",

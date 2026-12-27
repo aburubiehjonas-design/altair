@@ -28,7 +28,9 @@ export default async function RhAffichagesPage({
   // Conformité (toutes les affiches) ou équipe seulement (affiches du personnel, comme avant dans RH).
   const full = hasPermission(s.ctx, "compliance.view");
   if (!full && !hasPermission(s.ctx, "team.view")) redirect("/acces-refuse?permission=compliance.view");
-  const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
+  const params = await searchParams;
+  const modifier = params.modifier;
+  const scope = await loadScope(s.ctx, params, { allowAll: false });
   const est = pickEstablishment(scope.establishments, scope.selection);
   if (!est) return <EmptyState title="Aucun établissement" />;
   const manageAll = hasPermission(s.ctx, "compliance.manage");
@@ -52,6 +54,7 @@ export default async function RhAffichagesPage({
   const toFill = due
     .filter(editable)
     .flatMap((p) => p.model.fields.filter((f) => p.missing.includes(f.key) && !f.derived).map((f) => ({ p, f })));
+  const wanted = (p: Row) => p.model.code === modifier;
   const groups: { title: string; rows: Row[] }[] = [
     {
       title: "Pour les salariés : obligatoires",
@@ -62,7 +65,10 @@ export default async function RhAffichagesPage({
       rows: l.postings.filter((p) => p.model.audience === "salaries" && p.model.legal?.level !== "obligatoire"),
     },
     { title: "Pour les clients", rows: l.postings.filter((p) => p.model.audience === "clients") },
-  ].filter((g) => g.rows.length);
+  ]
+    .filter((g) => g.rows.length)
+    // Venu du registre de sécurité : l'affiche à compléter est ouverte et passe devant, jamais cachée par « Voir plus ».
+    .map((g) => ({ ...g, rows: g.rows.toSorted((a, b) => Number(wanted(b)) - Number(wanted(a))) }));
   return (
     <AdminShell
       path="/administratif/affichage"
@@ -94,6 +100,7 @@ export default async function RhAffichagesPage({
                   p={p}
                   estId={est.id}
                   editable={editable(p)}
+                  open={wanted(p)}
                   print={pdf(`&code=${p.model.code}&format=A4`)}
                 />
               ))}
