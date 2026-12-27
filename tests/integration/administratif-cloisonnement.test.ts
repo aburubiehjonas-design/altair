@@ -24,7 +24,9 @@ import { safetyPoints } from "@/lib/services/administratif/administratif-securit
 import { createAdminShare, revokeAdminShare } from "@/lib/services/administratif/administratif-share";
 import * as ventes from "@/lib/services/administratif/administratif-ventes";
 import * as maintenance from "@/lib/services/compliance/maintenance";
+import { addQuote, decideQuote, releaseQuote, withdrawQuote } from "@/lib/services/compliance/maintenance-devis";
 import { planEquipmentVisit } from "@/lib/services/compliance/maintenance-passages";
+import { addIssueNote } from "@/lib/services/compliance/maintenance-suivi";
 import {
   addControlVisit,
   addHandover,
@@ -64,6 +66,8 @@ const ids = {} as Record<
   | "entry"
   | "equipment"
   | "issue"
+  | "quote"
+  | "quote2"
   | "share"
   | "sheet"
   | "person",
@@ -111,9 +115,11 @@ async function peupler(ctx: AccessContext, establishmentId: string) {
     await maintenance.reportIssue(
       ctx,
       { establishmentId, equipmentId: ids.equipment, title: "Ne chauffe plus", description: "", severity: "genant" },
-      null,
+      new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, 1]),
     )
   ).id;
+  ids.quote = (await addQuote(ctx, { issueId: ids.issue, repairer: "Réparateur fictif", amountHt: "100" }, null)).id;
+  ids.quote2 = (await addQuote(ctx, { issueId: ids.issue, repairer: "Second fictif", amountHt: "120" }, null)).id;
   ids.sheet = (
     await postes.saveJobSheet(ctx, {
       establishmentId,
@@ -199,6 +205,11 @@ const parFiche: Gestes = {
   ligne: (c) => correctRegisterEntry(c, ids.entry, { topic: "extincteurs", performedOn: addDays(T, -1) }, T),
   equipementFiche: (c) => maintenance.saveEquipmentDetails(c, ids.equipment, { brand: "Marque fictive" }),
   equipementVisite: (c) => planEquipmentVisit(c, ids.equipment, addDays(T, 3)),
+  devisAjoute: (c) => addQuote(c, { issueId: ids.issue, repairer: "Autre fictif", amountHt: "90" }, null),
+  devisRetire: (c) => withdrawQuote(c, { id: ids.quote2, reason: "Saisi par erreur" }),
+  devisValide: (c) => decideQuote(c, { id: ids.quote, decision: "valide" }),
+  devisLibere: (c) => releaseQuote(c, { id: ids.quote, reason: "Réparateur indisponible" }),
+  panneNote: (c) => addIssueNote(c, ids.issue, "Rappeler demain"),
   panneStatut: (c) => maintenance.setIssueStatus(c, { id: ids.issue, status: "en_cours" }),
   panneEntretien: (c) =>
     maintenance.recordIntervention(c, {
@@ -256,6 +267,7 @@ const lectures: Gestes = {
   poste: (c) => postes.jobSheetPdf(c, ids.sheet),
   pannes: (c) => maintenance.listIssues(c, vise),
   panne: (c) => maintenance.getIssue(c, ids.issue),
+  photo: (c) => maintenance.readIssuePhoto(c, ids.issue),
 };
 const traces = async () => (await db.select({ n: count() }).from(schema.auditLog))[0]!.n;
 
