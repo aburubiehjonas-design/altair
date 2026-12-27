@@ -20,6 +20,15 @@ import { motifSaisi } from "@/lib/format/motif";
 import { optText, isUuid } from "@/lib/services/haccp/haccp-commun";
 import { listEquipment } from "@/lib/services/haccp/haccp-materiel";
 
+/**
+ * Historique ouvert sur les jours de ces relevés (C16-303) : sans période, la page montre le mois en cours, et une alerte du 31
+ * lue le 1er menait à une liste vide.
+ */
+const readingsHref = (establishmentId: string, readings: readonly { readAt: Date }[]) => {
+  const days = readings.map((r) => serviceDay(r.readAt)).sort();
+  return `/haccp/temperatures?e=${establishmentId}&from=${days[0]}&to=${days.at(-1)}`;
+};
+
 /* ──────────────── Relevés de température ──────────────── */
 
 /** Auteur affiché d'un relevé : la personne, ou « Sonde … » pour une mesure transmise par une sonde (v0.136). */
@@ -228,7 +237,7 @@ export async function recordTemperatures(
           : [...bad.slice(0, 5).map(line), ...(bad.length > 5 ? [`et ${pluriel(bad.length - 5, "autre")}`] : [])].join(
               " · ",
             ),
-        href: `/haccp/temperatures?e=${data.establishmentId}`,
+        href: readingsHref(data.establishmentId, bad),
       });
       told = reachedSomeone(r);
     }
@@ -242,7 +251,7 @@ export async function recordTemperatures(
         title: `${pluriel(late.length, "relevé saisi")} en retard`,
         // Tous nommés : seul le premier l'était, les autres se découvraient en ouvrant la page.
         body: `${late.map((r) => byId.get(r.equipmentId)?.name ?? "Équipement").join(", ")} : ${(lateEntryText(late[0]!.readAt, late[0]!.createdAt) ?? "saisi en retard").replace(/^saisi en retard : /, "")}`,
-        href: `/haccp/temperatures?e=${data.establishmentId}`,
+        href: readingsHref(data.establishmentId, late),
       });
     }
     const duplicates = rows.length - inserted.length + (refs.length - filled.filter((e) => e.clientRef).length);

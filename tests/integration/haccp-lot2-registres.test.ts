@@ -115,9 +115,10 @@ describe("HX-02 antidatage", () => {
     expect(lateEntryText(r!.readAt, r!.createdAt)).toMatch(/saisi en retard : reçu le .* \(3 h 00 après/);
     // Les responsables HACCP sont prévenus (écart de plus d'1 h).
     const notes = await db.execute(
-      sql`SELECT count(*)::int AS n FROM notifications WHERE organization_id = ${A.ctx.organizationId} AND kind = 'releve_saisi_en_retard'`,
+      sql`SELECT href FROM notifications WHERE organization_id = ${A.ctx.organizationId} AND kind = 'releve_saisi_en_retard'`,
     );
-    expect(Number((notes.rows[0] as { n: number }).n)).toBe(1);
+    // Le lien ouvre le jour du relevé : sans lui, la page montre le mois en cours, vide pour une alerte du mois dernier (C16-303).
+    expect(notes.rows).toEqual([{ href: `/haccp/temperatures?e=${est}&from=2026-12-10&to=2026-12-10` }]);
   });
 
   it("un responsable HACCP peut envoyer jusqu'à 72 h, jamais au-delà ; le renvoi n'est jamais compté deux fois", async () => {

@@ -1,5 +1,6 @@
 /** Registres longs (audit 360° HACCP, C01-060 et C01-061) : rien n'est coupé sans le dire, chaque ligne reste atteignable. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { correctiveCounts, listCorrectiveActions, openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
@@ -56,7 +57,8 @@ describe("registres longs", () => {
         dedupKey: `test:${i}`,
         title: `Écart ${i}`,
         detail: "Fictif",
-        detectedAt: NOW,
+        // Deux plus anciens que les autres, pour l'ordre de la liste.
+        detectedAt: new Date(NOW.getTime() - (i === 7 ? 9 : i === 8 ? 5 : 0) * 86_400_000),
       });
     expect(await correctiveCounts(A.ctx, est)).toEqual({ ouvertes: 45, closes: 0 });
     const pages = await Promise.all(
@@ -65,6 +67,16 @@ describe("registres longs", () => {
     expect(pages.map((p) => p.length)).toEqual([20, 20, 5]);
     expect(new Set(pages.flat().map((r) => r.action.id)).size).toBe(45);
     await expect(correctiveCounts(B.ctx, est)).rejects.toThrow();
+    // C16-304 : l'action proposée attend une réponse, elle est en tête ; la relance ouvre la liste du plus ancien au plus récent.
+    const CA = schema.haccpCorrectiveActions;
+    await db
+      .update(CA)
+      .set({ proposedAction: "Porte refermée", proposedAt: NOW, proposedBy: A.userId })
+      .where(and(eq(CA.establishmentId, est), eq(CA.title, "Écart 8")));
+    const first = async (oldest?: boolean) =>
+      (await listCorrectiveActions(A.ctx, [est], { status: "ouvertes", oldest, limit: 20 })).map((r) => r.action.title);
+    expect((await first())[0]).toBe("Écart 8");
+    expect((await first(true)).slice(0, 2)).toEqual(["Écart 8", "Écart 7"]);
   });
 
   it("C01-068 : 6 000 relevés de sonde sont comptés, et la dernière page montre le plus ancien", async () => {
