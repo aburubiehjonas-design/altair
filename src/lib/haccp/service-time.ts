@@ -37,3 +37,10 @@ export const dureeMinutes = (m: number): string =>
 
 /** « 45 min écoulées », « 38 jours écoulés ». */
 export const dureeEcoulee = (m: number): string => `${dureeMinutes(m)} ${m >= 2 * 1440 ? "écoulés" : "écoulées"}`;
+
+/**
+ * Durée d'une remise en température, minutes entamées comptées : 60 min 20 s dépasse une heure. C'est la durée jugée, donc
+ * celle affichée partout (C01-367) : le registre écrivait « 60 min » à côté de « plus d'1 h ».
+ */
+export const minutesEntamees = (from: Date | string, to: Date | string): number =>
+  Math.ceil((new Date(to).getTime() - new Date(from).getTime()) / 60_000);
