@@ -30,7 +30,9 @@ import { addDays } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 
 const PANNES = lire("pannes?");
-const SOUVENT = lire("(?:le |la )?plus (?:souvent|de pannes)|souvent|(?:combien|nombre) (?:de fois|de pannes)");
+const SOUVENT = lire(
+  "(?:le |la )?plus (?:souvent|de pannes|en panne)|souvent|(?:combien|nombre) (?:de fois|de pannes)",
+);
 /** « L'historique », « quelles pannes ce mois-ci ? » : les pannes signalées, et non celles en cours (C06-247). */
 const PASSEES = lire(
   "historiques?|(?:quelles?|liste|toutes) (?:\\w+ ){0,3}pannes (?:\\w+ ){0,4}(?:hier|mois|annee|semaine|trimestre|20\\d\\d)",
@@ -42,12 +44,12 @@ const EN_COURS = lire("en cours|ouvertes?|restent?|pas (?:encore )?reparee?s?|no
 const DEPUIS = lire("depuis (?:quand|combien de temps)");
 const ARRETE = lire("pannes?|hs|arret\\w*|casse\\w*|marche (?:pas|plus)|fonctionne (?:pas|plus)");
 const APPELER = lire(
-  "qui (?:appeler|contacter|joindre|peut reparer|repare|depanne|entretient|s occupe)|(?:numeros?|telephones?|coordonnees|contacts?) (?:\\w+ ){0,3}(?:depanneurs?|reparateurs?|techniciens?)|(?:depanneurs?|reparateurs?|techniciens?) (?:de|du|pour)",
+  "qui (?:(?:me |nous )?(?:nettoie|degraisse|ramone)) (?:la |les |ma |nos )?hottes?|qui (?:appeler|contacter|joindre|peut reparer|repare|depanne|entretient|s occupe)|(?:numeros?|telephones?|coordonnees|contacts?) (?:\\w+ ){0,3}(?:depanneurs?|reparateurs?|techniciens?)|(?:depanneurs?|reparateurs?|techniciens?) (?:de|du|pour)",
 );
 const COUT = lire("cout\\w*|depens\\w*|cher|frais");
 const REPARATION = lire("reparateurs?|depanneurs?|reparations?|reparer|depannages?|pannes?|entretiens?");
 /** Des réparations en général : « mes dépenses d'entretien » compte aussi le ménage, dans les charges. */
-const REPARATIONS = lire("reparateurs?|depanneurs?|reparations?|depannages?");
+const REPARATIONS = lire("reparateurs?|depanneurs?|reparations?|depannages?|pannes?");
 const PAR_REPARATEUR = lire("quels? (?:reparateurs?|depanneurs?)|par (?:reparateur|depanneur)");
 /** Ce qui est écrit sur la fiche d'un équipement : marque, modèle, mise en service, prix d'achat. */
 const IDENTITE = lire(
@@ -59,8 +61,10 @@ const LISTE = lire(
 const GRAVE = lire("bloquantes?|graves?|urgentes?|a l arret|prioritaires?");
 /** « Quel équipement est hors service ? » donnait les ventes par service (C06-250). */
 const HORS_SERVICE = lire("(?:equipements?|appareils?|machines?) (?:\\w+ ){0,3}(?:hors service|hs|a l arret)");
-const ENTRETIEN = lire("entretiens?|revisions?|revisee?s?|entretenue?s?|ramonages?|ramonee?s?");
-const REMARCHE = lire("remarche\\w*|refonctionne\\w*|(?:est|sont) (?:enfin |bien |deja )?reparee?s?");
+const ENTRETIEN = lire("entretiens?|revisions?|revisee?s?|reviser|entretenue?s?|entretenir|ramonages?|ramonee?s?");
+const REMARCHE = lire(
+  "remarche\\w*|refonctionne\\w*|(?:est|sont) (?:enfin |bien |deja )?reparee?s?|(?:marche|fonctionne)(?: encore| toujours| bien| correctement)?$",
+);
 const QUAND = lire(
   "quand|prochaine?s?|derniere?s?|date|entretenue?s?|revisee?s?|ramonee?s?|(?:a jour|en retard)|depuis (?:quand|combien de temps)",
 );
@@ -274,7 +278,9 @@ async function depenses(e: Echange, sites: Site[]): Promise<Lu | null> {
   return {
     titre: "Réparations et entretien",
     texte: ht.length
-      ? `${formatEUR(total(ht))} HT ${quand}, pour ${pluriel(ht.length, "dépense notée", "dépenses notées")}.`
+      ? `${formatEUR(total(ht))} HT ${quand}, pour ${pluriel(ht.length, "dépense notée", "dépenses notées")}.${
+          PLUS_CHERS.test(e.l.texte) ? ` Le plus cher : « ${rangs[0]!.nom} », ${formatEUR(rangs[0]!.ht)} HT.` : ""
+        }`
       : `Aucun montant hors taxes n'est connu ${quand}.`,
     certitude: !ht.length ? "absente" : sansHt ? "partielle" : "sure",
     ...(rangs.length > 1 || parReparateur
@@ -344,7 +350,7 @@ const FICHES_MAX = 5;
 async function fiches(e: Echange, sites: Site[], quoi: string): Promise<Lu | null> {
   const { ctx } = e;
   const tous = (await Promise.all(sites.map((s) => equipmentRegister(ctx, s.id, e.now)))).flat();
-  const vises = (quoi === "identite" ? equipementsNommes : equipementsVises)(
+  const vises = (quoi === "identite" || quoi === "remarche" ? equipementsNommes : equipementsVises)(
     e.l.texte,
     tous.map((r) => ({ ...r, name: r.equipment.name, kind: r.equipment.kind })),
   );
@@ -366,10 +372,21 @@ async function fiches(e: Echange, sites: Site[], quoi: string): Promise<Lu | nul
       sites.length > 1 ? `« ${q.name} » (${sites.find((s) => s.id === q.establishmentId)!.name})` : `« ${q.name} »`;
     if (quoi === "depuis" || quoi === "signalee" || quoi === "remarche") {
       const [p] = await listIssues(ctx, q.establishmentId, { openOnly: true, equipmentId: q.id });
+      // « La hotte est réparée ? » : la date de la réparation, quand elle est notée (C06-258).
+      const reparee =
+        quoi === "remarche" && !p
+          ? (await listIssues(ctx, q.establishmentId, { equipmentId: q.id }))
+              .filter((x) => x.status === "resolu" && x.resolvedAt)
+              .sort((a, b) => b.resolvedAt!.getTime() - a.resolvedAt!.getTime())[0]
+          : undefined;
       if (quoi === "remarche")
         return {
           dit: !p
-            ? `Aucune panne en cours n'est notée pour ${nom} : il n'y a rien à clôturer.`
+            ? `Aucune panne en cours n'est notée pour ${nom} : ${
+                reparee
+                  ? `la panne « ${reparee.title} » a été réparée le ${fr(todayParis(reparee.resolvedAt!))}.`
+                  : "il n'y a rien à clôturer."
+              }`
             : `${nom} est encore noté en panne depuis le ${fr(todayParis(p.reportedAt))} : ${p.title}. Si l'appareil remarche, ${
                 hasPermission(ctx, "maintenance.manage")
                   ? "ouvrez la panne depuis sa fiche et touchez « Marquer réparée »."
@@ -451,7 +468,7 @@ async function fiches(e: Echange, sites: Site[], quoi: string): Promise<Lu | nul
         appeler: "Qui appeler",
         cout: "Frais de réparation",
         service: "Entretien de l'équipement",
-        remarche: "Équipement réparé",
+        remarche: "État de l'équipement",
         identite: "Fiche de l'équipement",
       }[quoi] ?? "Réparer ou remplacer",
     texte:
@@ -561,7 +578,7 @@ export async function repondreMateriel(e: Echange, c: Cloture, seulementSecours 
       ? null
       : seulementSecours
         ? ecrits
-        : ecrits?.quoi === "depuis"
+        : ecrits?.quoi === "depuis" || ecrits?.quoi === "remarche"
           ? ecrits
           : l.ouComment
             ? null

@@ -63,10 +63,22 @@ async function devis(e: Echange, sites: Site[], t: string): Promise<Lu | null> {
     .from(E)
     .where(and(eq(E.organizationId, org), inArray(E.establishmentId, ids(sites)), isNull(E.archivedAt)));
   const vises = equipementsNommes(t, materiel);
+  // « Refuse le devis de Froid Fictif » n'était pas compris : la société désigne aussi le devis (C06-257).
+  const [societe] = vises.length
+    ? []
+    : societesNommees(
+        t,
+        (
+          await db
+            .selectDistinct({ name: Q.repairer })
+            .from(Q)
+            .where(and(eq(Q.organizationId, org), inArray(Q.establishmentId, ids(sites))))
+        ).map((x) => x.name),
+      );
   const general =
     !vises.length && UN_REPARATEUR.test(t) && lire("envoye\\w*|recu\\w*|arrive\\w*|donne\\w*|accepte\\w*").test(t);
-  if (!vises.length && !general) return null;
-  const lus = await db
+  if (!vises.length && !societe && !general) return null;
+  const tous = await db
     .select({
       name: E.name,
       site: Q.establishmentId,
@@ -91,11 +103,14 @@ async function devis(e: Echange, sites: Site[], t: string): Promise<Lu | null> {
               E.id,
               vises.map((x) => x.id),
             )
-          : ne(P.status, "resolu"),
+          : societe
+            ? undefined
+            : ne(P.status, "resolu"),
       ),
     )
     .orderBy(desc(Q.receivedOn), desc(Q.createdAt))
-    .limit(50);
+    .limit(200);
+  const lus = societe ? tous.filter((x) => companyKey(x.repairer) === companyKey(societe)) : tous;
   const nom = vises.length === 1 ? `« ${vises[0]!.name} »` : null;
   const titre = "Devis de réparation";
   if (!lus.length)
@@ -374,6 +389,8 @@ export async function repondreDepanneurs(e: Echange, c: Cloture): Promise<Repons
   }
   if (!lu && (metier || prestatairesDemandes(t)) && hasPermission(ctx, "compliance.view")) {
     lu = await annuaire(e, sites, metier);
+    // « J'ai besoin d'un plombier », annuaire vide : le guide montre comment noter ses numéros utiles.
+    if (lu.certitude === "absente" && /(?<= |^)besoin d(?= )/.test(t)) return null;
     sources = ["Administratif › Annuaire"];
   }
   if (!lu) return null;
