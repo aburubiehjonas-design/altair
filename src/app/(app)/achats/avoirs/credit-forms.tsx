@@ -11,6 +11,7 @@ import {
   recordCreditReceiptAction,
   waiveCreditRemainderAction,
 } from "./actions";
+import { showToast } from "@/components/ui/toast";
 import { PhotoButtons } from "@/components/purchasing/photo-buttons";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
 import { Alert, Button, Input, Label } from "@/components/ui/primitives";
@@ -91,15 +92,27 @@ function RetourStock({ d }: { d: DemandeAvoir }) {
         <span className="text-xs text-muted">
           {removable.length} ligne{removable.length > 1 ? "s" : ""} (abîmé, non conforme, date courte, autre) :
           enregistrée{removable.length > 1 ? "s" : ""} en perte « retour fournisseur ». Si la demande est annulée, la
-          marchandise revient dans le stock.
+          marchandise revient dans le stock, sauf si un inventaire l&apos;a recompté depuis.
         </span>
       </span>
     </label>
   );
 }
 
+/** Le formulaire disparaît une fois l'action faite : la confirmation s'affiche en bas de l'écran, sinon personne ne la lisait. */
+const aloud =
+  (action: typeof closeCreditRequestAction): typeof closeCreditRequestAction =>
+  (prev, f) =>
+    action(prev, f).then((r) => {
+      if (r.status === "success" && r.message) showToast(r.message, "ok", 9000);
+      return r;
+    });
+const closeAloud = aloud(closeCreditRequestAction);
+const cancelReceiptAloud = aloud(cancelCreditReceiptAction);
+const waiveAloud = aloud(waiveCreditRemainderAction);
+
 export function CloseCreditForm({ id, partial = false }: { id: string; partial?: boolean }) {
-  const [s, a, p] = useActionState(sansCoupure(closeCreditRequestAction), idle);
+  const [s, a, p] = useActionState(sansCoupure(closeAloud), idle);
   const aSubmit = useKeptSubmit(s, a);
   const [mode, setMode] = useState<"refused" | "cancelled" | null>(null);
   if (!mode)
@@ -288,7 +301,7 @@ export function CreditReceiptForm({
 
 /** Retirer un avoir noté par erreur (motif obligatoire, l'avoir reste visible barré dans l'historique). */
 export function CancelReceiptForm({ receiptId }: { receiptId: string }) {
-  const [s, a, p] = useActionState(sansCoupure(cancelCreditReceiptAction), idle);
+  const [s, a, p] = useActionState(sansCoupure(cancelReceiptAloud), idle);
   const aSubmit = useKeptSubmit(s, a);
   const [open, setOpen] = useState(false);
   if (!open)
@@ -315,7 +328,7 @@ export function CancelReceiptForm({ receiptId }: { receiptId: string }) {
 
 /** Accepter l'avoir partiel comme solde : décision d'un responsable, avec un motif. */
 export function WaiveRemainderForm({ id, remaining }: { id: string; remaining: string }) {
-  const [s, a, p] = useActionState(sansCoupure(waiveCreditRemainderAction), idle);
+  const [s, a, p] = useActionState(sansCoupure(waiveAloud), idle);
   const aSubmit = useKeptSubmit(s, a);
   const [open, setOpen] = useState(false);
   if (!open)

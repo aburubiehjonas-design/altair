@@ -59,7 +59,7 @@ describe("C01-279 : départ et fin saisis presque en même temps", () => {
 });
 
 it("C01-280 : le registre des refroidissements se lit à la suite au téléphone", () => {
-  const page = read("src/app/(app)/haccp/refroidissement/page.tsx");
+  const page = read("src/app/(app)/haccp/refroidissement/registre.tsx");
   expect(page).toMatch(/data-label="Produit, méthode" data-suite/);
   expect(page).toMatch(/data-label="Conformité" data-etat/);
 });

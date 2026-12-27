@@ -85,7 +85,7 @@ export function ReceptionBackorder({ r, today }: { r: Reception; today: string }
 
 /** Total livré, écart avec la commande et validation. */
 export function ReceptionBar({ r }: { r: Reception }) {
-  const { s, p, anyGap, lines, ordered, tooWarm, total, visual } = r;
+  const { s, p, anyGap, lines, totals, tooWarm, total, visual } = r;
   return (
     <>
       {/* Écran bas (petit téléphone, paysage) : la barre prenait la moitié de l'écran et cachait les produits ; elle suit la page. */}
@@ -94,11 +94,20 @@ export function ReceptionBar({ r }: { r: Reception }) {
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <p className="text-sm">
             Livré : <span className="num font-semibold">{formatEUR(total)}</span> HT{" "}
-            <span className="text-muted">· commandé {formatEUR(ordered)}</span>
-            {!total.equals(ordered) && (
+            <span className="text-muted">
+              · commandé {formatEUR(totals.ordered)}
+              {totals.toConfirm > 0 && `, hors ${pluriel(totals.toConfirm, "produit")} au prix à confirmer`}
+            </span>
+            {!totals.gap.isZero() && (
               <Badge tone="warning" className="ml-2">
-                écart {formatEUR(total.sub(ordered))}
+                écart {formatEUR(totals.gap)}
               </Badge>
+            )}
+            {totals.stillUnknown > 0 && (
+              <span className="block text-xs text-warning">
+                {pluriel(totals.stillUnknown, "produit livré", "produits livrés")} sans prix : touchez-le pour noter
+                celui du bon de livraison.
+              </span>
             )}
           </p>
           <Button type="submit" disabled={p} className="w-full sm:w-auto" data-reception-submit>

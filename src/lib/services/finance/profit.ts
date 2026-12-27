@@ -5,6 +5,7 @@
  * pointages et contrats, charges) : aucune saisie dans cette vue, sauf les paramètres de l'impôt (repli à valider par
  * l'expert-comptable). Ce n'est ni le résultat comptable (Pennylane) ni l'impôt déclaré.
  */
+import { CalculsGardes } from "@/lib/cache/memes-entrees";
 import { setImmediate as auTourSuivant } from "node:timers/promises";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, eq, inArray, lt, max } from "drizzle-orm";
@@ -325,6 +326,13 @@ const envelope = (ps: Period[]): Period => ({
 });
 
 /**
+ * Lignes et résultats d'exercice déjà calculés sur les mêmes données (C10-098) : une ligne tient en quelques chiffres, contrairement au
+ * résultat complet de chaque tranche. Deux ans de jours au plus par lecture.
+ */
+const LINES = new CalculsGardes<ProfitLine>(800);
+const AMOUNTS = new CalculsGardes<string | null>(50);
+
+/**
  * Bénéfice avant et après impôt estimé par tranche. Droits « finance.view » et « sales.view » (comme le résultat estimé),
  * chaque établissement vérifié. Les données sont lues une fois pour la fenêtre (et une fois pour la fenêtre de
  * comparaison), puis chaque tranche est calculée par le moteur pur du résultat estimé.
@@ -414,9 +422,15 @@ export async function getProfitBreakdown(
     const covered: Period = { from, to };
     await auTourSuivant();
     await readyInputs(w.inputs!, g.establishmentIds);
-    const r = operatingResultFromInputs(w.inputs!, covered, g.establishmentIds, withDetail, { amountOnly: true });
-    if (r.operatingResult.value === null) return missingTaxRate(g.settings, p);
-    return effectiveTaxRate(Money.of(r.operatingResult.value), daysInPeriod(covered), g.settings, p, covered);
+    const amount = AMOUNTS.lire(
+      w.inputs!,
+      [covered.from, covered.to, withDetail, ...g.establishmentIds].join("|"),
+      () =>
+        operatingResultFromInputs(w.inputs!, covered, g.establishmentIds, withDetail, { amountOnly: true })
+          .operatingResult.value,
+    );
+    if (amount === null) return missingTaxRate(g.settings, p);
+    return effectiveTaxRate(Money.of(amount), daysInPeriod(covered), g.settings, p, covered);
   };
   /**
    * Taux de chaque société pour un exercice arrêté au jour `to`. Un exercice qui s'arrête avant aujourd'hui (comparaison avec
@@ -457,7 +471,13 @@ export async function getProfitBreakdown(
     const calc = p.from === whole?.from && p.to === whole.to ? operatingResultKept : operatingResultFromInputs;
     return calc(inp, p, ids, detail);
   };
-  const lineFor = (inp: OperatingInputs, p: Period, which: "current" | "previous"): ProfitLine => {
+  /** Tout ce dont une ligne dépend, hors données lues et période. */
+  const lineKey = (which: "current" | "previous") =>
+    JSON.stringify([establishmentIds, withDetail, taxes.map((t) => [t.establishmentIds, t[which] ?? t.current])]);
+  const lineKeys = { current: lineKey("current"), previous: lineKey("previous") };
+  const lineFor = (inp: OperatingInputs, p: Period, which: "current" | "previous"): ProfitLine =>
+    LINES.lire(inp, `${p.from}|${p.to}|${lineKeys[which]}`, () => computeLine(inp, p, which));
+  const computeLine = (inp: OperatingInputs, p: Period, which: "current" | "previous"): ProfitLine => {
     const sum = sumProfitLines(
       groups.map((g, i) =>
         profitLineFromResult(resultOf(inp, p, g.establishmentIds, withDetail), taxes[i]![which] ?? taxes[i]!.current),

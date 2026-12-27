@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
+import { pageZoom } from "@/lib/web/page-zoom";
 
 /**
  * À poser dans une rangée d'onglets qui défile en largeur : amène l'onglet ouvert à l'écran. Au téléphone, « Documents » ou
@@ -14,7 +15,7 @@ export function ActiveTabInView({ active }: { active: string }) {
     if (!row || !tab) return;
     const r = row.getBoundingClientRect(),
       t = tab.getBoundingClientRect();
-    row.scrollLeft += t.left - r.left - (r.width - t.width) / 2;
+    row.scrollLeft += (t.left - r.left - (r.width - t.width) / 2) / pageZoom(row);
   }, [active]);
   return <span ref={ref} hidden />;
 }
