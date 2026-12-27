@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fromOpenNotices, RULES, type OpenNotice } from "@/lib/home/todo-alertes";
 import { FAIT_UNE_FOIS_LUE } from "@/lib/services/core/notification-settle";
-import { groupAcrossPlaces } from "@/lib/home/todo";
+import { fromWeekToPublish, groupAcrossPlaces } from "@/lib/home/todo";
 
 const E1 = "11111111-1111-4111-8111-111111111111",
   E2 = "22222222-2222-4222-8222-222222222222",
@@ -52,4 +52,12 @@ describe("accueil « À faire » : alertes dites une seule fois (C08-259)", () =
     const once = Object.keys(RULES).filter((k) => RULES[k]!.once);
     expect(once.sort()).toEqual([...FAIT_UNE_FOIS_LUE].sort());
   });
+});
+
+it("planning vide : urgent la veille du lundi, pas trois jours avant (C08-262)", () => {
+  const week = (today: string) =>
+    fromWeekToPublish({ establishmentId: E1, weekStart: "2026-12-28", empty: true }, today, null);
+  expect(week("2026-12-27")).toMatchObject({ level: "urgent", detail: "commence demain, aucun horaire posé" });
+  expect(week("2026-12-25")).toMatchObject({ level: "semaine", detail: "aucun horaire posé" });
+  expect(week("2026-12-28").level).toBe("urgent");
 });
