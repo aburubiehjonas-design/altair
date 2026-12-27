@@ -97,6 +97,18 @@ describe("annulation par le client depuis le lien de l'e-mail", () => {
       state: { canCancel: true },
     });
     expect(v).not.toHaveProperty("internalNote");
+    // Même numéro que la page de réservation (fiche publique), sinon celui de l'établissement, sinon aucun.
+    const phone = async () => (await publicReservationView(r!.manageToken, BEFORE))!.phone;
+    expect(await phone()).toBeNull();
+    await db
+      .update(schema.establishments)
+      .set({ contactPhone: "+33140000001" })
+      .where(eq(schema.establishments.id, est));
+    expect(await phone()).toBe("+33140000001");
+    await db
+      .insert(schema.seoProfiles)
+      .values({ organizationId: A.ctx.organizationId, establishmentId: est, phone: "+33140000000" });
+    expect(await phone()).toBe("+33140000000");
     expect(await publicReservationView("0".repeat(64), BEFORE)).toBeNull();
     expect(await publicReservationView("pas-un-jeton", BEFORE)).toBeNull();
     // Moins de 2 h avant 20 h (19 h UTC en décembre) : trop tard.

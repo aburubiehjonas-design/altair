@@ -17,6 +17,7 @@ import {
 } from "@/lib/reservations/self-cancel";
 import { reservationCancelledMail } from "@/lib/mail/messages";
 import { writeAudit } from "@/lib/services/core/audit";
+import { publicPhone } from "@/lib/services/marketing/seo";
 import { openBookingToken } from "@/lib/services/reservations/online-booking";
 import { sousLimite } from "@/lib/services/core/auth";
 import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
@@ -59,7 +60,8 @@ export async function publicReservationView(token: string, now = new Date(), dbx
   return {
     restaurant: e.name,
     address,
-    phone: e.contactPhone || null,
+    // Le numéro de la page de réservation d'abord : le client venu de là ne le retrouvait plus ici.
+    phone: (await publicPhone(r.establishmentId, r.organizationId, dbx)) ?? (e.contactPhone || null),
     /** Pour réserver à nouveau après une annulation, si la réservation en ligne est ouverte. */
     bookingToken: s?.onlineEnabled ? await openBookingToken(r.organizationId, r.establishmentId, dbx) : null,
     name: r.name,
