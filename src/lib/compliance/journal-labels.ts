@@ -326,6 +326,7 @@ const EXACT: Record<string, string> = {
   "waitlist.offer": "Liste d'attente : table proposée",
   "reservation.tables": "Réservation : tables changées",
   "reservation.page_cut": "Page de réservation coupée : responsables prévenus",
+  "reservation.page_back": "Page de réservation de nouveau ouverte",
   "reservation.booking_channels": "Réservation : canaux de réservation modifiés",
   "platform.catalog_price_list": "Catalogue commun : tarif importé",
   "platform.catalog_offer_restaurants": "Catalogue commun : restaurants concernés par une offre",

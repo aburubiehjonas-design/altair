@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { setPreference } from "@/lib/services/core/notification-preferences";
 import { NextRequest } from "next/server";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
@@ -327,6 +327,20 @@ describe("bouton « Réserver » au choix", () => {
     expect(n[0]).toMatchObject({ userId: A.userId, href: `/reservations-google?e=${est}`, readAt: null });
     await settleSolvedAlerts();
     expect((await told())[0]!.readAt).toBeNull();
+    // Accès rendu à cette personne, puis retiré de nouveau, sans toucher aux réglages : deuxième coupure, dite aussi (C16-278).
+    const par = (onlineBy: string) =>
+      db
+        .update(schema.reservationSettings)
+        .set({ onlineBy, updatedAt: sql`${schema.reservationSettings.updatedAt}` })
+        .where(eq(schema.reservationSettings.establishmentId, est));
+    await par(A.userId);
+    expect(await signalerPagesCoupees()).toBe(0);
+    expect((await told())[0]!.readAt).not.toBeNull();
+    expect(await signalerPagesCoupees()).toBe(0);
+    await db.delete(N).where(eq(N.kind, "page_reservation_coupee"));
+    await par(left!.id);
+    expect(await signalerPagesCoupees()).toBe(1);
+    expect(await signalerPagesCoupees()).toBe(0);
     const reopen = (ctx: typeof A.ctx) =>
       saveOnlineSettings(ctx, {
         establishmentId: est,
