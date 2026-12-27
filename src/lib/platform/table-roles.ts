@@ -75,7 +75,7 @@ export function plainRole(role: string): string {
     .replace(/^[A-Z]{1,8}\d*-\d+\s*:\s*/, "")
     .replace(/\s+depuis la v0\.\d+(\.\d+)?/g, "")
     // Phrase coupée au milieu d'une citation (« Que faire à Paris ? ») : elle s'arrête avant.
-    .replace(/\s*:?\s*«[^»]*$/, "")
+    .replace(/[\s:]*«[^»]*$/, "")
     .trim();
   return v.charAt(0).toUpperCase() + v.slice(1);
 }
