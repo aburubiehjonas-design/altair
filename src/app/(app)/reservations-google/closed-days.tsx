@@ -1,7 +1,9 @@
+import Link from "next/link";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
 import { closedRanges } from "@/lib/reservations/closed-ranges";
 import type { upcomingExceptions } from "@/lib/services/reservations/reservations-services";
+import type { ClosedElsewhere } from "@/lib/services/reservations/reservations-fermetures";
 import { closeDaysAction, reopenDayAction } from "./actions";
 
 const day = (iso: string) =>
@@ -10,6 +12,11 @@ const day = (iso: string) =>
     .replace(/ 1 /, " 1er ");
 const small =
   "inline-flex h-11 items-center justify-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold shadow-xs hover:bg-surface-2 disabled:opacity-50 lg:h-9";
+
+const source = (r: ClosedElsewhere) => (r.google ? "Fermé sur votre fiche Google" : "Fermeture notée dans HACCP");
+
+const period = (r: { from: string; to: string }) =>
+  r.from === r.to ? day(r.from) : `Du ${day(r.from)} au ${day(r.to)}`;
 
 const Reopen = ({ ids, label }: { ids: string[]; label: string }) => (
   <ActionForm
@@ -29,30 +36,36 @@ export function ClosedDays({
   exceptions,
   services,
   manage,
-  closedOnGoogle,
+  elsewhere,
+  stillOpen,
 }: {
   establishmentId: string;
   today: string;
   exceptions: Awaited<ReturnType<typeof upcomingExceptions>>;
   services: { id: string; name: string }[];
   manage: boolean;
-  /** Jours fermés sur la fiche Google où l'on peut encore réserver. */
-  closedOnGoogle: string[];
+  /** Fermé sur la fiche Google ou dans HACCP, où l'on peut encore réserver. */
+  elsewhere: ClosedElsewhere[];
+  /** Fermé dans ALTAIR, annoncé ouvert sur la fiche Google. */
+  stillOpen: { from: string; to: string }[];
 }) {
-  if (!manage && !exceptions.length && !closedOnGoogle.length) return null;
+  if (!manage && !exceptions.length && !elsewhere.length && !stillOpen.length) return null;
   return (
     <>
-      {closedOnGoogle.length > 0 && (
-        <div className="mt-3" data-closed-on-google={closedOnGoogle.length}>
-          <Alert tone="warning" title="Fermé sur votre fiche Google, mais encore réservable ici">
+      {elsewhere.length > 0 && (
+        <div className="mt-3" data-closed-elsewhere={elsewhere.length}>
+          <Alert tone="warning" title="Restaurant fermé, mais encore réservable ici">
             <ul className="mt-1 space-y-2">
-              {closedOnGoogle.map((d) => (
-                <li key={d} className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="first-letter:uppercase">{day(d)}</span>
+              {elsewhere.map((r) => (
+                <li key={`${r.from}-${r.google}`} className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="min-w-0">
+                    <span className="inline-block first-letter:uppercase">{period(r)}</span>
+                    <span className="block text-xs">{source(r)}</span>
+                  </span>
                   {manage && (
                     <ActionForm
                       action={closeDaysAction}
-                      hidden={{ establishmentId, from: d, to: "", serviceId: "", note: "Fermé sur Google" }}
+                      hidden={{ establishmentId, from: r.from, to: r.to, serviceId: "", note: source(r) }}
                       submit="Fermer la réservation"
                       pending="…"
                       className="space-y-1"
@@ -62,6 +75,26 @@ export function ClosedDays({
                 </li>
               ))}
             </ul>
+          </Alert>
+        </div>
+      )}
+      {stillOpen.length > 0 && (
+        <div className="mt-3" data-open-on-google={stillOpen.length}>
+          <Alert tone="warning" title="Jours fermés ici, mais Google vous annonce ouvert">
+            <ul className="mt-1">
+              {stillOpen.map((r) => (
+                <li key={r.from} className="first-letter:uppercase">
+                  {period(r)}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-1">
+              Si le restaurant ferme ces jours-là, ajoutez-les aux horaires exceptionnels dans{" "}
+              <Link href={`/referencement?e=${establishmentId}`} className="text-accent underline">
+                Référencement
+              </Link>
+              .
+            </p>
           </Alert>
         </div>
       )}

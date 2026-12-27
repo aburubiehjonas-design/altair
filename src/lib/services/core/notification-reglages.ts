@@ -96,7 +96,8 @@ export async function reglagesDeLEnvoi(
   const quiet = (u: string) => !n.nightOk && !NIGHT_OK.has(kind) && quietNight(u);
   const want = (u: string, c: Channel) => resolveEnabled(cat.code, c, saved(u, c));
   const wantMail = (u: string) => !!n.emailToujours || want(u, "email");
-  const mailByCentre = cat.channels.email.mode === "choice" && n.email !== false;
+  const mail = cat.channels.email;
+  const mailByCentre = mail.mode === "choice" && !mail.parModule && n.email !== false;
   const needsMail = mailByCentre && people.some((p) => wantMail(p.id));
   // Mot de passe, IBAN, compte visé : ces e-mails ont une réserve quand la boîte ALTAIR est à sa limite (C16-197).
   const security = cat.code === "securite";

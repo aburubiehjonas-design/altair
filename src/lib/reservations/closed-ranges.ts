@@ -29,3 +29,20 @@ export function closedRanges<T extends Exception>(exceptions: readonly T[]): Clo
   }
   return out;
 }
+
+/** Jours qui se suivent, regroupés en périodes d'au plus `max` jours. */
+export function dayRanges(days: readonly string[], max: number): { from: string; to: string }[] {
+  const out: { from: string; to: string }[] = [];
+  let length = 0;
+  for (const d of [...new Set(days)].sort()) {
+    const last = out[out.length - 1];
+    if (last && length < max && d === addDays(last.to, 1)) {
+      last.to = d;
+      length++;
+    } else {
+      out.push({ from: d, to: d });
+      length = 1;
+    }
+  }
+  return out;
+}
