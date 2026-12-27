@@ -111,6 +111,7 @@ export default async function Dashboard({
       hiddenNotice={sp.masque === "1"}
       todo={{ ...todo, tasks: todo.tasks.map((t) => ({ ...t, href: avecLieu(t.href, place) })) }}
       lieu={lieu}
+      hautRempli={withFigures && !hidden.has("chiffres")}
       time={parseTimeChoice(sp.temps)}
       longDay={frDate(today, "long")}
       placeName={several ? (one?.name ?? "Tous les restaurants") : null}

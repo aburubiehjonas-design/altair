@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
+import { Ensuite } from "@/components/ui/ensuite";
 import { Alert } from "@/components/ui/primitives";
 import {
   LEVELS,
@@ -213,11 +214,14 @@ function Niveaux({ todo, time, home }: Taches) {
                   <span className="hidden group-open:inline">Réduire</span>
                   <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden />
                 </summary>
-                <ul className="mt-2 space-y-2">
-                  {rest.map((t) => (
-                    <TaskRow key={t.key} t={t} />
-                  ))}
-                </ul>
+                {/* Repliées : elles se préparent une fois l'accueil affiché. */}
+                <Ensuite>
+                  <ul className="mt-2 space-y-2">
+                    {rest.map((t) => (
+                      <TaskRow key={t.key} t={t} />
+                    ))}
+                  </ul>
+                </Ensuite>
               </details>
             )}
           </section>

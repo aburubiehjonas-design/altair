@@ -40,4 +40,17 @@ describe("structure lue par un lecteur d'écran", () => {
     });
     expect(faibles.map(([k]) => k)).toEqual([]);
   });
+
+  it("l'ocre clair ne sert pas à écrire : il manque de contraste sur fond blanc", () => {
+    expect(where(/text-wait-mid\b/g)).toEqual([]);
+  });
+
+  it("les cartes de chiffres des stocks suivent un titre de niveau 2", () => {
+    for (const page of ["ecarts", "ratio-matiere"]) {
+      const source = readFileSync(`src/app/(app)/stocks/${page}/page.tsx`, "utf8");
+      const titre = source.indexOf('<h2 className="sr-only">Chiffres clés</h2>');
+      expect(titre).toBeGreaterThan(0);
+      expect(titre).toBeLessThan(source.indexOf("<FigureCard compact"));
+    }
+  });
 });
