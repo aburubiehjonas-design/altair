@@ -1,3 +1,4 @@
+import { unpricedLinesSql } from "@/lib/purchasing/unpriced-sql";
 import { reusableComment } from "@/lib/purchasing/order-note";
 import { archivedNote, isUnpriced, unpricedNote } from "@/lib/purchasing/unpriced-note";
 import { trouveMots } from "@/lib/format/sans-accent";
@@ -109,6 +110,7 @@ export async function listOrders(
       establishmentName: schema.establishments.name,
       invoiceId: schema.purchaseInvoices.id,
       lineCount: sql<number>`(select count(*)::int from ${schema.purchaseOrderLines} l where l.order_id = ${schema.purchaseOrders.id})`,
+      unpriced: unpricedLinesSql(),
     })
     .from(schema.purchaseOrders)
     .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseOrders.supplierId))

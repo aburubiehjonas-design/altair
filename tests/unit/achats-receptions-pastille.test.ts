@@ -16,6 +16,7 @@ const mark = (state: ReceptionView["state"]) => {
     emailed: false,
     logo: null,
     total: "10,00 €",
+    unpriced: "",
     chip: "",
     ordered: "",
     planned: "",

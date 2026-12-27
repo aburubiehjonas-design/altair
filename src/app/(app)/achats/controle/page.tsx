@@ -1,3 +1,4 @@
+import { unpricedShort } from "@/lib/purchasing/unpriced-note";
 import { StagedRows } from "@/components/ui/staged-rows";
 import { Ensuite } from "@/components/ui/ensuite";
 import { FormPending } from "@/components/ui/form-pending";
@@ -59,6 +60,8 @@ function toView(r: OrderControlRow, multi: boolean): OrderControlView {
     gap: gap(r.gapHt),
     gapFromInvoice: r.gapSource === "facture",
     ordered: formatEUR(r.orderedHt),
+    unpriced: unpricedShort(r.receivedHt ? r.unpriced.received : r.unpriced.ordered),
+    orderedUnpriced: unpricedShort(r.unpriced.ordered),
     received: r.receivedHt ? formatEUR(r.receivedHt) : null,
     bl: { state: r.bl.state, number: r.bl.number, check: r.bl.status, gapCount: r.bl.gapCount, gap: gap(r.bl.gapHt) },
     invoice: {
