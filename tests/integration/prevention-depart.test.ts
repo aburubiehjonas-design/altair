@@ -180,15 +180,22 @@ describe("IA.LTAIR : devis, garantie et numéro de série (C06-219, C06-220)", (
     for (const q of [
       "devis pour un groupe a valider",
       "la garantie de mon assurance",
+      "quelle est la garantie du loyer",
+      "la caution du bail et sa garantie",
       "comment lire un devis",
       "combien de couverts hier",
     ])
       expect(reparationDemandee(q), q).toBeNull();
   });
   it("lit la fiche des équipements et les devis reçus", async () => {
+    // Rien n'est encore noté : la réponse le dit, au lieu de ne pas comprendre.
+    for (const q of ["Le four est encore sous garantie ?", "Quel est le numéro de série du four ?"])
+      expect((await bloc(q)).texte, q).toMatch(/^Aucun équipement « four » n'est noté dans ALTAIR/);
+    expect((await bloc("Quel est le numéro de série du mixeur ?")).texte).toMatch(/^Je ne reconnais pas/);
     await addStarterEquipment(A.ctx, est, [
       { name: "Four mixte", kind: "four", location: "" },
       { name: "Hotte", kind: "hotte", location: "" },
+      { name: "Réserve 1", kind: "refrigerateur", location: "" },
       { name: "Équipement 12", kind: "autre", location: "" },
     ]);
     const rows = await listEquipment(A.ctx, [est]);
@@ -206,6 +213,7 @@ describe("IA.LTAIR : devis, garantie et numéro de série (C06-219, C06-220)", (
       `Oui, « Four mixte » est sous garantie jusqu'au ${fr(ago(-90))}.`,
     );
     expect((await bloc("Quel est le numéro de série du four ?")).texte).toBe("Four mixte : numéro de série FICTIF-42.");
+    expect((await bloc("Le frigo est encore sous garantie ?")).texte).toMatch(/« Réserve 1 » n'est pas notée/);
     const liste = await bloc("Quels équipements sont encore sous garantie ?");
     expect(liste.tableau!.lignes).toEqual([["Four mixte", `Jusqu'au ${fr(ago(-90))}`]]);
     const issue = await reportIssue(A.ctx, { equipmentId: four, title: "Porte cassée", severity: "genant" }, null);

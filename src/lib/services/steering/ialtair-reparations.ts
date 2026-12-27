@@ -5,6 +5,7 @@
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { db, schema } from "@/lib/db/pool";
 import { pluriel } from "@/lib/format/pluriel";
+import { type EquipmentKind } from "@/lib/haccp/rules";
 import { normaliser } from "@/lib/ialtair/texte";
 import { type Bloc, type Reponse } from "@/lib/ialtair/reponse";
 import { pendingQuotes, seesRepairCosts } from "@/lib/services/compliance/maintenance-repairs";
@@ -16,11 +17,11 @@ import { bloc, sujetPermis } from "@/lib/services/steering/ialtair-exemples";
 const lire = (motif: string) => new RegExp(`(?<= |^)(?:${motif})(?= |$)`);
 const DEVIS = lire("devis");
 const A_VALIDER = lire("attend\\w*|attente|valider|accepter|signer|accord|approuver|en cours|recus?|repondre");
-const GARANTIE = lire("garanties?|garantie?s?");
+const GARANTIE = lire("garanties?");
 const SERIE = lire("numeros? de serie|n de serie");
 /** Un groupe, un contrat d'assurance ou une règle : une autre réponse s'en charge. */
 const AUTRE = lire(
-  "clients?|groupes?|traiteurs?|mariages?|assurances?|assureurs?|sinistres?|decennale|legale|comment|c est quoi|acomptes?|obligatoires?",
+  "clients?|groupes?|traiteurs?|mariages?|assurances?|assureurs?|sinistres?|decennale|legale|comment|c est quoi|acomptes?|obligatoires?|loyers?|bail|baux|depots?|cautions?|locatives?|bancaires?|prets?",
 );
 
 export function reparationDemandee(texte: string): "devis" | "garantie" | "serie" | null {
@@ -39,6 +40,25 @@ const mots = (t: string) =>
     .map((m) => m.replace(/[sx]$/, ""))
     // « Quels équipements… » ne vise pas « Équipement 12 ».
     .filter((m) => !/^(?:equipement|appareil|machine|materiel|des|les|numero|serie|garantie|sou|est|encore)$/.test(m));
+
+/** Les mots du métier pour un type d'équipement : « frigo » trouve « Réfrigérateur bar » et se dit même s'il n'est pas noté. */
+const TYPES: [RegExp, EquipmentKind[]][] = [
+  [lire("frigos?|refrigerateurs?"), ["refrigerateur"]],
+  [lire("chambres? froides?"), ["chambre_positive", "chambre_negative"]],
+  [lire("congelateurs?|congelos?"), ["congelateur"]],
+  [lire("vitrines?"), ["vitrine"]],
+  [lire("saladettes?"), ["saladette"]],
+  [lire("cellules?"), ["cellule"]],
+  [lire("bains? maries?|etuves?"), ["maintien_chaud"]],
+  [lire("friteuses?"), ["friteuse"]],
+  [lire("fours?"), ["four"]],
+  [lire("pianos?|plaques?|grills?|salamandres?"), ["cuisson"]],
+  [lire("lave (?:vaisselles?|verres?)"), ["lave_vaisselle"]],
+  [lire("hottes?"), ["hotte"]],
+  [lire("machines? a cafe"), ["machine_cafe"]],
+  [lire("machines? a glacons?"), ["machine_glacons"]],
+  [lire("clim|climatisations?|climatiseurs?|chauffages?|chaudieres?"), ["climatisation"]],
+];
 
 type Site = { id: string; name: string };
 
@@ -87,6 +107,7 @@ async function fiche(
   const tous = await db
     .select({
       name: Q.name,
+      kind: Q.kind,
       establishmentId: Q.establishmentId,
       until: Q.warrantyUntil,
       serial: Q.serialNumber,
@@ -104,11 +125,26 @@ async function fiche(
     )
     .orderBy(asc(Q.position), asc(Q.name));
   const dits = new Set(mots(e.l.texte));
-  const vises = tous.filter((x) => mots(x.name).some((m) => dits.has(m)));
+  const nommes = tous.filter((x) => mots(x.name).some((m) => dits.has(m)));
+  const type = TYPES.find(([motif]) => motif.test(e.l.texte));
+  const vises = nommes.length ? nommes : tous.filter((x) => type?.[1].some((k) => k === x.kind));
   const serie = quoi === "serie";
   // Sans équipement reconnu : la liste de ce qui est sous garantie, mais jamais tous les numéros de série.
   const general = lire("quels?|quelles?|equipements?|appareils?|machines?|materiels?").test(e.l.texte);
-  if (!vises.length && (serie || !general)) return null;
+  if (!vises.length && (serie || type)) {
+    const dit = type?.[0].exec(e.l.texte)?.[0];
+    return {
+      titre: serie ? "Numéro de série" : "Garantie du matériel",
+      texte: dit
+        ? `Aucun équipement « ${dit} » n'est noté dans ALTAIR : je ne peux pas donner ${serie ? "son numéro de série" : "sa garantie"}.`
+        : "Je ne reconnais pas cet équipement dans votre liste : écrivez son nom comme sur sa fiche.",
+      certitude: "absente",
+      aSavoir: [
+        "Un équipement s'ajoute depuis la page Pannes et entretien ; sa garantie et son numéro de série s'écrivent ensuite sur sa fiche.",
+      ],
+    };
+  }
+  if (!vises.length && !general) return null;
   const valeur = (x: (typeof tous)[number]) =>
     serie
       ? (x.serial ?? "Donnée manquante")
