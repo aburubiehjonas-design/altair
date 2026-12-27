@@ -263,7 +263,7 @@ export function ligneDePaie(
   }
   for (const a of absences.filter((x) => x.employeeId === p.id)) {
     row.absences[a.kind] = (row.absences[a.kind] ?? 0) + (a.part === "journee" ? 1 : 0.5);
-    (row.absenceDates[a.kind] ??= []).push(a.date);
+    (row.absenceDates[a.kind] ??= []).push({ date: a.date, part: a.part });
   }
   return { row, legal: { id: p.id, team: p.team, birthDate: p.birthDate, contracts: own, done, partTime } };
 }

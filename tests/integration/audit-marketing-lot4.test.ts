@@ -223,7 +223,9 @@ describe("audit Marketing lot 4 (v0.584)", () => {
     const only = { ...A.ctx, establishmentIds: [est] };
     expect((await whatsappContacts(only, est)).map((x) => x.lastName)).toEqual(["Bernard", "Carte"]);
     expect(contactsVcf(rows)).toContain("TEL;TYPE=CELL:+33611223344");
-    await expect(whatsappContacts({ ...A.ctx, role: "viewer" }, est)).rejects.toThrow(/customers.view/);
+    await expect(whatsappContacts({ ...A.ctx, role: "viewer" }, est)).rejects.toMatchObject({
+      permission: "customers.view",
+    });
     const audit = await db
       .select()
       .from(schema.auditLog)

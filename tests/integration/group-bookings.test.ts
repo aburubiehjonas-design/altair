@@ -211,14 +211,19 @@ describe("compte du Club", () => {
   it("un échec de lecture est affiché sans jamais montrer le mot de passe", async () => {
     const bad: ClubReader = {
       read: async () => {
-        throw new Error("secret-du-club refusé");
+        throw new Error("resto / secret-du-club refusé");
       },
     };
+    const journal = vi.spyOn(console, "error").mockImplementation(() => {});
     await expect(syncClub(A.ctx, est, new Date("2026-12-15T12:00:00Z"), db, bad)).rejects.toThrow(
       "Lecture du site du Club impossible",
     );
     const conn = await getClubConnection(A.ctx, est);
     expect(conn.lastError).not.toContain("secret");
+    // C13-236 : le journal du serveur non plus.
+    const lignes = journal.mock.calls.map((l) => l.join(" "));
+    journal.mockRestore();
+    expect(lignes).toEqual(["[groupes du Club] <masqué> / <masqué> refusé"]);
   });
 
   it("C16-219 : un groupe qui ne s'enregistre pas ne tait pas l'annulation d'un autre", async () => {

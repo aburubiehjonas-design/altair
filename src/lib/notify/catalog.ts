@@ -52,8 +52,9 @@ export const CATEGORIES: readonly Category[] = [
   {
     code: "planning",
     label: "Planning",
-    description: "Semaine publiée ou modifiée, vos horaires, oubli de pointage, planning jamais reçu par un salarié.",
-    kinds: ["planning", "oubli_pointage", "planning_non_remis", "planning_non_prevenu"],
+    description:
+      "Semaine publiée ou modifiée, vos horaires, oubli de pointage, pointage corrigé par votre responsable, planning jamais reçu par un salarié.",
+    kinds: ["planning", "oubli_pointage", "planning_non_remis", "planning_non_prevenu", "pointage_corrige"],
     modules: ["planning", "pointeuse", "rh"],
     channels: { in_app: on, email: on, push: on, sms: off },
   },
@@ -61,10 +62,11 @@ export const CATEGORIES: readonly Category[] = [
     code: "absences",
     label: "Congés, absences et acomptes",
     description:
-      "Demande d'absence reçue (l'e-mail part à la boîte de l'organisation) et un seul rappel si elle reste sans réponse, réponse à votre demande, demande d'acompte et sa réponse, document déposé, fiche complétée, coordonnées ou disponibilités changées par un salarié, correction demandée.",
+      "Demande d'absence reçue (l'e-mail part à la boîte de l'organisation) et un seul rappel si elle reste sans réponse, réponse à votre demande, absence acceptée puis retirée, demande d'acompte et sa réponse, document déposé, fiche complétée, coordonnées ou disponibilités changées par un salarié, correction demandée.",
     kinds: [
       "absence_demande",
       "absence_reponse",
+      "conge_retire",
       "fiche_completee",
       "fiche_correction",
       "document_salarie",
