@@ -6,9 +6,15 @@ import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { addSafetyTraining } from "@/lib/services/administratif/administratif-formations";
 import { gearToReturn, markGearReturned } from "@/lib/services/administratif/administratif-rendus";
+import { workGear } from "@/lib/services/administratif/administratif-remises";
+import { safetyTodos } from "@/lib/services/administratif/administratif-securite";
 import { publishDuerp, saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp";
+import { reportIssue } from "@/lib/services/compliance/maintenance";
+import { addQuote } from "@/lib/services/compliance/maintenance-devis";
 import { registresExportes } from "@/lib/services/compliance/privacy-export-salarie-travail";
 import { addRegisterEntry, cancelRegisterEntry } from "@/lib/services/compliance/registers";
+import { reparationDemandee } from "@/lib/services/steering/ialtair-reparations";
+import { addStarterEquipment, listEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { repondre } from "@/lib/services/steering/ialtair";
 import { createEmployee } from "@/lib/services/team/team";
 import { endContract } from "@/lib/services/team/team-contrats";
@@ -84,6 +90,25 @@ describe("équipements à récupérer au départ (C06-215, C06-216)", () => {
       .returning();
     expect((await endContract(A.ctx, c!.id, { endDate: T, endReason: "demission" })).employeeId).toBe(sacha);
   });
+  it("C06-218 : l'accueil le rappelle le lendemain du dernier jour, un mois au plus, sans nom", async () => {
+    const day = (n: number) => ago(-n);
+    const todo = async (today: string) =>
+      (await safetyTodos(A.ctx, { id: est, name: "Bistrot Fictif" }, { rh: false, multi: false, today })).filter((t) =>
+        t.key.startsWith("securite-a-rendre"),
+      );
+    expect(await todo(T)).toEqual([]);
+    const [t] = await todo(day(1));
+    expect(t).toMatchObject({
+      title: "Équipements à récupérer auprès d'un salarié parti",
+      detail: `dernier jour le ${fr(T)}`,
+      level: "semaine",
+    });
+    expect(JSON.stringify(t)).not.toContain("Sacha");
+    expect(await todo(day(31))).toEqual([]);
+    const gear = await workGear(A.ctx, est, day(1));
+    for (const g of gear.filter((x) => !x.cancelledAt && !x.returnedOn)) await markGearReturned(A.ctx, g.id, T, T);
+    expect(await todo(day(1))).toEqual([]);
+  });
 });
 
 describe("IA.LTAIR dit où en est la prévention (C06-217)", () => {
@@ -144,5 +169,55 @@ describe("IA.LTAIR dit où en est la prévention (C06-217)", () => {
     // Sans le droit, la réponse d'avant.
     const sans = await bloc("Qui est secouriste ?", { ...A.ctx, role: "cuisine" });
     expect(sans.titre).not.toBe("Secouristes");
+  });
+});
+
+describe("IA.LTAIR : devis, garantie et numéro de série (C06-219, C06-220)", () => {
+  it("laisse les autres devis et garanties à leurs réponses", () => {
+    expect(reparationDemandee("quels devis attendent mon accord")).toBe("devis");
+    expect(reparationDemandee("le four est encore sous garantie")).toBe("garantie");
+    expect(reparationDemandee("numero de serie du four")).toBe("serie");
+    for (const q of [
+      "devis pour un groupe a valider",
+      "la garantie de mon assurance",
+      "comment lire un devis",
+      "combien de couverts hier",
+    ])
+      expect(reparationDemandee(q), q).toBeNull();
+  });
+  it("lit la fiche des équipements et les devis reçus", async () => {
+    await addStarterEquipment(A.ctx, est, [
+      { name: "Four mixte", kind: "four", location: "" },
+      { name: "Hotte", kind: "hotte", location: "" },
+      { name: "Équipement 12", kind: "autre", location: "" },
+    ]);
+    const rows = await listEquipment(A.ctx, [est]);
+    const four = rows.find((x) => x.name === "Four mixte")!.id;
+    const Q = schema.equipment;
+    expect((await bloc("Quels devis attendent mon accord ?")).texte).toBe(
+      "Aucun devis de réparation n'attend votre accord.",
+    );
+    expect((await bloc("Le four est encore sous garantie ?")).texte).toMatch(/n'est pas notée/);
+    await db
+      .update(Q)
+      .set({ warrantyUntil: ago(-90), serialNumber: "FICTIF-42" })
+      .where(eq(Q.id, four));
+    expect((await bloc("Le four est encore sous garantie ?")).texte).toBe(
+      `Oui, « Four mixte » est sous garantie jusqu'au ${fr(ago(-90))}.`,
+    );
+    expect((await bloc("Quel est le numéro de série du four ?")).texte).toBe("Four mixte : numéro de série FICTIF-42.");
+    const liste = await bloc("Quels équipements sont encore sous garantie ?");
+    expect(liste.tableau!.lignes).toEqual([["Four mixte", `Jusqu'au ${fr(ago(-90))}`]]);
+    const issue = await reportIssue(A.ctx, { equipmentId: four, title: "Porte cassée", severity: "genant" }, null);
+    await addQuote(A.ctx, { issueId: issue.id, repairer: "Dépannage Fictif", amountHt: "320", receivedOn: T }, null);
+    const d = await bloc("Quels devis attendent mon accord ?");
+    expect(d.texte).toBe("1 devis attend votre accord.");
+    expect(d.tableau!.lignes[0]!.slice(0, 2)).toEqual(["Four mixte", "Dépannage Fictif"]);
+    expect(d.tableau!.lignes[0]![2]).toMatch(/^320,00\s€ HT$/);
+    // L'équipe suit la panne sans voir les montants ; une autre organisation ne voit rien.
+    expect(JSON.stringify(await bloc("Quels devis attendent mon accord ?", { ...A.ctx, role: "staff" }))).not.toMatch(
+      /320|Dépannage/,
+    );
+    expect(JSON.stringify(await bloc("Le numéro de série du four ?", B.ctx))).not.toContain("FICTIF-42");
   });
 });
