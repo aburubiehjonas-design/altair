@@ -197,6 +197,21 @@ export const personnel: Reponseur = async (d) => {
         );
     }
   }
+  // « Une augmentation de 10 % pour tout le monde » : ce pourcentage des salaires du dernier mois fini (CA15-163).
+  const hausse = connu ? /(?<= )augmentee de (\d{1,2}(?:,\d+)?) %/.exec(d.texte)?.[1] : undefined;
+  if (hausse) {
+    const plus = Money.of(r.payrollChargesHt.value!).mul(toDecimal(hausse.replace(",", ".")).div(100));
+    return blocChiffres("personnel", d, p, {
+      titre: "Coût d'une augmentation",
+      texte: `Environ ${formatEUR(plus.round())} de plus par mois, soit ${formatEUR(plus.mul(12).round())} sur un an : ${hausse} % de ${valeur(r.payrollChargesHt)}, le coût du personnel sur ${minuscule(p.dit)}.`,
+      chiffres: [k("payrollChargesHt")],
+      certitude: "partielle",
+      aSavoir: [
+        "Estimation : salaires et cotisations montent ensemble, du même pourcentage. Votre cabinet de paie donne le coût exact.",
+      ],
+      liens: [lienPeriode(d, "/finance/masse-salariale", "Voir la masse salariale", p)],
+    });
+  }
   // « Ma masse salariale est trop haute ? » : le verdict d'abord, puis le montant (C15-960).
   const juge = connu && r.laborCostRatio.value !== null && TROP_HAUTE.test(d.texte);
   const verdict = !juge

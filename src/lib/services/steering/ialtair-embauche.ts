@@ -29,6 +29,11 @@ export async function coutEmbauche(
   const smic = smicOn(today);
   const taux1h = e.horaire ?? smic;
   if (!e.brut && !taux1h) return { ...base, certitude: "absente", texte: "Écrivez le salaire brut par mois." };
+  if (e.net && e.brut)
+    return {
+      ...base,
+      texte: `${formatEUR(Money.of(e.brut))} nets coûtent plus que ce montant : il faut y ajouter les cotisations du salarié, puis vos charges patronales. Je ne calcule pas le brut à partir du net. Demandez-le à votre cabinet de paie, puis reposez la question avec le montant brut.`,
+    };
   const brut = e.brut ? Money.of(e.brut) : Money.of(taux1h!).mul(toDecimal(payees).times(52).div(12)).round();
   const droit = hasPermission(ctx, "team.sensitive") || hasPermission(ctx, "finance.view");
   const taux = droit

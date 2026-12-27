@@ -522,6 +522,95 @@ const CONSTATS: readonly RegleDite[] = [
       page: { href: "/stocks/pertes", label: "Noter la perte" },
     },
   },
+  // Tour 85.
+  {
+    si: [
+      mots("steaks?|entrecotes?|bavettes?|onglets?|faux filets?|cotes? de boeuf|boeuf|magrets?|agneau"),
+      mots("trop (?:crue?s?|saignante?s?|bleue?s?|roses?)|pas assez cuite?s?|crue?s? a l interieur"),
+    ],
+    sauf: mots("combien|hachee?s?|burgers?|tartares?|carpaccio|poulets?|volailles?|porc|enfants?|enceinte"),
+    dit: {
+      titre: "Une viande de bœuf ou d'agneau trop crue",
+      texte:
+        "Une pièce entière peut se servir saignante si le client le demande : remettez-la à cuire et resservez-la tout de suite, avec une assiette propre. Notez la cuisson demandée sur le bon. Ce n'est pas vrai d'un steak haché, qui se cuit à 70 °C à cœur, ni de la volaille et du porc, qui se servent bien cuits.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("beurre|cremes?|lait|yaourts?|fromages? (?:blanc|frais|rape)|mozzarella|mascarpone|ricotta|burrata"),
+      mots("dehors|hors du frigo|sur (?:le |la )?(?:table|comptoir|plan de travail)|a temperature ambiante"),
+      mots("nuit|journee|depuis (?:hier|ce matin)|\\d+ ?(?:h|heures?)"),
+    ],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Un produit laitier resté hors du froid",
+      texte:
+        "Jetez-le : son étiquette demande le froid, et ni l'odeur ni le goût ne disent s'il est encore sain. Cela vaut pour la crème, le lait et les fromages frais, et par prudence pour le beurre. Notez la perte, et sortez à chaque service seulement la quantité utile.",
+      page: { href: "/stocks/pertes", label: "Noter la perte" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("publi\\w*|poster|poste"),
+      mots("quoi|que|idees?"),
+      mots("instagram|insta|facebook|tiktok|reseaux|publications?|photos?"),
+    ],
+    sauf: mots("combien|quand|heure|horaires?|google|avis|planning|salariee?s?"),
+    dit: {
+      titre: "Quoi publier",
+      texte:
+        "Une vraie photo de chez vous, prise à la lumière du jour. Quatre sujets qui marchent sans effort : le plat du jour, un geste en cuisine, un membre de l'équipe s'il est d'accord, et vos horaires pour une fête ou un jour férié. Une phrase courte, puis le lien pour réserver. ALTAIR propose des idées tirées de vos plats, de vos avis et du calendrier.",
+      page: { href: "/reseaux-sociaux/idees", label: "Voir les idées" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("frigos?|chambres? froides?|vitrines?|congelateurs?|refrigerateurs?"),
+      mots("jette|jeter|garder"),
+      mots("tous|tout|produits?|quoi|dedans"),
+    ],
+    sauf: mots("combien|quand|etiquettes?|courant|electricite|panne|coupure|eteinte?|marche (?:plus|pas)"),
+    dit: {
+      titre: "Que jeter après un frigo trop chaud",
+      texte:
+        "Pas tout : mesurez les produits, un par un. Au plus : 2 °C pour la viande hachée et le poisson, 3 °C pour les plats préparés, 4 °C pour la viande et la volaille. Plus chaud, et vous ne savez pas depuis quand : jetez. Un surgelé qui a fondu ne se recongèle pas. Mettez le reste dans un autre appareil, et notez les pertes et ce que vous avez fait.",
+      page: { href: "/stocks/pertes", label: "Noter la perte" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("clients?|clientes?|convives?"),
+      mots("menac\\w*|chantage"),
+      mots("avis|google|tripadvisor|commentaires?|etoiles?"),
+    ],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Un client menace de laisser un mauvais avis",
+      texte:
+        "Restez calme et réglez le problème réel, comme pour un autre client : excuses, plat refait ou geste si la plainte est juste. N'offrez rien en échange du silence. Notez la date, la table et les mots employés. Si l'avis paraît et qu'il est faux, répondez en quelques lignes polies, puis signalez-le au site avec vos preuves.",
+      page: { href: "/reputation", label: "Voir les avis" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("salariee?s?|serveu\\w+|cuisiniere?s?|employee?s?|chef|plongeu\\w+|barman|commis|apprentie?"),
+      mots("partir|finir|quitter|rentrer"),
+      mots("plus tot|avant (?:la fin|l heure)|en avance"),
+    ],
+    sauf: mots("combien|retraite|contrat|malade"),
+    dit: {
+      titre: "Un salarié veut partir plus tôt",
+      texte:
+        "Vous pouvez accepter ou refuser, selon le service. Si vous acceptez, corrigez l'heure de fin dans l'émargement le jour même et dites-lui par écrit ce que deviennent les heures : non payées, ou faites un autre jour. S'il ne se sent pas bien, laissez-le partir et notez-le.",
+      page: { href: "/pointeuse/emargement", label: "Ouvrir l'émargement" },
+      certitude: "partielle",
+    },
+  },
   // Tour 84, remarques de la relecture : le vin oublié et la viande trop cuite n'avaient aucune réponse.
   {
     si: [
@@ -541,11 +630,14 @@ const CONSTATS: readonly RegleDite[] = [
     si: [
       mots(`viandes?|steaks?|entrecotes?|poissons?|plats?|pates|burgers?|${ALIMENT}`),
       mots(
-        "trop (?:cuite?s?|salee?s?|epicee?s?|sec|seche|dure?|gras|grasse)|brulee?s?|pas bone?s?|fades?|immangeables?",
+        "trop (?:cuite?s?|salee?s?|epicee?s?|sec|seche|dure?|gras|grasse)|brulee?s?|pas bone?s?|fades?|immangeables?|renvoie\\w*|renvoye\\w*|rapporte son|refuse son",
       ),
       mots("clients?|clientes?|tables?|convives?"),
     ],
-    sauf: mots("combien|quels?|quelles?|avis|qui"),
+    // La viande crue passe avant : elle se remet à cuire (CA15-165).
+    sauf: mots(
+      "combien|quels?|quelles?|avis|qui|(?:pas|peu|mal|jamais) (?:assez |bien |du tout |encore )?cuite?s?|crue?s?|roses?|rosee?s?|saignante?s?|rouges?",
+    ),
     dit: {
       titre: "Un client n'aime pas son plat",
       texte:
@@ -555,17 +647,17 @@ const CONSTATS: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("livraison|colis|marchandises?|cartons?|cagettes?|commande"),
-      mots("restee?s?|laissee?s?|oubliee?s?|traine\\w*|passee?s?|attendu\\w*"),
+      mots("livraisons?|livreurs?|colis|marchandises?|cartons?|cagettes?|commande"),
+      mots("restee?s?|laissee?s?|oubliee?s?|traine\\w*|passee?s?|attendu\\w*|depose\\w*|posee?s?|abandonnee?s?"),
       mots(
-        "dehors|devant (?:la porte|le restaurant)|sur le trottoir|au soleil|hors du (?:froid|frigo)|en plein soleil",
+        "dehors|devant (?:la porte|le restaurant)|(?:sur le )?trottoir|au soleil|hors du (?:froid|frigo)|en plein soleil",
       ),
     ],
     sauf: mots("combien|quand|vides?|boissons?|vins?|bieres?"),
     dit: {
       titre: "Une livraison restée dehors",
       texte:
-        "Prenez la température des produits frais et surgelés avant de les ranger. Au-dessus de la limite de l'étiquette, ou si vous ne savez pas depuis combien de temps ils sont dehors, ne les servez pas et jetez-les. Les produits secs et les conserves se gardent si l'emballage est intact et sec. Notez la perte, prenez des photos et prévenez le fournisseur si la dépose sans signature vient de lui.",
+        "Prenez la température des produits frais et surgelés avant de les ranger : au plus 2 °C pour la viande hachée et le poisson, 4 °C pour la viande et la volaille, −18 °C pour le surgelé. Au-dessus, ou si vous ne savez pas depuis combien de temps ils sont dehors, ne les servez pas et jetez-les. Les produits secs et les conserves se gardent si l'emballage est intact et sec. Notez la perte, prenez des photos et prévenez le fournisseur si la dépose sans signature vient de lui.",
       page: { href: "/haccp/receptions", label: "Contrôler la réception" },
     },
   },
