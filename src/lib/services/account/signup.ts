@@ -48,6 +48,7 @@ import {
   verifyPassword,
 } from "@/lib/services/core/auth";
 import { enqueueMail, type MailConfig } from "@/lib/services/core/mail";
+import { PlatformActionError, assertPlatformAdmin } from "@/lib/services/platform/platform";
 import { getPlatformSettings } from "@/lib/services/platform/platform-settings";
 import { platformMail } from "@/lib/services/core/mail";
 import { grantOffer } from "@/lib/services/billing/offer";
@@ -651,6 +652,49 @@ export async function resendVerification(
     return ok;
   });
   return { ok: true, sent, mailOrganizationId: mail.organizationId };
+}
+
+/**
+ * Lien de confirmation renvoyé par l'administration ALTAIR (C14-262) : la personne appelle parce qu'elle n'a rien reçu. Mêmes
+ * limites d'envoi que le bouton public. `sent` faux : trop de liens dans l'heure, ou boîte d'envoi absente.
+ */
+export async function resendVerificationByAltair(
+  adminUserId: string,
+  userId: string,
+  meta: { ip: string | null },
+  dbx: DB = defaultDb,
+): Promise<{ sent: boolean; mailOrganizationId: string | null }> {
+  await assertPlatformAdmin(adminUserId, dbx);
+  return withoutTenant(async () => {
+    const [user] = await dbx
+      .select({ id: schema.users.id, email: schema.users.email })
+      .from(schema.users)
+      .where(
+        and(
+          eq(schema.users.id, userId),
+          eq(schema.users.emailVerificationPending, true),
+          isNull(schema.users.disabledAt),
+        ),
+      );
+    const home = user ? await homeOrganization(dbx, user.id) : null;
+    if (!user || !home)
+      throw new PlatformActionError("Cette adresse est déjà confirmée : envoyez plutôt un lien de mot de passe.");
+    const mail = await platformMail(dbx);
+    const sent = await dbx.transaction(async (tx) => {
+      const ok = mail ? await issueVerification(tx, user, home.id, mail, meta.ip) : false;
+      await writeAudit(tx, {
+        organizationId: home.id,
+        userId: adminUserId,
+        action: "platform.account_confirm_link",
+        entityType: "user",
+        entityId: user.id,
+        ip: meta.ip,
+        after: { emailed: ok },
+      });
+      return ok;
+    });
+    return { sent, mailOrganizationId: sent ? mail!.organizationId : null };
+  });
 }
 
 async function loadVerify(token: string, dbx: DB | Tx) {

@@ -34,6 +34,7 @@ import {
 import { logged } from "@/lib/fallback";
 import { fusionner } from "@/lib/web/saisie-fusion";
 import { DomainError } from "@/lib/errors";
+import { assertPlatformAdmin } from "@/lib/services/platform/platform";
 import { noticeAccountChange } from "@/lib/services/account/security-alerts";
 
 type Meta = { ip: string | null; userAgent: string | null };
@@ -218,6 +219,76 @@ async function redirectWaitingAlerts(
     );
 }
 
+/** Tout ce qui suit un nouvel e-mail de connexion : liens ouverts annulés, alertes en attente redirigées, anciens e-mails effacés. */
+async function suivreNouvelEmail(tx: Tx, u: { id: string; email: string }, email: string) {
+  await cancelPendingLinks(tx, u.id);
+  await redirectWaitingAlerts(tx, u.id, email);
+  // Leurs liens viennent d'être annulés, et plus rien ne relierait cette adresse au compte le jour où il est supprimé (C18-077).
+  await effacerMailsDeCompte(tx, [u.email.toLowerCase()]);
+}
+
+/** Refuse une adresse mal écrite, réservée ou déjà prise par un autre compte de TOUT ALTAIR. */
+async function exigerEmailLibre(u: { id: string; email: string }, email: string, dbx: DB) {
+  if (!estAdresseMail(email)) throw new AccountError("Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).");
+  if (email === u.email.toLowerCase()) return;
+  if (estAdresseReservee(email)) throw new AccountError(ADRESSE_RESERVEE);
+  const [taken] = await dbx
+    .select({ id: schema.users.id })
+    .from(schema.users)
+    .where(and(sql`lower(${schema.users.email}) = ${email}`, ne(schema.users.id, u.id)))
+    .limit(1);
+  if (taken) throw new AccountError("Cette adresse e-mail est déjà utilisée par un autre compte ALTAIR.");
+}
+
+/**
+ * E-mail de connexion corrigé par l'administration ALTAIR (C14-261) : adresse mal tapée à l'inscription ou boîte perdue, la
+ * personne ne reçoit plus aucun lien et ne peut pas la changer elle-même. L'ancienne adresse est prévenue. L'appelant a
+ * vérifié le compte ; le geste s'écrit au journal du restaurant.
+ */
+export async function replaceEmailByAltair(
+  t: { id: string; email: string; organizationId: string; unconfirmed: boolean },
+  input: { email: string; reason: string; adminUserId: string; ip: string | null },
+  dbx: DB = defaultDb,
+): Promise<{ email: string; mailOrganizationId: string | null }> {
+  await assertPlatformAdmin(input.adminUserId, dbx);
+  const email = input.email.trim().toLowerCase();
+  return withoutTenant(async () => {
+    await exigerEmailLibre(t, email, dbx);
+    if (email === t.email.toLowerCase()) throw new AccountError("C'est déjà l'adresse de ce compte.");
+    return dbx.transaction(async (tx) => {
+      // Adresse jamais confirmée : mal tapée à l'inscription, elle est peut-être celle d'un inconnu. Rien ne lui est écrit (C14-262).
+      const mailOrganizationId = t.unconfirmed
+        ? null
+        : await noticeAccountChange(tx, t.id, { kind: "email", newEmail: email }, { parAltair: true });
+      // Adresse changée entre-temps par la personne elle-même : la sienne est gardée.
+      const done = await tx
+        .update(schema.users)
+        .set({ email })
+        .where(and(eq(schema.users.id, t.id), eq(schema.users.email, t.email)))
+        .returning({ id: schema.users.id });
+      if (!done.length) throw new AccountError("L'adresse vient d'être changée ailleurs. Rechargez la page.");
+      await suivreNouvelEmail(tx, t, email);
+      await writeAudit(tx, {
+        organizationId: t.organizationId,
+        userId: input.adminUserId,
+        action: "platform.account_email",
+        entityType: "user",
+        entityId: t.id,
+        reason: input.reason,
+        before: { email: t.email },
+        after: { email },
+        ip: input.ip,
+      });
+      return { email, mailOrganizationId };
+    });
+  }).catch((e: unknown) => {
+    const x = e as { code?: string; cause?: { code?: string } };
+    if ((x.code ?? x.cause?.code) === "23505")
+      throw new AccountError("Cette adresse e-mail est déjà utilisée par un autre compte ALTAIR.");
+    throw e;
+  });
+}
+
 /**
  * Change l'e-mail et le nom d'utilisateur de connexion du compte (décision du porteur : aucun lien de validation).
  * Le mot de passe actuel est redemandé. Nom d'utilisateur vide = connexion par e-mail seulement.
@@ -271,14 +342,7 @@ async function changeLoginUnscoped(
     throw new AccountError(
       `Votre mot de passe contient ${repris} : changez d'abord votre mot de passe, puis réessayez.`,
     );
-  if (emailChanged) {
-    const [taken] = await dbx
-      .select({ id: schema.users.id })
-      .from(schema.users)
-      .where(and(sql`lower(${schema.users.email}) = ${email}`, ne(schema.users.id, userId)))
-      .limit(1);
-    if (taken) throw new AccountError("Cette adresse e-mail est déjà utilisée par un autre compte ALTAIR.");
-  }
+  if (emailChanged) await exigerEmailLibre(u, email, dbx);
   if (usernameChanged && username) {
     const [taken] = await dbx
       .select({ id: schema.users.id })
@@ -295,16 +359,11 @@ async function changeLoginUnscoped(
       emailChanged ? { kind: "email", newEmail: email } : { kind: "identifiant" },
       meta,
     );
-    if (emailChanged) await cancelPendingLinks(tx, userId);
     await tx
       .update(schema.users)
       .set({ email, username: username || null })
       .where(eq(schema.users.id, userId));
-    if (emailChanged) {
-      await redirectWaitingAlerts(tx, userId, email);
-      // Leurs liens viennent d'être annulés, et plus rien ne relierait cette adresse au compte le jour où il est supprimé (C18-077).
-      await effacerMailsDeCompte(tx, [u.email.toLowerCase()]);
-    }
+    if (emailChanged) await suivreNouvelEmail(tx, u, email);
     await writeAudit(tx, {
       organizationId: null,
       userId,

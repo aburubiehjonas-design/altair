@@ -84,8 +84,11 @@ export async function noticeAccountChange(
   tx: Tx,
   userId: string,
   change: AccountChange,
-  /** `parResponsable` : mot de passe choisi par un responsable du restaurant, pas par la personne (C16-262). */
-  meta: { ip: string | null; userAgent: string | null } | { parResponsable: true },
+  /**
+   * `parResponsable` : mot de passe choisi par un responsable du restaurant, pas par la personne (C16-262).
+   * `parAltair` : e-mail corrigé par l'administration ALTAIR (C14-261).
+   */
+  meta: { ip: string | null; userAgent: string | null } | { parResponsable: true } | { parAltair: true },
   now = new Date(),
 ): Promise<string | null> {
   const org = await societeDuCompte(userId, tx);
@@ -108,7 +111,12 @@ export async function noticeAccountChange(
   const detail =
     change.kind === "email" ? ` Nouvelle adresse : ${change.newEmail.replace(/^(.).*(@.*)$/, "$1…$2")}.` : "";
   const boss = "parResponsable" in meta;
-  const from = boss ? "par un responsable de votre restaurant" : depuisAppareil(meta.userAgent);
+  const altair = "parAltair" in meta;
+  const from = boss
+    ? "par un responsable de votre restaurant"
+    : altair
+      ? "par l'équipe ALTAIR, à la demande de votre restaurant"
+      : depuisAppareil(meta.userAgent);
   const doubt = boss ? "Si vous ne l'aviez pas demandé" : "Si ce n'était pas vous";
   const r = await dispatchNotification(tx, org, [userId], {
     category: "securite",
@@ -126,7 +134,9 @@ export async function noticeAccountChange(
         "",
         boss
           ? "Demandez-lui ce mot de passe : vous en choisirez un à vous en vous connectant."
-          : "Si c'était vous, il n'y a rien à faire.",
+          : altair
+            ? "Si vous l'avez demandé, il n'y a rien à faire."
+            : "Si c'était vous, il n'y a rien à faire.",
         ...(change.kind === "email"
           ? ["Si ce n'était pas vous, prévenez tout de suite le responsable de votre restaurant ou l'équipe ALTAIR."]
           : [`${doubt}, choisissez tout de suite un nouveau mot de passe ici :`, `${cfg.appUrl}/mot-de-passe-oublie`]),

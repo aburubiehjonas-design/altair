@@ -7,6 +7,7 @@
 - [x] Audit 360°, chantier 06 Sécurité, tours 108 à 110 (v0.2964.0) : numéros d'urgence, extincteur, point de rassemblement, panne revenue et dépanneur dans IA.LTAIR, avertissement des noms en lettres latines (C06-276 à C06-280).
 - [x] v0.2965.0 (audit 360°, chantier 11, tours 108 à 111) : numéro composé par « Appeler », PDF coupé refusé, remplissage automatique, « D'où vient ce chiffre ? » sur toute la largeur au téléphone (C11-150 à C11-155).
 - [x] Audit 360°, chantier 04 Marketing, tours 93 à 95 (v0.2966.0) : annonces un jour fermé (WhatsApp, actualités Google, campagnes du groupe), lien « Réserver » des newsletters et de WhatsApp, clients du rapport du mois (C04-340 à C04-346).
+- [x] Audit 360°, chantier 14 Administration ALTAIR, tours 100 à 105 (v0.2974.0) : adresse e-mail mal tapée corrigée, lien de confirmation renvoyé (C14-261 à C14-263).
 - [x] Audit 360°, chantier 06 Sécurité, tours 105 à 107 (v0.2943.0) : panne revenue rouverte depuis le signalement, contrôles et formations écrits de deux façons, noms en chinois (C06-273 à C06-275).
 - [x] Audit 360°, chantier 04 Marketing, tours 90 à 92 (v0.2952) : noms et cartes de clients d'un autre restaurant, demandes de groupe avant effacement, habitués à faire revenir, résultats d'une newsletter (C04-335 à C04-339).
 - [x] v0.2955.0 (audit 360°, chantier 20, tours 66 à 68) : AltairPDF, formulaires remplis dans « Modifier » : réponses remplacées sans refus, cases « Oui / Non » une par une, coches visibles, longueurs respectées (CA20-189 à CA20-193). Reste : listes à plusieurs réponses, champs calculés.

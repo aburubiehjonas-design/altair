@@ -14,8 +14,10 @@ import {
   purgeUnverifiedSignups,
   registerRestaurant,
   resendVerification,
+  resendVerificationByAltair,
   signupAvailability,
 } from "@/lib/services/account/signup";
+import { correctAccountEmail, searchAccounts } from "@/lib/services/platform/platform-accounts";
 import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
 import { chooserSummary, setModulePacks } from "@/lib/services/account/module-packs";
 import { dismissGettingStarted, gettingStarted } from "@/lib/services/account/getting-started";
@@ -599,5 +601,35 @@ describe("inscriptions jamais confirmées (C12-067)", () => {
         .where(eq(schema.accountInvites.userId, u.id));
     });
     expect((await confirmation!)[0]).toMatchObject({ status: "fulfilled", value: { ok: true } });
+  });
+});
+
+describe("adresse mal tapée à l'inscription, aidée par ALTAIR (C14-262)", () => {
+  it("adresse corrigée : le lien repart à la bonne adresse, l'ancienne ne reçoit rien, et la personne confirme", async () => {
+    await registerRestaurant(input("camile.faute@test.local"), META, guard());
+    const pending = await searchAccounts(P.userId, { filter: "non-confirmes", q: "camile.faute" });
+    expect(pending.items).toMatchObject([{ email: "camile.faute@test.local", unconfirmed: true }]);
+    expect(pending.counts["non-confirmes"]).toBe(1);
+    const id = pending.items[0]!.id;
+    const oldToken = await linkToken("camile.faute@test.local");
+    // Renvoi demandé sans corriger : même adresse, l'ancien lien cesse de marcher.
+    expect(await resendVerificationByAltair(P.userId, id, META)).toEqual({ sent: true, mailOrganizationId: P.org.id });
+    expect(await confirmSignupEmail(oldToken, PW, META)).toEqual({ ok: false, reason: "invalid" });
+    const r = await correctAccountEmail(
+      P.userId,
+      id,
+      { email: "camille.juste@test.local", reason: "la personne, au téléphone" },
+      META,
+    );
+    expect(r).toEqual({ email: "camille.juste@test.local", mailOrganizationId: P.org.id, confirmation: true });
+    // Peut-être la boîte d'un inconnu : plus aucun e-mail pour elle.
+    expect(await outboxTo("camile.faute@test.local")).toBe(0);
+    expect(await confirmSignupEmail(await linkToken("camille.juste@test.local"), PW, META)).toEqual({
+      ok: true,
+      email: "camille.juste@test.local",
+    });
+    expect((await searchAccounts(P.userId, { q: "camille.juste" })).items).toMatchObject([{ unconfirmed: false }]);
+    await expect(resendVerificationByAltair(P.userId, id, META)).rejects.toThrow(/déjà confirmée/);
+    await expect(resendVerificationByAltair(id, id, META)).rejects.toThrow();
   });
 });
