@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 08, tours 94 à 96 (v0.13520.0) : alertes dites une seule fois gardées dans « À faire » tant qu'elles durent, recherches écrites comme une action (C08-259 à C08-261).
+- [x] Audit 360°, chantier 08, tours 94 à 96 (v0.2877.0) : alertes dites une seule fois gardées dans « À faire » tant qu'elles durent, recherches écrites comme une action (C08-259 à C08-261).
 - [x] Audit 360°, chantier 08, tours 91 à 93 (v0.13260.0) : marketing arrêté ou ouvert à tort dit à l'accueil, « ce soir », quantités, IBAN et adresses collées dans la recherche (C08-255 à C08-258).
 - [x] Audit 360°, chantier 04 Marketing, tours 75 à 77 (v0.2843) : allergie dans le message, jour fermé, message signalé, effacement d'un client attendu, clients d'accord comptés comme les envois (C04-314 à C04-318).
 - [x] v0.2849.0 : audit 360°, chantier 14, tours 88 à 90 : client retrouvé par téléphone ou SIREN, filtre « Sans action (30 jours) », liste à télécharger, téléphone dans « Qui appeler » (C14-244 à C14-248).
