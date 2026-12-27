@@ -27,7 +27,7 @@ import {
 import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
 import { noLongerTrue, PHOTO_REMOVED } from "@/lib/services/marketing/post-facts";
-import { automationState } from "@/lib/services/steering/automations";
+import { automationState } from "@/lib/services/steering/automation-state";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
 import { chacun } from "@/lib/ops/chacun";
 import {

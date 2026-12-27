@@ -439,10 +439,10 @@ export default async function parcours({ browser, step, shot, owner }) {
     await p.fill("#in-c", "245,80");
     await p.getByRole("button", { name: "Enregistrer l'intervention" }).click();
     await p.getByText("Intervention enregistrée.").waitFor();
-    // Réparée, facture attendue ; facture déposée (montant saisi) : panne clôturée, coûts du mois.
+    // Réparée avec un coût noté : rien n'est plus réclamé (C06-253) ; la facture déposée ensuite se rattache quand même.
     await p.goto(issueUrl);
     await p.locator('[data-stage="reparee"]').waitFor();
-    await p.getByText("Réparée : facture du réparateur attendue.").waitFor();
+    await p.getByText("Panne clôturée : réparée, coût noté avec l'intervention.").waitFor();
     await p.getByText("Déposer ou saisir la facture").click();
     await p.fill("#if-ht", "215,50");
     await p.getByRole("button", { name: "Rattacher la facture" }).click();

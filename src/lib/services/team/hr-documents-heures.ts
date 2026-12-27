@@ -4,7 +4,7 @@ import { schema } from "@/lib/db/pool";
 import { absenceWhileEmployed, expectedShift } from "@/lib/services/team/expected-shifts";
 import { type Block } from "@/lib/documents/pdf";
 import { timesheetDoc } from "@/lib/team/templates";
-import { contractKindLabel, versionInPeriod } from "@/lib/team/hr";
+import { contractDuration, contractKindLabel, versionInPeriod } from "@/lib/team/hr";
 import { monthDays, timesheetDays } from "@/lib/team/timesheet";
 
 import { HrDocumentError } from "@/lib/services/team/hr-documents-commun";
@@ -78,7 +78,7 @@ export async function timesheetDocument({
   const until = to > t ? t : null;
   const contractLabel =
     inMonth &&
-    `${contractKindLabel(inMonth.kind)}${inMonth.weeklyHours ? `, ${inMonth.weeklyHours.replace(/\.0+$/, "").replace(".", ",")} h par semaine` : ""}`;
+    `${contractKindLabel(inMonth.kind)}${contractDuration(inMonth) ? `, ${contractDuration(inMonth)!.replace("Forfait", "forfait")}` : ""}`;
   const blocks = timesheetDoc(
     employer,
     person,

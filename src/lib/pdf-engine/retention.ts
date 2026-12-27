@@ -186,3 +186,35 @@ function* missingAmountsParts(before: string, after: string): Morceaux<string[]>
   });
   return missing;
 }
+
+/** Signes écrits d'un texte, comptés un par un : ni espaces, ni signes de commande ; « ﬁ » vaut « fi ». */
+function* countSigns(text: string): Morceaux<Map<string, number>> {
+  const count = new Map<string, number>();
+  for (const piece of pieces(text)) {
+    for (const c of piece.normalize("NFKC")) if (!/[\s\p{C}]/u.test(c)) count.set(c, (count.get(c) ?? 0) + 1);
+    yield;
+  }
+  return count;
+}
+
+/** Signes remplacés par d'autres : combien, et lesquels (quelques exemples, une fois chacun). */
+export type SignsChanged = { count: number; signs: string[] };
+const MOST_EXAMPLES = 50;
+
+/**
+ * Signes de `before` remplacés par d'autres dans `after` (« l’étude » devenu « l9étude ») : l'ordre de lecture ne compte
+ * pas. Rien n'est remplacé quand des signes manquent sans qu'aucun autre n'apparaisse.
+ */
+function* signsChangedParts(before: string, after: string): Morceaux<SignsChanged> {
+  const [a, b] = [yield* countSigns(before), yield* countSigns(after)];
+  const changed: SignsChanged = { count: 0, signs: [] };
+  if (![...b].some(([c, n]) => n > (a.get(c) ?? 0))) return changed;
+  for (const [c, n] of a) {
+    const lost = n - (b.get(c) ?? 0);
+    if (lost <= 0) continue;
+    changed.count += lost;
+    if (changed.signs.length < MOST_EXAMPLES) changed.signs.push(c);
+  }
+  return changed;
+}
+export const signsChanged = (before: string, after: string) => parMorceaux(signsChangedParts(before, after));

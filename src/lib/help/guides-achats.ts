@@ -199,7 +199,7 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Touchez « Nouveau fournisseur ».",
       "Tapez son nom : ALTAIR propose l'entreprise et remplit l'adresse.",
-      "Ajoutez l'adresse e-mail qui reçoit les commandes.",
+      "Dans « E-mails des commandes », écrivez l'adresse qui reçoit vos commandes. Sans elle, il faudra l'appeler.",
       "Indiquez ses jours de livraison, puis touchez « Créer le fournisseur ».",
     ],
     tip: "Pour corriger ses coordonnées plus tard, ouvrez sa page, puis « Modifier la fiche ».",
@@ -539,7 +539,7 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
     area: "achats",
     title: "Fixer un budget d'achat par semaine",
     steps: [
-      "Indiquez le budget de chaque poste : cuisine, bar, salle, entretien.",
+      "Pour chaque restaurant, écrivez le budget d'une semaine, sans la TVA (HT) : cuisine, bar, salle, entretien.",
       "Touchez « Enregistrer ».",
       "Une commande qui dépasse le budget attend l'accord d'un responsable.",
     ],
@@ -607,6 +607,27 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
       "changer une commande",
       "trompé dans la commande",
       "erreur dans la commande",
+    ],
+  },
+  {
+    slug: "changer-le-jour-dune-livraison",
+    area: "achats",
+    title: "Changer le jour de livraison d'une commande",
+    steps: [
+      "Touchez la commande dans la liste.",
+      "Dans « Suivi », ouvrez « Le fournisseur livre un autre jour ? », puis choisissez la nouvelle date.",
+      "Touchez « Changer le jour de livraison » : la commande n'est plus annoncée en retard.",
+    ],
+    tip: "Aucun message ne part au fournisseur. C'est vous qui voulez changer le jour ? Appelez-le d'abord.",
+    href: "/achats/commandes",
+    open: "Commandes",
+    needs: ["purchases.view", "purchases.manage"],
+    words: [
+      "livraison reportée",
+      "livraison décalée",
+      "reporter une livraison",
+      "date de livraison",
+      "commande en retard",
     ],
   },
   {

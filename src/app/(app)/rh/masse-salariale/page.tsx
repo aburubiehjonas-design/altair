@@ -1,3 +1,4 @@
+import { DansLeVolet } from "@/components/ui/dans-le-volet";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -111,9 +112,11 @@ export default async function RhPayrollPage({
               <span className="mr-1 inline-block transition-transform group-open:rotate-90">›</span>Détail : par jour,
               poste, équipe, semaine
             </summary>
-            <div className="mt-3">
-              <PayrollTrackingView t={data.current} est={est.id} period={period} today={today} resultLink={false} />
-            </div>
+            <DansLeVolet>
+              <div className="mt-3">
+                <PayrollTrackingView t={data.current} est={est.id} period={period} today={today} resultLink={false} />
+              </div>
+            </DansLeVolet>
           </details>
         </>
       )}

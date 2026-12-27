@@ -29,6 +29,24 @@ export function openFromSettings(
   return !st.closed.includes(dow);
 }
 
+/**
+ * Jours de fermeture exceptionnelle entre deux dates, bornes exclues (C01-355) : au retour des congés, un contrôle fait la
+ * veille du départ n'est pas « en retard de trois semaines ». Un jour finalement ouvert compte ; le repos hebdomadaire aussi.
+ */
+export function closureDaysBetween(
+  st: { closures?: readonly Closure[] | null; openOn?: string | null; openDays?: readonly string[] | null } | null,
+  after: string,
+  before: string,
+): number {
+  if (!st?.closures?.length) return 0;
+  let n = 0;
+  for (let t = Date.parse(`${after}T12:00:00Z`) + 86_400_000; ; t += 86_400_000) {
+    const day = new Date(t).toISOString().slice(0, 10);
+    if (day >= before) return n;
+    if (openFromSettings({ ...st, closed: null }, day) === false) n++;
+  }
+}
+
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Ajoute une fermeture (dates ISO, `to` ≥ `from`, 92 jours au plus), triée ; refuse un chevauchement. */
