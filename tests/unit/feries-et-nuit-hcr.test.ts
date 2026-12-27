@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { employedSince, halvesText, hcrHolidays, holidayYears, nightYear } from "@/lib/team/holiday-rights";
+import {
+  employedSince,
+  halvesText,
+  hcrHolidays,
+  holidayGapText,
+  holidayYears,
+  nightYear,
+} from "@/lib/team/holiday-rights";
 import { exitLeftText } from "@/lib/team/exit-left";
 import { addDays, mondayOf } from "@/lib/team/planning";
 import { watchItems, type WatchEmployee } from "@/lib/team/rh";
@@ -54,7 +61,11 @@ describe("jours fériés HCR (art. 11)", () => {
   it("semaine sans planning : donnée manquante, aucun jour garanti inventé", () => {
     const y = years({ plannedWeeks: weeks(H26.slice(1)) }).current;
     expect(y.days[0]!.state).toBe("inconnu");
-    expect(y).toMatchObject({ topUp: null, dueHalves: 0 });
+    expect(y).toMatchObject({ topUp: null, dueHalves: 0, unknown: 1 });
+    // Le titre ne dit plus « rien à rendre » quand des jours sont inconnus (CA02-94).
+    expect(holidayGapText(y.unknown)).toBe("1 férié à vérifier, aucun planning cette semaine-là");
+    expect(holidayGapText(10)).toBe("10 fériés à vérifier, aucun planning ces semaines-là");
+    expect(holidayGapText(0)).toBeNull();
   });
   it("un an d'ancienneté, contrats enchaînés compris ; saisonnier, extra et dirigeant à part", () => {
     expect(years({ contracts: [cdi("2025-07-14")] }).current.days.map((d) => d.date)).toEqual(H26.slice(5));
@@ -148,7 +159,7 @@ it("À faire : un rappel groupé en janvier et en juin, muet le reste de l'anné
 
 it("départ : compteurs restants en clair (C02-232)", () => {
   const text = (o: Partial<Parameters<typeof exitLeftText>[0]>) =>
-    exitLeftText({ cp: null, restMin: 0, holidayHalves: 0, ...o });
+    exitLeftText({ cp: null, restMin: 0, holidayHalves: 0, holidayUnknown: 0, ...o });
   expect(text({ cp: { days: "12.50", toConfirm: false }, restMin: 90, holidayHalves: 4 })).toBe(
     "12,5 j de congés restants, 1 h 30 de repos compensateur, 2 jours de férié à compenser, sauf si déjà payés",
   );

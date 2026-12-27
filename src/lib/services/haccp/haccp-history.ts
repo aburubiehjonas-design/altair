@@ -21,7 +21,7 @@ import { listReadings, readingCounts } from "@/lib/services/haccp/haccp-temperat
 import { listReceptionControls, receptionLinesFor } from "@/lib/services/haccp/haccp-livraisons-lecture";
 import { pageDemandee } from "@/lib/format/pagination";
 import { pluriel } from "@/lib/format/pluriel";
-import { trouve } from "@/lib/format/sans-accent";
+import { trouve, trouveMots } from "@/lib/format/sans-accent";
 import { listImportedRecords } from "@/lib/services/haccp/haccp-import";
 import { listChecklistRuns } from "@/lib/services/haccp/haccp-listes-controle";
 import { listCleaningRecords } from "@/lib/services/haccp/haccp-nettoyage-releves";
@@ -73,9 +73,12 @@ function lotCherche(q: string): RegExp | null {
   return dernier.lot;
 }
 
-/** Recherche sans accents ni casse dans l'élément et le détail ; un n° de lot, quelle que soit sa ponctuation (C01-219). */
+/** Recherche sans accents ni casse dans l'élément et le détail, mots dans n'importe quel ordre ; un n° de lot, quelle que soit sa ponctuation (C01-219). */
 export function matchesSearch(r: Pick<HistoryRow, "item" | "detail">, q: string | null | undefined): boolean {
-  if (trouve(`${r.item} ${r.detail}`, q ?? "")) return true;
+  const texte = `${r.item} ${r.detail}`;
+  if (trouve(texte, q ?? "")) return true;
+  // Un chiffre tapé est un n° de lot : mot à mot, « Lot A4512 » trouvait aussi le lot XA4512.
+  if (!/\d/.test(q ?? "") && trouveMots(texte, q ?? "")) return true;
   const lot = lotCherche(q ?? "");
   if (!lot) return false;
   // Chaque lot est écrit « lot L-4512 », suivi d'une parenthèse ou d'un point médian ; sans produit, il sert de nom à la ligne.

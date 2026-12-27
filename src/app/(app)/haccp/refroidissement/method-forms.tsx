@@ -1,15 +1,11 @@
 "use client";
 /** Formulaires des méthodes de refroidissement (page « Méthodes »), à part des écrans de suivi. */
 import { useActionGardee } from "@/components/ui/action-gardee";
-import { useActionState, useState } from "react";
+import { useRef, useState } from "react";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { archiveCoolingMethodAction, saveCoolingMethodAction } from "./actions";
 import { buttonClass, Alert, Input, Label, Select } from "@/components/ui/primitives";
-import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
-import { sansCoupure } from "@/lib/web/coupure-reseau";
-
-const idle: FormState = { status: "idle", message: null };
 
 export type MethodRow = {
   id: string;
@@ -36,7 +32,9 @@ export function MethodForm({
   equipment: { id: string; name: string }[];
   initial?: MethodRow;
 }) {
-  const [s, action, pending] = useActionState(sansCoupure(saveCoolingMethodAction), idle);
+  // Première méthode ajoutée : le volet se referme sur sa réponse (tour 109).
+  const vu = useRef<HTMLDivElement>(null);
+  const [s, action, pending] = useActionGardee(saveCoolingMethodAction, undefined, vu);
   const submit = useKeptSubmit(s, action);
   const [kind, setKind] = useState(initial?.method ?? "cellule");
   const p = initial?.id ?? "new";
@@ -150,7 +148,7 @@ export function MethodForm({
           className="w-full rounded-btn border border-border bg-field px-3 py-2 text-sm text-fg shadow-xs"
         />
       </div>
-      <div aria-live="polite">
+      <div ref={vu} aria-live="polite">
         {s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}
       </div>
       <button
@@ -165,7 +163,9 @@ export function MethodForm({
 }
 
 export function ArchiveMethod({ id, archived }: { id: string; archived: boolean }) {
-  const [s, action, pending] = useActionGardee(archiveCoolingMethodAction);
+  // Le bouton n'écrit pas sa réponse : elle se dit en bas de l'écran.
+  const vu = useRef<HTMLElement>(null);
+  const [s, action, pending] = useActionGardee(archiveCoolingMethodAction, undefined, vu);
   const submit = useKeptSubmit(s, action);
   return (
     <form action={action} onSubmit={submit} className="inline">

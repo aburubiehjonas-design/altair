@@ -163,6 +163,7 @@ export function GapChart({ rows, label }: { rows: { label: string; gap: string |
                       </span>
                       {r.gap !== null && (
                         <span
+                          data-barre
                           className="w-full max-w-12 shrink-0 rounded-t bg-success"
                           style={{ height: `${upPart ? (size / upPart) * 100 : 0}%`, minHeight: 2 }}
                         />
@@ -177,6 +178,7 @@ export function GapChart({ rows, label }: { rows: { label: string; gap: string |
                   {!up && (
                     <>
                       <span
+                        data-barre
                         className="w-full max-w-12 shrink-0 rounded-b bg-danger"
                         style={{ height: `${upPart < 100 ? (size / (100 - upPart)) * 100 : 0}%`, minHeight: 2 }}
                       />
@@ -212,6 +214,7 @@ export function BarList({ rows }: { rows: { label: string; value: string | null;
           <span className="min-w-0 break-words text-sm leading-tight">{r.label}</span>
           <span className="block h-5">
             <span
+              data-barre
               className="block h-full rounded-r bg-[var(--mod-administratif)]"
               style={{ width: `${(Number(r.value ?? 0) / top) * 100}%` }}
             />
@@ -240,6 +243,7 @@ export const Insights = ({ list }: { list: { title: string; text: string }[] }) 
 export const Meter = ({ pct }: { pct: string | null }) => (
   <span className="mt-2 block h-2 overflow-hidden rounded-full bg-surface-3" aria-hidden>
     <span
+      data-barre
       className="block h-full rounded-full bg-[var(--mod-administratif)]"
       style={{ width: `${Math.max(0, Math.min(100, Number(pct ?? 0)))}%` }}
     />

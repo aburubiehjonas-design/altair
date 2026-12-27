@@ -14,6 +14,7 @@ import {
   updateCampaign,
   type CampaignInput,
 } from "@/lib/services/marketing/marketing";
+import { ResendError, resendCampaign } from "@/lib/services/marketing/newsletter-renvoi";
 import { todayParis } from "@/lib/web/scope";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import type { FormState } from "@/components/ui/action-form";
@@ -24,7 +25,8 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
   if (e instanceof ZodError)
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof CampaignError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  if (e instanceof CampaignError || e instanceof ResendError || e instanceof PermissionDeniedError)
+    return { status: "error", message: e.message };
   console.error("[marketing]", e);
   return {
     status: "error",
@@ -119,5 +121,23 @@ export async function sendCampaignAction(_p: FormState, f: FormData): Promise<Fo
   return {
     status: "success",
     message: `Campagne envoyée à ${pluriel(n, "client")}. Les e-mails partent par lots de 50.`,
+  };
+}
+
+/** Remet en file les e-mails d'une campagne qui ne sont pas partis (C04-276). */
+export async function resendCampaignAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("marketing.manage");
+  let n: number;
+  try {
+    n = (await resendCampaign(s.ctx, str(f, "id"))).requeued;
+  } catch (e) {
+    return fail(e);
+  }
+  deliverAfterResponse(s.ctx.organizationId);
+  revalidatePath("/marketing", "layout");
+  return {
+    status: "success",
+    message: `${pluriel(n, "e-mail remis", "e-mails remis")} en file. Ils partent par lots de 50.`,
   };
 }

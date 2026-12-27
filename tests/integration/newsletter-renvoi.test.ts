@@ -1,0 +1,124 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { seal } from "@/lib/auth/secret-box";
+import { ADDRESS_REFUSED } from "@/lib/mail/refus";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createCustomer, setConsent } from "@/lib/services/reservations/customers";
+import { createCampaign, getCampaign, sendCampaign } from "@/lib/services/marketing/marketing";
+import { resendCampaign, unsentCampaigns } from "@/lib/services/marketing/newsletter-renvoi";
+import { marketingToday } from "@/lib/services/marketing/today";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+/** Newsletter dont des e-mails ne sont pas partis (C04-276). */
+const O = schema.emailOutbox;
+const TODAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, camp: string;
+
+const mails = () =>
+  db
+    .select()
+    .from(O)
+    .where(and(eq(O.organizationId, A.ctx.organizationId), eq(O.kind, "campagne")));
+const set = (to: string, v: Partial<typeof O.$inferInsert>) =>
+  db
+    .update(O)
+    .set(v)
+    .where(and(eq(O.organizationId, A.ctx.organizationId), eq(O.toEmail, to)));
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Renvoi");
+  B = await makeTenant("Voisin");
+  const co = await createCompany(A.ctx, { legalName: "Renvoi SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Renvoi" })).id;
+  for (const k of ["ana", "bob", "cleo", "dan"]) {
+    const c = await createCustomer(A.ctx, { lastName: `Test ${k}`, firstName: k, email: `${k}.test@example.com` });
+    await setConsent(A.ctx, c.id, { email: true, sms: false, tracking: false, source: "ecrit" });
+  }
+  await db.insert(schema.integrationConnections).values({
+    organizationId: A.ctx.organizationId,
+    provider: "gmail",
+    status: "connected",
+    secretEnc: seal("abcdabcdabcdabcd"),
+    publicConfig: { address: "resto.test@example.com", senderName: "Le Renvoi", appUrl: "https://altair.example" },
+  });
+  camp = (
+    await createCampaign(A.ctx, {
+      establishmentId: est,
+      title: "Menu de fête",
+      segment: "accord",
+      subject: "Menu de fête",
+      body: "Bonjour {prénom}, notre menu de fête est prêt.",
+    })
+  ).id;
+  await sendCampaign(A.ctx, camp, TODAY);
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("newsletter non partie : dite, puis renvoyée", () => {
+  it("rien à dire tant que l'envoi est en cours", async () => {
+    expect(await unsentCampaigns(A.ctx, est)).toEqual([]);
+    await expect(resendCampaign(A.ctx, camp)).rejects.toThrow(/Plus aucun e-mail/);
+  });
+
+  it("compte les e-mails qui peuvent repartir, pas les adresses refusées", async () => {
+    await set("ana.test@example.com", { status: "envoye", sentAt: new Date() });
+    await set("bob.test@example.com", { status: "echec", lastError: "Boîte déliée avant l'envoi" });
+    await set("cleo.test@example.com", { status: "echec", lastError: null });
+    await set("dan.test@example.com", { status: "echec", lastError: ADDRESS_REFUSED });
+    expect((await getCampaign(A.ctx, camp, TODAY)).delivery).toEqual({ pending: 0, failed: 3, resendable: 2 });
+    expect(await unsentCampaigns(A.ctx, est)).toEqual([{ id: camp, title: "Menu de fête", unsent: 2, blocked: false }]);
+    expect((await marketingToday(A.ctx, est, TODAY)).alerts).toContainEqual({
+      tone: "danger",
+      text: "Newsletter « Menu de fête » : 2 e-mails non partis, à renvoyer.",
+      href: `/marketing/${camp}`,
+    });
+    // Passé 7 jours, le renvoi n'est plus possible : plus rien n'est annoncé.
+    expect(await unsentCampaigns(A.ctx, est, new Date(Date.now() + 8 * 86_400_000))).toEqual([]);
+  });
+
+  it("refuse un autre restaurant et une personne sans le droit", async () => {
+    await expect(resendCampaign(B.ctx, camp)).rejects.toThrow(/introuvable/);
+    await expect(resendCampaign(A.ctx, "x")).rejects.toThrow(/introuvable/);
+    await expect(resendCampaign({ ...A.ctx, role: "viewer" }, camp)).rejects.toThrow(PermissionDeniedError);
+  });
+
+  it("respecte la limite de Gmail du jour", async () => {
+    await db.insert(O).values(
+      Array.from({ length: 448 }, (_, i) => ({
+        organizationId: A.ctx.organizationId,
+        kind: "limite",
+        toEmail: `n${i}.test@example.com`,
+        subject: "Essai",
+        text: "Essai",
+        status: "envoye",
+        sentAt: new Date(),
+      })),
+    );
+    await expect(resendCampaign(A.ctx, camp)).rejects.toThrow(/Limite d'envoi de Gmail/);
+    await db.delete(O).where(eq(O.kind, "limite"));
+  });
+
+  it("remet en file seulement ceux-là, une fois", async () => {
+    expect(await resendCampaign(A.ctx, camp)).toEqual({ requeued: 2 });
+    const state = Object.fromEntries((await mails()).map((m) => [m.toEmail.split(".")[0], m.status]));
+    expect(state).toEqual({ ana: "envoye", bob: "en_attente", cleo: "en_attente", dan: "echec" });
+    await expect(resendCampaign(A.ctx, camp)).rejects.toThrow(/Plus aucun e-mail/);
+    expect(await unsentCampaigns(A.ctx, est)).toEqual([]);
+  });
+
+  it("boîte Gmail refusée : les e-mails en file sont dits aussi, et le renvoi est refusé (C04-279)", async () => {
+    const I = schema.integrationConnections;
+    await db.update(I).set({ status: "error" }).where(eq(I.organizationId, A.ctx.organizationId));
+    expect(await unsentCampaigns(A.ctx, est)).toEqual([{ id: camp, title: "Menu de fête", unsent: 2, blocked: true }]);
+    expect((await marketingToday(A.ctx, est, TODAY)).alerts.map((a) => a.text)).toContain(
+      "Newsletter « Menu de fête » : 2 e-mails non partis, boîte Gmail à relier.",
+    );
+    await expect(resendCampaign(A.ctx, camp)).rejects.toThrow(/Boîte d'envoi non configurée/);
+  });
+});
