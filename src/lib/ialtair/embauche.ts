@@ -45,6 +45,8 @@ export interface Embauche {
   pourTous: boolean;
   /** « Par an » est demandé. */
   parAn: boolean;
+  /** « Il gagne combien net ? » : ce que la personne reçoit, et non ce qu'elle coûte (CA15-199). */
+  recu?: boolean;
 }
 
 /** « Sacha demande une augmentation de 10 % » : une personne, et non un fournisseur ni le propriétaire (CA15-158). */
@@ -61,6 +63,21 @@ const PAS_UNE_PRIME = /(?<= |^)(?:assurances?|recue?s?|touche\w*|energie|cee|emb
 
 /** `nommee` : une personne de l'équipe est citée, « je veux augmenter Lou de 100 € ». */
 export function embaucheDemandee(texte: string, nommee = false): Embauche | null {
+  const recu = /^estimation du net (?:au smic|pour (\d{3,5}(?:,\d{1,2})?) euros brut)(?: a (\d{1,2}) heures)?$/.exec(
+    texte,
+  );
+  if (recu)
+    return {
+      brut: recu[1]?.replace(",", ".") ?? null,
+      horaire: null,
+      dit: true,
+      heures: Math.min(Math.max(Number(recu[2] ?? 35), 1), 48),
+      smic: !recu[1],
+      augmentation: false,
+      pourTous: false,
+      parAn: false,
+      recu: true,
+    };
   const prime = PAS_UNE_PRIME.test(texte) ? null : (PRIME.exec(texte) ?? EUROS_DE_PRIME.exec(texte))?.[1];
   if (prime)
     return {

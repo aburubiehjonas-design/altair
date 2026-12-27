@@ -2166,6 +2166,50 @@ const TROIS_MOIS = new RegExp(
 
 /** Des questions entières reposées avant toute lecture : le calcul, les limites et l'Aide les lisent aussi avec ces mots. */
 const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // Tour 108. « Mon CA de décembre va être bon ? » : ce qui est prévu à la fin du mois.
+  [
+    /^(?:est ce que )?(?:mon |le |notre )?(?:ca|chiffre(?: d affaires)?|mois)(?: (?:de |d )(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre))? (?:va |devrait )(?:etre |finir )(?:bon|bien|mauvais|correct|meilleur)$/,
+    (m) => `prevision du ca ${m[1] ? `${/^[ao]/.test(m[1]) ? "d " : "de "}${m[1]}` : "de ce mois ci"}`,
+  ],
+  // « Mes serveurs font combien d'heures sup ? » : le compte de l'équipe, et non les taux.
+  [
+    /^(?:mes |les )?(?:serveurs|serveuses|salaries|cuisiniers|employes|equipe|l equipe|mon equipe|ils) (?:font|fait|ont fait|a fait) combien d heures? sup\w*( .+)?$/,
+    (m) => `combien d heures sup${m[1] ?? " ce mois ci"}`,
+  ],
+  // « On attend combien de clients ce soir ? » : les réservations et l'habitude, et non l'attente en salle.
+  [
+    /^(?:on |j |nous )?(?:attend|attends|attendons) combien de (?:clients|personnes|monde|couverts|gens)( (?:ce soir|ce midi|demain(?: (?:soir|midi))?|aujourd hui|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: (?:soir|midi))?))?$/,
+    (m) => `combien de couverts prevus${m[1] ?? " aujourd hui"}`,
+  ],
+  // « 2 200 brut ça fait combien net ? », « un serveur au SMIC gagne combien net ? » : une estimation (CA15-199).
+  [
+    /^(?:(?:un salaire de |et |pour )?(\d{3,5}(?:,\d{1,2})?) ?(?:€|euros?)? ?brut(?: par mois)?|(\d{3,5}(?:,\d{1,2})?) ?(?:€|euros?)? ?brut)(?: (?:ca |cela )?(?:fait|donne|represente|c est))?(?: (?:combien|quoi))?(?: (?:en|de))? net(?: (?:ca |cela )?(?:fait|donne)?(?: ?combien)?)?$/,
+    (m) => `estimation du net pour ${m[1] ?? m[2]} euros brut`,
+  ],
+  [
+    /^(?:combien (?:gagne|touche|recoit) (?:un |une )?\w+ (?:payee? )?au smic (?:en )?net|(?:un |une )?(?:\w+ )?(?:payee? )?au smic (?:il |elle |ca |c est )?(?:gagne|touche|recoit|fait)? ?combien (?:en )?net|(?:le )?smic (?:en )?net(?: (?:c est |ca fait )?combien)?|(?:c est |ca fait )?combien (?:le )?smic (?:en )?net)$/,
+    "estimation du net au smic",
+  ],
+  // « Impossible de me connecter à Cashpad » : relier la caisse, et non le mot de passe.
+  [
+    /^(?:(?:(?:je |j |on )(?:n )?arrive (?:toujours )?(?:pas|plus) a |impossible de |comment )(?:me |nous |se )?)(?:connecter|relier|brancher) (?:a |avec |la caisse )?cashpad$/,
+    "comment relier la caisse cashpad",
+  ],
+  // « On n'arrive plus à suivre en cuisine », « la cuisine est débordée » : un service trop chargé, et non une fuite d'eau.
+  [
+    /^(?:(?:on |je |nous |la (?:cuisine|salle) |le bar |l equipe |ils? |elles? )(?:n )?arrive(?:nt)? (?:pas|plus) a (?:suivre|tenir|sortir les plats)|(?:on |nous |la (?:cuisine|salle) |le bar |l equipe |ils? |elles? )(?:est|sont|sommes) (?:completement |totalement |trop )?(?:debordee?s?|sous l eau|dans le jus|depassee?s?))(?: (?:en cuisine|en salle|au bar|ce soir|ce midi|la|maintenant|aujourd hui))*$/,
+    "un service trop charge maintenant",
+  ],
+  // « J'arrive pas à finir le planning », « je n'arrive plus à imprimer » : comment le faire, et non une livraison (CA15-197).
+  [
+    /^(?:mais )?(?:je |j |on )(?:n )?(?:y )?(?:arrive|reussis?|reussit) (?:toujours |vraiment |meme )?(?:pas|plus) a ((?:me |m )?(?!(?:respirer|dormir|manger|avaler|bouger|parler|marcher|lever|relever|calmer|eteindre|payer|regler|rembourser|suivre|tenir|joindre|contacter|appeler)(?= |$)|connecter .|(?:l|le|la|les|y) )[a-z]+(?:er|ir|re)(?= |$).*)$/,
+    (m) => (/^(?:me |m )?connecter$/.test(m[1]!) ? "comment changer mon mot de passe" : `comment ${m[1]}`),
+  ],
+  // Les autres : ne pas pouvoir, et non un camion ou un salarié qui arrive.
+  [
+    /^(?:mais )?(j|je|on|il|elle|(?:un |une |le |la |mon |ma )[a-z]+) (?:n )?(?:y )?arrive (?:toujours |vraiment |meme )?(pas|plus) a (?!(?:l|le|la|les|y) |(?:joindre|contacter|appeler) |(?:me |m )?connecter)(?=[a-z ]*(?:er|ir|re)(?= |$))(.+)$/,
+    (m) => `${m[1] === "j" ? "je" : m[1]} ne ${m[1] === "j" || m[1] === "je" ? "peux" : "peut"} ${m[2]} ${m[3]}`,
+  ],
   // « Je paie un fournisseur en retard », « factures fournisseurs en retard » : l'argent, et non les livraisons (C15-1532).
   [
     /^(?:si )?(?:je |on )(?:paie|paye|regle) (?:un |une |mon |ma |mes |le |les )?(?:factures? (?:de |du |d un |de mon )?)?fournisseurs? (?:en retard|plus tard)(?: \w+){0,4}$|^(?:une |ma |la )?factures? (?:de |du |d un )?fournisseurs? en retard (?:je |on |ca )(?:risque|coute|fait) quoi$/,

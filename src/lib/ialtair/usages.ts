@@ -898,6 +898,40 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // « Quelle amende pour travail au noir ? » : les peines, et non les points anormaux (CA15-200).
+  {
+    si: [
+      mots(
+        "travail dissimule|au noir|au black|black|non declaree?s?|(?:pas|sans) (?:ete )?(?:le |la |les |etre )?declaree?r?s?",
+      ),
+      mots("accidents?|blessee?s?|(?:se )?blesse(?:r|nt)?|fait mal"),
+      mots("salariee?s?|extras?|serveu\\w+|cuisini\\w+|plongeu\\w+|commis|quelqu un|equipe|employee?s?|travail"),
+    ],
+    dit: {
+      titre: "Un accident sans déclaration",
+      texte:
+        "D'abord la personne : appelez le 15 ou le 112 si c'est grave. Même non déclarée, elle a droit à la prise en charge d'un accident du travail. L'Assurance Maladie peut vous réclamer tout ce que l'accident a coûté, et le travail dissimulé est puni en plus. Déclarez l'accident dans les 48 heures et appelez votre comptable ou un avocat le jour même.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("travail dissimule|au noir|au black|non declaree?s?|sans (?:le |la |les |etre )?declaree?r?s?"),
+      mots("amendes?|risque\\w*|sanctions?|peines?|prison|puni\\w*|condamn\\w*|urssaf|controle\\w*"),
+    ],
+    sauf: mots("factures?|ventes?|recettes?|chiffre|voisins?|concurrents?"),
+    dit: {
+      titre: "Les peines pour travail dissimulé",
+      texte:
+        "Jusqu'à 45 000 € d'amende et 3 ans de prison pour le dirigeant, et jusqu'à 225 000 € pour la société. C'est plus si la personne est mineure. S'y ajoutent les cotisations réclamées par l'Urssaf avec au moins 25 % de majoration, la perte des aides, et une fermeture jusqu'à 3 mois décidée par le préfet. Pour être en règle, déclarez l'embauche (DPAE) avant la première heure, même pour un extra d'un soir. Déjà dans cette situation ? Appelez votre comptable aujourd'hui.",
+      source: {
+        label: "Justice.fr, risques en cas de travail illégal",
+        url: "https://www.justice.fr/fiche/risque-entreprise-cas-travail-illegal",
+      },
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+    },
+  },
   // Tour 80.
   {
     si: [
@@ -5408,6 +5442,193 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // « C'est quoi le forfait jours ? » : la règle. « Qui est au forfait jours ? » lit les contrats (CA15-198).
+  {
+    si: [
+      mots("forfaits? (?:en )?jours?"),
+      mots(
+        "quoi|qu est|expli\\w*|definition|comment|combien de jours|maximum|(?:puis|peux|peut|droit|mettre|passer)(?: \\w+)*",
+      ),
+    ],
+    sauf: mots(
+      "qui|quels? (?:salaries?|cadres?)|combien de (?:salaries?|cadres?|personnes)|mobilites?|telephone|garder|conserver",
+    ),
+    dit: {
+      titre: "Le forfait en jours",
+      texte:
+        "Le contrat compte des jours et non des heures : 218 jours par an au plus. Il est réservé aux cadres vraiment libres d'organiser leur temps, sans pointage. Il faut un accord collectif qui le prévoit et une convention écrite signée par le salarié. Le repos chaque jour et chaque semaine reste dû, sa charge de travail doit être suivie, et il n'y a pas d'heures supplémentaires. Dans les hôtels, cafés et restaurants, il ne vise que les cadres les plus haut classés, avec un salaire minimum : vérifiez le contrat avec votre comptable. Pour voir qui est concerné chez vous, demandez « Qui est au forfait jours ? ».",
+      source: {
+        label: "Justice.fr, convention de forfait en heures ou en jours",
+        url: "https://www.justice.fr/fiche/duree-travail-salarie-convention-forfait-heures-jours",
+      },
+      certitude: "partielle",
+    },
+  },
+  // « Comment fermer la caisse ? » : le geste du soir, et non les ventes.
+  {
+    si: [
+      /^(?:comment |il faut faire quoi pour |que faire pour )(?:on |je |bien )?(?:fermer?|cloturer?|faire|faire la cloture de|arreter) (?:la |ma |une )?caisse(?: (?:le soir|ce soir|en fin de service|a la fin du service))?$/,
+    ],
+    dit: {
+      titre: "Fermer la caisse le soir",
+      texte:
+        "La clôture se fait dans votre logiciel de caisse, pas dans ALTAIR. Vérifiez qu'aucune table n'est restée ouverte, lancez la clôture du jour, puis comparez : les espèces comptées et le total du terminal de carte doivent être ceux de la clôture. Notez tout écart avec sa raison, et gardez le ticket de clôture. Pour vérifier ici, demandez-moi « La caisse est juste ? ».",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("service trop charge maintenant")],
+    dit: {
+      titre: "Un service qui déborde",
+      texte:
+        "Arrêtez d'abord d'en ajouter : mettez les plateformes de livraison en pause et espacez les prochaines tables de 15 minutes. Une seule personne annonce les bons et l'ordre des tables. Retirez de la carte les deux plats les plus longs pour la fin du service, et mettez un serveur au dressage ou à la plonge. Dites aux tables un délai vrai, avec du pain ou de l'eau tout de suite. Demain, demandez-moi « J'ai assez de monde ce soir ? » pour ne pas revivre la même chose. C'est un usage du métier.",
+      certitude: "partielle",
+    },
+  },
+  // Tour 108.
+  {
+    si: [mots("travailler sans un appareil en panne")],
+    dit: {
+      titre: "En attendant la réparation",
+      texte:
+        "Retirez de la carte les plats qui ont besoin de cet appareil et prévenez la salle avant le service. Voyez ce qu'un autre appareil peut faire, sans le surcharger. Pour un froid en panne, déplacez les produits et relevez leur température. Pour un lave-vaisselle, demandez-moi « Comment faire la vaisselle à la main ? ». Un loueur de matériel de cuisine peut dépanner pour quelques jours : demandez le prix, transport compris.",
+      page: { href: "/administratif/pannes", label: "Voir les pannes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("(?:laver|faire) la vaisselle (?:a la main|sans (?:machine|lave vaisselle))")],
+    dit: {
+      titre: "La vaisselle sans machine",
+      texte:
+        "Trois bacs, si vous en avez : un pour laver à l'eau chaude avec du produit vaisselle, un pour rincer, un pour désinfecter avec un produit prévu pour le contact alimentaire, au dosage de l'étiquette. Laissez sécher à l'air, sans torchon. Mettez une personne de plus à la plonge, réduisez la carte aux plats qui salissent le moins, et prenez de la vaisselle jetable pour la vente à emporter. Changez l'eau dès qu'elle est trouble.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("fermer (?:le |mon |un )?jour (?:le plus |trop )?(?:faible|calme)")],
+    dit: {
+      titre: "Fermer un jour calme",
+      texte:
+        "Ne regardez pas seulement les ventes. Ce qui compte, c'est l'argent qui reste une fois les marchandises et l'équipe payées : s'il en reste, ce jour aide encore à payer le loyer, que vous payez même fermé. Demandez-moi « Faut-il fermer le dimanche ? », avec votre jour, et je vous donne ce reste. Avant de fermer, essayez une équipe plus petite ou un seul service. Si vous fermez, les heures prévues aux contrats restent dues.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:comparer|comparaison) (?:un |le |les |mes )?prix (?:chez|avec) (?:un |les |d )?autres? fournisseurs?"),
+    ],
+    dit: {
+      titre: "Le prix chez un autre fournisseur",
+      texte:
+        "Je ne vois que les prix que vous avez payés ou enregistrés, pas ceux des autres fournisseurs. Demandez un tarif à deux autres, pour la même qualité, le même poids et livraison comprise. Une fois leurs tarifs ajoutés dans Achats, je peux les comparer.",
+      page: { href: "/achats/prix/hausses", label: "Voir mes prix d'achat" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("(?:ma |la )?terrasse"), mots("rapporte\\w*|rentable|garder?|garde|hiver|chauff\\w*")],
+    sauf: mots(
+      "combien|ca|ventes?|chiffre|taxe|droit|autorisation|permis|pleut|pleuvoir|pluie|meteo|neige|vent|orage|ce soir|ce midi|demain|aujourd hui",
+    ),
+    dit: {
+      titre: "La terrasse, ça vaut le coup ?",
+      texte:
+        "Vos ventes ne me disent pas quelle table était dehors. Pour le savoir, notez deux semaines les tables servies en terrasse, ou créez une zone dans votre caisse. Comparez ensuite avec ce qu'elle coûte : le droit de terrasse de la mairie, un serveur de plus et le mobilier. L'hiver, le chauffage dehors est interdit sur la voie publique : il faut un espace couvert, fermé et étanche à l'air.",
+      source: {
+        label: "Ville de Paris, les terrasses ouvertes chauffées sont interdites",
+        url: "https://www.paris.fr/pages/les-terrasses-ouvertes-chauffees-c-est-fini-22085",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("remplacer un plat de la carte par quoi|(?:quel plat|quoi) (?:mettre )?a la place d un plat")],
+    dit: {
+      titre: "Remplacer un plat",
+      texte:
+        "Prenez un plat qui utilise des produits que vous achetez déjà, se prépare en partie à l'avance et ne bloque pas le même poste que vos meilleures ventes. Visez un coût autour de 30 % du prix hors taxe. Proposez-le une ou deux semaines à l'ardoise avant de l'imprimer, puis demandez-moi « Quels plats se vendent le mieux ? ». C'est un usage du métier.",
+      page: { href: "/menus", label: "Créer sa fiche technique" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("comment choisir le plat a retirer|choisir (?:quel|le) plat (?:a )?(?:enlever|retirer|supprimer)")],
+    dit: {
+      titre: "Choisir le plat à retirer",
+      texte:
+        "Retirez d'abord un plat qui se vend peu et qui laisse peu d'argent par assiette. S'il se vend peu mais rapporte bien, essayez de mieux le proposer avant. S'il se vend beaucoup mais rapporte peu, changez son prix ou sa portion. Pour que je classe vos plats, il faut une fiche technique avec un coût, reliée aux ventes.",
+      page: { href: "/menus", label: "Ouvrir les fiches techniques" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "raccourcir le preavis|(?:dispense\\w*|raccourci\\w*|reduire|ecourter) (?:\\w+ ){0,3}preavis|(?:partir|parte) (?:avant la fin d\\w+|sans(?: faire)?) (?:son |le )?preavis",
+      ),
+    ],
+    sauf: mots("licencie\\w*|licenciement"),
+    dit: {
+      titre: "Partir avant la fin du préavis",
+      texte:
+        "Si le salarié le demande et que vous acceptez, il part plus tôt et les jours non travaillés ne sont pas payés. Si c'est vous qui voulez qu'il parte, vous pouvez le dispenser de travailler, mais vous lui payez le préavis en entier. Dans les deux cas, écrivez l'accord et la date de départ, signés des deux côtés, puis prévenez votre cabinet de paie.",
+      source: {
+        label: "Service-Public, indemnité de préavis",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F24660",
+      },
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+    },
+  },
+  {
+    si: [mots("depuis quand le frigo est trop chaud")],
+    dit: {
+      titre: "Depuis quand le frigo est trop chaud",
+      texte:
+        "Regardez le dernier relevé conforme : au pire, le problème dure depuis ce moment-là. Demandez aussi à l'équipe si la porte est restée ouverte ou si quelqu'un a chargé des produits chauds. Si vous ne trouvez pas, faites comme si cela durait depuis longtemps, et jetez les produits fragiles.",
+      page: { href: "/haccp/temperatures", label: "Voir les relevés" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("equipe d un jour ouvert en plus")],
+    dit: {
+      titre: "L'équipe pour un jour de plus",
+      texte:
+        "Partez d'un jour calme que vous ouvrez déjà et mettez la même équipe : au moins une personne en cuisine et une en salle. Chaque salarié garde ses jours de repos et 48 heures au plus par semaine, donc il faut souvent des heures en plus d'un temps partiel, un extra ou une embauche. Demandez-moi « Qui a le moins d'heures cette semaine ? » pour voir qui est disponible.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:servir|aller|envoyer|sortir les plats) plus vite|(?:reduire|diminuer|baisser) (?:l |le temps d )attente",
+      ),
+    ],
+    sauf: mots("combien|altair|site|application|page|internet"),
+    dit: {
+      titre: "Réduire l'attente",
+      texte:
+        "Cherchez d'abord où ça bloque : la prise de commande, un poste en cuisine ou le débarrassage. Notez l'heure de commande et l'heure d'envoi de dix tables. Ensuite : préparez plus à l'avance, raccourcissez la carte aux heures pleines, décalez les arrivées de 15 minutes, et donnez une seule personne à l'envoi. En salle, prenez les boissons tout de suite et annoncez un délai vrai. C'est un usage du métier.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("ouvrir|ouvert|fermer|rester|reste|ouverture"),
+      mots(
+        "(?:une |deux |1 |2 |\\d+ )?heures? (?:de plus|en plus|plus tard|supplementaire)|plus tard (?:le soir|la nuit)",
+      ),
+    ],
+    sauf: mots("salariee?s?|serveu\\w+|cuisini\\w+|payee?s?|terrasse|frigo|porte"),
+    dit: {
+      titre: "Rester ouvert une heure de plus",
+      texte:
+        "Comptez surtout l'équipe : chaque personne présente coûte son taux brut de l'heure et les charges patronales, et plus si ce sont des heures supplémentaires ou de nuit. Ajoutez un peu d'énergie. Les ventes de cette heure doivent payer cela une fois les marchandises retirées. Demandez-moi « Quelles sont mes ventes par heure ? » pour voir ce que rapporte la dernière heure, et essayez deux semaines, un ou deux soirs. Vérifiez l'heure de fermeture autorisée par la préfecture.",
+      certitude: "partielle",
+    },
+  },
   // « J'attends 80 personnes samedi » : ce qu'il faut préparer, et non les livraisons attendues (C15-1512).
   {
     si: [
@@ -6054,7 +6275,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:j en ai|on en a) (?:marre|assez|ras le bol)|je (?:suis|me sens) (?:deborde\\w*|epuise\\w*|creve\\w*|a bout|submerge\\w*)|je n en peux plus",
+        "(?:j en ai|on en a) (?:marre|assez|ras le bol)|je (?:suis|me sens) (?:deborde\\w*|epuise\\w*|creve\\w*|a bout|submerge\\w*)|je n en peux plus|(?:arrive (?:pas|plus) a|peux (?:pas|plus)) dormir|^je (?:ne )?dors (?:pas|plus)$",
       ),
     ],
     dit: {
