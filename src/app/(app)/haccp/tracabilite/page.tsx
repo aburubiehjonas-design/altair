@@ -166,8 +166,10 @@ export default async function TracePage({
               </button>
             </form>
             {!total ? (
-              <EmptyState title={q ? "Aucun résultat" : "Aucune étiquette enregistrée"}>
-                Rien pour l&apos;instant.
+              <EmptyState title={q ? "Aucun résultat" : "Aucune étiquette ces 30 derniers jours"}>
+                {q
+                  ? "Autre nom, n° de lot ou fournisseur ? La recherche porte sur les 3 dernières années."
+                  : "Une étiquette plus ancienne se retrouve par la recherche."}
               </EmptyState>
             ) : (
               <PhoneMore key={page} count={shown.length} partout>
