@@ -3,7 +3,7 @@ import { z } from "zod";
 import { type DB, schema } from "@/lib/db/pool";
 import { type Permission, hasPermission, memberSubject, canAccessEstablishment } from "@/lib/auth/permissions";
 import { ADDRESS_REFUSED } from "@/lib/mail/refus";
-import { loadAccessContext } from "@/lib/services/core/access";
+import { loadAccessContexts } from "@/lib/services/core/access";
 import { type MailConfig } from "@/lib/services/core/mail";
 import { DomainError } from "@/lib/errors";
 
@@ -142,17 +142,17 @@ export async function membersWith(
     .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
     .where(and(eq(schema.memberships.organizationId, organizationId), isNull(schema.users.disabledAt)));
   const needed = typeof permission === "string" ? [permission] : permission;
-  const out: string[] = [];
-  for (const r of rows) {
+  const able = rows.flatMap((r) => {
     const subject = memberSubject(r);
-    if (r.u === exceptUserId || !needed.every((p) => hasPermission(subject, p))) continue;
-    if (establishmentId) {
-      const c = await loadAccessContext(r.u, organizationId, dbx as DB);
-      if (!c || !canAccessEstablishment(c, establishmentId)) continue;
-    }
-    out.push(r.u);
-  }
-  return out;
+    return r.u !== exceptUserId && needed.every((p) => hasPermission(subject, p)) ? [r.u] : [];
+  });
+  if (!establishmentId) return able;
+  // Tous d'un coup : lus un par un, 40 responsables faisaient jusqu'à 80 lectures à chaque alerte.
+  const access = await loadAccessContexts(able, organizationId, dbx as DB);
+  return able.filter((u) => {
+    const c = access.get(u);
+    return !!c && canAccessEstablishment(c, establishmentId);
+  });
 }
 export const NO_BOX = "Aucune boîte d'envoi : reliez votre boîte Gmail (Réglages › Connexions).";
 export const MAIL_LIMIT = "Limite d'envoi de la boîte ALTAIR atteinte à ce moment-là.";

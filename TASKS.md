@@ -18,6 +18,8 @@
 - [x] v0.2870.0 (audit 360°, chantier 11, tours 98 à 100) : réglages de publication et horaires des services modifiés à deux sans rien perdre (C11-140, C11-141).
 - [x] v0.2875.0 : audit 360°, chantier 14, tours 91 à 93 : « Non » lisible dans l'aperçu des tables, tables liées par domaine, client et table cliquables dans le journal (C14-249 à C14-252).
 - [x] Audit 360°, chantier 08, tours 94 à 96 (v0.2877.0) : alertes dites une seule fois gardées dans « À faire » tant qu'elles durent, recherches écrites comme une action (C08-259 à C08-261).
+- [x] Audit 360°, chantier 08, tours 97 à 99 (v0.2892.0) : planning de demain urgent, congés et compteurs rangés selon leur date limite, caractères invisibles dans la recherche (C08-262, C08-263).
+- [x] Audit 360°, chantier 08, tours 94 à 96 (v0.13520.0) : alertes dites une seule fois gardées dans « À faire » tant qu'elles durent, recherches écrites comme une action (C08-259 à C08-261).
 - [x] Audit 360°, chantier 08, tours 91 à 93 (v0.13260.0) : marketing arrêté ou ouvert à tort dit à l'accueil, « ce soir », quantités, IBAN et adresses collées dans la recherche (C08-255 à C08-258).
 - [x] Audit 360°, chantier 13 Cybersécurité, tours 124 à 126 (v0.2882.0) : 330 essais des outils PDF sur 13 genres de fichiers démesurés, enregistrement par morceaux (C13-237), budget des polices standard (C13-238).
 - [x] v0.2883.0 : Aide, audit 360°, tours 108 à 110 : quatre guides (mois de paie verrouillé, signature du dératiseur, jour noté fermé, logo sur la carte d'avis), test qui impose le nom du bouton final, 42 questions nouvelles.
@@ -818,6 +820,7 @@
 - [ ] Audit 360°, chantier 16, notifications, tours 112 à 114 : liste lisible jusqu'au bout au téléphone, un dessin par sujet (C16-255 à C16-257).
 - [ ] Audit 360°, chantier 16, notifications, tours 115 à 117 : alertes lues, réglées ou supprimées effacées une par une de l'écran du téléphone (C16-258).
 - [ ] Audit 360°, chantier 16, notifications, tours 118 à 120 : commande annulée ou justificatif supprimé annoncés à la personne concernée, refus de commande éteint une fois corrigé (C16-259 à C16-261).
+- [ ] Audit 360°, chantier 16, notifications, tours 124 à 126 : la cloche suit les droits du moment, accès de direction retiré annoncé au propriétaire (C16-265 à C16-268).
 - [ ] Audit 360°, chantier 16, notifications, tours 121 à 123 : compte débranché par un collègue, mot de passe choisi par un responsable, devis retiré : la personne concernée est prévenue (C16-262 à C16-264).
 - [x] Notifications, lot 2 (v0.935) : un téléphone rattaché à toutes les sociétés de la personne, alerte ouverte dans la bonne société (migration 0311, K-901).
 - [x] IA.LTAIR, assistant de direction (v0.913, chantier 15 de l'audit 360°) : questions, comptes rendus, points anormaux, pistes de rentabilité, historique privé ; ciel 3D allégé.

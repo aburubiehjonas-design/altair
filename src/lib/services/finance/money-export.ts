@@ -109,9 +109,10 @@ export function buildMoneyExport(
   // C19-237 : un coût pas encore connu, dit aussi dans le fichier.
   const shownBefore = opts.granularity === "hour" && b.hourly ? b.rows[0]!.compare : b.total.compare;
   const unknown = missingCosts(shown, shownBefore?.line);
-  const costs = unknown.length ? missingCostsText(unknown) : null;
+  const estime = shown.profitBeforeTax.value !== null;
+  const costs = unknown.length ? missingCostsText(unknown, estime) : null;
   const uncounted = uncountedCosts(shown, shownBefore?.line);
-  const ignored = uncounted.length ? uncountedCostsText(uncounted) : null;
+  const ignored = uncounted.length ? uncountedCostsText(uncounted, estime) : null;
   const uninvoiced = findUninvoicedWarning(shown.profitBeforeTax.warnings);
   const note =
     [

@@ -23,7 +23,8 @@ export function chercherClientele(r: Recherche) {
           // Début d'un mot seulement : « sel » ne donne pas tous les restaurants de Marseille.
           const text = ` ${searchKey(`${e.name} ${e.city ?? ""} ${e.siret ?? ""}`)}`;
           const words = searchKey(siret ?? q).split(" ");
-          return q.length > 2 && words.every((w) => text.includes(` ${w}`));
+          // « 🍕 », « %%% » : aucune lettre à chercher, et tous les restaurants répondaient (C08-263).
+          return q.length > 2 && !!words[0] && words.every((w) => text.includes(` ${w}`));
         })
         .flatMap(({ e }) => {
           const home = rows.length > 1 && can("dashboard.view");
