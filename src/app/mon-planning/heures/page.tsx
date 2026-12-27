@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { myCounters, shiftMonth } from "@/lib/services/team/my-counters";
+import { myClockDays } from "@/lib/services/team/my-clock-days";
 import { asBankDays, hourBankYearEndAlert } from "@/lib/services/team/hour-bank";
 import { addDays, fmtHours, shortDate } from "@/lib/team/planning";
 import { LEAVE_UNITS, fmtDays, fmtRestHours, isNegative } from "@/lib/team/leave";
@@ -9,6 +10,7 @@ import { todayParis } from "@/lib/web/scope";
 import { Alert } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { signedHours } from "./format";
+import { MesPointages } from "./mes-pointages";
 import { NotLinked } from "@/components/team/my-space/not-linked";
 
 export const metadata = { title: "Mes heures" };
@@ -30,7 +32,7 @@ export default async function MyHoursPage({
   const sp = await searchParams;
   const today = todayParis();
   const month = sp.mois && /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(sp.mois) ? sp.mois : today.slice(0, 7);
-  const c = await myCounters(s.ctx, { month, today });
+  const [c, punches] = await Promise.all([myCounters(s.ctx, { month, today }), myClockDays(s.ctx, month)]);
   if (!c?.month) return <NotLinked title="Mes heures" />;
   const m = c.month,
     bank = c.bank,
@@ -175,6 +177,7 @@ export default async function MyHoursPage({
         </section>
 
         <div className="space-y-4">
+          <MesPointages days={punches} />
           {bank && (
             <section className={cn(card, "@container")} data-my-bank>
               <p className="text-xs font-medium text-muted">Bande d&apos;heures au {shortDate(bank.until)}</p>

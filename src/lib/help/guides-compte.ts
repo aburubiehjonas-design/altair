@@ -1194,6 +1194,7 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Choisissez le mois avec les flèches.",
       "Comparez les heures prévues et les heures faites.",
+      "Dans « Mes pointages », relisez vos arrivées et vos départs, jour par jour.",
       "Plus bas, lisez vos congés payés disponibles.",
     ],
     tip: "C'est une indication : la fiche de paie fait foi.",
@@ -1210,6 +1211,8 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
       "congés il me reste",
       "heures de nuit",
       "heures fausses",
+      "mes pointages",
+      "voir mes anciens pointages",
       "solde",
       "compteur",
       "heures supplémentaires",
