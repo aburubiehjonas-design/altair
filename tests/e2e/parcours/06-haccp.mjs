@@ -30,6 +30,14 @@ export default async function parcours({ browser, step, shot, owner }) {
       await p.click("button:has-text('Tout le reste en « Oui »')");
       await p.locator('[role="radiogroup"]').nth(1).getByRole("radio", { name: "Non", exact: true }).click();
       await p.getByPlaceholder("Ce qui a été fait (obligatoire)").fill("Frigo 2 relevé plus tard");
+      // C12-279 : un doigt à côté, puis retour sur « Non » : le texte tapé est toujours là.
+      await p.locator('[role="radiogroup"]').nth(1).getByRole("radio", { name: "Oui", exact: true }).click();
+      await p.locator('[role="radiogroup"]').nth(1).getByRole("radio", { name: "Non", exact: true }).click();
+      assert.equal(
+        await p.getByPlaceholder("Ce qui a été fait (obligatoire)").inputValue(),
+        "Frigo 2 relevé plus tard",
+        "le texte déjà tapé reste",
+      );
       await p.click("button:has-text('Valider la liste de contrôle')");
       await p.waitForURL(/resultats\/[0-9a-f-]+\?ok=1/);
       await p.getByText("Liste de contrôle enregistrée.").waitFor();

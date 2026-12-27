@@ -13,7 +13,7 @@ import { movesBetween } from "@/lib/team/embauches";
 import { isActiveOn } from "@/lib/team/hr";
 import { addDays, mondayOf, workedMinutes } from "@/lib/team/planning";
 import { sickReturnsTold } from "@/lib/services/team/sick-return";
-import { type LeaveUnit } from "@/lib/team/leave";
+import { cpCounted, type LeaveUnit } from "@/lib/team/leave";
 import { holidayRights } from "@/lib/services/team/holiday-rights";
 import { studentHours } from "@/lib/services/team/student-hours";
 import { employeeWorkPermits } from "@/lib/team/work-permits";
@@ -288,6 +288,8 @@ export interface AbsenceMonthLine {
   name: string;
   byKind: Record<string, number>;
   total: number;
+  /** Congés payés décomptés du solde, en jours (« 6 » pour une semaine posée en entier). */
+  cpCounted: string;
 }
 
 /** Absences d'un mois entier, pour l'onglet « Absences ». */
@@ -318,7 +320,7 @@ export async function absencesOfPeriod(
         createdAt: Date;
       }[],
     };
-  const [allAbsences, allRequests] = await allFor(dbx, [
+  const [allAbsences, allRequests, unit] = await allFor(dbx, [
     () =>
       dbx
         .select()
@@ -344,6 +346,7 @@ export async function absencesOfPeriod(
           ),
         )
         .orderBy(desc(schema.absenceRequests.createdAt)),
+    () => leaveUnit(ctx, establishmentId, dbx),
   ] as const);
   const absences = withVisibleKinds(ctx, allAbsences),
     requests = withVisibleKinds(ctx, allRequests);
@@ -357,7 +360,16 @@ export async function absencesOfPeriod(
       byKind[a.kind] = (byKind[a.kind] ?? 0) + (a.part === "journee" ? 2 : 1);
       kinds.add(a.kind);
     }
-    lines.push({ id: e.id, name: fullName(e), byKind, total: Object.values(byKind).reduce((n, v) => n + v, 0) });
+    lines.push({
+      id: e.id,
+      name: fullName(e),
+      byKind,
+      total: Object.values(byKind).reduce((n, v) => n + v, 0),
+      cpCounted: cpCounted(
+        mine.filter((a) => a.kind === "conge_paye"),
+        unit,
+      ).toString(),
+    });
   }
   const byId = new Map(emps.map((e) => [e.id, fullName(e)]));
   const here = new Set(emps.filter((e) => !e.archivedAt).map((e) => e.id));

@@ -78,6 +78,11 @@ afterAll(async () => {
 });
 
 describe("recherche globale", () => {
+  it("une saisie sans aucune lettre ne sort pas tous les restaurants (C08-263)", async () => {
+    for (const q of ["🍕🍕", "%%%%", "((((", "مطعم"])
+      expect((await globalSearch(A.ctx, q, TODAY)).groups.filter((g) => g.key === "restaurants")).toEqual([]);
+  });
+
   it("un de ses restaurants : son accueil, jamais un restaurant hors de son accès", async () => {
     const found = async (ctx: typeof A.ctx, q: string) =>
       (await globalSearch(ctx, q, TODAY)).groups

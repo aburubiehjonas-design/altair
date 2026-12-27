@@ -527,7 +527,7 @@ export function templateDraft(
     }
     case "evenement":
       summary = end(
-        `🎉 ${cap(f.when ? f.title.trim().replace(/\s*[.!…]+$/u, "") : f.title.trim())}${f.when ? ` : ${f.when}` : ""} ${chezLieu(where)} !${f.description ? `\n\n${cap(f.description.trim())}` : ""}\n\n📅 ${pick(f.key, ["Réservez votre table dès maintenant !", "Pensez à réserver votre table pour l'occasion !"])}`,
+        `🎉 ${cap(f.title.trim().replace(/\s*[.!…]+$/u, "") || f.title.trim())}${f.when ? ` : ${f.when}` : ""} ${chezLieu(where)} !${f.description ? `\n\n${cap(f.description.trim())}` : ""}\n\n📅 ${pick(f.key, ["Réservez votre table dès maintenant !", "Pensez à réserver votre table pour l'occasion !"])}`,
       );
       rationale = "Nouvel événement créé dans ALTAIR.";
       break;

@@ -2,6 +2,7 @@
 
 import { lesJours } from "@/lib/format/pluriel";
 import { contractKindLabel } from "@/lib/team/hr";
+import { cpCounted, type LeaveUnit } from "@/lib/team/leave";
 import { absenceShort } from "@/lib/team/planning";
 import { movesBetween } from "@/lib/team/embauches";
 import { decimalHours } from "@/lib/team/payroll";
@@ -91,6 +92,13 @@ function partOfMonth(t: { startDate: string; endDate: string | null }, first: st
 
 export type EmployeeMonth = NonNullable<ReturnType<typeof employeeMonth>>;
 
+/** « CP 7 j dont 6 décomptés » : le dimanche d'une semaine posée en entier ne se retire pas du solde (C02-255). */
+function counted(posed: number, days: readonly { date: string; part: string }[], unit: LeaveUnit) {
+  const n = cpCounted(days, unit);
+  if (n.eq(String(posed))) return "";
+  return ` dont ${n.toString().replace(".", ",")} décompté${n.gte(2) ? "s" : ""}`;
+}
+
 /** Colonnes de la ligne. */
 export function variableValues(data: MonthData, m: EmployeeMonth, sensitive: boolean): Record<VariableKey, string> {
   const { first, last } = data;
@@ -99,7 +107,8 @@ export function variableValues(data: MonthData, m: EmployeeMonth, sensitive: boo
     ? Object.entries(r.absences)
         .filter(([k]) => k !== "repos_hebdo")
         .map(
-          ([k, n]) => `${absenceShort(k)} ${String(n).replace(".", ",")} j (${absenceDays(r.absenceDates[k] ?? [])})`,
+          ([k, n]) =>
+            `${absenceShort(k)} ${String(n).replace(".", ",")} j${k === "conge_paye" ? counted(n, r.absenceDates[k] ?? [], data.p.cpUnit) : ""} (${absenceDays(r.absenceDates[k] ?? [])})`,
         )
         .join(" · ")
     : "";

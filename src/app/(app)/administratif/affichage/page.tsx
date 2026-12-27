@@ -79,7 +79,7 @@ export default async function RhAffichagesPage({
         onWall={onWall}
         outdated={outdated}
         toPost={toPost}
-        headcount={l.headcount}
+        employed={l.employed}
         print={pdf("&format=A4")}
       />
       {manage && toFill.length > 0 && <FillCard estId={est.id} toFill={toFill} />}

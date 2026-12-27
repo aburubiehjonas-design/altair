@@ -3,6 +3,8 @@ import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { Money, type Figure } from "@/lib/finance";
 import { type PennylaneKind, awaitsProcessing } from "@/lib/pennylane/client";
+import { toCollect } from "@/lib/pennylane/sale-state";
+import { pluriel } from "@/lib/format/pluriel";
 import { addDays } from "@/lib/reservations/rules";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { getPennylaneSettings } from "@/lib/services/finance/pennylane-connexion";
@@ -105,25 +107,17 @@ export async function pennylaneOverview(
   const customers = records.filter((r) => r.kind === "customer_invoice");
   const transactions = records.filter((r) => r.kind === "transaction");
   const lastSync = settings.lastSyncAt?.toISOString() ?? null;
-  const total = (rows: typeof records, ok: (r: (typeof records)[number]) => boolean) =>
-    rows
-      .filter(ok)
-      .reduce((s, r) => s.add(Money.of(r.remaining ?? r.amount ?? "0")), Money.zero())
-      .toFixed();
   const fig = (key: string, label: string, kind: PennylaneKind, rows: typeof records, formula: string): Figure => {
     const ks = settings.lastSync[kind];
     const has = !!ks && !ks.error;
+    // Reste inconnu : dit, jamais compté 0 € ni en entier en silence, comme sur Factures client (C19-371).
+    const { total, unknown } = toCollect(
+      rows.filter((r) => !(r.kind === "supplier_invoice" && awaitsProcessing(r.raw))),
+    );
     return {
       key,
       label,
-      value: has
-        ? total(
-            rows,
-            (r) =>
-              (r.paymentStatus === "unpaid" || r.paymentStatus === "partial") &&
-              !(r.kind === "supplier_invoice" && awaitsProcessing(r.raw)),
-          )
-        : null,
+      value: has ? total.toFixed() : null,
       unit: "EUR",
       status: has ? "real_unvalidated" : "missing",
       reliability: has ? "medium" : "none",
@@ -142,9 +136,10 @@ export async function pennylaneOverview(
       validation: "not_validated",
       evidence: [],
       warnings: has
-        ? ks.truncated
-          ? ["Liste incomplète : plus de 5 000 pièces, seules les premières ont été lues."]
-          : []
+        ? [
+            ...(ks.truncated ? ["Liste incomplète : plus de 5 000 pièces, seules les premières ont été lues."] : []),
+            ...(unknown ? [`${pluriel(unknown, "facture")} au reste inconnu : le total est plus élevé.`] : []),
+          ]
         : [ks?.error ?? "Pennylane non synchronisé."],
       isDemo,
     };

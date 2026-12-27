@@ -243,14 +243,33 @@ export function calculDemande(
   ).exec(texte);
   if (ticket && !/par (?:mois|semaine|an)(?= |$)/.test(texte))
     return { genre: "ticket_pour", cible: montant(ticket[1]!, ticket[2]) };
-  const gagner = ici(
-    `combien (?:il |je |on |me |nous )*(?:(?:faut|faudrait|dois|doit|faire|vendre) )*(?:de |d )?(?:ca|chiffres?(?: d affaires?)?|ventes?|couverts?|clients?|je dois vendre|vendre) (?:\\w+ ){0,4}?(?:gagner|gagne|degager|benefice de|resultat de) (?:\\w+ ){0,3}?${NOMBRE}`,
-  ).exec(texte);
+  const benefice =
+    ici(
+      `combien (?:il |je |on |me |nous )*(?:(?:faut|faudrait|dois|doit|faire|vendre) )*(?:de |d )?(?:ca|chiffres?(?: d affaires?)?|ventes?|couverts?|clients?|je dois vendre|vendre) (?:\\w+ ){0,4}?(?:gagner|gagne|degager|benefice de|resultat de) (?:\\w+ ){0,3}?${NOMBRE}`,
+    ).exec(texte) ??
+    // « Quel CA pour gagner 5 000 € par mois ? », « combien il me faut de CA pour faire 5 000 € de bénéfice » (C19-363).
+    ici(
+      `(?:combien|quel(?:le)?s?) (?:\\w+ ){0,6}?(?:ca|chiffres?(?: d affaires?)?|ventes?|couverts?|clients?|vendre) (?:\\w+ ){0,5}?(?:pour|afin de|si je veux) (?:\\w+ ){0,3}?(?:(?:gagner|degager|benefices? de|resultat de) (?:\\w+ ){0,2}?${NOMBRE}|(?:avoir|faire|sortir|atteindre|obtenir) (?:\\w+ ){0,2}?${NOMBRE} (?:de |d )?(?:benefices?|resultat|profit))`,
+    ).exec(texte);
+  const vise = benefice && montant((benefice[1] ?? benefice[3])!, benefice[1] ? benefice[2] : benefice[4]);
+  // « Gagner une étoile », « gagner 2 clients » : pas une somme d'argent (C19-366).
+  const gagner = vise && (vise.split(".")[0]!.length >= 3 || /(?:€|euros?)(?= |$)/.test(benefice[0])) ? vise : null;
   if (gagner && !/(?<= |^)par (?:an|jour|semaine|service)(?= |$)|(?<= |^)(?:de|en) (?:plus|moins)(?= |$)/.test(texte))
     return {
       genre: "gagner",
-      cible: montant(gagner[1]!, gagner[2]),
+      cible: gagner,
       couverts: /(?<= |^)(?:couverts?|clients?)(?= |$)/.test(texte),
+    };
+  // « Combien de couverts pour gagner 5 000 € de plus ? » : ce que ces ventes en plus doivent laisser, une fois payées.
+  if (
+    gagner &&
+    /(?<= |^)(?:de|en) plus(?= |$)/.test(texte) &&
+    !/(?<= |^)par (?:an|jour|semaine|service)(?= |$)/.test(texte)
+  )
+    return {
+      genre: "financer",
+      montant: gagner,
+      salaire: false,
     };
   const financer =
     ici(

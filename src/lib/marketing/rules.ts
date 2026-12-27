@@ -9,7 +9,7 @@ export const SEGMENTS = [
   {
     code: "inactifs",
     label: "Clients à faire revenir",
-    hint: "Pas venus depuis plus de 90 jours, sans réservation à venir ni relance depuis.",
+    hint: "Pas venus depuis plus de 90 jours, sans réservation ni groupe à venir, ni relance depuis.",
   },
   {
     code: "nouveaux",

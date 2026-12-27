@@ -14,6 +14,7 @@ import { canDeleteHolding } from "@/lib/services/account/structure-deletion-righ
 import { DomainError, NotFoundError } from "@/lib/errors";
 import { toDecimal } from "@/lib/finance";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
+import { codePostalSerre } from "@/lib/contact";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 
 export async function getOrganization(ctx: AccessContext, dbx: DB = defaultDb) {
@@ -299,7 +300,7 @@ export const establishmentSchema = z.object({
     .trim()
     .max(10)
     .optional()
-    .transform((v) => v || null),
+    .transform((v) => codePostalSerre(v) || null),
   city: z
     .string()
     .trim()

@@ -35,6 +35,12 @@ export const PAGE_GUIDES: Record<string, readonly string[]> = {
     "archiver-un-fournisseur",
   ],
   "/fournisseurs/[id]/tarifs": ["importer-une-mercuriale", "comparer-les-prix", "donner-un-prix-a-un-produit"],
+  "/equipe/employeur": [
+    "remplir-les-mentions-employeur",
+    "changer-la-signature-du-gerant",
+    "envoyer-la-dpae",
+    "faire-signer-un-contrat",
+  ],
   "/haccp/archives": ["preparer-un-controle-dhygiene"],
   "/haccp/receptions": ["controler-une-livraison", "corriger-une-livraison-controlee"],
   "/haccp/temperatures": ["relever-les-temperatures", "annuler-un-releve-faux"],

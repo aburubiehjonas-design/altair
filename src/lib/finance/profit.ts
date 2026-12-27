@@ -280,6 +280,7 @@ export interface ProfitRow extends ProfitBucket {
  * Pourquoi la somme des lignes ne fait pas le total. Null si rien à expliquer.
  * - Tranches sans vente (jour de fermeture, ventes pas encore reçues) : leur bénéfice est une donnée manquante, mais leurs
  *   charges comptent dans le total (C19-148).
+ * - Tranches vendues sans achats ni salaires connus : pas de résultat sur la ligne, ventes et charges comptées dans le total.
  * - Chiffre d'affaires du comptable, connu par mois entier : jamais réparti sur les jours, alors que les charges du même
  *   restaurant le sont. Sans le dire, chaque jour semble en perte à côté d'un total en bénéfice (C19-285).
  */
@@ -290,12 +291,15 @@ export function chargesWithoutSales(
 ): string | null {
   if (granularity === "hour" || total.profitBeforeTax.value === null) return null;
   const unit = granularity === "day" ? "jour" : granularity === "week" ? "semaine" : "mois";
-  const amounts = rows
-    .filter((r) => r.line.profitBeforeTax.value === null)
+  const missing = rows.filter((r) => r.line.profitBeforeTax.value === null);
+  const sold = (r: Pick<ProfitRow, "line">) => !Money.of(r.line.revenueHt.value ?? "0").isZero();
+  const amounts = missing
+    .filter((r) => !sold(r))
     .map((r) =>
       Money.sum([r.line.costOfGoods, r.line.payroll, r.line.otherCharges].map((f) => Money.of(f.value ?? "0"))),
     )
     .filter((m) => !m.isZero());
+  const unknownCharges = missing.filter(sold).length;
   const revenueInTotalOnly = Money.of(total.revenueHt.value ?? "0").sub(
     Money.sum(rows.map((r) => Money.of(r.line.revenueHt.value ?? "0"))),
   );
@@ -303,6 +307,12 @@ export function chargesWithoutSales(
     ...(amounts.length
       ? [
           `${pluriel(amounts.length, unit)} sans vente : ${formatEUR(Money.sum(amounts).round())} de charges, comptées dans le total seulement.`,
+        ]
+      : []),
+    // Des ventes, mais ni marchandises ni salaires : la ligne n'a pas de résultat, le total compte pourtant ses ventes (C11-146).
+    ...(unknownCharges
+      ? [
+          `${pluriel(unknownCharges, unit)} avec des ventes, sans achats ni salaires connus : résultat non calculé sur ${unknownCharges > 1 ? "ces lignes" : "cette ligne"}, ventes comptées dans le total.`,
         ]
       : []),
     // Moins d'un euro : les arrondis de chaque ligne.
@@ -377,6 +387,8 @@ export function profitLineFromResult(r: OperatingResult, tax: EffectiveTaxRate):
   const taxRel = (r: Reliability): Reliability =>
     minRel(minRel(r, tax.settings.isDefault ? "medium" : "high"), tax.partial ? "low" : "high");
   const rel = r.operatingResult.reliability;
+  // Un bénéfice « Donnée manquante » n'est pas « surestimé » (C19-360).
+  const surestime = before ? " Le bénéfice est surestimé." : "";
   return {
     revenueHt: r.revenueHt,
     costOfGoods: r.costOfGoods,
@@ -399,7 +411,7 @@ export function profitLineFromResult(r: OperatingResult, tax: EffectiveTaxRate):
           reliability: "none",
           formula: "Aucune heure valorisée ni charge de personnel sur la tranche",
           warnings: [
-            "Masse salariale : Donnée manquante (aucun planning publié, pointage ou contrat avec taux, ni charge « salaires » saisie). Le bénéfice est surestimé.",
+            `Masse salariale : Donnée manquante (aucun planning publié, pointage ou contrat avec taux, ni charge « salaires » saisie).${surestime}`,
           ],
         }),
     otherCharges: fig(base, {
@@ -413,7 +425,7 @@ export function profitLineFromResult(r: OperatingResult, tax: EffectiveTaxRate):
       sources: r.chargesHt.sources,
       warnings: [
         ...(r.missingCategories.filter((c) => c === "rent" || c === "energy").length
-          ? ["Loyer ou énergie absents sur la période : le bénéfice est surestimé."]
+          ? [`Loyer ou énergie absents sur la période.${surestime}`]
           : []),
         // FIN-019 : convention dite à l'écran ; sur un mois ou une semaine entière, le total est le même quelle que soit la répartition.
         ...(r.revenueHt.value === null && !other.isZero() && !other.isNegative()
@@ -674,12 +686,12 @@ export function computeHourlyProfit(input: HourlyInput): HourlyProfit {
     warnings.push(
       "Masse salariale du jour sans horaires de présence : répartie à parts égales sur les heures de vente.",
     );
-  if (!cogs)
-    warnings.push(
-      "Coût des marchandises du jour : Donnée manquante, compté pour 0 dans les heures (bénéfice surestimé).",
-    );
+  // Aucune charge connue ce jour-là : le bénéfice manque, l'heure comme la journée (C19-361).
+  const estime = day.profitBeforeTax.value !== null;
+  const effet = estime ? "non déduit dans les heures (bénéfice surestimé)" : "le bénéfice ne peut pas être estimé";
+  if (!cogs) warnings.push(`Coût des marchandises du jour : Donnée manquante, ${effet}.`);
   if (!payroll)
-    warnings.push("Masse salariale du jour : Donnée manquante, comptée pour 0 dans les heures (bénéfice surestimé).");
+    warnings.push(`Masse salariale du jour : Donnée manquante, ${effet.replace("non déduit ", "non déduite ")}.`);
   const otherParts = open.length
     ? allocate(
         otherTimed,
@@ -688,7 +700,7 @@ export function computeHourlyProfit(input: HourlyInput): HourlyProfit {
     : [];
   const rate = input.taxRatePct === null ? null : new D(input.taxRatePct).div(100);
   const makeLine = (rev: Money | null, c: Money, p: Money, o: Money, what: string): ProfitLine => {
-    const before = rev ? rev.sub(c).sub(p).sub(o) : null;
+    const before = rev && estime ? rev.sub(c).sub(p).sub(o) : null;
     const tax =
       before && rate ? (before.isNegative() || before.isZero() ? Money.zero() : before.mul(rate).round()) : null;
     const after = before && tax ? before.sub(tax) : null;
@@ -716,14 +728,14 @@ export function computeHourlyProfit(input: HourlyInput): HourlyProfit {
       costOfGoods: f(
         "cost_of_goods",
         "Coût des marchandises",
-        c,
+        cogs && c,
         "CA HT × (coût des marchandises du jour ÷ CA HT du jour)",
         day.costOfGoods,
       ),
       payroll: f(
         "payroll_ht",
         "Masse salariale",
-        p,
+        payroll && p,
         what === "sans heure"
           ? "Masse salariale du jour × part du CA sans heure"
           : "Masse salariale du jour × part du CA horodaté × minutes de présence de l'heure ÷ minutes de présence du jour",
@@ -732,7 +744,7 @@ export function computeHourlyProfit(input: HourlyInput): HourlyProfit {
       otherCharges: f(
         "other_charges_ht",
         "Autres charges",
-        o,
+        other && o,
         what === "sans heure"
           ? "Autres charges du jour × part du CA sans heure"
           : `Autres charges du jour × part du CA horodaté ÷ ${pluriel(open.length, "heure ouverte")}`,

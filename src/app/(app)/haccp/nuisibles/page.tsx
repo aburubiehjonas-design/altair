@@ -27,6 +27,8 @@ export default async function PestPage({
     canManage = hasPermission(s.ctx, "haccp.manage");
   const o = est ? await pestOverview(s.ctx, est.id) : null;
   const c = o?.contract ?? null;
+  // Venu de l'accueil pour faire signer un passage (C01-366) : la liste se déplie s'il est plus bas.
+  const vise = typeof sp.passage === "string" ? (o?.visits.findIndex((v) => v.id === sp.passage) ?? -1) : -1;
   return (
     <>
       <PageHeader
@@ -63,10 +65,10 @@ export default async function PestPage({
               </EmptyState>
             ) : (
               // C01-282 : deux ans de passages au même endroit ; dix, puis un bouton. Tout sort à l'impression.
-              <PhoneMore count={o.visits.length} step={10} partout>
+              <PhoneMore count={o.visits.length} step={10} partout ouvert={vise >= 10}>
                 <ul className="space-y-4">
                   {o.visits.map((v) => (
-                    <li key={v.id}>
+                    <li key={v.id} id={`passage-${v.id}`} className="scroll-mt-20">
                       <CartePassage v={v} canRecord={canRecord} canManage={canManage} />
                     </li>
                   ))}

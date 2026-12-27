@@ -18,6 +18,7 @@ import {
   isNotNull,
   isNull,
   lte,
+  not,
   or,
   sql,
   type SQL,
@@ -33,6 +34,8 @@ import { sniffMime } from "@/lib/services/team/employee-commun";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { alertesLisibles } from "@/lib/services/core/alerte-permise";
+import { loadAccessContext } from "@/lib/services/core/access";
 import { dropWaiting } from "@/lib/services/core/notification-waiting";
 import { type NotificationInput } from "@/lib/services/core/notification-commun";
 import { altairAdmins } from "@/lib/services/platform/team-notice";
@@ -436,7 +439,9 @@ export async function unreadNotificationCount(ctx: AccessContext, dbx: DB = defa
   const [r] = await dbx
     .select({ n: sql<number>`count(*)::int` })
     .from(N)
-    .where(and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId), isNull(N.readAt)));
+    .where(
+      and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId), isNull(N.readAt), alertesLisibles(ctx)),
+    );
   return Number(r?.n ?? 0);
 }
 
@@ -449,13 +454,16 @@ export async function nothingToRead(userId: string, dbx: DB = defaultDb): Promis
     M = schema.memberships,
     P = schema.notificationPreferences;
   return withoutTenant(async () => {
-    const [unread] = await dbx
-      .select({ id: N.id })
+    const unread = await dbx
+      .selectDistinct({ org: N.organizationId })
       .from(M)
       .innerJoin(N, and(eq(N.organizationId, M.organizationId), eq(N.userId, M.userId), isNull(N.readAt)))
-      .where(eq(M.userId, userId))
-      .limit(1);
-    if (unread) return false;
+      .where(eq(M.userId, userId));
+    // Même compte que la cloche : une alerte qu'un droit retiré cache ne garde pas les autres sur l'écran verrouillé.
+    for (const { org } of unread) {
+      const ctx = await loadAccessContext(userId, org, dbx);
+      if (ctx && (await unreadNotificationCount(ctx, dbx))) return false;
+    }
     const [cut] = await dbx
       .select({ c: P.category })
       .from(P)
@@ -463,6 +471,32 @@ export async function nothingToRead(userId: string, dbx: DB = defaultDb): Promis
       .limit(1);
     return !cut;
   });
+}
+
+/**
+ * Mes alertes récentes non lues que mes droits d'aujourd'hui ne montrent plus (C16-271) : absentes de la cloche, elles restaient sur
+ * l'écran verrouillé avec leur texte. Une société quittée les cache toutes.
+ */
+async function noLongerMine(userId: string, dbx: DB): Promise<Set<string>> {
+  const N = schema.notifications;
+  const unread = and(
+    eq(N.userId, userId),
+    isNull(N.readAt),
+    gte(N.createdAt, new Date(Date.now() - SHOWN_DAYS * 86_400_000)),
+  );
+  const orgs = await dbx.selectDistinct({ org: N.organizationId }).from(N).where(unread);
+  const out = new Set<string>();
+  for (const { org } of orgs) {
+    const ctx = await loadAccessContext(userId, org, dbx);
+    const readable = ctx ? alertesLisibles(ctx) : sql`false`;
+    if (!readable) continue;
+    const rows = await dbx
+      .select({ id: N.id })
+      .from(N)
+      .where(and(unread, eq(N.organizationId, org), not(readable)));
+    for (const r of rows) out.add(r.id);
+  }
+  return out;
 }
 
 /** Alertes affichées examinées d'un coup : au-delà, un téléphone n'en garde pas. */
@@ -486,10 +520,11 @@ export async function doneOnDevice(userId: string, shown: readonly string[], dbx
       ? await dbx.select({ id: N.id, userId: N.userId, readAt: N.readAt }).from(N).where(inArray(N.id, ids))
       : [];
     const row = new Map(rows.map((r) => [r.id, r]));
+    const closed = await noLongerMine(userId, dbx);
     // Plus en base : supprimée. À quelqu'un d'autre (appareil partagé) : on n'y touche pas.
     const done = ids.filter((id) => {
       const r = row.get(id.toLowerCase());
-      return !r || (r.userId === userId && !!r.readAt);
+      return !r || (r.userId === userId && (!!r.readAt || closed.has(r.id)));
     });
     if (!tags.length) return done;
     const recent = await dbx
@@ -503,7 +538,7 @@ export async function doneOnDevice(userId: string, shown: readonly string[], dbx
     for (const n of recent)
       for (const href of [n.href, `${n.organizationId}${n.href ?? ""}`]) {
         const h = hash(pushTag("", n.title, href, n.body, n.kind))!;
-        read.set(h, (read.get(h) ?? true) && !!n.readAt);
+        read.set(h, (read.get(h) ?? true) && (!!n.readAt || closed.has(n.id)));
       }
     return [...done, ...tags.filter((t) => read.get(hash(t)!))];
   });
@@ -519,7 +554,7 @@ export async function listNotifications(
   dbx: DB = defaultDb,
 ) {
   const N = schema.notifications;
-  const mine = and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId));
+  const mine = and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId), alertesLisibles(ctx));
   const perPage = opts.perPage ?? NOTIFICATIONS_PER_PAGE;
   const [c] = await dbx
     .select({

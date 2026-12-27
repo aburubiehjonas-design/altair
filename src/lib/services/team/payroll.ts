@@ -220,7 +220,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
   // Journée de service en cours : un salarié encore en service n'est pas un oubli.
   const today = serviceDay(new Date());
   const lu = await lireMoisDePaie(ctx, establishmentId, month, monthLast, dbx);
-  const { from, to, people, siblings, hourBank, overtimeAsRest, ownSites } = lu;
+  const { from, to, people, siblings, hourBank, overtimeAsRest, cpUnit, ownSites } = lu;
   const mois = { ...lu, establishmentId, month, monthLast, mondays, today, department };
   const ailleursCache = siblings.some((x) => !canAccessEstablishment(ctx, x));
   const lignes = people.map((p) => ligneDePaie(p, mois, fullName(p), ailleursCache));
@@ -248,6 +248,8 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
     weeks: mondays.length,
     hourBank,
     overtimeAsRest,
+    /** Jours ouvrables ou ouvrés : ce que décompte un congé payé. */
+    cpUnit,
     rows,
     absenceKinds: ABSENCE_KINDS.filter((k) => rows.some((r) => r.absences[k.code])),
   };

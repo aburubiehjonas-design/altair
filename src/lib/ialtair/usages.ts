@@ -1669,6 +1669,22 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Heures en perte, heure par heure (C19-364) : la page Bénéfice le calcule pour une journée.
+  {
+    si: [
+      mots(
+        "quelles? heures? (?:\\w+ ){0,4}(?:perds?|perdons|rentables?|benefici\\w+|gagne|rapportent?)|heures? (?:\\w+ ){0,3}(?:rentables?|en perte|a perte|benefici\\w+)|(?:benefices?|rentabilite|resultats?|marges?) (?:\\w+ ){0,3}(?:heure par heure|par heures?|a l heure)|l heure de \\d{1,2} ?h?(?: \\w+){0,3} rentable",
+      ),
+    ],
+    sauf: mots("salariee?s?|serveu\\w+|paye\\w*|smic|ventes?|ca|chiffre|travail|livraisons?"),
+    dit: {
+      titre: "Le bénéfice heure par heure",
+      texte:
+        "La page Bénéfice le montre pour une journée, vue « Heure » : les ventes de chaque heure, moins les marchandises, l'équipe présente et une part des autres charges. Je ne le donne pas ici. Une heure en perte n'est pas forcément à fermer : le loyer court même fermé. Elle vaut la peine si ses ventes, moins les marchandises, dépassent le coût de l'équipe présente.",
+      page: { href: "/finance/benefice", label: "Voir le bénéfice par jour et par heure" },
+      certitude: "partielle",
+    },
+  },
   {
     si: [
       mots("combien"),
@@ -1681,8 +1697,8 @@ const USAGES: readonly RegleDite[] = [
     dit: {
       titre: "Le gain par heure d'ouverture",
       texte:
-        "Je ne calcule pas le bénéfice d'une heure : le loyer et beaucoup de charges courent même fermé. Deux chiffres aident à décider : demandez « Mes ventes par heure ce mois-ci ? » et « Combien coûte une heure de travail ? ». Une heure vaut la peine si ses ventes, moins les marchandises, dépassent le coût de l'équipe présente.",
-      page: { href: "/ventes/analyse", label: "Voir les ventes par heure" },
+        "La page Bénéfice l'estime pour une journée, vue « Heure ». Pour décider d'ouvrir ou non, demandez aussi « Mes ventes par heure ce mois-ci ? » et « Combien coûte une heure de travail ? » : le loyer et beaucoup de charges courent même fermé. Une heure vaut la peine si ses ventes, moins les marchandises, dépassent le coût de l'équipe présente.",
+      page: { href: "/finance/benefice", label: "Voir le bénéfice par jour et par heure" },
       certitude: "partielle",
     },
   },
@@ -2319,6 +2335,20 @@ const USAGES: readonly RegleDite[] = [
         url: "https://entreprendre.service-public.gouv.fr/vosdroits/F10003",
       },
       page: { href: "/administratif/documents", label: "Ranger l'autorisation" },
+      certitude: "partielle",
+    },
+  },
+  // « Combien vaut un point de food cost ? » : ce que rapporte un point de moins, et non le ratio du mois (C19-370).
+  {
+    si: [
+      mots("combien|vaut|represente|c est quoi|rapporte"),
+      mots("(?:un|1|chaque) points? (?:de |du )?(?:food cost|couts? matieres?|ratio matiere|masse salariale|marge)"),
+    ],
+    dit: {
+      titre: "La valeur d'un point",
+      texte:
+        "Un point, c'est 1 % de vos ventes hors taxes. Pour 100 000 € HT de ventes, un point de coût matière, de masse salariale ou de marge vaut 1 000 €. Pour votre restaurant, prenez vos ventes HT du mois et divisez par 100.",
+      page: { href: "/finance/simulations", label: "Faire une simulation" },
       certitude: "partielle",
     },
   },

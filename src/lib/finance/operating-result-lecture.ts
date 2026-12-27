@@ -165,6 +165,7 @@ function lireCharges(input: OperatingResultInput) {
     chargesHt,
     cat,
     missingCategories,
+    chargeConnue: usedExpenses.some((e) => !estTransfert(e)),
     pay,
     payrollUsed,
     payrollRel,
@@ -289,7 +290,7 @@ function lireAvertissements(input: OperatingResultInput, v: Ventes, c: Charges, 
     );
   if (missingCategories.length)
     warnings.push(
-      `Catégories essentielles sans charge saisie : ${missingCategories.map(categoryName).join(", ")}. Le résultat est surestimé.`,
+      `Catégories essentielles sans charge saisie : ${missingCategories.map(categoryName).join(", ")}.${c.chargeConnue ? " Le résultat est surestimé." : ""}`,
     );
   if (anyBooks)
     warnings.push(

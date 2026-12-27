@@ -505,6 +505,14 @@ const SUITES: readonly Suite[] = [
     apres: ["equipe_jour"],
     question: () => "combien coute mon equipe par mois",
   },
+  // « Combien de factures j'ai reçues ? », puis « pour quel total ? » : leur total, et non les ventes (C19-368).
+  {
+    mots: seule("(?:ca fait )?(?:pour )?(?:quel (?:total|montant)|combien (?:au total|en tout|en euros|d euros))"),
+    apres: ["achats", "a_payer"],
+    dite: /(?<= |^)factures?(?= |$)/,
+    ecrite: true,
+    question: pareil,
+  },
   // « Combien de factures j'ai reçues ? », puis « il en manque ? ».
   {
     mots: seule("(?:est ce qu )?(?:il |y )?(?:en |m en |nous en )manque(?: t il| des| une)?|lesquelles manquent"),
@@ -1486,6 +1494,14 @@ const SUITES: readonly Suite[] = [
   {
     mots: seule(
       "(?:il |on |je )?(?:me |nous )?(?:faut|dois|doit|reste) (?:encore )?(?:faire |vendre )?(?:encore )?combien par jour|combien (?:il )?(?:faut |reste )(?:faire |vendre )?par jour",
+    ),
+    apres: ["objectif"],
+    question: () => "objectif du mois",
+  },
+  // « Quel est mon objectif du mois ? », puis « je suis en retard ? » : l'objectif, et non les retards de l'équipe (C19-365).
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on |j )?(?:suis|est|y suis)(?: je| on)? (?:en retard|en avance|dans les temps|a la bourre)",
     ),
     apres: ["objectif"],
     question: () => "objectif du mois",
@@ -2681,6 +2697,16 @@ const SUITES: readonly Suite[] = [
     apres: ["absences", "personnel"],
     question: (a) => (/(?<= |^)heures?(?= |$)/.test(a.derniere ?? "") ? "combien d heures maximum par semaine" : null),
   },
+  // « Combien coûte le gaz par an ? », puis « et le loyer ? » : encore sur un an (C19-369).
+  {
+    mots: seule(
+      "(?:pour |de )?(?:le |la |les |l )(gaz|electricite|energie|eau|loyer|assurances?|telephone|entretien|frais bancaires)",
+    ),
+    apres: ["charges"],
+    dite: /(?<= )(?:par an|a l annee|sur les 12 derniers mois)(?= |$)/,
+    ecrite: true,
+    question: (_, m) => `${m[1]} sur les 12 derniers mois`,
+  },
   // « Combien coûte l'électricité ? », puis « combien ça me coûte par an ? » : ce poste, et non les ventes.
   {
     mots: seule(
@@ -2688,6 +2714,8 @@ const SUITES: readonly Suite[] = [
     ),
     apres: ["charges"],
     question: (a) => {
+      // « Combien je paie d'abonnements par mois ? », puis « par an ? » : encore les abonnements (C19-362).
+      if (/(?<= |^)abonnements(?= |$)/.test(a.derniere ?? a.question)) return "mes abonnements par an";
       const poste =
         /(?<= |^)(gaz|electricite|energie|eau|loyer|assurances?|telephone|entretien|frais bancaires)(?= |$)/;
       const dit = poste.exec(a.question)?.[1] ?? poste.exec(a.derniere ?? "")?.[1];

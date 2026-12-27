@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   MODULE_ROLES,
+  accessGap,
   describeModuleRoles,
   moduleRolesOf,
   normalizeModuleRoles,
@@ -100,5 +101,24 @@ describe("rôles par module (v0.251)", () => {
     expect(hasPermission(ctx, "purchases.view")).toBe(true);
     expect(hasPermission(ctx, "purchases.manage")).toBe(false);
     expect(hasPermission(ctx, "team.view")).toBe(false);
+  });
+});
+
+describe("écart avec le rôle (C12-269, C12-271)", () => {
+  const achats = permissionsForModuleRoles({ achats: "lecture" });
+
+  it("les droits des modules ne sont pas des ajouts", () => {
+    expect(accessGap("module", achats, [])).toEqual({ base: achats, added: [], removed: [] });
+    expect(accessGap("module", [...achats, "bank.view"], []).added).toEqual(["bank.view"]);
+    // Finance donné avant le 24/12/2026 : la lecture des charges, ajoutée d'office, n'est pas un retrait.
+    const finance = permissionsForModuleRoles({ finance: "lecture" });
+    const ancien = finance.filter((p) => p !== "expenses.view");
+    expect(accessGap("module", ancien, [])).toEqual({ base: finance, added: [], removed: [] });
+  });
+
+  it("un rôle complet garde ses ajouts et ses retraits", () => {
+    const gap = accessGap("manager", ["bank.view"], ["stock.view"]);
+    expect(gap).toEqual({ base: ROLE_PERMISSIONS.manager, added: ["bank.view"], removed: ["stock.view"] });
+    expect(accessGap("owner", null, null)).toMatchObject({ added: [], removed: [] });
   });
 });

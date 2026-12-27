@@ -21,7 +21,7 @@ import {
 } from "@/lib/services/purchasing/purchases-commun";
 import { customerRefFor } from "@/lib/services/purchasing/supplier-customer-refs";
 import { z } from "zod";
-import { sql, eq, and, isNull, inArray, desc, asc, gte, ne } from "drizzle-orm";
+import { sql, eq, and, isNotNull, isNull, inArray, desc, asc, gte, ne } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
@@ -242,13 +242,33 @@ export async function orderLineRefs(
     lines.map((l) => ({ id: l.line.itemId, unit: l.unit, supplierRef: l.supplierRef })),
     dbx,
   );
-  return new Map(
-    lines.map((l) => [
-      l.line.itemId,
-      offers.get(l.line.itemId)?.supplierRef ||
-        (!l.defaultSupplierId || l.defaultSupplierId === supplierId ? l.supplierRef : null),
-    ]),
+  const keyOf = (itemId: string, ref: string) => `${itemId}|${ref.trim().toLowerCase()}`;
+  // Fiche sans fournisseur : sa référence peut venir d'un ancien, dont l'offre a été retirée depuis (CMD-342).
+  const orphans = lines.filter((l) => l.supplierRef && !l.defaultSupplierId && !offers.get(l.line.itemId)?.supplierRef);
+  const O = schema.supplierOffers;
+  const elsewhere = new Set(
+    orphans.length
+      ? (
+          await dbx
+            .select({ itemId: O.itemId, ref: O.supplierRef })
+            .from(O)
+            .where(
+              and(
+                eq(O.organizationId, ctx.organizationId),
+                ne(O.supplierId, supplierId),
+                isNotNull(O.supplierRef),
+                inArray(O.itemId, [...new Set(orphans.map((l) => l.line.itemId))]),
+              ),
+            )
+        ).map((o) => keyOf(o.itemId, o.ref!))
+      : [],
   );
+  const sheetRef = (l: (typeof lines)[number]) =>
+    l.defaultSupplierId === supplierId ||
+    (!l.defaultSupplierId && l.supplierRef && !elsewhere.has(keyOf(l.line.itemId, l.supplierRef)))
+      ? l.supplierRef
+      : null;
+  return new Map(lines.map((l) => [l.line.itemId, offers.get(l.line.itemId)?.supplierRef || sheetRef(l)]));
 }
 
 export async function getOrder(ctx: AccessContext, id: string, dbx: DB = defaultDb) {

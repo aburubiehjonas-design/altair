@@ -63,6 +63,7 @@ describe("accountStats / compareAccounts", () => {
       ok: ["a_b", "c.d"],
       bad: ["x!y"],
     });
+    expect(parseUsernames("resto1 et resto2 & @et", null)).toEqual({ ok: ["resto1", "resto2", "et"], bad: [] });
   });
 });
 

@@ -31,3 +31,12 @@ describe("Contrôle des commandes (C10-109)", () => {
     expect(first).toBeGreaterThanOrEqual(30);
   });
 });
+
+describe("Halo du site public (C10-111)", () => {
+  it("n'utilise pas de filtre de flou sur tout l'écran", () => {
+    const css = readFileSync("src/app/decouvrir/site.css", "utf8");
+    const regles = css.match(/\.st-aurora \{[^}]*\}/g) ?? [];
+    expect(regles.length).toBeGreaterThan(1);
+    for (const r of regles) expect(r).not.toContain("filter");
+  });
+});

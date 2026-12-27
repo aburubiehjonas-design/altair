@@ -6,6 +6,9 @@
 /** Ce qu'un copier-coller ajoute : guillemets, tirets longs, dièse, « n° » collé, espaces insécables et retours à la ligne. */
 export const rechercheNettoyee = (tape: string): string =>
   tape
+    // Numéro copié d'un contact, mot copié d'un PDF (C08-263) : marques invisibles, césures, « ﬁ » d'une seule lettre.
+    .replace(/[\u00ad\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "")
+    .replace(/[\ufb00-\ufb06\uff01-\uff5e]/g, (c) => c.normalize("NFKC"))
     .replace(/[\s\p{Cc}\u200b\u202f\u2060\ufeff]+/gu, " ")
     .replace(/["«»“”„]/g, " ")
     // Lien copié depuis un e-mail ou un site : « tel:+33… », « mailto:… ».

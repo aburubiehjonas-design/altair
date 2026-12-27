@@ -329,6 +329,21 @@ export function periodeRelative(texte: string, base: PeriodeLue): string | null 
     const meme = dateDe(annee(base.entiere.from), Number(base.entiere.from.slice(5, 7)), parseInt(n, 10));
     return meme && `${Number(meme.slice(8))} ${MOIS[Number(meme.slice(5, 7)) - 1]} ${meme.slice(0, 4)}`;
   }
+  // « Les 7 derniers jours », « les 3 derniers mois », puis « et les 7 d'avant ? » : la même durée, juste avant (C19-367).
+  const autant =
+    /^(?:et |puis )?(?:pour |sur )?(?:les |des )?(\d{1,3}) (?:jours? |mois )?(?:d avant|precedents?)$/.exec(texte)?.[1];
+  if (autant && base.nature === "plage") {
+    const { from, to } = base.entiere;
+    const entiers = monthOf(from).from === from && monthOf(to).to === to;
+    const n =
+      (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7)) + 1;
+    if (Number(autant) !== (entiers ? n : nbJours(base.entiere))) return null;
+    let debut = from;
+    if (entiers) for (let i = 0; i < n; i++) debut = monthOf(addDaysIso(debut, -1)).from;
+    else debut = addDaysIso(from, -nbJours(base.entiere));
+    const dite = (d: string) => `${Number(d.slice(8))} ${MOIS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
+    return `du ${dite(debut)} au ${dite(addDaysIso(from, -1))}`;
+  }
   if (/(?<= |^)trimestre (?:d apres|suivant)(?= |$)/.test(texte) && base.nature === "plage") {
     const debut = addDaysIso(base.entiere.to, 1);
     const fin = monthOf(addDaysIso(monthOf(addDaysIso(monthOf(debut).to, 1)).to, 1)).to;

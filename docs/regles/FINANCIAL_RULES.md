@@ -437,6 +437,7 @@ Toute valeur de ce chapitre est une prévision de gestion : statut « Donnée pr
 - Fin de période dans IA.LTAIR (C19-153) : ventes reçues + prévision des jours passés dont les ventes ne sont pas arrivées + prévision des jours à venir, comme la tuile « Fin du mois » de l'accueil.
 
 ### FIN-CASH-001 — Trésorerie prévue (v0.899)
+- Reste inconnu dans Pennylane (C19-371) : une facture sans montant, ou une facture client payée en partie sans reste, n'est pas comptée et une phrase le dit. Une facture fournisseur payée en partie sans reste est comptée en entier, par prudence, et une phrase le dit.
 
 - Solde prévu = solde + factures à leur échéance + flux prévus + TVA estimée + encaissements de ventes estimés + sorties habituelles. Les deux derniers vont ensemble : sans encaissements estimés, aucune sortie habituelle n'est ajoutée.
 - Encaissements d'un jour = moyenne du même jour de semaine sur les 4 à 8 dernières semaines entières.
@@ -540,6 +541,7 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 ### FIN-PROFIT-003 — détail à l'heure
 - CA HT de l'heure = ventes dont l'heure tombe dans l'heure ; ventes sans heure comptées dans le jour seulement (signalé).
 - Coût des marchandises de l'heure = CA de l'heure × (coût du jour ÷ CA du jour) ; masse salariale = masse du jour × minutes de présence de l'heure ÷ minutes de présence du jour (shifts assignés, non-venus et salariés absents exclus, heures réelles si validés ; à parts égales sur les heures de vente sans présence) ; autres charges = charges du jour ÷ heures ouvertes (présence ou ventes). Répartition au centime par plus fort reste (§ allocation). Journée de 5 h à 4 h.
+- Coût inconnu ce jour-là (marchandises, masse salariale ou autres charges) : « Donnée manquante » dans chaque heure, jamais 0 €, et le bénéfice est dit surestimé. Bénéfice du jour manquant : bénéfice de chaque heure manquant (C19-361).
 
 ### FIN-FEES-001 — commissions et redevances estimées
 - Règle × ventes concernées de chaque jour. Une charge réelle du même poste remplace l'estimation des jours qu'elle couvre : si son fournisseur ou son libellé nomme une plateforme (« Uber »), elle ne remplace que la règle de cette plateforme, ou à défaut les règles qui n'en nomment aucune (« Livraison ») ; sans nom connu, elle remplace toutes les règles du poste, pour ne jamais compter deux fois (`estimateFees`, C19-103 et C19-106).

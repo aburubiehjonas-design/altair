@@ -209,7 +209,9 @@ export const paiements: Reponseur = async (d) => {
           ? plusieurs.join(" ")
           : connu && tete
             ? `Moyen le plus utilisé : ${tete.method}, ${valeur(tete.ttc)} TTC${absent(tete.sharePct) ? "" : ` (${valeur(tete.sharePct)})`}.`
-            : "Vos ventes importées ne disent pas comment les clients ont payé.",
+            : rows.length
+              ? "Vos ventes importées ne disent pas comment les clients ont payé."
+              : "Je n'ai aucune vente sur cette période.",
     chiffres: [],
     certitude:
       !connu || (voulu && !trouves.length) ? "absente" : mixte || (inconnu && nommes.length) ? "partielle" : "sure",
