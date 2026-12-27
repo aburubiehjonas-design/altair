@@ -854,6 +854,8 @@ export function simulationDemandee(texte: string): Simulation | null {
       nombre: t[2]!.replace(",", "."),
       sens: t[3] || /baiss|diminu|perd|redui|(?<= )descend/.test(t[0]) ? -1 : 1,
     };
+  // « … pour avoir 1 500 € de bénéfice » : un résultat, et non des ventes (CA15-196).
+  if (/(?<= |^)(?:benefices?|benef|profits?|resultat|gains?)(?= |$)/.test(texte)) return null;
   const n = POUR_FAIRE.exec(texte)?.[1];
   return n && /[1-9]/.test(n) ? { genre: "atteindre", nombre: n.replace(",", ".") } : null;
 }

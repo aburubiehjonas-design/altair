@@ -2979,6 +2979,14 @@ const APRES_UNE_REGLE: readonly {
     dite: /(?<= |^)(?:feu|incendie|flammes?|brule)(?= |$)/,
     question: "le feu est eteint",
   },
+  // « Ça ne s'éteint pas », « il a repris » : le feu dont on vient de parler (CA15-194).
+  {
+    mots: seule(
+      "(?:(?:mais |et |non )*(?:il |ca |c est |on |je |j |elle )?)?(?:(?:ne |n )?(?:s |est |arrive |arrivons )?(?:eteint |eteindre |maitrise )?(?:pas|plus|toujours pas|pas encore)(?: a)?(?: encore)?(?: l)?(?: eteint| eteindre| maitrise)?|(?:a |est )?(?:repris|reparti|repart|reprend|continue|revenu)(?: de plus belle| encore)?|impossible (?:de |a )?l eteindre)",
+    ),
+    dite: /(?<= |^)(?:feu|incendie|flammes?)(?= |$)/,
+    question: "le feu continue",
+  },
   {
     mots: seule(
       "(?:je |on |il faut )?(?:previens|previent|prevenir|appelle|appeler|dois prevenir|dois appeler|doit prevenir) (?:qui|quelqu un)|qui (?:je |on )?(?:prevenir|previens|appeler|appelle)",

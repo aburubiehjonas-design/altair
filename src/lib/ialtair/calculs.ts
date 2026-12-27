@@ -48,7 +48,7 @@ export type Calcul =
   | { genre: "trimestres" }
   | { genre: "part_jours"; rangs: readonly number[]; dit: string }
   | { genre: "financer"; montant: string; salaire: boolean }
-  | { genre: "gagner"; cible: string; couverts: boolean }
+  | { genre: "gagner"; cible: string; couverts: boolean; par?: "jour" | "semaine" }
   | { genre: "ticket_pour"; cible: string }
   | { genre: "couverts_a"; ticket: string; cible: string }
   /** « Quel CA pour avoir 30 % de masse salariale ? » : le même coût, sur plus de ventes. */
@@ -243,15 +243,23 @@ export function calculDemande(
   ).exec(texte);
   if (ticket && !/par (?:mois|semaine|an)(?= |$)/.test(texte))
     return { genre: "ticket_pour", cible: montant(ticket[1]!, ticket[2]) };
-  const gagner = ici(
-    `combien (?:il |je |on |me |nous )*(?:(?:faut|faudrait|dois|doit|faire|vendre) )*(?:de |d )?(?:ca|chiffres?(?: d affaires?)?|ventes?|couverts?|clients?|je dois vendre|vendre) (?:\\w+ ){0,4}?(?:gagner|gagne|degager|benefice de|resultat de) (?:\\w+ ){0,3}?${NOMBRE}`,
-  ).exec(texte);
-  if (gagner && !/(?<= |^)par (?:an|jour|semaine|service)(?= |$)|(?<= |^)(?:de|en) (?:plus|moins)(?= |$)/.test(texte))
+  const gagner =
+    ici(
+      `combien (?:il |je |on |me |nous )*(?:(?:faut|faudrait|dois|doit|faire|vendre) )*(?:de |d )?(?:ca|chiffres?(?: d affaires?)?|ventes?|couverts?|clients?|je dois vendre|vendre) (?:\\w+ ){0,4}?(?:gagner|gagne|degager|benefice de|resultat de) (?:\\w+ ){0,3}?${NOMBRE}`,
+    ).exec(texte) ??
+    // « … pour avoir 1 500 € de bénéfice » : le mot arrive après le montant, et change tout le calcul (CA15-196).
+    ici(
+      `combien (?:\\w+ ){0,5}?(?:ca|chiffres?|ventes?|couverts?|clients?|vendre|personnes?|tables?) (?:\\w+ ){0,5}?${NOMBRE} (?:nets? )?(?:de |d )?(?:benefices?|resultat|profits?|gains?|benef)`,
+    ).exec(texte);
+  if (gagner && !/(?<= |^)par (?:an|service)(?= |$)|(?<= |^)(?:de|en) (?:plus|moins)(?= |$)/.test(texte)) {
+    const par = /(?<= |^)par (jour|semaine)(?= |$)/.exec(texte)?.[1] as "jour" | "semaine" | undefined;
     return {
       genre: "gagner",
       cible: montant(gagner[1]!, gagner[2]),
-      couverts: /(?<= |^)(?:couverts?|clients?)(?= |$)/.test(texte),
+      couverts: /(?<= |^)(?:couverts?|clients?|personnes?|tables?)(?= |$)/.test(texte),
+      ...(par ? { par } : {}),
     };
+  }
   const financer =
     ici(
       `(?:combien de|quel) (?:ca|chiffres?|ventes?) (?:\\w+ ){0,5}(?:financer|payer|couvrir|amortir|rembourser) (?:\\w+ ){0,5}${NOMBRE}`,

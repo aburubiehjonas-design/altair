@@ -160,4 +160,62 @@ describe("tour 104", () => {
       /Je ne vois pas|Je vois/,
     );
   });
+
+  // Un feu qui continue ne reçoit jamais la consigne d'un feu éteint (CA15-194, CA15-195).
+  it.each([
+    "Le feu ne s'éteint pas",
+    "Le feu s'éteint pas",
+    "Je n'arrive pas à éteindre le feu",
+    "On n'arrive pas à l'éteindre, le feu continue",
+    "Le feu n'est pas éteint",
+    "Le feu n'est pas encore éteint",
+    "Le feu n'est toujours pas maîtrisé",
+    "Impossible d'éteindre le feu",
+    "Le feu a repris",
+    "Le feu est reparti",
+  ])("fait sortir tout le monde : %s", async (q) => {
+    const b = await dire(q);
+    expect(b.titre).toBe("Un feu qui ne s'éteint pas");
+    expect(b.texte).toMatch(/Faites sortir tout le monde.*18 ou le 112/);
+  });
+
+  it.each(["Il y a le feu en cuisine", "Il y a le feu", "Au feu", "Ça brûle en cuisine"])(
+    "lit un feu : %s",
+    async (q) => {
+      expect((await dire(q)).titre).toBe("Un feu en cuisine");
+    },
+  );
+
+  it.each([
+    ["Le feu est éteint", "Un feu éteint"],
+    ["On a éteint le feu", "Un feu éteint"],
+    ["Le feu est éteint, plus de fumée", "Un feu éteint"],
+    ["Feu éteint mais un cuisinier est brûlé", "Un feu et une personne brûlée"],
+    ["Je me suis brûlé", "Une brûlure"],
+    ["Le feu de la gazinière s'éteint tout seul", "Un brûleur à gaz qui s'éteint"],
+  ])("ne confond pas : %s", async (q, titre) => {
+    expect((await dire(q)).titre).toBe(titre);
+  });
+
+  it.each([
+    ["On a eu un départ de feu", "On n'arrive pas à l'éteindre"],
+    ["Le feu est éteint", "Il a repris"],
+  ])("%s puis %s", async (avant, suite) => {
+    expect((await dire(avant, suite)).titre).toBe("Un feu qui ne s'éteint pas");
+  });
+
+  it.each(["Une alarme ne s'éteint pas", "Combien coûte un pot-au-feu ?", "Il y a un feu de bois dans la salle"])(
+    "n'annonce pas d'incendie : %s",
+    async (q) => {
+      expect((await dire(q)).titre).not.toMatch(/feu/);
+    },
+  );
+
+  // Le bénéfice demandé n'est pas un montant de ventes (CA15-196).
+  it("calcule pour un bénéfice, et non pour des ventes", async () => {
+    const b = await dire("Combien de clients pour avoir 1 500 € de bénéfice par semaine ?");
+    expect(b.sujet).toBe("seuil");
+    expect(b.titre).toMatch(/^Ventes pour gagner 1\s500,00\s€ par semaine$/);
+    expect((await dire("Combien de clients pour faire 1 500 € ?")).sujet).toBe("couverts");
+  });
 });
