@@ -13,6 +13,7 @@ import { Money, formatEUR } from "@/lib/finance";
 import { pluriel } from "@/lib/format/pluriel";
 import { lirePeriode } from "@/lib/ialtair/periode";
 import { normaliser } from "@/lib/ialtair/texte";
+import { dangerDit } from "@/lib/ialtair/urgences";
 import { type Bloc, type Reponse } from "@/lib/ialtair/reponse";
 import { ISSUE_SEVERITIES } from "@/lib/ops/rules";
 import { stopsAfterAccidents, stopsToDeclare } from "@/lib/services/administratif/administratif-declaration";
@@ -642,7 +643,12 @@ export async function repondreMateriel(e: Echange, c: Cloture, seulementSecours 
           : l.ouComment
             ? null
             : materielDemande(l.texte);
-  if (!m || (m.quoi === "secours") !== seulementSecours) return null;
+  if (!m) return null;
+  // « Qui appeler pour le frigo ? » donnait la température à tenir : son dépanneur passe avant le conseil général, jamais
+  // avant un danger (C06-278).
+  const depanneur =
+    m.quoi === "appeler" && !DANGER.test(normaliser(e.motsEcrits)) && !dangerDit(normaliser(e.motsEcrits));
+  if (seulementSecours ? m.quoi !== "secours" && !depanneur : m.quoi === "secours") return null;
   const registre =
     m.quoi === "secours" ||
     m.quoi === "rendre" ||

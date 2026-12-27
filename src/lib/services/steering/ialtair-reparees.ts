@@ -1,17 +1,15 @@
 /**
- * « Le four est toujours en panne », « qui appeler pour le frigo ? » (audit 360°, chantier 06, tour 109,
- * C06-277 et C06-278). IA.LTAIR donnait un conseil général, sans lire la panne notée réparée
- * ni le dépanneur de l'appareil. Lecture seule.
+ * « Le four est toujours en panne » (audit 360°, chantier 06, tour 109, C06-277). IA.LTAIR donnait un conseil général, sans lire
+ * la panne notée réparée. Lecture seule.
  */
 import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { hasPermission } from "@/lib/auth/permissions";
 import { db, schema } from "@/lib/db/pool";
-import { demandeAppareil, sansAppareil } from "@/lib/ialtair/reparees";
+import { panneRevenue, sansAppareil } from "@/lib/ialtair/reparees";
 import { type Bloc, type Reponse } from "@/lib/ialtair/reponse";
 import { normaliser } from "@/lib/ialtair/texte";
 import { isPremises } from "@/lib/maintenance/rules";
 import { issueStatusLabel } from "@/lib/ops/rules";
-import { whoToCall } from "@/lib/services/compliance/maintenance-contacts";
 import { canSayStillBroken } from "@/lib/services/compliance/maintenance-suivi";
 import { LIGNES_MAX } from "@/lib/services/steering/ialtair-commun";
 import { type Cloture, type Echange } from "@/lib/services/steering/ialtair-echange";
@@ -32,8 +30,6 @@ const parcDe = (e: Echange, sites: Site[]) =>
       name: E.name,
       kind: E.kind,
       site: E.establishmentId,
-      partner: E.servicePartner,
-      phone: E.servicePhone,
     })
     .from(E)
     .where(
@@ -131,61 +127,15 @@ async function revenue(e: Echange, sites: Site[], t: string): Promise<Lu | null>
   };
 }
 
-/** Le dépanneur de l'appareil nommé, comme « Qui appeler » sur sa panne. */
-async function quiAppeler(e: Echange, sites: Site[], t: string): Promise<Lu | null> {
-  const vises = equipementsNommes(t, await parcDe(e, sites));
-  if (!vises.length) return null;
-  const lus = await Promise.all(
-    vises.slice(0, LIGNES_MAX).map(async (x) => ({
-      x,
-      qui: await whoToCall(e.ctx, {
-        establishmentId: x.site,
-        equipmentId: x.id,
-        equipmentKind: x.kind,
-        equipmentName: x.name,
-        servicePartner: x.partner,
-        servicePhone: x.phone,
-      }),
-    })),
-  );
-  const nom = (x: Appareil) => (sites.length > 1 ? `${sites.find((s) => s.id === x.site)!.name} : ${x.name}` : x.name);
-  const lignes = lus.flatMap(({ x, qui }) => qui.map((q) => ({ x, q })));
-  const [un] = lignes;
-  if (!un)
-    return {
-      titre: "Qui appeler",
-      texte: `Aucun dépanneur n'est noté pour ${vises.length === 1 ? `« ${nom(vises[0]!)} »` : "ces appareils"}. Écrivez son nom et son numéro sur la fiche de l'appareil, ou dans l'annuaire.`,
-      certitude: "absente",
-    };
-  return {
-    titre: "Qui appeler",
-    texte:
-      lignes.length === 1
-        ? `Pour « ${nom(un.x)} » : ${un.q.name}${un.q.phone ? `, ${un.q.phone}` : ", numéro non noté"} (${un.q.why}).`
-        : "Voici les dépanneurs déjà notés dans ALTAIR.",
-    ...(lignes.length > 1
-      ? {
-          tableau: {
-            colonnes: ["Appareil", "Dépanneur", "Téléphone", "Vu dans"],
-            lignes: lignes
-              .slice(0, LIGNES_MAX)
-              .map(({ x, q }) => [nom(x), q.name, q.phone ?? "Donnée manquante", q.why]),
-            ...(lignes.length > LIGNES_MAX ? { reste: `${lignes.length - LIGNES_MAX} autres dépanneurs.` } : {}),
-          },
-        }
-      : {}),
-  };
-}
-
 export async function repondreReparees(e: Echange, c: Cloture): Promise<Reponse | null> {
   const { ctx, vue, l, site, tousSites, compte } = e;
   if (compte || l.ordre) return null;
   const t = normaliser(e.motsEcrits);
-  const quoi = demandeAppareil(t);
-  if (!quoi || !hasPermission(ctx, "maintenance.view") || sujetPermis(ctx, vue.view, "pannes") !== "oui") return null;
+  if (!panneRevenue(t) || !hasPermission(ctx, "maintenance.view") || sujetPermis(ctx, vue.view, "pannes") !== "oui")
+    return null;
   const sites = site.id ? tousSites.filter((s) => s.id === site.id) : tousSites;
   if (!sites.length) return null;
-  const lu = quoi === "appeler" ? await quiAppeler(e, sites, t) : await revenue(e, sites, t);
+  const lu = await revenue(e, sites, t);
   if (!lu) return null;
   return c.fin(
     [
