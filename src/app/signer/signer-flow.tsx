@@ -137,7 +137,7 @@ export function SignerFlow({ id }: { id?: string }) {
           {info.copyClosed ? (
             <p className="text-sm text-muted">
               Ce lien ne donne plus le document. Votre exemplaire signé vous a été envoyé par e-mail ; il est aussi dans
-              Mon espace.
+              Mon espace, si vous y avez accès.
             </p>
           ) : (
             docButton("Télécharger mon exemplaire signé", true)
