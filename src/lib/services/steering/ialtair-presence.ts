@@ -1216,7 +1216,16 @@ export const reservations: Reponseur = async (d) => {
     )
     .orderBy(R.day, R.time);
   const duNom = (r: { name: string }) => cherche!.split(" ").every((w) => normaliser(r.name).includes(w));
-  const duGroupe = groupes ? lues.filter((r) => r.covers >= mini) : lues;
+  // « Qui a réservé pour 6 ? » : les tables de ce nombre exact.
+  const exact =
+    groupes || cherche
+      ? null
+      : /(?<= |^)(?:pour|de|a) (\d{1,2})(?: (?:personnes?|couverts?|clients?))?$/.exec(d.texte)?.[1];
+  const duGroupe = groupes
+    ? lues.filter((r) => r.covers >= mini)
+    : exact
+      ? lues.filter((r) => r.covers === parseInt(exact, 10))
+      : lues;
   const toutes = cherche ? duGroupe.filter(duNom) : duGroupe;
   const service = serviceDemande(d.texte) ?? (momentDemande(d.texte) === "soir" ? "soir" : null);
   const xs = (service ? toutes.filter((r) => r.time.slice(0, 5) < "17:00" === (service === "midi")) : [...toutes]).sort(
@@ -1234,6 +1243,7 @@ export const reservations: Reponseur = async (d) => {
   return blocChiffres("reservations", d, p, {
     ...(annulees && !absents ? { titre: "Réservations annulées" } : {}),
     ...(groupes ? { titre: `Tables de ${mini} couverts et plus` } : {}),
+    ...(exact ? { titre: `Tables de ${pluriel(parseInt(exact, 10), "couvert")}` } : {}),
     ...(cherche ? { titre: `Réservation au nom de « ${majuscule(cherche)} »` } : {}),
     texte: xs.length
       ? `${grosse ? `La plus grosse : ${pluriel(xs[0]!.covers, "couvert")}, le ${frDate(xs[0]!.day)} à ${xs[0]!.time.slice(0, 5)}. ` : ""}${pluriel(xs.length, absents ? "table réservée non venue" : annulees ? "réservation annulée" : "réservation", absents ? "tables réservées non venues" : annulees ? "réservations annulées" : "réservations")}${service ? ` le ${service}` : ""} pour ${pluriel(couverts, "couvert")}${attente ? `, dont ${attente} à confirmer` : ""}.${repere}`
@@ -1243,9 +1253,11 @@ export const reservations: Reponseur = async (d) => {
           ? "Aucune table notée « non venue » sur cette période."
           : annulees
             ? "Aucune réservation notée annulée sur cette période."
-            : groupes
-              ? `Aucune table de ${mini} couverts ou plus réservée sur cette période, sur ${pluriel(lues.length, "réservation")}.`
-              : `Aucune réservation enregistrée dans ALTAIR${service ? ` le ${service}` : ""} sur cette période.${repere}`,
+            : exact
+              ? `Aucune réservation pour ${exact} sur cette période, sur ${pluriel(lues.length, "réservation")}.`
+              : groupes
+                ? `Aucune table de ${mini} couverts ou plus réservée sur cette période, sur ${pluriel(lues.length, "réservation")}.`
+                : `Aucune réservation enregistrée dans ALTAIR${service ? ` le ${service}` : ""} sur cette période.${repere}`,
     chiffres: [],
     certitude: xs.length && !repere ? "sure" : "partielle",
     sources: ["Réservations enregistrées dans ALTAIR", ...(repere ? ["Couverts lus dans vos ventes"] : [])],

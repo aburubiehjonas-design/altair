@@ -13,6 +13,7 @@ import { cache } from "react";
 import { getSession } from "@/lib/services/core/auth";
 import { loadAccessContext, listUserOrganizations } from "@/lib/services/core/access";
 import { getOrganization } from "@/lib/services/account/structure";
+import { droitManquant } from "@/lib/auth/droits-des-pages";
 import { hasPermission, mfaSetupRequired, type AccessContext, type Permission } from "./permissions";
 import { encryptionAvailable } from "./secret-box";
 import {
@@ -456,6 +457,9 @@ export async function requirePage(permission?: Permission, opts?: { horsLigne?: 
   }
   if (permission && !hasPermission(s.ctx, permission))
     redirect(`/acces-refuse?permission=${encodeURIComponent(permission)}`);
+  // Page qui lit aussi autre chose : le droit qui manque est nommé, au lieu d'un écran d'erreur (C08-226).
+  const enPlus = droitManquant(s.ctx, await requestPath());
+  if (enPlus) redirect(`/acces-refuse?permission=${encodeURIComponent(enPlus)}`);
   if (!opts?.horsLigne && (await needsTabletPerson(s.tablet, permission))) {
     // Appli HACCP, tour 12 : sans témoin modifié, Next garde la mise en page affichée. Après 30 minutes sur la même page,
     // le prénom restait allumé et chaque envoi vidait le formulaire sans rien enregistrer ni rien dire.

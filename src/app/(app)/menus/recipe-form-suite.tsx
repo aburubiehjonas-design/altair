@@ -12,7 +12,7 @@ export function Etapes({ f }: { f: Fiche }) {
   const { steps, setSteps, moveStep } = f;
   return (
     <section>
-      <h3 className="mb-3 text-body font-semibold text-fg">Étapes de fabrication</h3>
+      <h2 className="mb-3 text-body font-semibold text-fg">Étapes de fabrication</h2>
       <ol className="space-y-2">
         {steps.map((st, i) => (
           <li key={i} className="flex items-start gap-2">
@@ -68,7 +68,7 @@ export function Allergenes({ f }: { f: Fiche }) {
   const { extra, derived, total, toggle } = f;
   return (
     <section>
-      <h3 className="mb-1 text-body font-semibold text-fg">Allergènes</h3>
+      <h2 className="mb-1 text-body font-semibold text-fg">Allergènes</h2>
       <p className="mb-3 text-xs text-muted">
         Repris des fiches produits et des préparations. Cochez en plus ce qui vient de la cuisine (ex. friture commune,
         contamination possible).

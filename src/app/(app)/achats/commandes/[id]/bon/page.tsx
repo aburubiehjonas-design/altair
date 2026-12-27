@@ -39,7 +39,7 @@ export default async function PrintOrderPage({ params }: { params: Promise<{ id:
       </div>
       <header className="flex justify-between gap-6 border-b border-gray-300 pb-4">
         <div>
-          <p className="text-xl font-semibold">Bon de commande</p>
+          <h1 className="text-xl font-semibold">Bon de commande</h1>
           <p className="mt-1 text-gray-600">{o.number}</p>
         </div>
         <div className="text-right">

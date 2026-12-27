@@ -7,7 +7,7 @@
  */
 import { and, eq } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { hasPermission, type AccessContext, canReadResult } from "@/lib/auth/permissions";
 import { D, Money, costOnSide, formatEUR } from "@/lib/finance";
 import {
   foodCostKey,
@@ -63,7 +63,7 @@ async function laborAbove(
   today: string,
   dbx: DB,
 ): Promise<Situation[]> {
-  if (!hasPermission(ctx, "finance.view")) return [];
+  if (!canReadResult(ctx)) return [];
   const N = await names(ctx, ests, dbx);
   return each(ests, async (id) => {
     const period = await ratioAlertPeriod(ctx, id, today, dbx);
@@ -108,7 +108,7 @@ async function foodCostAbove(
   dbx: DB,
 ): Promise<ComputedResult> {
   const notes: string[] = [];
-  if (!hasPermission(ctx, "finance.view") || !hasPermission(ctx, "sales.view")) return { items: [], notes };
+  if (!canReadResult(ctx)) return { items: [], notes };
   const N = await names(ctx, ests, dbx);
   // Même mois que `ratioAlertPeriod` : les 5 premiers jours, le mois précédent entier.
   const { from } = closedDaysPeriod(today);

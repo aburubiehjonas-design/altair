@@ -231,7 +231,16 @@ export function saison({ texte, today, futur, has, plage }: Lecture): PeriodeLue
     let y = m[2] ? Number(m[2]) : annee(today);
     if (!m[2]) {
       // « Cet été », quelques mois après : celui qui vient de passer, même pour des absences.
-      if (futur) y += de1(y).to < today && !(m[0].startsWith(" cet") && addDaysIso(de1(y).to, 183) >= today) ? 1 : 0;
+      if (futur)
+        y +=
+          de1(y).to < today &&
+          !(
+            m[0].startsWith(" cet") &&
+            addDaysIso(de1(y).to, 183) >= today &&
+            !has("(?:je|j|on|nous) (?!vrai)\\w{2,}(?:rai|ra|rons)")
+          )
+            ? 1
+            : 0;
       else y -= de1(y).from > today ? 1 : 0;
       // « L'été dernier » en juillet, « l'hiver dernier » en décembre : celui d'avant, pas celui qui commence.
       if (!futur && has("(?:ete|hiver|printemps|automne) (?:dernier|passe|precedent)") && de1(y).to >= today) y -= 1;

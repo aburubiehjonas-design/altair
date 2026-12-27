@@ -1431,4 +1431,21 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     needs: ["team.sensitive"],
     words: ["mauvais fichier de paie", "mauvais mois de bulletins", "dépôt de bulletins en double"],
   },
+  {
+    slug: "payer-au-minimum-legal",
+    area: "rh",
+    title: "Vérifier qu'un salarié est payé au minimum légal",
+    steps: [
+      "Touchez le nom du salarié, puis l'onglet « Contrats ».",
+      "Un message orange en haut ? Son taux horaire est sous le SMIC ou sous le minimum HCR de son niveau.",
+      "Dans « Actions », touchez « Déclarer un changement », gardez « Créer un avenant », puis « Suivant ».",
+      "À côté du taux horaire, touchez « SMIC » : le minimum de son niveau et de son échelon se remplit.",
+      "Mettez la date d'effet, puis touchez « Enregistrer l'avenant ».",
+    ],
+    tip: "Pas de message ? Son contrat est au-dessus du minimum. Faites confirmer le montant par votre comptable.",
+    href: "/equipe",
+    open: "Équipe",
+    needs: ["team.view", "team.manage", "team.sensitive"],
+    words: ["salaire minimum", "minimum HCR", "grille des salaires", "taux horaire minimum"],
+  },
 ];

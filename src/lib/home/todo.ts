@@ -124,9 +124,34 @@ export interface DayMoment {
   order: readonly TodoModule[];
 }
 
-/** Phrase sous « À faire » : les urgences passent avant l'ordre du moment, la phrase le dit (C08-201). */
-export const momentText = (m: DayMoment, urgent: boolean): string =>
-  urgent ? `Urgences, puis ${m.label.replace(/^.* : | d'abord$/g, "")}` : m.label;
+const MODULE_WORDS: Record<TodoModule, string> = {
+  haccp: "HACCP",
+  rh: "équipe",
+  achats: "achats",
+  finance: "finance",
+  administratif: "administratif",
+  marketing: "marketing",
+};
+
+/**
+ * Phrase sous « À faire » : les urgences passent avant l'ordre du moment, la phrase le dit (C08-201). Elle ne nomme que des
+ * modules présents dans la liste : un restaurant qui n'a que l'Achats lisait « équipe et finance d'abord » (C08-229).
+ */
+export function momentText(
+  m: DayMoment,
+  urgent: boolean,
+  tasks: readonly Pick<TodoTask, "module" | "level">[],
+): string {
+  const listed = m.order.filter((x) => tasks.some((t) => t.level !== "urgent" && t.module === x));
+  const [start, usual] = m.label.replace(/ d'abord$/, "").split(" : ") as [string, string];
+  const head = m.order.slice(0, 2);
+  const first = head.every((x) => listed.includes(x))
+    ? usual
+    : head.find((x) => listed.includes(x))
+      ? usual.split(" et ")[head.findIndex((x) => listed.includes(x))]!
+      : MODULE_WORDS[listed[0] ?? head[0]!];
+  return urgent ? `Urgences, puis ${first}` : `${start} : ${first} d'abord`;
+}
 
 const SERVICE_ORDER: readonly TodoModule[] = ["haccp", "rh", "achats", "administratif", "marketing", "finance"];
 const OFFICE_ORDER: readonly TodoModule[] = ["rh", "finance", "administratif", "achats", "haccp", "marketing"];
