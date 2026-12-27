@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 14 Administration ALTAIR, tours 115 à 120 (v0.15480.0) : propriétaire venu d'un groupe gardé, factures après un e-mail corrigé (C14-269 à C14-271).
 - [x] Audit 360°, chantier 06 Sécurité, tours 114 à 116 (v0.3011.0) : panne à passer sur les locaux, registre sans contrôle jamais dit prêt (C06-283, C06-284).
 - [x] v0.3012.0 : aide, tours 126 à 128 (4 guides, 120 questions rejouées, réponses « pas dans ALTAIR »).
 - [x] Audit 360°, chantier 08, tours 118 à 120 (v0.3017.0) : mots de stage, de congés, d'impôts locaux et de groupes dans la recherche (C08-277).

@@ -143,7 +143,7 @@ export default async function PlatformPage({
         <div className="mb-6" role="status" data-client-supprime>
           <Alert tone="success" title="Client supprimé définitivement">
             Ses données sont effacées. La trace de la suppression est dans{" "}
-            <Link href="/plateforme/journal" className="inline-flex min-h-6 items-center underline">
+            <Link href="/plateforme/journal" className="inline-flex min-h-8 items-center underline">
               Technique › Journal
             </Link>
             .
@@ -308,7 +308,7 @@ export default async function PlatformPage({
                       <span className="flex flex-wrap items-center gap-1.5">
                         <Link
                           href={`/plateforme/${o.id}`}
-                          className="inline-flex min-h-6 items-center font-semibold text-fg hover:text-accent"
+                          className="inline-flex min-h-8 items-center font-semibold text-fg hover:text-accent"
                         >
                           {o.name}
                         </Link>
