@@ -72,6 +72,10 @@ export const MOTS_DU_LEXIQUE: readonly string[] = ENTREES.filter((e) => !e.debut
 
 export const horsSujet = (texte: string): boolean => HORS_SUJET.test(texte);
 
+/** La question contient-elle un mot de ce sujet ? `null` : ce sujet n'a pas de mots à lui. */
+export const nommeLeSujet = (texte: string, sujet: string): boolean | null =>
+  sujet in FORTS ? texte.split(" ").some((w) => sujetsDuMot(w).includes(sujet as IntentionId)) : null;
+
 /** Sujets qui partagent un mot : « menage » → haccp. */
 export const sujetsDuMot = (mot: string): IntentionId[] => [
   ...new Set(ENTREES.filter((e) => (e.debut ? mot.startsWith(e.mot) : mot === e.mot)).map((e) => e.id)),

@@ -1,3 +1,6 @@
+import { nommeLeSujet } from "./lexique";
+import { normaliser } from "./texte";
+
 /**
  * « Je prépare quoi ? », « ça dure combien de temps ? », « ça change quoi ? » juste après une règle du métier
  * (IA.LTAIR, audit 360°, tour 93) : aucun mot ne nomme un autre sujet, la question parle donc de la règle qui vient d'être dite.
@@ -34,6 +37,28 @@ export const reponseAuHasard = (ecrit: string, b: { sujet: string; certitude: st
   SANS_SUJET.test(ecrit) &&
   ((b.sujet === "page" && b.certitude === "partielle") ||
     (["tresorerie", "a_payer"].includes(b.sujet) && !PARLE_D_ARGENT.test(ecrit)));
+
+/** « Il… », « c'est… », « je le… », « … avec ? » : la phrase parle de ce qui vient d'être dit. */
+const PARLE_DE_LUI =
+  /^(?:(?:et|mais|alors|donc|du coup|est ce que|est ce qu|comment|quand|pourquoi|combien|ou) )*(?:(?:il|elle|ils|elles) (?!(?:(?:me|nous|te|lui|leur|n|ne) )?(?:faut|reste|manque|y|pleut|fait (?:chaud|froid|beau))(?= |$))|(?:c est|c|ca|cela) |(?:je|on|tu|nous) (?:(?:ne|n) )?(?:le|la|les|l|lui|leur|en|y) )|(?<= )(?:avec|dedans|dessus|aussi)$/;
+/** Des mots qui nomment un sujet ailleurs, mais pas ici : « il gagne combien », « je le paie ». */
+const PAS_UN_SUJET =
+  /(?<= |^)(?:(?:il|elle|ils|elles) gagne(?:nt)?|(?:le|la|les|l|lui|leur) (?:paie|paye|dois|compte|faire|fais)|ca)(?= |$)/g;
+
+/**
+ * Après une règle du métier, « il ne répond pas » ou « je peux en faire une sauce avec ? » ne nomme aucun autre sujet :
+ * une réponse tirée de la banque, du planning ou d'un guide lointain serait du hasard.
+ */
+export function suiteEgaree(ecrit: string, b: { sujet: string; titre: string; certitude: string }): boolean {
+  if (ecrit.split(" ").length > 10 || !PARLE_DE_LUI.test(ecrit)) return false;
+  if (b.titre === "Je n'ai pas compris") return true;
+  const reste = ecrit.replace(PAS_UN_SUJET, "");
+  if (b.sujet === "page") {
+    const titre = normaliser(b.titre).split(" ");
+    return !reste.split(" ").some((m) => m.length > 4 && titre.some((t) => t.slice(0, 5) === m.slice(0, 5)));
+  }
+  return nommeLeSujet(reste, b.sujet) === false;
+}
 
 /** « Je fais quoi ? », « je prépare quoi ? » : la règle répond en entier. */
 export const demandeLesGestes = (ecrit: string): boolean =>

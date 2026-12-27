@@ -13,7 +13,7 @@ import { deuxProduits, entreesEtSorties } from "@/lib/ialtair/familles";
 import { toDecimal } from "@/lib/finance";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { accentuer, majuscule, normaliser } from "@/lib/ialtair/texte";
-import { demandeLesGestes, renvoieALaRegle, reponseAuHasard } from "@/lib/ialtair/renvoi";
+import { demandeLesGestes, renvoieALaRegle, reponseAuHasard, suiteEgaree } from "@/lib/ialtair/renvoi";
 import { FILET_URGENCE } from "@/lib/ialtair/urgences";
 import { calculNomme } from "@/lib/ialtair/relance";
 import { type Contexte, type Reponse } from "@/lib/ialtair/reponse";
@@ -148,7 +148,10 @@ const PAS_COMPRIS = bloc({
 /** « Je peux dire non ? » après une réponse : jamais le solde de la banque ni un guide sans rapport. */
 async function jamaisAuHasard(e: Echange, c: Cloture, r: Reponse, now: Date): Promise<Reponse> {
   const [b, ...reste] = r.blocs;
-  if (!e.avant?.derniere || e.suiteLue || !b || reste.length || !reponseAuHasard(normaliser(e.motsEcrits), b)) return r;
+  const ecrit = normaliser(e.motsEcrits);
+  if (!e.avant?.derniere || e.suiteLue || !b || reste.length) return r;
+  const egaree = !e.avant.sujets.length && suiteEgaree(ecrit, b);
+  if (!egaree && !reponseAuHasard(ecrit, b)) return r;
   return (await redireLaRegle(e, now, true)) ?? c.fin([PAS_COMPRIS], c.propose());
 }
 
