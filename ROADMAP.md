@@ -1,7 +1,15 @@
 # Feuille de route
 
+**27/12/2026 (v0.2800)** : Marketing, tours 69 à 71 : demandes de réservation restées sans réponse gardées à l'écran, deux fiches client au même téléphone modifiables, jour de fermeture signalé sur une publication.
+
 **27/12/2026 (v0.2770)** : Marketing, tour 68 : une allergie notée est dite aussi à qui voit les réservations sans voir les fiches clients.
 **27/12/2026 (v0.2791.0)** : audit 360°, chantier 13, tours 112 à 114 : historique des ventes et outils PDF sans pause sur un très gros fichier (C13-225) ; textes à la place des montants et fichiers publics du site vérifiés.
+
+**27/12/2026 (v0.2797.0)** : Aide, audit 360°, tours 93 à 95 : guides rangés par thème, étapes lues à voix haute, signature et pointage du salarié corrigés après essai.
+
+**27/12/2026 (v0.11810.0)** : Aide, audit 360°, tours 90 à 92 : confier un avis à un collègue, 85 questions nouvelles, guides du salarié rejoués.
+
+**27/12/2026 (v0.11380.0)** : Aide, audit 360°, tours 87 à 89 : l'aide d'une page mène à tous ses gestes, cinq guides suivis jusqu'au bout.
 
 **27/12/2026 (v0.2759)** : Marketing, tours 66 et 67 : allergie notée sur une autre fiche du même client signalée, non-venues et carte tamponnée dans la liste des réservations, newsletter avant une fermeture.
 
@@ -203,6 +211,10 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 - v0.2715.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 78 et 79. Équipement rendu par un salarié (C06-213), IA.LTAIR dit quand passe le dépanneur (C06-214).
 - v0.2784.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 84 à 86. Doublons d'accidents et de moyens de secours signalés (C06-221, C06-222), pannes passées, dépanneur, frais, emplacements de secours et protections dans IA.LTAIR (C06-223 à C06-226).
 - v0.2786.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 87 à 89. Une facture de réparation n'est plus comptée deux fois (C06-227, C06-228), historique des pannes dans l'ordre (C06-229), entretien, fiche, coûts et pannes bloquantes lus par IA.LTAIR (C06-230 à C06-235). Sans migration.
+- v0.2801.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 90 à 92. La recherche ouvre la fiche d'une hotte ou d'un four et trouve les moyens de secours (C06-236, C06-237), IA.LTAIR donne les règles de sécurité, d'accident et de document unique avec leur source (C06-238 à C06-240). Sans migration.
+- v0.2803.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 93 à 95. Un passage prévu ne disparaît plus à tort (C06-241, C06-242) ; IA.LTAIR répond sur les devis, les dépanneurs nommés, l'annuaire, la hotte, les interventions et les attestations de vigilance (C06-243 à C06-252). Sans migration.
+- v0.12060.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 90 à 92. La recherche ouvre la fiche d'une hotte ou d'un four et trouve les moyens de secours (C06-236, C06-237), IA.LTAIR donne les règles de sécurité, d'accident et de document unique avec leur source (C06-238 à C06-240). Sans migration.
+- v0.11900.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 87 à 89. Une facture de réparation n'est plus comptée deux fois (C06-227, C06-228), historique des pannes dans l'ordre (C06-229), entretien, fiche, coûts et pannes bloquantes lus par IA.LTAIR (C06-230 à C06-235). Sans migration.
 - v0.11480.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 84 à 86. Doublons d'accidents et de moyens de secours signalés (C06-221, C06-222), pannes passées, dépanneur, frais, emplacements de secours et protections dans IA.LTAIR (C06-223 à C06-226).
 - v0.2749.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 82 et 83. Équipements à récupérer rappelés après un départ (C06-218), devis, garanties et numéros de série dans IA.LTAIR (C06-219, C06-220).
 - v0.2725.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 80 et 81. Équipements à récupérer dits au départ d'un salarié (C06-215, C06-216), prévention et secouristes dans IA.LTAIR (C06-217).

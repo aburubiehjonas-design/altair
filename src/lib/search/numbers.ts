@@ -13,6 +13,10 @@ export const rechercheNettoyee = (tape: string): string =>
     .replace(/[\u2010-\u2015\u2212]/g, "-")
     .replace(/n[°º]\s*(?=[\p{L}\d])/giu, "n° ")
     .replace(/(^|\s)#\s?(?=[\p{L}\d]*\d)/gu, "$1")
+    // Dictée et clavier du téléphone (C08-247) : point final, virgule entre deux mots, précision entre parenthèses.
+    .replace(/[,;](?=\D|$)/g, " ")
+    .replace(/\((\p{L}[^()]*)\)/gu, " $1 ")
+    .replace(/(?:[.…!,;:]|\s)+$/, "")
     .replace(/\s+/g, " ")
     .trim();
 

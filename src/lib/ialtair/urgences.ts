@@ -246,7 +246,7 @@ const URGENCES: readonly RegleDite[] = [
         "inhal\\w*|respir\\w*|avale\\w*|a bu|ai bu|ingere\\w*|melang\\w*|gicl\\w*|eclabouss\\w*|projet\\w*|projections?|(?:dans|sur) (?:les |l |le |la |mes |ses )?(?:yeux|oeil|peau|visage|figure|main|mains|bras)|brulee?s? (?:avec|par|au|a)|pique\\w*",
       ),
       mots(
-        "produits? (?:nettoyants?|menagers?|chimiques?|d entretien|vaisselle|de nettoyage|toxiques?|pour (?:le |la |les )?(?:sol|four|vitres?|vaisselle))|nettoyants?|javel|detartrants?|decapants?|degraissants?|desinfectants?|deboucheurs?|soude|acide|ammoniaque|lessive|chlore|liquide (?:de )?(?:vaisselle|rincage)",
+        "produits? (?:nettoyants?|menagers?|chimiques?|d entretien|vaisselle|de nettoyage|toxiques?|pour (?:le |la |les )?(?:sol|four|vitres?|vaisselle))|nettoyants?|javel|detartrants?|decapants?|degraissants?|desinfectants?|deboucheurs?|soude|acide|ammoniaque|lessive|chlore|liquide (?:de )?(?:vaisselle|rincage)|(?:avale|bu|respire|recu) (?:du |un |le )produit",
       ),
     ],
     sauf: mots("combien|prix|stocks?|commande\\w*|factures?|livr\\w*"),

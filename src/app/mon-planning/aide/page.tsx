@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { answerLang, foundText, guidesForPage, salarieHelp, searchHelp, type HelpGuide } from "@/lib/help";
+import { themesOf } from "@/lib/help/themes";
 import { isPlanningOnly } from "@/lib/team/access-parts";
 import { Fold } from "@/components/help/fold";
 import { mySpacePage } from "@/components/help/open";
@@ -85,10 +86,17 @@ export default async function MyHelpPage({
       {guides.length > 0 && (
         <section aria-label="Guides">
           {hits && <UnknownWords words={hits.unknown} />}
-          {here.length > 0 && <h2 className="mb-2 text-body font-bold text-fg">Tous les autres guides</h2>}
           {hits && <h2 className="mb-2 text-body font-bold text-fg">Comment faire</h2>}
-          <div className={box} data-my-help>
-            {list(guides)}
+          {/* Tour 94 : sans recherche, un titre par thème, que le lecteur d'écran annonce et saute. */}
+          <div className={hits ? box : "space-y-5"} data-my-help>
+            {hits
+              ? list(guides)
+              : themesOf("salarie", guides).map((t) => (
+                  <div key={t.title}>
+                    <h2 className="mb-2 text-body font-bold text-fg">{t.title ?? "Tous les autres guides"}</h2>
+                    <div className={box}>{list(t.guides)}</div>
+                  </div>
+                ))}
           </div>
           {also.length > 0 && (
             <>
