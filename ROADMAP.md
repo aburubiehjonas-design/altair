@@ -7,7 +7,6 @@
 **27/12/2026 (v0.2945)** : Google, tours 82 et 83 : alerte immédiate pour un fait grave à toute note et dans toutes les langues, réponse proposée avec des excuses.
 **27/12/2026 (v0.2951.0)** : Aide, audit 360°, tours 117 à 119 : seize guides (coupure, avoir partiel, annuaires, avis, import de ventes…), huit guides mis à jour, 87 questions nouvelles posées à la recherche.
 
-
 **27/12/2026 (v0.2915)** : Marketing, tours 84 à 86 : client connu et allergie dits sur chaque demande de groupe, demandes de groupe sur la fiche client et au rapport du mois, réservation refusée un jour de congés sauf accord.
 
 **27/12/2026 (v0.2928.0)** : HACCP, audit 360°, tours 90 à 92 : un relevé n'est plus bloqué quand la plage d'un frigo change pendant la tournée ; équipement à corriger visible malgré le filtre de zone ; durées de refroidissement et export des livraisons plus clairs (C01-369 à 372).
