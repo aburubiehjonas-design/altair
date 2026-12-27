@@ -15,6 +15,7 @@ import { toggleDeliveryDay, DeliveryDaysError } from "@/lib/purchasing/order-day
 import { supplierFamilyOptions, resolveSupplierFamily } from "@/lib/purchasing/supplier-families";
 import { feeRule } from "@/lib/services/purchasing/orders-commun";
 import { refreshDraftFeesUnchecked } from "@/lib/services/purchasing/orders";
+import { codePostalSerre } from "@/lib/contact";
 import { optText, uniqueViolation, PurchaseError } from "@/lib/services/purchasing/purchases-commun";
 
 export const supplierSchema = z
@@ -60,7 +61,7 @@ export const supplierSchema = z
     orderNote: optText(300),
     phone: optText(30),
     addressLine: optText(200),
-    postalCode: optText(10),
+    postalCode: optText(10).transform(codePostalSerre),
     city: optText(80),
     paymentTermsDays: z
       .union([z.string(), z.number()])
