@@ -94,7 +94,7 @@ export function SiteFooter({
         </nav>
       </div>
       <div className="border-t border-white/10">
-        <p className="st-wrap py-5 text-xs text-white/50">{ALTAIR_COPYRIGHT}</p>
+        <p className="st-wrap py-5 text-xs text-white/60">{ALTAIR_COPYRIGHT}</p>
       </div>
     </footer>
   );

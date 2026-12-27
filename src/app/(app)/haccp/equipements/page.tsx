@@ -51,6 +51,76 @@ export default async function EquipmentPage({
   // ouvert en premier que pour une modification. Appli HACCP, tour 86 : sur un compte neuf, il passait devant l'ajout « En un
   // clic », caché plus bas ; et il changeait de place au premier ajout, donc se refermait sans dire que c'était enregistré.
   const addFirst = Boolean(editing);
+  // Écrit avant la liste quand il passe devant : posé après puis remonté, il poussait la liste sous le doigt (C11-121).
+  const formulaire = est && canManage && (
+    <FoldUnless open={addFirst}>
+      <Card id="modifier" className={addFirst ? "xl:order-last xl:self-start" : "xl:self-start"}>
+        <CardTitle
+          action={
+            editing ? (
+              <Link href={`/haccp/equipements?e=${est.id}`} className="text-xs text-muted hover:text-fg">
+                Annuler
+              </Link>
+            ) : undefined
+          }
+        >
+          {editing ? `Modifier « ${editing.name} »` : "Ajouter un équipement"}
+        </CardTitle>
+        <EquipmentForm
+          key={editing?.id ?? "new"}
+          establishmentId={est.id}
+          kinds={EQUIPMENT_KINDS}
+          foods={foods}
+          initial={
+            editing
+              ? {
+                  id: editing.id,
+                  name: editing.name,
+                  kind: editing.kind,
+                  location: editing.location ?? "",
+                  tempTracked: editing.tempTracked,
+                  tempMin: v(editing.tempMin),
+                  tempMax: v(editing.tempMax),
+                  readingsPerDay: editing.readingsPerDay,
+                  foodCategory: editing.foodCategory ?? "",
+                }
+              : {
+                  name: "",
+                  kind: k0.code,
+                  location: "",
+                  tempTracked: true,
+                  tempMin: v(k0.min),
+                  tempMax: v(k0.max),
+                  readingsPerDay: 2,
+                  foodCategory: "",
+                }
+          }
+        />
+        <p className="mt-4 text-xs text-muted">
+          Plages proposées = repères à adapter. L&apos;arrêté du 21 décembre 2009 fixe une température maximale par
+          denrée, pas par appareil&nbsp;: réglez la plage sur la denrée la plus sensible stockée. Cellule&nbsp;: 63 →
+          10&nbsp;°C en 2&nbsp;h, obligatoire en restauration collective, recommandé sinon.
+        </p>
+        {editing && history.length > 0 && (
+          <div className="mt-4" data-testid="equipment-threshold-history">
+            <p className="text-sm font-semibold">Changements de plage</p>
+            <ul className="mt-1 space-y-1 text-xs text-muted">
+              {history.map(({ change: h, by }) => (
+                <li key={h.id}>
+                  {h.createdAt.toLocaleString("fr-FR", {
+                    timeZone: "Europe/Paris",
+                    dateStyle: "short",
+                    timeStyle: "short",
+                  })}{" "}
+                  · {formatRange(h.oldMin, h.oldMax)} → {formatRange(h.newMin, h.newMax)} · {h.reason} ({by})
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </Card>
+    </FoldUnless>
+  );
   return (
     <>
       <PageHeader
@@ -69,6 +139,7 @@ export default async function EquipmentPage({
         <EmptyState title="Aucun établissement accessible" />
       ) : (
         <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[1.6fr_1fr]">
+          {addFirst && formulaire}
           <Card>
             <CardTitle
               hint={est.name}
@@ -186,75 +257,7 @@ export default async function EquipmentPage({
               </div>
             )}
           </Card>
-          {canManage && (
-            <FoldUnless open={addFirst}>
-              <Card id="modifier" className={addFirst ? "order-first xl:order-none xl:self-start" : "xl:self-start"}>
-                <CardTitle
-                  action={
-                    editing ? (
-                      <Link href={`/haccp/equipements?e=${est.id}`} className="text-xs text-muted hover:text-fg">
-                        Annuler
-                      </Link>
-                    ) : undefined
-                  }
-                >
-                  {editing ? `Modifier « ${editing.name} »` : "Ajouter un équipement"}
-                </CardTitle>
-                <EquipmentForm
-                  key={editing?.id ?? "new"}
-                  establishmentId={est.id}
-                  kinds={EQUIPMENT_KINDS}
-                  foods={foods}
-                  initial={
-                    editing
-                      ? {
-                          id: editing.id,
-                          name: editing.name,
-                          kind: editing.kind,
-                          location: editing.location ?? "",
-                          tempTracked: editing.tempTracked,
-                          tempMin: v(editing.tempMin),
-                          tempMax: v(editing.tempMax),
-                          readingsPerDay: editing.readingsPerDay,
-                          foodCategory: editing.foodCategory ?? "",
-                        }
-                      : {
-                          name: "",
-                          kind: k0.code,
-                          location: "",
-                          tempTracked: true,
-                          tempMin: v(k0.min),
-                          tempMax: v(k0.max),
-                          readingsPerDay: 2,
-                          foodCategory: "",
-                        }
-                  }
-                />
-                <p className="mt-4 text-xs text-muted">
-                  Plages proposées = repères à adapter. L&apos;arrêté du 21 décembre 2009 fixe une température maximale
-                  par denrée, pas par appareil&nbsp;: réglez la plage sur la denrée la plus sensible stockée.
-                  Cellule&nbsp;: 63 → 10&nbsp;°C en 2&nbsp;h, obligatoire en restauration collective, recommandé sinon.
-                </p>
-                {editing && history.length > 0 && (
-                  <div className="mt-4" data-testid="equipment-threshold-history">
-                    <p className="text-sm font-semibold">Changements de plage</p>
-                    <ul className="mt-1 space-y-1 text-xs text-muted">
-                      {history.map(({ change: h, by }) => (
-                        <li key={h.id}>
-                          {h.createdAt.toLocaleString("fr-FR", {
-                            timeZone: "Europe/Paris",
-                            dateStyle: "short",
-                            timeStyle: "short",
-                          })}{" "}
-                          · {formatRange(h.oldMin, h.oldMax)} → {formatRange(h.newMin, h.newMax)} · {h.reason} ({by})
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </Card>
-            </FoldUnless>
-          )}
+          {!addFirst && formulaire}
         </div>
       )}
     </>

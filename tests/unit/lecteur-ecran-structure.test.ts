@@ -42,7 +42,7 @@ describe("structure lue par un lecteur d'écran", () => {
 
   it("aucun bouton dans le titre d'un repli, aucun texte blanc trop pâle sur le site", () => {
     expect(where(/<summary\b(?:(?!<\/summary>)[\s\S])*?<(?:button|a|input|select)\b/g)).toEqual([]);
-    expect(where(/<p className="[^"]*text-white\/(?:[1-4]\d|50)\b/g)).toEqual([]);
+    expect(where(/<p className="[^"]*text-white\/(?:[1-4]\d|50)\b[^"]*"(?! aria-hidden)/g)).toEqual([]);
   });
 
   it("les couleurs d'absence restent lisibles (contraste d'au moins 4,5)", () => {

@@ -394,6 +394,9 @@ button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  /* Sans ceci, toute la page s'affichait une fraction de seconde en trop grand, puis rétrécissait : la taille du texte et la
+     marge posées par la feuille de style passaient elles-mêmes par une « transition » (C11-120). */
+  html, body { transition-property: none !important; }
 }
 
 /* Carte cliquable (refonte du 20/12/2026) : au survol, le filet se renforce seulement ; plus de soulèvement ni d'ombre. */

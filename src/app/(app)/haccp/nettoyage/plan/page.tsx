@@ -129,6 +129,165 @@ export default async function CleaningPlanPage({
       : undefined;
   const editZone = typeof sp.zone === "string" ? active.find((z) => z.zone.id === sp.zone)?.zone : undefined;
   const base = est ? `/haccp/nettoyage/plan?e=${est.id}${showArchived ? "&archives=1" : ""}` : "/haccp/nettoyage/plan";
+  const modification = Boolean(editTask || editZone);
+  // C01-050 : sur tablette, le plan vient avant le formulaire d'ajout ; en modification, le formulaire passe en tête, et il est
+  // écrit en premier : posé après puis remonté, il poussait le plan sous le doigt pendant le chargement (C11-121).
+  const formulaires = est && (
+    <div className={`space-y-6 xl:self-start ${modification ? "xl:order-last" : "max-sm:order-first"}`}>
+      {editTask ? (
+        <Card>
+          <CardTitle
+            action={
+              <Link href={base} className="text-xs text-muted hover:text-fg">
+                Annuler
+              </Link>
+            }
+          >
+            Modifier « {editTask.name} »
+          </CardTitle>
+          <ActionForm
+            key={editTask.id}
+            action={editCleaningAction}
+            hidden={{ kind: "task", id: editTask.id, establishmentId: est.id }}
+            submit="Enregistrer"
+          >
+            <OpenedSince />
+            <div>
+              <Label htmlFor="et-zone" required>
+                Zone
+              </Label>
+              <Select id="et-zone" name="zoneId" defaultValue={editTask.zoneId}>
+                {active.map((z) => (
+                  <option key={z.zone.id} value={z.zone.id}>
+                    {z.zone.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="et-name" required>
+                Poste à nettoyer
+              </Label>
+              <Input id="et-name" name="name" required maxLength={120} defaultValue={editTask.name} />
+            </div>
+            <div>
+              <Label htmlFor="et-freq" required>
+                Fréquence
+              </Label>
+              <Select id="et-freq" name="frequency" defaultValue={editTask.frequency}>
+                {CLEANING_FREQUENCIES.map((f) => (
+                  <option key={f.code} value={f.code}>
+                    {f.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="et-method">Méthode, produit, dosage</Label>
+              <Input id="et-method" name="method" maxLength={300} defaultValue={editTask.method ?? ""} />
+            </div>
+            <div>
+              <Label htmlFor="et-due">À faire avant (facultatif)</Label>
+              <Input id="et-due" name="dueBy" type="time" defaultValue={editTask.dueBy ?? ""} />
+            </div>
+          </ActionForm>
+        </Card>
+      ) : editZone ? (
+        <Card>
+          <CardTitle
+            action={
+              <Link href={base} className="text-xs text-muted hover:text-fg">
+                Annuler
+              </Link>
+            }
+          >
+            Renommer la zone
+          </CardTitle>
+          <ActionForm
+            key={editZone.id}
+            action={editCleaningAction}
+            hidden={{ kind: "zone", id: editZone.id, establishmentId: est.id }}
+            submit="Enregistrer"
+          >
+            <OpenedSince />
+            <div>
+              <Label htmlFor="ez-name" required>
+                Nom
+              </Label>
+              <Input id="ez-name" name="name" required maxLength={80} defaultValue={editZone.name} />
+            </div>
+          </ActionForm>
+        </Card>
+      ) : (
+        <PhoneFold label="Ajouter un poste ou une zone">
+          <Card>
+            <CardTitle>Ajouter un poste</CardTitle>
+            {!active.length ? (
+              <p className="text-sm text-muted">Créez d&apos;abord une zone.</p>
+            ) : (
+              <ActionForm action={saveCleaningTaskAction} submit="Ajouter le poste" reset>
+                <div>
+                  <Label htmlFor="ct-zone" required>
+                    Zone
+                  </Label>
+                  <Select id="ct-zone" name="zoneId">
+                    {active.map((z) => (
+                      <option key={z.zone.id} value={z.zone.id}>
+                        {z.zone.name}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div>
+                  <Label htmlFor="ct-name" required>
+                    Poste à nettoyer
+                  </Label>
+                  <Input
+                    id="ct-name"
+                    name="name"
+                    required
+                    maxLength={120}
+                    placeholder="Ex. Trancheuse, Plan de travail froid"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="ct-freq" required>
+                    Fréquence
+                  </Label>
+                  <Select id="ct-freq" name="frequency" defaultValue="jour">
+                    {CLEANING_FREQUENCIES.map((f) => (
+                      <option key={f.code} value={f.code}>
+                        {f.label}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div>
+                  <Label htmlFor="ct-method">Méthode, produit, dosage</Label>
+                  <Input id="ct-method" name="method" maxLength={300} placeholder="Ex. Désinfectant X, 2 %, rinçage" />
+                </div>
+                <div>
+                  <Label htmlFor="ct-due">À faire avant (facultatif)</Label>
+                  <Input id="ct-due" name="dueBy" type="time" />
+                </div>
+              </ActionForm>
+            )}
+          </Card>
+          <Card>
+            <CardTitle>Ajouter une zone</CardTitle>
+            <ActionForm action={saveZoneAction} hidden={{ establishmentId: est.id }} submit="Ajouter la zone" reset>
+              <div>
+                <Label htmlFor="cz-name" required>
+                  Nom
+                </Label>
+                <Input id="cz-name" name="name" required maxLength={80} placeholder="Ex. Cuisine, Plonge, Cave" />
+              </div>
+            </ActionForm>
+          </Card>
+        </PhoneFold>
+      )}
+    </div>
+  );
   return (
     <>
       <PageHeader
@@ -156,6 +315,7 @@ export default async function CleaningPlanPage({
         <EmptyState title="Aucun établissement accessible" />
       ) : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.6fr_1fr]">
+          {modification && formulaires}
           <div className="space-y-4">
             {!all.length && (
               <EmptyState title="Aucune zone">
@@ -241,173 +401,7 @@ export default async function CleaningPlanPage({
               );
             })}
           </div>
-          {/* C01-050 : sur tablette, le plan vient avant le formulaire d'ajout ; en modification, le formulaire passe en tête. */}
-          <div
-            className={`space-y-6 xl:order-none xl:self-start ${editTask || editZone ? "order-first" : "max-sm:order-first"}`}
-          >
-            {editTask ? (
-              <Card>
-                <CardTitle
-                  action={
-                    <Link href={base} className="text-xs text-muted hover:text-fg">
-                      Annuler
-                    </Link>
-                  }
-                >
-                  Modifier « {editTask.name} »
-                </CardTitle>
-                <ActionForm
-                  key={editTask.id}
-                  action={editCleaningAction}
-                  hidden={{ kind: "task", id: editTask.id, establishmentId: est.id }}
-                  submit="Enregistrer"
-                >
-                  <OpenedSince />
-                  <div>
-                    <Label htmlFor="et-zone" required>
-                      Zone
-                    </Label>
-                    <Select id="et-zone" name="zoneId" defaultValue={editTask.zoneId}>
-                      {active.map((z) => (
-                        <option key={z.zone.id} value={z.zone.id}>
-                          {z.zone.name}
-                        </option>
-                      ))}
-                    </Select>
-                  </div>
-                  <div>
-                    <Label htmlFor="et-name" required>
-                      Poste à nettoyer
-                    </Label>
-                    <Input id="et-name" name="name" required maxLength={120} defaultValue={editTask.name} />
-                  </div>
-                  <div>
-                    <Label htmlFor="et-freq" required>
-                      Fréquence
-                    </Label>
-                    <Select id="et-freq" name="frequency" defaultValue={editTask.frequency}>
-                      {CLEANING_FREQUENCIES.map((f) => (
-                        <option key={f.code} value={f.code}>
-                          {f.label}
-                        </option>
-                      ))}
-                    </Select>
-                  </div>
-                  <div>
-                    <Label htmlFor="et-method">Méthode, produit, dosage</Label>
-                    <Input id="et-method" name="method" maxLength={300} defaultValue={editTask.method ?? ""} />
-                  </div>
-                  <div>
-                    <Label htmlFor="et-due">À faire avant (facultatif)</Label>
-                    <Input id="et-due" name="dueBy" type="time" defaultValue={editTask.dueBy ?? ""} />
-                  </div>
-                </ActionForm>
-              </Card>
-            ) : editZone ? (
-              <Card>
-                <CardTitle
-                  action={
-                    <Link href={base} className="text-xs text-muted hover:text-fg">
-                      Annuler
-                    </Link>
-                  }
-                >
-                  Renommer la zone
-                </CardTitle>
-                <ActionForm
-                  key={editZone.id}
-                  action={editCleaningAction}
-                  hidden={{ kind: "zone", id: editZone.id, establishmentId: est.id }}
-                  submit="Enregistrer"
-                >
-                  <OpenedSince />
-                  <div>
-                    <Label htmlFor="ez-name" required>
-                      Nom
-                    </Label>
-                    <Input id="ez-name" name="name" required maxLength={80} defaultValue={editZone.name} />
-                  </div>
-                </ActionForm>
-              </Card>
-            ) : (
-              <PhoneFold label="Ajouter un poste ou une zone">
-                <Card>
-                  <CardTitle>Ajouter un poste</CardTitle>
-                  {!active.length ? (
-                    <p className="text-sm text-muted">Créez d&apos;abord une zone.</p>
-                  ) : (
-                    <ActionForm action={saveCleaningTaskAction} submit="Ajouter le poste" reset>
-                      <div>
-                        <Label htmlFor="ct-zone" required>
-                          Zone
-                        </Label>
-                        <Select id="ct-zone" name="zoneId">
-                          {active.map((z) => (
-                            <option key={z.zone.id} value={z.zone.id}>
-                              {z.zone.name}
-                            </option>
-                          ))}
-                        </Select>
-                      </div>
-                      <div>
-                        <Label htmlFor="ct-name" required>
-                          Poste à nettoyer
-                        </Label>
-                        <Input
-                          id="ct-name"
-                          name="name"
-                          required
-                          maxLength={120}
-                          placeholder="Ex. Trancheuse, Plan de travail froid"
-                        />
-                      </div>
-                      <div>
-                        <Label htmlFor="ct-freq" required>
-                          Fréquence
-                        </Label>
-                        <Select id="ct-freq" name="frequency" defaultValue="jour">
-                          {CLEANING_FREQUENCIES.map((f) => (
-                            <option key={f.code} value={f.code}>
-                              {f.label}
-                            </option>
-                          ))}
-                        </Select>
-                      </div>
-                      <div>
-                        <Label htmlFor="ct-method">Méthode, produit, dosage</Label>
-                        <Input
-                          id="ct-method"
-                          name="method"
-                          maxLength={300}
-                          placeholder="Ex. Désinfectant X, 2 %, rinçage"
-                        />
-                      </div>
-                      <div>
-                        <Label htmlFor="ct-due">À faire avant (facultatif)</Label>
-                        <Input id="ct-due" name="dueBy" type="time" />
-                      </div>
-                    </ActionForm>
-                  )}
-                </Card>
-                <Card>
-                  <CardTitle>Ajouter une zone</CardTitle>
-                  <ActionForm
-                    action={saveZoneAction}
-                    hidden={{ establishmentId: est.id }}
-                    submit="Ajouter la zone"
-                    reset
-                  >
-                    <div>
-                      <Label htmlFor="cz-name" required>
-                        Nom
-                      </Label>
-                      <Input id="cz-name" name="name" required maxLength={80} placeholder="Ex. Cuisine, Plonge, Cave" />
-                    </div>
-                  </ActionForm>
-                </Card>
-              </PhoneFold>
-            )}
-          </div>
+          {!modification && formulaires}
         </div>
       )}
     </>
