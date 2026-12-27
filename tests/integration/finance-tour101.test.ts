@@ -70,4 +70,25 @@ describe("relevés importés", () => {
     expect(await lire(b, "b.csv", enCsv)).toEqual([0, 3]);
     expect((await etat(b)).balance).toBe("1050.00");
   });
+
+  it("dates décalées d'un jour entre les deux formats : rien n'est retiré, l'import prévient", async () => {
+    const id = await compte("Dates décalées");
+    await lire(id, "a.csv", csv("03/12/2026;A;-10,00;", "04/12/2026;B;-20,00;", "07/12/2026;C;30,00;"));
+    const importer = (content: string) => importStatement(A.ctx, { accountId: id, fileName: "a.ofx", content });
+    const decale: [string, string, string][] = [
+      ["20261202", "-10.00", "1"],
+      ["20261205", "-20.00", "2"],
+      ["20261207", "31.00", "3"],
+    ];
+    // Deux jumelles seulement : ce peut être le hasard.
+    expect(await importer(ofx(...decale))).toMatchObject({ inserted: 3, maybeTwice: 0 });
+    const autre = await compte("Dates décalées, trois");
+    await lire(autre, "a.csv", csv("03/12/2026;A;-10,00;", "04/12/2026;B;-20,00;", "07/12/2026;C;30,00;"));
+    const r = await importStatement(A.ctx, {
+      accountId: autre,
+      fileName: "a.ofx",
+      content: ofx(decale[0]!, decale[1]!, ["20261209", "30.00", "3"]),
+    });
+    expect(r).toMatchObject({ inserted: 3, duplicates: 0, maybeTwice: 3 });
+  });
 });
