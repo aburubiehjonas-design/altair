@@ -445,3 +445,34 @@ describe("Transferts entre établissements dans le coût des marchandises (FIN-S
     expect(result(c).costOfGoods.sources.join(" ")).toMatch(/Transferts de stock/);
   });
 });
+
+describe("produit reclassé d'alimentaire en boissons (C19-390)", () => {
+  const jus = (id: string, date: string, ht: string): CogsPurchaseInput => ({
+    ...buy(id, date, ht),
+    stockCategory: "beverage",
+  });
+  const stocks = [
+    inv("I0", "2026-10-31", { food: "100", beverage: "50" }),
+    inv("I1", "2026-11-20", { food: "80", beverage: "30" }),
+  ];
+  it("ses achats suivent les inventaires, puis la facture quand aucun inventaire ne suit", () => {
+    const c = run(stocks, [buy("A", "2026-11-05", "40"), jus("B", "2026-11-06", "20"), jus("C", "2026-11-25", "7")]);
+    expect(c.detail[0]!.segments.map((s) => [s.category, s.consumption])).toEqual([
+      ["food", "60.0000"],
+      ["beverage", "40.0000"],
+    ]);
+    expect(c.expenses.filter((e) => e.source === "purchase").map((e) => [e.id, e.category])).toEqual([["C", "food"]]);
+  });
+  it("deux moitiés de mois s'additionnent au mois", () => {
+    const achats = [jus("B", "2026-11-06", "20"), jus("C", "2026-11-25", "7")];
+    const total = (from: string, to: string) =>
+      result(run(stocks, achats, ["E1"], { from, to }), [], { from, to }).chargesByCategory.map((x) => [
+        x.category,
+        x.amountHt,
+      ]);
+    const somme = (cat: string, ...xs: ReturnType<typeof total>[]) =>
+      Money.sum(xs.flat().flatMap(([c, v]) => (c === cat && v ? [Money.of(v)] : []))).toFixed();
+    const moitie = [total("2026-11-01", "2026-11-15"), total("2026-11-16", "2026-11-30")];
+    for (const cat of ["food", "beverage"]) expect(somme(cat, ...moitie)).toBe(somme(cat, total(nov.from, nov.to)));
+  });
+});

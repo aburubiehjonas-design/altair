@@ -320,6 +320,36 @@ describe("Détail à l'heure (FIN-PROFIT-003)", () => {
     expect(loyer.alertes).toContain("Masse salariale du jour : Donnée manquante, non déduite dans les heures");
   });
 
+  it.each([
+    ["une heure où les remboursements dépassent les ventes", ["700.00", "-40.00", "340.00"], "250.00"],
+    ["une journée entière de remboursements", ["-30.00", "-10.00", "-60.00"], "20.01"],
+  ])("%s : la page s'affiche et la somme reste juste (C19-385)", (_, heures, achats) => {
+    const total = Money.sum(heures.map((x) => Money.of(x))).toFixed();
+    const r = computeOperatingResult({
+      period: { from: "2026-12-01", to: "2026-12-01" },
+      now: "2026-12-02T00:00:00Z",
+      isDemo: false,
+      lastSyncAt: null,
+      sales: heures.map((x) => sale("2026-12-01", x)),
+      expenses: [exp("food", "2026-12-01", "2026-12-01", achats)],
+    });
+    const salesHtByHour = Array<string | null>(24).fill(null);
+    heures.forEach((x, i) => (salesHtByHour[12 + i] = x));
+    const h = computeHourlyProfit({
+      date: "2026-12-01",
+      day: profitLineFromResult(r, effectiveTaxRate(Money.of("0"), 1, DEFAULT_CORPORATE_TAX)),
+      salesHtByHour,
+      untimedHt: "0",
+      staffMinutes: Array<number>(24).fill(0),
+      taxRatePct: null,
+    });
+    const somme = (k: "revenueHt" | "costOfGoods") =>
+      Money.sum(h.rows.map((x) => Money.of(x.line[k].value ?? "0"))).toFixed();
+    expect(h.rows).toHaveLength(3);
+    expect(somme("revenueHt")).toBe(total);
+    expect(somme("costOfGoods")).toBe(achats);
+  });
+
   it("sans heure de vente ni présence : indisponible (Donnée manquante)", () => {
     const period = { from: "2026-12-01", to: "2026-12-01" };
     const r = computeOperatingResult({

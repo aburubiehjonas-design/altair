@@ -28,6 +28,7 @@ const SECURITY_EVENTS: readonly [string, string, number][] = [
   ["account.mfa_disabled", "Doubles authentifications désactivées", 0],
   ["auth.suspended", "Connexions refusées à un compte suspendu", 0],
   ["auth.new_device", "Connexions depuis un nouvel appareil", 50],
+  ["platform.account_email", "E-mails de connexion corrigés par ALTAIR", 3],
   ["member.permissions", "Droits d'un membre changés", 20],
   ["member.transfer_ownership", "Propriété d'un compte transférée", 0],
   ["member.remove", "Membres retirés", 20],

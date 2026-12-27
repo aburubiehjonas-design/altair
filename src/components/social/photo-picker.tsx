@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Img } from "@/components/ui/img";
+import { Input } from "@/components/ui/primitives";
+import { trouveMots } from "@/lib/format/sans-accent";
 import { carouselCrops } from "@/lib/social/rules";
 import { saisieEnAttente } from "@/lib/web/saisie-gardee";
 import { GooglePhotoUpload } from "@/app/(app)/reputation/photos/upload";
@@ -32,11 +34,15 @@ export function PhotoPicker({
   const [picked, setPicked] = useState<string[]>(initial);
   const [added, setAdded] = useState<string[]>([]);
   const [shown, setShown] = useState(PAGE);
+  const [q, setQ] = useState("");
   const [crops, setCrops] = useState<number[]>([]);
   const grid = useRef<HTMLDivElement>(null);
   const max = multiple ? CAROUSEL_MAX : 1;
   const known = new Set(photos.map((p) => p.id));
-  const list = [...photos.filter((p) => added.includes(p.id)), ...photos.filter((p) => !added.includes(p.id))];
+  const all = [...photos.filter((p) => added.includes(p.id)), ...photos.filter((p) => !added.includes(p.id))];
+  // Une photo déjà choisie reste à l'écran pendant une recherche : elle partira aussi.
+  const list = q.trim() ? all.filter((p) => picked.includes(p.id) || trouveMots(p.title, q)) : all;
+  const none = !!q.trim() && !list.some((p) => trouveMots(p.title, q));
 
   // Texte et photos retrouvés (KeepInput) : une photo choisie après « Voir plus » doit être à l'écran pour être recochée.
   useEffect(() => {
@@ -62,7 +68,7 @@ export function PhotoPicker({
       clearTimeout(t);
       for (const i of waiting) i!.removeEventListener("load", read);
     };
-  }, [multiple, picked, photos, shown]);
+  }, [multiple, picked, photos, shown, q]);
 
   const toggle = (id: string) =>
     setPicked((cur) =>
@@ -78,13 +84,37 @@ export function PhotoPicker({
         ))}
       <GooglePhotoUpload
         establishmentId={establishmentId}
-        secondary={list.length > 0}
+        secondary={all.length > 0}
         onAdded={(ids) => {
           setAdded((cur) => [...new Set([...ids, ...cur])]);
           setPicked((cur) => (multiple ? [...new Set([...cur, ...ids])].slice(0, max) : ids.slice(0, 1)));
         }}
       />
-      {list.length === 0 && <p className="text-sm text-muted">Aucune photo pour l&apos;instant.</p>}
+      {all.length === 0 && <p className="text-sm text-muted">Aucune photo pour l&apos;instant.</p>}
+      {all.length > PAGE && (
+        <Input
+          type="search"
+          aria-label="Chercher une photo"
+          placeholder="Nom de la photo ou du plat"
+          enterKeyHint="search"
+          maxLength={80}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          // « Rechercher » du clavier ferme le clavier : il ne programme jamais la publication.
+          onKeyDown={(e) => {
+            if (e.key !== "Enter") return;
+            e.preventDefault();
+            e.currentTarget.blur();
+          }}
+          className="w-full sm:max-w-sm"
+          data-pick-search
+        />
+      )}
+      {none && (
+        <p className="text-sm text-muted" role="status" data-pick-none>
+          Aucune photo à ce nom{total > all.length ? ` parmi les ${all.length} proposées` : ""}.
+        </p>
+      )}
       {list.length > 0 && (
         <div
           ref={grid}
@@ -114,7 +144,7 @@ export function PhotoPicker({
                     {multiple ? rank + 1 : "✓"}
                   </span>
                 )}
-                <span className="mt-1 block truncate text-xs">{p.used ? p.title : "Jamais publiée"}</span>
+                <span className="mt-1 block truncate text-xs">{p.used || q.trim() ? p.title : "Jamais publiée"}</span>
               </button>
             );
           })}
@@ -138,7 +168,7 @@ export function PhotoPicker({
           Voir plus de photos ({list.length - shown})
         </button>
       )}
-      {list.length <= shown && total > list.length && (
+      {!q.trim() && list.length <= shown && total > list.length && (
         <p className="text-xs text-muted" data-pick-limit>
           {list.length} photos proposées sur {total} : les plus récentes jamais publiées, puis celles à reprendre.
         </p>

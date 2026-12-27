@@ -123,6 +123,7 @@ const LIEUX: Record<string, Geste> = {
   linkXhsAccount: (c, e) => xhs.linkXhsAccount(c, { establishmentId: e, name: "Bistrot", profile: "" }),
   unlinkXhsAccount: (c, e) => xhs.unlinkXhsAccount(c, e),
   listXhsPosts: (c, e) => xhs.listXhsPosts(c, e),
+  listXhsOlder: (c, e) => xhs.listXhsOlder(c, e),
   saveXhsPost: (c, e) => xhs.saveXhsPost(c, xhsPost({ establishmentId: e }), NOW),
   getSocialSettings: (c, e) => so.getSocialSettings(c, e),
   disconnectMeta: (c, e) => so.disconnectMeta(c, e),

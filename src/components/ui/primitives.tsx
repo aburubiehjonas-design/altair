@@ -162,6 +162,11 @@ export const NAME_INPUT = { autoCapitalize: "words", autoCorrect: "off", spellCh
 const PERSON_NAMES = /^(firstName|lastName|birthName|technicianName|emergencyContact)$/;
 /** Recherche d'un produit ou d'un lot : le mot cherché part tel qu'il est tapé. */
 export const SEARCH_INPUT = { autoCapitalize: "none", autoCorrect: "off", spellCheck: false } as const;
+/**
+ * Coordonnées d'un autre (fournisseur, salarié, restaurant) : le navigateur proposait celles de la personne connectée, et les
+ * glissait parfois dans toute la fiche d'un coup. Une page où l'on écrit les siennes le dit avec son propre `autoComplete`.
+ */
+const D_UN_AUTRE = /^(contactName|emergencyContact|city|postalCode|addressLine)$/;
 const EMAIL_LIST = { inputMode: "email", autoCapitalize: "none", autoCorrect: "off", spellCheck: false } as const;
 
 export function Input({ className, ...given }: ComponentProps<"input">) {
@@ -173,6 +178,9 @@ export function Input({ className, ...given }: ComponentProps<"input">) {
         : given.name === "orderEmail"
           ? EMAIL_LIST
           : {}),
+    ...(given.type === "tel" || given.type === "email" || D_UN_AUTRE.test(given.name ?? "")
+      ? { autoComplete: "off" }
+      : {}),
     ...given,
   };
   // Firefox et Safari sur ordinateur n'ont pas de champ « mois » : deux listes prennent sa place.

@@ -169,6 +169,20 @@ const NIGHT_LONG_MIN = 3 * 60;
 /** Repos de nuit d'un temps plein présent toute l'année. */
 export const NIGHT_FLAT_DAYS = 2;
 
+/** Nuits de 3 h ou plus, par semaine travaillée. */
+function nightsPerWeek(days: readonly { date: string; nightMin: number }[]) {
+  const weeks = new Map<string, number>();
+  for (const d of days) {
+    const w = mondayOf(d.date);
+    weeks.set(w, (weeks.get(w) ?? 0) + (d.nightMin >= NIGHT_LONG_MIN ? 1 : 0));
+  }
+  return weeks;
+}
+const usualNights = (weeks: ReadonlyMap<string, number>) =>
+  [...weeks.values()].filter((n) => n >= 2).length * 2 > weeks.size;
+/** Jours relus pour savoir si quelqu'un travaille de nuit. */
+export const NIGHT_LOOKBACK_DAYS = 365;
+
 export interface NightYear {
   year: number;
   nightMin: number;
@@ -199,12 +213,7 @@ export function nightYear(input: {
   const byHours = nightMin >= NIGHT_WORKER_YEAR_MIN;
   const quarters = ([1, 2, 3, 4] as const).map((quarter) => {
     const mine = days.filter((d) => Math.ceil(Number(d.date.slice(5, 7)) / 3) === quarter);
-    const weeks = new Map<string, number>();
-    for (const d of mine) {
-      const w = mondayOf(d.date);
-      weeks.set(w, (weeks.get(w) ?? 0) + (d.nightMin >= NIGHT_LONG_MIN ? 1 : 0));
-    }
-    const regular = [...weeks.values()].filter((n) => n >= 2).length * 2 > weeks.size;
+    const regular = usualNights(nightsPerWeek(mine));
     const min = mine.reduce((n, d) => n + d.nightMin, 0);
     return { quarter, nightMin: min, regular, restMin: byHours || regular ? Math.round(min / 100) : 0 };
   });
@@ -230,6 +239,24 @@ export function nightYear(input: {
       .filter((a) => a.kind === "repos_comp_nuit" && a.date >= from && a.date <= to)
       .reduce((n, a) => n + (a.part === "journee" ? 2 : 1), 0),
   };
+}
+
+/** Semaines travaillées à partir desquelles un horaire est « habituel » : un remplacement de quinze jours n'en est pas un. */
+const USUAL_WEEKS = 4;
+
+/**
+ * Travailleur de nuit aujourd'hui, pour son suivi médical (C02-265) : mêmes seuils que `nightYear`, mais sur les douze derniers
+ * mois (280 h) ou les treize dernières semaines (horaire habituel). L'année civile effacerait tout chaque 1er janvier, et
+ * garderait jusqu'en décembre quelqu'un passé de jour en avril.
+ */
+export function isNightWorker(
+  days: readonly { date: string; minutes: number; nightMin: number }[],
+  today: string,
+): boolean {
+  const past = days.filter((d) => d.minutes > 0 && d.date < today && d.date >= addDays(today, -NIGHT_LOOKBACK_DAYS));
+  if (past.reduce((n, d) => n + d.nightMin, 0) >= NIGHT_WORKER_YEAR_MIN) return true;
+  const weeks = nightsPerWeek(past.filter((d) => d.date >= addDays(today, -91)));
+  return weeks.size >= USUAL_WEEKS && usualNights(weeks);
 }
 
 /** Demi-journées en jours : 3 → « 1,5 jour ». */

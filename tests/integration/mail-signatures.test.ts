@@ -233,14 +233,14 @@ describe("Notifications", () => {
     await decideAbsenceRequest(A.ctx, muted, true);
     expect(await outbox("absence_reponse")).toHaveLength(1);
     await db.delete(P).where(eq(P.userId, empCtx.userId));
-    // Accès retiré : la réponse part à l'adresse de la fiche, avec un lien qui ouvre bien ses absences.
+    // Accès retiré : la réponse part à l'adresse de la fiche, sans lien vers un espace qu'elle n'ouvre plus (tour 115).
     const last = await requestAbsence(empCtx, { kind: "conge_paye", startDate: future(50), endDate: future(51) });
     await db.update(schema.users).set({ disabledAt: new Date() }).where(eq(schema.users.id, empCtx.userId));
     await decideAbsenceRequest(A.ctx, last, true);
     await db.update(schema.users).set({ disabledAt: null }).where(eq(schema.users.id, empCtx.userId));
     const byFile = await outbox("absence_reponse");
     expect(byFile).toHaveLength(2);
-    for (const m of byFile) expect(m.text).toContain("/mon-planning/absences");
+    expect(byFile.filter((m) => m.text.includes("/mon-planning/absences"))).toHaveLength(1);
 
     const d = await deliverOutbox(A.org.id);
     expect(d.failed).toBe(0);

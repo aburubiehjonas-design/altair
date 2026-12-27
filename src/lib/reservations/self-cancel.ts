@@ -40,7 +40,7 @@ export function clientStatus(status: string, over = false): string {
 }
 
 /** Adresse publique du site ; null si elle n'est pas configurée (APP_URL ou ALTAIR_DOMAIN). */
-const siteBase = (env: NodeJS.ProcessEnv) =>
+export const siteBase = (env: NodeJS.ProcessEnv = process.env) =>
   env.APP_URL
     ? env.APP_URL.replace(/\/$/, "")
     : env.ALTAIR_DOMAIN && /^[a-z0-9.-]+$/i.test(env.ALTAIR_DOMAIN)
@@ -51,10 +51,4 @@ const siteBase = (env: NodeJS.ProcessEnv) =>
 export function manageLink(token: string | null | undefined, env: NodeJS.ProcessEnv = process.env): string | null {
   const base = siteBase(env);
   return base && token && MANAGE_TOKEN_RE.test(token) ? `${base}/ma-reservation/${token}` : null;
-}
-
-/** Lien de la page de réservation du restaurant, à partir du jeton rendu par `openBookingToken` (page vraiment ouverte). */
-export function bookingLink(token: string | null | undefined, env: NodeJS.ProcessEnv = process.env): string | null {
-  const base = siteBase(env);
-  return base && token ? `${base}/reserver/${token}` : null;
 }

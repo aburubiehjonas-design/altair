@@ -7,6 +7,7 @@ import { UNE_PERSONNE } from "./personnes-dites";
 import { mots, type RegleDite } from "./regles-dites";
 import type { Definition } from "./savoir";
 import { urgencesBloquees } from "./urgences-bloquees";
+import { PAS_UN_MAL, S_EST_BLESSE, S_EST_BRULE, VA_MAL, personneNommee } from "./urgences-nommees";
 
 const ALLERGIE: Definition = {
   titre: "Une réaction allergique",
@@ -562,7 +563,7 @@ const URGENCES: readonly RegleDite[] = [
       ),
     ],
     sauf: mots(
-      "(?:porter |deposer )?plainte|proces|avocat|tribunal|combien|avis|mails?|courrier|banque|fournisseurs?|proprietaire|bailleur|urssaf|prud hommes?|refuser",
+      "menace\\w* (?:de |d )(?:demissionner|partir|quitter|arreter|changer|poser|faire greve)|greve|(?:porter |deposer )?plainte|proces|avocat|tribunal|combien|avis|mails?|courrier|banque|fournisseurs?|proprietaire|bailleur|urssaf|prud hommes?|refuser",
     ),
     dit: {
       titre: "Une personne violente",
@@ -631,9 +632,18 @@ const TOUTES: readonly RegleDite[] = [
   }),
 ];
 
-/** Un danger pour quelqu'un, et rien d'autre. */
+const danger = (texte: string) =>
+  TOUTES.find((u) => u.si.every((re) => re.test(texte)) && !u.sauf?.test(texte))?.dit ?? null;
+
+/** Un danger pour quelqu'un, et rien d'autre ; la personne peut être dite par son seul prénom (CA15-214). */
 export function dangerDit(texte: string): Definition | null {
-  return TOUTES.find((u) => u.si.every((re) => re.test(texte)) && !u.sauf?.test(texte))?.dit ?? null;
+  const dit = danger(texte);
+  if (dit) return dit;
+  const nommee = personneNommee(texte);
+  if (!nommee || PAS_UN_MAL.test(nommee)) return null;
+  if (S_EST_BRULE.test(nommee)) return consigne("Une brûlure");
+  if (S_EST_BLESSE.test(nommee)) return PERSONNE_BLESSEE;
+  return danger(nommee) ?? (VA_MAL.test(nommee) ? PERSONNE_BLESSEE : null);
 }
 
 /** Un danger d'abord, puis un problème annoncé : les deux passent avant tout chiffre enregistré. */

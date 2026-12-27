@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Mail, Phone } from "lucide-react";
 import { Card, CardTitle } from "@/components/ui/primitives";
-import { formatPhone } from "@/lib/contact";
+import { formatPhone, telHref } from "@/lib/contact";
 import { formatSiret } from "@/lib/platform/assistance";
 import type { FicheClient } from "./fiche-donnees";
 
@@ -36,7 +36,7 @@ export function QuiAppeler({ c, owner }: Pick<FicheClient, "c" | "owner">) {
             phones.map((e) => (
               <dd key={e.id}>
                 <a
-                  href={`tel:${e.contactPhone}`}
+                  href={telHref(e.contactPhone!)}
                   className="inline-flex min-h-8 items-center gap-1 text-accent hover:underline pointer-coarse:min-h-11"
                 >
                   <Phone className="h-3.5 w-3.5 shrink-0" aria-hidden />

@@ -43,6 +43,25 @@ describe("Admin ALTAIR › Base de données", () => {
     await expect(dbHealth(client.userId)).rejects.toBeInstanceOf(DbExplorerError);
   });
 
+  it("l'aperçu montre les vingt lignes les plus récentes, dans l'ordre (C10-119)", async () => {
+    await db.insert(schema.auditLog).values(
+      Array.from({ length: 25 }, (_, i) => ({
+        organizationId: client.org.id,
+        action: `apercu.ligne${i}`,
+        entityType: "organization",
+        // Écrites dans le désordre : l'ordre vient de la date, pas de l'insertion.
+        createdAt: new Date(Date.UTC(2090, 0, 1 + ((i * 7) % 25))),
+      })),
+    );
+    const t = await dbTable(admin.userId, "audit_log");
+    const j = t.columns.findIndex((c) => c.name === "action");
+    const attendu = Array.from({ length: 25 }, (_, i) => ({ a: `apercu.ligne${i}`, d: (i * 7) % 25 }))
+      .sort((a, b) => b.d - a.d)
+      .slice(0, 20)
+      .map((x) => x.a);
+    expect(t.preview.map((r) => r[j])).toEqual(attendu);
+  });
+
   it("« Non » se lit dans l'aperçu, le client et la suite du journal s'ouvrent, sauf pour un client supprimé (C14-249, C14-251)", async () => {
     const gone = await makeTenant("Parti");
     await db

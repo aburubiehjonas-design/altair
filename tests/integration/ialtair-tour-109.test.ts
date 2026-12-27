@@ -155,6 +155,23 @@ describe("une urgence, quel que soit le nom donné à la personne (CA15-204, CA1
   });
 });
 
+describe("une urgence dite avec un prénom passe avant les chiffres (CA15-214, CA15-215)", () => {
+  it.each([
+    ["Karim ne bouge plus", "Une personne ne réagit plus"],
+    ["Emma ne répond plus", "Une personne ne réagit plus"],
+    ["Karim ne parle plus", "Une personne va très mal"],
+    ["Karim ne se relève pas", "Une personne blessée ou qui va mal"],
+    ["Karim est tombé", "Une personne blessée ou qui va mal"],
+    ["Karim s'est coupé", "Une personne blessée ou qui va mal"],
+    ["Karim s'est brûlé", "Une brûlure"],
+    ["Mon second ne tient plus debout", "Une personne blessée ou qui va mal"],
+  ])("« %s » : %s", async (question, titre) => expect((await dire(question)).titre).toBe(titre));
+
+  it.each(["Le CA s'est effondré", "Le frigo ne répond plus"])("« %s » garde sa réponse", async (question) => {
+    expect((await dire(question)).titre).not.toMatch(/^Une personne/);
+  });
+});
+
 describe("tour 109 : la suite garde le sujet", () => {
   it.each([
     ["Mon frigo fait un bruit bizarre", "je le répare ou je le change ?", "Réparer ou remplacer un appareil"],

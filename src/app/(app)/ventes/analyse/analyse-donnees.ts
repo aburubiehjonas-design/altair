@@ -21,7 +21,7 @@ type Session = Awaited<ReturnType<typeof requirePage>>;
 
 /** Tout ce que l'écran affiche : période, comparaison, filtres, tri et détail des ventes (ou « trop volumineux »). */
 export async function lireAnalyse(s: Session, sp: Record<string, string | string[] | undefined>) {
-  const scope = await loadScope(s.ctx, sp);
+  const scope = await loadScope(s.ctx, sp, { salesDays: true });
   const filters = parseDetailFilters(sp);
   const cmp = sp.cmp === "n1" ? "n1" : sp.cmp === "aucune" ? "aucune" : "prec";
   // C19-086 : même règle que Mon argent et Budget (mois entiers : mêmes dates ; sinon mêmes jours de la semaine).

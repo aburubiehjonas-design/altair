@@ -76,7 +76,7 @@ const LISTS = [
   `ideal* soleil adorable adorables depann* interessant interessante honnete impeccable* dynamique serviable* prevenant* efficacement convivial* typique authentique
    incontournable formidable genial* top bravo felicitation* bienveillan* discret discrete abordable abordables suffisant suffisante varies honorables convenable* acceptable`,
   // Autres mots courants des reproches ordinaires
-  `propos* glacia* semelle couper coupe discut* occuper occupe occupent exceptionnel* cantine magret avions pluie mot ressort* bancal bancale tache tachee importe errone* magnifique
+  `ans copain copine perle folie jusqu decouverte pardonn* propos* glacia* semelle couper coupe discut* occuper occupe occupent exceptionnel* cantine magret avions pluie mot ressort* bancal bancale tache tachee importe errone* magnifique
    entend entendait peine sublime superbe parfait* joli jolie beau agreab* charmant* chaleureu* confort* inconfort* cosy moderne vieillot* vieux vieille use usee defraichi*
    renov* style elegan* simplicite raffine* fine fin finesse gastronomi* chic original* creati* varie* variete limite* restreint* reduit* unique fixe ardoise affiche* afficher annonce* indique*
    prevu prevue prevenu prevenir prevenus previent informe* precise* verifi* confirm* signale* rappel* montre* montrer explique remarque* note notee constate* apprecie* apprecier
@@ -140,7 +140,7 @@ export const alarmingEmoji = (text: string) => (text.match(ALARMING) ?? []).leng
 
 /** Mots qui ne sont ordinaires que dans ces tournures : « un verre de vin », « une crème brûlée », « pas mal ». */
 const HARMLESS =
-  /(?<!\p{L})(?:verres? d(?=e\s|['’])|glass(?:es)? of|cr[eè]mes? br[uû]l[eé]es?|pas (?:si |trop )?mal(?! (?:au|aux|à|a) )|pas besoin|courants? d['’]air|belles? (?=vue|salle|terrasse|adresse|carte|assiette|d[eé]co|pr[eé]sentation|ambiance|d[eé]couverte|surprise))/giu;
+  /(?<!\p{L})(?:verres? d(?=e\s|['’])|glass(?:es)? of|cr[eè]mes? br[uû]l[eé]es?|pas (?:si |trop )?mal(?! (?:au|aux|à|a) )|pas besoin|fausses? notes?|courants? d['’]air|belles? (?=vue|salle|terrasse|adresse|carte|assiette|d[eé]co|pr[eé]sentation|ambiance|d[eé]couverte|surprise))/giu;
 
 /** Mots (ou emojis) d'un avis qui ne sont pas des reproches ordinaires, tels qu'ils sont écrits. Vide : rien d'inhabituel. */
 export function unusualWords(text: string | null | undefined): string[] {

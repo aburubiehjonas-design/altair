@@ -616,6 +616,19 @@ export interface HourlyProfit {
   available: boolean;
 }
 
+/**
+ * Coût des marchandises de chaque heure, dont la somme redonne le total. Une heure où les remboursements dépassent les ventes
+ * est négative : la même formule s'y applique, au lieu d'arrêter toute la page (C19-385).
+ */
+function costByHour(total: Money, rate: D, sales: readonly D[]): Money[] {
+  if (!sales.some((x) => x.isNegative())) return allocate(total, sales);
+  const parts = sales.map((x) => Money.of(x.times(rate)).round());
+  // Les centimes d'arrondi vont à l'heure qui pèse le plus.
+  const main = sales.reduce((best, x, i) => (x.abs().gt(sales[best]!.abs()) ? i : best), 0);
+  parts[main] = parts[main]!.add(total.sub(Money.sum(parts)));
+  return parts;
+}
+
 export function computeHourlyProfit(input: HourlyInput): HourlyProfit {
   const { day } = input;
   const base = day.profitBeforeTax;
@@ -671,8 +684,9 @@ export function computeHourlyProfit(input: HourlyInput): HourlyProfit {
   const payTimed = payroll ? payroll.mul(share).round() : Money.zero();
   const otherTimed = other ? other.mul(share).round() : Money.zero();
   const cogsParts = !timed.isZero()
-    ? allocate(
+    ? costByHour(
         cogsTimed,
+        cogsRate ?? new D(0),
         open.map((h) => sales[h]!.amount),
       )
     : open.map(() => Money.zero());

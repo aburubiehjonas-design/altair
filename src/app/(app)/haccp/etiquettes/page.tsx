@@ -1,4 +1,5 @@
 import { StagedRows } from "@/components/ui/staged-rows";
+import { lotDuCode } from "@/lib/stock/gs1";
 import { badgeEtiquette } from "@/lib/haccp/etat-etiquette";
 import { expiredWatchStart } from "@/lib/services/haccp/haccp-opened";
 import { PRINT_MAX_LABELS } from "@/lib/haccp/print-link";
@@ -61,7 +62,7 @@ export default async function LabelsPage({
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const canRecord = hasPermission(s.ctx, "haccp.record"),
     canManage = hasPermission(s.ctx, "haccp.manage");
-  const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 60) : "";
+  const q = typeof sp.q === "string" ? lotDuCode(sp.q.trim()).slice(0, 60) : "";
   const today = todayParis();
   // Après minuit : équipe et étiquettes du service encore en cours. Les dates imprimées restent celles du jour réel.
   const service = serviceDay(new Date());

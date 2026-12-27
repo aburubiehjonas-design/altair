@@ -1,3 +1,4 @@
+import { telHref } from "@/lib/contact";
 import type { Emergency } from "@/lib/search/secours";
 
 /** Consigne d'urgence en tête de la recherche (C08-272) : numéros à toucher, puis les gestes. */
@@ -10,7 +11,7 @@ export function EmergencyNotice({ e }: { e: Emergency }) {
           {e.numbers.map((n) => (
             <a
               key={n}
-              href={`tel:${n}`}
+              href={telHref(n)}
               className="inline-flex min-h-11 items-center rounded-xl bg-danger px-4 text-sm font-semibold text-white"
             >
               Appeler le {n}

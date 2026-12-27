@@ -22,7 +22,7 @@ describe("une nouvelle page s'ouvre en haut", () => {
   });
 
   it("ne plante pas quand une touche vise le document, et cache la fiche de poste d'un autre restaurant", () => {
-    expect(readFileSync("src/app/(app)/altair-pdf/studio.tsx", "utf8")).toContain(
+    expect(readFileSync("src/app/(app)/altair-pdf/studio-raccourcis.ts", "utf8")).toContain(
       '?.closest?.("input, textarea, select")',
     );
     expect(readFileSync("src/app/(app)/planning/grille/historique.tsx", "utf8")).toContain(

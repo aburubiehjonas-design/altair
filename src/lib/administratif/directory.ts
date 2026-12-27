@@ -80,7 +80,6 @@ export function addressGaps(a: { addressLine: string | null; postalCode: string 
     .filter(([, value]) => !value?.trim())
     .map(([label]) => label);
 }
-export const telHref = (phone: string) => `tel:${phone.replace(/\(0\)/, "").replace(/[^\d+]/g, "")}`;
 
 /**
  * Le SIRET repris de l'annuaire public vaut-il encore pour le nom affiché ? Un nom raccourci ou complété le garde ; un autre

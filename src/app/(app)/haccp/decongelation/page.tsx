@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { lotDuCode } from "@/lib/stock/gs1";
 import Link from "next/link";
 import { Settings2, Snowflake } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
@@ -48,7 +49,7 @@ export default async function ThawPage({
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const canRecord = hasPermission(s.ctx, "haccp.record"),
     canManage = hasPermission(s.ctx, "haccp.manage");
-  const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 60) : "";
+  const q = typeof sp.q === "string" ? lotDuCode(sp.q.trim()).slice(0, 60) : "";
   const today = todayParis();
   const [registre, rappel] = est
     ? await Promise.all([

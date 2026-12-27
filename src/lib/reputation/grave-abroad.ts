@@ -30,18 +30,19 @@ const GRAVE_ABROAD: Partial<Record<ReplyLanguage, RegExp>> = {
  * carte débitée deux fois, couleur de peau, gestes déplacés. Lues comme la liste ci-dessus.
  */
 const GRAVE_ABROAD_MORE: Partial<Record<ReplyLanguage, RegExp>> = {
-  es: /\b(?:(?:goma|tirita|plastico) en (?:la|el|mi)|(?:trozo|pedazo|esquirla|astilla)s? de (?:cristal|vidrio|plastico|metal|madera)|devolv(?:io|imos|iendo) toda la noche|(?:cobr|carg)\w+ (?:\w+ ){0,3}(?:dos|2) veces|color de (?:la |mi |nuestra )?piel|(?:la|una|sus?) manos? (?:en|por|sobre) (?:el|la|las|los|mi|su) (?:culo|trasero|pierna|muslo|cintura|espalda|rodilla)s?|sobo|sobar|se propaso)/,
-  pt: /\b(?:caiu (?:n[oa]s?|d[oa]s?|pel[oa]s?)|(?:pedaco|caco|estilhaco|bocado)s? de (?:vidro|plastico|metal|madeira)|(?:cobr|debit|descont)\w+ (?:\w+ ){0,3}(?:duas|2) vezes|cor da (?:minha |nossa )?pele|(?:pass|met|po)\w* (?:\w+ )?maos? (?:n[oa]s?|em|pel[oa]s?) (?!massa)|a mao n[oa] (?:minha|meu|sua|perna|coxa|cintura|joelho)|assediou|abus(?:ou|ador))/,
-  it: /\b(?:(?:elastico|cerotto) n\w+|(?:pezz|schegg|framment)\w+ di (?:vetro|plastica|metallo|legno)|(?:addebit|pagat|prelev|fatt)\w* (?:\w+ ){0,3}(?:due|2) volte|colore della (?:mia |nostra )?pelle|(?:una|la|le|sua|sue) man[oi] (?:sul|sulla|sulle|sui|addosso) ?(?:mi[ao] |su[ao] )?(?:sedere|coscia|cosce|gamb[ae]|fianc\w+|ginocchio|schiena|addosso)?|allungat\w+ le mani|sedere\b(?=.{0,10}$)|rimess\w+ tutta la notte|rimettere tutta)/,
-  de: /(?:(?:hin|her|runter|treppe)\w*(?:ge)?fallen\b|(?:stuck|splitter|scherbe)\w* (?:aus )?(?:glas|plastik|metall|holz)|(?:zweimal|doppelt|2 mal|zwei mal) (?:\w+ ){0,2}(?:abgebucht|belastet|berechnet|abgezogen|kassiert)|hautfarbe|die ganze nacht (?:gekotzt|gebrochen)|gekotzt|hand (?:auf|an) (?:mein|ihr|den|die)\w* (?:\w+ )?(?:oberschenkel|bein|knie|taille|rucken|gesass)|gesass\b)/,
-  nl: /(?:(?:stuk|stukje|scherf|splinter)s? (?:van )?(?:glas|metaal|hout)|glasscher|(?:twee keer|tweemaal|2 keer|2x) (?:\w+ ){0,4}(?:afgeschreven|gerekend|betaald|afgerekend)|huidskleur|gekotst|overgeven|hand op (?:mijn|haar|de) (?:\w+ )?(?:been|dij|knie|heup|rug|bil))/,
-  pl: /(?:szkla\b|szklem\b|odlam\w* (?:szkl|plast|metal)|wymiotowa|rzyga|dwukrotnie .{0,25}(?:kart|pobra|obciaz|zaplac)|(?:obciaz|pobra|sciagn)\w* .{0,30}(?:dwa razy|dwukrotnie|podwojnie)|kolor\w* skory|(?:reke|rece|dlon) na (?:moj|jej|pup|tyl|posl|tali|plec)|wstrzas)/,
-  ru: /(?:рвало|вырвало|(?:^|[^\p{L}])рвет|рвёт|(?:списали|сняли|списал|сняла|снял|взяли).{0,30}(?:два раза|дважды|2 раза)|цвет\p{L}* (?:\p{L}+ )?кожи|кусо\p{L}+ (?:стекл|пластик|металл)|осколо?к|стекл[оа](?:\s|$|[.,!])|рук[уи] (?:мне |ей )?на (?:поп|ног|тали|зад|ягод)|(?:не посадили|не обслужили) из-за)/u,
-  zh: /玻璃渣|碎玻璃|吐了一|上吐下泻|刷了(?:两|2)|扣了(?:两|2)|肤色|皮肤颜色|手放在(?:我|她)|揩油|咸猪手/,
-  "zh-Hant": /玻璃渣|碎玻璃|吐了一|上吐下瀉|刷了(?:兩|2)|扣了(?:兩|2)|膚色|皮膚顏色|手放在(?:我|她)|揩油|鹹豬手/,
-  ja: /(?:バッグ|財布|携帯|スマホ|上着|コート|傘)が(?:なくな|無くな|消え)|ガラスの破片|破片|吐き続け|戻してしま|(?:2|２|二)度(?:引き落|請求|決済)|肌の色|(?:腰|太もも|足|膝|肩)に手|痴漢/,
-  ko: /유리 ?조각|밤새 토|토하|(?:2|두) ?번 (?:결제|청구|빠져)|피부색|(?:허리|허벅지|다리|무릎)에 손/,
-  ar: /قطعة زجاج|تقيأ|استفرغ|لون (?:بشر|جلد)|خصم(?:وا)? .{0,25}مرتين|يده على (?:ظهر|فخذ|خصر|ساق)|تطاول/,
+  es: /\b(?:unas? en (?:la|el|mi|su) (?:sopa|plato|comida|ensalada|arroz)|chaqueta robada|comentarios? (?:asqueros|obscen|sexist|machist|fuera de lugar|grosero)\w*|(?:goma|tirita|plastico) en (?:la|el|mi)|(?:trozo|pedazo|esquirla|astilla)s? de (?:cristal|vidrio|plastico|metal|madera)|devolv(?:io|imos|iendo) toda la noche|(?:cobr|carg)\w+ (?:\w+ ){0,3}(?:dos|2) veces|color de (?:la |mi |nuestra )?piel|(?:la|una|sus?) manos? (?:en|por|sobre) (?:el|la|las|los|mi|su) (?:culo|trasero|pierna|muslo|cintura|espalda|rodilla)s?|sobo|sobar|se propaso)/,
+  pt: /\b(?:tir\w+ \d+ euros a mais|euros a mais|comentarios? (?:nojent|obscen|sexist|machist|desagradave)\w*|caiu (?:n[oa]s?|d[oa]s?|pel[oa]s?)|(?:pedaco|caco|estilhaco|bocado)s? de (?:vidro|plastico|metal|madeira)|(?:cobr|debit|descont)\w+ (?:\w+ ){0,3}(?:duas|2) vezes|cor da (?:minha |nossa )?pele|(?:pass|met|po)\w* (?:\w+ )?maos? (?:n[oa]s?|em|pel[oa]s?) (?!massa)|a mao n[oa] (?:minha|meu|sua|perna|coxa|cintura|joelho)|assediou|abus(?:ou|ador))/,
+  it: /\b(?:(?:mi|si) (?:sono|e) bruciat\w+|commenti? (?:pesant|volgar|sessist|fuori luogo|schifos)\w*|stat[oaie] tutt[ie] male|(?:elastico|cerotto) n\w+|(?:pezz|schegg|framment)\w+ di (?:vetro|plastica|metallo|legno)|(?:addebit|pagat|prelev|fatt)\w* (?:\w+ ){0,3}(?:due|2) volte|colore della (?:mia |nostra )?pelle|(?:una|la|le|sua|sue) man[oi] (?:sul|sulla|sulle|sui|addosso) ?(?:mi[ao] |su[ao] )?(?:sedere|coscia|cosce|gamb[ae]|fianc\w+|ginocchio|schiena|addosso)?|allungat\w+ le mani|sedere\b(?=.{0,10}$)|rimess\w+ tutta la notte|rimettere tutta)/,
+  de: /(?:(?:ein|lange?s?) haar\b|(?:sich|mich|mir) [^.!?]{0,30}verbrannt|(?:hand|mund|zunge|finger|teller) verbrannt|geklaut|karte (?:\w+ )?missbrauch|(?:eklig|widerlich|sexistisch|obszon|schmierig)\w* (?:bemerkung|kommentar)|(?:hin|her|runter|treppe)\w*(?:ge)?fallen\b|(?:stuck|splitter|scherbe)\w* (?:aus )?(?:glas|plastik|metall|holz)|(?:zweimal|doppelt|2 mal|zwei mal) (?:\w+ ){0,2}(?:abgebucht|belastet|berechnet|abgezogen|kassiert)|hautfarbe|die ganze nacht (?:gekotzt|gebrochen)|gekotzt|hand (?:auf|an) (?:mein|ihr|den|die)\w* (?:\w+ )?(?:oberschenkel|bein|knie|taille|rucken|gesass)|gesass\b)/,
+  nl: /(?:brandde (?:zich|me)|verbrand(?:de)? (?:zich|zijn|haar|mijn)|(?:vieze|ongepaste|seksistische|smerige|walgelijke) (?:opmerking|commenta)|(?:stuk|stukje|scherf|splinter)s? (?:van )?(?:glas|metaal|hout)|glasscher|(?:twee keer|tweemaal|2 keer|2x) (?:\w+ ){0,4}(?:afgeschreven|gerekend|betaald|afgerekend)|huidskleur|gekotst|overgeven|hand op (?:mijn|haar|de) (?:\w+ )?(?:been|dij|knie|heup|rug|bil))/,
+  pl: /(?:oparzy|(?:oblesn|wulgarn|niestosown|chamsk|sprosn)\w* (?:uwag|komentarz)|szkla\b|szklem\b|odlam\w* (?:szkl|plast|metal)|wymiotowa|rzyga|dwukrotnie .{0,25}(?:kart|pobra|obciaz|zaplac)|(?:obciaz|pobra|sciagn)\w* .{0,30}(?:dwa razy|dwukrotnie|podwojnie)|kolor\w* skory|(?:reke|rece|dlon) na (?:moj|jej|pup|tyl|posl|tali|plec)|wstrzas)/,
+  ru: /(?:обж[её]г|обожг|гадост|пошлост|пошлые|хамил|рвало|вырвало|(?:^|[^\p{L}])рвет|рвёт|(?:списали|сняли|списал|сняла|снял|взяли).{0,30}(?:два раза|дважды|2 раза)|цвет\p{L}* (?:\p{L}+ )?кожи|кусо\p{L}+ (?:стекл|пластик|металл)|осколо?к|стекл[оа](?:\s|$|[.,!])|рук[уи] (?:мне |ей )?на (?:поп|ног|тали|зад|ягод)|(?:не посадили|не обслужили) из-за)/u,
+  zh: /下流|猥琐|骚扰|玻璃渣|碎玻璃|吐了一|上吐下泻|刷了(?:两|2)|扣了(?:两|2)|肤色|皮肤颜色|手放在(?:我|她)|揩油|咸猪手/,
+  "zh-Hant":
+    /下流|猥瑣|騷擾|玻璃渣|碎玻璃|吐了一|上吐下瀉|刷了(?:兩|2)|扣了(?:兩|2)|膚色|皮膚顏色|手放在(?:我|她)|揩油|鹹豬手/,
+  ja: /失礼なことを|(?:鶏|豚)肉が生|(?:バッグ|財布|携帯|スマホ|上着|コート|傘)が(?:なくな|無くな|消え)|ガラスの破片|破片|吐き続け|戻してしま|(?:2|２|二)度(?:引き落|請求|決済)|肌の色|(?:腰|太もも|足|膝|肩)に手|痴漢/,
+  ko: /데었|데였|화상|성희롱|음담|유리 ?조각|밤새 토|토하|(?:2|두) ?번 (?:결제|청구|빠져)|피부색|(?:허리|허벅지|다리|무릎)에 손/,
+  ar: /شعرة|احترق|حروق|قطعة زجاج|تقيأ|استفرغ|لون (?:بشر|جلد)|خصم(?:وا)? .{0,25}مرتين|يده على (?:ظهر|فخذ|خصر|ساق)|تطاول/,
 };
 
 /** Malaise vital : il attend une personne à n'importe quelle note, même au milieu d'un compliment et sans « mais ». */
@@ -66,11 +67,11 @@ const RESERVE_ABROAD: Partial<Record<ReplyLanguage, RegExp>> = {
 
 /** Compliment dans chaque langue : une phrase qui en contient un n'est pas lue comme un reproche à 4 ou 5 ★ (tour 80). */
 const PRAISE_ABROAD: Partial<Record<ReplyLanguage, RegExp>> = {
-  es: /buen|rico|espectac|riqu|excelen|perfect|genial|encant|deli[cz]|gracias|recom|amab|atent|maravill|estupend|increib|mejor|fantast|agrad|simpat|bien\b|gust|cuidad|repet|volver|especial|calidad|super/,
-  pt: /\bbo[ma]\b|\bbons\b|\bboas\b|otim|excelen|perfeit|ador|deli[cz]|obrigad|recom|simpat|atenci|maravilh|incriv|melhor|fantast|agrad|\bbem\b|gost|cuidad|voltar|qualidade|super/,
-  it: /buon|ottim|eccellen|perfett|grazie|consigli|gentil|squisit|delizi|meravigli|fantast|miglior|piac|bell[oaie]|\bbene\b|cortes|disponibil|attent|torner|qualita|super/,
-  de: /\bgut|lecker|super|perfekt|toll|ausgezeichnet|empfehl|freundlich|nett|dank|wunderbar|beste|fantast|schon\b|hervorragend|gern|genial|aufmerksam|liebe|klasse|qualitat|kostlich/,
-  nl: /goed|lekker|heerlijk|super|perfect|top\b|aanrad|vriendelijk|geweldig|fantast|bedankt|prachtig|mooi|beste|gezellig|attent|kwaliteit|uitstekend/,
+  es: /buen|rico|espectac|riqu|excelen|perfect|genial|encant|deli[cz]|gracias|recom|amab|atent|maravill|estupend|increib|mejor|fantast|agrad|simpat|bien\b|(?<!dis)gust|cuidad|repet|volver|especial|calidad|super/,
+  pt: /\bbo[ma]\b|\bbons\b|\bboas\b|otim|excelen|perfeit|ador|deli[cz]|obrigad|recom|simpat|atenci|maravilh|incriv|melhor|fantast|agrad|\bbem\b|(?<!des)gost|cuidad|voltar|qualidade|super/,
+  it: /buon|ottim|eccellen|perfett|grazie|consigli|gentil|squisit|delizi|meravigli|fantast|miglior|(?<!s)piac|\bbell[oaie]|\bbene\b|cortes|disponibil|attent|torner|qualita|super/,
+  de: /\bgut|lecker|super|perfekt|toll|ausgezeichnet|empfehl|freundlich|\bnett|dank|wunderbar|beste(?!ll)|fantast|schon\b|hervorragend|gern|genial|aufmerksam|liebe|klasse|qualitat|kostlich/,
+  nl: /goed|lekker|heerlijk|super|perfect|top\b|aanrad|vriendelijk|geweldig|fantast|bedankt|prachtig|mooi|beste(?!l)|gezellig|attent|kwaliteit|uitstekend/,
   pl: /dobr|pyszn|super|polec|swietn|mil[aeiy]|wspanial|najleps|dziekuj|idealn|doskonal|rewelac|smaczn|znakomi|fantast|cudown|uprzejm|jakosc/,
   ru: /вкусн|хорош|отличн|супер|рекоменд|прекрасн|замечательн|спасибо|лучш|приятн|идеальн|вежлив|уютн|внимательн|великолепн|потрясающ|понрав|качеств/,
   zh: /好|棒|赞|喜欢|推荐|美味|完美|满意|热情|友好|谢谢|贴心|周到|细心|优质|一流|地道|新鲜/,
@@ -83,7 +84,15 @@ const PRAISE_ABROAD: Partial<Record<ReplyLanguage, RegExp>> = {
 /** Mots des listes ci-dessus qui n'annoncent rien dans un avis à 4 ou 5 ★ : « con mi hijo », « Steak innen rosa ». */
 const HARMLESS = /\b(?:con|a) mis? hij\w+|\bsteak\b[^.!?]{0,30}\brosa\b/g;
 
-export const vitalAbroad = (text: string): boolean => VITAL.test(text);
+/** « Nicht gut », « no muy bien » : un compliment nié n'excuse pas la suite de la phrase (tour 85). */
+const NO_PRAISE =
+  /(?<!\p{L})(?:no|non|nao|nicht|niet|nie|kein\p{L}*|geen|не)\s+(?:(?:muy|tan|molto|muito|so|sehr|zo|erg|meer|bardzo|очень)\s+)?\p{L}+/gu;
+
+/** Allergie annoncée puis servie quand même (tour 85) : le mot seul, à 4 ou 5 ★, est le plus souvent un compliment. */
+const ALLERGY_IGNORED =
+  /\b(?:prevenu|signale|precise|avais dit|informe)\w* [^.!?]{0,30}allergi\w*[^.!?]{0,25}quand meme|alergi\w*[^.!?]{0,30}(?:aun asi|de todos modos|na mesma|mesmo assim)|allergi\w*[^.!?]{0,30}(?:lo stesso|mi hanno portato|trotzdem|dennoch)[^.!?]{0,20}(?:noc|nocciol|arachid|glutine|latte|nuss|nusse|erdnuss|milch|gluten(?!-?fre))|allergi\w*[^.!?]{0,20}toch[^.!?]{0,20}(?:noten|pinda|melk)/;
+
+export const vitalAbroad = (text: string): boolean => VITAL.test(text) || ALLERGY_IGNORED.test(text);
 
 /** Fait grave dans la langue reconnue. `text` est déjà en minuscules (et sans accents pour l'alphabet latin). */
 export function graveAbroad(text: string, rating: number, language: ReplyLanguage): boolean {
@@ -94,5 +103,5 @@ export function graveAbroad(text: string, rating: number, language: ReplyLanguag
   // « Muy bien. Mi bolso desapareció durante la cena » : une phrase entière sans compliment se lit comme un reproche.
   return text
     .split(/[.!?;\n。！？؟]+/)
-    .some((s) => !PRAISE_ABROAD[language]?.test(s) && told(s.replace(HARMLESS, " ")));
+    .some((s) => !PRAISE_ABROAD[language]?.test(s.replace(NO_PRAISE, " ")) && told(s.replace(HARMLESS, " ")));
 }

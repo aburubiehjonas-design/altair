@@ -996,7 +996,7 @@ describe("inscription et mentions légales : l'étape suivante se voit", () => {
   });
   it("mentions légales : téléphone et e-mail se touchent, les montants ne se coupent pas", () => {
     const page = readFileSync("src/app/mentions-legales/page.tsx", "utf8");
-    expect(page).toContain("tel:");
+    expect(page).toContain("telHref(");
     expect(page).toContain("mailto:");
     expect(readFileSync("src/lib/site/legal.ts", "utf8")).not.toMatch(/\d 000/);
   });

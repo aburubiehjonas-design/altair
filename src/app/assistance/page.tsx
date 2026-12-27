@@ -4,11 +4,10 @@ import { EyeOff, KeyRound, LogIn, Mail, Phone, UserX, WifiOff } from "lucide-rea
 import { LegalPage, Value } from "@/components/legal/legal-page";
 import { sitePageMeta } from "@/lib/site/social";
 import { EDITOR } from "@/lib/site/legal";
-import { formatPhone } from "@/lib/contact";
+import { formatPhone, telHref } from "@/lib/contact";
 import { STORE_APPS } from "@/lib/pwa/store-apps";
 import { storeAppIcon } from "@/components/site/stores";
 import { Img } from "@/components/ui/img";
-import { telHref } from "@/components/purchasing/order-mail-notice";
 
 export const metadata: Metadata = sitePageMeta({
   title: "Assistance",

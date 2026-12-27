@@ -164,7 +164,12 @@ export default async function EcosystemPage() {
         />
         <ul className="mx-auto mt-14 st-applis grid max-w-5xl grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           {APPS.map((a, i) => (
-            <li key={a.name} className="st-card st-tilt p-5 text-center" data-reveal="scale" style={delay(i * 90)}>
+            <li
+              key={a.name}
+              className="st-card st-tilt px-3 py-5 text-center sm:px-5"
+              data-reveal="scale"
+              style={delay(i * 90)}
+            >
               <Img
                 src={a.icon}
                 alt=""

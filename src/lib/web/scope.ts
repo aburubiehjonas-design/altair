@@ -42,16 +42,18 @@ export function monthToYesterday(month: Period, today: string): Period | null {
 
 /**
  * Lit e/from/to depuis l'URL avec valeurs par défaut sûres : mois en cours jusqu'à aujourd'hui, ou jours clos seulement
- * (`closedDays`, écrans qui comparent des périodes).
+ * (`closedDays`, écrans qui comparent des périodes). `salesDays` (listes de ventes, C19-387) : aujourd'hui compris, sauf le 1er
+ * du mois, où la page s'ouvrait vide ; elle montre alors le mois qui vient de finir.
  */
 export function parseScope(
   sp: Record<string, string | string[] | undefined>,
   establishmentIds: string[],
-  opts: { closedDays?: boolean; today?: string } = {},
+  opts: { closedDays?: boolean; salesDays?: boolean; today?: string } = {},
 ): { selection: string; period: Period; error: string | null; defaulted: boolean } {
   const one = (k: string) => (Array.isArray(sp[k]) ? sp[k]![0] : sp[k]) ?? "";
   const today = opts.today ?? todayParis();
-  const def: Period = opts.closedDays ? closedDaysPeriod(today) : { from: `${today.slice(0, 8)}01`, to: today };
+  const jourClos = opts.closedDays || (opts.salesDays && today.endsWith("-01"));
+  const def: Period = jourClos ? closedDaysPeriod(today) : { from: `${today.slice(0, 8)}01`, to: today };
   const defaulted = !one("from") && !one("to");
   // Une seule borne dans l'adresse : l'autre est complétée sans la règle des jours clos (du 1er du mois de « to », ou jusqu'à aujourd'hui).
   const from = one("from"),

@@ -8,7 +8,7 @@ import { inViewport, showToast } from "@/components/ui/toast";
 import { trierPhotos } from "@/lib/web/photo-lisible";
 import { shrinkInputPhoto, shrinkPhoto } from "@/lib/web/shrink-photo";
 import { stillValid } from "@/lib/administratif/echeances";
-import { reunirPhotos } from "@/lib/web/photos-pdf";
+import { redresserPages, reunirPhotos } from "@/lib/web/photos-pdf";
 import { depositAction, readDocumentAction } from "./actions";
 
 export type Piece = {
@@ -33,6 +33,18 @@ const UNREADABLE = {
 /** Assez net pour lire un papier au format A4. */
 const A4 = { maxSide: 2200, quality: 0.82 };
 const EMPTY = { issuedOn: "", expiresOn: "" };
+
+/** Le fichier remis droit et ses pages, ou `null` s'il reste tel quel (scan reçu, pages à l'envers sans certitude). */
+async function redresser(f: File, from: File[], turn: 90 | 180 | 270) {
+  if (isPhoto(f)) {
+    const file = new File([await shrinkPhoto(f, { ...A4, turn })], f.name, { type: "image/jpeg" });
+    return { file, pages: [file] };
+  }
+  if (from.length < 2 || turn === 180) return null;
+  const pages = await redresserPages(from, turn);
+  const done = await reunirPhotos(pages);
+  return "file" in done ? { file: done.file, pages } : null;
+}
 
 export type DepotProps = {
   establishmentId: string;
@@ -76,7 +88,7 @@ export function useDepot({ families, initial }: Omit<DepotProps, "establishmentI
   const proposed = !!chosen?.notedOn && dates.issuedOn === chosen.notedOn;
   // Renouvelé en avance : remplacer l'attestation en cours laisserait au contrôleur un papier pas encore valable (C05-105).
   const early = stillValid(chosen?.docs ?? [], dates.expiresOn);
-  const pick = () => {
+  const pick = (from: File[] = []) => {
     const kept = guessed.current ? "" : piece;
     if (guessed.current) setPiece("");
     guessed.current = false;
@@ -95,13 +107,15 @@ export function useDepot({ families, initial }: Omit<DepotProps, "establishmentI
       const g = refused ? null : await readDocumentAction(data).catch(() => null);
       if (mine !== turn.current) return;
       if (g?.turn) {
-        // Photo couchée ou à l'envers : lue droite par le serveur, rangée droite aussi (C05-157).
-        const upright = new File([await shrinkPhoto(f, { ...A4, turn: g.turn })], f.name, { type: "image/jpeg" });
+        // Photo couchée ou à l'envers : lue droite par le serveur, rangée droite aussi (C05-157, C05-158).
+        const droit = await redresser(f, from, g.turn).catch(() => null);
         if (mine !== turn.current) return;
-        const dt = new DataTransfer();
-        dt.items.add(upright);
-        el.files = dt.files;
-        setPages([upright]);
+        if (droit) {
+          const dt = new DataTransfer();
+          dt.items.add(droit.file);
+          el.files = dt.files;
+          setPages(droit.pages);
+        }
       }
       setWarn(
         refused ??
@@ -139,7 +153,7 @@ export function useDepot({ families, initial }: Omit<DepotProps, "establishmentI
     if (from.length > 1 && pages.length > 0) {
       setWarn(null);
       setFile(f.name);
-    } else pick();
+    } else pick(from);
   }
   /** Réunit les photos en un seul document ; en cas d'échec, rien ne change et la raison s'affiche. */
   const join = async (photos: File[]) => {

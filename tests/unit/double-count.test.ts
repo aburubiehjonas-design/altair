@@ -49,6 +49,12 @@ describe("Double comptage charge / facture d'achat (FIN-RESULT-002)", () => {
     expect(r.flags[0]!.reason).toMatch(/reste enregistrée/);
   });
 
+  it("une facture en deux parts (produit reclassé, livraison à part) se compare entière à la charge (C19-390)", () => {
+    const parts = [invoice({ amountHt: "200.00", stockCategory: "beverage" }), invoice({ amountHt: "100.00" })];
+    const f = detectDoubleCounting([charge()], parts, nov).flags[0]!;
+    expect([f.confidence, f.invoiceIds]).toEqual(["certain", ["F1"]]);
+  });
+
   it("probable : montant ou fournisseur différent", () => {
     expect(detectDoubleCounting([charge()], [invoice({ amountHt: "120.00" })], nov).flags[0]!.confidence).toBe(
       "probable",
