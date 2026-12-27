@@ -18,9 +18,8 @@ export type InfoReservation = {
 
 /** Ce que le formulaire a vraiment envoyé : l'accusé le reprend, même si la date a changé à l'écran pendant l'envoi (C12-296). */
 type EtatReservation = BookState & { envoye?: { day: string; time: string; covers: number } };
-const envoyer = sansCoupure(bookAction);
 const reserver = async (s: EtatReservation, f: FormData): Promise<EtatReservation> => ({
-  ...(await envoyer(s, f)),
+  ...(await bookAction(s, f)),
   envoye: { day: String(f.get("day")), time: String(f.get("time")), covers: Number(f.get("covers")) },
 });
 
@@ -36,7 +35,7 @@ export function useReservation(token: string, info: InfoReservation) {
   const [opened, setOpened] = useState(false);
   const [searching, search] = useTransition();
   const [noNext, setNoNext] = useState<string | null>(null);
-  const [state, action, pending] = useActionState<EtatReservation, FormData>(reserver, {
+  const [state, action, pending] = useActionState<EtatReservation, FormData>(sansCoupure(reserver), {
     status: "idle",
     message: null,
   });

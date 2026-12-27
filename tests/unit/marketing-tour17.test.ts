@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DomainError } from "@/lib/errors";
 import { fileFailure } from "@/lib/http/file-failure";
 import { guestsRange } from "@/lib/reservations/group-menu-hint";
+import { lirePage } from "../lire-page";
 
 const svc = vi.hoisted(() => ({
   publishedRestaurantSlugs: vi.fn(),
@@ -77,7 +78,7 @@ describe("Formulaires du client", () => {
       "src/app/reserver/[jeton]/groupe/form.tsx",
       "src/app/reserver/[jeton]/booking.tsx",
     ])
-      expect(src(p), p).toMatch(/href="\/confidentialite#clients"[^>]*target="_blank"/);
+      expect(lirePage(p), p).toMatch(/href="\/confidentialite#clients"[^>]*target="_blank"/);
   });
 });
 
