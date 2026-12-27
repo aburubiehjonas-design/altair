@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.12810.0 : Aide, audit 360°, tours 99 à 101 : une quarantaine de gestes de direction menés jusqu'à l'enregistrement, seize guides complétés, un guide nouveau (livraison reportée), une centaine de questions nouvelles.
 - [x] v0.12310.0 : Aide, audit 360°, tours 96 à 98 : gestes du responsable menés jusqu'au bout, huit guides complétés, 61 questions nouvelles.
 - [x] v0.12010.0 : Aide, audit 360°, tours 93 à 95 : guides rangés par thème, étapes lues à voix haute, signature et pointage du salarié corrigés après essai.
 - [x] Audit 360°, chantier 04 Marketing, tour 68 (v0.2770) : allergie dite sans détail à qui ne lit pas la fiche (C04-302, C04-303).

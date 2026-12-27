@@ -610,6 +610,27 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
     ],
   },
   {
+    slug: "changer-le-jour-dune-livraison",
+    area: "achats",
+    title: "Changer le jour de livraison d'une commande",
+    steps: [
+      "Touchez la commande dans la liste.",
+      "Dans « Suivi », ouvrez « Le fournisseur livre un autre jour ? », puis choisissez la nouvelle date.",
+      "Touchez « Changer le jour de livraison » : la commande n'est plus annoncée en retard.",
+    ],
+    tip: "Aucun message ne part au fournisseur. C'est vous qui voulez changer le jour ? Appelez-le d'abord.",
+    href: "/achats/commandes",
+    open: "Commandes",
+    needs: ["purchases.view", "purchases.manage"],
+    words: [
+      "livraison reportée",
+      "livraison décalée",
+      "reporter une livraison",
+      "date de livraison",
+      "commande en retard",
+    ],
+  },
+  {
     slug: "commander-pour-plusieurs-restaurants",
     area: "achats",
     title: "Commander pour plusieurs restaurants d'un coup",

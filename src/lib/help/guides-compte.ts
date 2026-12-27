@@ -160,7 +160,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     title: "Changer son mot de passe",
     steps: [
       "Ouvrez « Mot de passe », puis tapez votre mot de passe actuel.",
-      "Choisissez le nouveau : 12 caractères au moins, par exemple trois mots sans rapport.",
+      "Choisissez le nouveau : 12 caractères au moins, par exemple trois mots sans rapport. Puis retapez-le dessous.",
       "Touchez « Changer le mot de passe ».",
     ],
     tip: "Mot de passe oublié ? Sur la page de connexion, touchez « Mot de passe oublié ».",
@@ -207,8 +207,8 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     title: "Changer le nom ou l'adresse du restaurant",
     steps: [
       "À côté du restaurant, touchez « Identité ».",
-      "Changez le nom, l'adresse, le téléphone ou l'e-mail.",
-      "Le SIRET remplit la fiche tout seul.",
+      "Écrivez d'abord le SIRET : il remplit le nom et l'adresse tout seul.",
+      "Changez ou complétez le nom, l'adresse, le téléphone ou l'e-mail.",
       "Touchez « Enregistrer ». Vos prochains contrats et devis reprennent ces informations.",
     ],
     href: "/administration",
