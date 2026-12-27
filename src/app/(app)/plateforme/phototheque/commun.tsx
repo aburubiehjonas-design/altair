@@ -61,7 +61,7 @@ export function Dialog({
       onClick={(e) => {
         if (e.target === ref.current) quitter();
       }}
-      className="m-auto w-[min(480px,calc(100vw-2rem))] rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30 backdrop:backdrop-blur-sm"
+      className="m-auto w-[min(480px,calc(100vw-2rem))] rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30"
     >
       <div className="flex items-center justify-between border-b border-border px-6 py-4">
         <h2 className="text-lg font-bold">{title}</h2>
