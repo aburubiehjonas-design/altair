@@ -10,6 +10,7 @@
  * La liste reçue est triée de la plus récente à la plus ancienne ; le groupe garde la plus récente comme modèle et sa
  * place dans la liste.
  */
+import { formatDiffere } from "@/lib/format/format-differe";
 import { dateFr } from "@/lib/format/premier-du-mois";
 export type GroupedNotification<T> = { first: T; count: number; oldestAt: Date; unread: boolean; ids: string[] };
 
@@ -17,7 +18,7 @@ export type GroupedNotification<T> = { first: T; count: number; oldestAt: Date; 
 export const withoutTime = (body: string | null | undefined) => (body ?? "").replace(/\b\d{1,2}\s?[:h]\s?\d{2}\b/g, "");
 
 /** Jour de Paris « AAAA-MM-JJ ». */
-const parisDay = new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris" });
+const parisDay = formatDiffere("fr-CA", { timeZone: "Europe/Paris" });
 
 export function groupNotifications<
   T extends {

@@ -203,6 +203,14 @@ export function OrderNotices({ v, countedOn, skipped }: { v: OrderView; countedO
         <div className="mb-4">
           <Alert tone="danger" title="Livraison en retard">
             La date souhaitée ({day(o.expectedDate)}) est dépassée et la commande n&apos;est pas réceptionnée.
+            {canManage && (
+              <>
+                {" "}
+                <a href="#jour-de-livraison" className="underline">
+                  Le fournisseur livre un autre jour ?
+                </a>
+              </>
+            )}
           </Alert>
         </div>
       )}

@@ -189,6 +189,10 @@ const PAS_UN_PRIX = ici(
 const SANS_FICHE =
   /(?<= |^)(?:sans|aucune|(?:pas|non)(?: encore)?(?: de| (?:relie|lie|rattache|associe)e?s? a(?: une)?)?|manqu\w*(?: de| une| des| la)?) (?:leur |la )?(?:fiches?(?: techniques?)?|recettes?)(?= |$)/;
 
+/** « Le planning de samedi me coûte combien ? » : ce jour-là seulement, et non toute la semaine. */
+const UN_SEUL_JOUR = ici(
+  "hier|aujourd hui|ce soir|ce midi|demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|\\d{1,2} (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)",
+);
 const CHANGE = "(baiss\\w*|redui\\w*|diminu\\w*|augment\\w*|mont\\w*|gagn\\w*|perd\\w*)";
 const POSTE = "(masse salariale|personnel|salaires?|matieres?|marchandises|food cost)";
 const N_POINTS = "(?:de |d )?(un|\\d{1,2}(?:,\\d+)?) points?";
@@ -230,7 +234,8 @@ function autresCalculs(texte: string): Seuil | null {
   const servis = COUVERTS.test(texte.replace(/^et /, "")) ? serviceDemande(texte) : null;
   if (servis && !/\d+ ?(?:€|euros?|couverts?|clients?|personnes?)/.test(texte))
     return { genre: "ticket_service", service: servis, couverts: true };
-  if (COUT_PLANNING.test(texte) && !ici("heures?").test(texte)) return { genre: "cout_planning" };
+  if (COUT_PLANNING.test(texte) && !ici("heures?").test(texte) && !UN_SEUL_JOUR.test(texte))
+    return { genre: "cout_planning" };
   const vendus = SE_VEND.test(texte) && !ici("serveu\\w*|jours?|semaines?|quand").test(texte);
   const jour = vendus && !ici("derniere?s?|passe|prochain\\w*").test(texte) ? LE_JOUR.exec(texte)?.[1] : null;
   const i = jour ? SEMAINE.indexOf(jour) : -1;

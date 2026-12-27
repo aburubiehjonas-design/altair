@@ -82,7 +82,13 @@ export async function openOfferAction(_p: FormState, f: FormData): Promise<FormS
   if (refused) return refused;
   let r: Awaited<ReturnType<typeof openOfferToMembers>>;
   try {
-    r = await openOfferToMembers(a.userId, a.meta);
+    r = await openOfferToMembers(
+      a.userId,
+      a.meta,
+      undefined,
+      undefined,
+      String(f.get("organizationId") ?? "") || undefined,
+    );
   } catch (e) {
     return fail(e);
   }

@@ -229,6 +229,32 @@ function* pairing(aPages: string[], bPages: string[], work: Work): Morceaux<Page
   return steps.map((s) => ({ a: s.a === null ? null : s.a + 1, b: s.b === null ? null : s.b + 1 }));
 }
 
+/**
+ * Lignes écrites à l'identique ailleurs sur la même page : déplacées, ou lues dans un autre ordre après un nouvel
+ * enregistrement. Elles sont dites à part, jamais cachées : deux prix échangés se voient encore. Règle pure.
+ */
+export function splitMoved(changed: DiffLine[], pairs: PagePair[]): { changed: DiffLine[]; moved: DiffLine[] } {
+  const facing = new Map(pairs.map((p) => [p.a, p.b]));
+  const gone = new Map<string, DiffLine[]>();
+  for (const d of changed) {
+    const page = d.op === "del" ? facing.get(d.page) : null;
+    if (!page) continue;
+    const key = `${page} ${sameStyle(d.text)}`;
+    const twins = gone.get(key);
+    if (twins) twins.push(d);
+    else gone.set(key, [d]);
+  }
+  const moved: DiffLine[] = [];
+  const both = new Set<DiffLine>();
+  for (const d of changed) {
+    const old = d.op === "add" ? gone.get(`${d.page} ${sameStyle(d.text)}`)?.pop() : undefined;
+    if (!old) continue;
+    both.add(d).add(old);
+    moved.push(d);
+  }
+  return { changed: changed.filter((d) => !both.has(d)), moved };
+}
+
 /** `pairs` : pages déjà mises face à face par `pairPages`, pour ne pas refaire ce travail. */
 export const lineDiff = (aPages: string[], bPages: string[], pairs?: PagePair[]): Promise<DiffLine[]> =>
   parMorceaux(diffing(aPages, bPages, pairs));

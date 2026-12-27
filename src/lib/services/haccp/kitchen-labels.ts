@@ -6,6 +6,7 @@
  * Droits : haccp.record pour imprimer (comptes cuisine compris, sans accès aux coûts), haccp.manage pour annuler et régler
  * les durées de conservation. Filtrage organization_id, établissement contrôlé, audit de chaque écriture.
  */
+import { compareNoms } from "@/lib/format/ordre";
 import { loadRecipeGraphUnchecked } from "@/lib/services/purchasing/recipes";
 import { DLC_TROP_LOIN, dlcTropLoin } from "@/lib/haccp/rules";
 import { allFor } from "@/lib/db/concurrency";
@@ -167,7 +168,7 @@ export async function labelChoices(ctx: AccessContext, dbx: DB = defaultDb) {
       lineCount: r.lines.length,
       toCheck: allergensToCheck(buildComposition(r.id, src.recipes, src.compItems)),
     }))
-    .sort((a, b) => a.name.localeCompare(b.name, "fr"));
+    .sort((a, b) => compareNoms(a.name, b.name));
   const items = [...src.items.values()]
     .filter((i) => !i.archivedAt)
     .map((i) => ({
@@ -179,7 +180,7 @@ export async function labelChoices(ctx: AccessContext, dbx: DB = defaultDb) {
       traces: i.traces,
       toCheck: !i.verifiedAt,
     }))
-    .sort((a, b) => a.name.localeCompare(b.name, "fr"));
+    .sort((a, b) => compareNoms(a.name, b.name));
   return { recipes, items };
 }
 
@@ -265,7 +266,7 @@ export async function labelPreparers(ctx: AccessContext, establishmentId: string
   const names = personNames(rows.map((r) => ({ id: r.id, first: r.firstName, last: r.lastName })));
   return rows
     .map((r) => ({ id: r.id, name: names.get(r.id)!.slice(0, 80), team: r.team, today: !!r.today }))
-    .sort((a, b) => Number(b.today) - Number(a.today) || a.name.localeCompare(b.name, "fr"));
+    .sort((a, b) => Number(b.today) - Number(a.today) || compareNoms(a.name, b.name));
 }
 
 /* ──────────────── Impression ──────────────── */
@@ -743,7 +744,7 @@ export async function shelfLifeSettings(ctx: AccessContext, dbx: DB = defaultDb)
         shelfLifeDays: r.shelfLifeDays,
         storageNote: r.storageNote,
       }))
-      .sort((a, b) => a.name.localeCompare(b.name, "fr")),
+      .sort((a, b) => compareNoms(a.name, b.name)),
     items: [...src.items.values()]
       .filter((i) => !i.archivedAt)
       .map((i) => ({
@@ -753,7 +754,7 @@ export async function shelfLifeSettings(ctx: AccessContext, dbx: DB = defaultDb)
         openedShelfLifeDays: i.openedShelfLifeDays,
         thawedShelfLifeDays: i.thawedShelfLifeDays,
       }))
-      .sort((a, b) => a.name.localeCompare(b.name, "fr")),
+      .sort((a, b) => compareNoms(a.name, b.name)),
   };
 }
 

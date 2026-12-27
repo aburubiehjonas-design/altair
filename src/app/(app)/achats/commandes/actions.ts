@@ -28,6 +28,7 @@ import {
   confirmOrder,
   createOrder,
   orderDraftDifferences,
+  rescheduleOrder,
   saveOrderDraft,
   type OrderLinesInput,
 } from "@/lib/services/purchasing/orders";
@@ -158,6 +159,19 @@ export async function confirmOrderAction(f: FormData): Promise<void> {
     await confirmOrder(s.ctx, str(f, "id"));
     revalidatePath("/achats", "layout");
   });
+}
+
+/** Le fournisseur livre un autre jour : la date attendue change, rien n'est envoyé au fournisseur. */
+export async function rescheduleOrderAction(_p: OrderState, f: FormData): Promise<OrderState> {
+  f = asForm(f);
+  const s = await requirePage("purchases.manage");
+  try {
+    await rescheduleOrder(s.ctx, str(f, "id"), str(f, "expectedDate"));
+  } catch (e) {
+    return toError(e);
+  }
+  revalidatePath("/achats", "layout");
+  return { status: "success", message: "Jour de livraison changé. Aucun message n'est parti au fournisseur." };
 }
 
 export async function cancelOrderAction(_p: OrderState, f: FormData): Promise<OrderState> {

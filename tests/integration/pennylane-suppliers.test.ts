@@ -254,6 +254,9 @@ describe("Pennylane dans ALTAIR, lot 2 : fournisseurs", () => {
     expect(calls).toHaveLength(2);
     const ok = { date: "2026-12-10", deadline: "2027-01-09", amountTtc: "120,00", vatRate: "0.2" };
     expect(checkNewInvoice(ok).ttc.toFixed()).toBe("120.00");
+    for (const amountTtc of ["1 234,50 €", "1\u202f234,50", "1.234,50"])
+      expect(checkNewInvoice({ ...ok, amountTtc }).ttc.toFixed()).toBe("1234.50");
+    expect(() => checkNewInvoice({ ...ok, amountTtc: "12 34" })).toThrow(/illisible/);
     expect(() => checkNewInvoice({ ...ok, amountTtc: "" })).toThrow(/Montant/);
     expect(() => checkNewInvoice({ ...ok, date: "2026-02-31" })).toThrow(/Date/);
   });

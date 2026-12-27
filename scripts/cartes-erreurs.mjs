@@ -6,6 +6,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { gzipSync } from "node:zlib";
+import { CONSIGNE, decalerCarte } from "./compilation-rapide.mjs";
 
 const sortie = process.argv[2];
 if (!sortie) throw new Error("Dossier de sortie manquant");
@@ -25,10 +26,13 @@ for (const racine of ["server", "static"]) {
     if (!f.endsWith(".js")) continue;
     const js = join(next, racine, f);
     // Le nom de la carte n'est pas toujours celui du fichier (empreinte différente) : elle est rangée sous le nom du fichier.
-    const nom = /\/\/# sourceMappingURL=([^\s]+\.map)\s*$/.exec(readFileSync(js, "utf8").slice(-500))?.[1];
+    const code = readFileSync(js, "utf8");
+    const nom = /\/\/# sourceMappingURL=([^\s]+\.map)\s*$/.exec(code.slice(-500))?.[1];
     const source = nom && join(dirname(js), decodeURIComponent(nom));
     if (!source || !existsSync(source)) continue;
-    const gz = gzipSync(JSON.stringify(alleger(JSON.parse(readFileSync(source, "utf8")))));
+    const carte = alleger(JSON.parse(readFileSync(source, "utf8")));
+    // Consigne ajoutée en première ligne par compilation-rapide.mjs : la carte descend d'une ligne avec le code.
+    const gz = gzipSync(JSON.stringify(code.startsWith(CONSIGNE) ? decalerCarte(carte) : carte));
     const cible = join(sortie, racine, `${f}.map.gz`);
     mkdirSync(dirname(cible), { recursive: true });
     writeFileSync(cible, gz);

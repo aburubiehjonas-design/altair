@@ -55,11 +55,20 @@ export async function addHygieneProofAction(_p: FormState, f: FormData): Promise
 export async function setHygieneRenewalAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("haccp.manage");
+  let change: boolean;
   try {
-    await setHygieneRenewal(s.ctx, str(f, "establishmentId"), str(f, "trainingId"), str(f, "validUntil") || null);
+    change = await setHygieneRenewal(
+      s.ctx,
+      str(f, "establishmentId"),
+      str(f, "trainingId"),
+      str(f, "validUntil") || null,
+    );
   } catch (e) {
     return toHygieneError(e);
   }
+  // C01-348 : « Rappel retiré » s'affichait alors qu'aucun rappel n'existait.
+  if (!change && !str(f, "validUntil"))
+    return { status: "error", message: "Choisissez la date du rappel : il n'y en a pas encore." };
   revalidatePath("/haccp", "layout");
   return { status: "success", message: str(f, "validUntil") ? "Rappel enregistré." : "Rappel retiré." };
 }

@@ -42,6 +42,8 @@ export type Calcul =
   | { genre: "postes"; sujet: "personnel" | "matiere" | "marge" }
   | { genre: "sauf"; rangs: readonly number[]; dit: string }
   | { genre: "mediane" }
+  /** « C'est normal que lundi soit si bas ? » : ce lundi face aux huit lundis d'avant. */
+  | { genre: "jour_habituel"; jour: string; service: "midi" | "soir" | null }
   | { genre: "duree"; cible: string }
   | { genre: "trimestres" }
   | { genre: "part_jours"; rangs: readonly number[]; dit: string }
@@ -68,8 +70,17 @@ const UNITE = new RegExp(
 );
 const DERNIERE_FOIS = ici("(?:pour )?la derniere fois");
 
+const JOUR_JUGE = `(hier|avant hier|${NOM_DE_JOUR})(?: derniere?)?(?: (?:au |a )?(midi|soir))?`;
+const JUGE =
+  "(?:(?:si|aussi|tres|trop|tellement|vraiment) )?(?:bas|basse|faible|calme|mauvais|mauvaise|haut|fort|forte|bon|creux|mou|nul|vide)";
+const VENTES_DE = "(?:(?:les ventes|le ca|le chiffre(?: d affaires)?|mes ventes|mon ca|mon chiffre) (?:de |d |du )?)?";
+/** Un jour précis à juger. « Un dimanche normal » ou « le lundi » désignent l'habitude elle-même, et non un jour. */
+const JOUR_NORMAL = new RegExp(
+  `^(?:et )?(?:(?:est ce que )?(?:c est|est ce|est il|c etait) (?:bien |vraiment )?(?:normal|bizarre|etrange|inquietant|grave) (?:que |si )?${VENTES_DE}${JOUR_JUGE}(?: (?:soit|est|etait|ait ete|a ete|soient|sont) ${JUGE})?|(?:pourquoi (?:est ce que )?)${VENTES_DE}${JOUR_JUGE}(?: (?:est|etait|a ete|sont|etaient))(?: (?:il|elles))? ${JUGE}|${VENTES_DE}${JOUR_JUGE} (?:c est|c etait|est ce|est|etait|a ete|sont|etaient)(?: (?:il|elles))?(?: (?:normal\\w*|habituel\\w*|comme d habitude|dans la moyenne|dans la norme)| un bon ${NOM_DE_JOUR}| un mauvais ${NOM_DE_JOUR})|(?:est ce que )${VENTES_DE}${JOUR_JUGE} (?:est|etait|a ete|sont|etaient) (?:normal\\w*|habituel\\w*|comme d habitude|dans la moyenne|dans la norme|un (?:bon|mauvais) ${NOM_DE_JOUR})|(?:ca |ventes |chiffre |les ventes |mes ventes |le ca |mon ca )?(?:de |d )?${JOUR_JUGE} par rapport (?:a (?:d habitude|l habitude|la normale|la moyenne|un ${NOM_DE_JOUR} (?:normal|habituel|moyen))|aux autres ${NOM_DE_JOUR}s))$`,
+);
+
 const HORS = ici(
-  "(?:hors|sans|sauf|hormis|excepte)(?: compter)?(?: (?:la|le|les|l|mes))? (a emporter|sur place|uber eats|(?!(?:taxes?|tva|charges?|impots?|vacances|feries?|fermes?|compter|rien|remises?|offerts?|jours?|doute|moi|toi|fiches?|recettes?|prix|familles?|categories?|que|le|la|les|week|ce|cette|erreurs?|personne)(?= |$))[a-z]{3,})",
+  "(?:hors|sans|sauf|hormis|excepte)(?: compter)?(?: (?:la|le|les|l|mes))? (a emporter|sur place|uber eats|(?!(?:taxes?|tva|charges?|impots?|vacances|feries?|fermes?|compter|rien|remises?|offerts?|ventes?|jours?|doute|moi|toi|fiches?|recettes?|prix|familles?|categories?|que|le|la|les|week|ce|cette|erreurs?|personne)(?= |$))[a-z]{3,})",
 );
 const RYTHME = new RegExp(
   "(?<= |^)(?:combien|nombre|ventes?) (?:de |d |des )((?!(?:ca|ventes?|euros?|fois|chiffres?|kilos?|litres?|argent|semaines?|mois|produits?|plats? vendus|articles?|services?|recettes?)(?= |$))[a-z]{3,}(?: (?:de |du |des |d |au |aux |a la )?(?!par |vendu|je |on |nous |en |se )[a-z]+)?) (?:(?:vendue?s?|je|on|nous|vends?|vendons|en moyenne) )*par (semaine|mois)(?= |$)",
@@ -200,6 +211,12 @@ export function calculDemande(
   today: string,
   periode: PeriodeLue | null = lirePeriode(texte, today),
 ): Calcul | null {
+  const juge = JOUR_NORMAL.exec(texte);
+  if (juge) {
+    const mots = juge.slice(1).filter(Boolean) as string[];
+    const service = mots.find((x) => x === "midi" || x === "soir") as "midi" | "soir" | undefined;
+    return { genre: "jour_habituel", jour: mots.find((x) => x !== service)!, service: service ?? null };
+  }
   const autre = AUTRE_SUJET.test(texte);
   const limite = mesureDemande(texte) ?? seuilDemande(texte) ?? ticketsDemandes(texte) ?? limiteDemandee(texte);
   if (limite) return limite;
@@ -497,6 +514,8 @@ export function phraseDuCalcul(c: Calcul): string {
       return `part du ${jourDe(c.rangs)}`;
     case "mediane":
       return "mediane des ventes";
+    case "jour_habituel":
+      return `ventes de ${c.jour} par rapport a d habitude`;
     case "duree":
       return `combien de temps pour faire ${ecrit(c.cible)}`;
     case "trimestres":
@@ -542,6 +561,7 @@ export function suiteDuCalcul(texte: string, c: Calcul): Calcul | null {
   const seuil = suiteDeLaMesure(texte, c) ?? suiteDuSeuil(texte, c);
   if (seuil) return seuil;
   const jour = JOUR_SEUL.exec(texte)?.[1];
+  if (jour && c.genre === "jour_habituel") return { ...c, jour };
   if (jour && (c.genre === "sauf" || c.genre === "part_jours"))
     return calculDemande(`${c.genre === "sauf" ? "ventes sans les" : "part du"} ${jour}`, "2026-01-01", null);
   if (c.genre === "hors") {

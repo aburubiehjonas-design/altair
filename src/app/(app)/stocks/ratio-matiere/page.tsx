@@ -35,7 +35,7 @@ export default async function FoodCostPage({
   const s = await requirePage("stock.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
-  const est = await restaurantDuStock(s.ctx, scope, 2);
+  const est = await restaurantDuStock(s.ctx, scope);
   const header = <ModuleHeader title="Ratio matière" back="/stocks/inventaires" />;
   if (!est)
     return (

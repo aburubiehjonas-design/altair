@@ -36,9 +36,9 @@ describe("accueil « Mes modules »", () => {
       expect(open.length + closed.length).toBe(PACK_CODES.length);
     }
   });
-  it("chef : Marketing mène aux fiches clients ; Finance est nommé fermé", () => {
+  it("chef : Marketing mène aux réservations, qu'il peut ouvrir (C16-234) ; Finance est nommé fermé", () => {
     const { open, closed } = homeModules(PACK_CODES, PACK_CODES, menuOf(ctxOf("chef")));
-    expect(open.find((o) => o.p.code === "marketing")?.href).toBe("/clients");
+    expect(open.find((o) => o.p.code === "marketing")?.href).toBe("/reservations-google");
     expect(closed).toEqual(["Finance"]);
   });
   it("seuls les modules du compte sont lus, dans l'ordre du menu", () => {

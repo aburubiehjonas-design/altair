@@ -1,4 +1,5 @@
 "use client";
+import { compareNoms } from "@/lib/format/ordre";
 import { deNom } from "@/lib/format/lieu";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
@@ -177,9 +178,7 @@ export function RoundForm({
     }
   }
   // Filtre par zone (emplacement de l'équipement) : les lignes masquées gardent leur saisie et partent avec le formulaire.
-  const zones = [...new Set(rows.map((r) => r.location?.trim()).filter((z): z is string => !!z))].sort((a, b) =>
-    a.localeCompare(b, "fr"),
-  );
+  const zones = [...new Set(rows.map((r) => r.location?.trim()).filter((z): z is string => !!z))].sort(compareNoms);
   const [zone, setZone] = useState<string | null>(null);
   const visible = (r: RoundRow) => zone === null || (zone === "" ? !r.location?.trim() : r.location?.trim() === zone);
   return (

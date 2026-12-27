@@ -36,6 +36,7 @@ export function ClosedDays({
   exceptions,
   services,
   manage,
+  canGoogle,
   elsewhere,
   stillOpen,
 }: {
@@ -44,6 +45,8 @@ export function ClosedDays({
   exceptions: Awaited<ReturnType<typeof upcomingExceptions>>;
   services: { id: string; name: string }[];
   manage: boolean;
+  /** Peut ouvrir Référencement. */
+  canGoogle: boolean;
   /** Fermé sur la fiche Google ou dans HACCP, où l'on peut encore réserver. */
   elsewhere: ClosedElsewhere[];
   /** Fermé dans ALTAIR, annoncé ouvert sur la fiche Google. */
@@ -90,9 +93,13 @@ export function ClosedDays({
             </ul>
             <p className="mt-1">
               Si le restaurant ferme ces jours-là, ajoutez-les aux horaires exceptionnels dans{" "}
-              <Link href={`/referencement?e=${establishmentId}`} className="text-accent underline">
-                Référencement
-              </Link>
+              {canGoogle ? (
+                <Link href={`/referencement?e=${establishmentId}`} className="text-accent underline">
+                  Référencement
+                </Link>
+              ) : (
+                "Référencement"
+              )}
               .
             </p>
           </Alert>

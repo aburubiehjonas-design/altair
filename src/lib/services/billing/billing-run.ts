@@ -11,7 +11,7 @@ import { open } from "@/lib/auth/secret-box";
 import { untilMorning } from "@/lib/notify/priority";
 import { writeAudit } from "@/lib/services/core/audit";
 import { enqueueMail, platformMail } from "@/lib/services/core/mail";
-import { assertPlatformAdmin } from "@/lib/services/platform/platform";
+import { PlatformActionError, assertPlatformAdmin } from "@/lib/services/platform/platform";
 import {
   billingAlertMail,
   billingTodoMail,
@@ -45,6 +45,7 @@ import { MARK, dueFreeReminder, missingUntil, warnedOfEnd, type BillingState } f
 import { pluriel } from "@/lib/format/pluriel";
 import {
   accountWithState,
+  billingOpen,
   liveSubscriptions,
   raiseAlert,
   refreshAccess,
@@ -392,21 +393,28 @@ async function mailAlert(tx: Tx, box: Mailbox, a: BillingAccount, organization: 
   if (await enqueueMail(tx, box.organizationId, mail, box.cfg)) await mark(tx, a.organizationId, key, now);
 }
 
+/** Une chose à faire, et la page de l'Admin où elle se fait (C14-223). */
+export type TodoItem = { text: string; href: string };
+const ABOS = "/plateforme/abonnements";
+
 /** Ce que le fondateur a à faire avec sa banque, dit sur l'écran Admin et par e-mail. */
-export async function founderTodo(dbx: DB, now: Date): Promise<string[]> {
+export async function founderTodo(dbx: DB, now: Date): Promise<TodoItem[]> {
   const today = parisDay(now);
-  const items: string[] = [];
+  const items: TodoItem[] = [];
+  const add = (href: string, text: string) => items.push({ href, text });
   const waiting = await waitingDebits(dbx);
   if (waiting.length) {
     const total = centsLabel(waiting.reduce((n, i) => n + i.ttcCents, 0));
     const on = batchDay(waiting.map(debitDay), today);
-    items.push(
+    add(
+      `${ABOS}/prelevements`,
       `Créer le fichier ${waiting.length > 1 ? `de ${pluriel(waiting.length, "prélèvement")}` : "d'un prélèvement"} (${total}) et l'envoyer à la banque pour un débit le ${dayFr(on)}.`,
     );
   }
   const unsent = (await unsentDebits(dbx)).filter((i) => i.issuedOn < today);
   if (unsent.length)
-    items.push(
+    add(
+      "/plateforme/site#pf-mail",
       `${pluriel(unsent.length, "facture")} pas encore ${unsent.length > 1 ? "envoyées" : "envoyée"} par e-mail, donc pas ${unsent.length > 1 ? "prélevables" : "prélevable"} : vérifier la boîte e-mail d'ALTAIR.`,
     );
   const L = schema.billingBatches;
@@ -417,7 +425,8 @@ export async function founderTodo(dbx: DB, now: Date): Promise<string[]> {
     .orderBy(asc(L.collectOn));
   for (const b of late)
     if (today >= addBankDays(b.collectOn, 2))
-      items.push(
+      add(
+        `${ABOS}/prelevements/${b.id}`,
         `Fichier ${b.reference} : regarder votre compte, signaler les refus, puis confirmer que le reste est encaissé.`,
       );
   const [declared] = await dbx
@@ -425,7 +434,8 @@ export async function founderTodo(dbx: DB, now: Date): Promise<string[]> {
     .from(I)
     .where(and(eq(I.status, "a-regler"), isNotNull(I.declaredAt)));
   if (declared?.n)
-    items.push(
+    add(
+      `${ABOS}/impayes`,
       `${pluriel(declared.n, "virement annoncé", "virements annoncés")} par des membres, à vérifier sur votre compte.`,
     );
   return items;
@@ -433,7 +443,7 @@ export async function founderTodo(dbx: DB, now: Date): Promise<string[]> {
 
 const TODO_KIND = "abonnement-fondateur";
 async function mailTodo(dbx: DB, box: Mailbox, now: Date) {
-  const items = await founderTodo(dbx, now);
+  const items = (await founderTodo(dbx, now)).map((t) => t.text);
   if (!items.length) return;
   const X = schema.emailOutbox;
   const mail = billingTodoMail({
@@ -608,30 +618,37 @@ async function checkInvoices(dbx: DB, now: Date) {
     );
 }
 
-/** Membres inscrits avant l'offre payante et pas encore passés dessus. */
-export async function membersWithoutOffer(adminUserId: string, dbx: DB = defaultDb) {
+/** Membres inscrits avant l'offre payante et pas encore passés dessus ; `only` : ce membre seulement. */
+export async function membersWithoutOffer(adminUserId: string, dbx: DB = defaultDb, only?: string) {
   return withoutTenant(async () => {
     await assertPlatformAdmin(adminUserId, dbx);
     return dbx
       .select({ id: schema.organizations.id, name: schema.organizations.name })
       .from(schema.organizations)
       .leftJoin(B, eq(B.organizationId, schema.organizations.id))
-      .where(and(realAccount(dbx), isNull(B.organizationId)))
+      .where(and(realAccount(dbx), isNull(B.organizationId), only ? eq(schema.organizations.id, only) : undefined))
       .orderBy(asc(schema.organizations.createdAt));
   });
 }
 
+/** Ce membre peut recevoir l'offre, seul : abonnements ouverts, et inscrit avant l'offre payante (C14-225). */
+export const canReceiveOffer = async (adminUserId: string, organizationId: string, dbx: DB = defaultDb) =>
+  (await membersWithoutOffer(adminUserId, dbx, organizationId)).length > 0 && (await billingOpen(dbx));
+
 /**
  * Geste du fondateur : les membres déjà inscrits reçoivent l'offre de lancement (6 mois à partir d'aujourd'hui) et un
- * e-mail d'information. Tous la gardent, même au-delà de dix : ils étaient là avant l'offre payante.
+ * e-mail d'information. Tous la gardent, même au-delà de dix : ils étaient là avant l'offre payante. `only` : un seul
+ * membre, pour essayer d'abord (C14-225) ; les autres comptes sans offre ne la reçoivent alors pas d'office.
  */
 export async function openOfferToMembers(
   adminUserId: string,
   meta: { ip: string | null },
   dbx: DB = defaultDb,
   now = new Date(),
+  only?: string,
 ): Promise<{ members: number; mails: number; mailOrganizationId: string | null }> {
-  const members = await membersWithoutOffer(adminUserId, dbx);
+  const members = await membersWithoutOffer(adminUserId, dbx, only);
+  if (only && !members.length) throw new PlatformActionError("Ce membre a déjà une offre, ou n'est plus un client.");
   return withoutTenant(async () => {
     const box = await platformMail(dbx);
     let done = 0,
@@ -645,11 +662,11 @@ export async function openOfferToMembers(
         if (box && (await send(tx, box, { organizationId: m.id, organization: m.name }, notice, now))) mails++;
       });
     await writeAudit(dbx, {
-      organizationId: null,
+      organizationId: only ?? null,
       userId: adminUserId,
-      action: OPENED,
-      entityType: "platform_settings",
-      entityId: "1",
+      action: only ? "platform.billing_open_one" : OPENED,
+      entityType: only ? "billing_account" : "platform_settings",
+      entityId: only ?? "1",
       after: { members: done, mails },
       ip: meta.ip,
     });

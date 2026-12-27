@@ -11,6 +11,7 @@
  * Les minutes sont rattachées aux jours dans l'ordre chronologique des shifts de la semaine (les dernières heures
  * de la semaine portent la majoration).
  */
+import { pushTo } from "@/lib/cache/memo";
 import { D, toDecimal } from "./decimal";
 import { Money } from "./money";
 import { chargeRateAt, type ChargeRateVersion } from "./payroll-cost";
@@ -152,8 +153,7 @@ export function computeShiftCostStrip(input: StripInput): StripResult {
   let missingCoef = false;
 
   const byEmp = new Map<string, CostShift[]>();
-  for (const s of input.shifts)
-    if (s.minutes > 0 && perDay.has(s.date)) byEmp.set(s.employeeId, [...(byEmp.get(s.employeeId) ?? []), s]);
+  for (const s of input.shifts) if (s.minutes > 0 && perDay.has(s.date)) pushTo(byEmp, s.employeeId, s);
   for (const [id, list] of byEmp) {
     const e: CostEmployee = emp.get(id) ?? { id, rate: null, weeklyMinutes: null, flatRate: false };
     list.sort((a, b) => (a.date === b.date ? (a.startTime < b.startTime ? -1 : 1) : a.date < b.date ? -1 : 1));

@@ -48,6 +48,16 @@ const D = schema.safetyDevices,
   Q = schema.equipment;
 const fr = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
 const uuid = z.string().uuid();
+/** « Zoé  MARTIN » et « martin zoe » : la même personne, le même endroit. */
+const nameKey = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .sort()
+    .join(" ");
 const opt = (max: number, label: string) =>
   z
     .string()
@@ -414,6 +424,35 @@ export async function addSafetyDevices(
   });
 }
 
+/**
+ * Emplacements qui avaient déjà un moyen de secours du même type : la même liste collée deux fois doublait le registre sans
+ * un mot (C06-222). Deux extincteurs au même endroit restent permis.
+ */
+export async function alreadyPlaced(
+  ctx: AccessContext,
+  written: readonly { id: string; establishmentId: string; kind: string; location: string }[],
+  dbx: DB = defaultDb,
+): Promise<string[]> {
+  assertPermission(ctx, "compliance.manage");
+  const [first] = written;
+  if (!first) return [];
+  await requireEstablishment(ctx, first.establishmentId, dbx);
+  const there = await dbx
+    .select({ id: D.id, location: D.location })
+    .from(D)
+    .where(
+      and(
+        eq(D.organizationId, ctx.organizationId),
+        eq(D.establishmentId, first.establishmentId),
+        eq(D.kind, first.kind),
+        isNull(D.archivedAt),
+      ),
+    );
+  const mine = new Set(written.map((x) => x.id));
+  const known = new Set(there.filter((x) => !mine.has(x.id)).map((x) => nameKey(x.location)));
+  return written.filter((x) => known.has(nameKey(x.location))).map((x) => x.location);
+}
+
 /** Corrige un moyen de secours (emplacement, précision, date) sans le retirer puis le ressaisir. */
 export async function updateSafetyDevice(
   ctx: AccessContext,
@@ -726,6 +765,37 @@ export async function addAccident(
   assertPermission(ctx, "compliance.manage");
   const d = await readAccident(ctx, input, today, now, dbx);
   return dbx.transaction((tx) => insertAccident(ctx, d, tx));
+}
+
+/**
+ * Un collègue a déjà noté cette personne ce jour-là : le registre portait deux numéros pour un même accident, sans un mot
+ * (C06-221). Le nom est chiffré en base : il se compare une fois lu.
+ */
+export async function sameAccident(
+  ctx: AccessContext,
+  row: { id: string; establishmentId: string; employeeId: string | null; personName: string; occurredOn: string },
+  dbx: DB = defaultDb,
+): Promise<number | null> {
+  assertPermission(ctx, "compliance.manage");
+  await requireEstablishment(ctx, row.establishmentId, dbx);
+  const there = await dbx
+    .select({ id: A.id, no: A.recordNo, employeeId: A.employeeId, personName: A.personName })
+    .from(A)
+    .where(
+      and(
+        eq(A.organizationId, ctx.organizationId),
+        eq(A.establishmentId, row.establishmentId),
+        eq(A.occurredOn, row.occurredOn),
+        isNull(A.cancelledAt),
+      ),
+    )
+    .orderBy(asc(A.recordNo));
+  const same = there.find(
+    (x) =>
+      x.id !== row.id &&
+      ((!!row.employeeId && x.employeeId === row.employeeId) || nameKey(x.personName) === nameKey(row.personName)),
+  );
+  return same?.no ?? null;
 }
 
 const CORRECTED = /^Corrigé, voir le n° (\d+)$/;

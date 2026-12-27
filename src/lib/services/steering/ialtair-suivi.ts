@@ -1,7 +1,8 @@
 /** Réponses d'IA.LTAIR sur le matériel en panne et les clients fidèles. Lecture seule. */
 import { pluriel } from "@/lib/format/pluriel";
 import { normaliser } from "@/lib/ialtair/texte";
-import { valeur } from "@/lib/ialtair/reponse";
+import { minuscule, valeur } from "@/lib/ialtair/reponse";
+import { lirePeriode, type PeriodeLue } from "@/lib/ialtair/periode";
 import { dayWords } from "@/lib/maintenance/passage";
 import { issueSeverityLabel, issueStatusLabel } from "@/lib/ops/rules";
 import { equipmentRegister, listIssues } from "@/lib/services/compliance/maintenance";
@@ -13,6 +14,9 @@ import { LIGNES_MAX, SITES_MAX, blocChiffres, lienSite, type Reponseur } from "@
 const frDate = (d: string) => d.split("-").reverse().join("/");
 /** Jour de Paris d'un instant, écrit JJ/MM/AAAA. */
 const jourDe = (x: Date) => x.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
+
+/** Le même jour, écrit AAAA-MM-JJ. */
+const jourIso = (x: Date) => x.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
 
 /** « Quels équipements sont en panne ? », « quels entretiens à prévoir ? » : le module Maintenance, et non l'hygiène. */
 export const pannes: Reponseur = async (d) => {
@@ -119,11 +123,17 @@ export const pannes: Reponseur = async (d) => {
       liens,
     });
   }
+  // « Combien de fois le frigo est tombé en panne cette année ? » : les pannes réparées comptent aussi (C15-997).
+  const compte = /(?<= |^)(?:combien de (?:fois|pannes?)|historique|deja (?:tombee?|eu))(?= |$)/.test(d.ecrit);
+  const annee = lirePeriode("cette annee", d.today)!;
+  const p: PeriodeLue | null = compte ? (d.periode ?? { ...annee, parDefaut: true }) : null;
   const toutes = (
     await Promise.all(
-      sites.map(async (s) => (await listIssues(d.ctx, s.id, { openOnly: true })).map((x) => ({ s, x }))),
+      sites.map(async (s) => (await listIssues(d.ctx, s.id, { openOnly: !compte })).map((x) => ({ s, x }))),
     )
-  ).flat();
+  )
+    .flat()
+    .filter(({ x }) => !p || (jourIso(x.reportedAt) >= p.entiere.from && jourIso(x.reportedAt) <= p.entiere.to));
   // « Le frigo est en panne » : les pannes de ce matériel d'abord, s'il est reconnu.
   const mots = new Set(
     d.texte.split(" ").filter((m) => m.length > 3 && !/^(?:panne|pannes|marche|plus|equipements?)$/.test(m)),
@@ -133,6 +143,43 @@ export const pannes: Reponseur = async (d) => {
       .split(" ")
       .some((m) => mots.has(m)),
   );
+  if (compte) {
+    const nomme = [...mots].find((m) =>
+      /^(?:frigos?|refrigerateurs?|congelateurs?|fours?|lave|hotte|friteuses?|chambres?|vitrines?|machines?|grille|plaques?)$/.test(
+        m,
+      ),
+    );
+    // « Frigo » et « réfrigérateur » nomment le même appareil.
+    const famille = nomme && (/^(?:frigo|refrig)/.test(nomme) ? /frigo|refrig/ : new RegExp(nomme.replace(/s$/, "")));
+    const comptees = famille ? toutes.filter(({ x }) => famille.test(normaliser(x.equipmentName))) : toutes;
+    return blocChiffres("pannes", d, p, {
+      titre: "Pannes signalées",
+      texte: comptees.length
+        ? `${pluriel(comptees.length, "panne signalée", "pannes signalées")}${nomme ? " pour cet appareil" : ""} (${minuscule(p!.dit)}), réparées ou non.`
+        : `Aucune panne signalée${nomme ? " pour cet appareil" : ""} dans ALTAIR (${minuscule(p!.dit)}).`,
+      chiffres: [],
+      certitude: "partielle",
+      sources: ["Administratif › pannes signalées"],
+      ...(comptees.length
+        ? {
+            tableau: {
+              colonnes: ["Équipement", "Problème", "Signalée le", "État"],
+              lignes: comptees
+                .slice(0, LIGNES_MAX)
+                .map(({ s, x }) => [
+                  avecSite(s.name, x.equipmentName),
+                  x.title,
+                  jourDe(x.reportedAt),
+                  issueStatusLabel(x.status),
+                ]),
+              ...(comptees.length > LIGNES_MAX ? { reste: `${comptees.length - LIGNES_MAX} autres pannes.` } : {}),
+            },
+          }
+        : {}),
+      aSavoir: ["Je compte seulement les pannes signalées dans ALTAIR."],
+      liens,
+    });
+  }
   const lus = visees.length ? visees : toutes;
   const arret = lus.filter(({ x }) => x.severity === "bloquant").length;
   return blocChiffres("pannes", d, null, {

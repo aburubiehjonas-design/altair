@@ -695,8 +695,10 @@ export type SocialComment = {
   author: string | null;
   text: string;
   createdAt: string;
-  /** La page ou le compte a déjà répondu sous ce commentaire. */
+  /** La page ou le compte a déjà répondu sous ce commentaire, et son auteur n'a pas posé d'autre question depuis. */
   answered: boolean;
+  /** Ce que l'auteur a ajouté après la dernière réponse du restaurant (tour 89). */
+  suite?: { text: string; createdAt: string };
 };
 export const COMMENT_MAX_CHARS = 2200;
 export const COMMENT_WITHOUT_TEXT = "(photo, GIF ou autocollant, sans texte)";
@@ -737,8 +739,8 @@ export async function readComments(
   for (let page = 0; page < COMMENT_PAGES; page++) {
     const b = await call(fetcher, c.token, "GET", `/${mediaId}/comments`, {
       fields: ig
-        ? "id,text,username,timestamp,replies.limit(20){username}"
-        : "id,message,from,created_time,comments.limit(20){from}",
+        ? "id,text,username,timestamp,replies.limit(50){username,text,timestamp}"
+        : "id,message,from,created_time,comments.limit(50){from,message,created_time}",
       limit: "50",
       // Facebook rend d'abord les plus anciens ; Instagram, déjà les plus récents.
       ...(ig ? {} : { order: "reverse_chronological" }),
@@ -768,13 +770,26 @@ export async function readComments(
     if (!/^\d{4}-\d{2}-\d{2}/.test(at)) continue;
     const sub = ((ig ? r.replies : r.comments) as { data?: unknown } | undefined)?.data;
     const replies = Array.isArray(sub) ? (sub as Record<string, unknown>[]) : [];
-    const answered = replies.some((x) =>
-      ig
-        ? !!own && typeof x.username === "string" && x.username.toLowerCase() === own
-        : (x.from as { id?: unknown } | undefined)?.id === c.pageId,
-    );
+    const who = (x: Record<string, unknown>) =>
+      ig ? str(x.username, 60)?.toLowerCase() : (x.from as { id?: unknown } | undefined)?.id;
+    const when = (x: Record<string, unknown>) => Date.parse(String(ig ? x.timestamp : x.created_time)) || 0;
+    const ours = replies.filter((x) => (ig ? !!own && who(x) === own : who(x) === c.pageId));
+    // « Et le dimanche ? » après notre réponse : le commentaire restait « Répondu » et la question n'était jamais montrée
+    // (tour 89). Un simple « Merci ! » est montré sans rouvrir le commentaire.
+    const lastOurs = Math.max(0, ...ours.map(when));
+    const author = who(r);
+    const then = lastOurs
+      ? replies.filter((x) => author && who(x) === author && when(x) > lastOurs).sort((a, b) => when(a) - when(b))
+      : [];
+    const suite = then.length
+      ? {
+          text: then.map((x) => str(ig ? x.text : x.message, COMMENT_MAX_CHARS) || COMMENT_WITHOUT_TEXT).join("\n"),
+          createdAt: String(ig ? then.at(-1)!.timestamp : then.at(-1)!.created_time),
+        }
+      : undefined;
+    const answered = ours.length > 0 && !(suite && /[?？؟]/.test(suite.text));
     const from = ig ? str(r.username, 60) : str((r.from as { name?: unknown } | undefined)?.name, 120);
-    out.push({ id: r.id, network, author: from, text, createdAt: at, answered });
+    out.push({ id: r.id, network, author: from, text, createdAt: at, answered, ...(suite ? { suite } : {}) });
   }
   return { comments: out, more };
 }
@@ -1148,7 +1163,14 @@ function mockResponse(method: string, url: URL, body: URLSearchParams): { status
                 text: x.t,
                 username: x.a,
                 timestamp: new Date(base - i * 3_600_000).toISOString(),
-                replies: { data: x.r ? [{ username: "altair_test" }] : [] },
+                replies: {
+                  data: x.r
+                    ? [
+                        { username: "altair_test", text: "Merci !", timestamp: new Date(base).toISOString() },
+                        { username: x.a, text: "À bientôt", timestamp: new Date(base + 3_600_000).toISOString() },
+                      ]
+                    : [],
+                },
               }
             : {
                 id: `${p.split("/")[1]}_${i + 1}`,

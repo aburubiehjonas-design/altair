@@ -1,4 +1,5 @@
 "use client";
+import { compareNoms } from "@/lib/format/ordre";
 import { trouveMots } from "@/lib/format/sans-accent";
 import { inPhoneBrowser } from "@/lib/pwa/app-files";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -118,8 +119,7 @@ export function LabelForm({
     return choices
       .filter((c) => trouveMots(c.name, q))
       .sort(
-        (a, b) =>
-          rank(a) - rank(b) || Number(b.days !== null) - Number(a.days !== null) || a.name.localeCompare(b.name, "fr"),
+        (a, b) => rank(a) - rank(b) || Number(b.days !== null) - Number(a.days !== null) || compareNoms(a.name, b.name),
       );
   }, [choices, q, recents, kind]);
 
@@ -273,7 +273,7 @@ export function LabelForm({
                 onClick={() => open(freeChoice(q.trim()))}
                 className="flex h-full min-h-[88px] w-full flex-col items-start justify-center rounded-2xl border border-dashed border-border bg-surface p-3 text-left text-sm text-muted touch-manipulation hover:bg-surface-2"
               >
-                <span className="line-clamp-2 max-w-full wrap-anywhere font-semibold text-fg">
+                <span className="line-clamp-3 max-w-full wrap-anywhere font-semibold text-fg">
                   {q.trim() ? `« ${q.trim()} »` : `Autre ${freeNoun}`}
                 </span>
                 {kind === "production" ? "sans fiche technique" : "hors de la base"}
@@ -289,7 +289,7 @@ export function LabelForm({
                 data-label-choice={c.name}
                 className="flex h-full min-h-[88px] w-full flex-col items-start justify-between gap-2 rounded-2xl border border-border bg-surface p-3 text-left shadow-xs touch-manipulation hover:border-border-strong hover:bg-surface-2 active:bg-accent-soft"
               >
-                <span className="line-clamp-2 min-w-0 max-w-full wrap-anywhere text-body font-semibold leading-snug text-fg">
+                <span className="line-clamp-3 min-w-0 max-w-full wrap-anywhere text-body font-semibold leading-snug text-fg">
                   {c.name}
                 </span>
                 <span className="flex flex-wrap items-center gap-1.5 text-xs">

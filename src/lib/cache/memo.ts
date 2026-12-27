@@ -20,15 +20,20 @@ export function memoize<K extends string | number, V extends NonNullable<unknown
   };
 }
 
+/**
+ * Ajoute `value` à la liste rangée sous `key`. Recopier la liste à chaque ajout (`[...(m.get(k) ?? []), v]`) coûte le carré de
+ * sa longueur : 20 000 lignes d'un même mois figeaient le site 2 secondes (C13-225).
+ */
+export function pushTo<K, T>(map: Map<K, T[]>, key: K, value: T): void {
+  const list = map.get(key);
+  if (list) list.push(value);
+  else map.set(key, [value]);
+}
+
 /** Lignes rangées par clé en un seul passage (au lieu de refiltrer toute la liste pour chaque jour de chaque salarié). */
 export function groupBy<T>(rows: readonly T[], key: (r: T) => string): Map<string, T[]> {
   const m = new Map<string, T[]>();
-  for (const r of rows) {
-    const k = key(r);
-    const l = m.get(k);
-    if (l) l.push(r);
-    else m.set(k, [r]);
-  }
+  for (const r of rows) pushTo(m, key(r), r);
   return m;
 }
 

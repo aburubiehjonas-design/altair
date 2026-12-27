@@ -4,6 +4,7 @@
  * chaque fournisseur avec son prix. Un fournisseur ou un produit déjà présent (même nom) est repris, jamais dupliqué ; sur une
  * fiche existante, seuls les champs vides sont complétés. Les logos sont cherchés ensuite (`fetchSupplierLogos`).
  */
+import { pushTo } from "@/lib/cache/memo";
 import { and, eq, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -211,7 +212,7 @@ export async function importCatalogue(
   const touched = new Set<string>();
   const bySupplier = new Map<string, ArticleCandidate[]>();
   for (const a of file.articles) {
-    if (ids.has(a.supplierKey)) bySupplier.set(a.supplierKey, [...(bySupplier.get(a.supplierKey) ?? []), a]);
+    if (ids.has(a.supplierKey)) pushTo(bySupplier, a.supplierKey, a);
   }
   for (const [k, list] of bySupplier) {
     const supplierId = ids.get(k)!;

@@ -99,7 +99,7 @@ describe("Agrégation des réceptions (décimal exact)", () => {
   });
   it("top produits : quantités et fournisseurs cumulés, limité", () => {
     const t = topProducts(lines, month, 2);
-    expect(t.map((x) => [x.name, x.ht.toFixed(), x.quantity.toString(), x.supplierNames])).toEqual([
+    expect(t.map((x) => [x.name, x.ht.toFixed(), x.quantity?.toString(), x.supplierNames])).toEqual([
       ["Bœuf", "120.00", "6", ["B"]],
       ["Tomate", "15.30", "6.6", ["A", "B"]],
     ]);

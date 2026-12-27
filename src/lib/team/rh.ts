@@ -5,6 +5,7 @@
  * - `watchItems` : ce qui demande une action (fin d'essai, titre de séjour, fin de CDD, visite médicale, CP N-1,
  *   bande d'heures, DPAE, documents à signer). Une alerte n'empêche rien : il planifie librement.
  */
+import { extensionText, type TrialExtension } from "./trial-extension";
 import { D } from "@/lib/finance/decimal";
 import { addMonths } from "./development";
 import { isEmployment } from "./embauches";
@@ -208,6 +209,8 @@ export interface WatchEmployee {
   position: string | null;
   /** Contrat (ou dernier avenant) en cours. */
   contract: { kind: string; startDate: string; endDate: string | null; trialEndDate: string | null } | null;
+  /** Fin d'essai repoussée par les absences (C02-239). */
+  trialExtended?: TrialExtension | null;
   /** Début du premier contrat (ancienneté). */
   hiredOn: string | null;
   /** Contrats qui commencent (racines) sans DPAE enregistrée. */
@@ -301,15 +304,18 @@ export function watchItems(
         href: `${fiche(e.id)}?onglet=contrats`,
         action: "Contrat",
       });
-    else if (c?.trialEndDate && c.trialEndDate >= today) {
-      const n = daysBetween(today, c.trialEndDate);
+    else if (c?.trialEndDate && (e.trialExtended?.end ?? c.trialEndDate) >= today) {
+      // Rappel à la fin d'origine d'abord : décider avant elle reste toujours possible. Passée, la fin repoussée la remplace.
+      const x = e.trialExtended;
+      const on = c.trialEndDate >= today ? c.trialEndDate : x!.end;
+      const n = daysBetween(today, on);
       if (n <= 15)
         out.push({
           key: `essai-${e.id}`,
           severity: n <= 7 ? "rouge" : "orange",
           title: "Fin de période d'essai",
-          date: c.trialEndDate,
-          detail: `${e.name}${e.position ? `, ${e.position}` : ""} · le ${frShort(c.trialEndDate)} (${inDays(n)})`,
+          date: on,
+          detail: `${e.name}${e.position ? `, ${e.position}` : ""} · le ${frShort(on)} (${inDays(n)})${x ? ` · ${on === c.trialEndDate ? extensionText(x) : `${x.days} jour${x.days > 1 ? "s" : ""} d'absence compris`}` : ""}`,
           who: [who],
           href: fiche(e.id),
           action: "Fiche",

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { proposePlanning, type AutoPlanningInput, type HistoryShift } from "@/lib/team/auto-planning";
+import { revenueBasis } from "@/lib/team/auto-planning-habitudes";
 import { checkEmployeeWeek, weekDates, workedMinutes } from "@/lib/team/planning";
 
 const MONDAY = "2026-12-07";
@@ -241,6 +242,89 @@ describe("planning proposé (TEAM-AUTO-001)", () => {
     );
     const minutes = part.shifts.filter((s) => s.employeeId).reduce((n, s) => n + workedMinutes(s), 0);
     expect(minutes).toBe(8 * 60);
+  });
+
+  it("coupure : jamais plus de 13 h entre le début et la fin de la journée (C12-202)", async () => {
+    const tue = plus(MONDAY, 1);
+    const habit = (startTime: string, endTime: string) =>
+      Array.from({ length: 8 }, (_, w) => ({
+        employeeId: "s1",
+        team: "Salle",
+        date: plus(tue, -7 * (w + 1)),
+        startTime,
+        endTime,
+        breakMinutes: 0,
+        tag: null,
+      }));
+    const who = async (evening: string) => {
+      const r = await proposePlanning(
+        base({
+          targetProductivityHt: null,
+          history: [...habit("08:00", "12:00"), ...habit(evening, "23:30")],
+          employees: base().employees.filter((e) => e.id === "s1"),
+        }),
+      );
+      const plan = r.shifts.map((s) => ({ ...s, id: s.key }));
+      expect(checkEmployeeWeek("s1", "Salle", MONDAY, plan, []).filter((a) => a.rule === "amplitude")).toEqual([]);
+      return r.shifts.map((s) => s.employeeId);
+    };
+    expect(await who("19:00")).toEqual(["s1", null]);
+  });
+
+  it("coupure de 13 h tout juste : proposée", async () => {
+    const tue = plus(MONDAY, 1);
+    const day = (startTime: string, endTime: string) =>
+      Array.from({ length: 8 }, (_, w) => ({
+        ...{ employeeId: "s1", team: "Salle", breakMinutes: 0, tag: null },
+        date: plus(tue, -7 * (w + 1)),
+        startTime,
+        endTime,
+      }));
+    const r = await proposePlanning(
+      base({
+        targetProductivityHt: null,
+        history: [...day("10:00", "14:00"), ...day("19:00", "23:00")],
+        employees: base().employees.filter((e) => e.id === "s1"),
+      }),
+    );
+    expect(r.shifts.map((s) => s.employeeId)).toEqual(["s1", "s1"]);
+  });
+
+  it("ventes et heures des mêmes semaines, jusqu'à la dernière vente reçue (C12-203)", () => {
+    const week = (w: number) => plus(MONDAY, -7 * w);
+    const shift = (date: string) => ({ date, startTime: "10:00", endTime: "15:00", breakMinutes: 0 });
+    const eight = new Map([1, 2, 3, 4, 5, 6, 7, 8].map((w) => [week(w), "1000.10"]));
+    // Quatre semaines de planning, huit de ventes : quatre de chaque.
+    expect(
+      revenueBasis(
+        [1, 2, 3, 4].map((w) => shift(week(w))),
+        eight,
+        4,
+      ),
+    ).toEqual({ revenueHt: "4000.40", minutes: 1200 });
+    expect(
+      revenueBasis(
+        [1, 2, 3].map((w) => shift(week(w))),
+        eight,
+        4,
+      ),
+    ).toBeNull();
+    // Le lendemain de la dernière vente reçue ne compte pas.
+    expect(
+      revenueBasis([1, 2, 3, 4].map((w) => shift(week(w))).concat(shift(plus(week(1), 1))), eight, 4)!.minutes,
+    ).toBe(1200);
+    expect(revenueBasis([shift(week(1))], new Map(), 1)).toBeNull();
+  });
+
+  it("dit pourquoi cette personne, et pourquoi rien (C12-206)", async () => {
+    const alone = (contractMinutes: number | null) =>
+      proposePlanning(base({ employees: [{ ...base().employees[2]!, contractMinutes }] }));
+    expect((await alone(null)).shifts.find((s) => s.employeeId)!.reason).toMatch(/sans heures de contrat connues/);
+    expect((await alone(60)).shifts.find((s) => s.employeeId)!.reason).toMatch(/au-delà de son contrat/);
+    const none = await proposePlanning(
+      base({ days: weekDates(MONDAY).map((date) => ({ date, forecastHt: "0", closed: false, labels: [] })) }),
+    );
+    expect(none.days[1]!.note).toMatch(/Aucune vente prévue/);
   });
 
   it("120 salariés : le site répond aux autres personnes pendant la proposition (C13-209)", async () => {

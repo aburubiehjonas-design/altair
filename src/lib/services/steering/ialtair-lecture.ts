@@ -102,17 +102,24 @@ export async function completerQuestion(
     /^(?:et |quand finit |quand se termine )*(?:son |sa |ses |combien de (?:jours de )?)(contrat|planning|horaires|heures|retards|absences|conges|repos|visite medicale)( (?:finit|se termine|commence) quand| cette semaine| ce mois(?: ci)?| la semaine (?:derniere|prochaine))?$/.exec(
       normaliser(brut),
     );
+  // « Lou est arrivée quand ? », puis « elle a combien de congés ? » : son solde.
+  const sesConges =
+    /^(?:et )?(?:(?:il|elle) (?:a|lui reste) combien de (?:jours de )?conges?|combien (?:de conges? (?:il|elle) a|il lui reste de (?:jours de )?conges?)|il lui reste combien de (?:jours de )?conges?)(?: restants?)?$/.test(
+      normaliser(brut),
+    );
   const surQui = avant?.precision ?? avant?.question;
   if (
     surQui &&
     avant!.sujets.some((x) => SUR_UNE_PERSONNE.has(x)) &&
-    (pronom.test(normaliser(brut)) || COUTE.test(normaliser(brut)) || sien)
+    (pronom.test(normaliser(brut)) || COUTE.test(normaliser(brut)) || sien || sesConges)
   ) {
     const d = { ctx, ids: tousSites.map((s) => s.id), today };
     const cites = (await presence.personnesDites(d, normaliser(surQui), true))?.cites ?? [];
     // « Combien ça me coûte ? » après ses heures : sa rémunération, qui reste dans sa fiche.
     if (cites.length === 1 && COUTE.test(normaliser(brut)))
       brut = `combien coute ${normaliser(presence.nomDe(cites[0]!)).split(" ")[0]}`;
+    else if (cites.length === 1 && sesConges)
+      brut = `solde de conges de ${normaliser(presence.nomDe(cites[0]!)).split(" ")[0]}`;
     else if (cites.length === 1 && sien)
       brut = `${sien[1]} de ${normaliser(presence.nomDe(cites[0]!)).split(" ")[0]}${sien[2] ?? ""}`;
     else if (cites.length === 1) brut = normaliser(brut).replace(pronom, `${normaliser(presence.nomDe(cites[0]!))} `);
@@ -177,6 +184,7 @@ export function situerQuestion(
   avant: Contexte | null,
 ): Pick<Echange, "brut" | "avant" | "suiteLue" | "site" | "rel" | "rang" | "posee" | "l"> {
   const { today, tousSites } = d;
+  const ecrit = normaliser(brut);
   // « Charges du café », puis « sans les salaires ? » : réécrite, la question reste sur la même adresse.
   const suiteLue = avant
     ? (relireApresUneRegle(normaliser(brut), avant.derniere ?? "") ??
@@ -199,7 +207,10 @@ export function situerQuestion(
   const rang =
     rel?.genre === "autre" && rel.question.startsWith("et par rapport a ")
       ? rangDemande(normaliser(site.texte || brut))
-      : null;
+      : // « Mars ou avril, lequel est le mieux ? » : le meilleur des deux est nommé.
+        /(?<= |^)(?:lequel|laquelle)(?= )/.test(ecrit)
+        ? rangDemande(ecrit)
+        : null;
   const posee = normaliser(rel?.genre === "autre" ? rel.question : site.texte || brut);
   const relu = relireRaccourci(posee);
   // « Évolution des salaires sur 6 mois », puis « et la marge » : les six mêmes mois, et non les douze d'une première question.

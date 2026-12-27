@@ -150,6 +150,8 @@ export function potentialSaving(input: {
   lastPaidNormalized: DecimalInput | null;
   best: DecimalInput | null;
   quantity12mInBase: DecimalInput | null;
+  /** Unité du produit changée dans l'année : ses quantités ne s'additionnent pas. */
+  unitChanged?: boolean;
   baseLabel: string;
   firstPurchaseDate: string | null;
   today: string;
@@ -180,6 +182,8 @@ export function potentialSaving(input: {
   if (input.lastPaidNormalized === null)
     return missing("Aucun prix payé comparable (unité incompatible ou aucun achat).");
   if (input.best === null) return missing("Aucune offre comparable.");
+  if (input.unitChanged)
+    return missing("Unité du produit changée depuis moins d'un an : les quantités achetées mélangent deux unités.");
   if (input.quantity12mInBase === null) return missing("Quantité achetée non convertible dans l'unité de comparaison.");
   const q = toDecimal(input.quantity12mInBase, "quantité");
   if (q.lte(0)) return missing("Aucune quantité achetée sur les 12 derniers mois.");
