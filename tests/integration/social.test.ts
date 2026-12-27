@@ -322,6 +322,22 @@ describe("réseaux sociaux : publication sans accès Meta puis avec accès véri
       unit: "count",
     });
     expect(all.figures.find((f) => f.key === "social.likes")?.value).toBe("23");
+    // Tour 92 : introuvable chez Meta, la publication le dit ; relue plus tard, la marque s'en va.
+    const partie: MetaFetcher = async () => ({
+      status: 400,
+      text: async () => JSON.stringify({ error: { code: 100, error_subcode: 33, message: "does not exist" } }),
+    });
+    const marques = async () =>
+      (await db.select({ x: schema.socialPosts.external }).from(schema.socialPosts)).flatMap(({ x }) =>
+        Object.values(x).filter((e) => e.retiree),
+      );
+    await refreshSocialStats(new Date(later.getTime() + 7 * 3_600_000), db, partie);
+    expect((await marques()).length).toBeGreaterThan(0);
+    expect((await marques()).every((e) => e.id)).toBe(true);
+    const apres = await socialStats(A.ctx, [est], TODAY, TODAY, "all", later);
+    expect(apres.figures.find((f) => f.key === "social.likes")?.value).toBe("23");
+    await refreshSocialStats(new Date(later.getTime() + 14 * 3_600_000));
+    expect(await marques()).toHaveLength(0);
     const fb = await socialStats(A.ctx, [est], TODAY, TODAY, "facebook", later);
     expect(fb.figures.find((f) => f.key === "social.saved")).toMatchObject({ value: null, status: "missing" });
   });
