@@ -25,7 +25,8 @@ import {
 } from "@/lib/ialtair/savoir";
 import { degreAnnonce, temperatureConseillee } from "@/lib/ialtair/froid";
 import { calendrierDemande } from "@/lib/ialtair/calendrier";
-import { urgenceDemandee, blessureDite } from "@/lib/ialtair/urgences";
+import { dangerDit, urgenceDemandee, blessureDite } from "@/lib/ialtair/urgences";
+import { normaliser } from "@/lib/ialtair/texte";
 import { demandeUneAugmentation, embaucheDemandee, salaireAugmente } from "@/lib/ialtair/embauche";
 import { usageDemande } from "@/lib/ialtair/usages";
 import { relance } from "@/lib/ialtair/relance";
@@ -40,7 +41,13 @@ export function repondreUrgence(e: Echange, c: Cloture): Reponse | null {
   const { vue, today, ditBrut, avant, posee, l } = e;
   const { fin, refuser } = c;
   // Une urgence passe avant tout, même quand la phrase nomme une personne ; lue aussi sans correction d'orthographe.
-  const urgence = urgenceDemandee(ditBrut) ?? urgenceDemandee(l.texte);
+  // Les mots de la personne d'abord : aucune récriture ne doit effacer « on n'arrive pas à » (CA15-201).
+  // Sauf pour une suite : « on n'arrive pas à l'éteindre » après un départ de feu se lit avec ce feu.
+  const urgence =
+    (e.suiteLue ? dangerDit(ditBrut) : null) ??
+    dangerDit(normaliser(e.motsEcrits)) ??
+    urgenceDemandee(ditBrut) ??
+    urgenceDemandee(l.texte);
   if (urgence) return fin([blocDefinition(urgence, vue.view)], []);
   // « La chambre froide est montée à 12 » : le degré dit passe avant le dernier relevé, qui rassurerait à tort (C15-468).
   const degre = degreAnnonce(posee, avant?.derniere) ?? degreAnnonce(sansFautes(posee), avant?.derniere);

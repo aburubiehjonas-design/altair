@@ -202,6 +202,46 @@ export const raccourcisBanqueEtMateriel = (texte: string): string =>
       /^(?:a partir de )?quand (?:est ce que )?(?:je |on |nous )?(?:vais je |va t on )?(?:passe|passer|passerai|passera|serai|sera|suis|serons|tombe|tomber|tomberai|vais passer|vais etre|va passer|va etre)(?: je| on)? (?:dans le|en) (?:rouge|negatif)$/,
       "quand serai je a decouvert",
     )
+    // « Combien me coûte un salarié absent ? » : le coût d'une absence, et non leur nombre (C19-381).
+    .replace(
+      /^combien (?:ca |cela )?(?:me |nous )?coute (?:une absence|une? (?:salariee?|employee?|serveu\w+|cuisinier\w*|personne) absente?|(?:quand|si) (?:quelqu un|une? (?:salariee?|employee?|serveu\w+|cuisinier\w*)) (?:est|n est pas) (?:absente?|la))$/,
+      "cout d une absence",
+    )
+    // « Qu'est-ce qui a le plus augmenté dans mes charges ? » : les charges, et non les prix des fournisseurs (C19-382).
+    .replace(
+      /^(?:qu est ce qui|c est quoi qui|qui|quoi) (?:a (?:le plus )?(?:augmente|monte)|(?:augmente|monte)(?: le plus)?)(?: le plus)? (?:dans |sur |de )?(?:mes |les |nos )?(charges|depenses|frais)(?= |$)/,
+      "quelle charge a le plus augmente",
+    )
+    // « Combien d'électricité par couvert ? » : ce poste, sans l'appeler un produit vendu (C19-356, C19-383).
+    .replace(
+      /^combien (?:je depense |je paie |ca fait |ca coute )?(?:d |de |en )?(?:electricite|courant|energie|gaz) par (?:couvert|client)(?= |$)/,
+      "energie par couvert",
+    )
+    // « Combien il me reste sur une commande Uber Eats ? » : la commission, et non le résultat (C19-384).
+    .replace(
+      /^combien (?:il |ca )?(?:me |nous )?(?:reste|je garde|je touche|je gagne)(?: t il)?(?: vraiment)? (?:sur |avec |d )?(?:une |les |mes |chaque )(?:commandes?|livraisons?)(?: (?:sur |de |en |par )?(?:uber eats|uber|deliveroo|just eat|livraison))?$/,
+      "combien uber eats me prend par commande",
+    )
+    // « Combien j'économise si j'enlève un serveur » : ce que coûte ce poste, et non les ventes d'un service (C19-373).
+    .replace(
+      /^(?:combien )?(?:est ce que )?(?:j |je |on )(?:economise\w*|gagne\w*) (?:combien )?(?:si |en )(?:j |je |on )?(?:enlev|retir|supprim)\w+ (une? (?:serveu\w+|cuisinier\w*|commis|plongeu\w+|salariee?|barman|extra|poste de \w+))(?: par mois)?$/,
+      "combien coute $1 par mois",
+    )
+    // « Quelle est ma marge par mois ? » : chaque mois, et non le seul mois en cours (C19-374).
+    .replace(
+      /^(?:quel(?:le)?s? (?:est|sont) )?(?:ma |mon |la |le )?(marge brute|marge|taux de marge|masse salariale|cout matiere|food cost) par mois$/,
+      "$1 mois par mois sur les 12 derniers mois",
+    )
+    // « Combien je facture par heure travaillée » : la productivité, et non les heures (C19-375).
+    .replace(
+      /^combien (?:est ce que )?(?:je |on |nous )(?:facture|vends?|fais|fait|encaisse|genere) par heure (?:travaillee|de travail)(?= |$)/,
+      "ventes par heure travaillee",
+    )
+    // « Combien je rembourse par mois à la banque » : les emprunts, et non le solde (C19-376).
+    .replace(
+      /^combien (?:est ce que )?(?:je |on |nous )rembourse(?:ns)? (?:par mois|chaque mois)(?: a la banque| a ma banque)?$/,
+      "mensualites de mes emprunts",
+    )
     // « Quel mois a été le plus rentable » : le résultat de chaque mois, et non ses ventes (C19-333).
     .replace(
       /^quel(?:s)? (?:est |etait |a ete )?(?:le |mon |notre )?mois (?:a ete |est |etait |fut )?(?:le |mon )?(plus|moins) rentable(?= |$)/,

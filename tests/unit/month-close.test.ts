@@ -42,6 +42,11 @@ describe("fin de mois : comparaison avec la version envoyée", () => {
     ).toEqual([]);
     expect(diffVariables(sent, v("160,00 € (Assiduité, Noël)", "Navigo 45,40 €"), true)).toHaveLength(2);
   });
+  it("mutuelle réclamée pour un stagiaire avant l'envoi, vide depuis : rien n'a changé (C02-257)", () => {
+    const v = (mutuelle: string) => [row("a", "Eva", { mutuelle })];
+    expect(diffVariables(v("Non renseignée"), v(""), true)).toEqual([]);
+    expect(diffVariables(v("Adhésion"), v(""), true)).toHaveLength(1);
+  });
   it("moitié de journée écrite depuis l'envoi : rien n'a changé ; une autre moitié ensuite, si (C02-244)", () => {
     const v = (absences: string) => [row("a", "Eva", { absences })];
     const morning = "CP 1,5 j (du 09/12 au 10/12, matin seulement le 10/12) · RTT 1 j (le 15/12)";

@@ -42,6 +42,7 @@ const calcul = (transferts: string) => {
     consumption: Money.of("300"),
   };
   return {
+    unpricedDeliveries: [] as string[],
     opening: { inv: { countDate: "2026-11-30" }, lines: [] },
     closing: { inv: { countDate: "2026-12-20" }, lines: [] },
     byCategory: [{ category: "food", ...m }],
@@ -55,6 +56,12 @@ describe("consommation entre deux inventaires", () => {
     const html = await page({ debut: "i0", fin: "i0" });
     expect(html).toContain("Choisissez deux inventaires différents");
     expect(lus.conso).not.toHaveBeenCalled();
+  });
+  it("une livraison sans prix ni facture est nommée sous la consommation (C03-357)", async () => {
+    lus.conso.mockResolvedValue({ ...calcul("0"), unpricedDeliveries: ["Crème crue"] });
+    expect(await page({})).toContain("Reçus sans prix ni facture : Crème crue.");
+    lus.conso.mockResolvedValue(calcul("0"));
+    expect(await page({})).not.toContain("data-unpriced-deliveries");
   });
   it("les transferts comptés dans les achats sont annoncés, avec leur montant (C12-174)", async () => {
     lus.conso.mockResolvedValue(calcul("200"));

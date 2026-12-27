@@ -9,7 +9,7 @@ import { viewOf } from "@/lib/modules/packs";
 import { todayParis } from "@/lib/web/scope";
 import { Alert } from "@/components/ui/primitives";
 import { fmtDateTime } from "@/lib/format/date-heure";
-import { customerLeads } from "@/lib/services/marketing/lead-clients";
+import { customerLeads, leadsToErase } from "@/lib/services/marketing/lead-clients";
 import { customerLoyalty } from "@/lib/services/marketing/loyalty";
 import { RowHistory } from "@/components/ui/row-history";
 import { pluriel } from "@/lib/format/pluriel";
@@ -52,9 +52,9 @@ export default async function CustomerPage({
     hasPermission(s.ctx, "privacy.manage") &&
     hasPermission(s.ctx, "customers.manage") &&
     s.ctx.establishmentIds === null;
-  const [dups, known] = canManage
-    ? await Promise.all([possibleDuplicates(s.ctx, c.id), customerTags(s.ctx)])
-    : [[], []];
+  const [dups, known, erased] = canManage
+    ? await Promise.all([possibleDuplicates(s.ctx, c.id), customerTags(s.ctx), leadsToErase(s.ctx, c.id, today)])
+    : [[], [], []];
   const loyalty = await customerLoyalty(s.ctx, c.id, today);
   const leads = hasPermission(s.ctx, "quotes.view") ? await customerLeads(s.ctx, c.id) : [];
   const tiles: [string, string][] = [
@@ -124,6 +124,7 @@ export default async function CustomerPage({
           {canManage && (
             <Effacement
               customerId={c.id}
+              groups={erased}
               next={
                 st.next &&
                 `${fmt(st.next.day, { weekday: "long", day: "numeric", month: "long" })} à ${st.next.time.replace(":", " h ")}`

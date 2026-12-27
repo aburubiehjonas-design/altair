@@ -1,3 +1,4 @@
+import { apercu } from "@/lib/format/apercu";
 import { Badge } from "@/components/ui/primitives";
 import { dateFr } from "@/lib/format/premier-du-mois";
 export const frDay = (iso: string) =>
@@ -46,7 +47,7 @@ export function GoogleReplyBadge({
       <Badge tone="danger">Bloquée (mot interdit)</Badge>
     ) : (
       <Badge tone="danger" title={pub.lastError ?? undefined}>
-        Bloquée : {(pub.lastError ?? "réponse non publiable").slice(0, 60)}
+        Bloquée : {apercu(pub.lastError ?? "réponse non publiable", 60)}
       </Badge>
     );
   if (pub.status === "failed")
@@ -54,7 +55,7 @@ export function GoogleReplyBadge({
       <Badge tone="danger" title={pub.lastError ?? undefined}>
         {pub.nextAttemptAt
           ? `Échec, nouvel essai le ${at(pub.nextAttemptAt)}`
-          : `Échec : ${(pub.lastError ?? "publication impossible").slice(0, 60)}`}
+          : `Échec : ${apercu(pub.lastError ?? "publication impossible", 60)}`}
       </Badge>
     );
   return null;

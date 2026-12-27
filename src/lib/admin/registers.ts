@@ -6,6 +6,7 @@
  *   organisme agréé, expert-comptable). ALTAIR propose une prochaine échéance, la personne qui saisit peut la changer.
  * - Un registre n'est jamais « en règle » : il montre ce qui est tenu, ce qui est échu et ce qui manque.
  */
+import { cleNom } from "@/lib/format/sans-accent";
 import { toDecimal } from "@/lib/finance";
 import { addMonthsClamped } from "@/lib/finance/recurrence";
 import { dueState, type DueState } from "@/lib/business-docs/rules";
@@ -195,9 +196,12 @@ export interface DatedEntry {
   nextDueOn: string | null;
 }
 
-/** Ce que suit une ligne : son type, ou son nom pour un « autre contrôle ». */
+/**
+ * Ce que suit une ligne : son type, ou son nom pour un « autre contrôle ». « Monte-charge » et « monte charge » sont le même :
+ * l'ancien restait « à refaire » après le nouveau contrôle (C06-275).
+ */
 export const topicKey = (e: { topic: string; title?: string }) =>
-  e.topic === "autre" && e.title ? `autre:${e.title.trim().toLocaleLowerCase("fr")}` : e.topic;
+  e.topic === "autre" && e.title ? `autre:${cleNom(e.title) || e.title.trim()}` : e.topic;
 
 /**
  * Dernière réalisation par type et son échéance (la plus récente compte, même si une ancienne échéance reste ouverte).

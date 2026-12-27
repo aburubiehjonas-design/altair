@@ -3,7 +3,7 @@
  * calculés automatiquement sur les réservations rattachées aux fiches, croisés avec les ventes importées
  * (part des couverts identifiés, valeur estimée) quand la personne a le droit de voir la finance.
  */
-import { and, between, eq, gte, inArray, isNull, isNotNull, lte } from "drizzle-orm";
+import { and, between, eq, gte, inArray, isNull, isNotNull, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext, canReadResult } from "@/lib/auth/permissions";
 import { Money, type Figure } from "@/lib/finance";
@@ -17,6 +17,7 @@ import {
 } from "@/lib/reports/closing";
 import { ANALYSIS_DAYS, analyzeClients, shiftDay, type CustomerStats } from "@/lib/customers/analytics";
 import { INACTIVE_DAYS } from "@/lib/marketing/rules";
+import { awaitedForGroup } from "@/lib/services/marketing/lead-clients";
 import { stampVisits } from "@/lib/services/reservations/visits";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { resolveEstablishmentScope } from "@/lib/services/core/scope";
@@ -204,6 +205,7 @@ export async function customerAnalysis(
         vip: c.vip,
         consentEmail: c.consentEmail,
         email: c.email,
+        phone: c.phone,
       })
       .from(c)
       .where(
@@ -222,6 +224,8 @@ export async function customerAnalysis(
         const p = by.get(s.customerId)!;
         return {
           ...s,
+          email: p.email,
+          phone: p.phone,
           name: [p.firstName, p.lastName].filter(Boolean).join(" "),
           vip: p.vip,
           reachable: p.consentEmail && !!p.email,
@@ -236,8 +240,28 @@ export async function customerAnalysis(
         .from(sp)
         .where(gte(sp.last, shiftDay(today, -INACTIVE_DAYS)))
     : [];
-  const seen = new Set(lately.map((x) => x.id));
-  const [atRisk, top] = await Promise.all([people(a.atRisk.filter((s) => !seen.has(s.customerId))), people(a.top)]);
+  // Table déjà réservée, ou groupe en discussion : il revient. Même règle que la newsletter « Clients à faire revenir » (C04-338).
+  const booked = a.atRisk.length
+    ? await dbx
+        .selectDistinct({ id: r.customerId })
+        .from(r)
+        .where(
+          and(
+            eq(r.organizationId, ctx.organizationId),
+            inArray(r.establishmentId, ids),
+            sql`((${r.status} = 'en_attente' and ${r.day} >= ${today}::date) or (${r.status} = 'confirmee' and ${r.day} >= ${today}::date - ${INACTIVE_DAYS}::int))`,
+          ),
+        )
+    : [];
+  const awaited = a.atRisk.length
+    ? await Promise.all(ids.map((id) => awaitedForGroup(ctx.organizationId, id, today, dbx)))
+    : [];
+  const seen = new Set([...lately, ...booked].map((x) => x.id));
+  const [away, best] = await Promise.all([people(a.atRisk.filter((s) => !seen.has(s.customerId))), people(a.top)]);
+  /** Coordonnées lues pour le rapprochement seulement : l'écran n'en a pas besoin. */
+  const shown = ({ email: _e, phone: _p, ...s }: (typeof away)[number]) => s;
+  const atRisk = away.filter((s) => !awaited.some((is) => is({ ...s, id: s.customerId }))).map(shown);
+  const top = best.map(shown);
   const monthly = a.monthly.map((m) => {
     const mp = {
       from: `${m.month}-01` < period.from ? period.from : `${m.month}-01`,

@@ -168,5 +168,26 @@ describe("DPAE préparée depuis la fiche", () => {
     expect(st([])).toBe("manquant");
     expect(st(["dpae_preparee"])).toBe("alerte");
     expect(st(["dpae_preparee", "dpae"])).toBe("ok");
+    // C02-257 : un stagiaire a une convention et une attestation, ni DPAE, ni visite, ni solde de tout compte.
+    const codes = (contractKind: string, x = {}) =>
+      dossierItems({ ...base, contractKind, contractEnd: "2026-11-30", fileCategories: [], ...x }).map(
+        (i) => `${i.code} ${i.status}`,
+      );
+    const person = ["identite manquant", "nir ok", "iban ok", "email ok", "urgence ok"];
+    expect(codes("stage")).toEqual(["contrat manquant", ...person, "fin_stage manquant"]);
+    expect(codes("stage", { fileCategories: ["contrat", "attestation"], medicalVisitDate: "2026-10-01" })).toEqual([
+      "contrat ok",
+      ...person,
+      "visite ok",
+      "fin_stage ok",
+    ]);
+    expect(codes("dirigeant")).toEqual(person);
+    expect(codes("apprentissage")).toEqual([
+      "contrat manquant",
+      "dpae manquant",
+      ...person,
+      "visite manquant",
+      "stc manquant",
+    ]);
   });
 });

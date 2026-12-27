@@ -8,6 +8,7 @@ import { correctiveTextProblem } from "@/lib/haccp/corrective-text";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { settleNotifications } from "@/lib/services/core/notification-center";
 import { HaccpError } from "@/lib/haccp/errors";
+import { closeForRetiredEquipmentTx } from "@/lib/services/haccp/haccp-corrective";
 import { optText, optTemp, loadEquipment } from "@/lib/services/haccp/haccp-commun";
 
 /* ──────────────── Équipements ──────────────── */
@@ -113,6 +114,7 @@ export async function saveEquipment(ctx: AccessContext, id: string | null, input
         });
       }
       const [row] = await tx.update(schema.equipment).set(values).where(eq(schema.equipment.id, id)).returning();
+      if (before.tempTracked && !data.tempTracked) await closeForRetiredEquipmentTx(tx, ctx, id, "Suivi coupé");
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,
@@ -206,7 +208,10 @@ export async function setEquipmentArchived(ctx: AccessContext, id: string, archi
       .set({ archivedAt: archived ? new Date() : null })
       .where(eq(schema.equipment.id, id))
       .returning();
-    if (archived) await settleIssuesOf(tx, ctx.organizationId, id);
+    if (archived) {
+      await settleIssuesOf(tx, ctx.organizationId, id);
+      await closeForRetiredEquipmentTx(tx, ctx, id, "Équipement retiré");
+    }
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -269,6 +274,7 @@ export async function deleteEquipment(
         .where(eq(schema.equipment.id, id))
         .returning();
       await settleIssuesOf(tx, ctx.organizationId, id);
+      await closeForRetiredEquipmentTx(tx, ctx, id, "Équipement retiré");
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,

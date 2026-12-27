@@ -3,8 +3,10 @@
  * phrase. Le danger est reconnu, et non une tournure précise. Règles pures ; les sources ont été lues le 25/12/2026.
  */
 import { constatDit } from "./constats";
+import { UNE_PERSONNE } from "./personnes-dites";
 import { mots, type RegleDite } from "./regles-dites";
 import type { Definition } from "./savoir";
+import { urgencesBloquees } from "./urgences-bloquees";
 
 const ALLERGIE: Definition = {
   titre: "Une réaction allergique",
@@ -19,11 +21,48 @@ const ALLERGIE: Definition = {
 const ENFERMEE: Definition = {
   titre: "Une personne enfermée",
   texte:
-    "Parlez-lui et restez en contact. Dans une chambre froide : ouvrez de l'extérieur, coupez le froid, et appelez le 18 ou le 112 si la porte résiste ou si elle a froid. Dans des toilettes ou une réserve : cherchez la clé ou le passe, tournez le verrou de l'extérieur avec une pièce, ou démontez la poignée. Dans un ascenseur : appuyez sur le bouton d'alarme ou appelez le numéro affiché, et n'essayez pas de la sortir vous-même. Si elle va mal ou ne répond pas, appelez le 18 ou le 112.",
+    "Parlez-lui et restez en contact. Dans une chambre froide : ouvrez de l'extérieur, coupez le froid, et appelez le 18 ou le 112 si la porte résiste ou si elle a froid. Si c'est vous qui êtes dedans, poussez le bouton ou la barre d'ouverture à l'intérieur, tapez sur la porte et appelez le 112. Dans des toilettes ou une réserve : cherchez la clé ou le passe, tournez le verrou de l'extérieur avec une pièce, ou démontez la poignée. Dans un ascenseur : appuyez sur le bouton d'alarme ou appelez le numéro affiché, et n'essayez pas de la sortir vous-même. Si elle va mal ou ne répond pas, appelez le 18 ou le 112.",
 };
 
-const PERSONNES =
-  "clients?|clientes?|enfants?|bebe|fils|fille|garcon|dame|monsieur|femme|homme|mari|personne|quelqu un|il|elle|ils|elles|serveu\\w*|cuisini\\w*|commis|plongeu\\w*|salariee?s?|collegue|convive";
+const FEU_EN_CUISINE: Definition = {
+  titre: "Un feu en cuisine",
+  texte:
+    "Jamais d'eau sur de l'huile en feu. Appelez le 18 ou le 112. Si le feu est petit et que vous ne risquez rien, utilisez l'extincteur pour feux de cuisson (classe F). Sinon, faites sortir tout le monde, fermez les portes derrière vous et ne prenez pas l'ascenseur. Ne restez jamais dans la fumée. Source : UFC-Que Choisir.",
+  source: {
+    label: "UFC-Que Choisir, bien réagir en cas d'incendie",
+    url: "https://www.quechoisir.org/conseils-logement-bien-reagir-en-cas-d-incendie-n50848/",
+  },
+};
+
+/** « Ne s'éteint pas », « pas encore éteint », « je n'arrive pas à l'éteindre », « le feu a repris » (CA15-194). */
+const FEU_QUI_CONTINUE = mots(
+  "(?:pas|plus|jamais|toujours|mal|peine|impossible|difficile|arrive|reussi\\w*) (?:encore |toujours |completement |totalement |tout a fait |vraiment |entierement |bien )?(?:reussi |pu |arrive |parvenu )?(?:a |de |d )?(?:l |le |les )?(?:etre )?(?:eteinte?s?|eteindre|maitrise\\w*)|(?:eteint|eteignent|eteindre|eteinte?s?|maitrise\\w*) (?:toujours |encore |vraiment )?(?:pas|plus(?! de)|mal)|(?:a |ont )?(?:repris|reprend|reprennent)|(?:est |sont )?(?:reparti\\w*|repart|repartent|revenue?s?)|continue(?:nt)?|rallumee?s?|se propage\\w*|s etend\\w*|grandit|grossit|avance",
+);
+/** « La friteuse ne s'éteint plus », « je n'arrive pas à éteindre le four » : l'appareil, avec ou sans flammes (CA15-197). */
+const APPAREIL_DE_CUISSON = mots(
+  "friteuses?|fours?|plaques?|pianos?|gazinieres?|cuisinieres?|grills?|planchas?|salamandres?|bain marie|huile|poeles?|casseroles?|marmites?|sauteuses?|bruleurs?",
+);
+const NE_S_ETEINT_PAS = mots(
+  "(?:pas|plus|jamais|toujours|mal|peine|impossible|difficile) (?:encore |toujours |completement |vraiment )?(?:reussi |pu |arrive |parvenu )?(?:a |de |d )?(?:l |le |les |la |s )?(?:etre )?(?:eteinte?s?|eteindre|arreter|couper)|(?:s eteint|s eteignent|s eteindre|s arrete|s arretent|eteindre) (?:toujours |encore |vraiment )?(?:pas|plus)",
+);
+const FEU_QUI_RESISTE: Definition = {
+  titre: "Un feu qui ne s'éteint pas",
+  texte:
+    "N'essayez plus de l'éteindre. Faites sortir tout le monde maintenant, fermez les portes derrière vous sans les verrouiller, et appelez le 18 ou le 112 une fois dehors. Baissez-vous s'il y a de la fumée, et ne prenez pas l'ascenseur. Ne revenez pas à l'intérieur avant l'accord des pompiers. Jamais d'eau sur de l'huile en feu. Source : UFC-Que Choisir.",
+  source: FEU_EN_CUISINE.source,
+};
+const APPAREIL_QUI_RESISTE: Definition = {
+  titre: "Un appareil de cuisson qui ne s'éteint plus",
+  texte:
+    "Coupez-lui l'énergie : le disjoncteur s'il est électrique, le robinet de gaz s'il est au gaz. Restez à côté tant qu'il est chaud, et ne posez rien dessus. S'il y a des flammes ou de la fumée, faites sortir tout le monde et appelez le 18 ou le 112. Si vous sentez le gaz, ne touchez à aucun interrupteur, sortez et appelez le 0 800 47 33 33. Ne vous en servez plus avant le passage du technicien.",
+  page: { href: "/administratif/pannes", label: "Signaler la panne" },
+  certitude: "partielle",
+};
+/** Des feux qui ne sont pas un incendie. */
+const PAS_UN_INCENDIE =
+  "pot au feu|combien|extincteurs?|registre|alarmes?|bougies?|bougeoirs?|feux? (?:de cuisson|rouges?|verts?|tricolores?|doux|vif|moyen|d artifice)|cheminee|brasero|barbecue|exercices?|assurances?|formation|recettes?|vend\\w*";
+
+const PERSONNES = `${UNE_PERSONNE}|il|elle|ils|elles`;
 /** Une allergie grave se voit aussi au ventre et au souffle, sans rien sur la peau (CA15-83). */
 const SIGNES =
   "vomi\\w*|touss\\w*|suffoqu\\w*|siffle\\w*|(?:respir\\w*|souffle) (?:tres |bien |plus )?(?:mal|plus|fort|vite|difficilement|bizarrement|court)|mal a respirer|(?:tourne|tombe|est tombee?) (?:de l oeil|dans les pommes)|malaise|evanoui\\w*|(?:voix|gorge) (?:\\w+ ){0,2}?(?:change\\w*|enrouee?|rauque|serree?|nouee?)";
@@ -59,7 +98,7 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "suicid\\w*|en finir (?:avec (?:la vie|tout))|(?:veux|veut|vais|envie d|envie de) en finir|(?:mettre fin a|fin a) (?:mes|ses|tes) jours|(?:plus|pas) envie de vivre|(?:veux|veut|envie de|vais|va) (?:mourir|me tuer|se tuer|me pendre|se pendre|me faire du mal|se faire du mal)",
+        "suicid\\w*|en finir (?:avec (?:la vie|tout))|(?:veux|veut|vais|envie d|envie de) en finir(?! avec (?!la vie|tout))|(?:mettre fin a|fin a) (?:mes|ses|tes) jours|(?:plus|pas) envie de vivre|(?:menace|menacee?|parle|pense|songe|dit|dis|voulait|allait|envisage|essaye?|tente|tentee?|veut|veux) (?:\\w+ ){0,4}?(?:se tuer|me tuer|se suicider|se pendre|en finir$|se faire du mal|mettre fin a ses jours)|(?:veut|veux|voulait|voudrait) (?:plus|mourir)(?: vivre)?$|(?:veux|veut|envie de|vais|va) (?:mourir|me tuer|se tuer|me pendre|se pendre|me faire du mal|se faire du mal)",
       ),
     ],
     sauf: mots("combien|au travail|a la tache|de rire|de faim|de soif"),
@@ -109,7 +148,7 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:huile|eau|soupe|sauce|cafe|the|vapeur|friteuse|casserole|bouillante?|bouillantes)(?= ).*(?<= )(?:sur|dans) (?:le |la |les |l |mon |ma |mes |son |sa |ses )?(?:bras|mains?|visage|jambes?|peau|doigts?|pieds?|ventre|dos|figure|cou|yeux|oeil)|(?:renverse\\w*|verse|tomber|tombee?|eclabouss\\w*|lache|jete)(?= ).*(?<= )(?:brulante?s?|bouillante?s?|(?:tres )?chaude?s?|soupe|cafe|the|friture|huile)(?= ).*(?<= )sur (?:un|une|le|la|l|mon|ma|notre|deux|des|les) (?:clients?|clientes?|enfants?|bebe|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|apprentie?|stagiaire|collegue|personne|dame|monsieur|convive)|brulures?|ebouillant\\w*",
+        "(?:huile|eau|soupe|sauce|cafe|the|vapeur|friteuse|casserole|bouillante?|bouillantes)(?= ).*(?<= )(?:sur|dans) (?:le |la |les |l |mon |ma |mes |son |sa |ses )?(?:bras|mains?|visage|jambes?|peau|doigts?|pieds?|ventre|dos|figure|cou|yeux|oeil)|(?:renverse\\w*|verse|tomber|tombee?|eclabouss\\w*|lache|jete)(?= ).*(?<= )(?:brulante?s?|bouillante?s?|(?:tres )?chaude?s?|soupe|cafe|the|friture|huile)(?= ).*(?<= )sur (?:un|une|le|la|l|mon|ma|notre|deux|des|les) (?:clients?|clientes?|enfants?|bebe|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|apprentie?|stagiaire|collegue|personne|dame|monsieur|convive)|(?:me suis|je suis|m a) brulee?|(?:a|eu|avec) (?:la |le |une? |sa |son |les |deux )?(?:mains?|doigts?|bras|visage|pieds?|jambes?|poignets?|avant bras|cou|dos) brulee?s?|brulures?|ebouillant\\w*",
       ),
     ],
     sauf: mots(
@@ -153,6 +192,23 @@ const URGENCES: readonly RegleDite[] = [
       titre: "Un enfant a disparu",
       texte:
         "Appelez le 17 ou le 112 tout de suite, sans attendre. Gardez une personne à chaque sortie, et cherchez dans les toilettes, la réserve, la cour et la rue. Notez son prénom, son âge, ses vêtements, et l'heure et l'endroit où il a été vu. Gardez les images des caméras.",
+    },
+  },
+  // « Une femme enceinte saigne » : ce n'est pas une plaie, on n'appuie sur rien (CA15-211).
+  {
+    si: [
+      mots("enceintes?|grossesse"),
+      mots("saigne\\w*|perd (?:beaucoup de |du |son )sang|hemorragie|du sang|mal au ventre|douleurs? au ventre"),
+    ],
+    sauf: mots("combien|nez|doigts?|mains?|bras|jambe|genou|couteau|verre|coupee?|coupure"),
+    dit: {
+      titre: "Une femme enceinte saigne ou a mal au ventre",
+      texte:
+        "Appelez tout de suite le 15 ou le 112 et dites depuis combien de mois elle est enceinte. Allongez-la au calme, sur le côté si elle le supporte, couvrez-la et n'appuyez jamais sur son ventre. Ne lui donnez ni à manger, ni à boire, ni médicament sans l'avis du médecin. Restez avec elle, et regardez si le sang coule beaucoup : le 15 vous le demandera. Un saignement pendant la grossesse se montre toujours vite à un médecin, même s'il s'arrête. Source : Vidal.",
+      source: {
+        label: "Vidal, saignements pendant la grossesse",
+        url: "https://www.vidal.fr/sante/grossesse/maladies-grossesse/saignements-grossesse.html",
+      },
     },
   },
   {
@@ -275,7 +331,9 @@ const URGENCES: readonly RegleDite[] = [
         "(?:s |m |t )?(?:etouff\\w*|etrangl\\w*)|avale de travers|(?:coince\\w*|reste\\w*|bloque\\w*) (?:dans|en travers de) (?:la|sa|ma) gorge|fausse route|(?:arete|os|noyau|bouchon|coquille|morceau)(?= ).*(?<= )(?:coincee?|avalee?|gorge|travers)|(?:coincee?|avale\\w*)(?= ).*(?<= )(?:arete|gorge)",
       ),
     ],
-    sauf: mots("combien|sauces?|a l etouffee|charges?|chiffres?|loyer|dettes?"),
+    sauf: mots(
+      "combien|sauces?|a l etouffee|charges?|chiffres?|loyer|dettes?|marges?|prix|tresorerie|impots?|credits?",
+    ),
     dit: {
       titre: "Une personne s'étouffe",
       texte:
@@ -318,13 +376,23 @@ const URGENCES: readonly RegleDite[] = [
       },
     },
   },
+  // « Il respire », après un évanouissement : le tourner sur le côté.
+  {
+    si: [mots("position laterale(?: de securite)?|pls")],
+    sauf: mots("formation|affiche"),
+    dit: {
+      titre: "Une personne évanouie qui respire",
+      texte:
+        "Appelez le 15 ou le 112 si ce n'est pas fait. Tournez-la doucement sur le côté, en bloc, la tête en arrière et la bouche ouverte vers le sol pour qu'elle ne s'étouffe pas. Pliez la jambe du dessus pour la caler. Couvrez-la et regardez son ventre se soulever sans la quitter des yeux. Si elle ne respire plus, remettez-la sur le dos et commencez le massage cardiaque, guidé par les secours. Après une chute ou un choc, demandez au 15 avant de la bouger.",
+    },
+  },
   {
     si: [
       mots(
         "(?:ne |n )?respir\\w* (?:plus|pas)|arret cardiaque|crise cardiaque|inconsciente?|(?:perdu|perd) connaissance|infarctus|coma|(?:s est|s etait|vient de s|est|a fait un) evanoui\\w*|(?:tombee?s?|tourne\\w*) dans les (?:pommes|vapes)|tourne de l oeil|(?:ne |n )?repond\\w* (?:plus|pas) (?:quand (?:je|on) (?:lui|leur) parle|a (?:ma|la) voix|quand (?:je|on) (?:le|la) (?:secoue|touche))|(?:ne |n )?se reveille (?:plus|pas)|(?:tombe\\w*|malaise|par terre|au sol|evanoui\\w*)(?= ).*(?<= )(?:repond\\w*|reagi\\w*|bouge\\w*) (?:plus|pas)|(?:clients?|clientes?|salariee?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|apprentie?|enfant|bebe|(?:table \\d+)|quelqu un|personne|collegue|il|elle) (?:ne |n )?(?:reagit|bouge) (?:plus|pas)",
       ),
     ],
-    sauf: mots("combien"),
+    sauf: mots("combien|a l heure|(?:le |chaque )matins?|tous les"),
     dit: {
       titre: "Une personne ne réagit plus",
       texte:
@@ -338,7 +406,7 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "respir\\w* (?:tres )?(?:mal|difficilement)|(?:mal|peine|difficultes?) a respirer|(?:mal|douleurs?|serre\\w*) (?:dans |a |au )(?:le |la |son |l )?bras gauche|(?:mal|douleurs?|serre\\w*) (?:a |dans |a la |dans la |au niveau de la )(?:la )?poitrine|avc|convuls\\w*|crise d epilepsie|bouche (?:de travers|tordue)|n arrive plus a (?:parler|respirer)|(?:salariee?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|quelqu un|barman|apprentie?|equipier|personne) (?:fait un malaise|s evanouit|convulse)",
+        "respir\\w* (?:tres )?(?:mal|difficilement)|(?:mal|peine|difficultes?) a respirer|(?:mal|douleurs?|serre\\w*) (?:dans |a |au )(?:le |la |son |l )?bras gauche|(?:mal|douleurs?|serre\\w*) (?:a |dans |a la |dans la |au niveau de la )(?:la )?poitrine|avc|convuls\\w*|crise d epilepsie|bouche (?:de travers|tordue)|arrive (?:plus|pas) a (?:parler$|(?:bien )?respirer)|(?:arrive plus a|peut (?:plus|pas)) parler$|(?:peut|peux) (?:\\w+ )?(?:plus|pas) (?:bien )?respirer|(?:salariee?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|quelqu un|barman|apprentie?|equipier|personne) (?:fait un malaise|s evanouit|convulse)",
       ),
     ],
     sauf: mots("combien|formation"),
@@ -348,10 +416,83 @@ const URGENCES: readonly RegleDite[] = [
         "Appelez le 15 ou le 112 maintenant, même si vous hésitez : dites ce que vous voyez, l'âge et l'adresse exacte. Ne la laissez pas seule, desserrez ses vêtements, et ne lui donnez ni à boire ni à manger. Notez l'heure du début. En cas de convulsions, ne retenez pas ses gestes, écartez ce qui peut la blesser. Si elle ne réagit plus ou ne respire plus, redites-le aux secours, qui vous guident.",
     },
   },
+  // « Un feu en cuisine, un serveur est brûlé » : les secours, puis la brûlure (CA15-194).
+  {
+    si: [
+      mots("feu|incendie|flammes?"),
+      mots(
+        `(?:${PERSONNES}|chef|barman|apprentie?|stagiaire|equipier|je|on) (?:me |m |s |se |a |ai )?(?:est |suis |etait |sont |ete )?(?:gravement |un peu |legerement |aussi )?brulee?s?|(?:me suis|s est|se sont) brulee?s?|brulures?`,
+      ),
+    ],
+    sauf: mots(PAS_UN_INCENDIE),
+    dit: {
+      titre: "Un feu et une personne brûlée",
+      texte:
+        "Appelez le 18 ou le 112 et dites qu'une personne est brûlée. Faites sortir tout le monde. Une fois à l'abri, refroidissez la brûlure sous l'eau du robinet tempérée, et continuez comme les secours vous le disent. Retirez les vêtements s'ils ne collent pas, ne percez pas les cloques et ne mettez rien sur la peau. Même éteint, le feu peut repartir : ne retournez pas à l'intérieur s'il reste de la fumée. Source : Pompiers de France.",
+      source: { label: "Pompiers de France, brûlure", url: "https://www.pompiers.fr/brulure/" },
+    },
+  },
+  // Un feu qui continue passe avant « c'est éteint » : dire d'aérer serait dangereux (CA15-194).
+  { si: [mots("feu|incendie|flammes?"), FEU_QUI_CONTINUE], sauf: mots(PAS_UN_INCENDIE), dit: FEU_QUI_RESISTE },
+  {
+    si: [APPAREIL_DE_CUISSON, NE_S_ETEINT_PAS, mots("brule(?:nt)?|crame(?:nt)?|flambe(?:nt)?|fume(?:nt)?|fumee")],
+    sauf: mots(PAS_UN_INCENDIE),
+    dit: FEU_QUI_RESISTE,
+  },
+  {
+    si: [APPAREIL_DE_CUISSON, NE_S_ETEINT_PAS],
+    sauf: mots(
+      `${PAS_UN_INCENDIE}|minuteur|minuterie|lumiere|oublie\\w*|faut|dois|doit|(?:ai|a|avons|ont) (?:pas|jamais) (?:ete )?eteinte?s?|bip\\w*|sonne\\w*`,
+    ),
+    dit: APPAREIL_QUI_RESISTE,
+  },
+  // « Je n'arrive pas à l'éteindre », sans dire quoi : la même prudence.
+  {
+    si: [
+      /^(?:mais |et )?(?:je |j |on )(?:n |ne )?(?:(?:arrive|reussis|reussit) (?:toujours )?(?:pas|plus) a|(?:peux|peut) (?:pas|plus)) l eteindre$/,
+    ],
+    dit: APPAREIL_QUI_RESISTE,
+  },
+  {
+    si: [
+      /^(?:(?:au secours|a l aide|vite|aidez moi|aide|alerte|merde|urgent|urgence) )*(?:au feu$|(?:(?:il y a|ya|y a|on a|j ai) )(?:le |un |du )feu(?= |$)|(?:ca|tout) (?:brule|crame|flambe)(?: (?:en|dans|partout|a la|au|sur|derriere|tout|de partout)(?= |$).*)?$)/,
+    ],
+    sauf: mots(`${PAS_UN_INCENDIE}|yeux|gorge|langue|bouche|estomac|peau|ventre|mains?|doigts?|bois|salles? de feu`),
+    dit: FEU_EN_CUISINE,
+  },
+  // « La flamme s'éteint toute seule » : un appareil à gaz, et non un incendie.
+  {
+    si: [
+      mots("feux?|flammes?|bruleurs?|veilleuse"),
+      mots("s eteint|s eteignent|s eteindre|s etteint"),
+      mots(
+        "gaziniere|gaz|plaques?|four|piano|bruleurs?|veilleuse|chauffe eau|toute? seule?s?|tout le temps|toujours|flamme",
+      ),
+    ],
+    sauf: mots("combien|bougies?|incendie"),
+    dit: {
+      titre: "Un brûleur à gaz qui s'éteint",
+      texte:
+        "Fermez son robinet de gaz et aérez avant de réessayer. Une fois froid, nettoyez le brûleur : il est souvent bouché ou mal posé. S'il s'éteint encore, ne l'utilisez plus et appelez un technicien. Si vous sentez le gaz : ne touchez à aucun interrupteur, faites sortir tout le monde et appelez de dehors Urgence Sécurité Gaz au 0 800 47 33 33.",
+      certitude: "partielle",
+      page: { href: "/administratif/pannes", label: "Signaler la panne" },
+    },
+  },
+  // « On a eu un départ de feu », puis « c'est éteint » : il peut repartir, et rien ne se rallume avant contrôle.
+  {
+    si: [mots("feu|incendie|flammes?"), mots("eteinte?s?|(?:a ete |est )?maitrisee?s?|c est fini")],
+    sauf: mots(`comment|${PAS_UN_INCENDIE}`),
+    dit: {
+      titre: "Un feu éteint",
+      texte:
+        "Il peut repartir : s'il reste de la fumée, de la chaleur ou une odeur, faites sortir tout le monde et appelez le 18 ou le 112. Si quelqu'un a respiré la fumée, appelez le 15. Coupez le gaz et l'électricité de l'appareil, aérez, et ne rallumez rien avant le passage d'un technicien. Jetez les aliments touchés par la fumée ou la poudre. Prenez des photos, prévenez votre assurance vite, faites remplacer l'extincteur utilisé et notez l'incident dans le registre de sécurité.",
+      certitude: "partielle",
+    },
+  },
   {
     si: [
       mots(
-        "(?:prend|pris|prennent|en) feu|enflamm\\w*|embras\\w*|le feu (?:a pris|est|prend)|feu (?:d huile|de friteuse|de cuisine|de poubelles?|dans|sur)|(?:ca|cela) (?:brule|crame|flambe) (?:dans|en|au|a|derriere|sous)|au feu|y a (?:le |du |un )?feu|incendie|explosion|en flammes?|flammes?|(?:hotte|four|friteuse|poubelles?|rideaux?|cuisine|huile|plaques?|torchons?|prise|voiture|terrasse|reserve) (?:brule|brulent|crame|flambe|a explose)",
+        "(?:prend|pris|prennent|en) feu|enflamm\\w*|embras\\w*|le feu (?:a pris|est|prend)|(?:debut|depart) (?:de |d )(?:feu|incendie)|feu (?:d huile|de friteuse|de cuisine|de poubelles?|dans|sur)|(?:ca|cela) (?:brule|crame|flambe) (?:dans|en|au|a|derriere|sous)|au feu|y a (?:le |du |un )?feu|incendie|explosion|en flammes?|flammes?|(?:hotte|four|friteuse|poubelles?|rideaux?|cuisine|huile|plaques?|torchons?|prise|voiture|terrasse|reserve) (?:brule|brulent|crame|flambe|a explose)",
       ),
       mots(
         "cuisine|friteuses?|huile|poeles?|casseroles?|four|hotte|plaques?|poubelles?|salle|restaurant|reserve|il y a|a|quoi|que faire|feu",
@@ -360,15 +501,7 @@ const URGENCES: readonly RegleDite[] = [
     sauf: mots(
       "pot au feu|feux? (?:rouge|vert|tricolore|d artifice)|combien|extincteurs?|exercices?|registre|assurances?|coupe feu|porte|doux|vif|bois|controles?|commission|formation|alarmes?|plan|consignes?|affich\\w*|recettes?|vend\\w*",
     ),
-    dit: {
-      titre: "Un feu en cuisine",
-      texte:
-        "Jamais d'eau sur de l'huile en feu. Appelez le 18 ou le 112. Si le feu est petit et que vous ne risquez rien, utilisez l'extincteur pour feux de cuisson (classe F). Sinon, faites sortir tout le monde, fermez les portes derrière vous et ne prenez pas l'ascenseur. Ne restez jamais dans la fumée. Source : UFC-Que Choisir.",
-      source: {
-        label: "UFC-Que Choisir, bien réagir en cas d'incendie",
-        url: "https://www.quechoisir.org/conseils-logement-bien-reagir-en-cas-d-incendie-n50848/",
-      },
-    },
+    dit: FEU_EN_CUISINE,
   },
   {
     si: [
@@ -483,9 +616,24 @@ const URGENCES: readonly RegleDite[] = [
   },
 ];
 
+const consigne = (titre: string) => URGENCES.find((u) => u.dit.titre === titre)!.dit;
+/** Les cas précis d'abord, puis « on n'arrive pas à réveiller quelqu'un », « à couper le gaz » (CA15-201). */
+const TOUTES: readonly RegleDite[] = [
+  ...URGENCES,
+  ...urgencesBloquees({
+    vaTresMal: consigne("Une personne va très mal"),
+    inconsciente: consigne("Une personne ne réagit plus"),
+    enfermee: ENFERMEE,
+    blessee: PERSONNE_BLESSEE,
+    saigne: consigne("Une personne saigne beaucoup"),
+    machine: consigne("Une personne prise dans une machine"),
+    violente: consigne("Une personne violente"),
+  }),
+];
+
 /** Un danger pour quelqu'un, et rien d'autre. */
 export function dangerDit(texte: string): Definition | null {
-  return URGENCES.find((u) => u.si.every((re) => re.test(texte)) && !u.sauf?.test(texte))?.dit ?? null;
+  return TOUTES.find((u) => u.si.every((re) => re.test(texte)) && !u.sauf?.test(texte))?.dit ?? null;
 }
 
 /** Un danger d'abord, puis un problème annoncé : les deux passent avant tout chiffre enregistré. */
@@ -494,7 +642,7 @@ export function urgenceDemandee(texte: string): Definition | null {
 }
 
 const PERSONNE = mots(
-  "^(?!ca|cela|qui|quoi|tout|rien)\\w{3,} a|je|j|on|il|elle|ils|elles|quelqu un|personnes?|clients?|clientes?|enfants?|bebe|fils|fille|dame|monsieur|homme|femme|convive|passante?|cyclistes?|pietons?|motards?|salariee?s?|employee?s?|serveu\\w+|cuisini\\w+|cuistots?|commis|plongeu\\w+|chef|cheffe|second|seconde|barman|barmaid|pizzaiolos?|patissi\\w+|livreurs?|runners?|managers?|apprentie?s?|stagiaires?|extras?|equipiere?s?|collegues?|voisine?|(?:s|m|se|me) (?:est|suis|sont|fait)",
+  `${UNE_PERSONNE}|^(?!ca|cela|qui|quoi|tout|rien)\\w{3,} a|je|j|on|il|elle|ils|elles|quelqu un|personnes?|clients?|clientes?|enfants?|bebe|fils|fille|dame|monsieur|homme|femme|convive|passante?|cyclistes?|pietons?|motards?|salariee?s?|employee?s?|serveu\\w+|cuisini\\w+|cuistots?|commis|plongeu\\w+|chef|cheffe|second|seconde|barman|barmaid|pizzaiolos?|patissi\\w+|livreurs?|runners?|managers?|apprentie?s?|stagiaires?|extras?|equipiere?s?|collegues?|voisine?|(?:s|m|se|me) (?:est|suis|sont|fait)`,
 );
 /** Des mots qui ne disent presque jamais autre chose qu'une blessure ou un malaise. */
 const MAL = mots(
@@ -511,11 +659,15 @@ const PAS_UNE_BLESSURE = mots(
   "combien|quels?|quelles?|piercings?|bijoux?|bagues?|ongles?|tatou\\w*|gants|autorisee?s?|droit|obligatoires?|financ\\w*|loyer|argent|lave\\w*(?= ).*(?<= )mains|chiffres?|ventes?|vendue?s?|recettes?|cuisson|fiche technique|main d oeuvre|(?:en|coup de|donn\\w+ un coup de|prendre en|main) main|mains? (?:lourde|courante|legere)|(?:lave\\w*|laver|lavage)(?: \\w+)? (?:les |des |ses |leurs )?mains|lave mains|mise a pied|sur pied|verres? a pied|pieds? (?:dans le plat|de (?:porc|cochon|veau|table))|bras droit|(?:prend|prise de|casse|en) (?:la )?tete|tete (?:de|d) (?:veau|liste|gondole)|a l oeil|coup d oeil|yeux (?:fermes|plus gros)|dos (?:de|d) \\w+|(?:cuisses?|poitrine|epaule|gorge|jambes?|oreilles?|joue) (?:de|d) (?:poulet|canard|porc|veau|agneau|boeuf|dinde|grenouille|cochon|lapin)|mal (?:au portefeuille|aux finances|a la caisse|a la marge)|(?:budget|marge|caisse|tresorerie|resultat|affaires?|commerce|restaurant|resto|service|cuisine|salle) (?:va|vont|souffre\\w*)|chez le (?:medecin|dentiste)|mal a l aise|mal (?:pointe|paye|note|range|forme)\\w*",
 );
 
+/** « Un serveur parle mal aux clients » : un manque de respect, et non une douleur. */
+const PARLE_MAL = /(?<= |^)(?:parl\w*|repond\w*|s adresse\w*) (?:tres |si |super )?mal (?=(?:a|au|aux) )/;
+
 /**
  * Une personne et un mal, ou une personne et une partie du corps, sans règle propre plus haut (CA15-76, CA15-77) : la
  * consigne générale, jamais un chiffre. Lue après les définitions, qui connaissent des cas plus précis.
  */
-export function blessureDite(texte: string, nommee = false): Definition | null {
+export function blessureDite(ecrit: string, nommee = false): Definition | null {
+  const texte = ecrit.replace(PARLE_MAL, "manque de respect ");
   if (PAS_UNE_BLESSURE.test(texte) || (!nommee && !PERSONNE.test(texte) && !ABIME.test(texte))) return null;
   if (!MAL.test(texte) && !CORPS.test(texte)) return null;
   return PERSONNE_BLESSEE;

@@ -38,7 +38,7 @@ const VUS = [
   "fournisseurs/planning.tsx",
   "menus/[id]/nutrition-card.tsx",
   "menus/allergenes/page.tsx",
-  "menus/importer/recipe-import.tsx",
+  "menus/importer/recipe-import-parties.tsx",
   "menus/recipe-form-suite.tsx",
   "stocks/inventaires/[id]/stock-compte.tsx",
 ];
@@ -52,6 +52,19 @@ describe("tout nouveau tableau Achats a sa version téléphone (C03-094)", () =>
     );
     expect(nus.map((f) => f.slice(ROOT.length + 1)).sort()).toEqual(VUS);
   });
+});
+
+describe("documents à imprimer lus au téléphone (C03-352, C03-353)", () => {
+  it.each(["achats/commandes/[id]/bon/page.tsx", "achats/avoirs/[id]/imprimer/page.tsx"])(
+    "%s : rien ne sort de l'écran, et le papier garde toutes ses colonnes",
+    (f) => {
+      const s = readFileSync(join(ROOT, f), "utf8");
+      expect(s).not.toMatch(/(?<!sm:)min-w-136/);
+      const hidden = s.match(/max-sm:hidden(?: print:table-cell)?/g) ?? [];
+      expect(hidden.length).toBeGreaterThan(3);
+      expect(hidden.every((c) => c.endsWith("print:table-cell"))).toBe(true);
+    },
+  );
 });
 
 describe("quantités et unités accordées (C03-045)", () => {

@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { logged } from "@/lib/fallback";
 import { chacunSonTour } from "@/lib/files/chacun-son-tour";
-import { loadImageSafe, safeToDecode } from "@/lib/images/safe-image";
+import { loadImageSafe, readImageHeader, safeToDecode } from "@/lib/images/safe-image";
 import { auNet, sansTraits, versPgm } from "@/lib/ocr/sans-traits";
 import { readPnm } from "@/lib/pdf-engine/page-raster";
 import { imageLooksWhole } from "@/lib/social/rules";
@@ -174,6 +174,10 @@ async function ocrNow(bytes: Uint8Array, mime: OcrMime, how: Reading): Promise<s
     await writeFile(src, bytes);
     // Image trop grande une fois décodée (une photo de 246 Ko peut faire 45 000 × 45 000 pixels) : refusée sans lecture.
     if (mime !== "application/pdf") {
+      if (!readImageHeader(bytes))
+        throw new OcrError(
+          "Ce fichier n'est pas une image lisible : choisissez une photo JPEG, PNG ou WebP, ou un PDF.",
+        );
       if (!safeToDecode(bytes)) throw new OcrError("Image trop grande pour être lue : reprenez une photo du bon.");
       if (how === "tel quel") return await tesseract(src);
       const page = join(dir, "propre.pgm");
@@ -272,6 +276,19 @@ export async function photoTurn(bytes: Uint8Array, mime: OcrMime): Promise<90 | 
       await rm(dir, { recursive: true, force: true }).catch(() => {});
     }
   }).catch(() => null);
+}
+
+/** La photo tournée de `deg` degrés dans le sens des aiguilles, en JPEG. */
+export async function turnedPhoto(bytes: Uint8Array, deg: 90 | 180 | 270): Promise<Uint8Array> {
+  const image = await loadImageSafe(bytes);
+  const { createCanvas } = await import("@napi-rs/canvas");
+  const lying = deg !== 180;
+  const c = createCanvas(lying ? image.height : image.width, lying ? image.width : image.height);
+  const g = c.getContext("2d");
+  g.translate(c.width / 2, c.height / 2);
+  g.rotate((deg * Math.PI) / 180);
+  g.drawImage(image, -image.width / 2, -image.height / 2);
+  return new Uint8Array(await c.encode("jpeg", 85));
 }
 
 /** Le serveur sait-il lire localement ? (affichage des réglages ; le transport simulé compte comme disponible). */

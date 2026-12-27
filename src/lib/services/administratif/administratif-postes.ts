@@ -4,7 +4,7 @@
  * signature existantes (Mon espace › Documents) et ne vaut que pour la version signée.
  */
 import { nomFichier } from "@/lib/format/sans-accent";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { openPdf } from "@/lib/pdf-engine/open-pdf";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -231,11 +231,42 @@ async function mustSheet(ctx: AccessContext, id: string, dbx: DB, retired = fals
 export async function getJobSheet(ctx: AccessContext, id: string, today = todayParis(), dbx: DB = defaultDb) {
   assertPermission(ctx, "compliance.view");
   const s = await mustSheet(ctx, id, dbx);
-  if (!hasPermission(ctx, "team.view")) return { ...s, holders: null, mailReady: true };
+  if (!hasPermission(ctx, "team.view")) return { ...s, holders: null, moved: [], mailReady: true };
   // Toutes les fiches comptent : un intitulé rattaché à une autre fiche ne doit pas apparaître ici.
   const all = await loadSheets(ctx, s.establishmentId, dbx);
   const { by } = await holders(ctx, all, s.establishmentId, today, dbx);
-  return { ...s, holders: by.get(s.id) ?? [], mailReady: await signatureMailReady(ctx, dbx) };
+  const [moved, mailReady] = await Promise.all([movedAway(ctx, s, all, today, dbx), signatureMailReady(ctx, dbx)]);
+  return { ...s, holders: by.get(s.id) ?? [], moved, mailReady };
+}
+
+/**
+ * Salariés qui ont encore cette fiche à signer alors qu'aucun de leurs contrats, en cours ou à venir, ne porte ce poste
+ * (C05-153). Un contrat à venir compte : sa fiche part avec lui, avant le changement (C05-101).
+ */
+async function movedAway(ctx: AccessContext, sheet: Sheet, all: Sheet[], today: string, dbx: DB) {
+  const R = schema.signatureRequests,
+    E = schema.employees,
+    K = schema.employeeContracts;
+  const rows = await dbx
+    .select({ id: E.id, firstName: E.firstName, lastName: E.lastName, position: K.position, end: K.endDate })
+    .from(R)
+    .innerJoin(E, eq(E.id, R.employeeId))
+    .leftJoin(K, eq(K.employeeId, E.id))
+    .where(
+      and(
+        eq(R.organizationId, ctx.organizationId),
+        eq(R.jobSheetId, sheet.id),
+        eq(R.status, "en_attente"),
+        gt(R.expiresAt, new Date()),
+        isNull(E.archivedAt),
+      ),
+    )
+    .orderBy(asc(E.lastName), asc(E.firstName));
+  const still = new Set(
+    rows.filter((r) => (!r.end || r.end >= today) && sheetFor(r.position, all)?.id === sheet.id).map((r) => r.id),
+  );
+  const names = new Map(rows.filter((r) => !still.has(r.id)).map((r) => [r.id, `${r.firstName} ${r.lastName}`]));
+  return [...names].map(([id, name]) => ({ id, name }));
 }
 
 /** Une écriture de fiche à la fois par établissement : sans lui, deux enregistrements simultanés créent la fiche en double. */

@@ -113,8 +113,8 @@ describe("« À faire » : commencé ou attendu", () => {
     const tasks = await seen(A.ctx, ["haccp"], KEYS);
     expect(tasks.map((t) => [t.title, t.level, t.href])).toEqual([
       ["Refroidissement hors délai", "urgent", `/haccp/refroidissement?e=${est}#suivi-${ids[0]}`],
+      ["Refroidissement à terminer", "jour", `/haccp/refroidissement?e=${est}#suivi-${ids[1]}`],
       ["Contrôle de produit à terminer", "semaine", `/haccp/temperatures-produit?e=${est}`],
-      ["Refroidissement à terminer", "semaine", `/haccp/refroidissement?e=${est}#suivi-${ids[1]}`],
       // Plus d'un jour : le produit est parti, ce n'est plus une urgence.
       ["Refroidissement oublié", "semaine", `/haccp/refroidissement?e=${est}#suivi-${ids[5]}`],
     ]);

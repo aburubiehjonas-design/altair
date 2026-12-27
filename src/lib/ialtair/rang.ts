@@ -2,7 +2,7 @@
  * « Et le deuxième ? », « mon troisième plus gros fournisseur » (audit 360°, tour 38) : la réponse classe déjà, elle dit la
  * ligne demandée au lieu de répéter la première. Règle pure : la ligne vient du tableau affiché, jamais d'un nouveau calcul.
  */
-import { toDecimal } from "@/lib/finance";
+import { Money, formatEUR, toDecimal } from "@/lib/finance";
 import type { Bloc } from "./reponse";
 
 const RANGS: readonly [RegExp, number][] = [
@@ -100,11 +100,18 @@ export function direPremiers(question: string, tous: Bloc[]): Bloc[] {
       "",
     )
     .trim();
+  // « Combien ils représentent ? » : leur somme et sa part, et non le seul total de tous les fournisseurs (C19-377).
+  const total = t.colonnes[0] === "Fournisseur" ? /^([^€]*€) HT d'achats/.exec(premier.texte)?.[1] : undefined;
+  const ensemble = Money.sum(lignes.map((x) => Money.of(valeurDe(x))));
+  const part =
+    total && enNombre(total).gt(0)
+      ? `Ensemble : ${formatEUR(ensemble)}, soit ${ensemble.amount.div(enNombre(total)).times(100).toFixed(1).replace(/\.0$/, "").replace(".", ",")} % du total. `
+      : "";
   const court = lignes.length < n ? `La liste n'en compte que ${t.lignes.length}. ` : "";
   return [
     {
       ...premier,
-      texte: `${court}Dans l'ordre : ${dites.slice(0, -1).join(", ")} et ${dites.at(-1)}. ${suite}`.trim(),
+      texte: `${court}Dans l'ordre : ${dites.slice(0, -1).join(", ")} et ${dites.at(-1)}. ${part}${suite}`.trim(),
     },
     ...reste,
   ];

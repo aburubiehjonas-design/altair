@@ -494,3 +494,29 @@ describe("jour du dépôt", () => {
     await expect(deposit("kbis", "kbis-futur", { issuedOn: "2062-01-01" })).rejects.toThrow(/dans le futur/);
   });
 });
+
+describe("Même fichier déposé à nouveau (C05-154)", () => {
+  it("n'est jamais compté comme un renouvellement, et rien n'est modifié", async () => {
+    const day = (n: number) => new Date(Date.parse(T) + n * 86_400_000).toISOString().slice(0, 10);
+    const { id } = await depositPiece(
+      A.ctx,
+      { establishmentId: est, piece: "autre", title: "Contrat fictif", expiresOn: day(20) },
+      { fileName: "a.pdf", bytes: new TextEncoder().encode("%PDF-1.4\n% contrat-1\n") },
+    );
+    const renew = (tag: string, expiresOn: string) => deposit(`doc:${id}`, tag, { expiresOn });
+    await expect(renew("contrat-1", day(385))).rejects.toThrow(/déjà celui en place/);
+    const read = async () =>
+      (
+        await db
+          .select({ expiresOn: schema.businessDocuments.expiresOn, v: schema.businessDocuments.fileVersion })
+          .from(schema.businessDocuments)
+          .where(eq(schema.businessDocuments.id, id))
+      )[0];
+    expect(await read()).toEqual({ expiresOn: day(20), v: 1 });
+    expect((await renew("contrat-2", day(385))).duplicate).toBeNull();
+    expect(await read()).toEqual({ expiresOn: day(385), v: 2 });
+    // Retour à l'ancien fichier : accepté, mais dit.
+    expect((await renew("contrat-1", day(20))).duplicate).toEqual({ id, title: "Contrat fictif" });
+    expect((await read())!.v).toBe(3);
+  });
+});

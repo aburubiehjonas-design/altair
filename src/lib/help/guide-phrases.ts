@@ -3,6 +3,38 @@
  * compare la question à chaque phrase. Une question tombe à côté ? Ajoutez une phrase ici, puis lancez les tests de l'aide.
  */
 const PHRASES: Record<string, string> = {
+  "mettre-une-photo-sur-la-fiche-google":
+    "changer la photo du restaurant sur google | envoyer une photo sur google | photo de la devanture sur google | mettre une image sur ma fiche google | les photos google sont moches",
+  "chercher-un-avis":
+    "où est le commentaire de ce client | retrouver un vieux commentaire | retrouver un avis | les avis qui parlent des frites | avis qui parle d'un plat | chercher un mot dans les avis | où est l'avis de ce client",
+  "inscrire-le-restaurant-sur-les-annuaires":
+    "on ne me trouve pas sur le gps | les clients ne trouvent pas le restaurant sur leur gps | apparaître sur les cartes | sur quels sites mettre mon restaurant | être sur les pages jaunes | mon restaurant n'est pas sur waze | s'inscrire sur les sites de restaurants",
+  "reserver-un-jour-complet-ou-ferme":
+    "un habitué veut venir mais c'est plein | le service est plein mais je veux ajouter une table | prendre une table alors que c'est complet | réservation refusée parce que fermé | ajouter une table un jour complet | accepter un client un jour de fermeture | faire une exception pour un client",
+  "arreter-une-commission":
+    "on arrête la livraison avec la plateforme | je quitte uber eats | plus chez deliveroo | la plateforme a changé son taux | le pourcentage de la plateforme a changé | arrêter la commission uber eats | fini avec la plateforme de livraison",
+  "annuler-un-import-de-ventes":
+    "mauvais fichier de ventes importé | ventes importées en double | enlever les ventes importées | trompé de fichier de caisse",
+  "annuler-un-controle-de-livraison":
+    "livraison contrôlée deux fois | supprimer un contrôle de livraison | contrôle de réception en trop | annuler un contrôle de réception",
+  "valider-la-reponse-a-un-rappel":
+    "l'équipe a jeté le produit rappelé | valider la réponse au rappel | le rappel attend le responsable | l'équipe a répondu au rappel",
+  "reverifier-les-allergenes-dun-produit":
+    "changé de marque et allergènes | la case allergènes s'est décochée | nouvelle marque nouveaux allergènes | revoir les allergènes d'un produit",
+  "changer-la-famille-de-plusieurs-fournisseurs":
+    "mes fournisseurs sont mélangés | mettre de l'ordre dans les fournisseurs | classer mes fournisseurs | mettre un fournisseur dans une famille | fournisseurs sans famille | ranger les fournisseurs par métier",
+  "accepter-un-avoir-incomplet":
+    "on m'a rendu moins que demandé | le fournisseur a rendu une partie de l'argent | remboursé la moitié seulement | le fournisseur ne rembourse pas tout | laisser tomber le reste de l'avoir | l'avoir reçu est trop petit | je ne réclame plus le reste | avoir plus petit que prévu",
+  "supprimer-un-brouillon-de-commande":
+    "vieille commande jamais partie | commande qui traîne | commande commencée pour rien | je ne veux plus de la commande que j'ai commencée | jeter une commande pas envoyée | commande restée en brouillon | enlever un brouillon",
+  "ajouter-un-risque-au-duerp":
+    "friteuse installée et document unique | nouvelle machine en cuisine et duerp | j'ai acheté une machine dangereuse | ajouter un danger au duerp | il manque un risque | ajouter une pièce au duerp | mettre à jour le duerp après un achat",
+  "prevoir-les-ventes-de-la-semaine":
+    "écrire le chiffre que je pense faire la semaine prochaine | ventes attendues la semaine prochaine | ce que coûte l'équipe par rapport aux ventes prévues | noter le chiffre d'affaires prévu dans le planning | est-ce que mon planning coûte trop cher | budget de ventes de la semaine | trop de monde pour les ventes prévues",
+  "mettre-les-memes-horaires-plusieurs-jours":
+    "je dois tout retaper chaque jour | mettre les mêmes heures toute la semaine | mêmes heures du lundi au vendredi | copier l'horaire sur les autres jours | il fait tous les jours pareil | recopier le même shift",
+  "planifier-une-coupure":
+    "il travaille le midi et revient le soir | de 11h à 15h puis de 19h à 23h | deux horaires dans la même journée | il fait midi et soir | il finit après le service du midi et reprend le soir | mettre une coupure | il reprend à dix-huit heures | service coupé | mettre deux horaires le même jour | journée en deux fois",
   "changer-le-jour-dune-livraison":
     "le poissonnier ne passera que vendredi | le livreur ne viendra que jeudi | le livreur passera demain au lieu d'aujourd'hui | le fournisseur a décalé la livraison | ma commande sera livrée plus tard que prévu | reculer la date de livraison | avancer la livraison d'un jour | la commande est marquée en retard mais c'est normal | le fournisseur livre un autre jour",
   "signer-avec-un-code-recu-par-e-mail":
@@ -52,7 +84,7 @@ const PHRASES: Record<string, string> = {
   "ajouter-un-restaurant":
     "ouvrir un deuxième établissement | nouvelle adresse dans le groupe | j'ai racheté un restaurant | ajouter un point de vente | j'ouvre une deuxième adresse | on a un nouveau local | créer un autre établissement | nouveau restaurant dans le même compte | ouverture d'une succursale | j'ai deux restaurants",
   "changer-son-mot-de-passe":
-    "un salarié a perdu son mot de passe | mot de passe oublié | je n'arrive plus à me connecter | mon code ne passe pas | choisir un nouveau mot de passe | je veux un autre code | quelqu'un connaît mon mot de passe | modifier mon code secret | mot de passe refusé | j'ai oublié mon mot de passe | réinitialiser le mot de passe | mdp oublié | mdp perdu | je ne me souviens plus de mon code pour entrer | je ne me rappelle plus mon mot de passe | je n'arrive plus à entrer | j'ai oublié comment me connecter",
+    "impossible de me connecter | je n'arrive plus à entrer dans altair | un salarié a perdu son mot de passe | mot de passe oublié | je n'arrive plus à me connecter | mon code ne passe pas | choisir un nouveau mot de passe | je veux un autre code | quelqu'un connaît mon mot de passe | modifier mon code secret | mot de passe refusé | j'ai oublié mon mot de passe | réinitialiser le mot de passe | mdp oublié | mdp perdu | je ne me souviens plus de mon code pour entrer | je ne me rappelle plus mon mot de passe | je n'arrive plus à entrer | j'ai oublié comment me connecter",
   "changer-son-e-mail-de-connexion":
     "je me connecte avec quel nom | choisir un nom d'utilisateur | me connecter sans mon e-mail | changer mon email | j'ai changé d'adresse mail | me connecter avec un autre e-mail | modifier mon adresse de connexion | mon mail n'existe plus | je veux utiliser une autre boîte mail | changer d'adresse e-mail | mon adresse mail est mal écrite | je n'ai plus accès à ma boîte mail",
   "changer-la-fiche-du-restaurant":
@@ -202,7 +234,7 @@ const PHRASES: Record<string, string> = {
   "changer-un-salarie-de-restaurant":
     "il part travailler dans l'autre restaurant | muter un cuisinier | prêter un serveur à l'autre établissement | muter un serveur | il va travailler dans l'autre établissement | prêter un cuisinier à mon autre restaurant | transférer un employé | il travaille dans les deux restaurants",
   "envoyer-la-dpae":
-    "l'urssaf refuse ma déclaration | dpae sans réponse | la dpae n'est pas passée | déclarer une embauche à l'urssaf | déclaration avant la prise de poste | déclarer un salarié à l'urssaf | déclaration avant embauche | j'ai oublié de déclarer un employé | déclarer un extra | la déclaration d'embauche est-elle partie | accusé de réception urssaf",
+    "un salarié commence demain | il commence lundi que faut-il faire | l'urssaf refuse ma déclaration | dpae sans réponse | la dpae n'est pas passée | déclarer une embauche à l'urssaf | déclaration avant la prise de poste | déclarer un salarié à l'urssaf | déclaration avant embauche | j'ai oublié de déclarer un employé | déclarer un extra | la déclaration d'embauche est-elle partie | accusé de réception urssaf",
   "donner-un-acces-a-un-salarie":
     "le salarié n'a pas reçu son lien pour se connecter | envoyer le lien de l'appli à un salarié | montrer altair à mon équipe | expliquer l'appli à mes employés | il ne voit pas ses horaires sur son téléphone | mon serveur veut l'application | envoyer le lien à un employé | le salarié veut voir ses horaires sur son téléphone | compte pour un serveur | mon employé n'arrive pas à se connecter | code pour l'application planning | l'équipe doit installer l'appli | envoyer l'accès au nouveau | un serveur ne voit pas ses horaires | mon équipe ne trouve pas l'appli pour ses horaires | les jeunes veulent leurs horaires sur leur portable | envoyer un lien au salarié pour qu'il voie son planning | les salariés ne voient pas le planning | planning pas visible par les employés | un salarié a perdu son accès | mon employé n'arrive plus à entrer dans l'application | une employée ne voit pas son planning | mon équipe n'a pas l'application | il n'a pas reçu ses codes",
   "importer-son-equipe":
@@ -320,11 +352,11 @@ const PHRASES: Record<string, string> = {
   "passer-un-cadre-au-forfait-jours":
     "un cadre au forfait jours | passer un cadre au forfait en jours | mon directeur ne compte pas ses heures | cadre sans heures supplémentaires",
   "importer-une-mercuriale":
-    "les prix du saumon | charger la liste de prix du fournisseur | nouveau tarif en pdf | catalogue du grossiste | liste de prix du fournisseur | nouveaux tarifs | tarif en pdf | mettre à jour les prix du grossiste | catalogue fournisseur | fichier excel de prix | j'ai reçu les nouveaux tarifs | le fournisseur m'a donné sa grille de prix | prix du poisson chez mon fournisseur | prix du saumon au kilo | le tarif du poissonnier",
+    "prix au carton et produit au kilo | le prix importé n'est pas dans la bonne unité | les prix du saumon | charger la liste de prix du fournisseur | nouveau tarif en pdf | catalogue du grossiste | liste de prix du fournisseur | nouveaux tarifs | tarif en pdf | mettre à jour les prix du grossiste | catalogue fournisseur | fichier excel de prix | j'ai reçu les nouveaux tarifs | le fournisseur m'a donné sa grille de prix | prix du poisson chez mon fournisseur | prix du saumon au kilo | le tarif du poissonnier",
   "ajouter-un-fournisseur":
     "nouveau boucher | travailler avec un nouveau maraîcher | créer un fournisseur | je travaille avec un nouveau grossiste | jours de livraison du fournisseur | je prends un autre boucher | un nouveau maraîcher me livre | j'ai changé de grossiste | je veux travailler avec quelqu'un d'autre pour le poisson",
   "comparer-les-prix":
-    "chez qui c'est le moins cher | quel fournisseur choisir | trouver moins cher | qui vend le moins cher | meilleur prix pour le beurre | où acheter mes tomates | différence de prix entre deux fournisseurs | je paie trop cher mon huile | trouver moins cher ailleurs | qui a les meilleurs tarifs | chez qui prendre mon café",
+    "fournisseur trop cher | mon fournisseur est trop cher | chez qui c'est le moins cher | quel fournisseur choisir | trouver moins cher | qui vend le moins cher | meilleur prix pour le beurre | où acheter mes tomates | différence de prix entre deux fournisseurs | je paie trop cher mon huile | trouver moins cher ailleurs | qui a les meilleurs tarifs | chez qui prendre mon café",
   "voir-les-hausses-de-prix":
     "le beurre a augmenté | tout devient plus cher | les prix ont grimpé | la viande a pris cher | tout augmente | quels produits coûtent plus cher qu'avant | évolution du prix de la viande | mon fournisseur a monté ses prix | inflation des achats | un fournisseur a augmenté ses tarifs | le café a pris vingt pour cent | l'huile n'arrête pas de monter | pourquoi je paie plus cher qu'avant | le prix du saumon explose | tout augmente en ce moment | le prix de l'huile a doublé",
   "faire-un-inventaire":
@@ -334,7 +366,7 @@ const PHRASES: Record<string, string> = {
   "declarer-une-perte":
     "combien j'ai perdu en poubelle ce mois | ce qu'on a jeté ce mois | je jette trop de nourriture | on a jeté des plats ce soir | le poulet a une drôle d'odeur | la viande sent mauvais | deux kilos de saumon à jeter | j'ai de la viande à jeter | jeter de la marchandise | j'ai cassé des bouteilles | plat renversé | produits périmés à la poubelle | j'ai jeté de la viande | produit périmé à la poubelle | assiette cassée | gaspillage | une bouteille s'est brisée | plat renvoyé par un client et jeté | vol de marchandise | nourriture perdue | j'ai fait brûler un gratin | la salade ne sent pas bon | j'ai fait tomber une caisse | œufs périmés | mon apprenti a renversé la sauce | le plat est raté | tout le bac est à jeter | casse de verres | les avocats sont trop mûrs | fruits pourris | légumes fanés à jeter | les légumes sont pourris | des fruits abîmés à jeter | la marchandise a tourné | on a brûlé une plaque | un plat est tombé par terre | des bouteilles cassées | les fruits sont trop mûrs | tout le bac est à la poubelle | la viande sent mauvais | le frigo est tombé en panne et tout est perdu | on a trop cuisiné hier | il reste trop de plats en fin de service | trop de préparation à jeter | j'ai commandé trop de poisson il part à la poubelle | trop de légumes ils vont pourrir | on m'a volé une bouteille | il manque une bouteille au bar | tout ce qu'on a jeté cette semaine | invendus du jour",
   "creer-une-fiche-technique":
-    "combien de verres par bouteille de vin | coût d'un verre de vin | mettre un menu enfant | ajouter un plat à la carte | faire un nouveau plat | écrire la recette d'un plat | nouveau plat à la carte | combien me coûte un plat | quantités d'une recette | écrire une recette | calculer le coût d'un plat | ingrédients d'un plat | nouvelle recette à la carte | coût matière | ajouter un nouveau dessert | grammage | c'est quoi une fiche technique | modifier une recette | j'ai changé un ingrédient dans mon plat | combien me revient ma pizza | ce que me rapporte un plat | coût d'une assiette | combien de portions je fais avec dix kilos | la part de gâteau me revient à combien | mettre ma carte dans le logiciel | recette du jour | la recette d'un dessert | une recette de mousse au chocolat | combien me coûte vraiment un plat | le coût d'une assiette | combien coûte mon steak frites | ce que me revient un dessert | calculer le coût des ingrédients | coût matière d'une pizza | changer le menu du midi | mettre un nouveau plat à la carte | je change ma carte | on ne sert plus ce plat | enlever un plat de la carte | arrêter un plat | retirer un dessert du menu",
+    "créer un menu à 25 euros | faire une formule entrée plat dessert | créer la formule du midi | combien de verres par bouteille de vin | coût d'un verre de vin | mettre un menu enfant | ajouter un plat à la carte | faire un nouveau plat | écrire la recette d'un plat | nouveau plat à la carte | combien me coûte un plat | quantités d'une recette | écrire une recette | calculer le coût d'un plat | ingrédients d'un plat | nouvelle recette à la carte | coût matière | ajouter un nouveau dessert | grammage | c'est quoi une fiche technique | modifier une recette | j'ai changé un ingrédient dans mon plat | combien me revient ma pizza | ce que me rapporte un plat | coût d'une assiette | combien de portions je fais avec dix kilos | la part de gâteau me revient à combien | mettre ma carte dans le logiciel | recette du jour | la recette d'un dessert | une recette de mousse au chocolat | combien me coûte vraiment un plat | le coût d'une assiette | combien coûte mon steak frites | ce que me revient un dessert | calculer le coût des ingrédients | coût matière d'une pizza | changer le menu du midi | mettre un nouveau plat à la carte | je change ma carte | on ne sert plus ce plat | enlever un plat de la carte | arrêter un plat | retirer un dessert du menu",
   "suivre-une-fiche-de-fabrication":
     "préparer dix litres de sauce | faire une recette pas à pas | adapter les quantités à cinquante couverts | faire dix litres de sauce | multiplier une recette | préparer une recette pour cinquante personnes | peser les ingrédients | suivre la recette étape par étape | production du jour",
   "trouver-son-prix-de-vente":
@@ -432,7 +464,7 @@ const PHRASES: Record<string, string> = {
   "prendre-des-reservations-en-ligne":
     "passer le nombre de couverts à 40 | changer le nombre de places en ligne | réservation de vingt personnes | réserver une table | que les clients réservent sur internet | bouton réserver | réservations sur le site | les clients réservent sur internet | lien de réservation | réservation depuis mon site | recevoir des réservations | arrêter le carnet papier de réservation | noter une table pour ce soir | on m'appelle pour réserver | six personnes pour ce soir | mettre un message sur la page de réservation | texte d'accueil de ma page de réservation | changer le texte de ma page de réservation | limiter le nombre de personnes par réservation en ligne | mettre un bouton réserver sur mon site | ajouter des tables en terrasse",
   "fermer-les-reservations-un-jour":
-    "la réservation en ligne est ouverte alors que je suis en congé | fermé dans haccp mais les gens réservent encore | on peut réserver alors qu'on est fermé | trop de réservations | on est complet samedi | plus de place samedi | on est complet samedi | ne plus prendre de réservations ce soir | bloquer une date | bloquer les réservations | ne plus prendre de réservation ce soir | pas de réservation pendant les vacances | la terrasse est fermée aux réservations | on est plein ce soir | plus de place samedi | bloquer des tables | on ne prend plus personne | la salle est pleine",
+    "plus de réservations pendant les travaux | la réservation en ligne est ouverte alors que je suis en congé | fermé dans haccp mais les gens réservent encore | on peut réserver alors qu'on est fermé | trop de réservations | on est complet samedi | plus de place samedi | on est complet samedi | ne plus prendre de réservations ce soir | bloquer une date | bloquer les réservations | ne plus prendre de réservation ce soir | pas de réservation pendant les vacances | la terrasse est fermée aux réservations | on est plein ce soir | plus de place samedi | bloquer des tables | on ne prend plus personne | la salle est pleine",
   "changer-ou-annuler-une-reservation":
     "le client n'est jamais venu | une demande de réservation restée sans réponse | le client n'a pas répondu à ma confirmation | classer une demande de réservation passée | ils seront six au lieu de quatre | la table ne vient plus | client qui n'est pas venu | décaler une réservation | un client annule sa table | ils seront huit au lieu de quatre | le client n'est pas venu | changer l'heure d'une table | un client a appelé pour annuler | noter une réservation prise au téléphone | la table de ce soir ne vient plus | ils viennent à six au lieu de quatre | une table veut arriver plus tôt | monsieur martin a décommandé | ils arrivent plus tard que prévu | personne ne s'est présenté | table pour deux ce soir | ils seront neuf finalement | ils arrivent à huit | deux personnes de plus à la table | la table de 20h veut venir à 21h | un client veut décaler sa table | deux personnes de plus sur la réservation",
   "lancer-une-carte-de-fidelite":
@@ -497,6 +529,28 @@ const PHRASES: Record<string, string> = {
     "le contrat de mon plongeur il est où | je cherche le contrat de ma serveuse | retrouver le contrat signé d'un salarié | où est le contrat de mon serveur | voir le dossier d'un employé | la carte d'identité de mon cuisinier | les papiers d'un ancien salarié | où est rangé le titre de séjour",
   "relier-xiaohongshu":
     "brancher mon compte xiaohongshu | connecter xiaohongshu | mon compte chinois n'est pas relié | délier xiaohongshu | changer de compte xiaohongshu",
+  "ranger-une-operation-et-les-suivantes":
+    "ranger tous les prélèvements edf pareil | cette dépense est mal classée à la banque | mettre une catégorie sur un prélèvement | classer cette opération et les prochaines",
+  "annuler-une-liste-de-controle-remplie":
+    "je me suis trompé dans la checklist du matin | annuler la liste de contrôle de ce matin | j'ai coché oui au lieu de non | refaire la checklist d'ouverture",
+  "corriger-une-actualite-avant-envoi":
+    "l'annonce google a une faute | corriger une faute dans l'annonce google | modifier l'actualité google avant qu'elle parte | l'actualité google est en brouillon | google a refusé mon actualité | changer le texte de l'annonce google | annuler l'actualité prévue demain",
+  "donner-une-carte-de-fidelite-a-un-client":
+    "inscrire madame martin à la fidélité | un client veut s'inscrire à la fidélité | inscrire un habitué",
+  "retirer-une-fiche-de-poste":
+    "supprimer une fiche de poste | cette fiche de poste ne sert plus | enlever l'ancienne fiche de poste",
+  "annuler-une-commande-groupee":
+    "annuler la commande des trois restaurants | arrêter la commande groupée | la commande groupée est une erreur | supprimer une commande groupée",
+  "signaler-un-probleme-dhygiene":
+    "noter un problème d'hygiène | le colis était ouvert à la livraison | j'ai vu quelque chose de pas propre en cuisine | déclarer une non-conformité | signaler un écart haccp",
+  "annuler-un-refroidissement":
+    "je me suis trompé dans le refroidissement | annuler le refroidissement de la sauce | j'ai mis une mauvaise température au refroidissement | supprimer une mesure de refroidissement",
+  "accueillir-une-recrue-en-cuisine":
+    "un nouveau commence en cuisine | que montrer au nouveau cuisinier | faire signer les règles d'hygiène au nouveau | premier jour d'un commis | l'extra doit signer les règles d'hygiène",
+  "ajouter-une-facture-dentretien":
+    "où mettre la facture du ramonage | ranger la facture de la maintenance de la clim | joindre la facture du technicien à la hotte | facture du contrat d'entretien",
+  "voir-ses-abonnements":
+    "combien je paie d'abonnements | la liste de mes abonnements | mettre canal plus dans les abonnements | l'abonnement internet du restaurant a augmenté | trouver un abonnement que je n'utilise plus | combien me coûtent mes logiciels par mois",
   "preparer-xiaohongshu":
     "attirer des clients chinois | réseau social chinois | attirer les clients chinois | publier en chinois | petit livre rouge | touristes chinois | traduction xiaohongshu | traduire pour xiaohongshu",
   "trouver-un-numero-utile":
@@ -512,11 +566,11 @@ const PHRASES: Record<string, string> = {
   "repondre-aux-commentaires":
     "commentaires sous mes photos instagram | répondre sur facebook | commentaire sous ma photo | on m'a écrit sur facebook | répondre à un commentaire instagram | message sur les réseaux | cacher un commentaire méchant",
   "completer-une-fiche-client":
-    "noter les goûts d'un habitué | ajouter le téléphone d'un client | un client préfère la terrasse | noter qu'un client est allergique | date d'anniversaire d'un client | retrouver le numéro d'un client | préférences d'un habitué | client important | ajouter un client | une cliente a un nouveau numéro | monsieur martin a changé d'adresse mail | noter les goûts d'un client | un habitué préfère la table du fond | noter une allergie d'un habitué",
+    "retrouver un client | noter les goûts d'un habitué | ajouter le téléphone d'un client | un client préfère la terrasse | noter qu'un client est allergique | date d'anniversaire d'un client | retrouver le numéro d'un client | préférences d'un habitué | client important | ajouter un client | une cliente a un nouveau numéro | monsieur martin a changé d'adresse mail | noter les goûts d'un client | un habitué préfère la table du fond | noter une allergie d'un habitué",
   "reunir-deux-fiches-client":
     "le même client est noté deux fois | client en double | deux fois le même nom | fusionner des clients | le client apparaît deux fois",
   "compter-les-commissions":
-    "combien prennent les plateformes de livraison | uber eats me coûte combien | frais de carte bancaire | combien me coûte uber eats | commission deliveroo | livraison à domicile frais de plateforme | ce que prennent les plateformes | est-ce que la livraison rapporte | uber mange toute ma marge | les livraisons me coûtent cher",
+    "mettre la commission de la plateforme | où je mets la commission uber eats | combien prennent les plateformes de livraison | uber eats me coûte combien | frais de carte bancaire | combien me coûte uber eats | commission deliveroo | livraison à domicile frais de plateforme | ce que prennent les plateformes | est-ce que la livraison rapporte | uber mange toute ma marge | les livraisons me coûtent cher",
   "figer-un-mois":
     "verrouiller le mois | que les chiffres ne bougent plus | clôturer janvier | clôturer le mois | verrouiller les chiffres | que personne ne change le mois dernier | mois terminé",
   "voir-les-ventes-par-serveur":
@@ -675,7 +729,7 @@ const PHRASES: Record<string, string> = {
   "payer-au-minimum-legal":
     "un apprenti ça se paye combien | le smic a augmenté | salaire minimum d'un serveur | grille des salaires hcr | est-ce que je paie assez mes salariés | combien je dois payer un commis | convention hcr salaire | taux horaire minimum",
   "appeler-le-depanneur":
-    "c'est qui le dépanneur de la hotte | numéro de celui qui répare le four | appeler le dépanneur | qui appeler pour réparer le four | le numéro du frigoriste | quel est le modèle de mon lave-vaisselle | numéro de série de la machine | envoyer un sms au réparateur | est-ce encore sous garantie",
+    "en panne qui j'appelle | quel dépanneur appeler | c'est qui le dépanneur de la hotte | numéro de celui qui répare le four | appeler le dépanneur | qui appeler pour réparer le four | le numéro du frigoriste | quel est le modèle de mon lave-vaisselle | numéro de série de la machine | envoyer un sms au réparateur | est-ce encore sous garantie",
   "ajouter-les-jours-de-fractionnement":
     "jours de fractionnement | congés pris en hiver jours en plus | il a pris ses congés en novembre | deux jours de congé supplémentaires",
   "planning-sans-internet":
@@ -812,6 +866,8 @@ const PHRASES: Record<string, string> = {
     "supprimer une société | effacer une société créée par erreur | la société n'existe plus | j'ai vendu ma société | une boîte qui n'existe plus dans altair",
   "refuser-un-devis-de-reparation":
     "refuser un devis de réparation | le devis du réparateur est trop cher | je refuse de payer ce prix pour réparer | dire non au réparateur | valider le devis du frigoriste | donner mon accord pour une réparation | devis à valider",
+  "dire-toujours-en-panne":
+    "le four est toujours en panne | la réparation n'a pas tenu | c'est marqué réparé mais ça ne marche pas | le frigo est encore en panne après la réparation | rouvrir une panne",
   "annuler-une-intervention":
     "annuler une intervention de maintenance | intervention saisie par erreur | je me suis trompé dans le montant de la réparation | supprimer une réparation notée",
   "corriger-une-livraison-controlee":
