@@ -19,7 +19,7 @@ describe("annulation d'une ligne de registre", () => {
   });
 
   it("un nom sans espace se coupe dans les tuiles d'étiquettes", () => {
-    expect(readFileSync("src/app/(app)/haccp/etiquettes/label-form.tsx", "utf8")).toMatch(
+    expect(lirePage("src/app/(app)/haccp/etiquettes/label-form.tsx")).toMatch(
       /wrap-anywhere[^"]*">\s*\{c\.name\}/,
     );
   });
