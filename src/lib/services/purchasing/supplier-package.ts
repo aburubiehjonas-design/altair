@@ -511,7 +511,7 @@ export async function importSupplierPackage(
         out.suppliersCreated++;
       } catch (e) {
         console.error("[import paquet fournisseurs]", s.name, e);
-        out.skipped.push(s.name);
+        out.skipped.push(`${s.name} (${raisonLisible(e, "erreur technique")})`);
         continue;
       }
     }
@@ -541,6 +541,8 @@ export async function importSupplierPackage(
   }
 
   if (withMercuriale) await importMercuriale(ctx, pkg, ids, out, dbx);
+  else if (opts.withMercuriale)
+    out.skipped.push("produits et prix (votre accès ne permet pas de modifier les produits)");
 
   // Numéros client de l'établissement choisi, fournisseur par fournisseur (un même numéro pour deux établissements reste refusé).
   if (opts.establishmentId) {

@@ -195,7 +195,12 @@ describe("Mercuriales reçues par e-mail", () => {
       new Date("2026-12-01T08:00:00Z"),
     );
     const late = (await receivedPriceLists(A.ctx)).find((x) => x.pending.some((p) => p.rawPrice.includes("80")))!;
-    expect(await applyPendingPriceLines(A.ctx, late.id, [late.pending[0]!.line])).toMatchObject({ outdated: 1 });
+    expect(await applyPendingPriceLines(A.ctx, late.id, [late.pending[0]!.line])).toMatchObject({
+      applied: 0,
+      outdated: 1,
+    });
+    // Gardé dans l'historique, il n'est pas annoncé « mis à jour » (C03-337).
+    expect((await receivedPriceLists(A.ctx)).find((x) => x.id === late.id)).toMatchObject({ applied: 0 });
     expect(await offerPrice(A.org.id, barA)).toBe("45.000000"); // prix de la mercuriale du 21 décembre
     const [it] = await db.select().from(schema.purchaseItems).where(eq(schema.purchaseItems.id, barA));
     expect(it!.catalogPriceHt).toBe("45.000000");

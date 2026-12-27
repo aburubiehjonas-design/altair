@@ -5,7 +5,7 @@ import { contractKindLabel } from "@/lib/team/hr";
 import { absenceShort } from "@/lib/team/planning";
 import { movesBetween } from "@/lib/team/embauches";
 import { decimalHours } from "@/lib/team/payroll";
-import { absenceRanges, type VariableKey } from "@/lib/team/month-close";
+import { absenceDays, type VariableKey } from "@/lib/team/month-close";
 import { fmtAmount, fmtCents } from "@/lib/services/team/payroll-deductions";
 import { transportLabel } from "@/lib/services/team/employee-file";
 import { type MonthData } from "@/lib/services/finance/month-close-lectures";
@@ -99,7 +99,7 @@ export function variableValues(data: MonthData, m: EmployeeMonth, sensitive: boo
     ? Object.entries(r.absences)
         .filter(([k]) => k !== "repos_hebdo")
         .map(
-          ([k, n]) => `${absenceShort(k)} ${String(n).replace(".", ",")} j (${absenceRanges(r.absenceDates[k] ?? [])})`,
+          ([k, n]) => `${absenceShort(k)} ${String(n).replace(".", ",")} j (${absenceDays(r.absenceDates[k] ?? [])})`,
         )
         .join(" · ")
     : "";

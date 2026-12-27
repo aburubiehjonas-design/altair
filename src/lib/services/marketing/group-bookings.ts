@@ -749,8 +749,10 @@ export async function syncClub(
   const c = await connectionOf(dbx, ctx.organizationId, establishmentId);
   if (!c?.secretEnc || c.status === "disabled") throw new GroupBookingError("Compte du Club non relié.");
   const startedAt = new Date();
+  let secrets: string[] = [];
   try {
     const creds = JSON.parse(open(c.secretEnc)) as { login: string; password: string };
+    secrets = [creds.password, encodeURIComponent(creds.password), creds.login].filter(Boolean);
     // Fiche PDF relue seulement pour un groupe nouveau, sans fiche, ou mis à jour par le Club depuis la dernière lecture.
     const known = new Map(
       (
@@ -814,7 +816,11 @@ export async function syncClub(
       e instanceof ClubReadError || e instanceof GroupBookingError
         ? e.message
         : "Lecture du site du Club impossible pour le moment.";
-    if (!(e instanceof ClubReadError)) console.error("[groupes du Club]", e instanceof Error ? e.message : e);
+    if (!(e instanceof ClubReadError)) {
+      // Une panne du site du Club peut répéter ce qui lui a été envoyé : l'identifiant et le mot de passe n'entrent pas au journal.
+      const raison = secrets.reduce((t, x) => t.replaceAll(x, "<masqué>"), e instanceof Error ? e.message : String(e));
+      console.error("[groupes du Club]", raison);
+    }
     await dbx.update(IC).set({ lastError: msg }).where(connexionInchangee(c));
     await recordSyncRun(dbx, c, { trigger, outcome: "error", startedAt, userId: ctx.userId, errors: { lecture: msg } });
     throw new GroupBookingError(msg);

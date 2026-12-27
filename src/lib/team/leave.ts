@@ -72,8 +72,10 @@ const SICK_RATIO = new D(4).div(5);
 /**
  * Absences qui ne donnent pas de congés payés (audit RH RHP-09, v0.597, à valider par le cabinet) : sans solde, absence
  * injustifiée, mise à pied disciplinaire, grève (suspension du contrat, pas de travail effectif ni d'assimilation légale,
- * art. L3141-5) et congé parental d'éducation. Maladie ordinaire : 2 jours par mois (SICK_RATIO). Accident du travail,
- * maladie professionnelle, maternité, paternité, adoption, activité partielle et formation restent assimilés.
+ * art. L3141-5), congé parental d'éducation, congés de présence parentale et de proche aidant (fiche Service-Public « L'absence
+ * du salarié est-elle prise en compte pour le calcul de ses congés payés ? », lue le 27/12/2026), congé supplémentaire de
+ * naissance (absent de la liste de L3141-5 : seule l'ancienneté est protégée, C02-247). Maladie ordinaire : 2 jours par mois (SICK_RATIO). Accident du travail ou de
+ * trajet, maladie professionnelle, maternité, paternité, adoption, activité partielle et formation restent assimilés.
  */
 export const CP_NOT_ACCRUING: ReadonlySet<string> = new Set([
   "sans_solde",
@@ -81,6 +83,9 @@ export const CP_NOT_ACCRUING: ReadonlySet<string> = new Set([
   "mise_a_pied",
   "greve",
   "conge_parental",
+  "presence_parentale",
+  "proche_aidant",
+  "conge_naissance_supp",
 ]);
 
 /** Début (1er juin) de la période d'acquisition contenant `iso`. */
