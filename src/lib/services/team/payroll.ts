@@ -226,6 +226,34 @@ export async function payrollToConfirm(
     }));
 }
 
+/** Colonnes utiles au calcul : un mois lit des milliers de pointages, relire les 20 colonnes prenait un tiers du temps (C10-087). */
+const S = schema.shifts;
+const SHIFT_COLUMNS = {
+  id: S.id,
+  establishmentId: S.establishmentId,
+  employeeId: S.employeeId,
+  date: S.date,
+  startTime: S.startTime,
+  endTime: S.endTime,
+  breakMinutes: S.breakMinutes,
+  actualStart: S.actualStart,
+  actualEnd: S.actualEnd,
+  actualBreakMinutes: S.actualBreakMinutes,
+  meals: S.meals,
+  noShow: S.noShow,
+  validatedAt: S.validatedAt,
+};
+const E = schema.clockEvents;
+const EVENT_COLUMNS = {
+  establishmentId: E.establishmentId,
+  employeeId: E.employeeId,
+  kind: E.kind,
+  at: E.at,
+  day: E.day,
+  status: E.status,
+  mealTaken: E.mealTaken,
+};
+
 /** Tableau de préparation de paie d'un mois (« AAAA-MM ») pour un établissement. */
 export async function payrollMonth(ctx: AccessContext, establishmentId: string, month: string, dbx: DB = defaultDb) {
   assertPayrollRead(ctx);
@@ -242,7 +270,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
   const org = eq(schema.shifts.organizationId, ctx.organizationId);
   const [shifts, events, staff, halfRows] = await Promise.all([
     dbx
-      .select()
+      .select(SHIFT_COLUMNS)
       .from(schema.shifts)
       .where(
         and(
@@ -254,7 +282,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         ),
       ),
     dbx
-      .select()
+      .select(EVENT_COLUMNS)
       .from(schema.clockEvents)
       .where(
         and(
@@ -368,7 +396,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
     siblings.length && peopleIds.length
       ? await Promise.all([
           dbx
-            .select()
+            .select(SHIFT_COLUMNS)
             .from(schema.shifts)
             .where(
               and(
@@ -381,7 +409,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
               ),
             ),
           dbx
-            .select()
+            .select(EVENT_COLUMNS)
             .from(schema.clockEvents)
             .where(
               and(
