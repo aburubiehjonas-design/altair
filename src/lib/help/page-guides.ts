@@ -125,7 +125,12 @@ export const PAGE_GUIDES: Record<string, readonly string[]> = {
     "relier-les-ventes-aux-fiches",
     "suivre-une-fiche-de-fabrication",
   ],
-  "/mon-planning/compte": ["changer-mon-mot-de-passe", "me-deconnecter", "supprimer-mon-compte"],
+  "/mon-planning/compte": [
+    "changer-mon-mot-de-passe",
+    "me-deconnecter",
+    "telecharger-ce-qualtair-sait-de-moi",
+    "supprimer-mon-compte",
+  ],
   "/mon-planning/compte/appareils": ["me-deconnecter", "changer-mon-mot-de-passe"],
   "/mon-planning/documents": [
     "trouver-ma-fiche-de-paie",

@@ -169,8 +169,13 @@ export default async function MarketingTodayPage({
                     <span className="min-w-0 flex-1">
                       <span className="line-clamp-2">{p.caption}</span>
                       <span className="block text-xs text-muted">{p.networks.map((n) => NET[n] ?? n).join(", ")}</span>
+                      {/* Sous le texte : à côté, l'étiquette ne laissait que quelques lettres sur un petit téléphone (tour 88). */}
+                      {(p.status === "a_valider" || p.waiting) && (
+                        <span className="mt-1 block">
+                          <Badge tone="warning">{p.waiting ? "Envoi en attente" : "À valider"}</Badge>
+                        </span>
+                      )}
                     </span>
-                    {p.status === "a_valider" && <Badge tone="warning">À valider</Badge>}
                   </Link>
                 </li>
               ))}

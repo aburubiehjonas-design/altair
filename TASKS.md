@@ -3,6 +3,8 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] v0.11400.0 : audit 360°, chantier 03, tours 58 et 59 : « hors N prix à confirmer » sous les montants de Commandes, Réceptions, Contrôle et des commandes groupées, une seule règle pour le restaurant ouvert par le stock (C03-321 et C03-322).
+- [x] Audit 360°, chantier 04 Marketing, tour 62 (v0.2735) : jours fermés dans HACCP, sur Google et à la réservation en ligne comparés (C04-291, C04-292).
+- [x] v0.2745.0 : Aide, audit 360°, tours 84 à 86 : cinq guides sur les gestes récents, mots difficiles expliqués.
 - [x] v0.2712.0 (audit 360°, chantier 11, tours 78 et 79) : v0.2676 comparée page par page ; 416 pages avec les moteurs de Safari et de Firefox ; bas du menu caché dans Safari sur Mac corrigé.
 - [x] Audit 360°, chantier 04 Marketing, tours 59 à 61 (v0.2716) : groupes et places en ligne, demande de groupe notée en réservation, page fermée avec téléphone, panne du lien d'avis (C04-286 à C04-290).
 - [x] v0.2722.0 : audit 360°, chantier 14, tours 70 à 72 : publications à cocher, rôle en français de chaque table, nouveau prix d'un coût en un geste (C14-214 à C14-217).
@@ -311,6 +313,7 @@
 - [x] Audit 360°, chantier 07, Réglages, tours 60 à 63 : adresse de bouton Google non sûre refusée (C07-137), libellés du journal (C07-138), recherche avec les mots du restaurateur (C07-139), journal limité au réglage changé (C07-140).
 - [x] Audit 360°, chantier 07, Réglages, tours 64 à 66 : retour de « Fermer le compte » (C07-141), journal plus court (C07-142), droits d'un membre repliés par module (C07-143).
 - [x] Audit 360°, chantier 07, Réglages, tours 67 à 69 : suppression bloquée (C07-144), liste des membres au téléphone (C07-145), signature en deux colonnes (C07-146), « Détail » du journal (C07-147), droits nommés au journal (C07-148).
+- [x] Audit 360°, chantier 07, Réglages, tours 70 à 72 : une ligne par restaurant dans les réglages Ventes (C07-149) et Achats (C07-150), Horaires types (C07-151) et réponses aux avis (C07-152) plus courts.
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).
@@ -753,6 +756,7 @@
 - [x] Chantier appli Planning, tour 84 (v0.2686) : réponse d'absence qui dit les jours déjà posés, e-mail de planning sans lien inutile pour un salarié sans accès.
 - [x] Chantier appli Planning, tours 85 et 86 (v0.2686) : « Télécharger mes données » contient la fiche, les horaires, les pointages et les demandes du salarié ; appli rejouée en entier, rien d'autre à corriger.
 - [x] Chantier appli Planning, tour 88 (v0.2713) : après une mutation, les semaines d'avant ne sont plus notées « En prêt » et suivent la publication de l'ancien restaurant ; tours 89 et 90 (relecture, appli rejouée) sans autre défaut.
+- [x] Chantier appli Planning, tour 91 (v0.2743) : aide du salarié comparée aux écrans, guide « Télécharger mes données » ajouté ; tours 92 et 93 (saisies inhabituelles, appli rejouée) sans défaut.
 - [x] Chantier appli Planning, tours 1 à 3 (v0.891) : 171 écrans parcourus, Masse salariale rétablie pour le rôle RH, liens retenus hors ligne, envois jamais en double, cibles de 44 px au doigt.
 - [x] Chantier appli Planning, tours 4 à 6 (v0.930) : ouverture sans réseau sur le planning gardé (deux semaines), Wi-Fi sans internet, très grand texte, compte sans fiche salarié.
 - [x] Chantier appli Planning, tours 7 et 8 (v0.988) : petit téléphone et très grand texte, justificatif de transport annuel, coordonnées vérifiées, retrait d'une demande confirmé.
@@ -773,6 +777,7 @@
 - [x] Chantier appli Planning, tours 15 et 16 (v0.1127) : acompte et justificatif de transport retirables, demandes d'absence sans chevauchement.
 - [x] Chantier appli Planning, tours 13 et 14 (v0.1105) : planning de l'équipe ouvert sur aujourd'hui, choix du mot de passe à la première connexion.
 - [x] Audit 360°, chantier 11, lot 1 (v0.903) : 317 pages vues dans les moteurs de Safari, Firefox et Chrome à 9 tailles, chaque commande actionnée ; Réceptions sur Safari, champ « mois », volets flottants, débordements tablette et petit téléphone.
+- [x] Audit 360°, chantier 21 Google, lots 60 à 62 (v0.2744.0) : e-mails d'avis, pages en lecture seule, Référencement, réponse automatique d'un avis rattaché (C21-195 à C21-199).
 - [x] Audit 360°, chantier 21 Google, lots 58 et 59 (v0.2717.0) : e-mails de réservation, page « Ma réservation », demandes de groupe et alertes d'avis (C21-188 à C21-194).
 - [x] Audit 360°, chantier 21 Google, lots 55 à 57 (v0.2683.0) : jours fermés à la réservation, demande de groupe, services et note sur 90 jours (C21-183 à C21-187).
 - [x] Audit 360°, chantier 21 Google, lots 53 et 54 (v0.2656.0) : campagnes Google Ads en pause, actualités, résumé du mois et publicité (C21-175 à C21-182).

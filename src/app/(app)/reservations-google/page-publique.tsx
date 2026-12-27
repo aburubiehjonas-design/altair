@@ -9,7 +9,8 @@ import type { LinkPlacement } from "@/lib/reservations/channels";
 import { serviceWhen } from "@/lib/reservations/rules";
 import { ServiceForm } from "./service-form";
 import type { googleListingInfo } from "@/lib/services/marketing/seo";
-import { closedButBookable, closedStatus } from "@/lib/seo/opening-ld";
+import type { ClosedElsewhere } from "@/lib/services/reservations/reservations-fermetures";
+import { closedStatus } from "@/lib/seo/opening-ld";
 import { ClosedDays } from "./closed-days";
 import { openPageAction, servicesAction } from "./actions";
 import type { Reglages as ReglagesPage, Services } from "./commun";
@@ -29,7 +30,8 @@ export function PagePublique({
   online,
   exceptions,
   listing,
-  closedOnGoogle,
+  elsewhere,
+  stillOpen,
   pageCut,
   pageUrl,
   canSettings,
@@ -42,7 +44,8 @@ export function PagePublique({
   online: ReglagesPage;
   exceptions: Awaited<ReturnType<typeof upcomingExceptions>>;
   listing: Awaited<ReturnType<typeof googleListingInfo>>;
-  /** Jours fermés sur Google mais encore réservables. */ closedOnGoogle: ReturnType<typeof closedButBookable>;
+  /** Fermé sur Google ou dans HACCP, mais encore réservable. */ elsewhere: ClosedElsewhere[];
+  /** Fermé ici, annoncé ouvert par Google. */ stillOpen: { from: string; to: string }[];
   /** Ouverte dans les réglages, mais coupée pour les clients. */ pageCut: boolean;
   pageUrl: string | null;
   canSettings: boolean;
@@ -97,7 +100,8 @@ export function PagePublique({
           exceptions={exceptions}
           services={services.filter((x) => x.active).map((x) => ({ id: x.id, name: x.name }))}
           manage={canSettings}
-          closedOnGoogle={closedOnGoogle}
+          elsewhere={elsewhere}
+          stillOpen={stillOpen}
         />
       )}
       {online.enabled && closedStatus(listing?.openStatus) && (
