@@ -25,7 +25,7 @@ function placeLibre(zone: Element, el: Element): Bords {
  * de l'élément dépasse, et ignore les colonnes figées. On choisissait un onglet hors de l'écran, ou un jour caché par « Total ».
  */
 export function montrerEntier(el: EventTarget | null): void {
-  if (!(el instanceof HTMLElement) || !el.matches(":focus-visible")) return;
+  if (!(el instanceof HTMLElement)) return;
   let zone = el.parentElement;
   while (zone && !(zone.scrollWidth > zone.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(zone).overflowX)))
     zone = zone.parentElement;
@@ -36,9 +36,21 @@ export function montrerEntier(el: EventTarget | null): void {
   if (Math.abs(ecart) >= 1) zone.scrollBy({ left: ecart / pageZoom(zone), behavior: "instant" });
 }
 
+/** `:focus-visible` reste faux dans le moteur de Safari pendant cet évènement : on regarde la touche elle-même. */
 export function ecouterFocus(): () => void {
+  let tab = false;
+  const touche = (e: KeyboardEvent) => void (tab = e.key === "Tab");
+  const souris = () => void (tab = false);
   // Après le défilement que le navigateur fait lui-même.
-  const f = (e: Event) => void requestAnimationFrame(() => montrerEntier(e.target));
+  const f = (e: Event) => {
+    if (tab) requestAnimationFrame(() => montrerEntier(e.target));
+  };
+  document.addEventListener("keydown", touche, true);
+  document.addEventListener("pointerdown", souris, true);
   document.addEventListener("focusin", f);
-  return () => document.removeEventListener("focusin", f);
+  return () => {
+    document.removeEventListener("keydown", touche, true);
+    document.removeEventListener("pointerdown", souris, true);
+    document.removeEventListener("focusin", f);
+  };
 }

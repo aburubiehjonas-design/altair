@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { decalage, montrerEntier } from "@/lib/web/focus-entier";
+import { decalage, ecouterFocus, montrerEntier } from "@/lib/web/focus-entier";
 
 /** C11-156 : à la touche Tab, l'élément choisi se voit en entier dans une rangée ou un tableau qui défile de côté. */
 describe("élément choisi au clavier", () => {
@@ -28,9 +28,6 @@ describe("élément choisi au clavier", () => {
       ) {
         this.children = enfants;
         for (const e of enfants) e.parentElement = this;
-      }
-      matches() {
-        return true;
       }
       contains(n: Noeud | null): boolean {
         return n === this || this.children.some((e) => e.contains(n));
@@ -81,6 +78,23 @@ describe("élément choisi au clavier", () => {
       choisir(a.lien);
       choisir(a.total);
       expect(a.zone.scrollBy).not.toHaveBeenCalled();
+    });
+    it("seulement après la touche Tab : un champ choisi à la souris ne fait rien bouger", () => {
+      const { zone, lien } = page([560, 590]);
+      const veilles: Record<string, (e: unknown) => void> = {};
+      vi.stubGlobal("document", {
+        addEventListener: (n: string, f: (e: unknown) => void) => (veilles[n] = f),
+        removeEventListener: vi.fn(),
+      });
+      vi.stubGlobal("requestAnimationFrame", (f: () => void) => f());
+      ecouterFocus();
+      veilles.keydown!({ key: "Tab" });
+      veilles.pointerdown!({});
+      veilles.focusin!({ target: lien });
+      expect(zone.scrollBy).not.toHaveBeenCalled();
+      veilles.keydown!({ key: "Tab" });
+      veilles.focusin!({ target: lien });
+      expect(zone.scrollBy).toHaveBeenCalledOnce();
     });
   });
 });
