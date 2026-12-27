@@ -38,6 +38,8 @@ export type ParsedStatement = {
   fileSha256: string;
   periodFrom: string | null;
   periodTo: string | null;
+  /** Solde écrit par la banque dans un fichier OFX, à cette date (fin de journée) ; absent d'un CSV. */
+  closing?: { date: string; balance: string } | null;
 };
 
 export const MAX_STATEMENT_BYTES = 5 * 1024 * 1024;
@@ -334,6 +336,27 @@ function ofxRefusal(content: string): string | null {
     : null;
 }
 
+/**
+ * Solde donné par la banque (LEDGERBAL), pour vérifier qu'il ne manque pas d'opération (C19-325). Souvent celui du jour du
+ * téléchargement : daté après la fin de la période du fichier, il compte des opérations absentes et ne sert pas.
+ */
+function ofxClosing(content: string, last: string | undefined): ParsedStatement["closing"] {
+  const block = /<LEDGERBAL>([\s\S]{0,400})/i.exec(content)?.[1];
+  const read = (from: string | undefined, t: string) =>
+    new RegExp(`<${t}>([^<\\r\\n]*)`, "i").exec(from ?? "")?.[1]?.trim();
+  const amount = read(block, "BALAMT"),
+    asOf = read(block, "DTASOF"),
+    end = read(content, "DTEND");
+  if (!last || !amount || !asOf) return null;
+  try {
+    const date = parseBankDate(asOf);
+    const until = end ? parseBankDate(end) : last;
+    return date < last || date > (until > last ? until : last) ? null : { date, balance: parseAmount(amount) };
+  } catch {
+    return null; // Solde ou date illisible : pas de contrôle, le relevé reste lisible.
+  }
+}
+
 /** OFX 1.x (SGML) ou 2.x (XML) : blocs STMTTRN (DTPOSTED, TRNAMT, NAME, MEMO, FITID). */
 export function parseOfxStatement(content: string): ParsedStatement {
   const errors: StatementIssue[] = [];
@@ -387,6 +410,7 @@ export function parseOfxStatement(content: string): ParsedStatement {
     fileSha256: sha256(content),
     periodFrom: dates[0] ?? null,
     periodTo: dates.at(-1) ?? null,
+    closing: ofxClosing(content, dates.at(-1)),
   };
 }
 
