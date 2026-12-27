@@ -114,83 +114,78 @@ export default async function ReservationsGooglePage({
       <Chiffres covers={covers} groups={groups.filter((g) => g.day <= near)} upcoming={upcoming} clients={clients} />
 
       {/* Téléphone : dès qu'il y a une réservation, la liste vient avant les réglages. */}
-      <DeuxColonnes
-        droiteDabord={nombreDeReservations(upcoming) > 0 || Boolean(q)}
-        gauche={
-          <div className="min-w-0 space-y-4">
-            <H2 n={canGoogle ? 1 : undefined}>Votre page de réservation</H2>
-            <PlacesDesGroupes
-              establishmentId={est.id}
-              rows={shortfalls}
-              notes={exceptions.map((x) => x.note)}
-              manage={canSettings}
-            />
-            <PagePublique
-              est={est}
-              today={today}
-              services={services}
-              online={online}
-              exceptions={exceptions}
-              listing={listing}
-              elsewhere={elsewhere}
-              stillOpen={stillOpen}
-              closedWeekdays={weekdays}
-              pageCut={pageCut}
-              pageUrl={pageUrl}
-              canSettings={canSettings}
-              canManage={canManage}
-              canGroups={hasPermission(s.ctx, "quotes.manage")}
-              canGoogle={canGoogle}
-            />
-
-            {canGoogle && (
-              <>
-                <H2 n={2}>Bouton « Réserver » sur Google</H2>
-                <Card data-google-button>
-                  {/* Relu en direct chez Google : la page et ses réservations s'affichent sans l'attendre (appli MARKETING, tour 40). */}
-                  <Suspense
-                    key={est.id}
-                    fallback={
-                      <p role="status" className="text-sm text-muted">
-                        Lecture de votre fiche Google…
-                      </p>
-                    }
-                  >
-                    <GoogleButtonState
-                      read={() => getGoogleButton(s.ctx, est.id, origin)}
-                      establishmentId={est.id}
-                      canPlace={canPlace}
-                      ready={ready}
-                    />
-                  </Suspense>
-                </Card>
-              </>
-            )}
-
-            <H2>Clients</H2>
-            <Clients
-              clients={clients}
-              est={est}
-              canWrite={hasPermission(s.ctx, "marketing.manage")}
-              canWhatsapp={canGoogle}
-            />
-          </div>
-        }
-        droite={
-          <ListeReservations
+      <DeuxColonnes droiteDabord={nombreDeReservations(upcoming) > 0 || Boolean(q)}>
+        <div className="min-w-0 space-y-4">
+          <H2 n={canGoogle ? 1 : undefined}>Votre page de réservation</H2>
+          <PlacesDesGroupes
+            establishmentId={est.id}
+            rows={shortfalls}
+            notes={exceptions.map((x) => x.note)}
+            manage={canSettings}
+          />
+          <PagePublique
             est={est}
             today={today}
-            jour={jour}
-            onlyGoogle={onlyGoogle}
-            q={q}
-            upcoming={upcoming}
+            services={services}
+            online={online}
+            exceptions={exceptions}
+            listing={listing}
+            elsewhere={elsewhere}
+            stillOpen={stillOpen}
+            closedWeekdays={weekdays}
+            pageCut={pageCut}
+            pageUrl={pageUrl}
+            canSettings={canSettings}
             canManage={canManage}
-            closed={closed}
-            groups={groups}
-            from={from}
+            canGroups={hasPermission(s.ctx, "quotes.manage")}
+            canGoogle={canGoogle}
           />
-        }
-      />
+
+          {canGoogle && (
+            <>
+              <H2 n={2}>Bouton « Réserver » sur Google</H2>
+              <Card data-google-button>
+                {/* Relu en direct chez Google : la page et ses réservations s'affichent sans l'attendre (appli MARKETING, tour 40). */}
+                <Suspense
+                  key={est.id}
+                  fallback={
+                    <p role="status" className="text-sm text-muted">
+                      Lecture de votre fiche Google…
+                    </p>
+                  }
+                >
+                  <GoogleButtonState
+                    read={() => getGoogleButton(s.ctx, est.id, origin)}
+                    establishmentId={est.id}
+                    canPlace={canPlace}
+                    ready={ready}
+                  />
+                </Suspense>
+              </Card>
+            </>
+          )}
+
+          <H2>Clients</H2>
+          <Clients
+            clients={clients}
+            est={est}
+            canWrite={hasPermission(s.ctx, "marketing.manage")}
+            canWhatsapp={canGoogle}
+          />
+        </div>
+        <ListeReservations
+          est={est}
+          today={today}
+          jour={jour}
+          onlyGoogle={onlyGoogle}
+          q={q}
+          upcoming={upcoming}
+          canManage={canManage}
+          closed={closed}
+          groups={groups}
+          from={from}
+        />
+      </DeuxColonnes>
     </>
   );
 }
