@@ -72,12 +72,17 @@ export function AccesSection({ v }: { v: EmployeeView }) {
                           ? `Lien d'invitation valable jusqu'au ${access.inviteUntil.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}, pas encore utilisé.`
                           : `Invitation expirée le ${access.inviteUntil.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}${canManage ? " : touchez « Enregistrer » pour en envoyer une nouvelle" : ""}.`
                         : "Pas encore connecté."}
+                  {access.newAccountFor &&
+                    canManage &&
+                    ` L'e-mail de sa fiche est maintenant ${access.newAccountFor} : touchez « Enregistrer » pour ouvrir l'accès à cette adresse et fermer l'ancien.`}
                 </p>
               ) : (
                 <p className="mb-3 text-sm text-muted">
-                  {access.email
-                    ? `Le salarié n'a pas encore d'accès. Un compte sera créé pour ${access.email}, limité à son établissement. Cochez les modules qu'il peut ouvrir : il ne verra que ceux-là, et reçoit par e-mail le lien de l'application de chacun.`
-                    : "Renseignez l'e-mail du salarié sur sa fiche pour lui ouvrir un accès."}
+                  {access.email && access.linked
+                    ? `L'accès de ${access.email} est fermé. Cochez les modules qu'il peut ouvrir pour le rouvrir : ${access.newAccountFor ? `l'e-mail de sa fiche a changé, un nouveau compte sera créé pour ${access.newAccountFor}` : "s'il s'est déjà connecté, il garde son mot de passe"}.`
+                    : access.email
+                      ? `Le salarié n'a pas encore d'accès. Un compte sera créé pour ${access.email}, limité à son établissement. Cochez les modules qu'il peut ouvrir : il ne verra que ceux-là, et reçoit par e-mail le lien de l'application de chacun.`
+                      : "Renseignez l'e-mail du salarié sur sa fiche pour lui ouvrir un accès."}
                 </p>
               )}
               {canManage && !e.archivedAt && (

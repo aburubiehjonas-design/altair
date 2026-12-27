@@ -75,4 +75,19 @@ describe("export Excel natif", () => {
     expect(declared[1]).toBe("9");
     expect(declared[2]!.match(/<xf /g)).toHaveLength(9);
   });
+
+  it("une colonne contient toujours ses nombres : total du bas, milliers et signe euro compris (C12-221)", async () => {
+    const largeurs = async (rows: (string | null)[][]) => {
+      const z = unzipSync(await xlsxDoc("Factures", ["Du", "HT", "Nb"], rows, { moneyColumns: ["HT"], tail: 1 }));
+      const xml = strFromU8(z["xl/worksheets/sheet1.xml"]!);
+      return [...xml.matchAll(/<col [^>]*width="([\d.]+)"/g)].map((m) => Number(m[1]));
+    };
+    const lignes = Array.from({ length: 800 }, () => [null, "154,32", "1"] as (string | null)[]);
+    // Trop étroite, la colonne affichait « ##### » à la place du total.
+    const [, ht] = await largeurs([...lignes, ["Total", "1234567,00", "800"]]);
+    expect(ht).toBeGreaterThan("1 234 567,00 €".length);
+    // Une date qui n'apparaît qu'après les 500 premières lignes compte aussi.
+    const [du] = await largeurs([...lignes, ["01/12/2026", "1,00", "1"], ["Total", "1,00", "1"]]);
+    expect(du).toBeGreaterThan("01/12/2026".length);
+  });
 });

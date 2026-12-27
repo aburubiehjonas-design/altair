@@ -75,3 +75,25 @@ export function formationHygiene(v: Visite): void {
     { id: "documents-formation", domain: "documents", title: "Formation à l'hygiène prouvée par une attestation" },
   );
 }
+
+/** Allergènes : sans plat à la carte dans ALTAIR, rien à juger, donc rien d'annoncé (C01-351). */
+export function allergenes(v: Visite): void {
+  const { i, q, check } = v;
+  const { dishes, incomplete: n } = i.allergens;
+  if (!dishes) return;
+  const base = { id: "documents-allergenes", domain: "documents" } as const;
+  check(
+    n > 0
+      ? {
+          ...base,
+          severity: "mineur",
+          title: n > 1 ? `Allergènes à compléter pour ${n} plats` : "Allergènes à compléter pour un plat",
+          why: "Le client doit pouvoir lire les allergènes de chaque plat, et l'inspecteur demande à voir cette liste.",
+          todo: "Ouvrir la liste des plats et compléter ce qui manque.",
+          href: `/haccp/allergenes${q}`,
+          cta: "Voir les plats",
+        }
+      : null,
+    { ...base, title: "Allergènes connus pour tous les plats à la carte" },
+  );
+}

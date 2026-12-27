@@ -1,7 +1,7 @@
 /** Pages du tableau du planning du mois en PDF : titre, colonnes, lignes, quadrillage, légende. */
 import { souffleur } from "@/lib/web/souffleur";
 import type { PDFPage } from "pdf-lib";
-import { BAND, GRID, H, hex, INK, M, MUTED, NAVY, type Plume, RED, W, WEEK, WEEKEND } from "./planning-month-dessin";
+import { BAND, GRID, hex, INK, M, MUTED, NAVY, type Plume, RED, WEEK, WEEKEND } from "./planning-month-dessin";
 import { GRID_CODES, type MonthGridRow } from "./planning-month-grille";
 import type { Grille } from "./planning-month-mesures";
 import { ligneBandeau, ligneSalarie, ligneTotal } from "./planning-month-lignes";
@@ -9,7 +9,8 @@ import { ligneBandeau, ligneSalarie, ligneTotal } from "./planning-month-lignes"
 const PAYC = hex("#7A4B00");
 
 /** Titre du mois, établissement, état du planning et total des heures. */
-function titre(d: Plume, pg: PDFPage) {
+function titre(d: Plume, g: Grille, pg: PDFPage) {
+  const { W, H } = g;
   const { p, bold, put } = d;
   pg.drawRectangle({ x: M, y: H - M - 4, width: 22, height: 4, color: NAVY });
   pg.drawRectangle({ x: M + 22, y: H - M - 4, width: 8, height: 4, color: RED });
@@ -29,6 +30,7 @@ function titre(d: Plume, pg: PDFPage) {
 function colonnes(d: Plume, g: Grille, pg: PDFPage, y: number) {
   const { p, bold, put } = d;
   const {
+    W,
     countCols,
     hasBank,
     hasMeals,
@@ -115,6 +117,7 @@ function colonnes(d: Plume, g: Grille, pg: PDFPage, y: number) {
 function quadrillage(d: Plume, g: Grille, pg: PDFPage, tableTop: number, y: number) {
   const { p } = d;
   const {
+    W,
     countCols,
     hasBank,
     hasMeals,
@@ -163,7 +166,7 @@ function quadrillage(d: Plume, g: Grille, pg: PDFPage, tableTop: number, y: numb
 /** Légende des codes présents dans le mois. */
 function legende(d: Plume, g: Grille, pg: PDFPage) {
   const { reg, bold, put } = d;
-  const { legend, hasHalf, legendH } = g;
+  const { W, legend, hasHalf, legendH } = g;
   let ly = M + legendH - 12;
   put(pg, "Légende", M, ly, { size: 8.5, font: bold, color: NAVY });
   ly -= 15;
@@ -207,7 +210,7 @@ function legende(d: Plume, g: Grille, pg: PDFPage) {
 /** Bas de page : d'où viennent les heures, date et numéro de page. */
 function piedDePage(d: Plume, g: Grille, pg: PDFPage, numero: number, total: number) {
   const { p, put } = d;
-  const { hasBank } = g;
+  const { W, hasBank } = g;
   put(
     pg,
     `Heures : validées, sinon pointées, sinon planifiées (pauses déduites). Colonnes de droite : nombre de jours par type dans le mois${hasBank ? " ; Bande d'heures : solde du compteur en fin de mois" : ""}. Document de gestion établi à partir du planning, pour préparer la paie.`,
@@ -226,7 +229,7 @@ function piedDePage(d: Plume, g: Grille, pg: PDFPage, numero: number, total: num
 /** Toutes les pages du tableau : autant de lignes que la page en accepte, légende comprise. */
 export async function pagesDuTableau(d: Plume, g: Grille) {
   const { p, doc } = d;
-  const { sigPages, legendH, rowH, headH } = g;
+  const { W, H, sigPages, legendH, rowH, headH } = g;
   type Line = { band: string } | { row: MonthGridRow } | { total: true };
   const lines: Line[] = [
     ...p.groups.flatMap((g) => [{ band: g.name }, ...g.rows.map((row) => ({ row }))]),
@@ -241,7 +244,7 @@ export async function pagesDuTableau(d: Plume, g: Grille) {
   const souffler = souffleur();
   for (const [pi, chunk] of chunks.entries()) {
     const pg = doc.addPage([W, H]);
-    titre(d, pg);
+    titre(d, g, pg);
     colonnes(d, g, pg, top);
     let y = top - headH;
     pg.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 1, color: NAVY });

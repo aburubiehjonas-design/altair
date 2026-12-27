@@ -8,6 +8,7 @@
  *   (cloche, e-mail, téléphone selon leurs préférences), au plus une fois par semaine et par thermomètre.
  * Droits : assertPermission, filtrage organization_id, requireEstablishment, audit de chaque écriture.
  */
+import { rangerParNom } from "@/lib/format/ordre";
 import { parisDayBetween } from "@/lib/db/paris-day";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -113,7 +114,7 @@ async function thermometersOf(
     .orderBy(C.thermometerId, desc(C.checkedAt));
   const byId = new Map(checks.map((c) => [c.thermometerId, c]));
   const today = parisDay(now);
-  return list.map((t) => {
+  return rangerParNom(list, (t) => t.name).map((t) => {
     const c = byId.get(t.id);
     const last = c
       ? {

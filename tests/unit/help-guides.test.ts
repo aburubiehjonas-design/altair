@@ -337,6 +337,10 @@ describe("aide : sur la page ouverte", () => {
     expect(guidesForPage("/finance/factures", vue).map((g) => g.slug)).toEqual(["relier-pennylane"]);
     expect(guidesForPage("/finance/factures", [])).toEqual([]);
   });
+  it("tour 92 : deux guides n'ont jamais le même titre", () => {
+    const titles = HELP_GUIDES.map((g) => `${g.area === "salarie"} ${g.title.toLowerCase()}`);
+    expect(titles.filter((t, i) => titles.indexOf(t) !== i)).toEqual([]);
+  });
   it("tour 89 : le geste principal d'une page vient en premier", () => {
     const first = (p: string) => guidesForPage(p, HELP_GUIDES)[0]?.slug;
     expect(first("/marketing")).toBe("envoyer-une-newsletter");
@@ -616,8 +620,8 @@ describe("aide : recherche comme on parle", () => {
     ["changer mon numéro de téléphone", "changer-mes-coordonnees"],
     ["signer mon contrat", "signer-un-document"],
     ["sans internet", "planning-sans-internet"],
-    ["télécharger mes données", "telecharger-ce-qualtair-sait-de-moi"],
-    ["je veux une copie de mes pointages", "telecharger-ce-qualtair-sait-de-moi"],
+    ["télécharger mes données", "telecharger-mes-donnees"],
+    ["je veux une copie de mes pointages", "telecharger-mes-donnees"],
     ["effacer mes données", "supprimer-mon-compte"],
   ])("un salarié qui cherche « %s » trouve son guide", (q, slug) => {
     expect(searchHelp(q, SALARIE_GUIDES).guides[0]?.slug).toBe(slug);

@@ -146,6 +146,8 @@ describe("carte d'avis", () => {
   });
   it("logo : PNG accepté, autre fichier refusé, retrait", async () => {
     await expect(saveCardLogo(A.ctx, est, new Uint8Array([1, 2, 3]))).rejects.toThrow(/PNG, JPEG ou WebP/);
+    // Envoi interrompu : la carte et le PDF se faisaient ensuite sans le logo, sans prévenir.
+    await expect(saveCardLogo(A.ctx, est, PNG.subarray(0, PNG.length - 20))).rejects.toThrow(/incomplet/);
     await saveCardLogo(A.ctx, est, PNG);
     const posee = await getReviewCard(A.ctx, est);
     expect(posee.logo).toBe("carte");

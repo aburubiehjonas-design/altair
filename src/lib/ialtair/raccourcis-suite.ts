@@ -212,6 +212,36 @@ export const raccourcisBanqueEtMateriel = (texte: string): string =>
       /^(?:quel (?:est |a ete )?(?:le |mon )?)?trimestre (?:a ete |est |etait )?(?:le |mon )?(?:plus|moins) rentable(?= |$)/,
       "resultat par trimestre",
     )
+    // « Les 3 derniers mois par rapport aux 3 mois d'avant » : la période qui précède, et non le mois dernier seul (C19-338).
+    .replace(
+      /(?<= )(?:par rapport|compare[es]*|face|contre) (?:aux?|les|des|a) (?:\d{1,3}|deux|trois|quatre|six) (?:jours|semaines|mois) (?:d avant|precedente?s|avant)$/,
+      "par rapport a la periode d avant",
+    )
+    // « De combien mon CA a augmenté en 3 mois » : une évolution, et non le seul CA du mois (C19-338).
+    .replace(
+      /^de combien (mon ca|mon chiffre d affaires|mes ventes|mon benefice|mon resultat|mes charges) (?:a|ont) (?:augmente|baisse|evolue|progresse|diminue|change)(?: de combien)? (?:en|sur|depuis|ces) (?:les )?(\d{1,2}|deux|trois|six) (?:derniers )?mois$/,
+      "$1 des $2 derniers mois par rapport a la periode d avant",
+    )
+    // « CA cumulé depuis le début de l'année par rapport à 2025 » (C19-338).
+    .replace(
+      /^(.*?)(?: cumulee?s?)? depuis (?:le )?debut (?:de l |d )annee (?=(?:par rapport|compare[es]*|contre|face) )/,
+      "$1 cette annee ",
+    )
+    // « Combien d'argent puis-je sortir sans risque » : ce que la banque permet, et non les sorties prévues (C19-339).
+    .replace(
+      /^combien (?:d argent )?(?:(?:puis|pourrais) je|(?:est ce que )?je (?:peux|pourrais)) (?:sortir|retirer|prendre|prelever)(?: de (?:la banque|la societe|l entreprise|la caisse))?(?: sans (?:risque|danger|probleme))?$/,
+      "combien je peux me verser",
+    )
+    // « Quel est mon coût de loyer par rapport à mon CA » : une seule question, la part du loyer (C19-341).
+    .replace(
+      /^(?:combien (?:me )?coute|quel(?:le)? est) (?:mon |le |ma |la )(loyer|energie|electricite|assurance) (?:par rapport (?:a|au)|dans|sur) (?:mon |le |mes )?(?:ca|chiffre d affaires|ventes)$/,
+      "part $1",
+    )
+    // « Pourquoi mon bénéfice a baissé ? » sans date : le dernier mois fini, et non la liste des points anormaux (C19-341).
+    .replace(
+      /^pourquoi (?:est ce que )?(?:mon |le )(?:benefice|resultat) (?:a |est en )?(?:baisse|diminue|chute|recule)$/,
+      "pourquoi mon resultat a baisse le mois dernier",
+    )
     // « Quel est mon crédit de TVA » : la TVA en votre faveur, et non un emprunt (C19-334).
     .replace(
       /^(?:quel est |combien j ai de |(?:est ce que )?j ai |ai je )?(?:le |mon |un |du )?credit de (?:la )?tva(?= |$)/,

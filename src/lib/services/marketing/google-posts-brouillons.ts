@@ -262,6 +262,7 @@ export async function expireGoogleDrafts(
       establishmentId: P.establishmentId,
       status: P.status,
       lastError: P.lastError,
+      nextAttemptAt: P.nextAttemptAt,
       scheduledFor: P.scheduledFor,
       facts: P.facts,
       eventEndDate: P.eventEndDate,
@@ -278,7 +279,7 @@ export async function expireGoogleDrafts(
     );
   const byEst = new Map<
     string,
-    { id: string; organizationId: string; from: string; motif: string; reason: string }[]
+    { id: string; organizationId: string; from: string; told: boolean; motif: string; reason: string }[]
   >();
   for (const p of rows) {
     const tooLate = now.getTime() - p.scheduledFor.getTime() > MAX_LATE_HOURS * 3_600_000;
@@ -289,12 +290,16 @@ export async function expireGoogleDrafts(
       id: p.id,
       organizationId: p.organizationId,
       from: p.status,
+      // Échec définitif : l'alerte est partie à ce moment-là.
+      told: p.status === "brouillon" || p.status === "bloque" || (p.status === "echec" && !p.nextAttemptAt),
       motif: unread ? "unvalidated" : tooLate ? "late" : "outdated",
       reason: unread
         ? "Créneau passé sans validation."
-        : tooLate
-          ? `Non publiée dans les ${MAX_LATE_HOURS} h suivant son créneau : expirée pour ne pas publier un contenu périmé.`
-          : "Le jour de cette actualité est passé : expirée pour ne pas publier un contenu périmé.",
+        : p.status === "echec" && !p.nextAttemptAt && p.lastError
+          ? p.lastError // refusée par Google, droits retirés… : la vraie cause reste lisible
+          : tooLate
+            ? `Non publiée dans les ${MAX_LATE_HOURS} h suivant son créneau : expirée pour ne pas publier un contenu périmé.`
+            : "Le jour de cette actualité est passé : expirée pour ne pas publier un contenu périmé.",
     });
     byEst.set(p.establishmentId, list);
   }
@@ -331,8 +336,8 @@ export async function expireGoogleDrafts(
             entityId: p.id,
             after: { status: "expire", from: p.from, reason: p.motif },
           });
-          // Rendue à une personne, déjà prévenue : Google n'y est pour rien, pas de seconde alerte.
-          if (p.from !== "brouillon" && p.from !== "bloque") toTell++;
+          // Équipe déjà prévenue (à valider, bloquée, échec définitif) : pas de seconde alerte.
+          if (!p.told) toTell++;
         }
         if (toTell)
           await alert(

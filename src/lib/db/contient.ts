@@ -11,8 +11,15 @@ const AVEC =
 const SANS =
   "aaaaaaaaaaaacceeeeeeeeiiiiiiiinnoooooooooouuuuuuuuyyyyœæ''llddooiissssggaacceennsszzzzsszzccrreeuuttttaaaaoouunn";
 
+/**
+ * Accent rangé à part de sa lettre (fichier préparé sur un Mac) et lettres vietnamiennes : « Hélène » ou « Nguyễn » n'étaient
+ * jamais trouvés (C08-243). Décomposer coûte plus cher que `translate` : seules les lignes concernées y passent.
+ */
+const RARES = "[\\u0300-\\u036f\\u01a0-\\u01b0\\u1e00-\\u1eff]";
+const entieres = (colonne: SQLWrapper): SQL =>
+  sql`case when ${colonne} ~ ${RARES} then regexp_replace(normalize(${colonne}, NFD), '[\\u0300-\\u036f]', '', 'g') else ${colonne} end`;
 const simple = (colonne: SQLWrapper): SQL =>
-  sql`replace(replace(replace(lower(translate(${colonne}, ${AVEC}, ${SANS})), 'œ', 'oe'), 'æ', 'ae'), 'ß', 'ss')`;
+  sql`replace(replace(replace(lower(translate(${entieres(colonne)}, ${AVEC}, ${SANS})), 'œ', 'oe'), 'æ', 'ae'), 'ß', 'ss')`;
 const echappe = (m: string) => m.replace(/[%_\\]/g, (x) => `\\${x}`);
 
 /**

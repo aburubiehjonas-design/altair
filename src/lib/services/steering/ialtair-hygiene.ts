@@ -1,4 +1,6 @@
 /** Réponses d'IA.LTAIR tirées des registres d'hygiène : dernier nettoyage d'un poste, températures relevées. */
+import { hasPermission } from "@/lib/auth/permissions";
+import { controlesSecurite } from "@/lib/services/steering/ialtair-securite";
 import { nombre } from "@/lib/format/nombre";
 import { todayParis } from "@/lib/web/scope";
 import { toDecimal } from "@/lib/finance";
@@ -101,6 +103,11 @@ export async function dernierNettoyage(d: Demande): Promise<Bloc> {
     .filter((x) => x.t.lastDoneAt)
     .sort((a, b) => b.t.lastDoneAt!.getTime() - a.t.lastDoneAt!.getTime());
   const dernier = faits[0];
+  // La hotte se fait nettoyer par une société : ce passage est au registre de sécurité, pas dans le plan de nettoyage (C06-226).
+  if (!dernier && mot && /(?<= |^)hottes?(?= |$)/.test(mot) && hasPermission(d.ctx, "compliance.view")) {
+    const registre = await controlesSecurite({ ...d, texte: "ramonage" });
+    if (registre?.certitude === "sure") return registre;
+  }
   return blocChiffres("haccp", d, null, {
     titre: mot ? `Dernier nettoyage : ${mot}` : "Derniers nettoyages",
     texte: !tous.length

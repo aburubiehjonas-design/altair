@@ -5,6 +5,7 @@
  * se retrouvaient dans la même case, alors qu'un trait les sépare à l'œil. Les traits sont lus sur la page rendue en
  * image : un tableau tracé, colorié ou scanné se lit ainsi de la même façon.
  */
+import { pushTo } from "@/lib/cache/memo";
 import type { Raster } from "./page-raster";
 import { numeric, toRows, type Grid, type GridCell, type GridRow, type PlacedWord, type Row } from "./rows";
 
@@ -239,7 +240,7 @@ function fill(words: PlacedWord[], g: Rules, xs: number[], ys: number[], near: n
     const c = xs.findIndex((x, i) => m.x >= x && m.x < (xs[i + 1] ?? Infinity));
     const r = ys.findIndex((y, i) => m.y >= y && m.y < (ys[i + 1] ?? Infinity));
     const i = top(r * cols + c);
-    cells.set(i, [...(cells.get(i) ?? []), w]);
+    pushTo(cells, i, w);
   }
   if (new Set([...cells.keys()].map((i) => i % cols)).size < 2) return null;
   const lines = new Map([...cells].map(([i, list]) => [i, toRows(list)]));

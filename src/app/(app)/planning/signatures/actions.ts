@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { FormState } from "@/components/ui/action-form";
+import { pluriel } from "@/lib/format/pluriel";
 import { PlanningSignatureError, sendForSignature, setSignatureAuto } from "@/lib/services/team/planning-signatures";
 import { missedNames } from "@/lib/services/team/planning-notices";
 import { todayParis } from "@/lib/web/scope";
@@ -24,7 +25,7 @@ export async function sendForSignatureAction(_p: FormState, f: FormData): Promis
     revalidatePath("/planning/signatures");
     return {
       status: "success",
-      message: `${r.label} envoyée à signer à ${r.sent} salarié${r.sent > 1 ? "s" : ""}, dans Mon planning.${r.silent.length ? ` Ni e-mail ni téléphone pour ${missedNames(r.silent)} : prévenez-${r.silent.length > 1 ? "les" : "le"} vous-même.` : ""}`,
+      message: `Planning envoyé à signer à ${pluriel(r.sent, "salarié")}, dans Mon planning : ${r.label}.${r.silent.length ? ` Ni e-mail ni téléphone pour ${missedNames(r.silent)} : prévenez-${r.silent.length > 1 ? "les" : "le"} vous-même.` : ""}`,
     };
   } catch (e) {
     if (e instanceof PlanningSignatureError || e instanceof PermissionDeniedError)

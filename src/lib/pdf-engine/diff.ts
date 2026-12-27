@@ -240,7 +240,9 @@ export function splitMoved(changed: DiffLine[], pairs: PagePair[]): { changed: D
     const page = d.op === "del" ? facing.get(d.page) : null;
     if (!page) continue;
     const key = `${page} ${sameStyle(d.text)}`;
-    gone.set(key, [...(gone.get(key) ?? []), d]);
+    const twins = gone.get(key);
+    if (twins) twins.push(d);
+    else gone.set(key, [d]);
   }
   const moved: DiffLine[] = [];
   const both = new Set<DiffLine>();

@@ -1,3 +1,4 @@
+import { formatDiffere } from "@/lib/format/format-differe";
 import { z } from "zod";
 import { HaccpError } from "@/lib/haccp/errors";
 import { OFFLINE_MAX_HOURS } from "@/lib/haccp/offline-suite";
@@ -66,7 +67,7 @@ export function lateMinutes(declaredAt: Date | string, receivedAt: Date | string
 }
 
 // Format créé une seule fois : le recréer à chaque ligne arrêtait le serveur une seconde sur trois ans de relevés (C13-208).
-const SHORT = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
+const SHORT = formatDiffere("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
 const fmt = (d: Date | string) => SHORT.format(new Date(d));
 const delay = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`);
 
