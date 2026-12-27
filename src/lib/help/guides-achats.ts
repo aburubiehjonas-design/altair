@@ -499,7 +499,8 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
     title: "Relier les plats vendus aux fiches techniques",
     steps: [
       "Choisissez la période : les produits vendus en caisse apparaissent.",
-      "En face de chaque plat, choisissez sa fiche technique.",
+      "En face de chaque plat, choisissez sa fiche technique, puis touchez « Associer ».",
+      "Ce n'est pas un plat, par exemple un supplément ou une carte cadeau ? Touchez « Hors stock ».",
       "Un plat n'a pas de fiche ? Touchez « Créer une fiche ».",
       "Une fois relié, ALTAIR connaît la marge de chaque plat vendu.",
     ],
@@ -515,7 +516,8 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
     title: "Afficher les allergènes de la carte",
     steps: [
       "Le tableau se remplit tout seul avec vos fiches techniques.",
-      "Vérifiez chaque plat, surtout ceux marqués « à vérifier ».",
+      "Un plat est marqué « à vérifier » ? Touchez le produit cité en haut de la page et lisez son étiquette.",
+      "Cochez ses allergènes, puis la case « J'ai vérifié les allergènes », même s'il n'en a aucun. Enregistrez.",
       "Touchez « Imprimer la matrice » pour la garder en salle.",
     ],
     tip: "Un responsable peut « Activer la page publique » : vos clients l'ouvrent sur leur téléphone.",
@@ -850,7 +852,7 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
     title: "Recopier une facture à la main",
     steps: [
       "Choisissez le fournisseur, le numéro et la date.",
-      "Recopiez chaque ligne : quantité et prix sans la TVA (HT).",
+      "Recopiez chaque ligne : nom, quantité, prix sans la TVA (HT) et taux de TVA. Touchez « Ajouter une ligne » pour la suivante.",
       "Comparez le total avec celui imprimé sur la facture.",
       "Touchez « Enregistrer la facture ».",
     ],

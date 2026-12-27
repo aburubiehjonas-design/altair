@@ -215,17 +215,6 @@ const periodesEnLettres = (texte: string): string =>
       /semaine $/.test(tout.slice(0, i)) ? "prochaine" : "prochain",
     );
 
-/** « Température glace -20 », « congélateur : -18 », « glace -20 °C » : le signe colle au nombre, même sans « à » (CA15-190). */
-const FROID_DIT =
-  /\b(?:temperatures?|degres?|frigos?|refrigerateurs?|frigidaires?|congel\w*|surgel\w*|chambres? (?:froides?|negatives?)|thermometres?|sondes?|glaces?|sorbets?)\b|\d ?°/;
-const signeDuFroid = (v: string) =>
-  FROID_DIT.test(v)
-    ? v
-        // « Température de la glace - 20 » : le signe est détaché, mais rien ne suit le nombre.
-        .replace(/(?<=\btemperature\b[^\d]* )[-−–] (?=\d{1,2}(?:[.,]\d)?(?: ?(?:°c?|degres?|c\b))?\W*$)/, "moins ")
-        .replace(/(?<=^|[^\d\s] {1,2}|[:=(])[-−–](?=\d{1,2}(?:[.,]\d)?(?![.,/-]?\d| ?[%€]| euros?))/g, "moins ")
-    : v;
-
 /** « 2,5 » et 3 zéros : « 2500 ». La virgule se décale dans l'écriture, sans aucun calcul arrondi. */
 const decaler = (nombre: string, zeros: number): string => {
   const [entier, decimales = ""] = nombre.replace(",", ".").split(".");
@@ -251,6 +240,17 @@ const montantsEntiers = (v: string): string =>
       /(?<![\d.,/-])(\d{1,6}(?:[.,]\d{1,6})?)\s?(k|mille(?![\s-]?feuilles?)|millions?)(?![a-z0-9])(?:\s(?:d['’]\s?|de\s)?(?=euros?(?![a-z])))?/g,
       (_m, nombre: string, unite: string) => `${decaler(nombre, unite.startsWith("million") ? 6 : 3)} `,
     );
+
+/** « Température glace -20 », « congélateur : -18 », « glace -20 °C » : le signe colle au nombre, même sans « à » (CA15-190). */
+const FROID_DIT =
+  /\b(?:temperatures?|degres?|frigos?|refrigerateurs?|frigidaires?|congel\w*|surgel\w*|chambres? (?:froides?|negatives?)|thermometres?|sondes?|glaces?|sorbets?)\b|\d ?°/;
+const signeDuFroid = (v: string) =>
+  FROID_DIT.test(v)
+    ? v
+        // « Température de la glace - 20 » : le signe est détaché, mais rien ne suit le nombre.
+        .replace(/(?<=\btemperature\b[^\d]* )[-−–] (?=\d{1,2}(?:[.,]\d)?(?: ?(?:°c?|degres?|c\b))?\W*$)/, "moins ")
+        .replace(/(?<=^|[^\d\s] {1,2}|[:=(])[-−–](?=\d{1,2}(?:[.,]\d)?(?![.,/-]?\d| ?[%€]| euros?))/g, "moins ")
+    : v;
 
 /** « Où en est l'œuf ? » → « ou en est l oeuf ». Les séparateurs des dates (15/11) et des nombres (12,5) sont gardés. */
 export function normaliser(v: string): string {

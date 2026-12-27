@@ -38,6 +38,7 @@ import { repondrePrevention } from "@/lib/services/steering/ialtair-prevention";
 import { repondreDepanneurs } from "@/lib/services/steering/ialtair-depanneurs";
 import { repondreMateriel } from "@/lib/services/steering/ialtair-materiel";
 import { repondreReparations } from "@/lib/services/steering/ialtair-reparations";
+import { repondreRegistres } from "@/lib/services/steering/ialtair-registres";
 import { repondreClients } from "@/lib/services/steering/ialtair-clients";
 import { conclure } from "@/lib/services/steering/ialtair-conclusion";
 
@@ -100,6 +101,7 @@ export async function repondre(
   const consigne =
     (await repondreMateriel(e, c, true)) ??
     repondreUrgence(e, c) ??
+    (await repondreRegistres(e, c)) ??
     (await repondrePrevention(e, c)) ??
     (await repondreDepanneurs(e, c)) ??
     (await repondreReparations(e, c)) ??

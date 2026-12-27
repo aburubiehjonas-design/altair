@@ -183,6 +183,8 @@ export interface PackEmployeeInput {
   /** Contrat initial de la dernière embauche qui touche la période. */
   contractKind: string;
   hiredOn: string;
+  /** Dernier jour dans l'établissement : une date dépassée après le départ n'est pas un retard (C12-244). */
+  leftOn?: string | null;
   /** Mentions du registre (C. trav. D1221-23, à valider) manquantes sur la fiche. */
   registerGaps: string[];
   dpae: { file: boolean; status: string | null; declaredOn: string | null; reference: string | null };
@@ -214,6 +216,7 @@ const NOT_EMPLOYEE = new Set(["dirigeant", "stage"]);
 
 export function employeePieces(i: PackEmployeeInput): PieceCheck[] {
   const out: PieceCheck[] = [];
+  const until = i.leftOn && i.leftOn < i.today ? i.leftOn : i.today;
   const noEmp = NOT_EMPLOYEE.has(i.contractKind);
   out.push(
     i.registerGaps.length
@@ -308,7 +311,7 @@ export function employeePieces(i: PackEmployeeInput): PieceCheck[] {
     else if (p.pending)
       out.push({ code: "titre", status: "manquant", detail: "Autorisation marquée « pas encore reçue »" });
     else if (!p.expiry) out.push({ code: "titre", status: "alerte", detail: "Date de fin de validité à renseigner" });
-    else if (p.expiry < i.periodEnd && p.expiry < i.today)
+    else if (p.expiry < i.periodEnd && p.expiry < until)
       out.push({ code: "titre", status: "manquant", detail: `Expirée le ${fr(p.expiry)}` });
     else if (p.validFrom && p.validFrom > i.periodStart && p.validFrom > i.hiredOn)
       out.push({
@@ -331,7 +334,7 @@ export function employeePieces(i: PackEmployeeInput): PieceCheck[] {
   if (!i.medical)
     out.push({ code: "visite", status: "reserve", detail: "Réservé aux rôles qui voient les données de santé" });
   else if (i.contractKind === "dirigeant") out.push({ code: "visite", status: "na", detail: "Dirigeant" });
-  else if (visit && visit.on < i.today)
+  else if (visit && visit.on < until)
     out.push({
       code: "visite",
       status: "alerte",
