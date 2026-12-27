@@ -148,6 +148,21 @@ describe("tour 98", () => {
     expect(r.texte).toContain(dit);
   });
 
+  it.each([
+    "Température glace -20",
+    "Température glace : -20",
+    "Température glace −20 °C",
+    "Glace -20 degrés",
+    "Température de la glace - 20",
+    "Température surgelés -20",
+    "Glace -20",
+    "Congélateur : -20",
+  ])("%s : garde le signe moins (CA15-190)", async (question) => {
+    const r = await dire(question);
+    expect(r.texte).toContain("−20 °C, c'est dans la limite");
+    expect(r.texte).not.toContain("trop chaud");
+  });
+
   it("garde le relevé pour un appareil", async () => {
     for (const q of ["Température du frigo 2", "Température de la cave 12", "Température du bar 4"])
       expect((await dire(q)).sujet).not.toBe("definition");
