@@ -3258,7 +3258,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     area: "reglages",
     title: "Vérifier que personne n'a modifié le journal",
     steps: [
-      "Descendez jusqu'à « Contrôle du journal ».",
+      "Sous « Contrôle du journal », touchez la ligne qui donne le résultat de la nuit.",
       "Touchez « Vérifier l'intégrité du journal ».",
       "ALTAIR relit toutes les lignes et dit si l'une d'elles a été changée ou enlevée.",
     ],

@@ -867,7 +867,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     steps: [
       "À côté de son nom, touchez « Gérer l'accès ».",
       "Changez son rôle, ses modules ou ses restaurants (« Seulement certains »), puis touchez « Enregistrer l'accès ».",
-      "Un seul droit à changer ? Ouvrez « Réglage fin », cochez ou décochez, puis touchez « Enregistrer les accès ».",
+      "Un seul droit à changer ? Ouvrez « Réglage fin », puis son module, cochez ou décochez et touchez « Enregistrer les accès ».",
     ],
     tip: "Trompé dans les cases ? « Revenir aux accès du rôle » remet tout comme avant.",
     href: "/administration/membres",
