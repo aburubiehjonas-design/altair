@@ -30,7 +30,7 @@ import { isDate, fmtDay } from "./format";
 import { planningPanel } from "./panel";
 import { shiftHelpers } from "./shift-cards";
 type Params = Record<string, string | string[] | undefined>;
-type Semaine = Awaited<ReturnType<typeof lireSemaine>>;
+type Semaine = Awaited<ReturnType<typeof lecturesDeLaSemaine>>;
 type Planning = Semaine["perf"]["week"];
 
 /** Semaine, vue et jour demandés par l'adresse. */
@@ -51,7 +51,7 @@ function periodeAffichee(sp: Params, today: string, phone: boolean) {
   return { monday, vue, jour };
 }
 
-async function lireSemaine(ctx: AccessContext, estId: string, monday: string, today: string) {
+async function lecturesDeLaSemaine(ctx: AccessContext, estId: string, monday: string, today: string) {
   // v0.572 : toutes les lectures de la semaine partent ensemble (avant : 4 vagues l'une après l'autre).
   const perfP = weekPerformance(ctx, estId, monday);
   const clockedP = clockedTimesForWeek(ctx, estId, monday);
@@ -217,7 +217,7 @@ export async function loadPlanningView(
   const { monday, vue, jour } = periodeAffichee(sp, today, phone);
   // v0.318 : jours « indisponible » de la fiche salarié → repos hebdomadaire posé d'avance (une seule fois, ensuite libre).
   await prefillWeeklyRest(s.ctx, est.id, monday, { today });
-  const semaine = await lireSemaine(s.ctx, est.id, monday, today);
+  const semaine = await lecturesDeLaSemaine(s.ctx, est.id, monday, today);
   const {
     perf,
     templates,
