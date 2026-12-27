@@ -1,4 +1,5 @@
 /** Prélèvements laboratoire : un passage du registre. */
+import { DansLeVolet } from "@/components/ui/dans-le-volet";
 import { LAB_RESULTS, labResultLabel } from "@/lib/services/haccp/lab-sampling";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, Select } from "@/components/ui/primitives";
@@ -79,40 +80,42 @@ function ResultatDuPassage({ v, ouvert }: { v: Passage; ouvert: boolean }) {
       <summary className="cursor-pointer py-1 text-meta font-medium text-accent">
         {v.result === "en_attente" ? "Noter le résultat" : "Corriger le résultat"}
       </summary>
-      <ActionForm
-        action={setLabResultAction}
-        hidden={{ id: v.id }}
-        submit="Enregistrer le résultat"
-        className="mt-2 space-y-2"
-      >
-        <Select name="result" defaultValue={v.result} aria-label="Résultat">
-          {LAB_RESULTS.map((r) => (
-            <option key={r.code} value={r.code}>
-              {r.label}
-            </option>
-          ))}
-        </Select>
-        <textarea
-          name="resultNote"
-          maxLength={2000}
-          rows={2}
-          className={area}
-          defaultValue={v.resultNote ?? ""}
-          aria-label="Commentaire du résultat"
-          placeholder="Ex. listeria absente, flore totale conforme"
-        />
-        {v.result !== "en_attente" && (
-          <input
-            name="correctionReason"
-            required
-            minLength={10}
-            maxLength={500}
+      <DansLeVolet ouvert={ouvert}>
+        <ActionForm
+          action={setLabResultAction}
+          hidden={{ id: v.id }}
+          submit="Enregistrer le résultat"
+          className="mt-2 space-y-2"
+        >
+          <Select name="result" defaultValue={v.result} aria-label="Résultat">
+            {LAB_RESULTS.map((r) => (
+              <option key={r.code} value={r.code}>
+                {r.label}
+              </option>
+            ))}
+          </Select>
+          <textarea
+            name="resultNote"
+            maxLength={2000}
+            rows={2}
             className={area}
-            aria-label="Motif de la correction"
-            placeholder="Motif de la correction (obligatoire)"
+            defaultValue={v.resultNote ?? ""}
+            aria-label="Commentaire du résultat"
+            placeholder="Ex. listeria absente, flore totale conforme"
           />
-        )}
-      </ActionForm>
+          {v.result !== "en_attente" && (
+            <input
+              name="correctionReason"
+              required
+              minLength={10}
+              maxLength={500}
+              className={area}
+              aria-label="Motif de la correction"
+              placeholder="Motif de la correction (obligatoire)"
+            />
+          )}
+        </ActionForm>
+      </DansLeVolet>
     </details>
   );
 }
