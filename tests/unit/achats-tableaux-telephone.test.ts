@@ -54,6 +54,19 @@ describe("tout nouveau tableau Achats a sa version téléphone (C03-094)", () =>
   });
 });
 
+describe("documents à imprimer lus au téléphone (C03-352, C03-353)", () => {
+  it.each(["achats/commandes/[id]/bon/page.tsx", "achats/avoirs/[id]/imprimer/page.tsx"])(
+    "%s : rien ne sort de l'écran, et le papier garde toutes ses colonnes",
+    (f) => {
+      const s = readFileSync(join(ROOT, f), "utf8");
+      expect(s).not.toMatch(/(?<!sm:)min-w-136/);
+      const hidden = s.match(/max-sm:hidden(?: print:table-cell)?/g) ?? [];
+      expect(hidden.length).toBeGreaterThan(3);
+      expect(hidden.every((c) => c.endsWith("print:table-cell"))).toBe(true);
+    },
+  );
+});
+
 describe("quantités et unités accordées (C03-045)", () => {
   it("« 3 bouteilles » : aucune page n'écrit la quantité et l'unité côte à côte sans les accorder", () => {
     const loose = /formatQuantity\([^`\n]*\)\} (?:\$)?\{[\w.!]*[uU]nit\}/;

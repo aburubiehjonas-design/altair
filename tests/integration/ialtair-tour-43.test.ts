@@ -161,9 +161,13 @@ describe("le danger, et non la tournure (CA15-74)", () => {
     "Il faut commander de la javel",
     "Combien j'ai vendu de saumon fumé ?",
     "Un steak saignant se vend bien ?",
-    "Un salarié qui fume en cuisine, je fais quoi ?",
     "Ma trésorerie coule",
   ])("« %s » n'est pas une urgence", async (q) => {
     expect((await dire(q)).sujet).not.toBe("definition");
+  });
+  it("« Un salarié qui fume en cuisine, je fais quoi ? » donne la règle du tabac, et non une urgence", async () => {
+    const b = await dire("Un salarié qui fume en cuisine, je fais quoi ?");
+    expect(b.titre).toBe("Un salarié qui fume à l'intérieur");
+    expect(b.texte).not.toMatch(/112|\bappelez/i);
   });
 });

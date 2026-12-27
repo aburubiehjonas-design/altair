@@ -72,7 +72,7 @@ export async function issueRepairs(ctx: AccessContext, issueId: string, dbx: DB 
   ]);
   const active = invoices.filter((i) => !i.cancelledAt);
   const validated = quotes.find((q) => q.status === "valide") ?? null;
-  // Propositions : factures Pennylane du réparateur (devis validé, dernier devis, visite notée, sinon dépanneur de l'équipement).
+  // Propositions : factures Pennylane du réparateur (devis validé ou à valider, visite notée, devis écarté, sinon dépanneur de l'équipement).
   let suggestions: {
     id: string;
     thirdParty: string | null;
@@ -88,9 +88,9 @@ export async function issueRepairs(ctx: AccessContext, issueId: string, dbx: DB 
       .select({ partner: schema.equipment.servicePartner })
       .from(schema.equipment)
       .where(eq(schema.equipment.id, issue.equipmentId));
-    const ref = validated ?? quotes[0] ?? null;
-    // Sans devis, la société de la visite notée sur cette panne est la meilleure piste (C06-132).
-    const [visit] = ref
+    const kept = validated ?? quotes.find((q) => q.status === "a_valider") ?? null;
+    // Sans devis qui tienne, la société de la visite notée sur cette panne est la meilleure piste (C06-132).
+    const [visit] = kept
       ? []
       : await dbx
           .select({ provider: V.provider })
@@ -105,6 +105,8 @@ export async function issueRepairs(ctx: AccessContext, issueId: string, dbx: DB 
           )
           .orderBy(desc(V.performedOn), desc(V.createdAt))
           .limit(1);
+    // Un devis refusé ou retiré ne passe plus avant la société qui est venue réparer (C06-272).
+    const ref = kept ?? (visit ? null : (quotes[0] ?? null));
     const repairer = ref?.repairer ?? visit?.provider ?? eqp?.partner ?? null;
     if (repairer) {
       const pool = await pennylaneCandidates(

@@ -105,6 +105,42 @@ describe("recherche › période dite sans date (tour 29)", () => {
     ["températures semaine dernière", "/haccp/historique?from=2026-12-14&to=2026-12-20"],
   ])("« %s »", (q, href) => expect(first(q)).toBe(href));
 
+  it.each([
+    ["réservations nouvel an", "/reservations-google?j=2027-01-01#jour-2027-01-01"],
+    ["réservations saint valentin", "/reservations-google?j=2027-02-14#jour-2027-02-14"],
+    ["planning du réveillon", plan("2026-12-31", "2026-12-28")],
+    ["planning du réveillon de Noël", plan(TODAY, "2026-12-21")],
+    ["qui travaille le jour de l'an ?", plan("2027-01-01", "2026-12-28")],
+    ["qui travaille le 31", plan("2026-12-31", "2026-12-28")],
+    ["qui travaille le 1er", plan("2027-01-01", "2026-12-28")],
+    ["planning lundi de Pâques", plan("2027-03-29", "2027-03-29")],
+    ["ventes de Noël", money("2025-12-25", "2025-12-25")],
+    ["ventes Noël 2024", money("2024-12-25", "2024-12-25")],
+    ["planning Toussaint", plan("2026-11-01", "2026-10-26")],
+    ["planning semaine 53", "/planning?semaine=2026-12-28"],
+    ["planning semaine 1", "/planning?semaine=2027-01-04"],
+    ["planning semaine 52", "/planning?semaine=2026-12-21"],
+    ["ventes semaine 1", money("2025-12-29", "2026-01-04")],
+  ])("fête, semaine ou quantième : « %s » (C08-266)", (q, href) => expect(first(q)).toBe(href));
+
+  it.each(["noël", "semaine 1", "planning semaine 54", "planning 31", "ventes Metro noël", "planning semaine 53 2025"])(
+    "« %s » n'ouvre aucune période",
+    (q) => expect(first(q)).toBeNull(),
+  );
+
+  it("des ventes sans année sont déjà passées ; un planning peut venir (C08-266)", () => {
+    const href = (raw: string, phrase: string) => dayGroup(raw, TODAY, () => true, phrase)!.items[0]!.href;
+    expect(href("1er janvier", "ventes du 1er janvier")).toBe(money("2026-01-01", "2026-01-01"));
+    expect(href("31/12", "relevés du 31/12")).toBe("/haccp/historique?from=2025-12-31&to=2025-12-31");
+    expect(href("1er janvier", "planning du 1er janvier")).toBe(plan("2027-01-01", "2026-12-28"));
+    expect(href("demain", "ventes de demain")).toBe(plan("2026-12-25", "2026-12-21"));
+    expect(href("1er janvier 2027", "ventes du 1er janvier 2027")).toBe(plan("2027-01-01", "2026-12-28"));
+  });
+
+  it("« ventes du 1er janvier » garde la date entière", () => {
+    expect(namedPart("ventes du 1er janvier")?.name).toBe("1er janvier");
+  });
+
   it("autour du 1er janvier, l'année suit", () => {
     expect(first("ventes mois dernier", "2027-01-01")).toBe(money("2026-12-01", "2026-12-31"));
     expect(first("ventes décembre", "2027-01-01")).toBe(money("2026-12-01", "2026-12-31"));

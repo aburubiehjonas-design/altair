@@ -180,6 +180,8 @@ export const effectif: Reponseur = async (d) => {
   // « Combien de temps partiels » : moins de 35 h au contrat.
   const partiel = /(?<= |^)temps partiels?(?= |$)/.test(d.texte),
     plein = /(?<= |^)temps pleins?(?= |$)/.test(d.texte);
+  // « Qui est au forfait jours ? » : la mesure du temps écrite au contrat (CA15-198).
+  const auForfait = /(?<= |^)forfaits? (?:en )?jours?(?= |$)/.test(d.texte);
   // « Salariés à plus de 35 heures » : la durée écrite au contrat.
   const duree =
     /(?<= |^)(plus|moins) de (\d{1,2}(?:,\d+)?) ?(?:h|heures?)(?= |$)/.exec(d.texte) ??
@@ -191,7 +193,7 @@ export const effectif: Reponseur = async (d) => {
   // « Combien d'extras ce mois-ci » : les fiches d'aujourd'hui ne disent pas qui était là un autre jour.
   const autrefois =
     d.periode && !(d.periode.period.from === d.today && d.periode.period.to === d.today) ? d.periode : null;
-  const trie = !!(type || equipe || partiel || plein || duree);
+  const trie = !!(type || equipe || partiel || plein || duree || auForfait);
   const equipiers = await fiches(d);
   const sansDuree = duree
     ? equipiers.filter((x) => x.contract?.timeMeasure !== "jours" && !x.contract?.weeklyHours).length
@@ -199,13 +201,14 @@ export const effectif: Reponseur = async (d) => {
   const tous = equipiers.filter(
     ({ employee, contract: c }) =>
       (!duree || dure(dueWeeklyHours(c))) &&
+      (!auForfait || c?.timeMeasure === "jours") &&
       (!(partiel || plein) ||
         // Un forfait en jours n'a pas d'heures par semaine : c'est un temps plein (C02-250).
         (c?.timeMeasure === "jours" ? plein : !!c?.weeklyHours && toDecimal(c.weeklyHours).lt(35) === partiel)) &&
       (!equipe || normaliser(employee.team ?? "").includes(equipe)) &&
       (!type || (c && type.test(`${c.kind} ${CONTRACT_KINDS.find((k) => k.code === c.kind)?.label ?? ""}`))),
   );
-  const precision = `${typeof genre === "string" && /^cd[id]$/.test(genre) ? ` en ${genre.toUpperCase()}` : ""}${partiel ? " à temps partiel" : plein ? " à temps plein" : ""}${duree ? ` à ${duree[1] === "a" ? "" : `${duree[1]} de `}${duree[2]} h par semaine au contrat` : ""}${equipe ? ` en ${equipe}` : ""}`;
+  const precision = `${typeof genre === "string" && /^cd[id]$/.test(genre) ? ` en ${genre.toUpperCase()}` : ""}${partiel ? " à temps partiel" : plein ? " à temps plein" : ""}${duree ? ` à ${duree[1] === "a" ? "" : `${duree[1]} de `}${duree[2]} h par semaine au contrat` : ""}${auForfait ? " au forfait en jours" : ""}${equipe ? ` en ${equipe}` : ""}`;
   const par = new Map<string, number>();
   for (const { contract } of tous) {
     const nom = contract
@@ -217,18 +220,13 @@ export const effectif: Reponseur = async (d) => {
     titre: "Effectif",
     texte: tous.length
       ? `${pluriel(tous.length, "personne")}${precision} dans votre équipe aujourd'hui.`
-      : type || equipe || partiel || plein || duree
-        ? equipe || partiel || plein || duree
+      : trie
+        ? equipe || partiel || plein || duree || auForfait
           ? `Personne n'est noté${precision} dans votre équipe.`
           : "Personne dans votre équipe n'a ce type de contrat."
         : "Aucune fiche de salarié n'est ouverte.",
     chiffres: [],
-    certitude:
-      autrefois || sansDuree
-        ? "partielle"
-        : tous.length || type || equipe || partiel || plein || duree
-          ? "sure"
-          : "absente",
+    certitude: autrefois || sansDuree ? "partielle" : tous.length || trie ? "sure" : "absente",
     aSavoir: [
       ...(autrefois
         ? [`Je compte l'équipe d'aujourd'hui : je n'ai pas compté ${autrefois.dit}, où l'équipe a pu être différente.`]

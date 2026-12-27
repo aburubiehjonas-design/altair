@@ -112,7 +112,8 @@ export function tiffPlan(b: Uint8Array): TiffPage[] | null {
       samples,
       compression,
       photometric,
-      alpha: samples > layers ? one(TAG.extra, 0) : 0,
+      // Quatrième couche sans explication, dans une image en couleurs : la transparence, comme la lisent les autres logiciels.
+      alpha: samples > layers ? one(TAG.extra, photometric === 2 ? 2 : 0) : 0,
       predictor: predictor === 2,
       mirrored: one(TAG.fillOrder, 1) === 2,
       planar,
