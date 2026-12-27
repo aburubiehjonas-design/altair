@@ -19,6 +19,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { SocialError } from "@/lib/services/marketing/social-commun";
 import { engagementConnection } from "@/lib/services/marketing/social-connexion";
 import { tellPostToApprove } from "@/lib/services/marketing/social-envoi";
+import { closedDays } from "@/lib/services/marketing/post-facts";
 import {
   COMMENT_MAX_CHARS,
   MetaError,
@@ -302,6 +303,10 @@ export async function copyPostToEstablishments(
   let at = p.scheduledAt;
   for (let d = parisDay(now); at.getTime() < now.getTime() + 3_600_000; d = addDaysIso(d, 1))
     at = parisInstant(d, parisTime(p.scheduledAt));
+  // Même date, autre calendrier : une copie tombait le jour de fermeture de l'autre restaurant sans que rien le dise (C04-307).
+  const day = parisDay(at),
+    shut = new Set<string>();
+  for (const t of targets) if ((await closedDays(ctx.organizationId, t, day, day, dbx)).length) shut.add(t);
   const key = `copie:${p.id}`;
   return dbx.transaction(async (tx) => {
     // Deux appuis en même temps : le second attend et voit les copies du premier (C04-087).
@@ -311,7 +316,8 @@ export async function copyPostToEstablishments(
       .from(P)
       .where(and(eq(P.organizationId, ctx.organizationId), eq(P.sourceKey, key), ne(P.status, "annule")));
     const already = new Set(done.map((d) => d.establishmentId));
-    const created: string[] = [];
+    const created: string[] = [],
+      closed: string[] = [];
     let skipped = 0;
     for (const t of targets) {
       const to = byId.get(t);
@@ -345,6 +351,7 @@ export async function copyPostToEstablishments(
         })
         .returning({ id: P.id });
       created.push(r!.id);
+      if (shut.has(t)) closed.push(to.name);
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,
@@ -356,10 +363,10 @@ export async function copyPostToEstablishments(
       await tellPostToApprove(tx, ctx.organizationId, ctx.userId, {
         id: r!.id,
         establishmentId: t,
-        from: `Copie d'une publication ${deLieu(from.name)}`,
+        from: `Copie d'une publication ${deLieu(from.name)}${shut.has(t) ? ", prévue un jour où votre restaurant est noté fermé" : ""}`,
       });
     }
-    return { created: created.length, skipped, scheduledAt: at };
+    return { created: created.length, skipped, closed, scheduledAt: at };
   });
 }
 

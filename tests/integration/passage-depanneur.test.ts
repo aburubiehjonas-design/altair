@@ -120,6 +120,31 @@ describe("passage prévu d'un dépanneur", () => {
   });
 });
 
+describe("un rendez-vous se termine seulement quand il a eu lieu (C06-241, C06-242)", () => {
+  it("une ancienne visite recopiée après coup garde le rendez-vous, une visite plus tard le termine", async () => {
+    await planEquipmentVisit(A.ctx, hotte, day(10));
+    const visite = { equipmentId: hotte, kind: "preventive" as const, description: "Ancien dégraissage" };
+    await recordIntervention(A.ctx, { ...visite, performedOn: day(-90) });
+    expect(await serviceVisit()).toBe(day(10));
+    // Passé ce matin, il revient dans dix jours : noter la visite du jour garde le retour prévu.
+    await recordIntervention(A.ctx, { ...visite, performedOn: day(0), description: "Moteur vérifié" });
+    expect(await serviceVisit()).toBe(day(10));
+    await planEquipmentVisit(A.ctx, hotte, null);
+  });
+
+  it("panne marquée réparée puis rouverte : l'ancien rendez-vous ne revient pas, elle est de nouveau à prendre en charge", async () => {
+    const id = (await reportIssue(A.ctx, { equipmentId: four, title: "Vitre fendue", severity: "genant" }, null)).id;
+    await addIssueNote(A.ctx, id, "", undefined, day(3));
+    await setIssueStatus(A.ctx, { id, status: "resolu", resolution: "Vitre changée par nos soins" });
+    await setIssueStatus(A.ctx, { id, status: "ouvert" });
+    expect(await issueVisit(id)).toBeUndefined();
+    expect(await todos()).toContainEqual(expect.stringMatching(/^Panne à prendre en charge : Four/));
+    await addIssueNote(A.ctx, id, "", undefined, day(4));
+    expect(await issueVisit(id)).toBe(day(4));
+    await setIssueStatus(A.ctx, { id, status: "resolu", resolution: "Vitre changée" });
+  });
+});
+
 describe("IA.LTAIR dit quand passe le dépanneur (C06-214)", () => {
   const vue = { view: viewOf({ modulePacks: PACKS.map((p) => p.code) }), isDemo: false };
   const bloc = async (q: string, ctx = A.ctx, now = new Date()) => (await repondre(ctx, q, vue, null, now)).blocs[0]!;
