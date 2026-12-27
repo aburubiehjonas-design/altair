@@ -271,6 +271,12 @@ describe("recherche › urgence (C08-272)", () => {
     ["réanimation", "Faire un massage cardiaque", ["15", "112"]],
     ["feu", "Un feu en cuisine", ["18", "112"]],
     ["fuite d'eau", "Une fuite d'eau", []],
+    ["pompier", "Besoin d'aide tout de suite", ["15", "17", "18", "112"]],
+    ["intoxication", "Besoin d'aide tout de suite", ["15", "17", "18", "112"]],
+    ["évanoui", "Une personne ne réagit plus", ["15", "18", "112"]],
+    ["noyade", "Une personne ne réagit plus", ["15", "18", "112"]],
+    ["étoufement", "Une personne s'étouffe", ["15", "112"]],
+    ["suicide", "Parler à quelqu'un, maintenant", ["15", "112", "3114"]],
   ])("« %s » : la consigne et les numéros d'abord", (q, title, numbers) => {
     expect(emergencyFor(q)).toMatchObject({ title, numbers });
   });

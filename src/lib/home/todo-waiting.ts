@@ -81,36 +81,35 @@ export function fromThermometers(
 }
 
 /** Marketing : ce qui attend une personne dans un restaurant. */
-export function fromMarketingWaiting(
-  w: {
-    /** Publications en échec, par page où les corriger ; le réseau est nommé quand il y en a des deux côtés (C04-277). */
-    failed: readonly { count: number; href: string; network: string | null }[];
-    /** Newsletters dont des e-mails ne sont pas partis et peuvent encore être renvoyés (C04-276). */
-    unsent?: readonly { id: string; unsent: number; blocked?: boolean }[];
-    /** Publications qui attendent un accord, la plus proche d'abord : le lien l'ouvre. */
-    toApprove: readonly { id: string }[];
-    groups: number;
-    broken: number;
-    /** Actualités Google arrêtées : personne ne les relancera, et elles expirent. */
-    stuckNews: readonly { id: string }[];
-    /** Actualités Google à valider : elles expirent à leur heure (C04-261). */
-    newsToApprove?: readonly { id: string }[];
-    /** Clients sans réponse (C04-259) : réservations à confirmer, `href` au premier jour, et demandes de groupe jamais rappelées. */
-    waiting?: { bookings: number; href: string; requests: readonly { id: string }[] } | null;
-    /** Clients attendus un jour noté fermé (C08-253) : `href` au premier de ces jours. */
-    whileClosed?: { count: number; firstDay: string | null; href: string } | null;
-    /** Groupes acceptés, à venir, absents des réservations (C04-324). */
-    toBook?: { count: number; firstDay: string | null; href: string } | null;
-    /** Groupes du Club un jour noté fermé (C04-321). */
-    groupsClosed?: { count: number; firstDay: string | null; href: string } | null;
-    /** Publications Xiaohongshu préparées, dont l'heure n'est pas passée. */
-    xhs: number;
-  },
-  place: Place,
-): TodoTask[] {
+export interface MarketingWaiting {
+  /** Publications en échec, par page où les corriger ; le réseau est nommé quand il y en a des deux côtés (C04-277). */
+  failed: readonly { count: number; href: string; network: string | null }[];
+  /** Newsletters dont des e-mails ne sont pas partis et peuvent encore être renvoyés (C04-276). */
+  unsent?: readonly { id: string; unsent: number; blocked?: boolean }[];
+  /** Publications qui attendent un accord, la plus proche d'abord : le lien l'ouvre. */
+  toApprove: readonly { id: string }[];
+  groups: number;
+  broken: number;
+  /** Actualités Google arrêtées : personne ne les relancera, et elles expirent. */
+  stuckNews: readonly { id: string }[];
+  /** Actualités Google à valider : elles expirent à leur heure (C04-261). */
+  newsToApprove?: readonly { id: string }[];
+  /** Clients sans réponse (C04-259) : réservations à confirmer, `href` au premier jour, et demandes de groupe jamais rappelées. */
+  waiting?: { bookings: number; href: string; requests: readonly { id: string }[] } | null;
+  /** Clients attendus un jour noté fermé (C08-253) : `href` au premier de ces jours. */
+  whileClosed?: { count: number; firstDay: string | null; href: string } | null;
+  /** Groupes acceptés, à venir, absents des réservations (C04-324). */
+  toBook?: { count: number; firstDay: string | null; href: string } | null;
+  /** Groupes du Club un jour noté fermé (C04-321). */
+  groupsClosed?: { count: number; firstDay: string | null; href: string } | null;
+  /** Publications Xiaohongshu préparées, dont l'heure n'est pas passée. */
+  xhs: number;
+}
+const own = { module: "marketing" as const };
+
+/** Clients et groupes attendus un jour fermé, et groupes acceptés à noter. */
+function joursFermes(w: MarketingWaiting, place: Place): TodoTask[] {
   const out: TodoTask[] = [];
-  const own = { module: "marketing" as const };
-  const calls = w.waiting?.requests ?? [];
   if (w.whileClosed?.count && w.whileClosed.firstDay)
     out.push(
       line(
@@ -162,6 +161,13 @@ export function fromMarketingWaiting(
         },
       ),
     );
+  return out;
+}
+
+/** Clients sans réponse et groupes à valider. */
+function clientsEnAttente(w: MarketingWaiting, place: Place): TodoTask[] {
+  const out: TodoTask[] = [];
+  const calls = w.waiting?.requests ?? [];
   if (w.waiting?.bookings)
     out.push(
       line(
@@ -207,6 +213,12 @@ export function fromMarketingWaiting(
         action: "Voir",
       }),
     );
+  return out;
+}
+
+/** Réponses, publications et newsletters à corriger ou à renvoyer. */
+function envoisACorriger(w: MarketingWaiting, place: Place): TodoTask[] {
+  const out: TodoTask[] = [];
   if (w.broken)
     out.push(
       line(
@@ -267,6 +279,12 @@ export function fromMarketingWaiting(
         },
       ),
     );
+  return out;
+}
+
+/** Actualités arrêtées, puis ce qui attend un accord. */
+function accordsAttendus(w: MarketingWaiting, place: Place): TodoTask[] {
+  const out: TodoTask[] = [];
   if (w.stuckNews.length)
     out.push(
       line(
@@ -341,6 +359,13 @@ export function fromMarketingWaiting(
     );
   return out;
 }
+
+export const fromMarketingWaiting = (w: MarketingWaiting, place: Place): TodoTask[] => [
+  ...joursFermes(w, place),
+  ...clientsEnAttente(w, place),
+  ...envoisACorriger(w, place),
+  ...accordsAttendus(w, place),
+];
 
 /**
  * Brouillons des commandes récurrentes, préparés seuls : rien n'est commandé tant que personne ne les valide. Urgent quand la
