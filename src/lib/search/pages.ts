@@ -32,6 +32,8 @@ const typedWords = (v: string) =>
 export const PAGE_WORDS: Record<string, readonly string[]> = {
   "/administration/abonnement": [
     "abonnement altair",
+    "mon abonnement",
+    "ma facture altair",
     "facture altair",
     "prélèvement altair",
     "prix altair",
