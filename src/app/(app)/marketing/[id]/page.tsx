@@ -22,8 +22,11 @@ import {
 } from "../actions";
 import { pluriel } from "@/lib/format/pluriel";
 import { nombre } from "@/lib/format/nombre";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 export const metadata: Metadata = { title: "Campagne" };
+const jourMois = dateFr({ day: "numeric", month: "long", timeZone: "UTC" });
+const jour = (iso: string) => jourMois.format(new Date(`${iso}T12:00:00Z`));
 const stamp = (d: Date) =>
   d.toLocaleString("fr-FR", {
     timeZone: "Europe/Paris",
@@ -104,6 +107,21 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
                 buttonClass={small}
               />
             )}
+          </Alert>
+        </div>
+      )}
+      {manage && c.away && (
+        <div className="mb-4" data-campaign-closed>
+          <Alert
+            tone="warning"
+            title={
+              c.away.now
+                ? `Le restaurant est fermé jusqu'au ${jour(c.away.to)}`
+                : `Le restaurant ferme du ${jour(c.away.from)} au ${jour(c.away.to)}`
+            }
+          >
+            Vos clients liront cette newsletter pendant la fermeture. Si elle les invite à venir, dites-leur la date de
+            réouverture ou envoyez-la plus tard.
           </Alert>
         </div>
       )}

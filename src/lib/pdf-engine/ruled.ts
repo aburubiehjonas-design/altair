@@ -162,8 +162,27 @@ export function ruledTables(words: PlacedWord[], rules: Rules): Grid[] {
       .filter((w) => r.at > w.x0 + 0.15 * (w.y1 - w.y0) && r.at < w.x1 && w.y1 > r.from && w.y0 < r.to)
       .reduce((s, w) => s + Math.min(w.y1, r.to) - Math.max(w.y0, r.from), 0) >
     0.7 * (r.to - r.from);
-  const kept = { across: rules.across.filter((r) => !underlines(r)), down: rules.down.filter((r) => !stems(r)) };
+  // Hauts de chiffres serrés (« 577 ») : un morceau qui longe le haut des mots et s'arrête dans l'un d'eux, loin d'un trait
+  // vertical. Le bord d'une case, lui, va jusqu'au trait ou dépasse le texte.
+  const tops = (r: Rule) => {
+    const under = words.filter((w) => {
+      const h = w.y1 - w.y0;
+      return r.at > w.y0 - 0.05 * h && r.at <= w.y0 + 0.15 * h && w.x1 > r.from && w.x0 < r.to;
+    });
+    const covered = under.reduce((s, w) => s + Math.min(w.x1, r.to) - Math.max(w.x0, r.from), 0);
+    const loose = (x: number) =>
+      under.some((w) => x > w.x0 - 0.05 * tall && x < w.x1 + 0.05 * tall) &&
+      !rules.down.some((d) => Math.abs(d.at - x) < 0.1 * tall);
+    return covered > 0.7 * (r.to - r.from) && (loose(r.from) || loose(r.to));
+  };
+  const kept = {
+    across: rules.across.filter((r) => !underlines(r) && !tops(r)),
+    down: rules.down.filter((r) => !stems(r)),
+  };
   for (const g of crossings(kept, near)) {
+    // Des colonnes tracées sans aucune ligne qui les relie : les couloirs et le dessin du texte les séparent mieux.
+    const span = Math.max(...g.down.map((r) => r.at)) - Math.min(...g.down.map((r) => r.at));
+    if (g.across.every((r) => r.to - r.from < 0.6 * span)) continue;
     const ends = (list: Rule[]) => [Math.min(...list.map((r) => r.from)), Math.max(...list.map((r) => r.to))];
     // Un tableau ouvert sur les côtés s'arrête au bout de ses traits.
     const xs = cluster([...g.down.map((r) => r.at), ...ends(g.across)], near);
