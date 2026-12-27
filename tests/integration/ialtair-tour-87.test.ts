@@ -1,4 +1,4 @@
-/** IA.LTAIR : questions neuves du tour 87 (C15-1021 à 1075, CA15-169, CA15-170). */
+/** IA.LTAIR : questions neuves du tour 87 (C15-1021 à 1068, CA15-169, CA15-170). */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { HELP_GUIDES } from "@/lib/help";
