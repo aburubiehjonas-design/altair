@@ -813,18 +813,15 @@
 - [x] Audit 360°, chantier 16, notifications, tour 37 (v0.1423) : frigo toujours hors plage après une heure, seconde alerte si personne n'a ouvert la première ; sonde muette annoncée tout de suite.
 - [x] Audit 360°, chantier 16, notifications, tour 38 (v0.1438) : avis répondu par un collègue, publication reprogrammée, panne rouverte ou réparée : l'alerte dépassée s'éteint chez tout le monde.
 - [x] Audit 360°, chantier 16, notifications, tour 39 (v0.1442) : le lien d'un e-mail vers un endroit précis d'une page ouvre la bonne société et marque l'alerte comme lue.
-- [ ] Audit 360°, chantier 16, notifications, tours 103 à 105 : documents déposés annoncés au salarié, salariés sans accès nommés, aucun lien refusé vers Mon planning (C16-247 à C16-250).
-- [ ] Audit 360°, chantier 16, notifications, tours 106 à 108 : pointage corrigé et congé accepté puis retiré, le salarié est prévenu (C16-251, C16-252).
-- [ ] Audit 360°, chantier 16, notifications, tours 109 à 111 : bon de commande refusé par la boîte du fournisseur annoncé à l'acheteur, liens de contrôleur sans auteur affichés comme arrêtés (C16-253, C16-254).
-- [ ] Audit 360°, chantier 16, notifications, tours 112 à 114 : liste lisible jusqu'au bout au téléphone, un dessin par sujet (C16-255 à C16-257).
+- [x] v0.2858.0 : audit 360°, chantier 16, notifications, tours 109 à 111 : bon de commande refusé par la boîte du fournisseur annoncé à l'acheteur, liens de contrôleur sans auteur affichés comme arrêtés (C16-253, C16-254).
+- [x] v0.2868.0 : audit 360°, chantier 16, notifications, tours 112 à 114 : liste lisible jusqu'au bout au téléphone, un dessin par sujet (C16-255 à C16-257).
 - [x] v0.2839.0 : audit 360°, chantier 16, notifications, tours 103 à 105 : documents déposés annoncés au salarié, salariés sans accès nommés, aucun lien refusé vers Mon planning (C16-247 à C16-250).
 - [x] v0.2853.0 : audit 360°, chantier 16, notifications, tours 106 à 108 : pointage corrigé et congé accepté puis retiré, le salarié est prévenu (C16-251, C16-252).
-- [ ] Audit 360°, chantier 16, notifications, tours 109 à 111 : bon de commande refusé par la boîte du fournisseur annoncé à l'acheteur, liens de contrôleur sans auteur affichés comme arrêtés (C16-253, C16-254).
-- [ ] Audit 360°, chantier 16, notifications, tours 112 à 114 : liste lisible jusqu'au bout au téléphone, un dessin par sujet (C16-255 à C16-257).
-- [ ] Audit 360°, chantier 16, notifications, tours 115 à 117 : alertes lues, réglées ou supprimées effacées une par une de l'écran du téléphone (C16-258).
-- [ ] Audit 360°, chantier 16, notifications, tours 118 à 120 : commande annulée ou justificatif supprimé annoncés à la personne concernée, refus de commande éteint une fois corrigé (C16-259 à C16-261).
-- [ ] Audit 360°, chantier 16, notifications, tours 124 à 126 : la cloche suit les droits du moment, accès de direction retiré annoncé au propriétaire (C16-265 à C16-268).
-- [ ] Audit 360°, chantier 16, notifications, tours 121 à 123 : compte débranché par un collègue, mot de passe choisi par un responsable, devis retiré : la personne concernée est prévenue (C16-262 à C16-264).
+- [x] v0.2874.0 : audit 360°, chantier 16, notifications, tours 115 à 117 : alertes lues, réglées ou supprimées effacées une par une de l'écran du téléphone (C16-258).
+- [x] v0.2886.0 : audit 360°, chantier 16, notifications, tours 118 à 120 : commande annulée ou justificatif supprimé annoncés à la personne concernée, refus de commande éteint une fois corrigé (C16-259 à C16-261).
+- [ ] Audit 360°, chantier 16, notifications, tours 127 à 129 : auteur en congé ou parti, ses collègues sont prévenus ; écran verrouillé vidé avec les droits (C16-269 à C16-271).
+- [x] v0.2894.0 : audit 360°, chantier 16, notifications, tours 124 à 126 : la cloche suit les droits du moment, accès de direction retiré annoncé au propriétaire (C16-265 à C16-268).
+- [x] v0.2890.0 : audit 360°, chantier 16, notifications, tours 121 à 123 : compte débranché par un collègue, mot de passe choisi par un responsable, devis retiré : la personne concernée est prévenue (C16-262 à C16-264).
 - [x] Notifications, lot 2 (v0.935) : un téléphone rattaché à toutes les sociétés de la personne, alerte ouverte dans la bonne société (migration 0311, K-901).
 - [x] IA.LTAIR, assistant de direction (v0.913, chantier 15 de l'audit 360°) : questions, comptes rendus, points anormaux, pistes de rentabilité, historique privé ; ciel 3D allégé.
 - [ ] IA.LTAIR : enrichir les tournures comprises avec les questions réelles (K-915).

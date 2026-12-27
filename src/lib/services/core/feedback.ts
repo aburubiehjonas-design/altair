@@ -18,6 +18,7 @@ import {
   isNotNull,
   isNull,
   lte,
+  not,
   or,
   sql,
   type SQL,
@@ -472,6 +473,32 @@ export async function nothingToRead(userId: string, dbx: DB = defaultDb): Promis
   });
 }
 
+/**
+ * Mes alertes récentes non lues que mes droits d'aujourd'hui ne montrent plus (C16-271) : absentes de la cloche, elles restaient sur
+ * l'écran verrouillé avec leur texte. Une société quittée les cache toutes.
+ */
+async function noLongerMine(userId: string, dbx: DB): Promise<Set<string>> {
+  const N = schema.notifications;
+  const unread = and(
+    eq(N.userId, userId),
+    isNull(N.readAt),
+    gte(N.createdAt, new Date(Date.now() - SHOWN_DAYS * 86_400_000)),
+  );
+  const orgs = await dbx.selectDistinct({ org: N.organizationId }).from(N).where(unread);
+  const out = new Set<string>();
+  for (const { org } of orgs) {
+    const ctx = await loadAccessContext(userId, org, dbx);
+    const readable = ctx ? alertesLisibles(ctx) : sql`false`;
+    if (!readable) continue;
+    const rows = await dbx
+      .select({ id: N.id })
+      .from(N)
+      .where(and(unread, eq(N.organizationId, org), not(readable)));
+    for (const r of rows) out.add(r.id);
+  }
+  return out;
+}
+
 /** Alertes affichées examinées d'un coup : au-delà, un téléphone n'en garde pas. */
 export const SHOWN_MAX = 60;
 const SHOWN_DAYS = 7;
@@ -493,10 +520,11 @@ export async function doneOnDevice(userId: string, shown: readonly string[], dbx
       ? await dbx.select({ id: N.id, userId: N.userId, readAt: N.readAt }).from(N).where(inArray(N.id, ids))
       : [];
     const row = new Map(rows.map((r) => [r.id, r]));
+    const closed = await noLongerMine(userId, dbx);
     // Plus en base : supprimée. À quelqu'un d'autre (appareil partagé) : on n'y touche pas.
     const done = ids.filter((id) => {
       const r = row.get(id.toLowerCase());
-      return !r || (r.userId === userId && !!r.readAt);
+      return !r || (r.userId === userId && (!!r.readAt || closed.has(r.id)));
     });
     if (!tags.length) return done;
     const recent = await dbx
@@ -510,7 +538,7 @@ export async function doneOnDevice(userId: string, shown: readonly string[], dbx
     for (const n of recent)
       for (const href of [n.href, `${n.organizationId}${n.href ?? ""}`]) {
         const h = hash(pushTag("", n.title, href, n.body, n.kind))!;
-        read.set(h, (read.get(h) ?? true) && !!n.readAt);
+        read.set(h, (read.get(h) ?? true) && (!!n.readAt || closed.has(n.id)));
       }
     return [...done, ...tags.filter((t) => read.get(hash(t)!))];
   });
