@@ -145,7 +145,7 @@ export default async function IssuePage({
           <InterventionsPanne
             data={data}
             interventions={interventions}
-            facturee={!!active || pricedVisit}
+            facturee={!!active}
             canManage={canManage}
             today={today}
           />

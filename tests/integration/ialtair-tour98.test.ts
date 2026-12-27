@@ -93,3 +93,12 @@ it("les papiers à garder et la date du document unique", async () => {
   expect((await bloc("Quand ai-je mis à jour le document unique ?")).titre).toBe("Document unique et prévention");
   expect((await bloc("Quand faut-il mettre à jour le DUERP ?")).sujet).toBe("definition");
 });
+
+it("une société qui partage un mot avec un restaurant reste une société (C06-260)", async () => {
+  const co = await createCompany(A.ctx, { legalName: "Seconde SAS" });
+  await createEstablishment(A.ctx, { companyId: co.id, name: "Volume Air" });
+  expect((await bloc("Le devis d'Air Fictif est accepté ?")).texte).toContain("Bistrot Fictif : Hotte");
+  expect((await bloc("Quand est venu Air Fictif ?")).texte).toContain("Air Fictif, dernier passage");
+  // Le restaurant écrit en entier reste un restaurant.
+  expect((await bloc("Quelles interventions au Volume Air cette année ?")).texte).toMatch(/^Aucune intervention/);
+});

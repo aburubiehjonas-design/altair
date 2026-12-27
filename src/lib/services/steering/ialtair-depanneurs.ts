@@ -151,6 +151,37 @@ async function devis(e: Echange, sites: Site[], t: string): Promise<Lu | null> {
   };
 }
 
+/** Sociétés citées par les visites, les fiches et les devis : leurs noms seulement, pour les reconnaître dans la question. */
+async function nomsDeSocietes(org: string, ici: string[]): Promise<string[]> {
+  const lus = await Promise.all([
+    db
+      .selectDistinct({ name: E.servicePartner })
+      .from(E)
+      .where(and(eq(E.organizationId, org), inArray(E.establishmentId, ici))),
+    db
+      .selectDistinct({ name: V.provider })
+      .from(V)
+      .where(and(eq(V.organizationId, org), inArray(V.establishmentId, ici))),
+    db
+      .selectDistinct({ name: Q.repairer })
+      .from(Q)
+      .where(and(eq(Q.organizationId, org), inArray(Q.establishmentId, ici))),
+  ]);
+  return lus.flat().flatMap((x) => (x.name ? [x.name] : []));
+}
+
+/**
+ * « Le numéro de Froid Bastille », avec un restaurant « Café Bastille » : le mot commun faisait chercher dans cette seule
+ * adresse, et retirait la moitié du nom de la société (C06-260).
+ */
+async function societePlutotQueSite(e: Echange): Promise<boolean> {
+  const { site, tousSites, ditBrut } = e;
+  if (!DEVIS.test(ditBrut) && !demandeReparateur(ditBrut)) return false;
+  const nom = tousSites.find((s) => s.id === site.id)?.name;
+  if (!nom || ` ${ditBrut} `.includes(` ${normaliser(nom)} `)) return false;
+  return societesNommees(ditBrut, await nomsDeSocietes(e.ctx.organizationId, ids(tousSites))).length > 0;
+}
+
 /** Une société de dépannage écrite en toutes lettres : son numéro, son dernier passage ou ce qu'elle a coûté. */
 async function societe(e: Echange, sites: Site[], t: string, quoi: DemandeReparateur): Promise<Lu | null> {
   const { ctx } = e;
@@ -376,15 +407,18 @@ export async function repondreDepanneurs(e: Echange, c: Cloture): Promise<Repons
   const regle = regleReparateur(t);
   if (regle && sujetPermis(ctx, vue.view, "pannes") === "oui") return c.fin([blocDefinition(regle, vue.view)], []);
   if (l.ouComment && !prestatairesDemandes(t)) return null;
-  const sites = site.id ? tousSites.filter((s) => s.id === site.id) : tousSites;
+  const partout = !site.id || (await societePlutotQueSite(e));
+  const sites = partout ? tousSites : tousSites.filter((s) => s.id === site.id);
   if (!sites.length) return null;
+  // La question entière : le nom d'une société y est encore complet.
+  const dit = site.id && partout ? e.ditBrut : t;
   const metier = metierDemande(t);
   let lu: Lu | null = await repondrePassages(e, sites, t);
   let sources = ["Administratif › pannes et entretien"];
   if (!lu && sujetPermis(ctx, vue.view, "pannes") === "oui") {
-    const quoi = demandeReparateur(t);
-    if (seesRepairCosts(ctx)) lu = await devis(e, sites, t);
-    if (!lu && quoi) lu = await societe(e, sites, t, quoi);
+    const quoi = demandeReparateur(dit);
+    if (seesRepairCosts(ctx)) lu = await devis(e, sites, dit);
+    if (!lu && quoi) lu = await societe(e, sites, dit, quoi);
     if (!lu && hotteNettoyee(t)) lu = await hotte(e, sites, t);
   }
   if (!lu && (metier || prestatairesDemandes(t)) && hasPermission(ctx, "compliance.view")) {
