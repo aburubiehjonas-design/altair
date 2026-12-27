@@ -1,5 +1,6 @@
 # Feuille de route
 
+**27/12/2026 (v0.2856.0)** : HACCP, audit 360°, tours 83 à 86 : l'historique complet montre et exporte aussi la décongélation, les thermomètres, les actions correctives, les nuisibles et le laboratoire ; un contrôle de plat mal saisi s'annule avec un motif (C01-359 à 362, migration 0326).
 **27/12/2026 (v0.2843)** : Marketing, tours 75 à 77 : allergie écrite par le client mise en rouge, jour de fermeture dit dans la liste des réservations, effacement d'un client encore attendu.
 **27/12/2026 (v0.2850.0)** : Aide, audit 360°, tours 102 à 104 : gestes d'hygiène, de stocks et de recettes rejoués au téléphone, onze guides complétés, nouveautés 0.2796 à 0.2819 ajoutées, 59 questions nouvelles.
 

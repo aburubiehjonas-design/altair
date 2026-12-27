@@ -1131,18 +1131,38 @@ async function pourGagner(d: Demande, c: De<"gagner">): Promise<Bloc> {
   const { breakEven, result: r } = await profitability(d.ctx, d.ids, p.period, {});
   const taux = breakEven.contributionMarginRate,
     seuil = breakEven.breakEvenRevenue;
-  const cible = Money.of(c.cible);
-  const connu = !absent(taux) && !absent(seuil) && toDecimal(taux.value!).gt(0) && !achatsIncomplets(r);
+  // « 1 500 € par semaine » : ramené au mois du calcul, 52 semaines ou les jours ouverts, puis redit (CA15-196).
+  const dite = Money.of(c.cible);
+  const ouverts = c.par === "jour" ? (await ventes(d, p.period)).parJour.size : 0;
+  const cible =
+    c.par === "semaine"
+      ? Money.of(dite.amount.times(52).div(12).toFixed(2))
+      : c.par === "jour"
+        ? Money.of(dite.amount.times(ouverts).toFixed(2))
+        : dite;
+  const connu =
+    (c.par !== "jour" || ouverts > 0) &&
+    !absent(taux) &&
+    !absent(seuil) &&
+    toDecimal(taux.value!).gt(0) &&
+    !achatsIncomplets(r);
   const ca = connu
     ? Money.of(seuil.value!)
         .add(Money.of(cible.amount.div(toDecimal(taux.value!).div(taux.unit === "percent" ? 100 : 1)).toFixed(2)))
         .round()
     : null;
   const couverts = ca && enCouverts(ca, r);
+  // La réponse revient à la durée demandée : « par semaine », « par jour ».
+  const part =
+    ca && c.par && Money.of((c.par === "semaine" ? ca.amount.times(12).div(52) : ca.amount.div(ouverts)).toFixed(2));
+  const parts = part ? enCouverts(part, r) : null;
+  const parPeriode = part ? ` Par ${c.par} : ${formatEUR(part)} HT${parts ? `, soit ${parts} couverts` : ""}.` : "";
   return blocChiffres("seuil", d, p, {
-    titre: `Ventes pour gagner ${formatEUR(cible)} en un mois`,
+    titre: c.par
+      ? `Ventes pour gagner ${formatEUR(dite)} par ${c.par}`
+      : `Ventes pour gagner ${formatEUR(cible)} en un mois`,
     texte: ca
-      ? `Il faut environ ${formatEUR(ca)} HT de ventes dans le mois${couverts ? `, soit ${couverts} couverts` : ""}, avec les charges de ${p.dit}.`
+      ? `${c.par ? `${formatEUR(dite)} de bénéfice par ${c.par}, c'est environ ${formatEUR(cible)} par mois${c.par === "jour" ? `, sur ${pluriel(ouverts, "jour ouvert", "jours ouverts")}` : ""}. ` : ""}Il faut environ ${formatEUR(ca)} HT de ventes dans le mois${couverts ? `, soit ${couverts} couverts` : ""}, avec les charges de ${p.dit}.${parPeriode}`
       : `Je ne peux pas le calculer : il manque des ventes, des achats ou des charges en ${p.dit}.`,
     points: ca
       ? [
