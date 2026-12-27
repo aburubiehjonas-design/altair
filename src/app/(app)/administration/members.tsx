@@ -8,6 +8,7 @@ import { ROLE_LABEL, ROLE_PERMISSIONS, type Role } from "@/lib/auth/permissions"
 import { GRANTABLE_ROLES } from "@/lib/services/account/members";
 import { sensitiveAdded } from "@/lib/auth/permission-catalog";
 import {
+  accessGap,
   MODULE_ROLES,
   MODULE_ROLE_LEVELS,
   MODULE_ROLE_LEVEL_LABEL,
@@ -49,6 +50,27 @@ export type Member = {
   moduleRoles: ModuleRoles | null;
   viaGroup: boolean;
 };
+
+/** Écart avec le rôle, ou avec les modules choisis, et droits sensibles ajoutés (C12-271 : aussi pour les accès par module). */
+function FineBadges({ member: m }: { member: Member }) {
+  const { added, removed } = accessGap(m.role, m.permissionsAdded, m.permissionsRemoved);
+  return (
+    <>
+      {(added.length > 0 || removed.length > 0) && (
+        <Badge tone="warning">
+          réglage fin{added.length ? ` +${added.length}` : ""}
+          {removed.length ? ` −${removed.length}` : ""}
+        </Badge>
+      )}
+      {sensitiveAdded(added).map((l) => (
+        <Badge key={l} tone="danger" className="max-sm:whitespace-normal" data-sensitive-added>
+          + {l}
+        </Badge>
+      ))}
+    </>
+  );
+}
+
 const jour = (d: Date) =>
   d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "2-digit" });
 const fr = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
@@ -351,18 +373,7 @@ export function MembersCard({
                   <Badge tone={m.role === "owner" ? "accent" : "neutral"}>{ROLE_LABEL[m.role]}</Badge>
                 )}
                 {m.self && <span className="text-xs text-muted">(vous)</span>}
-                {!m.moduleRoles && (m.permissionsAdded.length > 0 || m.permissionsRemoved.length > 0) && (
-                  <Badge tone="warning">
-                    réglage fin{m.permissionsAdded.length ? ` +${m.permissionsAdded.length}` : ""}
-                    {m.permissionsRemoved.length ? ` −${m.permissionsRemoved.length}` : ""}
-                  </Badge>
-                )}
-                {!m.moduleRoles &&
-                  sensitiveAdded(m.permissionsAdded).map((l) => (
-                    <Badge key={l} tone="danger" className="max-sm:whitespace-normal" data-sensitive-added>
-                      + {l}
-                    </Badge>
-                  ))}
+                <FineBadges member={m} />
                 {m.viaGroup && (
                   <Badge tone="info" data-via-group>
                     gérant du groupe, réglé par l&apos;équipe ALTAIR

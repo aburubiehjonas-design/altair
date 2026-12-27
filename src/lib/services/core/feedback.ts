@@ -33,6 +33,8 @@ import { sniffMime } from "@/lib/services/team/employee-commun";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { alertesLisibles } from "@/lib/services/core/alerte-permise";
+import { loadAccessContext } from "@/lib/services/core/access";
 import { dropWaiting } from "@/lib/services/core/notification-waiting";
 import { type NotificationInput } from "@/lib/services/core/notification-commun";
 import { altairAdmins } from "@/lib/services/platform/team-notice";
@@ -436,7 +438,9 @@ export async function unreadNotificationCount(ctx: AccessContext, dbx: DB = defa
   const [r] = await dbx
     .select({ n: sql<number>`count(*)::int` })
     .from(N)
-    .where(and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId), isNull(N.readAt)));
+    .where(
+      and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId), isNull(N.readAt), alertesLisibles(ctx)),
+    );
   return Number(r?.n ?? 0);
 }
 
@@ -449,13 +453,16 @@ export async function nothingToRead(userId: string, dbx: DB = defaultDb): Promis
     M = schema.memberships,
     P = schema.notificationPreferences;
   return withoutTenant(async () => {
-    const [unread] = await dbx
-      .select({ id: N.id })
+    const unread = await dbx
+      .selectDistinct({ org: N.organizationId })
       .from(M)
       .innerJoin(N, and(eq(N.organizationId, M.organizationId), eq(N.userId, M.userId), isNull(N.readAt)))
-      .where(eq(M.userId, userId))
-      .limit(1);
-    if (unread) return false;
+      .where(eq(M.userId, userId));
+    // Même compte que la cloche : une alerte qu'un droit retiré cache ne garde pas les autres sur l'écran verrouillé.
+    for (const { org } of unread) {
+      const ctx = await loadAccessContext(userId, org, dbx);
+      if (ctx && (await unreadNotificationCount(ctx, dbx))) return false;
+    }
     const [cut] = await dbx
       .select({ c: P.category })
       .from(P)
@@ -519,7 +526,7 @@ export async function listNotifications(
   dbx: DB = defaultDb,
 ) {
   const N = schema.notifications;
-  const mine = and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId));
+  const mine = and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId), alertesLisibles(ctx));
   const perPage = opts.perPage ?? NOTIFICATIONS_PER_PAGE;
   const [c] = await dbx
     .select({
