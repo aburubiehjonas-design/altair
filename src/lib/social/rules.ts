@@ -79,6 +79,11 @@ export function mediaCountProblem(kind: PostKind, n: number): string | null {
 
 export const MAX_CAPTION = 2200;
 export const MAX_HASHTAGS = 30;
+/**
+ * Hashtags qu'Instagram accepte dans une légende depuis décembre 2025 (annonce d'Instagram, vérifiée le 27/12/2026). La
+ * documentation de publication de Meta dit encore 30 : au-delà de 5, ALTAIR prévient sans bloquer, et n'en ajoute pas.
+ */
+export const IG_SHOWN_HASHTAGS = 5;
 /** Comptes cités (« @compte ») acceptés par Instagram dans une légende. */
 export const MAX_MENTIONS = 20;
 /** Largeur ÷ hauteur acceptée par le fil Instagram : de 4:5 à 1,91:1 (documentation Meta relue le 26/12/2026). */
@@ -210,13 +215,13 @@ export const countMentions = (caption: string) =>
   (caption.match(/(?:^|[^\p{L}\p{N}_.])@[A-Za-z0-9_.]+/gu) ?? []).length;
 
 /**
- * Ajoute les hashtags de l'établissement absents de la légende, autant qu'il en tient dans les limites d'Instagram. La
+ * Ajoute les hashtags de l'établissement absents de la légende, jusqu'à 5 en tout comme sur Instagram. La
  * légende n'est jamais coupée : trop longue, elle est refusée par `captionProblems` et la personne choisit quoi enlever.
  */
 export function withHashtags(caption: string, tags: string[]): string {
   const base = caption.trim();
   const present = new Set((base.match(/#[\p{L}\p{N}_]+/gu) ?? []).map((t) => t.toLowerCase()));
-  const room = MAX_HASHTAGS - present.size;
+  const room = IG_SHOWN_HASHTAGS - present.size;
   const add = tags.filter((t) => !present.has(t.toLowerCase())).slice(0, Math.max(0, room));
   const joined = () => (add.length ? `${base}\n\n${add.join(" ")}` : base);
   while (add.length && joined().length > MAX_CAPTION) add.pop();
