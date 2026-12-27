@@ -16,7 +16,7 @@ export const PAY_RULES: Record<string, string> = {
   accident_travail:
     "Jour de l'accident payé en entier par l'employeur. IJSS dès le lendemain, sans carence ; maintien de salaire légal dès le 1er jour (1 an d'ancienneté). Déclaration d'accident à la CPAM sous 48 h. Assimilé à du travail effectif pour les CP.",
   accident_trajet:
-    "Traité comme un accident du travail par la Sécurité sociale (IJSS sans carence). Déclaration à la CPAM sous 48 h. À signaler au gestionnaire de paie pour le maintien de salaire.",
+    "Traité comme un accident du travail par la Sécurité sociale (IJSS sans carence). Déclaration à la CPAM sous 48 h. Maintien de salaire légal comme pour une maladie : après 1 an d'ancienneté, à partir du 8e jour d'absence. Assimilé à du travail effectif pour les CP.",
   maladie_pro:
     "Comme un accident du travail : IJSS sans carence, maintien de salaire dès le 1er jour (1 an d'ancienneté). Déclaration faite par le salarié. Assimilé à du travail effectif pour les CP.",
   temps_partiel_therapeutique:
