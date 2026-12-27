@@ -1,5 +1,7 @@
 # Feuille de route
 
+**27/12/2026 (v0.12820)** : Cybersécurité, tours 118 à 120 : un caractère que la base refuse n'arrête plus un enregistrement, et le lien « Ma réservation » ne garde pas le nom du client sans fin.
+
 **27/12/2026 (v0.2770)** : Marketing, tour 68 : une allergie notée est dite aussi à qui voit les réservations sans voir les fiches clients.
 **27/12/2026 (v0.2791.0)** : audit 360°, chantier 13, tours 112 à 114 : historique des ventes et outils PDF sans pause sur un très gros fichier (C13-225) ; textes à la place des montants et fichiers publics du site vérifiés.
 
