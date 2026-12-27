@@ -96,6 +96,40 @@ const REGLES: readonly RegleDite[] = [
       page: { href: "/administratif/affichage", label: "Ouvrir l'affichage" },
     },
   },
+  // Écrit sur l'affiche des consignes et repris au registre (C06-282). Personne n'est nommé ici : la page le dit.
+  {
+    si: [
+      mots(
+        "qui (?:\\w+ ){0,5}evacu\\w*|(?:evacuer|evacuation|sortir) (?:\\w+ ){0,4}(?:fauteuils?|handicap\\w*|mobilite reduite|pmr)",
+      ),
+    ],
+    sauf: mots("exercices?|participe\\w*|combien|eaux?|graisses?"),
+    dit: {
+      titre: "Qui fait quoi pendant une évacuation",
+      texte:
+        "C'est à vous de le décider avant : une personne dirige l'évacuation, une autre appelle les pompiers, une autre encore utilise les extincteurs si elle ne prend pas de risque, et quelqu'un accompagne chaque client ou collègue handicapé. Ces réponses s'écrivent sur l'affiche des consignes d'incendie. La carte « En cas d'incendie » du registre de sécurité montre ce qui est rempli et ce qui manque.",
+      source: {
+        label: "Code du travail, art. R4227-38",
+        url: "https://code.travail.gouv.fr/code-du-travail/r4227-38",
+      },
+      page: REGISTRE,
+    },
+  },
+  // Cloison, cuisine refaite : le registre de sécurité les demande (C06-281).
+  {
+    si: [
+      mots(
+        "(?:not\\w*|ecri\\w*|inscri\\w*|declar\\w*|enregistr\\w*|ajout\\w*) (?:\\w+ ){0,3}travaux|(?:que |quoi |qu est ce que |ce que )(?:\\w+ ){0,5}(?:contenir|contient|mettre) (?:\\w+ ){0,2}registre de securite",
+      ),
+    ],
+    sauf: mots("factures?|combien|budget|amorti\\w*"),
+    dit: {
+      titre: "Ce que contient le registre de sécurité",
+      texte:
+        "Les consignes d'incendie et les personnes qui les appliquent, les moyens de secours, les contrôles avec leurs observations, les exercices d'évacuation et les travaux d'aménagement. Pour des travaux, ouvrez le registre et touchez « Noter des travaux » : la nature, la date, l'entreprise, et l'architecte ou le technicien s'il y en avait un. Tout sort dans le registre en PDF.",
+      page: REGISTRE,
+    },
+  },
   // « En cas de coupure » parlait des coupures d'un temps partiel (C06-280).
   {
     si: [mots("(?:que|quoi) faire (?:\\w+ ){0,2}(?:en cas de|si|pour une) coupures?")],

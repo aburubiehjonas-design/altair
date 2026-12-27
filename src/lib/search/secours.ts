@@ -5,6 +5,7 @@
  */
 import { normaliser } from "@/lib/ialtair/texte";
 import { dangerDit } from "@/lib/ialtair/urgences";
+import { nearWord } from "@/lib/search/pages";
 
 export interface Emergency {
   title: string;
@@ -28,16 +29,36 @@ const NUMEROS = {
 const MOTS_SEULS: readonly [RegExp, string | null][] = [
   [/^(?:(?:au |le |il y a le )?feu|incendie)$/, "depart de feu"],
   [/^(?:reanimation|(?:un |le )?defibrillateur|dae)$/, "massage cardiaque"],
+  [/^(?:evanoui\w*|inconsciente?|noyade|se noie|noyee?|perte de connaissance)$/, "une personne est inconsciente"],
+  [/^(?:crise d )?(?:epilepsie|epileptique|convulsions?)$/, "une personne convulse"],
   [/^(?:ca |il |elle )?(?:saigne|saignement|sang)(?: beaucoup)?$/, "hemorragie"],
   [
-    /^(?:(?:le |appeler le )?(?:samu|smur)|(?:les |appeler les )?(?:pompiers|secours)|au secours|sos|a l aide|(?:un )?malaise|urgences?|urgence vitale|numeros? d urgence|numero (?:du |des )?(?:samu|pompiers|secours))$/,
+    /^(?:(?:le |appeler le )?(?:samu|smur)|(?:les |appeler les )?(?:pompiers?|secours)|au secours|sos|a l aide|(?:un )?malaise|(?:une )?intoxication|ambulance|urgences?|urgence vitale|numeros? d urgence|numero (?:du |des )?(?:samu|pompiers|secours))$/,
     null,
   ],
 ];
 
+/** « Étoufement », « hemoragie » : tapé vite, une lettre à côté. Mots longs seulement, qui ne ressemblent à rien d'autre. */
+const A_UNE_LETTRE = [
+  "etouffement",
+  "hemorragie",
+  "reanimation",
+  "electrocution",
+  "evanouissement",
+  "epilepsie",
+  "incendie",
+  "pompiers",
+  "ambulance",
+  "defibrillateur",
+];
+
+/** Du 15 au 3114 (prévention du suicide) : ceux que les consignes citent. */
+const NUMEROS_D_APPEL = ["15", "17", "18", "112", "114", "115", "119", "3114", "3919"];
+
 export function emergencyFor(q: string): Emergency | null {
-  const text = normaliser(q).trim();
-  if (!text) return null;
+  const typed = normaliser(q).trim();
+  if (!typed) return null;
+  const text = A_UNE_LETTRE.find((w) => nearWord(typed, w)) ?? typed;
   const alone = MOTS_SEULS.find(([re]) => re.test(text));
   const found = alone ? (alone[1] ? dangerDit(alone[1]) : NUMEROS) : dangerDit(text);
   if (!found) return null;
@@ -45,6 +66,6 @@ export function emergencyFor(q: string): Emergency | null {
     title: found.titre,
     text: found.texte,
     source: found.source ?? null,
-    numbers: ["15", "17", "18", "112"].filter((n) => new RegExp(`\\ble ${n}\\b`).test(found.texte)),
+    numbers: NUMEROS_D_APPEL.filter((n) => new RegExp(`\\ble ${n}\\b`).test(found.texte)),
   };
 }

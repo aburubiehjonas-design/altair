@@ -19,6 +19,7 @@ import {
   publicCancelReservation,
   publicReservationView,
 } from "@/lib/services/reservations/reservation-self-service";
+import { dropPastMails } from "@/lib/services/core/mail-perimes";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { mondayOf } from "@/lib/reservations/rules";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -164,6 +165,30 @@ describe("annulation par le client depuis le lien de l'e-mail", () => {
     const refused = (await mails("reservation_annulation")).find((m) => m.toEmail === who.email);
     expect(refused!.subject).toMatch(/^Demande de réservation non acceptée/);
     expect(refused!.text).toContain("https://altair.test/reserver/page-test");
+  });
+
+  it("modifiée sans e-mail alors que la confirmation attend encore : le client reçoit la bonne heure (C16-291)", async () => {
+    const who = { establishmentId: est, day: DAY, covers: 2, name: "Attente", email: "faute.test@example.com" };
+    const sent = async (token: string) =>
+      (await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.organizationId, A.ctx.organizationId)))
+        .filter((m) => m.text.includes(token))
+        .map((m) => [m.kind, m.toEmail, /13\s?h\s?15/.test(m.text), m.status]);
+    const { reservation: r } = await createReservation(A.ctx, { ...who, time: "12:15", sendEmail: true });
+    // Heure et adresse corrigées, case « prévenir le client » non cochée.
+    const right = { ...who, email: "juste.test@example.com", time: "13:15" };
+    expect((await updateReservation(A.ctx, r.id, right, undefined, BEFORE)).emailed).toBe(true);
+    await dropPastMails(A.ctx.organizationId, db, new Date());
+    expect((await sent(r.manageToken!)).sort()).toEqual([
+      ["reservation_confirmation", "faute.test@example.com", false, "echec"],
+      ["reservation_modification", "juste.test@example.com", true, "en_attente"],
+    ]);
+    // Note interne seule : rien de plus.
+    const noted = { ...right, internalNote: "Près de la fenêtre" };
+    expect((await updateReservation(A.ctx, r.id, noted, undefined, BEFORE)).emailed).toBe(false);
+    // Tout est déjà parti : la case non cochée est respectée.
+    await db.update(schema.emailOutbox).set({ status: "envoye" }).where(eq(schema.emailOutbox.status, "en_attente"));
+    expect((await updateReservation(A.ctx, r.id, { ...noted, time: "13:00" }, undefined, BEFORE)).emailed).toBe(false);
+    expect(await sent(r.manageToken!)).toHaveLength(2);
   });
 
   it("réglage : désactivable par la direction, délai contrôlé, isolement", async () => {
