@@ -1,6 +1,6 @@
 # Feuille de route
 
-**27/12/2026 (v0.12600)** : Marketing, tours 75 à 77 : allergie écrite par le client mise en rouge, jour de fermeture dit dans la liste des réservations, effacement d'un client encore attendu.
+**27/12/2026 (v0.2843)** : Marketing, tours 75 à 77 : allergie écrite par le client mise en rouge, jour de fermeture dit dans la liste des réservations, effacement d'un client encore attendu.
 
 **27/12/2026 (v0.2818)** : Marketing, tours 72 à 74 : fusion de fiches sans perte de coordonnées, réservation rattachée au bon client après correction, anniversaire dit dans la liste des réservations.
 
