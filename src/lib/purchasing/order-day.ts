@@ -269,7 +269,8 @@ export function isDeliverable(date: string, today: string, nowHHMM: string, r: S
 
 /**
  * Les 14 prochains jours, chacun marqué livrable ou non, pour le choix de la date au panier. Au-delà d'une semaine de délai,
- * la liste s'allonge d'autant : elle restait vide, et la date proposée s'affichait en rouge (C03-356).
+ * la liste s'allonge d'autant : elle restait vide, et la date proposée s'affichait en rouge (C03-356). Un fournisseur qui
+ * livre le jour même commence aujourd'hui, pour la même raison (C03-367).
  */
 export function deliveryCalendar(
   today: string,
@@ -277,7 +278,8 @@ export function deliveryCalendar(
   r: SupplierRhythm,
   n = 14 + Math.max(0, (r.leadTimeDays ?? 0) - 7),
 ): { date: string; ok: boolean }[] {
-  return Array.from({ length: n }, (_, i) => dayAdd(today, i + 1)).map((date) => ({
+  const first = r.leadTimeDays === 0 ? 0 : 1;
+  return Array.from({ length: n }, (_, i) => dayAdd(today, i + first)).map((date) => ({
     date,
     ok: isDeliverable(date, today, nowHHMM, r),
   }));

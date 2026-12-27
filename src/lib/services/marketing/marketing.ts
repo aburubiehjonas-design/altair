@@ -840,7 +840,12 @@ export async function recordClick(
   if (!trackToken || trackToken.length > 100 || !Number.isInteger(index) || index < 0 || index > 200) return null;
   const cr = schema.campaignRecipients;
   const [row] = await dbx
-    .select({ id: cr.id, body: schema.marketingCampaigns.body })
+    .select({
+      id: cr.id,
+      body: schema.marketingCampaigns.body,
+      organizationId: schema.marketingCampaigns.organizationId,
+      establishmentId: schema.marketingCampaigns.establishmentId,
+    })
     .from(cr)
     .innerJoin(schema.marketingCampaigns, eq(schema.marketingCampaigns.id, cr.campaignId))
     .where(eq(cr.trackTokenHash, hashToken(trackToken)))
@@ -856,7 +861,8 @@ export async function recordClick(
       openedAt: sql`coalesce(${cr.openedAt}, ${now})`,
     })
     .where(and(eq(cr.id, row.id), stillMeasured(cr), lt(cr.clicks, MAX_COUNT)));
-  return url;
+  // Lien « Réserver » renouvelé depuis l'envoi : l'e-mail déjà reçu mène quand même à la page du moment (C04-356).
+  return (await liveBookingText(url, row.organizationId, row.establishmentId, dbx)).text;
 }
 
 /**

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { recalledLotNotice, startSupplierRecall } from "@/lib/services/haccp/haccp-alerts";
 import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
 import { recordTrace } from "@/lib/services/haccp/haccp-trace";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -30,4 +31,10 @@ it("le lot seul est enregistré, et se retrouve en tapant le lot ou en scannant 
     expect(r.query).toBe("L4502B");
     expect(r.labels).toHaveLength(1);
   }
+});
+
+it("un carton d'un lot rappelé prévient aussi quand tout son code a été scanné (tour 149)", async () => {
+  await startSupplierRecall(A.ctx, { establishmentIds: [est], lot: "L4502B", product: "Crème" } as never);
+  for (const lot of ["L4502B", CARTON]) expect(await recalledLotNotice(A.ctx, lot)).toMatch(/lot L4502B rappelé/);
+  expect(await recalledLotNotice(A.ctx, "L9999X")).toBeNull();
 });

@@ -10,6 +10,7 @@ import { getOnlineSettings, isPublicBookingOpen } from "@/lib/services/reservati
 import { getGoogleButton } from "@/lib/services/marketing/google-booking-button";
 import { bookingClients, upcomingReservations, UPCOMING_DAYS } from "@/lib/services/reservations/reservations-google";
 import { addDays } from "@/lib/reservations/rules";
+import { bookingQuery } from "@/lib/reservations/recherche";
 import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
@@ -175,6 +176,7 @@ export default async function ReservationsGooglePage({
           today={today}
           jour={jour}
           onlyGoogle={onlyGoogle}
+          q={bookingQuery(sp.q)}
           upcoming={upcoming}
           canManage={canManage}
           closed={closed}

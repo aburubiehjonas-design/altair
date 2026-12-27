@@ -43,6 +43,7 @@ describe("retour après une reconnexion", () => {
   it("garde le format et l'établissement, rien d'autre", () => {
     expect(rechercheUtile("/instagram/programmer", "?type=carrousel&e=ab-1&ok=1")).toBe("?type=carrousel&e=ab-1");
     expect(rechercheUtile("/instagram/programmer", "?ok=1")).toBe("");
+    expect(rechercheUtile("/facebook/programmer", "?e=ab-1&photo=cd-2")).toBe("?e=ab-1&photo=cd-2");
     expect(rechercheUtile("/instagram/programmer", "?type=//site")).toBe("");
     expect(rechercheUtile("/haccp/nettoyage", "?e=ab-1")).toBe("");
   });

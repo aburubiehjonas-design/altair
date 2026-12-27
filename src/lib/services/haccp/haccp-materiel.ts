@@ -239,7 +239,7 @@ export async function equipmentThresholdHistory(ctx: AccessContext, id: string, 
 
 /**
  * Supprimer un équipement (demande du porteur, v0.198) : effacé pour de bon s'il n'a aucun historique (relevé, sonde,
- * contrôle d'huile, panne, intervention, facture) ; sinon archivé et masqué de la liste, ses enregistrements HACCP restent
+ * contrôle d'huile, panne, intervention, facture, méthode de refroidissement) ; sinon archivé et masqué de la liste, ses enregistrements HACCP restent
  * intacts (un registre ne s'efface jamais).
  */
 export async function deleteEquipment(
@@ -258,6 +258,8 @@ export async function deleteEquipment(
       schema.maintenanceInterventions,
       schema.maintenanceInvoices,
       schema.equipmentThresholdChanges,
+      // C01-378 : effacée, la cellule disparaissait de la méthode de refroidissement qui la nomme.
+      schema.coolingMethods,
     ] as const;
     let used = false;
     for (const t of refs) {
