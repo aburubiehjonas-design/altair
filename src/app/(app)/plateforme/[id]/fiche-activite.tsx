@@ -118,12 +118,13 @@ export function Comptes({ c, protectedOrg }: Pick<FicheClient, "c" | "protectedO
                       // Débloquer, envoyer un mot de passe ou déconnecter ses appareils : à un geste de la fiche (C14-260).
                       <Link
                         href={`/plateforme/comptes?q=${encodeURIComponent(m.displayName)}`}
-                        className="inline-flex min-h-6 items-center font-medium text-accent hover:underline pointer-coarse:min-h-11"
+                        className="inline-flex min-h-8 items-center font-medium text-accent hover:underline pointer-coarse:min-h-11"
                       >
                         {m.displayName}
                       </Link>
                     )}
                     <span className="text-xs text-muted">{ROLE_LABEL[m.role as Role] ?? m.role}</span>
+                    {m.unconfirmed && <Badge tone="warning">Adresse non confirmée</Badge>}
                     {m.disabled && <Badge tone="neutral">Désactivé</Badge>}
                     {m.platformAdmin && <Badge tone="info">Admin ALTAIR</Badge>}
                   </span>

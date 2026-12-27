@@ -26,7 +26,7 @@ const LIEU =
 const SALE =
   "sales?|crades?|degueu\\w*|degoutante?s?|gra(?:s|sse|sses)|pleine?s? de (?:graisse|gras|poussiere|moisi\\w*|miettes|taches)|encrassee?s?|cracra|immondes?|moisi\\w*|poussiereu\\w*|sent(?:ent)? (?:mauvais|tres mauvais)|pue(?:nt)?|colle(?:nt)?|(?:pas|jamais) (?:ete |encore ete )?(?:nettoye|lave|faite?|desinfecte|vide|degraisse|propre)e?s?|(?:pas|plus) propres?";
 const APPAREIL =
-  "fours?|clim|climatisation|ventilation|chauffe (?:plats?|assiettes?)|plonge|lave (?:vaisselle|verres?|linge)|friteuses?|plaques?|piano|hottes?|extraction|grills?|salamandre|micro ondes?|machines? (?:a (?:cafe|glacons?|laver)|sous vide)|robots?|mixeurs?|batteurs?|bain marie|toaster|gaufrier|crepiere|planchas?|percolateur|tireuse|trancheuse|petrin|monte charge|monte plats?|cellule(?: de refroidissement)?";
+  "fours?|clim|climatisation|ventilation|chauffe (?:plats?|assiettes?)|plonge|lave (?:vaisselle|verres?|linge)|friteuses?|plaques?|piano|hottes?|extraction|grills?|salamandre|micro ondes?|machines? (?:a (?:cafe|glacons?|laver)|sous vide)|robots?|mixeurs?|batteurs?|bain marie|toaster|gaufrier|crepiere|planchas?|percolateur|tireuse|trancheuse|petrin|monte charge|monte plats?|cellule(?: de refroidissement)?|balances?";
 const EN_PANNE =
   "en panne|remarche (?:plus|pas)|(?:marche|chauffe|fonctionne|s allume|demarre|tourne|ferme|refroidit|vidange|evacue|aspire|repond)(?:nt)? (?:plus|pas|mal)|a(?: \\w+)? lache|hs|cassee?s?|est morte?|disjoncte\\w*|fait (?:tout )?sauter|fait des etincelles";
 const PERSONNE =
@@ -340,12 +340,25 @@ const CONSTATS: readonly RegleDite[] = [
     },
   },
   // La sécurité des personnes.
+  // Tour 115. « Le frigo du bar est vide » : il manque des produits, l'appareil n'a rien.
+  {
+    si: [
+      /(?<= |^)(?:frigos?|congelateurs?|chambre froide|reserve|cave|bar|etageres?)(?: (?:du|de la|de l|des) \w+)? (?:est|sont) (?:presque |completement |deja )?vides?$/,
+    ],
+    dit: {
+      titre: "Il n'y a plus rien en réserve",
+      texte:
+        "Regardez d'abord s'il reste des produits dans une autre réserve. Notez ce qui manque pour le prochain service, retirez de la carte ce que vous ne pouvez plus servir, puis commandez ou achetez un dépannage en gardant le ticket. Corrigez ensuite le stock dans ALTAIR : il date d'avant ce que vous voyez.",
+      page: { href: "/stocks", label: "Corriger le stock" },
+      certitude: "partielle",
+    },
+  },
   // Tour 111. Une alarme qui ne s'arrête plus : d'abord s'assurer que ce n'est pas un feu.
   {
     si: [
       mots("alarmes?|sirene"),
       mots(
-        "(?:arrive|arrivons|peux|peut|reussi\\w*) (?:pas|plus) (?:a )?(?:\\w+ )?(?:l )?(?:arreter|couper|eteindre)|(?:s |ne s )arrete (?:pas|plus)|comment (?:\\w+ ){0,2}?(?:l )?(?:arreter|couper|eteindre)|impossible (?:de |d )(?:l )?(?:arreter|couper|eteindre)",
+        "(?:arrive|arrivons|peux|peut|reussi\\w*) (?:pas|plus) (?:a )?(?:\\w+ )?(?:l )?(?:arreter|couper|eteindre)|(?:s |ne s )arrete (?:pas|plus)|comment (?:\\w+ ){0,2}?(?:l )?(?:arreter|couper|eteindre)|impossible (?:de |d )(?:l )?(?:arreter|couper|eteindre)|(?:arrete|cesse) (?:pas|plus) de (?:sonner|hurler|biper)|(?:sonne|hurle|bipe) (?:sans arret|en continu|depuis|tout le temps)",
       ),
     ],
     sauf: mots("frigos?|congel\\w*|chambre froide|four|minuteur|voiture"),
@@ -377,7 +390,7 @@ const CONSTATS: readonly RegleDite[] = [
         "(?:salariee?|employee?|serveu\\w*|cuisini\\w*|\\w+) (?:a |s est fait )?(?:perdu|perdue|vole|voler) (?:son |sa )(?:telephone|portable|tablette|smartphone)|(?:telephone|portable) (?:d un|de mon|d une|de ma|du) (?:\\w+ )?(?:est |a ete |a )?(?:perdu|vole)",
       ),
     ],
-    sauf: mots("clients?|clientes?|combien"),
+    sauf: mots("clients?|clientes?|combien|fils|filles?|enfants?|chocolat"),
     dit: {
       titre: "Un téléphone perdu par un salarié",
       texte:
@@ -985,7 +998,7 @@ const CONSTATS: readonly RegleDite[] = [
       ),
     ],
     sauf: mots(
-      "clients?|avis|huile|friture|joue|joues|foie gras|note\\w*|tomb\\w*|(?:pas|plus) (?:vendu|reserve)e?s?|commande\\w*|panne|facture|prix|marche|chauffe|afficheur|poubelles? de table|(?:pas|jamais) faite? (?:de|le|la|les)",
+      "(?:sort|sortent|ressort|ressortent) (?:encore |toujours )?sales?|clients?|avis|huile|friture|joue|joues|foie gras|note\\w*|tomb\\w*|(?:pas|plus) (?:vendu|reserve)e?s?|commande\\w*|panne|facture|prix|marche|chauffe|afficheur|poubelles? de table|(?:pas|jamais) faite? (?:de|le|la|les)",
     ),
     dit: {
       titre: "Un endroit sale à nettoyer maintenant",
@@ -1209,14 +1222,14 @@ const CONSTATS: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "salariee?s?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|extra|employee?s?|apprentie?|personne|equipe|il|elle|quelqu un|travaille|bosse",
+        "oublie\\w* de declarer (?!(?:la|le|les|l|ma|mon|mes|une?|des|du) )\\w+|salariee?s?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|extra|employee?s?|apprentie?|personne|equipe|il|elle|quelqu un|travaille|bosse",
       ),
       mots(
         "oublie\\w* (?:de |d )?(?:le |la |les )?declarer|sans contrat|(?:pas|jamais) (?:de|signe de|signe son|signe le|encore signe\\w*(?: \\w+)?) contrat|contrat (?:n est |est )?(?:pas|jamais) (?:encore )?signe|risque\\w* (?:\\w+ ){0,4}(?:sans contrat|contrat (?:n est )?pas signe)|(?:pas|jamais) (?:ete )?declaree?s?|au noir|sans dpae",
       ),
     ],
     sauf: mots(
-      "combien|quels?|clients?|fournisseurs?|revenus?|ventes?|location|assurance|accident|bail|(?:peux|peut|puis|pouvons|ai le droit)(?: je| on)? (?:de )?(?:\\w+ ){0,3}(?:payer|regler|embaucher|prendre|faire (?:travailler|bosser))",
+      "tva|impots?|urssaf|taxes?|especes|caisse|sinistre|pannes?|ca|combien|quels?|clients?|fournisseurs?|revenus?|ventes?|location|assurance|accident|bail|(?:peux|peut|puis|pouvons|ai le droit)(?: je| on)? (?:de )?(?:\\w+ ){0,3}(?:payer|regler|embaucher|prendre|faire (?:travailler|bosser))",
     ),
     dit: {
       titre: "Un salarié sans contrat ou non déclaré",

@@ -8,6 +8,8 @@ import { monthlyWorkedHours } from "@/lib/services/team/employee-file";
 import { createShift, setAbsence } from "@/lib/services/team/planning";
 import { createEmployee } from "@/lib/services/team/team";
 import { diffVariables } from "@/lib/team/month-close";
+import { rhWatch } from "@/lib/services/team/rh-overview";
+import { addDays } from "@/lib/team/planning";
 import { daysOf } from "@/lib/team/day-rate";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -70,4 +72,35 @@ it("fiche : jours travaillés par mois, sans toucher aux heures", async () => {
   expect(daysOf(m!.dayRate!)).toBe("3,5");
   expect((await monthlyWorkedHours(A.ctx, serveur, { today: "2026-10-31" }))[0]).toMatchObject({ dayRate: null });
   expect([daysOf(0), daysOf(1), daysOf(436)]).toEqual(["0", "0,5", "218"]);
+});
+
+it("RH › À faire : prévenu à 210 jours, puis au-delà de 218 ; jamais pour un contrat aux heures (C02-269)", async () => {
+  const alert = async () =>
+    (await rhWatch(A.ctx, est, "2026-10-31", undefined, { staffOnly: true })).items.filter((i) =>
+      i.key.startsWith("forfait_jours-"),
+    );
+  expect(await alert()).toEqual([]);
+  // 206 jours de plus : 209,5 avec la semaine d'octobre, dont une journée à moitié en congé.
+  const work = (from: number, to: number) =>
+    db.insert(schema.shifts).values(
+      [cadre, serveur].flatMap((employeeId) =>
+        Array.from({ length: to - from }, (_, i) => ({
+          organizationId: A.ctx.organizationId,
+          establishmentId: est,
+          employeeId,
+          team: "Salle",
+          date: addDays("2026-01-05", from + i),
+          startTime: "10:00",
+          endTime: "17:00",
+          createdBy: A.ctx.userId,
+        })),
+      ),
+    );
+  await work(0, 206);
+  expect(await alert()).toEqual([]);
+  await work(206, 207);
+  expect(await alert()).toMatchObject([{ key: `forfait_jours-${cadre}`, severity: "bleu" }]);
+  expect((await alert())[0]!.detail).toContain("210,5 jours travaillés");
+  await work(207, 215);
+  expect(await alert()).toMatchObject([{ severity: "orange", href: `/equipe/${cadre}?onglet=temps` }]);
 });

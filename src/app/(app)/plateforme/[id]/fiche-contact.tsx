@@ -69,7 +69,10 @@ export function QuiAppeler({ c, owner }: Pick<FicheClient, "c" | "owner">) {
           ) : (
             groups.map((g) => (
               <dd key={g.id}>
-                <Link href={`/plateforme/groupes/${g.id}`} className="font-medium text-accent hover:underline">
+                <Link
+                  href={`/plateforme/groupes/${g.id}`}
+                  className="inline-flex min-h-8 items-center font-medium text-accent hover:underline pointer-coarse:min-h-11"
+                >
                   {g.name}
                 </Link>
               </dd>

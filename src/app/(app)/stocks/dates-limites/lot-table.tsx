@@ -165,9 +165,9 @@ const LotRow = memo(function LotRow({
         <div className="min-w-0">
           {r.remaining ?? (
             <span
-              data-manque="Produit jamais compté, ou laissé vide au dernier inventaire : stock inconnu."
+              data-manque="Reste inconnu : produit jamais compté, laissé vide au dernier inventaire, ou lot noté à la main depuis cet inventaire."
               className="text-xs text-muted"
-              title="Produit jamais compté, ou laissé vide au dernier inventaire : stock inconnu"
+              title="Reste inconnu : produit jamais compté, laissé vide au dernier inventaire, ou lot noté à la main depuis cet inventaire"
             >
               Donnée manquante
             </span>

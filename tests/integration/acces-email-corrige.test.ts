@@ -53,6 +53,15 @@ describe("e-mail de la fiche changé après l'ouverture de l'accès", () => {
     expect(await employeeAccess(A.ctx, id)).toMatchObject({ active: true, newAccountFor: null });
   });
 
+  // Aucun test ne le vérifiait : retirer la ligne qui ferme l'invitation ne faisait rien échouer (tour 145).
+  it("mot de passe choisi par le responsable : le lien envoyé avant ne permet plus d'en choisir un autre", async () => {
+    const id = await embaucher("Noa", "noa@exemple.test");
+    const premier = await grantEmployeeAccess(A.ctx, id);
+    const choisi = await grantEmployeeAccess(A.ctx, id, undefined, ["planning"], "Fictif-Responsable-2");
+    expect(choisi).toMatchObject({ token: null, reason: "password" });
+    await expect(acceptInvite(premier.token!, "MotDePasse-Essai-1", visiteur)).rejects.toThrow();
+  });
+
   it("compte déjà utilisé : ouvrir l'accès à plusieurs salariés garde le même compte", async () => {
     const id = await embaucher("Malo", "malo@exemple.test");
     const g = await grantEmployeeAccess(A.ctx, id);

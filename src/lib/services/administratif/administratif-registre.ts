@@ -12,7 +12,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { ACCIDENT_ERASED, accidentsKeptFrom } from "@/lib/admin/accidents";
 import { relatedTo } from "@/lib/admin/corrections";
-import { latestByTopic, proposedNextDue, topicOf } from "@/lib/admin/registers";
+import { WORKS_TOPIC, isNamedTopic, latestByTopic, proposedNextDue, topicOf } from "@/lib/admin/registers";
 import {
   ACCIDENT_NOTE,
   DEVICE_KINDS,
@@ -35,6 +35,7 @@ import { seesAbsenceReason } from "@/lib/team/absence-privacy";
 import { parisTime } from "@/lib/ops/rules";
 import { todayParis } from "@/lib/web/scope";
 import { listRegister } from "@/lib/services/compliance/registers";
+import { fireInstructions } from "@/lib/services/compliance/compliance-postings";
 import { duerpReminders } from "@/lib/services/compliance/compliance-duerp";
 import { viewOf } from "@/lib/modules/packs";
 import { stopsAfterAccidents, stopsToDeclare } from "./administratif-declaration";
@@ -62,7 +63,7 @@ const must = (max: number, label: string) =>
   z.string().trim().min(2, `${label} : à remplir.`).max(max, `${label} : ${max} caractères au plus.`);
 
 const labelOf = (kind: "controle" | "exercice_incendie", topic: string, title?: string) =>
-  (topic === "autre" && title) || (topicOf(kind, topic)?.label ?? topic);
+  (isNamedTopic(topic) && title) || (topicOf(kind, topic)?.label ?? topic);
 
 /* ───────────── Lecture ───────────── */
 
@@ -183,10 +184,14 @@ async function duerpBeforeAccident(
 }
 export type SafetyRegister = Awaited<ReturnType<typeof safetyRegister>>;
 
-/** Nombre de lignes tenues dans ALTAIR et date de la dernière : la pièce « Registre de sécurité » des contrôles. */
+/** Nombre de lignes tenues dans ALTAIR et date du dernier contrôle ou exercice : la pièce « Registre de sécurité » des contrôles. */
 export async function registerDigest(organizationId: string, establishmentId: string, dbx: DB) {
   const [r] = await dbx
-    .select({ n: sql<number>`count(*)::int`, last: sql<string | null>`max(${R.performedOn})::text` })
+    .select({
+      n: sql<number>`count(*)::int`,
+      // Des travaux ne vérifient rien : seuls, ils ne rendent pas le registre à jour devant la commission (C06-283).
+      last: sql<string | null>`max(${R.performedOn}) filter (where ${R.topic} <> ${WORKS_TOPIC})::text`,
+    })
     .from(R)
     .where(
       and(
@@ -967,9 +972,11 @@ export async function safetyRegisterPdf(
   const est = await requireEstablishment(ctx, establishmentId, dbx);
   const r = await safetyRegister(ctx, establishmentId, today, dbx, PDF_ROWS);
   const trained = await trainingsDigest(ctx.organizationId, establishmentId, today, dbx);
+  const fire = await fireInstructions(ctx, establishmentId, dbx);
   const active = r.entries.filter((e) => !e.cancelledAt);
+  const works = active.filter((e) => e.topic === WORKS_TOPIC);
   const table = (kind: "controle" | "exercice_incendie"): Block => {
-    const rows = active.filter((e) => e.kind === kind);
+    const rows = active.filter((e) => e.kind === kind && e.topic !== WORKS_TOPIC);
     if (!rows.length) return { kind: "para", text: "Aucune ligne." };
     return {
       kind: "table",
@@ -996,6 +1003,21 @@ export async function safetyRegisterPdf(
     [
       { kind: "title", text: "Registre de sécurité" },
       { kind: "subtitle", text: `${est.name} · édité le ${fr(today)}` },
+      // Contenu demandé au registre : personnes chargées de la sécurité, consignes, contrôles, travaux (C06-281, C06-282).
+      { kind: "heading", text: "Consignes et personnes chargées de la sécurité" },
+      ...(fire.proposed
+        ? [{ kind: "para", size: 8, text: "Consignes types proposées par ALTAIR, à adapter aux locaux." } as const]
+        : []),
+      ...fire.rules.split("\n").flatMap((t) => (t.trim() ? [{ kind: "para", text: t.trim() } as const] : [])),
+      {
+        kind: "table",
+        size: 8,
+        columns: [
+          { label: "Pendant une évacuation", width: 1.4 },
+          { label: "Qui, où, comment", width: 3 },
+        ],
+        rows: fire.lines.map((l) => [l.label, l.value ?? "Donnée manquante"]),
+      },
       { kind: "heading", text: "Moyens de secours" },
       r.devices.length
         ? {
@@ -1019,6 +1041,25 @@ export async function safetyRegisterPdf(
       table("controle"),
       { kind: "heading", text: "Exercices d'évacuation et consignes" },
       table("exercice_incendie"),
+      { kind: "heading", text: "Travaux d'aménagement et de transformation" },
+      works.length
+        ? {
+            kind: "table",
+            size: 8,
+            columns: [
+              { label: "Date", width: 0.8 },
+              { label: "Nature des travaux", width: 2 },
+              { label: "Entreprise", width: 1.5 },
+              { label: "Architecte ou technicien, observations", width: 2.4 },
+            ],
+            rows: works.map((e) => [
+              fr(e.performedOn),
+              e.title,
+              e.organism ?? "Donnée manquante",
+              [resultLabel(e.result), e.observations].filter(Boolean).join(". ") || "Aucune observation",
+            ]),
+          }
+        : { kind: "para", text: "Aucuns travaux notés." },
       // Des nombres seulement : ce registre se montre, la liste des personnes reste dans ALTAIR (C06-153).
       { kind: "heading", text: "Personnes formées à la sécurité" },
       trained.length

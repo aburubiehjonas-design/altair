@@ -87,6 +87,10 @@ describe("urgences et consignes de l'équipe (C06-279, C06-280)", () => {
     ["Faut-il appeler le 15 ou le 18 ?", "Qui appeler en urgence"],
     ["Comment utiliser un extincteur ?", "Se servir d'un extincteur"],
     ["Où est le point de rassemblement ?", "Le point de rassemblement"],
+    ["Qui dirige l'évacuation ?", "Qui fait quoi pendant une évacuation"],
+    ["Comment évacuer une personne en fauteuil roulant ?", "Qui fait quoi pendant une évacuation"],
+    ["Où noter des travaux ?", "Ce que contient le registre de sécurité"],
+    ["Que doit contenir le registre de sécurité ?", "Ce que contient le registre de sécurité"],
     ["Que faire en cas de coupure ?", "En cas de coupure"],
   ])("%s", (q, attendu) => expect(titre(q)).toBe(attendu));
 

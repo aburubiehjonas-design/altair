@@ -31,6 +31,7 @@ const SECURITY_EVENTS: readonly [string, string, number][] = [
   ["platform.account_email", "E-mails de connexion corrigés par ALTAIR", 3],
   ["member.permissions", "Droits d'un membre changés", 20],
   ["member.transfer_ownership", "Propriété d'un compte transférée", 0],
+  ["platform.client_owner", "Propriétaires changés par ALTAIR", 0],
   ["member.remove", "Membres retirés", 20],
   ["organization.export", "Exports complets d'un compte", 2],
   ["file.infected", "Fichiers refusés par l'antivirus", 0],

@@ -566,6 +566,33 @@ describe("sujet passé pendant que l'e-mail attendait (C16-176 à C16-178)", () 
     expect((await row(ids[0]!)).lastError).toBe(PAST_REASON.planning);
   });
 
+  it("planning d'une semaine finie : plus envoyé ; celui de la semaine en cours part (C16-292)", async () => {
+    const plan = async (to: string, monday: string, sunday: string, written: string) => {
+      const id = await wait("planning", to, written);
+      const mail = planningMail({
+        firstName: "Zoé",
+        monday,
+        sunday,
+        changed: false,
+        lines: [{ date: sunday, text: "11:00 – 15:00" }],
+        total: "4 h",
+        link: null,
+        sender: "Relance",
+      });
+      await db.update(schema.emailOutbox).set(mail).where(eq(schema.emailOutbox.id, id));
+      return id;
+    };
+    const ids = [
+      await plan("finie@salarie.example", "2027-03-01", "2027-03-07", "2027-03-05T16:00:00Z"),
+      await plan("encours@salarie.example", "2027-03-08", "2027-03-14", "2027-03-05T16:00:00Z"),
+      // Semaine publiée après coup, pour corriger les heures : l'e-mail est voulu.
+      await plan("apres@salarie.example", "2027-03-01", "2027-03-07", "2027-03-08T09:00:00Z"),
+    ];
+    expect(await deliverOutbox(A.org.id, db, late)).toEqual({ sent: 2, failed: 0 });
+    expect(await states(ids)).toEqual(["echec", "envoye", "envoye"]);
+    expect((await row(ids[0]!)).lastError).toBe(PAST_REASON.planningPast);
+  });
+
   it("demande d'avoir réglée entre-temps : le fournisseur n'est pas relancé (C16-287)", async () => {
     const supplier = await createSupplier(A.ctx, { name: "Marée Durand", email: "avoir@maree.example" });
     const ids: string[] = [];

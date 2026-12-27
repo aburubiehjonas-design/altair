@@ -373,15 +373,55 @@ export const POSTINGS: PostingModel[] = [
     code: "incendie",
     audience: "salaries",
     title: "Consignes de sécurité incendie",
-    body: ["{consignes}", "Point de rassemblement : {rassemblement}"],
+    // Contenu demandé par le Code du travail (art. R4227-38, relu le 27/12/2026) : qui fait quoi, et l'aide aux personnes
+    // handicapées. Facultatif, donc non imprimé tant que c'est vide : l'affiche déjà au mur reste à jour (C06-282).
+    body: [
+      "{consignes}",
+      "Point de rassemblement : {rassemblement}",
+      "Dirige l'évacuation : {evacuation}",
+      "Utilise les extincteurs : {extincteurs}",
+      "Appelle les pompiers : {alerte}",
+      "Aide aux personnes handicapées : {handicap}",
+    ],
     fields: [
       { key: "consignes", label: "Consignes", long: true, prefill: "fire_rules" },
       { key: "rassemblement", label: "Point de rassemblement", placeholder: "Ex. trottoir en face de l'entrée" },
+      {
+        key: "evacuation",
+        label: "Qui dirige l'évacuation (nom ou poste)",
+        optional: true,
+        placeholder: "Ex. responsable de salle",
+      },
+      {
+        key: "extincteurs",
+        label: "Qui utilise les extincteurs (nom ou poste)",
+        optional: true,
+        placeholder: "Ex. chef de cuisine et second",
+      },
+      {
+        key: "alerte",
+        label: "Qui appelle les pompiers (nom ou poste)",
+        optional: true,
+        placeholder: "Ex. personne à la caisse",
+      },
+      {
+        key: "handicap",
+        label: "Aide aux personnes handicapées pendant l'évacuation",
+        long: true,
+        optional: true,
+        placeholder: "Ex. un serveur accompagne chaque personne en fauteuil jusqu'à la sortie de plain-pied",
+      },
     ],
     legal: {
       level: "situation",
       medium: "affichage",
-      refs: [SP],
+      refs: [
+        SP,
+        {
+          label: "Code du travail, art. R4227-38",
+          url: "https://code.travail.gouv.fr/code-du-travail/r4227-38",
+        },
+      ],
       check:
         "Consignes types proposées par ALTAIR : à adapter aux locaux (plan d'évacuation, extincteurs, règles ERP).",
     },

@@ -73,6 +73,8 @@ export interface WatchFacts {
   students: Awaited<ReturnType<typeof studentHours>> | null;
   /** Travailleurs de nuit dont la visite approche ; null sans droit de voir la santé. */
   nights: ReadonlySet<string> | null;
+  /** Demi-journées de l'année des salariés au forfait en jours. */
+  dayRates: ReadonlyMap<string, number>;
 }
 
 /** Échéances d'un salarié sous contrat aujourd'hui (`cur` : contrat ou avenant en vigueur). */
@@ -134,6 +136,7 @@ export function presentEmployee(e: Employee, own: Contract[], cur: Contract, r: 
     workPermitExpiry: r.sensitive ? e.workPermitExpiry : null,
     workPermitPending: r.sensitive && workPermitPending(e.workPermits ?? [], r.today),
     studentYear: r.students?.get(e.id) ?? null,
+    dayRateHalves: r.dayRates.get(e.id),
     medicalVisitDate: r.sensitive ? e.medicalVisitDate : null,
     medicalVisitNextDue: r.sensitive
       ? (nextMedicalVisit({

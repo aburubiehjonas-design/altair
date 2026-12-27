@@ -92,8 +92,7 @@ const payrollCostInputsMemo = cache(
     payrollCostInputsKept(ctx, ests ? ests.split(",") : [], { from, to }),
 );
 
-/** Environ douze années de restaurant de vingt personnes par processus. */
-const KEPT_INPUTS = new LectureGardee<PayrollCostInputs>((v) => v.days.length + v.siblingDays.length, 80_000);
+const KEPT_INPUTS = new LectureGardee<PayrollCostInputs>((v) => v.days.length + v.siblingDays.length);
 
 /** Une période n'est relue que si l'une de ses tables a changé (audit vitesse 360°, lot 6). */
 async function payrollCostInputsKept(ctx: AccessContext, establishmentIds: string[], period: Period) {
