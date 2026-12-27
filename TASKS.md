@@ -933,7 +933,7 @@
 - [x] Chantier appli Planning, tours 15 et 16 (v0.1127) : acompte et justificatif de transport retirables, demandes d'absence sans chevauchement.
 - [x] Chantier appli Planning, tours 13 et 14 (v0.1105) : planning de l'équipe ouvert sur aujourd'hui, choix du mot de passe à la première connexion.
 - [x] Audit 360°, chantier 11, lot 1 (v0.903) : 317 pages vues dans les moteurs de Safari, Firefox et Chrome à 9 tailles, chaque commande actionnée ; Réceptions sur Safari, champ « mois », volets flottants, débordements tablette et petit téléphone.
-- [x] Audit 360°, chantier 21 Google, lots 87 et 88 (v0.14850.0) : sujets des avis, recherches sur le nom, cuisine saisie en entier (C21-241 à C21-244).
+- [x] Audit 360°, chantier 21 Google, lots 87 et 88 (v0.3001.0) : sujets des avis, recherches sur le nom, cuisine saisie en entier (C21-241 à C21-244).
 - [x] Audit 360°, chantier 21 Google, lots 84 à 86 (v0.2980.0) : justesse des réponses, langue des avis courts, faits graves étrangers, événement déjà fini (C21-235 à C21-240).
 - [x] Audit 360°, chantier 21 Google, lots 82 et 83 (v0.2945.0) : alerte et réponse proposée d'un avis grave à toute note (C21-233, C21-234).
 - [x] Audit 360°, chantier 21 Google, lots 76 à 81 (v0.2910.0) : faits graves à 4 et 5 ★, langue des avis courts, ton des réponses, actualités, titre et horaires de la page publique (C21-224 à C21-232).
