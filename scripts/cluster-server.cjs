@@ -59,7 +59,8 @@ function stripInternalHeaders(http) {
  */
 const REGLES = {
   places: { lecture: 2, envoi: 6 },
-  attente: 60,
+  /** Un navigateur envoie jusqu'à 128 demandes à la fois (HTTP/2) : les photos d'une grande équipe attendent, jamais refusées. */
+  attente: 150,
   /** Page abandonnée : place rendue après `calme` ms sans lecture de la base, et de toute façon après `auPlus` ms. */
   abandon: { calme: 250, auPlus: 60_000 },
 };
