@@ -14,6 +14,10 @@
 - [x] v0.11810.0 : Aide, audit 360°, tours 90 à 92 : confier un avis à un collègue, 85 questions nouvelles, guides du salarié rejoués.
 - [x] Audit 360°, chantier 13 Cybersécurité, tours 115 à 117 (v0.2807) : gestes coupés au milieu (C13-226 à C13-228).
 - [x] Audit 360°, chantier 04 Marketing, tour 68 (v0.2770) : allergie dite sans détail à qui ne lit pas la fiche (C04-302, C04-303).
+- [x] v0.2817.0 (audit 360°, chantier 11, tours 92 à 94) : fuseau horaire étranger, noms difficiles et formulaires enregistrés sans changement essayés ; prix d'un fournisseur archivé exportables, émoji composé gardé dans le nom du compte (C11-135, C11-136).
+- [x] v0.11520.0 (audit 360°, chantier 11, tours 89 à 91) : fiches incomplètes et gros volumes essayés sur toutes les pages ; allergènes en salle et recherche d'un produit plus rapides sur de longues listes (C11-133, C11-134).
+- [x] Audit 360°, chantier 04 Marketing, tour 68 (v0.2770) : allergie dite sans détail à qui ne lit pas la fiche (C04-302, C04-303).
+- [x] v0.2791.0 : audit 360°, chantier 13, tours 112 à 114 : pauses du site sur de très gros fichiers (C13-225), deux essais de robustesse.
 - [x] Audit 360°, chantier 04 Marketing, tours 66 et 67 (v0.2759) : allergie sur l'autre fiche du client, non-venues, carte tamponnée, newsletter avant une fermeture (C04-299 à C04-301).
 - [x] v0.2774.0 : audit 360°, chantier 14, tours 76 à 81 : un virement pour plusieurs factures, « À faire » qui ouvre la bonne page, offre donnée à un seul membre, journal d'un jour précis, tables de la base expliquées (C14-223 à C14-231).
 - [x] v0.2778.0 : Aide, audit 360°, tours 90 à 92 : confier un avis à un collègue, 85 questions nouvelles, guides du salarié rejoués.

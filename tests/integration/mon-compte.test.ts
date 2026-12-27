@@ -213,6 +213,9 @@ describe("Nom affiché", () => {
       await expect(renameAccount(t.userId, { name }, meta)).rejects.toThrow();
     const logs = await db.select().from(schema.auditLog).where(eq(schema.auditLog.organizationId, t.org.id));
     expect(logs.map((l) => l.action)).toContain("account.renamed");
+    // Un émoji composé reste entier ; un signe qui retourne le texte est toujours retiré (C11-136).
+    await renameAccount(t.userId, { name: "Zoé \u{1f469}\u200d\u{1f373}\u202e" }, meta);
+    expect((await userRow(t.userId)).displayName).toBe("Zoé \u{1f469}\u200d\u{1f373}");
   });
 });
 
