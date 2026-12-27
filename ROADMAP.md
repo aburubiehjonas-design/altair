@@ -1,5 +1,12 @@
 # Feuille de route
 
+**27/12/2026 (v0.2730)** : Achats, tours 55 à 57 : même restaurant sur toutes les pages du stock, écart de réception calculé sur les prix connus, choix du restaurant dans l'inventaire express.
+**27/12/2026 (v0.2735)** : Marketing, tour 62 : congés notés dans HACCP, réservation en ligne et fiche Google comparés, un jour fermé est signalé là où il reste ouvert.
+
+**27/12/2026 (v0.2737.0)** : HACCP, audit 360°, tours 68 et 69 : accessibilité relue sur 44 pages, la synthèse du contrôleur dit sur combien de refroidissements porte la durée (C01-342 à 344).
+**27/12/2026 (v0.2744)** : Google, tours 60 à 62 : e-mails d'avis à couper pour soi, pages en lecture seule sans geste impossible, réponse automatique aussi pour un avis d'abord noté à la main.
+**27/12/2026 (v0.2745.0)** : Aide, audit 360°, tours 84 à 86 : cinq guides sur les gestes récents, mots difficiles expliqués.
+
 **27/12/2026 (v0.2700)** : Marketing, tours 55 à 58 : newsletter non partie annoncée et renvoyée d'un bouton, une alerte d'échec par réseau, scans du QR code d'avis affichés, client sans e-mail à appeler.
 
 **27/12/2026 (v0.2702.0)** : audit 360°, chantier 13, tours 103 à 105 : les 226 sorties volontaires de la séparation des restaurants relues, règle automatique pour les suivantes, alerte d'e-mail refusé au renvoi manuel (C13-221, C13-222).
@@ -177,6 +184,8 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 
 - v0.2658.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 72 et 73. Exercices du même jour notés ensemble, salariés partis hors des listes (C06-203 à C06-207).
 - v0.2715.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 78 et 79. Équipement rendu par un salarié (C06-213), IA.LTAIR dit quand passe le dépanneur (C06-214).
+- v0.2725.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 80 et 81. Équipements à récupérer dits au départ d'un salarié (C06-215, C06-216), prévention et secouristes dans IA.LTAIR (C06-217).
+- v0.10760.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 78 et 79. Équipement rendu par un salarié (C06-213), IA.LTAIR dit quand passe le dépanneur (C06-214).
 - v0.2679.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 74 et 75. Document unique à relire après un accident, et ce qui change dit avant de publier (C06-208 à C06-210).
 - v0.2696.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 76 et 77. Passage prévu du dépanneur, pour une panne ou un entretien, rappelé la veille (C06-211, C06-212).
 - v0.2188.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 50. Coréen et thaï écrits dans les PDF (C06-165).

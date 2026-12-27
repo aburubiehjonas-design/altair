@@ -7,5 +7,6 @@ import { shownMonth } from "../periods";
 export const GET = (req: Request) =>
   pdfResponse(req, "plan-du-mois.pdf", async (ctx, e, q) => {
     const today = todayParis();
-    return objectivePdf(ctx, e, "plan", shownMonth(q.get("mois"), today.slice(0, 7)), today, q.get("equipe") === "1");
+    const at = shownMonth(q.get("mois"), today.slice(0, 7));
+    return { bytes: await objectivePdf(ctx, e, "plan", at, today, q.get("equipe") === "1"), at };
   });

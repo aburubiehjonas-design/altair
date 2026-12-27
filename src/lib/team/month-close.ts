@@ -83,6 +83,9 @@ const feriesSansMinuit = (v: string) =>
 
 /** Mêmes motifs d'absence dans un autre ordre : la même information (C12-169). */
 const sansOrdre = (v: string) => v.split(" · ").sort().join(" · ");
+/** « 300,00 € (Noël, Prime) » : mêmes primes, mêmes montants, noms dans un autre ordre (C12-185). */
+const primesSansOrdre = (v: string) =>
+  v.replace(/ \((.*)\)$/, (_, noms: string) => ` (${noms.split(", ").sort().join(", ")})`);
 
 /**
  * Différences entre la version envoyée et les données d'aujourd'hui : ligne par ligne, colonne par colonne. Un salarié
@@ -104,7 +107,8 @@ export function diffVariables(sent: readonly VariableRow[], now: readonly Variab
         y = a?.values[f.key] ?? EMPTY;
       // Un mois envoyé avant que les heures après minuit soient précisées n'est pas « modifié » pour autant.
       if (f.key === "feries" && !x.includes("après minuit") && x === feriesSansMinuit(y)) continue;
-      if (f.key === "absences" && sansOrdre(x) === sansOrdre(y)) continue;
+      if ((f.key === "absences" || f.key === "transport") && sansOrdre(x) === sansOrdre(y)) continue;
+      if (f.key === "primes" && primesSansOrdre(x) === primesSansOrdre(y)) continue;
       if (x !== y) out.push({ employeeId: id, name, field: f.key, label: f.label, before: x, after: y });
     }
   }

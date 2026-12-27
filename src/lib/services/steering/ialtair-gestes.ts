@@ -214,7 +214,7 @@ export async function repondreLimite(e: Echange, c: Cloture, a: Aides): Promise<
   const { ctx, vue, today, tousSites, brut, ditBrut, site, l, compte } = e;
   const { fin, refuser } = c;
   const { geste, guides } = a;
-  const embauche = embaucheDemandee(ditBrut) ?? embaucheDemandee(l.texte);
+  const embauche = embaucheDemandee(ditBrut, !!e.personnes?.cites.length) ?? embaucheDemandee(l.texte);
   if (embauche)
     return fin(
       [await coutEmbauche(ctx, site.id ? tousSites.filter((s) => s.id === site.id) : tousSites, today, embauche)],

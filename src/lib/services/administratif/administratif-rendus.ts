@@ -3,9 +3,9 @@
  * Avant, « à récupérer » restait écrit pour toujours après un départ. Le registre lui-même ne change pas : le retour s'écrit
  * dans le journal, et la dernière écriture compte.
  */
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
@@ -79,4 +79,38 @@ export async function markGearReturned(
       after: { returnedOn: day },
     });
   });
+}
+
+/**
+ * Équipements qu'un salarié n'a pas encore rendus, pour les lui demander à son départ (C06-215). Rien n'est lu sans le droit de
+ * gérer le registre : la fiche du salarié s'ouvre aussi à des comptes qui ne l'ont pas.
+ */
+export async function gearToReturn(
+  ctx: AccessContext,
+  employeeId: string,
+  dbx: DB = defaultDb,
+): Promise<{ titles: string[]; establishmentId: string } | null> {
+  if (!hasPermission(ctx, "compliance.manage")) return null;
+  const rows = await dbx
+    .select({ id: R.id, establishmentId: R.establishmentId, title: R.title })
+    .from(R)
+    .where(
+      and(
+        eq(R.organizationId, ctx.organizationId),
+        sql`${R.employeeId}::text = ${employeeId}`,
+        eq(R.kind, "epi"),
+        isNull(R.cancelledAt),
+      ),
+    )
+    .orderBy(asc(R.performedOn), asc(R.createdAt));
+  const mine = rows.filter((r) => !ctx.establishmentIds || ctx.establishmentIds.includes(r.establishmentId));
+  const back = await returnedGear(
+    ctx.organizationId,
+    mine.map((r) => r.id),
+    dbx,
+  );
+  const held = mine.filter((r) => !back.has(r.id));
+  // Remis dans deux restaurants : le lien mène au dernier.
+  const last = held.at(-1);
+  return last ? { titles: [...new Set(held.map((r) => r.title))], establishmentId: last.establishmentId } : null;
 }

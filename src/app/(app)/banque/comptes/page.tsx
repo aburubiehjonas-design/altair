@@ -4,7 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { coversAllEstablishments } from "@/lib/services/core/scope";
 import { Money, formatEUR } from "@/lib/finance";
-import { BANK_CATEGORIES, bankCategoryLabel } from "@/lib/bank/rules";
+import { BANK_CATEGORIES, DEFAULT_RULES, bankCategoryLabel } from "@/lib/bank/rules";
 import { listAccounts, listRules } from "@/lib/services/finance/bank";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
@@ -117,6 +117,9 @@ export default async function AccountsPage({
     listAccounts(s.ctx, est.id, { includeArchived: true }),
     listRules(s.ctx),
   ]);
+  // Règles courantes pas encore là, sans compter celles que l'utilisateur a rangées autrement.
+  const known = new Set(rules.map((r) => `${r.direction}|${r.keyword.toLowerCase()}`));
+  const missingRules = DEFAULT_RULES.filter((r) => !known.has(`${r.direction}|${r.keyword}`)).length;
   return (
     <>
       <PageHeader
@@ -232,10 +235,14 @@ export default async function AccountsPage({
           )}
           {manage && (
             <>
-              {!rules.length && (
+              {missingRules > 0 && (
                 <ActionForm
                   action={defaultRulesAction}
-                  submit="Ajouter les règles courantes (URSSAF, remise carte, EDF…)"
+                  submit={
+                    rules.length
+                      ? `Ajouter ${pluriel(missingRules, "règle courante")} (remise carte, URSSAF, prêt…)`
+                      : "Ajouter les règles courantes (URSSAF, remise carte, EDF…)"
+                  }
                   className="mb-4 space-y-1"
                   buttonClass={`${btn} border border-accent/40 bg-accent-soft text-accent hover:border-accent`}
                 />

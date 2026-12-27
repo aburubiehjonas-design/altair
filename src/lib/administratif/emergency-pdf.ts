@@ -26,6 +26,7 @@ const INK = rgb(0.06, 0.11, 0.21),
 export async function emergencyPdf(s: EmergencySheet, updatedOn: string): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle(`Numéros d'urgence · ${s.establishment}`);
+  doc.setLanguage("fr-FR");
   doc.setCreator("ALTAIR");
   doc.setProducer("ALTAIR");
   const reg = await doc.embedFont(StandardFonts.Helvetica),

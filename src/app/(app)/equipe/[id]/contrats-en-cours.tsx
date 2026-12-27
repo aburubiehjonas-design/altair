@@ -60,7 +60,7 @@ function ActionsContrat({ v, shown }: { v: DonneesContrats; shown: Contract }) {
 
 /** Salarié sorti des effectifs : shifts restés au planning, documents de sortie et réembauche. */
 function ApresDepart({ v }: { v: DonneesContrats }) {
-  const { e, shiftsLeft } = v;
+  const { e, shiftsLeft, gear } = v;
   return (
     <div className="max-w-3xl space-y-4" data-after-exit>
       <p className="text-sm text-muted">
@@ -75,6 +75,17 @@ function ApresDepart({ v }: { v: DonneesContrats }) {
           À supprimer ou à confier à quelqu&apos;un d&apos;autre.{" "}
           <Link href={`/planning?semaine=${mondayOf(shiftsLeft.first)}`} className="font-semibold underline">
             Ouvrir cette semaine
+          </Link>
+        </Alert>
+      )}
+      {gear && (
+        <Alert tone="warning" title="Équipements à récupérer">
+          <span data-gear-to-return>{gear.titles.join(", ")}.</span>{" "}
+          <Link
+            href={`/administratif/securite?e=${gear.establishmentId}#equipements`}
+            className="font-semibold underline"
+          >
+            Noter le retour
           </Link>
         </Alert>
       )}

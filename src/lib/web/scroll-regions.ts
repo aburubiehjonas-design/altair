@@ -9,28 +9,41 @@ function regionName(el: HTMLElement): string {
   return `${heading || "Tableau"} (défilement horizontal)`;
 }
 
-/** Recalcule quelles zones qui défilent doivent recevoir le focus (voir `ScrollRegions`). */
+/**
+ * Recalcule quelles zones qui défilent doivent recevoir le focus (voir `ScrollRegions`). Tout se mesure d'abord, tout s'écrit
+ * ensuite : écrire entre deux mesures obligeait le navigateur à refaire la mise en page de tout l'écran à chaque tableau
+ * (jusqu'à 200 ms à l'ouverture sur un téléphone lent, audit 360°, chantier 10, tour 59).
+ */
 export function markScrollRegions() {
-  for (const el of document.querySelectorAll<HTMLElement>(
-    "main [class*='overflow-x-auto'], main [class*='overflow-auto']",
-  )) {
-    if (el.dataset.scrollRegion === undefined && el.hasAttribute("tabindex")) continue;
-    const style = getComputedStyle(el);
-    const scrolls = /auto|scroll/.test(style.overflowX + style.overflowY);
-    const overflows = scrolls && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1);
-    if (overflows && !el.querySelector(FOCUSABLE)) {
-      if (el.dataset.scrollRegion === undefined) {
-        el.dataset.scrollRegion = "";
-        el.tabIndex = 0;
-        // Un tableau qui défile lui-même (tableClass au téléphone) garde son rôle de tableau : seul le focus est ajouté.
-        if (el.tagName !== "TABLE") {
-          if (!el.getAttribute("role")) el.setAttribute("role", "region");
-          if (!el.getAttribute("aria-label")) el.setAttribute("aria-label", regionName(el));
-        }
+  const zones = [
+    ...document.querySelectorAll<HTMLElement>("main [class*='overflow-x-auto'], main [class*='overflow-auto']"),
+  ]
+    .filter((el) => el.dataset.scrollRegion !== undefined || !el.hasAttribute("tabindex"))
+    .map((el) => {
+      const marquee = el.dataset.scrollRegion !== undefined;
+      // Sans rien mesurer : une zone qui contient un lien ou un bouton s'atteint déjà au clavier.
+      if (el.querySelector(FOCUSABLE)) return { el, marquee, voulue: false };
+      const style = getComputedStyle(el);
+      const scrolls = /auto|scroll/.test(style.overflowX + style.overflowY);
+      return {
+        el,
+        marquee,
+        voulue: scrolls && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1),
+      };
+    });
+  for (const { el, marquee, voulue } of zones) {
+    // Un tableau qui défile lui-même (tableClass au téléphone) garde son rôle de tableau : seul le focus est ajouté.
+    const nommable = el.tagName !== "TABLE";
+    if (voulue && !marquee) {
+      el.dataset.scrollRegion = "";
+      el.tabIndex = 0;
+      if (nommable) {
+        if (!el.getAttribute("role")) el.setAttribute("role", "region");
+        if (!el.getAttribute("aria-label")) el.setAttribute("aria-label", regionName(el));
       }
-    } else if (el.dataset.scrollRegion !== undefined) {
+    } else if (!voulue && marquee) {
       el.removeAttribute("tabindex");
-      if (el.tagName !== "TABLE") {
+      if (nommable) {
         if (el.getAttribute("role") === "region") el.removeAttribute("role");
         el.removeAttribute("aria-label");
       }

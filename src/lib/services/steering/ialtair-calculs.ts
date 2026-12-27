@@ -5,7 +5,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import type { Calcul } from "@/lib/ialtair/calculs";
 import { desSalaires, toutesLesCharges } from "@/lib/ialtair/mesures";
 import { lirePeriode, nbJours, nomJour, type PeriodeLue } from "@/lib/ialtair/periode";
-import { evolution, valeur, type Bloc } from "@/lib/ialtair/reponse";
+import { evolution, minuscule, valeur, type Bloc } from "@/lib/ialtair/reponse";
 import { addDaysIso, monthOf, weekOf } from "@/lib/reports/period";
 import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
 import { profitability } from "@/lib/services/finance/forecast";
@@ -28,6 +28,7 @@ import {
   dansLaBorne,
   lienPeriode,
   periodeDe,
+  references,
   type Demande,
 } from "@/lib/services/steering/ialtair-commun";
 import { chargeDite } from "@/lib/services/steering/ialtair-postes";
@@ -378,8 +379,52 @@ async function achatsParSemaine(d: Demande, p: PeriodeLue): Promise<Bloc> {
   });
 }
 
+/** « Mon meilleur week-end de l'année » : le samedi et le dimanche ensemble, classés. */
+async function parWeekEnd(d: Demande): Promise<Bloc> {
+  const p = d.periode && nbJours(d.periode.period) > 7 ? d.periode : lirePeriode("cette annee", d.today)!;
+  const v = await ventes(d, p.period);
+  if (absent(v.ca)) return sansVente(d, p, "Ventes par week-end");
+  const par = new Map<string, Money>();
+  for (const [j, m] of v.parJour) {
+    const samedi = addDaysIso(weekOf(j).from, 5);
+    if (j >= samedi) par.set(samedi, (par.get(samedi) ?? Money.zero()).add(m));
+  }
+  const pire = /^pires/.test(d.texte);
+  // Un week-end coupé par le début ou la fin de la période n'est pas classé.
+  const classes = [...par]
+    .filter(([s]) => s >= p.period.from && addDaysIso(s, 1) <= p.period.to)
+    .sort((a, b) => (pire ? a[1].compare(b[1]) : b[1].compare(a[1])) || a[0].localeCompare(b[0]));
+  const dit = (s: string) => `samedi ${frDate(s)} et dimanche ${frDate(addDaysIso(s, 1))}`;
+  const tete = classes[0];
+  return blocChiffres("ca", d, p, {
+    titre: pire ? "Week-ends les plus faibles" : "Meilleurs week-ends",
+    texte: tete
+      ? `Votre ${pire ? "week-end le plus faible" : "meilleur week-end"} : ${dit(tete[0])}, ${formatEUR(tete[1])} HT. En moyenne : ${formatEUR(
+          Money.sum(classes.map(([, m]) => m))
+            .div(classes.length)
+            .round(),
+        )} HT sur ${pluriel(classes.length, "week-end")}.`
+      : "Aucun week-end entier avec des ventes sur cette période.",
+    chiffres: [],
+    certitude: tete ? "sure" : "absente",
+    sources: v.ca.sources,
+    ...(classes.length > 1
+      ? {
+          tableau: {
+            colonnes: ["Week-end", "CA HT"],
+            nombres: [1],
+            lignes: classes.slice(0, 5).map(([s, m]) => [dit(s), formatEUR(m)]),
+          },
+        }
+      : {}),
+    aSavoir: ["Un week-end avec un seul jour ouvert compte ce seul jour."],
+    liens: lienVentes(d, p),
+  });
+}
+
 /** « Le CA semaine par semaine » : du lundi au dimanche ; une semaine coupée est montrée, pas classée. */
-async function semaines(d: Demande, { mesure }: De<"semaines">): Promise<Bloc> {
+async function semaines(d: Demande, { mesure, weekEnds }: De<"semaines">): Promise<Bloc> {
+  if (weekEnds) return parWeekEnd(d);
   const huit = { from: weekOf(addDaysIso(d.today, -56)).from, to: weekOf(addDaysIso(d.today, -7)).to };
   const p: PeriodeLue =
     d.periode && d.periode.nature !== "jour" && d.periode.nature !== "semaine"
@@ -517,6 +562,23 @@ async function familles(d: Demande, c: De<"familles">): Promise<Bloc> {
     : alcools.isZero()
       ? "Votre caisse n'a pas de famille « alcool » : je ne peux pas l'isoler des autres boissons. "
       : `Alcool : ${formatEUR(alcools)} HT, soit ${surTout(alcools)} des ventes. Boissons sans alcool : ${formatEUR(boissons.sub(alcools))} HT (${surTout(boissons.sub(alcools))}). `;
+  // « Mes ventes de boissons ont baissé ? » : les mêmes familles sur la période d'avant (C15-971).
+  const evolue =
+    /(?<= |^)(?:baiss\w*|augment\w*|monte\w*|chut\w*|recul\w*|evolu\w*|progress\w*|hausse|(?:contre|par rapport (?:a|au)) (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|l an|(?:le |la )?(?:mois|semaine|annee)))(?= |$)/.test(
+      normaliser(`${d.ecrit} ${d.texte}`),
+    ) || !!d.contre;
+  const c0 = evolue ? references(d, p) : null;
+  const lignesAvant = c0 ? await salesGrouped(d.ctx, d.ids, c0.avant, "article") : [];
+  const avantDe = (cote: "food" | "drinks") =>
+    Money.sum(lignesAvant.filter((x) => salesSide(x.groupe) === cote).map((x) => Money.of(x.amountHt)));
+  const enFigure = (m: Money) => ({ ...v.ca, value: m.toFixed() });
+  const change = (nom: string, m: Money, cote: "food" | "drinks") => {
+    const e =
+      c0 && !avantDe(cote).isZero() ? evolution(enFigure(m), enFigure(avantDe(cote)), minuscule(c0.avantDit)) : null;
+    return e ? `${nom} : ${e}. ` : "";
+  };
+  const ecarts = c0 ? `${change("Boissons", boissons, "drinks")}${change("Nourriture", plats, "food")}` : "";
+  const sansAvant = evolue && !ecarts ? "Je n'ai pas de ventes à comparer sur la période d'avant. " : "";
   const couverts = absent(v.couverts) ? null : toDecimal(v.couverts.value!);
   const part = (m: Money) => pct(m.amount.div(connu.amount).times(100));
   const parClient =
@@ -525,7 +587,7 @@ async function familles(d: Demande, c: De<"familles">): Promise<Bloc> {
       : "";
   return blocChiffres("ca", d, p, {
     titre,
-    texte: `${phraseAlcool}${c.parClient ? parClient || "Je ne peux pas le ramener à un client : il manque des couverts ou des familles de produits. " : ""}Boissons : ${formatEUR(boissons)} HT (${part(boissons)}). Nourriture : ${formatEUR(plats)} HT (${part(plats)}).`,
+    texte: `${ecarts}${sansAvant}${phraseAlcool}${c.parClient ? parClient || "Je ne peux pas le ramener à un client : il manque des couverts ou des familles de produits. " : ""}Boissons : ${formatEUR(boissons)} HT (${part(boissons)}). Nourriture : ${formatEUR(plats)} HT (${part(plats)}).`,
     chiffres: [],
     certitude:
       autres.isZero() && (!c.parClient || parClient) && (!c.alcool || !alcools.isZero()) ? "sure" : "partielle",

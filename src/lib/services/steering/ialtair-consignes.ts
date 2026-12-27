@@ -26,6 +26,7 @@ import {
 import { degreAnnonce, temperatureConseillee } from "@/lib/ialtair/froid";
 import { calendrierDemande } from "@/lib/ialtair/calendrier";
 import { urgenceDemandee, blessureDite } from "@/lib/ialtair/urgences";
+import { demandeUneAugmentation, embaucheDemandee, salaireAugmente } from "@/lib/ialtair/embauche";
 import { usageDemande } from "@/lib/ialtair/usages";
 import { relance } from "@/lib/ialtair/relance";
 import { type Reponse } from "@/lib/ialtair/reponse";
@@ -119,6 +120,27 @@ export function repondreSansContexte(e: Echange, c: Cloture): Reponse | null {
 export function repondreRegle(e: Echange, c: Cloture): Reponse | null {
   const { vue, today, ditBrut, personnes, l, compte } = e;
   const { fin, refuser } = c;
+  // « Sacha demande une augmentation de 10 % » : la même règle que pour « mon cuisinier » (CA15-158).
+  const demande =
+    demandeUneAugmentation(ditBrut) && !embaucheDemandee(ditBrut, true)
+      ? usageDemande("mon cuisinier demande une augmentation")
+      : null;
+  if (demande) return fin([blocDefinition(demande, vue.view)], []);
+  // Une personne de l'équipe est nommée, sans montant en euros : son salaire n'est pas lu ici, le calcul se fait sur le montant.
+  if (personnes?.cites.length && salaireAugmente(ditBrut) && !embaucheDemandee(ditBrut, true))
+    return fin(
+      [
+        bloc({
+          sujet: "definition",
+          titre: "Augmenter un salarié",
+          texte:
+            "Je ne lis pas le salaire d'une personne ici. Donnez-moi le montant en euros, par exemple « Combien coûte une augmentation de 100 € par an ? » : je calcule le coût, avec vos charges patronales si leur taux est enregistré.",
+          certitude: "partielle",
+          liens: [{ href: "/equipe", label: "Ouvrir l'équipe" }],
+        }),
+      ],
+      [],
+    );
   const def =
     compte?.genre === "feries" || compte?.genre === "fermer"
       ? null
@@ -130,7 +152,8 @@ export function repondreRegle(e: Echange, c: Cloture): Reponse | null {
           vacancesScolaires(l.texte, today) ??
           temperatureConseillee(l.texte) ??
           tauxTva(l.texte) ??
-          usageDemande(l.texte) ??
+          // « Combien coûte une augmentation de 150 € ? » se calcule : la règle générale n'a rien à y ajouter (C15-914).
+          (embaucheDemandee(ditBrut, !!personnes?.cites.length)?.augmentation ? null : usageDemande(l.texte)) ??
           definir(l.texte));
   // « Quand Kevin est en repos ? » : une personne est nommée, la règle générale ne lui répond pas.
   if (def && (!personnes?.inconnu || MATERIEL.test(personnes.inconnu))) return fin([blocDefinition(def, vue.view)], []);

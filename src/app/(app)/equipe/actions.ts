@@ -16,6 +16,8 @@ import {
 } from "@/lib/services/team/team-contrats";
 import { createEmployee, updateEmployee } from "@/lib/services/team/team";
 import { deleteEmployee, setEmployeeArchived, setEmployeePlanningHidden } from "@/lib/services/team/team-depart";
+import { gearToReturn } from "@/lib/services/administratif/administratif-rendus";
+import { logged } from "@/lib/fallback";
 import { pluriel } from "@/lib/format/pluriel";
 import type { FormState } from "@/components/ui/action-form";
 import type { ExitOutcome } from "@/lib/services/team/employee-exit";
@@ -339,6 +341,8 @@ export async function endContractAction(_p: ActionState, f: FormData): Promise<A
       endDate: str(f, "endDate"),
       endReason: str(f, "endReason"),
     });
+    // Le contrat est déjà terminé : cette lecture en échec ne doit pas faire croire le contraire.
+    const gear = await gearToReturn(s.ctx, r.employeeId).catch(logged("fin de contrat, équipements", null));
     revalidatePath("/equipe", "layout");
     return {
       ...idle,
@@ -349,6 +353,7 @@ export async function endContractAction(_p: ActionState, f: FormData): Promise<A
         r.shiftsLeft
           ? `Encore ${pluriel(r.shiftsLeft.count, "shift prévu", "shifts prévus")} après cette date, à partir du ${r.shiftsLeft.first.split("-").reverse().join("/")} : à supprimer ou à confier à quelqu'un d'autre au planning.`
           : "",
+        gear ? `À récupérer : ${gear.titles.join(", ")}.` : "",
       ]
         .filter(Boolean)
         .join(" "),

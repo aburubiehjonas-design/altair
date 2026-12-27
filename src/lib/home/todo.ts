@@ -56,10 +56,18 @@ export interface TodoTask {
   first?: boolean;
   /** Titre qui porte un nombre (« 5 nettoyages ») : la même tâche ailleurs s'y ajoute, au lieu de garder le premier nombre. */
   tally?: { key: string; n: number; one: string; many: string; end: string };
+  /** Nombre de gestes séparés (contrôles, réservations…) : une tâche longue peut alors se commencer. À défaut, `tally.n`. */
+  parts?: number;
+  /** Durée entière quand le temps choisi ne permet que de la commencer : `minutes` est alors ce qui y tient. */
+  whole?: number;
 }
 
 export const tallyTitle = (t: NonNullable<TodoTask["tally"]>, n = t.n) =>
   `${n > 1 ? `${n} ${t.many[0]!.toLowerCase()}${t.many.slice(1)}` : t.one}${t.end}`;
+
+/** En dessous, commencer une longue tâche ne sert à rien. */
+const WORTH_STARTING = 5;
+const partsOf = (t: TodoTask) => t.parts ?? t.tally?.n ?? 1;
 
 /**
  * Une même tâche dans plusieurs établissements (audit UX lot 4, UX-28 : « CP N-1 à solder » × 15 restaurants) devient une
@@ -105,6 +113,7 @@ export function groupAcrossPlaces(tasks: readonly TodoTask[]): TodoTask[] {
           .filter((d): d is string => !!d)
           .sort()[0] ?? null,
       minutes: list.reduce((n, t) => n + t.minutes, 0),
+      parts: list.reduce((n, t) => n + partsOf(t), 0),
     };
   });
 }
@@ -255,6 +264,8 @@ export function parseTimeChoice(raw: unknown): number | null {
 /**
  * Les tâches les plus importantes qui tiennent dans `budget` minutes, dans l'ordre de priorité. Une tâche trop longue
  * est sautée et la suivante essayée. Si même la première ne tient pas, elle est montrée seule : on ne laisse pas l'écran vide.
+ * Une tâche urgente faite de plusieurs gestes n'est pas sautée mais commencée : « 21 contrôles en retard » (42 min)
+ * disparaissait de « J'ai 15 min » au profit d'une tâche de moindre importance (C08-239).
  */
 export function fitInTime(
   ranked: readonly TodoTask[],
@@ -267,6 +278,14 @@ export function fitInTime(
     if (t.minutes <= left) {
       shown.push(t);
       left -= t.minutes;
+    } else if (
+      t.level === "urgent" &&
+      left >= WORTH_STARTING &&
+      partsOf(t) > 1 &&
+      Math.ceil(t.minutes / partsOf(t)) <= left
+    ) {
+      shown.push({ ...t, minutes: left, whole: t.minutes });
+      left = 0;
     }
   if (!shown.length && ranked.length) shown.push(ranked[0]!);
   const urgent = (list: readonly TodoTask[]) => list.filter((t) => t.level === "urgent").length;
@@ -781,6 +800,7 @@ export function fromDeliveries(rows: readonly DeliveryRow[], place: (d: Delivery
     date: list.map((r) => r.expectedDate).sort()[0]!,
     amount: null,
     minutes: 5 * list.length,
+    parts: list.length,
     href: "/achats/receptions",
     action,
   });
@@ -851,6 +871,7 @@ export function fromDueDocuments(docs: readonly DueDocument[], place: (d: DueDoc
               .join(", ") + "…",
           date: list[0]!.expiresOn ?? list[0]!.noticeOn,
           minutes: 10 * list.length,
+          parts: list.length,
           action: "Voir",
         },
       ];

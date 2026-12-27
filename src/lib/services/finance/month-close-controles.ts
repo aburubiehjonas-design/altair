@@ -1,0 +1,148 @@
+/** Fin de mois : contrôles avant l'envoi, d'après les lignes et les données lues. */
+
+import { exitLeftText } from "@/lib/team/exit-left";
+import { balancesOnExit } from "@/lib/services/team/leave";
+import { groupBy } from "@/lib/cache/memo";
+import { and, asc, eq, gte, lt, lte } from "drizzle-orm";
+import { schema, type DB } from "@/lib/db/pool";
+import { shiftAfterLeaving } from "@/lib/services/team/expected-shifts";
+import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { SICKNESS_KINDS } from "@/lib/team/rh";
+import { monthChecks, type MonthCheck } from "@/lib/team/month-close";
+import { listAdvances, pendingAdvanceCount } from "@/lib/services/team/payroll-deductions";
+import { todayParis } from "@/lib/web/scope";
+import { type MonthData } from "@/lib/services/finance/month-close-lectures";
+import { fullName } from "@/lib/services/finance/month-close-commun";
+import { type EmployeeMonth } from "@/lib/services/finance/month-close-ligne";
+import { yearCounters } from "@/lib/services/finance/month-close-annee";
+
+type Person = { id: string; name: string };
+
+/** Oublis à signaler, salarié par salarié. */
+function oversights(people: readonly EmployeeMonth[]) {
+  const transportMissing: Person[] = [],
+    transportPending: Person[] = [],
+    transportTwice: Person[] = [];
+
+  const entriesWithoutDpae: Person[] = [],
+    exits: { id: string; name: string; date: string }[] = [];
+  const withoutContract: Person[] = [],
+    withoutHours: Person[] = [],
+    idle: Person[] = [];
+  for (const m of people) {
+    const { id, name, r, own, mv, myTransport, myPass } = m;
+    if (m.idle) idle.push({ id, name });
+    if (myPass && (myPass.status === "manquant" || myPass.status === "expire")) transportMissing.push({ id, name });
+    if (myPass?.status === "a_verifier") transportPending.push({ id, name });
+    if (myPass?.text && myTransport.some((t) => t.kind === "transports_publics")) transportTwice.push({ id, name });
+    if (mv.entry) {
+      const root = own.find((c) => c.startDate === mv.entry && !c.amendsId);
+      if (root && !root.dpaeStatus && !["stage", "dirigeant"].includes(root.kind))
+        entriesWithoutDpae.push({ id, name });
+    }
+    if (mv.exit) exits.push({ id, name, date: mv.exit });
+    if (r && r.workedMin > 0 && !r.contract) withoutContract.push({ id, name });
+    else if (
+      r &&
+      r.workedMin > 0 &&
+      r.contract &&
+      !r.contract.weeklyHours &&
+      !["extra", "stage", "dirigeant"].includes(r.contract.kind)
+    )
+      withoutHours.push({ id, name });
+  }
+  return {
+    idle,
+    entriesWithoutDpae,
+    exits,
+    withoutContract,
+    withoutHours,
+    transportMissing,
+    transportPending,
+    transportTwice,
+  };
+}
+
+export async function closeChecks(
+  ctx: AccessContext,
+  establishmentId: string,
+  month: string,
+  sensitive: boolean,
+  data: MonthData,
+  people: readonly EmployeeMonth[],
+  dbx: DB,
+): Promise<MonthCheck[]> {
+  const { first, last, p, staff, moved, ids, contracts } = data;
+  const E = schema.employees;
+  const seen = oversights(people);
+  const { extrasDays, overtimeYear } = await yearCounters(
+    ctx,
+    ids,
+    // Salariés prêtés compris : ils s'affichaient « Salarié » dans les alertes de l'année.
+    [
+      ...p.rows.map((r) => ({ id: r.employee.id, firstName: r.employee.name, lastName: null, birthName: null })),
+      ...staff,
+      ...moved,
+    ],
+    contracts,
+    last,
+    dbx,
+  );
+  // Services passés, écartés de la paie parce que le contrat est terminé : la personne a peut-être continué (C02-181).
+  const S = schema.shifts;
+  const afterEnd = await dbx
+    .select({ id: E.id, firstName: E.firstName, lastName: E.lastName, birthName: E.birthName, date: S.date })
+    .from(S)
+    .innerJoin(E, eq(E.id, S.employeeId))
+    .where(
+      and(
+        eq(S.organizationId, ctx.organizationId),
+        eq(S.establishmentId, establishmentId),
+        gte(S.date, first),
+        lte(S.date, last),
+        lt(S.date, todayParis()),
+        shiftAfterLeaving(),
+      ),
+    )
+    .orderBy(asc(S.date));
+  // Ce qui reste au départ se paie avec le solde de tout compte. Un accès sans la fiche des salariés ne le lit pas.
+  const exitLeft = hasPermission(ctx, "team.view") ? await balancesOnExit(ctx, seen.exits, dbx) : null;
+  return monthChecks({
+    ...seen,
+    afterEnd: [...groupBy(afterEnd, (x) => x.id)].map(([id, l]) => ({
+      id,
+      name: fullName(l[0]!),
+      days: [...new Set(l.map((x) => x.date))],
+    })),
+    extrasDays,
+    overtimeYear,
+    establishmentId,
+    plannedOnly: p.rows.map((r) => ({ name: r.employee.name, days: r.days.plannedPast })),
+    pendingClock: p.rows.reduce((t, r) => t + r.pendingClock, 0),
+    incompleteClock: p.rows.map((r) => ({ name: r.employee.name, days: r.incompleteDays })),
+    absentClocked: p.rows.map((r) => ({ name: r.employee.name, days: r.absentClocked })),
+    mixedWeeks: p.rows.map((r) => ({ name: r.employee.name, days: r.mixedWeeks })),
+    legalOvers: p.rows.map((r) => ({ id: r.employee.id, name: r.employee.name, overs: r.legalOvers })),
+    withoutBreak: p.rows.map((r) => ({ name: r.employee.name, days: r.withoutBreak })),
+    noShows: p.rows.map((r) => ({ name: r.employee.name, count: r.noShows })),
+    pendingAdvances: sensitive ? await pendingAdvanceCount(ctx, establishmentId, dbx) : 0,
+    unpaidAdvances: sensitive
+      ? {
+          month,
+          people: (await listAdvances(ctx, establishmentId, { filter: "acceptes", month }, dbx)).rows.map((r) => ({
+            name: `${r.firstName} ${r.lastName}`.trim(),
+          })),
+        }
+      : undefined,
+    sickness: p.rows.map((r) => ({
+      name: r.employee.name,
+      days: Object.entries(r.absences)
+        .filter(([k]) => SICKNESS_KINDS.has(k))
+        .reduce((t, [, n]) => t + n, 0),
+    })),
+    exits: seen.exits.map((x) => {
+      const left = exitLeft?.get(x.id);
+      return { ...x, left: left && exitLeftText(left) };
+    }),
+  });
+}

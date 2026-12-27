@@ -23,8 +23,14 @@ const MARKETING = /^\/(instagram|facebook|reputation)(\/|$)/;
  */
 const HACCP_REDIGE =
   /^\/haccp\/(actions-correctives|alerte|allergenes|appareils|checklists\/modeles|controleur|equipements|etiquettes|heures|laboratoire|nettoyage\/plan|nuisibles|personnel|pms|qualite|receptions|sondes|tracabilite)(\/|$)/;
-export const gardeSiCachee = (path: string) => GARDE_SI_CACHEE.test(path);
-export const gardeSiQuittee = (path: string) => MARKETING.test(path) || HACCP_REDIGE.test(path);
+/**
+ * Administratif (C05-141) : fiche de poste, accident, document, contact, étape de vente. Leurs formulaires nomment tous leur
+ * fiche ou leur restaurant. Pas les pannes (le formulaire ne nomme pas le restaurant) ni les dossiers de contrôle (un accord s'y donne).
+ */
+const ADMINISTRATIF_REDIGE = /^\/administratif\/(annuaire|documents|postes|securite|ventes)(\/|$)/;
+export const gardeSiCachee = (path: string) => GARDE_SI_CACHEE.test(path) || ADMINISTRATIF_REDIGE.test(path);
+export const gardeSiQuittee = (path: string) =>
+  MARKETING.test(path) || HACCP_REDIGE.test(path) || ADMINISTRATIF_REDIGE.test(path);
 /** Restaurant changé en pleine rédaction : le texte ramène au premier (Marketing). En HACCP, on reste sur le nouveau. */
 export const suitLeRestaurant = (path: string) => MARKETING.test(path);
 
