@@ -6511,7 +6511,6 @@ const USAGES: readonly RegleDite[] = [
       titre: "Les ventes par table",
       texte:
         "Je n'ai pas les ventes table par table : votre caisse ne me les envoie pas. Regardez sur la caisse le total de chaque table pendant deux semaines, et le temps passé à table. Souvent, une petite table qui tourne deux fois rapporte plus qu'une grande. Je peux vous donner le ticket moyen et les ventes par serveur.",
-      page: { href: "/reservations/plan", label: "Voir le plan de salle" },
       certitude: "partielle",
     },
   },

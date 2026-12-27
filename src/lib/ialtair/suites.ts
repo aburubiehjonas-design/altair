@@ -180,7 +180,12 @@ const SUITES: readonly Suite[] = [
     apres: ["ca", "meilleures_ventes"],
     question: (a, m) => {
       const d = a.derniere ?? "";
-      if (/(?<= |^)(?:vins?|desserts?|plats?|cafes?|boissons?|bieres?|jours?|service)(?= |$)/.test(d)) return null;
+      if (
+        /(?<= |^)(?:vins?|desserts?|plats?|cafes?|boissons?|bieres?|jours?|service|adresses?|restaurants?|etablissements?|sites?|serveu\w*|ou|lequel|laquelle|qui)(?= |$)/.test(
+          d,
+        )
+      )
+        return null;
       if (!m[1] && !/(?<= |^)(?:marche|vendus?|vend|plu)(?= |$)/.test(d)) return null;
       return `produits les ${/moins/.test(m[1] ?? m[2]!) ? "moins" : "plus"} vendus ${a.quand ?? ""}`.trim();
     },
@@ -3230,7 +3235,7 @@ const APRES_UNE_REGLE: readonly {
       "(?:est ce que )?(?:l |mon |notre )?assurances?(?: (?:va|peut))?(?: \\w+)? (?:paie|paye|payer|rembourse|rembourser|couvre|couvrir|marche)(?: (?:ca|tout))?|(?:c est |je suis |on est )(?:assuree?|couverte?|rembourse)",
     ),
     dite: /(?<= |^)(?:casse\w*|vitres?|fuite|bouche\w*|inond\w*|degat\w*|vole?s?|incendie|feu|cambriol\w*)(?= |$)/,
-    question: "l assurance rembourse quoi apres un sinistre",
+    question: (_, d) => (/(?<= |^)vitres?(?= |$)/.test(d) ? d : "l assurance rembourse quoi apres un sinistre"),
   },
   // « Une coupure d'eau », puis « on peut ouvrir ce midi ? » : la règle, et non les ventes du midi.
   {
