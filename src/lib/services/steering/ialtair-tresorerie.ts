@@ -241,6 +241,14 @@ async function mouvements(d: Demande): Promise<Bloc> {
 const TENIR =
   /(?<= |^)tenir (?:\w+ ){0,4}(?:avec|sans) (?:\w+ ){0,3}(?:argent|tresorerie|vendre|ventes?|rentrees?|recettes?|clients?)(?= |$)/;
 
+/** « Assez pour tenir 2 mois ? », « assez d'argent pour les 6 prochaines semaines ? », sans payer quelque chose de précis. */
+const prevuPour = (texte: string) =>
+  /(?<= |^)(?:tenir|assez)(?= )/.test(texte) &&
+  !TENIR.test(texte) &&
+  !/(?<= |^)(?:payer|verser|regler|couvrir|acheter|investir|financer|salaires?|payes?|paies?|loyers?|tva|factures?)(?= |$)/.test(
+    texte,
+  );
+
 /** Solde ÷ charges d'un mois hors marchandises (moyenne des 3 derniers mois entiers), établissement par établissement. */
 async function autonomie(d: Demande, soldes: readonly { id: string; nom: string; solde: string }[]) {
   const mois = [1, 2, 3].reduce<PeriodeLue["period"][]>(
@@ -431,7 +439,10 @@ export const tresorerie: Reponseur = async (d) => {
   // La position de la page Trésorerie : Pennylane d'abord, relevés importés en secours.
   // « À la fin du mois » : le solde prévu ce jour-là, en plus de la prévision de la page.
   // « Dans 30 jours » est la prévision de la page elle-même : un jour plus loin, la réponse la contredisait (C19-163).
-  const demandee = d.periode && d.periode.entiere.to > d.today ? d.periode.entiere.to : null;
+  // « Assez pour tenir 2 mois ? » : une durée sans « dans » dit aussi jusqu'où regarder (C19-355).
+  const duree = /(?<= |^)(?:tenir|assez) (?:\w+ ){0,4}?(\d{1,2} (?:jours?|semaines?|mois))(?= |$)/.exec(d.texte)?.[1];
+  const dite = (duree ? lirePeriode(`dans ${duree}`, d.today) : null) ?? d.periode;
+  const demandee = dite && dite.entiere.to > d.today ? dite.entiere.to : null;
   const rond = CASH_HORIZONS.find((h) => demandee === addDaysIso(d.today, h));
   const visee = rond ? null : demandee;
   // « Quand serai-je à découvert ? » sans date : aussi loin que la prévision le sait, et non 30 jours seulement (C19-332).
@@ -492,6 +503,21 @@ export const tresorerie: Reponseur = async (d) => {
         ? `${sousZero.map((x) => `${x.s.name} passerait sous zéro le ${frDate(x.jour!)}`).join(", ")}. `
         : `Aucun découvert prévu dans les ${horizon} jours${manquants ? ", sur les comptes connus" : ""}. `
       : "";
+  // « Assez pour tenir 2 mois ? » : le premier jour prévu sous zéro d'ici là, ou aucun (C19-355).
+  const jusqua = demandee && prevuPour(d.texte) && (rond || prevu) ? demandee : null;
+  const manque = jusqua
+    ? connus.flatMap((x) => {
+        const jour = x.t.series.find((j) => j.date <= jusqua && Money.of(j.balance).isNegative())?.date;
+        return jour ? [`${x.s.name} passerait sous zéro le ${frDate(jour)}`] : [];
+      })
+    : [];
+  const suffit = !jusqua
+    ? visee && !prevu && prevuPour(d.texte)
+      ? "Je ne peux pas le dire : ma prévision s'arrête à 90 jours. "
+      : ""
+    : manque.length
+      ? `Non, d'après la prévision : ${manque.join(", ")}. `
+      : `Oui, d'après la prévision : aucun compte connu ne passe sous zéro d'ici le ${frDate(jusqua)}. `;
   const tenir =
     TENIR.test(d.texte) && hasPermission(d.ctx, "finance.view")
       ? await autonomie(
@@ -520,7 +546,7 @@ export const tresorerie: Reponseur = async (d) => {
     !decision &&
     !/(?<= |^)(?:compte rendu|point|bilan|resume|journee|semaine a ete|assez|payer|regler|verser)(?= |$)/.test(d.texte);
   return blocChiffres("tresorerie", d, null, {
-    texte: `${passe ? "Je ne garde pas les soldes passés : voici celui d'aujourd'hui. " : ""}${paie}${decision}${tenir.length ? `${tenir.join(" ")} ` : ""}${valeur(solde)} en banque. ${prevu ? `Solde prévu le ${frDate(visee!)} : ${formatEUR(prevu)}.` : `Solde prévu dans ${horizon} jours : ${valeur(fin)}.`}`,
+    texte: `${passe ? "Je ne garde pas les soldes passés : voici celui d'aujourd'hui. " : ""}${paie}${decision}${suffit}${tenir.length ? `${tenir.join(" ")} ` : ""}${valeur(solde)} en banque. ${prevu ? `Solde prévu le ${frDate(visee!)} : ${formatEUR(prevu)}.` : `Solde prévu dans ${horizon} jours : ${valeur(fin)}.`}`,
     points: alertes.map(
       (x) =>
         `${x.s.name} passerait sous son seuil d'alerte (${formatEUR(Money.of(x.t.threshold))}) le ${frDate(x.t.breach!.date)}.`,
@@ -558,6 +584,12 @@ const fournisseursConnus = async (d: Demande) =>
 
 const BORNES = { retard: "En retard", semaine: "Sous 7 jours", plus_tard: "Plus tard", sans_echeance: "Sans échéance" };
 
+/** « du 21 au 27 décembre 2026 », « le lundi 28 décembre 2026 », « en décembre 2026 », « en 2026 ». */
+function quandDit(p: PeriodeLue["period"]): string {
+  const dit = periodeTexte(p);
+  return dit.startsWith("du ") ? dit : p.from === p.to ? `le ${dit}` : `en ${dit.replace("année ", "")}`;
+}
+
 export const aPayer: Reponseur = async (d) => {
   // « Combien je dois à Metro ? » : les factures de ce fournisseur seulement. Pennylane peut l'écrire autrement que nos fiches.
   const toutes = await payables(d.ctx, d.ids, d.today);
@@ -591,19 +623,19 @@ export const aPayer: Reponseur = async (d) => {
         (x) => x.dueDate && x.dueDate >= d.today && x.dueDate <= quand.entiere.to && x.dueDate >= quand.entiere.from,
       )
     : [];
+  // La réponse demandée d'abord : « la semaine prochaine » donnait le même total que « cette semaine » (C19-359).
+  const lePeriode = quand ? quandDit(quand.entiere) : "";
+  const echues =
+    quand && aRegler.length
+      ? dedans.length
+        ? `À échéance ${lePeriode} : ${formatEUR(Money.sum(dedans.map((x) => x.remainingTtc)))} TTC en ${pluriel(dedans.length, "facture")}, hors retards. En tout, `
+        : `Aucune facture n'arrive à échéance ${lePeriode}, hors retards. En tout, `
+      : "";
   return blocChiffres("a_payer", d, null, {
-    points:
-      quand && aRegler.length
-        ? [
-            dedans.length
-              ? `À échéance ${periodeTexte(quand.entiere)} : ${formatEUR(Money.sum(dedans.map((x) => x.remainingTtc)))} TTC en ${pluriel(dedans.length, "facture")}, hors retards.`
-              : `Aucune facture n'arrive à échéance ${periodeTexte(quand.entiere)}, hors retards.`,
-          ]
-        : [],
     titre: chez.length ? `Factures à payer : ${chez.join(" et ")}` : "Factures à payer",
     certitude: liste.length ? "sure" : "absente",
     texte: aRegler.length
-      ? `${formatEUR(t.total)} TTC à payer en ${pluriel(aRegler.length, "facture")}${t.lateCount ? `, dont ${formatEUR(t.late)} en retard` : ", aucune en retard"}.`
+      ? `${echues}${formatEUR(t.total)} TTC à payer en ${pluriel(aRegler.length, "facture")}${t.lateCount ? `, dont ${formatEUR(t.late)} en retard` : ", aucune en retard"}.`
       : inconnu
         ? `Aucune facture à payer au nom de « ${inconnu} » n'est connue.`
         : "Pennylane ne me donne aucune facture à payer.",

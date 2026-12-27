@@ -118,7 +118,10 @@ describe("Résultat opérationnel estimé", () => {
       expenses: [],
     });
     expect(r.missingCategories).toEqual(["food", "beverage", "payroll", "rent", "energy"]);
-    expect(r.operatingResult.reliability).toBe("low");
+    // Aucune charge du tout : les ventes seules ne sont pas un résultat (C19-352).
+    expect(r.operatingResult).toMatchObject({ value: null, status: "missing", reliability: "none" });
+    expect(r.operatingMargin.value).toBeNull();
+    expect(r.operatingResult.warnings[0]).toContain("Aucune charge connue");
     expect(r.foodCostRatio.value).toBeNull();
     expect(r.foodCostRatio.status).toBe("missing");
     expect(r.operatingResult.warnings.join(" ")).toMatch(/surestimé/);
