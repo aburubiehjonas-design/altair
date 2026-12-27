@@ -4,7 +4,7 @@ import { trouveMots } from "@/lib/format/sans-accent";
 import { contientMots, pertinence } from "@/lib/db/contient";
 import { schema } from "@/lib/db/pool";
 import { typedDay } from "@/lib/search/days";
-import { equipmentKindLabel } from "@/lib/haccp/rules";
+import { EQUIPMENT_KINDS, equipmentKindLabel } from "@/lib/haccp/rules";
 import { type Recherche } from "@/lib/services/core/search-commun";
 
 /** Mots du type d'équipement HACCP (colonne `kind`) pour chercher « congélateur » ou « frigo ». */
@@ -18,11 +18,21 @@ const HACCP_KIND_WORDS: readonly (readonly [string, string])[] = [
   ["saladette", "saladette"],
   ["cellule de refroidissement", "cellule"],
   ["maintien au chaud", "maintien_chaud"],
+  ["friteuse", "friteuse"],
+  ["four", "four"],
+  ["piano plaques grill salamandre", "cuisson"],
+  ["lave-vaisselle lave-verres", "lave_vaisselle"],
+  ["hotte extraction", "hotte"],
+  ["machine à café", "machine_cafe"],
+  ["machine à glaçons", "machine_glacons"],
+  ["climatisation chauffage", "climatisation"],
 ];
+/** Équipements dont la température se relève : leur page est dans HACCP. Les autres n'y ont rien à relever. */
+const RELEVES = new Set(EQUIPMENT_KINDS.filter((k) => k.min !== null || k.max !== null).map((k) => k.code as string));
 /** Équipements HACCP, et recherche de lot quand la saisie contient un chiffre. */
 export function chercherHaccp(r: Recherche) {
   const { today, dbx, family, q, can, org, ests, estIn, tasks, chercher } = r;
-  if (can("haccp.view")) {
+  if (can("haccp.view") || can("maintenance.view")) {
     // Audit 100/100 C-12 : équipements HACCP (frigo, congélateur…) par nom, type ou emplacement ; un numéro (avec un
     // chiffre) propose aussi la recherche de lot de la traçabilité.
     const E = schema.equipment;
@@ -52,12 +62,16 @@ export function chercherHaccp(r: Recherche) {
         .limit(max)
         .then((rows) => ({
           key: "haccp",
-          label: "HACCP : équipements",
+          label: "Équipements",
           items: rows.map((x) => ({
             id: x.id,
             title: x.name,
             detail: [equipmentKindLabel(x.kind), x.location].filter(Boolean).join(" · "),
-            href: `/haccp/equipements?e=${x.est}#equipement-${x.id}`,
+            // Un four ou une hotte s'ouvre sur sa fiche (pannes, entretien, garantie), un frigo sur ses relevés (C06-236).
+            href:
+              can("maintenance.view") && (!RELEVES.has(x.kind) || !can("haccp.view"))
+                ? `/administratif/pannes/${x.id}`
+                : `/haccp/equipements?e=${x.est}#equipement-${x.id}`,
             est: x.est,
           })),
         })),

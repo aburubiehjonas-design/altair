@@ -7,11 +7,12 @@ import { db } from "@/lib/db/pool";
 import { dueState } from "@/lib/business-docs/rules";
 import { pluriel } from "@/lib/format/pluriel";
 import { type Reponse } from "@/lib/ialtair/reponse";
+import { regleSecurite } from "@/lib/ialtair/securite-regles";
 import { trainingsDigest, trainingsDue } from "@/lib/services/administratif/administratif-formations";
 import { getDuerp } from "@/lib/services/compliance/compliance-duerp";
 import { SITES_MAX } from "@/lib/services/steering/ialtair-commun";
 import { type Cloture, type Echange } from "@/lib/services/steering/ialtair-echange";
-import { bloc, sujetPermis } from "@/lib/services/steering/ialtair-exemples";
+import { bloc, blocDefinition, sujetPermis } from "@/lib/services/steering/ialtair-exemples";
 
 const lire = (motif: string) => new RegExp(`(?<= |^)(?:${motif})(?= |$)`);
 /** Une règle, une définition ou un geste : une autre réponse s'en charge. */
@@ -78,6 +79,8 @@ async function formes(e: Echange, id: string, secouristes: boolean): Promise<str
 
 export async function repondrePrevention(e: Echange, c: Cloture): Promise<Reponse | null> {
   const { ctx, vue, l, site, tousSites, compte } = e;
+  const regle = regleSecurite(e.ditBrut) ?? regleSecurite(l.texte);
+  if (regle) return c.fin([blocDefinition(regle, vue.view)], []);
   const quoi = compte || l.ordre || l.ouComment ? null : preventionDemandee(l.texte);
   if (!quoi || sujetPermis(ctx, vue.view, "documents") !== "oui") return null;
   const choisis = site.id ? tousSites.filter((s) => s.id === site.id) : tousSites;
