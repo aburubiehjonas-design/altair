@@ -219,8 +219,19 @@ export async function rythmeDeVente(d: Demande, mot: string, par: "semaine" | "m
         .toString()
     : null;
   const fr = (j: string) => j.split("-").reverse().join("/");
+  // « Quel mois je vends le plus de vin ? » : le meilleur est nommé, et non laissé à chercher dans le tableau.
+  const meilleur = [...morceaux].sort((a, b) => b.ht.compare(a.ht))[0];
   return blocChiffres("ca", d, p, {
     titre: `Ventes par ${par} : ${mot}`,
+    ...(meilleur && morceaux.length > 1
+      ? {
+          points: [
+            par === "semaine"
+              ? `Meilleure semaine : celle du ${fr(meilleur.from)}, ${formatEUR(meilleur.ht)} HT.`
+              : `Meilleur mois : ${fr(meilleur.from).slice(3)}, ${formatEUR(meilleur.ht)} HT.`,
+          ],
+        }
+      : {}),
     texte: moyenne
       ? `Environ ${moyenne} par ${par}, soit ${formatEUR(
           Money.sum(morceaux.map((x) => x.ht))
