@@ -102,7 +102,8 @@ export function Questions({
       {draft && (
         <EditDialog
           title={draft.key ? "Modifier la question" : "Écrire une question"}
-          hidden={{ establishmentId, key: draft.key }}
+          // `questionId` : le texte gardé d'une question ne revient jamais dans une autre (C05-143).
+          hidden={{ establishmentId, key: draft.key, questionId: draft.key }}
           save={saveQuestionAction}
           submit={draft.key ? "Enregistrer" : "Ajouter"}
           remove={

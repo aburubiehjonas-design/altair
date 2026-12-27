@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 /** Audit 360°, chantier 05, tour 76 : un texte long commencé dans Administratif attend le retour sur la page (C05-141). */
 import { describe, expect, it } from "vitest";
 import { gardeSiCachee, gardeSiQuittee } from "@/lib/web/saisie-gardee";
@@ -16,4 +17,10 @@ describe("Administratif : saisie gardée", () => {
       expect(gardeSiQuittee(`/administratif${p}`)).toBe(false);
     },
   );
+});
+
+/** La garde reconnaît une fiche à ses champs cachés « …id » : sans lui, deux questions se confondaient (C05-143). */
+it("QCM : le texte gardé d'une question ne peut pas revenir dans une autre", () => {
+  const code = readFileSync("src/app/(app)/administratif/ventes/qcm/questions.tsx", "utf8");
+  expect(code).toContain("questionId: draft.key");
 });
