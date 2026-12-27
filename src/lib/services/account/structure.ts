@@ -268,7 +268,14 @@ export async function updateCompany(
         isHolding: prev.isHolding,
         hrSettings: prev.hrSettings,
       },
-      after: c,
+      after: {
+        legalName: c!.legalName,
+        legalForm: c!.legalForm,
+        siren: c!.siren,
+        vatNumber: c!.vatNumber,
+        isHolding: c!.isHolding,
+        hrSettings: c!.hrSettings,
+      },
     });
     return c!;
   });

@@ -39,6 +39,7 @@ export const SETTINGS: readonly SettingEntry[] = [
       "photo de profil",
       "mon nom",
       "mon e-mail",
+      "changer d'e-mail",
       "profil",
       "deconnexion",
       "mes acces",
@@ -50,14 +51,22 @@ export const SETTINGS: readonly SettingEntry[] = [
     href: "/profil/appareils",
     label: "Appareils connectés",
     where: "Mon compte",
-    words: ["session", "telephone perdu", "deconnecter un appareil", "securite"],
+    words: ["session", "telephone perdu", "deconnecter un appareil", "telephone vole", "appareil vole", "securite"],
     permissions: [],
   },
   {
     href: "/notifications/preferences",
     label: "Mes notifications",
     where: "Mon compte",
-    words: ["alerte", "rappel", "push", "e-mail recu", "silence"],
+    words: [
+      "alerte",
+      "rappel",
+      "push",
+      "couper les notifications",
+      "ne plus recevoir d'e-mails",
+      "e-mail recu",
+      "silence",
+    ],
     permissions: [],
   },
   {
@@ -98,6 +107,8 @@ export const SETTINGS: readonly SettingEntry[] = [
       "prevoyance",
       "medecine du travail",
       "sante au travail",
+      "videosurveillance",
+      "camera",
       "siege social",
     ],
     permissions: ["structure.manage", "team.manage"],
@@ -107,7 +118,7 @@ export const SETTINGS: readonly SettingEntry[] = [
     href: `${FICHE}?onglet=signature`,
     label: "Signature et tampon",
     where: "Mes restaurants › Signature",
-    words: ["paraphe", "cachet", "signataire", "signer les contrats"],
+    words: ["paraphe", "signature du gerant", "cachet", "signataire", "signer les contrats"],
     permissions: ["structure.manage", "team.manage"],
     restaurant: true,
   },
@@ -123,8 +134,10 @@ export const SETTINGS: readonly SettingEntry[] = [
       "actionnaire",
       "siren",
       "tva intracommunautaire",
+      "numero de tva",
       "nouvel etablissement",
       "ajouter un restaurant",
+      "deuxieme restaurant",
       "supprimer une societe",
       "exercice comptable",
       "mois de cloture",
@@ -149,6 +162,8 @@ export const SETTINGS: readonly SettingEntry[] = [
       "utilisateur",
       "membre",
       "administrateur",
+      "manager",
+      "responsable",
       "comptable",
       "lecture seule",
     ],
@@ -224,7 +239,16 @@ export const SETTINGS: readonly SettingEntry[] = [
     href: "/administration/journal",
     label: "Journal et données",
     where: "Réglages",
-    words: ["journal", "historique des actions", "qui a fait quoi", "exporter", "archive", "sauvegarde", "telecharger"],
+    words: [
+      "journal",
+      "historique des actions",
+      "qui a fait quoi",
+      "qui a modifie",
+      "exporter",
+      "archive",
+      "sauvegarde",
+      "telecharger",
+    ],
     permissions: ["audit.view"],
   },
   {
@@ -249,6 +273,7 @@ export const SETTINGS: readonly SettingEntry[] = [
 /** Mots en plus pour les réglages d'un module (leur nom et leur description servent déjà). */
 const MODULE_WORDS: Record<string, readonly string[]> = {
   "/haccp/heures": [
+    "plats temoins",
     "heures releves",
     "horaires d'ouverture",
     "jours de fermeture",
@@ -260,7 +285,7 @@ const MODULE_WORDS: Record<string, readonly string[]> = {
   "/achats/reglages": ["seuil", "hausse de prix", "tolerance"],
   "/pointeuse/reglages": ["photo pointage", "borne", "qr code", "badgeuse"],
   "/planning/modeles": ["shift", "horaires types", "favori"],
-  "/reputation/reponses": ["reponses avis", "avis google", "reponse automatique"],
+  "/reputation/reponses": ["reponses avis", "avis google", "reponse automatique", "mots interdits"],
   "/reputation/actualites/reglages": ["actualites google", "publication automatique"],
   "/rh/trames": ["contrat", "modele de contrat", "cdi", "cdd", "extra"],
   "/ventes/reglages": ["famille", "service", "midi", "soir"],
@@ -340,5 +365,9 @@ export function withSettings(
   const others = p && left.length ? [{ ...p, items: left }] : [];
   const rest = settingItems.length ? [{ ...s, items: settingItems }] : [];
   if (p && recordFirst(p, found, rawQuery) && recordFirst(s, found, rawQuery)) return [...found, ...others, ...rest];
-  return s.exact || (p?.shortened && !s.weak) ? [...rest, ...others, ...found] : [...others, ...rest, ...found];
+  // Toute la phrase tapée est dans un réglage, un seul de ses mots dans les pages : « téléphone volé » ouvrait l'annuaire (C07-139).
+  const whole = p?.partial === true && !s.loose;
+  return s.exact || whole || (p?.shortened && !s.weak)
+    ? [...rest, ...others, ...found]
+    : [...others, ...rest, ...found];
 }

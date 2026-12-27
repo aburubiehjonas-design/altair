@@ -69,7 +69,7 @@ import {
   withEmployerSignature,
 } from "@/lib/documents/drawn-signature";
 import { TRAME_WEEKLY_HOURS, TrameError, trameBlocks, trameDocx, trameMissing } from "@/lib/team/contract-trames";
-import { writeAudit } from "@/lib/services/core/audit";
+import { avantComme, writeAudit } from "@/lib/services/core/audit";
 import { coversCompany, requireEstablishment, requireWholeCompany } from "@/lib/services/core/scope";
 import { withAgreedEnds } from "@/lib/services/team/contract-terms";
 import { trameForPosition } from "@/lib/services/team/contract-trames";
@@ -263,7 +263,17 @@ export async function updateEmployer(
       action: "employer.update",
       entityType: "establishment",
       entityId: establishment.id,
-      before: { hrSettings: company.hrSettings, siret: establishment.siret, apeCode: establishment.apeCode },
+      before: avantComme(
+        {
+          ...employer,
+          siret: establishment.siret,
+          apeCode: establishment.apeCode,
+          addressLine: establishment.addressLine,
+          postalCode: establishment.postalCode,
+          city: establishment.city,
+        },
+        v,
+      ),
       after: v,
     });
   });

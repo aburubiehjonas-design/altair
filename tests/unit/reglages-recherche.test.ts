@@ -43,6 +43,19 @@ describe("C07-001 : chaque réglage courant se trouve par son mot", () => {
     ["associé", "/administration/membres"],
     ["SMTP", "/equipe/emails"],
     ["imprimante", "/haccp/etiquettes"],
+    // C07-139 : les mots d'un restaurateur.
+    ["numéro de tva", "/administration"],
+    ["ajouter un deuxième restaurant", "/administration"],
+    ["signature du gérant", "/administration/etablissements/courant?onglet=signature"],
+    ["vidéosurveillance", "/administration/etablissements/courant?onglet=employeur"],
+    ["ajouter un manager", "/administration/membres"],
+    ["téléphone volé", "/profil/appareils"],
+    ["couper les notifications", "/notifications/preferences"],
+    ["ne plus recevoir d'e-mails", "/notifications/preferences"],
+    ["changer d'e-mail", "/profil"],
+    ["qui a modifié", "/administration/journal"],
+    ["mots interdits", "/reputation/reponses"],
+    ["plats témoins", "/haccp/heures"],
   ])("%s", (q, href) => expect(first(q)).toContain(href));
 
   it("une faute de frappe est pardonnée, un mot sans rapport ne donne rien", () => {
@@ -106,6 +119,21 @@ describe("C07-001 : chaque réglage courant se trouve par son mot", () => {
     expect(withSettings(pages, settings, []).map((g) => g.key)).toEqual(["reglages"]);
     expect(withSettings(pages, null, []).map((g) => g.key)).toEqual(["pages"]);
     expect(withSettings(null, null, [])).toEqual([]);
+  });
+
+  it("C07-139 : un réglage qui porte toute la phrase passe avant une page qui n'en a qu'un mot", () => {
+    const menu = [
+      {
+        code: "administratif",
+        label: "Administratif",
+        icon: "x",
+        href: "/administratif",
+        entries: [{ href: "/administratif/annuaire", label: "Téléphone", icon: "x", also: [] }],
+      },
+    ] as never;
+    const order = (q: string) => withSettings(searchPages(menu, q), searchSettings(owner, q), [], q).map((g) => g.key);
+    expect(order("téléphone volé")[0]).toBe("reglages");
+    expect(order("téléphone")[0]).toBe("pages");
   });
 
   it("une fiche au nom tapé passe avant une page qui lui ressemble seulement (« camille » et « Familles »)", () => {
