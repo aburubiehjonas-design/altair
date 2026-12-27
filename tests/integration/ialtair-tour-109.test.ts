@@ -1,4 +1,4 @@
-/** IA.LTAIR : questions neuves du tour 109, et chaque nom croisé avec chaque signe grave (CA15-204, CA15-205). */
+/** IA.LTAIR : questions neuves des tours 109 et 110, et chaque nom croisé avec chaque signe grave (CA15-204, CA15-205). */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { HELP_GUIDES } from "@/lib/help";
@@ -176,6 +176,23 @@ describe("tour 109 : la suite garde le sujet", () => {
     expect((await dire(question, suite)).titre).toContain(titre);
   });
 
+  it.each([
+    ["Quels fournisseurs ont augmenté leurs prix ?", "je peux négocier ?", "Négocier avec un fournisseur"],
+    ["Le contrôleur du travail est là", "je dois lui montrer quoi ?", "Contrôle du travail"],
+    ["Un serveur demande une prime", "je suis obligé ?", "Une prime demandée"],
+    ["Un serveur demande une prime", "c'est chargé ?", "Une prime demandée"],
+    ["Combien de no-show ce mois-ci ?", "comment les éviter ?", "Réduire les tables non venues"],
+    ["Je veux ouvrir le lundi", "il me faudrait qui ?", "Qui faire travailler"],
+    ["Un salarié a eu un bébé", "il a droit à combien de jours ?", "Le congé paternité"],
+  ])("tour 110 : « %s », puis « %s » : %s", async (question, suite, titre) => {
+    expect((await dire(question, suite)).titre).toContain(titre);
+  });
+
+  it("cherche le jour le plus faible dans la semaine dont on parle", async () => {
+    const b = await dire("Mon CA de la semaine dernière ?", "quel jour a été le plus faible ?");
+    expect(b.portee).toContain("du 14 au 20 décembre 2026");
+  });
+
   it("calcule la mensualité et le coût d'une année", async () => {
     expect((await dire("Je veux un prêt de 30000 euros", "je rembourse combien par mois ?")).texte).toMatch(
       /500,00\s€ par mois/,
@@ -183,6 +200,18 @@ describe("tour 109 : la suite garde le sujet", () => {
     expect(
       (await dire("On me propose un contrat de maintenance à 80 euros par mois", "ça fait combien par an ?")).texte,
     ).toContain("960");
+  });
+
+  it("tient compte de la somme à gagner (CA15-207)", async () => {
+    expect((await dire("Il faut vendre combien pour gagner 5000 € par mois ?")).titre).toMatch(/5\s000/);
+  });
+
+  it("garde les livraisons reçues au jour suivant (CA15-208)", async () => {
+    expect((await dire("Quelles réceptions hier ?", "et jeudi ?")).titre).toBe("Livraisons reçues");
+  });
+
+  it("donne la température de cuisson, et non le registre", async () => {
+    expect((await dire("Température de cuisson d'un poulet")).texte).toContain("70 °C");
   });
 
   it("lit le week-end qui vient, et non le suivant", async () => {

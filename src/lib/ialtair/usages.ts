@@ -6361,6 +6361,43 @@ const USAGES: readonly RegleDite[] = [
       page: { href: "/administratif/documents", label: "Ouvrir les documents" },
     },
   },
+  {
+    si: [
+      mots(
+        "negocier avec un fournisseur|negocier (?:mes|les|des) prix (?:avec|d achat)|negocier (?:une hausse|avec (?:mon|mes) fournisseurs?)",
+      ),
+    ],
+    dit: {
+      titre: "Négocier avec un fournisseur",
+      texte:
+        "Oui, surtout sur les produits que vous achetez toutes les semaines. Arrivez avec trois chiffres : la quantité par mois, le prix payé il y a un an et le devis d'un concurrent. Demandez une chose à la fois : un prix bloqué pendant trois mois, une remise à partir d'une quantité, ou le port gratuit. En échange, proposez des commandes régulières ou un paiement plus rapide. ALTAIR prépare l'e-mail pour un prix qui a monté. Faites écrire l'accord avec sa date de fin, puis vérifiez la première facture.",
+      page: { href: "/achats/prix/hausses", label: "Écrire au fournisseur" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("oblige de donner une prime|demande une prime|(?:doit|dois) (?:lui |leur )?(?:donner|verser) une prime")],
+    dit: {
+      titre: "Une prime demandée",
+      texte:
+        "Vous devez la verser si elle est écrite dans son contrat, dans la convention collective ou un accord, ou si vous la donnez à tous, chaque année, de la même façon. Sinon, c'est votre choix : répondez-lui en tête à tête et donnez la raison. Une prime compte comme du salaire : cotisations et impôt. La prime de partage de la valeur suit des règles à part, demandez-les à votre cabinet de paie avant de promettre un montant. Traitez de la même façon ceux qui font le même travail. Source : Service-Public.",
+      source: {
+        label: "Service-Public, salaire, primes et avantages",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F2301",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("des gens en plus pour un jour ouvert de plus")],
+    dit: {
+      titre: "Qui faire travailler un jour de plus",
+      texte:
+        "Comptez au moins une personne en cuisine et une en salle, puis ajoutez selon les réservations. Regardez d'abord qui a peu d'heures : demandez-moi « Combien d'heures a fait l'équipe cette semaine ? ». Chacun garde ses jours de repos : si l'équipe est déjà pleine, il faut un extra ou un temps partiel. Demandez-moi ensuite « Propose-moi un planning pour la semaine prochaine ».",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
   // Tour 109. « Je le répare ou je le change ? » : l'appareil, et non les pistes de rentabilité.
   {
     si: [mots("reparer ou (?:le |la |en |un |une )?(?:changer|remplacer|racheter)")],

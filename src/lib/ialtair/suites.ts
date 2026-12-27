@@ -161,13 +161,22 @@ const UN_SEUL_JOUR = new RegExp(
   `^(?:et )?(?:le )?(?:avant )?(?:hier|aujourd hui|(?:${JOURS.join("|")})(?: dernier)?(?: \\d{1,2}.*)?|\\d{1,2}(?:er)? [a-z]+(?: 20\\d\\d)?|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?)(?: (?:midi|soir))?$`,
 );
 const SUITES: readonly Suite[] = [
+  // « Mon CA de la semaine dernière ? », puis « quel jour a été le plus faible ? » : les jours de cette semaine-là (tour 110).
+  {
+    mots: seule(
+      "(?:et )?quel (?:jour|soir) (?:a ete |est |etait |j ai fait )?(?:le |la )?(plus faible|moins bon|plus mauvais|pire|plus calme|meilleur|plus fort)(?: jour)?",
+    ),
+    apres: ["ca"],
+    question: (a, m) =>
+      a.quand ? `quel jour le ${/fort|meilleur/.test(m[1]!) ? "plus fort" : "plus faible"} ${a.quand}` : null,
+  },
   // « Je suis à combien de coût matière ? », puis « comment je fais pour descendre à 28 % ? » (tour 109).
   {
     mots: seule(
       "(?:et )?comment (?:je fais |on fait |faire )?(?:pour )?(?:le )?(?:descendre|baisser|passer|arriver|tomber|revenir)(?: (?:a|sous|vers) .{1,12})?",
     ),
     apres: ["matiere"],
-    question: () => "comment baisser mon cout matiere",
+    question: () => "mon cout matiere est trop haut que faire",
   },
   // « Ma marge baisse », puis « je monte mes prix ? », « de combien ? » (C15-1529).
   {
@@ -5093,6 +5102,56 @@ const APRES_UNE_REGLE: readonly {
     ),
     dite: /(?<= |^)(?:ce qu il faut pour vendre de l alcool|permis d exploitation)(?= |$)/,
     question: "le permis d exploitation dure combien de temps",
+  },
+  // Tour 110.
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?(?:peux |peut |dois )?(?:le |les |la )?negocier?(?: (?:avec eux|avec lui|les prix|le prix))?|(?:et )?comment (?:je |on )?(?:les |le )?negocier?",
+    ),
+    dite: /(?<= |^)(?:fournisseurs?|hausses?|augmente\w*|prix|devis|contrat)(?= |$)/,
+    question: "negocier avec un fournisseur",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?(?:suis |est |sommes )?(?:oblige|force)(?:e|s)?(?: d accepter| de la donner| de dire oui| de lui donner)?|(?:et )?(?:je |on )?(?:peux |peut )?refuser?",
+    ),
+    dite: /(?<= |^)primes?(?= |$)/,
+    question: "suis je oblige de donner une prime",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:c est |elle est |est ce que c est )?(?:chargee?|cotisee?|soumise? a cotisations?|imposable|imposee?|taxee?)|(?:et )?(?:je |on )?(?:paie |paye )?(?:des |les )?(?:charges|cotisations) dessus",
+    ),
+    dite: /(?<= |^)primes?(?= |$)/,
+    question: "suis je oblige de donner une prime",
+  },
+  {
+    mots: seule(
+      "(?:et )?comment (?:je peux |on peut |faire pour )?(?:les |le |l )?(?:eviter|reduire|limiter|empecher)",
+    ),
+    dite: /(?<= |^)(?:no shows?|non venues?|lapins?)(?= |$)/,
+    question: "comment eviter les no show",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:il |elle )?(?:a )?(?:droit a )?combien (?:de |d )(?:jours|semaines|conges?)|(?:et )?(?:il |elle )(?:a droit a quoi|a droit a un conge)",
+    ),
+    dite: /(?<= |^)(?:(?:a|vient d) (?:eu|avoir) un (?:bebe|enfant)|naissance|papa)(?= |$)/,
+    question: "conge paternite combien de jours",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?(?:dois |doit )?(?:lui |leur )?(?:montrer?|donner?|presenter?|sortir) quoi|(?:et )?(?:il |elle )?(?:veut|demande|regarde|controle) quoi|(?:et )?quels (?:papiers|documents)",
+    ),
+    dite: /(?<= |^)(?:controleu\w*|inspect\w*) du travail(?= |$)/,
+    question: "que montrer a l inspection du travail",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:il (?:me |nous )?faudrait |il (?:me |nous )?faut |j aurais besoin de )(?:qui|combien de (?:monde|personnes|salaries))|(?:et )?(?:avec )?qui (?:travaillerait|viendrait)",
+    ),
+    dite: /(?<= |^)(?:ouvrir|ouvre) (?:le |un )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|midi|soir|jour)(?= |$)/,
+    question: "des gens en plus pour un jour ouvert de plus",
   },
 ];
 export function relireApresUneRegle(texte: string, derniere: string): string | null {

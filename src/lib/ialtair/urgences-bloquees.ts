@@ -119,7 +119,7 @@ export const urgencesBloquees = (d: Connues): readonly RegleDite[] => [
       ),
     ],
     sauf: mots(
-      `${PAS_UNE_PERSONNE}|fournisseurs?|e ?mails?|mails?|telephone|appels?|messages?|sms|texto|relances?|devis|courriers?|reservations?|commandes?|annonces?|factures?|avis|francais|anglais|langue|service apres vente|sav|banque|loyer|proprietaire|bailleur|en larmes|en pleurs`,
+      `${PAS_UNE_PERSONNE}|fournisseurs?|e ?mails?|mails?|telephone|appels?|messages?|sms|texto|relances?|devis|courriers?|reservations?|commandes?|annonces?|factures?|avis|francais|anglais|langue|service apres vente|sav|banque|loyer|proprietaire|bailleur|en larmes|en pleurs|absente?s?|injoignable|pas venue?|planning`,
     ),
     dit: d.inconsciente,
   },

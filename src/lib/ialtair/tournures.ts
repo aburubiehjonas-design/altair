@@ -2181,10 +2181,10 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     /^combien (?:je |on |nous )(?:depense|depensons|mets) (?:en |pour (?:les |des |l |le |la )?)(emballages?|serviettes?|sacs?|barquettes?|gants?|produits? (?:d entretien|menagers?)|vaisselle jetable|papier)( .+)?$/,
     (m) => `achats de ${m[1]}${m[2] ?? " ce mois ci"}`,
   ],
-  // « On a trop de monde au planning ? » : le même calcul que « j'ai assez de monde ? ».
+  // « On a trop de monde au planning ? » : le même calcul que « j'ai trop de monde demain ? ».
   [
-    /^(?:est ce que )?(?:on a |j ai |il y a |nous avons )trop de (?:monde|personnel|personnes|serveurs|cuisiniers)(?: (?:au planning|prevus?))?(?: (ce soir|ce midi|demain|aujourd hui|cette semaine|la semaine prochaine|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)))?$/,
-    (m) => `j ai assez de monde ${m[1] ?? "cette semaine"}`,
+    /^(?:est ce que )?(?:on a |j ai |il y a |nous avons )trop de (?:monde|personnel|personnes|serveurs|cuisiniers) (?:au planning|prevus?)(?: (ce soir|ce midi|demain|aujourd hui|cette semaine|la semaine prochaine|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)))?$/,
+    (m) => `j ai trop de monde ${m[1] ?? ""}`.trim(),
   ],
   // « Ma banque me demande mon bilan » : le document, et non le solde du compte.
   [
@@ -2325,8 +2325,8 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     (m) => `mensualite pour un emprunt de ${m[1]} sur ${m[2]} ans`,
   ],
   [
-    /^comment (?:je peux |je fais pour |faire pour |on peut )?(?:descendre|baisser|passer|reduire|ramener) (?:a |mon |le )?(?:cout matiere|food cost|ratio matiere)(?: (?:a|sous|en dessous de) \d+(?:,\d+)? ?(?:%|pour cent)?)?$/,
-    "comment baisser mon cout matiere",
+    /^comment (?:je peux |je fais pour |faire pour |on peut )?(?:descendre|baisser|passer|reduire|ramener) (?:a |mon |le )?(?:cout matiere|food cost|ratio matiere)(?: (?:a|sous|en dessous de) \d+(?:,\d+)? ?(?:%|pour cent)?)$/,
+    "mon cout matiere est trop haut que faire",
   ],
   [
     /^mon (boucher|boulanger|primeur|poissonnier|maraicher|grossiste|brasseur|caviste) (?:livre|arrive|est) (?:toujours |souvent |tout le temps |encore )?en retard$/,
@@ -2341,6 +2341,25 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     "ce qu il faut pour vendre de l alcool",
   ],
   [/^mon apprentie? a 1[67] ans$/, "quelles regles pour embaucher un mineur"],
+  [
+    /^(?:le |un |l )?(?:controleur|controleuse|inspecteur|inspectrice) du travail (?:est (?:la|arrivee?|dans le restaurant)|vient|passe|arrive|debarque)(?: .{1,20})?$/,
+    "l inspecteur du travail est la",
+  ],
+  [
+    /^(?:un |une |mon |ma |le |la )?\w+ (?:me |nous )?(?:demande|veut|reclame|voudrait) (?:une|sa) prime(?: .{1,20})?$/,
+    "un salarie demande une prime",
+  ],
+  [/^(?:un |une |mon |ma )?\w+ (?:a eu|vient d avoir) un (?:bebe|enfant)$/, "conge paternite combien de jours"],
+  // « Il faut vendre combien pour gagner 5 000 € par mois ? » : la somme visée, et non le simple seuil (CA15-207).
+  [
+    /^(?:(?:il |me |nous |je |on )*(?:faut|faudrait|dois|doit|devrais) )?(?:vendre|faire) combien (?:de (?:ca|ventes|chiffre) )?(pour (?:gagner|avoir|degager|sortir) .*\d.*)$/,
+    (m) => `combien vendre ${m[1]}`,
+  ],
+  // « Quelles livraisons reçues mardi ? » : mardi dernier, une livraison reçue n'est jamais à venir (CA15-208).
+  [
+    /^((?:quelles? |les |mes )?(?:livraisons?|receptions?|commandes?) recues?) (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)$/,
+    (m) => `${m[1]} ${m[2]} dernier`,
+  ],
 ];
 export function reposer(ecrit: string): string | null {
   for (const [mots, dit] of REPOSEES) {
