@@ -43,6 +43,25 @@ describe("Admin ALTAIR › Base de données", () => {
     await expect(dbHealth(client.userId)).rejects.toBeInstanceOf(DbExplorerError);
   });
 
+  it("« Non » se lit dans l'aperçu, le client et la suite du journal s'ouvrent, sauf pour un client supprimé (C14-249, C14-251)", async () => {
+    const gone = await makeTenant("Parti");
+    await db
+      .update(schema.organizations)
+      .set({ deletedAt: new Date() })
+      .where(eq(schema.organizations.id, gone.org.id));
+    for (const o of [client.org.id, gone.org.id])
+      await db
+        .insert(schema.auditLog)
+        .values({ organizationId: o, action: "lienfiche.ouvrir", entityType: "organization" });
+    const t = await dbTable(admin.userId, "organizations");
+    const j = t.columns.findIndex((c) => c.name === "is_demo");
+    expect(new Set(t.preview.map((r) => r[j]))).toEqual(new Set(["Non"]));
+    expect(t.auditType).toBe("organization");
+    const { events } = await dbActivity(admin.userId, { q: "lienfiche.ouvrir" });
+    expect(events.find((e) => e.org === client.org.name)?.orgId).toBe(client.org.id);
+    expect(events.find((e) => e.org === gone.org.name)?.orgId).toBeNull();
+  });
+
   it("vue d'ensemble : chaque table rangée dans un domaine, liens entre domaines", async () => {
     const o = await dbOverview(admin.userId);
     expect(o.tables.length).toBeGreaterThan(250);

@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { describeAction, entityLabel } from "@/lib/compliance/journal-labels";
+import { SAFE_TABLE } from "@/lib/platform/db-catalog";
 import { dateFr } from "../tabs";
 import { CHANNEL_SHORT, shortId } from "./format";
 
@@ -10,6 +12,7 @@ export type DbEvent = {
   at: Date;
   who: string | null;
   org: string | null;
+  orgId?: string | null;
   source: string | null;
   changed?: string[] | null;
 };
@@ -52,7 +55,21 @@ export function DbEventList({ events }: { events: DbEvent[] }) {
                         <span className="font-normal text-muted">
                           {" "}
                           · {entityLabel(e.entityType)}
-                          {e.entityId ? ` ${shortId(e.entityId)}` : ""}
+                          {e.entityId ? (
+                            <>
+                              {" "}
+                              {e.entityType === "db_table" && SAFE_TABLE.test(e.entityId) ? (
+                                <Link
+                                  href={`/plateforme/base-de-donnees/${e.entityId}`}
+                                  className="underline underline-offset-2 hover:text-accent pointer-coarse:inline-block pointer-coarse:py-1"
+                                >
+                                  {e.entityId}
+                                </Link>
+                              ) : (
+                                shortId(e.entityId)
+                              )}
+                            </>
+                          ) : null}
                         </span>
                       ) : null}
                     </p>
@@ -69,8 +86,18 @@ export function DbEventList({ events }: { events: DbEvent[] }) {
                     </p>
                   </div>
                   <p className="text-sm text-muted lg:text-right">
-                    <span className="text-fg">{e.who ?? "Système"}</span> · {e.org ?? "Plateforme"} ·{" "}
-                    {e.source ? (CHANNEL_SHORT[e.source] ?? e.source) : "Canal non précisé"}
+                    <span className="text-fg">{e.who ?? "Système"}</span> ·{" "}
+                    {e.org && e.orgId ? (
+                      <Link
+                        href={`/plateforme/${e.orgId}`}
+                        className="underline underline-offset-2 hover:text-accent pointer-coarse:inline-block pointer-coarse:py-1"
+                      >
+                        {e.org}
+                      </Link>
+                    ) : (
+                      (e.org ?? "Plateforme")
+                    )}{" "}
+                    · {e.source ? (CHANNEL_SHORT[e.source] ?? e.source) : "Canal non précisé"}
                   </p>
                 </div>
               </li>
