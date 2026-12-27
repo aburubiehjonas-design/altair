@@ -2588,6 +2588,21 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // « Différence entre mon CA et mes encaissements ? », « c'est quoi un encaissement ? » (C19-378).
+  {
+    si: [
+      mots("encaissements?|encaisse"),
+      mots("difference|ecart|pourquoi|c est quoi|ca veut dire quoi|que veut dire|definition"),
+    ],
+    sauf: mots("caisse|hier|retard|combien|baisse\\w*|augment\\w*|semaine|avant"),
+    dit: {
+      titre: "Chiffre d'affaires et encaissements",
+      texte:
+        "Le chiffre d'affaires, ce sont vos ventes, hors taxes. Les encaissements, c'est l'argent payé par les clients, TVA comprise : ils sont donc plus hauts. L'argent arrive aussi plus tard en banque, après les commissions de carte, de titres-restaurant ou de livraison. Demandez « Mon CA » pour les ventes et « Mes moyens de paiement » pour ce que les clients ont payé.",
+      page: { href: "/ventes", label: "Voir les ventes" },
+      certitude: "sure",
+    },
+  },
   // « Combien vaut un point de food cost ? » : ce que rapporte un point de moins, et non le ratio du mois (C19-370).
   {
     si: [

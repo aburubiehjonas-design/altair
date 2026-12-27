@@ -1,11 +1,11 @@
-import { unpricedShort } from "@/lib/purchasing/unpriced-note";
+import { listAmount } from "@/lib/purchasing/unpriced-note";
 import type { Metadata } from "next";
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { Money, addDays, formatEUR } from "@/lib/finance";
+import { Money, addDays } from "@/lib/finance";
 import { GROUP_STATUS, groupTone, listOrderGroups } from "@/lib/services/purchasing/order-groups";
 import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { todayParis } from "@/lib/web/scope";
@@ -135,9 +135,11 @@ export default async function OrderGroupsPage({
                     </td>
                     <td data-label="Total HT" className="num text-right">
                       <span className="text-right">
-                        {empty ? "Vide" : formatEUR(Money.of(totalHt))}
+                        {empty ? "Vide" : listAmount(Money.of(totalHt), unpriced).amount}
                         {unpriced > 0 && (
-                          <span className="block text-xs font-normal text-warning">{unpricedShort(unpriced)}</span>
+                          <span className="block text-xs font-normal text-warning">
+                            {listAmount(Money.of(totalHt), unpriced).unpriced}
+                          </span>
                         )}
                       </span>
                     </td>

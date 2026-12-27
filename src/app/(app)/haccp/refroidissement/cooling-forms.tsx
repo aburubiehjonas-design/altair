@@ -270,7 +270,8 @@ export function MeasureForm({
           data-chrono
         >
           {exitMin !== null
-            ? `Sorti de la zone de danger en ${dur(exitMin)}`
+            ? // Dépassé de quelques secondes : « en 2 h » en rouge se contredisait (C01-370).
+              `Sorti de la zone de danger ${over && exitMin <= maxMinutes ? `après plus de ${dur(maxMinutes)}` : `en ${dur(exitMin)}`}`
             : `${dureeEcoulee(elapsed)} sur ${dur(maxMinutes)}${late ? " : délai dépassé" : ""}`}
         </span>
         {due && (

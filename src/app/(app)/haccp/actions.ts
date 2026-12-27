@@ -112,6 +112,8 @@ export async function submitRoundAction(
     };
   } catch (e) {
     const f = toError(e);
+    // Plage changée ou équipement retiré pendant la tournée : sans page à jour, l'action demandée n'avait pas de champ (C01-371).
+    revalidatePath("/haccp", "layout");
     return {
       ok: false,
       retry: f.message === "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.",

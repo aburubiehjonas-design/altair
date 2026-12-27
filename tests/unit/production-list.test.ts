@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { D } from "@/lib/finance";
+import { kitchenQty } from "@/lib/recipes/kitchen-quantity";
 import { productionList } from "@/lib/recipes/production";
 
 // Audit 60 métiers A-45 (v0.562) : mise en place calculée depuis les fiches techniques. Données fictives.
@@ -39,6 +41,16 @@ describe("mise en place", () => {
       { itemId: "oeuf", name: "Œufs", quantity: "8", unit: "pièce" },
     ]);
     expect(r.unknownYield).toEqual(["Vinaigrette"]);
+  });
+  it("les toutes petites doses restent dans la liste, jamais « 0 g » (C03-354)", () => {
+    const r = productionList(
+      [{ id: "risotto", name: "Risotto", portions: "10", yieldQuantity: null, yieldUnit: null }],
+      [{ recipeId: "risotto", itemId: "safran", subRecipeId: null, quantity: "0.001", unit: "kg" }],
+      [{ id: "safran", name: "Safran" }],
+      [{ recipeId: "risotto", servings: 4 }],
+    );
+    expect(r.products[0]!.quantity).toBe("0.0004");
+    expect(kitchenQty(new D(r.products[0]!.quantity), "kg")).toBe("0,4 g");
   });
   it("ignore les couverts nuls, négatifs ou non entiers", () => {
     const r = productionList(recipes, lines, items, [

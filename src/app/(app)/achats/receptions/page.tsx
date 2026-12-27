@@ -1,4 +1,4 @@
-import { unpricedShort } from "@/lib/purchasing/unpriced-note";
+import { listAmount } from "@/lib/purchasing/unpriced-note";
 import type { Metadata } from "next";
 import { AutoForm } from "@/components/purchasing/auto-form";
 import { LienIci } from "@/components/ui/lien-ici";
@@ -6,7 +6,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { STALE_DAYS, receptionsByDate, type ReceptionState } from "@/lib/services/purchasing/order-catalog";
 import { suppliersWithLogo } from "@/lib/services/purchasing/supplier-directory";
-import { Money, formatEUR } from "@/lib/finance";
+import { Money } from "@/lib/finance";
 import { StatusTabs } from "@/components/purchasing/status-tabs";
 import { EmptyState, Select, buttonClass } from "@/components/ui/primitives";
 import { ModuleHeader } from "@/components/purchasing/module-header";
@@ -135,24 +135,27 @@ export default async function ReceptionsPage({
           days={days.map((d) => ({
             day: d.day,
             label: longDay(d.day, today),
-            orders: d.orders.map((o) => ({
-              id: o.id,
-              number: o.number,
-              supplierId: o.supplierId,
-              supplierName: o.supplierName,
-              establishmentName: o.establishmentName,
-              lines: o.lines,
-              state: o.state,
-              confirmed: o.confirmed,
-              emailed: o.emailed,
-              toTransmit: o.toTransmit,
-              logo: logos.get(o.supplierId) ?? null,
-              total: formatEUR(Money.of(o.totalHt)),
-              unpriced: unpricedShort(o.unpriced),
-              chip: chipLabel(o.state, d.day, o.confirmed),
-              ordered: o.orderedOn ? shortDay(o.orderedOn) : "Non datée",
-              planned: o.state === "recue" ? `Reçue le ${shortDay(d.day)}` : `Prévue le ${shortDay(o.expectedDate)}`,
-            })),
+            orders: d.orders.map((o) => {
+              const shown = listAmount(Money.of(o.totalHt), o.unpriced);
+              return {
+                id: o.id,
+                number: o.number,
+                supplierId: o.supplierId,
+                supplierName: o.supplierName,
+                establishmentName: o.establishmentName,
+                lines: o.lines,
+                state: o.state,
+                confirmed: o.confirmed,
+                emailed: o.emailed,
+                toTransmit: o.toTransmit,
+                logo: logos.get(o.supplierId) ?? null,
+                total: shown.amount,
+                unpriced: shown.unpriced,
+                chip: chipLabel(o.state, d.day, o.confirmed),
+                ordered: o.orderedOn ? shortDay(o.orderedOn) : "Non datée",
+                planned: o.state === "recue" ? `Reçue le ${shortDay(d.day)}` : `Prévue le ${shortDay(o.expectedDate)}`,
+              };
+            }),
           }))}
         />
       )}

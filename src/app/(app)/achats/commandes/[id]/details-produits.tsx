@@ -5,6 +5,7 @@ import { Money, formatEUR, formatUnitPrice } from "@/lib/finance";
 import {
   PRICE_TO_CONFIRM,
   isUnpriced,
+  noPriceKnown,
   unpricedInTotal,
   unpricedLines,
   unpricedShort,
@@ -83,21 +84,23 @@ export function TotauxCommande({ v }: { v: OrderView }) {
     lines.map((l) => l.line),
     true,
   );
-  const without = unpricedInTotal(lines.map((l) => l.line.unitPriceHt));
+  const prices = lines.map((l) => l.line.unitPriceHt);
+  const unknown = noPriceKnown(prices);
+  const without = unknown ? "" : unpricedInTotal(prices);
   return (
     <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
       <dt className="text-muted">Produits</dt>
-      <dd className="num text-right">{formatEUR(Money.of(o.linesHt))}</dd>
+      <dd className="num text-right">{unknown ? PRICE_TO_CONFIRM : formatEUR(Money.of(o.linesHt))}</dd>
       <dt className="text-muted">Frais de livraison</dt>
       <dd className="num text-right">{formatEUR(Money.of(o.deliveryFeeHt))}</dd>
       <dt className="font-semibold">Total commandé HT</dt>
-      <dd className="num text-right font-semibold">{formatEUR(Money.of(o.totalHt))}</dd>
+      <dd className="num text-right font-semibold">{unknown ? PRICE_TO_CONFIRM : formatEUR(Money.of(o.totalHt))}</dd>
       {without && (
         <dd className="col-span-2 text-right text-warning" data-order-unpriced>
           {without}
         </dd>
       )}
-      {vat.rates.map((r) => (
+      {(unknown ? [] : vat.rates).map((r) => (
         <div key={r.rate} className="contents" data-order-vat={r.label}>
           <dt className="text-muted">
             TVA {r.label} sur {formatEUR(r.ht)}
@@ -116,7 +119,8 @@ export function TotauxCommande({ v }: { v: OrderView }) {
               </dd>
             </>
           )
-        : lines.length > 0 && (
+        : lines.length > 0 &&
+          !unknown && (
             <>
               <dt className="font-semibold">Total commandé TTC</dt>
               <dd className="num text-right font-semibold" data-order-ttc>

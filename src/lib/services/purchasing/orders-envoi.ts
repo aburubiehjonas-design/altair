@@ -3,7 +3,7 @@ import { aLieu } from "@/lib/format/lieu";
 import { lineQuantityText, supplierComment } from "@/lib/purchasing/order-note";
 import { orderPdfFileName } from "@/lib/purchasing/order-pdf-link";
 import { parisDate } from "@/lib/team/clock";
-import { unpricedInTotal } from "@/lib/purchasing/unpriced-note";
+import { PRICE_TO_CONFIRM, noPriceKnown, unpricedInTotal } from "@/lib/purchasing/unpriced-note";
 import { orderVat } from "@/lib/purchasing/product-vat";
 import { customerRefFor } from "@/lib/services/purchasing/supplier-customer-refs";
 import { and, eq } from "drizzle-orm";
@@ -27,7 +27,8 @@ export function orderEmailText(
     (l) => `- ${l.name}${l.supplierRef ? ` (réf. ${l.supplierRef})` : ""} : ${lineQuantityText(l.line, l.unit)}`,
   );
   const comment = supplierComment(o.order.comment);
-  const without = unpricedInTotal(o.lines.map((l) => l.line.unitPriceHt));
+  const prices = o.lines.map((l) => l.line.unitPriceHt);
+  const without = unpricedInTotal(prices);
   const date = o.order.expectedDate.split("-").reverse().join("/");
   return {
     subject: `Commande ${o.order.number ?? ""} — ${orgName} — livraison le ${date}`.replace(/\s+/g, " "),
@@ -40,7 +41,9 @@ export function orderEmailText(
       ``,
       o.customerRef ? `Notre numéro client : ${o.customerRef}` : "",
       comment ? `Commentaire : ${comment}` : "",
-      `Montant estimé : ${Money.of(o.order.totalHt).toFixed().replace(".", ",")} € HT${without ? ` (${without})` : ""}.`,
+      noPriceKnown(prices)
+        ? `Montant : ${PRICE_TO_CONFIRM}.`
+        : `Montant estimé : ${Money.of(o.order.totalHt).toFixed().replace(".", ",")} € HT${without ? ` (${without})` : ""}.`,
       ``,
       `Cordialement,`,
     ]

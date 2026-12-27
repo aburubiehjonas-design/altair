@@ -1,13 +1,26 @@
 # Feuille de route
 
+**27/12/2026 (v0.2931)** : Marketing, tours 87 à 89 : un responsable voit les clients inscrits par la carte de fidélité ; le rapport du mois compte la fidélité et la publicité.
+
 **27/12/2026 (v0.2915)** : Marketing, tours 84 à 86 : client connu et allergie dits sur chaque demande de groupe, demandes de groupe sur la fiche client et au rapport du mois, réservation refusée un jour de congés sauf accord.
 
+**27/12/2026 (v0.2928.0)** : HACCP, audit 360°, tours 90 à 92 : un relevé n'est plus bloqué quand la plage d'un frigo change pendant la tournée ; équipement à corriger visible malgré le filtre de zone ; durées de refroidissement et export des livraisons plus clairs (C01-369 à 372).
 **27/12/2026 (v0.2896)** : Marketing, tours 81 à 83 : groupes acceptés gardés à l'écran jusqu'à leur jour et rappelés à l'accueil tant qu'ils ne sont pas notés, ce qui est déjà pris dit sur chaque demande.
 
 **27/12/2026 (v0.2899.0)** : Cybersécurité, tours 127 à 129 : chaque personne passe quelques pages à la fois pour laisser le site aux autres, caractères invisibles retirés des fichiers importés.
 **27/12/2026 (v0.2903.0)** : Aide, audit 360°, tours 111 à 113 : quatorze guides (compte et publication Xiaohongshu, informations de l'employeur, heures pointées, marge d'un plat, documents d'un salarié…) et sept guides complétés jusqu'au dernier bouton.
 **27/12/2026 (v0.2910)** : Google, tours 76 à 81 : un fait grave raconté dans un avis à 4 ou 5 étoiles attend une personne, langue des avis courts, attente et plats mieux compris dans les réponses, titre et horaires de la page publique.
 
+**27/12/2026 (v0.2917.0)** : Cybersécurité, tours 130 à 132 : les envois de formulaires d'une même personne passent chacun à leur tour, comme les pages.
+**27/12/2026 (v0.13910.0)** : Cybersécurité, tours 127 à 129 : chaque personne passe quelques pages à la fois pour laisser le site aux autres, caractères invisibles retirés des fichiers importés.
+**27/12/2026 (v0.2920.0)** : Sécurité, tours 102 à 104 : l'équipe dit « toujours en panne » ou ajoute une précision, et ne lit plus d'étapes de devis inventées.
+**27/12/2026 (v0.2922.0)** : Aide, audit 360°, tours 114 à 116 : onze guides, bons gestes proposés sur onze sortes de fiches ouvertes, trente questions nouvelles posées à la recherche.
+
+**27/12/2026 (v0.13780.0)** : Aide, audit 360°, tours 111 à 113 : quatorze guides (compte et publication Xiaohongshu, informations de l'employeur, heures pointées, marge d'un plat, documents d'un salarié…) et sept guides complétés jusqu'au dernier bouton.
+
+**27/12/2026 (v0.2896)** : Marketing, tours 81 à 83 : groupes acceptés gardés à l'écran jusqu'à leur jour et rappelés à l'accueil tant qu'ils ne sont pas notés, ce qui est déjà pris dit sur chaque demande.
+
+**27/12/2026 (v0.2921.0)** : Achats, audit 360°, tours 75 à 78 : un bon sans prix connu dit « à confirmer », les bons et demandes d'avoir se lisent en entier au téléphone, et un fournisseur à long délai se règle au panier.
 **27/12/2026 (v0.2871)** : Marketing, tours 78 à 80 : groupes du Club dits à l'accueil, sur la page Réservations et par IA.LTAIR, et rappelés s'ils tombent un jour de fermeture.
 **27/12/2026 (v0.2882.0)** : Cybersécurité, audit 360°, tours 124 à 126 : enregistrement des très gros PDF sans arrêter le site (toute l'application), polices sans nombre dans « PDF en Excel », composants et serveur vérifiés à jour.
 
