@@ -65,18 +65,25 @@ const WITHOUT_COMMENT: Record<string, string> = {
 const MARK =
   /\bv0\.\d|\b[A-Z]{1,8}(-[A-Z]+)*-?\d+-?\d*\b(?!\s*mois)|\b[A-Z]{2,}(-[A-Z]{2,})+\b|\baudit\b|\b(lots?|tour|chantier) \d|étape \d|demande (du porteur|de Jonas)|^\d{1,2}\/\d{1,2}(\/\d{4})?$/i;
 
+/** Phrase coupée au milieu d'une citation (« Que faire à Paris ? ») : elle s'arrête avant. Sans expression régulière lente. */
+function sansCitationCoupee(t: string): string {
+  const debut = t.indexOf("«", t.lastIndexOf("»") + 1);
+  if (debut < 0) return t;
+  const avant = t.slice(0, debut).trimEnd();
+  return avant.endsWith(":") ? avant.slice(0, -1).trimEnd() : avant;
+}
+
 /** La phrase sans ses repères techniques : une parenthèse garde ce qu'elle dit d'autre. */
 export function plainRole(role: string): string {
-  const v = role
-    .replace(/\s*\(([^()]*)\)/g, (_, inner: string) => {
-      const kept = inner.split(/,\s+/).filter((p) => !MARK.test(p));
-      return kept.length ? ` (${kept.join(", ")})` : "";
-    })
-    .replace(/^[A-Z]{1,8}\d*-\d+\s*:\s*/, "")
-    .replace(/\s+depuis la v0\.\d+(\.\d+)?/g, "")
-    // Phrase coupée au milieu d'une citation (« Que faire à Paris ? ») : elle s'arrête avant.
-    .replace(/\s*:?\s*«[^»]*$/, "")
-    .trim();
+  const v = sansCitationCoupee(
+    role
+      .replace(/\s*\(([^()]*)\)/g, (_, inner: string) => {
+        const kept = inner.split(/,\s+/).filter((p) => !MARK.test(p));
+        return kept.length ? ` (${kept.join(", ")})` : "";
+      })
+      .replace(/^[A-Z]{1,8}\d*-\d+\s*:\s*/, "")
+      .replace(/\s+depuis la v0\.\d+(\.\d+)?/g, ""),
+  ).trim();
   return v.charAt(0).toUpperCase() + v.slice(1);
 }
 
