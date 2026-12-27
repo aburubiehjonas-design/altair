@@ -5761,7 +5761,7 @@ const APRES_UNE_REGLE: readonly {
     mots: seule(
       "(?:et )?(?:comment |par qui )?(?:je |on )?(?:le |la )?(?:remplace|remplacer)(?: comment)?|(?:et )?(?:comment |par qui )(?:je |on )?(?:fais |fait )?(?:pour )?(?:le |la )?(?:remplace|remplacer)",
     ),
-    dite: /(?<= |^)(?:chef|cuisini\w+|serveu\w+|salariee?|second|barman|plongeu\w+)(?= ).*(?<= )(?:demissionne\w*|part (?:dans|bientot|a la fin|fin|en)|(?:veut|va) (?:partir|quitter|demissionner))(?= |$)/,
+    dite: /(?<= |^)(?:chef|cuisini\w+|serveu\w+|salariee?|second|barman|plongeu\w+)(?= ).*(?<= )(?:demissionne\w*|part (?:dans|bientot|a la fin|fin|en))(?= |$)/,
     question: (_, d) =>
       `comment recruter un ${/(?<= |^)(chef|cuisini\w+|serveu\w+|second|barman|plongeu\w+)(?= |$)/.exec(d)?.[0].replace("chef", "cuisinier") ?? "salarie"}`,
   },
