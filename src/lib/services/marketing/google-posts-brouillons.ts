@@ -346,7 +346,7 @@ export async function expireGoogleDrafts(
             establishmentId,
             `${toTell} actualité${toTell > 1 ? "s" : ""} Google non publiée${toTell > 1 ? "s" : ""} à temps`,
             `Google n'a pas pu ${toTell > 1 ? "les recevoir à leur heure" : "la recevoir à son heure"} (accès en attente ou erreur) : ${toTell > 1 ? "elles ont" : "elle a"} expiré pour ne pas publier un contenu périmé.`,
-            "/reputation/actualites",
+            "/reputation/actualites#non-publiees",
           );
         return n;
       });

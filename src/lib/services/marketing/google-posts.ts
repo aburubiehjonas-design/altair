@@ -15,7 +15,7 @@
  *   rien n'est envoyé ; l'actualité reste « planifiée, en attente d'accès » sans consommer d'essai.
  * Droits : `reviews.view` (voir), `reviews.manage` (régler, rédiger, valider, publier). Chaque écriture est auditée.
  */
-import { eq, and, inArray, gte, lt, asc, desc, sql, type SQL } from "drizzle-orm";
+import { eq, and, inArray, gte, lt, asc, desc, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
@@ -133,17 +133,19 @@ export const OUTSIDE_MAX = 200;
 
 /**
  * Hors du calendrier de la page (tour 111 de l'appli MARKETING) : prévues après `to`, et publiées avant `from`. Sans elles, une
- * actualité programmée dans trois semaines ou une offre encore en ligne depuis deux mois n'était visible nulle part.
+ * actualité programmée dans trois semaines ou une offre encore en ligne depuis deux mois n'était visible nulle part. Et
+ * `dropped` : non publiées ou retirées, que l'alerte « non publiée à temps » annonce et dont le texte se reprend.
  */
 export async function googlePostsOutside(
   ctx: AccessContext,
   establishmentIds: string[],
   from: string,
   to: string,
+  now = new Date(),
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "reviews.view");
-  if (!establishmentIds.length) return { later: [], older: [] };
+  if (!establishmentIds.length) return { later: [], older: [], dropped: [] };
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
   const read = (side: SQL | undefined, order: SQL) =>
     dbx
@@ -153,16 +155,29 @@ export async function googlePostsOutside(
       .where(and(eq(P.organizationId, ctx.organizationId), inArray(P.establishmentId, establishmentIds), side))
       .orderBy(order)
       .limit(OUTSIDE_MAX);
-  const [later, older] = await Promise.all([
+  const today = parisDay(now);
+  const [later, older, dropped] = await Promise.all([
     read(
       and(eq(P.status, "planifie"), gte(P.scheduledFor, parisInstant(addDaysIso(to, 1), "00:00"))),
       asc(P.scheduledFor),
     ),
     read(and(eq(P.status, "publie"), lt(P.scheduledFor, parisInstant(from, "00:00"))), desc(P.scheduledFor)),
+    // Expirées, annulées ou retirées depuis 30 jours, sauf celles que le calendrier montre déjà (tour 114).
+    read(
+      and(
+        inArray(P.status, ["expire", "annule", "retire"]),
+        gte(P.updatedAt, new Date(now.getTime() - 30 * 86_400_000)),
+        or(
+          lt(P.scheduledFor, parisInstant(today, "00:00")),
+          gte(P.scheduledFor, parisInstant(addDaysIso(to, 1), "00:00")),
+        ),
+      ),
+      desc(P.updatedAt),
+    ),
   ]);
   const dated = (rows: typeof later) =>
     rows.map((r) => ({ ...r, day: parisDay(r.scheduledFor), time: parisTime(r.scheduledFor) }));
-  return { later: dated(later), older: dated(older) };
+  return { later: dated(later), older: dated(older), dropped: dated(dropped) };
 }
 
 /* Saisie : contenu d'une actualité (formulaire). */

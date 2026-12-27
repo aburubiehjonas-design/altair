@@ -885,6 +885,20 @@ describe("fin de l'accès Google et isolation", () => {
     const r = await googlePostsOutside(A.ctx, [est1], "2026-11-01", "2026-12-14");
     expect(r.later.map((p) => p.id)).toEqual([loin]);
     expect(r.older.map((p) => p.id)).toEqual([vieux]);
+    // Expirée, annulée ou retirée : listée 30 jours, sauf si le calendrier la montre déjà (tour 114).
+    await db
+      .update(schema.googlePosts)
+      .set({ status: "expire", scheduledFor: new Date("2026-11-29T10:00:00Z"), updatedAt: T })
+      .where(eq(schema.googlePosts.id, vieux));
+    const non = async (now: Date) =>
+      (await googlePostsOutside(A.ctx, [est1], "2026-11-01", "2026-12-14", now)).dropped.map((p) => p.id);
+    expect(await non(T)).toContain(vieux);
+    expect(await non(new Date(T.getTime() + 31 * 86_400_000))).not.toContain(vieux);
+    await db
+      .update(schema.googlePosts)
+      .set({ scheduledFor: new Date("2026-12-05T10:00:00Z") })
+      .where(eq(schema.googlePosts.id, vieux));
+    expect(await non(T)).not.toContain(vieux);
     // Le dernier jour du calendrier n'est pas répété.
     expect((await googlePostsOutside(A.ctx, [est1], "2026-11-01", "2027-03-03")).later).toEqual([]);
     await expect(googlePostsOutside(A.ctx, [estB], "2026-11-01", "2026-12-14")).rejects.toThrow();
