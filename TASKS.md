@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.11930.0 (audit 360°, chantier 11, tours 92 à 94) : fuseau horaire étranger, noms difficiles et formulaires enregistrés sans changement essayés ; prix d'un fournisseur archivé exportables, émoji composé gardé dans le nom du compte (C11-135, C11-136).
+- [x] v0.2817.0 (audit 360°, chantier 11, tours 92 à 94) : fuseau horaire étranger, noms difficiles et formulaires enregistrés sans changement essayés ; prix d'un fournisseur archivé exportables, émoji composé gardé dans le nom du compte (C11-135, C11-136).
 - [x] v0.11520.0 (audit 360°, chantier 11, tours 89 à 91) : fiches incomplètes et gros volumes essayés sur toutes les pages ; allergènes en salle et recherche d'un produit plus rapides sur de longues listes (C11-133, C11-134).
 - [x] Audit 360°, chantier 04 Marketing, tour 68 (v0.2770) : allergie dite sans détail à qui ne lit pas la fiche (C04-302, C04-303).
 - [x] v0.2791.0 : audit 360°, chantier 13, tours 112 à 114 : pauses du site sur de très gros fichiers (C13-225), deux essais de robustesse.
