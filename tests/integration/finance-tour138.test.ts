@@ -84,7 +84,7 @@ describe("Questions d'argent (C19-373 à C19-378)", () => {
     expect((await poser("combien j'économise si j'enlève un serveur")).titre).toBe("Coût moyen d'un salarié");
   });
   it.each(["quelle est ma marge par mois", "taux de marge par mois"])("« %s » : chaque mois", async (q) => {
-    expect((await poser(q)).contexte.periode).toContain("12 derniers mois");
+    expect((await poser(q)).contexte?.periode).toContain("12 derniers mois");
   });
   it("ventes par heure travaillée, et non les heures", async () => {
     expect((await poser("combien je facture par heure travaillée")).titre).toBe("Ventes par heure travaillée");
