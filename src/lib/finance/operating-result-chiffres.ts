@@ -226,6 +226,7 @@ export function chiffresDuResultat(
     evidenceSales,
     byCat,
     usedExpenses,
+    chargeConnue,
     forecastPart,
     chargesHt,
     cat,
@@ -245,7 +246,7 @@ export function chiffresDuResultat(
   } = l;
   const result = revenueHt.sub(chargesHt);
   // Aucune charge connue (premiers jours du mois) : les ventes seules ne sont pas un résultat (FIN-RESULT-001, C19-352).
-  const connu = s.length > 0 && usedExpenses.some((e) => e.source !== "stock_transfer");
+  const connu = s.length > 0 && chargeConnue;
   const statut = connu ? (forecastPart.isZero() ? "estimated" : "forecast") : "missing";
   const alertes = s.length && !connu ? [NO_CHARGE_WARNING, ...warnings] : warnings;
 

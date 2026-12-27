@@ -28,6 +28,7 @@ export function linesPurchasesGap(
   );
 }
 
+const SANS_BENEFICE = "Le bénéfice ne peut pas encore être estimé.";
 type Couts = Record<"costOfGoods" | "payroll" | "otherCharges" | "revenueHt", { value: string | null }>;
 const POSTES = [
   ["costOfGoods", "marchandises"],
@@ -42,9 +43,9 @@ export function missingCosts(cur: Couts, usual: Couts | null | undefined): strin
   if (!usual || cur.revenueHt.value === null || usual.revenueHt.value === null) return [];
   return POSTES.filter(([k]) => cur[k].value === null && usual[k].value !== null).map(([, nom]) => nom);
 }
-/** La même phrase à l'écran, dans « En bref » et dans les fichiers. */
-export const missingCostsText = (posts: readonly string[]) =>
-  `Pas encore de chiffre pour : ${posts.join(", ")}. Le bénéfice est donc trop beau.`;
+/** La même phrase à l'écran, dans « En bref » et dans les fichiers. `estime` : faux quand le bénéfice est « Donnée manquante » (C19-360). */
+export const missingCostsText = (posts: readonly string[], estime = true) =>
+  `Pas encore de chiffre pour : ${posts.join(", ")}. ${estime ? "Le bénéfice est donc trop beau." : SANS_BENEFICE}`;
 
 /**
  * Coûts sans aucun chiffre, ni sur la période ni sur la comparaison (C19-292) : le bénéfice ne les a pas retirés. Avec les seules
@@ -55,8 +56,8 @@ export function uncountedCosts(cur: Couts, usual: Couts | null | undefined): str
   const dits = missingCosts(cur, usual);
   return POSTES.filter(([k, nom]) => cur[k].value === null && !dits.includes(nom)).map(([, nom]) => nom);
 }
-export const uncountedCostsText = (posts: readonly string[]) =>
-  `Aucun chiffre pour : ${posts.join(", ")}. Le bénéfice ne les compte pas.`;
+export const uncountedCostsText = (posts: readonly string[], estime = true) =>
+  `Aucun chiffre pour : ${posts.join(", ")}. ${estime ? "Le bénéfice ne les compte pas." : SANS_BENEFICE}`;
 
 /** Part de référence en dessous de laquelle on ne conclut rien (restaurant sans achats de marchandises). */
 const MIN_USUAL_PCT = new D(10);
