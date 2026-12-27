@@ -30,7 +30,8 @@ import { addDays } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 
 const PANNES = lire("pannes?");
-const SOUVENT = lire("(?:le |la )?plus (?:souvent|de pannes)|souvent|(?:combien|nombre) (?:de fois|de pannes)");
+/** « Combien de fois le frigo est tombé en panne ? » reste au suivi des pannes, qui nomme l'appareil. */
+const SOUVENT = lire("(?:le |la )?plus (?:souvent|de pannes)|souvent|(?:combien|nombre) de pannes");
 const REPAREES = lire("reparee?s?|resolues?|terminees?");
 const EN_COURS = lire("en cours|ouvertes?|restent?|pas (?:encore )?reparee?s?|non reparee?s?|a reparer|en ce moment");
 const DEPUIS = lire("depuis (?:quand|combien de temps)");
