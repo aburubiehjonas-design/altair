@@ -12,6 +12,7 @@ import {
   allowedNext,
   parisHHMM,
   parisCandidates,
+  CLOCK_KIND_LABEL,
 } from "@/lib/team/clock";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -114,6 +115,13 @@ const PUNCH_AUDIT: Record<PunchSource, string> = {
   qr: "clock.punch_qr",
   telephone: "clock.punch_phone",
 };
+/** Pointage refusé car il ne suit pas le dernier. Sur le téléphone, la page a pu rester ouverte pendant un pointage à la borne. */
+function wrongOrder(source: PunchSource, at: Date | null, last: ClockKind | null): string {
+  if (source === "borne") return "Ce pointage ne suit pas le précédent : actualisez la borne.";
+  const next = source === "qr" ? "scannez à nouveau le code de la borne" : "choisissez un bouton ci-dessous";
+  if (!last || !at) return `Ce pointage ne suit pas le précédent : ${next}.`;
+  return `Rien n'est enregistré : votre dernier pointage est « ${CLOCK_KIND_LABEL[last]} » à ${parisHHMM(at).replace(":", " h ")}. Pour la suite, ${next}.`;
+}
 type Proof = { data: Buffer; mime: string };
 /**
  * Pointage et preuves (signature, photo) ensemble ou pas du tout : enregistrés l'un après l'autre, une panne entre les deux
@@ -146,7 +154,7 @@ export async function record(
     const mine = await dayEvents(ctx, establishmentId, [day], tx, e.id);
     const last = (mine[mine.length - 1]?.kind ?? null) as ClockKind | null;
     if (!allowedNext(last).includes(kind))
-      throw new ClockError("Ce pointage ne suit pas le précédent : actualisez la borne.");
+      throw new ClockError(wrongOrder(source, last && mine[mine.length - 1]!.at, last));
     if (last && now.getTime() - mine[mine.length - 1]!.at.getTime() < 60_000)
       throw new ClockError("Pointage déjà enregistré il y a moins d'une minute.");
     const [row] = await tx

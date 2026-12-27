@@ -197,7 +197,7 @@ export async function regenerateGooglePostAction(_p: FormState, f: FormData): Pr
         ? `Nouveau texte bloqué : mot interdit (« ${r.blocked[0]} »).`
         : r.generator === "ia"
           ? "Nouveau texte proposé par l'IA."
-          : "Texte refait par le modèle ALTAIR (IA non disponible).",
+          : "Autre texte proposé par ALTAIR.",
     );
   } catch (e) {
     return fail(e);

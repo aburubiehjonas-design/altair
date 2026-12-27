@@ -81,6 +81,43 @@ describe("automatisations", () => {
     expect(attente).toHaveLength(1);
     expect(attente[0]!.title).toBe("Lina Exemple : arrivée 40 min après le shift prévu");
     expect(await messages("automatisation_a_valider")).toHaveLength(1);
+    // C16-216 : un second retard, le message précédent encore non lu : un seul reste, et il compte les deux.
+    const tom = (
+      await createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        firstName: "Tom",
+        birthName: "Exemple",
+        contract: {
+          kind: "cdi",
+          startDate: "2020-01-06",
+          position: "Serveur",
+          weeklyHours: "35",
+          hourlyRateGross: "13",
+        },
+      })
+    ).id;
+    await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: tom,
+      date: JOUR,
+      startTime: "10:00",
+      endTime: "15:00",
+    });
+    await db.insert(schema.clockEvents).values({
+      organizationId: A.org.id,
+      establishmentId: est,
+      employeeId: tom,
+      day: JOUR,
+      kind: "in",
+      at: new Date(`${JOUR}T10:30:00+01:00`),
+      source: "borne",
+      status: "ok",
+      createdBy: A.userId,
+    });
+    await runAutomations(A.org.id, JOUR, 12, db, midi);
+    const unread = (await messages("automatisation_a_valider")).filter((m) => !m.readAt);
+    expect(unread.map((m) => m.title)).toEqual(["Retards : 2 situations à valider"]);
   });
 
   it("panne et entretien en retard : une demande d'intervention chacun, jamais en double", async () => {
@@ -215,11 +252,11 @@ describe("lectures", () => {
 
   it("tableau des entretiens : l'échéance légale en retard se voit, puis passe en « planifié », sans charger les signatures", async () => {
     const avant = await reviewBoard(A.ctx, [est], JOUR);
-    expect(avant.rows.map((r) => r.employee.id)).toEqual([lina]);
+    const deLina = avant.rows.find((r) => r.employee.id === lina)!;
     expect(avant.late).toBeGreaterThan(0);
     await planReview(A.ctx, {
       employeeId: lina,
-      kind: avant.rows[0]!.due[0]!.kind,
+      kind: deLina.due[0]!.kind,
       scheduledOn: "2026-12-20",
       reviewerId: A.userId,
     });

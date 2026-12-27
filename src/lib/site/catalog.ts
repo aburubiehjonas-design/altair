@@ -688,7 +688,7 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
       },
       {
         title: "Tablettes par établissement",
-        text: "Chaque site a ses tablettes appairées, qui s'ouvrent directement sur son HACCP ou sa pointeuse.",
+        text: "Chaque site a ses propres tablettes, qui s'ouvrent directement sur son HACCP ou sa pointeuse.",
       },
       {
         title: "Achats et stocks partagés",

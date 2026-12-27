@@ -1,5 +1,6 @@
 "use client";
 /** Formulaires des méthodes de refroidissement (page « Méthodes »), à part des écrans de suivi. */
+import { useActionGardee } from "@/components/ui/action-gardee";
 import { useActionState, useState } from "react";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { archiveCoolingMethodAction, saveCoolingMethodAction } from "./actions";
@@ -164,7 +165,7 @@ export function MethodForm({
 }
 
 export function ArchiveMethod({ id, archived }: { id: string; archived: boolean }) {
-  const [s, action, pending] = useActionState(sansCoupure(archiveCoolingMethodAction), idle);
+  const [s, action, pending] = useActionGardee(archiveCoolingMethodAction);
   const submit = useKeptSubmit(s, action);
   return (
     <form action={action} onSubmit={submit} className="inline">

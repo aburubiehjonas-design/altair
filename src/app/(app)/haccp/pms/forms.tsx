@@ -1,9 +1,10 @@
 "use client";
+import { useActionGardee } from "@/components/ui/action-gardee";
 import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { KeptSelect } from "@/components/ui/kept-select";
 import { ChampsLus } from "@/components/ui/champs-lus";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { Alert, Badge } from "@/components/ui/primitives";
 import { CCP_QUESTIONS, CCP_QUESTIONS_SHORT, decideCcp, type CcpClass } from "@/lib/haccp/ccp-tree";
 import {
@@ -51,7 +52,9 @@ export function PmsSettingsForm({
   settings: Settings;
   waterSources: readonly { code: string; label: string }[];
 }) {
-  const [s, action, pending] = useActionState(sansCoupure(savePmsSettingsAction), idle);
+  // Premier réglage complet : le volet se referme, sa réponse partait avec lui (tour 107).
+  const vu = useRef<HTMLDivElement>(null);
+  const [s, action, pending] = useActionGardee(savePmsSettingsAction, undefined, vu);
   return (
     <form action={action} className="space-y-4" data-testid="pms-settings">
       <input type="hidden" name="establishmentId" value={establishmentId} />
@@ -123,7 +126,7 @@ export function PmsSettingsForm({
       >
         {pending ? "Enregistrement…" : "Enregistrer"}
       </button>
-      <div aria-live="polite">
+      <div aria-live="polite" ref={vu}>
         {s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}
       </div>
     </form>

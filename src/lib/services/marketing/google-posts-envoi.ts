@@ -1,3 +1,4 @@
+import { reviewLanguage } from "@/lib/reputation/reply-safety";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { chacun } from "@/lib/ops/chacun";
 import { eq, and, isNull, sql, asc, inArray, lte, lt } from "drizzle-orm";
@@ -505,7 +506,12 @@ async function publishOne(
     sent = await createLocalPost(
       token,
       loc,
-      inputOf({ ...claimed, ctaUrl }, imageUrl, claimed.generator === "modele" ? "fr" : (st?.language ?? "fr")),
+      inputOf(
+        { ...claimed, ctaUrl },
+        imageUrl,
+        // Langue du texte lui-même : écrit à la main en français, il partait annoncé en anglais selon les réglages.
+        claimed.generator === "modele" ? "fr" : (reviewLanguage(claimed.summary) ?? st?.language ?? "fr"),
+      ),
       f,
     );
   } catch (e) {

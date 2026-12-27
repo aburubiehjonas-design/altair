@@ -1,5 +1,6 @@
 /** Audit 360°, chantier 06, tours 43, 48 et 52 : accident avec arrêt à déclarer, accident bénin qui ne l'est plus. Données fictives. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { setPreference } from "@/lib/services/core/notification-preferences";
 import { and, eq, like, sql } from "drizzle-orm";
 import { effectivePermissions } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -92,6 +93,15 @@ describe("accident avec arrêt, à déclarer sous 48 heures (C06-151)", () => {
 
   it("cloche : une seule fois, même dans un restaurant sans aucun document, sans nom", async () => {
     const at = new Date(now);
+    // C16-217 : sujet coupé par tous, elle n'est pas notée comme envoyée et repart ensuite.
+    const cut = async (enabled: boolean) => {
+      for (const who of [A.ctx])
+        for (const channel of ["in_app", "email", "push"] as const)
+          await setPreference(who, { category: "securite_restaurant", channel, enabled });
+    };
+    await cut(false);
+    expect(await runSafetyReminders(at, 11)).toBe(0);
+    await cut(true);
     await runSafetyReminders(at, 11);
     await runSafetyReminders(at, 12);
     const rows = await db

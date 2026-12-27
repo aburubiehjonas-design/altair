@@ -709,6 +709,18 @@ describe("aide : questions tapées en plein service", () => {
     ["qui travaille avec moi demain", "voir-qui-travaille-avec-moi"],
     ["qcm", "repondre-au-qcm"],
     ["deconnexion", "me-deconnecter"],
+    ["je n'ai plus d'abonnement navigo", "arreter-mon-abonnement-de-transport"],
+    ["nouveau navigo", "envoyer-mon-justificatif-de-transport"],
+    ["enregistrer ma signature", "enregistrer-ma-signature"],
+    ["signer mon contrat", "signer-un-document"],
+    ["quelle convention collective on a", "lire-laffichage-du-restaurant"],
+    // Tours 72 à 74.
+    ["mettre le planning dans l'agenda de mon téléphone", "mettre-mon-planning-dans-mon-agenda"],
+    ["on m'a volé mon téléphone", "deconnecter-mon-telephone-perdu"],
+    ["je vais être papa", "demander-une-absence"],
+    ["je veux deux semaines en août", "demander-une-absence"],
+    ["on m'a changé mes horaires sans me prévenir", "voir-mon-planning"],
+    ["justificatif de domicile", "envoyer-un-papier-a-mon-responsable"],
   ])("salarié : « %s »", (q, slug) => {
     expect(searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS).guides[0]?.slug).toBe(slug);
   });
@@ -737,5 +749,29 @@ describe("aide : questions tapées en plein service", () => {
     expect(ask("qui travaille demain", true).guides[0]?.slug).toBe("voir-qui-travaille-avec-moi");
     expect(ask("qui travaille demain", false).missing).toMatch(/seulement vos horaires/);
     expect(ask("qui travaille demain", false).guides).toEqual([]);
+  });
+
+  it("tour 73 : un salarié qui part, se plaint ou demande un droit a une réponse, pas un guide à côté", () => {
+    const ask = (q: string) => searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS);
+    expect(ask("je démissionne").missing).toMatch(/démission/);
+    expect(ask("je démissionne").guides).toEqual([]);
+    expect(ask("j'arrête le mois prochain").missing).toMatch(/démission/);
+    expect(ask("mon chef me parle mal").missing).toMatch(/inspection du travail/);
+    expect(ask("j'ai travaillé le 1er mai").missing).toMatch(/payé double/);
+    expect(ask("est-ce que je travaille le 1er mai").guides[0]?.slug).toBe("voir-mon-planning");
+    expect(ask("solde de tout compte").missing).toMatch(/fin du contrat/);
+    expect(ask("qui voit mes données").missing).toMatch(/jamais votre salaire/);
+    expect(ask("i want to see my schedule").missing).toMatch(/Translate/);
+    expect(ask("mon nom n'est pas sur la borne").missing).toMatch(/responsable/);
+  });
+  it("tour 73 : gérant, majorations, URSSAF et retour en arrière", () => {
+    const ask = (q: string) => searchHelp(q, manager);
+    expect(ask("le 1er mai est payé double").guides[0]?.slug).toBe("envoyer-la-paie-a-la-comptable");
+    expect(ask("on est ouvert le 1er mai").guides[0]?.slug).toBe("indiquer-les-jours-fermes");
+    expect(ask("urssaf ce mois ci combien").missing).toMatch(/urssaf\.fr/);
+    expect(ask("cotisations urssaf à payer").guides[0]?.slug).toBe("noter-une-depense-a-venir");
+    expect(ask("annuler ce que je viens de faire").missing).toMatch(/dernière action/);
+    expect(ask("coupure de courant cette nuit").guides[0]?.slug).toBe("traiter-une-action-corrective");
+    expect(ask("copier la semaine dernière").guides[0]?.slug).toBe("faire-le-planning");
   });
 });
