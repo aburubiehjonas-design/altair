@@ -104,6 +104,22 @@ describe("mot de l'équipe sur une panne (C06-270)", () => {
     expect((await issuesTakenBy(A.ctx, [{ id, status: "ouvert" }])).size).toBe(0);
   });
 
+  it("trois mots sur la même panne : une seule alerte non lue, la dernière (C16-298)", async () => {
+    const id = await breakdown("Hotte bruyante", cook);
+    await addPrecision(cook, id, "Elle vibre");
+    await addPrecision(cook, id, "Elle fume");
+    const rows = await db
+      .select({ body: schema.notifications.body, readAt: schema.notifications.readAt })
+      .from(schema.notifications)
+      .where(
+        and(eq(schema.notifications.userId, A.userId), eq(schema.notifications.href, `/maintenance/pannes/${id}`)),
+      );
+    expect(rows).toHaveLength(3);
+    const unread = rows.filter((r) => !r.readAt);
+    expect(unread).toHaveLength(1);
+    expect(unread[0]!.body).toContain("Hotte bruyante : Elle fume");
+  });
+
   it("notée réparée à tort : elle se rouvre, avec ce que la personne a vu", async () => {
     const id = await breakdown("Brûleur éteint", cook);
     await recordIntervention(A.ctx, {

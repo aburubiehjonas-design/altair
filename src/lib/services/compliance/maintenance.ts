@@ -536,6 +536,13 @@ export async function tellIssue(
     .select({ name: schema.users.displayName })
     .from(schema.users)
     .where(eq(schema.users.id, ctx.userId));
+  // Précision de l'équipe (C16-298) : elle remplace l'alerte encore non lue, au lieu d'en empiler une par mot écrit.
+  if (how === "complétée")
+    await settleNotifications(tx, ctx.organizationId, {
+      kinds: ["panne_signalee", "petite_panne"],
+      href: `/maintenance/pannes/${issue.id}`,
+      userIds: to,
+    });
   const sev =
     issue.severity === "bloquant" ? "Panne bloquante" : issue.severity === "genant" ? "Panne" : "Petite panne";
   const r = await dispatchNotification(tx, ctx.organizationId, to, {

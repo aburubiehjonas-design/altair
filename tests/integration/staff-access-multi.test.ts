@@ -119,4 +119,37 @@ describe("Accès salarié : plusieurs accès à la fois, plusieurs salariés d'u
       PermissionDeniedError,
     );
   });
+
+  it("modules changés depuis sa fiche : le salarié l'apprend, sauf si rien ne change (C16-296)", async () => {
+    const eve = (
+      await createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        firstName: "Eve",
+        birthName: "Exemple",
+        email: "eve@test.local",
+        contract,
+      })
+    ).id;
+    await grantEmployeeAccess(A.ctx, eve, undefined, ["haccp"]);
+    const { userId } = await ctxOf(eve);
+    const N = schema.notifications;
+    const told = async () =>
+      (
+        await db
+          .select({ body: N.body })
+          .from(N)
+          .where(and(eq(N.userId, userId), eq(N.kind, "acces_change")))
+          .orderBy(N.createdAt)
+      ).map((n) => n.body);
+    // Premier accès : l'invitation le dit déjà.
+    expect(await told()).toEqual([]);
+    await setEmployeeAccessParts(A.ctx, eve, ["haccp"]);
+    await grantEmployeeAccess(A.ctx, eve, undefined, ["haccp"]);
+    expect(await told()).toEqual([]);
+    await setEmployeeAccessParts(A.ctx, eve, ["haccp", "commande"]);
+    expect(await told()).toEqual(["Ajouté : Commande. Vous ouvrez maintenant : HACCP, Commande."]);
+    await grantEmployeeAccess(A.ctx, eve, undefined, ["commande"]);
+    expect((await told())[1]).toBe("Retiré : HACCP. Vous ouvrez maintenant : Commande.");
+  });
 });
