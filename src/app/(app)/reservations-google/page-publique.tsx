@@ -4,14 +4,13 @@ import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import type { upcomingExceptions } from "@/lib/services/reservations/reservations-services";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, Input, Label } from "@/components/ui/primitives";
+import { serviceWhen } from "@/lib/reservations/rules";
 import { ServiceForm } from "./service-form";
 import type { googleListingInfo } from "@/lib/services/marketing/seo";
 import { closedButBookable, closedStatus } from "@/lib/seo/opening-ld";
 import { ClosedDays } from "./closed-days";
 import { openPageAction, servicesAction } from "./actions";
 import type { Reglages as ReglagesPage, Services } from "./commun";
-
-const DAY = ["", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
 
 /** La carte entière : ce qui manque, les services, les réglages, les fermetures et l'adresse. */
 export function PagePublique({
@@ -64,8 +63,7 @@ export function PagePublique({
           <ul className="mb-3 space-y-1 text-sm">
             {services.map((x) => (
               <li key={x.id} className={x.active ? "" : "text-muted line-through"}>
-                <b>{x.name}</b> · {x.weekdays.map((d) => DAY[d]).join(" ")} · {x.firstTime}–{x.lastTime} ·{" "}
-                {x.serviceCapacity ?? "sans limite de"} couv.
+                <b>{x.name}</b> · {serviceWhen(x)} · {x.serviceCapacity ?? "sans limite de"} couv.
               </li>
             ))}
           </ul>

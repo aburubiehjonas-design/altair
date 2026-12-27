@@ -41,6 +41,7 @@ export default async function GroupPage({ params }: { params: Promise<{ jeton: s
             className="rounded-[var(--radius-card)] border border-border bg-surface/80 p-6 text-sm shadow-card"
             role="alert"
           >
+            <h1 className="mb-2 text-base font-bold text-fg">Demande de groupe</h1>
             Les demandes de groupe en ligne ne sont pas disponibles pour le moment. Appelez directement le restaurant.
             {shown && (
               <div className="mt-2 flex flex-wrap items-center gap-x-4">

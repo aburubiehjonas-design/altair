@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { trend90 } from "@/lib/reputation/figures";
+import { serviceWhen } from "@/lib/reservations/rules";
 import { closedRanges } from "@/lib/reservations/closed-ranges";
 
 const x = (id: string, day: string, o: Partial<{ note: string; service: string; closed: boolean }> = {}) => ({
@@ -43,5 +44,16 @@ describe("note des 90 derniers jours", () => {
     expect(note("3.9", "5.0")).toEqual({ tone: "baisse", text: "−1,1 par rapport aux 90 jours d'avant" });
     expect(note("4.6", "4.6")).toEqual({ tone: "stable", text: "Même note que les 90 jours d'avant" });
     expect(note("4.6", null)).toBeNull();
+  });
+});
+
+describe("quand un service prend des clients", () => {
+  const when = (weekdays: number[], firstTime = "12:00", lastTime = "14:15") =>
+    serviceWhen({ weekdays, firstTime, lastTime }).replace(/\u00a0/g, " ");
+  it("jours et heures en clair", () => {
+    expect(when([1, 2, 3, 4, 5, 6, 7])).toBe("tous les jours, de 12 h à 14 h 15");
+    expect(when([6, 2, 3, 4, 5])).toBe("du mar. au sam., de 12 h à 14 h 15");
+    expect(when([5, 1, 6], "19:30", "00:00")).toBe("lun. ven. sam., de 19 h 30 à 0 h");
+    expect(when([7])).toBe("dim., de 12 h à 14 h 15");
   });
 });

@@ -50,6 +50,7 @@ export default async function ReservePage({
             className="rounded-[var(--radius-card)] border border-border bg-surface/80 p-6 text-sm shadow-card"
             role="alert"
           >
+            <h1 className="mb-2 text-base font-bold text-fg">Réservation en ligne</h1>
             La réservation en ligne n&apos;est pas disponible pour le moment. Appelez directement le restaurant.
           </div>
         ) : (
