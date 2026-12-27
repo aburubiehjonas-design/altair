@@ -7,6 +7,7 @@ import { Printer } from "lucide-react";
 import { db, schema } from "@/lib/db/pool";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { stoppedFirst } from "@/lib/admin/accidents";
 import { TOPICS } from "@/lib/admin/registers";
 import { reportToDeposit } from "@/lib/administratif/piece-action";
 import {
@@ -435,11 +436,13 @@ function AccidentsCard({
       )}
       {accidents.length > 0 && (
         <>
-          <LongList
-            first={3}
-            rows={accidents.map((a) => (
-              <AccidentRow key={a.id} a={a} today={today} />
-            ))}
+          {/* Un accident suivi d'un arrêt reste à déclarer : il passe devant, au lieu de rester sous la liste (C06-210). */}
+          <PastFold
+            empty="Aucun accident en cours."
+            rows={stoppedFirst(accidents)}
+            past={(a) => !!a.cancelledAt}
+            label="Lignes annulées ou corrigées"
+            row={(a) => <AccidentRow key={a.id} a={a} today={today} />}
           />
           <a
             href={`/administratif/securite/accidents?e=${est}`}
