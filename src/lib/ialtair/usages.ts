@@ -4370,7 +4370,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:clients?|clientes?|enfant|convive)(?: \\w+)? (?:est tombee?(?! (?:d accord|amoureu\\w*))|(?:a|vient de) (?:gliss\\w+|chut\\w+|tomber|fait un malaise)|s est (?:\\w+ )?(?:coupee?|brulee?|blessee?|fait mal|evanouie?|ebouillantee?|ouverte?))",
+        "(?:clients?|clientes?|enfant|convive) (?:\\w+ ){1,7}?et (?:il |elle )?s est (?:\\w+ )?(?:coupee?|brulee?|blessee?|fait mal)|(?:clients?|clientes?|enfant|convive)(?: \\w+)? (?:est tombee?(?! (?:d accord|amoureu\\w*))|(?:a|vient de) (?:gliss\\w+|chut\\w+|tomber|fait un malaise)|s est (?:\\w+ )?(?:coupee?|brulee?|blessee?|fait mal|evanouie?|ebouillantee?|ouverte?))",
       ),
     ],
     // « Qui appeler ? » demande un numéro, et non une liste (CA15-177).
@@ -6831,7 +6831,7 @@ const USAGES: readonly RegleDite[] = [
       titre: "Un lieu trop petit",
       texte:
         "Avant de pousser les murs, gagnez des tables : deux services avec une heure de départ annoncée, tables de deux qui se collent, plats plus rapides aux heures pleines, vente à emporter. Gardez les passages et les sorties de secours libres, et ne dépassez pas le nombre de personnes autorisé dans votre salle. Une extension en terrasse sur le trottoir demande l'accord de la mairie.",
-      page: { href: "/reservations", label: "Ouvrir les réservations" },
+      page: { href: "/reservations-google", label: "Ouvrir les réservations" },
       certitude: "partielle",
     },
   },
@@ -6891,6 +6891,45 @@ const USAGES: readonly RegleDite[] = [
       texte:
         "Dites-lui des faits précis, pas un jugement : quelle tâche, quel jour, ce que vous attendiez. Montrez le bon geste, mettez-le à côté de quelqu'un d'expérimenté, puis refaites le point dans deux semaines avec un ou deux objectifs. S'il est en période d'essai, elle sert à cela : regardez sa date de fin et le délai de prévenance dans son contrat avant de décider.",
       page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("fournisseurs?|livreurs?|poissonnier|boucher|primeur|boulanger|grossiste|maraicher|brasseur|metro"),
+      mots(
+        "(?:ne |n )?livre(?:nt)? (?:pas|plus|jamais) (?:le |les |l |en |pendant )?(?:lundis?|mardis?|mercredis?|jeudis?|vendredis?|samedis?|dimanches?|week ends?|jours? feries?|aout|matins?)|est ferme (?:le |en )(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|aout)",
+      ),
+    ],
+    sauf: mots("combien|liste"),
+    dit: {
+      titre: "Un fournisseur qui ne livre pas ce jour-là",
+      texte:
+        "Commandez la veille pour deux services, en restant sur ce qui se garde. Pour un produit fragile comme le poisson, retirez-le de la carte ce jour-là ou remplacez-le par un plat du jour. Sinon, trouvez un second fournisseur pour ce seul jour, et demandez-lui son minimum de commande et son heure de passage. Notez les jours de livraison sur sa fiche.",
+      page: { href: "/fournisseurs", label: "Ouvrir les fournisseurs" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:deux|2|mes|des|les|trois) (?:salaries|employes|serveurs|serveuses|cuisiniers|personnes)|equipe"),
+      mots("(?:se )?sont battue?s|s est battue?|en sont venus aux mains|se sont (?:frappe|tape|bagarre)\\w*"),
+    ],
+    dit: {
+      titre: "Deux salariés se sont battus",
+      texte:
+        "Séparez-les, soignez, et appelez le 17 ou le 15 s'il y a un danger ou un blessé. Une blessure au travail se déclare dans les 48 heures. Renvoyez chacun chez soi si le calme ne revient pas. Le jour même, écrivez ce que chacun et les témoins ont vu, sans prendre parti. Une sanction est possible, avec un délai de deux mois et un entretien : faites-la relire avant de l'envoyer.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("terrasse|dehors"), mots("pleut|pluie|orage|averses?|vent|tempete")],
+    sauf: mots("combien|ventes?|ca|couverts|previsions?|demain|(?:va t il|il va) pleuvoir"),
+    dit: {
+      titre: "La pluie et la terrasse",
+      texte:
+        "Comptez d'abord vos places à l'intérieur. Appelez les clients qui ont réservé dehors : proposez une table en salle, un autre horaire ou un autre jour. Gardez une ou deux tables libres en salle pour ceux qui arrivent quand même. Fermez les parasols si le vent se lève, rentrez ce qui peut s'envoler et essuyez l'entrée. Pour la prochaine fois, dites à la réservation que la terrasse dépend du temps.",
+      page: { href: "/reservations-google", label: "Ouvrir les réservations" },
       certitude: "partielle",
     },
   },

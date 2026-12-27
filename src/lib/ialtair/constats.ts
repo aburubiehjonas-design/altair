@@ -26,7 +26,7 @@ const LIEU =
 const SALE =
   "sales?|crades?|degueu\\w*|degoutante?s?|gra(?:s|sse|sses)|pleine?s? de (?:graisse|gras|poussiere|moisi\\w*|miettes|taches)|encrassee?s?|cracra|immondes?|moisi\\w*|poussiereu\\w*|sent(?:ent)? (?:mauvais|tres mauvais)|pue(?:nt)?|colle(?:nt)?|(?:pas|jamais) (?:ete |encore ete )?(?:nettoye|lave|faite?|desinfecte|vide|degraisse|propre)e?s?|(?:pas|plus) propres?";
 const APPAREIL =
-  "fours?|clim|climatisation|ventilation|chauffe (?:plats?|assiettes?)|plonge|lave (?:vaisselle|verres?|linge)|friteuses?|plaques?|piano|hottes?|extraction|grills?|salamandre|micro ondes?|machines? (?:a (?:cafe|glacons?|laver)|sous vide)|robots?|mixeurs?|batteurs?|bain marie|toaster|gaufrier|crepiere|planchas?|percolateur|tireuse|trancheuse|petrin|monte charge|monte plats?|cellule(?: de refroidissement)?";
+  "fours?|clim|climatisation|ventilation|chauffe (?:plats?|assiettes?)|plonge|lave (?:vaisselle|verres?|linge)|friteuses?|plaques?|piano|hottes?|extraction|grills?|salamandre|micro ondes?|machines? (?:a (?:cafe|glacons?|laver)|sous vide)|robots?|mixeurs?|batteurs?|bain marie|toaster|gaufrier|crepiere|planchas?|percolateur|tireuse|trancheuse|petrin|monte charge|monte plats?|cellule(?: de refroidissement)?|balances?";
 const EN_PANNE =
   "en panne|(?:marche|chauffe|fonctionne|s allume|demarre|tourne|ferme|refroidit|vidange|evacue|aspire|repond)(?:nt)? (?:plus|pas|mal)|a(?: \\w+)? lache|hs|cassee?s?|est morte?|disjoncte\\w*|fait (?:tout )?sauter|fait des etincelles";
 const PERSONNE =

@@ -2166,6 +2166,24 @@ const TROIS_MOIS = new RegExp(
 
 /** Des questions entières reposées avant toute lecture : le calcul, les limites et l'Aide les lisent aussi avec ces mots. */
 const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // Tour 116. « Je paie trop de loyer par rapport à mon chiffre ? » : sa part des ventes.
+  [
+    /^(?:est ce que )?(?:je |on |nous )(?:paie|paye|payons) (?:un )?trop (?:de |gros |cher (?:de |mon )?)?loyer(?: (?:par rapport a|pour|vu) (?:mon |mes |le |les |notre )?(?:ca|chiffre(?: d affaires)?|ventes?))?$/,
+    "mon loyer est trop cher",
+  ],
+  [
+    /^(?:il |est ce qu il )?(?:me |nous )?(?:reste|y a)(?: encore)? (?:t il )?(?:des |les )(?:salaires|paies) (?:a payer|a verser|pas payes)$/,
+    "quand payer les salaires",
+  ],
+  // « Est-ce que le mardi est rentable ? » : ce qu'il reste ce jour-là, et non le seul chiffre d'affaires.
+  [
+    /^(?:est ce que |est ce qu )?(?:le |mon |mes )?(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s? (?:est|sont)(?: il| ils)? (?:vraiment )?rentables?$/,
+    (m) => `est ce que ca vaut le coup d ouvrir le ${m[1]}`,
+  ],
+  [
+    /^(?:on |un client |une cliente |une societe |un groupe )(?:me |nous )?(?:demande|veut|voudrait|reclame) (?:une )?(?:facture|note) pour (?:une |sa |ses |des |la |les )?(?:notes? de frais|societe|entreprise|comptabilite|patron|frais)$/,
+    "un client veut une facture au nom de sa societe",
+  ],
   // « Est-ce que je dois fermer en août ? » : ce que la fermeture fait perdre, et non une facture due.
   [
     /^(?:est ce que )?(?:je |on |nous )(?:dois |doit |devrais |devrait |fais bien de |ferme |peux |peut )?(?:je )?(?:fermer )?(?:le restaurant |le resto )?en (janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)$/,

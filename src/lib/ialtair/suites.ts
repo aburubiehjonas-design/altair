@@ -5797,7 +5797,7 @@ const APRES_UNE_REGLE: readonly {
   },
   {
     mots: seule(
-      "(?:et )?(?:quel est |c est quoi |combien (?:fait|est) )?(?:le mien|le notre|la mienne)(?: (?:est (?:de )?combien|c est combien))?",
+      "(?:et )?(?:quel est |c est quoi |combien (?:fait|est) )?(?:le mien|le notre|la mienne)(?: (?:il |elle |c )?est (?:de )?(?:combien|comment|bon|bonne|bien))?",
     ),
     dite: /(?<= |^)(cout matiere|food cost|ratio matiere|ticket moyen|masse salariale|seuil de rentabilite)(?= |$)/,
     question: (_, d) =>
@@ -5822,6 +5822,32 @@ const APRES_UNE_REGLE: readonly {
     ),
     dite: /(?<= |^)augment\w+(?= ).*(?<= )\d+ ?(?:€|euros?)(?= |$)/,
     question: (_, d) => `cout d une augmentation de ${/(\d+) ?(?:€|euros?)/.exec(d)![1]} € par mois sur un an`,
+  },
+  // Tour 116. « Quelle est ma meilleure semaine ? », puis « j'avais fait combien ? » : la réponse le dit déjà.
+  {
+    mots: seule(
+      "(?:et )?(?:j |on |nous )?(?:avais|avait|avions|ai|a|avons) (?:fait )?combien|(?:et )?(?:ca faisait|c etait|pour) combien|(?:et )?combien(?: j avais fait| on avait fait)",
+    ),
+    dite: /(?<= |^)(?:pires?|meilleure?s?|plus (?:faible|forte?|mauvaise?|grosse?)) (?:semaines?|mois|journees?|jours?)(?= |$)/,
+    question: (_, d) => d,
+  },
+  {
+    mots: seule("(?:et )?(?:je |on )?(?:fais |fait )?(?:comment|quoi)(?: (?:je |on )?(?:fais|fait))?(?: ce jour la)?"),
+    dite: /(?<= |^)livre(?:nt)? (?:pas|plus|jamais)(?= |$)/,
+    question: (_, d) => d,
+  },
+  {
+    mots: seule("(?:et )?comment(?: (?:je |on )?(?:fais|fait|faire))?"),
+    dite: /(?<= |^)inventaires?(?= |$)/,
+    question: "comment faire l inventaire",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce qu |est ce que )?(?:il |elle )?(?:depasse|a depasse|est au dessus de|reste dans) (?:son contrat|ses heures|le contrat)",
+    ),
+    dite: /(?<= |^)(?:heures?|travaille)(?= |$)/,
+    question: (_, d) =>
+      `heures sup de ${/heures? (?:de |d )?(?:a fait )?([a-z]{3,}) (?:a |fait )/.exec(d)?.[1] ?? "l equipe"} ${/(?<= |^)(?:cette semaine|la semaine derniere|ce mois ci|le mois dernier)(?= |$)/.exec(d)?.[0] ?? "ce mois ci"}`,
   },
 ];
 export function relireApresUneRegle(texte: string, derniere: string): string | null {
