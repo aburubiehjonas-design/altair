@@ -134,8 +134,12 @@ export function presentEmployee(e: Employee, own: Contract[], cur: Contract, r: 
     studentYear: r.students?.get(e.id) ?? null,
     medicalVisitDate: r.sensitive ? e.medicalVisitDate : null,
     medicalVisitNextDue: r.sensitive
-      ? (nextMedicalVisit({ last: e.medicalVisitDate, next: e.medicalVisitNextDue, reinforced: e.reinforcedMedical })
-          ?.on ?? null)
+      ? (nextMedicalVisit({
+          last: e.medicalVisitDate,
+          next: e.medicalVisitNextDue,
+          reinforced: e.reinforcedMedical,
+          disability: e.disability,
+        })?.on ?? null)
       : null,
     birthDate: r.sensitive ? e.birthDate : null,
     returnVisit:

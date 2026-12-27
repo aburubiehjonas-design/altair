@@ -72,7 +72,12 @@ export async function employeeDossier(ctx: AccessContext, employeeId: string, db
     workPermitExpiry: sensitive ? e.workPermitExpiry : null,
     medicalVisitDate: sensitive ? e.medicalVisitDate : undefined,
     medicalVisitNext: sensitive
-      ? nextMedicalVisit({ last: e.medicalVisitDate, next: e.medicalVisitNextDue, reinforced: e.reinforcedMedical })?.on
+      ? nextMedicalVisit({
+          last: e.medicalVisitDate,
+          next: e.medicalVisitNextDue,
+          reinforced: e.reinforcedMedical,
+          disability: e.disability,
+        })?.on
       : undefined,
     fileCategories: [...new Set(categories)].filter((c) => c !== "sante" || sensitive),
     signedKinds: forCurrent.filter((x) => x.status === "signe").map((x) => x.kind),

@@ -330,7 +330,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
       "Remplissez « Dernière visite médicale » et « Prochaine visite médicale prévue (date saisie) ».",
       "Touchez « Enregistrer la fiche ».",
     ],
-    tip: "« À faire » rappelle la visite de reprise après une longue absence, et la suivante 5 ans après la dernière (4 ans en suivi renforcé). Le rendez-vous se prend auprès de la santé au travail.",
+    tip: "« À faire » rappelle la visite de reprise après une longue absence, et la suivante 5 ans après la dernière (3 ans avec une RQTH, 2 ans en suivi renforcé).",
     href: "/equipe",
     open: "Équipe",
     needs: ["team.view", "team.manage", "team.sensitive"],

@@ -248,6 +248,7 @@ export async function rhInspectionCheck(
                 lastVisit: e.medicalVisitDate,
                 nextDue: e.medicalVisitNextDue,
                 reinforced: e.reinforcedMedical,
+                disability: e.disability,
                 file: has(e.id, "sante"),
               }
             : null,

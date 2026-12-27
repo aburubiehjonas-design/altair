@@ -1,7 +1,7 @@
 /** Première visite médicale : une seule règle pour RH › À faire, le dossier du salarié et le contrôle (C02-259). Données fictives. */
 import { describe, expect, it } from "vitest";
 import { dossierItems, type DossierInput } from "@/lib/team/dossier";
-import { employeePieces, type PackEmployeeInput } from "@/lib/team/inspection-pack";
+import { employeePieces, packSummary, type PackEmployeeInput } from "@/lib/team/inspection-pack";
 import { firstVisitDue } from "@/lib/team/medical-visit";
 
 const pack: PackEmployeeInput = {
@@ -92,6 +92,8 @@ describe("première visite médicale", () => {
     const permit = { nationality: null, type: null, expiry: null, validFrom: null, pending: false, copy: false };
     const all = employeePieces({ ...pack, contractKind: "dirigeant", registerGaps: ["sexe"], permit });
     expect(all.map((p) => p.status)).toEqual(all.map(() => "na"));
+    const rows = [{ pieces: all }, { pieces: employeePieces(pack) }];
+    expect(packSummary(rows).employees).toBe(1);
     expect(piece("presence", {})).toMatchObject({ status: "alerte" });
   });
 });

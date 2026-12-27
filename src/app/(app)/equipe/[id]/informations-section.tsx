@@ -16,6 +16,7 @@ export function InformationsSection({ v }: { v: EmployeeView }) {
     last: e.medicalVisitDate,
     next: e.medicalVisitNextDue,
     reinforced: e.reinforcedMedical,
+    disability: e.disability,
   });
   return (
     <>

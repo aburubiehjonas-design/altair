@@ -4,13 +4,17 @@ import { dossierItems } from "@/lib/team/dossier";
 import { nextMedicalVisit } from "@/lib/team/medical-visit";
 
 describe("prochaine visite médicale", () => {
-  it("aucune date : rien ; visite faite : 5 ans au plus, 4 ans en suivi renforcé", () => {
+  it("aucune date : rien ; visite faite : 5 ans au plus, 2 ans en suivi renforcé, 3 ans avec une RQTH (C02-264)", () => {
     expect(nextMedicalVisit({ last: null, next: null })).toBeNull();
     expect(nextMedicalVisit({ last: "2022-02-28", next: null })).toEqual({ on: "2027-02-28", legal: true });
     expect(nextMedicalVisit({ last: "2024-02-29", next: null, reinforced: true })).toEqual({
-      on: "2028-02-29",
+      on: "2026-02-28",
       legal: true,
     });
+    expect(nextMedicalVisit({ last: "2024-03-10", next: null, disability: true })?.on).toBe("2027-03-10");
+    expect(nextMedicalVisit({ last: "2024-03-10", next: null, disability: true, reinforced: true })?.on).toBe(
+      "2026-03-10",
+    );
   });
 
   it("la date saisie l'emporte si elle est plus proche ; dépassée par une visite faite depuis, elle ne compte plus", () => {
