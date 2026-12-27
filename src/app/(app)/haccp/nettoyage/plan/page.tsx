@@ -1,3 +1,4 @@
+import { DitEnregistre } from "@/components/haccp/dit-enregistre";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -55,6 +56,7 @@ export default async function CleaningPlanPage({
   );
   return (
     <>
+      {sp.fait === "1" && <DitEnregistre texte="Plan de nettoyage modifié." />}
       <PageHeader
         eyebrow="ALTAIR HACCP"
         title="Modifier le plan de nettoyage"

@@ -124,6 +124,13 @@ export default async function ReviewLinkPage({
                   {choice ? ` : ${choice.platforms.map(platformCount).join(", ")}` : ""}.
                 </p>
               )}
+              {balanced && choice && (
+                <p className="text-center text-xs text-muted" data-qr-scans>
+                  {choice.scans.length
+                    ? `Scanné ${nombre(choice.scans.reduce((n, x) => n + x.scans, 0))} fois en 30 jours : ${choice.scans.map((x) => `${x.label} ${nombre(x.scans)}`).join(", ")}.`
+                    : "Pas encore scanné ces 30 derniers jours."}
+                </p>
+              )}
               {manage && choice && (
                 <div className="flex justify-center" data-qr-mode>
                   <ActionForm

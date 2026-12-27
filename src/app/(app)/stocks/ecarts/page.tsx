@@ -4,7 +4,11 @@ import { LienIci } from "@/components/ui/lien-ici";
 import { requirePage } from "@/lib/auth/session";
 import { pluriel } from "@/lib/format/pluriel";
 import { valuationLabel } from "@/lib/finance";
-import { theoreticalGap, validatedInventories } from "@/lib/services/purchasing/theoretical-stock";
+import {
+  comparableEstablishment,
+  theoreticalGap,
+  validatedInventories,
+} from "@/lib/services/purchasing/theoretical-stock";
 import { StockError } from "@/lib/services/purchasing/stock";
 import { Alert, Card, CardTitle, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { FigureCard } from "@/components/finance/figure";
@@ -23,7 +27,12 @@ export default async function GapPage({
   const s = await requirePage("stock.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
-  const est = scope.establishmentIds[0];
+  const est = scope.auto
+    ? await comparableEstablishment(
+        s.ctx,
+        scope.establishments.map((e) => e.id),
+      )
+    : scope.establishmentIds[0];
   const header = (
     <PageHeader
       eyebrow="ALTAIR Stocks"

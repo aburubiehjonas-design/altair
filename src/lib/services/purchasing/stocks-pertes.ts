@@ -98,7 +98,13 @@ export async function recordLoss(ctx: AccessContext, input: LossInput, dbx: DB =
   });
 }
 
-export async function cancelLoss(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
+/** Annule une perte. `countedOn` : inventaire qui compte déjà ce jour-là, le stock affiché ne remonte donc pas (C03-313). */
+export async function cancelLoss(
+  ctx: AccessContext,
+  id: string,
+  reason: string,
+  dbx: DB = defaultDb,
+): Promise<{ countedOn: string | null }> {
   assertPermission(ctx, "stock.manage");
   if (!isUuid(id)) throw new ProductError("Perte introuvable.", { code: "introuvable" });
   const why = motifSaisi(reason);
@@ -129,6 +135,7 @@ export async function cancelLoss(ctx: AccessContext, id: string, reason: string,
       after: { reason: why, reopenedLots },
     });
   });
+  return { countedOn: await countCovering(ctx, loss.establishmentId, loss.lossDate, dbx) };
 }
 
 export async function listLosses(
