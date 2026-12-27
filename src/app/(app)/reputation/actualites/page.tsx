@@ -1,3 +1,4 @@
+import { apercu } from "@/lib/format/apercu";
 import type { Metadata } from "next";
 import { versionActualite } from "@/lib/marketing/version-vue";
 import Link from "next/link";
@@ -9,7 +10,13 @@ import { alerteDatePassee } from "@/lib/social/date-passee";
 import { addDaysIso, frLongDay } from "@/lib/social/rules";
 import { EDITABLE, TOPIC_LABELS, sourceLabel, statusInfo, type GooglePostStatus } from "@/lib/google-posts/rules";
 import { accessState, groupBlocked, publishReadiness } from "@/lib/services/marketing/google-posts-reglages";
-import { googlePostQueue, isStoppedGooglePost, listGooglePosts } from "@/lib/services/marketing/google-posts";
+import {
+  OUTSIDE_MAX,
+  googlePostQueue,
+  googlePostsOutside,
+  isStoppedGooglePost,
+  listGooglePosts,
+} from "@/lib/services/marketing/google-posts";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
@@ -106,6 +113,27 @@ function PostCard({
   );
 }
 
+/** Une ligne par actualité : date, début du texte. */
+function PostLines({ posts, showEst, today }: { posts: Post[]; showEst: boolean; today: string }) {
+  return (
+    <ul className="space-y-1 text-sm">
+      {posts.map((p) => (
+        <li key={p.id} data-gpost-line={p.id}>
+          <Link
+            href={`/reputation/actualites/${p.id}`}
+            className="flex min-h-11 flex-wrap items-center hover:text-accent lg:min-h-0"
+          >
+            <span className="min-w-0 break-words">
+              {frLongDay(p.day, today)} · {showEst ? `${p.establishmentName} · ` : ""}
+              {apercu(p.summary, 90)}
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** « dim. 27 » : les jours libres tiennent sur une ligne ou deux. */
 const shortDay = (day: string) =>
   new Date(`${day}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", timeZone: "UTC" });
@@ -124,9 +152,10 @@ export default async function GooglePostsPage({
   // Restaurant choisi gardé d'une page à l'autre.
   const q = scope.selection === "all" ? "" : `?e=${scope.selection}`;
   const days = Array.from({ length: 14 }, (_, i) => addDaysIso(today, i));
-  const [posts, queue, states] = await Promise.all([
+  const [posts, queue, outside, states] = await Promise.all([
     listGooglePosts(s.ctx, scope.establishmentIds, today, days[13]!),
     googlePostQueue(s.ctx, scope.establishmentIds),
+    googlePostsOutside(s.ctx, scope.establishmentIds, addDaysIso(today, -30), days[13]!),
     Promise.all(
       scope.establishmentIds.map(async (id) => ({
         id,
@@ -285,19 +314,26 @@ export default async function GooglePostsPage({
           )}
         </>
       )}
-      {published.length > 0 && (
-        <Card className="mt-6">
+      {outside.later.length > 0 && (
+        <Card className="mt-6" data-gpost-later>
+          <CardTitle>Prévues plus tard ({outside.later.length})</CardTitle>
+          <PostLines posts={outside.later} showEst={showEst} today={today} />
+        </Card>
+      )}
+      {(published.length > 0 || outside.older.length > 0) && (
+        <Card className="mt-6" data-gpost-published>
           <CardTitle>Publiées ces 30 derniers jours ({published.length})</CardTitle>
-          <ul className="space-y-1 text-sm">
-            {published.map((p) => (
-              <li key={p.id}>
-                <Link href={`/reputation/actualites/${p.id}`} className="hover:text-accent">
-                  {frLongDay(p.day, today)} · {p.summary.slice(0, 90)}
-                  {p.summary.length > 90 ? "…" : ""}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <PostLines posts={published} showEst={showEst} today={today} />
+          {outside.older.length > 0 && (
+            <details data-gpost-older>
+              <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-accent">
+                {outside.older.length === OUTSIDE_MAX
+                  ? `Plus anciennes (les ${OUTSIDE_MAX} dernières)`
+                  : `Plus anciennes (${outside.older.length})`}
+              </summary>
+              <PostLines posts={outside.older} showEst={showEst} today={today} />
+            </details>
+          )}
         </Card>
       )}
     </>

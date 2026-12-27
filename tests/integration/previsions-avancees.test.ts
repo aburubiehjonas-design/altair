@@ -400,8 +400,23 @@ describe("planning proposé (TEAM-AUTO-001)", () => {
     expect((both.find((x) => x.status === "rejected") as PromiseRejectedResult).reason).toBeInstanceOf(
       AutoPlanningError,
     );
+    const avantTout = await db
+      .select({ id: schema.auditLog.entityId })
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "shift.create")));
     const all = await applyAutoPlanning(A.ctx, est, MONDAY, "all", undefined, AVANT);
     expect(all.created).toBe(p.shifts.length - 2);
+    // Écrits par paquets (C10-117) : une ligne au journal par shift, chacune avec le contenu de son shift.
+    const lignes = await db
+      .select({ id: schema.auditLog.entityId, after: schema.auditLog.after })
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "shift.create")));
+    const nouvelles = lignes.filter((l) => !avantTout.some((x) => x.id === l.id));
+    expect(nouvelles).toHaveLength(all.created);
+    for (const l of nouvelles) {
+      const [shift] = await db.select().from(schema.shifts).where(eq(schema.shifts.id, l.id!));
+      expect(l.after).toMatchObject({ date: shift!.date, startTime: shift!.startTime, employeeId: shift!.employeeId });
+    }
     const week = await db
       .select()
       .from(schema.shifts)

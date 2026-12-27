@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { logged } from "@/lib/fallback";
 import { chacunSonTour } from "@/lib/files/chacun-son-tour";
-import { loadImageSafe, safeToDecode } from "@/lib/images/safe-image";
+import { loadImageSafe, readImageHeader, safeToDecode } from "@/lib/images/safe-image";
 import { auNet, sansTraits, versPgm } from "@/lib/ocr/sans-traits";
 import { readPnm } from "@/lib/pdf-engine/page-raster";
 import { imageLooksWhole } from "@/lib/social/rules";
@@ -174,6 +174,10 @@ async function ocrNow(bytes: Uint8Array, mime: OcrMime, how: Reading): Promise<s
     await writeFile(src, bytes);
     // Image trop grande une fois décodée (une photo de 246 Ko peut faire 45 000 × 45 000 pixels) : refusée sans lecture.
     if (mime !== "application/pdf") {
+      if (!readImageHeader(bytes))
+        throw new OcrError(
+          "Ce fichier n'est pas une image lisible : choisissez une photo JPEG, PNG ou WebP, ou un PDF.",
+        );
       if (!safeToDecode(bytes)) throw new OcrError("Image trop grande pour être lue : reprenez une photo du bon.");
       if (how === "tel quel") return await tesseract(src);
       const page = join(dir, "propre.pgm");

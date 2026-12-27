@@ -855,7 +855,7 @@ export const INTENTIONS: readonly Intention[] = [
       [13, "livreurs?"],
       [
         11,
-        "livraisons?|livre(?:es?|s|r)?(?= |$)|receptions?(?: de commandes?)?|commandes? (?:sont |est )?(?:en cours|attendues?|en retard|a recevoir|en attente)|(?:arrive|recoit|recois|recevoir)(?: t on| je| on)?",
+        "livraisons?|livre(?:es?|s|r)?(?= |$)|receptions?(?: de commandes?)?|commandes? (?:sont |est )?(?:en cours|attendues?|en retard|a recevoir|en attente)|(?:arrive(?! (?:\\w+ )?(?:pas|plus) (?:a|d) )|recoit|recois|recevoir)(?: t on| je| on)?",
       ],
     ],
     exemples: ["Quelles livraisons sont attendues aujourd'hui ?"],

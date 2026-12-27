@@ -1715,7 +1715,12 @@ const papiers: Reponseur = async (d) => {
   });
 };
 
-const TON_TACHE: Record<TodoLevel, Constat["ton"]> = { urgent: "alerte", semaine: "attention", temps: "info" };
+const TON_TACHE: Record<TodoLevel, Constat["ton"]> = {
+  urgent: "alerte",
+  jour: "attention",
+  semaine: "attention",
+  temps: "info",
+};
 
 export const aFaire: Reponseur = async (d) => {
   const t = await homeTodo(d.ctx, d.packs, d.now);

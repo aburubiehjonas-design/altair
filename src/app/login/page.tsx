@@ -30,9 +30,10 @@ export default async function LoginPage({
     acces?: string;
     compte?: string;
     quitte?: string;
+    direction?: string;
   }>;
 }) {
-  const { expire, nouveau, confirme, acces, compte, quitte, suite: rawSuite } = await searchParams;
+  const { expire, nouveau, confirme, acces, compte, quitte, direction, suite: rawSuite } = await searchParams;
   // Page à rouvrir après la connexion (icône d'un module sur l'écran d'accueil) : chemin interne vérifié seulement.
   const suite = safeReturnPath(rawSuite);
   const existing = await currentSession();
@@ -96,6 +97,11 @@ export default async function LoginPage({
       {confirme && <AuthNotice tone="success">Adresse confirmée. Vous pouvez vous connecter.</AuthNotice>}
       {acces && <AuthNotice tone="success">Votre accès est prêt. Connectez-vous.</AuthNotice>}
       {compte === "supprime" && <AuthNotice tone="success">Votre compte est supprimé.</AuthNotice>}
+      {direction === "transferee" && (
+        <AuthNotice tone="success">
+          La direction est transférée. Reconnectez-vous : vous êtes administrateur.
+        </AuthNotice>
+      )}
       {nouveau && <AuthNotice tone="success">Mot de passe enregistré.</AuthNotice>}
       <ClearOfflineCopy retour={!!suite && !quitte} />
       {suite && !quitte && <KeptInputNotice />}

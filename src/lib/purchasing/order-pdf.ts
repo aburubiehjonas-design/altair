@@ -15,7 +15,7 @@ import path from "node:path";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import { D } from "@/lib/finance";
 import { logged } from "@/lib/fallback";
-import { PRICE_TO_CONFIRM, isUnpriced, unpricedInTotal } from "./unpriced-note";
+import { PRICE_TO_CONFIRM, isUnpriced, noPriceKnown, unpricedInTotal } from "./unpriced-note";
 import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 
 export interface OrderPdfLine {
@@ -240,24 +240,27 @@ export async function renderOrderPdf(d: OrderPdfData): Promise<Uint8Array> {
       y -= 5; // le bandeau touchait la ligne du dessus
       page.drawRectangle({ x: c.unit - 6, y: y - 8, width: c.total - c.unit + 6, height: 22, color: NAVY });
       text(label, c.unit + 2, y, 9.5, bold, WHITE);
-      right(euros(v), c.total - 8, y, 10.5, bold, WHITE);
+      right(v, c.total - 8, y, 10.5, bold, WHITE);
       y -= 26;
     } else {
       text(label, c.unit + 2, y, 9, reg, MUTED);
-      right(euros(v), c.total - 8, y, 9, reg);
+      right(v, c.total - 8, y, 9, reg);
       y -= 16;
     }
   };
+  // Aucun prix connu : « TOTAL HT 0,00 € » se lisait « gratuit » chez le fournisseur (C03-351).
+  const prices = d.lines.map((l) => l.unitPriceHt);
+  const unknown = noPriceKnown(prices);
   if (d.deliveryFeeHt && new D(d.deliveryFeeHt).gt(0)) {
-    totalRow("Sous-total HT", d.linesHt, false);
-    totalRow("Frais de livraison HT", d.deliveryFeeHt, false);
+    totalRow("Sous-total HT", unknown ? PRICE_TO_CONFIRM : euros(d.linesHt), false);
+    totalRow("Frais de livraison HT", euros(d.deliveryFeeHt), false);
   }
-  totalRow("TOTAL HT", d.totalHt, true);
-  if (d.vat && !d.vat.missing && d.vat.rates.length) {
-    for (const r of d.vat.rates) totalRow(`TVA ${r.label}`, r.vat, false);
-    totalRow("TOTAL TTC", d.vat.rates.reduce((a, r) => a.plus(r.vat), new D(d.totalHt)).toFixed(2), true);
+  totalRow("TOTAL HT", unknown ? PRICE_TO_CONFIRM : euros(d.totalHt), true);
+  if (!unknown && d.vat && !d.vat.missing && d.vat.rates.length) {
+    for (const r of d.vat.rates) totalRow(`TVA ${r.label}`, euros(r.vat), false);
+    totalRow("TOTAL TTC", euros(d.vat.rates.reduce((a, r) => a.plus(r.vat), new D(d.totalHt)).toFixed(2)), true);
   }
-  const without = unpricedInTotal(d.lines.map((l) => l.unitPriceHt));
+  const without = unknown ? "" : unpricedInTotal(prices);
   if (without) {
     if (y < M.bottom) newPage();
     right(`Total ${without}`, c.total - 8, y, 8, reg);

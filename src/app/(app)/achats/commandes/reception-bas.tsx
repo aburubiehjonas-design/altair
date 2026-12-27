@@ -86,6 +86,7 @@ export function ReceptionBackorder({ r, today }: { r: Reception; today: string }
 /** Total livré, écart avec la commande et validation. */
 export function ReceptionBar({ r }: { r: Reception }) {
   const { s, p, anyGap, lines, totals, tooWarm, total, visual } = r;
+  const allToConfirm = totals.toConfirm > 0 && totals.ordered.isZero();
   return (
     <>
       {/* Écran bas (petit téléphone, paysage) : la barre prenait la moitié de l'écran et cachait les produits ; elle suit la page. */}
@@ -95,8 +96,10 @@ export function ReceptionBar({ r }: { r: Reception }) {
           <p className="text-sm">
             Livré : <span className="num font-semibold">{formatEUR(total)}</span> HT{" "}
             <span className="text-muted">
-              · commandé {formatEUR(totals.ordered)}
-              {totals.toConfirm > 0 && `, hors ${pluriel(totals.toConfirm, "produit")} au prix à confirmer`}
+              · commandé {allToConfirm ? "à un prix à confirmer" : formatEUR(totals.ordered)}
+              {!allToConfirm &&
+                totals.toConfirm > 0 &&
+                `, hors ${pluriel(totals.toConfirm, "produit")} au prix à confirmer`}
             </span>
             {!totals.gap.isZero() && (
               <Badge tone="warning" className="ml-2">

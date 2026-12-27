@@ -393,9 +393,15 @@ function unusualInPraise(text: string): string[] {
   return [...out];
 }
 
+/** « Aucune intoxication en dix ans », « never been sick » : à 4 ou 5 ★, la négation en fait un compliment (C21-233). */
+const NEVER_HAPPENED =
+  /\b(?:aucune?|jamais|zero|sans|no|never)(?: (?:eu|ete|been|had|got|tombee?s?))?(?: (?:d'|de|un|une|any|a))? ?(?:intoxications?(?: alimentaires?)?|malades?|sick|food poisoning|arnaques?|cafards?|scam)\b/g;
+
 /** Sujets graves d'un avis à 4 ou 5 ★ : l'allergie, la grossesse et le handicap y sont le plus souvent un compliment. */
 const gravesInPraise = (text: string) =>
-  sensitiveTopics(cheerless(text).replace(OFTEN_PRAISED, " ")).filter((t) => t.code !== "allergie");
+  sensitiveTopics(cheerless(text).replace(NEVER_HAPPENED, " ").replace(OFTEN_PRAISED, " ")).filter(
+    (t) => t.code !== "allergie",
+  );
 
 /**
  * Faits graves en anglais que les sujets communs ne connaissent pas. L'anglais n'est plus contrôlé mot à mot (la réponse part

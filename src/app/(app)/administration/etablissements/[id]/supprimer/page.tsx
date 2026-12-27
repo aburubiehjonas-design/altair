@@ -16,7 +16,7 @@ import { TransferBlockerHelp } from "@/components/admin/transfer-blocker-help";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import { DeletionGroups, totalEfface } from "@/components/admin/deletion-groups";
 import { ArchiveStep } from "@/components/admin/archive-step";
-import { recentExportAt } from "@/lib/services/account/export-archive-gate";
+import { archiveAncienne, recentExportAt } from "@/lib/services/account/export-archive-gate";
 import { canDeleteStructure, DELETE_RIGHT_MESSAGE } from "@/lib/services/account/structure-deletion-rights";
 import { pluriel } from "@/lib/format/pluriel";
 
@@ -58,7 +58,7 @@ export default async function DeleteEstablishmentPage({ params }: { params: Prom
   const archive = (
     <Card data-archive-card>
       <CardTitle>{blocked ? "Garder une archive" : "1. Gardez une archive"}</CardTitle>
-      <ArchiveStep archivedAt={fr(archivedAt)} />
+      <ArchiveStep archivedAt={fr(archivedAt)} ancienne={archiveAncienne(archivedAt)} />
       <p className="mt-3 text-xs text-muted">
         Registres HACCP : ALTAIR garde une copie PDF en lecture seule (HACCP › Archives).
       </p>

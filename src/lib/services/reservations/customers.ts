@@ -2,7 +2,8 @@
  * Clientèle (lot 6, étape 3) : fiches clients de l'organisation, historique des réservations, consentements marketing,
  * export et anonymisation (droit à l'effacement).
  * Les fiches sont créées automatiquement à la réservation (téléphone ou e-mail) ou à la main.
- * Un compte limité à certains établissements ne voit que les clients venus (ou attendus) dans ses établissements.
+ * Un compte limité à certains établissements ne voit que les clients de ses établissements : venus, attendus ou porteurs
+ * d'une carte de fidélité.
  */
 import { deNom } from "@/lib/format/lieu";
 import { consentProof, mergeConsents } from "@/lib/reservations/consent-proof";
@@ -151,6 +152,24 @@ export function customerView(get: (key: string) => unknown): { q: string; filter
   };
 }
 
+/**
+ * Client d'un des restaurants de la personne : une réservation, ou une carte de fidélité (C04-332). Inscrit par le QR du
+ * comptoir sans jamais réserver, il manquait à la liste d'un responsable, et sa fiche ouverte depuis Fidélité n'existait pas.
+ * Undefined : accès à toute l'organisation.
+ */
+export function clientDici(ctx: AccessContext): SQL | undefined {
+  if (ctx.establishmentIds === null) return undefined;
+  if (!ctx.establishmentIds.length) return sql`false`;
+  const ici = sql.join(
+    ctx.establishmentIds.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  );
+  // Écrit en toutes lettres : sans jointure, Drizzle écrit la colonne seule et la comparerait à celle de la sous-requête.
+  const id = sql.raw(`"customers"."id"`);
+  return sql`(exists (select 1 from ${schema.reservations} "ici_r" where "ici_r"."customer_id" = ${id} and "ici_r"."establishment_id" in (${ici}))
+    or exists (select 1 from ${schema.loyaltyCards} "ici_c" where "ici_c"."customer_id" = ${id} and "ici_c"."establishment_id" in (${ici})))`;
+}
+
 /** Statistiques par client sur les établissements accessibles. */
 function statsQuery(ctx: AccessContext, dbx: DB, today: string) {
   const r = schema.reservations;
@@ -216,7 +235,7 @@ export async function listCustomers(
   const digits = chiffresTelephone(term);
   const conds: (SQL | undefined)[] = [eq(c.organizationId, ctx.organizationId)];
   if (!opts.includeAnonymized) conds.push(isNull(c.anonymizedAt));
-  if (ctx.establishmentIds !== null) conds.push(sql`${st.bookings} is not null`);
+  conds.push(clientDici(ctx));
   if (term.length >= 2)
     conds.push(
       or(
@@ -298,22 +317,8 @@ export async function loadCustomer(ctx: AccessContext, id: string, dbx: DB) {
   const [row] = await dbx
     .select()
     .from(c)
-    .where(and(eq(c.id, id), eq(c.organizationId, ctx.organizationId)));
+    .where(and(eq(c.id, id), eq(c.organizationId, ctx.organizationId), clientDici(ctx)));
   if (!row) throw new CustomerError("Client introuvable.", { code: "introuvable" });
-  if (ctx.establishmentIds !== null) {
-    const r = schema.reservations;
-    const [seen] = await dbx
-      .select({ id: r.id })
-      .from(r)
-      .where(
-        and(
-          eq(r.customerId, id),
-          ctx.establishmentIds.length ? inArray(r.establishmentId, [...ctx.establishmentIds]) : sql`false`,
-        ),
-      )
-      .limit(1);
-    if (!seen) throw new CustomerError("Client introuvable.", { code: "introuvable" });
-  }
   return row;
 }
 
@@ -395,7 +400,7 @@ export async function getCustomer(ctx: AccessContext, id: string, today: string,
 
 async function duplicateOf(
   dbx: DB,
-  organizationId: string,
+  ctx: AccessContext,
   phone: string | null,
   email: string | null,
   exceptId: string | null,
@@ -403,16 +408,22 @@ async function duplicateOf(
   if (!phone && !email) return null;
   const c = schema.customers;
   const [d] = await dbx
-    .select({ id: c.id, firstName: c.firstName, lastName: c.lastName })
+    .select({
+      firstName: c.firstName,
+      lastName: c.lastName,
+      mine: sql<boolean>`${clientDici(ctx) ?? sql`true`}`.as("mine"),
+    })
     .from(c)
     .where(
       and(
-        eq(c.organizationId, organizationId),
+        eq(c.organizationId, ctx.organizationId),
         isNull(c.anonymizedAt),
         or(phone ? eq(c.phone, phone) : undefined, email ? eq(c.email, email) : undefined),
         exceptId ? sql`${c.id} <> ${exceptId}` : undefined,
       ),
     )
+    // Plusieurs fiches possibles : celle que la personne peut ouvrir, puis la plus ancienne.
+    .orderBy(sql`"mine" desc`, asc(c.createdAt))
     .limit(1);
   return d ?? null;
 }
@@ -420,14 +431,19 @@ async function duplicateOf(
 /** Une seule fiche par téléphone ou e-mail, même si deux personnes enregistrent au même instant (C13-127). */
 async function assertNoDuplicate(
   tx: Parameters<Parameters<DB["transaction"]>[0]>[0],
-  organizationId: string,
+  ctx: AccessContext,
   phone: string | null,
   email: string | null,
   exceptId: string | null,
 ) {
   if (!phone && !email) return;
-  await unSeulGeste(tx, `clients:${organizationId}`);
-  const dup = await duplicateOf(tx, organizationId, phone, email, exceptId);
+  await unSeulGeste(tx, `clients:${ctx.organizationId}`);
+  const dup = await duplicateOf(tx, ctx, phone, email, exceptId);
+  // Client d'un autre restaurant : taper un numéro au hasard donnait son nom à qui ne peut pas ouvrir sa fiche (C04-335).
+  if (dup && !dup.mine)
+    throw new CustomerError(
+      "Ce téléphone ou cet e-mail est déjà sur une fiche que vous ne pouvez pas ouvrir. Demandez à la direction.",
+    );
   if (dup)
     throw new CustomerError(
       `Ce téléphone ou cet e-mail est déjà sur la fiche ${deNom([dup.firstName, dup.lastName].filter(Boolean).join(" "))}.`,
@@ -440,7 +456,7 @@ export async function createCustomer(ctx: AccessContext, input: CustomerInput, d
   if (d.allergies && !allergyConsent) throw new CustomerError(ALLERGY_CONSENT_ERROR);
   const phone = normalizePhone(d.phone);
   return dbx.transaction(async (tx) => {
-    await assertNoDuplicate(tx, ctx.organizationId, phone, d.email, null);
+    await assertNoDuplicate(tx, ctx, phone, d.email, null);
     const [row] = await tx
       .insert(schema.customers)
       .values({ organizationId: ctx.organizationId, ...d, phone })
@@ -477,7 +493,7 @@ export async function updateCustomer(ctx: AccessContext, id: string, input: Cust
     // adresse, famille), et plus rien ne s'y enregistrait, pas même une allergie (C04-306).
     const newPhone = phone !== before.phone ? phone : null,
       newEmail = d.email?.toLowerCase() !== before.email?.toLowerCase() ? d.email : null;
-    await assertNoDuplicate(tx, ctx.organizationId, newPhone, newEmail, id);
+    await assertNoDuplicate(tx, ctx, newPhone, newEmail, id);
     const [row] = await tx
       .update(schema.customers)
       .set({ ...d, phone, updatedAt: new Date() })
@@ -1139,19 +1155,10 @@ export async function mergeCustomers(ctx: AccessContext, keepId: string, dropId:
 export async function customerTags(ctx: AccessContext, dbx: DB = defaultDb): Promise<{ tag: string; count: number }[]> {
   assertPermission(ctx, "customers.view");
   const c = schema.customers;
-  const scope =
-    ctx.establishmentIds === null
-      ? undefined
-      : ctx.establishmentIds.length
-        ? sql`exists (select 1 from ${schema.reservations} r where r.customer_id = ${c.id} and r.establishment_id in (${sql.join(
-            ctx.establishmentIds.map((id) => sql`${id}::uuid`),
-            sql`, `,
-          )}))`
-        : sql`false`;
   const rows = await dbx
     .select({ tag: sql<string>`t.tag`, count: sql<number>`count(*)::int` })
     .from(sql`${c} cross join lateral unnest(${c.tags}) as t(tag)`)
-    .where(and(eq(c.organizationId, ctx.organizationId), isNull(c.anonymizedAt), scope))
+    .where(and(eq(c.organizationId, ctx.organizationId), isNull(c.anonymizedAt), clientDici(ctx)))
     .groupBy(sql`t.tag`)
     .orderBy(sql`count(*) desc`, sql`t.tag`)
     .limit(60);

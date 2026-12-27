@@ -267,12 +267,15 @@ export function isDeliverable(date: string, today: string, nowHHMM: string, r: S
   return !!first && date >= first && (!days.length || days.includes(isoWeekdayOf(date)));
 }
 
-/** Les `n` prochains jours, chacun marqué livrable ou non, pour le choix de la date au panier. */
+/**
+ * Les 14 prochains jours, chacun marqué livrable ou non, pour le choix de la date au panier. Au-delà d'une semaine de délai,
+ * la liste s'allonge d'autant : elle restait vide, et la date proposée s'affichait en rouge (C03-356).
+ */
 export function deliveryCalendar(
   today: string,
   nowHHMM: string,
   r: SupplierRhythm,
-  n = 14,
+  n = 14 + Math.max(0, (r.leadTimeDays ?? 0) - 7),
 ): { date: string; ok: boolean }[] {
   return Array.from({ length: n }, (_, i) => dayAdd(today, i + 1)).map((date) => ({
     date,
@@ -298,9 +301,11 @@ export function orderForDeliveryLabel(r: SupplierRhythm): string | null {
   const lead = Math.max(0, r.leadTimeDays ?? 1);
   if (!days.length)
     return `livre tous les jours, ${lead === 0 ? "le jour même" : lead === 1 ? "le lendemain" : `${lead} jours après`}`;
-  return orderForDeliveryPairs(r)
+  const pairs = orderForDeliveryPairs(r)
     .map((p) => `${WEEKDAYS[p.order - 1]!.short.toLowerCase()}. pour ${WEEKDAYS[p.delivery - 1]!.short.toLowerCase()}.`)
     .join(" · ");
+  // Une semaine de délai ou plus : « mar. pour mar. » se lisait « livré le jour même » (C03-355).
+  return lead >= 7 ? `${pairs}, commandé ${lead} jours avant` : pairs;
 }
 
 /* ───────── Planning à cocher (v0.351, demande du porteur du 12/12/2026) ───────── */

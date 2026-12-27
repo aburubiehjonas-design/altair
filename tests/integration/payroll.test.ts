@@ -396,6 +396,50 @@ describe("préparation de la paie : changements en cours de mois", () => {
     expect(check?.detail).toContain("Avenant Essai (semaine du 14/09)");
   });
 
+  it("stagiaire : heures comptées sans majoration, dépassement de la convention signalé (C02-258)", async () => {
+    const add = async (firstName: string, kind: "stage" | "cdd") =>
+      (
+        await createEmployee(A.ctx, {
+          establishmentId: est,
+          team: "Salle",
+          firstName,
+          birthName: "Essai",
+          contract: {
+            kind,
+            startDate: "2026-08-03",
+            endDate: "2026-09-30",
+            position: "Serveur",
+            weeklyHours: "20",
+            hourlyRateGross: "12.50",
+            ...(kind === "cdd" ? { cddReason: "accroissement" as const } : { internTutor: "Paul Martin" }),
+          },
+        })
+      ).id;
+    const intern = await add("Stage", "stage"),
+      worker = await add("Partiel", "cdd");
+    for (const employeeId of [intern, worker])
+      for (const d of ["14", "15", "16", "17", "18"]) {
+        const s = await createShift(A.ctx, {
+          establishmentId: est,
+          employeeId,
+          date: `2026-09-${d}`,
+          startTime: "09:00",
+          endTime: "14:00",
+        });
+        await validateShift(A.ctx, s.id, { actualStart: "09:00", actualEnd: "14:00" });
+      }
+    const { rows } = await payrollMonth(A.ctx, est, "2026-09");
+    const of = (id: string) => rows.find((r) => r.employee.id === id)!;
+    expect(of(worker).split.complementary).toBeGreaterThan(0);
+    expect(of(intern)).toMatchObject({ split: { complementary: 0, ot10: 0 } });
+    expect(of(intern).workedMin).toBe(of(worker).workedMin);
+    expect(of(intern).legalOvers).toEqual([
+      { kind: "stage", date: "2026-09-14", minutes: of(intern).workedMin, limit: 20 * 60 },
+    ]);
+    const { days } = await payrollCostInputs(A.ctx, [est], { from: "2026-09-14", to: "2026-09-20" });
+    expect(days.find((d) => d.employeeId === intern)?.flatRate).toBe(true);
+  });
+
   it("forfait en jours : aucune heure supplémentaire à payer ; heures faites hors limites signalées (C02-210, C02-213)", async () => {
     const contract = { kind: "cdi", startDate: "2026-01-05", position: "Directeur", hourlyRateGross: "20" } as const;
     const add = async (firstName: string) =>

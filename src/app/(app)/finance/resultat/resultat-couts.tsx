@@ -3,7 +3,7 @@ import { InvoiceLink } from "@/components/purchasing/invoice-link";
 import { PhoneTable } from "@/components/ui/phone-table";
 import { FormPending } from "@/components/ui/form-pending";
 import Link from "next/link";
-import { COGS_METHOD_LABEL, EXPENSE_CATEGORIES, Money, formatEUR } from "@/lib/finance";
+import { COGS_METHOD_LABEL, EXPENSE_CATEGORIES, Money, formatDeducted, formatEUR } from "@/lib/finance";
 import { Alert, Badge, Card, CardTitle, buttonClass, tableClass } from "@/components/ui/primitives";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { StatusBadge } from "@/components/finance/figure";
@@ -104,11 +104,7 @@ export function CategoriesCard({
           )}
         </td>
         <td data-label="Montant HT" className="num text-right">
-          {amount
-            ? amount.isNegative()
-              ? `+${formatEUR(amount.negate())}`
-              : `−${formatEUR(amount)}`
-            : "Donnée manquante"}
+          {amount ? formatDeducted(amount) : "Donnée manquante"}
         </td>
         <td data-label="% du CA HT" className="num text-right text-muted">
           {pctOf(amount)}

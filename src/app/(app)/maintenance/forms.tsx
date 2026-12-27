@@ -169,8 +169,8 @@ export function IssueForm({
   establishmentId,
 }: {
   equipment: { id: string; name: string; location: string | null }[];
-  /** Pannes déjà en cours : montrées avant d'en signaler une deuxième pour le même équipement. */
-  known: { id: string; equipmentId: string; title: string; reported: string }[];
+  /** Pannes déjà en cours, ou réparées depuis peu : montrées avant d'en signaler une deuxième pour le même équipement. */
+  known: { id: string; equipmentId: string; title: string; reported: string; repaired: string | null }[];
   severities: readonly Opt[];
   selected?: string;
   /** Établissement montré : les locaux n'ont pas encore de ligne à eux. */
@@ -182,7 +182,9 @@ export function IssueForm({
   const [eq, setEq] = useState(selected ?? "");
   const [sev, setSev] = useState("genant");
   const photo = usePhoto();
-  const already = known.filter((k) => k.equipmentId === eq);
+  const mine = known.filter((k) => k.equipmentId === eq);
+  const already = mine.filter((k) => !k.repaired),
+    back = mine.filter((k) => k.repaired);
   const submit = (fd: FormData) => {
     photo.into(fd);
     dispatch(fd);
@@ -203,7 +205,7 @@ export function IssueForm({
           <legend className="mb-1.5 text-meta font-medium text-fg">Équipement ou locaux</legend>
           <EquipmentPicker equipment={equipment} value={eq} onPick={setEq} />
         </fieldset>
-        <div aria-live="polite">
+        <div aria-live="polite" className="space-y-3">
           {already.length > 0 && (
             <Alert tone="info" title="Déjà signalé pour cet équipement">
               <ul data-known-issues>
@@ -219,6 +221,22 @@ export function IssueForm({
                 ))}
               </ul>
               Continuez seulement si c&apos;est une autre panne.
+            </Alert>
+          )}
+          {back.length > 0 && (
+            <Alert tone="info" title="Réparé il y a peu : la même panne est revenue ?">
+              <ul data-repaired-issues>
+                {back.slice(0, 3).map((k) => (
+                  <li key={k.id}>
+                    <Link
+                      href={`/maintenance/pannes/${k.id}`}
+                      className="inline-flex min-h-11 items-center break-words text-accent hover:underline lg:min-h-8"
+                    >
+                      Rouvrir « {k.title} », réparée le {k.repaired}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             </Alert>
           )}
         </div>
