@@ -45,7 +45,8 @@ function partOf(sub: ProdRecipe, q: D, unit: string): D | null {
     ? convertQuantity(q, unit, sub.yieldUnit).div(sub.yieldQuantity)
     : null;
 }
-const round = (d: D) => d.toDecimalPlaces(3).toString();
+/** Au milligramme : arrondi au gramme, 0,4 g de safran donnait « 0 g » à sortir (C03-354). */
+const round = (d: D) => d.toDecimalPlaces(6).toString();
 
 export function productionList(
   recipes: ProdRecipe[],

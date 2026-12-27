@@ -18,11 +18,23 @@ describe("dates de livraison possibles (v0.260)", () => {
       "dim. pour mar. · mer. pour ven.",
     );
     expect(orderForDeliveryLabel({ deliveryDays: [], cutoff: null, leadTimeDays: null })).toBeNull();
+    // Délai d'une semaine : le même jour, mais pas la même semaine (C03-355).
+    expect(orderForDeliveryLabel({ deliveryDays: [2], cutoff: null, leadTimeDays: 7 })).toBe(
+      "mar. pour mar., commandé 7 jours avant",
+    );
   });
   it("calendrier des 14 prochains jours", () => {
     const c = deliveryCalendar("2026-12-07", "10:00", r);
     expect(c).toHaveLength(14);
     expect(c.filter((d) => d.ok).map((d) => d.date)).toEqual(["2026-12-08", "2026-12-11", "2026-12-15", "2026-12-18"]);
+  });
+  it("long délai : la liste va jusqu'aux dates possibles, première livraison comprise (C03-356)", () => {
+    const long = { deliveryDays: [2], cutoff: "10:00", leadTimeDays: 21 };
+    const ok = deliveryCalendar("2026-12-07", "11:00", long).filter((d) => d.ok);
+    expect(ok[0]?.date).toBe("2026-12-29");
+    expect(isDeliverable("2026-12-29", "2026-12-07", "11:00", long)).toBe(true);
+    // Le pire cas : la livraison de la semaine vient d'être manquée d'un jour.
+    expect(deliveryCalendar("2026-12-08", "11:00", long).some((d) => d.ok)).toBe(true);
   });
   it("fournisseur sans rythme : toute date à partir de demain", () => {
     expect(
