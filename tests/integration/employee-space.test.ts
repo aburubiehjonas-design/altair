@@ -632,6 +632,15 @@ describe("Demandes d'absence", () => {
     const list = await listAbsenceRequests(A.ctx, [est]);
     expect(list.pending).toHaveLength(0);
     expect(list.decided).toHaveLength(6);
+    // Un jour demandé garde l'arrêt déjà posé : la réponse le dit, sans nommer l'arrêt (tour 84).
+    const r5 = await requestAbsence(cookCtx, { kind: "conge_paye", startDate: future(50), endDate: future(51) });
+    await db.insert(P).values({ ...gone!, id: undefined, date: future(50), kind: "maladie" });
+    await decideAbsenceRequest(A.ctx, r5, true);
+    const answers = await db
+      .select({ body: schema.notifications.body })
+      .from(schema.notifications)
+      .where(and(eq(schema.notifications.kind, "absence_reponse"), eq(schema.notifications.userId, cookCtx.userId)));
+    expect(answers.filter((n) => n.body?.includes("1 jour garde l'absence déjà posée au planning"))).toHaveLength(1);
   });
 
   it("après la fin du contrat : refusée avec la date, acceptée jusqu'au dernier jour ou si un contrat suit", async () => {

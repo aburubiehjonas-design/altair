@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accidentsKeptFrom, declareBy, isPast } from "@/lib/admin/accidents";
+import { accidentsKeptFrom, declareBy, isPast, stoppedFirst } from "@/lib/admin/accidents";
 
 const by = (utc: string, dep: string | null = "75") => {
   const r = declareBy(new Date(utc), dep);
@@ -32,4 +32,16 @@ describe("délai de 48 heures pour déclarer un accident (C06-159)", () => {
 it("chaque année du registre se garde cinq ans après sa fin (C06-161)", () => {
   expect(accidentsKeptFrom("2027-12-31")).toBe("2022-01-01");
   expect(accidentsKeptFrom("2028-01-01")).toBe("2023-01-01");
+});
+
+describe("Ordre des accidents (C06-210)", () => {
+  it("un accident suivi d'un arrêt passe devant, une ligne annulée non", () => {
+    const row = (id: string, stopOn: string | null = null, cancelledAt: Date | null = null) => ({
+      id,
+      stopOn,
+      cancelledAt,
+    });
+    const rows = [row("9"), row("8", "2026-12-20", new Date()), row("7"), row("6", "2026-12-01"), row("5")];
+    expect(stoppedFirst(rows).map((r) => r.id)).toEqual(["6", "9", "8", "7", "5"]);
+  });
 });
