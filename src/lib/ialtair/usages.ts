@@ -4445,7 +4445,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:m a|nous a|a ete|ont|a|s est fait) (?:vole|volee|voles|cambriole|cambriolee|braque)|cambriolage|braquage",
+        "(?:m a|nous a|a ete|ont|a|s est fait) (?:vole|volee|voles|cambriole|cambriolee|braque)|cambriolage|braquage|(?:que faire|quoi faire|qui (?:appeler|prevenir)) (?:\\w+ ){0,2}(?:en cas de|apres un) vol",
       ),
     ],
     sauf: mots("combien|quels?|quelles?|liste"),
