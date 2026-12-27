@@ -348,14 +348,18 @@ export function groupRequestedMail(o: {
 export function reservationChangedMail(o: {
   name: string;
   restaurant: string;
+  address?: string | null;
   day: string;
   time: string;
   covers: number;
   sender: string;
+  /** Demande encore sans réponse : l'e-mail ne doit pas laisser croire que la table est acquise. */
+  pending?: boolean;
+  manageLink?: string | null;
 }) {
   return {
-    subject: `Réservation modifiée : ${frDate(o.day)} à ${o.time.replace(":", " h ")}`,
-    text: `Bonjour ${o.name},\n\nVotre réservation ${aLieu(o.restaurant)} a été modifiée. La voici à jour :\n\n- ${frDate(o.day)} à ${o.time.replace(":", " h ")}\n- ${o.covers} personne${o.covers > 1 ? "s" : ""}\n\nPour toute question, répondez simplement à cet e-mail.${sign(o.sender)}`,
+    subject: `${o.pending ? "Demande de réservation" : "Réservation"} modifiée : ${frDate(o.day)} à ${o.time.replace(":", " h ")}`,
+    text: `Bonjour ${o.name},\n\nVotre ${o.pending ? "demande de réservation" : "réservation"} ${aLieu(o.restaurant)} a été modifiée. La voici à jour :\n\n- ${frDate(o.day)} à ${o.time.replace(":", " h ")}\n- ${o.covers} personne${o.covers > 1 ? "s" : ""}${o.address ? `\n- ${o.restaurant}, ${o.address}` : ""}\n\n${o.pending ? "Elle n'est pas encore confirmée : nous revenons vers vous très vite. " : ""}${hindrance(o.manageLink, "Pour toute question, répondez simplement à cet e-mail.")}${sign(o.sender)}`,
   };
 }
 
@@ -365,10 +369,22 @@ export function reservationCancelledMail(o: {
   day: string;
   time: string;
   sender: string;
+  /** Demande jamais acceptée : le client n'avait pas de réservation, on ne lui en « annule » pas une. */
+  refused?: boolean;
+  /** Page de réservation, seulement si elle est ouverte. */
+  bookingLink?: string | null;
 }) {
+  const again = o.bookingLink
+    ? `Pour choisir une autre date : ${o.bookingLink}\n(ou répondez simplement à cet e-mail)`
+    : "Pour choisir une autre date, répondez simplement à cet e-mail.";
+  if (o.refused)
+    return {
+      subject: `Demande de réservation non acceptée : ${frDate(o.day)} à ${o.time.replace(":", " h ")}`,
+      text: `Bonjour ${o.name},\n\nNous ne pouvons malheureusement pas vous recevoir ${aLieu(o.restaurant)} le ${frDate(o.day)} à ${o.time.replace(":", " h ")} : votre demande de réservation n'est pas acceptée.\n\n${again}${sign(o.sender)}`,
+    };
   return {
     subject: `Réservation annulée : ${frDate(o.day)} à ${o.time.replace(":", " h ")}`,
-    text: `Bonjour ${o.name},\n\nVotre réservation ${aLieu(o.restaurant)} du ${frDate(o.day)} à ${o.time.replace(":", " h ")} est annulée.\n\nNous espérons vous accueillir une prochaine fois : répondez à cet e-mail pour réserver une autre date.${sign(o.sender)}`,
+    text: `Bonjour ${o.name},\n\nVotre réservation ${aLieu(o.restaurant)} du ${frDate(o.day)} à ${o.time.replace(":", " h ")} est annulée.\n\nNous espérons vous accueillir une prochaine fois. ${again}${sign(o.sender)}`,
   };
 }
 

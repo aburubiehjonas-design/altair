@@ -251,7 +251,7 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
   },
   {
     // C16-134 : demande de groupe déjà rappelée, chiffrée, gagnée ou perdue.
-    kinds: ["groupe_en_ligne"],
+    kinds: ["groupe_en_ligne", "groupe_non_remise"],
     open: sql`select 1 from ${schema.leads} x where x.organization_id = ${N}.organization_id and x.stage = 'nouveau'
       and ${HREF} like '%demande=' || x.id::text || '%'`,
   },

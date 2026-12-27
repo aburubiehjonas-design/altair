@@ -8,7 +8,8 @@ import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { GoogleError } from "@/lib/google/business";
 import { publicOrigin } from "@/lib/http/public-origin";
 import { fitPlacesToGroups } from "@/lib/services/reservations/reservations-groupes";
-import { getOnlineSettings, saveOnlineSettings } from "@/lib/services/reservations/online-booking";
+import { getOnlineSettings, openBookingToken, saveOnlineSettings } from "@/lib/services/reservations/online-booking";
+import { bookingLink } from "@/lib/reservations/self-cancel";
 import { placeGoogleButton } from "@/lib/services/marketing/google-booking-button";
 import { ReservationError } from "@/lib/services/reservations/reservations-commun";
 import {
@@ -123,8 +124,16 @@ export async function reservationStatusAction(_p: FormState, f: FormData): Promi
     return { status: "error", message: "Action inconnue : rechargez la page." };
   let r;
   try {
+    // Refus ou annulation : l'e-mail mène à la page de réservation quand elle est ouverte.
+    const token =
+      status === "annulee"
+        ? await getReservation(s.ctx, str(f, "id")).then(({ reservation: x }) =>
+            openBookingToken(x.organizationId, x.establishmentId),
+          )
+        : null;
     r = await setReservationStatus(s.ctx, str(f, "id"), status as (typeof ROW_STATUSES)[number], {
       notify: true,
+      bookingLink: bookingLink(token),
       vu: str(f, "vu") || undefined,
       // Motif obligatoire pour une annulation (historique) : il manquait, « Refuser » échouait toujours (C04-037).
       reason: status === "annulee" ? CANCEL_REASON : null,

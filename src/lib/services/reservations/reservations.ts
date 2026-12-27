@@ -515,10 +515,13 @@ export async function updateReservation(ctx: AccessContext, id: string, input: R
               ...reservationChangedMail({
                 name,
                 restaurant: m.restaurant,
+                address: m.address,
                 day: d.day,
                 time: d.time,
                 covers: d.covers,
                 sender: m.cfg.senderName,
+                pending: row.status === "en_attente",
+                manageLink: manageLink(row.manageToken),
               }),
             },
             m.cfg,
@@ -551,7 +554,7 @@ export async function setReservationStatus(
   id: string,
   status: ReservationStatus,
   /** `vu` : statut affiché au moment du geste. Le client a pu annuler depuis : « Confirmer » ne fait pas revenir sa réservation. */
-  opts: { reason?: string | null; notify?: boolean; vu?: string } = {},
+  opts: { reason?: string | null; notify?: boolean; vu?: string; bookingLink?: string | null } = {},
   now: Date = new Date(),
   dbx: DB = defaultDb,
 ) {
@@ -681,6 +684,8 @@ export async function setReservationStatus(
                 day: r.day,
                 time: r.time,
                 sender: m.cfg.senderName,
+                refused: r.status === "en_attente",
+                bookingLink: opts.bookingLink,
               }),
             },
             m.cfg,

@@ -60,6 +60,7 @@ const BUTTONS: readonly (readonly [string, string])[] = [
   ["/profil", "Ouvrir Mon compte"],
   ["/signer", "Lire et signer"],
   ["/ma-reservation/*", "Voir ma réservation"],
+  ["/reserver/*", "Choisir une autre date"],
   ["/carte/*", "Voir ma carte"],
   ["/controle", "Ouvrir le dossier"],
   ["/mon-planning", "Voir mon planning"],
