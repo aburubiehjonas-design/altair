@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { DUERP_DISCLAIMER, hazardLabel } from "@/lib/compliance/duerp";
-import { duerpSources, getDuerp, removedFromDuerp } from "@/lib/services/compliance/compliance-duerp";
+import { duerpReview, duerpSources, getDuerp, removedFromDuerp } from "@/lib/services/compliance/compliance-duerp";
 import { ShieldAlert } from "lucide-react";
 import { EmptyState } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
@@ -33,6 +33,7 @@ export default async function DuerpPage({
       </EmptyState>
     );
   const [d, removed] = await Promise.all([getDuerp(s.ctx, est.id), manage ? removedFromDuerp(s.ctx, est.id) : null]);
+  const review = await duerpReview(s.ctx, d);
   const sources =
     manage && !d.units.length
       ? await duerpSources(
@@ -53,7 +54,7 @@ export default async function DuerpPage({
         <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
         {DUERP_DISCLAIMER}
       </p>
-      {d.units.length > 0 && <StateCard d={d} manage={manage} />}
+      {d.units.length > 0 && <StateCard d={d} review={review} manage={manage} />}
       {d.units.length > 0 && <Nombres d={d} />}
 
       {manage && d.counts.toEvaluate > 0 && (
@@ -92,7 +93,7 @@ export default async function DuerpPage({
 
       {removed && <RemovedCard removed={removed} />}
 
-      <Versions d={d} manage={manage} />
+      <Versions d={d} changes={review.changes} manage={manage} />
     </RhShell>
   );
 }
