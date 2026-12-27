@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { LoaderCircle, ZoomIn, ZoomOut } from "lucide-react";
 import { Button } from "@/components/ui/primitives";
+import { pageZoom } from "@/lib/web/page-zoom";
 import type { PageRender } from "@/lib/pdf-engine/preview";
 
 const ZOOMS = [0.6, 0.8, 1, 1.5, 2, 3];
@@ -24,8 +25,10 @@ export function PdfReader({
   const go = (n: number) => {
     const page = box.current?.querySelector<HTMLElement>(`[data-pdf-read="${n}"]`);
     // Positions lues à l'écran : `offsetTop` ne part pas du même repère selon les réglages de la page.
-    if (page && box.current)
-      box.current.scrollBy({ top: page.getBoundingClientRect().top - box.current.getBoundingClientRect().top - 8 });
+    // Le défilement se compte avant la réduction de l'ordinateur : sans la division, la page 10 demandée ouvrait la 9.
+    const el = box.current;
+    if (page && el)
+      el.scrollBy({ top: (page.getBoundingClientRect().top - el.getBoundingClientRect().top) / pageZoom(el) - 8 });
   };
   const at = ZOOMS.indexOf(zoom);
   return (
@@ -81,7 +84,7 @@ export function PdfReader({
         className="max-h-[80vh] space-y-3 overflow-auto rounded-card bg-surface-2 p-2"
         onScroll={(e) => {
           const el = e.currentTarget;
-          const line = el.getBoundingClientRect().top + el.clientHeight / 3;
+          const line = el.getBoundingClientRect().top + (el.clientHeight * pageZoom(el)) / 3;
           const seen = [...el.querySelectorAll("[data-pdf-read]")].filter((x) => x.getBoundingClientRect().top <= line);
           setCurrent(seen.length || 1);
         }}

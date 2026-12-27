@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { explicationDe } from "@/lib/web/explication-au-doigt";
+import { pageZoom } from "@/lib/web/page-zoom";
 
 /** Texte coupé par « … » : la bulle montre alors le texte entier. */
 const coupe = (e: Element) => e.scrollWidth > e.clientWidth + 1;
@@ -49,12 +50,15 @@ export function ExplicationAuDoigtBulle() {
     if (!el || !bulle) return;
     // Au-dessus de tout, même d'une fenêtre « <dialog> » ouverte. Absent des vieux navigateurs : la bulle reste en position fixe.
     el.showPopover?.();
-    const h = el.offsetHeight;
+    // Ordinateur à écran tactile : la position du mot est à l'échelle de l'écran, celle de la bulle avant réduction.
+    const z = pageZoom(el),
+      h = el.offsetHeight * z,
+      w = el.offsetWidth * z;
     // Centrée sur le mot touché, sans jamais sortir de l'écran.
-    const max = document.documentElement.clientWidth - 16 - el.offsetWidth;
-    el.style.left = `${Math.max(16, Math.min(max, bulle.milieu - el.offsetWidth / 2))}px`;
+    const max = document.documentElement.clientWidth - 16 - w;
+    el.style.left = `${Math.max(16, Math.min(max, bulle.milieu - w / 2)) / z}px`;
     const dessous = bulle.bas + 8 + h <= window.innerHeight - 8;
-    el.style.top = `${Math.max(8, dessous ? bulle.bas + 8 : bulle.haut - 8 - h)}px`;
+    el.style.top = `${Math.max(8, dessous ? bulle.bas + 8 : bulle.haut - 8 - h) / z}px`;
   }, [bulle]);
 
   return (

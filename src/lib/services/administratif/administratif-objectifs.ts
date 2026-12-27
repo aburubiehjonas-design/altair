@@ -662,6 +662,9 @@ export async function saveObjective(
     revenueHt = new D(revenueTtc).times(total(known, "ht")).div(ttc).toFixed(2);
   }
   if (new D(revenueHt).gt(revenueTtc)) throw new ObjectiveError("Le montant HT dépasse le montant TTC.");
+  // La TVA ne dépasse jamais 20 % : 12 000 tapé pour 120 000 faussait l'objectif HT et le planning (C05-138). 2 % d'arrondi toléré.
+  if (new D(revenueHt).times("1.2").times("1.02").lt(revenueTtc))
+    throw new ObjectiveError("Le montant HT est trop bas pour ce montant TTC : la TVA ne dépasse pas 20 %. Vérifiez.");
   await saveSalesGoal(
     ctx,
     { establishmentId: est.id, month: v.month, goal: { revenueTtc, revenueHt, covers: v.covers } },

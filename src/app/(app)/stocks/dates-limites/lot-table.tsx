@@ -10,6 +10,7 @@ import { memo, useEffect, useRef } from "react";
 import { ActionForm } from "@/components/ui/action-form";
 import { KeptSelect } from "@/components/ui/kept-select";
 import { PHONE_CARDS_LONGUES, PHONE_CARDS_TABLETTE, vide } from "@/components/ui/phone-cards";
+import { PresDeLecran } from "@/components/ui/pres-de-lecran";
 import { Badge, buttonClass, tableClass } from "@/components/ui/primitives";
 import { useStaged } from "@/components/ui/use-staged";
 import { closeExpiryLotAction } from "./actions";
@@ -77,8 +78,15 @@ export function LotTable({
           </tr>
         </thead>
         <tbody>
-          {(n < rows.length ? rows.slice(0, n) : rows).map((r) => (
-            <LotRow key={r.id} r={r} establishmentId={establishmentId} canManage={canManage} reasons={reasons} />
+          {(n < rows.length ? rows.slice(0, n) : rows).map((r, i) => (
+            <LotRow
+              key={r.id}
+              debut={i < 30}
+              r={r}
+              establishmentId={establishmentId}
+              canManage={canManage}
+              reasons={reasons}
+            />
           ))}
         </tbody>
       </table>
@@ -88,11 +96,14 @@ export function LotTable({
 
 /** Un lot : gardé tel quel pendant que les lots suivants s'écrivent (900 lots redessinés à chaque paquet, tour 59). */
 const LotRow = memo(function LotRow({
+  debut,
   r,
   establishmentId,
   canManage,
   reasons,
 }: {
+  /** Parmi les 30 premiers, écrits par le serveur. */
+  debut: boolean;
   r: LotView;
   establishmentId: string;
   canManage: boolean;
@@ -145,28 +156,30 @@ const LotRow = memo(function LotRow({
       {canManage && (
         <td className="case-pleine">
           <div className="flex flex-wrap items-center gap-2">
-            <ActionForm
-              action={closeExpiryLotAction}
-              hidden={{ id: r.id }}
-              submit="Clore"
-              pending="…"
-              confirm={`Clore ce lot ${deNom(r.name)} ? Il sort des dates limites et ne peut pas être rouvert.`}
-              className="flex items-center gap-1 space-y-0"
-              buttonClass={small}
-            >
-              <KeptSelect
-                name="reason"
-                aria-label={`Motif de clôture ${r.name}`}
-                defaultValue={r.reason}
-                className="h-8 rounded-btn border border-border px-2 text-xs text-fg"
+            <PresDeLecran className="h-11 w-76 max-w-full md:h-8 md:w-72" deja={debut}>
+              <ActionForm
+                action={closeExpiryLotAction}
+                hidden={{ id: r.id }}
+                submit="Clore"
+                pending="…"
+                confirm={`Clore ce lot ${deNom(r.name)} ? Il sort des dates limites et ne peut pas être rouvert.`}
+                className="flex items-center gap-1 space-y-0"
+                buttonClass={small}
               >
-                {reasons.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.label}
-                  </option>
-                ))}
-              </KeptSelect>
-            </ActionForm>
+                <KeptSelect
+                  name="reason"
+                  aria-label={`Motif de clôture ${r.name}`}
+                  defaultValue={r.reason}
+                  className="h-8 rounded-btn border border-border px-2 text-xs text-fg"
+                >
+                  {reasons.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.label}
+                    </option>
+                  ))}
+                </KeptSelect>
+              </ActionForm>
+            </PresDeLecran>
             {r.loss && (
               <Link
                 prefetch={false}
