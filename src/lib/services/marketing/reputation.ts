@@ -48,7 +48,7 @@ import {
 } from "@/lib/reports/closing";
 import { TAKEN_BY_PERSON } from "@/lib/reputation/reponse-annulee";
 import { REVIEW_GONE, splitTranslation } from "@/lib/google/moderation";
-import { seriousTopics } from "@/lib/reputation/avis-grave";
+import { apologyInstead, seriousTopics } from "@/lib/reputation/avis-grave";
 import { checkAutoReply, draftLanguage } from "@/lib/reputation/reply-safety";
 import { writeAudit } from "@/lib/services/core/audit";
 import { automationState } from "@/lib/services/steering/automation-state";
@@ -837,16 +837,19 @@ export async function getReview(ctx: AccessContext, id: string, dbx: DB = defaul
   const level = policy.levels[Number(levelOf(r.rating)) as Level];
   // Même langue que la publication automatique : un avis en espagnol reçoit une proposition en espagnol.
   const { language, template } = draftLanguage(splitTranslation(r.text).original, level.template, policy.language);
-  const built = buildReplyDraft(r, {
-    establishment: name,
-    signature: signatureFor(settings.signature, name, language),
-    action: level.action,
-    template,
-    keywords: await replyKeywords(ctx.organizationId, r.establishmentId, level.keywords, policy.forbiddenWords, dbx),
-    tone: policy.tone,
-    language,
-    forbiddenWords: policy.forbiddenWords,
-  });
+  const built = buildReplyDraft(
+    r,
+    apologyInstead(r, {
+      establishment: name,
+      signature: signatureFor(settings.signature, name, language),
+      action: level.action,
+      template,
+      keywords: await replyKeywords(ctx.organizationId, r.establishmentId, level.keywords, policy.forbiddenWords, dbx),
+      tone: policy.tone,
+      language,
+      forbiddenWords: policy.forbiddenWords,
+    }),
+  );
   const [assignee] = r.assignedTo
     ? await dbx
         .select({ id: schema.users.id, name: schema.users.displayName })
