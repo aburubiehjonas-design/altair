@@ -12,6 +12,7 @@ import { getRotationSettings } from "@/lib/services/purchasing/theoretical-stock
 import { saveStockPreferencesAction } from "../preferences-actions";
 import { Pager } from "@/components/ui/pager";
 import { trouveMots } from "@/lib/format/sans-accent";
+import { closeNames, closeNote } from "@/lib/purchasing/product-search";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Seuils de stock" };
@@ -38,7 +39,11 @@ export default async function SettingsPage({
     a.localeCompare(b, "fr"),
   );
   const q = (typeof sp.q === "string" ? sp.q : "").trim();
-  const found = rows.filter((r) => (!fam || r.item.family === fam) && (!q || trouveMots(r.item.name, q)));
+  const names = q ? rows.map((r) => r.item.name) : [];
+  const close = q && !names.some((n) => trouveMots(n, q)) ? closeNames(names, q) : null;
+  const found = rows.filter(
+    (r) => (!fam || r.item.family === fam) && (!q || (close ? close.has(r.item.name) : trouveMots(r.item.name, q))),
+  );
   const showAll = sp.tout === "1";
   const pages = Math.max(1, Math.ceil(found.length / PAGE));
   const page = Math.min(pages, Math.max(1, Math.floor(Number(sp.p)) || 1));
@@ -128,6 +133,11 @@ export default async function SettingsPage({
         <CardTitle hint="Laissez vide pour ne pas suivre de seuil.">
           {found.length} produit{found.length > 1 ? "s" : ""}
         </CardTitle>
+        {close && shown.length > 0 && (
+          <p role="status" className="mb-3 text-sm text-warning" data-close-names>
+            {closeNote(q)}
+          </p>
+        )}
         {!est || !shown.length ? (
           <EmptyState title="Aucun produit">
             Changez de famille ou de recherche. Vos produits apparaissent ici dès qu&apos;ils sont dans Commander.

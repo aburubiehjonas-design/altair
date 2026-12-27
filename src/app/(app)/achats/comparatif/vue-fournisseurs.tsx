@@ -42,7 +42,7 @@ function LigneFournisseur({ r, today, logos }: { r: Comparatif["suppliers"][numb
             className="flex items-center gap-2"
             title={`Meilleur prix sur ${r.cheapest} des ${r.compared} produits qu'un autre fournisseur vend aussi`}
           >
-            <span className="h-1.5 w-16 overflow-hidden rounded-full bg-surface-2">
+            <span className="h-1.5 w-16 max-md:w-8 overflow-hidden rounded-full bg-surface-2">
               <span className="block h-full rounded-full bg-success" style={{ width: `${share}%` }} />
             </span>
             <span className="num whitespace-nowrap">

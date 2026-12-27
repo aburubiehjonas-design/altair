@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/primitives";
 import { filterProducts } from "@/lib/purchasing/product-filter";
+import { closeNames, closeNote } from "@/lib/purchasing/product-search";
 import { pluriel } from "@/lib/format/pluriel";
 
 const HITS = 6;
@@ -44,7 +45,15 @@ export function SearchHits({
     onChoose(v);
   };
   const q = query.trim();
-  const hits = q ? filterProducts(options, q) : suggestions;
+  const exact = q ? filterProducts(options, q) : suggestions;
+  const close =
+    q && !exact.length
+      ? closeNames(
+          options.map((o) => o.name),
+          q,
+        )
+      : null;
+  const hits = close ? options.filter((o) => close.has(o.name)) : exact;
   return (
     <>
       <Input
@@ -61,11 +70,17 @@ export function SearchHits({
         onKeyDown={(e) => {
           if (e.key !== "Enter") return;
           e.preventDefault(); // n'envoie pas le formulaire
-          if (q && hits[0]) choose(hits[0].value);
+          // Un nom seulement proche se choisit au doigt, jamais par Entrée.
+          if (q && exact[0]) choose(exact[0].value);
         }}
       />
       {(q || hits.length > 0) && (
         <div className="flex flex-wrap gap-2" data-search-hits>
+          {close && (
+            <p role="status" className="w-full text-xs text-warning" data-close-names>
+              {closeNote(q)}
+            </p>
+          )}
           {hits.slice(0, HITS).map((h) => (
             <button
               key={h.value}

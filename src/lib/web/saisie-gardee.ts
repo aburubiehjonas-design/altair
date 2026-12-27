@@ -5,6 +5,7 @@
  * ni fichier n'est gardé.
  */
 import { CLE_SAISIE, OUVERTE_LE, oublierSaisie } from "@/lib/web/cle-saisie";
+import { boutonDe } from "@/lib/web/premiers-gestes";
 import { CHAMPS_LUS } from "@/lib/web/saisie-fusion";
 
 /** Au-delà, la saisie est oubliée. */
@@ -12,15 +13,20 @@ export const DUREE_SAISIE_MS = 30 * 60_000;
 /** Un envoi suivi de la page de connexion dans ce délai : c'est lui qui a été refusé. */
 export const DELAI_REFUS_MS = 60_000;
 
-/** Envoi coupé par le réseau : l'écran d'erreur s'efface et demande à `KeepInput` de remettre la saisie. */
-export const SAISIE_A_REMETTRE = "altair:saisie-a-remettre";
-
 /** Écrans où l'on rédige au téléphone : l'appareil photo ou une autre appli peut faire fermer la page par le système. */
 const GARDE_SI_CACHEE = /^\/(haccp|achats|fournisseurs|stocks|menus|instagram|facebook|reputation|mon-planning)(\/|$)/;
 /** Écrans où un texte commencé attend aussi un retour en arrière (onglet du bas touché par erreur). */
-const GARDE_SI_QUITTEE = /^\/(instagram|facebook|reputation)(\/|$)/;
+const MARKETING = /^\/(instagram|facebook|reputation)(\/|$)/;
+/**
+ * HACCP (tour 103) : les écrans où l'on rédige. Jamais les relevés (températures, huiles, refroidissement, thermomètres,
+ * nettoyage du jour) : une mesure ou un « fait » ne revient pas tout seul plus tard, on le refait.
+ */
+const HACCP_REDIGE =
+  /^\/haccp\/(actions-correctives|alerte|allergenes|appareils|checklists\/modeles|controleur|equipements|etiquettes|heures|laboratoire|nettoyage\/plan|nuisibles|personnel|pms|qualite|receptions|sondes|tracabilite)(\/|$)/;
 export const gardeSiCachee = (path: string) => GARDE_SI_CACHEE.test(path);
-export const gardeSiQuittee = (path: string) => GARDE_SI_QUITTEE.test(path);
+export const gardeSiQuittee = (path: string) => MARKETING.test(path) || HACCP_REDIGE.test(path);
+/** Restaurant changé en pleine rédaction : le texte ramène au premier (Marketing). En HACCP, on reste sur le nouveau. */
+export const suitLeRestaurant = (path: string) => MARKETING.test(path);
 
 /** Réglages : un autre menu touché avant « Enregistrer » effaçait la saisie sans un mot (C07-132). */
 const REGLAGES_DU_COMPTE = /^\/(administration|profil)$/;
@@ -35,7 +41,7 @@ export const gardeReglage = (path: string, ids: string) =>
 
 /** Ce qui, dans l'adresse, change le formulaire affiché (jamais « ok=1 » ni une recherche). */
 export function rechercheUtile(path: string, search: string): string {
-  if (!gardeSiQuittee(path)) return "";
+  if (!suitLeRestaurant(path)) return "";
   const lu = new URLSearchParams(search);
   const garde = new URLSearchParams();
   for (const k of ["type", "e"]) {
@@ -44,14 +50,6 @@ export function rechercheUtile(path: string, search: string): string {
   }
   const q = garde.toString();
   return q && `?${q}`;
-}
-
-/** La page va se recharger : `KeepInput` garde d'abord la saisie commencée, et la remet ensuite. */
-export const SAISIE_A_GARDER = "altair:saisie-a-garder";
-
-export function rechargerEnGardant(): void {
-  window.dispatchEvent(new Event(SAISIE_A_GARDER));
-  window.location.reload();
 }
 
 export type Champ = { name: string; type: string; value: string; checked?: boolean; perime?: boolean };
@@ -65,15 +63,21 @@ export type Saisie = {
   appuis?: string[];
   /** Format et établissement ouverts (`?type=carrousel`) : la connexion ne ramène que sur la page. */
   recherche?: string;
+  /** Tablette partagée : prénom choisi quand la page a été quittée. Le texte ne revient qu'à cette personne. */
+  prenom?: string | null;
+  /** Un fichier était choisi : le navigateur ne permet pas de le remettre, le message le dit. */
+  fichier?: boolean;
   /** Dernière frappe, quand la saisie est gardée plus tard qu'elle n'a été tapée. */
   tapeLe?: number;
   /** Ce qui était enregistré quand la personne a commencé : empreinte (`version-vue.ts`) ou champs lus (`saisie-fusion.ts`). */
   debut?: Record<string, string>;
   /** Première ouverture du formulaire (`<OpenedSince />`). */
   ouverteLe?: number;
+  /** Titre de la fenêtre qui contenait le formulaire : après la reconnexion, elle est fermée et son contenu pas encore là. */
+  fenetre?: string;
 };
 
-type Formulaire = Pick<Saisie, "ids" | "bouton" | "champs" | "appuis" | "debut" | "ouverteLe">;
+type Formulaire = Pick<Saisie, "ids" | "bouton" | "champs" | "appuis" | "debut" | "ouverteLe" | "fenetre">;
 type Element = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 const IGNORES = new Set(["hidden", "password", "file", "submit", "button", "reset", "image"]);
 const SECRET = 'input[type="password"], input[autocomplete="one-time-code"], [data-secret]';
@@ -114,9 +118,6 @@ function idsDe(form: HTMLFormElement): string {
     .sort()
     .join("&");
 }
-
-const boutonDe = (form: HTMLFormElement) =>
-  form.querySelector('button[type="submit"], button:not([type])')?.textContent?.trim() ?? "";
 
 /** Empreinte jointe au formulaire (24 signes) ; les autres champs « vue » du logiciel sont des noms d'écran. */
 const estEmpreinte = (v: string) => /^[0-9a-f]{24}$/.test(v);
@@ -163,7 +164,9 @@ function ouverture(form: HTMLFormElement): { ouverteLe?: number } {
 
 export function lireFormulaire(form: HTMLFormElement): Formulaire {
   const debut = debutDe(form);
+  const fenetre = form.closest?.("dialog")?.getAttribute("aria-label");
   return {
+    ...(fenetre ? { fenetre } : {}),
     ...(Object.keys(debut).length ? { debut } : {}),
     ...ouverture(form),
     ids: idsDe(form),
@@ -283,6 +286,15 @@ const jourParis = (ms: number) => new Date(ms).toLocaleDateString("fr-CA", { tim
 export function sansDatesDeLaVeille(s: Saisie, now: number): Saisie {
   if (jourParis(s.tapeLe ?? s.at) === jourParis(now)) return s;
   return { ...s, champs: s.champs.map((c) => (/^date/.test(c.type) ? { ...c, perime: true } : c)) };
+}
+
+/** Rouvre la fenêtre de la saisie par son bouton, seulement s'il n'y en a qu'un à l'écran pour ce titre (C14-195). */
+export function rouvrirFenetre(titre: string, doc: Pick<Document, "querySelectorAll">): boolean {
+  const boutons = Array.from(doc.querySelectorAll<HTMLElement>('button[aria-haspopup="dialog"]')).filter(
+    (b) => b.nextElementSibling?.getAttribute("aria-label") === titre && b.getClientRects().length > 0,
+  );
+  if (boutons.length === 1) boutons[0]!.click();
+  return boutons.length === 1;
 }
 
 /** Saisie encore valable ? (forme lisible, moins de 30 minutes) */

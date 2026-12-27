@@ -114,4 +114,15 @@ describe("incidents du site", () => {
   it("lecture réservée à l'administrateur ALTAIR", async () => {
     await expect(listIncidents(R.userId)).rejects.toBeInstanceOf(PlatformAccessError);
   });
+
+  it("personne ne reçoit l'alerte : l'incident reste à signaler ; un défaut revenu qui dure finit par sonner (C16-212)", async () => {
+    await db.update(schema.users).set({ disabledAt: new Date() }).where(eq(schema.users.id, A.userId));
+    expect((await recordIncidents([], at(0), [disk("panne")])).notified).toBe(0);
+    await db.update(schema.users).set({ disabledAt: null }).where(eq(schema.users.id, A.userId));
+    expect((await recordIncidents([], at(0.25), [disk("panne")])).notified).toBe(1);
+    expect((await recordIncidents([], at(0.5), [disk("panne")])).notified).toBe(0);
+    await recordIncidents([], at(1), [disk("ok")]);
+    expect((await recordIncidents([], at(2), [disk("panne")])).notified).toBe(0);
+    expect((await recordIncidents([], at(40), [disk("panne")])).notified).toBe(1);
+  });
 });

@@ -20,7 +20,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { openOnDay } from "@/lib/services/haccp/haccp-corrective";
 import { countsAsRound } from "@/lib/db/reading-rounds";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
-import { membersWith } from "@/lib/services/core/notification-commun";
+import { ifSomeoneTold, membersWith, mustReach } from "@/lib/services/core/notification-commun";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { eveningServiceOn } from "@/lib/services/haccp/evening-service";
 
@@ -555,8 +555,9 @@ export async function runHaccpLateAlerts(
       );
       const fresh = due.filter((t) => !already.has(t.key));
       if (!fresh.length) return;
-      // Marque et alerte ensemble (C12-027) : une coupure entre les deux perdait l'alerte pour toujours.
-      await dbx.transaction(async (tx) => {
+      let told = 0;
+      // Marque et alerte ensemble (C12-027), et rien si personne ne la reçoit (C16-207) : elle repart à la passe suivante.
+      const reached = await ifSomeoneTold(dbx, async (tx) => {
         const inserted = await tx
           .insert(A)
           .values(
@@ -572,8 +573,7 @@ export async function runHaccpLateAlerts(
           .returning({ k: A.taskKey });
         const keys = new Set(inserted.map((x) => x.k));
         const items = fresh.filter((t) => keys.has(t.key));
-        if (!items.length) return;
-        touched++;
+        if (!items.length) return false;
         const users = await membersWith(tx, e.org, "haccp.manage", e.id);
         // Le rappel dit tout ce qui reste en retard, la nouveauté d'abord, et remplace celui d'avant : un restaurant qui ne
         // remplit rien gardait six rappels « non lus » par jour, un par heure limite.
@@ -592,15 +592,20 @@ export async function runHaccpLateAlerts(
           : `${only ? `À faire avant ${only}, pas` : "Pas"} encore noté. Touchez pour ouvrir la page HACCP.`;
         const href = `/haccp?e=${e.id}`;
         await settleNotifications(tx, e.org, { kinds: ["haccp_en_retard"], href, serviceDay: today, userIds: users });
-        await dispatchNotification(tx, e.org, users, {
+        const r = await dispatchNotification(tx, e.org, users, {
           category: "hygiene",
           kind: "haccp_en_retard",
           title,
           body,
           href,
         });
-        sent += items.length;
+        mustReach(r);
+        told = items.length;
+        return true;
       });
+      if (!reached) return;
+      touched++;
+      sent += told;
     });
   }
   suite.conclure();

@@ -128,11 +128,16 @@ export function orderDayPlan(today: string, nowHHMM: string, r: SupplierRhythm):
   };
 }
 
-/** Jours couverts par la commande du jour : d'aujourd'hui à la livraison suivante (exclue). Au moins 1, au plus 21. */
+/**
+ * Plus longue période couverte par une commande : un délai de 60 jours (le maximum accepté sur la fiche) et deux livraisons
+ * d'écart. À 21 jours, un fournisseur livrant en trois semaines laissait une rupture avant sa livraison (C03-284).
+ */
+export const MAX_COVERAGE_DAYS = 90;
+/** Jours couverts par la commande du jour : d'aujourd'hui à la livraison suivante (exclue). Au moins 1. */
 export function coverageDays(today: string, plan: Pick<OrderDayPlan, "delivery" | "nextDelivery">): string[] {
   const end = plan.nextDelivery ?? (plan.delivery ? dayAdd(plan.delivery, 7) : dayAdd(today, 7));
   const out: string[] = [];
-  for (let d = today; d < end && out.length < 21; d = dayAdd(d, 1)) out.push(d);
+  for (let d = today; d < end && out.length < MAX_COVERAGE_DAYS; d = dayAdd(d, 1)) out.push(d);
   return out.length ? out : [today];
 }
 

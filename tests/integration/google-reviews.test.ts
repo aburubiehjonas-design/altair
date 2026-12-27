@@ -22,7 +22,7 @@ import {
   sealGoogleTokens,
   type HttpFetcher,
 } from "@/lib/services/account/google-account";
-import { disconnectConnector } from "@/lib/services/account/connect";
+import { connectorDetail, disconnectConnector } from "@/lib/services/account/connect";
 import {
   getGoogleStatus,
   listGoogleLocations,
@@ -1295,7 +1295,11 @@ describe("accès retiré et déconnexion", () => {
       .from(schema.reviews)
       .where(and(eq(schema.reviews.organizationId, B.ctx.organizationId), isNotNull(schema.reviews.externalId)));
     expect(bRev.length).toBeGreaterThan(0);
+    // C12-146 : la page de la connexion disait « Aucune donnée de ce service n'est conservée ».
+    const held = async () => (await connectorDetail(B.ctx, GOOGLE_ACCOUNT_PROVIDER))!.held;
+    expect(await held()).toMatchObject([{ label: "Avis Google", count: bRev.length }]);
     const r = await disconnectConnector(B.ctx, GOOGLE_ACCOUNT_PROVIDER, null, db);
+    expect(await held()).toEqual([]);
     expect(r.recordsDeleted).toBe(bRev.length);
     expect(await gAccount(B.ctx.organizationId)).toBeUndefined();
     expect(
@@ -1370,7 +1374,7 @@ describe("accès retiré et déconnexion", () => {
     await runGoogleReviews(at("2026-12-13T10:30:00Z"), db, fake);
     expect(await gAccount(B.ctx.organizationId)).toMatchObject({
       status: "error",
-      lastError: expect.stringMatching(/Personne connue/),
+      lastError: expect.stringMatching(/ne sait plus qui a relié/),
     });
     // Personne retrouvée dans le journal de la connexion : synchronisation avec ses droits relus.
     await db.update(C).set({ status: "connected", lastError: null }).where(eq(C.id, row!.id));

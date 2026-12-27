@@ -290,7 +290,7 @@ export async function releaseQuote(
             .update(Q)
             .set({ status: "a_valider", decidedBy: null, decidedAt: null, decisionNote: null })
             .where(and(eq(Q.issueId, q.issueId), eq(Q.status, "refuse"), eq(Q.decisionNote, OTHER_CHOSEN)))
-            .returning({ id: Q.id });
+            .returning({ id: Q.id, repairer: Q.repairer, createdBy: Q.createdBy });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -306,6 +306,22 @@ export async function releaseQuote(
         kind: "devis_decide",
         title: `Devis abandonné : ${issue.equipmentName}`,
         body: `${q.repairer} · ${why}`,
+        establishmentId: q.establishmentId,
+        stillAt: q.establishmentId,
+        href: `/maintenance/pannes/${issue.id}`,
+      });
+    }
+    // Leur auteur avait reçu « Devis refusé » : ce n'est plus vrai, son réparateur peut encore être retenu (C16-205).
+    for (const by of new Set(back.map((b) => b.createdBy))) {
+      if (by === ctx.userId) continue;
+      await dispatchNotification(tx, ctx.organizationId, [by], {
+        category: "maintenance",
+        kind: "devis_decide",
+        title: `Devis de nouveau à l'étude : ${issue.equipmentName}`,
+        body: `${back
+          .filter((b) => b.createdBy === by)
+          .map((b) => b.repairer)
+          .join(", ")} · Le devis retenu est abandonné`,
         establishmentId: q.establishmentId,
         stillAt: q.establishmentId,
         href: `/maintenance/pannes/${issue.id}`,

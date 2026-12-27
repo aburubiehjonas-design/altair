@@ -88,27 +88,43 @@ function jugerTaux(quoi: string | undefined, pct: string): Calcul | null {
   };
 }
 
+/** Le prix de vente qui laisse le repère courant de coût ; une boisson alcoolisée suit la TVA à 20 %. */
+function prixAuRepere(quoi: string, cout: D): Calcul | null {
+  if (cout.isZero()) return null;
+  const alcool = /vin|bouteille|biere|champagne/.test(quoi);
+  const ht = cout.times(100).div(BENCHMARKS.materialPct);
+  const taux = alcool ? 20 : 10;
+  return {
+    titre: "Prix de vente au repère",
+    texte: `Avec le repère courant de ${dit(BENCHMARKS.materialPct)} % de coût : ${eur(ht)} HT, soit ${eur(ht.times(100 + taux).div(100))} TTC avec une TVA de ${taux} %.`,
+    detail: [
+      `${eur(cout)} ÷ ${dit(BENCHMARKS.materialPct)} %. C'est un repère, pas un prix imposé : regardez aussi les prix autour de vous.`,
+      ...(alcool ? ["Pour une bouteille chère, beaucoup prennent une marge plus basse en pourcentage."] : []),
+    ],
+  };
+}
+
 const REGLES: readonly Regle[] = [
   // « Une bouteille achetée 8 €, je la vends combien ? » : la boisson suit la TVA de l'alcool.
   [
     new RegExp(
       `^(?:j ai |(?:je |on )(?:paie|paye|achete|touche) )?(?:un |une |mon |ma |la |le )?(vin|bouteille|biere|champagne|plat|dessert|produit)(?: de (vin|biere|champagne|rouge|blanc|rose))? (?:(?:achetee?|payee?|a|me coute|qui coute) )?${N} ?(?:€|euros?)(?: ht)? (?:(?:je |on )(?:le |la |l )?(?:vends?|vend|mets?|affiche|dois (?:le |la )?(?:vendre|mettre)|facture)(?: a)? combien|(?:a )?combien (?:je |on )?(?:le |la )?(?:vends?|vend|vendre)|quel prix(?: de vente)?)$`,
     ),
-    (m) => {
-      const cout = lire(m[3]!);
-      if (cout.isZero()) return null;
-      const alcool = /vin|bouteille|biere|champagne/.test(m[1]!);
-      const ht = cout.times(100).div(BENCHMARKS.materialPct);
-      const taux = alcool ? 20 : 10;
-      return {
-        titre: "Prix de vente au repère",
-        texte: `Avec le repère courant de ${dit(BENCHMARKS.materialPct)} % de coût : ${eur(ht)} HT, soit ${eur(ht.times(100 + taux).div(100))} TTC avec une TVA de ${taux} %.`,
-        detail: [
-          `${eur(cout)} ÷ ${dit(BENCHMARKS.materialPct)} %. C'est un repère, pas un prix imposé : regardez aussi les prix autour de vous.`,
-          ...(alcool ? ["Pour une bouteille chère, beaucoup prennent une marge plus basse en pourcentage."] : []),
-        ],
-      };
-    },
+    (m) => prixAuRepere(m[1]!, lire(m[3]!)),
+  ],
+  // « Quel prix pour un plat qui coûte 4,50 ? », « quel prix de vente pour un plat à 4,50 € de matière »
+  [
+    new RegExp(
+      `^(?:a )?(?:quel prix|combien)(?: (?:de vente|je vends?|je dois vendre|dois je vendre|il faut vendre|faut il vendre|vendre|mettre|afficher))? (?:pour )?(?:un |une )(vin|bouteille|biere|champagne|plat|dessert|produit)(?: de (vin|biere|champagne|rouge|blanc|rose))? (?:a|(?:qui )?(?:me |m )?(?:coute|revient a|a coute)) ${N} ?(?:€|euros?)?(?: ht)?(?: de (?:matieres?|cout|marchandises?))?$`,
+    ),
+    (m) => prixAuRepere(m[1]!, lire(m[3]!)),
+  ],
+  // « Une entrecôte achetée 7 euros, je la vends combien ? »
+  [
+    new RegExp(
+      `^(?:un |une )([a-z]{4,}) (?:achetee?|payee?) ${N} ?(?:€|euros?)(?: ht)? (?:je |on )(?:la |le |l )?(?:vends?|vend|mets?) (?:a )?combien$`,
+    ),
+    (m) => prixAuRepere(m[1]!, lire(m[2]!)),
   ],
   // « Combien de pizzas pour faire 1 000 € si je les vends 12 € ? »
   [

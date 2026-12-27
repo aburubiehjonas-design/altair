@@ -62,7 +62,6 @@ const phraseTva = (v: { net: Money; dueDate: string; period: Period }) =>
 
 /** « La TVA à 10 % » : ce taux-là seulement (C19-275). Deux taux nommés : le tableau de tous les taux répond. */
 function tauxDemande(texte: string): string | null {
-  if (demandeTvaDue(texte)) return null;
   const lus = [...texte.matchAll(/(?<= |^)(\d{1,2}(?:,\d{1,2})?) ?(?:%|pour ?cent)(?= |$)/g)].map((m) => m[1]!);
   return lus.length === 1 ? lus[0]!.replace(",", ".") : null;
 }
@@ -100,7 +99,13 @@ export const tva: Reponseur = async (d) => {
         ? `${valeur(auTaux.vat)} de TVA à ${dit}, sur ${valeur(auTaux.ht)} HT de ventes. Tous taux compris : ${valeur(m.vatCollected)}.`
         : `Aucune vente à ${dit} n'est connue sur cette période. Tous taux compris : ${valeur(m.vatCollected)} de TVA.`,
       chiffres: auTaux ? [{ figure: auTaux.vat }, { figure: auTaux.ht }] : [],
-      aSavoir: ["C'est la TVA des ventes seulement, avant de retirer celle de vos achats."],
+      aSavoir: [
+        ...(demandeTvaDue(d.texte)
+          ? ["La TVA à payer se calcule tous taux ensemble : demandez « Combien de TVA je dois payer ? »."]
+          : []),
+        "C'est la TVA des ventes seulement, avant de retirer celle de vos achats.",
+      ],
+      ...(demandeTvaDue(d.texte) ? { certitude: "partielle" as const } : {}),
       liens: [lienPeriode(d, "/ventes", "Voir les ventes", p)],
     });
   }

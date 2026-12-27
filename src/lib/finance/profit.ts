@@ -178,7 +178,7 @@ const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "aoû
 const WEEKDAYS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
 const weekday = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay();
 const dayLabel = (d: string) =>
-  `${WEEKDAYS[weekday(d)]} ${Number(d.slice(8, 10))} ${MONTHS[Number(d.slice(5, 7)) - 1]}`;
+  `${WEEKDAYS[weekday(d)]} ${d.slice(8, 10) === "01" ? "1er" : Number(d.slice(8, 10))} ${MONTHS[Number(d.slice(5, 7)) - 1]}`;
 export const mondayOfDate = (d: string) => addDays(d, -((weekday(d) + 6) % 7));
 
 /** Numéro de semaine ISO 8601. */
@@ -276,24 +276,42 @@ export interface ProfitRow extends ProfitBucket {
 }
 
 /**
- * Tranches sans vente (jour de fermeture, ventes pas encore reçues) : leur bénéfice est une donnée manquante, mais leurs
- * charges comptent dans le total. Sans le dire, la somme des lignes dépasse le total (C19-148). Null si rien à expliquer.
+ * Pourquoi la somme des lignes ne fait pas le total. Null si rien à expliquer.
+ * - Tranches sans vente (jour de fermeture, ventes pas encore reçues) : leur bénéfice est une donnée manquante, mais leurs
+ *   charges comptent dans le total (C19-148).
+ * - Chiffre d'affaires du comptable, connu par mois entier : jamais réparti sur les jours, alors que les charges du même
+ *   restaurant le sont. Sans le dire, chaque jour semble en perte à côté d'un total en bénéfice (C19-285).
  */
 export function chargesWithoutSales(
   rows: readonly Pick<ProfitRow, "line">[],
-  total: Pick<ProfitLine, "profitBeforeTax">,
+  total: Pick<ProfitLine, "profitBeforeTax" | "revenueHt">,
   granularity: ProfitGranularity,
 ): string | null {
   if (granularity === "hour" || total.profitBeforeTax.value === null) return null;
+  const unit = granularity === "day" ? "jour" : granularity === "week" ? "semaine" : "mois";
   const amounts = rows
     .filter((r) => r.line.profitBeforeTax.value === null)
     .map((r) =>
       Money.sum([r.line.costOfGoods, r.line.payroll, r.line.otherCharges].map((f) => Money.of(f.value ?? "0"))),
     )
     .filter((m) => !m.isZero());
-  if (!amounts.length) return null;
-  const unit = granularity === "day" ? "jour" : granularity === "week" ? "semaine" : "mois";
-  return `${pluriel(amounts.length, unit)} sans vente : ${formatEUR(Money.sum(amounts).round())} de charges, comptées dans le total seulement.`;
+  const revenueInTotalOnly = Money.of(total.revenueHt.value ?? "0").sub(
+    Money.sum(rows.map((r) => Money.of(r.line.revenueHt.value ?? "0"))),
+  );
+  const notes = [
+    ...(amounts.length
+      ? [
+          `${pluriel(amounts.length, unit)} sans vente : ${formatEUR(Money.sum(amounts).round())} de charges, comptées dans le total seulement.`,
+        ]
+      : []),
+    // Moins d'un euro : les arrondis de chaque ligne.
+    ...(total.revenueHt.sources.some((x) => x.includes("comptes 70")) && revenueInTotalOnly.amount.gt(1)
+      ? [
+          `${formatEUR(revenueInTotalOnly.round())} de ventes viennent du comptable, au mois : comptées dans le total seulement. Le bénéfice de chaque ${unit} est donc trop bas.`,
+        ]
+      : []),
+  ];
+  return notes.join(" ") || null;
 }
 
 const RANK: Record<Reliability, number> = { high: 3, medium: 2, low: 1, none: 0 };

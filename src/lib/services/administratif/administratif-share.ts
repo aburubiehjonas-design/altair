@@ -81,7 +81,9 @@ export async function createAdminShare(
   const token = randomBytes(32).toString("base64url");
   const link = `${input.origin}/controle#jeton=${token}`;
   const expiresAt = new Date(now.getTime() + input.hours * 3_600_000);
-  const until = expiresAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
+  const until = expiresAt
+    .toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })
+    .replace(" ", " à ");
   return dbx.transaction(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`inspection_share:${est.id}`}))`);
     const [{ n } = { n: 0 }] = await tx

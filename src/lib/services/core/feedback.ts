@@ -33,6 +33,7 @@ import { sniffMime } from "@/lib/services/team/employee-commun";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { dropWaiting } from "@/lib/services/core/notification-waiting";
 import { type NotificationInput } from "@/lib/services/core/notification-commun";
 import { pushTag } from "@/lib/notify/priority";
 import { DomainError } from "@/lib/errors";
@@ -411,8 +412,21 @@ export async function withdrawFeedback(ctx: AccessContext, id: string, dbx: DB =
     });
   });
   // La cloche de l'équipe ALTAIR ne mène pas à une demande effacée.
+  // Ni téléphone ni e-mail gardé pour le matin (C16-211) : arrêtés avant la cloche, qui dit encore lesquels.
+  const href = `/plateforme/demandes/${id}`,
+    N = schema.notifications,
+    D = schema.notificationDeliveries;
   await withoutTenant(() =>
-    dbx.delete(schema.notifications).where(eq(schema.notifications.href, `/plateforme/demandes/${id}`)),
+    dbx.transaction(async (tx) => {
+      const bells = tx.select({ id: N.id }).from(N).where(eq(N.href, href));
+      await dropWaiting(
+        tx,
+        null,
+        or(sql`${D.payload} ->> 'href' = ${href}`, inArray(D.notificationId, bells)),
+        "Demande retirée avant l'envoi.",
+      );
+      await tx.delete(N).where(eq(N.href, href));
+    }),
   ).catch((e) => console.error("[demandes] cloche ALTAIR non nettoyée", e));
 }
 

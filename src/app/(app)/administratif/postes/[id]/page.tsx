@@ -12,6 +12,7 @@ import { Alert, Badge, Card, CardTitle, buttonClass } from "@/components/ui/prim
 import { NotFoundError } from "@/lib/errors";
 import { loadScope } from "../../../scope-data";
 import { AdminShell, linkButton } from "../../admin-shell";
+import { MailOff } from "../../mail-off";
 import { archiveSheetAction, sendSheetAction } from "../actions";
 
 export const metadata: Metadata = { title: "Administratif · Fiche de poste" };
@@ -76,7 +77,8 @@ export default async function SheetPage({
   });
   const scope = await loadScope(s.ctx, { e: sheet.establishmentId }, { allowAll: false });
   const manage = hasPermission(s.ctx, "compliance.manage"),
-    send = hasPermission(s.ctx, "team.manage");
+    maySend = hasPermission(s.ctx, "team.manage"),
+    send = maySend && sheet.mailReady;
   const q = `?e=${sheet.establishmentId}`;
   const due = (sheet.holders ?? []).filter((h) => h.hasEmail && (h.state === "a_envoyer" || h.state === "ancienne"));
   return (
@@ -171,6 +173,11 @@ export default async function SheetPage({
                   <Holder key={h.id} h={h} sheet={id} send={send} />
                 ))}
               </ul>
+            )}
+            {maySend && !sheet.mailReady && sheet.holders.some((h) => h.hasEmail && h.state !== "signee") && (
+              <div className="mt-3">
+                <MailOff>La fiche part par e-mail, avec un code pour la signer.</MailOff>
+              </div>
             )}
             {send && due.length > 1 && (
               <ActionForm

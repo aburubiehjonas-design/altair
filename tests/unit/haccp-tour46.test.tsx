@@ -80,7 +80,7 @@ it("C01-140 : un problème écrit puis abandonné ne part pas avec une livraison
 
 it("C01-145 : chaque motif de clôture d'un lot a son libellé", () => {
   for (const c of CLOSE_REASONS) expect(closeReasonLabel(c.code)).toBe(c.label);
-  expect(read("tracabilite/lot/page.tsx")).toContain("closeReasonLabel(x.closedReason)");
+  expect(lirePage("src/app/(app)/haccp/tracabilite/lot/page.tsx")).toContain("closeReasonLabel(x.closedReason)");
 });
 
 describe("accueil HACCP", () => {

@@ -91,6 +91,7 @@ import { monthGrid, monthName, monthOf, shiftMonth } from "@/lib/social/month";
 import { socialInsights } from "@/lib/services/marketing/social-insights";
 import { VideoUpload } from "@/components/social/video-upload";
 import { lireMessage } from "@/lib/web/message-signe";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 type SP = Record<string, string | string[] | undefined>;
 const LABEL: Record<SocialNetwork, string> = { instagram: "Instagram", facebook: "Facebook" };
@@ -620,7 +621,7 @@ export async function NetworkSchedule({ s, network, sp }: { s: Session; network:
 
 /* ──────────────── Mes photos ──────────────── */
 
-const fmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "Europe/Paris" });
+const fmt = dateFr({ day: "numeric", month: "short", timeZone: "Europe/Paris" });
 
 export async function NetworkPhotos({ s, network, sp }: { s: Session; network: SocialNetwork; sp: SP }) {
   const { est, filter } = await oneEstablishment(s, sp, `${base(network)}/photos`);

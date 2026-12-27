@@ -40,7 +40,7 @@ import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
 import { pickEstablishment } from "../../rh/rh-shell";
 import { AdminShell, linkButton } from "../admin-shell";
-import { LongList } from "../long-list";
+import { LongList, opener } from "../long-list";
 import { RetiredList } from "../retired-list";
 import {
   addAccidentAction,
@@ -257,6 +257,8 @@ function DevicesCard({
   manage: boolean;
   today: string;
 }) {
+  // Vérifiés mais jamais inscrits : la commission lisait « Aucun moyen de secours » sous un contrôle à jour (C06-195).
+  const checked = r.due.find((d) => d.topic === "extincteurs")?.last?.performedOn;
   return (
     <Card className="mb-5" data-safety-devices>
       <CardTitle hint="Extincteurs, alarme, éclairage de sécurité, coupures, secours">
@@ -278,7 +280,11 @@ function DevicesCard({
           ))}
         />
       ) : (
-        <p className="text-sm text-muted">Aucun moyen de secours enregistré.</p>
+        <p className="text-sm text-muted">
+          {checked
+            ? `Vérification des extincteurs notée le ${fr(checked)}, mais aucun extincteur inscrit : le registre doit dire où ils sont.`
+            : "Aucun moyen de secours enregistré."}
+        </p>
       )}
       {manage && (
         <div className="mt-3">
@@ -481,6 +487,37 @@ function AccidentsCard({
   );
 }
 
+/** Ce qui compte d'abord ; annulé ou remplacé, replié dessous : ces lignes prenaient la place des cinq premières (C06-199). */
+function PastFold<T>({
+  rows,
+  past,
+  label,
+  empty,
+  row,
+}: {
+  rows: readonly T[];
+  past: (r: T) => boolean;
+  label: string;
+  empty: string;
+  row: (r: T) => ReactNode;
+}) {
+  const now = rows.filter((r) => !past(r)),
+    old = rows.filter(past);
+  return (
+    <>
+      {now.length ? <LongList first={5} rows={now.map(row)} /> : <p className="text-sm text-muted">{empty}</p>}
+      {old.length > 0 && (
+        <details className="mt-1" data-past-rows>
+          <summary className={opener}>
+            {label} ({old.length})
+          </summary>
+          <LongList rows={old.map(row)} />
+        </details>
+      )}
+    </>
+  );
+}
+
 function GearCard({ gear, est, today }: { gear: WorkGear[]; est: string; today: string }) {
   const active = gear.filter((g) => !g.cancelledAt);
   return (
@@ -489,9 +526,12 @@ function GearCard({ gear, est, today }: { gear: WorkGear[]; est: string; today: 
         Équipements remis aux salariés ({active.length})
       </CardTitle>
       {gear.length ? (
-        <LongList
-          first={5}
-          rows={gear.map((g) => (
+        <PastFold
+          empty="Aucun équipement en cours."
+          rows={gear}
+          past={(g) => !!g.cancelledAt}
+          label="Remises annulées"
+          row={(g) => (
             <li key={g.id} className={`py-2.5 text-sm ${g.cancelledAt ? "text-muted" : ""}`} data-gear={g.id}>
               <p className="break-words font-medium">
                 {g.employeeName ?? "Donnée manquante"} <span className="font-normal text-muted">· {g.title}</span>
@@ -501,7 +541,8 @@ function GearCard({ gear, est, today }: { gear: WorkGear[]; est: string; today: 
                   `remis le ${fr(g.performedOn)}`,
                   g.size && `taille ${g.size}`,
                   g.quantity && g.quantity > 1 && `quantité ${g.quantity}`,
-                  g.nextDueOn && `à remplacer le ${fr(g.nextDueOn)}`,
+                  g.nextDueOn && !g.leftOn && `à remplacer le ${fr(g.nextDueOn)}`,
+                  g.leftOn && !g.cancelledAt && `contrat terminé le ${fr(g.leftOn)}, à récupérer`,
                   g.cancelledAt && `annulé le ${fr(todayParis(g.cancelledAt))} : ${g.cancelReason}`,
                 ]
                   .filter(Boolean)
@@ -524,7 +565,7 @@ function GearCard({ gear, est, today }: { gear: WorkGear[]; est: string; today: 
                 </div>
               )}
             </li>
-          ))}
+          )}
         />
       ) : (
         <p className="text-sm text-muted">Aucun équipement noté.</p>
@@ -549,15 +590,18 @@ function TrainingsCard({ rows, est, today }: { rows: SafetyTrainingRow[]; est: s
   return (
     <Card className="mb-5 scroll-mt-24" id="formations" data-safety-trainings>
       <CardTitle hint="Secouristes, incendie, habilitation électrique : l'attestation se range dans la fiche du salarié">
-        Formations à la sécurité ({rows.filter((r) => !r.cancelled && !r.replaced).length})
+        Formations à la sécurité ({rows.filter((r) => !r.cancelled && !r.replaced && !r.leftOn).length})
       </CardTitle>
       {rows.length ? (
-        <LongList
-          first={5}
-          rows={rows.map((r) => (
+        <PastFold
+          empty="Aucune formation en cours."
+          rows={rows}
+          past={(r) => r.cancelled || !!r.replaced || !!r.leftOn}
+          label="Anciennes formations"
+          row={(r) => (
             <li
               key={r.id}
-              className={`py-2.5 text-sm ${r.cancelled || r.replaced ? "text-muted" : ""}`}
+              className={`py-2.5 text-sm ${r.cancelled || r.replaced || r.leftOn ? "text-muted" : ""}`}
               data-training={r.category}
             >
               <div className="flex items-start justify-between gap-2">
@@ -573,8 +617,9 @@ function TrainingsCard({ rows, est, today }: { rows: SafetyTrainingRow[]; est: s
                 {[
                   r.doneOn ? `faite le ${fr(r.doneOn)}` : "Donnée manquante",
                   r.provider,
-                  r.validUntil && !r.replaced && `à renouveler le ${fr(r.validUntil)}`,
+                  r.validUntil && !r.replaced && !r.leftOn && `à renouveler le ${fr(r.validUntil)}`,
                   r.replaced && "remplacée par une plus récente",
+                  r.leftOn && !r.cancelled && `contrat terminé le ${fr(r.leftOn)}`,
                   r.cancelled && "annulée",
                 ]
                   .filter(Boolean)
@@ -597,7 +642,7 @@ function TrainingsCard({ rows, est, today }: { rows: SafetyTrainingRow[]; est: s
                 />
               </div>
             </li>
-          ))}
+          )}
         />
       ) : (
         <p className="text-sm text-muted">Aucune formation notée.</p>

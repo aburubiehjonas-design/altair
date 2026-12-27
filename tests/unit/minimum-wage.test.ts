@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { D } from "@/lib/finance";
 import { SMIC_REFERENCE, belowMinimum, belowSmic, smicOn, weightedWeeklyHours } from "@/lib/team/minimum-wage";
-import { hcrMinimumOn, minimumHourlyOn } from "@/lib/team/minimum-wage";
+import { hcrMinimumOn, minimumHourlyOn, tauxAPreremplir } from "@/lib/team/minimum-wage";
 
 const c = (o: Partial<Parameters<typeof belowSmic>[0]>) => ({
   kind: "cdi",
@@ -120,5 +120,39 @@ describe("contrôle du minimum : SMIC ou grille HCR, le plus élevé (C02-135)",
     expect(belowMinimum(h({}), "2009-06-01", on)).toBeNull();
     expect(belowMinimum(h({ level: "V", timeMeasure: "jours" }), null, on)).toBeNull();
     expect(belowMinimum(h({ kind: "apprentissage", hourlyRateGross: "5" }), null, on)).toBeNull();
+  });
+});
+
+describe("taux prérempli dans les formulaires de contrat", () => {
+  const f = (o: Partial<Parameters<typeof tauxAPreremplir>[0]>) =>
+    tauxAPreremplir({
+      kind: "cdi",
+      level: "I",
+      step: "2",
+      start: "",
+      today: "2026-12-26",
+      hourly: "",
+      monthly: "",
+      proposed: "",
+      ...o,
+    });
+  const propose = { hourly: "12,51", monthly: "1897,35", proposed: "12,51" };
+  it("suit la date de début et le poste tant que personne ne l'a corrigé (C12-156)", () => {
+    expect(f({})).toBe("12,51");
+    expect(f({ ...propose, start: "2026-10-01" })).toBe("12,31");
+    expect(f({ ...propose, level: "II", step: "2" })).toBe("12,80");
+    expect(f({ ...propose, hourly: "14" })).toBeNull();
+  });
+  it("ne propose rien pour un stage ou une alternance (C12-157)", () => {
+    for (const kind of ["stage", "apprentissage", "professionnalisation"]) {
+      expect(f({ kind })).toBe("");
+      expect(f({ kind, ...propose })).toBe("");
+      expect(f({ kind, ...propose, hourly: "9,50" })).toBeNull();
+    }
+  });
+  it("ne remplace jamais un salaire mensuel enregistré sans taux horaire (C12-158)", () => {
+    expect(f({ monthly: "2450" })).toBeNull();
+    expect(f({ monthly: "2450", level: "II", step: "1" })).toBeNull();
+    expect(f({ monthly: "900", kind: "apprentissage" })).toBeNull();
   });
 });

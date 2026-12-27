@@ -5,6 +5,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { ConnectError, disconnectConnector, setAutoSync, syncNow } from "@/lib/services/account/connect";
 import { PennylaneError } from "@/lib/pennylane/client";
+import { intervalText } from "@/lib/integrations/health";
 import { PENNYLANE_KINDS } from "@/lib/pennylane/client";
 import type { FormState } from "@/components/ui/action-form";
 import { CASHPAD_PROVIDER, CashpadError, syncCashpad } from "@/lib/services/finance/cashpad";
@@ -68,7 +69,7 @@ export async function autoSyncAction(_p: FormState, f: FormData): Promise<FormSt
     return {
       status: "success",
       message: enabled
-        ? `Lecture automatique activée (toutes les ${intervalHours} h).`
+        ? `Lecture automatique activée (${intervalText(intervalHours)}).`
         : "Lecture automatique désactivée.",
     };
   } catch (e) {

@@ -3,6 +3,7 @@ import { Fragment, type FormEvent } from "react";
 import { OfflineNotice } from "@/components/purchasing/offline-queue";
 import { Alert, Button } from "@/components/ui/primitives";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
+import { closeNote } from "@/lib/purchasing/product-search";
 import { countReview } from "@/lib/stock/count-review";
 import { cn } from "@/components/ui/cn";
 import { EMPTY_ENTRY, keepOnDevice, type CountRow } from "./comptage-commun";
@@ -29,11 +30,12 @@ export function CountForm({ id, rows: initialRows, zones }: { id: string; rows: 
     setTouched,
     backup,
     onlyTodo,
+    q,
     markSent,
     validatedElsewhere,
     set,
   } = c;
-  const { totalOf, shown, ordered } = k;
+  const { totalOf, shown, close, ordered } = k;
   return (
     <form
       data-brouillon
@@ -104,6 +106,11 @@ export function CountForm({ id, rows: initialRows, zones }: { id: string; rows: 
 
       <FiltresComptage c={c} k={k} zones={zones} />
 
+      {close && shown.length > 0 && (
+        <p role="status" className="text-sm text-warning" data-close-names>
+          {closeNote(q)}
+        </p>
+      )}
       {!shown.length && (
         <p className="rounded-2xl border border-dashed border-border-strong bg-surface/60 px-4 py-10 text-center text-sm text-muted">
           {onlyTodo ? "Tous les produits affichés sont comptés." : "Aucun produit ne correspond."}

@@ -15,6 +15,7 @@ type CoolingFields = {
   status: string;
   endAt: Date | string | null;
   startTemp?: string | null;
+  cancelledAt?: Date | string | null;
   endTemp?: string | null;
 };
 
@@ -40,7 +41,8 @@ export function dangerExitText(p: CoolingFields): string {
   const target = degText(p.targetTemp ?? "10");
   if (p.dangerMinutes !== null && p.dangerExitAt)
     return `sous ${target} °C en ${formatMinutes(p.dangerMinutes)} (à ${fmtTime(p.dangerExitAt)})${tropRapide(p.startTemp, p.dangerMinutes) ? ", durée à vérifier" : ""}`;
-  if (p.status === "en_cours") return "en cours";
+  // C01-302 : annulé avant la mesure de fin, il restait « en cours » pour toujours au registre et au dossier.
+  if (p.status === "en_cours") return p.cancelledAt ? "annulé avant la mesure de fin" : "en cours";
   // Refroidissement noté en deux mesures (départ et fin) : la fin sous la consigne répond, sans durée calculée entre les deux.
   if (p.endAt && p.endTemp && toDecimal(p.endTemp).lt(toDecimal(p.targetTemp ?? "10")))
     return `sous ${target} °C à la dernière mesure (${fmtTime(p.endAt)})`;

@@ -1,4 +1,5 @@
 import { Input, Label } from "@/components/ui/primitives";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 /** Petits formats et éléments de la fiche salarié (sortis de page.tsx, ARC-03, v0.621). */
 export const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : "");
@@ -17,13 +18,13 @@ export type TabKey = (typeof TABS)[number]["key"];
 export const LEAD_ROLES = ["owner", "admin", "director", "manager"];
 export const longDay = (d: string | null | undefined) =>
   d
-    ? new Date(`${d}T12:00:00Z`).toLocaleDateString("fr-FR", {
+    ? dateFr({
         weekday: "long",
-        day: "2-digit",
+        day: "numeric",
         month: "short",
         year: "numeric",
         timeZone: "UTC",
-      })
+      }).format(new Date(`${d}T12:00:00Z`))
     : null;
 export const GENDER: Record<string, string> = { F: "Femme", M: "Homme", X: "Autre" };
 

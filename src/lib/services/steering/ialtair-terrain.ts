@@ -399,10 +399,14 @@ export const livraisons: Reponseur = async (d) => {
   if (filtre?.lus) d = { ...d, lus: filtre.lus };
   const chez = filtre?.fournisseurs ?? [];
   const p = d.periode;
-  const passe =
-    !!p &&
-    p.entiere.to < d.today &&
-    /(?<= |^)(?:venue?s?|passee?s?|arrivee?s?|livree?s?|livreurs?)(?= |$)/.test(d.texte);
+  // « Livraisons reçues hier », « réceptions d'hier » : sur des jours finis, ce qui est arrivé, et non ce qui est attendu.
+  const passe = !!p && p.entiere.to < d.today;
+  // « J'ai reçu du poisson hier ? » : une réception se lit par fournisseur, pas par produit.
+  const denree = chez.length
+    ? null
+    : /(?<= )recu (?:du |de la |de l |des |le |la |les |l )(?!(?:livraisons?|commandes?|marchandises?|colis|factures?|fournisseurs?)(?= |$))([a-z]{3,})/.exec(
+        d.texte,
+      )?.[1];
   // « J'ai reçu quoi aujourd'hui ? » : les commandes réceptionnées, gardées 14 jours par la page.
   if (
     passe ||
@@ -423,14 +427,14 @@ export const livraisons: Reponseur = async (d) => {
     return blocChiffres("livraisons", d, p, {
       titre: "Livraisons reçues",
       texte: recues.length
-        ? `${
+        ? `${denree ? `Je ne sais pas si « ${denree} » était dedans : je lis les livraisons par fournisseur. ` : ""}${
             chez.length || /(?<= |^)derniere?(?= |$)/.test(d.texte)
               ? `Dernière reçue : ${derniere!.supplierName}, le ${frDate(derniere!.jour)}. `
               : ""
           }${pluriel(recues.length, "commande réceptionnée", "commandes réceptionnées")}${p ? "" : " ces 14 derniers jours"}.`
         : `Aucune commande réceptionnée${chez.length ? ` de ${chez.join(" et ")}` : ""} dans ALTAIR${p ? " sur cette période" : " ces 14 derniers jours"}.`,
       chiffres: [],
-      certitude: vieux ? "partielle" : "sure",
+      certitude: vieux || denree ? "partielle" : "sure",
       sources: ["Achats › réceptions"],
       ...(recues.length
         ? {
@@ -1413,7 +1417,11 @@ export const avis: Reponseur = async (d) => {
     certitude: s.count ? "sure" : "absente",
     sources: ["Avis reçus dans Réputation"],
     aSavoir: critiques.length ? ["Thèmes repérés par mots-clés dans le texte des avis."] : [],
-    liens: [{ href: "/reputation", label: s.unanswered ? "Répondre aux avis" : "Voir les avis" }],
+    liens: [
+      s.unanswered
+        ? { href: "/reputation?f=a_repondre", label: "Répondre aux avis" }
+        : { href: "/reputation", label: "Voir les avis" },
+    ],
   });
 };
 

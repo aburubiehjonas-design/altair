@@ -29,13 +29,13 @@ import {
 import { GooglePhotoUpload } from "./upload";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { ChoixRestaurant } from "@/components/ui/choix-restaurant";
-import { premierDuMois } from "@/lib/format/premier-du-mois";
+import { dateFr, premierDuMois } from "@/lib/format/premier-du-mois";
 
 export const metadata: Metadata = { title: "Mes photos pour Google" };
 export const dynamic = "force-dynamic";
 const small =
   "inline-flex h-10 items-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold hover:bg-surface-2";
-const fmt = new Intl.DateTimeFormat("fr-FR", {
+const fmt = dateFr({
   day: "numeric",
   month: "long",
   year: "numeric",

@@ -53,7 +53,8 @@ export function AdminDialog({
         }}
       >
         <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
-          <h2 className="text-lead font-semibold">{title}</h2>
+          {/* Un guillemet ne reste jamais seul en bout de ligne. */}
+          <h2 className="text-lead font-semibold">{title.replace(/« /g, "«\u00a0").replace(/ »/g, "\u00a0»")}</h2>
           <button
             type="button"
             onClick={() => fermerFenetre(ref.current)}

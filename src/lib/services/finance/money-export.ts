@@ -6,7 +6,13 @@ import { findUninvoicedWarning } from "@/lib/services/purchasing/uninvoiced-deli
 import { Money, chargesWithoutSales, isProfitGranularity, type Figure, type ProfitLine } from "@/lib/finance";
 import type { MyMoney } from "@/lib/services/team/my-money";
 import type { ExportTable } from "@/lib/purchasing/mercuriale-export";
-import { missingCosts, missingCostsText, purchasesGap } from "@/lib/finance/purchases-check";
+import {
+  missingCosts,
+  missingCostsText,
+  purchasesGap,
+  uncountedCosts,
+  uncountedCostsText,
+} from "@/lib/finance/purchases-check";
 import { fileSlug } from "@/lib/web/csv";
 
 export const MONEY_EXPORT_FORMATS = ["xlsx", "pdf"] as const;
@@ -33,7 +39,14 @@ const fr = (iso: string) => iso.split("-").reverse().join("/");
 
 export function buildMoneyExport(
   data: MyMoney,
-  opts: { scopeName: string; today: string; granularity: string; withNote?: boolean; salesNote?: string | null },
+  opts: {
+    scopeName: string;
+    today: string;
+    granularity: string;
+    withNote?: boolean;
+    salesNote?: string | null;
+    startNote?: string | null;
+  },
 ): ExportTable | null {
   const b = data.breakdown;
   if (!b) return null;
@@ -97,16 +110,32 @@ export function buildMoneyExport(
   const shownBefore = opts.granularity === "hour" && b.hourly ? b.rows[0]!.compare : b.total.compare;
   const unknown = missingCosts(shown, shownBefore?.line);
   const costs = unknown.length ? missingCostsText(unknown) : null;
+  const uncounted = uncountedCosts(shown, shownBefore?.line);
+  const ignored = uncounted.length ? uncountedCostsText(uncounted) : null;
   const uninvoiced = findUninvoicedWarning(shown.profitBeforeTax.warnings);
   const note =
-    [cur?.revenueFromBooks ? null : opts.salesNote, purchases, costs, uninvoiced, idle].filter(Boolean).join(" ") ||
-    null;
+    [
+      cur?.revenueFromBooks ? null : opts.salesNote,
+      opts.startNote && `${previous} : ${opts.startNote}`,
+      purchases,
+      costs,
+      ignored,
+      uninvoiced,
+      idle,
+    ]
+      .filter(Boolean)
+      .join(" ") || null;
+  const title = `Mon argent - ${opts.scopeName}`;
+  const subtitle = `Du ${fr(data.period.from)} au ${fr(data.period.to)}, montants HT. Estimation de gestion : la comptabilité officielle est dans Pennylane.`;
+  // C19-291 : le fichier Excel dit aussi, comme le PDF, de quel restaurant il parle et qu'il s'agit d'une estimation.
+  const under = opts.withNote ? [note, `${title}. ${subtitle}`].filter((x): x is string => !!x) : [];
   return {
-    title: `Mon argent - ${opts.scopeName}`,
-    subtitle: `Du ${fr(data.period.from)} au ${fr(data.period.to)}, montants HT. Estimation de gestion : la comptabilité officielle est dans Pennylane.`,
+    title,
+    subtitle,
     fileBase: `mon-argent-${fileSlug(opts.scopeName)}-${data.period.from}-${data.period.to}`,
     head: HEAD,
-    rows: [...lines, total, ...(note && opts.withNote ? [[note, ...HEAD.slice(1).map(() => "")]] : [])],
+    rows: [...lines, total, ...under.map((x) => [x, ...HEAD.slice(1).map(() => "")])],
+    tail: 1 + under.length,
     money: HEAD.slice(1),
     widths: [16, 12, 12, 12, 12, 14, 12, 12],
     footer: `Estimation ALTAIR du ${fr(opts.today)}`,

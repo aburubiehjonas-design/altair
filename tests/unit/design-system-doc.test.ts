@@ -43,8 +43,8 @@ describe("périodes des filtres (UX-23, UX-24)", () => {
     expect(periodChips("2026-01-10")[1]).toMatchObject({ from: "2025-12-01", to: "2025-12-31" });
   });
   it("période en toutes lettres, sans ambiguïté jour/mois", () => {
-    expect(periodInWords("2026-12-01", "2026-12-15")).toBe("du mar. 1 déc. au mar. 15 déc. 2026");
-    expect(periodInWords("2026-12-01", "2026-12-01")).toBe("le mar. 1 déc. 2026");
+    expect(periodInWords("2026-12-01", "2026-12-15")).toBe("du mar. 1er déc. au mar. 15 déc. 2026");
+    expect(periodInWords("2026-12-01", "2026-12-01")).toBe("le mar. 1er déc. 2026");
     expect(periodInWords("2025-12-29", "2026-01-04")).toBe("du lun. 29 déc. 2025 au dim. 4 janv. 2026");
     expect(periodInWords("", "2026-01-04")).toBe("");
   });

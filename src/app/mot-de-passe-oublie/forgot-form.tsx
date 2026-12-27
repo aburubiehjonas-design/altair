@@ -5,7 +5,8 @@ import { useActionState } from "react";
 import { forgotAction, type ForgotState } from "./actions";
 import { MailCheck } from "lucide-react";
 import { AuthResult } from "@/app/inscription/auth-result";
-import { Button, Input, Label, buttonClass } from "@/components/ui/primitives";
+import { EmailInput } from "@/components/ui/email-input";
+import { Button, Label, buttonClass } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 export function ForgotForm() {
@@ -36,7 +37,8 @@ export function ForgotForm() {
       <p className="text-center text-sm text-muted">Recevez un lien pour en choisir un nouveau.</p>
       <div>
         <Label htmlFor="email">E-mail ou identifiant</Label>
-        <Input
+        {/* « gmial.com » : la réponse est la même que l'adresse existe ou non, la faute se voit donc avant l'envoi (C09-173). */}
+        <EmailInput
           id="email"
           name="email"
           type="text"

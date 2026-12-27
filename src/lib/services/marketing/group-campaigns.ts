@@ -25,6 +25,9 @@ import { GooglePostError } from "@/lib/services/marketing/google-posts-commun";
 import { draftCampaignGooglePost, parseLocalDateTime } from "@/lib/services/marketing/google-posts";
 import { META_PROVIDER, SocialError } from "@/lib/services/marketing/social-commun";
 import { draftCampaignSocialPost } from "@/lib/services/marketing/social";
+import { tellPostToApprove } from "@/lib/services/marketing/social-envoi";
+import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
+import { notify } from "@/lib/services/core/feedback";
 
 export { CampaignError };
 const GC = schema.groupCampaigns,
@@ -177,6 +180,22 @@ export async function createGroupCampaign(
           }
       }
       if (googlePostId || socialPostId) created++;
+      // Sans ce mot, l'établissement n'apprenait la campagne qu'en ouvrant la page, souvent trop tard (C04-260).
+      const from = `Campagne du groupe « ${title} »`;
+      if (googlePostId) {
+        const to = (await membersWithAccess(tx, ctx.organizationId, e.id))
+          .filter((m) => m.access && m.id !== ctx.userId && hasPermission(m.subject, "reviews.manage"))
+          .map((m) => m.id);
+        await notify(tx, ctx.organizationId, to, {
+          kind: "google_post_a_valider",
+          establishmentId: e.id,
+          title: "Actualité Google à valider",
+          body: `${from} : relisez, adaptez si besoin, puis validez avant l'heure prévue. Sans validation, elle ne sera pas publiée.`,
+          href: `/reputation/actualites/${googlePostId}`,
+        });
+      }
+      if (socialPostId)
+        await tellPostToApprove(tx, ctx.organizationId, ctx.userId, { id: socialPostId, establishmentId: e.id, from });
       const note = problems.length ? problems.join(" ; ") : null;
       if (note) notes.push(`${e.name} : ${note}`);
       await tx.insert(GS).values({
@@ -214,8 +233,8 @@ export type GroupCampaignSiteView = {
   establishmentId: string;
   name: string;
   state: CampaignSiteState;
-  google: string | null;
-  social: string | null;
+  google: { id: string; status: string } | null;
+  social: { id: string; status: string } | null;
   budget: string | null;
   note: string | null;
 };
@@ -281,8 +300,8 @@ export async function listGroupCampaigns(ctx: AccessContext, limit = 20, dbx: DB
           name: r.name,
           // Une publication supprimée (lien remis à vide) compte comme annulée.
           state: campaignSiteState(r.s.googlePostId ? r.google : null, r.s.socialPostId ? r.social : null),
-          google: r.s.googlePostId ? r.google : null,
-          social: r.s.socialPostId ? r.social : null,
+          google: r.s.googlePostId && r.google ? { id: r.s.googlePostId, status: r.google } : null,
+          social: r.s.socialPostId && r.social ? { id: r.s.socialPostId, status: r.social } : null,
           budget: canBudget ? r.s.budget : null,
           note: r.s.note,
         }))
@@ -300,7 +319,9 @@ export async function listGroupCampaigns(ctx: AccessContext, limit = 20, dbx: DB
           aValider: count("a_valider"),
           valide: count("valide"),
           publie: count("publie"),
+          partiel: count("partiel"),
           echec: count("echec"),
+          expire: count("expire"),
           annule: count("annule"),
         },
         budget: canBudget ? campaignBudget(sites.map((s) => s.budget)) : null,

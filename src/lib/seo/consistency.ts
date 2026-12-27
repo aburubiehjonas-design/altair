@@ -64,6 +64,10 @@ const ABBR: Record<string, string> = {
   sq: "square",
   crs: "cours",
   pass: "passage",
+  dr: "docteur",
+  gal: "general",
+  mal: "marechal",
+  pdt: "president",
 };
 /** Adresse comparable : sans accents ni ponctuation, abréviations développées (« bd » → boulevard), sans « France ». */
 export function normAddress(s: string | null | undefined): string {
@@ -78,6 +82,11 @@ export function normAddress(s: string | null | undefined): string {
       .join(" ")
       // « 12 bis » et « 12bis ».
       .replace(/(\d) (bis|ter|quater)\b/g, "$1$2")
+      // « N.-D. de Lorette ».
+      .replace(/\bn d\b/g, "notre dame")
+      // « 75001 Paris Cedex 01 » et « 75011 Paris 11e » : le code postal le dit déjà.
+      .replace(/ cedex(?: \d{1,2})?$/, "")
+      .replace(/\b(\d{5} (?:paris|lyon|marseille)) \d{1,2}(?:er|e|eme)?(?: arrondissement)?$/, "$1")
   );
 }
 
@@ -150,17 +159,23 @@ export function bookingConflicts(services: readonly BookingService[], google: We
   return DAYS.filter((d, i) => {
     const day = services.filter((s) => s.weekdays.includes(i + 1));
     if (!day.length || !google[d].length) return day.length > 0 !== google[d].length > 0;
-    const open = google[d].map((s) => {
+    const open: { from: number; to: number }[] = [];
+    for (const s of [...google[d]].sort((a, b) => a.open.localeCompare(b.open))) {
       const from = minutes(s.open),
-        to = minutes(s.close);
-      return { from, to: to <= from ? to + 1440 : to };
-    });
+        close = minutes(s.close),
+        to = close <= from ? close + 1440 : close;
+      const before = open[open.length - 1];
+      // « 12:00-15:00 » puis « 15:00-23:00 » : ouvert sans coupure.
+      if (before && from <= before.to) before.to = Math.max(before.to, to);
+      else open.push({ from, to });
+    }
     // Dernière arrivée après minuit (« 00:30 » pour une soirée jusqu'à 2 h) : elle appartient à la soirée commencée la veille.
-    const inside = (t: number) => open.some((o) => t >= o.from && t <= o.to);
+    // Un service de 12 h à 22 h prend aussi des arrivées à 16 h : la fiche ne doit pas être fermée entre les deux.
     return day.some((s) => {
       const first = minutes(s.firstTime),
-        last = minutes(s.lastTime);
-      return !inside(first) || !inside(last < first ? last + 1440 : last);
+        end = minutes(s.lastTime),
+        last = end < first ? end + 1440 : end;
+      return !open.some((o) => first >= o.from && last <= o.to);
     });
   });
 }

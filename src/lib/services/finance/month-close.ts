@@ -12,13 +12,19 @@ import { and, asc, desc, eq, exists, gte, inArray, isNull, lt, lte, or, sql } fr
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { expectedShift, shiftAfterLeaving } from "@/lib/services/team/expected-shifts";
-import { assertPayrollRead, assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import {
+  assertPayrollRead,
+  assertPermission,
+  canAccessEstablishment,
+  hasPermission,
+  type AccessContext,
+} from "@/lib/auth/permissions";
 import { workRegime } from "@/lib/team/heures-legales";
 import { contractKindLabel } from "@/lib/team/hr";
 import { absenceShort, addDays, mondayOf } from "@/lib/team/planning";
 import { chooseDayMinutes } from "@/lib/team/day-hours";
 import { decimalHours } from "@/lib/team/payroll";
-import { SICKNESS_KINDS } from "@/lib/team/rh";
+import { SICKNESS_KINDS, nextMonth } from "@/lib/team/rh";
 import {
   absenceRanges,
   compareWithPrevious,
@@ -773,6 +779,42 @@ export async function monthAlreadySent(
     .where(and(eq(C.organizationId, ctx.organizationId), eq(C.establishmentId, establishmentId), eq(C.month, month)))
     .limit(1);
   return !!row;
+}
+
+/**
+ * Mois précédent pas encore parti chez la comptable, une lecture pour tous les restaurants. Jusqu'au 10, pour tous ; après
+ * (C08-222), seulement pour ceux qui ont envoyé un des trois mois d'avant : le rappel s'éteignait le 11 alors que l'envoi
+ * était en retard, et un restaurant qui n'envoie rien par ALTAIR n'a pas à être relancé tout le mois.
+ */
+export async function monthsToSend(
+  ctx: AccessContext,
+  establishmentIds: readonly string[],
+  today: string,
+  dbx: DB = defaultDb,
+): Promise<{ establishmentId: string; month: string; late: boolean }[]> {
+  assertPayrollRead(ctx);
+  const ids = establishmentIds.filter((id) => canAccessEstablishment(ctx, id));
+  if (!ids.length) return [];
+  const back = (n: number) => nextMonth(today.slice(0, 7), -n);
+  const month = back(1),
+    late = Number(today.slice(8, 10)) > 10,
+    C = schema.payrollMonthClosings;
+  const sent = await dbx
+    .selectDistinct({ e: C.establishmentId, month: C.month })
+    .from(C)
+    .where(
+      and(
+        eq(C.organizationId, ctx.organizationId),
+        inArray(C.establishmentId, ids),
+        inArray(C.month, [month, back(2), back(3), back(4)]),
+      ),
+    );
+  return ids
+    .filter((id) => {
+      const mine = sent.filter((x) => x.e === id);
+      return !mine.some((x) => x.month === month) && (!late || mine.length > 0);
+    })
+    .map((establishmentId) => ({ establishmentId, month, late }));
 }
 
 /**

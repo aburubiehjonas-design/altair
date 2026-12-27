@@ -78,6 +78,10 @@ const withFormats = (codes: string[]) =>
         )
     : STYLES;
 
+/** Prix de plus de deux décimales (« 0,2436 € » la pièce) : affiché en entier, l'œuf à 0,24 € faisait douter du calcul (C03-303). */
+const PRECISE_EUROS = '#,##0.00##\\ "€"';
+const euroStyle = (num: string) => (/\.\d{2}\d*[1-9]/.test(num) ? 8 : 2);
+
 type DocRow = (string | number | null)[];
 
 /** Une feuille avec sa ligne d'en-tête, écrite par morceaux et compressée hors du fil principal, comme `xlsxBook` (C13-204). */
@@ -85,19 +89,19 @@ export const xlsxDoc = async (
   sheetName: string,
   head: string[],
   rows: DocRow[],
-  opts: { moneyColumns?: readonly string[] } = {},
+  opts: { moneyColumns?: readonly string[]; tail?: number } = {},
 ): Promise<Uint8Array> => zipHorsDuFil(await parMorceaux(docFiles(sheetName, head, rows, opts)));
 
 function* docFiles(
   sheetName: string,
   head: string[],
   rows: DocRow[],
-  opts: { moneyColumns?: readonly string[] },
+  opts: { moneyColumns?: readonly string[]; tail?: number },
 ): Morceaux<Record<string, Uint8Array>> {
   const money = new Set(head.flatMap((h, j) => (opts.moneyColumns?.includes(h) ? [j] : [])));
   const cell = (v: string | number | null, ref: string, bold = false, col = -1) => {
     const num = bold ? null : numericCell(v);
-    if (num !== null) return `<c r="${ref}"${money.has(col) ? ' s="2"' : ""}><v>${num}</v></c>`;
+    if (num !== null) return `<c r="${ref}"${money.has(col) ? ` s="${euroStyle(num)}"` : ""}><v>${num}</v></c>`;
     const serial = bold ? null : dateSerial(v);
     if (serial !== null) return `<c r="${ref}" s="3"><v>${serial}</v></c>`;
     if (v === null || v === "") return "";
@@ -118,12 +122,17 @@ function* docFiles(
     written.push(Buffer.from(part, "utf8"));
     part = "";
   }
+  const body = rows.length - (opts.tail ?? 0);
+  // Une remarque sous le tableau déborde à droite : elle n'élargit pas la première colonne.
+  const sized = rows.slice(0, 500).filter((r, i) => i < body || r.filter((v) => v !== null && v !== "").length > 1);
   const widths = head.map((h, j) =>
-    Math.min(60, Math.max(h.length, ...rows.slice(0, 500).map((r) => String(r[j] ?? "").length)) + 2),
+    Math.min(60, Math.max(h.length, ...sized.map((r) => String(r[j] ?? "").length)) + 2),
   );
+  // Le total et les remarques restent sous le tableau quand on trie ou filtre.
+  const last = Math.max(1, body + 1);
   const before = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${widths.map((w, j) => `<col min="${j + 1}" max="${j + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>`;
-  const after = `${part}</sheetData>${head.length ? `<autoFilter ref="A1:${colName(head.length - 1)}${rows.length + 1}"/>` : ""}</worksheet>`;
+  const after = `${part}</sheetData>${head.length ? `<autoFilter ref="A1:${colName(head.length - 1)}${last}"/>` : ""}</worksheet>`;
   const name = esc(sheetName.replace(/[\\/?*[\]:]/g, " ").slice(0, 31) || "Export");
   return {
     "[Content_Types].xml": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -133,7 +142,7 @@ function* docFiles(
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${name}" sheetId="1" r:id="rId1"/></sheets></workbook>`),
     "xl/_rels/workbook.xml.rels": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`),
-    "xl/styles.xml": strToU8(STYLES),
+    "xl/styles.xml": strToU8(withFormats([PRECISE_EUROS])),
     "xl/worksheets/sheet1.xml": Buffer.concat([Buffer.from(before, "utf8"), ...written, Buffer.from(after, "utf8")]),
   };
 }

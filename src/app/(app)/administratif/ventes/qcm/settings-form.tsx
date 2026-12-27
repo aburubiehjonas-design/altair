@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useActionState, useState } from "react";
 import { QUIZ_DAYS, QUIZ_SIZES, quizDaysLabel } from "@/lib/administratif/sales-steps";
 import { IDLE, type FormState } from "@/components/ui/action-form";
@@ -20,12 +21,14 @@ export function SettingsForm({
   initial,
   positions,
   manage,
+  hire,
 }: {
   establishmentId: string;
   enabled: boolean;
   initial: { size: number; days: number[]; positions: string[] };
   positions: { position: string; count: number }[];
   manage: boolean;
+  hire: boolean;
 }) {
   const [size, setSize] = useState(initial.size);
   const [days, setDays] = useState(initial.days);
@@ -102,20 +105,34 @@ export function SettingsForm({
             ))}
           </div>
         ) : (
-          <p className="text-sm text-muted">Donnée manquante : aucun salarié avec un contrat dans cet établissement.</p>
+          <p className="text-sm text-muted">
+            Donnée manquante : aucun salarié avec un contrat dans cet établissement.
+            {manage && " Le QCM s'active dès qu'il y en a un."}
+            {hire && (
+              <Link
+                href={`/equipe/nouveau?e=${establishmentId}`}
+                className="flex min-h-11 items-center font-semibold text-accent hover:underline"
+              >
+                Ajouter un salarié
+              </Link>
+            )}
+          </p>
         )}
       </fieldset>
       {manage && (
         <div className="flex flex-wrap gap-2">
-          <button
-            type="submit"
-            name="enable"
-            value="1"
-            disabled={pending}
-            className={buttonClass("primary", "md") + " h-11 flex-1"}
-          >
-            {pending ? "Enregistrement…" : enabled ? "Enregistrer" : "Activer le QCM"}
-          </button>
+          {/* Sans poste à cocher, activer répondait toujours « Choisissez au moins un poste » (C05-130). */}
+          {positions.length > 0 && (
+            <button
+              type="submit"
+              name="enable"
+              value="1"
+              disabled={pending}
+              className={buttonClass("primary", "md") + " h-11 flex-1"}
+            >
+              {pending ? "Enregistrement…" : enabled ? "Enregistrer" : "Activer le QCM"}
+            </button>
+          )}
           {enabled && (
             <button
               type="submit"

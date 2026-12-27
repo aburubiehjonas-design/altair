@@ -1,12 +1,12 @@
 "use client";
 import { ChampsLus } from "@/components/ui/champs-lus";
 import { copyText } from "@/components/ui/copy-text";
-import { useActionState, useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Alert } from "./primitives";
 import { cn } from "./cn";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { confirmSubmit, type ConfirmOptions } from "@/components/ui/confirm-dialog";
-import { sansCoupure } from "@/lib/web/coupure-reseau";
+import { useActionGardee } from "@/components/ui/action-gardee";
 import { inViewport, showToast } from "@/components/ui/toast";
 
 export type FormState = {
@@ -16,9 +16,6 @@ export type FormState = {
   linkLabel?: string | null;
 };
 export const IDLE: FormState = { status: "idle", message: null };
-
-/** Réponse d'un formulaire qui n'est plus à l'écran : le même message, en bas. */
-const tell = (r: FormState) => showToast(r.message ?? "", r.status === "error" ? "erreur" : "ok");
 
 /** Formulaire branché sur une action serveur : message de retour accessible, bouton désactivé pendant l'envoi, remise à zéro après succès si demandé. */
 export function ActionForm({
@@ -52,36 +49,13 @@ export function ActionForm({
   /** Fiche existante : ce que les cases affichaient à l'ouverture (`champsInchanges` côté serveur). */
   lus?: Record<string, string>;
 }) {
-  // Accusé de réception pas encore affiché : si le formulaire disparaît avec sa ligne (« Annuler » une demande), le message
-  // partait avec lui et la personne ne savait pas si son geste avait compté.
-  // Un refus aussi (« déjà signé », « déjà retirée ») : la ligne périmée s'effaçait sans un mot.
-  // La page peut se mettre à jour juste avant ou juste après la réponse : les deux ordres sont couverts.
-  const unseen = useRef<FormState | null>(null);
-  const gone = useRef(false);
-  const [s, a, p] = useActionState(async (prev: FormState, f: FormData) => {
-    const r = await sansCoupure(action, { uneFois })(prev, f);
-    const said = r?.message ? r : null;
-    if (said && gone.current) tell(said);
-    else unseen.current = said;
-    return r;
-  }, IDLE);
+  const [s, a, p] = useActionGardee(action, { uneFois });
   const aSubmit = useKeptSubmit(s, a);
   const ref = useRef<HTMLFormElement>(null);
   const live = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (reset && s.status === "success") ref.current?.reset();
   }, [s, reset]);
-  useEffect(() => {
-    unseen.current = null;
-  }, [s]);
-  useEffect(() => {
-    gone.current = false;
-    return () => {
-      gone.current = true;
-      if (unseen.current) tell(unseen.current);
-      unseen.current = null;
-    };
-  }, []);
   // Message hors de l'écran (formulaire en bas de page) : le même accusé de réception en bas de l'écran (UX-22).
   useEffect(() => {
     if (s.status === "success" && s.message && !inViewport(live.current)) showToast(s.message);

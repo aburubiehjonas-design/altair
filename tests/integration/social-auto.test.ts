@@ -90,6 +90,17 @@ describe("publications automatiques Instagram et Facebook, comme Google", () => 
     expect(await posts()).toMatchObject([
       { status: "a_valider", source: "photo", networks: ["instagram", "facebook"] },
     ]);
+    // C16-206 : la semaine suivante, un seul message non lu, qui compte les deux.
+    expect(await generateAutoPosts(new Date(NOW.getTime() + 7 * 86_400_000))).toBe(1);
+    const N = schema.notifications;
+    const bell = await db
+      .select({ title: N.title, href: N.href, readAt: N.readAt })
+      .from(N)
+      .where(and(eq(N.organizationId, A.org.id), eq(N.kind, "social_a_valider")));
+    expect(bell).toHaveLength(2);
+    expect(bell.filter((n) => !n.readAt)).toEqual([
+      { title: "2 publications Instagram / Facebook à valider", href: `/instagram?e=${est}`, readAt: null },
+    ]);
   });
 
   it("sans validation : planifiée au jour et à l'heure choisis, une seule fois, avec une photo et un vrai texte", async () => {

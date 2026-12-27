@@ -9,9 +9,10 @@
 
 import { type AccessContext } from "@/lib/auth/permissions";
 import { definir } from "@/lib/ialtair/savoir";
-import { deuxProduits } from "@/lib/ialtair/familles";
+import { deuxProduits, entreesEtSorties } from "@/lib/ialtair/familles";
 import { toDecimal } from "@/lib/finance";
-import { normaliser } from "@/lib/ialtair/texte";
+import { typedNumber } from "@/lib/format/nombre-saisi";
+import { accentuer, majuscule, normaliser } from "@/lib/ialtair/texte";
 import { calculNomme } from "@/lib/ialtair/relance";
 import { type Contexte, type Reponse } from "@/lib/ialtair/reponse";
 import { listEstablishments } from "@/lib/services/account/structure";
@@ -30,12 +31,20 @@ import {
 import { repondreComptable } from "@/lib/services/steering/ialtair-comptable";
 import { lirePortee, repondreSansSujet } from "@/lib/services/steering/ialtair-portee";
 import { lecteurDePeriode, repondreAuxSujets } from "@/lib/services/steering/ialtair-reponse";
+import { repondrePlateforme } from "@/lib/services/steering/ialtair-plateformes";
+import { repondreClotures } from "@/lib/services/steering/ialtair-clotures";
 import { repondreClients } from "@/lib/services/steering/ialtair-clients";
 import { conclure } from "@/lib/services/steering/ialtair-conclusion";
 
 export type { Vue };
 
 /** Répond à une question. Aucune écriture : l'historique est tenu par `demander`. */
+/** « 1 033 vendus, 7 097,42 € » : le nombre écrit dans la réponse, ou `null` s'il manque. */
+const nombreVendu = (texte: string) => {
+  const lu = /^(\d[\d\s]*(?:,\d+)?) vendus?(?= |,|$)/.exec(texte)?.[1];
+  return lu ? typedNumber(lu, "") : null;
+};
+
 export async function repondre(
   ctx: AccessContext,
   brut: string,
@@ -60,9 +69,23 @@ export async function repondre(
     if (x!.sujet === "ca" && y!.sujet === "ca") {
       const [u, v] = [x!, y!].map((k) => k.chiffres?.find((c) => c.figure.unit === "EUR")?.figure.value ?? null);
       const ecart = u && v ? toDecimal(u).comparedTo(toDecimal(v)) : null;
-      const tete = ecart ? `Le plus vendu en euros : ${ecart > 0 ? a : b}. ` : "";
-      return { ...lus[0]!, blocs: [{ ...x!, texte: `${tete}${x!.texte}` }, y!] };
+      const tete = ecart ? `Le plus vendu en euros : ${accentuer(ecart > 0 ? a : b)}. ` : "";
+      // Le plus vendu en nombre n'est pas toujours celui qui rapporte le plus : le dire quand les deux diffèrent.
+      const [m, n] = [x!, y!].map((k) => nombreVendu(k.texte));
+      const compte = m && n ? toDecimal(m).comparedTo(toDecimal(n)) : 0;
+      const autre = ecart && compte && ecart > 0 !== compte > 0 ? `En nombre : ${accentuer(compte > 0 ? a : b)}. ` : "";
+      return {
+        ...lus[0]!,
+        blocs: [{ ...x!, texte: `${tete}${autre}${m ? `${majuscule(accentuer(a))} : ` : ""}${x!.texte}` }, y!],
+      };
     }
+  }
+  // « Combien d'argent entre et sort cette semaine ? » : les deux sens, chacun avec sa prévision.
+  const flux = entreesEtSorties(normaliser(brut));
+  if (flux !== null) {
+    const entrees = await repondre(ctx, `encaissements prevus ${flux}`.trim(), vue, null, now);
+    const sorties = await repondre(ctx, `sorties d argent prevues ${flux}`.trim(), vue, null, now);
+    return { ...sorties, blocs: [...entrees.blocs, ...sorties.blocs] };
   }
   const today = todayParis(now);
   const tousSites = (await listEstablishments(ctx)).map((r) => ({ id: r.e.id, name: r.e.name }));
@@ -75,8 +98,10 @@ export async function repondre(
   const sansChiffre =
     (await montrerPage(e, c, a)) ??
     (await repondreClients(e, c)) ??
+    (await repondreClotures(e, c)) ??
     repondreFeries(e, c) ??
     (await repondreComptable(e, c)) ??
+    (await repondrePlateforme(e, c)) ??
     (await repondreLimite(e, c, a)) ??
     (await refuserDonnee(e, c));
   if (sansChiffre) return sansChiffre;

@@ -92,6 +92,9 @@ type Field =
   | "skipped"
   | "ignore";
 
+/** Titre entier qui annonce un écart sans dire « conforme », suivi ou non de « (O/N) ». */
+const TITRE_ECART = /^((nb |nombre de )?n ?c|ecarts?( constates?)?|anomalies?( constatees?)?|hors normes?)( o n)?$/;
+
 /** Libellé de colonne (sans accents ni ponctuation) → champ. Ordre important : la première règle qui convient l'emporte. */
 const RULES: [Field, RegExp][] = [
   [
@@ -99,7 +102,7 @@ const RULES: [Field, RegExp][] = [
     /^(actions?|photos?|images?|id|n|date de creation|cree le|created at|signature|voir|details? des points.*)$/,
   ],
   ["comment", /\bmotifs?\b|\binformations? (additionnelles?|complementaires?)\b/],
-  ["conform", /\b(conformes?|conformites?|conformity|compliant)\b|^(nc|ecarts?|anomalies?)$/],
+  ["conform", new RegExp(`\\b(conformes?|conformites?|conformity|compliant)\\b|${TITRE_ECART.source}`)],
   ["action", /\b(action corrective|actions correctives|mesure corrective|correction|corrective action)\b/],
   ["dlc", /\b(dlc|ddm|dluo|date limite|peremption|expiration|a consommer)\b/],
   ["yes", /^(oui|yes)$/],
@@ -242,7 +245,7 @@ type Sens = "direct" | "inverse" | "ambigu";
 export function sensDuTitre(label: string): Sens {
   const n = normalizeLabel(label);
   const non = /\b(non|pas) conform(es?|ites?)\b/;
-  if (!non.test(n) && !/^(nc|ecarts?|anomalies?|refus(e|ee|es|ees)?)$/.test(n)) return "direct";
+  if (!non.test(n) && !TITRE_ECART.test(n) && !/^refus(e|ee|es|ees)?( o n)?$/.test(n)) return "direct";
   // « Sans non-conformité », « Conforme / Non conforme » : « Oui » y veut dire conforme.
   if (/^(sans|aucune?|absence)\b/.test(n) || /\bconform(es?|ites?)\b/.test(n.replace(non, " "))) return "direct";
   return /\b(corrige|traite|leve|resolu|clos|cloture|signale|transmis|repare)(e|es|ee|ees|s)?\b/.test(n)
@@ -256,7 +259,9 @@ const titreInverse = (label: string) => sensDuTitre(label) !== "direct";
  * croix est une case cochée. Sans elle, une croix seule reste ambiguë.
  */
 export function conformeSelonTitre(label: string, raw: string, parPaire = false): boolean | null {
-  const v = raw.trim();
+  // « Conforme (O/N) » : le titre annonce que la réponse est abrégée. Sans lui, « N » ou « O » seuls restent non jugés.
+  const abrege = / o n$/.test(normalizeLabel(label)) ? { o: "oui", n: "non" }[raw.trim().toLowerCase()] : undefined;
+  const v = abrege ?? raw.trim();
   const sens = sensDuTitre(label);
   if (sens === "direct") return parPaire && /^([x✓✔✅☑✗✘❌✕×☒])$/iu.test(v) ? true : parseConform(v);
   const n = normalizeLabel(v);

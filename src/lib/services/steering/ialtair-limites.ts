@@ -29,7 +29,7 @@ export const LIMITES: readonly {
       "Je ne prévois pas l'évolution de vos salaires : elle dépend du planning, des contrats et du SMIC. Demandez « Masse salariale du mois », ou « Masse salariale le mois prochain » une fois le planning rempli.",
   },
   {
-    mots: /(?<= |^)ecarts? (?:d |de l |des )?inventaires?(?= |$)/,
+    mots: /(?<= |^)(?:ecarts? (?:de stocks? )?(?:d |de l |des |du |a l |au )?(?:dernier )?inventaires?|(?:perdu|perte|pertes|manqu\w*) (?:\w+ ){0,3}?(?:a l |au |dans l |sur l |lors de l |lors du )(?:dernier )?inventaire)(?= |$)/,
     titre: "Écart d'inventaire",
     texte:
       "Je ne donne pas ce calcul ici. La page Théorique / réel compare, entre deux inventaires, ce qui a été consommé et ce qui aurait dû l'être.",
@@ -43,10 +43,10 @@ export const LIMITES: readonly {
     lien: { href: "/idees", label: "Écrire à l'équipe ALTAIR" },
   },
   {
-    mots: /(?<= |^)(?:quel age(?! (?:minimum|minimal|legal|faut|on peut|peut on|pour))|date de naissance|ne en quelle annee|anniversaires? d)(?= |$)/,
+    mots: /(?<= |^)(?:(?:salaries?|employes?|serveurs?|personnes?) (?:\w+ ){0,3}(?:moins|plus) de \d\d ans|quel age(?! (?:minimum|minimal|legal|faut|on peut|peut on|pour))|date de naissance|ne en quelle annee|anniversaires? d)(?= |$)/,
     titre: "Âge d'une personne",
     texte:
-      "Je ne donne pas l'âge d'une personne : c'est une donnée personnelle. Sa date de naissance est dans sa fiche, ouverte aux comptes qui en ont le droit.",
+      "Je ne donne pas l'âge d'une personne : c'est une donnée personnelle. La date de naissance est dans la fiche de chacun, ouverte aux comptes qui en ont le droit.",
     lien: { href: "/equipe", label: "Ouvrir l'équipe" },
   },
   {
@@ -187,7 +187,7 @@ export const LIMITES: readonly {
       "Je lis et je calcule, mais je ne programme aucun rappel. ALTAIR affiche déjà ce qui est à payer et à faire : demandez « Qu'est-ce que j'ai à faire ? » ou « Quelles sont mes prochaines échéances ? ».",
   },
   {
-    mots: /(?<= |^)combien de temps (?:\w+ ){0,4}(?:garder|conserver|gardes?|conserves?|tient|se garde\w*|se conserve\w*)(?= |$)|(?<= |^)(?:garder|conserver|stocker) (?:\w+ ){0,4}(?:combien de temps|a quelle temperature|(?:jusqu a|pour) (?:demain|apres demain|ce soir|lundi))(?= |$)|(?<= |^)(?:a )?(?:quelle temperature|combien) (?:on |je |nous |il faut |faut il )?(?:garde\w*|conserve\w*|stocke\w*) (?:le |la |les |l |mes |nos |un |une )|(?<= |^)temperature (?:max\w*|min\w*|ideale|legale|reglementaire|obligatoire)(?= |$)|(?<= |^)quelle temperature (?:pour|faut il pour) (?:le |la |les |l |du |de la |des )/,
+    mots: /(?<= |^)combien de temps (?!.*(?<= )(?:videos?|cameras?|videosurveillance|images?|enregistrements?)(?= |$))(?:\w+ ){0,4}(?:garder|conserver|gardes?|conserves?|tient|se garde\w*|se conserve\w*)(?= |$)|(?<= |^)(?:garder|conserver|stocker) (?:\w+ ){0,4}(?:combien de temps|a quelle temperature|(?:jusqu a|pour) (?:demain|apres demain|ce soir|lundi))(?= |$)|(?<= |^)(?:a )?(?:quelle temperature|combien) (?:on |je |nous |il faut |faut il )?(?:garde\w*|conserve\w*|stocke\w*) (?:le |la |les |l |mes |nos |un |une )|(?<= |^)temperature (?:max\w*|min\w*|ideale|legale|reglementaire|obligatoire)(?= |$)|(?<= |^)quelle temperature (?:pour|faut il pour) (?:le |la |les |l |du |de la |des )/,
     titre: "Conserver un produit",
     texte:
       "Je ne donne pas de durée ni de température de conservation : l'étiquette du fabricant et votre plan de maîtrise sanitaire font foi. Les étiquettes d'ALTAIR suivent vos produits ouverts et leur date limite.",
@@ -359,7 +359,7 @@ export const LIMITES: readonly {
     lien: { href: "/menus", label: "Ouvrir les fiches techniques" },
   },
   {
-    mots: /(?<= |^)(?:licencier|virer|renvoyer|preavis|licenciement|ruptures? (?:conventionnelles?|de contrat|anticipee))(?= |$)(?!.*(?<= )(?:argent|virement|euros?|compte|banque)(?= |$))/,
+    mots: /(?<= |^)(?!preavis .*demission|preavis de demission)(?<!demission\w* .*)(?:licencier|virer|renvoyer|preavis|licenciement|ruptures? (?:conventionnelles?|de contrat|anticipee))(?= |$)(?!.*(?<= )(?:argent|virement|euros?|compte|banque)(?= |$))/,
     titre: "Fin de contrat",
     texte:
       "Je ne conseille pas sur un licenciement ou un préavis : cela dépend du contrat, de l'ancienneté et du motif, et une erreur coûte cher. Demandez à votre comptable ou à un avocat avant d'agir.",
@@ -414,7 +414,7 @@ export const LIMITES: readonly {
     lien: { href: "/menus", label: "Ouvrir les fiches techniques" },
   },
   {
-    mots: /(?<= |^)(?:ebitda|ebe|excedent brut d exploitation|capacite d autofinancement|caf)(?= |$)/,
+    mots: /(?<= |^)(?:ebitda|ebe|excedent brut(?: d exploitation)?|capacite d autofinancement|caf)(?= |$)/,
     titre: "EBE, EBITDA et autofinancement",
     texte:
       "Je ne calcule ni l'EBE, ni l'EBITDA, ni la capacité d'autofinancement : ils se lisent dans les comptes de votre expert-comptable. Le plus proche ici est le résultat estimé, avant impôt. Demandez « Quel est mon résultat estimé ? ».",
@@ -796,7 +796,29 @@ export const LIMITES: readonly {
     lien: { href: "/finance/comptable/exports", label: "Ouvrir les exports" },
   },
   {
-    mots: /(?<= |^)clients? (?:qui sont |sont )?(?:etrangere?s?|francais|francaises?|touristes?|jeunes|femmes|hommes|enfants|seniors?|locaux|du quartier)(?= |$)|(?<= |^)clients? (?:\w+ ){0,3}(?:vien\w*|arriv\w*) (?:de |d )(?:l )?(?:etranger|autres? pays|loin|province|quartier)(?= |$)|^(?:est ce que )?(?:(?:j ai|on a|y a t il|il y a) )?(?:combien|beaucoup|plus|quelle part|quel pourcentage) (?:de |d )(?:clients )?(?:americains?|anglais|allemands?|italiens?|espagnols?|chinois|japonais|asiatiques?|europeens?|parisiens?)(?= |$)(?! \w*(?:vin|biere|vendu))|^(?:(?:j ai |il y a )?combien (?:de |d )|(?:y a t il |j ai )?(?:plus|beaucoup) (?:de |d ))(?:touristes?|femmes|hommes|enfants|familles|couples|etrangers|jeunes|seniors|habitues|gens du quartier)(?: (?:(?:sont )?(?:viennent|venu\w*|passent?|mangent)(?: (?:manger|ici|chez (?:moi|nous)))?|(?:parmi |dans )?(?:mes|les) clients|que d \w+|j ai|on a|par (?:jour|mois|semaine)))?(?= |$)|(?<= |^)(?:touristes?|nationalites?) (?:dans (?:mes|les) clients|de mes clients|par (?:jour|mois))(?= |$)/,
+    mots: /^(?:combien (?:est ce que )?)?(?:j ai|on a|nous avons|j) (?:economise|gagne) (?:combien )?(?:sur|avec) (?:mes |les |nos )?(?:achats|fournisseurs|commandes)(?= |$)/,
+    titre: "Économies sur les achats",
+    texte:
+      "Je ne calcule pas ce que vous avez économisé : il faudrait savoir ce que vous auriez payé ailleurs. La page Comparatif montre, produit par produit, le fournisseur le moins cher.",
+    lien: { href: "/achats/comparatif", label: "Ouvrir le comparatif" },
+  },
+  {
+    mots: /^comparatif des fournisseurs$/,
+    titre: "Comparer les prix des fournisseurs",
+    texte:
+      "La page Comparatif montre, produit par produit, le fournisseur le moins cher parmi vos tarifs. Pour un seul produit, demandez-moi par exemple « Prix du beurre ».",
+    lien: { href: "/achats/comparatif", label: "Ouvrir le comparatif" },
+  },
+  {
+    // « Combien de plats j'ai à la carte ? » : un compte de fiches, et non un classement des ventes.
+    mots: /^(?:j ai |on a )?combien (?:de |d )(?:plats?|desserts?|entrees?|boissons?|vins?|recettes?|fiches? techniques?|references?)(?: differentes?| differents?)? (?:(?:j ai|on a|ai je|a t on|il y a|y a t il|avons nous)(?: (?:a|sur|dans|en) (?:la |ma |notre )?(?:carte|menu|tout))?|(?:a|sur|dans) (?:la |ma |notre )?carte)$/,
+    titre: "Taille de votre carte",
+    texte:
+      "Je ne compte pas les plats de votre carte ici. La page des fiches techniques les montre tous, rangés par catégorie. Je peux donner les plats les plus vendus et leur marge.",
+    lien: { href: "/menus", label: "Ouvrir les fiches techniques" },
+  },
+  {
+    mots: /(?<= |^)clients? (?:qui sont |sont )?(?:etrangere?s?|francais|francaises?|touristes?|jeunes|femmes|hommes|enfants|seniors?|locaux|du quartier)(?= |$)|(?<= |^)clients? (?:\w+ ){0,3}(?:vien\w*|arriv\w*) (?:de |d )(?:l )?(?:etranger|autres? pays|loin|province|quartier)(?= |$)|^(?:est ce que )?(?:(?:j ai|on a|y a t il|il y a) )?(?:combien|beaucoup|plus|quelle part|quel pourcentage) (?:de |d )(?:clients )?(?:americains?|anglais|allemands?|italiens?|espagnols?|chinois|japonais|asiatiques?|europeens?|parisiens?)(?= |$)(?! \w*(?:vin|biere|vendu))|^(?:(?:j ai |il y a )?combien (?:de |d )|(?:y a t il |j ai )?(?:plus|beaucoup) (?:de |d ))(?:touristes?|femmes|hommes|enfants|familles|couples|etrangers|jeunes|seniors|gens du quartier)(?: (?:(?:sont )?(?:viennent|venu\w*|passent?|mangent)(?: (?:manger|ici|chez (?:moi|nous)))?|(?:parmi |dans )?(?:mes|les) clients|que d \w+|j ai|on a|par (?:jour|mois|semaine)))?(?= |$)|(?<= |^)(?:touristes?|nationalites?) (?:dans (?:mes|les) clients|de mes clients|par (?:jour|mois))(?= |$)/,
     titre: "Qui sont vos clients",
     texte:
       "ALTAIR ne connaît ni l'âge, ni le pays, ni le profil de vos clients : la caisse compte des couverts, pas des personnes. Je peux donner les couverts, le ticket moyen et les clients qui ont une fiche de réservation.",
@@ -835,7 +857,7 @@ export const LIMITES: readonly {
     lien: { href: "/reseaux-sociaux", label: "Voir le calendrier" },
   },
   {
-    mots: /(?<= |^)(?:clients?|gens|tables?) (?:\w+ ){0,2}(?:restent|reste|restees?|tourne\w*)(?= |$)|(?<= |^)combien de temps (?:\w+ ){0,3}(?:reste\w*|passe\w*|dure\w*) (?:\w+ ){0,3}(?:clients?|gens|tables?|repas)(?= |$)|(?<= |^)rotations? (?:des |de |par )?(?:tables?|salle)(?= |$)/,
+    mots: /(?<!factures? (?:\w+ ){0,2})(?<= |^)(?:clients?|gens|tables?) (?:\w+ ){0,2}(?:restent|reste|restees?|tourne\w*)(?= |$)|(?<= |^)combien de temps (?:\w+ ){0,3}(?:reste\w*|passe\w*|dure\w*) (?:\w+ ){0,3}(?:clients?|gens|tables?|repas)(?= |$)|(?<= |^)rotations? (?:des |de |par )?(?:tables?|salle)(?= |$)/,
     titre: "Rotation des tables",
     texte:
       "Je ne connais pas l'heure d'arrivée et de départ des tables : je ne peux pas dire combien de temps les clients restent, ni combien de fois une table a tourné. Je sais donner les couverts par service.",
@@ -854,7 +876,7 @@ export const LIMITES: readonly {
       "Je ne sais pas séparer les clients venus sans réserver : la caisse compte les couverts servis, sans dire s'ils avaient réservé. Demandez « Combien de couverts hier ? » et « Combien de réservations hier ? » pour comparer.",
   },
   {
-    mots: /(?<= |^)formations?(?= |$)/,
+    mots: /^(?!.*(?<= |^)(?:hygiene|haccp)(?= |$).*(?<= )(?:obligatoires?|oblige))(?:.* )?formations?(?= |$)/,
     titre: "Formations de l'équipe",
     texte:
       "Je ne lis pas ici qui a suivi quelle formation. Les formations à l'hygiène et leurs attestations sont dans HACCP, à la page Personnel.",

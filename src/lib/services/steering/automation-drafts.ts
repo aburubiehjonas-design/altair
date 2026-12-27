@@ -688,7 +688,7 @@ export async function prepareDrafts(
           {
             category: "automatisations",
             kind: "automatisation",
-            title: `${DRAFT_KIND_LABEL[kind]} préparé : à valider`,
+            title: `${DRAFT_KIND_LABEL[kind]} à valider`,
             body: `${rule.name} · ${b.title}`,
             href,
             bellOnly: [...resting],

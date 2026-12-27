@@ -157,6 +157,6 @@ describe("IA.LTAIR, tour 39 : les chiffres et le froid", () => {
 
   it("« plus de vin que de bière » lit les deux produits", async () => {
     const r = await repondre(A.ctx, "Je vends plus de vin que de bière ?", vue, null, NOW);
-    expect(r.blocs.map((b) => b.titre)).toEqual(["Ventes : vin", "Ventes : biere"]);
+    expect(r.blocs.map((b) => b.titre)).toEqual(["Ventes : vin", "Ventes : bière"]);
   });
 });

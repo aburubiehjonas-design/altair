@@ -4,6 +4,8 @@ import {
   HEALTH_LABEL,
   MAX_AUTO_FAILURES,
   connectionHealth,
+  countsText,
+  intervalText,
   isValidInterval,
   nextSyncAfter,
   syncOutcome,
@@ -119,5 +121,26 @@ describe("catalogue du cahier des charges (§2)", () => {
     ]);
     // Cashpad (v0.635.2) : documenté par des sources tierces, codé, jamais appelé réellement.
     expect(CONNECTORS.find((c) => c.provider === "cashpad")!.verification).toBe("documented_unverified");
+  });
+});
+
+describe("page d'un connecteur : textes en français (C12-147)", () => {
+  it("l'historique nomme ce qui a été lu, sans mot anglais", () => {
+    expect(countsText({ supplier_invoice: 3, transaction: 0 })).toBe(
+      "Factures fournisseurs : 3 · Transactions bancaires : 0",
+    );
+    expect(countsText({ closures: 2, imported: 1, tickets: 40 })).toBe(
+      "Clôtures lues : 2 · Clôtures importées : 1 · Tickets : 40",
+    );
+    expect(countsText({})).toBe("");
+  });
+  it.each([
+    [1, "toutes les heures"],
+    [6, "toutes les 6 h"],
+    [24, "tous les jours"],
+    [48, "tous les 2 jours"],
+    [168, "toutes les semaines"],
+  ])("%i h : %s", (heures, texte) => {
+    expect(intervalText(heures)).toBe(texte);
   });
 });

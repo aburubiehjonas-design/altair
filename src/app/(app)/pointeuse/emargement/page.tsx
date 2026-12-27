@@ -14,6 +14,7 @@ import { EmargementTable } from "./table";
 import { pluriel } from "@/lib/format/pluriel";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { PendingDays } from "../pending-days";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 export const metadata: Metadata = { title: "Émargement" };
 
@@ -42,7 +43,7 @@ export default async function EmargementPage({
   const rows = b ? (q ? b.rows.filter((r) => trouve(r.employee.name, q)) : b.rows) : [];
   const href = (d: string) =>
     `/pointeuse/emargement?e=${est?.id ?? ""}&d=${d}${q ? `&q=${encodeURIComponent(q)}` : ""}`;
-  const label = new Intl.DateTimeFormat("fr-FR", {
+  const label = dateFr({
     timeZone: "UTC",
     weekday: "long",
     day: "numeric",

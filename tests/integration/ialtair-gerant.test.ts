@@ -275,7 +275,7 @@ describe("bon sujet", () => {
     expect((await un("quels frigos sont trop chauds")).titre).toBe("Températures relevées");
   });
   it("la part d'une famille dans le CA porte sur cette famille", async () => {
-    expect(JSON.stringify(await un("la part du café dans le ca"))).toMatch(/Ventes : cafe/);
+    expect(JSON.stringify(await un("la part du café dans le ca"))).toMatch(/Ventes : café/);
   });
 });
 
