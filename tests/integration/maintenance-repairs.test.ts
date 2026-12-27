@@ -790,6 +790,15 @@ describe("audit 360°, chantier 06, tour 15", () => {
       decisionNote: "Retiré : un zéro de trop",
     });
     await expect(withdrawQuote(chef, { id: q.id, reason: "encore" })).rejects.toThrow(/déjà été traité/);
+    // C16-264 : retiré par un collègue, son auteur l'apprend ; retiré par lui-même, rien.
+    const told = async () =>
+      (await bell(chef.userId, "devis_decide")).filter((n) => n.href?.includes(i.id)).map((n) => [n.title, n.body]);
+    expect(await told()).toEqual([]);
+    const other = await addQuote(chef, { issueId: i.id, repairer: "Froid Express", amountHt: "90" }, null, now);
+    await withdrawQuote(A.ctx, { id: other.id, reason: "mauvais appareil" }, now);
+    expect(await told()).toEqual([
+      [expect.stringMatching(/^Devis retiré : /), expect.stringMatching(/Froid Express · mauvais appareil$/)],
+    ]);
     const ok = await addQuote(chef, { issueId: i.id, repairer: "Gaz Express", amountHt: "150" }, null, now);
     await decideQuote(A.ctx, { id: ok.id, decision: "valide" }, now);
     await expect(withdrawQuote(chef, { id: ok.id, reason: "trop tard" })).rejects.toThrow(/déjà été traité/);

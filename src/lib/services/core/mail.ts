@@ -549,7 +549,11 @@ export async function testMail(
 }
 
 /** Arrête les envois et efface le mot de passe enregistré. Rend le nombre d'e-mails en attente qui ne partiront pas. */
-export async function disconnectMail(ctx: AccessContext, dbx: DB = defaultDb): Promise<number> {
+export async function disconnectMail(
+  ctx: AccessContext,
+  dbx: DB = defaultDb,
+  tell?: (tx: Tx) => Promise<void>,
+): Promise<number> {
   assertPermission(ctx, "connect.manage");
   await requireAllEstablishments(ctx, dbx);
   return dbx.transaction(async (tx) => {
@@ -580,6 +584,7 @@ export async function disconnectMail(ctx: AccessContext, dbx: DB = defaultDb): P
       entityType: "integration",
       after: { mailsCancelled: lost.length },
     });
+    await tell?.(tx);
     return lost.length;
   });
 }

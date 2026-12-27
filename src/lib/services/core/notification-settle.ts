@@ -277,6 +277,13 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
       and jsonb_path_exists(x.public_config, '$.closures[*] ? (@.result == "refused" || @.missed > 0)') and ${sameScope(sql`x`)}`,
   },
   {
+    // C16-263 : compte débranché par un collègue, relié de nouveau depuis.
+    kinds: ["connexion_retiree"],
+    open: sql`select 1 where not exists (select 1 from ${schema.integrationConnections} x
+      where x.secret_enc is not null and ${sameScope(sql`x`)} and x.provider = case substring(${HREF} from '#cx-([a-z]+)')
+        when 'google' then ${GOOGLE_ACCOUNT_PROVIDER} when 'club' then 'club_groupes' else substring(${HREF} from '#cx-([a-z]+)') end)`,
+  },
+  {
     // Connexion coupée : réglée dès que ce service est relié de nouveau (ou délié exprès).
     kinds: ["connexion_coupee"],
     open: sql`select 1 from ${schema.integrationConnections} x where (x.status = 'error' or x.consecutive_failures > 0) and ${sameScope(sql`x`)}

@@ -345,6 +345,7 @@ export async function withdrawQuote(
   const why = motifSaisi(input.reason).slice(0, 480);
   if (why.length < 3) throw new MaintenanceError("Indiquez pourquoi ce devis est retiré.");
   const q = await loadQuote(ctx, input.id, dbx);
+  const issue = await getIssue(ctx, q.issueId, dbx);
   const note = `Retiré : ${why}`;
   await dbx.transaction(async (tx) => {
     await unSeulGeste(tx, `devis:${q.issueId}`);
@@ -364,6 +365,17 @@ export async function withdrawQuote(
       after: { status: "refuse", note },
     });
     await settleQuotes(tx, ctx.organizationId, q.issueId);
+    // Retiré par un collègue : son auteur attendait encore la décision (C16-264).
+    if (q.createdBy !== ctx.userId)
+      await dispatchNotification(tx, ctx.organizationId, [q.createdBy], {
+        category: "maintenance",
+        kind: "devis_decide",
+        title: `Devis retiré : ${issue.equipmentName}`,
+        body: `${q.repairer} · ${why}`,
+        establishmentId: q.establishmentId,
+        stillAt: q.establishmentId,
+        href: `/maintenance/pannes/${issue.id}`,
+      });
   });
 }
 
