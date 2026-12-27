@@ -14,6 +14,8 @@ import {
   saveCorporateTaxSettings,
 } from "@/lib/services/finance/profit";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { addDays } from "@/lib/team/planning";
+import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement.
@@ -209,6 +211,37 @@ describe("Vue Bénéfice (FIN-PROFIT-001 à 004)", () => {
     // Fermé du 1er janvier au 9 février (40 jours) alors qu'ALTAIR avait des ventes le 20 décembre : jours comptés.
     expect(v.taxes[0]!.current).toMatchObject({ covered: { from: "2026-01-01", to: "2026-02-10" }, partial: false });
     expect(v.total.line.tax.warnings.join(" ")).not.toMatch(/Exercice partiel/);
+  });
+
+  it("C11-132 : une charge saisie change l'impôt tout de suite, même quand la période s'arrête à hier", async () => {
+    const jour = addDays(todayParis(), -1);
+    const est3 = (await createEstablishment(A.ctx, { companyId: co, name: "Benef Hier" })).id;
+    const csv = [
+      "type_ligne;date;heure;reference;categorie;montant_ttc;taux_tva;montant_ht",
+      `vente;${jour};12:15;H1;Cuisine;1100,00;10;1000,00`,
+    ].join("\n");
+    const lu = await importSalesFile(A.ctx, {
+      establishmentId: est3,
+      fileName: "h.csv",
+      content: csv,
+      today: todayParis(),
+    });
+    expect(lu.ok).toBe(true);
+    const benefice = async () =>
+      (await getProfitBreakdown(A.ctx, [est3], { from: jour, to: jour }, { granularity: "day", compare: "none" }))
+        .taxes[0]!.current.annualisedProfit;
+    expect(await benefice()).toBe("365000.00");
+    await createExpense(A.ctx, {
+      establishmentId: est3,
+      category: "rent",
+      label: "Loyer du jour",
+      periodStart: jour,
+      periodEnd: jour,
+      amountHt: "400",
+      vatRate: "20",
+      dataStatus: "real_unvalidated",
+    });
+    expect(await benefice()).toBe("219000.00");
   });
 
   it("FIN-010 : aucune vente sur l'exercice, taux d'impôt « Donnée manquante » et jamais 0", async () => {

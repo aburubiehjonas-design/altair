@@ -192,6 +192,66 @@ export const raccourcisBanqueEtMateriel = (texte: string): string =>
       /^(?:combien (?:d argent )?(?:je |on |nous )(?:vais|va|allons) (?:payer|debourser|decaisser|sortir|depenser)|(?:qu est ce qui|combien|ce qui|quoi) (?:va|doit) (?:etre (?:preleve|debite)|sortir)(?: (?:du|de la|sur le) (?:compte|banque))?) (?=(?:demain|la semaine prochaine|le mois prochain|cette semaine|ce mois|d ici|en \w+))/,
       "l argent qui sortira ",
     )
+    // « Prévision de trésorerie à 3 mois », « trésorerie sur 30 jours » : ce qui vient, et non ce qui est passé (C19-332).
+    .replace(
+      /^(?:(?:ma |la |mon |le |une )?(?:prevision|previsionnel|projection|plan)s? (?:de |d )?(?:la |ma )?)?(?:ma |la )?(?:tresorerie|solde)(?: (?:previsionnel(?:le)?|prevue?|bancaire))? (?:a|sur|pour|dans)(?: les)? (\d{1,3}|un|deux|trois|six) (?:prochaine?s )?(jours?|semaines?|mois)(?: prochaine?s)?$/,
+      "tresorerie dans $1 $2",
+    )
+    // « Quand est-ce que je passe dans le rouge » : la banque sous zéro, et non le résultat du mois (C19-332).
+    .replace(
+      /^(?:a partir de )?quand (?:est ce que )?(?:je |on |nous )?(?:vais je |va t on )?(?:passe|passer|passerai|passera|serai|sera|suis|serons|tombe|tomber|tomberai|vais passer|vais etre|va passer|va etre)(?: je| on)? (?:dans le|en) (?:rouge|negatif)$/,
+      "quand serai je a decouvert",
+    )
+    // « Quel mois a été le plus rentable » : le résultat de chaque mois, et non ses ventes (C19-333).
+    .replace(
+      /^quel(?:s)? (?:est |etait |a ete )?(?:le |mon |notre )?mois (?:a ete |est |etait |fut )?(?:le |mon )?(plus|moins) rentable(?= |$)/,
+      "quel mois j ai gagne le $1 d argent",
+    )
+    .replace(/^(?:le |mon )?mois (?:le |qui est le )moins rentable(?= |$)/, "quel mois j ai gagne le moins d argent")
+    .replace(
+      /^(?:quel (?:est |a ete )?(?:le |mon )?)?trimestre (?:a ete |est |etait )?(?:le |mon )?(?:plus|moins) rentable(?= |$)/,
+      "resultat par trimestre",
+    )
+    // « Les 3 derniers mois par rapport aux 3 mois d'avant » : la période qui précède, et non le mois dernier seul (C19-338).
+    .replace(
+      /(?<= )(?:par rapport|compare[es]*|face|contre) (?:aux?|les|des|a) (?:\d{1,3}|deux|trois|quatre|six) (?:jours|semaines|mois) (?:d avant|precedente?s|avant)$/,
+      "par rapport a la periode d avant",
+    )
+    // « De combien mon CA a augmenté en 3 mois » : une évolution, et non le seul CA du mois (C19-338).
+    .replace(
+      /^de combien (mon ca|mon chiffre d affaires|mes ventes|mon benefice|mon resultat|mes charges) (?:a|ont) (?:augmente|baisse|evolue|progresse|diminue|change)(?: de combien)? (?:en|sur|depuis|ces) (?:les )?(\d{1,2}|deux|trois|six) (?:derniers )?mois$/,
+      "$1 des $2 derniers mois par rapport a la periode d avant",
+    )
+    // « CA cumulé depuis le début de l'année par rapport à 2025 » (C19-338).
+    .replace(
+      /^(.*?)(?: cumulee?s?)? depuis (?:le )?debut (?:de l |d )annee (?=(?:par rapport|compare[es]*|contre|face) )/,
+      "$1 cette annee ",
+    )
+    // « Combien d'argent puis-je sortir sans risque » : ce que la banque permet, et non les sorties prévues (C19-339).
+    .replace(
+      /^combien (?:d argent )?(?:(?:puis|pourrais) je|(?:est ce que )?je (?:peux|pourrais)) (?:sortir|retirer|prendre|prelever)(?: de (?:la banque|la societe|l entreprise|la caisse))?(?: sans (?:risque|danger|probleme))?$/,
+      "combien je peux me verser",
+    )
+    // « Quel est mon coût de loyer par rapport à mon CA » : une seule question, la part du loyer (C19-341).
+    .replace(
+      /^(?:combien (?:me )?coute|quel(?:le)? est) (?:mon |le |ma |la )(loyer|energie|electricite|assurance) (?:par rapport (?:a|au)|dans|sur) (?:mon |le |mes )?(?:ca|chiffre d affaires|ventes)$/,
+      "part $1",
+    )
+    // « Pourquoi mon bénéfice a baissé ? » sans date : le dernier mois fini, et non la liste des points anormaux (C19-341).
+    .replace(
+      /^pourquoi (?:est ce que )?(?:mon |le )(?:benefice|resultat) (?:a |est en )?(?:baisse|diminue|chute|recule)$/,
+      "pourquoi mon resultat a baisse le mois dernier",
+    )
+    // « Quel est mon crédit de TVA » : la TVA en votre faveur, et non un emprunt (C19-334).
+    .replace(
+      /^(?:quel est |combien j ai de |(?:est ce que )?j ai |ai je )?(?:le |mon |un |du )?credit de (?:la )?tva(?= |$)/,
+      "credit de tva",
+    )
+    // « Combien me doit-on » : vos clients, et non un avoir de fournisseur (C19-336).
+    .replace(
+      /^(?:combien (?:d argent )?(?:me |nous )doit on(?: encore)?|combien on (?:me |nous )doit(?: encore)?|(?:est ce qu |qu est ce qu )?on (?:me |nous )doit combien)$/,
+      "qui me doit de l argent",
+    )
     // « Combien d'argent est sorti ce mois-ci » : ce qui est déjà sorti de la banque, ni le CA ni les sorties prévues (C19-326).
     .replace(
       /^combien (?:d argent |de sous )?(?:est |a )?(?:sorti|parti)(?: (?:du compte|de la banque|en banque))?(?= |$)/,

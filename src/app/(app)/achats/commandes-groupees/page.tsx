@@ -1,3 +1,4 @@
+import { unpricedShort } from "@/lib/purchasing/unpriced-note";
 import type { Metadata } from "next";
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { LienIci } from "@/components/ui/lien-ici";
@@ -118,7 +119,7 @@ export default async function OrderGroupsPage({
                 </tr>
               </thead>
               <tbody>
-                {groups.map(({ g, status, supplierName, orders, totalHt }) => (
+                {groups.map(({ g, status, supplierName, orders, totalHt, unpriced }) => (
                   <tr key={g.id}>
                     <td>
                       <Link href={`/achats/commandes-groupees/${g.id}`} className="font-medium hover:text-accent">
@@ -133,7 +134,12 @@ export default async function OrderGroupsPage({
                       {orders}
                     </td>
                     <td data-label="Total HT" className="num text-right">
-                      {formatEUR(Money.of(totalHt))}
+                      <span className="text-right">
+                        {formatEUR(Money.of(totalHt))}
+                        {unpriced > 0 && (
+                          <span className="block text-xs font-normal text-warning">{unpricedShort(unpriced)}</span>
+                        )}
+                      </span>
                     </td>
                     <td data-label="Statut">
                       <Badge tone={status === "sent" ? "warning" : status === "cancelled" ? "danger" : "neutral"}>

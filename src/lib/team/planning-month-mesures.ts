@@ -2,8 +2,11 @@
 import { logged } from "@/lib/fallback";
 import { embedPngSafe } from "@/lib/images/safe-image";
 import type { PDFDocument } from "pdf-lib";
-import { M, type Plume, W } from "./planning-month-dessin";
+import { H, M, type Plume, W as A4 } from "./planning-month-dessin";
 import { gridSummary, type MonthGridRow } from "./planning-month-grille";
+
+/** Sous 13 points, « 10h30 » et le numéro du jour ne tiennent plus dans leur case. */
+const JOUR_MINIMUM = 13;
 
 /** Colonnes du tableau du mois : largeurs et positions, selon ce qu'il y a à montrer (bande, repas, acompte, signature…). */
 export async function mesurer(d: Plume) {
@@ -39,10 +42,15 @@ export async function mesurer(d: Plume) {
     19,
     Math.max(
       12,
-      (W - 2 * M - nameW - hoursW - daysW - bankW - payW - sigW - 13 * p.days.length) / Math.max(1, countCols.length),
+      (A4 - 2 * M - nameW - hoursW - daysW - bankW - payW - sigW - JOUR_MINIMUM * p.days.length) /
+        Math.max(1, countCols.length),
     ),
   );
-  const cellW = (W - 2 * M - nameW - hoursW - daysW - bankW - payW - sigW - countCols.length * cntW) / p.days.length;
+  // Beaucoup de colonnes de paie : la page s'agrandit, aux proportions A4, au lieu d'écraser les jours (« 10… » pour
+  // 10h30, C12-222). À l'impression, elle est ramenée au format du papier.
+  const autour = 2 * M + nameW + hoursW + daysW + bankW + payW + sigW + countCols.length * cntW;
+  const W = autour + JOUR_MINIMUM * p.days.length > A4 + 0.01 ? autour + (JOUR_MINIMUM + 1) * p.days.length : A4;
+  const cellW = (W - autour) / p.days.length;
   const rowH = 15,
     headH = 24;
   const xDay = (i: number) => M + nameW + i * cellW;
@@ -56,6 +64,8 @@ export async function mesurer(d: Plume) {
   const xSig = W - M - sigW;
   return {
     ...resume,
+    W,
+    H: (W * H) / A4,
     sigImages,
     sigPages,
     legendH,

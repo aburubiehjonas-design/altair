@@ -3,6 +3,7 @@ import { StagedRows } from "@/components/ui/staged-rows";
 import { Mail, Phone } from "lucide-react";
 import type { ReactNode } from "react";
 import { ActionForm } from "@/components/ui/action-form";
+import { PresDeLecran } from "@/components/ui/pres-de-lecran";
 import { Badge, Card, CardTitle } from "@/components/ui/primitives";
 import { LEAD_SOURCES, LEAD_STAGES, OPEN_STAGES, type LeadStage } from "@/lib/commercial/rules";
 import { pluriel } from "@/lib/format/pluriel";
@@ -29,6 +30,8 @@ const RECEIVED = new Intl.DateTimeFormat("fr-FR", {
   hour: "2-digit",
   minute: "2-digit",
 });
+/** Demandes affichées tout de suite avec leurs boutons ; les suivantes les reçoivent en approchant de l'écran. */
+const PREMIERES = 8;
 const day = (iso: string) => premierDuMois(DAY.format(new Date(`${iso}T12:00:00Z`)));
 const received = (d: Date) => premierDuMois(RECEIVED.format(d));
 
@@ -67,13 +70,15 @@ const ContactLink = ({ href, icon, children }: { href: string; icon: ReactNode; 
 export function GroupRequests({
   leads,
   manage,
+  today,
   book,
   closed,
   focus,
 }: {
   leads: LeadItem[];
   manage: boolean;
-  /** Restaurant et jour, pour qui peut noter une réservation. */ book: { est: string; today: string } | null;
+  today: string;
+  /** Restaurant, pour qui peut noter une réservation. */ book: { est: string } | null;
   /** Jours demandés où le restaurant est fermé (HACCP, réservation en ligne, Google). */ closed: ReadonlySet<string>;
   focus: string | null;
 }) {
@@ -90,8 +95,8 @@ export function GroupRequests({
       ) : (
         <ul className="divide-y divide-border">
           <StagedRows
-            first={8}
-            rows={leads.map((l) => {
+            first={PREMIERES}
+            rows={leads.map((l, i) => {
               const open = OPEN_STAGES.includes(l.stage);
               const source = LEAD_SOURCES.find((s) => s.code === l.source)?.label;
               return (
@@ -117,6 +122,12 @@ export function GroupRequests({
                   {l.eventDate && l.stage !== "perdu" && closed.has(l.eventDate) && (
                     <p className="font-medium text-warning" data-lead-closed>
                       Le restaurant est noté fermé ce jour-là.
+                    </p>
+                  )}
+                  {/* Restée ouverte après son jour, elle se lisait comme une demande à venir (C04-308). */}
+                  {open && l.eventDate && l.eventDate < today && (
+                    <p className="font-medium text-warning" data-lead-past>
+                      La date demandée est passée : classez cette demande.
                     </p>
                   )}
                   <div className="flex flex-wrap gap-x-5">
@@ -145,7 +156,7 @@ export function GroupRequests({
                     </p>
                   )}
                   {/* Acceptée, elle n'occupait aucune place : la page en ligne vendait toujours la salle (C04-289). */}
-                  {book && l.stage === "gagne" && !l.noted && l.eventDate && l.eventDate >= book.today && (
+                  {book && l.stage === "gagne" && !l.noted && l.eventDate && l.eventDate >= today && (
                     <p data-lead-book>
                       Elle n&apos;occupe encore aucune place dans vos réservations.{" "}
                       <Link
@@ -157,19 +168,25 @@ export function GroupRequests({
                     </p>
                   )}
                   {manage && (
-                    <div className="flex flex-wrap gap-2">
-                      {NEXT[l.stage === "nouveau" ? "nouveau" : open ? "ouverte" : "classee"].map((n) => (
-                        <ActionForm
-                          key={n.stage}
-                          action={leadStageAction}
-                          hidden={{ id: l.id, stage: n.stage }}
-                          submit={n.label}
-                          pending="…"
-                          buttonClass={small}
-                          className="space-y-0"
-                        />
-                      ))}
-                    </div>
+                    // 500 demandes = 1 200 formulaires montés d'un coup à l'ouverture (C10-103).
+                    <PresDeLecran
+                      deja={i < PREMIERES || focus === l.id}
+                      className={l.stage === "nouveau" ? "h-24 sm:h-11 lg:h-9" : "h-11 lg:h-9"}
+                    >
+                      <div className="flex flex-wrap gap-2">
+                        {NEXT[l.stage === "nouveau" ? "nouveau" : open ? "ouverte" : "classee"].map((n) => (
+                          <ActionForm
+                            key={n.stage}
+                            action={leadStageAction}
+                            hidden={{ id: l.id, stage: n.stage }}
+                            submit={n.label}
+                            pending="…"
+                            buttonClass={small}
+                            className="space-y-0"
+                          />
+                        ))}
+                      </div>
+                    </PresDeLecran>
                   )}
                 </li>
               );

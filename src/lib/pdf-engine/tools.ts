@@ -12,6 +12,8 @@
  *
  * Chaque fichier produit passe par le contrôle qualité (`qc.ts`) avant d'être proposé.
  */
+import { pushTo } from "@/lib/cache/memo";
+import { setImmediate } from "node:timers/promises";
 import { deNom } from "@/lib/format/lieu";
 import { toRows } from "./rows";
 import { shrinkImages } from "./shrink-images";
@@ -56,7 +58,16 @@ import { EDIT_COLORS, parseEdits, shownSize, toPdfPoint, type Edit } from "./ann
 import { alignShift, spacedText, textFreeCopy, type FontVerdict } from "./text-edit";
 import { checkFinancialText, financeTries, INVOICE_MAX_TEXT, type FinanceReport } from "./finance-check";
 import { PdfEngineError, oneJobAtATime, qpdfJobFile, reportStep, runEngine, withWorkDir } from "./exec";
-import { addNote, changeImages, dropImages, fillFields, type ImageChange } from "./page-objects";
+import {
+  addNote,
+  changeImages,
+  dropImages,
+  fillFields,
+  drawnLooks,
+  type DrawnLook,
+  namedWords,
+  type ImageChange,
+} from "./page-objects";
 import { fullPagePlacement, pageView } from "./geometry";
 import { exactFontkit } from "@/lib/documents/pdf-scripts";
 import { plainFonts, type Written } from "./plain-font";
@@ -733,7 +744,7 @@ async function applyContentEdits(
         embedded.set(e.i, image);
       }
       const change = { x: e.x, y: e.y, w: e.w, h: e.h, k: e.t === "image" ? null : e.k, image };
-      pageOf.set(e.p, [...(pageOf.get(e.p) ?? []), { ...change, remove: e.t === "image-doc" && !!e.d }]);
+      pushTo(pageOf, e.p, { ...change, remove: e.t === "image-doc" && !!e.d });
     }
     const gone = [...pageOf].flatMap(([n, changes]) => changeImages(doc.getPage(n - 1), changes));
     kept = dropImages(doc, gone);
@@ -760,19 +771,27 @@ async function placesOf(
   dir: string,
   p: PreparedPdf,
   replaced: Rewrite[],
-): Promise<Awaited<ReturnType<typeof sentences>>> {
-  if (!replaced.some((e) => e.v && e.v !== e.o)) return { pushes: [], places: new Map() };
+): Promise<Awaited<ReturnType<typeof sentences>> & { drawn: Map<Rewrite, DrawnLook> }> {
+  const drawn = new Map<Rewrite, DrawnLook>();
+  if (!replaced.some((e) => e.v && e.v !== e.o)) return { pushes: [], places: new Map(), drawn };
   // Document que l'éditeur n'ouvre pas : la suite le dira avec les bons mots.
   const doc = await openFile(dir, p.path).catch(logged("altair-pdf.phrases", null));
-  if (!doc) return { pushes: [], places: new Map() };
-  const measure = linePen(dir, doc);
+  if (!doc) return { pushes: [], places: new Map(), drawn };
+  // Taille écrite dans la page, tant que l'ancien texte y est encore.
+  for (const n of new Set(replaced.map((e) => e.p))) {
+    // Relire une page chargée prend du temps : le site répond aux autres entre deux pages.
+    await setImmediate();
+    const own = replaced.filter((e) => e.p === n);
+    drawnLooks(doc.getPage(n - 1), own).forEach((look, i) => look && drawn.set(own[i]!, look));
+  }
+  const measure = linePen(dir, doc, drawn);
   const pageOf = (n: number) => {
     const { box, rot } = pageView(doc.getPage(n - 1));
     return shownSize(box, rot);
   };
-  return sentences(dir, p.path, replaced, pageOf, async (e) => {
-    return (await measure(e, pageOf(e.p))).width;
-  });
+  const widthOf = async (e: Rewrite) => (await measure(e, pageOf(e.p))).width;
+  const laid = await sentences(dir, p.path, replaced, pageOf, widthOf, (n) => namedWords(doc.getPage(n - 1)));
+  return { ...laid, drawn };
 }
 
 /**
@@ -795,7 +814,7 @@ export async function applyEdits(
   const { tight, kept } = content;
   p = content.p;
   const replaced = edits.filter((e): e is Extract<Edit, { t: "remplacer" }> => e.t === "remplacer");
-  const { pushes, places } = await placesOf(dir, p, replaced);
+  const { pushes, places, drawn } = await placesOf(dir, p, replaced);
   const { path: cut, removed } = await removeLines(dir, p, replaced);
   // Une ligne seulement recouverte cacherait la suite de la phrase, si elle venait vers elle.
   const free = pushes.filter((l) => l.dx > 0 || replaced.every((e) => e.p !== l.p || removed.has(e)));
@@ -811,7 +830,7 @@ export async function applyEdits(
     doc.registerFontkit(exactFontkit);
     const fontFor = plainFonts(doc);
     const pages = doc.getPages();
-    const measure = replaced.length ? linePen(dir, doc) : null;
+    const measure = replaced.length ? linePen(dir, doc, drawn) : null;
     const bgPages = new Map<number, Awaited<ReturnType<typeof doc.embedPage>>>();
     let fontKey = 0;
     // Les anciennes lignes restées dans la page sont toutes recouvertes d'abord : le fond d'une ligne cacherait sinon la fin
@@ -864,7 +883,11 @@ export async function applyEdits(
         );
         const base = at(
           e.a === "g" && place === undefined ? e.x : left,
-          Math.min(1, docFont && span > 0.5 ? e.y + (e.h * docFont.ascent) / span : e.y + (e.s * 0.8) / shown.h),
+          Math.min(
+            1,
+            drawn.get(e)?.base ??
+              (docFont && span > 0.5 ? e.y + (e.h * docFont.ascent) / span : e.y + (e.s * 0.8) / shown.h),
+          ),
         );
         const [cr, cg, cb] = [1, 3, 5].map((i) => parseInt(e.k.slice(i, i + 2), 16) / 255) as [number, number, number];
         if (coded && docFont) {
@@ -1568,7 +1591,7 @@ const understood = ({ lines, totals }: FinanceReport) =>
 /** Pente d'un scan posé un peu de travers, d'après les lignes de texte (hauteur gagnée par point avancé). Règle pure. */
 function tiltOf(words: OcrWord[]): number {
   const lines = new Map<number, OcrWord[]>();
-  for (const w of words) lines.set(w.line, [...(lines.get(w.line) ?? []), w]);
+  for (const w of words) pushTo(lines, w.line, w);
   const slopes = [...lines.values()].flatMap((l) => {
     const [a, b] = [l[0]!.box, l.at(-1)!.box];
     const far = b.x - a.x;

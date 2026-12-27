@@ -4,6 +4,7 @@
  * produits de la mercuriale), sans doublon : une famille qui ressemble à une autre (casse, accents, pluriel, faute d'une
  * lettre) est ramenée à celle-ci, comme pour les familles de produits (v0.259).
  */
+import { pushTo } from "@/lib/cache/memo";
 import { resolveFamily, similarFamily } from "./families";
 
 export const SUPPLIER_FAMILY_PRESETS = [
@@ -53,7 +54,7 @@ export function groupByFamily<T extends { family: string | null }>(rows: T[]): {
   const m = new Map<string, T[]>();
   for (const r of rows) {
     const f = r.family?.trim() || NO_FAMILY;
-    m.set(f, [...(m.get(f) ?? []), r]);
+    pushTo(m, f, r);
   }
   return [...m]
     .sort(([a], [b]) =>

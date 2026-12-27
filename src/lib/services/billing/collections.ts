@@ -450,6 +450,57 @@ export const markTransfer = (
     return { status: "payee", by: "virement" };
   });
 
+/**
+ * Un seul virement pour tout ce que doit un client (C14-224) : ses factures à régler passent ensemble en « Payée ».
+ * `expectedCents` est la somme lue à l'écran : si elle a changé entre-temps, rien n'est enregistré.
+ */
+export async function markAllTransfers(
+  adminUserId: string,
+  invoiceId: string,
+  expectedCents: number,
+  meta: Meta,
+  now = new Date(),
+  dbx: DB = defaultDb,
+): Promise<{ count: number; ttcCents: number }> {
+  return withoutTenant(async () => {
+    await assertPlatformAdmin(adminUserId, dbx);
+    return dbx.transaction(async (tx) => {
+      const { accountRef } = await lockInvoice(tx, invoiceId);
+      const owed = await tx
+        .select()
+        .from(I)
+        .where(and(eq(I.accountRef, accountRef), eq(I.status, "a-regler")))
+        .orderBy(asc(I.id))
+        .for("no key update");
+      const ttcCents = owed.reduce((n, i) => n + i.ttcCents, 0);
+      if (!owed.length || ttcCents !== expectedCents)
+        throw new PlatformActionError("La somme due a changé entre-temps : rechargez la page avant d'enregistrer.");
+      await tx
+        .update(I)
+        .set({ status: "payee", paidAt: now, paidBy: "virement", blocksFrom: null })
+        .where(
+          inArray(
+            I.id,
+            owed.map((i) => i.id),
+          ),
+        );
+      await settleAccess(tx, accountRef, now);
+      for (const i of owed)
+        await writeAudit(tx, {
+          organizationId: i.organizationId,
+          userId: adminUserId,
+          action: "platform.billing_transfer",
+          entityType: "billing_invoice",
+          entityId: i.id,
+          before: { status: i.status },
+          after: { number: i.number, status: "payee", by: "virement", together: owed.length },
+          ip: meta.ip,
+        });
+      return { count: owed.length, ttcCents };
+    });
+  });
+}
+
 /** Clic par erreur sur « Virement reçu » : la facture redevient à régler. */
 export const undoTransfer = (
   adminUserId: string,

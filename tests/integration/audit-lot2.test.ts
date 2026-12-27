@@ -86,6 +86,15 @@ describe("contrôle de la chaîne chaque nuit", () => {
       lastSeq: (prev!.lastSeq ?? 0) + 3,
       lastHash: "x".repeat(64),
     });
+    // C16-239 : l'alerte échoue, le contrôle n'est pas noté comme fait et repart au passage suivant.
+    await db.execute(
+      sql`alter table notifications add constraint panne_test check (kind <> 'journal_altere') not valid`,
+    );
+    try {
+      expect((await runAuditChainChecks(new Date("2026-12-17T02:15:00Z"), { hour: 3 })).failed).toBe(1);
+    } finally {
+      await db.execute(sql`alter table notifications drop constraint panne_test`);
+    }
     const r = await runAuditChainChecks(new Date("2026-12-17T02:30:00Z"), { hour: 3 });
     expect(r.broken).toBe(1);
     const last = await lastChainCheck(A.ctx);

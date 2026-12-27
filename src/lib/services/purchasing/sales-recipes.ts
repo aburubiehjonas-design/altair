@@ -8,6 +8,7 @@
  * Droits : lecture « recipes.view » ; écriture « recipes.manage » réservée aux membres sans restriction d'établissement.
  * Les montants de vente ne sont renvoyés qu'avec « sales.view » (le chef voit libellés et quantités, pas le CA).
  */
+import { pushTo } from "@/lib/cache/memo";
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { allFor, mapLimit } from "@/lib/db/concurrency";
 import { typedNumber } from "@/lib/format/nombre-saisi";
@@ -201,7 +202,7 @@ export async function computeTheoreticalUnchecked(
     mappings.map((m) => [m.matchKey, { recipeId: m.recipeId, portionsPerSale: m.portionsPerSale }]),
   );
   const histByKey = new Map<string, typeof history>();
-  for (const h of history) histByKey.set(h.matchKey, [...(histByKey.get(h.matchKey) ?? []), h]);
+  for (const h of history) pushTo(histByKey, h.matchKey, h);
   /** Correspondances en vigueur le jour `day` (historique des changements datés, sinon l'actuelle). */
   const mappingsAt = (day: string) => {
     if (!histByKey.size) return current;

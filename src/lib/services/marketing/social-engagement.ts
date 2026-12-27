@@ -19,6 +19,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { SocialError } from "@/lib/services/marketing/social-commun";
 import { engagementConnection } from "@/lib/services/marketing/social-connexion";
 import { tellPostToApprove } from "@/lib/services/marketing/social-envoi";
+import { closedDays } from "@/lib/services/marketing/post-facts";
 import {
   COMMENT_MAX_CHARS,
   MetaError,
@@ -167,9 +168,15 @@ const DEJA_REPONDU = "Ce commentaire a déjà une réponse de votre page : recha
 
 /**
  * Réponse partie d'ALTAIR à l'instant : Meta peut mettre un moment à la rendre dans la liste des réponses. Passé dix minutes,
- * seule la liste de Meta compte (réponse supprimée là-bas : on peut en écrire une autre).
+ * seule la liste de Meta compte (réponse supprimée là-bas : on peut en écrire une autre). Une question posée depuis cette
+ * réponse n'est pas retenue (tour 89).
  */
-async function vientDeRepondre(organizationId: string, postId: string, commentId: string, dbx: DB): Promise<boolean> {
+async function vientDeRepondre(
+  organizationId: string,
+  postId: string,
+  comment: SocialComment,
+  dbx: DB,
+): Promise<boolean> {
   const A = schema.auditLog;
   const [r] = await dbx
     .select({ id: A.id })
@@ -181,7 +188,8 @@ async function vientDeRepondre(organizationId: string, postId: string, commentId
         eq(A.entityId, postId),
         eq(A.action, "social.comment_reply"),
         gte(A.createdAt, sql`now() - interval '10 minutes'`),
-        sql`${A.after}->>'commentId' = ${commentId}`,
+        sql`${A.after}->>'commentId' = ${comment.id}`,
+        comment.suite ? gte(A.createdAt, new Date(comment.suite.createdAt)) : undefined,
       ),
     )
     .limit(1);
@@ -220,7 +228,7 @@ export async function replyToPostComment(
     const target = list.find((x) => x.id === input.commentId);
     if (!target) throw new SocialError("Commentaire introuvable sous cette publication (supprimé ?).");
     // Deux clics, deux onglets ou deux personnes : jamais deux réponses de la page au même commentaire (tour 6 Marketing).
-    if (target.answered || (await vientDeRepondre(ctx.organizationId, p.id, target.id, dbx)))
+    if (target.answered || (await vientDeRepondre(ctx.organizationId, p.id, target, dbx)))
       throw new SocialError(DEJA_REPONDU);
     const id = await replyToComment(c.conn, network, target.id, message, fetcher);
     await writeAudit(dbx, {
@@ -295,6 +303,10 @@ export async function copyPostToEstablishments(
   let at = p.scheduledAt;
   for (let d = parisDay(now); at.getTime() < now.getTime() + 3_600_000; d = addDaysIso(d, 1))
     at = parisInstant(d, parisTime(p.scheduledAt));
+  // Même date, autre calendrier : une copie tombait le jour de fermeture de l'autre restaurant sans que rien le dise (C04-307).
+  const day = parisDay(at),
+    shut = new Set<string>();
+  for (const t of targets) if ((await closedDays(ctx.organizationId, t, day, day, dbx)).length) shut.add(t);
   const key = `copie:${p.id}`;
   return dbx.transaction(async (tx) => {
     // Deux appuis en même temps : le second attend et voit les copies du premier (C04-087).
@@ -304,7 +316,8 @@ export async function copyPostToEstablishments(
       .from(P)
       .where(and(eq(P.organizationId, ctx.organizationId), eq(P.sourceKey, key), ne(P.status, "annule")));
     const already = new Set(done.map((d) => d.establishmentId));
-    const created: string[] = [];
+    const created: string[] = [],
+      closed: string[] = [];
     let skipped = 0;
     for (const t of targets) {
       const to = byId.get(t);
@@ -338,6 +351,7 @@ export async function copyPostToEstablishments(
         })
         .returning({ id: P.id });
       created.push(r!.id);
+      if (shut.has(t)) closed.push(to.name);
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,
@@ -349,10 +363,10 @@ export async function copyPostToEstablishments(
       await tellPostToApprove(tx, ctx.organizationId, ctx.userId, {
         id: r!.id,
         establishmentId: t,
-        from: `Copie d'une publication ${deLieu(from.name)}`,
+        from: `Copie d'une publication ${deLieu(from.name)}${shut.has(t) ? ", prévue un jour où votre restaurant est noté fermé" : ""}`,
       });
     }
-    return { created: created.length, skipped, scheduledAt: at };
+    return { created: created.length, skipped, closed, scheduledAt: at };
   });
 }
 

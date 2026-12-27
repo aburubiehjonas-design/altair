@@ -95,6 +95,7 @@ const NEXT_PAGE: Record<string, string> = {
   "retirer-une-actualite-de-google": "/reputation/actualites/[id]",
   "arreter-une-reponse-a-un-avis": "/reputation/[id]",
   "signer-un-document": "/mon-planning/documents/signer/[id]",
+  "signer-avec-un-code-recu-par-e-mail": "/mon-planning/documents/signer/[id]",
 };
 
 const pageFile = (href: string) =>
@@ -309,7 +310,7 @@ describe("aide : sur la page ouverte", () => {
     expect(slugs(`/administratif/pannes/${id}`)[0]).toBe("suivre-une-panne");
     expect(slugs(`/achats/commandes/${id}`)).toContain("annuler-une-commande");
     expect(slugs(`/achats/commandes/recurrentes/${id}`)[0]).toBe("programmer-une-commande-habituelle");
-    expect(slugs(`/administration/societes/${id}/supprimer`)[0]).toBe("supprimer-un-restaurant");
+    expect(slugs(`/administration/societes/${id}/supprimer`)[0]).toBe("supprimer-une-societe");
     expect(slugs(`/equipe/conges/${id}`)[0]).toBe("corriger-un-solde-de-conges");
     expect(slugs(`/equipe/${id}?onglet=documents`)[0]).toBe("faire-signer-un-contrat");
   });
@@ -336,6 +337,19 @@ describe("aide : sur la page ouverte", () => {
     const vue = HELP_GUIDES.filter((g) => g.slug === "relier-pennylane");
     expect(guidesForPage("/finance/factures", vue).map((g) => g.slug)).toEqual(["relier-pennylane"]);
     expect(guidesForPage("/finance/factures", [])).toEqual([]);
+  });
+  it("tour 92 : deux guides n'ont jamais le même titre", () => {
+    const titles = HELP_GUIDES.map((g) => `${g.area === "salarie"} ${g.title.toLowerCase()}`);
+    expect(titles.filter((t, i) => titles.indexOf(t) !== i)).toEqual([]);
+  });
+  it("tour 89 : le geste principal d'une page vient en premier", () => {
+    const first = (p: string) => guidesForPage(p, HELP_GUIDES)[0]?.slug;
+    expect(first("/marketing")).toBe("envoyer-une-newsletter");
+    expect(first("/achats/mercuriales")).toBe("comparer-les-prix");
+    expect(first("/haccp/temperatures")).toBe("relever-les-temperatures");
+    expect(first("/haccp/receptions")).toBe("controler-une-livraison");
+    expect(first("/stocks/transferts")).toBe("transferer-un-produit");
+    expect(first("/finance/charges")).toBe("ajouter-une-charge-fixe");
   });
   it("les listes choisies citent des guides et des pages qui existent", () => {
     for (const [page, list] of Object.entries(PAGE_GUIDES)) {
@@ -607,8 +621,8 @@ describe("aide : recherche comme on parle", () => {
     ["changer mon numéro de téléphone", "changer-mes-coordonnees"],
     ["signer mon contrat", "signer-un-document"],
     ["sans internet", "planning-sans-internet"],
-    ["télécharger mes données", "telecharger-ce-qualtair-sait-de-moi"],
-    ["je veux une copie de mes pointages", "telecharger-ce-qualtair-sait-de-moi"],
+    ["télécharger mes données", "telecharger-mes-donnees"],
+    ["je veux une copie de mes pointages", "telecharger-mes-donnees"],
     ["effacer mes données", "supprimer-mon-compte"],
   ])("un salarié qui cherche « %s » trouve son guide", (q, slug) => {
     expect(searchHelp(q, SALARIE_GUIDES).guides[0]?.slug).toBe(slug);

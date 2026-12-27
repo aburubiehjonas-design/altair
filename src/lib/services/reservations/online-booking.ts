@@ -591,7 +591,7 @@ async function enregistrerReservation(
     );
     // L'équipe est prévenue avec l'enregistrement (C16-213) : une coupure entre les deux gardait la réservation sans que personne
     // ne le sache, et le client qui recommençait retrouvait la sienne, toujours sans prévenir.
-    const ids = await managersOf(p.s.organizationId, p.e.id, "reservations.manage", tx as unknown as DB);
+    const ids = await membersWith(tx, p.s.organizationId, "reservations.manage", p.e.id);
     const frDay = d.day.split("-").reverse().join("/");
     await notify(tx, p.s.organizationId, ids, {
       kind: "reservation_en_ligne",
@@ -689,35 +689,6 @@ async function enregistrerReservation(
 /** Un e-mail part-il vraiment vers ce client ? Sans boîte d'envoi reliée, la page ne doit pas l'annoncer (C04-117). */
 const mailPossible = async (p: Public, email: string | null, dbx: DB) =>
   !!email && !!(await activeMailConfig(p.s.organizationId, dbx));
-
-/** Membres ayant `permission` sur cet établissement (destinataires de la cloche). */
-async function managersOf(
-  organizationId: string,
-  establishmentId: string,
-  permission: "reservations.manage" | "quotes.manage",
-  dbx: DB,
-) {
-  const members = await dbx
-    .select({
-      userId: schema.memberships.userId,
-      role: schema.memberships.role,
-      permissionsAdded: schema.memberships.permissionsAdded,
-      permissionsRemoved: schema.memberships.permissionsRemoved,
-      all: schema.memberships.allEstablishments,
-      id: schema.memberships.id,
-    })
-    .from(schema.memberships)
-    .where(eq(schema.memberships.organizationId, organizationId));
-  const scoped = await dbx
-    .select({ membershipId: schema.membershipEstablishments.membershipId })
-    .from(schema.membershipEstablishments)
-    .where(eq(schema.membershipEstablishments.establishmentId, establishmentId));
-  return members
-    .filter(
-      (m) => hasPermission(memberSubject(m), permission) && (m.all || scoped.some((s) => s.membershipId === m.id)),
-    )
-    .map((m) => m.userId);
-}
 
 // ——— Demandes de groupe, privatisation, séminaire (vers le module Commercial) ———
 
@@ -919,7 +890,7 @@ async function enregistrerDemandeGroupe(
       tx as unknown as DB,
     );
     if (menu) await tx.update(schema.leads).set({ setMenuId: menu.id }).where(eq(schema.leads.id, lead.id));
-    const ids = await managersOf(p.s.organizationId, p.e.id, "quotes.manage", tx as unknown as DB);
+    const ids = await membersWith(tx, p.s.organizationId, ["quotes.manage", "reservations.view"], p.e.id);
     await notify(tx, p.s.organizationId, ids, {
       kind: "groupe_en_ligne",
       title: `Demande en ligne : ${kind.toLowerCase()}, ${d.guests} pers.`,

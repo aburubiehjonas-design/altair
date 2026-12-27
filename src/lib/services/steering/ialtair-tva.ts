@@ -20,7 +20,9 @@ import { frDate, nomMois, metriques } from "@/lib/services/steering/ialtair-fina
 
 /** « La TVA à reverser », « à mettre de côté » : ce qui sort de la banque, et non la TVA encaissée sur les ventes. */
 const demandeTvaDue = (texte: string) =>
-  /(?<= |^)(?:pay(?:e|er|e?rai|ons)|paie|revers\w*|dois|doit|devons|dus?|due|devoir|cote|declarer?)(?= |$)/.test(texte);
+  /(?<= |^)(?:credit|pay(?:e|er|e?rai|ons)|paie|revers\w*|dois|doit|devons|dus?|due|devoir|cote|declarer?)(?= |$)/.test(
+    texte,
+  );
 
 /**
  * C19-162 : la TVA à payer estimée par la page Trésorerie (ventes moins achats, régime renseigné). La période nommée

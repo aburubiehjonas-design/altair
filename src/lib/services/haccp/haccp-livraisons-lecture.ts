@@ -1,3 +1,4 @@
+import { rangerParNom } from "@/lib/format/ordre";
 import { serviceDayBetween } from "@/lib/db/service-day";
 import { eq, and, asc, sql, inArray, desc, isNull } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
@@ -182,5 +183,12 @@ export async function receptionChoices(ctx: AccessContext, dbx: DB = defaultDb) 
     .orderBy(asc(schema.receptionControls.supplierName))
     // C01-099 : à 50, les fournisseurs de la fin de l'alphabet n'étaient jamais proposés.
     .limit(500);
-  return { suppliers, items, otherSuppliers: free.map((f) => f.name).filter((n) => !known.has(n.toLowerCase())) };
+  return {
+    suppliers: rangerParNom(suppliers, (x) => x.name),
+    items: rangerParNom(items, (x) => x.name),
+    otherSuppliers: rangerParNom(
+      free.map((f) => f.name).filter((n) => !known.has(n.toLowerCase())),
+      (n) => n,
+    ),
+  };
 }

@@ -562,6 +562,15 @@ export function pageItems(
       styles.set(w, { ...styles.get(w)!, size, lift: w.sign.lift, ...(mark ? { mark } : {}) });
     }
   }
+  if (raster && !page.scan) {
+    // Texte clair écrit sur une image : l'image est reprise sans lui, et il serait illisible sur le blanc de la page.
+    const paper = parseInt(raster.paper ?? "ffffff", 16);
+    for (const w of words) {
+      const style = styles.get(w)!;
+      if (alike(parseInt(style.color, 16), paper) && onPicture(raster.image, raster.scale, w, paper))
+        styles.set(w, { ...style, pale: true });
+    }
+  }
   const usual = median(words.map((w) => styles.get(w)!.size));
   const shade = (b: { x0: number; y0: number; x1: number; y1: number }) => {
     const color = shadeOf(raster?.image, raster?.scale ?? 1, b, page.scan);
@@ -911,7 +920,42 @@ export function pageItems(
     p.item.before = gap > 0 ? Math.max(0, gap - spare) : gap < -20 ? 8 : 0;
     bottom = p.y1;
   }
-  return placed.map((p) => p.item);
+  const dark = !raster?.paper || brightness(parseInt(raster.paper, 16)) > 128;
+  return placed.map((p) => readable(p.item, null, dark ? "000000" : "ffffff"));
+}
+
+const channels = (c: number) => [c >> 16, (c >> 8) & 255, c & 255] as const;
+const brightness = (c: number) => {
+  const [r, g, b] = channels(c);
+  return 0.3 * r + 0.59 * g + 0.11 * b;
+};
+const alike = (a: number, b: number) => channels(a).every((v, i) => Math.abs(v - channels(b)[i]!) < 40);
+
+/** Le mot est écrit sur autre chose que le papier de la page. */
+function onPicture(image: Raster, scale: number, b: Box, paper: number): boolean {
+  if (image.per !== 3) return false;
+  let [own, all] = [0, 0];
+  for (let y = Math.max(0, Math.floor(b.y0 * scale)); y <= Math.min(image.height - 1, b.y1 * scale); y++)
+    for (let x = Math.max(0, Math.floor(b.x0 * scale)); x <= Math.min(image.width - 1, b.x1 * scale); x++) {
+      const i = (y * image.width + x) * 3;
+      if (alike((image.data[i]! << 16) | (image.data[i + 1]! << 8) | image.data[i + 2]!, paper)) own++;
+      all++;
+    }
+  return all > 0 && own < 0.7 * all;
+}
+
+/** Textes clairs qui n'ont plus rien de foncé derrière eux : écrits dans la couleur qui se lit sur la page. */
+function readable(item: Item, shade: string | null, color: string): Item {
+  if (item.kind === "table")
+    return {
+      ...item,
+      rows: item.rows.map((r) => ({
+        ...r,
+        cells: r.cells.map((c) => ({ ...c, content: c.content.map((x) => readable(x, c.shade ?? shade, color)) })),
+      })),
+    };
+  if (item.kind !== "para" || shade || item.shade || !item.runs.some((r) => r.pale)) return item;
+  return { ...item, runs: item.runs.map((r) => (r.pale ? { ...r, color } : r)) };
 }
 
 /** Word refuse d'ouvrir un tableau de plus de 63 colonnes : les dernières se partagent la même. */

@@ -31,7 +31,7 @@ const HACCP_KIND_WORDS: readonly (readonly [string, string])[] = [
 const RELEVES = new Set(EQUIPMENT_KINDS.filter((k) => k.min !== null || k.max !== null).map((k) => k.code as string));
 /** Équipements HACCP, et recherche de lot quand la saisie contient un chiffre. */
 export function chercherHaccp(r: Recherche) {
-  const { today, dbx, family, q, can, org, ests, estIn, tasks, chercher } = r;
+  const { today, dbx, family, q, montant, can, org, ests, estIn, tasks, chercher } = r;
   if (can("haccp.view") || can("maintenance.view")) {
     // Audit 100/100 C-12 : équipements HACCP (frigo, congélateur…) par nom, type ou emplacement ; un numéro (avec un
     // chiffre) propose aussi la recherche de lot de la traçabilité.
@@ -77,18 +77,27 @@ export function chercherHaccp(r: Recherche) {
         })),
     );
     // « 15 décembre » est une date, pas un numéro de lot ; « 15/12 » peut être les deux.
-    if (!family && /\d/.test(q) && !(/\p{L}/u.test(q) && typedDay(q, today)))
+    // Un montant (« 48,50 € », pas « 12.26 ») n'est pas un numéro de lot non plus, et « lot n° L-42 » cherche L-42 (C08-248).
+    const lot = q.replace(/^(?:n°\s?(?:de\s)?|num[ée]ro\s(?:de\s)?)?lot(?:\s?n°)?\s*:?\s+(?=\S*\d)/i, "");
+    // La page des lots demande le droit HACCP : suivre l'entretien du matériel ne suffit pas.
+    if (
+      can("haccp.view") &&
+      !family &&
+      !(montant && /[,€]|eur/i.test(q)) &&
+      /\d/.test(q) &&
+      !(/\p{L}/u.test(q) && typedDay(q, today))
+    )
       tasks.push(
         Promise.resolve({
           key: "lots",
           label: "HACCP : traçabilité",
           items: [
             {
-              id: `lot:${q}`,
-              title: `Chercher le lot « ${q} »`,
+              id: `lot:${lot}`,
+              title: `Chercher le lot « ${lot} »`,
               detail: "Réceptions, étiquettes et préparations qui portent ce numéro ou ce produit",
               // Un rappel concerne tous les restaurants, même quand un seul est choisi dans l'en-tête (C08-189).
-              href: `/haccp/tracabilite/lot?${new URLSearchParams({ ...(ests.length > 1 && { e: "all" }), q })}`,
+              href: `/haccp/tracabilite/lot?${new URLSearchParams({ ...(ests.length > 1 && { e: "all" }), q: lot })}`,
             },
           ],
         }),

@@ -20,13 +20,14 @@ function* pieces(text: string): Generator<string> {
 
 /**
  * Ce qui se colle ou se coupe selon la largeur de la ligne, sans que rien ne manque : pointillés d'un sommaire, numéro
- * collé à son titre (« 3.1.Titre »), écritures sans espaces, comparées alors signe par signe, symbole posé à part du
+ * collé à son titre (« 3.1.Titre », « 3.1Titre »), écritures sans espaces, comparées alors signe par signe, symbole posé à part du
  * montant, décimales d'un calcul au-delà de la quatrième (« 1,333333 » pour 1,33333333333333).
  */
 const loosened = (text: string) =>
   text
     .replace(/[.…_]{4,}/g, " ")
     .replace(/(\d\.)(?=\p{L})/gu, "$1 ")
+    .replace(/(^|\s)(\d{1,3}(?:\.\d{1,3}){1,5})(?=\p{L})/gu, "$1$2 ")
     .replace(/[€$£%]/g, " $& ")
     .replace(/([.,]\d{4})\d+/g, "$1")
     .replace(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}]/gu, " $& ");

@@ -26,6 +26,7 @@ import {
   type ReceivedLine,
 } from "@/lib/purchasing/dashboard";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { beforeUnitChange } from "@/lib/services/purchasing/purchases-commun";
 
 export const DASHBOARD_SOURCE =
   "Bons de commande réceptionnés dans ALTAIR Achats (quantités et prix livrés, frais de livraison)";
@@ -89,6 +90,11 @@ export async function purchaseDashboard(
           unit: schema.purchaseItems.unit,
           quantity: lines.receivedQuantity,
           lineHt: lines.receivedLineHt,
+          oldUnit: beforeUnitChange(
+            schema.purchaseItems.unitConvertedAt,
+            schema.purchaseOrders.receivedDate,
+            schema.purchaseOrders.updatedAt,
+          ),
         })
         .from(lines)
         .innerJoin(schema.purchaseOrders, eq(schema.purchaseOrders.id, lines.orderId))

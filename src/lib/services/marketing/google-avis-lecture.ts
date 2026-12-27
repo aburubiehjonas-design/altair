@@ -97,7 +97,8 @@ export async function lireFicheGoogle(
     try {
       insights = await fetchInsights(token, location, todayParis(now), now, f, prevCfg.insights ?? null);
       insightsError = null;
-      insightsRefresh = false;
+      // Coordonnées pas relues cette fois (coupure) : la fiche qui vient de changer reste à relire.
+      insightsRefresh = insightsRefresh && insights.info === (prevCfg.insights?.info ?? null);
     } catch (e) {
       insightsError = safeError(e);
     }

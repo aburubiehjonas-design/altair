@@ -10,6 +10,7 @@
  *   fournisseur comme d'habitude) ou la refuse avec un motif (elle redevient un brouillon modifiable).
  * - Pas de budget réglé pour un poste = aucune jauge ni validation pour ce poste (rien ne change par rapport à avant).
  */
+import { unpricedLinesSql } from "@/lib/purchasing/unpriced-sql";
 import { allFor } from "@/lib/db/concurrency";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
@@ -64,8 +65,7 @@ export async function weekSpendUnchecked(
   // Même règle que `orderAmountHt` : les frais de livraison restent comptés une fois la commande reçue (C03-185).
   const amount = sql<string>`coalesce(sum(case when ${o.status} = 'received' then coalesce(${o.receivedHt} + case when ${o.receivedHt} = 0 then 0 else ${o.deliveryFeeHt} end, ${o.totalHt}) else ${o.totalHt} end), 0)::text`;
   // Prix inconnu : la ligne vaut 0 € dans le total. La jauge le dit, un budget presque vide passait sinon pour respecté (C03-305).
-  const unpricedOrder = sql`exists (select 1 from ${schema.purchaseOrderLines} l where l.order_id = ${o.id} and l.unit_price_ht = 0
-    and (${o.status} <> 'received' or (l.received_quantity > 0 and coalesce(l.received_unit_price_ht, 0) = 0)))`;
+  const unpricedOrder = sql`${unpricedLinesSql()} > 0`;
   const [spentRows, pendingRows] = await allFor(dbx, [
     () =>
       dbx

@@ -21,7 +21,8 @@ import {
 } from "@/lib/services/platform/platform";
 import { seal } from "@/lib/auth/secret-box";
 import { getPlatformSettings } from "@/lib/services/platform/platform-settings";
-import { activeMailConfig, deliverOutbox, enqueueMail } from "@/lib/services/core/mail";
+import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
+import { deliverOutbox } from "@/lib/services/core/mail-envoi";
 import { adminJournal } from "@/lib/services/platform/admin-journal";
 import { signupAvailability } from "@/lib/services/account/signup";
 import { makeTenant, resetTestDatabase } from "./helpers";

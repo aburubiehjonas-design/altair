@@ -252,7 +252,8 @@ const REGLES: readonly RegleDite[] = [
         "accidents? de trajet|accidents? (?:\\w+ ){0,3}(?:en (?:venant|rentrant|allant|partant)|sur (?:le|la) (?:trajet|route|chemin))|(?:renversee?|tombee?|percutee?) (?:\\w+ ){0,3}en (?:venant|rentrant)",
       ),
     ],
-    sauf: mots("combien|liste|livreurs?|livraison|chiffres?"),
+    // « Je garde son salaire ? » : la règle de paie répond (CA15-173).
+    sauf: mots("combien|liste|livreurs?|livraison|chiffres?|salaires?|pay\\w*|maintien|indemni\\w*"),
     dit: {
       titre: "Un accident de trajet",
       texte:

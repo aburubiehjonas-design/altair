@@ -19,6 +19,7 @@ import {
   lineSize,
   readTextLines,
   textWidth,
+  type Word,
   type TextLine,
 } from "./text-edit";
 
@@ -95,12 +96,14 @@ export async function sentences(
   edits: Rewrite[],
   pageOf: (n: number) => { w: number; h: number },
   widthOf: (e: Rewrite) => Promise<number>,
+  /** Police des mots en lettres dessinées, page par page : les mêmes morceaux que dans l'éditeur. */
+  named: (n: number) => (words: Word[]) => Word[],
 ): Promise<{ pushes: Push[]; places: Map<Rewrite, number> }> {
   const pushes: Push[] = [];
   const places = new Map<Rewrite, number>();
   for (const n of new Set(edits.map((e) => e.p))) {
     const page = pageOf(n);
-    const lines = await readTextLines(dir, path, n);
+    const lines = await readTextLines(dir, path, n, named(n));
     const own = edits.filter((e) => e.p === n);
     const same = (a: Box, b: Box) => Math.abs(a.x - b.x) * page.w < 1 && Math.abs(a.y - b.y) * page.h < 1;
     for (const e of own) {
@@ -138,7 +141,7 @@ export async function sentences(
 }
 
 /** De quoi écrire chaque ligne corrigée : police, taille, espacement et largeur en points sur une page de taille `shown`. */
-export function linePen(dir: string, doc: PDFDocument) {
+export function linePen(dir: string, doc: PDFDocument, drawn: ReadonlyMap<Rewrite, { size: number }>) {
   doc.registerFontkit(exactFontkit);
   const fonts = docFonts(doc);
   const fallbacks = new Map<string, PDFFont>();
@@ -147,7 +150,12 @@ export function linePen(dir: string, doc: PDFDocument) {
     const { verdict, font: docFont, fallback } = await fontVerdict(dir, fonts, e.f, e.o, e.v);
     // Taille et ligne de base tirées du cadre exact lu par Poppler (hauteur = ascendante + descendante de la police).
     const span = docFont ? docFont.ascent + docFont.descent : 0;
-    const size = lineSize(e.h * shown.h, span, e.s);
+    const old = docFont ? encodeWith(docFont.codes, e.o) : null;
+    const natural = docFont && old && !old.missing.length ? textWidth(docFont, old.hex, old.blanks) : null;
+    // Lettres dessinées : la taille lue est devinée, celle de la page ou la largeur de la ligne la donnent.
+    const read = lineSize(e.h * shown.h, span, e.s);
+    const exact = drawn.get(e)?.size ?? (docFont?.drawn && natural ? (e.w * shown.w) / natural : 0);
+    const size = exact > read * 0.4 && exact < read * 2.5 ? exact : read;
     const coded = verdict.mode === "meme" && docFont ? encodeWith(docFont.codes, e.v) : null;
     const same = coded?.hex ?? null;
     let ff: PDFFont | null = null;
@@ -166,8 +174,7 @@ export function linePen(dir: string, doc: PDFDocument) {
     // Largeur exacte de la nouvelle ligne (chasses de la police) : une ligne centrée ou à droite garde son axe.
     const oldW = e.w * shown.w;
     const em = coded ? textWidth(docFont!, coded.hex, coded.blanks) : null;
-    const oldHex = same !== null ? encodeWith(docFont!.codes, e.o) : null;
-    const oldEm = oldHex && !oldHex.missing.length ? textWidth(docFont!, oldHex.hex, oldHex.blanks) : null;
+    const oldEm = same !== null ? natural : null;
     // Ligne justifiée ou titre espacé : la nouvelle ligne garde cet espacement.
     const kept =
       em !== null && oldEm !== null

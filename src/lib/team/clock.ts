@@ -1,3 +1,5 @@
+import { formatDiffere } from "@/lib/format/format-differe";
+
 /**
  * Pointeuse (phase 4, module « Pointeuse ») : règles pures, sans base de données.
  * Les durées sont des minutes entières (aucun montant ici).
@@ -30,7 +32,7 @@ export const LATE_TOLERANCE_MINUTES = 5;
 export const OFFLINE_MAX_AGE_HOURS = 24;
 
 // Créé une seule fois : un Intl.DateTimeFormat coûte cher à construire et la page Planning l'appelait des centaines de fois.
-const PARIS_PARTS = new Intl.DateTimeFormat("en-GB", {
+const PARIS_PARTS = formatDiffere("en-GB", {
   timeZone: "Europe/Paris",
   year: "numeric",
   month: "2-digit",

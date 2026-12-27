@@ -19,6 +19,8 @@ export type Run = {
   mark?: "under" | "strike";
   /** En exposant ou en indice. */
   lift?: "up" | "down";
+  /** De la couleur de la page, écrit dans le PDF sur une image ou un fond. */
+  pale?: boolean;
 };
 export type Align = "left" | "center" | "right" | "both";
 export type Para = {

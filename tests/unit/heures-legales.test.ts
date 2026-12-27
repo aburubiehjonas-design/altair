@@ -191,6 +191,7 @@ describe("durées maximales et repos sur les heures faites (C02-210)", () => {
   it("le contrôle de fin de mois le dit sans bloquer", () => {
     const base = {
       establishmentId: "e1",
+      month: "2026-12",
       plannedOnly: [],
       pendingClock: 0,
       noShows: [],

@@ -1,3 +1,5 @@
+import { formatDiffere } from "@/lib/format/format-differe";
+
 /**
  * Dates de l'abonnement, en jours de Paris (« 2027-03-01 ») : règles pures.
  *
@@ -34,7 +36,7 @@ export function monthStart(iso: string, shift = 0): string {
 export const monthEnd = (iso: string, shift = 0): string => addDays(monthStart(iso, shift + 1), -1);
 const dayOf = (iso: string) => Number(iso.slice(8));
 
-const PARIS = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" });
+const PARIS = formatDiffere("en-CA", { timeZone: "Europe/Paris" });
 export const parisDay = (d: Date): string => PARIS.format(d);
 /** Minuit à Paris ce jour-là (heure d'hiver ou d'été). */
 export function parisMidnight(iso: string): Date {

@@ -2,6 +2,7 @@
  * Import d'une mercuriale fournisseur : aperçu (rapprochement des produits, variations) puis application
  * des prix catalogue, historisée dans catalog_price_changes et auditée. Aucun envoi vers le fournisseur.
  */
+import { pushTo } from "@/lib/cache/memo";
 import { and, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -139,7 +140,7 @@ async function comparisonPrices(
         isNull(schema.supplierOffers.archivedAt),
       ),
     ))
-    offers.set(o.itemId, [...(offers.get(o.itemId) ?? []), o]);
+    pushTo(offers, o.itemId, o);
   for (const it of secondary) {
     const o = pickOffer(offers.get(it.id) ?? [], it.supplierRef);
     const unit = o && offerUnitPrice(o, it.unit);
@@ -173,10 +174,10 @@ export async function previewPriceList(
   for (const it of items) {
     if (it.supplierRef && (!it.defaultSupplierId || it.defaultSupplierId === supplierId)) {
       const k = it.supplierRef.trim().toLowerCase();
-      byRef.set(k, [...(byRef.get(k) ?? []), it]);
+      pushTo(byRef, k, it);
     }
     const n = cleNom(it.name);
-    byName.set(n, [...(byName.get(n) ?? []), it]);
+    pushTo(byName, n, it);
   }
   // Références de CE fournisseur sur ses offres (v0.238) : un produit acheté surtout ailleurs est reconnu par sa référence ici,
   // au lieu de tomber sur la désignation (et de créer une seconde fiche si le libellé a changé).
@@ -203,8 +204,7 @@ export async function previewPriceList(
   const written = new Set(rows.flatMap((r) => (r.ref ? [r.ref.trim().toLowerCase()] : [])));
   const byLookalike = new Map<string, typeof items>();
   if (rows.some((r) => r.scanned))
-    for (const [k, list] of byRef)
-      if (!written.has(k)) byLookalike.set(lookalikeRef(k), [...(byLookalike.get(lookalikeRef(k)) ?? []), ...list]);
+    for (const [k, list] of byRef) if (!written.has(k)) for (const x of list) pushTo(byLookalike, lookalikeRef(k), x);
   const prices = await comparisonPrices(ctx, supplierId, items, dbx);
   const threshold = await priceListThreshold(ctx, dbx);
   const used = new Set<string>();

@@ -147,6 +147,27 @@ describe("commentaires (v0.699)", () => {
     expect(audit).toHaveLength(1);
   });
 
+  it("question posée juste après notre réponse : une deuxième réponse peut partir (tour 89)", async () => {
+    const c = { id: "17800000000888", text: "Ouvert samedi ?", username: "ana", timestamp: "2026-12-19T10:00:00+0000" };
+    const replies: { username: string; text: string; timestamp: string }[] = [];
+    let sent = 0;
+    const f: MetaFetcher = async (_url, init) => ({
+      status: 200,
+      text: async () =>
+        JSON.stringify(
+          init.method === "POST" ? { id: `1799${++sent}` } : { data: [{ ...c, replies: { data: replies } }] },
+        ),
+    });
+    const go = (message: string) =>
+      replyToPostComment(A.ctx, { postId: post, network: "instagram", commentId: c.id, message }, db, f);
+    await go("Oui !");
+    replies.push({ username: "altair_test", text: "Oui !", timestamp: new Date(Date.now() - 1000).toISOString() });
+    await expect(go("Oui, oui !")).rejects.toThrow(/déjà une réponse/);
+    replies.push({ username: "ana", text: "Et dimanche ?", timestamp: new Date(Date.now() + 1000).toISOString() });
+    await go("Dimanche aussi.");
+    expect(sent).toBe(2);
+  });
+
   it("ne répond jamais deux fois au même commentaire (déjà répondu par la page)", async () => {
     const done = (await listRecentComments(A.ctx, est, "instagram", NOW))!.posts[0]!.comments.find((c) => c.answered)!;
     await expect(
@@ -185,12 +206,20 @@ describe("recopier une publication (v0.699)", () => {
       .insert(schema.memberships)
       .values({ userId: collegue, organizationId: A.ctx.organizationId, role: "director", allEstablishments: true });
     expect((await copyTargets(A.ctx, est)).map((t) => t.name).sort()).toEqual(["L'Étoile", "La Lune"]);
+    // La Lune ferme ce jour-là : la copie se fait, la réponse et l'alerte le disent (C04-307).
+    await db.insert(schema.reservationExceptions).values({
+      organizationId: A.org.id,
+      establishmentId: est2,
+      day: "2026-12-20",
+      closed: true,
+      createdBy: A.ctx.userId,
+    });
     // Deux appuis en même temps : un seul crée les copies, l'autre les trouve déjà faites (C04-087).
     const both = await Promise.all(
       [1, 2].map(() => copyPostToEstablishments(A.ctx, { postId: post, establishmentIds: [est2, est3] }, NOW)),
     );
     const r = both.find((x) => x.created)!;
-    expect(r).toMatchObject({ created: 2, skipped: 0 });
+    expect(r).toMatchObject({ created: 2, skipped: 0, closed: ["La Lune"] });
     expect(both.find((x) => x !== r)).toMatchObject({ created: 0, skipped: 2 });
     // Date passée : demain à la même heure, au plus tôt dans une heure.
     expect(r.scheduledAt.toISOString()).toBe("2026-12-20T17:00:00.000Z");
@@ -205,7 +234,11 @@ describe("recopier une publication (v0.699)", () => {
     expect(told.map((t) => [t.user, t.href!.split("?")[0]]).sort()).toEqual(
       copies.map((c) => [collegue, `/reseaux-sociaux/${c.id}`]).sort(),
     );
+    const bodies = await db.select({ href: N.href, body: N.body }).from(N).where(eq(N.kind, "social_a_valider"));
     const lune = copies.find((c) => c.establishmentId === est2)!;
+    expect(bodies.filter((b) => b.body!.includes("noté fermé")).map((b) => b.href!.split("?")[0])).toEqual([
+      `/reseaux-sociaux/${lune.id}`,
+    ]);
     expect(lune.caption).toBe("Ce soir au Soleil, tartare maison ! Paris 3e #LaLune #bistrot");
     expect(copies.find((c) => c.establishmentId === est3)!.caption).toMatch(/Lyon #LÉtoile/);
     expect(await copyPostToEstablishments(A.ctx, { postId: post, establishmentIds: [est2] }, NOW)).toMatchObject({

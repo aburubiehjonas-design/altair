@@ -76,6 +76,9 @@ export type PayrollRow = {
   elsewhereHidden: boolean;
   meals: number;
   noShows: number;
+  /** Premier jour marqué absent, premier jour qui a un pointage à valider : le contrôle du mois ouvre ce jour (C12-210). */
+  firstNoShow?: string;
+  firstPending?: string;
   absences: Record<string, number>;
   /** Dates de chaque absence, par motif (RH-04) : le cabinet en a besoin pour les indemnités et la carence. */
   absenceDates: Record<string, string[]>;

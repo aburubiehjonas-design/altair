@@ -1,4 +1,5 @@
 /** Masse salariale estimée : heures, majorations, primes et congés payés d'un établissement. */
+import { pushTo } from "@/lib/cache/memo";
 import { D, toDecimal } from "./decimal";
 import { eachDay } from "./period";
 import { addDays } from "./recurrence";
@@ -39,7 +40,7 @@ export function preparer(input: PayrollEstimateInput) {
   const leaveByWeek = new Map<string, { date: string; part: string }[]>();
   for (const a of input.leaveDays ?? []) {
     const k = `${a.employeeId}|${mondayKey(a.date)}`;
-    leaveByWeek.set(k, [...(leaveByWeek.get(k) ?? []), a]);
+    pushTo(leaveByWeek, k, a);
   }
 
   // Heures faites ailleurs, par salarié et par semaine. Un planning non pointé dans un autre établissement ne déplace pas le

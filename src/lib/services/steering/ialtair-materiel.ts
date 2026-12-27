@@ -30,9 +30,8 @@ import { addDays } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 
 const PANNES = lire("pannes?");
-const SOUVENT = lire(
-  "(?:le |la )?plus (?:souvent|de pannes|en panne)|souvent|(?:combien|nombre) (?:de fois|de pannes)",
-);
+/** « Combien de fois le frigo est tombé en panne ? » reste au suivi des pannes, qui nomme l'appareil. */
+const SOUVENT = lire("(?:le |la )?plus (?:souvent|de pannes|en panne)|souvent|(?:combien|nombre) de pannes");
 /** « L'historique », « quelles pannes ce mois-ci ? » : les pannes signalées, et non celles en cours (C06-247). */
 const PASSEES = lire(
   "historiques?|(?:quelles?|liste|toutes) (?:\\w+ ){0,3}pannes (?:\\w+ ){0,4}(?:hier|mois|annee|semaine|trimestre|20\\d\\d)",

@@ -16,6 +16,8 @@ import { workRegime } from "@/lib/team/heures-legales";
 import { addDays, mondayOf, weekDates } from "@/lib/team/planning";
 import { permitCheck } from "@/lib/services/team/planning-semaine-alertes";
 import { AUTO_HISTORY_WEEKS, proposePlanning, type AutoPlanningResult } from "@/lib/team/auto-planning";
+import { revenueBasis } from "@/lib/team/auto-planning-habitudes";
+import { todayParis } from "@/lib/web/scope";
 import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
@@ -40,6 +42,7 @@ export async function autoPlanningProposal(
   establishmentId: string,
   anyDate: string,
   dbx: DB = defaultDb,
+  today: string = todayParis(),
 ): Promise<AutoPlanningProposal> {
   assertPermission(ctx, "team.view");
   await requireEstablishment(ctx, establishmentId, dbx);
@@ -64,7 +67,9 @@ export async function autoPlanningProposal(
             gte(S.date, histFrom),
             lte(S.date, histTo),
           ),
-        ),
+        )
+        // Toujours dans le même ordre : la proposition ajoutée est recalculée, elle doit être celle qui est affichée.
+        .orderBy(asc(S.date), asc(S.startTime), asc(S.id)),
     () =>
       dbx
         .select()
@@ -78,7 +83,7 @@ export async function autoPlanningProposal(
             lte(S.date, sunday),
           ),
         )
-        .orderBy(asc(S.date), asc(S.startTime)),
+        .orderBy(asc(S.date), asc(S.startTime), asc(S.id)),
     () =>
       dbx
         .select()
@@ -94,7 +99,8 @@ export async function autoPlanningProposal(
             eq(schema.employees.establishmentId, establishmentId),
             sql`${schema.employees.archivedAt} is null`,
           ),
-        ),
+        )
+        .orderBy(asc(schema.employees.id)),
     () =>
       dbx
         .select()
@@ -194,7 +200,7 @@ export async function autoPlanningProposal(
   const labels = new Map<string, string[]>();
   const closed = new Set<string>();
   const canForecast = canReadResult(ctx);
-  let historyRevenueHt: string | null = null;
+  const soldByDay = new Map<string, string>();
   if (canForecast) {
     const f = await calendarForecast(ctx, [establishmentId], { from: monday, to: sunday }, dbx);
     for (const d of f.days) {
@@ -208,8 +214,8 @@ export async function autoPlanningProposal(
   }
   if (hasPermission(ctx, "sales.view")) {
     const se = schema.salesEntries;
-    const [r] = await dbx
-      .select({ ht: sql<string | null>`sum(${se.amountHt})::text` })
+    const rows = await dbx
+      .select({ day: se.businessDate, ht: sql<string>`sum(${se.amountHt})::text` })
       .from(se)
       .where(
         and(
@@ -218,11 +224,13 @@ export async function autoPlanningProposal(
           gte(se.businessDate, histFrom),
           lte(se.businessDate, histTo),
         ),
-      );
-    historyRevenueHt = r?.ht ?? null;
+      )
+      .groupBy(se.businessDate);
+    for (const r of rows) soldByDay.set(r.day, r.ht);
   }
   for (const d of days) source[d] ??= "aucune";
   const weeksWithShifts = new Set(history.map((s) => mondayOf(s.date))).size;
+  const basis = revenueBasis(history, soldByDay, AUTO_HISTORY_WEEKS / 2);
   const minProd = objectifEnVigueur(params, "minProductivityHt");
 
   const result = await proposePlanning({
@@ -234,8 +242,9 @@ export async function autoPlanningProposal(
       labels: labels.get(d) ?? [],
     })),
     targetProductivityHt: minProd,
-    // Productivité habituelle : seulement sur les semaines où un planning existe (sinon elle serait surestimée).
-    historyRevenueHt: weeksWithShifts >= AUTO_HISTORY_WEEKS / 2 ? historyRevenueHt : null,
+    today,
+    historyRevenueHt: basis?.revenueHt ?? null,
+    historyRevenueMinutes: basis?.minutes ?? null,
     history: history.map((s) => ({
       employeeId: s.employeeId,
       team: s.team,
@@ -295,19 +304,25 @@ export async function applyAutoPlanning(
   anyDate: string,
   keys: string[] | "all",
   dbx: DB = defaultDb,
+  today: string = todayParis(),
 ) {
   assertPermission(ctx, "team.manage");
   // Audit ChatGPT PEO-16 (v0.564) : un seul ajout à la fois par établissement ; la proposition est recalculée à l'intérieur
   // du verrou, donc un second clic simultané voit les shifts du premier et ne crée ni doublon ni chevauchement.
   return dbx.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`auto-planning:${establishmentId}`}))`);
-    const p = await autoPlanningProposal(ctx, establishmentId, anyDate, tx);
+    const p = await autoPlanningProposal(ctx, establishmentId, anyDate, tx, today);
     const chosen = keys === "all" ? p.shifts : p.shifts.filter((s) => keys.includes(s.key));
+    // Une personne ou un horaire a changé depuis l'affichage : rien d'ajouté en silence, ni à une autre personne (C12-205).
+    if (keys !== "all" && chosen.length < new Set(keys).size)
+      throw new AutoPlanningError(
+        "La proposition a changé depuis l'affichage : rechargez la page, puis choisissez de nouveau.",
+      );
     if (!chosen.length)
       throw new AutoPlanningError(
         keys === "all"
           ? "Aucun shift à ajouter : le planning couvre déjà le besoin."
-          : "Proposition périmée : rechargez la page.",
+          : "Cochez au moins un shift à ajouter.",
       );
     const days = chosen.map((s) => s.date).sort();
     await assertPeriodOpen(

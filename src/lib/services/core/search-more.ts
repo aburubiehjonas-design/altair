@@ -321,8 +321,7 @@ export function moreFamilies({ ctx, q, montant, ests, today, dbx }: MoreSearch):
     });
   }
 
-  // La page d'un groupe demande les deux droits.
-  if (can("marketing.view") && can("reservations.view")) {
+  if (can("reservations.view")) {
     const G = schema.groupBookings;
     const ref: SQL | undefined = contientMots([G.groupName, G.agency, G.externalRef], q);
     out.push({

@@ -117,6 +117,20 @@ export function guidesForPage(path: string, guides: readonly HelpGuide[], limit 
   return cleanPath(path) === "/" ? guides.filter((g) => g.area === "depart").slice(0, limit) : [];
 }
 
+/**
+ * Les autres gestes faits sur cette page (tour 89) : « Équipe » en a une trentaine, l'aide n'en montrait que cinq et ne
+ * disait pas que les autres existent. Une fiche (« /equipe/123 ») reprend ceux de sa liste. `shown` : déjà proposés.
+ */
+export function moreForPage(path: string, guides: readonly HelpGuide[], shown: readonly HelpGuide[]): HelpGuide[] {
+  const page = cleanPath(path);
+  if (page === "/") return [];
+  const record = /\/[^/]*\d[^/]*$/.test(page);
+  const list = record ? page.slice(0, page.lastIndexOf("/")) : page;
+  // « /equipe/* » vise les fiches : sur « /equipe/conges », ces gestes ne sont pas faits ici.
+  const cites = (x: string) => x === list || ((record || !x.endsWith("/*")) && pageMatches(x, page));
+  return guides.filter((g) => !shown.includes(g) && (g.href === page || g.href === list || !!g.pages?.some(cites)));
+}
+
 /** Mots de la page ouverte, dans l'ordre du lexique. */
 export function termsForPage(path: string, limit = 6): GlossaryTerm[] {
   const p = cleanPath(path);
@@ -664,11 +678,25 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     text: "Une démission ne se fait pas dans ALTAIR. Parlez-en à votre responsable, puis donnez-lui une lettre.",
   },
   {
+    // Tour 95 : la demande est partie, le salarié attend. On lui proposait d'en envoyer une autre.
+    words: [
+      "pas répondu à ma demande",
+      "ma demande est toujours en attente",
+      "ma demande est en attente",
+      "réponse à ma demande",
+      "ma demande a été vue",
+      "demande sans réponse",
+      "congé est toujours en attente",
+      "acompte est toujours en attente",
+    ],
+    text: "Une demande reste « En attente » tant que votre responsable n'a pas répondu. Vous recevez une notification dès sa réponse. C'est urgent ? Parlez-lui directement.",
+  },
+  {
     words: ["mutuelle", "visite médicale", "médecine du travail"],
     text: "Demandez à votre responsable. Vos papiers arrivent ensuite dans vos documents.",
   },
   {
-    words: ["accident", "blessé", "me suis coupé", "me suis brûlé"],
+    words: ["accident", "blessé", "me suis coupé", "me suis brûlé", "ai glissé", "ai trébuché", "ai dérapé"],
     // « J'ai une entorse » : il s'agit de l'arrêt, pas d'un accident en cuisine.
     when: (asked) => someoneHurt(asked) !== null && !asked.includes(" ai une "),
     unless: ["à prévenir", "contact"],

@@ -1,4 +1,5 @@
 /** Marketing › Réservations : le client ou un collègue a changé la réservation pendant que la page était ouverte (chantier 21, tour 22). */
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
@@ -7,8 +8,9 @@ import { createDefaultServices } from "@/lib/services/reservations/reservations-
 import { createReservation, getReservation, setReservationStatus } from "@/lib/services/reservations/reservations";
 import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { upcomingReservations } from "@/lib/services/reservations/reservations-google";
+import { seal } from "@/lib/auth/secret-box";
 import { STAMP_LABEL } from "@/lib/services/reservations/visits";
-import { createCustomer } from "@/lib/services/reservations/customers";
+import { createCustomer, updateCustomer } from "@/lib/services/reservations/customers";
 import { adjustLoyalty, redeemReward, saveProgram } from "@/lib/services/marketing/loyalty";
 import { addDays } from "@/lib/reservations/rules";
 import { todayParis } from "@/lib/web/scope";
@@ -25,6 +27,7 @@ vi.mock("next/server", () => ({ after: () => {} }));
 vi.mock("@/lib/auth/session", () => ({ requirePage: async () => ({ ctx: session.ctx }) }));
 const { editBookingAction, reservationStatusAction } = await import("@/app/(app)/reservations-google/actions");
 
+process.env.ALTAIR_ENCRYPTION_KEY = process.env.ALTAIR_ENCRYPTION_KEY ?? "a".repeat(64);
 let ctx: AccessContext, est: string;
 const day = addDays(todayParis(), 3);
 const form = (o: Record<string, string>) => {
@@ -136,7 +139,18 @@ it("l'allergie, les préférences et la récompense gagnée se lisent dans la li
   await redeemReward(ctx, { establishmentId: est, customerId: c.id }, todayParis());
   expect(await guest()).toEqual({ ...known, reward: null });
   const permissions = new Set(["reservations.view"] as const);
-  expect(await guest({ ...ctx, role: "manager", permissions })).toBeNull();
+  const waiter = { ...ctx, role: "manager" as const, permissions };
+  expect(await guest(waiter)).toBeNull();
+  // Le serveur ne lit pas la fiche, mais sait qu'une allergie est notée (C04-303), même si le téléphone a changé depuis.
+  const line = async (who: AccessContext) =>
+    (await upcomingReservations(who, est, todayParis())).days.flatMap((d) => d.rows).find((r) => r.name === "Durand")!;
+  expect((await line(ctx)).allergyHidden).toBe(false);
+  expect((await line(waiter)).allergyHidden).toBe(true);
+  expect(JSON.stringify(await line(waiter))).not.toContain("Arachide");
+  await db.update(schema.customers).set({ phone: "+33600000001" }).where(eq(schema.customers.id, c.id));
+  expect((await line(waiter)).allergyHidden).toBe(true);
+  await db.update(schema.customers).set({ allergies: null }).where(eq(schema.customers.id, c.id));
+  expect((await line(waiter)).allergyHidden).toBe(false);
 });
 
 it("même téléphone, autre e-mail : l'allergie de l'ancienne fiche est dite ; non-venues comptées (C04-299)", async () => {
@@ -168,8 +182,12 @@ it("même téléphone, autre e-mail : l'allergie de l'ancienne fiche est dite ; 
     twin: { id: old.id, allergies: "Sésame" },
     noShows: 1,
   });
-  // Personne limitée à ce restaurant : la fiche d'un client jamais venu ici reste cachée.
-  expect((await row({ ...ctx, role: "manager", establishmentIds: [est] })).guest?.twin).toBeNull();
+  expect((await row()).allergyHidden).toBe(false);
+  // Personne limitée à ce restaurant : la fiche d'un client jamais venu ici reste cachée, l'allergie est dite sans détail.
+  const local = await row({ ...ctx, role: "manager", establishmentIds: [est] });
+  expect(local.guest?.twin).toBeNull();
+  expect(local.allergyHidden).toBe(true);
+  expect(JSON.stringify(local)).not.toContain("Sésame");
 });
 
 it("carte tamponnée pendant la réservation : la liste dit que le client est venu (C04-300)", async () => {
@@ -199,4 +217,59 @@ it("carte tamponnée pendant la réservation : la liste dit que le client est ve
     createdAt: new Date(r.startsAt.getTime() + 30 * 60_000),
   });
   expect(await stamped()).toBe(true);
+});
+
+it("demande jamais confirmée : gardée après son heure, sans e-mail au client ; doublon du même jour dit (C04-304, C04-305)", async () => {
+  await db.insert(schema.integrationConnections).values({
+    organizationId: ctx.organizationId,
+    provider: "gmail",
+    status: "connected",
+    secretEnc: seal("abcdabcdabcdabcd"),
+    publicConfig: { address: "resto.test@example.com", senderName: "Le Bistrot", appUrl: "http://localhost:3000" },
+  });
+  const add = async (d: string, time: string, status: "en_attente" | "confirmee", phone: string) =>
+    (
+      await createReservation(ctx, {
+        establishmentId: est,
+        day: d,
+        time,
+        covers: 2,
+        name: `Attente ${time}`,
+        phone,
+        email: `c${phone.slice(-2)}@example.com`,
+        status,
+        force: true,
+      })
+    ).reservation;
+  const past = await add(addDays(todayParis(), -1), "20:00", "en_attente", "06 77 77 77 71");
+  const list = await upcomingReservations(ctx, est, todayParis());
+  expect(list.toRecord.find((r) => r.id === past.id)).toMatchObject({ status: "en_attente", over: true, told: false });
+  const mails = () =>
+    db
+      .select({ kind: schema.emailOutbox.kind })
+      .from(schema.emailOutbox)
+      .where(eq(schema.emailOutbox.toEmail, "c71@example.com"));
+  const dropped = await setReservationStatus(ctx, past.id, "annulee", { reason: "Sans réponse", notify: true });
+  expect(dropped.emailed).toBe(false);
+  expect(await mails()).toEqual([]);
+
+  const a = await add(day, "12:00", "confirmee", "06 77 77 77 72"),
+    b = await add(day, "20:30", "en_attente", "06 77 77 77 72");
+  const rows = (await upcomingReservations(ctx, est, todayParis())).days.flatMap((d) => d.rows);
+  expect(rows.find((r) => r.id === a.id)!.sameDay).toEqual(["20:30"]);
+  expect(rows.find((r) => r.id === b.id)!.sameDay).toEqual(["12:00"]);
+  expect(rows.find((r) => r.name === "Durand")!.sameDay).toEqual([]);
+});
+
+it("deux fiches au même téléphone : chacune s'enregistre encore, un numéro déjà pris ailleurs reste refusé (C04-306)", async () => {
+  const twins = await db.select().from(schema.customers).where(eq(schema.customers.phone, "+33655555555"));
+  expect(twins).toHaveLength(2);
+  const fresh = twins.find((c) => !c.allergies)!;
+  const sheet = { lastName: fresh.lastName, phone: fresh.phone, email: fresh.email };
+  await updateCustomer(ctx, fresh.id, { ...sheet, allergies: "Sésame", allergyConsent: true });
+  const [saved] = await db.select().from(schema.customers).where(eq(schema.customers.id, fresh.id));
+  expect(saved!.allergies).toBe("Sésame");
+  await expect(updateCustomer(ctx, fresh.id, { ...sheet, phone: "06 66 66 66 66" })).rejects.toThrow(
+    /déjà sur la fiche/,
+  );
 });

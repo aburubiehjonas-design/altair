@@ -396,14 +396,30 @@ const SOURCE_HACHE = {
   label: "Santé.fr, les réflexes en cuisine",
   url: "https://www.sante.fr/eviter-intoxications-alimentaires-gestes-simples/les-reflexes-en-cuisine",
 };
+/** L'Anses écrit « cuire à cœur (70 °C) » pour les viandes de porc, les volailles et les viandes hachées. */
+const SOURCE_70 = {
+  label: "Anses, prévenir la salmonellose",
+  url: "https://www.anses.fr/fr/content/quest-ce-que-la-salmonellose-et-comment-sen-premunir",
+};
 const PAGE_PRODUIT = { href: "/haccp/temperatures-produit", label: "Contrôler un plat" };
 const HACHE_CUIT: Definition = {
   titre: "Cuire la viande hachée",
   texte:
-    "70 °C à cœur est conseillé pour les enfants, les femmes enceintes et les personnes fragiles. Pour les autres clients, suivez votre plan de maîtrise sanitaire. Mesurez au milieu du steak. Source : Santé.fr.",
+    "70 °C à cœur est conseillé. Pour les enfants, les femmes enceintes et les personnes fragiles, ne descendez jamais en dessous. Mesurez au milieu du steak, et suivez votre plan de maîtrise sanitaire. Source : Anses.",
   page: PAGE_PRODUIT,
-  source: SOURCE_HACHE,
+  source: SOURCE_70,
 };
+/** « Quelle température à cœur pour le poulet ? » : la même valeur que partout ailleurs (CA15-171). */
+const CUIRE_BLANCHE: Definition = {
+  titre: "Température de cuisson",
+  texte:
+    "70 °C à cœur pour la volaille, le porc et la viande hachée. Mesurez au milieu du morceau, dans la partie la plus épaisse, avec une sonde propre. Votre plan de maîtrise sanitaire passe avant s'il demande plus. Source : Anses.",
+  page: PAGE_PRODUIT,
+  source: SOURCE_70,
+};
+/** Volaille et porc : jamais rosés, contrairement à un magret ou à une côte de bœuf. */
+const VOLAILLE_OU_PORC =
+  /(?<= |^)(?:poulets?|poulardes?|chapons?|volailles?|dindes?|dindonneaux?|pintades?|cailles?|coquelets?|nuggets?|tenders?|porcs?|cochons?|echine|travers|saucisses?|merguez)(?= |$)/;
 const PLAT_CHAUD =
   /(?<= |^)(?:soupes?|sauces?|riz|gratins?|plats? (?:chauds?|du jour|cuisines?)|ragouts?|bouillons?|puree|pates|lasagnes?|couscous|bain marie|frites?|veloutes?|potages?|legumes?|quiches?|pizzas?|omelettes?|tajines?|blanquettes?|currys?|chilis?|tourtes?|croques?(?: monsieur| madame)?)(?= |$)/;
 const RECHAUFFER = /(?<= |^)(?:rechauff\w*|(?:remise|remettre|remet\w*) en temperature)(?= |$)/;
@@ -429,16 +445,16 @@ const PAS_CUIT =
 const CUIRE_VOLAILLE: Definition = {
   titre: "Une viande pas assez cuite",
   texte:
-    "Ne la servez pas : remettez-la à cuire, puis contrôlez au milieu avec une sonde propre. La volaille et le porc se cuisent à cœur, au-dessus de 65 °C ; pour un poulet, la jointure de la cuisse ne doit être ni rosée ni avec des traces de sang. Si elle a déjà été servie, reprenez l'assiette et changez les couverts. Source : Anses.",
+    "Ne la servez pas : remettez-la à cuire, puis contrôlez au milieu avec une sonde propre. La volaille et le porc se cuisent à 70 °C à cœur ; pour un poulet, la jointure de la cuisse ne doit être ni rosée ni avec des traces de sang. Si elle a déjà été servie, reprenez l'assiette et changez les couverts. Source : Anses.",
   page: PAGE_PRODUIT,
-  source: { label: "Anses, campylobactériose", url: "https://www.anses.fr/fr/content/campylobacteriose" },
+  source: SOURCE_70,
 };
 const CUIRE_SELON: Definition = {
   titre: "Une viande encore rouge",
   texte:
-    "Tout dépend du produit. Volaille, porc et viande hachée : ne servez pas, remettez à cuire et contrôlez au milieu avec une sonde. La volaille et le porc se cuisent au-dessus de 65 °C à cœur (Anses) ; pour la viande hachée, 70 °C est conseillé aux enfants, aux femmes enceintes et aux personnes fragiles (Santé.fr). Une pièce entière de bœuf, d'agneau ou de canard peut se servir rouge si le client l'a demandée ainsi et si votre plan de maîtrise sanitaire le prévoit.",
+    "Tout dépend du produit. Volaille, porc et viande hachée : ne servez pas, remettez à cuire et contrôlez au milieu avec une sonde. Toutes trois se cuisent à 70 °C à cœur (Anses). Une pièce entière de bœuf, d'agneau ou de canard peut se servir rouge si le client l'a demandée ainsi et si votre plan de maîtrise sanitaire le prévoit.",
   page: PAGE_PRODUIT,
-  source: { label: "Anses, campylobactériose", url: "https://www.anses.fr/fr/content/campylobacteriose" },
+  source: SOURCE_70,
 };
 
 /** « Le client veut son steak bleu », « le rôti de porc doit monter à combien ? » : la cuisson, sans degré annoncé. */
@@ -452,12 +468,7 @@ function cuissonDemandee(texte: string, viande: boolean): Definition | null {
       texte,
     )
   ) {
-    if (
-      /(?<= |^)(?:poulets?|poulardes?|chapons?|volailles?|dindes?|dindonneaux?|pintades?|cailles?|coquelets?|nuggets?|tenders?|porcs?|cochons?|echine|travers|saucisses?|merguez)(?= |$)/.test(
-        texte,
-      )
-    )
-      return CUIRE_VOLAILLE;
+    if (VOLAILLE_OU_PORC.test(texte)) return CUIRE_VOLAILLE;
     if (hache || /(?<= |^)(?:viandes?|rotis?|brochettes?|escalopes?|cotelettes?|cuisses?|kebabs?)(?= |$)/.test(texte))
       return CUIRE_SELON;
   }
@@ -473,6 +484,7 @@ function cuissonDemandee(texte: string, viande: boolean): Definition | null {
     );
   if (!saignant && !duree && !MONTER.test(texte)) return null;
   if (hache) return HACHE_CUIT;
+  if (!duree && VOLAILLE_OU_PORC.test(texte)) return CUIRE_BLANCHE;
   if (saignant && ENTIERE.test(texte) && !BLANCHE.test(texte))
     return {
       titre: "Servir une viande bleue ou saignante",
@@ -509,6 +521,19 @@ function plutotChaud(ecrit: string): Definition | null | undefined {
     if (t.lt(20)) return undefined;
     const vu = formatTemperature(lu.replace(",", "."));
     const hache = HACHE.test(texte) && !BLANCHE.test(texte);
+    // Volaille et porc : 70 °C à cœur, la même valeur que dans les autres réponses (CA15-171).
+    if (cuire && VOLAILLE_OU_PORC.test(texte) && !PLAT_CHAUD.test(texte))
+      return {
+        titre: "Température de cuisson",
+        texte: `${vu} : ${
+          t.lt(70)
+            ? "ce n'est pas assez pour cuire une volaille ou du porc, il faut 70 °C à cœur. Continuez la cuisson, puis mesurez de nouveau au milieu du morceau."
+            : `c'est ${t.eq(70) ? "juste les" : "au-dessus des"} 70 °C à cœur conseillés pour une volaille ou du porc, si vous avez mesuré au milieu du morceau.`
+        }${t.lt(70) && t.gte(HAUT) ? ` Si le produit est déjà cuit et gardé au chaud, ${HAUT} °C suffisent.` : ""} Votre plan de maîtrise sanitaire passe avant. Source : Anses.`,
+        page: PAGE_PRODUIT,
+        source: SOURCE_70,
+        certitude: "partielle",
+      };
     // Une viande entière se sert bleue ou saignante sur demande : 63 °C n'y est pas un minimum de cuisson.
     if (cuire && !hache && t.lt(HAUT) && ENTIERE.test(texte))
       return {
@@ -549,7 +574,10 @@ function plutotChaud(ecrit: string): Definition | null | undefined {
   const sansChiffre = cuissonDemandee(texte, viande);
   if (sansChiffre) return sansChiffre;
   if (!cuisson) return undefined;
-  if (HACHE.test(texte) && /(?<= |^)(?:temperatures?|degres?|combien)(?= |$)/.test(texte)) return HACHE_CUIT;
+  const demande = /(?<= |^)(?:temperatures?|degres?|combien)(?= |$)/.test(texte);
+  // « Combien de poulets cuits ? », « combien coûte… » : un nombre, et non des degrés.
+  if (demande && VOLAILLE_OU_PORC.test(texte) && !/combien (?:de |d )(?!degres?)/.test(texte)) return CUIRE_BLANCHE;
+  if (HACHE.test(texte) && demande) return HACHE_CUIT;
   return null;
 }
 

@@ -11,10 +11,12 @@ export function Clients({
   clients,
   est,
   canWrite,
+  canWhatsapp,
 }: {
   clients: Awaited<ReturnType<typeof bookingClients>>;
   est: { id: string };
   /** Peut préparer une newsletter. */ canWrite: boolean;
+  /** Peut ouvrir la page WhatsApp. */ canWhatsapp: boolean;
 }) {
   return (
     <Card data-clients>
@@ -37,9 +39,11 @@ export function Clients({
                 Newsletter
               </Link>
             )}
-            <LienIci href="/whatsapp" className={small}>
-              WhatsApp
-            </LienIci>
+            {canWhatsapp && (
+              <LienIci href="/whatsapp" className={small}>
+                WhatsApp
+              </LienIci>
+            )}
           </div>
         </>
       ) : (

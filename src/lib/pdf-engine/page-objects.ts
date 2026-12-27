@@ -5,6 +5,7 @@
  * retrouver chaque pose et son cadre, puis on réécrit seulement l'instruction concernée : le reste de la page n'est pas
  * touché, octet pour octet. Une image retirée quitte vraiment le fichier (réécriture qpdf ensuite).
  */
+import { pushTo } from "@/lib/cache/memo";
 import {
   PDFArray,
   PDFCheckBox,
@@ -29,7 +30,7 @@ import { toPdfPoint } from "./annotate";
 import { PdfEngineError } from "./exec";
 import { pageView, type Box } from "./geometry";
 import { CONTENT_MAX_BYTES, contentBytes } from "./stream-bytes";
-import { fontReads, glyphWidths } from "./text-edit";
+import { baseOf, fontName, fontReads, glyphWidths, type Word } from "./text-edit";
 
 /** Repère PDF [a b c d e f] : un point (x, y) devient (ax + cy + e, bx + dy + f). */
 export type Matrix = [number, number, number, number, number, number];
@@ -174,6 +175,8 @@ export interface TextShow {
   leave: string;
   /** Points PDF pour une avance de 1 : taille, étirement et repère compris. */
   em: number;
+  /** Nom de la police dans la page (« F1 »). */
+  font: string;
   /** Lettres et espacements du texte, dans l'ordre ; null si les chasses de la police sont inconnues. */
   parts: (Glyph | { kern: number })[] | null;
 }
@@ -234,7 +237,7 @@ export const MAX_GLYPHS = 300_000;
 export function scanShows(b: Uint8Array, fonts: (name: string) => Widths | null = () => null): TextShow[] {
   const out: TextShow[] = [];
   let left = MAX_GLYPHS;
-  const start = { ctm: ID, lead: 0, font: null as Widths | null, size: 0, letter: 0, word: 0, stretch: 1 };
+  const start = { ctm: ID, lead: 0, key: "", font: null as Widths | null, size: 0, letter: 0, word: 0, stretch: 1 };
   const stack: (typeof start)[] = [];
   let g = { ...start };
   let line = ID;
@@ -254,7 +257,8 @@ export function scanShows(b: Uint8Array, fonts: (name: string) => Widths | null 
     else if (o.name === "Tw") g.word = one() ?? g.word;
     else if (o.name === "Tz") g.stretch = (one() ?? 100) / 100;
     else if (o.name === "Tf") {
-      g.font = fonts(o.args.at(-2)?.s.slice(1) ?? "");
+      g.key = o.args.at(-2)?.s.slice(1) ?? "";
+      g.font = fonts(g.key);
       g.size = one() ?? 0;
     } else if (o.name === "Td" || o.name === "TD") {
       const two = numbers(o, 2);
@@ -299,7 +303,7 @@ export function scanShows(b: Uint8Array, fonts: (name: string) => Widths | null 
         }
       }
       const em = size * g.stretch * Math.hypot(from[0], from[1]);
-      out.push({ start: o.start, end: o.end, x: from[4], y: from[5], leave, em, parts });
+      out.push({ start: o.start, end: o.end, x: from[4], y: from[5], leave, em, font: g.key, parts });
     }
   }
   return out;
@@ -673,6 +677,70 @@ export function pageWidths(page: PDFPage): (name: string) => Widths | null {
     return known.get(name)!;
   };
 }
+export interface DrawnLook {
+  size: number;
+  base: number;
+  font: string;
+}
+
+/** Lettres comparées aux cadres d'une page, au plus : au-delà, les cadres restants gardent ce que Poppler en dit. */
+const MOST_COMPARED = 30_000_000;
+
+/**
+ * Lettres dessinées (Type 3) : taille en points, ligne de base (fraction de la page affichée) et nom de la police de chaque cadre, tels que la page les écrit ; null pour
+ * un cadre écrit autrement. Le Poppler du serveur ne lit ni l'un ni l'autre : il annonce « Times » et devine la taille.
+ */
+export function drawnLooks(page: PDFPage, boxes: FracBox[]): (DrawnLook | null)[] {
+  const dict = page.node.Resources()?.lookupMaybe(PDFName.of("Font"), PDFDict);
+  const names = new Map<string, string>();
+  for (const [key] of dict?.entries() ?? []) {
+    const f = dict!.lookup(key);
+    if (f instanceof PDFDict && f.lookup(PDFName.of("Subtype")) === PDFName.of("Type3"))
+      names.set(key.asString().slice(1), fontName(f));
+  }
+  if (!names.size) return boxes.map(() => null);
+  const { box, rot, shown } = pageView(page);
+  const my = 1 / shown.h;
+  const counts = boxes.map(() => new Map<string, DrawnLook & { n: number }>());
+  let left = MOST_COMPARED;
+  for (const { parts, em, font: key } of scanShows(pageContentBytes(page), pageWidths(page))) {
+    const font = names.get(key);
+    if (font === undefined) continue;
+    for (const p of parts ?? []) {
+      if (!("hex" in p) || (left -= boxes.length) < 0) continue;
+      const [x, y] = toShownPoint(p.x, p.y, box, rot);
+      const look = `${em} ${font} ${y.toFixed(4)}`;
+      boxes.forEach((l, i) => {
+        if (x > l.x && x < l.x + l.w && y > l.y - my && y < l.y + l.h + my)
+          counts[i]!.set(look, { size: em, base: y, font, n: (counts[i]!.get(look)?.n ?? 0) + 1 });
+      });
+    }
+  }
+  // Des cadres hauts se chevauchent d'une ligne à l'autre : la bonne écriture est celle de leur propre ligne de base.
+  return counts.map((c, i) => {
+    const base = baseOf({ y0: boxes[i]!.y, y1: boxes[i]!.y + boxes[i]!.h });
+    const away = (l: DrawnLook) => Math.round(Math.abs(l.base - base) * shown.h);
+    return [...c.values()].sort((a, b) => away(a) - away(b) || b.n - a.n)[0] ?? null;
+  });
+}
+
+/** Mots de la page, chacun avec le nom de sa police et son vrai cadre quand ses lettres sont dessinées. */
+export const namedWords =
+  (page: PDFPage) =>
+  (words: Word[]): Word[] => {
+    const looks = drawnLooks(
+      page,
+      words.map((w) => ({ x: w.x0, y: w.y0, w: w.x1 - w.x0, h: w.y1 - w.y0 })),
+    );
+    const { h } = pageView(page).shown;
+    return words.map((w, i) => {
+      const look = looks[i];
+      if (!look?.font) return w;
+      // Cadre ramené à la hauteur des lettres : celui de Poppler déborde parfois sur les lignes voisines.
+      const size = look.size / h;
+      return { ...w, f: look.font, y0: look.base - 0.9 * size, y1: look.base + 0.33 * size };
+    });
+  };
 function setContent(page: PDFPage, bytes: Uint8Array, cuts: { start: number; end: number; text: string }[]) {
   const body = replaceParts(bytes, cuts);
   page.node.set(PDFName.of("Contents"), page.doc.context.register(page.doc.context.flateStream(body)));
@@ -789,7 +857,7 @@ function rewrite(
   const deeper = new Map<number, Edit[]>();
   for (const e of edits.filter((v) => v.path.length > level)) {
     const at = e.path[level]!.start;
-    deeper.set(at, [...(deeper.get(at) ?? []), e]);
+    pushTo(deeper, at, e);
   }
   const blocks = [...deeper.values()].map((list) => {
     const at = list[0]!.path[level]!;

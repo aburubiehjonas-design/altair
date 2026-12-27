@@ -32,8 +32,9 @@ export const SELF_CANCEL_MESSAGES: Record<Exclude<SelfCancelState, { canCancel: 
 };
 
 /** Statut dit au client : « À confirmer » ou « Non venue » sont des mots de l'équipe (il croyait devoir confirmer lui-même). */
-export function clientStatus(status: string): string {
-  if (status === "en_attente") return "En attente de la réponse du restaurant";
+export function clientStatus(status: string, over = false): string {
+  if (status === "en_attente")
+    return over ? "Passée, sans réponse du restaurant" : "En attente de la réponse du restaurant";
   if (status === "annulee") return "Annulée";
   return status === "confirmee" ? "Confirmée" : "Passée";
 }
