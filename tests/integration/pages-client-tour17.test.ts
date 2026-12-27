@@ -1,3 +1,4 @@
+import { eq, sql } from "drizzle-orm";
 /** Pages du client, audit 360° tour 17 : aucun e-mail annoncé sans boîte d'envoi ; un clic non compté ne bloque pas le bouton. */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db, pool, schema, type DB } from "@/lib/db/pool";
@@ -95,6 +96,25 @@ describe("Pages du client", () => {
       status: "en_attente",
       emailed: true,
     });
+  });
+
+  it("e-mail au client impossible : rien n'est gardé, il recommence et le reçoit vraiment (C16-218)", async () => {
+    const asked = guest({ name: "Coupure" });
+    const kept = () => db.$count(schema.reservations, eq(schema.reservations.name, "Coupure"));
+    const mails = () => db.$count(schema.emailOutbox, eq(schema.emailOutbox.kind, "reservation_demande"));
+    const before = await mails();
+    await db.execute(
+      sql`alter table email_outbox add constraint panne_test check (kind <> 'reservation_demande') not valid`,
+    );
+    try {
+      await expect(publicBook(token, asked, META)).rejects.toThrow();
+    } finally {
+      await db.execute(sql`alter table email_outbox drop constraint panne_test`);
+    }
+    expect(await kept()).toBe(0);
+    expect((await publicBook(token, asked, META)).emailed).toBe(true);
+    expect(await kept()).toBe(1);
+    expect(await mails()).toBe(before + 1);
   });
 
   it("le compteur de clics en panne n'empêche pas d'aller chez la plateforme choisie", async () => {
