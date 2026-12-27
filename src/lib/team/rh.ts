@@ -198,6 +198,8 @@ export interface WatchItem {
   date?: string;
   /** Salariés concernés, pour le rappel par notification (C16-112). `since` : date qui distingue deux rappels sans `date`. */
   who?: { id: string; name: string; since?: string }[];
+  /** Gestes séparés d'une ligne regroupée (salariés, journées, pointages) : la durée annoncée sur l'accueil les compte. */
+  n?: number;
 }
 
 export interface WatchEmployee {
@@ -468,6 +470,7 @@ export function watchItems(
     if (late.length)
       out.push({
         key: "visites-retard",
+        n: late.length,
         severity: "rouge",
         title: "Visite médicale en retard",
         detail: `${plural(late.length, "salarié")} sans visite à jour (${names(late)}) : à convoquer auprès du service de santé au travail`,
@@ -478,6 +481,7 @@ export function watchItems(
     if (visits.length)
       out.push({
         key: "visites",
+        n: visits.length,
         severity: "orange",
         title: "Visite médicale",
         detail: `${plural(visits.length, "salarié")} à convoquer (${names(visits)})`,
@@ -501,6 +505,7 @@ export function watchItems(
   if (split.length)
     out.push({
       key: "fractionnement",
+      n: split.length,
       severity: "bleu",
       title: "Jours de fractionnement à vérifier",
       detail: `${plural(split.length, "salarié")} (${names(split)}) : 1 ou 2 jours de congés en plus, sauf accord d'entreprise ou renonciation écrite`,
@@ -512,6 +517,7 @@ export function watchItems(
   if (owed.length)
     out.push({
       key: "feries-a-verifier",
+      n: owed.length,
       severity: "bleu",
       title: `Jours fériés de ${Number(today.slice(0, 4)) - 1} à vérifier`,
       detail: `${plural(owed.length, "salarié")} (${names(owed)}) : information écrite à donner, puis repos à prendre avant le 30/06 ou jours à payer, sauf s'ils l'ont déjà été`,
@@ -522,6 +528,7 @@ export function watchItems(
   if (doubtful.length)
     out.push({
       key: "cp-a-confirmer",
+      n: doubtful.length,
       severity: "orange",
       title: "Soldes de congés à confirmer",
       detail: `${plural(doubtful.length, "salarié")} avec plus d'une année de reliquat (${names(doubtful)}) : reprendre les soldes du dernier bulletin`,
@@ -534,6 +541,7 @@ export function watchItems(
     const end = periodEndOf(periodStartOf(today));
     out.push({
       key: "cp-n1",
+      n: cpLeft.length,
       severity: "orange",
       title: `CP N-1 à solder avant le ${frShort(end)}`,
       detail: `${plural(cpLeft.length, "salarié")} · ${daysFr(sum)} au total`,
@@ -546,6 +554,7 @@ export function watchItems(
     if (bank.length)
       out.push({
         key: "bande",
+        n: bank.length,
         severity: "bleu",
         title: "Bande d'heures ≠ 0 au 31/12",
         detail: `${plural(bank.length, "salarié")} · à remettre à 0 ou reporter`,
@@ -554,15 +563,14 @@ export function watchItems(
       });
   }
   const unsigned = list.filter((e) => e.pendingSignatures > 0);
-  if (unsigned.length)
+  const waiting = unsigned.reduce((n, e) => n + e.pendingSignatures, 0);
+  if (waiting)
     out.push({
       key: "signatures",
+      n: waiting,
       severity: "bleu",
       title: "Documents non signés",
-      detail: `${plural(
-        unsigned.reduce((n, e) => n + e.pendingSignatures, 0),
-        "document",
-      )} en attente (${names(unsigned)})`,
+      detail: `${plural(waiting, "document")} en attente (${names(unsigned)})`,
       // Pas de page « signatures » : la fiche de la personne, ou l'équipe quand il y en a plusieurs (noms dans le détail).
       href: unsigned.length === 1 ? `${fiche(unsigned[0]!.id)}?onglet=documents` : "/equipe",
       action: "Voir",

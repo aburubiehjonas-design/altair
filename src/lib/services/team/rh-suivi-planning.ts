@@ -41,6 +41,7 @@ export async function planningAndHoursItems(
   if (week.alerts.length)
     out.push({
       key: "planning-alertes",
+      n: week.alerts.length,
       severity: danger ? "rouge" : "orange",
       title: "Planning de la semaine",
       detail: `${week.alerts.length} alerte${week.alerts.length > 1 ? "s" : ""} (repos, amplitude, durées…) : à regarder, rien n'est bloqué`,
@@ -56,6 +57,7 @@ export async function planningAndHoursItems(
   if (days)
     out.push({
       key: "heures-a-confirmer",
+      n: days,
       severity: "orange",
       title: "Heures à confirmer",
       detail: `${days} journée${days > 1 ? "s" : ""} passée${days > 1 ? "s" : ""} sans shift validé ni pointage (${names.slice(0, 4).join(", ")}${names.length > 4 ? "…" : ""})`,
@@ -66,6 +68,7 @@ export async function planningAndHoursItems(
   if (came.length)
     out.push({
       key: "absent-pointe",
+      n: came.length,
       severity: "orange",
       title: "Marqué absent, mais pointé",
       detail: `${came
@@ -79,6 +82,7 @@ export async function planningAndHoursItems(
   if (pending)
     out.push({
       key: "pointages-a-valider",
+      n: pending,
       severity: "orange",
       title: "Pointages à valider",
       detail: `${pending} pointage${pending > 1 ? "s" : ""} en attente de validation`,
