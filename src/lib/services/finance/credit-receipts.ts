@@ -86,11 +86,15 @@ export async function refreshCreditSettlementUnchecked(
     .select({ amountHt: R().amountHt })
     .from(R())
     .where(and(eq(R().organizationId, organizationId), eq(R().requestId, requestId), isNull(R().cancelledAt)));
+  // Le reste a été abandonné pour le montant reçu ce jour-là : un avoir retiré depuis, la décision ne vaut plus et ce qui
+  // manque se réclame de nouveau, sinon la demande restait soldée avec cet argent en moins (CMD-316).
+  const receivedHt = Money.sum(rows.map((x) => Money.of(x.amountHt)));
+  const waived = !!r.remainderWaivedAt && receivedHt.compare(Money.of(r.creditedHt ?? "0")) >= 0;
   const s = settleCredit({
     requestedHt: Money.of(r.totalHt),
-    receivedHt: rows.map((x) => Money.of(x.amountHt)),
+    receivedHt: [receivedHt],
     sent: !!r.sentAt,
-    settledByDecision: !!r.remainderWaivedAt,
+    settledByDecision: waived,
   });
   const closed = s.status === "accepted";
   await tx
@@ -100,8 +104,7 @@ export async function refreshCreditSettlementUnchecked(
       creditedHt: s.receivedHt.isZero() ? null : s.receivedHt.toFixed(),
       closedAt: closed ? (r.closedAt ?? new Date()) : null,
       closedBy: closed ? (r.closedBy ?? userId) : null,
-      // Plus aucun avoir reçu : la décision d'abandonner le reste tombe avec eux.
-      ...(s.receivedHt.isZero() ? { remainderWaivedAt: null, closeReason: null } : {}),
+      ...(!waived || s.receivedHt.isZero() ? { remainderWaivedAt: null, closeReason: null } : {}),
       updatedAt: new Date(),
     })
     .where(eq(C().id, requestId));
@@ -209,8 +212,8 @@ export async function cancelCreditReceipt(ctx: AccessContext, receiptId: string,
       before: { receiptId: x.id, number: x.creditNoteNumber, amountHt: x.amountHt },
       after: { reason: why },
     });
-    await refreshCreditSettlementUnchecked(tx, ctx.organizationId, r.id, ctx.userId);
-    return { requestId: r.id };
+    const s = await refreshCreditSettlementUnchecked(tx, ctx.organizationId, r.id, ctx.userId);
+    return { requestId: r.id, remainingHt: s?.remainingHt ?? Money.zero() };
   });
 }
 

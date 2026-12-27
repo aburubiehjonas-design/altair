@@ -10,13 +10,12 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { productVocabulary } from "@/lib/services/purchasing/products";
-import { comparableEstablishment } from "@/lib/services/purchasing/theoretical-stock";
 import { todayParis } from "@/lib/web/scope";
 import { Card, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { Pager } from "@/components/ui/pager";
 import { loadScope } from "../scope-data";
 import { ChiffresDuStock } from "./chiffres";
-import { day } from "./commun";
+import { day, restaurantDuStock } from "./commun";
 import { FiltresDuStock } from "./filtres";
 import { TableauDuStock } from "./tableau";
 
@@ -35,13 +34,7 @@ export default async function StockPage({
   const sp = await searchParams;
   const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
-  const est = scope.auto
-    ? await comparableEstablishment(
-        s.ctx,
-        scope.establishments.map((e) => e.id),
-        1,
-      )
-    : scope.establishmentIds[0];
+  const est = await restaurantDuStock(s.ctx, scope);
   const canManage = hasPermission(s.ctx, "stock.manage");
   if (!est)
     return (

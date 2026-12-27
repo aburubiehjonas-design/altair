@@ -2402,11 +2402,43 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
+      mots("ticket moyen|panier moyen|food cost|cout matiere|masse salariale|marge|prime cost"),
+      mots(
+        "(?:restaurants?|restos?) (?:normal\\w*|classique|moyen|traditionnel)|dans (?:le metier|la profession|les autres restaurants?)|chez les autres|des autres restaurants?|du secteur",
+      ),
+    ],
+    sauf: mots("mes|mon|ma|bon|elevee?|repere"),
+    dit: {
+      titre: "Se comparer aux autres restaurants",
+      texte:
+        "Je n'ai pas les chiffres des autres restaurants, et une moyenne nationale mélange une brasserie, une crêperie et un gastronomique. Comparez-vous plutôt à vous-même : demandez-moi votre chiffre de ce mois et celui d'il y a un an.",
+      page: { href: "/ventes/analyse", label: "Voir mes chiffres" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("baisser|baisse|diminuer|casser"),
+      mots("mes prix|les prix|nos prix|les tarifs|mes tarifs|prix de la carte"),
+    ],
+    sauf: mots(
+      "\\d+(?:,\\d+)? ?(?:%|€|euros?|pour ?cent|centimes)|fournisseurs?|achats?|combien|ont|depuis|negoci\\w*|a baisse",
+    ),
+    dit: {
+      titre: "Baisser vos prix",
+      texte:
+        "Seulement si la baisse amène assez de clients en plus : chaque euro retiré du prix part directement de votre marge. Demandez-moi « Si je baisse mes prix de 5 % ? » pour voir ce que vous perdriez à ventes égales. Souvent, une formule du midi ou une offre aux heures creuses fait venir du monde sans toucher à toute la carte. C'est un usage du métier.",
+      page: { href: "/ventes/analyse", label: "Voir les ventes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
       mots(
         "viandes?|poissons?|poulets?|volailles?|sauces?|produits?|plats?|creme|lait|oeufs?|fruits de mer|huitres?|moules?|jambon|pains?|baguettes?|brioches?|farine|fruits?|yaourts?|charcuterie|crevettes?|saumon|thon|steaks?|boeuf|porc|agneau|fromages?|beurre|legumes?|salades?|saucisses?|bouillon|riz",
       ),
       mots(
-        "(?:sent|sentent|odeur|couleur|aspect) (?:\\w+ )?(?:mauvais\\w*|bizarres?|fort|drole|pas bon|le \\w+|suspecte?|anormale?|gris|verdatre|l ammoniaque)|(?:pas|plus) (?:l air )?frais|tourne|moisi\\w*|gonflee?s?|collante?s?|gluante?s?|qui sent(?:ent)?(?! (?:bon|tres bon|delicieu))|pue(?:nt)?|sent(?:ent)?$",
+        "(?:drole d|mauvaise|sale) ?e? ?(?:couleur|odeur|tete|aspect|mine)|change de couleur|(?:devient|devenue?s?|est|sont) (?:tout )?(?:grise?s?|verte?s?|verdatres?|noiratres?)|(?:sent|sentent|odeur|couleur|aspect) (?:\\w+ )?(?:mauvais\\w*|bizarres?|fort|drole|pas bon|le \\w+|suspecte?|anormale?|gris|verdatre|l ammoniaque)|(?:pas|plus) (?:l air )?frais|tourne|moisi\\w*|gonflee?s?|collante?s?|gluante?s?|qui sent(?:ent)?(?! (?:bon|tres bon|delicieu))|pue(?:nt)?|sent(?:ent)?$",
       ),
     ],
     sauf: mots(

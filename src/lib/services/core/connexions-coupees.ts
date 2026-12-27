@@ -1,8 +1,9 @@
-import { and, eq, gte, inArray, isNotNull, lt, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, lt, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { MAX_AUTO_FAILURES } from "@/lib/integrations/health";
 import { CASHPAD_PROVIDER } from "@/lib/cashpad/client";
 import { CLUB_PROVIDER } from "@/lib/integrations/club-groupes";
+import { PENNYLANE_KINDS } from "@/lib/pennylane/client";
 import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { ADS_BACK, META_ADS_PROVIDER } from "@/lib/services/marketing/ads";
 import { PENNYLANE_PROVIDER } from "@/lib/services/finance/pennylane-commun";
@@ -108,6 +109,110 @@ export async function signalerConnexionsCoupees(dbx: DB = defaultDb): Promise<nu
       if (told) n++;
     } catch (e) {
       console.error("[connexions coupées]", id, e);
+    }
+  }
+  return n;
+}
+
+/** Listes déjà signalées comme non lues, dans la configuration de la connexion. */
+const INCOMPLETE = "lectureIncomplete";
+
+/**
+ * Pennylane lu en partie (C16-229) : une liste refusée à chaque fois (droit retiré sur la clé) laissait les autres passer. La
+ * lecture comptait comme réussie, et les factures ou la banque n'avançaient plus sans que personne ne le sache. Après six
+ * lectures de suite, une fois par panne ; jamais pour une liste qui n'a pas été lue une seule fois (droit non donné exprès).
+ */
+export async function signalerLecturesIncompletes(dbx: DB = defaultDb): Promise<number> {
+  const C = schema.integrationConnections,
+    R = schema.integrationSyncRuns,
+    O = schema.organizations;
+  const href = TEXTE[PENNYLANE_PROVIDER]!.href;
+  const rows = await dbx
+    .select({ c: C, modulePacks: O.modulePacks })
+    .from(C)
+    .innerJoin(O, eq(O.id, C.organizationId))
+    .where(
+      and(
+        eq(C.provider, PENNYLANE_PROVIDER),
+        eq(C.status, "connected"),
+        isNotNull(C.secretEnc),
+        organisationOuverte(C.organizationId),
+      ),
+    );
+  let n = 0;
+  for (const { c, modulePacks } of rows) {
+    if (pathHidden(href, viewOf({ modulePacks }))) continue;
+    try {
+      const runs = and(
+        eq(R.organizationId, c.organizationId),
+        eq(R.provider, c.provider),
+        c.establishmentId ? eq(R.establishmentId, c.establishmentId) : undefined,
+        ne(R.outcome, "error"),
+      );
+      const last = await dbx
+        .select({ errors: R.errors })
+        .from(R)
+        .where(runs)
+        .orderBy(desc(R.startedAt))
+        .limit(MAX_AUTO_FAILURES);
+      const refused: string[] = [];
+      for (const { kind } of PENNYLANE_KINDS) {
+        if (last.length < MAX_AUTO_FAILURES || !last.every((r) => kind in (r.errors as object))) continue;
+        const [before] = await dbx
+          .select({ id: R.id })
+          .from(R)
+          .where(and(runs, sql`not (${R.errors} ? ${kind})`))
+          .limit(1);
+        if (before) refused.push(kind);
+      }
+      const known = ((c.publicConfig ?? {}) as { [INCOMPLETE]?: string[] })[INCOMPLETE] ?? [];
+      // Encore en panne après un essai de moins : la marque ne tombe que lorsque la dernière lecture a tout relu.
+      const still = known.filter((k) => !!last[0] && k in (last[0].errors as object));
+      const marked = [...new Set([...still, ...refused])];
+      const fresh = refused.filter((k) => !known.includes(k));
+      if (!fresh.length && marked.length === known.length) continue;
+      const mark = (tx: Pick<DB, "update">, value: string[]) =>
+        tx
+          .update(C)
+          .set({
+            publicConfig: value.length
+              ? sql`coalesce(${C.publicConfig}, '{}'::jsonb) || ${JSON.stringify({ [INCOMPLETE]: value })}::jsonb`
+              : sql`${C.publicConfig} - ${INCOMPLETE}::text`,
+          })
+          // Un autre passage vient de le dire : rien à refaire.
+          .where(
+            and(
+              eq(C.id, c.id),
+              sql`coalesce(${C.publicConfig} -> ${INCOMPLETE}::text, '[]'::jsonb) = ${JSON.stringify(known)}::jsonb`,
+            ),
+          )
+          .returning({ id: C.id });
+      if (!fresh.length) {
+        await mark(dbx, marked);
+        continue;
+      }
+      const told = await ifSomeoneTold(dbx, async (tx) => {
+        if (!(await mark(tx, marked)).length) return false;
+        const names = PENNYLANE_KINDS.filter((k) => marked.includes(k.kind)).map((k) => k.label.toLowerCase());
+        const r = await dispatchNotification(
+          tx,
+          c.organizationId,
+          await membersWith(tx, c.organizationId, "connect.manage", c.establishmentId),
+          {
+            category: "connexions",
+            kind: "lecture_incomplete",
+            establishmentId: c.establishmentId,
+            title: "Pennylane : une partie des données n'est plus lue",
+            body: `Pas lu depuis plusieurs essais : ${names.join(", ")}. Le reste continue. Le motif est sur la page Pennylane, souvent un droit à cocher sur la clé.`,
+            href,
+          },
+        );
+        mustReach(r);
+        return true;
+      });
+      if (told) n++;
+    } catch (e) {
+      console.error("[lecture incomplète]", c.id, e);
     }
   }
   return n;

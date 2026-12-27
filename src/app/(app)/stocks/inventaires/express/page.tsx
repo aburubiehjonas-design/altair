@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { deNom } from "@/lib/format/lieu";
 import { unitCount } from "@/lib/format/quantite";
 import type { Metadata } from "next";
@@ -6,10 +7,13 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { D, Money, formatEUR } from "@/lib/finance";
 import { expressCountSheet } from "@/lib/services/purchasing/express-count";
-import type { ExpressCountLine } from "@/lib/purchasing/express-count";
+import { expressUnvalued, type ExpressCountLine } from "@/lib/purchasing/express-count";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, CardTitle, EmptyState, Input } from "@/components/ui/primitives";
 import { ModuleHeader } from "@/components/purchasing/module-header";
+import { pluriel } from "@/lib/format/pluriel";
+import { restaurantDuStock } from "../../commun";
+import { ChoixRestaurant } from "../../choix-restaurant";
 import { loadScope } from "../../../scope-data";
 import { saveExpressCountAction } from "./actions";
 import { dateFr } from "@/lib/format/premier-du-mois";
@@ -25,12 +29,15 @@ const longDay = (iso: string) =>
   }).format(new Date(`${iso}T12:00:00Z`));
 const euros = (v: string | null) => (v === null ? "Donnée manquante" : formatEUR(Money.of(v)));
 
+/** « , hors 2 produits non chiffrés » : le total ne les compte pas (C03-319). */
+const horsTotal = (c: { gapValue: string | null; lines: ExpressCountLine[] }) => {
+  const n = expressUnvalued(c.lines);
+  return c.gapValue !== null && n > 0 ? `, hors ${pluriel(n, "produit non chiffré", "produits non chiffrés")}` : "";
+};
+
 function GapTable({ lines }: { lines: ExpressCountLine[] }) {
-  const sorted = [...lines].sort(
-    (a, b) =>
-      (b.gapValue === null ? -1 : Math.abs(Number(b.gapValue))) -
-      (a.gapValue === null ? -1 : Math.abs(Number(a.gapValue))),
-  );
+  const size = (l: ExpressCountLine) => (l.gapValue === null ? new D(-1) : new D(l.gapValue).abs());
+  const sorted = [...lines].sort((a, b) => size(b).cmp(size(a)));
   return (
     <ul className="mt-3 divide-y divide-border" data-express-gaps>
       {sorted.map((l) => {
@@ -49,7 +56,9 @@ function GapTable({ lines }: { lines: ExpressCountLine[] }) {
             </span>
             <span className={`shrink-0 text-right font-semibold tabular-nums ${tone}`}>
               {g === null ? "—" : `${g.isNegative() ? "−" : "+"}${unitCount(g.abs().toDecimalPlaces(2), l.unit)}`}
-              <span className="block text-xs font-normal">{l.gapValue === null ? "" : euros(l.gapValue)}</span>
+              <span className="block text-xs font-normal">
+                {l.gapValue !== null ? euros(l.gapValue) : g === null ? "" : "coût inconnu"}
+              </span>
             </span>
           </li>
         );
@@ -66,21 +75,26 @@ export default async function ExpressCountPage({
   const s = await requirePage("stock.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
-  const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0]!;
+  const estId = await restaurantDuStock(s.ctx, scope);
+  const est = scope.establishments.find((e) => e.id === estId) ?? scope.establishments[0]!;
   const sheet = await expressCountSheet(s.ctx, est.id);
   const canManage = hasPermission(s.ctx, "stock.manage");
   const done = sheet.thisWeek;
   return (
-    <>
+    // Repartir de zéro pour chaque restaurant : une saisie commencée pour l'un restait affichée pour l'autre.
+    <Fragment key={est.id}>
       <ModuleHeader title="Inventaire express" back="/stocks/inventaires" />
       <p className="mb-4 text-sm text-muted">
         {est.name} · les produits qui pèsent le plus, à compter en 5 minutes chaque semaine. Ne change pas le stock.
       </p>
 
+      <ChoixRestaurant id="x-e" establishments={scope.establishments} est={est.id} />
+
       {done && (
         <Card className="mb-4" data-express-done>
           <CardTitle>
             Fait {longDay(done.countDate)} · écart {euros(done.gapValue)}
+            {horsTotal(done)}
           </CardTitle>
           <p className="text-sm text-muted">
             En rouge, ce qui manque par rapport au stock attendu (perte, casse, oubli de saisie) ; en vert, ce qui est
@@ -147,7 +161,10 @@ export default async function ExpressCountPage({
             {sheet.history.slice(done ? 1 : 0).map((h) => (
               <li key={h.id} className="flex justify-between py-2">
                 <span>{longDay(h.countDate)}</span>
-                <span className="tabular-nums">{euros(h.gapValue)}</span>
+                <span className="text-right tabular-nums">
+                  {euros(h.gapValue)}
+                  {horsTotal(h)}
+                </span>
               </li>
             ))}
           </ul>
@@ -160,6 +177,6 @@ export default async function ExpressCountPage({
         </LienIci>
         .
       </p>
-    </>
+    </Fragment>
   );
 }

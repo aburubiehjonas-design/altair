@@ -17,6 +17,7 @@ import { IDLE } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { FEEDBACK_KINDS, type FeedbackKind } from "@/lib/feedback/rules";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
+import { pageZoom } from "@/lib/web/page-zoom";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
 
 const submitKept = sansCoupure(submitFeedbackAction);
@@ -88,9 +89,10 @@ export function SubmitForm({
   /** Reflet qui suit la souris sur la vitre. */
   const follow = (e: React.PointerEvent<HTMLFormElement>) => {
     const glass = e.currentTarget.parentElement!,
-      r = glass.getBoundingClientRect();
-    glass.style.setProperty("--mx", `${Math.round(e.clientX - r.left)}px`);
-    glass.style.setProperty("--my", `${Math.round(e.clientY - r.top)}px`);
+      r = glass.getBoundingClientRect(),
+      z = pageZoom(glass);
+    glass.style.setProperty("--mx", `${Math.round((e.clientX - r.left) / z)}px`);
+    glass.style.setProperty("--my", `${Math.round((e.clientY - r.top) / z)}px`);
   };
   const onFile = async (f?: File) => {
     if (!f) return;

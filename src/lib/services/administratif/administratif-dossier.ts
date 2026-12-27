@@ -452,6 +452,7 @@ export const opensAsPdf = (out: { files: readonly string[]; given: readonly Piec
 export async function printableDossier(entries: AsyncIterable<ZipEntry>, title: string): Promise<Uint8Array> {
   const out = await PDFDocument.create();
   out.setTitle(title);
+  out.setLanguage("fr-FR");
   const font = await out.embedFont(StandardFonts.Helvetica);
   let total = 0;
   for await (const e of entries) {

@@ -146,7 +146,7 @@ const nombresDits = (b: Bloc) =>
 /** Mots de la question que la réponse ne reprend pas ; `noms` : personnes ou produits reconnus, à retrouver tels quels. */
 /** Ce qui se compte sans être un sujet : une durée, de l'argent, des gens. */
 const MESURES =
-  /^(?:habitude|jours?|jrs|temps|fois|semaines?|mois|annees?|heures?|minutes?|monde|gens|personnes?|clients?|clientes?|couverts?|euros?|sous|argent|fric|thunes?|ventes?|chiffre|chiffres|benefices?|marge|bouffe|tables?|services?|soirs?|midis?|dimanches?|samedis?|lundis?|mardis?|mercredis?|jeudis?|vendredis?|plus|moins|pourcent|pourcentage|choses?|trucs?|salaries?|employes?|mecs?|tickets?|notes?|additions?|commandes?|produits?|plats?|cash|especes?|restaurants?|etablissements?|sites?)$/;
+  /^(?:habitude|jours?|jrs|temps|fois|semaines?|mois|annees?|heures?|minutes?|monde|gens|personnes?|clients?|clientes?|couverts?|euros?|sous|argent|fric|thunes?|ventes?|chiffre|chiffres|benefices?|marge|bouffe|tables?|services?|soirs?|midis?|dimanches?|samedis?|lundis?|mardis?|mercredis?|jeudis?|vendredis?|plus|moins|pourcent|pourcentage|choses?|trucs?|salaries?|employes?|mecs?|tickets?|notes?|additions?|commandes?|produits?|plats?|differences?|ecarts?|hausses?|baisses?|progression|cash|especes?|restaurants?|etablissements?|sites?)$/;
 
 export function motsOublies(question: string, blocs: readonly Bloc[], noms: readonly string[] = []): string[] {
   if (!blocs.length || blocs.some((b) => MUETS.has(b.sujet) || b.certitude === "absente")) return [];

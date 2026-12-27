@@ -234,6 +234,14 @@ describe("fenêtres posées par-dessus la page", () => {
   });
 });
 
+describe("lignes dessinées seulement à l'écran (content-visibility)", () => {
+  it("n'imposent pas leur ancienne largeur à la page (Firefox : elle s'élargissait à chaque volet ouvert)", () => {
+    const css = readFileSync(join(process.cwd(), "src/app/(app)/haccp/haccp.css"), "utf8");
+    expect(css).toMatch(/ul > li:not\(li li\) \{\s*content-visibility: auto;/);
+    expect(css).toMatch(/ul:not\(li ul\) \{\s*contain: inline-size;/);
+  });
+});
+
 describe("grilles qui se remplissent seules", () => {
   it("une case ne demande jamais plus que la largeur disponible (sinon elle sort de la carte)", () => {
     const fautes = tsx.filter(({ code }) => /auto-fi(?:t|ll),minmax\([\d.]+rem,/.test(code)).map(({ f }) => f);
@@ -267,6 +275,27 @@ describe("volets ouverts au téléphone", () => {
     expect(style).toMatchObject({ transition: "none", marginLeft: "-78px", marginRight: "" });
     garderDansEcran(volet(true));
     expect(style).toMatchObject({ marginLeft: "", marginRight: "78px" });
+    vi.unstubAllGlobals();
+  });
+  it("sur ordinateur, un volet déjà dans l'écran reste sous son bouton (l'application y est réduite à 87,5 %)", () => {
+    const style: Record<string, string> = {};
+    const volet = (left: number, right: number) =>
+      ({
+        style,
+        currentCSSZoom: 0.875,
+        getBoundingClientRect() {
+          const m = parseFloat(style.marginLeft || "0") * 0.875;
+          return { left: left + m, right: right + m };
+        },
+      }) as unknown as HTMLElement;
+    vi.stubGlobal("window", {});
+    vi.stubGlobal("document", { documentElement: { clientWidth: 1440, currentCSSZoom: 0.875 } });
+    // Menu Mon compte : il s'écartait de 167 px de son bouton.
+    garderDansEcran(volet(1195, 1419));
+    expect(style).toMatchObject({ marginLeft: "", marginRight: "" });
+    // Volet qui dépasse vraiment : ramené à 8 px du bord, marge comptée avant réduction.
+    garderDansEcran(volet(1243, 1467));
+    expect(style.marginLeft).toBe("-40px");
     vi.unstubAllGlobals();
   });
   it("le panneau des chiffres du planning laisse voir la grille et reste au-dessus des onglets", () => {
@@ -306,7 +335,7 @@ describe("petit téléphone (320 px) : aucun mot coupé net, aucune colonne écr
   it("les étiquettes passent à la ligne, le nom garde sa place", () => {
     expect(de("administratif/controles/page.tsx")).toContain("flex-1 basis-40");
     expect(de("administratif/postes/page.tsx")).toContain("flex-1 basis-40");
-    expect(de("banque/releves/page.tsx").match(/flex-1 basis-20/g)).toHaveLength(3);
+    expect(de("banque/releves/a-payer.tsx").match(/flex-1 basis-20/g)).toHaveLength(3);
     for (const f of ["clients/nouvelle/page.tsx", "factures/deposer/page.tsx"])
       expect(de(f)).toMatch(/h-10 shrink-0[^>]*>\s*Changer/);
   });

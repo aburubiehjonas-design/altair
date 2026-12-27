@@ -333,9 +333,15 @@ export const ca: Reponseur = async (d) => {
         .filter((x): x is { nom: string; ht: Money } => !!x.ht)
         .sort((a, b) => b.ht.compare(a.ht))
     : [];
+  // « Et le moins bien ? » : le plus petit d'abord.
+  const moindre = /(?<= |^)(?:moins|pire|dernier|plus (?:faible|petit|mauvais|calme))(?= |$)/.test(d.texte);
+  const [grand, second] = sites,
+    petit = sites.at(-1);
   const premier =
-    sites.length > 1
-      ? `${sites[0]!.nom} vend le plus : ${formatEUR(sites[0]!.ht)} HT, soit ${partDe(sites[0]!.ht, Money.sum(sites.map((x) => x.ht)))}, contre ${formatEUR(sites[1]!.ht)} HT pour ${sites[1]!.nom}, soit ${formatEUR(sites[0]!.ht.sub(sites[1]!.ht))} de plus. En tout : `
+    grand && second && petit
+      ? moindre
+        ? `${petit.nom} vend le moins : ${formatEUR(petit.ht)} HT, soit ${partDe(petit.ht, Money.sum(sites.map((x) => x.ht)))}, contre ${formatEUR(grand.ht)} HT pour ${grand.nom}, soit ${formatEUR(grand.ht.sub(petit.ht))} de moins. En tout : `
+        : `${grand.nom} vend le plus : ${formatEUR(grand.ht)} HT, soit ${partDe(grand.ht, Money.sum(sites.map((x) => x.ht)))}, contre ${formatEUR(second.ht)} HT pour ${second.nom}, soit ${formatEUR(grand.ht.sub(second.ht))} de plus. En tout : `
       : "";
   const compare = (k: "ca" | "couverts" | "ticket"): Chiffre => ({
     figure: v[k],

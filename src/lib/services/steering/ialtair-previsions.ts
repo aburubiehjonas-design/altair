@@ -62,6 +62,11 @@ export const objectif: Reponseur = async (d) => {
   const jusquA = b.current && b.elapsed ? " jusqu'à hier" : "";
   return blocChiffres("objectif", d, lue, {
     texte: `${parMois}${
+      // « J'y suis à combien de pour cent ? » : la part atteinte, dite en premier.
+      !absent(l.actual) && /(?<= |^)(?:pourcent\w*|pour ?cent|%)(?= |$)/.test(d.texte)
+        ? `${toDecimal(l.actual.value!).div(toDecimal(cible.toFixed())).times(100).toDecimalPlaces(1).toString().replace(".", ",")} % de l'objectif du mois${jusquA}. `
+        : ""
+    }${
       absent(l.actual)
         ? `Objectif : ${formatEUR(cible)} HT. Aucune vente n'est encore importée ce mois-ci.`
         : rythme

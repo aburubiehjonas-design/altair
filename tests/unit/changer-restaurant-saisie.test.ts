@@ -15,8 +15,10 @@ it("une page qui change de restaurant par un lien repart de zéro pour chaque re
   const withLinks = pages("src/app/(app)").filter((p) =>
     /<nav aria-label="Établissement"|<ChoixRestaurant/.test(readFileSync(p, "utf8")),
   );
-  expect(withLinks.length).toBeGreaterThanOrEqual(8);
-  expect(withLinks.filter((p) => !readFileSync(p, "utf8").includes("<Fragment key={est.id}>"))).toEqual([]);
+  // Les seuils ont leur propre formulaire de choix, avec les filtres.
+  withLinks.push("src/app/(app)/stocks/seuils/page.tsx");
+  expect(withLinks.length).toBeGreaterThanOrEqual(12);
+  expect(withLinks.filter((p) => !/<Fragment key=\{est(\.id)?\}>/.test(readFileSync(p, "utf8")))).toEqual([]);
 });
 
 it("les pages RH repartent aussi de zéro : le cadre commun porte la clé (C07-129)", () => {
