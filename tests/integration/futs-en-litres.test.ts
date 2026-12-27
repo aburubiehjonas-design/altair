@@ -15,12 +15,17 @@ import { purchaseDashboard } from "@/lib/services/purchasing/purchase-dashboard"
 import { listTrackedItems, priceHistory } from "@/lib/services/purchasing/purchases-analyse";
 import {
   createInventory,
+  getInventory,
   lastPricesUnchecked,
   saveInventoryCounts,
   validateInventory,
 } from "@/lib/services/purchasing/stock";
 import { setValuationMethod } from "@/lib/services/purchasing/valuation";
 import { D, addDays } from "@/lib/finance";
+import { recordLoss, listLosses } from "@/lib/services/purchasing/stocks-pertes";
+import { productMovements } from "@/lib/services/purchasing/stocks-mouvements";
+import { receptionControlUnchecked } from "@/lib/services/purchasing/orders-controle";
+import { addExpiryLot, listExpiryLots } from "@/lib/services/haccp/stock-expiry";
 import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -281,5 +286,80 @@ describe("Retirer un bon de livraison lu", () => {
     const lu = async (currentUnit: boolean) =>
       (await lastPricesUnchecked(A.ctx, [est], veille, [id], db, { currentUnit })).get(id)?.price;
     expect(new D((await lu(true))!).toString()).toBe("3");
+  });
+});
+
+describe("Pièces enregistrées avant le passage au litre (CMD-328 à CMD-330)", () => {
+  it("mouvements, perte, inventaire, contrôle et date limite gardent leurs fûts", async () => {
+    const id = (await createProduct(A.ctx, { name: "Fût stout fictif 20L", unit: "fût", category: "beverage" })).id;
+    const today = todayParis();
+    const day = (n: number) => addDays(today, n);
+    const o = await createOrder(A.ctx, { establishmentId: other, supplierId: sup, expectedDate: day(-3) });
+    await saveOrderDraft(A.ctx, o.id, {
+      expectedDate: day(-3),
+      lines: [{ itemId: id, amount: "3", unitPriceHt: "40" }],
+    });
+    await sendOrder(A.ctx, o.id);
+    const [line] = (await getOrder(A.ctx, o.id))!.lines;
+    await receiveOrder(A.ctx, o.id, {
+      receivedDate: day(-3),
+      lines: [
+        {
+          lineId: line!.line.id,
+          receivedQuantity: "3",
+          receivedUnitPriceHt: "40",
+          expiresOn: day(-1),
+          expiryKind: "dlc",
+        },
+      ],
+    } as never);
+    await addExpiryLot(A.ctx, {
+      establishmentId: other,
+      itemId: id,
+      kind: "dlc",
+      expiresOn: day(-1),
+      receivedOn: day(-3),
+      quantity: "2",
+    });
+    const inv = await createInventory(A.ctx, { establishmentId: other, countDate: day(-2) });
+    await saveInventoryCounts(A.ctx, inv.id, [{ itemId: id, quantity: "4" }]);
+    await validateInventory(A.ctx, inv.id);
+    await recordLoss(A.ctx, {
+      establishmentId: other,
+      itemId: id,
+      lossDate: today,
+      quantity: "1",
+      unit: "fût",
+      reason: "casse",
+      comment: null,
+    });
+    await convertItemToContentUnit(A.ctx, id);
+
+    const moves = await productMovements(A.ctx, id, [other]);
+    expect(moves.map((m) => `${m.kind} ${m.quantity} ${m.unit}`).sort()).toEqual([
+      "inventaire 4 fût",
+      "perte -1 fût",
+      "reception 3 fût",
+    ]);
+    const { rows } = await listLosses(A.ctx, [other], { from: day(-5), to: today });
+    expect(rows.find((r) => r.loss.itemId === id)!.unit).toBe("fût");
+    expect((await getInventory(A.ctx, inv.id))!.lines[0]!.unit).toBe("fût");
+    const [order] = await db.select().from(schema.purchaseOrders).where(eq(schema.purchaseOrders.id, o.id));
+    expect((await receptionControlUnchecked(A.ctx, order!)).lines[0]!.unit).toBe("fût");
+    // Le lot entre dans la répartition du stock et dans la perte proposée : 2 fûts = 40 L.
+    const lots = (await listExpiryLots(A.ctx, other)).rows.filter((r) => r.item.id === id);
+    expect(lots.map((r) => `${Number(r.lot.quantity)} ${r.item.unit}`)).toContain("40 L");
+
+    // Une perte notée après le changement est en litres.
+    await recordLoss(A.ctx, {
+      establishmentId: other,
+      itemId: id,
+      lossDate: today,
+      quantity: "5",
+      unit: "L",
+      reason: "casse",
+      comment: null,
+    } as never);
+    expect((await productMovements(A.ctx, id, [other])).map((m) => `${m.quantity} ${m.unit}`)).toContain("-5 L");
   });
 });

@@ -11,7 +11,39 @@ import { schema, type DB } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { D } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
+import { unitsBeforeChangeUnchecked } from "@/lib/services/purchasing/purchases-commun";
 import { closeForSettledLotsTx, openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
+
+/**
+ * Lots reçus avant que leur produit passe au litre ou au kilo, remis dans l'unité actuelle : « 3 fûts » valait 3 L dans la
+ * répartition du stock et dans la perte proposée (CMD-330). Un lot reçu au colis de 30 était déjà en litres.
+ */
+export async function lotsInCurrentUnitUnchecked<
+  T extends { itemId: string; quantity: string; createdAt: Date; orderLineId: string | null },
+>(organizationId: string, lots: T[], dbx: Pick<DB, "select">): Promise<T[]> {
+  const past = await unitsBeforeChangeUnchecked(organizationId, [...new Set(lots.map((l) => l.itemId))], dbx as DB);
+  const old = lots.filter((l) => past.has(l.itemId) && l.createdAt < past.get(l.itemId)!.at);
+  if (!old.length) return lots;
+  const L = schema.purchaseOrderLines;
+  const lineIds = old.flatMap((l) => (l.orderLineId ? [l.orderLineId] : []));
+  const packs = new Map(
+    lineIds.length
+      ? (
+          await dbx
+            .select({ id: L.id, pack: L.packSize })
+            .from(L)
+            .where(and(eq(L.organizationId, organizationId), inArray(L.id, lineIds)))
+        ).map((r) => [r.id, r.pack])
+      : [],
+  );
+  const moved = new Set(old);
+  return lots.map((l) => {
+    if (!moved.has(l)) return l;
+    const { factor } = past.get(l.itemId)!;
+    const pack = l.orderLineId ? packs.get(l.orderLineId) : null;
+    return pack && new D(pack).eq(factor) ? l : { ...l, quantity: new D(l.quantity).times(factor).toFixed(4) };
+  });
+}
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 type Lot = typeof schema.stockExpiryLots.$inferSelect;
@@ -110,7 +142,11 @@ export async function closeLotsForLossUnchecked(
     )
     .orderBy(asc(L.expiresOn))
     .for("update");
-  const settled = lotsSettledByLoss(open, new D(loss.quantity), loss.lossDate);
+  const settled = lotsSettledByLoss(
+    await lotsInCurrentUnitUnchecked(ctx.organizationId, open, tx),
+    new D(loss.quantity),
+    loss.lossDate,
+  );
   if (!settled.length) return [];
   const ids = settled.map((l) => l.id);
   await tx
@@ -217,7 +253,8 @@ export async function closeConsumedLotsUnchecked(
     )
     .for("update");
   const groups = new Map<string, Lot[]>();
-  for (const l of open) groups.set(l.itemId, [...(groups.get(l.itemId) ?? []), l]);
+  for (const l of await lotsInCurrentUnitUnchecked(ctx.organizationId, open, tx))
+    groups.set(l.itemId, [...(groups.get(l.itemId) ?? []), l]);
   const consumed: Lot[] = [];
   for (const [itemId, lots] of groups)
     for (const [l, r] of allocateFifo(lots, new D(counted.get(itemId)!)))
