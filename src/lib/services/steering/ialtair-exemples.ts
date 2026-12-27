@@ -45,17 +45,40 @@ const EXEMPLES_APPLI: Partial<Record<string, readonly IntentionId[]>> = {
   commande: ["livraisons", "stock", "hausses", "achats"],
   marketing: ["avis", "a_faire"],
 };
+/**
+ * Dans l'appli HACCP, un cuisinier n'a que deux sujets permis : l'écran montrait deux questions, alors qu'IA.LTAIR lit tous les
+ * registres (tour 136). Chaque question ci-dessous a sa réponse dans `ialtair-registres.ts`.
+ */
+const EXEMPLES_REGISTRES: readonly { sujet: string; question: string }[] = [
+  { sujet: "Produits à jeter", question: "Quels produits périment aujourd'hui ?" },
+  { sujet: "Écarts", question: "Quels écarts restent à traiter ?" },
+  { sujet: "Refroidissements", question: "Quels refroidissements sont en cours ?" },
+  { sujet: "Nettoyage", question: "Quels nettoyages restent à faire ?" },
+  { sujet: "Livraisons refusées", question: "Quelles livraisons ont été refusées ?" },
+  { sujet: "Listes de contrôle", question: "Quelles checklists il reste ?" },
+  { sujet: "Thermomètres", question: "Quand vérifier les thermomètres ?" },
+];
+
 export function exemples(
   ctx: AccessContext,
   view: ModuleView,
   n = 8,
   appli = "",
 ): { sujet: string; question: string }[] {
-  return [...new Set([...(EXEMPLES_APPLI[appli] ?? []), ...ORDRE_EXEMPLES])]
+  const permis = [...new Set([...(EXEMPLES_APPLI[appli] ?? []), ...ORDRE_EXEMPLES])]
     .filter((id) => sujetPermis(ctx, view, id) === "oui")
-    .slice(0, n)
     .map((id) => ({ sujet: INTENTION[id].label, question: INTENTION[id].exemples[0]! }));
+  if (appli === "haccp" && sujetPermis(ctx, view, "haccp") === "oui") permis.splice(1, 0, ...EXEMPLES_REGISTRES);
+  return permis.slice(0, n);
 }
+
+/** L'exemple grisé du champ : « Le CA d'hier ? » finissait en refus pour un cuisinier (tour 136). */
+export const indiceQuestion = (ctx: AccessContext, view: ModuleView, appli = ""): string =>
+  appli === "haccp" && sujetPermis(ctx, view, "haccp") === "oui"
+    ? "Les produits à jeter ?"
+    : sujetPermis(ctx, view, "ca") === "oui"
+      ? "Le CA d’hier ?"
+      : "Votre question";
 
 export const bloc = (b: Partial<Bloc> & Pick<Bloc, "sujet" | "titre" | "texte">): Bloc => ({
   portee: null,

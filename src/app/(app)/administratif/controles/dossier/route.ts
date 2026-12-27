@@ -1,3 +1,4 @@
+import { canGive } from "@/lib/administratif/droits";
 import { routeSession } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { DomainError } from "@/lib/errors";
@@ -5,12 +6,7 @@ import { DEFAULT_PERIOD, PERIOD_CHOICES, controlByCode } from "@/lib/administrat
 import { fileResponse, textResponse } from "@/lib/administratif/responses";
 import { zipStream } from "@/lib/files/zip";
 import { lastMonths } from "@/lib/services/administratif/administratif-board";
-import {
-  adminDossier,
-  canGive,
-  singleFile,
-  printableDossier,
-} from "@/lib/services/administratif/administratif-dossier";
+import { adminDossier, singleFile, printableDossier } from "@/lib/services/administratif/administratif-dossier";
 import { consentedPieces } from "@/lib/services/administratif/administratif-share";
 import { requestIp } from "@/lib/web/request-ip";
 

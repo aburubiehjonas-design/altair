@@ -10,7 +10,7 @@ import { setImmediate } from "node:timers/promises";
 import { createCanvas } from "@napi-rs/canvas";
 import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
 import { reportStep, runEngine } from "./exec";
-import { openPdf } from "./open-pdf";
+import { openFile, openPdf } from "./open-pdf";
 import { pageByPage } from "./page-by-page";
 import { rasterRgba, renderPage, type Raster } from "./page-raster";
 import type { Box } from "./drawings";
@@ -19,6 +19,7 @@ import { canWrite, isJoined, plainFonts, writtenWith } from "./plain-font";
 import type { PlacedWord } from "./rows";
 import { readTextLines, textFreeCopy, type TextLine } from "./text-edit";
 import { lettersDrawn, parseLayout } from "./word-layout";
+import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 
 /** Au-delà, la réécriture ligne à ligne prendrait trop longtemps. */
 const MOST_PAGES = 60;
@@ -87,6 +88,50 @@ async function withHeader(dir: string, path: string): Promise<string> {
   const out = join(dir, "entete.pdf");
   await runEngine("qpdf", [path, out], { cwd: dir });
   return out;
+}
+
+type Size = { width: number; height: number };
+const SAME_PAGE = 1.5;
+
+/** Format le plus courant d'un document, le premier rencontré à égalité ; null si toutes les pages ont le même. Règle pure. */
+export function commonSize(sizes: Size[]): Size | null {
+  const seen = new Map<string, { size: Size; n: number }>();
+  for (const size of sizes) {
+    const key = `${Math.round(size.width / SAME_PAGE)}x${Math.round(size.height / SAME_PAGE)}`;
+    const one = seen.get(key) ?? { size, n: 0 };
+    one.n++;
+    seen.set(key, one);
+  }
+  return seen.size < 2 ? null : [...seen.values()].reduce((a, b) => (b.n > a.n ? b : a)).size;
+}
+
+/**
+ * Une présentation n'a qu'un format, pris par LibreOffice à la dernière page : le bas d'une page plus grande sortait de la
+ * diapositive. Les pages d'un autre format sont centrées dans le plus courant, réduites si elles y débordent, jamais agrandies.
+ */
+export async function onePageSize(dir: string, path: string): Promise<{ path: string; changed: number }> {
+  const flat = join(dir, "formats-a-plat.pdf");
+  const turned = await runEngine("qpdf", ["--flatten-rotation", path, flat], { cwd: dir });
+  if (turned.code !== 0 && turned.code !== 3) return { path, changed: 0 };
+  const doc = await openFile(dir, flat);
+  const pages = doc.getPages();
+  const slide = commonSize(pages.map((p) => p.getMediaBox()));
+  if (!slide) return { path, changed: 0 };
+  let changed = 0;
+  for (const page of pages) {
+    const box = page.getMediaBox();
+    const scale = Math.min(1, slide.width / box.width, slide.height / box.height);
+    if (Math.abs(box.width - slide.width) > SAME_PAGE || Math.abs(box.height - slide.height) > SAME_PAGE) changed++;
+    page.translateContent(-box.x, -box.y);
+    page.scaleContent(scale, scale);
+    page.translateContent((slide.width - box.width * scale) / 2, (slide.height - box.height * scale) / 2);
+    page.setMediaBox(0, 0, slide.width, slide.height);
+    page.setCropBox(0, 0, slide.width, slide.height);
+    await setImmediate();
+  }
+  const out = join(dir, "un-seul-format.pdf");
+  await writeFile(out, await enregistrerPdf(doc, { useObjectStreams: true }));
+  return { path: out, changed };
 }
 
 type Look = Pick<TextLine, "font" | "size" | "color">;
@@ -174,7 +219,7 @@ export async function rewrittenText(dir: string, path: string, pages: number): P
     await setImmediate();
   }
   const out = join(dir, "texte-reecrit.pdf");
-  await writeFile(out, await doc.save({ useObjectStreams: true }));
+  await writeFile(out, await enregistrerPdf(doc, { useObjectStreams: true }));
   return out;
 }
 
@@ -250,7 +295,7 @@ export async function drawnAsPictures(
     behind.drawImage(await under.embedJpg(jpeg), { x: 0, y: 0, width: media.width, height: media.height });
   }
   const pictures = join(dir, "diapos-images.pdf");
-  await writeFile(pictures, await under.save());
+  await writeFile(pictures, await enregistrerPdf(under));
   const out = join(dir, "diapos.pdf");
   const laid = await runEngine("qpdf", [texts, "--underlay", pictures, "--", out], { cwd: dir });
   return laid.code === 0 || laid.code === 3 ? out : null;

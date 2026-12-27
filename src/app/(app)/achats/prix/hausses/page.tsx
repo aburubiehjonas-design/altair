@@ -51,29 +51,31 @@ export default async function PriceRiseAlertsPage() {
         }
       />
 
-      <Card className="mb-6">
-        <dl className="grid grid-cols-3 gap-3 text-center sm:text-left">
-          <div>
-            <dt className="text-xs font-semibold text-muted">Surcoût / an</dt>
-            <dd className="mt-1 text-xl font-semibold sm:text-2xl" data-rise-total>
-              <FigureInline figure={total} prefix="+" />
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs font-semibold text-muted">Produits</dt>
-            <dd className="num mt-1 text-xl font-semibold sm:text-2xl" data-rise-count>
-              {alerts.length}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs font-semibold text-muted">Plats touchés</dt>
-            <dd className="num mt-1 text-xl font-semibold sm:text-2xl">{dishes.size}</dd>
-            {withCheaper > 0 && (
-              <dd className="text-xs text-muted">{pluriel(withCheaper, "moins cher", "moins chers")} ailleurs</dd>
-            )}
-          </div>
-        </dl>
-      </Card>
+      {alerts.length > 0 && (
+        <Card className="mb-6">
+          <dl className="grid grid-cols-3 gap-3 text-center sm:text-left">
+            <div>
+              <dt className="text-xs font-semibold text-muted">Surcoût / an</dt>
+              <dd className="mt-1 text-xl font-semibold sm:text-2xl" data-rise-total>
+                <FigureInline figure={total} prefix="+" />
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs font-semibold text-muted">Produits</dt>
+              <dd className="num mt-1 text-xl font-semibold sm:text-2xl" data-rise-count>
+                {alerts.length}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs font-semibold text-muted">Plats touchés</dt>
+              <dd className="num mt-1 text-xl font-semibold sm:text-2xl">{dishes.size}</dd>
+              {withCheaper > 0 && (
+                <dd className="text-xs text-muted">{pluriel(withCheaper, "moins cher", "moins chers")} ailleurs</dd>
+              )}
+            </div>
+          </dl>
+        </Card>
+      )}
 
       {!alerts.length ? (
         <Card>

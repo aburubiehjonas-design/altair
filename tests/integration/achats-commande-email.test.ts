@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { seal } from "@/lib/auth/secret-box";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -11,6 +11,8 @@ import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasin
 import { emailOrderToSupplier } from "@/lib/services/purchasing/orders-envoi";
 import { orderMailStates, ordersToTransmit } from "@/lib/services/purchasing/order-mail";
 import { PLATFORM_FALLBACK_NEW_PER_HOUR, enqueueMailId, teamMailConfig } from "@/lib/services/core/mail";
+import { tellUndelivered } from "@/lib/services/core/mail-retours";
+import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Lot 1 de l'audit Achats du 18/12/2026 (v0.587) : le fournisseur reçoit vraiment la commande (AC-01 à AC-03).
@@ -95,6 +97,65 @@ describe("Commande : ce que le fournisseur a vraiment reçu (AC-01, AC-02)", () 
       .where(inArray(schema.emailOutbox.id, po.emailOutboxIds!));
     expect((await st())?.kind).toBe("parti");
     expect((await ordersToTransmit(A.ctx, [est])).map((t) => t.id)).not.toContain(o);
+  });
+
+  it("bon refusé par toutes les boîtes du fournisseur : l'acheteur est prévenu, réglé dès qu'il est renvoyé (C16-253)", async () => {
+    const N = schema.notifications,
+      O = schema.emailOutbox;
+    const bell = () =>
+      db
+        .select()
+        .from(N)
+        .where(and(eq(N.organizationId, A.org.id), eq(N.kind, "commande_non_remise")));
+    const emails = (orderEmail: string | null) =>
+      db.update(schema.suppliers).set({ orderEmail, phone: "01 02 03 04 05" }).where(eq(schema.suppliers.id, withMail));
+    const refuse = async (id: string) => {
+      const [m] = await db.update(O).set({ status: "echec", lastError: "Refusé." }).where(eq(O.id, id)).returning();
+      const mail = { id, org: A.org.id, kind: m!.kind, to: m!.toEmail, request: null };
+      await db.transaction((tx) => tellUndelivered(tx, mail, "Cette adresse est refusée."));
+    };
+    const order = async () => {
+      const o = (await createOrder(A.ctx, { establishmentId: est, supplierId: withMail, expectedDate: "2030-01-11" }))
+        .id;
+      await saveOrderDraft(A.ctx, o, {
+        expectedDate: "2030-01-11",
+        lines: [{ itemId: tomate, amount: "2", unitPriceHt: "2" }],
+      });
+      await sendOrder(A.ctx, o);
+      await emailOrderToSupplier(A.ctx, o, "Envoi");
+      return o;
+    };
+    await emails("un@primeur.example, deux@primeur.example");
+    const o = await order();
+    const [un, deux] = (await load(o)).emailOutboxIds!;
+    // L'autre boîte est encore en file : rien à dire.
+    await refuse(un!);
+    expect(await bell()).toHaveLength(0);
+    await refuse(deux!);
+    const [alert, ...rest] = await bell();
+    expect(rest).toHaveLength(0);
+    expect(alert).toMatchObject({
+      userId: A.userId,
+      title: `Commande ${(await load(o)).number} non remise à Primeur Mail`,
+      body: "Livraison prévue le 11/01/2030. Cette adresse est refusée. Appelez le fournisseur au 01 02 03 04 05, puis corrigez son e-mail.",
+      readAt: null,
+    });
+    expect(alert!.href).toContain(`/achats/commandes/${o}`);
+    await settleSolvedAlerts();
+    expect((await bell())[0]!.readAt).toBeNull();
+
+    // Renvoyée à la bonne adresse : l'alerte s'éteint seule.
+    await emails("trois@primeur.example");
+    await emailOrderToSupplier(A.ctx, o, "Envoi");
+    await settleSolvedAlerts();
+    expect((await bell())[0]!.readAt).not.toBeNull();
+
+    // Confirmée au téléphone avant l'avis de refus : plus rien à annoncer.
+    const p = await order();
+    await db.update(schema.purchaseOrders).set({ status: "confirmed" }).where(eq(schema.purchaseOrders.id, p));
+    await refuse((await load(p)).emailOutboxIds![0]!);
+    expect(await bell()).toHaveLength(1);
+    await emails(null);
   });
 
   it("fournisseur sans e-mail : « à transmettre » avec son téléphone, jamais « parti »", async () => {

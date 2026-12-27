@@ -5,7 +5,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { CONTROLS, CONTROL_DISCLAIMER, concerned, isComplete, progressOf } from "@/lib/administratif/catalogue";
 import { adminBoard, pickPieces } from "@/lib/services/administratif/administratif-board";
-import { canGive } from "@/lib/services/administratif/administratif-dossier";
+import { canGive } from "@/lib/administratif/droits";
 import { listAdminShares } from "@/lib/services/administratif/administratif-share";
 import { pluriel } from "@/lib/format/pluriel";
 import { Badge, Card, CardTitle, EmptyState } from "@/components/ui/primitives";
@@ -18,7 +18,7 @@ import { ActivityForm } from "./activity-form";
 export const metadata: Metadata = { title: "Administratif · Contrôles" };
 const DT = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
 const dt = (d: Date) => DT.format(d);
-const STATE = { actif: "Actif", expire: "Expiré", revoque: "Coupé" } as const;
+const STATE = { actif: "Actif", expire: "Expiré", revoque: "Coupé", sans_auteur: "Ne s'ouvre plus" } as const;
 
 /** Administratif › Contrôles (v0.797) : un dossier par contrôle, selon l'activité du restaurant, et l'historique des accès. */
 export default async function ControlesPage({
@@ -147,8 +147,15 @@ export default async function ControlesPage({
                         {x.label ? ` à ${x.label}` : ""} · {pluriel(x.accessCount, "ouverture")}
                         {x.lastAccessAt ? `, dernière le ${dt(x.lastAccessAt)}` : ""}
                       </span>
+                      {x.state === "sans_auteur" && (
+                        <span className="block text-xs font-semibold text-danger">
+                          {x.createdByName} n&apos;a plus les droits sur ce dossier&nbsp;: donnez un nouvel accès.
+                        </span>
+                      )}
                     </span>
-                    <Badge tone={x.state === "actif" ? "success" : "neutral"}>{STATE[x.state]}</Badge>
+                    <Badge tone={x.state === "actif" ? "success" : x.state === "sans_auteur" ? "danger" : "neutral"}>
+                      {STATE[x.state]}
+                    </Badge>
                   </li>
                 ))}
               </ul>

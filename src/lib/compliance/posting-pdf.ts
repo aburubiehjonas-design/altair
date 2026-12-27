@@ -10,6 +10,7 @@ import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import QRCode from "qrcode";
 import { PAPER, POSTING_DISCLAIMER, type Paper } from "./postings";
+import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 
 export interface PosterInput {
   title: string;
@@ -192,5 +193,5 @@ export async function renderPosters(posters: PosterInput[], paper: Paper, title:
   const size = PAPER[paper];
   const scale = paper === "A3" ? Math.SQRT2 : 1;
   for (const p of posters) await drawPoster(doc, size, p, reg, bold, scale);
-  return doc.save();
+  return enregistrerPdf(doc);
 }

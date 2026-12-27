@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { newProductPrice, priceInItemUnit, readFileUnit } from "@/lib/purchasing/file-unit";
 import { autoDecision } from "@/lib/purchasing/price-list-inbox";
 
@@ -125,4 +125,14 @@ it("« 1 kg 500 » et « 1L5 » sont lus", () => {
   for (const u of ["1 kg 500", "1kg500", "1 kg 500 g"]) expect([u, ...p("12", u, kg, "8")]).toEqual([u, "8", false]);
   expect(p("4.5", "1L5", { name: "Huile", unit: "L" }, "3")).toEqual(["3", false]);
   expect(p("18", "6 x 1L", { name: "Huile", unit: "L" }, "3")).toEqual(["3", false]);
+});
+
+describe("Prix au fût d'un produit compté en litres (CMD-337)", () => {
+  const biere = { name: "Fût blonde 30L", unit: "L", packSize: "30", packLabel: "Fût" };
+  it("le colis de la fiche donne le prix du litre ; un autre contenant reste à vérifier", () => {
+    expect(priceInItemUnit("51", "fût", biere, "1.65")).toEqual({ price: "1.7", doubt: false });
+    expect(priceInItemUnit("51", "fût", biere, "4").doubt).toBe(true);
+    expect(priceInItemUnit("51", "carton", biere, "1.65")).toEqual({ price: "51", doubt: true });
+    expect(priceInItemUnit("1.7", "fût", biere, "1.65")).toEqual({ price: "1.7", doubt: false });
+  });
 });

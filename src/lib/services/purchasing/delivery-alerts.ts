@@ -53,10 +53,11 @@ export function deliveryMessage(
       orders.length === 1
         ? `Livraison en retard ${aLieu(establishment)} : ${names[0]}`
         : `${orders.length} livraisons en retard ${aLieu(establishment)}`,
-    body: orders
-      .slice(0, 4)
-      .map((o) => `${o.supplier} (prévue le ${frDay(o.expectedDate)})`)
-      .join(" · "),
+    body:
+      orders
+        .slice(0, 4)
+        .map((o) => `${o.supplier} (prévue le ${frDay(o.expectedDate)})`)
+        .join(" · ") + (orders.length > 4 ? ` et ${pluriel(orders.length - 4, "autre")}` : ""),
   };
 }
 

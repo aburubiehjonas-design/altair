@@ -24,6 +24,8 @@ export type GridStore<C> = {
    * tour 22). Tout ensemble, le bouton restait muet 0,3 s sur un petit téléphone. Seul le dernier geste compte.
    */
   select: (on: boolean) => void;
+  /** Autre établissement affiché : rien de ce qui était coché, copié ou ouvert ne vaut encore (C12-250). */
+  leave: () => void;
 };
 
 const nextFrame = (f: () => void) => void requestAnimationFrame(() => setTimeout(f, 0));
@@ -55,6 +57,11 @@ export function createGridStore<C>(later: (f: () => void) => void = nextFrame): 
       later(() => {
         if (state.bar === on && state.selecting !== on) set({ selecting: on });
       });
+    },
+    leave: () => {
+      const { creating, bar, selecting, selected, copied, typing } = state;
+      if (creating || bar || selecting || selected.size || copied || typing)
+        set({ creating: null, bar: false, selecting: false, selected: new Set(), copied: null, typing: null });
     },
     subscribe: (f) => {
       readers.add(f);

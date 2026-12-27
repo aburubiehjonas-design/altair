@@ -49,10 +49,10 @@ export function FiltresJournal({
 }) {
   const activeFilters = [f.from, f.to, f.establishmentId, f.userId, f.entityType, f.action].filter(Boolean).length;
   return (
-    <Card className="mb-4">
+    <Card className="mb-4 !py-2">
       <details className="group" open={activeFilters > 0} data-audit-filters-panel>
         <summary
-          className="flex cursor-pointer list-none items-center gap-3 text-body font-semibold text-fg [&::-webkit-details-marker]:hidden"
+          className="flex min-h-11 cursor-pointer list-none items-center gap-3 text-body font-semibold text-fg [&::-webkit-details-marker]:hidden"
           data-audit-filters-open
         >
           <span className="min-w-0 flex-1">

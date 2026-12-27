@@ -45,7 +45,11 @@ describe("cartes de fidélité (v0.571)", () => {
       rewardLabel: "Café offert",
       startsOn: "2026-12-01",
     });
-    const code = await ensureSignupCode(A.ctx, est);
+    // Appuis au même instant : un seul code, sinon le QR déjà imprimé ne marcherait plus (C21-219).
+    await Promise.all([1, 2, 3, 4].map(() => pool.query("select pg_sleep(0.05)")));
+    const codes = await Promise.all([1, 2, 3, 4].map(() => ensureSignupCode(A.ctx, est)));
+    expect(new Set(codes).size).toBe(1);
+    const code = codes[0]!;
     expect(await ensureSignupCode(A.ctx, est)).toBe(code);
     expect(await signupInfo(code)).toEqual({
       establishment: "Le Fidèle",

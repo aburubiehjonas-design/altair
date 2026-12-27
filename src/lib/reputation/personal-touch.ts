@@ -905,11 +905,16 @@ export function personalTouch(r: { rating: number; text: string | null }, lang: 
  */
 export function insertTouch(body: string, touch: string): string {
   if (body.includes("{perso}"))
-    return body
-      .split("{perso}")
-      .join(touch)
-      .replace(/[ \t]{2,}/g, " ")
-      .trim();
+    return (
+      body
+        .split("{perso}")
+        .join(touch)
+        .replace(/[ \t]{2,}/g, " ")
+        // Rien à dire de personnel : ni espace en fin de ligne, ni grand vide entre deux paragraphes.
+        .replace(/[ \t]+$/gm, "")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim()
+    );
   if (!touch) return body;
   const paras = body.split(/\n\s*\n/);
   if (paras.length > 1) return [paras[0], touch, ...paras.slice(1)].join("\n\n");

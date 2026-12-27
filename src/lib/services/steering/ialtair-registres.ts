@@ -2,48 +2,69 @@
 import { frDate, fmtTime } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
 import { correctiveSourceLabel } from "@/lib/haccp/automation";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { addDaysIso } from "@/lib/reports/period";
 import { lirePeriode, periodeTexte } from "@/lib/ialtair/periode";
-import { registreDemande, type Registre } from "@/lib/ialtair/registres";
+import type { IntentionId } from "@/lib/ialtair/intentions";
+import { produitEtiquete, registreDemande, type Registre } from "@/lib/ialtair/registres";
 import type { Bloc, Reponse } from "@/lib/ialtair/reponse";
 import { listCoolings } from "@/lib/services/haccp/haccp-cooling";
-import { openGaps } from "@/lib/services/haccp/haccp-corrective";
+import { listCorrectiveActions, openGaps } from "@/lib/services/haccp/haccp-corrective";
+import { haccpNow } from "@/lib/services/haccp/haccp-now";
 import { listReceptionControls } from "@/lib/services/haccp/haccp-livraisons-lecture";
 import { cleaningPlan } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { openedProductsWatch } from "@/lib/services/haccp/haccp-opened";
 import { datesLimites } from "@/lib/services/steering/ialtair-achats";
-import {
-  LIGNES_MAX,
-  SITES_MAX,
-  avecSite,
-  blocChiffres,
-  lienSite,
-  type Demande,
-} from "@/lib/services/steering/ialtair-commun";
+import { avecSite, blocChiffres, lienSite, type Demande } from "@/lib/services/steering/ialtair-commun";
+import { lignesDe, lus, nonLus } from "@/lib/services/steering/ialtair-registres-commun";
+import * as suivis from "@/lib/services/steering/ialtair-registres-suivis";
 import type { Cloture, Echange } from "@/lib/services/steering/ialtair-echange";
 import { sujetPermis } from "@/lib/services/steering/ialtair-exemples";
 import { temperatures } from "@/lib/services/steering/ialtair-hygiene";
 
-const lus = (d: Demande) => d.sites.slice(0, SITES_MAX);
-const nonLus = (d: Demande) =>
-  d.sites.length > SITES_MAX ? [`${SITES_MAX} établissements lus sur ${d.sites.length}.`] : [];
 const jour = (iso: string) => iso.split("-").reverse().join("/");
 const quand = (at: Date) => `${frDate(at)} ${fmtTime(at)}`;
-/** Au plus `LIGNES_MAX` lignes, et le nombre de celles qui ne sont pas montrées. */
-const lignesDe = (lignes: string[][], colonnes: string[], quoi: string): Pick<Bloc, "tableau"> =>
-  lignes.length
-    ? {
-        tableau: {
-          colonnes,
-          lignes: lignes.slice(0, LIGNES_MAX),
-          ...(lignes.length > LIGNES_MAX ? { reste: `${lignes.length - LIGNES_MAX} autres ${quoi}.` } : {}),
-        },
-      }
-    : {};
+/** Lignes d'écarts lues au plus sur une période. */
+const ECARTS_LUS = 500;
+
+/** « Les non-conformités de novembre » : tout ce qui a été noté ces jours-là, clos ou non (CA15-192). */
+async function ecartsNotes(d: Demande, p: { from: string; to: string }): Promise<Bloc> {
+  const lignes = await listCorrectiveActions(
+    d.ctx,
+    lus(d).map((s) => s.id),
+    { status: "toutes", period: p, limit: ECARTS_LUS },
+  );
+  // Le registre rend aussi les écarts d'avant, encore ouverts au début de la période.
+  const xs = lignes.filter(({ action: a }) => serviceDay(a.detectedAt) >= p.from);
+  const ouverts = xs.filter(({ action: a }) => !a.closedAt).length;
+  const plus = lignes.length === ECARTS_LUS ? "Au moins " : "";
+  return blocChiffres("haccp", d, null, {
+    titre: "Écarts notés",
+    texte: xs.length
+      ? `${plus}${pluriel(xs.length, "écart noté", "écarts notés")} : ${periodeTexte(p)}. ${ouverts ? `${pluriel(ouverts, "reste", "restent")} à traiter.` : "Tous sont clos."}`
+      : `Aucun écart n'est noté : ${periodeTexte(p)}.`,
+    chiffres: [],
+    certitude: "sure",
+    sources: ["HACCP › actions correctives"],
+    ...lignesDe(
+      xs.map(({ action: a, establishmentName }) => [
+        avecSite(d, establishmentName, a.title),
+        correctiveSourceLabel(a.source),
+        frDate(a.detectedAt),
+        a.closedAt ? "Clos" : "À traiter",
+      ]),
+      ["Écart", "Origine", "Constaté le", "État"],
+      "écarts",
+    ),
+    aSavoir: nonLus(d),
+    liens: [lienSite(d, "/haccp/actions-correctives", "Voir les écarts")],
+  });
+}
 
 /** « Combien d'écarts sont ouverts ? » : les actions correctives pas encore closes, et non les anomalies de ventes. */
 async function ecarts(d: Demande): Promise<Bloc> {
   const sites = lus(d);
+  if (d.periode) return ecartsNotes(d, d.periode.entiere);
   const xs = await openGaps(
     d.ctx,
     sites.map((s) => s.id),
@@ -109,22 +130,26 @@ async function entames(d: Demande): Promise<Bloc> {
 
 /** « Quels refroidissements sont en cours ? », ou ceux d'une date. */
 async function refroidissements(d: Demande): Promise<Bloc> {
-  const p = d.periode;
+  // « Lesquels ont été ratés ? » : les non conformes des 30 derniers jours, quand aucune date n'est écrite.
+  const rates = /(?<= |^)(?:ratee?s?|loupee?s?|non conformes?|pas conformes?|hors delai|depassee?s?)(?= |$)/.test(
+    d.texte,
+  );
+  const p = d.periode ?? (rates ? lirePeriode("30 derniers jours", d.today) : null);
   const xs = (
     await listCoolings(
       d.ctx,
       lus(d).map((s) => s.id),
-      p?.entiere ?? { from: d.today, to: d.today },
+      p ? { from: p.entiere.from, to: rates && !d.periode ? d.today : p.entiere.to } : { from: d.today, to: d.today },
       p ? {} : { inProgressOnly: true },
     )
-  ).filter((x) => !x.row.cancelledAt);
+  ).filter((x) => !x.row.cancelledAt && (!rates || x.row.conform === false));
   const enCours = xs.filter((x) => x.row.status === "en_cours").length;
   const mauvais = xs.filter((x) => x.row.conform === false).length;
   return blocChiffres("haccp", d, p, {
     titre: p ? "Refroidissements" : "Refroidissements en cours",
     texte: !xs.length
       ? p
-        ? "Aucun refroidissement n'est noté sur cette période."
+        ? `Aucun refroidissement ${rates ? "non conforme " : ""}n'est noté ${rates && !d.periode ? "depuis 30 jours" : "sur cette période"}.`
         : "Aucun refroidissement n'est en cours."
       : p
         ? `${pluriel(xs.length, "refroidissement noté", "refroidissements notés")}${mauvais ? `, dont ${mauvais} non ${mauvais > 1 ? "conformes" : "conforme"}` : ""}${enCours ? `, ${enCours} encore en cours` : ""}.`
@@ -187,22 +212,36 @@ async function refusees(d: Demande): Promise<Bloc> {
 /** « Le nettoyage est-il fait ? » : ce qui reste à faire maintenant dans le plan. */
 async function nettoyage(d: Demande): Promise<Bloc> {
   const plans = await Promise.all(
-    lus(d).map(async (s) => ({ s, zones: await cleaningPlan(d.ctx, s.id, { now: d.now }) })),
+    lus(d).map(async (s) => {
+      const [zones, jourLu] = await Promise.all([
+        cleaningPlan(d.ctx, s.id, { now: d.now }),
+        haccpNow(d.ctx, s.id, d.now),
+      ]);
+      return { s, zones, ouvert: jourLu.open };
+    }),
   );
-  const tous = plans.flatMap(({ s, zones }) =>
+  // Un jour de fermeture, le plan attend toujours ses passages, mais rien n'est à faire (CA15-192).
+  const fermes = plans.filter((x) => !x.ouvert).length;
+  const plansOuverts = plans.filter((x) => x.ouvert);
+  const sansPlan = plans.every(({ zones }) => !zones.some((z) => z.tasks.some((t) => !t.archivedAt)));
+  const tous = plansOuverts.flatMap(({ s, zones }) =>
     zones.flatMap((z) => z.tasks.filter((t) => !t.archivedAt).map((t) => ({ s, zone: z.zone.name, t }))),
   );
   const restent = tous.filter((x) => x.t.due).sort((a, b) => Number(b.t.late) - Number(a.t.late));
   const retard = restent.filter((x) => x.t.late).length;
   return blocChiffres("haccp", d, null, {
     titre: "Nettoyage",
-    texte: !tous.length
+    texte: sansPlan
       ? "Aucun plan de nettoyage n'est créé dans ALTAIR."
-      : restent.length
-        ? `Pas encore : ${pluriel(restent.length, "nettoyage reste", "nettoyages restent")} à faire sur ${tous.length}${retard ? `, dont ${retard} en retard` : ""}.`
-        : "Oui, tous les nettoyages à faire à cette heure sont notés.",
+      : !plansOuverts.length
+        ? "Établissement fermé aujourd'hui : aucun nettoyage n'est à faire."
+        : !tous.length
+          ? "Aucun plan de nettoyage n'est créé pour vos restaurants ouverts aujourd'hui."
+          : restent.length
+            ? `Pas encore : ${pluriel(restent.length, "nettoyage reste", "nettoyages restent")} à faire sur ${tous.length}${retard ? `, dont ${retard} en retard` : ""}.`
+            : "Oui, tous les nettoyages à faire à cette heure sont notés.",
     chiffres: [],
-    certitude: tous.length ? "sure" : "absente",
+    certitude: sansPlan ? "absente" : "sure",
     sources: ["HACCP › plan de nettoyage"],
     ...lignesDe(
       restent.map(({ s, zone, t }) => [
@@ -214,16 +253,32 @@ async function nettoyage(d: Demande): Promise<Bloc> {
       ["Poste", "Zone", "Dernier nettoyage", "État"],
       "postes",
     ),
-    aSavoir: ["Je lis ce qui a été noté dans HACCP. Un nettoyage fait sans être noté n'y est pas.", ...nonLus(d)],
+    aSavoir: [
+      "Je lis ce qui a été noté dans HACCP. Un nettoyage fait sans être noté n'y est pas.",
+      ...(fermes && plansOuverts.length
+        ? [
+            `${pluriel(fermes, "restaurant fermé", "restaurants fermés")} aujourd'hui, non compté${fermes > 1 ? "s" : ""}.`,
+          ]
+        : []),
+      ...nonLus(d),
+    ],
     liens: [lienSite(d, "/haccp/nettoyage", "Voir le nettoyage")],
   });
 }
 
+const ALERTES =
+  /^(?:est ce qu )?(?:il )?(?:y a t il |y a |on a )(?:des |une? )?(?:alertes?|problemes?|anomalies?)(?: haccp| hygiene| en cuisine| aujourd hui)?$/;
+
 /** Une question sur un registre HACCP, ou `null` : elle suit alors son chemin habituel. */
 export async function repondreRegistres(e: Echange, c: Cloture): Promise<Reponse | null> {
   const { ctx, vue, l, site, tousSites, today, now } = e;
-  const registre = l.ordre || l.ouComment || e.personnes?.cites.length ? null : registreDemande(e.ditBrut);
-  if (!registre || sujetPermis(ctx, vue.view, "haccp") !== "oui") return null;
+  if (l.ordre || l.ouComment || e.personnes?.cites.length || sujetPermis(ctx, vue.view, "haccp") !== "oui") return null;
+  const ferme = (id: IntentionId) => sujetPermis(ctx, vue.view, id) !== "oui";
+  // Un cuisinier n'a ni les achats ni les chiffres : « les réceptions », « des alertes ? » lisent alors le HACCP (tour 135).
+  const lu = registreDemande(e.ditBrut) ?? (ALERTES.test(e.ditBrut) && ferme("anomalies") ? ("ecarts" as const) : null);
+  const registre = lu === "receptions" && !ferme("livraisons") ? null : lu;
+  const article = registre ? null : produitEtiquete(e.ditBrut);
+  if (!registre && !article) return null;
   const sites = site.id ? tousSites.filter((s) => s.id === site.id) : tousSites;
   if (!sites.length) return null;
   const d: Demande = {
@@ -252,9 +307,18 @@ export async function repondreRegistres(e: Echange, c: Cloture): Promise<Reponse
     refroidissements: async () => [await refroidissements(d)],
     refusees: async () => [await refusees(d)],
     nettoyage: async () => [await nettoyage(d)],
+    nettoyes: async () => [await suivis.nettoyes(d)],
+    receptions: async () => [await suivis.receptions(d)],
+    analyses: async () => [await suivis.analyses(d)],
+    thermometres: async () => [await suivis.thermometres(d)],
+    listes: async () => [await suivis.listes(d)],
+    decongelations: async () => [await suivis.decongelations(d)],
+    etiquettes: async () => [await suivis.etiquettes(d)],
     releves: async () => [await temperatures({ ...d, texte: "temperatures", ecrit: "temperatures" })],
   };
-  return c.fin(await REPONSES[registre](), ["Que reste-t-il à faire en HACCP aujourd'hui ?"], {
+  const fiche = article ? await suivis.produit(d, article.nom, article.quoi) : null;
+  if (!registre && !fiche) return null;
+  return c.fin(registre ? await REPONSES[registre]() : [fiche!], ["Que reste-t-il à faire en HACCP aujourd'hui ?"], {
     sujets: ["haccp"],
     periode: null,
     precision: null,

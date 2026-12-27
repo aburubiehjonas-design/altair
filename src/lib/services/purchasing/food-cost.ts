@@ -75,6 +75,7 @@ export async function foodCostReport(ctx: AccessContext, openingId: string, clos
     .map((r) => ({
       category: r.item.category,
       covered: r.covered,
+      hasLoss: !r.lost.isZero(),
       values: {
         opening: valued(r.opening, r.unitCost),
         purchased: valued(r.purchased, r.unitCost),

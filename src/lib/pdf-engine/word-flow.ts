@@ -290,6 +290,8 @@ function joinedTable(a: Table, b: Table, own: boolean): Table | null {
   let head = 0;
   while (head < 3 && head < b.rows.length - 1 && rowText(a, head)?.trim() && rowText(a, head) === rowText(b, head))
     head++;
+  // Les lignes d'après sont pareilles aussi : le même tableau en plusieurs exemplaires, pas une suite. Aucun n'est retiré.
+  if (head && rowText(a, head) === rowText(b, head)) return null;
   if (a.head !== undefined && head && head !== a.head) return null;
   const one = own ? a : { ...a, rows: [...a.rows] };
   one.head = head || a.head;
