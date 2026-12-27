@@ -42,7 +42,7 @@ export function RhShareForm({
             role="radio"
             aria-checked={hours === d.hours}
             onClick={() => setHours(d.hours)}
-            className={`h-10 rounded-btn border text-sm font-medium ${hours === d.hours ? "border-accent bg-accent text-white" : "border-border bg-surface"}`}
+            className={`h-10 rounded-btn border text-sm ${hours === d.hours ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium"}`}
           >
             {d.label}
           </button>

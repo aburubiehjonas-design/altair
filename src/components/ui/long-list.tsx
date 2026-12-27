@@ -82,7 +82,7 @@ export function LongList({
           Tout afficher ({rows.length})
         </button>
       )}
-      <p className={cn("text-sm text-muted", shown.size === 0 && "px-4 py-3")} role="status">
+      <p className={cn("text-sm text-muted", !!q.trim() && shown.size === 0 && "px-4 py-3")} role="status">
         {q.trim() && shown.size === 0 ? empty : ""}
       </p>
     </>

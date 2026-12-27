@@ -2,7 +2,8 @@
 
 **27/12/2026 (v0.13360.0)** : Aide, audit 360°, tours 105 à 107 : dernier bouton de chaque geste écrit (bulletins de paie, facture client, commande groupée, accès d'un salarié…), une trentaine de guides corrigés, 61 questions nouvelles.
 
-**27/12/2026 (v0.13220.0)** : Aide, audit 360°, tours 102 à 104 : gestes d'hygiène, de stocks et de recettes rejoués au téléphone, onze guides complétés, nouveautés 0.2796 à 0.2819 ajoutées, 59 questions nouvelles.
+**27/12/2026 (v0.2843)** : Marketing, tours 75 à 77 : allergie écrite par le client mise en rouge, jour de fermeture dit dans la liste des réservations, effacement d'un client encore attendu.
+**27/12/2026 (v0.2850.0)** : Aide, audit 360°, tours 102 à 104 : gestes d'hygiène, de stocks et de recettes rejoués au téléphone, onze guides complétés, nouveautés 0.2796 à 0.2819 ajoutées, 59 questions nouvelles.
 
 **27/12/2026 (v0.12810.0)** : Aide, audit 360°, tours 99 à 101 : une quarantaine de gestes de direction menés jusqu'à l'enregistrement, seize guides complétés, un guide nouveau (livraison reportée), une centaine de questions nouvelles.
 

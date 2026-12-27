@@ -14,6 +14,7 @@ import { lirePeriode, nomJour } from "@/lib/ialtair/periode";
 import type { Bloc } from "@/lib/ialtair/reponse";
 import { readingsByEquipment, todayRound } from "@/lib/services/haccp/haccp-temperatures";
 import { pestOverview } from "@/lib/services/haccp/pest-control";
+import { openSanitaryAlerts } from "@/lib/services/haccp/haccp-alerts";
 import { openRecallAlerts } from "@/lib/services/haccp/product-recalls";
 import { cleaningPlan } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { listFryers, listOilChecks } from "@/lib/services/haccp/haccp-huiles";
@@ -200,20 +201,46 @@ export async function huiles(d: Demande): Promise<Bloc> {
   });
 }
 
-/** « Des produits rappelés ? » : les rappels officiels qui ressemblent à vos achats et ne sont pas encore traités. */
+/**
+ * « Des produits rappelés ? » : les rappels officiels qui ressemblent à vos achats et ne sont pas encore traités, et
+ * d'abord ceux qu'un fournisseur a annoncés et que l'équipe a signalés (tour 132) : l'accueil les montre en rouge.
+ */
 export async function rappels(d: Demande): Promise<Bloc> {
   const xs = (
     await Promise.all(lus(d).map(async (s) => (await openRecallAlerts(d.ctx, s.id)).map((x) => ({ s, ...x }))))
   ).flat();
+  const signales = (
+    await Promise.all(
+      lus(d).map(async (s) =>
+        (await openSanitaryAlerts(d.ctx, s.id))
+          .filter((x) => x.kind === "rappel_fournisseur")
+          .map((x) => ({ s, ...x })),
+      ),
+    )
+  ).flat();
   const FORCE = { certain: "Certain", probable: "Probable", a_verifier: "À vérifier" } as const;
   return blocChiffres("haccp", d, null, {
     titre: "Rappels de produits",
-    texte: xs.length
-      ? `${pluriel(xs.length, "rappel officiel ressemble", "rappels officiels ressemblent")} à vos produits et ${xs.length > 1 ? "attendent" : "attend"} une vérification.`
-      : "Aucun rappel officiel non traité ne correspond à vos produits.",
+    texte: [
+      ...(signales.length
+        ? [
+            `${pluriel(signales.length, "rappel signalé par votre équipe est encore ouvert", "rappels signalés par votre équipe sont encore ouverts")} : ne servez pas ces produits.`,
+          ]
+        : []),
+      xs.length
+        ? `${pluriel(xs.length, "rappel officiel ressemble", "rappels officiels ressemblent")} à vos produits et ${xs.length > 1 ? "attendent" : "attend"} une vérification.`
+        : `Aucun ${signales.length ? "autre " : ""}rappel officiel non traité ne correspond à vos produits.`,
+    ].join(" "),
     chiffres: [],
     certitude: "sure",
-    sources: ["HACCP › rappels officiels (RappelConso)"],
+    sources: [...(signales.length ? ["HACCP › actions correctives"] : []), "HACCP › rappels officiels (RappelConso)"],
+    ...(signales.length
+      ? {
+          points: signales
+            .slice(0, LIGNES_MAX)
+            .map((x) => `${avecSite(d, x.s.name, x.subject)}, signalé le ${frDate(x.detectedAt)}.`),
+        }
+      : {}),
     ...(xs.length
       ? {
           tableau: {
@@ -229,7 +256,10 @@ export async function rappels(d: Demande): Promise<Bloc> {
       "Je compare les rappels publiés aux produits connus d'ALTAIR : un achat jamais saisi n'est pas vu.",
       ...nonLus(d),
     ],
-    liens: [lienSite(d, "/haccp/rappels", "Voir les rappels")],
+    liens: [
+      ...(signales.length ? [lienSite(d, "/haccp/actions-correctives", "Traiter le rappel")] : []),
+      lienSite(d, "/haccp/rappels", "Voir les rappels"),
+    ],
   });
 }
 

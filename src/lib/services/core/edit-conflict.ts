@@ -72,5 +72,5 @@ export async function changedByOther(
   }).format(last.at);
   const detail = what.detail ? await what.detail() : "";
   const see = detail || "Pour voir ses changements, rouvrez la page (sur ordinateur, dans un autre onglet).";
-  return `${known ? last.name : "Une autre personne"} a modifié ${what.label ?? "cette fiche"} à ${hour}, pendant que vous la remplissiez. Rien n'est enregistré. ${see} Enregistrez à nouveau pour garder votre version.`;
+  return `${known ? last.name : "Une autre personne"} a modifié ${what.label ?? "cette fiche"} à ${hour}, pendant votre saisie. Rien n'est enregistré. ${see} Enregistrez à nouveau pour garder votre version.`;
 }
