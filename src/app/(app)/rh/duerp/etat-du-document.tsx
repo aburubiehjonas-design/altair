@@ -5,7 +5,7 @@ import { Alert, Card } from "@/components/ui/primitives";
 import { duerpSentAction } from "./actions";
 import { pluriel } from "@/lib/format/pluriel";
 import { small } from "./styles";
-import { type Duerp } from "./duerp-commun";
+import { fr, type Duerp, type Review } from "./duerp-commun";
 
 /** Envoi de la dernière version au service de santé au travail : la date s'y garde, avec un retour en arrière (C06-166). */
 function SentLine({ v, manage }: { v: Duerp["versions"][number]; manage: boolean }) {
@@ -30,17 +30,21 @@ function SentLine({ v, manage }: { v: Duerp["versions"][number]; manage: boolean
 }
 
 /** Où en est le document : jamais publié, modifié depuis, plus d'un an, ou à jour. Le rythme est celui de service-public. */
-export function StateCard({ d, manage }: { d: Duerp; manage: boolean }) {
+export function StateCard({ d, review, manage }: { d: Duerp; review: Review; manage: boolean }) {
   const last = d.versions[0];
   const on = last?.publishedAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
-  const text = {
+  // L'accueil et la cloche demandaient de relire après un accident, et la page répondait « À jour » (C06-208).
+  const reread = d.state === "a_jour" ? review.accident : null;
+  const state = {
     jamais: {
       title: "Aucune version publiée",
       body: "Un contrôleur demande une version publiée : le brouillon ci-dessous ne suffit pas.",
     },
     a_publier: {
       title: "Modifié depuis la dernière version",
-      body: `La version ${last?.versionNo} du ${on} ne contient pas vos derniers changements.`,
+      body: review.changes?.length
+        ? `La version ${last?.versionNo} du ${on} ne contient pas vos derniers changements.`
+        : `Son contenu est pourtant le même que celui de la version ${last?.versionNo} du ${on}.`,
     },
     a_relire: { title: "À relire", body: `La version ${last?.versionNo} date du ${on}, il y a plus d'un an.` },
     a_jour: d.counts.toEvaluate
@@ -50,10 +54,19 @@ export function StateCard({ d, manage }: { d: Duerp; manage: boolean }) {
         }
       : { title: "À jour", body: `Version ${last?.versionNo} publiée le ${on}.` },
   }[d.state];
+  const text = reread
+    ? {
+        title: "À relire après un accident",
+        body: `La version ${last?.versionNo} a été publiée le ${on}. Un accident du travail du ${fr(reread)} a été noté depuis. Ajoutez le risque s'il manque, puis publiez une version, même sans changement : son motif garde la trace de votre relecture.`,
+      }
+    : state;
   return (
-    <div className="mb-5" data-duerp-state={d.state}>
-      <Alert tone={d.state === "a_jour" && !d.counts.toEvaluate ? "success" : "warning"} title={text.title}>
+    <div className="mb-5" data-duerp-state={reread ? "accident" : d.state}>
+      <Alert tone={d.state === "a_jour" && !reread && !d.counts.toEvaluate ? "success" : "warning"} title={text.title}>
         <p>{text.body}</p>
+        {review.accident && !reread && (
+          <p className="mt-1">Un accident du travail du {fr(review.accident)} a aussi été noté depuis cette version.</p>
+        )}
         <p className="mt-1 text-xs">{DUERP_UPDATE_RULE}</p>
         <div className="mt-2 flex flex-wrap gap-2">
           {last && (
@@ -66,7 +79,7 @@ export function StateCard({ d, manage }: { d: Duerp; manage: boolean }) {
               Évaluer les risques
             </a>
           )}
-          {manage && d.state !== "a_jour" && d.counts.risks > 0 && (
+          {manage && (d.state !== "a_jour" || reread) && d.counts.risks > 0 && (
             <a href="#publier" className={small}>
               Publier une version
             </a>

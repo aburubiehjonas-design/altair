@@ -3,16 +3,38 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Card, CardTitle, Input, Label } from "@/components/ui/primitives";
 import { publishAction } from "./actions";
 import { pluriel } from "@/lib/format/pluriel";
-import { small } from "./styles";
-import { type Duerp } from "./duerp-commun";
+import { LongList } from "../../administratif/long-list";
+import { opener, small } from "./styles";
+import { type Duerp, type Review } from "./duerp-commun";
 
-export function Versions({ d, manage }: { d: Duerp; manage: boolean }) {
+const CHANGE = { ajout: "Ajouté", modification: "Modifié", retrait: "Retiré" };
+
+/** Ce que la prochaine version changera, dit avant de publier : une version publiée ne se modifie plus (C06-209). */
+function ChangesFold({ changes }: { changes: NonNullable<Review["changes"]> }) {
+  return (
+    <details className="mb-3" data-duerp-changes>
+      <summary className={opener}>Voir ce qui change depuis la dernière version ({changes.length})</summary>
+      <LongList
+        first={10}
+        rows={changes.map((c, i) => (
+          <li key={i} className="break-words py-2 text-sm">
+            <span className="font-medium">{CHANGE[c.kind]}</span> · {c.what}
+            {c.points.length > 0 && <span className="text-muted"> ({c.points.join(", ")})</span>}
+          </li>
+        ))}
+      />
+    </details>
+  );
+}
+
+export function Versions({ d, changes, manage }: { d: Duerp; changes: Review["changes"]; manage: boolean }) {
   return (
     <Card>
       <CardTitle hint="Chaque version publiée est figée et reste téléchargeable. Votre équipe ouvre la dernière dans Mon espace, Documents">
         Versions publiées
       </CardTitle>
       <span id="publier" className="block scroll-mt-24" />
+      {!!changes?.length && <ChangesFold changes={changes} />}
       {manage && d.counts.risks > 0 && (
         <ActionForm
           action={publishAction}
