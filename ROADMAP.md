@@ -3,6 +3,7 @@
 **27/12/2026 (v0.2990.0)** : Sécurité, tours 111 à 113 : travaux, consignes et personnes chargées de la sécurité au registre et dans son PDF.
 **27/12/2026 (v0.2997.0)** : Marketing, tours 99 à 101 : un lien « Réserver » ancien ou fermé mène quand même à la bonne page, alertes d'« Aujourd'hui » sans contradiction.
 **27/12/2026 (v0.2998.0)** : HACCP, audit 360°, tours 95 et 96 : une cellule retirée reste écrite dans sa méthode de refroidissement, les refus demandent de rouvrir la page.
+**27/12/2026 (v0.3000.0)** : Achats, audit 360° chantier 03, tours 87 à 89 : produit écrit « 0 livré » jamais compté comme reçu, minimum de commande repris d'une liste de fournisseurs, inventaire PDF sans ligne perdue, livraison le jour même au panier (C03-365 à C03-368).
 
 **27/12/2026 (v0.2987.0)** : aide, tours 123 à 125 : huit guides, surtout pour corriger une saisie faite par erreur, et les mots de l'écran expliqués dans le lexique.
 **27/12/2026 (v0.2988.0)** : Marketing, tours 96 à 98 : clients et groupes attendus un jour fermé signalés dans Marketing, plat retiré de la carte jamais publié tout seul, même lien « Réserver » partout.
