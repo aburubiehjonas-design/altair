@@ -561,7 +561,8 @@ export function watchItems(
     out.push({
       key: "cp-n1",
       n: cpLeft.length,
-      severity: "orange",
+      // À cinq mois de la date limite, rien ne presse : l'accueil l'annonçait « cette semaine » en décembre (C08-262).
+      severity: end <= addDays(today, 60) ? "orange" : "bleu",
       title: `CP N-1 à solder avant le ${frShort(end)}`,
       detail: `${plural(cpLeft.length, "salarié")} · ${daysFr(sum)} au total`,
       href: `/rh/conges${at}`,
@@ -574,7 +575,7 @@ export function watchItems(
       out.push({
         key: "bande",
         n: bank.length,
-        severity: "bleu",
+        severity: today.slice(5) >= "12-15" ? "orange" : "bleu",
         title: "Bande d'heures ≠ 0 au 31/12",
         detail: `${plural(bank.length, "salarié")} · à remettre à 0 ou reporter`,
         href: `/rh/bande-heures${at}`,
