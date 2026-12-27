@@ -13,7 +13,7 @@ import { levelOf, findForbiddenWords } from "@/lib/reputation/rules";
 import { type AutopublishLevels } from "@/lib/db/schema";
 import { hasLeftoverMarker, leftoverMarkers } from "@/lib/reputation/reply-safety";
 import { PUBLISH_HOURS, MAX_ATTEMPTS, RETRY_DELAYS_MIN } from "@/lib/google/publishing";
-import { isReviewDeleted, REVIEW_GONE, isRejected, replyStateOf } from "@/lib/google/moderation";
+import { listingAnswers, REVIEW_GONE, isRejected, replyStateOf } from "@/lib/google/moderation";
 import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
 import { settleNotifications } from "@/lib/services/core/notification-center";
@@ -358,7 +358,7 @@ export const REPLY_CHANGED =
 
 /**
  * Un essai de publication. Renvoie le compteur à incrémenter, null (rien fait), "stop" (arrêt d'urgence), "google_down"
- * (panne commune à tout le compte : la passe s'arrête) ou "no_access" (accès refusé : cet établissement attend).
+ * (panne commune à tout le compte : la passe s'arrête) ou "no_access" (accès refusé ou fiche introuvable : cet établissement attend).
  */
 async function publishOne(
   p: Pub,
@@ -528,10 +528,13 @@ async function publishOne(
     } catch (e) {
       if (!(e instanceof GoogleError) || e.status !== 404) throw e;
       // 404 sur l'avis : la fiche répond-elle ? Oui → l'avis a été supprimé chez Google, rien à publier ni à corriger.
-      if (!(await isReviewDeleted(token, review.externalName, now, f))) {
+      if (!(await listingAnswers(token, review.externalName, now, f))) {
         throw new GoogleError(
           "Fiche Google introuvable ou non vérifiée : vérifiez la connexion dans Réglages › Connexions.",
           404,
+          false,
+          "no_access",
+          "listing",
         );
       }
       await finish("skipped", { lastError: REVIEW_GONE, nextAttemptAt: null });
@@ -579,12 +582,18 @@ async function publishOne(
     const googleStars = starRating(g.starRating);
     if (googleStars !== p.rating) {
       const final = attempts >= MAX_ATTEMPTS;
-      await finish("failed", {
-        lastError: googleStars
-          ? `Note modifiée sur Google (${p.rating} ★ → ${googleStars} ★) : réponse non publiée.`
-          : "Note de l'avis illisible chez Google : réponse non publiée.",
-        nextAttemptAt: final ? null : new Date(now.getTime() + 30 * 60_000),
-      });
+      await finish(
+        "failed",
+        {
+          lastError: googleStars
+            ? `Note modifiée sur Google (${p.rating} ★ → ${googleStars} ★) : réponse non publiée.`
+            : "Note de l'avis illisible chez Google : réponse non publiée.",
+          nextAttemptAt: final ? null : new Date(now.getTime() + 30 * 60_000),
+        },
+        null,
+        null,
+        final,
+      );
       return "skipped";
     }
     // Arrêt d'urgence déclenché pendant la passe : on remet la publication en attente, sans compter l'essai.
@@ -611,7 +620,7 @@ async function publishOne(
     return "published";
   } catch (e) {
     if (e instanceof GoogleError && e.code === "no_access") {
-      await deferAll(p, attempts, safeError(e), now, dbx);
+      await deferAll(p, attempts, safeError(e), now, dbx, e.detail === "listing");
       return "no_access";
     }
     const retry = e instanceof GoogleError ? e.retryable : true;
@@ -624,11 +633,11 @@ async function publishOne(
 }
 
 /**
- * Accès refusé par Google (droits de la fiche ou API fermée) : ce n'est la faute d'aucune réponse. Aucune n'est abandonnée ;
+ * Accès refusé par Google (droits de la fiche ou API fermée) ou fiche introuvable (suspendue, à revalider) : ce n'est la faute d'aucune réponse. Aucune n'est abandonnée ;
  * toutes celles de l'établissement attendent une heure, et une seule alerte part (avant : un échec définitif et une alerte par
  * réponse, soit des centaines pour « Répondre à tous les anciens avis »).
  */
-async function deferAll(p: Pub, attempts: number, message: string, now: Date, dbx: DB) {
+async function deferAll(p: Pub, attempts: number, message: string, now: Date, dbx: DB, noListing: boolean) {
   const next = new Date(now.getTime() + NO_ACCESS_RETRY_MINUTES * 60_000);
   await dbx.transaction(async (tx) => {
     // Déjà en attente pour la même raison : l'alerte est partie, une réponse ajoutée entre-temps n'en envoie pas une autre.
@@ -669,7 +678,7 @@ async function deferAll(p: Pub, attempts: number, message: string, now: Date, db
       people.map((x) => x.id),
       {
         kind: "avis_alerte",
-        title: "Réponses aux avis en attente : accès refusé par Google",
+        title: `Réponses aux avis en attente : ${noListing ? "fiche Google introuvable" : "accès refusé par Google"}`,
         establishmentId: p.establishmentId,
         body: `${message} Rien n'est perdu : ALTAIR réessaie toutes les heures.`,
         href: "/reputation",

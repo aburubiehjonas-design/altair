@@ -310,7 +310,7 @@ async function tellGroupHost(tx: Tx, mail: FailedMail, reason: string) {
     .orderBy(desc(L.createdAt))
     .limit(1);
   if (!l) return;
-  const hosts = await membersWith(tx, mail.org, "quotes.manage", l.est);
+  const hosts = await membersWith(tx, mail.org, ["quotes.manage", "reservations.view"], l.est);
   if (!hosts.length) return;
   await dispatchNotification(tx, mail.org, hosts, {
     category: "reservations",

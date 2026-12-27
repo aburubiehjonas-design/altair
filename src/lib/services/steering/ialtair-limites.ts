@@ -838,7 +838,14 @@ export const LIMITES: readonly {
     lien: { href: "/planning", label: "Ouvrir le planning" },
   },
   {
-    mots: /(?<= |^)(?:exporte\w*|telecharge\w*|extraire|extraction)(?= |$)/,
+    mots: /(?<= |^)(?:combien de )?(?:jours|semaines) de stocks?(?= |$)(?! d[eu] )|(?<= |^)rotation (?:des |de mes |du |de mon |de )?stocks?(?= |$)/,
+    titre: "Rotation du stock",
+    texte:
+      "Je ne calcule pas combien de jours durent vos stocks. Vos inventaires donnent la valeur du stock et ce qui a été consommé entre deux comptages.",
+    lien: { href: "/stocks", label: "Voir les stocks" },
+  },
+  {
+    mots: /(?<= |^)(?:exports?|exporte\w*|telecharge\w*|extraire|extraction)(?= |$)/,
     titre: "Exporter des données",
     texte:
       "Je réponds ici, mais je ne crée pas de fichier. Les fichiers pour votre comptable se téléchargent dans Finance.",

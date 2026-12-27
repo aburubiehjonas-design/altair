@@ -266,7 +266,7 @@ describe("refroidissement tracé : départ, points, fin", () => {
       total: 4,
       nonConform: 1,
     });
-    expect(sum.cooling).toEqual({ done: 3, measured: 3, maxMinutes: 140, medianMinutes: 75, late: 1 });
+    expect(sum.cooling).toEqual({ done: 3, measured: 3, unfinished: 1, maxMinutes: 140, medianMinutes: 75, late: 1 });
   });
 
   it("cloisonnement : une autre organisation ne voit ni n'écrit rien", async () => {

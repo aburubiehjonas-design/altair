@@ -11,6 +11,7 @@
  *   alertes de hausse habituelles). Le reste (produit non reconnu, prix illisible, écart de plus de 30 %) attend une vérification.
  * - Jamais : aucun prix de vente modifié, aucune commande passée, aucune réponse au fournisseur.
  */
+import { pushTo } from "@/lib/cache/memo";
 import { pluriel } from "@/lib/format/pluriel";
 import { mapLimit } from "@/lib/db/concurrency";
 import { and, desc, eq, inArray, isNotNull, isNull, lt, ne, not, notExists, sql } from "drizzle-orm";
@@ -273,7 +274,7 @@ async function targetsOf(inbox: Inbox, dbx: DB): Promise<Map<string, string[]>> 
         .where(eq(schema.establishmentGroupEstablishments.groupId, inbox.groupId))
     : await dbx.select({ orgId: E.organizationId, id: E.id }).from(E).where(eq(E.id, inbox.establishmentId!));
   const out = new Map<string, string[]>();
-  for (const r of rows) out.set(r.orgId, [...(out.get(r.orgId) ?? []), r.id]);
+  for (const r of rows) pushTo(out, r.orgId, r.id);
   return out;
 }
 

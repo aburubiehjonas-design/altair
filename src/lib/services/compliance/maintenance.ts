@@ -683,7 +683,8 @@ export async function listIssues(
     )
     .orderBy(
       sql`case ${p.status} when 'resolu' then 1 else 0 end`,
-      sql`case ${p.severity} when 'bloquant' then 0 when 'genant' then 1 else 2 end`,
+      // La gravité classe ce qui reste à faire. L'historique, lui, va du plus récent au plus ancien (C06-229).
+      sql`case when ${p.status} = 'resolu' then 3 when ${p.severity} = 'bloquant' then 0 when ${p.severity} = 'genant' then 1 else 2 end`,
       desc(p.reportedAt),
     )
     .limit(500);

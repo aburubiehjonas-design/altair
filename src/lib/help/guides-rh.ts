@@ -941,6 +941,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
       "Remplacez « Utilisateurs actifs » par « Utilisateurs sortis » (sur un téléphone, dans « Filtres »), puis touchez son nom.",
       "Ouvrez l'onglet « Accès à ALTAIR » et touchez « Réintégrer dans les effectifs ».",
       "Ouvrez l'onglet « Contrats » et touchez « Nouveau contrat après celui-ci ».",
+      "Revenez dans « Accès à ALTAIR » et touchez « Ouvrir l'accès » : il a été retiré à son départ.",
       "Faites une nouvelle DPAE avant son premier jour.",
     ],
     tip: "Ne créez pas une deuxième fiche : ses anciens papiers sont déjà sur la première.",
@@ -1438,7 +1439,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     title: "Vérifier qu'un salarié est payé au minimum légal",
     steps: [
       "Touchez le nom du salarié, puis l'onglet « Contrats ».",
-      "Un message orange en haut ? Son taux horaire est sous le SMIC ou sous le minimum HCR de son niveau.",
+      "Un message orange en haut ? Son taux horaire est sous le SMIC, le minimum HCR de son niveau, ou celui d'un apprenti de son âge.",
       "Dans « Actions », touchez « Déclarer un changement », gardez « Créer un avenant », puis « Suivant ».",
       "À côté du taux horaire, touchez « SMIC » : le minimum de son niveau et de son échelon se remplit.",
       "Mettez la date d'effet, puis touchez « Enregistrer l'avenant ».",

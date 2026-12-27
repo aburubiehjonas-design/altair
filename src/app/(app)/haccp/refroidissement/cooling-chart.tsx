@@ -21,11 +21,12 @@ interface ChartProps {
  */
 export function CoolingChart(p: ChartProps) {
   if (!p.curve.length) return null;
-  if (p.compact) return <Dessin {...p} W={320} H={120} />;
+  // C01-346 : le dessin grandit avec sa carte ; sans borne, ses textes doublaient de taille sur tablette.
+  if (p.compact) return <Dessin {...p} W={320} H={120} className="max-w-md" />;
   return (
     <>
       <Dessin {...p} W={340} H={230} className="sm:hidden" />
-      <Dessin {...p} W={640} H={260} className="max-sm:hidden" />
+      <Dessin {...p} W={640} H={260} className="max-w-3xl max-sm:hidden" />
     </>
   );
 }

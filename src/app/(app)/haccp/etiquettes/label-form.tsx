@@ -1,4 +1,5 @@
 "use client";
+import { compareNoms } from "@/lib/format/ordre";
 import { trouveMots } from "@/lib/format/sans-accent";
 import { inPhoneBrowser } from "@/lib/pwa/app-files";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -118,8 +119,7 @@ export function LabelForm({
     return choices
       .filter((c) => trouveMots(c.name, q))
       .sort(
-        (a, b) =>
-          rank(a) - rank(b) || Number(b.days !== null) - Number(a.days !== null) || a.name.localeCompare(b.name, "fr"),
+        (a, b) => rank(a) - rank(b) || Number(b.days !== null) - Number(a.days !== null) || compareNoms(a.name, b.name),
       );
   }, [choices, q, recents, kind]);
 

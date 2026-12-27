@@ -17,6 +17,10 @@ import {
  * Le bon guide sortait en premier 57 fois sur 100. Une question d'ici qui change de réponse se regarde à la main.
  */
 const GERANT: Record<string, string[]> = {
+  "appeler-le-depanneur": ["c'est qui le dépanneur de la hotte"],
+  "verifier-les-durees-de-travail": ["il fait 45 heures cette semaine c'est légal"],
+  "annuler-une-facture-dachat": ["la facture n'est pas au bon restaurant"],
+  "transmettre-un-avis": ["à qui est attribué cet avis"],
   "classer-la-banque-toute-seule": ["règles courantes banque"],
   "importer-un-releve-de-banque": ["le solde de la banque ne tombe pas juste", "il manque un relevé"],
   "recevoir-une-livraison": [
@@ -238,7 +242,7 @@ const GERANT: Record<string, string[]> = {
     "repas d'entreprise de 40 personnes",
     "acompte pour un groupe",
   ],
-  "fermer-les-reservations-un-jour": ["complet samedi"],
+  "fermer-les-reservations-un-jour": ["j'ai fermé dans haccp mais les gens réservent encore", "complet samedi"],
   "lancer-une-carte-de-fidelite": ["offrir un café au dixième passage"],
   "noter-un-refus-de-messages": ["un client veut plus recevoir mes mails"],
   "ranger-les-papiers-du-restaurant": [

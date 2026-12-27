@@ -194,7 +194,7 @@ export default async function MarketingTodayPage({
           {t.reviews && (
             <>
               <Card className="mb-4" data-today-review={t.toReviewCount}>
-                <CardTitle hint="Réponses retenues (avis 1-2 ★, sensibles) ou non prises par Google, et avis 1-2 ★ du dernier mois sans réponse.">
+                <CardTitle hint="Réponses retenues (avis 1-2 ★, sensibles) ou non prises par Google, avis 1-2 ★ du dernier mois sans réponse, et avis baissés à 1-2 ★ après votre réponse.">
                   {t.toReviewCount === 0
                     ? "Aucun avis à relire"
                     : `${t.toReviewCount.toLocaleString("fr-FR")} avis à relire`}

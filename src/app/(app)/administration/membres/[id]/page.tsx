@@ -221,7 +221,7 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
                         className="h-4 w-4 shrink-0 text-muted transition-transform group-open/droits:rotate-180"
                       />
                     </summary>
-                    <ul className="space-y-2.5 pb-4 text-sm">
+                    <ul className="space-y-3 pb-4 pt-2 text-sm">
                       {g.items.map((i) => (
                         <li key={i.code}>
                           <label className="flex flex-wrap items-start gap-2" data-permission={i.code}>
@@ -230,7 +230,7 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
                               name="permissions"
                               value={i.code}
                               defaultChecked={has(i.code)}
-                              className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]"
+                              className="h-5 w-5 shrink-0 accent-[var(--accent)]"
                             />
                             <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                               {i.label}
@@ -310,11 +310,7 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
                     </p>
                     {devices.some((d) => d.mayKeep) && (
                       <label className="flex items-start gap-2">
-                        <input
-                          type="checkbox"
-                          name="keepDevices"
-                          className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]"
-                        />
+                        <input type="checkbox" name="keepDevices" className="h-5 w-5 shrink-0 accent-[var(--accent)]" />
                         <span>
                           Les garder en service, à mon nom. À éviter pour un appareil que la personne emporte.
                         </span>

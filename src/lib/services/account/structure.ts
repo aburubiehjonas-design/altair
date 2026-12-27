@@ -1,3 +1,4 @@
+import { rangerParNom } from "@/lib/format/ordre";
 import { parAffichage } from "@/lib/cache/par-affichage";
 import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { fusionner } from "@/lib/web/saisie-fusion";
@@ -43,12 +44,13 @@ async function readEstablishments(ctx: AccessContext, dbx: DB) {
             ctx.establishmentIds.length ? [...ctx.establishmentIds] : ["00000000-0000-0000-0000-000000000000"],
           ),
         );
-  return dbx
+  const lignes = await dbx
     .select({ e: schema.establishments, companyName: schema.companies.legalName })
     .from(schema.establishments)
     .innerJoin(schema.companies, eq(schema.companies.id, schema.establishments.companyId))
     .where(where)
     .orderBy(schema.establishments.name);
+  return rangerParNom(lignes, (l) => l.e.name);
 }
 
 /**

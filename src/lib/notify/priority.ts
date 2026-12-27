@@ -1,3 +1,4 @@
+import { formatDiffere } from "@/lib/format/format-differe";
 import { withoutTime } from "@/lib/notifications/group";
 import { pluriel } from "@/lib/format/pluriel";
 import type { ABSENCE_KIND_CODES } from "@/lib/db/value-lists";
@@ -236,7 +237,7 @@ export function nightMail(v: {
   };
 }
 
-const parisClock = new Intl.DateTimeFormat("en-GB", {
+const parisClock = formatDiffere("en-GB", {
   timeZone: "Europe/Paris",
   hour: "2-digit",
   minute: "2-digit",
