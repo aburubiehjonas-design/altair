@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 06 Sécurité, tours 120 à 122 (v0.15310.0) : photos de panne, dossier de contrôle, document unique modifié à deux (C06-290 à C06-295).
 - [x] Audit 360°, chantier 06 Sécurité, tours 117 à 119 (v0.15220.0) : factures redatées, remises rendues, promesse Pennylane, lignes remises en double (C06-285 à C06-289).
 - [x] Audit 360°, chantier 06 Sécurité, tours 114 à 116 (v0.3011.0) : panne à passer sur les locaux, registre sans contrôle jamais dit prêt (C06-283, C06-284).
 - [x] v0.3012.0 : aide, tours 126 à 128 (4 guides, 120 questions rejouées, réponses « pas dans ALTAIR »).
