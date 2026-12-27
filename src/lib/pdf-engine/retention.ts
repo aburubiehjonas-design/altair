@@ -105,7 +105,21 @@ function* wordRetentionParts(before: string, after: string, cuts: boolean): Morc
         ) ?? [];
       if (!a || !b) continue;
       kept++;
+      lost[lost.indexOf(w)] = "";
       for (const x of [a, b]) loose.set(x, Math.max(0, loose.get(x)! - 1));
+    }
+    // Étiquettes écrites de biais sous un graphique : Poppler les rend en miettes (« t eg o ry »), coupées autrement une fois
+    // redressées. Une miette compte comme retrouvée si ses lettres sont là, dans d'autres miettes ; jamais un chiffre.
+    const letters = new Map<string, number>();
+    const crumbs = [...loose].filter(([x, n]) => n > 0 && !/\d/.test(x) && x.length <= 40);
+    for (const [x, n] of crumbs) for (const c of x) letters.set(c, (letters.get(c) ?? 0) + n);
+    for (const w of cuts ? lost : []) {
+      if (!/^\p{L}{1,3}$/u.test(w)) continue;
+      const need = new Map<string, number>();
+      for (const c of w) need.set(c, (need.get(c) ?? 0) + 1);
+      if ([...need].some(([c, n]) => (letters.get(c) ?? 0) < n)) continue;
+      kept++;
+      for (const [c, n] of need) letters.set(c, letters.get(c)! - n);
     }
   }
   return kept / total;
