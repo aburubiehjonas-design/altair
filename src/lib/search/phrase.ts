@@ -10,9 +10,15 @@ import type { SearchFamily } from "@/lib/services/core/search";
 const list = (v: string) => v.split(" ");
 
 /** Mots qui relient ou posent la question, sans rien nommer. */
-const LINK_WORDS = list(
-  "a ai as au aux avec avez avons avoir c ce ces cet cette chez combien comment d dans de des donne du elle en est et etait faire fait il j je l la le les leur m ma mes moi mon montre n nos notre nous on ont ou par pour qu quand que quel quelle quelles quels qui quoi s sa ses son sont sur t trouve trouver un une va voir vos votre n° nº no ref reference",
-);
+const LINK_WORDS = [
+  ...list(
+    "a ai as au aux avec avez avons avoir c ce ces cet cette chez combien comment d dans de des donne du elle en est et etait faire fait il j je l la le les leur m ma mes moi mon montre n nos notre nous on ont ou par pour qu quand que quel quelle quelles quels qui quoi s sa ses son sont sur t trouve trouver un une va voir vos votre n° nº no ref reference",
+  ),
+  // Demande dictée (C08-247) : « je voudrais le numéro de… », « donne-moi… », « … s'il te plaît ».
+  ...list(
+    "affiche afficher aller altair besoin bonjour cherche chercher donne donner donnez euh merci montrer montrez ok ouvre ouvrez ouvrir peut peux plait pouvez recherche rechercher salut stp svp te veut veux voudrais voudrait",
+  ),
+];
 /** Moments sans date précise : ils ne sont écrits dans aucune fiche. */
 const MOMENTS = list(
   "matin midi soir jour jours semaine mois annee annees prochain prochaine dernier derniere maintenant",
@@ -62,6 +68,15 @@ const FAMILY_WORDS: readonly (readonly [string, readonly SearchFamily[]])[] = [
   ["panne pannes reparation", ["pannes"]],
   ["avis", ["avis"]],
   ["fiche fiches", []],
+  // Lu sur un papier (C08-248) : « EAN 3017… », « article 04512 », « BL 4587 », « total TTC 185,26 € ».
+  ["ean gtin upc code barre barres code-barre code-barres article articles", ["produits"]],
+  ["bl bon bons", ["receptions", "commandes"]],
+  ["total ttc ht", ["factures", "pennylane", "operations"]],
+  // « Nouvelle commande boucherie » : le geste demandé n'est écrit dans aucune fiche.
+  [
+    "nouveau nouvelle ajoute ajouter cree creer modifie modifier supprime supprimer annule annuler imprime imprimer",
+    [],
+  ],
   ["vente ventes vendu ca chiffre affaires pointage pointages", []],
 ];
 const FAMILY_OF = new Map(FAMILY_WORDS.flatMap(([words, families]) => list(words).map((w) => [w, families] as const)));
@@ -72,10 +87,13 @@ const sansElision = (tout: string, mot: string) => (/^(?:[cdjlmnst]|qu)$/i.test(
 
 /** « Combien ai-je vendu », « a-t-on payé » : le pronom ne nomme rien. Une liste de verbes : « rendez-vous » reste entier. */
 export const sansPronom = (q: string): string =>
-  q.replace(
-    /(^|\s)(ai|as|a|avons|avez|ont|est|sont|fait|faisons|faites|font|doit|dois|devons|doivent|peut|peux|pouvons)-(?:t-)?(?:je|tu|il|elle|on|nous|vous|ils|elles)(?=\s|[?!.,;]|$)/gi,
-    "$1$2",
-  );
+  // « Donne-moi », « montre-nous » : le pronom d'une demande ne nomme rien non plus.
+  q
+    .replace(/(\p{L}{3})-(?:moi|nous)(?=\s|$)/giu, "$1")
+    .replace(
+      /(^|\s)(ai|as|a|avons|avez|ont|est|sont|fait|faisons|faites|font|doit|dois|devons|doivent|peut|peux|pouvons)-(?:t-)?(?:je|tu|il|elle|on|nous|vous|ils|elles)(?=\s|[?!.,;]|$)/gi,
+      "$1$2",
+    );
 
 /** Nom ou date restant une fois les mots courants retirés, et familles citées ; null si la phrase n'en contient pas. */
 export function namedPart(q: string): { name: string; families: SearchFamily[] } | null {
@@ -88,7 +106,11 @@ export function namedPart(q: string): { name: string; families: SearchFamily[] }
   const useful = words.filter(
     (w, i) => key(w) && !DROPPED.has(key(w)) && !afterMoment(words, i, (x) => MOMENTS.includes(key(x))),
   );
-  const names = useful.filter((w) => !DATE_WORDS.has(key(w)));
+  // « Facture DEMO-F-110 du 14/12 » : le numéro suffit, la date écrite à côté n'est pas dans la même colonne.
+  const coded = useful.some((w) => /\p{L}/u.test(w) && /\d/.test(w));
+  const names = useful.filter(
+    (w) => !DATE_WORDS.has(key(w)) && !(coded && /^\d{1,2}[/.]\d{1,2}(?:[/.]\d{2,4})?$/.test(w)),
+  );
   // « 15 décembre » reste entier : le mois n'est retiré qu'à côté d'un vrai nom.
   const kept = (names.some((w) => /\p{L}{2}/u.test(w)) ? names : useful).map((w) => w.replace(/[?!,;:]+$/, ""));
   if (!kept.length || kept.length === words.length) return null;

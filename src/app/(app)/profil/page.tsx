@@ -44,7 +44,7 @@ export const metadata: Metadata = { title: "Mon compte" };
 export default async function ProfilePage({
   searchParams,
 }: {
-  searchParams: Promise<{ secours?: string; "2fa"?: string }>;
+  searchParams: Promise<{ secours?: string; "2fa"?: string; vide?: string }>;
 }) {
   const s = await requirePage(undefined, { arret: true });
   const assisted = !!s.assistance;
@@ -77,6 +77,8 @@ export default async function ProfilePage({
     (p) => p.label,
   );
   const console_ = s.org.isTest && s.user.platformAdmin;
+  // Renvoyé ici par une page de module faute de restaurant (C08-250) ; vérifié, pour qu'un ancien lien ne le dise pas à tort.
+  const noPlace = sp.vide === "1" && !console_ && (await listEstablishments(s.ctx)).length === 0;
   const canStructure = !console_ && hasPermission(s.ctx, "structure.view");
   const ests = canStructure ? await listEstablishments(s.ctx) : [];
   const myModules = moduleAccessOf(
@@ -122,6 +124,13 @@ export default async function ProfilePage({
           <Alert tone="warning" title="Vous vous êtes connecté avec un code de secours">
             Il est maintenant inutilisable. Il vous reste {pluriel(st.recoveryCodesRemaining, "code")}. Si votre
             téléphone est perdu, désactivez puis réactivez la double authentification avec le nouveau.
+          </Alert>
+        )}
+
+        {noPlace && (
+          <Alert tone="warning" title="Aucun restaurant ouvert pour vous">
+            Les pages des modules restent donc fermées. Demandez à la direction de vous ouvrir un restaurant dans
+            Réglages, Équipe et accès.
           </Alert>
         )}
 
