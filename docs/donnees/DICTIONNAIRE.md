@@ -5,7 +5,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-331 tables, 4404 colonnes, 1451 clés étrangères, 1553 index, 598 contrôles, 170 déclencheurs.
+331 tables, 4407 colonnes, 1452 clés étrangères, 1554 index, 599 contrôles, 173 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
@@ -2765,7 +2765,7 @@ Relevés, nettoyage, étiquettes, sondes, contrôles, maintenance.
 | [cleaning_zones](#t-cleaning_zones) | Plan de nettoyage : zones (cuisine, plonge, bar…) et postes à nettoyer avec leur fréquence et leur méthode. | 7 | RLS par organisation |
 | [compliance_items](#t-compliance_items) | Suivi d'une obligation pour un établissement (ADR-093). | 11 | RLS par organisation |
 | [cooling_methods](#t-cooling_methods) | Méthodes de refroidissement rapide de l'établissement (v0.325) : cellule, bain glacé, paliers… avec volume conseillé et seuils. | 16 | RLS par organisation |
-| [dish_quality_checks](#t-dish_quality_checks) | Contrôle qualité d'un plat au passe (v0.162) : grammage pesé, dressage, photo. | 16 | RLS par organisation |
+| [dish_quality_checks](#t-dish_quality_checks) | Contrôle qualité d'un plat au passe (v0.162) : grammage pesé, dressage, photo. | 19 | RLS par organisation |
 | [duerp_risks](#t-duerp_risks) | Risque d'une unité : danger, situation, mesures existantes, cotation saisie (1 à 4), action de prévention. | 17 | RLS par organisation |
 | [duerp_units](#t-duerp_units) | DUERP (v0.93, ADR-103) : unités de travail d'un établissement. | 10 | RLS par organisation |
 | [duerp_versions](#t-duerp_versions) | Version publiée du DUERP : instantané figé (ajout seul, trigger altair_forbid_mutation), numérotée par établissement. | 9 | RLS par organisation |
@@ -3152,12 +3152,17 @@ Contrôle qualité d'un plat au passe (v0.162) : grammage pesé, dressage, photo
 | `photo` | bytea | oui |  | personnel |
 | `photo_mime` | text | oui |  |  |
 | `created_at` | timestamptz | non | `now()` |  |
+| `cancelled_at` | timestamptz | oui |  |  |
+| `cancelled_by` | uuid | oui |  |  |
+| `cancel_reason` | text | oui |  | personnel |
 
-Clés étrangères : `checked_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, recipe_id` → recipes(organization_id, id), suppression en cascade ; `recipe_id` → recipes(id), suppression en cascade.
+Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `checked_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, recipe_id` → recipes(organization_id, id), suppression en cascade ; `recipe_id` → recipes(id), suppression en cascade.
 
-Index : `dish_quality_checks_checked_by_fkx` `btree (checked_by)` ; `dish_quality_checks_est_idx` `btree (organization_id, establishment_id, checked_at)` ; `dish_quality_checks_establishment_id_fk_idx` `btree (establishment_id)` ; `dish_quality_checks_pkey` (clé primaire) `btree (id)` ; `dish_quality_checks_recipe_idx` `btree (recipe_id, checked_at)`.
+Index : `dish_quality_checks_cancelled_by_fkx` `btree (cancelled_by)` ; `dish_quality_checks_checked_by_fkx` `btree (checked_by)` ; `dish_quality_checks_est_idx` `btree (organization_id, establishment_id, checked_at)` ; `dish_quality_checks_establishment_id_fk_idx` `btree (establishment_id)` ; `dish_quality_checks_pkey` (clé primaire) `btree (id)` ; `dish_quality_checks_recipe_idx` `btree (recipe_id, checked_at)`.
 
-Contrôles : `dish_quality_checks_weight_ck` `CHECK ((((weight_g IS NULL) OR ((weight_g >= 1) AND (weight_g <= 20000))) AND ((target_weight_g IS NULL) OR ((target_weight_g >= 1) AND (target_weight_g <= 20000)))))`.
+Contrôles : `dish_quality_checks_cancel_ck` `CHECK (((cancelled_at IS NULL) OR ((cancelled_by IS NOT NULL) AND (cancel_reason IS NOT NULL))))` ; `dish_quality_checks_weight_ck` `CHECK ((((weight_g IS NULL) OR ((weight_g >= 1) AND (weight_g <= 20000))) AND ((target_weight_g IS NULL) OR ((target_weight_g >= 1) AND (target_weight_g <= 20000)))))`.
+
+Déclencheurs : `dish_quality_checks_cancel_only`, `dish_quality_checks_no_delete`, `dish_quality_checks_no_truncate`.
 
 <a id="t-duerp_risks"></a>
 

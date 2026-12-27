@@ -5,7 +5,7 @@ import { ZodError } from "zod";
 import { refusPrenom, requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, type Permission } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
-import { QualityError, recordDishCheck, setDishTarget } from "@/lib/services/compliance/dish-quality";
+import { QualityError, cancelDishCheck, recordDishCheck, setDishTarget } from "@/lib/services/compliance/dish-quality";
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { VERDICT_LABEL, deltaText } from "@/lib/quality/dish";
 import type { FormState } from "@/components/ui/action-form";
@@ -71,5 +71,13 @@ export async function setDishTargetAction(_p: FormState, f: FormData): Promise<F
       platingStandard: str(f, "platingStandard"),
     });
     return "Cible du plat enregistrée.";
+  });
+}
+
+export async function cancelDishCheckAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run("haccp.manage", async (ctx) => {
+    await cancelDishCheck(ctx, str(f, "id"), str(f, "reason"));
+    return "Contrôle annulé (il reste visible avec le motif).";
   });
 }
