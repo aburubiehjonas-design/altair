@@ -12,6 +12,7 @@ import { renderPdf, type Block } from "@/lib/documents/pdf";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { listRegister, vigilanceOverview } from "@/lib/services/compliance/registers";
+import { addDays } from "@/lib/team/planning";
 import { viewOf } from "@/lib/modules/packs";
 import { departedEmployees } from "./administratif-formations";
 import { returnedGear } from "./administratif-rendus";
@@ -23,6 +24,8 @@ const R = schema.registerEntries,
 const fr = (iso: string) => iso.split("-").reverse().join("/");
 /** Au-delà, la date dépassée n'est plus rappelée : le prestataire n'intervient sans doute plus. */
 const FORGET_AFTER_DAYS = 180;
+/** Un mois après un départ, l'équipement ne reviendra sans doute plus : la fiche et le registre le disent encore (C06-218). */
+const RETURN_DAYS = 30;
 
 /** Équipements remis, le plus récent d'abord ; les lignes annulées restent en fin de liste. */
 export async function workGear(ctx: AccessContext, establishmentId: string, today: string, dbx: DB = defaultDb) {
@@ -147,11 +150,21 @@ export async function handoversDue(
   );
   const back = await returnedGear(
     organizationId,
-    rows.flatMap((x) => (x.kind === "epi" && x.nextDueOn ? [x.id] : [])),
+    rows.flatMap((x) => (x.kind === "epi" ? [x.id] : [])),
     dbx,
   );
   const seen = new Set<string>();
-  const out = { gear: [] as string[], vigilance: [] as string[] };
+  const out = { gear: [] as string[], vigilance: [] as string[], toReturn: [] as string[] };
+  // Une seule fois par salarié parti, avec son dernier jour.
+  const oldest = addDays(today, -RETURN_DAYS);
+  const leavers = new Set(
+    rows.flatMap((x) => (x.kind === "epi" && x.employeeId && !back.has(x.id) ? [x.employeeId] : [])),
+  );
+  for (const id of leavers) {
+    const on = left.get(id);
+    if (on && on >= oldest) out.toReturn.push(on);
+  }
+  out.toReturn.sort();
   for (const x of rows) {
     const gear = x.kind === "epi";
     if (!gear && (x.topic !== "urssaf" || !followed.has(x.supplierId))) continue;

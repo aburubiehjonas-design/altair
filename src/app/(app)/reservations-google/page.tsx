@@ -13,7 +13,11 @@ import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { googleListingInfo } from "@/lib/services/marketing/seo";
-import { closedElsewhere, openOnGoogle } from "@/lib/services/reservations/reservations-fermetures";
+import {
+  closedElsewhere,
+  closedWeekdaysBookable,
+  openOnGoogle,
+} from "@/lib/services/reservations/reservations-fermetures";
 import { GoogleButtonState } from "./bouton-google";
 import { Chiffres } from "./chiffres";
 import { Clients } from "./clients";
@@ -48,7 +52,7 @@ export default async function ReservationsGooglePage({
   /** Le bouton posé sur la fiche Google relève du marketing : la salle suit ses réservations sans lui (C16-234). */
   const canGoogle = hasPermission(s.ctx, "marketing.view");
   const canManage = hasPermission(s.ctx, "reservations.manage");
-  const [services, online, upcoming, clients, exceptions, listing, shortfalls, elsewhere, stillOpen] =
+  const [services, online, upcoming, clients, exceptions, listing, shortfalls, elsewhere, stillOpen, weekdays] =
     await Promise.all([
       listServices(s.ctx, est.id),
       getOnlineSettings(s.ctx, est.id),
@@ -59,6 +63,7 @@ export default async function ReservationsGooglePage({
       groupShortfalls(s.ctx, est.id, today),
       closedElsewhere(s.ctx, est.id, today),
       openOnGoogle(s.ctx, est.id, today),
+      closedWeekdaysBookable(s.ctx, est.id),
     ]);
   /** Demande de groupe acceptée, venue de Groupes : le formulaire d'ajout s'ouvre rempli. */
   const asked =
@@ -111,6 +116,7 @@ export default async function ReservationsGooglePage({
             listing={listing}
             elsewhere={elsewhere}
             stillOpen={stillOpen}
+            closedWeekdays={weekdays}
             pageCut={pageCut}
             pageUrl={pageUrl}
             canSettings={canSettings}

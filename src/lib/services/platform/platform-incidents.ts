@@ -20,6 +20,7 @@ import {
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { reachedSomeone } from "@/lib/services/core/notification-commun";
 import { assertPlatformAdmin } from "@/lib/services/platform/platform";
+import { altairAdmins } from "@/lib/services/platform/team-notice";
 import { collectChecks } from "@/lib/services/platform/supervision";
 
 const I = schema.platformIncidents;
@@ -100,30 +101,16 @@ async function alertAdmins(tx: Tx, incidentId: string, c: Seen, now: Date): Prom
     )
     .limit(1);
   if (recent) return false;
-  const O = schema.organizations,
-    M = schema.memberships,
-    U = schema.users;
-  const admins = await tx
-    .select({ org: M.organizationId, user: M.userId })
-    .from(M)
-    .innerJoin(U, eq(U.id, M.userId))
-    .innerJoin(O, eq(O.id, M.organizationId))
-    .where(and(eq(U.platformAdmin, true), isNull(U.disabledAt), eq(O.isTest, true), eq(O.isDemo, false)));
   let told = false;
-  for (const org of new Set(admins.map((a) => a.org))) {
-    const r = await dispatchNotification(
-      tx,
-      org,
-      admins.filter((a) => a.org === org).map((a) => a.user),
-      {
-        category: "entraide",
-        kind: "incident_site",
-        title: `${c.status === "panne" ? "Panne" : "À surveiller"} : ${c.label}`,
-        body: c.detail.slice(0, 300),
-        href: "/plateforme/site#incidents",
-        email: false,
-      },
-    );
+  for (const [org, users] of await altairAdmins(tx)) {
+    const r = await dispatchNotification(tx, org, users, {
+      category: "entraide",
+      kind: "incident_site",
+      title: `${c.status === "panne" ? "Panne" : "À surveiller"} : ${c.label}`,
+      body: c.detail.slice(0, 300),
+      href: "/plateforme/site#incidents",
+      email: false,
+    });
     told ||= reachedSomeone(r);
   }
   // Personne ne l'a reçue : l'incident reste à signaler (C16-212).

@@ -2,14 +2,21 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 04 Marketing, tours 63 à 65 (v0.2753) : avis confié et réponse automatique, jours fermés face à la réservation, à la publicité et aux groupes, plats retirés, allergies dans la liste des réservations (C04-293 à C04-298).
 - [x] Audit 360°, chantier 04 Marketing, tour 62 (v0.2735) : jours fermés dans HACCP, sur Google et à la réservation en ligne comparés (C04-291, C04-292).
 - [x] v0.2745.0 : Aide, audit 360°, tours 84 à 86 : cinq guides sur les gestes récents, mots difficiles expliqués.
+- [x] v0.2751.0 : audit 360°, chantier 14, tours 73 à 75 : l'équipe ALTAIR prévenue des gestes des clients, étapes Google Ads à cocher, échéance des coûts annuels (C14-218 à C14-222).
 - [x] v0.2712.0 (audit 360°, chantier 11, tours 78 et 79) : v0.2676 comparée page par page ; 416 pages avec les moteurs de Safari et de Firefox ; bas du menu caché dans Safari sur Mac corrigé.
 - [x] Audit 360°, chantier 04 Marketing, tours 59 à 61 (v0.2716) : groupes et places en ligne, demande de groupe notée en réservation, page fermée avec téléphone, panne du lien d'avis (C04-286 à C04-290).
 - [x] v0.2722.0 : audit 360°, chantier 14, tours 70 à 72 : publications à cocher, rôle en français de chaque table, nouveau prix d'un coût en un geste (C14-214 à C14-217).
 - [x] v0.2730.0 : audit 360°, chantier 03, tours 55 à 57 : même restaurant sur toutes les pages du stock, écart de réception calculé sur les prix connus, choix du restaurant dans l'inventaire express. (C03-316 à C03-320).
 - [x] v0.2734.0 (audit 360°, chantier 11, tours 81 et 82) : sur ordinateur, menu « Mon compte » et bulles « ? » de nouveau contre leur bouton, AltairPDF « Lire » ouvre la page demandée, bulle au doigt bien placée, page Laboratoire à la bonne largeur dans Firefox (C11-124 à C11-127).
 - [x] v0.10740.0 (audit 360°, chantier 11, tours 78 et 79) : v0.2676 comparée page par page ; 416 pages avec les moteurs de Safari et de Firefox ; bas du menu caché dans Safari sur Mac corrigé.
+- [x] v0.2752.0 (audit 360°, chantier 11, tours 83 à 85) : 416 pages ouvertes au 31 décembre, 1er et 4 janvier 2027 ; plafond d'exonération transport de l'année affichée, infobulle des comparaisons juste (C11-128, C11-129).
+- [x] v0.10920.0 (audit 360°, chantier 11, tours 81 et 82) : sur ordinateur, menu « Mon compte » et bulles « ? » de nouveau contre leur bouton, AltairPDF « Lire » ouvre la page demandée, bulle au doigt bien placée, page Laboratoire à la bonne largeur dans Firefox (C11-124 à C11-127).
+- [x] v0.2712.0 (audit 360°, chantier 11, tours 78 et 79) : v0.2676 comparée page par page ; 416 pages avec les moteurs de Safari et de Firefox ; bas du menu caché dans Safari sur Mac corrigé.
+- [x] Audit 360°, chantier 04 Marketing, tours 59 à 61 (v0.2716) : groupes et places en ligne, demande de groupe notée en réservation, page fermée avec téléphone, panne du lien d'avis (C04-286 à C04-290).
+- [x] v0.2722.0 : audit 360°, chantier 14, tours 70 à 72 : publications à cocher, rôle en français de chaque table, nouveau prix d'un coût en un geste (C14-214 à C14-217).
 - [x] v0.2697.0 : audit 360°, chantier 14, tours 68 et 69 : une sélection de texte ne ferme plus une fenêtre, choix de fichier visible au clavier, Photothèque au doigt et saisie protégée (C14-210 à C14-213).
 - [x] Audit 360°, chantier 04 Marketing, tours 55 à 58 (v0.2700) : newsletter non partie dite et renvoyée, échecs Instagram et Facebook séparés, scans du QR code d'avis, client sans e-mail à appeler (C04-276 à C04-282).
 - [x] v0.2702.0 : audit 360°, chantier 13, tours 103 à 105 : séparation des restaurants relue en entier (226 endroits), règle automatique, alerte d'e-mail refusé (C13-221, C13-222).
@@ -76,6 +83,7 @@
 - [x] v0.2486.0 : Aide, audit 360°, tour 62 : trois guides de plus (factures ALTAIR, publication annulée, consommation entre deux inventaires), trois réponses pour les imprévus du service, 101 questions neuves. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
 - [x] v0.2487.0 : audit 360°, chantier 13, tour 87 : mot de passe oublié et connexion, même réponse pour toutes les adresses (C13-197).
 - [x] v0.2496.0 : Aide, audit 360°, tour 63 : aide relue sur les 429 pages, six guides pour les pages qui n'en avaient pas, 37 questions neuves dont 29 dictées ou avec des fautes. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
+- [x] Audit 360°, chantier 08, tours 79 à 81 (v0.2750.0) : durée d'une tâche de l'accueil selon son nombre de gestes, titres urgents entiers au téléphone (C08-241 et C08-242).
 - [x] Audit 360°, chantier 08, tours 76 à 78 (v0.2723.0) : longue tâche urgente commencée dans le temps choisi, homonymes distingués dans la recherche, dernier jour gratuit dit clairement (C08-238 à C08-240).
 - [x] Audit 360°, chantier 08, tours 68 à 72 (v0.2689.0) : accueil et recherche affichés en 4 s même si une table ne répond pas, page rouverte par « retour » remise à jour, onglets fermés à la déconnexion, restaurant en congés dit fermé et reprise rappelée (C08-230 à C08-235).
 - [x] Audit 360°, chantier 08, tours 73 à 75 (v0.2709.0) : sept mots de recherche mènent à la page du geste, même compte des retards HACCP sur l'accueil et le HACCP du jour ; page traduite et accueil ouvert toute la journée vérifiés (C08-236, C08-237).
@@ -203,6 +211,7 @@
 - [x] Audit 360°, chantier 13, tour 53 : saisies effacées à la déconnexion (C13-142), date d'un arrêt pour accident (C13-143). v0.2139.0
 - [x] v0.2658.0 : audit 360° Sécurité, tours 72 et 73, exercices d'évacuation et salariés partis (C06-203 à C06-207).
 - [x] v0.2715.0 : audit 360° Sécurité, tours 78 et 79, équipement rendu et passages prévus dans IA.LTAIR (C06-213, C06-214).
+- [x] v0.2749.0 : audit 360° Sécurité, tours 82 et 83, rappel des équipements à récupérer, devis et garanties dans IA.LTAIR (C06-218 à C06-220).
 - [x] v0.2725.0 : audit 360° Sécurité, tours 80 et 81, équipements à récupérer au départ et prévention dans IA.LTAIR (C06-215 à C06-217).
 - [x] v0.10760.0 : audit 360° Sécurité, tours 78 et 79, équipement rendu et passages prévus dans IA.LTAIR (C06-213, C06-214).
 - [x] v0.2679.0 : audit 360° Sécurité, tours 74 et 75, document unique après un accident et changements avant de publier (C06-208 à C06-210).
@@ -656,7 +665,7 @@
 - [ ] Audit 360°, chantier 16, notifications, tours 83 et 84 : e-mail au client enregistré avec sa réservation, annulation d'un groupe du Club toujours dite, réponse Google abandonnée ou annulée signalée, PDF de l'objectif refait s'il échoue.
 - [x] Audit 360°, chantier 16, notifications, tours 85 et 86 (v0.2697) : document jamais signé signalé à l'expiration, e-mails abandonnés après 7 jours dits une fois par jour, alertes des actualités Google jamais perdues, résumé HACCP du lundi envoyé même si un restaurant est illisible.
 - [x] Audit 360°, chantier 16, notifications, tours 87 et 88 (v0.2727) : DPAE refusée ou sans réponse signalée à celui qui l'a envoyée, lecture Pennylane incomplète dite une fois, commande récurrente non préparée jamais tue.
-- [ ] Audit 360°, chantier 16, notifications, tours 89 et 90 : « prévenu » affiché seulement si quelqu'un a reçu l'alerte (C16-231), planning à signer non reçu nommé (C16-232), deux envois en tout ou rien (C16-233).
+- [x] Audit 360°, chantier 16, notifications, tours 89 et 90 (v0.2753) : « prévenu » affiché seulement si quelqu'un a reçu l'alerte (C16-231), planning à signer non reçu nommé (C16-232), deux envois en tout ou rien (C16-233).
 - [ ] Audit 360°, chantier 16, notifications, tours 91 à 93 : le maître d'hôtel et le serveur ouvrent la page Réservations où mènent leurs alertes (C16-234), clôture Cashpad incomplète dite une fois (C16-235).
 - [x] Audit 360°, chantier 16, notifications, tour 52 (v0.2485) : connexion Apple coupée reprise tout de suite, téléphones Android gardés si Firebase est mal réglé, alertes avant la newsletter, nouveaux essais à l'heure.
 - [x] Audit 360°, chantier 16, notifications, tour 53 (v0.2158) : un seul rappel non lu à la fois pour les papiers, l'entretien, la sécurité et les thermomètres.
