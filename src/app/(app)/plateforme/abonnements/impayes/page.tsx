@@ -11,7 +11,7 @@ import { pageParam, param } from "@/lib/web/params";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState } from "@/components/ui/primitives";
 import { platformMetadata } from "../../metadata";
-import { markTransferAction, undoTransferAction } from "../actions";
+import { markAllTransfersAction, markTransferAction, undoTransferAction } from "../actions";
 import { CreditDialog, INVOICES, InvoicePager, InvoiceSearch, MemberName, smallButton } from "../parts";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR · Impayés");
@@ -30,6 +30,8 @@ export default async function UnpaidPage({
   const payer = (i: (typeof owed)[number]) => i.accountRef;
   const list = invoicesShown(owed, { q, page: pageParam(sp.page), client: (i) => i.buyer.name, payer });
   const debts = owedBy(owed, payer);
+  /** Le bouton « tout réglé » d'un client : une fois, sur sa première facture affichée. */
+  const first = new Map([...list.rows].reverse().map((i) => [payer(i), i.id]));
   const now = new Date();
   const today = parisDay(now);
   return (
@@ -84,6 +86,17 @@ export default async function UnpaidPage({
                         Ce client doit {centsLabel(debt.ttc)} en tout, pour {pluriel(debt.count, "facture")} : un seul
                         virement peut toutes les régler.
                       </p>
+                    )}
+                    {debt.count > 1 && first.get(payer(i)) === i.id && (
+                      <ActionForm
+                        action={markAllTransfersAction}
+                        hidden={{ id: i.id, total: String(debt.ttc) }}
+                        submit={`Virement de ${centsLabel(debt.ttc)} reçu : tout est réglé`}
+                        quoi={i.buyer.name}
+                        pending="…"
+                        confirm={`Un virement de ${centsLabel(debt.ttc)} est bien sur votre compte ? Les ${debt.count} factures de ce client passent en « Payée ».`}
+                        buttonClass={smallButton}
+                      />
                     )}
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge tone={i.blocksFrom && i.blocksFrom > now ? "warning" : "danger"}>

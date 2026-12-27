@@ -5,8 +5,10 @@ import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { RLS_EXEMPT, dbHealth, dbViews } from "@/lib/services/platform/db-explorer";
 import { dbGuardOverview } from "@/lib/services/platform/db-guard";
 import { dbSpeed, type SlowQuery } from "@/lib/services/platform/db-speed";
+import { loadTableRoles } from "@/lib/platform/code-map";
 import { Card, CardTitle, tableClass } from "@/components/ui/primitives";
 import { dateFr, dateTimeFr } from "../../tabs";
+import { TableName } from "../table-name";
 import { READ_ONLY_NOTE, bytes, num } from "../format";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
@@ -24,11 +26,12 @@ const ICON = {
 export default async function DatabaseHealthPage() {
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();
-  const [h, views, guard, speed] = await Promise.all([
+  const [h, views, guard, speed, roles] = await Promise.all([
     dbHealth(s.user.id),
     dbViews(s.user.id),
     dbGuardOverview(s.user.id),
     dbSpeed(s.user.id),
+    loadTableRoles(),
   ]);
   const lastRun = guard.runs[0];
   const delta = (n: number | null) => (n === null ? "—" : `${n >= 0 ? "+" : "−"}${bytes(Math.abs(n))}`);
@@ -137,7 +140,9 @@ export default async function DatabaseHealthPage() {
                 <tbody>
                   {guard.top.map((t) => (
                     <tr key={t.table}>
-                      <td className="break-all font-mono text-xs">{t.table}</td>
+                      <td>
+                        <TableName name={t.table} role={roles[t.table]} />
+                      </td>
                       <td className="whitespace-nowrap text-right tabular-nums">{bytes(t.bytes)}</td>
                       <td className="whitespace-nowrap text-right tabular-nums">{delta(t.week)}</td>
                       <td className="whitespace-nowrap text-right tabular-nums">{delta(t.month)}</td>
@@ -211,8 +216,8 @@ export default async function DatabaseHealthPage() {
             <ul className="list-disc pl-5 text-sm" data-db-seq-scans>
               {speed.seqScans.map((t) => (
                 <li key={t.table}>
-                  <span className="font-mono text-xs">{t.table}</span> · {num(t.seqScans)} lectures complètes ·{" "}
-                  {num(t.liveRows)} lignes
+                  <TableName name={t.table} role={roles[t.table]} />
+                  {num(t.seqScans)} lectures complètes · {num(t.liveRows)} lignes
                 </li>
               ))}
             </ul>
@@ -224,8 +229,9 @@ export default async function DatabaseHealthPage() {
             <ul className="list-disc pl-5 text-sm" data-db-dead-rows>
               {speed.deadRows.map((t) => (
                 <li key={t.table}>
-                  <span className="font-mono text-xs">{t.table}</span> · {num(t.dead)} mortes pour {num(t.live)}{" "}
-                  vivantes · dernier nettoyage {t.lastVacuum ? dateTimeFr(t.lastVacuum) : "jamais"}
+                  <TableName name={t.table} role={roles[t.table]} />
+                  {num(t.dead)} mortes pour {num(t.live)} vivantes · dernier nettoyage{" "}
+                  {t.lastVacuum ? dateTimeFr(t.lastVacuum) : "jamais"}
                 </li>
               ))}
             </ul>
@@ -239,13 +245,13 @@ export default async function DatabaseHealthPage() {
           </CardTitle>
           {views.length ? (
             <>
-              <ViewList list={views.slice(0, VIEWS_SHOWN)} />
+              <ViewList list={views.slice(0, VIEWS_SHOWN)} roles={roles} />
               {views.length > VIEWS_SHOWN ? (
                 <details className="text-sm">
                   <summary className="flex min-h-11 cursor-pointer items-center font-medium text-accent">
                     Voir les {views.length - VIEWS_SHOWN} précédentes
                   </summary>
-                  <ViewList list={views.slice(VIEWS_SHOWN)} />
+                  <ViewList list={views.slice(VIEWS_SHOWN)} roles={roles} />
                 </details>
               ) : null}
             </>
@@ -319,12 +325,14 @@ function IndexList({ list }: { list: { table: string; index: string; bytes: numb
 }
 
 const VIEWS_SHOWN = 8;
-function ViewList({ list }: { list: Awaited<ReturnType<typeof dbViews>> }) {
+function ViewList({ list, roles }: { list: Awaited<ReturnType<typeof dbViews>>; roles: Record<string, string> }) {
   return (
     <ul className="divide-y divide-border" data-db-views>
       {list.map((v, i) => (
         <li key={i} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2 text-sm">
-          <span className="min-w-0 font-mono text-xs font-semibold text-fg wrap-anywhere">{v.table}</span>
+          <span className="min-w-0">
+            {v.table ? <TableName name={v.table} role={roles[v.table]} /> : "Table inconnue"}
+          </span>
           <span className="text-muted">
             {v.who ?? "Compte supprimé"} · {dateTimeFr(v.at)}
           </span>
