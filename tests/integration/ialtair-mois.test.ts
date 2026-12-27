@@ -5,6 +5,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { lirePeriode } from "@/lib/ialtair/periode";
+import { createExpense } from "@/lib/services/finance/expenses";
 import { repondre } from "@/lib/services/steering/ialtair";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -64,6 +65,21 @@ beforeAll(async () => {
       rowHash: `mois-${i}`,
     })),
   );
+  for (const [from, to, amountHt] of [
+    ["2026-10-01", "2026-10-31", "100"],
+    ["2026-11-01", "2026-11-30", "500"],
+    ["2026-12-01", "2026-12-22", "140"],
+  ] as const)
+    await createExpense(A.ctx, {
+      establishmentId: est,
+      category: "rent",
+      label: "Loyer fictif",
+      periodStart: from,
+      periodEnd: to,
+      amountHt,
+      vatRate: "20",
+      dataStatus: "real_unvalidated",
+    });
 });
 afterAll(async () => {
   await pool.end();
@@ -73,7 +89,8 @@ describe("mois par mois", () => {
   it("« quel mois j'ai perdu de l'argent ? » compare les résultats, et non les ventes", async () => {
     const b = await un("quel mois j'ai perdu de l'argent");
     expect(b.titre).toBe("Résultat estimé, mois par mois");
-    expect(b.texte).toContain("novembre 2026");
+    // 400 € de ventes, 500 € de loyer.
+    expect(b.texte).toContain("Un mois en perte estimée : novembre 2026");
     expect(b.tableau!.lignes.map((l) => l[0])).toEqual(["octobre 2026", "novembre 2026"]);
     // Dix mois sans vente : la réponse n'est pas marquée sûre.
     expect(b.certitude).toBe("partielle");
@@ -92,9 +109,9 @@ describe("couverts et résultat par personne", () => {
     expect((await un("ticket moyen le vendredi en général")).texte).toContain("TTC par couvert");
   });
   it("« combien je gagne par client ? » répartit le résultat sur les couverts", async () => {
-    // 5 500 € de ventes, aucune charge connue, 140 couverts.
+    // 5 500 € de ventes, 140 € de loyer, 140 couverts.
     const b = await un("combien je gagne par client");
-    expect(b.texte).toContain("39,29 € HT par couvert");
+    expect(b.texte).toContain("38,29 € HT par couvert");
     expect(b.certitude).toBe("partielle");
   });
   it("le panier « à emporter » dit que le chiffre compte tout", async () => {
