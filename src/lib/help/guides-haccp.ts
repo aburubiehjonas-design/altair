@@ -65,7 +65,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
       "Touchez l'appareil photo à côté de « Bon de livraison ou facture » et prenez le papier en photo.",
       "Choisissez le fournisseur et ce qui est livré : frais, surgelé, sec ou autre.",
       "Répondez « Conforme » ou « Non conforme », puis touchez « Étape suivante ».",
-      "Indiquez les températures demandées et validez.",
+      "Indiquez les températures demandées, cochez « Ma réception est terminée », puis touchez « Valider ».",
     ],
     tip: "Une livraison non conforme ouvre toute seule une action corrective : rien n'est oublié.",
     href: "/haccp/receptions/nouvelle",
@@ -183,7 +183,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Choisissez « Préparations » ou « Produits entamés ».",
       "Touchez le produit, ou cherchez-le par son nom. Un produit entamé absent de la liste s'étiquette au nom que vous tapez.",
-      "Vérifiez la date limite et le nom du préparateur.",
+      "Vérifiez la date limite et le nom du préparateur. ALTAIR ne connaît pas encore ce produit ? Écrivez les « Jours de conservation ».",
       "Choisissez le nombre d'étiquettes, puis imprimez.",
     ],
     tip: "La première fois, touchez « Imprimante » pour choisir votre imprimante et la taille des étiquettes.",
@@ -310,7 +310,8 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Choisissez le contrôle : « Remise en température », « Température à cœur (chaud) » ou « Température à cœur (froid) ».",
       "Écrivez le nom du plat et la température lue au thermomètre à sonde.",
-      "Enregistrez. Pour une remise en température, revenez noter la température de fin : 63 °C au moins, en moins d'une heure.",
+      "Pour une température à cœur, touchez « Enregistrer » : c'est fini.",
+      "Pour une remise en température, touchez « Démarrer », puis revenez noter la température de fin : 63 °C au moins, en moins d'une heure.",
     ],
     href: "/haccp/temperatures-produit",
     open: "Températures produit",
@@ -682,7 +683,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     area: "haccp",
     title: "Noter le passage du laboratoire",
     steps: [
-      "Indiquez la date et ce qui a été prélevé.",
+      "Touchez « Noter un passage », puis indiquez la date et ce qui a été prélevé.",
       "Choisissez le résultat, ou « Résultat attendu » si le rapport n'est pas arrivé.",
       "Ajoutez le rapport en photo ou en PDF, si vous l'avez.",
       "Touchez « Enregistrer le passage ».",

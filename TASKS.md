@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.12310.0 : Aide, audit 360°, tours 96 à 98 : gestes du responsable menés jusqu'au bout, huit guides complétés, 61 questions nouvelles.
 - [x] v0.12010.0 : Aide, audit 360°, tours 93 à 95 : guides rangés par thème, étapes lues à voix haute, signature et pointage du salarié corrigés après essai.
 - [x] v0.11810.0 : Aide, audit 360°, tours 90 à 92 : confier un avis à un collègue, 85 questions nouvelles, guides du salarié rejoués.
 - [x] v0.11380.0 : Aide, audit 360°, tours 87 à 89 : l'aide d'une page mène à tous ses gestes, cinq guides suivis jusqu'au bout.

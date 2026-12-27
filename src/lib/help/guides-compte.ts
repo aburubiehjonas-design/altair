@@ -370,6 +370,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
       "Touchez le bouton de votre magasin d'applications, ou visez le QR code avec le téléphone.",
       "Ouvrez-la : elle demande votre compte ou un code, c'est écrit sous chaque application.",
     ],
+    tip: "Dans l'application, vous restez connecté plusieurs semaines. Dans un navigateur, il faut se reconnecter au bout de quelques heures.",
     href: "/aide/applications",
     open: "Les applications",
     needs: [],
@@ -559,7 +560,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Rouvrez la même page, sur le même appareil et avec le même navigateur.",
       "Fiche technique, commande, facture, avoir, comptage : un message propose de reprendre la saisie. Acceptez.",
-      "Réponse à un avis, texte Instagram, fiche de poste, accident, document administratif, équipement HACCP : il revient seul pendant 30 minutes, si l'onglet est resté ouvert.",
+      "Réponse à un avis, texte Instagram, fiche de poste, accident, panne, contact de l'annuaire, équipement HACCP : il revient seul pendant 30 minutes, si l'onglet est resté ouvert.",
       "Rien ne revient ? Le texte n'a pas été gardé : il faut l'écrire de nouveau.",
       "Vérifiez la saisie retrouvée, puis enregistrez-la.",
     ],

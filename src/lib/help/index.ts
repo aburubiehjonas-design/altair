@@ -649,6 +649,18 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
 /** Questions d'un salarié qui se règlent avec son responsable : l'aide de Mon espace le dit tout de suite. */
 export const SALARIE_ANSWERS: readonly Answer[] = [
   {
+    // Tour 98 : la durée vient de `sessionTtlMs` (services/core/auth.ts) : quelques heures dans un navigateur, 30 à 90 jours dans l'application.
+    words: [
+      "me reconnecter",
+      "rester connecté",
+      "me déconnecte tout",
+      "retaper mon mot de passe",
+      "déconnecté tout le temps",
+    ],
+    unless: ["comment me déconnecter"],
+    text: "Dans un navigateur, ALTAIR vous demande de vous reconnecter au bout de quelques heures. Dans l'application Planning, vous restez connecté plusieurs semaines. Installez-la depuis l'App Store ou Google Play.",
+  },
+  {
     words: [
       "échanger",
       "échange",
