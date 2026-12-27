@@ -99,6 +99,8 @@ export function fromMarketingWaiting(
     waiting?: { bookings: number; href: string; requests: readonly { id: string }[] } | null;
     /** Clients attendus un jour noté fermé (C08-253) : `href` au premier de ces jours. */
     whileClosed?: { count: number; firstDay: string | null; href: string } | null;
+    /** Groupes acceptés, à venir, absents des réservations (C04-324). */
+    toBook?: { count: number; firstDay: string | null; href: string } | null;
     /** Groupes du Club un jour noté fermé (C04-321). */
     groupsClosed?: { count: number; firstDay: string | null; href: string } | null;
     /** Publications Xiaohongshu préparées, dont l'heure n'est pas passée. */
@@ -140,6 +142,23 @@ export function fromMarketingWaiting(
           detail: `le ${dayMonth(w.groupsClosed.firstDay)}, prévenir le Club`,
           href: w.groupsClosed.href,
           action: "Prévenir",
+        },
+      ),
+    );
+  if (w.toBook?.count && w.toBook.firstDay)
+    out.push(
+      line(
+        "marketing-groupes-a-noter",
+        w.toBook.count,
+        { one: "Groupe accepté", many: "Groupes acceptés", end: " à noter dans les réservations" },
+        place,
+        {
+          ...own,
+          level: "temps",
+          minutes: 2 * w.toBook.count,
+          detail: `le ${dayMonth(w.toBook.firstDay)}`,
+          href: w.toBook.href,
+          action: "Noter",
         },
       ),
     );
