@@ -3117,7 +3117,7 @@ const APRES_UNE_REGLE: readonly {
   // « Il manque un cuisinier dimanche », puis « qui peut venir ? » : les personnes libres ce jour-là.
   {
     mots: seule("(?:et )?qui (?:peut|pourrait) (?:venir|remplacer|le remplacer|la remplacer|aider)"),
-    dite: /(?<= |^)manque (?:un |une |deux )(?:cuisini\w+|serveu\w+|commis|plongeu\w+|barman|chef|second|personne)(?= )/,
+    dite: /(?<= |^)assez de monde(?= )|(?<= |^)manque (?:un |une |deux )(?:cuisini\w+|serveu\w+|commis|plongeu\w+|barman|chef|second|personne)(?= )/,
     question: (_, d) =>
       `qui ne travaille pas ${/(?<= |^)(?:demain|ce soir|ce midi|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?= |$)/.exec(d)?.[0] ?? "aujourd hui"}`,
   },
@@ -5906,9 +5906,9 @@ const APRES_UNE_REGLE: readonly {
   // Tour 119.
   {
     mots: seule("(?:et )?(?:ca fait combien |combien )?par jour(?: en moyenne)?|(?:et )?en moyenne par jour"),
-    dite: /(?<= |^)(?:couverts|clients)(?= |$)/,
+    dite: /^(?!.*(?<= |^)(?:seuil|rentab\w*|perdre|gagner|pour|faut|par jour|charges?)(?= |$)).*(?<= |^)(?:couverts|clients)(?= |$)/,
     question: (_, d) =>
-      `combien de couverts par jour en moyenne ${/(?<= |^)(?:en (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)|cette semaine|la semaine derniere|le mois dernier|cette annee|l annee derniere)(?= |$)/.exec(d)?.[0] ?? "ce mois ci"}`,
+      `combien de couverts par jour en moyenne ${/(?<= |^)(?:(?:en |de |d )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)|cette semaine|la semaine derniere|le mois dernier|cette annee|l annee derniere)(?= |$)/.exec(d)?.[0] ?? "ce mois ci"}`,
   },
   {
     mots: seule(

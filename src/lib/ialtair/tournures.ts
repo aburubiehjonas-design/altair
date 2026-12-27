@@ -2182,7 +2182,7 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
   [/^je (?:ne )?(?:sais|me rappelle|me souviens) (?:plus|pas) (combien .+)$/, (m) => m[1]!],
   [/^(?:mon |le |mes |les )?(ca|chiffre(?: d affaires)?|ventes) de la nuit derniere$/, "ventes d hier soir"],
   [
-    /^(?:il )?(?:me |nous )?manque (?:un |une |deux )(?:cuisini\w+|serveu\w+|commis|plongeu\w+|barman|chef|second|extra|personne) ((?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain|ce soir|ce midi)(?: soir| midi| prochain)?)$/,
+    /^(?:il )?(?:me |nous )?manque (?:un |une |deux )(?:cuisini\w+|serveu\w+|commis|plongeu\w+|barman|chef|second|extra|personne) ((?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain)(?: soir| midi| prochain)?)$/,
     (m) => `j ai assez de monde ${m[1]}`,
   ],
   [
