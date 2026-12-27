@@ -27,7 +27,7 @@ export const montantCherche = (q: string): string | null => {
     .trim()
     .replace(/^[+-]\s?/, "")
     .replace(new RegExp(`^${devise}\\s?(?=\\d)(.*)$`, "i"), "$1 €")
-    .replace(/(?<=\d)['’](?=\d{3})/g, " ");
+    .replace(/(\d)['’](?=\d{3})/g, "$1 ");
   // « 1,593.95 » : écriture anglaise, reconnue seulement quand le point des centimes suit.
   const anglais = /^\d{1,3}(?:,\d{3})+\.\d{2}(?!\d)/.exec(t)?.[0];
   const m = new RegExp(
