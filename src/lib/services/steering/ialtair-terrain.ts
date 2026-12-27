@@ -495,16 +495,17 @@ export const livraisons: Reponseur = async (d) => {
   const produit = chez.length
     ? null
     : (/(?<= |^)livree?s? (?:le |la |les |l |du |de la |des )([a-z]{3,})$/.exec(d.texte)?.[1] ?? null);
+  const contenu = /(?<= |^)(?:contient|contiennent|contenu)(?= |$)/.test(d.texte);
   const enRetardDit = /(?<= |^)(?:en retard|retards?)(?= |$)/.test(d.texte);
   const retard = attendues.filter((o) => o.state === "en_retard").length,
     jour = attendues.filter((o) => o.state === "aujourdhui").length;
   return blocChiffres("livraisons", d, null, {
     ...(chez.length ? { titre: `Livraisons : ${chez.join(" et ")}` } : {}),
     texte: attendues.length
-      ? `${enRetardDit ? (retard ? `${pluriel(retard, "livraison en retard", "livraisons en retard")} : ${[...new Set(attendues.filter((o) => o.state === "en_retard").map((o) => o.supplierName))].join(", ")}. En tout : ` : "Aucune livraison en retard. ") : ""}${pluriel(attendues.length, "livraison attendue", "livraisons attendues")}${jour ? `, dont ${jour} aujourd'hui` : ", aucune aujourd'hui"}${retard ? ` et ${retard} en retard` : ""}.`
+      ? `${contenu ? "Je ne lis pas ici la liste des produits : elle est dans la commande. " : ""}${enRetardDit ? (retard ? `${pluriel(retard, "livraison en retard", "livraisons en retard")} : ${[...new Set(attendues.filter((o) => o.state === "en_retard").map((o) => o.supplierName))].join(", ")}. En tout : ` : "Aucune livraison en retard. ") : ""}${pluriel(attendues.length, "livraison attendue", "livraisons attendues")}${jour ? `, dont ${jour} aujourd'hui` : ", aucune aujourd'hui"}${retard ? ` et ${retard} en retard` : ""}.`
       : `Aucune livraison attendue${chez.length ? ` de ${chez.join(" et ")}` : ""}.`,
     chiffres: [],
-    certitude: produit ? "partielle" : "sure",
+    certitude: produit || contenu ? "partielle" : "sure",
     sources: ["Achats › commandes envoyées aux fournisseurs"],
     ...(attendues.length
       ? {
@@ -533,7 +534,10 @@ export const livraisons: Reponseur = async (d) => {
           ]
         : []),
     ],
-    liens: [lienSite(d, "/achats/receptions", "Voir les réceptions")],
+    liens: [
+      ...(contenu ? [{ href: "/achats/commandes", label: "Voir les commandes" }] : []),
+      lienSite(d, "/achats/receptions", "Voir les réceptions"),
+    ],
   });
 };
 
@@ -661,7 +665,7 @@ export const stock: Reponseur = async (d) => {
     texte: !connus.length
       ? "Aucun inventaire validé : je ne connais pas votre stock."
       : total && /(?<= |^)(?:vaut|valeur|argent|euros?|montant)(?= |$)/.test(d.texte)
-        ? `Votre stock vaut environ ${formatEUR(total)} HT.`
+        ? `${d.periode && d.periode.entiere.to < d.today ? `Je ne garde pas la valeur du stock d'une période passée (${minuscule(d.periode.dit)}) : voici celle d'aujourd'hui. ` : ""}Votre stock vaut environ ${formatEUR(total)} HT.`
         : bas.length
           ? `${pluriel(bas.length, "produit")} à recommander, dont ${ruptures} en rupture.`
           : "Aucun produit suivi n'est sous son minimum.",
@@ -1130,6 +1134,10 @@ export const planningPropose: Reponseur = async (d) => {
       : /(?<= |^)(?:assez|suffi\w*)(?= |$)/.test(dit)
         ? "assez"
         : null;
+  // « Pas assez de monde en cuisine » : les heures utiles ne sont pas connues par poste (C15-1069).
+  const poste = sens
+    ? (/(?<= |^)(?:en|au|a la) (cuisine|salle|bar|plonge|caisse)(?= |$)/.exec(dit)?.[1] ?? null)
+    : null;
   const large = prevues > utiles * 1.15;
   const compte = `${heures(prevues)} prévues pour ${heures(utiles)} utiles. `;
   const verdict =
@@ -1140,13 +1148,13 @@ export const planningPropose: Reponseur = async (d) => {
         : sens === "trop"
           ? `${large ? "Oui" : "Non"} : ${compte}`
           : sens === "assez"
-            ? `${prevues >= utiles ? (large ? "Oui, et même plus que d'habitude" : "Oui") : "Non"} : ${compte}`
+            ? `${/(?<= |^)pas assez(?= |$)/.test(dit) ? (prevues >= utiles ? "D'après les ventes prévues, les heures suffisent" : "En effet, il en manque") : prevues >= utiles ? (large ? "Oui, et même plus que d'habitude" : "Oui") : "Non"} : ${compte}`
             : // « Combien de monde il me faut samedi ? » : les heures utiles de ce jour.
               un
               ? `Il faut environ ${heures(utiles)} de travail ce jour-là, et ${heures(prevues)} sont déjà prévues. `
               : "";
   return blocChiffres("planning_propose", d, un ? p : lue, {
-    texte: `${verdict}${texteProposition(proposes, vides, verdict !== "")}`,
+    texte: `${p.entiere.to > addDaysIso(jour, 13) ? `Je regarde une semaine à la fois, du ${frDate(semaine.from)} au ${frDate(semaine.to)}. ` : ""}${poste ? `Je compte toute l'équipe ensemble, je ne sais pas juger « ${poste} » à part. ` : ""}${verdict}${texteProposition(proposes, vides, verdict !== "")}`,
     ...(verdict && sens ? { titre: "Assez de monde ?" } : {}),
     chiffres: [],
     certitude: proposes || verdict ? "partielle" : "absente",
@@ -1161,6 +1169,7 @@ export const planningPropose: Reponseur = async (d) => {
       lignes,
     },
     aSavoir: [
+      ...(poste ? ["Pour un seul poste, ouvrez le planning du jour : il montre qui est prévu à chaque poste."] : []),
       ...[...new Set(props.flatMap((x) => x.r.warnings))].slice(0, 3),
       ...(d.sites.length > sites.length
         ? ["Je prépare 3 établissements à la fois : précisez un nom pour les autres."]

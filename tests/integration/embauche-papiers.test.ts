@@ -1,11 +1,18 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { employeeDossier } from "@/lib/services/team/hr-documents";
+import {
+  availableDocuments,
+  employeeDossier,
+  generateHrDocument,
+  generateOwnDocument,
+  updateEmployer,
+} from "@/lib/services/team/hr-documents";
 import { rhWatch } from "@/lib/services/team/rh-overview";
 import { addContract } from "@/lib/services/team/team-contrats";
 import { createEmployee } from "@/lib/services/team/team";
 import { rhDeadlines } from "@/lib/team/rh-deadlines";
+import { frDate } from "@/lib/team/documents";
 import { addDays } from "@/lib/team/planning";
 import { addWorkingDays } from "@/lib/team/working-days";
 import type { AccessContext } from "@/lib/auth/permissions";
@@ -110,6 +117,91 @@ describe("dossier après une réembauche (C02-227)", () => {
     expect(await status()).toMatchObject({ contrat: "manquant", dpae: "manquant", identite: "ok" });
     await file(id, "contrat", today);
     expect((await status()).contrat).toBe("ok");
+  });
+});
+
+describe("papiers de départ après une réembauche (C12-208)", () => {
+  const fr = (d: number) => frDate(addDays(today, d));
+  const text = async ({ bytes }: { bytes: Uint8Array }) => {
+    const { getDocumentProxy, extractText } = await import("unpdf");
+    return (await extractText(await getDocumentProxy(new Uint8Array(bytes)), { mergePages: true })).text.replace(
+      /\s+/g,
+      " ",
+    );
+  };
+  it("certificat et solde de l'emploi d'avant restent proposés, chacun avec ses dates ; le dossier ne les confond pas", async () => {
+    await updateEmployer(A.ctx, est, {
+      representativeName: "Alex Exemple",
+      representativeTitle: "Gérant",
+      siret: "123 456 789 00007",
+      addressLine: "1 rue Exemple",
+      postalCode: "75000",
+      city: "Paris",
+    });
+    const id = await hire("Rémi", "cdd", -400, -300);
+    await addContract(A.ctx, id, {
+      kind: "cdd",
+      cddReason: "accroissement",
+      startDate: addDays(today, -20),
+      endDate: addDays(today, 90),
+      position: "Chef de rang",
+      weeklyHours: "35",
+      hourlyRateGross: "13",
+    });
+    const rows = await db.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, id));
+    const old = rows.find((c) => c.position === "Serveur")!.id,
+      current = rows.find((c) => c.position === "Chef de rang")!.id;
+    const papers = (await availableDocuments(A.ctx, id))
+      .filter((d) => d.kind === "certificat" || d.kind === "solde_tout_compte")
+      .map((d) => [d.kind, d.contractId]);
+    expect(papers).toEqual([
+      ["solde_tout_compte", current],
+      ["solde_tout_compte", old],
+      ["certificat", old],
+    ]);
+    const settlement = await text(await generateHrDocument(A.ctx, id, "solde_tout_compte", old));
+    expect(settlement).toContain(fr(-300));
+    expect(settlement).not.toContain(fr(90));
+    expect(await text(await generateHrDocument(A.ctx, id, "solde_tout_compte", current))).toContain(fr(90));
+    await expect(generateHrDocument(A.ctx, id, "solde_tout_compte", crypto.randomUUID())).rejects.toThrow(
+      /introuvable/,
+    );
+    // Mon espace : la personne reprend elle-même le certificat de son emploi terminé.
+    await db.update(schema.employees).set({ userId: A.ctx.userId }).where(eq(schema.employees.id, id));
+    expect(await text(await generateOwnDocument(A.ctx, "certificat"))).toContain(fr(-300));
+    // Le solde de l'ancien emploi, signé aujourd'hui, ne vaut pas pour l'emploi en cours.
+    const stc = async () => (await employeeDossier(A.ctx, id)).items.find((i) => i.code === "stc")?.status;
+    const before = await stc();
+    const request = {
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      employeeId: id,
+      kind: "solde_tout_compte",
+      title: "Solde fictif",
+      fileName: "solde.pdf",
+      documentPdf: Buffer.from("%PDF"),
+      documentSha256: "x",
+      status: "signe",
+      signerEmail: "remi@exemple.fr",
+      employerName: "Papiers SAS",
+      expiresAt: new Date(`${addDays(today, 20)}T12:00:00Z`),
+      signedAt: new Date(),
+      createdBy: A.ctx.userId,
+    };
+    await db.insert(schema.signatureRequests).values({ ...request, contractId: old, tokenHash: "solde-ancien" });
+    expect(await stc()).toBe(before);
+    expect(before).not.toBe("ok");
+  });
+
+  it("avertissement : des faits d'avant l'embauche en cours sont refusés (C12-209)", async () => {
+    const id = await hire("Zoé", "cdi", -30, null);
+    const warn = (d: number) =>
+      generateHrDocument(A.ctx, id, "avertissement", null, undefined, {
+        warningKind: "retard",
+        date: addDays(today, d),
+      });
+    await expect(warn(-31)).rejects.toThrow(/antérieurs à l'embauche/);
+    expect((await warn(-30)).bytes.length).toBeGreaterThan(1000);
   });
 });
 

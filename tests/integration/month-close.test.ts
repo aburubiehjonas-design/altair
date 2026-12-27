@@ -294,3 +294,39 @@ describe("RH › Fin de mois", () => {
     await expect(closeMonth(A.ctx, { establishmentId: est, month: "2025-03" })).rejects.toThrow(/rien à envoyer/);
   });
 });
+
+it("extra revenu trois fois : chaque venue part à la comptable, une seule mission sans DPAE suffit à alerter (C12-227)", async () => {
+  const days = ["2026-10-03", "2026-10-10", "2026-10-17"];
+  const extra = { kind: "extra" as const, position: "Serveur", hourlyRateGross: "12" };
+  const { id } = await createEmployee(A.ctx, {
+    establishmentId: est,
+    team: "Salle",
+    firstName: "Léo",
+    birthName: "Fictif",
+    contract: { ...extra, startDate: days[0]!, endDate: days[0]! },
+  });
+  const K = schema.employeeContracts;
+  const [first] = await db.select().from(K).where(eq(K.employeeId, id));
+  // Seule la première mission n'est pas déclarée : le contrôle ne regardait que la dernière.
+  await db.insert(K).values(
+    days.slice(1).map((day) => ({
+      ...first!,
+      id: undefined,
+      startDate: day,
+      endDate: day,
+      dpaeStatus: "enregistree",
+      dpaeDeclaredOn: day,
+    })),
+  );
+  const v = await monthCloseView(A.ctx, est, "2026-10");
+  expect(v.rows.find((r) => r.employeeId === id)!.values.mouvement).toBe(
+    "Entrées les 03/10, 10/10 et 17/10 · Sorties les 03/10, 10/10 et 17/10",
+  );
+  expect(v.checks.find((c) => c.key === "dpae")!.detail).toContain("Léo");
+  expect(v.checks.find((c) => /solde de tout compte/.test(c.detail))!.detail).toContain(
+    "Léo Fictif les 03/10, 10/10 et 17/10",
+  );
+  await db.update(K).set({ dpaeStatus: "enregistree", dpaeDeclaredOn: days[0] }).where(eq(K.id, first!.id));
+  const after = (await monthCloseView(A.ctx, est, "2026-10")).checks.find((c) => c.key === "dpae");
+  expect(after?.detail ?? "").not.toContain("Léo");
+});

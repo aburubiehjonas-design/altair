@@ -4,6 +4,7 @@
  * Envoi au fournisseur : seulement quand la personne valide la commande (v0.196), par la boîte d'envoi de l'organisation
  * (Réglages › E-mails) à l'adresse de la fiche fournisseur ; sinon e-mail prérempli ou bon imprimable.
  */
+import { orderMailboxes } from "@/lib/purchasing/order-mailboxes";
 import { orderPack } from "@/lib/purchasing/pack-count";
 import { francoOf, francoStatus, francoAmount, type FrancoLine } from "@/lib/purchasing/franco";
 import { customerRefFor } from "@/lib/services/purchasing/supplier-customer-refs";
@@ -595,7 +596,15 @@ export async function sendOrder(
           );
         await tx
           .update(schema.purchaseOrders)
-          .set({ status: "sent", number, orderedAt: new Date(), sentCustomerRef: customerRef, updatedAt: new Date() })
+          .set({
+            status: "sent",
+            number,
+            orderedAt: new Date(),
+            sentCustomerRef: customerRef,
+            updatedAt: new Date(),
+            // Écrit avec l'envoi : une coupure juste après laissait une commande partie sans dire qui l'a validée (C13-226).
+            ...(opts.approved ? { approvedAt: new Date(), approvedBy: ctx.userId } : {}),
+          })
           .where(eq(schema.purchaseOrders.id, id));
         await writeAudit(tx, {
           organizationId: ctx.organizationId,
@@ -606,6 +615,15 @@ export async function sendOrder(
           before: { status: o.status },
           after: { status: "sent", number, customerRef: customerRef || null },
         });
+        if (opts.approved)
+          await writeAudit(tx, {
+            organizationId: ctx.organizationId,
+            userId: ctx.userId,
+            action: "purchase_order.approve",
+            entityType: "purchase_order",
+            entityId: id,
+            after: { number, totalHt: o.totalHt, costCenter: o.costCenter },
+          });
         await settleNotifications(tx, ctx.organizationId, { kinds: ["commande_a_valider"], href: orderHref(id) });
         // Envoyée depuis le bon par un responsable, sans passer par « Valider » : la personne qui attendait l'apprend aussi.
         if (o.approvalRequestedAt && o.approvalRequestedBy)
@@ -684,7 +702,7 @@ async function notifyApproval(
   const ids = to.filter((u) => u !== ctx.userId);
   if (!ids.length) return;
   const [sup] = await dbx
-    .select({ name: schema.suppliers.name })
+    .select({ name: schema.suppliers.name, email: schema.suppliers.email, orderEmail: schema.suppliers.orderEmail })
     .from(schema.suppliers)
     .where(eq(schema.suppliers.id, o.supplierId));
   const name = sup?.name ?? "fournisseur";
@@ -693,13 +711,17 @@ async function notifyApproval(
     kind === "commande_a_valider"
       ? `Commande à valider : ${name} (${total})`
       : kind === "commande_validee"
-        ? `Commande ${name} validée et envoyée`
+        ? `Commande ${name} validée`
         : `Commande ${name} refusée`;
   await dispatchNotification(dbx, ctx.organizationId, ids, {
     category: "achats",
     kind,
     title,
-    body: detail,
+    // Sans adresse, aucun e-mail n'est parti : la personne qui a passé la commande doit le savoir (C03-329).
+    body:
+      kind === "commande_validee" && !(sup && orderMailboxes(sup).length)
+        ? `${detail ?? ""} Ce fournisseur n'a pas d'adresse e-mail : transmettez-lui le bon.`.trim()
+        : detail,
     establishmentId: o.establishmentId,
     href: orderHref(o.id),
   });
@@ -767,22 +789,7 @@ export async function approveOrder(
   assertPermission(ctx, "purchases.approve");
   const o = await mustLoad(ctx, id, dbx, ["draft"]);
   if (!o.approvalRequestedAt) throw new OrderError("Cette commande n'attend pas de validation.");
-  const number = await sendOrder(ctx, id, dbx, { approved: true, seenTotalHt });
-  await dbx.transaction(async (tx) => {
-    await tx
-      .update(schema.purchaseOrders)
-      .set({ approvedAt: new Date(), approvedBy: ctx.userId, updatedAt: new Date() })
-      .where(eq(schema.purchaseOrders.id, id));
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "purchase_order.approve",
-      entityType: "purchase_order",
-      entityId: id,
-      after: { number, totalHt: o.totalHt, costCenter: o.costCenter },
-    });
-  });
-  return number;
+  return sendOrder(ctx, id, dbx, { approved: true, seenTotalHt });
 }
 
 /** Refus : la commande redevient un brouillon modifiable, avec le motif affiché à la personne qui l'a passée. */

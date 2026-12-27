@@ -6,7 +6,7 @@ import { endAfterAmendments, isActiveOn } from "@/lib/team/hr";
 import { addDays, ageOn } from "@/lib/team/planning";
 import type { sickReturnsTold } from "@/lib/services/team/sick-return";
 import { computeCp, sickReturnOf, type LeaveUnit } from "@/lib/team/leave";
-import { splitLeave } from "@/lib/team/leave-split";
+import { longLeaveMissing, splitLeave } from "@/lib/team/leave-split";
 import { addWorkingDays } from "@/lib/team/working-days";
 import type { holidayRights } from "@/lib/services/team/holiday-rights";
 import type { studentHours } from "@/lib/services/team/student-hours";
@@ -154,6 +154,10 @@ export function presentEmployee(e: Employee, own: Contract[], cur: Contract, r: 
     splitDays: cp.eligible
       ? splitLeave({ absences: ownAbs, adjustments: adj, unit: r.unit, today: r.today })?.extra
       : undefined,
+    longLeaveMissing:
+      cp.eligible &&
+      !cp.toConfirm &&
+      longLeaveMissing({ absences: ownAbs, unit: r.unit, today: r.today, left: cp.balancePrev }),
     holidayDueHalves: r.holidays?.get(e.id)?.previous.dueHalves,
     bankYearEnd: b ? b.projected - (b.reportedOut ?? 0) : null,
     // Information déjà donnée pour ce retour : plus rien à faire.

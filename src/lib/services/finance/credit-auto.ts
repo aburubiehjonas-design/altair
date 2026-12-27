@@ -22,6 +22,7 @@ import {
   CreditRequestError,
   MAX_CREDIT_PHOTOS,
   addCreditPhoto,
+  AUTO_CREDIT_COMMENT,
   createCreditRequest,
   creditLineAmount,
   creditRequestEmailText,
@@ -34,7 +35,6 @@ import { connu } from "@/lib/format/dictionnaire";
 import { Money, formatEUR } from "@/lib/finance";
 
 const parisToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
-export const AUTO_CREDIT_COMMENT = "Créée automatiquement à la réception : écarts entre la livraison et la commande.";
 
 interface NotePage {
   bytes: Uint8Array;

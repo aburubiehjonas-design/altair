@@ -69,7 +69,7 @@ export default async function PlatformSecurityPage() {
                     {e.count ? (
                       <Link
                         href={`/plateforme/base-de-donnees/qui-a-fait-quoi?q=${e.action}`}
-                        className="inline-flex min-h-6 min-w-0 flex-1 items-center text-accent hover:underline pointer-coarse:min-h-11"
+                        className="inline-flex min-h-8 min-w-0 flex-1 items-center text-accent hover:underline pointer-coarse:min-h-11"
                       >
                         {e.label}
                       </Link>
@@ -109,7 +109,7 @@ export default async function PlatformSecurityPage() {
               </ul>
               <Link
                 href="/plateforme/journal"
-                className="mt-3 inline-flex min-h-6 items-center text-sm font-medium text-accent hover:underline pointer-coarse:min-h-11"
+                className="mt-3 inline-flex min-h-8 items-center text-sm font-medium text-accent hover:underline pointer-coarse:min-h-11"
               >
                 Voir leurs actions
               </Link>
@@ -126,7 +126,7 @@ export default async function PlatformSecurityPage() {
                         {a.organizationId ? (
                           <Link
                             href={`/plateforme/${a.organizationId}`}
-                            className="inline-flex min-h-6 items-center font-medium text-accent hover:underline pointer-coarse:min-h-11"
+                            className="inline-flex min-h-8 items-center font-medium text-accent hover:underline pointer-coarse:min-h-11"
                           >
                             {a.organization}
                           </Link>

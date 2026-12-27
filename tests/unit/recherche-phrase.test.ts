@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isQuestion, namedPart, withoutPeriod } from "@/lib/search/phrase";
+import { isQuestion, namedPart, separateWords, withoutPeriod } from "@/lib/search/phrase";
 
 /** Audit 360° chantier 08, tour 19 : une phrase ne trouvait aucune fiche. */
 describe("phrase tapée dans la recherche", () => {
@@ -31,6 +31,31 @@ describe("phrase tapée dans la recherche", () => {
     ["facture DEMO-F-110 du 14/12", "DEMO-F-110", ["factures", "pennylane"]],
     ["nouvelle commande boucherie", "boucherie", ["commandes", "receptions", "fournisseurs"]],
   ])("« %s » cherche « %s »", (q, name, families) => expect(namedPart(q)).toEqual({ name, families }));
+
+  // C08-251 : le nom suffit, la période ou l'état écrits à côté ne sont pas dans la même colonne.
+  it.each([
+    ["facture boucherie 12/12", "boucherie"],
+    ["facture boucherie du 12 décembre", "boucherie"],
+    ["facture boucherie 2026", "boucherie"],
+    ["congés Camille 2026", "Camille"],
+    ["planning Camille lundi", "Camille"],
+    ["factures impayées boucherie", "boucherie"],
+    ["commande boucherie en attente", "boucherie"],
+    ["température frigo 1 hier", "frigo 1"],
+    ["ventes du 12 décembre 2026", "12 décembre 2026"],
+    ["ventes de décembre 2026", "décembre 2026"],
+  ])("« %s » cherche « %s »", (q, name) => expect(namedPart(q)?.name).toBe(name));
+
+  // C08-252 : dernier recours, mot par mot.
+  it.each([
+    ["beurre crèmerie", ["beurre", "crèmerie"]],
+    ["boucherie et crèmerie", ["boucherie", "crèmerie"]],
+    ["facture cave 185,26", ["185,26", "cave"]],
+    ["cave fictive 185,26 €", ["185,26€", "cave", "fictive"]],
+    ["Camille", []],
+    ["facture Camille", []],
+    ["le la", []],
+  ])("« %s » se cherche mot par mot : %j", (q, words) => expect(separateWords(q)).toEqual(words));
 
   it("rien à retirer, ou rien qui reste : pas de seconde recherche", () => {
     expect(namedPart("saumon fumé")).toBeNull();

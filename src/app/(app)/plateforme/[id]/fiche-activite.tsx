@@ -84,7 +84,7 @@ export function ModulesEtUsage({ c, packs, usage }: Pick<FicheClient, "c" | "pac
       {usage.requests.total > 0 && (
         <Link
           href={`/plateforme/demandes?filtre=toutes&client=${c.id}`}
-          className="mt-1 inline-flex min-h-6 items-center text-sm font-medium text-accent hover:underline pointer-coarse:min-h-11"
+          className="mt-1 inline-flex min-h-8 items-center text-sm font-medium text-accent hover:underline pointer-coarse:min-h-11"
         >
           {pluriel(num(usage.requests.total), "demande envoyée", "demandes envoyées")}
           {usage.requests.waiting ? `, ${usage.requests.waiting} à traiter` : ""}

@@ -77,6 +77,20 @@ export function daysToBirthday(birthday: string, today: string): number {
   return d >= 0 ? d : daysBetween(today, at(y + 1));
 }
 
+/** Jours autour de la réservation où l'anniversaire du client est rappelé à l'équipe. */
+const BIRTHDAY_NEAR = 3;
+/** Date où l'anniversaire est fêté, si elle tombe à trois jours au plus de `day` ; sinon null (C04-311). */
+export function birthdayNear(birthday: string | null, day: string): string | null {
+  if (!birthday) return null;
+  const from = new Date(`${day}T00:00:00Z`);
+  from.setUTCDate(from.getUTCDate() - BIRTHDAY_NEAR);
+  const start = from.toISOString().slice(0, 10);
+  const n = daysToBirthday(birthday, start);
+  if (n > 2 * BIRTHDAY_NEAR) return null;
+  from.setUTCDate(from.getUTCDate() + n);
+  return from.toISOString().slice(0, 10);
+}
+
 export interface AudienceStats {
   tags?: readonly string[];
   vip: boolean;

@@ -68,6 +68,9 @@ describe("alertes sanitaires", () => {
     const declare = (sickCount: string) =>
       startTiacSuspicion(cook, { establishmentId: est, mealDate: meal, dishes: "Blanquette", sickCount });
     const first = await declare("2");
+    const [alerte] = await notes(A.ctx.userId, "tiac");
+    // C16-241 : le danger d'abord, « Le Comptoir : Suspicion d'intoxication (TIAC) : repas du… » le repoussait après le nom du lieu.
+    expect(alerte!.title).toMatch(/^Suspicion d'intoxication (à|au|aux|chez) .+ : repas du \d{2}\/\d{2}\/\d{4}$/);
     expect(await notes(A.ctx.userId, "tiac")).toHaveLength(1);
     // Même déclaration renvoyée : ni deuxième écart, ni deuxième message.
     expect((await declare("2")).actionId).toBe(first.actionId);
@@ -85,7 +88,10 @@ describe("alertes sanitaires", () => {
     await startSupplierRecall(cook, { establishmentIds: [est], product: "Reblochon", lot: "RB-77" });
     const got = await notes(A.ctx.userId, "rappel_fournisseur");
     expect(got).toHaveLength(1);
-    expect(got[0]!.title).toContain("Reblochon");
+    expect(got[0]!.title).toMatch(/^Rappel fournisseur (à|au|aux|chez) .+ : Reblochon \(lot RB-77\)$/);
+    // Rien de noté ne veut pas dire rien en réserve : « 0 livraison, 0 étiquette » rassurait à tort.
+    expect(got[0]!.body).toContain("Aucune trace de ce lot dans ALTAIR ici : vérifiez les réserves");
+    expect(got[0]!.body).not.toContain("0 livraison");
     expect(got[0]!.href).toBe(`/haccp/actions-correctives?e=${est}`);
   });
 });

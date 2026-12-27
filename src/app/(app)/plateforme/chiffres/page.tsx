@@ -64,9 +64,9 @@ export default async function PlatformDataRoomPage() {
         </ul>
         <p className="mt-2 text-xs text-muted">
           Actif = au moins une action enregistrée (relevé, commande, planning…), hors inscription, connexions,
-          automatismes et assistance ALTAIR. Comptes suspendus parmi les ouverts : {nf.format(d.accounts.suspended)} ·
-          comptes supprimés depuis l&apos;ouverture : {nf.format(d.accounts.deleted)} · fermetures demandées :{" "}
-          {nf.format(d.accounts.closing)}.
+          automatismes et assistance ALTAIR. Parmi les ouverts : {pluriel(nf.format(d.accounts.suspended), "suspendu")}{" "}
+          et {pluriel(nf.format(d.accounts.closing), "fermeture demandée", "fermetures demandées")}. Supprimés depuis
+          l&apos;ouverture : {nf.format(d.accounts.deleted)}.
         </p>
       </section>
 
