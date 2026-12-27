@@ -2,14 +2,14 @@
  * « On n'arrive pas à… » dit pendant une urgence (audit 360°, CA15-201 et CA15-202) : le geste qui échoue dit le danger.
  * Règles lues après les cas plus précis d'`urgences.ts`, sur les mots écrits par la personne. Sources lues le 27/12/2026.
  */
+import { UNE_PERSONNE } from "./personnes-dites";
 import { mots, type RegleDite } from "./regles-dites";
 import type { Definition } from "./savoir";
 
 /** Un geste qui échoue : « on n'arrive pas à », « impossible de », « je ne peux plus ». */
 const ECHEC =
   "(?:arriv\\w*|parvien\\w*|reussi\\w*) (?:toujours |vraiment |meme )?(?:pas|plus) (?:a|de)|impossible (?:de|d)|(?:peux|peut|pouvons|peuvent) (?:toujours |vraiment )?(?:pas|plus)";
-const QUI =
-  "clients?|clientes?|enfants?|bebe|fils|fille|garcon|dame|monsieur|femme|homme|mari|personne|quelqu un|gens|serveu\\w*|cuisini\\w*|commis|plongeu\\w*|barman|barmaid|chef|cheffe|second|apprentie?|stagiaire|livreur|equipier|equipiere|salariee?s?|employee?s?|collegue|convive|voisine?|patron|patronne";
+const QUI = UNE_PERSONNE;
 const LIEU_CLOS =
   "chambres? (?:froides?|negatives?|positives?)|congelateur|cave|reserve|toilettes|wc|vestiaires?|ascenseur|monte charge|local \\w+|sous sol|bureau|cuisine|placard";
 const PAS_UNE_PERSONNE =
@@ -102,6 +102,7 @@ const MASSAGE: Definition = {
 /** Les définitions déjà écrites dans `urgences.ts`, réutilisées ici. */
 export interface Connues {
   inconsciente: Definition;
+  vaTresMal: Definition;
   enfermee: Definition;
   blessee: Definition;
   saigne: Definition;
@@ -110,6 +111,40 @@ export interface Connues {
 }
 
 export const urgencesBloquees = (d: Connues): readonly RegleDite[] => [
+  // « Une dame ne répond plus », « une vieille dame ne bouge plus », « un homme est tombé raide » (CA15-204, CA15-205).
+  {
+    si: [
+      mots(
+        `(?:${QUI}) (?:\\w+ ){0,6}?(?:ne |n )?(?:repond|reagit|bouge|respire) (?:plus|pas)|(?:il|elle) (?:ne |n )?(?:bouge|reagit) (?:plus|pas)|(?:${QUI}|il|elle) (?:\\w+ ){0,6}?(?:tombee?|ecroulee?|effondree?|etendue?|allongee?) (?:raide|d un coup|comme une masse|sans connaissance)|(?:${QUI}|il|elle) (?:\\w+ ){0,5}?s est (?:ecroule|effondre)e?`,
+      ),
+    ],
+    sauf: mots(
+      `${PAS_UNE_PERSONNE}|fournisseurs?|e ?mails?|mails?|telephone|appels?|messages?|sms|texto|relances?|devis|courriers?|reservations?|commandes?|annonces?|factures?|avis|francais|anglais|langue|service apres vente|sav|banque|loyer|proprietaire|bailleur|en larmes|en pleurs|absente?s?|injoignable|pas venue?|planning`,
+    ),
+    dit: d.inconsciente,
+  },
+  // Les signes d'un AVC : le visage, la bouche, la parole, un côté du corps (CA15-205).
+  {
+    si: [
+      mots(
+        `paralysee?s?|(?:${QUI}|il|elle) (?:\\w+ ){0,4}?(?:ne |n )?parle (?:plus|pas)$|(?:bouche|visage|levre|joue|oeil|paupiere) (?:\\w+ ){0,3}?(?:tombe\\w*|pend|tordue?|deformee?|de travers|affaissee?)|(?:parle|parler|articule|s exprime) (?:\\w+ )?(?:bizarre\\w*|bizarre|de travers|n importe comment|mal d un coup|soudain\\w*|difficilement)|(?:mots|paroles|phrases) (?:incomprehensibles?|qui (?:n ont|ont) (?:pas|aucun) (?:de )?sens)|(?:sent|sens) plus (?:\\w+ )?(?:moitie|cote) (?:du|de son|gauche|droite?)|(?:bras|jambe) (?:\\w+ ){0,2}?(?:molle?|sans force|engourdie?)`,
+      ),
+    ],
+    sauf: mots(`${PAS_UNE_PERSONNE}|service|greve|activite|entreprise|rideau|affiche|tablette|traduction`),
+    dit: d.vaTresMal,
+  },
+  // « Quelqu'un ne va pas bien du tout », « mamie est tombée et ne se relève pas ».
+  {
+    si: [
+      mots(
+        `(?:${QUI}) (?:\\w+ ){0,6}?(?:(?:ne |n )?(?:va|vont|est) (?:pas|plus) (?:bien|tres bien)|(?:va|vont|se sent|se sentent) (?:tres |vraiment |super )?mal|(?:ne |n )?se (?:releve|leve|sent) (?:pas|plus)(?: bien)?|(?:est |a l air )(?:tres |toute? )?(?:pale|livide|confuse?|desorientee?|tremblante?))|(?:il|elle) (?:ne |n )?se (?:releve pas|releve plus|sent pas bien|sent mal)|je (?:ne )?me sens (?:pas (?:tres )?bien|(?:tres |vraiment )?mal)`,
+      ),
+    ],
+    sauf: mots(
+      `${PAS_UNE_PERSONNE}|contente?s?|motivee?s?|moral|avec (?:l |le |la |son |sa )\\w+|sa table|son plat|commande`,
+    ),
+    dit: d.blessee,
+  },
   // « On n'arrive pas à réveiller un client » : la personne, et non les couverts.
   {
     si: [
@@ -142,7 +177,7 @@ export const urgencesBloquees = (d: Connues): readonly RegleDite[] => [
       ),
     ],
     sauf: mots(
-      `${PAS_UNE_PERSONNE}|steaks?|viandes?|fromages?|roquefort|vins?|cocktails?|uniformes?|tabliers?|chemises?|vestes?|nappes?|assiettes?|equipe|entreprise|restaurant|affaire|cuisson|rouge a levres`,
+      `${PAS_UNE_PERSONNE}|steaks?|viandes?|fromages?|roquefort|vins?|cocktails?|service|salle|resto|commerce|moteur|voiture|frigos?|fours?|machine|appareil|uniformes?|tabliers?|chemises?|vestes?|nappes?|assiettes?|equipe|entreprise|restaurant|affaire|cuisson|rouge a levres`,
     ),
     dit: RESPIRE_MAL,
   },
