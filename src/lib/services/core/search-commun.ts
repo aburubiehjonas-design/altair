@@ -57,6 +57,8 @@ export type SearchGroup = {
   loose?: boolean;
   /** Ne répond qu'à un mot de la phrase tapée. */
   partial?: boolean;
+  /** Vrai quand aucune fiche ne contient toute la phrase : celles-ci n'en contiennent qu'un mot (C08-252). */
+  split?: boolean;
   /** Vrai quand le premier résultat porte exactement le titre tapé. */
   exact?: boolean;
   /** Vrai quand la période a été retirée pour trouver ces pages : une réponse à la phrase entière passe devant. */

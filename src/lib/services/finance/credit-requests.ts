@@ -27,6 +27,11 @@ import { motifSaisi } from "@/lib/format/motif";
 
 export class CreditRequestError extends DomainError {}
 
+/** Commentaire d'une demande préparée toute seule à la réception : une note pour l'équipe, jamais écrite au fournisseur. */
+export const AUTO_CREDIT_COMMENT = "Créée automatiquement à la réception : écarts entre la livraison et la commande.";
+/** Commentaire à montrer au fournisseur (e-mail et PDF), ou null. */
+export const supplierComment = (comment: string | null) => (comment === AUTO_CREDIT_COMMENT ? null : comment);
+
 export type CreditStatus = "open" | "sent" | "partial" | "accepted" | "refused" | "cancelled";
 export const CREDIT_STATUS_LABELS: Record<CreditStatus, string> = {
   open: "À envoyer",
@@ -988,7 +993,7 @@ export function creditRequestEmailText(r: NonNullable<Awaited<ReturnType<typeof 
       ...lines,
       ``,
       `Total demandé : ${eur(r.req.totalHt)} € HT.`,
-      r.req.comment ? `Commentaire : ${r.req.comment}` : "",
+      supplierComment(r.req.comment) ? `Commentaire : ${r.req.comment}` : "",
       ``,
       `Cordialement,`,
     ]

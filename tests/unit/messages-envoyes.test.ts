@@ -3,12 +3,14 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { freeEndingMail, invoiceMail } from "@/lib/mail/billing-messages";
-import { appInstallMail, ibanChangeMail } from "@/lib/mail/messages";
+import { appInstallMail, ibanChangeMail, signatureDoneMail, signatureReminderMail } from "@/lib/mail/messages";
 import { brandedHtml, textToHtml } from "@/lib/mail/layout";
 import { dateFr, premierDuMois } from "@/lib/format/premier-du-mois";
 import { pluriel } from "@/lib/format/pluriel";
 import { depuisAppareil } from "@/lib/services/account/login-devices";
-import { creditRequestEmailText } from "@/lib/services/finance/credit-requests";
+import { AUTO_CREDIT_COMMENT, creditRequestEmailText } from "@/lib/services/finance/credit-requests";
+import { advanceNotice } from "@/lib/services/team/payroll-deductions";
+import { periodLabel } from "@/lib/services/team/planning-signatures";
 
 const sources = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
@@ -135,6 +137,43 @@ describe("messages envoyés", () => {
     const { body } = creditRequestEmailText(r, "Le Bistrot");
     expect(body).toContain("2 kg × 3,20 € = 6,40 € HT");
     expect(body).toContain("2 kg × 0,1234 €");
+  });
+  it("la note écrite par ALTAIR pour l'équipe ne part pas au fournisseur", () => {
+    const demande = (comment: string) =>
+      creditRequestEmailText(
+        {
+          req: { number: "DA-2", totalHt: "8.00", comment },
+          order: null,
+          invoice: null,
+          establishmentName: "Le Bistrot",
+          lines: [],
+        } as unknown as Parameters<typeof creditRequestEmailText>[0],
+        "Le Bistrot",
+      ).body;
+    expect(AUTO_CREDIT_COMMENT).toMatch(/^Créée automatiquement/);
+    expect(demande(AUTO_CREDIT_COMMENT)).not.toContain("Créée automatiquement");
+    expect(demande("Livreur prévenu")).toContain("Commentaire : Livreur prévenu");
+  });
+  it("les e-mails de signature mènent à l'onglet Documents, pas à un écran qui n'existe pas", () => {
+    const at = new Date("2026-12-27T09:00:00Z");
+    const base = { firstName: "Léa", title: "Avenant", organization: "Le Bistrot", sender: "Le Bistrot" };
+    for (const { text } of [
+      signatureReminderMail({ ...base, link: "https://exemple.test/s", expiresAt: at }),
+      signatureDoneMail({ ...base, signedAt: at, forEmployer: false, employee: "Léa" }),
+    ]) {
+      expect(text).toContain("onglet Documents");
+      expect(text).not.toContain("Mon profil");
+    }
+  });
+  it("une demande d'acompte dit de quelle paie il s'agit", () => {
+    const { body } = advanceNotice({ firstName: "Léa", lastName: "Fictive" }, "300.00", "2026-10");
+    expect(body).toMatch(/sur la paie d'octobre 2026$/);
+  });
+  it("une période n'écrit le mois et l'année qu'une fois, sauf quand ils changent", () => {
+    expect(periodLabel("semaine", "2027-02-01", "2027-02-07")).toBe("semaine du 1er au 7 février 2027");
+    expect(periodLabel("semaine", "2026-11-30", "2026-12-06")).toBe("semaine du 30 novembre au 6 décembre 2026");
+    expect(periodLabel("semaine", "2026-12-28", "2027-01-03")).toBe("semaine du 28 décembre 2026 au 3 janvier 2027");
+    expect(periodLabel("mois", "2027-02-01", "2027-02-28")).toBe("mois de février 2027");
   });
   it("un grand nombre garde son espace des milliers", () => {
     expect(pluriel(5000, "écart")).toMatch(/^5\s000 écarts$/);

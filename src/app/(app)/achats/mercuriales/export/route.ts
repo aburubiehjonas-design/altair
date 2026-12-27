@@ -25,7 +25,11 @@ export async function GET(req: Request) {
   const r = parseExportRequest(new URL(req.url).searchParams);
   if (!r) return new Response("Paramètres invalides", { status: 400 });
   try {
-    const offers = await listAllOffers(s.ctx);
+    const offers = await listAllOffers(
+      s.ctx,
+      undefined,
+      r.scope === "fournisseur" ? (r.supplierId ?? undefined) : undefined,
+    );
     const table = buildMercurialeExport(offers, r, { today: todayParis(), establishment: s.org?.name ?? "ALTAIR" });
     if (!table) return new Response("Fournisseur introuvable", { status: 404 });
     const bytes =

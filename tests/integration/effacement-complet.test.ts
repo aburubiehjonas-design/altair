@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { anonymizeCustomer } from "@/lib/services/reservations/customers";
+import { anonymizeCustomer, createCustomer, mergeCustomers } from "@/lib/services/reservations/customers";
 import { tellUndelivered } from "@/lib/services/core/mail-retours";
 import { runRetention, runRetentionRule } from "@/lib/services/compliance/retention";
 import { createDefaultServices } from "@/lib/services/reservations/reservations-services";
@@ -238,6 +238,31 @@ describe("effacement complet", () => {
     ]);
     const [n] = await q<{ title: string }>(`SELECT title FROM notifications WHERE kind = 'reservation_annulee_client'`);
     expect(n!.title).toBe("Réservation annulée par le client : Client anonymisé, 2 pers.");
+  });
+
+  it("fiches fusionnées : les e-mails de l'ancienne adresse partent aussi, pas ceux d'un autre client (C04-313)", async () => {
+    const org = A.ctx.organizationId;
+    const [garde, retire] = [
+      await createCustomer(A.ctx, { lastName: "Fusionnette", email: "fusionnette@exemple.test" }),
+      await createCustomer(A.ctx, { lastName: "Fusionnette", email: "ancienne.fusionnette@exemple.test" }),
+    ];
+    await createCustomer(A.ctx, { lastName: "Voisin", email: "voisin@exemple.test" });
+    const mails = ["fusionnette@exemple.test", "ancienne.fusionnette@exemple.test", "voisin@exemple.test"];
+    for (const [i, email] of mails.entries()) {
+      await q(
+        `INSERT INTO reservations (organization_id, establishment_id, customer_id, day, time, starts_at, ends_at, covers, name, email, created_by)
+         VALUES ($1, $2, $3, '2030-07-01', '20:00', '2030-07-01T18:00:00Z', '2030-07-01T20:00:00Z', 2, 'Fusionnette', $4, $5)`,
+        [org, est, i === 1 ? retire.id : garde.id, email, A.userId],
+      );
+      await q(
+        `INSERT INTO email_outbox (organization_id, kind, to_email, subject, text, status) VALUES ($1, 'reservation_confirmation', $2, 'Votre table', 'Bonjour', 'envoye')`,
+        [org, email],
+      );
+    }
+    await mergeCustomers(A.ctx, garde.id, retire.id);
+    await anonymizeCustomer(A.ctx, garde.id);
+    expect(await tablesWith("fusionnette")).toEqual([]);
+    expect(await q(`SELECT 1 FROM email_outbox WHERE to_email = 'voisin@exemple.test'`)).toHaveLength(1);
   });
 
   it("nom cité dans une conversation : entier dans une phrase, seul dans une case de réponse", () => {

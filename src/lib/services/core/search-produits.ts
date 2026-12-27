@@ -13,7 +13,7 @@ export function chercherProduits(r: Recherche) {
     const s = schema.suppliers;
     chercher("fournisseurs", (max) =>
       dbx
-        .select({ id: s.id, name: s.name, contact: s.contactName, archived: s.archivedAt })
+        .select({ id: s.id, name: s.name, contact: s.contactName, city: s.city, archived: s.archivedAt })
         .from(s)
         .where(
           and(
@@ -36,7 +36,7 @@ export function chercherProduits(r: Recherche) {
           items: rows.map((x) => ({
             id: x.id,
             title: x.name,
-            detail: [x.contact, x.archived ? "archivé" : ""].filter(Boolean).join(" · "),
+            detail: [x.contact, x.city, x.archived ? "archivé" : ""].filter(Boolean).join(" · "),
             href: `/fournisseurs/${x.id}`,
           })),
         })),

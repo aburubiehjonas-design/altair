@@ -28,7 +28,7 @@ const F = schema.feedbackItems,
 const notFoundError = () => new PlatformActionError("Demande introuvable.", { code: "introuvable" });
 
 /** À traiter : aucun échange, ou dernier message écrit par le restaurant. */
-const toHandle = sql`coalesce((select c.kind from ${C} c where c.feedback_id = ${F.id} order by c.created_at desc, c.id desc limit 1), 'commentaire') = 'commentaire'`;
+const toHandle = sql`(coalesce((select c.kind from ${C} c where c.feedback_id = ${F.id} order by c.created_at desc, c.id desc limit 1), 'commentaire') = 'commentaire')`;
 /**
  * Depuis quand le restaurant attend : son premier message resté sans suite, sinon l'envoi de la demande. Trier sur la date de
  * la demande faisait passer un « merci » d'hier sur une vieille demande avant un restaurant qui attend depuis dix jours (C14-067).
@@ -36,7 +36,8 @@ const toHandle = sql`coalesce((select c.kind from ${C} c where c.feedback_id = $
 const waitingSince = sql<string>`coalesce((select min(c.created_at) from ${C} c where c.feedback_id = ${F.id} and c.kind = 'commentaire' and c.created_at > (select max(a.created_at) from ${C} a where a.feedback_id = ${F.id} and a.kind <> 'commentaire')), ${F.createdAt})`;
 const FILTER: Record<AdminFilter, SQL> = {
   "a-traiter": toHandle,
-  "en-cours": sql`${F.status} in ('etude', 'prevue', 'en_cours')`,
+  // Répondue sans changer de statut (« Reçue ») : elle n'était dans aucun onglet, seulement dans « Toutes » (C14-232).
+  "en-cours": sql`(${F.status} in ('etude', 'prevue', 'en_cours') or (${F.status} = 'recue' and not ${toHandle}))`,
   faites: sql`${F.status} = 'livree'`,
   "non-retenues": sql`${F.status} = 'pas_maintenant'`,
   toutes: sql`true`,

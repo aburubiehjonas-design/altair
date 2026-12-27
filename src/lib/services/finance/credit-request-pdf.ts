@@ -5,6 +5,7 @@ import {
   getCreditRequest,
   listCreditPhotos,
   readCreditPhoto,
+  supplierComment,
 } from "@/lib/services/finance/credit-requests";
 import { Money, formatEUR, formatUnitPrice } from "@/lib/finance";
 import { type Block, renderPdf } from "@/lib/documents/pdf";
@@ -90,7 +91,7 @@ export async function creditRequestPdf(
       ]),
     },
     { kind: "para", align: "right", bold: true, text: `Total demandé HT : ${formatEUR(Money.of(r.totalHt))}` },
-    ...(r.comment ? ([{ kind: "para", text: `Commentaire : ${r.comment}` }] as Block[]) : []),
+    ...(supplierComment(r.comment) ? ([{ kind: "para", text: `Commentaire : ${r.comment}` }] as Block[]) : []),
     ...(jpegs.length
       ? ([
           { kind: "heading", text: `Photos (${jpegs.length})`, keep: 230 },

@@ -9,6 +9,7 @@ import { type AccessContext } from "@/lib/auth/permissions";
 import { workRegime } from "@/lib/team/heures-legales";
 import { addDays, mondayOf } from "@/lib/team/planning";
 import { chooseDayMinutes } from "@/lib/team/day-hours";
+import { CAPPED_LEAVES, capsSince, leavesOverCap } from "@/lib/team/leave-caps";
 
 /** Journée d'un salarié dans un établissement, avec au moins un service non manqué, et ses minutes retenues. */
 interface YearDay {
@@ -181,4 +182,36 @@ export async function yearCounters(
       hours: Math.round([...w.values()].reduce((t, m) => t + Math.max(0, m - 35 * 60), 0) / 6) / 10,
     })),
   };
+}
+
+/** Congés familiaux pris au-delà de leur durée légale, pour les salariés qui en ont un dans le mois (C02-242). */
+export async function longFamilyLeaves(
+  ctx: AccessContext,
+  people: readonly { id: string; name: string }[],
+  first: string,
+  last: string,
+  dbx: DB,
+): Promise<{ name: string; overs: string[] }[]> {
+  if (!people.length) return [];
+  const P = schema.planningAbsences;
+  const rows = await dbx
+    .select({ employeeId: P.employeeId, date: P.date, kind: P.kind, part: P.part })
+    .from(P)
+    .where(
+      and(
+        eq(P.organizationId, ctx.organizationId),
+        inArray(
+          P.employeeId,
+          people.map((x) => x.id),
+        ),
+        inArray(P.kind, CAPPED_LEAVES),
+        gte(P.date, capsSince(last)),
+        lte(P.date, last),
+      ),
+    );
+  const by = groupBy(rows, (r) => r.employeeId);
+  return people.flatMap(({ id, name }) => {
+    const overs = leavesOverCap(by.get(id) ?? [], first, last);
+    return overs.length ? [{ name, overs }] : [];
+  });
 }

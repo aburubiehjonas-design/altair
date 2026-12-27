@@ -1,4 +1,4 @@
-import { PHONE_CARDS } from "@/components/ui/phone-cards";
+import { PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -17,13 +17,22 @@ const day = (d: string) => d.split("-").reverse().join("/");
 const minusDays = (iso: string, n: number) =>
   new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
 
+/** Changements de prix affichés, du plus récent au plus ancien. */
+const HISTORY_LINES = 100;
+
 export default async function SupplierPricesPage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requirePage("stock.manage");
   const { id } = await params;
   const sup = await getSupplier(s.ctx, id);
   if (!sup) notFound();
   const today = todayParis();
-  const history = await recentPriceChanges(s.ctx, { since: minusDays(today, 365), supplierId: id, limit: 100 });
+  // Un de plus que la liste : la page dit quand elle s'arrête avant la fin (C03-326).
+  const recent = await recentPriceChanges(s.ctx, {
+    since: minusDays(today, 365),
+    supplierId: id,
+    limit: HISTORY_LINES + 1,
+  });
+  const history = recent.slice(0, HISTORY_LINES);
   // Seuil de hausse de l'organisation (FIN-PURCH-004), réglable dans Achats › Réglages.
   const threshold = await priceListThreshold(s.ctx);
   // Fournisseur relié à la Base Achats (v0.238) : la mercuriale met à jour la base et tous les restaurants, sans doublon.
@@ -62,31 +71,34 @@ export default async function SupplierPricesPage({ params }: { params: Promise<{
           />
         </Card>
         <Card>
-          <CardTitle hint="12 derniers mois">Historique des prix</CardTitle>
+          <CardTitle
+            hint={
+              recent.length > HISTORY_LINES ? `Les ${HISTORY_LINES} changements les plus récents` : "12 derniers mois"
+            }
+          >
+            Historique des prix
+          </CardTitle>
           {!history.length ? (
             <EmptyState title="Aucun changement de prix enregistré pour ce fournisseur">
               Importez son tarif ci-dessus : les prix suivants seront comparés à celui-là.
             </EmptyState>
           ) : (
             <div className="overflow-x-auto">
-              <table className={`${tableClass} ${PHONE_CARDS}`}>
+              <table className={`${tableClass} ${PHONE_CARDS_TROIS}`}>
                 <thead>
                   <tr>
-                    <th>Date</th>
                     <th>Produit</th>
                     <th className="text-right">Ancien</th>
                     <th className="text-right">Nouveau</th>
                     <th className="text-right">Variation</th>
+                    <th>Date</th>
                     <th>Origine</th>
                   </tr>
                 </thead>
                 <tbody>
                   {history.map(({ c, item, variation }) => (
                     <tr key={c.id}>
-                      <td data-label="Date" className="num">
-                        {day(c.effectiveDate)}
-                      </td>
-                      <td>
+                      <td className="case-titre">
                         <Link href={`/stocks/produits/${item.id}`} className="hover:text-accent">
                           {item.name}
                         </Link>
@@ -119,7 +131,10 @@ export default async function SupplierPricesPage({ params }: { params: Promise<{
                           )}
                         </div>
                       </td>
-                      <td data-label="Origine" className="text-xs text-muted">
+                      <td data-label="Date" className="num">
+                        {day(c.effectiveDate)}
+                      </td>
+                      <td data-label="Origine" className="case-large text-xs text-muted">
                         {c.source === "import" ? `Import${c.fileName ? ` · ${c.fileName}` : ""}` : "Saisie manuelle"}
                       </td>
                     </tr>
