@@ -5,7 +5,7 @@ import { addDaysIso } from "@/lib/reports/period";
 import { nomJour, lirePeriode, rangJour, nbJours, JOURS_FR } from "@/lib/ialtair/periode";
 import { demandeRecord, demandeParDate, deuxJours, joursPresents, canalDemande } from "@/lib/ialtair/precision";
 import { majuscule, normaliser } from "@/lib/ialtair/texte";
-import { type Bloc, valeur } from "@/lib/ialtair/reponse";
+import { type Bloc, evolution, minuscule, valeur } from "@/lib/ialtair/reponse";
 import { salesGrouped } from "@/lib/services/finance/sales";
 import { moinsVendus } from "@/lib/services/steering/ialtair-produits";
 import {
@@ -26,10 +26,13 @@ async function ventesParDate(d: Demande): Promise<Bloc> {
   const p = periodeDe(d, "ventes_detail");
   const v = await ventes(d, p.period);
   const jours = [...v.parJour].sort(([a], [b]) => a.localeCompare(b));
+  const tri = [...jours].sort(([, a], [, b]) => b.compare(a));
+  const dit = ([j, m]: (typeof jours)[number]) => `le ${nomJour(j)} ${frDate(j)} (${formatEUR(m)} HT)`;
+  const bouts = tri.length > 1 ? ` Le meilleur : ${dit(tri[0]!)}. Le plus faible : ${dit(tri.at(-1)!)}.` : "";
   return blocChiffres("ventes_detail", d, p, {
     titre: "Ventes jour par jour",
     texte: jours.length
-      ? `${jours.length > 1 ? `${jours.length} jours` : "1 jour"} de vente, ${valeur(v.ca)} HT en tout.`
+      ? `${jours.length > 1 ? `${jours.length} jours` : "1 jour"} de vente, ${valeur(v.ca)} HT en tout.${bouts}`
       : "Aucune vente sur cette période.",
     chiffres: [],
     certitude: jours.length ? "sure" : "absente",
@@ -88,11 +91,21 @@ async function ventesParMois(d: Demande): Promise<Bloc> {
   const finis = [...complets].sort((a, b) => b.total.compare(a.total));
   const premier = finis[0],
     dernier = finis.at(-1);
+  // « Le mois de janvier est mauvais d'habitude ? » : sa place parmi les mois finis, avant le classement.
+  const cite =
+    /(?<= |^)(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?= |$)/.exec(
+      d.texte,
+    )?.[1];
+  const place = cite && !plusieurs ? finis.findIndex((x) => normaliser(nom(x.m)).startsWith(cite)) : -1;
+  const lePlace =
+    place >= 0
+      ? `${majuscule(nom(finis[place]!.m))} est votre mois n° ${place + 1} sur ${finis.length}, avec ${formatEUR(finis[place]!.total)} HT. `
+      : "";
   return blocChiffres("ventes_detail", d, annee, {
     titre: "Ventes par mois",
     texte:
       premier && dernier && finis.length > 1
-        ? `${moyenne}Votre meilleur mois est ${nom(premier.m)} (${formatEUR(premier.total)} HT), le plus faible ${nom(dernier.m)} (${formatEUR(dernier.total)} HT).`
+        ? `${lePlace}${moyenne}Votre meilleur mois est ${nom(premier.m)} (${formatEUR(premier.total)} HT), le plus faible ${nom(dernier.m)} (${formatEUR(dernier.total)} HT).`
         : "Il n'y a pas assez de mois terminés pour les comparer.",
     chiffres: [],
     certitude: finis.length > 1 ? "sure" : "absente",
@@ -348,6 +361,14 @@ export const ventesDetail: Reponseur = async (d) => {
       : plusDuMidi.isNegative()
         ? ` Le soir fait ${formatEUR(plusDuMidi.negate())} de plus.`
         : ` Le midi fait ${formatEUR(plusDuMidi)} de plus.`;
+  // « Lequel progresse ? » : chaque service face à la période comparée, si elle est aussi bien connue.
+  const autre = deux && d.contre ? (await metriques(d, d.contre.period)).byService : null;
+  const avant = autre?.rows.filter((r) => r.ht.value !== null) ?? [];
+  const face = (nom: "midi" | "soir") => {
+    const x = avant.find((r) => normaliser(r.label) === nom);
+    return x && !Money.of(x.ht.value!).isZero() ? evolution(deux![nom].ht, x.ht, minuscule(d.contre!.dit)) : null;
+  };
+  const evolutions = autre ? (["midi", "soir"] as const).flatMap((n) => (face(n) ? [`le ${n}, ${face(n)}`] : [])) : [];
   const couvre = choix.b.coverage.value === null ? new D(0) : toDecimal(choix.b.coverage.value);
   return blocChiffres("ventes_detail", d, p, {
     titre: `Ventes par ${choix.nom}`,
@@ -356,7 +377,7 @@ export const ventesDetail: Reponseur = async (d) => {
         ? `${duCanal.label} : ${valeur(duCanal.ht)} HT, soit ${valeur(duCanal.sharePct)} du CA.`
         : `Aucune vente « ${canal.dit} » n'est connue sur cette période.`
       : deux
-        ? `Midi : ${valeur(deux.midi.ht)} HT. Soir : ${valeur(deux.soir.ht)} HT.${ecartDesDeux}${couvre.gte(90) ? "" : " Une partie des ventes n'a pas cette information."}`
+        ? `Midi : ${valeur(deux.midi.ht)} HT. Soir : ${valeur(deux.soir.ht)} HT.${ecartDesDeux}${evolutions.length ? ` Évolution : ${evolutions.join(" ; ")}.` : autre ? ` Je ne connais pas ces services pour ${minuscule(d.contre!.dit)}.` : ""}${couvre.gte(90) ? "" : " Une partie des ventes n'a pas cette information."}`
         : tete
           ? couvre.gte(90)
             ? `Le plus ${rang} : ${tete.label}, ${valeur(tete.ht)} HT, soit ${valeur(tete.sharePct)} du CA.`

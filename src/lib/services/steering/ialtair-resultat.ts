@@ -272,10 +272,17 @@ export const marge: Reponseur = async (d) => {
   const p = periodeDe(d, "marge");
   const { r, avant, c, k } = await resultats(d, p);
   const e = comparable(r, avant) ? evolution(r.grossMargin, avant.grossMargin, minuscule(c.avantDit)) : null;
+  // « Ma marge a augmenté ? » sans comparaison possible : la réponse le dit au lieu de donner le chiffre seul.
+  const sansEcart =
+    !e &&
+    !absent(r.grossMargin) &&
+    (d.contre || /(?<= |^)(?:augmente|baisse|monte|progresse|recule|diminue)\w*(?= |$)/.test(d.texte))
+      ? ` Je ne peux pas dire si elle a bougé : ${absent(avant.grossMargin) ? "je n'ai pas les chiffres de cette période" : "des achats manquent"}.`
+      : "";
   return blocChiffres("marge", d, p, {
     texte: absent(r.grossMargin)
       ? "Je ne peux pas calculer la marge brute : il manque les ventes ou les achats de la période."
-      : `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}Marge brute : ${valeur(r.grossMargin)}, soit ${valeur(r.grossMarginRate)} du CA HT, une fois les marchandises payées.${e && d.contre ? ` C'est ${e}.` : ""}`,
+      : `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}Marge brute : ${valeur(r.grossMargin)}, soit ${valeur(r.grossMarginRate)} du CA HT, une fois les marchandises payées.${e && d.contre ? ` C'est ${e}.` : ""}${sansEcart}`,
     points: [...(e && !d.contre ? [`Marge brute ${e}.`] : []), ...(achatsIncomplets(r) ? [ACHATS_INCOMPLETS] : [])],
     ...(achatsIncomplets(r) && !absent(r.grossMargin) ? { certitude: "partielle" as const } : {}),
     chiffres: [k("grossMargin"), k("grossMarginRate"), k("costOfGoods", true)],
