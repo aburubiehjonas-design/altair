@@ -14,6 +14,7 @@ import { dayMinutesAcross } from "@/lib/team/day-hours";
 import { addDays, mondayOf } from "@/lib/team/planning";
 import {
   ADJUSTMENT_COUNTERS,
+  CP_NOT_ACCRUING,
   computeCp,
   computeRc,
   fmtDays,
@@ -336,7 +337,7 @@ const hideSick = (ctx: AccessContext, row: LeaveRow): LeaveRow => {
 
 /** Détail d'un salarié : périodes, mois crédités, CP posés, reprises, semaines créditées en repos. */
 /** Absences qui bougent un compteur ou l'acquisition, montrées dans le détail des compteurs. */
-const COUNTED_LEAVES: ReadonlySet<string> = new Set(["conge_paye", "recuperation", "sans_solde", "maladie"]);
+const COUNTED_LEAVES: ReadonlySet<string> = new Set(["conge_paye", "recuperation", "maladie", ...CP_NOT_ACCRUING]);
 
 export async function leaveDetail(
   ctx: AccessContext,

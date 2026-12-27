@@ -154,7 +154,15 @@ describe("congés payés", () => {
   });
 
   it("absence injustifiée, mise à pied, grève, congé parental : pas de CP (RHP-09) ; accident du travail : assimilé", () => {
-    for (const kind of ["absence_injustifiee", "mise_a_pied", "greve", "conge_parental"]) {
+    for (const kind of [
+      "absence_injustifiee",
+      "mise_a_pied",
+      "greve",
+      "conge_parental",
+      "presence_parentale",
+      "proche_aidant",
+      "conge_naissance_supp",
+    ]) {
       const r = computeCp({
         contracts: [cdi("2026-01-01")],
         absences: days("2026-09-01", 30, kind),

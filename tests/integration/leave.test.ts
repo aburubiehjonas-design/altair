@@ -183,6 +183,11 @@ describe("compteurs de congés payés", () => {
     ]);
     const accident = (await leaveDetail(A.ctx, eva, { today: TODAY })).leaves.find((l) => l.date === "2026-10-22")!;
     await removeAbsence(A.ctx, accident.id);
+    // C02-248 : une grève retire des jours acquis, le détail des compteurs doit la montrer.
+    await setAbsence(A.ctx, { employeeId: eva, date: "2026-10-22", kind: "greve", part: "journee" });
+    expect(vus(await leaveDetail(A.ctx, eva, { today: TODAY })).at(-1)).toEqual(["greve", true]);
+    const greve = (await leaveDetail(A.ctx, eva, { today: TODAY })).leaves.find((l) => l.date === "2026-10-22")!;
+    await removeAbsence(A.ctx, greve.id);
     expect(chef.leaves.filter((l) => jours.includes(l.date)).map((l) => l.kind)).toEqual(["absent", "absent"]);
     const [ligne] = await leaveCounters(
       { ...A.ctx, role: "chef" },
