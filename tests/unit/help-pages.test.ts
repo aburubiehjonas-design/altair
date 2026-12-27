@@ -148,9 +148,27 @@ describe("aide de la page ouverte", () => {
     as("owner");
     expect((await pageHelpAction("/achats/commandes")).locked).toBeNull();
     state.session = null;
-    expect(await pageHelpAction("/haccp")).toEqual({ guides: [], locked: null, terms: [] });
+    expect(await pageHelpAction("/haccp")).toEqual({ guides: [], more: [], locked: null, terms: [] });
     as("owner");
     expect(await pageHelpAction({ faux: 1 } as unknown as string)).toBeTruthy();
+  });
+  it("tour 89 : l'aide d'une page mène à tous ses gestes, pas seulement aux cinq premiers", async () => {
+    const { pageHelpAction } = await import("@/app/(app)/aide/actions");
+    for (const path of ["/equipe", "/equipe/21ad0ad8"]) {
+      const { guides, more } = await pageHelpAction(path);
+      expect(guides).toHaveLength(5);
+      expect(more.map((g) => g.slug)).toContain("renouveler-une-periode-dessai");
+      expect(more.some((g) => guides.some((x) => x.slug === g.slug))).toBe(false);
+    }
+    expect((await pageHelpAction("/haccp/huiles")).more).toEqual([]);
+    // Un geste de la fiche d'un salarié n'est pas fait sur la page des congés.
+    const conges = (await pageHelpAction("/equipe/conges")).more.map((g) => g.slug);
+    expect(conges).toContain("rendre-les-jours-feries-travailles");
+    expect(conges).not.toContain("ajouter-un-salarie");
+    const { default: Page } = await import("@/app/(app)/aide/page");
+    const h = await html(Page(sp({ depuis: "/equipe" })));
+    expect(h).toContain("data-aide-suite");
+    expect(h).toContain("/aide/renouveler-une-periode-dessai");
   });
   it("contre-audit : pas de guide dont le bouton n'existe pas pour ce compte", async () => {
     const { guidesOf } = await import("@/lib/help/access");

@@ -12,7 +12,8 @@ import {
 } from "@/lib/services/purchasing/supplier-payment-notices";
 import { setModulePacks } from "@/lib/services/account/module-packs";
 import { getValuationMethod, setValuationMethod } from "@/lib/services/purchasing/valuation";
-import { disconnectMail, recentMails, retryFailedMails, saveMailSettings, testMail } from "@/lib/services/core/mail";
+import { disconnectMail, saveMailSettings, testMail } from "@/lib/services/core/mail";
+import { recentMails, retryFailedMails } from "@/lib/services/core/mail-envoi";
 import { removeAiKey } from "@/lib/services/steering/ai-budget";
 import { setPennylaneCategorySpread, setPennylaneCategoryTarget } from "@/lib/services/finance/pennylane-categories";
 import { deleteRecipeCategory, listRecipeCategories } from "@/lib/services/purchasing/recipe-categories";

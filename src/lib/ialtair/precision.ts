@@ -780,6 +780,7 @@ export type Simulation =
   | { genre: "prix"; nombre: string; sens: 1 | -1 }
   | { genre: "couverts"; nombre: string; sens: 1 | -1; par: "jour" | "semaine" | "mois" }
   | { genre: "ticket"; nombre: string; sens: 1 | -1 }
+  | { genre: "ticket_a"; nombre: string }
   | { genre: "ventes"; nombre: string; sens: 1 | -1 }
   | { genre: "atteindre"; nombre: string }
   | { genre: "prix_plat"; mode: "ecart" | "taux" | "prix"; nombre: string; sens: 1 | -1; plat: string };
@@ -844,8 +845,10 @@ export function simulationDemandee(texte: string): Simulation | null {
       par: (c[3] as "jour" | "semaine" | "mois" | undefined) ?? "jour",
     };
   const t = SI_TICKET.exec(texte);
-  // « Passe à 40 euros » donne un niveau, pas un supplément : ce n'est pas ce calcul.
-  if (t && /[1-9]/.test(t[2]!) && !/(?<= |^)(?:a|etait) $/.test(t[1]!))
+  // « Passe à 40 euros » donne un niveau, et non un supplément.
+  if (t && /[1-9]/.test(t[2]!) && /(?<= |^)(?:a|etait) $/.test(t[1]!))
+    return { genre: "ticket_a", nombre: t[2]!.replace(",", ".") };
+  if (t && /[1-9]/.test(t[2]!))
     return {
       genre: "ticket",
       nombre: t[2]!.replace(",", "."),

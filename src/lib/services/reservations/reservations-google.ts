@@ -83,12 +83,22 @@ async function guestsOf(
 /**
  * Un client connu qui réserve en ligne avec une autre adresse reçoit une fiche à part (MK-02) : son allergie restait sur
  * l'ancienne, et la liste ne la disait pas (C04-299). Rend l'autre fiche par téléphone et par e-mail (minuscules).
+ * `hidden` : contacts dont l'allergie est notée sur une fiche que la personne ne peut pas lire (sans le droit de voir les
+ * clients, ou client d'un autre restaurant). La liste dit qu'elle existe, jamais laquelle (C04-302, C04-303).
  */
-async function allergyTwins(ctx: AccessContext, contacts: { phone: string | null; email: string | null }[], dbx: DB) {
-  const out = new Map<string, { id: string; allergies: string }>();
+async function allergyTwins(
+  ctx: AccessContext,
+  contacts: { customerId: string | null; phone: string | null; email: string | null }[],
+  dbx: DB,
+) {
+  const seen = new Map<string, { id: string; allergies: string }>(),
+    hidden = new Set<string>();
   const phones = [...new Set(contacts.map((c) => c.phone).filter((x) => x !== null))],
     emails = [...new Set(contacts.flatMap((c) => (c.email ? [c.email.trim().toLowerCase()] : [])))];
-  if (!hasPermission(ctx, "customers.view") || (!phones.length && !emails.length)) return out;
+  // Sa propre fiche aussi : son téléphone a pu changer depuis la réservation.
+  const ids = [...new Set(contacts.map((c) => c.customerId).filter((x) => x !== null))];
+  if (!phones.length && !emails.length && !ids.length) return { seen, hidden };
+  const canRead = hasPermission(ctx, "customers.view");
   const C = schema.customers;
   const rows = await dbx
     .select({ id: C.id, phone: C.phone, email: C.email, allergies: C.allergies })
@@ -99,6 +109,7 @@ async function allergyTwins(ctx: AccessContext, contacts: { phone: string | null
         isNull(C.anonymizedAt),
         sql`coalesce(${C.allergies}, '') <> ''`,
         or(
+          ids.length ? anyUuid(C.id, ids) : undefined,
           phones.length ? inArray(C.phone, phones) : undefined,
           emails.length ? inArray(sql`lower(trim(${C.email}))`, emails) : undefined,
         ),
@@ -106,16 +117,20 @@ async function allergyTwins(ctx: AccessContext, contacts: { phone: string | null
     )
     .orderBy(asc(C.createdAt));
   for (const r of rows) {
+    let reach = canRead;
     try {
-      await loadCustomer(ctx, r.id, dbx);
+      if (canRead) await loadCustomer(ctx, r.id, dbx);
     } catch (e) {
       seulementRefus(e); // client d'un autre restaurant, hors de portée de cette personne
-      continue;
+      reach = false;
     }
-    for (const key of [r.phone, r.email?.trim().toLowerCase()])
-      if (key && !out.has(key)) out.set(key, { id: r.id, allergies: r.allergies! });
+    for (const key of [r.id, r.phone, r.email?.trim().toLowerCase()]) {
+      if (!key) continue;
+      if (!reach) hidden.add(key);
+      else if (!seen.has(key)) seen.set(key, { id: r.id, allergies: r.allergies! });
+    }
   }
-  return out;
+  return { seen, hidden };
 }
 
 /**
@@ -123,6 +138,7 @@ async function allergyTwins(ctx: AccessContext, contacts: { phone: string | null
  * (la page publique accepte jusqu'à un an d'avance : une demande lointaine doit se voir et se confirmer, C04-039).
  * `toRecord` : réservations confirmées des 7 derniers jours dont personne n'a noté la venue. Une réservation « Non venue »
  * reste visible le jour même (pour corriger), sans compter dans les couverts. `told` : un e-mail préviendra le client.
+ * `allergyHidden` : une allergie est notée, sur une fiche que cette personne ne peut pas lire.
  * `stamped` : sa carte de fidélité a été tamponnée pendant la réservation, il est donc venu (C04-300).
  */
 export async function upcomingReservations(
@@ -165,12 +181,18 @@ export async function upcomingReservations(
     .orderBy(asc(R.day), asc(R.time));
   const expected = read.filter((r) => r.day >= today).map((r) => r.customerId);
   const guests = await guestsOf(ctx, establishmentId, [...new Set(expected.filter((x) => x !== null))], today, dbx);
-  const unknown = read.filter((r) => r.customerId && guests.has(r.customerId) && !guests.get(r.customerId)!.allergies);
+  const unknown = read.filter((r) => r.day >= today && !guests.get(r.customerId ?? "")?.allergies);
   const twins = await allergyTwins(ctx, unknown, dbx);
   const rows = read.map(({ customerId, ...r }) => {
     const known = (r.day >= today && customerId && guests.get(customerId)) || null;
-    const twin = twins.get(r.phone ?? "") ?? twins.get(r.email?.trim().toLowerCase() ?? "") ?? null;
-    return { ...r, told: mailReady && !!r.email, guest: known && { ...known, twin: known.allergies ? null : twin } };
+    const keys = [customerId ?? "", r.phone ?? "", r.email?.trim().toLowerCase() ?? ""];
+    const twin = keys.map((k) => twins.seen.get(k)).find(Boolean) ?? null;
+    return {
+      ...r,
+      told: mailReady && !!r.email,
+      guest: known && { ...known, twin: known.allergies ? null : twin },
+      allergyHidden: r.day >= today && !known?.allergies && !(known && twin) && keys.some((k) => twins.hidden.has(k)),
+    };
   });
   // Annulées à venir : par erreur (à remettre) ou par le client. Les plus récentes d'abord.
   const cancelled = await dbx

@@ -8,6 +8,7 @@ import {
   confirmBatch,
   createBatch,
   dropBatch,
+  markAllTransfers,
   markTransfer,
   reportRefusal,
   undoTransfer,
@@ -15,6 +16,7 @@ import {
 import { stopNow } from "@/lib/services/billing/billing-admin";
 import { saveSettings } from "@/lib/services/billing/settings";
 import { DomainError } from "@/lib/errors";
+import { centsLabel } from "@/lib/billing/pricing";
 import { pluriel } from "@/lib/format/pluriel";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
@@ -117,6 +119,14 @@ export async function reportRefusalAction(_p: FormState, f: FormData): Promise<F
 export async function markTransferAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return gesture(f, async (a) => `${(await markTransfer(a.userId, text(f, "id"), a.meta)).number} est payée.`);
+}
+
+export async function markAllTransfersAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return gesture(f, async (a) => {
+    const r = await markAllTransfers(a.userId, text(f, "id"), Number(text(f, "total")), a.meta);
+    return `${pluriel(r.count, "facture payée", "factures payées")} : ${centsLabel(r.ttcCents)}.`;
+  });
 }
 
 export async function undoTransferAction(_p: FormState, f: FormData): Promise<FormState> {

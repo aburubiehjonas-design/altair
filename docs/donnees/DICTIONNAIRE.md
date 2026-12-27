@@ -28,7 +28,7 @@ Connexions, appareils, journal « qui a fait quoi », conservation.
 |---|---|---|---|
 | [account_invites](#t-account_invites) | Invitation à créer son mot de passe (accès salarié). | 9 | RLS par organisation |
 | [audit_chain_checks](#t-audit_chain_checks) | — | 10 | RLS par organisation |
-| [audit_log](#t-audit_log) | Journal d'audit append-only (aucune mise à jour/suppression applicative). | 20 | RLS par organisation |
+| [audit_log](#t-audit_log) | Journal « qui a fait quoi » : jamais modifié ni effacé par l'application (ajout seulement). | 20 | RLS par organisation |
 | [auth_throttle](#t-auth_throttle) | Tentatives de connexion par adresse IP (limitation de débit). | 4 | commune |
 | [clock_pins](#t-clock_pins) | Pointeuse : code PIN personnel du salarié (haché argon2id), verrouillage après plusieurs erreurs. | 7 | RLS par organisation |
 | [db_guard_runs](#t-db_guard_runs) | Garde de la base (lot 6 Base de données, v0.497, ADR-308) : une ligne par contrôle de nuit. | 8 | commune |
@@ -101,7 +101,7 @@ Contrôles : `audit_chain_checks_lines_ck` `CHECK ((lines >= 0))` ; `audit_chain
 
 ### audit_log
 
-Journal d'audit append-only (aucune mise à jour/suppression applicative).
+Journal « qui a fait quoi » : jamais modifié ni effacé par l'application (ajout seulement).
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -561,7 +561,7 @@ Organisations, sociétés, établissements, membres, réglages.
 | [billing_mandates](#t-billing_mandates) | Mandat de prélèvement SEPA signé par une société, avec la preuve de la signature. | 24 | RLS par organisation |
 | [billing_settings](#t-billing_settings) | Réglages de l'éditeur (une seule ligne) : sans identifiant créancier ni IBAN, les abonnements restent fermés. | 7 | commune |
 | [billing_subscriptions](#t-billing_subscriptions) | Abonnement d'un établissement : engagement d'un an, repris pour un an à chaque date anniversaire. | 12 | RLS par organisation |
-| [billing_trials](#t-billing_trials) | Empreintes (HMAC) des entreprises qui ont eu une période gratuite : une seule par entreprise, et une dette suit l'entreprise sur un nouveau compte. | 6 | commune |
+| [billing_trials](#t-billing_trials) | Empreintes chiffrées des entreprises qui ont eu une période gratuite : une seule par entreprise, et une dette suit l'entreprise sur un nouveau compte. | 6 | commune |
 | [change_marks](#t-change_marks) | Témoins de modification (audit vitesse 360°, chantier 10, tour 29) : une ligne par écriture dans une table suivie, posée par un déclencheur de la base dans la même transaction que l'écriture (`altair_mark_change`, mig… | 7 | RLS par organisation |
 | [client_measures](#t-client_measures) | Mesures des vrais utilisateurs (audit performance PERF-15, v0.643) : Core Web Vitals (LCP, INP, CLS, FCP, TTFB) et erreurs du navigateur ou des applis, envoyées par les écrans eux-mêmes (aucun service extérieur). | 8 | commune |
 | [companies](#t-companies) | — | 11 | RLS par organisation |
@@ -775,7 +775,7 @@ Index : `billing_subscriptions_live_uq` (unique) `btree (establishment_id) WHERE
 
 ### billing_trials
 
-Empreintes (HMAC) des entreprises qui ont eu une période gratuite : une seule par entreprise, et une dette suit l'entreprise sur un nouveau compte.
+Empreintes chiffrées des entreprises qui ont eu une période gratuite : une seule par entreprise, et une dette suit l'entreprise sur un nouveau compte.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -6429,7 +6429,7 @@ Ventes de la caisse, banque, Pennylane, budgets, bénéfice.
 | [sales_import_batches](#t-sales_import_batches) | — | 17 | RLS par organisation |
 | [sales_import_profiles](#t-sales_import_profiles) | Profils d'import des fichiers de caisse (v0.136) : association colonnes du fichier → format ALTAIR v2, reconnue par la signature des en-têtes. | 11 | RLS par organisation |
 | [sales_month_history](#t-sales_month_history) | Historique mensuel des ventes (v0.657.0) : totaux du mois lus dans les exports Excel « Synthèse » du back-office Cashpad (CA, tickets, couverts ; TVA par taux ; ventes par catégorie et par produit ; encaissé par moyen… | 17 | RLS par organisation |
-| [sales_payments](#t-sales_payments) | Lignes de paiement d'un ticket (csv_altair_v2, K-104) : hors chiffre d'affaires, somme = TTC du ticket au centime. | 11 | RLS par organisation |
+| [sales_payments](#t-sales_payments) | Lignes de paiement d'un ticket : hors chiffre d'affaires, somme = TTC du ticket au centime. | 11 | RLS par organisation |
 | [sales_product_recipe_history](#t-sales_product_recipe_history) | Historique des correspondances Ventes ↔ fiches : association telle qu'elle était jusqu'au `valid_until` inclus, avant un changement appliqué « à partir de » la date suivante. | 9 | RLS par organisation |
 | [sales_product_recipes](#t-sales_product_recipes) | Correspondance produit vendu (libellé caisse normalisé) → fiche technique (FIN-STOCK-004, ADR-088). | 11 | RLS par organisation |
 | [sales_server_links](#t-sales_server_links) | Serveurs de caisse reliés aux salariés (FIN-SALES-010) : association choisie par la direction pour un nom de serveur (clé normalisée) dans un établissement. | 9 | RLS par organisation |
@@ -7160,7 +7160,7 @@ Contrôles : `sales_month_history_kind_ck` `CHECK ((kind = ANY (ARRAY['total'::t
 
 ### sales_payments
 
-Lignes de paiement d'un ticket (csv_altair_v2, K-104) : hors chiffre d'affaires, somme = TTC du ticket au centime.
+Lignes de paiement d'un ticket : hors chiffre d'affaires, somme = TTC du ticket au centime.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -7406,7 +7406,7 @@ Réservations, clients, avis, réseaux, affichage, carte.
 | [reservation_exceptions](#t-reservation_exceptions) | Exception du calendrier : fermeture (jour entier ou un service) ou capacité différente ce jour-là. | 10 | RLS par organisation |
 | [reservation_services](#t-reservation_services) | Service de réservation (Midi, Soir, Brunch…) : jours d'ouverture, première et dernière heure d'arrivée, pas des créneaux, couverts acceptés par créneau et par service, durée d'occupation d'une table. | 14 | RLS par organisation |
 | [reservation_settings](#t-reservation_settings) | Réglages des réservations par établissement : rappel par e-mail la veille (désactivé par défaut). | 17 | RLS par organisation |
-| [reservation_tables](#t-reservation_tables) | Tables attribuées à une réservation, sur un créneau [starts_at, ends_at). | 9 | RLS par organisation |
+| [reservation_tables](#t-reservation_tables) | Tables attribuées à une réservation, sur un créneau (début compris, fin non comprise). | 9 | RLS par organisation |
 | [reservation_waitlist](#t-reservation_waitlist) | Liste d'attente des réservations (v0.162) : une place libérée est proposée automatiquement. | 20 | RLS par organisation |
 | [reservations](#t-reservations) | Réservation. | 28 | RLS par organisation |
 | [review_autopublish](#t-review_autopublish) | Publication automatique des réponses aux avis Google (v0.132, ADR-141) : par établissement et par note, désactivée par défaut (sans ligne : rien n'est publié). | 9 | RLS par organisation |
@@ -8390,7 +8390,7 @@ Contrôles : `reservation_settings_hour_ck` `CHECK (((reminder_hour >= 7) AND (r
 
 ### reservation_tables
 
-Tables attribuées à une réservation, sur un créneau [starts_at, ends_at).
+Tables attribuées à une réservation, sur un créneau (début compris, fin non comprise).
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|

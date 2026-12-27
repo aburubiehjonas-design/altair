@@ -1,6 +1,6 @@
 "use client";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
-import { useActionState, useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
+import { useActionState, useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { X } from "lucide-react";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
 import { IDLE, type FormState } from "@/components/ui/action-form";
@@ -34,7 +34,6 @@ export function EditDialog({
   loadedAt?: RefObject<number>;
   children: ReactNode;
 }) {
-  const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = dialog.current;
@@ -53,16 +52,14 @@ export function EditDialog({
   return (
     <dialog
       ref={dialog}
-      aria-labelledby={id}
+      aria-label={title}
       onClose={onClose}
       onClick={(e) => e.target === dialog.current && close()}
       className="m-auto w-[min(560px,calc(100vw-2rem))] rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30"
       data-edit-dialog
     >
       <div className="flex items-center justify-between border-b border-border px-5 py-4">
-        <h2 id={id} className="text-lg font-semibold">
-          {title}
-        </h2>
+        <h2 className="text-lg font-semibold">{title}</h2>
         <button
           type="button"
           onClick={close}

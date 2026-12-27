@@ -3,6 +3,7 @@
  * de chaque salarié entrent dans la pièce « Bulletins de paie et DSN » sans second dépôt. Réservé à qui gère l'équipe et voit
  * les données sensibles ; la remise au contrôleur garde l'accord demandé pour cette pièce. Les DSN restent à déposer.
  */
+import { parAffichage } from "@/lib/cache/par-affichage";
 import { and, asc, eq, gte, inArray, lte, or } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -35,6 +36,16 @@ export async function listPayslips(
   dbx: DB = defaultDb,
 ): Promise<PayslipFile[]> {
   if (!canReadPayslips(ctx)) return [];
+  return parAffichage(dbx, ["bulletins", ctx.organizationId, establishmentId, period.from, period.to], () =>
+    readPayslips(ctx, establishmentId, period, dbx),
+  );
+}
+async function readPayslips(
+  ctx: AccessContext,
+  establishmentId: string,
+  period: MonthPeriod,
+  dbx: DB,
+): Promise<PayslipFile[]> {
   const F = schema.employeeFiles,
     E = schema.employees;
   const transfers = await employeeTransfers(ctx.organizationId, dbx);

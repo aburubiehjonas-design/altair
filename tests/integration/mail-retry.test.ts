@@ -3,18 +3,20 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import {
   MailError,
-  canResend,
-  deliverAllPending,
-  deliverOutbox,
   disconnectMail,
   enqueueMail,
   getMailSettings,
-  nextAttempt,
-  recentMails,
-  retryFailedMails,
   saveMailSettings,
   testMail,
 } from "@/lib/services/core/mail";
+import {
+  canResend,
+  deliverAllPending,
+  deliverOutbox,
+  nextAttempt,
+  recentMails,
+  retryFailedMails,
+} from "@/lib/services/core/mail-envoi";
 import { nextMailRetryMs } from "@/lib/services/core/notification-envois";
 import { PAST_REASON } from "@/lib/services/core/mail-perimes";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";

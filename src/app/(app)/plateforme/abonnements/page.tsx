@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ChevronRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { dayFr, monthFr, parisDay } from "@/lib/billing/calendar";
 import { memberFilters, membersShown, parseMemberFilter } from "@/lib/billing/member-list";
@@ -49,7 +50,21 @@ export default async function SubscriptionsPage({
     const str = u.toString();
     return `/plateforme/abonnements${str ? `?${str}` : ""}#membres`;
   };
-  const names = without.map((m) => m.name).join(", ");
+  /** Chaque nom ouvre la fiche : l'offre s'y donne aussi à un seul membre. */
+  const names = (
+    <ul className="mb-3 flex flex-wrap gap-x-4 text-sm">
+      {without.map((m) => (
+        <li key={m.id} className="min-w-0">
+          <Link
+            href={`/plateforme/${m.id}`}
+            className="inline-flex min-h-8 items-center break-words text-accent underline pointer-coarse:min-h-11"
+          >
+            {m.name}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <div className="grid gap-6" data-admin-abonnements>
       {!b.open && (
@@ -71,39 +86,39 @@ export default async function SubscriptionsPage({
       {b.todo.length > 0 && (
         <Card data-a-faire>
           <CardTitle>À faire</CardTitle>
-          <ul className="list-disc space-y-2 pl-5 text-sm">
+          <ul className="divide-y divide-border">
             {b.todo.map((t) => (
-              <li key={t}>{t}</li>
+              <li key={t.text}>
+                <Link
+                  href={t.href}
+                  className="flex min-h-11 items-center justify-between gap-3 py-2.5 text-sm hover:text-accent"
+                >
+                  <span className="min-w-0">{t.text}</span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-muted" aria-hidden />
+                </Link>
+              </li>
             ))}
           </ul>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Link href="/plateforme/abonnements/prelevements" className={buttonClass("primary")}>
-              Prélèvements
-            </Link>
-            <Link href="/plateforme/abonnements/impayes" className={buttonClass("secondary")}>
-              Impayés
-            </Link>
-          </div>
         </Card>
       )}
       {b.open && without.length > 0 && (
         <Card data-sans-offre>
-          <CardTitle hint="Inscrits avant l'offre payante : ils ne sont ni facturés, ni coupés.">
+          <CardTitle hint="Inscrits avant l'offre payante : ils ne sont ni facturés, ni coupés. Pour un seul membre, ouvrez sa fiche.">
             {pluriel(without.length, "membre sans offre", "membres sans offre")}
           </CardTitle>
           {without.length > 12 ? (
             <details className="mb-3 text-sm">
               <summary className="cursor-pointer py-2 font-medium">Voir les noms</summary>
-              <p className="break-words text-muted">{names}</p>
+              {names}
             </details>
           ) : (
-            <p className="mb-3 break-words text-sm text-muted">{names}</p>
+            names
           )}
           <AdminDialog
             id="offre-membres"
-            title="Leur donner l'offre de lancement"
+            title="Leur donner à tous l'offre de lancement"
             triggerClass={smallButton}
-            trigger="Leur donner l'offre de lancement"
+            trigger="Leur donner à tous l'offre de lancement"
           >
             <ActionForm action={openOfferAction} submit="Donner l'offre et prévenir" pending="…">
               <p className="text-meta text-muted">
