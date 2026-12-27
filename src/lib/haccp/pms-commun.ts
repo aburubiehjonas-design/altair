@@ -8,7 +8,7 @@ import {
 } from "./rules";
 
 export type PmsStatus = "renseigne" | "a_valider" | "manquant";
-export const PMS_STATUS_LABEL: Record<PmsStatus, string> = {
+const PMS_STATUS_LABEL: Record<PmsStatus, string> = {
   renseigne: "Renseigné",
   a_valider: "À valider",
   manquant: "Donnée manquante",

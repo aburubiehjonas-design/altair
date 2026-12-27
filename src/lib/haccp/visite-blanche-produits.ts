@@ -3,7 +3,7 @@ import { pct, days, completionGap, type Visite } from "./visite-blanche-commun";
 
 /** Chaîne du froid. */
 export function chaineDuFroid(v: Visite): void {
-  const { i, q, W, equipments, check } = v;
+  const { i, q, equipments, check } = v;
   if (i.equipment === 0) {
     check(
       {
@@ -20,19 +20,15 @@ export function chaineDuFroid(v: Visite): void {
     );
   } else {
     check(
-      completionGap(
-        i.temperatures,
-        {
-          id: "froid-releves",
-          domain: "froid",
-          what: "Relevés de température",
-          why: "Un relevé manquant, c'est un jour où l'on ne peut pas prouver que les produits étaient au froid.",
-          todo: "Faire les relevés à chaque ouverture et fermeture, même les jours chargés.",
-          href: `/haccp/releves${q}`,
-          cta: "Faire les relevés",
-        },
-        W,
-      ),
+      completionGap(i.temperatures, {
+        id: "froid-releves",
+        domain: "froid",
+        what: "Relevés de température",
+        why: "Un relevé manquant, c'est un jour où l'on ne peut pas prouver que les produits étaient au froid.",
+        todo: "Faire les relevés à chaque ouverture et fermeture, même les jours chargés.",
+        href: `/haccp/releves${q}`,
+        cta: "Faire les relevés",
+      }),
       {
         id: "froid-releves",
         domain: "froid",
@@ -173,22 +169,18 @@ export function tracabilite(v: Visite): void {
 
 /** Réception. */
 export function reception(v: Visite): void {
-  const { i, q, W, check } = v;
+  const { i, q, check } = v;
   if (i.receptionsExpected && i.receptionsExpected.expected > 0) {
     check(
-      completionGap(
-        i.receptionsExpected,
-        {
-          id: "reception-controles",
-          domain: "reception",
-          what: "Contrôles à réception des livraisons commandées",
-          why: "Chaque livraison doit être contrôlée (température, emballage, date) avant d'entrer en chambre froide.",
-          todo: "Faire le contrôle à réception dès que le livreur arrive, avant de ranger.",
-          href: `/haccp/receptions/nouvelle${q}`,
-          cta: "Contrôler une livraison",
-        },
-        W,
-      ),
+      completionGap(i.receptionsExpected, {
+        id: "reception-controles",
+        domain: "reception",
+        what: "Contrôles à réception des livraisons commandées",
+        why: "Chaque livraison doit être contrôlée (température, emballage, date) avant d'entrer en chambre froide.",
+        todo: "Faire le contrôle à réception dès que le livreur arrive, avant de ranger.",
+        href: `/haccp/receptions/nouvelle${q}`,
+        cta: "Contrôler une livraison",
+      }),
       {
         id: "reception-controles",
         domain: "reception",

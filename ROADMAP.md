@@ -1,6 +1,6 @@
 # Feuille de route
 
-**27/12/2026 (v0.9700.0)** : HACCP, audit 360°, tours 65 et 66 : la visite blanche regarde le plan sanitaire et la formation, le dossier compte les listes oubliées, un plan validé ne dit plus « À valider » (C01-333 à 339).
+**27/12/2026 (v0.9700.0)** : HACCP, audit 360°, tours 65 à 67 : la visite blanche regarde le plan sanitaire et la formation, le dossier compte les listes oubliées, un plan validé ne dit plus « À valider » (C01-333 à 341).
 **27/12/2026 (v0.2665.0)** : audit 360°, chantier 03, tours 49 à 51 : prix inconnu jamais pris pour 0 €, produits sans prix annoncés dans Commander, inventaire avec un produit épuisé sans prix (C03-288 à C03-298).
 **27/12/2026 (v0.2669)** : Marketing, tours 52 à 54 : lien pour réserver suivi dans la newsletter, liens à copier pour Instagram, Facebook et le site, e-mails aux clients dans le rapport du mois, budget de publicité « atteint », fixes écartés de WhatsApp.
 

@@ -5,16 +5,15 @@ import type { DailyGrid } from "@/lib/services/haccp/haccp-daily";
 
 /** Un établissement exemplaire : tout est tenu, rien en retard. */
 const perfect = (): VisiteInput => ({
-  windowDays: 30,
   equipment: 4,
-  temperatures: { done: 240, expected: 240, missedDays: 0 },
-  receptionsExpected: { done: 12, expected: 12, missedDays: 0 },
+  temperatures: { done: 240, expected: 240, expectedDays: 30, missedDays: 0 },
+  receptionsExpected: { done: 12, expected: 12, expectedDays: 30, missedDays: 0 },
   receptionsTotal: 40,
   receptionLastDays: 1,
   cleaningTasks: 10,
-  cleaning: { done: 300, expected: 300, missedDays: 0 },
+  cleaning: { done: 300, expected: 300, expectedDays: 30, missedDays: 0 },
   checklistTemplates: 2,
-  checklists: { done: 60, expected: 60, missedDays: 0 },
+  checklists: { done: 60, expected: 60, expectedDays: 30, missedDays: 0 },
   fryers: 1,
   oilLastDays: 2,
   traceLastDays: 0,
@@ -67,19 +66,20 @@ describe("visite blanche HACCP (v0.384)", () => {
 
   it("relevés : moins de 80 % = important, de 80 à 95 % = à reprendre, 95 % et plus = en ordre", () => {
     const at = (done: number) =>
-      visiteBlanche({ ...perfect(), temperatures: { done, expected: 100, missedDays: 3 } }).gaps.find(
+      visiteBlanche({ ...perfect(), temperatures: { done, expected: 100, expectedDays: 30, missedDays: 3 } }).gaps.find(
         (g) => g.id === "froid-releves",
       );
     expect(at(79)?.severity).toBe("majeur");
     expect(at(80)?.severity).toBe("mineur");
-    expect(at(94)?.title).toMatch(/94 % fait sur 30 jours \(3 jours avec un oubli\)/);
+    expect(at(94)?.title).toMatch(/94 % fait, 3 jours sur 30 avec un oubli$/);
     expect(at(95)).toBeUndefined();
   });
 
   it("un relevé de trop ne compense pas un oubli (plafond à 100 %)", () => {
-    expect(visiteBlanche({ ...perfect(), temperatures: { done: 500, expected: 100, missedDays: 0 } }).level).toBe(
-      "tres_satisfaisant",
-    );
+    expect(
+      visiteBlanche({ ...perfect(), temperatures: { done: 500, expected: 100, expectedDays: 30, missedDays: 0 } })
+        .level,
+    ).toBe("tres_satisfaisant");
   });
 
   it("pas de plan de nettoyage ni de lutte contre les nuisibles : « À améliorer »", () => {
@@ -132,12 +132,15 @@ describe("visite blanche HACCP (v0.384)", () => {
   });
 
   it("C01-113 : jamais « 100 % » sans jour à juger, ni avec un seul oubli", () => {
-    const none = { done: 0, expected: 0, missedDays: 0 };
+    const none = { done: 0, expected: 0, expectedDays: 30, missedDays: 0 };
     const r = visiteBlanche({ ...perfect(), temperatures: none, cleaning: none, checklists: none });
     const titles = r.ok.filter((o) => ["froid-releves", "nettoyage-fait", "autocontroles-listes"].includes(o.id));
     expect(titles).toHaveLength(3);
     for (const t of titles) expect(t.title).toMatch(/pas encore de jour complet à juger/);
-    const one = visiteBlanche({ ...perfect(), temperatures: { done: 239, expected: 240, missedDays: 1 } });
+    const one = visiteBlanche({
+      ...perfect(),
+      temperatures: { done: 239, expected: 240, expectedDays: 30, missedDays: 1 },
+    });
     expect(one.ok.find((o) => o.id === "froid-releves")!.title).toContain("99 %");
   });
 
@@ -239,7 +242,7 @@ describe("completionOf", () => {
     ],
   };
   it("compte les jours ouverts seulement, plafonne au prévu et compte les jours avec un oubli", () => {
-    expect(completionOf(grid, "temperatures")).toEqual({ done: 5, expected: 8, missedDays: 1 });
+    expect(completionOf(grid, "temperatures")).toEqual({ done: 5, expected: 8, expectedDays: 2, missedDays: 1 });
   });
   it("renvoie null quand aucun jour n'avait d'objectif", () => {
     expect(completionOf(grid, "receptions")).toBeNull();

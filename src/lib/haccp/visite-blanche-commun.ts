@@ -24,10 +24,9 @@ export const DOMAINS: Record<VisiteDomain, string> = {
 };
 
 /** Fait sur attendu, sur les jours ouverts de la période (aujourd'hui exclu : la journée n'est pas finie). */
-export type Completion = { done: number; expected: number; missedDays: number };
+export type Completion = { done: number; expected: number; expectedDays: number; missedDays: number };
 
 export type VisiteInput = {
-  windowDays: number;
   /** Équipements froids suivis (frigos, chambres froides, congélateurs). */
   equipment: number;
   temperatures: Completion;
@@ -109,11 +108,10 @@ export function levelOf(gaps: readonly Pick<VisiteGap, "severity">[]): VisiteLev
   return "tres_satisfaisant";
 }
 
-/** Un registre régulier : moins de 80 % fait = majeur, moins de 95 % = mineur. */
+/** Un registre régulier, compté sur les jours où il était attendu (C01-340) : moins de 80 % fait = majeur, moins de 95 % = mineur. */
 export function completionGap(
   c: Completion,
   base: Omit<VisiteGap, "severity" | "title"> & { what: string },
-  window: number,
 ): VisiteGap | null {
   if (!c.expected) return null;
   const p = pct(c);
@@ -122,7 +120,7 @@ export function completionGap(
   return {
     ...rest,
     severity: p < 80 ? "majeur" : "mineur",
-    title: `${what} : ${p} % fait sur ${window} jours (${c.missedDays ? `${days(c.missedDays)} avec un oubli` : "quelques oublis"})`,
+    title: `${what} : ${p} % fait, ${days(c.missedDays)} sur ${c.expectedDays} avec un oubli`,
   };
 }
 
@@ -130,13 +128,12 @@ export function completionGap(
 export function ouvrirVisite(i: VisiteInput, q: string) {
   const gaps: VisiteGap[] = [];
   const ok: VisiteOk[] = [];
-  const W = i.windowDays;
   const equipments = `${i.equipment} équipement${i.equipment > 1 ? "s" : ""}`;
   const fryer = i.oilFryer ? ` (${i.oilFryer})` : "";
   const check = (gap: VisiteGap | null, good: VisiteOk | null) => {
     if (gap) gaps.push(gap);
     else if (good) ok.push(good);
   };
-  return { i, q, gaps, ok, W, equipments, fryer, check };
+  return { i, q, gaps, ok, equipments, fryer, check };
 }
 export type Visite = ReturnType<typeof ouvrirVisite>;
