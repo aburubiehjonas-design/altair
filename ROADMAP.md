@@ -1,6 +1,6 @@
 # Feuille de route
 
-**27/12/2026 (v0.12810.0)** : Aide, audit 360°, tours 99 à 101 : une quarantaine de gestes de direction menés jusqu'à l'enregistrement, seize guides complétés, un guide nouveau (livraison reportée), une centaine de questions nouvelles.
+**27/12/2026 (v0.2823.0)** : Aide, audit 360°, tours 99 à 101 : une quarantaine de gestes de direction menés jusqu'à l'enregistrement, seize guides complétés, un guide nouveau (livraison reportée), une centaine de questions nouvelles.
 
 **27/12/2026 (v0.12310.0)** : Aide, audit 360°, tours 96 à 98 : gestes du responsable menés jusqu'au bout, huit guides complétés, 61 questions nouvelles.
 
