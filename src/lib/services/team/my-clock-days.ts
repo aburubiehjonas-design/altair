@@ -19,6 +19,8 @@ export interface MyClockDay {
   issues: string[];
   /** Pointages saisis, puis retirés, par le responsable. */
   added: number;
+  /** Pointés sans réseau, pas encore acceptés : ils ne comptent pas dans les heures. */
+  waiting: number;
   removed: number;
 }
 
@@ -74,6 +76,7 @@ export async function myClockDays(
         running,
         issues: running && open === 1 ? [] : issues,
         added: valid.filter((x) => x.source === "manuel").length,
+        waiting: valid.filter((x) => x.status === "a_valider").length,
         removed: ev.length - valid.length,
       };
     })

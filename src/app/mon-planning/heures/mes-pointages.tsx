@@ -17,6 +17,9 @@ export function punchNotes(d: MyClockDay): string[] {
     ...(breaks ? [`Pause : ${fmtHours(breaks)}`] : []),
     ...(d.running ? ["En cours"] : []),
     ...d.issues,
+    ...(d.waiting
+      ? [`${pluriel(d.waiting, "pointage fait", "pointages faits")} sans réseau, à valider par votre responsable`]
+      : []),
     ...(d.added ? [`${pluriel(d.added, "pointage saisi", "pointages saisis")} par votre responsable`] : []),
     ...(d.removed ? [`${pluriel(d.removed, "pointage retiré", "pointages retirés")} par votre responsable`] : []),
   ];

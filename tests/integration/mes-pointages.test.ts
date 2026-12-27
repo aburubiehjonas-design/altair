@@ -95,4 +95,15 @@ describe("mes pointages du mois", () => {
     expect(retire).toMatchObject({ removed: 1, sessions: [], minutes: null });
     expect(JSON.stringify(retire)).not.toContain("erreur");
   });
+
+  it("pointage fait sans réseau : dit « à valider » tant que le responsable ne l'a pas accepté", async () => {
+    await pointer(noe, "2026-12-08", "in", at("2026-12-08", "10:00"));
+    const depart = await pointer(noe, "2026-12-08", "out", at("2026-12-08", "14:00"));
+    const lire = async () =>
+      punchNotes((await myClockDays(ctx, "2026-12", at("2026-12-11", "12:00"))).find((d) => d.day === "2026-12-08")!);
+    await db.update(schema.clockEvents).set({ status: "a_valider" }).where(eq(schema.clockEvents.id, depart));
+    expect(await lire()).toEqual(["1 pointage fait sans réseau, à valider par votre responsable"]);
+    await db.update(schema.clockEvents).set({ status: "ok" }).where(eq(schema.clockEvents.id, depart));
+    expect(await lire()).toEqual([]);
+  });
 });
