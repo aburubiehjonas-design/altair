@@ -1,6 +1,7 @@
 "use client";
 import { startTransition, useActionState, useState } from "react";
 import { Button, Input, Label, Select } from "@/components/ui/primitives";
+import { useChanged } from "@/lib/react/use-changed";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { setProductFamilyAction, type ProductState } from "./product-actions";
 
@@ -19,6 +20,9 @@ export function FamilyPicker({
     message: null,
   } as ProductState);
   const [value, setValue] = useState(family ?? "");
+  // Nouvelle famille enregistrée : la liste la montre, au lieu de rester sur « Nouvelle famille… » (C12-281).
+  const [answered, changed] = [useChanged(s), useChanged(family)];
+  if (changed || (answered && s.status === "success" && value === "__new__")) setValue(family ?? "");
   const list = [...new Set([...families, ...(family ? [family] : [])])].sort((a, b) => a.localeCompare(b, "fr"));
   const send = (fd: FormData) => startTransition(() => act(fd));
   return (

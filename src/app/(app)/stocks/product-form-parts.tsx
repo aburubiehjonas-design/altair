@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { useChanged } from "@/lib/react/use-changed";
 import { ChevronDown } from "lucide-react";
 import { FamilySelect } from "@/components/ui/family-select";
 import { Input, Label, Select } from "@/components/ui/primitives";
@@ -243,6 +244,11 @@ export function PurchaseFields({
 
 /** Allergènes du produit et case « J'ai vérifié ». */
 export function AllergenFields({ initial, open }: { initial: ProductInitial; open: boolean }) {
+  // Nouveau fournisseur : l'enregistrement remet les allergènes « à vérifier ». Restée cochée, la case les déclarait vérifiés
+  // à l'enregistrement suivant, sans que personne n'ait relu l'étiquette (C12-280).
+  const saved = !!initial.allergensVerified;
+  const [verified, setVerified] = useState(saved);
+  if (useChanged(saved)) setVerified(saved);
   return (
     <details
       id="allergenes"
@@ -266,7 +272,8 @@ export function AllergenFields({ initial, open }: { initial: ProductInitial; ope
           name="allergensVerified"
           value="1"
           className="mt-0.5 h-5 w-5"
-          defaultChecked={!!initial.allergensVerified}
+          checked={verified}
+            onChange={(e) => setVerified(e.target.checked)}
         />
         <span>
           J&apos;ai vérifié les allergènes sur l&apos;étiquette ou la fiche technique du fournisseur.

@@ -15,7 +15,7 @@ describe("Achats au téléphone : pages plus courtes", () => {
     expect(s).toMatch(/Donnée manquante :/);
   });
   it("seuils : unité dite une fois à côté du nom, et dans chaque case sur grand écran (C03-175)", () => {
-    const s = read("src/app/(app)/stocks/product-forms.tsx");
+    const s = read("src/app/(app)/stocks/settings-form.tsx");
     expect(s).toContain('<span className="ml-2 text-xs text-muted md:hidden">en {r.unit}</span>');
     expect(s.match(/compact \? "" : "max-md:hidden"/g)).toHaveLength(2);
   });
