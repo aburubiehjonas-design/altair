@@ -39,6 +39,8 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { OcrError, ocrDocument, type OcrMime } from "@/lib/ocr/tesseract";
 import { parseLabelText, type LabelRead } from "@/lib/haccp/label-text";
 import { BarcodeError, normalizeBarcode } from "@/lib/stock/barcode";
+import { uniteDuCarton } from "@/lib/stock/gs1";
+import { optLot } from "@/lib/services/haccp/haccp-commun";
 import { motifSaisi } from "@/lib/format/motif";
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -84,7 +86,7 @@ export const traceSchema = z.object({
     .refine((v) => v === null || isCalendarDay(v), "DLC invalide")
     .refine((v) => v === null || !dlcTropLoin(v), DLC_TROP_LOIN),
   usage: z.enum(TRACE_USAGES.map((u) => u.code) as [TraceUsage, ...TraceUsage[]], { message: "Utilisation invalide" }),
-  lotNumber: optText(60),
+  lotNumber: optLot,
   allergens: z.array(z.enum(ALLERGEN_CODES)).max(14).default([]),
   productionName: optText(120),
   comment: optText(500),
@@ -977,9 +979,18 @@ export async function traceItemByBarcode(
   }
   if (!code) return { code: null, name: null, error: "Code-barres vide." };
   const I = schema.purchaseItems;
-  const [item] = await dbx
-    .select({ name: I.name })
+  // Tour 147 : le carton porte son propre code ; la fiche porte souvent celui de l'unité qu'il contient. Même produit.
+  const unite = uniteDuCarton(code);
+  const found = await dbx
+    .select({ name: I.name, barcode: I.barcode })
     .from(I)
-    .where(and(eq(I.organizationId, ctx.organizationId), eq(I.barcode, code), isNull(I.archivedAt)));
+    .where(
+      and(
+        eq(I.organizationId, ctx.organizationId),
+        inArray(I.barcode, unite ? [code, unite] : [code]),
+        isNull(I.archivedAt),
+      ),
+    );
+  const item = found.find((x) => x.barcode === code) ?? found[0];
   return { code, name: item?.name ?? null, error: null };
 }

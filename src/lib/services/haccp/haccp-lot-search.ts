@@ -10,6 +10,7 @@
  */
 import { sansAccent, trouve } from "@/lib/format/sans-accent";
 import { and, desc, eq, gte, inArray, isNull, lt, or, sql, type SQL, type SQLWrapper } from "drizzle-orm";
+import { lotDuCode } from "@/lib/stock/gs1";
 import { lotPattern, normalizeLot } from "@/lib/haccp/lot-number";
 import { contient, contientMots } from "@/lib/db/contient";
 import { lotContient } from "@/lib/db/lot-contient";
@@ -68,7 +69,7 @@ export async function searchLot(
   max: number = MAX_PER_REGISTER,
 ) {
   assertPermission(ctx, "haccp.view");
-  const q = query.trim().slice(0, 60);
+  const q = lotDuCode(query.trim()).slice(0, 60);
   if (q.length < 2 || !establishmentIds.length)
     return {
       query: q,

@@ -3,6 +3,7 @@
 import { Img } from "@/components/ui/img";
 import { useChanged } from "@/lib/react/use-changed";
 import { useRef, useState } from "react";
+import type { Gs1 } from "@/lib/stock/gs1";
 import { traceItemByBarcodeAction } from "../actions";
 import { BarcodeScan } from "@/components/stock/barcode-scan";
 import { Input, Label } from "@/components/ui/primitives";
@@ -62,7 +63,16 @@ export function MomentPicker({
 }
 
 /** Produit tapé, choisi dans la liste, ou retrouvé par son code-barres. */
-export function ProductField({ items, saved }: { items: string[]; saved: object | null }) {
+export function ProductField({
+  items,
+  saved,
+  onLabel,
+}: {
+  items: string[];
+  saved: object | null;
+  /** Étiquette d'un carton : le lot et la date vont dans leurs champs. */
+  onLabel: (lot: string | null, dlc: string | null) => void;
+}) {
   const productRef = useRef<HTMLInputElement>(null);
   // H-16 : code-barres scanné (caméra ou douchette) → produit retrouvé dans les produits de l'organisation.
   const [scanMsg, setScanMsg] = useState<string | null>(null);
@@ -75,6 +85,13 @@ export function ProductField({ items, saved }: { items: string[]; saved: object 
     });
     if (r.name && productRef.current) productRef.current.value = r.name;
     setScanMsg(r.message);
+  };
+  const onGs1 = async ({ gtin, dlc, lot }: Gs1) => {
+    onLabel(lot, dlc);
+    if (gtin) await onScan(gtin);
+    else setScanMsg(null);
+    const lus = lot && dlc ? "Lot et date lus" : lot ? "Lot lu" : dlc ? "Date lue" : null;
+    if (lus) setScanMsg((m) => [m, `${lus} sur l'étiquette du carton : à vérifier.`].filter(Boolean).join(" "));
   };
   return (
     <>
@@ -93,7 +110,7 @@ export function ProductField({ items, saved }: { items: string[]; saved: object 
             className={`${big} min-w-0 flex-1 basis-48`}
             placeholder="Ex. crème fraîche 35 %"
           />
-          <BarcodeScan onCode={(c) => void onScan(c)} label="Scanner" />
+          <BarcodeScan onCode={(c) => void onScan(c)} onGs1={(x) => void onGs1(x)} label="Scanner" />
         </div>
         {scanMsg && (
           <p data-trace-scan aria-live="polite" className="mt-1 text-xs text-muted">

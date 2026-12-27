@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
+import { lotDuCode } from "@/lib/stock/gs1";
 import { type DB, schema } from "@/lib/db/pool";
 import { type AccessContext } from "@/lib/auth/permissions";
 import { parseTemperature } from "@/lib/haccp/rules";
@@ -16,6 +17,8 @@ export const optText = (max: number) =>
     .optional()
     .nullable()
     .transform((v) => v || null);
+/** N° de lot : une douchette y écrit parfois tout le code du carton. */
+export const optLot = optText(60).transform((v) => (v ? lotDuCode(v) : v));
 export const optTemp = z
   .string()
   .optional()
