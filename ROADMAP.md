@@ -1,6 +1,6 @@
 # Feuille de route
 
-**27/12/2026 (v0.13320)** : Google, tours 73 à 75 : réponse d'une personne gardée quand le client change sa note, avis confié jamais répondu tout seul, restaurants nommés « Étoiles », modèles de réponse sans vide, code d'inscription fidélité unique.
+**27/12/2026 (v0.2864)** : Google, tours 73 à 75 : réponse d'une personne gardée quand le client change sa note, avis confié jamais répondu tout seul, restaurants nommés « Étoiles », modèles de réponse sans vide, code d'inscription fidélité unique.
 
 **27/12/2026 (v0.2818)** : Marketing, tours 72 à 74 : fusion de fiches sans perte de coordonnées, réservation rattachée au bon client après correction, anniversaire dit dans la liste des réservations.
 
