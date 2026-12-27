@@ -1,5 +1,6 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
+import { parMorceaux } from "@/lib/files/par-morceaux";
 import { cellWords } from "@/lib/pdf-engine/cell-marks";
 import type { Item, Table } from "@/lib/pdf-engine/docx";
 import { signsMissing } from "@/lib/pdf-engine/retention";
@@ -18,13 +19,13 @@ import {
 import { flowPages } from "@/lib/pdf-engine/word-flow";
 
 describe("« PDF en Excel » : dates et nombres à l'américaine", () => {
-  it("un seul jour au-delà de 12 donne l'ordre de tout le document", () => {
-    expect(dateOrder(["06/22/2015", "07/01/2015", "Riz"])).toBe("mois");
-    expect(dateOrder(["22/06/2015", "07/01/2015"])).toBe("jour");
-    expect(dateOrder(["07/01/2015"])).toBe("jour");
-    expect(dateOrder(["06/22/2015", "22/06/2015"])).toBe("inconnu");
+  it("un seul jour au-delà de 12 donne l'ordre de tout le document", async () => {
+    expect(await parMorceaux(dateOrder(["06/22/2015", "07/01/2015", "Riz"]))).toBe("mois");
+    expect(await parMorceaux(dateOrder(["22/06/2015", "07/01/2015"]))).toBe("jour");
+    expect(await parMorceaux(dateOrder(["07/01/2015"]))).toBe("jour");
+    expect(await parMorceaux(dateOrder(["06/22/2015", "22/06/2015"]))).toBe("inconnu");
     // Une faute de frappe parmi beaucoup de dates françaises ne change rien.
-    expect(dateOrder([...Array<string>(30).fill("22/06/2015"), "06/22/2015"])).toBe("jour");
+    expect(await parMorceaux(dateOrder([...Array<string>(30).fill("22/06/2015"), "06/22/2015"]))).toBe("jour");
   });
   it("le 1er juillet américain ne devient pas le 7 janvier", () => {
     expect(frenchDate("07/01/2015", "mois")).toBe("01/07/2015");
@@ -43,11 +44,17 @@ describe("« PDF en Excel » : dates et nombres à l'américaine", () => {
     expect(readAmount("-12,345,678")?.value).toBe("-12345678");
     for (const s of ["0,123.45", "1,23.45", "1,234.567"]) expect(readAmount(s), s).toBeNull();
   });
-  it("« 4,500 » vaut 4500 dans un document anglais, 4,5 dans un document français, et reste du texte dans le doute", () => {
-    expect(numberStyle(["Growth 12.5", "4,500", "1,234.56"])).toBe("point");
-    expect(numberStyle(["Beurre 0,250 kg à 12,50 €", "4,500"])).toBe("virgule");
-    expect(numberStyle(["4,500", "le 12/05/2026", "10-20%"])).toBe("inconnu");
-    expect(numberStyle(["12,50", "12.50"])).toBe("inconnu");
+  it("« 4,500 » vaut 4500 dans un document anglais, 4,5 dans un document français, et reste du texte dans le doute", async () => {
+    const style = async (...texts: string[]) => (await parMorceaux(numberStyle(texts))).style;
+    expect(await style("4,500", "1,234.56")).toBe("point");
+    expect(await style("Growth of the market", "This is from the supplier", "4,500")).toBe("point");
+    expect(await style("Beurre", "0,250", "12,50 €", "4,500")).toBe("virgule");
+    // Titres numérotés, TVA et poids d'un document français : jamais des preuves d'anglais.
+    expect(await style("1.1 Viandes", "1.2 Poissons", "1.3 Légumes", "4,500")).toBe("virgule");
+    expect(await style("Produit", "Poids", "TVA", "4,500 kg", "5.5 %", "5.5 %", "5.5 %")).toBe("virgule");
+    expect(await style("Produit", "4,500", "1,234.56")).toBe("inconnu");
+    expect(await style("4,500", "12/05/2026", "10-20%", "1.2")).toBe("inconnu");
+    expect(await style("12,50", "1,234.56")).toBe("inconnu");
     expect(readAmount("4,500", "point")?.value).toBe("4500");
     expect(readAmount("4,500", "virgule")?.value).toBe("4.500");
     expect(readAmount("4,500", "inconnu")).toBeNull();

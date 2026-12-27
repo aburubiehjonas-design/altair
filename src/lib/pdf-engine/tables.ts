@@ -5,6 +5,7 @@
  * proches d'une ligne en cases, puis les cases en colonnes grâce aux couloirs vides qui traversent le tableau. Rien
  * n'est deviné : un mot n'est jamais perdu, et un nombre n'est écrit comme nombre que si son écriture est sans ambiguïté.
  */
+import { compteur, type Morceaux } from "@/lib/files/par-morceaux";
 import { height, numeric, toRows, type Cell, type PlacedWord, type Row } from "./rows";
 import { gridText, ruledTables, type Rules } from "./ruled";
 
@@ -231,19 +232,44 @@ export function pageGrid(words: PlacedWord[], rules?: Rules): { grid: string[][]
 /** Ce que vaut la virgule d'un document : décimales à la française, milliers à l'anglaise, ou rien qui le dise. */
 export type NumberStyle = "virgule" | "point" | "inconnu";
 
+/** Case entière à la française : « 12,50 », « 0,250 », « 1 234,56 € ». */
+const FRENCH =
+  /^[-−(]?\s?(?:\d{1,3}(?:[ .\u00a0\u202f]\d{3})+,\d+|\d+,(?:\d{1,2}|\d{4,})|0,\d+)\s?(?:€|EUR|%|kg|g|L|cl)?\)?$/i;
+/** Case entière à l'anglaise, sans équivoque : « 1,234.56 », « 12,345,678 », « $12.50 ». Jamais « 1.2 » ni « 5.5 % ». */
+const ENGLISH =
+  /^[-−(]?\s?(?:[$£]\s?\d[\d,]*\.\d{2}|[$£]?\s?\d{1,3}(?:,\d{3})+\.\d+|[$£]?\s?\d{1,3}(?:,\d{3}){2,})\)?$/;
+/** Mots courants des langues qui écrivent leurs décimales avec une virgule, puis de l'anglais. */
+const COMMA_WORDS = new Set(
+  "le la les des du une et pour avec sur dans est aux tva ht ttc produit produits prix quantité qté poids montant article articles désignation référence facture unité unitaire stock livraison commande der das und für mit il di della el los".split(
+    " ",
+  ),
+);
+const POINT_WORDS = new Set("the of and for with to from by your this are not all".split(" "));
+
 /**
- * « 4,500 » vaut quatre mille cinq cents dans un document anglais, quatre et demi en français : les autres nombres du document
- * le disent (« 12,50 » ou « 0,250 » d'un côté, « 1,234.56 » ou « 12.5 » de l'autre). Règle pure.
+ * « 4,500 » vaut quatre mille cinq cents dans un document anglais, quatre et demi en français. Seules des cases entières et
+ * sans équivoque comptent, puis la langue du texte : un titre « 1.2 Poissons » ou une TVA « 5.5 % » ne prouvent rien. Au
+ * moindre désaccord, `inconnu`. `unsure` : le document contient un nombre à trancher. Règle pure.
  */
-export function numberStyle(texts: Iterable<string>): NumberStyle {
-  let [comma, point] = [0, 0];
-  for (const text of texts)
-    for (const [t] of text.matchAll(/(?<![\d.,/-])\d[\d.,]*\d(?![\d/-])/g)) {
-      if (/^(?:\d+,(?:\d{1,2}|\d{4,})|0,\d+|\d{1,3}(?:\.\d{3})+,\d+)$/.test(t)) comma++;
-      else if (/^(?:\d+\.\d{1,2}|\d{1,3}(?:,\d{3})+\.\d+|\d{1,3}(?:,\d{3}){2,})$/.test(t)) point++;
+export function* numberStyle(texts: Iterable<string>): Morceaux<{ style: NumberStyle; unsure: boolean }> {
+  const tired = compteur();
+  let [french, english, comma, point, unsure] = [0, 0, 0, 0, false];
+  for (const text of texts) {
+    if (tired(40 + 4 * text.length)) yield;
+    unsure ||= /^\D{0,4}[1-9]\d{0,2},\d{3}\D{0,8}$/.test(text);
+    if (text.length < 40 && FRENCH.test(text)) french++;
+    else if (text.length < 40 && ENGLISH.test(text)) english++;
+    if (/\d,\d{3}\s?kg\b/.test(text)) comma++;
+    for (const [word] of text.matchAll(/[\p{L}€]+/gu)) {
+      const w = word.toLowerCase();
+      if (COMMA_WORDS.has(w) || /[€éèêàçùœ]/.test(w)) comma++;
+      else if (POINT_WORDS.has(w)) point++;
     }
-  if (comma >= 3 * point && comma) return "virgule";
-  return point >= 3 * comma && point ? "point" : "inconnu";
+  }
+  const language = point >= 3 && point >= 3 * comma ? "point" : comma ? "virgule" : "inconnu";
+  const numbers = french && english ? null : french ? "virgule" : english ? "point" : language;
+  const agreed = numbers && (language === "inconnu" || language === numbers);
+  return { style: agreed ? numbers : "inconnu", unsure };
 }
 const EITHER = /^[-−]?\s?[1-9]\d{0,2},\d{3}(?=$|\s?(?:€|EUR)$)/;
 
@@ -287,6 +313,7 @@ export function readPercent(text: string): { number: string; percent: number } |
   return { number: `${sign && sign !== "+" ? "-" : ""}${whole}.${digits.slice(-2)}${dec}`, percent: dec.length };
 }
 
+export type DateOrder = "jour" | "mois" | "inconnu";
 const DATE = /^(\d{2})\/(\d{2})\/(\d{4})$/;
 /** Part des dates sûres sous laquelle l'autre écriture est une faute de frappe, non un usage. */
 const STRAY = 0.05;
@@ -295,9 +322,11 @@ const STRAY = 0.05;
  * Ordre des dates d'un document : « 06/22/2015 » ne peut être que le 22 juin, à l'américaine, et « 07/01/2015 » y est alors le
  * 1er juillet. `inconnu` : les deux écritures se côtoient, une date sans jour au-delà de 12 y reste ambiguë. Règle pure.
  */
-export function dateOrder(texts: Iterable<string>): "jour" | "mois" | "inconnu" {
+export function* dateOrder(texts: Iterable<string>): Morceaux<DateOrder> {
+  const tired = compteur();
   let [day, month] = [0, 0];
   for (const t of texts) {
+    if (tired(40 + t.length)) yield;
     const m = DATE.exec(t);
     if (!m) continue;
     const [a, b] = [Number(m[1]), Number(m[2])];
@@ -310,7 +339,7 @@ export function dateOrder(texts: Iterable<string>): "jour" | "mois" | "inconnu" 
 }
 
 /** Date d'une case remise à l'ordre français (« 07/01/2015 » écrit à l'américaine : « 01/07/2015 ») ; null si elle est ambiguë. */
-export function frenchDate(text: string, order: ReturnType<typeof dateOrder>): string | null {
+export function frenchDate(text: string, order: DateOrder): string | null {
   const m = DATE.exec(text);
   if (!m) return null;
   const [, a, b, year] = m;

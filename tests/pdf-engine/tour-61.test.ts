@@ -37,6 +37,38 @@ describe("PDF en Excel : document américain", () => {
   });
 });
 
+describe("PDF en Excel : document français", () => {
+  const docs = {
+    "titres numérotés": [
+      ...[["1.1 Viandes"], ["Produit", "Poids (kg)", "Colis"], ["Boeuf", "4,500", "2"], ["Veau", "2,250", "1"]],
+      ...[["1.2 Poissons"], ["Produit", "Poids (kg)", "Colis"], ["Cabillaud", "1,750", "3"], ["1.3 Volailles"]],
+    ],
+    "poids et prix": [
+      ["Produit", "Poids (kg)", "Prix (EUR)"],
+      ["Boeuf", "4,500", "12,50"],
+      ["Veau", "2,250", "18,90"],
+    ],
+    "poids seuls": [
+      ["Produit", "Poids (kg)", "Colis"],
+      ["Boeuf", "4,500", "2"],
+      ["Veau", "2,250", "1"],
+    ],
+    "TVA avec un point": [
+      ["Produit", "Poids", "TVA"],
+      ["Boeuf", "4,500 kg", "5.5 %"],
+      ["Veau", "2,250 kg", "5.5 %"],
+    ],
+  };
+  for (const [name, rows] of Object.entries(docs))
+    it(`${name} : 4,500 reste quatre et demi`, async () => {
+      const doc = await PDFDocument.create();
+      table(doc.addPage([595, 842]), await doc.embedFont(StandardFonts.Helvetica), rows, 760);
+      const { parts } = await convert("pdf-vers-excel", await doc.save());
+      const values = texts(strFromU8(parts["xl/worksheets/sheet1.xml"]!), "v");
+      for (const v of ["4.500", "2.250"]) expect(values).toContain(v);
+    });
+});
+
 describe("PDF en PowerPoint", () => {
   it("pages de formats différents : tout tient dans la diapositive", async () => {
     const doc = await PDFDocument.create();
