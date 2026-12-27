@@ -129,7 +129,7 @@ export function OrdersCard({
             </tr>
           </thead>
           <tbody>
-            {orders.map(({ order: o, establishment: e, lines }) => (
+            {orders.map(({ order: o, establishment: e, lines, backorders }) => (
               <tr key={o.id} data-group-order={e.name}>
                 <td className="font-medium">{e.name}</td>
                 <td data-label="Produits" className="num text-right">
@@ -152,6 +152,14 @@ export function OrdersCard({
                   {o.expectedDate !== g.expectedDate && ["sent", "confirmed"].includes(o.status) && (
                     <span className="block text-xs text-muted">Livraison le {day(o.expectedDate)}</span>
                   )}
+                  {backorders.map((b) => (
+                    <span key={b.id} className="block text-xs text-muted" data-group-backorder>
+                      Reste attendu le {day(b.expectedDate)}&nbsp;:{" "}
+                      <Link href={`/achats/commandes/${b.id}`} className="whitespace-nowrap text-accent">
+                        {b.number}
+                      </Link>
+                    </span>
+                  ))}
                 </td>
               </tr>
             ))}
