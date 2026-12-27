@@ -1,3 +1,4 @@
+import { DansLeVolet } from "@/components/ui/dans-le-volet";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -175,21 +176,23 @@ export default async function CorrectivePage({
                           />
                           <details>
                             <summary className="cursor-pointer py-2 text-sm text-muted">Refuser</summary>
-                            <ActionForm
-                              action={decideCorrectiveActionAction}
-                              hidden={{ id: a.id, decision: "refuser", lue: a.proposedAt?.toISOString() ?? "" }}
-                              submit="Refuser"
-                              className="mt-2"
-                            >
-                              <Input
-                                name="note"
-                                required
-                                minLength={5}
-                                maxLength={500}
-                                aria-label="Pourquoi"
-                                placeholder="Pourquoi ? (ex. produits à jeter)"
-                              />
-                            </ActionForm>
+                            <DansLeVolet>
+                              <ActionForm
+                                action={decideCorrectiveActionAction}
+                                hidden={{ id: a.id, decision: "refuser", lue: a.proposedAt?.toISOString() ?? "" }}
+                                submit="Refuser"
+                                className="mt-2"
+                              >
+                                <Input
+                                  name="note"
+                                  required
+                                  minLength={5}
+                                  maxLength={500}
+                                  aria-label="Pourquoi"
+                                  placeholder="Pourquoi ? (ex. produits à jeter)"
+                                />
+                              </ActionForm>
+                            </DansLeVolet>
                           </details>
                         </div>
                       ) : (
@@ -204,50 +207,52 @@ export default async function CorrectivePage({
                           Dire ce qui a été fait
                           <span aria-hidden>▾</span>
                         </summary>
-                        <ActionForm
-                          action={closeCorrectiveActionAction}
-                          hidden={{ id: a.id }}
-                          submit={canManage ? "Clore l'écart" : "Envoyer au responsable"}
-                          className="space-y-3"
-                        >
-                          {a.refusalNote && (
-                            <p className="rounded-xl border border-danger/40 bg-danger/5 p-3 text-sm text-danger">
-                              Refusé&nbsp;: {a.refusalNote}
-                            </p>
-                          )}
-                          <fieldset>
-                            <legend className="mb-2 text-sm font-medium text-fg">Ce qui a été fait</legend>
-                            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-                              {IMMEDIATE_ACTIONS.map((m, n) => (
-                                <label key={m.code} className="cursor-pointer">
-                                  <input
-                                    type="radio"
-                                    name="immediateAction"
-                                    value={m.code}
-                                    required={n === 0}
-                                    className="peer sr-only"
-                                  />
-                                  <span className="flex h-full min-h-11 items-center rounded-btn border border-border px-3 py-1.5 leading-snug text-sm text-fg peer-checked:border-accent peer-checked:bg-accent/10 peer-checked:font-medium peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
-                                    {m.label}
-                                  </span>
-                                </label>
-                              ))}
+                        <DansLeVolet ouvert={i === 0}>
+                          <ActionForm
+                            action={closeCorrectiveActionAction}
+                            hidden={{ id: a.id }}
+                            submit={canManage ? "Clore l'écart" : "Envoyer au responsable"}
+                            className="space-y-3"
+                          >
+                            {a.refusalNote && (
+                              <p className="rounded-xl border border-danger/40 bg-danger/5 p-3 text-sm text-danger">
+                                Refusé&nbsp;: {a.refusalNote}
+                              </p>
+                            )}
+                            <fieldset>
+                              <legend className="mb-2 text-sm font-medium text-fg">Ce qui a été fait</legend>
+                              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+                                {IMMEDIATE_ACTIONS.map((m, n) => (
+                                  <label key={m.code} className="cursor-pointer">
+                                    <input
+                                      type="radio"
+                                      name="immediateAction"
+                                      value={m.code}
+                                      required={n === 0}
+                                      className="peer sr-only"
+                                    />
+                                    <span className="flex h-full min-h-11 items-center rounded-btn border border-border px-3 py-1.5 leading-snug text-sm text-fg peer-checked:border-accent peer-checked:bg-accent/10 peer-checked:font-medium peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
+                                      {m.label}
+                                    </span>
+                                  </label>
+                                ))}
+                              </div>
+                            </fieldset>
+                            <div>
+                              <Label htmlFor={`ca-${a.id}`} required>
+                                En quelques mots
+                              </Label>
+                              <Input
+                                id={`ca-${a.id}`}
+                                name="actionTaken"
+                                required
+                                minLength={10}
+                                maxLength={1000}
+                                placeholder="Ex. 4 barquettes jetées"
+                              />
                             </div>
-                          </fieldset>
-                          <div>
-                            <Label htmlFor={`ca-${a.id}`} required>
-                              En quelques mots
-                            </Label>
-                            <Input
-                              id={`ca-${a.id}`}
-                              name="actionTaken"
-                              required
-                              minLength={10}
-                              maxLength={1000}
-                              placeholder="Ex. 4 barquettes jetées"
-                            />
-                          </div>
-                        </ActionForm>
+                          </ActionForm>
+                        </DansLeVolet>
                       </details>
                     )
                   )}

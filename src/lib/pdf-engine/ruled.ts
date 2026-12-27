@@ -11,7 +11,12 @@ import { numeric, toRows, type Grid, type GridCell, type GridRow, type PlacedWor
 
 /** Trait droit : `at` sa position, de `from` à `to` le long de l'autre axe. */
 export type Rule = { at: number; from: number; to: number };
-export type Rules = { across: Rule[]; down: Rule[] };
+export type Rules = {
+  across: Rule[];
+  down: Rule[];
+  /** Bas ou haut d'un aplat de couleur, sans trait : sépare deux lignes d'un tableau déjà tracé, n'en fait jamais un. */
+  edges?: Rule[];
+};
 
 /** Résolution de la page rendue pour y chercher les traits. */
 export const RULES_DPI = 100;
@@ -24,6 +29,8 @@ const NEAR = 3;
 const MOST_RULES = 1500;
 /** Cases d'un tableau tracé au plus : un papier millimétré en compte davantage, ses mots se lisent sans lui (C13-183). */
 const MOST_CELLS = 60_000;
+/** Morceaux de bords au plus : au-delà, c'est une trame, chaque morceau étant comparé aux précédents. */
+const MOST_PIECES = 20_000;
 /** Une affiche A0 à `RULES_DPI`. */
 const MOST_PIXELS = 16_000_000;
 /** Page trop grande pour y chercher traits et dessins point par point : son texte se lit quand même. */
@@ -92,6 +99,29 @@ function alongRows(px: Uint8Array, long: number, wide: number, shortest: number)
   return found.map((r) => ({ at: r.at / wide, from: r.from / long, to: r.to / long }));
 }
 
+/** Bords droits des aplats de couleur, de gauche à droite, d'une page en gris : deux teintes unies de part et d'autre. */
+function findEdges({ width: w, height: h, per, data }: Raster, shortest: number): Rule[] {
+  const at = (x: number, y: number) => data[(y * w + x) * per + (per === 3 ? 1 : 0)]!;
+  const flat = (a: number, b: number) => Math.abs(a - b) <= 4;
+  const found: Rule[] = [];
+  let pieces = 0;
+  for (let y = 4; y < h - 4 && pieces < MOST_PIECES; y++) {
+    let [from, last, side] = [-1, -1, 0];
+    for (let x = 0; x <= w; x++) {
+      const [a, b] = x < w ? [at(x, y - 2), at(x, y + 1)] : [0, 0];
+      const step = Math.abs(a - b) >= CONTRAST && flat(a, at(x, y - 4)) && flat(b, at(x, y + 3)) ? Math.sign(a - b) : 0;
+      if (step && (from < 0 || step === side)) {
+        if (from < 0) [from, side] = [x, step];
+        last = x;
+      } else if (from >= 0 && (step || x - last > 2 * NEAR || x === w)) {
+        if (last - from >= shortest && ++pieces) join(found, { at: y, from, to: last });
+        [from, last, side] = step ? [x, x, step] : [-1, -1, 0];
+      }
+    }
+  }
+  return found.map((r) => ({ at: r.at / h, from: r.from / w, to: r.to / w }));
+}
+
 /** Ajoute un morceau de trait ; un trait épais, doublé ou à peine penché reste un seul trait. */
 function join(rules: Rule[], r: Rule) {
   // Chaque morceau est comparé aux précédents : au-delà du plafond, la page n'est pas un tableau et sera laissée.
@@ -110,10 +140,16 @@ function join(rules: Rule[], r: Rule) {
 export function pageRules(words: PlacedWord[], page: Raster, width: number, height: number): Rules | undefined {
   if (!words.length || tooVast(page)) return undefined;
   const tall = words.map((w) => w.y1 - w.y0).sort((a, b) => a - b)[Math.floor(words.length / 2)]!;
-  const { across, down } = findRules(page, Math.max(8, (tall / height) * page.height));
+  const shortest = Math.max(8, (tall / height) * page.height);
+  const { across, down } = findRules(page, shortest);
   if (Math.max(across.length, down.length) > MOST_RULES) return undefined;
+  const edges = across.length && down.length ? findEdges(page, 2 * shortest) : [];
   const fit = (r: Rule, thick: number, long: number) => ({ at: r.at * thick, from: r.from * long, to: r.to * long });
-  return { across: across.map((r) => fit(r, height, width)), down: down.map((r) => fit(r, width, height)) };
+  return {
+    across: across.map((r) => fit(r, height, width)),
+    down: down.map((r) => fit(r, width, height)),
+    edges: edges.length > MOST_RULES ? [] : edges.map((r) => fit(r, height, width)),
+  };
 }
 
 const middle = (w: PlacedWord) => ({ x: (w.x0 + w.x1) / 2, y: (w.y0 + w.y1) / 2 });
@@ -180,7 +216,21 @@ export function ruledTables(words: PlacedWord[], rules: Rules): Grid[] {
     across: rules.across.filter((r) => !underlines(r) && !tops(r)),
     down: rules.down.filter((r) => !stems(r)),
   };
-  for (const g of crossings(kept, near)) {
+  /** Lignes d'un tableau tracé que seule leur couleur sépare : titres sur fond foncé, lignes une sur deux teintées. */
+  const coloured = (g: Rules): Rule[] => {
+    const [left, right] = [Math.min(...g.down.map((r) => r.at)), Math.max(...g.down.map((r) => r.at))];
+    const [y0, y1] = [Math.min(...g.down.map((r) => r.from)), Math.max(...g.down.map((r) => r.to))];
+    const onLine = (x: number) => g.down.some((r) => Math.abs(r.at - x) <= 2 * near);
+    return (rules.edges ?? []).filter((e) => {
+      if (e.at < y0 + tall || e.at > y1 - tall || e.to < left || e.from > right) return false;
+      if (!(onLine(e.from) || e.from < left) || !(onLine(e.to) || e.to > right)) return false;
+      if (g.across.some((r) => Math.abs(r.at - e.at) <= 2 * near && r.from < e.to && r.to > e.from)) return false;
+      const h = 0.25 * tall;
+      return !words.some((w) => e.at > w.y0 + h && e.at < w.y1 - h && w.x1 > e.from && w.x0 < e.to);
+    });
+  };
+  for (const found of crossings(kept, near)) {
+    const g = { ...found, across: [...found.across, ...coloured(found)] };
     // Des colonnes tracées sans aucune ligne qui les relie : les couloirs et le dessin du texte les séparent mieux.
     const span = Math.max(...g.down.map((r) => r.at)) - Math.min(...g.down.map((r) => r.at));
     if (g.across.every((r) => r.to - r.from < 0.6 * span)) continue;

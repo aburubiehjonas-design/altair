@@ -142,4 +142,17 @@ describe("Visite blanche et vue de groupe", () => {
     expect(await site("2026-12-17")).toMatchObject({ openToday: true, level: "orange" });
     expect(await site("2026-12-18")).toMatchObject({ openToday: false, level: "vert" });
   });
+
+  it("C01-353 : la hotte de la semaine jamais refaite est nommée dans la visite blanche", async () => {
+    const zone = await saveZone(A.ctx, null, { establishmentId: est, name: "Hottes" });
+    const hotte = (await saveCleaningTask(A.ctx, null, { zoneId: zone.id, name: "Hotte", frequency: "semaine" })).id;
+    await db.execute(sql`update cleaning_tasks set created_at = '2026-12-01T09:00:00Z' where id = ${hotte}`);
+    const point = async () => {
+      const r = await haccpVisiteBlanche(A.ctx, est, now);
+      return [...r.gaps, ...r.ok].find((g) => g.id === "nettoyage-periodique")?.title;
+    };
+    expect(await point()).toBe("Nettoyage de la semaine ou du mois oublié : Hotte");
+    await recordCleaning(A.ctx, { establishmentId: est, taskIds: [hotte] }, db, {}, at("2026-12-17", "09:00"));
+    expect(await point()).toBe("Nettoyages de la semaine et du mois à jour");
+  });
 });

@@ -278,3 +278,9 @@ describe("Actualités Google : client localPosts (v0.133, aucun appel réel)", (
     await expect(client.listLocalPosts("t", LOC, down)).rejects.toBeInstanceOf(GoogleError);
   });
 });
+
+it("lien d'une actualité : une adresse web, jamais une autre sorte de lien (C13-231)", () => {
+  expect(client.mapLocalPost({ searchUrl: "https://g.co/a" }).searchUrl).toBe("https://g.co/a");
+  for (const searchUrl of ["javascript:alert(1)", "data:text/html,x", "//ailleurs.example", 3])
+    expect(client.mapLocalPost({ searchUrl }).searchUrl).toBeNull();
+});

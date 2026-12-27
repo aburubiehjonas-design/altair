@@ -457,10 +457,12 @@ export interface MappedLocalPost {
 export function mapLocalPost(o: Record<string, unknown>): MappedLocalPost {
   const name = str(o.name);
   const c = new Date(str(o.createTime) ?? "");
+  const link = str(o.searchUrl);
   return {
     name: name && POST_RE.test(name) ? name : null,
     state: str(o.state),
-    searchUrl: str(o.searchUrl),
+    // Affiché en lien : une adresse web, jamais une autre sorte de lien (C13-231).
+    searchUrl: link && /^https:\/\//i.test(link) ? link : null,
     summary: str(o.summary),
     createTime: Number.isNaN(c.getTime()) ? null : c,
   };

@@ -349,6 +349,55 @@ describe("alerte sujet sensible (v0.698)", () => {
   });
 });
 
+describe("e-mail d'alerte : ce que devient la réponse (tour 69)", () => {
+  it("« part seule » seulement si c'est vrai ; un avis sensible sans règle d'alerte envoie aussi un e-mail, sans citer le sujet", async () => {
+    const E = await makeTenant("Tour 69", "owner", ["marketing"]);
+    const org = E.ctx.organizationId;
+    const co = await createCompany(E.ctx, { legalName: "E SAS" });
+    const est = (await createEstablishment(E.ctx, { companyId: co.id, name: "Le Zinc" })).id;
+    await member(org, "dir69", "director", null);
+    await connectMailbox(org);
+    const level = { enabled: true, delayMinutes: 60 };
+    await db.insert(schema.reviewAutopublish).values({
+      establishmentId: est,
+      organizationId: org,
+      levels: { 1: level, 2: level, 3: level, 4: level, 5: level } as never,
+      enabledBy: E.userId,
+      enabledAt: new Date(),
+      updatedBy: E.userId,
+    });
+    let seen = 0;
+    const next = async (rating: number, text: string) => {
+      await addReview(
+        E.ctx,
+        { establishmentId: est, source: "google", reviewedOn: TODAY, rating, author: `Avis ${seen}`, text },
+        TODAY,
+      );
+      const all = (await mails(org)).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+      const added = all.slice(seen);
+      seen = all.length;
+      return added;
+    };
+    expect((await next(1, "Service lent et plat froid."))[0]!.text).toContain("partent seules sur Google");
+    const grave = await next(1, "Intoxication alimentaire le soir même.");
+    expect(grave).toHaveLength(1);
+    expect(grave[0]!.text).toContain("ne part pas seule");
+    expect(grave[0]!.text).not.toMatch(/partent seules|intoxication/i);
+
+    const two = await next(2, "Toute la famille malade après le repas.");
+    expect(two).toHaveLength(1);
+    expect(two[0]!.subject).toBe("Avis sensible à lire : Le Zinc");
+    expect(two[0]!.text).not.toMatch(/malade|hygiène|santé/i);
+    expect(await next(2, "Service lent.")).toHaveLength(0);
+
+    await db
+      .update(schema.reviewAutopublish)
+      .set({ pausedReason: "Compte Google déconnecté." })
+      .where(eq(schema.reviewAutopublish.establishmentId, est));
+    expect((await next(1, "Service lent et plat tiède."))[0]!.text).toContain("Aucune réponse n'est partie");
+  });
+});
+
 describe("transmission 2 ★", () => {
   it("responsable désigné : avis attribué et prévenu ; sinon les gérants ; avis ancien : règle notée seulement", async () => {
     await saveReputationPolicy(A.ctx, { establishmentId: est1, escalateTo: u.resp });

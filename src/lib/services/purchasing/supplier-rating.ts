@@ -11,6 +11,7 @@ import { groupBy } from "@/lib/cache/memo";
 import { scoreSupplier, type SupplierScore } from "@/lib/finance/supplier-score";
 import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { agreedDeliveryDate } from "@/lib/services/purchasing/orders-commun";
 
 /** Période observée par défaut : 6 mois. */
 export const SUPPLIER_RATING_DAYS = 180;
@@ -62,9 +63,7 @@ export async function supplierRatings(
         id: O.id,
         supplierId: O.supplierId,
         // Jour changé après l'envoi (CMD-326) : la ponctualité se juge sur la première date convenue.
-        expectedDate: sql<string>`coalesce((select l.before ->> 'expectedDate' from ${schema.auditLog} l
-          where l.organization_id = purchase_orders.organization_id and l.entity_type = 'purchase_order' and l.entity_id = purchase_orders.id::text
-          and l.action = 'purchase_order.reschedule' order by l.created_at limit 1), purchase_orders.expected_date::text)`,
+        expectedDate: agreedDeliveryDate,
         receivedDate: O.receivedDate,
         status: O.status,
       })

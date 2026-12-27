@@ -344,6 +344,7 @@ async function takeDrawings(
           rules.set(n, {
             across: left.across.filter((r) => free((r.from + r.to) / 2, r.at)),
             down: left.down.filter((r) => free(r.at, (r.from + r.to) / 2)),
+            edges: left.edges?.filter((r) => free((r.from + r.to) / 2, r.at)),
           });
       }
     }
