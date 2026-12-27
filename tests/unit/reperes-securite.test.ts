@@ -18,7 +18,18 @@ describe("repères des rappels de sécurité et d'entretien", () => {
       [...read(`lib/services/administratif/${f}.ts`).matchAll(/#([a-z][a-z-]+)[`"]/g)].map((m) => m[1]!),
     );
     expect(new Set(cited)).toEqual(
-      new Set(["a-declarer", "a-faire", "noter", "actions", "publier", "devis", "facture", "interventions", "deposer"]),
+      new Set([
+        "a-declarer",
+        "a-faire",
+        "noter",
+        "actions",
+        "publier",
+        "devis",
+        "equipements",
+        "facture",
+        "interventions",
+        "deposer",
+      ]),
     );
     expect([...new Set(cited)].filter((id) => !PAGES.some((p) => p.includes(`id="${id}"`)))).toEqual([]);
   });

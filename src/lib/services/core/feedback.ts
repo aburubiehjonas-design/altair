@@ -35,6 +35,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { dropWaiting } from "@/lib/services/core/notification-waiting";
 import { type NotificationInput } from "@/lib/services/core/notification-commun";
+import { altairAdmins } from "@/lib/services/platform/team-notice";
 import { pushTag } from "@/lib/notify/priority";
 import { DomainError } from "@/lib/errors";
 import { assertNotAssistance, inAssistance } from "@/lib/services/core/assistance-guard";
@@ -207,30 +208,17 @@ async function notifyAltairTeam(organizationId: string, id: string, title: strin
   try {
     // Sans isolation : l'équipe ALTAIR n'est pas membre du restaurant qui écrit (ADR-180).
     return await withoutTenant(async () => {
-      const O = schema.organizations,
-        M = schema.memberships,
-        U = schema.users;
+      const O = schema.organizations;
       const [from] = await dbx.select({ name: O.name }).from(O).where(eq(O.id, organizationId));
-      const admins = await dbx
-        .select({ org: M.organizationId, user: M.userId })
-        .from(M)
-        .innerJoin(U, eq(U.id, M.userId))
-        .innerJoin(O, eq(O.id, M.organizationId))
-        .where(and(eq(U.platformAdmin, true), isNull(U.disabledAt), eq(O.isTest, true), eq(O.isDemo, false)));
       const mail: string[] = [];
-      for (const org of new Set(admins.map((a) => a.org))) {
-        const r = await dispatchNotification(
-          dbx,
-          org,
-          admins.filter((a) => a.org === org).map((a) => a.user),
-          {
-            category: "feedback_nouveau",
-            kind: "feedback_nouveau",
-            title: `${from?.name ?? "Un restaurant"} · ${title}`,
-            body: body?.slice(0, 300) ?? null,
-            href: `/plateforme/demandes/${id}`,
-          },
-        );
+      for (const [org, users] of await altairAdmins(dbx)) {
+        const r = await dispatchNotification(dbx, org, users, {
+          category: "feedback_nouveau",
+          kind: "feedback_nouveau",
+          title: `${from?.name ?? "Un restaurant"} · ${title}`,
+          body: body?.slice(0, 300) ?? null,
+          href: `/plateforme/demandes/${id}`,
+        });
         if (r.email) mail.push(org);
       }
       return mail;

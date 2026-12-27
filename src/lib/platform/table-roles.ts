@@ -74,11 +74,15 @@ export function plainRole(role: string): string {
     })
     .replace(/^[A-Z]{1,8}\d*-\d+\s*:\s*/, "")
     .replace(/\s+depuis la v0\.\d+(\.\d+)?/g, "");
-  // Phrase coupée au milieu d'une citation (« Que faire à Paris ? ») : elle s'arrête avant.
-  const ouverte = v.indexOf("«", v.lastIndexOf("»") + 1);
-  const net = (ouverte < 0 ? v : v.slice(0, ouverte).trimEnd().replace(/:$/, "")).trim();
-  return net.charAt(0).toUpperCase() + net.slice(1);
+  return capital(beforeOpenQuote(v).trim());
 }
+
+/** Phrase coupée au milieu d'une citation (« Que faire à Paris ? ») : elle s'arrête avant. */
+function beforeOpenQuote(v: string): string {
+  const open = v.indexOf("«", v.lastIndexOf("»") + 1);
+  return open < 0 ? v : v.slice(0, open).trimEnd().replace(/:$/, "");
+}
+const capital = (v: string) => v.charAt(0).toUpperCase() + v.slice(1);
 
 const SHORT = 140;
 /** Pour une liste : ce qu'est la table, sans l'explication qui suit le deux-points, coupée à un mot si elle reste longue. */

@@ -66,3 +66,14 @@ export function evolutionText(pct: string): string {
   }
   return `${signed(p)} %`;
 }
+
+/**
+ * Ce que dit l'infobulle d'une comparaison, d'après les dates vraiment comparées : « Semaine d'avant » ou « Période
+ * précédente » portait « Même période un an avant » (C11-129).
+ */
+export function quelleComparaison(du: string, avant: string): string {
+  const mois = (Date.parse(du) - Date.parse(avant)) / (30.4375 * 86_400_000);
+  if (Math.abs(mois - 12) < 1) return "Même période un an avant";
+  if (Math.abs(mois - 24) < 1) return "Même période deux ans avant";
+  return "Période comparée";
+}

@@ -197,5 +197,10 @@ describe("plats les plus vendus (C04-217, C04-218)", () => {
     // Plus rien de nouveau à dire : la source laisse sa place.
     expect(await facts(["2026-09-28", "2026-09-21"])).toEqual([]);
     expect(await facts(["2026-09-07"])).toEqual([["Burger", "Tartare", "Tiramisu"]]);
+    // Tartare retiré de la carte : plus jamais annoncé, le suivant prend sa place (C04-296).
+    await db.update(schema.recipes).set({ archivedAt: NOW }).where(eq(schema.recipes.name, "Tartare"));
+    const now = await facts([]);
+    expect(now[0]).toHaveLength(3);
+    expect(now[0]).not.toContain("Tartare");
   });
 });

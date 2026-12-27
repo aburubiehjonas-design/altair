@@ -681,42 +681,50 @@ export function adsEditorCsv(totalDailyCents: number): string {
 }
 
 /** Étapes pour lancer les campagnes le jour où le porteur décide de payer. */
-export const ADS_STEPS: { title: string; detail: string; href?: string }[] = [
+export const ADS_STEPS: { id: string; title: string; detail: string; href?: string }[] = [
   {
+    id: "ads-compte",
     title: "Créer le compte Google Ads",
     detail:
       "Avec le compte Google d'ALTAIR. Choisir « Passer en mode Expert » pour ne pas lancer la campagne automatique proposée.",
     href: "https://ads.google.com/",
   },
   {
+    id: "ads-editor",
     title: "Installer Google Ads Editor",
     detail: "Le logiciel de Google, sans frais, pour importer des campagnes complètes depuis un fichier.",
     href: "https://ads.google.com/intl/fr_fr/home/tools/ads-editor/",
   },
   {
+    id: "ads-import",
     title: "Importer le fichier des campagnes",
     detail:
       "Télécharger le fichier ci-dessus, puis dans Google Ads Editor : Compte › Importer › Depuis un fichier. Vérifier, puis « Publier » : les campagnes arrivent en pause, rien n'est dépensé. Si Google demande une déclaration sur la publicité politique dans l'Union européenne, répondre non.",
   },
   {
+    id: "ads-mesure",
     title: "Mesurer les inscriptions",
     detail:
       "Dans Google Ads : Objectifs › Conversions › Nouvelle action › Site web, page de confirmation d'inscription. Google donne alors une balise à poser sur le site ALTAIR : elle n'y est pas encore.",
   },
   {
+    id: "ads-activer",
     title: "Activer les campagnes",
     detail:
       "Dans Google Ads, vérifier le budget et le moyen de paiement, puis passer chaque campagne de « En pause » à « Activée ». La dépense commence à ce moment-là.",
   },
   {
+    id: "ads-bilan",
     title: "Laisser tourner deux semaines",
     detail: "Puis garder les mots-clés qui amènent des inscriptions, couper ceux qui ne coûtent que des clics.",
   },
 ];
 
-/** Titre d'une action cochée : action Google ou publication du calendrier. */
+/** Titre d'une action cochée : action Google, étape de Google Ads ou publication du calendrier. */
 export function promoTitle(id: string): string | null {
   const post = POSTS.find((p) => postId(p) === id);
   if (post) return `Publication de la semaine ${post.week}, ${post.day.toLowerCase()}`;
+  const step = ADS_STEPS.find((a) => a.id === id);
+  if (step) return `Google Ads : ${step.title}`;
   return GOOGLE_ACTIONS.find((a) => a.id === id)?.title ?? null;
 }

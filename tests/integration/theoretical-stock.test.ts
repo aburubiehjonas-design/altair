@@ -302,6 +302,8 @@ describe("Écart théorique / réel (FIN-STOCK-006)", () => {
     expect(g.rows.map((r) => r.item.id).indexOf(farine)).toBeLessThan(g.rows.map((r) => r.item.id).indexOf(beurre));
     expect((await foodCostReport(A.ctx, invA, invB)).topGaps.map((r) => r.item.id)).toEqual([farine]);
     expect(g.rotation.figure.unit).toBe("count");
+    // Le beurre pas recompté fausse aussi la rotation : la carte le dit (C12-197).
+    expect(g.rotation.figure.warnings.join(" ")).toContain("laissé vide le 15/11/2026");
   });
 
   it("ventes non reçues entre deux inventaires : écart signalé, puis jugé impossible (C19-127)", async () => {

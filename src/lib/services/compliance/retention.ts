@@ -37,7 +37,7 @@ import { LINK_KEY_MASK, LINK_KEY_SQL } from "@/lib/mail/liens";
 import { STALE_DAYS } from "@/lib/services/core/mail";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
-import { membersWith, reachedSomeone } from "@/lib/services/core/notification-commun";
+import { ifSomeoneTold, membersWith, mustReach } from "@/lib/services/core/notification-commun";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { DomainError } from "@/lib/errors";
 import { ENVOI_GARDE_MS } from "@/lib/web/envoi-garde";
@@ -344,21 +344,24 @@ export async function runRetentionRule(org: string, key: RetentionRuleKey, now: 
       now.getTime() - st.lastNoticeAt.getTime() >= NOTICE_REPEAT_DAYS * DAY ||
       upcoming.length > st.lastNoticeCount)
   ) {
-    const who = await membersWith(dbx, org, "privacy.manage");
-    const told = await dispatchNotification(dbx, org, who, {
-      category: "securite",
-      kind: "conservation_preavis",
-      title: `Données personnelles : ${pluriel(upcoming.length, "fiche arrive", "fiches arrivent")} au bout de ${upcoming.length > 1 ? "leur" : "sa"} durée de conservation`,
-      body: `${rule.label} : ${rule.action === "effacer" ? "effacement" : "anonymisation"} après ${durationLabel(rule.months)} (${rule.start.toLowerCase().replace(/ \((.+)\)$/, " : $1")}), dans ${NOTICE_DAYS} jours au plus tôt. Gardez une fiche avec un motif si besoin.`,
-      href: `/administration/donnees/conservation#${key}`,
-    });
-    if (reachedSomeone(told)) {
-      await dbx
+    // Le préavis et sa date d'un seul tenant (C16-233) : une panne entre les deux le renvoyait à chaque passe, sans que les 30
+    // jours partent.
+    const told = await ifSomeoneTold(dbx, async (tx) => {
+      const r = await dispatchNotification(tx, org, await membersWith(tx, org, "privacy.manage"), {
+        category: "securite",
+        kind: "conservation_preavis",
+        title: `Données personnelles : ${pluriel(upcoming.length, "fiche arrive", "fiches arrivent")} au bout de ${upcoming.length > 1 ? "leur" : "sa"} durée de conservation`,
+        body: `${rule.label} : ${rule.action === "effacer" ? "effacement" : "anonymisation"} après ${durationLabel(rule.months)} (${rule.start.toLowerCase().replace(/ \((.+)\)$/, " : $1")}), dans ${NOTICE_DAYS} jours au plus tôt. Gardez une fiche avec un motif si besoin.`,
+        href: `/administration/donnees/conservation#${key}`,
+      });
+      mustReach(r);
+      await tx
         .update(S)
         .set({ firstNoticeAt: firstNoticeAt ?? now, lastNoticeAt: now, lastNoticeCount: upcoming.length })
         .where(eq(S.id, st.id));
-      notified = upcoming.length;
-    }
+      return true;
+    });
+    if (told) notified = upcoming.length;
   }
   const elapsed = (d: Date | null) => !!d && now.getTime() - d.getTime() >= NOTICE_DAYS * DAY;
   const noticeOld = elapsed(firstNoticeAt);
