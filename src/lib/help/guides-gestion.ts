@@ -3241,6 +3241,21 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     words: ["intervention notée par erreur", "mauvais montant de réparation", "entretien noté par erreur"],
   },
   {
+    slug: "dire-toujours-en-panne",
+    area: "administratif",
+    title: "Dire qu'un appareil est toujours en panne",
+    steps: [
+      "Ouvrez la panne dans la liste.",
+      "Elle est notée réparée ? Touchez « Toujours en panne ? », écrivez « Ce que vous voyez », puis touchez « Rouvrir la panne ».",
+      "Elle est encore en cours ? Touchez « Ajouter une précision », puis « Envoyer aux responsables ».",
+    ],
+    tip: "Vous gérez les pannes ? Le bouton « Rouvrir la panne » est déjà sur la fiche. Réparée depuis plus de 30 jours ? Signalez une nouvelle panne.",
+    href: "/administratif/pannes",
+    open: "Pannes et entretien",
+    needs: ["maintenance.view", "maintenance.report"],
+    words: ["toujours en panne", "encore en panne", "mal réparé", "la réparation n'a pas tenu", "rouvrir une panne"],
+  },
+  {
     slug: "retirer-une-contestation",
     area: "finance",
     title: "Contester une facture, ou changer d'avis",

@@ -2,7 +2,7 @@ import { eq, and } from "drizzle-orm";
 import { z } from "zod";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
-import { MaintenanceError, cost, getIssue } from "@/lib/services/compliance/maintenance";
+import { MaintenanceError, cost, getIssue, lastStep, releaseIssue } from "@/lib/services/compliance/maintenance";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
@@ -115,7 +115,7 @@ export async function addQuote(
       .insert(Q)
       .values({ ...saisie, extracted: extractedJson(read) })
       .returning({ id: Q.id });
-    await takenInCharge(tx, ctx, issue.id);
+    await takenInCharge(tx, ctx, issue.id, row!.id);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -228,7 +228,7 @@ export async function decideQuote(
           href: `/maintenance/pannes/${issue.id}`,
         });
       }
-      await takenInCharge(tx, ctx, q.issueId);
+      await takenInCharge(tx, ctx, q.issueId, q.id);
     }
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -365,6 +365,10 @@ export async function withdrawQuote(
       after: { status: "refuse", note },
     });
     await settleQuotes(tx, ctx.organizationId, q.issueId);
+    // Lui seul avait mis la panne « prise en charge » : elle redevient à prendre en charge, ses rappels reprennent (C06-269).
+    const last = await lastStep(tx, ctx, q.issueId);
+    if ((last?.after as { quoteId?: string } | null)?.quoteId === q.id)
+      await releaseIssue(tx, ctx, q.issueId, { withdrawnQuoteId: q.id }, last!.at);
     // Retiré par un collègue : son auteur attendait encore la décision (C16-264).
     if (q.createdBy !== ctx.userId)
       await dispatchNotification(tx, ctx.organizationId, [q.createdBy], {

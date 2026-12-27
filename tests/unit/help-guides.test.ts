@@ -101,6 +101,7 @@ const NEXT_PAGE: Record<string, string> = {
   "supprimer-une-societe": "/administration/societes/[id]/supprimer",
   "refuser-un-devis-de-reparation": "/maintenance/pannes/[id]",
   "annuler-une-intervention": "/maintenance/pannes/[id]",
+  "dire-toujours-en-panne": "/maintenance/pannes/[id]",
   "appeler-le-depanneur": "/maintenance/pannes/[id]",
   "ajouter-les-jours-de-fractionnement": "/equipe/conges/[id]",
   "corriger-une-livraison-controlee": "/haccp/receptions/[id]",

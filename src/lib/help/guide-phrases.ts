@@ -812,6 +812,8 @@ const PHRASES: Record<string, string> = {
     "supprimer une société | effacer une société créée par erreur | la société n'existe plus | j'ai vendu ma société | une boîte qui n'existe plus dans altair",
   "refuser-un-devis-de-reparation":
     "refuser un devis de réparation | le devis du réparateur est trop cher | je refuse de payer ce prix pour réparer | dire non au réparateur | valider le devis du frigoriste | donner mon accord pour une réparation | devis à valider",
+  "dire-toujours-en-panne":
+    "le four est toujours en panne | la réparation n'a pas tenu | c'est marqué réparé mais ça ne marche pas | le frigo est encore en panne après la réparation | rouvrir une panne",
   "annuler-une-intervention":
     "annuler une intervention de maintenance | intervention saisie par erreur | je me suis trompé dans le montant de la réparation | supprimer une réparation notée",
   "corriger-une-livraison-controlee":
