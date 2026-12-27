@@ -856,6 +856,23 @@ const REGLES: readonly Regle[] = [
       detail: ["Un prix de carte est lu TTC."],
     }),
   ],
+  // Tour 87. « Je fais un menu à 25 euros, je gagne combien ? » : sans le coût, on ne connaît que le prix hors taxe.
+  [
+    new RegExp(
+      `^(?:si )?(?:(?:je |on )(?:fais|fait|vends|vend|propose|mets|met|sers|sert) )?(?:un |une |le |la |mon |ma )?((?:menu|formule|plat|dessert|entree|burger|pizza|brunch)(?: (?:du (?:midi|jour|soir)|enfant|complet))?) (?:a |vendue? (?:a )?)${N}${E}(?: ttc)?(?: (?:je gagne combien|je me fais combien|ca me rapporte combien|ca rapporte combien|il me reste combien|combien je gagne|quelle marge|quelle est ma marge|c est rentable))+$`,
+    ),
+    (m) => {
+      const ht = lire(m[2]!).div("1.1");
+      return {
+        titre: "Ce que laisse un prix de vente",
+        texte: `${eur(lire(m[2]!))} TTC font ${eur(ht)} HT. Il me manque le coût des produits pour dire ce que vous gagnez. S'ils coûtent 30 % du prix HT, soit ${eur(ht.times(30).div(100))}, il reste ${eur(ht.times(70).div(100))} pour payer l'équipe, le loyer et le reste.`,
+        detail: [
+          "TVA de 10 % comptée. L'alcool est à 20 %.",
+          `Pour votre vrai coût, demandez « Un ${m[1]} à ${m[2]} euros avec un coût de 8 euros ».`,
+        ],
+      };
+    },
+  ],
   // « J'ai 3 poulets à 12 €, ça fait combien ? » : une quantité et un prix, rien d'autre.
   [
     new RegExp(

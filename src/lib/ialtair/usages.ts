@@ -2271,6 +2271,38 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
+    si: [
+      mots(
+        "(?:laits?|cremes?|sauces?|beurres?|jus|bouteilles?|pots?|sachets?|bocal|boites?|produits?|fromages?|jambons?|vins?|yaourts?)",
+      ),
+      mots(
+        "(?:est|sont|a ete|c est) (?:\\w+ )?(?:ouverte?s?|entamee?s?) depuis (?:combien de temps|quand)|depuis (?:quand|combien de temps) (?:\\w+ ){0,5}?(?:ouverte?s?|entamee?s?)|quand (?:\\w+ ){0,5}?(?:ouverte?s?|entamee?s?)",
+      ),
+    ],
+    sauf: mots("restaurant|terrasse|cuisine|caisse|compte"),
+    dit: {
+      titre: "Depuis quand un produit est ouvert",
+      texte:
+        "Regardez l'étiquette collée sur le produit : elle porte le jour d'ouverture et la date limite. S'il n'y a pas d'étiquette et que personne ne connaît le jour, jetez-le et notez la perte. Pour la prochaine fois, faites l'étiquette au moment où vous ouvrez.",
+      page: { href: "/haccp/etiquettes", label: "Ouvrir les étiquettes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("reserve|stock|frigos?|chambre froide|congelateur|cave"),
+      mots("(?:est|sont) (?:deja |trop |encore )?plein\\w*|deborde\\w*|plus de place|trop plein\\w*"),
+    ],
+    sauf: mots("combien|quel(?:le)?s?|reservations?|valeur|quoi"),
+    dit: {
+      titre: "Une réserve déjà pleine",
+      texte:
+        "Ne commandez que ce qui va manquer avant la prochaine livraison. Regardez d'abord les dates : sortez devant ce qui se périme le plus tôt et mettez-le au menu cette semaine. Pour le reste, demandez-moi « Que dois-je commander ? » : seuls les produits sous leur minimum y sont. Si une grosse commande est déjà partie, appelez le fournisseur pour la décaler ou la réduire.",
+      page: { href: "/stocks", label: "Voir le stock" },
+      certitude: "partielle",
+    },
+  },
+  {
     si: [mots("recongel\\w*|(?:re|de nouveau) ?congeler")],
     dit: {
       titre: "Recongeler un produit",

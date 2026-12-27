@@ -86,6 +86,107 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
     /^(?:la |ma |notre )?(?:machine a cafe|cafetiere|percolateur) (?:est |ne )?(?:cassee|en panne|hs|morte|marche (?:plus|pas))(?: (?:et )?(?:ca |cela )?(?:je|on|me|nous) (?:perds|perd|fait perdre|coute) combien| combien (?:je|on) perds?)$/,
     "combien de cafes par jour",
   ],
+  // Tour 87. « Quel est mon produit le plus rentable ? » : la marge des plats, et non les ventes du midi.
+  [
+    /^(?:(?:quel(?:le)?s? (?:est|sont) )?(?:mon |ma |mes |le |la |les )?(?:produits?|articles?|assiettes?) (?:qui (?:est|sont) )?(?:le |la |les )?(plus|moins) rentables?|quel(?:le)?s? (?:produits?|articles?) (?:est|sont) (?:le |la |les )?(plus|moins) rentables?)( .+)?$/,
+    (m) => `quel est mon plat le ${m[1] ?? m[2]} rentable${m[3] ?? ""}`,
+  ],
+  // « Le prix de l'huile a doublé » : le prix de l'huile.
+  [
+    /^(?:le )?prix (?:du |de la |de l |des |de )([a-z]{3,}(?: [a-z]{3,})?) (?:a|ont|vient de) (?:encore |presque |plus que )?(?:double|triple|explose|flambe|grimpe|bondi|flamber|doubler|exploser)$/,
+    (m) => `prix de ${m[1]}`,
+  ],
+  // « Mon comptable me demande mes chiffres de novembre » : le compte rendu du mois.
+  [
+    new RegExp(
+      `^(?:(?:mon |ma |le |la |notre )?(?:comptable|banquier|banque|associee?|cabinet)(?: comptable)? (?:me |nous )?(?:demande|veut|reclame|voudrait)|donne moi|il me faut|je veux) (?:mes |les |nos )chiffres (?:de |d |du mois de |du mois d )(${MOIS_DIT})$`,
+    ),
+    (m) => `compte rendu de ${m[1]}`,
+  ],
+  // « Est-ce que le plan de nettoyage est à jour ? »
+  [
+    /^(?:est ce que )?(?:(?:le |mon |notre )?plan de nettoyage (?:est (?:il )?)?(?:a jour|fait|respecte|suivi|en retard)|(?:quel(?:le)?s? |les |des )?(?:taches? (?:de )?|postes? (?:de )?)?nettoyages? (?:sont |est )?(?:en retard|pas faits?|pas faites?|restants?|a faire))$/,
+    "le nettoyage est fait",
+  ],
+  // « Qu'est-ce que les gens n'aiment pas chez moi ? » : les mauvais avis.
+  [
+    /^(?:qu est ce que |qu est ce qui |que |ce que |de quoi )(?:mes |les |nos )?(?:clients?|gens) (?:n aiment pas|me reprochent|nous reprochent|reprochent|critiquent|detestent|se plaignent|n apprecient pas)(?: (?:chez (?:moi|nous)|dans (?:mon|le) (?:restaurant|resto)|le plus))*$|^(?:de quoi|sur quoi) se plaignent (?:mes |les |nos )?(?:clients?|gens)$/,
+    "quels sont mes mauvais avis",
+  ],
+  // « Si je baisse le personnel de 5 % ? » : la masse salariale.
+  [
+    /^(?:et )?si (?:je|on) (baisse|reduis|reduit|diminue|augmente) (?:le |la |les |mon |mes |l )?(?:personnel|equipe|salaires|paies?) de (\d+(?:,\d+)?) ?(?:%|pour ?cent)(?: .+)?$/,
+    (m) => `si je ${m[1]!.replace(/^redui[st]$|^diminue$/, "baisse")} la masse salariale de ${m[2]} % je gagne combien`,
+  ],
+  // « Combien de jours sans vente ce mois-ci ? » : les jours fermés, et non un produit nommé « vente » (CA15-170).
+  [
+    /^(?:combien (?:de |il y a (?:eu )?de |j ai eu de )?|quels? (?:sont les )?|nombre de |les |des |liste des )(?:jours?|journees?) (?:sans|a zero) (?:aucune |une seule )?(?:ventes?|chiffre|ca|recettes?|encaissement)( .+)?$/,
+    (m) => `combien de jours fermes${m[1] ?? ""}`,
+  ],
+  // « La température du poisson à la livraison, c'est combien ? » : la limite à respecter.
+  [
+    /^(?:(?:quelle est |c est quoi )?(?:la )?temperature (?:de livraison |a la livraison |de reception |a (?:la )?reception )(?:du |de la |des |de l |de )([a-z]+(?: [a-z]+)?)|(?:quelle est |c est quoi )?(?:la )?temperature (?:du |de la |des |de l |d un |d une )([a-z]+(?: [a-z]+)?) (?:a la livraison|a (?:la )?reception|quand (?:il|elle|on|je) .+|livree?))(?: (?:c est |est de )?combien| max\w*)?$/,
+    (m) => `temperature maximale du ${m[1] ?? m[2]}`,
+  ],
+  // « J'ai un doute sur la caisse d'hier » : le compte du tiroir.
+  [
+    /^(?:j ai un (?:doute|probleme|souci) (?:sur|avec) |il y a un (?:probleme|souci) (?:sur|avec|dans) |je ne comprends pas )(?:la |ma |le compte de la )?caisse(?: .+)?$/,
+    "ecart de caisse",
+  ],
+  // « Combien je paie un salarié malade depuis 2 ans dans la boîte ? » : la règle, et non les absences (CA15-169).
+  [
+    /^(?:je |on )?(?:combien|quoi|comment) (?:est ce que )?(?:je |on )?(?:dois |doit )?(?:paie|paye|payer|verse|verser) (?:a )?(?:un |une |mon |ma |au |le |la )(?:salariee?|serveu\w+|cuisini\w+|employee?|personne) (?:qui est |en )?(?:malade|arret(?: maladie| de travail)?|maladie)(?: .+)?$/,
+    "un salarie en arret maladie je le paie",
+  ],
+  // « Pourquoi vendredi était si calme ? » : ce vendredi face aux vendredis d'avant.
+  [
+    /^pourquoi (?:est ce que )?(?:(?:les ventes|le ca|le chiffre) (?:de |d |du )?)?(hier|avant hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: dernier)? (?:est|etait|a ete)(?: il)? (?:(?:si|aussi|tres|trop|tellement) )?(?:bas|faible|calme|mauvais|haut|fort|bon|creux|mou|nul|vide)$/,
+    (m) => `ventes de ${m[1]} par rapport a d habitude`,
+  ],
+  // « C'était comment samedi ? » : ce que donne « c'était comment hier ? », et les ventes du soir pour « samedi soir ».
+  [
+    /^(?:(?:c etait|ca a ete|ca a donne) (?:comment|quoi) ((?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: dernier)?)|((?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: dernier)?) (?:c etait|ca a ete|ca a donne) (?:comment|quoi))$/,
+    (m) => `compte rendu de ${m[1] ?? m[2]}`,
+  ],
+  [
+    /^(?:(?:c etait|ca a ete|ca a donne) (?:comment|quoi) ((?:hier|avant hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) (?:midi|soir))|((?:hier|avant hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) (?:midi|soir)) (?:c etait|ca a ete|ca a donne) (?:comment|quoi))$/,
+    (m) => `ca de ${m[1] ?? m[2]}`,
+  ],
+  // « Le poulet est à quel prix chez mes fournisseurs ? »
+  [
+    /^(?:le |la |les |l )([a-z]{3,}(?: [a-z]{3,})?) (?:est|sont) (?:a |au )?(?:quel prix|combien) (?:chez (?:mes|les|mon|le) fournisseurs?|a l achat)$/,
+    (m) => `prix de ${m[1]}`,
+  ],
+  // « Est-ce que je paie trop de taxes ? » : l'impôt estimé, et non la masse salariale.
+  [
+    /^(?:est ce que )?(?:combien (?:est ce que )?)?(?:je |on |nous )?(?:paie|paye|payons|payes)(?: t on)? (?:trop )?(?:de |d |des |mes |combien de |combien d )(?:taxes|impots?)(?: et (?:de |d )?(?:taxes|impots?))?$/,
+    "combien je vais payer d impots",
+  ],
+  // « Combien je peux me payer ? », « quel salaire je peux me verser ? » : votre rémunération.
+  [
+    /^(?:(?:quel salaire|quelle remuneration|combien)(?: de salaire)? (?:est ce que )?(?:je |on )?(?:peux|peut|pourrais|puis)(?: je)? me (?:verser|payer|donner|faire)|(?:est ce que )?je (?:peux|pourrais) me (?:verser|payer|donner|faire) (?:combien(?: de salaire)?|quel salaire|un salaire de combien))(?: (?:par mois|ce mois(?: ci)?|chaque mois|comme salaire|de salaire))*$/,
+    "je peux me verser un salaire",
+  ],
+  // « Trouve mes contrats qui finissent bientôt »
+  [
+    /^(?:(?:trouve|montre|donne|affiche|liste|cherche)(?: moi)? )?(?:quels? sont )?(?:les |mes |des |quels? )?(?:(?:contrats?|cdd)(?: (?:de travail|de l equipe|des salaries))? qui (?:finissent|se finissent|terminent|s arretent|arrivent a (?:la fin|echeance|terme)|expirent)|fins? de (?:contrats?|cdd))(?: (?:bientot|prochainement|a venir|prochaines?|ce mois(?: ci)?|le mois prochain))?$/,
+    "contrats qui se terminent bientot",
+  ],
+  // « On a cassé 6 assiettes, je le note où ? » : la casse, et non la note des avis (CA15-166).
+  [
+    /^(?=.*(?<= |^)casse\w*(?= ))(?=.*(?<= |^)(?:assiettes?|verres?|vaisselle|bouteilles?|plats?|tasses?|carafes?|bols?|couverts)(?= |$)).*(?<= )(?:(?:je|on) (?:le |la |les |l )?(?:note|marque|declare|ecris|ecrit|saisis)(?: ca)? (?:ou|comment)|(?:ou|comment) (?:est ce que )?(?:je |on )(?:le |la |les |l )?(?:note|marque|declare|ecris|ecrit|saisis)(?: ca)?|(?:ou|comment) (?:le |la |les |l )?(?:noter|marquer|declarer|ecrire|saisir)(?: ca)?)$/,
+    "ou noter une casse",
+  ],
+  // « J'ai besoin d'embaucher ? »
+  [
+    /^(?:est ce que )?(?:j ai|ai je|on a|a t on|nous avons)(?: vraiment)? besoin (?:d |de )?(?:embaucher|recruter|quelqu un de plus|plus de monde|une personne de plus|monde en plus)$/,
+    "est ce que je dois embaucher",
+  ],
+  // « À quelle heure je peux fermer la cuisine ? » : l'heure creuse, et non les ventes de « cuisine ».
+  [
+    /^(?:a quelle heure|quand)(?: est ce que)? (?:je |on )?(?:peux |peut |dois |doit |devrais |faut il )?(?:fermer|arreter) (?:la |ma )?cuisine( (?:le |les )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?)?(?: soir| midi)?$/,
+    (m) => `quelle est l heure la plus calme${m[1] ?? ""}`,
+  ],
   // Tour 85 (C15-968 à 989). « J'ai fait une bonne journée hier ? » : face au même jour, une semaine avant.
   [
     /^(hier|avant hier) (?:(?:j ai|on a|nous avons) (?:fait|eu|passe)|c etait) (?:une (?:bonne|mauvaise) journee|bien|bon|mieux que d habitude|mauvais)$/,

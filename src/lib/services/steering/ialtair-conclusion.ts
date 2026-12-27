@@ -20,7 +20,7 @@ import { lecteurDePeriode } from "@/lib/services/steering/ialtair-reponse";
 /** « Résume-moi la semaine en 3 lignes » : le compte rendu seul, sans les cinq autres sujets. */
 const enBref = (question: string, blocs: Bloc[]): Bloc[] =>
   blocs[0]?.sujet === "compte_rendu" &&
-  /(?<= |^)(?:en (?:\d|une|deux|trois|quatre|cinq|quelques) (?:lignes?|phrases?|mots)|en bref|en resume|vite fait|rapidement)(?= |$)/.test(
+  /(?<= |^)(?:en (?:\d|une|deux|trois|quatre|cinq|quelques) (?:lignes?|phrases?|mots)|en bref|en resume|plus court|trop long|raccourcis|vite fait|rapidement)(?= |$)/.test(
     question,
   )
     ? blocs.slice(0, 1)
