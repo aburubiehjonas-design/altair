@@ -10,13 +10,13 @@ import { AlsoFold } from "@/components/ui/also-fold";
 import { LazyDetails } from "@/components/ui/lazy-details";
 import { OpenedSince, useLoadedAt } from "@/components/ui/opened-since";
 import { Input, Label, Select } from "@/components/ui/primitives";
-import { TOPICS } from "@/lib/admin/registers";
+import { TOPICS, WORKS_TOPIC } from "@/lib/admin/registers";
 import {
+  CONTROL_CHOICES,
   deviceLabel,
   DEVICE_KINDS,
   REGISTER_CHOICES,
   RESULTS,
-  SAFETY_TOPICS,
   SAFETY_TRAININGS,
   safetyTrainingLabel,
 } from "@/lib/admin/safety";
@@ -109,6 +109,7 @@ export function EntryFields({
   /** Prochaine date gardée quand on note un défaut réparé. */
   due?: string;
 }) {
+  if ((e?.topic ?? topic) === WORKS_TOPIC) return <WorksFields today={today} e={e} />;
   const drill = kind === "exercice_incendie";
   const k = e?.id ?? (drill ? "ex" : "co");
   const own = e?.topic === "autre" ? e.title : "";
@@ -119,7 +120,7 @@ export function EntryFields({
       <Field id={`${k}-topic`} label={drill ? "Exercice" : "Contrôle ou visite"} required>
         <Select id={`${k}-topic`} name="topic" required defaultValue={e?.topic ?? (topic || (drill ? undefined : ""))}>
           {!drill && <option value="">Choisir…</option>}
-          {(drill ? TOPICS.exercice_incendie : SAFETY_TOPICS).map((t) => (
+          {(drill ? TOPICS.exercice_incendie : CONTROL_CHOICES).map((t) => (
             <option key={t.code} value={t.code}>
               {t.label}
             </option>
@@ -222,6 +223,49 @@ export function EntryFields({
           choices={TOPICS.exercice_incendie.map((t) => ({ id: t.code, name: t.label }))}
         />
       )}
+    </div>
+  );
+}
+
+/** Travaux : ce que le registre demande, sans résultat ni périodicité (C06-281). */
+function WorksFields({ today, e }: { today: string; e?: Entry }) {
+  const k = e?.id ?? "tr";
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <input type="hidden" name="topic" value={WORKS_TOPIC} />
+      <Field id={`${k}-title`} label="Nature des travaux" required wide>
+        <Input
+          id={`${k}-title`}
+          name="title"
+          required
+          maxLength={160}
+          defaultValue={e?.title ?? ""}
+          placeholder="Cloison déplacée, cuisine refaite, nouvelle enseigne"
+        />
+      </Field>
+      <Field id={`${k}-on`} label="Date de fin des travaux" required>
+        <Input
+          id={`${k}-on`}
+          name="performedOn"
+          type="date"
+          required
+          max={today}
+          defaultValue={e?.performedOn ?? today}
+        />
+      </Field>
+      <Field id={`${k}-org`} label="Entreprise">
+        <Input id={`${k}-org`} name="organism" maxLength={160} defaultValue={e?.organism ?? ""} />
+      </Field>
+      <Field id={`${k}-obs`} label="Architecte ou technicien qui a suivi les travaux, observations" wide>
+        <textarea
+          id={`${k}-obs`}
+          name="observations"
+          rows={2}
+          maxLength={2000}
+          defaultValue={e?.observations ?? ""}
+          className={area}
+        />
+      </Field>
     </div>
   );
 }

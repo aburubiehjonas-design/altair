@@ -193,6 +193,33 @@ const merged = (m: PostingModel, saved: Record<string, string> | null, pre: Reco
   );
 
 /**
+ * Consignes d'incendie et personnes chargées de les appliquer, telles qu'écrites sur l'affiche : le registre de sécurité les
+ * reprend au lieu de les redemander (C06-282). `proposed` : consignes types d'ALTAIR, jamais relues par le restaurant.
+ */
+export async function fireInstructions(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const [row] = await dbx
+    .select({ values: P.values })
+    .from(P)
+    .where(
+      and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, establishmentId), eq(P.code, "incendie")),
+    );
+  const of = (k: string) => row?.values[k]?.trim() || null;
+  return {
+    rules: of("consignes") ?? PROPOSALS.fire_rules,
+    proposed: !of("consignes"),
+    lines: [
+      { key: "rassemblement", label: "Point de rassemblement", value: of("rassemblement") },
+      { key: "evacuation", label: "Dirige l'évacuation", value: of("evacuation") },
+      { key: "extincteurs", label: "Utilise les extincteurs", value: of("extincteurs") },
+      { key: "alerte", label: "Appelle les pompiers", value: of("alerte") },
+      { key: "handicap", label: "Aide aux personnes handicapées", value: of("handicap") },
+    ],
+  };
+}
+
+/**
  * v0.394 (RH › Affichage obligatoire) : `rh` = affiches destinées aux salariés seulement, avec les droits RH (team.view pour
  * lire, team.manage pour écrire), le module Conformité étant masqué. Sans `rh`, droits du module Conformité.
  */

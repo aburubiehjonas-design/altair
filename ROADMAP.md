@@ -1,5 +1,6 @@
 # Feuille de route
 
+**27/12/2026 (v0.14860.0)** : Sécurité, tours 111 à 113 : travaux, consignes et personnes chargées de la sécurité au registre et dans son PDF.
 **27/12/2026 (v0.2963.0)** : Aide, audit 360°, tours 120 à 122 : sept guides (recettes, stagiaire, deuxième restaurant…), 65 questions nouvelles dont 25 de salariés, plus de rappel de DPAE pour un stagiaire.
 
 **27/12/2026 (v0.2964.0)** : Sécurité, tours 108 à 110 : IA.LTAIR dit qui appeler en urgence et pour un appareil, reconnaît une panne revenue, explique l'extincteur.
