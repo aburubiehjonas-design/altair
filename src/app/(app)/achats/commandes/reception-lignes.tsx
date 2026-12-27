@@ -1,4 +1,5 @@
 "use client";
+import { PRICE_TO_CONFIRM, isUnpriced } from "@/lib/purchasing/unpriced-note";
 import { unitCount } from "@/lib/format/quantite";
 import { AlertTriangle, Check } from "lucide-react";
 import { Alert, Button, Label, Select } from "@/components/ui/primitives";
@@ -51,7 +52,9 @@ export function ReceptionRow({ r, l, haccp }: { r: Reception; l: ReceptionLine; 
   const less = okNum(v.q) && new D(norm(v.q)).lt(l.quantity);
   const gap = okNum(v.q) && !new D(norm(v.q)).eq(l.quantity);
   const priceGap = okNum(v.p) && !new D(norm(v.p)).eq(l.unitPriceHt);
-  const bad = less || (okNum(v.p) && new D(norm(v.p)).gt(l.unitPriceHt)) || tooWarm(l);
+  // Commandé sans prix : le prix livré n'est pas un écart (C03-290).
+  const unpriced = isUnpriced(l.unitPriceHt);
+  const bad = less || (!unpriced && okNum(v.p) && new D(norm(v.p)).gt(l.unitPriceHt)) || tooWarm(l);
   return (
     <li>
       <input type="hidden" name={`ro:${l.id}`} value={l.base.quantity} />
@@ -78,8 +81,9 @@ export function ReceptionRow({ r, l, haccp }: { r: Reception; l: ReceptionLine; 
           <span className="block font-semibold">{l.name}</span>
           <span className="num block text-xs text-muted">
             Commandé {unitCount(l.quantity, l.unit)}
-            {l.size && ` de ${unitCount(l.size.toString(), l.base.unit)}`} · {formatUnitPrice(l.unitPriceHt)} HT
-            {l.size && ` le ${l.unit.toLowerCase()}`}
+            {l.size && ` de ${unitCount(l.size.toString(), l.base.unit)}`} ·{" "}
+            {unpriced ? `prix ${PRICE_TO_CONFIRM}` : `${formatUnitPrice(l.unitPriceHt)} HT`}
+            {!unpriced && l.size && ` le ${l.unit.toLowerCase()}`}
             {(gap || priceGap) && (
               <>
                 {" "}

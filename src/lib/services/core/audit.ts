@@ -179,6 +179,15 @@ export type AuditEntry = {
   userAgent?: string | null;
 };
 
+/**
+ * « Avant » de même forme que « après » (C07-140) : le journal compare champ par champ, un champ absent d'un côté passerait
+ * pour modifié. Un champ vide vaut null des deux côtés.
+ */
+export function avantComme(avant: object, apres: object): Record<string, unknown> {
+  const lu = avant as Record<string, unknown>;
+  return Object.fromEntries(Object.keys(apres).map((k) => [k, lu[k] === "" ? null : (lu[k] ?? null)]));
+}
+
 export async function writeAudit(dbx: DB | Tx, entry: AuditEntry): Promise<void> {
   const req = currentRequestMeta();
   await ecrireJournal(dbx, {

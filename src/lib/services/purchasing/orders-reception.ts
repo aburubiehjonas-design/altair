@@ -23,7 +23,8 @@ import {
   type Tx,
   type Order,
 } from "@/lib/services/purchasing/orders-commun";
-import { rebalanceGroupFeesUnchecked } from "@/lib/services/purchasing/orders";
+import { settleNotifications } from "@/lib/services/core/notification-center";
+import { orderHref, rebalanceGroupFeesUnchecked } from "@/lib/services/purchasing/orders";
 
 export const receptionSchema = z.object({
   receivedDate: isoDate,
@@ -381,6 +382,8 @@ export async function deleteDraftOrder(ctx: AccessContext, id: string, dbx: DB =
     await lockOrder(tx, ctx, id, ["draft"]);
     await tx.delete(schema.purchaseOrders).where(eq(schema.purchaseOrders.id, id));
     if (o.groupId) await rebalanceGroupFeesUnchecked(tx, ctx.organizationId, o.groupId);
+    // Le bon n'existe plus : l'alerte « à valider » menait à une page introuvable (C03-309).
+    await settleNotifications(tx, ctx.organizationId, { kinds: ["commande_a_valider"], href: orderHref(id) });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

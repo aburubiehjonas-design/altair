@@ -20,6 +20,7 @@ import { sickReturnsTold } from "@/lib/services/team/sick-return";
 import { computeCp, sickReturnOf, type LeaveUnit } from "@/lib/team/leave";
 import { splitLeave } from "@/lib/team/leave-split";
 import { addWorkingDays } from "@/lib/team/working-days";
+import { holidayRights } from "@/lib/services/team/holiday-rights";
 import { returnVisitDue } from "@/lib/team/return-visit";
 import {
   SICKNESS_KINDS,
@@ -359,6 +360,10 @@ export async function rhWatch(
       )
     : new Map<string, string>();
   const cdd = hasPermission(ctx, "team.manage") ? await handedContracts(ctx, contracts, today, dbx) : null;
+  // Fériés de l'an dernier : rappelés en janvier et en juin seulement, donc lus ces deux mois-là (C02-229).
+  const holidays = ["01", "06"].includes(today.slice(5, 7))
+    ? await holidayRights(ctx, contracts, absences, today, dbx)
+    : null;
   const list: WatchEmployee[] = [];
   let entries = 0,
     exits = 0,
@@ -459,6 +464,7 @@ export async function rhWatch(
       cpPrevBalance: cp.eligible ? cp.balancePrev : null,
       cpToConfirm: cp.eligible && cp.toConfirm,
       splitDays: cp.eligible ? splitLeave({ absences: ownAbs, adjustments: adj, unit, today })?.extra : undefined,
+      holidayDueHalves: holidays?.get(e.id)?.previous.dueHalves,
       bankYearEnd: b ? b.projected - (b.reportedOut ?? 0) : null,
       // Information déjà donnée pour ce retour : plus rien à faire.
       sickReturn: back && told?.get(e.id)?.returnOn !== back.returnOn ? back : null,

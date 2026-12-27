@@ -25,6 +25,8 @@ export type PlacedImage = {
   alt?: string;
 };
 export type WordPage = {
+  /** Ombres de textes, dessinées en images : ni image ni dessin à reprendre. */
+  shadows?: { x0: number; y0: number; x1: number; y1: number }[];
   w: number;
   h: number;
   blocks: PlacedWord[][][];
@@ -127,6 +129,7 @@ export function parseStyles(xml: string, zoom: number, fonts = new Map<string, S
 
 const cx = (b: { x0: number; x1: number }) => (b.x0 + b.x1) / 2;
 const cy = (b: { y0: number; y1: number }) => (b.y0 + b.y1) / 2;
+type Box = { x0: number; y0: number; x1: number; y1: number };
 const boxOf = (words: PlacedWord[]) => ({
   x0: Math.min(...words.map((w) => w.x0)),
   y0: Math.min(...words.map((w) => w.y0)),
@@ -373,13 +376,153 @@ export const startsList = (text: string) => PICTOS.test(text.split(" ")[0] ?? ""
 
 const PICTOS = /^([•◦▪●○■□–—*·‣➢✓-]|\(?(\d{1,2}|[a-zA-Z])[.)])$/;
 
+type Placed = { y0: number; y1: number; x0: number; x1: number; item: Item };
+
+/** Ligne justifiée dont les mots sont très écartés : Poppler en fait autant de blocs, ou de lignes, que de mots. */
+function wholeRows(blocks: PlacedWord[][][]): PlacedWord[][][] {
+  const follows = (a: PlacedWord[], b: PlacedWord[]) => {
+    const [l, n] = [a.at(-1)!, b[0]!];
+    const tall = Math.min(l.y1 - l.y0, n.y1 - n.y0);
+    return Math.abs(cy(l) - cy(n)) < 0.25 * tall && n.x0 > l.x1 - 1 && n.x0 - l.x1 < 1.8 * tall;
+  };
+  const out: PlacedWord[][][] = [];
+  for (const block of blocks) {
+    const lines: PlacedWord[][] = [];
+    for (const l of block) {
+      const last = lines.at(-1);
+      if (!l.length) continue;
+      if (last && follows(last, l)) last.push(...l);
+      else lines.push([...l]);
+    }
+    const before = out.at(-1);
+    if (lines.length === 1 && before?.length === 1 && follows(before[0]!, lines[0]!)) before[0]!.push(...lines[0]!);
+    else if (lines.length) out.push(lines);
+  }
+  return out;
+}
+
+const textAt = (o: Placed) => (o.item.kind === "para" ? o.item.runs.map((r) => r.text).join("") : "");
+/** Un paragraphe d'une seule ligne. */
+const oneLine = (o: Placed) => o.item.kind === "para" && o.y1 - o.y0 < 1.6 * o.item.line;
+
+/** Puce ou numéro écrits à part, devant leur texte : ils ouvrent le paragraphe, qui garde son retrait. */
+function joinLabels(placed: Placed[], start: number): Placed[] {
+  const out = new Set(placed);
+  for (const label of placed) {
+    if (label.item.kind !== "para" || !oneLine(label) || !/^\S{1,4}$/.test(textAt(label).trim())) continue;
+    const tall = label.y1 - label.y0;
+    const next = placed
+      .filter((o) => o !== label && out.has(o) && o.x0 >= label.x1 - 1 && Math.abs(o.y0 - label.y0) < 0.6 * tall)
+      .sort((a, b) => a.x0 - b.x0)[0];
+    if (!next || next.item.kind !== "para" || next.x0 - label.x1 > 45 || textAt(next).length < 6) continue;
+    if (Math.abs(next.item.first) > 2 || /\t/.test(textAt(next))) continue;
+    const runs = label.item.runs.map((r, i, all) => (i === all.length - 1 ? { ...r, text: `${r.text.trim()}\t` } : r));
+    next.item = {
+      ...next.item,
+      runs: [...runs, ...next.item.runs],
+      align: next.item.align === "both" ? "both" : "left",
+      left: Math.max(0, next.x0 - start),
+      first: label.x0 - next.x0,
+    };
+    next.x0 = label.x0;
+    next.y0 = Math.min(next.y0, label.y0);
+    out.delete(label);
+  }
+  return [...out];
+}
+
+/** Ce qui se recouvre en largeur va dans la même colonne, de gauche à droite. */
+function sideColumns(placed: Placed[]): { x0: number; x1: number; held: Placed[] }[] {
+  const out: { x0: number; x1: number; held: Placed[] }[] = [];
+  for (const o of [...placed].sort((a, b) => a.x0 - b.x0)) {
+    const last = out.at(-1);
+    if (last && o.x0 < last.x1 - 2) {
+      last.held.push(o);
+      last.x1 = Math.max(last.x1, o.x1);
+    } else out.push({ x0: o.x0, x1: o.x1, held: [o] });
+  }
+  return out;
+}
+
+/** Colonnes au plus dans une même bande : au-delà, c'est un plan ou un semis d'étiquettes, laissé dans l'ordre de lecture. */
+const MOST_COLUMNS = 6;
+/** Éléments au plus dans une bande mise en colonnes, et dans la présentation simple : un logo et son titre, un pied. */
+const MOST_BESIDE = 80;
+const FEW_BESIDE = 6;
+
+/**
+ * Ce qui est écrit côte à côte y reste, dans un tableau sans trait qui va de `start` à `end` ; le reste se suit de haut en
+ * bas. Sans cela, la colonne de droite se retrouvait sous celle de gauche, et la page débordait sur la suivante.
+ */
+export function sideBySide(placed: Placed[], start: number, end: number, most = MOST_BESIDE, depth = 0): Placed[] {
+  const bands: Placed[][] = [];
+  let low = -Infinity;
+  for (const o of [...placed].sort((a, b) => a.y0 - b.y0)) {
+    if (!bands.length || o.y0 >= low - Math.min(3, 0.25 * (o.y1 - o.y0))) bands.push([o]);
+    else bands.at(-1)!.push(o);
+    low = Math.max(low, o.y1);
+  }
+  return bands.flatMap((band) => {
+    const columns = band.length > 1 && band.length <= most ? sideColumns(band) : [];
+    // Trop mêlé pour des colonnes : l'ordre de lecture du PDF.
+    if (columns.length < 2 || columns.length > MOST_COLUMNS) return placed.filter((o) => band.includes(o));
+    const edges = [
+      Math.min(start, columns[0]!.x0),
+      ...columns.slice(1).map((c, i) => (columns[i]!.x1 + c.x0) / 2),
+      Math.max(end, columns.at(-1)!.x1),
+    ];
+    const [y0, y1] = [Math.min(...band.map((o) => o.y0)), Math.max(...band.map((o) => o.y1))];
+    const cells = columns.map((c, i): TableCell => {
+      const [from, to] = [edges[i]!, edges[i + 1]!];
+      c.held.sort((a, b) => placed.indexOf(a) - placed.indexOf(b));
+      const inner = depth ? c.held : sideBySide(c.held, from, to, most, depth + 1);
+      let bottom = y0;
+      const content = inner.map((o): Item => {
+        const { item } = o;
+        const spare = item.kind === "para" ? Math.max(0, item.line - (o.y1 - o.y0)) / 2 : 0;
+        const before = Math.max(0, o.y0 - bottom - spare);
+        bottom = Math.max(bottom, o.y1);
+        // 1,5 point : la marge intérieure des cases.
+        const [left, right] = [Math.max(0, o.x0 - from - 1.5), Math.max(0, to - o.x1 - 1.5)];
+        if (item.kind === "table") return { ...item, before, left: Math.max(0, o.x0 - from) };
+        if (item.kind === "image") return { ...item, before, align: "left", left };
+        const body = left - Math.min(0, item.first);
+        if (!oneLine(o)) {
+          if (item.align === "both") return { ...item, before, left: body, right };
+          if (item.align === "center")
+            return { ...item, before, left: Math.max(0, left - 3), right: Math.max(0, right - 3) };
+          if (item.align === "right") return { ...item, before, left: 0, right };
+          return { ...item, before, left: body, right: 0 };
+        }
+        // Une date ou une adresse au bord droit y reste, même écrite dans une police un peu plus large.
+        if (inner.length === 1 && i && right < left / 3)
+          return { ...item, before, align: "right", left: 0, right, first: 0 };
+        return { ...item, before, align: "left", left: body, right: -4 };
+      });
+      return { span: 1, down: null, content, shade: null };
+    });
+    const item: Table = {
+      kind: "table",
+      left: edges[0]! - start,
+      cols: columns.map((_, i) => edges[i + 1]! - edges[i]!),
+      rows: [{ height: y1 - y0, cells }],
+      borders: false,
+      before: 0,
+    };
+    return [{ x0: start, x1: end, y0, y1, item }];
+  });
+}
+
 /** Une page en éléments Word, posés entre `left` et `right` (marges de la page). */
 export function pageItems(
   page: WordPage,
   rules: Rules | undefined,
   raster: { image: Raster; scale: number; paper: string | null } | undefined,
   margin: { left: number; right: number; top: number },
+  /** Présentation simple : les colonnes se suivent au lieu d'être côte à côte. */
+  simple = false,
 ): Item[] {
+  const most = simple ? FEW_BESIDE : MOST_BESIDE;
   const words = page.blocks.flat(2);
   const body = median(words.map((w) => w.y1 - w.y0));
   const fallback: Style = {
@@ -463,6 +606,7 @@ export function pageItems(
     else if (gapLeft > 6 && gapRight < (inTable ? gapLeft / 2 : 4)) align = "right";
     const hang = boxes.length > 1 && align !== "center" && align !== "right" ? boxes[0]!.x0 - boxes[1]!.x0 : 0;
     const free = align === "center" || align === "right";
+    const narrowed = align === "center" && boxes.length > 1 && !inTable;
     const text = lines.flat();
     const size = median(text.map((w) => styles.get(w)!.size));
     const bold = text.every((w) => styles.get(w)!.bold);
@@ -472,9 +616,11 @@ export function pageItems(
       runs: runsOf(lines),
       align,
       line: Math.max(pitch, tall * 0.95),
+      rows: lines.length,
       before: 0,
-      left: free ? 0 : Math.max(0, (boxes[1] ?? all).x0 - from),
-      right: align === "both" ? Math.max(0, gapRight) : 0,
+      // Centré sur plusieurs lignes : il garde sa largeur, à un rien près, et ses retours à la ligne.
+      left: free ? (narrowed ? Math.max(0, gapLeft - 4) : 0) : Math.max(0, (boxes[1] ?? all).x0 - from),
+      right: align === "both" ? Math.max(0, gapRight) : narrowed ? Math.max(0, gapRight - 4) : 0,
       first: Math.abs(hang) > 2 ? hang : 0,
       title:
         inTable || !short
@@ -489,14 +635,30 @@ export function pageItems(
   };
 
   /** Lignes d'un bloc réparties en paragraphes : puce, retrait, ligne courte, changement de taille ou saut plus grand. */
-  const split = (lines: PlacedWord[][]): PlacedWord[][][] => {
+  /** Pictogramme posé devant ou derrière une ligne : chaque ligne qui a le sien est un élément de liste. */
+  const iconAt = (b: { y0: number; y1: number }) =>
+    page.images.find((m) => m.h < 3 * (b.y1 - b.y0) && Math.abs(m.y + m.h / 2 - cy(b)) < 0.5 * (b.y1 - b.y0));
+  /**
+   * Adresse, titre sur plusieurs lignes : des lignes courtes, de longueurs inégales, alors que la place ne manquait pas.
+   * Leurs retours à la ligne sont voulus.
+   */
+  const wanted = (boxes: Box[], limit: number) => {
+    const [left, right] = [Math.min(...boxes.map((b) => b.x0)), Math.max(...boxes.map((b) => b.x1))];
+    if (boxes.length > 6 || limit - right < 0.35 * (limit - left)) return false;
+    const full = boxes.slice(0, -1).filter((b) => b.x1 - b.x0 > 0.88 * (right - left)).length;
+    return full <= (boxes.length - 1) / 2;
+  };
+  const split = (lines: PlacedWord[][], limit = 0): PlacedWord[][][] => {
     if (lines.length < 2) return [lines];
     const boxes = lines.map(boxOf);
+    if (limit && wanted(boxes, limit)) return lines.map((l) => [l]);
     const right = Math.max(...boxes.map((b) => b.x1));
     const width = right - Math.min(...boxes.map((b) => b.x0));
     const centered = Math.max(...boxes.map(cx)) - Math.min(...boxes.map(cx)) < 3 && width > 40;
     const pitch = median(boxes.slice(1).map((b, i) => b.y0 - boxes[i]!.y0));
     const out: PlacedWord[][][] = [[lines[0]!]];
+    const isBold = (w: PlacedWord) => styles.get(w)!.bold;
+    const allBold = (l: PlacedWord[]) => l.every(isBold);
     for (let i = 1; i < lines.length; i++) {
       const [a, b, line] = [boxes[i - 1]!, boxes[i]!, lines[i]!];
       const room = right - a.x1;
@@ -504,9 +666,12 @@ export function pageItems(
       const size = (l: PlacedWord[]) => median(l.map((w) => styles.get(w)!.size));
       const starts =
         PICTOS.test(line[0]!.text) ||
+        (iconAt(b) && iconAt(b) !== iconAt(a)) ||
         (room > next + 0.06 * width && !centered) ||
         (b.x0 - a.x0 > 6 && !centered && !PICTOS.test(out.at(-1)![0]![0]!.text) && Math.abs(b.x1 - a.x1) > 2.5) ||
         Math.abs(size(line) - size(lines[i - 1]!)) > 1 ||
+        // Nom d'un plat en gras, puis sa description.
+        (allBold(line) !== allBold(lines[i - 1]!) && (allBold(line) || !line.some(isBold))) ||
         b.y0 - a.y0 > pitch * 1.35;
       if (starts) out.push([line]);
       else out.at(-1)!.push(line);
@@ -554,6 +719,18 @@ export function pageItems(
       return { ...p, align, first: 0, before, ...spare };
     });
   };
+  /** Texte plus haut que sa ligne de tableau : ses espaces, puis son interligne se resserrent, la ligne ne grandit pas. */
+  const fitted = (content: Para[], height: number): Para[] => {
+    const rows = (p: Para) => Math.max(1, p.rows ?? 1);
+    const tall = content.reduce((n, p) => n + p.line * rows(p), 0);
+    const spaces = content.reduce((n, p) => n + p.before, 0);
+    if (tall + spaces <= height || !content.length) return content;
+    const [air, tight] = [spaces ? Math.max(0, height - tall) / spaces : 0, Math.min(1, height / tall)];
+    return content.map((p) => {
+      const least = Math.max(...p.runs.map((x) => x.size));
+      return { ...p, before: p.before * Math.min(1, air), line: Math.min(p.line, Math.max(p.line * tight, least)) };
+    });
+  };
   const tableOf = (g: Grid, borders: boolean): Table => {
     // Trait doublé : la bande vide entre les deux n'est pas une ligne.
     const lines = g.rows.filter((x, i) => {
@@ -575,15 +752,19 @@ export function pageItems(
         : "left";
     });
     const rows = lines.map((row: GridRow, r) => ({
-      height: Math.max(4, row.y1 - row.y0),
+      // Word ajoute l'épaisseur du trait à la hauteur de la ligne.
+      height: Math.max(4, row.y1 - row.y0 - (borders ? 0.5 : 0)),
       cells: row.cells.map((c): TableCell => {
         const [x0, x1] = [g.xs[c.col]!, g.xs[c.col + c.span]!];
         const column = c.span === 1 ? aligns[c.col]! : c.words.length ? columnAlign([c.words], x0, x1) : "left";
         const align = borders ? cellAlign(c.words, x0, x1, column) : column;
+        const down = !c.start ? "more" : continues(r, c.col) ? "start" : null;
         return {
           span: c.span,
-          down: !c.start ? "more" : continues(r, c.col) ? "start" : null,
-          content: cellOf(c.words, x0, x1, row.y0, align),
+          down,
+          content: down
+            ? cellOf(c.words, x0, x1, row.y0, align)
+            : fitted(cellOf(c.words, x0, x1, row.y0, align), row.y1 - row.y0 - 0.5),
           shade: shade({ x0: x0 + 1, y0: row.y0 + 1, x1: x1 - 1, y1: row.y1 - 1 }),
         };
       }),
@@ -592,7 +773,6 @@ export function pageItems(
     return { kind: "table", left, cols: g.xs.slice(1).map((x, i) => x - g.xs[i]!), rows, borders, before: 0 };
   };
 
-  type Placed = { y0: number; y1: number; x0: number; x1: number; item: Item };
   const grids = (rules ? ruledTables(words, rules) : []).map((g) => ({ g: narrow(g), borders: true }));
   const taken = new Set(grids.flatMap(({ g }) => [...g.words]));
   grids.push(
@@ -603,8 +783,8 @@ export function pageItems(
   );
   for (const { g } of grids) for (const w of g.words) taken.add(w);
 
-  const placed: Placed[] = [];
-  for (const block of page.blocks) {
+  let placed: Placed[] = [];
+  for (const block of wholeRows(page.blocks)) {
     const lines = block.map((l) => l.filter((w) => !taken.has(w))).filter((l) => l.length);
     if (!lines.length) continue;
     // Colonne de journal : le texte reprend toute la largeur, ses retraits ne sont pas ceux de la page.
@@ -617,7 +797,11 @@ export function pageItems(
         (b.x0 > at.x1 || b.x1 < at.x0)
       );
     });
-    for (const p of split(lines)) {
+    const across = page.blocks.flatMap((o) => {
+      const b = boxOf(o.flat());
+      return b.x0 > at.x1 && b.y1 > at.y0 && b.y0 < at.y1 ? [b.x0] : [];
+    });
+    for (const p of split(lines, Math.min(page.w - margin.right, ...across))) {
       const box = boxOf(p.flat());
       const [from, to] = beside ? [at.x0, at.x1] : [margin.left, page.w - margin.right];
       placed.push({ ...box, item: { ...paragraph(p, from, to, false), shade: shade(box) } });
@@ -645,59 +829,17 @@ export function pageItems(
       left: align === "left" && fit === 1 ? Math.max(0, l) : 0,
       before: 0,
     };
-    const at = { x0: m.x, x1: m.x + m.w, y0: m.y, y1: m.y + m.h };
-    const beside = placed.filter(
-      (o) => o.item.kind === "para" && cy(o) > at.y0 && cy(o) < at.y1 && (o.x0 >= at.x1 - 2 || o.x1 <= at.x0 + 2),
-    );
-    const onLeft = beside.filter((o) => o.x1 <= at.x0 + 2);
-    const onRight = beside.filter((o) => o.x0 >= at.x1 - 2);
-    const side = onRight.length ? onRight : onLeft;
-    if (!side.length) {
-      insert({ ...at, item });
-      continue;
-    }
-    // Logo à côté d'un titre : les deux restent côte à côte, dans un tableau sans trait.
-    for (const o of side) placed.splice(placed.indexOf(o), 1);
-    const [start, end] = [margin.left, page.w - margin.right];
-    const cut =
-      side === onRight
-        ? (at.x1 + Math.min(...side.map((o) => o.x0))) / 2
-        : (at.x0 + Math.max(...side.map((o) => o.x1))) / 2;
-    const top = Math.min(at.y0, ...side.map((o) => o.y0));
-    const [from, to] = side === onRight ? [cut, end] : [start, cut];
-    let low = top;
-    const texts = side.map((o): Para => {
-      const p = o.item as Para;
-      const before = Math.max(0, o.y0 - low);
-      low = o.y1;
-      return { ...p, before, align: "left", left: Math.max(0, o.x0 - from - 1.5), right: 0, first: 0 };
-    });
-    const wide = to - from;
-    const cell = (content: TableCell["content"]): TableCell => ({ span: 1, down: null, content, shade: null });
-    const image = cell([
-      {
-        ...item,
-        align: "left",
-        left: Math.max(0, at.x0 - (side === onRight ? start : cut) - 1.5),
-        before: at.y0 - top,
-      },
-    ]);
-    const y1 = Math.max(at.y1, ...side.map((o) => o.y1));
-    const cells = side === onRight ? [image, cell(texts)] : [cell(texts), image];
-    const cols = side === onRight ? [cut - start, wide] : [wide, end - cut];
-    const table: Table = {
-      kind: "table",
-      left: 0,
-      cols,
-      rows: [{ height: y1 - top, cells }],
-      borders: false,
-      before: 0,
-    };
-    insert({ x0: start, x1: end, y0: top, y1, item: table });
+    insert({ x0: m.x, x1: m.x + m.w, y0: m.y, y1: m.y + m.h, item });
   }
+  placed = joinLabels(placed, margin.left);
   for (const f of page.panels ?? []) {
-    const held = placed.filter((o) => cx(o) > f.x0 && cx(o) < f.x1 && cy(o) > f.y0 && cy(o) < f.y1);
-    const lone = held.every((o, i) => o.item.kind !== "table" && (!i || o.y0 > held[i - 1]!.y1 - 3));
+    const inside = placed.filter((o) => cx(o) > f.x0 && cx(o) < f.x1 && cy(o) > f.y0 && cy(o) < f.y1);
+    // Un tableau plus large que le cadre n'est pas dedans : il y serait coupé.
+    if (inside.some((o) => o.item.kind === "table" && (o.x0 < f.x0 - 6 || o.x1 > f.x1 + 6))) continue;
+    const held = sideBySide(inside, f.x0, f.x1, most, 1);
+    const lone = held.every(
+      (o, i) => !(o.item.kind === "table" && o.item.borders) && (!i || o.y0 > held[i - 1]!.y1 - 3),
+    );
     const only = held.length === 1 ? held[0]!.item : null;
     if (only?.kind === "table" && !only.borders && only.rows.length === 1 && f.shade) {
       // Logo et titre côte à côte sur un bandeau.
@@ -712,17 +854,21 @@ export function pageItems(
           ...(x.kind === "para" ? { shade: null } : {}),
         })),
       }));
-      Object.assign(held[0]!, { y0: f.y0, y1: f.y1 });
+      const whole = held[0]!;
+      if (!inside.includes(whole)) only.left = Math.max(0, f.x0 - margin.left);
+      placed.splice(placed.indexOf(inside[0]!), 0, { ...whole, y0: f.y0, y1: f.y1 });
+      placed = placed.filter((o) => !inside.includes(o));
       continue;
     }
     // Le cadre de toute une page, ou d'un tableau, n'est pas un encadré.
     if (!held.length || !lone || f.y1 - f.y0 > page.h * 0.6) continue;
     let low = f.y0;
     const content = held.map((o) => {
-      const item = o.item as Para | Picture;
+      const { item } = o;
       const spare = item.kind === "para" ? Math.max(0, item.line - (o.y1 - o.y0)) / 2 : 0;
       const before = Math.max(0, o.y0 - low - spare);
       low = o.y1;
+      if (item.kind === "table") return { ...item, before, left: Math.max(0, o.x0 - f.x0) };
       const [left, right] =
         item.align === "center" ? [0, 0] : [Math.max(0, o.x0 - f.x0 - 1.5), Math.max(0, f.x1 - o.x1 - 1.5)];
       if (item.kind === "image") return { ...item, before, left: item.align === "left" ? left : 0 };
@@ -733,9 +879,7 @@ export function pageItems(
         right: item.align === "both" || item.align === "right" ? right : 0,
       };
     });
-    const at = placed.indexOf(held[0]!);
-    for (const o of held) placed.splice(placed.indexOf(o), 1);
-    placed.splice(at, 0, {
+    placed.splice(placed.indexOf(inside[0]!), 0, {
       ...f,
       item: {
         kind: "table",
@@ -746,7 +890,9 @@ export function pageItems(
         before: 0,
       },
     });
+    placed = placed.filter((o) => !inside.includes(o));
   }
+  placed = sideBySide(placed, margin.left, page.w - margin.right, most);
   // L'espace d'origine entre deux éléments, sauf quand la lecture remonte (colonne suivante).
   let bottom = margin.top;
   for (const p of placed) {
