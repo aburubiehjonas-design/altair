@@ -68,11 +68,13 @@ export function GroupRequests({
   leads,
   manage,
   book,
+  closed,
   focus,
 }: {
   leads: LeadItem[];
   manage: boolean;
   /** Restaurant et jour, pour qui peut noter une réservation. */ book: { est: string; today: string } | null;
+  /** Jours demandés où le restaurant est fermé (HACCP, réservation en ligne, Google). */ closed: ReadonlySet<string>;
   focus: string | null;
 }) {
   const fresh = leads.filter((l) => l.stage === "nouveau").length;
@@ -112,6 +114,11 @@ export function GroupRequests({
                     {l.guests ? pluriel(l.guests, "personne") : "nombre de personnes non précisé"} ·{" "}
                     {l.eventDate ? day(l.eventDate) : "date non précisée"}
                   </p>
+                  {l.eventDate && l.stage !== "perdu" && closed.has(l.eventDate) && (
+                    <p className="font-medium text-warning" data-lead-closed>
+                      Le restaurant est noté fermé ce jour-là.
+                    </p>
+                  )}
                   <div className="flex flex-wrap gap-x-5">
                     {l.phone && (
                       <ContactLink

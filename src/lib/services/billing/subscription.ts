@@ -7,12 +7,14 @@ import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { noticeOwners } from "@/lib/services/account/owner-notices";
+import { tellTeam } from "@/lib/services/platform/team-notice";
 import { writeAudit } from "@/lib/services/core/audit";
 import { isValidSiren } from "@/lib/structure/identifiers";
 import { checkIban } from "@/lib/billing/sepa";
 import {
   ADDED_PLACE_DAYS,
   commitmentEnd,
+  dayFr,
   firstBilling,
   parisDay,
   renewedUntil,
@@ -461,6 +463,7 @@ export async function subscribe(
       "Nous devons vérifier un point avant d'abonner cette société. Écrivez à l'assistance.",
     );
   }
+  await tellTeam(org, { kind: "client_abonne", what: "vient de s'abonner" }, dbx);
   return done;
 }
 
@@ -603,7 +606,7 @@ export async function setStop(
   const r = await withAccount(ctx.organizationId, dbx, async (tx, account) => {
     const s = (await liveSubscriptions(tx, ctx.organizationId, now)).find((x) => x.id === subscriptionId);
     if (!s) throw new BillingError("Cet abonnement est introuvable ou déjà terminé.");
-    if (stop === !!s.endsOn) return { day: s.endsOn };
+    if (stop === !!s.endsOn) return { day: s.endsOn, place: null };
     const day = stop ? stopDay(s, account.reminders, today) : null;
     await tx.update(S).set({ endsOn: day }).where(eq(S.id, s.id));
     await writeAudit(tx, {
@@ -615,8 +618,18 @@ export async function setStop(
       after: { place: s.place, endsOn: day },
       ip: meta.ip,
     });
-    return { day };
+    return { day, place: s.place };
   });
+  if (r?.place)
+    await tellTeam(
+      ctx.organizationId,
+      {
+        kind: "client_arret",
+        what: r.day ? "arrête un abonnement" : "garde finalement son abonnement",
+        body: r.day ? `${r.place} : fin le ${dayFr(r.day)}.` : r.place,
+      },
+      dbx,
+    );
   return r?.day ?? null;
 }
 
@@ -629,7 +642,7 @@ export async function declareTransfer(
 ): Promise<void> {
   guard(ctx);
   const I = schema.billingInvoices;
-  await withAccount(ctx.organizationId, dbx, async (tx) => {
+  const number = await withAccount(ctx.organizationId, dbx, async (tx) => {
     const [i] = await tx
       .update(I)
       .set({ declaredAt: now })
@@ -642,7 +655,7 @@ export async function declareTransfer(
         ),
       )
       .returning({ number: I.number });
-    if (!i) return;
+    if (!i) return null;
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -651,7 +664,19 @@ export async function declareTransfer(
       entityId: invoiceId,
       after: { number: i.number },
     });
+    return i.number;
   });
+  if (number)
+    await tellTeam(
+      ctx.organizationId,
+      {
+        kind: "client_virement",
+        what: "annonce un virement",
+        body: `Facture ${number} : à vérifier sur votre compte.`,
+        href: "/plateforme/abonnements/impayes",
+      },
+      dbx,
+    );
 }
 
 /** Facture ou document signé, pour le propriétaire du compte seulement. */

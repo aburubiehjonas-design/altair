@@ -9,6 +9,7 @@ import {
   monthTotal,
   monthlyCost,
   monthlyRate,
+  nextRenewal,
   restaurantsToCover,
   underOneCent,
 } from "@/lib/platform/costs";
@@ -111,5 +112,21 @@ describe("ce que les abonnements paient (C14-177)", () => {
       ["298.80", null],
       ["298.80", "-11.70"],
     ]);
+  });
+});
+
+describe("prochaine échéance d'un coût annuel (C14-220)", () => {
+  const c = (startedOn: string, endedOn: string | null = null, period = "an") => ({ startedOn, endedOn, period });
+  it("anniversaire du début, le jour même compris ; 29 février ramené au 28", () => {
+    expect(nextRenewal(c("2025-03-12"), "2026-12-27")).toBe("2027-03-12");
+    expect(nextRenewal(c("2025-12-28"), "2026-12-27")).toBe("2026-12-28");
+    expect(nextRenewal(c("2025-12-27"), "2026-12-27")).toBe("2026-12-27");
+    expect(nextRenewal(c("2026-05-01"), "2026-12-27")).toBe("2027-05-01");
+    expect(nextRenewal(c("2027-02-01"), "2026-12-27")).toBe("2027-02-01");
+    expect(nextRenewal(c("2028-02-29"), "2028-03-01")).toBe("2029-02-28");
+  });
+  it("aucune pour un coût mensuel ou arrêté avant", () => {
+    expect(nextRenewal(c("2025-03-12", null, "mois"), "2026-12-27")).toBeNull();
+    expect(nextRenewal(c("2025-03-12", "2027-03-11"), "2026-12-27")).toBeNull();
   });
 });

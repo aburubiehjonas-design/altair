@@ -117,6 +117,8 @@ export async function menuEngineering(
   }
   const products: MenuProductInput[] = [];
   const notAnalysed: { label: string; reason: string }[] = [];
+  /** Plats vendus sur la période mais retirés de la carte depuis (fiche archivée). */
+  const retired = new Set<string>();
   for (const [key, p] of agg) {
     const m = mapByKey.get(key);
     if (!m) {
@@ -143,6 +145,7 @@ export async function menuEngineering(
           : r.cost.costPerPortion
             ? r.cost.costPerPortion.mul(m.portionsPerSale ?? "1")
             : null;
+    if (r.recipe.archivedAt) retired.add(key);
     products.push({
       key,
       label: p.label,
@@ -212,6 +215,7 @@ export async function menuEngineering(
   return {
     groups,
     groupFigures,
+    retired,
     excluded: result.excluded,
     notAnalysed: notAnalysed.sort((a, b) => a.label.localeCompare(b.label, "fr")),
     coverage,

@@ -3,11 +3,13 @@
  * Lecture seule ; droits `reservations.view` (réservations) et `customers.view` (chiffres clients) ; établissement vérifié.
  */
 import { and, asc, desc, eq, gte, isNull, ne, or, sql } from "drizzle-orm";
+import { anyUuid } from "@/lib/db/uuid-list";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { addDays, isCounted } from "@/lib/reservations/rules";
 import { activeMailConfig } from "@/lib/services/core/mail";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { loyaltyStatesFor } from "@/lib/services/marketing/loyalty";
 
 export const UPCOMING_DAYS = 14;
 
@@ -16,6 +18,42 @@ export const TO_RECORD_DAYS = 7;
 
 /** Annulations récentes montrées (dates à venir). */
 export const CANCELLED_SHOWN = 30;
+
+/** Ce que l'équipe doit savoir du client attendu, tiré de sa fiche. */
+export interface Guest {
+  id: string;
+  vip: boolean;
+  allergies: string | null;
+  preferences: string | null;
+  /** Récompense de fidélité gagnée et pas encore remise. */
+  reward: string | null;
+}
+
+/**
+ * Fiches des clients attendus (C04-298) : une allergie, une préférence ou une récompense gagnée n'étaient lisibles qu'en
+ * ouvrant la fiche, que personne n'ouvre pendant le service. Seulement avec le droit de voir les clients.
+ */
+async function guestsOf(
+  ctx: AccessContext,
+  establishmentId: string,
+  ids: string[],
+  today: string,
+  dbx: DB,
+): Promise<Map<string, Guest>> {
+  if (!ids.length || !hasPermission(ctx, "customers.view")) return new Map();
+  const C = schema.customers;
+  const people = await dbx
+    .select({ id: C.id, vip: C.vip, allergies: C.allergies, preferences: C.preferences })
+    .from(C)
+    .where(and(eq(C.organizationId, ctx.organizationId), isNull(C.anonymizedAt), anyUuid(C.id, ids)));
+  const loyalty = await loyaltyStatesFor(ctx.organizationId, establishmentId, today, dbx, ids);
+  return new Map(
+    people.map((p) => [
+      p.id,
+      { ...p, reward: loyalty?.states.get(p.id)?.available ? loyalty.program.rewardLabel : null },
+    ]),
+  );
+}
 
 /**
  * Réservations à venir, regroupées par jour avec le total des couverts : `days` pour les 14 prochains jours, `later` au-delà
@@ -47,6 +85,7 @@ export async function upcomingReservations(
       status: R.status,
       source: R.source,
       request: R.request,
+      customerId: R.customerId,
     })
     .from(R)
     .where(
@@ -59,7 +98,13 @@ export async function upcomingReservations(
       ),
     )
     .orderBy(asc(R.day), asc(R.time));
-  const rows = read.map((r) => ({ ...r, told: mailReady && !!r.email }));
+  const expected = read.filter((r) => r.day >= today).map((r) => r.customerId);
+  const guests = await guestsOf(ctx, establishmentId, [...new Set(expected.filter((x) => x !== null))], today, dbx);
+  const rows = read.map(({ customerId, ...r }) => ({
+    ...r,
+    told: mailReady && !!r.email,
+    guest: (r.day >= today && customerId && guests.get(customerId)) || null,
+  }));
   // Annulées à venir : par erreur (à remettre) ou par le client. Les plus récentes d'abord.
   const cancelled = await dbx
     .select({

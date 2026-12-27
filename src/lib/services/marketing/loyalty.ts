@@ -214,6 +214,8 @@ export async function loyaltyStatesFor(
   establishmentId: string,
   today: string,
   dbx: DB = defaultDb,
+  /** Seulement ces clients (liste des réservations) ; null : tous. */
+  customerIds: string[] | null = null,
 ): Promise<{ program: Program; states: Map<string, LoyaltyState> } | null> {
   const lp = schema.loyaltyPrograms;
   const [program] = await dbx
@@ -221,7 +223,7 @@ export async function loyaltyStatesFor(
     .from(lp)
     .where(and(eq(lp.organizationId, organizationId), eq(lp.establishmentId, establishmentId), eq(lp.active, true)));
   if (!program) return null;
-  const m = await counts(organizationId, program, today, null, dbx);
+  const m = await counts(organizationId, program, today, customerIds, dbx);
   return {
     program,
     states: new Map([...m.entries()].map(([id, x]) => [id, loyaltyState(x, program.visitsPerReward)])),

@@ -109,15 +109,17 @@ describe("prélèvements laboratoire (v0.252)", () => {
       { establishmentId: est, visitOn: "2026-07-02", samples: "Riz", result: "en_attente" },
       now,
     );
-    expect(await setLabResult(staff, v.id, { result: "en_attente" })).toBe("inchange");
-    expect(await setLabResult(staff, v.id, { result: "en_attente", resultNote: "Rapport promis lundi" })).toBe(
-      "en_attente",
+    expect(await setLabResult(staff, v.id, { result: "en_attente" })).toMatchObject({ suite: "inchange" });
+    expect(await setLabResult(staff, v.id, { result: "en_attente", resultNote: "Rapport promis lundi" })).toMatchObject(
+      { suite: "en_attente" },
     );
-    expect(await setLabResult(staff, v.id, { result: "conforme", resultNote: "Rapport promis lundi" })).toBe("rendu");
+    expect(await setLabResult(staff, v.id, { result: "conforme", resultNote: "Rapport promis lundi" })).toMatchObject({
+      suite: "rendu",
+    });
     // Renvoyé tel quel : aucune seconde ligne au journal.
-    expect(await setLabResult(staff, v.id, { result: "conforme", resultNote: "Rapport promis lundi" })).toBe(
-      "inchange",
-    );
+    expect(await setLabResult(staff, v.id, { result: "conforme", resultNote: "Rapport promis lundi" })).toMatchObject({
+      suite: "inchange",
+    });
     const lignes = await db.execute(
       sql`select action from audit_log where entity_id = ${v.id} and action like 'lab_visit.result%'`,
     );
