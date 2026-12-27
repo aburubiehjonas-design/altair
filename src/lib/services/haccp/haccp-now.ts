@@ -532,29 +532,34 @@ export async function runHaccpLateAlerts(
         await settleToday();
         return;
       }
+      const lateKeys = new Set(r.tasks.filter((t) => t.state === "en_retard").map((t) => t.key));
+      const marks = await dbx
+        .select({ id: A.id, k: A.taskKey })
+        .from(A)
+        .where(
+          and(
+            eq(A.establishmentId, e.id),
+            eq(A.day, today),
+            sql`${A.taskKey} ~ '^(releve|nettoyage|liste|reception)(:|$)'`,
+          ),
+        );
+      // Tâche faite depuis son rappel (C16-281) : la marque tombe. Si l'enregistrement est annulé plus tard, elle est de nouveau
+      // en retard et se rappelle ; avant, son rappel était classé « lu » et plus personne ne l'apprenait de la journée.
+      const done = marks.filter((m) => !lateKeys.has(m.k));
+      if (done.length)
+        await dbx.delete(A).where(
+          inArray(
+            A.id,
+            done.map((m) => m.id),
+          ),
+        );
       const due = tasksToAlert(r.tasks, r.nowHHMM, r.settings.alertAfterMinutes);
       if (!due.length) {
         // Tâches rattrapées : le rappel du jour n'est plus « non lu ». Celui d'un jour passé reste, rien ne l'a rattrapé.
-        if (!r.tasks.some((t) => t.state === "en_retard")) await settleToday();
+        if (!lateKeys.size) await settleToday();
         return;
       }
-      const already = new Set(
-        (
-          await dbx
-            .select({ k: A.taskKey })
-            .from(A)
-            .where(
-              and(
-                eq(A.establishmentId, e.id),
-                eq(A.day, today),
-                inArray(
-                  A.taskKey,
-                  due.map((t) => t.key),
-                ),
-              ),
-            )
-        ).map((x) => x.k),
-      );
+      const already = new Set(marks.map((m) => m.k));
       const fresh = due.filter((t) => !already.has(t.key));
       if (!fresh.length) return;
       let told = 0;
