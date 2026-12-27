@@ -133,6 +133,10 @@ const NOMS_COMPARES: Partial<Record<IntentionId, string>> = {
   charges: "charges",
 };
 
+const sansDe = (quand: string) => quand.replace(/^(?:de |du |en |d )(?!\d)/, "");
+/** « Yanis est en congé quand ? », « congés de Yanis », « solde de congés de Yanis ». */
+const CONGE_DE =
+  /^(?:est ce que |quand (?:est ce que )?)?([a-z]{3,}) (?:est|part|sera|a|prend|n est pas) (?:\w+ ){0,2}(?:conges?|vacances)(?= |$)|(?<= |^)conges? (?:de |d )([a-z]{3,})$/;
 const TON_ESTIMATION = seule(
   "(?:quelle est |c est quoi )?(?:ton|votre|l|une) estimation(?: (?:d |de )?altair)?|(?:selon|d apres|pour) (?:toi|vous|altair)",
 );
@@ -141,6 +145,46 @@ export const estimationDemandee = (texte: string, precision: string | null | und
   TON_ESTIMATION.test(texte) && /(?<= |^)(?:resultat|benefice)(?= |$).* comptable(?= |$)/.test(precision ?? "");
 
 const SUITES: readonly Suite[] = [
+  // « Lequel de mes restaurants marche le mieux ? », puis « et le moins bien ? », « de combien ? ».
+  {
+    mots: seule(
+      "(?:lequel (?:marche |vend |fait |est )?)?(?:le )?(?:(moins (?:bien|bon|fort)?|pire|dernier|plus (?:faible|petit|mauvais))|(?:meilleur|mieux|plus fort|premier)|(?:de )?combien(?: d ecart)?)",
+    ),
+    apres: ["ca"],
+    dite: /(?<= |^)(?:restaurants?|etablissements?)(?= |$)/,
+    ecrite: true,
+    question: (a, m) =>
+      `quel restaurant marche le ${m[1] || (/combien/.test(m[0]) && /moins|pire|dernier/.test(a.derniere ?? a.question)) ? "moins bien" : "mieux"} ${a.quand}`.trim(),
+  },
+  // « Stock de vin rouge », puis « j'en ai pour combien de temps ? ».
+  {
+    mots: seule(
+      "(?:j en ai|on en a|il y en a|ca (?:va )?(?:dure|durer|tenir|tient)|ca me fait) (?:pour )?(?:combien de (?:temps|jours)|jusqu a quand)|(?:pour )?combien de (?:temps|jours)",
+    ),
+    apres: ["stock"],
+    question: (a) => (a.produit ? `il me reste combien de jours de stock de ${a.produit}` : null),
+  },
+  // « Yanis est en congé quand ? », puis « il lui reste combien de jours ? », « et Lou ? ».
+  {
+    mots: seule(
+      "(?:il |elle )?(?:lui |en )?(?:en )?reste combien(?: de (?:jours|conges?))?(?: a prendre)?|(?:il |elle )(?:a|a droit a) (?:encore )?combien de (?:jours|conges?)(?: restants?)?|(?:il |elle )?(?:a|lui reste) (?:encore )?combien",
+    ),
+    apres: ["absences"],
+    dite: CONGE_DE,
+    ecrite: true,
+    question: (a) => {
+      const m = CONGE_DE.exec(a.question) ?? CONGE_DE.exec(a.derniere ?? "");
+      return m ? `solde de conges de ${m[1] ?? m[2]}` : null;
+    },
+  },
+  // « Mes avis », puis « le dernier dit quoi ? ».
+  {
+    mots: seule(
+      "(?:que dit |il dit quoi |qu est ce que dit )?(?:le )?dernier(?: avis)?(?: (?:dit|raconte|parle de|c est) quoi)?",
+    ),
+    apres: ["avis"],
+    question: () => "dernier avis recu",
+  },
   // « Le planning de samedi », puis « qui ferme ? » : ce jour-là, et non aujourd'hui (C15-907).
   {
     mots: seule(
@@ -345,6 +389,15 @@ const SUITES: readonly Suite[] = [
     ),
     apres: ["charges"],
     question: (a) => `quelles charges ont augmente ${a.quand}`.trim(),
+  },
+  // « Mes salaires de novembre », « et octobre ? », puis « pourquoi c'est plus haut ? » : ces deux mois l'un contre l'autre.
+  {
+    mots: seule(
+      "pourquoi (?:c |ca |il |elle )?(?:est |a |c est )?(?:plus|moins|augmente\\w*|monte\\w*|baisse\\w*)(?: (?:que ca|haute?s?|eleve\\w*|cher\\w*|bas\\w*|faible))?|(?:c est|ca fait) (?:plus|moins) (?:haut|cher|eleve|bas)?",
+    ),
+    apres: ["personnel"],
+    question: (a) =>
+      a.quand && a.avantCelle ? `masse salariale ${duMois(a.quand)} comparee a ${sansDe(a.avantCelle)}` : null,
   },
   // « Combien d'heures en tout la semaine dernière ? », puis « c'est plus que la semaine d'avant ? » : des heures encore.
   {
@@ -775,6 +828,24 @@ const SUITES: readonly Suite[] = [
     apres: VENTES,
     dite: /(?<= |^)(?:midi|soir)(?= |$)/,
     question: avec("midi et soir"),
+  },
+  // « Prix du beurre », puis « et pour 12 kilos ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:pour |si j en (?:prends|achete|commande) )?(\\d+(?:,\\d+)? ?(?:kg|kilos?|l|litres?|pieces?|bouteilles?))(?: (?:ca fait|c est) combien)?",
+    ),
+    apres: ["prix_produit"],
+    question: surAchat((x, n) => `prix du ${x} pour ${n.replace(/(\d) ?([a-z])/, "$1 $2")}`),
+  },
+  // « Ma plus grosse charge ? », puis « elle a augmenté ? ».
+  {
+    mots: seule(
+      "(?:est ce qu )?(?:elle|il|ca|c) (?:a |est )?(?:en hausse|augmente\\w*|monte\\w*|baisse\\w*|en baisse)",
+    ),
+    apres: ["charges"],
+    dite: /(?<= |^)plus (?:gros|grosse|grande) (?:depense|charge|poste)(?= |$)/,
+    ecrite: true,
+    question: (a) => `quelles charges ont augmente ${a.quand}`.trim(),
   },
   // Après un prix d'achat : « qui le vend moins cher ? », « j'en ai encore ? », « combien j'en ai acheté ce mois-ci ? ».
   {

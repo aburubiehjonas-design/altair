@@ -263,6 +263,7 @@ export function produitDemande(texte: string): string | null {
   if (!brut) return null;
   const net = brut
     .replace(/^(?:kilos?|kg|litres?|pieces?|bouteilles?|prix) (?:de |du |d |des |de la |de l )/, "")
+    .replace(/ pour \d+(?:[.,]\d+)? (?:kg|kilos?|l|litres?|pieces?|bouteilles?)$/, "")
     .replace(/ (?:depuis|sur|au cours)(?= |$).*$/, "")
     .replace(
       / (?:(?:a|ont) t (?:il|elle|ils|elles)|(?:a |ont )(?:augmente|baisse|monte|bouge|change|pris)|augmente|baisse|monte|est (?:en hausse|en baisse|stable)|evolution|chez|cette|ce|hier|il y a|l an|l annee|en (?:20\d\d|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)|au mois|la semaine|le mois|en ce moment|aujourd hui|actuellement|au kilo|le kilo|maintenant).*$/,
@@ -278,6 +279,22 @@ export async function prixProduits(d: Demande): Promise<Bloc[]> {
   return noms.length > 1
     ? Promise.all(noms.slice(0, 3).map((n) => prixProduit({ ...d, texte: `prix du ${n}` })))
     : [await prixProduit(d)];
+}
+
+const UNITES: readonly [RegExp, RegExp][] = [
+  [/^(?:kg|kilos?)$/, /^kg$/i],
+  [/^(?:l|litres?)$/, /^l(?:itres?)?$/i],
+  [/^(?:pieces?|bouteilles?)$/, /^(?:pi[eè]ces?|bouteilles?|unit[eé]s?)$/i],
+];
+/** « 5 kg de saumon, ça fait combien ? » : au dernier prix d'achat, dans la même unité seulement. */
+function pourQuantite(texte: string, unite: string, prixHt: string | null): string {
+  const m = / pour (\d+(?:[.,]\d+)?) (kg|kilos?|l|litres?|pieces?|bouteilles?)$/.exec(texte);
+  if (!m) return "";
+  if (!prixHt) return "Je ne peux pas faire ce calcul sans un prix d'achat. ";
+  if (!UNITES.some(([dite, achat]) => dite.test(m[2]!) && achat.test(unite.trim())))
+    return `Je ne peux pas convertir : ce produit s'achète en ${unite}. `;
+  const n = toDecimal(m[1]!.replace(",", "."));
+  return `${m[1]!.replace(".", ",")} ${unite} : ${formatEUR(Money.of(n.times(toDecimal(prixHt)).toFixed(2)))} HT au dernier prix d'achat. `;
 }
 
 export const prixProduit: Reponseur = async (d) => {
@@ -334,6 +351,7 @@ export const prixProduit: Reponseur = async (d) => {
     });
   const lignes: string[][] = [];
   let tete: string | null = null,
+    total = "",
     constat: string | null = null;
   const passee = d.periode && d.periode.entiere.to < d.today ? d.periode.entiere : null;
   for (const it of items) {
@@ -345,6 +363,7 @@ export const prixProduit: Reponseur = async (d) => {
     const dernier = achetes[0];
     const offre = cmp?.rows.find((r) => r.best);
     const achete = dernier ? `${prix(dernier.unitPriceHt)} / ${it.unit}` : null;
+    if (it === items[0]) total = pourQuantite(d.texte, it.unit, dernier?.unitPriceHt ?? null);
     if (it === items[0])
       tete = achete
         ? `${it.name} : dernier achat à ${achete} HT chez ${dernier!.supplier}, le ${frDate(dernier!.date)}.`
@@ -383,11 +402,16 @@ export const prixProduit: Reponseur = async (d) => {
   return blocChiffres("prix_produit", d, null, {
     ...base,
     titre: `Prix : ${nom}`,
-    texte: constat ? `${constat} ${tete!}` : tete!,
-    certitude: passee && lignes[0]![2] === "—" ? "absente" : "sure",
+    texte: `${total}${constat ? `${constat} ` : ""}${tete!}`,
+    certitude: passee && lignes[0]![2] === "—" ? "absente" : total.startsWith("Je ne peux pas") ? "partielle" : "sure",
     sources: ["Factures d'achat et tarifs de vos fournisseurs"],
     tableau: { colonnes: ["Produit", "Dernier prix HT", "Chez qui", "Meilleure offre HT"], nombres: [1], lignes },
-    liens: [{ href: `/stocks/produits/${items[0]!.id}`, label: `Fiche ${items[0]!.name}` }],
+    liens: [
+      { href: `/stocks/produits/${items[0]!.id}`, label: `Fiche ${items[0]!.name}` },
+      ...(total && /(?<= |^)(?:jete|perdu|casse|gaspille)(?= |$)/.test(normaliser(d.ecrit))
+        ? [{ href: "/stocks/pertes", label: "Noter la perte" }]
+        : []),
+    ],
   });
 };
 
