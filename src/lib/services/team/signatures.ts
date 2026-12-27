@@ -45,6 +45,7 @@ import {
   type MailConfig,
 } from "@/lib/services/core/mail";
 import { openFileData, sealFileData } from "@/lib/team/file-crypt";
+import { employeesWithAccess } from "@/lib/services/team/employee-commun";
 import { mustChangePassword, OWN_PASSWORD_REQUIRED } from "@/lib/services/team/own-password";
 import { seesCivilStatus } from "@/lib/services/team/team-commun";
 import { DomainError, estRefus } from "@/lib/errors";
@@ -260,7 +261,7 @@ export async function sendForSignature(
       .select({ userId: schema.employees.userId })
       .from(schema.employees)
       .where(and(eq(schema.employees.id, employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
-    if (emp?.userId)
+    if (emp?.userId && (await employeesWithAccess(ctx.organizationId, [employeeId], tx)).has(employeeId))
       await dispatchNotification(tx, ctx.organizationId, [emp.userId], {
         category: "documents_rh",
         kind: "document_a_signer",
@@ -405,10 +406,10 @@ export async function cancelSheetSignatures(ctx: AccessContext, jobSheetId: stri
 /** Rappel dans la cloche et sur le téléphone du salarié, à la place de la demande précédente. */
 async function remindInApp(
   tx: Parameters<Parameters<DB["transaction"]>[0]>[0],
-  r: Pick<Row, "organizationId" | "kind" | "title">,
+  r: Pick<Row, "organizationId" | "employeeId" | "kind" | "title">,
   userId: string | null,
 ) {
-  if (!userId) return;
+  if (!userId || !(await employeesWithAccess(r.organizationId, [r.employeeId], tx)).has(r.employeeId)) return;
   // Même titre que la demande : sinon l'ancienne notification d'une fiche de poste reste à côté du rappel.
   const label = r.kind === JOB_SHEET_KIND ? JOB_SHEET_LABEL : (HR_DOC_LABELS[r.kind as HrDocKind] ?? r.title);
   const title = `Document à signer : ${label}`;
