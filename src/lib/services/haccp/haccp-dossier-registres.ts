@@ -17,7 +17,7 @@ import type { Period } from "@/lib/finance";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { composeAction, proposalValidated } from "@/lib/haccp/corrective-text";
 import { correctiveSourceLabel } from "@/lib/haccp/automation";
-import { decisionLabel } from "@/lib/services/haccp/haccp-livraisons";
+import { decisionLabel, savedLineProblems } from "@/lib/services/haccp/haccp-livraisons";
 import { coolingSummaryText, dangerExitText } from "@/lib/haccp/cooling-text";
 import { sortCurve } from "@/lib/haccp/cooling";
 import { t, cancelled, ok, join, asc, fr, none } from "@/lib/services/haccp/haccp-dossier-commun";
@@ -170,7 +170,7 @@ export const receptionBlocks = ({ receptionDetails }: DossierRows): Block[] => [
                     l.temperature ? t(l.temperature) : null,
                     l.dlc ? `DLC ${fr(l.dlc)}` : null,
                     l.lotNumber ? `lot ${l.lotNumber}` : null,
-                    l.conform ? null : "NON CONFORME",
+                    l.conform ? null : `NON CONFORME (${savedLineProblems(l, c.receivedAt).join(", ")})`,
                   ),
                 )
                 .join("\n"),
