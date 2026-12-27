@@ -41,6 +41,45 @@ export function chaineDuFroid(v: Visite): void {
   }
 }
 
+/** Thermomètres : un relevé fait avec un thermomètre faux ne prouve rien (C01-350). */
+export function thermometres(v: Visite): void {
+  const { i, q, check } = v;
+  const { total, unreliable, due } = i.thermometers;
+  const base = { id: "froid-thermometres", domain: "froid", href: `/haccp/thermometres${q}` } as const;
+  const s = (n: number) => (n > 1 ? "s" : "");
+  check(
+    unreliable > 0
+      ? {
+          ...base,
+          severity: "majeur",
+          title: `${unreliable} thermomètre${s(unreliable)} non fiable${s(unreliable)} encore en service`,
+          why: "Avec un thermomètre faux, les relevés de température ne prouvent plus rien.",
+          todo: "Le remplacer, ou le recaler puis le vérifier à nouveau dans la glace fondante.",
+          cta: "Voir les thermomètres",
+        }
+      : due > 0
+        ? {
+            ...base,
+            severity: "mineur",
+            title: `${due} thermomètre${s(due)} à vérifier`,
+            why: "Une vérification par mois montre que les relevés sont justes.",
+            todo: "Plonger la sonde dans la glace fondante et noter la valeur lue.",
+            cta: "Vérifier les thermomètres",
+          }
+        : total === 0
+          ? {
+              ...base,
+              severity: "conseil",
+              title: "Aucun thermomètre enregistré",
+              why: "L'inspecteur peut demander comment vous vérifiez que vos thermomètres sont justes.",
+              todo: "Ajouter le thermomètre de la cuisine, puis le vérifier une fois par mois.",
+              cta: "Ajouter un thermomètre",
+            }
+          : null,
+    { id: base.id, domain: base.domain, title: "Thermomètres vérifiés dans le mois" },
+  );
+}
+
 /** Cuisson, refroidissement, huiles. */
 export function cuisson(v: Visite): void {
   const { i, q, fryer, gaps, check } = v;

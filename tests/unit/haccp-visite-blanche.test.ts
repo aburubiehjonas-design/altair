@@ -28,6 +28,8 @@ const perfect = (): VisiteInput => ({
   lab: LABO,
   pms: { validated: true, upToDate: true, reviewOverdue: false },
   training: { staff: 5, trained: 1, proven: 1 },
+  thermometers: { total: 2, unreliable: 0, due: 0 },
+  allergens: { dishes: 12, incomplete: 0 },
 });
 
 describe("visite blanche HACCP (v0.384)", () => {
@@ -153,6 +155,23 @@ describe("visite blanche HACCP (v0.384)", () => {
     expect(openLabNonConform([v("2026-12-10", "conforme", new Date()), list[2]!], "2025-12-24")).toBe(1);
     const r = visiteBlanche({ ...perfect(), lab: { ...LABO, contract: false, nonConform12m: 1 } });
     expect(r.gaps[0]).toMatchObject({ id: "autocontroles-labo", severity: "majeur" });
+  });
+
+  it("C01-350 et C01-351 : thermomètre faux et allergènes manquants comptent dans la visite", () => {
+    const of = (x: Partial<VisiteInput>) => visiteBlanche({ ...perfect(), ...x }, "?e=x");
+    const faux = of({ thermometers: { total: 2, unreliable: 1, due: 1 } });
+    expect(faux.level).toBe("a_ameliorer");
+    expect(faux.gaps[0]).toMatchObject({
+      id: "froid-thermometres",
+      title: "1 thermomètre non fiable encore en service",
+      href: "/haccp/thermometres?e=x",
+    });
+    expect(of({ thermometers: { total: 2, unreliable: 0, due: 2 } }).gaps[0]!.title).toBe("2 thermomètres à vérifier");
+    // Aucun thermomètre noté : un conseil, le niveau ne bouge pas.
+    expect(of({ thermometers: { total: 0, unreliable: 0, due: 0 } }).level).toBe("tres_satisfaisant");
+    expect(of({ allergens: { dishes: 12, incomplete: 3 } }).gaps[0]!.title).toBe("Allergènes à compléter pour 3 plats");
+    const sans = of({ allergens: { dishes: 0, incomplete: 0 } });
+    expect([...sans.gaps, ...sans.ok].some((x) => x.id === "documents-allergenes")).toBe(false);
   });
 
   it("C01-349 : le laboratoire n'est « à jour » qu'avec des analyses rendues", () => {

@@ -20,7 +20,7 @@ export const DOMAINS: Record<VisiteDomain, string> = {
   cuisson: "Cuisson, refroidissement et huiles",
   nuisibles: "Lutte contre les nuisibles",
   autocontroles: "Autocontrôles et actions correctives",
-  documents: "Plan sanitaire et formation",
+  documents: "Plan sanitaire, formation et allergènes",
 };
 
 /** Fait sur attendu, sur les jours ouverts de la période (aujourd'hui exclu : la journée n'est pas finie). */
@@ -30,6 +30,8 @@ export type VisiteInput = {
   /** Équipements froids suivis (frigos, chambres froides, congélateurs). */
   equipment: number;
   temperatures: Completion;
+  /** Thermomètres en service, dont ceux hors tolérance et ceux sans vérification depuis un mois (C01-350). */
+  thermometers: { total: number; unreliable: number; due: number };
   /** null : aucune livraison attendue d'après les commandes, on juge alors sur le dernier contrôle. */
   receptionsExpected: Completion | null;
   receptionsTotal: number;
@@ -79,6 +81,8 @@ export type VisiteInput = {
   pms: { validated: boolean; upToDate: boolean; reviewOverdue: boolean };
   /** Personnel actif, formés à l'hygiène, formés dont l'attestation est jointe (C01-333). */
   training: { staff: number; trained: number; proven: number };
+  /** Plats à la carte, et ceux dont les allergènes restent à vérifier (C01-351). */
+  allergens: { dishes: number; incomplete: number };
 };
 
 export type VisiteGap = {

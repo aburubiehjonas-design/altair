@@ -1,5 +1,6 @@
 # Feuille de route
 
+**27/12/2026 (v0.9960.0)** : HACCP, audit 360°, tours 73 à 75 : la visite blanche juge les thermomètres, les allergènes et les résultats d'analyse en retard (C01-348 à 351).
 **27/12/2026 (v0.9900.0)** : HACCP, audit 360°, tours 70 à 72 : refroidissements sans mesure de fin annoncés au contrôleur, courbe lisible sur tablette (C01-345 à 347).
 **27/12/2026 (v0.2730)** : Achats, tours 55 à 57 : même restaurant sur toutes les pages du stock, écart de réception calculé sur les prix connus, choix du restaurant dans l'inventaire express.
 **27/12/2026 (v0.2735)** : Marketing, tour 62 : congés notés dans HACCP, réservation en ligne et fiche Google comparés, un jour fermé est signalé là où il reste ouvert.
