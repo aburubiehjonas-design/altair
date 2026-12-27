@@ -11,7 +11,7 @@ import { logged } from "@/lib/fallback";
 import { completePng, loadImageSafe, readImageHeader } from "@/lib/images/safe-image";
 import { tooManyAnnots } from "./stream-bytes";
 import { PdfEngineError, runEngine } from "./exec";
-import { ensureSize, jpegOrientation } from "./geometry";
+import { blockOrientation, webpAsStored, ensureSize, jpegOrientation } from "./geometry";
 import {
   IMAGE_MAX_PIXELS,
   IMAGE_MAX_SIDE,
@@ -25,10 +25,12 @@ import { missedIn } from "./ocr-unread";
 import { loneFigures } from "./lone-figures";
 import { evenLight, strokesOnly } from "./ocr-light";
 import { straighten, tiltOfImage } from "./skew";
+import { parMorceaux } from "@/lib/files/par-morceaux";
 import { embedPixels, pixelsOf, renderPage, writeWorkPng } from "./page-raster";
 import { prepareFile, type InputFile, type PreparedPdf } from "./prepare";
 import { checkPdf, listFiles, type QcCheck } from "./qc";
-import { unreadableTiff } from "./tiff-header";
+import { endedTiff, tiffDirs, unreadableTiff } from "./tiff-header";
+import { tiffPixels, tiffPlan } from "./tiff-read";
 import { isImageFormat, sniffFormat, type RealFormat } from "./sniff";
 
 export interface Produced {
@@ -169,7 +171,7 @@ export async function decodeImage(bytes: Uint8Array, name: string, format: RealF
   const { loadImage } = await import("@napi-rs/canvas");
   let img;
   try {
-    img = await loadImage(Buffer.from(bytes));
+    img = await loadImage(Buffer.from(format === "webp" ? webpAsStored(bytes) : bytes));
   } catch {
     throw new PdfEngineError(`${name} : image illisible.`);
   }
@@ -177,7 +179,9 @@ export async function decodeImage(bytes: Uint8Array, name: string, format: RealF
     throw new PdfEngineError(
       `${name} : ${img.width} × ${img.height} px, trop grande (${IMAGE_MAX_SIDE} px de côté au plus).`,
     );
-  return img;
+  // Le décodeur ne redresse que les JPEG.
+  const turn = format === "webp" || format === "png" ? blockOrientation(bytes) : 1;
+  return turn === 1 ? img : uprightCanvas(img, turn, null);
 }
 
 const INSTALLED_LANGS = new Map<string, boolean>();
@@ -383,19 +387,31 @@ async function readImage(
 
 /**
  * Image posée sur un canevas à fond blanc, prête à être lue ou incorporée, tournée selon `orientation` (code EXIF : 1
- * droite, 3 demi-tour, 6 et 8 quarts de tour).
+ * droite, 3 demi-tour, 6 et 8 quarts de tour, 2, 4, 5 et 7 en miroir). `ground` : `null` garde la transparence.
  */
-export async function uprightCanvas(img: { width: number; height: number }, orientation: number) {
+export async function uprightCanvas(
+  img: { width: number; height: number },
+  orientation: number,
+  ground: string | null = "#fff",
+) {
   const { createCanvas } = await import("@napi-rs/canvas");
   const { width: w, height: h } = img;
   const side = orientation >= 5;
   const c = createCanvas(side ? h : w, side ? w : h);
   const g = c.getContext("2d");
-  g.fillStyle = "#fff";
-  g.fillRect(0, 0, c.width, c.height);
-  const m = { 3: [-1, 0, 0, -1, w, h], 6: [0, 1, -1, 0, h, 0], 8: [0, -1, 1, 0, 0, w] }[orientation] ?? [
-    1, 0, 0, 1, 0, 0,
-  ];
+  if (ground) {
+    g.fillStyle = ground;
+    g.fillRect(0, 0, c.width, c.height);
+  }
+  const m = {
+    2: [-1, 0, 0, 1, w, 0],
+    3: [-1, 0, 0, -1, w, h],
+    4: [1, 0, 0, -1, 0, h],
+    5: [0, 1, 1, 0, 0, 0],
+    6: [0, 1, -1, 0, h, 0],
+    7: [0, -1, -1, 0, h, w],
+    8: [0, -1, 1, 0, 0, w],
+  }[orientation] ?? [1, 0, 0, 1, 0, 0];
   g.setTransform(m[0]!, m[1]!, m[2]!, m[3]!, m[4]!, m[5]!);
   g.drawImage(img as never, 0, 0);
   return c;
@@ -436,16 +452,50 @@ export async function embedImage(
 }
 
 /**
+ * Pages d'un TIFF lues ici même : fond transparent, gris ou couleurs de 16 bits, image en carreaux, noir et blanc
+ * inversés, que le lecteur de Tesseract refuse ou rend mal. `null` : une page au moins est à lui confier.
+ */
+async function tiffImages(f: InputFile): Promise<InputFile[] | null> {
+  const pages = tiffPlan(f.bytes);
+  if (!pages) return null;
+  const { createCanvas, ImageData } = await import("@napi-rs/canvas");
+  const out: InputFile[] = [];
+  for (const [k, page] of pages.entries()) {
+    if (page.width > IMAGE_MAX_SIDE || page.height > IMAGE_MAX_SIDE || page.width * page.height > IMAGE_MAX_PIXELS)
+      throw new PdfEngineError(
+        `${f.name} : ${page.width} × ${page.height} px, trop grande (${IMAGE_MAX_SIDE} px de côté au plus).`,
+      );
+    const pixels = await parMorceaux(tiffPixels(f.bytes, page)).catch(() => null);
+    if (!pixels) return null;
+    const c = createCanvas(page.width, page.height);
+    c.getContext("2d").putImageData(new ImageData(pixels, page.width, page.height), 0, 0);
+    const upright = page.orientation === 1 ? c : await uprightCanvas(c, page.orientation, null);
+    out.push({
+      name: pages.length > 1 ? `${f.name} (page ${k + 1})` : f.name,
+      bytes: new Uint8Array(await upright.encode("png")),
+    });
+  }
+  return out;
+}
+
+/**
  * Pages d'une image TIFF (télécopie, scanner), chacune en PNG. Le lecteur TIFF de Tesseract tourne dans un programme
  * limité en mémoire et en temps, à l'écart d'ALTAIR ; Poppler en ressort ensuite les images, sans perte.
  */
 async function tiffPages(dir: string, i: number, f: InputFile): Promise<InputFile[]> {
   const file = await prepareFile(dir, i, f);
+  const count = tiffDirs(f.bytes).length;
+  if (count > TIFF_MAX_PAGES) throw new PdfEngineError(`${f.name} : ${count} pages, ${TIFF_MAX_PAGES} au plus.`);
+  const own = await tiffImages(f);
+  if (own) return own;
   const why = unreadableTiff(f.bytes);
   if (why)
     throw new PdfEngineError(
       `${f.name} : image TIFF ${why === "transparente" ? "à fond transparent" : "en gris 16 bits"}, un format que le serveur ne sait pas lire. Enregistrez-la en PNG ou en JPEG, puis recommencez.`,
     );
+  // Une suite de pages mal fermée n'est jamais donnée telle quelle : le lecteur la suivrait sans fin.
+  const ended = endedTiff(f.bytes);
+  if (ended !== f.bytes) await writeFile(file.path, ended);
   const base = join(dir, `tiff-${i}`);
   // Lecture « une seule ligne » : la plus rapide, son texte n'est pas utilisé.
   const r = await runEngine("tesseract", [file.path, base, "-l", "eng", "--psm", "7", "pdf"], { cwd: dir });
@@ -491,8 +541,8 @@ export async function photoPages(dir: string, i: number, f: InputFile): Promise<
 /** Normalise une image d'entrée pour Tesseract : photo de téléphone redressée, WebP, GIF, AVIF et BMP décodés. */
 export async function imageForOcr(dir: string, f: InputFile, i: number): Promise<string> {
   const file = await prepareFile(dir, i, f);
-  const turn = file.format === "jpeg" ? jpegOrientation(f.bytes) : 1;
-  if (file.format === "png" || (file.format === "jpeg" && turn === 1)) return file.path;
+  const turn = file.format === "jpeg" ? jpegOrientation(f.bytes) : blockOrientation(f.bytes);
+  if ((file.format === "png" || file.format === "jpeg") && turn === 1) return file.path;
   const c = await uprightCanvas(await decodeImage(f.bytes, f.name, file.format), 1);
   const out = join(dir, `ocr-entree-${i}.png`);
   await writeFile(out, await c.encode("png"));
