@@ -330,6 +330,14 @@ describe("Accueil › documents et liste vide", () => {
       text: "Tout est à jour : HACCP, RH & Planning.",
     });
     expect(emptyTodoMessage(["haccp"], [], true)).toMatchObject({ ok: false, title: "Aucune tâche pour l'instant" });
+    // C08-249 : sans restaurant, rien n'a été lu ; « Tout est à jour » serait faux.
+    expect(emptyTodoMessage(["haccp"], [], false, 0)).toMatchObject({
+      ok: false,
+      title: "Aucun restaurant ouvert pour vous",
+    });
+    expect(emptyTodoMessage(["haccp"], [], false, 0).text).toContain("Demandez à la direction");
+    expect(emptyTodoMessage(["haccp"], [], true, 0, true).text).toContain("Créez votre restaurant");
+    expect(emptyTodoMessage([], [], false, 0).title).toBe("Aucun restaurant ouvert pour vous");
     expect(emptyTodoMessage([], []).title).toBe("Aucune tâche pour votre accès");
     expect(emptyTodoMessage(["haccp", "rh"], ["haccp"])).toMatchObject({ ok: false, title: "Liste incomplète" });
   });

@@ -77,7 +77,7 @@ export function PacksHome({
   const urgent = todo.tasks.some((t) => t.level === "urgent");
   // Produit rappelé, intoxication, accident : ces tâches passent aussi devant la mise en place au téléphone (C08-200).
   const setupOnTop = setupFirst && !todo.tasks.some((t) => t.first);
-  const empty = emptyTodoMessage(todo.covered, todo.failed, !!setup);
+  const empty = emptyTodoMessage(todo.covered, todo.failed, !!setup, todo.sites.total, canManage);
   const cote = (
     <>
       {/* Téléphone : après les tâches ; grand écran : à droite, où la place était vide sous les modules. */}
