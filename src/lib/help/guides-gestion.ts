@@ -919,7 +919,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     title: "Noter un équipement remis à un salarié ou l'attestation URSSAF d'un prestataire",
     steps: [
       "Dans « Équipements remis aux salariés », touchez « Noter un équipement remis », choisissez le salarié et l'équipement. Cochez le reste dessous s'il en a reçu plusieurs.",
-      "Une erreur de taille ou de date ? Touchez « Corriger » sous la ligne.",
+      "Une erreur de taille ou de date ? Touchez « Corriger » sous la ligne. Au départ du salarié, touchez « Rendu ».",
       "Touchez « Fiches de remise à signer » pour imprimer une fiche par salarié.",
       "Dans « Attestations de vigilance URSSAF », touchez « Noter l'attestation reçue » sous le prestataire.",
       "Écrivez la date de l'attestation : ALTAIR vous prévient quand il faut la redemander.",
