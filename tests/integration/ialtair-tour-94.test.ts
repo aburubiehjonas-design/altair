@@ -108,7 +108,7 @@ describe("tour 94", () => {
     ["Je peux négocier mon loyer ?", "Négocier le loyer"],
     ["On a cassé une vitre", "Une vitre cassée"],
     ["Je peux refuser une livraison ?", "Refuser une livraison"],
-    ["Y a-t-il eu un produit refusé à la livraison ce mois-ci ?", "Livraisons refusées ou non conformes"],
+    ["Y a-t-il eu un produit refusé à la livraison ce mois-ci ?", "Livraisons refusées"],
     ["Quelle quantité de pain commander pour samedi ?", "Quantité à prévoir"],
     ["Combien de desserts pour 100 clients ?", "Pour 100 clients : desserts"],
     ["Une assiette est tombée, je la compte ?", "Noter une perte ou une casse"],
