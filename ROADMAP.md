@@ -1,6 +1,6 @@
 # Feuille de route
 
-**27/12/2026 (v0.10440.0)** : Aide, audit 360°, tours 81 à 83 : écart avec la caisse, jours fériés dus, Pennylane, onze guides.
+**27/12/2026 (v0.2714.0)** : Aide, audit 360°, tours 81 à 83 : écart avec la caisse, jours fériés dus, Pennylane, onze guides.
 
 **27/12/2026 (v0.2665.0)** : audit 360°, chantier 03, tours 49 à 51 : prix inconnu jamais pris pour 0 €, produits sans prix annoncés dans Commander, inventaire avec un produit épuisé sans prix (C03-288 à C03-298).
 **27/12/2026 (v0.2669)** : Marketing, tours 52 à 54 : lien pour réserver suivi dans la newsletter, liens à copier pour Instagram, Facebook et le site, e-mails aux clients dans le rapport du mois, budget de publicité « atteint », fixes écartés de WhatsApp.
