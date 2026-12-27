@@ -622,6 +622,24 @@ const REGLES: readonly Regle[] = [
       };
     },
   ],
+  // « Combien de tables pour 80 personnes ? » (C15-1521).
+  [
+    new RegExp(
+      "^(?:il (?:me )?faut )?combien de tables (?:il (?:me )?faut )?(?:pour|avec) (\\d{1,3}) (?:personnes?|couverts?|clients?|invites?)$",
+    ),
+    (m) => {
+      const n = Number(m[1]);
+      if (!n) return null;
+      return {
+        titre: "Nombre de tables",
+        texte: `${Math.ceil(n / 4)} tables de 4, ou ${Math.ceil(n / 6)} tables de 6, pour ${n} personnes en une seule fois.`,
+        detail: [
+          `${n} ÷ 4 et ${n} ÷ 6, arrondis au-dessus`,
+          "Avec des couples, il en faut davantage : une table de 4 prend souvent 2 personnes.",
+        ],
+      };
+    },
+  ],
   // « Partager 450 € de pourboires entre 6 »
   [
     new RegExp(

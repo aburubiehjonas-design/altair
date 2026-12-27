@@ -21,6 +21,28 @@ const NOMBRES = "(?:deux|trois|quatre|cinq|six|sept|huit|neuf|dix)";
 const PAS_UN_PRODUIT =
   "(?!.*(?<= |^)(?:ca|chiffre|marge|seuil|loyer|salaires?|smic|ticket|panier|solde|compte|banque|frigos?|chambres?|congel\\w*|temperature|vitrine|huile de|note|objectif|resultat|benefice|charges?|tva|taux|couverts?|menu|carte|plat|heure|frais|ratio|cout|prime)(?= |$))";
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // « Il reste du poulet rôti d'hier » : un plat déjà cuit, et non le stock.
+  [
+    /^(?:est ce que )?(?:(?:il (?:me |nous )?reste|j ai|on a) (?:encore )?(?:du |de la |de l |des |un |une )(?:\w+ ){0,3}(?:roti\w*|cuite?s?|grille\w*|braise\w*|saute\w*|prepare\w*|mijote\w*|en sauce)|(?:je |on )(?:peux|peut) (?:resservir|reservir|reutiliser|servir) (?:les |des )restes)(?: (?:d hier|de la veille|d avant hier|de ce midi|d hier soir))$/,
+    "que faire des restes de la cuisine",
+  ],
+  // « J'ai deux tables qui n'ont pas payé » : des clients, et non des factures.
+  [
+    /^(?:(?:j ai|on a|il y a) )?(?:une|deux|trois|\d) (?:tables?|clients?) (?:qui )?(?:n ont|n a|ont|a|est|sont) (?:pas paye|partie?s? sans payer|oublie de payer)$/,
+    "un client n a pas paye",
+  ],
+  // « Je pars en vacances une semaine » : ce qu'il faut préparer, et non les congés de l'équipe.
+  [
+    /^je (?:pars|serai|suis) (?:en (?:vacances|conges?)|absente?)(?: (?:pour |pendant )?(?:une semaine|(?:deux|trois|\d) (?:semaines|jours)|la semaine prochaine|demain|bientot))?$/,
+    "je pars en vacances que preparer",
+  ],
+  // « Le steak est revenu trois fois ce soir » : une assiette renvoyée.
+  [
+    /^(?:le|la|les|un|une) (?:\w+ ){1,3}(?:est|sont|a ete|ont ete) (?:revenue?s?|renvoyee?s?)(?: en cuisine)?(?: (?:une|deux|trois|quatre|\d) fois)?(?: (?:ce soir|ce midi|aujourd hui|hier(?: soir| midi)?))?$/,
+    "un client renvoie son plat",
+  ],
+  // « La TVA, c'est pour quand ? » : sa date, et non son montant.
+  [/^(?:et )?(?:la )?tva c est (?:pour )?quand$/, "quand declarer la tva"],
   // « Je veux augmenter mes prix de 3 % » : le calcul, et non la page où le faire.
   [
     /^(?:je veux|je voudrais|j aimerais|je pense|je vais|j envisage d|on veut|on va) (augmenter|monter|baisser|diminuer) (?:tous )?(?:mes|les|nos) prix de (\d+(?:,\d+)?) ?(?:%|pour ?cent)$/,
@@ -2141,6 +2163,96 @@ const PERIODE_DITE = new RegExp(
 const TROIS_MOIS = new RegExp(
   `^compare(?:r|z)?(?: moi)?(?: (?:le ca|les ventes))?(?: (?:de|d|du mois de|en))? (${MOIS_DIT})(?: ${MOIS_DIT})+ et (${MOIS_DIT})$`,
 );
+
+/** Des questions entières reposées avant toute lecture : le calcul, les limites et l'Aide les lisent aussi avec ces mots. */
+const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // « Je paie un fournisseur en retard », « factures fournisseurs en retard » : l'argent, et non les livraisons (C15-1532).
+  [
+    /^(?:si )?(?:je |on )(?:paie|paye|regle) (?:un |une |mon |ma |mes |le |les )?(?:factures? (?:de |du |d un |de mon )?)?fournisseurs? (?:en retard|plus tard)(?: \w+){0,4}$|^(?:une |ma |la )?factures? (?:de |du |d un )?fournisseurs? en retard (?:je |on |ca )(?:risque|coute|fait) quoi$/,
+    "si je paie une facture en retard je risque quoi",
+  ],
+  [/^(?:mes |les |quelles )?factures? (?:de |des |de mes )?fournisseurs? (?:sont )?en retard$/, "factures en retard"],
+  [
+    /^(?:un |une |mon |ma |le |la )?(?:salariee?|serveu\w+|cuisini\w+|commis|chef|employee?|plongeu\w+|apprentie?) (?:blessee?|accidentee?|en accident(?: du travail)?)(?: au travail)? (?:il |elle )?(?:a droit a quoi|touche quoi|est payee?(?: combien)?|touche combien)$/,
+    "accident du travail il est paye",
+  ],
+  // « Pointages d'hier soir » : l'équipe, et non les ventes du soir (C15-1531).
+  [
+    /^(?:les |mes |voir les )?pointages (?:d |de |du )?(hier|avant hier|aujourd hui) (?:soir|midi|matin)$/,
+    (m) => `qui a pointe ${m[1]}`,
+  ],
+  // « Électricité l'an dernier » : cette charge, et non les ventes (C15-1519).
+  [
+    /^(?:mon |ma |mes |l |le |la )?(electricite|gaz|energie|loyer|assurances?|telephone|entretien) ((?:de |en |d )?(?:l an dernier|l annee derniere|cette annee|le mois dernier|ce mois ci|20\d\d))$/,
+    (m) => `combien de ${m[1]} ${m[2]}`,
+  ],
+  // « Je peux faire une béchamel avec du lait périmé ? » : la règle, et non les dates du stock (C15-1520).
+  [
+    /^(?:est ce que )?(?:je |on )?(?:peux|peut|pourrais) (?:\w+ ){1,6}(?:avec |du |de la |des |un |une |le |la |les )(?:\w+ ){0,3}(?:perimee?s?|dlc depassee|date depassee)$/,
+    "un produit perime je peux l utiliser",
+  ],
+  [
+    /^(?:un |une |mon |ma |le |la )?(?:salariee?|serveu\w+|cuisini\w+|commis|chef|employee?|plongeu\w+|apprentie?) absente? (?:ne |n )?(?:me )?(?:repond|donne) (?:pas|plus)(?: de nouvelles)?$/,
+    "un salarie absent sans nouvelles",
+  ],
+  // « Combien de temps je paie un salarié malade ? »
+  [
+    /^(?:pendant )?combien de (?:temps|jours) (?:je |on |dois je |il faut )(?:dois |doit )?(?:paie|paye|payer) (?:un |une |mon |ma |le |la )?(?:salariee?|serveu\w+|cuisini\w+|commis|chef|employee?|plongeu\w+|apprentie?) (?:malade|en arret(?: maladie)?)$/,
+    "un salarie en arret maladie je le paie",
+  ],
+  // « Un client est mécontent de son plat » : quoi faire à table, et non les avis en ligne.
+  [
+    /^(?:un|une|le|la|des|les) (?:clients?|clientes?|table) (?:est|sont|n est|ne sont) (?:mecontente?s?|pas contente?s?|decue?s?) (?:de|du|par) (?:son|leur|le|la|l) ?(?:plat|assiette|repas|viande|steak|poisson)$/,
+    "un client renvoie son plat",
+  ],
+  // « Le client parle mal à mon serveur » : protéger l'équipe.
+  [
+    /^(?:un|une|le|la|des|les) (?:clients?|clientes?|table) (?:parle(?:nt)?|repond(?:ent)?|s adresse(?:nt)?) (?:tres )?mal (?:a|au|aux) (?:mon |ma |mes |un |une |la |l |le )?(?:serveu\w+|equipe|salaries?|barman|personnel|patron|chef)$/,
+    "un client insulte un serveur",
+  ],
+  // « Il me faut combien de pain pour demain ? » : une quantité, et non des heures de travail.
+  [
+    /^(?:il (?:me |nous )?faut|je prends|je prevois) combien (?:de |d )(pains?|baguettes?|viandes?|poissons?|legumes?|salades?|frites?|desserts?|glaces?|bieres?|vins?|bouteilles?|oeufs?|lait|farine|beurre|fromages?|poulets?|steaks?)((?: \w+){0,4})$/,
+    (m) => `combien de ${m[1]} commander${m[2]}`,
+  ],
+  // « Un stagiaire est arrivé » : son accueil, et non une livraison.
+  [
+    /^(?:un |une |le |la |mon |ma |notre )?(?:nouve(?:au|lle) )?(stagiaire|apprentie?|extra) (?:est arrivee?|arrive|commence|demarre)(?: \w+){0,2}$/,
+    (m) => `un nouveau ${m[1]} arrive`,
+  ],
+  // « J'ai besoin d'un prêt ».
+  [
+    /^(?:j ai besoin d|il me faut|je cherche|je veux|je voudrais) ?(?:un |de faire un |demander un )(?:pret|emprunt|credit)(?: (?:bancaire|a la banque|pour (?:le|mon) (?:restaurant|resto)))?$/,
+    "demander un credit a la banque",
+  ],
+  // « La machine à café coûte 6 000 euros » : un achat à peser.
+  [
+    /^(?:la|le|un|une|ma|mon|cette|ce) ((?:machine|four|piano|frigo|chambre|hotte|lave|friteuse|trancheuse|congelateur|vitrine|caisse|plancha|robot)(?: \w+){0,3}) (?:coute|vaut|est a|fait) (\d{3,6}) ?(?:€|euros?)$/,
+    (m) => `je peux acheter ${m[1]} a ${m[2]} euros`,
+  ],
+  // « Je voudrais faire un menu à 25 euros » : ce qu'il peut coûter en marchandises.
+  [
+    /^(?:je (?:voudrais|veux|vais|pense)|j aimerais|on (?:veut|voudrait|va)) (?:faire|proposer|creer|lancer|mettre|vendre) (?:un |une )(menu|plat|formule|dessert|entree)(?: \w+){0,3} a (\d{1,3}(?:,\d{1,2})?) ?(?:€|euros?)$/,
+    (m) => `un ${m[1]} a ${m[2]} euros doit me couter combien`,
+  ],
+  // « Je dois changer les prix de la carte » : par où commencer.
+  [
+    /^(?:je|on) (?:dois|doit|veux|veut|voudrais|devrais) (?:changer|revoir|refaire) (?:les |mes |tous les |tous mes )prix(?: (?:de (?:la|ma) carte|du menu))?$/,
+    "comment fixer mes prix",
+  ],
+  // « Je me sers un salaire de combien ? » : celui du patron, et non la masse salariale.
+  [
+    /^(?:(?:je|on) (?:me|se) (?:sers|sert|verse|paie|paye|donne) (?:un salaire (?:de )?)?combien|combien (?:je|on) (?:peux |peut |dois |doit )?(?:me|se) (?:verser?|payer?|servir|donner))$/,
+    "quel salaire je peux me verser",
+  ],
+];
+export function reposer(ecrit: string): string | null {
+  for (const [mots, dit] of REPOSEES) {
+    const m = mots.exec(ecrit);
+    if (m) return typeof dit === "string" ? dit : dit(m);
+  }
+  return null;
+}
 
 /** La question avec les mots connus, ou telle quelle. */
 export function relireTournure(ecrit: string): string {

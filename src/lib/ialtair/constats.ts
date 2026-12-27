@@ -868,6 +868,21 @@ const CONSTATS: readonly RegleDite[] = [
     },
   },
 
+  // « Il y a un cafard dans la salle », puis « un client l'a vu » (C15-1518).
+  {
+    si: [
+      mots("cafards?|blattes?|souris|rats?|nuisibles?|insectes?|fourmis?"),
+      mots("(?:clients?|clientes?|table) (?:\\w+ ){0,2}(?:vue?s?|photographie\\w*|filme\\w*|trouve\\w*|montre\\w*)"),
+    ],
+    sauf: mots("combien|assiette|plat|verre|soupe|salade|nourriture"),
+    dit: {
+      titre: "Un client a vu un nuisible",
+      texte:
+        "Allez le voir tout de suite, excusez-vous et ne niez pas. Proposez une autre table et offrez au moins ce qu'il n'a pas aimé. S'il le demande, donnez-lui le nom du responsable. Ensuite, fermez cette zone, nettoyez-la, appelez votre société de lutte contre les nuisibles aujourd'hui et notez l'heure et ce que vous avez fait. Si vous en voyez plusieurs, arrêtez de servir.",
+      page: { href: "/haccp/nuisibles", label: "Noter les nuisibles" },
+      certitude: "partielle",
+    },
+  },
   // Les nuisibles et la propreté.
   {
     si: [
