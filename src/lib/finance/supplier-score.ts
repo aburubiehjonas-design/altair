@@ -30,10 +30,14 @@ export interface ScoreLine {
   receivedQuantity: string | null;
   unitPriceHt: string;
   receivedUnitPriceHt: string | null;
+  /** Tolérance de l'établissement livré, si elle n'est pas celle de l'organisation (CMD-357). */
+  tolerancePct?: string;
 }
 export interface ScorePrice {
   first: string;
   last: string;
+  /** Seuil de hausse de l'établissement acheteur, si ce n'est pas celui de l'organisation (CMD-357). */
+  riseThresholdPct?: string;
 }
 export interface CriterionResult {
   rate: D | null;
@@ -47,6 +51,14 @@ export interface SupplierScore {
   score: D | null;
   reliability: "high" | "low" | "none";
   receivedOrders: number;
+}
+
+/** « 5 % », ou « 2 % à 5 % » quand les établissements n'ont pas le même réglage. */
+function pctRange(values: readonly string[], fallback: string): string {
+  const v = [...new Set(values.map((x) => new D(x).toString()))].sort((a, b) => new D(a).comparedTo(b));
+  if (!v.length) v.push(new D(fallback).toString());
+  const text = (x: string) => `${x.replace(".", ",")} %`;
+  return v.length === 1 ? text(v[0]!) : `${text(v[0]!)} à ${text(v.at(-1)!)}, selon l'établissement`;
 }
 
 const rate = (good: number, total: number) => (total ? new D(good).div(total) : null);
@@ -67,9 +79,10 @@ export function scoreSupplier(input: {
   const onTime = received.filter((o) => o.receivedDate! <= o.expectedDate).length;
   const pTotal = received.length + overdue.length;
 
-  const tol = new D(1).minus(new D(input.tolerancePct).div(100));
+  const toleranceOf = (l: ScoreLine) => l.tolerancePct ?? input.tolerancePct;
   const counted = input.lines.filter((l) => l.receivedQuantity !== null);
   const conform = counted.filter((l) => {
+    const tol = new D(1).minus(new D(toleranceOf(l)).div(100));
     const okQty = new D(l.receivedQuantity!).gte(new D(l.quantity).times(tol));
     // Commandé à 0 € = commandé sans prix : le prix livré ne s'écarte de rien (C03-290).
     const okPrice =
@@ -79,10 +92,10 @@ export function scoreSupplier(input: {
     return okQty && okPrice;
   }).length;
 
-  const threshold = new D(input.riseThresholdPct).div(100);
+  const thresholdOf = (p: ScorePrice) => p.riseThresholdPct ?? input.riseThresholdPct;
   const stable = input.prices.filter((p) => {
     const first = new D(p.first);
-    return first.isZero() || new D(p.last).minus(first).div(first).lte(threshold);
+    return first.isZero() || new D(p.last).minus(first).div(first).times(100).lte(thresholdOf(p));
   }).length;
 
   const disputesTotal = received.length;
@@ -99,7 +112,7 @@ export function scoreSupplier(input: {
       rate: rate(conform, counted.length),
       good: conform,
       total: counted.length,
-      detail: `${pluriel(conform, "ligne conforme")} sur ${pluriel(counted.length, "reçue")} (quantité dans la tolérance de ${input.tolerancePct.replace(".", ",")} %, prix non relevé)`,
+      detail: `${pluriel(conform, "ligne conforme")} sur ${pluriel(counted.length, "reçue")} (quantité dans la tolérance de ${pctRange(counted.map(toleranceOf), input.tolerancePct)}, prix non relevé)`,
     },
     prices: {
       rate: rate(stable, input.prices.length),
@@ -107,7 +120,7 @@ export function scoreSupplier(input: {
       total: input.prices.length,
       detail: !input.prices.length
         ? "Aucun produit acheté au moins deux fois : rien à comparer"
-        : `${pluriel(stable, "produit")} sans hausse de plus de ${input.riseThresholdPct.replace(".", ",")} % sur ${pluriel(input.prices.length, "acheté")} au moins deux fois`,
+        : `${pluriel(stable, "produit")} sans hausse de plus de ${pctRange(input.prices.map(thresholdOf), input.riseThresholdPct)} sur ${pluriel(input.prices.length, "acheté")} au moins deux fois`,
     },
     disputes: {
       rate: disputesTotal ? rate(disputesGood, disputesTotal) : null,
