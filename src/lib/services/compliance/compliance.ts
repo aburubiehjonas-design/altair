@@ -19,6 +19,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { withoutTenant } from "@/lib/db/tenant";
 import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import type { Figure } from "@/lib/finance";
 import { canReadSensitivity, dueState } from "@/lib/business-docs/rules";
@@ -769,19 +770,27 @@ export async function validateObligation(userId: string, code: string, input: Va
     legalDelayText: input.legalDelayText?.trim() ? input.legalDelayText.trim().slice(0, 500) : null,
     updatedAt: new Date(),
   };
-  return dbx.transaction(async (tx) => {
-    const [row] = await tx.update(O).set(set).where(eq(O.id, o.id)).returning();
-    await writeAudit(tx, {
-      organizationId: null,
-      userId,
-      action: "regulatory_obligation.validate",
-      entityType: "regulatory_obligation",
-      entityId: o.id,
-      before: { code: o.code, validationStatus: o.validationStatus, sourceUrl: o.sourceUrl, verifiedAt: o.verifiedAt },
-      after: { code: o.code, ...set, updatedAt: undefined },
-    });
-    return row!;
-  });
+  // Sans isolation : le référentiel est commun à tous les restaurants, qui ne peuvent que le lire.
+  return withoutTenant(() =>
+    dbx.transaction(async (tx) => {
+      const [row] = await tx.update(O).set(set).where(eq(O.id, o.id)).returning();
+      await writeAudit(tx, {
+        organizationId: null,
+        userId,
+        action: "regulatory_obligation.validate",
+        entityType: "regulatory_obligation",
+        entityId: o.id,
+        before: {
+          code: o.code,
+          validationStatus: o.validationStatus,
+          sourceUrl: o.sourceUrl,
+          verifiedAt: o.verifiedAt,
+        },
+        after: { code: o.code, ...set, updatedAt: undefined },
+      });
+      return row!;
+    }),
+  );
 }
 
 /** Activation comme exigence : refusée tant que la ligne n'est pas validée (le CHECK en base est une seconde barrière). */
@@ -798,19 +807,21 @@ export async function setObligationActive(userId: string, code: string, active: 
     throw new ComplianceError(
       "Activation refusée : l'obligation doit d'abord être validée par un professionnel, avec sa source officielle vérifiée.",
     );
-  return dbx.transaction(async (tx) => {
-    const [row] = await tx.update(O).set({ active, updatedAt: new Date() }).where(eq(O.id, o.id)).returning();
-    await writeAudit(tx, {
-      organizationId: null,
-      userId,
-      action: "regulatory_obligation.activate",
-      entityType: "regulatory_obligation",
-      entityId: o.id,
-      before: { code: o.code, active: o.active },
-      after: { code: o.code, active },
-    });
-    return row!;
-  });
+  return withoutTenant(() =>
+    dbx.transaction(async (tx) => {
+      const [row] = await tx.update(O).set({ active, updatedAt: new Date() }).where(eq(O.id, o.id)).returning();
+      await writeAudit(tx, {
+        organizationId: null,
+        userId,
+        action: "regulatory_obligation.activate",
+        entityType: "regulatory_obligation",
+        entityId: o.id,
+        before: { code: o.code, active: o.active },
+        after: { code: o.code, active },
+      });
+      return row!;
+    }),
+  );
 }
 
 /** Retrait de la validation : la ligne redevient « à valider par un professionnel » et inactive. */
@@ -818,35 +829,37 @@ export async function revokeValidation(userId: string, code: string, reason: str
   await assertPlatformAdmin(userId, dbx);
   const o = await loadObligation(code, dbx);
   if (!reason?.trim()) throw new ComplianceError("Indiquez le motif du retrait de validation.");
-  return dbx.transaction(async (tx) => {
-    const [row] = await tx
-      .update(O)
-      .set({
-        active: false,
-        validationStatus: "non_validee",
-        validatorName: null,
-        validatorQuality: null,
-        validatedOn: null,
-        legalDelayText: null,
-        updatedAt: new Date(),
-      })
-      .where(eq(O.id, o.id))
-      .returning();
-    await writeAudit(tx, {
-      organizationId: null,
-      userId,
-      action: "regulatory_obligation.revoke",
-      entityType: "regulatory_obligation",
-      entityId: o.id,
-      before: {
-        code: o.code,
-        validationStatus: o.validationStatus,
-        validatorName: o.validatorName,
-        validatedOn: o.validatedOn,
-        active: o.active,
-      },
-      after: { code: o.code, validationStatus: "non_validee", active: false, reason: reason.trim().slice(0, 300) },
-    });
-    return row!;
-  });
+  return withoutTenant(() =>
+    dbx.transaction(async (tx) => {
+      const [row] = await tx
+        .update(O)
+        .set({
+          active: false,
+          validationStatus: "non_validee",
+          validatorName: null,
+          validatorQuality: null,
+          validatedOn: null,
+          legalDelayText: null,
+          updatedAt: new Date(),
+        })
+        .where(eq(O.id, o.id))
+        .returning();
+      await writeAudit(tx, {
+        organizationId: null,
+        userId,
+        action: "regulatory_obligation.revoke",
+        entityType: "regulatory_obligation",
+        entityId: o.id,
+        before: {
+          code: o.code,
+          validationStatus: o.validationStatus,
+          validatorName: o.validatorName,
+          validatedOn: o.validatedOn,
+          active: o.active,
+        },
+        after: { code: o.code, validationStatus: "non_validee", active: false, reason: reason.trim().slice(0, 300) },
+      });
+      return row!;
+    }),
+  );
 }
