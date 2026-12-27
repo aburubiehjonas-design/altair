@@ -400,6 +400,58 @@ describe("lecture d'un document déposé", () => {
     expect(read("Contrat. Échéance réf. F-2026-12-01").expiresOn).toBeNull();
     expect(read("Contrat. Échéance : 2026-13-45").expiresOn).toBeNull();
   });
+  it("la durée de vie d'une société n'est jamais l'échéance du Kbis ou des statuts (C05-155)", () => {
+    const read = (t: string) => {
+      const g = guessDocument(t, "scan.pdf");
+      return [g.piece, g.issuedOn, g.expiresOn];
+    };
+    expect(
+      read(
+        "Extrait Kbis à jour au 14 décembre 2026\nDurée de la personne morale jusqu'au 11/03/2118\nCapital 1 000 EUR",
+      ),
+    ).toEqual(["kbis", "2026-12-14", null]);
+    expect(
+      read(
+        "STATUTS mis à jour\nDurée de la société : 99 ans à compter de l'immatriculation, soit jusqu'au 11/03/2118\nFait à Paris, le 02/03/2024",
+      ),
+    ).toEqual(["statuts", "2024-03-02", null]);
+    expect(read("Bail commercial. Durée du bail : jusqu'au 30/06/2031")).toEqual(["bail", null, "2031-06-30"]);
+  });
+
+  it("dates telles que les papiers les écrivent (C05-156)", () => {
+    const cases: [string, string | null, string | null][] = [
+      [
+        "Rapport extincteurs. Date d'intervention : 04/11/2026\nProchaine visite : novembre 2027",
+        "2026-11-04",
+        "2027-11-30",
+      ],
+      ["Alarme incendie. Date de visite : 09/06/2026\nProchaine échéance : 02/2028", "2026-06-09", "2028-02-29"],
+      ["Certificat de dégraissage\nDate de la prestation : 15/09/2026", "2026-09-15", null],
+      ["Rapport installations électriques\nDate(s) de vérification : du 03/11/2026 au 04/11/2026", "2026-11-04", null],
+      ["Rapport installations électriques\nVérification effectuée les 3 et 4 novembre 2026", "2026-11-04", null],
+      ["Bon de passage dératisation\nPassage n° 3 du 12/10/2026 à 09h30", "2026-10-12", null],
+      ["Permis d'exploitation délivré à Mme X le 14/05/2019, jusqu'au 13/05/2029", "2019-05-14", "2029-05-13"],
+      ["Attestation multirisque établie le 03/01/2027 valable jusqu'au 31/03/2027", "2027-01-03", "2027-03-31"],
+      ["Bail commercial commençant le 01/07/2022 et finissant le 30/06/2031", null, "2031-06-30"],
+      ["Visite d'information et de prévention\nÀ revoir au plus tard le 06/10/2031", null, "2031-10-06"],
+      ["Autorisation terrasse. Vu l'arrêté en date du 04/01/2010.\nParis, le 12 février 2027", "2027-02-12", null],
+      ["Déclaration préalable à l'embauche\nReçue le 01/12/2026 à 10:12", "2026-12-01", null],
+    ];
+    for (const [text, issuedOn, expiresOn] of cases)
+      expect(guessDocument(text, "scan.pdf"), text).toMatchObject({ issuedOn, expiresOn });
+  });
+
+  it("ni une naissance, ni un sinistre, ni un numéro ne deviennent une date du papier (C05-156)", () => {
+    for (const t of [
+      "Permis d'exploitation\nNé(e) à Lyon, le 04/05/1970",
+      "Permis d'exploitation\nLieu et date de naissance : Lyon, le 04/05/1970",
+      "Attestation multirisque. Dégât des eaux, le 05/01/2025",
+      "Rapport extincteurs. Prochaine visite, contrat 12/2025/88",
+      "Rapport extincteurs. Prochaine visite selon contrat. Mars 2026 : 12 appareils",
+    ])
+      expect(guessDocument(t, "scan.pdf"), t).toMatchObject({ issuedOn: null, expiresOn: null });
+  });
+
   it("une date isolée n'est jamais prise pour une échéance ; une photo ne donne que son nom", () => {
     expect(guessDocument("Vérification des extincteurs 12/03/2026", "scan.pdf")).toMatchObject({
       piece: "ext",

@@ -122,6 +122,15 @@ describe("suivi RH : cas limites", () => {
     expect(keys.some((k) => k.includes(omar))).toBe(false);
   });
 
+  it("un stagiaire ne compte pas dans les salariés en contrat (C02-257)", async () => {
+    const c = schema.employeeContracts;
+    const kind = (to: string) => db.update(c).set({ kind: to }).where(eq(c.employeeId, nina));
+    await kind("stage");
+    const w = await rhWatch(A.ctx, est, TODAY);
+    await kind("cdi");
+    expect(w.kpis.inContract).toBe(0);
+  });
+
   it("sortie du mois comptée même si la fiche est déjà archivée", async () => {
     const archive = (at: Date | null) =>
       db.update(schema.employees).set({ archivedAt: at }).where(eq(schema.employees.id, omar));

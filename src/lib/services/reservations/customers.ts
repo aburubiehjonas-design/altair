@@ -400,7 +400,7 @@ export async function getCustomer(ctx: AccessContext, id: string, today: string,
 
 async function duplicateOf(
   dbx: DB,
-  organizationId: string,
+  ctx: AccessContext,
   phone: string | null,
   email: string | null,
   exceptId: string | null,
@@ -408,16 +408,22 @@ async function duplicateOf(
   if (!phone && !email) return null;
   const c = schema.customers;
   const [d] = await dbx
-    .select({ id: c.id, firstName: c.firstName, lastName: c.lastName })
+    .select({
+      firstName: c.firstName,
+      lastName: c.lastName,
+      mine: sql<boolean>`${clientDici(ctx) ?? sql`true`}`.as("mine"),
+    })
     .from(c)
     .where(
       and(
-        eq(c.organizationId, organizationId),
+        eq(c.organizationId, ctx.organizationId),
         isNull(c.anonymizedAt),
         or(phone ? eq(c.phone, phone) : undefined, email ? eq(c.email, email) : undefined),
         exceptId ? sql`${c.id} <> ${exceptId}` : undefined,
       ),
     )
+    // Plusieurs fiches possibles : celle que la personne peut ouvrir, puis la plus ancienne.
+    .orderBy(sql`"mine" desc`, asc(c.createdAt))
     .limit(1);
   return d ?? null;
 }
@@ -425,14 +431,19 @@ async function duplicateOf(
 /** Une seule fiche par téléphone ou e-mail, même si deux personnes enregistrent au même instant (C13-127). */
 async function assertNoDuplicate(
   tx: Parameters<Parameters<DB["transaction"]>[0]>[0],
-  organizationId: string,
+  ctx: AccessContext,
   phone: string | null,
   email: string | null,
   exceptId: string | null,
 ) {
   if (!phone && !email) return;
-  await unSeulGeste(tx, `clients:${organizationId}`);
-  const dup = await duplicateOf(tx, organizationId, phone, email, exceptId);
+  await unSeulGeste(tx, `clients:${ctx.organizationId}`);
+  const dup = await duplicateOf(tx, ctx, phone, email, exceptId);
+  // Client d'un autre restaurant : taper un numéro au hasard donnait son nom à qui ne peut pas ouvrir sa fiche (C04-335).
+  if (dup && !dup.mine)
+    throw new CustomerError(
+      "Ce téléphone ou cet e-mail est déjà sur une fiche que vous ne pouvez pas ouvrir. Demandez à la direction.",
+    );
   if (dup)
     throw new CustomerError(
       `Ce téléphone ou cet e-mail est déjà sur la fiche ${deNom([dup.firstName, dup.lastName].filter(Boolean).join(" "))}.`,
@@ -445,7 +456,7 @@ export async function createCustomer(ctx: AccessContext, input: CustomerInput, d
   if (d.allergies && !allergyConsent) throw new CustomerError(ALLERGY_CONSENT_ERROR);
   const phone = normalizePhone(d.phone);
   return dbx.transaction(async (tx) => {
-    await assertNoDuplicate(tx, ctx.organizationId, phone, d.email, null);
+    await assertNoDuplicate(tx, ctx, phone, d.email, null);
     const [row] = await tx
       .insert(schema.customers)
       .values({ organizationId: ctx.organizationId, ...d, phone })
@@ -482,7 +493,7 @@ export async function updateCustomer(ctx: AccessContext, id: string, input: Cust
     // adresse, famille), et plus rien ne s'y enregistrait, pas même une allergie (C04-306).
     const newPhone = phone !== before.phone ? phone : null,
       newEmail = d.email?.toLowerCase() !== before.email?.toLowerCase() ? d.email : null;
-    await assertNoDuplicate(tx, ctx.organizationId, newPhone, newEmail, id);
+    await assertNoDuplicate(tx, ctx, newPhone, newEmail, id);
     const [row] = await tx
       .update(schema.customers)
       .set({ ...d, phone, updatedAt: new Date() })

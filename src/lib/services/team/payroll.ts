@@ -45,6 +45,8 @@ export type PayrollRow = {
   days: { validated: number; clock: number; planned: number; plannedPast: number; firstPlannedPast?: string };
   /** Minutes prévues au planning pour les jours à venir (aujourd'hui compris), déjà dans `workedMin` (RH-05). */
   upcomingMin: number;
+  /** Forfait en jours : demi-journées travaillées, et celles encore à venir au planning (C02-263). Absent : contrat aux heures. */
+  dayRate?: { halves: number; upcoming: number };
   /** Minutes travaillées entre 22 h et 7 h (période de nuit HCR, RH-02). */
   nightMin: number;
   /**

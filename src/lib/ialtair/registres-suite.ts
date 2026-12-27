@@ -16,7 +16,8 @@ const COMMENT =
 
 /** Le même registre à une autre date. Les registres sans date (écarts, produits du jour…) n'y sont pas. */
 const A_LA_DATE: Partial<Record<Registre, string>> = {
-  receptions: "quelles receptions",
+  // « Reçues » : sans ce mot, un jour nommé donnait les livraisons attendues (CA15-208).
+  receptions: "quelles receptions recues",
   nettoyage: "qu est ce qu on a nettoye",
   nettoyes: "qu est ce qu on a nettoye",
   refusees: "quelles livraisons ont ete refusees",

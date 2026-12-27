@@ -80,6 +80,20 @@ describe("départ oublié : le salarié est prévenu", () => {
     expect(n!.body).toContain("Dites votre heure de départ à votre responsable");
   });
 
+  it("service prolongé après le rappel : l'oubli à la nouvelle fin est dit, raccourci il ne l'est pas (C16-279)", async () => {
+    const WED = "2026-12-09";
+    const { id } = await shift(WED, "10:00", "15:00");
+    await pointer(WED, "in", at(WED, "10:00"));
+    const fin = (endTime: string) => db.update(schema.shifts).set({ endTime }).where(eq(schema.shifts.id, id));
+    expect(await runMissedOutReminders(at(WED, "16:05"))).toBe(1);
+    await fin("14:30");
+    expect(await runMissedOutReminders(at(WED, "16:20"))).toBe(0);
+    await fin("18:00");
+    expect(await runMissedOutReminders(at(WED, "18:30"))).toBe(0);
+    expect(await runMissedOutReminders(at(WED, "19:05"))).toBe(1);
+    expect(await runMissedOutReminders(at(WED, "19:20"))).toBe(0);
+  });
+
   it("rien si la semaine n'est pas publiée, la journée validée ou le départ pointé", async () => {
     const THU = "2026-12-10";
     const { id } = await shift(THU, "10:00", "15:00");

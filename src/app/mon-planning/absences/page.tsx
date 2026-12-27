@@ -10,6 +10,7 @@ import { leftOn } from "@/lib/team/hr";
 import { toDecimal } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { FoldedList } from "@/components/team/my-space/folded-list";
+import { isRecent, topFirst } from "@/components/team/my-space/recent-first";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Input, Label, Select } from "@/components/ui/primitives";
 import { LeaveCount } from "./leave-count";
@@ -199,7 +200,10 @@ export default async function MyAbsences() {
           <h3 className="mb-1 mt-5 text-sm font-bold text-fg">Mes demandes</h3>
           {requests.length ? (
             <FoldedList>
-              {requests.map((r) => (
+              {topFirst(
+                requests,
+                (r) => r.status === "en_attente" || r.removedDays.length > 0 || isRecent(r.decidedAt),
+              ).map((r) => (
                 <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
                   <span className="min-w-0">
                     {absenceLabel(r.kind)} ·{" "}

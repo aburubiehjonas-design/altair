@@ -524,16 +524,18 @@ export async function runHaccpLateAlerts(
   for (const e of ests) {
     await suite.essayer(`établissement ${e.id}`, async () => {
       const r = await computeNow(dbx, e.org, e.id, now, `?e=${e.id}`);
-      if (!r.open) return;
+      const href = `/haccp?e=${e.id}`;
+      const settleToday = () =>
+        settleNotifications(dbx, e.org, { kinds: ["haccp_en_retard"], href, serviceDay: today });
+      // Fermeture notée après le rappel (C16-280) : plus rien n'est attendu aujourd'hui, il ne reste pas « non lu ».
+      if (!r.open) {
+        await settleToday();
+        return;
+      }
       const due = tasksToAlert(r.tasks, r.nowHHMM, r.settings.alertAfterMinutes);
       if (!due.length) {
         // Tâches rattrapées : le rappel du jour n'est plus « non lu ». Celui d'un jour passé reste, rien ne l'a rattrapé.
-        if (!r.tasks.some((t) => t.state === "en_retard"))
-          await settleNotifications(dbx, e.org, {
-            kinds: ["haccp_en_retard"],
-            href: `/haccp?e=${e.id}`,
-            serviceDay: today,
-          });
+        if (!r.tasks.some((t) => t.state === "en_retard")) await settleToday();
         return;
       }
       const already = new Set(
@@ -590,7 +592,6 @@ export async function runHaccpLateAlerts(
         const body = others
           ? all.map((t) => (by(t) ? `${t.title} (${by(t)})` : t.title)).join(" · ")
           : `${only ? `À faire avant ${only}, pas` : "Pas"} encore noté. Touchez pour ouvrir la page HACCP.`;
-        const href = `/haccp?e=${e.id}`;
         await settleNotifications(tx, e.org, { kinds: ["haccp_en_retard"], href, serviceDay: today, userIds: users });
         const r = await dispatchNotification(tx, e.org, users, {
           category: "hygiene",

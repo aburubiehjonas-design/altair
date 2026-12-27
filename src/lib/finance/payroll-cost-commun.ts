@@ -154,7 +154,7 @@ export interface PayrollEstimateInput {
 export const PAYROLL_ESTIMATE_DISCLAIMER =
   "Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.";
 export const PAYROLL_NOT_INCLUDED =
-  "Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 %, primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, intérimaires, réductions de cotisations propres à chaque salarié.";
+  "Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 %, primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, intérimaires, réductions de cotisations propres à chaque salarié (apprenti, stagiaire : coût réel plus bas).";
 export const PAYROLL_SOURCES = [
   "Shifts validés, pointages et planning publié — module ALTAIR Équipe",
   "Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe",

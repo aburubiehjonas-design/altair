@@ -7,9 +7,8 @@
  */
 import { extensionText, type TrialExtension } from "./trial-extension";
 import { D } from "@/lib/finance/decimal";
-import { addMonths } from "./development";
-import { isEmployment } from "./embauches";
-import { addDays, ageOn, fmtHours } from "./planning";
+import { firstVisitDue } from "./medical-visit";
+import { addDays, fmtHours } from "./planning";
 import { STUDENT_WARN_HOURS, STUDENT_YEAR_HOURS } from "./student-hours";
 import {
   computeCp,
@@ -254,17 +253,6 @@ export interface WatchEmployee {
   holidayDueHalves?: number;
 }
 
-/**
- * Dernier jour pour la première visite : avant l'embauche pour un mineur (R4624-18), 2 mois pour un apprenti majeur
- * (source INRS, lue le 25/12/2026), 3 mois sinon (R4624-10). C02-150.
- */
-export const firstVisitLimit = (hiredOn: string, kind: string, birthDate?: string | null) =>
-  birthDate && ageOn(birthDate, hiredOn) < 18
-    ? addDays(hiredOn, -1)
-    : kind === "apprentissage"
-      ? addMonths(hiredOn, 2)
-      : addDays(hiredOn, 90);
-
 const daysBetween = (a: string, b: string) =>
   Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
 export const frShort = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
@@ -418,23 +406,15 @@ function contractItems(e: WatchEmployee, today: string): WatchItem[] {
 /** Visites médicales et heures des étudiants étrangers : données réservées. */
 function healthItems(list: readonly WatchEmployee[], today: string): WatchItem[] {
   const out: WatchItem[] = [];
-  // Visite d'information et de prévention : délais dans `firstVisitLimit`. Audit RH du 21/12
+  // Visite d'information et de prévention : délais et salariés concernés dans `firstVisitDue`. Audit RH du 21/12
   // (RH-01) : sans visite enregistrée, l'alerte restait seulement pendant ces 3 mois et disparaissait au moment précis où la
   // visite devenait en retard. Le délai passé, elle passe en rouge, « en retard ».
   const noVisit = (e: WatchEmployee) =>
-    Boolean(
-      e.contract &&
-      !e.medicalVisitDate &&
-      !e.medicalVisitNextDue &&
-      e.hiredOn &&
-      e.contract.kind !== "extra" &&
-      isEmployment(e.contract.kind),
-    );
+    e.contract && !e.medicalVisitDate && !e.medicalVisitNextDue && e.hiredOn
+      ? firstVisitDue({ hiredOn: e.hiredOn, kind: e.contract.kind, birthDate: e.birthDate, on: today })
+      : null;
   const late = list.filter(
-    (e) =>
-      e.contract &&
-      ((e.medicalVisitNextDue && e.medicalVisitNextDue < today) ||
-        (noVisit(e) && firstVisitLimit(e.hiredOn!, e.contract.kind, e.birthDate) < today)),
+    (e) => e.contract && ((e.medicalVisitNextDue && e.medicalVisitNextDue < today) || noVisit(e)?.late),
   );
   const visits = list.filter(
     (e) =>
