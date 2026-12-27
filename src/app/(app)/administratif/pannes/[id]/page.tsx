@@ -224,6 +224,8 @@ export default async function EquipmentPage({
                 <Line label="Dernier passage">
                   {sheet.lastServiceOn ? fr(sheet.lastServiceOn) : "Aucun passage noté"}
                 </Line>
+                {e.serialNumber && <Line label="N° de série">{e.serialNumber}</Line>}
+                {e.installedOn && <Line label="Mis en service le">{fr(e.installedOn)}</Line>}
                 <Line label="Dépanneur">{e.servicePartner ?? "Donnée manquante"}</Line>
                 {e.servicePhone && (
                   <Line label="Téléphone">

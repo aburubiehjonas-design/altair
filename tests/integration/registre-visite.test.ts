@@ -86,6 +86,39 @@ describe("une visite, plusieurs contrôles (C06-185)", () => {
   });
 });
 
+describe("un exercice d'évacuation (C06-203, C06-204)", () => {
+  const drill = (o: object, also: string[] = []) =>
+    addControlVisit(
+      A.ctx,
+      { establishmentId, topic: "evacuation", performedOn: "2026-10-08", ...o },
+      also,
+      T,
+      undefined,
+      "exercice_incendie",
+    );
+  it("les gestes du même jour se notent ensemble, avec les mêmes participants", async () => {
+    await drill({ participants: "8", durationMinutes: "6", observations: "Porte de la cour bloquée" }, [
+      "consignes",
+      "evacuation",
+    ]);
+    const l = await lines("2026-10-08");
+    expect(Object.keys(l).sort()).toEqual(["consignes", "evacuation"]);
+    expect(l.evacuation).toMatchObject({ kind: "exercice_incendie", participants: 8, durationMinutes: 6 });
+    expect(l.consignes).toMatchObject({
+      kind: "exercice_incendie",
+      participants: 8,
+      durationMinutes: null,
+      observations: null,
+      nextDueOn: "2027-04-08",
+    });
+  });
+  it("un exercice sans participant est refusé : il éteindrait le rappel", async () => {
+    await expect(drill({ performedOn: "2026-10-09", participants: "0" })).rejects.toThrow(/au moins une personne/);
+    await expect(drill({ performedOn: "2026-10-09", participants: "" })).rejects.toThrow(/nombre de participants/);
+    expect(await lines("2026-10-09")).toEqual({});
+  });
+});
+
 describe("deux personnes notent le même passage (C05-126)", () => {
   const visit = (topic: string, also: string[] = [], title?: string) =>
     addControlVisit(A.ctx, { establishmentId, topic, title, performedOn: "2026-11-12" }, also, T);

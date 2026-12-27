@@ -39,6 +39,7 @@ export async function runHygieneTrainingReminders(
   const today = todayParis(now);
   const T = schema.employeeTrainings,
     E = schema.employees,
+    C = schema.employeeContracts,
     P = schema.establishments,
     O = schema.organizations,
     L = schema.auditLog;
@@ -65,6 +66,11 @@ export async function runHygieneTrainingReminders(
           lte(T.validUntil, today),
           gte(T.validUntil, addDays(today, -LATE_DAYS)),
           isNull(E.archivedAt),
+          // Contrat fini sans autre à venir, fiche encore active : même règle que `leftOn` (C06-206).
+          sql`(not exists (select 1 from ${C} c where c.employee_id = ${T.employeeId} and c.end_date < ${today}::date
+              and c.end_reason is distinct from 'avenant')
+            or exists (select 1 from ${C} c where c.employee_id = ${T.employeeId}
+              and (c.end_date is null or c.end_date >= ${today}::date)))`,
           eq(O.isDemo, false),
           organisationOuverte(T.organizationId),
           sql`not exists (select 1 from ${T} n where n.employee_id = ${T.employeeId} and n.category = 'hygiene'
