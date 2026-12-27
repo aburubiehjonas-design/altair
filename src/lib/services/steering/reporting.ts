@@ -135,7 +135,7 @@ export async function validatedInventorySnapshots(
 }
 
 /** Valeur des inventaires validés par poste, additionnée une fois (C10-100). */
-const INVENTORY_SUMS = new LectureGardee<Awaited<ReturnType<typeof inventorySums>>>((v) => v.length, 20_000);
+const INVENTORY_SUMS = new LectureGardee<Awaited<ReturnType<typeof inventorySums>>>((v) => v.length);
 async function inventorySums(org: string, ids: string[], dbx: DB) {
   const l = schema.inventoryLines,
     it = schema.purchaseItems;
@@ -212,11 +212,12 @@ export async function getOperatingResult(
   establishmentIds: string[],
   period: Period,
   dbx: DB = defaultDb,
-  opts: { withBooks?: boolean } = {},
+  /** `sansSalaires` : l'appelant ne lit ni les salaires ni le résultat (ventes, couverts, autres charges) ; année d'horaires non relue. */
+  opts: { withBooks?: boolean; sansSalaires?: boolean } = {},
 ) {
   assertPermission(ctx, "finance.view");
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
-  const loaded = await loadOperatingInputs(ctx, establishmentIds, period, dbx);
+  const loaded = await loadOperatingInputs(ctx, establishmentIds, period, dbx, { sansSalaires: opts.sansSalaires });
   // Comparaison avec le comptable : l'estimation ALTAIR ne reprend ni son CA ni ses salaires (C19-079), sinon elle se
   // comparerait à lui-même et afficherait un écart nul.
   const inputs =
@@ -1231,9 +1232,8 @@ export async function pennylaneChargeInputs(
 }
 
 /** Totaux de tickets d'une période, relus seulement quand une vente a changé (vitesse, tour 29). */
-const KEPT_TICKETS = new LectureGardee<Awaited<ReturnType<typeof ticketTotalsUncached>>>(
-  (v) => v.reduce((n, r) => n + 1 + (r.batchIds?.length ?? 0), 0),
-  50_000,
+const KEPT_TICKETS = new LectureGardee<Awaited<ReturnType<typeof ticketTotalsUncached>>>((v) =>
+  v.reduce((n, r) => n + 1 + (r.batchIds?.length ?? 0), 0),
 );
 function ticketTotals(org: string, establishmentIds: string[], period: Period, dbx: DB) {
   const read = () => ticketTotalsUncached(org, establishmentIds, period, dbx);

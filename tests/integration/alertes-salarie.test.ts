@@ -9,6 +9,8 @@ import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { addManualEvent, cancelEvent } from "@/lib/services/team/clock-corrections";
 import { decideAbsenceRequest, myAbsenceRequests, requestAbsence } from "@/lib/services/team/employee-demandes";
 import { moveAbsences, removeAbsence, setAbsence } from "@/lib/services/team/planning";
+import { addHourBankCorrection, setHourBank } from "@/lib/services/team/hour-bank";
+import { addLeaveAdjustment } from "@/lib/services/team/leave";
 import { saveNotice } from "@/lib/services/team/planning-notices";
 import { createEmployee } from "@/lib/services/team/team";
 import { addDays, mondayOf } from "@/lib/team/planning";
@@ -89,6 +91,35 @@ describe("pointage corrigé à la main (C16-251)", () => {
     await db.delete(N);
     await add("in", "18:00", { ...A.ctx, userId: me.userId });
     expect(await bells("pointage_corrige")).toHaveLength(0);
+  });
+});
+
+describe("compteur corrigé à la main (tour 117)", () => {
+  it("solde de congés : une alerte sans le motif, dans la cloche seulement ; un doublon n'en ajoute pas", async () => {
+    await db.delete(N);
+    const saisie = { employeeId: lina, counter: "cp_n", effectiveDate: today, amount: "2", reason: "Erreur de Tom" };
+    await addLeaveAdjustment(A.ctx, saisie as Parameters<typeof addLeaveAdjustment>[1]);
+    await addLeaveAdjustment(A.ctx, saisie as Parameters<typeof addLeaveAdjustment>[1]);
+    const sent = await bells("conges_corriges");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ userId: me.userId, href: "/mon-planning/heures" });
+    expect(`${sent[0]!.title} ${sent[0]!.body}`).not.toMatch(/Tom/);
+    const rows = await db
+      .select()
+      .from(schema.notificationDeliveries)
+      .where(eq(schema.notificationDeliveries.title, sent[0]!.title));
+    expect(rows.filter((r) => r.channel !== "in_app" && r.status !== "desactive")).toEqual([]);
+  });
+
+  it("bande d'heures : rien tant qu'elle est éteinte (le salarié ne la voit pas), une alerte ensuite", async () => {
+    await db.delete(N);
+    const saisie = { establishmentId: est, employeeId: lina, date: today, reason: "Reprise" };
+    await addHourBankCorrection(A.ctx, { ...saisie, minutes: 60 });
+    expect(await bells("heures_corrigees")).toHaveLength(0);
+    await setHourBank(A.ctx, est, true);
+    await addHourBankCorrection(A.ctx, { ...saisie, minutes: 90 });
+    expect((await bells("heures_corrigees")).map((n) => n.userId)).toEqual([me.userId]);
+    await setHourBank(A.ctx, est, false);
   });
 });
 

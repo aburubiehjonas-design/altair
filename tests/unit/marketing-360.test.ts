@@ -158,7 +158,7 @@ describe("formulaires publics : coupure réseau", () => {
 
 describe("lecture d'écran et contraste", () => {
   it("la photo « À valider » a un nom, un groupe annulé reste lisible", () => {
-    expect(readFileSync("src/components/social/network-views.tsx", "utf8")).toMatch(
+    expect(readFileSync("src/components/social/network-home-parties.tsx", "utf8")).toMatch(
       /aria-label=\{`Ouvrir la publication du/,
     );
     expect(readFileSync("src/app/(app)/groupes/page.tsx", "utf8")).not.toMatch(/opacity-60/);

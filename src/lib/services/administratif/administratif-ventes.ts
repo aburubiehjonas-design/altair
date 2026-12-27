@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { positionKey } from "@/lib/administratif/job-sheets";
+import { positionKey, textKey } from "@/lib/administratif/job-sheets";
 import {
   DEFAULT_STEPS,
   QUIZ_KEEP_MONTHS,
@@ -136,7 +136,7 @@ export async function saveStep(
     (g) => {
       if (id && !g.steps.some((s) => s.id === id)) throw new NotFoundError("Étape introuvable.");
       if (!id && g.steps.length >= MAX_STEPS) throw new SalesGuideError(`${MAX_STEPS} étapes au plus.`);
-      if (g.steps.some((s) => s.id !== id && positionKey(s.title) === positionKey(v.title)))
+      if (g.steps.some((s) => s.id !== id && textKey(s.title) === textKey(v.title)))
         throw new SalesGuideError(`L'étape « ${v.title} » existe déjà.`);
       const steps: SalesStep[] = id
         ? g.steps.map((s) => (s.id === id ? { id, ...v } : s))
@@ -253,7 +253,7 @@ const questionSchema = z.object({
   answers: z
     .array(answer)
     .length(4, "Écrivez les quatre réponses.")
-    .refine((a) => new Set(a.map(positionKey)).size === 4, "Les quatre réponses doivent être différentes."),
+    .refine((a) => new Set(a.map(textKey)).size === 4, "Les quatre réponses doivent être différentes."),
 });
 /** Écrit une question, ou corrige celle qui porte cette clé (une question automatique corrigée devient une question écrite). */
 export async function saveQuestion(

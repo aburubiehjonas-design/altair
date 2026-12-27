@@ -179,7 +179,7 @@ export async function recordStaffMeals(
   else if (d.pricing === "cout") {
     if (!totalCost)
       throw new StaffMealError(
-        "Coût de revient inconnu (prix d'achat manquant sur la fiche) : choisissez « Offert » ou « Prix libre ».",
+        "Coût de revient inconnu (prix ou unité d'un ingrédient à compléter sur la fiche) : choisissez « Offert » ou « Prix libre ».",
       );
     paid = totalCost;
   } else paid = Money.of(toDecimal(d.amountPaid!, "montant payé")).round();

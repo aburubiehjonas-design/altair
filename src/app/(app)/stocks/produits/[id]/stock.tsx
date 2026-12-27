@@ -1,4 +1,5 @@
 /** Produit : stock en continu et mouvements. */
+import { priceOrigin } from "@/lib/purchasing/price-origin";
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { unitCount } from "@/lib/format/quantite";
 import { isCentralPurchasingPath } from "@/lib/purchasing/central";
@@ -47,11 +48,7 @@ export function StockEnContinu({
             <span className="num font-medium">
               {formatUnitPrice(r.price.price)} / {item.unit}
             </span>{" "}
-            <span className="text-xs text-muted">
-              {r.price.source === "catalogue"
-                ? "(prix catalogue)"
-                : `(${r.price.supplier}, ${r.price.source === "pennylane" ? "facture Pennylane, " : ""}${day(r.price.date)})`}
-            </span>
+            <span className="text-xs text-muted">({priceOrigin(r.price)})</span>
           </>
         ) : (
           <span data-manque="Aucun prix d'achat connu pour ce produit." className="text-muted">

@@ -7,6 +7,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { correctiveTextProblem } from "@/lib/haccp/corrective-text";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { settleNotifications } from "@/lib/services/core/notification-center";
+import { cleNom } from "@/lib/format/sans-accent";
 import { HaccpError } from "@/lib/haccp/errors";
 import { closeForRetiredEquipmentTx } from "@/lib/services/haccp/haccp-corrective";
 import { optText, optTemp, loadEquipment } from "@/lib/services/haccp/haccp-commun";
@@ -72,6 +73,23 @@ export async function listEquipment(
       ),
     )
     .orderBy(asc(schema.equipment.position), asc(schema.equipment.name));
+}
+
+const cleEquipement = (x: string | null | undefined) => cleNom(x ?? "");
+
+/**
+ * Équipement en service de même nom, au même emplacement (C07-178) : deux « Frigo » identiques ne se distinguent plus sur
+ * la tablette, et un relevé peut être noté sur le mauvais. Contrôle de l'ajout à la main ; l'import garde ses noms.
+ */
+export async function equipementHomonyme(
+  ctx: AccessContext,
+  e: { establishmentId: string; name: string; location?: string | null },
+  dbx: DB = defaultDb,
+): Promise<string | null> {
+  const memes = (await listEquipment(ctx, [e.establishmentId], {}, dbx)).filter(
+    (x) => cleEquipement(x.name) === cleEquipement(e.name) && cleEquipement(x.location) === cleEquipement(e.location),
+  );
+  return memes[0]?.name ?? null;
 }
 
 export async function saveEquipment(ctx: AccessContext, id: string | null, input: EquipmentInput, dbx: DB = defaultDb) {

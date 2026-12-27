@@ -3,8 +3,9 @@ import { PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
 import Link from "next/link";
 import { D, grossQuantity, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { Badge, Card, CardTitle, tableClass } from "@/components/ui/primitives";
+import { priceOrigin } from "@/lib/purchasing/price-origin";
 import { frDecimal } from "../recipe-data";
-import { day, pct, unitLabel, type Cout, type Donnees } from "./commun";
+import { pct, unitLabel, type Cout, type Donnees } from "./commun";
 
 /** Quantité, prix, coût et part de chaque ingrédient. */
 export function Ingredients({
@@ -71,6 +72,11 @@ function LigneIngredient({
             <Badge tone="warning">{l.kind === "recipe" ? "archivée" : "archivé, plus proposé à la commande"}</Badge>
           </span>
         )}
+        {l.issue && (
+          <span className="mt-1 block text-xs font-normal text-warning" data-line-issue>
+            Coût inconnu : {l.issue}
+          </span>
+        )}
       </td>
       <td data-label="Quantité" className="num text-right">
         {formatQuantity(l.line.quantity)} {unitLabel(l.line.unit, l.line.quantity)}
@@ -87,13 +93,7 @@ function LigneIngredient({
         {l.kind === "recipe" ? (
           <span className="text-xs text-muted">voir la fiche</span>
         ) : l.price ? (
-          <span
-            title={
-              l.price.source === "catalogue"
-                ? "Prix catalogue (aucune facture)"
-                : `${l.price.supplier}, facture du ${day(l.price.date)}`
-            }
-          >
+          <span title={priceOrigin(l.price)}>
             {formatUnitPrice(l.price.price)} / {l.itemUnit}
             {l.price.source === "catalogue" && <span className="ml-1 text-xs text-muted">cat.</span>}
           </span>

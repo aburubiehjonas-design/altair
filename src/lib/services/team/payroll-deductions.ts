@@ -440,7 +440,16 @@ export async function deleteDeduction(
   });
 }
 
-/** Marque un acompte accepté comme versé (date du versement), ou annule ce marquage (`paidOn` null). */
+/** Alerte d'un acompte versé : même texte à l'envoi et quand le versement est annulé. */
+const paidNotice = (amount: string, month: string, paidOn: string) => ({
+  title: "Acompte versé",
+  body: `${fmtAmount(amount)} sur la paie ${deMois(monthName(month))}, versé le ${paidOn.split("-").reverse().join("/")}`,
+});
+
+/**
+ * Marque un acompte accepté comme versé (date du versement), ou annule ce marquage (`paidOn` null). Le salarié qui l'avait
+ * demandé l'apprend : il n'avait que « acceptée » et devait rouvrir la page pour savoir si l'argent était parti.
+ */
 export async function markAdvancePaid(ctx: AccessContext, id: string, paidOn: string | null, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.sensitive");
   if (!isUuid(id)) throw new PayrollDeductionError("Acompte introuvable.", { code: "introuvable" });
@@ -471,6 +480,27 @@ export async function markAdvancePaid(ctx: AccessContext, id: string, paidOn: st
       before: { paidOn: r.paidOn },
       after: { id, paidOn },
     });
+    if (!r.requestedByEmployee || r.paidOn === paidOn) return;
+    const [e] = await tx
+      .select({ userId: schema.employees.userId })
+      .from(schema.employees)
+      .where(eq(schema.employees.id, r.employeeId));
+    if (!e?.userId || e.userId === ctx.userId) return;
+    // Versement annulé ou date reprise : l'annonce précédente ne reste pas « à lire ».
+    if (r.paidOn)
+      await settleNotifications(tx, ctx.organizationId, {
+        kinds: ["acompte_reponse"],
+        ...paidNotice(r.amount, r.monthFrom, r.paidOn),
+        userIds: [e.userId],
+      });
+    if (paidOn)
+      await dispatchNotification(tx, ctx.organizationId, [e.userId], {
+        category: "absences",
+        kind: "acompte_reponse",
+        ...paidNotice(r.amount, r.monthFrom, paidOn),
+        href: "/mon-planning/acompte",
+        email: false,
+      });
   });
 }
 

@@ -182,7 +182,9 @@ export const cuisineWord = (cuisine: string) =>
     .replace(/\s+/g, " ")
     .trim()
     .toLocaleLowerCase("fr-FR")
-    .replace(/^restaurant( |$)/, "");
+    .replace(/^restaurant( |$)/, "")
+    // « Cuisine italienne » saisie en entier : « restaurant italien », jamais « restaurant cuisine italien » (C21-243).
+    .replace(/^cuisine (?!d[eu]s? |d['’]|à |au |aux |sans )/, "");
 
 const MASCULINE: Record<string, string> = {
   espagnole: "espagnol",

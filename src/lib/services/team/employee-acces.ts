@@ -20,6 +20,7 @@ import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { validatePasswordPolicy, insertUser, hashPassword, hashToken } from "@/lib/services/core/auth";
 import { hasMembershipOutside, assertAttachable } from "@/lib/services/account/password-reset";
 import { teamMailConfig, enqueueMail } from "@/lib/services/core/mail";
+import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { forgetPushAfterPassword } from "@/lib/services/core/notification-appareils";
 import { appInstallMail, invitationMail } from "@/lib/mail/messages";
 import { appsForPart, partLabel, addedParts } from "@/lib/team/app-install";
@@ -275,6 +276,37 @@ async function refuserSecondeFiche(tx: Tx, ctx: AccessContext, e: Fiche, userId:
     );
 }
 
+/**
+ * Modules changés depuis sa fiche (C16-296) : des pages apparaissaient ou disparaissaient de son menu sans un mot, alors que le
+ * même geste depuis « Équipe et accès » le lui disait. Rien pour celui qui règle son propre accès.
+ */
+async function direAccesChange(
+  tx: Tx,
+  ctx: AccessContext,
+  userId: string,
+  before: readonly AccessPart[],
+  after: readonly AccessPart[],
+) {
+  if (userId === ctx.userId) return;
+  const list = (parts: readonly AccessPart[]) => parts.map(partLabel).join(", ");
+  const more = after.filter((p) => !before.includes(p)),
+    less = before.filter((p) => !after.includes(p));
+  if (!more.length && !less.length) return;
+  await dispatchNotification(tx, ctx.organizationId, [userId], {
+    category: "securite",
+    kind: "acces_change",
+    title: "Vos accès ont changé",
+    body: [
+      more.length ? `Ajouté : ${list(more)}.` : "",
+      less.length ? `Retiré : ${list(less)}.` : "",
+      `Vous ouvrez maintenant : ${list(after)}.`,
+    ]
+      .filter(Boolean)
+      .join(" "),
+    href: "/profil",
+  });
+}
+
 /** Nouveau membre, ou droits changés pour un salarié déjà membre ; un responsable garde son rôle. */
 async function enregistrerMembre(
   tx: Tx,
@@ -451,6 +483,7 @@ export async function grantEmployeeAccess(
         .where(eq(schema.users.id, user.id));
     }
     await enregistrerMembre(tx, ctx, m, user.id, e.establishmentId, want);
+    if (m && isAccessKind(m.role)) await direAccesChange(tx, ctx, user.id, partsOfMembership(m) ?? [], parts);
     await tx
       .update(schema.employees)
       .set({ userId: user.id, updatedAt: new Date() })
@@ -629,6 +662,7 @@ export async function setEmployeeAccessParts(
       .update(schema.memberships)
       .set({ role: want.role, permissionsAdded: want.added, permissionsRemoved: want.removed })
       .where(eq(schema.memberships.id, m.id));
+    await direAccesChange(tx, ctx, e.userId!, before, parts);
     const [u] = await tx.select({ email: schema.users.email }).from(schema.users).where(eq(schema.users.id, e.userId!));
     const appMails = u
       ? await queueAppInstallMails(

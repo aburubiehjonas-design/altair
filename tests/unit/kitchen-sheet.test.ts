@@ -9,7 +9,7 @@ describe("fiche de fabrication", () => {
     expect([q("0.25", "kg"), q("1500", "g"), q("0.0125", "kg"), q("0.0025", "kg")]).toEqual([
       "250 g",
       "1,5 kg",
-      "13 g",
+      "12,5 g",
       "2,5 g",
     ]);
     expect([q("0.0005", "kg"), q("0.0002", "kg")]).toEqual(["0,5 g", "0,2 g"]);
@@ -18,6 +18,13 @@ describe("fiche de fabrication", () => {
       "5 ml",
       "0,4 ml",
       "1,5 L",
+    ]);
+    // Recette saisie en grammes, cl ou ml puis recalculée pour d'autres portions : aucune décimale illisible (CMD-353).
+    expect([q("333.333333", "g"), q("33.333333", "cl"), q("333.333333", "ml"), q("12.5", "g")]).toEqual([
+      "333 g",
+      "33,3 cl",
+      "33,3 cl",
+      "12,5 g",
     ]);
     expect([q("1", "portion"), q("3", "portion")]).toEqual(["1 portion", "3 portions"]);
   });

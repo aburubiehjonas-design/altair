@@ -1,6 +1,7 @@
 /**
  * Ce qu'un responsable change dans les heures ou les congés d'un salarié, et que le salarié n'apprenait pas (audit 360°,
- * chantier 16, tours 106 à 108) : un pointage ajouté ou annulé à la main, un congé accepté retiré d'une semaine pas encore publiée.
+ * chantier 16, tours 106 à 108) : un pointage ajouté ou annulé à la main, un compteur corrigé, un congé accepté retiré d'une
+ * semaine pas encore publiée.
  */
 import { and, eq, gte, inArray, lte } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
@@ -35,6 +36,32 @@ export async function tellPunchCorrected(tx: Tx, ctx: AccessContext, punch: { em
     title: `Pointage du ${frDay(punch.day)} corrigé par votre responsable`,
     body: "Un pointage a été ajouté ou annulé. Vérifiez vos heures, et parlez-en à votre responsable si elles sont fausses.",
     href: `/mon-planning/heures?mois=${punch.day.slice(0, 7)}`,
+    email: false,
+    bellOnly: [userId],
+  });
+}
+
+const COUNTERS = {
+  conges: { category: "absences", kind: "conges_corriges", title: "Votre solde de congés a été corrigé" },
+  heures: { category: "planning", kind: "heures_corrigees", title: "Votre bande d'heures a été corrigée" },
+} as const;
+
+/**
+ * Solde de congés ou bande d'heures corrigé à la main : le chiffre changeait dans « Mes heures » sans un mot. Cloche
+ * seulement, et le motif écrit par le responsable n'est pas repris (il peut nommer quelqu'un).
+ */
+export async function tellCounterCorrected(
+  tx: Tx,
+  ctx: AccessContext,
+  employeeId: string,
+  counter: keyof typeof COUNTERS,
+) {
+  const userId = await accountToTell(tx, ctx, employeeId);
+  if (!userId) return;
+  await dispatchNotification(tx, ctx.organizationId, [userId], {
+    ...COUNTERS[counter],
+    body: "Votre responsable a changé ce compteur à la main. Vérifiez-le dans Mes heures, et parlez-en ensemble s'il vous paraît faux.",
+    href: "/mon-planning/heures",
     email: false,
     bellOnly: [userId],
   });

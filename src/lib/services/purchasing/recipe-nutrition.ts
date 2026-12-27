@@ -3,7 +3,7 @@
  * Lecture seule. Choisir un autre aliment pour un produit : `setProductCiqual` (droit stock.manage, journalisé).
  */
 import { DomainError } from "@/lib/errors";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -116,10 +116,11 @@ export class NutritionError extends DomainError {}
 export async function setProductCiqual(ctx: AccessContext, itemId: string, code: number | null, dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.manage");
   const p = schema.purchaseItems;
+  // Archivé compris : une fiche garde ses produits archivés, et l'écran y propose « Changer ».
   const [item] = await dbx
     .select({ id: p.id, name: p.name, ciqualCode: p.ciqualCode })
     .from(p)
-    .where(and(eq(p.id, itemId), eq(p.organizationId, ctx.organizationId), isNull(p.archivedAt)));
+    .where(and(eq(p.id, itemId), eq(p.organizationId, ctx.organizationId)));
   if (!item) throw new NutritionError("Produit introuvable.", { code: "introuvable" });
   if (code !== null) {
     const [f] = await dbx

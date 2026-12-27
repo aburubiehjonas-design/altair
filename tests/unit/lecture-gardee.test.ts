@@ -6,7 +6,7 @@ const lignes = (n: number) => Array.from({ length: n }, (_, i) => ({ i }));
 
 describe("LectureGardee", () => {
   it("ne relit pas tant que l'empreinte est la même, relit dès qu'elle change", async () => {
-    const g = new LectureGardee<{ i: number }[]>((v) => v.length, 100);
+    const g = new LectureGardee<{ i: number }[]>((v) => v.length);
     const load = vi.fn(async () => lignes(2));
     let print = "1";
     const lire = () => g.lire("k", async () => print, load);
@@ -19,7 +19,7 @@ describe("LectureGardee", () => {
   });
 
   it("un changement pendant la lecture est vu à la demande suivante (empreinte lue avant les données)", async () => {
-    const g = new LectureGardee<{ i: number }[]>((v) => v.length, 100);
+    const g = new LectureGardee<{ i: number }[]>((v) => v.length);
     let version = 1;
     const lire = () =>
       g.lire(
@@ -36,7 +36,7 @@ describe("LectureGardee", () => {
   });
 
   it("borne la mémoire : le résultat le moins récemment servi sort", async () => {
-    const g = new LectureGardee<{ i: number }[]>((v) => v.length, 25, new PlacePartagee(25));
+    const g = new LectureGardee<{ i: number }[]>((v) => v.length, new PlacePartagee(25));
     const load = vi.fn(async () => lignes(10));
     const lire = (k: string) => g.lire(k, async () => "1", load);
     await lire("a");
@@ -50,43 +50,43 @@ describe("LectureGardee", () => {
     expect(load).toHaveBeenCalledTimes(4);
   });
 
-  it("emprunte la place libre des autres mémoires, la rend quand tout est plein (C10-118)", async () => {
-    const place = new PlacePartagee(100);
-    const petite = new LectureGardee<{ i: number }[]>((v) => v.length, 20, place);
-    const autre = new LectureGardee<{ i: number }[]>((v) => v.length, 60, place);
+  it("la place est commune : vingt restaurants à tour de rôle ne relisent rien tant qu'elle suffit (C10-118)", async () => {
+    const place = new PlacePartagee(200);
+    const g = new LectureGardee<{ i: number }[]>((v) => v.length, place);
     const load = vi.fn(async () => lignes(9)); // dix lignes comptées par lecture
-    const lire = (g: typeof petite, k: string) => g.lire(k, async () => "1", load);
-    // Sept restaurants à tour de rôle : 70 lignes pour une place garantie de 20, rien n'est relu.
-    for (let tour = 0; tour < 3; tour++) for (let i = 0; i < 7; i++) await lire(petite, `r${i}`);
-    expect(load).toHaveBeenCalledTimes(7);
-    // L'autre mémoire a besoin de sa place : celle qui emprunte la rend, en commençant par la plus ancienne lecture.
-    for (let i = 0; i < 6; i++) await lire(autre, `a${i}`);
-    expect([autre.size, petite.size]).toEqual([6, 4]);
-    expect(autre.total + petite.total).toBe(100);
-    await lire(petite, "r6");
-    expect(load).toHaveBeenCalledTimes(13);
+    for (let tour = 0; tour < 3; tour++) for (let i = 0; i < 20; i++) await g.lire(`r${i}`, async () => "1", load);
+    expect(load).toHaveBeenCalledTimes(20);
+    expect(place.lignes).toBe(200);
   });
 
-  it("chaque mémoire garde sa place garantie, même quand la place partagée est dépassée", async () => {
-    const place = new PlacePartagee(10);
-    const g = new LectureGardee<{ i: number }[]>((v) => v.length, 40, place);
-    for (let i = 0; i < 4; i++)
+  it("pleine, elle sort la lecture la plus anciennement servie, même d'une autre mémoire (C10-120)", async () => {
+    const place = new PlacePartagee(100);
+    const delaissee = new LectureGardee<{ i: number }[]>((v) => v.length, place);
+    const servie = new LectureGardee<{ i: number }[]>((v) => v.length, place);
+    const load = vi.fn(async () => lignes(9));
+    const lire = (g: typeof servie, k: string) => g.lire(k, async () => "1", load);
+    for (let i = 0; i < 6; i++) await lire(delaissee, `d${i}`);
+    // Huit restaurants tournent sur l'autre page : elle prend la place des lectures que personne ne rouvre.
+    for (let tour = 0; tour < 4; tour++) for (let i = 0; i < 8; i++) await lire(servie, `r${i}`);
+    expect(load).toHaveBeenCalledTimes(6 + 8);
+    expect([delaissee.size, servie.size]).toEqual([2, 8]);
+    expect(place.lignes).toBe(100);
+  });
+
+  it("une lecture refaite ne compte qu'une fois dans la place", async () => {
+    const place = new PlacePartagee(100);
+    const g = new LectureGardee<{ i: number }[]>((v) => v.length, place);
+    for (let k = 0; k < 5; k++)
       await g.lire(
-        `k${i}`,
-        async () => "1",
-        async () => lignes(9),
+        "k",
+        async () => String(k),
+        async () => lignes(9 + k),
       );
-    expect(g.size).toBe(4);
-    await g.lire(
-      "trop",
-      async () => "1",
-      async () => lignes(9),
-    );
-    expect(g.size).toBe(4);
+    expect([g.size, place.lignes]).toEqual([1, 14]);
   });
 
   it("un échec de lecture n'est pas gardé, et le résultat ne peut pas être modifié", async () => {
-    const g = new LectureGardee<{ i: number }[]>((v) => v.length, 100);
+    const g = new LectureGardee<{ i: number }[]>((v) => v.length);
     await expect(
       g.lire(
         "k",
