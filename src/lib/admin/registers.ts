@@ -52,6 +52,11 @@ export interface Topic {
 
 const TO_VALIDATE = " (périodicité à faire valider par un professionnel)";
 
+/** Travaux notés au registre de sécurité : ni un contrôle, ni une échéance. */
+export const WORKS_TOPIC = "travaux";
+/** Types qui portent le nom écrit par la personne : un ascenseur, une cloison déplacée. */
+export const isNamedTopic = (code: string) => code === "autre" || code === WORKS_TOPIC;
+
 export const TOPICS: Record<RegisterKind, Topic[]> = {
   epi: [
     { code: "chaussures", label: "Chaussures de sécurité antidérapantes", months: null, source: null },
@@ -145,6 +150,13 @@ export const TOPICS: Record<RegisterKind, Topic[]> = {
       checklistCode: "commission_securite",
     },
     {
+      // Nature des travaux dans le titre, entreprise dans l'organisme (C06-281).
+      code: WORKS_TOPIC,
+      label: "Travaux d'aménagement ou de transformation",
+      months: null,
+      source: "Code de la construction et de l'habitation, art. R143-44 (à faire valider par un professionnel)",
+    },
+    {
       code: "deratisation",
       label: "Dératisation et désinsectisation",
       months: 3,
@@ -197,11 +209,11 @@ export interface DatedEntry {
 }
 
 /**
- * Ce que suit une ligne : son type, ou son nom pour un « autre contrôle ». « Monte-charge » et « monte charge » sont le même :
+ * Ce que suit une ligne : son type, ou son nom pour un « autre contrôle » ou des travaux. « Monte-charge » et « monte charge » sont le même :
  * l'ancien restait « à refaire » après le nouveau contrôle (C06-275).
  */
 export const topicKey = (e: { topic: string; title?: string }) =>
-  e.topic === "autre" && e.title ? `autre:${cleNom(e.title) || e.title.trim()}` : e.topic;
+  isNamedTopic(e.topic) && e.title ? `${e.topic}:${cleNom(e.title) || e.title.trim()}` : e.topic;
 
 /**
  * Dernière réalisation par type et son échéance (la plus récente compte, même si une ancienne échéance reste ouverte).

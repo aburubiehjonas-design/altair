@@ -13,6 +13,7 @@ import { contient } from "@/lib/db/contient";
 import { schema, type DB, db as defaultDb } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
+import { confirmationWaiting } from "@/lib/services/core/mail-perimes";
 import { manageLink } from "@/lib/reservations/self-cancel";
 import { reservationConfirmedMail, reservationChangedMail, reservationCancelledMail } from "@/lib/mail/messages";
 import {
@@ -548,7 +549,11 @@ export async function updateReservation(
       const labels = await attachTables(tx, ctx, d.establishmentId, id, d.tableIds, slot.startsAt, slot.endsAt);
       let emailed = false;
       const changed = before.day !== d.day || before.time !== d.time || before.covers !== d.covers;
-      if (d.sendEmail && d.email && changed && slot.startsAt > now) {
+      // Confirmation pas encore partie (boîte coupée) : elle dirait l'ancienne heure, ou irait à l'ancienne adresse. L'e-mail à
+      // jour la remplace, même sans la case cochée (C16-291).
+      const moved = changed || before.email?.toLowerCase() !== d.email?.toLowerCase();
+      const waiting = !!d.email && moved && (await confirmationWaiting(tx, ctx.organizationId, row.manageToken));
+      if (d.email && ((d.sendEmail && changed) || waiting) && slot.startsAt > now) {
         const m = await mailContext(tx, ctx.organizationId, d.establishmentId);
         if (m)
           emailed = await enqueueMail(

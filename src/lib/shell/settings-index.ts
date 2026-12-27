@@ -46,12 +46,22 @@ export const SETTINGS: readonly SettingEntry[] = [
       "modifier mon mail",
       "changer de mail",
       "ma photo",
+      "mon numero",
+      "mon telephone",
+      "changer mon numero",
       "profil",
       "deconnexion",
       "mes acces",
       "application",
     ],
     permissions: [],
+  },
+  {
+    href: "/?affichage=1#affichage",
+    label: "Personnaliser l'accueil",
+    where: "Accueil",
+    words: ["mon accueil", "masquer un chiffre", "choisir mes chiffres", "affichage de l'accueil"],
+    permissions: ["dashboard.view"],
   },
   {
     href: "/profil/appareils",
@@ -370,7 +380,9 @@ export function searchSettings(entries: readonly SettingEntry[], rawQuery: strin
   const q = searchKey(rawQuery);
   if (q.length < 2) return null;
   const found = entries.flatMap((e) => {
-    const rank = matchRank(e.label, e.words, q, rawQuery);
+    // « Ma photo », « mon téléphone » : un réglage de la personne, avant les pages qui n'ont que « photo » (C08-276).
+    const mine = /^(?:mon|ma|mes) /.test(q) && e.words.some((w) => searchKey(w) === q);
+    const rank = mine ? -1 : matchRank(e.label, e.words, q, rawQuery);
     return rank === null
       ? []
       : [{ item: { id: `reglage:${e.href}`, title: e.label, detail: e.where, href: e.href }, rank }];
