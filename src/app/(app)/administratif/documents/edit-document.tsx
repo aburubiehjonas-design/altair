@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ActionForm } from "@/components/ui/action-form";
 import { OpenedSince, useLoadedAt } from "@/components/ui/opened-since";
 import { Input, Label } from "@/components/ui/primitives";
@@ -23,26 +23,32 @@ interface EditableDocument {
 export function EditDocument({ d, est, start = false }: { d: EditableDocument; est: string; start?: boolean }) {
   const [opened, setOpened] = useState(start);
   const loadedAt = useLoadedAt(d);
-  const field = (name: string) => `${name}-${d.id}`;
+  // Une pièce à traiter figure aussi dans sa famille : deux fiches ouvertes ne doivent pas partager leurs champs.
+  const uid = useId();
+  const field = (name: string) => `${name}-${uid}`;
+  const issued = useRef<HTMLInputElement>(null);
   // « Dater » : au téléphone, la date à remplir restait sous l'écran (CA05-07).
   useEffect(() => {
     if (!start) return;
-    const date = document.getElementById(`i-${d.id}`);
+    const date = issued.current;
     date?.scrollIntoView({ block: "center" });
     date?.focus({ preventScroll: true });
-  }, [start, d.id]);
+  }, [start]);
   return (
     <details
       className="open:basis-full"
       open={start || undefined}
       onToggle={(e) => e.currentTarget.open && setOpened(true)}
     >
-      <summary className={summaryLink}>Modifier</summary>
+      <summary className={summaryLink} aria-label={`Modifier : ${d.title}`}>
+        Modifier
+      </summary>
       {opened && (
         <ActionForm
           action={editDocumentAction}
           hidden={{ id: d.id, e: est }}
           submit="Enregistrer"
+          quoi={d.title}
           className="mt-2 rounded-xl border border-border bg-surface p-3"
         >
           <OpenedSince loadedAt={loadedAt} />
@@ -63,7 +69,7 @@ export function EditDocument({ d, est, start = false }: { d: EditableDocument; e
             </div>
             <div>
               <Label htmlFor={field("i")}>Date du document</Label>
-              <Input id={field("i")} type="date" name="issuedOn" defaultValue={d.issuedOn ?? ""} />
+              <Input ref={issued} id={field("i")} type="date" name="issuedOn" defaultValue={d.issuedOn ?? ""} />
             </div>
             <div>
               <Label htmlFor={field("x")}>Échéance</Label>
