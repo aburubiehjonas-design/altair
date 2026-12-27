@@ -78,7 +78,9 @@ export function conclure(
       texte: `Je ne compare pas toute une période à une seule journée. ${lus[0].texte}`,
       certitude: lus[0].certitude === "sure" ? "partielle" : lus[0].certitude,
     };
-  return fin(signalerOublis(motsEcrits, direAncienPrevu(motsEcrits, lus), noms), suites, {
+  // « Mon fournisseur de viande… », puis « de combien ? » : la question entière est reposée, la viande reste à signaler.
+  const reposee = gardes[0] === "hausses" && e.suiteLue && e.suiteLue === avant?.derniere ? e.suiteLue : motsEcrits;
+  return fin(signalerOublis(reposee, direAncienPrevu(motsEcrits, lus), noms), suites, {
     sujets: gardes,
     periode: textePeriode && gardes[0] ? periodeEcrite(textePeriode, lire(textePeriode, gardes[0])) : textePeriode,
     // « Prix du beurre », puis « chez qui ? » : le produit reste celui de la question d'avant.

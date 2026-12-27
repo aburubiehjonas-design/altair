@@ -21,6 +21,16 @@ const NOMBRES = "(?:deux|trois|quatre|cinq|six|sept|huit|neuf|dix)";
 const PAS_UN_PRODUIT =
   "(?!.*(?<= |^)(?:ca|chiffre|marge|seuil|loyer|salaires?|smic|ticket|panier|solde|compte|banque|frigos?|chambres?|congel\\w*|temperature|vitrine|huile de|note|objectif|resultat|benefice|charges?|tva|taux|couverts?|menu|carte|plat|heure|frais|ratio|cout|prime)(?= |$))";
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // « Combien de commandes en livraison aujourd'hui ? » : les ventes livrées aux clients, et non les livraisons des fournisseurs.
+  [
+    /^combien (?:de |d )(?:commandes?|plats?|tickets?) (?:\w+ )?en livraison(?: (.+))?$/,
+    (m) => `ventes en livraison ${m[1] ?? ""}`.trim(),
+  ],
+  // « C'est quand le prochain contrôle du matériel ? » : les entretiens à prévoir.
+  [
+    /^(?:c est quand |quand est |quand (?:a lieu )?|quel est |date (?:de |du ))?(?:le |la |les |mes |mon |ma )?(?:prochaine?s? )?(?:controles?|verifications?|revisions?) (?:du|de|des) (?:le |la |mon |mes )?(?:materiels?|equipements?|machines?|appareils?)$/,
+    "prochains entretiens du materiel",
+  ],
   // « Combien on a perdu avec la casse ? », « il me reste combien de steaks ? » : le stock, et non le résultat.
   [
     /^combien (?:est ce qu(?:e)? )?(?:j ai|on a|nous avons|a t on|on) (?:perdu|jete|casse) (?:avec|en|dans|a cause de) (?:la |les |le |l )?(?:casse|pertes?|poubelles?|gaspillage|produits? (?:jetes?|perimes?))((?: .*)?)$/,

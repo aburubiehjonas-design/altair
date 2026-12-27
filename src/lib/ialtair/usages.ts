@@ -3157,6 +3157,36 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
+      mots("permis d exploitation|permis (?:\\w+ ){0,3}alcools?"),
+      mots("(?:combien de temps|duree?|dure|valable|validite|renouvel\\w*|refaire|expire\\w*)"),
+    ],
+    sauf: mots("mon permis|le mien"),
+    dit: {
+      titre: "Durée du permis d'exploitation",
+      texte:
+        "Le permis d'exploitation est valable 10 ans. Avant la fin, suivez la formation de mise à jour pour le prolonger : sans elle, vous perdez votre licence de restaurant. Source : Service-Public Entreprendre.",
+      source: {
+        label: "Service-Public Entreprendre, ouvrir un restaurant",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F33794",
+      },
+      page: { href: "/administratif/documents", label: "Noter la date dans vos documents" },
+    },
+  },
+  {
+    si: [
+      mots("service|soiree|midi"),
+      mots("nul|nulle|catastroph\\w*|rate|ratee|horrible|desastr\\w*|galere|mal passee?"),
+    ],
+    sauf: mots("combien|pourquoi|clients? (?:dit|ecrit)|avis|ca|chiffre|pas (?:nul|catastroph\\w*)"),
+    dit: {
+      titre: "Un service qui s'est mal passé",
+      texte:
+        "Réunissez l'équipe cinq minutes, au calme, avant le service suivant. Demandez à chacun ce qui a bloqué : trop de monde, une absence, une rupture, une machine en panne ou un manque de préparation. Choisissez une seule chose à changer et dites qui s'en occupe. Pour voir les chiffres, demandez-moi « Compte rendu d'hier ».",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
       mots("permis|licences?|autorisation"),
       mots("alcools?|vins?|bieres?|exploitation|boissons?"),
       mots("faut|besoin|dois|doit|obligatoire|quelle?|c est quoi|necessaire|avoir"),
@@ -3512,6 +3542,35 @@ const USAGES: readonly RegleDite[] = [
       texte:
         "Appelez le 17 si c'est en cours. Ne touchez à rien, portez plainte, puis prévenez votre assurance tout de suite : le délai est écrit dans le contrat, et il est court pour un vol. Gardez la liste de ce qui manque, les factures et les images. Si un téléphone ou une tablette a disparu, déconnectez-le d'ALTAIR.",
       page: { href: "/aide/deconnecter-un-appareil-perdu", label: "Déconnecter un appareil perdu" },
+    },
+  },
+  {
+    si: [
+      mots("conges? (?:de )?maternite|conge mat|enceintes?|grossesse|accouche\\w*"),
+      mots("quand|durees?|dure|combien de (?:temps|semaines|jours|mois)|longtemps|commence\\w*|arrete\\w*|debut"),
+    ],
+    sauf: mots("clientes?|table|planning|qui|revient|reprend|retour\\w*|rentre|rassis"),
+    dit: {
+      titre: "Durée du congé maternité",
+      texte:
+        "Pour un premier ou un deuxième enfant : 16 semaines, dont 6 avant la date prévue et 10 après. À partir du troisième : 26 semaines, dont 8 avant et 18 après. Plus pour des jumeaux. Au moins 8 semaines d'arrêt sont obligatoires, dont 6 après la naissance. Son médecin peut l'arrêter plus tôt. Source : Service-Public.",
+      page: { href: "/equipe/conges", label: "Noter le congé" },
+      source: {
+        label: "Service-Public, congé de maternité dans le privé",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F207",
+      },
+    },
+  },
+  {
+    si: [
+      mots("confiance|fiables?|exacts?|justes?|croire|surs?"),
+      mots("(?:ce|ces|cette|tes|vos) (?:chiffres?|calculs?|reponses?|resultats?)|altair"),
+    ],
+    sauf: mots("caisse|comptable|inventaire|combien|\\d+"),
+    dit: {
+      titre: "Peut-on se fier à un chiffre ?",
+      texte:
+        "Chaque réponse dit d'où vient le chiffre et s'il est sûr, partiel ou absent. « Sûr » : les données nécessaires sont là. « Partiel » : il en manque, et je dis lesquelles. Un résultat estimé n'est jamais celui de votre comptable. Pour un chiffre précis, posez la question, puis « D'où vient ce chiffre ? ».",
     },
   },
   {
@@ -4474,7 +4533,7 @@ const USAGES: readonly RegleDite[] = [
     si: [
       mots("plats?|assiettes?|soupe|viande|frites"),
       mots("froide?s?|tiedes?"),
-      mots("clients?|cliente|table|dit|renvoie|renvoye|plaint"),
+      mots("clients?|cliente|table|dit|renvoie|renvoye|plaint|rendue?s?|rend|retourne|servi"),
     ],
     sauf: mots("combien|degres?|°|chambre|buffet|livr\\w*|temperature"),
     dit: {

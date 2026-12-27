@@ -1,0 +1,31 @@
+/**
+ * « Je prépare quoi ? », « ça dure combien de temps ? », « ça change quoi ? » juste après une règle du métier
+ * (IA.LTAIR, audit 360°, tour 93) : aucun mot ne nomme un autre sujet, la question parle donc de la règle qui vient d'être dite.
+ */
+const LIAISON = new Set(
+  (
+    "attendant attendre prend prendre leur du coup et mais donc alors ok d accord ca cela c est il elle ils elles on je j tu nous vous lui leur le la l les en y me m se s ce n ne ni " +
+    "pas plus moins sont etait sera serait ete a ai ont au aux un une que qu quoi comment combien quand ou qui pourquoi quel quelle quels quelles " +
+    "de d du temps delai delais fois maximum max minimum vraiment aussi maintenant apres avant tout suite meme si pour sans avec grave urgent " +
+    "change changer dure durer prepare preparer fais fait faire faut doit doivent dois devrais peux peut pouvoir oblige obligee obligatoire legal legale " +
+    "autorise interdit risque risquer refuse refuser accepte accepter dis dit dire demande demander note noter envoie envoyer garde garder jette jeter " +
+    "appelle appeler previens prevenir montre montrer cherche trouve trouver commence commencer marche arrive sert servir utilise utiliser " +
+    "soumis imposable gratuit cher suffit suffisant normal bien mieux possible necessaire"
+  ).split(" "),
+);
+/** « On a fait combien ? », « qui est là ? » : une vraie question sur les chiffres ou l'équipe, malgré des mots courants. */
+const AUTRE_SUJET =
+  /(?<= |^)(?:(?:j ai|on a|nous avons|ai je|a t on) (?:\w+ )?fait|qui est la|je dois combien|on doit combien|combien (?:je|on|nous) (?:dois|doit|devons|fais|fait|faisons))(?= |$)/;
+
+const IMPOSABLE = /(?<= |^)(?:soumis|soumise) (?:aux?|a l|a la) (?:charges|cotisations|impots?|tva)(?= |$)/;
+
+export function renvoieALaRegle(ecrit: string): boolean {
+  const mots = ecrit.replace(IMPOSABLE, "soumis").split(" ");
+  return mots.length <= 10 && !AUTRE_SUJET.test(ecrit) && mots.every((m) => LIAISON.has(m));
+}
+
+/** « Je fais quoi ? », « je prépare quoi ? » : la règle répond en entier. */
+export const demandeLesGestes = (ecrit: string): boolean =>
+  /^(?:et )?en attendant$|(?<= |^)(?:fais|fait|faire|prepare|preparer|commence|commencer) (?:quoi|comment)(?= |$)|(?<= |^)(?:que|quoi|comment) (?:je |on |dois je )?(?:dois |doit |peux |peut )?(?:faire|fais|preparer|commencer)(?= |$)/.test(
+    ecrit,
+  );
