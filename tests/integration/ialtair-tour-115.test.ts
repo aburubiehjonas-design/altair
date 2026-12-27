@@ -272,3 +272,37 @@ describe("tour 118", () => {
     [["Combien de réservations cette semaine ?", "et le plus gros groupe ?"], /Réservations/],
   ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
 });
+
+describe("tour 119", () => {
+  it.each([
+    [["La caisse est ouverte depuis ce matin sans surveillance"], /caisse restée ouverte/],
+    [["Mon fournisseur de poisson a fait faillite"], /faillite/],
+    [["Mes desserts se vendent mal", "je les enlève ?"], /Changer la carte/],
+    [["Est-ce que je peux couper l'eau chaude la nuit ?"], /eau chaude/],
+    [["Je me suis trompé de prix sur la carte"], /erreur de prix/],
+    [["Une table se plaint du froid"], /ont froid/],
+    [["Le frigo est froid ?"], /^(?!.*ont froid)/],
+    [["Est-ce que je peux garder un salarié après 23 h ?"], /après 23 h/],
+    [["Comment garder mes serveurs ?"], /Garder et motiver/],
+    [["Mon apprenti a 16 ans, il peut faire combien d'heures ?"], /moins de 18 ans/],
+    [["Un mineur peut travailler combien d'heures par jour ?"], /18 ans|mineur/],
+    [["Combien d'heures par jour au maximum ?"], /Durée maximale/],
+    [["Un mineur peut faire 35 heures ?"], /moins de 18 ans/],
+    [["Il y a eu un vol de téléphone en salle"], /vol dans la salle/],
+    [["Que se passe-t-il si je ne paie pas l'Urssaf ?"], /URSSAF/],
+    [["Je veux réduire mes heures d'ouverture"], /heures d'ouverture/],
+    [["Est-ce que mon équipe a eu ses 11 heures de repos ?"], /Repos entre/],
+    [["Mon CA de la nuit dernière"], /le soir/],
+    [["Quels sont mes trois meilleurs jours du mois ?", "et les trois pires ?"], /les plus faibles/],
+    [["J'ai fermé hier exceptionnellement"], /fermeture/],
+  ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
+
+  it("un fournisseur inconnu est dit, et le total n'est pas donné à la place", async () => {
+    expect((await dire("Je ne sais plus combien j'ai payé Metro")).texte).toMatch(/ne trouve pas.*metro/i);
+  });
+
+  it("la Saint-Sylvestre reste le jour de la question suivante", async () => {
+    const b = await dire("Combien de personnes ont réservé pour la Saint-Sylvestre ?", "il me reste de la place ?");
+    expect(JSON.stringify(b)).toMatch(/31 décembre|31\/12/);
+  });
+});

@@ -2170,6 +2170,37 @@ const TROIS_MOIS = new RegExp(
 
 /** Des questions entières reposées avant toute lecture : le calcul, les limites et l'Aide les lisent aussi avec ces mots. */
 const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  [
+    /^(?:une |la |deux |des |les )?(?:tables?|clients?|clientes?) (?:se plaint|se plaignent|rale|ralent) (?:du |de )froid$/,
+    "des clients ont froid",
+  ],
+  [
+    /^(?:mon |ma |un |une |l )?(?:apprentie?|salariee?|serveu\w+|commis) (?:a |de )(1[4-7]) ans (?:et )?(?:il |elle )?(?:peut |doit |a le droit de )?(?:faire |travailler )?combien d heures?(?: par (?:jour|semaine))?$/,
+    "heures maximum d un salarie de moins de 18 ans",
+  ],
+  // Tour 119. « Je ne sais plus combien j'ai payé Metro » : la question sans ce qui l'annonce.
+  [/^je (?:ne )?(?:sais|me rappelle|me souviens) (?:plus|pas) (combien .+)$/, (m) => m[1]!],
+  [/^(?:mon |le |mes |les )?(ca|chiffre(?: d affaires)?|ventes) de la nuit derniere$/, "ventes d hier soir"],
+  [
+    /^(?:il )?(?:me |nous )?manque (?:un |une |deux )(?:cuisini\w+|serveu\w+|commis|plongeu\w+|barman|chef|second|extra|personne) ((?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain|ce soir|ce midi)(?: soir| midi| prochain)?)$/,
+    (m) => `j ai assez de monde ${m[1]}`,
+  ],
+  [
+    /^(?:est ce que )?(?:mon |l |toute l |mes )?(?:equipe|salaries) (?:a eu|ont eu|a|ont|a bien eu) (?:ses |leurs |les )?(?:11 ?h|11 heures|onze heures)(?: de repos)?$/,
+    "repos entre deux services",
+  ],
+  [
+    /^(?:j ai|on a|nous avons) ferme (?:hier|aujourd hui|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|ce midi|ce soir)(?: \w+){0,2}$/,
+    "noter une fermeture exceptionnelle",
+  ],
+  [
+    /^(?:le )?(?:ramoneur|ramonage) (?:doit )?(?:passe|passer|vient|venir|revient)(?: a| en)? quand$|^quand (?:doit )?(?:passe|passer|vient) (?:le )?(?:ramoneur|ramonage)$/,
+    "date du ramonage",
+  ],
+  [
+    /^(?:est ce que )?(?:ma |la |notre )cuisine (?:est |est elle )(?:conforme|aux normes|en regle)$/,
+    "suis je pret pour un controle d hygiene",
+  ],
   // Tour 118. « Je voudrais comparer novembre et décembre » : les ventes du second mois à côté du premier.
   [
     /^(?:je (?:veux|voudrais|souhaite|peux) |tu peux |peux tu |on peut )(?:me )?comparer? (janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre) (?:et|a|avec) (janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)$/,

@@ -106,6 +106,38 @@ const APPRENTI: Definition = {
 };
 
 const USAGES: readonly RegleDite[] = [
+  // Tour 119. Avant les règles plus larges sur le chauffage, l'équipe et la durée du travail.
+  {
+    si: [
+      mots("clients?|clientes?|tables?"),
+      mots(
+        "(?:se plain\\w*|rale\\w*|gene\\w*) (?:du |de )(?:froid|courant d air|la clim\\w*)|(?:a|ont) froid|gele(?:nt)?",
+      ),
+    ],
+    sauf: mots("combien|plats?|assiettes?|frigo"),
+    dit: {
+      titre: "Des clients qui ont froid",
+      texte:
+        "Proposez-leur une autre table, loin de la porte et de la clim, et offrez une boisson chaude si l'attente est longue. Vérifiez ensuite la porte d'entrée, la bouche d'air au-dessus de la table et le réglage du chauffage. Si toute la salle est froide, montez le chauffage une heure avant le service. Un rideau à l'entrée règle souvent le courant d'air.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("salariee?s?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|employee?s?|equipe|travailler"),
+      mots(
+        "apres (?:22 ?h|23 ?h|minuit|22 heures|23 heures|1 ?h|une heure)|jusqu a (?:23 ?h|minuit|1 ?h|2 ?h|une heure)(?: \\w+)?",
+      ),
+    ],
+    sauf: mots("combien|mineure?|apprentie?|stagiaire|1[4-7] ans|qui"),
+    dit: {
+      titre: "Faire travailler après 23 h",
+      texte:
+        "Oui pour un adulte, si l'horaire est au planning. Laissez ensuite au moins 11 h de repos avant sa prochaine prise de poste : une fin à minuit veut dire pas avant 11 h le lendemain. Respectez aussi la durée maximale de sa journée. Des nuits répétées peuvent ouvrir des droits au travail de nuit : voyez votre cabinet de paie. Un salarié de moins de 18 ans, non, sauf autorisation particulière.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
   {
     si: [mots("recommand(?:e|er|ee|es|ees)"), mots("lettre|courrier|recu|facteur|un recommande")],
     sauf: mots("envoy\\w*|envoie|combien|salariee?s?|licenci\\w*|demission\\w*|client|dose|temperature|taux"),
@@ -7023,6 +7055,102 @@ const USAGES: readonly RegleDite[] = [
       titre: "Des clients qui viennent moins",
       texte:
         "Vérifiez d'abord que c'est vrai : demandez-moi « Combien de couverts ce mois-ci par rapport à l'an dernier ? ». Si oui, cherchez depuis quand et à quel service : prix changés, plat retiré, attente plus longue, travaux dans la rue, nouveau voisin. Lisez vos derniers avis et posez la question à trois habitués. Corrigez une seule chose, puis comparez au bout d'un mois.",
+      certitude: "partielle",
+    },
+  },
+  // Tour 119.
+  {
+    si: [
+      mots("caisse|tiroir caisse"),
+      mots(
+        "sans surveillance|sans personne|personne (?:ne )?(?:surveille|devant)|ouverte (?:toute seule|depuis)|restee? ouverte?",
+      ),
+    ],
+    sauf: mots("combien|heures?"),
+    dit: {
+      titre: "Une caisse restée ouverte",
+      texte:
+        "Fermez-la et comptez les espèces tout de suite, à deux si possible. Comparez avec les ventes en espèces du ticket de la journée. S'il manque de l'argent, notez la somme, l'heure et qui était présent, sans accuser. Pour la suite : tiroir fermé entre deux ventes, code personnel, une seule personne par service et les gros billets retirés en cours de journée.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("fournisseurs?|grossiste|boucher|poissonnier|primeur|brasseur"),
+      mots(
+        "faillite|liquidation|redressement|depot de bilan|depose le bilan|cessation|(?:a|va) ferm\\w+ (?:definitivement|boutique)",
+      ),
+    ],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Un fournisseur en faillite",
+      texte:
+        "Trouvez un remplaçant dès aujourd'hui pour les produits du prochain service. Ne payez plus d'avance et vérifiez à qui vont vos derniers paiements : pendant une liquidation, on paie le liquidateur. S'il vous doit un avoir ou un acompte, déclarez cette somme au liquidateur, en général dans les deux mois après l'annonce officielle. Gardez ses factures.",
+      page: { href: "/fournisseurs", label: "Ouvrir les fournisseurs" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("(?:couper|coupe|arreter|eteindre|baisser)"), mots("eau chaude|chauffe eau|ballon|cumulus")],
+    sauf: mots("panne|combien|marche plus|fuite"),
+    dit: {
+      titre: "Couper l'eau chaude la nuit",
+      texte:
+        "Mieux vaut ne pas le faire sans avis. Une eau tiède qui stagne peut laisser pousser des légionelles, et l'équipe a besoin d'eau chaude pour se laver les mains et nettoyer dès l'arrivée. L'économie est souvent faible, car il faut réchauffer tout le ballon. Demandez plutôt à votre plombier une horloge heures creuses, un réglage sûr et l'isolation des tuyaux.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:trompee?|erreur|faute|mauvais) (?:\\w+ ){0,2}prix|prix (?:\\w+ ){0,3}(?:faux|errone|mauvais)"),
+      mots("carte|menu|affiche\\w*|ardoise"),
+    ],
+    sauf: mots("combien|fournisseur|facture|livraison"),
+    dit: {
+      titre: "Une erreur de prix sur la carte",
+      texte:
+        "Le client paie le prix affiché, même si la caisse dit plus. Corrigez la carte maintenant : une étiquette propre ou une nouvelle page, puis l'affiche dehors, le site et les applis de livraison. Vérifiez que la caisse a le même prix. Prévenez la salle pour les tables déjà installées, et laissez-leur le prix le plus bas.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:vol|vole|volee?s?|voler|derobe\\w*)"),
+      mots("telephones?|sacs?|portefeuille|affaires|manteaux?|vestes?|portables?|ordinateurs?"),
+      mots("clients?|clientes?|salle|table|terrasse|quelqu un"),
+    ],
+    sauf: mots("combien|caisse"),
+    dit: {
+      titre: "Un vol dans la salle",
+      texte:
+        "Aidez le client à bloquer son téléphone ou sa carte tout de suite, et proposez-lui d'appeler la police ou de porter plainte. Notez l'heure, la table et les témoins. Si vous avez des caméras, gardez les images et ne les donnez qu'à la police. Une affichette « ne laissez pas vos affaires sans surveillance » aide, mais ne vous protège pas toujours : prévenez votre assurance si le client vous met en cause.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:urssaf|cotisations?|charges sociales)"),
+      mots(
+        "(?:si|quand) (?:je |on )(?:ne )?(?:paie|paye|regle) (?:pas|plus)|(?:paie|paye) (?:pas|plus) (?:l |les |mes )?(?:urssaf|cotisations?|charges)",
+      ),
+    ],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Ne pas payer l'URSSAF",
+      texte:
+        "La dette grossit : 5 % de majoration dès le premier jour, puis 0,2 % par mois. Viennent ensuite une mise en demeure, puis une contrainte, qui permet de saisir le compte. La part retenue sur les salaires est la plus grave à ne pas verser. Faites toujours la déclaration à l'heure, et demandez un délai de paiement avant la date : c'est souvent accepté.",
+      page: { href: "/banque", label: "Voir la banque" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("reduire|diminuer|raccourcir|changer|modifier|allonger"), mots("(?:heures|horaires?) d ouverture")],
+    sauf: mots("combien|google|page"),
+    dit: {
+      titre: "Changer ses heures d'ouverture",
+      texte:
+        "Regardez d'abord ce que rapporte l'heure que vous voulez enlever : demandez-moi « Mes ventes par heure ». Comptez aussi les heures d'équipe économisées. Changez ensuite le planning en prévenant l'équipe à l'avance : les heures d'un contrat ne baissent pas sans l'accord écrit du salarié. Mettez à jour la porte, Google, le site et les applis de livraison le même jour.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
       certitude: "partielle",
     },
   },

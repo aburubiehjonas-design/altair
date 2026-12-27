@@ -3114,6 +3114,13 @@ const APRES_UNE_REGLE: readonly {
   dite: RegExp;
   question: string | ((m: RegExpExecArray, derniere: string) => string);
 }[] = [
+  // « Il manque un cuisinier dimanche », puis « qui peut venir ? » : les personnes libres ce jour-là.
+  {
+    mots: seule("(?:et )?qui (?:peut|pourrait) (?:venir|remplacer|le remplacer|la remplacer|aider)"),
+    dite: /(?<= |^)manque (?:un |une |deux )(?:cuisini\w+|serveu\w+|commis|plongeu\w+|barman|chef|second|personne)(?= )/,
+    question: (_, d) =>
+      `qui ne travaille pas ${/(?<= |^)(?:demain|ce soir|ce midi|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?= |$)/.exec(d)?.[0] ?? "aujourd hui"}`,
+  },
   // « Emma arrive toujours en retard », puis « je peux la sanctionner ? » : la règle, et non les retards.
   {
     mots: seule(
@@ -5895,6 +5902,51 @@ const APRES_UNE_REGLE: readonly {
     ),
     dite: /(?<= |^)(?:banquier|banque)(?= |$)/,
     question: "que montrer a mon banquier",
+  },
+  // Tour 119.
+  {
+    mots: seule("(?:et )?(?:ca fait combien |combien )?par jour(?: en moyenne)?|(?:et )?en moyenne par jour"),
+    dite: /(?<= |^)(?:couverts|clients)(?= |$)/,
+    question: (_, d) =>
+      `combien de couverts par jour en moyenne ${/(?<= |^)(?:en (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)|cette semaine|la semaine derniere|le mois dernier|cette annee|l annee derniere)(?= |$)/.exec(d)?.[0] ?? "ce mois ci"}`,
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on )?(?:les |la |le )?(?:enleve|retire|supprime|arrete|garde)(?: (?:de la carte|ou pas|quand meme))?",
+    ),
+    dite: /(?<= |^)(?:desserts?|entrees?|plats?|vins?|cocktails?|boissons?)(?= ).*(?<= )vend(?:ent)? (?:mal|peu|pas)(?= |$)/,
+    question: "faut il changer la carte du restaurant",
+  },
+  {
+    mots: seule("(?:et )?(?:pour )?(?:quelles? raisons?|quel motif|quels motifs|pourquoi)"),
+    dite: /(?<= |^)(?:absente?s?|absences?)(?= |$)/,
+    question: (_, d) => d,
+  },
+  {
+    mots: seule("(?:et )?(?:mes |les )?(trois |deux |cinq |3 |5 |10 )?(?:pires?|moins bons|plus mauvais|plus faibles)"),
+    dite: /(?<= |^)meilleure?s? (?:jours?|journees?)(?= |$)/,
+    question: (m, d) =>
+      `mes ${m[1] ?? ""}pires jours ${/(?<= |^)(?:du mois(?: dernier)?|de la semaine|de l annee|cette semaine|le mois dernier|cette annee)(?= |$)/.exec(d)?.[0] ?? "du mois"}`,
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:compare |comparee? |par rapport )(?:a |au |avec )(?:celui d avant|l ete dernier|l ete d avant|l annee d avant|l an dernier)",
+    ),
+    dite: /(?<= |^)(ete|hiver|printemps|automne)(?= |$)/,
+    question: (_, d) => {
+      const saison = /(?<= |^)(ete|hiver|printemps|automne)(?= |$)/.exec(d)![1]!;
+      return `ca de ${saison === "printemps" ? "du " : "l "}${saison} par rapport a ${saison === "printemps" ? "au " : "l "}${saison} dernier`
+        .replace("de du", "du")
+        .replace("a au", "au");
+    },
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce qu )?(?:il (?:me |nous )?|j ai (?:encore )?|on a (?:encore )?)(?:reste )?(?:encore )?de la place(?: ce (?:soir|jour) la)?",
+    ),
+    dite: /(?<= |^)(?:reserve|reservations?)(?= ).*(?<= )(?:saint sylvestre|nouvel an|noel|reveillon|31 decembre|saint valentin)(?= |$)/,
+    question: (_, d) =>
+      `reservations du ${/saint valentin/.test(d) ? "14 fevrier" : /noel/.test(d) ? "25 decembre" : "31 decembre"}`,
   },
 ];
 export function relireApresUneRegle(texte: string, derniere: string): string | null {
