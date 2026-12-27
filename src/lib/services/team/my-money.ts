@@ -94,6 +94,8 @@ export async function moneyLinks(
   data: MyMoney,
   today: string,
   dbx: DB = defaultDb,
+  /** Plats à revoir déjà demandés par la page, en même temps que les chiffres dont ils ne dépendent pas (C10-099). */
+  asked?: Promise<DishToReview[] | null>,
 ): Promise<MoneyLinks> {
   assertPermission(ctx, "finance.view");
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
@@ -113,11 +115,11 @@ export async function moneyLinks(
         ),
       )
       .groupBy(L.reason);
-  let losses: LossReasonRow[] | null = null;
-  if (data.canSeeLosses && establishmentIds.length) {
+  const lossesByReason = async (): Promise<LossReasonRow[] | null> => {
+    if (!data.canSeeLosses || !establishmentIds.length) return null;
     const [cur, prev] = await Promise.all([byReason(data.period), byReason(data.years[1]!.period)]);
     const round = (v: string | null | undefined) => (v == null ? null : Money.of(v).round().toFixed());
-    losses = cur
+    return cur
       .map((r) => ({
         reason: r.reason,
         label: LOSS_REASONS.find((x) => x.code === r.reason)?.label ?? r.reason,
@@ -128,11 +130,15 @@ export async function moneyLinks(
       .sort((a, b) =>
         (b.amountHt ? Money.of(b.amountHt) : Money.zero()).compare(a.amountHt ? Money.of(a.amountHt) : Money.zero()),
       );
-  }
+  };
 
-  const tickets = await Promise.all(
-    data.years.map((y) => getTicketMetrics(ctx, establishmentIds, y.period, dbx).catch(logged("my-money", null))),
-  );
+  const [losses, tickets, dishes] = await Promise.all([
+    lossesByReason(),
+    Promise.all(
+      data.years.map((y) => getTicketMetrics(ctx, establishmentIds, y.period, dbx).catch(logged("my-money", null))),
+    ),
+    asked ?? dishesToReview(ctx, today, dbx),
+  ]);
   const marketing: MarketingYear[] = data.years.map((y, i) => {
     const t = tickets[i]?.tickets.value;
     const avg = tickets[i]?.averageTicketTtc.value;
@@ -147,7 +153,15 @@ export async function moneyLinks(
     };
   });
 
-  let dishes: DishToReview[] | null = null;
+  return { losses, marketing, dishes };
+}
+
+/** Plats dont la marge baisse après une hausse fournisseur (au plus 5) ; null sans « purchases.view » ou « recipes.view ». */
+export async function dishesToReview(
+  ctx: AccessContext,
+  today: string,
+  dbx: DB = defaultDb,
+): Promise<DishToReview[] | null> {
   if (hasPermission(ctx, "purchases.view") && hasPermission(ctx, "recipes.view")) {
     const alerts = await priceRiseRecipes(ctx, today, dbx);
     const map = new Map<string, DishToReview & { extra: Money }>();
@@ -171,12 +185,12 @@ export async function moneyLinks(
         d.products.push(a.row.item.name);
         map.set(r.id, d);
       }
-    dishes = [...map.values()]
+    return [...map.values()]
       .sort((a, b) => b.extra.compare(a.extra))
       .slice(0, 5)
       .map(({ extra, ...d }) => ({ ...d, extraPerPortion: extra.round().toFixed() }));
   }
-  return { losses, marketing, dishes };
+  return null;
 }
 
 /** Période faite de mois calendaires entiers : on compare à date (décembre face à décembre), sinon au même jour de semaine. */

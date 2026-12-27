@@ -89,6 +89,29 @@ describe("congés payés", () => {
     ).toBe(false);
   });
 
+  it("C10-097 : embauche signée pour après le 31 mai, compteurs à zéro au lieu d'une page en panne", () => {
+    for (const today of ["2026-04-20", "2026-05-31"]) {
+      const c = computeCp({
+        contracts: [cdi("2026-06-15")],
+        absences: days("2026-08-03", 2),
+        adjustments: [],
+        unit: "ouvrables",
+        today,
+      });
+      expect(c).toMatchObject({ eligible: true, periodStart: "2025-06-01", total: "0.00", upcoming: "2.00" });
+      expect(c.periods).toHaveLength(1);
+    }
+  });
+
+  it("C10-096 : un mois sous contrat entier compte pareil d'un seul contrat ou de deux qui se suivent", () => {
+    for (const absences of [[], days("2025-09-10", 5, "sans_solde"), days("2025-09-30", 3, "maladie", "matin")]) {
+      const base = { absences, adjustments: [], unit: "ouvres" as const, today: "2026-02-10" };
+      const seul = computeCp({ ...base, contracts: [cdi("2025-06-01")] });
+      const suite = computeCp({ ...base, contracts: [cdi("2025-06-01", "35", "2025-09-15"), cdi("2025-09-16")] });
+      expect(suite).toEqual(seul);
+    }
+  });
+
   it("CP pris : N-1 d'abord, puis N ; dimanche non décompté ; à venir et prévisionnel", () => {
     // Lundi 6 juillet 2026 → dimanche 12 : 6 jours ouvrables.
     const r = computeCp({
