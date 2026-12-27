@@ -135,6 +135,13 @@ export function completenessBlocks({ comp }: DossierRows): Block[] {
           "-",
           String(comp.cleaning.missing),
         ],
+        [
+          "Listes de contrôle (par liste et par jour)",
+          String(comp.checklists.expected),
+          String(comp.checklists.done),
+          "-",
+          String(comp.checklists.missing),
+        ],
       ],
       size: 9,
     },
@@ -167,7 +174,8 @@ export function completenessBlocks({ comp }: DossierRows): Block[] {
             rows: comp.incompleteDays.map((d) => [
               fr(d.day),
               d.details.join(", "),
-              d.corrective ?? "AUCUNE ACTION CORRECTIVE ENREGISTRÉE",
+              // Une liste oubliée n'ouvre pas d'écart automatique : rien n'est à réclamer pour elle seule.
+              d.corrective ?? (d.temperatures || d.cleaning ? "AUCUNE ACTION CORRECTIVE ENREGISTRÉE" : "-"),
             ]),
             size: 8,
           },

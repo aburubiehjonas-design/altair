@@ -141,6 +141,47 @@ export const estimationDemandee = (texte: string, precision: string | null | und
   TON_ESTIMATION.test(texte) && /(?<= |^)(?:resultat|benefice)(?= |$).* comptable(?= |$)/.test(precision ?? "");
 
 const SUITES: readonly Suite[] = [
+  // « Le planning de samedi », puis « qui ferme ? » : ce jour-là, et non aujourd'hui (C15-907).
+  {
+    mots: seule(
+      "qui (?:est ce qui )?(?:ouvre|ferme|commence|finit|termine|fait la (?:fermeture|ouverture)|arrive)(?: .+)?",
+    ),
+    apres: ["equipe_jour"],
+    question: (a, m) =>
+      a.quand &&
+      !/(?<= )(?:ce soir|demain|aujourd|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|hier|le \d)/.test(m[0])
+        ? `${m[0].replace(/^(?:(?:et|ok|oui|mais|donc|alors) )+/, "")} ${a.quand}`
+        : null,
+  },
+  // « La semaine a été bonne ? », puis « et celle d'avant ? ».
+  {
+    mots: seule("(?:celle|celui|la semaine|le mois) (?:d avant|precedente?|d apres)"),
+    apres: ["compte_rendu"],
+    dite: /(?<= |^)(?:semaine|mois)(?= |$)/,
+    ecrite: true,
+    question: (a) =>
+      /semaine/.test(`${a.question} ${a.derniere ?? ""}`)
+        ? "compte rendu de la semaine derniere"
+        : "compte rendu du mois dernier",
+  },
+  // « Combien de couverts hier ? », puis « et en euros ? » : les ventes.
+  {
+    mots: seule(
+      "(?:ca fait combien |combien )?en (?:euros?|argent|ca|chiffre(?: d affaires)?|ventes)|(?:ca|cela) (?:fait|donne) combien (?:en euros|d argent|de ca|de chiffre)",
+    ),
+    apres: ["couverts"],
+    question: avec("ca"),
+  },
+  // « Quel est mon meilleur mois ? », puis « et le pire ? ».
+  {
+    mots: seule(
+      "(?:quel est |c est quoi |c est lequel )?(?:le |la )?(meilleure?|pire|plus (?:forte?|faible|calme|mauvais))(?: mois)?",
+    ),
+    apres: ["ventes_detail"],
+    dite: /(?<= |^)(?:meilleur|pire|plus \w+) mois(?= |$)/,
+    ecrite: true,
+    question: (a, m) => `quel est mon ${/meilleur|fort/.test(m[1]!) ? "meilleur" : "pire"} mois ${a.quand}`.trim(),
+  },
   // « Le CA de lundi et mardi dernier », puis « ça fait combien d'écart ? » : ces deux jours comparés (CA15-135).
   {
     mots: seule(

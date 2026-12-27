@@ -1,6 +1,6 @@
 /** Accès Meta retiré par Facebook (appli MARKETING, tour 72) : dit une fois, publications gardées, reprise toute seule. */
 import { randomBytes } from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { seal } from "@/lib/auth/secret-box";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -8,6 +8,7 @@ import type { MetaFetcher } from "@/lib/social/meta";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { checkMetaAccess, META_REVOKED } from "@/lib/services/marketing/social-acces";
+import { beginMetaConnect, getMetaStatus } from "@/lib/services/marketing/social-connexion";
 import { runSocialPublisher } from "@/lib/services/marketing/social-envoi";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -95,6 +96,78 @@ afterAll(async () => {
   if (previousKey === undefined) delete process.env.SECRETS_ENCRYPTION_KEY;
   else process.env.SECRETS_ENCRYPTION_KEY = previousKey;
   await pool.end();
+});
+
+describe("Fin de l'accès Instagram (90 jours, tour 83)", () => {
+  const end = NOW.getTime() + 60 * 24 * hour;
+  /** Lecture de la page, plus « debug_token » avec cette date de fin. */
+  const withEnd =
+    (
+      until: number | "refused",
+      ig: { id: string; username: string } | null = { id: "987654", username: "test" },
+    ): MetaFetcher =>
+    async (url, init) => {
+      if (new URL(url).pathname.endsWith("/debug_token")) {
+        expect(init.headers).toMatchObject({ Authorization: "Bearer 1234567|secret-fictif" });
+        return until === "refused"
+          ? { status: 400, text: async () => JSON.stringify({ error: { message: "autre application", code: 100 } }) }
+          : {
+              status: 200,
+              text: async () =>
+                JSON.stringify({
+                  data: { is_valid: true, expires_at: 0, data_access_expires_at: until && Math.floor(until / 1000) },
+                }),
+            };
+      }
+      return meta({ reads: "ok", ig })(url, init);
+    };
+  const day = (n: number) => at(24 * n);
+  const config = async () => (await connection()).publicConfig as Record<string, unknown>;
+  beforeEach(() => {
+    vi.stubEnv("META_APP_ID", "1234567");
+    vi.stubEnv("META_APP_SECRET", "secret-fictif");
+    vi.stubEnv("APP_URL", "https://altair.test");
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("prévenu une fois deux semaines avant, puis une fois à la fin, réglé après une nouvelle liaison", async () => {
+    await checkMetaAccess(NOW, db, withEnd(end));
+    expect(await alerts()).toHaveLength(0);
+    expect((await getMetaStatus(A.ctx, est, db, NOW)).renewal).toBeNull();
+    const auth = async (now: Date) =>
+      new URL((await beginMetaConnect(A.ctx, est, null, db, now)).url).searchParams.get("auth_type");
+    expect(await auth(NOW)).toBe("rerequest");
+
+    await checkMetaAccess(day(47), db, withEnd(end));
+    await checkMetaAccess(day(49), db, withEnd(end));
+    expect(await alerts()).toMatchObject([{ href: `/administration/connexions?acces=bientot&e=${est}` }]);
+    expect((await alerts())[0]!.title).toMatch(/^Accès à Instagram à renouveler avant le /);
+    expect((await getMetaStatus(A.ctx, est, db, day(49))).renewal).toMatchObject({ expired: false, what: "Instagram" });
+    // « rerequest » ne ferait pas repartir les 90 jours.
+    expect(await auth(day(49))).toBe("reauthorize");
+    await settleSolvedAlerts(db);
+    expect((await alerts())[0]!.readAt).toBeNull();
+
+    // Terminé : Meta ne rend plus le compte Instagram, il reste enregistré et n'est pas dit détaché.
+    await checkMetaAccess(day(61), db, withEnd(end, null));
+    await checkMetaAccess(day(63), db, withEnd(end, null));
+    const titles = (await alerts()).map((n) => n.title);
+    expect(titles).toHaveLength(2);
+    expect(titles.filter((t) => t.startsWith("Accès à Instagram terminé depuis le "))).toHaveLength(1);
+    expect(await config()).toMatchObject({ igUserId: "987654", renewalTold: "termine" });
+
+    await checkMetaAccess(day(65), db, withEnd(end + 90 * 24 * hour));
+    expect(await config()).toMatchObject({ renewalTold: null });
+    await settleSolvedAlerts(db);
+    expect((await alerts()).every((n) => n.readAt)).toBe(true);
+  });
+
+  it("date absente ou illisible (jeton d'une autre application) : rien n'est annoncé", async () => {
+    await checkMetaAccess(NOW, db, withEnd(0));
+    await checkMetaAccess(day(2), db, withEnd("refused"));
+    expect(await alerts()).toHaveLength(0);
+    expect((await connection()).status).toBe("connected");
+  });
 });
 
 describe("Accès Meta retiré par Facebook", () => {

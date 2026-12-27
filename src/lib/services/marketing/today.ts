@@ -28,9 +28,11 @@ import { googleReadingProblems } from "@/lib/services/marketing/google-fiche";
 import { brokenPublishedReplies } from "@/lib/services/marketing/avis-auto-anciens";
 import { activeCtx } from "@/lib/services/marketing/google-posts-brouillons";
 import { CLOSED_LABELS, closedStatus } from "@/lib/seo/opening-ld";
+import { renewalText } from "@/lib/social/renouvellement";
 import { googlePostQueue, isStoppedGooglePost } from "@/lib/services/marketing/google-posts";
 import { needsPerson } from "@/lib/services/marketing/reputation";
 import { listGroupBookings } from "@/lib/services/marketing/group-bookings";
+import { groupShortfalls } from "@/lib/services/reservations/reservations-groupes";
 import { getMetaStatus } from "@/lib/services/marketing/social-connexion";
 import { unsentCampaigns } from "@/lib/services/marketing/newsletter-renvoi";
 import { listPosts, pendingApprovalCount } from "@/lib/services/marketing/social";
@@ -291,6 +293,14 @@ export async function marketingToday(
       text: `${groups.toValidate} groupe${groups.toValidate > 1 ? "s" : ""} à valider sous 48 h.`,
       href: `/groupes?e=${est.id}`,
     });
+  // Places encore proposées en ligne alors qu'un groupe les occupe (C04-290) : dit ici, la page Réservations les ajuste.
+  const taken = groups ? (await groupShortfalls(ctx, est.id, today, dbx)).filter((r) => r.people > 0) : [];
+  if (taken.length)
+    alerts.push({
+      tone: "warning",
+      text: `Des places retenues par un groupe sont encore proposées en ligne (${pluriel(taken.length, "service")}).`,
+      href: `/reservations-google?e=${est.id}`,
+    });
   // Avis et vues de la fiche : seulement pour qui a accès aux avis (tour 70).
   if (reviewsOk) {
     // Accès coupé par Google (ou retiré) : une panne à réparer, pas une fiche jamais reliée.
@@ -332,6 +342,16 @@ export async function marketingToday(
   else if (meta?.refused)
     alerts.push(
       toConnect("warning", `Facebook n'a pas autorisé ALTAIR à\u00a0: ${meta.refused}.`, " Reliez de nouveau la page."),
+    );
+
+  // Accès de 90 jours bientôt fini : Instagram peut s'arrêter sans aucune erreur (tour 83).
+  if (meta?.renewal)
+    alerts.push(
+      toConnect(
+        meta.renewal.expired ? "danger" : "warning",
+        `${renewalText(meta.renewal)}.`,
+        " Reliez de nouveau la page.",
+      ),
     );
 
   if (social) alerts.push(...failedPostsAlerts(await failedPosts(ctx, est.id, now, dbx), est.id));
