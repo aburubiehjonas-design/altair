@@ -1,6 +1,6 @@
 # Feuille de route
 
-**27/12/2026 (v0.14050.0)** : Sécurité, tours 102 à 104 : l'équipe dit « toujours en panne » ou ajoute une précision, et ne lit plus d'étapes de devis inventées.
+**27/12/2026 (v0.2920.0)** : Sécurité, tours 102 à 104 : l'équipe dit « toujours en panne » ou ajoute une précision, et ne lit plus d'étapes de devis inventées.
 
 **27/12/2026 (v0.2871)** : Marketing, tours 78 à 80 : groupes du Club dits à l'accueil, sur la page Réservations et par IA.LTAIR, et rappelés s'ils tombent un jour de fermeture.
 **27/12/2026 (v0.2882.0)** : Cybersécurité, audit 360°, tours 124 à 126 : enregistrement des très gros PDF sans arrêter le site (toute l'application), polices sans nombre dans « PDF en Excel », composants et serveur vérifiés à jour.

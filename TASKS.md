@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 06 Sécurité, tours 102 à 104 (v0.14050.0) : « Toujours en panne ? » et précision de l'équipe, étapes sans devis pour l'équipe, devis retiré, factures rapprochées par mots entiers (C06-268 à C06-272).
+- [x] Audit 360°, chantier 06 Sécurité, tours 102 à 104 (v0.2920.0) : « Toujours en panne ? » et précision de l'équipe, étapes sans devis pour l'équipe, devis retiré, factures rapprochées par mots entiers (C06-268 à C06-272).
 - [x] Audit 360°, chantier 04 Marketing, tours 78 à 80 (v0.2871) : groupes du Club comptés à côté des réservations et signalés un jour de fermeture (C04-319 à C04-322).
 - [x] Audit 360°, chantier 04 Marketing, tours 75 à 77 (v0.2843) : allergie dans le message, jour fermé, message signalé, effacement d'un client attendu, clients d'accord comptés comme les envois (C04-314 à C04-318).
 - [x] v0.2849.0 : audit 360°, chantier 14, tours 88 à 90 : client retrouvé par téléphone ou SIREN, filtre « Sans action (30 jours) », liste à télécharger, téléphone dans « Qui appeler » (C14-244 à C14-248).
