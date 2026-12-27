@@ -22,6 +22,7 @@ import {
   monthTotal,
   monthlyCost,
   monthlyRate,
+  nextRenewal,
 } from "@/lib/platform/costs";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi } from "@/lib/services/core/double-geste";
@@ -43,6 +44,8 @@ export type PlatformCosts = {
     endedOn: string | null;
     active: boolean;
     monthly: Money;
+    /** Prochain paiement d'un coût annuel. */
+    renewsOn: string | null;
   }[];
   month: string;
   /** Total du mois en cours ; null : aucun coût enregistré. */
@@ -97,6 +100,7 @@ export async function platformCosts(
           endedOn: r.endedOn,
           active: activeOn(r, today),
           monthly: monthlyCost(r),
+          renewsOn: nextRenewal(r, today),
         })),
       month,
       total,

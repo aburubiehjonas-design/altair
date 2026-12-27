@@ -69,7 +69,10 @@ function TaskRow({ t }: { t: TodoTask }) {
           <I className="h-5 w-5" />
         </span>
         <span className="min-w-0 flex-1 basis-30">
-          <span className="line-clamp-2 text-body font-semibold leading-snug text-fg">{insecable(t.title)}</span>
+          {/* Une consigne urgente se lit en entier : « ne rien jeter » devenait « ne rie… » sur un petit téléphone (C08-242). */}
+          <span className={`text-body font-semibold leading-snug text-fg ${urgent ? "block" : "line-clamp-3"}`}>
+            {insecable(t.title)}
+          </span>
           <span
             className={`line-clamp-3 text-meta leading-snug sm:line-clamp-2 ${urgent ? "font-semibold text-danger" : "text-muted"}`}
           >

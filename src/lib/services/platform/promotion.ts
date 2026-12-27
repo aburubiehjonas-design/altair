@@ -14,7 +14,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { writeAudit } from "@/lib/services/core/audit";
 import { assertPlatformAdmin, PlatformActionError } from "@/lib/services/platform/platform";
-import { GOOGLE_ACTIONS, NETWORKS, POSTS, postId, type Network } from "@/lib/platform/promotion-kit";
+import { ADS_STEPS, GOOGLE_ACTIONS, NETWORKS, POSTS, postId, type Network } from "@/lib/platform/promotion-kit";
 
 type Meta = { ip: string | null };
 export type Promotion = { socials: Partial<Record<Network, string>>; done: Record<string, string> };
@@ -105,7 +105,7 @@ export async function saveSocials(
   return withoutTenant(() => write(adminUserId, "platform.promotion_socials", (p) => ({ ...p, socials }), meta, dbx));
 }
 
-/** Coche ou décoche une action Google ou une publication du calendrier (identifiant connu seulement). */
+/** Coche ou décoche une action Google, une étape de Google Ads ou une publication du calendrier (identifiant connu seulement). */
 export async function setActionDone(
   adminUserId: string,
   actionId: string,
@@ -115,7 +115,9 @@ export async function setActionDone(
   today: string = todayParis(),
 ) {
   const known =
-    GOOGLE_ACTIONS.some((a) => a.id === actionId && !a.doneOn && !a.auto) || POSTS.some((p) => postId(p) === actionId);
+    GOOGLE_ACTIONS.some((a) => a.id === actionId && !a.doneOn && !a.auto) ||
+    POSTS.some((p) => postId(p) === actionId) ||
+    ADS_STEPS.some((a) => a.id === actionId);
   if (!known) {
     throw new PlatformActionError("Action inconnue.");
   }
