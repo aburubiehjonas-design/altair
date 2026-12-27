@@ -234,6 +234,8 @@ export async function loadPlanningView(
     team: t.team,
     cls: shiftColor({ color: t.color, team: t.team ?? "" }).cls,
     meals: t.meals,
+    tag: t.tag,
+    color: t.color,
   }));
 
   return {
