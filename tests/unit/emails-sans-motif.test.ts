@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   absenceDecisionMail,
   absenceRequestMail,
+  planningMail,
   signatureDoneMail,
   signatureRefusedMail,
   signatureReminderMail,
@@ -27,6 +28,33 @@ describe("e-mails sans motif d'absence ni sanction dans l'objet (C16-155)", () =
       expect(ask.subject + ask.text + answer.subject + answer.text).not.toContain(k.label);
       expect(ask.text).not.toContain("genou");
     }
+  });
+  it("congé accepté en partie : le nombre de jours qui gardent l'absence déjà posée, sans dire laquelle (tour 84)", () => {
+    const what = describeRequest({
+      kind: "conge_paye",
+      startDate: "2026-12-28",
+      endDate: "2026-12-30",
+      part: "journee",
+    });
+    const text = (keptDays?: number) =>
+      absenceDecisionMail({ ...common, firstName: "Léa", what, accepted: true, note: null, keptDays }).text;
+    expect(text(2)).toContain("posée sur le planning.\n2 jours gardent l'absence déjà posée au planning.");
+    expect(text(0)).toBe(text());
+    expect(text()).not.toContain("garde");
+  });
+  it("planning d'un salarié sans accès : pas de lien vers un espace qu'il n'a pas (tour 84)", () => {
+    const week = {
+      firstName: "Léa",
+      monday: "2026-12-28",
+      sunday: "2027-01-03",
+      changed: false,
+      lines: [],
+      total: "0h",
+    };
+    expect(planningMail({ ...week, ...common }).text).toContain(`votre espace : ${link}`);
+    const none = planningMail({ ...week, ...common, link: null }).text;
+    expect(none).toContain("demandez un accès à votre responsable");
+    expect(none).not.toMatch(/votre espace|https?:|null/);
   });
   it("document délicat : absent de l'objet, nommé dans l'e-mail ; un contrat reste nommé", () => {
     const mails = (title: string) => [

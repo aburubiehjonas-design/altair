@@ -21,7 +21,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { chacun } from "@/lib/ops/chacun";
 import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { correctiveTextProblem, immediateActionLabel, isImmediateAction } from "@/lib/haccp/corrective-text";
+import { composeAction, correctiveTextProblem, isImmediateAction } from "@/lib/haccp/corrective-text";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { ifSomeoneTold, membersWith, mustReach } from "@/lib/services/core/notification-commun";
@@ -208,8 +208,8 @@ export async function reportCorrectiveAction(
   assertPermission(ctx, "haccp.record");
   const data = manualSchema.parse(input);
   await requireEstablishment(ctx, data.establishmentId, dbx);
-  return dbx.transaction((tx) =>
-    openCorrectiveActionTx(tx, {
+  return dbx.transaction(async (tx) => {
+    const id = await openCorrectiveActionTx(tx, {
       organizationId: ctx.organizationId,
       establishmentId: data.establishmentId,
       source: "manuel",
@@ -217,8 +217,22 @@ export async function reportCorrectiveAction(
       title: data.title,
       detail: data.detail,
       createdBy: ctx.userId,
-    }),
-  );
+    });
+    // C01-323 : seul l'écart écrit à la main ne prévenait personne avant la relance des 2 h.
+    await dispatchNotification(
+      tx,
+      ctx.organizationId,
+      await membersWith(tx, ctx.organizationId, "haccp.manage", data.establishmentId, ctx.userId),
+      {
+        category: "hygiene",
+        kind: "ecart_ouvert",
+        title: `Écart signalé : ${data.title}`.slice(0, 200),
+        body: data.detail ?? "Signalé par l'équipe : dites ce qui a été fait.",
+        href: `/haccp/actions-correctives?e=${data.establishmentId}`,
+      },
+    );
+    return id;
+  });
 }
 
 export type TreatInput = { immediateAction?: string | null; actionTaken: string };
@@ -284,11 +298,6 @@ async function assertBackInRange(dbx: DB, row: typeof CA.$inferSelect, immediate
       `${src.name} : pas encore de relevé revenu dans la plage. Faites un nouveau relevé, ou choisissez « Produits jetés » ou « Produits mis dans un autre froid ».`,
     );
 }
-
-const composeAction = (immediate: string | null, text: string) => {
-  const label = immediateActionLabel(immediate);
-  return label ? `${label} : ${text}` : text;
-};
 
 /**
  * Traiter un écart (HX-01, audit v0.610).

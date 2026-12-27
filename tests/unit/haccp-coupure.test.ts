@@ -92,4 +92,13 @@ describe("HACCP : saisie gardée en cas de coupure de réseau", () => {
         ),
       );
   });
+  it("C01-322 : la température de fin renvoyée après une coupure garde sa clé et l'heure de sa mesure", () => {
+    const src = readFileSync(`${ROOT}/temperatures-produit/product-temp-forms.tsx`, "utf8");
+    expect(src).toMatch(/sansCoupure\(envoyer, \{ uneFois: true, attente: haccpWait \}\)/);
+    expect(src).toContain('f.set("age"');
+    const actions = readFileSync(`${ROOT}/actions.ts`, "utf8");
+    const finish = actions.slice(actions.indexOf("export async function finishProductTempAction")).split("\n}\n")[0]!;
+    expect(finish).toContain('runUneFois(f, "haccp.record"');
+    expect(finish).toContain('photoTakenAt(f.get("age"), new Date())');
+  });
 });
