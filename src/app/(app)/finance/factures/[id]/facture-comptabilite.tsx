@@ -1,4 +1,5 @@
 import { ConfirmForm } from "@/components/finance/confirm-form";
+import { FormPending } from "@/components/ui/form-pending";
 import { KeptSelect } from "@/components/ui/kept-select";
 import { Badge, Card, CardTitle } from "@/components/ui/primitives";
 import { Money, formatEUR } from "@/lib/finance";
@@ -29,7 +30,10 @@ export function InvoiceBankCard({ d, write, canWrite }: { d: InvoiceDetail; writ
         >
           <div className="min-w-0">
             <p className="truncate font-medium text-fg">{t.label ?? "Paiement"}</p>
-            <p className="text-xs text-success">Rapproché · {day(t.date)}</p>
+            <p className="text-xs text-success">
+              Rapproché · {day(t.date)}
+              {t.amount ? ` · ${formatEUR(Money.of(t.amount.replace(/^-/, "")))}` : ""}
+            </p>
           </div>
           {canWrite && (
             <ConfirmForm
@@ -149,6 +153,7 @@ function CategoryForm({ split, children }: { split: boolean; children: React.Rea
     </ConfirmForm>
   ) : (
     <form action={categoryAction} className="mt-3 flex gap-2">
+      <FormPending />
       {children}
     </form>
   );

@@ -5,7 +5,7 @@ import { FormPending } from "@/components/ui/form-pending";
 import { Badge, Card, CardTitle, Input, Label } from "@/components/ui/primitives";
 import { formatEUR } from "@/lib/finance";
 import { INVOICE_STATE_LABELS } from "@/lib/services/finance/invoice-board";
-import { PAYMENT_DETAIL } from "@/lib/services/finance/payables";
+import { PAYMENT_DETAIL, paymentOnItsWay } from "@/lib/services/finance/payables";
 import { editAction, linkOrderAction, payStatusAction } from "./actions";
 import { Line, btn, day, eur, primary, type InvoiceDetail } from "./facture-commun";
 
@@ -15,6 +15,7 @@ const PAY: Record<string, { label: string; tone: "success" | "warning" | "neutra
   partial: { label: "Payée en partie", tone: "warning" },
   unknown: { label: "Paiement inconnu", tone: "neutral" },
 };
+const CANCELLED = { label: "Annulée", tone: "neutral" } as const;
 
 /** Le fichier de la facture, en grand, avec le plein écran et le téléchargement. */
 export function InvoiceFileCard({ d }: { d: InvoiceDetail }) {
@@ -50,7 +51,9 @@ export function InvoiceFileCard({ d }: { d: InvoiceDetail }) {
 /** Montant, échéance, paiement et contrôle, avec les boutons « Payée » et « À payer ». */
 export function InvoiceSummaryCard({ d, write }: { d: InvoiceDetail; write: boolean }) {
   const r = d.record;
-  const pay = PAY[r.paymentStatus] ?? PAY.unknown!;
+  // Annulée dans Pennylane : « À payer » contredisait le bandeau « elle ne compte plus à payer » (C12-284).
+  const pay = d.cancelled ? CANCELLED : (PAY[r.paymentStatus] ?? PAY.unknown!);
+  const raw = d.rawPaymentStatus;
   const hidden = <input type="hidden" name="id" value={r.id} />;
   return (
     <Card>
@@ -79,7 +82,11 @@ export function InvoiceSummaryCard({ d, write }: { d: InvoiceDetail; write: bool
           {r.paymentStatus !== "paid" && (
             <ConfirmForm
               action={payStatusAction}
-              message="La facture sera marquée payée dans Pennylane et sortira de « À payer »."
+              message={
+                raw && paymentOnItsWay(raw)
+                  ? `Un paiement est déjà en route dans Pennylane (${PAYMENT_DETAIL[raw]}). Ne marquez la facture payée que si elle l'a été autrement.`
+                  : "La facture sera marquée payée dans Pennylane et sortira de « À payer »."
+              }
               confirmLabel="Marquer payée"
             >
               {hidden}

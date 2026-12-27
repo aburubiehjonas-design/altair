@@ -3,7 +3,7 @@ import Link from "next/link";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { PhoneTable } from "@/components/ui/phone-table";
 import { Card, CardTitle, tableClass } from "@/components/ui/primitives";
-import { Money, amountChange, formatEUR } from "@/lib/finance";
+import { Money, amountChange, formatDeducted, formatEUR } from "@/lib/finance";
 import type { PreBilan } from "@/lib/services/finance/pre-bilan";
 
 const frDate = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
@@ -12,7 +12,7 @@ const amount = (v: string | null, opts: { minus?: boolean } = {}) => {
   const m = Money.of(v);
   return (
     <span className={m.isNegative() && !opts.minus ? "text-danger" : ""}>
-      {opts.minus ? (m.isNegative() ? `+${formatEUR(m.negate())}` : `−${formatEUR(m)}`) : formatEUR(m)}
+      {opts.minus ? formatDeducted(m) : formatEUR(m)}
     </span>
   );
 };

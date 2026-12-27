@@ -39,7 +39,13 @@ export const PAYMENT_DETAIL: Record<string, string> = {
   fully_paid: "Payée",
 };
 /** Paiement déjà lancé dans Pennylane : plus rien à faire, on attend qu'il passe. */
-const ON_ITS_WAY = new Set(["payment_scheduled", "payment_in_progress", "payment_emitted", "payment_found"]);
+const ON_ITS_WAY: ReadonlySet<string> = new Set([
+  "payment_scheduled",
+  "payment_in_progress",
+  "payment_emitted",
+  "payment_found",
+]);
+export const paymentOnItsWay = (status: string | null) => status !== null && ON_ITS_WAY.has(status);
 
 export interface Payable {
   id: string;
@@ -185,7 +191,7 @@ export async function payables(
         decisionReason: manual ? r.payDecisionReason : autoHold,
         decisionAuto: !manual,
         paymentDetail: st && st !== "to_be_paid" ? (PAYMENT_DETAIL[st] ?? null) : null,
-        onItsWay: ON_ITS_WAY.has(st),
+        onItsWay: paymentOnItsWay(st),
       };
     })
     .sort(

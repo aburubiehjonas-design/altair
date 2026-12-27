@@ -106,6 +106,13 @@ export function ChecksCard({ checks }: { checks: PreBilan["checks"] }) {
 
 /** Ce que le pré-bilan ne contient pas, et les avertissements du calcul. */
 export function LimitsNotice({ warnings }: { warnings: PreBilan["warnings"] }) {
+  const all = [...new Set(warnings)];
+  const line = (w: string) => (
+    <p key={w} className="mt-1 text-xs text-warning">
+      {w}
+    </p>
+  );
+  const rest = all.slice(5);
   return (
     <section className="mt-6" aria-label="Ce qui reste à l'expert-comptable">
       <Alert tone="info" title="Ce qu'ALTAIR ne remplace pas">
@@ -125,11 +132,15 @@ export function LimitsNotice({ warnings }: { warnings: PreBilan["warnings"] }) {
             établis et signés par l&apos;expert-comptable à partir de Pennylane, la comptabilité officielle.
           </li>
         </ul>
-        {[...new Set(warnings)].slice(0, 5).map((w) => (
-          <p key={w} className="mt-1 text-xs text-warning">
-            {w}
-          </p>
-        ))}
+        {all.slice(0, 5).map(line)}
+        {rest.length > 0 && (
+          <details className="mt-1 text-xs">
+            <summary className="cursor-pointer font-medium">
+              Voir {rest.length === 1 ? "l'autre avertissement" : `les ${rest.length} autres avertissements`}
+            </summary>
+            {rest.map(line)}
+          </details>
+        )}
       </Alert>
     </section>
   );
