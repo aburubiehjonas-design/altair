@@ -199,9 +199,8 @@ const recipesPrint = cache((org: string) =>
     })),
   ),
 );
-const KEPT_GRAPHS = new LectureGardee<Awaited<ReturnType<typeof readRecipeGraph>>>(
-  (v) => v.reduce((n, g) => n + 1 + g.lines.length, 0),
-  60_000,
+const KEPT_GRAPHS = new LectureGardee<Awaited<ReturnType<typeof readRecipeGraph>>>((v) =>
+  v.reduce((n, g) => n + 1 + g.lines.length, 0),
 );
 
 async function readRecipeGraph(organizationId: string, dbx: DB) {
@@ -261,9 +260,8 @@ async function readRecipeVersions(organizationId: string, dbx: DB) {
   return dbx.select().from(V).where(eq(V.organizationId, organizationId)).orderBy(asc(V.recipeId), asc(V.version));
 }
 /** Une version porte toutes ses lignes : elle compte pour elles. */
-const KEPT_VERSIONS = new LectureGardee<Awaited<ReturnType<typeof readRecipeVersions>>>(
-  (v) => v.reduce((n, r) => n + 1 + r.lines.length, 0),
-  120_000,
+const KEPT_VERSIONS = new LectureGardee<Awaited<ReturnType<typeof readRecipeVersions>>>((v) =>
+  v.reduce((n, r) => n + 1 + r.lines.length, 0),
 );
 
 /** Versions des fiches de l'organisation (K-115), par fiche. Ne vérifie aucun droit : l'appelant le fait. */

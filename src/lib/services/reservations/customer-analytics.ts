@@ -131,7 +131,7 @@ export async function customerAnalysis(
 
   // Liaison avec les ventes : seulement pour qui voit la finance (le CA ne doit pas fuiter par cette page).
   if (canReadResult(ctx) && ids.length) {
-    const res = await getOperatingResult(ctx, ids, period, dbx);
+    const res = await getOperatingResult(ctx, ids, period, dbx, { sansSalaires: true });
     const salesCovers = res.covers.value === null ? null : Number(res.covers.value);
     const both: Partial<FigureOpts> = { sources: [RESA, SALES], evidence: res.covers.evidence };
     // Mêmes jours des deux côtés (C19-150) : une caisse reliée depuis un mois ne se compare pas à douze mois de réservations.

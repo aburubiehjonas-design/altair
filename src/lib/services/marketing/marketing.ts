@@ -906,7 +906,7 @@ export async function campaignReturn(
   const from = parisDate(c.sentAt);
   const end = new Date(Date.parse(`${from}T12:00:00Z`) + (RESULT_DAYS - 1) * 86_400_000).toISOString().slice(0, 10);
   const period = { from, to: end < today ? end : today < from ? from : today };
-  const res = await getOperatingResult(ctx, [c.establishmentId], period, dbx);
+  const res = await getOperatingResult(ctx, [c.establishmentId], period, dbx, { sansSalaires: true });
   const o = {
     period,
     status: "estimated" as const,
