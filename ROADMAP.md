@@ -1,5 +1,7 @@
 # Feuille de route
 
+**27/12/2026 (v0.14850)** : Google, tours 87 et 88 : sujets des avis mieux reconnus, mots-clés et nom du restaurant mieux distingués.
+
 **27/12/2026 (v0.2987.0)** : aide, tours 123 à 125 : huit guides, surtout pour corriger une saisie faite par erreur, et les mots de l'écran expliqués dans le lexique.
 **27/12/2026 (v0.2988.0)** : Marketing, tours 96 à 98 : clients et groupes attendus un jour fermé signalés dans Marketing, plat retiré de la carte jamais publié tout seul, même lien « Réserver » partout.
 
