@@ -13,6 +13,7 @@ describe("C01-128 : « boeuf » trouve « Bœuf » dans les recherches HACCP", (
     for (const q of ["frais saumon", "saumons", "saumon  frais", "port saumon"])
       expect(matchesSearch(r, q), q).toBe(true);
     expect(matchesSearch(r, "saumon fumé")).toBe(false);
+    expect(matchesSearch({ item: "Rillettes", detail: "lot XA4512" }, "Lot A4512")).toBe(false);
   });
   it("allergènes, étiquettes et durées de conservation passent par la même règle", () => {
     for (const f of [

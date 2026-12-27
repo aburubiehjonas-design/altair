@@ -428,7 +428,7 @@ export async function recallOverview(
         contient(RC.brand, like),
         contient(RC.references, like),
         contient(RC.subcategory, like),
-        contientMots([RC.label, RC.brand, RC.references, RC.subcategory], s),
+        contientMots([RC.label, RC.brand, RC.subcategory], s),
         // C01-229 : le n° de lot lu sur l'emballage.
         ...(lot ? [sql`EXISTS (SELECT 1 FROM unnest(${RC.lots}) AS l(v) WHERE l.v ~ ${lot})`] : []),
         ...(digits.length >= 8 ? [sql`${digits.padStart(14, "0")} = ANY(${RC.gtins})`] : []),

@@ -63,7 +63,9 @@ export type HistoryRow = {
 /** Recherche sans accents ni casse dans l'élément et le détail, mots dans n'importe quel ordre ; un n° de lot, quelle que soit sa ponctuation (C01-219). */
 export function matchesSearch(r: Pick<HistoryRow, "item" | "detail">, q: string | null | undefined): boolean {
   const texte = `${r.item} ${r.detail}`;
-  if (trouve(texte, q ?? "") || trouveMots(texte, q ?? "")) return true;
+  if (trouve(texte, q ?? "")) return true;
+  // Un chiffre tapé est un n° de lot : mot à mot, « Lot A4512 » trouvait aussi le lot XA4512.
+  if (!/\d/.test(q ?? "") && trouveMots(texte, q ?? "")) return true;
   const pattern = lotPattern(q ?? "");
   if (!pattern) return false;
   const lot = new RegExp(pattern);

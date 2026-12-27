@@ -498,7 +498,7 @@ export async function searchImportedLot(
         or(
           contient(R.item, like),
           contient(R.detail, like),
-          contientMots([R.item, R.detail], q),
+          /\d/.test(q) ? undefined : contientMots([R.item, R.detail], q),
           lotCite(sql`concat_ws(' · ', ${R.item}, ${R.detail})`, q),
         ),
       ),
