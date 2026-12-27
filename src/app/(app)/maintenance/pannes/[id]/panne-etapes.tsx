@@ -13,7 +13,8 @@ export function Stages({ stage, closed, skipped }: { stage: string; closed: bool
         <span className="font-semibold text-fg">{ISSUE_STAGES[at]?.label}</span>
         <span className="text-muted">
           {" "}
-          · étape {at + 1} sur {ISSUE_STAGES.length}
+          {/* « étape 4 sur 5 » laissait croire qu'il restait quelque chose à faire (C06-255). */}·{" "}
+          {closed ? "terminé" : `étape ${at + 1} sur ${ISSUE_STAGES.length}`}
           {next && `, ensuite : ${next.label.toLowerCase()}`}
         </span>
       </p>

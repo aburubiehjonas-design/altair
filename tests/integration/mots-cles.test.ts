@@ -141,6 +141,43 @@ describe("Mots-clés (v0.677)", () => {
     ).toHaveLength(14);
   });
 
+  it("retire un mot-clé court accepté par la fiche, et compte 30 jours d'avis (tour 70)", async () => {
+    const P = schema.seoProfiles;
+    const [was] = await db.select({ k: P.keywords }).from(P).where(eq(P.establishmentId, est));
+    await db
+      .update(P)
+      .set({ keywords: ["bo", "pizza"] })
+      .where(eq(P.establishmentId, est));
+    expect(await setChosenKeyword(A.ctx, { establishmentId: est, keyword: "bo", on: false })).toEqual(["pizza"]);
+    await db.update(P).set({ keywords: was!.k }).where(eq(P.establishmentId, est));
+
+    const reviews = async (today: string) =>
+      (await getKeywordPlan(A.ctx, est, today, null)).score.parts.some((p) => p.code === "avis");
+    // Dernier avis le 13 décembre : le 11 janvier est le 30e jour, le 12 le 31e.
+    expect(await reviews("2027-01-11")).toBe(true);
+    expect(await reviews("2027-01-12")).toBe(false);
+  });
+
+  it("site en http repris de Google : non touché, il n'empêche pas d'enregistrer le reste de la fiche (tour 70)", async () => {
+    const P = schema.seoProfiles;
+    await db.update(P).set({ website: "http://lelion.example" }).where(eq(P.establishmentId, est));
+    const form = {
+      establishmentId: est,
+      description: "Trattoria à Paris 11e.",
+      cuisines: "italienne",
+      priceRange: "€€€",
+      phone: "",
+      email: "",
+      website: "http://lelion.example",
+      menuUrl: "",
+      links: {},
+      keywords: "pizza",
+    };
+    await expect(saveSeoProfile(A.ctx, form)).rejects.toThrow();
+    const row = await saveSeoProfile(A.ctx, form, undefined, [], new Set(["website"]));
+    expect(row).toMatchObject({ priceRange: "€€€", website: "http://lelion.example" });
+  });
+
   it("refuse un lecteur, une autre organisation et un mot-clé vide", async () => {
     await expect(
       setChosenKeyword({ ...A.ctx, role: "viewer" }, { establishmentId: est, keyword: "x y z", on: true }),

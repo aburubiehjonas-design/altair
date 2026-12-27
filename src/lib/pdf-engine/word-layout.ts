@@ -169,7 +169,8 @@ const sameStyle = (a: Style, b: Style) =>
   a.color === b.color &&
   a.link === b.link &&
   a.mark === b.mark &&
-  a.lift === b.lift;
+  a.lift === b.lift &&
+  a.back === b.back;
 
 /** Couleur dominante d'une zone de la page, null si elle est blanche ou presque. */
 function shadeOf(
@@ -562,7 +563,18 @@ export function pageItems(
       styles.set(w, { ...styles.get(w)!, size, lift: w.sign.lift, ...(mark ? { mark } : {}) });
     }
   }
+  const shade = (b: { x0: number; y0: number; x1: number; y1: number }) => {
+    const color = shadeOf(raster?.image, raster?.scale ?? 1, b, page.scan);
+    return color === raster?.paper ? null : color;
+  };
   if (raster && !page.scan) {
+    // Mots surlignés : la couleur derrière chacun, gardée à la fin seulement si ce n'est pas celle de tout le paragraphe.
+    for (const w of words) {
+      if (page.images.some((m) => cx(w) > m.x && cx(w) < m.x + m.w && cy(w) > m.y && cy(w) < m.y + m.h)) continue;
+      const back = shade(w);
+      // Un surlignage déborde au-dessus des lettres ; l'encre d'une grosse lettre étroite, non.
+      if (back && back === shade({ ...w, y1: w.y0 + 0.12 * (w.y1 - w.y0) })) styles.set(w, { ...styles.get(w)!, back });
+    }
     // Texte clair écrit sur une image : l'image est reprise sans lui, et il serait illisible sur le blanc de la page.
     const paper = parseInt(raster.paper ?? "ffffff", 16);
     for (const w of words) {
@@ -572,10 +584,10 @@ export function pageItems(
     }
   }
   const usual = median(words.map((w) => styles.get(w)!.size));
-  const shade = (b: { x0: number; y0: number; x1: number; y1: number }) => {
-    const color = shadeOf(raster?.image, raster?.scale ?? 1, b, page.scan);
-    return color === raster?.paper ? null : color;
-  };
+
+  /** Mot posé sur le papier : le reste de sa ligne peut être surligné, pas lui. */
+  const onPaper = (w: PlacedWord) =>
+    !!raster && !shade(w) && !onPicture(raster.image, raster.scale, w, parseInt(raster.paper ?? "ffffff", 16));
 
   const runsOf = (lines: PlacedWord[][]): Run[] => {
     const runs: Run[] = [];
@@ -599,7 +611,11 @@ export function pageItems(
         }
         const style = styles.get(w)!;
         // L'espace après un mot souligné, barré ou en exposant ne l'est pas.
-        const outside = glue && ((last?.mark && last.mark !== style.mark) || (last?.lift && !style.lift));
+        const outside =
+          glue &&
+          ((last?.mark && last.mark !== style.mark) ||
+            (last?.lift && !style.lift) ||
+            (last?.back && last.back !== style.back));
         if (glue && last && !outside) last.text += glue;
         add(outside ? glue + w.text : w.text, style);
       }),
@@ -653,24 +669,39 @@ export function pageItems(
     };
   };
 
-  /** Lignes d'un bloc réparties en paragraphes : puce, retrait, ligne courte, changement de taille ou saut plus grand. */
   /** Pictogramme posé devant ou derrière une ligne : chaque ligne qui a le sien est un élément de liste. */
   const iconAt = (b: { y0: number; y1: number }) =>
     page.images.find((m) => m.h < 3 * (b.y1 - b.y0) && Math.abs(m.y + m.h / 2 - cy(b)) < 0.5 * (b.y1 - b.y0));
+  /** Retours à la ligne voulus à coup sûr : le mot suivant tenait au bout de la ligne, et n'y est pas. */
+  const early = (lines: PlacedWord[][], boxes: Box[]) => {
+    const right = Math.max(...boxes.map((b) => b.x1));
+    return lines.slice(1).filter(([next], i) => {
+      const a = boxes[i]!;
+      return right - a.x1 > next!.x1 - next!.x0 + 0.3 * (a.y1 - a.y0);
+    }).length;
+  };
+  const reach = page.blocks.slice(0, 2000).flatMap((b) => (b[0]?.length ? [boxOf(b[0])] : []));
   /**
    * Adresse, titre sur plusieurs lignes : des lignes courtes, de longueurs inégales, alors que la place ne manquait pas.
-   * Leurs retours à la ligne sont voulus.
+   * Leurs retours à la ligne sont voulus. Ils le sont aussi quand un autre texte, parti du même bord, va bien plus loin.
    */
-  const wanted = (boxes: Box[], limit: number) => {
+  const wanted = (lines: PlacedWord[][], boxes: Box[], limit: number) => {
     const [left, right] = [Math.min(...boxes.map((b) => b.x0)), Math.max(...boxes.map((b) => b.x1))];
-    if (boxes.length > 6 || limit - right < 0.35 * (limit - left)) return false;
+    if (limit - right < 0.35 * (limit - left)) return false;
+    if (early(lines, boxes) >= 0.5 * (boxes.length - 1)) return true;
+    if (boxes.length > 6) return false;
+    if (reach.some((b) => Math.abs(b.x0 - left) < 2 && b.x1 <= limit + 2 && b.x1 - right > 0.35 * (limit - left)))
+      return true;
     const full = boxes.slice(0, -1).filter((b) => b.x1 - b.x0 > 0.88 * (right - left)).length;
     return full <= (boxes.length - 1) / 2;
   };
+  /** Lignes d'un bloc réparties en paragraphes : puce, retrait, ligne courte, changement de taille ou saut plus grand. */
   const split = (lines: PlacedWord[][], limit = 0): PlacedWord[][][] => {
     if (lines.length < 2) return [lines];
     const boxes = lines.map(boxOf);
-    if (limit && wanted(boxes, limit)) return lines.map((l) => [l]);
+    // Lettres toutes de même largeur : du code, un ticket, où chaque ligne compte.
+    const typed = lines.every((l) => l.every((w) => /courier|consol|mono|menlo/i.test(styles.get(w)!.font)));
+    if ((typed && early(lines, boxes)) || (limit && wanted(lines, boxes, limit))) return lines.map((l) => [l]);
     const right = Math.max(...boxes.map((b) => b.x1));
     const width = right - Math.min(...boxes.map((b) => b.x0));
     const centered = Math.max(...boxes.map(cx)) - Math.min(...boxes.map(cx)) < 3 && width > 40;
@@ -822,8 +853,9 @@ export function pageItems(
     });
     for (const p of split(lines, Math.min(page.w - margin.right, ...across))) {
       const box = boxOf(p.flat());
+      const marked = p.flat().some((w) => styles.get(w)!.back) && p.flat().some(onPaper);
       const [from, to] = beside ? [at.x0, at.x1] : [margin.left, page.w - margin.right];
-      placed.push({ ...box, item: { ...paragraph(p, from, to, false), shade: shade(box) } });
+      placed.push({ ...box, item: { ...paragraph(p, from, to, false), shade: marked ? null : shade(box) } });
     }
   }
   const insert = (p: Placed) => {
@@ -944,7 +976,7 @@ function onPicture(image: Raster, scale: number, b: Box, paper: number): boolean
   return all > 0 && own < 0.7 * all;
 }
 
-/** Textes clairs qui n'ont plus rien de foncé derrière eux : écrits dans la couleur qui se lit sur la page. */
+/** Textes clairs sans rien de foncé derrière eux : écrits dans une couleur qui se lit ; fond du paragraphe jamais répété. */
 function readable(item: Item, shade: string | null, color: string): Item {
   if (item.kind === "table")
     return {
@@ -954,8 +986,18 @@ function readable(item: Item, shade: string | null, color: string): Item {
         cells: r.cells.map((c) => ({ ...c, content: c.content.map((x) => readable(x, c.shade ?? shade, color)) })),
       })),
     };
-  if (item.kind !== "para" || shade || item.shade || !item.runs.some((r) => r.pale)) return item;
-  return { ...item, runs: item.runs.map((r) => (r.pale ? { ...r, color } : r)) };
+  if (item.kind !== "para") return item;
+  const behind = item.shade ?? shade;
+  if (!item.runs.some((r) => r.back || (r.pale && !behind))) return item;
+  const runs: Run[] = [];
+  for (const { back, ...r } of item.runs) {
+    const marked = back && back !== behind ? back : null;
+    const next: Run = marked ? { ...r, back: marked } : r.pale && !behind ? { ...r, color } : r;
+    const last = runs.at(-1);
+    if (last && sameStyle(last, next)) last.text += next.text;
+    else runs.push(next);
+  }
+  return { ...item, runs };
 }
 
 /** Word refuse d'ouvrir un tableau de plus de 63 colonnes : les dernières se partagent la même. */

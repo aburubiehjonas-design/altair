@@ -1,4 +1,5 @@
 /** Réservations, étape 1 : services, réglages et adresse de la page de réservation en ligne. */
+import { DansLeVolet } from "@/components/ui/dans-le-volet";
 import Link from "next/link";
 import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import type { upcomingExceptions } from "@/lib/services/reservations/reservations-services";
@@ -192,26 +193,28 @@ function ModifierHoraires({ establishmentId, services }: { establishmentId: stri
   return (
     <details className="mb-3">
       <summary className="cursor-pointer text-sm text-accent">Modifier les horaires</summary>
-      <div className="mt-3 space-y-4">
-        {services.map((x) => (
-          <ServiceForm
-            key={x.id}
-            establishmentId={establishmentId}
-            initial={{
-              id: x.id,
-              name: x.name,
-              weekdays: x.weekdays,
-              firstTime: x.firstTime,
-              lastTime: x.lastTime,
-              slotMinutes: x.slotMinutes,
-              slotCapacity: x.slotCapacity ? String(x.slotCapacity) : "",
-              serviceCapacity: x.serviceCapacity ? String(x.serviceCapacity) : "",
-              durationMinutes: x.durationMinutes,
-              active: x.active,
-            }}
-          />
-        ))}
-      </div>
+      <DansLeVolet>
+        <div className="mt-3 space-y-4">
+          {services.map((x) => (
+            <ServiceForm
+              key={x.id}
+              establishmentId={establishmentId}
+              initial={{
+                id: x.id,
+                name: x.name,
+                weekdays: x.weekdays,
+                firstTime: x.firstTime,
+                lastTime: x.lastTime,
+                slotMinutes: x.slotMinutes,
+                slotCapacity: x.slotCapacity ? String(x.slotCapacity) : "",
+                serviceCapacity: x.serviceCapacity ? String(x.serviceCapacity) : "",
+                durationMinutes: x.durationMinutes,
+                active: x.active,
+              }}
+            />
+          ))}
+        </div>
+      </DansLeVolet>
     </details>
   );
 }

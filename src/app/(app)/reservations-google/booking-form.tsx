@@ -1,4 +1,5 @@
 "use client";
+import { DansLeVolet } from "@/components/ui/dans-le-volet";
 import { deNom } from "@/lib/format/lieu";
 import { OpenedSince, useLoadedAt } from "@/components/ui/opened-since";
 import { useState, type ReactNode } from "react";
@@ -133,28 +134,30 @@ export function AddBooking({
   return (
     <details data-add-booking id="ajouter" open={open} className="scroll-mt-20">
       <summary className={`${buttonClass} cursor-pointer list-none`}>Ajouter une réservation</summary>
-      <div className="mt-3 rounded-card border border-border bg-surface p-5">
-        <ActionForm action={addBookingAction} hidden={{ establishmentId }} submit="Ajouter" reset uneFois>
-          {from && (
-            <p className="text-sm text-muted">
-              Demande de groupe{from.name ? ` ${deNom(from.name)}` : ""} : indiquez l&apos;heure.
-            </p>
-          )}
-          <Fields k="rg-new" today={today} v={from ?? undefined} />
-          <div className="max-w-48">
-            <Label htmlFor="rg-new-source">Prise</Label>
-            <Select id="rg-new-source" name="source" defaultValue="telephone">
-              <option value="telephone">Au téléphone</option>
-              <option value="sur_place">Sur place</option>
-              <option value="email">Par e-mail</option>
-            </Select>
-          </div>
-          <Check name="sendEmail" on>
-            Envoyer la confirmation si l&apos;e-mail est rempli
-          </Check>
-          <Check name="force">Accepter quand même si c&apos;est complet ou fermé</Check>
-        </ActionForm>
-      </div>
+      <DansLeVolet ouvert={open}>
+        <div className="mt-3 rounded-card border border-border bg-surface p-5">
+          <ActionForm action={addBookingAction} hidden={{ establishmentId }} submit="Ajouter" reset uneFois>
+            {from && (
+              <p className="text-sm text-muted">
+                Demande de groupe{from.name ? ` ${deNom(from.name)}` : ""} : indiquez l&apos;heure.
+              </p>
+            )}
+            <Fields k="rg-new" today={today} v={from ?? undefined} />
+            <div className="max-w-48">
+              <Label htmlFor="rg-new-source">Prise</Label>
+              <Select id="rg-new-source" name="source" defaultValue="telephone">
+                <option value="telephone">Au téléphone</option>
+                <option value="sur_place">Sur place</option>
+                <option value="email">Par e-mail</option>
+              </Select>
+            </div>
+            <Check name="sendEmail" on>
+              Envoyer la confirmation si l&apos;e-mail est rempli
+            </Check>
+            <Check name="force">Accepter quand même si c&apos;est complet ou fermé</Check>
+          </ActionForm>
+        </div>
+      </DansLeVolet>
     </details>
   );
 }

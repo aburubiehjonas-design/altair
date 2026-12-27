@@ -86,7 +86,7 @@ export function ControlerAssiette({ est, dishes, today }: { est: string; dishes:
           </div>
         </fieldset>
         <div>
-          <Label htmlFor="q-c">Remarque (obligatoire si le dressage ne va pas)</Label>
+          <Label htmlFor="q-c">Remarque (obligatoire si le dressage ou la température ne va pas)</Label>
           <textarea
             id="q-c"
             name="comment"

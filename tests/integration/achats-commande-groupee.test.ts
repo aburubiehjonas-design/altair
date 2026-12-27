@@ -9,7 +9,7 @@ import { createProduct } from "@/lib/services/purchasing/products";
 import { saveStockSettings } from "@/lib/services/purchasing/stocks-niveaux";
 import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
 import { cancelOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
-import { deleteDraftOrder } from "@/lib/services/purchasing/orders-reception";
+import { deleteDraftOrder, receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { orderEmailText } from "@/lib/services/purchasing/orders-envoi";
 import {
@@ -21,6 +21,7 @@ import {
   getOrderGroup,
   groupEmailText,
   listOrderGroups,
+  rescheduleOrderGroup,
   sendOrderGroup,
   setOrderGroupDate,
 } from "@/lib/services/purchasing/order-groups";
@@ -28,6 +29,9 @@ import { prepareFromTemplate, runOrderTemplates, saveOrderTemplate } from "@/lib
 import { setSupplierCustomerRefs } from "@/lib/services/purchasing/supplier-customer-refs";
 import { savePurchaseControl } from "@/lib/services/purchasing/purchase-settings";
 import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
+import { convertItemToContentUnit } from "@/lib/services/purchasing/product-content-unit";
+import { addDays } from "@/lib/finance";
+import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Audit 360° Achats, tour 3 : commandes groupées et récurrentes. Données fictives.
@@ -454,5 +458,44 @@ describe("Arrêt au milieu (tour 23)", () => {
     await runOrderTemplates();
     expect(await db.select().from(schema.notifications)).toHaveLength(titles.length);
     await setSupplierArchived(A.ctx, habituel, false);
+  });
+});
+
+describe("Commande groupée livrée un autre jour, produit passé au litre (CMD-331, CMD-332)", () => {
+  it("les bons encore attendus changent de date ; un bon reçu garde ses fûts et compte en litres dans le total", async () => {
+    const fut = (
+      await createProduct(A.ctx, { name: "Fût blonde 30L", unit: "fût", category: "beverage", catalogPriceHt: "60" })
+    ).id;
+    await setSupplierCustomerRefs(A.ctx, habituel, [{ establishmentId: e2, customerRef: "HAB-CLI" }]);
+    const day = addDays(todayParis(), 3);
+    const { id } = await createOrderGroup(A.ctx, {
+      supplierId: habituel,
+      expectedDate: day,
+      establishmentIds: [e1, e2, e3],
+      prefill: false,
+    });
+    await expect(rescheduleOrderGroup(A.ctx, id, addDays(day, 1))).rejects.toThrow("Validez d'abord");
+    for (const { order } of (await getOrderGroup(A.ctx, id)).orders)
+      await saveOrderDraft(A.ctx, order.id, {
+        expectedDate: day,
+        lines: [{ itemId: fut, amount: "2", unitPriceHt: "60" }],
+      });
+    await sendOrderGroup(A.ctx, id, todayParis());
+    const [first, second_, third] = (await getOrderGroup(A.ctx, id)).orders;
+    await receiveOrder(A.ctx, first!.order.id, {
+      receivedDate: todayParis(),
+      lines: [{ lineId: first!.lines[0]!.line.id, receivedQuantity: "2", receivedUnitPriceHt: "60" }],
+    } as never);
+    await cancelOrder(A.ctx, third!.order.id, "fermeture");
+    expect(await rescheduleOrderGroup(A.ctx, id, addDays(day, 1))).toBe(1);
+    await expect(rescheduleOrderGroup(A.ctx, id, addDays(day, 1))).rejects.toThrow("déjà prévue");
+    await convertItemToContentUnit(A.ctx, fut);
+    const after = await getOrderGroup(A.ctx, id);
+    expect(after.group.expectedDate).toBe(addDays(day, 1));
+    expect(after.orders.map((o) => [o.order.id, o.order.expectedDate, o.lines[0]!.unit])).toEqual([
+      [first!.order.id, day, "fût"],
+      [second_!.order.id, addDays(day, 1), "L"],
+    ]);
+    expect(after.items.map((i) => `${i.quantity} ${i.unit}`)).toEqual(["120 L"]);
   });
 });

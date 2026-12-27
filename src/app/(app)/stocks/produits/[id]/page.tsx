@@ -173,7 +173,7 @@ export default async function ProductPage({
       )}
       <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_1.3fr]">
         <StockEnContinu item={item} r={r} est={est} estName={estName} canManage={canManage} />
-        <Mouvements moves={moves} unit={item.unit} central={isCentralPurchasing(s.user)} />
+        <Mouvements moves={moves} central={isCentralPurchasing(s.user)} />
       </div>
       {canManage && est && (
         <Card className="mt-6 max-w-2xl">

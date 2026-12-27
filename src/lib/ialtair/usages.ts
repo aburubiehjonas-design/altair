@@ -17,7 +17,12 @@ const CONSERVATION = {
   url: "https://entreprendre.service-public.gouv.fr/vosdroits/F10029",
 };
 /** « Combien de temps garder… », « conserver … combien de temps » : un document, et non un aliment. */
-const GARDER = [mots("gard\\w*|conserv\\w*|archiv\\w*"), mots("combien de temps|combien d annees|duree|jusqu a quand")];
+const GARDER = [
+  mots("gard\\w*|conserv\\w*|archiv\\w*"),
+  mots(
+    "combien de temps|combien d annees|duree|jusqu a quand|(?:dois je|je dois|doit on|on doit|faut il) (?:les |le |la )?(?:garder|conserver|archiver)",
+  ),
+];
 
 const SANS_CHAUFFAGE = {
   titre: "Pas de chauffage",
@@ -1101,7 +1106,9 @@ const USAGES: readonly RegleDite[] = [
       mots("(?:paye\\w*|payer|paie|salaires?|recuper\\w*)"),
       mots("salariee?s?|equipe|employee?s?|serveu\\w+|cuisini\\w+|sans payer|salaires?|recuper\\w*|personnel|extras?"),
     ],
-    sauf: mots("combien|double|1er mai|travaille\\w*"),
+    sauf: mots(
+      "combien|double|1er mai|travaille\\w*|entre|semaines?|(?:une |deux |trois |\\d+ |quelques |plusieurs )jours|quinzaine|vacances|du \\d+ .*au \\d+",
+    ),
     dit: {
       titre: "Fermer un jour férié et payer l'équipe",
       texte:
@@ -2016,14 +2023,14 @@ const USAGES: readonly RegleDite[] = [
     si: [
       ...GARDER,
       mots(
-        "registres? de securite|rapports?|controles?|verifications?|extincteurs?|ramonages?|commission de securite|duerp|document unique",
+        "registres? de securite|rapports?|bons? d intervention|controles?|verifications?|extincteurs?|ramonages?|commission de securite|duerp|document unique",
       ),
     ],
     sauf: mots("haccp|temperatures?|hygiene|alimentaires?|produits?|releves?|cameras?"),
     dit: {
       titre: "Garder les rapports de sécurité",
       texte:
-        "5 ans pour les rapports de vérification et de contrôle, et toujours les deux derniers, même plus anciens. Le document unique se garde 40 ans, avec toutes ses versions. Dans ALTAIR, les lignes du registre et les versions publiées restent. Source : Code du travail, articles D4711-3 et R4121-4.",
+        "5 ans pour les rapports de vérification et de contrôle, et toujours les deux derniers, même plus anciens. Rangez avec eux les bons d'intervention des dépanneurs : ils servent aussi pour la garantie. Le document unique se garde 40 ans, avec toutes ses versions. Dans ALTAIR, les lignes du registre et les versions publiées restent. Source : Code du travail, articles D4711-3 et R4121-4.",
       source: {
         label: "Code du travail, article D4711-3",
         url: "https://code.travail.gouv.fr/code-du-travail/d4711-3",
@@ -2832,7 +2839,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "manqu\\w*|oublie|oublies|pas tout recu|(?:moins|pas) (?:que |ce qui (?:etait|est) |autant que )?(?:prevue?s?|commandee?s?)|(?:est|etait|encore|toujours) incomplete?s?",
+        "manqu\\w*|oublie|oublies|pas tout recu|(?:moins|pas) (?:que |ce qui (?:etait|est) |autant que )?(?:prevue?s?|commandee?s?)|(?:est|etait|encore|toujours|livraison|commande) incomplete?s?",
       ),
       mots("livraisons?|livreu\\w*|livre|livree?s?"),
     ],
@@ -3173,6 +3180,36 @@ const USAGES: readonly RegleDite[] = [
       texte:
         "Libérez la table dans Réservations, puis appelez les personnes sur liste d'attente. Revoyez la mise en place et les commandes du jour, et l'équipe prévue si le service devient trop calme. Un acompte versé se règle selon le devis signé. Pour la prochaine fois : confirmez les grandes tables la veille, et demandez un acompte écrit.",
       page: { href: "/reservations-google", label: "Ouvrir les réservations" },
+    },
+  },
+  {
+    si: [
+      mots("permis d exploitation|permis (?:\\w+ ){0,3}alcools?"),
+      mots("(?:combien de temps|duree?|dure|valable|validite|renouvel\\w*|refaire|expire\\w*)"),
+    ],
+    sauf: mots("mon permis|le mien"),
+    dit: {
+      titre: "Durée du permis d'exploitation",
+      texte:
+        "Le permis d'exploitation est valable 10 ans. Avant la fin, suivez la formation de mise à jour pour le prolonger : sans elle, vous perdez votre licence de restaurant. Source : Service-Public Entreprendre.",
+      source: {
+        label: "Service-Public Entreprendre, ouvrir un restaurant",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F33794",
+      },
+      page: { href: "/administratif/documents", label: "Noter la date dans vos documents" },
+    },
+  },
+  {
+    si: [
+      mots("service|soiree|midi"),
+      mots("nul|nulle|catastroph\\w*|rate|ratee|horrible|desastr\\w*|galere|mal passee?"),
+    ],
+    sauf: mots("combien|pourquoi|clients? (?:dit|ecrit)|avis|ca|chiffre|pas (?:nul|catastroph\\w*)"),
+    dit: {
+      titre: "Un service qui s'est mal passé",
+      texte:
+        "Réunissez l'équipe cinq minutes, au calme, avant le service suivant. Demandez à chacun ce qui a bloqué : trop de monde, une absence, une rupture, une machine en panne ou un manque de préparation. Choisissez une seule chose à changer et dites qui s'en occupe. Pour voir les chiffres, demandez-moi « Compte rendu d'hier ».",
+      certitude: "partielle",
     },
   },
   {
@@ -3532,6 +3569,35 @@ const USAGES: readonly RegleDite[] = [
       texte:
         "Appelez le 17 si c'est en cours. Ne touchez à rien, portez plainte, puis prévenez votre assurance tout de suite : le délai est écrit dans le contrat, et il est court pour un vol. Gardez la liste de ce qui manque, les factures et les images. Si un téléphone ou une tablette a disparu, déconnectez-le d'ALTAIR.",
       page: { href: "/aide/deconnecter-un-appareil-perdu", label: "Déconnecter un appareil perdu" },
+    },
+  },
+  {
+    si: [
+      mots("conges? (?:de )?maternite|conge mat|enceintes?|grossesse|accouche\\w*"),
+      mots("quand|durees?|dure|combien de (?:temps|semaines|jours|mois)|longtemps|commence\\w*|arrete\\w*|debut"),
+    ],
+    sauf: mots("clientes?|table|planning|qui|revient|reprend|retour\\w*|rentre|rassis"),
+    dit: {
+      titre: "Durée du congé maternité",
+      texte:
+        "Pour un premier ou un deuxième enfant : 16 semaines, dont 6 avant la date prévue et 10 après. À partir du troisième : 26 semaines, dont 8 avant et 18 après. Plus pour des jumeaux. Au moins 8 semaines d'arrêt sont obligatoires, dont 6 après la naissance. Son médecin peut l'arrêter plus tôt. Source : Service-Public.",
+      page: { href: "/equipe/conges", label: "Noter le congé" },
+      source: {
+        label: "Service-Public, congé de maternité dans le privé",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F207",
+      },
+    },
+  },
+  {
+    si: [
+      mots("confiance|fiables?|exacts?|justes?|croire|surs?"),
+      mots("(?:ce|ces|cette|tes|vos) (?:chiffres?|calculs?|reponses?|resultats?)|altair"),
+    ],
+    sauf: mots("caisse|comptable|inventaire|combien|\\d+"),
+    dit: {
+      titre: "Peut-on se fier à un chiffre ?",
+      texte:
+        "Chaque réponse dit d'où vient le chiffre et s'il est sûr, partiel ou absent. « Sûr » : les données nécessaires sont là. « Partiel » : il en manque, et je dis lesquelles. Un résultat estimé n'est jamais celui de votre comptable. Pour un chiffre précis, posez la question, puis « D'où vient ce chiffre ? ».",
     },
   },
   {
@@ -4152,14 +4218,204 @@ const USAGES: readonly RegleDite[] = [
       certitude: "sure",
     },
   },
+  {
+    si: [mots("justificatif de depense perdu")],
+    dit: {
+      titre: "Un justificatif de dépense perdu",
+      texte:
+        "Demandez un duplicata au fournisseur ou au magasin : avec la date, le montant et votre nom ou votre carte, il le retrouve en général. Regardez aussi vos e-mails et l'espace client. En attendant, gardez la ligne de la banque et notez à quoi la dépense a servi : elle prouve le paiement, mais ne remplace pas une facture, surtout pour la TVA. S'il reste introuvable, dites-le à votre comptable.",
+      page: { href: "/achats/factures", label: "Voir les factures" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("(?:couts?|prix) (?:de |d )(?:la |une )?reparations?|combien coute(?:ra)? (?:la |une )?reparation")],
+    sauf: mots("mois|annee|semaine|hier|total"),
+    dit: {
+      titre: "Le prix d'une réparation",
+      texte:
+        "Je ne peux pas l'estimer : cela dépend de la pièce, du déplacement et de la garantie. Demandez un devis écrit avant toute intervention, avec le prix du déplacement même si la réparation ne se fait pas. Vérifiez d'abord la garantie et le contrat d'entretien. Si la réparation dépasse la moitié du prix d'un appareil neuf, comparez : c'est un repère d'usage. Pour ce qui a déjà été dépensé, demandez « Combien j'ai dépensé en réparations ? ».",
+      page: { href: "/administratif/pannes", label: "Voir les pannes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("acces pour le comptable ou un associe")],
+    dit: {
+      titre: "Donner un accès à votre comptable ou à un associé",
+      texte:
+        "Oui. Dans « Équipe et accès », touchez « Inviter un membre », tapez son nom et son e-mail, puis choisissez ce qu'il peut voir, module par module. Il reçoit un lien pour créer son mot de passe. Pour un comptable, laissez-lui seulement la lecture des finances. Ne lui donnez jamais votre mot de passe.",
+      page: { href: "/administration/membres", label: "Équipe et accès" },
+    },
+  },
+  {
+    si: [
+      mots("clients?|clientes?|tables?|enfants?|quelqu un"),
+      mots("allergiques?|allergie|intolerante?s?|coeliaques?|diabetiques?"),
+      mots(
+        "je (?:lui |leur )?(?:sers|propose|donne|fais|conseille|dis)|on (?:lui |leur )?(?:sert|propose|donne|fait)|veut|voudrait|demande|(?:peut|peuvent) (?:il |elle |ils )?manger|que faire|quoi",
+      ),
+    ],
+    sauf: mots("malaise|gonfle|respire\\w*|epipen|crise|urgence|combien|quels? plats|lesquels|boutons?|vomi\\w*"),
+    dit: {
+      titre: "Un client avec une allergie ou un régime",
+      texte:
+        "Ne devinez jamais. Demandez-lui ce qu'il ne peut pas manger, même en petite trace, puis vérifiez chaque ingrédient avec la cuisine : sauces, bouillons, pain, huile de friture, décor. Préparez son assiette à part, avec un plan et des ustensiles propres. Si vous n'êtes pas sûr, dites-le lui et proposez un produit simple ou emballé avec son étiquette. Pour un diabétique, c'est lui qui choisit : dites ce qui est sucré. S'il se sent mal après avoir mangé, appelez le 15 ou le 112.",
+      page: { href: "/haccp/allergenes", label: "Voir les allergènes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("payer seulement ce qui est arrive")],
+    dit: {
+      titre: "Payer une livraison incomplète",
+      texte:
+        "Payez ce que vous avez reçu, pas ce qui manque. Le bon de livraison annoté et vos photos servent de preuve. Demandez un avoir ou une facture corrigée avant de régler. Si la facture est déjà payée ou prélevée, demandez un avoir pour la prochaine. Ne bloquez pas toute la facture sans l'écrire au fournisseur : la partie reçue reste due à la date prévue.",
+      page: { href: "/achats/avoirs", label: "Voir les avoirs" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("chute d un client qui paie")],
+    dit: {
+      titre: "Un client blessé : qui paie ?",
+      texte:
+        "Prévenez vite votre assurance : c'est la responsabilité civile professionnelle qui prend en charge ce genre d'accident, si votre responsabilité est retenue. Ne promettez rien et ne signez rien avant sa réponse. Notez l'heure, le lieu, l'état du sol ou de l'escalier, prenez des photos et gardez les noms des témoins. Le délai pour déclarer est écrit dans votre contrat, souvent cinq jours ouvrés.",
+      page: { href: "/administratif/documents", label: "Voir vos documents" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:toucher?|verser?|sortir|prendre|recuperer?|distribuer?|partager?)"),
+      mots("(?:mes |les |mon |le |nos )?(?:benefices?|dividendes?)"),
+    ],
+    sauf: mots("combien|quel est|impots?"),
+    dit: {
+      titre: "Toucher les bénéfices",
+      texte:
+        "En société, après la fin de l'année : le comptable arrête les comptes, puis les associés votent la part versée en dividendes. Avant, les pertes passées et une réserve obligatoire peuvent en prendre une partie. En entreprise individuelle, vous prélevez librement, mais gardez de quoi payer les impôts et les cotisations. Un bon mois ne suffit pas : regardez l'argent en banque et les paiements à venir. Voyez le montant avec votre expert-comptable.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("poubelles?|bacs?|dechets|ordures|encombrants"), mots("quand|quel jour|quelle heure|a quelle")],
+    sauf: mots("sent\\w*|pue\\w*|odeurs?|nettoy\\w*|combien"),
+    dit: {
+      titre: "Le jour des poubelles",
+      texte:
+        "Je ne connais pas les jours de collecte : votre mairie les donne, par adresse et par type de bac. Sortez les bacs le moins tôt possible et rentrez-les après le passage, car une ville peut mettre une amende. Notez le jour dans le nettoyage pour que l'équipe y pense.",
+      page: { href: "/haccp/nettoyage", label: "Ouvrir le nettoyage" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("four|plaques?|friteuse|plancha|salamandre|lave (?:vaisselle|verres)|cafetiere|machine a cafe"),
+      mots(
+        "(?:met|prend|mettent|prennent) (?:trop de |du |beaucoup de |trop |plus de )temps|(?:chauffe|marche|tourne) (?:mal|lentement|moins bien|trop lentement)|trop lente?|lente? a",
+      ),
+    ],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Un appareil qui chauffe mal",
+      texte:
+        "Regardez le plus simple : porte qui ferme mal, joint usé, tartre, filtre ou brûleur encrassé, trop d'appareils sur la même prise. Nettoyez-le une fois froid et débranché. Si cela continue, signalez la panne avant qu'il s'arrête en plein service. En attendant, contrôlez la température au cœur des plats avec une sonde : un four faible cuit moins que ce qu'il affiche. Au gaz, une flamme jaune ou une odeur : coupez, aérez et appelez.",
+      page: { href: "/administratif/pannes", label: "Signaler la panne" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("livreurs?|coursiers?"), mots("attend\\w*|patiente\\w*|s impatiente|perd patience")],
+    sauf: mots("combien|commandes? attendues?"),
+    dit: {
+      titre: "Un livreur qui attend",
+      texte:
+        "Dites-lui un délai vrai, puis faites passer sa commande avant celles qui viennent d'arriver. Si elle dépasse dix minutes de plus, prévenez la plateforme sur la tablette, et mettez le service en pause si la cuisine est débordée. Vérifiez le contenu et les boissons avant de fermer le sac. Si cela arrive souvent, allongez le temps de préparation annoncé.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:veut|demande|voudrait|reclame|si j augmente|augmenter|je donne|je lui donne)"),
+      mots("\\d+ ?(?:euros?|€) (?:de |en )?plus|\\d+ ?(?:euros?|€) d augmentation|augmentation de \\d+ ?(?:euros?|€)"),
+      mots("par mois|mensuels?|sur (?:son |le )?salaire|d augmentation|augmentation"),
+    ],
+    sauf: mots("loyer|proprietaire|fournisseurs?|clients?|heure|smic"),
+    dit: {
+      titre: "Une augmentation demandée",
+      texte:
+        "Demandez d'abord s'il parle de brut ou de net : 200 € net coûtent bien plus que 200 € brut. Sur un an, comptez douze mois, puis ajoutez les cotisations de l'employeur, que votre cabinet de paie vous donnera pour ce salaire. Comparez avec le coût d'un départ : annonce, extra, formation. Vous pouvez aussi proposer une prime ou une hausse en deux fois. Demandez-moi « Combien coûte un salarié à 2 200 € brut ? » pour situer.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("debrancher l appareil froid")],
+    dit: {
+      titre: "Débrancher un appareil froid",
+      texte:
+        "Pas tant qu'il est plein et qu'il refroidit : débranché, il se réchauffe vite. Mesurez la température. Si elle est bonne, gardez-le branché et appelez le dépanneur. S'il sent le brûlé, fume ou fait des étincelles, coupez-le tout de suite sans toucher la prise abîmée. Dans tous les cas, avant de le couper, déplacez les produits dans un autre appareil froid et notez leur température.",
+      page: { href: "/administratif/pannes", label: "Signaler la panne" },
+    },
+  },
+  {
+    si: [mots("retirer un plat qui se vend mal")],
+    dit: {
+      titre: "Retirer un plat de la carte",
+      texte:
+        "Pas sur les ventes seules. Un plat peu vendu peut rapporter plus qu'un autre, attirer une table entière ou servir à écouler un produit. Regardez sa marge, puis essayez deux semaines avec un autre nom, une autre place sur la carte ou une proposition à voix haute. S'il ne bouge pas, retirez-le, écoulez son stock en plat du jour et mettez la caisse à jour le même jour.",
+      page: { href: "/menus", label: "Voir la carte" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("faire rentrer un salarie pas en etat")],
+    dit: {
+      titre: "Renvoyer chez lui un salarié ivre",
+      texte:
+        "Oui, il ne doit pas travailler dans cet état, mais ne le laissez pas repartir seul ni conduire : vous devez veiller à sa sécurité. Appelez un proche ou un taxi, et gardez-le au calme en attendant. S'il ne répond plus bien, vomit ou dort sans se réveiller, appelez le 15. Notez l'heure, les faits et les témoins. La paie de ces heures et une sanction se voient ensuite avec votre cabinet de paie.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("cdd|contrat a duree determinee"), mots("renouvel\\w*|prolong\\w*|reconduire|repousser")],
+    sauf: mots("essai|combien de (?:salaries?|contrats?|cdd)|liste|quels?|date|quand"),
+    dit: {
+      titre: "Renouveler un CDD",
+      texte:
+        "Oui, en général deux fois au plus, et sans dépasser la durée maximale, souvent 18 mois en tout. Faites signer un avenant avant la fin du contrat en cours, sauf si le contrat prévoyait déjà le renouvellement. S'il continue à travailler après la date sans avenant, il passe en CDI. Un accord de branche peut prévoir autre chose : vérifiez avec votre cabinet de paie.",
+      source: {
+        label: "Service-Public, renouvellement d'un CDD",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F38",
+      },
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:je veux|on veut|j aimerais|comment|je peux|envie de|commencer a) (?:\\w+ )?(?:vendre|proposer|faire|lancer)",
+      ),
+      mots("(?:a |de la vente a |vente a )emporter"),
+    ],
+    sauf: mots("combien|alcools?|vins?|bieres?|tva|ventes"),
+    dit: {
+      titre: "Se lancer dans la vente à emporter",
+      texte:
+        "Commencez petit : cinq plats qui voyagent bien, un créneau de retrait et un seul moyen de commander. Calculez l'emballage dans le coût de chaque plat. Affichez les prix et les allergènes, notez la date et la façon de réchauffer. Le chaud part à 63 °C au moins, le froid à 4 °C au plus. Créez ces ventes à part dans la caisse, car la TVA peut changer : demandez-moi « Quelle TVA pour un plat à emporter ? ». Pour l'alcool, il faut une licence.",
+      page: { href: "/menus", label: "Voir la carte" },
+      certitude: "partielle",
+    },
+  },
   // « Je peux fermer pour les fêtes sans payer l'équipe ? » : les salaires, et non la banque.
   {
     si: [
       mots("ferm(?:e|er|eture|ons|es)"),
       mots(
-        "(?:sans|dois(?: je)?|obliger? de|faut(?: il)?|je|continuer a) (?:\\w+ )?(?:payer?|paies?)|conges? (?:payes|imposes?)|imposer",
+        "(?:sans|dois(?: je)?|obliger? de|faut(?: il)?|je|continuer a) (?:\\w+ )?(?:payer?|paies?)|conges? (?:payes|imposes?)|imposer|(?:sont|est|seront|sera|ils? (?:sont|est)) (?:\w+ )?payee?s?",
       ),
-      mots("equipe|salariee?s?|employee?s?|personnel|salaires?|serveurs?|cuisiniers?|conges?"),
+      mots("equipes?|salariee?s?|employee?s?|personnel|salaires?|serveurs?|cuisiniers?|conges?"),
     ],
     sauf: mots("combien|coute|coutera|definitivement|banque|assez"),
     dit: {
@@ -4282,6 +4538,117 @@ const USAGES: readonly RegleDite[] = [
         "Un inventaire encore ouvert se corrige directement : changez la quantité, puis validez. S'il est déjà validé, il ne se modifie plus : ouvrez un nouvel inventaire à la date du jour, comptez de nouveau les produits qui étaient faux, puis validez.",
       page: { href: "/aide/corriger-un-inventaire-valide", label: "Corriger un inventaire validé" },
       certitude: "sure",
+    },
+  },
+  // « Une assiette est tombée, je la compte ? » : une perte à noter, et non le compte en banque.
+  {
+    si: [
+      mots("assiettes?|plats?|verres?|bouteilles?|plateaux?|cagettes?|bacs?"),
+      mots("tombe(?:e|es|r)?|renversee?s?|fait tomber|echappee?s?"),
+    ],
+    sauf: mots("combien|clients?|cliente|blesse\\w*|coupe\\w*|main|doigt"),
+    dit: {
+      titre: "Noter une perte ou une casse",
+      texte:
+        "Oui, notez-la : sinon le stock compte encore un produit qui n'est plus là, et votre coût des plats est faux. Pour la nourriture, notez le produit, la quantité et la raison « casse ». La vaisselle ne passe pas dans les pertes : gardez la facture de remplacement. Ramassez tout de suite les morceaux et jetez les aliments ouverts à côté.",
+      page: { href: "/aide/declarer-une-perte", label: "Déclarer une perte" },
+      certitude: "partielle",
+    },
+  },
+  // « Il y a un bug dans le planning » : un défaut du site, et non l'équipe du jour.
+  {
+    si: [
+      mots("bugs?|bugue?|erreur d affichage|(?:signaler|dire|remonter) (?:un |une )?(?:probleme|bug|erreur)"),
+      mots("planning|page|pointeuse|altair|site|appli\\w*|module|tableau de bord|stock|menu"),
+    ],
+    sauf: mots("caisse|four|frigo\\w*"),
+    dit: {
+      titre: "Un problème dans ALTAIR",
+      texte:
+        "Rechargez la page, puis réessayez. Si le problème reste, écrivez à l'équipe ALTAIR : donnez le nom de la page, ce que vous avez fait, ce que vous voyez et l'heure. Une photo de l'écran aide.",
+      page: { href: "/idees", label: "Écrire à l'équipe ALTAIR" },
+      certitude: "partielle",
+    },
+  },
+  // « Je mets quoi dans l'annonce ? » : ce qu'une offre d'emploi doit dire.
+  {
+    si: [
+      mots("annonces?|offres? d emploi"),
+      mots("rediger|redige|ecrire|ecris|mets|mettre|faire|contenir|contient|comment|exemple|modele"),
+    ],
+    sauf: mots("combien|(?:redige|ecris)(?: moi)? (?:une |l |mon |un )?(?:annonce|offre)"),
+    dit: {
+      titre: "Écrire une offre d'emploi",
+      texte:
+        "Dites le poste, le contrat, les heures par semaine, les jours de repos, le salaire et le quartier. Ajoutez deux ou trois tâches précises, l'expérience demandée et ce que vous offrez : repas, mutuelle, repos de suite. Finissez par un nom et un numéro. N'écrivez aucun critère d'âge, de sexe, d'origine ou de santé : c'est interdit.",
+      page: { href: "/equipe/nouveau", label: "Ajouter un salarié" },
+      certitude: "partielle",
+    },
+  },
+  // « Je peux négocier mon loyer ? » : la démarche, et non le montant.
+  {
+    si: [mots("(?:re)?negoci\\w*|faire baisser|baisser"), mots("loyer|bail")],
+    sauf: mots("combien (?:de|j)|charges"),
+    dit: {
+      titre: "Négocier le loyer",
+      texte:
+        "Oui, vous pouvez toujours le demander. Relisez d'abord votre bail : date de fin, façon dont le loyer change et dernière hausse. Écrivez ensuite au propriétaire avec des faits : loyers du quartier, travaux que vous avez payés, baisse de passage. Demandez une baisse limitée dans le temps ou un mois offert, c'est souvent plus facile à obtenir. Au renouvellement, faites-vous aider par un avocat.",
+      page: { href: "/administratif/documents", label: "Retrouver le bail" },
+      certitude: "partielle",
+    },
+  },
+  // « On a cassé une vitre » : la sécurité et l'assurance, et non une perte de stock.
+  {
+    si: [
+      mots("vitres?|vitrines?|fenetres?|porte vitree|baie vitree|miroirs?"),
+      mots("casse\\w*|brise\\w*|fele\\w*|explose\\w*|vandalis\\w*"),
+    ],
+    sauf: mots("combien|blesse\\w*|coupe\\w*|doigt|main|livreurs?|froid\\w*|refriger\\w*"),
+    dit: {
+      titre: "Une vitre cassée",
+      texte:
+        "Éloignez tout le monde et ramassez le verre avec des gants. Jetez les aliments ouverts à côté. Prenez des photos, puis appelez un vitrier pour une fermeture provisoire. Prévenez votre assurance vite : beaucoup de contrats couvrent le bris de glace, avec un délai court. Si quelqu'un l'a fait exprès, portez plainte.",
+      page: { href: "/administratif/documents", label: "Retrouver l'assurance" },
+      certitude: "partielle",
+    },
+  },
+  // « Je peux refuser la livraison ? » : les motifs, et non la liste attendue.
+  {
+    si: [mots("refuser|(?:je|on) refuse|renvoyer|retourner"), mots("livraisons?|colis|marchandises?")],
+    sauf: mots("combien|clients?|uber\\w*|deliveroo"),
+    dit: {
+      titre: "Refuser une livraison",
+      texte:
+        "Oui, si le froid n'est pas bon, si un emballage est ouvert, si une date est dépassée ou si ce n'est pas votre commande. Refusez seulement les produits concernés, écrivez la raison sur le bon et faites-le signer. Prenez une photo, puis prévenez le fournisseur par écrit le jour même. Un simple retard ne suffit pas toujours : relisez vos conditions de vente.",
+      page: { href: "/haccp", label: "Noter la réception" },
+      certitude: "partielle",
+    },
+  },
+  // « On a trop de réservations, je peux en refuser ? » : la façon de faire.
+  {
+    si: [mots("refuser|(?:je|on) refuse|bloquer|limiter|fermer|arreter"), mots("reservations?|resas?")],
+    sauf: mots("combien|annule\\w*"),
+    dit: {
+      titre: "Refuser une réservation",
+      texte:
+        "Oui, tant que c'est faute de place et jamais à cause de la personne : refuser quelqu'un pour son origine, son handicap ou son apparence est interdit. Proposez une autre heure ou un autre jour, et gardez une liste d'attente pour les annulations. Si la salle est pleine, fermez aussi la réservation en ligne pour ce service.",
+      page: { href: "/reservations-google", label: "Voir les réservations" },
+      certitude: "partielle",
+    },
+  },
+  // « Et avec moins de monde ? » après une proposition de planning : je propose, la personne ajuste.
+  {
+    si: [
+      mots("planning|horaires|shifts?"),
+      mots("(?:avec )?moins (?:de|d) (?:monde|personnes?|heures|salaries)|reduire|alleger"),
+    ],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Alléger un planning",
+      texte:
+        "Je propose un planning d'après vos ventes habituelles, je ne sais pas en faire une version plus légère. Dans la page Planning, enlevez d'abord les horaires des services les plus calmes : demandez-moi « Quel jour le personnel coûte le plus ? ». Prévenez l'équipe avant de changer un horaire déjà publié.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
     },
   },
   // « Le site ne marche pas » : ALTAIR, et non un appareil de la cuisine.
@@ -4494,7 +4861,7 @@ const USAGES: readonly RegleDite[] = [
     si: [
       mots("plats?|assiettes?|soupe|viande|frites"),
       mots("froide?s?|tiedes?"),
-      mots("clients?|cliente|table|dit|renvoie|renvoye|plaint"),
+      mots("clients?|cliente|table|dit|renvoie|renvoye|plaint|rendue?s?|rend|retourne|servi"),
     ],
     sauf: mots("combien|degres?|°|chambre|buffet|livr\\w*|temperature"),
     dit: {

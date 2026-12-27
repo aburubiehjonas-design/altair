@@ -6,6 +6,7 @@ import { pushTo } from "@/lib/cache/memo";
 import { and, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { jsonSur } from "@/lib/db/json-sur";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, isPriceRise, offerUnitPrice, priceRiseStatus } from "@/lib/finance";
 import { cleNom } from "@/lib/format/sans-accent";
@@ -547,7 +548,7 @@ export async function applyPriceList(
           price_date = x.price_date, pack_label = x.pack_label, order_pack_size = x.order_pack_size,
           supplier_ref = x.supplier_ref,
           source = 'import', updated_by = ${ctx.userId}::uuid, updated_at = now()
-        from jsonb_to_recordset(${JSON.stringify(
+        from jsonb_to_recordset(${jsonSur(
           part.map((o) => ({
             id: o.id,
             price_ht: o.priceHt,
@@ -571,14 +572,14 @@ export async function applyPriceList(
       await tx.execute(sql`
         update ${schema.purchaseItems} set catalog_price_ht = x.price, catalog_price_date = x.day,
           default_supplier_id = x.supplier, supplier_ref = x.ref, updated_at = now()
-        from jsonb_to_recordset(${JSON.stringify(part)}::jsonb) as x(id uuid, price numeric, day date, supplier uuid, ref text)
+        from jsonb_to_recordset(${jsonSur(part)}::jsonb) as x(id uuid, price numeric, day date, supplier uuid, ref text)
         where ${schema.purchaseItems}.id = x.id
           and ${schema.purchaseItems}.organization_id = ${ctx.organizationId}::uuid`);
     for (const part of parLots(changes)) await tx.insert(C).values(part);
     for (const part of parLots(vat))
       await tx.execute(sql`
         update ${schema.purchaseItems} set vat_rate = x.rate, updated_at = now()
-        from jsonb_to_recordset(${JSON.stringify(part.map((v) => ({ id: v.itemId, rate: v.after })))}::jsonb) as x(id uuid, rate numeric)
+        from jsonb_to_recordset(${jsonSur(part.map((v) => ({ id: v.itemId, rate: v.after })))}::jsonb) as x(id uuid, rate numeric)
         where ${schema.purchaseItems}.id = x.id
           and ${schema.purchaseItems}.organization_id = ${ctx.organizationId}::uuid`);
     const known = new Set(updated.map((o) => o.id));
