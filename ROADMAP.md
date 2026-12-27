@@ -1,7 +1,6 @@
 # Feuille de route
 
 **27/12/2026 (v0.13910.0)** : Cybersécurité, tours 127 à 129 : chaque personne passe quelques pages à la fois pour laisser le site aux autres, caractères invisibles retirés des fichiers importés.
-**27/12/2026 (v0.2856.0)** : HACCP, audit 360°, tours 83 à 86 : l'historique complet montre et exporte aussi la décongélation, les thermomètres, les actions correctives, les nuisibles et le laboratoire ; un contrôle de plat mal saisi s'annule avec un motif (C01-359 à 362, migration 0326).
 **27/12/2026 (v0.2871)** : Marketing, tours 78 à 80 : groupes du Club dits à l'accueil, sur la page Réservations et par IA.LTAIR, et rappelés s'ils tombent un jour de fermeture.
 **27/12/2026 (v0.2882.0)** : Cybersécurité, audit 360°, tours 124 à 126 : enregistrement des très gros PDF sans arrêter le site (toute l'application), polices sans nombre dans « PDF en Excel », composants et serveur vérifiés à jour.
 
