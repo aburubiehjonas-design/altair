@@ -808,7 +808,7 @@
 - [x] Chantier appli Planning, tours 15 et 16 (v0.1127) : acompte et justificatif de transport retirables, demandes d'absence sans chevauchement.
 - [x] Chantier appli Planning, tours 13 et 14 (v0.1105) : planning de l'équipe ouvert sur aujourd'hui, choix du mot de passe à la première connexion.
 - [x] Audit 360°, chantier 11, lot 1 (v0.903) : 317 pages vues dans les moteurs de Safari, Firefox et Chrome à 9 tailles, chaque commande actionnée ; Réceptions sur Safari, champ « mois », volets flottants, débordements tablette et petit téléphone.
-- [x] Audit 360°, chantier 21 Google, lots 69 à 72 (v0.12100.0) : e-mail d'alerte des avis, préparation des actualités en panne, mots-clés, fiche Référencement, noms en toutes écritures (C21-208 à C21-213).
+- [x] Audit 360°, chantier 21 Google, lots 69 à 72 (v0.12100.0) : e-mail d'alerte des avis, préparation des actualités en panne, mots-clés, fiche Référencement, noms en toutes écritures, QR code d'avis sans Google (C21-208 à C21-215).
 - [x] Audit 360°, chantier 21 Google, lots 63 à 68 (v0.2781.0) : fiche Google introuvable, réponses aux anciens avis, actualités bloquées « en cours », note montée (C21-200 à C21-207).
 - [x] Audit 360°, chantier 21 Google, lots 60 à 62 (v0.2744.0) : e-mails d'avis, pages en lecture seule, Référencement, réponse automatique d'un avis rattaché (C21-195 à C21-199).
 - [x] Audit 360°, chantier 21 Google, lots 58 et 59 (v0.2717.0) : e-mails de réservation, page « Ma réservation », demandes de groupe et alertes d'avis (C21-188 à C21-194).
