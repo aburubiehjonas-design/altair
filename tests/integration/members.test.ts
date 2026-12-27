@@ -1,18 +1,23 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
+import { permissionsForModuleRoles } from "@/lib/auth/module-roles";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { acceptInvite, inviteInfo } from "@/lib/services/team/employee-invitations";
 import { loadAccessContext } from "@/lib/services/core/access";
 import {
   accessAdmins,
+  accessFingerprint,
   applyJobProfile,
+  getMemberAccess,
   inviteMember,
   listMembers,
   memberResetLink,
   removeMember,
   resendInvite,
+  resetMemberPermissions,
+  setMemberPermissions,
   updateMember,
 } from "@/lib/services/account/members";
 import { completePasswordReset, createResetToken, resetInfo } from "@/lib/services/account/password-reset";
@@ -375,5 +380,58 @@ describe("rôles par module (v0.251)", () => {
     await updateMember(A.ctx, karim.id, { role: "chef", allEstablishments: true });
     row = (await listMembers(A.ctx)).find((m) => m.email === "karim@test.local")!;
     expect(row).toMatchObject({ role: "chef", moduleRoles: null, permissionsAdded: [], permissionsRemoved: [] });
+  });
+
+  describe("réglage fin d'un accès par module", () => {
+    const HACCP = { role: "module", moduleRoles: { haccp: "lecture" }, allEstablishments: true } as const;
+    const base = permissionsForModuleRoles({ haccp: "lecture" });
+    const of = async (id: string) => (await listMembers(A.ctx)).find((m) => m.id === id)!;
+    async function invite(email: string) {
+      await inviteMember(A.ctx, { name: email, email, ...HACCP });
+      return (await listMembers(A.ctx)).find((m) => m.email === email)!.id;
+    }
+
+    // C12-269 : les droits des modules passaient tous pour des ajouts, et ce bouton les retirait tous.
+    it("« Revenir aux accès du rôle » garde les modules et n'enlève que les ajouts", async () => {
+      const id = await invite("module1@test.local");
+      expect(await getMemberAccess(A.ctx, id)).toMatchObject({ roleDefaults: base, added: [], removed: [] });
+      await setMemberPermissions(A.ctx, id, [...base, "bank.view"]);
+      expect(await getMemberAccess(A.ctx, id)).toMatchObject({ added: ["bank.view"], removed: [] });
+      await resetMemberPermissions(A.ctx, id);
+      expect((await of(id)).permissionsAdded).toEqual(base);
+      expect((await of(id)).moduleRoles).toEqual({ haccp: "lecture" });
+    });
+
+    it("sans module complet, revenir au rôle est refusé au lieu de tout retirer", async () => {
+      const id = await invite("module2@test.local");
+      await setMemberPermissions(A.ctx, id, ["bank.view"]);
+      await expect(resetMemberPermissions(A.ctx, id)).rejects.toThrow(/choisissez ses modules/);
+      expect((await of(id)).permissionsAdded).toEqual(["bank.view"]);
+    });
+
+    it("un module retiré entre-temps ne revient pas par une page restée ouverte", async () => {
+      const id = await invite("module3@test.local");
+      const m = await of(id);
+      const shown = accessFingerprint({
+        role: m.role,
+        all: m.all,
+        establishmentIds: [],
+        added: m.permissionsAdded,
+        removed: m.permissionsRemoved,
+      });
+      await updateMember(A.ctx, id, { role: "module", moduleRoles: { achats: "lecture" }, allEstablishments: true });
+      await expect(resetMemberPermissions(A.ctx, id, undefined, shown)).rejects.toThrow(/vient de changer/);
+    });
+
+    // C12-270 : ouvrir un restaurant de plus effaçait le réglage fin sans le dire.
+    it("changer les restaurants garde le réglage fin, changer les modules le remet à zéro", async () => {
+      const id = await invite("module4@test.local");
+      await setMemberPermissions(A.ctx, id, [...base, "bank.view"]);
+      expect(await updateMember(A.ctx, id, HACCP)).toBe(false);
+      await updateMember(A.ctx, id, { ...HACCP, allEstablishments: false, establishmentIds: [est1] });
+      expect(await of(id)).toMatchObject({ all: false, permissionsAdded: [...base, "bank.view"].sort() });
+      await updateMember(A.ctx, id, { role: "module", moduleRoles: { rh: "lecture" }, allEstablishments: true });
+      expect((await of(id)).permissionsAdded).toEqual(permissionsForModuleRoles({ rh: "lecture" }));
+    });
   });
 });
