@@ -182,6 +182,7 @@ async function drawPoster(
 export async function renderPosters(posters: PosterInput[], paper: Paper, title: string): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle(title);
+  doc.setLanguage("fr-FR");
   doc.setAuthor("ALTAIR");
   doc.setCreator("ALTAIR");
   doc.setProducer("ALTAIR");

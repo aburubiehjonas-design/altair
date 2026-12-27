@@ -27,7 +27,8 @@ const parisWhen = (d: Date) => {
 /** Ordre d'affichage : à réécrire (avec raison), à envoyer, en file. */
 const rank = (b: { stuck: string | null; pending: boolean; after: string | null }) =>
   b.stuck || !b.after ? 0 : b.pending ? 2 : 1;
-const area = "min-h-32 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:min-h-24 lg:text-sm";
+const area =
+  "min-h-20 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:min-h-20 lg:text-sm field-sizing-content";
 const EXAMPLE: Record<string, string> = {
   "5": "Merci beaucoup {prenom} pour votre avis ! Toute l'équipe de {etablissement} a hâte de vous revoir.",
   "4": "Merci {prenom} pour votre avis ! Nous serons ravis de vous accueillir à nouveau à {etablissement}.",

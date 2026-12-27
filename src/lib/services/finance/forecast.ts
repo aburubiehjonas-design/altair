@@ -5,7 +5,7 @@
  * Règles FIN-FORECAST-001 à 004 (docs/regles/FINANCIAL_RULES.md §19, ADR dans DECISIONS.md).
  */
 import { parAffichage } from "@/lib/cache/par-affichage";
-import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
+import { LectureGardee, empreinteDe, figer } from "@/lib/cache/empreinte";
 import { allFor } from "@/lib/db/concurrency";
 import { and, eq, gte, inArray, isNotNull, isNull, lte, max, min, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -60,7 +60,7 @@ export async function dailyActuals(
   establishmentIds: string[],
   period: Period,
   dbx: DB = defaultDb,
-): Promise<DailyActual[]> {
+): Promise<readonly DailyActual[]> {
   await checkScope(ctx, establishmentIds, dbx);
   if (!establishmentIds.length) return [];
   const read = () => dailyRows(ctx.organizationId, establishmentIds, period, dbx);
@@ -75,8 +75,11 @@ export async function dailyActuals(
           read,
         )
       : await read();
+  // Mêmes lignes gardées, même liste rendue : les effets du calendrier mesurés dessus resservent (C10-095).
+  const kept = ACTUALS.get(rows);
+  if (kept) return kept;
   const statusRank = ["real_validated", "real_unvalidated", "provisional", "estimated", "forecast", "missing"];
-  return rows.map((r) => ({
+  const actuals = rows.map((r) => ({
     establishmentId: r.establishmentId,
     date: String(r.date),
     amountHt: r.amountHt,
@@ -84,7 +87,10 @@ export async function dailyActuals(
     status: ([...r.statuses].sort((a, b) => statusRank.indexOf(b) - statusRank.indexOf(a))[0] ??
       "missing") as DataStatus,
   }));
+  if (Object.isFrozen(rows)) ACTUALS.set(rows, figer(actuals));
+  return actuals;
 }
+const ACTUALS = new WeakMap<object, readonly DailyActual[]>();
 
 /** Ventes additionnées par jour : relues seulement quand une vente de ces établissements a changé (vitesse, tour 29). */
 const KEPT_DAILY = new LectureGardee<Awaited<ReturnType<typeof dailyRows>>>((v) => v.length, 60_000);
@@ -234,16 +240,31 @@ export async function salesStarts(
   // Une date de première vente : le droit « Ventes » suffit, comme pour les ventes elles-mêmes.
   assertPermission(ctx, "sales.view");
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
-  const e = schema.salesEntries;
-  const rows = await dbx
-    .select({ id: e.establishmentId, from: min(e.businessDate) })
-    .from(e)
-    .where(and(eq(e.organizationId, ctx.organizationId), inArray(e.establishmentId, establishmentIds)))
-    .groupBy(e.establishmentId);
+  const first = await firstSalesUnchecked(ctx.organizationId, establishmentIds, dbx);
   return lateStarts(
-    rows.flatMap((r) => (r.from ? [{ id: r.id, from: r.from }] : [])),
+    [...first].map(([id, from]) => ({ id, from })),
     compared,
   );
+}
+
+/**
+ * Premier jour de vente connu de chaque restaurant ; un restaurant sans aucune vente est absent. Interne : l'appelant a
+ * vérifié son droit et chaque établissement. Un restaurant à la fois : PostgreSQL lit alors la première ligne de l'index au
+ * lieu de toutes les ventes (C10-099).
+ */
+export async function firstSalesUnchecked(org: string, ids: readonly string[], dbx: DB): Promise<Map<string, string>> {
+  const e = schema.salesEntries;
+  const found = await allFor(
+    dbx,
+    ids.map((id) => async () => {
+      const [r] = await dbx
+        .select({ from: min(e.businessDate) })
+        .from(e)
+        .where(and(eq(e.organizationId, org), eq(e.establishmentId, id)));
+      return [id, r?.from ?? null] as const;
+    }),
+  );
+  return new Map(found.flatMap(([id, from]) => (from ? [[id, String(from)] as const] : [])));
 }
 
 /**

@@ -24,6 +24,7 @@ import { createRule, runAutomations } from "@/lib/services/steering/automations"
 import { PermissionDeniedError, type AccessContext, type Role } from "@/lib/auth/permissions";
 import { seal } from "@/lib/auth/secret-box";
 import { db, pool, schema } from "@/lib/db/pool";
+import { setPreference } from "@/lib/services/core/notification-preferences";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement.
@@ -223,13 +224,26 @@ describe("alerte immédiate 1 ★", () => {
       expect(x.text).not.toMatch(/Paul|confidentiel/);
       expect(x.text).toContain("Aucune réponse n'est partie");
     }
+    // Chaque personne coupe ces e-mails dans ses notifications, là où l'e-mail l'envoie ; l'autre continue de les recevoir.
+    expect(m[0]!.text).toContain("/notifications/preferences");
+    const mail = (enabled: boolean) => setPreference(A.ctx, { category: "avis", channel: "email", enabled });
+    await mail(false);
+    await addReview(
+      ctxOf.manager!,
+      { establishmentId: est1, source: "google", reviewedOn: days(1), rating: 1, author: "Troisième", text: "Bof" },
+      TODAY,
+    );
+    const next = (await mails(A.ctx.organizationId)).filter((x) => !m.some((y) => y.id === x.id));
+    expect(next).toHaveLength(1);
+    expect(m.map((x) => x.toEmail)).toContain(next[0]!.toEmail);
+    await mail(true);
     await saveReputationPolicy(A.ctx, { establishmentId: est1, emailAlerts: false });
     await addReview(
       ctxOf.manager!,
       { establishmentId: est1, source: "google", reviewedOn: days(1), rating: 1, author: "Autre", text: "Bof" },
       TODAY,
     );
-    expect(await mails(A.ctx.organizationId)).toHaveLength(2);
+    expect(await mails(A.ctx.organizationId)).toHaveLength(3);
     await saveReputationPolicy(A.ctx, { establishmentId: est1, levels: {} });
   });
 

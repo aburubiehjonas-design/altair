@@ -3,7 +3,7 @@
  * argent »), pack Finance, filtrage par organisation et contrôle de chaque établissement dans les services appelés. Aucun
  * calcul financier nouveau : mêmes services, même comparaison que « Mon argent », donc les mêmes montants à période égale.
  */
-import { and, eq, inArray, max, min } from "drizzle-orm";
+import { and, eq, inArray, max } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { canReadResult, type AccessContext } from "@/lib/auth/permissions";
 import type { PackCode } from "@/lib/modules/packs";
@@ -38,7 +38,7 @@ import {
 import { pluriel } from "@/lib/format/pluriel";
 import { purchasesGap } from "@/lib/finance/purchases-check";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
-import { dailyActuals, enteredClosures } from "@/lib/services/finance/forecast";
+import { dailyActuals, enteredClosures, firstSalesUnchecked } from "@/lib/services/finance/forecast";
 import { purchaseCostOverGoal } from "@/lib/services/finance/budget";
 import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
 import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
@@ -88,7 +88,7 @@ export async function homeFigures(
     calendarForecast(ctx, establishmentIds, { from: today, to: month.to }, dbx),
     monthGoals(ctx, establishmentIds, month.from, dbx),
     laborAlertThresholds(ctx, establishmentIds, today, dbx),
-    firstSales(ctx, establishmentIds, dbx),
+    firstSalesUnchecked(ctx.organizationId, establishmentIds, dbx),
     enteredClosures(ctx, establishmentIds, recent, dbx),
   ]);
   const now = moneyCards(cur, NO_LOSS),
@@ -364,21 +364,6 @@ function primeTile(
     alert: false,
     href,
   };
-}
-
-/** Premier jour de vente connu de chaque restaurant ; un restaurant sans aucune vente est absent. */
-async function firstSales(ctx: AccessContext, ids: string[], dbx: DB): Promise<Map<string, string>> {
-  const S = schema.salesEntries;
-  const one = async (id: string) =>
-    (
-      await dbx
-        .select({ first: min(S.businessDate) })
-        .from(S)
-        .where(and(eq(S.organizationId, ctx.organizationId), eq(S.establishmentId, id)))
-    )[0]?.first ?? null;
-  // Un restaurant à la fois : PostgreSQL lit alors la première ligne de l'index au lieu de toutes les ventes.
-  const found = await Promise.all(ids.map(async (id) => [id, await one(id)] as const));
-  return new Map(found.flatMap(([id, d]) => (d ? [[id, String(d)] as const] : [])));
 }
 
 /** Dernier jour de vente connu, tous restaurants demandés confondus. */

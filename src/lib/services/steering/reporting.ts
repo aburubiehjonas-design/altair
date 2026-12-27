@@ -1,4 +1,5 @@
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
+import { CalculsGardes, MemesEntrees } from "@/lib/cache/memes-entrees";
 import { parAffichage } from "@/lib/cache/par-affichage";
 import { setImmediate as auTourSuivant } from "node:timers/promises";
 import { findDuplicates } from "@/lib/pennylane/duplicates";
@@ -17,6 +18,7 @@ import {
   type PennylaneSkipped,
 } from "@/lib/pennylane/categories";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { anyUuid } from "@/lib/db/uuid-list";
 import { assertPermission, canSeePayByPerson, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   booksPayrollCharges,
@@ -107,26 +109,21 @@ export async function validatedInventorySnapshots(
     return [...(before ? [before] : []), ...inside, ...(after && after !== before ? [after] : [])];
   });
   if (!picked.length) return [];
-  const l = schema.inventoryLines,
-    it = schema.purchaseItems;
-  const sums = await dbx
-    .select({
-      inventoryId: l.inventoryId,
-      category: it.category,
-      value: sql<string>`coalesce(sum(${l.value}), 0)::text`,
-    })
-    .from(l)
-    .innerJoin(it, eq(it.id, l.itemId))
-    .where(
-      and(
-        eq(l.organizationId, ctx.organizationId),
-        inArray(
-          l.inventoryId,
-          picked.map((p) => p.id),
-        ),
-      ),
-    )
-    .groupBy(l.inventoryId, it.category);
+  const ids = picked.map((p) => p.id);
+  const read = () => inventorySums(ctx.organizationId, ids, dbx);
+  const sums =
+    dbx === defaultDb
+      ? await INVENTORY_SUMS.lire(
+          [ctx.organizationId, ...ids].join("|"),
+          () =>
+            // Les lignes d'un inventaire validé ne changent plus (altair_inventory_frozen) : son statut et le poste des produits suffisent.
+            empreinteDe(dbx, [
+              { table: inv, where: and(eq(inv.organizationId, ctx.organizationId), anyUuid(inv.id, ids)) },
+              { table: schema.purchaseItems, where: eq(schema.purchaseItems.organizationId, ctx.organizationId) },
+            ]),
+          read,
+        )
+      : await read();
   return picked.map((p) => ({
     id: p.id,
     establishmentId: p.establishmentId,
@@ -135,6 +132,23 @@ export async function validatedInventorySnapshots(
       sums.filter((x) => x.inventoryId === p.id).map((x) => [x.category, Money.of(x.value).toStorage()]),
     ),
   }));
+}
+
+/** Valeur des inventaires validés par poste, additionnée une fois (C10-100). */
+const INVENTORY_SUMS = new LectureGardee<Awaited<ReturnType<typeof inventorySums>>>((v) => v.length, 20_000);
+async function inventorySums(org: string, ids: string[], dbx: DB) {
+  const l = schema.inventoryLines,
+    it = schema.purchaseItems;
+  return dbx
+    .select({
+      inventoryId: l.inventoryId,
+      category: it.category,
+      value: sql<string>`coalesce(sum(${l.value}), 0)::text`,
+    })
+    .from(l)
+    .innerJoin(it, eq(it.id, l.itemId))
+    .where(and(eq(l.organizationId, org), inArray(l.inventoryId, ids)))
+    .groupBy(l.inventoryId, it.category);
 }
 
 export async function lastSalesImport(ctx: AccessContext, establishmentIds: string[], dbx: DB): Promise<string | null> {
@@ -287,9 +301,23 @@ export async function loadOperatingInputs(
 }
 
 const operatingInputsMemo = cache(
-  (_org: string, _user: string, ests: string, from: string, to: string, sansSalaires: boolean, ctx: AccessContext) =>
-    operatingInputsUncached(ctx, ests ? ests.split(",") : [], { from, to }, defaultDb, sansSalaires),
+  async (
+    org: string,
+    _user: string,
+    ests: string,
+    from: string,
+    to: string,
+    sansSalaires: boolean,
+    ctx: AccessContext,
+  ) =>
+    // Rien n'a changé depuis la dernière ouverture : même objet, donc le calcul déjà fait ressert (C10-098).
+    MEMES_ENTREES.rendre(
+      [org, ests, from, to, sansSalaires].join("|"),
+      await operatingInputsUncached(ctx, ests ? ests.split(",") : [], { from, to }, defaultDb, sansSalaires),
+    ),
 );
+/** Environ dix restaurants reliés à Pennylane, sur deux périodes chacun. */
+const MEMES_ENTREES = new MemesEntrees<Awaited<ReturnType<typeof operatingInputsUncached>>>(16_000_000);
 
 async function operatingInputsUncached(
   ctx: AccessContext,
@@ -298,13 +326,16 @@ async function operatingInputsUncached(
   dbx: DB,
   sansSalaires: boolean,
 ) {
-  const inventories = await validatedInventorySnapshots(ctx, establishmentIds, period, dbx);
+  const [inventories, expenses, { revenue: books, payroll: booksPayroll, payrollShared }] = await allFor(dbx, [
+    () => validatedInventorySnapshots(ctx, establishmentIds, period, dbx),
+    () => expenseInputsForDedup(ctx, establishmentIds, period, dbx),
+    () => booksOf(ctx, establishmentIds, dbx),
+  ]);
   const dates = inventories.map((i) => i.countDate);
   const wide: Period = {
     from: dates.length ? [period.from, ...dates.map((d) => addDays(d, 1))].sort()[0]! : period.from,
     to: dates.length ? [period.to, ...dates].sort().pop()! : period.to,
   };
-  const expenses = await expenseInputsForDedup(ctx, establishmentIds, period, dbx);
   // Une seule lecture des achats : fenêtre des inventaires (consommation) ∪ périodes complètes des charges (double comptage).
   // Le coût des marchandises filtre lui-même les dates qui le concernent.
   const dedupWin = dedupPurchaseWindow(expenses, period);
@@ -313,7 +344,6 @@ async function operatingInputsUncached(
     to: dedupWin.to > wide.to ? dedupWin.to : wide.to,
   };
   const A = schema.fixedAssets;
-  const { revenue: books, payroll: booksPayroll, payrollShared } = await booksOf(ctx, establishmentIds, dbx);
   const [org, sales, purchases, transfers, method, lastSyncAt, payrollInputs, pennylane, feeRules, deliveries, assets] =
     await allFor(dbx, [
       () => getOrganization(ctx, dbx),
@@ -370,7 +400,7 @@ async function operatingInputsUncached(
     expenses,
     sales,
     /** Tickets réglés à une plateforme par une ligne de paiement (C19-308) : pour les commissions seulement. */
-    platformPaid: platformPaid as FeeSale[] | undefined,
+    platformPaid: platformPaid as readonly FeeSale[] | undefined,
     purchases,
     transfers,
     method,
@@ -764,7 +794,8 @@ function prepareInputs(inp: OperatingInputs, ests: ReadonlySet<string>) {
   };
 }
 
-const KEPT_RESULTS = new WeakMap<OperatingInputs, Map<string, ReturnType<typeof operatingResultFromInputs>>>();
+/** Une lecture peut servir toute la journée (C10-098) : le nombre de périodes gardées est borné. */
+const KEPT_RESULTS = new CalculsGardes<ReturnType<typeof operatingResultFromInputs>>(12);
 
 /**
  * Le même calcul, fait une seule fois tant que les données lues servent (C10-082). Mon argent demande le résultat de la même
@@ -777,12 +808,8 @@ export function operatingResultKept(
   establishmentIds: string[],
   withDetail: boolean,
 ) {
-  let kept = KEPT_RESULTS.get(inp);
-  if (!kept) KEPT_RESULTS.set(inp, (kept = new Map()));
   const key = `${period.from}|${period.to}|${withDetail ? 1 : 0}|${establishmentIds.join(",")}`;
-  let r = kept.get(key);
-  if (!r) kept.set(key, (r = operatingResultFromInputs(inp, period, establishmentIds, withDetail)));
-  return r;
+  return KEPT_RESULTS.lire(inp, key, () => operatingResultFromInputs(inp, period, establishmentIds, withDetail));
 }
 
 /**

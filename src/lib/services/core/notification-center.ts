@@ -90,6 +90,29 @@ export async function nightWait(
   return (userId) => (loud.some((x) => x.userId === userId) ? null : later);
 }
 
+/** Parmi ces personnes, celles qui veulent bien un e-mail écrit hors du centre pour ce sujet (réglages de leurs notifications). */
+export async function mailWanted(
+  dbx: DB | Tx,
+  organizationId: string,
+  kind: string,
+  userIds: readonly string[],
+): Promise<Set<string>> {
+  if (!userIds.length) return new Set();
+  const { code } = categoryOf(kind);
+  const saved = await dbx
+    .select({ userId: P.userId, enabled: P.enabled })
+    .from(P)
+    .where(
+      and(
+        eq(P.organizationId, organizationId),
+        eq(P.category, code),
+        eq(P.channel, "email"),
+        inArray(P.userId, [...userIds]),
+      ),
+    );
+  return new Set(userIds.filter((u) => resolveEnabled(code, "email", saved.find((s) => s.userId === u)?.enabled)));
+}
+
 /**
  * Congés, pour un module qui prévient ses destinataires un par un ou écrit lui-même l'e-mail (règles automatiques) :
  * `resting` = absents qui gardent leurs alertes dans la cloche, `covering` = présents joignables. À n'appliquer qu'à ce
