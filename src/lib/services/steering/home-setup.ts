@@ -3,6 +3,7 @@
  * premier établissement du compte, module par module, seulement là où la personne peut paramétrer. Lecture seule : chaque
  * étape se coche d'après les enregistrements eux-mêmes. Une source illisible est sautée sans bloquer l'accueil.
  */
+import { dansLeDelai } from "@/lib/delai";
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { droitManquant } from "@/lib/auth/droits-des-pages";
@@ -21,7 +22,7 @@ import { setupSteps, type SetupFacts, type SetupStep } from "@/lib/home/setup";
 
 async function safe<T>(label: string, fn: () => Promise<T>): Promise<T | null> {
   try {
-    return await fn();
+    return await dansLeDelai(fn());
   } catch (e) {
     if (estRefusDeDroit(e)) return null;
     console.error(`[accueil-mise-en-place] ${label}`, e);

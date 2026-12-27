@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { ActionForm } from "@/components/ui/action-form";
+import { VoletKeyboard } from "@/components/ui/dialog-keyboard";
 import {
   setOfferHiddenRestaurantsAction,
   setSupplierHiddenRestaurantsAction,
@@ -42,6 +43,7 @@ export function OfferHiddenRestaurants({
         role="dialog"
         aria-label="Masquer pour certains restaurants"
       >
+        <VoletKeyboard />
         <div className="flex items-start justify-between gap-3">
           <p className="font-semibold">
             {kind === "supplier" ? (

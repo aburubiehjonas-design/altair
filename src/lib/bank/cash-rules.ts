@@ -104,6 +104,9 @@ const quotes = (label: string, number: string) => {
     if (!/[a-z0-9]/.test(label[i - 1] ?? "") && !/[a-z0-9]/.test(label[i + n.length] ?? "")) return true;
   return false;
 };
+/** Le libellé de l'opération dit le numéro de cette facture. */
+export const quotesInvoice = (label: string | null, invoice: InvoiceCandidate) =>
+  !!invoice.number && quotes(fold(label ?? ""), invoice.number);
 /** Montant arrondi, en clé de recherche (0 et -0 sont le même montant). */
 const amountKey = (m: Money) => {
   const r = m.round();

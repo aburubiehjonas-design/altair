@@ -8,7 +8,7 @@ const page = (p: string) => readFileSync(`src/app/(app)/haccp/${p}`, "utf8");
 /** Audit HACCP, tour 34 : pages encore sous 90 au visuel. */
 describe("HACCP, tour 34", () => {
   it("C01-252 : au téléphone, les boutons d'une zone passent toujours sous son nom", () => {
-    expect(page("nettoyage/plan/page.tsx")).toMatch(/kind === "zone" \? "max-sm:w-full"/);
+    expect(page("nettoyage/plan/boutons.tsx")).toMatch(/kind === "zone" \? "max-sm:w-full"/);
   });
   it("C01-253 : au téléphone, la plage et le nombre de relevés tiennent sur une ligne, sans doublon", () => {
     const src = page("equipements/page.tsx");
