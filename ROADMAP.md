@@ -1,5 +1,7 @@
 # Feuille de route
 
+**27/12/2026 (v0.11460)** : Google, tours 63 à 65 : réponses aux avis gardées en attente si la fiche est suspendue, une seule alerte, rythme tenu pour les anciens avis.
+
 **27/12/2026 (v0.2730)** : Achats, tours 55 à 57 : même restaurant sur toutes les pages du stock, écart de réception calculé sur les prix connus, choix du restaurant dans l'inventaire express.
 **27/12/2026 (v0.2735)** : Marketing, tour 62 : congés notés dans HACCP, réservation en ligne et fiche Google comparés, un jour fermé est signalé là où il reste ouvert.
 
