@@ -19,6 +19,7 @@ import { getRotationSettings } from "@/lib/services/purchasing/theoretical-stock
 import { allocateFifo, lotsInCurrentUnitUnchecked } from "@/lib/services/haccp/stock-expiry-auto";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { lotDuCode } from "@/lib/stock/gs1";
 
 export class ExpiryError extends DomainError {}
 
@@ -48,13 +49,14 @@ const qty = z
   .trim()
   .transform((v) => typedNumber(v, ""))
   .refine((v) => /^\d{1,13}(\.\d{1,4})?$/.test(v) && new D(v).gt(0), "Quantité invalide (ex. 2,5)");
+/** Une douchette y écrit parfois tout le code du carton : seul le lot est gardé, sinon un rappel ne le retrouve pas (C01-382). */
 const lotNo = z
   .string()
   .trim()
   .max(60, "N° de lot : 60 caractères au maximum")
   .optional()
   .nullable()
-  .transform((v) => v || null);
+  .transform((v) => (v ? lotDuCode(v) : null));
 
 /** Date limite saisie sur une ligne de réception : vide = aucune. */
 export const receptionExpirySchema = z.object({
