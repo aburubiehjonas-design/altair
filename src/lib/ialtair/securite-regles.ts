@@ -39,6 +39,55 @@ const CHIFFRE = mots(
 
 const REGLES: readonly RegleDite[] = [
   {
+    si: [
+      mots("rapports?|attestations?|certificats?"),
+      mots("extincteurs?|hottes?|ramonages?|gaz|electricite|electriques?|alarmes?|desenfumage"),
+      mots("ou|trouver|retrouver|ranger|range|deposer"),
+    ],
+    sauf: mots("combien|factures?"),
+    dit: {
+      titre: "Les rapports de contrôle",
+      texte:
+        "Ils se rangent dans Documents. Déposez le PDF remis par la société : ALTAIR y lit la date du contrôle, la prochaine visite, et remplit la ligne du registre de sécurité. Pour le montrer pendant un contrôle, ouvrez Documents et cherchez le nom du contrôle.",
+      page: { href: "/administratif/documents", label: "Ouvrir les documents" },
+    },
+  },
+  {
+    si: [mots("desenfumage|trappes? (?:de )?(?:fumee|desenfumage)"), mots("c est quoi|qu est ce|definition|sert")],
+    dit: {
+      titre: "Le désenfumage",
+      texte:
+        "C'est ce qui évacue la fumée pendant un incendie : une trappe ou une fenêtre en hauteur, avec sa commande, pour que les personnes voient la sortie et respirent. Tous les restaurants n'en ont pas. Si vous en avez un, ne bloquez jamais la commande, et notez son contrôle dans le registre de sécurité.",
+      page: REGISTRE,
+    },
+  },
+  {
+    si: [
+      mots("pas (?:encore )?(?:eu|recu)|manque\\w*|sans"),
+      mots("chaussures? (?:de )?securite|epi|equipements? de protection|gants?"),
+      mots("qui|quels? (?:salaries?|employes?)|salaries?|employes?"),
+    ],
+    sauf: mots("livr\\w*|commande\\w*|fournisseurs?|stock"),
+    dit: {
+      titre: "Qui n'a pas reçu ses protections",
+      texte:
+        "Le registre garde les remises déjà notées, avec la personne et la date. Il ne sait pas qui devrait en recevoir : comparez la liste avec votre équipe, puis notez chaque remise. Les noms ne sont pas écrits ici.",
+      page: { href: "/administratif/securite#equipements", label: "Voir les remises" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("pompiers|commission de securite|securite incendie"), mots("papiers?|documents?|dossiers?")],
+    sauf: mots("combien|numero|appeler|telephone"),
+    dit: {
+      titre: "Les papiers de la sécurité incendie",
+      texte:
+        "Préparez le registre de sécurité, les derniers rapports de contrôle (extincteurs, électricité, gaz, hotte, alarme), les exercices d'évacuation notés et le plan affiché. La page Contrôles réunit ces papiers et dit ce qui manque.",
+      page: { href: "/administratif/controles", label: "Préparer un contrôle" },
+      certitude: "partielle",
+    },
+  },
+  {
     si: [mots("defibrillateurs?|dae"), REGLE],
     sauf: CHIFFRE,
     dit: {
@@ -203,7 +252,8 @@ const REGLES: readonly RegleDite[] = [
         "accidents? de trajet|accidents? (?:\\w+ ){0,3}(?:en (?:venant|rentrant|allant|partant)|sur (?:le|la) (?:trajet|route|chemin))|(?:renversee?|tombee?|percutee?) (?:\\w+ ){0,3}en (?:venant|rentrant)",
       ),
     ],
-    sauf: mots("combien|liste|livreurs?|livraison|chiffres?"),
+    // « Je garde son salaire ? » : la règle de paie répond (CA15-173).
+    sauf: mots("combien|liste|livreurs?|livraison|chiffres?|salaires?|pay\\w*|maintien|indemni\\w*"),
     dit: {
       titre: "Un accident de trajet",
       texte:
@@ -319,20 +369,29 @@ const REGLES: readonly RegleDite[] = [
 
 const FREQUENCE =
   /(?<= |^)(?:tous les combien|toutes les combien|(?:a |quelle |la )*(?:frequence|periodicite)|combien de fois (?:par an|dans l annee))(?= |$)/;
+/** « Un contrat d'entretien pour la hotte, c'est obligatoire ? » : le contrôle est attendu, avec ou sans contrat (C06-248). */
+const OBLIGATION = mots("(?:est ce |c est |est il |est elle )?obligatoires?|obligation");
+const ATTENDUS = ["controle:hotte", "controle:extincteurs", "controle:gaz", "controle:electricite"];
 const NETTOYER = mots("nettoy\\w*|laver|filtres?");
 
 /** « Tous les combien vérifier les extincteurs ? » : le rythme suivi par le registre, avec sa source. */
 function frequence(texte: string): Definition | null {
-  if (!FREQUENCE.test(texte) || NETTOYER.test(texte)) return null;
-  const cles = controlesDemandes(texte.replace(FREQUENCE, " ").replace(/ +/g, " ").trim());
-  if (cles?.length !== 1) return null;
+  const demandee = FREQUENCE.test(texte);
+  if ((!demandee && !OBLIGATION.test(texte)) || NETTOYER.test(texte)) return null;
+  const cles = controlesDemandes(
+    texte
+      .replace(demandee ? FREQUENCE : OBLIGATION, " ")
+      .replace(/ +/g, " ")
+      .trim(),
+  );
+  if (cles?.length !== 1 || (!demandee && !ATTENDUS.includes(cles[0]!))) return null;
   const [genre, code] = cles[0]!.split(":") as ["controle" | "exercice_incendie", string];
   const t = TOPICS[genre].find((x) => x.code === code);
   if (!t) return null;
   return {
     titre: t.label,
     texte: t.months
-      ? `Tous les ${t.months} mois : c'est le rythme que suit votre registre de sécurité. Votre contrat, votre assureur ou la mairie peuvent demander plus souvent. Notez chaque contrôle dans le registre : ALTAIR vous prévient avant le suivant. Source : ${t.source}.`
+      ? `${demandee ? "" : "Le contrôle est attendu dans un restaurant, avec ou sans contrat d'entretien. "}Tous les ${t.months} mois : c'est le rythme que suit votre registre de sécurité. Votre contrat, votre assureur ou la mairie peuvent demander plus souvent. Notez chaque contrôle dans le registre : ALTAIR vous prévient avant le suivant. Source : ${t.source}.`
       : `Aucun délai unique n'est fixé. ${t.source}. Notez la prochaine date dans le registre de sécurité : ALTAIR vous prévient avant.`,
     page: REGISTRE,
     certitude: "partielle",
