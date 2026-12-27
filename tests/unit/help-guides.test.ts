@@ -69,6 +69,12 @@ function screen(href: string): string {
 }
 /** Gestes qui se finissent sur une autre page, ouverte depuis celle du guide. */
 const NEXT_PAGE: Record<string, string> = {
+  "envoyer-sa-publication-xiaohongshu": "/xiaohongshu/publier/[id]",
+  "preparer-xiaohongshu": "/xiaohongshu/preparer",
+  "voir-ce-que-rapporte-un-plat": "/menus/[id]",
+  "retrouver-un-document-dun-salarie": "/equipe/[id]",
+  "ecrire-son-numero-client": "/fournisseurs/[id]",
+  "noter-un-rendez-vous-dentretien": "/administratif/pannes/[id]",
   "suivre-la-bande-dheures": "/planning/bande-heures",
   "comprendre-un-ecart-avec-la-caisse": "/ventes/caisse",
   "rendre-les-jours-feries-travailles": "/equipe/conges/[id]",
@@ -150,7 +156,12 @@ describe("aide : contenu exact", () => {
     ]);
     const vagues = HELP_GUIDES.filter((g) => !ailleurs.has(g.slug)).flatMap((g) =>
       g.steps
-        .filter((s) => /\b(enregistrez|validez)\b/i.test(s) && !quotedLabels(s).length)
+        // Tour 111 : « Oui, Non…, puis enregistrez » citait autre chose que le bouton. Une étape ne finit pas par le geste.
+        .filter(
+          (s) =>
+            (/\b(enregistrez|validez)\b/i.test(s) && !quotedLabels(s).length) ||
+            /\b(enregistrez|validez|appliquez|lancez l'import)\.$/i.test(s),
+        )
         .map((s) => `${g.slug} : ${s}`),
     );
     expect(vagues).toEqual([]);
@@ -355,7 +366,8 @@ describe("aide : sur la page ouverte", () => {
     expect(slugs("/mon-planning/documents")[0]).toBe("trouver-ma-fiche-de-paie");
   });
   it("une page fixe n'est pas prise pour une fiche", () => {
-    expect(chosenFor("/equipe/employeur")).toEqual([]);
+    expect(chosenFor("/equipe/employeur")).not.toEqual(chosenFor("/equipe/12"));
+    expect(chosenFor("/equipe/conges/employeur")).toEqual([]);
     expect(chosenFor("/constructor")).toEqual([]);
     expect(slugs("/achats/prix/hausses")).toContain("negocier-un-prix");
   });
