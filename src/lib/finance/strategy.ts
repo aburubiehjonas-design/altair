@@ -153,6 +153,11 @@ function makeFig(
 const parse = (v: string | null | undefined, label: string, opts: { min?: string; max?: string } = {}): D | null => {
   const s = typedNumber((v ?? "").toString(), "€%");
   if (!s) return null;
+  // « 150.000 » se lisait 150 € sans rien dire (C19-344). Un taux ou une durée, bornés, gardent leurs décimales.
+  if (!opts.max && /^-?[1-9]\d{0,2}(?:\.\d{3})+$/.test(s))
+    throw new StrategyInputError(
+      `${label} : écrivez ${s.replaceAll(".", " ")} sans point, ou ${s.split(".")[0]},00 si ce ne sont pas des milliers.`,
+    );
   if (!/^-?\d+(\.\d+)?$/.test(s)) throw new StrategyInputError(`${label} : nombre attendu.`);
   const d = new D(s);
   if (opts.min !== undefined && d.lt(opts.min)) throw new StrategyInputError(`${label} : au moins ${opts.min}.`);

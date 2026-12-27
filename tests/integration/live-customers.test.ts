@@ -291,5 +291,22 @@ describe("fiches clients", () => {
     await expect(getCustomer(A.ctx, b.id, DAY)).rejects.toThrow(/introuvable/);
     const [log] = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "customer.merge"));
     expect(log?.entityId).toBe(a.id);
+    // Même contact rien qu'en partie : l'autre numéro reste lisible, la protection « à garder » suit la fiche (C04-309, C04-310).
+    const old = await createCustomer(A.ctx, {
+      lastName: "Gerard",
+      phone: "06 77 77 77 72",
+      email: "autre.gerard@example.com",
+      notes: "Table 4",
+    });
+    const H = schema.retentionHolds;
+    await db
+      .insert(H)
+      .values({ organizationId: A.org.id, ruleKey: "clients", entityId: old.id, reason: "Litige en cours" });
+    await mergeCustomers(A.ctx, a.id, old.id);
+    const both = await getCustomer(A.ctx, a.id, DAY);
+    expect(both.customer.notes).toMatch(
+      /Table 4\nAutre téléphone : 06.77.77.77.72\nAutre e-mail : autre\.gerard@example\.com$/,
+    );
+    expect(await db.select({ on: H.entityId }).from(H).where(eq(H.organizationId, A.org.id))).toEqual([{ on: a.id }]);
   });
 });

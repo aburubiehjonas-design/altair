@@ -13,6 +13,7 @@
  * Chaque fichier produit passe par le contrôle qualité (`qc.ts`) avant d'être proposé.
  */
 import { pushTo } from "@/lib/cache/memo";
+import { setImmediate } from "node:timers/promises";
 import { deNom } from "@/lib/format/lieu";
 import { toRows } from "./rows";
 import { shrinkImages } from "./shrink-images";
@@ -57,9 +58,19 @@ import { EDIT_COLORS, parseEdits, shownSize, toPdfPoint, type Edit } from "./ann
 import { alignShift, spacedText, textFreeCopy, type FontVerdict } from "./text-edit";
 import { checkFinancialText, financeTries, INVOICE_MAX_TEXT, type FinanceReport } from "./finance-check";
 import { PdfEngineError, oneJobAtATime, qpdfJobFile, reportStep, runEngine, withWorkDir } from "./exec";
-import { addNote, changeImages, dropImages, fillFields, type ImageChange } from "./page-objects";
+import {
+  addNote,
+  changeImages,
+  dropImages,
+  fillFields,
+  drawnLooks,
+  type DrawnLook,
+  namedWords,
+  type ImageChange,
+} from "./page-objects";
 import { fullPagePlacement, pageView } from "./geometry";
 import { exactFontkit } from "@/lib/documents/pdf-scripts";
+import { pdfwrite } from "./pdfwrite";
 import { plainFonts, type Written } from "./plain-font";
 import { linePen, sentences, type Rewrite } from "./text-flow";
 import { withFoundTable } from "./xref-rescue";
@@ -761,19 +772,27 @@ async function placesOf(
   dir: string,
   p: PreparedPdf,
   replaced: Rewrite[],
-): Promise<Awaited<ReturnType<typeof sentences>>> {
-  if (!replaced.some((e) => e.v && e.v !== e.o)) return { pushes: [], places: new Map() };
+): Promise<Awaited<ReturnType<typeof sentences>> & { drawn: Map<Rewrite, DrawnLook> }> {
+  const drawn = new Map<Rewrite, DrawnLook>();
+  if (!replaced.some((e) => e.v && e.v !== e.o)) return { pushes: [], places: new Map(), drawn };
   // Document que l'éditeur n'ouvre pas : la suite le dira avec les bons mots.
   const doc = await openFile(dir, p.path).catch(logged("altair-pdf.phrases", null));
-  if (!doc) return { pushes: [], places: new Map() };
-  const measure = linePen(dir, doc);
+  if (!doc) return { pushes: [], places: new Map(), drawn };
+  // Taille écrite dans la page, tant que l'ancien texte y est encore.
+  for (const n of new Set(replaced.map((e) => e.p))) {
+    // Relire une page chargée prend du temps : le site répond aux autres entre deux pages.
+    await setImmediate();
+    const own = replaced.filter((e) => e.p === n);
+    drawnLooks(doc.getPage(n - 1), own).forEach((look, i) => look && drawn.set(own[i]!, look));
+  }
+  const measure = linePen(dir, doc, drawn);
   const pageOf = (n: number) => {
     const { box, rot } = pageView(doc.getPage(n - 1));
     return shownSize(box, rot);
   };
-  return sentences(dir, p.path, replaced, pageOf, async (e) => {
-    return (await measure(e, pageOf(e.p))).width;
-  });
+  const widthOf = async (e: Rewrite) => (await measure(e, pageOf(e.p))).width;
+  const laid = await sentences(dir, p.path, replaced, pageOf, widthOf, (n) => namedWords(doc.getPage(n - 1)));
+  return { ...laid, drawn };
 }
 
 /**
@@ -796,7 +815,7 @@ export async function applyEdits(
   const { tight, kept } = content;
   p = content.p;
   const replaced = edits.filter((e): e is Extract<Edit, { t: "remplacer" }> => e.t === "remplacer");
-  const { pushes, places } = await placesOf(dir, p, replaced);
+  const { pushes, places, drawn } = await placesOf(dir, p, replaced);
   const { path: cut, removed } = await removeLines(dir, p, replaced);
   // Une ligne seulement recouverte cacherait la suite de la phrase, si elle venait vers elle.
   const free = pushes.filter((l) => l.dx > 0 || replaced.every((e) => e.p !== l.p || removed.has(e)));
@@ -812,7 +831,7 @@ export async function applyEdits(
     doc.registerFontkit(exactFontkit);
     const fontFor = plainFonts(doc);
     const pages = doc.getPages();
-    const measure = replaced.length ? linePen(dir, doc) : null;
+    const measure = replaced.length ? linePen(dir, doc, drawn) : null;
     const bgPages = new Map<number, Awaited<ReturnType<typeof doc.embedPage>>>();
     let fontKey = 0;
     // Les anciennes lignes restées dans la page sont toutes recouvertes d'abord : le fond d'une ligne cacherait sinon la fin
@@ -865,7 +884,11 @@ export async function applyEdits(
         );
         const base = at(
           e.a === "g" && place === undefined ? e.x : left,
-          Math.min(1, docFont && span > 0.5 ? e.y + (e.h * docFont.ascent) / span : e.y + (e.s * 0.8) / shown.h),
+          Math.min(
+            1,
+            drawn.get(e)?.base ??
+              (docFont && span > 0.5 ? e.y + (e.h * docFont.ascent) / span : e.y + (e.s * 0.8) / shown.h),
+          ),
         );
         const [cr, cg, cb] = [1, 3, 5].map((i) => parseInt(e.k.slice(i, i + 2), 16) / 255) as [number, number, number];
         if (coded && docFont) {
@@ -1987,21 +2010,10 @@ async function signatures(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   };
 }
 
-/**
- * Réécriture par Ghostscript. Sans « None », il tourne chaque page dans le sens de la plupart de ses lettres ; sans « Printed »
- * à faux, il jette ce qui se voit à l’écran sans être marqué pour l’impression (cachet, logo posé en annotation).
- */
-const PDFWRITE = [
-  "-q",
-  "-dSAFER",
-  "-dNOPAUSE",
-  "-dBATCH",
-  "-sDEVICE=pdfwrite",
-  "-dAutoRotatePages=/None",
-  "-dPrinted=false",
-];
-
 // ───────────────────────────── Réparer et alléger ─────────────────────────────
+
+/** Sans quoi Ghostscript jette ce qui se voit à l'écran sans être marqué pour l'impression (cachet, logo en annotation). */
+const PRINTED = ["-dPrinted=false"];
 
 /** Aucune encre sur aucune page (au-delà de 50 pages, le document est tenu pour retrouvé). */
 async function onlyBlank(dir: string, path: string, pages: number): Promise<boolean> {
@@ -2059,7 +2071,7 @@ async function reparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   if (r1.code === 0 || r1.code === 3) attempts.push({ engine: "qpdf", path: q });
   const g = join(dir, "repare-gs.pdf");
   if (!inputs[0]!.password && !keep) {
-    const r2 = await runEngine("gs", [...PDFWRITE, `-sOutputFile=${g}`, file.path], { cwd: dir }).catch(() => null);
+    const r2 = await pdfwrite(dir, PRINTED, file.path, g).catch(() => null);
     if (r2 && r2.code === 0) attempts.push({ engine: "Ghostscript", path: g });
   }
   let best: { engine: string; path: string; checks: QcCheck[]; pages: number } | null = null;
@@ -2109,10 +2121,10 @@ const GS_PRESET: Record<string, { settings: string; dpi: number }> = {
 };
 
 async function gsCompress(dir: string, src: string, out: string, dpi: number, settings: string) {
-  const r = await runEngine(
-    "gs",
+  const r = await pdfwrite(
+    dir,
     [
-      ...PDFWRITE,
+      ...PRINTED,
       "-dCompatibilityLevel=1.6",
       `-dPDFSETTINGS=${settings}`,
       // Couleurs d'imprimeur (CMJN) laissées telles quelles, sauf au réglage le plus fort : les convertir les change à l'œil.
@@ -2125,12 +2137,12 @@ async function gsCompress(dir: string, src: string, out: string, dpi: number, se
       `-dColorImageResolution=${dpi}`,
       `-dGrayImageResolution=${dpi}`,
       "-dMonoImageResolution=300",
-      `-sOutputFile=${out}`,
-      src,
     ],
-    { cwd: dir },
+    src,
+    out,
   );
   if (r.code !== 0) throw new PdfEngineError("La compression a échoué (Ghostscript).");
+  return r.changed.signs;
 }
 
 async function compressOne(
@@ -2159,10 +2171,14 @@ async function compressOne(
   const engines = ["qpdf"];
   // Champs à remplir, fichiers joints : Ghostscript les perdrait. Seules les images sont alors allégées.
   let fragile = p.info.formFields > 0 || p.info.attachments.length > 0;
+  /** Signes qui ne se copient plus tels quels, pour chaque version écrite par Ghostscript. */
+  const changed = new Map<string, string[]>();
   const lighten = async (out: string, dpi: number, settings: string) => {
+    changed.delete(out);
     if (!fragile) {
       if (!engines.includes("Ghostscript")) engines.push("Ghostscript");
-      return gsCompress(dir, p.path, out, dpi, settings);
+      changed.set(out, await gsCompress(dir, p.path, out, dpi, settings));
+      return;
     }
     const draft = `${out}.images`;
     const done = await shrinkImages(dir, lossless, draft, dpi);
@@ -2199,6 +2215,16 @@ async function compressOne(
     engines.length = 1;
     path = await lightest();
     res = (await stat(path)).size < before ? await check() : null;
+  }
+  const signs = (res && changed.get(path)) || [];
+  if (res && signs.length) {
+    // Les lettres de formules (« 𝐸 ») sont comptées comme de simples lettres : les citer induirait en erreur.
+    const special = signs.filter((c) => !/[a-z0-9]/i.test(c)).slice(0, 12);
+    res.checks.push({
+      label: "Texte à copier",
+      status: "attention",
+      detail: `L'affichage est le même, mais quelques signes rares ne se copient et ne se cherchent plus tels quels${special.length ? ` (${special.join(" ")})` : ""}. Pour les garder, choisissez « Sans perte ».`,
+    });
   }
   const after = (await stat(path)).size;
   if (!res)

@@ -1,5 +1,5 @@
 /** Recherche générale : fournisseurs, produits et fiches techniques. */
-import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, like, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { contientMots, pertinence } from "@/lib/db/contient";
 import { schema } from "@/lib/db/pool";
@@ -13,7 +13,7 @@ export function chercherProduits(r: Recherche) {
     const s = schema.suppliers;
     chercher("fournisseurs", (max) =>
       dbx
-        .select({ id: s.id, name: s.name, contact: s.contactName, archived: s.archivedAt })
+        .select({ id: s.id, name: s.name, contact: s.contactName, city: s.city, archived: s.archivedAt })
         .from(s)
         .where(
           and(
@@ -36,7 +36,7 @@ export function chercherProduits(r: Recherche) {
           items: rows.map((x) => ({
             id: x.id,
             title: x.name,
-            detail: [x.contact, x.archived ? "archivé" : ""].filter(Boolean).join(" · "),
+            detail: [x.contact, x.city, x.archived ? "archivé" : ""].filter(Boolean).join(" · "),
             href: `/fournisseurs/${x.id}`,
           })),
         })),
@@ -63,6 +63,8 @@ export function chercherProduits(r: Recherche) {
             or(
               contientMots([p.name], q),
               code ? eq(p.barcode, code) : undefined,
+              // Les derniers chiffres lus sous le code-barres (C08-248).
+              /^\d{5,12}$/.test(q) ? like(p.barcode, `%${q}`) : undefined,
               // Référence du bon de livraison, ou nom du produit chez le fournisseur (C08-208).
               contientMots([p.supplierRef], q),
               inArray(

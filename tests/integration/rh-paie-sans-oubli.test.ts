@@ -172,4 +172,39 @@ describe("audit RH 21/12 · paie sans oubli", () => {
     const check = (await monthCloseView(A.ctx, host, "2026-11")).checks.find((c) => c.key === "extras");
     expect(check!.detail).toMatch(/^Ana Fictif 52 j/);
   });
+
+  it("congé de naissance de 5 jours : signalé avant l'envoi, motif caché sans droit sur l'équipe (C02-242)", async () => {
+    const leo = (
+      await createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        firstName: "Leo",
+        birthName: "Fictif",
+        contract: {
+          kind: "cdi",
+          startDate: "2026-01-01",
+          position: "Serveur",
+          weeklyHours: "35",
+          hourlyRateGross: "13",
+        },
+      })
+    ).id;
+    await db.insert(schema.planningAbsences).values(
+      [16, 17, 18, 19, 20].map((d) => ({
+        organizationId: A.org.id,
+        employeeId: leo,
+        date: `2026-11-${d}`,
+        kind: "conge_naissance" as const,
+        createdBy: A.ctx.userId,
+      })),
+    );
+    const of = async (ctx: typeof A.ctx) =>
+      (await monthCloseView(ctx, est, "2026-11")).checks.find((c) => c.key === "conges-familiaux");
+    expect((await of(A.ctx))!.detail).toMatch(
+      /^Leo Fictif : 5 jours de congé de naissance \(3 jours payés par naissance\)/,
+    );
+    expect(
+      await of({ ...A.ctx, role: "controller", permissions: new Set(["clock.view", "clock.manage"] as const) }),
+    ).toBeUndefined();
+  });
 });

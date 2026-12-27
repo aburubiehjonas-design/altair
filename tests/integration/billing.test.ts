@@ -1059,6 +1059,9 @@ describe("cas du fondateur", () => {
     expect(gestes.lines.find((l) => l.label === "Fichier de prélèvements créé")!.detail).toMatch(
       /, 1 prélèvement, 298,80/,
     );
+    expect(gestes.lines.find((l) => l.label === "Fichier de prélèvements créé")!.href).toMatch(
+      /^\/plateforme\/abonnements\/prelevements\/[0-9a-f-]{36}$/,
+    );
     const lus = await adminJournal(admin, { kind: "consultations" });
     expect(lus.lines[0]).toMatchObject({ label: "Factures d'ALTAIR téléchargées", detail: fileName });
   });

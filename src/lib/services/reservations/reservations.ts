@@ -156,6 +156,43 @@ export async function upsertCustomer(
   return row!.id;
 }
 
+/**
+ * Coordonnées corrigées sur une réservation : la fiche liée est-elle encore celle du client ? Un numéro mal saisi rattachait la
+ * réservation à un inconnu, et elle y restait après correction : son allergie affichée, la visite sur sa carte (C04-312).
+ * Un client qui change simplement de numéro garde sa fiche : même nom, et personne d'autre au nouveau contact.
+ */
+async function otherGuest(
+  tx: Tx,
+  before: { organizationId: string; customerId: string | null; phone: string | null; email: string | null },
+  now: { name: string; firstName: string | null; phone: string | null; email: string | null },
+): Promise<boolean> {
+  const low = (v: string | null | undefined) => v?.trim().toLowerCase() || null;
+  const email = low(now.email);
+  if ((now.phone === before.phone && email === low(before.email)) || (!now.phone && !email)) return false;
+  const cu = schema.customers;
+  const files = await tx
+    .select({ id: cu.id, lastName: cu.lastName, firstName: cu.firstName, phone: cu.phone, email: cu.email })
+    .from(cu)
+    .where(
+      and(
+        eq(cu.organizationId, before.organizationId),
+        isNull(cu.anonymizedAt),
+        or(
+          eq(cu.id, before.customerId!),
+          now.phone ? eq(cu.phone, now.phone) : undefined,
+          email ? sql`lower(${cu.email}) = ${email}` : undefined,
+        ),
+      ),
+    );
+  const linked = files.find((f) => f.id === before.customerId);
+  if (!linked) return true;
+  if ((now.phone && linked.phone === now.phone) || (email && low(linked.email) === email)) return false;
+  if (files.length > 1) return true;
+  const words = (...v: (string | null)[]) => low(v.filter(Boolean).join(" "))!.split(/\s+/);
+  const theirs = words(linked.firstName, linked.lastName);
+  return !words(now.firstName, now.name).some((w) => w.length > 1 && theirs.includes(w));
+}
+
 /** Contrôle service, horaires et capacité ; renvoie le service retenu et l'instant de début. */
 async function checkSlot(ctx: AccessContext, d: z.output<typeof reservationSchema>, excludeId: string | null, dbx: DB) {
   const avail = await availability(
@@ -451,7 +488,13 @@ async function statutTenu(tx: Tx, id: string) {
 }
 
 /** Modifie date, heure, couverts, tables, coordonnées ou notes d'une réservation encore à venir ou en cours. */
-export async function updateReservation(ctx: AccessContext, id: string, input: ReservationInput, dbx: DB = defaultDb) {
+export async function updateReservation(
+  ctx: AccessContext,
+  id: string,
+  input: ReservationInput,
+  dbx: DB = defaultDb,
+  now: Date = new Date(),
+) {
   assertPermission(ctx, "reservations.manage");
   const d = reservationSchema.parse(input);
   const before = await loadReservation(ctx, id, dbx);
@@ -470,9 +513,11 @@ export async function updateReservation(ctx: AccessContext, id: string, input: R
       if (!tenue || !isActive(tenue)) throw new ReservationError(CHANGEE);
       const slot = await checkSlot(ctx, d, id, tx);
       const name = d.firstName ? `${d.firstName} ${d.name}` : d.name;
+      const guest = { name: d.name, firstName: d.firstName, phone, email: d.email };
       const customerId =
-        before.customerId ??
-        (await upsertCustomer(tx, ctx.organizationId, { name: d.name, firstName: d.firstName, phone, email: d.email }));
+        before.customerId && !(await otherGuest(tx, before, guest))
+          ? before.customerId
+          : ((await upsertCustomer(tx, ctx.organizationId, guest)) ?? before.customerId);
       const [row] = await tx
         .update(schema.reservations)
         .set({
@@ -503,7 +548,7 @@ export async function updateReservation(ctx: AccessContext, id: string, input: R
       const labels = await attachTables(tx, ctx, d.establishmentId, id, d.tableIds, slot.startsAt, slot.endsAt);
       let emailed = false;
       const changed = before.day !== d.day || before.time !== d.time || before.covers !== d.covers;
-      if (d.sendEmail && d.email && changed) {
+      if (d.sendEmail && d.email && changed && slot.startsAt > now) {
         const m = await mailContext(tx, ctx.organizationId, d.establishmentId);
         if (m)
           emailed = await enqueueMail(
@@ -640,10 +685,12 @@ export async function setReservationStatus(
         .returning();
       if (!row) throw new ReservationError("Cette réservation vient d'être modifiée : rechargez la page.");
       let emailed = false;
+      // Heure passée : confirmer ou refuser ne s'annonce plus au client, il est venu ou non (C04-304).
+      const tell = opts.notify && r.startsAt > now;
       // Demande acceptée : le client a reçu « pas encore confirmée, nous revenons vers vous ». La réponse part ici (C04-038).
       // Annulation reprise : le client a pu recevoir l'e-mail d'annulation, il reçoit la confirmation à jour.
       const toConfirm = r.status === "annulee" || (r.status === "en_attente" && !r.confirmationSentAt);
-      if (status === "confirmee" && toConfirm && opts.notify && r.email) {
+      if (status === "confirmee" && toConfirm && tell && r.email) {
         const m = await mailContext(tx, ctx.organizationId, r.establishmentId);
         if (m)
           emailed = await enqueueMail(
@@ -669,7 +716,7 @@ export async function setReservationStatus(
         if (emailed)
           await tx.update(schema.reservations).set({ confirmationSentAt: now }).where(eq(schema.reservations.id, id));
       }
-      if (status === "annulee" && opts.notify && r.email) {
+      if (status === "annulee" && tell && r.email) {
         const m = await mailContext(tx, ctx.organizationId, r.establishmentId);
         if (m)
           emailed = await enqueueMail(

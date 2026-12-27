@@ -7,6 +7,7 @@ import { allFor } from "@/lib/db/concurrency";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { D } from "@/lib/finance";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { closedLineUnit, unitsBeforeChangeUnchecked } from "@/lib/services/purchasing/purchases-commun";
 import { transferMovementsUnchecked } from "@/lib/services/purchasing/stock-transfer-moves";
 import { isUuid, LOSS_REASONS } from "@/lib/services/purchasing/products-commun";
 
@@ -351,10 +352,20 @@ export async function productMovements(
 ) {
   assertPermission(ctx, "stock.view");
   if (!isUuid(itemId) || !establishmentIds.length) return [];
+  // Unité du produit quand chaque pièce a été enregistrée : après un passage au litre, « 3 fûts » s'affichait « 3 L » (CMD-328).
+  const I = schema.purchaseItems;
+  const [item] = await dbx
+    .select({ unit: I.unit })
+    .from(I)
+    .where(and(eq(I.id, itemId), eq(I.organizationId, ctx.organizationId)));
+  if (!item) return [];
+  const before = (await unitsBeforeChangeUnchecked(ctx.organizationId, [itemId], dbx)).get(itemId);
+  const unitAt = (savedAt: Date) => (before && savedAt < before.at ? before.unit : item.unit);
   const inv = await dbx
     .select({
       date: schema.inventories.countDate,
       quantity: schema.inventoryLines.quantity,
+      savedAt: sql<string>`coalesce(${schema.inventories.validatedAt}, ${schema.inventories.createdAt})::text`,
       est: schema.establishments.name,
       id: schema.inventories.id,
     })
@@ -373,6 +384,7 @@ export async function productMovements(
     .select({
       date: schema.purchaseInvoices.invoiceDate,
       quantity: schema.purchaseInvoiceLines.quantity,
+      unit: schema.purchaseInvoiceLines.unit,
       kind: schema.purchaseInvoices.kind,
       est: schema.establishments.name,
       id: schema.purchaseInvoices.id,
@@ -395,6 +407,8 @@ export async function productMovements(
     .select({
       date: schema.purchaseOrders.receivedDate,
       quantity: schema.purchaseOrderLines.receivedQuantity,
+      line: { createdAt: schema.purchaseOrderLines.createdAt, packSize: schema.purchaseOrderLines.packSize },
+      order: { updatedAt: schema.purchaseOrders.updatedAt },
       est: schema.establishments.name,
       id: schema.purchaseOrders.id,
       number: schema.purchaseOrders.number,
@@ -416,6 +430,7 @@ export async function productMovements(
     .select({
       date: schema.stockLosses.lossDate,
       quantity: schema.stockLosses.quantity,
+      savedAt: schema.stockLosses.createdAt,
       reason: schema.stockLosses.reason,
       est: schema.establishments.name,
       cancelled: schema.stockLosses.cancelledAt,
@@ -439,6 +454,7 @@ export async function productMovements(
       number: schema.stockTransfers.number,
       date: schema.stockTransfers.transferDate,
       quantity: schema.stockTransferLines.quantity,
+      savedAt: schema.stockTransferLines.createdAt,
       fromId: schema.stockTransfers.fromEstablishmentId,
       toId: schema.stockTransfers.toEstablishmentId,
       fromName: src.name,
@@ -467,6 +483,7 @@ export async function productMovements(
             kind: "transfert_sortie" as const,
             label: `Transfert ${r.number} vers ${r.toName}`,
             quantity: new D(r.quantity).negated(),
+            unit: unitAt(r.savedAt),
             establishment: r.fromName,
             href: `/stocks/transferts/${r.id}`,
             cancelled: !!r.cancelled,
@@ -480,6 +497,7 @@ export async function productMovements(
             kind: "transfert_entree" as const,
             label: `Transfert ${r.number} depuis ${r.fromName}`,
             quantity: new D(r.quantity),
+            unit: unitAt(r.savedAt),
             establishment: r.toName,
             href: `/stocks/transferts/${r.id}`,
             cancelled: !!r.cancelled,
@@ -494,6 +512,7 @@ export async function productMovements(
       kind: "inventaire" as const,
       label: "Inventaire (quantité comptée)",
       quantity: new D(r.quantity),
+      unit: unitAt(new Date(r.savedAt)),
       establishment: r.est,
       href: `/stocks/inventaires/${r.id}`,
       cancelled: false,
@@ -503,6 +522,7 @@ export async function productMovements(
       kind: "reception" as const,
       label: `Réception ${r.number ?? ""} ${r.supplier}`,
       quantity: new D(r.quantity ?? "0"),
+      unit: closedLineUnit(r.order, r.line, item.unit, before),
       establishment: r.est,
       href: `/achats/commandes/${r.id}`,
       cancelled: false,
@@ -514,6 +534,7 @@ export async function productMovements(
         kind: r.kind === "credit_note" ? ("avoir" as const) : ("achat" as const),
         label: `${r.kind === "credit_note" ? "Avoir" : "Facture"} ${r.supplier}`,
         quantity: new D(r.quantity).times(r.kind === "credit_note" ? -1 : 1),
+        unit: r.unit,
         establishment: r.est,
         href: `/achats/factures/${r.id}`,
         cancelled: !!r.cancelled,
@@ -523,6 +544,7 @@ export async function productMovements(
       kind: "perte" as const,
       label: `Perte : ${reasonLabel(r.reason)}`,
       quantity: new D(r.quantity).negated(),
+      unit: unitAt(r.savedAt),
       establishment: r.est,
       href: null,
       cancelled: !!r.cancelled,

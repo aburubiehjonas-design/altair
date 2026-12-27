@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { addClosure, addOpenDay, openFromSettings } from "@/lib/haccp/opening";
+import { addClosure, addOpenDay, closureDaysBetween, openFromSettings } from "@/lib/haccp/opening";
+import { WEEKLY_LIMITS, cleaningForgotten, freshness } from "@/lib/haccp/rules";
 
 describe("Jours d'ouverture HACCP (H-06)", () => {
   it("sans réglage : on suit le planning", () => {
@@ -39,5 +40,27 @@ describe("Jours d'ouverture HACCP (H-06)", () => {
     expect(() => addClosure([], { from: "2026-08-03", to: "2026-08-01", label: null })).toThrow(/suivre/);
     expect(() => addClosure([], { from: "2026-01-01", to: "2026-06-01", label: null })).toThrow(/Trois mois/);
     expect(addClosure(a, { from: "2026-05-01", to: "2026-05-01", label: null })[0]!.from).toBe("2026-05-01");
+  });
+  it("C01-355 : au retour des congés, seuls les jours d'activité comptent", () => {
+    const st = {
+      openDays: ["2026-08-15"],
+      closures: [{ from: "2026-08-03", to: "2026-08-23", label: null }],
+    };
+    const between = (a: string, b: string) => closureDaysBetween(st, a, b);
+    expect(between("2026-08-02", "2026-08-25")).toBe(20); // 21 jours, dont un finalement ouvert
+    expect(between("2026-08-20", "2026-08-22")).toBe(1);
+    expect(between("2026-08-25", "2026-08-25")).toBe(0);
+    expect(closureDaysBetween(null, "2026-08-02", "2026-08-25")).toBe(0);
+    expect(cleaningForgotten("semaine", "2026-08-01", "2026-01-01", "2026-08-25")).toBe(true);
+    expect(cleaningForgotten("semaine", "2026-08-01", "2026-01-01", "2026-08-25", between)).toBe(false);
+    expect(cleaningForgotten("semaine", "2026-07-20", "2026-01-01", "2026-08-25", between)).toBe(true);
+  });
+  it("C01-356 : un repos de deux jours ne met pas un registre en retard ; les huiles se jugent à la semaine", () => {
+    const samedi = new Date("2026-12-19T21:00:00Z"),
+      mardi = new Date("2026-12-22T09:00:00Z");
+    expect(freshness(samedi, mardi)).toBe("late");
+    expect(freshness(samedi, mardi, 2)).toBe("ok");
+    expect(freshness(new Date("2026-12-16T09:00:00Z"), mardi, 0, WEEKLY_LIMITS)).toBe("ok");
+    expect(freshness(new Date("2026-12-10T09:00:00Z"), mardi, 0, WEEKLY_LIMITS)).toBe("late");
   });
 });

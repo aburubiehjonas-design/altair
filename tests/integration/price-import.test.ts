@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createInvoice } from "@/lib/services/purchasing/purchases";
@@ -11,6 +11,7 @@ import { getRecipe, saveRecipe } from "@/lib/services/purchasing/recipes";
 import {
   applyPriceList,
   createItemsFromPriceList,
+  importPriceList,
   previewPriceList,
   recentPriceChanges,
 } from "@/lib/services/purchasing/price-import";
@@ -230,6 +231,33 @@ describe("Import de mercuriale", () => {
     await expect(
       createItemsFromPriceList(B.ctx, sup, [{ name: "Intrus", unit: "kg", priceHt: "1" }]),
     ).rejects.toThrow();
+  });
+
+  it("prix refusé : aucun produit de la même mercuriale n'est créé (C03-331)", async () => {
+    const nomme = () =>
+      db
+        .select({ id: schema.purchaseItems.id })
+        .from(schema.purchaseItems)
+        .where(
+          and(
+            eq(schema.purchaseItems.organizationId, A.ctx.organizationId),
+            eq(schema.purchaseItems.name, "Topinambour fictif"),
+          ),
+        );
+    const input = {
+      fileName: "t.csv",
+      effectiveDate: "2026-11-21",
+      basis: "unit" as const,
+      create: [{ name: "Topinambour fictif", unit: "kg", ref: null, priceHt: "2.4" }],
+    };
+    // La fiche a changé d'unité depuis la lecture du fichier.
+    await expect(
+      importPriceList(A.ctx, sup, { ...input, lines: [{ itemId: beurre, priceHt: "7", unit: "bouteille" }] }),
+    ).rejects.toThrow(/Aucun prix n'est enregistré/);
+    expect(await nomme()).toHaveLength(0);
+    const r = await importPriceList(A.ctx, sup, { ...input, lines: [] });
+    expect([r.created, r.applied]).toEqual([1, 1]);
+    expect(await nomme()).toHaveLength(1);
   });
 
   it("un produit écrit deux fois dans le fichier : la première ligne compte, la seconde n'est pas un nouveau produit", async () => {

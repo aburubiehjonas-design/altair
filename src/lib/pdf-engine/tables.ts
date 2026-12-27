@@ -246,3 +246,27 @@ export function readMeasure(text: string): { number: string; unit: string } | nu
   const n = m && readAmount(m[1]!);
   return n && !n.euros ? { number: n.value, unit: m[2]! } : null;
 }
+
+const CURRENCY = "€|EUR|(?:US|CA)?\\$|USD|£|GBP|¥|CHF";
+const BEFORE = new RegExp(`^([-−]?)\\s?(${CURRENCY})\\s?([-−]?)\\s?(\\d.*)$`);
+const AFTER = new RegExp(`^([-−]?)\\s?(\\d.*?)\\s?(${CURRENCY})$`);
+
+/**
+ * Montant dont la monnaie est écrite devant (« € 12,50 », « $1,234.56 »), ou autre que l'euro (« 12.50 £ ») : un nombre et sa
+ * monnaie. null s'il n'y en a pas, ou si l'écriture est ambiguë (« €1,234 »). Règle pure.
+ */
+export function readMoney(text: string): { number: string; unit?: string; euros?: boolean } | null {
+  const s = text.replace(/[\u00a0\u202f\u2009]/g, " ").trim();
+  const [before, after] = [BEFORE.exec(s), AFTER.exec(s)];
+  const [sign, unit, digits] = before
+    ? [before[1] || before[3], before[2]!, before[4]!]
+    : [after?.[1], after?.[3] ?? "", after?.[2] ?? ""];
+  if (!unit) return null;
+  const euros = unit === "€" || unit === "EUR";
+  // À l'anglaise : la virgule sépare les milliers.
+  const english = /^\d{1,3}(?:,\d{3})+(\.\d{1,2})?$/.exec(digits);
+  const value = english ? (euros && !english[1] ? null : digits.replaceAll(",", "")) : readAmount(digits)?.value;
+  if (!value) return null;
+  const number = `${sign ? "-" : ""}${value}`;
+  return euros ? { number, euros } : { number, unit };
+}

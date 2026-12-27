@@ -125,8 +125,10 @@ describe("recherche globale", () => {
     expect(await keys(A.ctx, "marinier iris")).toEqual(["equipe"]);
     expect(await keys(A.ctx, "guerande sel")).toEqual(["produits"]);
     expect(await keys(A.ctx, "agrumes bar")).toEqual(["fiches"]);
-    // Tous les mots sont exigés.
-    expect(await keys(A.ctx, "sel agrumes")).toEqual([]);
+    // Tous les mots sont exigés : sinon chaque famille dit qu'elle n'en contient qu'un (C08-252).
+    const apart = (await globalSearch(A.ctx, "sel agrumes", TODAY)).groups;
+    expect(apart.length).toBeGreaterThan(0);
+    expect(apart.every((g) => g.split)).toBe(true);
   });
 
   it("plus de six résultats : six affichés, « Voir tous » les montre ; six exactement : rien à voir de plus", async () => {
@@ -191,6 +193,27 @@ describe("recherche globale", () => {
       expect(await items(B.ctx, q), q).toEqual([sup!.id]);
     for (const q of ["€ 1 200,00", "-1200,00 EUR", "montant 1200,00", "1,200.00"])
       expect(await items(B.ctx, q, "factures"), q).toEqual([inv!.id]);
+    // Un avoir n'est pas une facture à payer (C08-254).
+    const titles = async (q: string) =>
+      (await globalSearch(B.ctx, q, TODAY)).groups.find((g) => g.key === "factures")?.items.map((x) => x.title);
+    expect(await titles("F-77")).toEqual(["Facture F-77"]);
+    await db.insert(schema.purchaseInvoices).values({
+      organizationId: B.org.id,
+      establishmentId: estB,
+      supplierId: sup!.id,
+      kind: "credit_note",
+      invoiceNumber: "AV-88",
+      invoiceDate: "2026-12-02",
+      totalHt: "10.00",
+      totalVat: "2.00",
+      totalTtc: "12.00",
+      createdBy: B.ctx.userId,
+    });
+    expect(await titles("AV-88")).toEqual(["Avoir AV-88"]);
+    // C08-252 : aucune fiche ne contient les deux mots, chacune est montrée pour ce qu'elle est.
+    const both = await globalSearch(B.ctx, "F-77 roussillon", TODAY);
+    expect(both.groups.find((g) => g.key === "factures")).toMatchObject({ split: true, items: [{ id: inv!.id }] });
+    expect((await globalSearch(A.ctx, "F-77 roussillon", TODAY)).groups.filter((g) => g.split)).toEqual([]);
     await db
       .update(schema.purchaseInvoices)
       .set({ invoiceNumber: "FA-2026-77" })
@@ -438,6 +461,13 @@ describe("recherche globale", () => {
       ["Bail Verveine B", "échéance 31/01/2027 · Le Phare"],
       ["Bail Verveine A", "échéance dépassée depuis le 31/01/2026 · Le Phare"],
       ["Bail Verveine A", "échéance dépassée depuis le 31/01/2024 · Le Phare"],
+    ]);
+    // Deux papiers du même nom, sans échéance : le jour d'ajout les distingue (C08-254).
+    const at = (d: string) => ({ ...doc, title: "Notice Glycine", createdAt: new Date(`${d}T10:00:00Z`) });
+    await db.insert(schema.businessDocuments).values([at("2026-03-02"), at("2026-05-04")]);
+    expect((await items("glycine", "documents")).map((x) => x[1])).toEqual([
+      "ajouté le 04/05/2026 · Le Phare",
+      "ajouté le 02/03/2026 · Le Phare",
     ]);
   });
 

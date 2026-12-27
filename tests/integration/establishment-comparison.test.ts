@@ -317,16 +317,57 @@ describe("comparer les établissements (lot 6 Achats)", () => {
       .select()
       .from(schema.suppliers)
       .where(and(eq(schema.suppliers.organizationId, A.ctx.organizationId), eq(schema.suppliers.name, "Primeur Test")));
-    await db.insert(schema.purchaseOrders).values({
-      organizationId: A.ctx.organizationId,
-      establishmentId: est!.id,
-      supplierId: sup!.id,
-      status: "received",
-      expectedDate: "2026-12-05",
-      receivedDate: "2026-12-05",
-      receivedHt: "300.00",
-      createdBy: A.ctx.userId,
-    });
+    const seul = await createEstablishment(A.ctx, { companyId: est!.companyId, name: "Entretien seul" });
+    const product = async (name: string, category: "food" | "cleaning_maintenance") =>
+      (await createProduct(A.ctx, { name, unit: "kg", category, defaultSupplierId: sup!.id })).id;
+    const lines = {
+      boeuf: { itemId: await product("Bœuf", "food"), qty: "30", price: "10" },
+      sel: { itemId: await product("Sel", "food"), qty: "4", price: "0" },
+      savon: { itemId: await product("Savon", "cleaning_maintenance"), qty: "50", price: "10" },
+    };
+    const receive = async (establishmentId: string, received: (typeof lines)[keyof typeof lines][]) => {
+      const [o] = await db
+        .insert(schema.purchaseOrders)
+        .values({
+          organizationId: A.ctx.organizationId,
+          establishmentId,
+          supplierId: sup!.id,
+          status: "draft",
+          expectedDate: "2026-12-05",
+          createdBy: A.ctx.userId,
+        })
+        .returning();
+      const ht = received.map((l) => String(Number(l.qty) * Number(l.price)));
+      await db.insert(schema.purchaseOrderLines).values(
+        received.map((l, k) => ({
+          organizationId: A.ctx.organizationId,
+          orderId: o!.id,
+          position: k,
+          itemId: l.itemId,
+          quantity: l.qty,
+          unitPriceHt: l.price,
+          lineHt: ht[k]!,
+          receivedQuantity: l.qty,
+          receivedUnitPriceHt: l.price,
+          receivedLineHt: ht[k]!,
+        })),
+      );
+      await db
+        .update(schema.purchaseOrders)
+        .set({
+          status: "received",
+          receivedDate: "2026-12-05",
+          receivedHt: String(ht.reduce((a, b) => a + Number(b), 0)),
+        })
+        .where(eq(schema.purchaseOrders.id, o!.id));
+    };
+    // Les produits d'entretien ne sont pas des marchandises (C03-323).
+    await receive(est!.id, [lines.boeuf, lines.savon]);
+    await receive(seul.id, [lines.savon]);
+    const sansFacture = await createEstablishment(A.ctx, { companyId: est!.companyId, name: "Sans facture" });
+    await receive(sansFacture.id, [lines.boeuf, lines.sel, lines.savon]);
+    const sansPrix = await createEstablishment(A.ctx, { companyId: est!.companyId, name: "Sans prix" });
+    await receive(sansPrix.id, [lines.sel]);
     const c = await compareEstablishments(A.ctx, WEEK, "2026-12-07");
     const row = (id: string) => c.rows.find((r) => r.establishmentId === id)!;
     // 40 € facturés pour 300 € livrés : le montant facturé reste, mais n'est plus dit fiable.
@@ -335,5 +376,9 @@ describe("comparer les établissements (lot 6 Achats)", () => {
     expect(row(sud).receivedAhead!.toFixed()).toBe("300.00");
     expect(row(nord)).toMatchObject({ receivedAhead: null });
     expect(row(nord).figures.purchases.reliability).toBe("high");
+    expect(row(seul.id).figures.purchases.value).toBeNull();
+    expect(row(sansFacture.id).figures.purchases.value).toBe("300.00");
+    expect(row(sansFacture.id).figures.purchases.warnings.join(" ")).toMatch(/hors frais.*1 produit reçu sans prix/);
+    expect(row(sansPrix.id).figures.purchases.value).toBeNull();
   });
 });

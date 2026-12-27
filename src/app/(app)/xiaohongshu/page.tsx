@@ -5,6 +5,7 @@ import { FreshMarketing } from "@/components/social/fresh-marketing";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { requestNow } from "@/lib/request-now";
+import { alerteDatePassee } from "@/lib/social/date-passee";
 import { addDaysIso, frLongDay, parisDay, parisTime, semaineEnMots } from "@/lib/social/rules";
 import { getXhsProfile, listXhsCancelled, listXhsPosts } from "@/lib/services/marketing/xiaohongshu";
 import { STATUSES, weekdayOf, type XhsStatus } from "@/lib/xiaohongshu/rules";
@@ -109,7 +110,9 @@ export default async function XiaohongshuPage({ searchParams }: { searchParams: 
           {all.map((p) => {
             const st = STATUSES[p.status as XhsStatus];
             const late = p.status !== "publiee" && p.scheduledAt < now;
-            const editable = manage && (p.status === "a_valider" || p.status === "prete");
+            const toPublish = p.status === "a_valider" || p.status === "prete";
+            const editable = manage && toPublish;
+            const past = toPublish ? alerteDatePassee(`${p.title}\n${p.body}`, parisDay(p.scheduledAt), today) : null;
             return (
               <li key={p.id} data-xhs-post={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 py-4">
                 <XhsThumb mediaId={p.mediaIds[0]} />
@@ -123,6 +126,11 @@ export default async function XiaohongshuPage({ searchParams }: { searchParams: 
                     {p.source !== "manuel" && ", préparée par ALTAIR"}
                     {late && p.status !== "programmee" && <strong className="text-warning"> · heure passée</strong>}
                   </p>
+                  {past && (
+                    <p className="text-sm font-medium text-warning" data-xhs-past>
+                      {past}
+                    </p>
+                  )}
                 </div>
                 <Badge tone={st.tone}>{st.label}</Badge>
                 {manage && p.status === "publiee" && !p.statsAt && +now - +p.publishedAt! < REOPEN_MS && (

@@ -6,7 +6,7 @@
  */
 import { deNom } from "@/lib/format/lieu";
 import { consentProof, mergeConsents } from "@/lib/reservations/consent-proof";
-import { normalizeEmailLikeDb, normalizePhoneLikeDb } from "@/lib/contact";
+import { formatPhone, normalizeEmailLikeDb, normalizePhoneLikeDb } from "@/lib/contact";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { allFor } from "@/lib/db/concurrency";
 import { and, asc, desc, eq, inArray, isNull, ne, or, sql, type SQL, type SQLWrapper } from "drizzle-orm";
@@ -473,7 +473,11 @@ export async function updateCustomer(ctx: AccessContext, id: string, input: Cust
   if (newAllergies && !allergyConsent) throw new CustomerError(ALLERGY_CONSENT_ERROR);
   const phone = normalizePhone(d.phone);
   return dbx.transaction(async (tx) => {
-    await assertNoDuplicate(tx, ctx.organizationId, phone, d.email, id);
+    // Seulement une coordonnée qui change : deux fiches au même téléphone existent (réservation en ligne avec une autre
+    // adresse, famille), et plus rien ne s'y enregistrait, pas même une allergie (C04-306).
+    const newPhone = phone !== before.phone ? phone : null,
+      newEmail = d.email?.toLowerCase() !== before.email?.toLowerCase() ? d.email : null;
+    await assertNoDuplicate(tx, ctx.organizationId, newPhone, newEmail, id);
     const [row] = await tx
       .update(schema.customers)
       .set({ ...d, phone, updatedAt: new Date() })
@@ -733,7 +737,7 @@ async function eraseCustomerTraces(
 ) {
   const r = schema.reservations;
   const booked = await tx
-    .select({ id: r.id, name: r.name })
+    .select({ id: r.id, name: r.name, email: r.email })
     .from(r)
     .where(and(eq(r.customerId, id), eq(r.organizationId, org)));
   const reachedBy = (mail: SQLWrapper, num: SQLWrapper) => memesCoordonnees({ email, phone }, mail, num);
@@ -768,6 +772,23 @@ async function eraseCustomerTraces(
       updatedAt: now,
     })
     .where(and(mine(schema.quotes), ne(schema.quotes.status, "accepte")));
+  // Adresses laissées sur ses réservations (fiches fusionnées, adresse changée) : leurs e-mails de réservation restaient (C04-313).
+  // Pas celles qui sont sur la fiche d'un autre client.
+  const others = [...new Set(booked.flatMap((b) => b.email?.trim().toLowerCase() || []))].filter(
+    (x) => x !== email?.trim().toLowerCase(),
+  );
+  if (others.length)
+    await tx
+      .delete(schema.emailOutbox)
+      .where(
+        and(
+          eq(schema.emailOutbox.organizationId, org),
+          sql`starts_with(${schema.emailOutbox.kind}, 'reservation')`,
+          inArray(sql`lower(${schema.emailOutbox.toEmail})`, others),
+          sql`NOT EXISTS (SELECT 1 FROM customers autre WHERE autre.organization_id = ${org} AND autre.id <> ${id} AND autre.anonymized_at IS NULL AND lower(autre.email) = lower(${schema.emailOutbox.toEmail}))`,
+          sql`NOT EXISTS (SELECT 1 FROM users u WHERE lower(u.email) = lower(${schema.emailOutbox.toEmail}))`,
+        ),
+      );
   if (!email) return;
   // Une adresse qui est aussi celle d'un compte ou d'un salarié garde ses e-mails de service (planning, contrats).
   const O = schema.emailOutbox;
@@ -933,6 +954,25 @@ const joinText = (a: string | null, b: string | null) =>
   a && b && a.trim() !== b.trim() ? `${a}\n${b}` : a || b || null;
 
 /**
+ * Numéro et adresse de la fiche retirée, quand la fiche gardée en a d'autres : ils disparaissaient sans un mot, alors que le
+ * client appelle ou réserve parfois avec eux (C04-309). Écrits dans les notes, effacées avec le reste sur demande RGPD.
+ */
+function otherContacts(
+  keep: Pick<typeof schema.customers.$inferSelect, "phone" | "email">,
+  drop: Pick<typeof schema.customers.$inferSelect, "phone" | "email">,
+): string | null {
+  const phone =
+    keep.phone && drop.phone && normalizePhoneLikeDb(keep.phone) !== normalizePhoneLikeDb(drop.phone)
+      ? `Autre téléphone : ${formatPhone(drop.phone)}`
+      : null;
+  const email =
+    keep.email && drop.email && normalizeEmailLikeDb(keep.email) !== normalizeEmailLikeDb(drop.email)
+      ? `Autre e-mail : ${drop.email}`
+      : null;
+  return joinText(phone, email);
+}
+
+/**
  * Cartes de fidélité lors d'une fusion (C12-023) : elles partaient avec la fiche retirée, et la carte du client (QR, Wallet)
  * ne s'ouvrait plus. Elles passent sur la fiche gardée. Un restaurant n'a qu'une carte par client : si les deux fiches en
  * avaient une, celle qui a servi en dernier reste. Rend le nombre de cartes déplacées et celles à désactiver chez Google.
@@ -1027,6 +1067,19 @@ export async function mergeCustomers(ctx: AccessContext, keepId: string, dropId:
       .update(schema.whatsappSends)
       .set({ customerId: keepId })
       .where(and(eq(schema.whatsappSends.organizationId, org), eq(schema.whatsappSends.customerId, dropId)));
+    // Fiche gardée au-delà de la durée de conservation (litige) : la protection disparaissait avec la fiche retirée (C04-310).
+    const rh = schema.retentionHolds;
+    const held = and(eq(rh.organizationId, org), eq(rh.ruleKey, "clients"), eq(rh.entityId, dropId));
+    await tx
+      .update(rh)
+      .set({ entityId: keepId })
+      .where(
+        and(
+          held,
+          sql`not exists (select 1 from retention_holds x where x.organization_id = ${org} and x.rule_key = 'clients' and x.entity_id = ${keepId})`,
+        ),
+      );
+    await tx.delete(rh).where(held);
     // Un même envoi ne peut pas compter deux fois le client : on garde la ligne de la fiche conservée.
     const cr = schema.campaignRecipients;
     moved.campaigns = (
@@ -1049,7 +1102,7 @@ export async function mergeCustomers(ctx: AccessContext, keepId: string, dropId:
         phone: keep.phone ?? drop.phone,
         email: keep.email ?? drop.email,
         birthday: keep.birthday ?? drop.birthday,
-        notes: joinText(keep.notes, drop.notes),
+        notes: joinText(joinText(keep.notes, drop.notes), otherContacts(keep, drop)),
         allergies: joinText(keep.allergies, drop.allergies),
         preferences: joinText(keep.preferences, drop.preferences),
         vip: keep.vip || drop.vip,

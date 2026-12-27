@@ -1,5 +1,6 @@
 /** Première étape d'IA.LTAIR : la question est complétée par la conversation, puis lue. */
 
+import { publicHolidays } from "@/lib/forecast/calendar";
 import { deuxPeriodes } from "@/lib/ialtair/tournures";
 import { hasPermission } from "@/lib/auth/permissions";
 import { lireQuestion, INTENTION } from "@/lib/ialtair/intentions";
@@ -62,6 +63,25 @@ function memesJoursAvant(quand: string, today: string): string | null {
   return `du ${jour(p.period.from)} au ${jour(p.period.to)}`;
 }
 
+/** « Ça me coûte combien ? », « combien ça rapporte par an ? » : un prix demandé sans dire de quoi. */
+const PRONOM_SEUL =
+  /^(?:(?:et|mais|donc|du coup) )*(?:combien (?:est ce que )?)?(?:ca|cela|il|elle|c) (?:me |m |nous |va me |va nous |va )?(?:a )?(?:coute(?:ra|rait|r)?|rapporte(?:ra|rait|r)?|revient|est paye)(?: a)?(?: combien)?(?: (?:par (?:mois|an|semaine|jour)|(?:sur|pour) l annee|en tout|au total))?$/;
+
+const HORAIRES =
+  /(?<= |^)(?:plannings?|heures?|shifts?|horaires?|services?|equipe|travaill\w*|boss\w*|presents?)(?= |$)/;
+/** Les réponses qui ne parlent pas d'argent : « ça coûte combien ? » n'a rien à y reprendre. */
+const SANS_PRIX: ReadonlySet<string> = new Set([
+  "absences",
+  "equipe_jour",
+  "retards",
+  "allergenes",
+  "haccp",
+  "avis",
+  "reservations",
+  "a_faire",
+  "anomalies",
+]);
+
 /** La question d'avant, avec la période de sa réponse, telle que `relireSuite` la reprend. */
 function avantLu(avant: Contexte, today: string): Avant {
   const dit = avant.precision ?? avant.question ?? "";
@@ -85,6 +105,10 @@ function avantLu(avant: Contexte, today: string): Avant {
 const COUTE =
   /^(?:et )?(?:combien (?:ca |cela |il |elle )(?:m a |nous a |me |nous |a )?coute|(?:ca |cela |il |elle )(?:m a |nous a |me |nous |a )?coute combien|ca coute)$/;
 
+const PROCHAIN_FERIE = /(?:le |au |du |pour le )?prochain (?:jour )?ferie/;
+const EQUIPE_AU_FERIE =
+  /(?<= |^)(?:qui|combien de (?:personnes?|gens|monde|salaries|serveurs|cuisiniers)|planning|equipe)(?= ).*(?<= )prochain (?:jour )?ferie$/;
+
 /** « Il est là demain ? », « la plus grosse », « et du second ? » : la question reprend ce que la conversation sous-entend. */
 export async function completerQuestion(
   d: Demandeur,
@@ -92,6 +116,12 @@ export async function completerQuestion(
   avant: Contexte | null,
 ): Promise<Pick<Echange, "brut" | "motsEcrits" | "personnes">> {
   const { ctx, now, today, tousSites } = d;
+  // « Qui travaille le prochain jour férié ? » : ce jour-là, et non aujourd'hui.
+  if (EQUIPE_AU_FERIE.test(normaliser(brut))) {
+    const an = Number(today.slice(0, 4));
+    const ferie = [an, an + 1].flatMap((a) => publicHolidays(a)).find((x) => x.date > today);
+    if (ferie) brut = normaliser(brut).replace(PROCHAIN_FERIE, `le ${ferie.date.split("-").reverse().join("/")}`);
+  }
   /** Les mots écrits, avant toute relecture, sans le nom d'un établissement. */
   const motsEcrits = sansSites(normaliser(brut), tousSites);
   // « Heures de Yanis », puis « il est là demain ? » : le pronom est la personne de la question d'avant.
@@ -142,7 +172,7 @@ export async function completerQuestion(
     }
   }
   // « CA du premier semestre », puis « et du second ? » : le même découpage.
-  const decoupage = /(?<= |^)(semestre|trimestre|quinzaine)(?= |$)/.exec(normaliser(avant?.periode ?? ""))?.[1];
+  const decoupage = /(?<= |^)(semestre|trimestre)(?= |$)/.exec(normaliser(avant?.periode ?? ""))?.[1];
   const ordinal =
     /^(?:et )?(?:du |le |la |au |de la |pour le |pour la )?((?:premier|second|deuxieme|troisieme|quatrieme|dernier)e?)$/.exec(
       normaliser(brut),
@@ -198,11 +228,22 @@ export function situerQuestion(
   if (avant?.sujets.length) brut = avecEt(normaliser(brut), avant, tousSites) ?? brut;
   const site = trouverSite(normaliser(brut), tousSites, avant !== null);
   // « Pourquoi ? », « c'est trop ? », « montre-les » : la question ne se comprend qu'avec la réponse d'avant.
-  const rel = avant
+  let rel = avant
     ? (suiteChiffree(normaliser(site.texte || brut), avant, today) ??
       suiteDe(normaliser(site.texte || brut), avant, today) ??
       relance(normaliser(site.texte || brut), avant.sujets))
     : null;
+  // « Trois tables ont annulé », puis « ça me coûte combien ? » : rien ne dit ce qu'est « ça », donc aucun total au hasard.
+  const vague =
+    !suiteLue &&
+    PRONOM_SEUL.test(ecrit) &&
+    (avant?.sujets.length
+      ? SANS_PRIX.has(avant.sujets[0]!) && !HORAIRES.test(`${avant.question} ${avant.derniere ?? ""}`)
+      : !rel);
+  if (vague) {
+    brut = "de quoi parlez vous";
+    rel = null;
+  }
   if (avant && rel?.genre === "autre" && rel.sansPeriode) avant = { ...avant, periode: null };
   const rang =
     rel?.genre === "autre" && rel.question.startsWith("et par rapport a ")
@@ -211,7 +252,7 @@ export function situerQuestion(
         /(?<= |^)(?:lequel|laquelle)(?= )/.test(ecrit)
         ? rangDemande(ecrit)
         : null;
-  const posee = normaliser(rel?.genre === "autre" ? rel.question : site.texte || brut);
+  const posee = normaliser(vague ? brut : rel?.genre === "autre" ? rel.question : site.texte || brut);
   const relu = relireRaccourci(posee);
   // « Évolution des salaires sur 6 mois », puis « et la marge » : les six mêmes mois, et non les douze d'une première question.
   const lue = lireQuestion(rel && avant?.periode && / sur les 12 derniers mois$/.test(relu) ? posee : relu);

@@ -14,6 +14,7 @@ import {
 import { requirePage } from "@/lib/auth/session";
 import { GLOSSARY, HELP_AREAS, guidesForPage, moreForPage, termsForPage } from "@/lib/help";
 import { guidesOf } from "@/lib/help/access";
+import { themesOf } from "@/lib/help/themes";
 import { EDITOR } from "@/lib/site/legal";
 import { Fold } from "@/components/help/fold";
 import { GuideList } from "@/components/help/guide-list";
@@ -80,7 +81,12 @@ export function AccueilAide({ s, from, ask, search, guides, categories }: Accuei
                   title={a.label}
                   hint={a.guides.length ? `${a.guides.length} guide${a.guides.length > 1 ? "s" : ""}` : undefined}
                 >
-                  <GuideList guides={a.guides} columns />
+                  {themesOf(a.code, a.guides).map((t) => (
+                    <section key={t.title} aria-label={t.title ?? a.label} className="mb-3">
+                      {t.title && <h3 className="mb-1 text-meta font-semibold text-muted">{t.title}</h3>}
+                      <GuideList guides={t.guides} columns />
+                    </section>
+                  ))}
                   {a.module && (
                     <Link href={a.module.href} className={`${buttonClass("secondary")} mt-2`}>
                       Ouvrir {a.module.label}

@@ -55,6 +55,8 @@ const accident = new RegExp(
   ` accident (?:grave )?(?:(?:d|de|du|chez|pour) )?(?:(?:un|une|mon|ma|le|la|notre) )?${SOMEONE.replace(/il\|elle\|je\|/, "")} | (?:a|ai) (?:eu|fait) un (?:grave )?accident | accident (?:en|dans? la|dans? le) (?:cuisine|salle|cave|bar|escalier) `,
 );
 const fall = new RegExp(` ${FALL} `);
+/** « J'ai glissé sur le carrelage », pas « j'ai glissé une erreur dans la commande ». */
+const iFell = / j ai (?:glisse|trebuche|derape|chute)(?: et | sur | dans (?:la|le|les) | en | $)/;
 const someone = new RegExp(` ${SOMEONE} `);
 /** Un client blessé n'est pas un accident du travail, et ces mots-là parlent d'autre chose. */
 const notWork = new RegExp(
@@ -81,6 +83,7 @@ export function someoneHurt(asked: string): "petit" | "oui" | null {
       someone.test(asked) &&
       !/ (?:en panne|malade|enceinte|shift|planning|horaire|photo|fichier) /.test(asked)) ||
     hurtMe.test(asked) ||
+    iFell.test(asked) ||
     trip.test(asked) ||
     accident.test(asked) ||
     (ache.test(asked) && someone.test(asked) && body.test(asked)) ||

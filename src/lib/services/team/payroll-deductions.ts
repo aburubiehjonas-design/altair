@@ -279,7 +279,7 @@ export async function myAdvances(ctx: AccessContext, dbx: DB = defaultDb) {
 export function advanceNotice(e: { firstName: string; lastName: string }, amount: string, month: string) {
   return {
     title: `Demande d'acompte : ${e.firstName} ${e.lastName}`,
-    body: `${fmtAmount(amount)} sur ${month.slice(5)}/${month.slice(0, 4)}`,
+    body: `${fmtAmount(amount)} sur la paie ${deMois(monthName(month))}`,
   };
 }
 

@@ -233,6 +233,13 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
     "accident",
     "alarme",
     "document unique",
+    "ramonage",
+    "defibrillateur",
+    "trousse de secours",
+    "commission de securite",
+    "exercice evacuation",
+    "eclairage de securite",
+    "desenfumage",
   ],
   "/administratif/pannes": [
     "panne",
@@ -246,6 +253,9 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
     "en panne",
     "devis",
     "cout des reparations",
+    "garantie",
+    "numero de serie",
+    "hotte",
   ],
   "/administratif/affichage": ["affiches", "affichage"],
   "/administratif/annuaire": [

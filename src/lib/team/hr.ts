@@ -199,6 +199,26 @@ export function chainToday<Ch extends { root: { startDate: string }; versions: {
   return running ?? started[0] ?? chains[0];
 }
 
+/** Embauches terminées à cette date, la plus récente d'abord (`chains` est rangé ainsi). */
+export const endedChains = <Ch extends { versions: { endDate: string | null }[] }>(chains: Ch[], today: string): Ch[] =>
+  chains.filter((ch) => {
+    const end = ch.versions[ch.versions.length - 1]!.endDate;
+    return !!end && end <= today;
+  });
+
+/**
+ * Embauches qui demandent des papiers de départ : celle du jour dès que sa fin est connue, puis les précédentes, même après
+ * une réembauche (C12-208). Des extras, seule la dernière mission finie est proposée : il y en a une par vacation.
+ */
+export function leavingChains<
+  Ch extends { root: { startDate: string; kind: string }; versions: { endDate: string | null }[] },
+>(chains: Ch[], today: string): Ch[] {
+  const now = chainToday(chains, today);
+  const ended = endedChains(chains, today);
+  const before = ended.filter((ch) => ch !== now && (ch.root.kind !== "extra" || ch === ended[0]));
+  return [...(now?.versions[now.versions.length - 1]!.endDate ? [now] : []), ...before];
+}
+
 /** Dernière version de contrat en vigueur sur une période, toutes embauches confondues ; null sans contrat (C02-073). */
 export function versionInPeriod<V extends { startDate: string; endDate: string | null }>(
   chains: readonly { versions: readonly V[] }[],
@@ -270,6 +290,14 @@ export function contractToShow<C extends { id: string; startDate: string; endDat
   const version = current ?? (chain ? versionToday(chain.versions, today) : null);
   return { version, since: chain?.root.startDate ?? version?.startDate ?? null };
 }
+
+/** Durée du contrat en mots : « Forfait en jours », même si l'ancienne durée horaire est gardée ; null si elle manque. */
+export const contractDuration = (c: { weeklyHours: string | null; timeMeasure?: string | null }): string | null =>
+  c.timeMeasure === "jours"
+    ? "Forfait en jours"
+    : c.weeklyHours
+      ? `${String(Number(c.weeklyHours)).replace(".", ",")} h par semaine`
+      : null;
 
 /**
  * Durée hebdomadaire à comparer aux heures faites. Passé au forfait en jours, un contrat garde sa durée d'origine (elle sert à

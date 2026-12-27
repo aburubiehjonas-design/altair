@@ -161,13 +161,16 @@ export async function createMenuFromSales(
     const c = byKey.get(p.key);
     if (!c) continue;
     const course = p.course && codes.has(p.course) ? p.course : c.course;
-    const recipe = await saveRecipe(
-      ctx,
-      null,
-      { name: c.label, course, portions: "1", sellingPriceTtc: c.priceTtc, vatRate: c.vatRate, lines: [] },
-      dbx,
-    );
-    await setProductMapping(ctx, { label: c.label, recipeId: recipe.id, portionsPerSale: "1", code: c.code }, dbx);
+    // Un plat et son lien avec les ventes ensemble : une coupure laissait une fiche sans ventes (C13-228).
+    await dbx.transaction(async (tx) => {
+      const recipe = await saveRecipe(
+        ctx,
+        null,
+        { name: c.label, course, portions: "1", sellingPriceTtc: c.priceTtc, vatRate: c.vatRate, lines: [] },
+        tx,
+      );
+      await setProductMapping(ctx, { label: c.label, recipeId: recipe.id, portionsPerSale: "1", code: c.code }, tx);
+    });
     created.push(c.label);
   }
   await writeAudit(dbx, {

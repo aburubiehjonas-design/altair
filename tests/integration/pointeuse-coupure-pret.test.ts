@@ -15,7 +15,7 @@ import { applyToPlanning } from "@/lib/services/team/clock-validation";
 import { dayBoard } from "@/lib/services/team/clock-tableaux";
 import { kioskPhotoNeeded } from "@/lib/services/team/clock-preuves";
 import { kioskQrToken, punchQr, setQrEnabled } from "@/lib/services/team/clock-qr";
-import { myPhoneClock, setPhoneSettings } from "@/lib/services/team/clock-telephone";
+import { myPhoneClock, punchPhone, setPhoneSettings } from "@/lib/services/team/clock-telephone";
 import { punch } from "@/lib/services/team/clock";
 import { punchOffline } from "@/lib/services/team/clock-hors-ligne";
 import { loadAccessContext } from "@/lib/services/core/access";
@@ -128,6 +128,24 @@ describe("salarié prêté", () => {
     expect((await manual(omar, "in", "18:00", a2)).establishmentId).toBe(a2);
     await expect(manual(zoe, "in", "18:00", a2)).rejects.toThrow(/pas de shift dans cet établissement/);
     expect((await manual(zoe, "in", "10:00")).establishmentId).toBe(a1);
+  });
+
+  it("départ oublié la veille au soir : le lendemain, le téléphone propose aussi l'arrivée (tour 100)", async () => {
+    await setPhoneSettings(A.ctx, a1, { phoneEnabled: true, lat: null, lng: null, radiusM: null, autoApply: false });
+    const moi = await ctxOf(omar);
+    const geste = (kind: "in" | "out", quand: Date) =>
+      punchPhone(moi, { establishmentId: a1, kind, position: null }, quand, db, PNG);
+    await geste("in", at("18:30"));
+    expect((await myPhoneClock(moi, at("02:00", "2026-12-02")))[0]).toMatchObject({
+      eve: false,
+      next: ["break_start", "out"],
+    });
+    const matin = at("10:00", "2026-12-02");
+    expect((await myPhoneClock(moi, matin))[0]).toMatchObject({ eve: true, next: ["break_start", "out", "in"] });
+    await geste("in", matin);
+    const apres = (await myPhoneClock(moi, at("10:05", "2026-12-02")))[0]!;
+    expect(apres).toMatchObject({ eve: false, since: "10:00", next: ["break_start", "out"] });
+    expect(apres.today).toHaveLength(1);
   });
 
   it("service de nuit : encore sur la borne après 5 h tant que le départ n'est pas pointé", async () => {

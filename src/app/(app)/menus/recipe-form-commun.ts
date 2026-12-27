@@ -15,6 +15,8 @@ export type RecipeItemOption = {
   price: string | null;
   allergens: string[];
   allergenTraces: string[];
+  /** Ce qui reste à vérifier sur les étiquettes (lui-même, ou ses composants). */
+  allergensToCheck: string[];
 };
 export type SubRecipeOption = {
   id: string;
@@ -27,6 +29,8 @@ export type SubRecipeOption = {
   subIds: string[];
   allergens: string[];
   allergenTraces: string[];
+  /** Ce qui reste à vérifier sur les étiquettes (lui-même, ou ses composants). */
+  allergensToCheck: string[];
 };
 export type Line = { key: number; source: string; quantity: string; unit: string; waste: string };
 export type RecipeInitial = {

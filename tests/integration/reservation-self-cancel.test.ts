@@ -88,6 +88,10 @@ describe("annulation par le client depuis le lien de l'e-mail", () => {
 
   it("page client : réservation visible, annulation possible ; jeton inconnu → introuvable", async () => {
     const [r] = await db.select().from(schema.reservations).where(eq(schema.reservations.name, "Durand"));
+    // Un mois après la venue, le lien ne dit plus qui est venu ni ce qui a été demandé (C13-230).
+    const plusTard = (jour: string) => publicReservationView(r!.manageToken, new Date(`${jour}T12:00:00Z`));
+    expect((await plusTard("2027-01-03"))!.name).toBe("Durand");
+    expect(await plusTard("2027-01-06")).toMatchObject({ restaurant: "Bistrot", name: null, request: null });
     const v = await publicReservationView(r!.manageToken, BEFORE);
     expect(v).toMatchObject({
       restaurant: "Bistrot",
@@ -149,16 +153,14 @@ describe("annulation par le client depuis le lien de l'e-mail", () => {
   it("demande modifiée puis refusée par le restaurant : l'e-mail dit vrai et garde le lien du client", async () => {
     const who = { establishmentId: est, day: DAY, covers: 2, name: "Petit", email: "petit.test@example.com" };
     const { reservation: r } = await createReservation(A.ctx, { ...who, time: "12:30", status: "en_attente" });
-    await updateReservation(A.ctx, r.id, { ...who, time: "13:00", status: "en_attente", sendEmail: true });
+    const edited = { ...who, time: "13:00", status: "en_attente" as const, sendEmail: true };
+    await updateReservation(A.ctx, r.id, edited, undefined, BEFORE);
     const [changed] = await mails("reservation_modification");
     expect(changed!.subject).toMatch(/^Demande de réservation modifiée/);
     expect(changed!.text).toContain("pas encore confirmée");
     expect(changed!.text).toContain(`https://altair.test/ma-reservation/${r.manageToken}`);
-    await setReservationStatus(A.ctx, r.id, "annulee", {
-      reason: "Complet",
-      notify: true,
-      bookingLink: "https://altair.test/reserver/page-test",
-    });
+    const refusal = { reason: "Complet", notify: true, bookingLink: "https://altair.test/reserver/page-test" };
+    await setReservationStatus(A.ctx, r.id, "annulee", refusal, BEFORE);
     const refused = (await mails("reservation_annulation")).find((m) => m.toEmail === who.email);
     expect(refused!.subject).toMatch(/^Demande de réservation non acceptée/);
     expect(refused!.text).toContain("https://altair.test/reserver/page-test");

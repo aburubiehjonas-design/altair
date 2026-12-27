@@ -20,7 +20,7 @@ import { type LevelKey } from "@/lib/reputation/rules";
 import { type AutopublishLevels } from "@/lib/db/schema";
 import { AUTOPUBLISH_CONFIRMATION } from "@/lib/google/publishing";
 import { writeAudit } from "@/lib/services/core/audit";
-import { automationState } from "@/lib/services/steering/automations";
+import { automationState } from "@/lib/services/steering/automation-state";
 import { reputationPolicyFor } from "@/lib/services/marketing/reputation-policy";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import {

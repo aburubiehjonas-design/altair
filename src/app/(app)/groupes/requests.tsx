@@ -70,13 +70,15 @@ const ContactLink = ({ href, icon, children }: { href: string; icon: ReactNode; 
 export function GroupRequests({
   leads,
   manage,
+  today,
   book,
   closed,
   focus,
 }: {
   leads: LeadItem[];
   manage: boolean;
-  /** Restaurant et jour, pour qui peut noter une réservation. */ book: { est: string; today: string } | null;
+  today: string;
+  /** Restaurant, pour qui peut noter une réservation. */ book: { est: string } | null;
   /** Jours demandés où le restaurant est fermé (HACCP, réservation en ligne, Google). */ closed: ReadonlySet<string>;
   focus: string | null;
 }) {
@@ -122,6 +124,12 @@ export function GroupRequests({
                       Le restaurant est noté fermé ce jour-là.
                     </p>
                   )}
+                  {/* Restée ouverte après son jour, elle se lisait comme une demande à venir (C04-308). */}
+                  {open && l.eventDate && l.eventDate < today && (
+                    <p className="font-medium text-warning" data-lead-past>
+                      La date demandée est passée : classez cette demande.
+                    </p>
+                  )}
                   <div className="flex flex-wrap gap-x-5">
                     {l.phone && (
                       <ContactLink
@@ -148,7 +156,7 @@ export function GroupRequests({
                     </p>
                   )}
                   {/* Acceptée, elle n'occupait aucune place : la page en ligne vendait toujours la salle (C04-289). */}
-                  {book && l.stage === "gagne" && !l.noted && l.eventDate && l.eventDate >= book.today && (
+                  {book && l.stage === "gagne" && !l.noted && l.eventDate && l.eventDate >= today && (
                     <p data-lead-book>
                       Elle n&apos;occupe encore aucune place dans vos réservations.{" "}
                       <Link

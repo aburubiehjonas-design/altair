@@ -13,7 +13,7 @@ import { viewOf } from "@/lib/modules/packs";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import { openSearchGroups } from "@/lib/search/visible";
 import { MODULE_PAGES, searchPages } from "@/lib/search/pages";
-import { isQuestion } from "@/lib/search/phrase";
+import { SPLIT_NOTICE, isQuestion } from "@/lib/search/phrase";
 import { peutDemander } from "@/lib/ialtair/droits";
 import { helpGroup, missingAnswer } from "@/lib/help";
 import { guidesOf } from "@/lib/help/access";
@@ -228,6 +228,11 @@ export default async function SearchPage({
               </Link>
             )}
           </p>
+          {groups.some((g) => g.split) && (
+            <p className="mb-3 text-sm text-fg" data-search-split>
+              {SPLIT_NOTICE}
+            </p>
+          )}
           <div
             className={family ? "max-w-3xl" : "grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3"}
             data-search-results
