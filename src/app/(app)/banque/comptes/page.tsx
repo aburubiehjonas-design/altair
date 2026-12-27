@@ -8,6 +8,7 @@ import { BANK_CATEGORIES, DEFAULT_RULES, bankCategoryLabel } from "@/lib/bank/ru
 import { listAccounts, listRules } from "@/lib/services/finance/bank";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
+import { OpenedSince } from "@/components/ui/opened-since";
 import { Alert, Card, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
@@ -156,6 +157,7 @@ export default async function AccountsPage({
                   submit="Enregistrer"
                   buttonClass={`${btn} border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2`}
                 >
+                  <OpenedSince />
                   <AccountFields a={a.account} today={today} />
                 </ActionForm>
               ) : (

@@ -1,24 +1,22 @@
 import { deLieu } from "@/lib/format/lieu";
 import { uneLigne } from "@/lib/platform/texte";
-import { trouve } from "@/lib/format/sans-accent";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronRight, Search } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { isPlatformAdmin, listPlatformOrganizations } from "@/lib/services/platform/platform";
+import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { PACK_LABEL, isPackCode } from "@/lib/modules/packs";
+import { clientList, type ClientRow } from "@/lib/services/platform/client-list";
 import { getPlatformSettings } from "@/lib/services/platform/platform-settings";
 import { overall, systemChecks, type CheckStatus } from "@/lib/services/platform/supervision";
 import { founderSummary } from "@/lib/platform/founder-summary";
 import {
   CLIENT_FILTERS,
   CLIENT_SORTS,
-  countClientFilters,
   matchesClientFilter,
   parseClientFilter,
   parseClientSort,
-  sortClients,
 } from "@/lib/platform/client-filters";
 import { Alert, Badge, Card, EmptyState, tableClass } from "@/components/ui/primitives";
 import { FilterChips } from "@/components/ui/filter-chips";
@@ -41,7 +39,7 @@ const HEALTH: Record<CheckStatus, { tone: "success" | "warning" | "danger" | "ne
 
 const CLIENTS_PER_PAGE = 25;
 
-type Org = Awaited<ReturnType<typeof listPlatformOrganizations>>[number];
+type Org = ClientRow;
 
 /**
  * Admin ALTAIR › Clients (refonte v0.660) : en tête les chiffres du fondateur (ALTAIR seulement, AD-16), puis la liste des
@@ -56,32 +54,23 @@ export default async function PlatformPage({
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();
   const sp = await searchParams;
-  const typed = uneLigne(param(sp.q)).slice(0, 100);
-  const q = typed.toLowerCase();
+  const q = uneLigne(param(sp.q)).slice(0, 100);
   const filter = parseClientFilter(param(sp.filtre));
   const sort = parseClientSort(param(sp.tri));
-  const [all, settings, health] = await Promise.all([
-    listPlatformOrganizations(s.user.id),
+  const [{ all, counts, found }, settings, health] = await Promise.all([
+    // Recherche par nom, e-mail, ville, groupe (AD-10), société, téléphone ou SIREN, puis filtre.
+    clientList(s.user.id, { q, filter, sort }),
     getPlatformSettings(),
     systemChecks(s.user.id)
       .then(overall)
       .catch((): CheckStatus => "inconnu"),
   ]);
-  // Recherche par nom, e-mail du propriétaire, ville ou groupe (AD-10), puis filtre.
-  const searched = q
-    ? all.filter((o) => [o.name, o.ownerEmail ?? "", ...o.cities, ...o.groups].some((v) => trouve(v, q)))
-    : all;
-  const counts = countClientFilters(searched);
-  const found = sortClients(
-    searched.filter((o) => matchesClientFilter(o, filter)),
-    sort,
-  );
   const pages = Math.max(1, Math.ceil(found.length / CLIENTS_PER_PAGE));
   const page = Math.min(pages, pageParam(sp.page));
   const orgs = found.slice((page - 1) * CLIENTS_PER_PAGE, page * CLIENTS_PER_PAGE);
   const href = (p: { filtre?: string; tri?: string; page?: number }) => {
     const u = new URLSearchParams();
-    if (q) u.set("q", typed);
+    if (q) u.set("q", q);
     const f = p.filtre ?? filter;
     if (f !== "tous") u.set("filtre", f);
     const t = p.tri ?? sort;
@@ -201,9 +190,9 @@ export default async function PlatformPage({
             id="pf-q"
             name="q"
             type="search"
-            defaultValue={typed}
+            defaultValue={q}
             maxLength={100}
-            placeholder="Rechercher un client (nom, e-mail, ville, groupe)"
+            placeholder="Rechercher un client (nom, e-mail, téléphone, ville, SIREN)"
             className="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
           />
         </div>
@@ -279,6 +268,9 @@ export default async function PlatformPage({
                   <p className="min-w-0 text-xs">
                     <span className="text-muted">Connexion : </span>
                     {dateTimeFr(o.lastLoginAt)}
+                    {matchesClientFilter(o, "inactifs") && (
+                      <span className="block text-warning">Sans action (30 jours)</span>
+                    )}
                   </p>
                   {canAssist(o) && (
                     <AssistButton
@@ -332,8 +324,10 @@ export default async function PlatformPage({
                       <span className="block text-xs">
                         {o.suspendedAt ? (
                           <span className="text-danger">Suspendu</span>
+                        ) : matchesClientFilter(o, "inactifs") ? (
+                          <span className="text-warning">Sans action (30 jours)</span>
                         ) : (
-                          <span className="text-success">Actif</span>
+                          <span className="text-success">Ouvert</span>
                         )}
                       </span>
                     </td>
@@ -366,6 +360,18 @@ export default async function PlatformPage({
       <p className="mt-3 text-center text-xs text-muted" data-clients-count>
         {pluriel(num(found.length), "client")}
       </p>
+      {found.length > 0 && (
+        <p className="print:hidden mt-2 text-center">
+          <a
+            href={href({}).replace("/plateforme", "/plateforme/clients/export")}
+            className={iconButton}
+            data-clients-export
+            download
+          >
+            Télécharger la liste (CSV)
+          </a>
+        </p>
+      )}
       <Pager page={page} pages={pages} href={(n) => href({ page: n })} label="Pages des clients" className="mt-3" />
     </>
   );

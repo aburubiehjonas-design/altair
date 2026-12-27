@@ -149,7 +149,18 @@ describe("réservation en ligne", () => {
       .from(schema.notifications)
       .where(and(eq(schema.notifications.userId, A.ctx.userId), eq(schema.notifications.kind, "reservation_en_ligne")));
     expect(bell[0]!.title).toMatch(/à confirmer : Durand, 2 pers\./);
-    await publicBook(token, guest({ name: "Petit", phone: "0622334455", email: null }), META, NOW);
+    expect(bell[0]!.body).not.toContain("Message du client");
+    // Message du client : l'alerte dit de le lire, sans le recopier (il peut parler de santé, C04-316).
+    const request = "Allergie aux noix";
+    await publicBook(token, guest({ name: "Petit", phone: "0622334455", email: null, request }), META, NOW);
+    const N = schema.notifications;
+    const alerts = await db
+      .select({ title: N.title, body: N.body })
+      .from(N)
+      .where(and(eq(N.userId, A.ctx.userId), eq(N.kind, "reservation_en_ligne")));
+    const petit = alerts.find((a) => a.title.includes("Petit"))!;
+    expect(petit.body).toMatch(/ · Message du client à lire$/);
+    expect(JSON.stringify(petit)).not.toContain("noix");
     // 4 couverts par créneau : 20 h 00 est complet pour 2 de plus.
     expect((await publicTimes(token, SAT, 2, NOW)).map((t) => t.time)).not.toContain("20:00");
     await expect(publicBook(token, guest({ name: "Trop" }), META, NOW)).rejects.toThrow(/plus disponible/);

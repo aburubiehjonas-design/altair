@@ -1,3 +1,5 @@
+import { chiffresTelephone } from "@/lib/format/sans-accent";
+
 /**
  * Filtres de la liste des clients de l'administration ALTAIR (refonte v0.660) : des pastilles avec leur nombre au-dessus de
  * la liste, combinées à la recherche. Fonctions pures, testées sans base.
@@ -7,8 +9,9 @@ export const PURGED_SIGNUP_NAME = "Inscription non confirmée (effacée)";
 
 export const CLIENT_FILTERS = [
   { key: "tous", label: "Tous" },
-  { key: "actifs", label: "Actifs" },
+  { key: "actifs", label: "Ouverts" },
   { key: "nouveaux", label: "Nouveaux (7 jours)" },
+  { key: "inactifs", label: "Sans action (30 jours)" },
   { key: "suspendus", label: "Suspendus" },
   { key: "suppression", label: "Suppression prévue" },
   { key: "internes", label: "ALTAIR et démo" },
@@ -46,6 +49,8 @@ type Org = {
   createdAt: Date;
   suspendedAt: Date | null;
   closureRequestedAt: Date | null;
+  /** Au moins une action en 30 jours ; absent : non mesuré, donc jamais dit inactif. */
+  active30?: boolean;
 };
 
 const WEEK_MS = 7 * 24 * 3600 * 1000;
@@ -63,6 +68,14 @@ export function matchesClientFilter(o: Org, f: ClientFilter, now: Date = new Dat
       return !o.suspendedAt;
     case "nouveaux":
       return now.getTime() - o.createdAt.getTime() < WEEK_MS;
+    // Client ouvert à rappeler avant qu'il parte. Inscrit depuis moins de 30 jours : trop tôt pour le dire.
+    case "inactifs":
+      return (
+        o.active30 === false &&
+        !o.suspendedAt &&
+        !o.closureRequestedAt &&
+        now.getTime() - o.createdAt.getTime() >= 30 * 24 * 3600 * 1000
+      );
     case "suspendus":
       return !!o.suspendedAt && !o.closureRequestedAt;
     case "suppression":
@@ -70,6 +83,14 @@ export function matchesClientFilter(o: Org, f: ClientFilter, now: Date = new Dat
     default:
       return true;
   }
+}
+
+const digits = (v: string) => v.replace(/\D/g, "");
+/** Recherche tapée en chiffres : le téléphone de celui qui appelle, un SIREN ou un SIRET (quatre chiffres au moins). */
+export function matchesNumber(q: string, phones: readonly string[], numbers: readonly string[]): boolean {
+  const phone = chiffresTelephone(q);
+  if (!phone || digits(q).length < 4) return false;
+  return phones.some((p) => chiffresTelephone(p).includes(phone)) || numbers.some((n) => digits(n).includes(digits(q)));
 }
 
 /** Nombre de clients par filtre (après la recherche), pour les pastilles. */

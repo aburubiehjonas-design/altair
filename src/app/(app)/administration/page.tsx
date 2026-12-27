@@ -84,14 +84,20 @@ export default async function AdminPage({
       )}
       {ests.length === 0 && canManage && (
         <div data-no-establishment>
-          <Alert tone="info" title="Votre compte n'a plus aucun établissement.">
-            Créez une société (si besoin) puis un établissement ci-dessous : les modules d&apos;ALTAIR se rouvriront dès
-            qu&apos;il existera.
+          <Alert tone="info" title="Votre compte n'a aucun établissement.">
+            {companies.length
+              ? "Créez un établissement ci-dessous : les modules d'ALTAIR s'ouvriront aussitôt."
+              : "Créez votre société, puis votre établissement : les modules d'ALTAIR s'ouvriront aussitôt."}
           </Alert>
         </div>
       )}
       <SettingsGroup title="Restaurants" icon={Store} tone="reglages" data-establishments>
-        {ests.length === 0 && <p className="px-4 py-4 text-sm text-muted">Aucun établissement</p>}
+        {ests.length === 0 && (
+          <p className="px-4 py-4 text-sm text-muted">
+            {/* Sans société, le formulaire ne pouvait rien créer : on dit par où commencer (C07-164). */}
+            {canManage && !companies.length ? "Créez d'abord votre société, juste en dessous." : "Aucun établissement"}
+          </p>
+        )}
         <LongList
           placeholder="Chercher un restaurant"
           empty="Aucun restaurant ne correspond."
@@ -170,8 +176,14 @@ export default async function AdminPage({
             return { id: e.id, search: `${e.name} ${e.city ?? ""} ${e.siret ?? ""} ${companyName}`, node };
           })}
         />
-        {canManage && (
-          <SettingsDisclosure icon={Plus} tone="reglages" label="Nouvel établissement" data-add="establishment">
+        {canManage && companies.length > 0 && (
+          <SettingsDisclosure
+            icon={Plus}
+            tone="reglages"
+            label="Nouvel établissement"
+            open={!ests.length || undefined}
+            data-add="establishment"
+          >
             <EstablishmentForm companies={companies} billed={!!billing && billing.kind !== "gratuit"} />
           </SettingsDisclosure>
         )}
@@ -283,11 +295,18 @@ export default async function AdminPage({
         />
         {/* RG-01 et C07-002 : sociétés et participations concernent tout le groupe, réservées à l'accès à tous les restaurants. */}
         {wholeGroup && (
-          <SettingsDisclosure icon={Plus} tone="reglages" label="Nouvelle société" data-add="company">
+          <SettingsDisclosure
+            icon={Plus}
+            tone="reglages"
+            label="Nouvelle société"
+            open={!companies.length || undefined}
+            data-add="company"
+          >
             <CompanyForm />
           </SettingsDisclosure>
         )}
-        {wholeGroup && (
+        {/* Une participation relie deux sociétés : la ligne ne servait à rien avant la deuxième. */}
+        {wholeGroup && companies.length > 1 && (
           <SettingsDisclosure
             icon={Plus}
             tone="reglages"

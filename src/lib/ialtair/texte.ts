@@ -241,16 +241,29 @@ const montantsEntiers = (v: string): string =>
       (_m, nombre: string, unite: string) => `${decaler(nombre, unite.startsWith("million") ? 6 : 3)} `,
     );
 
+/** « Température glace -20 », « congélateur : -18 », « glace -20 °C » : le signe colle au nombre, même sans « à » (CA15-190). */
+const FROID_DIT =
+  /\b(?:temperatures?|degres?|frigos?|refrigerateurs?|frigidaires?|congel\w*|surgel\w*|chambres? (?:froides?|negatives?)|thermometres?|sondes?|glaces?|sorbets?)\b|\d ?°/;
+const signeDuFroid = (v: string) =>
+  FROID_DIT.test(v)
+    ? v
+        // « Température de la glace - 20 » : le signe est détaché, mais rien ne suit le nombre.
+        .replace(/(?<=\btemperature\b[^\d]* )[-−–] (?=\d{1,2}(?:[.,]\d)?(?: ?(?:°c?|degres?|c\b))?\W*$)/, "moins ")
+        .replace(/(?<=^|[^\d\s] {1,2}|[:=(])[-−–](?=\d{1,2}(?:[.,]\d)?(?![.,/-]?\d| ?[%€]| euros?))/g, "moins ")
+    : v;
+
 /** « Où en est l'œuf ? » → « ou en est l oeuf ». Les séparateurs des dates (15/11) et des nombres (12,5) sont gardés. */
 export function normaliser(v: string): string {
   return periodesEnLettres(
     datesATirets(
       montantsEntiers(
-        v
-          .slice(0, QUESTION_MAX)
-          .normalize("NFD")
-          .replace(/[\u0300-\u036f]/g, "")
-          .toLowerCase(),
+        signeDuFroid(
+          v
+            .slice(0, QUESTION_MAX)
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .toLowerCase(),
+        ),
       ),
     )
       .replace(/œ/gi, "oe")

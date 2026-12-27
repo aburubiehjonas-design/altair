@@ -10,6 +10,7 @@ import { deleteAccount, deleteImport, importStatement } from "@/lib/services/fin
 import { archivePlanItem, savePlanItem } from "@/lib/services/finance/bank-tresorerie";
 import { matchInvoice, setCategory, setInvoicePaid, unmatchInvoice } from "@/lib/services/finance/bank-mouvements";
 import { MAX_STATEMENT_BYTES } from "@/lib/bank/statement";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { CashError, saveCashSettings } from "@/lib/services/finance/cash-position";
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
@@ -41,6 +42,14 @@ export async function saveAccountAction(_p: FormState, f: FormData): Promise<For
   const s = await requirePage("bank.manage");
   const id = str(f, "id") || null;
   try {
+    const other =
+      id &&
+      (await changedByOther(
+        s.ctx,
+        { entityType: "bank_account", entityId: id, action: "bank_account.update", label: "ce compte" },
+        f,
+      ));
+    if (other) return { status: "error", message: other };
     await saveAccount(s.ctx, id, {
       establishmentId: str(f, "establishmentId"),
       name: str(f, "name"),

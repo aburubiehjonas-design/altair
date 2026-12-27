@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToReadableStream } from "react-dom/server";
 
 const state = vi.hoisted(() => ({ session: null as unknown, suspended: false }));
 vi.mock("next/navigation", () => ({
@@ -27,7 +27,8 @@ vi.mock("@/app/(app)/profil/compte-formulaires", () => ({
 }));
 const { default: Page } = await import("@/app/sans-organisation/page");
 const user = { id: "u", email: "camille@exemple.test", displayName: "Camille" };
-const show = async () => renderToStaticMarkup(await Page());
+// Le cadre de connexion lit l'appli qui demande la page : il se rend comme sur le serveur, en l'attendant.
+const show = async () => new Response(await renderToReadableStream(await Page())).text();
 
 /** Appli Planning, tour 39 : accès retiré pendant que le salarié utilise l'appli. */
 describe("page « Votre accès est fermé »", () => {
