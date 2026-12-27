@@ -259,6 +259,8 @@ const THEME_WORDS: Record<ReviewTheme, readonly string[]> = {
 const NEGATION = ["pas", "ne", "n", "trop", "jamais", "rien", "not", "never"];
 
 const NEGATIVE = [
+  "corse",
+  "corses",
   "corsee",
   "corsees",
   "surgele",
@@ -765,6 +767,18 @@ const WAITING =
   / (?:service|attente|attendu|attendre|temps|delai|commande|servis?|trop|tres|peu|minutes?|heures?|plats?) /;
 const COLD_WEATHER = / (?:dehors|exterieur|hiver|terrasse|salle|faisait|fait) /;
 const COLD_FOOD = / (?:plats?|viande|poisson|cuisine|assiettes?|repas|entrees?|desserts?|servie?s?) /;
+/** « Addition un peu corsée » : seul le prix peut être corsé en mal ; une cuisine corsée (ou corse) est un compliment (tour 92). */
+const STEEP_BILL =
+  / (?:additions?|notes?|factures?|prix|tarifs?|douloureuse) (?:(?:est|sont|etait|etaient|reste|restent|un|peu|poil|assez|tres|trop|plutot|bien|vraiment|parfois|franchement|quand|tout|de|meme) ){0,5}corsee?s? /;
+/** « Aucun plat surgelé », « sans rien d'industriel » : dire que ce n'en est pas n'est pas un reproche (tour 92). */
+const NO_FACTORY =
+  / (?:aucune?|zero|sans|rien|loin|ni|pas|jamais|plus|point) (?:(?:de|des|d|du|les|le|la|l|un|une|rien|ici|trop|produits?|plats?|desserts?|frites|sauces?|legumes|viandes?|poissons?|trucs?|choses?) ){0,4}(?:surgele|industriel(?:le)?|rechauffe)e?s? /g;
+/** « Industriel » n'est un reproche que pour ce qui se mange, jamais pour un décor (tour 92). */
+const FACTORY_FOOD =
+  / (?:plats?|cuisine|nourriture|desserts?|patisseries?|gateaux?|tartes?|tiramisus?|fondants?|mousses?|glaces?|cremes?|sauces?|frites|pains?|buns?|viandes?|steaks?|poissons?|burgers?|pizzas?|pates?|soupes?|entrees?|legumes|fromages?|produits?|gouts?|repas|crepes?|gaufres?|croissants?|viennoiseries?|jus|surgeles?) (?:[a-z]+ ){0,4}industriel(?:le)?s? /;
+const INDUSTRIAL_LOOK =
+  / (?:styles?|decors?|deco|decorations?|esprit|look|design|cadre|lieu|endroit|salles?|ambiances?|atmosphere|loft|batiments?|sites?|friche|quartier|zone|esthetique|architecture|mobilier|luminaires?|touches?) (?:[a-z]+ ){0,3}industriel(?:le)?s? /;
+
 function withoutFalseFriends(p: string, rating: number): string {
   let out = p
     .replace(/ cold (?=(?:beers?|drinks?|wines?|cocktails?|water) )/g, " ")
@@ -784,6 +798,15 @@ function withoutFalseFriends(p: string, rating: number): string {
       / (on|nous|je|j) (?:est|sommes|suis|etions|etait|etais)(?: arrivee?s?)? (?:[a-z]+ ){0,2}en retard /g,
       " $1 ",
     );
+  // « Loin des desserts industriels », « qui réchauffe le cœur » : des compliments (tour 92).
+  out = out
+    .replace(NO_FACTORY, " ")
+    .replace(
+      / rechauffe(?:nt)? (?=(?:le|les|la|l|nos|vos|mon|notre) (?:c(?:oe|œ)urs?|ames?|corps|ambiance|atmosphere) )/g,
+      " ",
+    );
+  if (!STEEP_BILL.test(out)) out = out.replace(/ corsee?s? /g, " ");
+  if (!FACTORY_FOOD.test(out) || INDUSTRIAL_LOOK.test(out)) out = out.replace(/ industriel(?:le)?s? /g, " ");
   if (rating >= 4 && !WAITING.test(out)) out = out.replace(/ long(?:ue)? /g, " ");
   if (COLD_WEATHER.test(out) && !COLD_FOOD.test(out)) out = out.replace(/ froide? /g, " ");
   return out;
