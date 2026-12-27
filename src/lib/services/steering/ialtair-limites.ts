@@ -279,6 +279,13 @@ export const LIMITES: readonly {
       "Je ne choisis pas vos dates. Pour repérer une période calme, demandez-moi « Quel mois est le plus faible ? » ou « Quel jour est le plus calme ? ».",
   },
   {
+    mots: /^(?:quelle quantite (?:de |d )|combien (?:de |d ))(?:pains?|baguettes?|viandes?|poissons?|legumes?|oeufs?|boissons?|bieres?|frites|salades?|desserts?|fromages?)(?: \w+){0,2} (?:commander|prevoir|acheter|preparer|pour(?! \d))(?: .+)?$/,
+    titre: "Quantité à prévoir",
+    texte:
+      "Je ne calcule pas la quantité d'un produit pour un jour. Partez des clients : demandez-moi « Combien de couverts prévus samedi prochain ? », puis multipliez par ce que vous servez à une personne. Notez ce qui reste le soir, et corrigez la fois suivante.",
+    lien: { href: "/achats/commandes", label: "Préparer une commande" },
+  },
+  {
     mots: /(?<= |^)salaires? nets?(?= |$)|(?<= |^)(?:masse salariale|paies?|payes?) nettes?(?= |$)|^combien (?:je |on |nous )?(?:verse|paie|paye)\w* (?:\w+ ){0,3}(?:en |de )net(?= |$)/,
     titre: "Salaires nets",
     texte:

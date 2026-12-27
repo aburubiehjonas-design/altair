@@ -4,7 +4,7 @@
  */
 const LIAISON = new Set(
   (
-    "attendant attendre prend prendre leur du coup et mais donc alors ok d accord ca cela c est il elle ils elles on je j tu nous vous lui leur le la l les en y me m se s ce n ne ni " +
+    "attendant attendre continuer continue service ouvrir ouvre fermer ferme nettoyer reparer accueillir clients prend prendre leur du coup et mais donc alors ok d accord ca cela c est il elle ils elles on je j tu nous vous lui leur le la l les en y me m se s ce n ne ni " +
     "pas plus moins sont etait sera serait ete a ai ont au aux un une que qu quoi comment combien quand ou qui pourquoi quel quelle quels quelles " +
     "de d du temps delai delais fois maximum max minimum vraiment aussi maintenant apres avant tout suite meme si pour sans avec grave urgent " +
     "change changer dure durer prepare preparer fais fait faire faut doit doivent dois devrais peux peut pouvoir oblige obligee obligatoire legal legale " +

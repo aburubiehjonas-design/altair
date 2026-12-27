@@ -839,24 +839,26 @@ export const resultat: Reponseur = async (d) => {
     connu && jours > 1 && /(?<= |^)(?:par|chaque) jour(?= |$)/.test(d.texte)
       ? `${perte ? "Vous perdez" : "Il vous reste"} environ ${formatEUR(Money.of(r.operatingResult.value!.replace("-", "")).div(jours).round())} HT par jour, en moyenne sur ${jours} jours. `
       : "";
+  // L'écart demandé et refusé se dit en premier : la réponse n'est pas celle attendue (C15-1178).
+  const sansEcart =
+    connu && d.contre && !comparable(r, avant)
+      ? `${`Je ne compare pas à ${minuscule(d.contre.dit)}`.replace(" à le ", " au ")} : des achats manquent, l'écart serait faux. `
+      : "";
   return blocChiffres("resultat", d, p, {
     texte: connu
       ? perte
-        ? `${parJour}${parCouvert}${suite(pasPrevu(d, p), "Perte estimée")} de ${valeur(r.operatingResult).replace(/^[−-]/, "")} : les charges connues dépassent les ventes.`
-        : `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}${parJour}${parCouvert}${e ? classement(d, p, r.operatingResult, avant.operatingResult, "") : ""}${suite(pasPrevu(d, p), "Résultat estimé")} : ${valeur(r.operatingResult)}, soit ${valeur(r.operatingMargin)} du CA HT.${e && d.contre ? ` C'est ${e}.` : ""}`
+        ? `${sansEcart}${parJour}${parCouvert}${suite(pasPrevu(d, p), "Perte estimée")} de ${valeur(r.operatingResult).replace(/^[−-]/, "")} : les charges connues dépassent les ventes.`
+        : `${sansEcart}${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}${parJour}${parCouvert}${e ? classement(d, p, r.operatingResult, avant.operatingResult, "") : ""}${suite(pasPrevu(d, p), "Résultat estimé")} : ${valeur(r.operatingResult)}, soit ${valeur(r.operatingMargin)} du CA HT.${e && d.contre ? ` C'est ${e}.` : ""}`
       : `Je ne peux pas estimer le résultat : aucune vente sur cette période.${recu ? ` Dernières ventes reçues : le ${nomJour(recu)} ${frDate(recu)}.` : ""}`,
     points: connu
       ? [
           `${valeur(r.revenueHt)} de ventes HT moins ${valeur(r.chargesHt)} de charges.`,
           ...(e && !(d.contre && !perte) ? [`Résultat ${e}.`] : []),
-          ...(d.contre && !comparable(r, avant)
-            ? [`Je ne compare pas à ${minuscule(d.contre.dit)} : des achats manquent, l'écart serait faux.`]
-            : []),
           ...(partielle ? [partielle] : []),
         ]
       : [],
     chiffres: connu ? [k("operatingResult"), k("revenueHt"), k("chargesHt", true)] : [],
-    certitude: connu ? (douteux(r) ? "partielle" : "sure") : "absente",
+    certitude: connu ? (douteux(r) || sansEcart ? "partielle" : "sure") : "absente",
     aSavoir: [
       ...manque(r),
       "Estimation de gestion d'ALTAIR, avant impôt sur les bénéfices. Votre comptabilité officielle reste Pennylane.",

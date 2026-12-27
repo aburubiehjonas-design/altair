@@ -4323,6 +4323,117 @@ const USAGES: readonly RegleDite[] = [
       certitude: "sure",
     },
   },
+  // « Une assiette est tombée, je la compte ? » : une perte à noter, et non le compte en banque.
+  {
+    si: [
+      mots("assiettes?|plats?|verres?|bouteilles?|plateaux?|cagettes?|bacs?"),
+      mots("tombe(?:e|es|r)?|renversee?s?|fait tomber|echappee?s?"),
+    ],
+    sauf: mots("combien|clients?|cliente|blesse\\w*|coupe\\w*|main|doigt"),
+    dit: {
+      titre: "Noter une perte ou une casse",
+      texte:
+        "Oui, notez-la : sinon le stock compte encore un produit qui n'est plus là, et votre coût des plats est faux. Pour la nourriture, notez le produit, la quantité et la raison « casse ». La vaisselle ne passe pas dans les pertes : gardez la facture de remplacement. Ramassez tout de suite les morceaux et jetez les aliments ouverts à côté.",
+      page: { href: "/aide/declarer-une-perte", label: "Déclarer une perte" },
+      certitude: "partielle",
+    },
+  },
+  // « Il y a un bug dans le planning » : un défaut du site, et non l'équipe du jour.
+  {
+    si: [
+      mots("bugs?|bugue?|erreur d affichage|(?:signaler|dire|remonter) (?:un |une )?(?:probleme|bug|erreur)"),
+      mots("planning|page|pointeuse|altair|site|appli\\w*|module|tableau de bord|stock|menu"),
+    ],
+    sauf: mots("caisse|four|frigo\\w*"),
+    dit: {
+      titre: "Un problème dans ALTAIR",
+      texte:
+        "Rechargez la page, puis réessayez. Si le problème reste, écrivez à l'équipe ALTAIR : donnez le nom de la page, ce que vous avez fait, ce que vous voyez et l'heure. Une photo de l'écran aide.",
+      page: { href: "/idees", label: "Écrire à l'équipe ALTAIR" },
+      certitude: "partielle",
+    },
+  },
+  // « Je mets quoi dans l'annonce ? » : ce qu'une offre d'emploi doit dire.
+  {
+    si: [
+      mots("annonces?|offres? d emploi"),
+      mots("rediger|redige|ecrire|ecris|mets|mettre|faire|contenir|contient|comment|exemple|modele"),
+    ],
+    sauf: mots("combien|(?:redige|ecris)(?: moi)? (?:une |l |mon |un )?(?:annonce|offre)"),
+    dit: {
+      titre: "Écrire une offre d'emploi",
+      texte:
+        "Dites le poste, le contrat, les heures par semaine, les jours de repos, le salaire et le quartier. Ajoutez deux ou trois tâches précises, l'expérience demandée et ce que vous offrez : repas, mutuelle, repos de suite. Finissez par un nom et un numéro. N'écrivez aucun critère d'âge, de sexe, d'origine ou de santé : c'est interdit.",
+      page: { href: "/equipe/nouveau", label: "Ajouter un salarié" },
+      certitude: "partielle",
+    },
+  },
+  // « Je peux négocier mon loyer ? » : la démarche, et non le montant.
+  {
+    si: [mots("(?:re)?negoci\\w*|faire baisser|baisser"), mots("loyer|bail")],
+    sauf: mots("combien (?:de|j)|charges"),
+    dit: {
+      titre: "Négocier le loyer",
+      texte:
+        "Oui, vous pouvez toujours le demander. Relisez d'abord votre bail : date de fin, façon dont le loyer change et dernière hausse. Écrivez ensuite au propriétaire avec des faits : loyers du quartier, travaux que vous avez payés, baisse de passage. Demandez une baisse limitée dans le temps ou un mois offert, c'est souvent plus facile à obtenir. Au renouvellement, faites-vous aider par un avocat.",
+      page: { href: "/administratif/documents", label: "Retrouver le bail" },
+      certitude: "partielle",
+    },
+  },
+  // « On a cassé une vitre » : la sécurité et l'assurance, et non une perte de stock.
+  {
+    si: [
+      mots("vitres?|vitrines?|fenetres?|porte vitree|baie vitree|miroirs?"),
+      mots("casse\\w*|brise\\w*|fele\\w*|explose\\w*|vandalis\\w*"),
+    ],
+    sauf: mots("combien|blesse\\w*|coupe\\w*|doigt|main|livreurs?|froid\\w*|refriger\\w*"),
+    dit: {
+      titre: "Une vitre cassée",
+      texte:
+        "Éloignez tout le monde et ramassez le verre avec des gants. Jetez les aliments ouverts à côté. Prenez des photos, puis appelez un vitrier pour une fermeture provisoire. Prévenez votre assurance vite : beaucoup de contrats couvrent le bris de glace, avec un délai court. Si quelqu'un l'a fait exprès, portez plainte.",
+      page: { href: "/administratif/documents", label: "Retrouver l'assurance" },
+      certitude: "partielle",
+    },
+  },
+  // « Je peux refuser la livraison ? » : les motifs, et non la liste attendue.
+  {
+    si: [mots("refuser|(?:je|on) refuse|renvoyer|retourner"), mots("livraisons?|colis|marchandises?")],
+    sauf: mots("combien|clients?|uber\\w*|deliveroo"),
+    dit: {
+      titre: "Refuser une livraison",
+      texte:
+        "Oui, si le froid n'est pas bon, si un emballage est ouvert, si une date est dépassée ou si ce n'est pas votre commande. Refusez seulement les produits concernés, écrivez la raison sur le bon et faites-le signer. Prenez une photo, puis prévenez le fournisseur par écrit le jour même. Un simple retard ne suffit pas toujours : relisez vos conditions de vente.",
+      page: { href: "/haccp", label: "Noter la réception" },
+      certitude: "partielle",
+    },
+  },
+  // « On a trop de réservations, je peux en refuser ? » : la façon de faire.
+  {
+    si: [mots("refuser|(?:je|on) refuse|bloquer|limiter|fermer|arreter"), mots("reservations?|resas?")],
+    sauf: mots("combien|annule\\w*"),
+    dit: {
+      titre: "Refuser une réservation",
+      texte:
+        "Oui, tant que c'est faute de place et jamais à cause de la personne : refuser quelqu'un pour son origine, son handicap ou son apparence est interdit. Proposez une autre heure ou un autre jour, et gardez une liste d'attente pour les annulations. Si la salle est pleine, fermez aussi la réservation en ligne pour ce service.",
+      page: { href: "/reservations-google", label: "Voir les réservations" },
+      certitude: "partielle",
+    },
+  },
+  // « Et avec moins de monde ? » après une proposition de planning : je propose, la personne ajuste.
+  {
+    si: [
+      mots("planning|horaires|shifts?"),
+      mots("(?:avec )?moins (?:de|d) (?:monde|personnes?|heures|salaries)|reduire|alleger"),
+    ],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Alléger un planning",
+      texte:
+        "Je propose un planning d'après vos ventes habituelles, je ne sais pas en faire une version plus légère. Dans la page Planning, enlevez d'abord les horaires des services les plus calmes : demandez-moi « Quel jour le personnel coûte le plus ? ». Prévenez l'équipe avant de changer un horaire déjà publié.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
   // « Le site ne marche pas » : ALTAIR, et non un appareil de la cuisine.
   {
     si: [

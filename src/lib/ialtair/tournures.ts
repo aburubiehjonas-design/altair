@@ -21,6 +21,45 @@ const NOMBRES = "(?:deux|trois|quatre|cinq|six|sept|huit|neuf|dix)";
 const PAS_UN_PRODUIT =
   "(?!.*(?<= |^)(?:ca|chiffre|marge|seuil|loyer|salaires?|smic|ticket|panier|solde|compte|banque|frigos?|chambres?|congel\\w*|temperature|vitrine|huile de|note|objectif|resultat|benefice|charges?|tva|taux|couverts?|menu|carte|plat|heure|frais|ratio|cout|prime)(?= |$))";
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // « Qui arrive demain matin ? » : l'équipe, et non les livraisons.
+  [
+    /^qui (?:arrive|commence|vient|est la|sera la) ((?:demain|aujourd hui|ce|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: (?:matin|midi|soir))?)$/,
+    (m) => `qui travaille ${m[1]}`,
+  ],
+  // « Quel jour j'ai le plus de personnel ? » : l'équipe, et non les ventes.
+  [
+    /^quel jour (?:est ce que )?(?:j ai|on a|il y a|je mets|on met) (?:le plus|trop|le plus grand nombre) (?:de |d )(?:personnel|salaries|employes|serveurs|equipe)$/,
+    "quel jour le personnel coute le plus",
+  ],
+  // « Les ventes de desserts marchent bien ? » : les ventes de desserts.
+  [
+    /^(?:est ce que )?(?:les |mes |nos )?ventes? (?:de |d |du |des )((?:\w+ ){0,1}\w+) (?:marchent?|vont|se portent|sont) (?:bien|mal|mieux|bonnes?|mauvaises?|fortes?|faibles?)$/,
+    (m) => `ventes de ${m[1]}`,
+  ],
+  // « Est-ce que je suis dans les clous côté hygiène ? » : ce qui reste à faire aujourd'hui. « Bilan HACCP » : l'hygiène seule.
+  [
+    /^(?:est ce que )?(?:je suis|on est|nous sommes) (?:bien )?(?:dans les clous|en regle|a jour|aux normes|conforme|bon|bons) (?:cote |pour |sur |en |niveau )?(?:l |le |la )?(?:hygiene|haccp)$/,
+    "controles haccp manquants",
+  ],
+  [
+    /^(?:fais moi |donne moi )?(?:le |un |mon )?bilan (?:de |d )?(?:l |du |la )?(?:hygiene|haccp)$/,
+    "mes controles haccp cette semaine",
+  ],
+  // « Dans combien de temps je serai rentable ? » : le seuil de rentabilité.
+  [
+    /^(?:dans |au bout de )?(?:combien de temps|quand)(?: avant (?:que |d ))?(?: est ce que)? ?(?:je |j |on )?(?:suis|sois|serai|soit|sera|etre|commence a etre|deviens|devient) (?:enfin )?rentable$/,
+    "seuil de rentabilite",
+  ],
+  // « Le fournisseur s'est trompé de facture » : le litige, et non le total des achats.
+  [
+    /^(?:le |mon |un )?(?:fournisseur|\w+) (?:s est trompe|a fait une erreur) (?:de |dans |sur )?(?:la |ma |une )?factures?$/,
+    "erreur sur une facture fournisseur",
+  ],
+  // « Il faut que je déclare quoi en janvier ? » : le calendrier fiscal.
+  [
+    /^(?:il faut que je |je dois |qu est ce que je dois |on doit |quoi )(?:declarer?)(?: quoi)?( (?:en|ce|le) .+)?$/,
+    (m) => `mes prochaines echeances fiscales${m[1] ?? ""}`,
+  ],
   // « Combien de commandes en livraison aujourd'hui ? » : les ventes livrées aux clients, et non les livraisons des fournisseurs.
   [
     /^combien (?:de |d )(?:commandes?|plats?|tickets?) (?:\w+ )?en livraison(?: (.+))?$/,
