@@ -40,6 +40,10 @@ const EQUIPEMENTS: readonly [RegExp, string][] = [
   [/(?<= |^)saladettes?(?= |$)/, "saladette"],
   [/(?<= |^)(?:bains? maries?|etuves?|maintien (?:au )?chaud|plats? chauds?)(?= |$)/, "maintien_chaud"],
 ];
+/** « Poisson surgelé », « steaks congelés », « la viande du congélateur » : −18 °C, quel que soit l'aliment (CA15-193). */
+const SURGELE =
+  /(?<= |^)(?:(?:surgele|congele)e?s?|(?:du|dans le|au|des) congelateurs?|(?:du|dans le|au) congelo)(?= |$)/;
+const SURGELE_DIT = /(?<= |^)(?:surgele|congele)e?s?(?= |$)/;
 const PRODUITS: readonly [RegExp, string][] = [
   [/(?<= |^)(?:viandes? hachees?|steaks? haches?|tartares?)(?= |$)/, "viande_hachee"],
   [
@@ -117,12 +121,31 @@ function typeNomme(texte: string, code: string) {
   return e && BUFFET_FROID.test(texte) ? { ...e, label: "Buffet froid" } : e;
 }
 
+/** La catégorie d'aliment nommée. Le « bar » à salades n'est pas un poisson, et un surgelé garde −18 °C quel que soit l'aliment. */
+function categorieNommee(texte: string) {
+  const nomme = PRODUITS.find(([mots]) => mots.test(texte.replace(BUFFET_FROID, "")))?.[1];
+  const surgele = nomme !== "glace" && SURGELE.test(texte) && (nomme || SURGELE_DIT.test(texte));
+  return RECEPTION_CATEGORIES.find((c) => c.code === (surgele ? "surgele" : nomme));
+}
+
 /** Le degré dit dans la question, face à la limite du produit ou de l'appareil nommé. */
 function verdict(texte: string, degres: string): Definition | null {
   const recu = /(?<= |^)(?:livraisons?|livree?s?|arrivee?s?|recue?s?|reception|fournisseur)(?= |$)/.test(texte);
-  // Le « bar » à salades n'est pas un poisson.
-  const produit = PRODUITS.find(([mots]) => mots.test(texte.replace(BUFFET_FROID, "")));
-  const p = produit && RECEPTION_CATEGORIES.find((c) => c.code === produit[1]);
+  const p = categorieNommee(texte);
+  // « Poisson à -8 » : frais ou surgelé, la limite change tout. Les deux sont dites, jamais une seule.
+  const froidDur = RECEPTION_CATEGORIES.find((c) => c.code === "surgele")?.max;
+  if (p?.max && froidDur && toDecimal(degres).lt(0) && !isConform(p.max, null, froidDur)) {
+    const bon = isConform(degres, null, froidDur);
+    return {
+      titre: "Température d'un produit",
+      texte: `Frais ou surgelé ? Surgelé : ${plage(null, froidDur)}. À ${formatTemperature(degres)}, c'est ${bon ? "dans la limite" : `trop chaud : ${recu ? "refusez-le ou faites noter une réserve sur le bon de livraison" : "ne le recongelez pas et ne le servez pas si vous ne savez pas depuis combien de temps"}`}. Frais : ${plage(null, p.max)}, donc assez froid, mais il est en train de geler : vérifiez le réglage. Notez ${recu ? "la réception avec sa température" : "le relevé"}.`,
+      page: {
+        href: recu ? "/haccp/receptions" : "/haccp/temperatures",
+        label: recu ? "Noter une réception" : "Noter un relevé",
+      },
+      certitude: "partielle",
+    };
+  }
   if (p?.max) {
     const bon = isConform(degres, null, p.max);
     return {
@@ -189,7 +212,7 @@ const SEULEMENT_UN_DEGRE = new RegExp(
 const ARRIVE_A = /(?<= |^)(?:arrivee?s?|livree?s?|recue?s?) a (moins )?(1?\d(?:,\d)?)$/;
 /** Un petit numéro (« frigo 2 ») désigne l'appareil. */
 const NOMBRE_SEUL = new RegExp(
-  `^(?:(?:le|la|mon|ma|notre|releve(?: du| de la)?) )?${APPAREIL} (moins )?([5-9]|[1-9]\\d|\\d{1,2},\\d)(?: (?:hier|ce|cette|soir|matin|midi|nuit))*$`,
+  `^(?:(?:le|la|mon|ma|notre|releve(?: du| de la)?) )?${APPAREIL} (?:(moins )(?=\\d)|)([5-9]|[1-9]\\d|\\d{1,2},\\d|(?<=moins )\\d)(?: (?:hier|ce|cette|soir|matin|midi|nuit))*$`,
 );
 /** Une vraie question, une alerte à régler ou un ordre : le degré n'y est pas un fait. */
 const PAS_UN_FAIT =
@@ -216,6 +239,35 @@ const SANS_APPAREIL: Definition = {
   certitude: "partielle",
 };
 
+/** « Température plat chaud 63 », « température de la blanquette 55 » : le produit et son degré, même sans « à » (CA15-189). */
+const PRODUIT_MESURE =
+  /^(?:(?:la )?temperature (?:du |de la |de l |des |de |d )?|(?=.* moins \d))([a-z]+(?: [a-z]+){0,3}?) (?:(?:est |etait )?a )?(moins )?(\d{1,2}(?:,\d)?)(?: ?(?:°c?|degres?|c))?$/;
+/** Un lieu, un appareil, un liquide de travail, une date ou une vraie question : pas un produit à servir. */
+const PAS_UN_PLAT =
+  /(?<= |^)(?:bars?|caves?|armoires?|saladettes?|timbres?|meubles?|tiroirs?|cellules?|reserves?|vitrines?|tours?|etuves?|bain marie|huiles?|friteuses?|bains?|fours?|eau|lave|rincage|lavage|salle|cuisine|terrasse|dehors|vins?|bieres?|cafes?|thes?|clim\w*|chauffe\w*|ballon|minimum|minimale|maximum|maximale|ideale?|conservation|cuisson|coeur|hier|demain|matin|midi|soir|semaine|le|ce|cette|depuis|numero|sonde|est|sont|etait|quelle?|combien|et|ou|a|en|pour|trop|relevee?s?)(?= |$)/;
+function produitMesure(dit: string): Definition | null {
+  const m = PRODUIT_MESURE.exec(dit);
+  if (!m || NOMME.test(m[1]!) || PAS_UN_PLAT.test(m[1]!)) return null;
+  // « Glace -20 », sans le mot « température » : seulement pour un aliment connu.
+  if (!dit.includes("temperature")) return verdict(m[1]!, `-${m[3]!.replace(",", ".")}`);
+  const quoi = m[1]!;
+  const degres = `${m[2] ? "-" : ""}${m[3]!.replace(",", ".")}`;
+  const t = toDecimal(degres);
+  const chaud = () => plutotChaud(`${quoi} est a ${m[3]}`) ?? plutotChaud(`plat chaud est a ${m[3]}`) ?? null;
+  if (t.gte(40)) return chaud();
+  if (PLAT_CHAUD.test(`${quoi} est`) && t.gte(20)) return plutotChaud(`plat chaud est a ${m[3]} degres`) ?? null;
+  const connu = verdict(quoi, degres);
+  if (connu) return connu;
+  // « Température du frigidaire 2 » : un petit numéro peut nommer un appareil.
+  if (t.lte(4)) return null;
+  return {
+    titre: "Température d'un plat",
+    texte: `${formatTemperature(degres)} : ni assez froid, ni assez chaud. Un plat froid se garde à 4 °C au plus, un plat chaud à ${HAUT} °C au moins. Entre les deux, les microbes se multiplient vite. S'il refroidit après la cuisson, il doit passer sous 10 °C en moins de deux heures. Sinon, jetez-le si vous ne savez pas depuis combien de temps il est à cette température.`,
+    page: { href: "/haccp/temperatures", label: "Noter un relevé" },
+    certitude: "partielle",
+  };
+}
+
 /**
  * « Le frigo était à 9 hier soir », « la chambre froide est montée à 12 » : un degré annoncé pour un appareil froid. Se lit sur les mots
  * de la personne, avant toute récriture : une fois le degré perdu, le dernier relevé noté rassurait à tort (C15-468).
@@ -235,6 +287,8 @@ export function degreAnnonce(ecrit: string, avant?: string | null): Definition |
       " a ",
     );
   if (PAS_UN_FAIT.test(dit)) return null;
+  const mesure = produitMesure(dit);
+  if (mesure) return mesure;
   // « Il était à 9 hier soir », « 9 degrés » : l'appareil de la question d'avant.
   const deja = NOMME.test(dit)
     ? null
@@ -281,7 +335,7 @@ export function degreAnnonce(ecrit: string, avant?: string | null): Definition |
   return (
     suite && {
       ...suite,
-      texte: `Si vous parlez de ${formatTemperature(lu)} : ${suite.texte} Pour le relevé d'un appareil qui porte ce numéro, demandez « température du ${NOMME.exec(texte)![0]} ${seul[2]} ».`,
+      texte: `Si vous parlez de ${formatTemperature(lu)} : ${suite.texte}${seul[1] ? "" : ` Pour le relevé d'un appareil qui porte ce numéro, demandez « température du ${NOMME.exec(texte)![0]} ${seul[2]} ».`}`,
       certitude: "partielle",
     }
   );
@@ -695,9 +749,7 @@ export function temperatureConseillee(texte: string): Definition | null {
   )
     return AU_CHAUD;
   if (!DEMANDE_REPERE.test(texte) || MESURE.test(texte)) return null;
-  // Le « bar » à salades n'est pas un poisson.
-  const produit = PRODUITS.find(([mots]) => mots.test(texte.replace(BUFFET_FROID, "")));
-  const p = produit && RECEPTION_CATEGORIES.find((c) => c.code === produit[1]);
+  const p = categorieNommee(texte);
   if (p?.max && p.basis)
     return {
       titre: "Température à respecter",

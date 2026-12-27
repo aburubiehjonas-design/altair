@@ -9,7 +9,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Lisez la température affichée sur chaque frigo et chaque congélateur.",
       "Tapez-la en face de son nom. Pour une température négative, touchez « ± ».",
-      "Si une température est hors de la plage, ALTAIR vous demande ce que vous avez fait : écrivez-le en quelques mots.",
+      "Une température est hors de la plage ? Choisissez ce que vous avez fait dans la liste qui s'ouvre : sans ce choix, rien ne s'enregistre.",
       "Touchez « Enregistrer les relevés ».",
     ],
     tip: "Un frigo n'apparaît pas ? Il faut d'abord l'ajouter dans les équipements.",
@@ -293,7 +293,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     title: "Mettre un produit à décongeler",
     steps: [
       "Touchez « Mettre un produit à décongeler ».",
-      "Choisissez le produit et votre prénom, puis imprimez l'étiquette.",
+      "Choisissez le produit et votre prénom. ALTAIR ne connaît pas sa durée ? Remplissez « Jours après mise en décongélation ». Puis imprimez l'étiquette.",
       "Collez-la et mettez le produit au froid : le registre se remplit tout seul.",
     ],
     tip: "On décongèle au froid, entre 0 et 4 °C, et on ne recongèle jamais.",
@@ -350,9 +350,9 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     area: "haccp",
     title: "Traiter une action corrective",
     steps: [
-      "Ouvrez l'écart dans la liste « À traiter ».",
-      "Écrivez ce que vous avez fait dans « Ce qui a été fait ».",
-      "Touchez « Envoyer au responsable ».",
+      "Dans la liste « À traiter », trouvez l'écart et ouvrez « Dire ce qui a été fait ».",
+      "Touchez une réponse toute prête, par exemple « Technicien appelé », ou écrivez en quelques mots.",
+      "Vous êtes responsable ? Touchez « Clore l'écart » : c'est fini. Sinon, touchez « Envoyer au responsable ».",
       "Le responsable relit, puis touche « Valider et clore ».",
     ],
     tip: "Rien n'est effacé : lors d'un contrôle, un écart bien traité montre que vous maîtrisez votre cuisine.",
@@ -572,7 +572,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     area: "haccp",
     title: "Vérifier qu'un thermomètre est juste",
     steps: [
-      "À côté du thermomètre, touchez « Vérifier ».",
+      "La première fois, écrivez son nom sous « Ajouter un thermomètre », puis touchez « Ajouter ». Ensuite, touchez « Vérifier » à côté de lui.",
       "Plongez-le dans l'eau glacée comme indiqué : il doit lire environ 0 °C.",
       "Écrivez la valeur lue : ALTAIR dit « Fiable » ou « Non fiable ».",
       "Non fiable ? Choisissez ce que vous avez fait, puis enregistrez : le responsable est prévenu.",
@@ -709,7 +709,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     title: "Contrôler l'assiette avant l'envoi",
     steps: [
       "Choisissez le plat et pesez l'assiette.",
-      "Dites si le dressage est bon, et ajoutez une photo si vous voulez.",
+      "Dites si le dressage est bon. Il ne l'est pas ? Écrivez pourquoi dans la remarque, sinon rien ne s'enregistre. Une photo est possible.",
       "Touchez « Enregistrer le contrôle ».",
       "ALTAIR compare avec le poids prévu et suit chaque plat sur 30 jours.",
     ],
