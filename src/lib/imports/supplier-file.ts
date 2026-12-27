@@ -10,7 +10,16 @@ import { fileVatColumn } from "@/lib/purchasing/import-vat";
 import { cleNom } from "@/lib/format/sans-accent";
 import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { D } from "@/lib/finance";
-import { PriceListError, normalizeLabel, parseAmountCell, readTable, readSheets, scientificCell } from "./price-list";
+import {
+  PriceListError,
+  isTotalRow,
+  normalizeLabel,
+  parseAmountCell,
+  readTable,
+  readSheets,
+  scientificCell,
+} from "./price-list";
+import { readFileUnit } from "@/lib/purchasing/file-unit";
 import { unitFromText } from "@/lib/purchasing/product-images";
 
 export type Sheet = { name: string; rows: string[][] };
@@ -31,6 +40,8 @@ export interface SupplierCandidate {
   postalCode: string | null;
   city: string | null;
   minOrderHt: string | null;
+  /** Minimum écrit autrement qu'en euros (« 24 bouteilles », « 6 cartons »), gardé tel quel (C03-366). */
+  minimumText?: string;
   deliveryFeeHt: string | null;
   /** Frais offerts dès le minimum de commande atteint. */
   feeWaivedAtMinimum: boolean;
@@ -121,8 +132,12 @@ const splitKnownFamily = (full: string) => {
   return s.family && FAMILY_WORD.test(normalizeLabel(s.family)) ? s : { family: null, name: full.trim() };
 };
 /** Excel retire le zéro de tête d'un nombre : « 06000 » devient 6000, « 06 12 34 56 78 » devient 612345678. */
-const postal = (v: string) => (/^\d{4}$/.test(v) ? `0${v}` : v) || null;
-const phoneOf = (v: string) => (/^[1-9]\d{8}$/.test(v) ? `0${v}` : v.slice(0, 30)) || null;
+const postal = (raw: string) => {
+  // « 75 011 », « 75011.0 » d'un tableur.
+  const v = /^\d{2} \d{3}$|^\d{4,5}\.0$/.test(raw) ? raw.replace(/ |\.0$/g, "") : raw;
+  return (/^\d{4}$/.test(v) ? `0${v}` : v) || null;
+};
+const phoneOf = (v: string) => (/^[1-9](?:[ .-]?\d){8}$/.test(v) ? `0${v}` : v.slice(0, 30)) || null;
 
 /** Export en onglets (Fournisseurs / Profils / Sites / Contacts). Le profil rattaché à un site l'emporte, sinon le premier. */
 export function suppliersFromWorkbook(sheets: Sheet[]): SupplierCandidate[] | null {
@@ -267,8 +282,9 @@ export function suppliersFromTable(table: string[][]): SupplierCandidate[] {
   for (const r of table.slice(hi + 1)) {
     const full = cell(r, at.name);
     // Titres répétés en haut de chaque page imprimée.
-    if (!full || full === cell(table[hi]!, at.name)) continue;
+    if (!full || full === cell(table[hi]!, at.name) || isTotalRow({ ref: null, name: full })) continue;
     const { family, name } = splitKnownFamily(full);
+    const minimum = parseFranco(cell(r, at.minimum));
     const mails = cell(r, at.mail)
       .split(/[\s,;/<>]+/)
       .map((m) => m.toLowerCase())
@@ -291,7 +307,8 @@ export function suppliersFromTable(table: string[][]): SupplierCandidate[] {
       addressLine: cell(r, at.address) || null,
       postalCode: postal(cell(r, at.postal) || (both?.[1] ?? "")),
       city: cell(r, at.city) || both?.[2] || null,
-      minOrderHt: parseFranco(cell(r, at.minimum)).minOrderHt,
+      minOrderHt: minimum.minOrderHt,
+      ...(minimum.text ? { minimumText: minimum.text } : {}),
       deliveryFeeHt: amount(cell(r, at.fee)),
       feeWaivedAtMinimum: false,
       customerRef: cell(r, at.customer) || null,
@@ -306,7 +323,7 @@ export function suppliersFromTable(table: string[][]): SupplierCandidate[] {
     const { key: _k, name: _n, defaultCategory: _c, orderEmails: _o, feeWaivedAtMinimum: _f, ...rest } = read;
     for (const [k, v] of Object.entries(rest)) {
       const f = k as keyof typeof rest;
-      if (same[f] === null && v !== null) Object.assign(same, { [f]: v });
+      if ((same[f] ?? null) === null && v !== null) Object.assign(same, { [f]: v });
     }
   }
   return [...byName.values()];
@@ -695,8 +712,16 @@ export function parseOrderRule(raw: string): { leadTimeDays: number | null; orde
 export function parseFranco(raw: string): { minOrderHt: string | null; text: string | null } {
   const t = raw.trim().slice(0, 200);
   if (!t || /^(sans( franco)?|aucun|non|-|—|–)$/i.test(t)) return { minOrderHt: null, text: null };
+  // « Franco 150 € », « dès 150 euros », « 150 EUR H.T. mini » : la même somme, écrite avec des mots (C03-366).
+  const plain = t
+    .replace(/^(?:franco|minimum|mini|min)\b\.?\s*(?:de\s+(?:port\s+)?)?:?\s*(?=\D{0,12}\d)/i, "")
+    .replace(/^(?:dès|à partir de|a partir de)\s+(?=\d)/i, "")
+    .replace(/\s+(?:minimum|mini|min)\.?$/i, "")
+    .replace(/\bh\.\s?t\.?(?![a-z])/i, "HT")
+    .replace(/^(?:€|euros?|eur)\s*(\d[\d\s.,]*)$/i, "$1 €")
+    .replace(/(\d)\s*(?:euros?|eur)\b/i, "$1 €");
   // Un nombre seul dans la colonne « Franco » (cas courant dans Excel) est en euros.
-  const m = /^(\d[\d\s\u00a0\u202f.]*(?:,\d{1,2})?)\s*(?:€\s*(?:HT)?\s*(?:[·\-–—,;]\s*(.*))?|HT)?$/i.exec(t);
+  const m = /^(\d[\d\s\u00a0\u202f.]*(?:,\d{1,2})?)\s*(?:€\s*(?:HT)?\s*(?:[·\-–—,;]\s*(.*))?|HT)?$/i.exec(plain);
   if (m) {
     // « 1.500 € » : le point sépare les milliers.
     const n = m[1]!.trim();
@@ -704,6 +729,13 @@ export function parseFranco(raw: string): { minOrderHt: string | null; text: str
     return { minOrderHt: v && new D(v).gt(0) ? v : null, text: m[2]?.trim() || null };
   }
   return { minOrderHt: null, text: t };
+}
+
+/** « 24 bouteilles », « 100 L » : un franco qu'ALTAIR sait suivre ; null pour des cartons ou deux règles à la fois. */
+export function francoInText(text: string | null | undefined): { quantity: string; unit: "bouteille" | "L" } | null {
+  const m = /^(?:franco|minimum|mini|min)?\s*:?\s*(\d{1,5}) ?([a-zà-ÿ]+)\.?$/i.exec((text ?? "").trim());
+  const unit = m && Number(m[1]) > 0 ? readFileUnit(m[2])?.unit : null;
+  return unit === "bouteille" || unit === "L" ? { quantity: m![1]!, unit } : null;
 }
 
 const PLANNING_DAYS = [

@@ -10,6 +10,7 @@ import { Alert, Input, Label } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
+import { tonReponse } from "@/lib/haccp/ton-reponse";
 
 const idle: FormState = { status: "idle", message: null };
 
@@ -161,9 +162,7 @@ export function OilForm({
         <Label htmlFor="oil-c">Commentaire</Label>
         <Input id="oil-c" name="comment" className={big} maxLength={500} />
       </div>
-      <div aria-live="polite">
-        {s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}
-      </div>
+      <div aria-live="polite">{s.message && <Alert tone={tonReponse(s.status, s.message)} title={s.message} />}</div>
       <button
         type="submit"
         disabled={pending || !fryer}

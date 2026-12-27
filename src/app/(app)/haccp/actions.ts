@@ -56,6 +56,7 @@ import {
   startProductTemperature,
 } from "@/lib/services/haccp/haccp-trace";
 import { productTempKindLabel } from "@/lib/haccp/rules";
+import { avisDatePassee } from "@/lib/haccp/date-passee";
 import { STARTER_EQUIPMENT } from "@/lib/haccp/starter";
 import {
   markOpenToday,
@@ -709,7 +710,8 @@ export async function recordTraceAction(_p: FormState, f: FormData): Promise<For
       photo,
     );
     const rappel = await recalledLotNotice(ctx, str(f, "lotNumber"));
-    if (rappel) return `Étiquette enregistrée. ${rappel}`;
+    const passee = avisDatePassee(str(f, "dlc"), todayParis());
+    if (rappel || passee) return ["Étiquette enregistrée.", rappel, passee].filter(Boolean).join(" ");
     return photo.length > 1
       ? `Étiquette enregistrée avec ${photo.length} photos.`
       : photo.length
@@ -814,7 +816,7 @@ export async function completeTraceAction(_p: FormState, f: FormData): Promise<F
       comment: str(f, "comment"),
     });
     const rappel = await recalledLotNotice(ctx, str(f, "lotNumber"));
-    return rappel ? `Étiquette complétée. ${rappel}` : "Étiquette complétée.";
+    return ["Étiquette complétée.", rappel, avisDatePassee(str(f, "dlc"), todayParis())].filter(Boolean).join(" ");
   });
 }
 export async function cancelTraceAction(_p: FormState, f: FormData): Promise<FormState> {

@@ -214,7 +214,7 @@ export const clients: Reponseur = async (d) => {
     });
   }
   const un = d.sites.length === 1 && d.total > 1 ? d.sites[0]!.id : "all";
-  const { figures: f, atRisk } = await customerAnalysis(d.ctx, un, d.today);
+  const { figures: f, atRiskTotal } = await customerAnalysis(d.ctx, un, d.today);
   const connus = f.active!.value !== null && f.active!.value !== "0";
   const nouveaux = /nouveaux/.test(d.texte);
   return blocChiffres("clients", d, null, {
@@ -224,10 +224,8 @@ export const clients: Reponseur = async (d) => {
         ? `${pluriel(Number(f.new!.value), "nouveau client", "nouveaux clients")} sur 12 mois, parmi ${pluriel(Number(f.active!.value), "client connu", "clients connus")}.`
         : `${pluriel(Number(f.active!.value), "client connu", "clients connus")} ces 12 derniers mois. Part venue au moins deux fois : ${valeur(f.returning!)}.`,
     points:
-      connus && atRisk.length
-        ? [
-            `${pluriel(atRisk.length, "habitué ne vient plus", "habitués ne viennent plus")} : la liste est dans Clients.`,
-          ]
+      connus && atRiskTotal
+        ? [`${pluriel(atRiskTotal, "habitué ne vient plus", "habitués ne viennent plus")} : la liste est dans Clients.`]
         : [],
     chiffres: connus ? [{ figure: f.returning! }, { figure: f.new! }, { figure: f.frequency! }] : [],
     certitude: connus ? "partielle" : "absente",
