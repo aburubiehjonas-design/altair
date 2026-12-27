@@ -6,6 +6,7 @@ import {
   legalOvers,
   mergeBounds,
   overText,
+  partTimeHabit,
   shiftsWithoutBreak,
   workRegime,
   type DoneDay,
@@ -203,12 +204,17 @@ describe("durées maximales et repos sur les heures faites (C02-210)", () => {
     const c = monthChecks({
       ...base,
       legalOvers: [
-        { name: "Léa Fictive", overs: [{ kind: "semaine", date: MON, minutes: 3000, limit: 2880 }] },
-        { name: "Tom Fictif", overs: [{ kind: "repos", date: addDays(MON, 2), minutes: 540, limit: 660 }] },
-        { name: "Zoé Fictive", overs: [] },
+        { id: "a", name: "Léa Fictive", overs: [{ kind: "semaine", date: MON, minutes: 3000, limit: 2880 }] },
+        { id: "b", name: "Tom Fictif", overs: [{ kind: "repos", date: addDays(MON, 2), minutes: 540, limit: 660 }] },
+        { id: "c", name: "Zoé Fictive", overs: [] },
+        { id: "d", name: "Max Fictif", overs: [{ kind: "partiel_habituel", date: MON, minutes: 1560, limit: 1440 }] },
       ],
     });
-    expect(c).toHaveLength(1);
+    expect(c).toHaveLength(2);
+    const habit = c.find((x) => x.key === "temps-partiel-habituel");
+    expect(habit).toMatchObject({ severity: "orange", href: "/equipe/d?onglet=contrats" });
+    expect(habit!.detail).toContain("Max Fictif : 26h par semaine en moyenne pour 24h au contrat");
+    c.splice(c.indexOf(habit!), 1);
     expect(c[0]).toMatchObject({ severity: "orange", href: `/pointeuse/emargement?e=e1&d=${MON}` });
     expect(c[0]!.detail).toContain("Léa Fictive : 50h la semaine du 02/11 (48h au plus)");
     expect(c[0]!.detail).toContain("Tom Fictif : 9h de repos avant le 04/11 (11h au moins)");
@@ -339,5 +345,58 @@ describe("planning proposé : 35 h de repos d'affilée (C02-212)", () => {
     expect(own.length).toBe(4);
     const alerts = checkEmployeeWeek("s1", "Salle", MON, own, []).map((a) => a.message);
     expect(alerts.filter((m) => m.startsWith("Plus long repos"))).toEqual([]);
+  });
+});
+
+describe("temps partiel dépassé depuis 12 semaines (C02-233, L3123-13)", () => {
+  const LAST = "2026-11-23";
+  const contract = (weeklyHours: string, startDate = "2026-01-05", endDate: string | null = null, over = {}) => ({
+    kind: "cdi",
+    weeklyHours,
+    startDate,
+    endDate,
+    ...over,
+  });
+  /** Heures de chaque semaine, la plus récente d'abord. */
+  const weeks = (...hours: number[]) => new Map(hours.map((h, i) => [addDays(LAST, -7 * i), h * 60]));
+  const twelve = (h: number) => Array.from({ length: 12 }, () => h);
+  const part = [contract("24")];
+
+  it("2 h de plus par semaine en moyenne sur 12 semaines, pas en dessous, pas sur 11", () => {
+    expect(partTimeHabit(part, weeks(...twelve(26)), [LAST])).toEqual({
+      kind: "partiel_habituel",
+      date: LAST,
+      minutes: 26 * 60,
+      limit: 24 * 60,
+    });
+    expect(partTimeHabit(part, weeks(...twelve(25.75)), [LAST])).toBeNull();
+    expect(partTimeHabit(part, weeks(...twelve(26).slice(1)), [LAST])).toBeNull();
+    // Moyenne : des semaines à 24 h et à 28 h comptent aussi.
+    expect(partTimeHabit(part, weeks(...twelve(0).map((_, i) => (i % 2 ? 24 : 28))), [LAST])?.minutes).toBe(1560);
+  });
+
+  it("trois semaines de congé dans les 15 n'effacent pas l'habitude, quatre oui", () => {
+    const six = twelve(26).slice(6);
+    expect(partTimeHabit(part, weeks(...six, 0, 0, 0, ...six), [LAST])?.minutes).toBe(1560);
+    expect(partTimeHabit(part, weeks(...six, 0, 0, 0, 0, ...six), [LAST])).toBeNull();
+  });
+
+  it("une semaine en cours, à peine commencée, ne cache pas les 12 d'avant", () => {
+    expect(partTimeHabit(part, weeks(5, ...twelve(26)), [LAST, addDays(LAST, -7)])?.minutes).toBe(1560);
+  });
+
+  it("contrat déjà augmenté, temps plein, extra et forfait en jours : rien", () => {
+    const raised = [contract("24", "2026-01-05", "2026-11-22"), contract("26", LAST)];
+    expect(partTimeHabit(raised, weeks(...twelve(26)), [LAST, addDays(LAST, -7)])).toBeNull();
+    expect(partTimeHabit([contract("35")], weeks(...twelve(39)), [LAST])).toBeNull();
+    expect(
+      partTimeHabit([contract("24", undefined, null, { kind: "extra" })], weeks(...twelve(30)), [LAST]),
+    ).toBeNull();
+    expect(
+      partTimeHabit([contract("24", undefined, null, { timeMeasure: "jours" })], weeks(...twelve(30)), [LAST]),
+    ).toBeNull();
+    // Avenant depuis 5 semaines : les 12 semaines ne sont pas toutes au même contrat.
+    const recent = [contract("20", "2026-01-05", "2026-10-25"), contract("24", "2026-10-26")];
+    expect(partTimeHabit(recent, weeks(...twelve(26)), [LAST])).toBeNull();
   });
 });
