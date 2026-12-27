@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
+import { setPreference } from "@/lib/services/core/notification-preferences";
 import { NextRequest } from "next/server";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -296,6 +297,14 @@ describe("bouton « Réserver » au choix", () => {
     ];
     expect(await links()).toEqual([null, null]);
     expect(await isPublicBookingOpen(token)).toBe(false);
+    // C16-217 : sujet coupé par tous, la coupure reste à dire.
+    const cut = async (enabled: boolean) => {
+      for (const channel of ["in_app", "email", "push"] as const)
+        await setPreference(A.ctx, { category: "reservations", channel, enabled });
+    };
+    await cut(false);
+    expect(await signalerPagesCoupees()).toBe(0);
+    await cut(true);
     expect(await signalerPagesCoupees()).toBe(1);
     expect(await signalerPagesCoupees()).toBe(0);
     const n = await told();

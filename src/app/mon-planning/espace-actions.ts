@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { SpaceError } from "@/lib/services/team/employee-commun";
+import { SpaceError, describeRequest } from "@/lib/services/team/employee-commun";
 import { cancelAbsenceRequest, requestAbsence, requestProfileCorrection } from "@/lib/services/team/employee-demandes";
 import { updateMyContact } from "@/lib/services/team/employee-space";
 import { CONTACT_FIELDS, readShownContact } from "@/lib/team/contact-shown";
@@ -50,17 +50,17 @@ export async function requestMyAbsenceAction(_p: FormState, f: FormData): Promis
   f = asForm(f);
   const s = await requirePage("self.view");
   deliverAfterResponse(s.ctx.organizationId);
+  const asked = {
+    kind: str(f, "kind"),
+    part: (str(f, "part") || "journee") as "journee",
+    startDate: str(f, "startDate"),
+    endDate: str(f, "endDate"),
+  };
   return uneSeuleFois(f, s.ctx.userId, () =>
     run(
-      () =>
-        requestAbsence(s.ctx, {
-          kind: str(f, "kind"),
-          part: (str(f, "part") || "journee") as "journee",
-          startDate: str(f, "startDate"),
-          endDate: str(f, "endDate"),
-          comment: str(f, "comment"),
-        }),
-      "Demande envoyée à votre responsable.",
+      () => requestAbsence(s.ctx, { ...asked, comment: str(f, "comment") }),
+      // Type et dates relus, comme pour l'acompte et le transport : un mois ou un jour de travers se voit, et s'annule (tour 79).
+      `Demande envoyée à votre responsable : ${describeRequest({ ...asked, endDate: asked.endDate || asked.startDate })}.`,
       "/mon-planning/absences",
     ),
   );

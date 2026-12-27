@@ -43,6 +43,7 @@ export function SignPeriodForm({
           <SignaturePad name="drawing" label="Votre signature" />
         </>
       )}
+      <p className="text-xs text-muted">Un horaire est faux ? Ne signez pas et prévenez votre responsable.</p>
     </ActionForm>
   );
 }

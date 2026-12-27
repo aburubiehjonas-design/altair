@@ -118,7 +118,8 @@ export function PhonePunch({
       setStep(null);
       setResult(r);
       if (r.ok) setSignature(""); // la zone de signature repart vide
-      if (r.ok && navigator.onLine) router.refresh();
+      // Un refus aussi : les boutons dataient d'avant un pointage fait sur la borne, et proposaient encore le même.
+      if (navigator.onLine) router.refresh();
     });
   useEffect(() => {
     if (!result?.ok) return;

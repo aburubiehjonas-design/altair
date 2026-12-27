@@ -15,6 +15,7 @@ import { payrollMonth } from "@/lib/services/team/payroll";
 import { runEmployeeExits } from "@/lib/services/team/employee-exit";
 import { createUser } from "@/lib/services/core/auth";
 import type { AccessContext, Role } from "@/lib/auth/permissions";
+import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement.
@@ -540,7 +541,7 @@ describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
     await endContract(A.ctx, e.contractId, { endDate: "2026-03-31", endReason: "demission" });
     await setEmployeeArchived(A.ctx, e.id, false);
     expect(await runEmployeeExits("2026-04-02")).toBe(0);
-    await runEmployeeExits(new Date().toISOString().slice(0, 10));
+    await runEmployeeExits(todayParis());
     expect((await db.select().from(schema.employees).where(eq(schema.employees.id, e.id)))[0]!.archivedAt).toBeNull();
     // Le nouveau contrat s'ajoute normalement.
     const [next] = await db
