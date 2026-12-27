@@ -13,6 +13,7 @@ import {
 import { enteredClosuresUnchecked } from "@/lib/services/finance/forecast";
 import { todayParis } from "@/lib/web/scope";
 import { francoOf, francoStatus } from "@/lib/purchasing/franco";
+import { unitsBeforeChangeUnchecked } from "@/lib/services/purchasing/purchases-commun";
 import { customerRefFor } from "@/lib/services/purchasing/supplier-customer-refs";
 import { z } from "zod";
 import { sql, eq, and, isNull, inArray, desc, asc, gte, ne } from "drizzle-orm";
@@ -264,14 +265,34 @@ export async function getOrder(ctx: AccessContext, id: string, dbx: DB = default
       defaultSupplierId: schema.purchaseItems.defaultSupplierId,
       vatRate: schema.purchaseItems.vatRate,
       archivedAt: schema.purchaseItems.archivedAt,
+      convertedAt: schema.purchaseItems.unitConvertedAt,
     })
     .from(schema.purchaseOrderLines)
     .innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.purchaseOrderLines.itemId))
     .where(eq(schema.purchaseOrderLines.orderId, id))
     .orderBy(asc(schema.purchaseOrderLines.position));
+  // Bon clos avant que le produit passe au litre : « 3 fûts à 51 € » s'affichait « 3 L à 51 € / L » (CMD-325).
+  const past = ["received", "cancelled"].includes(o.status)
+    ? await unitsBeforeChangeUnchecked(
+        ctx.organizationId,
+        rawLines.flatMap((l) => (l.convertedAt && l.line.createdAt < l.convertedAt ? [l.line.itemId] : [])),
+        dbx,
+      )
+    : new Map<string, { unit: string; factor: string }>();
+  const unitOf = (l: (typeof rawLines)[number]) => {
+    const before = past.get(l.line.itemId);
+    if (!before) return l.unit;
+    const pack = l.line.packSize ? new D(l.line.packSize) : null;
+    // Colis de 30 commandé en « fûts » : c'étaient déjà des litres.
+    if (pack?.eq(before.factor)) return l.unit;
+    if (o.updatedAt < l.convertedAt!) return before.unit;
+    // Bon modifié depuis (reçu après le changement, écart traité…) : passée en litres, la ligne a un colis d'un nombre entier de fûts.
+    return pack?.mod(before.factor).isZero() ? l.unit : before.unit;
+  };
   const refs = await orderLineRefs(ctx, o.supplierId, rawLines, dbx);
-  const lines = rawLines.map(({ defaultSupplierId: _habitual, ...l }) => ({
+  const lines = rawLines.map(({ defaultSupplierId: _habitual, convertedAt: _converted, ...l }) => ({
     ...l,
+    unit: unitOf({ ...l, defaultSupplierId: _habitual, convertedAt: _converted }),
     supplierRef: refs.get(l.line.itemId) ?? null,
   }));
   const [invoice] = await dbx

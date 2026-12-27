@@ -1,6 +1,6 @@
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { type PURCHASE_UNIT_CODES } from "@/lib/db/value-lists";
-import { and, eq, isNotNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, sql, type SQLWrapper } from "drizzle-orm";
 import { z } from "zod";
 import { type DB, schema } from "@/lib/db/pool";
 import { type AccessContext } from "@/lib/auth/permissions";
@@ -92,6 +92,39 @@ export async function restoreArchivedItemUnchecked(
     });
     return row.id;
   });
+}
+
+/**
+ * Achat noté avant que le produit passe au litre ou au kilo : ses quantités et ses prix sont encore en fûts (C03-077). Le même jour,
+ * c'est l'heure d'enregistrement de la pièce qui tranche.
+ */
+export const beforeUnitChange = (convertedAt: SQLWrapper, day: SQLWrapper, savedAt: SQLWrapper) =>
+  sql<boolean>`(${convertedAt} IS NOT NULL AND (${day} < (${convertedAt} at time zone 'Europe/Paris')::date
+    OR (${day} = (${convertedAt} at time zone 'Europe/Paris')::date AND ${savedAt} < ${convertedAt})))`;
+
+/** Unité d'avant et contenance (1 fût = 30 L) des produits passés au litre ou au kilo, relues dans le journal. */
+export async function unitsBeforeChangeUnchecked(organizationId: string, itemIds: readonly string[], dbx: DB) {
+  const out = new Map<string, { unit: string; factor: string }>();
+  if (!itemIds.length) return out;
+  const A = schema.auditLog;
+  const rows = await dbx
+    .select({
+      itemId: A.entityId,
+      unit: sql<string | null>`${A.before}->>'unit'`,
+      factor: sql<string | null>`${A.after}->>'factor'`,
+    })
+    .from(A)
+    .where(
+      and(
+        eq(A.organizationId, organizationId),
+        eq(A.entityType, "purchase_item"),
+        inArray(A.entityId, [...itemIds]),
+        eq(A.action, "purchase_item.content_unit"),
+      ),
+    )
+    .orderBy(A.createdAt);
+  for (const r of rows) if (r.itemId && r.unit && r.factor) out.set(r.itemId, { unit: r.unit, factor: r.factor });
+  return out;
 }
 
 /** Signe comptable : un avoir diminue les achats. */
