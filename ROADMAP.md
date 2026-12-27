@@ -1,6 +1,6 @@
 # Feuille de route
 
-**27/12/2026 (v0.11400)** : Achats, tours 58 et 59 : « hors N prix à confirmer » sous les montants de Commandes, Réceptions, Contrôle et des commandes groupées, une seule règle pour le restaurant ouvert par le stock.
+**27/12/2026 (v0.2762)** : Achats, tours 58 et 59 : « hors N prix à confirmer » sous les montants de Commandes, Réceptions, Contrôle et des commandes groupées, une seule règle pour le restaurant ouvert par le stock.
 
 **27/12/2026 (v0.2730)** : Achats, tours 55 à 57 : même restaurant sur toutes les pages du stock, écart de réception calculé sur les prix connus, choix du restaurant dans l'inventaire express.
 **27/12/2026 (v0.2735)** : Marketing, tour 62 : congés notés dans HACCP, réservation en ligne et fiche Google comparés, un jour fermé est signalé là où il reste ouvert.
