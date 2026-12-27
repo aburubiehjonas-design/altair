@@ -216,6 +216,33 @@ const SANS_APPAREIL: Definition = {
   certitude: "partielle",
 };
 
+/** « Température plat chaud 63 », « température de la blanquette 55 » : le produit et son degré, même sans « à » (CA15-189). */
+const PRODUIT_MESURE =
+  /^(?:la )?temperature (?:du |de la |de l |des |de |d )?([a-z]+(?: [a-z]+){0,3}?) (?:(?:est |etait )?a )?(moins )?(\d{1,2}(?:,\d)?)(?: ?(?:°c?|degres?|c))?$/;
+/** Un lieu, un appareil, un liquide de travail, une date ou une vraie question : pas un produit à servir. */
+const PAS_UN_PLAT =
+  /(?<= |^)(?:bars?|caves?|armoires?|saladettes?|timbres?|meubles?|tiroirs?|cellules?|reserves?|vitrines?|tours?|etuves?|bain marie|huiles?|friteuses?|bains?|fours?|eau|lave|rincage|lavage|salle|cuisine|terrasse|dehors|vins?|bieres?|cafes?|thes?|clim\w*|chauffe\w*|ballon|minimum|minimale|maximum|maximale|ideale?|conservation|cuisson|coeur|hier|demain|matin|midi|soir|semaine|le|ce|cette|depuis|numero|sonde|est|sont|etait|quelle?|combien|et|ou|a|en|pour|trop|relevee?s?)(?= |$)/;
+function produitMesure(dit: string): Definition | null {
+  const m = PRODUIT_MESURE.exec(dit);
+  if (!m || NOMME.test(m[1]!) || PAS_UN_PLAT.test(m[1]!)) return null;
+  const quoi = m[1]!;
+  const degres = `${m[2] ? "-" : ""}${m[3]!.replace(",", ".")}`;
+  const t = toDecimal(degres);
+  const chaud = () => plutotChaud(`${quoi} est a ${m[3]}`) ?? plutotChaud(`plat chaud est a ${m[3]}`) ?? null;
+  if (t.gte(40)) return chaud();
+  if (PLAT_CHAUD.test(`${quoi} est`) && t.gte(20)) return plutotChaud(`plat chaud est a ${m[3]} degres`) ?? null;
+  const connu = verdict(quoi, degres);
+  if (connu) return connu;
+  // « Température du frigidaire 2 » : un petit numéro peut nommer un appareil.
+  if (t.lte(4)) return null;
+  return {
+    titre: "Température d'un plat",
+    texte: `${formatTemperature(degres)} : ni assez froid, ni assez chaud. Un plat froid se garde à 4 °C au plus, un plat chaud à ${HAUT} °C au moins. Entre les deux, les microbes se multiplient vite. S'il refroidit après la cuisson, il doit passer sous 10 °C en moins de deux heures. Sinon, jetez-le si vous ne savez pas depuis combien de temps il est à cette température.`,
+    page: { href: "/haccp/temperatures", label: "Noter un relevé" },
+    certitude: "partielle",
+  };
+}
+
 /**
  * « Le frigo était à 9 hier soir », « la chambre froide est montée à 12 » : un degré annoncé pour un appareil froid. Se lit sur les mots
  * de la personne, avant toute récriture : une fois le degré perdu, le dernier relevé noté rassurait à tort (C15-468).
@@ -235,6 +262,8 @@ export function degreAnnonce(ecrit: string, avant?: string | null): Definition |
       " a ",
     );
   if (PAS_UN_FAIT.test(dit)) return null;
+  const mesure = produitMesure(dit);
+  if (mesure) return mesure;
   // « Il était à 9 hier soir », « 9 degrés » : l'appareil de la question d'avant.
   const deja = NOMME.test(dit)
     ? null
