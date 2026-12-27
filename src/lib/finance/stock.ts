@@ -77,12 +77,12 @@ const NAME_UNIT: Record<string, string> = {
   millilitre: "ml",
   millilitres: "ml",
 };
-/** Contenances écrites à la française : « 1kg200 », « 2 kg 500 », « 1L5 », « 0L75 », « 1 000 ml » (C03-362). */
+/** Contenances écrites à la française : « 1kg200 », « 2 kg 500 », « 1L5 », « 0L75 », « 1 000 ml » (C03-362). Sans regard en arrière, illisible en iOS 15. */
 const plainContent = (name: string): string =>
   name
-    .replace(/(?<![\d.,])(\d{1,3})\s?kg(?:(\d{3})|\s(\d{2}0))(?:\s?gr?)?(?![\d.,]|\s?[a-zà-ÿ%/×*])/gi, "$1,$2$3 kg")
-    .replace(/(?<![\d.,])(\d{1,3})l(5|25|33|50|75)(?![\d.,]|\s?[a-zà-ÿ%/×*])/gi, "$1,$2 L")
-    .replace(/(?<=^|[^\d.,\s]\s|[a-zà-ÿ])([1-9]) 000(?=\s?(?:ml|gr?)(?![a-zà-ÿ]))/gi, "$1000");
+    .replace(/(^|[^\d.,])(\d{1,3})\s?kg(?:(\d{3})|\s(\d{2}0))(?:\s?gr?)?(?![\d.,]|\s?[a-zà-ÿ%/×*])/gi, "$1$2,$3$4 kg")
+    .replace(/(^|[^\d.,])(\d{1,3})l(5|25|33|50|75)(?![\d.,]|\s?[a-zà-ÿ%/×*])/gi, "$1$2,$3 L")
+    .replace(/(^|[^\d.,\s]\s|[a-zà-ÿ])([1-9]) 000(?=\s?(?:ml|gr?)(?![a-zà-ÿ]))/gi, "$1$2000");
 
 const FRACTIONS = new Set(["1/2", "1/4", "3/4"]);
 /**
@@ -116,7 +116,7 @@ export function contentFromName(written: string, itemUnit: string): ItemContent 
     name.slice(m.index + m[0].length),
   );
   // « 6x4x33 cl » : 24 fois 33 cl, le premier nombre était oublié.
-  const outer = m[1] ? /(?<!\d)(\d{1,3})\s?[x×]$/i.exec(name.slice(0, start).trimEnd()) : null;
+  const outer = m[1] ? /(?:^|\D)(\d{1,3})\s?[x×]$/i.exec(name.slice(0, start).trimEnd()) : null;
   // « 4x125 g x6 » : 24 pots ; « 24x33 cl x24 » répète le même nombre.
   const last = after && after[1] !== m[1] ? after[1] : null;
   if (!PER_PIECE_UNITS.has(itemUnit)) for (const times of [outer?.[1], m[1], last]) if (times) q = q.times(times);
