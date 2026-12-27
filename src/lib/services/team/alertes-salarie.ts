@@ -1,0 +1,134 @@
+/**
+ * Ce qu'un responsable change dans les heures ou les congés d'un salarié, et que le salarié n'apprenait pas (audit 360°,
+ * chantier 16, tours 106 à 108) : un pointage ajouté ou annulé à la main, un congé accepté retiré d'une semaine pas encore publiée.
+ */
+import { and, eq, gte, inArray, lte } from "drizzle-orm";
+import { schema, type DB } from "@/lib/db/pool";
+import type { AccessContext } from "@/lib/auth/permissions";
+import { jourParis } from "@/lib/format/date-heure";
+import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { employeesWithAccess, frDay } from "@/lib/services/team/employee-commun";
+import { addDays, mondayOf } from "@/lib/team/planning";
+
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
+/** Compte du salarié s'il ouvre Mon planning et n'est pas la personne qui fait le changement. */
+async function accountToTell(tx: Tx, ctx: AccessContext, employeeId: string): Promise<string | null> {
+  const [e] = await tx
+    .select({ userId: schema.employees.userId, archivedAt: schema.employees.archivedAt })
+    .from(schema.employees)
+    .where(and(eq(schema.employees.id, employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
+  if (!e?.userId || e.archivedAt || e.userId === ctx.userId) return null;
+  return (await employeesWithAccess(ctx.organizationId, [employeeId], tx)).has(employeeId) ? e.userId : null;
+}
+
+/**
+ * Pointage ajouté ou annulé par un responsable : il change les heures payées. Dans la cloche seulement, et une seule alerte
+ * quand l'arrivée et le départ du même jour sont repris à la suite (texte identique).
+ */
+export async function tellPunchCorrected(tx: Tx, ctx: AccessContext, punch: { employeeId: string; day: string }) {
+  const userId = await accountToTell(tx, ctx, punch.employeeId);
+  if (!userId) return;
+  await dispatchNotification(tx, ctx.organizationId, [userId], {
+    category: "planning",
+    kind: "pointage_corrige",
+    title: `Pointage du ${frDay(punch.day)} corrigé par votre responsable`,
+    body: "Un pointage a été ajouté ou annulé. Vérifiez vos heures, et parlez-en à votre responsable si elles sont fausses.",
+    href: `/mon-planning/heures?mois=${punch.day.slice(0, 7)}`,
+    email: false,
+    bellOnly: [userId],
+  });
+}
+
+/** Jours à venir d'une demande acceptée où plus aucune absence n'est posée au planning. */
+export async function removedLeaveDays(
+  dbx: DB | Tx,
+  organizationId: string,
+  employeeId: string,
+  requests: readonly { id: string; status: string; startDate: string; endDate: string }[],
+  today = jourParis(),
+): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  const live = requests.filter((r) => r.status === "acceptee" && r.endDate >= today);
+  if (!live.length) return out;
+  const P = schema.planningAbsences;
+  const last = live.reduce((m, r) => (r.endDate > m ? r.endDate : m), today);
+  const posted = new Set(
+    (
+      await dbx
+        .select({ date: P.date })
+        .from(P)
+        .where(
+          and(
+            eq(P.organizationId, organizationId),
+            eq(P.employeeId, employeeId),
+            gte(P.date, today),
+            lte(P.date, last),
+          ),
+        )
+    ).map((x) => x.date),
+  );
+  for (const r of live) {
+    const gone: string[] = [];
+    for (let d = r.startDate > today ? r.startDate : today; d <= r.endDate; d = addDays(d, 1))
+      if (!posted.has(d)) gone.push(d);
+    if (gone.length) out.set(r.id, gone);
+  }
+  return out;
+}
+
+/**
+ * Congé accepté puis retiré ou déplacé par le responsable. Une semaine déjà publiée a sa propre alerte (« Planning modifié ») ;
+ * dans les autres, le salarié gardait « acceptée » et pouvait réserver son voyage. Le motif n'est jamais écrit.
+ */
+export async function tellLeaveRemoved(tx: Tx, ctx: AccessContext, employeeId: string, dates: readonly string[]) {
+  const today = jourParis();
+  const days = [...new Set(dates)].filter((d) => d >= today).sort();
+  if (!days.length) return;
+  const userId = await accountToTell(tx, ctx, employeeId);
+  if (!userId) return;
+  const A = schema.absenceRequests,
+    NT = schema.planningNotices;
+  const requests = await tx
+    .select({ id: A.id, status: A.status, startDate: A.startDate, endDate: A.endDate })
+    .from(A)
+    .where(
+      and(
+        eq(A.organizationId, ctx.organizationId),
+        eq(A.employeeId, employeeId),
+        eq(A.status, "acceptee"),
+        lte(A.startDate, days[days.length - 1]!),
+        gte(A.endDate, days[0]!),
+      ),
+    );
+  if (!requests.length) return;
+  const removed = await removedLeaveDays(tx, ctx.organizationId, employeeId, requests, today);
+  const published = new Set(
+    (
+      await tx
+        .select({ monday: NT.weekStart })
+        .from(NT)
+        .where(
+          and(
+            eq(NT.organizationId, ctx.organizationId),
+            eq(NT.employeeId, employeeId),
+            inArray(NT.weekStart, [...new Set(days.map(mondayOf))]),
+          ),
+        )
+    ).map((x) => x.monday),
+  );
+  for (const r of requests) {
+    const gone = removed.get(r.id) ?? [];
+    if (!days.some((d) => gone.includes(d) && !published.has(mondayOf(d)))) continue;
+    const when =
+      r.startDate === r.endDate ? `du ${frDay(r.startDate)}` : `du ${frDay(r.startDate)} au ${frDay(r.endDate)}`;
+    await dispatchNotification(tx, ctx.organizationId, [userId], {
+      category: "absences",
+      kind: "conge_retire",
+      title: `Votre absence ${when} a changé`,
+      // Texte toujours pareil : cinq jours retirés un par un ne font qu'une alerte.
+      body: "Elle était acceptée, et votre responsable en a retiré au moins un jour du planning. Voyez avec votre responsable avant de vous organiser.",
+      href: "/mon-planning/absences",
+    });
+  }
+}

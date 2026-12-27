@@ -19,7 +19,7 @@ import {
   resolveItemContent,
 } from "@/lib/finance";
 import { cleNom } from "@/lib/format/sans-accent";
-import type { RecipeFileCandidate } from "@/lib/imports/recipe-file";
+import { RecipeFileError, type RecipeFileCandidate } from "@/lib/imports/recipe-file";
 import { guessCategory } from "@/lib/services/purchasing/inventory-import";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { restoreArchivedItemUnchecked } from "@/lib/services/purchasing/purchases-commun";
@@ -56,6 +56,8 @@ export type PlannedRecipe = {
   portionsAssumed?: true;
   sellingPriceTtc: string | null;
   category: string | null;
+  /** Catégorie du fichier absente de la carte : la fiche sera sans catégorie, et l'aperçu le dit. */
+  categoryUnknown?: true;
   yieldQuantity: string | null;
   yieldUnit: string | null;
   status: "ready" | "exists" | "blocked";
@@ -87,6 +89,17 @@ export function nameFinder<T extends { name: string }>(list: readonly T[]) {
     starts: (name: string): readonly T[] => firstWords.get(cleNom(name)) ?? [],
   };
 }
+/** Catégorie du fichier parmi celles de la carte, au singulier comme au pluriel : « Dessert » = « Desserts » (C03-339). */
+export function categoryNamed<T extends { name: string }>(cats: readonly T[], name: string | null): T | null {
+  if (!name) return null;
+  const key = (s: string) =>
+    cleNom(s)
+      .split(" ")
+      .map((w) => (w.length > 3 ? w.replace(/[sx]$/, "") : w))
+      .join(" ");
+  return cats.find((c) => cleNom(c.name) === cleNom(name)) ?? cats.find((c) => key(c.name) === key(name)) ?? null;
+}
+
 const only = <T>(list: readonly T[]): T | null => (list.length === 1 ? list[0]! : null);
 
 async function loadContext(ctx: AccessContext, dbx: DB) {
@@ -121,8 +134,12 @@ export async function planRecipeImport(
   dbx: DB = defaultDb,
 ): Promise<RecipeImportPlan> {
   assertPermission(ctx, "recipes.manage");
-  if (file.length > MAX_IMPORTED_RECIPES) throw new Error(`${MAX_IMPORTED_RECIPES} fiches au maximum par fichier.`);
+  if (file.length > MAX_IMPORTED_RECIPES)
+    throw new RecipeFileError(
+      `${file.length} fiches dans ce fichier : ${MAX_IMPORTED_RECIPES} au maximum. Partagez-le en plusieurs fichiers.`,
+    );
   const { items, recipes } = await loadContext(ctx, dbx);
+  const cats = file.some((f) => f.category) ? await listRecipeCategories(ctx, dbx) : [];
   const newProducts = new Map<string, { name: string; unit: string }>();
   const fileNames = file.map((f) => ({ name: f.name, yieldUnit: f.yieldQuantity ? f.yieldUnit : null }));
   const findItem = nameFinder(items),
@@ -223,6 +240,7 @@ export async function planRecipeImport(
       ...(!f.portions && !f.yieldQuantity && { portionsAssumed: true as const }),
       sellingPriceTtc: f.sellingPriceTtc,
       category: f.category,
+      ...(f.category && !categoryNamed(cats, f.category) && { categoryUnknown: true as const }),
       yieldQuantity: f.yieldQuantity,
       yieldUnit: f.yieldQuantity ? f.yieldUnit : null,
       status: exists ? "exists" : problems.length ? "blocked" : "ready",
@@ -325,7 +343,7 @@ export async function importRecipes(
     }
     for (const r of next) {
       try {
-        const cat = r.category ? cats.find((c) => cleNom(c.name) === cleNom(r.category!)) : undefined;
+        const cat = categoryNamed(cats, r.category);
         const saved = await saveRecipe(
           ctx,
           null,

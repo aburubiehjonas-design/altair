@@ -99,7 +99,7 @@ describe("rôles et accès personnalisés", () => {
     const defaults = ROLE_PERMISSIONS.manager.filter((p) => p !== "team.view" && p !== "team.manage");
     await setMemberPermissions(A.ctx, m.id, defaults);
     const ctx = (await loadAccessContext(m.ctx.userId, A.org.id))!;
-    await expect(listEmployees(ctx, [est])).rejects.toThrow(/team.view/);
+    await expect(listEmployees(ctx, [est])).rejects.toMatchObject({ permission: "team.view" });
   });
 });
 

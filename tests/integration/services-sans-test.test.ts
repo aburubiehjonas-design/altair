@@ -135,9 +135,10 @@ describe("centrale d'achat (platform-catalog-common)", () => {
   });
 
   it("reconnaît une violation d'unicité PostgreSQL", () => {
-    expect(uniqueViolation(new Error('duplicate key value violates unique constraint "x"'))).toBe(true);
-    expect(uniqueViolation(Object.assign(new Error("échec"), { cause: { code: "23505" } }))).toBe(false);
-    expect(uniqueViolation(Object.assign(new Error("échec"), { cause: "23505" }))).toBe(true);
+    // Reconnue au code de PostgreSQL, même enveloppée ; un texte qui y ressemble ne suffit pas (C03-336).
+    expect(uniqueViolation(Object.assign(new Error("échec"), { cause: { code: "23505" } }))).toBe(true);
+    expect(uniqueViolation(Object.assign(new Error("échec"), { code: "23505" }))).toBe(true);
+    expect(uniqueViolation(new Error('duplicate key value violates unique constraint "x"'))).toBe(false);
     expect(uniqueViolation(new Error("timeout"))).toBe(false);
   });
 });

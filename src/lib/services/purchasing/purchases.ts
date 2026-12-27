@@ -3,6 +3,7 @@
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  * Les factures ne sont jamais modifiées : on annule (motif obligatoire, tracé) puis on ressaisit.
  */
+import { isDuplicate } from "@/lib/errors";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, eq, sql, isNull, inArray, gte, lte, desc, asc } from "drizzle-orm";
 import { z } from "zod";
@@ -265,9 +266,9 @@ export async function createInvoice(ctx: AccessContext, input: InvoiceInput, dbx
       return inv!;
     });
   } catch (e) {
-    if (/credit_request_receipts_number_uq/.test(String(e) + String((e as { cause?: unknown }).cause ?? "")))
+    if (isDuplicate(e, "credit_request_receipts_number_uq"))
       throw new PurchaseError(`L'avoir n° ${data.invoiceNumber} est déjà noté sur cette demande.`);
-    if (/purchase_invoices_order_uq/.test(String(e) + String((e as { cause?: unknown }).cause ?? "")))
+    if (isDuplicate(e, "purchase_invoices_order_uq"))
       throw new PurchaseError("Cette commande a déjà une facture enregistrée.");
     if (uniqueViolation(e))
       throw new PurchaseError(

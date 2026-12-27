@@ -20,7 +20,7 @@ import { receptionControlUnchecked } from "@/lib/services/purchasing/orders-cont
 import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
 import { orderInvoiceUnchecked } from "@/lib/services/purchasing/supplier-control";
 import { sniffMime } from "@/lib/services/team/employee-commun";
-import { DomainError } from "@/lib/errors";
+import { DomainError, isDuplicate } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { creditReceiptsUnchecked, pennylaneCreditCandidatesUnchecked } from "@/lib/services/finance/credit-receipts";
 import { motifSaisi } from "@/lib/format/motif";
@@ -355,8 +355,7 @@ export async function createCreditRequest(ctx: AccessContext, input: CreditReque
         return row!;
       });
     } catch (e) {
-      if (!/credit_requests_number_uq|duplicate key/.test(String(e) + String((e as { cause?: unknown }).cause ?? "")))
-        throw e;
+      if (!isDuplicate(e, "credit_requests_number_uq")) throw e;
     }
   }
   throw new CreditRequestError("Numérotation impossible, réessayez.");

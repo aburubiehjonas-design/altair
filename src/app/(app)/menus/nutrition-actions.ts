@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { setProductCiqual } from "@/lib/services/purchasing/recipe-nutrition";
+import { NutritionError, setProductCiqual } from "@/lib/services/purchasing/recipe-nutrition";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
 
@@ -19,8 +19,8 @@ export async function setProductCiqualAction(_p: FormState, f: FormData): Promis
   try {
     await setProductCiqual(s.ctx, itemId, code);
   } catch (e) {
-    if (e instanceof PermissionDeniedError) return { status: "error", message: e.message };
-    if (e instanceof Error && /introuvable/.test(e.message)) return { status: "error", message: e.message };
+    if (e instanceof PermissionDeniedError || e instanceof NutritionError)
+      return { status: "error", message: e.message };
     console.error("[fiche-nutrition]", e);
     return {
       status: "error",
