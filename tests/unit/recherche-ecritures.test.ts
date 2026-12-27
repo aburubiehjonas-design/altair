@@ -8,6 +8,7 @@ import {
   sansMesure,
 } from "@/lib/search/numbers";
 import { pastedPath } from "@/lib/search/pages";
+import { sansGeste } from "@/lib/search/phrase";
 import { typedDay } from "@/lib/search/days";
 import { chiffresTelephone } from "@/lib/format/sans-accent";
 import { changedVisible, hiddenItems, mergeHomeItems, HOME_ITEMS } from "@/lib/home/prefs";
@@ -122,5 +123,13 @@ describe("quantités, IBAN et adresses collées (C08-257, C08-258)", () => {
     expect(pastedPath("altair.paris/rh/conges/")).toBe("/rh/conges");
     expect(pastedPath("https://autre.exemple/achats")).toBeNull();
     expect(pastedPath("altair")).toBeNull();
+  });
+});
+
+describe("une action tapée (C08-261)", () => {
+  it("le geste en tête ne cache plus la page", () => {
+    expect(sansGeste("relire les avis")).toBe("avis");
+    expect(sansGeste("poser des congés")).toBe("congés");
+    for (const q of ["réparer", "facture boucherie", "maître d'hôtel", "ouvrir le"]) expect(sansGeste(q)).toBe(q);
   });
 });

@@ -23,6 +23,7 @@ import { hygiene } from "@/lib/services/steering/home-todo-haccp";
 import { achatsPrepares, commandesAValider, suiviAchats } from "@/lib/services/steering/home-todo-achats";
 import { documentsDus, securiteEtEntretien } from "@/lib/services/steering/home-todo-administratif";
 import { avisSansReponse, marketingArrete, marketingEnAttente } from "@/lib/services/steering/home-todo-marketing";
+import { alertesOubliees } from "@/lib/services/steering/home-todo-alertes";
 import { finance } from "@/lib/services/steering/home-todo-finance";
 import { ouvrirLecture, type LectureAccueil } from "@/lib/services/steering/home-todo-lecture";
 
@@ -44,6 +45,7 @@ const LECTURES: readonly ((l: LectureAccueil) => void)[] = [
   marketingArrete,
   finance,
   documentsDus,
+  alertesOubliees,
 ];
 
 export interface HomeTodo {
