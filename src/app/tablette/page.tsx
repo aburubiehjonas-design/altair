@@ -49,7 +49,7 @@ export default async function TabletPage({
         <div className="w-full max-w-md">
           <div className="mb-8 flex flex-col items-center text-center">
             <AltairMark className="h-11 w-11" />
-            <h1 className="mt-6 text-2xl font-semibold tracking-[-0.02em]">Appairer cet appareil</h1>
+            <h1 className="mt-6 text-2xl font-semibold tracking-[-0.02em]">Relier cet appareil</h1>
             <p className="mt-1.5 text-sm text-muted">
               Pour un appareil partagé du restaurant, sans compte personnel. Un responsable crée le code dans{" "}
               <span className="text-fg">
@@ -64,7 +64,7 @@ export default async function TabletPage({
           {(deconnecte === "1" || retire) && <ClearOfflineCopy />}
           {deconnecte === "1" && (
             <p role="status" className="mb-4 rounded-xl border border-border bg-surface px-4 py-3 text-center text-sm">
-              Appareil déconnecté. Appairez-le à nouveau ou connectez-vous avec votre compte.
+              Appareil déconnecté. Reliez-le à nouveau ou connectez-vous avec votre compte.
             </p>
           )}
           {retire && deconnecte !== "1" && (
@@ -73,21 +73,21 @@ export default async function TabletPage({
               data-appareil-retire
               className="mb-4 rounded-xl border border-border bg-surface px-4 py-3 text-center text-sm"
             >
-              Cet appareil n&apos;est plus appairé au restaurant. Demandez un nouveau code à un responsable.
+              Cet appareil n&apos;est plus relié au restaurant. Demandez un nouveau code à un responsable.
               {retire === "haccp" &&
-                " Les relevés gardés sans réseau sur cet appareil ne sont pas perdus : ils partiront après l'appairage."}
+                " Les relevés gardés sans réseau sur cet appareil ne sont pas perdus : ils partiront dès que l'appareil sera relié."}
             </p>
           )}
           <div>
             <ActionForm
               action={pairAction}
-              submit="Appairer l'appareil"
+              submit="Relier l'appareil"
               pending="Vérification…"
               buttonClass="inline-flex h-12 w-full items-center justify-center rounded-btn bg-accent text-base font-semibold text-white disabled:opacity-50"
             >
               <QrScanner />
               <label className="block pt-1 text-sm font-medium" htmlFor="code">
-                Ou tapez le code d&apos;appairage
+                Ou tapez le code
               </label>
               <input
                 id="code"
@@ -103,8 +103,8 @@ export default async function TabletPage({
               />
             </ActionForm>
             <p className="mt-4 text-center text-xs text-muted">
-              L&apos;appareil reste appairé sans compte ouvert : personne ne peut aller dans la gestion depuis lui. Si
-              un compte était connecté sur ce navigateur, il est fermé.
+              L&apos;appareil reste relié sans compte ouvert : personne ne peut aller dans la gestion depuis lui. Si un
+              compte était connecté sur ce navigateur, il est fermé.
             </p>
           </div>
           <p className="mt-4 text-center text-xs text-muted">

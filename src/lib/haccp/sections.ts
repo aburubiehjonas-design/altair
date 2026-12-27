@@ -193,7 +193,7 @@ export const HACCP_REGISTER_GROUPS = [
         href: "/haccp/appareils",
         label: "Tablettes et téléphones",
         hint: "Code de l'établissement, appareils qui n'ouvrent que l'HACCP.",
-        keywords: "tablette téléphone code appairage",
+        keywords: "tablette téléphone code appairage relier",
       },
       {
         href: "/haccp/importer",

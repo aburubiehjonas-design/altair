@@ -67,9 +67,9 @@ export function PairingForm({
               <p className="text-muted">
                 {app ? (
                   <>
-                    Dans l&apos;application <span className="text-fg">{app}</span>, touchez « Appairer avec un QR code
-                    ou un code », ou ouvrez <span className="font-mono text-fg">{s.url?.replace(/\?.*$/, "")}</span>{" "}
-                    dans le navigateur, et tapez :
+                    Dans l&apos;application <span className="text-fg">{app}</span>, touchez « Relier cet appareil », ou
+                    ouvrez <span className="font-mono text-fg">{s.url?.replace(/\?.*$/, "")}</span> dans le navigateur,
+                    et tapez :
                   </>
                 ) : (
                   <>

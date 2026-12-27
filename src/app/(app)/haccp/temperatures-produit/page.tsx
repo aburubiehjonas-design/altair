@@ -1,3 +1,4 @@
+import { ResultatVisible } from "@/components/haccp/resultat-visible";
 import { StagedRows } from "@/components/ui/staged-rows";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -60,12 +61,12 @@ export default async function ProductTempPage({
         }
       />
       {fin && (
-        <div className="mb-6">
+        <ResultatVisible key={fin.id}>
           <Alert
             tone={fin.conform ? "success" : "warning"}
             title={`${fin.productLabel} : terminé en ${dur(mins(fin.startAt, fin.endAt!))} à ${formatTemperature(fin.endTemp!)}, ${fin.conform ? "conforme." : "non conforme, action corrective enregistrée."}`}
           />
-        </div>
+        </ResultatVisible>
       )}
       {est && (
         <div className="mb-6">

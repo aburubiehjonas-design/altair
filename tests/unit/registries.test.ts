@@ -10,6 +10,7 @@ import {
   visibleModules,
 } from "@/lib/modules/registry";
 import { CONNECTORS, CONNECTOR_FAMILIES, VERIFICATION_LABEL } from "@/lib/integrations/registry";
+import { todayParis } from "@/lib/web/scope";
 
 const APP = path.resolve("src/app");
 const isGroup = (d: string) => /^\(.+\)$/.test(d);
@@ -89,7 +90,7 @@ describe("registre des intégrations", () => {
   });
 
   it("chaque intégration indique sa source et une date de vérification valide, jamais dans le futur", () => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayParis();
     for (const c of CONNECTORS) {
       expect(c.source?.trim().length ?? 0, `${c.provider} : source`).toBeGreaterThan(5);
       expect(c.officialApi.trim(), `${c.provider} : API officielle`).not.toBe("");

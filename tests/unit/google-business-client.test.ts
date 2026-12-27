@@ -196,7 +196,11 @@ describe("Actualités Google : client localPosts (v0.133, aucun appel réel)", (
       imageUrl: "https://a.test/i.png",
     });
     expect(of.offer).toEqual({ couponCode: "NOEL", termsConditions: "Sur place" });
-    expect((of.event as { schedule: Record<string, unknown> }).schedule.startTime).toBeUndefined();
+    // Sans heure : la journée entière, car Google exige les quatre champs (tour 76).
+    expect((of.event as { schedule: Record<string, unknown> }).schedule).toMatchObject({
+      startTime: { hours: 0, minutes: 0 },
+      endTime: { hours: 23, minutes: 59 },
+    });
     expect(of.media).toEqual([{ mediaFormat: "PHOTO", sourceUrl: "https://a.test/i.png" }]);
     // Un événement n'est jamais envoyé pour une simple nouveauté.
     expect(

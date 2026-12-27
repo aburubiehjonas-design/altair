@@ -224,7 +224,7 @@ export default async function GooglePostSettingsPage({
           </Card>
           <Card>
             <CardTitle>Bouton et langue</CardTitle>
-            <div className="grid gap-3 lg:grid-cols-3">
+            <div className="group/bouton grid gap-3 lg:grid-cols-3">
               <div>
                 <Label htmlFor="defaultCtaType">Bouton d&apos;action par défaut</Label>
                 <Select id="defaultCtaType" name="defaultCtaType" defaultValue={st.defaultCtaType ?? ""}>
@@ -240,7 +240,7 @@ export default async function GooglePostSettingsPage({
                   ]}
                 </Select>
               </div>
-              <div>
+              <div className="group-has-[option[value=CALL]:checked]/bouton:hidden">
                 <Label htmlFor="defaultCtaUrl">Adresse du bouton (https://…)</Label>
                 <Input
                   id="defaultCtaUrl"
@@ -259,6 +259,9 @@ export default async function GooglePostSettingsPage({
                   <option value="fr">Français</option>
                   <option value="en">Anglais</option>
                 </Select>
+                {!st.state.aiReady && (
+                  <p className="mt-1 text-xs text-muted">Sans clé d&apos;IA, les textes préparés sont en français.</p>
+                )}
               </div>
             </div>
           </Card>

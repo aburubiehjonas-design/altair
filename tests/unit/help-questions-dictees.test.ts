@@ -492,7 +492,9 @@ const SALARIE_44: Record<string, string[]> = {
     "je pense avoir fait plus d'heures que ça",
   ],
   "signer-mes-heures": ["le patron veut ma signature"],
-  "me-deconnecter": ["j'ai perdu mon téléphone", "c'est le téléphone de quelqu'un d'autre"],
+  // Tour 72 : le téléphone perdu a son propre guide.
+  "deconnecter-mon-telephone-perdu": ["j'ai perdu mon téléphone"],
+  "me-deconnecter": ["c'est le téléphone de quelqu'un d'autre"],
   "envoyer-mon-justificatif-de-transport": ["j'ai reçu mon titre de transport", "la carte de bus est remboursée"],
   "etre-prevenu-sur-mon-telephone": ["l'appli ne sonne pas quand mon planning change"],
   "envoyer-un-papier-a-mon-responsable": ["donner mon rib", "envoyer mon diplôme"],
