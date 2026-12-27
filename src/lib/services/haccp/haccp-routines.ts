@@ -5,7 +5,7 @@
 import { sql, and, eq, isNull } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
-import { type Freshness, freshness, checklistDue } from "@/lib/haccp/rules";
+import { type Freshness, freshness, checklistDue, cleaningForgotten } from "@/lib/haccp/rules";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { serviceDay, serviceHHMM } from "@/lib/haccp/service-time";
 import { effectiveDueBy } from "@/lib/haccp/now";
@@ -26,6 +26,8 @@ export type RoutineStats = {
     dueToday: number;
     tasks: number;
     lateToday: string[];
+    /** Postes de la semaine ou du mois : en place, jamais faits, oubliés (C01-353). */
+    periodic: { total: number; neverDone: number; forgotten: string[] };
   };
   checklists: {
     last: Date | null;
@@ -76,6 +78,7 @@ export async function routineStats(
     .where(and(eq(o.establishmentId, establishmentId), isNull(o.cancelledAt)));
   const plan = await cleaningPlan(ctx, establishmentId, { now }, dbx);
   const tasks = plan.flatMap((z0) => z0.tasks);
+  const periodic = tasks.filter((t) => t.frequency === "semaine" || t.frequency === "mois");
   const templates = await listChecklistTemplates(ctx, establishmentId, { now }, dbx);
   // C01-146 : un jour fermé, rien n'est attendu ; et une liste sans heure a son heure automatique, comme « À faire maintenant ».
   const open = await openOnDay(dbx, establishmentId, serviceDay(now));
@@ -105,6 +108,20 @@ export async function routineStats(
       dueToday: expectedTasks.filter((t) => t.due).length,
       tasks: tasks.length,
       lateToday: expectedTasks.filter((t) => t.late).map((t) => `${t.name} (avant ${t.limit})`),
+      periodic: {
+        total: periodic.length,
+        neverDone: periodic.filter((t) => !t.lastDoneAt).length,
+        forgotten: periodic
+          .filter((t) =>
+            cleaningForgotten(
+              t.frequency,
+              t.lastDoneAt && serviceDay(t.lastDoneAt),
+              serviceDay(t.createdAt),
+              serviceDay(now),
+            ),
+          )
+          .map((t) => t.name),
+      },
     },
     checklists: {
       last: rl,

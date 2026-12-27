@@ -38,6 +38,8 @@ export type VisiteInput = {
   receptionLastDays: number | null;
   cleaningTasks: number;
   cleaning: Completion;
+  /** Postes de la semaine ou du mois : en place, jamais faits, oubliés (C01-353). */
+  cleaningPeriodic: { total: number; neverDone: number; forgotten: readonly string[] };
   checklistTemplates: number;
   checklists: Completion;
   fryers: number;

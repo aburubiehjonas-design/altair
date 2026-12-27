@@ -249,6 +249,17 @@ export function cleaningDue(frequency: string, lastDay: string | null, today: st
 }
 
 /**
+ * Poste de la semaine ou du mois oublié (C01-353) : sa période est passée depuis plus de 3 ou 7 jours, comptés du dernier
+ * passage, ou de la création s'il n'a jamais été fait. Un poste quotidien se juge jour par jour, pas ici.
+ */
+export function cleaningForgotten(frequency: string, lastDay: string | null, createdDay: string, today: string) {
+  const max = { semaine: 10, mois: 37 }[frequency];
+  if (!max) return false;
+  const from = lastDay ?? createdDay;
+  return Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) > max;
+}
+
+/**
  * « Après chaque service » (HACCP-03, v0.546) : un passage pour le midi et un pour le soir. Un passage fait avant
  * `SERVICE_SPLIT` couvre le midi ; s'il y a un service du soir (quelqu'un au planning après 18 h), un nouveau passage est
  * demandé à partir de `SERVICE_SPLIT`. `lastAt` : dernier passage « AAAA-MM-JJ HH:MM » à Paris.

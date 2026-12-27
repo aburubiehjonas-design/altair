@@ -118,6 +118,7 @@ export async function haccpVisiteBlanche(
     receptionLastDays: ageDays(board?.receptions.last ?? null, now),
     cleaningTasks: routines.cleaning.tasks,
     cleaning: completionOf(grid, "nettoyage") ?? zero,
+    cleaningPeriodic: routines.cleaning.periodic,
     checklistTemplates: routines.checklists.templates,
     checklists: completionOf(grid, "checklists") ?? zero,
     fryers: fryers.length,
