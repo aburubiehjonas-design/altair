@@ -62,6 +62,8 @@ describe("remboursements plus élevés que les ventes (tour 155)", () => {
     ["remboursements sans heure plus faibles", { 12: "300.00", 13: "200.00" }, "-400.00"],
     ["remboursements sans heure égaux aux ventes", { 12: "300.00", 13: "200.00" }, "-500.00"],
     ["heures négatives, sans vente sans heure", { 12: "100.00", 13: "-500.00" }, "0"],
+    ["une seule heure négative, total positif", { 12: "700.00", 13: "-300.00" }, "0"],
+    ["une seule heure négative et des ventes sans heure", { 12: "700.00", 13: "-650.00" }, "80.00"],
     ["heures négatives et ventes sans heure", { 12: "100.00", 13: "-500.00" }, "300.00"],
   ])(
     "%s : aucune heure ne porte plus que les charges du jour, et la somme reste juste (C19-406)",
