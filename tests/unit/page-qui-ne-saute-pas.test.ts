@@ -17,7 +17,7 @@ describe("la page ne saute pas pendant le chargement", () => {
       expect(s, f).toMatch(
         /\{(?:addFirst|modification) && formulaires?\}[\s\S]*\{!(?:addFirst|modification) && formulaires?\}/,
       );
-      expect(s, f).not.toMatch(/"order-first/);
+      expect(s, f).not.toMatch(/"order-first|xl:order-last/);
     }
   });
 
@@ -27,6 +27,8 @@ describe("la page ne saute pas pendant le chargement", () => {
       "src/app/reinitialiser/reset-form.tsx",
       "src/app/inscription/confirmer/confirm-box.tsx",
     ])
-      expect(lire(f), f).toMatch(/role="status" className="min-h-72 [^"]*">\s+(?:Vérification|Lecture) du lien…/);
+      expect(lire(f), f).toMatch(
+        /role="status" className="min-h-(?:72|96) [^"]*">\s+(?:Vérification|Lecture) du lien…/,
+      );
   });
 });

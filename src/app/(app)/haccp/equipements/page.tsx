@@ -54,7 +54,7 @@ export default async function EquipmentPage({
   // Écrit avant la liste quand il passe devant : posé après puis remonté, il poussait la liste sous le doigt (C11-121).
   const formulaire = est && canManage && (
     <FoldUnless open={addFirst}>
-      <Card id="modifier" className={addFirst ? "xl:order-last xl:self-start" : "xl:self-start"}>
+      <Card id="modifier" className={addFirst ? "xl:col-start-2 xl:row-start-1 xl:self-start" : "xl:self-start"}>
         <CardTitle
           action={
             editing ? (

@@ -133,7 +133,7 @@ export default async function CleaningPlanPage({
   // C01-050 : sur tablette, le plan vient avant le formulaire d'ajout ; en modification, le formulaire passe en tête, et il est
   // écrit en premier : posé après puis remonté, il poussait le plan sous le doigt pendant le chargement (C11-121).
   const formulaires = est && (
-    <div className={`space-y-6 xl:self-start ${modification ? "xl:order-last" : "max-sm:order-first"}`}>
+    <div className={`space-y-6 xl:self-start ${modification ? "xl:col-start-2 xl:row-start-1" : "max-sm:order-first"}`}>
       {editTask ? (
         <Card>
           <CardTitle

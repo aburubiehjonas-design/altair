@@ -28,7 +28,7 @@ export function ConfirmBox() {
   }, [result, pending]);
   if (token === undefined)
     return (
-      <p role="status" className="min-h-72 text-sm text-muted">
+      <p role="status" className="min-h-96 text-sm text-muted">
         Lecture du lien…
       </p>
     );
