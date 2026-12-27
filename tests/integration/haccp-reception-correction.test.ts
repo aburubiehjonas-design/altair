@@ -250,7 +250,11 @@ it("C01-372 : l'export dit qu'un contrôle en remplace un autre, sans identifian
   const a = await createReceptionControl(A.ctx, base({ goods: ["sec"], declaredConform: true, lines: [] }));
   await createReceptionControl(A.ctx, base({ ...fix(a.id), goods: ["sec"], declaredConform: true, lines: [] }));
   const day = todayParis();
-  const res = await GET(new Request(`http://localhost/haccp/receptions/export?p=perso&from=${day}&to=${day}&e=${est}`));
+  // La réception d'essai date d'un peu avant maintenant : juste après minuit, elle est de la veille.
+  const from = addDays(day, -1);
+  const res = await GET(
+    new Request(`http://localhost/haccp/receptions/export?p=perso&from=${from}&to=${day}&e=${est}`),
+  );
   const body = await res.text();
   const [head, ...lines] = body.split("\r\n");
   expect(head!.endsWith(";Remplace un contrôle annulé")).toBe(true);
