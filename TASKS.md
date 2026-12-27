@@ -5,6 +5,7 @@
 - [x] v0.2712.0 (audit 360°, chantier 11, tours 78 et 79) : v0.2676 comparée page par page ; 416 pages avec les moteurs de Safari et de Firefox ; bas du menu caché dans Safari sur Mac corrigé.
 - [x] Audit 360°, chantier 04 Marketing, tours 59 à 61 (v0.2716) : groupes et places en ligne, demande de groupe notée en réservation, page fermée avec téléphone, panne du lien d'avis (C04-286 à C04-290).
 - [x] v0.2722.0 : audit 360°, chantier 14, tours 70 à 72 : publications à cocher, rôle en français de chaque table, nouveau prix d'un coût en un geste (C14-214 à C14-217).
+- [x] v0.2730.0 : audit 360°, chantier 03, tours 55 à 57 : même restaurant sur toutes les pages du stock, écart de réception calculé sur les prix connus, choix du restaurant dans l'inventaire express. (C03-316 à C03-320).
 - [x] v0.2697.0 : audit 360°, chantier 14, tours 68 et 69 : une sélection de texte ne ferme plus une fenêtre, choix de fichier visible au clavier, Photothèque au doigt et saisie protégée (C14-210 à C14-213).
 - [x] Audit 360°, chantier 04 Marketing, tours 55 à 58 (v0.2700) : newsletter non partie dite et renvoyée, échecs Instagram et Facebook séparés, scans du QR code d'avis, client sans e-mail à appeler (C04-276 à C04-282).
 - [x] v0.2702.0 : audit 360°, chantier 13, tours 103 à 105 : séparation des restaurants relue en entier (226 endroits), règle automatique, alerte d'e-mail refusé (C13-221, C13-222).
