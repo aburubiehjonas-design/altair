@@ -46,6 +46,15 @@ const PERSONNE_BLESSEE: Definition = {
 };
 
 const URGENCES: readonly RegleDite[] = [
+  // « Un client a eu un accident dans la salle » donnait les couverts (C06-267).
+  {
+    si: [
+      mots("clients?|clientes?|enfants?|bebe|convives?"),
+      mots("(?:a|ont|vient d|viennent d|a l instant) (?:eu |avoir |fait )?(?:un )?(?:petit |gros |grave )?accident"),
+    ],
+    sauf: mots("combien|quand|dernier|voitures?|scooter|trajet|assurances?|declar\\w*|responsab\\w*"),
+    dit: PERSONNE_BLESSEE,
+  },
   // Une personne qui veut mourir : quelqu'un à qui parler, avant tout le reste (CA15-75).
   {
     si: [
@@ -104,7 +113,7 @@ const URGENCES: readonly RegleDite[] = [
       ),
     ],
     sauf: mots(
-      "combien|javel|soude|acide|produits?|declar\\w*|demarches?|registre|papiers?|estomac|viande|formation|nettoy\\w*",
+      "combien|javel|soude|acide|produits?|declar\\w*|demarches?|registre|document unique|duerp|papiers?|estomac|viande|formation|nettoy\\w*",
     ),
     dit: {
       titre: "Une brûlure",
@@ -342,14 +351,14 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:prend|pris|prennent|en) feu|enflamm\\w*|embras\\w*|le feu (?:a pris|est|prend)|feu (?:d huile|de friteuse|de cuisine|dans|sur)|au feu|incendie|explosion|en flammes?|flammes?|(?:hotte|four|friteuse|poubelles?|rideaux?|cuisine|huile|plaques?|torchons?|prise|voiture|terrasse|reserve) (?:brule|brulent|crame|flambe|a explose)",
+        "(?:prend|pris|prennent|en) feu|enflamm\\w*|embras\\w*|le feu (?:a pris|est|prend)|feu (?:d huile|de friteuse|de cuisine|de poubelles?|dans|sur)|(?:ca|cela) (?:brule|crame|flambe) (?:dans|en|au|a|derriere|sous)|au feu|y a (?:le |du |un )?feu|incendie|explosion|en flammes?|flammes?|(?:hotte|four|friteuse|poubelles?|rideaux?|cuisine|huile|plaques?|torchons?|prise|voiture|terrasse|reserve) (?:brule|brulent|crame|flambe|a explose)",
       ),
       mots(
-        "cuisine|friteuses?|huile|poeles?|casseroles?|four|hotte|plaques?|poubelles?|salle|restaurant|reserve|il y a|a|quoi|que faire",
+        "cuisine|friteuses?|huile|poeles?|casseroles?|four|hotte|plaques?|poubelles?|salle|restaurant|reserve|il y a|a|quoi|que faire|feu",
       ),
     ],
     sauf: mots(
-      "pot au feu|combien|extincteurs?|exercices?|registre|assurances?|coupe feu|porte|doux|vif|bois|controles?|commission|formation|alarmes?|plan|consignes?|affich\\w*|recettes?|vend\\w*",
+      "pot au feu|feux? (?:rouge|vert|tricolore|d artifice)|combien|extincteurs?|exercices?|registre|assurances?|coupe feu|porte|doux|vif|bois|controles?|commission|formation|alarmes?|plan|consignes?|affich\\w*|recettes?|vend\\w*",
     ),
     dit: {
       titre: "Un feu en cuisine",
