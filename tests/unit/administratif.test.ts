@@ -17,6 +17,7 @@ import { checklistSlot } from "@/lib/business-docs/checklist";
 import { postingByCode } from "@/lib/compliance/postings";
 import {
   documentVerdict,
+  monthlySince,
   notedSince,
   withNoted,
   lastMonths,
@@ -117,6 +118,20 @@ describe("sécurité (audit 360°, chantier 06)", () => {
     const kbis = PIECES.find((p) => p.code === "kbis")!;
     expect(documentVerdict(kbis, [doc({ createdOn: T })], T).detail).toBe("Date du document à indiquer");
     // Une pièce sans limite d'âge reste prête, mais le jour du dépôt n'est plus présenté comme sa date.
+    // Papiers de chaque mois (C05-150) : une vieille clôture ne vaut pas pour la période.
+    const since = monthlySince({ from: "2026-10", to: "2026-12" }, "2026-12-22");
+    const z = (issuedOn: string) => documentVerdict({ monthly: true }, [doc({ issuedOn })], "2026-12-22", since);
+    expect(z("2026-06-22")).toMatchObject({
+      state: "verifier",
+      available: true,
+      detail: "Dernier fichier du 22/06/2026, rien de plus récent pour la période",
+    });
+    expect(z("2026-10-31").state).toBe("pret");
+    // Le mois en cours seul : le dernier fichier rangé peut avoir deux mois.
+    expect(monthlySince({ from: "2026-12", to: "2026-12" }, "2026-12-22")).toBe("2026-10-01");
+    expect(monthlySince({ from: "2026-01", to: "2026-12" }, "2026-12-22")).toBe("2026-10-01");
+    // Une période passée se juge sur son dernier mois.
+    expect(monthlySince({ from: "2026-01", to: "2026-03" }, "2026-12-22")).toBe("2026-03-01");
     expect(documentVerdict({}, [doc({ createdOn: T })], T)).toMatchObject({
       state: "pret",
       detail: "Déposé le 22/12/2026",
