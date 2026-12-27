@@ -29,12 +29,12 @@ const wordKey = (w: string) => sansAccent(w).replace(/[?!.,;:]+$/, "");
 const afterMoment = (words: readonly string[], i: number, isMoment: (w: string) => boolean): boolean =>
   AFTER_MOMENT.has(wordKey(words[i]!)) &&
   isMoment(words.slice(0, i).findLast((w) => !LINK_WORDS.includes(wordKey(w))) ?? "");
+const MONTHS = new Set(list("janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre"));
 /** Jour ou mois à côté d'un nom (« facture Metro novembre », « frigo hier ») : retiré, sauf s'il ne reste que lui. */
-const DATE_WORDS = new Set(
-  list(
-    "hier demain aujourd'hui avant-hier apres-demain janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre lundi mardi mercredi jeudi vendredi samedi dimanche",
-  ),
-);
+const DATE_WORDS = new Set([
+  ...MONTHS,
+  ...list("hier demain aujourd'hui avant-hier apres-demain lundi mardi mercredi jeudi vendredi samedi dimanche"),
+]);
 
 /** Mots qui disent quelle sorte de fiche est cherchée, et la famille à montrer d'abord. */
 const FAMILY_WORDS: readonly (readonly [string, readonly SearchFamily[]])[] = [
@@ -115,7 +115,7 @@ export function namedPart(q: string): { name: string; families: SearchFamily[] }
     DATE_WORDS.has(key(w)) ||
     (named &&
       (/^(?:20\d{2}|\d{1,2}[/.]\d{1,2}(?:[/.]\d{2,4})?)$/.test(w) ||
-        (/^\d{1,2}(?:er)?$/.test(w) && DATE_WORDS.has(key(useful[i + 1] ?? "")))));
+        (/^\d{1,2}(?:er)?$/.test(w) && MONTHS.has(key(useful[i + 1] ?? "")))));
   const names = useful.filter((w, i) => !isDate(w, i));
   // « 15 décembre » reste entier : le mois n'est retiré qu'à côté d'un vrai nom.
   const kept = (names.some((w) => /\p{L}{2}/u.test(w)) ? names : useful).map((w) => w.replace(/[?!,;:]+$/, ""));
@@ -139,6 +139,9 @@ export function separateWords(q: string): string[] {
   const list = [...new Set(words)].sort((a, b) => Number(/\d/.test(b)) - Number(/\d/.test(a)));
   return list.length < 2 ? [] : list.slice(0, 3);
 }
+
+/** Dit au-dessus des résultats trouvés mot par mot : sinon ils passeraient pour une réponse à toute la phrase. */
+export const SPLIT_NOTICE = "Aucune fiche ne contient tous ces mots. Celles-ci en contiennent un.";
 
 /** Mots sans rien nommer (« du », « les », « quelles »). */
 export const isLinkWord = (w: string): boolean => LINK_WORDS.includes(wordKey(w));
