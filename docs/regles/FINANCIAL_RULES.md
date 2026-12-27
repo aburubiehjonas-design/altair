@@ -629,6 +629,13 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 - Un restaurant dont la première vente connue tombe au moins 7 jours après le début de la période comparée (28 jours ou plus), ou après sa fin quand un autre vendait déjà, rend l'écart trompeur : Mon argent, ses fichiers, Bénéfice, Ventes détaillées, Pré-bilan, RH › Masse salariale et IA.LTAIR le disent, avec la date (C19-295 à C19-299). La phrase « … € vs la période d'avant » de Bénéfice et du Pré-bilan disparaît alors. Rien n'est dit quand le comptable couvre ces mois.
 - Un coût sans aucun chiffre n'est pas retiré du bénéfice, et c'est écrit (C19-292).
 
+## FIN-BANQUE-IA-001 — Ce qui est passé en banque, dans IA.LTAIR
+
+- Les opérations viennent de Pennylane quand sa dernière lecture a réussi, sinon des relevés importés, jamais des deux (C19-326). Toute la période est lue ; une devise étrangère n'est pas comptée, et c'est écrit.
+- « Est sorti » : opérations passées. « Va sortir », « sorties prévues » : la prévision de la page Trésorerie.
+- URSSAF et impôts : opérations dont le libellé cite l'organisme (C19-328). Les virements entre vos comptes restent dans le total, leur montant est dit.
+- Clôture d'un mois rouvert : l'écart se calcule avec la dernière clôture qui a figé des chiffres ; un verrou RH n'en fige aucun (C19-330).
+
 ## 8. Ce que le moteur ne fait pas (encore)
 Remises fournisseurs (les remises de vente sont traitées depuis v0.83, FIN-SALES-004), avoirs fournisseurs, acomptes, paiements partiels, échéances, amortissements autres que linéaires (FIN-008 : linéaire seulement ; valeur nette restante à la sortie d'un bien non comptée), provisions, TVA non récupérable, multi-devises, comptes de résultat consolidés au prorata des participations. Paie : pas d'import depuis le logiciel de paie ou le cabinet (K-108), majorations, congés payés (10 %), primes et cotisations sur les repas valorisés depuis v0.187 (section 16), pas de bulletin. Stock théorique : pas de versionnement des fiches (K-115), pas de formules ni de menus composés ni de modificateurs de caisse (K-116), pas de déduplication des offerts déclarés aussi en perte (K-119). Achats : pas d'historique de prix par offre ni d'alerte sur une offre saisie à la main (K-120), pas de poids pesé pour un produit suivi à la pièce (K-121), commandes non préremplies au prix de l'offre (K-122), impact annuel sans extrapolation ni saisonnalité (K-124).
 
