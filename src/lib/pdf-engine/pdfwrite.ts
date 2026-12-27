@@ -6,7 +6,7 @@
  */
 import { rename } from "node:fs/promises";
 import { runEngine } from "./exec";
-import { signsChanged } from "./retention";
+import { signsChanged, type SignsChanged } from "./retention";
 
 const BASE = ["-q", "-dSAFER", "-dNOPAUSE", "-dBATCH", "-sDEVICE=pdfwrite", "-dAutoRotatePages=/None"];
 
@@ -25,19 +25,19 @@ export async function pdfwrite(
   args: string[],
   src: string,
   out: string,
-): Promise<{ code: number; changed: string[] }> {
+): Promise<{ code: number; changed: SignsChanged }> {
   const write = (to: string, more: string[] = []) =>
     runEngine("gs", [...BASE, ...args, ...more, `-sOutputFile=${to}`, src], { cwd: dir });
   const { code } = await write(out);
   const before = code === 0 ? await plainText(dir, src) : null;
-  if (before === null) return { code, changed: [] };
+  if (before === null) return { code, changed: { count: 0, signs: [] } };
   const read = async (path: string) => signsChanged(before, (await plainText(dir, path)) ?? "");
   const changed = await read(out);
-  if (!changed.length) return { code, changed };
+  if (!changed.count) return { code, changed };
   const old = `${out}.ancien`;
   if ((await write(old, ["-dNEWPDF=false"])).code !== 0) return { code, changed };
   const again = await read(old);
-  if (again.length >= changed.length) return { code, changed };
+  if (again.count >= changed.count) return { code, changed };
   await rename(old, out);
   return { code, changed: again };
 }

@@ -48,7 +48,7 @@ describe("Compresser : le texte se copie et se cherche comme avant", () => {
   it("la réécriture dit ce qu'elle n'a pas su garder", async () => {
     writeFileSync(join(dir, "s.pdf"), await subsetFont());
     const done = await pdfwrite(dir, [], join(dir, "s.pdf"), join(dir, "s2.pdf"));
-    expect(done).toEqual({ code: 0, changed: [] });
+    expect(done).toEqual({ code: 0, changed: { count: 0, signs: [] } });
   });
 });
 

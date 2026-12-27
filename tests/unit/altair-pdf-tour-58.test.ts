@@ -74,9 +74,14 @@ describe("« PDF en Word » : mots surlignés", () => {
 
 describe("signes changés par une réécriture", () => {
   it("apostrophe devenue un chiffre : signalée ; mots recollés, lettres liées ou points en moins : non", async () => {
-    expect(await signsChanged("L’étude", "L9étude")).toEqual(["’"]);
-    expect(await signsChanged("L’étude du flan", "L’ét ude\ndu ﬂan")).toEqual([]);
-    expect(await signsChanged("Total .... 12", "Total 12")).toEqual([]);
+    expect(await signsChanged("L’étude", "L9étude")).toEqual({ count: 1, signs: ["’"] });
+    const none = { count: 0, signs: [] };
+    expect(await signsChanged("L’étude du flan", "L’ét ude\ndu ﬂan")).toEqual(none);
+    expect(await signsChanged("Total .... 12", "Total 12")).toEqual(none);
+  });
+  it("texte relu vide, ou très long et tout changé : compté sans garder chaque signe", async () => {
+    expect(await signsChanged("a".repeat(500_000), "")).toEqual({ count: 0, signs: [] });
+    expect(await signsChanged("a".repeat(500_000), "b")).toEqual({ count: 500_000, signs: ["a"] });
   });
 });
 
