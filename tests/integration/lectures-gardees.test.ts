@@ -17,7 +17,7 @@ import { purchasedQuantitiesUnchecked } from "@/lib/services/purchasing/stocks-m
 import { recipeGraphMaps } from "@/lib/services/purchasing/recipes";
 import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
 import { purchaseDocHeaders, queryPurchaseLines } from "@/lib/services/finance/expenses";
-import { yearCounters } from "@/lib/services/finance/month-close";
+import { yearCounters } from "@/lib/services/finance/month-close-annee";
 import { deliveriesWithoutInvoiceUnchecked } from "@/lib/services/purchasing/uninvoiced-deliveries";
 import { getTicketMetrics, loadOperatingInputs, operatingResultFromInputs } from "@/lib/services/steering/reporting";
 import { leaveBalancesFor } from "@/lib/services/team/leave";
