@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { TeamAllergens } from "@/app/(app)/haccp/allergenes/team-allergens";
 
-/** Audit 360°, chantier 11, tour 90 : avec 2 000 produits ou plats, un geste ne fige plus l'écran d'un téléphone modeste. */
+/** Audit 360°, chantier 11, tour 90 : avec 2 000 produits ou 400 plats, un geste ne fige plus l'écran d'un téléphone modeste. */
 const plat = (name: string, courseLabel: string) => ({
   id: name,
   name,
