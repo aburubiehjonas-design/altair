@@ -55,7 +55,7 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("une cuisson n'est jamais validée par le minimum de service (CA15-63)", () => {
+describe("une cuisson n'est jamais validée par le minimum de service (CA15-63, CA15-171)", () => {
   it.each([
     "Le poulet est à 65 °C à coeur, c'est bon ?",
     "La volaille est à 63 à coeur, ok ?",
@@ -64,15 +64,21 @@ describe("une cuisson n'est jamais validée par le minimum de service (CA15-63)"
     "Dinde à 63 à coeur, c'est suffisant ?",
     "Ma dinde est à 63 à coeur je sors ?",
     "Mes nuggets sont à 64 °C à coeur",
-    "Les brochettes sont à 65 au milieu",
     "Le poulet a atteint 66",
-    "Burger de poulet à 72 degrés, c'est bon ?",
-    "Mon riz au poulet est à 66 degrés, ça va ?",
   ])("%s", async (q) => {
     const b = await dire(q);
-    expect(b.texte).toMatch(/je ne peux pas dire si c'est assez cuit/);
+    expect(b.texte).toMatch(/ce n'est pas assez pour cuire une volaille ou du porc, il faut 70 °C à cœur/);
     expect(b.texte).not.toMatch(/au-dessus|trop chaud/);
     expect(b.certitude).toBe("partielle");
+  });
+  it("à 70 °C et plus, dit la valeur de l'Anses et où mesurer", async () => {
+    expect((await dire("Burger de poulet à 72 degrés, c'est bon ?")).texte).toMatch(
+      /au-dessus des 70 °C à cœur.*milieu/,
+    );
+    expect((await dire("Poulet à 70 °C à coeur, ok ?")).texte).toMatch(/juste les 70 °C à cœur/);
+  });
+  it.each(["Les brochettes sont à 65 au milieu", "Mon riz au poulet est à 66 degrés, ça va ?"])("%s", async (q) => {
+    expect((await dire(q)).texte).toMatch(/je ne peux pas dire si c'est assez cuit/);
   });
   it("une mesure « au centre » et un plat déjà cuit au bain-marie sont compris sans le mot degrés", async () => {
     expect((await dire("Le canard est à 58 au centre")).texte).toMatch(/je ne peux pas dire si c'est assez/);
@@ -95,7 +101,7 @@ describe("cuisson sans degré annoncé (CA15-68)", () => {
   it.each([
     ["burger saignant", /^70 °C à cœur est conseillé/],
     ["Le client veut son steak bleu", /choix du client pour une pièce entière/],
-    ["Le rôti de porc doit monter à combien ?", /^Je ne donne pas de température de cuisson/],
+    ["Le rôti de porc doit monter à combien ?", /^70 °C à cœur pour la volaille, le porc et la viande hachée/],
     ["Un magret se sert à quelle température ?", /^Je ne donne pas de température de cuisson/],
   ])("%s", async (q, attendu) => {
     expect((await dire(q)).texte).toMatch(attendu);

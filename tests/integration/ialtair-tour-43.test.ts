@@ -40,7 +40,11 @@ afterAll(async () => {
 
 describe("températures dites autrement", () => {
   it.each([
-    ["Mon chapon sort du four, 66 degrés au milieu", /je ne peux pas dire si c'est assez cuit/, "partielle"],
+    [
+      "Mon chapon sort du four, 66 degrés au milieu",
+      /pas assez pour cuire une volaille ou du porc, il faut 70 °C/,
+      "partielle",
+    ],
     ["Magret mesuré à 54", /je ne peux pas dire si c'est assez/, "partielle"],
     ["Le rouget est à 58 à coeur", /je ne peux pas dire si c'est assez/, "partielle"],
     ["Lasagnes à 64 au bain-marie, ok pour le service ?", /au-dessus du minimum de 63 °C/, "sure"],

@@ -28,7 +28,8 @@ import {
 } from "@/lib/services/administratif/administratif-share";
 import { saveActivity } from "@/lib/services/administratif/administratif-activity";
 import { ShareUnavailableError } from "@/lib/services/compliance/compliance-share";
-import { deliverOutbox, saveMailSettings } from "@/lib/services/core/mail";
+import { saveMailSettings } from "@/lib/services/core/mail";
+import { deliverOutbox } from "@/lib/services/core/mail-envoi";
 import { DocError, setDocumentArchived } from "@/lib/services/finance/business-docs";
 import { createReceptionControl } from "@/lib/services/haccp/haccp-livraisons";
 import { createEmployee } from "@/lib/services/team/team";

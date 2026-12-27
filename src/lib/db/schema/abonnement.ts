@@ -256,7 +256,7 @@ export const billingInvoices = pgTable(
 );
 
 /**
- * Empreintes (HMAC) des entreprises qui ont eu une période gratuite : une seule par entreprise, et une dette suit
+ * Empreintes chiffrées des entreprises qui ont eu une période gratuite : une seule par entreprise, et une dette suit
  * l'entreprise sur un nouveau compte. Aucune donnée en clair, sans lien vers l'organisation.
  */
 export const billingTrials = pgTable("billing_trials", {

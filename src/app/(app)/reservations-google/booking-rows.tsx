@@ -132,6 +132,11 @@ export function BookingRow({
             Carte de fidélité tamponnée ce jour-là : le client est venu
           </span>
         )}
+        {r.allergyHidden && (
+          <span className="block text-xs font-semibold text-danger" data-allergy-hidden>
+            Une allergie est notée pour ce contact : demandez-la au client ou au responsable
+          </span>
+        )}
         {r.guest && <GuestNotes g={r.guest} />}
       </span>
       {r.guest?.vip && <Badge tone="accent">VIP</Badge>}
