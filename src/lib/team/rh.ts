@@ -5,6 +5,7 @@
  * - `watchItems` : ce qui demande une action (fin d'essai, titre de séjour, fin de CDD, visite médicale, CP N-1,
  *   bande d'heures, DPAE, documents à signer). Une alerte n'empêche rien : il planifie librement.
  */
+import { DAY_RATE_WARN, DAY_RATE_YEAR, daysOf } from "@/lib/team/day-rate";
 import { extensionText, type TrialExtension } from "./trial-extension";
 import { D } from "@/lib/finance/decimal";
 import { firstVisitDue } from "./medical-visit";
@@ -221,6 +222,8 @@ export interface WatchEmployee {
   workPermitPending?: boolean;
   /** Étudiant étranger : minutes faites depuis le début de son année de 964 heures (R5221-26, C02-235). */
   studentYear?: { since: string; minutes: number } | null;
+  /** Forfait en jours : demi-journées travaillées depuis le 1er janvier (C02-269). */
+  dayRateHalves?: number;
   medicalVisitDate: string | null;
   medicalVisitNextDue: string | null;
   /** CDD commencé sans contrat signé, envoyé ni déposé (L1242-13, C02-226) : premier jour et dernier jour pour le remettre. */
@@ -401,6 +404,23 @@ function contractItems(e: WatchEmployee, today: string): WatchItem[] {
       href: `${ficheOf(e.id)}?onglet=contrats#dpae`,
       action: "Contrat",
     });
+  if (e.contract && (e.dayRateHalves ?? 0) >= DAY_RATE_WARN * 2) {
+    const halves = e.dayRateHalves!,
+      over = halves > DAY_RATE_YEAR * 2;
+    out.push({
+      key: `forfait_jours-${e.id}`,
+      severity: over ? "orange" : "bleu",
+      title: over ? `Forfait jours : plus de ${DAY_RATE_YEAR} jours` : "Forfait jours : plafond bientôt atteint",
+      detail: `${e.name} · ${daysOf(halves)} jours travaillés depuis le 1er janvier, sur ${DAY_RATE_YEAR} au plus. ${
+        over
+          ? "Au-delà, il faut un accord écrit du salarié et une majoration d'au moins 10 %"
+          : "Prévoyez ses repos jusqu'au 31 décembre"
+      }`,
+      who: [who],
+      href: `${ficheOf(e.id)}?onglet=temps`,
+      action: "Fiche",
+    });
+  }
   // Entretien professionnel retiré du suivi à la demande du porteur (15/12/2026) : plus d'alerte ni de page ; données gardées.
   return out;
 }

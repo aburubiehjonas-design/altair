@@ -23,6 +23,7 @@ import {
   shiftInstants,
   weekDates,
 } from "./planning";
+import { mixedWeekMinutes } from "./hour-bank-absences";
 import { isActiveOn } from "./hr";
 import { LEGAL_WEEK_MIN } from "./payroll";
 
@@ -47,6 +48,28 @@ export const hasHourLimits = (r: WorkRegime | undefined): boolean => r === "heur
 /** Régime de durée du travail d'un contrat (null : aucun contrat, règles générales). */
 export const workRegime = (c: { kind: string; timeMeasure?: string | null } | null | undefined): WorkRegime =>
   c?.kind === "dirigeant" || c?.kind === "stage" ? c.kind : c?.timeMeasure === "jours" ? "jours" : "heures";
+
+/**
+ * Durée du contrat à respecter une semaine donnée, du lundi au dimanche (`byDay`), pour les règles du temps partiel : même réponse
+ * au planning, dans la proposition, pour un remplaçant et à la paie (C02-268).
+ * - extra, stage, dirigeant et forfait en jours ne sont pas des temps partiels ;
+ * - durée changée en milieu de semaine : la moyenne des sept jours, et non celle du lundi ;
+ * - `contractMinutes` : durée qui borne les heures en plus ; null quand le contrat n'en fixe pas.
+ */
+export function weekContract(
+  byDay: readonly ({ kind: string; timeMeasure?: string | null; weeklyHours: string | null } | null | undefined)[],
+): { partTime: boolean; contractMinutes: number | null } {
+  const last = byDay.findLast(Boolean);
+  const regime = workRegime(last);
+  if (!last || last.kind === "extra" || !hasHourLimits(regime)) return { partTime: false, contractMinutes: null };
+  const minutes = (c: (typeof byDay)[number]) =>
+    c && c.kind !== "extra" && c.weeklyHours ? Math.round(Number(c.weeklyHours) * 60) : null;
+  const contractMinutes = mixedWeekMinutes(byDay.map(minutes)) ?? minutes(last);
+  return {
+    partTime: regime === "heures" && contractMinutes !== null && contractMinutes < LEGAL_WEEK_MIN,
+    contractMinutes,
+  };
+}
 
 /**
  * Services sans la pause légale (C02-221) : 20 min dès 6 h de travail (L3121-16), 30 min au-delà de 4 h 30 avant 18 ans
