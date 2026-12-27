@@ -21,6 +21,7 @@ import { computeCp, sickReturnOf, type LeaveUnit } from "@/lib/team/leave";
 import { splitLeave } from "@/lib/team/leave-split";
 import { addWorkingDays } from "@/lib/team/working-days";
 import { holidayRights } from "@/lib/services/team/holiday-rights";
+import { nextMedicalVisit } from "@/lib/team/medical-visit";
 import { returnVisitDue } from "@/lib/team/return-visit";
 import {
   SICKNESS_KINDS,
@@ -442,7 +443,10 @@ export async function rhWatch(
       workPermitExpiry: sensitive ? e.workPermitExpiry : null,
       workPermitPending: sensitive && workPermitPending(e.workPermits ?? [], today),
       medicalVisitDate: sensitive ? e.medicalVisitDate : null,
-      medicalVisitNextDue: sensitive ? e.medicalVisitNextDue : null,
+      medicalVisitNextDue: sensitive
+        ? (nextMedicalVisit({ last: e.medicalVisitDate, next: e.medicalVisitNextDue, reinforced: e.reinforcedMedical })
+            ?.on ?? null)
+        : null,
       birthDate: sensitive ? e.birthDate : null,
       returnVisit:
         sensitive && !["stage", "dirigeant"].includes(cur.kind)

@@ -88,6 +88,19 @@ describe("audit RH 21/12 · RH › À faire reprend ce qui compte", () => {
     expect(await visit()).toMatchObject({ severity: "orange", date: addDays(today, 6) });
     await db.update(schema.employees).set({ medicalVisitDate: today }).where(eq(schema.employees.id, id));
     expect(await visit()).toBeUndefined();
+    // Dernière visite il y a plus de 5 ans, aucune date suivante : elle ne s'oublie plus (C02-234).
+    const overdue = async () =>
+      (await rhWatch(A.ctx, est, today, undefined, { staffOnly: true })).items.some(
+        (i) => i.key === "visites-retard" && i.who?.some((w) => w.id === id),
+      );
+    expect(await overdue()).toBe(false);
+    const setVisit = (v: Partial<typeof schema.employees.$inferInsert>) =>
+      db.update(schema.employees).set(v).where(eq(schema.employees.id, id));
+    await setVisit({ medicalVisitDate: addDays(today, -1840) });
+    expect(await overdue()).toBe(true);
+    // Une date suivante restée d'avant la visite qui vient d'être faite n'est pas un retard.
+    await setVisit({ medicalVisitDate: today, medicalVisitNextDue: addDays(today, -10) });
+    expect(await overdue()).toBe(false);
   });
   it("mineur embauché bientôt : la visite médicale est rappelée avant son premier jour (C02-150)", async () => {
     const hire = async (firstName: string, birthDate: string) =>

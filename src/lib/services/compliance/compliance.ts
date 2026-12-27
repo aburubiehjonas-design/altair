@@ -603,6 +603,9 @@ export async function hrComplianceRows(
     )
     .groupBy(S.employeeId);
   const estName = new Map(ests.map((e) => [e.id, e.name]));
+  // Une date suivante déjà remplie par une visite faite depuis n'est plus attendue (C02-234).
+  const visitDue = ({ medicalVisitDate: last, medicalVisitNextDue: next }: (typeof emps)[number]) =>
+    next && (!last || next > last) ? next : null;
   const rows = emps.flatMap((e) => {
     const own = contracts.filter((c) => c.employeeId === e.id);
     const chains = contractChains(own).filter(
@@ -623,9 +626,9 @@ export async function hrComplianceRows(
             ? { type: e.workPermitType, expiry: e.workPermitExpiry, ...workPermitState(e.workPermitExpiry, today) }
             : null,
         medical: {
-          nextDue: e.medicalVisitNextDue,
+          nextDue: visitDue(e),
           lastVisit: e.medicalVisitDate,
-          ...medicalDueState(e.medicalVisitNextDue, today),
+          ...medicalDueState(visitDue(e), today),
         },
         dpae: chains
           .map(({ root }) => ({

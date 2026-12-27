@@ -305,7 +305,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
       "Remplissez « Dernière visite médicale » et « Prochaine visite médicale prévue (date saisie) ».",
       "Touchez « Enregistrer la fiche ».",
     ],
-    tip: "Le rendez-vous se prend auprès de votre service de santé au travail : ALTAIR ne le prend pas pour vous.",
+    tip: "Sans prochaine date, ALTAIR vous prévient 5 ans après la dernière visite, 4 ans en suivi renforcé. Le rendez-vous, lui, se prend auprès de votre service de santé au travail.",
     href: "/equipe",
     open: "Équipe",
     needs: ["team.view", "team.manage", "team.sensitive"],
