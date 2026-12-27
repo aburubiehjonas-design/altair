@@ -5,6 +5,8 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { marketingToday } from "@/lib/services/marketing/today";
 import {
+  bookingsWhileClosed,
+  closedAmong,
   closedElsewhere,
   closedWeekdaysBookable,
   openOnGoogle,
@@ -129,5 +131,36 @@ describe("restaurant fermé, mais encore réservable en ligne", () => {
       .where(eq(schema.reservationServices.establishmentId, est));
     expect((await list())[0]).toMatchObject({ from: "2027-02-02" });
     await expect(closedElsewhere(B.ctx, est, TODAY)).rejects.toThrow();
+  });
+
+  it("tables prises avant les congés : dites jusqu'à leur annulation, sauf jour rouvert ou passé (C08-253)", async () => {
+    const R = schema.reservations;
+    const book = (day: string, status: "confirmee" | "annulee" = "confirmee") =>
+      db.insert(R).values({
+        organizationId: A.ctx.organizationId,
+        establishmentId: est,
+        day,
+        time: "12:30",
+        startsAt: new Date(`${day}T11:30:00Z`),
+        endsAt: new Date(`${day}T13:00:00Z`),
+        covers: 2,
+        name: "Client fictif",
+        status,
+        createdBy: A.ctx.userId,
+      });
+    const read = () => bookingsWhileClosed(A.ctx, est, TODAY);
+    expect(await read()).toEqual({ count: 0, firstDay: null });
+    // Passé, ouvert, rouvert (« On est ouvert »), annulé : personne ne trouvera porte close.
+    await Promise.all([book("2027-01-05"), book("2027-01-20"), book("2027-02-04"), book("2027-02-05", "annulee")]);
+    expect(await read()).toEqual({ count: 0, firstDay: null });
+    await book("2027-02-06");
+    await book("2027-02-02");
+    expect(await read()).toEqual({ count: 2, firstDay: "2027-02-02" });
+    await expect(bookingsWhileClosed(B.ctx, est, TODAY)).rejects.toThrow();
+    // La liste dit quels jours affichés sont fermés (C04-315).
+    const shown = ["2027-01-05", "2027-01-20", "2027-02-02", "2027-02-04", "2027-02-06"];
+    expect([...(await closedAmong(A.ctx, est, TODAY, shown))]).toEqual(["2027-02-02", "2027-02-06"]);
+    await expect(closedAmong(B.ctx, est, TODAY, shown)).rejects.toThrow();
+    await db.delete(R);
   });
 });

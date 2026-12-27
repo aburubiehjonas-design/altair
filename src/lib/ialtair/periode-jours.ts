@@ -116,6 +116,17 @@ export function joursRepetes({ today, futur, has, hier, jour, plage }: Lecture):
   return null;
 }
 
+/**
+ * « Du 16 au 31 décembre », demandé le 24 : la période en cours, et non celle de l'an dernier. La fin, encore à venir,
+ * faisait reculer toute la plage d'un an. `null` : la plage n'est pas en cours cette année.
+ */
+function cetteAnnee(a: string | null, b: string | null, today: string) {
+  if (!a || !b) return null;
+  const from = `${today.slice(0, 4)}${a.slice(4)}`,
+    to = `${today.slice(0, 4)}${b.slice(4)}`;
+  return from < today && to >= today ? { from, to } : null;
+}
+
 /** Deux dates écrites, ou depuis une date. */
 export function plageEcrite({ today, futur, has, faire }: Lecture): PeriodeLue | null {
   let m: RegExpExecArray | null;
@@ -125,6 +136,8 @@ export function plageEcrite({ today, futur, has, faire }: Lecture): PeriodeLue |
   if (m) {
     const a = lireDate(m.slice(1, 7), today, futur),
       b = lireDate(m.slice(7, 13), today, futur);
+    const ici = !m[3] && !m[6] && !m[9] && !m[12] && cetteAnnee(a, b, today);
+    if (ici) return faire("plage", ici, `du ${frCourt(ici.from)} au ${frCourt(ici.to)}`);
     if (a && b) {
       // « du 20 décembre au 5 janvier » : le début est l'année d'avant quand il tomberait après la fin.
       const from = a > b && !m[3] && !m[6] ? dateDe(annee(a) - 1, Number(a.slice(5, 7)), Number(a.slice(8))) : a;
@@ -135,6 +148,8 @@ export function plageEcrite({ today, futur, has, faire }: Lecture): PeriodeLue |
   if (m) {
     const b = lireDate(m.slice(2, 8), today, futur);
     const a = b && dateDe(annee(b), Number(b.slice(5, 7)), m[1] === "1er" ? 1 : Number(m[1]));
+    const ici = !m[4] && !m[7] && cetteAnnee(a, b, today);
+    if (ici) return faire("plage", ici, `du ${frCourt(ici.from)} au ${frCourt(ici.to)}`);
     if (a && b && a <= b) return faire("plage", { from: a, to: b }, `du ${frCourt(a)} au ${frCourt(b)}`);
   }
   m = has(`depuis(?: le)? ${DATE}`);

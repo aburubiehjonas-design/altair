@@ -263,8 +263,8 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     title: "Enregistrer le départ d'un salarié",
     steps: [
       "Touchez le nom du salarié, puis l'onglet « Contrats ».",
-      "Dans « Actions », touchez « Terminer le contrat ».",
-      "Indiquez le motif et le dernier jour travaillé. ALTAIR rappelle le préavis de la convention HCR.",
+      "Ouvrez « Actions », puis touchez « Terminer le contrat ».",
+      "Indiquez le motif et le dernier jour travaillé. ALTAIR rappelle le préavis. Un message rouge ? Le salarié est protégé : voyez un conseil avant tout licenciement.",
       "Touchez « Enregistrer la fin de contrat ».",
       "Touchez « Préparer les documents de sortie ». Des shifts restent après son départ ? Touchez « Ouvrir cette semaine ».",
     ],
@@ -507,9 +507,9 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     title: "Vérifier et corriger les heures pointées",
     steps: [
       "Choisissez le jour : l'horaire prévu et l'heure pointée sont côte à côte.",
-      "Tout est bon ? Touchez « Valider ».",
       "Un oubli de pointage ? Touchez « Saisir les heures » et indiquez les vraies heures.",
       "La personne n'est pas venue ? Touchez « Pas venu ? ».",
+      "Cochez les lignes justes, ou « Tout sélectionner », puis touchez « Valider ». Sans ligne cochée, le bouton reste gris.",
     ],
     tip: "Seules les heures validées partent vers la paie.",
     href: "/pointeuse/emargement",
@@ -762,9 +762,10 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     title: "Changer les heures, le poste ou le salaire d'un salarié",
     steps: [
       "Touchez le nom du salarié, puis l'onglet « Contrats ».",
-      "Dans « Actions », touchez « Déclarer un changement ».",
+      "Ouvrez « Actions », puis touchez « Déclarer un changement ».",
       "Gardez « Créer un avenant », puis touchez « Suivant ».",
-      "Indiquez ce qui change et la date d'effet, puis touchez « Enregistrer l'avenant ».",
+      "Changez ce qui est nouveau, et écrivez dans « Date de début » le jour où cela commence. Un temps partiel ? Remplissez aussi « Répartition par jour (temps partiel) ».",
+      "Touchez « Enregistrer l'avenant ».",
     ],
     tip: "L'avenant se fait ensuite signer depuis l'onglet « Documents ».",
     href: "/equipe",
@@ -964,6 +965,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     area: "rh",
     title: "Suivre les heures en plus et en moins",
     steps: [
+      "Un message dit qu'elle est désactivée ? Touchez « L'activer », puis « Activer la bande d'heures ».",
       "Lisez le solde de chaque salarié : au-dessus de zéro, il a trop travaillé.",
       "Une erreur ? Touchez « Corriger », notez les heures et le motif, puis « Enregistrer ».",
       "En fin d'année, reportez le solde ou gardez-le en repos.",
@@ -1117,7 +1119,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
       "Touchez le nom du salarié, puis l'onglet « Documents ».",
       "Touchez « Ajouter un document », puis « Générer un document ».",
       "Choisissez « Renouvellement de la période d'essai » et relisez.",
-      "Faites signer le salarié avant la fin de l'essai.",
+      "Faites signer le salarié avant la fin de l'essai. Une absence la repousse d'autant de jours : la bonne date est sur son contrat.",
     ],
     tip: "Le modèle n'apparaît que pendant l'essai. ALTAIR le refuse pour un CDD et pour un niveau I, échelon 1 : la convention HCR ne le permet pas.",
     href: "/equipe",
@@ -1331,7 +1333,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     title: "Corriger une erreur dans un contrat",
     steps: [
       "Touchez le nom du salarié, puis l'onglet « Contrats ».",
-      "Dans « Actions », touchez « Corriger la saisie ». Le contrat est en trop ? Prenez « Supprimer (saisi par erreur) ».",
+      "Ouvrez « Actions », puis touchez « Corriger la saisie ». Le contrat est en trop ? Prenez « Supprimer (saisi par erreur) ».",
       "Changez ce qui est faux et remplissez « Motif de la correction ».",
       "Touchez « Enregistrer la correction ».",
     ],
@@ -1347,7 +1349,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     title: "Passer un cadre au forfait en jours",
     steps: [
       "Touchez le nom du salarié, puis l'onglet « Contrats ».",
-      "Dans « Actions », touchez « Déclarer un changement ».",
+      "Ouvrez « Actions », puis touchez « Déclarer un changement ».",
       "Choisissez « Rectifier des informations du contrat », puis touchez « Suivant ».",
       "Sous « Mesure du temps de travail », choisissez « Jours (forfait, cadre autonome) ».",
       "Touchez « Enregistrer la rectification ».",
@@ -1440,7 +1442,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Touchez le nom du salarié, puis l'onglet « Contrats ».",
       "Un message orange en haut ? Son taux horaire est sous le SMIC, le minimum HCR de son niveau, ou celui d'un apprenti de son âge.",
-      "Dans « Actions », touchez « Déclarer un changement », gardez « Créer un avenant », puis « Suivant ».",
+      "Ouvrez « Actions », puis touchez « Déclarer un changement », gardez « Créer un avenant », puis « Suivant ».",
       "À côté du taux horaire, touchez « SMIC » : le minimum de son niveau et de son échelon se remplit.",
       "Mettez la date d'effet, puis touchez « Enregistrer l'avenant ».",
     ],

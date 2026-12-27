@@ -51,6 +51,15 @@ describe("réponse d'un service extérieur (C13-157)", () => {
     await expect((await appelExterne(`${base}/sans-fin`)).text()).rejects.toThrow(ReponseTropLourdeError);
     await expect((await appelExterne(`${base}/gz`)).arrayBuffer()).rejects.toThrow(ReponseTropLourdeError);
   });
+  it("retire le caractère nul d'un JSON reçu, et rien d'autre (C13-229)", async () => {
+    const json = { headers: { "content-type": "application/json" } };
+    const recu = String.raw`{"a":"Lé\u0000a\u0000\u0000","b":"\ud83d\ude00","c":"\\u0000","d":"\\\u0000x"}`;
+    const attendu = { a: "Léa", b: "😀", c: String.raw`\u0000`, d: String.raw`\x` };
+    expect(await reponseBornee(new Response(recu, json)).json()).toEqual(attendu);
+    expect(JSON.parse(await reponseBornee(new Response(recu, json)).text())).toEqual(attendu);
+    // Une photo garde ses octets nuls.
+    expect((await reponseBornee(new Response(new Uint8Array([1, 0, 2]))).arrayBuffer()).byteLength).toBe(3);
+  });
   it("compte juste à la limite", async () => {
     expect((await reponseBornee(new Response("12345"), 5).text()).length).toBe(5);
     await expect(reponseBornee(new Response("123456"), 5).text()).rejects.toThrow(/trop lourde/);

@@ -108,6 +108,7 @@ it("l'allergie, les préférences et la récompense gagnée se lisent dans la li
     allergyConsent: true,
     preferences: "Table au calme",
     vip: true,
+    birthday: `1980${day.slice(4)}`,
   });
   await createReservation(ctx, {
     establishmentId: est,
@@ -121,7 +122,15 @@ it("l'allergie, les préférences et la récompense gagnée se lisent dans la li
   const guest = async (who = ctx) =>
     (await upcomingReservations(who, est, todayParis())).days.flatMap((d) => d.rows).find((r) => r.name === "Durand")!
       .guest;
-  const known = { id: c.id, vip: true, allergies: "Arachide", preferences: "Table au calme", noShows: 0, twin: null };
+  const known = {
+    id: c.id,
+    vip: true,
+    allergies: "Arachide",
+    preferences: "Table au calme",
+    birthday: day,
+    noShows: 0,
+    twin: null,
+  };
   expect(await guest()).toEqual({ ...known, reward: null });
   await saveProgram(ctx, {
     establishmentId: est,

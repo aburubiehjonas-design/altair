@@ -17,7 +17,7 @@ import { weekDue } from "@/lib/services/team/planning-commun";
 import { employeeTransfers, homeOn } from "@/lib/services/team/employee-homes";
 import { myEmployee } from "@/lib/services/team/my-employee";
 import { todayParis } from "@/lib/services/team/employee-commun";
-import { myHourBank } from "@/lib/services/team/hour-bank";
+import { hourBankYear, myHourBank } from "@/lib/services/team/hour-bank";
 import { myLeaveBalance } from "@/lib/services/team/leave";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
@@ -318,6 +318,13 @@ export async function myCounters(
       ? {
           balance: bank.balance,
           daysToPost: bank.daysToPost,
+          year: hourBankYear(bankAsOf),
+          opening: bank.opening,
+          // Une correction datée après ce solde n'y est pas encore.
+          corrections: bank.adjustments
+            .filter((a) => a.kind === "correction" && a.effectiveDate <= bankUntil)
+            .reduce((n, a) => n + a.minutes, 0),
+          reportedOut: bank.reportedOut,
           until: bankUntil,
           contractMinutes: bank.contractMinutes,
           weeks: bank.weeks

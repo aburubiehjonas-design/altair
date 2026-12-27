@@ -31,8 +31,33 @@ export function nettoyage(v: Visite): void {
         domain: "nettoyage",
         title: i.cleaning.expected
           ? `Plan de nettoyage suivi (${pct(i.cleaning)} %)`
-          : "Plan de nettoyage en place, pas encore de jour complet à juger",
+          : i.cleaningPeriodic.total === i.cleaningTasks
+            ? "Plan de nettoyage en place, sans poste quotidien"
+            : "Plan de nettoyage en place, pas encore de jour complet à juger",
       },
+    );
+    // C01-353 : la hotte du mois, jamais refaite depuis trois mois, laissait « Plan de nettoyage suivi (100 %) ».
+    const { total, neverDone, forgotten } = i.cleaningPeriodic;
+    const n = forgotten.length;
+    check(
+      n > 0
+        ? {
+            id: "nettoyage-periodique",
+            domain: "nettoyage",
+            severity: "mineur",
+            title:
+              n > 1
+                ? `${n} nettoyages de la semaine ou du mois oubliés`
+                : `Nettoyage de la semaine ou du mois oublié : ${forgotten[0]}`,
+            why: "L'inspecteur regarde les hottes, les murs et les chambres froides autant que les plans de travail.",
+            todo: `Faire puis cocher : ${forgotten.slice(0, 4).join(", ")}${n > 4 ? "…" : ""}.`,
+            href: `/haccp/nettoyage${q}`,
+            cta: "Voir le nettoyage",
+          }
+        : null,
+      total > neverDone
+        ? { id: "nettoyage-periodique", domain: "nettoyage", title: "Nettoyages de la semaine et du mois à jour" }
+        : null,
     );
   }
 }

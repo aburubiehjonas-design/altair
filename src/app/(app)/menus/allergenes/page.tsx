@@ -153,8 +153,8 @@ export default async function AllergenMatrixPage({
           <CardTitle>Page allergènes pour les clients</CardTitle>
           <p className="text-sm text-muted">
             Une adresse publique, sans connexion, qui affiche la carte {deLieu(est.name)} avec ses allergènes. Le client
-            coche ce qu&apos;il ne mange pas et voit les plats qui lui conviennent. Les produits « à vérifier » n&apos;y
-            sont jamais signalés : complétez-les d&apos;abord.
+            coche ce qu&apos;il ne mange pas et voit les plats qui lui conviennent. Un plat «&nbsp;à vérifier&nbsp;»
+            n&apos;y est jamais annoncé comme convenable&nbsp;: le client lit «&nbsp;Demandez au personnel&nbsp;».
           </p>
           {url && qr ? (
             <div className="mt-3 flex flex-wrap items-start gap-4">

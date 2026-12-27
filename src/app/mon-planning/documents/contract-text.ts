@@ -1,9 +1,15 @@
 import { contractKindLabel } from "@/lib/team/hr";
 
-type Contract = { kind: string; weeklyHours: string | null; startDate: string; endDate: string | null };
+type Contract = {
+  kind: string;
+  weeklyHours: string | null;
+  timeMeasure?: string | null;
+  startDate: string;
+  endDate: string | null;
+};
 const fr = (d: string) => d.split("-").reverse().join("/");
 const nameOf = (c: Contract) =>
-  `${contractKindLabel(c.kind)}${c.weeklyHours ? ` ${String(Number(c.weeklyHours)).replace(".", ",")} h` : ""}`;
+  `${contractKindLabel(c.kind)}${c.timeMeasure === "jours" ? " au forfait en jours" : c.weeklyHours ? ` ${String(Number(c.weeklyHours)).replace(".", ",")} h` : ""}`;
 
 /** Onglet Moi, sans contrat en cours : le salarié embauché lundi prochain lisait « Aucun contrat en cours. » (tour 60). */
 export function noCurrentContractText(c: Contract | null, today: string): string {

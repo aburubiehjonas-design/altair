@@ -307,9 +307,11 @@ export const ventesDetail: Reponseur = async (d) => {
               : `Le ${nomme}, vous faites ${formatEUR(connus[dit]!.moyenne!)} HT en moyenne : c'est votre jour n° ${dit + 1} sur ${connus.length}.${
                   !jour
                     ? ""
-                    : jour.reste.isNegative()
-                      ? ` Les marchandises (${formatEUR(jour.marchandises)}) et l'équipe (${formatEUR(jour.equipe)}) coûtent ${formatEUR(jour.reste.negate())} de plus que les ventes : ce jour vous fait perdre de l'argent.`
-                      : ` Une fois payées les marchandises (${formatEUR(jour.marchandises)}) et l'équipe (${formatEUR(jour.equipe)}), il reste ${formatEUR(jour.reste)} pour le loyer et les autres charges, que vous payez même fermé.${types!.incomplet ? " Attention : des achats manquent sans doute, le vrai reste est plus bas." : ""}`
+                    : /(?<= |^)avant le cout de l equipe(?= |$)/.test(d.texte)
+                      ? ` Sans compter l'équipe (${formatEUR(jour.equipe)}), il reste ${formatEUR(jour.reste.add(jour.equipe))} après les marchandises (${formatEUR(jour.marchandises)}).${types!.incomplet ? " Attention : des achats manquent sans doute, le vrai reste est plus bas." : ""}`
+                      : jour.reste.isNegative()
+                        ? ` Les marchandises (${formatEUR(jour.marchandises)}) et l'équipe (${formatEUR(jour.equipe)}) coûtent ${formatEUR(jour.reste.negate())} de plus que les ventes : ce jour vous fait perdre de l'argent.`
+                        : ` Une fois payées les marchandises (${formatEUR(jour.marchandises)}) et l'équipe (${formatEUR(jour.equipe)}), il reste ${formatEUR(jour.reste)} pour le loyer et les autres charges, que vous payez même fermé.${types!.incomplet ? " Attention : des achats manquent sans doute, le vrai reste est plus bas." : ""}`
                 }`
             : premier && dernier && connus.length > 1
               ? `Votre meilleur jour est le ${premier.nom} (${formatEUR(premier.moyenne!)} HT en moyenne), le plus calme le ${dernier.nom} (${formatEUR(dernier.moyenne!)} HT).`

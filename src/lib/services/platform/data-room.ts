@@ -372,7 +372,8 @@ export async function dataRoom(adminUserId: string, dbx: DB = defaultDb, now: Da
       dbx,
       sql`SELECT
         count(*) FILTER (WHERE o.deleted_at IS NULL)::int AS open,
-        count(*) FILTER (WHERE o.deleted_at IS NULL AND o.suspended_at IS NOT NULL)::int AS suspended,
+        -- Comme la page Clients : un client dont la suppression est prévue compte une fois, dans les fermetures (C14-240).
+        count(*) FILTER (WHERE o.deleted_at IS NULL AND o.suspended_at IS NOT NULL AND o.closure_requested_at IS NULL)::int AS suspended,
         count(*) FILTER (WHERE o.deleted_at IS NOT NULL)::int AS deleted,
         count(*) FILTER (WHERE o.deleted_at IS NULL AND o.closure_requested_at IS NOT NULL)::int AS closing,
         (SELECT count(*)::int FROM establishments e JOIN organizations o2 ON o2.id = e.organization_id
@@ -542,7 +543,7 @@ export function dataRoomCsv(d: DataRoom): string {
   L.push("");
   L.push("Comptes;Valeur");
   L.push(`Comptes ouverts;${d.accounts.open}`);
-  L.push(`Dont suspendus;${d.accounts.suspended}`);
+  L.push(`Dont suspendus (hors fermetures demandées);${d.accounts.suspended}`);
   L.push(`Comptes supprimés;${d.accounts.deleted}`);
   L.push(`Fermetures demandées;${d.accounts.closing}`);
   L.push(`Établissements;${d.accounts.establishments}`);

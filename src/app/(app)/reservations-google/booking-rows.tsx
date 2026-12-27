@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Badge, Card } from "@/components/ui/primitives";
 import { formatPhone } from "@/lib/contact";
 import { pluriel } from "@/lib/format/pluriel";
+import { saysAllergy } from "@/lib/reservations/allergie-ecrite";
 import { sourceLabel, statusLabel } from "@/lib/reservations/rules";
 import type { upcomingReservations } from "@/lib/services/reservations/reservations-google";
 import { EditBooking, StatusButton } from "./booking-form";
@@ -85,6 +86,11 @@ function GuestNotes({ g }: { g: NonNullable<Row["guest"]> }) {
         </span>
       )}
       {g.preferences && <span className="block text-xs text-muted">Préférences : {g.preferences}</span>}
+      {g.birthday && (
+        <span className="block text-xs font-medium text-fg" data-guest-birthday>
+          Anniversaire le {dayTitle(g.birthday)}
+        </span>
+      )}
       {g.reward && (
         <span className="block text-xs font-medium text-success" data-guest-reward>
           Récompense à remettre : {g.reward}
@@ -134,7 +140,14 @@ export function BookingRow({
             </a>
           </span>
         ) : null}
-        {r.request && <span className="block text-xs text-muted">{r.request}</span>}
+        {r.request &&
+          (saysAllergy(r.request) ? (
+            <span className="block text-xs font-semibold text-danger" data-request-allergy>
+              Écrit par le client : {r.request}
+            </span>
+          ) : (
+            <span className="block text-xs text-muted">{r.request}</span>
+          ))}
         {r.over && r.status === "en_attente" && (
           <span className="block text-xs font-medium text-warning" data-unanswered>
             Demande restée sans réponse
@@ -186,11 +199,20 @@ export function BookingRow({
   );
 }
 
-export function BookingDay({ d, today, manage }: { d: Day; today: string; manage: boolean }) {
+const ClosedDay = () => (
+  <span className="block text-xs font-medium text-warning" data-day-closed>
+    Restaurant noté fermé ce jour-là : prévenez ces clients
+  </span>
+);
+
+export function BookingDay({ d, today, manage, closed }: { d: Day; today: string; manage: boolean; closed: boolean }) {
   return (
     <Card className="scroll-mt-20 !p-0" id={`jour-${d.day}`} data-day={d.day}>
       <div className="flex items-baseline justify-between gap-3 border-b border-border px-5 py-3">
-        <span className="font-semibold first-letter:uppercase">{dayTitle(d.day)}</span>
+        <span>
+          <span className="block font-semibold first-letter:uppercase">{dayTitle(d.day)}</span>
+          {closed && <ClosedDay />}
+        </span>
         <span className="num text-sm">
           <b>{d.covers}</b> couvert{d.covers > 1 ? "s" : ""} · {d.rows.length} rés.
         </span>
@@ -205,7 +227,7 @@ export function BookingDay({ d, today, manage }: { d: Day; today: string; manage
 }
 
 /** Jour replié : ses couverts et ce qui reste à confirmer ; le toucher recharge la page avec ce jour ouvert (C04-198). */
-export function FoldedDay({ d, href }: { d: Day; href: string }) {
+export function FoldedDay({ d, href, closed }: { d: Day; href: string; closed: boolean }) {
   const pending = d.rows.filter((r) => r.status === "en_attente").length;
   return (
     <Card className="!p-0" data-day-folded={d.day}>
@@ -213,7 +235,10 @@ export function FoldedDay({ d, href }: { d: Day; href: string }) {
         href={href}
         className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-5 py-3 hover:bg-surface-2"
       >
-        <span className="font-semibold first-letter:uppercase">{dayTitle(d.day)}</span>
+        <span>
+          <span className="block font-semibold first-letter:uppercase">{dayTitle(d.day)}</span>
+          {closed && <ClosedDay />}
+        </span>
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {pending > 0 && <Badge tone="warning">{pending} à confirmer</Badge>}
           <span className="num text-sm">

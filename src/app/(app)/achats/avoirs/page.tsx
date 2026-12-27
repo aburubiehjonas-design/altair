@@ -133,9 +133,17 @@ export default async function CreditRequestsPage({
           </div>
           <button className={buttonClass("secondary", "sm") + " h-9"}>Filtrer</button>
         </form>
-        {!rows.length ? (
+        {!rows.length && (status || supplierId) ? (
+          // C12-233 : un filtre qui ne trouve rien ne dit pas qu'aucune demande n'existe.
+          <EmptyState title="Aucune demande ne correspond">
+            <LienIci href={`/achats/avoirs?e=${scope.selection}`} className="text-accent underline underline-offset-2">
+              Voir toutes les demandes
+            </LienIci>
+          </EmptyState>
+        ) : !rows.length ? (
           <EmptyState title="Aucune demande d'avoir">
-            Créez une demande depuis une commande réceptionnée, une facture ou avec le bouton « Nouvelle demande ».
+            {canManage &&
+              "Créez une demande depuis une commande réceptionnée, une facture ou avec le bouton « Nouvelle demande »."}
           </EmptyState>
         ) : (
           <div className="overflow-x-auto">

@@ -1,3 +1,4 @@
+import { closedLineUnit, unitsBeforeChangeUnchecked } from "@/lib/services/purchasing/purchases-commun";
 import { and, eq, inArray, ne, sql, asc, isNull, desc } from "drizzle-orm";
 import { type DB, schema, db as defaultDb } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
@@ -77,6 +78,12 @@ export async function receptionControlUnchecked(ctx: AccessContext, o: Order, db
       ),
     )
     .orderBy(asc(schema.purchaseOrderLines.position));
+  // Reçue avant que le produit passe au litre : une facture en « fûts » ne se comparait plus à la livraison (CMD-329).
+  const past = await unitsBeforeChangeUnchecked(
+    ctx.organizationId,
+    lines.map((l) => l.line.itemId),
+    dbx,
+  );
   const invLines = await dbx
     .select({
       itemId: schema.purchaseInvoiceLines.itemId,
@@ -96,7 +103,8 @@ export async function receptionControlUnchecked(ctx: AccessContext, o: Order, db
     );
   const hasInvoice = invLines.length > 0;
   const later = await backorderCover(ctx, o.id, dbx);
-  const out: ReceptionControlLine[] = lines.map(({ line: l, name, unit }) => {
+  const out: ReceptionControlLine[] = lines.map(({ line: l, name, unit: current }) => {
+    const unit = closedLineUnit(o, l, current, past.get(l.itemId));
     let invoiced: D | null = null,
       reason: string | null = hasInvoice ? null : "aucune facture liée à la commande",
       amount = Money.zero();
@@ -104,7 +112,13 @@ export async function receptionControlUnchecked(ctx: AccessContext, o: Order, db
       invoiced = new D(0);
       for (const il of invLines.filter((x) => x.itemId === l.itemId)) {
         try {
-          invoiced = invoiced!.plus(convertQuantity(il.quantity, il.unit, unit));
+          const change = unit === current ? undefined : past.get(l.itemId);
+          // Facture saisie en litres après le changement, livraison en fûts.
+          invoiced = invoiced!.plus(
+            change && il.unit === current
+              ? new D(il.quantity).div(change.factor)
+              : convertQuantity(il.quantity, il.unit, unit),
+          );
           amount = amount.add(Money.of(il.lineHt));
         } catch {
           invoiced = null;

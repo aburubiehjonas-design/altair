@@ -11,7 +11,8 @@ import { seulementRefus } from "@/lib/errors";
 import { activeMailConfig } from "@/lib/services/core/mail";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { loyaltyStatesFor } from "@/lib/services/marketing/loyalty";
-import { loadCustomer } from "@/lib/services/reservations/customers";
+import { birthdayNear } from "@/lib/marketing/rules";
+import { loadCustomer, notRefusedElsewhere } from "@/lib/services/reservations/customers";
 import { visitNotStamped } from "@/lib/services/reservations/visits";
 
 export const UPCOMING_DAYS = 14;
@@ -28,6 +29,8 @@ export interface Guest {
   vip: boolean;
   allergies: string | null;
   preferences: string | null;
+  /** Anniversaire fêté à trois jours près de la réservation (AAAA-MM-JJ), sinon null (C04-311). */
+  birthday: string | null;
   /** Récompense de fidélité gagnée et pas encore remise. */
   reward: string | null;
   /** Réservations où le client n'est pas venu dans cet établissement. */
@@ -50,7 +53,7 @@ async function guestsOf(
   if (!ids.length || !hasPermission(ctx, "customers.view")) return new Map();
   const C = schema.customers;
   const people = await dbx
-    .select({ id: C.id, vip: C.vip, allergies: C.allergies, preferences: C.preferences })
+    .select({ id: C.id, vip: C.vip, allergies: C.allergies, preferences: C.preferences, birthday: C.birthday })
     .from(C)
     .where(and(eq(C.organizationId, ctx.organizationId), isNull(C.anonymizedAt), anyUuid(C.id, ids)));
   const loyalty = await loyaltyStatesFor(ctx.organizationId, establishmentId, today, dbx, ids);
@@ -208,7 +211,7 @@ export async function upcomingReservations(
       over,
       told: mailReady && !!r.email && !over,
       sameDay: sameDay({ ...r, customerId, startsAt }),
-      guest: known && { ...known, twin: known.allergies ? null : twin },
+      guest: known && { ...known, birthday: birthdayNear(known.birthday, r.day), twin: known.allergies ? null : twin },
       allergyHidden: r.day >= today && !known?.allergies && !(known && twin) && keys.some((k) => twins.hidden.has(k)),
     };
   });
@@ -308,8 +311,9 @@ export async function bookingClients(ctx: AccessContext, establishmentId: string
   const [r] = await dbx
     .select({
       total: sql<number>`count(*)::int`,
-      email: sql<number>`count(*) filter (where ${C.consentEmail} and coalesce(${C.email}, '') <> '')::int`,
-      whatsapp: sql<number>`count(*) filter (where ${C.consentWhatsapp} and coalesce(${C.phone}, '') <> '')::int`,
+      // Mêmes règles que les envois (C04-318) : un refus sur l'autre fiche du client compte, une adresse ou un numéro une fois.
+      email: sql<number>`count(distinct lower(${C.email})) filter (where ${C.consentEmail} and coalesce(${C.email}, '') <> '' and ${notRefusedElsewhere("email")})::int`,
+      whatsapp: sql<number>`count(distinct ${C.phone}) filter (where ${C.consentWhatsapp} and coalesce(${C.phone}, '') <> '' and ${C.phone} !~ '^[+]33[1-589]' and ${notRefusedElsewhere("whatsapp")})::int`,
       recent: sql<number>`count(*) filter (where ${C.createdAt} >= ${addDays(today, -29)}::date)::int`,
     })
     .from(C)

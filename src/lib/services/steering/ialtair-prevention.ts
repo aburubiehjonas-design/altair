@@ -23,6 +23,10 @@ const DUERP = lire("duerp|document unique");
 const ETAT = lire(
   "a jour|ou en est|ou en sont|en retard|perimee?|publiee?|a relire|a refaire|a publier|etat|derniere (?:version|mise a jour)|actions?|risques? (?:\\w+ ){0,2}(?:a evaluer|eleves?)",
 );
+/** « Quand ai-je mis à jour le document unique ? » donnait sa définition (C06-259). */
+const DERNIERE_VERSION = lire(
+  "(?:quand|date) (?:\\w+ ){0,5}(?:mis a jour|publiee?|relue?|modifiee?|(?:derniere )?(?:version|publication|mise a jour))",
+);
 const ACTIONS = lire("actions? (?:\\w+ ){0,3}prevention|preventions? (?:\\w+ ){0,3}(?:en retard|a faire)");
 const SECOURISTES = lire("secouristes?|sst");
 const FORMATIONS = lire(
@@ -35,6 +39,8 @@ const HYGIENE = lire("hygiene|haccp|alimentaire|sanitaire");
 export function preventionDemandee(texte: string): "duerp" | "secouristes" | "formations" | null {
   // « Qui doit repasser la formation incendie ? » : ce qui est à renouveler, et non la règle.
   if (FORMATIONS.test(texte) && A_REFAIRE.test(texte) && !HYGIENE.test(texte)) return "formations";
+  if (DUERP.test(texte) && DERNIERE_VERSION.test(texte) && !/(?<= |^)(?:faut|doit|dois)(?= |$)/.test(texte))
+    return "duerp";
   if (REGLE.test(texte)) return null;
   if (ACTIONS.test(texte) || (DUERP.test(texte) && ETAT.test(texte))) return "duerp";
   if (SECOURISTES.test(texte)) return "secouristes";

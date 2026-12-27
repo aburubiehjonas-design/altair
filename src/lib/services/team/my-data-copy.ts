@@ -8,7 +8,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { open } from "@/lib/auth/secret-box";
 import { jourParis } from "@/lib/format/date-heure";
 import { CLOCK_KIND_LABEL, CLOCK_SOURCE_LABEL, type ClockKind } from "@/lib/team/clock";
-import { contractKindLabel, mask } from "@/lib/team/hr";
+import { contractDuration, contractKindLabel, mask } from "@/lib/team/hr";
 import { absenceLabel } from "@/lib/team/planning";
 import { passKindLabel } from "@/lib/team/transport";
 import { describeRequest, frDay } from "@/lib/services/team/employee-commun";
@@ -143,7 +143,7 @@ export async function copieSalarie(
     ...contrats.map((c): Row => [
       "Mon contrat",
       `${contractKindLabel(c.kind)}, ${c.position}${chez.get(c.employeeId)}`,
-      c.weeklyHours ? `${c.weeklyHours.replace(/\.?0+$/, "").replace(".", ",")} h par semaine` : null,
+      contractDuration(c),
       periode(c.startDate, c.endDate),
     ]),
     ...horaires

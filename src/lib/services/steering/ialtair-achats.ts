@@ -654,7 +654,7 @@ export async function allergenes(d: Demande): Promise<Bloc> {
     texte: !lus.length
       ? mots.length && dishes.length
         ? `Je ne trouve pas « ${mots.join(" ")} » dans les plats de votre carte.`
-        : "Aucun plat de votre carte n'a de fiche technique."
+        : "Aucun plat de votre carte n'a de fiche technique : je ne peux pas vous dire lequel convient. Vérifiez chaque ingrédient avec la cuisine avant de servir."
       : lus.length === 1
         ? `${lus[0]!.name} : ${lus[0]!.contains.length ? lus[0]!.contains.map(nom).join(", ") : "aucun allergène déclaré"}.${lus[0]!.undeclared.length ? " Liste incomplète : des ingrédients ne sont pas vérifiés." : ""}`
         : `${pluriel(lus.length, "plat")} dans votre carte.`,
@@ -870,12 +870,19 @@ export async function stockDuProduit(d: Demande): Promise<Bloc | null> {
   const dit = ({ r }: (typeof tous)[number]) => quantiteFr(r.levelQuantity!, r.item.unit);
   const seul = rangs.length === 1 ? rangs[0]! : null;
   const bas = rangs.filter(({ r }) => ETATS[r.status]).length;
+  // « Ça vaut combien ? » : la valeur de ce produit, et non celle de tout le stock (CA15-185).
+  const estimes = connus.filter(({ r }) => r.value);
+  const valeur = !/(?<= |^)(?:vaut|valent|valeur|argent|euros?|montant)(?= |$)/.test(d.texte)
+    ? ""
+    : estimes.length
+      ? ` Valeur estimée : ${formatEUR(Money.sum(estimes.map(({ r }) => r.value!)).round())} HT${estimes.length < connus.length ? `, sans ${pluriel(connus.length - estimes.length, "produit")} dont le prix manque` : ""}.`
+      : " Donnée manquante pour sa valeur : son prix d'achat n'est pas connu.";
   return blocChiffres("stock", d, null, {
     ...base,
     texte: `${/(?<= |^)(?:combien de (?:jours|temps)|jusqu a quand|tenir|durer)(?= |$)/.test(d.texte) ? "Je ne calcule pas combien de temps ce stock va durer : ALTAIR connaît ce qui reste, pas ce que vous utilisez chaque jour. " : ""}${quantiteACommander(d.texte) ? "Je ne calcule pas la quantité à commander : elle dépend de vos ventes à venir. " : ""}${
       seul
-        ? `${nomme(seul)} : il reste environ ${dit(seul)}.${ETATS[seul.r.status] ? ` ${ETATS[seul.r.status]}.` : ""}`
-        : `${pluriel(rangs.length, "produit trouvé", "produits trouvés")} pour « ${mot} »${bas ? `, dont ${bas} à recommander` : ""}.`
+        ? `${nomme(seul)} : il reste environ ${dit(seul)}.${valeur}${ETATS[seul.r.status] ? ` ${ETATS[seul.r.status]}.` : ""}`
+        : `${pluriel(rangs.length, "produit trouvé", "produits trouvés")} pour « ${mot} »${bas ? `, dont ${bas} à recommander` : ""}.${valeur}`
     }`,
     certitude: "partielle",
     tableau: {

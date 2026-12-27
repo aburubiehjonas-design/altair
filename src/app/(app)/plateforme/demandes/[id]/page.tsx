@@ -44,7 +44,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
       <Link
         key="c"
         href={`/plateforme/${r.organizationId}`}
-        className="inline-flex min-h-6 items-center font-medium text-accent hover:underline pointer-coarse:min-h-11"
+        className="inline-flex min-h-8 items-center font-medium text-accent hover:underline pointer-coarse:min-h-11"
       >
         {r.organization}
       </Link>,
@@ -57,7 +57,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
         <a
           key="m"
           href={`mailto:${r.authorEmail}`}
-          className="inline-flex min-h-6 items-center break-all text-accent hover:underline pointer-coarse:min-h-11"
+          className="inline-flex min-h-8 items-center break-all text-accent hover:underline pointer-coarse:min-h-11"
         >
           {r.authorEmail}
         </a>

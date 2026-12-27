@@ -23,7 +23,11 @@ export async function publishedPlanningPdf(
   await requireEstablishment(ctx, establishmentId, dbx);
   const monday = mondayOf(isoDate.parse(anyDate));
   const [w] = await dbx
-    .select({ pdf: schema.planningWeeks.publishedPdf, at: schema.planningWeeks.publishedAt })
+    .select({
+      pdf: schema.planningWeeks.publishedPdf,
+      at: schema.planningWeeks.publishedAt,
+      changedAt: schema.planningWeeks.changedAt,
+    })
     .from(schema.planningWeeks)
     .where(
       and(
@@ -33,7 +37,8 @@ export async function publishedPlanningPdf(
       ),
     );
   // Un PDF archivé avant la C02-051 peut porter le motif d'une absence : refait sans lui pour qui n'y a pas droit.
-  if (w?.at && w.pdf && w.at < NEUTRAL_PDF_SINCE && !seesAbsenceReason(ctx))
+  // Archive manquante (sa fabrication avait échoué) : refaite tant que rien n'a changé depuis la publication (C13-227).
+  if (w?.at && (w.pdf ? w.at < NEUTRAL_PDF_SINCE && !seesAbsenceReason(ctx) : !w.changedAt))
     return {
       ...(await weekPlanningPdf(ctx, establishmentId, monday, { publishedOnly: true }, dbx)),
       fileName: `planning-${monday}-publie.pdf`,

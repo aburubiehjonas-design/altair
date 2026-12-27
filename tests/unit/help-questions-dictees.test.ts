@@ -17,6 +17,7 @@ import {
  * Le bon guide sortait en premier 57 fois sur 100. Une question d'ici qui change de réponse se regarde à la main.
  */
 const GERANT: Record<string, string[]> = {
+  "relier-les-ventes-aux-fiches": ["le café n'est pas un plat dans mes ventes"],
   "appeler-le-depanneur": ["c'est qui le dépanneur de la hotte"],
   "verifier-les-durees-de-travail": ["il fait 45 heures cette semaine c'est légal"],
   "annuler-une-facture-dachat": ["la facture n'est pas au bon restaurant"],
@@ -75,7 +76,11 @@ const GERANT: Record<string, string[]> = {
     "plus d'eau chaude",
   ],
   "relever-les-temperatures": ["la chambre froide affiche 9 degrés", "on a oublié de relever les températures hier"],
-  "traiter-une-action-corrective": ["le frigo est trop chaud que faire", "il fait 12 degres dans le frigo"],
+  "traiter-une-action-corrective": [
+    "comment clore un écart",
+    "le frigo est trop chaud que faire",
+    "il fait 12 degres dans le frigo",
+  ],
   "trouver-un-numero-utile": ["numéro du plombier"],
   "suivre-une-panne": ["le réparateur est passé"],
   "preparer-un-controle-dhygiene": [
@@ -124,6 +129,7 @@ const GERANT: Record<string, string[]> = {
     "nouvelle serveuse lundi",
   ],
   "faire-un-avenant": [
+    "l'apprenti a eu 21 ans",
     "passer un cdd en cdi",
     "augmenter un cuisinier",
     "il passe a 39 heures",
@@ -193,6 +199,7 @@ const GERANT: Record<string, string[]> = {
   "noter-une-saisie-sur-salaire": ["huissier salaire"],
   "savoir-si-je-peux-embaucher": ["est-ce que je peux embaucher", "est ce que je peux prendre quelqu'un en plus"],
   "savoir-si-je-gagne-de-largent": [
+    "est-ce que je gagne plus que l'an dernier",
     "est ce que je suis rentable",
     "est ce que je perds de l'argent",
     "est ce que mes charges sont trop hautes",
@@ -212,7 +219,12 @@ const GERANT: Record<string, string[]> = {
   "relier-la-caisse": ["le z de caisse"],
   "arreter-une-charge-fixe": ["mon loyer a changé"],
   "ajouter-une-charge-fixe": ["j'ai une nouvelle assurance", "payer edf", "abonnement téléphone"],
-  "voir-les-factures-a-payer": ["combien je dois a metro", "echeance facture demain", "retard de paiement fournisseur"],
+  "voir-les-factures-a-payer": [
+    "je dois de l'argent à qui",
+    "combien je dois a metro",
+    "echeance facture demain",
+    "retard de paiement fournisseur",
+  ],
   "saisir-une-facture-a-la-main": ["facture papier du marché", "le ticket de caisse du marché"],
   "deposer-une-facture": ["prendre une facture en photo", "ma comptable veut les factures"],
   "suivre-la-tresorerie": ["combien il me reste en banque", "la banque ne se met pas à jour"],
@@ -225,12 +237,13 @@ const GERANT: Record<string, string[]> = {
     "repondre a un client mécontent",
     "remercier un client pour son avis",
   ],
-  "signaler-un-avis-faux": ["quelqu'un ment dans un avis"],
+  "signaler-un-avis-faux": ["retirer un avis méchant", "quelqu'un ment dans un avis"],
   "choisir-ses-mots-cles": ["le restaurant n'apparait pas sur google"],
   "changer-la-fiche-du-restaurant": ["le nom sur google est faux", "changer le nom du restaurant"],
   "publier-sur-instagram": ["poster la photo du plat du jour", "menu de noël sur facebook", "faire une story"],
   "obtenir-plus-davis": ["comment avoir plus de clients", "qr code sur les tables pour les avis"],
   "changer-ou-annuler-une-reservation": [
+    "le client n'est jamais venu à sa table",
     "un client veut annuler sa table",
     "le client n'est pas venu",
     "décaler une réservation",
@@ -256,7 +269,11 @@ const GERANT: Record<string, string[]> = {
   ],
   "modifier-un-pdf": ["mettre deux pdf ensemble", "pdf trop lourd", "signer un document pdf", "menu en pdf a corriger"],
   "preparer-un-controle": ["la commission de securité passe"],
-  "imprimer-laffichage-obligatoire": ["affiche interdiction de fumer", "affiche salaire égal"],
+  "imprimer-laffichage-obligatoire": [
+    "imprimer toutes les affiches d'un coup",
+    "affiche interdiction de fumer",
+    "affiche salaire égal",
+  ],
   "inviter-un-collegue": [
     "donner le compte a ma femme",
     "mon associé veut voir les chiffres",
@@ -280,7 +297,11 @@ const GERANT: Record<string, string[]> = {
   "savoir-qui-a-fait-un-changement": ["qui a effacé ça"],
   "bien-demarrer": ["j'y comprends rien"],
   "trouver-une-page": ["je suis perdu", "je trouve pas la page", "le menu a disparu"],
-  "compter-les-commissions": ["uber eats me prend combien", "commission deliveroo"],
+  "compter-les-commissions": [
+    "où je mets la commission de just eat",
+    "uber eats me prend combien",
+    "commission deliveroo",
+  ],
   "comparer-les-prix": ["quel fournisseur est le moins cher pour l'huile"],
   "ajouter-un-fournisseur": ["nouveau grossiste"],
   "archiver-un-fournisseur": ["changer de fournisseur de pain", "mon fournisseur a fait faillite"],
@@ -306,7 +327,7 @@ const GERANT: Record<string, string[]> = {
   "decongeler-un-produit": ["sortir la viande du congélateur", "steak haché decongelé"],
   "verifier-un-thermometre": ["le thermometre donne n'importe quoi"],
   "repondre-a-une-absence": ["refuser des vacances", "il demande trois semaines en aout"],
-  "voir-le-cout-de-lequipe": ["combien me coute mon personnel"],
+  "voir-le-cout-de-lequipe": ["combien coûte vraiment une heure de travail", "combien me coute mon personnel"],
   "faire-signer-un-contrat": ["faire un contrat"],
   "relancer-une-signature": ["le salarié n'a pas signé son contrat", "renvoyer le contrat a signer"],
   "distribuer-les-bulletins": ["donner la fiche de paie", "bulletin pas reçu par le salarié"],
@@ -335,7 +356,11 @@ const GERANT: Record<string, string[]> = {
   "importer-une-mercuriale": ["le catalogue du fournisseur a changé"],
   "comprendre-un-stock-qui-ne-bouge-pas": ["stock de champagne faux"],
   "transferer-un-produit": ["prêter des chaises à mon autre resto"],
-  "montrer-les-allergenes": ["liste des allergènes pour la salle", "affiche allergènes"],
+  "montrer-les-allergenes": [
+    "est-ce qu'il y a du sésame dans le burger",
+    "liste des allergènes pour la salle",
+    "affiche allergènes",
+  ],
   "ajouter-un-frigo": ["j'ai acheté un nouveau frigo"],
   "controler-un-plat-chaud": ["température du plat du jour au service"],
   "noter-un-prelevement-de-laboratoire": ["bactérie dans un plat le labo"],
@@ -348,7 +373,7 @@ const GERANT: Record<string, string[]> = {
   "repondre-aux-commentaires": ["mauvais commentaire sur facebook"],
   "relancer-une-publication": ["publication pas partie"],
   "lire-ses-statistiques-instagram": ["combien d'abonnés"],
-  "surveiller-son-budget-publicite": ["arreter la pub facebook"],
+  "surveiller-son-budget-publicite": ["la pub me coûte trop cher", "arreter la pub facebook"],
   "analyser-sa-clientele": ["client qui vient souvent"],
   "effacer-les-donnees-dun-client": ["effacer mes informations client"],
   "numeroter-ou-marquer-un-pdf": ["mettre mon logo sur un pdf"],
@@ -362,6 +387,9 @@ const GERANT: Record<string, string[]> = {
   "fixer-lobjectif-du-mois": ["objectif de vente"],
   "comprendre-les-rappels-de-la-nuit": ["le telephone vibre la nuit"],
   "rapprocher-une-facture-de-la-banque": ["j'ai deja payé cette facture"],
+  "changer-le-jour-dune-livraison": ["ma livraison a été repoussée à lundi", "le poissonnier ne passera que vendredi"],
+  "creer-les-fiches-de-poste": ["faire signer sa fiche de poste au commis"],
+  "fixer-un-budget-dachat": ["combien j'ai le droit de dépenser au bar par semaine"],
 };
 
 /** Tour 45 : deux séries avec les mots du métier, écrites avant les corrections. Plusieurs guides peuvent répondre. */

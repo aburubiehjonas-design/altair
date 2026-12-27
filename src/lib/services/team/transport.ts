@@ -7,10 +7,11 @@
  * « Transmis » et « À régulariser » viennent de la dernière fin de mois envoyée (payroll_month_closings) : une validation
  * faite après l'envoi ne réécrit rien, elle apparaît comme une correction à transmettre.
  */
+import { myEmployee } from "@/lib/services/team/my-employee";
 import { chacun } from "@/lib/ops/chacun";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { createHash } from "node:crypto";
-import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
@@ -22,7 +23,7 @@ import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
 import { sealFileData } from "@/lib/team/file-crypt";
-import { MAX_FILE_BYTES, sniffMime } from "@/lib/services/team/employee-commun";
+import { employeesWithAccess, MAX_FILE_BYTES, sniffMime } from "@/lib/services/team/employee-commun";
 import {
   PASS_KIND_CODES,
   TRANSPORT_STATUSES,
@@ -580,7 +581,7 @@ export async function sendTransportRequests(
   let sent = 0,
     skipped = 0,
     noAccess = 0;
-  const reachable = await withAccess(
+  const reachable = await employeesWithAccess(
     ctx.organizationId,
     targets.map((t) => t.employeeId),
     dbx,
@@ -617,7 +618,8 @@ export async function sendTransportRequests(
             t.status === "expire_bientot"
               ? "Votre abonnement de transport arrive à échéance"
               : `Justificatif de transport pour ${monthName(month)}`,
-          body: "Déposez-le en photo ou en PDF pour être remboursé sur votre paie.",
+          // « Votre abonnement arrive à échéance. Déposez-le » : on ne savait pas s'il fallait renvoyer l'ancien ou le suivant.
+          body: `${t.status === "expire_bientot" ? "Déposez le nouveau" : "Déposez-le"} en photo ou en PDF pour être remboursé sur votre paie.`,
           href: "/mon-planning/transport",
           email: false,
         });
@@ -635,23 +637,6 @@ export async function sendTransportRequests(
     else skipped++;
   }
   return { sent, skipped, noAccess };
-}
-
-/**
- * Salariés qui ouvrent Mon espace. Pour les autres, rien n'est noté comme demandé (C16-215) : la page disait « Demande envoyée »
- * alors que personne n'avait rien reçu, et la demande ne repartait plus du mois.
- */
-async function withAccess(organizationId: string, employeeIds: string[], dbx: DB): Promise<Set<string>> {
-  if (!employeeIds.length) return new Set();
-  const E = schema.employees,
-    M = schema.memberships;
-  const rows = await dbx
-    .select({ id: E.id })
-    .from(E)
-    .innerJoin(M, and(eq(M.userId, E.userId), eq(M.organizationId, E.organizationId)))
-    .innerJoin(schema.users, and(eq(schema.users.id, M.userId), isNull(schema.users.disabledAt)))
-    .where(and(eq(E.organizationId, organizationId), inArray(E.id, employeeIds)));
-  return new Set(rows.map((r) => r.id));
 }
 
 /** Délai avant la seconde relance automatique d'une demande restée sans réponse (audit RH du 21/12, RH-15). */
@@ -710,7 +695,7 @@ export async function sendTransportSecondReminders(
       .map((a) => a.entityId),
   );
   let sent = 0;
-  const reachable = await withAccess(
+  const reachable = await employeesWithAccess(
     ctx.organizationId,
     old.map((o) => o.employeeId),
     dbx,
@@ -836,13 +821,8 @@ export async function runTransportReminders(
 /* ------------------------------------------------------------------ Côté salarié */
 
 async function me(ctx: AccessContext, dbx: DB) {
-  const [e] = await dbx
-    .select()
-    .from(schema.employees)
-    .where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.userId, ctx.userId)))
-    // Ancien contrat archivé puis réembauche : la fiche active, comme partout dans Mon espace.
-    .orderBy(sql`${schema.employees.archivedAt} IS NULL DESC`, desc(schema.employees.createdAt))
-    .limit(1);
+  // La même fiche que partout dans Mon espace.
+  const e = await myEmployee(ctx, dbx);
   if (!e) throw new TransportError("Votre fiche salarié n'est pas reliée à ce compte.");
   return e;
 }

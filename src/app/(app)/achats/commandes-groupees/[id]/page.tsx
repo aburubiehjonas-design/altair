@@ -32,6 +32,7 @@ import {
   addEstablishmentAction,
   cancelGroupAction,
   confirmGroupAction,
+  rescheduleGroupAction,
   sendGroupAction,
   setGroupDateAction,
 } from "../actions";
@@ -139,16 +140,18 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
           />
         </div>
       )}
-      {manage && draft && (
+      {manage && (draft || toSend) && (
         <ActionForm
-          action={setGroupDateAction}
+          action={draft ? setGroupDateAction : rescheduleGroupAction}
           hidden={{ id: g.id }}
-          submit="Changer la date"
+          submit={draft ? "Changer la date" : "Changer le jour de livraison"}
           buttonClass={small}
           className="mb-4 flex flex-wrap items-end gap-2 space-y-0"
         >
           <div>
-            <Label htmlFor="g-date">Livraison pour tous les établissements</Label>
+            <Label htmlFor="g-date">
+              {draft ? "Livraison pour tous les établissements" : "Le fournisseur livre un autre jour ?"}
+            </Label>
             <Input
               key={g.expectedDate}
               id="g-date"
@@ -217,6 +220,9 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
                       {o.number ?? (draft && manage ? "Compléter" : "Brouillon")}
                     </Link>{" "}
                     <Badge>{ORDER_STATUS_LABELS[o.status as OrderStatus]}</Badge>
+                    {o.expectedDate !== g.expectedDate && ["sent", "confirmed"].includes(o.status) && (
+                      <span className="block text-xs text-muted">Livraison le {day(o.expectedDate)}</span>
+                    )}
                   </td>
                 </tr>
               ))}

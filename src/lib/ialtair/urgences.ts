@@ -170,7 +170,7 @@ const URGENCES: readonly RegleDite[] = [
   },
   {
     si: [mots("gaz"), mots("sent|sentent|pue|puent|odeurs?|fuites?|fuit|fuient|siffle|echappe\\w*|reste ouvert")],
-    sauf: mots("factures?|prix|combien|contrat|fournisseurs?|consomm\\w*"),
+    sauf: mots("factures?|prix|combien|contrat|fournisseurs?|consomm\\w*|rouvr\\w*|reouvr\\w*"),
     dit: {
       titre: "Odeur de gaz",
       texte:
@@ -419,7 +419,9 @@ const URGENCES: readonly RegleDite[] = [
         "clients?|clientes?|serveu\\w+|salariee?s?|equipe|quelqu un|personne|homme|barman|commis|en salle|bar|restaurant|table|couteau|arme",
       ),
     ],
-    sauf: mots("combien|avis|mails?|courrier|banque|fournisseurs?|proprietaire|bailleur|urssaf|prud hommes?|refuser"),
+    sauf: mots(
+      "(?:porter |deposer )?plainte|proces|avocat|tribunal|combien|avis|mails?|courrier|banque|fournisseurs?|proprietaire|bailleur|urssaf|prud hommes?|refuser",
+    ),
     dit: {
       titre: "Une personne violente",
       texte:

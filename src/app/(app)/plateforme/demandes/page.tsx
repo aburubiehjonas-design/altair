@@ -94,7 +94,7 @@ export default async function RequestsPage({
           )}{" "}
           <Link
             href={`/plateforme/demandes?filtre=${filter}`}
-            className="inline-flex min-h-6 items-center font-medium text-accent hover:underline pointer-coarse:min-h-11"
+            className="inline-flex min-h-8 items-center font-medium text-accent hover:underline pointer-coarse:min-h-11"
           >
             Voir tous les clients
           </Link>

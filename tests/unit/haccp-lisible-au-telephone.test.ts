@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
+import { lirePage } from "../lire-page";
 
 const lire = (f: string) => readFileSync(`src/app/(app)/haccp/${f}`, "utf8");
 
@@ -13,7 +14,7 @@ it("un long nom de friteuse agrandit son bouton au lieu d'en sortir (appli HACCP
 
 it("les registres gardent le nombre et ses degrés sur la même ligne", () => {
   expect(lire("historique/page.tsx").match(/insecable\(r\.value/g)).toHaveLength(2);
-  expect(lire("temperatures/page.tsx")).toContain("insecable(formatRange(");
+  expect(lirePage("src/app/(app)/haccp/temperatures/page.tsx")).toContain("insecable(formatRange(");
   expect(lire("pms/page.tsx")).toContain("insecable(c)");
 });
 

@@ -7,14 +7,19 @@ import type { Etat } from "./etat";
 
 /** Une catégorie et ses photos ; repliée au-delà des premières. */
 export function Categorie({ e, f }: { e: Etat; f: ManagedFolder }) {
-  const { selected, shown, first, setOpen, unfolded, unfold, setMsg, toggle } = e;
+  const { selected, shown, first, setOpen, unfolded, unfold, setMsg, toggle, allFolders } = e;
   const list = shown.filter((p) => p.folder === f.folder);
   const allOn = list.length > 0 && list.every((p) => selected.has(p.id));
   const full = unfolded.has(f.folder) || list.length <= first;
   // Une photo cochée reste toujours visible, même catégorie repliée.
   const visible = full ? list : list.filter((p, i) => i < first || selected.has(p.id));
   return (
-    <Card className="mb-4" data-library-folder={f.folder}>
+    <Card
+      className="mb-4 scroll-mt-20 outline-none"
+      tabIndex={-1}
+      data-library-folder={f.folder}
+      data-library-rang={allFolders.indexOf(f)}
+    >
       <div className="mb-3 flex flex-wrap items-center gap-2">
         {list.length > 0 && (
           <label className="-m-2 grid h-8 w-8 cursor-pointer place-items-center pointer-coarse:h-11 pointer-coarse:w-11">

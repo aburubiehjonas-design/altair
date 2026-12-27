@@ -2,10 +2,11 @@
  * Jours fermés ailleurs mais encore réservables en ligne (C04-291). Des congés notés dans HACCP arrêtaient les tâches et les
  * publications, pas la page de réservation : des clients réservaient un restaurant fermé. Seule la fiche Google était comparée.
  */
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { addDays } from "@/lib/reservations/rules";
+import { openFromSettings } from "@/lib/haccp/opening";
 import { dayRanges } from "@/lib/reservations/closed-ranges";
 import { closedButBookable, closedStatus } from "@/lib/seo/opening-ld";
 import { hoursFromWeek } from "@/lib/seo/consistency";
@@ -105,4 +106,62 @@ export async function closedWeekdaysBookable(
     .map((d) => d + 1)
     .filter((d) => services.some((s) => s.active && s.weekdays.includes(d)))
     .sort((a, b) => a - b);
+}
+
+/** Congés et travaux notés, encore à venir : dit si un jour est fermé. Null quand il n'y en a pas. */
+async function notedClosures(ctx: AccessContext, establishmentId: string, today: string, dbx: DB) {
+  const H = schema.haccpDaySettings;
+  const [st] = await dbx
+    .select({ closures: H.closures, openOn: H.openOn, openDays: H.openDays })
+    .from(H)
+    .where(and(eq(H.organizationId, ctx.organizationId), eq(H.establishmentId, establishmentId)));
+  if (!st?.closures.some((c) => c.to >= today)) return null;
+  return (day: string) => openFromSettings({ ...st, closed: null }, day) === false;
+}
+
+/** Parmi ces jours, ceux où des clients sont attendus alors que le restaurant est noté fermé (C04-315). */
+export async function closedAmong(
+  ctx: AccessContext,
+  establishmentId: string,
+  today: string,
+  days: string[],
+  dbx: DB = defaultDb,
+): Promise<Set<string>> {
+  assertPermission(ctx, "reservations.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const isShut = await notedClosures(ctx, establishmentId, today, dbx);
+  return new Set(isShut ? days.filter((d) => d >= today && isShut(d)) : []);
+}
+
+/**
+ * Clients encore attendus un jour où le restaurant est noté fermé (congés, travaux) : prises avant la fermeture, ces tables
+ * n'étaient plus rappelées à personne et le client trouvait porte close (C08-253). Une journée seulement fermée à la
+ * réservation en ligne n'en fait pas partie : la salle peut être privatisée ou complète.
+ */
+export async function bookingsWhileClosed(
+  ctx: AccessContext,
+  establishmentId: string,
+  today: string,
+  dbx: DB = defaultDb,
+): Promise<{ count: number; firstDay: string | null }> {
+  assertPermission(ctx, "reservations.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const R = schema.reservations;
+  const isShut = await notedClosures(ctx, establishmentId, today, dbx);
+  if (!isShut) return { count: 0, firstDay: null };
+  const rows = await dbx
+    .select({ day: R.day })
+    .from(R)
+    .where(
+      and(
+        eq(R.organizationId, ctx.organizationId),
+        eq(R.establishmentId, establishmentId),
+        gte(R.day, today),
+        inArray(R.status, ["en_attente", "confirmee"]),
+        isNull(R.cancelledAt),
+      ),
+    )
+    .orderBy(asc(R.day));
+  const shut = rows.filter((r) => isShut(r.day));
+  return { count: shut.length, firstDay: shut[0]?.day ?? null };
 }

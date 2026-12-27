@@ -246,7 +246,7 @@ async function calculerSujet(
       texte: `Je ne prévois pas ce détail : voici ce qui s'est passé la dernière fois (${periodeTexte(demande.periode.period)}). ${lus[0].texte}`,
       certitude: "partielle",
     };
-  return rel ? lus.map((b) => relire(b, rel.genre)) : lus;
+  return rel ? lus.map((b) => relire(b, rel.genre, e.ditBrut)) : lus;
 }
 
 /** Une réponse par sujet, et par période quand la question en nomme deux. */

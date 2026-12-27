@@ -1118,7 +1118,7 @@ export async function runCorrectiveReminders(
             title:
               all.length === 1
                 ? `Écart ouvert ${age} ${aLieu(name)} : ${all[0]!.r.title}`.slice(0, 200)
-                : `${all.length} écarts HACCP ouverts ${aLieu(name)}, le plus ancien ${age}`,
+                : `${pluriel(all.length, "écart HACCP ouvert", "écarts HACCP ouverts")} ${aLieu(name)}, le plus ancien ${age}`,
             // Au-delà de quatre, le compte suffit : la liste complète est sur la page.
             body: [
               ...all

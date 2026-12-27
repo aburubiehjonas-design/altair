@@ -1,10 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { pool } from "@/lib/db/pool";
+import { db, pool } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { createCleaningPreset } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { haccpVisiteBlanche } from "@/lib/services/haccp/haccp-visite-blanche";
+import { closedDaysSince } from "@/lib/services/haccp/haccp-daily";
+import { saveClosure } from "@/lib/services/haccp/haccp-now";
+import { closuresOf } from "@/lib/services/haccp/haccp-routines-commun";
 import { startProductTemperature } from "@/lib/services/haccp/haccp-trace";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -79,5 +82,14 @@ describe("visite blanche HACCP (v0.384)", () => {
     await expect(haccpVisiteBlanche({ ...A.ctx, role: "module", permissions: null }, est)).rejects.toThrow(
       PermissionDeniedError,
     );
+  });
+
+  it("C01-355 et C01-356 : les congés notés dans Heures et jours ne comptent pas comme des oublis", async () => {
+    await saveClosure(A.ctx, est, { from: "2026-08-03", to: "2026-08-23", label: "Congés" });
+    expect((await closuresOf(db, est))("2026-08-02", "2026-08-25")).toBe(21);
+    const now = new Date("2026-08-25T10:00:00Z"),
+      last = new Date("2026-08-02T10:00:00Z");
+    expect((await closedDaysSince(A.ctx, [est], now))(est, last)).toBe(21);
+    await expect(closedDaysSince(B.ctx, [est], now)).rejects.toThrow(PermissionDeniedError);
   });
 });
