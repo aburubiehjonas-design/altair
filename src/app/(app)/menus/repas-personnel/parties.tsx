@@ -1,8 +1,9 @@
 /** Parties de la page Repas du personnel (découpée au tour 123 de l'audit 360°, chantier 12). */
+import { pluriel } from "@/lib/format/pluriel";
 import { deMois } from "@/lib/home/dates";
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import Link from "next/link";
-import { Money, formatEUR } from "@/lib/finance";
+import { D, Money, formatEUR } from "@/lib/finance";
 import { type listStaffMeals, mealPricingLabel, type staffMealRecap } from "@/lib/services/haccp/staff-meals";
 import { Alert, Badge, Card, CardTitle, EmptyState, tableClass } from "@/components/ui/primitives";
 import { CancelForm } from "../../haccp/cancel-form";
@@ -43,6 +44,10 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
   );
 }
 
+/** Un total dont aucun repas n'a de valeur connue n'est pas « 0,00 € » (C12-229). */
+const known = (total: Money, unknown: number, meals: number) =>
+  meals > 0 && unknown === meals ? "Donnée manquante" : formatEUR(total);
+
 /** Les quatre totaux du mois. */
 function Totaux({ totals }: { totals: Recap["totals"] }) {
   return (
@@ -54,13 +59,13 @@ function Totaux({ totals }: { totals: Recap["totals"] }) {
       />
       <Stat
         label="Coût matière"
-        value={formatEUR(totals.cost)}
+        value={known(totals.cost, totals.costUnknown, totals.meals)}
         hint={totals.costUnknown ? `${totals.costUnknown} sans prix` : "au dernier prix d'achat"}
       />
       <Stat label="Payé par l'équipe" value={formatEUR(totals.paid)} />
       <Stat
         label="Avantage en nature"
-        value={formatEUR(totals.benefit)}
+        value={known(totals.benefit, totals.unvalued, totals.staffMeals)}
         hint={totals.unvalued ? `${totals.unvalued} repas non valorisés` : "estimé"}
       />
     </div>
@@ -79,7 +84,7 @@ const ligneBeneficiaire = (x: Recap["people"][number]) => (
     </td>
     <td data-label="Coût" className="num text-right">
       <div className="min-w-0 max-md:text-right">
-        {formatEUR(x.cost)}
+        {known(x.cost, x.costUnknown, x.meals)}
         {x.costUnknown ? <span className="block text-xs text-warning">{x.costUnknown} sans prix</span> : null}
       </div>
     </td>
@@ -88,14 +93,17 @@ const ligneBeneficiaire = (x: Recap["people"][number]) => (
     </td>
     <td data-label="Avantage en nature" className="num text-right">
       <div className="min-w-0 max-md:text-right">
-        {x.employeeId ? (
-          x.unvalued === x.meals ? (
-            <span className="text-warning">Donnée manquante</span>
-          ) : (
-            formatEUR(x.benefit)
-          )
+        {x.employeeId && x.meals ? (
+          <span className={x.unvalued === x.meals ? "text-warning" : undefined}>
+            {known(x.benefit, x.unvalued, x.meals)}
+          </span>
         ) : (
           "—"
+        )}
+        {x.unvalued > 0 && x.unvalued < x.meals && (
+          <span className="block text-xs text-warning">
+            {pluriel(x.unvalued, "repas non valorisé", "repas non valorisés")}
+          </span>
         )}
       </div>
     </td>
@@ -194,6 +202,12 @@ export function Recapitulatif({
   );
 }
 
+/** « pour 2 portions » quand il n'y en a pas une seule : le coût en dépend. */
+const portions = (v: string) => {
+  const n = new D(v);
+  return n.eq(1) ? "" : ` pour ${n.toString().replace(".", ",")} portion${n.gte(2) ? "s" : ""}`;
+};
+
 /** Un repas saisi, annulé ou non. */
 function Repas({ r, canRecord }: { r: Meal; canRecord: boolean }) {
   return (
@@ -215,7 +229,8 @@ function Repas({ r, canRecord }: { r: Meal; canRecord: boolean }) {
         <p className="text-xs text-muted">
           {frDay(r.mealDate)}
           {r.service ? ` · ${r.service}` : ""} · {mealPricingLabel(r.pricing)} · payé {eur(r.amountPaid)} · coût{" "}
-          {eur(r.totalCost)} · {r.by}
+          {eur(r.totalCost)}
+          {portions(r.portions)} · {r.by}
           {r.comment ? ` · ${r.comment}` : ""}
         </p>
         {r.cancelledAt && <p className="text-xs text-danger">Annulé : {r.cancelReason}</p>}
