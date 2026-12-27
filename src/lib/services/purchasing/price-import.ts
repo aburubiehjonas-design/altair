@@ -528,7 +528,8 @@ export async function applyPriceList(
         price: current ? l.priceHt : it.catalogPriceHt,
         day: current ? data.effectiveDate : it.catalogPriceDate,
         supplier: it.defaultSupplierId ?? supplier.id,
-        ref: it.supplierRef ?? (l.ref || null),
+        // Fiche sans fournisseur : la référence du fichier l'emporte, l'ancienne venait peut-être d'un autre (CMD-342).
+        ref: it.defaultSupplierId ? (it.supplierRef ?? (l.ref || null)) : l.ref || it.supplierRef,
       });
       changes.push({
         organizationId: ctx.organizationId,

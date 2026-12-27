@@ -22,6 +22,7 @@ import {
 import { inAssistance } from "@/lib/services/core/assistance-guard";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
+import { codePostalSerre } from "@/lib/contact";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class TeamError extends DomainError {}
@@ -229,7 +230,7 @@ export const employeeSchema = z.object({
     ),
   phone: optText(30),
   addressLine: optText(160),
-  postalCode: optText(10),
+  postalCode: optText(10).transform(codePostalSerre),
   city: optText(80),
   emergencyContact: optText(160),
   emergencyPhone: optText(30),

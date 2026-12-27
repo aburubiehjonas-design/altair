@@ -19,20 +19,36 @@ import { DomainError } from "@/lib/errors";
 
 export class CalendarError extends DomainError {}
 
-/** Contrats qui ne comptent pas dans l'effectif salarié (simplification à valider : l'effectif légal est une moyenne). */
-const NOT_COUNTED = ["dirigeant", "stage"];
+/** Pas des salariés : ni paie, ni DSN. */
+const NOT_EMPLOYED = ["dirigeant", "stage"];
+/**
+ * Salariés qui ne comptent pas dans les seuils (C. trav. L1111-3, lu le 27/12/2026 ; C02-254) : apprentis et contrats de
+ * professionnalisation. Simplification à valider : l'effectif légal est une moyenne, au prorata des temps partiels et des CDD.
+ */
+const OUT_OF_THRESHOLDS = ["apprentissage", "professionnalisation"];
+
+export interface Headcount {
+  /** Salariés sous contrat, tous contrats de travail compris. */
+  employed: number;
+  /** Ceux qui comptent dans les seuils d'effectif (CSE, règlement intérieur, date de la DSN). */
+  counted: number;
+}
 
 /** Salariés sous contrat à la date, par société. */
 export async function headcountByCompany(
   ctx: AccessContext,
   today: string,
   dbx: DB = defaultDb,
-): Promise<Map<string, number>> {
+): Promise<Map<string, Headcount>> {
   const e = schema.employees,
     c = schema.employeeContracts,
     est = schema.establishments;
   const rows = await dbx
-    .select({ companyId: est.companyId, n: sql<number>`count(DISTINCT ${e.id})::int` })
+    .select({
+      companyId: est.companyId,
+      employed: sql<number>`count(DISTINCT ${e.id})::int`,
+      counted: sql<number>`(count(DISTINCT ${e.id}) filter (where ${notInArray(c.kind, OUT_OF_THRESHOLDS)}))::int`,
+    })
     .from(e)
     .innerJoin(est, eq(est.id, e.establishmentId))
     .innerJoin(c, eq(c.employeeId, e.id))
@@ -42,7 +58,7 @@ export async function headcountByCompany(
         isNull(e.archivedAt),
         lte(c.startDate, today),
         or(isNull(c.endDate), gte(c.endDate, today)),
-        notInArray(c.kind, NOT_COUNTED),
+        notInArray(c.kind, NOT_EMPLOYED),
         ctx.establishmentIds
           ? inArray(
               e.establishmentId,
@@ -52,7 +68,7 @@ export async function headcountByCompany(
       ),
     )
     .groupBy(est.companyId);
-  return new Map(rows.map((r) => [r.companyId, r.n]));
+  return new Map(rows.map(({ companyId, ...n }) => [companyId, n]));
 }
 
 /** Sociétés visibles avec leurs établissements, leurs réglages de TVA et leur effectif. */
@@ -85,7 +101,8 @@ export async function calendarCompanies(
       id: c.id,
       name: c.name,
       settings: c.settings ?? null,
-      headcount: heads.get(c.id) ?? 0,
+      headcount: heads.get(c.id)?.counted ?? 0,
+      employed: heads.get(c.id)?.employed ?? 0,
       establishments: ests
         .filter((r) => r.e.companyId === c.id)
         .map((r) => ({

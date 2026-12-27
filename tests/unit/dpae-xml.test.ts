@@ -138,6 +138,8 @@ describe("Fichier DPAE officiel (XML format 120)", () => {
     expect(codes({ ...base, employee: { ...base.employee, gender: "M" } })).toEqual(["38"]); // NIR féminin
     expect(codes({ ...base, employee: { ...base.employee, nir: null } })).toEqual([]); // NIR facultatif
     expect(codes({ ...base, employer: { ...base.employer, postalCode: "7501" } })).toEqual(["07"]);
+    // Enregistré « 75 011 » avant la v0.13740 : le code est bon, l'espace ne bloque plus la déclaration (C11-142).
+    expect(codes({ ...base, employer: { ...base.employer, postalCode: "75 011" } })).toEqual([]);
     expect(() =>
       buildDpaeXml({ ...base, employer: { ...base.employer, urssafCode: null } }, { test: true, today }),
     ).toThrow(/Code URSSAF/);

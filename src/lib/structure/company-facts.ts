@@ -7,6 +7,7 @@
  * rattachement est seulement DÉDUITE du département de l'établissement (réseau des URSSAF régionales) et signalée comme telle.
  * Seul le numéro tapé est envoyé à l'annuaire.
  */
+import { codePostalSerre } from "@/lib/contact";
 import { appelExterne } from "@/lib/http/appel-externe";
 import { DIRECTORY_URL, DirectoryError, type DirectoryFetcher } from "./company-directory";
 import { compactDigits, isValidSiren, isValidSiret } from "./identifiers";
@@ -149,7 +150,8 @@ const URSSAF_BY_DEPT: [string, string[]][] = [
 const URSSAF_INDEX = new Map(URSSAF_BY_DEPT.flatMap(([name, depts]) => depts.map((d) => [d, name] as const)));
 
 /** Département d'un code postal (Corse 20 → 2A/2B, outre-mer sur 3 chiffres). */
-export function departmentOf(postalCode: string | null): string | null {
+export function departmentOf(brut: string | null): string | null {
+  const postalCode = codePostalSerre(brut);
   if (!postalCode || !/^\d{5}$/.test(postalCode)) return null;
   if (postalCode.startsWith("97")) return postalCode.slice(0, 3);
   if (postalCode.startsWith("20")) return Number(postalCode) < 20200 ? "2A" : "2B";

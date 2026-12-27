@@ -8,6 +8,7 @@ import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { GoogleError } from "@/lib/google/business";
 import { publicOrigin } from "@/lib/http/public-origin";
 import { fitPlacesToGroups } from "@/lib/services/reservations/reservations-groupes";
+import { refuseClosedDay } from "@/lib/services/reservations/reservations-fermetures";
 import { getOnlineSettings, openBookingToken, saveOnlineSettings } from "@/lib/services/reservations/online-booking";
 import { bookingLink } from "@/lib/reservations/self-cancel";
 import { placeGoogleButton } from "@/lib/services/marketing/google-booking-button";
@@ -294,6 +295,7 @@ export async function addBookingAction(_p: FormState, f: FormData): Promise<Form
     try {
       const d = bookingFields(f);
       asked = d.sendEmail;
+      if (!d.force) await refuseClosedDay(s.ctx, str(f, "establishmentId"), todayParis(), d.day);
       r = await createReservation(s.ctx, {
         ...d,
         establishmentId: str(f, "establishmentId"),
@@ -324,6 +326,7 @@ export async function editBookingAction(_p: FormState, f: FormData): Promise<For
     // Un collègue a pu déplacer la réservation depuis : ce que la personne n'a pas touché garde sa valeur enregistrée.
     const d = fusionner(bookingFields(f), cur, champsInchanges(f));
     const sameSlot = cur.day === d.day && cur.time === d.time;
+    if (!d.force && cur.day !== d.day) await refuseClosedDay(s.ctx, cur.establishmentId, todayParis(), d.day);
     asked = d.sendEmail && !(sameSlot && cur.covers === Number(d.covers));
     r = await updateReservation(s.ctx, cur.id, {
       ...d,

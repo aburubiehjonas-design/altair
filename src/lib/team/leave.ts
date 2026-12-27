@@ -149,6 +149,10 @@ export function cpDayValue(a: LeaveAbsence, unit: LeaveUnit): D {
   return partValue(a.part);
 }
 
+/** Jours de CP décomptés du solde parmi des jours posés au planning : une semaine posée en entier en décompte 6, pas 7 (C02-255). */
+export const cpCounted = (days: readonly { date: string; part: string }[], unit: LeaveUnit): D =>
+  days.reduce((t, d) => t.plus(cpDayValue({ ...d, kind: "conge_paye" }, unit)), ZERO);
+
 /** Jours de CP décomptés pour une période posée d'un bloc (« 8.00 »). */
 export function cpDaysBetween(r: { startDate: string; endDate: string; part: string }, unit: LeaveUnit): string {
   let total = ZERO;

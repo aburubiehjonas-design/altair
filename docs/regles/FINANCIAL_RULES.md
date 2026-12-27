@@ -437,6 +437,7 @@ Toute valeur de ce chapitre est une prévision de gestion : statut « Donnée pr
 - Fin de période dans IA.LTAIR (C19-153) : ventes reçues + prévision des jours passés dont les ventes ne sont pas arrivées + prévision des jours à venir, comme la tuile « Fin du mois » de l'accueil.
 
 ### FIN-CASH-001 — Trésorerie prévue (v0.899)
+- Reste inconnu dans Pennylane (C19-371) : une facture sans montant, ou une facture client payée en partie sans reste, n'est pas comptée et une phrase le dit. Une facture fournisseur payée en partie sans reste est comptée en entier, par prudence, et une phrase le dit.
 
 - Solde prévu = solde + factures à leur échéance + flux prévus + TVA estimée + encaissements de ventes estimés + sorties habituelles. Les deux derniers vont ensemble : sans encaissements estimés, aucune sortie habituelle n'est ajoutée.
 - Encaissements d'un jour = moyenne du même jour de semaine sur les 4 à 8 dernières semaines entières.
