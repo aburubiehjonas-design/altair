@@ -280,6 +280,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
       "Touchez « Démarrer le refroidissement ».",
       "Revenez noter la température pendant et à la fin. Le but : passer de 63 °C à moins de 10 °C en 2 heures.",
     ],
+    tip: "Délai dépassé ou mesure de fin oubliée ? ALTAIR prévient les responsables, et le rappel s'affiche en haut de l'accueil.",
     href: "/haccp/refroidissement",
     open: "Refroidissement rapide",
     needs: ["haccp.view", "haccp.record"],

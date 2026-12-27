@@ -133,8 +133,9 @@ const EMPTY = new Set(
 );
 
 /** Quand, et non quoi : « il part à la fin du mois » ne parle pas de la fin de mois de la paie. Dit seul, on le garde. */
+// « Copier la semaine dernière » : la semaine est ce qu'on copie, pas une date.
 const WHEN =
-  /(?<=\S) (?:(?:a|avant|d ici|pour|vers) (?:la )?fin (?:du|de la|de l) (?:moi|semaine|annee)|(?:la semaine|le moi|l annee) (?:derniere?|dernier|prochaine?|passee?)|ce soir|hier soir|cette (?:semaine|annee)|ce moi)(?= |$)/g;
+  /(?<=\S)(?<!copier|copie|reprendre|dupliquer|refaire) (?:(?:a|avant|d ici|pour|vers) (?:la )?fin (?:du|de la|de l) (?:moi|semaine|annee)|(?:la semaine|le moi|l annee) (?:derniere?|dernier|prochaine?|passee?)|ce soir|hier soir|cette (?:semaine|annee)|ce moi)(?= |$)/g;
 
 const ASKING = ["combien", "pourquoi"];
 
@@ -373,6 +374,9 @@ function asksRecipe(asked: string): boolean {
   );
   return !!how && FOODS.has(how[1]!);
 }
+/** « Le 1er mai est payé double ? », pas « on est ouvert le 1er mai ». */
+const mayDayPay =
+  / (?:1er|premier) mai .*(?:paye|double|majore) | (?:paye|double|majore|ai travaille) .*(?:1er|premier) mai /;
 const NOT_IN_ALTAIR: readonly Answer[] = [
   {
     words: [],
@@ -465,6 +469,40 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     text: "ALTAIR est écrit en français. Votre navigateur peut traduire la page : sur Chrome, ouvrez le menu puis « Traduire ». Relisez bien les chiffres et les noms.",
   },
   {
+    words: [
+      "i want",
+      "i need",
+      "i can t",
+      "how to",
+      "how do",
+      "where is",
+      "my schedule",
+      "my shift",
+      "my payslip",
+      "my password",
+      "day off",
+    ],
+    text: "ALTAIR is written in French. Your browser can translate the page: in Chrome, open the menu, then tap Translate. Your manager can also help you.",
+  },
+  {
+    when: (asked) => / urssaf (?:.* )?combien |combien .*(?:dois|doi|payer|verser) .*urssaf /.test(asked),
+    words: ["combien d'urssaf"],
+    unless: ["contrôle", "règle", "banque"],
+    text: "ALTAIR ne calcule pas ce que vous devez à l'URSSAF. Le montant exact est sur votre compte urssaf.fr ou chez votre comptable.",
+  },
+  {
+    words: ["revenir en arrière", "annuler ce que je viens", "annuler ma dernière action", "bouton annuler", "ctrl z"],
+    text: "Il n'y a pas de bouton pour défaire la dernière action. Rouvrez la page : beaucoup de lignes s'y corrigent, s'annulent ou se remettent. Rien à l'écran ? Le journal dit ce qui a changé.",
+    guide: "savoir-qui-a-fait-un-changement",
+  },
+  {
+    words: ["majorer les jour férié", "majoration", "majorée", "férié payé", "nuit payée"],
+    unless: ["ouvert", "ouvrir", "fermer", "fermé", "heures sup", "heures supplémentaires"],
+    when: (asked) => mayDayPay.test(asked),
+    text: "Le 1er mai travaillé est payé double : c'est la loi. ALTAIR compte les autres jours fériés et les heures de nuit pour votre comptable, qui applique les majorations.",
+    guide: "envoyer-la-paie-a-la-comptable",
+  },
+  {
     words: ["ticket-restaurant", "titre-restaurant", "ticket-resto", "edenred", "pluxee", "swile"],
     text: "ALTAIR n'encaisse pas les titres-restaurant et ne les donne pas aux salariés. Pour les accepter, demandez l'affiliation chez Edenred, Pluxee ou Swile : leurs liens sont dans Référencement.",
   },
@@ -515,11 +553,24 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "changer de shift",
       "changer mon shift",
       "changer mes horaires",
+      "changer de service",
+      "changer mon service",
     ],
     text: "Les échanges entre collègues ne se font pas dans ALTAIR. Demandez à votre responsable, qui peut changer le planning.",
   },
   {
-    words: ["démissionner", "démission", "quitter le restaurant", "partir du restaurant"],
+    words: [
+      "démissionner",
+      "démissionne",
+      "démission",
+      "quitter le restaurant",
+      "partir du restaurant",
+      "partir de ce restaurant",
+      "quitter mon travail",
+      "arrêter de travailler ici",
+    ],
+    // « J'arrête le mois prochain » : la date est déjà retirée de la question.
+    when: (asked) => / j arrete (?:tout )?$/.test(asked),
     text: "Une démission ne se fait pas dans ALTAIR. Parlez-en à votre responsable, puis donnez-lui une lettre.",
   },
   {
@@ -534,11 +585,33 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     text: "Prévenez votre responsable tout de suite, même pour une petite blessure. En cas d'urgence, appelez le 15 ou le 112.",
   },
   {
-    words: ["payé quand", "quand je suis payé", "date de paie", "salaire pas reçu", "pas été payé"],
+    words: [
+      "payé quand",
+      "quand je suis payé",
+      "date de paie",
+      "salaire pas reçu",
+      "pas été payé",
+      "pas reçu mon virement",
+      "pas reçu mon salaire",
+      "virement pas arrivé",
+    ],
     text: "ALTAIR ne verse pas les salaires. Demandez la date du virement à votre responsable.",
   },
   {
-    words: ["harcèlement", "harcelé", "harcelée", "agression", "agressé", "agressée"],
+    words: [
+      "harcèlement",
+      "harcelé",
+      "harcelée",
+      "agression",
+      "agressé",
+      "agressée",
+      "me parle mal",
+      "me crie dessus",
+      "m'insulte",
+      "insulté",
+      "insultée",
+      "me menace",
+    ],
     text: "Ne gardez pas cela pour vous : parlez-en à une personne de confiance, à la médecine du travail ou à l'inspection du travail. En danger, appelez le 17.",
   },
   {
@@ -561,6 +634,52 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   {
     words: ["temps de pause", "droit à une pause", "ma pause", "pause"],
     text: "La loi donne au moins 20 minutes de pause dès 6 heures de travail, et 30 minutes après 4 h 30 si vous êtes mineur. L'heure se décide avec votre responsable.",
+  },
+  {
+    words: ["férié payé", "férié je suis payé", "fériés payés", "nuit payée", "nuit sont payées", "nuit majorée"],
+    when: (asked) => mayDayPay.test(asked),
+    text: "Le 1er mai travaillé est payé double : c'est la loi. Pour les autres jours fériés et la nuit, cela dépend de votre contrat et de la convention : demandez à votre responsable.",
+    guide: "voir-mes-heures",
+  },
+  {
+    words: [
+      "payé en espèces",
+      "payée en espèces",
+      "payé en liquide",
+      "payée en liquide",
+      "salaire en liquide",
+      "salaire en espèces",
+    ],
+    text: "ALTAIR ne verse pas les salaires. Jusqu'à 1 500 € par mois, vous pouvez demander à être payé en espèces ; au-dessus, c'est un virement ou un chèque. Parlez-en à votre responsable.",
+  },
+  {
+    words: ["solde de tout compte"],
+    text: "Votre employeur vous remet le solde de tout compte à la fin du contrat, avec le certificat de travail et l'attestation France Travail. Il ne se demande pas dans ALTAIR : parlez-en à votre responsable.",
+  },
+  {
+    words: ["plus d'heures", "faire plus d'heure", "travailler plus"],
+    unless: ["plus d'heures que", "plus que prévu"],
+    text: "Vos heures sont fixées par votre contrat. Pour en faire plus, demandez à votre responsable : c'est lui qui fait le planning.",
+  },
+  {
+    words: ["borne ne me reconnaît pas", "pas sur la borne", "pas dans la borne", "ne me trouve pas sur la borne"],
+    text: "La borne montre les personnes en poste dans le restaurant. Votre nom manque ? Dites-le à votre responsable, avec votre heure d'arrivée : il peut la noter.",
+  },
+  {
+    words: [
+      "qui voit mes",
+      "qui peut voir mes",
+      "voient mes",
+      "voit mon salaire",
+      "voient mon salaire",
+      "voir mon salaire",
+    ],
+    unless: ["horaire", "horaires", "heures"],
+    text: "Votre responsable, la direction et les personnes qu'elle a choisies voient votre fiche. Vos collègues voient votre nom, votre poste et vos horaires, jamais votre salaire ni vos papiers.",
+  },
+  {
+    words: ["prend ma photo", "prend une photo", "me prend en photo", "photo de la borne", "photo quand je pointe"],
+    text: "La borne peut prendre une photo quand vous pointez, si votre restaurant l'a choisi : elle montre que c'est bien vous. Elle est effacée au bout de 31 jours.",
   },
   ...NOT_IN_ALTAIR,
 ];
@@ -588,6 +707,8 @@ export const salarieHelp = (teamOpen: boolean): { guides: readonly HelpGuide[]; 
           },
         ],
       };
+/** La réponse aux questions en anglais est en anglais : le lecteur d'écran doit changer de voix. */
+export const answerLang = (text: string) => (text.startsWith("ALTAIR is ") ? "en" : undefined);
 /** Demande qu'ALTAIR ne couvre pas (« pourboire ») : la recherche générale le dit aussi, au lieu de « Aucun résultat ». */
 export const missingAnswer = (q: string): string | null => missingFor(` ${searchKey(q)} `, NOT_IN_ALTAIR)?.text ?? null;
 /** Clé d'un mot des réponses, calculée une fois : elle était refaite pour toutes les réponses à chaque question. */

@@ -122,7 +122,11 @@ export async function requestAbsence(
   const v = absenceRequestSchema.parse(input);
   const end = v.endDate ? isoDate.parse(v.endDate) : v.startDate;
   if (end < v.startDate) throw new SpaceError("La fin précède le début.");
-  if (v.startDate < todayParis()) throw new SpaceError("La date de début est passée.");
+  const today = todayParis();
+  if (v.startDate < today) throw new SpaceError("La date de début est passée.");
+  // « 2072 » tapé pour « 2027 » : la demande partait, et restait en attente sans que personne ne la voie au planning.
+  if (v.startDate > `${Number(today.slice(0, 4)) + 2}${today.slice(4)}`)
+    throw new SpaceError(`Le ${frDay(v.startDate)} est dans plus de deux ans : vérifiez l'année.`);
   const days = Math.round((Date.parse(end) - Date.parse(v.startDate)) / 86_400_000) + 1;
   if (days > MAX_REQUEST_DAYS) throw new SpaceError(`${MAX_REQUEST_DAYS} jours au maximum par demande.`);
   if (v.part !== "journee" && end !== v.startDate) throw new SpaceError("Une demi-journée porte sur un seul jour.");

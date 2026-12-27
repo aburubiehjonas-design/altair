@@ -1,5 +1,6 @@
 /** Audit 360°, chantier 06, tour 5 : rappels de pannes et d'entretien (accueil et cloche). Données fictives. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { setPreference } from "@/lib/services/core/notification-preferences";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -130,6 +131,15 @@ describe("rappels de pannes et d'entretien", () => {
   it("cloche : après deux jours, une fois par semaine, le devis seulement pour la direction, jamais de montant", async () => {
     expect(await runMaintenanceReminders(now, 11)).toBe(0);
     expect(await runMaintenanceReminders(later, 3)).toBe(0);
+    // C16-217 : sujet coupé par tous, elle n'est pas notée comme envoyée et repart ensuite.
+    const cut = async (enabled: boolean) => {
+      for (const who of [A.ctx, chef])
+        for (const channel of ["in_app", "email", "push"] as const)
+          await setPreference(who, { category: "maintenance", channel, enabled });
+    };
+    await cut(false);
+    expect(await runMaintenanceReminders(later, 11)).toBe(0);
+    await cut(true);
     expect(await runMaintenanceReminders(later, 11)).toBe(1);
     const [boss] = await bell(A.ctx.userId),
       [c] = await bell(chef.userId);

@@ -159,7 +159,7 @@ export default async function DatabaseSourcesPage() {
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-sm text-muted">{pluriel(num(d.tablets), "tablette appairée")} en service.</p>
+          <p className="mt-3 text-sm text-muted">{pluriel(num(d.tablets), "tablette reliée")} en service.</p>
         </Card>
       </div>
     </>

@@ -122,10 +122,10 @@ export async function saveTabletPushAction(input: { platform: string; token: str
   const t = await currentTablet();
   const app = storeAppFromUserAgent((await headers()).get("user-agent"));
   if (!t || t.device.mode !== "haccp" || app?.code !== "haccp")
-    return { status: "error", message: "Seulement depuis l'appli ALTAIR - HACCP appairée." };
+    return { status: "error", message: "Seulement depuis l'appli ALTAIR - HACCP reliée au restaurant." };
   try {
     const serviceUserId = await tabletServiceUser(t.device.id);
-    if (!serviceUserId) return { status: "error", message: "Appareil introuvable : appairez-le à nouveau." };
+    if (!serviceUserId) return { status: "error", message: "Appareil introuvable : reliez-le à nouveau." };
     await saveNativePushSubscription(
       { ...t.ctx, userId: serviceUserId },
       {
