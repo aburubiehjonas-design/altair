@@ -13,6 +13,9 @@ export const PMS_STATUS_LABEL: Record<PmsStatus, string> = {
   a_valider: "À valider",
   manquant: "Donnée manquante",
 };
+/** Plan validé et inchangé : le responsable a adopté les textes types, plus rien n'est « à valider » (C01-337). */
+export const pmsStatusLabel = (s: PmsStatus, adopted: boolean) =>
+  adopted && s === "a_valider" ? "Validé" : PMS_STATUS_LABEL[s];
 
 export type PmsBlock =
   | { kind: "text"; text: string }
