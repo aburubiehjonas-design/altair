@@ -17,6 +17,7 @@ import {
  * Le bon guide sortait en premier 57 fois sur 100. Une question d'ici qui change de réponse se regarde à la main.
  */
 const GERANT: Record<string, string[]> = {
+  "commander-pour-plusieurs-restaurants": ["la commande groupée n'est pas partie"],
   "relier-les-ventes-aux-fiches": ["le café n'est pas un plat dans mes ventes"],
   "appeler-le-depanneur": ["c'est qui le dépanneur de la hotte"],
   "verifier-les-durees-de-travail": ["il fait 45 heures cette semaine c'est légal"],
@@ -206,7 +207,11 @@ const GERANT: Record<string, string[]> = {
     "mois de novembre catastrophique",
     "impot sur les societes",
   ],
-  "completer-une-donnee-manquante": ["pourquoi il est écrit donnée manquante", "le chiffre est faux"],
+  "completer-une-donnee-manquante": [
+    "pourquoi mon bénéfice est vide",
+    "pourquoi il est écrit donnée manquante",
+    "le chiffre est faux",
+  ],
   "demander-un-chiffre": [
     "mon chiffre d'affaires d'hier",
     "combien j'ai fait ce mois ci",
@@ -230,7 +235,7 @@ const GERANT: Record<string, string[]> = {
   "suivre-la-tresorerie": ["combien il me reste en banque", "la banque ne se met pas à jour"],
   "prevoir-la-tva": ["la tva du mois"],
   "faire-un-dossier-pour-la-banque": ["la banque me demande un prévisionnel"],
-  "faire-une-facture-client": ["un client demande une facture"],
+  "faire-une-facture-client": ["envoyer la facture au client par mail", "un client demande une facture"],
   "suivre-les-factures-client": ["une societe ne m'a pas reglé", "relance impayé"],
   "repondre-a-un-avis": [
     "j'ai eu un avis une étoile",
@@ -330,9 +335,17 @@ const GERANT: Record<string, string[]> = {
   "voir-le-cout-de-lequipe": ["combien coûte vraiment une heure de travail", "combien me coute mon personnel"],
   "faire-signer-un-contrat": ["faire un contrat"],
   "relancer-une-signature": ["le salarié n'a pas signé son contrat", "renvoyer le contrat a signer"],
-  "distribuer-les-bulletins": ["donner la fiche de paie", "bulletin pas reçu par le salarié"],
+  "distribuer-les-bulletins": [
+    "j'ai déposé les bulletins mais personne ne les voit",
+    "donner la fiche de paie",
+    "bulletin pas reçu par le salarié",
+  ],
   "controler-les-bulletins": ["la fiche de paie est fausse"],
-  "donner-un-acces-a-un-salarie": ["le salarié ne voit pas son planning", "mon employé n'a pas acces a l'appli"],
+  "donner-un-acces-a-un-salarie": [
+    "le salarié n'a pas reçu son lien pour se connecter",
+    "le salarié ne voit pas son planning",
+    "mon employé n'a pas acces a l'appli",
+  ],
   "suivre-les-navigo": ["remboursement carte navigo"],
   "preparer-un-controle-urssaf": ["inspection du travail demain", "registre du personnel pour un contrôle"],
   "suivre-la-bande-dheures": ["heures en trop de la semaine"],
