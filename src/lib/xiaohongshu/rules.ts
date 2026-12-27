@@ -318,7 +318,8 @@ export interface Check {
 }
 const OUTSIDE =
   /微信|wechat|https?:|www\.|\.(?:com|fr|cn|net)\b|\+?\d(?:[\s.-]?\d){8,}|淘宝|抖音|扫码|二维码|加\s?v\b|whatsapp|instagram|facebook|tiktok|\S+@\S+/i;
-const ABSOLUTE = /最(?!近)|第一(?!次)|顶级|唯一|100\s?%|国家级|全网/;
+/** « Parfait », « pour toujours », « prix cassés » ajoutés au tour 85 (guide Sohu de juillet 2026, non officiel : simple conseil). */
+const ABSOLUTE = /最(?!近)|第一(?!次)|顶级|唯一|完美|永久|永不|终身|秒杀|100\s?%|国家级|全网/;
 
 export function checkPost(p: {
   kind: string;

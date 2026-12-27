@@ -1,4 +1,5 @@
 "use client";
+import { memo } from "react";
 /**
  * Lignes de la vue mois de la feuille de présence (audit vitesse du 21/12). Même rendu qu'avant, mais chaque case
  * arrive sous forme de données compactes (déjà calculées côté serveur) au lieu d'un arbre React complet : la page
@@ -60,35 +61,42 @@ export function MonthRows({ rows }: { rows: MonthRowData[] }) {
   return (
     <>
       {(n < rows.length ? rows.slice(0, n) : rows).map((r) => (
-        <tr key={r.id} className="border-b border-border/70" data-presence-row={r.name}>
-          <td className="sticky left-0 z-10 border-b border-border/70 bg-surface px-3 py-1.5">
-            <Link href={`/equipe/${r.id}`} className="font-medium hover:underline">
-              {r.name}
-            </Link>
-            <p className="text-xs text-muted">{r.team}</p>
-            {/* Sous le nom, pas dans une colonne à part : les 31 jours tiennent sur un ordinateur portable (C02-200). */}
-            {r.signature}
-          </td>
-          <td className="num whitespace-nowrap border-b border-l border-border/70 px-2 text-right text-xs leading-tight">
-            <p className="font-semibold">{r.worked}</p>
-            <p className="text-xs text-muted">prévu {r.planned}</p>
-            <p
-              className={cn("text-xs", r.missing ? "font-semibold text-ko-bright" : "text-muted")}
-              title={r.missing ?? undefined}
-            >
-              émargé {r.emarged}/{r.present} j
-            </p>
-          </td>
-          {r.cells.map((c) => (
-            <td
-              key={c.date}
-              className={cn("border-b border-l border-border/70 2xl:px-0.5", c.weekend && "bg-surface-2/40")}
-            >
-              <Cell d={c.d} />
-            </td>
-          ))}
-        </tr>
+        <MonthRow key={r.id} r={r} />
       ))}
     </>
   );
 }
+
+/** Gardée telle quelle pendant que les lignes suivantes s'écrivent. */
+const MonthRow = memo(function MonthRow({ r }: { r: MonthRowData }) {
+  return (
+    <tr className="border-b border-border/70" data-presence-row={r.name}>
+      <td className="sticky left-0 z-10 border-b border-border/70 bg-surface px-3 py-1.5">
+        <Link href={`/equipe/${r.id}`} className="font-medium hover:underline">
+          {r.name}
+        </Link>
+        <p className="text-xs text-muted">{r.team}</p>
+        {/* Sous le nom, pas dans une colonne à part : les 31 jours tiennent sur un ordinateur portable (C02-200). */}
+        {r.signature}
+      </td>
+      <td className="num whitespace-nowrap border-b border-l border-border/70 px-2 text-right text-xs leading-tight">
+        <p className="font-semibold">{r.worked}</p>
+        <p className="text-xs text-muted">prévu {r.planned}</p>
+        <p
+          className={cn("text-xs", r.missing ? "font-semibold text-ko-bright" : "text-muted")}
+          title={r.missing ?? undefined}
+        >
+          émargé {r.emarged}/{r.present} j
+        </p>
+      </td>
+      {r.cells.map((c) => (
+        <td
+          key={c.date}
+          className={cn("border-b border-l border-border/70 2xl:px-0.5", c.weekend && "bg-surface-2/40")}
+        >
+          <Cell d={c.d} />
+        </td>
+      ))}
+    </tr>
+  );
+});

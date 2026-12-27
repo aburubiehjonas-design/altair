@@ -34,6 +34,8 @@ export type CodeMap = {
   largestServices: { path: string; lines: number }[];
   measures: CodeMeasures;
   docs: CodeDoc[];
+  /** À quoi sert chaque table de la base (absent d'une carte produite avant le 27/12/2026). */
+  tables?: Record<string, string>;
 };
 
 /** Nom du fichier produit par `pnpm code:map` (à la racine de l'application, ou `ALTAIR_CODE_MAP`). */
@@ -64,6 +66,9 @@ export async function loadCodeMap(file = process.env.ALTAIR_CODE_MAP || CODE_MAP
     return null;
   }
 }
+
+/** Rôle de chaque table, vide si la carte n'a pas été produite. */
+export const loadTableRoles = async (): Promise<Record<string, string>> => (await loadCodeMap())?.tables ?? {};
 
 /** Lien vers un fichier du dépôt public. */
 export const repoUrl = (path: string) =>

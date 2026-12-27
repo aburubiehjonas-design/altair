@@ -6,7 +6,11 @@ import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { checklistRunPdf, receptionPdf } from "@/lib/services/haccp/haccp-fiches-pdf";
 import { saveChecklistTemplate, submitChecklist } from "@/lib/services/haccp/haccp-listes-controle";
-import { cancelReceptionControl, createReceptionControl } from "@/lib/services/haccp/haccp-livraisons";
+import {
+  cancelReceptionControl,
+  createReceptionControl,
+  savedLineReasons,
+} from "@/lib/services/haccp/haccp-livraisons";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 vi.mock("server-only", () => ({}));
@@ -52,12 +56,34 @@ afterAll(async () => {
   await pool.end();
 });
 
+describe("raisons sous « Non conforme » (C01-339)", () => {
+  it("température, date, emballage et étiquette sont dits ; rien pour une ligne conforme", () => {
+    const at = new Date("2026-12-20T09:00:00Z");
+    const l = { label: "Saumon", conform: false, temperature: "9", tempMax: "2", dlc: "2026-12-19" };
+    expect(savedLineReasons({ ...l, packagingOk: false, labelOk: false }, at)).toEqual([
+      "Température trop élevée",
+      "DLC dépassée",
+      "Emballage abîmé",
+      "Étiquetage absent ou illisible",
+    ]);
+    expect(savedLineReasons({ ...l, conform: true, packagingOk: true, labelOk: true }, at)).toEqual([]);
+  });
+});
+
 describe("fiches HACCP ouvertes depuis l'appli", () => {
   it("réception : fournisseur, produit, écart et action corrective", async () => {
     const f = await receptionPdf(A.ctx, reception, "Fiches");
     expect(f.fileName).toMatch(/^Réception Marée fictive \d\d-\d\d-\d{4}\.pdf$/);
     const t = await read(f);
-    for (const x of ["Bistrot fictif", "Marée fictive", "Saumon frais", "9 °C", "Non conforme", "avoir demandé"])
+    for (const x of [
+      "Bistrot fictif",
+      "Marée fictive",
+      "Saumon frais",
+      "9 °C",
+      "Non conforme",
+      "Température trop",
+      "avoir demandé",
+    ])
       expect(t).toContain(x);
     expect(t).not.toContain("annulé");
   });

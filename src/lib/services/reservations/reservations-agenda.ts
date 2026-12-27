@@ -26,12 +26,13 @@ function servicesForDay(services: ServiceRow[], exceptions: ExceptionRow[], day:
     .map((s) => {
       const own = ex.filter((e) => e.serviceId === s.id);
       const closed = !!dayClosed || own.some((e) => e.closed);
-      const override = own.find((e) => !e.closed && e.serviceCapacity);
+      // Limite de l'équipe et places gardées pour un groupe le même jour : la plus petite compte (CA04-10).
+      const limits = own.flatMap((e) => (!e.closed && e.serviceCapacity ? [e.serviceCapacity] : []));
       return {
         service: s,
         closed,
         closedNote: (dayClosed ?? own.find((e) => e.closed))?.note ?? null,
-        serviceCapacity: override?.serviceCapacity ?? s.serviceCapacity,
+        serviceCapacity: limits.length ? Math.min(...limits) : s.serviceCapacity,
       };
     });
 }

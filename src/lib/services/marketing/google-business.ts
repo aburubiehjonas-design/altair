@@ -7,10 +7,8 @@
  * Déconnexion : celle du compte Google (google-account.ts), qui annule les publications, efface la publication automatique et
  * retire les avis lus chez Google dans la même transaction (google-review-cleanup, ADR-073, ADR-142).
  */
-import { and, count, desc, eq, inArray, isNotNull, isNull, like, lt, max, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, like, or } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { reputationPolicyFor, reviewRecipients } from "@/lib/services/marketing/reputation-policy";
-import { ALERT_ROLES } from "@/lib/services/marketing/avis-auto-commun";
 import {
   PermissionDeniedError,
   assertPermission,
@@ -23,16 +21,11 @@ import {
   isLocationName,
   listAccounts,
   listLocations,
-  listReviews,
   mapReview,
   type GoogleFetcher,
   type GoogleLocation,
 } from "@/lib/google/business";
-import { RECHECK_DAYS, REPLY_NOT_VISIBLE } from "@/lib/google/moderation";
-import { sensitiveTopics } from "@/lib/reputation/reply-safety";
-import { levelOf, reviewFingerprint, type Level } from "@/lib/reputation/rules";
-import { fetchInsights, locationId } from "@/lib/google/insights";
-import { CLOSED_LABELS, closedStatus } from "@/lib/seo/opening-ld";
+import { locationId } from "@/lib/google/insights";
 import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
@@ -74,14 +67,14 @@ import {
 import { recheckPublished } from "@/lib/services/marketing/google-moderation";
 import { recordGoogleRating } from "@/lib/services/marketing/review-platforms";
 import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
+import { notifyListingClosed, repliesBack } from "@/lib/services/marketing/google-avis-changements";
+import { enregistrerAvis, type Passe } from "@/lib/services/marketing/google-avis-enregistrement";
+import { lireFicheGoogle } from "@/lib/services/marketing/google-avis-lecture";
 
 export { GoogleError, GOOGLE_PROVIDER };
-const C = schema.integrationConnections,
-  V = schema.reviews;
+const C = schema.integrationConnections;
 /** Bouton existant « Se connecter avec Google » (Comptes à relier) : seule façon de relier Google à ALTAIR. */
 export const GOOGLE_CONNECT_HREF = "/administration/connexions";
-/** Intervalle minimal entre deux relevés des chiffres de la fiche (API Performance : données journalières). */
-export const INSIGHTS_INTERVAL_MS = 12 * 3_600_000;
 
 async function orgIsDemo(organizationId: string, dbx: DB) {
   const [o] = await dbx
@@ -349,87 +342,15 @@ export async function syncGoogleReviews(
     truncated: false,
   };
   try {
-    const token = await accessToken(ctx.organizationId, dbx, f, now);
-    const [last] = await dbx
-      .select({ at: max(V.externalUpdatedAt) })
-      .from(V)
-      .where(
-        and(
-          eq(V.organizationId, ctx.organizationId),
-          eq(V.establishmentId, establishmentId),
-          eq(V.source, "google"),
-          isNotNull(V.externalId),
-        ),
-      );
-    const since = last?.at ? new Date(new Date(last.at).getTime() - 86_400_000) : null;
     const prevCfg = (conn.publicConfig ?? {}) as GoogleEstConfig;
-    const recent = await listReviews(token, location, { since }, f);
-    const { rating } = recent;
-    // Avis plus anciens que ceux d'une lecture (1 000 au plus) : chaque synchronisation reprend 1 000 avis plus loin, là où la
-    // précédente s'est arrêtée, jusqu'au dernier (`backfillDone`). Une fiche déjà lue avant v0.303 avec moins d'avis dans ALTAIR
-    // que chez Google relit une fois depuis le début pour obtenir le jeton de reprise. Erreur : la reprise
-    // réessaie aux lectures suivantes, puis s'arrête après 3 échecs de suite (K-388) ; la lecture des nouveaux avis n'est pas touchée.
-    let backfillToken = prevCfg.backfillToken ?? null,
-      backfillDone = prevCfg.backfillDone === true,
-      backfillError: string | null = null,
-      backfillFailures = 0;
-    let older: Record<string, unknown>[] = [];
-    try {
-      if (backfillToken) {
-        const b = await listReviews(token, location, { pageToken: backfillToken }, f);
-        older = b.items;
-        backfillToken = b.nextPageToken;
-        backfillDone = !backfillToken;
-      } else if (!backfillDone && !since) {
-        backfillToken = recent.nextPageToken;
-        backfillDone = !backfillToken;
-      } else if (!backfillDone && rating) {
-        const [cnt] = await dbx
-          .select({ n: count() })
-          .from(V)
-          .where(
-            and(
-              eq(V.organizationId, ctx.organizationId),
-              eq(V.establishmentId, establishmentId),
-              eq(V.source, "google"),
-              isNotNull(V.externalId),
-            ),
-          );
-        if (Number(cnt?.n ?? 0) < rating.total) {
-          const full = await listReviews(token, location, {}, f);
-          older = full.items;
-          backfillToken = full.nextPageToken;
-        }
-        backfillDone = !backfillToken;
-      }
-    } catch (e) {
-      backfillError = safeError(e);
-      backfillFailures = (prevCfg.backfillFailures ?? 0) + 1;
-      if (backfillFailures >= 3) {
-        backfillToken = null;
-        backfillDone = true;
-      }
-    }
-    const items = [...recent.items, ...older];
-    // Chiffres de la fiche : au plus toutes les 12 heures ; une erreur ici n'empêche pas la lecture des avis.
-    let insights = prevCfg.insights ?? null,
-      insightsError = prevCfg.insightsError ?? null;
-    // Relue aussi tout de suite si la fiche gardée date d'avant le lien d'avis (v0.303) ou les liens de la fiche (v0.430).
-    let insightsRefresh = prevCfg.insightsRefresh === true;
-    if (
-      !insights ||
-      insightsRefresh ||
-      now.getTime() - Date.parse(insights.fetchedAt) > INSIGHTS_INTERVAL_MS ||
-      (insights.info && (insights.info.reviewUri === undefined || insights.info.links === undefined))
-    ) {
-      try {
-        insights = await fetchInsights(token, location, todayParis(now), now, f, prevCfg.insights ?? null);
-        insightsError = null;
-        insightsRefresh = false;
-      } catch (e) {
-        insightsError = safeError(e);
-      }
-    }
+    const lu = await lireFicheGoogle(
+      { organizationId: ctx.organizationId, establishmentId, location, prevCfg },
+      now,
+      dbx,
+      f,
+    );
+    const { items, rating, insights, insightsError, backfillToken, backfillDone, backfillError, backfillFailures } = lu;
+    let { insightsRefresh } = lu;
     result.truncated = !!backfillToken;
     const mapped = items.map(mapReview);
     result.errors = mapped.filter((m) => !m).length;
@@ -454,176 +375,12 @@ export async function syncGoogleReviews(
       // Fiche modifiée depuis ALTAIR pendant la lecture : les infos lues avant sont à relire.
       if (((cur.publicConfig ?? {}) as GoogleEstConfig).insightsRefresh && !prevCfg.insightsRefresh)
         insightsRefresh = true;
-      const inserted: { id: string; rating: number; reviewedOn: string; source: string }[] = [];
+      const inserted: Passe["inserted"] = [];
       const fresh: NewGoogleReview[] = [];
       const answered = mapped.flatMap((g) => (g?.reply ? [g.externalId] : []));
       await repliesBack(tx, ctx.organizationId, establishmentId, answered, now);
-      for (const g of mapped) {
-        if (!g) continue;
-        const reply = g.reply
-          ? { replyText: g.reply.text, repliedAt: g.reply.at, repliedBy: null, replyOrigin: "google" }
-          : {};
-        const [same] = await tx
-          .select()
-          .from(V)
-          .where(
-            and(
-              eq(V.organizationId, ctx.organizationId),
-              eq(V.establishmentId, establishmentId),
-              eq(V.source, "google"),
-              eq(V.externalId, g.externalId),
-            ),
-          );
-        if (same) {
-          const changed =
-            same.rating !== g.rating ||
-            same.text !== g.text ||
-            same.author !== g.author ||
-            same.externalUpdatedAt?.getTime() !== g.externalUpdatedAt.getTime();
-          const copyReply = !!g.reply && !same.replyText;
-          // Réponse changée directement sur Google depuis celle qu'ALTAIR connaît : la version en ligne fait foi.
-          const newerReply =
-            !!g.reply &&
-            !!same.replyText &&
-            (same.replyOrigin === "auto" || same.replyOrigin === "google") &&
-            same.replyText !== g.reply.text &&
-            (!same.repliedAt || g.reply.at > same.repliedAt);
-          // Photo ajoutée, retirée ou remplacée par le client : l'adresse enregistrée suit celle de Google.
-          const photoKey = (l: typeof g.photos | null) =>
-            JSON.stringify((l ?? []).map((x) => [x.url, x.label, x.video]));
-          const newPhotos = photoKey(g.photos) !== photoKey(same.photos);
-          if (!g.reply && same.replyText) await replyRemoved(tx, same, now);
-          if (!changed && !copyReply && !newerReply && !newPhotos) continue;
-          await tx
-            .update(V)
-            .set({
-              rating: g.rating,
-              text: g.text,
-              author: g.author,
-              externalUpdatedAt: g.externalUpdatedAt,
-              externalName: g.externalName ?? same.externalName,
-              photos: g.photos,
-              ...(copyReply || newerReply ? reply : {}),
-            })
-            .where(eq(V.id, same.id));
-          // Sujet sensible (hygiène, intoxication…) ajouté par le client dans un avis déjà lu.
-          const known = new Set(sensitiveTopics(same.text).map((t) => t.code));
-          const topics = sensitiveTopics(g.text).filter((t) => !known.has(t.code));
-          if (same.rating !== g.rating || topics.length)
-            await reviewRewritten(tx, ctx.organizationId, establishmentId, same.id, {
-              from: same.rating,
-              to: g.rating,
-              topics: topics.map((t) => t.label),
-              answered: !!(same.replyText || g.reply),
-              settled: !!g.reply && g.reply.at > g.externalUpdatedAt,
-            });
-          if (copyReply) await cancelPending(tx, same.id, now);
-          else if ((same.rating !== g.rating || same.text !== g.text) && !same.replyText) {
-            // Avis réécrit, même note : seule la réponse prévue par ALTAIR est refaite (un avis devenu sensible est retenu) ;
-            // celle qu'une personne a relue reste.
-            // Note modifiée chez Google : la réponse prévue (rédigée pour l'ancienne note) est retirée, puis refaite pour la nouvelle
-            // note (modèle, mots interdits, délai du niveau) si ce niveau est activé.
-            const gone = await tx
-              .delete(schema.reviewPublications)
-              .where(
-                and(
-                  eq(schema.reviewPublications.reviewId, same.id),
-                  eq(schema.reviewPublications.organizationId, ctx.organizationId),
-                  inArray(schema.reviewPublications.status, ["scheduled", "failed", "blocked"]),
-                  same.rating === g.rating ? isNull(schema.reviewPublications.requestedBy) : undefined,
-                ),
-              )
-              .returning({ status: schema.reviewPublications.status, rating: schema.reviewPublications.rating });
-            if (gone.length) {
-              await writeAudit(tx, {
-                organizationId: ctx.organizationId,
-                userId: ctx.userId,
-                action:
-                  same.rating === g.rating ? "review.autopublish_text_changed" : "review.autopublish_rating_changed",
-                entityType: "review",
-                entityId: same.id,
-                before: { rating: gone[0]!.rating, status: gone[0]!.status },
-                after: { rating: g.rating },
-              });
-              fresh.push({
-                id: same.id,
-                rating: g.rating,
-                author: g.author,
-                text: g.text,
-                createdAt: g.createdAt,
-                hasReply: false,
-              });
-            }
-          }
-          result.updated++;
-          continue;
-        }
-        // Avis saisi ou importé à la main (même contenu) : rattaché, sans doublon.
-        const fp = reviewFingerprint({
-          source: "google",
-          reviewedOn: g.reviewedOn,
-          rating: g.rating,
-          author: g.author,
-          text: g.text,
-        });
-        const [manual] = await tx
-          .select()
-          .from(V)
-          .where(
-            and(
-              eq(V.organizationId, ctx.organizationId),
-              eq(V.establishmentId, establishmentId),
-              eq(V.fingerprint, fp),
-              isNull(V.externalId),
-            ),
-          );
-        if (manual) {
-          await tx
-            .update(V)
-            .set({
-              externalId: g.externalId,
-              externalName: g.externalName,
-              externalUpdatedAt: g.externalUpdatedAt,
-              photos: g.photos,
-              ...(g.reply && !manual.replyText ? reply : {}),
-            })
-            .where(eq(V.id, manual.id));
-          result.linked++;
-          continue;
-        }
-        // Nouvel avis : empreinte propre à l'identifiant Google (deux avis anonymes identiques le même jour restent distincts).
-        const [r] = await tx
-          .insert(V)
-          .values({
-            organizationId: ctx.organizationId,
-            establishmentId,
-            source: "google",
-            reviewedOn: g.reviewedOn,
-            rating: g.rating,
-            author: g.author,
-            text: g.text,
-            fingerprint: `google:${g.externalId}`,
-            externalId: g.externalId,
-            externalName: g.externalName,
-            externalUpdatedAt: g.externalUpdatedAt,
-            photos: g.photos,
-            createdBy: ctx.userId,
-            ...reply,
-          })
-          .onConflictDoNothing()
-          .returning({ id: V.id, rating: V.rating, reviewedOn: V.reviewedOn, source: V.source });
-        if (!r) continue;
-        result.added++;
-        inserted.push(r);
-        fresh.push({
-          id: r.id,
-          rating: g.rating,
-          author: g.author,
-          text: g.text,
-          createdAt: g.createdAt,
-          hasReply: !!g.reply,
-        });
-      }
+      const passe: Passe = { tx, ctx, establishmentId, now, result, inserted, fresh };
+      for (const g of mapped) if (g) await enregistrerAvis(passe, g);
       if (inserted.length)
         await applyReviewRules(
           tx,
@@ -678,216 +435,75 @@ export async function syncGoogleReviews(
     const error = safeError(e);
     if (e instanceof ListingChangedError) return { ...result, error };
     if (!(e instanceof GoogleError)) console.error("[google] synchronisation", establishmentId, e);
-    // L'erreur reste sur CETTE fiche : un refus de Google sur une fiche (ou un quota passager) ne coupe jamais les autres
-    // établissements ni la connexion du compte. Seul un accès retiré par Google (`invalid_grant`) met le compte en erreur.
-    const prev = (conn.publicConfig ?? {}) as GoogleEstConfig;
-    // Refus durable (droits, fiche introuvable) : les personnes qui gèrent les connexions sont prévenues une seule fois.
-    const lasting = e instanceof GoogleError && ((e.code === "no_access" && e.detail === "rights") || e.status === 404);
-    const alert = lasting && !prev.accessAlertAt;
-    await dbx.transaction(async (tx) => {
-      const [mine] = await tx.select().from(C).where(eq(C.id, conn.id)).for("update");
-      if (!mine || locationOf(mine) !== location) return; // l'erreur concernait l'ancienne fiche
-      await tx
-        .update(C)
-        .set({
-          lastError: error,
-          lastSyncAt: now,
-          ...(alert
-            ? {
-                publicConfig: {
-                  ...(mine.publicConfig as GoogleEstConfig),
-                  accessAlertAt: now.toISOString(),
-                } satisfies GoogleEstConfig,
-              }
-            : {}),
-        })
-        .where(eq(C.id, conn.id));
-      if (alert)
-        await notify(tx, ctx.organizationId, await connectManagers(tx, ctx.organizationId), {
-          kind: "avis_alerte",
-          title: `Fiche Google non lue : ${prev.title ?? "un établissement"}`,
-          body: `${error} Les autres établissements continuent. Vérifiez la fiche choisie dans Réglages › Connexions.`,
-          href: "/administration/connexions",
-        });
-      // Journal : seulement quand l'erreur change (sinon une ligne par minute tant qu'elle dure).
-      if (conn.lastError !== error)
-        await writeAudit(tx, {
-          organizationId: ctx.organizationId,
-          userId: ctx.userId,
-          action: "google.sync",
-          entityType: "establishment",
-          entityId: establishmentId,
-          after: { ...result, error },
-        });
-    });
+    await noterErreur(e, error, { ctx, conn, location, establishmentId, result, now, dbx });
     return { ...result, error };
   }
 }
 
-/**
- * Fiche passée « fermée » sur Google (tour 81) : Google le décide parfois seul, sur la suggestion d'un internaute, et les
- * clients ne viennent plus. Prévenu une fois, au changement ; l'alerte reste sur Aujourd'hui tant que la fiche est fermée.
+/** L'erreur reste sur CETTE fiche : un refus de Google sur une fiche (ou un quota passager) ne coupe jamais les autres
+ * établissements ni la connexion du compte. Seul un accès retiré par Google (`invalid_grant`) met le compte en erreur.
  */
-async function notifyListingClosed(
-  tx: Tx,
-  organizationId: string,
-  establishmentId: string,
-  before: { openStatus: string | null } | null | undefined,
-  after: { openStatus: string | null } | null | undefined,
+async function noterErreur(
+  e: unknown,
+  error: string,
+  {
+    ctx,
+    conn,
+    location,
+    establishmentId,
+    result,
+    now,
+    dbx,
+  }: {
+    ctx: AccessContext;
+    conn: typeof C.$inferSelect;
+    location: string;
+    establishmentId: string;
+    result: GoogleSyncResult;
+    now: Date;
+    dbx: DB;
+  },
 ) {
-  const closed = closedStatus(after?.openStatus);
-  if (!closed || !before || before.openStatus === after!.openStatus) return;
-  const [est] = await tx
-    .select({ name: schema.establishments.name })
-    .from(schema.establishments)
-    .where(eq(schema.establishments.id, establishmentId));
-  const people = await reviewRecipients(tx, organizationId, establishmentId, ALERT_ROLES);
-  await notify(
-    tx,
-    organizationId,
-    people.map((p) => p.id),
-    {
-      kind: "avis_alerte",
-      title: `Google affiche « ${CLOSED_LABELS[closed]} » : ${est?.name ?? "établissement"}`,
-      body: "Si c'est voulu, il n'y a rien à faire. Sinon, rouvrez vite la fiche dans Google Maps : les clients vous croient fermé.",
-      href: `/marketing-aujourdhui?e=${establishmentId}`,
-    },
-  );
-}
-
-/**
- * Note changée par le client. La règle de l'avis suit la nouvelle note. Tombée à 3 étoiles ou moins : les responsables sont
- * prévenus, car rien ne le montrait, surtout quand la réponse déjà en ligne remercie encore pour l'ancienne note.
- * Même chose si un avis de 3 étoiles ou moins parle maintenant d'un sujet sensible (C16-173).
- */
-async function reviewRewritten(
-  tx: Tx,
-  organizationId: string,
-  establishmentId: string,
-  reviewId: string,
-  /** `settled` : réponse écrite sur Google depuis le changement, il n'y a plus rien à revoir. */
-  r: { from: number; to: number; topics: string[]; answered: boolean; settled: boolean },
-) {
-  const policy = (await reputationPolicyFor({ organizationId }, [establishmentId], tx)).get(establishmentId)!;
-  await tx
-    .update(V)
-    .set({ ruleAction: policy.levels[Number(levelOf(r.to)) as Level].action })
-    .where(and(eq(V.id, reviewId), eq(V.organizationId, organizationId)));
-  const lower = r.to < r.from;
-  if ((!lower && !r.topics.length) || r.to > 3 || r.settled) return;
-  const about = r.topics.join(", ");
-  const [est] = await tx
-    .select({ name: schema.establishments.name })
-    .from(schema.establishments)
-    .where(eq(schema.establishments.id, establishmentId));
-  const people = await reviewRecipients(tx, organizationId, establishmentId, ALERT_ROLES);
-  await notify(
-    tx,
-    organizationId,
-    people.map((p) => p.id),
-    {
-      kind: "avis_alerte",
-      title: `${lower ? `Avis passé de ${r.from} à ${r.to} ★` : `Avis sensible (${about})`} : ${est?.name ?? "établissement"}`,
-      body: [
-        r.answered
-          ? `Le client a changé ${lower ? "sa note" : "son avis"} après votre réponse : relisez-la, elle peut encore parler de l'ancien avis.`
-          : `Le client a changé ${lower ? "sa note" : "son avis"}. À lire et à traiter.`,
-        about && `Sujet repéré dans le texte : ${about}.`,
-      ]
-        .filter(Boolean)
-        .join(" "),
-      href: `/reputation/${reviewId}`,
-      establishmentId,
-    },
-  );
-}
-
-/** Google peut mettre un moment à montrer une réponse : rien n'est conclu pendant la première heure. */
-const REPLY_SETTLE_MS = 3_600_000;
-
-/**
- * Avis relu sans réponse alors qu'ALTAIR en affichait une « sur Google ». Écrite par ALTAIR : elle est dite « Plus sur Google »
- * et reste là pour être publiée de nouveau (les 7 premiers jours, `recheckPublished` s'en charge avec le motif du refus).
- * Écrite directement sur Google puis retirée là-bas : l'avis redevient « à répondre », le texte reste au journal.
- */
-async function replyRemoved(tx: Tx, review: typeof V.$inferSelect, now: Date) {
-  if (review.replyOrigin !== "auto" && review.replyOrigin !== "google") return;
-  if (!review.repliedAt || now.getTime() - review.repliedAt.getTime() < REPLY_SETTLE_MS) return;
-  const R = schema.reviewPublications;
-  const [marked] = await tx
-    .update(R)
-    .set({ googleReplyState: "DELETED", lastError: REPLY_NOT_VISIBLE, updatedAt: now })
-    .where(
-      and(
-        eq(R.reviewId, review.id),
-        eq(R.organizationId, review.organizationId),
-        eq(R.status, "published"),
-        sql`${R.googleReplyState} IS DISTINCT FROM 'DELETED'`,
-        or(
-          eq(R.googleReplyState, "APPROVED"),
-          lt(R.publishedAt, new Date(now.getTime() - RECHECK_DAYS * 24 * REPLY_SETTLE_MS)),
-        ),
-      ),
-    )
-    .returning({ id: R.id });
-  const written = review.replyOrigin === "google";
-  if (written)
+  const prev = (conn.publicConfig ?? {}) as GoogleEstConfig;
+  // Refus durable (droits, fiche introuvable) : les personnes qui gèrent les connexions sont prévenues une seule fois.
+  const lasting = e instanceof GoogleError && ((e.code === "no_access" && e.detail === "rights") || e.status === 404);
+  const alert = lasting && !prev.accessAlertAt;
+  await dbx.transaction(async (tx) => {
+    const [mine] = await tx.select().from(C).where(eq(C.id, conn.id)).for("update");
+    if (!mine || locationOf(mine) !== location) return; // l'erreur concernait l'ancienne fiche
     await tx
-      .update(V)
-      .set({ replyText: null, repliedAt: null, repliedBy: null, replyOrigin: null })
-      .where(and(eq(V.id, review.id), eq(V.organizationId, review.organizationId)));
-  if (marked || written)
-    await writeAudit(tx, {
-      organizationId: review.organizationId,
-      userId: null,
-      action: "review.reply_gone",
-      entityType: "review",
-      entityId: review.id,
-      before: { reply: review.replyText, origin: review.replyOrigin },
-    });
-}
-
-/** Réponse de nouveau visible chez Google : l'avertissement « Plus sur Google » est retiré. */
-async function repliesBack(tx: Tx, organizationId: string, establishmentId: string, externalIds: string[], now: Date) {
-  if (!externalIds.length) return;
-  const R = schema.reviewPublications;
-  await tx
-    .update(R)
-    .set({ googleReplyState: "APPROVED", lastError: null, updatedAt: now })
-    .where(
-      and(
-        eq(R.organizationId, organizationId),
-        eq(R.establishmentId, establishmentId),
-        eq(R.status, "published"),
-        eq(R.googleReplyState, "DELETED"),
-        inArray(
-          R.reviewId,
-          tx
-            .select({ id: V.id })
-            .from(V)
-            .where(
-              and(
-                eq(V.organizationId, organizationId),
-                eq(V.establishmentId, establishmentId),
-                eq(V.source, "google"),
-                inArray(V.externalId, externalIds),
-              ),
-            ),
-        ),
-      ),
-    );
-}
-
-async function cancelPending(tx: Tx, reviewId: string, now: Date) {
-  await tx
-    .update(schema.reviewPublications)
-    .set({ status: "cancelled", lastError: "Réponse déjà présente sur Google.", nextAttemptAt: null, updatedAt: now })
-    .where(
-      and(
-        eq(schema.reviewPublications.reviewId, reviewId),
-        inArray(schema.reviewPublications.status, ["scheduled", "failed", "blocked"]),
-      ),
-    );
+      .update(C)
+      .set({
+        lastError: error,
+        lastSyncAt: now,
+        ...(alert
+          ? {
+              publicConfig: {
+                ...(mine.publicConfig as GoogleEstConfig),
+                accessAlertAt: now.toISOString(),
+              } satisfies GoogleEstConfig,
+            }
+          : {}),
+      })
+      .where(eq(C.id, conn.id));
+    if (alert)
+      await notify(tx, ctx.organizationId, await connectManagers(tx, ctx.organizationId), {
+        kind: "avis_alerte",
+        title: `Fiche Google non lue : ${prev.title ?? "un établissement"}`,
+        body: `${error} Les autres établissements continuent. Vérifiez la fiche choisie dans Réglages › Connexions.`,
+        href: "/administration/connexions",
+      });
+    // Journal : seulement quand l'erreur change (sinon une ligne par minute tant qu'elle dure).
+    if (conn.lastError !== error)
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "google.sync",
+        entityType: "establishment",
+        entityId: establishmentId,
+        after: { ...result, error },
+      });
+  });
 }
 
 /* ───────── Planificateur ───────── */

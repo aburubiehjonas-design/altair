@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pluriel } from "@/lib/format/pluriel";
 import { notFound } from "next/navigation";
 import { ChevronDown } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
@@ -205,9 +206,22 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
               ))}
               <LinkedRights links={links}>
                 {groups.map((g) => (
-                  <div key={g.module} className="rounded-xl border border-border bg-surface-2/60 p-4">
-                    <p className="mb-2 text-body font-semibold text-fg">{g.module}</p>
-                    <ul className="space-y-2.5 text-sm">
+                  // Un groupe replié par module (C07-143) : seuls ceux qui diffèrent du rôle s'ouvrent. Une case repliée est envoyée aussi.
+                  <details
+                    key={g.module}
+                    className="group/droits self-start rounded-xl border border-border bg-surface-2/60 px-4"
+                    open={g.items.some((i) => added.has(i.code) || removed.has(i.code))}
+                    data-rights-group
+                  >
+                    <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 text-body font-semibold text-fg [&::-webkit-details-marker]:hidden">
+                      <span className="min-w-0 flex-1">{g.module}</span>
+                      <span className="text-meta font-normal text-muted">{pluriel(g.items.length, "droit")}</span>
+                      <ChevronDown
+                        aria-hidden
+                        className="h-4 w-4 shrink-0 text-muted transition-transform group-open/droits:rotate-180"
+                      />
+                    </summary>
+                    <ul className="space-y-2.5 pb-4 text-sm">
                       {g.items.map((i) => (
                         <li key={i.code}>
                           <label className="flex flex-wrap items-start gap-2" data-permission={i.code}>
@@ -233,7 +247,7 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
                         </li>
                       ))}
                     </ul>
-                  </div>
+                  </details>
                 ))}
               </LinkedRights>
             </ActionForm>

@@ -173,7 +173,7 @@ export function trainingObligationMet(s: Pick<PersonnelStatus, "staff" | "traine
 
 /** Phrase simple pour l'accueil HACCP (tuile « Personnel »). */
 export function personnelHint(s: PersonnelStatus): string {
-  if (s.staff === 0) return "Aucun salarié enregistré";
+  if (s.staff === 0) return "Aucun salarié en poste";
   if (s.missingTraining) return "Personne n'est formé à l'hygiène";
   if (s.renewals.some((r) => r.state === "rappel_depasse")) return "Recyclage à prévoir";
   if (s.toSign.length) return `${pluriel(s.toSign.length, "signature")} des règles à faire`;

@@ -6,6 +6,7 @@
  */
 import { Money } from "@/lib/finance";
 import { addDays } from "@/lib/reservations/rules";
+import { namesParty, quotesNumber } from "./names";
 import { addMonths, categorize, type BankCategory } from "./rules";
 
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -92,21 +93,8 @@ export type TxMatch =
   | { kind: "invoice"; confidence: "sure" | "probable"; invoice: InvoiceCandidate }
   | { kind: "sales"; confidence: "sure" | "probable"; date: string; method: "card" | "cash"; expected: string };
 
-const words = (s: string | null) =>
-  fold(s ?? "")
-    .split(/[^a-z0-9]+/)
-    .filter((w) => w.length >= 3 && !["sas", "sarl", "eurl", "facture", "les", "des", "the"].includes(w));
-/** Numéro de facture entier dans le libellé : la facture « 12 » n'est pas dans « CB 1234 » (C19-064). */
-const quotes = (label: string, number: string) => {
-  const n = fold(number).trim();
-  if (!n) return false;
-  for (let i = label.indexOf(n); i >= 0; i = label.indexOf(n, i + 1))
-    if (!/[a-z0-9]/.test(label[i - 1] ?? "") && !/[a-z0-9]/.test(label[i + n.length] ?? "")) return true;
-  return false;
-};
 /** Le libellé de l'opération dit le numéro de cette facture. */
-export const quotesInvoice = (label: string | null, invoice: InvoiceCandidate) =>
-  !!invoice.number && quotes(fold(label ?? ""), invoice.number);
+export const quotesInvoice = (label: string | null, invoice: InvoiceCandidate) => quotesNumber(label, invoice.number);
 /** Montant arrondi, en clé de recherche (0 et -0 sont le même montant). */
 const amountKey = (m: Money) => {
   const r = m.round();
@@ -155,12 +143,11 @@ export function matchTransaction(
     (c) => !used.has(c.ref) && (!c.date || c.date <= latest),
   );
   if (cands?.length) {
-    const label = fold(tx.label ?? "");
     const scored = cands
       .map((c) => {
         let s = 0;
-        if (c.number && quotes(label, c.number)) s += 2;
-        if (words(c.thirdParty ?? c.label).some((w) => label.includes(w))) s += 1;
+        if (quotesNumber(tx.label, c.number)) s += 2;
+        if (namesParty(tx.label, c.thirdParty ?? c.label)) s += 1;
         if (c.dueDate && daysBetween(c.dueDate, tx.date) <= 3) s += 1;
         return { c, s };
       })

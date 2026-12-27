@@ -251,9 +251,9 @@ export default async function EstablishmentPage({
         <ContractTramesCard ctx={s.ctx} establishmentId={e.id} className="mt-6 max-xl:max-w-3xl" wide />
       )}
       {tab === "signature" && signatory && (
-        <Card className="max-w-3xl" id="signataire">
+        <Card className="max-xl:max-w-3xl" id="signataire">
           <CardTitle hint="Sert à contresigner tous les documents RH de l'établissement">Signataire</CardTitle>
-          <EmployerSignatory establishmentId={e.id} info={signatory} locked={locked} />
+          <EmployerSignatory establishmentId={e.id} info={signatory} locked={locked} wide />
         </Card>
       )}
       {/* RG-10 : suppression à part, tout en bas de la fiche (avant : bouton rouge dans la liste, à côté de « Modifier »). */}

@@ -8,47 +8,17 @@
  * Chaque envoi laisse une ligne d'historique (`notification_deliveries`), sans le texte complet.
  */
 import { createHash, randomUUID } from "node:crypto";
-import { eq, and, inArray, isNull, sql, or, gte, ne, lt, desc } from "drizzle-orm";
+import { eq, and, inArray, isNull, sql, or, gte, lt, desc } from "drizzle-orm";
 import { serviceDayIs } from "@/lib/db/service-day";
-import { serviceDay } from "@/lib/haccp/service-time";
 import { type DB, schema, db as defaultDb } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { pathRemoved } from "@/lib/modules/removed";
 import { viewOf, moduleVisible } from "@/lib/modules/packs";
-import {
-  type Channel,
-  resolveEnabled,
-  categoryOf,
-  type TemplateChannel,
-  type Template,
-  type TemplateVars,
-  renderFor,
-  DEFAULT_TEMPLATES,
-  CHANNEL_CODES,
-} from "@/lib/notify/catalog";
-import { activeSmsProvider } from "@/lib/notify/sms";
-import { pushLogTransport } from "@/lib/notify/push";
-import { ADDRESS_REFUSED } from "@/lib/mail/refus";
+import { type Channel, resolveEnabled, categoryOf, type TemplateVars, CHANNEL_CODES } from "@/lib/notify/catalog";
 import { cutText } from "@/lib/format/couper";
-import {
-  untilMorning,
-  NIGHT_PREF,
-  ON_LEAVE,
-  LEAVE_PREF,
-  BODY_MAX,
-  GROUPED,
-  GROUP_WAIT_MS,
-  NIGHT_OK,
-  waitsForReturn,
-  FULL_LIST,
-  pushLevel,
-} from "@/lib/notify/priority";
-import { devicesForHref } from "@/lib/notify/devices";
-import { linksToNotice, linksToCompany } from "@/lib/notify/company-link";
-import { inSeveralCompanies } from "@/lib/services/core/company-mail";
+import { untilMorning, NIGHT_PREF, LEAVE_PREF, BODY_MAX } from "@/lib/notify/priority";
 import { dropWaiting, WITHOUT_NOTICE } from "@/lib/services/core/notification-waiting";
 import { comptesActifs, organisationOuverte } from "@/lib/services/core/access";
-import { enqueueMailId, mailLimitReached, teamMailConfig } from "@/lib/services/core/mail";
 import { aLieu } from "@/lib/format/lieu";
 import {
   UUID,
@@ -59,23 +29,15 @@ import {
   type DispatchResult,
   N,
   D,
-  refusedAddresses,
   appUrlFallback,
   firstName,
-  validEmail,
-  BAD_ADDRESS,
-  MAIL_LIMIT,
-  NO_BOX,
-  maskPhone,
 } from "@/lib/services/core/notification-commun";
 import { schedulePushFlush, scheduleMailFlush } from "@/lib/services/core/notification-envois";
 import { TEMPLATE_PERMISSION } from "@/lib/services/core/notification-modeles";
+import { REPEAT_MS, dejaPrevenus } from "@/lib/services/core/notification-doublons";
+import { onLeave, reglagesDeLEnvoi } from "@/lib/services/core/notification-reglages";
+import { parEmail, parSms, parTelephone, type Envoi } from "@/lib/services/core/notification-canaux";
 
-/**
- * La même notification (même personne, même texte, même lien) n'est pas renvoyée dans ce délai. Jamais quand l'e-mail porte un
- * contenu à lui (horaires d'un planning) : deux textes identiques dans la cloche peuvent annoncer deux changements.
- */
-const REPEAT_MS = 10 * 60_000;
 export { untilMorning };
 
 /** « ?e= » ajouté au lien d'une liste ; la page d'une fiche (adresse finie par son identifiant) sait déjà d'où elle vient. */
@@ -126,36 +88,6 @@ export async function nightWait(
     .from(P)
     .where(and(eq(P.organizationId, organizationId), eq(P.category, NIGHT_PREF), eq(P.enabled, false)));
   return (userId) => (loud.some((x) => x.userId === userId) ? null : later);
-}
-
-/** Parmi ces personnes, celles qui sont absentes toute la journée (congé, maladie) d'après le planning. */
-export async function onLeave(
-  dbx: DB | Tx,
-  organizationId: string,
-  people: readonly { id: string }[],
-  now = new Date(),
-): Promise<Set<string>> {
-  const A = schema.planningAbsences,
-    E = schema.employees;
-  const rows = await dbx
-    .select({ userId: E.userId })
-    .from(A)
-    .innerJoin(E, eq(E.id, A.employeeId))
-    .where(
-      and(
-        eq(A.organizationId, organizationId),
-        eq(A.date, new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris" }).format(now)),
-        inArray(A.kind, [...ON_LEAVE]),
-        isNull(E.archivedAt),
-        inArray(
-          E.userId,
-          people.map((p) => p.id),
-        ),
-      ),
-    )
-    .groupBy(E.userId)
-    .having(sql`bool_or(${A.part} = 'journee') or count(distinct ${A.part}) = 2`);
-  return new Set(rows.map((r) => r.userId!));
 }
 
 /**
@@ -273,147 +205,41 @@ export async function dispatchNotification(
   }
   const kind = n.kind ?? cat.code;
   const now = new Date();
-  const repeated = new Set(
-    kind === "test" || n.sansDoublon || typeof n.email === "function"
-      ? []
-      : (
-          await dbx
-            .select({ userId: N.userId })
-            .from(N)
-            .where(
-              and(
-                eq(N.organizationId, organizationId),
-                inArray(
-                  N.userId,
-                  people.map((p) => p.id),
-                ),
-                eq(N.kind, kind),
-                eq(N.title, title),
-                body ? eq(N.body, body) : isNull(N.body),
-                href ? eq(N.href, href) : isNull(N.href),
-                gte(N.createdAt, new Date(now.getTime() - REPEAT_MS)),
-                or(isNull(N.readAt), ne(N.readAt, N.createdAt)),
-              ),
-            )
-        ).map((r) => r.userId),
-  );
   // Cloche coupée par la personne : le doublon se reconnaît à la trace de l'envoi, une empreinte du texte et jamais le texte.
   const mark = createHash("sha256")
     .update(`${kind}\n${body}\n${href ?? ""}`)
     .digest("base64url")
     .slice(0, 22);
-  if (kind !== "test" && !n.sansDoublon && typeof n.email !== "function")
-    for (const r of await dbx
-      .select({ userId: D.userId })
-      .from(D)
-      .where(
-        and(
-          eq(D.organizationId, organizationId),
-          inArray(
-            D.userId,
-            people.map((p) => p.id),
-          ),
-          eq(D.channel, "in_app"),
-          eq(D.status, "desactive"),
-          eq(D.title, title),
-          gte(D.createdAt, new Date(now.getTime() - REPEAT_MS)),
-          sql`${D.payload} ->> 'mark' = ${mark}`,
-        ),
-      ))
-      if (r.userId) repeated.add(r.userId);
-  const prefs = await dbx
-    .select()
-    .from(P)
-    .where(
-      and(
-        eq(P.organizationId, organizationId),
-        inArray(P.category, [cat.code, NIGHT_PREF, LEAVE_PREF]),
-        inArray(
-          P.userId,
-          people.map((p) => p.id),
-        ),
-      ),
-    );
-  const saved = (u: string, c: Channel) =>
-    prefs.find((p) => p.userId === u && p.category === cat.code && p.channel === c)?.enabled;
-  const quietNight = (u: string) => prefs.find((p) => p.userId === u && p.category === NIGHT_PREF)?.enabled ?? true;
-  const later = n.nightOk ? null : untilMorning(kind, now);
-  const grouped = GROUPED.has(kind) ? new Date(now.getTime() + GROUP_WAIT_MS) : null;
-  // Attendra le matin si l'envoi, décidé le soir, glisse dans la nuit (nouvel essai, serveur redémarré).
-  const quiet = (u: string) => !n.nightOk && !NIGHT_OK.has(kind) && quietNight(u);
-  const want = (u: string, c: Channel) => resolveEnabled(cat.code, c, saved(u, c));
-  // Personnalisation des modèles retirée (v0.569, demande du porteur du 18/12/2026) : le texte par défaut part toujours ;
-  // les modèles déjà enregistrés sont gardés en base mais plus utilisés.
-  const tpl = (_c: TemplateChannel): Template | null => null;
-  const wantMail = (u: string) => !!n.emailToujours || want(u, "email");
-  const mailByCentre = cat.channels.email.mode === "choice" && n.email !== false;
-  const needsMail = mailByCentre && people.some((p) => wantMail(p.id));
-  // Mot de passe, IBAN, compte visé : ces e-mails ont une réserve quand la boîte ALTAIR est à sa limite (C16-197).
-  const security = cat.code === "securite";
-  const cfg = needsMail ? await teamMailConfig(organizationId, dbx, security ? "securite" : "equipe") : null;
-  const noBox = !needsMail || cfg ? null : (await mailLimitReached(organizationId, dbx)) ? MAIL_LIMIT : NO_BOX;
-  // Démonstration : rien ne part vers un téléphone (cloche seulement).
-  const pushUsers = org?.isDemo && !pushLogTransport() ? [] : people.filter((p) => want(p.id, "push")).map((p) => p.id);
-  const subs = pushUsers.length
-    ? await dbx
-        .select({ id: S.id, userId: S.userId, endpoint: S.endpoint, label: S.label })
-        .from(S)
-        .where(and(eq(S.organizationId, organizationId), inArray(S.userId, pushUsers)))
-    : [];
-  // Personne en congé : le travail de l'équipe reste dans sa cloche, sans e-mail ni sonnerie, à condition qu'un collègue
-  // présent soit prévenu sur son téléphone ou par e-mail. Seule à pouvoir l'être, elle reçoit tout comme d'habitude.
-  const leave =
-    people.length > 1 && waitsForReturn(cat.code, kind) ? await onLeave(dbx, organizationId, people, now) : null;
-  // Une alerte de sécurité et l'essai demandé par la personne tentent toujours l'envoi.
-  const refused =
-    cfg && !n.emailToujours && kind !== "test" && cat.code !== "securite"
-      ? await refusedAddresses(dbx, organizationId, people, now)
-      : new Set<string>();
-  const reachable = (u: string) => (!!cfg && !refused.has(u) && want(u, "email")) || subs.some((s) => s.userId === u);
-  const covered = !!leave?.size && people.some((p) => !leave.has(p.id) && reachable(p.id));
-  const resting = (u: string) =>
-    want(u, "in_app") &&
-    (n.bellOnly?.includes(u) ||
-      (covered && leave!.has(u) && (prefs.find((p) => p.userId === u && p.category === LEAVE_PREF)?.enabled ?? true)));
+  const repeated = await dejaPrevenus(dbx, organizationId, people, n, { kind, title, body, href, mark, now });
+  const reglages = await reglagesDeLEnvoi(dbx, organizationId, people, n, {
+    cat,
+    kind,
+    href,
+    isDemo: org?.isDemo,
+    now,
+  });
+  const { cfg, mailByCentre, mailedToday, resting, want } = reglages;
 
-  const sms = activeSmsProvider();
   const base = { organizationId, category: cat.code, title };
-
-  // Rappel répété dans la journée (il redonne chaque fois toute la liste) : un seul e-mail par jour et par restaurant, la suite
-  // arrive dans la cloche et sur le téléphone. Une journée HACCP sans saisie envoyait huit e-mails à chaque responsable.
-  const onceADay = FULL_LIST.has(kind);
-  const E = schema.emailOutbox;
-  const mailedToday = new Set(
-    cfg && href && onceADay
-      ? (
-          await dbx
-            .select({ userId: D.userId })
-            .from(D)
-            .innerJoin(E, eq(E.id, D.emailOutboxId))
-            .where(
-              and(
-                eq(D.organizationId, organizationId),
-                eq(D.channel, "email"),
-                ne(E.status, "echec"),
-                serviceDayIs(D.createdAt, serviceDay(now)),
-                sql`${D.payload}->>'kind' = ${kind} and ${D.payload}->>'href' = ${href}`,
-              ),
-            )
-        ).map((r) => r.userId)
-      : [],
-  );
-
-  // Leurs liens d'e-mail ouvrent la société de l'alerte.
-  const several = cfg
-    ? await inSeveralCompanies(
-        dbx,
-        people.map((p) => p.id),
-      )
-    : new Set<string>();
 
   // Écrites ensemble à la fin : publier le planning de 100 personnes faisait 300 écritures l'une après l'autre.
   const notices: (typeof N.$inferInsert)[] = [];
   const deliveries: (typeof D.$inferInsert)[] = [];
+  const envoi: Envoi = {
+    dbx,
+    organizationId,
+    orgName: org?.name,
+    n,
+    cat,
+    kind,
+    title,
+    body,
+    href,
+    reglages,
+    base,
+    deliveries,
+    res,
+  };
   for (const p of people) {
     let noticeId: string | null = null;
     if (repeated.has(p.id)) {
@@ -460,118 +286,12 @@ export async function dispatchNotification(
           });
       continue;
     }
+    const personne = { p, noticeId, vars, link };
     // E-mail (seulement si le centre le gère pour ce sujet)
-    if (mailByCentre && !mailedToday.has(p.id)) {
-      if (!wantMail(p.id)) deliveries.push({ ...base, userId: p.id, channel: "email", status: "desactive" });
-      else if (!cfg)
-        deliveries.push({
-          ...base,
-          userId: p.id,
-          channel: "email",
-          status: "indisponible",
-          error: noBox,
-        });
-      else if (refused.has(p.id))
-        deliveries.push({ ...base, userId: p.id, channel: "email", status: "echec", error: ADDRESS_REFUSED });
-      else {
-        const custom = tpl("email");
-        const m = custom
-          ? (({ subject, body: text }) => ({ subject, text }))(renderFor("email", custom, vars))
-          : n.email
-            ? n.email({ firstName: firstName(p.name), link, cfg })
-            : (({ subject, body: text }) => ({ subject, text }))(
-                // Personne de plusieurs sociétés : l'e-mail dit laquelle, comme le téléphone.
-                renderFor("email", DEFAULT_TEMPLATES.email, {
-                  ...vars,
-                  message: several.has(p.id) ? [org?.name, body].filter(Boolean).join(" · ") : body,
-                }),
-              );
-        // La nuit, un e-mail fait sonner le même téléphone : il attend 7 h avec le reste.
-        const wait = quietNight(p.id) ? later : null;
-        // Ouvrir la page de l'alerte depuis l'e-mail la marque comme lue dans la cloche.
-        const said = href && noticeId ? linksToNotice(m.text, cfg.appUrl, href, noticeId) : m.text;
-        const text = `${said}\n\n—\nChoisir les e-mails que je reçois : ${cfg.appUrl}/notifications/preferences`;
-        const id = await enqueueMailId(
-          dbx,
-          organizationId,
-          {
-            kind,
-            to: p.email,
-            subject: m.subject,
-            text: several.has(p.id) ? linksToCompany(text, cfg.appUrl, organizationId) : text,
-            alert: !n.email && !security,
-            security,
-            notBefore: wait,
-          },
-          cfg,
-        );
-        deliveries.push({
-          ...base,
-          userId: p.id,
-          channel: "email",
-          status: id ? "en_attente" : "echec",
-          emailOutboxId: id,
-          notificationId: noticeId,
-          payload:
-            onceADay || quiet(p.id)
-              ? {
-                  body: "",
-                  href,
-                  kind,
-                  ...(quiet(p.id) ? { quiet: true } : {}),
-                  ...(n.email ? { own: true } : {}),
-                  ...(wait && noticeId ? { night: true } : {}),
-                }
-              : n.email
-                ? { body: "", href, own: true }
-                : null,
-          error: id ? null : validEmail(p.email) ? "Limite d'envoi d'e-mails atteinte pour les alertes." : BAD_ADDRESS,
-        });
-        if (id) res.email++;
-      }
-    }
-    // Push : une ligne par appareil, envoyée après la transaction
-    if (cat.channels.push.mode !== "none" && cat.channels.push.mode !== "elsewhere" && want(p.id, "push")) {
-      const m = renderFor("push", tpl("push") ?? DEFAULT_TEMPLATES.push, vars);
-      const mine = subs.filter((x) => x.userId === p.id);
-      for (const s of pushLevel(cat.code, kind) === "urgent" ? mine : devicesForHref(mine, href)) {
-        const wait = quietNight(p.id) ? later : null;
-        deliveries.push({
-          ...base,
-          userId: p.id,
-          channel: "push",
-          status: "en_attente",
-          notificationId: noticeId,
-          pushSubscriptionId: s.id,
-          payload: {
-            body: m.body || m.subject,
-            href,
-            kind,
-            ...(quiet(p.id) ? { quiet: true } : {}),
-            ...(wait ? { night: true } : grouped ? { grouped: true } : {}),
-          },
-          nextAttemptAt: wait ?? grouped,
-          title: (m.subject || title).slice(0, 200),
-        });
-        res.push++;
-      }
-    }
-    // SMS : prestataire simulé, rien ne part
-    if (cat.channels.sms.mode === "choice" && want(p.id, "sms") && p.phone) {
-      const m = renderFor("sms", tpl("sms") ?? (n.sms ? { subject: "", body: n.sms } : DEFAULT_TEMPLATES.sms), vars);
-      const r = await sms.send(p.phone, m.body);
-      deliveries.push({
-        ...base,
-        userId: p.id,
-        channel: "sms",
-        status: r.status,
-        target: maskPhone(p.phone),
-        provider: sms.code,
-        error: r.error,
-        sentAt: r.status === "echec" ? null : new Date(),
-      });
-      res.sms++;
-    }
+    if (mailByCentre && !mailedToday.has(p.id)) await parEmail(envoi, personne);
+    if (cat.channels.push.mode !== "none" && cat.channels.push.mode !== "elsewhere" && want(p.id, "push"))
+      parTelephone(envoi, personne);
+    if (cat.channels.sms.mode === "choice" && want(p.id, "sms") && p.phone) await parSms(envoi, personne, p.phone);
     // Rien n'est parti pour cette personne : la même alerte, plus tard, n'est pas un doublon.
     if (trace && res.email + res.push > sentBefore) trace.payload = { body: "", href, kind, mark };
   }

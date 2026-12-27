@@ -15,7 +15,8 @@ describe("zoom de l'application sur ordinateur", () => {
   });
 
   it("compense les hauteurs plein écran", () => {
-    expect(css).toContain(".min-h-dvh { min-height: calc(100dvh / var(--app-zoom)); }");
+    expect(css).toContain(".min-h-dvh { min-height: calc(100dvh / var(--zoom-hauteur)); }");
+    expect(css).toContain(":root:has(.app-grid) { --zoom-hauteur: var(--app-zoom); }");
     expect(css).toContain(".lg\\:h-dvh");
   });
 
