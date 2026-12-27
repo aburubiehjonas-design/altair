@@ -108,11 +108,13 @@ export function moreFamilies({ ctx, q, montant, ests, today, dbx }: MoreSearch):
             // Retirée de Pennylane : trouvable, mais jamais annoncée « à payer » (C19-201).
             x.gone
               ? "retirée de Pennylane"
-              : x.paid === "paid"
-                ? "payée"
-                : x.paid === "unpaid"
-                  ? "à payer"
-                  : x.paid === "partial" && "payée en partie",
+              : x.amount?.startsWith("-")
+                ? "avoir"
+                : x.paid === "paid"
+                  ? "payée"
+                  : x.paid === "unpaid"
+                    ? "à payer"
+                    : x.paid === "partial" && "payée en partie",
           ),
           href: `/finance/factures/${x.id}`,
           est: x.est,

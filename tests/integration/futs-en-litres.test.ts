@@ -4,10 +4,14 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { SharedSettingError } from "@/lib/services/core/scope";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createProduct } from "@/lib/services/purchasing/products";
-import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
+import { offerComparison, saveOffer } from "@/lib/services/purchasing/supplier-offers";
 import { submitCart } from "@/lib/services/purchasing/order-catalog";
 import { contentUnitPlan, convertItemToContentUnit } from "@/lib/services/purchasing/product-content-unit";
 import { db, pool, schema } from "@/lib/db/pool";
+import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { getOrder } from "@/lib/services/purchasing/orders-lecture";
+import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
+import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Jonas, 15/12/2026 : « il fallait mettre 90 litres pour 3 fûts ». Données fictives uniquement.
@@ -181,5 +185,35 @@ describe("Retirer un bon de livraison lu", () => {
     expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
     const [line] = await db.select().from(schema.purchaseOrderLines).where(eq(schema.purchaseOrderLines.itemId, id));
     expect(Number(line!.quantity)).toBe(120);
+  });
+
+  it("économie possible : les fûts et les litres achetés dans l'année ne s'additionnent pas (CMD-318)", async () => {
+    const id = (await createProduct(A.ctx, { name: "Fût bière brune 20 L", unit: "fût", category: "beverage" })).id;
+    const cheap = (await createSupplier(A.ctx, { name: "Autre Brasseur" })).id;
+    for (const [supplierId, priceHt] of [
+      [sup, "60"],
+      [cheap, "40"],
+    ] as const)
+      await saveOffer(A.ctx, { itemId: id, supplierId, priceHt, contentQuantity: "1", contentUnit: "fût" });
+    const receive = async (amount: string, unitPriceHt: string) => {
+      const o = (await createOrder(A.ctx, { establishmentId: est, supplierId: sup, expectedDate: todayParis() })).id;
+      await saveOrderDraft(A.ctx, o, {
+        expectedDate: todayParis(),
+        lines: [{ itemId: id, amount, unitPriceHt }],
+      });
+      await sendOrder(A.ctx, o);
+      const { line } = (await getOrder(A.ctx, o))!.lines[0]!;
+      await receiveOrder(A.ctx, o, {
+        receivedDate: todayParis(),
+        lines: [{ lineId: line.id, receivedQuantity: line.quantity, receivedUnitPriceHt: line.unitPriceHt }],
+      });
+    };
+    await receive("5", "60");
+    // 5 fûts payés 60 € au lieu de 40 € : 100 € d'écart.
+    expect((await offerComparison(A.ctx, id))!.saving.value).toBe("100.00");
+    await convertItemToContentUnit(A.ctx, id);
+    const after = (await offerComparison(A.ctx, id))!;
+    expect(after.quantity12mInBase).toBeNull();
+    expect(after.saving).toMatchObject({ value: null, status: "missing" });
   });
 });

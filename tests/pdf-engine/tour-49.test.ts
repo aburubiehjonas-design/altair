@@ -48,6 +48,29 @@ it("« PDF en Excel » : deux montants qui se touchent restent deux montants", a
   expect(sheet).not.toMatch(/98300|98 300/);
 });
 
+it("« PDF en Excel » : des nombres serrés contre des traits verticaux restent chacun dans leur case", async () => {
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([400, 300]);
+  const font = await doc.embedFont(StandardFonts.TimesRoman);
+  const rows = ["431 100 264 693", "616 253 347 362", "65 918 895 160", "935 77 618 176", "853 907 550 375"];
+  rows.forEach((r, i) => {
+    const y = 250 - i * 15;
+    page.drawText(`Produit ${"ABCDE"[i]}`, { x: 40, y, size: 10, font });
+    r.split(" ").forEach((t, j) => {
+      const end = 175 + j * 15.3;
+      page.drawText(t, { x: end - font.widthOfTextAtSize(t, 10), y, size: 10, font });
+      page.drawLine({ start: { x: end + 0.15, y: y - 4 }, end: { x: end + 0.15, y: y + 11 }, thickness: 0.3 });
+    });
+  });
+  const sheet = strFromU8(
+    unzipSync(await run("pdf-vers-excel", "a.pdf", await doc.save()))["xl/worksheets/sheet1.xml"]!,
+  );
+  const read = [...sheet.matchAll(/<row[^>]*>(.*?)<\/row>/gs)].map((m) =>
+    [...m[1]!.matchAll(/<v>([\d.]+)<\/v>/g)].map((v) => v[1]).join(" "),
+  );
+  for (const r of rows) expect(read.some((x) => x.endsWith(r))).toBe(true);
+});
+
 const text = (s: string) => [...s].map((c) => c.charCodeAt(0));
 /** Photo de 60 × 30 points, marquée « à tourner d'un quart de tour ». */
 async function sideways(kind: "webp" | "webp-ancien" | "png") {

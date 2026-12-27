@@ -24,6 +24,7 @@ import { logged } from "@/lib/fallback";
 import { MODULE_ROLES } from "@/lib/auth/module-roles";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { verifyAuditChain } from "@/lib/services/core/audit-chain";
+import { publicOrigin } from "@/lib/http/public-origin";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm } from "@/lib/web/action-args";
@@ -37,9 +38,7 @@ function fail(e: unknown): FormState {
   return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 async function origin() {
-  if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, "");
-  const h = await headers();
-  return `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
+  return publicOrigin(await headers());
 }
 /** Rôle complet choisi, sinon rôles par module (une valeur par module : mr_haccp, mr_rh, mr_achats). */
 const scope = (f: FormData) => ({

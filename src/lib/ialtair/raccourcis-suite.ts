@@ -192,10 +192,19 @@ export const raccourcisBanqueEtMateriel = (texte: string): string =>
       /^(?:combien (?:d argent )?(?:je |on |nous )(?:vais|va|allons) (?:payer|debourser|decaisser|sortir|depenser)|(?:qu est ce qui|combien|ce qui|quoi) (?:va|doit) (?:etre (?:preleve|debite)|sortir)(?: (?:du|de la|sur le) (?:compte|banque))?) (?=(?:demain|la semaine prochaine|le mois prochain|cette semaine|ce mois|d ici|en \w+))/,
       "l argent qui sortira ",
     )
-    // « Combien d'argent est sorti la semaine dernière » : les mouvements de la banque, et non le CA.
+    // « Combien d'argent est sorti ce mois-ci » : ce qui est déjà sorti de la banque, ni le CA ni les sorties prévues (C19-326).
     .replace(
       /^combien (?:d argent |de sous )?(?:est |a )?(?:sorti|parti)(?: (?:du compte|de la banque|en banque))?(?= |$)/,
-      "sorties d argent",
+      "argent sorti",
+    )
+    // « Quel est le dernier relevé importé », « quelles opérations sont à classer » (C19-329).
+    .replace(
+      /^(?:(?:quel (?:est|etait)|c est quand|quand (?:est|date)|de quand date) )?(?:le |mon |notre )?dernier (?:releve|import)(?: de compte)?(?: bancaire| de (?:la |ma )?banque)(?: importe)?$|^(?:(?:quel (?:est|etait)|c est quand|quand (?:est|date)|de quand date) )?(?:le |mon |notre )?dernier releve(?: de compte)?(?: importe)?$/,
+      "dernier releve bancaire",
+    )
+    .replace(
+      /^(?:(?:quelles?|combien d|combien de|les|mes|des|il reste des|ai je des) )?operations? (?:bancaires? )?(?:(?:sont|reste|restent|j ai|il reste|me reste) )?(?:encore )?(?:a classer|non classees?|pas classees?|sans categorie)(?= |$)/,
+      "operations bancaires a classer",
     )
     // « Combien de CDI et de CDD ? » : l'effectif, contrat par contrat.
     .replace(

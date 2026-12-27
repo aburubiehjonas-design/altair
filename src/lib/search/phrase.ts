@@ -135,7 +135,11 @@ export function separateWords(q: string): string[] {
     .replace(/(\d)\s+(?=€|eur)/gi, "$1")
     .split(/\s+/)
     .map((w) => w.replace(/^[^\p{L}\d]+|[?!,;:]+$/gu, ""))
-    .filter((w) => !DROPPED.has(wordKey(w)) && (/\p{L}{3}/u.test(w) || /\d.*\d.*\d/.test(w)));
+    .filter(
+      (w) =>
+        !DROPPED.has(wordKey(w)) &&
+        (/\p{L}{3}/u.test(w) || /\d.*\d.*\d/.test(w) || (/\p{L}/u.test(w) && /\d.*\d/.test(w))),
+    );
   const list = [...new Set(words)].sort((a, b) => Number(/\d/.test(b)) - Number(/\d/.test(a)));
   return list.length < 2 ? [] : list.slice(0, 3);
 }

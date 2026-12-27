@@ -7,7 +7,7 @@
  * - Les données des logiciels officiels (Pennylane, caisse) arrivent sans être bloquées : l'écart entre l'instantané et le
  *   calcul du jour est toujours montré sur l'écran des clôtures, jamais masqué.
  */
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, addDays } from "@/lib/finance";
@@ -97,7 +97,8 @@ export async function closePeriod(
     );
   if (already) throw new PeriodCloseError(`${monthLabel(input.month)} est déjà clôturé.`);
   const snapshot = await snapshotOf(ctx, input.establishmentId, input.month, dbx);
-  // Dernière réouverture de ce mois : l'instantané d'alors sert à chiffrer ce que la réouverture a changé.
+  // Dernière réouverture de ce mois : l'instantané d'alors sert à chiffrer ce que la réouverture a changé. Un verrou posé puis
+  // levé depuis RH › Fin de mois n'a figé aucun chiffre : pris pour référence, il effaçait l'écart (C19-330).
   const A = schema.auditLog;
   const [reopen] = await dbx
     .select({ before: A.before })
@@ -108,6 +109,7 @@ export async function closePeriod(
         eq(A.action, "period.reopen"),
         eq(A.entityType, "period_close"),
         eq(A.entityId, `${input.establishmentId}:${input.month}`),
+        sql`${A.before}->'snapshot'->>'source' is null`,
       ),
     )
     .orderBy(desc(A.chainSeq))
@@ -168,7 +170,9 @@ export async function reopenPeriod(
     );
   if (!row) throw new PeriodCloseError("Ce mois n'est pas clôturé.");
   await dbx.transaction(async (tx) => {
-    await tx.delete(C).where(eq(C.id, row.id));
+    // Deux réouvertures au même instant : une seule est inscrite au journal (C19-331).
+    const gone = await tx.delete(C).where(eq(C.id, row.id)).returning({ id: C.id });
+    if (!gone.length) throw new PeriodCloseError("Ce mois n'est pas clôturé.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

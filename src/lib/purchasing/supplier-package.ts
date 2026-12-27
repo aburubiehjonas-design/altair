@@ -16,6 +16,7 @@ import { strFromU8, strToU8 } from "fflate";
 import { openZip } from "@/lib/files/unzip";
 import { zipHorsDuFil } from "@/lib/files/zip-hors-du-fil";
 import { z } from "zod";
+import { D } from "@/lib/finance";
 import { xlsxDoc } from "@/lib/reports/xlsx";
 import { WEEKDAYS } from "./order-day";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -69,8 +70,9 @@ const supplierSchema = z.object({
   deliveryFeeFixed: dec(4).nullable(),
   deliveryFeePercent: dec(4).nullable(),
   deliveryFeeTiers: z
-    .array(z.object({ from: z.string().max(20), fee: z.string().max(20) }))
+    .array(z.object({ from: dec(4), fee: dec(4) }))
     .max(20)
+    .refine((t) => t.every((x, i) => !i || new D(x.from).gt(t[i - 1]!.from)), "Paliers dans le désordre")
     .nullable(),
   paymentNoticeEnabled: z.boolean(),
   logo: image,
