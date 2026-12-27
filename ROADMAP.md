@@ -1,5 +1,7 @@
 # Feuille de route
 
+**27/12/2026 (v0.11980)** : Marketing, tours 69 à 71 : demandes de réservation restées sans réponse gardées à l'écran, deux fiches client au même téléphone modifiables, jour de fermeture signalé sur une publication.
+
 **27/12/2026 (v0.2770)** : Marketing, tour 68 : une allergie notée est dite aussi à qui voit les réservations sans voir les fiches clients.
 
 **27/12/2026 (v0.2759)** : Marketing, tours 66 et 67 : allergie notée sur une autre fiche du même client signalée, non-venues et carte tamponnée dans la liste des réservations, newsletter avant une fermeture.
