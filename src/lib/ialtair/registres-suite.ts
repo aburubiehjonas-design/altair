@@ -7,7 +7,7 @@ import { produitEtiquete, registreDemande, type Registre } from "@/lib/ialtair/r
 const ET = "(?:et |puis |ok |alors |pour |celles? |ceux |c est |c etait )*";
 /** Une date seule, sans autre mot : elle est lue ensuite comme dans une question entière. */
 const DATE = new RegExp(
-  `^${ET}(?:d |de |du |des )?((?:du \\d{1,2}(?: [a-z]+)? au \\d{1,2}(?: [a-z]+)?(?: \\d{4})?|aujourd hui|hier|avant hier|ce matin|ce soir|(?:la |cette |les |le |ce |en |l )?(?:\\d{1,2} )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|semaines?|mois|annee|week end|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|jours)(?: \\d{1,2})?(?: (?:derniers?|derniere|dernieres|passee?|d avant|dernier|ci|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|\\d{4}))*))$`,
+  `^${ET}(?:d |de |du |des )?((?:du \\d{1,2}(?: [a-z]+)? au \\d{1,2}(?: [a-z]+)?(?: \\d{4})?|aujourd hui|hier|avant hier|ce matin|ce soir|(?:la |cette |les |le |ce |en |l )?(?:\\d{1,2} )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|semaines?|mois|annee|week end|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|jours)(?: \\d{1,2})?(?: (?:derniers?|derniere|dernieres|passee?|d avant|ci|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|\\d{4}))*))$`,
 );
 const MAUVAIS =
   /^(?:et )?(?:lesquel(?:le)?s|combien|quelles?|quels?|il y en a|y en a t il)? ?(?:(?:etaient|sont|ont ete|etait|de|des) )*(?:non conformes?|pas conformes?|refusee?s?|ratee?s?)$/;
