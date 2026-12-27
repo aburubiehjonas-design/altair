@@ -1,5 +1,7 @@
 # Feuille de route
 
+**27/12/2026 (v0.11520)** : Marketing, tours 66 et 67 : allergie notée sur une autre fiche du même client signalée, non-venues et carte tamponnée dans la liste des réservations, newsletter avant une fermeture.
+
 **27/12/2026 (v0.2753)** : Marketing, tours 63 à 65 : allergies, préférences et récompense du client dans la liste des réservations ; avis confié sans réponse automatique ; jours fermés de HACCP comparés à la réservation en ligne ; publicité pendant une fermeture signalée ; plats retirés hors des publications automatiques.
 
 **27/12/2026 (v0.2730)** : Achats, tours 55 à 57 : même restaurant sur toutes les pages du stock, écart de réception calculé sur les prix connus, choix du restaurant dans l'inventaire express.

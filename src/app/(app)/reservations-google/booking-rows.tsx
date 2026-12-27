@@ -127,6 +127,11 @@ export function BookingRow({
           </span>
         ) : null}
         {r.request && <span className="block text-xs text-muted">{r.request}</span>}
+        {r.stamped && r.day <= today && (r.status === "confirmee" || r.status === "no_show") && (
+          <span className="block text-xs font-medium text-success" data-stamped>
+            Carte de fidélité tamponnée ce jour-là : le client est venu
+          </span>
+        )}
         {r.guest && <GuestNotes g={r.guest} />}
       </span>
       {r.guest?.vip && <Badge tone="accent">VIP</Badge>}

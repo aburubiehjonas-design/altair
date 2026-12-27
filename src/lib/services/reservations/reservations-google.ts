@@ -12,6 +12,7 @@ import { activeMailConfig } from "@/lib/services/core/mail";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { loyaltyStatesFor } from "@/lib/services/marketing/loyalty";
 import { loadCustomer } from "@/lib/services/reservations/customers";
+import { visitNotStamped } from "@/lib/services/reservations/visits";
 
 export const UPCOMING_DAYS = 14;
 
@@ -122,6 +123,7 @@ async function allergyTwins(ctx: AccessContext, contacts: { phone: string | null
  * (la page publique accepte jusqu'à un an d'avance : une demande lointaine doit se voir et se confirmer, C04-039).
  * `toRecord` : réservations confirmées des 7 derniers jours dont personne n'a noté la venue. Une réservation « Non venue »
  * reste visible le jour même (pour corriger), sans compter dans les couverts. `told` : un e-mail préviendra le client.
+ * `stamped` : sa carte de fidélité a été tamponnée pendant la réservation, il est donc venu (C04-300).
  */
 export async function upcomingReservations(
   ctx: AccessContext,
@@ -148,6 +150,7 @@ export async function upcomingReservations(
       source: R.source,
       request: R.request,
       customerId: R.customerId,
+      stamped: sql<boolean>`not (${visitNotStamped})`,
     })
     .from(R)
     .where(
