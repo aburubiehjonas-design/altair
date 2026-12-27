@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 08, tours 97 à 99 (v0.13720.0) : planning de demain urgent, congés et compteurs rangés selon leur date limite, caractères invisibles dans la recherche (C08-262, C08-263).
+- [x] Audit 360°, chantier 08, tours 97 à 99 (v0.2892.0) : planning de demain urgent, congés et compteurs rangés selon leur date limite, caractères invisibles dans la recherche (C08-262, C08-263).
 - [x] Audit 360°, chantier 08, tours 94 à 96 (v0.13520.0) : alertes dites une seule fois gardées dans « À faire » tant qu'elles durent, recherches écrites comme une action (C08-259 à C08-261).
 - [x] Audit 360°, chantier 08, tours 91 à 93 (v0.13260.0) : marketing arrêté ou ouvert à tort dit à l'accueil, « ce soir », quantités, IBAN et adresses collées dans la recherche (C08-255 à C08-258).
 - [x] Audit 360°, chantier 04 Marketing, tours 75 à 77 (v0.2843) : allergie dans le message, jour fermé, message signalé, effacement d'un client attendu, clients d'accord comptés comme les envois (C04-314 à C04-318).
