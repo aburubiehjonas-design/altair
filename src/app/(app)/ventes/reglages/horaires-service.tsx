@@ -1,6 +1,7 @@
 /** Réglages des ventes : horaires de service d'un restaurant. */
 import { listServicePeriods } from "@/lib/services/finance/sales-settings";
 import { ActionForm } from "@/components/ui/action-form";
+import { SettingsSummary } from "@/components/ui/settings-list";
 import { deleteServiceAction, saveServiceAction } from "./actions";
 import { input, small } from "./styles";
 
@@ -10,14 +11,16 @@ export function HorairesDuRestaurant({
   e,
   mine,
   canEdit,
+  replie,
 }: {
   e: { id: string; name: string };
   mine: Horaire[];
   canEdit: boolean;
+  /** Plusieurs restaurants : une ligne chacun avec ses horaires, le formulaire s'ouvre au toucher (C07-149). */
+  replie: boolean;
 }) {
-  return (
-    <div data-service-establishment={e.id}>
-      <h3 className="text-body font-semibold text-fg">{e.name}</h3>
+  const contenu = (
+    <>
       {mine.length === 0 ? (
         <p className="text-xs text-muted">Aucun horaire : le service n&apos;est pas déduit de l&apos;heure.</p>
       ) : (
@@ -28,7 +31,23 @@ export function HorairesDuRestaurant({
         </ul>
       )}
       {canEdit && <NouvelHoraire e={e} />}
-    </div>
+    </>
+  );
+  if (!replie)
+    return (
+      <div className="py-4" data-service-establishment={e.id}>
+        <h3 className="text-body font-semibold text-fg">{e.name}</h3>
+        {contenu}
+      </div>
+    );
+  return (
+    <details className="group -mx-4" data-service-establishment={e.id}>
+      <SettingsSummary
+        label={e.name}
+        hint={mine.map((p) => `${p.name} ${p.startTime} à ${p.endTime}`).join(" · ") || "Aucun horaire"}
+      />
+      <div className="px-4 pb-4">{contenu}</div>
+    </details>
   );
 }
 

@@ -402,7 +402,8 @@ export const QUEL_JOUR_SERA =
   /^(?:quel(?:le)?s? (?:sera |est )?(?:le |la )?(?:(?:meilleure?|plus (?:gros|grosse|forte?)) )?(?:jours?|journees?)(?: (?:sera|seront|va etre|vont etre))? ?(?:le |la |les )?(?:meilleure?|plus (?:forte?|calme|faible|grosse?|gros|chargee?))|(?:meilleur|pire) jour)(?= |$)/;
 
 /** « L'année prochaine sera meilleure ? » : face aux mêmes jours, un an avant. */
-const MIEUX_QU_AVANT = /(?<= |^)(?:meilleure?s?|mieux|pires?|moins bonn?e?s?)(?= |$)/;
+const MIEUX_QU_AVANT =
+  /(?<= |^)(?:meilleure?s?|mieux|pires?|moins bonn?e?s?|difficiles?|durs?|dures?|calmes?|creux|creuse|tendue?|complique\w*|mauvaise?s?|tranquilles?)(?= |$)/;
 
 export const prevision: Reponseur = async (d) => {
   const p = d.periode ?? lirePeriode("semaine prochaine", d.today)!;

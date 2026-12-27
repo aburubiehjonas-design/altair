@@ -14,6 +14,13 @@ describe("registres HACCP entiers à l'écran", () => {
     expect(read("pms/page.tsx")).toContain("data-serre");
   });
 
+  it("tours 117 et 118 : aucune colonne coupée, plan sanitaire sur grand iPad et mesures d'un refroidissement au téléphone", () => {
+    expect(css).toMatch(/table\[data-serre\]\[data-cartes="tablette"\] td:nth-child\(n \+ 4\) \{ hyphens: auto;/);
+    const mesures = read("refroidissement/[id]/page.tsx");
+    expect(mesures).toMatch(/<table data-cartes[^>]*data-testid="cooling-points"/);
+    expect(mesures.match(/data-suite="par "/g)).toHaveLength(3);
+  });
+
   it("C01-272 : au téléphone, les questions de l'arbre passent au-dessus du tableau", () => {
     const forms = read("pms/forms.tsx");
     expect(forms).toContain('<table data-arbre className="w-full text-sm">');
