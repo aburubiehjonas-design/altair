@@ -4,6 +4,7 @@ import { PHONE_CARDS_TABLETTE, vide } from "@/components/ui/phone-cards";
 import Link from "next/link";
 import { formatUnitPrice } from "@/lib/finance";
 import { tableClass } from "@/components/ui/primitives";
+import { pluriel } from "@/lib/format/pluriel";
 import { Pager } from "@/components/ui/pager";
 import { GAP_PAGE, eur, missing, q, type Ecarts } from "./ecarts-commun";
 
@@ -25,8 +26,15 @@ export function TableauDesEcarts({
     const u = new URLSearchParams({ e: est, debut: gap.opening.id, fin: gap.closing.id, ...extra });
     return `/stocks/ecarts?${u.toString()}`;
   };
+  const sansFiche = gap.rows.filter((r) => !r.covered && !r.closingOldUnit).length;
   return (
     <div className="overflow-x-auto">
+      {sansFiche > 0 && (
+        <p className="mb-3 text-xs text-muted" data-non-couverts>
+          {pluriel(sansFiche, "produit")} « non couvert{sansFiche > 1 ? "s" : ""} » : aucune fiche vendue ne{" "}
+          {sansFiche > 1 ? "les " : "l'"}utilise, écart non calculé.
+        </p>
+      )}
       <table className={`${tableClass} ${PHONE_CARDS_TABLETTE}`}>
         <thead>
           <tr>

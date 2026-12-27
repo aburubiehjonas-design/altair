@@ -1,8 +1,8 @@
-import { type Period, isFixedCategory, Money, VARIABLE_CATEGORIES, toDecimal, formatEUR } from "@/lib/finance";
+import { type Period, isFixedCategory, Money, VARIABLE_CATEGORIES, toDecimal, formatEUR, type D } from "@/lib/finance";
 import { type PeriodeLue, lirePeriode, nbJours } from "@/lib/ialtair/periode";
 import { AU_MOIS, memeAuMois, AU_PRORATA } from "@/lib/ialtair/au-mois";
 import { normaliser } from "@/lib/ialtair/texte";
-import { evolution, minuscule, valeur } from "@/lib/ialtair/reponse";
+import { article, evolution, minuscule, valeur } from "@/lib/ialtair/reponse";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import {
   type Demande,
@@ -51,6 +51,61 @@ async function pasEncoreRecues(d: Demande, p: Period, avant: Period) {
 const PAS_RECUES = (dits: readonly string[]) =>
   `Pas encore ${dits.length > 1 ? "connues" : "connue"} sur cette période, alors ${dits.length > 1 ? "qu'elles l'étaient" : "qu'elle l'était"} avant : ${dits.join(", ")}. Le total est donc incomplet.`;
 
+const PLUS_VITE =
+  /(?<= |^)(?:charges?|depenses?|frais|couts?) (?:\w+ ){0,3}plus vite que (?:\w+ ){0,2}(?:ventes?|chiffre|ca|recettes?)(?= |$)|(?<= |^)(?:ventes?|chiffre(?: d affaires)?|ca|recettes?) (?:\w+ ){0,3}plus vite que (?:\w+ ){0,2}(?:charges?|depenses?|frais|couts?)(?= |$)/;
+
+/** Quand les deux reculent, « avancer plus vite » ne veut rien dire : celle qui baisse le plus est nommée. */
+function vitesse(charges: D, ventes: D): string {
+  if (charges.eq(ventes)) return "Vos charges et vos ventes bougent au même rythme";
+  const enBaisse = charges.isNegative() && ventes.isNegative();
+  const devant = enBaisse ? charges.lt(ventes) : charges.gt(ventes);
+  const [a, b] = devant ? ["charges", "ventes"] : ["ventes", "charges"];
+  return `Vos ${a} ${enBaisse ? "baissent" : "avancent"} plus vite que vos ${b}`;
+}
+
+/** Les charges et les ventes face à la période d'avant, et celle des deux qui avance le plus vite. */
+function chargesContreVentes(
+  d: Demande,
+  p: PeriodeLue,
+  o: Pick<Awaited<ReturnType<typeof resultats>>, "r" | "avant" | "c"> & { pasRecues: string[]; comparables: boolean },
+) {
+  const { r, avant, c } = o;
+  const avantDit = article(avecDates(minuscule(c.avantDit), c.avant));
+  const pct = (a: string | null, b: string | null) =>
+    a === null || b === null || !Money.of(b).amount.gt(0)
+      ? null
+      : Money.of(a).amount.div(Money.of(b).amount).minus(1).times(100);
+  const ch = pct(r.chargesHt.value, avant.chargesHt.value),
+    ve = pct(r.revenueHt.value, avant.revenueHt.value);
+  const signe = (x: NonNullable<typeof ch>) => `${x.gt(0) ? "+" : ""}${pct1(x).replace(/^-/, "−")}`;
+  const ligne = (nom: string, a: string | null, b: string | null, x: typeof ch) => [
+    nom,
+    a === null ? "Donnée manquante" : formatEUR(Money.of(a)),
+    b === null ? "Donnée manquante" : formatEUR(Money.of(b)),
+    x ? signe(x) : "—",
+  ];
+  const sur = o.comparables && ch && ve;
+  return blocChiffres("charges", d, p, {
+    titre: "Charges face aux ventes",
+    texte: sur
+      ? `${vitesse(ch, ve)} : charges ${signe(ch)}, ventes ${signe(ve)} par rapport ${avantDit}.`
+      : `Je ne peux pas comparer les deux de façon fiable : ${o.pasRecues.length ? "des charges ne sont pas encore connues" : "des achats, des salaires ou des ventes manquent"} sur une des deux périodes.${ve ? ` Vos ventes : ${signe(ve)} par rapport ${avantDit}.` : ""}`,
+    chiffres: [],
+    sources: r.chargesHt.sources,
+    certitude: "partielle",
+    tableau: {
+      colonnes: ["HT", "Période", "Avant", "Évolution"],
+      nombres: [1, 2, 3],
+      lignes: [
+        ligne("Ventes", r.revenueHt.value, avant.revenueHt.value, ve),
+        ligne("Charges connues", r.chargesHt.value, avant.chargesHt.value, sur ? ch : null),
+      ],
+    },
+    aSavoir: [...o.pasRecues, ...manque(r)],
+    liens: [lienPeriode(d, "/finance/charges", "Voir les charges", p)],
+  });
+}
+
 export const charges: Reponseur = async (d) => {
   const p = moisDesCharges(d);
   const { r, avant, c, k } = await resultats(d, p);
@@ -81,6 +136,12 @@ export const charges: Reponseur = async (d) => {
     total && nbJours(p.period) > 1 && /(?<= |^)(?:par jour|chaque jour|journalieres?)(?= |$)/.test(d.texte)
       ? `Environ ${formatEUR(total.div(nbJours(p.period)).round())} HT par jour, en comptant tous les jours du calendrier. `
       : "";
+  const dite = retire ? null : chargeDite(d.texte);
+  const ligne = dite && rows.find((x) => dite[1].test(normaliser(x.label)));
+  const surLigne =
+    !!dite &&
+    /(?<= |^)(?:par|chaque|un) couverts?(?= |$)/.test(d.texte) &&
+    !/(?<= |^)(?:personnel|salaires?)(?= |$)/.test(d.texte);
   // « Combien me coûte un couvert ? » : toutes les charges, ou le seul poste nommé, réparties sur les couverts servis.
   const servis = r.covers.value === null ? null : toDecimal(r.covers.value);
   const poste = /(?<= |^)(?:personnel|equipe|salaires?|masse salariale)(?= |$)/.test(d.texte)
@@ -90,18 +151,21 @@ export const charges: Reponseur = async (d) => {
       : null;
   const reparti = poste && !retire ? (absent(poste.f) ? null : Money.of(poste.f.value!)) : total;
   const parCouvert =
-    reparti && servis?.gt(0) && /couverts?/.test(d.texte)
+    !surLigne && reparti && servis?.gt(0) && /couverts?/.test(d.texte)
       ? `${poste && poste.f === r.costOfGoods && achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}Un couvert vous coûte environ ${formatEUR(reparti.div(servis).round())} HT${poste && !retire ? ` ${poste.dit}` : fixes ? " de charges fixes" : variables ? " de charges variables" : retire ? `, hors ${retire.dit}` : ", toutes charges comprises"}, pour ${valeur(r.covers)} couverts. `
       : "";
   // « Combien je paie de loyer ? » : cette charge-là d'abord, ou le dire si elle n'est pas connue.
   const anDernier = !d.contre && PAR_RAPPORT_A_L_AN.test(d.texte);
-  const dite = retire ? null : chargeDite(d.texte);
-  const ligne = dite && rows.find((x) => dite[1].test(normaliser(x.label)));
   const avantLigne = ligne && avantPar.get(ligne.category);
   // « Mon loyer par jour » : ce poste réparti sur les jours du calendrier, avant son montant (C15-466).
   const ligneParJour =
     ligne && nbJours(p.period) > 1 && /(?<= |^)(?:par jour|chaque jour|journalieres?)(?= |$)/.test(d.texte)
       ? `Environ ${formatEUR(Money.of(ligne.amountHt).div(nbJours(p.period)).round())} HT par jour, en comptant tous les jours du calendrier. `
+      : "";
+  // « Combien d'électricité par couvert ? » : ce poste, et non toutes les charges (C19-356).
+  const ligneParCouvert =
+    surLigne && ligne && servis?.gt(0)
+      ? `Environ ${formatEUR(Money.of(ligne.amountHt).div(servis).round())} HT par couvert, pour ${valeur(r.covers)} couverts. `
       : "";
   // « Combien de commissions ? » sans dire lesquelles : celles des cartes et celles des plateformes, réunies puis séparées (C19-346).
   const commissions =
@@ -115,7 +179,7 @@ export const charges: Reponseur = async (d) => {
     : !dite
       ? ""
       : ligne
-        ? `${ligneParJour}${ligne.label} : ${formatEUR(Money.of(ligne.amountHt))} HT${avantLigne ? `, contre ${formatEUR(Money.of(avantLigne))} ${d.contre ? `pour ${minuscule(c.avantDit)}` : anDernier ? "un an avant" : "la période d'avant"}` : ""}. `
+        ? `${ligneParJour}${ligneParCouvert}${ligne.label} : ${formatEUR(Money.of(ligne.amountHt))} HT${avantLigne ? `, contre ${formatEUR(Money.of(avantLigne))} ${d.contre ? `pour ${minuscule(c.avantDit)}` : anDernier ? "un an avant" : "la période d'avant"}` : ""}. `
         : `Aucune charge « ${dite[2]} » n'est connue sur cette période. `;
   // « Elle a augmenté ? » : ce poste face à la période de comparaison, et non toutes les charges.
   const bouge =
@@ -164,7 +228,7 @@ export const charges: Reponseur = async (d) => {
     isFixedCategory(ligne.category) &&
     Money.of(ligne.amountHt).compare(Money.of(avantLigne)) < 0;
   const attendues =
-    hausse || recul || enMoins
+    hausse || recul || enMoins || PLUS_VITE.test(d.texte)
       ? (await pasEncoreRecues(d, p.period, c.avant)).filter((x) => !enMoins || x.category === ligne!.category)
       : [];
   const pasRecues = attendues.length ? [PAS_RECUES(attendues.map((x) => x.dit))] : [];
@@ -201,6 +265,16 @@ export const charges: Reponseur = async (d) => {
     : change
       ? `Charges : ${change}. `
       : `Je ne peux pas dire si le total a bougé : ${comparable(r, avant) ? "des charges ne sont pas encore connues" : "des achats manquent"} sur une des deux périodes. `;
+  // « Mes charges augmentent plus vite que mes ventes ? » : les deux évolutions, côte à côte (C19-357).
+  const course = PLUS_VITE.test(d.texte) && !dite && !retire && !fixes && !variables;
+  if (course && rows.length)
+    return chargesContreVentes(d, p, {
+      r,
+      avant,
+      c,
+      pasRecues,
+      comparables: comparable(r, avant) && !attendues.length,
+    });
   if ((hausse || recul) && rows.length)
     return blocChiffres("charges", d, p, {
       titre: recul ? "Charges qui baissent" : "Charges qui augmentent",

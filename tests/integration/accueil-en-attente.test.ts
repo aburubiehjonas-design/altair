@@ -1,12 +1,16 @@
 /** Audit 360°, chantier 08, tour 23 : thermomètres et Marketing en attente dans « À faire ». Données fictives. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { recurringDrafts } from "@/lib/services/purchasing/order-templates";
 import { homeTodo } from "@/lib/services/steering/home-todo";
+import { marketingToday } from "@/lib/services/marketing/today";
+import { GOOGLE_PROVIDER } from "@/lib/services/marketing/google-connection";
+import { createDefaultServices } from "@/lib/services/reservations/reservations-services";
+import { saveOnlineSettings } from "@/lib/services/reservations/online-booking";
 import { postsToApprove } from "@/lib/services/marketing/social-suivi";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -254,5 +258,105 @@ describe("« À faire » : thermomètres et Marketing", () => {
     await archive(now);
     expect(await drafts()).toEqual([]);
     await archive(null);
+  });
+
+  it("marketing arrêté ou ouvert à tort : dit à l'accueil, puis parti une fois réglé (C08-255, C08-256)", async () => {
+    const KEPT = [
+      "marketing-ferme-reservable-",
+      "marketing-page-coupee-",
+      "marketing-google-ferme-",
+      "marketing-xhs-",
+      "marketing-pub-",
+    ];
+    const PAUSED = ["marketing-reponses-pause-", "marketing-actualites-pause-", "marketing-acces-meta-"];
+    const of = async (ctx: AccessContext) => {
+      const todo = await homeTodo(ctx, ["marketing"], now);
+      expect(todo.failed).toEqual([]);
+      return todo.tasks.filter((t) => [...KEPT, ...PAUSED].some((k) => t.key.startsWith(k))).map((t) => t.title);
+    };
+    expect(await of(A.ctx)).toEqual([]);
+    const own = { organizationId: A.ctx.organizationId, establishmentId: est };
+    await createDefaultServices(A.ctx, est, { serviceCapacity: 50 });
+    const online = (enabled: boolean) =>
+      saveOnlineSettings(A.ctx, {
+        establishmentId: est,
+        enabled,
+        maxCovers: 8,
+        autoConfirm: true,
+        leadMinutes: 60,
+        days: 60,
+      });
+    await online(true);
+    const H = schema.haccpDaySettings,
+      IC = schema.integrationConnections;
+    const away = [{ from: "2026-12-23", to: "2027-01-03", label: "Congés" }];
+    await db
+      .insert(H)
+      .values({ ...own, closures: away })
+      .onConflictDoUpdate({ target: H.establishmentId, set: { closures: away } });
+    const google = (openStatus: string) => ({ insights: { info: { openStatus } } });
+    await db.insert(IC).values([
+      { ...own, provider: GOOGLE_PROVIDER, status: "connected", publicConfig: google("CLOSED_TEMPORARILY") },
+      {
+        ...own,
+        provider: "meta",
+        status: "connected",
+        secretEnc: "fictif",
+        publicConfig: { igUserId: "1", expiry: { all: null, instagram: "2026-12-30T10:00:00Z" } },
+      },
+    ]);
+    // La personne qui avait activé les actualités est partie.
+    await db.insert(schema.googlePostSettings).values({ ...own, enabled: true, updatedBy: null });
+    await db.insert(schema.reviewAutopublish).values({
+      ...own,
+      levels: { "5": { enabled: true } } as never,
+      pausedReason: "compte parti",
+    });
+    await db.insert(schema.xiaohongshuProfiles).values({
+      ...own,
+      accountKey: "profil-fictif",
+      accountName: "Profil fictif",
+      linkedAt: now,
+      linkedBy: A.ctx.userId,
+    });
+    await db
+      .update(schema.xiaohongshuPosts)
+      .set({ scheduledAt: new Date(now.getTime() - 3_600_000) })
+      .where(and(eq(schema.xiaohongshuPosts.establishmentId, est), eq(schema.xiaohongshuPosts.status, "prete")));
+    // « Fermé temporairement » sur Google pendant les congés : voulu, pas une tâche.
+    expect((await of(A.ctx)).sort()).toEqual([
+      "Accès à Instagram à renouveler",
+      "Actualités Google en pause",
+      "Publication Xiaohongshu jamais validée à temps",
+      "Publication Xiaohongshu à publier",
+      "Réponses automatiques aux avis en pause",
+      "Réservable en ligne un jour de fermeture",
+    ]);
+    // Même liste que « Aujourd'hui » du module, et rien pour qui ne peut pas agir ou pour le voisin.
+    const said = (await marketingToday(A.ctx, est, "2026-12-23", now)).alerts.map((a) => a.text).join("\n");
+    for (const w of [
+      "encore réservable en ligne",
+      "avis en pause",
+      "plus rien ne se prépare",
+      "Instagram",
+      "Xiaohongshu",
+    ])
+      expect(said).toContain(w);
+    expect(await of({ ...A.ctx, role: "viewer" })).toEqual([]);
+    expect(await of(B.ctx)).not.toContain("Réservable en ligne un jour de fermeture");
+    await db
+      .update(IC)
+      .set({ publicConfig: google("CLOSED_PERMANENTLY") })
+      .where(and(eq(IC.establishmentId, est), eq(IC.provider, GOOGLE_PROVIDER)));
+    // La personne qui avait ouvert la page est partie : coupée, donc plus réservable (la cloche ne le disait qu'une fois).
+    const RS = schema.reservationSettings;
+    await db.update(RS).set({ onlineBy: null }).where(eq(RS.establishmentId, est));
+    const cut = await of(A.ctx);
+    expect(cut).toContain("Page de réservation coupée");
+    expect(cut).not.toContain("Réservable en ligne un jour de fermeture");
+    await online(false);
+    const after = await of(A.ctx);
+    expect(after).toContain("Google affiche « Fermé définitivement »");
+    expect(after).not.toContain("Page de réservation coupée");
   });
 });

@@ -9,7 +9,7 @@ import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs"
 import { priceHistory } from "@/lib/services/purchasing/purchases-analyse";
 import { organizationPriceRises } from "@/lib/services/purchasing/price-rises";
 import { offerComparison, offerPriceHistory } from "@/lib/services/purchasing/supplier-offers";
-import { fmtThreshold } from "@/lib/finance";
+import { fmtThreshold, hasNoRise } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { buttonClass, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import { PriceCurve } from "@/components/purchases/price-curve";
@@ -70,7 +70,14 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
             <Hausse rise={rise} threshold={threshold} unit={h.item.unit} />
           )}
         </Card>
-        {rise && <FigureCard figure={rise.impact} />}
+        {rise && hasNoRise(rise.measure) ? (
+          <Card data-no-rise>
+            <CardTitle>Impact annuel</CardTitle>
+            <p className="text-sm text-muted">Pas de hausse sur la période : aucun surcoût à prévoir.</p>
+          </Card>
+        ) : (
+          rise && <FigureCard figure={rise.impact} />
+        )}
       </div>
       {/* Sans aucun achat, « Relevés » le dit déjà en bas de page. */}
       {pts.length > 0 && (

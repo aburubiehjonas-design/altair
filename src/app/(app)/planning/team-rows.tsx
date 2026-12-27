@@ -2,7 +2,7 @@ import Link from "next/link";
 import { addDays, fmtHours, shiftColor, shortDate } from "@/lib/team/planning";
 import { cn } from "@/components/ui/cn";
 import { TeamPublishButton } from "./editors";
-import { GridCell } from "./grid";
+import { GridCell } from "./grille/case";
 import type { PlanningView } from "./view-data";
 import { EmployeeRow, WeekShift, type WeekRowData } from "./week-row";
 

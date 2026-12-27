@@ -424,6 +424,15 @@ describe("actualités Google relues après l'envoi", () => {
     expect((await recheckPublished(A.ctx.organizationId, NOW, db, fake)).checked).toBe(0);
     expect((await recheckPublished(A.ctx.organizationId, NOW, db, fake)).checked).toBe(1);
     expect((await post(fresh)).googleState).toBe("LIVE");
+    // En ligne : relue une fois par jour pendant 7 jours, elle peut encore être refusée (tour 103).
+    const later = (h: number) =>
+      recheckPublished(A.ctx.organizationId, new Date(NOW.getTime() + h * 3_600_000), db, fake);
+    postState = "REJECTED";
+    await later(20);
+    expect((await post(fresh)).status).toBe("publie");
+    await later(25);
+    await later(25);
+    expect(await post(fresh)).toMatchObject({ status: "echec", googleState: "REJECTED" });
   });
 });
 

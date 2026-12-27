@@ -10,9 +10,14 @@ import { publicTimes, saveOnlineSettings } from "@/lib/services/reservations/onl
 import {
   APART_NOTE,
   GROUP_NOTE,
+  expectedGroups,
   fitPlacesToGroups,
   groupShortfalls,
 } from "@/lib/services/reservations/reservations-groupes";
+import { PACKS, viewOf } from "@/lib/modules/packs";
+import { homeTodo } from "@/lib/services/steering/home-todo";
+import { repondre } from "@/lib/services/steering/ialtair";
+import { serviceBriefing } from "@/lib/services/steering/service-briefing";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 vi.mock("server-only", () => ({}));
@@ -62,6 +67,38 @@ afterAll(async () => {
 });
 
 describe("places en ligne et groupes du Club", () => {
+  it("groupe attendu dit à côté des réservations, même un jour sans aucune table (C04-319 à C04-322)", async () => {
+    const at = new Date(`${D}T09:00:00Z`);
+    const tile = async () => (await serviceBriefing(A.ctx, [], at)).bookings;
+    const todo = async () =>
+      (await homeTodo(A.ctx, ["marketing"], NOW)).tasks.filter((t) => t.key.startsWith("marketing-groupes-fermeture"));
+    const ask = async (q: string) =>
+      (await repondre(A.ctx, q, { view: viewOf({ modulePacks: PACKS.map((x) => x.code) }), isDemo: false }, null, at))
+        .blocs[0]!.texte;
+    expect(await tile()).toBeUndefined();
+    await read(group({ childPax: 2 }), group({ externalRef: "EX-2", state: "annulee", pax: 30 }));
+    expect(await tile()).toEqual({ count: 0, covers: 0, groups: { count: 1, people: 50 } });
+    expect(await expectedGroups(A.ctx, [est], D, D)).toEqual([
+      { establishmentId: est, day: D, time: "12:00", people: 50, option: false },
+    ]);
+    await expect(expectedGroups(B.ctx, [est], D, D)).rejects.toThrow();
+    expect(await ask("combien de réservations aujourd'hui")).toContain(
+      "1 groupe du Club : 50 personnes, le 19/01/2027",
+    );
+    expect(await ask("combien de réservations ce soir")).not.toContain("groupe du Club");
+    // Congés notés dans HACCP ce jour-là : le groupe est rappelé à l'accueil.
+    expect(await todo()).toEqual([]);
+    const H = schema.haccpDaySettings;
+    await db.insert(H).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      closures: [{ from: D, to: D, label: "Travaux" }],
+    });
+    expect(await todo()).toMatchObject([{ level: "urgent", detail: expect.stringContaining("prévenir le Club") }]);
+    await db.delete(H).where(eq(H.establishmentId, est));
+    await db.delete(schema.groupBookings).where(eq(schema.groupBookings.establishmentId, est));
+  });
+
   it("le service vendu en trop est dit, puis réduit d'un geste", async () => {
     expect(await list()).toEqual([]);
     await read(group());

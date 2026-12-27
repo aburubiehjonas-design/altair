@@ -344,6 +344,33 @@ describe("Navigo et transports", () => {
     await expect(withdrawMyPass(linaCtx, second.id)).rejects.toThrow(/en vérification/);
   });
 
+  it("envoi du salarié supprimé par un responsable : il l'apprend et la demande redevient ouverte, sauf doublon (C16-261)", async () => {
+    const R = schema.employeeTransportRequests,
+      N = schema.notifications;
+    const month = { coverStart: "2028-02-01", coverEnd: "2028-02-29" };
+    const send = (amount: string) =>
+      submitMyPass(linaCtx, { kind: "navigo_mois", amount, ...month }, pdf(`lina-02-${amount}`));
+    const told = async () =>
+      (await db.select({ title: N.title, userId: N.userId }).from(N)).filter((n) => /transport supprimé/.test(n.title));
+    const answer = async () =>
+      (
+        await db
+          .select()
+          .from(R)
+          .where(and(eq(R.employeeId, lina), eq(R.month, "2028-02")))
+      )[0]!.answer;
+    await db.insert(R).values({ organizationId: A.org.id, employeeId: lina, month: "2028-02", reason: "manquant" });
+    const first = await send("90.80");
+    const second = await send("91.80");
+    await deletePass(A.ctx, first.id);
+    expect([await answer(), await told()]).toEqual(["depose", []]);
+    await deletePass(A.ctx, second.id);
+    expect([await answer(), await told()]).toEqual([
+      null,
+      [{ title: "Justificatif de transport supprimé", userId: linaCtx.userId }],
+    ]);
+  });
+
   it("valider sans voir le taux ne le ramène pas à 50 % (C02-136)", async () => {
     const { id } = await addPass(
       A.ctx,

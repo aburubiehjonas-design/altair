@@ -7,8 +7,7 @@ import type { RefObject } from "react";
 import type { QuickSearchProps } from "./quick-search-etat";
 
 /** Cadre commun aux deux fenêtres. */
-export const box =
-  "m-auto rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30 backdrop:backdrop-blur-sm";
+export const box = "m-auto rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30";
 
 export function AideRaccourcis({
   help,

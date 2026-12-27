@@ -233,6 +233,9 @@ export function previewShowsValue(table: string, column: string, dataType?: stri
 /** Valeur d'une cellule de l'aperçu, prête à afficher (jamais plus de 80 caractères). */
 export function previewCell(table: string, column: string, value: unknown, dataType?: string): string {
   const cls = classifyColumn(table, column, dataType);
+  // « Non » est une réponse, pas une case vide (C14-249).
+  if (typeof value === "boolean" && dataType === "boolean" && previewShowsValue(table, column, dataType))
+    return value ? "Oui" : "Non";
   if (value === null || value === undefined || value === false) return "—";
   if (cls === "secret") return "[secret]";
   if (cls === "personnel") return "••••";

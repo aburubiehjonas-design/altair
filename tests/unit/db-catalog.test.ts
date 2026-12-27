@@ -95,6 +95,10 @@ describe("catalogue de la base", () => {
     expect(previewCell("employees", "iban_enc", "x", "text")).toBe("[secret]");
     expect(previewCell("suppliers", "name", "x".repeat(200), "text")).toHaveLength(80);
     expect(previewCell("x", "y", null)).toBe("—");
+    // « Non » n'est pas une case vide (C14-249).
+    expect(previewCell("organizations", "is_demo", false, "boolean")).toBe("Non");
+    expect(previewCell("organizations", "is_demo", true, "boolean")).toBe("Oui");
+    expect(previewCell("organizations", "is_demo", null, "boolean")).toBe("—");
     expect(previewCell("employees", "created_at", new Date("2026-12-31T23:30:00Z"), "timestamp with time zone")).toBe(
       "01/01/2027 00:30",
     );

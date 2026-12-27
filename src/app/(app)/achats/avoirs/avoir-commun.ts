@@ -57,4 +57,24 @@ export function amount(l: Line): Money | null {
   return Money.of(new D(q).times(p)).round();
 }
 
+/** Première chose à compléter avant l'envoi, dans l'ordre de l'écran ; null si la demande est prête (C03-349). */
+export function creditMissing(supplierId: string, lines: Line[]): string | null {
+  if (!supplierId) return "Pour créer la demande, choisissez le fournisseur.";
+  if (!lines.length) return "Ajoutez au moins un produit.";
+  for (const [i, l] of lines.entries()) {
+    const n = i + 1;
+    if (!l.label.trim()) return `Pour créer la demande, indiquez le produit de la ligne ${n}.`;
+    if (!isNum(norm(l.quantity))) return `Pour créer la demande, corrigez la quantité de la ligne ${n} (ex. 1,5).`;
+    if (l.reason === "erreur_prix") {
+      const gap = priceGap(l);
+      if (!gap) return `Pour créer la demande, indiquez le prix mercuriale et le prix du BL de la ligne ${n}.`;
+      if (gap.lte(0)) return `Ligne ${n} : le prix du BL doit dépasser le prix mercuriale.`;
+    }
+    if (!amount(l)) return `Pour créer la demande, indiquez le prix HT de la ligne ${n} (ex. 9,10).`;
+  }
+  return Money.sum(lines.map((l) => amount(l)!)).isZero()
+    ? "Le total demandé est de 0 € : vérifiez les quantités et les prix."
+    : null;
+}
+
 export const REMOVABLE = ["abime", "non_conforme", "dlc_courte", "autre"];

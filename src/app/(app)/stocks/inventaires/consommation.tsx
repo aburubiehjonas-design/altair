@@ -1,7 +1,7 @@
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import Link from "next/link";
 import { consumptionBetween, listInventories } from "@/lib/services/purchasing/stock";
-import { EXPENSE_CATEGORIES, formatEUR } from "@/lib/finance";
+import { EXPENSE_CATEGORIES, Money, formatEUR } from "@/lib/finance";
 import { Alert, Card, CardTitle, EmptyState, Select, buttonClass, tableClass } from "@/components/ui/primitives";
 import { countedOnce, firstNames } from "@/lib/purchasing/inventory-pair";
 import { day } from "./cartes";
@@ -25,6 +25,11 @@ export function ConsommationReelle({
   calcError: string | null;
 }) {
   const once = calc && countedOnce(calc.opening.lines, calc.closing.lines);
+  // Écart avec les pages d'analyse, qui excluent ces produits : le montant dit d'où il vient (C03-345).
+  const atEnd = new Set(calc?.closing.lines.map((l) => l.line.itemId));
+  const uncounted =
+    calc &&
+    Money.sum(calc.opening.lines.filter((l) => !atEnd.has(l.line.itemId)).map((l) => Money.of(l.line.value ?? "0")));
   return (
     <Card>
       <CardTitle
@@ -139,7 +144,9 @@ export function ConsommationReelle({
                   <Alert tone="warning" title="Les deux inventaires n'ont pas compté les mêmes produits">
                     {once.onlyOpening.length > 0 && (
                       <p>
-                        Pas comptés à la fin, donc considérés comme tout consommés : {firstNames(once.onlyOpening)}.
+                        Pas comptés à la fin, donc considérés comme tout consommés : {firstNames(once.onlyOpening)}
+                        {uncounted?.isZero() === false && ` (${formatEUR(uncounted)} de stock de départ)`}. « Théorique
+                        / réel » et « Ratio matière » les laissent de côté : leur montant est donc différent.
                       </p>
                     )}
                     {once.onlyClosing.length > 0 && (

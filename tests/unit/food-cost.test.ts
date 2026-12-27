@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Money } from "@/lib/finance";
 import { DEFAULT_STORAGE_ZONES, NO_ZONE, totalsByZone, zoneOf, zoneOptions } from "@/lib/stock/storage-zones";
-import { foodCostFigures, ratioPct, type FoodCostRow } from "@/lib/stock/food-cost";
+import { foodCostFigures, ratioPct, sumLosses, type FoodCostRow } from "@/lib/stock/food-cost";
 import { isClosingIncomplete, uncountedCloseWarning } from "@/lib/services/purchasing/ecart-stock-commun";
 
 const P = { from: "2026-11-01", to: "2026-11-30" };
@@ -37,6 +37,40 @@ describe("Zones de stockage", () => {
       ["Bar", null, 1, 1],
       ["Cave", "10.00", 2, 1],
       [NO_ZONE, "2.50", 1, 0],
+    ]);
+  });
+});
+
+describe("Pertes au prix inconnu (C03-344)", () => {
+  const perte = (category: string, lost: string | null, hasLoss: boolean): FoodCostRow => {
+    const r = row(category, "10", null, false);
+    return { ...r, hasLoss, values: { ...r.values, lost: m(lost) } };
+  };
+  const total = (rows: FoodCostRow[]) => {
+    const f = foodCostFigures({
+      rows,
+      sales: null,
+      period: P,
+      periodDays: 30,
+      stockReliability: "medium",
+      theoreticalMissing: true,
+      isDemo: false,
+    }).lost;
+    return [f.value, f.status, f.warnings.join()];
+  };
+  it("jamais « 0,00 € » quand la seule perte n'a pas de prix, même si l'autre groupe n'a rien perdu", () => {
+    const sansPrix = [perte("food", null, true), perte("food", "0", false), perte("beverage", "0", false)];
+    expect(total(sansPrix)).toEqual([null, "missing", "1 produit sans coût connu exclu du total."]);
+  });
+  it("0 € quand rien n'est perdu ; un produit sans prix et sans perte ne manque pas", () => {
+    expect(total([perte("food", null, false), perte("beverage", "0", false)])).toEqual(["0.00", "estimated", ""]);
+    expect(sumLosses([]).value).toBeNull();
+  });
+  it("perte connue et perte sans prix : le montant connu, et l'autre signalée", () => {
+    expect(total([perte("food", "4.20", true), perte("beverage", null, true)])).toEqual([
+      "4.20",
+      "estimated",
+      "1 produit sans coût connu exclu du total.",
     ]);
   });
 });

@@ -13,6 +13,7 @@ import { busiestPlace, type TilePlace } from "@/lib/home/lieu";
 import { fermeturesDuJour, HORIZON_FERMETURE, phrasesFermeture } from "@/lib/home/fermeture";
 import { logged } from "@/lib/fallback";
 import { enteredClosuresUnchecked } from "@/lib/services/finance/forecast";
+import { expectedGroups } from "@/lib/services/reservations/reservations-groupes";
 import { todayParis } from "@/lib/web/scope";
 import { addDaysIso } from "@/lib/reports/period";
 
@@ -39,7 +40,13 @@ export type ServiceBriefing = {
     /** Prévues aujourd'hui, mais jamais parties chez le fournisseur. */ unsent: number;
   } | null;
   /** Réservations du jour, seulement pour un restaurant qui en reçoit dans ALTAIR (au moins une sur 90 jours). */
-  bookings?: { count: number; covers: number; at?: TilePlace } | null;
+  bookings?: {
+    count: number;
+    covers: number;
+    /** Groupes du Club attendus aujourd'hui, en plus des réservations (C04-319). */
+    groups?: { count: number; people: number };
+    at?: TilePlace;
+  } | null;
   /** Restaurants fermés aujourd'hui par une fermeture notée, une phrase par date de réouverture. */
   closed?: { lines: string[]; all: boolean };
 };
@@ -174,34 +181,42 @@ export async function serviceBriefing(
     const live = sql`${R.day} = ${today} and ${R.cancelledAt} is null and ${R.status} not in ('annulee', 'no_show')`;
     jobs.push(
       dansLeDelai(
-        dbx
-          .select({
-            establishmentId: R.establishmentId,
-            count: sql<number>`(count(*) filter (where ${live}))::int`,
-            covers: sql<number>`coalesce(sum(${R.covers}) filter (where ${live}), 0)::int`,
-          })
-          .from(R)
-          .where(
-            and(
-              eq(R.organizationId, ctx.organizationId),
-              inArray(R.establishmentId, ids),
-              gte(R.day, addDaysIso(today, -90)),
-            ),
-          )
-          .groupBy(R.establishmentId),
+        Promise.all([
+          dbx
+            .select({
+              establishmentId: R.establishmentId,
+              count: sql<number>`(count(*) filter (where ${live}))::int`,
+              covers: sql<number>`coalesce(sum(${R.covers}) filter (where ${live}), 0)::int`,
+            })
+            .from(R)
+            .where(
+              and(
+                eq(R.organizationId, ctx.organizationId),
+                inArray(R.establishmentId, ids),
+                gte(R.day, addDaysIso(today, -90)),
+              ),
+            )
+            .groupBy(R.establishmentId),
+          expectedGroups(ctx, ids, today, today, dbx),
+        ]),
       ).then(
-        (rows) => {
-          if (!rows.length) return;
+        ([rows, groups]) => {
+          if (!rows.length && !groups.length) return;
           const at = busiestPlace(
             places.map((e) => ({
               ...e,
               problems: 0,
-              activity: rows.find((r) => r.establishmentId === e.id)?.count ?? 0,
+              activity:
+                (rows.find((r) => r.establishmentId === e.id)?.count ?? 0) +
+                groups.filter((g) => g.establishmentId === e.id).length,
             })),
           );
           out.bookings = {
             count: rows.reduce((n, r) => n + r.count, 0),
             covers: rows.reduce((n, r) => n + r.covers, 0),
+            ...(groups.length && {
+              groups: { count: groups.length, people: groups.reduce((n, g) => n + g.people, 0) },
+            }),
             ...(at && { at }),
           };
         },

@@ -204,6 +204,9 @@ export function measureRise(input: {
 export const isRiseAlert = (m: RiseMeasure, thresholdPct: DecimalInput) =>
   m.currentInWindow && isPriceRise(m.pct, thresholdPct);
 
+/** Prix stable ou en baisse, connu : son impact annuel n'est pas une « donnée manquante », il n'y en a pas (C03-350). */
+export const hasNoRise = (m: Pick<RiseMeasure, "pct">) => m.pct !== null && m.pct.lte(0);
+
 export const ANNUAL_IMPACT_DISCLAIMER =
   "Estimation de gestion, pas un résultat comptable (Pennylane reste la comptabilité officielle).";
 const SHORT_HISTORY = "Moins de 12 mois d'historique : quantité non extrapolée.";

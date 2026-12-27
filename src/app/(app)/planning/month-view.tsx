@@ -8,7 +8,7 @@ import { gridStyle } from "@/lib/team/planning-month-grille";
 import { shiftColor } from "@/lib/team/planning";
 import { addMonths } from "@/lib/team/transport";
 import type { MonthViewCell, MonthViewRow, PlanningMonthView } from "@/lib/services/team/planning-month";
-import { EstablishmentSelect } from "./grid";
+import { EstablishmentSelect } from "./grille/barre";
 import { LatinNamesNotice } from "@/components/team/latin-names-notice";
 import { hm } from "./format";
 import { ViewSwitch } from "./view-switch";

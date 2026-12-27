@@ -112,7 +112,7 @@ export function suiviDevis(t: string): "refuses" | "sans_devis" | "sans_facture"
 /** « Quelles attestations de vigilance manquent ? », « l'attestation URSSAF du prestataire est à jour ? » */
 export const vigilanceDemandee = (t: string) =>
   mots(
-    "(?:attestations?|vigilance) (?:\\w+ ){0,3}(?:vigilance|prestataires?|fournisseurs?)|attestations? urssaf (?:\\w+ ){0,3}(?:prestataires?|fournisseurs?)",
+    "(?:attestations?|vigilance) (?:\\w+ ){0,3}(?:vigilance|prestataires?|fournisseurs?)|attestations? urssaf (?:\\w+ ){0,3}(?:prestataires?|fournisseurs?)|(?:prestataires?|fournisseurs?) (?:\\w+ ){0,4}attestations? (?:(?:de )?vigilance|urssaf)",
   ).test(t) && !mots("c est quoi|comment|pourquoi|obligatoires?|faut|qu est ce").test(t);
 
 const PANNES = { href: "/administratif/pannes", label: "Pannes et entretien" };

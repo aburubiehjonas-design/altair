@@ -12,7 +12,7 @@ import { peutDemander } from "@/lib/ialtair/droits";
 import { HONNETE, QUESTION_MAX, majuscule } from "@/lib/ialtair/texte";
 import { viewOf } from "@/lib/modules/packs";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
-import { exemples } from "@/lib/services/steering/ialtair-exemples";
+import { exemples, indiceQuestion } from "@/lib/services/steering/ialtair-exemples";
 import { lireConversation, listerConversations } from "@/lib/services/steering/ialtair-conversations";
 import { ActionForm } from "@/components/ui/action-form";
 import { cn } from "@/components/ui/cn";
@@ -91,6 +91,7 @@ export default async function IaltairPage({
           exemples={exemples(s.ctx, view, 9, appli?.code)}
           debut={texte("q").slice(0, QUESTION_MAX)}
           max={QUESTION_MAX}
+          indice={indiceQuestion(s.ctx, view, appli?.code)}
         />
         {historique && (
           <section>
