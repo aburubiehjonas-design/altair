@@ -117,7 +117,7 @@ export async function saveFamily(
         entityType: "sales_family",
         entityId: before.id,
         before: { name: before.name, sortOrder: before.sortOrder, archivedAt: before.archivedAt },
-        after: { name, sortOrder },
+        after: { name, sortOrder, archivedAt: null },
       });
       return before.id;
     }
