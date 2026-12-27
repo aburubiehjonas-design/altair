@@ -25,6 +25,7 @@ import {
 import { sendTestNotification } from "@/lib/services/core/notification-essai";
 import {
   deleteNotifications,
+  doneOnDevice,
   listNotifications,
   markNotificationsRead,
   markTouchedNotification,
@@ -33,6 +34,7 @@ import {
 } from "@/lib/services/core/feedback";
 import { groupNotifications } from "@/lib/notifications/group";
 import * as push from "@/lib/notify/push";
+import { pushTag } from "@/lib/notify/priority";
 import { sentPushLog } from "@/lib/notify/push";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { deliverOutbox } from "@/lib/services/core/mail-envoi";
@@ -562,6 +564,36 @@ describe("lecture, pages et suppression", () => {
     // Cloche coupée pour un sujet : l'alerte n'existe que sur le téléphone, on n'y touche pas.
     await setPreference(staff, { category: "planning", channel: "in_app", enabled: false });
     expect(await nothingToRead(staff.userId)).toBe(false);
+  });
+
+  it("alertes de l'appareil : lues, réglées ou supprimées s'effacent, les autres restent (C16-258)", async () => {
+    const base = { organizationId: A.org.id, kind: "temperature_hors_plage", href: "/haccp" };
+    const add = async (title: string, userId: string, readAt: Date | null) =>
+      (
+        await db
+          .insert(N)
+          .values({ ...base, title, body: "8 °C", userId, readAt })
+          .returning()
+      )[0]!;
+    const now = new Date();
+    const read = await add("Frigo lu", staff.userId, now);
+    const left = await add("Frigo à lire", staff.userId, null);
+    const other = await add("Frigo d'un collègue", A.ctx.userId, now);
+    const gone = crypto.randomUUID();
+    expect((await doneOnDevice(staff.userId, [read.id, left.id, other.id, gone, "n'importe quoi"])).sort()).toEqual(
+      [read.id, gone].sort(),
+    );
+    // Android : l'étiquette, telle qu'elle est partie, avec ou sans la société.
+    const tag = (n: typeof read, href = n.href!) => pushTag("hygiene", n.title, href, n.body, n.kind);
+    const many = tag(read, `${A.org.id}${read.href}`);
+    const unknown = "hygiene-0123456789abcdef";
+    expect(await doneOnDevice(staff.userId, [tag(read), many, tag(left), tag(other), unknown])).toEqual([
+      tag(read),
+      many,
+    ]);
+    // La même alerte revenue depuis : rien ne s'efface.
+    await add("Frigo lu", staff.userId, null);
+    expect(await doneOnDevice(staff.userId, [tag(read)])).toEqual([]);
   });
 
   it("supprimer une ligne : jamais celle d'une autre personne, identifiant invalide ignoré", async () => {
