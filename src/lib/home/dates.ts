@@ -14,10 +14,18 @@ const FORMATS = {
   mois: { month: "long" },
 } as const satisfies Record<string, Intl.DateTimeFormatOptions>;
 
+/** Un seul formateur par écriture : en créer un à chaque date coûte cent fois l'écriture elle-même. */
+const formatters = new Map<keyof typeof FORMATS, Intl.DateTimeFormat>();
+const formatter = (format: keyof typeof FORMATS) => {
+  let f = formatters.get(format);
+  if (!f) formatters.set(format, (f = new Intl.DateTimeFormat("fr-FR", { ...FORMATS[format], timeZone: "UTC" })));
+  return f;
+};
+
 /** Le premier du mois s'écrit « 1er » : « mardi 1er décembre », « 1er déc. ». */
 export const frDate = (iso: string, format: keyof typeof FORMATS) =>
-  new Date(`${iso}T12:00:00Z`)
-    .toLocaleDateString("fr-FR", { ...FORMATS[format], timeZone: "UTC" })
+  formatter(format)
+    .format(new Date(`${iso}T12:00:00Z`))
     .replace(/(^|\s)1(?=\s|$)/, "$11er");
 
 /** Un jour passé : « mercredi 23 » dans le mois en cours, « mercredi 23 déc. » dès qu'il est d'un autre mois. */

@@ -5,13 +5,11 @@
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
-import { mealValueFor } from "@/lib/team/meal-value";
 import { allFor } from "@/lib/db/concurrency";
-import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lte, notInArray, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, lte } from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { absenceWhileEmployed, expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   D,
@@ -26,11 +24,7 @@ import {
   type PayrollOverlap,
   type Period,
 } from "@/lib/finance";
-import { chooseDayMinutes, type DayClockEvent, type DayShift } from "@/lib/team/day-hours";
-import { workRegime } from "@/lib/team/heures-legales";
-import { isActiveOn } from "@/lib/team/hr";
-import { mixedWeekMinutes } from "@/lib/team/hour-bank-absences";
-import { addDays, hourlyRateWithMethod, mondayOf, weekDates } from "@/lib/team/planning";
+import { addDays, mondayOf } from "@/lib/team/planning";
 import { expenseInputsForDedup } from "@/lib/services/finance/expenses";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
@@ -42,6 +36,10 @@ import { objectifEnVigueur } from "@/lib/finance/planning-objectives";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { motifSaisi } from "@/lib/format/motif";
+
+import { lireCoutPaie } from "@/lib/services/team/payroll-cost-lectures";
+import { tauxParJour } from "@/lib/services/team/payroll-cost-taux";
+import { heuresRetenues, repasValides } from "@/lib/services/team/payroll-cost-heures";
 
 export class PayrollParametersError extends DomainError {}
 
@@ -129,56 +127,6 @@ const wholeWeeks = (period: Period): Period => ({
   from: mondayOf(period.from),
   to: addDays(mondayOf(period.to), 6),
 });
-
-/** Colonnes lues pour le calcul (test de charge 20 restaurants) : un an de pointages et de shifts sans les colonnes inutiles. */
-const shiftCols = () => {
-  const s = schema.shifts;
-  return {
-    establishmentId: s.establishmentId,
-    employeeId: s.employeeId,
-    team: s.team,
-    date: s.date,
-    startTime: s.startTime,
-    endTime: s.endTime,
-    breakMinutes: s.breakMinutes,
-    actualStart: s.actualStart,
-    actualEnd: s.actualEnd,
-    actualBreakMinutes: s.actualBreakMinutes,
-    noShow: s.noShow,
-    validatedAt: s.validatedAt,
-    meals: s.meals,
-  };
-};
-/**
- * Pointages d'une période, une ligne par salarié et par jour (PERF, audit vitesse 23/12/2026) : un restaurant de vingt
- * personnes a 20 000 pointages par an ; regroupés par la base, il reste 6 000 lignes à transporter et à lire. L'heure est
- * transmise en millisecondes, la précision d'une `Date` JavaScript.
- */
-async function clockEventsByDay(
-  dbx: DB,
-  where: SQL | undefined,
-): Promise<{ establishmentId: string; employeeId: string; day: string; events: DayClockEvent[] }[]> {
-  const c = schema.clockEvents;
-  const rows = await dbx
-    .select({
-      establishmentId: c.establishmentId,
-      employeeId: c.employeeId,
-      day: c.day,
-      packed: sql<string>`string_agg(floor(extract(epoch from ${c.at}) * 1000)::bigint || ',' || ${c.kind} || ',' || ${c.status}, ';' order by ${c.at})`,
-    })
-    .from(c)
-    .where(where)
-    .groupBy(c.establishmentId, c.employeeId, c.day)
-    .orderBy(sql`min(${c.at})`);
-  return rows.map(({ packed, ...r }) => ({
-    ...r,
-    events: packed.split(";").map((e) => {
-      const [ms, kind, status] = e.split(",") as [string, string, string];
-      return { at: new Date(Number(ms)), kind, status };
-    }),
-  }));
-}
-
 /** Rien à valoriser : aucun établissement, ou un calcul qui ne regarde pas les salaires. */
 export const AUCUN_SALAIRE: PayrollCostInputs = {
   days: [],
@@ -203,335 +151,37 @@ async function payrollCostInputsUncached(
   // Semaines entières (lundi → dimanche) qui touchent la période : une semaine coupée par la fin du mois garde ses heures
   // supplémentaires (FIN-011) ; les jours hors période ne sont jamais chiffrés.
   const wide = wholeWeeks(period);
-  const s = schema.shifts,
-    w = schema.planningWeeks,
-    c = schema.clockEvents,
-    p = schema.payrollParameters,
-    b = schema.payrollBonuses;
-  const [shifts, weeks, events, params, bonuses] = await allFor(dbx, [
-    () =>
-      dbx
-        .select(shiftCols())
-        .from(s)
-        .where(
-          and(
-            eq(s.organizationId, ctx.organizationId),
-            inArray(s.establishmentId, establishmentIds),
-            isNotNull(s.employeeId),
-            expectedShift(),
-            gte(s.date, wide.from),
-            lte(s.date, wide.to),
-          ),
-        ),
-    () =>
-      dbx
-        .select({ establishmentId: w.establishmentId, weekStart: w.weekStart, teams: w.publishedTeams })
-        .from(w)
-        .where(
-          and(
-            eq(w.organizationId, ctx.organizationId),
-            inArray(w.establishmentId, establishmentIds),
-            gte(w.weekStart, wide.from),
-            lte(w.weekStart, wide.to),
-            isNotNull(w.publishedAt),
-          ),
-        ),
-    () =>
-      clockEventsByDay(
-        dbx,
-        and(
-          eq(c.organizationId, ctx.organizationId),
-          inArray(c.establishmentId, establishmentIds),
-          gte(c.day, wide.from),
-          lte(c.day, wide.to),
-          inArray(c.status, ["ok", "a_valider"]),
-        ),
-      ),
-    () =>
-      dbx
-        .select()
-        .from(p)
-        .where(
-          and(
-            eq(p.organizationId, ctx.organizationId),
-            inArray(p.establishmentId, establishmentIds),
-            lte(p.effectiveFrom, period.to),
-          ),
-        ),
-    () =>
-      dbx
-        .select({
-          establishmentId: b.establishmentId,
-          employeeId: b.employeeId,
-          date: b.date,
-          amountGross: b.amountGross,
-        })
-        .from(b)
-        .where(
-          and(
-            eq(b.organizationId, ctx.organizationId),
-            inArray(b.establishmentId, establishmentIds),
-            gte(b.date, period.from),
-            lte(b.date, period.to),
-          ),
-        ),
-  ]);
-  const ids = [
-    ...new Set([
-      ...shifts.map((x) => x.employeeId!),
-      ...events.map((e) => e.employeeId),
-      ...bonuses.map((x) => x.employeeId),
-    ]),
-  ];
-  // FIN-006 : la règle « le réel d'un site prime sur le planning d'un autre » doit voir les heures réelles des mêmes
-  // salariés dans TOUS les établissements de l'organisation, sinon un site seul compte un planning que le groupe écarte
-  // (Σ établissements ≠ groupe). Ces lignes ne servent qu'à ce test : elles ne sont jamais chiffrées ni renvoyées.
-  const [otherShifts, otherEvents] = ids.length
-    ? await allFor(dbx, [
-        () =>
-          dbx
-            .select(shiftCols())
-            .from(s)
-            .where(
-              and(
-                eq(s.organizationId, ctx.organizationId),
-                notInArray(s.establishmentId, establishmentIds),
-                inArray(s.employeeId, ids),
-                expectedShift(),
-                gte(s.date, wide.from),
-                lte(s.date, wide.to),
-              ),
-            ),
-        () =>
-          clockEventsByDay(
-            dbx,
-            and(
-              eq(c.organizationId, ctx.organizationId),
-              notInArray(c.establishmentId, establishmentIds),
-              inArray(c.employeeId, ids),
-              gte(c.day, wide.from),
-              lte(c.day, wide.to),
-              inArray(c.status, ["ok", "a_valider"]),
-            ),
-          ),
-      ])
-    : [[], []];
-  const [contracts, people, leaveDays, companies] = ids.length
-    ? await allFor(dbx, [
-        () =>
-          dbx
-            .select()
-            .from(schema.employeeContracts)
-            .where(
-              and(
-                eq(schema.employeeContracts.organizationId, ctx.organizationId),
-                inArray(schema.employeeContracts.employeeId, ids),
-                lte(schema.employeeContracts.startDate, wide.to),
-              ),
-            )
-            .orderBy(asc(schema.employeeContracts.startDate)),
-        () =>
-          dbx
-            .select({
-              id: schema.employees.id,
-              firstName: schema.employees.firstName,
-              lastName: schema.employees.lastName,
-              birthName: schema.employees.birthName,
-            })
-            .from(schema.employees)
-            .where(and(eq(schema.employees.organizationId, ctx.organizationId), inArray(schema.employees.id, ids))),
-        () =>
-          dbx
-            .select({
-              employeeId: schema.planningAbsences.employeeId,
-              date: schema.planningAbsences.date,
-              part: schema.planningAbsences.part,
-            })
-            .from(schema.planningAbsences)
-            .where(
-              and(
-                eq(schema.planningAbsences.organizationId, ctx.organizationId),
-                inArray(schema.planningAbsences.employeeId, ids),
-                eq(schema.planningAbsences.kind, "conge_paye"),
-                gte(schema.planningAbsences.date, wide.from),
-                lte(schema.planningAbsences.date, wide.to),
-                absenceWhileEmployed(),
-              ),
-            ),
-        () =>
-          dbx
-            .select({ id: schema.establishments.id, companyId: schema.establishments.companyId })
-            .from(schema.establishments)
-            .where(eq(schema.establishments.organizationId, ctx.organizationId)),
-      ])
-    : [[], [], [], []];
-
-  // Audit RH v0.631 (P1-6) : contrats rangés par salarié (dans l'ordre des dates de début) ; avant, chaque journée
-  // reparcourait tous les contrats (22,9 s pour 3 000 salariés sur un mois, 63 000 journées).
-  const contractsByEmp = new Map<string, typeof contracts>();
-  for (const k of contracts) {
-    const list = contractsByEmp.get(k.employeeId);
-    if (list) list.push(k);
-    else contractsByEmp.set(k.employeeId, [k]);
-  }
-  const contractOn = (emp: string, day: string) =>
-    (contractsByEmp.get(emp) ?? []).filter((x) => isActiveOn(x, day)).at(-1) ?? null;
-  // PERF (audit vitesse 23/12/2026) : taux et durée ne dépendent que du contrat ; calculés une fois par contrat, pas par jour.
-  type Contract = (typeof contracts)[number];
-  type Pay = Pick<PayrollDayInput, "rate" | "rateMethod" | "contractWeeklyMinutes" | "flatRate">;
-  const pays = new Map<Contract | null, Pay>();
-  const payOf = (k: Contract | null): Pay => {
-    const hit = pays.get(k);
-    if (hit) return hit;
-    const r = hourlyRateWithMethod(k);
-    const pay: Pay = {
-      rate: r ? r.rate.toFixed() : null,
-      rateMethod: r?.method ?? null,
-      contractWeeklyMinutes:
-        k && k.kind !== "extra" && k.weeklyHours
-          ? new D(k.weeklyHours).times(60).toDecimalPlaces(0, D.ROUND_HALF_UP).toNumber()
-          : null,
-      flatRate: workRegime(k) !== "heures",
-    };
-    pays.set(k, pay);
-    return pay;
-  };
-  // Avenant en milieu de semaine : seuil des heures majorées selon le contrat de chaque jour, comme la paie (C02-182).
-  const mixedWeeks = new Map<string, number | null>();
-  const payOn = (emp: string, day: string): Pay => {
-    const pay = payOf(contractOn(emp, day));
-    if ((contractsByEmp.get(emp)?.length ?? 0) < 2) return pay;
-    const monday = mondayOf(day),
-      key = `${emp}|${monday}`;
-    if (!mixedWeeks.has(key))
-      mixedWeeks.set(
-        key,
-        mixedWeekMinutes(weekDates(monday).map((d) => payOf(contractOn(emp, d)).contractWeeklyMinutes)),
-      );
-    const mixed = mixedWeeks.get(key);
-    return mixed ? { ...pay, contractWeeklyMinutes: mixed } : pay;
-  };
-  const published = new Map(weeks.map((x) => [`${x.establishmentId}|${x.weekStart}`, x.teams]));
-  type TeamShift = DayShift & { team: string };
-  const groups = new Map<
-    string,
-    { est: string; emp: string; day: string; shifts: TeamShift[]; events: DayClockEvent[] }
-  >();
-  const group = (est: string, emp: string, day: string) => {
-    const k = `${est}|${emp}|${day}`;
-    const g = groups.get(k) ?? { est, emp, day, shifts: [], events: [] };
-    groups.set(k, g);
-    return g;
-  };
-  for (const x of shifts) group(x.establishmentId, x.employeeId!, x.date).shifts.push(x);
-  for (const e of events) group(e.establishmentId, e.employeeId, e.day).events.push(...e.events);
+  const { bonuses, params, people, leaveDays, companies, ...lignes } = await lireCoutPaie(
+    ctx,
+    establishmentIds,
+    period,
+    wide,
+    dbx,
+  );
+  const payOn = tauxParJour(lignes.contracts);
+  const { chosen, siblingDays } = heuresRetenues(lignes);
+  const { meals, unvaluedMeals } = repasValides({ shifts: lignes.shifts, params }, inPeriod);
 
   const days: PayrollDayInput[] = [],
     contextDays: PayrollDayInput[] = [];
   const notes = new Map<string, PayrollNotes>();
-  // Semaine publiée pour une partie des équipes : le brouillon des autres n'est pas une masse salariale prévue (C02-107).
-  const hoursOf = (g: { est: string; day: string; shifts: TeamShift[]; events: DayClockEvent[] }) => {
-    const teams = published.get(`${g.est}|${mondayOf(g.day)}`);
-    const counted =
-      teams === undefined ? [] : teams ? g.shifts.filter((s) => s.validatedAt || teams.includes(s.team)) : g.shifts;
-    const all = chooseDayMinutes(g.shifts, g.events, { plannedFallback: "published", published: counted.length > 0 });
-    if (all.method !== "planning" || counted.length === g.shifts.length) return all;
-    const kept = chooseDayMinutes(counted, g.events, { plannedFallback: "published", published: true });
-    return { ...kept, partial: all.partial, draftMinutes: all.plannedMin - kept.plannedMin };
-  };
-  const chosen = [...groups.values()].map((g) => ({ g, h: hoursOf(g) }));
-  // FIN-PAYROLL-001 entre établissements : des heures validées ou pointées un jour dans un établissement priment sur le
-  // planning (ni validé, ni pointé) du même salarié le même jour dans un autre (réaffectation sans déplacer le shift).
-  const isReal = (h: ReturnType<typeof chooseDayMinutes>) =>
-    (h.method === "validated" || h.method === "clock") && h.minutes > 0;
-  const real = new Set(chosen.filter(({ h }) => isReal(h)).map(({ g }) => `${g.emp}|${g.day}`));
-  const elsewhere = new Map<string, { shifts: DayShift[]; events: DayClockEvent[] }>();
-  for (const x of otherShifts) {
-    const k = `${x.establishmentId}|${x.employeeId}|${x.date}`;
-    const g = elsewhere.get(k) ?? { shifts: [], events: [] };
-    g.shifts.push(x);
-    elsewhere.set(k, g);
-  }
-  for (const e of otherEvents) {
-    const k = `${e.establishmentId}|${e.employeeId}|${e.day}`;
-    const g = elsewhere.get(k) ?? { shifts: [], events: [] };
-    g.events.push(...e.events);
-    elsewhere.set(k, g);
-  }
-  const siblingDays: PayrollDayInput[] = [];
-  for (const [k, g] of elsewhere) {
-    const h = chooseDayMinutes(g.shifts, g.events, { plannedFallback: "published", published: false });
-    if (!isReal(h)) continue;
-    const [est, emp, day] = k.split("|") as [string, string, string];
-    real.add(`${emp}|${day}`);
-    siblingDays.push({
-      establishmentId: est,
-      employeeId: emp,
-      date: day,
-      minutes: h.minutes,
-      method: h.method!,
-      rate: null,
-      rateMethod: null,
-      contractWeeklyMinutes: null,
-    });
-  }
-  // Repas validés (avantage en nature, FIN-011) : valeur du repas en vigueur ce jour-là, sinon signalés non valorisés.
-  const meals: PayrollBonusInput[] = [];
-  const unvaluedMeals = new Map<string, number>();
-  for (const x of shifts) {
-    if (!inPeriod(x.date) || !x.validatedAt || x.noShow || !x.meals || x.meals <= 0) continue;
-    // Audit RH 20/12 (lot 4) : au moins 1 minimum garanti par repas (HCR), même si la valeur saisie est ancienne.
-    const v = mealValueFor(
-      x.date,
-      params
-        .filter((p) => p.establishmentId === x.establishmentId && p.effectiveFrom <= x.date && p.mealValue !== null)
-        .sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? 1 : -1))[0]?.mealValue ?? null,
-    );
-    if (v === null) {
-      unvaluedMeals.set(x.establishmentId, (unvaluedMeals.get(x.establishmentId) ?? 0) + x.meals);
-      continue;
+  for (const { g, h, supersededMinutes } of chosen) {
+    if (inPeriod(g.day)) {
+      const n = notes.get(g.est) ?? { establishmentId: g.est, draftMinutes: 0, pendingClock: 0, supersededMinutes: 0 };
+      n.draftMinutes += h.draftMinutes;
+      n.pendingClock += h.pendingClock;
+      n.supersededMinutes = (n.supersededMinutes ?? 0) + supersededMinutes;
+      notes.set(g.est, n);
     }
-    meals.push({
-      establishmentId: x.establishmentId,
-      employeeId: x.employeeId!,
-      date: x.date,
-      amountGross: new D(v).times(x.meals).toFixed(4),
-      kind: "repas",
-    });
-  }
-  for (const { g, h } of chosen) {
-    const target = inPeriod(g.day) ? days : contextDays;
-    if (!inPeriod(g.day)) {
-      if (!h.method || h.minutes <= 0 || (h.method === "planning" && real.has(`${g.emp}|${g.day}`))) continue;
-      const pay = payOn(g.emp, g.day);
-      contextDays.push({
-        establishmentId: g.est,
-        employeeId: g.emp,
-        date: g.day,
-        minutes: h.minutes,
-        method: h.method,
-        ...pay,
-      });
-      continue;
-    }
-    const n = notes.get(g.est) ?? { establishmentId: g.est, draftMinutes: 0, pendingClock: 0, supersededMinutes: 0 };
-    n.draftMinutes += h.draftMinutes;
-    n.pendingClock += h.pendingClock;
-    notes.set(g.est, n);
     if (!h.method || h.minutes <= 0) continue;
-    if (h.method === "planning" && real.has(`${g.emp}|${g.day}`)) {
-      n.supersededMinutes = (n.supersededMinutes ?? 0) + h.minutes;
-      continue;
-    }
-    // Contrat en vigueur ce jour-là (avenant : la version la plus récente qui couvre le jour).
-    const pay = payOn(g.emp, g.day);
-    target.push({
+    (inPeriod(g.day) ? days : contextDays).push({
       establishmentId: g.est,
       employeeId: g.emp,
       date: g.day,
       minutes: h.minutes,
       method: h.method,
-      ...pay,
+      // Contrat en vigueur ce jour-là (avenant : la version la plus récente qui couvre le jour).
+      ...payOn(g.emp, g.day),
     });
   }
   return {
