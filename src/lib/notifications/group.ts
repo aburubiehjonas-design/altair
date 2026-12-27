@@ -10,9 +10,14 @@
  * La liste reçue est triée de la plus récente à la plus ancienne ; le groupe garde la plus récente comme modèle et sa
  * place dans la liste.
  */
+import { insecable } from "@/lib/format/espaces";
 import { formatDiffere } from "@/lib/format/format-differe";
 import { dateFr } from "@/lib/format/premier-du-mois";
 export type GroupedNotification<T> = { first: T; count: number; oldestAt: Date; unread: boolean; ids: string[] };
+
+/** Texte d'une notification à l'écran (C16-255) : ni « : » seul en début de ligne, ni numéro de téléphone coupé en deux. */
+export const lisible = (text: string) =>
+  insecable(text).replace(/\b0\d(?: \d\d){4}\b/g, (n) => n.replaceAll(" ", "\u00a0"));
 
 /** Texte sans les heures (« à 01:35 », « 9 h 05 ») : deux connexions identiques restent une seule ligne. */
 export const withoutTime = (body: string | null | undefined) => (body ?? "").replace(/\b\d{1,2}\s?[:h]\s?\d{2}\b/g, "");

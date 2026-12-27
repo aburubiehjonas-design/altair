@@ -1,18 +1,5 @@
 import Link from "next/link";
-import {
-  Bell,
-  CalendarDays,
-  FileText,
-  Lightbulb,
-  LockKeyhole,
-  Megaphone,
-  PackageSearch,
-  ShieldCheck,
-  Star,
-  Sun,
-  Wrench,
-  type LucideIcon,
-} from "lucide-react";
+import { Bell } from "lucide-react";
 import { ActionForm } from "@/components/ui/action-form";
 import { FilterChips } from "@/components/ui/filter-chips";
 import { Pager } from "@/components/ui/pager";
@@ -22,30 +9,15 @@ import type { AccessContext } from "@/lib/auth/permissions";
 import { nombre } from "@/lib/format/nombre";
 import { LiveCount } from "@/components/notifications/live-count";
 import { listNotifications } from "@/lib/services/core/feedback";
-import { groupNotifications, notificationDay } from "@/lib/notifications/group";
+import { groupNotifications, lisible, notificationDay } from "@/lib/notifications/group";
 import { categoryOf } from "@/lib/notify/catalog";
 import { showsUrgent } from "@/lib/notify/priority";
 import { fmtTime, frDateTime } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
+import { NOTIFICATION_ICON } from "./icons";
 import { MarkRead } from "./mark-read";
 import { NotificationLine } from "./line";
 
-const ICON: Record<string, LucideIcon> = {
-  planning: CalendarDays,
-  absences: Sun,
-  documents_rh: FileText,
-  commandes: PackageSearch,
-  achats: PackageSearch,
-  resume_achats: PackageSearch,
-  hygiene: ShieldCheck,
-  resume_haccp: ShieldCheck,
-  maintenance: Wrench,
-  avis: Star,
-  publications: Megaphone,
-  idees: Lightbulb,
-  entraide: Lightbulb,
-  securite: LockKeyhole,
-};
 const quiet =
   "inline-flex h-10 items-center rounded-btn px-3 text-sm font-medium hover:bg-surface-2 disabled:opacity-50 pointer-coarse:h-11";
 
@@ -96,7 +68,7 @@ export async function NotificationList({
         }
         actions={
           l.total > 0 && (
-            <div className="flex flex-wrap items-center">
+            <div className="-ml-3 flex flex-wrap items-center sm:ml-0">
               {left > 0 && (
                 <ActionForm
                   action={readAllNotificationsAction}
@@ -144,8 +116,9 @@ export async function NotificationList({
               <ul className="divide-y divide-border overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface">
                 {groups.map(({ first: n, count, oldestAt, unread, ids }) => {
                   const href = n.href ? linkFor(n.href) : null;
-                  const urgent = showsUrgent(categoryOf(n.kind).code, n.kind);
-                  const I = ICON[categoryOf(n.kind).code] ?? Bell;
+                  const category = categoryOf(n.kind).code;
+                  const urgent = showsUrgent(category, n.kind);
+                  const I = NOTIFICATION_ICON[category] ?? Bell;
                   const inner = (
                     <div className="flex gap-3 py-3 pl-3 pr-1 sm:pl-4">
                       <span
@@ -164,7 +137,7 @@ export async function NotificationList({
                               Urgent
                             </span>
                           )}
-                          {n.title}
+                          {lisible(n.title)}
                           {count > 1 && (
                             <span
                               className="ml-1.5 whitespace-nowrap rounded-full bg-surface-2 px-1.5 text-xs font-semibold text-muted"
@@ -176,16 +149,21 @@ export async function NotificationList({
                           {unread && <span className="sr-only"> (nouveau)</span>}
                         </p>
                         {n.body && (
-                          // Alerte urgente en entier : sur un téléphone, le dernier frigo et sa température étaient coupés.
-                          <p className={`mt-0.5 text-sm leading-snug text-muted ${urgent ? "" : "line-clamp-4"}`}>
-                            {n.body}
+                          // Alerte urgente ou de sécurité en entier : sur un téléphone, le dernier frigo ou « changez votre mot de
+                          // passe » étaient coupés (C16-256).
+                          <p
+                            className={`mt-0.5 text-sm leading-snug text-muted ${urgent || category === "securite" ? "" : "line-clamp-6"}`}
+                          >
+                            {lisible(n.body)}
                           </p>
                         )}
                         <p className="mt-0.5 text-xs text-muted">
                           <time dateTime={n.createdAt.toISOString()} title={frDateTime(n.createdAt)}>
                             {fmtTime(n.createdAt)}
                           </time>
-                          {count > 1 && ` · première fois à ${fmtTime(oldestAt)}`}
+                          {count > 1 &&
+                            fmtTime(oldestAt) !== fmtTime(n.createdAt) &&
+                            ` · première fois à ${fmtTime(oldestAt)}`}
                         </p>
                       </div>
                     </div>
