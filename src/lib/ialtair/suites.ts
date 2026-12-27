@@ -513,6 +513,16 @@ const SUITES: readonly Suite[] = [
     ecrite: true,
     question: pareil,
   },
+  // « Mes 3 plus gros fournisseurs ? », puis « combien ils représentent ? » (C19-377).
+  {
+    mots: seule(
+      "(?:combien |quelle part )?(?:est ce qu )?(?:ils|elles|ca) (?:representent?|pesent?|font|fait|coutent?) ?(?:combien|en tout|au total)?",
+    ),
+    apres: ["achats"],
+    dite: /(?<= |^)fournisseurs(?= |$)/,
+    ecrite: true,
+    question: (a) => `achats par fournisseur ${a.quand}`.trim(),
+  },
   // « Combien de factures j'ai reçues ? », puis « il en manque ? ».
   {
     mots: seule("(?:est ce qu )?(?:il |y )?(?:en |m en |nous en )manque(?: t il| des| une)?|lesquelles manquent"),
@@ -3969,6 +3979,12 @@ const APRES_UNE_REGLE: readonly {
     ),
     dite: /(?<= |^)(?:ratio|cout|taux) (?:de |des |du )?(?:personnel|masse salariale|salaires?)|(?<= |^)masse salariale/,
     question: "ma masse salariale",
+  },
+  // « Le total de mes emprunts ? », puis « combien par mois ? » : la mensualité, et non le résultat (C19-376).
+  {
+    mots: seule("(?:ca fait )?(?:combien )?(?:par|chaque) mois|quelle mensualite"),
+    dite: /(?<= |^)(?:mes |les |nos |mon |notre )(?:emprunts?|prets?|credits?)(?= |$)/,
+    question: "mensualites de mes emprunts",
   },
 ];
 export function relireApresUneRegle(texte: string, derniere: string): string | null {
