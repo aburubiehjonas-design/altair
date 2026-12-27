@@ -289,6 +289,8 @@ export function computeCp(input: {
     (a) => (a.counter === "cp_n1" || a.counter === "cp_n") && a.date <= today && since(a.date),
   );
   const curStart = periodStartOf(today);
+  // Un contrat signé d'avance peut ne commencer que l'année de congés suivante : la période en cours est lue quand même, à
+  // zéro. Sans elle, les pages de congés de toute l'équipe tombaient en erreur (C12-188).
   const firstDates = [...eligibleContracts.map((c) => c.startDate), ...cpAdj.map((a) => a.date)].sort();
   const empty: CpCounters = {
     eligible: false,

@@ -7,6 +7,7 @@
  */
 import { D } from "@/lib/finance/decimal";
 import { addMonths } from "./development";
+import { isEmployment } from "./embauches";
 import { addDays, ageOn, fmtHours } from "./planning";
 import { STUDENT_WARN_HOURS, STUDENT_YEAR_HOURS } from "./student-hours";
 import {
@@ -228,8 +229,6 @@ export interface WatchEmployee {
   minorStartsOn?: string | null;
   /** Visite de reprise encore à passer après une longue absence ou une maternité (R4624-31, C02-224). */
   returnVisit?: { returnOn: string; before: string } | null;
-  /** Dernier entretien professionnel réalisé. */
-  lastProfessionalReview: string | null;
   /** Documents envoyés pour signature, en attente. */
   pendingSignatures: number;
   /** Lettre de rupture d'essai envoyée, sans date de fin au contrat (C02-158) : jour de l'envoi. */
@@ -404,7 +403,14 @@ export function watchItems(
     // (RH-01) : sans visite enregistrée, l'alerte restait seulement pendant ces 3 mois et disparaissait au moment précis où la
     // visite devenait en retard. Le délai passé, elle passe en rouge, « en retard ».
     const noVisit = (e: WatchEmployee) =>
-      Boolean(e.contract && !e.medicalVisitDate && !e.medicalVisitNextDue && e.hiredOn && e.contract.kind !== "extra");
+      Boolean(
+        e.contract &&
+        !e.medicalVisitDate &&
+        !e.medicalVisitNextDue &&
+        e.hiredOn &&
+        e.contract.kind !== "extra" &&
+        isEmployment(e.contract.kind),
+      );
     const late = list.filter(
       (e) =>
         e.contract &&
