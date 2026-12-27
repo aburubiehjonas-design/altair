@@ -79,7 +79,14 @@ export function chercherHaccp(r: Recherche) {
     // « 15 décembre » est une date, pas un numéro de lot ; « 15/12 » peut être les deux.
     // Un montant (« 48,50 € », pas « 12.26 ») n'est pas un numéro de lot non plus, et « lot n° L-42 » cherche L-42 (C08-248).
     const lot = q.replace(/^(?:n°\s?(?:de\s)?|num[ée]ro\s(?:de\s)?)?lot(?:\s?n°)?\s*:?\s+(?=\S*\d)/i, "");
-    if (!family && !(montant && /[,€]|eur/i.test(q)) && /\d/.test(q) && !(/\p{L}/u.test(q) && typedDay(q, today)))
+    // La page des lots demande le droit HACCP : suivre l'entretien du matériel ne suffit pas.
+    if (
+      can("haccp.view") &&
+      !family &&
+      !(montant && /[,€]|eur/i.test(q)) &&
+      /\d/.test(q) &&
+      !(/\p{L}/u.test(q) && typedDay(q, today))
+    )
       tasks.push(
         Promise.resolve({
           key: "lots",
