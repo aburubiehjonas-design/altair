@@ -12,6 +12,8 @@
 - [x] v0.2797.0 : Aide, audit 360°, tours 93 à 95 : guides rangés par thème, étapes lues à voix haute, signature et pointage du salarié corrigés après essai.
 - [x] v0.11810.0 : Aide, audit 360°, tours 90 à 92 : confier un avis à un collègue, 85 questions nouvelles, guides du salarié rejoués.
 - [x] v0.11380.0 : Aide, audit 360°, tours 87 à 89 : l'aide d'une page mène à tous ses gestes, cinq guides suivis jusqu'au bout.
+- [x] v0.2798.0 (audit 360°, chantier 11, tours 89 à 91) : fiches incomplètes et gros volumes essayés sur toutes les pages ; allergènes en salle et recherche d'un produit plus rapides sur de longues listes (C11-133, C11-134).
+- [x] v0.11240.0 (audit 360°, chantier 11, tours 86 à 88) : pages imprimées sans colonne coupée, planning et présence sur feuille couchée ; « 1 234,50 € » accepté dans les factures envoyées à Pennylane ; impôt estimé à jour dès la saisie (C11-130 à C11-132).
 - [x] Audit 360°, chantier 04 Marketing, tours 66 et 67 (v0.2759) : allergie sur l'autre fiche du client, non-venues, carte tamponnée, newsletter avant une fermeture (C04-299 à C04-301).
 - [x] Audit 360°, chantier 04 Marketing, tours 63 à 65 (v0.2753) : avis confié et réponse automatique, jours fermés face à la réservation, à la publicité et aux groupes, plats retirés, allergies dans la liste des réservations (C04-293 à C04-298).
 - [x] Audit 360°, chantier 04 Marketing, tour 62 (v0.2735) : jours fermés dans HACCP, sur Google et à la réservation en ligne comparés (C04-291, C04-292).
