@@ -11,11 +11,16 @@ import { rechercheNettoyee } from "@/lib/search/numbers";
 import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { dayGroup, periodGroup } from "@/lib/search/days";
-import { namedPart } from "@/lib/search/phrase";
+import { namedPart, separateWords } from "@/lib/search/phrase";
 import { gestionFamilies } from "@/lib/services/core/search-gestion";
 import { moreFamilies } from "@/lib/services/core/search-more";
 import { logged } from "@/lib/fallback";
-import { type SearchFamily, type SearchGroup, preparerRecherche } from "@/lib/services/core/search-commun";
+import {
+  SEARCH_LIMIT,
+  type SearchFamily,
+  type SearchGroup,
+  preparerRecherche,
+} from "@/lib/services/core/search-commun";
 import { chercherPersonnes } from "@/lib/services/core/search-personnes";
 import { chercherProduits } from "@/lib/services/core/search-produits";
 import { chercherClientele } from "@/lib/services/core/search-clientele";
@@ -44,12 +49,39 @@ export async function globalSearch(
   dbx: DB = defaultDb,
   family: SearchFamily | null = null,
 ): Promise<Found> {
-  const found = await searchPhrase(ctx, rawQuery, today, dbx, family);
+  const phrase = await searchPhrase(ctx, rawQuery, today, dbx, family);
+  const found = await wordByWord(ctx, phrase, today, dbx, family);
   // « Ventes semaine dernière », « planning samedi » : la page ouverte sur la bonne période, avant les fiches.
   const period = family
     ? null
     : periodGroup(found.q, today, (p) => hasPermission(ctx, p as Parameters<typeof hasPermission>[1]));
   return period ? { ...found, groups: [period, ...found.groups.filter((g) => g.key !== "jour")] } : found;
+}
+
+/** Dernier recours : « beurre crèmerie » ne donnait rien, alors que le produit et le fournisseur existent (C08-252). */
+async function wordByWord(
+  ctx: AccessContext,
+  found: Found,
+  today: string,
+  dbx: DB,
+  family: SearchFamily | null,
+): Promise<Found> {
+  if (family || found.incomplete || found.groups.some((g) => g.key !== "lots")) return found;
+  const words = separateWords(found.q);
+  if (!words.length) return found;
+  const each = await Promise.all(words.map((w) => searchOnce(ctx, w, today, dbx, null)));
+  const merged = new Map<string, SearchGroup>();
+  for (const g of each.flatMap((r) => r.groups)) {
+    if (g.key === "lots" || g.key === "jour") continue;
+    const items = merged.get(g.key)?.items ?? [];
+    const fresh = g.items.filter((x) => !items.some((y) => y.id === x.id));
+    merged.set(g.key, { key: g.key, label: g.label, split: true, items: [...items, ...fresh].slice(0, SEARCH_LIMIT) });
+  }
+  return {
+    q: found.q,
+    groups: [...merged.values(), ...found.groups],
+    incomplete: each.some((r) => r.incomplete),
+  };
 }
 
 async function searchPhrase(

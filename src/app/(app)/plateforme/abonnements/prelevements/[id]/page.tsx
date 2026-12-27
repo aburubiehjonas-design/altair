@@ -55,7 +55,7 @@ export default async function BatchPage({
     <div className="grid gap-6" data-fichier>
       <Link
         href="/plateforme/abonnements/prelevements"
-        className="inline-flex min-h-6 items-center text-sm text-muted underline pointer-coarse:min-h-11"
+        className="inline-flex min-h-8 items-center text-sm text-muted underline pointer-coarse:min-h-11"
       >
         Tous les fichiers
       </Link>

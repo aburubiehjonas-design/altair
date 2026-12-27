@@ -4,7 +4,9 @@ import {
   contractChains,
   contractToShow,
   endAfterAmendments,
+  endedChains,
   isActiveOn,
+  leavingChains,
   mask,
   normalizeIban,
   normalizeNir,
@@ -92,5 +94,25 @@ describe("référentiels RH", () => {
     expect(endAfterAmendments([w3, w2, v1], v1)).toEqual({ endDate: "2027-04-30", endReason: "fin_cdd", next: w2 });
     const seul = c("seul", null, "2026-12-31", "demission");
     expect(endAfterAmendments([seul], seul)).toEqual({ endDate: "2026-12-31", endReason: "demission", next: null });
+  });
+});
+
+describe("papiers de départ (C12-208)", () => {
+  const chain = (kind: string, startDate: string, endDate: string | null) => ({
+    root: { kind, startDate },
+    versions: [{ endDate }],
+  });
+  it("l'embauche du jour si sa fin est connue, puis les précédentes ; des extras, la dernière mission seulement", () => {
+    const cdi = chain("cdi", "2026-12-01", null),
+      extra2 = chain("extra", "2026-11-20", "2026-11-20"),
+      extra1 = chain("extra", "2026-11-13", "2026-11-13"),
+      cdd = chain("cdd", "2026-01-05", "2026-06-30");
+    expect(leavingChains([cdi, extra2, extra1, cdd], "2026-12-27")).toEqual([extra2, cdd]);
+    expect(leavingChains([extra2, extra1], "2026-12-27")).toEqual([extra2]);
+    const ending = chain("cdd", "2026-12-01", "2027-02-28");
+    expect(leavingChains([ending, cdd], "2026-12-27")).toEqual([ending, cdd]);
+    expect(leavingChains([], "2026-12-27")).toEqual([]);
+    expect(endedChains([ending, cdd], "2026-06-30")).toEqual([cdd]);
+    expect(endedChains([ending, cdd], "2026-06-29")).toEqual([]);
   });
 });

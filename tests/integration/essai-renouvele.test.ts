@@ -89,6 +89,11 @@ afterAll(async () => {
 
 const docs = async () => (await availableDocuments(A.ctx, emp)).filter((d) => d.kind.endsWith("_essai"));
 const breakOff = () => generateHrDocument(A.ctx, emp, "fin_essai", contractId, undefined, { endDate: today });
+const certificate = async () => {
+  const { getDocumentProxy, extractText } = await import("unpdf");
+  const { bytes } = await generateHrDocument(A.ctx, emp, "attestation", null);
+  return (await extractText(await getDocumentProxy(new Uint8Array(bytes)), { mergePages: true })).text;
+};
 
 it("en attente ou signé après la fin de l'essai : l'essai est terminé", async () => {
   for (const [status, on] of [
@@ -123,6 +128,10 @@ it("signé à temps : rupture possible, second renouvellement refusé, rappel et
   await expect(generateHrDocument(A.ctx, emp, "renouvellement_essai", contractId)).rejects.toThrow(/qu'une fois/);
   expect((await breakOff()).bytes.length).toBeGreaterThan(1000);
   expect((await myProfile(A.ctx))!.trialEndDate).toBe(renewedEnd);
+  // C12-207 : l'attestation remise à une banque ou un bailleur ne dit pas l'essai validé tant qu'il court.
+  const text = await certificate();
+  expect(text).toMatch(/toujours\s+en\s+période\s+d.essai/);
+  expect(text).not.toMatch(/validée\s+à\s+son\s+terme/);
   const watch = (await rhWatch(A.ctx, est, addDays(renewedEnd, -5))).items.find((i) => i.key === `essai-${emp}`);
   expect(watch?.date).toBe(renewedEnd);
 });
@@ -155,6 +164,8 @@ it("absences pendant l'essai : fin repoussée d'autant, rupture possible jusque-
   );
   expect((await breakOff()).bytes.length).toBeGreaterThan(1000);
   await expect(generateHrDocument(A.ctx, emp, "renouvellement_essai", contractId)).rejects.toThrow(/déjà terminée/);
+  // L'essai court encore : l'attestation ne le dit pas validé (C12-207).
+  expect(await certificate()).toMatch(/toujours\s+en\s+période\s+d.essai/);
   const item = async (on: string) => (await rhWatch(A.ctx, est, on)).items.find((i) => i.key === `essai-${emp}`);
   expect((await item(addDays(trialEnd, -2)))?.date).toBe(trialEnd);
   expect((await item(today))?.date).toBe(longer);

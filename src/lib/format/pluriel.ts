@@ -28,3 +28,7 @@ export function pluralWords(words: string): string {
     .map((w) => (/[sxz]$/i.test(w) || !/[a-zàâçéèêëîïôûùüÿ]$/i.test(w) ? w : `${w}s`))
     .join(" ");
 }
+
+/** Jours déjà écrits : « le 05/12 », « les 05/12, 12/12 et 20/12 ». */
+export const lesJours = (days: readonly string[]) =>
+  days.length > 1 ? `les ${days.slice(0, -1).join(", ")} et ${days.at(-1)}` : `le ${days[0]}`;

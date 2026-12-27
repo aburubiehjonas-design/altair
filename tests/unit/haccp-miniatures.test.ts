@@ -3,6 +3,7 @@ import { createCanvas } from "@napi-rs/canvas";
 import { beforeAll, describe, expect, it } from "vitest";
 import { LARGEUR_MINIATURE, photoOuMiniature } from "@/lib/files/miniature";
 import { loadImageSafe } from "@/lib/images/safe-image";
+import { lirePage } from "../lire-page";
 
 const lire = (f: string) => readFileSync(`src/${f}`, "utf8");
 const entiere = new Request("https://exemple.test/photo");
@@ -46,5 +47,5 @@ describe("tour 66 : les listes HACCP chargent des miniatures, pas les photos ent
     "components/haccp/doc-strip.tsx",
     "app/(app)/haccp/checklists/resultats/[id]/page.tsx",
     "app/(app)/haccp/qualite/page.tsx",
-  ])("%s demande la miniature", (f) => expect(lire(f)).toMatch(/src=\{`[^`]*taille=miniature`\}/));
+  ])("%s demande la miniature", (f) => expect(lirePage(`src/${f}`)).toMatch(/src=\{`[^`]*taille=miniature`\}/));
 });

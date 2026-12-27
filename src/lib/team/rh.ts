@@ -248,6 +248,8 @@ export interface WatchEmployee {
   sickReturn?: { to: string; informBy: string } | null;
   /** Jours de fractionnement à vérifier (L3141-23, C02-225). */
   splitDays?: number;
+  /** Aucun congé de 12 jours ouvrables de suite pris ni posé depuis le 1er mai (L3141-19, C02-243). */
+  longLeaveMissing?: boolean;
   /** Fériés de l'an dernier travaillés ou garantis, sans récupération posée (HCR art. 11, C02-229), en demi-journées. */
   holidayDueHalves?: number;
 }
@@ -516,6 +518,17 @@ export function watchItems(
       title: "Jours de fractionnement à vérifier",
       detail: `${plural(split.length, "salarié")} (${names(split)}) : 1 ou 2 jours de congés en plus, sauf accord d'entreprise ou renonciation écrite`,
       href: split.length === 1 ? `/equipe/conges/${split[0]!.id}#fractionnement` : `/equipe/conges${at}`,
+      action: "Congés",
+    });
+  const long = list.filter((e) => e.contract && e.longLeaveMissing);
+  if (long.length)
+    out.push({
+      key: "conge-principal",
+      n: long.length,
+      severity: today.slice(5, 7) === "10" ? "orange" : "bleu",
+      title: "Deux semaines de congés de suite à prévoir",
+      detail: `${plural(long.length, "salarié")} (${names(long)}) : aucun congé de 12 jours ouvrables de suite pris ni posé depuis le 1er mai, à prendre avant le 31/10 sauf accord d'entreprise`,
+      href: long.length === 1 ? `/equipe/conges/${long[0]!.id}` : `/equipe/conges${at}`,
       action: "Congés",
     });
   // Le compte des fériés se vérifie en fin d'année ; ce qui reste se prend avant le 30 juin, puis se paie.

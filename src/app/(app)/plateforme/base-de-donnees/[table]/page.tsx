@@ -59,7 +59,7 @@ export default async function DatabaseTablePage({ params }: { params: Promise<{ 
     <>
       <Link
         href="/plateforme/base-de-donnees#tables"
-        className="mb-3 inline-flex min-h-6 items-center gap-1.5 text-sm text-accent hover:underline pointer-coarse:min-h-11"
+        className="mb-3 inline-flex min-h-8 items-center gap-1.5 text-sm text-accent hover:underline pointer-coarse:min-h-11"
       >
         <ArrowLeft className="size-4" aria-hidden />
         Toutes les tables
