@@ -15,7 +15,7 @@ import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { insightsEnd } from "@/lib/google/insights";
 import { addDaysIso } from "@/lib/reputation/fiche";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { textForMember } from "@/lib/services/core/company-mail";
@@ -388,6 +388,20 @@ export async function setMonthlyReport(
   };
 }
 
+/** La personne qui reçoit le résumé, avec ses droits du jour, ou null si elle ne doit plus le recevoir. */
+async function reportReceiver(userId: string, organizationId: string, establishmentId: string, dbx: DB) {
+  const [user] = await dbx
+    .select({ email: schema.users.email, disabledAt: schema.users.disabledAt })
+    .from(schema.users)
+    .where(eq(schema.users.id, userId));
+  // Compte bloqué : il ne peut plus se connecter, mais recevait encore les chiffres chaque mois (C04-363).
+  if (!user?.email || user.disabledAt) return null;
+  const ctx = await loadAccessContext(userId, organizationId, dbx);
+  return ctx && hasPermission(ctx, "marketing.view") && canAccessEstablishment(ctx, establishmentId)
+    ? { ctx, email: user.email }
+    : null;
+}
+
 export async function monthlyReportSetting(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
   if (!hasPermission(ctx, "marketing.view")) assertPermission(ctx, "reviews.view");
   const est = await requireEstablishment(ctx, establishmentId, dbx);
@@ -397,16 +411,13 @@ export async function monthlyReportSetting(ctx: AccessContext, establishmentId: 
     .leftJoin(schema.users, eq(schema.users.id, RS.monthlyReportBy))
     .where(and(eq(RS.organizationId, ctx.organizationId), eq(RS.establishmentId, est.id)));
   // Personne partie, sans le droit ou sans ce restaurant depuis : l'envoi la saute chaque mois, la page doit le dire (C04-193).
-  const receiver = r?.by ? await loadAccessContext(r.by, ctx.organizationId, dbx) : null;
+  const receiver = r?.by ? await reportReceiver(r.by, ctx.organizationId, est.id, dbx) : null;
   return {
     by: r?.by ?? null,
     byName: r?.name ?? null,
     last: r?.last ?? null,
     mine: !!r?.by && r.by === ctx.userId,
-    receives:
-      !!receiver &&
-      hasPermission(receiver, "marketing.view") &&
-      (receiver.establishmentIds === null || receiver.establishmentIds.includes(est.id)),
+    receives: !!receiver,
   };
 }
 
@@ -455,16 +466,15 @@ export async function runMonthlyMarketingReports(
       skipped++;
       continue;
     }
-    const ctx = await loadAccessContext(d.by!, d.organizationId, dbx);
+    const receiver = await reportReceiver(d.by!, d.organizationId, d.establishmentId, dbx);
     const cfg = await activeMailConfig(d.organizationId, dbx);
-    const [user] = await dbx.select({ email: schema.users.email }).from(schema.users).where(eq(schema.users.id, d.by!));
     // Personne partie, droit retiré ou restaurant qui n'est plus le sien : rien à envoyer, et ce n'est pas une panne à
     // signaler à chaque passage du planificateur.
-    const stillTheirs = !!ctx && (ctx.establishmentIds === null || ctx.establishmentIds.includes(d.establishmentId));
-    if (!stillTheirs || !cfg || !user?.email || !hasPermission(ctx, "marketing.view")) {
+    if (!receiver || !cfg) {
       skipped++;
       continue;
     }
+    const { ctx, email } = receiver;
     try {
       const report = await marketingMonthlyReport(ctx, d.establishmentId, month, dbx);
       const link = appUrl
@@ -475,11 +485,11 @@ export async function runMonthlyMarketingReports(
       const ok = await dbx.transaction(async (tx) => {
         const claimed = await claim(tx);
         if (!claimed.length) return null;
-        const text = await textForMember(tx, d.organizationId, { to: user.email, text: mail.text, appUrl });
+        const text = await textForMember(tx, d.organizationId, { to: email, text: mail.text, appUrl });
         const ok = await enqueueMail(
           tx,
           d.organizationId,
-          { kind: "rapport_marketing", to: user.email, ...mail, text },
+          { kind: "rapport_marketing", to: email, ...mail, text },
           cfg,
         );
         await writeAudit(tx, {
