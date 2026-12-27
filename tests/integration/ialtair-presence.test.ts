@@ -16,6 +16,8 @@ import { addReview } from "@/lib/services/marketing/reputation";
 import { saveRecipe } from "@/lib/services/purchasing/recipes";
 import { createShift, setAbsence } from "@/lib/services/team/planning";
 import { createEmployee } from "@/lib/services/team/team";
+import { monthPlanningData } from "@/lib/services/team/planning-export-mois";
+import { cpMonthly } from "@/lib/services/team/rh-overview";
 import { listEmployees } from "@/lib/services/team/team-lecture";
 import { repondre } from "@/lib/services/steering/ialtair";
 import type { Reponse } from "@/lib/ialtair/reponse";
@@ -448,6 +450,15 @@ describe("questions de chef, de comptable et de salarié (24/12/2026)", () => {
     const forfait = await un("combien d'heures sup en novembre");
     expect(forfait.texte).toMatch(/^Aucune heure supplémentaire/);
     expect(forfait.aSavoir!.join(" ")).toMatch(/forfait en jours/);
+    // C02-250 : partout, « forfait en jours » et non les anciennes heures du contrat.
+    expect((await un("quel est le contrat de Maël")).texte).toMatch(/, forfait en jours\. /);
+    const pleins = await un("combien de temps pleins j'ai");
+    expect(pleins.tableau!.lignes.find((l) => l[0] === "Maël Fictif")![2]).toBe("Forfait en jours");
+    expect(personnes(await un("les salariés à plus de 30 heures"))).not.toContain("Maël Fictif");
+    const mois = await monthPlanningData(A.ctx, est, "2026-11");
+    expect(mois.groups.flatMap((g) => g.rows).find((r) => r.name === "Maël Fictif")!.contract).toBe("Forfait");
+    const cp = await cpMonthly(A.ctx, est, "2026-11", "2026-12-23");
+    expect(cp.lines.find((l) => l.name === "Maël Fictif")!.subtitle).toMatch(/forfait en jours/);
     await db.update(C).set({ timeMeasure: "heures" }).where(eq(C.employeeId, id));
   });
   it("les pointages oubliés, sans nommer personne quand la pointeuse ne sert pas", async () => {

@@ -6,9 +6,9 @@ import { demandeNouveaux, estCePoste, posteNomme } from "@/lib/ialtair/precision
 import { toDecimal } from "@/lib/finance";
 import { pluriel } from "@/lib/format/pluriel";
 import { normaliser } from "@/lib/ialtair/texte";
-import type { Bloc } from "@/lib/ialtair/reponse";
+import { minuscule, type Bloc } from "@/lib/ialtair/reponse";
 import { majuscule } from "@/lib/ialtair/texte";
-import { CONTRACT_KINDS, contractKindLabel } from "@/lib/team/hr";
+import { CONTRACT_KINDS, contractDuration, contractKindLabel, dueWeeklyHours } from "@/lib/team/hr";
 import { leaveBalancesFor } from "@/lib/services/team/leave";
 import { extensionText } from "@/lib/team/trial-extension";
 import { renewedTrialEnds, trialExtension } from "@/lib/services/team/trial-renewals";
@@ -191,11 +191,15 @@ export const effectif: Reponseur = async (d) => {
     d.periode && !(d.periode.period.from === d.today && d.periode.period.to === d.today) ? d.periode : null;
   const trie = !!(type || equipe || partiel || plein || duree);
   const equipiers = await fiches(d);
-  const sansDuree = duree ? equipiers.filter((x) => !x.contract?.weeklyHours).length : 0;
+  const sansDuree = duree
+    ? equipiers.filter((x) => x.contract?.timeMeasure !== "jours" && !x.contract?.weeklyHours).length
+    : 0;
   const tous = equipiers.filter(
     ({ employee, contract: c }) =>
-      (!duree || dure(c?.weeklyHours)) &&
-      (!(partiel || plein) || (!!c?.weeklyHours && toDecimal(c.weeklyHours).lt(35) === partiel)) &&
+      (!duree || dure(dueWeeklyHours(c))) &&
+      (!(partiel || plein) ||
+        // Un forfait en jours n'a pas d'heures par semaine : c'est un temps plein (C02-250).
+        (c?.timeMeasure === "jours" ? plein : !!c?.weeklyHours && toDecimal(c.weeklyHours).lt(35) === partiel)) &&
       (!equipe || normaliser(employee.team ?? "").includes(equipe)) &&
       (!type || (c && type.test(`${c.kind} ${CONTRACT_KINDS.find((k) => k.code === c.kind)?.label ?? ""}`))),
   );
@@ -242,7 +246,11 @@ export const effectif: Reponseur = async (d) => {
               .map((x) => [
                 nomDe(x.employee),
                 x.contract ? contractKindLabel(x.contract.kind) : "Sans contrat enregistré",
-                x.contract?.weeklyHours ? `${nombreFr(x.contract.weeklyHours)} h` : "Donnée manquante",
+                x.contract?.timeMeasure === "jours"
+                  ? "Forfait en jours"
+                  : x.contract?.weeklyHours
+                    ? `${nombreFr(x.contract.weeklyHours)} h`
+                    : "Donnée manquante",
               ]),
             ...(tous.length > LIGNES ? { reste: `${tous.length - LIGNES} autres personnes.` } : {}),
           },
@@ -329,15 +337,14 @@ export async function contratDe(d: Demande): Promise<Bloc | null> {
   const xs = tous.filter((x) => cites.includes(x.employee));
   if (!xs.length) return null;
   const un = xs.length === 1 ? (await finsReelles(d, xs))[0]! : null;
-  const duree = (c: NonNullable<(typeof xs)[number]["contract"]>) =>
-    c.weeklyHours ? `${nombreFr(c.weeklyHours)} h par semaine` : "—";
+  const duree = (c: NonNullable<(typeof xs)[number]["contract"]>) => contractDuration(c) ?? "—";
   const c = un?.contract;
   return blocChiffres("documents", d, null, {
     titre: un ? `Contrat : ${nomDe(un.employee)}` : "Contrats",
     texte: !un
       ? "Voici les contrats de ces personnes."
       : c
-        ? `${contractKindLabel(c.kind)}, poste « ${c.position} »${c.weeklyHours ? `, ${duree(c)}` : ""}. ${un.fin ? `Du ${frDate(c.startDate)} au ${frDate(un.fin)}.` : `Depuis le ${frDate(c.startDate)}, sans date de fin.`}${suiteDite(un)}`
+        ? `${contractKindLabel(c.kind)}, poste « ${c.position} »${contractDuration(c) ? `, ${minuscule(contractDuration(c)!)}` : ""}. ${un.fin ? `Du ${frDate(c.startDate)} au ${frDate(un.fin)}.` : `Depuis le ${frDate(c.startDate)}, sans date de fin.`}${suiteDite(un)}`
         : `Aucun contrat n'est enregistré pour ${nomDe(un.employee)}.`,
     chiffres: [],
     certitude: un && !c ? "absente" : "sure",
