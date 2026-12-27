@@ -67,6 +67,7 @@ import {
   EntryCorrect,
   EntryFields,
   GearCorrect,
+  GearReturn,
   GearForm,
   PeopleProvider,
   TrainingCorrect,
@@ -523,7 +524,9 @@ function PastFold<T>({
 }
 
 function GearCard({ gear, est, today }: { gear: WorkGear[]; est: string; today: string }) {
-  const active = gear.filter((g) => !g.cancelledAt);
+  // Rendu ou annulé : la ligne ne demande plus rien.
+  const past = (g: WorkGear) => !!g.cancelledAt || !!g.returnedOn;
+  const active = gear.filter((g) => !past(g));
   return (
     <Card className="mb-5 scroll-mt-24" id="equipements" data-safety-gear>
       <CardTitle hint="Chaussures, gants, tabliers : ce que chacun a reçu, à faire signer">
@@ -533,10 +536,10 @@ function GearCard({ gear, est, today }: { gear: WorkGear[]; est: string; today: 
         <PastFold
           empty="Aucun équipement en cours."
           rows={gear}
-          past={(g) => !!g.cancelledAt}
-          label="Remises annulées"
+          past={past}
+          label="Équipements rendus ou annulés"
           row={(g) => (
-            <li key={g.id} className={`py-2.5 text-sm ${g.cancelledAt ? "text-muted" : ""}`} data-gear={g.id}>
+            <li key={g.id} className={`py-2.5 text-sm ${past(g) ? "text-muted" : ""}`} data-gear={g.id}>
               <p className="break-words font-medium">
                 {g.employeeName ?? "Donnée manquante"} <span className="font-normal text-muted">· {g.title}</span>
               </p>
@@ -545,8 +548,9 @@ function GearCard({ gear, est, today }: { gear: WorkGear[]; est: string; today: 
                   `remis le ${fr(g.performedOn)}`,
                   g.size && `taille ${g.size}`,
                   g.quantity && g.quantity > 1 && `quantité ${g.quantity}`,
-                  g.nextDueOn && !g.leftOn && `à remplacer le ${fr(g.nextDueOn)}`,
-                  g.leftOn && !g.cancelledAt && `contrat terminé le ${fr(g.leftOn)}, à récupérer`,
+                  g.nextDueOn && !g.leftOn && !g.returnedOn && `à remplacer le ${fr(g.nextDueOn)}`,
+                  g.returnedOn && !g.cancelledAt && `rendu le ${fr(g.returnedOn)}`,
+                  g.leftOn && !past(g) && `contrat terminé le ${fr(g.leftOn)}, à récupérer`,
                   g.cancelledAt && `annulé le ${fr(todayParis(g.cancelledAt))} : ${g.cancelReason}`,
                 ]
                   .filter(Boolean)
@@ -560,7 +564,8 @@ function GearCard({ gear, est, today }: { gear: WorkGear[]; est: string; today: 
                 />
               ) : (
                 <div className={rowActions}>
-                  <GearCorrect g={g} today={today} />
+                  <GearReturn g={g} today={today} />
+                  {!g.returnedOn && <GearCorrect g={g} today={today} />}
                   <CancelRow
                     id={g.id}
                     of="entry"
@@ -574,7 +579,7 @@ function GearCard({ gear, est, today }: { gear: WorkGear[]; est: string; today: 
       ) : (
         <p className="text-sm text-muted">Aucun équipement noté.</p>
       )}
-      {active.length > 0 && (
+      {gear.some((g) => !g.cancelledAt) && (
         <a
           href={`/administratif/securite/equipements?e=${est}`}
           target="_blank"
