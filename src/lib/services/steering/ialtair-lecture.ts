@@ -12,7 +12,7 @@ import { remplacer } from "@/lib/ialtair/noms";
 import { normaliser } from "@/lib/ialtair/texte";
 import { relance } from "@/lib/ialtair/relance";
 import { type Contexte } from "@/lib/ialtair/reponse";
-import { type Avant, relireApresUneRegle, relireSuite } from "@/lib/ialtair/suites";
+import { type Avant, estimationDemandee, relireApresUneRegle, relireSuite } from "@/lib/ialtair/suites";
 import { addMonths } from "@/lib/ops/rules";
 import { todayParis } from "@/lib/web/scope";
 import { relireRaccourci } from "@/lib/ialtair/raccourcis";
@@ -180,7 +180,11 @@ export function situerQuestion(
   // « Charges du café », puis « sans les salaires ? » : réécrite, la question reste sur la même adresse.
   const suiteLue = avant
     ? (relireApresUneRegle(normaliser(brut), avant.derniere ?? "") ??
-      (avant.sujets.length ? relireSuite(normaliser(brut), avantLu(avant, today)) : null))
+      (avant.sujets.length
+        ? relireSuite(normaliser(brut), avantLu(avant, today))
+        : estimationDemandee(normaliser(brut), avant.precision)
+          ? `resultat estime ${motsDePeriode(avant.precision!, today)}`.trim()
+          : null))
     : null;
   if (suiteLue) brut = suiteLue;
   if (avant?.sujets.length) brut = avecEt(normaliser(brut), avant, tousSites) ?? brut;
