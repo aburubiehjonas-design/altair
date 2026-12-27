@@ -212,6 +212,8 @@ export function chiffresDeLaMarge(
 }
 
 /** Charges, salaires, résultat et marge opérationnelle. */
+const NO_CHARGE_WARNING = "Aucune charge connue sur la période : sans elles, le résultat ne peut pas être estimé.";
+
 export function chiffresDuResultat(
   l: Lecture,
 ): Pick<OperatingResult, "chargesHt" | "operatingResult" | "operatingMargin" | "payrollChargesHt"> {
@@ -224,6 +226,7 @@ export function chiffresDuResultat(
     evidenceSales,
     byCat,
     usedExpenses,
+    chargeConnue,
     forecastPart,
     chargesHt,
     cat,
@@ -242,6 +245,10 @@ export function chiffresDuResultat(
     extra,
   } = l;
   const result = revenueHt.sub(chargesHt);
+  // Aucune charge connue (premiers jours du mois) : les ventes seules ne sont pas un résultat (FIN-RESULT-001, C19-352).
+  const connu = s.length > 0 && chargeConnue;
+  const statut = connu ? (forecastPart.isZero() ? "estimated" : "forecast") : "missing";
+  const alertes = s.length && !connu ? [NO_CHARGE_WARNING, ...warnings] : warnings;
 
   const { anyCogs, cogsFormula } = coutDesMarchandises(l);
   // Le résultat contient le coût des marchandises : sa fiabilité ne peut pas dépasser celle de ce coût (consommation négative,
@@ -276,29 +283,29 @@ export function chiffresDuResultat(
       ...base,
       key: "operating_result",
       label: "Résultat opérationnel estimé",
-      value: s.length ? result.toFixed() : null,
+      value: connu ? result.toFixed() : null,
       unit: "EUR",
-      status: s.length ? (forecastPart.isZero() ? "estimated" : "forecast") : "missing",
-      reliability: resultRel,
+      status: statut,
+      reliability: connu ? resultRel : "none",
       formula: `CA HT − charges d'exploitation HT proratisées${cogsNote}`,
       sources: [...salesSources, ...expenseSources],
       validation: "not_validated",
       evidence: [...evidenceSales, ...evidenceExp],
-      warnings,
+      warnings: alertes,
     },
     operatingMargin: {
       ...base,
       key: "operating_margin",
       label: "Marge opérationnelle estimée",
-      value: s.length ? pct(result, revenueHt) : null,
+      value: connu ? pct(result, revenueHt) : null,
       unit: "percent",
-      status: s.length ? (forecastPart.isZero() ? "estimated" : "forecast") : "missing",
-      reliability: resultRel,
+      status: statut,
+      reliability: connu ? resultRel : "none",
       formula: "Résultat opérationnel estimé ÷ CA HT × 100",
       sources: [...salesSources, ...expenseSources],
       validation: "not_validated",
       evidence: [],
-      warnings,
+      warnings: alertes,
     },
     payrollChargesHt: {
       ...base,

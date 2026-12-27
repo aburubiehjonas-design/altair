@@ -33,6 +33,8 @@ import { sniffMime } from "@/lib/services/team/employee-commun";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { alertesLisibles } from "@/lib/services/core/alerte-permise";
+import { loadAccessContext } from "@/lib/services/core/access";
 import { dropWaiting } from "@/lib/services/core/notification-waiting";
 import { type NotificationInput } from "@/lib/services/core/notification-commun";
 import { altairAdmins } from "@/lib/services/platform/team-notice";
@@ -436,7 +438,9 @@ export async function unreadNotificationCount(ctx: AccessContext, dbx: DB = defa
   const [r] = await dbx
     .select({ n: sql<number>`count(*)::int` })
     .from(N)
-    .where(and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId), isNull(N.readAt)));
+    .where(
+      and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId), isNull(N.readAt), alertesLisibles(ctx)),
+    );
   return Number(r?.n ?? 0);
 }
 
@@ -449,19 +453,66 @@ export async function nothingToRead(userId: string, dbx: DB = defaultDb): Promis
     M = schema.memberships,
     P = schema.notificationPreferences;
   return withoutTenant(async () => {
-    const [unread] = await dbx
-      .select({ id: N.id })
+    const unread = await dbx
+      .selectDistinct({ org: N.organizationId })
       .from(M)
       .innerJoin(N, and(eq(N.organizationId, M.organizationId), eq(N.userId, M.userId), isNull(N.readAt)))
-      .where(eq(M.userId, userId))
-      .limit(1);
-    if (unread) return false;
+      .where(eq(M.userId, userId));
+    // Même compte que la cloche : une alerte qu'un droit retiré cache ne garde pas les autres sur l'écran verrouillé.
+    for (const { org } of unread) {
+      const ctx = await loadAccessContext(userId, org, dbx);
+      if (ctx && (await unreadNotificationCount(ctx, dbx))) return false;
+    }
     const [cut] = await dbx
       .select({ c: P.category })
       .from(P)
       .where(and(eq(P.userId, userId), eq(P.channel, "in_app"), eq(P.enabled, false)))
       .limit(1);
     return !cut;
+  });
+}
+
+/** Alertes affichées examinées d'un coup : au-delà, un téléphone n'en garde pas. */
+export const SHOWN_MAX = 60;
+const SHOWN_DAYS = 7;
+
+/**
+ * Parmi les alertes que l'appareil affiche encore, celles qui n'ont plus rien à dire : lues, réglées ou supprimées dans ALTAIR
+ * (C16-258). Tant qu'une seule autre restait à lire, toutes demeuraient sur l'écran verrouillé, même un frigo réparé la veille.
+ * L'appareil donne l'identifiant de l'alerte ou, sur Android, son étiquette. Une alerte inconnue n'est jamais effacée.
+ */
+export async function doneOnDevice(userId: string, shown: readonly string[], dbx: DB = defaultDb): Promise<string[]> {
+  const N = schema.notifications;
+  const refs = [...new Set(shown)].slice(0, SHOWN_MAX);
+  const ids = refs.filter(isUuid);
+  const hash = (tag: string) => /-([0-9a-f]{16})$/.exec(tag)?.[1];
+  const tags = refs.filter((r) => !isUuid(r) && hash(r));
+  if (!ids.length && !tags.length) return [];
+  return withoutTenant(async () => {
+    const rows = ids.length
+      ? await dbx.select({ id: N.id, userId: N.userId, readAt: N.readAt }).from(N).where(inArray(N.id, ids))
+      : [];
+    const row = new Map(rows.map((r) => [r.id, r]));
+    // Plus en base : supprimée. À quelqu'un d'autre (appareil partagé) : on n'y touche pas.
+    const done = ids.filter((id) => {
+      const r = row.get(id.toLowerCase());
+      return !r || (r.userId === userId && !!r.readAt);
+    });
+    if (!tags.length) return done;
+    const recent = await dbx
+      .select()
+      .from(N)
+      .where(and(eq(N.userId, userId), gte(N.createdAt, new Date(Date.now() - SHOWN_DAYS * 86_400_000))))
+      .orderBy(desc(N.createdAt))
+      .limit(500);
+    // Étiquettes du téléphone, avec ou sans la société (personne de plusieurs restaurants) : lues seulement si toutes le sont.
+    const read = new Map<string, boolean>();
+    for (const n of recent)
+      for (const href of [n.href, `${n.organizationId}${n.href ?? ""}`]) {
+        const h = hash(pushTag("", n.title, href, n.body, n.kind))!;
+        read.set(h, (read.get(h) ?? true) && !!n.readAt);
+      }
+    return [...done, ...tags.filter((t) => read.get(hash(t)!))];
   });
 }
 
@@ -475,7 +526,7 @@ export async function listNotifications(
   dbx: DB = defaultDb,
 ) {
   const N = schema.notifications;
-  const mine = and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId));
+  const mine = and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId), alertesLisibles(ctx));
   const perPage = opts.perPage ?? NOTIFICATIONS_PER_PAGE;
   const [c] = await dbx
     .select({

@@ -14,6 +14,12 @@ export async function GET() {
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   try {
     const { home, shifts } = await myCalendarShifts(s.ctx, todayParis());
+    // Un fichier sans aucun shift est refusé par l'agenda du téléphone, avec un message en anglais ou sans un mot.
+    if (!shifts.length)
+      return new Response(
+        "Aucun shift publié pour cette semaine et les quatre suivantes : il n'y a rien à ajouter à l'agenda.",
+        { status: 422, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "private, no-store" } },
+      );
     const body = shiftsToIcs(shifts, { stamp: new Date(), home });
     return new Response(body, {
       headers: {

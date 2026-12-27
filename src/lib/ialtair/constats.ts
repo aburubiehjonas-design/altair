@@ -1248,7 +1248,7 @@ export const PERSONNE_MANQUE: RegleDite = {
     ),
   ],
   sauf: mots(
-    "combien|qui|quels?|quelles?|quand|liste|t (?:il|elle)|clients?|clientes?|groupes?|livraisons?|livreurs?|commandes?|factures?|depanneurs?|peut|virer|licenci\\w*|travailler|peux|paye\\w*|payer|droit|hier|semaine|mois|souvent|toujours en retard|remplac\\w*|sans nouvelles|fournisseurs?|frigo|chambre|reservation|dimanche|lundi|mardi|mercredi|jeudi|vendredi|samedi|demain",
+    "combien|accidents?|qui|quels?|quelles?|quand|liste|t (?:il|elle)|clients?|clientes?|groupes?|livraisons?|livreurs?|commandes?|factures?|depanneurs?|peut|virer|licenci\\w*|travailler|peux|paye\\w*|payer|droit|hier|semaine|mois|souvent|toujours en retard|remplac\\w*|sans nouvelles|fournisseurs?|frigo|chambre|reservation|dimanche|lundi|mardi|mercredi|jeudi|vendredi|samedi|demain",
   ),
   dit: {
     titre: "Une personne manque aujourd'hui",

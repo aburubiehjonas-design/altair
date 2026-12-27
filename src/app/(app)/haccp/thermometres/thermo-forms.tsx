@@ -74,7 +74,7 @@ export function CheckButton({
         onCancel={surAnnulation}
         aria-label={`Vérifier ${thermometer.name}`}
         onClose={() => setOpen(false)}
-        className="m-auto w-[min(520px,calc(100vw-1rem))] rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30 backdrop:backdrop-blur-sm"
+        className="m-auto w-[min(520px,calc(100vw-1rem))] rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30"
         onClick={(e) => {
           if (e.target === dialog.current) fermerFenetre(dialog.current);
         }}

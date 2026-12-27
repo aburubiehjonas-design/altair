@@ -412,6 +412,12 @@ export async function directory(ctx: AccessContext, q = "", dbx: DB = defaultDb)
 /** Semaines exportées : la semaine en cours et les 4 suivantes (seules les semaines publiées ont des shifts). */
 export const MY_CALENDAR_WEEKS = 5;
 
+/** La semaine de ce lundi fait-elle partie du fichier d'agenda (celle en cours et les 4 suivantes) ? */
+export const inMyCalendar = (monday: string, today: string) => {
+  const first = mondayOf(today);
+  return monday >= first && monday < addDays(first, 7 * MY_CALENDAR_WEEKS);
+};
+
 /** Shifts publiés du salarié, de la semaine de `today` aux 4 suivantes, prêts pour le fichier .ics. */
 export async function myCalendarShifts(ctx: AccessContext, today: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "self.view");

@@ -120,7 +120,7 @@ export default async function GapPage({
       <Ensuite telephone>
         <Card>
           <CardTitle
-            hint={`Du ${day(gap.opening.countDate)} au ${day(gap.closing.countDate)} (${pluriel(gap.periodDays, "jour")}) · valorisation : ${valuationLabel(gap.method)} · tri par écart valorisé.`}
+            hint={`Du ${day(gap.opening.countDate)} au ${day(gap.closing.countDate)} (${pluriel(gap.periodDays, "jour")}) · valorisation : ${valuationLabel(gap.method)} · ${gap.rows.some((r) => r.covered && !r.uncountedAtClose && r.values.unexplained) ? "les plus gros écarts" : "les plus grosses consommations"} en premier.`}
           >
             {gap.rows.length} produit{gap.rows.length > 1 ? "s" : ""}
           </CardTitle>

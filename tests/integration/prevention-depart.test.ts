@@ -133,7 +133,7 @@ describe("IA.LTAIR dit où en est la prévention (C06-217)", () => {
     await saveDuerpRisk(A.ctx, { unitId: u.id, hazard: "coupure", situation: "Couteaux" });
     await publishDuerp(A.ctx, est, { note: "Création", authorName: "Direction Fictive" });
     expect((await bloc("Où en est le DUERP ?")).texte).toBe(
-      `Il est à jour, dernière version le ${fr(T)}. Aucune action de prévention à faire.`,
+      `Il est à jour, dernière version le ${fr(T)}. Aucune action de prévention à faire. 1 risque au total : aucun élevé, 1 à évaluer.`,
     );
     await saveDuerpRisk(A.ctx, {
       unitId: u.id,
@@ -145,7 +145,7 @@ describe("IA.LTAIR dit où en est la prévention (C06-217)", () => {
     });
     const b = await bloc("Quelles actions de prévention sont en retard ?");
     expect(b.texte).toMatch(
-      /^Des changements attendent d'être publiés, .* 1 action de prévention à faire, dont 1 en retard\.$/,
+      /^Des changements attendent d'être publiés, .* 1 action de prévention à faire, dont 1 en retard\. 2 risques au total : aucun élevé, 2 à évaluer\.$/,
     );
     expect(b.liens).toEqual([{ href: "/rh/duerp", label: "Ouvrir le document unique" }]);
     expect((await bloc("C'est quoi le DUERP ?")).titre).toBe("Le document unique des risques (DUERP)");

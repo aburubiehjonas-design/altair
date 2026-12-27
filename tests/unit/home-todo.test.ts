@@ -23,6 +23,7 @@ import {
 } from "@/lib/home/todo";
 import { buildNowList, controlsIn, type NowTask } from "@/lib/haccp/now";
 import { dayTiles } from "@/components/home/service-briefing";
+import type { ServiceBriefing } from "@/lib/services/steering/service-briefing";
 import { busiest } from "@/lib/home/briefing";
 import { homeBrief } from "@/lib/home/figures";
 
@@ -599,9 +600,18 @@ describe("accueil « À faire » : rappels, écarts et demandes (tour 11)", () =
 
 describe("accueil « Aujourd'hui » : réservations", () => {
   it("aucune réservation se dit comme les livraisons, pas « 0 couvert » (C08-159)", () => {
-    const tile = (bookings: { count: number; covers: number } | null) =>
+    const tile = (bookings: ServiceBriefing["bookings"]) =>
       dayTiles({ bookings } as never, null, "/reservations").find((t) => t.key === "bookings");
     expect(tile({ count: 0, covers: 0 })).toMatchObject({ value: "Aucune ce jour", detail: "rien de réservé" });
+    // Un groupe du Club compte dans les couverts, même sans aucune table réservée (C04-319).
+    expect(tile({ count: 0, covers: 0, groups: { count: 1, people: 46 } })).toMatchObject({
+      value: "46 couverts",
+      detail: "1 groupe (46 pers.)",
+    });
+    expect(tile({ count: 2, covers: 6, groups: { count: 1, people: 46 } })).toMatchObject({
+      value: "52 couverts",
+      detail: "2 réservations · 1 groupe (46 pers.)",
+    });
     expect(tile({ count: 2, covers: 7 })).toMatchObject({ value: "7 couverts", detail: "2 réservations" });
     expect(tile(null)).toMatchObject({ value: "Donnée manquante", detail: null });
   });

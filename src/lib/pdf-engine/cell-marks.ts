@@ -69,6 +69,14 @@ const apart = (a: Piece, b: Piece) => Math.abs(b.x0 - a.x1) > JOINED * b.tall;
 /** Deux nombres écrits chacun d'un geste : jamais un seul montant, même sur une ligne unique. */
 const amounts = (a: Piece, b: Piece) => a.n > 3 && b.n > 3 && /\d$/.test(a.text) && /^[-−+(€$£]*\d/.test(b.text);
 
+/**
+ * La suite du même mot, jamais une autre case : une minuscule, une apostrophe ou un point après une lettre (« A|vicenna »,
+ * « Verzweifl|ung »), ou le petit « th » d'un « 25th ». La police resserre certaines lettres, le mot n'est pas coupé pour autant.
+ */
+const goesOn = (a: Piece, b: Piece) =>
+  (/\p{L}$/u.test(a.text) && /^[\p{Ll}\p{M}’'.,;:!?)»-]/u.test(b.text)) ||
+  (/\d$/.test(a.text) && /^(?:st|nd|rd|th|er|re|e|ème)\b/.test(b.text));
+
 /** Texte de la page où les mots coupés par `cellWords` le sont aussi : le contrôle n'y cherche plus « 98300 ». */
 export const cutInText = (text: string, cuts: Map<string, string>) =>
   cuts.size ? text.replace(/\S+/g, (w) => cuts.get(w) ?? w) : text;
@@ -153,7 +161,7 @@ export function cellWords(words: PlacedWord[], letters: Letter[], cuts?: Map<str
   const aligned = (a: Piece, b: Piece) => near(lefts, b.x0) > 1 || near(rights, a.x1) > 1;
   const opening = new Set<Piece>();
   for (const [a, b] of pairs) {
-    if (!a.n || !b.n || first.get(b.show) !== b || last.get(a.show) !== a) continue;
+    if (!a.n || !b.n || first.get(b.show) !== b || last.get(a.show) !== a || goesOn(a, b)) continue;
     if (wide(a, b) ? spaced || (airy && aligned(a, b)) : apart(a, b) && (aligned(a, b) || amounts(a, b)))
       opening.add(b);
   }

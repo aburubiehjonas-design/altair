@@ -6,7 +6,7 @@ import { mapReview } from "@/lib/google/business";
 import { sensitiveTopics } from "@/lib/reputation/reply-safety";
 import { reviewFingerprint } from "@/lib/reputation/rules";
 import { writeAudit } from "@/lib/services/core/audit";
-import { type NewGoogleReview } from "@/lib/services/marketing/avis-auto-programmation";
+import { type NewGoogleReview, type WithdrawnReply } from "@/lib/services/marketing/avis-auto-programmation";
 import { type GoogleSyncResult, type Tx } from "@/lib/services/marketing/google-connection";
 import { cancelPending, replyRemoved, reviewRewritten } from "@/lib/services/marketing/google-avis-changements";
 
@@ -22,6 +22,8 @@ export interface Passe {
   result: GoogleSyncResult;
   inserted: { id: string; rating: number; reviewedOn: string; source: string }[];
   fresh: NewGoogleReview[];
+  /** Réponses demandées par une personne, retirées parce que le client a changé sa note. */
+  withdrawn: WithdrawnReply[];
 }
 type Reponse = Partial<Pick<typeof V.$inferInsert, "replyText" | "repliedAt" | "repliedBy" | "replyOrigin">>;
 
@@ -80,7 +82,8 @@ export async function enregistrerAvis(passe: Passe, g: AvisLu) {
       author: g.author,
       text: g.text,
       createdAt: g.createdAt,
-      hasReply: !!(g.reply || manual.replyText),
+      // Confié à quelqu'un : c'est cette personne qui répond.
+      hasReply: !!(g.reply || manual.replyText || manual.assignedBy),
     });
     return;
   }
@@ -120,7 +123,7 @@ export async function enregistrerAvis(passe: Passe, g: AvisLu) {
 
 /** Avis déjà lu : ce que le client ou le restaurant a changé chez Google depuis. */
 async function avisRelu(
-  { tx, ctx, establishmentId, now, result, fresh }: Passe,
+  { tx, ctx, establishmentId, now, result, fresh, withdrawn }: Passe,
   g: AvisLu,
   same: typeof V.$inferSelect,
   reply: Reponse,
@@ -182,7 +185,7 @@ async function avisRelu(
           same.rating === g.rating ? isNull(schema.reviewPublications.requestedBy) : undefined,
         ),
       )
-      .returning({ status: schema.reviewPublications.status, rating: schema.reviewPublications.rating });
+      .returning();
     if (gone.length)
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
@@ -193,8 +196,12 @@ async function avisRelu(
         before: { rating: gone[0]!.rating, status: gone[0]!.status },
         after: { rating: g.rating },
       });
+    for (const p of gone)
+      if (p.requestedBy)
+        withdrawn.push({ reviewId: same.id, text: p.text, requestedBy: p.requestedBy, from: p.rating, to: g.rating });
     // Nouvelle note : elle a droit à la réponse de son niveau, même si l'ancienne n'en prévoyait aucune (3 ★ passé à 5 ★).
     // Une réponse déjà traitée (annulée par une personne, publiée) garde sa ligne : rien n'est prévu une seconde fois.
+    // Avis confié à quelqu'un : c'est cette personne qui répond (C04-294).
     if (gone.length || same.rating !== g.rating)
       fresh.push({
         id: same.id,
@@ -202,7 +209,7 @@ async function avisRelu(
         author: g.author,
         text: g.text,
         createdAt: g.createdAt,
-        hasReply: false,
+        hasReply: !!same.assignedBy,
       });
   }
   result.updated++;

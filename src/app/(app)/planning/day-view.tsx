@@ -3,7 +3,7 @@ import { DAY_LABELS, absenceLabel, fmtHours, shiftColor, shortDate, span } from 
 import { Card, CardTitle } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { TimelineBar } from "./dnd";
-import { DayTrack } from "./grid";
+import { DayTrack } from "./grille/frise-jour";
 import { pluriel } from "@/lib/format/pluriel";
 import { hm, PART } from "./format";
 import type { PlanningView, Shift } from "./view-data";

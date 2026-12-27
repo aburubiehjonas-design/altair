@@ -370,7 +370,7 @@ export async function brokenPublishedReplies(ctx: AccessContext, establishmentId
     // Avis supprimé chez Google : la réponse n'est plus en ligne, plus rien à corriger (v0.654.3).
     if (r.pubError === REVIEW_GONE) continue;
     let after = repairMarkers(r.replyText, firstNameOf(r.author));
-    if (after && (ratingMismatch(after, r.rating).length || after.length < 5)) {
+    if (after && (ratingMismatch(after, r.rating, facts.name).length || after.length < 5)) {
       const d = await draftFor(ctx.organizationId, e.id, r, dbx, policy, facts);
       after = d.blocked.length || d.tooLong || hasLeftoverMarker(d.text) ? null : d.text;
     }

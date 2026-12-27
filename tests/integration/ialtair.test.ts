@@ -524,7 +524,9 @@ describe("droits et isolation", () => {
     const tous = exemples(A.ctx, vue.view, 30);
     const haccp = exemples(A.ctx, vue.view, 30, "haccp");
     expect(haccp[0]).toEqual(tous.find((e) => /hygiène|HACCP|relev/i.test(e.sujet + e.question)));
-    expect(haccp.map((e) => e.question).sort()).toEqual(tous.map((e) => e.question).sort());
+    // L'appli HACCP ajoute les questions de ses registres (tour 136) ; aucun sujet permis n'est perdu.
+    expect(haccp).toEqual(expect.arrayContaining(tous));
+    expect(haccp.length).toBe(tous.length + 7);
     const caisse = seul(["sales.view"]);
     expect(exemples(caisse, vue.view, 30, "haccp").length).toBe(exemples(caisse, vue.view, 30).length);
   });

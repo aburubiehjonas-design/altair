@@ -89,9 +89,27 @@ function lireVentes(input: OperatingResultInput) {
   };
 }
 
+const estTransfert = (e: ExpenseInput) => e.source === "stock_transfer";
+
+/**
+ * Seulement des transferts de stock entre les restaurants affichés : ils s'annulent, et ce ne sont pas des charges connues
+ * (CA19-248). Reçu d'un restaurant hors de la vue, un transfert garde sa valeur dans le coût des marchandises.
+ */
+function sansTransfertsInternes(expenses: readonly ExpenseInput[]): readonly ExpenseInput[] {
+  if (!expenses.length || !expenses.every(estTransfert)) return expenses;
+  const parCategorie = new Map<ExpenseCategory, Money>();
+  for (const e of expenses)
+    parCategorie.set(e.category, (parCategorie.get(e.category) ?? Money.zero()).add(Money.of(e.amountHt)));
+  return [...parCategorie.values()].every((m) => m.isZero()) ? [] : expenses;
+}
+
 /** Charges de la période, ramenées aux jours, et masse salariale retenue. */
 function lireCharges(input: OperatingResultInput) {
-  const { period, expenses } = input;
+  const { period } = input;
+  const dansPeriode = input.expenses.filter(
+    (e) => !prorataFactor({ from: e.periodStart, to: e.periodEnd }, period).isZero(),
+  );
+  const expenses = sansTransfertsInternes(dansPeriode);
   // Charges proratisées
   const byCat = new Map<ExpenseCategory, { amount: Money; ids: Set<string> }>();
   const usedExpenses: ExpenseInput[] = [];
@@ -99,7 +117,6 @@ function lireCharges(input: OperatingResultInput) {
   let forecastPart = Money.zero();
   for (const e of expenses) {
     const f = prorataFactor({ from: e.periodStart, to: e.periodEnd }, period);
-    if (f.isZero()) continue;
     usedExpenses.push(e);
     if (e.status === "forecast") forecastPart = forecastPart.add(Money.of(e.amountHt).mul(f));
     // Une charge récurrente arrive en plusieurs échéances (même id) : « entries » compte les charges, pas les échéances.
@@ -148,6 +165,7 @@ function lireCharges(input: OperatingResultInput) {
     chargesHt,
     cat,
     missingCategories,
+    chargeConnue: usedExpenses.some((e) => !estTransfert(e)),
     pay,
     payrollUsed,
     payrollRel,
@@ -272,7 +290,7 @@ function lireAvertissements(input: OperatingResultInput, v: Ventes, c: Charges, 
     );
   if (missingCategories.length)
     warnings.push(
-      `Catégories essentielles sans charge saisie : ${missingCategories.map(categoryName).join(", ")}. Le résultat est surestimé.`,
+      `Catégories essentielles sans charge saisie : ${missingCategories.map(categoryName).join(", ")}.${c.chargeConnue ? " Le résultat est surestimé." : ""}`,
     );
   if (anyBooks)
     warnings.push(

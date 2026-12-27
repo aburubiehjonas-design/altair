@@ -14,7 +14,7 @@ describe("Mon espace garde la saisie quand la connexion expire", () => {
     expect(lire("src/app/mon-planning/moi/complete-file.tsx")).toMatch(
       /data-secret=\{k === "iban" \|\| k === "socialSecurity"/,
     );
-    const fiche = lire("src/app/(app)/equipe/employee-form.tsx");
+    const fiche = lire("src/app/(app)/equipe/employee-sections.tsx");
     for (const n of ["socialSecurity", "iban"])
       expect(fiche, n).toMatch(new RegExp(`name="${n}"\\s+autoComplete="off"\\s+data-secret`));
   });

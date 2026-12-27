@@ -1,3 +1,4 @@
+import { formatPhone } from "@/lib/contact";
 import { Phone } from "lucide-react";
 import { MailLink } from "./mail-link";
 import { buttonClass } from "@/components/ui/primitives";
@@ -49,13 +50,15 @@ export function OrderMailNotice({
         {failed ? "L'e-mail n'est pas parti chez le fournisseur." : "Le fournisseur n'a pas encore cette commande."}
       </p>
       <p className="mt-1 text-sm">
-        {failed ? `Adresse : ${state.to}${state.error ? ` · ${state.error}` : ""}. ` : "Aucun e-mail n'est parti. "}
+        {failed
+          ? `Adresse : ${state.to}${state.error ? ` · ${state.error.replace(/\.$/, "")}` : ""}. `
+          : "Aucun e-mail n'est parti. "}
         Transmettez-la vous-même{canManage ? ", puis appuyez sur « Le fournisseur a confirmé »" : ""}.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         {phone && (
           <a href={telHref(phone)} className={buttonClass("primary", "sm")} data-order-call>
-            <Phone className="h-4 w-4" aria-hidden /> Appeler {phone}
+            <Phone className="h-4 w-4" aria-hidden /> Appeler {formatPhone(phone)}
           </a>
         )}
         {mailto && <MailLink mail={mailto} label="E-mail depuis ma messagerie" />}

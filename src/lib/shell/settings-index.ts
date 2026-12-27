@@ -40,6 +40,7 @@ export const SETTINGS: readonly SettingEntry[] = [
       "mon nom",
       "mon e-mail",
       "changer d'e-mail",
+      "mon adresse mail",
       "profil",
       "deconnexion",
       "mes acces",

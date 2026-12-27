@@ -7,6 +7,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { TechDetail } from "./tech-detail";
 import { PhoneMore } from "@/components/ui/phone-more";
 import { author, HOUR, jour, place, source, type Params } from "./journal-commun";
+import { regrouper, type Groupe } from "./regroupement";
 
 type Resultat = Awaited<ReturnType<typeof listAuditLog>>;
 
@@ -30,7 +31,32 @@ function What({ r }: { r: ReadableAuditRow }) {
   );
 }
 
+/** Les autres lignes du même groupe, repliées : chacune garde son heure et son détail. */
+function Suite({ lignes }: { lignes: ReadableAuditRow[] }) {
+  if (!lignes.length) return null;
+  const appareils = lignes.filter((r) => r.action === "auth.new_device").length;
+  return (
+    <details className="mt-1 text-meta" data-audit-suite={lignes.length}>
+      <summary className="cursor-pointer text-accent">
+        {lignes.length === 1 ? "et 1 autre ligne à la suite" : `et ${lignes.length} autres lignes à la suite`}
+        {/* Une alerte de sécurité ne se cache jamais sous un simple nombre. */}
+        {appareils > 0 && `, dont ${pluriel(appareils, "nouvel appareil", "nouveaux appareils")}`}
+      </summary>
+      <ul className="mt-1 divide-y divide-border">
+        {lignes.map((r) => (
+          <li key={r.id} className="flex flex-wrap items-baseline gap-x-3 py-2" data-audit-row={r.action}>
+            <span className="num text-muted">{HOUR.format(r.createdAt)}</span>
+            <span className="min-w-0 flex-1">{r.label}</span>
+            <TechDetail id={r.id} />
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 export function ListeJournal({ res, params }: { res: Resultat; params: Params }) {
+  const groupes = regrouper(res.rows, jour);
   return (
     <>
       <p className="mb-2 text-xs text-muted" data-audit-total={res.total}>
@@ -42,20 +68,20 @@ export function ListeJournal({ res, params }: { res: Resultat; params: Params })
           </span>
         )}
       </p>
-      <CartesJournal res={res} />
-      <TableauJournal res={res} />
+      <CartesJournal groupes={groupes} />
+      <TableauJournal groupes={groupes} />
       {res.pages > 1 && <PagesJournal res={res} params={params} />}
     </>
   );
 }
 
-function CartesJournal({ res }: { res: Resultat }) {
+function CartesJournal({ groupes }: { groupes: Groupe<ReadableAuditRow>[] }) {
   return (
-    <PhoneMore count={res.rows.length} step={10}>
+    <PhoneMore count={groupes.length} step={10}>
       <ul className="divide-y divide-border md:hidden" data-audit-cards>
-        {res.rows.map((r, n) => (
+        {groupes.map(({ r, suite }, n) => (
           <li key={r.id} className="py-3" data-audit-card={r.action} data-audit-row={r.action}>
-            {jour(r) !== jour(res.rows[n - 1]) && (
+            {jour(r) !== jour(groupes[n - 1]?.r) && (
               <p className="mb-2 text-meta font-semibold text-muted first-letter:uppercase" data-audit-day>
                 {jour(r)}
               </p>
@@ -73,6 +99,7 @@ function CartesJournal({ res }: { res: Resultat }) {
               </p>
               <TechDetail id={r.id} />
             </div>
+            <Suite lignes={suite} />
           </li>
         ))}
       </ul>
@@ -80,8 +107,8 @@ function CartesJournal({ res }: { res: Resultat }) {
   );
 }
 
-function TableauJournal({ res }: { res: Resultat }) {
-  const avecLieu = res.rows.some((r) => place(r) !== null);
+function TableauJournal({ groupes }: { groupes: Groupe<ReadableAuditRow>[] }) {
+  const avecLieu = groupes.some(({ r }) => place(r) !== null);
   return (
     <div className="hidden overflow-x-auto md:block">
       <table className={tableClass}>
@@ -95,9 +122,9 @@ function TableauJournal({ res }: { res: Resultat }) {
           </tr>
         </thead>
         <tbody>
-          {res.rows.map((r, n) => (
+          {groupes.map(({ r, suite }, n) => (
             <Fragment key={r.id}>
-              {jour(r) !== jour(res.rows[n - 1]) && (
+              {jour(r) !== jour(groupes[n - 1]?.r) && (
                 <tr data-audit-day>
                   <th scope="colgroup" colSpan={avecLieu ? 5 : 4}>
                     <span className="inline-block first-letter:uppercase">{jour(r)}</span>
@@ -112,6 +139,7 @@ function TableauJournal({ res }: { res: Resultat }) {
                     {r.moduleLabel}
                     {r.reason && <> · Motif : {r.reason}</>}
                   </span>
+                  <Suite lignes={suite} />
                 </td>
                 <td>
                   {author(r)}

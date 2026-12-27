@@ -20,6 +20,8 @@ const WRITES = /\.(insert|update|delete)\(/;
 const GUARD = /\bassert[A-Z]\w*\(|\bhasPermission\(/;
 
 const NO_PERMISSION: Record<string, string> = {
+  "administratif-dossier.ts":
+    "dossier composé pour un appelant déjà passé par canGive (page et lien du contrôleur) ; chaque pièce relit son propre droit",
   "employee-invitations.ts":
     "invitation acceptée par la personne elle-même : lien personnel secret, à usage unique et daté",
   "notification-envois.ts": "file d'envoi relue par le planificateur : aucune action d'une personne",
@@ -88,6 +90,7 @@ const NO_PERMISSION: Record<string, string> = {
   "ape-refresh.ts":
     "tâche planifiée du serveur (nouveau code APE relu dans l'annuaire public), aucune personne derrière",
   "delivery-alerts.ts": "tâche planifiée du serveur (livraisons du jour et en retard), aucune personne derrière",
+  "missed-out.ts": "tâche planifiée du serveur (rappel de départ oublié), aucune personne derrière",
   "missed-clock.ts": "tâche planifiée du serveur (rappel de pointage), aucune personne derrière",
   "pennylane-changes.ts":
     "tâche planifiée du serveur (changements Pennylane toutes les 5 minutes), aucune personne derrière",

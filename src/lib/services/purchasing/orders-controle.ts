@@ -1,4 +1,8 @@
-import { closedLineUnit, unitsBeforeChangeUnchecked } from "@/lib/services/purchasing/purchases-commun";
+import {
+  closedLineUnit,
+  unitsBeforeChangeUnchecked,
+  type UnitChange,
+} from "@/lib/services/purchasing/purchases-commun";
 import { and, eq, inArray, ne, sql, asc, isNull, desc } from "drizzle-orm";
 import { type DB, schema, db as defaultDb } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
@@ -33,9 +37,10 @@ export interface ReceptionControlLine {
  * Reliquats d'une commande (audit 360° Achats, tour 13) : un reliquat non annulé porte le manquant, qui ne se réclame donc pas
  * sur la commande d'origine ; ce qui est arrivé ensuite, sans facture à part, est couvert par la facture d'origine.
  */
-async function backorderCover(ctx: AccessContext, orderId: string, dbx: DB) {
+async function backorderCover(ctx: AccessContext, orderId: string, past: ReadonlyMap<string, UnitChange>, dbx: DB) {
   const O = schema.purchaseOrders,
     L = schema.purchaseOrderLines;
+  /** Par produit, dans son unité actuelle. */
   const arrived = new Map<string, D>();
   const seen: string[] = [];
   for (let from = [orderId]; from.length;) {
@@ -48,7 +53,13 @@ async function backorderCover(ctx: AccessContext, orderId: string, dbx: DB) {
   }
   if (seen.length) {
     const rows = await dbx
-      .select({ itemId: L.itemId, quantity: L.receivedQuantity })
+      .select({
+        itemId: L.itemId,
+        quantity: L.receivedQuantity,
+        packSize: L.packSize,
+        createdAt: L.createdAt,
+        updatedAt: O.updatedAt,
+      })
       .from(L)
       .innerJoin(O, eq(O.id, L.orderId))
       .where(
@@ -59,7 +70,13 @@ async function backorderCover(ctx: AccessContext, orderId: string, dbx: DB) {
           sql`NOT EXISTS (SELECT 1 FROM purchase_invoices pi WHERE pi.purchase_order_id = ${O.id} AND pi.cancelled_at IS NULL AND pi.kind = 'invoice')`,
         ),
       );
-    for (const x of rows) arrived.set(x.itemId, (arrived.get(x.itemId) ?? new D(0)).plus(x.quantity ?? "0"));
+    for (const x of rows) {
+      const change = past.get(x.itemId);
+      // Reliquat reçu en fûts avant le passage au litre : compté dans l'unité actuelle, comme les autres (CMD-334).
+      const kegs = !!change && closedLineUnit(x, x, "", change) === change.unit;
+      const q = new D(x.quantity ?? "0").times(kegs ? change.factor : 1);
+      arrived.set(x.itemId, (arrived.get(x.itemId) ?? new D(0)).plus(q));
+    }
   }
   return { exists: seen.length > 0, arrived };
 }
@@ -102,7 +119,7 @@ export async function receptionControlUnchecked(ctx: AccessContext, o: Order, db
       ),
     );
   const hasInvoice = invLines.length > 0;
-  const later = await backorderCover(ctx, o.id, dbx);
+  const later = await backorderCover(ctx, o.id, past, dbx);
   const out: ReceptionControlLine[] = lines.map(({ line: l, name, unit: current }) => {
     const unit = closedLineUnit(o, l, current, past.get(l.itemId));
     let invoiced: D | null = null,
@@ -130,9 +147,8 @@ export async function receptionControlUnchecked(ctx: AccessContext, o: Order, db
     const ordered = new D(l.quantity),
       received = new D(l.receivedQuantity ?? "0");
     // Seule la part facturée au-delà de la première livraison compte : une facture des 8 kg livrés d'abord reste juste.
-    const receivedLater = invoiced
-      ? D.min(later.arrived.get(l.itemId) ?? 0, D.max(0, invoiced.minus(received)))
-      : new D(0);
+    const arrived = (later.arrived.get(l.itemId) ?? new D(0)).div(unit === current ? 1 : past.get(l.itemId)!.factor);
+    const receivedLater = invoiced ? D.min(arrived, D.max(0, invoiced.minus(received))) : new D(0);
     return {
       lineId: l.id,
       itemId: l.itemId,

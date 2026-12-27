@@ -400,6 +400,22 @@ describe("DUERP : tours 66 et 67", () => {
     expect(withDoneAction("a".repeat(995), "Poser une bande")).toBe("a".repeat(995));
   });
 
+  it("C06-263 : une action marquée faite par erreur retire sa phrase des mesures existantes", async () => {
+    const u = await saveDuerpUnit(A.ctx, { establishmentId: lyon, name: "Unité erreur" });
+    const base = { unitId: u.id, hazard: "chute", situation: "Marche usée", plannedAction: "Poser une rampe" };
+    const undo = async (existingMeasures: string | null, over = {}) => {
+      const { id } = await saveDuerpRisk(A.ctx, { ...base, existingMeasures });
+      await completeDuerpAction(A.ctx, id);
+      const done = (await read(id)).existingMeasures;
+      await saveDuerpRisk(A.ctx, { ...base, id, existingMeasures: done, actionStatus: "a_faire", ...over });
+      return (await read(id)).existingMeasures;
+    };
+    expect(await undo(null)).toBeNull();
+    expect(await undo("Éclairage renforcé.")).toBe("Éclairage renforcé.");
+    // Une autre action prend la place de celle qui a bien été faite : la mesure reste.
+    expect(await undo("Bande jaune", { plannedAction: "Changer la marche" })).toBe("Bande jaune. Poser une rampe");
+  });
+
   it("C06-193 : le modèle ne charge que les unités cochées", async () => {
     const co = await createCompany(A.ctx, { legalName: "Sans Bar SAS" });
     const est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot sans bar" })).id;

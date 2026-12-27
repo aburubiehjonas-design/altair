@@ -242,7 +242,7 @@ export const LIMITES: readonly {
       "Je lis et je calcule, mais je ne programme aucun rappel. ALTAIR affiche déjà ce qui est à payer et à faire : demandez « Qu'est-ce que j'ai à faire ? » ou « Quelles sont mes prochaines échéances ? ».",
   },
   {
-    mots: /(?<= |^)(?:date limite|dlc|duree) (?:\w+ ){0,3}(?:yaourts?|lait|creme|beurre|sauces?|fromages?|jambon|viandes?|poissons?|mayonnaise|oeufs?|bouteilles?|jus|produits?|pots?|boites?) (?:\w+ )?(?:ouverte?s?|entamee?s?)(?= |$)|(?<= |^)combien de temps (?!.*(?<= )(?:videos?|cameras?|videosurveillance|images?|enregistrements?)(?= |$))(?:\w+ ){0,4}(?:garder|conserver|gardes?|conserves?|tient|se garde\w*|se conserve\w*)(?= |$)|(?<= |^)(?:garder|conserver|stocker) (?:\w+ ){0,4}(?:combien de temps|a quelle temperature|(?:jusqu a|pour) (?:demain|apres demain|ce soir|lundi))(?= |$)|(?<= |^)(?:a )?(?:quelle temperature|combien) (?:on |je |nous |il faut |faut il )?(?:garde\w*|conserve\w*|stocke\w*) (?:le |la |les |l |mes |nos |un |une )|(?<= |^)temperature (?:max\w*|min\w*|ideale|legale|reglementaire|obligatoire)(?= |$)|(?<= |^)quelle temperature (?:pour|faut il pour) (?:le |la |les |l |du |de la |des )/,
+    mots: /^(?:c est quoi |quelle est |quelle )?(?:la )?(?:dlc|duree de (?:conservation|vie)) (?:pour|de|du|des|d|mettre) (?!.*(?<= )(?:videos?|images?|donnees|documents?|factures?|bulletins?|photos?|papiers?)(?= |$))|(?<= |^)(?:date limite|dlc|duree) (?:\w+ ){0,3}(?:yaourts?|lait|creme|beurre|sauces?|fromages?|jambon|viandes?|poissons?|mayonnaise|oeufs?|bouteilles?|jus|produits?|pots?|boites?) (?:\w+ )?(?:ouverte?s?|entamee?s?)(?= |$)|(?<= |^)combien de temps (?!.*(?<= )(?:videos?|cameras?|videosurveillance|images?|enregistrements?)(?= |$))(?:\w+ ){0,4}(?:garder|conserver|gardes?|conserves?|tient|se garde\w*|se conserve\w*)(?= |$)|(?<= |^)(?:garder|conserver|stocker) (?:\w+ ){0,4}(?:combien de temps|a quelle temperature|(?:jusqu a|pour) (?:demain|apres demain|ce soir|lundi))(?= |$)|(?<= |^)(?:a )?(?:quelle temperature|combien) (?:on |je |nous |il faut |faut il )?(?:garde\w*|conserve\w*|stocke\w*) (?:le |la |les |l |mes |nos |un |une )|(?<= |^)temperature (?:max\w*|min\w*|ideale|legale|reglementaire|obligatoire)(?= |$)|(?<= |^)quelle temperature (?:pour|faut il pour) (?:le |la |les |l |du |de la |des )/,
     titre: "Conserver un produit",
     texte:
       "Je ne donne pas de durée ni de température de conservation : l'étiquette du fabricant et votre plan de maîtrise sanitaire font foi. Les étiquettes d'ALTAIR suivent vos produits ouverts et leur date limite.",
@@ -611,7 +611,7 @@ export const LIMITES: readonly {
     lien: { href: "/achats/factures", label: "Relire les factures" },
   },
   {
-    mots: /^qui (?:a |s est )?(?:\w+ )?(?:fait|note|saisi|pris|valide|signe|occupe|nettoye|controle) (?:\w+ ){0,4}(?:releves?|temperatures?|controles?|nettoyages?|frigos?|hotte|haccp)(?= |$)/,
+    mots: /^qui (?:a |s est )?(?:\w+ )?(?:fait|note|saisi|pris|valide|signe|occupe|nettoye|controle) (?!.*(?<= )(?:extincteurs?|gaz|electri\w*|alarmes?|defibrillateurs?)(?= |$))(?:\w+ ){0,4}(?:releves?|temperatures?|controles?|nettoyages?|frigos?|hotte|haccp)(?= |$)/,
     titre: "Qui a fait le contrôle",
     texte:
       "Je n'écris pas qui a fait chaque contrôle ici. Le nom est noté à côté de la ligne, dans l'historique HACCP.",

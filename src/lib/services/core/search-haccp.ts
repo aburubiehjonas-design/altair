@@ -4,6 +4,7 @@ import { trouveMots } from "@/lib/format/sans-accent";
 import { contientMots, pertinence } from "@/lib/db/contient";
 import { schema } from "@/lib/db/pool";
 import { typedDay } from "@/lib/search/days";
+import { estIban, sansMesure } from "@/lib/search/numbers";
 import { EQUIPMENT_KINDS, equipmentKindLabel } from "@/lib/haccp/rules";
 import { type Recherche } from "@/lib/services/core/search-commun";
 
@@ -84,7 +85,9 @@ export function chercherHaccp(r: Recherche) {
       can("haccp.view") &&
       !family &&
       !(montant && /[,€]|eur/i.test(q)) &&
-      /\d/.test(q) &&
+      // Une quantité ou une température (« 2 kg de beurre », « 3 °C ») et un IBAN non plus (C08-258).
+      /\d/.test(sansMesure(q)) &&
+      !estIban(q) &&
       !(/\p{L}/u.test(q) && typedDay(q, today))
     )
       tasks.push(

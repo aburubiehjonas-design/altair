@@ -12,6 +12,7 @@ import { pathHidden } from "@/lib/modules/packs";
 import { addDaysIso } from "@/lib/reports/period";
 import { type CompanyLoans, accountingView, companyLoans } from "@/lib/services/finance/accounting-balance";
 import { type Cloture, type Echange } from "@/lib/services/steering/ialtair-echange";
+import { pct1 } from "@/lib/services/steering/ialtair-commun";
 import { bloc } from "@/lib/services/steering/ialtair-exemples";
 
 const PAGE = "/finance/comptable";
@@ -72,14 +73,19 @@ export async function repondreComptable(posee: Echange, c: Cloture): Promise<Rep
     : null;
 }
 
+const EN_PART =
+  /^(?:et )?(?:ca fait |c est )?(?:combien )?(?:en (?:pourcentage|%|pour cent)|quel pourcentage)(?: (?:du|de mon) (?:ca|chiffre(?: d affaires)?))?$/;
+
 /** « Et en octobre ? », « et au Café ? » après une de ces réponses : la même demande, avec la période ou le lieu nommé (C19-279). */
 function suiteComptable(e: Echange): Echange | null {
   const { l, avant, site, today } = e;
   const demande = avant?.precision && [EBE, RESULTAT_NET, INTERETS, EMPRUNTS].find((x) => x.test(avant.precision!));
-  if (!demande || !l.suite || (l.intentions.length && !l.devine)) return null;
+  // « Mon EBE », puis « en pourcentage » : la part du chiffre d'affaires est dans la même réponse (C19-358).
+  const part = (demande === EBE || demande === RESULTAT_NET) && EN_PART.test(l.texte);
+  if (!demande || (!part && (!l.suite || (l.intentions.length && !l.devine)))) return null;
   if (EBE.test(l.texte) || RESULTAT_NET.test(l.texte) || INTERETS.test(l.texte) || EMPRUNTS.test(l.texte)) return null;
   const p = lirePeriode(l.texte, today);
-  if (!p && !site.id) return null;
+  if (!p && !site.id && !part) return null;
   const mot =
     demande === EBE
       ? "ebe"
@@ -126,6 +132,11 @@ async function solde(e: Echange): Promise<Bloc | null> {
   const f = sigFigure(v.sig, cle, titre, v.period);
   const avant = sigFigure(v.sigPrevious, cle, `${titre}, un an plus tôt`, v.previousPeriod);
   const manques = illisibles(v.companies);
+  const ca = v.sig ? Money.of(String(v.sig.chiffreAffaires)).amount : null;
+  const part =
+    f.value !== null && ca?.gt(0)
+      ? `, soit ${pct1(Money.of(f.value).amount.div(ca).times(100)).replace(/^-/, "−")} du chiffre d'affaires du comptable`
+      : "";
   const bouge = evolution(f, avant, "la même période un an plus tôt");
   const autre = /(?<= |^)(?:capacite d autofinancement|caf)(?= |$)/.test(e.l.texte)
     ? "La capacité d'autofinancement n'est pas calculée ici. Le plus proche est l'EBE. "
@@ -139,7 +150,7 @@ async function solde(e: Echange): Promise<Bloc | null> {
         ? manques.length
           ? "Je n'ai pas pu lire les chiffres de votre comptable dans Pennylane."
           : "Donnée manquante : aucune écriture dans Pennylane sur cette période."
-        : `${autre}Votre ${court} est de ${valeur(f)}${bouge ? `, ${bouge}` : ""}, d'après les écritures de votre comptable.`,
+        : `${autre}Votre ${court} est de ${valeur(f)}${part}${bouge ? `, ${bouge}` : ""}, d'après les écritures de votre comptable.`,
     chiffres:
       f.value === null
         ? []

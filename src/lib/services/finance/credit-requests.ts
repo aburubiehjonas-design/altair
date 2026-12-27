@@ -787,7 +787,10 @@ export async function suggestionsFromOrder(ctx: AccessContext, orderId: string, 
   const tolerance = (await purchaseControlForUnchecked(ctx, [o.establishmentId], dbx)).get(
     o.establishmentId,
   )!.priceTolerancePct;
-  for (const { line: l, name, unit, category } of lines) {
+  /** Reçue en fûts avant le passage au litre : l'avoir se réclame dans l'unité de la livraison (CMD-335). */
+  const unitOf = (lineId: string, current: string) => controls.get(lineId)?.unit ?? current;
+  for (const { line: l, name, unit: current, category } of lines) {
+    const unit = unitOf(l.id, current);
     const base = { itemId: l.itemId, label: name, unit, category, note: "" };
     const received = new D(l.receivedQuantity ?? "0");
     const price = new D(l.unitPriceHt),
@@ -855,7 +858,8 @@ export async function suggestionsFromOrder(ctx: AccessContext, orderId: string, 
     for (const m of pl.match.lines) {
       if (!m.expected || !m.doc) continue;
       const l = lines.find((x) => x.line.id === m.expected!.lineId)!;
-      const base = { itemId: l.line.itemId, label: l.name, unit: l.unit, category: l.category };
+      const unit = unitOf(l.line.id, l.unit);
+      const base = { itemId: l.line.itemId, label: l.name, unit, category: l.category };
       const has = (reason: CreditReason) => out.some((x) => x.itemId === base.itemId && x.reason === reason);
       const ordered = new D(l.line.unitPriceHt);
       if (
@@ -890,7 +894,7 @@ export async function suggestionsFromOrder(ctx: AccessContext, orderId: string, 
           reason: "erreur_quantite",
           quantity: m.quantityGap.toDecimalPlaces(4, D.ROUND_HALF_UP).toString(),
           unitPriceHt: (m.docUnitPrice ?? ordered).toDecimalPlaces(6, D.ROUND_HALF_UP).toString(),
-          note: `${ref} : facturé ${fmt(m.docQuantity!)} ${l.unit}, reçu ${fmt(m.docQuantity!.minus(m.quantityGap))} ${l.unit}`,
+          note: `${ref} : facturé ${fmt(m.docQuantity!)} ${unit}, reçu ${fmt(m.docQuantity!.minus(m.quantityGap))} ${unit}`,
         });
     }
   }

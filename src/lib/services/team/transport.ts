@@ -532,7 +532,7 @@ export async function deletePass(ctx: AccessContext, passId: string, dbx: DB = d
       .from(P)
       .where(and(eq(P.id, passId), eq(P.organizationId, ctx.organizationId)));
     if (!p) throw new TransportError("Abonnement introuvable.");
-    await loadEmployee(ctx, p.employeeId, tx as unknown as DB);
+    const e = await loadEmployee(ctx, p.employeeId, tx as unknown as DB);
     await tx.delete(P).where(eq(P.id, p.id));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -548,6 +548,19 @@ export async function deletePass(ctx: AccessContext, passId: string, dbx: DB = d
         coverEnd: p.coverEnd,
         review: p.review,
       },
+    });
+    // Supprimé, il ne répond plus à la demande de ce mois : le salarié est de nouveau relancé, comme après un refus (C16-261).
+    const others = await reopenRequests(tx, p);
+    // Envoyé par le salarié : il attendait son remboursement et n'en savait rien. Rien pour un envoi en double ou déjà refusé.
+    if (others.length || p.source !== "salarie" || p.review === "refuse" || !e.userId || e.userId === ctx.userId)
+      return;
+    await dispatchNotification(tx, ctx.organizationId, [e.userId], {
+      category: "documents_rh",
+      kind: "justificatif_transport",
+      title: "Justificatif de transport supprimé",
+      body: `${passKindLabel(p.kind)} : votre responsable l'a retiré. Envoyez-en un autre, ou voyez avec lui si vous ne savez pas pourquoi.`,
+      href: "/mon-planning/transport",
+      email: false,
     });
   });
 }

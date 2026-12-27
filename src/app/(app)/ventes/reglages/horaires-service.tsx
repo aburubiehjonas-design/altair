@@ -1,6 +1,7 @@
 /** Réglages des ventes : horaires de service d'un restaurant. */
 import { listServicePeriods } from "@/lib/services/finance/sales-settings";
 import { ActionForm } from "@/components/ui/action-form";
+import { OpenedSince } from "@/components/ui/opened-since";
 import { SettingsSummary } from "@/components/ui/settings-list";
 import { deleteServiceAction, saveServiceAction } from "./actions";
 import { input, small } from "./styles";
@@ -63,6 +64,7 @@ function LigneHoraire({ p, establishmentId, canEdit }: { p: Horaire; establishme
             className="flex flex-1 flex-wrap items-end gap-2 space-y-0"
             buttonClass={small}
           >
+            <OpenedSince />
             <input
               aria-label="Nom"
               name="name"

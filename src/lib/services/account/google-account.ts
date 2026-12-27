@@ -15,6 +15,7 @@
  * Retrait chez Google (déconnexion, remplacement ou société effacée) : seulement si aucune autre organisation n'utilise ce compte, car Google retire
  * alors l'accès partout où le compte est relié à ALTAIR (guide « web-server », section Revoking a token, relu le 24/12/2026).
  */
+import { noticeDisconnected } from "@/lib/services/account/owner-notices";
 import { appelExterne } from "@/lib/http/appel-externe";
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
@@ -472,6 +473,7 @@ export async function disconnectGoogleAccount(
       before: { account: acces.map((a) => a.account).join(", ") || null },
       after: released,
     });
+    await noticeDisconnected(tx, ctx, "google");
     return { released, acces };
   });
   if (!done) return null;

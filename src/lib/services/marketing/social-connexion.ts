@@ -1,3 +1,4 @@
+import { noticeDisconnected } from "@/lib/services/account/owner-notices";
 import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 import { connexionInchangee } from "@/lib/services/core/sync-journal";
 import { randomBytes } from "node:crypto";
@@ -439,7 +440,7 @@ export async function disconnectMeta(ctx: AccessContext, establishmentId: string
   assertPermission(ctx, "connect.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   await dbx.transaction(async (tx) => {
-    await tx
+    const gone = await tx
       .delete(IC)
       .where(
         and(
@@ -447,7 +448,8 @@ export async function disconnectMeta(ctx: AccessContext, establishmentId: string
           eq(IC.provider, META_PROVIDER),
           eq(IC.establishmentId, establishmentId),
         ),
-      );
+      )
+      .returning({ id: IC.id });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -455,6 +457,7 @@ export async function disconnectMeta(ctx: AccessContext, establishmentId: string
       entityType: "integration",
       entityId: establishmentId,
     });
+    if (gone.length) await noticeDisconnected(tx, ctx, "meta", establishmentId);
   });
 }
 

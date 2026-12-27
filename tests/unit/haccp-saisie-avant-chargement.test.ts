@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { lirePage } from "../lire-page";
 
 const src = (f: string) => readFileSync(`src/app/(app)/haccp/${f}`, "utf8");
 
@@ -15,7 +16,7 @@ describe("appli HACCP, tour 40 : saisie avant la fin du chargement", () => {
   });
   // Sans `action`, un envoi parti avant la fin du chargement rechargeait la page : saisie et restaurant choisi perdus.
   it("un formulaire géré seulement par onSubmit garde son bouton inactif tant que la page n'est pas prête", () => {
-    expect(src("round-form.tsx")).toContain("disabled={pending || !ready}");
+    expect(lirePage("src/app/(app)/haccp/round-form.tsx")).toContain("disabled={pending || !ready}");
     expect(src("etiquettes/conservation/shelf-row.tsx")).toContain("disabled={p || !pret}");
   });
 });

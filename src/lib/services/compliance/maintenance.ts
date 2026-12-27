@@ -32,7 +32,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { motifSaisi } from "@/lib/format/motif";
 import { isSafetyTopic } from "@/lib/admin/safety";
-import { addRegisterEntry } from "./registers";
+import { addRegisterEntry, uncompleteReport } from "./registers";
 
 export { MaintenanceError };
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -861,7 +861,7 @@ async function tellReopened(
 }
 
 /**
- * Réparation saisie par erreur puis annulée : la panne qu'elle avait close repasse « prise en charge ». Elle reste réparée si
+ * Réparation saisie par erreur puis annulée : la panne qu'elle avait close reprend son étape d'avant (C06-261). Elle reste réparée si
  * la réparation vient d'ailleurs (suivi, autre intervention) ou si une autre intervention a été notée après elle (doublon).
  * Une visite notée avant n'avait pas réparé la panne : elle ne la garde pas close (C06-088).
  */
@@ -876,7 +876,7 @@ async function reopenIfRepairedBy(
     i = schema.maintenanceInterventions,
     J = schema.auditLog;
   const [last] = await tx
-    .select({ after: J.after })
+    .select({ before: J.before, after: J.after, at: J.createdAt })
     .from(J)
     .where(
       and(
@@ -888,7 +888,13 @@ async function reopenIfRepairedBy(
     )
     .orderBy(desc(J.createdAt))
     .limit(1);
-  if ((last?.after as { interventionId?: string } | null)?.interventionId !== interventionId) return false;
+  const after = last?.after as { interventionId?: string; visitId?: string } | null;
+  if (after?.visitId === interventionId) {
+    await releaseIssue(tx, ctx, issueId, interventionId, last!.at);
+    return false;
+  }
+  if (after?.interventionId !== interventionId) return false;
+  const status = (last!.before as { status?: string } | null)?.status === "ouvert" ? "ouvert" : "en_cours";
   const [other] = await tx
     .select({ id: i.id })
     .from(i)
@@ -904,7 +910,7 @@ async function reopenIfRepairedBy(
   if (other) return false;
   const [row] = await tx
     .update(p)
-    .set({ status: "en_cours", resolution: null, resolvedAt: null, resolvedBy: null })
+    .set({ status, resolution: null, resolvedAt: null, resolvedBy: null })
     .where(and(eq(p.id, issueId), eq(p.organizationId, ctx.organizationId), eq(p.status, "resolu")))
     .returning({ id: p.id, reportedBy: p.reportedBy, equipmentId: p.equipmentId, establishmentId: p.establishmentId });
   if (!row) return false;
@@ -915,11 +921,52 @@ async function reopenIfRepairedBy(
     entityType: "maintenance_issue",
     entityId: issueId,
     before: { status: "resolu" },
-    after: { status: "en_cours", resolution: null, cancelledInterventionId: interventionId },
+    after: { status, resolution: null, cancelledInterventionId: interventionId },
   });
   const e = await loadEquipment(ctx, row.equipmentId, tx);
   await tellReopened(tx, ctx, { ...row, equipmentName: e.name }, `La réparation notée a été annulée : ${why}`);
   return true;
+}
+
+/**
+ * Visite annulée qui avait seule mis la panne « prise en charge » : personne ne s'en occupe, elle redevient à prendre en charge
+ * et ses rappels reprennent (C06-261). Un devis, une autre visite ou une nouvelle écrite depuis la gardent en cours.
+ */
+async function releaseIssue(tx: Tx, ctx: AccessContext, issueId: string, visitId: string, since: Date) {
+  const p = schema.maintenanceIssues,
+    i = schema.maintenanceInterventions,
+    q = schema.maintenanceQuotes,
+    J = schema.auditLog;
+  const [row] = await tx
+    .update(p)
+    .set({ status: "ouvert" })
+    .where(
+      and(
+        eq(p.id, issueId),
+        eq(p.organizationId, ctx.organizationId),
+        eq(p.status, "en_cours"),
+        sql`not exists (select 1 from ${i} where ${i.issueId} = ${issueId} and ${i.cancelledAt} is null)`,
+        sql`not exists (select 1 from ${q} where ${q.issueId} = ${issueId} and ${q.status} <> 'refuse')`,
+        sql`not exists (select 1 from ${J} where ${and(
+          eq(J.organizationId, ctx.organizationId),
+          eq(J.entityType, "maintenance_issue"),
+          eq(J.entityId, issueId),
+          eq(J.action, "maintenance_issue.note"),
+          gte(J.createdAt, since),
+        )})`,
+      ),
+    )
+    .returning({ id: p.id });
+  if (!row) return;
+  await writeAudit(tx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "maintenance_issue.status",
+    entityType: "maintenance_issue",
+    entityId: issueId,
+    before: { status: "en_cours" },
+    after: { status: "ouvert", cancelledInterventionId: visitId },
+  });
 }
 
 /** Suivi d'une panne : prise en charge, réparée (avec ce qui a été fait), ou réouverte. */
@@ -1181,6 +1228,7 @@ export async function cancelIntervention(ctx: AccessContext, id: string, reason:
         before: { cancelledAt: null },
         after: { reason: why, interventionId: id },
       });
+    await uncompleteReport(ctx, r.establishmentId, interventionRef(id), tx);
     return { reopened: r.issueId ? await reopenIfRepairedBy(tx, ctx, r, r.issueId, why) : false };
   });
 }

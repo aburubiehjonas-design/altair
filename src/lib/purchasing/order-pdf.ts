@@ -16,6 +16,7 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFP
 import { D } from "@/lib/finance";
 import { logged } from "@/lib/fallback";
 import { PRICE_TO_CONFIRM, isUnpriced, unpricedInTotal } from "./unpriced-note";
+import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 
 export interface OrderPdfLine {
   name: string;
@@ -287,5 +288,5 @@ export async function renderOrderPdf(d: OrderPdfData): Promise<Uint8Array> {
       color: MUTED,
     });
   });
-  return doc.save();
+  return enregistrerPdf(doc);
 }

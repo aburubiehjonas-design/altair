@@ -22,6 +22,7 @@ import {
   type XhsPostInput,
   type XhsSettings,
 } from "@/lib/services/marketing/xiaohongshu";
+import { casesChangees, champsInchanges } from "@/lib/web/saisie-fusion";
 import { asForm, asText } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -149,11 +150,16 @@ export async function saveXhsStatsAction(_p: FormState, f: FormData): Promise<Fo
 export async function saveXhsSettingsAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run(async (s) => {
+    // Une case que la personne n'a pas touchée garde ce qu'un collègue vient d'y mettre (C11-140).
+    const same = champsInchanges(f);
     const input: Record<string, boolean> = {};
-    for (const k of str(f, "keys").split(",")) if (k) input[k] = f.get(k) === "on";
+    for (const k of str(f, "keys").split(",")) if (k && !same.has(k)) input[k] = f.get(k) === "on";
     // Le réglage des jours n'est pas sur tous les écrans : absent, il ne bouge pas.
     const rhythm = f.has("autoTime")
-      ? { weekdays: f.getAll("weekdays").map(Number), time: str(f, "autoTime") }
+      ? {
+          weekdays: casesChangees(f, "weekdays")?.length === 0 ? undefined : f.getAll("weekdays").map(Number),
+          time: same.has("autoTime") ? undefined : str(f, "autoTime"),
+        }
       : undefined;
     await saveXhsSettings(s.ctx, str(f, "establishmentId"), input as XhsSettings, undefined, undefined, rhythm);
     return "Enregistré.";

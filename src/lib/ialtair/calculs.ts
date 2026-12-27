@@ -250,16 +250,28 @@ export function calculDemande(
     // « … pour avoir 1 500 € de bénéfice » : le mot arrive après le montant, et change tout le calcul (CA15-196).
     ici(
       `combien (?:\\w+ ){0,5}?(?:ca|chiffres?|ventes?|couverts?|clients?|vendre|personnes?|tables?) (?:\\w+ ){0,5}?${NOMBRE} (?:nets? )?(?:de |d )?(?:benefices?|resultat|profits?|gains?|benef)`,
+    ).exec(texte) ??
+    // « Quel CA pour gagner 5 000 € par mois ? », « combien il me faut de CA pour faire 5 000 € de bénéfice » (C19-363).
+    ici(
+      `(?:combien|quel(?:le)?s?) (?:\\w+ ){0,6}?(?:ca|chiffres?(?: d affaires?)?|ventes?|couverts?|clients?|vendre) (?:\\w+ ){0,5}?(?:pour|afin de|si je veux) (?:\\w+ ){0,3}?(?:(?:gagner|degager|benefices? de|resultat de) (?:\\w+ ){0,2}?${NOMBRE}|(?:avoir|faire|sortir|atteindre|obtenir) (?:\\w+ ){0,2}?${NOMBRE} (?:de |d )?(?:benefices?|resultat|profit))`,
     ).exec(texte);
-  if (gagner && !/(?<= |^)par (?:an|service)(?= |$)|(?<= |^)(?:de|en) (?:plus|moins)(?= |$)/.test(texte)) {
+  const vise = gagner && montant((gagner[1] ?? gagner[3])!, gagner[1] ? gagner[2] : gagner[4]);
+  if (vise && !/(?<= |^)par (?:an|service)(?= |$)|(?<= |^)(?:de|en) (?:plus|moins)(?= |$)/.test(texte)) {
     const par = /(?<= |^)par (jour|semaine)(?= |$)/.exec(texte)?.[1] as "jour" | "semaine" | undefined;
     return {
       genre: "gagner",
-      cible: montant(gagner[1]!, gagner[2]),
+      cible: vise,
       couverts: /(?<= |^)(?:couverts?|clients?|personnes?|tables?)(?= |$)/.test(texte),
       ...(par ? { par } : {}),
     };
   }
+  // « Combien de couverts pour gagner 5 000 € de plus ? » : ce que ces ventes en plus doivent laisser, une fois payées.
+  if (
+    vise &&
+    /(?<= |^)(?:de|en) plus(?= |$)/.test(texte) &&
+    !/(?<= |^)par (?:an|jour|semaine|service)(?= |$)/.test(texte)
+  )
+    return { genre: "financer", montant: vise, salaire: false };
   const financer =
     ici(
       `(?:combien de|quel) (?:ca|chiffres?|ventes?) (?:\\w+ ){0,5}(?:financer|payer|couvrir|amortir|rembourser) (?:\\w+ ){0,5}${NOMBRE}`,

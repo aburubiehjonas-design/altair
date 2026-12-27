@@ -32,7 +32,7 @@ import { withoutExternalLinks } from "./external-links";
 import { refuseTooManyWords } from "./helpers";
 import { putInput } from "./inspect";
 import { oneWordPerLine } from "./parse";
-import { hasWords, missingAmounts, wordRetention } from "./retention";
+import { hasWords, missingAmounts, signsMissing, wordRetention } from "./retention";
 import { preparePdf, requirePdfPermission, type InputFile } from "./prepare";
 import { checkPdf, type QcCheck } from "./qc";
 import { isImageFormat, sniffFormat } from "./sniff";
@@ -43,7 +43,7 @@ import { MAX_UNZIPPED, fitSheets } from "./sheet-fit";
 import { scansWithText } from "./scan-slides";
 import { uprightText } from "./upright";
 import { framedPages, slidesText } from "./office-place";
-import { drawnAsPictures, drawnFields, rewrittenText } from "./slide-rewrite";
+import { drawnAsPictures, drawnFields, onePageSize, rewrittenText } from "./slide-rewrite";
 import { editableSlides } from "./slide-text";
 import { editableWord } from "./word";
 import { boxOf, parseLayout } from "./word-layout";
@@ -646,6 +646,9 @@ async function officeVersPdf(dir: string, inputs: InputFile[], o: Record<string,
   return { outputs, notes, engines: ["LibreOffice", "Poppler", "qpdf"] };
 }
 
+/** Contrôles d'un fichier relu, son nombre de pages, et combien de lettres et de chiffres de la source y manquent. */
+type Reread = QcCheck[] & { pages?: number; missing?: () => Promise<number> };
+
 /** Relit le fichier Office produit (LibreOffice le repasse en PDF) et le compare à la source. */
 async function reread(
   dir: string,
@@ -661,7 +664,7 @@ async function reread(
   timeoutMs?: number,
   /** Le même document en tranches : LibreOffice met un temps qui croît comme le carré des pages. */
   slices = [file],
-): Promise<QcCheck[] & { pages?: number }> {
+): Promise<Reread> {
   const back = join(dir, `relu-${tag}`);
   await soffice(dir, ["--convert-to", "pdf", ...slices], back, timeoutMs);
   // Rien d'écrit, sans erreur : LibreOffice a manqué de mémoire sur un fichier qu'il venait pourtant de produire.
@@ -685,12 +688,37 @@ async function reread(
   const source = await apart(sourceText);
   const seen = await contentChecks(source, await apart(backText), 0.95);
   // Diapositives : ce qui paraît perdu une fois mis en page est cherché dans le fichier lui-même avant de le refuser.
-  const written =
-    target === "pptx" && seen.some((c) => c.status !== "ok")
-      ? await contentChecks(source, await slidesText(await readFile(file)), 0.95)
-      : null;
+  const slides = target === "pptx" ? await slidesText(await readFile(file)) : "";
+  const written = slides && seen.some((c) => c.status !== "ok") ? await contentChecks(source, slides, 0.95) : null;
   checks.push(...(written && written.every((c) => c.status === "ok") ? written : seen));
-  return Object.assign(checks, { pages: backPages });
+  return Object.assign(checks, {
+    pages: backPages,
+    missing: async () => signsMissing(source, slides || backText),
+  });
+}
+
+const failed = (checks: QcCheck[]) => checks.some((c) => c.status === "echec");
+const TEXT_CHECKS = ["Texte conservé", "Montants conservés"];
+
+/**
+ * Aucun essai ne passe, mais dans l'un d'eux chaque lettre et chaque chiffre est là : seul l'ordre diffère (texte courbe,
+ * signe dessiné entre deux chiffres). Il est livré avec un avertissement au lieu d'être refusé ; null sinon.
+ */
+async function reordered<T extends { checks: Reread }>(attempts: T[]): Promise<T | null> {
+  for (const a of attempts) {
+    if (a.checks.some((c) => c.status === "echec" && !TEXT_CHECKS.includes(c.label))) continue;
+    if ((await a.checks.missing?.()) !== 0) continue;
+    const checks = a.checks.map((c): QcCheck => {
+      if (c.status !== "echec") return c;
+      const what =
+        c.label === "Texte conservé"
+          ? "les autres sont là, lettre pour lettre, mais découpés ou rangés autrement"
+          : "leurs chiffres sont là, mais rangés autrement";
+      return { ...c, status: "attention", detail: `${c.detail} : ${what}. Relisez avant de vous en servir.` };
+    });
+    return { ...a, checks };
+  }
+  return null;
 }
 
 /** Pages au-delà desquelles un document qui déborde n'est plus resserré : chaque essai le refait en entier. */
@@ -727,7 +755,6 @@ export function isSlides(pages: Sheet[], { drawings, tables }: { drawings: numbe
     (drawn || (tables <= pages.length / 4 && !pages.some(isPaper)))
   );
 }
-const failed = (checks: QcCheck[]) => checks.some((c) => c.status === "echec");
 
 /**
  * Word en texte suivi : Poppler extrait le texte en HTML (paragraphes, gras, italique), LibreOffice l'écrit en .docx.
@@ -757,6 +784,12 @@ async function withoutCropped(dir: string, pdf: string): Promise<string> {
   const r = await pdfwrite(dir, images, pdf, out);
   if (r.code !== 0) throw new PdfEngineError("Ce PDF recadré n'a pas pu être préparé pour la conversion.");
   return out;
+}
+
+/** Le PDF a-t-il des lettres dessinées, sans vraie police ? */
+async function drawnSigns(dir: string, pdf: string): Promise<boolean> {
+  const r = await runEngine("pdffonts", [pdf], { cwd: dir });
+  return / Type 3 /.test(r.stdout.toString("utf8"));
 }
 
 /** @internal Mode forcé pour les tests ; « auto » en production. */
@@ -791,8 +824,11 @@ export async function pdfVersOffice(
   }
   if (mode !== "modifiable") refuse();
   let file = "";
+  let resized = 0;
   let [slideTables, slidesLeft, rewritten] = [0, 0, false];
-  let checks: QcCheck[] = [];
+  let checks: Reread = [];
+  /** Essais refusés, le plus fidèle d'abord. */
+  const attempts: { checks: Reread; run: Run }[] = [];
   // La durée de la mise en page croît comme le carré du nombre de pages : au-delà, le texte suivi, lui, reste rapide.
   const long = target === "docx" && p.info.pages > WORD_LAYOUT_MAX_PAGES;
   /** Le PDF tel que LibreOffice le reprend en cadres : page rognée sans ce qui dépasse, champs dessinés. */
@@ -854,7 +890,12 @@ export async function pdfVersOffice(
       // Des pages posées l'une sur l'autre gardent tous leurs mots : seul leur nombre le dit.
       const stacked = read.pages! < p.info.pages;
       const seen = stacked ? read.map((c) => (c.label === "Pages" ? { ...c, status: "echec" as const } : c)) : read;
-      return { file: framed.file, checks: Object.assign(seen, { pages: read.pages }), tables: 0, left: 0 };
+      return {
+        file: framed.file,
+        checks: Object.assign(seen, { pages: read.pages, missing: read.missing }),
+        tables: 0,
+        left: 0,
+      };
     }
     await soffice(dir, ["--infilter=impress_pdf_import", "--convert-to", target, pdf], out, timeoutMs);
     const made = await onlyFile(out, target);
@@ -926,42 +967,45 @@ export async function pdfVersOffice(
     }
     checks = best.checks;
     const over = best.checks.pages! > p.info.pages;
-    if (!failed(checks))
-      return {
-        outputs: [{ name: `${stem(p.name)}.docx`, path: best.file, mime: MIME.docx, checks }],
-        notes: [
-          `Paragraphes${word.tables ? `, ${pluriel(word.tables, "tableau", "tableaux")}` : ""}${word.images ? `, ${pluriel(word.images, "image")}` : ""}${word.drawings ? `, ${pluriel(word.drawings, "dessin repris", "dessins repris")} en image` : ""} : tout se modifie comme dans un document Word ordinaire. Pour garder l'aspect exact, choisissez « Même mise en page ».`,
-          ...(best.tight < 1
-            ? [
-                `Texte et espaces réduits de ${Math.round(100 - best.tight * 100)} % pour garder le même nombre de pages.`,
-              ]
-            : []),
-          ...(over
-            ? [
-                `Dans Word, le document peut prendre plus de pages que le PDF (${best.checks.pages} au lieu de ${p.info.pages}).`,
-              ]
-            : []),
-          ...(word.scans
-            ? [
-                `${pluriel(word.scans, "page scannée lue", "pages scannées lues")} par OCR : relisez le texte et les chiffres avant de vous en servir.`,
-              ]
-            : []),
-          ...(word.left
-            ? [`${pluriel(word.left, "image non reprise", "images non reprises")} : le document en contient trop.`]
-            : []),
-          ...(word.vast
-            ? [
-                `${pluriel(word.vast, "page trop grande", "pages trop grandes")} : texte repris, sans les dessins ni les traits des tableaux.`,
-              ]
-            : []),
-        ],
-        engines: ["Poppler", "LibreOffice", "qpdf"],
-      };
+    const run: Run = {
+      outputs: [{ name: `${stem(p.name)}.docx`, path: best.file, mime: MIME.docx, checks }],
+      notes: [
+        `Paragraphes${word.tables ? `, ${pluriel(word.tables, "tableau", "tableaux")}` : ""}${word.images ? `, ${pluriel(word.images, "image")}` : ""}${word.drawings ? `, ${pluriel(word.drawings, "dessin repris", "dessins repris")} en image` : ""} : tout se modifie comme dans un document Word ordinaire. Pour garder l'aspect exact, choisissez « Même mise en page ».`,
+        ...(best.tight < 1
+          ? [`Texte et espaces réduits de ${Math.round(100 - best.tight * 100)} % pour garder le même nombre de pages.`]
+          : []),
+        ...(over
+          ? [
+              `Dans Word, le document peut prendre plus de pages que le PDF (${best.checks.pages} au lieu de ${p.info.pages}).`,
+            ]
+          : []),
+        ...(word.scans
+          ? [
+              `${pluriel(word.scans, "page scannée lue", "pages scannées lues")} par OCR : relisez le texte et les chiffres avant de vous en servir.`,
+            ]
+          : []),
+        ...(word.left
+          ? [`${pluriel(word.left, "image non reprise", "images non reprises")} : le document en contient trop.`]
+          : []),
+        ...(word.vast
+          ? [
+              `${pluriel(word.vast, "page trop grande", "pages trop grandes")} : texte repris, sans les dessins ni les traits des tableaux.`,
+            ]
+          : []),
+      ],
+      engines: ["Poppler", "LibreOffice", "qpdf"],
+    };
+    if (!failed(checks)) return run;
+    attempts.push({ checks: best.checks, run });
   }
   refuse();
   if (mode !== "texte" && !long) {
     from = await framesFrom();
-    let done = await convert(from, "direct").catch((e: unknown) => {
+    if (target === "pptx") {
+      const same = await onePageSize(dir, from).catch(logged("altair-pdf-formats", null));
+      if (same) ({ path: from, changed: resized } = same);
+    }
+    let done = await convert(from, "direct").catch((e: unknown): Awaited<ReturnType<typeof convert>> => {
       // Word : le texte suivi prend le relais. PowerPoint n'a pas d'autre rendu, la raison est dite.
       if (target === "pptx" || !(e instanceof PdfEngineError)) throw e;
       return {
@@ -971,21 +1015,18 @@ export async function pdfVersOffice(
         left: 0,
       };
     });
-    if (failed(done.checks)) {
+    // Des signes dessinés un à un (police « Type 3 » d'une page imprimée depuis Chrome) : LibreOffice les laisse de côté.
+    const drawn = target === "pptx" && !failed(done.checks) && (await drawnSigns(dir, from));
+    const lost = drawn ? ((await done.checks.missing?.()) ?? 0) : 0;
+    if (failed(done.checks) || lost) {
       const plain = await rewrittenText(dir, from, p.info.pages).catch(logged("altair-pdf-reecrit", null));
       const again = plain && (await convert(plain, "reecrit").catch(logged("altair-pdf-reecrit", null)));
-      if (again && !failed(again.checks)) [done, rewritten] = [again, true];
+      if (again && !failed(again.checks) && (!lost || (await again.checks.missing!()) < lost))
+        [done, rewritten] = [again, true];
     }
     ({ file, checks, tables: slideTables, left: slidesLeft } = done);
   }
-  let texte = false;
-  if (target === "docx" && (mode === "texte" || long || failed(checks))) {
-    // Deuxième essai en texte suivi : on ne livre jamais un Word qui a perdu du texte.
-    file = await pdfVersWordTexte(dir, p.viewPath);
-    checks = await reread(dir, file, p.info.pages, sourceText, target, "texte");
-    texte = true;
-  }
-  return {
+  const asRun = (texte: boolean): Run => ({
     outputs: [{ name: `${stem(p.name)}.${target}`, path: file, mime: MIME[target], checks }],
     notes: [
       target === "pptx"
@@ -993,6 +1034,11 @@ export async function pdfVersOffice(
         : texte
           ? `${long ? `Plus de ${WORD_LAYOUT_MAX_PAGES} pages : t` : "T"}exte modifiable en paragraphes suivis (gras et italique gardés). La mise en page exacte et les images ne sont pas reprises.${long ? " Pour les garder, divisez le document." : ""}`
           : "Texte modifiable, mise en page approchée : chaque bloc du PDF devient un cadre de texte. Les tableaux ne sont pas reconstruits.",
+      ...(resized
+        ? [
+            `PowerPoint n'a qu'un format par présentation : ${pluriel(resized, "page d'une autre taille", "pages d'une autre taille")} ${resized > 1 ? "ont été centrées" : "a été centrée"} dans le plus courant, sans rien couper.`,
+          ]
+        : []),
       ...(slidesLeft
         ? [
             `Traits et textes laissés séparés, sans tableau modifiable, sur ${pluriel(slidesLeft, "page très chargée", "pages très chargées")}.`,
@@ -1015,7 +1061,19 @@ export async function pdfVersOffice(
         : []),
     ],
     engines: ["LibreOffice", "Poppler", "qpdf"],
-  };
+  });
+  if (target === "docx" && failed(checks) && file) attempts.push({ checks, run: asRun(false) });
+  let texte = false;
+  if (target === "docx" && (mode === "texte" || long || failed(checks))) {
+    // Deuxième essai en texte suivi : on ne livre jamais un Word qui a perdu du texte.
+    file = await pdfVersWordTexte(dir, p.viewPath);
+    checks = await reread(dir, file, p.info.pages, sourceText, target, "texte");
+    texte = true;
+  }
+  const run = asRun(texte);
+  if (!failed(checks)) return run;
+  const kept = await reordered([...attempts, { checks, run }]);
+  return kept ? { ...kept.run, outputs: kept.run.outputs.map((x) => ({ ...x, checks: kept.checks })) } : run;
 }
 
 export const OFFICE_RUNNERS: Record<
