@@ -334,7 +334,7 @@ const REGLES: readonly Regle[] = [
   // « Un crédit de 30 000 € sur 5 ans (à 4 %), ça fait combien par mois »
   [
     new RegExp(
-      `^(?:avec |pour |si je prends )?(?:un |mon )?(?:credit|pret|emprunt)(?: (?:bancaire|pro|professionnel))? de ${N}${E}(?: (?:a|avec) ${N} ?%)? (?:sur|pendant) ${N} (ans?|mois)(?: (?:a|avec) (?:un taux de )?${N} ?%)?(?: (?:ca |cela )?(?:fait|coute|represente|donne) (?:combien|quoi|quelle mensualite)(?: par mois)?| quelle mensualite| combien par mois)*$`,
+      `^(?:(?:quelle (?:est la |sera la )?|calcule(?:r|z)? (?:la )?|la )?mensualites? (?:pour |de |d )?|avec |pour |si je prends )?(?:un |mon |l )?(?:(?:credit|pret|emprunt)(?: (?:bancaire|pro|professionnel))? (?:de )?|(?<=mensualites? (?:pour |de |d )))${N}${E}?(?: (?:a|avec) ${N} ?%)? (?:(?:sur|pendant) )?${N} (ans?|mois)(?: (?:(?:a|avec) (?:un taux de )?)?${N} ?%)?(?: (?:ca |cela )?(?:fait|coute|represente|donne) (?:combien|quoi|quelle mensualite)(?: par mois)?| quelle mensualite| combien par mois)*$`,
     ),
     (m) => {
       const [capital, duree] = [lire(m[1]!), lire(m[3]!)];
