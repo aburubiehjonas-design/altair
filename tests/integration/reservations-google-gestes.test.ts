@@ -10,7 +10,7 @@ import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { upcomingReservations } from "@/lib/services/reservations/reservations-google";
 import { seal } from "@/lib/auth/secret-box";
 import { STAMP_LABEL } from "@/lib/services/reservations/visits";
-import { createCustomer } from "@/lib/services/reservations/customers";
+import { createCustomer, updateCustomer } from "@/lib/services/reservations/customers";
 import { adjustLoyalty, redeemReward, saveProgram } from "@/lib/services/marketing/loyalty";
 import { addDays } from "@/lib/reservations/rules";
 import { todayParis } from "@/lib/web/scope";
@@ -259,4 +259,17 @@ it("demande jamais confirmée : gardée après son heure, sans e-mail au client 
   expect(rows.find((r) => r.id === a.id)!.sameDay).toEqual(["20:30"]);
   expect(rows.find((r) => r.id === b.id)!.sameDay).toEqual(["12:00"]);
   expect(rows.find((r) => r.name === "Durand")!.sameDay).toEqual([]);
+});
+
+it("deux fiches au même téléphone : chacune s'enregistre encore, un numéro déjà pris ailleurs reste refusé (C04-306)", async () => {
+  const twins = await db.select().from(schema.customers).where(eq(schema.customers.phone, "+33655555555"));
+  expect(twins).toHaveLength(2);
+  const fresh = twins.find((c) => !c.allergies)!;
+  const sheet = { lastName: fresh.lastName, phone: fresh.phone, email: fresh.email };
+  await updateCustomer(ctx, fresh.id, { ...sheet, allergies: "Sésame", allergyConsent: true });
+  const [saved] = await db.select().from(schema.customers).where(eq(schema.customers.id, fresh.id));
+  expect(saved!.allergies).toBe("Sésame");
+  await expect(updateCustomer(ctx, fresh.id, { ...sheet, phone: "06 66 66 66 66" })).rejects.toThrow(
+    /déjà sur la fiche/,
+  );
 });
