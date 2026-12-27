@@ -1,4 +1,4 @@
-/** Audit 360°, chantier 06, tour 115 : une panne signalée sur le mauvais équipement passe sur les locaux (C06-285). Données fictives. */
+/** Audit 360°, chantier 06, tour 115 : une panne signalée sur le mauvais équipement passe sur les locaux (C06-284). Données fictives. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";

@@ -585,7 +585,7 @@ export async function equipmentForCorrection(ctx: AccessContext, issueId: string
     .orderBy(asc(e.position), asc(e.name));
   const list = rows.map(({ id, name }) => ({ id, name }));
   // Une fuite signalée sur le lave-vaisselle vient parfois du mur : les locaux se choisissent aussi ici, comme au
-  // signalement, même quand personne ne les a encore signalés (C06-285).
+  // signalement, même quand personne ne les a encore signalés (C06-284).
   return rows.some(isPremises) ? list : [...list, { id: PREMISES, name: PREMISES_NAME }];
 }
 
