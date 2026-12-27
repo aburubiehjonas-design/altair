@@ -1,6 +1,7 @@
 /**
  * Méthode de valorisation du stock de l'organisation et entrées datées servant au CUMP / FIFO (FINANCIAL_RULES §15).
  */
+import { pushTo } from "@/lib/cache/memo";
 import { parAffichage } from "@/lib/cache/par-affichage";
 import { and, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -63,7 +64,7 @@ export async function stockLotsUnchecked(
 ) {
   const out = new Map<string, StockLot[]>();
   if (itemIds && !itemIds.length) return out;
-  const push = (id: string, lot: StockLot) => out.set(id, [...(out.get(id) ?? []), lot]);
+  const push = (id: string, lot: StockLot) => pushTo(out, id, lot);
   const inv = await dbx
     .select({
       itemId: schema.purchaseInvoiceLines.itemId,

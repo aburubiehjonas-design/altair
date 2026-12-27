@@ -2,6 +2,7 @@
  * AltairPDF, « PDF en Word » d'une page scannée : mots lus par OCR remis en lignes, avec une taille et une couleur de texte
  * plausibles (chantier 20, tour 11). Règles pures.
  */
+import { pushTo } from "@/lib/cache/memo";
 import type { OcrWord } from "./helpers";
 import type { PlacedWord } from "./rows";
 import type { StyledZone } from "./word-layout";
@@ -31,7 +32,7 @@ export function scanLayout(
   look: (b: { x0: number; y0: number; x1: number; y1: number }) => { color: string; stem: number } | null,
 ): { blocks: PlacedWord[][][]; zones: StyledZone[] } {
   const lines = new Map<number, OcrWord[]>();
-  for (const w of words) if (isWord(w)) lines.set(w.line, [...(lines.get(w.line) ?? []), w]);
+  for (const w of words) if (isWord(w)) pushTo(lines, w.line, w);
   const read = [...lines.values()].map((line) => {
     const text = line.map((w) => w.text).join("");
     // Médianes : un trait de tableau pris dans un mot ne grossit pas toute la ligne.

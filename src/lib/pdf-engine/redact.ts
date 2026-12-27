@@ -14,6 +14,7 @@
  * même si elle a aussi du texte ; (7) annotations cachées, calques éteints et contenus hors cadre sont lus et retirés ;
  * (8) une page qui n'a pas pu être lue est annoncée, et le contrôle ne se dit plus « introuvable dans tout le fichier ».
  */
+import { pushTo } from "@/lib/cache/memo";
 import { compteur, parMorceaux, type Morceaux } from "@/lib/files/par-morceaux";
 import { pluriel } from "@/lib/format/pluriel";
 import { readFile, writeFile } from "node:fs/promises";
@@ -471,7 +472,7 @@ async function findTargets(dir: string, p: PreparedPdf, terms: string[]) {
     const words = readingOrder(pg.words);
     await setImmediate();
     for (const t of await leftoverInAll(p.textPages[i] ?? "", terms))
-      if (!redactionHits(words, [t]).length) unplaced.set(t, [...(unplaced.get(t) ?? []), i + 1]);
+      if (!redactionHits(words, [t]).length) pushTo(unplaced, t, i + 1);
     const hits = redactionHits(words, terms);
     if (!hits.length) continue;
     // Page tournée : Poppler donne la taille de la page droite mais les mots dans la page affichée.

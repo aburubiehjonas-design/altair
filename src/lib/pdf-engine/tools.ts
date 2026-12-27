@@ -12,6 +12,7 @@
  *
  * Chaque fichier produit passe par le contrôle qualité (`qc.ts`) avant d'être proposé.
  */
+import { pushTo } from "@/lib/cache/memo";
 import { deNom } from "@/lib/format/lieu";
 import { toRows } from "./rows";
 import { shrinkImages } from "./shrink-images";
@@ -733,7 +734,7 @@ async function applyContentEdits(
         embedded.set(e.i, image);
       }
       const change = { x: e.x, y: e.y, w: e.w, h: e.h, k: e.t === "image" ? null : e.k, image };
-      pageOf.set(e.p, [...(pageOf.get(e.p) ?? []), { ...change, remove: e.t === "image-doc" && !!e.d }]);
+      pushTo(pageOf, e.p, { ...change, remove: e.t === "image-doc" && !!e.d });
     }
     const gone = [...pageOf].flatMap(([n, changes]) => changeImages(doc.getPage(n - 1), changes));
     kept = dropImages(doc, gone);
@@ -1568,7 +1569,7 @@ const understood = ({ lines, totals }: FinanceReport) =>
 /** Pente d'un scan posé un peu de travers, d'après les lignes de texte (hauteur gagnée par point avancé). Règle pure. */
 function tiltOf(words: OcrWord[]): number {
   const lines = new Map<number, OcrWord[]>();
-  for (const w of words) lines.set(w.line, [...(lines.get(w.line) ?? []), w]);
+  for (const w of words) pushTo(lines, w.line, w);
   const slopes = [...lines.values()].flatMap((l) => {
     const [a, b] = [l[0]!.box, l.at(-1)!.box];
     const far = b.x - a.x;

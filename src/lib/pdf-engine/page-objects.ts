@@ -5,6 +5,7 @@
  * retrouver chaque pose et son cadre, puis on réécrit seulement l'instruction concernée : le reste de la page n'est pas
  * touché, octet pour octet. Une image retirée quitte vraiment le fichier (réécriture qpdf ensuite).
  */
+import { pushTo } from "@/lib/cache/memo";
 import {
   PDFArray,
   PDFCheckBox,
@@ -789,7 +790,7 @@ function rewrite(
   const deeper = new Map<number, Edit[]>();
   for (const e of edits.filter((v) => v.path.length > level)) {
     const at = e.path[level]!.start;
-    deeper.set(at, [...(deeper.get(at) ?? []), e]);
+    pushTo(deeper, at, e);
   }
   const blocks = [...deeper.values()].map((list) => {
     const at = list[0]!.path[level]!;
