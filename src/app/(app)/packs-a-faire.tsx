@@ -75,7 +75,10 @@ function TaskRow({ t }: { t: TodoTask }) {
             {insecable(t.detail)}
           </span>
         </span>
-        <span className="shrink-0 whitespace-nowrap text-xs text-muted">{formatMinutes(t.minutes)}</span>
+        <span className="shrink-0 whitespace-nowrap text-right text-xs text-muted">
+          {formatMinutes(t.minutes)}
+          {t.whole ? <span className="max-sm:block"> sur {formatMinutes(t.whole)}</span> : null}
+        </span>
         <span
           className={`hidden shrink-0 rounded-btn px-3.5 py-2 text-meta font-semibold sm:inline-block sm:min-w-24 sm:text-center ${urgent || t.level === "semaine" ? "bg-accent text-white" : "bg-surface-2 text-accent"}`}
         >
