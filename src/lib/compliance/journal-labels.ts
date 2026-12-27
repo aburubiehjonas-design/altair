@@ -290,7 +290,7 @@ const EXACT: Record<string, string> = {
   "review.sign": "Entretien du salarié : fiche signée",
   "review.reply_rejected": "Avis client : réponse refusée par Google",
   "review.reply_gone": "Avis client : réponse disparue de Google",
-  "review.autopublish_waiting": "Avis clients : réponses en attente, accès refusé par Google",
+  "review.autopublish_waiting": "Avis clients : réponses en attente, fiche Google inaccessible",
   "review.reply_removed": "Avis client : réponse retirée",
   "google_post.rejected": "Publication Google : refusée par Google",
   "google_post.gone": "Publication Google : disparue de Google",

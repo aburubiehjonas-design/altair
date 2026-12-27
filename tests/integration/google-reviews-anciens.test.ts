@@ -5,7 +5,7 @@
  * Alertes 1 ★ / transmissions 2 ★ retirées par défaut. Google n'est JAMAIS appelé : faux Google injecté.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, like } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { GoogleFetcher } from "@/lib/google/business";
@@ -139,7 +139,7 @@ beforeAll(async () => {
     throw new Error("Appel réseau réel interdit dans les tests");
   });
   await resetTestDatabase();
-  A = await makeTenant("Anciens");
+  A = await makeTenant("Anciens", "owner", ["marketing"]);
   const co = await createCompany(A.ctx, { legalName: "Anciens SAS" });
   est1 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Soleil" })).id;
   est2 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Sans fiche" })).id;
@@ -477,6 +477,62 @@ describe("répondre à tous les anciens avis", () => {
     expect(pub).toMatchObject({ status: "skipped", lastError: REVIEW_GONE, nextAttemptAt: null });
     expect(puts.some((x) => x.name === gid)).toBe(false);
     expect(await mine()).toBeUndefined();
+  });
+
+  it("fiche introuvable chez Google : les réponses attendent, une seule alerte, puis partent ; une panne n'abandonne rien", async () => {
+    const t = new Date("2026-12-15T10:00:00Z");
+    await db.delete(P);
+    const ids = ["Ana Un", "Bob Deux", "Cléo Trois"].map((n) => add(5, new Date("2026-05-21T10:00:00Z"), n));
+    for (const id of ids) store.find((r) => r.reviewId === id)!.updateTime = "2026-12-15T09:50:00Z";
+    await syncGoogleReviews(A.ctx, est1, t, db, fake);
+    const mine = await db.select().from(schema.reviews).where(inArray(schema.reviews.externalId, ids));
+    await db.insert(P).values(
+      mine.map((v) => ({
+        organizationId: A.ctx.organizationId,
+        establishmentId: est1,
+        reviewId: v.id,
+        rating: 5,
+        text: `Merci ${v.author}, à bientôt !`,
+        status: "scheduled",
+        scheduledFor: t,
+        nextAttemptAt: t,
+        requestedBy: A.userId,
+      })),
+    );
+    // L'avis répond 404, la fiche répond par une panne passagère, puis 404 elle aussi (fiche suspendue).
+    const down =
+      (listing: number): GoogleFetcher =>
+      (url, init) =>
+        /\/reviews/.test(url)
+          ? Promise.resolve(res(/\/reviews\/./.test(new URL(url).pathname) ? 404 : listing, {}))
+          : fake(url, init);
+    const pubs = () => db.select().from(P);
+    await publishDueReplies(A.ctx.organizationId, t, db, down(503));
+    expect((await pubs()).every((p) => p.nextAttemptAt !== null)).toBe(true);
+    await db.update(P).set({ status: "scheduled", nextAttemptAt: t, attempts: 0, lastError: null });
+    const alerts = () =>
+      db
+        .select({ title: schema.notifications.title })
+        .from(schema.notifications)
+        .where(
+          and(
+            eq(schema.notifications.organizationId, A.ctx.organizationId),
+            like(schema.notifications.title, "%fiche Google introuvable"),
+          ),
+        );
+    await publishDueReplies(A.ctx.organizationId, t, db, down(404));
+    const waiting = await pubs();
+    expect(waiting).toHaveLength(3);
+    for (const p of waiting) {
+      expect(p).toMatchObject({ attempts: 0, nextAttemptAt: new Date(t.getTime() + 3_600_000) });
+      expect(p.lastError).toMatch(/^Fiche Google introuvable/);
+    }
+    await publishDueReplies(A.ctx.organizationId, new Date(t.getTime() + 3_600_000), db, down(404));
+    expect(await alerts()).toEqual([{ title: "Réponses aux avis en attente : fiche Google introuvable" }]);
+    // La fiche répond de nouveau : tout part.
+    expect(await publishDueReplies(A.ctx.organizationId, new Date(t.getTime() + 7_200_000), db, fake)).toMatchObject({
+      published: 3,
+    });
   });
 
   it("compte Google déconnecté pendant une lecture : les avis retirés ne reviennent pas (C12-017)", async () => {
