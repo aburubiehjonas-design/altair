@@ -215,6 +215,19 @@ describe("compte, horaires, rappels, chiffres", () => {
       undefined,
       undefined,
     ]);
+    // Tels que l'application les affiche (tour 106).
+    for (const [t, n] of [
+      ["1.2万", 12_000],
+      ["12万", 120_000],
+      ["1.25W", 12_500],
+      ["3,5k", 3500],
+      ["2千", 2000],
+      ["1,240", 1240],
+      ["1.240.000", 1_240_000],
+    ] as const)
+      expect(parseCount(t), t).toBe(n);
+    for (const t of ["万", "1.2.3万", "1.2", "12a", "1万2", "1000+", "123456万"])
+      expect(parseCount(t), t).toBeUndefined();
     expect([euros("24.00", "zh"), euros("24.5", "fr")]).toEqual(["24 €", "24,50 €"]);
   });
 });
