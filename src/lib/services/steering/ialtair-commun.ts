@@ -145,7 +145,9 @@ export function lienPeriode(d: Demande, href: string, label: string, p: PeriodeL
 export const lienSite = (d: Demande, href: string, label: string): Lien => lienPeriode(d, href, label, null);
 
 /** Une période entièrement à venir n'a pas de réalisé : le sujet « prévision » répond à sa place. */
-export const aVenir = (d: Demande, p: PeriodeLue) => p.period.from > d.today;
+/** Une période qui commence demain ou plus tard, ou « les 6 prochains mois » qui partent d'aujourd'hui (CA15-152). */
+export const aVenir = (d: Demande, p: PeriodeLue) =>
+  p.period.from > d.today || (p.nature === "plage" && p.entiere.from === d.today && p.entiere.to > d.today);
 
 /** Les deux périodes de comparaison ; celle écrite dans la question passe devant. */
 export function references(d: Demande, p: PeriodeLue) {

@@ -247,6 +247,36 @@ describe("recherche globale", () => {
     expect(await searchSuggestion(A.ctx, "BC-2026-9999", TODAY)).toBeNull();
   });
 
+  it("deux personnes du même nom se distinguent, un nom unique ne change pas (C08-238)", async () => {
+    await createCustomer(A.ctx, { firstName: "Paul", lastName: "Homonyme", phone: "0600000201" });
+    await createCustomer(A.ctx, { firstName: "Paul", lastName: "Homonyme", email: "paul@exemple.test" });
+    for (const startDate of ["2025-03-01", "2026-04-02"]) {
+      const { id } = await createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        firstName: "Paul",
+        birthName: "Homonyme",
+        contract: { kind: "cdi", startDate, position: "Serveur", weeklyHours: "35", hourlyRateGross: "13" },
+      });
+      // Embauchée un autre jour : deux envois à la suite seraient pris pour un double appui.
+      await db
+        .update(schema.employees)
+        .set({ createdAt: new Date("2026-01-01T08:00:00Z") })
+        .where(eq(schema.employees.id, id));
+    }
+    const { groups } = await globalSearch(A.ctx, "paul homonyme", TODAY);
+    const said = (key: string) =>
+      groups
+        .find((g) => g.key === key)!
+        .items.map((i) => i.detail)
+        .sort();
+    expect(said("clients")).toEqual(["06 00 00 02 01 · 0 visite", "paul@exemple.test · 0 visite"]);
+    expect(said("equipe").map((d) => d.split(" · ")[0])).toEqual(["depuis le 01/03/2025", "depuis le 02/04/2026"]);
+    const alone = await globalSearch(A.ctx, "lou marinier", TODAY);
+    expect(alone.groups.find((g) => g.key === "clients")!.items[0]!.detail).toBe("0 visite");
+    expect(JSON.stringify(groups)).not.toContain("repere");
+  });
+
   it("faute de frappe sur un client, un équipement, un prestataire ou un restaurant (C08-182)", async () => {
     await createCustomer(A.ctx, { lastName: "Roussel", firstName: "Fictif" });
     await db.insert(schema.directoryContacts).values({

@@ -89,6 +89,35 @@ describe("accueil « À faire » : règle de priorité", () => {
     expect(laterText(1, 1)).toBe("1 autre tâche urgente quand vous aurez plus de temps");
   });
 
+  it("une tâche urgente faite de plusieurs gestes se commence au lieu de disparaître (C08-239)", () => {
+    const tally = { key: "k", n: 21, one: "Contrôle", many: "Contrôles", end: " en retard" };
+    const list = [
+      t({ key: "a", level: "urgent", minutes: 5 }),
+      t({ key: "b", level: "urgent", minutes: 42, tally }),
+      t({ key: "c", level: "semaine", minutes: 3 }),
+    ];
+    const r = fitInTime(list, 15);
+    expect(r.shown.map((x) => [x.key, x.minutes, x.whole])).toEqual([
+      ["a", 5, undefined],
+      ["b", 10, 42],
+    ]);
+    expect(totalMinutes(r.shown)).toBe(15);
+    expect(r).toMatchObject({ hidden: 1, hiddenUrgent: 0 });
+    // Assez de temps : la tâche entière. Pas urgente, ou d'un seul geste trop long : sautée comme avant.
+    expect(fitInTime(list, 60).shown[1]).toEqual(list[1]);
+    expect(fitInTime([list[0]!, { ...list[1]!, level: "semaine" }, list[2]!], 15).shown.map((x) => x.key)).toEqual([
+      "a",
+      "c",
+    ]);
+    expect(fitInTime([list[0]!, { ...list[1]!, tally: { ...tally, n: 2 } }], 15).shown).toHaveLength(1);
+    // Trois minutes de reste ne valent pas la peine de s'y mettre.
+    expect(fitInTime([{ ...list[0]!, minutes: 12 }, list[1]!], 15).shown.map((x) => x.key)).toEqual(["a"]);
+    // Réunie sur deux restaurants, elle garde son nombre de gestes.
+    const [both] = groupAcrossPlaces(["A", "B"].map((place) => ({ ...list[1]!, key: place, place })));
+    expect(both).toMatchObject({ minutes: 84, parts: 42 });
+    expect(fitInTime([both!], 15).shown[0]).toMatchObject({ minutes: 15, whole: 84 });
+  });
+
   it("si même la première tâche ne tient pas, elle est montrée seule", () => {
     const r = fitInTime([t({ key: "long", minutes: 30 })], 15);
     expect(r.shown.map((x) => x.key)).toEqual(["long"]);

@@ -24,6 +24,7 @@ import {
   type Reponseur,
   avecNomsProches,
 } from "@/lib/services/steering/ialtair-commun";
+import { normaliser } from "@/lib/ialtair/texte";
 import { frDate } from "@/lib/services/steering/ialtair-finance-commun";
 
 /* ───────── Banque et factures ───────── */
@@ -165,8 +166,7 @@ async function mouvements(d: Demande): Promise<Bloc> {
         d.texte,
       ),
     sortant =
-      !entrant &&
-      (!!organisme || /(?<= |^)(?:sortants?|sorties?|argent sorti|emis|prelevements?)(?= |$)/.test(d.texte));
+      !entrant && (!!organisme || /(?<= |^)(?:sortants?|sortie?s?|partie?s?|emis|prelevements?)(?= |$)/.test(d.texte));
   const lignes = operations
     .filter(({ montant }) => (entrant ? !montant.isNegative() : sortant ? montant.isNegative() : true))
     .sort((a, b) => b.r.date.localeCompare(a.r.date));
@@ -354,13 +354,14 @@ async function sortiesPrevues(d: Demande): Promise<Bloc | null> {
   const dedans = sorties
     .filter(({ x }) => !x.overdue && x.date >= from && x.date <= bornes.to)
     .sort((a, b) => a.x.date.localeCompare(b.x.date) || b.montant.compare(a.montant));
+  const plusGrosse = [...dedans].sort((a, b) => b.montant.compare(a.montant))[0]!;
   const retard = sorties.filter(({ x }) => x.overdue);
   const manques = [...new Set(lus.flatMap(({ t }) => t.missingOutflows))];
   return blocChiffres("tresorerie", d, null, {
     titre: "Sorties d'argent prévues",
     portee: `${periodeTexte({ from, to: bornes.to })} · ${d.sites.length > 1 ? "tous les établissements" : d.sites[0]!.name}`,
     texte: dedans.length
-      ? `Environ ${formatEUR(Money.sum(dedans.map((x) => x.montant)))} à sortir, en ${pluriel(dedans.length, "paiement")}.`
+      ? `Environ ${formatEUR(Money.sum(dedans.map((x) => x.montant)))} à sortir, en ${pluriel(dedans.length, "paiement")}.${dedans.length > 1 ? ` Le plus gros : ${plusGrosse.x.label}, ${formatEUR(plusGrosse.montant)}.` : ""}`
       : "Je ne connais aucun paiement à venir sur ces jours.",
     points: retard.length
       ? [
@@ -407,6 +408,13 @@ export const tresorerie: Reponseur = async (d) => {
     const b = await rentreesPrevues(d);
     if (b) return b;
   }
+  // « Combien d'argent est sorti ce mois-ci ? » : ce qui est déjà parti, et non ce qui reste à payer (C15-946).
+  if (
+    /(?<= |^)(?:est|sont|a) (?:deja )?(?:sortie?s?|partie?s?)(?= |$)/.test(normaliser(`${d.ecrit} ${d.texte}`)) &&
+    d.periode &&
+    d.periode.entiere.from <= d.today
+  )
+    return mouvements(d);
   if (SORTIES_PREVUES.test(d.texte)) {
     const b = await sortiesPrevues(d);
     if (b) return b;
@@ -491,14 +499,21 @@ export const tresorerie: Reponseur = async (d) => {
           solde,
         )
       : "";
+  // « Combien j'avais en banque le 1er décembre ? » : la réponse commence par dire que ce n'est pas ce jour-là (C15-906).
+  const passe =
+    !!d.periode &&
+    d.periode.entiere.to < d.today &&
+    !paie &&
+    !decision &&
+    !/(?<= |^)(?:compte rendu|point|bilan|resume|journee|semaine a ete|assez|payer|regler|verser)(?= |$)/.test(d.texte);
   return blocChiffres("tresorerie", d, null, {
-    texte: `${paie}${decision}${tenir.length ? `${tenir.join(" ")} ` : ""}${valeur(solde)} en banque. ${prevu ? `Solde prévu le ${frDate(visee!)} : ${formatEUR(prevu)}.` : `Solde prévu dans ${horizon} jours : ${valeur(fin)}.`}`,
+    texte: `${passe ? "Je ne garde pas les soldes passés : voici celui d'aujourd'hui. " : ""}${paie}${decision}${tenir.length ? `${tenir.join(" ")} ` : ""}${valeur(solde)} en banque. ${prevu ? `Solde prévu le ${frDate(visee!)} : ${formatEUR(prevu)}.` : `Solde prévu dans ${horizon} jours : ${valeur(fin)}.`}`,
     points: alertes.map(
       (x) =>
         `${x.s.name} passerait sous son seuil d'alerte (${formatEUR(Money.of(x.t.threshold))}) le ${frDate(x.t.breach!.date)}.`,
     ),
     chiffres: [{ figure: solde }, { figure: fin }],
-    ...(manquants ? { certitude: "partielle" as const } : {}),
+    ...(manquants || passe ? { certitude: "partielle" as const } : {}),
     aSavoir: [
       ...(/(?<= |^)(?:salaires?|payes?|paies?)(?= |$)/.test(d.texte)
         ? [
@@ -514,7 +529,6 @@ export const tresorerie: Reponseur = async (d) => {
       ...(visee && !prevu
         ? [`Je ne prévois pas le solde au-delà de 90 jours : pas de chiffre pour le ${frDate(visee)}.`]
         : []),
-      ...(d.periode && d.periode.entiere.to < d.today ? ["C'est le solde actuel, pas celui d'une date passée."] : []),
       ...solde.warnings.slice(0, 2),
       "La prévision compte les factures à payer et à encaisser, les mouvements prévus, la TVA estimée, les ventes attendues et les sorties habituelles.",
       ...fin.warnings.slice(0, 2),

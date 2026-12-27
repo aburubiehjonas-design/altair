@@ -1340,6 +1340,10 @@ export const INTENTIONS: readonly Intention[] = [
       ],
       [
         15,
+        "(?:quand|vient|passe|arrive|venir|passer) (?:\\w+ ){0,6}(?:plombier|electricien|frigoriste|technicien|reparateur|depanneur|chauffagiste)(?= |$)",
+      ],
+      [
+        15,
         "(?:appareils?|machines?|materiels?|equipements?) (?:\\w+ ){0,4}(?:revisee?s?|entretenue?s?|reviser|entretenir)",
       ],
       [15, "(?:derniere?s?|premiere?s?|nombre de|combien de) pannes?|pannes? (?:du|de la|de l|des|de)"],

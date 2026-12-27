@@ -1,4 +1,5 @@
 import { grandTexteScript } from "@/lib/web/grand-texte";
+import { hauteurEcranScript } from "@/lib/web/hauteur-ecran";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { FRAME_COLOR } from "@/lib/pwa/module-apps";
 import type { Metadata, Viewport } from "next";
@@ -85,7 +86,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeInitScript + vieillesTeintesScript }} />
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: saisiePrecoceScript }} />
         {iosApp && <script nonce={nonce} dangerouslySetInnerHTML={{ __html: iosTextSizeScript }} />}
-        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: grandTexteScript }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: grandTexteScript + hauteurEcranScript }} />
       </head>
       <body>
         {locked && <NoZoom />}

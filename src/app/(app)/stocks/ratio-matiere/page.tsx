@@ -165,6 +165,7 @@ export default async function FoodCostPage({
           </Alert>
         </div>
       )}
+      <h2 className="sr-only">Chiffres clés</h2>
       <div className="mb-6 grid grid-cols-2 gap-2 sm:gap-4 lg:grid-cols-3" data-foodcost-figures>
         <FigureCard compact figure={f.actualRatio} emphasis lowerIsBetter />
         <FigureCard compact figure={f.theoreticalRatio} lowerIsBetter />

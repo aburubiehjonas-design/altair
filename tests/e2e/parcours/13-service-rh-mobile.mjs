@@ -32,6 +32,10 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     if (taille) await g.page.setViewportSize(taille);
     const box = g.page.locator('[data-permission="bank.view"] input');
     assert.equal(await box.isChecked(), false);
+    // C07-143 : droits repliés par module ; les cases des groupes fermés partent aussi (« 1 ajouté », rien de retiré).
+    const groupe = g.page.locator("[data-rights-group]", { has: g.page.locator('[data-permission="bank.view"]') });
+    assert.equal(await groupe.getAttribute("open"), null, "un groupe identique au rôle reste replié");
+    await groupe.locator("summary").click();
     await box.check();
     await g.page.getByRole("button", { name: "Enregistrer les accès" }).click();
     await g.page.getByText(/1 ajouté/).waitFor();

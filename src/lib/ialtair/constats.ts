@@ -20,7 +20,7 @@ const REGLE = mots(
 const ALIMENT =
   "produits?|lots?|aliments?|viandes?|boeuf|veau|porc|agneau|poulets?|volailles?|canard|dinde|steaks?|saucisses?|charcuterie|jambon|poissons?|saumon|thon|cabillaud|crevettes?|moules|huitres?|coquillages|fromages?|lait|beurre|creme|oeufs?|yaourts?|legumes?|salades?|fruits?|farine|riz|pates|sauces?|glaces?|desserts?|conserves?|epices?|graines|chocolat|tahin|houmous";
 const PLAT =
-  "plats?|repas|riz|pates|sauces?|soupes?|bouillons?|gratins?|lasagnes|quiches?|puree|legumes?|viandes?|poulets?|poissons?|boeuf|porc|crevettes?|preparations?|garnitures?|farces?|desserts?|cremes?";
+  "plats?|repas|riz|pates|sauces?|soupes?|bouillons?|gratins?|lasagnes|quiches?|puree|legumes?|viandes?|poulets?|poissons?|boeuf|porc|crevettes?|preparations?|garnitures?|farces?|desserts?|cremes?|frites?|patates|pommes de terre|oeufs?|salades?|burgers?|pizzas?|saumon|thon|moules|huitres?|jambon|fromages?|lait|mayonnaise";
 const LIEU =
   "hottes?|filtres?|cuisines?|toilettes|wc|sanitaires|sols?|carrelage|murs?|plafonds?|plans? de travail|planches?|frigos?|chambres? froides?|congelateurs?|congelo|vaisselle|verres?|couverts|assiettes?|salle|fours?|friteuses?|plaques?|piano|reserve|poubelles?|vestiaires?|plonge|eviers?|siphons?|machines? a cafe|tables?|terrasse|vitrines?|torchons?|ustensiles?";
 const SALE =
@@ -508,12 +508,43 @@ const CONSTATS: readonly RegleDite[] = [
     },
   },
   {
+    si: [
+      mots("glaces?|sorbets?|surgeles?|congeles?|esquimaux?|frites surgelees"),
+      mots("fondre|fondue?s?|fondent|decongelee?s?|degelee?s?|ramolli\\w*"),
+    ],
+    sauf: mots(
+      "livr\\w*|arriv\\w*|recue?s?|congelateurs?|congelo|frigos?|vitrine|combien|vend\\w*|coupe|recette|chocolat|couche|givre|avant de servir|comment",
+    ),
+    dit: {
+      titre: "Des surgelés qui ont fondu",
+      texte:
+        "Ne recongelez jamais un produit décongelé. Les glaces et sorbets fondus se jettent. Un autre surgelé encore froid, à 4 °C au plus, se cuit et se sert vite ; au-dessus, ou si vous ne savez pas depuis combien de temps, jetez-le. Notez la perte, et vérifiez la porte et la température du congélateur.",
+      page: { href: "/stocks/pertes", label: "Noter la perte" },
+    },
+  },
+  {
+    si: [
+      mots("livraison|colis|marchandises?|cartons?|cagettes?|commande"),
+      mots("restee?s?|laissee?s?|oubliee?s?|traine\\w*|passee?s?|attendu\\w*"),
+      mots(
+        "dehors|devant (?:la porte|le restaurant)|sur le trottoir|au soleil|hors du (?:froid|frigo)|en plein soleil",
+      ),
+    ],
+    sauf: mots("combien|quand|vides?|boissons?|vins?|bieres?"),
+    dit: {
+      titre: "Une livraison restée dehors",
+      texte:
+        "Prenez la température des produits frais et surgelés avant de les ranger. Au-dessus de la limite de l'étiquette, ou si vous ne savez pas depuis combien de temps ils sont dehors, ne les servez pas et jetez-les. Les produits secs et les conserves se gardent si l'emballage est intact et sec. Notez la perte, prenez des photos et prévenez le fournisseur si la dépose sans signature vient de lui.",
+      page: { href: "/haccp/receptions", label: "Contrôler la réception" },
+    },
+  },
+  {
     // Entre le froid et 63 °C, pendant des heures. Un plat tenu à 63 °C ou plus, ou au froid, n'est pas concerné.
     si: [
       mots(PLAT),
       mots("restee?s?|laissee?s?|oubliee?s?|traine\\w*|attendu\\w*|passee?s?"),
       mots(
-        "(?:[2-9]|1\\d|deux|trois|quatre|cinq|six|plusieurs) ?h(?:eures?)?|toute la (?:nuit|journee|matinee|soiree)|tout (?:le service|l apres midi)",
+        "(?:[2-9]|1\\d|deux|trois|quatre|cinq|six|plusieurs) ?h(?:eures?)?|(?:toute )?la (?:nuit|journee|matinee|soiree)|tout (?:le service|l apres midi)",
       ),
     ],
     sauf: mots(

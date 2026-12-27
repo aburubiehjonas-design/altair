@@ -4,7 +4,13 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { seal } from "@/lib/auth/secret-box";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createDefaultServices } from "@/lib/services/reservations/reservations-services";
-import { createReservation, getReservation, searchReservations } from "@/lib/services/reservations/reservations";
+import {
+  createReservation,
+  getReservation,
+  searchReservations,
+  setReservationStatus,
+  updateReservation,
+} from "@/lib/services/reservations/reservations";
 import { dayAgenda, weekAgenda } from "@/lib/services/reservations/reservations-agenda";
 import { getReminderSettings, saveSelfCancelSettings } from "@/lib/services/reservations/reservations-salle";
 import {
@@ -91,6 +97,18 @@ describe("annulation par le client depuis le lien de l'e-mail", () => {
       state: { canCancel: true },
     });
     expect(v).not.toHaveProperty("internalNote");
+    // Même numéro que la page de réservation (fiche publique), sinon celui de l'établissement, sinon aucun.
+    const phone = async () => (await publicReservationView(r!.manageToken, BEFORE))!.phone;
+    expect(await phone()).toBeNull();
+    await db
+      .update(schema.establishments)
+      .set({ contactPhone: "+33140000001" })
+      .where(eq(schema.establishments.id, est));
+    expect(await phone()).toBe("+33140000001");
+    await db
+      .insert(schema.seoProfiles)
+      .values({ organizationId: A.ctx.organizationId, establishmentId: est, phone: "+33140000000" });
+    expect(await phone()).toBe("+33140000000");
     expect(await publicReservationView("0".repeat(64), BEFORE)).toBeNull();
     expect(await publicReservationView("pas-un-jeton", BEFORE)).toBeNull();
     // Moins de 2 h avant 20 h (19 h UTC en décembre) : trop tard.
@@ -126,6 +144,24 @@ describe("annulation par le client depuis le lien de l'e-mail", () => {
     expect(n.length).toBeGreaterThan(0);
     expect(await mails("reservation_annulation")).toHaveLength(1);
     await expect(publicCancelReservation(r!.manageToken, meta, BEFORE)).rejects.toThrow(/déjà annulée/);
+  });
+
+  it("demande modifiée puis refusée par le restaurant : l'e-mail dit vrai et garde le lien du client", async () => {
+    const who = { establishmentId: est, day: DAY, covers: 2, name: "Petit", email: "petit.test@example.com" };
+    const { reservation: r } = await createReservation(A.ctx, { ...who, time: "12:30", status: "en_attente" });
+    await updateReservation(A.ctx, r.id, { ...who, time: "13:00", status: "en_attente", sendEmail: true });
+    const [changed] = await mails("reservation_modification");
+    expect(changed!.subject).toMatch(/^Demande de réservation modifiée/);
+    expect(changed!.text).toContain("pas encore confirmée");
+    expect(changed!.text).toContain(`https://altair.test/ma-reservation/${r.manageToken}`);
+    await setReservationStatus(A.ctx, r.id, "annulee", {
+      reason: "Complet",
+      notify: true,
+      bookingLink: "https://altair.test/reserver/page-test",
+    });
+    const refused = (await mails("reservation_annulation")).find((m) => m.toEmail === who.email);
+    expect(refused!.subject).toMatch(/^Demande de réservation non acceptée/);
+    expect(refused!.text).toContain("https://altair.test/reserver/page-test");
   });
 
   it("réglage : désactivable par la direction, délai contrôlé, isolement", async () => {

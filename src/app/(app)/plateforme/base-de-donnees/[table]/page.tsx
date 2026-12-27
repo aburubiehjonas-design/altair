@@ -5,6 +5,7 @@ import { ArrowLeft, ChevronDown } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { DbExplorerError, dbTable } from "@/lib/services/platform/db-explorer";
+import { loadTableRoles } from "@/lib/platform/code-map";
 import { domainLabel } from "@/lib/platform/db-catalog";
 import { Badge, Card, CardTitle, tableClass } from "@/components/ui/primitives";
 import { DbEventList } from "../event-list";
@@ -50,6 +51,7 @@ export default async function DatabaseTablePage({ params }: { params: Promise<{ 
     if (e instanceof DbExplorerError) notFound();
     throw e;
   }
+  const role = (await loadTableRoles())[t.name];
   const { shown, empty } = splitPreview(t.columns, t.preview);
   const personal = t.columns.filter((c) => c.cls === "personnel").length;
 
@@ -88,6 +90,11 @@ export default async function DatabaseTablePage({ params }: { params: Promise<{ 
           >
             {t.name}
           </CardTitle>
+          {role ? (
+            <p className="mb-4 max-w-3xl text-sm text-fg" data-db-role>
+              {role}
+            </p>
+          ) : null}
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" data-db-table-stats>
             {[
               ["Lignes", `≈ ${num(t.rows)}`],

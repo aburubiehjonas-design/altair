@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Phone } from "lucide-react";
 import { AltairMark } from "@/components/brand/logo";
-import { SELF_CANCEL_MESSAGES } from "@/lib/reservations/self-cancel";
-import { formatPhone, statusLabel } from "@/lib/reservations/rules";
+import { SELF_CANCEL_MESSAGES, clientStatus } from "@/lib/reservations/self-cancel";
+import { formatPhone } from "@/lib/reservations/rules";
 import { publicReservationView } from "@/lib/services/reservations/reservation-self-service";
 import { CancelForm } from "./cancel-form";
 import { premierDuMois } from "@/lib/format/premier-du-mois";
@@ -47,10 +47,13 @@ export default async function MyReservationPage({ params }: { params: Promise<{ 
       <div className="relative w-full max-w-md">
         {!v ? (
           <div
-            className="rounded-[var(--radius-card)] border border-border bg-surface p-6 text-sm text-muted shadow-xs"
+            className="space-y-2 rounded-[var(--radius-card)] border border-border bg-surface p-6 text-sm text-muted shadow-xs"
             role="alert"
           >
-            Réservation introuvable : le lien est peut-être incomplet. Contactez directement le restaurant.
+            <h1 className="text-h2 font-bold leading-tight text-fg">Réservation introuvable</h1>
+            <p>
+              Le lien est peut-être incomplet : ouvrez-le depuis votre e-mail, ou contactez directement le restaurant.
+            </p>
           </div>
         ) : (
           <>
@@ -74,7 +77,7 @@ export default async function MyReservationPage({ params }: { params: Promise<{ 
                 <dd className="font-medium">{v.covers}</dd>
                 <dt className="text-muted">Statut</dt>
                 <dd className="font-medium" data-status={v.status}>
-                  {statusLabel(v.status)}
+                  {clientStatus(v.status)}
                 </dd>
                 {v.request && (
                   <>
@@ -88,6 +91,12 @@ export default async function MyReservationPage({ params }: { params: Promise<{ 
               ) : (
                 <p className="rounded-xl bg-surface-2/60 px-4 py-3 text-sm leading-relaxed text-fg" data-cancel-closed>
                   {SELF_CANCEL_MESSAGES[v.state.reason]}
+                </p>
+              )}
+              {v.state.canCancel && (
+                <p className="text-sm text-muted" data-change-hint>
+                  Changer l&apos;heure ou le nombre de personnes ?{" "}
+                  {v.phone ? "Appelez le restaurant." : "Contactez directement le restaurant."}
                 </p>
               )}
               {v.phone && (

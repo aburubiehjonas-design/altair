@@ -38,6 +38,8 @@ import { MANDAT_A_REDONNER, dpaeLinkFor, mandatPerime, type DpaeVia } from "@/li
 import { recordDpae } from "@/lib/services/team/team-contrats";
 import { uploadEmployeeFileDetailed } from "@/lib/services/team/employee-fichiers";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { ifSomeoneTold, membersWith, mustReach } from "@/lib/services/core/notification-commun";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { wholeContract } from "@/lib/team/hr";
 import { DomainError } from "@/lib/errors";
@@ -490,13 +492,96 @@ export async function sendDpae(
     dbx,
   );
   // L'accusé est parfois déjà prêt : on essaie tout de suite, sinon le planificateur le range plus tard.
-  let registered = false;
+  let issue: "enregistree" | "rejetee" | null = null;
   try {
-    registered = (await collectDpaeReceipt(ctx, c.id, dbx, fetchFn)) === "enregistree";
+    issue = await collectDpaeReceipt(ctx, c.id, dbx, fetchFn);
   } catch {
-    registered = false;
+    issue = null;
   }
-  return { accepted: true, test: transport.test, fluxId: result.fluxId, registered };
+  const refused = issue === "rejetee";
+  // Refus lu tout de suite : l'écran le dit à la personne, l'alerte du planificateur ne le répète pas.
+  if (refused && result.fluxId)
+    await writeAudit(dbx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: DPAE_TOLD,
+      entityType: "employee_contract",
+      entityId: c.id,
+      after: { fluxId: result.fluxId, kind: "dpae_refusee" },
+    });
+  return {
+    accepted: true,
+    test: transport.test,
+    fluxId: result.fluxId,
+    registered: issue === "enregistree",
+    refused,
+  };
+}
+
+/** Trace « déjà dit » d'un refus ou d'un silence de l'URSSAF, un seul par envoi. */
+const DPAE_TOLD = "dpae.alerte";
+/** Un accusé arrive en quelques minutes : au bout d'un jour, il faut vérifier ailleurs. */
+const DPAE_SILENCE_MS = 86_400_000;
+
+/**
+ * DPAE réelle refusée par l'URSSAF, ou sans réponse depuis un jour (C16-228) : l'écran avait dit « envoyée », et personne
+ * n'apprenait que l'embauche n'était pas déclarée. Celui qui l'a envoyée, sinon les responsables, une fois par envoi.
+ */
+async function tellDpae(dbx: DB, s: { org: string; user: string; contractId: string }, now: Date): Promise<boolean> {
+  const last = await lastSendOf(dbx, s.org, s.contractId);
+  if (!last || last.test || !last.fluxId) return false;
+  const late = last.result === "en_attente" && now.getTime() - last.at.getTime() >= DPAE_SILENCE_MS;
+  if (last.result !== "rejetee" && !late) return false;
+  const kind = late ? "dpae_sans_reponse" : "dpae_refusee";
+  const K = schema.employeeContracts,
+    E = schema.employees,
+    A = schema.auditLog;
+  return ifSomeoneTold(dbx, async (tx) => {
+    // Déclarée autrement depuis (accusé déposé, référence saisie), ou salarié parti : plus rien à faire. Ligne tenue : deux
+    // passages en même temps n'envoient qu'une alerte.
+    const [c] = await tx
+      .select({
+        start: K.startDate,
+        id: E.id,
+        est: E.establishmentId,
+        first: E.firstName,
+        last: E.lastName,
+        own: E.userId,
+      })
+      .from(K)
+      .innerJoin(E, eq(E.id, K.employeeId))
+      .where(and(eq(K.id, s.contractId), eq(K.organizationId, s.org), isNull(K.dpaeStatus), isNull(E.archivedAt)))
+      .for("no key update", { of: K });
+    if (!c) return false;
+    const told = await tx
+      .select({ after: A.after })
+      .from(A)
+      .where(and(eq(A.organizationId, s.org), eq(A.action, DPAE_TOLD), eq(A.entityId, s.contractId)));
+    const same = (x: unknown) => (x as { fluxId?: string; kind?: string } | null) ?? {};
+    if (told.some((t) => same(t.after).fluxId === last.fluxId && same(t.after).kind === kind)) return false;
+    const managers = await membersWith(tx, s.org, "team.manage", c.est, c.own);
+    const name = `${c.first} ${c.last}`.trim();
+    const r = await dispatchNotification(tx, s.org, managers.includes(s.user) ? [s.user] : managers, {
+      category: "echeances_rh",
+      kind,
+      establishmentId: c.est,
+      title: late ? `DPAE sans réponse de l'URSSAF : ${name}` : `DPAE refusée par l'URSSAF : ${name}`,
+      body: late
+        ? `Embauche du ${day(c.start)} : l'accusé n'est pas arrivé un jour après l'envoi. Vérifiez sur net-entreprises.fr qu'elle est bien enregistrée.`
+        : `L'embauche du ${day(c.start)} n'est pas déclarée. Le motif est sur son contrat : corrigez, puis renvoyez la DPAE.`,
+      href: `/equipe/${c.id}?onglet=contrats`,
+    });
+    mustReach(r);
+    await writeAudit(tx, {
+      organizationId: s.org,
+      userId: null,
+      action: DPAE_TOLD,
+      entityType: "employee_contract",
+      entityId: s.contractId,
+      after: { fluxId: last.fluxId, kind },
+    });
+    return true;
+  });
 }
 
 /**
@@ -656,18 +741,24 @@ export async function runDpaeReceipts(
     if (!s.org || !s.user || !s.contractId || seen.has(s.contractId)) continue;
     seen.add(s.contractId);
     const last = await lastSendOf(dbx, s.org, s.contractId);
-    if (!last || last.result !== "en_attente" || !last.fluxId) continue;
-    checked++;
+    if (last?.result === "en_attente" && last.fluxId) {
+      checked++;
+      try {
+        const r = await collectDpaeReceipt(
+          { userId: s.user, organizationId: s.org, role: "owner", establishmentIds: null },
+          s.contractId,
+          dbx,
+          fetchFn,
+        );
+        if (r) filed++;
+      } catch (err) {
+        console.warn("[dpae] accusé non lu", s.contractId, err instanceof Error ? err.message : err);
+      }
+    }
     try {
-      const r = await collectDpaeReceipt(
-        { userId: s.user, organizationId: s.org, role: "owner", establishmentIds: null },
-        s.contractId,
-        dbx,
-        fetchFn,
-      );
-      if (r) filed++;
+      await tellDpae(dbx, { org: s.org, user: s.user, contractId: s.contractId }, now);
     } catch (err) {
-      console.warn("[dpae] accusé non lu", s.contractId, err instanceof Error ? err.message : err);
+      console.error("[dpae] alerte", s.contractId, err);
     }
   }
   return { checked, filed };

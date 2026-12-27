@@ -7,7 +7,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { haccpPms, listPmsVersions } from "@/lib/services/haccp/haccp-pms";
-import { PMS_STATUS_LABEL, WATER_SOURCES, type PmsBlock, type PmsStatus } from "@/lib/haccp/pms";
+import { pmsStatusLabel, WATER_SOURCES, type PmsBlock, type PmsStatus } from "@/lib/haccp/pms";
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { PRODUCTION_FAMILIES } from "@/lib/haccp/ccp";
@@ -22,19 +22,25 @@ const TONE: Record<PmsStatus, "success" | "warning" | "danger"> = {
   manquant: "danger",
 };
 
-function BlockView({ b, ctx }: { b: PmsBlock; ctx: PermissionSubject }) {
+function BlockView({ b, ctx, adopted }: { b: PmsBlock; ctx: PermissionSubject; adopted: boolean }) {
   switch (b.kind) {
     case "text":
       return <p className="text-sm leading-relaxed text-fg">{b.text}</p>;
     case "verify":
       return (
         <p
-          className="rounded-xl border border-warning/40 bg-warning/8 p-3 text-sm leading-relaxed text-fg"
-          data-pms="a-valider"
+          className={
+            adopted
+              ? "text-sm leading-relaxed text-fg"
+              : "rounded-xl border border-warning/40 bg-warning/8 p-3 text-sm leading-relaxed text-fg"
+          }
+          data-pms={adopted ? "valide" : "a-valider"}
         >
-          <Badge tone="warning" className="mr-2">
-            À valider
-          </Badge>
+          {!adopted && (
+            <Badge tone="warning" className="mr-2">
+              À valider
+            </Badge>
+          )}
           {b.text}
           {b.href && b.action && (
             <LienIci
@@ -131,6 +137,8 @@ export default async function PmsPage({
   const canManage = hasPermission(s.ctx, "haccp.manage");
   const plan = est ? await haccpPms(s.ctx, est.id) : null;
   const versions = est ? await listPmsVersions(s.ctx, est.id) : [];
+  // Validé et inchangé : les textes types sont adoptés, « À valider » n'a plus lieu d'être (C01-337).
+  const adopted = !!plan?.validation?.upToDate;
   // « Compléter l'établissement » seulement pour un compte qui ouvre la page (C08-081).
   const todo = (plan?.todo ?? []).filter((t) => lienOuvrable(s.ctx, t.href));
   return (
@@ -176,7 +184,9 @@ export default async function PmsPage({
                     <Badge tone="danger">Non validé</Badge>
                   )}
                   <span className="ml-2 text-xs text-muted">
-                    {plan.counts.renseigne} ok · {plan.counts.a_valider} à valider · {plan.counts.manquant} incomplètes
+                    {plan.counts.renseigne} ok · {plan.counts.a_valider}{" "}
+                    {adopted ? (plan.counts.a_valider > 1 ? "validées" : "validée") : "à valider"} ·{" "}
+                    {plan.counts.manquant} incomplètes
                   </span>
                   <span className={`ml-2 text-xs ${plan.review.overdue ? "font-semibold text-danger" : "text-muted"}`}>
                     {plan.review.dueOn
@@ -232,11 +242,13 @@ export default async function PmsPage({
                   <span>
                     {sec.number}. {sec.title}
                   </span>
-                  <Badge tone={TONE[sec.status]}>{PMS_STATUS_LABEL[sec.status]}</Badge>
+                  <Badge tone={adopted && sec.status === "a_valider" ? "success" : TONE[sec.status]}>
+                    {pmsStatusLabel(sec.status, adopted)}
+                  </Badge>
                 </summary>
                 <div className="space-y-3 border-t border-border px-5 py-4">
                   {sec.blocks.map((b, i) => (
-                    <BlockView key={i} b={b} ctx={s.ctx} />
+                    <BlockView key={i} b={b} ctx={s.ctx} adopted={adopted} />
                   ))}
                 </div>
               </details>

@@ -131,7 +131,7 @@ export default async function RhAdvancesPage({
                     <td data-status>
                       {d.status === "demande" ? (
                         <span>
-                          <span className="font-semibold text-wait-mid">À traiter</span>
+                          <span className="font-semibold text-wait-ink">À traiter</span>
                           {granted && (
                             <span className="block text-xs text-muted" data-granted>
                               déjà {fmtAmount(granted)} accordés pour ce mois

@@ -3,7 +3,7 @@ import { type Block } from "@/lib/documents/pdf";
 import { fmtDateTime } from "@/lib/format/date-heure";
 import { allergenLabel } from "@/lib/recipes/allergens";
 import { type MatrixDish } from "@/lib/services/haccp/allergen-matrix";
-import { serviceDay } from "@/lib/haccp/service-time";
+import { todayParis } from "@/lib/web/scope";
 import {
   importedMoment,
   importKindLabel,
@@ -125,7 +125,7 @@ export function personnelBlocks(p: Awaited<ReturnType<typeof personnelBoard>>, n
   return [
     heading,
     // Un dossier de l'an dernier liste l'équipe d'aujourd'hui : c'est écrit, comme pour les allergènes (C01-183).
-    { kind: "para", size: 9, text: `Équipe présente au ${fr(serviceDay(now))}, jour d'édition de ce dossier.` },
+    { kind: "para", size: 9, text: `Équipe présente au ${fr(todayParis(now))}, jour d'édition de ce dossier.` },
     {
       kind: "table",
       columns: [

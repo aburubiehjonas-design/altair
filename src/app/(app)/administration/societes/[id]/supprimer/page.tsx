@@ -58,6 +58,13 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
   }
   const archivedAt = await recentExportAt(s.ctx.organizationId);
   const blocked = !!p.subscription || p.blockers.length > 0;
+  // Rien à confirmer tant que quelque chose bloque : la raison passe en premier, l'archive ensuite (C07-144).
+  const archive = (
+    <Card data-archive-card>
+      <CardTitle>{blocked ? "Garder une archive" : "1. Gardez une archive"}</CardTitle>
+      <ArchiveStep archivedAt={fr(archivedAt)} />
+    </Card>
+  );
   return (
     <>
       <PageHeader
@@ -136,12 +143,9 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
         </Card>
         {/* Suppression impossible : sur téléphone, la raison passe avant la liste de ce qui serait effacé (C07-121). */}
         <div className={cn("space-y-6", blocked && "order-first xl:order-none")} data-deletion-steps>
-          <Card data-archive-card>
-            <CardTitle>1. Gardez une archive</CardTitle>
-            <ArchiveStep archivedAt={fr(archivedAt)} />
-          </Card>
+          {!blocked && archive}
           <Card>
-            <CardTitle>2. Confirmer la suppression</CardTitle>
+            <CardTitle>{blocked ? "Avant de supprimer" : "2. Confirmer la suppression"}</CardTitle>
             {p.isLast && (
               <div className="mb-3" data-deletion-last>
                 <Alert tone="warning" title={LAST_COMPANY_MESSAGE} />
@@ -173,6 +177,7 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
               </Link>
             </p>
           </Card>
+          {blocked && archive}
         </div>
       </div>
     </>

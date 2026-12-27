@@ -37,6 +37,11 @@ export async function sendDpaeAction(_p: FormState, f: FormData): Promise<FormSt
       status: "error",
       message: "L'URSSAF a rejeté le fichier (avis de rejet) : rien n'est enregistré. Vérifiez la fiche et réessayez.",
     };
+  if (r.refused)
+    return {
+      status: "error",
+      message: `L'URSSAF a refusé cette DPAE${r.test ? " d'essai" : ""} : l'embauche n'est pas déclarée. Le motif est sur le contrat, corrigez puis renvoyez.`,
+    };
   const essai = r.test
     ? "DPAE d'ESSAI reçue par l'URSSAF (aucune embauche enregistrée). "
     : "DPAE envoyée à l'URSSAF et rangée dans le dossier du salarié. ";
