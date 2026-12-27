@@ -1,5 +1,5 @@
 /** Accueil « À faire » : ce que toutes les lectures partagent (droits, restaurants lus, lectures lancées, échecs). */
-import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { estRefusDeDroit, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { PackCode } from "@/lib/modules/packs";
 import { todayParis } from "@/lib/web/scope";
 import type { TodoModule, TodoTask } from "@/lib/home/todo";
@@ -36,10 +36,14 @@ export async function ouvrirLecture(
     failed = new Set<TodoModule>();
   /** Lance une lecture : le module compte comme lu, et un échec est retenu pour être dit à l'écran. */
   const safe = async (module: TodoModule, label: string, fn: () => Promise<TodoTask[]>): Promise<TodoTask[]> => {
-    covered.add(module);
     try {
-      return await fn();
+      const tasks = await fn();
+      covered.add(module);
+      return tasks;
     } catch (e) {
+      // Droit retiré à la main à cette personne : ni une panne à annoncer, ni un module « à jour » (C08-228).
+      if (estRefusDeDroit(e)) return [];
+      covered.add(module);
       console.error(`[accueil-a-faire] ${label}`, e);
       failed.add(module);
       return [];

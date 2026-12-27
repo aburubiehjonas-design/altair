@@ -17,7 +17,7 @@ import { AdminCodeField } from "../../../admin-code-field";
 import { AdminDialog } from "../../../admin-dialog";
 import { platformMetadata } from "../../../metadata";
 import { confirmBatchAction, dropBatchAction, markTransferAction } from "../../actions";
-import { INVOICES, InvoicePager, InvoiceSearch, RefusalDialog, smallButton } from "../../parts";
+import { INVOICES, InvoicePager, InvoiceSearch, MemberName, RefusalDialog, smallButton } from "../../parts";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR · Fichier de prélèvements");
 export const dynamic = "force-dynamic";
@@ -124,7 +124,8 @@ export default async function BatchPage({
             <li key={l.id} className="space-y-2 py-4 text-sm">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className="min-w-0 break-words font-semibold">
-                  {l.debtor} <span className="font-normal text-muted">· {l.place}</span>
+                  <MemberName name={l.debtor} id={l.organizationId} />{" "}
+                  <span className="font-normal text-muted">· {l.place}</span>
                 </span>
                 <span className="num text-body font-semibold">{centsLabel(l.ttcCents)}</span>
               </div>

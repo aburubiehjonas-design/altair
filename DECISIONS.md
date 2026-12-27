@@ -1123,7 +1123,7 @@ parce que des relances partaient vers 2 h ; chaque personne peut l'arrêter. Ran
 - Écarté : contrat Core remplacé par B2B (mandat à faire enregistrer par chaque membre dans sa banque) ; coupure immédiate d'une équipe quand un restaurant s'ajoute (sept jours pour le virement).
 - Retour arrière : supprimer la ligne `billing_settings` ferme les abonnements ; plus personne n'est coupé et aucune facture ne part.
 
-## ADR-520 : connexions ouvertes et invitations cloisonnées, réglages communs en lecture seule (v0.10490, 27/12/2026)
+## ADR-520 : connexions ouvertes et invitations cloisonnées, réglages communs en lecture seule (v0.10530, 27/12/2026)
 - Contexte : dernier reste de K-773. `sessions` et `account_invites` n'avaient pas la barrière de la base ; quelques tables communes d'ALTAIR restaient modifiables sous le rôle des restaurants.
 - Décision : la politique `tenant_scope` laisse voir les lignes du restaurant et celles de ses propres membres (fermer partout la connexion d'une personne dont le mot de passe change). Les réglages communs passent en lecture seule (`COMMUNES_EN_LECTURE`, `RETRAIT_SEULEMENT` dans `scripts/db-roles.ts`) ; leurs écritures, réservées à ALTAIR, passent par `withoutTenant`.
 - Conséquence : une invitation cherche son adresse dans tout ALTAIR, donc hors cloisonnement (`inviteMember`, `grantEmployeeAccess`) : un compte d'un autre restaurant, invisible, donnait une panne au lieu d'un refus.

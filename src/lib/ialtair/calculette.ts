@@ -767,6 +767,23 @@ const REGLES: readonly Regle[] = [
       };
     },
   ],
+  // « Combien de mois pour rembourser un four à 6 000 euros si je gagne 500 par mois ? »
+  [
+    new RegExp(
+      `^(?:en )?combien de (?:mois|temps) (?:il (?:me )?faut )?(?:pour|avant de) (?:rembourser|rentabiliser|amortir|recuperer|payer) (?:un |une |mon |ma |le |la |l )?(?:\\w+ ){0,3}?(?:a |de )?${N}${E} (?:si |avec |en )(?:(?:je |on |il |elle |ca |j |me |m )*(?:gagne|economise|rapporte|mets?|rembourse|fait gagner|fait economiser|gagnant|economisant) )?${N}${E}? (?:par|de plus par|chaque) mois$`,
+    ),
+    (m) => {
+      const prix = lire(m[1]!);
+      const gain = lire(m[2]!);
+      if (gain.isZero()) return null;
+      const n = prix.div(gain).toDecimalPlaces(0, D.ROUND_UP);
+      return {
+        titre: "Récupérer un investissement",
+        texte: `Il faut ${n.toString()} mois : ${eur(prix)} ÷ ${eur(gain)} par mois.`,
+        detail: ["Le gain se compte une fois les coûts retirés, avant impôt."],
+      };
+    },
+  ],
   // « Combien de TVA sur 3 500 € de ventes TTC à 10 % »
   [
     new RegExp(`^combien de tva (?:sur|dans|pour) ${N}${E}(?: de \\w+)? (ht|ttc)(?: a)? ${N} ?%$`),

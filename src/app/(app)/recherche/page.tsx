@@ -19,6 +19,7 @@ import { helpGroup, missingAnswer } from "@/lib/help";
 import { guidesOf } from "@/lib/help/access";
 import { searchSettings, withSettings } from "@/lib/shell/settings-index";
 import { menuCategories, settingEntries } from "../menu-categories";
+import { droitManquant } from "@/lib/auth/droits-des-pages";
 import { hasPermission } from "@/lib/auth/permissions";
 import { Alert, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 
@@ -127,8 +128,10 @@ export default async function SearchPage({
                 {[
                   ...c.entries.flatMap((e) => [e, ...(e.children ?? [])]),
                   // Le HACCP s'ouvre sur ses tuiles : ses pages ne sont pas dans la colonne du menu.
-                  ...(MODULE_PAGES[c.href] ?? []).filter((p) =>
-                    hasPermission(s.ctx, p.permission as Parameters<typeof hasPermission>[1]),
+                  ...(MODULE_PAGES[c.href] ?? []).filter(
+                    (p) =>
+                      hasPermission(s.ctx, p.permission as Parameters<typeof hasPermission>[1]) &&
+                      !droitManquant(s.ctx, p.href),
                   ),
                 ]
                   .map((x) => x.label)

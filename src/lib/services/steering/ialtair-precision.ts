@@ -645,8 +645,10 @@ export async function ventesDuService(d: Demande, service: keyof typeof SERVICES
   const ecart =
     avant.isZero() || !comparable ? null : Money.of(ca.value!).sub(avant).amount.div(avant.amount).times(100);
   const evolue = ecart
-    ? ` C'est ${pct1(ecart.abs())} de ${ecart.isNegative() ? "moins" : "plus"} que la période d'avant (${formatEUR(avant)}, ${periodeTexte(ref.avant)}).`
-    : "";
+    ? ` C'est ${pct1(ecart.abs())} de ${ecart.isNegative() ? "moins" : "plus"} que ${d.contre ? `${periodeTexte(ref.avant)} (${formatEUR(avant)})` : `la période d'avant (${formatEUR(avant)}, ${periodeTexte(ref.avant)})`}.`
+    : d.contre && !avant.isZero()
+      ? ` L'autre période : ${formatEUR(avant)} HT ${dit}, ${periodeTexte(ref.avant)}. Je ne calcule pas l'écart : la caisse n'a pas rangé la même part des ventes par service.`
+      : "";
   return blocChiffres("ca", d, p, {
     titre: `Ventes : ${dit}`,
     texte: `${valeur(ca)} HT ${dit}${part}, sur ${formatEUR(tout)} HT pour tous les services.${evolue}`,

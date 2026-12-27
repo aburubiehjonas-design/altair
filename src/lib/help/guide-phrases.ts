@@ -50,7 +50,7 @@ const PHRASES: Record<string, string> = {
   "voir-le-prix-daltair":
     "payer moins cher mon abonnement | une remise sur l'abonnement | l'abonnement est trop cher | combien je paie après les mois offerts | combien ça va me coûter après les mois gratuits | altair c'est payant | altair est gratuit ou payant | le prix de l'abonnement | quand est-ce que je commence à payer | fin des mois offerts | ça coûte combien par mois ce logiciel | l'essai gratuit dure combien de temps | la période gratuite finit quand | combien de jours gratuits il me reste | c'est payant après | une réduction pour deux restaurants | tarif pour plusieurs restaurants | je paie combien pour altair | est-ce que le logiciel est gratuit",
   "regler-une-facture-altair":
-    "je n'ai pas reçu ma facture altair | mon équipe ne peut plus se connecter à cause d'un impayé | personne ne peut entrer à cause d'une facture | le virement est fait mais l'accès est toujours bloqué | altair me prend de l'argent tous les mois | c'est quoi ce prélèvement altair | accès fermé pour facture impayée | mon accès est bloqué il faut payer | on me demande de payer pour rentrer | ma facture du logiciel | facture du logiciel pour le comptable | payer altair par virement | altair m'a prélevé deux fois | prélèvement d'altair sur mon compte | le prélèvement du logiciel est refusé | toute l'équipe est bloquée faute de paiement | télécharger mes factures altair",
+    "altair m'a débité deux fois | facture altair introuvable | je ne trouve pas ma facture altair | je n'ai pas reçu ma facture altair | mon équipe ne peut plus se connecter à cause d'un impayé | personne ne peut entrer à cause d'une facture | le virement est fait mais l'accès est toujours bloqué | altair me prend de l'argent tous les mois | c'est quoi ce prélèvement altair | accès fermé pour facture impayée | mon accès est bloqué il faut payer | on me demande de payer pour rentrer | ma facture du logiciel | facture du logiciel pour le comptable | payer altair par virement | altair m'a prélevé deux fois | prélèvement d'altair sur mon compte | le prélèvement du logiciel est refusé | toute l'équipe est bloquée faute de paiement | télécharger mes factures altair",
   "fermer-son-compte":
     "résilier altair | je ne veux plus d'altair | supprimer mon compte | arrêter altair | quitter altair pour de bon | effacer mon compte | je ne veux plus utiliser le logiciel | j'ai fermé mon compte par erreur | annuler la fermeture du compte",
   "supprimer-un-restaurant":
@@ -256,7 +256,7 @@ const PHRASES: Record<string, string> = {
   "mettre-un-mot-de-passe-sur-un-pdf":
     "protéger un pdf avec un code | verrouiller un document pdf | que personne n'ouvre mon pdf | enlever le mot de passe d'un pdf",
   "verifier-les-durees-de-travail":
-    "il a fait 50 heures la semaine dernière | elle a travaillé trop longtemps | il a travaillé sans pause | quelqu'un a fait plus de 48 heures cette semaine | le repos entre deux services est trop court | mon cuisinier a trop travaillé | qui a dépassé les heures autorisées | pas assez de repos entre deux journées | est-ce que je respecte le temps de travail | plus de onze heures dans la journée | il a fait trop d'heures | il finit à minuit et reprend à 8 h | combien d'heures maximum par semaine | fini tard et reprend tôt le lendemain",
+    "employé mineur | un mineur peut travailler le soir | horaires d'un apprenti de 17 ans | il a fait 50 heures la semaine dernière | elle a travaillé trop longtemps | il a travaillé sans pause | quelqu'un a fait plus de 48 heures cette semaine | le repos entre deux services est trop court | mon cuisinier a trop travaillé | qui a dépassé les heures autorisées | pas assez de repos entre deux journées | est-ce que je respecte le temps de travail | plus de onze heures dans la journée | il a fait trop d'heures | il finit à minuit et reprend à 8 h | combien d'heures maximum par semaine | fini tard et reprend tôt le lendemain",
   "depublier-le-planning":
     "annuler le planning envoyé | j'ai publié le planning trop tôt | annuler la publication du planning | le planning est parti avant que je finisse | cacher le planning à l'équipe | je veux reprendre le planning publié",
   "supprimer-des-shifts-en-masse":
@@ -334,7 +334,7 @@ const PHRASES: Record<string, string> = {
   "mettre-a-jour-les-prix-avec-les-factures":
     "les prix de mes produits sont vieux | actualiser les prix d'achat | les prix se mettent à jour tout seuls | le prix de la facture n'est pas le bon dans le stock | prix d'achat pas à jour | changer les prix d'après la facture",
   "noter-un-repas-du-personnel":
-    "ce que mange l'équipe | repas des employés | le staff a mangé | l'équipe a mangé | plat mangé par un serveur | avantage en nature | repas offert au staff | manger du personnel | les cuisiniers mangent sur place | le chef mange ici le midi",
+    "panier repas | ce que mange l'équipe | repas des employés | le staff a mangé | l'équipe a mangé | plat mangé par un serveur | avantage en nature | repas offert au staff | manger du personnel | les cuisiniers mangent sur place | le chef mange ici le midi",
   "comprendre-un-stock-qui-ne-bouge-pas":
     "le stock ne descend pas | les quantités restent les mêmes après les ventes | le stock reste pareil après les ventes | mes ventes ne baissent pas le stock | le stock ne diminue pas | stock toujours identique | quantité en stock fausse | stock négatif | le stock affiche zéro alors qu'il en reste | altair dit que j'en ai dix et j'en ai deux | le nombre de bouteilles n'est pas juste | le champagne affiché est faux, j'en ai plus que ça",
   "negocier-un-prix":
@@ -394,7 +394,7 @@ const PHRASES: Record<string, string> = {
   "prendre-des-reservations-en-ligne":
     "réservation de vingt personnes | réserver une table | que les clients réservent sur internet | bouton réserver | réservations sur le site | les clients réservent sur internet | lien de réservation | réservation depuis mon site | recevoir des réservations | arrêter le carnet papier de réservation | noter une table pour ce soir | on m'appelle pour réserver | six personnes pour ce soir | mettre un message sur la page de réservation | texte d'accueil de ma page de réservation | changer le texte de ma page de réservation | limiter le nombre de personnes par réservation en ligne | mettre un bouton réserver sur mon site | ajouter des tables en terrasse",
   "fermer-les-reservations-un-jour":
-    "plus de place samedi | on est complet samedi | ne plus prendre de réservations ce soir | bloquer une date | bloquer les réservations | ne plus prendre de réservation ce soir | pas de réservation pendant les vacances | la terrasse est fermée aux réservations | on est plein ce soir | plus de place samedi | bloquer des tables | on ne prend plus personne | la salle est pleine",
+    "trop de réservations | on est complet samedi | plus de place samedi | on est complet samedi | ne plus prendre de réservations ce soir | bloquer une date | bloquer les réservations | ne plus prendre de réservation ce soir | pas de réservation pendant les vacances | la terrasse est fermée aux réservations | on est plein ce soir | plus de place samedi | bloquer des tables | on ne prend plus personne | la salle est pleine",
   "changer-ou-annuler-une-reservation":
     "ils seront six au lieu de quatre | la table ne vient plus | client qui n'est pas venu | décaler une réservation | un client annule sa table | ils seront huit au lieu de quatre | le client n'est pas venu | changer l'heure d'une table | un client a appelé pour annuler | noter une réservation prise au téléphone | la table de ce soir ne vient plus | ils viennent à six au lieu de quatre | une table veut arriver plus tôt | monsieur martin a décommandé | ils arrivent plus tard que prévu | personne ne s'est présenté | table pour deux ce soir | ils seront neuf finalement | ils arrivent à huit | deux personnes de plus à la table | la table de 20h veut venir à 21h | un client veut décaler sa table | deux personnes de plus sur la réservation",
   "lancer-une-carte-de-fidelite":
@@ -402,7 +402,7 @@ const PHRASES: Record<string, string> = {
   "modifier-un-pdf":
     "écrire sur un pdf | assembler plusieurs pdf en un seul | remplir un formulaire pdf | réunir deux pdf | fusionner des fichiers | assembler plusieurs pdf | signer un pdf | mettre deux scans en un seul | corriger un document pdf | mettre plusieurs scans dans un fichier | coller deux documents l'un après l'autre | ajouter une page à un contrat | mes photos iphone en pdf | transformer une photo en pdf | une photo en pdf",
   "ranger-les-papiers-du-restaurant":
-    "mon bail se termine | fin du bail | bail commercial | où mettre le bail | classer mes documents | garder l'assurance et le kbis | où ranger le bail | garder le kbis | archiver un contrat d'assurance | déposer un papier important | retrouver un document administratif | attestation d'assurance | où est le bail | où je range mes assurances | j'ai perdu un papier important | l'autorisation de terrasse | garder le bail | où mettre le permis d'exploitation | ranger la licence | garder un courrier de la mairie",
+    "contrat sacem | droit de terrasse | musique dans la salle | autorisation de terrasse | mon bail se termine | fin du bail | bail commercial | où mettre le bail | classer mes documents | garder l'assurance et le kbis | où ranger le bail | garder le kbis | archiver un contrat d'assurance | déposer un papier important | retrouver un document administratif | attestation d'assurance | où est le bail | où je range mes assurances | j'ai perdu un papier important | l'autorisation de terrasse | garder le bail | où mettre le permis d'exploitation | ranger la licence | garder un courrier de la mairie",
   "preparer-un-controle":
     "la mairie vient | visite des pompiers | contrôle de la sacem | commission de sécurité | quels papiers montrer | contrôle de la répression des fraudes | documents obligatoires d'un restaurant | la police demande la licence | la dgccrf arrive | licence de débit de boissons | un contrôleur demande nos papiers | la mairie vient voir le restaurant | quelqu'un du ministère est là | un inspecteur du travail vient | l'inspecteur demande mes papiers | la mairie vient voir la terrasse | visite de la commission | on vient vérifier mes papiers | un agent de l'état arrive",
   "tenir-le-registre-de-securite":
@@ -428,7 +428,7 @@ const PHRASES: Record<string, string> = {
   "ajouter-des-photos":
     "photos du restaurant | ajouter des images pour la communication | photos de la salle | mettre des photos de plats | banque d'images du restaurant | déposer des photos | photo de la devanture | images pour les réseaux | la photo de couverture est moche | changer la photo principale | mettre de plus belles photos",
   "repondre-a-un-groupe":
-    "un séminaire de cinquante couverts | repas de fin d'année d'une société | privatiser le restaurant | demande pour quarante personnes | repas d'entreprise | devis pour un mariage | mariage de cinquante personnes | devis pour un anniversaire | un car de touristes | menu de groupe | demande de séminaire | baptême dimanche | fêter un anniversaire chez nous | trente personnes pour un repas | un pot d'entreprise | une famille veut toute la salle | cinquante couverts d'un coup | fêter un départ à la retraite | privatisation | privatisation de la salle",
+    "un client veut verser un acompte pour un groupe | demander des arrhes | un séminaire de cinquante couverts | repas de fin d'année d'une société | privatiser le restaurant | demande pour quarante personnes | repas d'entreprise | devis pour un mariage | mariage de cinquante personnes | devis pour un anniversaire | un car de touristes | menu de groupe | demande de séminaire | baptême dimanche | fêter un anniversaire chez nous | trente personnes pour un repas | un pot d'entreprise | une famille veut toute la salle | cinquante couverts d'un coup | fêter un départ à la retraite | privatisation | privatisation de la salle",
   "ecrire-sur-whatsapp":
     "envoyer un whatsapp à un client | répondre aux messages whatsapp | envoyer un whatsapp aux clients | message whatsapp | répondre aux clients sur whatsapp | relier whatsapp",
   "preparer-xiaohongshu":
@@ -546,7 +546,7 @@ const PHRASES: Record<string, string> = {
   "delier-facebook-et-instagram":
     "déconnecter mon compte facebook | enlever instagram | déconnecter instagram | altair ne doit plus publier | enlever ma page facebook | changer de compte instagram | supprimer mon compte instagram | enlever facebook de altair | ne plus publier sur facebook depuis altair",
   "noter-une-depense-a-venir":
-    "je vais acheter un four le mois prochain | gros achat prévu | travaux prévus dans deux mois | achat d'un four le mois prochain | grosse facture qui arrive | prévoir une dépense | impôt à payer en décembre | acheter un four neuf l'année prochaine | le 13e mois dans la trésorerie | prévoir les primes de fin d'année dans la trésorerie",
+    "j'ai une amende à payer | une amende | acheter un four | je vais acheter un four le mois prochain | gros achat prévu | travaux prévus dans deux mois | achat d'un four le mois prochain | grosse facture qui arrive | prévoir une dépense | impôt à payer en décembre | acheter un four neuf l'année prochaine | le 13e mois dans la trésorerie | prévoir les primes de fin d'année dans la trésorerie",
   "savoir-si-un-email-est-parti":
     "le mail est-il bien arrivé | il dit n'avoir rien reçu | le client n'a pas reçu mon mail | mail envoyé ou pas | mail en erreur | voir les e-mails envoyés | le mail est-il arrivé | personne ne reçoit les mails",
   "signaler-une-panne":
@@ -597,6 +597,10 @@ const PHRASES: Record<string, string> = {
     "on m'a volé mon téléphone | mon téléphone est cassé | j'ai perdu mon téléphone | quelqu'un est connecté à mon compte | déconnecter mon ancien téléphone | j'ai vendu mon téléphone",
   "mettre-mon-planning-dans-mon-agenda":
     "mettre le planning dans l'agenda de mon téléphone | mes horaires dans google agenda | ajouter mes shifts au calendrier | mon planning dans mon iphone | être rappelé une heure avant mon service | synchroniser mon planning",
+  "lire-ses-controles-officiels":
+    "note alim confiance | ma note d'hygiène sur internet | le smiley du contrôle sanitaire | quel résultat j'ai eu au contrôle d'hygiène | les clients voient ma note d'hygiène",
+  "payer-au-minimum-legal":
+    "le smic a augmenté | salaire minimum d'un serveur | grille des salaires hcr | est-ce que je paie assez mes salariés | combien je dois payer un commis | convention hcr salaire | taux horaire minimum",
   "planning-sans-internet":
     "voir mes horaires dans le métro | il n'y a plus de réseau | je n'ai plus de forfait | pas de wifi au sous-sol | voir mon planning en avion | internet ne marche pas | plus de connexion | mon planning ne s'affiche plus | je ne vois plus rien sur mon téléphone",
   "faire-mon-attestation-employeur":
@@ -702,7 +706,7 @@ const PHRASES: Record<string, string> = {
   "repondre-aux-anciens-avis":
     "répondre à tous les vieux avis | rattraper les avis sans réponse | répondre à tous les avis d'un coup",
   "verifier-ses-infos-en-ligne":
-    "mes horaires sont faux sur tripadvisor | mauvais numéro sur les pages jaunes | mon adresse est fausse sur internet | mettre à jour mes infos partout",
+    "mon restaurant n'apparaît pas sur google maps | mauvaise adresse sur google | mon numéro est faux sur internet | mes horaires sont faux sur tripadvisor | mauvais numéro sur les pages jaunes | mon adresse est fausse sur internet | mettre à jour mes infos partout",
   "noter-une-reservation-par-telephone":
     "prendre une réservation par téléphone | un client appelle pour réserver une table | enregistrer une réservation | mettre une réservation au nom d'un client",
   "couper-un-pdf-en-plusieurs":
@@ -738,7 +742,7 @@ const PHRASES: Record<string, string> = {
   "retirer-une-contestation":
     "retirer la contestation d'une facture | contester une facture fournisseur | la facture ne correspond pas à la livraison | je ne suis plus en désaccord avec la facture | annuler un litige",
   "prevoir-un-evenement":
-    "ajouter un événement dans les prévisions | il y a un match la semaine prochaine | il y a un marathon dimanche | course à pied devant le restaurant | manifestation dans la rue | il y aura des travaux devant le restaurant | un concert à côté du restaurant | un salon va amener du monde | la rue sera fermée",
+    "organiser une soirée | la terrasse ouvre en avril | soirée match | il pleut on n'a personne | ajouter un événement dans les prévisions | il y a un match la semaine prochaine | il y a un marathon dimanche | course à pied devant le restaurant | manifestation dans la rue | il y aura des travaux devant le restaurant | un concert à côté du restaurant | un salon va amener du monde | la rue sera fermée",
   "retirer-une-charge":
     "supprimer une charge saisie par erreur | j'ai mis deux fois le loyer | l'électricité est comptée en double ce mois ci | enlever une charge en double | charge en trop",
   "supprimer-un-comptage-en-cours":

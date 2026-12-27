@@ -7,7 +7,7 @@ import { allFor } from "@/lib/db/concurrency";
 import { and, desc, eq, gte, inArray, lt, lte, max, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, hasPermission, type AccessContext, canReadResult } from "@/lib/auth/permissions";
 import { D, addDays, comparisonPeriod, weakestStatus, type DataStatus } from "@/lib/finance";
 import { objectifEnVigueur } from "@/lib/finance/planning-objectives";
 import { schoolHolidayOn, schoolZoneOf } from "@/lib/forecast/calendar";
@@ -194,7 +194,7 @@ async function provenance(ctx: AccessContext, est: Est, rows: readonly DaySales[
   };
 }
 
-const seesPayroll = (ctx: AccessContext) => hasPermission(ctx, "finance.view");
+const seesPayroll = (ctx: AccessContext) => canReadResult(ctx);
 const seesWages = (ctx: AccessContext) => seesPayroll(ctx) && hasPermission(ctx, "team.sensitive");
 
 /** Masse salariale à ne pas dépasser (RH › Objectifs, sinon Finance › Budget) et coût horaire moyen chargé. */

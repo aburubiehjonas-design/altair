@@ -6,6 +6,7 @@
 import type { NavCategory } from "@/lib/shell/categories";
 import type { SearchGroup } from "@/lib/services/core/search";
 import { withoutPeriod } from "@/lib/search/phrase";
+import { droitsEnPlus } from "@/lib/auth/droits-des-pages";
 import { subPagesOf } from "@/lib/search/sub-pages";
 
 /** Accents, casse, « œ » et pluriel simple ignorés (« journaux » : un x après « u ». « Alex » perdait le sien et ouvrait « Alerte sanitaire »). */
@@ -482,6 +483,7 @@ function rankPages(
     seen.add(path);
     found.push({ item: { id: `page:${path}`, title: label, detail: where, href }, rank: sub ? subRank(match) : match });
   };
+  const opens = (p: { href: string; permission: string }) => can(p.permission) && droitsEnPlus(p.href).every(can);
   const entries = categories.flatMap((c) =>
     c.entries.map((e) => ({ c, e, under: e.label === c.label ? c.label : `${c.label} › ${e.label}` })),
   );
@@ -491,8 +493,9 @@ function rankPages(
     for (const ch of e.children ?? []) consider(ch.href, ch.label, under);
   }
   for (const { e, under } of entries)
-    for (const sub of MODULE_PAGES[e.href] ?? []) if (can(sub.permission)) consider(sub.href, sub.label, under);
+    for (const sub of MODULE_PAGES[e.href] ?? []) if (opens(sub)) consider(sub.href, sub.label, under);
   // Après toutes les pages du menu : une page présente des deux côtés garde son nom du menu.
-  for (const c of categories) for (const p of subPagesOf(c, can)) consider(p.href, p.label, c.label, p.words ?? []);
+  for (const c of categories)
+    for (const p of subPagesOf(c, can)) if (opens(p)) consider(p.href, p.label, c.label, p.words ?? []);
   return found;
 }

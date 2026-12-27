@@ -137,7 +137,7 @@ describe("Résultat opérationnel estimé", () => {
     expect(r.chargesHt.value).toBeNull();
   });
 
-  it("ne calcule pas le panier moyen si des couverts manquent", () => {
+  it("panier moyen : seuls les tickets avec couverts comptent, et les autres sont dits (C19-307)", () => {
     const r = computeOperatingResult({
       period,
       now,
@@ -146,7 +146,8 @@ describe("Résultat opérationnel estimé", () => {
       sales: [sale("2026-11-02", "100", "110", 4), sale("2026-11-02", "50", "55", null)],
       expenses: [],
     });
-    expect(r.averageTicketTtc.value).toBeNull();
+    expect(r.averageTicketTtc.value).toBe("27.50"); // 110 ÷ 4 ; 165 ÷ 4 = 41,25 gonflerait la moyenne
+    expect(r.averageTicketTtc.warnings[0]).toMatch(/55,00\s€ TTC de tickets sans couverts/);
     expect(r.covers.warnings[0]).toMatch(/sans nombre de couverts/);
   });
 

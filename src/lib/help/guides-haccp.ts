@@ -910,4 +910,21 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     needs: ["haccp.manage"],
     words: ["méthode de refroidissement", "cellule de refroidissement rapide", "bain de glace"],
   },
+  {
+    slug: "lire-ses-controles-officiels",
+    area: "haccp",
+    title: "Lire votre note d'hygiène publiée par l'État",
+    steps: [
+      "Regardez « Dernier contrôle publié » : le niveau et la date de l'inspection.",
+      "« Aucun contrôle publié sur les 12 derniers mois » ? L'État n'affiche rien de plus ancien.",
+      "Le SIRET manque ? Ajoutez-le sur la fiche du restaurant : sans lui, rien ne peut être lu.",
+      "Le niveau demande des corrections ? Touchez « Ouvrir la visite blanche » pour chercher les points faibles.",
+    ],
+    tip: "ALTAIR relit Alim'confiance chaque semaine. C'est le résultat officiel : il ne peut pas le modifier.",
+    href: "/haccp/controle-officiel",
+    open: "Contrôles officiels",
+    needs: ["haccp.view"],
+    words: ["Alim'confiance", "note d'hygiène", "smiley", "résultat du contrôle sanitaire"],
+    pages: ["/haccp/controle-officiel"],
+  },
 ];

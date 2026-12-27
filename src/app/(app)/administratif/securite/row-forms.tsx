@@ -142,7 +142,7 @@ export function EntryFields({
               name="participants"
               type="number"
               inputMode="numeric"
-              min={0}
+              min={1}
               max={10000}
               required
               defaultValue={e?.participants ?? undefined}
@@ -210,6 +210,14 @@ export function EntryFields({
           label="Cette visite couvrait aussi un autre contrôle"
           hint="Même date, même organisme, et « Conforme » si vous l'avez choisi. Des réserves ou une observation restent sur le contrôle choisi plus haut."
           choices={REGISTER_CHOICES.map((t) => ({ id: t.code, name: t.label }))}
+        />
+      )}
+      {drill && !e && (
+        <AlsoFold
+          name="also"
+          label="Le même jour, vous avez aussi fait"
+          hint="Même date et mêmes participants. La durée et l'observation restent sur l'exercice choisi plus haut."
+          choices={TOPICS.exercice_incendie.map((t) => ({ id: t.code, name: t.label }))}
         />
       )}
     </div>

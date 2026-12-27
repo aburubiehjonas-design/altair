@@ -47,14 +47,25 @@ export async function repondreComptable(posee: Echange, c: Cloture): Promise<Rep
   const b = await lire(e);
   if (b)
     return c.fin([b], [], { sujets: [], periode: null, precision: l.texte, question: null, etablissement: e.site.id });
-  // « Et à la Brasserie ? » sans Pennylane : le manque est dit, au lieu de changer de sujet.
-  return suite
+  // « Et à la Brasserie ? » sans Pennylane : le manque est dit, au lieu de changer de sujet. De même pour « mon résultat net
+  // comptable » : l'estimation d'ALTAIR passait pour le chiffre du comptable (CA19-242).
+  const net = RESULTAT_NET.test(l.texte);
+  return suite || net
     ? c.refuser(
         bloc({
           sujet: "incompris",
           titre: "Chiffres du comptable",
-          texte: `Donnée manquante : Pennylane n'est pas relié pour ${etendue(e).noms.join(", ")}.`,
-          liens: [{ href: PAGE, label: "Voir les chiffres du comptable" }],
+          texte: `Donnée manquante : Pennylane n'est pas relié pour ${etendue(e).noms.join(", ")}.${
+            net
+              ? " Le résultat net de votre comptable n'est donc pas connu. ALTAIR a seulement sa propre estimation."
+              : ""
+          }`,
+          liens: [
+            { href: PAGE, label: "Voir les chiffres du comptable" },
+            ...(net && !pathHidden("/finance/resultat", vue.view)
+              ? [{ href: "/finance/resultat", label: "Voir l'estimation d'ALTAIR" }]
+              : []),
+          ],
         }),
         [],
       )

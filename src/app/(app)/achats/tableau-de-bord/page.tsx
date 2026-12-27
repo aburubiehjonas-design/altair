@@ -93,6 +93,7 @@ export default async function PurchaseDashboardPage({
         <Truck className="h-3.5 w-3.5" aria-hidden />
         Calculé sur les commandes reçues
       </p>
+      <h2 className="sr-only">Chiffres clés</h2>
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" data-purchase-kpis>
         <FigureCard
           emphasis
