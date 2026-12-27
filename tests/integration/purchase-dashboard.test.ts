@@ -132,7 +132,8 @@ describe("Tableau de bord des achats", () => {
     expect(d.weekLastYear.value).toBe("0.00"); // 08 au 14/12/2025 : ALTAIR recevait déjà, rien reçu
     expect(d.year.value).toBe("228.50");
     expect([d.yearLastYear.value, d.yearLastYear.status]).toEqual([null, "missing"]); // 1er janvier 2025 non couvert
-    expect([d.pending.ht.toFixed(), d.pending.count]).toEqual(["60.00", 1]);
+    expect(d.pending).toMatchObject({ count: 1, unpriced: 0 });
+    expect(d.pending.ht.toFixed()).toBe("60.00");
     expect(
       d.bySupplier.map((r) => [r.label, r.ht.toFixed(), r.previous?.toFixed(), r.change?.toFixed(1) ?? null]),
     ).toEqual([

@@ -1,6 +1,7 @@
 import { fusionner } from "@/lib/web/saisie-fusion";
 import { allFor } from "@/lib/db/concurrency";
 import { estAdresseMail } from "@/lib/format/adresse-mail";
+export { orderMailboxes } from "@/lib/purchasing/order-mailboxes";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { FRANCO_UNITS } from "@/lib/purchasing/franco";
 import { and, eq, isNull, asc, sql, inArray } from "drizzle-orm";
@@ -193,17 +194,6 @@ export async function getSupplier(ctx: AccessContext, id: string, dbx: DB = defa
     .from(schema.suppliers)
     .where(and(eq(schema.suppliers.id, id), eq(schema.suppliers.organizationId, ctx.organizationId)));
   return s ?? null;
-}
-
-/** Adresse qui reçoit les bons de commande : la boîte « commandes » du fournisseur, à défaut l'e-mail de sa fiche. */
-export function orderMailboxes(s: { orderEmail?: string | null; email?: string | null }): string[] {
-  const list = (s.orderEmail ?? "")
-    .split(/[\s,;]+/)
-    .map((x) => x.trim().toLowerCase())
-    .filter((x) => estAdresseMail(x));
-  if (list.length) return [...new Set(list)].slice(0, 5);
-  const e = s.email?.trim().toLowerCase();
-  return e ? [e] : [];
 }
 
 /**

@@ -349,24 +349,25 @@ export async function approveOrderAction(_p: OrderState, f: FormData): Promise<O
   f = asForm(f);
   const s = await requirePage("purchases.approve");
   const id = str(f, "id");
-  let number: string,
-    mailed = false;
+  let number: string, missed: string | null;
   try {
     // Demandée il y a quelques jours : sa date a pu passer, ou l'heure limite du fournisseur (C03-307).
     const o = await getOrder(s.ctx, id);
     if (o?.order.approvalRequestedAt) await assertDeliveryDate(s.ctx, o.order.supplierId, o.order.expectedDate);
     number = await approveOrder(s.ctx, id, undefined, str(f, "total") || undefined);
-    mailed = (
-      await emailOrderToSupplier(s.ctx, id, s.org.name).catch((e) => {
-        console.error("[validation] e-mail", e);
-        return { emailed: false as const };
-      })
-    ).emailed;
+    const mail = await emailOrderToSupplier(s.ctx, id, s.org.name).catch((e) => {
+      console.error("[validation] e-mail", e);
+      return { emailed: false as const, reason: "erreur" };
+    });
+    missed = mail.emailed ? null : mail.reason;
   } catch (e) {
     return toError(e);
   }
   revalidatePath("/achats", "layout");
-  return { status: "success", message: `${number} validée${mailed ? " et envoyée" : ""}.` };
+  // Rien n'est parti (C03-329) : la commande s'ouvre, avec la raison et de quoi la transmettre. Sur l'accueil, la carte
+  // disparaissait et le responsable croyait le fournisseur prévenu.
+  if (missed) redirect(`/achats/commandes/${id}?ok=envoyee&mail=${missed}`);
+  return { status: "success", message: `${number} validée et envoyée.` };
 }
 
 export async function rejectOrderAction(_p: OrderState, f: FormData): Promise<OrderState> {

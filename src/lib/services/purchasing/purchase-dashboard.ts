@@ -25,6 +25,7 @@ import {
   type ReceivedFee,
   type ReceivedLine,
 } from "@/lib/purchasing/dashboard";
+import { unpricedLinesSql } from "@/lib/purchasing/unpriced-sql";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
 export const DASHBOARD_SOURCE =
@@ -44,7 +45,8 @@ export async function purchaseDashboard(
     .from(schema.organizations)
     .where(eq(schema.organizations.id, ctx.organizationId));
   const isDemo = !!org?.isDemo;
-  if (!establishmentIds.length) return build(periods, [], [], [], null, null, Money.zero(), 0, isDemo);
+  if (!establishmentIds.length)
+    return build(periods, [], [], [], null, null, { ht: Money.zero(), count: 0, unpriced: 0 }, isDemo);
 
   const received = and(
     eq(schema.purchaseOrders.organizationId, ctx.organizationId),
@@ -119,6 +121,8 @@ export async function purchaseDashboard(
         .select({
           total: sql<string>`COALESCE(SUM(${schema.purchaseOrders.totalHt}), 0)`,
           count: sql<number>`COUNT(*)::int`,
+          // Prix inconnus : comptés 0 € dans le total commandé, la page le dit (C03-324).
+          unpriced: sql<number>`COALESCE(SUM(${unpricedLinesSql()}), 0)::int`,
         })
         .from(schema.purchaseOrders)
         .where(
@@ -146,8 +150,7 @@ export async function purchaseDashboard(
     fees,
     starts[0] ?? null,
     starts.at(-1) ?? null,
-    Money.of(pending?.total ?? "0"),
-    pending?.count ?? 0,
+    { ht: Money.of(pending?.total ?? "0"), count: pending?.count ?? 0, unpriced: pending?.unpriced ?? 0 },
     isDemo,
   );
 }
@@ -168,8 +171,8 @@ function build(
   firstReception: string | null,
   /** Tous les établissements reçoivent leurs commandes dans ALTAIR depuis ce jour. */
   fullSince: string | null,
-  pendingHt: Money,
-  pendingCount: number,
+  /** Commandes parties, pas encore reçues ; `unpriced` = produits au prix inconnu, hors du montant. */
+  pending: { ht: Money; count: number; unpriced: number },
   isDemo: boolean,
 ) {
   const computedAt = new Date().toISOString();
@@ -244,7 +247,7 @@ function build(
     monthLastYear: previous(fig("purchases_month_n1", "Mêmes jours du même mois N-1", periods.monthLastYear, formula)),
     year: fig("purchases_year", "Achats depuis le 1er janvier", periods.year, formula),
     yearLastYear: previous(fig("purchases_year_n1", "Même période N-1", periods.yearLastYear, formula)),
-    pending: { ht: pendingHt, count: pendingCount },
+    pending,
     bySupplier: withPrevious(
       bySupplier(lines, fees, periods.month),
       (r) => r.key,

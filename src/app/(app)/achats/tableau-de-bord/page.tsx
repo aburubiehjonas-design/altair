@@ -1,3 +1,4 @@
+import { unpricedShort } from "@/lib/purchasing/unpriced-note";
 import { hasPermission } from "@/lib/auth/permissions";
 import { LienOuTexte } from "@/components/ui/lien-ou-texte";
 import { unitCount } from "@/lib/format/quantite";
@@ -121,6 +122,9 @@ export default async function PurchaseDashboardPage({
               ? `${d.pending.count} commande${d.pending.count > 1 ? "s" : ""} envoyée${d.pending.count > 1 ? "s" : ""}, montant commandé HT (livraison comprise)`
               : "Aucune commande en attente de livraison"}
           </span>
+          {d.pending.unpriced > 0 && (
+            <span className="mt-1 text-xs text-warning">{unpricedShort(d.pending.unpriced)}</span>
+          )}
           <span className="mt-auto pt-4 text-xs font-medium text-accent">Voir les réceptions</span>
         </LienIci>
       </div>

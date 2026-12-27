@@ -31,7 +31,8 @@ import {
   type GraphRecipe,
   type RecipeVersionInput,
 } from "@/lib/finance";
-import { mergeAllergens, normalizeAllergens } from "@/lib/recipes/allergens";
+import { normalizeAllergens } from "@/lib/recipes/allergens";
+import { itemAllergens, recipeAllergensReader, type RecipeAllergens } from "@/lib/recipes/recipe-allergens";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { writeAudit } from "@/lib/services/core/audit";
 import { productionList } from "@/lib/recipes/production";
@@ -685,7 +686,7 @@ export type RecipeLineView = {
   /** Unité d'achat du produit, ou unité de base de la préparation (portion / rendement). */
   itemUnit: string;
   price: PriceInfo | null;
-  allergens: { contains: string[]; traces: string[] };
+  allergens: RecipeAllergens;
   /** Produit ou préparation archivé : la fiche garde son dernier coût, mais il n'est plus proposé à la commande. */
   archived: boolean;
 };
@@ -752,6 +753,7 @@ async function costRecipes(ctx: AccessContext, wanted: RecipeRow[], dbx: DB) {
           ...ITEM_UNIT_COLS,
           allergens: schema.purchaseItems.allergens,
           allergenTraces: schema.purchaseItems.allergenTraces,
+          allergensVerifiedAt: schema.purchaseItems.allergensVerifiedAt,
           archivedAt: schema.purchaseItems.archivedAt,
         })
         .from(schema.purchaseItems)
@@ -776,28 +778,7 @@ async function costRecipes(ctx: AccessContext, wanted: RecipeRow[], dbx: DB) {
   );
   const recipesById = new Map(graph.map((g) => [g.recipe.id, g]));
 
-  // Allergènes : ceux des produits, des préparations (récursif) et ceux ajoutés à la fiche.
-  const allergenMemo = new Map<string, { contains: string[]; traces: string[] }>();
-  const allergensOf = (rid: string, seen: Set<string> = new Set()): { contains: string[]; traces: string[] } => {
-    const memo = allergenMemo.get(rid);
-    if (memo) return memo;
-    const g = recipesById.get(rid);
-    if (!g || seen.has(rid)) return { contains: [], traces: [] };
-    const next = new Set(seen).add(rid);
-    const merged = mergeAllergens([
-      { contains: g.recipe.allergens, traces: g.recipe.allergenTraces },
-      ...g.lines.map((l) =>
-        l.itemId
-          ? {
-              contains: itemsById.get(l.itemId)?.allergens ?? [],
-              traces: itemsById.get(l.itemId)?.allergenTraces ?? [],
-            }
-          : allergensOf(l.subRecipeId!, next),
-      ),
-    ]);
-    allergenMemo.set(rid, merged);
-    return merged;
-  };
+  const allergensOf = recipeAllergensReader(recipesById, itemsById);
 
   // Fiches qui utilisent chaque préparation, en une passe (avant : toute la carte relue pour chaque fiche).
   const usersOf = new Map<string, { id: string; name: string; archived: boolean }[]>();
@@ -821,7 +802,7 @@ async function costRecipes(ctx: AccessContext, wanted: RecipeRow[], dbx: DB) {
           name: it?.name ?? "Produit inconnu",
           itemUnit: it?.unit ?? l.unit,
           price: prices.get(l.itemId) ?? null,
-          allergens: { contains: it?.allergens ?? [], traces: it?.allergenTraces ?? [] },
+          allergens: itemAllergens(it),
           archived: !!it?.archivedAt,
         };
       }
@@ -939,6 +920,7 @@ export async function recipeItemOptions(ctx: AccessContext, dbx: DB = defaultDb,
     price: prices.get(i.id)?.price ?? null,
     allergens: i.allergens,
     allergenTraces: i.allergenTraces,
+    allergensToCheck: i.allergensVerifiedAt ? [] : [i.name],
   }));
 }
 
@@ -961,6 +943,7 @@ export async function subRecipeOptions(ctx: AccessContext, dbx: DB = defaultDb, 
     subIds: r.lines.filter((l) => l.kind === "recipe").map((l) => l.line.subRecipeId!),
     allergens: r.allergens.contains,
     allergenTraces: r.allergens.traces,
+    allergensToCheck: r.allergens.undeclared,
   }));
 }
 
@@ -976,8 +959,10 @@ export async function soldMenuUnchecked(ctx: AccessContext, dbx: DB = defaultDb)
     ? await dbx
         .select({
           id: schema.purchaseItems.id,
+          name: schema.purchaseItems.name,
           allergens: schema.purchaseItems.allergens,
-          traces: schema.purchaseItems.allergenTraces,
+          allergenTraces: schema.purchaseItems.allergenTraces,
+          allergensVerifiedAt: schema.purchaseItems.allergensVerifiedAt,
         })
         .from(schema.purchaseItems)
         .where(
@@ -986,26 +971,7 @@ export async function soldMenuUnchecked(ctx: AccessContext, dbx: DB = defaultDb)
     : [];
   const itemsById = new Map(items.map((i) => [i.id, i]));
   const byId = new Map(graph.map((g) => [g.recipe.id, g]));
-  const memo = new Map<string, { contains: string[]; traces: string[] }>();
-  const allergensOf = (rid: string, seen: Set<string> = new Set()): { contains: string[]; traces: string[] } => {
-    const m = memo.get(rid);
-    if (m) return m;
-    const g = byId.get(rid);
-    if (!g || seen.has(rid)) return { contains: [], traces: [] };
-    const next = new Set(seen).add(rid);
-    const merged = mergeAllergens([
-      { contains: g.recipe.allergens, traces: g.recipe.allergenTraces },
-      ...g.lines.map((l) =>
-        l.itemId
-          ? { contains: itemsById.get(l.itemId)?.allergens ?? [], traces: itemsById.get(l.itemId)?.traces ?? [] }
-          : l.subRecipeId
-            ? allergensOf(l.subRecipeId, next)
-            : { contains: [], traces: [] },
-      ),
-    ]);
-    memo.set(rid, merged);
-    return merged;
-  };
+  const allergensOf = recipeAllergensReader(byId, itemsById);
   const order = new Map<string, number>(COURSES.map((c, i) => [c.code, i]));
   return graph
     .filter((g) => !g.recipe.archivedAt && g.recipe.sellingPriceTtc !== null && g.recipe.course !== "preparation")
