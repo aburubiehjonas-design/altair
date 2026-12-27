@@ -110,10 +110,13 @@ export const AUTREMENT_DIT: readonly (readonly [RegExp, string])[] = [
     "le menage a ete fait ce matin",
   ],
   [
-    /^combien (?:d |de )(?:electricite|courant)(?: (?:par mois|je paie|on paie|je consomme|on consomme))*(?= |$)/,
+    /^combien (?:d |de )(?:electricite|courant)(?: (?:par mois|je paie|on paie|je consomme|on consomme))*(?= |$)(?! par (?:couvert|client))/,
     "combien coute l electricite",
   ],
-  [/^combien (?:d |de )gaz(?: (?:par mois|je paie|on paie|je consomme|on consomme))*(?= |$)/, "combien coute le gaz"],
+  [
+    /^combien (?:d |de )gaz(?: (?:par mois|je paie|on paie|je consomme|on consomme))*(?= |$)(?! par (?:couvert|client))/,
+    "combien coute le gaz",
+  ],
   [
     /^(?:est ce que )?(?:je|on|nous|mon equipe|l equipe|les salaries|mes salaries|ils) (?:respecte(?:nt)?|respectons|suit|suivent) (?:bien )?(?:le |les |leurs? )(?:planning|horaires?)$/,
     "qui est en retard",

@@ -10,6 +10,7 @@ import {
   growth,
   isoWeekday,
   monthInsights,
+  rankedWeeks,
   monthPeriod,
   ofMonth,
   payrollGap,
@@ -121,9 +122,26 @@ describe("Écarts", () => {
     expect(m.map((x) => x.title)).toEqual([
       expect.stringMatching(/^Le couvert moyen : −100/),
       expect.stringMatching(/^Les couverts : 0/),
-      "La semaine la plus dure : 7 au 13.",
+      "La semaine la plus dure : du 7 au 13.",
     ]);
     expect(m[2]!.text).toContain("Sans elle, l'objectif était atteint.");
+  });
+  it("un seul jour en fin de mois n'est jamais « la semaine la plus dure » (C19-380)", () => {
+    const semaine = (from: string, to: string, sales: string) => ({
+      from,
+      to,
+      totals: totalsOf([day(from, "1000", sales)]),
+    });
+    const weeks = [
+      semaine("2026-11-01", "2026-11-01", "5000"),
+      semaine("2026-11-02", "2026-11-08", "1100"),
+      semaine("2026-11-09", "2026-11-15", "950"),
+      semaine("2026-11-30", "2026-11-30", "100"),
+    ];
+    expect(rankedWeeks(weeks).map((w) => w.from)).toEqual(["2026-11-02", "2026-11-09"]);
+    const totals = totalsOf([day("2026-11-02", "1000", "1100")]);
+    const m = monthInsights({ totals, average: null, goalAverage: null, goalCovers: null, weeks });
+    expect(m.map((x) => x.title)).toEqual(["La semaine la plus dure : du 9 au 15."]);
   });
   it("masse salariale : le dépassement se dit en points", () => {
     expect(payrollGap("34.96", "35")).toEqual({ text: "Tenue", good: true });
