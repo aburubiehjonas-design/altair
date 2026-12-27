@@ -8,7 +8,7 @@ import { mots } from "./regles-dites";
 
 /** Ce qui peut venir avant le prénom : un cri, un doute, un lieu, un moment. */
 const AVANT =
-  "(?:(?:vite|au secours|a l aide|aide|aidez (?:moi|nous)|help|sos|urgent|urgence|alerte|attention|bonjour|bonsoir|salut|non|oui|et|mais|donc|alors|la|euh|mince|merde|putain|mon dieu|je crois (?:que|qu)|on dirait (?:que|qu)|il y a|y a|il faut m aider|c est (?!pas)|(?:en|dans la|a la|au|dans le|a l) (?:cuisine|salle|bar|cave|plonge|reserve|vestiaires?|terrasse|comptoir|etage|bureau|couloir|cour|passe)|tout a l heure|a l instant|maintenant|hier(?: soir)?|ce (?:matin|midi|soir)|aujourd hui|soudain|d un coup|pendant le service) )*";
+  "(?:(?:vite|au secours|a l aide|aide|aidez (?:moi|nous)|help|sos|urgent|urgence|alerte|attention|bonjour|bonsoir|salut|non|oui|et|mais|donc|alors|euh|mince|merde|putain|mon dieu|je crois (?:que|qu)|on dirait (?:que|qu)|il y a|y a|il faut m aider|c est (?!pas)|(?:en|dans la|a la|au|dans le|a l) (?:cuisine|salle|bar|cave|plonge|reserve|vestiaires?|terrasse|comptoir|etage|bureau|couloir|cour|passe)|tout a l heure|a l instant|maintenant|hier(?: soir)?|ce (?:matin|midi|soir)|aujourd hui|soudain|d un coup|pendant le service) )*";
 
 /** Des mots en tête de phrase qui ne sont jamais un prénom : petits mots, chiffres suivis, produits, appareils, services. */
 const PAS_UN_PRENOM =

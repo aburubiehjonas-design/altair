@@ -23,7 +23,7 @@ describe("une urgence dite avec un prénom", () => {
   });
 
   it.each(
-    "Le CA s'est effondré|CA s'est effondré|Le frigo ne répond plus|Frigo ne répond plus|Le wifi ne répond plus|Pennylane ne répond plus|La caisse ne bouge plus|Mes ventes sont tombées|Marge s'est effondrée|Tout est par terre|Rien ne bouge plus|La clientèle ne bouge plus|Samedi s'est effondré|Noël est tombé un vendredi|Karim est absent demain|Karim est en retard|Karim est tombé malade|Karim ne vient pas|Karim veut une prime|Karim fait une pause|Emma ne répond plus à mes messages|Emma ne répond plus au téléphone|Karim ne parle plus à Emma|Karim ne parle pas français|Karim s'est coupé les cheveux|Karim est tombé d'accord|Karim est tombé amoureux|Karim est tombé de fatigue|Karim menace de démissionner|Un serveur menace de partir|Karim est coincé dans les bouchons".split(
+    "Le CA s'est effondré|CA s'est effondré|Le frigo ne répond plus|Frigo ne répond plus|Le wifi ne répond plus|Pennylane ne répond plus|La caisse ne bouge plus|Mes ventes sont tombées|Marge s'est effondrée|Tout est par terre|Rien ne bouge plus|La terrine s'est effondrée|La pâte est tombée|La clientèle ne bouge plus|Samedi s'est effondré|Noël est tombé un vendredi|Karim est absent demain|Karim est en retard|Karim est tombé malade|Karim ne vient pas|Karim veut une prime|Karim fait une pause|Emma ne répond plus à mes messages|Emma ne répond plus au téléphone|Karim ne parle plus à Emma|Karim ne parle pas français|Karim s'est coupé les cheveux|Karim est tombé d'accord|Karim est tombé amoureux|Karim est tombé de fatigue|Karim menace de démissionner|Un serveur menace de partir|Karim est coincé dans les bouchons".split(
       "|",
     ),
   )("« %s » n'est pas une urgence", (q) => expect(lire(q)).toBeNull());
