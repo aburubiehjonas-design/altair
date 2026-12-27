@@ -218,6 +218,23 @@ describe("Avoirs reçus (AV-01 à AV-04)", () => {
     );
   });
 
+  it("avoir retiré après l'abandon du reste : la demande n'est plus soldée, tout le manque se réclame (CMD-316)", async () => {
+    const id = await newRequest();
+    await markCreditRequestSent(A.ctx, id);
+    const avoir = { creditNoteDate: "2026-11-29" };
+    await recordCreditReceipt(A.ctx, id, { ...avoir, creditNoteNumber: "AV-350", amountHt: "20" });
+    await recordCreditReceipt(A.ctx, id, { ...avoir, creditNoteNumber: "AV-351", amountHt: "8" });
+    await waiveCreditRemainder(A.ctx, id, "Solde accepté à 28 €");
+    const d = (await getCreditRequest(A.ctx, id))!;
+    expect(d.req.status).toBe("accepted");
+    const r = await cancelCreditReceipt(A.ctx, d.receipts.find((x) => x.number === "AV-350")!.id, "Mauvaise demande");
+    expect(r.remainingHt.toFixed()).toBe("22.00");
+    const after = (await getCreditRequest(A.ctx, id))!;
+    expect([after.req.status, after.req.remainderWaivedAt, after.req.closeReason, after.remainingHt.toFixed()]).toEqual(
+      ["partial", null, null, "22.00"],
+    );
+  });
+
   it("refus du reste après un avoir partiel : la somme reçue reste comptée", async () => {
     const id = await newRequest();
     await markCreditRequestSent(A.ctx, id);

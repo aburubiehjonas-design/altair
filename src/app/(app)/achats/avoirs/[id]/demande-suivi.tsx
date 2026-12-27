@@ -32,7 +32,10 @@ export function SuiviDemande({
           {r.sentAt ? ` · envoyée le ${day(todayParis(r.sentAt))}` : ""}
           {!sendable && open ? " · aucun e-mail sur la fiche fournisseur" : ""}.
         </p>
-        {receipts.length > 0 && <AvoirsRecus receipts={receipts} central={central} retirable={open && canManage} />}
+        {/* Aussi sur une demande soldée : un montant mal tapé la soldait pour de bon, sans moyen de le corriger (CMD-316). */}
+        {receipts.length > 0 && (
+          <AvoirsRecus receipts={receipts} central={central} retirable={(open || status === "accepted") && canManage} />
+        )}
         {doubles.length > 0 && <MemeNumero doubles={doubles} />}
         {open && canManage && <ActionsDemande id={id} data={data} status={status} sendable={sendable} {...droits} />}
         {!canManage && open && <p className="text-muted">Lecture seule.</p>}

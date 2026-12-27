@@ -2,6 +2,8 @@
  * Lectures d'une année gardées en mémoire (audit vitesse 360°, lot 6). Après CHAQUE ajout, modification ou suppression dans
  * chacune des tables lues, le résultat gardé doit être le même qu'une lecture neuve (dans une transaction, jamais gardée).
  */
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { Client } from "pg";
 import { sql, type SQL } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -11,15 +13,22 @@ import { LectureParPortee, TABLES_SUIVIES, empreinteDe, empreintesPar, purgeOldM
 import { dailySales } from "@/lib/services/finance/cash-position-ventes";
 import { withTenant } from "@/lib/db/tenant";
 import { dailyActuals } from "@/lib/services/finance/forecast";
-import { listSalesTotals } from "@/lib/services/finance/sales";
+import { importSalesFile, listSalesTotals, revertImport } from "@/lib/services/finance/sales";
 import { soldQuantitiesUnchecked } from "@/lib/services/purchasing/sales-recipes";
 import { purchasedQuantitiesUnchecked } from "@/lib/services/purchasing/stocks-mouvements";
 import { recipeGraphMaps } from "@/lib/services/purchasing/recipes";
 import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
 import { purchaseDocHeaders, queryPurchaseLines } from "@/lib/services/finance/expenses";
-import { yearCounters } from "@/lib/services/finance/month-close";
+import { yearCounters } from "@/lib/services/finance/month-close-annee";
 import { deliveriesWithoutInvoiceUnchecked } from "@/lib/services/purchasing/uninvoiced-deliveries";
-import { getTicketMetrics, loadOperatingInputs, operatingResultFromInputs } from "@/lib/services/steering/reporting";
+import {
+  getOperatingResult,
+  getTicketMetrics,
+  loadOperatingInputs,
+  operatingResultFromInputs,
+  validatedInventorySnapshots,
+} from "@/lib/services/steering/reporting";
+import { platformPaidSales } from "@/lib/services/purchasing/fee-rules";
 import { leaveBalancesFor } from "@/lib/services/team/leave";
 import { hourBankBalances } from "@/lib/services/team/hour-bank";
 import { presenceMonths } from "@/lib/services/team/presence-sheet";
@@ -183,6 +192,89 @@ describe("résultat d'une année, montant seul (taux d'impôt de Bénéfice)", (
     await run(sql`UPDATE shifts SET actual_end = '17:00' WHERE establishment_id = ${est2}`);
     await run(sql`UPDATE shifts SET end_time = '17:00' WHERE employee_id = ${lea} AND establishment_id = ${est}`);
     expect(await montants()).not.toBe(avant);
+  });
+});
+
+describe("résultat estimé (C10-098)", () => {
+  /** Tout le résultat, sauf l'heure de calcul : celle d'un résultat gardé est celle de son calcul. */
+  const lire = async (dbx?: DB) =>
+    JSON.parse(
+      JSON.stringify(await getOperatingResult(A.ctx, [est], YEAR, dbx), (k, v: unknown) =>
+        k === "computedAt" ? undefined : v,
+      ),
+    ) as unknown;
+
+  it("rien n'a changé : pas de nouveau calcul", async () => {
+    const un = await getOperatingResult(A.ctx, [est], YEAR);
+    expect(await getOperatingResult(A.ctx, [est], YEAR)).toBe(un);
+    expect(await getOperatingResult(A.ctx, [est2], YEAR)).not.toBe(un);
+  });
+
+  it("suit les charges et les biens", async () => {
+    const org = A.ctx.organizationId,
+      user = A.ctx.userId;
+    const charge = (label: string, ht: number) => sql`INSERT INTO expense_entries
+      (organization_id, establishment_id, category, label, period_start, period_end, amount_ht, vat_rate, vat_amount, amount_ttc, data_status, created_by)
+      VALUES (${org}, ${est}, 'rent', ${label}, '2026-03-01', '2026-03-31', ${ht}, 0, 0, ${ht}, 'real_validated', ${user})`;
+    await suivre(lire, [
+      ["charge ajoutée", () => charge("Loyer exemple", 1000)],
+      ["autre charge", () => charge("Assurance exemple", 200)],
+      [
+        "bien ajouté",
+        () => sql`INSERT INTO fixed_assets
+          (organization_id, establishment_id, label, category, financing, acquired_on, amount_ht, useful_life_months, created_by)
+          VALUES (${org}, ${est}, 'Four exemple', 'materiel_cuisine', 'achat', '2026-01-01', 1200, 60, ${user})`,
+      ],
+      ["bien modifié", () => sql`UPDATE fixed_assets SET useful_life_months = 48`],
+      [
+        "charge supprimée",
+        () => sql`UPDATE expense_entries SET deleted_at = now(), deleted_by = ${user}, deletion_reason = 'Exemple'`,
+      ],
+      ["bien supprimé", () => sql`DELETE FROM fixed_assets`],
+    ]);
+  });
+});
+
+describe("ventes par plateforme et inventaires validés (C10-100)", () => {
+  it("lignes de paiement : suivent l'import, son annulation et un second import", async () => {
+    const lire = (dbx?: DB) => platformPaidSales(A.ctx, [est2], YEAR, ["CB"], dbx);
+    const importer = async (fileName: string, content: string) => {
+      const r = await importSalesFile(A.ctx, { establishmentId: est2, fileName, content, today: "2026-11-29" });
+      if (!r.ok) throw new Error(JSON.stringify(r.errors));
+      return r.batchId;
+    };
+    const fichier = readFileSync(path.join(import.meta.dirname, "../fixtures/ventes-v2.csv"), "utf8");
+    expect(await lire()).toEqual([]);
+    const lot = await importer("ventes.csv", fichier);
+    const pleine = await lire();
+    expect(pleine.length).toBeGreaterThan(0);
+    expect(pleine).toEqual(await neuf(lire));
+    expect(await lire()).toBe(pleine);
+    await revertImport(A.ctx, lot, "Essai annulé");
+    expect(await lire()).toEqual([]);
+    const bis = await importer("ventes-bis.csv", fichier);
+    expect(await lire()).toEqual(pleine);
+    await revertImport(A.ctx, bis, "Essai annulé");
+  });
+
+  it("valeur des inventaires : suit une validation et le poste d'un produit", async () => {
+    const org = A.ctx.organizationId,
+      user = A.ctx.userId;
+    const lire = (dbx?: DB) => validatedInventorySnapshots(A.ctx, [est], YEAR, dbx);
+    const inventaire = async (jour: string, valeur: string) => {
+      await run(sql`WITH p AS (INSERT INTO purchase_items (organization_id, name, unit, category) VALUES (${org}, ${`Riz ${jour}`}, 'kg', 'food') RETURNING id),
+        i AS (INSERT INTO inventories (organization_id, establishment_id, count_date, created_by) VALUES (${org}, ${est}, ${jour}, ${user}) RETURNING id)
+        INSERT INTO inventory_lines (organization_id, inventory_id, item_id, quantity, unit_cost, value) SELECT ${org}, i.id, p.id, 1, ${valeur}, ${valeur} FROM p, i`);
+    };
+    const valider = (jour: string) => sql`UPDATE inventories SET status = 'validated' WHERE count_date = ${jour}`;
+    await inventaire("2026-02-01", "10");
+    await inventaire("2026-05-01", "25");
+    await suivre(lire, [
+      ["premier validé", () => valider("2026-02-01")],
+      ["second validé", () => valider("2026-05-01")],
+      ["poste changé", () => sql`UPDATE purchase_items SET category = 'beverage' WHERE name = 'Riz 2026-05-01'`],
+    ]);
+    expect(await lecturesDe("inventory_lines", lire)).toBe(0);
   });
 });
 

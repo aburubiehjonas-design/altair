@@ -14,6 +14,7 @@ import { loadScope } from "../../scope-data";
 import { LongList } from "@/components/ui/long-list";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { ActionForm } from "@/components/ui/action-form";
+import { SettingsSummary } from "@/components/ui/settings-list";
 import { Card, CardTitle, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { savePurchaseControlAction } from "../actions";
@@ -148,20 +149,20 @@ function Fields({ prefix, own, base }: { prefix: string; own: PurchaseControlRow
   );
 }
 
-const hasOwn = (own: PurchaseControlRow | null) => !!own && Object.values(own).some((v) => v !== null);
-
-/** Plusieurs restaurants sans réglage propre : le même formulaire vide se répétait pour chacun. Il s'ouvre à la demande. */
-function Pli({ toujours, children }: { toujours: boolean; children: React.ReactNode }) {
-  if (!toujours) return <PhoneFold label="Modifier ces réglages">{children}</PhoneFold>;
-  return (
-    <details>
-      <summary className="flex min-h-11 w-fit cursor-pointer items-center text-sm font-semibold text-accent">
-        Modifier ces réglages
-      </summary>
-      <div className="mt-3">{children}</div>
-    </details>
-  );
+/** Ce que le restaurant a réglé lui-même, en une ligne (« Réglages propres : hausse 7,5 %, 60 jours »). */
+function resumePropre(own: PurchaseControlRow): string {
+  const mots = [
+    own.riseThresholdPct != null && `hausse ${fmtThreshold(own.riseThresholdPct)} %`,
+    own.riseWindowDays != null && `${own.riseWindowDays} jours`,
+    own.receptionTolerancePct != null && `réception ${fmtThreshold(own.receptionTolerancePct)} %`,
+    own.priceTolerancePct != null && `écart de prix ${fmtThreshold(own.priceTolerancePct)} %`,
+    own.requireCustomerRef != null &&
+      (own.requireCustomerRef ? "envoi bloqué sans numéro" : "envoi sans numéro permis"),
+  ].filter(Boolean);
+  return `Réglages propres : ${mots.join(", ")}`;
 }
+
+const hasOwn = (own: PurchaseControlRow | null) => !!own && Object.values(own).some((v) => v !== null);
 
 /**
  * Chaque établissement a ses propres réglages (Jonas, 19/12) : la page montre l'établissement choisi (bouton
@@ -182,32 +183,41 @@ export default async function PurchaseSettingsPage({
   const shown = scope.establishments.filter((e) => scope.selection === "all" || e.id === scope.selection);
   const org = showGroup ? await getPurchaseControl(s.ctx, null) : null;
   const perEst = await Promise.all(shown.map(async (e) => ({ e, c: await getPurchaseControl(s.ctx, e.id) })));
-  const bloc = ({ e, c }: (typeof perEst)[number]) => (
+  const formulaire = ({ e, c }: (typeof perEst)[number]) => (
+    <ActionForm
+      action={savePurchaseControlAction}
+      submit="Enregistrer pour cet établissement"
+      hidden={{ establishmentId: e.id }}
+    >
+      <Fields prefix={`pc-${e.id}`} own={c.own} base={resolvePurchaseControl(c.organization, null)} />
+    </ActionForm>
+  );
+  const bloc = (x: (typeof perEst)[number]) => (
     <>
-      {/* Sans réglage propre, les cinq lignes du bloc commun se répétaient pour chaque restaurant (C03-261). */}
-      <CardTitle hint={hasOwn(c.own) ? "Réglages propres à cet établissement" : "Aucun réglage propre"}>
-        {e.name}
+      <CardTitle hint={hasOwn(x.c.own) ? "Réglages propres à cet établissement" : "Aucun réglage propre"}>
+        {x.e.name}
       </CardTitle>
-      {org && !hasOwn(c.own) ? (
-        <p className="mb-2 text-sm" data-purchase-control-inherit={e.id}>
-          Suit les réglages de « Tous les établissements ».
-        </p>
-      ) : (
-        <Effective c={c.effective} testId={e.id} />
-      )}
-      {canManage && (
-        <Pli toujours={perEst.length > 1 && !hasOwn(c.own)}>
-          <ActionForm
-            action={savePurchaseControlAction}
-            submit="Enregistrer pour cet établissement"
-            hidden={{ establishmentId: e.id }}
-          >
-            <Fields prefix={`pc-${e.id}`} own={c.own} base={resolvePurchaseControl(c.organization, null)} />
-          </ActionForm>
-        </Pli>
-      )}
+      <Effective c={x.c.effective} testId={x.e.id} />
+      {canManage && <PhoneFold label="Modifier ces réglages">{formulaire(x)}</PhoneFold>}
     </>
   );
+  // Plusieurs restaurants : les cinq lignes et le formulaire se répétaient pour chacun (C03-261). Une ligne à toucher,
+  // tout s'ouvre dessous et reste ouvert après l'enregistrement, avec son message (C07-150).
+  const ligne = (x: (typeof perEst)[number]) => {
+    const propre = hasOwn(x.c.own);
+    return (
+      <details className="group -mx-4" data-purchase-control-row={propre ? "propre" : "suit"}>
+        <SettingsSummary
+          label={x.e.name}
+          hint={propre ? resumePropre(x.c.own!) : org ? "Suit « Tous les établissements »" : "Aucun réglage propre"}
+        />
+        <div className="px-4 pb-4 pt-2">
+          <Effective c={x.c.effective} testId={x.e.id} />
+          {canManage && formulaire(x)}
+        </div>
+      </details>
+    );
+  };
   return (
     <>
       <PageHeader
@@ -242,8 +252,11 @@ export default async function PurchaseSettingsPage({
               placeholder="Chercher un restaurant"
               empty="Aucun restaurant ne correspond."
               filterClassName="mb-1"
-              itemClassName="py-4"
-              rows={perEst.map((x) => ({ id: x.e.id, search: x.e.name, node: bloc(x) }))}
+              rows={perEst.map((x) => ({
+                id: x.e.id,
+                search: x.e.name,
+                node: ligne(x),
+              }))}
             />
           </Card>
         ) : (

@@ -34,9 +34,9 @@ export function garderDansEcran(volet: HTMLElement): void {
   volet.style.transition = "none";
   volet.style.marginLeft = volet.style.marginRight = "";
   const r = volet.getBoundingClientRect();
-  // Position à l'échelle de l'écran, marge avant le zoom de densité de l'ordinateur.
+  // Position et largeur de la fenêtre à l’échelle de l’écran (`clientWidth` de la racine ne suit pas le zoom) ; marge avant zoom.
   const z = pageZoom(volet);
-  const dx = decalage(r.left, r.right, document.documentElement.clientWidth * pageZoom());
+  const dx = decalage(r.left, r.right, document.documentElement.clientWidth);
   if (!dx) return;
   // Une marge et non `translate` : la page gardait la largeur du volet d'avant et glissait de côté au doigt.
   volet.style.marginLeft = `${dx / z}px`;

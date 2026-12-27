@@ -66,6 +66,7 @@ import {
   lienPeriode,
   lienSite,
   nombreFr,
+  pct1,
   periodeDe,
   quantiteFr,
   references,
@@ -136,7 +137,9 @@ export const achats: Reponseur = async (d) => {
   const tete = r.bySupplier[0];
   return blocChiffres("achats", d, p, {
     texte: r.invoiceCount
-      ? `${formatEUR(r.totalHt)} HT d'achats en ${pluriel(r.invoiceCount, "facture")}. Premier fournisseur : ${tete!.name}, ${formatEUR(tete!.ht)}.`
+      ? /(?<= |^)(?:plus gros|premier|principal|gros|plus grand) fournisseur(?= |$)/.test(d.texte)
+        ? `${tete!.name}, ${formatEUR(tete!.ht)} HT d'achats${r.totalHt.isZero() ? "" : `, soit ${pct1(tete!.ht.div(r.totalHt.amount).amount.times(100))} du total`}. En tout : ${formatEUR(r.totalHt)} HT en ${pluriel(r.invoiceCount, "facture")}.`
+        : `${formatEUR(r.totalHt)} HT d'achats en ${pluriel(r.invoiceCount, "facture")}. Premier fournisseur : ${tete!.name}, ${formatEUR(tete!.ht)}.`
       : enCharges
         ? `${formatEUR(enCharges.ht)} HT de marchandises dans vos charges. Aucune facture d'achat détaillée dans ALTAIR sur cette période.`
         : "Aucune facture d'achat sur cette période.",
@@ -1466,6 +1469,20 @@ export const avis: Reponseur = async (d) => {
   const surPeriode = recus
     ? `${recus.n ? pluriel(recus.n, "avis reçu", "avis reçus") : "Aucun avis reçu"} (${d.periode!.dit})${sens && recus.n ? `, dont ${pluriel(recus[sens], sens === "mauvais" ? "mauvais" : "bon", sens === "mauvais" ? "mauvais" : "bons")}` : etoiles && recus.n ? `, dont ${recus.note} à ${pluriel(Number(etoiles), "étoile")}` : ""}${recus.moyenne ? `. Leur moyenne : ${note(recus.moyenne)}` : ""}. Depuis le début : `
     : "";
+  // « Mes avis sont meilleurs qu'avant ? » : les 90 derniers jours face aux 90 d'avant, avant la note générale (C15-962).
+  const compare =
+    !cites &&
+    !d.periode &&
+    /(?<= |^)(?:meilleure?s?|mieux|pires?|moins bone?s?|moins bonnes?|evolu\w*|progress\w*|amelior\w*|degrad\w*|baiss\w*|monte\w*|augment\w*)(?= |$)/.test(
+      normaliser(`${d.ecrit} ${d.texte}`),
+    );
+  const tendance = !compare
+    ? ""
+    : s.average90 === null
+      ? "Aucun avis ces 90 derniers jours : je ne peux pas dire si votre note change. "
+      : s.averagePrevious90 === null
+        ? `Je ne peux pas comparer : aucun avis entre 91 et 180 jours. Ces 90 derniers jours : ${note(s.average90)}. `
+        : `${{ "1": "Oui, en hausse", "0": "Note stable", "-1": "En baisse" }[String(Math.sign(toDecimal(String(s.average90)).comparedTo(toDecimal(String(s.averagePrevious90))))) as "0"]} : ${note(s.average90)} ces 90 derniers jours, contre ${note(s.averagePrevious90)} les 90 jours d'avant. `;
   const vide = d.periode ? "Aucun avis sur cette période. " : "";
   const tete =
     cites && textes[0]
@@ -1490,7 +1507,7 @@ export const avis: Reponseur = async (d) => {
         }
       : {}),
     texte: s.count
-      ? `${tete}${surPeriode}${compte}${note(s.average)} en moyenne sur ${pluriel(s.count, "avis", "avis")}. ${s.unanswered ? `${pluriel(s.unanswered, "avis attend", "avis attendent")} une réponse.` : "Tous ont une réponse."}`
+      ? `${tete}${tendance}${surPeriode}${compte}${note(s.average)} en moyenne sur ${pluriel(s.count, "avis", "avis")}. ${s.unanswered ? `${pluriel(s.unanswered, "avis attend", "avis attendent")} une réponse.` : "Tous ont une réponse."}`
       : "Aucun avis n'est encore dans ALTAIR.",
     points: s.count
       ? [
@@ -1506,7 +1523,11 @@ export const avis: Reponseur = async (d) => {
         ].filter((x) => x !== null)
       : [],
     chiffres: [],
-    certitude: s.count ? "sure" : "absente",
+    certitude: s.count
+      ? compare && (s.average90 === null || s.averagePrevious90 === null)
+        ? "partielle"
+        : "sure"
+      : "absente",
     sources: ["Avis reçus dans Réputation"],
     aSavoir: critiques.length ? ["Thèmes repérés par mots-clés dans le texte des avis."] : [],
     liens: [

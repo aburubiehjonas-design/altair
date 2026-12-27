@@ -455,7 +455,7 @@ export async function updatePost(
         caption,
         scheduledAt: at,
         status: before.status === "echec" ? "planifie" : before.status,
-        attempts: before.status === "echec" ? 0 : before.attempts,
+        attempts: 0,
         ...(before.status === "echec" ? { external: SANS_DOUTE } : {}),
         lastError: null,
         // Corrigée par une personne : elle l'a relue, les réglages automatiques ne la reprennent plus.
