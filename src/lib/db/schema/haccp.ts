@@ -1369,7 +1369,7 @@ export const haccpDaySettings = pgTable(
   ],
 );
 
-/** Rappels « tâche HACCP en retard » déjà envoyés (un seul par tâche, par établissement et par jour). Jamais modifiés. */
+/** Rappels « tâche HACCP en retard » déjà envoyés (un seul par tâche, par établissement et par jour). Effacé quand la tâche est faite : annulée ensuite, elle se rappelle. */
 export const haccpLateAlerts = pgTable(
   "haccp_late_alerts",
   {

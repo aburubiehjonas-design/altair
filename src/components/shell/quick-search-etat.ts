@@ -68,6 +68,7 @@ export function useRechercheRapide({
         suggestion: null,
         answer: null,
         ask: false,
+        emergency: null,
       }));
       setFound({
         q,
@@ -77,6 +78,7 @@ export function useRechercheRapide({
         suggestion: r.suggestion,
         answer: r.answer,
         ask: r.ask,
+        emergency: r.emergency,
       });
     }),
   );
