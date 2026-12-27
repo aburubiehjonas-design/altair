@@ -116,6 +116,7 @@ export default async function ReservationsGooglePage({
             canSettings={canSettings}
             canManage={canManage}
             canGroups={hasPermission(s.ctx, "quotes.manage")}
+            canGoogle={canGoogle}
           />
 
           {canGoogle && (
@@ -143,7 +144,12 @@ export default async function ReservationsGooglePage({
           )}
 
           <H2>Clients</H2>
-          <Clients clients={clients} est={est} canWrite={hasPermission(s.ctx, "marketing.manage")} />
+          <Clients
+            clients={clients}
+            est={est}
+            canWrite={hasPermission(s.ctx, "marketing.manage")}
+            canWhatsapp={canGoogle}
+          />
         </div>
 
         <ListeReservations

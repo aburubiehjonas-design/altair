@@ -44,6 +44,16 @@ function lectures(node: unknown): (() => Promise<unknown>)[] {
   ];
 }
 
+/** Adresses des liens du bloc « Clients », rendu avec les droits de la page. */
+function liensClients(node: unknown, dedans = false): string[] {
+  if (Array.isArray(node)) return node.flatMap((n) => liensClients(n, dedans));
+  const el = node as { type?: unknown; props?: Record<string, unknown> } | null;
+  if (!el?.props) return [];
+  if ("canWhatsapp" in el.props) return liensClients((el.type as (p: unknown) => unknown)(el.props), true);
+  const href = dedans && typeof el.props.href === "string" ? [el.props.href] : [];
+  return [...href, ...liensClients(el.props.children, dedans)];
+}
+
 let A: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, salle: AccessContext;
 
@@ -74,6 +84,8 @@ describe("alertes de réservation", () => {
     expect(await membersWith(db, A.org.id, "reservations.manage", est)).toContain(salle.userId);
     ctx = salle;
     const page = await Reservations({ searchParams: Promise.resolve({ e: est }) });
+    // Aucun bouton vers une page qui lui serait refusée.
+    expect(liensClients(page)).toEqual(["/clients"]);
     for (const lire of lectures(page)) await expect(lire()).resolves.toBeDefined();
     await expect(Groupes({ searchParams: Promise.resolve({ e: est }) })).resolves.toBeTruthy();
     // La direction garde le bouton Google.

@@ -223,12 +223,14 @@ export default async function GroupesPage({
                 </Alert>
               </div>
             )}
-            <LienIci
-              href="/administration/connexions#cx-club"
-              className="mt-2 inline-flex min-h-11 items-center text-sm text-accent underline"
-            >
-              Ouvrir Connexions
-            </LienIci>
+            {hasPermission(s.ctx, "reservations.settings") && (
+              <LienIci
+                href="/administration/connexions#cx-club"
+                className="mt-2 inline-flex min-h-11 items-center text-sm text-accent underline"
+              >
+                Ouvrir Connexions
+              </LienIci>
+            )}
           </Card>
           {list.stats.toValidate > 0 && (
             <Alert tone="warning" title={`${pluriel(list.stats.toValidate, "fiche")} à valider sous 48 h`}>

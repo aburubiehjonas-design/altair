@@ -37,6 +37,7 @@ export function PagePublique({
   canSettings,
   canManage,
   canGroups,
+  canGoogle,
 }: {
   est: { id: string };
   today: string;
@@ -51,6 +52,7 @@ export function PagePublique({
   canSettings: boolean;
   canManage: boolean;
   /** Peut accepter les demandes de groupe. */ canGroups: boolean;
+  /** Peut ouvrir Référencement. */ canGoogle: boolean;
 }) {
   return (
     <Card data-booking-page>
@@ -100,6 +102,7 @@ export function PagePublique({
           exceptions={exceptions}
           services={services.filter((x) => x.active).map((x) => ({ id: x.id, name: x.name }))}
           manage={canSettings}
+          canGoogle={canGoogle}
           elsewhere={elsewhere}
           stillOpen={stillOpen}
         />
@@ -108,9 +111,13 @@ export function PagePublique({
         <div className="mt-3" data-google-closed>
           <Alert tone="warning" title="Votre fiche Google indique que le restaurant est fermé.">
             La page de réservation accepte encore des clients : fermez-la ici, ou corrigez votre fiche dans{" "}
-            <Link href={`/referencement?e=${est.id}`} className="text-accent underline">
-              Référencement
-            </Link>
+            {canGoogle ? (
+              <Link href={`/referencement?e=${est.id}`} className="text-accent underline">
+                Référencement
+              </Link>
+            ) : (
+              "Référencement"
+            )}
             .
           </Alert>
         </div>
