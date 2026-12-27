@@ -230,6 +230,14 @@ describe("Mercuriales reçues par e-mail", () => {
     // La pièce illisible est signalée (C03-199), l'e-mail sans pièce jointe ne dérange personne.
     expect(seenC.map((x) => x.status).sort()).toEqual(["erreur", "fournisseur_inconnu"]);
     expect(seenC.find((x) => x.status === "erreur")).toMatchObject({ mailStatus: "illisible", hasFile: true });
+    // C16-243 : l'alerte dit que rien n'a changé et quoi faire, pas seulement « non appliquée ».
+    const alertes = await db
+      .select({ title: schema.notifications.title, body: schema.notifications.body })
+      .from(schema.notifications)
+      .where(and(eq(schema.notifications.organizationId, C.org.id), eq(schema.notifications.kind, "mercuriale_recue")));
+    const texte = (t: string) => alertes.find((n) => n.title.startsWith(t))?.body;
+    expect(texte("Mercuriale reçue non appliquée")).toContain("Aucun prix n'a changé : ouvrez-la");
+    expect(texte("Mercuriale reçue d'un expéditeur inconnu")).toContain("ajoutez cette adresse sur la fiche");
     // Les établissements du groupe voient l'adresse du groupe.
     expect((await establishmentPriceListInboxes(A.ctx, estA)).groups.map((g) => g.label)).toEqual(["Groupe Mer"]);
   });
