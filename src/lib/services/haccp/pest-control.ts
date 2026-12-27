@@ -6,7 +6,7 @@
  */
 import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { randomBytes } from "node:crypto";
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, like, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, like, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
@@ -819,6 +819,9 @@ export async function signVisit(
   });
 }
 
+/** Jours de répit après la clôture d'un écart « nuisibles » qui n'est pas réglé. */
+const PEST_AGAIN_DAYS = 15;
+
 /**
  * Planificateur : passage prévu au contrat en retard de plus de 15 jours, ou contrat arrivé à échéance → une action
  * corrective à la fois : tant qu'elle est ouverte, le mois suivant n'en ouvre pas une deuxième (C01-160). Close sans que
@@ -878,7 +881,11 @@ export async function runPestReminders(now = new Date(), dbx: DB = defaultDb) {
                 eq(CA.establishmentId, c.establishmentId),
                 or(
                   eq(CA.dedupKey, it.key),
-                  and(isNull(CA.closedAt), like(CA.dedupKey, `${it.key.slice(0, it.key.indexOf(":") + 1)}%`)),
+                  // Close le 31, elle revenait le 1er, dès le lendemain (C16-295).
+                  and(
+                    or(isNull(CA.closedAt), gt(CA.closedAt, new Date(now.getTime() - PEST_AGAIN_DAYS * 86_400_000))),
+                    like(CA.dedupKey, `${it.key.slice(0, it.key.indexOf(":") + 1)}%`),
+                  ),
                 ),
               ),
             )

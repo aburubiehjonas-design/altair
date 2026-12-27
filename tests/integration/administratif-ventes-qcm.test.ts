@@ -358,5 +358,10 @@ describe("QCM", () => {
     expect(await purgeOldQuizzes(new Date("2027-12-20T12:00:00Z"))).toBe(0);
     expect(await purgeOldQuizzes(new Date("2027-12-23T12:00:00Z"))).toBe(1);
     expect(await db.select().from(schema.salesQuizAnswers)).toHaveLength(1);
+    // Le 29 février 2028, douze mois plus tôt est le 28 février : rien n'est effacé un jour trop tôt (C16-293).
+    const [q] = await db.select().from(schema.salesQuizzes).limit(1);
+    await db.update(schema.salesQuizzes).set({ day: "2027-02-28" }).where(eq(schema.salesQuizzes.id, q!.id));
+    expect(await purgeOldQuizzes(new Date("2028-02-29T12:00:00Z"))).toBe(0);
+    expect(await purgeOldQuizzes(new Date("2028-03-01T12:00:00Z"))).toBe(1);
   });
 });
