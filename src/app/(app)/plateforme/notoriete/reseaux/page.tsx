@@ -8,8 +8,9 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { Badge, Card, CardTitle, Input, Label } from "@/components/ui/primitives";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
-import { HANDLE, NETWORKS, POSTS } from "@/lib/platform/promotion-kit";
-import { saveSocialsAction } from "../actions";
+import { HANDLE, NETWORKS, POSTS, postId } from "@/lib/platform/promotion-kit";
+import { todayParis } from "@/lib/web/scope";
+import { saveSocialsAction, setActionDoneAction } from "../actions";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR · Réseaux sociaux d'ALTAIR");
 export const dynamic = "force-dynamic";
@@ -22,7 +23,13 @@ export default async function NotorieteReseauxPage() {
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();
   const promo = await readPromotion();
+  const isDone = (p: (typeof POSTS)[number]) => Boolean(promo.done[postId(p)]);
+  const doneCount = POSTS.filter(isDone).length;
   const weeks = [...new Set(POSTS.map((p) => p.week))];
+  /** Ouvertes au téléphone : la première semaine pas finie, et celle qu'on vient de cocher (elle ne se replie pas sous le doigt). */
+  const current = POSTS.find((p) => !isDone(p))?.week ?? weeks[0];
+  const today = todayParis();
+  const isOpen = (w: number) => w === current || POSTS.some((p) => p.week === w && promo.done[postId(p)] === today);
   return (
     <div className="grid gap-6">
       <div className="grid items-start gap-6 lg:grid-cols-[380px_minmax(0,1fr)]">
@@ -101,52 +108,82 @@ export default async function NotorieteReseauxPage() {
       </div>
 
       <Card data-promo-calendar>
-        <CardTitle hint="Trois publications par semaine pendant quatre semaines. « Copier » prend le texte complet : accroche, texte, lien et mots-dièse.">
+        <CardTitle
+          hint="Trois publications par semaine pendant quatre semaines. « Copier » prend le texte complet : accroche, texte, lien et mots-dièse. Cochez chaque publication une fois en ligne."
+          action={
+            <Badge tone={doneCount === POSTS.length ? "success" : "neutral"}>
+              {doneCount} sur {POSTS.length} publiées
+            </Badge>
+          }
+        >
           Calendrier de publications
         </CardTitle>
         <div className="grid gap-6">
-          {weeks.map((w) => (
-            <section key={w}>
-              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Semaine {w}</h3>
-              {w === weeks[0] ? (
-                <WeekPosts week={w} />
-              ) : (
-                <PhoneFold label={`Voir la semaine ${w}`}>
-                  <WeekPosts week={w} />
-                </PhoneFold>
-              )}
-            </section>
-          ))}
+          {weeks.map((w) => {
+            const posts = POSTS.filter((p) => p.week === w);
+            const n = posts.filter(isDone).length;
+            return (
+              <section key={w} data-promo-semaine={w}>
+                <h3 className="mb-2 flex items-center justify-between gap-2 text-xs font-semibold uppercase tracking-wide text-muted">
+                  Semaine {w}
+                  <span className="font-medium normal-case tracking-normal">
+                    {n === posts.length ? "Tout est publié" : `${n} sur ${posts.length} publiées`}
+                  </span>
+                </h3>
+                {isOpen(w) ? (
+                  <WeekPosts posts={posts} done={promo.done} />
+                ) : (
+                  <PhoneFold label={`Voir la semaine ${w}`}>
+                    <WeekPosts posts={posts} done={promo.done} />
+                  </PhoneFold>
+                )}
+              </section>
+            );
+          })}
         </div>
       </Card>
     </div>
   );
 }
 
-function WeekPosts({ week }: { week: number }) {
+function WeekPosts({ posts, done }: { posts: typeof POSTS; done: Record<string, string> }) {
   return (
     <ul className="grid gap-3 lg:grid-cols-3">
-      {POSTS.filter((p) => p.week === week).map((p) => (
-        <li key={`${p.week}-${p.day}`} className="flex flex-col gap-2 rounded-lg border border-border p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-fg">{p.day}</span>
-            <span className="flex flex-wrap gap-1">
-              {p.networks.map((k) => (
-                <Badge key={k} tone="info">
-                  {NETWORK_LABEL[k]}
-                </Badge>
-              ))}
-            </span>
-          </div>
-          <p className="text-xs text-muted">{p.format}</p>
-          <p className="text-sm font-semibold text-fg">{p.hook}</p>
-          <p className="flex-1 text-sm text-fg">{p.caption}</p>
-          <p className="text-xs text-muted">{p.hashtags}</p>
-          <div className="flex justify-end">
-            <CopyButton text={postText(p)} label="Copier" />
-          </div>
-        </li>
-      ))}
+      {posts.map((p) => {
+        const on = done[postId(p)];
+        return (
+          <li key={`${p.week}-${p.day}`} className="flex flex-col gap-2 rounded-lg border border-border p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm font-semibold text-fg">{p.day}</span>
+              <span className="flex flex-wrap gap-1">
+                {p.networks.map((k) => (
+                  <Badge key={k} tone="info">
+                    {NETWORK_LABEL[k]}
+                  </Badge>
+                ))}
+              </span>
+            </div>
+            <p className="text-xs text-muted">{p.format}</p>
+            <p className="text-sm font-semibold text-fg">{p.hook}</p>
+            <p className="flex-1 text-sm text-fg">{p.caption}</p>
+            <p className="text-xs text-muted">{p.hashtags}</p>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              {on ? <Badge tone="success">Publiée le {on.split("-").reverse().join("/")}</Badge> : <span />}
+              <span className="flex flex-wrap items-start justify-end gap-2">
+                <CopyButton text={postText(p)} label="Copier" />
+                <ActionForm
+                  buttonClass="inline-flex h-11 items-center rounded-lg border border-border px-3 text-sm font-medium text-fg hover:border-accent lg:h-9"
+                  action={setActionDoneAction}
+                  hidden={{ id: postId(p), done: on ? "0" : "1" }}
+                  submit={on ? "Remettre à publier" : "Marquer publiée"}
+                  quoi={`semaine ${p.week}, ${p.day.toLowerCase()}`}
+                  pending="Enregistrement…"
+                />
+              </span>
+            </div>
+          </li>
+        );
+      })}
     </ul>
   );
 }

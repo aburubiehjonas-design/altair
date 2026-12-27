@@ -73,6 +73,14 @@ describe("Faire connaître ALTAIR (administration)", () => {
     await expect(setActionDone(A.userId, "reseaux-relies", true)).rejects.toBeInstanceOf(PlatformActionError);
   });
 
+  it("coche une publication du calendrier et garde sa date ; refuse une publication inconnue (C14-214)", async () => {
+    await setActionDone(A.userId, "post-1-lundi", true, { ip: null }, db, "2026-12-27");
+    expect((await readPromotion()).done).toEqual({ "post-1-lundi": "2026-12-27" });
+    await expect(setActionDone(A.userId, "post-9-lundi", true)).rejects.toBeInstanceOf(PlatformActionError);
+    await setActionDone(A.userId, "post-1-lundi", false);
+    expect((await readPromotion()).done).toEqual({});
+  });
+
   it("actions cochées au même moment : aucune n'est perdue", async () => {
     const ids = GOOGLE_ACTIONS.filter((a) => !a.doneOn && !a.auto).map((a) => a.id);
     expect(ids.length).toBeGreaterThan(2);
