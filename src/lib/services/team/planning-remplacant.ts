@@ -10,7 +10,7 @@ import { mondayOf, addDays } from "@/lib/team/planning";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { type ReplacementCandidate, rankReplacements } from "@/lib/team/replacement";
 import { PlanningError } from "@/lib/services/team/planning-commun";
-import { permitCheck } from "@/lib/services/team/planning-semaine";
+import { permitCheck } from "@/lib/services/team/planning-semaine-alertes";
 
 /* ── Remplaçant pour un shift (audit RH v0.610, lot 4, v0.633) ─────────── */
 
