@@ -6,7 +6,11 @@ import { saveShelfLife, shelfLifeSettings } from "@/lib/services/haccp/kitchen-l
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { saveRecipe } from "@/lib/services/purchasing/recipes";
-import { getRotationSettings, saveRotationSettings } from "@/lib/services/purchasing/theoretical-stock";
+import {
+  getRotationSettings,
+  saveRotationSettings,
+  saveStockPreferences,
+} from "@/lib/services/purchasing/theoretical-stock";
 import { planningObjectives, savePlanningObjectives } from "@/lib/services/team/planning-strip";
 import { mondayOf } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
@@ -105,6 +109,15 @@ describe("C07-089 : réglages de rotation du stock", () => {
       ),
     ]);
     expect(await getRotationSettings(A.ctx, est)).toMatchObject({ overstockDays: 30, lookbackDays: 14 });
+  });
+  it("la base du stock de l'une et le préavis de péremption de l'autre restent (C12-196)", async () => {
+    await saveStockPreferences(A.ctx, est, { levelBasis: "compte", expiryAlertDays: "2" });
+    await chauffer();
+    await Promise.all([
+      saveStockPreferences(A.ctx, est, { levelBasis: "theorique" }),
+      saveStockPreferences(A.ctx, est, { expiryAlertDays: "5" }),
+    ]);
+    expect(await getRotationSettings(A.ctx, est)).toMatchObject({ levelBasis: "theorique", expiryAlertDays: 5 });
   });
 });
 

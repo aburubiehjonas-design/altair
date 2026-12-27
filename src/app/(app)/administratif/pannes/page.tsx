@@ -271,6 +271,7 @@ export default async function IssuesPage({
             <div className="mt-3">
               <AddFold label="Noter un entretien ou une réparation">
                 <InterventionForm
+                  establishmentId={est.id}
                   equipment={equipment.map((r) => ({
                     id: r.equipment.id,
                     name: r.equipment.name,

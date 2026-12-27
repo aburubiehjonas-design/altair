@@ -10,7 +10,9 @@ describe("Admin ALTAIR sur téléphone", () => {
     const src = page("base-de-donnees/sante");
     for (const cell of ["bytes(t.bytes)", "delta(t.week)", "delta(t.month)"])
       expect(src).toContain(`<td className="whitespace-nowrap text-right tabular-nums">{${cell}}</td>`);
-    expect(src).toMatch(/break-all font-mono text-xs">\{t\.table\}/);
+    expect(src).toContain("<TableName name={t.table} role={roles[t.table]} />");
+    const name = readFileSync("src/app/(app)/plateforme/base-de-donnees/table-name.tsx", "utf8");
+    expect(name).toMatch(/className="[^"]*break-all[^"]*font-mono/);
   });
 
   it("Vitesse réelle : les trois mesures tiennent sur une ligne, chacune sous son nom", () => {

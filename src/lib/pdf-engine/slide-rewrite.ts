@@ -7,10 +7,12 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setImmediate } from "node:timers/promises";
-import { StandardFonts, rgb, type PDFFont } from "pdf-lib";
+import { createCanvas } from "@napi-rs/canvas";
+import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
 import { reportStep, runEngine } from "./exec";
 import { openPdf } from "./open-pdf";
 import { pageByPage } from "./page-by-page";
+import { rasterRgba, renderPage } from "./page-raster";
 import { canWrite, isJoined, plainFonts, writtenWith } from "./plain-font";
 import type { PlacedWord } from "./rows";
 import { readTextLines, textFreeCopy, type TextLine } from "./text-edit";
@@ -172,4 +174,53 @@ export async function rewrittenText(dir: string, path: string, pages: number): P
   const out = join(dir, "texte-reecrit.pdf");
   await writeFile(out, await doc.save({ useObjectStreams: true }));
   return out;
+}
+
+/** Points par pouce des dessins d'une présentation, repris en image. */
+const PICTURE_DPI = 150;
+
+/**
+ * Présentation dont tous les dessins de chaque page tiennent en une image, posée derrière ses textes, restés du texte.
+ * LibreOffice reprend un graphique trait par trait : des minutes de travail, et des centaines de formes dans Word. null si
+ * une page n'a pas pu être rendue ; la conversion ordinaire prend alors le relais.
+ */
+export async function drawnAsPictures(dir: string, path: string, pages: number): Promise<string | null> {
+  const flat = join(dir, "diapos-a-plat.pdf");
+  const turned = await runEngine("qpdf", ["--flatten-rotation", path, flat], { cwd: dir });
+  if (turned.code !== 0 && turned.code !== 3) return null;
+  const shapes = join(dir, "diapos-dessins.pdf");
+  await writeFile(shapes, await textFreeCopy(dir, flat));
+  const texts = join(dir, "diapos-textes.pdf");
+  const filter = ["-dFILTERVECTOR", "-dFILTERIMAGE", "-dAutoRotatePages=/None", `-sOutputFile=${texts}`];
+  const kept = await runEngine("gs", ["-q", "-dSAFER", "-dNOPAUSE", "-dBATCH", "-sDEVICE=pdfwrite", ...filter, flat], {
+    cwd: dir,
+  });
+  if (kept.code !== 0) return null;
+  const written = await openPdf(await readFile(texts), { updateMetadata: false });
+  if (written.getPageCount() !== pages) return null;
+  const under = await PDFDocument.create();
+  for (const [i, page] of written.getPages().entries()) {
+    const [media, crop] = [page.getMediaBox(), page.getCropBox()];
+    if (media.x || media.y || Math.abs(crop.width - media.width) > 1 || Math.abs(crop.height - media.height) > 1)
+      return null;
+    reportStep(`Dessins de la page ${i + 1} repris`);
+    const seen = await renderPage(dir, shapes, i + 1, PICTURE_DPI, false);
+    if (!seen) return null;
+    const behind = under.addPage([media.width, media.height]);
+    // Page blanche : rien à mettre derrière ses textes.
+    if (seen.data.every((v) => v === 255)) continue;
+    const canvas = createCanvas(seen.width, seen.height);
+    const pen = canvas.getContext("2d");
+    const whole = pen.createImageData(seen.width, seen.height);
+    whole.data.set(rasterRgba(seen));
+    pen.putImageData(whole, 0, 0);
+    const jpeg = await canvas.encode("jpeg", 92);
+    canvas.width = canvas.height = 1;
+    behind.drawImage(await under.embedJpg(jpeg), { x: 0, y: 0, width: media.width, height: media.height });
+  }
+  const pictures = join(dir, "diapos-images.pdf");
+  await writeFile(pictures, await under.save());
+  const out = join(dir, "diapos.pdf");
+  const laid = await runEngine("qpdf", [texts, "--underlay", pictures, "--", out], { cwd: dir });
+  return laid.code === 0 || laid.code === 3 ? out : null;
 }

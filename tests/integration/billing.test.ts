@@ -1,6 +1,6 @@
 /** Abonnement de bout en bout : signature, factures, fichier de la banque, refus, virement, fermeture, reprise, arrêt. */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { and, eq, isNull, inArray, like } from "drizzle-orm";
+import { and, eq, isNull, inArray, like, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { withTenant } from "@/lib/db/tenant";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
@@ -25,6 +25,7 @@ import {
   confirmBatch,
   createBatch,
   dropBatch,
+  markAllTransfers,
   markTransfer,
   reportRefusal,
   undoTransfer,
@@ -39,7 +40,12 @@ import {
   stopNow,
   unpaidView,
 } from "@/lib/services/billing/billing-admin";
-import { membersWithoutOffer, openOfferToMembers, runBilling } from "@/lib/services/billing/billing-run";
+import {
+  canReceiveOffer,
+  membersWithoutOffer,
+  openOfferToMembers,
+  runBilling,
+} from "@/lib/services/billing/billing-run";
 import { issueDue } from "@/lib/services/billing/invoices";
 import { deleteClientNow } from "@/lib/services/platform/platform-admin";
 import { invoiceMonths, invoicesCsv } from "@/lib/services/billing/invoice-export";
@@ -52,7 +58,7 @@ import { closureBlockedBy, requestAccountClosure } from "@/lib/services/account/
 import { deleteCompany, previewCompanyDeletion } from "@/lib/services/account/company-deletion";
 import { deleteEstablishment, previewEstablishmentDeletion } from "@/lib/services/account/establishment-deletion";
 import { droitsDesRestaurants } from "../../scripts/db-roles";
-import { deliverOutbox } from "@/lib/services/core/mail";
+import { deliverOutbox } from "@/lib/services/core/mail-envoi";
 import { connectPlatformMailbox, makeTenant, markArchivesTaken, resetTestDatabase } from "./helpers";
 
 type Tenant = Awaited<ReturnType<typeof makeTenant>>;
@@ -244,11 +250,20 @@ describe("offre de lancement", () => {
     expect((await membersWithoutOffer(admin)).map((x) => x.id)).toContain(t.org.id);
     await runBilling(at("2027-01-05"));
     expect(await db.select().from(schema.billingAccounts)).toEqual([]);
+    // Un seul membre pour essayer (C14-225) : les autres n'ont rien, même après une passe ; la deuxième fois est refusée.
+    const seul = await makeTenant("Seul");
+    expect(await canReceiveOffer(admin, seul.org.id)).toBe(true);
+    expect((await openOfferToMembers(admin, meta, db, at("2027-01-05"), seul.org.id)).members).toBe(1);
+    await runBilling(at("2027-01-05"));
+    expect((await db.select().from(schema.billingAccounts)).map((x) => x.organizationId)).toEqual([seul.org.id]);
+    await expect(openOfferToMembers(admin, meta, db, at("2027-01-05"), seul.org.id)).rejects.toThrow(/déjà une offre/);
+    expect(await canReceiveOffer(admin, seul.org.id)).toBe(false);
+    const seulMails = (await mails()).filter((s) => s.includes("offre de lancement")).length;
     const r = await openOfferToMembers(admin, meta, db, at("2027-01-05"));
     expect(r.members).toBeGreaterThan(0);
     expect((await openOfferToMembers(admin, meta, db, at("2027-01-06"))).members).toBe(0);
     expect(parisDay((await accountRow(t)).freeUntil)).toBe("2027-08-01");
-    expect((await mails()).filter((s) => s.includes("offre de lancement"))).toHaveLength(r.mails);
+    expect((await mails()).filter((s) => s.includes("offre de lancement"))).toHaveLength(r.mails + seulMails);
   });
 });
 const accountRow = async (t: Tenant) =>
@@ -515,7 +530,7 @@ describe("payer", () => {
     await runBilling(at("2027-04-10"));
     await createBatch(admin, meta, at("2027-04-12"));
     expect(await state(m, "2027-05-20")).toEqual({ kind: "abonne" });
-    expect((await billingOverview(admin, at("2027-04-20"))).todo.join()).toMatch(/confirmer/);
+    expect((await billingOverview(admin, at("2027-04-20"))).todo.map((t) => t.text).join()).toMatch(/confirmer/);
   });
   it("facture pas encore envoyée au membre : elle n'entre pas dans le fichier", async () => {
     const m = await member("Avis", "2027-05-01");
@@ -562,6 +577,21 @@ describe("payer", () => {
     expect(await ordre()).toEqual([attendu, toTransfer[0]!.id]);
     await declareTransfer(m.ctx, toTransfer[0]!.id, at("2027-05-04"));
     expect(await ordre()).toEqual([toTransfer[0]!.id, attendu]);
+    // Le fondateur l'apprend tout de suite ; redit, rien de plus (C14-218).
+    await declareTransfer(m.ctx, toTransfer[0]!.id, at("2027-05-04"));
+    const told = await db
+      .select({
+        kind: schema.notifications.kind,
+        title: schema.notifications.title,
+        userId: schema.notifications.userId,
+      })
+      .from(schema.notifications)
+      .where(sql`${schema.notifications.title} LIKE 'Virement %' AND ${schema.notifications.kind} LIKE 'client_%'`)
+      .orderBy(schema.notifications.createdAt);
+    expect(told).toEqual([
+      { kind: "client_abonne", title: "Virement vient de s'abonner", userId: admin },
+      { kind: "client_virement", title: "Virement annonce un virement", userId: admin },
+    ]);
     expect((await state(m, "2027-05-04"))?.kind).toBe("coupe");
     await markTransfer(admin, toTransfer[0]!.id, meta, at("2027-05-05"));
     expect(await state(m, "2027-05-05")).toEqual({ kind: "abonne" });
@@ -572,6 +602,29 @@ describe("payer", () => {
     await expect(markTransfer(admin, toTransfer[0]!.id, meta, at("2027-05-05"))).rejects.toThrow();
     await runBilling(at("2027-05-10"));
     expect((await invoices(m)).at(-1)).toMatchObject({ status: "a-prelever", periodStart: "2027-06-01" });
+  });
+  it("un seul virement pour toutes les factures d'un client : payées ensemble, somme relue, voisin intact (C14-224)", async () => {
+    const m = await member("Deux adresses", "2027-05-01", 2);
+    const autre = await member("Voisin du virement", "2027-05-01");
+    await sign(m, "2027-05-04");
+    const page = (await withTenant(m.org.id, () => memberBilling(m.ctx, "patron@exemple.fr", at("2027-05-04"))))!;
+    if (page.offer) await sign(m, "2027-05-04");
+    await sign(autre, "2027-05-04");
+    const dues = await invoices(m);
+    expect(dues.length).toBeGreaterThan(1);
+    const total = dues.reduce((n, i) => n + i.ttcCents, 0);
+    const when = at("2027-05-05");
+    await expect(markAllTransfers(m.userId, dues[0]!.id, total, meta, when)).rejects.toThrow();
+    await expect(markAllTransfers(admin, dues[0]!.id, total - 1, meta, when)).rejects.toThrow(/a changé/);
+    expect((await invoices(m)).every((i) => i.status === "a-regler")).toBe(true);
+    expect(await markAllTransfers(admin, dues[0]!.id, total, meta, when)).toEqual({
+      count: dues.length,
+      ttcCents: total,
+    });
+    expect((await invoices(m)).map((i) => [i.status, i.paidBy])).toEqual(dues.map(() => ["payee", "virement"]));
+    expect((await invoices(autre))[0]!.status).toBe("a-regler");
+    expect(await state(m, "2027-05-05")).toEqual({ kind: "abonne" });
+    await expect(markAllTransfers(admin, dues[0]!.id, total, meta, when)).rejects.toThrow(/a changé/);
   });
   it("refus de la banque : virement demandé, ouvert jusqu'au premier du mois, fermé ensuite, rouvert au paiement", async () => {
     const m = await member("Refus", "2027-05-01");

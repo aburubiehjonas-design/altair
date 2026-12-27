@@ -15,7 +15,7 @@ import {
 } from "@/lib/team/documents";
 import { TrameError, trameBlocks } from "@/lib/team/contract-trames";
 import { withAgreedEnds } from "@/lib/services/team/contract-terms";
-import { renewedTrialEnds } from "@/lib/services/team/trial-renewals";
+import { renewedTrialEnds, trialExtension } from "@/lib/services/team/trial-renewals";
 
 import {
   HrDocumentError,
@@ -143,6 +143,9 @@ export async function attestationDocument({ ctx, dbx, loaded, person, today: t, 
   const last = chain.versions[chain.versions.length - 1]!;
   // Essai renouvelé et signé : il court encore, l'attestation ne le dit pas validé (C12-207).
   const renewed = (await renewedTrialEnds(ctx.organizationId, [chain.root], dbx)).get(chain.root.id);
+  // Une absence pendant l'essai le repousse d'autant : pareil (C12-207).
+  const trialEnd = renewed ?? chain.root.trialEndDate;
+  const away = trialEnd ? await trialExtension(ctx.organizationId, chain.root, trialEnd, t, dbx) : null;
   return workAttestationDoc(
     employer,
     person,
@@ -150,7 +153,7 @@ export async function attestationDocument({ ctx, dbx, loaded, person, today: t, 
       hiredOn: chain.root.startDate,
       // Un avenant qui prend effet plus tard ne change pas encore le poste attesté.
       position: versionToday(chain.versions, t).position,
-      trialEndDate: renewed ?? chain.root.trialEndDate,
+      trialEndDate: away?.longer?.end ?? trialEnd,
       endDate: last.endDate,
     },
     t,

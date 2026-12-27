@@ -5,7 +5,8 @@ import { trialNotice } from "@/lib/team/templates";
 import { chainToday, leavingChains } from "@/lib/team/hr";
 import { HR_DOC_LABELS, NOT_GENERATED, missingFor, trialRenewalBlocked, type HrDocKind } from "@/lib/team/documents";
 import { trameMissing } from "@/lib/team/contract-trames";
-import { renewedTrialEnds } from "@/lib/services/team/trial-renewals";
+import { extensionText } from "@/lib/team/trial-extension";
+import { renewedTrialEnds, trialExtension } from "@/lib/services/team/trial-renewals";
 
 import { todayParis, load, trameFor, toData, notStarted, RENEWED_ONCE } from "@/lib/services/team/hr-documents-commun";
 
@@ -118,24 +119,28 @@ export async function availableDocuments(
     if (current) {
       const renewed = (await renewedTrialEnds(ctx.organizationId, [last.root], dbx)).get(last.root.id);
       const trialEnd = renewed ?? last.root.trialEndDate;
-      if (trialEnd && trialEnd >= t) {
+      const away = trialEnd ? await trialExtension(ctx.organizationId, last.root, trialEnd, t, dbx) : null;
+      const longer = away?.longer;
+      if (trialEnd && (longer?.end ?? trialEnd) >= t) {
         const notice = trialNotice(last.root.startDate, t);
         const fr = (d: string) => d.split("-").reverse().join("/");
-        out.push({
-          kind: "renouvellement_essai",
-          contractId: last.root.id,
-          label: HR_DOC_LABELS.renouvellement_essai,
-          detail: `essai ${renewed ? "renouvelé " : ""}jusqu'au ${trialEnd.split("-").reverse().join("/")}`,
-          missing: base,
-          blocked: renewed ? RENEWED_ONCE : trialRenewalBlocked(last.root),
-        });
+        // Le renouvellement se signe avant la fin d'origine : l'absence ne donne pas de délai de plus pour l'accord (choix prudent).
+        if (trialEnd >= t)
+          out.push({
+            kind: "renouvellement_essai",
+            contractId: last.root.id,
+            label: HR_DOC_LABELS.renouvellement_essai,
+            detail: `essai ${renewed ? "renouvelé " : ""}jusqu'au ${fr(trialEnd)}`,
+            missing: base,
+            blocked: renewed ? RENEWED_ONCE : trialRenewalBlocked(last.root),
+          });
         out.push({
           kind: "fin_essai",
           contractId: last.root.id,
           label: HR_DOC_LABELS.fin_essai,
-          detail: `essai jusqu'au ${fr(trialEnd)} · délai à respecter : ${notice.label}, soit jusqu'au ${fr(notice.until)}`,
+          detail: `essai jusqu'au ${fr(trialEnd)}${longer ? `, fin ${extensionText(longer)}` : ""} · délai à respecter : ${notice.label}, soit jusqu'au ${fr(notice.until)}`,
           missing: base,
-          blocked: null,
+          blocked: away?.refused ?? null,
           needsInput: true,
         });
       }

@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 import { requirePage } from "@/lib/auth/session";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
-import { BillingCard } from "./billing-card";
+import { BillingCard, SansOffreCard } from "./billing-card";
 import { CustomerRefsCard } from "./customer-refs-card";
 import { Assistances, Comptes, ModulesEtUsage } from "./fiche-activite";
 import { QuiAppeler } from "./fiche-contact";
@@ -22,10 +22,8 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();
   const { id } = await params;
-  const { c, base, refs, protectedOrg, visits, usage, billing, packs, owner, allGroups } = await lireFicheClient(
-    s.user.id,
-    id,
-  );
+  const { c, base, refs, protectedOrg, visits, usage, billing, sansOffre, packs, owner, allGroups } =
+    await lireFicheClient(s.user.id, id);
   // Qui appeler : en haut sur téléphone, dans la colonne de droite à l'ordinateur.
   return (
     <>
@@ -69,6 +67,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
             <QuiAppeler c={c} owner={owner} />
           </div>
           {billing && <BillingCard billing={billing} organizationId={c.id} />}
+          {sansOffre && <SansOffreCard organizationId={c.id} />}
           <GestesSensibles c={c} protectedOrg={protectedOrg} />
         </aside>
       </div>

@@ -192,10 +192,49 @@ export const raccourcisBanqueEtMateriel = (texte: string): string =>
       /^(?:combien (?:d argent )?(?:je |on |nous )(?:vais|va|allons) (?:payer|debourser|decaisser|sortir|depenser)|(?:qu est ce qui|combien|ce qui|quoi) (?:va|doit) (?:etre (?:preleve|debite)|sortir)(?: (?:du|de la|sur le) (?:compte|banque))?) (?=(?:demain|la semaine prochaine|le mois prochain|cette semaine|ce mois|d ici|en \w+))/,
       "l argent qui sortira ",
     )
-    // « Combien d'argent est sorti la semaine dernière » : les mouvements de la banque, et non le CA.
+    // « Prévision de trésorerie à 3 mois », « trésorerie sur 30 jours » : ce qui vient, et non ce qui est passé (C19-332).
+    .replace(
+      /^(?:(?:ma |la |mon |le |une )?(?:prevision|previsionnel|projection|plan)s? (?:de |d )?(?:la |ma )?)?(?:ma |la )?(?:tresorerie|solde)(?: (?:previsionnel(?:le)?|prevue?|bancaire))? (?:a|sur|pour|dans)(?: les)? (\d{1,3}|un|deux|trois|six) (?:prochaine?s )?(jours?|semaines?|mois)(?: prochaine?s)?$/,
+      "tresorerie dans $1 $2",
+    )
+    // « Quand est-ce que je passe dans le rouge » : la banque sous zéro, et non le résultat du mois (C19-332).
+    .replace(
+      /^(?:a partir de )?quand (?:est ce que )?(?:je |on |nous )?(?:vais je |va t on )?(?:passe|passer|passerai|passera|serai|sera|suis|serons|tombe|tomber|tomberai|vais passer|vais etre|va passer|va etre)(?: je| on)? (?:dans le|en) (?:rouge|negatif)$/,
+      "quand serai je a decouvert",
+    )
+    // « Quel mois a été le plus rentable » : le résultat de chaque mois, et non ses ventes (C19-333).
+    .replace(
+      /^quel(?:s)? (?:est |etait |a ete )?(?:le |mon |notre )?mois (?:a ete |est |etait |fut )?(?:le |mon )?(plus|moins) rentable(?= |$)/,
+      "quel mois j ai gagne le $1 d argent",
+    )
+    .replace(/^(?:le |mon )?mois (?:le |qui est le )moins rentable(?= |$)/, "quel mois j ai gagne le moins d argent")
+    .replace(
+      /^(?:quel (?:est |a ete )?(?:le |mon )?)?trimestre (?:a ete |est |etait )?(?:le |mon )?(?:plus|moins) rentable(?= |$)/,
+      "resultat par trimestre",
+    )
+    // « Quel est mon crédit de TVA » : la TVA en votre faveur, et non un emprunt (C19-334).
+    .replace(
+      /^(?:quel est |combien j ai de |(?:est ce que )?j ai |ai je )?(?:le |mon |un |du )?credit de (?:la )?tva(?= |$)/,
+      "credit de tva",
+    )
+    // « Combien me doit-on » : vos clients, et non un avoir de fournisseur (C19-336).
+    .replace(
+      /^(?:combien (?:d argent )?(?:me |nous )doit on(?: encore)?|combien on (?:me |nous )doit(?: encore)?|(?:est ce qu |qu est ce qu )?on (?:me |nous )doit combien)$/,
+      "qui me doit de l argent",
+    )
+    // « Combien d'argent est sorti ce mois-ci » : ce qui est déjà sorti de la banque, ni le CA ni les sorties prévues (C19-326).
     .replace(
       /^combien (?:d argent |de sous )?(?:est |a )?(?:sorti|parti)(?: (?:du compte|de la banque|en banque))?(?= |$)/,
-      "sorties d argent",
+      "argent sorti",
+    )
+    // « Quel est le dernier relevé importé », « quelles opérations sont à classer » (C19-329).
+    .replace(
+      /^(?:(?:quel (?:est|etait)|c est quand|quand (?:est|date)|de quand date) )?(?:le |mon |notre )?dernier (?:releve|import)(?: de compte)?(?: bancaire| de (?:la |ma )?banque)(?: importe)?$|^(?:(?:quel (?:est|etait)|c est quand|quand (?:est|date)|de quand date) )?(?:le |mon |notre )?dernier releve(?: de compte)?(?: importe)?$/,
+      "dernier releve bancaire",
+    )
+    .replace(
+      /^(?:(?:quelles?|combien d|combien de|les|mes|des|il reste des|ai je des) )?operations? (?:bancaires? )?(?:(?:sont|reste|restent|j ai|il reste|me reste) )?(?:encore )?(?:a classer|non classees?|pas classees?|sans categorie)(?= |$)/,
+      "operations bancaires a classer",
     )
     // « Combien de CDI et de CDD ? » : l'effectif, contrat par contrat.
     .replace(

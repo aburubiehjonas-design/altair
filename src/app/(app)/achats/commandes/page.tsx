@@ -1,3 +1,4 @@
+import { unpricedShort } from "@/lib/purchasing/unpriced-note";
 import { RECENT_ORDERS, moreOrders, ordersShown } from "@/lib/purchasing/order-history";
 import type { Metadata } from "next";
 import { LienIci } from "@/components/ui/lien-ici";
@@ -195,7 +196,7 @@ export default async function OrdersPage({
             groups={[...groups].map(([d, list]) => ({
               day: d,
               label: heading(d, today),
-              rows: list.map(({ order: o, supplierName, establishmentName, late, invoiceId, lineCount }) => {
+              rows: list.map(({ order: o, supplierName, establishmentName, late, invoiceId, lineCount, unpriced }) => {
                 const st = o.status as OrderStatus;
                 const mail = mails.get(o.id) ?? null;
                 const transmit = st === "sent" && needsTransmission(mail) ? mail : null;
@@ -250,6 +251,7 @@ export default async function OrdersPage({
                   invoiceMissing: st === "received" && !invoiceId,
                   // Bon vide (ouvert sans produit) : « Vide » plutôt qu'un 0,00 € qui ressemble à un montant (ACH100-04).
                   amount: lineCount === 0 && st === "draft" ? "Vide" : formatEUR(orderAmountHt(o)),
+                  unpriced: unpricedShort(unpriced),
                   phoneStatus: late
                     ? "En retard"
                     : st === "draft" && o.approvalRequestedAt

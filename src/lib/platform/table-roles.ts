@@ -65,29 +65,34 @@ const WITHOUT_COMMENT: Record<string, string> = {
 const MARK =
   /\bv0\.\d|\b[A-Z]{1,8}(-[A-Z]+)*-?\d+-?\d*\b(?!\s*mois)|\b[A-Z]{2,}(-[A-Z]{2,})+\b|\baudit\b|\b(lots?|tour|chantier) \d|étape \d|demande (du porteur|de Jonas)|^\d{1,2}\/\d{1,2}(\/\d{4})?$/i;
 
-/** Phrase coupée au milieu d'une citation (« Que faire à Paris ? ») : elle s'arrête avant, sans son deux-points. */
-function beforeOpenQuote(text: string): string {
-  const open = text.indexOf("«", text.lastIndexOf("»") + 1);
-  return open < 0 ? text : text.slice(0, open).trimEnd().replace(/:$/, "");
-}
-
 /** La phrase sans ses repères techniques : une parenthèse garde ce qu'elle dit d'autre. */
 export function plainRole(role: string): string {
-  const marked = role
+  const v = role
     .replace(/\s*\(([^()]*)\)/g, (_, inner: string) => {
       const kept = inner.split(/,\s+/).filter((p) => !MARK.test(p));
       return kept.length ? ` (${kept.join(", ")})` : "";
     })
     .replace(/^[A-Z]{1,8}\d*-\d+\s*:\s*/, "")
     .replace(/\s+depuis la v0\.\d+(\.\d+)?/g, "");
-  const v = beforeOpenQuote(marked).trim();
-  return v.charAt(0).toUpperCase() + v.slice(1);
+  return capital(beforeOpenQuote(v).trim());
 }
 
+/** Phrase coupée au milieu d'une citation (« Que faire à Paris ? ») : elle s'arrête avant. */
+function beforeOpenQuote(v: string): string {
+  const open = v.indexOf("«", v.lastIndexOf("»") + 1);
+  return open < 0 ? v : v.slice(0, open).trimEnd().replace(/:$/, "");
+}
+const capital = (v: string) => v.charAt(0).toUpperCase() + v.slice(1);
+
 const SHORT = 140;
+/** Une parenthèse restée ouverte après la coupe s'en va avec ce qu'elle disait. */
+function closed(v: string): string {
+  const open = v.lastIndexOf("(");
+  return open > 0 && !v.includes(")", open) ? v.slice(0, open).trimEnd() : v;
+}
 /** Pour une liste : ce qu'est la table, sans l'explication qui suit le deux-points, coupée à un mot si elle reste longue. */
 export function shortRole(role: string): string {
-  const v = role.split(/ [:;] /)[0]!.replace(/\.$/, "");
+  const v = closed(role.split(/ [:;] /)[0]!).replace(/\.$/, "");
   return v.length <= SHORT ? v : `${v.slice(0, SHORT).replace(/[\s,;(]+\S*$/, "")}…`;
 }
 

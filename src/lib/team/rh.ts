@@ -5,8 +5,10 @@
  * - `watchItems` : ce qui demande une action (fin d'essai, titre de séjour, fin de CDD, visite médicale, CP N-1,
  *   bande d'heures, DPAE, documents à signer). Une alerte n'empêche rien : il planifie librement.
  */
+import { extensionText, type TrialExtension } from "./trial-extension";
 import { D } from "@/lib/finance/decimal";
 import { addMonths } from "./development";
+import { isEmployment } from "./embauches";
 import { addDays, ageOn, fmtHours } from "./planning";
 import { STUDENT_WARN_HOURS, STUDENT_YEAR_HOURS } from "./student-hours";
 import {
@@ -197,6 +199,8 @@ export interface WatchItem {
   date?: string;
   /** Salariés concernés, pour le rappel par notification (C16-112). `since` : date qui distingue deux rappels sans `date`. */
   who?: { id: string; name: string; since?: string }[];
+  /** Gestes séparés d'une ligne regroupée (salariés, journées, pointages) : la durée annoncée sur l'accueil les compte. */
+  n?: number;
 }
 
 export interface WatchEmployee {
@@ -205,6 +209,8 @@ export interface WatchEmployee {
   position: string | null;
   /** Contrat (ou dernier avenant) en cours. */
   contract: { kind: string; startDate: string; endDate: string | null; trialEndDate: string | null } | null;
+  /** Fin d'essai repoussée par les absences (C02-239). */
+  trialExtended?: TrialExtension | null;
   /** Début du premier contrat (ancienneté). */
   hiredOn: string | null;
   /** Contrats qui commencent (racines) sans DPAE enregistrée. */
@@ -228,8 +234,6 @@ export interface WatchEmployee {
   minorStartsOn?: string | null;
   /** Visite de reprise encore à passer après une longue absence ou une maternité (R4624-31, C02-224). */
   returnVisit?: { returnOn: string; before: string } | null;
-  /** Dernier entretien professionnel réalisé. */
-  lastProfessionalReview: string | null;
   /** Documents envoyés pour signature, en attente. */
   pendingSignatures: number;
   /** Lettre de rupture d'essai envoyée, sans date de fin au contrat (C02-158) : jour de l'envoi. */
@@ -300,15 +304,18 @@ export function watchItems(
         href: `${fiche(e.id)}?onglet=contrats`,
         action: "Contrat",
       });
-    else if (c?.trialEndDate && c.trialEndDate >= today) {
-      const n = daysBetween(today, c.trialEndDate);
+    else if (c?.trialEndDate && (e.trialExtended?.end ?? c.trialEndDate) >= today) {
+      // Rappel à la fin d'origine d'abord : décider avant elle reste toujours possible. Passée, la fin repoussée la remplace.
+      const x = e.trialExtended;
+      const on = c.trialEndDate >= today ? c.trialEndDate : x!.end;
+      const n = daysBetween(today, on);
       if (n <= 15)
         out.push({
           key: `essai-${e.id}`,
           severity: n <= 7 ? "rouge" : "orange",
           title: "Fin de période d'essai",
-          date: c.trialEndDate,
-          detail: `${e.name}${e.position ? `, ${e.position}` : ""} · le ${frShort(c.trialEndDate)} (${inDays(n)})`,
+          date: on,
+          detail: `${e.name}${e.position ? `, ${e.position}` : ""} · le ${frShort(on)} (${inDays(n)})${x ? ` · ${on === c.trialEndDate ? extensionText(x) : `${x.days} jour${x.days > 1 ? "s" : ""} d'absence compris`}` : ""}`,
           who: [who],
           href: fiche(e.id),
           action: "Fiche",
@@ -404,7 +411,14 @@ export function watchItems(
     // (RH-01) : sans visite enregistrée, l'alerte restait seulement pendant ces 3 mois et disparaissait au moment précis où la
     // visite devenait en retard. Le délai passé, elle passe en rouge, « en retard ».
     const noVisit = (e: WatchEmployee) =>
-      Boolean(e.contract && !e.medicalVisitDate && !e.medicalVisitNextDue && e.hiredOn && e.contract.kind !== "extra");
+      Boolean(
+        e.contract &&
+        !e.medicalVisitDate &&
+        !e.medicalVisitNextDue &&
+        e.hiredOn &&
+        e.contract.kind !== "extra" &&
+        isEmployment(e.contract.kind),
+      );
     const late = list.filter(
       (e) =>
         e.contract &&
@@ -462,6 +476,7 @@ export function watchItems(
     if (late.length)
       out.push({
         key: "visites-retard",
+        n: late.length,
         severity: "rouge",
         title: "Visite médicale en retard",
         detail: `${plural(late.length, "salarié")} sans visite à jour (${names(late)}) : à convoquer auprès du service de santé au travail`,
@@ -472,6 +487,7 @@ export function watchItems(
     if (visits.length)
       out.push({
         key: "visites",
+        n: visits.length,
         severity: "orange",
         title: "Visite médicale",
         detail: `${plural(visits.length, "salarié")} à convoquer (${names(visits)})`,
@@ -495,6 +511,7 @@ export function watchItems(
   if (split.length)
     out.push({
       key: "fractionnement",
+      n: split.length,
       severity: "bleu",
       title: "Jours de fractionnement à vérifier",
       detail: `${plural(split.length, "salarié")} (${names(split)}) : 1 ou 2 jours de congés en plus, sauf accord d'entreprise ou renonciation écrite`,
@@ -506,6 +523,7 @@ export function watchItems(
   if (owed.length)
     out.push({
       key: "feries-a-verifier",
+      n: owed.length,
       severity: "bleu",
       title: `Jours fériés de ${Number(today.slice(0, 4)) - 1} à vérifier`,
       detail: `${plural(owed.length, "salarié")} (${names(owed)}) : information écrite à donner, puis repos à prendre avant le 30/06 ou jours à payer, sauf s'ils l'ont déjà été`,
@@ -516,6 +534,7 @@ export function watchItems(
   if (doubtful.length)
     out.push({
       key: "cp-a-confirmer",
+      n: doubtful.length,
       severity: "orange",
       title: "Soldes de congés à confirmer",
       detail: `${plural(doubtful.length, "salarié")} avec plus d'une année de reliquat (${names(doubtful)}) : reprendre les soldes du dernier bulletin`,
@@ -528,6 +547,7 @@ export function watchItems(
     const end = periodEndOf(periodStartOf(today));
     out.push({
       key: "cp-n1",
+      n: cpLeft.length,
       severity: "orange",
       title: `CP N-1 à solder avant le ${frShort(end)}`,
       detail: `${plural(cpLeft.length, "salarié")} · ${daysFr(sum)} au total`,
@@ -540,6 +560,7 @@ export function watchItems(
     if (bank.length)
       out.push({
         key: "bande",
+        n: bank.length,
         severity: "bleu",
         title: "Bande d'heures ≠ 0 au 31/12",
         detail: `${plural(bank.length, "salarié")} · à remettre à 0 ou reporter`,
@@ -548,15 +569,14 @@ export function watchItems(
       });
   }
   const unsigned = list.filter((e) => e.pendingSignatures > 0);
-  if (unsigned.length)
+  const waiting = unsigned.reduce((n, e) => n + e.pendingSignatures, 0);
+  if (waiting)
     out.push({
       key: "signatures",
+      n: waiting,
       severity: "bleu",
       title: "Documents non signés",
-      detail: `${plural(
-        unsigned.reduce((n, e) => n + e.pendingSignatures, 0),
-        "document",
-      )} en attente (${names(unsigned)})`,
+      detail: `${plural(waiting, "document")} en attente (${names(unsigned)})`,
       // Pas de page « signatures » : la fiche de la personne, ou l'équipe quand il y en a plusieurs (noms dans le détail).
       href: unsigned.length === 1 ? `${fiche(unsigned[0]!.id)}?onglet=documents` : "/equipe",
       action: "Voir",

@@ -3,6 +3,7 @@ import { normalizePacks } from "@/lib/modules/packs";
 import { BASE_ACHATS_ACTIVE } from "@/lib/purchasing/central";
 import { listEstablishmentGroups } from "@/lib/services/account/establishment-groups";
 import { clientBilling } from "@/lib/services/billing/billing-admin";
+import { canReceiveOffer } from "@/lib/services/billing/billing-run";
 import { PlatformActionError } from "@/lib/services/platform/platform";
 import { clientUsage } from "@/lib/services/platform/platform-accounts";
 import { assistanceHistory, getPlatformClient } from "@/lib/services/platform/platform-admin";
@@ -22,10 +23,11 @@ export async function lireFicheClient(userId: string, id: string) {
   const refs = BASE_ACHATS_ACTIVE && c.modulePacks.includes("achats") ? await listCustomerRefs(userId, id) : null;
   const protectedOrg = c.isTest || c.members.some((m) => m.platformAdmin);
   // Historique des assistances (AD-12) : relu dans le journal du client.
-  const [visits, usage, billing] = await Promise.all([
+  const [visits, usage, billing, sansOffre] = await Promise.all([
     assistanceHistory(userId, id),
     clientUsage(userId, id),
     clientBilling(userId, id),
+    canReceiveOffer(userId, id),
   ]);
   // Qui appeler (AD-11) : le propriétaire (premier inscrit) et les coordonnées de chaque établissement.
   // Un propriétaire désactivé ne répond plus : le suivant d'abord (C14-052).
@@ -41,6 +43,8 @@ export async function lireFicheClient(userId: string, id: string) {
     visits,
     usage,
     billing,
+    /** Inscrit avant l'offre payante : elle peut lui être donnée seul. */
+    sansOffre,
     packs: normalizePacks(c.modulePacks),
     owner,
     allGroups,

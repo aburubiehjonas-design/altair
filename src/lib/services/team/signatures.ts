@@ -31,7 +31,7 @@ import { assertNotAssistance, inAssistance, lecteurReel } from "@/lib/services/c
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
-import { ifSomeoneTold, membersWith, mustReach } from "@/lib/services/core/notification-commun";
+import { ifSomeoneTold, membersWith, mustReach, reachedSomeone } from "@/lib/services/core/notification-commun";
 import { hashToken } from "@/lib/services/core/auth";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { generateHrDocument, type DocOptions } from "@/lib/services/team/hr-documents";
@@ -947,8 +947,8 @@ async function tellManagers(
 ) {
   const name = `${employee.firstName} ${employee.lastName}`.trim();
   const managers = await membersWith(tx, r.organizationId, "team.manage", r.establishmentId, signerUserId);
-  if (!managers.length) return;
-  await dispatchNotification(tx, r.organizationId, managers, {
+  if (!managers.length) return false;
+  const sent = await dispatchNotification(tx, r.organizationId, managers, {
     category: "documents_rh",
     kind: answer === "signe" ? "document_signe" : "document_refuse",
     title: answer === "signe" ? `Document signé par ${name}` : `Signature refusée par ${name}`,
@@ -956,6 +956,7 @@ async function tellManagers(
     href: `/equipe/${r.employeeId}?onglet=documents`,
     email: false,
   });
+  return reachedSomeone(sent);
 }
 
 /** Vérifie le code, scelle le PDF, le range sur la fiche et envoie l'exemplaire signé aux deux parties. */
@@ -1178,7 +1179,7 @@ export async function refuseSignature(loc: Locator, note: string | null, meta: M
   const { e } = await employeeOf(r, dbx);
   const refusalNote = note?.trim().slice(0, 500) || null;
   const cfg = await activeMailConfig(r.organizationId, dbx);
-  await dbx.transaction(async (tx) => {
+  const told = await dbx.transaction(async (tx) => {
     // Garde sur le statut : un refus concurrent d'une signature (ou d'une annulation) ne l'écrase pas.
     const [done] = await tx
       .update(schema.signatureRequests)
@@ -1186,8 +1187,9 @@ export async function refuseSignature(loc: Locator, note: string | null, meta: M
       .where(and(eq(schema.signatureRequests.id, r.id), eq(schema.signatureRequests.status, "en_attente")))
       .returning({ id: schema.signatureRequests.id });
     if (!done) throw new SignatureError("Cette demande de signature n'est plus en attente.");
-    if (cfg)
-      await enqueueMail(
+    const mailed =
+      !!cfg &&
+      (await enqueueMail(
         tx,
         r.organizationId,
         {
@@ -1201,8 +1203,8 @@ export async function refuseSignature(loc: Locator, note: string | null, meta: M
           }),
         },
         cfg,
-      );
-    await tellManagers(tx, r, e, "refuse", e.userId);
+      ));
+    const reached = await tellManagers(tx, r, e, "refuse", e.userId);
     await writeAudit(tx, {
       organizationId: r.organizationId,
       userId: "ctx" in loc ? loc.ctx.userId : e.userId,
@@ -1212,6 +1214,7 @@ export async function refuseSignature(loc: Locator, note: string | null, meta: M
       ip: meta.ip,
       after: { id: r.id },
     });
+    return mailed || reached;
   });
-  return { organizationId: r.organizationId };
+  return { organizationId: r.organizationId, told };
 }

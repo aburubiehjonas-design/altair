@@ -19,6 +19,7 @@ import { deleteEmployeeFile, uploadEmployeeFileDetailed } from "@/lib/services/t
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { postedAbsencesText } from "@/lib/team/planning";
 import { describeParts } from "@/lib/team/access-parts";
+import { publicOrigin } from "@/lib/http/public-origin";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
 
@@ -37,9 +38,7 @@ const accessInput = (f: FormData): EmployeeAccessKind | string[] =>
 
 /** Adresse publique du site pour le lien d'invitation (variable d'environnement, sinon l'hôte de la requête). */
 async function origin() {
-  if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, "");
-  const h = await headers();
-  return `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
+  return publicOrigin(await headers());
 }
 
 export async function grantAccessAction(_p: FormState, f: FormData): Promise<FormState> {

@@ -260,10 +260,10 @@ describe("documents longs et lourds", () => {
       ],
       {},
     );
-    const { diff, visual } = r.data as { diff: { page: number }[]; visual: { page: number; ratio: number }[] };
+    const { diff, visual } = r.data as { diff: { page: number }[]; visual: { page: number; changed: boolean }[] };
     expect(diff.map((d) => d.page)).toEqual([3]);
     expect(visual.map((v) => v.page)).toEqual([1, 2, 4, 5, 6, 7]);
-    expect(visual.every((v) => v.ratio === 0)).toBe(true);
+    expect(visual.every((v) => !v.changed)).toBe(true);
     expect(r.notes.join(" ")).toMatch(/Ajoutées : page 3\./);
   }, 30_000);
   it("images PNG : une image opaque et une transparente gardent leurs couleurs", async () => {

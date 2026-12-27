@@ -14,7 +14,7 @@ import {
 } from "@/lib/team/templates";
 import { chainToday } from "@/lib/team/hr";
 import { missingFor, trialRenewalBlocked } from "@/lib/team/documents";
-import { renewedTrialEnds } from "@/lib/services/team/trial-renewals";
+import { renewedTrialEnds, trialExtension } from "@/lib/services/team/trial-renewals";
 
 import {
   HrDocumentError,
@@ -80,11 +80,15 @@ export async function inputDocument(g: DocRequest): Promise<{ blocks: Block[]; t
     if (!root.trialEndDate) throw new HrDocumentError("Le contrat ne prévoit pas de période d'essai.");
     const renewed = (await renewedTrialEnds(ctx.organizationId, [root], dbx)).get(root.id) ?? null;
     const trialEnd = renewed ?? root.trialEndDate;
-    if (trialEnd < t) throw new HrDocumentError("La période d'essai est déjà terminée.");
+    const away = kind === "fin_essai" ? await trialExtension(ctx.organizationId, root, trialEnd, t, dbx) : null;
+    const longer = away?.longer;
+    const lastDay = longer?.end ?? trialEnd;
+    if (lastDay < t) throw new HrDocumentError("La période d'essai est déjà terminée.");
+    if (away?.refused) throw new HrDocumentError(away.refused);
     if (kind === "fin_essai") {
-      if (!options.endDate || !isCalendarDay(options.endDate) || options.endDate < t || options.endDate > trialEnd)
+      if (!options.endDate || !isCalendarDay(options.endDate) || options.endDate < t || options.endDate > lastDay)
         throw new HrDocumentError("Date de fin : entre aujourd'hui et la fin de la période d'essai.");
-      blocks = trialEndDoc(employer, person, toData(root), options.endDate, now, renewed);
+      blocks = trialEndDoc(employer, person, toData(root), options.endDate, now, renewed, longer ?? null);
     } else {
       const refused = renewed ? RENEWED_ONCE : trialRenewalBlocked(root);
       if (refused) throw new HrDocumentError(refused);

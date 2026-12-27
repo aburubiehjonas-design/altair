@@ -10,14 +10,12 @@ import {
   PLATFORM_FALLBACK_NEW_PER_HOUR,
   PLATFORM_FALLBACK_PER_HOUR,
   activeMailConfig,
-  canResend,
   fallbackLimits,
   senderLabel,
-  deliverOutbox,
   enqueueMailId,
-  retryFailedMails,
   teamMailConfig,
 } from "@/lib/services/core/mail";
+import { canResend, deliverOutbox, retryFailedMails } from "@/lib/services/core/mail-envoi";
 import { inviteMember, resendInvite } from "@/lib/services/account/members";
 import { runBounces } from "@/lib/services/core/mail-retours";
 import { dispatchNotification } from "@/lib/services/core/notification-center";

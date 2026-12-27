@@ -309,7 +309,7 @@ describe("aide : sur la page ouverte", () => {
     expect(slugs(`/administratif/pannes/${id}`)[0]).toBe("suivre-une-panne");
     expect(slugs(`/achats/commandes/${id}`)).toContain("annuler-une-commande");
     expect(slugs(`/achats/commandes/recurrentes/${id}`)[0]).toBe("programmer-une-commande-habituelle");
-    expect(slugs(`/administration/societes/${id}/supprimer`)[0]).toBe("supprimer-un-restaurant");
+    expect(slugs(`/administration/societes/${id}/supprimer`)[0]).toBe("supprimer-une-societe");
     expect(slugs(`/equipe/conges/${id}`)[0]).toBe("corriger-un-solde-de-conges");
     expect(slugs(`/equipe/${id}?onglet=documents`)[0]).toBe("faire-signer-un-contrat");
   });
@@ -336,6 +336,15 @@ describe("aide : sur la page ouverte", () => {
     const vue = HELP_GUIDES.filter((g) => g.slug === "relier-pennylane");
     expect(guidesForPage("/finance/factures", vue).map((g) => g.slug)).toEqual(["relier-pennylane"]);
     expect(guidesForPage("/finance/factures", [])).toEqual([]);
+  });
+  it("tour 89 : le geste principal d'une page vient en premier", () => {
+    const first = (p: string) => guidesForPage(p, HELP_GUIDES)[0]?.slug;
+    expect(first("/marketing")).toBe("envoyer-une-newsletter");
+    expect(first("/achats/mercuriales")).toBe("comparer-les-prix");
+    expect(first("/haccp/temperatures")).toBe("relever-les-temperatures");
+    expect(first("/haccp/receptions")).toBe("controler-une-livraison");
+    expect(first("/stocks/transferts")).toBe("transferer-un-produit");
+    expect(first("/finance/charges")).toBe("ajouter-une-charge-fixe");
   });
   it("les listes choisies citent des guides et des pages qui existent", () => {
     for (const [page, list] of Object.entries(PAGE_GUIDES)) {

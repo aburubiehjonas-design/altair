@@ -89,6 +89,11 @@ afterAll(async () => {
 
 const docs = async () => (await availableDocuments(A.ctx, emp)).filter((d) => d.kind.endsWith("_essai"));
 const breakOff = () => generateHrDocument(A.ctx, emp, "fin_essai", contractId, undefined, { endDate: today });
+const certificate = async () => {
+  const { getDocumentProxy, extractText } = await import("unpdf");
+  const { bytes } = await generateHrDocument(A.ctx, emp, "attestation", null);
+  return (await extractText(await getDocumentProxy(new Uint8Array(bytes)), { mergePages: true })).text;
+};
 
 it("en attente ou signé après la fin de l'essai : l'essai est terminé", async () => {
   for (const [status, on] of [
@@ -124,13 +129,52 @@ it("signé à temps : rupture possible, second renouvellement refusé, rappel et
   expect((await breakOff()).bytes.length).toBeGreaterThan(1000);
   expect((await myProfile(A.ctx))!.trialEndDate).toBe(renewedEnd);
   // C12-207 : l'attestation remise à une banque ou un bailleur ne dit pas l'essai validé tant qu'il court.
-  const { getDocumentProxy, extractText } = await import("unpdf");
-  const { bytes } = await generateHrDocument(A.ctx, emp, "attestation", null);
-  const { text } = await extractText(await getDocumentProxy(new Uint8Array(bytes)), { mergePages: true });
+  const text = await certificate();
   expect(text).toMatch(/toujours\s+en\s+période\s+d.essai/);
   expect(text).not.toMatch(/validée\s+à\s+son\s+terme/);
   const watch = (await rhWatch(A.ctx, est, addDays(renewedEnd, -5))).items.find((i) => i.key === `essai-${emp}`);
   expect(watch?.date).toBe(renewedEnd);
+});
+
+it("absences pendant l'essai : fin repoussée d'autant, rupture possible jusque-là (C02-239)", async () => {
+  await sign("annule", null);
+  const P = schema.planningAbsences;
+  const post = (dates: string[], kind: "maladie" | "accident_travail") =>
+    db
+      .insert(P)
+      .values(
+        dates.map((date) => ({ organizationId: A.org.id, employeeId: emp, date, kind, createdBy: A.ctx.userId })),
+      );
+  expect(await docs()).toEqual([]);
+  const late = Math.round((Date.parse(today) - Date.parse(trialEnd)) / 86_400_000);
+  await post(
+    Array.from({ length: late + 3 }, (_, i) => addDays(start, 10 + i)),
+    "maladie",
+  );
+  const longer = addDays(trialEnd, late + 3);
+  const found = await docs();
+  expect(found.map((d) => d.kind)).toEqual(["fin_essai"]);
+  expect(found[0]!.detail).toContain(`fin repoussée au ${fr(longer)} par ${late + 3} jours d'absence`);
+  expect((await myProfile(A.ctx))!.trialEndDate).toBe(longer);
+  const vue = { view: viewOf({ modulePacks: PACKS.map((p) => p.code) }), isDemo: false };
+  expect(
+    (await repondre(A.ctx, "Quand finit la période d'essai de Léa ?", vue, null, new Date())).blocs[0]!.texte,
+  ).toBe(
+    `La période d'essai de Léa Fictive, prévue jusqu'au ${fr(trialEnd)}, est repoussée au ${fr(longer)} par ${late + 3} jours d'absence.`,
+  );
+  expect((await breakOff()).bytes.length).toBeGreaterThan(1000);
+  await expect(generateHrDocument(A.ctx, emp, "renouvellement_essai", contractId)).rejects.toThrow(/déjà terminée/);
+  // L'essai court encore : l'attestation ne le dit pas validé (C12-207).
+  expect(await certificate()).toMatch(/toujours\s+en\s+période\s+d.essai/);
+  const item = async (on: string) => (await rhWatch(A.ctx, est, on)).items.find((i) => i.key === `essai-${emp}`);
+  expect((await item(addDays(trialEnd, -2)))?.date).toBe(trialEnd);
+  expect((await item(today))?.date).toBe(longer);
+  // Accident du travail aujourd'hui : pas de rupture pendant l'arrêt (C02-240).
+  await post([today], "accident_travail");
+  expect((await docs())[0]!.blocked).toMatch(/accident du travail/);
+  await expect(breakOff()).rejects.toThrow(/sauf faute grave/);
+  await db.delete(P).where(eq(P.employeeId, emp));
+  await sign("signe", addDays(trialEnd, -3));
 });
 
 it("lettre de rupture envoyée sans date de fin au contrat : rappel, jusqu'à la fin saisie ou l'annulation (C02-158)", async () => {

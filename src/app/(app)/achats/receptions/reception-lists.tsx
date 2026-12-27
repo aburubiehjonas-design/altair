@@ -27,6 +27,8 @@ export interface ReceptionView {
   logo: number | null;
   /** Montant HT déjà mis en forme. */
   total: string;
+  /** « hors 1 prix à confirmer », ou vide. */
+  unpriced: string;
   /** Pastille de la carte téléphone (« Prévue le 3 janvier »…). */
   chip: string;
   /** Colonne « Commandée le ». */
@@ -173,6 +175,7 @@ function ReceptionTable({ rows, multi }: { rows: { o: ReceptionView; day: string
                 <td className="num px-3 py-4 text-right">
                   <span className="text-base font-bold">{o.total}</span>
                   <span className="block text-xs text-muted">HT</span>
+                  {o.unpriced && <span className="block text-xs text-warning">{o.unpriced}</span>}
                 </td>
                 <td className="pr-4 text-muted">
                   <ChevronRight className="h-5 w-5" aria-hidden />
@@ -228,7 +231,10 @@ const ReceptionCard = memo(function ReceptionCard({ o, multi }: { o: ReceptionVi
             </span>
           </div>
           <div className="mt-2 flex shrink-0 items-baseline justify-between gap-3 sm:mt-0 sm:block sm:text-right">
-            <p className="num text-lg font-bold">{o.total}</p>
+            <p className="num text-lg font-bold">
+              {o.total}
+              {o.unpriced && <span className="block text-xs font-normal text-warning">{o.unpriced}</span>}
+            </p>
             <p className="text-sm text-muted">
               {/* Le jour de réception est déjà le titre du groupe : au téléphone, « Reçue » suffit. */}
               {o.state === "recue" && <span className="sm:hidden">Reçue · </span>}

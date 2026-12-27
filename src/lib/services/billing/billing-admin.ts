@@ -276,7 +276,7 @@ async function act(
 }
 
 /** Plus longue période gratuite accordée d'un geste : une faute de frappe sur l'année ne donne pas dix ans. */
-const MAX_FREE_DAYS = 366;
+export const MAX_FREE_DAYS = 366;
 
 /** Change la fin de la période gratuite (geste commercial, ou entreprise reconnue à tort) : elle va jusqu'à la fin du mois choisi. */
 export function setFreeUntil(

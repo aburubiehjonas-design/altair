@@ -91,6 +91,7 @@ describe("fin de mois : extras et contingent", async () => {
   const { monthChecks } = await import("@/lib/team/month-close");
   const base = {
     establishmentId: "x",
+    month: "2026-12",
     plannedOnly: [],
     pendingClock: 0,
     noShows: [],
