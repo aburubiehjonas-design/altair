@@ -6268,6 +6268,20 @@ const USAGES: readonly RegleDite[] = [
   // « On peut servir un tartare ? », puis « et à un enfant ? » (C15-1517).
   {
     si: [
+      mots("quand|quelle date|date de fin|fin"),
+      mots("prets?|credits?|emprunts?"),
+      mots("finit|fini|termine\\w*|fin|solde\\w*|rembourse\\w*|dernier\\w*"),
+    ],
+    sauf: mots("impots?|tva|avoir|avoirs|fournisseurs?|salariee?s?|materiel|combien|stock"),
+    dit: {
+      titre: "Fin d'un prêt",
+      texte:
+        "La date est sur le tableau d'amortissement remis par votre banque, à la dernière ligne. Il est souvent dans votre espace bancaire en ligne, avec le contrat de prêt. Ce tableau n'est pas dans ALTAIR. Pour ce qu'il reste à rembourser, demandez « Combien il me reste à rembourser sur mon prêt ? ».",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
       mots("tartares?|carpaccios?|viande crue|steak (?:cru|bleu|saignant)"),
       mots("enfants?|bebe|petits?|gamins?|enceintes?|agees?"),
     ],

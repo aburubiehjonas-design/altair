@@ -11,6 +11,8 @@ import {
   saveInventoryCounts,
   validateInventory,
 } from "@/lib/services/purchasing/stock";
+import { getOperatingResult } from "@/lib/services/steering/reporting";
+import { Money } from "@/lib/finance";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 /** Produit reclassé d'alimentaire en boissons : stock et achats restent dans la même catégorie (CMD-344). */
@@ -67,4 +69,9 @@ it("CMD-344 : les achats suivent la catégorie de la fiche ; une ligne sans prod
   expect(of("beverage")).toEqual(["10.00", "20.00", "6.00", "24.00"]);
   expect(of("food")).toEqual(["0.00", "20.00", "0.00", "20.00"]);
   expect(total.consumption.toFixed()).toBe("44.00");
+
+  // C19-390 : le résultat estimé suit la même règle que la page Stocks.
+  const r = await getOperatingResult(A.ctx, [est], { from: "2026-11-02", to: "2026-11-30" });
+  const charge = (c: string) => Money.of(r.chargesByCategory.find((x) => x.category === c)!.amountHt).toFixed();
+  expect([charge("beverage"), charge("food")]).toEqual(["24.00", "20.00"]);
 });
