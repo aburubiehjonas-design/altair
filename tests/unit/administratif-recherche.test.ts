@@ -104,5 +104,6 @@ describe("intitulés de contrat et fiche de poste (C05-160)", () => {
     expect(positionKey("Chef de cuisine")).not.toBe(positionKey("Chef de partie"));
     expect(positionKey("Commis de salle")).not.toBe(positionKey("Commis de cuisine"));
     expect(positionKey("H/F")).not.toBe("");
+    expect(positionKey("Chef pâtissière")).toBe(positionKey("Chef pâtissier"));
   });
 });
