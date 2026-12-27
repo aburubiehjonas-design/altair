@@ -356,6 +356,16 @@ const URGENCES: readonly RegleDite[] = [
       },
     },
   },
+  // « Il respire », après un évanouissement : le tourner sur le côté.
+  {
+    si: [mots("position laterale(?: de securite)?|pls")],
+    sauf: mots("formation|affiche"),
+    dit: {
+      titre: "Une personne évanouie qui respire",
+      texte:
+        "Appelez le 15 ou le 112 si ce n'est pas fait. Tournez-la doucement sur le côté, en bloc, la tête en arrière et la bouche ouverte vers le sol pour qu'elle ne s'étouffe pas. Pliez la jambe du dessus pour la caler. Couvrez-la et regardez son ventre se soulever sans la quitter des yeux. Si elle ne respire plus, remettez-la sur le dos et commencez le massage cardiaque, guidé par les secours. Après une chute ou un choc, demandez au 15 avant de la bouger.",
+    },
+  },
   {
     si: [
       mots(

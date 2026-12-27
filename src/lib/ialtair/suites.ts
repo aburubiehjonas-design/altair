@@ -4819,6 +4819,129 @@ const APRES_UNE_REGLE: readonly {
     dite: /(?<= |^)(?:prix|combien|coute|tarif)(?= |$).*(?<= |^)(?:fournisseurs?|kilo|achat)(?= |$)/,
     question: "comparer un prix chez un autre fournisseur",
   },
+  // Tour 109. « Un client s'est évanoui », puis « il respire » : comment le tourner et le surveiller.
+  {
+    mots: seule(
+      "(?:oui |mais |et )?(?:il |elle |la personne |le client |la cliente )(?:respire|respire encore|respire bien|est vivante?)(?: (?:encore|toujours|normalement))?",
+    ),
+    dite: /(?<= |^)(?:evanoui\w*|inconsciente?|perdu connaissance|tombee? dans les pommes|reagit (?:plus|pas)|repond (?:plus|pas)|malaise)(?= |$)/,
+    question: "position laterale de securite",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:c est |la plaie est |elle est |la coupure est )?(?:tres |assez |vraiment )?(?:profonde?|ouverte|ca saigne (?:beaucoup|fort))",
+    ),
+    dite: /(?<= |^)(?:coupee?|coupure|entaille|plaie)(?= |$)/,
+    question: "une coupure profonde",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?(?:peux |peut |dois |doit )?(?:enlever|retirer|supprimer|mettre) (?:quelqu un|une personne|un serveur|un cuisinier|qui)(?: (?:du planning|en repos))?|(?:et )?(?:j en |on en )enleve (?:un|une|qui)",
+    ),
+    dite: /(?<= |^)(?:equipe|personnel|masse salariale|planning|monde)(?= |$)|^c est trop$/,
+    question: (_, d) =>
+      `j ai assez de monde ${/(?<= |^)(?:demain|ce soir|ce midi|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|la semaine prochaine)(?= |$)/.exec(d)?.[0] ?? "cette semaine"}`,
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:il (?:me |nous )?faut |j ai besoin d |je dois demander |on a besoin d )(?:une? )?(?:autorisations?|permis|declaration)(?: (?:de la mairie|pour ca))?|(?:et )?j ai le droit",
+    ),
+    dite: /(?<= |^)(?:karaoke|concert|dj|soiree|musiciens?|groupe de musique)(?= |$)/,
+    question: "organiser une soiree musicale au restaurant",
+  },
+  // « Mes ventes de vin baissent », puis « depuis quand ? », « je fais quoi ? ».
+  {
+    mots: seule("(?:et )?depuis (?:quand|combien de temps)"),
+    dite: /^(?:mes |les )?ventes de (?!(?:midi|soir|jour|nuit)(?= |$))[a-z]+ (?:baissent|diminuent|chutent|reculent|augmentent|montent)/,
+    question: (_, d) => `mes ventes de ${/ventes de ([a-z]+)/.exec(d)?.[1]} par mois`,
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )(?:fais|fait|peux faire|dois faire) quoi|(?:et )?que faire|(?:et )?comment (?:les |le |en )?(?:faire remonter|remonter|vendre plus|relancer)",
+    ),
+    dite: /^(?:mes |les )?ventes de (?!(?:midi|soir|jour|nuit)(?= |$))[a-z]+ (?:baissent|diminuent|chutent|reculent|par mois)/,
+    question: (_, d) => `comment vendre plus de ${/ventes de ([a-z]+)/.exec(d)?.[1]}`,
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?(?:fais |fait |peux |peut )?(?:comment )?(?:pour )?(?:le |les )?(?:corriger|modifier|rectifier|ajouter)(?: (?:le |un |son )?(?:pointage|oubli))?(?: comment)?",
+    ),
+    dite: /(?<= |^)point(?:e|er|age|ages)(?= |$)/,
+    question: "comment corriger un pointage",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?(?:le |la )?(?:trouve|trouver|recupere|telecharge) ou|(?:et )?(?:il |c )est ou|(?:et )?qui (?:le |me le )?(?:fait|donne)",
+    ),
+    dite: /(?<= |^)(?:bilans?|liasse)(?= |$)/,
+    question: "mon bilan comptable pour la banque",
+  },
+  // « Assez de monde pour le réveillon ? », puis « combien de couverts d'habitude ce soir-là ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:on |je )?(?:fait |fais |a fait |ai fait )?combien de (?:couverts|clients|monde)(?: (?:on fait|d habitude|l an dernier|en general))*(?: (?:ce soir la|ce jour la))?(?: d habitude| l an dernier)?",
+    ),
+    dite: /(?<= |^)(?:reveillon|saint sylvestre|31 decembre)(?= |$)/,
+    question: "combien de couverts la saint sylvestre l an dernier",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:pour |a |aux |chez )(?:un |une |les |des )?(?:enfants?|bebe|petits?|femme enceinte|femmes enceintes|personnes? agees?)",
+    ),
+    dite: /(?<= |^)(?:hache\w*|hachee\w*|burgers?)(?= |$)/,
+    question: "je peux servir un steak hache saignant a un enfant",
+  },
+  // « Un client a glissé », puis « il veut porter plainte ».
+  {
+    mots: seule(
+      "(?:et |mais )?(?:il |elle |le client |la cliente )(?:veut|va|menace de|a|dit qu il va) (?:de )?(?:porter|porte) plainte|(?:et )?(?:il |elle )(?:reclame|veut|demande) (?:de l argent|une indemnisation|des dommages)",
+    ),
+    dite: /(?<= |^)(?:clients?|clientes?|glisse\w*|tombee?|blessee?|malade)(?= |$)/,
+    question: "un client veut porter plainte",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:ca fait |c est )?combien de (?:fois|retards)( (?:ce mois ci|cette semaine|cette annee|le mois dernier))?",
+    ),
+    dite: /^(?!(?:il|elle|on|qui|un|une|le|la|mon|ma) )[a-z]{3,} (?:est |arrive )(?:toujours |souvent |encore |tout le temps )*en retard(?= |$)/,
+    question: (m, d) => `combien de retards de ${d.split(" ")[0]}${m[1] ?? " ce mois ci"}`,
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?(?:les |la |le )?(?:mets|met|mettre|coupe|arrete)(?: (?:en pause|pause))?(?: comment)?|(?:et )?comment (?:je |on )?(?:les |la |le )?(?:mets|met|mettre|coupe|couper|arreter?)(?: en pause)?",
+    ),
+    dite: /(?<= |^)(?:uber|deliveroo|just eat|plateformes?)(?= |$)/,
+    question: "suspendre une plateforme de livraison",
+  },
+  // « Le contrôleur est là », puis « il demande les températures ».
+  {
+    mots: seule(
+      "(?:et )?(?:il |elle |le controleur )?(?:demande|veut|veut voir|reclame|regarde) (?:les |la |le |l |des )?(?:temperatures?|releves?|tracabilite|etiquettes?|nettoyage|huiles?|documents?|papiers?)(?: .+)?|(?:et )?(?:l |les )?attestations? (?:d |de formation )?hygiene",
+    ),
+    dite: /(?<= |^)(?:controleu\w*|controle|inspect\w*|ddpp|services? veterinaires?)(?= |$)/,
+    question: "montrer les temperatures au controleur",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?(?:peux |peut |dois |doit )?(?:le |la |les |l )?(?:refuse|refuser|renvoie|renvoyer|rends|rendre)(?: au livreur)?",
+    ),
+    dite: /(?<= |^)(?:livr\w*|livraison)(?= |$)/,
+    question: "je peux refuser une livraison",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?(?:previens|dois prevenir|previent|dis a) qui|(?:et )?qui (?:je |on |il faut )?(?:dois )?prevenir",
+    ),
+    dite: /(?<= |^)(?:horaires|heures) d ouverture(?= |$)/,
+    question: "annoncer de nouveaux horaires d ouverture",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:il |ca |c )?(?:vaut|est a|se vend) combien|(?:et )?(?:a )?combien (?:il |ca )?(?:vaut|le vendre)|(?:et )?quel prix",
+    ),
+    dite: /(?<= |^)(?:vendre|ceder) (?:mon |le |ma )?(?:restaurant|fonds|affaire|etablissement|commerce|brasserie|bar)(?= |$)/,
+    question: "combien vaut mon restaurant",
+  },
 ];
 export function relireApresUneRegle(texte: string, derniere: string): string | null {
   for (const x of APRES_UNE_REGLE) {

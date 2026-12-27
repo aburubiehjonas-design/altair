@@ -2166,6 +2166,31 @@ const TROIS_MOIS = new RegExp(
 
 /** Des questions entières reposées avant toute lecture : le calcul, les limites et l'Aide les lisent aussi avec ces mots. */
 const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // Tour 109. « Combien coûte mon équipe ce week-end ? » : les horaires posés, et non le week-end passé ni toute la semaine.
+  [
+    /^(?:combien (?:me |nous )?(?:va (?:me |nous )?)?coute(?:r|ra)? |cout (?:de |du )|(?:le |la |mon |l )(?=(?:planning|equipe|personnel).* combien$))(?:le |la |l |mon |notre )?(?:planning|equipe|personnel) (?:de |du |pour )?(?:le |ce )?week end(?: prochain)?(?: (?:me |nous |va me )?coute(?:r|ra)? combien)?$/,
+    "masse salariale du prochain week end",
+  ],
+  // « Le steak haché, je le cuis comment ? » : la règle de cuisson, et non un guide.
+  [
+    /^(?:le |la |les |un |des |mon |mes )?(?:steaks? haches?|viandes? hachees?|burgers?)(?: (?:je |on |il |ca )(?:le |la |les |se )?(?:cuis|cuit|faut cuire))? (?:comment|combien de temps|a combien|a quelle temperature)$|^(?:la )?cuisson (?:du |d un |des |de la )(?:steaks? haches?|viandes? hachees?|burgers?)$|^comment (?:je |on )?(?:cuire|cuis|cuit) (?:le |la |les |un |des )?(?:steaks? haches?|viandes? hachees?|burgers?)$/,
+    "je peux servir un steak hache saignant",
+  ],
+  // « Combien je dépense en emballages ? » : les achats de ce produit, et non toutes les charges.
+  [
+    /^combien (?:je |on |nous )(?:depense|depensons|mets) (?:en |pour (?:les |des |l |le |la )?)(emballages?|serviettes?|sacs?|barquettes?|gants?|produits? (?:d entretien|menagers?)|vaisselle jetable|papier)( .+)?$/,
+    (m) => `achats de ${m[1]}${m[2] ?? " ce mois ci"}`,
+  ],
+  // « On a trop de monde au planning ? » : le même calcul que « j'ai assez de monde ? ».
+  [
+    /^(?:est ce que )?(?:on a |j ai |il y a |nous avons )trop de (?:monde|personnel|personnes|serveurs|cuisiniers)(?: (?:au planning|prevus?))?(?: (ce soir|ce midi|demain|aujourd hui|cette semaine|la semaine prochaine|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)))?$/,
+    (m) => `j ai assez de monde ${m[1] ?? "cette semaine"}`,
+  ],
+  // « Ma banque me demande mon bilan » : le document, et non le solde du compte.
+  [
+    /^(?:ma |la |le )?(?:banque|banquier|conseiller|assurance|proprietaire|bailleur) (?:me |nous |m )?(?:demande|reclame|veut|voudrait) (?:voir )?(?:mon |le |mes |les |nos |notre |un )?(?:bilans?|comptes?|liasse(?: fiscale)?)(?: (?:comptables?|annuels?))?$/,
+    "mon bilan comptable pour la banque",
+  ],
   // Tour 108. « Mon CA de décembre va être bon ? » : ce qui est prévu à la fin du mois.
   [
     /^(?:est ce que )?(?:mon |le |notre )?(?:ca|chiffre(?: d affaires)?|mois)(?: (?:de |d )(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre))? (?:va |devrait )(?:etre |finir )(?:bon|bien|mauvais|correct|meilleur)$/,

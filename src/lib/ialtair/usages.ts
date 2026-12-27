@@ -5485,6 +5485,64 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Tour 109.
+  {
+    si: [
+      mots(
+        "organiser une soiree musicale|(?:faire|organiser|proposer|prevoir|lancer) (?:un |une |des |le |la )?(?:soirees? )?(?:karaokes?|concerts?|dj|soirees? (?:dj|musicales?|concert|dansantes?))",
+      ),
+    ],
+    sauf: mots("combien|vend\\w*|ventes?|ce soir la"),
+    dit: {
+      titre: "Une soirée karaoké ou un concert",
+      texte:
+        "Déclarez la musique à la Sacem avant la soirée. Demandez à la mairie s'il faut une autorisation, surtout si vous fermez plus tard que l'heure permise ou si vous utilisez la rue. Si vous faites de la musique forte souvent, il faut une étude du bruit par un bureau d'études. Respectez le nombre de personnes permis dans la salle et gardez les sorties libres. Un artiste payé se déclare, comme tout salarié. Prévenez les voisins et fermez portes et fenêtres.",
+      source: {
+        label: "ARS Île-de-France, lieux diffusant des sons amplifiés",
+        url: "https://www.iledefrance.ars.sante.fr/les-lieux-diffusant-des-sons-amplifies-ldsa",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:suspendre|mettre en pause|couper|arreter) (?:une |les |la |ma )?(?:plateformes?(?: de livraison)?|uber(?: eats)?|deliveroo|just eat)|mettre (?:uber(?: eats)?|deliveroo|just eat|les plateformes) en pause",
+      ),
+    ],
+    dit: {
+      titre: "Mettre une plateforme en pause",
+      texte:
+        "Cela se fait sur la tablette ou l'application de la plateforme, pas dans ALTAIR. Cherchez l'état du restaurant, choisissez une pause courte, puis vérifiez que le restaurant est bien fermé dans l'application des clients. Vous pouvez aussi allonger le temps de préparation annoncé : les commandes ralentissent sans s'arrêter. Pensez à rouvrir après le service.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "annoncer de nouveaux horaires|(?:change\\w*|nouveaux?) (?:mes |les |d )?horaires? d ouverture.* (?:prevenir|previens|annoncer|dire)|(?:prevenir|annoncer).* horaires? d ouverture",
+      ),
+    ],
+    dit: {
+      titre: "Annoncer de nouveaux horaires",
+      texte:
+        "L'équipe d'abord : donnez le nouveau planning au moins 15 jours avant, sauf accord ou urgence, et vérifiez les heures des contrats. Ensuite Google, votre site, les plateformes de livraison et de réservation, et l'affiche sur la porte. Prévenez aussi vos fournisseurs, pour l'heure des livraisons. Si vous ouvrez plus tard le soir, vérifiez l'heure de fermeture permise dans votre ville.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      /^(?:j |on |je vais |nous )?(?:ouvre|ouvrir|ouvrons)(?: (?:mon |un |le |notre )?(?:premier |nouveau )?restaurant)? (?:dans|en|le|la|bientot)(?= |$)(?! (?:dimanche|lundi|soir|midi|samedi|nouveau))(?=.*(?:semaines?|mois|jours|bientot)).*$|^(?:que |qu est ce qu il |il |quoi )?(?:me )?faut(?: il)?(?: quoi)? pour ouvrir (?:un |mon |son )restaurant$|^(?:check ?list|demarches|obligations|papiers) (?:pour (?:l )?)?(?:ouvrir|ouverture) (?:d )?(?:un |mon |du )?restaurant$/,
+    ],
+    dit: {
+      titre: "Avant d'ouvrir le restaurant",
+      texte:
+        "Vérifiez cette liste : la société inscrite et l'assurance signée, le permis d'exploitation et la licence si vous servez de l'alcool, la déclaration à la DDPP pour l'hygiène, une personne formée à l'hygiène, le plan HACCP, les extincteurs et l'accord de sécurité de la mairie, la caisse, l'affichage des prix et des allergènes, les contrats et les déclarations d'embauche. Certaines démarches prennent plusieurs semaines : commencez par la mairie. Faites un service d'essai avec des proches avant le jour J.",
+      page: { href: "/administratif", label: "Ouvrir Administratif" },
+      certitude: "partielle",
+    },
+  },
   // Tour 108.
   {
     si: [mots("travailler sans un appareil en panne")],
