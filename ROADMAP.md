@@ -1,6 +1,6 @@
 # Feuille de route
 
-**27/12/2026 (v0.14250.0)** : Sécurité, tours 105 à 107 : une panne revenue se rouvre depuis « Signaler une panne », contrôles et formations reconnus malgré l'orthographe.
+**27/12/2026 (v0.2943.0)** : Sécurité, tours 105 à 107 : une panne revenue se rouvre depuis « Signaler une panne », contrôles et formations reconnus malgré l'orthographe.
 
 **27/12/2026 (v0.2931)** : Marketing, tours 87 à 89 : un responsable voit les clients inscrits par la carte de fidélité ; le rapport du mois compte la fidélité et la publicité.
 
