@@ -5,6 +5,7 @@ import { chiffresTelephone } from "@/lib/format/sans-accent";
 import { type DB } from "@/lib/db/pool";
 import { logged } from "@/lib/fallback";
 import { avecLieu } from "@/lib/home/lieu";
+import { distinguer } from "@/lib/search/homonymes";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { resolveEstablishmentScope } from "@/lib/services/core/scope";
@@ -66,7 +67,11 @@ export const frDate = (iso: string) => iso.split("-").reverse().join("/");
 export const likePattern = (term: string) => `%${term.replace(/[%_\\]/g, (x) => `\\${x}`)}%`;
 
 /** Résultat trouvé, avec son restaurant quand il en a un. */
-export type FoundItem = SearchGroup["items"][number] & { est?: string | null };
+export type FoundItem = SearchGroup["items"][number] & {
+  est?: string | null;
+  /** Ce qui distingue cette personne d'une autre du même nom : montré seulement si le nom revient. */
+  repere?: string | null;
+};
 
 /**
  * Compte de plusieurs restaurants : chaque résultat dit de quel restaurant il vient et s'ouvre sur lui (C08-190). Avant,
@@ -123,7 +128,11 @@ export async function preparerRecherche(
     tasks.push(
       run(limit + 1).then(async (g) => {
         const byId = await names;
-        return { ...g, items: g.items.slice(0, limit).map((x) => placed(x, byId)), more: g.items.length > limit };
+        return {
+          ...g,
+          items: distinguer(g.items.slice(0, limit)).map((x) => placed(x, byId)),
+          more: g.items.length > limit,
+        };
       }),
     );
   };

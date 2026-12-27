@@ -34,6 +34,7 @@ import {
   type SocialNetwork,
   type SocialStatus,
 } from "@/lib/social/rules";
+import { renewalText } from "@/lib/social/renouvellement";
 import { PAGE_DAYS, inlineMetaPicture } from "@/lib/social/meta";
 import { SocialError } from "@/lib/services/marketing/social-commun";
 import {
@@ -1189,6 +1190,13 @@ export async function NetworkConnection({
                 {connect
                   ? "Touchez « Relier de nouveau » et laissez toutes les cases cochées."
                   : "Prévenez la direction."}
+              </Alert>
+            </div>
+          )}
+          {meta.renewal && (
+            <div className="mb-3" data-meta-renewal>
+              <Alert tone={meta.renewal.expired ? "danger" : "warning"} title={`${renewalText(meta.renewal)}.`}>
+                {connect ? "Touchez « Relier de nouveau », une minute suffit." : "Prévenez la direction."}
               </Alert>
             </div>
           )}

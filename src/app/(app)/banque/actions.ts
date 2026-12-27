@@ -14,6 +14,7 @@ import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { CashError, saveCashSettings } from "@/lib/services/finance/cash-position";
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import type { FormState } from "@/components/ui/action-form";
+import { Money, formatEUR } from "@/lib/finance";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm, asText } from "@/lib/web/action-args";
 
@@ -72,6 +73,8 @@ export type ImportResult = FormState & {
     inserted: number;
     duplicates: number;
     maybeTwice?: number;
+    /** Solde écrit par la banque différent du solde calculé : la phrase à montrer. */
+    bankGap?: string | null;
     categorized: number;
     matched: number;
     errors: { line: number; message: string }[];
@@ -106,7 +109,13 @@ export async function importAction(_p: ImportResult, f: FormData): Promise<Impor
     return {
       status: "success",
       message: `${pluriel(r.inserted, "opération ajoutée")}${r.duplicates ? `, ${pluriel(r.duplicates, "déjà présente ignorée", "déjà présentes ignorées")}` : ""}.`,
-      detail: { ...r, errors: r.errors.slice(0, 20) },
+      detail: {
+        ...r,
+        bankGap:
+          r.bankGap &&
+          `Au ${r.bankGap.date.split("-").reverse().join("/")}, votre banque écrit ${formatEUR(Money.of(r.bankGap.bank))} et ALTAIR calcule ${formatEUR(Money.of(r.bankGap.computed))}.`,
+        errors: r.errors.slice(0, 20),
+      },
     };
   } catch (e) {
     return fail(e);

@@ -17,7 +17,8 @@ import { supplierCatalogUnchecked, otherOrderableItems } from "@/lib/services/pu
 import { packKey } from "@/lib/purchasing/cart-packs";
 import { orderPack } from "@/lib/purchasing/pack-count";
 import { loadAccessContext, organisationOuverte } from "@/lib/services/core/access";
-import { dispatchNotification, onLeave } from "@/lib/services/core/notification-center";
+import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { onLeave } from "@/lib/services/core/notification-reglages";
 import { membersWith } from "@/lib/services/core/notification-commun";
 import { logged } from "@/lib/fallback";
 import { DomainError } from "@/lib/errors";
@@ -463,18 +464,21 @@ export async function runOrderTemplates(now = new Date(), dbx: DB = defaultDb): 
       const ctx = await canPrepare(t, dbx);
       if (!ctx) {
         // Avant, elle s'arrêtait sans que personne ne le sache.
-        await dbx.update(T).set({ lastPreparedOn: day }).where(eq(T.id, t.id));
         const users = await membersWith(dbx, t.organizationId, "purchases.manage", t.establishmentId, t.createdBy);
-        if (users.length)
-          await dbx.transaction(async (tx) =>
-            dispatchNotification(tx, t.organizationId, users, {
-              category: "commandes",
-              kind: "commande_recurrente",
-              title: `Commande récurrente non préparée : ${t.name}`,
-              body: "La personne qui l'avait créée ne commande plus pour ce restaurant. Ouvrez-la et enregistrez-la pour la reprendre à votre nom.",
-              href: "/achats/commandes/recurrentes",
-            }),
-          );
+        // Le jour et l'alerte ensemble (C16-230) : une alerte impossible repart au passage suivant.
+        await dbx
+          .transaction(async (tx) => {
+            await tx.update(T).set({ lastPreparedOn: day }).where(eq(T.id, t.id));
+            if (users.length)
+              await dispatchNotification(tx, t.organizationId, users, {
+                category: "commandes",
+                kind: "commande_recurrente",
+                title: `Commande récurrente non préparée : ${t.name}`,
+                body: "La personne qui l'avait créée ne commande plus pour ce restaurant. Ouvrez-la et enregistrez-la pour la reprendre à votre nom.",
+                href: "/achats/commandes/recurrentes",
+              });
+          })
+          .catch(logged("order-templates", undefined));
         continue;
       }
       const r = await prepareFromTemplate(ctx, t.id, now, dbx, true);
@@ -501,24 +505,21 @@ export async function runOrderTemplates(now = new Date(), dbx: DB = defaultDb): 
       }
     } catch (err) {
       console.error("[commandes récurrentes]", t.id, err);
-      await dbx
-        .update(T)
-        .set({ lastPreparedOn: day })
-        .where(eq(T.id, t.id))
-        .catch(logged("order-templates", undefined));
       // Fournisseur archivé, plus aucun produit actif… : la personne l'apprend le matin même, pas au moment de la livraison.
       const to = await recipients(t).catch(() => [t.createdBy]);
       await dbx
-        .transaction(async (tx) =>
-          dispatchNotification(tx, t.organizationId, to, {
+        .transaction(async (tx) => {
+          // Le jour et l'alerte ensemble (C16-230) : notée sans alerte, la commande manquait sans que personne ne le sache.
+          await tx.update(T).set({ lastPreparedOn: day }).where(eq(T.id, t.id));
+          await dispatchNotification(tx, t.organizationId, to, {
             category: "commandes",
             establishmentId: t.establishmentId,
             kind: "commande_recurrente",
             title: `Commande récurrente non préparée : ${t.name}`,
             body: `${err instanceof DomainError ? err.message : "Une erreur technique a empêché la préparation du brouillon."} Passez la commande à la main si vous en avez besoin.`,
             href: "/achats/commandes/recurrentes",
-          }),
-        )
+          });
+        })
         .catch(logged("order-templates", undefined));
     }
   }

@@ -2402,14 +2402,48 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
+      mots("ticket moyen|panier moyen|food cost|cout matiere|masse salariale|marge|prime cost"),
+      mots(
+        "(?:restaurants?|restos?) (?:normal\\w*|classique|moyen|traditionnel)|dans (?:le metier|la profession|les autres restaurants?)|chez les autres|des autres restaurants?|du secteur",
+      ),
+    ],
+    sauf: mots("mes|mon|ma|bon|elevee?|repere"),
+    dit: {
+      titre: "Se comparer aux autres restaurants",
+      texte:
+        "Je n'ai pas les chiffres des autres restaurants, et une moyenne nationale mélange une brasserie, une crêperie et un gastronomique. Comparez-vous plutôt à vous-même : demandez-moi votre chiffre de ce mois et celui d'il y a un an.",
+      page: { href: "/ventes/analyse", label: "Voir mes chiffres" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("baisser|baisse|diminuer|casser"),
+      mots("mes prix|les prix|nos prix|les tarifs|mes tarifs|prix de la carte"),
+    ],
+    sauf: mots(
+      "\\d+(?:,\\d+)? ?(?:%|€|euros?|pour ?cent|centimes)|fournisseurs?|achats?|combien|ont|depuis|negoci\\w*|a baisse",
+    ),
+    dit: {
+      titre: "Baisser vos prix",
+      texte:
+        "Seulement si la baisse amène assez de clients en plus : chaque euro retiré du prix part directement de votre marge. Demandez-moi « Si je baisse mes prix de 5 % ? » pour voir ce que vous perdriez à ventes égales. Souvent, une formule du midi ou une offre aux heures creuses fait venir du monde sans toucher à toute la carte. C'est un usage du métier.",
+      page: { href: "/ventes/analyse", label: "Voir les ventes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
       mots(
         "viandes?|poissons?|poulets?|volailles?|sauces?|produits?|plats?|creme|lait|oeufs?|fruits de mer|huitres?|moules?|jambon|pains?|baguettes?|brioches?|farine|fruits?|yaourts?|charcuterie|crevettes?|saumon|thon|steaks?|boeuf|porc|agneau|fromages?|beurre|legumes?|salades?|saucisses?|bouillon|riz",
       ),
       mots(
-        "(?:sent|sentent|odeur|couleur|aspect) (?:\\w+ )?(?:mauvais\\w*|bizarres?|fort|drole|pas bon|le \\w+|suspecte?|anormale?|gris|verdatre|l ammoniaque)|(?:pas|plus) (?:l air )?frais|tourne|moisi\\w*|gonflee?s?|collante?s?|gluante?s?",
+        "(?:drole d|mauvaise|sale) ?e? ?(?:couleur|odeur|tete|aspect|mine)|change de couleur|(?:devient|devenue?s?|est|sont) (?:tout )?(?:grise?s?|verte?s?|verdatres?|noiratres?)|(?:sent|sentent|odeur|couleur|aspect) (?:\\w+ )?(?:mauvais\\w*|bizarres?|fort|drole|pas bon|le \\w+|suspecte?|anormale?|gris|verdatre|l ammoniaque)|(?:pas|plus) (?:l air )?frais|tourne|moisi\\w*|gonflee?s?|collante?s?|gluante?s?|qui sent(?:ent)?(?! (?:bon|tres bon|delicieu))|pue(?:nt)?|sent(?:ent)?$",
       ),
     ],
-    sauf: mots("combien|gonfle pas|leve pas|pate a pain|avis|ventes?|vendu\\w*|prix|marge"),
+    sauf: mots(
+      "combien|sent(?:ent)? (?:rien|pas mauvais)|gonfle pas|leve pas|pate a pain|avis|ventes?|vendu\\w*|prix|marge",
+    ),
     dit: {
       titre: "Un produit douteux",
       texte:
@@ -3180,6 +3214,32 @@ const USAGES: readonly RegleDite[] = [
         label: "Éditions Tissot, CDD sans signature",
         url: "https://www.editions-tissot.fr/actualite/droit-du-travail/contrat-a-duree-determinee-labsence-de-signature-entraine-sa-requalification-sauf-mauvaise-foi-du-salarie",
       },
+    },
+  },
+  {
+    si: [/^ou sont les contrats de travail$/],
+    dit: {
+      titre: "Les contrats de travail",
+      texte:
+        "Chaque contrat est dans la fiche du salarié : ouvrez Équipe, touchez son nom, puis l'onglet « Contrats ». Vous y voyez le contrat en cours et les anciens. Le document signé est dans l'onglet « Documents » de la même fiche.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+    },
+  },
+  {
+    // « Je peux faire une remise à un groupe ? » : la règle de calcul, et non les remises déjà faites (C15-908).
+    si: [
+      mots("remises?|reductions?|rabais|ristourne|geste"),
+      mots("groupes?|grande tablee?|mariage|anniversaire|seminaire"),
+    ],
+    sauf: mots(
+      "donnees?|faites|accordees?|total|historique|liste|combien de remises|le mois dernier|ce mois|cette semaine|hier",
+    ),
+    dit: {
+      titre: "Une remise pour un groupe",
+      texte:
+        "Oui, vous fixez vos prix, et rien ne vous y oblige. Un menu choisi à l'avance, avec un prix par personne, vaut souvent mieux qu'une remise : vous gardez votre marge et la cuisine va plus vite. Avant de dire oui, demandez-moi « si je baisse mes prix de 10 %, combien de clients en plus » : une petite remise se rattrape rarement. Écrivez le prix et le nombre de personnes, et demandez des arrhes.",
+      page: { href: "/finance/simulations", label: "Faire une simulation" },
+      certitude: "partielle",
     },
   },
   {

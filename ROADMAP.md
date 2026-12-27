@@ -5,6 +5,11 @@
 **27/12/2026 (v0.2702.0)** : audit 360°, chantier 13, tours 103 à 105 : les 226 sorties volontaires de la séparation des restaurants relues, règle automatique pour les suivantes, alerte d'e-mail refusé au renvoi manuel (C13-221, C13-222).
 **27/12/2026 (v0.2705.0)** : audit 360°, chantier 03, tours 52 à 54 : prix à confirmer signalés dans les budgets, pages du stock ouvertes sur un restaurant qui a ses inventaires, image des plats (C03-305 à C03-311).
 
+**27/12/2026 (v0.2710.0)** : HACCP, audit 360°, tours 65 à 67 : la visite blanche regarde le plan sanitaire et la formation, le dossier compte les listes oubliées, un plan validé ne dit plus « À valider » (C01-333 à 341).
+**27/12/2026 (v0.2714.0)** : Aide, audit 360°, tours 81 à 83 : écart avec la caisse, jours fériés dus, Pennylane, onze guides.
+**27/12/2026 (v0.2716)** : Marketing, tours 59 à 61 : groupes du Club et places en ligne d'accord entre eux, demande de groupe notée en réservation d'un bouton, page de réservation fermée avec le téléphone, lien d'avis qui peut être réessayé.
+
+**27/12/2026 (v0.2717.0)** : audit 360°, chantier 21 Google, tours 58 et 59 : e-mails de réservation justes (demande modifiée, refusée, autre date), page « Ma réservation » avec le numéro du restaurant, alerte quand l'e-mail d'une demande de groupe n'arrive pas (C21-188 à C21-194).
 **27/12/2026 (v0.2665.0)** : audit 360°, chantier 03, tours 49 à 51 : prix inconnu jamais pris pour 0 €, produits sans prix annoncés dans Commander, inventaire avec un produit épuisé sans prix (C03-288 à C03-298).
 **27/12/2026 (v0.2669)** : Marketing, tours 52 à 54 : lien pour réserver suivi dans la newsletter, liens à copier pour Instagram, Facebook et le site, e-mails aux clients dans le rapport du mois, budget de publicité « atteint », fixes écartés de WhatsApp.
 
@@ -171,7 +176,8 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 **25/12/2026 (v0.2185.0)** : audit 360°, chantier 13 (cybersécurité), tour 58 : un fichier reçu est toujours remis avec l'extension de son vrai type.
 
 - v0.2658.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 72 et 73. Exercices du même jour notés ensemble, salariés partis hors des listes (C06-203 à C06-207).
-- v0.10830.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 80 et 81. Équipements à récupérer dits au départ d'un salarié (C06-215, C06-216), prévention et secouristes dans IA.LTAIR (C06-217).
+- v0.2715.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 78 et 79. Équipement rendu par un salarié (C06-213), IA.LTAIR dit quand passe le dépanneur (C06-214).
+- v0.2725.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 80 et 81. Équipements à récupérer dits au départ d'un salarié (C06-215, C06-216), prévention et secouristes dans IA.LTAIR (C06-217).
 - v0.10760.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 78 et 79. Équipement rendu par un salarié (C06-213), IA.LTAIR dit quand passe le dépanneur (C06-214).
 - v0.2679.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 74 et 75. Document unique à relire après un accident, et ce qui change dit avant de publier (C06-208 à C06-210).
 - v0.2696.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 76 et 77. Passage prévu du dépanneur, pour une panne ou un entretien, rappelé la veille (C06-211, C06-212).

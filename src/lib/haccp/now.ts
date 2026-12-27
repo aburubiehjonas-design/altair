@@ -260,6 +260,17 @@ export function buildNowList(i: NowInput): NowTask[] {
 /** Contrôles que ces tâches représentent, dans la même unité que ceux déjà faits (chaque relevé compte). */
 export const controlsIn = (tasks: readonly NowTask[]): number => tasks.reduce((n, t) => n + (t.count ?? 1), 0);
 
+/**
+ * Bandeau du HACCP du jour. L'accueil compte des contrôles (un par frigo), cette page des tâches : « 21 » d'un côté et
+ * « 17 » de l'autre pour le même retard. Les deux nombres se lisent ici (audit 360°, C08-237).
+ */
+export function lateBanner(tasks: readonly NowTask[]): string {
+  const late = tasks.filter((t) => t.state === "en_retard");
+  const controls = controlsIn(late);
+  const text = late.length === 1 ? "1 tâche en retard" : `${late.length} tâches en retard`;
+  return controls > late.length ? `${text}, soit ${controls} contrôles` : text;
+}
+
 /** Tâches à rappeler au responsable : heure limite dépassée d'au moins `afterMinutes`. */
 export function tasksToAlert(tasks: readonly NowTask[], nowHHMM: string, afterMinutes: number | null): NowTask[] {
   if (afterMinutes === null) return [];

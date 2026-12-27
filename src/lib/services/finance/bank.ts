@@ -194,6 +194,38 @@ export async function listRules(ctx: AccessContext, dbx: DB = defaultDb) {
     .orderBy(asc(schema.bankRules.keyword));
 }
 
+/** Classe les opérations encore « à classer » que ces règles reconnaissent, dans les restaurants de l'utilisateur. */
+async function classifyPending(
+  tx: DB,
+  ctx: AccessContext,
+  rules: { keyword: string; direction: string; category: string }[],
+) {
+  const t = schema.bankTransactions;
+  const pending = await tx
+    .select({ id: t.id, label: t.label, amount: t.amount, establishmentId: t.establishmentId })
+    .from(t)
+    .where(and(eq(t.organizationId, ctx.organizationId), isNull(t.category)));
+  const byCategory = new Map<string, string[]>();
+  for (const p of pending) {
+    if (ctx.establishmentIds !== null && !ctx.establishmentIds.includes(p.establishmentId)) continue;
+    const c = categorize(p.label, p.amount, rules);
+    if (!c) continue;
+    const ids = byCategory.get(c);
+    if (ids) ids.push(p.id);
+    else byCategory.set(c, [p.id]);
+  }
+  let applied = 0;
+  for (const [category, ids] of byCategory) {
+    applied += ids.length;
+    for (let i = 0; i < ids.length; i += 1000)
+      await tx
+        .update(t)
+        .set({ category, categorySource: "rule" })
+        .where(and(eq(t.organizationId, ctx.organizationId), inArray(t.id, ids.slice(i, i + 1000))));
+  }
+  return applied;
+}
+
 export const addRule = recommenceSiDoublon(addRuleUneFois);
 async function addRuleUneFois(
   ctx: AccessContext,
@@ -225,22 +257,7 @@ async function addRuleUneFois(
           .returning();
     let applied = 0;
     if (opts.applyToExisting) {
-      // Classe les opérations encore « à classer » de l'organisation que la nouvelle règle reconnaît.
-      const t = schema.bankTransactions;
-      const pending = await tx
-        .select({ id: t.id, label: t.label, amount: t.amount, establishmentId: t.establishmentId })
-        .from(t)
-        .where(and(eq(t.organizationId, ctx.organizationId), isNull(t.category)));
-      const ids = pending
-        .filter(
-          (p) =>
-            (ctx.establishmentIds === null || ctx.establishmentIds.includes(p.establishmentId)) &&
-            categorize(p.label, p.amount, [d]) === d.category,
-        )
-        .map((p) => p.id);
-      if (ids.length)
-        await tx.update(t).set({ category: d.category, categorySource: "rule" }).where(inArray(t.id, ids));
-      applied = ids.length;
+      applied = await classifyPending(tx as unknown as DB, ctx, [d]);
     }
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -275,7 +292,7 @@ export async function removeRule(ctx: AccessContext, id: string, dbx: DB = defau
   });
 }
 
-/** Règles courantes proposées au démarrage (sans écraser celles qui existent). */
+/** Règles courantes (sans écraser celles qui existent), appliquées aux opérations encore à classer (C19-324). */
 export async function createDefaultRules(ctx: AccessContext, dbx: DB = defaultDb) {
   assertPermission(ctx, "bank.manage");
   const rows = await dbx.transaction(async (tx) => {
@@ -284,13 +301,15 @@ export async function createDefaultRules(ctx: AccessContext, dbx: DB = defaultDb
       .values(DEFAULT_RULES.map((r) => ({ ...r, organizationId: ctx.organizationId, createdBy: ctx.userId })))
       .onConflictDoNothing()
       .returning({ id: schema.bankRules.id });
+    const all = await tx.select().from(schema.bankRules).where(eq(schema.bankRules.organizationId, ctx.organizationId));
+    const applied = await classifyPending(tx as unknown as DB, ctx, all);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
       action: "bank_rule.defaults",
       entityType: "bank_rule",
       entityId: null,
-      after: { count: rows.length },
+      after: { count: rows.length, applied },
     });
     return rows;
   });

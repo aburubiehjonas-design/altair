@@ -19,7 +19,12 @@ import { Chiffres } from "./chiffres";
 import { Clients } from "./clients";
 import { H2 } from "./commun";
 import { ListeReservations } from "./liste";
+import { listLeads } from "@/lib/services/marketing/commercial";
+import { eventKindLabel } from "@/lib/quotes/rules";
+import { formatPhone } from "@/lib/contact";
 import { PagePublique } from "./page-publique";
+import { PlacesDesGroupes } from "./groupes";
+import { groupShortfalls } from "@/lib/services/reservations/reservations-groupes";
 
 export const metadata: Metadata = { title: "Réservations" };
 
@@ -47,14 +52,30 @@ export default async function ReservationsGooglePage({
   const canSettings = hasPermission(s.ctx, "reservations.settings");
   const canPlace = canSettings && hasPermission(s.ctx, "marketing.manage");
   const canManage = hasPermission(s.ctx, "reservations.manage");
-  const [services, online, upcoming, clients, exceptions, listing] = await Promise.all([
+  const [services, online, upcoming, clients, exceptions, listing, shortfalls] = await Promise.all([
     listServices(s.ctx, est.id),
     getOnlineSettings(s.ctx, est.id),
     upcomingReservations(s.ctx, est.id, today),
     bookingClients(s.ctx, est.id, today),
     upcomingExceptions(s.ctx, est.id, today),
     googleListingInfo(s.ctx.organizationId, est.id),
+    groupShortfalls(s.ctx, est.id, today),
   ]);
+  /** Demande de groupe acceptée, venue de Groupes : le formulaire d'ajout s'ouvre rempli. */
+  const asked =
+    typeof sp.demande === "string" && canManage && hasPermission(s.ctx, "quotes.view")
+      ? (await listLeads(s.ctx, est.id)).find((l) => l.id === sp.demande && l.stage === "gagne" && !l.noted)
+      : null;
+  const from = asked
+    ? {
+        day: asked.eventDate ?? undefined,
+        covers: asked.guests ?? undefined,
+        name: (asked.company ? `${asked.contactName} (${asked.company})` : asked.contactName).slice(0, 80),
+        phone: formatPhone(asked.phone) || null,
+        email: asked.email,
+        request: eventKindLabel(asked.eventKind),
+      }
+    : null;
   // Fermé sur la fiche Google mais encore réservable : le client trouverait porte close.
   const closedOnGoogle = online.enabled
     ? closedButBookable(upcomingSpecialDays(listing?.specialDays, today), services, exceptions)
@@ -80,6 +101,12 @@ export default async function ReservationsGooglePage({
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <div className="min-w-0 space-y-4">
           <H2 n={1}>Votre page de réservation</H2>
+          <PlacesDesGroupes
+            establishmentId={est.id}
+            rows={shortfalls}
+            notes={exceptions.map((x) => x.note)}
+            manage={canSettings}
+          />
           <PagePublique
             est={est}
             today={today}
@@ -126,6 +153,7 @@ export default async function ReservationsGooglePage({
           onlyGoogle={onlyGoogle}
           upcoming={upcoming}
           canManage={canManage}
+          from={from}
         />
       </div>
     </>

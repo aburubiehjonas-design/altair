@@ -74,7 +74,9 @@ function MonthsChart({ r }: { r: MonthReview }) {
         className="flex h-full w-full max-w-12 flex-col items-center justify-end gap-1"
         title={`${label} : ${euros(v)}`}
       >
-        <span className="num text-xs font-semibold tracking-tight">{thousands(v)}</span>
+        <span className="num text-xs font-semibold tracking-tight max-sm:tracking-tighter max-[359px]:text-[0.6875rem]">
+          {thousands(v)}
+        </span>
         <span className={`w-full rounded-t ${className}`} style={{ height: `${(Number(v) / top) * 85}%` }} />
       </span>
     );

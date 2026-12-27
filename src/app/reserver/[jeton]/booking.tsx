@@ -85,7 +85,7 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
             ? state.emailed
               ? "À bientôt ! Une confirmation vous est envoyée par e-mail."
               : "À bientôt ! Aucun e-mail ne vous est envoyé : gardez le lien ci-dessous."
-            : `Le restaurant vous confirme votre table très vite, par téléphone${state.emailed ? " ou par e-mail" : ""}.`}
+            : `Le restaurant vous confirme votre table très vite, par téléphone${state.emailed ? " ou par e-mail" : ""}. Le lien ci-dessous montre aussi sa réponse.`}
         </p>
         {state.manage && (
           <p>
