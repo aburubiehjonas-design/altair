@@ -58,6 +58,7 @@ import {
 } from "./helpers";
 import { OCR_MAX_PAGES_PER_JOB } from "./limits";
 import { evenLight, strokesOnly } from "./ocr-light";
+import { withoutNative } from "./ocr-native";
 import { tiltOfImage, tiltedSize, untilt } from "./skew";
 import { GUESSED, uncovered, unreadIn, unreadNote } from "./ocr-unread";
 import { variants } from "./ocr-variants";
@@ -313,6 +314,8 @@ interface Doubts {
   hidden: Map<string, Set<number>>;
   /** Mots cherchés reconnus de cette façon. */
   guessed: Set<string>;
+  /** Mots lus sur chaque page, toutes lectures confondues. */
+  read: Map<number, Set<string>>;
 }
 type Target = { page: number; boxes: Box[] };
 
@@ -582,6 +585,9 @@ async function readBoxes(
         boxes.push(place(words[h]!));
       }
     if (!doubts) return;
+    const read = doubts.read.get(page) ?? new Set<string>();
+    doubts.read.set(page, read);
+    for (const w of words) if (w.conf >= GUESSED) for (const n of normalizedWords(w.text)) read.add(n);
     const exact = new Set(redactionHits(words, terms, true));
     for (const { term, from, to } of nearHits(words, terms)) {
       const run = words.slice(from, to + 1);
@@ -703,7 +709,7 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
   if (refused) throw new PdfEngineError(refused);
   const found = await findTargets(dir, p, terms);
   const seen = new Set<string>();
-  const doubts: Doubts = { dim: new Map(), alike: new Map(), hidden: new Map(), guessed: new Set() };
+  const doubts: Doubts = { dim: new Map(), alike: new Map(), hidden: new Map(), guessed: new Set(), read: new Map() };
   const { targets } = found;
   const toRead = found.toRead.slice(0, OCR_MAX_PAGES_PER_JOB);
   const unread = found.toRead.slice(OCR_MAX_PAGES_PER_JOB).sort((a, b) => a - b);
@@ -806,7 +812,7 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
   const skippedNote = unread.length
     ? `${pluriel(unread.length, "page avec image non lue", "pages avec image non lues")} (${OCR_MAX_PAGES_PER_JOB} au plus par document) : ${pageList(unread)}. Divisez le document pour les vérifier.`
     : null;
-  const places = unreadNote(doubts.dim);
+  const places = unreadNote(await withoutNative(dir, p.viewPath, doubts.dim, p.textPages, doubts.read));
   const blurredNote =
     places &&
     `Écriture que la machine n'a pas su lire (floue ou manuscrite) : ${places}. Regardez si un mot à masquer s'y devine.`;

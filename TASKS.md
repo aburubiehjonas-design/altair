@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.15260.0 (audit 360°, chantier 20, tours 75 à 77) : AltairPDF, pages écrites comme on les dit, « Caviarder » contrôlé sur 1 593 mots et montants de documents publics, fausse alerte « écriture non lue » retirée (CA20-203, CA20-204 ; CA20-205 reste ouvert : durée sur une page avec image).
 - [x] v0.15070.0 (audit 360°, chantier 20, tours 72 à 74) : AltairPDF, outils enchaînés sur 409 fusions, document fermé par un mot de passe, calques non déclarés, fichier abîmé nommé (CA20-199 à CA20-202).
 - [x] v0.2987.0 : aide, tours 123 à 125 (huit guides, 76 questions rejouées, thème « Les mots de l'écran » du lexique).
 - [x] Audit 360°, chantier 04 Marketing, tours 96 à 98 (v0.2988.0) : alertes de fermeture dans « Aujourd'hui », groupes du Club un jour fermé, plat retiré de la carte, lien « Réserver » de la plateforme choisie (C04-347 à C04-351).
