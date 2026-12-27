@@ -4,6 +4,7 @@ import { lesJours } from "@/lib/format/pluriel";
 import { contractKindLabel } from "@/lib/team/hr";
 import { cpCounted, type LeaveUnit } from "@/lib/team/leave";
 import { absenceShort } from "@/lib/team/planning";
+import { daysOf } from "@/lib/team/day-rate";
 import { isEmployment, movesBetween } from "@/lib/team/embauches";
 import { decimalHours } from "@/lib/team/payroll";
 import { absenceDays, type VariableKey } from "@/lib/team/month-close";
@@ -139,6 +140,9 @@ export function variableValues(data: MonthData, m: EmployeeMonth, sensitive: boo
       : underContract
         ? "0"
         : "",
+    joursForfait: r?.dayRate
+      ? `${daysOf(r.dayRate.halves)}${r.dayRate.upcoming ? ` (dont ${daysOf(r.dayRate.upcoming)} à venir)` : ""}`
+      : "",
     comp10: r ? hh(r.split.comp10) : "",
     comp25: r ? hh(r.split.comp25) : "",
     // RHP-01 (v0.596) : colonnes Sup. = au-delà de la durée du contrat ; la part prévue au contrat (déjà dans le salaire

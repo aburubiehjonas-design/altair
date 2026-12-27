@@ -25,6 +25,7 @@ import {
   subSplits,
 } from "@/lib/team/payroll";
 import type { PayrollRow } from "@/lib/services/team/payroll";
+import { dayHalves, onDayRate } from "@/lib/team/day-rate";
 import type { LecturesPaie } from "@/lib/services/team/payroll-lectures";
 
 export type MoisDePaie = LecturesPaie & {
@@ -102,6 +103,12 @@ function compterJournee(
     shiftsWithoutBreak(p.birthDate, day, mine, ev, h.method) > 0
   )
     row.withoutBreak.push(day);
+  if (worked > 0 && onDayRate(own, day)) {
+    const n = dayHalves(m.halfDays.has(`${p.id}|${day}`));
+    row.dayRate ??= { halves: 0, upcoming: 0 };
+    row.dayRate.halves += n;
+    if (h.method === "planning" && day >= today) row.dayRate.upcoming += n;
+  }
   if (worked > 0) {
     row.nightMin += dayNightMinutes(mine, ev, h);
     const holiday = publicHolidayOn(day, department);

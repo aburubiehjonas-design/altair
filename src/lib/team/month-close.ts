@@ -15,6 +15,8 @@ export const VARIABLE_FIELDS = [
   { key: "contrat", label: "Contrat" },
   { key: "mouvement", label: "Entrée, sortie, avenant" },
   { key: "heures", label: "Heures travaillées" },
+  // C02-263 : cadre au forfait en jours, décompte obligatoire en journées ou demi-journées (C. trav. D3171-10).
+  { key: "joursForfait", label: "Jours travaillés (forfait en jours)" },
   { key: "comp10", label: "Complém. +10 %" },
   { key: "comp25", label: "Complém. +25 %" },
   // RHP-01 (v0.596) : heures majorées prévues au contrat (39 h : 36e à 39e heure), déjà payées dans le salaire mensuel.
@@ -142,6 +144,8 @@ export function diffVariables(sent: readonly VariableRow[], now: readonly Variab
         if (sansOrdre(x) === sansOrdre(z)) continue;
         if (x === sansDemiJournee(x) && sansOrdre(x) === sansOrdre(sansDemiJournee(z))) continue;
       }
+      // Mois envoyé avant que les jours d'un forfait soient comptés (C02-263).
+      if (f.key === "joursForfait" && b && !(f.key in b.values)) continue;
       // Mois envoyé quand la mutuelle était encore réclamée pour un stagiaire (C02-257).
       if (f.key === "mutuelle" && x === "Non renseignée" && y === EMPTY) continue;
       if (f.key === "primes" && primesSansOrdre(x) === primesSansOrdre(y)) continue;
