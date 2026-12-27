@@ -86,7 +86,8 @@ describe("HACCP › Personnel", () => {
     expect((await personnelBoard(A.ctx, est, TODAY)).status.renewals).toEqual([
       { employeeId: nora, name: "Nora Petit", validUntil: "2026-12-20", state: "a_renouveler" },
     ]);
-    await setHygieneRenewal(A.ctx, est, t.id, null);
+    expect(await setHygieneRenewal(A.ctx, est, t.id, null)).toBe(true);
+    expect(await setHygieneRenewal(A.ctx, est, t.id, null)).toBe(false); // C01-348 : rien à retirer
     expect((await personnelBoard(A.ctx, est, TODAY)).status.renewals).toEqual([]);
     await expect(setHygieneRenewal(A.ctx, est, t.id, "2024-01-01")).rejects.toBeInstanceOf(HaccpError);
   });

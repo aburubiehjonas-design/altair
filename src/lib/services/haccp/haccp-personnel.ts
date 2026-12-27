@@ -313,7 +313,7 @@ export async function setHygieneRenewal(
   trainingId: string,
   validUntil: string | null,
   dbx: DB = defaultDb,
-) {
+): Promise<boolean> {
   assertPermission(ctx, "haccp.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   if (!isUuid(trainingId)) throw new HaccpError("Formation introuvable.", { code: "introuvable" });
@@ -336,6 +336,7 @@ export async function setHygieneRenewal(
   if (!t) throw new HaccpError("Formation introuvable.", { code: "introuvable" });
   if (validUntil && t.doneOn && validUntil <= t.doneOn)
     throw new HaccpError("Le rappel doit tomber après la date de l'attestation.");
+  if (validUntil === t.validUntil) return false;
   await dbx.transaction(async (tx) => {
     await tx.update(T).set({ validUntil, updatedAt: new Date() }).where(eq(T.id, t.id));
     await writeAudit(tx, {
@@ -349,6 +350,7 @@ export async function setHygieneRenewal(
       after: { validUntil },
     });
   });
+  return true;
 }
 
 /**
