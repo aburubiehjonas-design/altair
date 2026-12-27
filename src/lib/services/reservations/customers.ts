@@ -2,7 +2,8 @@
  * Clientèle (lot 6, étape 3) : fiches clients de l'organisation, historique des réservations, consentements marketing,
  * export et anonymisation (droit à l'effacement).
  * Les fiches sont créées automatiquement à la réservation (téléphone ou e-mail) ou à la main.
- * Un compte limité à certains établissements ne voit que les clients venus (ou attendus) dans ses établissements.
+ * Un compte limité à certains établissements ne voit que les clients de ses établissements : venus, attendus ou porteurs
+ * d'une carte de fidélité.
  */
 import { deNom } from "@/lib/format/lieu";
 import { consentProof, mergeConsents } from "@/lib/reservations/consent-proof";
@@ -151,6 +152,24 @@ export function customerView(get: (key: string) => unknown): { q: string; filter
   };
 }
 
+/**
+ * Client d'un des restaurants de la personne : une réservation, ou une carte de fidélité (C04-332). Inscrit par le QR du
+ * comptoir sans jamais réserver, il manquait à la liste d'un responsable, et sa fiche ouverte depuis Fidélité n'existait pas.
+ * Undefined : accès à toute l'organisation.
+ */
+export function clientDici(ctx: AccessContext): SQL | undefined {
+  if (ctx.establishmentIds === null) return undefined;
+  if (!ctx.establishmentIds.length) return sql`false`;
+  const ici = sql.join(
+    ctx.establishmentIds.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  );
+  // Écrit en toutes lettres : sans jointure, Drizzle écrit la colonne seule et la comparerait à celle de la sous-requête.
+  const id = sql.raw(`"customers"."id"`);
+  return sql`(exists (select 1 from ${schema.reservations} "ici_r" where "ici_r"."customer_id" = ${id} and "ici_r"."establishment_id" in (${ici}))
+    or exists (select 1 from ${schema.loyaltyCards} "ici_c" where "ici_c"."customer_id" = ${id} and "ici_c"."establishment_id" in (${ici})))`;
+}
+
 /** Statistiques par client sur les établissements accessibles. */
 function statsQuery(ctx: AccessContext, dbx: DB, today: string) {
   const r = schema.reservations;
@@ -216,7 +235,7 @@ export async function listCustomers(
   const digits = chiffresTelephone(term);
   const conds: (SQL | undefined)[] = [eq(c.organizationId, ctx.organizationId)];
   if (!opts.includeAnonymized) conds.push(isNull(c.anonymizedAt));
-  if (ctx.establishmentIds !== null) conds.push(sql`${st.bookings} is not null`);
+  conds.push(clientDici(ctx));
   if (term.length >= 2)
     conds.push(
       or(
@@ -298,22 +317,8 @@ export async function loadCustomer(ctx: AccessContext, id: string, dbx: DB) {
   const [row] = await dbx
     .select()
     .from(c)
-    .where(and(eq(c.id, id), eq(c.organizationId, ctx.organizationId)));
+    .where(and(eq(c.id, id), eq(c.organizationId, ctx.organizationId), clientDici(ctx)));
   if (!row) throw new CustomerError("Client introuvable.", { code: "introuvable" });
-  if (ctx.establishmentIds !== null) {
-    const r = schema.reservations;
-    const [seen] = await dbx
-      .select({ id: r.id })
-      .from(r)
-      .where(
-        and(
-          eq(r.customerId, id),
-          ctx.establishmentIds.length ? inArray(r.establishmentId, [...ctx.establishmentIds]) : sql`false`,
-        ),
-      )
-      .limit(1);
-    if (!seen) throw new CustomerError("Client introuvable.", { code: "introuvable" });
-  }
   return row;
 }
 
@@ -1139,19 +1144,10 @@ export async function mergeCustomers(ctx: AccessContext, keepId: string, dropId:
 export async function customerTags(ctx: AccessContext, dbx: DB = defaultDb): Promise<{ tag: string; count: number }[]> {
   assertPermission(ctx, "customers.view");
   const c = schema.customers;
-  const scope =
-    ctx.establishmentIds === null
-      ? undefined
-      : ctx.establishmentIds.length
-        ? sql`exists (select 1 from ${schema.reservations} r where r.customer_id = ${c.id} and r.establishment_id in (${sql.join(
-            ctx.establishmentIds.map((id) => sql`${id}::uuid`),
-            sql`, `,
-          )}))`
-        : sql`false`;
   const rows = await dbx
     .select({ tag: sql<string>`t.tag`, count: sql<number>`count(*)::int` })
     .from(sql`${c} cross join lateral unnest(${c.tags}) as t(tag)`)
-    .where(and(eq(c.organizationId, ctx.organizationId), isNull(c.anonymizedAt), scope))
+    .where(and(eq(c.organizationId, ctx.organizationId), isNull(c.anonymizedAt), clientDici(ctx)))
     .groupBy(sql`t.tag`)
     .orderBy(sql`count(*) desc`, sql`t.tag`)
     .limit(60);

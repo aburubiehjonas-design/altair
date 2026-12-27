@@ -44,4 +44,13 @@ describe("publications du rapport du mois", () => {
       "Instagram et Facebook\n1 publication parue",
     );
   });
+  it("publicité dans une autre monnaie : dite dans la sienne, jamais additionnée aux euros (C04-334)", () => {
+    const spend = [
+      { amount: "12.50", currency: "EUR" },
+      { amount: "7.00", currency: "USD" },
+    ];
+    const t = text({ ...base, ads: { spend, clicks: 1 } }).replace(/\s/g, " ");
+    expect(t).toContain("Dépense lue chez Meta : 12,50 € · 7,00 USD 1 clic");
+    expect(text({ ...base, ads: null })).not.toContain("Publicité");
+  });
 });

@@ -92,8 +92,10 @@ export default async function Dashboard({
   // Un restaurant qui a déjà des ventes voit ses chiffres d'abord, même si sa mise en place est peu avancée.
   const hasNumbers = !!early && early !== "error" && (!early.noSales || !!early.lastSale);
   const urgent = todo.tasks.filter((t) => t.level === "urgent");
+  const tonight = todo.tasks.filter((t) => t.level === "jour");
   const brief = {
     urgent: { count: urgent.length, first: urgent[0]?.title ?? null },
+    tonight: { count: tonight.length, first: tonight[0]?.title ?? null, hour: tonight[0]?.hour ?? null },
     openShifts: briefing.team?.open ?? 0,
     away: briefing.team?.away ?? 0,
     openAt: briefing.team?.openAt ?? place ?? undefined,
@@ -174,7 +176,7 @@ async function FiguresBlock({
 }: {
   figures: Promise<HomeFigures | null | "error">;
   hidden: ReadonlySet<HomeItemKey>;
-  brief: Pick<BriefInput, "urgent" | "openShifts" | "away" | "openAt" | "awayAt" | "lateDeliveries">;
+  brief: Pick<BriefInput, "urgent" | "tonight" | "openShifts" | "away" | "openAt" | "awayAt" | "lateDeliveries">;
   connectHref: string | null;
 }) {
   const f = await figures;

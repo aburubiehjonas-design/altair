@@ -158,6 +158,14 @@ export function ConsommationReelle({
                   </Alert>
                 </div>
               )}
+              {calc.unpricedDeliveries.length > 0 && (
+                <div className="mt-3" data-unpriced-deliveries>
+                  <Alert tone="warning" title="Des livraisons sans prix ne sont pas comptées">
+                    Reçus sans prix ni facture : {firstNames(calc.unpricedDeliveries)}. La vraie consommation est donc
+                    plus élevée. Elle se corrigera avec la facture.
+                  </Alert>
+                </div>
+              )}
               {calc.total.consumption.isNegative() && (
                 <div className="mt-3">
                   <Alert tone="warning" title="Consommation négative">

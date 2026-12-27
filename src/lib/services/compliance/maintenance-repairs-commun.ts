@@ -93,7 +93,7 @@ export async function notifyApprovers(
 }
 
 /** Un devis arrive ou est retenu : la panne encore « ouverte » passe « prise en charge », et le journal le garde. */
-export async function takenInCharge(tx: Tx, ctx: AccessContext, issueId: string) {
+export async function takenInCharge(tx: Tx, ctx: AccessContext, issueId: string, quoteId: string) {
   const [row] = await tx
     .update(P)
     .set({ status: "en_cours" })
@@ -107,7 +107,7 @@ export async function takenInCharge(tx: Tx, ctx: AccessContext, issueId: string)
     entityType: "maintenance_issue",
     entityId: issueId,
     before: { status: "ouvert" },
-    after: { status: "en_cours" },
+    after: { status: "en_cours", quoteId },
   });
 }
 export async function hasValidQuote(tx: DB | Tx, issueId: string) {

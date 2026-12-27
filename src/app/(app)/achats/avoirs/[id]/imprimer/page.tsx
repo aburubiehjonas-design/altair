@@ -72,20 +72,20 @@ export default async function PrintCreditRequestPage({ params }: { params: Promi
         </div>
       </section>
       <div role="region" aria-label="Produits" tabIndex={0} className="mt-6 overflow-x-auto print:overflow-visible">
-        <table className="w-full min-w-136 border-collapse print:min-w-0">
+        <table className="w-full border-collapse sm:min-w-136 print:min-w-0">
           <thead>
             <tr className="border-b border-gray-400 text-left text-xs uppercase tracking-wider text-gray-600">
               <th className="py-2">Produit</th>
-              <th>Motif</th>
+              <th className="max-sm:hidden print:table-cell">Motif</th>
               <th className="text-right">Quantité</th>
               {priceGaps && (
                 <>
-                  <th className="text-right">Prix mercuriale</th>
-                  <th className="text-right">Prix du BL</th>
+                  <th className="text-right max-sm:hidden print:table-cell">Prix mercuriale</th>
+                  <th className="text-right max-sm:hidden print:table-cell">Prix du BL</th>
                 </>
               )}
-              <th className="text-right">{priceGaps ? "Différence HT" : "Prix HT"}</th>
-              <th className="text-right">Montant HT</th>
+              <th className="text-right max-sm:hidden print:table-cell">{priceGaps ? "Différence HT" : "Prix HT"}</th>
+              <th className="pl-2 text-right">Montant HT</th>
             </tr>
           </thead>
           <tbody>
@@ -94,24 +94,31 @@ export default async function PrintCreditRequestPage({ params }: { params: Promi
                 <td className="py-1.5">
                   {l.label}
                   {supplierRef && <span className="text-gray-600"> · réf. {supplierRef}</span>}
+                  {/* Au téléphone, le motif et les prix passent sous le nom : ils sortaient de l'écran (C03-353). */}
+                  <p className="text-xs text-gray-600 sm:hidden print:hidden">
+                    {creditReasonLabel(l.reason)}
+                    {priceGaps && l.expectedUnitPriceHt && ` · mercuriale ${formatUnitPrice(l.expectedUnitPriceHt)}`}
+                    {priceGaps && l.deliveredUnitPriceHt && ` · BL ${formatUnitPrice(l.deliveredUnitPriceHt)}`}
+                    {` · ${priceGaps ? "différence" : "prix"} ${formatUnitPrice(l.unitPriceHt)} / ${l.unit}`}
+                  </p>
                   {l.note && <p className="text-xs text-gray-600">{l.note}</p>}
                 </td>
-                <td>{creditReasonLabel(l.reason)}</td>
+                <td className="max-sm:hidden print:table-cell">{creditReasonLabel(l.reason)}</td>
                 <td className="text-right">{unitCount(l.quantity, l.unit)}</td>
                 {priceGaps && (
                   <>
-                    <td className="text-right">
+                    <td className="text-right max-sm:hidden print:table-cell">
                       {l.expectedUnitPriceHt ? formatUnitPrice(l.expectedUnitPriceHt) : "—"}
                     </td>
-                    <td className="text-right">
+                    <td className="text-right max-sm:hidden print:table-cell">
                       {l.deliveredUnitPriceHt ? formatUnitPrice(l.deliveredUnitPriceHt) : "—"}
                     </td>
                   </>
                 )}
-                <td className="text-right">
+                <td className="text-right max-sm:hidden print:table-cell">
                   {formatUnitPrice(l.unitPriceHt)} / {l.unit}
                 </td>
-                <td className="text-right">{formatEUR(Money.of(l.amountHt))}</td>
+                <td className="pl-2 text-right">{formatEUR(Money.of(l.amountHt))}</td>
               </tr>
             ))}
           </tbody>
