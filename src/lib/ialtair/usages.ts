@@ -313,13 +313,28 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // CA19-249 : la date de cette taxe, et non les prochaines échéances de l'URSSAF.
+  {
+    si: [mots("taxes? foncieres?"), mots("quand|date|jour")],
+    sauf: mots("plusieurs|etaler|delais?"),
+    dit: {
+      titre: "Date de la taxe foncière",
+      texte:
+        "À la mi-octobre. En 2026, c'était le 15 octobre, ou le 20 en payant en ligne. La date de l'année est écrite sur l'avis. Si vous louez, c'est le propriétaire qui la paie : s'il vous la refacture, suivez la date de sa facture.",
+      source: {
+        label: "impots.gouv.fr, calendrier d'octobre 2026",
+        url: "https://www.impots.gouv.fr/particulier/calendrier-fiscal/2026-10",
+      },
+      certitude: "partielle",
+    },
+  },
   {
     si: [mots("taxe d apprentissage")],
     sauf: mots("plusieurs|etaler|delais?"),
     dit: {
       titre: "Taxe d'apprentissage",
       texte:
-        "Elle se calcule sur les salaires bruts : 0,59 % chaque mois, puis un solde de 0,09 % une fois par an, exigible en mai. L'Alsace-Moselle a son propre taux. Votre cabinet de paie la déclare avec les cotisations. ALTAIR ne la montre pas à part.",
+        "Elle se calcule sur les salaires bruts : 0,59 % chaque mois, puis un solde de 0,09 % une fois par an, exigible en mai. En Alsace-Moselle : 0,44 % chaque mois et pas de solde. Votre cabinet de paie la déclare avec les cotisations. ALTAIR ne la montre pas à part.",
       source: {
         label: "URSSAF, taxe d'apprentissage",
         url: "https://www.urssaf.fr/accueil/employeur/cotisations/liste-cotisations/taxe-apprentissage-csa.html",
@@ -1996,6 +2011,17 @@ const USAGES: readonly RegleDite[] = [
       texte:
         "Je ne connais pas ce maximum : il dépend de vos places et de votre équipe. Calculez-le ainsi : nombre de places, multiplié par le nombre de fois où une table sert dans le service, puis retirez environ un cinquième, car des tables de quatre reçoivent souvent deux ou trois personnes. Exemple : 50 places, deux services, environ 80 couverts. Comparez avec un jour connu : demandez « Combien de couverts samedi dernier ? ».",
       page: { href: "/reservations-google", label: "Voir les réservations" },
+      certitude: "partielle",
+    },
+  },
+  // Besoin en fonds de roulement (C19-412) : une notion du bilan, qu'ALTAIR ne calcule pas.
+  {
+    si: [mots("(?:besoins? (?:en |de ))?fonds de roulement|bfr")],
+    dit: {
+      titre: "Le besoin en fonds de roulement",
+      texte:
+        "C'est l'argent bloqué entre ce que vous payez et ce que vous encaissez : le stock et ce que vos clients vous doivent, moins ce que vous devez aux fournisseurs, à l'État et aux caisses sociales. Un restaurant encaisse tout de suite et paie plus tard : il est donc souvent négatif, ce qui est normal. Je ne le calcule pas : il se lit dans le bilan de votre expert-comptable. Je peux vous donner ce qui l'entoure : demandez « Combien je dois à mes fournisseurs ? » ou « Combien vaut mon stock ? ».",
+      page: { href: "/finance/comptable", label: "Voir les chiffres du comptable" },
       certitude: "partielle",
     },
   },

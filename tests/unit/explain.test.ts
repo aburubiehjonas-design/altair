@@ -54,6 +54,21 @@ describe("explications en langage simple (FIN-EXPLAIN-001)", () => {
     expect(e[0]!.tone).toBe("warning");
   });
 
+  it("plus de remboursements que de ventes : aucune part du CA, ni bonne note sur les salaires (C19-404)", () => {
+    const e = explainProfit({
+      total: line({
+        revenueHt: "-60",
+        costOfGoods: "20",
+        payroll: "100",
+        profitBeforeTax: "-180",
+        tax: "0",
+        profitAfterTax: "-180",
+      }),
+    });
+    expect(e[0]).toMatchObject({ tone: "bad" });
+    expect(e.some((x) => /du CA/.test(x.text))).toBe(false);
+  });
+
   it("perte et plat qui fait perdre de l'argent", () => {
     const e = explainProfit({
       total: line({ revenueHt: "1000", profitBeforeTax: "-100", tax: "0", profitAfterTax: "-100" }),

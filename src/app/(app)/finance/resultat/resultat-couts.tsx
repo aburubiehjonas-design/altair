@@ -139,7 +139,7 @@ export function CategoriesCard({
                   {r.revenueHt.value ? formatEUR(Money.of(r.revenueHt.value)) : "Donnée manquante"}
                 </td>
                 <td data-label="% du CA HT" className="num text-right">
-                  {r.revenueHt.value ? "100,00 %" : "—"}
+                  {r.revenueHt.value && Money.of(r.revenueHt.value).amount.gt(0) ? "100,00 %" : "—"}
                 </td>
                 <td data-label="Statut">
                   <StatusBadge status={r.revenueHt.status} />
