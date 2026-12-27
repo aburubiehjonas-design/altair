@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.10920.0 (audit 360°, chantier 11, tours 81 et 82) : sur ordinateur, menu « Mon compte » et bulles « ? » de nouveau contre leur bouton, AltairPDF « Lire » ouvre la page demandée, bulle au doigt bien placée (C11-124 à C11-126).
+- [x] v0.10920.0 (audit 360°, chantier 11, tours 81 et 82) : sur ordinateur, menu « Mon compte » et bulles « ? » de nouveau contre leur bouton, AltairPDF « Lire » ouvre la page demandée, bulle au doigt bien placée, page Laboratoire à la bonne largeur dans Firefox (C11-124 à C11-127).
 - [x] v0.10740.0 (audit 360°, chantier 11, tours 78 et 79) : v0.2676 comparée page par page ; 416 pages avec les moteurs de Safari et de Firefox ; bas du menu caché dans Safari sur Mac corrigé.
 - [x] v0.2697.0 : audit 360°, chantier 14, tours 68 et 69 : une sélection de texte ne ferme plus une fenêtre, choix de fichier visible au clavier, Photothèque au doigt et saisie protégée (C14-210 à C14-213).
 - [x] v0.2665.0 : audit 360°, chantier 03, tours 49 à 51 : prix inconnu jamais pris pour 0 € (mercuriales, stock, avoirs, bons), produits sans prix dans Commander, inventaires et écarts (C03-288 à C03-298).

@@ -234,6 +234,17 @@ describe("fenêtres posées par-dessus la page", () => {
   });
 });
 
+describe("lignes dessinées seulement à l'écran (content-visibility)", () => {
+  it("retiennent leur hauteur, jamais leur largeur (Firefox : la page s'élargissait à chaque volet ouvert)", () => {
+    const css = ["app/(app)/haccp/haccp.css", "components/ui/phone-cards.css", "app/globals.css"].map((f) => ({
+      f,
+      code: readFileSync(join(process.cwd(), "src", f), "utf8"),
+    }));
+    const fautes = [...tsx, ...css].filter(({ code }) => /contain-intrinsic-(?:size|width|inline)/.test(code));
+    expect(fautes.map(({ f }) => f)).toEqual([]);
+  });
+});
+
 describe("grilles qui se remplissent seules", () => {
   it("une case ne demande jamais plus que la largeur disponible (sinon elle sort de la carte)", () => {
     const fautes = tsx.filter(({ code }) => /auto-fi(?:t|ll),minmax\([\d.]+rem,/.test(code)).map(({ f }) => f);

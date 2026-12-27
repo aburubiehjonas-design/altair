@@ -179,7 +179,7 @@
 /* `:not(li li)` : jamais les petites listes d'une ligne (photos d'une étiquette), dont la hauteur sautait au défilement. */
 [data-phone-more][data-more-tablet] ul > li:not(li li) {
   content-visibility: auto;
-  contain-intrinsic-size: auto 7rem;
+  contain-intrinsic-height: auto 7rem;
 }
 [data-phone-more][data-more-tablet] ul > li:has(details[open]) {
   content-visibility: visible;

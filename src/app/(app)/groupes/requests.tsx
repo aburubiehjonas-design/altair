@@ -86,7 +86,7 @@ export function GroupRequests({ leads, manage, focus }: { leads: LeadItem[]; man
                   key={l.id}
                   id={`demande-${l.id}`}
                   // Demandes loin de l'écran : pas mises en page (chantier 10, tour 45).
-                  className={`scroll-mt-24 space-y-2 [contain-intrinsic-size:auto_15rem] [content-visibility:auto] px-5 py-4 text-sm ${focus === l.id ? "bg-accent-soft" : ""}`}
+                  className={`scroll-mt-24 space-y-2 [contain-intrinsic-height:auto_15rem] [content-visibility:auto] px-5 py-4 text-sm ${focus === l.id ? "bg-accent-soft" : ""}`}
                   data-lead={l.id}
                 >
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

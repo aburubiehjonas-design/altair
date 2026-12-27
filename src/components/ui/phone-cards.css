@@ -44,7 +44,7 @@
      bloquaient un téléphone lent jusqu'à 0,4 s par paquet de lignes (C10-075). La hauteur attendue garde la barre de défilement
      juste ; sans effet sur un vrai tableau ni à l'impression. La marge laisse voir le contour du bouton choisi au clavier. */
   @media screen {
-    .cartes-longues tbody tr { content-visibility: auto; contain-intrinsic-size: auto var(--carte, 12rem); overflow-clip-margin: 6px; }
+    .cartes-longues tbody tr { content-visibility: auto; contain-intrinsic-height: auto var(--carte, 12rem); overflow-clip-margin: 6px; }
   }
   /* `data-vide` : case à « — », utile dans un tableau à colonnes, à passer sur une carte de `PhoneTable` (plus de 7 colonnes).
      Même seuil que lui : la place du tableau, pas l'appareil. */
