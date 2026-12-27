@@ -375,6 +375,9 @@ export function appareilDecrit(ecrit: string, avant?: string | null): Definition
   const deja = !NOMME.test(dit) && /^(?:et )?(?:il|elle|ils|elles|ca) /.test(dit) ? NOMME.exec(avant ?? "")?.[0] : null;
   const texte = deja || GLACE_MOLLE.test(dit) ? `${deja || "congelateur"} ${dit}` : dit;
   if (!NOMME.test(texte)) return null;
+  // « Des produits périmés dans la chambre froide ? » : la question porte sur les dates, pas sur l'appareil.
+  if (/(?<= |^)(?:perimee?s?|dates? depassee?s?|dlc)(?= |$)/.test(texte) && !TEMPERATURE_ANORMALE.test(texte))
+    return null;
   if (QUESTION_SUR_LES_RELEVES.test(texte)) return null;
   const defaut = TEMPERATURE_ANORMALE.test(texte) || (SYMPTOME.test(texte) && !DEMANDE_PRECISE.test(texte));
   if (!defaut && (DEMANDE_PRECISE.test(texte) || QUESTION_D_ETAT.test(texte) || NOM_SEUL.test(texte))) return null;
