@@ -7,6 +7,7 @@ import { D, assertFeeTiers } from "@/lib/finance";
 import { type SupplierCandidate } from "@/lib/imports/supplier-file";
 import { PlatformActionError } from "@/lib/services/platform/platform";
 import { CATALOG_CATEGORIES, type Tx } from "@/lib/services/platform/platform-catalog-common";
+import { codePostalSerre } from "@/lib/contact";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
 export const S = () => schema.platformCatalogSuppliers;
@@ -100,7 +101,7 @@ export const catalogSupplierSchema = z
       .transform((v) => (v ? v.replace(/\s/g, "") : null))
       .refine((v) => v === null || /^\d{14}$/.test(v), "Le SIRET compte 14 chiffres"),
     addressLine: optText(200),
-    postalCode: optText(10),
+    postalCode: optText(10).transform(codePostalSerre),
     city: optText(80),
     minOrderHt: amount("Franco"),
     orderCutoff: z

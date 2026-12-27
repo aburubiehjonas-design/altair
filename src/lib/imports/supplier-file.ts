@@ -10,14 +10,7 @@ import { fileVatColumn } from "@/lib/purchasing/import-vat";
 import { cleNom } from "@/lib/format/sans-accent";
 import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { D } from "@/lib/finance";
-import {
-  PriceListError,
-  normalizeLabel,
-  parseAmountCell,
-  readTable,
-  readXlsxSheets,
-  scientificCell,
-} from "./price-list";
+import { PriceListError, normalizeLabel, parseAmountCell, readTable, readSheets, scientificCell } from "./price-list";
 import { unitFromText } from "@/lib/purchasing/product-images";
 
 export type Sheet = { name: string; rows: string[][] };
@@ -818,7 +811,7 @@ export function readCatalogueFiles(files: { name: string; bytes: Uint8Array }[])
     planning: SupplierCandidate[] = [];
   for (const f of files) {
     const sheets: Sheet[] = /\.xlsx$/i.test(f.name)
-      ? readXlsxSheets(f.bytes)
+      ? readSheets(f.bytes)
       : [{ name: "", rows: readTable(f.name, f.bytes) }];
     const wb = suppliersFromWorkbook(sheets);
     if (wb) {

@@ -235,15 +235,15 @@ export async function listPostings(
     prefillValues(ctx, est.id, dbx, !scope.rh, true, today),
     headcountByCompany(ctx, today, dbx),
   ]);
-  // Effectif ALTAIR (salariés sous contrat aujourd'hui) : décide seulement si le CSE ou le règlement intérieur sont concernés.
-  const headcount = counts.get(est.companyId) ?? 0;
+  // Effectif ALTAIR : décide seulement si le CSE ou le règlement intérieur sont concernés, sans les apprentis (C02-254).
+  const { employed, counted: headcount } = counts.get(est.companyId) ?? { employed: 0, counted: 0 };
   const models = POSTINGS.filter((m) => inScope(m, scope));
   const saved = new Map(models.map((m) => [m.code, rows.find((x) => x.code === m.code)?.values ?? null]));
   const values = new Map(models.map((m) => [m.code, merged(m, saved.get(m.code) ?? null, pre)]));
   withContacts(values, saved);
   return {
     establishment: { id: est.id, name: est.name },
-    headcount,
+    employed,
     postings: models.map((m) => {
       const r = rows.find((x) => x.code === m.code) ?? null;
       const v = values.get(m.code)!;

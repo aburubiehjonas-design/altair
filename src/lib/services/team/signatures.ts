@@ -32,6 +32,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { ifSomeoneTold, membersWith, mustReach, reachedSomeone } from "@/lib/services/core/notification-commun";
+import { authorOrTeam } from "@/lib/services/core/notification-reglages";
 import { hashToken } from "@/lib/services/core/auth";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { generateHrDocument, type DocOptions } from "@/lib/services/team/hr-documents";
@@ -673,9 +674,15 @@ export async function runExpiredSignatures(
             rows[0]!.establishmentId,
             e?.userId ?? null,
           );
-          const senders = [...new Set(rows.map((r) => r.by))].filter((u) => managers.includes(u));
+          const to = await authorOrTeam(
+            tx,
+            p.organizationId,
+            rows.map((r) => r.by),
+            managers,
+            now,
+          );
           const n = rows.length;
-          const r = await dispatchNotification(tx, p.organizationId, senders.length ? senders : managers, {
+          const r = await dispatchNotification(tx, p.organizationId, to, {
             category: "documents_rh",
             kind: "signature_expiree",
             title: `${n > 1 ? `${n} documents non signés` : "Document non signé"} à temps : ${`${e?.first ?? ""} ${e?.last ?? ""}`.trim()}`,
@@ -927,8 +934,9 @@ export async function sendSignatureCode(loc: Locator, meta: Meta, dbx: DB = defa
 export const signInputSchema = z.object({
   code: z
     .string()
-    .trim()
-    .regex(/^\d{6}$/, "Le code compte 6 chiffres."),
+    // « 123 456 », « 123-456 » : le code recopié ou collé en deux groupes est le bon.
+    .transform((v) => v.replace(/[\s\p{Pd}]/gu, ""))
+    .pipe(z.string().regex(/^\d{6}$/, "Le code compte 6 chiffres.")),
   typedName: z.string().trim().min(3, "Saisissez vos nom et prénom.").max(120),
   consent: z.boolean().refine((v) => v, "Cochez la case pour confirmer votre accord."),
   /** Signature tracée à l'écran (data URL PNG), facultative. */

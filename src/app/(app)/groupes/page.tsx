@@ -14,6 +14,7 @@ import { db } from "@/lib/db/pool";
 import { closedDays } from "@/lib/services/marketing/post-facts";
 import { closedAmong } from "@/lib/services/reservations/reservations-fermetures";
 import { coversOnDays, listLeads } from "@/lib/services/marketing/commercial";
+import { knownClients } from "@/lib/services/marketing/lead-clients";
 import { getOnlineSettings } from "@/lib/services/reservations/online-booking";
 import { GroupRequests } from "./requests";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
@@ -98,6 +99,8 @@ export default async function GroupesPage({
     today,
     list.items.map((g) => g.day),
   );
+  // Habitué, VIP ou allergie : su avant de rappeler (C04-330).
+  const known = leads.length ? await knownClients(s.ctx, leads) : new Map();
   // Compte du Club non relié et aucun groupe lu : « 0 groupe, 0,00 € » serait une affirmation, on ne sait simplement pas.
   const inconnu = !conn.connected && !list.items.length;
   const months = new Map<string, GroupListItem[]>();
@@ -129,6 +132,7 @@ export default async function GroupesPage({
           book={hasPermission(s.ctx, "reservations.manage") ? { est: est.id } : null}
           closed={new Set(closed)}
           taken={taken}
+          known={known}
           focus={typeof sp.demande === "string" ? sp.demande : null}
         />
       )}

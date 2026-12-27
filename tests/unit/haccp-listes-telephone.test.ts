@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { createElement, type FC, type PropsWithChildren } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { lirePage } from "../lire-page";
 import { PHONE_MORE_STEP, PhoneMore } from "@/components/ui/phone-more";
 
 /** Appli HACCP, tours 2 et 3 : un an de registres reste lisible et rapide au téléphone et sur la tablette. */
@@ -53,7 +54,7 @@ describe("Tableaux HACCP en cartes au téléphone", () => {
   });
 
   it("aucun champ de fichier du navigateur ne déborde dans une liste de contrôle", () => {
-    const src = readFileSync(join(dir, "checklists/fill-form.tsx"), "utf8");
+    const src = lirePage(join(dir, "checklists/fill-form.tsx"));
     expect(src).toContain("absolute inset-0 h-full w-full cursor-pointer opacity-0");
     expect(src).toContain("sans les photos");
   });

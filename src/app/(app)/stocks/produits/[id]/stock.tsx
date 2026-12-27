@@ -7,7 +7,7 @@ import { productMovements } from "@/lib/services/purchasing/stocks-mouvements";
 import { formatEUR, formatUnitPrice } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, tableClass } from "@/components/ui/primitives";
-import { SettingsForm } from "../../product-forms";
+import { SettingsForm } from "../../settings-form";
 import { day, dec, type Article, type Niveau } from "./commun";
 
 /** Calcul du stock, prix retenu, alerte et seuils. */

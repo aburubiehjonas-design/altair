@@ -126,7 +126,8 @@ export function parseUsernames(raw: string, own: string | null): { ok: string[];
       .replace(/^@/, "")
       .replace(/[/?#].*$/, "")
       .toLowerCase();
-    if (!u) continue;
+    // « resto1 et resto2 » : le mot de liaison n'est pas un compte (« @et » en reste un).
+    if (!u || /^(?:et|&|\+)$/i.test(t)) continue;
     if (!/^[a-z0-9._]{1,30}$/.test(u)) bad.push(t.trim());
     else if (u !== own?.toLowerCase() && !ok.includes(u)) ok.push(u);
   }
