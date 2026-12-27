@@ -378,7 +378,7 @@ export function reservationCancelledMail(o: {
   sender: string;
   /** Demande jamais acceptée : le client n'avait pas de réservation, on ne lui en « annule » pas une. */
   refused?: boolean;
-  /** Page de réservation, seulement si elle est ouverte. */
+  /** Page de réservation ouverte, ou plateforme choisie par le restaurant. */
   bookingLink?: string | null;
 }) {
   const again = o.bookingLink

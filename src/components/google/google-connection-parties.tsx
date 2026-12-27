@@ -1,0 +1,319 @@
+/** Morceaux de la connexion Google (`google-connection-view.tsx`) : accès en attente, compte relié, fiches par établissement. */
+import Link from "next/link";
+import { LienIci } from "@/components/ui/lien-ici";
+import { ActionForm } from "@/components/ui/action-form";
+import { Alert, Badge, Card, CardTitle, Select } from "@/components/ui/primitives";
+import { setLocationAction, syncNowAction } from "@/app/(app)/reputation/google-actions";
+import { pluriel } from "@/lib/format/pluriel";
+import { googleOAuthConfig } from "@/lib/services/account/google-account";
+import type { getGoogleStatus, listGoogleLocations } from "@/lib/services/marketing/google-business";
+
+type Etat = Awaited<ReturnType<typeof getGoogleStatus>>;
+type Fiches = Awaited<ReturnType<typeof listGoogleLocations>>;
+
+const btn =
+  "inline-flex h-11 items-center justify-center rounded-btn border border-border px-3 text-sm font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-9";
+const stamp = (d: Date | string) =>
+  new Date(d).toLocaleString("fr-FR", {
+    timeZone: "Europe/Paris",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+/** Étapes du porteur pour ouvrir l'accès Google : administration ALTAIR seulement. */
+export function AccesAOuvrir() {
+  const gcfg = googleOAuthConfig();
+  const redirectUri = gcfg.ok
+    ? gcfg.redirectUri
+    : `${process.env.APP_URL?.replace(/\/$/, "") ?? "https://<votre-domaine>"}/connect/oauth/google/retour`;
+  return (
+    <Card data-google-state="pending">
+      <div className="mb-3 flex items-center gap-2">
+        <Badge tone="warning">En attente d&apos;accès Google</Badge>
+      </div>
+      <p className="mb-3 text-sm">
+        ALTAIR est prêt à lire vos avis Google et à publier les réponses, mais Google doit d&apos;abord ouvrir
+        l&apos;accès. Trois étapes, à faire par le porteur du projet :
+      </p>
+      <ol className="list-decimal space-y-2 pl-5 text-sm">
+        <li>
+          Créer un projet sur Google Cloud (console.cloud.google.com) et noter son <strong>numéro de projet</strong>.
+        </li>
+        <li>
+          Demander l&apos;accès aux API Business Profile avec le formulaire « Application for Basic API Access » (fiche
+          Google vérifiée et active depuis plus de 60 jours, site web renseigné sur la fiche). Tant que Google n&apos;a
+          pas répondu, le quota est de 0 ; il passe à 300 requêtes par minute une fois l&apos;accès accordé.
+        </li>
+        <li>
+          Activer les API (My Business Account Management, Business Information, Google My Business) dans
+          l&apos;application Google d&apos;ALTAIR (la même que pour « Se connecter avec Google », URI de redirection{" "}
+          <code className="break-all rounded-md bg-surface-2 px-1.5 py-0.5 text-meta">{redirectUri}</code>) et
+          renseigner ses identifiants sur le serveur (docs/exploitation/DEPLOYMENT.md : GOOGLE_OAUTH_CLIENT_ID,
+          GOOGLE_OAUTH_CLIENT_SECRET).
+        </li>
+      </ol>
+      <p className="mt-3 text-xs text-muted">
+        Visible par l&apos;administration ALTAIR seulement. Tant que l&apos;accès manque, aucun avis n&apos;arrive dans
+        ALTAIR : lisez-les et répondez-y sur votre fiche Google.
+      </p>
+    </Card>
+  );
+}
+
+function DemandeApi() {
+  return (
+    <div className="mt-4 rounded-xl border border-border bg-surface-2 p-4 text-sm" data-google-api-request>
+      <p className="mb-2 font-semibold">
+        Pour l&apos;administration ALTAIR : demander l&apos;accès aux API Business Profile (une seule fois, gratuit)
+      </p>
+      <ol className="list-decimal space-y-2 pl-5">
+        <li>
+          Dans la console Google Cloud (console.cloud.google.com), ouvrez le projet de l&apos;application « Se connecter
+          avec Google » d&apos;ALTAIR et notez son <strong>numéro de projet</strong> (carte « Informations sur le projet
+          » du tableau de bord).
+        </li>
+        <li>
+          Ouvrez le formulaire Google{" "}
+          <a
+            href="https://support.google.com/business/contact/api_default"
+            target="_blank"
+            rel="noreferrer"
+            className="text-accent underline"
+          >
+            support.google.com/business/contact/api_default
+          </a>{" "}
+          et choisissez « Application for Basic API Access ».
+        </li>
+        <li>
+          Remplissez-le avec l&apos;adresse e-mail propriétaire ou gérante de la fiche (celle du restaurant), le numéro
+          de projet et une description claire : « ALTAIR, logiciel de gestion de mon restaurant : lecture des avis,
+          réponses aux avis et publications sur ma fiche ». Conditions de Google : fiche vérifiée et active depuis plus
+          de 60 jours, site web renseigné sur la fiche.
+        </li>
+        <li>
+          Attendez l&apos;e-mail de Google (quelques jours, sans délai garanti). Pour vérifier : console Google Cloud ›
+          API et services › « My Business Account Management API » › Quotas. <strong>0</strong> requête par minute = pas
+          encore accordé ; <strong>300</strong> = accordé.
+        </li>
+        <li>
+          Une fois accordé, activez dans ce même projet : My Business Account Management API, My Business Business
+          Information API et Google My Business API. Revenez ici : vos fiches apparaissent dans la liste.
+        </li>
+      </ol>
+      <p className="mt-2 text-xs text-muted">
+        Visible par l&apos;administration ALTAIR seulement. Source : documentation Google Business Profile APIs, «
+        Prerequisites » (vérifiée le 08/12/2026).
+      </p>
+    </div>
+  );
+}
+
+export function AccesEnAttente({ platformAdmin }: { platformAdmin: boolean }) {
+  return (
+    <Card data-google-state="api-pending">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Badge tone="success">Compte Google relié</Badge>
+        <Badge tone="warning">Accès Google en attente</Badge>
+      </div>
+      <p className="text-sm">
+        Votre compte Google est bien relié et vous gérez votre fiche. Il manque une seule chose, côté ALTAIR : Google
+        doit autoriser l&apos;application ALTAIR à lire et gérer les fiches (avis, réponses, actualités). Tant que ce
+        n&apos;est pas fait, la liste de vos fiches reste vide et rien n&apos;est lu ni publié.{" "}
+        <strong>Vous n&apos;avez rien à faire</strong> : vos avis peuvent être saisis ou importés dans{" "}
+        <LienIci href="/reputation" className="text-accent underline">
+          Avis
+        </LienIci>{" "}
+        en attendant.
+      </p>
+      {platformAdmin && <DemandeApi />}
+    </Card>
+  );
+}
+
+export function CompteRelie({ st, canConnect, connectHref }: { st: Etat; canConnect: boolean; connectHref: string }) {
+  return (
+    <Card>
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        {st.connected ? <Badge tone="success">Connecté</Badge> : <Badge tone="danger">En erreur</Badge>}
+        {st.account && <span className="text-sm">{st.account}</span>}
+        {st.connectedBy && st.connectedAt && (
+          <span className="text-xs text-muted">
+            Relié par {st.connectedBy} le {stamp(st.connectedAt)}
+          </span>
+        )}
+      </div>
+      {st.lastError && <Alert tone="danger" title={st.lastError} />}
+      {!st.businessScope && (
+        <Alert
+          tone="warning"
+          title="Le compte Google relié n'a pas accordé la gestion des fiches d'établissement : reliez-le à nouveau en acceptant ce droit sur l'écran de Google."
+        />
+      )}
+      {st.emergencyStop && (
+        <div className="mt-3">
+          <Alert tone="warning" title="Arrêt d'urgence des automatisations actif : aucune réponse n'est publiée.">
+            L&apos;assistance ALTAIR peut le lever.
+          </Alert>
+        </div>
+      )}
+      {canConnect && (
+        <p className="mt-3 text-sm">
+          {!st.connected && (
+            <>
+              <a href={connectHref} className="text-accent underline">
+                Relier à nouveau le compte Google
+              </a>{" "}
+              ·{" "}
+            </>
+          )}
+          <Link href={st.manageHref} className="text-accent underline">
+            Gérer ou déconnecter le compte Google
+          </Link>
+        </p>
+      )}
+      <p className="mt-2 text-xs text-muted">
+        Déconnecter retire d&apos;ALTAIR les avis lus chez Google. Rien n&apos;est supprimé sur Google.
+      </p>
+    </Card>
+  );
+}
+
+function ChoixFiche({ e, locations }: { e: Etat["establishments"][number]; locations: Fiches }) {
+  return (
+    <ActionForm
+      action={setLocationAction}
+      hidden={{ establishmentId: e.id }}
+      submit="Enregistrer"
+      confirm={
+        e.location
+          ? "Enregistrer ce choix ? Si vous changez ou retirez la fiche, les avis lus sur l'ancienne et les réponses prévues sont retirés d'ALTAIR, et les publications automatiques sont coupées. Rien n'est supprimé sur Google."
+          : undefined
+      }
+      buttonClass={btn}
+      className="flex flex-wrap items-end gap-2 space-y-0"
+    >
+      <div>
+        <label htmlFor={`loc-${e.id}`} className="mb-1 block text-xs text-muted">
+          Fiche Google
+        </label>
+        <Select key={e.location ?? "aucune"} id={`loc-${e.id}`} name="location" defaultValue={e.location ?? ""}>
+          {[
+            <option key="" value="">
+              Aucune
+            </option>,
+            // Fiche reliée absente de la lecture : elle reste choisie, « Enregistrer » ne la délie pas.
+            ...(e.location && !locations.some((l) => l.locationName === e.location)
+              ? [
+                  <option key={e.location} value={e.location}>
+                    {e.title ?? "Fiche reliée"}
+                  </option>,
+                ]
+              : []),
+            ...locations.map((l) => (
+              <option key={l.locationName} value={l.locationName}>
+                {l.title}
+                {l.address ? ` (${l.address})` : ""}
+              </option>
+            )),
+          ]}
+        </Select>
+      </div>
+    </ActionForm>
+  );
+}
+
+/** Ce que l'écran sait des fiches : liste lue chez Google, comptes refusés, erreur, accès pas encore ouvert. */
+export type LectureFiches = { locations: Fiches; skipped: string[]; locError: string | null; apiPending: boolean };
+type Droits = { canConnect: boolean; canSync: boolean };
+
+function FicheEtablissement({
+  e,
+  connected,
+  lecture: { locations, locError, apiPending },
+  canConnect,
+  canSync,
+}: { e: Etat["establishments"][number]; connected: boolean; lecture: LectureFiches } & Droits) {
+  return (
+    <li className="space-y-2" data-establishment={e.name}>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-sm font-semibold">{e.name}</span>
+        {e.location ? (
+          <Badge tone="success">{e.title ?? "Fiche Google reliée"}</Badge>
+        ) : apiPending ? (
+          <Badge tone="warning">Fiche à choisir dès que Google ouvre l&apos;accès</Badge>
+        ) : (
+          <Badge tone="neutral">Aucune fiche Google</Badge>
+        )}
+      </div>
+      {e.location && (
+        <p className="text-xs text-muted">
+          {e.lastSyncAt
+            ? `${e.lastError ? "Dernier essai" : "Dernière lecture"} : ${stamp(e.lastSyncAt)}`
+            : "Pas encore lue"}
+          {e.lastSync
+            ? ` · ${pluriel(e.lastSync.added, "ajouté")}, ${e.lastSync.updated} mis à jour, ${pluriel(e.lastSync.linked, "rattaché")}${e.lastSync.truncated ? " · anciens avis en cours d'import (1 000 de plus à chaque lecture, chaque minute)" : ""}`
+            : ""}
+        </p>
+      )}
+      {e.lastError && <Alert tone="danger" title={e.lastError} />}
+      {!e.lastError && e.backfillError && (
+        <Alert tone="warning" title={`Import des anciens avis interrompu : ${e.backfillError}`} />
+      )}
+      <div className="flex flex-wrap items-end gap-3">
+        {canConnect && connected && !locError && <ChoixFiche e={e} locations={locations} />}
+        {canSync && connected && e.location && (
+          <ActionForm
+            action={syncNowAction}
+            hidden={{ establishmentId: e.id }}
+            submit="Lire maintenant"
+            pending="Lecture…"
+            buttonClass={btn}
+          />
+        )}
+      </div>
+    </li>
+  );
+}
+
+export function FichesGoogle({ st, lecture, canConnect, canSync }: { st: Etat; lecture: LectureFiches } & Droits) {
+  const { skipped, locError, apiPending } = lecture;
+  return (
+    <Card>
+      <CardTitle hint="Une fiche Google par établissement.">Fiches Google</CardTitle>
+      {locError && !apiPending && (
+        <div className="mb-3">
+          <Alert tone="danger" title={locError} />
+        </div>
+      )}
+      {skipped.length > 0 && (
+        <div className="mb-3">
+          <Alert tone="warning" title={`Compte Google illisible pour le moment : ${skipped.join(", ")}`}>
+            Ses fiches n&apos;apparaissent pas dans la liste. Rechargez la page plus tard.
+          </Alert>
+        </div>
+      )}
+      <ul className="space-y-5">
+        {st.establishments.map((e) => (
+          <FicheEtablissement
+            key={e.id}
+            e={e}
+            connected={st.connected}
+            lecture={lecture}
+            canConnect={canConnect}
+            canSync={canSync}
+          />
+        ))}
+      </ul>
+      <p className="mt-4 text-xs text-muted">
+        Réponses automatiques : dans{" "}
+        <LienIci href="/reputation/reponses" className="text-accent underline">
+          Réponses aux avis
+        </LienIci>
+        .
+      </p>
+    </Card>
+  );
+}

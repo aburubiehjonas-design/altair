@@ -129,9 +129,28 @@ export async function newsletterBookingLinks(
 }
 
 /**
- * Lien « Réserver » d'une annonce WhatsApp : la page ALTAIR si elle prend vraiment des réservations, sinon la plateforme
- * choisie pour le site (C04-340). Null s'il n'y a nulle part où réserver.
+ * Où réserver depuis une page publique du restaurant : le canal choisi pour le site, sinon le premier qui prend vraiment des
+ * réservations (C04-340, C04-351). Null s'il n'y en a aucun, ou si l'adresse du site n'est pas configurée (`origin` null). Ne vérifie aucun droit : pages publiques, ou appelant qui l'a fait.
  */
+export async function siteBookingUrl(
+  organizationId: string,
+  establishmentId: string,
+  origin: string | null,
+  dbx: DB = defaultDb,
+): Promise<string | null> {
+  const [ch] = await dbx
+    .select()
+    .from(BC)
+    .where(and(eq(BC.establishmentId, establishmentId), eq(BC.organizationId, organizationId)));
+  const token = await openBookingToken(organizationId, establishmentId, dbx);
+  const choice = choiceOf(ch, !!token);
+  const to = resolveTarget(choice, "site");
+  if (!to) return null;
+  if (to.target !== "altair") return choice.urls[to.target] ?? null;
+  return origin === null ? null : `${origin.replace(/\/+$/, "")}/reserver/${token}`;
+}
+
+/** Lien « Réserver » d'une annonce WhatsApp, pour qui voit les réservations. */
 export async function announcementBookingLink(
   ctx: AccessContext,
   establishmentId: string,
@@ -140,16 +159,9 @@ export async function announcementBookingLink(
 ): Promise<string | null> {
   assertPermission(ctx, "marketing.view");
   await requireEstablishment(ctx, establishmentId, dbx);
-  if (!hasPermission(ctx, "reservations.view")) return null;
-  const [ch] = await dbx
-    .select()
-    .from(BC)
-    .where(and(eq(BC.establishmentId, establishmentId), eq(BC.organizationId, ctx.organizationId)));
-  const token = await openBookingToken(ctx.organizationId, establishmentId, dbx);
-  const choice = choiceOf(ch, !!token);
-  const to = resolveTarget(choice, "site");
-  if (!to) return null;
-  return to.target === "altair" ? `${origin.replace(/\/+$/, "")}/reserver/${token}` : (choice.urls[to.target] ?? null);
+  return hasPermission(ctx, "reservations.view")
+    ? siteBookingUrl(ctx.organizationId, establishmentId, origin, dbx)
+    : null;
 }
 
 /** Réglages, destination actuelle de chaque bouton et statistiques des 30 derniers jours. */

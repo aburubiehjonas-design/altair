@@ -9,7 +9,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { coversAllEstablishments, requireAllEstablishments } from "@/lib/services/core/scope";
 import { open } from "@/lib/auth/secret-box";
-import { dropPastMails, PAST_REASONS } from "@/lib/services/core/mail-perimes";
+import { dropPastMails, PAST_REASON, PAST_REASONS } from "@/lib/services/core/mail-perimes";
 import { dropRefusedAlerts, settleNightMails } from "@/lib/services/core/night-mails";
 import { writeAudit } from "@/lib/services/core/audit";
 import { connexionInchangee } from "@/lib/services/core/sync-journal";
@@ -587,6 +587,8 @@ export async function retryFailedMails(
           // Refusé après son départ (C16-142) : ses liens sont déjà masqués dans la file, le renvoi serait inutilisable.
           isNull(o.sentAt),
           notInArray(o.kind, NOT_RESENDABLE),
+          // Avis de paiement remplacé par un nouveau (C16-288) : le renvoyer annoncerait une facture qui n'est pas payée.
+          sql`${o.lastError} is distinct from ${PAST_REASON.payment}`,
           gt(o.createdAt, new Date(now.getTime() - 7 * 86_400_000)),
           own ? undefined : eq(o.via, "plateforme"),
           mailId ? eq(o.id, mailId) : undefined,
@@ -625,11 +627,12 @@ export async function retryFailedMails(
 
 /** Un e-mail en échec peut-il être renvoyé depuis la page (moins de 7 jours, type renvoyable) ? */
 export const canResend = (
-  m: { status: string; kind: string; createdAt: Date; sentAt: Date | null },
+  m: { status: string; kind: string; createdAt: Date; sentAt: Date | null; lastError?: string | null },
   now = new Date(),
 ) =>
   m.status === "echec" &&
   !m.sentAt &&
+  m.lastError !== PAST_REASON.payment &&
   !NOT_RESENDABLE.includes(m.kind) &&
   now.getTime() - m.createdAt.getTime() < 7 * 86_400_000;
 

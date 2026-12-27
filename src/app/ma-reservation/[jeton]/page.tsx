@@ -112,8 +112,8 @@ export default async function MyReservationPage({ params }: { params: Promise<{ 
                   </span>
                 </a>
               )}
-              {!v.state.canCancel && v.bookingToken && (
-                <a href={`/reserver/${v.bookingToken}`} className={linkBtn} data-rebook>
+              {!v.state.canCancel && v.bookingUrl && (
+                <a href={v.bookingUrl} className={linkBtn} data-rebook>
                   Réserver une autre table
                 </a>
               )}

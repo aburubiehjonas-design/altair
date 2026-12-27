@@ -21,7 +21,9 @@ import { mentionsAlcohol } from "@/lib/marketing/alcohol";
 import {
   closedDays,
   dishStillServed,
+  DISH_RETIRED,
   PHOTO_REMOVED,
+  dishRetired,
   photoRemoved,
   menuDrinks,
 } from "@/lib/services/marketing/post-facts";
@@ -1277,6 +1279,7 @@ async function changedSince(
     return p.sourceKey && p.sourceKey >= today && !closed.includes(p.sourceKey)
       ? "La fermeture annoncée n'est plus dans le calendrier."
       : null;
+  if (await dishRetired(p.org, p.mediaIds, dbx)) return DISH_RETIRED;
   return closed.includes(today) ? "Le restaurant est fermé aujourd'hui." : null;
 }
 
@@ -1336,7 +1339,10 @@ export async function runXhsReminders(now = new Date(), dbx: DB = defaultDb): Pr
             action: "xiaohongshu.post_held",
             entityType: "xiaohongshu_post",
             entityId: p.id,
-            after: { status: "a_valider", reason: why === PHOTO_REMOVED ? "photo" : "calendar" },
+            after: {
+              status: "a_valider",
+              reason: why === PHOTO_REMOVED ? "photo" : why === DISH_RETIRED ? "dish" : "calendar",
+            },
           });
           await notify(tx, p.org, await managers(p.org, p.est, tx), {
             kind: "xiaohongshu_a_valider",
