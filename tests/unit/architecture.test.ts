@@ -60,8 +60,9 @@ const NO_PERMISSION: Record<string, string> = {
     "accès Meta relu par le planificateur ou pendant un envoi : seul l'état donné par Meta est noté, aucune action d'une personne",
   "notification-waiting.ts": "envois en attente arrêtés, appelée par le centre de notifications et le planificateur",
   "mail-retours.ts": "avis de non-remise de la boîte d'ALTAIR, lus par le planificateur sans utilisateur",
-  "mail-perimes.ts": "e-mails en file dont le sujet est passé, appelée par deliverOutbox (mail.ts) sans utilisateur",
-  "night-mails.ts": "file d'envoi au matin, appelée par deliverOutbox (mail.ts) sans utilisateur",
+  "mail-perimes.ts":
+    "e-mails en file dont le sujet est passé, appelée par deliverOutbox (mail-envoi.ts) sans utilisateur",
+  "night-mails.ts": "file d'envoi au matin, appelée par deliverOutbox (mail-envoi.ts) sans utilisateur",
   "ialtair-oubli.ts": "effacement d'une personne : droit vérifié par l'appelant (fiche client, durées de conservation)",
   "tablet-people.ts":
     "nom effacé dans la transaction d\'un appelant qui a vérifié le droit et écrit le journal (client supprimé, fin de conservation)",
@@ -121,6 +122,8 @@ const NO_ORGANIZATION: Record<string, string> = {
   "product-photos.ts": "cache en mémoire des photos publiques",
   "client-measures.ts":
     "mesures de vitesse de la plateforme, sans organisation ni donnée d'un restaurant (route et métrique seulement)",
+  "platform-incidents.ts":
+    "pannes du site ALTAIR lui-même, communes à tous ; prévient les administrateurs de la plateforme (altairAdmins)",
 };
 
 /** Écrans qui interrogent encore la base directement (à déplacer dans un service au lot 3). Ne rien ajouter ici. */

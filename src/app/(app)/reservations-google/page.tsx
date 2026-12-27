@@ -13,7 +13,11 @@ import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { googleListingInfo } from "@/lib/services/marketing/seo";
-import { closedElsewhere, openOnGoogle } from "@/lib/services/reservations/reservations-fermetures";
+import {
+  closedElsewhere,
+  closedWeekdaysBookable,
+  openOnGoogle,
+} from "@/lib/services/reservations/reservations-fermetures";
 import { GoogleButtonState } from "./bouton-google";
 import { Chiffres } from "./chiffres";
 import { Clients } from "./clients";
@@ -33,13 +37,7 @@ export default async function ReservationsGooglePage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const s = await requirePage("marketing.view");
-  if (!hasPermission(s.ctx, "reservations.view"))
-    return (
-      <EmptyState title="Accès aux réservations non accordé">
-        Demandez à la direction le droit de voir les réservations.
-      </EmptyState>
-    );
+  const s = await requirePage("reservations.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   /** Audit Marketing MK-30 : la liste montre toutes les réservations, un filtre garde celles venues de Google. */
@@ -51,8 +49,10 @@ export default async function ReservationsGooglePage({
   const origin = publicOrigin(await headers());
   const canSettings = hasPermission(s.ctx, "reservations.settings");
   const canPlace = canSettings && hasPermission(s.ctx, "marketing.manage");
+  /** Le bouton posé sur la fiche Google relève du marketing : la salle suit ses réservations sans lui (C16-234). */
+  const canGoogle = hasPermission(s.ctx, "marketing.view");
   const canManage = hasPermission(s.ctx, "reservations.manage");
-  const [services, online, upcoming, clients, exceptions, listing, shortfalls, elsewhere, stillOpen] =
+  const [services, online, upcoming, clients, exceptions, listing, shortfalls, elsewhere, stillOpen, weekdays] =
     await Promise.all([
       listServices(s.ctx, est.id),
       getOnlineSettings(s.ctx, est.id),
@@ -63,6 +63,7 @@ export default async function ReservationsGooglePage({
       groupShortfalls(s.ctx, est.id, today),
       closedElsewhere(s.ctx, est.id, today),
       openOnGoogle(s.ctx, est.id, today),
+      closedWeekdaysBookable(s.ctx, est.id),
     ]);
   /** Demande de groupe acceptée, venue de Groupes : le formulaire d'ajout s'ouvre rempli. */
   const asked =
@@ -99,7 +100,7 @@ export default async function ReservationsGooglePage({
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <div className="min-w-0 space-y-4">
-          <H2 n={1}>Votre page de réservation</H2>
+          <H2 n={canGoogle ? 1 : undefined}>Votre page de réservation</H2>
           <PlacesDesGroupes
             establishmentId={est.id}
             rows={shortfalls}
@@ -115,35 +116,46 @@ export default async function ReservationsGooglePage({
             listing={listing}
             elsewhere={elsewhere}
             stillOpen={stillOpen}
+            closedWeekdays={weekdays}
             pageCut={pageCut}
             pageUrl={pageUrl}
             canSettings={canSettings}
             canManage={canManage}
             canGroups={hasPermission(s.ctx, "quotes.manage")}
+            canGoogle={canGoogle}
           />
 
-          <H2 n={2}>Bouton « Réserver » sur Google</H2>
-          <Card data-google-button>
-            {/* Relu en direct chez Google : la page et ses réservations s'affichent sans l'attendre (appli MARKETING, tour 40). */}
-            <Suspense
-              key={est.id}
-              fallback={
-                <p role="status" className="text-sm text-muted">
-                  Lecture de votre fiche Google…
-                </p>
-              }
-            >
-              <GoogleButtonState
-                read={() => getGoogleButton(s.ctx, est.id, origin)}
-                establishmentId={est.id}
-                canPlace={canPlace}
-                ready={ready}
-              />
-            </Suspense>
-          </Card>
+          {canGoogle && (
+            <>
+              <H2 n={2}>Bouton « Réserver » sur Google</H2>
+              <Card data-google-button>
+                {/* Relu en direct chez Google : la page et ses réservations s'affichent sans l'attendre (appli MARKETING, tour 40). */}
+                <Suspense
+                  key={est.id}
+                  fallback={
+                    <p role="status" className="text-sm text-muted">
+                      Lecture de votre fiche Google…
+                    </p>
+                  }
+                >
+                  <GoogleButtonState
+                    read={() => getGoogleButton(s.ctx, est.id, origin)}
+                    establishmentId={est.id}
+                    canPlace={canPlace}
+                    ready={ready}
+                  />
+                </Suspense>
+              </Card>
+            </>
+          )}
 
           <H2>Clients</H2>
-          <Clients clients={clients} est={est} canWrite={hasPermission(s.ctx, "marketing.manage")} />
+          <Clients
+            clients={clients}
+            est={est}
+            canWrite={hasPermission(s.ctx, "marketing.manage")}
+            canWhatsapp={canGoogle}
+          />
         </div>
 
         <ListeReservations

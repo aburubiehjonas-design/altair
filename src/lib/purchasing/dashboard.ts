@@ -67,6 +67,8 @@ export interface ReceivedLine {
   unit: string;
   quantity: string;
   lineHt: string;
+  /** Reçue avant que le produit change d'unité : sa quantité compte des fûts, pas des litres. */
+  oldUnit?: boolean;
 }
 export interface ReceivedFee {
   date: string;
@@ -91,7 +93,8 @@ export interface TopProduct {
   itemId: string;
   name: string;
   unit: string;
-  quantity: D;
+  /** null : reçu dans deux unités sur la période (fûts puis litres), le total ne voudrait rien dire (CMD-322). */
+  quantity: D | null;
   ht: Money;
   supplierNames: string[];
   previous?: Money | null;
@@ -159,11 +162,11 @@ export function topProducts(lines: readonly ReceivedLine[], p: Period, limit = 1
       itemId: l.itemId,
       name: l.itemName,
       unit: l.unit,
-      quantity: new D(0),
+      quantity: new D(0) as D | null,
       ht: Money.zero(),
       supplierNames: [],
     };
-    cur.quantity = cur.quantity.plus(new D(l.quantity));
+    cur.quantity = l.oldUnit || !cur.quantity ? null : cur.quantity.plus(new D(l.quantity));
     cur.ht = cur.ht.add(Money.of(l.lineHt));
     if (!cur.supplierNames.includes(l.supplierName)) cur.supplierNames.push(l.supplierName);
     m.set(l.itemId, cur);

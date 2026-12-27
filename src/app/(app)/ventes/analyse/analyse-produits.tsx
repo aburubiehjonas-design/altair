@@ -3,8 +3,9 @@ import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { PhoneTable } from "@/components/ui/phone-table";
 import { Card, CardTitle, tableClass } from "@/components/ui/primitives";
 import { pluriel } from "@/lib/format/pluriel";
-import { SORTS, lienDe, trierProduits, type DetailVentes, type SortKey, type Vue } from "./analyse-donnees";
+import { lienDe, type DetailVentes, type Vue } from "./analyse-donnees";
 import { Coverage, Delta, V } from "./analyse-tableaux";
+import { SORTS, trierProduits, type SortKey } from "./tri-produits";
 
 /** Produits vendus, triables, et ceux qui ne se vendent plus depuis la période de comparaison. */
 export function ProduitsVendus({ d, vue }: { d: DetailVentes; vue: Vue }) {

@@ -21,6 +21,9 @@ export function nextContractVisit(
 export const REGISTRE_LABO_JOURS = 1095;
 export const REGISTRE_NUISIBLES_JOURS = 730;
 
+/** Au-delà, un résultat d'analyse encore attendu est à réclamer (accueil « À faire » et visite à blanc). */
+export const RESULTAT_LABO_JOURS = 15;
+
 /** Refus d'une date hors du registre, presque toujours une faute de frappe sur l'année (tour 48). `null` si la date va. */
 export function passageTropAncien(visitOn: string, debutRegistre: string): string | null {
   if (visitOn >= debutRegistre) return null;

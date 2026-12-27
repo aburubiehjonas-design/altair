@@ -1,4 +1,6 @@
 /** Avis client : la réponse déjà donnée et celle qui attend de partir sur Google. */
+import { REWRITTEN_NOTICE, avisChange } from "@/lib/reputation/avis-change";
+import { requestNow } from "@/lib/request-now";
 import { SensReponse } from "../sens-reponse";
 import { ReponseVue } from "../reponse-vue";
 import { versionTexte } from "@/lib/marketing/version-vue";
@@ -34,6 +36,11 @@ export function ReponseDonnee({
         {r.replyText}
       </p>
       <SensReponse text={r.replyText} />
+      {avisChange(r, requestNow()) && (
+        <div className="mt-3" data-avis-change>
+          <Alert tone="warning" title={REWRITTEN_NOTICE} />
+        </div>
+      )}
       {pub?.status === "published" && pub.googleReplyState === "PENDING" && (
         <p className="mt-2 text-xs text-muted">
           Contrôle par Google en cours : elle peut mettre un moment à s&apos;afficher.

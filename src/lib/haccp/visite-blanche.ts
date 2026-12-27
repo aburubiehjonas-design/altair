@@ -15,9 +15,9 @@
  * - « conseil » : une bonne pratique, sans effet sur le niveau.
  */
 import { type VisiteInput, type VisiteResult, SEVERITY_ORDER, levelOf, ouvrirVisite } from "./visite-blanche-commun";
-import { chaineDuFroid, cuisson, reception, tracabilite } from "./visite-blanche-produits";
+import { chaineDuFroid, cuisson, reception, thermometres, tracabilite } from "./visite-blanche-produits";
 import { autocontroles, nettoyage, nuisibles } from "./visite-blanche-locaux";
-import { formationHygiene, planSanitaire } from "./visite-blanche-documents";
+import { allergenes, formationHygiene, planSanitaire } from "./visite-blanche-documents";
 
 export {
   type VisiteLevel,
@@ -34,6 +34,7 @@ export {
 export function visiteBlanche(i: VisiteInput, q = ""): VisiteResult {
   const v = ouvrirVisite(i, q);
   chaineDuFroid(v);
+  thermometres(v);
   cuisson(v);
   tracabilite(v);
   reception(v);
@@ -42,6 +43,7 @@ export function visiteBlanche(i: VisiteInput, q = ""): VisiteResult {
   autocontroles(v);
   planSanitaire(v);
   formationHygiene(v);
+  allergenes(v);
   const { gaps, ok } = v;
   gaps.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
   return { level: levelOf(gaps), gaps, ok, checked: gaps.length + ok.length };

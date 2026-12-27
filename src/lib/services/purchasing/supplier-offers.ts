@@ -7,7 +7,7 @@ import { productVatField } from "@/lib/purchasing/product-vat-field";
 import { garder } from "@/lib/web/saisie-fusion";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { isCalendarDay } from "@/lib/format/date-heure";
-import { groupBy } from "@/lib/cache/memo";
+import { groupBy, pushTo } from "@/lib/cache/memo";
 import { and, asc, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -37,6 +37,7 @@ import { PRODUCT_CATEGORIES } from "@/lib/stock/inventory-groups";
 import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { DomainError } from "@/lib/errors";
+import { parisDate } from "@/lib/team/clock";
 
 export class SupplierOfferError extends DomainError {}
 
@@ -250,7 +251,7 @@ export async function offerPriceHistory(ctx: AccessContext, offerIds: string[], 
     .where(and(eq(P.organizationId, ctx.organizationId), inArray(P.offerId, offerIds)))
     .orderBy(desc(P.effectiveDate), desc(P.createdAt));
   const out = new Map<string, (typeof rows)[number][]>();
-  for (const r of rows) out.set(r.offerId, [...(out.get(r.offerId) ?? []), r]);
+  for (const r of rows) pushTo(out, r.offerId, r);
   return out;
 }
 
@@ -1072,11 +1073,14 @@ async function compareItems(
     const lastPaid =
       p && p.source !== "catalogue" ? { ...p, normalized: normalizeStockPrice(p.price, item.unit, base) } : null;
     const q = qty.quantity.get(item.id) ?? new D(0);
-    const qBase = quantityInBase(q, item.unit, base);
+    // Produit passé au litre ou au kilo dans l'année : « 30 fûts + 100 L » ne fait pas 130 L, l'économie reste inconnue (CMD-318).
+    const unitChanged = !!item.unitConvertedAt && parisDate(item.unitConvertedAt) > addDays(t, -365);
+    const qBase = unitChanged ? null : quantityInBase(q, item.unit, base);
     const saving = potentialSaving({
       lastPaidNormalized: lastPaid?.normalized ?? null,
       best: cmp.best,
       quantity12mInBase: qBase,
+      unitChanged,
       baseLabel: base.label,
       firstPurchaseDate: qty.first.get(item.id) ?? null,
       today: t,
@@ -1090,6 +1094,7 @@ async function compareItems(
       lastPaid,
       quantity12m: q,
       quantity12mInBase: qBase,
+      unitChanged,
       saving,
       offerCount: all.length,
     };

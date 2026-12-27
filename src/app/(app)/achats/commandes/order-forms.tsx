@@ -6,6 +6,7 @@ import {
   cancelOrderAction,
   createOrderAction,
   reorderAction,
+  rescheduleOrderAction,
   scanDeliveryNoteAction,
   type OrderState,
 } from "./actions";
@@ -127,6 +128,39 @@ export function CancelOrderForm({ id }: { id: string }) {
           {s.message}
         </span>
       )}
+    </form>
+  );
+}
+
+/** Le fournisseur a prévenu qu'il livrerait un autre jour. */
+export function RescheduleForm({ id, expectedDate, today }: { id: string; expectedDate: string; today: string }) {
+  const [s, action, pending] = useActionState(sansCoupure(rescheduleOrderAction), idle);
+  const actionSubmit = useKeptSubmit(s, action);
+  const start = expectedDate < today ? "" : expectedDate;
+  const [date, setDate] = useState(start);
+  return (
+    <form action={action} onSubmit={actionSubmit} className="space-y-2" data-reschedule-form>
+      <input type="hidden" name="id" value={id} />
+      <div>
+        <Label htmlFor="rs-date" required>
+          Le fournisseur livre un autre jour ?
+        </Label>
+        <Input
+          id="rs-date"
+          name="expectedDate"
+          type="date"
+          required
+          min={today}
+          className="sm:max-w-56"
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+        />
+        <HolidayDelivery date={date} />
+      </div>
+      <Button type="submit" variant="secondary" size="sm" disabled={pending || !date || date === expectedDate}>
+        {pending ? "Enregistrement…" : "Changer le jour de livraison"}
+      </Button>
+      <Result s={s} />
     </form>
   );
 }

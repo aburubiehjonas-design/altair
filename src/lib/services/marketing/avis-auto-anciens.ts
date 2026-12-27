@@ -72,6 +72,8 @@ async function unansweredOld(organizationId: string, establishmentId: string, db
           eq(V.source, "google"),
           isNull(V.replyText),
           isNotNull(V.externalName),
+          // Avis confié à quelqu'un (pas la transmission automatique) : c'est cette personne qui répond (C04-294).
+          isNull(V.assignedBy),
           or(isNull(P.id), eq(P.status, "cancelled"), and(eq(P.status, "failed"), isNull(P.nextAttemptAt))),
         ),
       )
@@ -99,6 +101,7 @@ export async function oldReviewsState(ctx: AccessContext, establishmentId: strin
         eq(V.source, "google"),
         isNull(V.replyText),
         isNotNull(V.externalName),
+        isNull(V.assignedBy),
         or(isNull(P.id), eq(P.status, "cancelled"), and(eq(P.status, "failed"), isNull(P.nextAttemptAt))),
       ),
     );
@@ -171,7 +174,20 @@ export async function replyToOldReviews(
     const out = { scheduled: 0, blocked: 0, words: new Set<string>(), until: now };
     let slot = 0;
     // Créneaux de 40 par minute, seulement de 8 h à 22 h : l'heure de fin annoncée tient compte de la nuit.
-    let when = inPublishWindow(now);
+    // Un second appui (300 avis à la fois) se met à la suite de la file : jamais plus de 40 par minute au total.
+    const [queued] = await tx
+      .select({ at: sql<Date | string | null>`max(${P.nextAttemptAt})` })
+      .from(P)
+      .where(
+        and(
+          eq(P.organizationId, ctx.organizationId),
+          eq(P.establishmentId, e.id),
+          eq(P.status, "scheduled"),
+          isNotNull(P.requestedBy),
+        ),
+      );
+    const last = queued?.at ? new Date(queued.at) : null;
+    let when = inPublishWindow(last && last > now ? new Date(last.getTime() + 60_000) : now);
     for (const r of rows) {
       const d = await draftFor(ctx.organizationId, e.id, r, tx, policy, facts);
       if (heldNegative(r.rating, levels)) d.hold.unshift(NEVER_AUTO_REASON);

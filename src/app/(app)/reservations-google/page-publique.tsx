@@ -6,6 +6,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, Input, Label } from "@/components/ui/primitives";
 import { CopyButton } from "@/components/ui/copy-button";
 import type { LinkPlacement } from "@/lib/reservations/channels";
+import { JOURS } from "@/lib/ialtair/periode-commun";
 import { serviceWhen } from "@/lib/reservations/rules";
 import { ServiceForm } from "./service-form";
 import type { googleListingInfo } from "@/lib/services/marketing/seo";
@@ -32,11 +33,13 @@ export function PagePublique({
   listing,
   elsewhere,
   stillOpen,
+  closedWeekdays,
   pageCut,
   pageUrl,
   canSettings,
   canManage,
   canGroups,
+  canGoogle,
 }: {
   est: { id: string };
   today: string;
@@ -46,11 +49,13 @@ export function PagePublique({
   listing: Awaited<ReturnType<typeof googleListingInfo>>;
   /** Fermé sur Google ou dans HACCP, mais encore réservable. */ elsewhere: ClosedElsewhere[];
   /** Fermé ici, annoncé ouvert par Google. */ stillOpen: { from: string; to: string }[];
+  /** Fermés chaque semaine dans HACCP, encore réservables (1 = lundi). */ closedWeekdays: number[];
   /** Ouverte dans les réglages, mais coupée pour les clients. */ pageCut: boolean;
   pageUrl: string | null;
   canSettings: boolean;
   canManage: boolean;
   /** Peut accepter les demandes de groupe. */ canGroups: boolean;
+  /** Peut ouvrir Référencement. */ canGoogle: boolean;
 }) {
   return (
     <Card data-booking-page>
@@ -85,6 +90,18 @@ export function PagePublique({
               horaires) : sinon toutes les réservations de Google seraient acceptées.
             </p>
           )}
+          {closedWeekdays.length > 0 && (
+            <div className="mb-3" data-closed-weekdays={closedWeekdays.join(",")}>
+              <Alert
+                tone="warning"
+                title={`Fermé dans HACCP, mais réservable en ligne : ${closedWeekdays.map((d) => JOURS[d - 1]).join(", ")}`}
+              >
+                {canSettings
+                  ? "Décochez ce qui est fermé dans «\u00a0Modifier les horaires\u00a0», ou corrigez les jours de fermeture dans HACCP."
+                  : "Prévenez la direction."}
+              </Alert>
+            </div>
+          )}
           {canSettings && <ModifierHoraires establishmentId={est.id} services={services} />}
           {canSettings ? (
             <Reglages establishmentId={est.id} online={online} canGroups={canGroups} />
@@ -100,6 +117,7 @@ export function PagePublique({
           exceptions={exceptions}
           services={services.filter((x) => x.active).map((x) => ({ id: x.id, name: x.name }))}
           manage={canSettings}
+          canGoogle={canGoogle}
           elsewhere={elsewhere}
           stillOpen={stillOpen}
         />
@@ -108,9 +126,13 @@ export function PagePublique({
         <div className="mt-3" data-google-closed>
           <Alert tone="warning" title="Votre fiche Google indique que le restaurant est fermé.">
             La page de réservation accepte encore des clients : fermez-la ici, ou corrigez votre fiche dans{" "}
-            <Link href={`/referencement?e=${est.id}`} className="text-accent underline">
-              Référencement
-            </Link>
+            {canGoogle ? (
+              <Link href={`/referencement?e=${est.id}`} className="text-accent underline">
+                Référencement
+              </Link>
+            ) : (
+              "Référencement"
+            )}
             .
           </Alert>
         </div>

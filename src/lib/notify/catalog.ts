@@ -370,8 +370,8 @@ export const CATEGORIES: readonly Category[] = [
     code: "connexions",
     label: "Comptes reliés",
     description:
-      "Boîte d'envoi Gmail, caisse, Pennylane, Club des restaurants ou publicité Meta qui ne répond plus : une fois par panne. E-mails abandonnés après 7 jours d'attente : une fois par jour au plus.",
-    kinds: ["connexion_coupee", "lecture_incomplete", "emails_abandonnes"],
+      "Boîte d'envoi Gmail, caisse, Pennylane, Club des restaurants ou publicité Meta qui ne répond plus : une fois par panne. Clôture de caisse incomplète : une fois par clôture. E-mails abandonnés après 7 jours d'attente : une fois par jour au plus.",
+    kinds: ["connexion_coupee", "lecture_incomplete", "ventes_incompletes", "emails_abandonnes"],
     needs: ["connect.manage"],
     channels: { in_app: on, email: on, push: on, sms: none },
   },
@@ -384,9 +384,10 @@ export const CATEGORIES: readonly Category[] = [
   },
   {
     code: "entraide",
-    // Reçu par les administrateurs ALTAIR seulement (Admin ALTAIR › Demandes) : jamais proposé aux restaurants.
-    label: "Demandes des restaurants",
-    description: "Une idée, une demande ou un message d'un restaurant arrive dans Admin ALTAIR › Demandes.",
+    // Reçu par les administrateurs ALTAIR seulement (Admin ALTAIR › Demandes) : montré à eux seuls dans leurs réglages.
+    label: "Demandes et clients ALTAIR",
+    description:
+      "Une demande arrive dans Admin ALTAIR, le site a une panne, un restaurant s'inscrit, s'abonne, arrête, annonce un virement ou demande sa fermeture. L'e-mail ne concerne que les demandes.",
     kinds: [
       "feedback_nouveau",
       "feedback_commentaire",
@@ -394,6 +395,11 @@ export const CATEGORIES: readonly Category[] = [
       "feedback_testeurs",
       "feedback_testeur",
       "incident_site",
+      "client_inscrit",
+      "client_fermeture",
+      "client_abonne",
+      "client_arret",
+      "client_virement",
     ],
     retired: true,
     channels: { in_app: on, email: on, push: on, sms: none },

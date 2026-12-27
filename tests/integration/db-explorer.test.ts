@@ -156,6 +156,14 @@ describe("Admin ALTAIR › Base de données", () => {
     for (const faux of ["2025-02-31", "hier", ""]) expect(await actions(faux)).toHaveLength(2);
     expect(await actions("0000-01-01")).toBeInstanceOf(Array);
     expect(await actions("9999-12-31")).toHaveLength(2);
+    // « Du » et « Jusqu'au » le même jour : ce jour seulement, à l'heure de Paris (C14-229).
+    const jour = async (since: string, until?: string) =>
+      (await dbActivity(admin.userId, { q: "essai.", since, until })).events.map((e) => e.action);
+    expect(await jour("2025-12-27", "2025-12-27")).toEqual(["essai.nuit"]);
+    expect(await jour("2025-12-26", "2025-12-26")).toEqual(["essai.soir"]);
+    expect(await jour("2025-12-28")).toEqual([]);
+    expect(await jour("2025-12-27", "2025-12-26")).toEqual([]);
+    expect(await jour("2025-02-31")).toHaveLength(2);
   });
 
   it("sources : connecteur débranché exprès, client suspendu ou supprimé jamais comptés en erreur (C14-056)", async () => {

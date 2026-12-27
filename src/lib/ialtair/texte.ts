@@ -251,7 +251,7 @@ export function normaliser(v: string): string {
       .join(" ")
       // « cb on a fait » veut dire combien ; « la cb d'un client » et « carte bancaire » écrit en entier, jamais.
       .replace(
-        /(?<= |^)(?<!(?:la|ma|sa|une|en|par|les|des) )cb(?= (?:j|on|je|de|d|tu|ca|il|nous|coute|reste) )/,
+        /(?<= |^)(?<!(?:la|ma|sa|une|en|par|les|des|remises?) )cb(?= (?:j|on|je|de|d|tu|ca|il|nous|coute|reste) )/,
         "combien",
       )
       .replace(/(?<= |^)cb(?= |$)/g, ABREGES.cb!),

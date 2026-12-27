@@ -136,6 +136,19 @@ describe("accueil « À faire » : règle de priorité", () => {
   });
 });
 
+describe("accueil « À faire » : plusieurs restaurants (C08-245)", () => {
+  it("le nom du restaurant passe devant un détail qui peut être coupé", () => {
+    const say = (detail: string, place?: string) =>
+      groupAcrossPlaces([t({ key: "a", detail, ...(place ? { place } : {}) })])[0]!.detail;
+    expect(say("12 salariés sans visite à jour · Café Démo", "Café Démo")).toBe(
+      "Café Démo · 12 salariés sans visite à jour",
+    );
+    expect(say("Café Démo · 3 relevés", "Café Démo")).toBe("Café Démo · 3 relevés");
+    expect(say("Café Démo", "Café Démo")).toBe("Café Démo");
+    expect(say("sans restaurant")).toBe("sans restaurant");
+  });
+});
+
 describe("accueil « À faire » : liste longue (C08-134)", () => {
   const list = (n: number) => Array.from({ length: n }, (_, i) => i);
   it("cinq tâches puis la suite repliée ; l'urgent toujours entier ; jamais une seule tâche repliée", () => {
@@ -182,6 +195,13 @@ describe("accueil « À faire » : sources", () => {
       action: "Congés",
     });
     expect(cp).toMatchObject({ minutes: 10, action: "Planifier" });
+    // Une ligne qui réunit plusieurs salariés ou journées compte chacun, et peut se commencer (C08-241).
+    const many = (key: string, n: number) =>
+      fromWatchItem({ key, severity: "rouge", title: "T", detail: "", href: "/rh", action: "Voir", n });
+    expect(many("visites-retard", 1)).toMatchObject({ minutes: 10 });
+    expect(many("visites-retard", 12)).toMatchObject({ minutes: 65, parts: 12 });
+    expect(many("heures-a-confirmer", 30).minutes).toBe(34);
+    expect(fitInTime([many("visites-retard", 12)], 15).shown[0]).toMatchObject({ minutes: 15, whole: 65 });
     // Sans mot de paie ni « rien n'est bloqué » dans l'urgent (C08-157).
     const rh = (key: string, title: string, detail = "") =>
       fromWatchItem({ key, severity: "rouge", title, detail, href: "/rh", action: "Page" });

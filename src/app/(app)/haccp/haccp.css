@@ -271,3 +271,16 @@
   [data-haccp] :is(th, td) :not(svg, svg *) { min-width: 0; white-space: normal; }
   [data-haccp] :is(th, td) details[data-annuler] { display: none; }
 }
+/* iPhone en grand texte (data-grand-texte, src/lib/web/grand-texte.ts) : le libellé passe au-dessus de sa valeur, qui ne tenait plus
+   à côté (« Donn / ée / manq / uante » au plan sanitaire). */
+@media (max-width: 639px) {
+  html[data-grand-texte] table[data-cartes] tbody > tr > td[data-label]:not([data-suite]) {
+    padding-left: 0 !important;
+  }
+  html[data-grand-texte] table[data-cartes] tbody > tr > td[data-label]:not([data-suite])::before {
+    display: block;
+    float: none;
+    width: auto;
+    margin-left: 0;
+  }
+}

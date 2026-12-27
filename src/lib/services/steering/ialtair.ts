@@ -34,6 +34,8 @@ import { lecteurDePeriode, repondreAuxSujets, versLAvenir } from "@/lib/services
 import { repondrePlateforme } from "@/lib/services/steering/ialtair-plateformes";
 import { repondreClotures } from "@/lib/services/steering/ialtair-clotures";
 import { repondrePrevention } from "@/lib/services/steering/ialtair-prevention";
+import { repondreMateriel } from "@/lib/services/steering/ialtair-materiel";
+import { repondreReparations } from "@/lib/services/steering/ialtair-reparations";
 import { repondreClients } from "@/lib/services/steering/ialtair-clients";
 import { conclure } from "@/lib/services/steering/ialtair-conclusion";
 
@@ -94,7 +96,13 @@ export async function repondre(
   const c = cloturer(e);
   // L'ordre compte : une urgence d'abord, puis les règles et les refus, et seulement ensuite les chiffres.
   const consigne =
-    repondreUrgence(e, c) ?? (await repondrePrevention(e, c)) ?? repondreSansContexte(e, c) ?? repondreRegle(e, c);
+    (await repondreMateriel(e, c, true)) ??
+    repondreUrgence(e, c) ??
+    (await repondrePrevention(e, c)) ??
+    (await repondreReparations(e, c)) ??
+    (await repondreMateriel(e, c)) ??
+    repondreSansContexte(e, c) ??
+    repondreRegle(e, c);
   if (consigne) return consigne;
   const a = aidesPour(e);
   const sansChiffre =

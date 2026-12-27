@@ -61,6 +61,18 @@ const PRODUIT_FINI: Definition = {
   certitude: "partielle",
 };
 
+const CONGES_ET_MALADIE: Definition = {
+  titre: "Des congés pendant un arrêt maladie",
+  texte:
+    "Pas en même temps : pendant l'arrêt, la personne ne pose pas de congés. Elle les prend après, avec votre accord sur les dates. Si elle tombe malade pendant ses congés et vous envoie l'arrêt, les jours qui se chevauchent sont reportés. Laissez votre cabinet de paie tenir le compte des jours.",
+  source: {
+    label: "Code du travail numérique, arrêt maladie pendant les congés",
+    url: "https://code.travail.gouv.fr/contribution/1979-si-le-salarie-est-malade-pendant-ses-conges-quelles-en-sont-les-consequences",
+  },
+  page: { href: "/equipe/conges", label: "Voir les absences" },
+  certitude: "partielle",
+};
+
 const CONSTATS: readonly RegleDite[] = [
   // Ce que la personne annonce passe avant le solde, le planning ou le stock noté (CA15-96).
   {
@@ -522,6 +534,92 @@ const CONSTATS: readonly RegleDite[] = [
       page: { href: "/stocks/pertes", label: "Noter la perte" },
     },
   },
+  // Tour 87.
+  {
+    si: [
+      mots(
+        "(?:pas|jamais|toujours pas) (?:encore )?(?:recu|eu)|(?:attends|attend) (?:toujours |encore )?|n est pas arrivee?|jamais arrivee?",
+      ),
+      mots("(?:ma|la|une|mes|les) (?:\\w+ )?factures?"),
+    ],
+    sauf: mots("combien|quel(?:le)?s?|clients?|liste|paiement|paye\\w*|quoi faire de"),
+    dit: {
+      titre: "Une facture que vous n'avez pas reçue",
+      texte:
+        "Regardez d'abord les courriers indésirables, puis votre espace client sur le site du fournisseur : la facture y est souvent. Sinon, demandez un double par écrit. Ne payez pas sur un simple relevé et ne laissez pas passer la date : un abonnement prélevé part même sans facture. Tant qu'elle manque, vos charges du mois sont trop basses et le résultat trop beau.",
+      page: { href: "/achats/factures", label: "Voir les factures d'achat" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("malades?|maladie|arret maladie|arret de travail"),
+      mots("(?:pendant|durant|dans|sur) (?:ses |les |leurs |des |mes )?(?:conges?|vacances)"),
+      mots("recuper\\w*|report\\w*|perd\\w*|rend\\w*|regagn\\w*|compt\\w*|jours?"),
+    ],
+    sauf: mots("combien|qui|liste"),
+    dit: CONGES_ET_MALADIE,
+  },
+  {
+    si: [
+      mots("factures?"),
+      mots(
+        "(?:ne )?correspond\\w* pas|pas (?:pareille?|identiques?|la meme|egale)|differentes?|plus (?:elevee?|chere?|haute?) que|facturee?s? (?:\\w+ ){0,4}?(?:pas (?:recue?s?|livree?s?|eue?s?)|en trop)|(?:une |des )?erreurs? (?:sur|dans)|fausses?|trop (?:elevee?|chere?|haute?) par rapport",
+      ),
+    ],
+    sauf: mots(
+      "combien|quel(?:le)?s?|liste|electricite|gaz|eau|energie|telephone|client\\w*|mois|annee|dernier|clientes?|envoyee?|faite|emise",
+    ),
+    dit: {
+      titre: "Une facture qui ne correspond pas",
+      texte:
+        "Comparez trois papiers : la commande, le bon de livraison signé et la facture. Regardez les quantités, puis le prix de chaque ligne, puis la remise promise. Écrivez au fournisseur le jour même, avec la photo du bon, et demandez un avoir ou une facture corrigée. Ne changez pas le montant de la facture dans vos comptes : attendez le document corrigé. Dans ALTAIR, la réception garde la quantité vraiment reçue.",
+      page: { href: "/achats/factures", label: "Voir les factures d'achat" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^(?:au secours|a l aide|aidez moi|help|sos|urgence|c est urgent|c est une urgence)$/],
+    dit: {
+      titre: "Besoin d'aide tout de suite",
+      texte:
+        "Une personne est en danger : appelez le 15 (Samu), le 18 (pompiers) ou le 112. Une agression ou un vol : le 17. Pour un souci de restaurant, écrivez-moi ce qui se passe, par exemple « La chambre froide est à 9 », « Il y a une fuite d'eau » ou « Un serveur n'est pas venu ».",
+      source: {
+        label: "Service-Public, les numéros d'urgence",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F33954",
+      },
+      certitude: "sure",
+    },
+  },
+  // Tour 86.
+  {
+    si: [
+      mots("(?:en |un |son |l )?arrets?(?: maladie| de travail)?|malades?|maladie"),
+      mots("(?:prendre|prend|poser|pose|partir en|mettre en) (?:\\w+ ){0,2}?(?:conges?|vacances)"),
+    ],
+    sauf: mots("combien|qui|retour|revien\\w*|apres|reprise"),
+    dit: CONGES_ET_MALADIE,
+  },
+  {
+    si: [
+      mots("(?:en |un |son |l )?arrets?(?: maladie| de travail)?|malades?|maladie|accidents? d[eu] travail"),
+      mots(
+        "(?:je|on) (?:le |la |les |l |dois (?:le |la |les )?|doit (?:le |la |les )?)?(?:paie|paye|payer|remunere\\w*)|(?:est|sont|etre) payee?s?|maintien (?:de|du) salaire|qui (?:le |la |les )?(?:paie|paye)|carence|(?:je |on )?(?:maintien\\w*|gard\\w*|vers\\w*) (?:le |son |leur |les |la )?(?:salaires?|paies?)",
+      ),
+    ],
+    sauf: mots("combien (?:de|d)|conges?|payes? quand"),
+    dit: {
+      titre: "Payer un salarié en arrêt maladie",
+      texte:
+        "Dans les hôtels, cafés et restaurants, vous complétez les indemnités de la Sécurité sociale si la personne a au moins 1 an d'ancienneté. Rien les 7 premiers jours de chaque arrêt, puis un maintien à 90 % du salaire, et ensuite à 66,66 %. De 1 à 5 ans d'ancienneté : 30 jours à 90 %, puis 30 jours à 66,66 %. Après un accident du travail, dès le premier jour. Envoyez l'arrêt à votre cabinet de paie, qui fait le calcul.",
+      source: {
+        label: "Code du travail numérique, arrêt maladie dans les hôtels, cafés, restaurants",
+        url: "https://code.travail.gouv.fr/contribution/1979-en-cas-darret-maladie-du-salarie-lemployeur-doit-il-assurer-le-maintien-de-salaire",
+      },
+      page: { href: "/equipe/conges", label: "Noter l'absence" },
+      certitude: "partielle",
+    },
+  },
   // Tour 85.
   {
     si: [
@@ -758,6 +856,20 @@ const CONSTATS: readonly RegleDite[] = [
   // Les nuisibles et la propreté.
   {
     si: [
+      mots("souris|rats?|cafards?|blattes?|nuisibles?|rongeurs?|asticots?"),
+      mots("fermer|ferme|fermeture|ouvrir|rester ouvert|servir quand meme"),
+    ],
+    sauf: mots("combien|contrats?|passages?|porte|fenetre|poubelles?"),
+    dit: {
+      titre: "Fermer à cause d'un nuisible",
+      texte:
+        "C'est à vous de décider, selon ce que vous trouvez. Des crottes, des traces ou des produits touchés en cuisine : arrêtez le service, jetez, nettoyez, désinfectez et faites passer la société de lutte contre les nuisibles avant de rouvrir. Une seule bête vue loin des aliments : traitez-la le jour même et surveillez. La préfecture peut faire fermer un restaurant quand l'hygiène met les clients en danger : gardez la preuve de ce que vous avez fait.",
+      page: { href: "/haccp/nuisibles", label: "Noter les nuisibles" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
       mots(
         "souris|rats?|cafards?|blattes?|fourmis|mites?|asticots?|(?:des|de|les|petits) vers|mouches?|moucherons|moustiques|guepes|punaises|crottes|insectes?|nuisibles?|charancons?",
       ),
@@ -846,7 +958,7 @@ const CONSTATS: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:plus|pas) (?:de|du) gaz|gaz (?:\\w+ ){0,2}(?:coupe|arrive (?:plus|pas))|coupures? de gaz|bouteille de gaz (?:\\w+ )?vide",
+        "(?:plus|pas) (?:de|du) gaz|gaz (?:\\w+ ){0,2}(?:coupe|(?:arrive|marche|fonctionne|vient) (?:plus|pas))|coupures? de gaz|bouteille de gaz (?:\\w+ )?vide",
       ),
     ],
     sauf: mots("odeur|sent|fuite|facture|contrat|eau"),

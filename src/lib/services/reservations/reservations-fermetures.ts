@@ -2,7 +2,8 @@
  * Jours fermés ailleurs mais encore réservables en ligne (C04-291). Des congés notés dans HACCP arrêtaient les tâches et les
  * publications, pas la page de réservation : des clients réservaient un restaurant fermé. Seule la fiche Google était comparée.
  */
-import { db as defaultDb, type DB } from "@/lib/db/pool";
+import { and, eq } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { addDays } from "@/lib/reservations/rules";
 import { dayRanges } from "@/lib/reservations/closed-ranges";
@@ -76,4 +77,32 @@ export async function openOnGoogle(
     k.days.filter((d) => !k.onGoogle.has(d) && usual.has(new Date(`${d}T12:00:00Z`).getUTCDay() || 7)),
     MAX_CLOSED_DAYS,
   );
+}
+
+/**
+ * Jours de la semaine fermés d'habitude dans HACCP où un service prend encore des réservations en ligne (C04-293),
+ * 1 = lundi. Vide si HACCP déduit ses jours du planning : rien n'a été décidé.
+ */
+export async function closedWeekdaysBookable(
+  ctx: AccessContext,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+): Promise<number[]> {
+  assertPermission(ctx, "reservations.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const H = schema.haccpDaySettings;
+  const [online, services, [haccp]] = await Promise.all([
+    getOnlineSettings(ctx, establishmentId, dbx),
+    listServices(ctx, establishmentId, dbx),
+    dbx
+      .select({ closed: H.closedWeekdays })
+      .from(H)
+      .where(and(eq(H.organizationId, ctx.organizationId), eq(H.establishmentId, establishmentId))),
+  ]);
+  if (!online.enabled || !Array.isArray(haccp?.closed)) return [];
+  // HACCP compte de 0 (lundi) à 6 (dimanche), les services de 1 à 7.
+  return haccp.closed
+    .map((d) => d + 1)
+    .filter((d) => services.some((s) => s.active && s.weekdays.includes(d)))
+    .sort((a, b) => a - b);
 }

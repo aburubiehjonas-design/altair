@@ -143,7 +143,7 @@ describe("Tableau de bord des achats", () => {
       ["Viandes", "180.00"],
       ["Légumes", "36.00"],
     ]);
-    expect(d.top.map((t) => [t.name, t.ht.toFixed(), t.quantity.toString(), t.change?.toFixed(1) ?? null])).toEqual([
+    expect(d.top.map((t) => [t.name, t.ht.toFixed(), t.quantity?.toString(), t.change?.toFixed(1) ?? null])).toEqual([
       ["Paleron", "180.00", "12", null],
       ["Tomate ronde", "36.00", "18", "-64.0"],
     ]);

@@ -10,6 +10,8 @@ import { Money, formatEUR } from "@/lib/finance";
 import { Ailleurs } from "@/components/ui/ailleurs";
 import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
+import { db } from "@/lib/db/pool";
+import { closedDays } from "@/lib/services/marketing/post-facts";
 import { listLeads } from "@/lib/services/marketing/commercial";
 import { getOnlineSettings } from "@/lib/services/reservations/online-booking";
 import { GroupRequests } from "./requests";
@@ -49,13 +51,7 @@ export default async function GroupesPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const s = await requirePage("marketing.view");
-  if (!hasPermission(s.ctx, "reservations.view"))
-    return (
-      <EmptyState title="Accès aux réservations non accordé">
-        Demandez à la direction le droit de voir les réservations.
-      </EmptyState>
-    );
+  const s = await requirePage("reservations.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
@@ -67,6 +63,12 @@ export default async function GroupesPage({
     canLeads ? listLeads(s.ctx, est.id) : Promise.resolve([]),
     getOnlineSettings(s.ctx, est.id),
   ]);
+  // Groupe demandé un jour de fermeture : dit avant d'accepter (C04-297).
+  const today = todayParis();
+  const asked = leads.flatMap((l) => (l.eventDate && l.eventDate >= today ? [l.eventDate] : [])).sort();
+  const closed = asked.length
+    ? await closedDays(s.ctx.organizationId, est.id, asked[0]!, asked[asked.length - 1]!, db)
+    : [];
   // Compte du Club non relié et aucun groupe lu : « 0 groupe, 0,00 € » serait une affirmation, on ne sait simplement pas.
   const inconnu = !conn.connected && !list.items.length;
   const months = new Map<string, GroupListItem[]>();
@@ -94,7 +96,8 @@ export default async function GroupesPage({
         <GroupRequests
           leads={leads}
           manage={hasPermission(s.ctx, "quotes.manage")}
-          book={hasPermission(s.ctx, "reservations.manage") ? { est: est.id, today: todayParis() } : null}
+          book={hasPermission(s.ctx, "reservations.manage") ? { est: est.id, today } : null}
+          closed={new Set(closed)}
           focus={typeof sp.demande === "string" ? sp.demande : null}
         />
       )}
@@ -229,12 +232,14 @@ export default async function GroupesPage({
                 </Alert>
               </div>
             )}
-            <LienIci
-              href="/administration/connexions#cx-club"
-              className="mt-2 inline-flex min-h-11 items-center text-sm text-accent underline"
-            >
-              Ouvrir Connexions
-            </LienIci>
+            {hasPermission(s.ctx, "reservations.settings") && (
+              <LienIci
+                href="/administration/connexions#cx-club"
+                className="mt-2 inline-flex min-h-11 items-center text-sm text-accent underline"
+              >
+                Ouvrir Connexions
+              </LienIci>
+            )}
           </Card>
           {list.stats.toValidate > 0 && (
             <Alert tone="warning" title={`${pluriel(list.stats.toValidate, "fiche")} à valider sous 48 h`}>

@@ -245,6 +245,14 @@ describe("recherche globale", () => {
     expect(await searchSuggestion({ ...A.ctx, role: "staff" }, "guérnade", TODAY)).toBeNull();
     expect(await searchSuggestion(A.ctx, "zzqxwv", TODAY)).toBeNull();
     expect(await searchSuggestion(A.ctx, "BC-2026-9999", TODAY)).toBeNull();
+    // Écrit collé (C08-244) : la proposition trouve, et le raccourci « Chercher le lot » ne la cache pas.
+    expect(await searchSuggestion(A.ctx, "baraux", TODAY)).toBeNull();
+    await db
+      .insert(schema.purchaseItems)
+      .values({ organizationId: A.org.id, name: "7 Zest 33cl", unit: "pièce", category: "food" });
+    const typed = await globalSearch(A.ctx, "7zest", TODAY);
+    expect(typed.groups.map((g) => g.key)).toEqual(["lots"]);
+    expect(await suggestionFor(A.ctx, "7zest", TODAY, typed.groups)).toBe("7 Zest");
   });
 
   it("deux personnes du même nom se distinguent, un nom unique ne change pas (C08-238)", async () => {

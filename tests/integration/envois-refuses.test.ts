@@ -4,13 +4,8 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { inviteMember } from "@/lib/services/account/members";
-import {
-  deliverAllPending,
-  deliverOutbox,
-  disconnectMail,
-  enqueueMail,
-  saveMailSettings,
-} from "@/lib/services/core/mail";
+import { disconnectMail, enqueueMail, saveMailSettings } from "@/lib/services/core/mail";
+import { deliverAllPending, deliverOutbox } from "@/lib/services/core/mail-envoi";
 import { tellAbandonedMails, tellUndelivered } from "@/lib/services/core/mail-retours";
 import { setPreference } from "@/lib/services/core/notification-preferences";
 import { createCreditRequest } from "@/lib/services/finance/credit-requests";

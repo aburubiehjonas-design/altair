@@ -873,8 +873,11 @@ export function TemplateForm({
           defaultChecked={(template?.meals ?? 0) > 0}
           className="h-4 w-4 accent-[var(--accent)]"
         />
-        <UtensilsCrossed aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Repas sur place compris{" "}
-        <span className="text-xs text-muted">(avantage en nature, repris dans l&apos;export du mois)</span>
+        <UtensilsCrossed aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" />
+        <span className="min-w-0">
+          Repas sur place compris{" "}
+          <span className="text-xs text-muted">(avantage en nature, repris dans l&apos;export du mois)</span>
+        </span>
       </label>
       <datalist id="sh-tags">
         {SHIFT_TAGS.map((t) => (

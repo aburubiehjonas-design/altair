@@ -5,6 +5,7 @@
  * Google (v0.132) : avis lus par API et réponses publiées automatiquement quand le porteur l'a activé (services google-business
  * et review-autopublish) ; l'accès à l'API Business Profile doit d'abord être accordé par Google (K-221).
  */
+import { REWRITTEN_DAYS, REWRITTEN_MARGIN_MIN } from "@/lib/reputation/avis-change";
 import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lte, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
@@ -44,6 +45,7 @@ import {
   ratingFigure,
   type FigureOpts,
 } from "@/lib/reports/closing";
+import { TAKEN_BY_PERSON } from "@/lib/reputation/reponse-annulee";
 import { REVIEW_GONE, splitTranslation } from "@/lib/google/moderation";
 import { draftLanguage, sensitiveTopics } from "@/lib/reputation/reply-safety";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -605,7 +607,7 @@ export type ReviewFilter = (typeof REVIEW_FILTERS)[number];
 /**
  * Avis Google qui attendent une personne : réponse ou correction retenue (1-2 ★, sensible, autre langue, mot interdit) ;
  * réponse que Google n'a pas prise et qui ne repartira plus seule (30 jours, hors avis supprimé) ; avis 1-2 ★ des 30
- * derniers jours sans réponse prévue. À joindre à un filtre d'organisation et d'établissement.
+ * derniers jours sans réponse prévue ; avis tombé à 1-2 ★ après la réponse (même règle que `avisChange`). À joindre à un filtre d'organisation et d'établissement.
  */
 export function needsPerson(today: string, now: Date) {
   const P = schema.reviewPublications;
@@ -631,6 +633,14 @@ export function needsPerson(today: string, now: Date) {
         lte(V.rating, 2),
         gte(V.reviewedOn, monthAgo),
         sql`NOT ${publication(notInArray(P.status, ["cancelled", "skipped"]))}`,
+      ),
+      and(
+        isNotNull(V.replyText),
+        lte(V.rating, 2),
+        gte(V.externalUpdatedAt, new Date(now.getTime() - REWRITTEN_DAYS * 86_400_000)),
+        sql`${V.externalUpdatedAt} > ${V.repliedAt} + make_interval(mins => ${REWRITTEN_MARGIN_MIN})`,
+        // Correction déjà prévue : elle part toute seule.
+        sql`NOT ${publication(inArray(P.status, ["scheduled", "publishing"]))}`,
       ),
     ),
   );
@@ -852,7 +862,7 @@ export async function assignReview(
     if (!ok)
       throw new ReviewError("Responsable invalide : il doit pouvoir gérer les avis et accéder à cet établissement.");
   }
-  await dbx.transaction(async (tx) => {
+  return dbx.transaction(async (tx) => {
     const [cur] = await tx
       .select({ to: V.assignedTo, name: schema.users.displayName })
       .from(V)
@@ -860,7 +870,7 @@ export async function assignReview(
       .where(and(eq(V.id, id), eq(V.organizationId, ctx.organizationId)))
       .for("update", { of: V });
     // Déjà fait (double appui) : ni seconde notification, ni seconde ligne au journal.
-    if (cur && cur.to === userId) return;
+    if (cur && cur.to === userId) return { stopped: false };
     if (vu !== undefined && cur && (cur.to ?? "") !== vu)
       throw new ReviewError(
         cur.to
@@ -875,6 +885,23 @@ export async function assignReview(
           : { assignedTo: null, assignedAt: null, assignedBy: null },
       )
       .where(and(eq(V.id, id), eq(V.organizationId, ctx.organizationId)));
+    // Une personne s'en charge : la réponse automatique encore en attente ne part pas à sa place (C04-294). Une réponse
+    // écrite ou lancée par quelqu'un (`requestedBy`) garde son heure.
+    const PB = schema.reviewPublications;
+    const stopped = userId
+      ? await tx
+          .update(PB)
+          .set({ status: "cancelled", nextAttemptAt: null, lastError: TAKEN_BY_PERSON, updatedAt: now })
+          .where(
+            and(
+              eq(PB.reviewId, id),
+              eq(PB.organizationId, ctx.organizationId),
+              inArray(PB.status, ["scheduled", "failed"]),
+              isNull(PB.requestedBy),
+            ),
+          )
+          .returning({ id: PB.id })
+      : [];
     if (userId && userId !== ctx.userId) {
       const [est] = await tx
         .select({ name: schema.establishments.name })
@@ -894,8 +921,9 @@ export async function assignReview(
       entityType: "review",
       entityId: id,
       before: { assignedTo: cur?.to ?? null },
-      after: { assignedTo: userId },
+      after: { assignedTo: userId, ...(stopped.length ? { autoReplyStopped: true } : {}) },
     });
+    return { stopped: stopped.length > 0 };
   });
 }
 

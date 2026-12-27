@@ -105,8 +105,9 @@ export function ReceptionBar({ r }: { r: Reception }) {
             )}
             {totals.stillUnknown > 0 && (
               <span className="block text-xs text-warning">
-                {pluriel(totals.stillUnknown, "produit livré", "produits livrés")} sans prix : touchez-le pour noter
-                celui du bon de livraison.
+                {pluriel(totals.stillUnknown, "produit livré", "produits livrés")} sans prix :{" "}
+                {totals.stillUnknown > 1 ? "touchez chaque produit pour noter le prix" : "touchez-le pour noter celui"}{" "}
+                du bon de livraison.
               </span>
             )}
           </p>

@@ -18,6 +18,7 @@ import {
 import {
   addAccident,
   addSafetyDevices,
+  alreadyPlaced,
   archiveSafetyDevice,
   cancelAccident,
   correctAccident,
@@ -25,6 +26,7 @@ import {
   eraseOldAccidents,
   restoreAccident,
   restoreSafetyDevice,
+  sameAccident,
   updateSafetyDevice,
 } from "@/lib/services/administratif/administratif-registre";
 import { markDeclared } from "@/lib/services/administratif/administratif-declaration";
@@ -252,10 +254,13 @@ export async function addDeviceAction(_p: FormState, f: FormData): Promise<FormS
   f = asForm(f);
   return run(
     f,
-    (rows: unknown[]) =>
-      rows.length > 1 ? `${rows.length} moyens de secours ajoutés, un par emplacement.` : "Moyen de secours ajouté.",
-    (ctx) =>
-      addSafetyDevices(
+    ({ count, already }: { count: number; already: string[] }) =>
+      (count > 1 ? `${count} moyens de secours ajoutés, un par emplacement.` : "Moyen de secours ajouté.") +
+      (already.length
+        ? ` Attention, il y en avait déjà un du même type ici : ${already.slice(0, 3).join(", ")}${already.length > 3 ? ` et ${already.length - 3} de plus` : ""}. Si c'est le même, retirez celui en trop.`
+        : ""),
+    async (ctx) => {
+      const rows = await addSafetyDevices(
         ctx,
         {
           establishmentId: str(f, "establishmentId"),
@@ -264,7 +269,12 @@ export async function addDeviceAction(_p: FormState, f: FormData): Promise<FormS
           installedOn: str(f, "installedOn"),
         },
         deviceLocations(str(f, "location")),
-      ),
+      );
+      return {
+        count: rows.length,
+        already: await alreadyPlaced(ctx, rows).catch(logged<string[]>("moyens de secours, doublons", [])),
+      };
+    },
   );
 }
 
@@ -311,15 +321,21 @@ const accidentOf = (f: FormData) => ({
 
 export async function addAccidentAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
-  return run(f, "Accident noté dans le registre.", (ctx) =>
-    addAccident(
-      ctx,
-      {
-        establishmentId: str(f, "establishmentId"),
-        ...accidentOf(f),
-      },
-      todayParis(),
-    ),
+  return run(
+    f,
+    (same: number | null) =>
+      "Accident noté dans le registre." +
+      (same
+        ? ` Attention, le n° ${same} concerne déjà cette personne ce jour-là. Si c'est le même accident, annulez une des deux lignes.`
+        : ""),
+    async (ctx) => {
+      const row = await addAccident(
+        ctx,
+        { establishmentId: str(f, "establishmentId"), ...accidentOf(f) },
+        todayParis(),
+      );
+      return sameAccident(ctx, row).catch(logged<number | null>("accident, doublon du jour", null));
+    },
   );
 }
 

@@ -302,6 +302,8 @@ describe("Écart théorique / réel (FIN-STOCK-006)", () => {
     expect(g.rows.map((r) => r.item.id).indexOf(farine)).toBeLessThan(g.rows.map((r) => r.item.id).indexOf(beurre));
     expect((await foodCostReport(A.ctx, invA, invB)).topGaps.map((r) => r.item.id)).toEqual([farine]);
     expect(g.rotation.figure.unit).toBe("count");
+    // Le beurre pas recompté fausse aussi la rotation : la carte le dit (C12-197).
+    expect(g.rotation.figure.warnings.join(" ")).toContain("laissé vide le 15/11/2026");
   });
 
   it("ventes non reçues entre deux inventaires : écart signalé, puis jugé impossible (C19-127)", async () => {
@@ -399,7 +401,13 @@ describe("Écart théorique / réel (FIN-STOCK-006)", () => {
     const vide = await createEstablishment(A.ctx, { companyId: coId, name: "Sans inventaire" });
     expect(await comparableEstablishment(A.ctx, [vide.id, est])).toBe(est);
     expect(await comparableEstablishment(A.ctx, [vide.id])).toBe(vide.id);
-    expect(await comparableEstablishment(A.ctx, [vide.id, est], 1)).toBe(est);
+    // Un seul inventaire : il passe après celui qui en a deux, avant celui qui n'en a pas (C03-321).
+    const un = await createEstablishment(A.ctx, { companyId: coId, name: "Un seul inventaire" });
+    const seul = (await createInventory(A.ctx, { establishmentId: un.id, countDate: "2026-11-15" })).id;
+    await saveInventoryCounts(A.ctx, seul, [{ itemId: farine, quantity: "0" }]);
+    await validateInventory(A.ctx, seul);
+    expect(await comparableEstablishment(A.ctx, [un.id, est])).toBe(est);
+    expect(await comparableEstablishment(A.ctx, [vide.id, un.id])).toBe(un.id);
     expect(await comparableEstablishment(A.ctx, [])).toBeUndefined();
     // Les inventaires d'une autre organisation ne comptent pas.
     expect(await comparableEstablishment(B.ctx, [estB, est])).toBe(estB);

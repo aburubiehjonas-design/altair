@@ -21,7 +21,7 @@ import { createFlusher } from "@/lib/notify/flusher";
 import { withoutTenant } from "@/lib/db/tenant";
 import { controleDesAlertes } from "@/lib/services/core/alerte-permise";
 import { comptesActifs, organisationOuverte } from "@/lib/services/core/access";
-import { deliverOutbox } from "@/lib/services/core/mail";
+import { deliverOutbox } from "@/lib/services/core/mail-envoi";
 import { type Tx, appUrlFallback, D, S, O, N } from "@/lib/services/core/notification-commun";
 
 /* ──────────────── Push : clés, envoi, file ──────────────── */

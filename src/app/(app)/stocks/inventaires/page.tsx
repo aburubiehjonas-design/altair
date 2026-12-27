@@ -73,7 +73,7 @@ export default async function StocksPage({
   const jour = jourInventaires(totalItems);
   return (
     <>
-      <ModuleHeader title="Inventaires">
+      <ModuleHeader title="Inventaires" back={hasPermission(s.ctx, "purchases.view") ? undefined : null}>
         {scope.establishments.length > 0 && (
           <Link
             href={`/stocks/inventaires/express${scope.selection !== "all" ? `?e=${scope.selection}` : ""}`}

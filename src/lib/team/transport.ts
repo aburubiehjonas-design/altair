@@ -119,6 +119,15 @@ export function ruleFor(day: string, rules: readonly TransportRule[] = TRANSPORT
   return r;
 }
 
+/** Phrase sur l'exonération du mois affiché : en janvier 2027, la page annonçait encore le plafond de 2026 (C11-128). */
+export function phraseExoneration(month: string): string {
+  const max = ruleFor(monthFirst(month)).exemptMaxRatePct;
+  const an = month.slice(0, 4);
+  return max
+    ? `Exonération jusqu'à ${max} % en ${an}.`
+    : `Plafond d'exonération de ${an} non connu d'ALTAIR : à vérifier avec votre comptable.`;
+}
+
 /* ------------------------------------------------------------------ Dates */
 
 const MONTH_RE = /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/;

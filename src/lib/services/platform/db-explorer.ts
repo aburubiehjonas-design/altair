@@ -521,7 +521,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Qui a fait quoi, toutes organisations (valeurs personnelles déjà masquées à l'écriture du journal). */
 export async function dbActivity(
   userId: string,
-  filter: { org?: string; q?: string; until?: string; limit?: number; page?: number } = {},
+  filter: { org?: string; q?: string; since?: string; until?: string; limit?: number; page?: number } = {},
   dbx: DB = defaultDb,
 ) {
   await assertDbAdmin(userId, dbx);
@@ -529,6 +529,9 @@ export async function dbActivity(
   const offset = (Math.max(1, Math.trunc(filter.page ?? 1) || 1) - 1) * limit;
   const conds: SQL[] = [];
   if (filter.org && UUID.test(filter.org)) conds.push(sql`l.organization_id = ${filter.org}::uuid`);
+  // « Du » : ce qui s'est passé un jour précis, avec « Jusqu'au » (C14-229).
+  if (filter.since && isCalendarDay(filter.since))
+    conds.push(sql`l.created_at >= (${filter.since}::date::timestamp AT TIME ZONE 'Europe/Paris')`);
   // « Jusqu'au » : la fin du jour choisi à Paris, pour remonter le journal sans tourner deux cents pages (C14-187).
   if (filter.until && isCalendarDay(filter.until))
     conds.push(sql`l.created_at < ((${filter.until}::date + 1)::timestamp AT TIME ZONE 'Europe/Paris')`);

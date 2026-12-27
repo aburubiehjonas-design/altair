@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { fromWatchItem } from "@/lib/home/todo";
 import {
   absenteeismRate,
   cpMonthChoices,
@@ -125,7 +126,6 @@ const emp = (o: Partial<WatchEmployee>): WatchEmployee => ({
   workPermitExpiry: null,
   medicalVisitDate: "2026-10-20",
   medicalVisitNextDue: null,
-  lastProfessionalReview: null,
   pendingSignatures: 0,
   cpPrevBalance: "0.00",
   bankYearEnd: null,
@@ -143,6 +143,35 @@ describe("À surveiller", () => {
     expect(detail("2026-12-08")).toContain("en poste depuis le 08/12");
     expect(detail("2026-12-20")).toContain("à déclarer avant l'embauche du 20/12");
     expect(detail(null)).toContain("à déclarer avant l'embauche");
+  });
+
+  it("sur l'accueil, qui et pour quand tiennent avant la coupure au téléphone (C08-246)", () => {
+    const say = (o: Partial<WatchEmployee>, today = "2026-12-08") =>
+      Object.fromEntries(
+        watchItems([emp({ position: null, ...o })], today, { sensitive: true, yearEndBank: true }).map((i) => [
+          i.key.split("-")[0],
+          fromWatchItem(i).detail,
+        ]),
+      );
+    expect(say({ unsignedCdd: { startedOn: "2026-12-01", before: "2026-12-03" } }).contrat_remis).toBe(
+      "Léa Martin · au plus tard le 03/12",
+    );
+    expect(say({ permitCheck: { startsOn: "2026-12-20", before: "2026-12-16" } }).titre_prefecture).toBe(
+      "Léa Martin · demande à envoyer au plus tard le 16/12",
+    );
+    expect(say({ returnVisit: { returnOn: "2026-12-07", before: "2026-12-15" } }).visite_reprise).toBe(
+      "Léa Martin · avant le 15/12",
+    );
+    expect(say({ trialBrokenOn: "2026-12-05" }).rupture).toBe(
+      "Léa Martin · lettre envoyée le 05/12, contrat toujours ouvert",
+    );
+    expect(say({ sickReturn: { to: "2026-12-01", informBy: "2026-12-31" } }).retour).toBe(
+      "avant le 31/12 · Reprise après un arrêt fini le 01/12",
+    );
+    expect(say({ medicalVisitNextDue: "2026-11-01" }).visites).toBe("1 salarié sans visite à jour (Léa Martin)");
+    expect(say({ cpToConfirm: true }).cp).toBe("1 salarié avec plus d'une année de reliquat (Léa Martin)");
+    expect(say({ splitDays: 2 }, "2027-05-08").fractionnement).toBe("1 salarié (Léa Martin)");
+    expect(say({ holidayDueHalves: 2 }, "2027-01-08").feries).toBe("1 salarié (Léa Martin)");
   });
 
   it("fin d'essai, titre de séjour, fin de CDD, entretien, CP N-1, bande ≠ 0, rangés par urgence", () => {

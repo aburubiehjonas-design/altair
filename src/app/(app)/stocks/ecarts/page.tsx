@@ -24,7 +24,7 @@ export default async function GapPage({
   const s = await requirePage("stock.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
-  const est = await restaurantDuStock(s.ctx, scope, 2);
+  const est = await restaurantDuStock(s.ctx, scope);
   const header = (
     <PageHeader
       eyebrow="ALTAIR Stocks"

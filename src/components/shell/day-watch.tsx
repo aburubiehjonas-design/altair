@@ -2,9 +2,11 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { CalendarClock } from "lucide-react";
+import { formatDiffere } from "@/lib/format/format-differe";
 import { rechargerEnGardant } from "@/lib/web/saisie-signaux";
 
-const jourParis = () => new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+/** Une date coûte 40 à 55 ms la première fois au téléphone : jamais demandée à l'ouverture d'une page (C10-104). */
+const JOUR = formatDiffere("fr-CA", { timeZone: "Europe/Paris" });
 /** Pas de rechargement sous les doigts de quelqu'un : une minute sans aucun geste. */
 const CALME_MS = 60_000;
 
@@ -15,7 +17,7 @@ const CALME_MS = 60_000;
  */
 export function DayWatch() {
   const page = `${usePathname()}?${useSearchParams()}`;
-  const jour = useRef("");
+  const affichee = useRef(0);
   const geste = useRef(0);
   const saisie = useRef(false);
   const enCours = useRef(false);
@@ -23,7 +25,7 @@ export function DayWatch() {
 
   // Nouvelle page : affichée avec la date du moment, sans saisie en cours.
   useEffect(() => {
-    jour.current = jourParis();
+    affichee.current = Date.now();
     saisie.current = false;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- la page vient d'être chargée à la date du jour
     setChange(false);
@@ -38,7 +40,7 @@ export function DayWatch() {
       noter();
     };
     const verifier = () => {
-      if (document.visibilityState !== "visible" || jourParis() === jour.current) return;
+      if (document.visibilityState !== "visible" || JOUR.format(Date.now()) === JOUR.format(affichee.current)) return;
       // La borne de pointage relit déjà le serveur chaque minute.
       if (location.pathname === "/pointeuse/borne") return;
       if (saisie.current || document.querySelector("dialog[open]")) return setChange(true);

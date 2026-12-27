@@ -171,7 +171,7 @@ export default async function EmargementPage({
           <p className="text-xs text-muted">
             Photos et signatures de contrôle : visibles des responsables de l&apos;établissement seulement, effacées
             automatiquement après 31 jours.{" "}
-            <Link href={`/pointeuse/paie?e=${est.id}`} className="text-accent hover:underline">
+            <Link href={`/pointeuse/paie?e=${est.id}&m=${day.slice(0, 7)}`} className="text-accent hover:underline">
               Voir la préparation de la paie
             </Link>
           </p>
