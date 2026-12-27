@@ -15,6 +15,7 @@ import {
   PAUSE_MIN,
   addDays,
   ageOn,
+  dayAmplitudeMax,
   fmtHours,
   legalLimits,
   minorRules,
@@ -74,9 +75,10 @@ export function shiftsWithoutBreak(
 }
 
 export interface LegalOver {
-  /** `partiel` : temps partiel trop dépassé ; `partiel_habituel` : dépassé 12 semaines (`limit` : durée du contrat) ; `repos_hebdo` : repos d'affilée de la semaine ; `moyenne` : sur 12 semaines ; `nuit_mineur` : minutes de nuit avant 18 ans (`limit` : début de la nuit) ; `repos_mineur` : jours travaillés d'une semaine sans deux jours de repos de suite. */
+  /** `partiel` : temps partiel trop dépassé ; `partiel_habituel` : dépassé 12 semaines (`limit` : durée du contrat) ; `repos_hebdo` : repos d'affilée de la semaine ; `moyenne` : sur 12 semaines ; `amplitude` : de la première arrivée au dernier départ ; `nuit_mineur` : minutes de nuit avant 18 ans (`limit` : début de la nuit) ; `repos_mineur` : jours travaillés d'une semaine sans deux jours de repos de suite. */
   kind:
     | "jour"
+    | "amplitude"
     | "semaine"
     | "repos"
     | "partiel"
@@ -238,6 +240,8 @@ export function overText(o: LegalOver): string {
       return `${done} de repos avant le ${day} (${max} au moins)`;
     case "repos_hebdo":
       return `plus long repos de ${done} la semaine du ${day} (${max} d'affilée au moins)`;
+    case "amplitude":
+      return `${done} du début à la fin de la journée du ${day} (${max} au plus)`;
     case "nuit_mineur":
       return `${done} de travail entre ${max} et 6h le ${day} (${o.limit < 22 * 60 ? "interdit avant 16 ans" : "mineur : seulement sur dérogation, et jusqu'à 23h30"})`;
     case "repos_mineur":
@@ -289,6 +293,10 @@ export function legalOvers(
       weeks.set(monday, (weeks.get(monday) ?? 0) + d.minutes);
       if (d.regime === "stage") interns.add(monday);
     }
+    // Une coupure trop longue tient sous la durée du jour, mais ne laisse plus le repos quotidien (C02-267).
+    const amplitude = d.bounds ? Math.floor((+d.bounds.end - +d.bounds.start) / 60_000) : 0;
+    const widest = dayAmplitudeMax(limits.rest);
+    if (amplitude > widest) out.push({ kind: "amplitude", date: d.date, minutes: amplitude, limit: widest });
     const young = minorRules(birthDate, d.date);
     const night = young ? minorNight(d, young.nightStart) : 0;
     if (young && night > 0) out.push({ kind: "nuit_mineur", date: d.date, minutes: night, limit: young.nightStart });

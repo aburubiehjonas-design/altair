@@ -527,18 +527,21 @@ export function checkEmployeeWeek(
         rule: "titre_travail",
       });
   }
-  // Audit RH v0.631 : amplitude (début du premier service → fin du dernier) au-delà de 13 h dans la journée.
+  // Audit RH v0.631 : amplitude (début du premier service → fin du dernier) au-delà de 13 h dans la journée ; moins avant
+  // 18 ans, dont le repos est plus long (C02-267).
   for (const d of days) {
     const day = inWeek.filter((x) => x.s.date === d);
     if (day.length < 2 || !employed) continue;
     const amp = Math.max(...day.map((x) => x.end)) - Math.min(...day.map((x) => x.start));
-    if (amp > 13 * 60)
+    const young = minorOn(d);
+    const rest = young?.dailyRest ?? HCR_DAILY_REST_MIN;
+    if (amp > dayAmplitudeMax(rest))
       out.push({
         employeeId,
         date: d,
         level: "warning",
-        message: `Amplitude de ${fmtHours(amp)} le ${shortDate(d)} : 13 h au plus pour garder 11 h de repos`,
-        rule: "amplitude",
+        message: `Amplitude de ${fmtHours(amp)} le ${shortDate(d)} : ${dayAmplitudeMax(rest) / 60} h au plus pour garder ${rest / 60} h de repos${young ? " (mineur, C. trav. L3164-1)" : ""}`,
+        ...(young ? {} : { rule: "amplitude" as const }),
       });
   }
   // Audit RH v0.631 : absence d'une demi-journée et shift le même jour, à vérifier (pas de chevauchement connu des heures).
@@ -663,6 +666,9 @@ export function minorRules(birthDate: string | null | undefined, day: string): M
   const age = birthDate ? ageOn(birthDate, day) : 18;
   return age >= 18 ? null : age < 16 ? MINOR_UNDER_16 : MINOR_16_17;
 }
+
+/** De la première arrivée au dernier départ : ce que le repos quotidien laisse dans 24 heures (13 h pour un adulte). */
+export const dayAmplitudeMax = (dailyRest: number) => 24 * 60 - dailyRest;
 
 /** Durées maximales et repos quotidien d'une personne à une date (minutes), moins de 18 ans compris. */
 export function legalLimits(
