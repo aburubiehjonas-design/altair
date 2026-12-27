@@ -7,6 +7,7 @@
 
 **27/12/2026 (v0.2826.0)** : HACCP, audit 360°, tours 77 à 82 : plus de faux retard au retour des congés, la vue de groupe ne signale un relevé qu'une fois son heure passée, la visite blanche nomme les nettoyages de la semaine ou du mois oubliés (C01-352 à 358).
 **27/12/2026 (v0.2827)** : Google, tours 69 à 72 : avis sensible signalé par e-mail, alerte exacte sur la réponse automatique, préparation des actualités en panne réessayée une heure après, mots-clés et fiche Référencement plus souples.
+**27/12/2026 (v0.2830)** : Cybersécurité, tours 118 à 120 : un caractère que la base refuse n'arrête plus un enregistrement, et le lien « Ma réservation » ne garde pas le nom du client sans fin.
 
 **27/12/2026 (v0.2770)** : Marketing, tour 68 : une allergie notée est dite aussi à qui voit les réservations sans voir les fiches clients.
 **27/12/2026 (v0.2791.0)** : audit 360°, chantier 13, tours 112 à 114 : historique des ventes et outils PDF sans pause sur un très gros fichier (C13-225) ; textes à la place des montants et fichiers publics du site vérifiés.

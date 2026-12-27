@@ -21,12 +21,12 @@ import {
   strengthOfTitle,
   matchRecall,
   parseRecall,
-  type ParsedRecall,
   type RawRecall,
   type RecallMatch,
   type RecallProduct,
 } from "@/lib/haccp/recalls";
 import { HaccpError } from "@/lib/haccp/errors";
+import { pluriel } from "@/lib/format/pluriel";
 import { lotPattern } from "@/lib/haccp/lot-number";
 import { openCorrectiveActionTx, parisDay } from "@/lib/services/haccp/haccp-corrective";
 import { organisationOuverte } from "@/lib/services/core/access";
@@ -58,9 +58,13 @@ async function markSource(dbx: DB, ok: boolean, rows: number | null, error: stri
     });
 }
 
-/** Lit les fiches publiées depuis `since` (AAAA-MM-JJ) et les enregistre (une fiche mise à jour remplace l'ancienne version). */
+/**
+ * Lit les fiches publiées depuis `since` (AAAA-MM-JJ) et les enregistre (une fiche mise à jour remplace l'ancienne version).
+ * Une fiche illisible n'empêche pas les suivantes (C13-232) ; la lecture se dit alors incomplète et reprend du même jour.
+ */
 export async function syncRecalls(fetchImpl: Fetch, dbx: DB, now: Date, since: string): Promise<number> {
-  let saved = 0;
+  let saved = 0,
+    unreadable = 0;
   for (let offset = 0; offset < 5000; offset += 100) {
     const q = new URLSearchParams({
       where: `categorie_produit="alimentation" and date_publication>=date'${since}'`,
@@ -71,16 +75,26 @@ export async function syncRecalls(fetchImpl: Fetch, dbx: DB, now: Date, since: s
     const res = await fetchImpl(`${RAPPELCONSO_API}?${q}`, { headers: UA, signal: AbortSignal.timeout(30_000) });
     if (!res.ok) throw new Error(`RappelConso : HTTP ${res.status}`);
     const body = (await res.json()) as { total_count?: number; results?: RawRecall[] };
-    const rows = (body.results ?? []).map(parseRecall).filter((r): r is ParsedRecall => !!r);
-    for (const r of rows) {
-      await dbx
-        .insert(RC)
-        .values({ ...r, fetchedAt: now })
-        .onConflictDoUpdate({ target: RC.sourceId, set: { ...r, fetchedAt: now } });
-      saved++;
+    for (const raw of body.results ?? []) {
+      try {
+        const r = parseRecall(raw);
+        if (!r) continue;
+        await dbx
+          .insert(RC)
+          .values({ ...r, fetchedAt: now })
+          .onConflictDoUpdate({ target: RC.sourceId, set: { ...r, fetchedAt: now } });
+        saved++;
+      } catch (e) {
+        unreadable++;
+        console.error("[rappelconso] fiche", raw?.id, e);
+      }
     }
     if (!body.results?.length || offset + 100 >= (body.total_count ?? 0)) break;
   }
+  if (unreadable)
+    throw new Error(
+      `RappelConso : ${pluriel(unreadable, "fiche illisible", "fiches illisibles")}, les autres sont enregistrées.`,
+    );
   return saved;
 }
 
