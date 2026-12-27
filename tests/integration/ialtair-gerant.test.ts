@@ -1,4 +1,5 @@
 /** IA.LTAIR : questions d'un gérant jamais vues avant (trimestre, jour habituel, départs, avis cités, rappels, suites). */
+import { randomUUID } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -184,6 +185,16 @@ describe("l'équipe", () => {
     expect(avant.titre).toBe("Démissions");
     expect(avant.portee).toContain("2025");
     expect(avant.texte).toContain("Aucune démission notée");
+  });
+  it("un contrat suivi d'un autre dès le lendemain n'est pas un départ, comme sur la page RH (C02-251)", async () => {
+    const [fini] = await db
+      .select()
+      .from(C)
+      .where(and(eq(C.organizationId, A.ctx.organizationId), eq(C.endDate, "2025-12-31")));
+    const suite = randomUUID();
+    await db.insert(C).values({ ...fini!, id: suite, startDate: "2026-01-01", endDate: null, endReason: null });
+    expect((await un("combien de personnes ont démissionné")).texte).toBe("1 démission notée, sur 1 contrat terminé.");
+    await db.delete(C).where(eq(C.id, suite));
   });
   it("tait le motif des départs à qui ne gère pas les dossiers de l'équipe (C13-047)", async () => {
     const b = await un("combien de personnes ont démissionné", seul(["team.view"]));

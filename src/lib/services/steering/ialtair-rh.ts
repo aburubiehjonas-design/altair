@@ -1,5 +1,6 @@
 /** Réponses d'IA.LTAIR sur l'équipe : effectif, fins de contrat et titres de séjour, solde de congés. Lecture seule. */
-import { and, between, eq, inArray, isNotNull, notInArray, sql } from "drizzle-orm";
+import { seesAbsenceReason } from "@/lib/team/absence-privacy";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { db, schema } from "@/lib/db/pool";
 import { assertPermission, hasPermission } from "@/lib/auth/permissions";
 import { demandeNouveaux, estCePoste, posteNomme } from "@/lib/ialtair/precision";
@@ -8,6 +9,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { normaliser } from "@/lib/ialtair/texte";
 import { minuscule, type Bloc } from "@/lib/ialtair/reponse";
 import { majuscule } from "@/lib/ialtair/texte";
+import { movesBetween } from "@/lib/team/embauches";
 import { CONTRACT_KINDS, contractDuration, contractKindLabel, dueWeeklyHours } from "@/lib/team/hr";
 import { leaveBalancesFor } from "@/lib/services/team/leave";
 import { extensionText } from "@/lib/team/trial-extension";
@@ -371,6 +373,11 @@ export async function contratDe(d: Demande): Promise<Bloc | null> {
   });
 }
 
+type Ligne = Pick<
+  typeof schema.employeeContracts.$inferSelect,
+  "id" | "position" | "amendsId" | "kind" | "startDate" | "endDate"
+> & { motif: string | null };
+
 /** « Combien de personnes ont démissionné ? » : les contrats terminés sur la période, par motif et sans nom. */
 export const departs: Reponseur = async (d) => {
   assertPermission(d.ctx, "team.view");
@@ -386,20 +393,32 @@ export const departs: Reponseur = async (d) => {
   };
   const C = schema.employeeContracts,
     E = schema.employees;
-  const fins = await db
-    .select({ motif: C.endReason, n: sql<number>`count(*)::int` })
-    .from(C)
-    .innerJoin(E, eq(E.id, C.employeeId))
-    .where(
-      and(
-        eq(C.organizationId, d.ctx.organizationId),
-        inArray(E.establishmentId, d.ids),
-        between(C.endDate, p.period.from, p.period.to),
-        // Un avenant ou une mutation dans le groupe ferme un contrat, pas l'emploi de la personne.
-        notInArray(sql`coalesce(${C.endReason}, '')`, ["avenant", "mutation_groupe"]),
-      ),
-    )
-    .groupBy(C.endReason);
+  const finis = (
+    await db
+      .select({
+        employeeId: C.employeeId,
+        id: C.id,
+        position: C.position,
+        amendsId: C.amendsId,
+        kind: C.kind,
+        startDate: C.startDate,
+        endDate: C.endDate,
+        motif: C.endReason,
+      })
+      .from(C)
+      .innerJoin(E, eq(E.id, C.employeeId))
+      .where(and(eq(C.organizationId, d.ctx.organizationId), inArray(E.establishmentId, d.ids)))
+  ).reduce((m, c) => m.set(c.employeeId, [...(m.get(c.employeeId) ?? []), c]), new Map<string, Ligne[]>());
+  // Un CDD suivi d'un CDI dès le lendemain n'est pas un départ : même règle que les sorties de la page RH (C02-251).
+  const parMotif = new Map<string | null, number>();
+  for (const siens of finis.values())
+    for (const jour of movesBetween(siens, p.period.from, p.period.to).exits) {
+      const motif = siens.findLast((c) => c.endDate === jour)?.motif ?? null;
+      // Un avenant ou une mutation dans le groupe ferme un contrat, pas l'emploi de la personne.
+      if (motif === "avenant" || motif === "mutation_groupe") continue;
+      parMotif.set(motif, (parMotif.get(motif) ?? 0) + 1);
+    }
+  const fins = [...parMotif].map(([motif, n]) => ({ motif, n }));
   const total = fins.reduce((n, x) => n + x.n, 0);
   // Dans une petite équipe, « Licenciement : 1 » désigne une personne : le motif suit le même droit que sa fiche (C13-047).
   if (!seesCivilStatus(d.ctx))
@@ -440,7 +459,9 @@ export const departs: Reponseur = async (d) => {
           },
         }
       : {}),
-    aSavoir: ["Je compte les fins de contrat notées dans les fiches de l'équipe."],
+    aSavoir: [
+      "Je compte les fins de contrat notées dans les fiches de l'équipe, sauf quand un nouveau contrat a suivi dès le lendemain.",
+    ],
     liens: [{ href: "/equipe", label: "Ouvrir l'équipe" }],
   });
 };
@@ -591,7 +612,7 @@ const enListe = (noms: string[]) =>
 export async function congesPris(d: Demande): Promise<Bloc> {
   const p = d.periode ?? lirePeriode("cette annee", d.today)!;
   const base = { titre: "Congés payés pris", chiffres: [], liens: [lienSite(d, "/rh/conges", "Voir les congés")] };
-  if (!hasPermission(d.ctx, "team.sensitive"))
+  if (!seesAbsenceReason(d.ctx))
     return blocChiffres("absences", d, p, {
       ...base,
       texte: "Votre compte ne voit pas le motif des absences : c'est une donnée personnelle.",

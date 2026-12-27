@@ -1,4 +1,5 @@
 /** Réponses d'IA.LTAIR sur les retards, les personnes en repos et les réservations (audit 360°, C15-045). Lecture seule. */
+import { seesAbsenceReason } from "@/lib/team/absence-privacy";
 import { mixedWeekMinutes } from "@/lib/team/hour-bank-absences";
 import { DEJA_FAIT } from "@/lib/ialtair/deja-fait";
 import { and, between, eq, inArray, ne, sql } from "drizzle-orm";
@@ -188,8 +189,8 @@ export async function absencesDe(d: Demande): Promise<Bloc | null> {
       ),
     )
     .orderBy(A.employeeId, A.date);
-  // Le motif (maladie, accident) est une donnée de santé : réservé au droit « données sensibles ».
-  const sensible = hasPermission(d.ctx, "team.sensitive");
+  // Le motif (maladie, accident) est une donnée de santé : même droit que la page Absences (C02-253).
+  const sensible = seesAbsenceReason(d.ctx);
   // « Congés pris » ne compte pas les jours de maladie, et l'inverse.
   const vise = compte ? motifAbsence(ecrit) : null;
   const motifs = vise
@@ -279,6 +280,8 @@ export const pointagesManquants: Reponseur = async (d) => {
           inArray(S.establishmentId, ids),
           between(S.date, from, to),
           eq(S.noShow, false),
+          // Malade ou en congé ce jour-là : le service est resté au planning, mais personne n'était attendu (C02-252).
+          expectedShift(),
         ),
       )
       .orderBy(S.date, S.startTime),

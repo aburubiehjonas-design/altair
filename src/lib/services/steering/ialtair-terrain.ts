@@ -1,4 +1,5 @@
 /** Réponses d'IA.LTAIR sur les achats, le stock, la carte, l'équipe, l'hygiène, les avis et les documents (v0.907). Lecture seule. */
+import { seesAbsenceReason } from "@/lib/team/absence-privacy";
 import { souffleur } from "@/lib/web/souffleur";
 import { and, asc, between, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db/pool";
@@ -991,7 +992,7 @@ export const absences: Reponseur = async (d) => {
   const mois = p.entiere.from.slice(0, 7);
   const tous = await Promise.all(lus(d).map(async (s) => ({ s, r: await absencesOfPeriod(d.ctx, s.id, p.entiere) })));
   // Le motif d'une absence (maladie, accident) est une donnée de santé : réservé au droit « données sensibles ».
-  const motif = hasPermission(d.ctx, "team.sensitive");
+  const motif = seesAbsenceReason(d.ctx);
   const vise = motifAbsence(d.texte);
   if (vise && !motif)
     return blocChiffres("absences", d, p, {
