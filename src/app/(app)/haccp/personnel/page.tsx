@@ -1,25 +1,23 @@
 import type { Metadata } from "next";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import Link from "next/link";
-import { CheckCircle2, CircleAlert, GraduationCap, PenLine } from "lucide-react";
+import { GraduationCap, PenLine } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { equipeDansHaccp } from "@/lib/haccp/hors-pack";
 import { viewOf } from "@/lib/modules/packs";
 import { hasPermission } from "@/lib/auth/permissions";
 import { personnelBoard, renfortsASigner } from "@/lib/services/haccp/haccp-personnel";
 import { HYGIENE_RULES, HYGIENE_TRAINING_SOURCE, newcomerSteps, trainingObligationMet } from "@/lib/haccp/personnel";
-import { addDays, frDate } from "@/lib/team/development";
 import { todayParis } from "@/lib/web/scope";
-import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
+import { Alert, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
-import { AjouterPersonneForm, ProofForm, RetirerPersonneForm, RenewalForm, SignRulesForm } from "./forms";
-import { pluriel } from "@/lib/format/pluriel";
+import { AjouterPersonneForm, ProofForm, SignRulesForm } from "./forms";
 import { lireMessage } from "@/lib/web/message-signe";
+import { EtatDuPersonnel } from "./etat";
+import { TableauEquipe } from "./equipe";
 
 export const metadata: Metadata = { title: "Personnel et hygiène" };
-
-const fmtSigned = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
 
 /**
  * HACCP › Personnel (v0.387) : ce que le contrôleur demande (au moins une personne formée, l'attestation) et ce que
@@ -95,65 +93,7 @@ export default async function HaccpPersonnelPage({
             </Card>
           ) : null}
 
-          <section
-            aria-label="État du personnel"
-            data-personnel-tone={st.tone}
-            className={`flex items-start gap-4 rounded-2xl border p-4 shadow-xs ${st.tone === "danger" ? "border-danger/40 bg-danger/6" : st.tone === "warning" ? "border-warning/40 bg-warning/6" : "border-success/35 bg-success/6"}`}
-          >
-            {st.tone === "success" ? (
-              <CheckCircle2 className="mt-0.5 h-7 w-7 shrink-0 text-success" aria-hidden />
-            ) : (
-              <CircleAlert
-                className={`mt-0.5 h-7 w-7 shrink-0 ${st.tone === "danger" ? "text-danger" : "text-warning"}`}
-                aria-hidden
-              />
-            )}
-            <div className="min-w-0 space-y-1">
-              {met ? (
-                <>
-                  <p
-                    className="flex flex-wrap items-center gap-2 text-lg font-semibold leading-snug"
-                    data-obligation={st.proven > 0 ? "remplie" : "declaree"}
-                  >
-                    Formation hygiène{" "}
-                    {/* Audit ChatGPT OPS-05 : « remplie » seulement avec une attestation jointe, sinon « déclarée ». */}
-                    {st.proven > 0 ? (
-                      <Badge tone="success">Obligation remplie</Badge>
-                    ) : (
-                      <Badge tone="warning">Déclarée, attestation à joindre</Badge>
-                    )}
-                  </p>
-                  <p className="text-sm text-muted">
-                    1 personne formée suffit. {pluriel(st.trained, "formée")} sur {st.staff}.
-                  </p>
-                </>
-              ) : (
-                <p className="text-lg font-semibold leading-snug" data-obligation="manquante">
-                  {st.staff === 0
-                    ? "Aucun salarié enregistré dans cet établissement."
-                    : "Personne n'est formé à l'hygiène (1 personne minimum)."}
-                </p>
-              )}
-              <p className="text-sm text-muted">
-                Règles signées&nbsp;: {st.signed}/{st.staff}
-                {st.withoutProof ? ` · ${pluriel(st.withoutProof, "attestation")} à photographier` : ""}
-              </p>
-            </div>
-          </section>
-
-          {st.renewals.length > 0 && (
-            <Alert
-              tone={st.renewals.some((r) => r.state === "rappel_depasse") ? "danger" : "warning"}
-              title="Recyclage à prévoir"
-            >
-              {st.renewals
-                .map(
-                  (r) =>
-                    `${r.name} : ${r.state === "rappel_depasse" ? "rappel dépassé depuis le" : "rappel le"} ${frDate(r.validUntil)}`,
-                )
-                .join(" · ")}
-            </Alert>
-          )}
+          <EtatDuPersonnel st={st} met={met} />
 
           {canRecord && aSigner.length > 0 && !signer && (
             <Card>
@@ -202,111 +142,11 @@ export default async function HaccpPersonnelPage({
                     : "Ajoutez d'abord vos salariés dans Équipe."}
               </EmptyState>
             ) : (
-              <div className="overflow-x-auto">
-                <table data-cartes className={tableClass}>
-                  <thead>
-                    <tr>
-                      <th>Salarié</th>
-                      <th>Formation</th>
-                      <th>Attestation</th>
-                      <th>Rappel</th>
-                      <th>Accueil (règles signées)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {board.rows.map((r) => (
-                      <tr key={r.employeeId} data-staff-row={r.employeeId}>
-                        <td>
-                          <span className="font-medium">{r.name}</span>
-                          <span className="block text-xs text-muted">{r.team}</span>
-                          {gereEquipe && <RetirerPersonneForm employeeId={r.employeeId} name={r.name} />}
-                        </td>
-                        <td data-label="Formation">
-                          {r.training ? (
-                            <>
-                              <Badge tone="success">Formé</Badge>
-                              <span className="mt-1 block text-xs text-muted">
-                                {r.training.doneOn ? frDate(r.training.doneOn) : "Donnée manquante"}
-                              </span>
-                            </>
-                          ) : met ? (
-                            <span className="text-xs text-muted">Pas obligatoire</span>
-                          ) : (
-                            <Badge tone="neutral">Non formé</Badge>
-                          )}
-                        </td>
-                        <td data-label="Attestation" data-vide={r.training ? undefined : ""}>
-                          {r.training?.fileTrainingId && s.tablet ? (
-                            <span className="text-xs text-muted">Enregistrée</span>
-                          ) : r.training?.fileTrainingId ? (
-                            <a
-                              href={`/haccp/personnel/attestation/${r.training.fileTrainingId}`}
-                              target="_blank"
-                              rel="noopener"
-                              className="inline-flex min-h-11 items-center text-sm text-accent hover:underline"
-                            >
-                              Voir
-                            </a>
-                          ) : r.training ? (
-                            <span className="text-xs font-semibold text-warning">À photographier</span>
-                          ) : (
-                            <span className="text-xs text-muted">—</span>
-                          )}
-                        </td>
-                        <td data-label="Rappel" data-vide={r.training ? undefined : ""}>
-                          {r.training ? (
-                            canManage ? (
-                              <details>
-                                <summary className="cursor-pointer text-sm">
-                                  {r.training.validUntil ? frDate(r.training.validUntil) : "Aucun"}
-                                </summary>
-                                <div className="mt-2">
-                                  <RenewalForm
-                                    establishmentId={est.id}
-                                    trainingId={r.training.id}
-                                    validUntil={r.training.validUntil}
-                                    min={r.training.doneOn ? addDays(r.training.doneOn, 1) : today}
-                                  />
-                                </div>
-                              </details>
-                            ) : (
-                              <span className="text-sm">
-                                {r.training.validUntil ? frDate(r.training.validUntil) : "Aucun"}
-                              </span>
-                            )
-                          ) : (
-                            <span className="text-xs text-muted">—</span>
-                          )}
-                        </td>
-                        <td data-label="Accueil (règles signées)">
-                          {r.signedAt && r.signedVersion === board.version && s.tablet ? (
-                            <span className="text-sm text-success">Signé {fmtSigned(r.signedAt)}</span>
-                          ) : r.signedAt && r.signedVersion === board.version ? (
-                            <a
-                              href={`/haccp/personnel/signature/${r.employeeId}`}
-                              target="_blank"
-                              rel="noopener"
-                              className="inline-flex min-h-11 items-center text-sm text-success hover:underline"
-                            >
-                              Signé {fmtSigned(r.signedAt)}
-                            </a>
-                          ) : canRecord ? (
-                            <Link
-                              href={`/haccp/personnel${q}${q ? "&" : "?"}signer=${r.employeeId}#signer`}
-                              aria-label={`Signer pour ${r.name}`}
-                              className="inline-flex min-h-11 items-center text-sm font-semibold text-accent hover:underline"
-                            >
-                              Signer
-                            </Link>
-                          ) : (
-                            <span className="text-xs text-warning">À signer</span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <TableauEquipe
+                {...{ board, q, today, met, canManage, canRecord, gereEquipe }}
+                estId={est.id}
+                tablet={!!s.tablet}
+              />
             )}
           </Card>
 
