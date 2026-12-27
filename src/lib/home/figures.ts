@@ -338,6 +338,8 @@ export const salesStoppedSince = (lastSale: string) => `Aucune vente reçue depu
 export interface BriefInput {
   /** Tâches urgentes de l'accueil et la première d'entre elles. */
   urgent: { count: number; first: string | null };
+  /** À finir avant ce soir : dit seulement quand rien n'est urgent (C08-267). */
+  tonight?: { count: number; first: string | null; hour: string | null };
   /** Équipe et livraisons du jour. */
   openShifts: number;
   /** Personnes prévues aujourd'hui mais absentes. */
@@ -368,6 +370,13 @@ export function homeBrief(i: BriefInput): BriefLine[] {
         i.urgent.count > 1
           ? `${i.urgent.count} tâches urgentes, d'abord « ${i.urgent.first} ».`
           : `Une tâche urgente : « ${i.urgent.first} ».`,
+    });
+  else if (i.tonight?.count)
+    out.push({
+      key: "ce-soir",
+      tone: "warning",
+      href: "#a-faire",
+      text: `${i.tonight.count > 1 ? `${i.tonight.count} tâches` : "Une tâche"} à finir avant ce soir${i.tonight.count > 1 ? ", d'abord" : " :"} « ${i.tonight.first} »${i.tonight.hour ? `, avant ${i.tonight.hour}` : ""}.`,
     });
   const month = tile("ca-mois");
   if (i.lastSale)
@@ -455,8 +464,9 @@ export function homeBrief(i: BriefInput): BriefLine[] {
  * Lignes de « En bref » à réserver pendant le calcul des chiffres : celles déjà connues, plus deux tirées des chiffres
  * (ventes et résultat du mois), trois au plus. La suite de l'accueil ne descend pas quand elles arrivent.
  */
-export const expectedBriefLines = (known: Pick<BriefInput, "urgent" | "openShifts" | "away" | "lateDeliveries">) =>
-  Math.min(BRIEF_MAX, homeBrief({ ...known, tiles: [], monthName: "" }).length + 2);
+export const expectedBriefLines = (
+  known: Pick<BriefInput, "urgent" | "tonight" | "openShifts" | "away" | "lateDeliveries">,
+) => Math.min(BRIEF_MAX, homeBrief({ ...known, tiles: [], monthName: "" }).length + 2);
 
 /** Les jours comparés, dits en clair : IA.LTAIR compare les mêmes dates et donnait un autre pourcentage (contre-audit CA08-01). */
 export const comparedDays = (f: { period: { from: string }; previous: { from: string } }): string =>

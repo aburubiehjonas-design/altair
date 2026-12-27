@@ -280,7 +280,7 @@ export function parseTimeChoice(raw: unknown): number | null {
 /**
  * Les tâches les plus importantes qui tiennent dans `budget` minutes, dans l'ordre de priorité. Une tâche trop longue
  * est sautée et la suivante essayée. Si même la première ne tient pas, elle est montrée seule : on ne laisse pas l'écran vide.
- * Une tâche urgente faite de plusieurs gestes n'est pas sautée mais commencée : « 21 contrôles en retard » (42 min)
+ * Une tâche urgente ou du jour faite de plusieurs gestes n'est pas sautée mais commencée : « 21 contrôles en retard » (42 min)
  * disparaissait de « J'ai 15 min » au profit d'une tâche de moindre importance (C08-239).
  */
 export function fitInTime(
@@ -295,7 +295,7 @@ export function fitInTime(
       shown.push(t);
       left -= t.minutes;
     } else if (
-      t.level === "urgent" &&
+      (t.level === "urgent" || t.level === "jour") &&
       left >= WORTH_STARTING &&
       partsOf(t) > 1 &&
       Math.ceil(t.minutes / partsOf(t)) <= left
