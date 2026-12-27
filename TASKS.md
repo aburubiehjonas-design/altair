@@ -6,7 +6,7 @@
 - [x] v0.2633.0 (audit 360°, chantier 11, tours 67 et 68) : 537 e-mails et 795 notifications relus mot à mot, boutons nommés, « 1er » du mois partout, prix et accords ; plus rien ne dépasse de son cadre à 320 px.
 - [x] v0.2638.0 (audit 360°, chantier 13, tours 96 et 97) : recherche de produits rapide sur les très gros catalogues (C13-213) ; listes de contrôle HACCP lues en une passe (C13-214) ; test des validations sur un texte démesuré.
 - [x] Audit 360°, chantier 04 Marketing, tours 49 à 51 (v0.2640) : équipe prévenue de ce qu'elle doit valider, actualités Google à valider sur l'accueil, état des envois de newsletter campagnes non validées à temps, membres dès leur carte, refus de Google expliqués (C04-260 à C04-268).
-- [x] v0.10260.0 (audit 360°, chantier 13, tours 98 et 99) : contrôle Xiaohongshu borné (C13-215) ; lots lus en une passe (C13-216).
+- [x] v0.2670.0 (audit 360°, chantier 13, tours 98 et 99) : contrôle Xiaohongshu borné (C13-215) ; lots lus en une passe (C13-216).
 - [x] v0.2595.0 (audit 360°, chantier 11, tour 66) : contrats et courriers relus mot à mot (accords, « d' », « qu' », « au »), feuille de présence du mois sur une page avec sa signature.
 - [x] v0.2567.0 : audit 360°, chantier 11, tour 65 : noms accordés avec « de » dans les pages, contrats et e-mails (C11-106) ; écart nul sans signe (C11-107).
 - [x] v0.2592.0 : audit 360°, chantier 03, tour 47 : cinq pages Achats et Stocks plus lisibles au téléphone (C03-279 à C03-283).
