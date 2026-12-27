@@ -1,5 +1,7 @@
 # Feuille de route
 
+**27/12/2026 (v0.9996)** : HACCP, audit 360°, tours 93 et 94 : deux personnes sur le même nettoyage ou le même refroidissement, chacune lit ce que l'autre a déjà enregistré.
+
 **27/12/2026 (v0.2931)** : Marketing, tours 87 à 89 : un responsable voit les clients inscrits par la carte de fidélité ; le rapport du mois compte la fidélité et la publicité.
 
 **27/12/2026 (v0.2915)** : Marketing, tours 84 à 86 : client connu et allergie dits sur chaque demande de groupe, demandes de groupe sur la fiche client et au rapport du mois, réservation refusée un jour de congés sauf accord.

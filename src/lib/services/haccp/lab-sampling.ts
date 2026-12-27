@@ -310,7 +310,7 @@ export async function setLabResult(
       .where(eq(V.id, v.id))
       .for("update");
     if (!cur || cur.cancelledAt || cur.result !== v.result || cur.resultNote !== v.resultNote)
-      throw new HaccpError("Un collègue vient de modifier ce passage : rechargez la page pour voir son résultat.");
+      throw new HaccpError("Un collègue vient de modifier ce passage : rouvrez la page pour voir son résultat.");
     await tx
       .update(V)
       .set({ result, resultNote, ...(changing ? { resultCorrectionReason: reason.slice(0, 500) } : {}) })

@@ -88,6 +88,8 @@ export async function recordCleaning(
     clientRef?: string | null;
     /** Postes retirés du plan pendant la saisie : écartés sans bloquer les autres, leurs noms sont rendus ici. */
     auRetrait?: (noms: string[]) => void;
+    /** Postes validés entre-temps par un collègue : pas comptés deux fois, leurs noms sont rendus ici (C01-373). */
+    dejaFaits?: (noms: string[]) => void;
   },
   dbx: DB = defaultDb,
   photos: Record<string, Uint8Array> = {},
@@ -121,7 +123,9 @@ export async function recordCleaning(
   // Tour 23 de l'appli HACCP : pareil avec du réseau, et la personne le lit. Un poste d'un autre établissement reste refusé.
   const retires = rows.filter((r) => r.zone.establishmentId === data.establishmentId && !valid.includes(r));
   if (!valid.length || (!doneAt && valid.length + retires.length !== ids.length))
-    throw new HaccpError("Un poste est introuvable ou archivé : rechargez la page.", { code: "introuvable" });
+    throw new HaccpError("Un poste est introuvable ou archivé : il n'est plus au plan de nettoyage.", {
+      code: "introuvable",
+    });
   ids = ids.filter((id) => valid.some((r) => r.task.id === id));
   if (retires.length) input.auRetrait?.(retires.map((r) => r.task.name));
   // HX-16 (audit HACCP v0.610) : la validation en un geste reste, mais un poste déjà validé aujourd'hui ne se revalide
@@ -171,6 +175,7 @@ export async function recordCleaning(
       );
     }
     const names = new Map(rows.map((r) => [r.task.id, r.task.name]));
+    if (alreadyDone.size) input.dejaFaits?.([...alreadyDone].map((id) => names.get(id)!));
     const proofs = new Map<string, { data: Buffer; mime: string }>();
     for (const [taskId, bytes] of Object.entries(photos)) {
       if (!names.has(taskId)) continue; // photo d'un poste décoché : ignorée

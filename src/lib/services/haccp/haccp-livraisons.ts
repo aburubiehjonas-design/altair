@@ -486,7 +486,7 @@ export async function createReceptionControl(
           ),
         )
         .returning();
-      if (!after) throw new HaccpError("Ce contrôle vient d'être corrigé ou annulé : rechargez la page.");
+      if (!after) throw new HaccpError("Ce contrôle vient d'être corrigé ou annulé : rouvrez la page.");
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,
