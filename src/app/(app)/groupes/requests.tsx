@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { StagedRows } from "@/components/ui/staged-rows";
 import { Mail, Phone } from "lucide-react";
 import type { ReactNode } from "react";
@@ -63,7 +64,17 @@ const ContactLink = ({ href, icon, children }: { href: string; icon: ReactNode; 
 );
 
 /** Demandes de groupe reçues par la page de réservation : qui appeler, pour quand, combien, et le message du client. */
-export function GroupRequests({ leads, manage, focus }: { leads: LeadItem[]; manage: boolean; focus: string | null }) {
+export function GroupRequests({
+  leads,
+  manage,
+  book,
+  focus,
+}: {
+  leads: LeadItem[];
+  manage: boolean;
+  /** Restaurant et jour, pour qui peut noter une réservation. */ book: { est: string; today: string } | null;
+  focus: string | null;
+}) {
   const fresh = leads.filter((l) => l.stage === "nouveau").length;
   return (
     <Card className="mb-6 !p-0" data-group-requests={leads.length}>
@@ -121,6 +132,23 @@ export function GroupRequests({ leads, manage, focus }: { leads: LeadItem[]; man
                     Reçue le {received(l.createdAt)}
                     {source ? ` · ${source}` : ""}
                   </p>
+                  {l.stage === "gagne" && l.noted && (
+                    <p className="text-xs text-muted" data-lead-noted>
+                      Notée dans vos réservations.
+                    </p>
+                  )}
+                  {/* Acceptée, elle n'occupait aucune place : la page en ligne vendait toujours la salle (C04-289). */}
+                  {book && l.stage === "gagne" && !l.noted && l.eventDate && l.eventDate >= book.today && (
+                    <p data-lead-book>
+                      Elle n&apos;occupe encore aucune place dans vos réservations.{" "}
+                      <Link
+                        href={`/reservations-google?e=${book.est}&demande=${l.id}#ajouter`}
+                        className="font-semibold text-accent underline"
+                      >
+                        Noter la réservation
+                      </Link>
+                    </p>
+                  )}
                   {manage && (
                     <div className="flex flex-wrap gap-2">
                       {NEXT[l.stage === "nouveau" ? "nouveau" : open ? "ouverte" : "classee"].map((n) => (

@@ -71,7 +71,7 @@ async function savePennylaneTokenUneFois(
     }
     if (me.companyId && me.companyId !== old.companyId)
       throw new PennylaneError(
-        `Cette clé est celle de « ${me.companyName ?? "une autre société"} », alors que cet établissement est relié à « ${old.companyName ?? "une autre société"} ». Rien n'a été changé. Pour changer de société, déconnectez d'abord Pennylane, puis collez ce jeton.`,
+        `Cette clé est celle de « ${me.companyName ?? "une autre société"} », alors que cet établissement est relié à « ${old.companyName ?? "une autre société"} ». Rien n'a été changé. Pour changer de société, déconnectez d'abord Pennylane, puis collez cette clé.`,
       );
   }
   const values = {

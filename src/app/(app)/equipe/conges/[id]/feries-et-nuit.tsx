@@ -6,12 +6,14 @@ import {
   NIGHT_FLAT_DAYS,
   halvesText,
   holidayCatchUpEnd,
+  holidayGapText,
   type HolidayYear,
 } from "@/lib/team/holiday-rights";
 import { Card, CardTitle } from "@/components/ui/primitives";
 import { fr, type Detail } from "./conges-commun";
 
 function Annee({ y, over, today }: { y: HolidayYear; over: boolean; today: string }) {
+  const gap = holidayGapText(y.unknown);
   return (
     <div data-feries={y.year}>
       <p className="text-sm">
@@ -26,11 +28,12 @@ function Annee({ y, over, today }: { y: HolidayYear; over: boolean; today: strin
                 : ` : le délai pour les prendre en repos est passé depuis le ${fr(holidayCatchUpEnd(y.year))}`)}
           </>
         ) : (
-          "rien à rendre à ce jour"
+          (gap ?? "rien à rendre à ce jour")
         )}
+        {y.dueHalves > 0 && gap && ` · ${gap}`}
       </p>
       <p className="text-xs text-muted">
-        {y.worked} travaillé{y.worked > 1 ? "s" : ""}
+        {y.unknown === y.days.length ? "Donnée manquante" : `${y.worked} travaillé${y.worked > 1 ? "s" : ""}`}
         {y.topUp ? ` · ${y.topUp} de plus pour arriver aux ${GUARANTEED_HOLIDAYS} garantis` : ""}
         {y.takenHalves > 0 ? ` · ${halvesText(y.takenHalves)} déjà récupéré${y.takenHalves >= 4 ? "s" : ""}` : ""}
       </p>

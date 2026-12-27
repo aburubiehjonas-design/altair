@@ -17,13 +17,15 @@ import { supplierCatalogUnchecked, otherOrderableItems } from "@/lib/services/pu
 import { packKey } from "@/lib/purchasing/cart-packs";
 import { orderPack } from "@/lib/purchasing/pack-count";
 import { loadAccessContext, organisationOuverte } from "@/lib/services/core/access";
-import { dispatchNotification, onLeave } from "@/lib/services/core/notification-center";
+import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { onLeave } from "@/lib/services/core/notification-reglages";
 import { membersWith } from "@/lib/services/core/notification-commun";
 import { logged } from "@/lib/fallback";
 import { DomainError } from "@/lib/errors";
 import { parisHHMM } from "@/lib/team/clock";
 import { templateNote } from "@/lib/purchasing/order-note";
-import { isUnpriced, unpricedNote } from "@/lib/purchasing/unpriced-note";
+import { archivedNote, isUnpriced, shownNames, unpricedNote } from "@/lib/purchasing/unpriced-note";
+import { enteredClosuresUnchecked } from "@/lib/services/finance/forecast";
 
 export class OrderTemplateError extends DomainError {}
 
@@ -327,13 +329,13 @@ export async function prepareFromTemplate(
         .limit(1)
     )[0];
   const existing = await existingDraft(dbx);
-  if (existing) return { id: existing.id, created: false, skipped: 0 };
+  if (existing) return { id: existing.id, created: false, skipped: 0, left: [], expectedDate };
   return dbx.transaction(async (tx) => {
     const x = tx;
     // Double tap, ou bouton pendant le passage du planificateur : le deuxième attend puis rouvre le même brouillon.
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`order-template:${t.id}`}))`);
     const meanwhile = await existingDraft(tx);
-    if (meanwhile) return { id: meanwhile.id, created: false, skipped: 0 };
+    if (meanwhile) return { id: meanwhile.id, created: false, skipped: 0, left: [], expectedDate };
     // Produits tenus dans leur unité et prix lus avant la première ligne de journal (C12-097).
     const held = await holdItemsUnchecked(
       tx,
@@ -344,6 +346,7 @@ export async function prepareFromTemplate(
     const active = new Set(activeRows.map((r) => r.id));
     const names = new Map(activeRows.map((r) => [r.id, r.name]));
     const kept = t.lines.filter((l) => active.has(l.itemId));
+    const left = t.lines.filter((l) => !active.has(l.itemId)).map((l) => l.name);
     if (!kept.length) throw new OrderTemplateError("Aucun produit de cette commande récurrente n'est encore actif.");
     const known = new Map(
       [
@@ -382,7 +385,7 @@ export async function prepareFromTemplate(
       o.id,
       {
         expectedDate,
-        comment: `${o.comment ?? ""}${unpricedNote(unpriced)}`,
+        comment: `${o.comment ?? ""}${archivedNote(left)}${unpricedNote(unpriced)}`,
         lines: kept.map((l) => ({
           itemId: l.itemId,
           amount: amountFor(l).toFixed(4),
@@ -398,10 +401,27 @@ export async function prepareFromTemplate(
       action: "purchase_order.from_template",
       entityType: "purchase_order",
       entityId: o.id,
-      after: { templateId: t.id, lines: kept.length, skipped: t.lines.length - kept.length, expectedDate },
+      after: { templateId: t.id, lines: kept.length, skipped: left.length, expectedDate },
     });
-    return { id: o.id, created: true, skipped: t.lines.length - kept.length };
+    return { id: o.id, created: true, skipped: left.length, left, expectedDate };
   });
+}
+
+/** Ce que la personne doit savoir avant de relire : produits absents du brouillon, livraison un jour de fermeture (C03-310). */
+async function preparedWarnings(
+  ctx: AccessContext,
+  t: { establishmentId: string },
+  r: { left: readonly string[]; expectedDate: string },
+  dbx: DB,
+): Promise<string> {
+  const period = { from: r.expectedDate, to: r.expectedDate };
+  const closed = await enteredClosuresUnchecked(ctx, [t.establishmentId], period, dbx);
+  return [
+    r.left.length ? `Attention, non repris car archivé : ${shownNames(r.left)}. ` : "",
+    closed.length
+      ? `Attention, le restaurant est noté fermé le jour de la livraison (${r.expectedDate.split("-").reverse().join("/")}) : changez la date. `
+      : "",
+  ].join("");
 }
 
 /**
@@ -467,13 +487,14 @@ export async function runOrderTemplates(now = new Date(), dbx: DB = defaultDb): 
         // Le brouillon existe déjà : une alerte impossible n'annonce pas « non préparée » (C12-087). Il reste dans « À faire ».
         await (async () => {
           const to = await recipients(t);
+          const warnings = await preparedWarnings(ctx, t, r, dbx);
           await dbx.transaction(async (tx) =>
             dispatchNotification(tx, t.organizationId, to, {
               category: "commandes",
               establishmentId: t.establishmentId,
               kind: "commande_recurrente",
               title: `Commande récurrente prête à relire : ${t.name}`,
-              body: "ALTAIR a préparé le brouillon au prix du jour. Relisez les quantités puis validez-la : rien n'est envoyé au fournisseur sans vous.",
+              body: `${warnings}ALTAIR a préparé le brouillon au prix du jour. Relisez les quantités puis validez-la : rien n'est envoyé au fournisseur sans vous.`,
               href: `/achats/commandes/${r.id}`,
             }),
           );

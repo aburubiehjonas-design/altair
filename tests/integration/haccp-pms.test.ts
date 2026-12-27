@@ -10,6 +10,7 @@ import { createCleaningPreset } from "@/lib/services/haccp/haccp-nettoyage-plan"
 import {
   haccpPms,
   haccpPmsPdf,
+  pmsBlocks,
   savePmsCcpAnswers,
   savePmsFamilies,
   savePmsSettings,
@@ -129,6 +130,17 @@ describe("plan de maîtrise sanitaire (v0.390)", () => {
     expect(p.validation?.upToDate).toBe(false);
     await expect(validatePms(cook, est, "x")).rejects.toBeInstanceOf(PermissionDeniedError);
     pmsState.complete = false;
+  });
+
+  it("C01-337 : validé et inchangé, le plan n'écrit plus « À valider » ; un réglage changé le remet", async () => {
+    const p = await haccpPms(A.ctx, est);
+    const texte = (adopted: boolean) => JSON.stringify(pmsBlocks(p, "", null, adopted));
+    expect(texte(false)).toContain("À VALIDER : ");
+    expect(texte(false)).toContain("· À valider");
+    expect(texte(true)).not.toMatch(/À VALIDER|À valider/);
+    expect(texte(true)).toContain("· Validé");
+    // Ce qui manque reste dit, validé ou non.
+    expect(texte(true)).toContain("DONNÉE MANQUANTE");
   });
 
   it("PDF et isolement : un autre restaurant ne lit ni ne règle ce plan", async () => {

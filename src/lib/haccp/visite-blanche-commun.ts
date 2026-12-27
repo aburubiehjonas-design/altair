@@ -3,7 +3,7 @@
 export type VisiteLevel = "tres_satisfaisant" | "satisfaisant" | "a_ameliorer" | "a_corriger_urgence";
 export type GapSeverity = "urgent" | "majeur" | "mineur" | "conseil";
 export type VisiteDomain =
-  "froid" | "reception" | "nettoyage" | "tracabilite" | "cuisson" | "nuisibles" | "autocontroles";
+  "froid" | "reception" | "nettoyage" | "tracabilite" | "cuisson" | "nuisibles" | "autocontroles" | "documents";
 
 export const LEVELS: readonly { code: VisiteLevel; label: string; hint: string }[] = [
   { code: "tres_satisfaisant", label: "Très satisfaisant", hint: "Rien à reprendre." },
@@ -20,13 +20,13 @@ export const DOMAINS: Record<VisiteDomain, string> = {
   cuisson: "Cuisson, refroidissement et huiles",
   nuisibles: "Lutte contre les nuisibles",
   autocontroles: "Autocontrôles et actions correctives",
+  documents: "Plan sanitaire et formation",
 };
 
 /** Fait sur attendu, sur les jours ouverts de la période (aujourd'hui exclu : la journée n'est pas finie). */
-export type Completion = { done: number; expected: number; missedDays: number };
+export type Completion = { done: number; expected: number; expectedDays: number; missedDays: number };
 
 export type VisiteInput = {
-  windowDays: number;
   /** Équipements froids suivis (frigos, chambres froides, congélateurs). */
   equipment: number;
   temperatures: Completion;
@@ -47,7 +47,10 @@ export type VisiteInput = {
   /** Entamés ou préparations dont la DLC est dépassée et qui sont peut-être encore en cuisine. */
   openedExpired: number;
   coolingLate: number;
-  productTempsInProgress: number;
+  /** Refroidi à temps, mais sans mesure de fin alors que le délai est passé. */
+  coolingToEnd: number;
+  /** Contrôles de produit commencés il y a plus de deux heures : un contrôle en cours n'est pas un oubli (C01-334). */
+  productTempsLate: number;
   correctiveOpen: number;
   correctiveOldestDays: number | null;
   pest: {
@@ -63,6 +66,10 @@ export type VisiteInput = {
   };
   /** nonConform12m : analyses non conformes de l'année qu'aucune analyse conforme n'a suivies. */
   lab: { contract: boolean; late: boolean; nonConform12m: number };
+  /** Plan de maîtrise sanitaire : validé une fois, inchangé depuis, revu dans l'année (C01-333). */
+  pms: { validated: boolean; upToDate: boolean; reviewOverdue: boolean };
+  /** Personnel actif, formés à l'hygiène, formés dont l'attestation est jointe (C01-333). */
+  training: { staff: number; trained: number; proven: number };
 };
 
 export type VisiteGap = {
@@ -101,11 +108,10 @@ export function levelOf(gaps: readonly Pick<VisiteGap, "severity">[]): VisiteLev
   return "tres_satisfaisant";
 }
 
-/** Un registre régulier : moins de 80 % fait = majeur, moins de 95 % = mineur. */
+/** Un registre régulier, compté sur les jours où il était attendu (C01-340) : moins de 80 % fait = majeur, moins de 95 % = mineur. */
 export function completionGap(
   c: Completion,
   base: Omit<VisiteGap, "severity" | "title"> & { what: string },
-  window: number,
 ): VisiteGap | null {
   if (!c.expected) return null;
   const p = pct(c);
@@ -114,7 +120,7 @@ export function completionGap(
   return {
     ...rest,
     severity: p < 80 ? "majeur" : "mineur",
-    title: `${what} : ${p} % fait sur ${window} jours (${c.missedDays ? `${days(c.missedDays)} avec un oubli` : "quelques oublis"})`,
+    title: `${what} : ${p} % fait, ${days(c.missedDays)} sur ${c.expectedDays} avec un oubli`,
   };
 }
 
@@ -122,13 +128,12 @@ export function completionGap(
 export function ouvrirVisite(i: VisiteInput, q: string) {
   const gaps: VisiteGap[] = [];
   const ok: VisiteOk[] = [];
-  const W = i.windowDays;
   const equipments = `${i.equipment} équipement${i.equipment > 1 ? "s" : ""}`;
   const fryer = i.oilFryer ? ` (${i.oilFryer})` : "";
   const check = (gap: VisiteGap | null, good: VisiteOk | null) => {
     if (gap) gaps.push(gap);
     else if (good) ok.push(good);
   };
-  return { i, q, gaps, ok, W, equipments, fryer, check };
+  return { i, q, gaps, ok, equipments, fryer, check };
 }
 export type Visite = ReturnType<typeof ouvrirVisite>;

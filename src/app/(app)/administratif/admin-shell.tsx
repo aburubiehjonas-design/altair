@@ -179,7 +179,7 @@ export function ProgressBar({ p, label }: { p: Progress; label: string }) {
         aria-valuemax={100}
         aria-valuenow={pct}
       >
-        <div className="h-full rounded-full bg-[var(--mod-administratif)]" style={{ width: `${pct}%` }} />
+        <div data-barre className="h-full rounded-full bg-[var(--mod-administratif)]" style={{ width: `${pct}%` }} />
       </div>
       <span className="num shrink-0 text-sm font-semibold">
         {p.ready} / {p.total}

@@ -1,4 +1,5 @@
 /** Accueil « À faire » : achats (réceptions, avoirs, hausses, commandes à valider, brouillons, mercuriales). */
+import { pluriel } from "@/lib/format/pluriel";
 import { Money, addDays, formatEUR } from "@/lib/finance";
 import { fromDeliveries } from "@/lib/home/todo";
 import { fromPriceLists, fromRecurringDrafts } from "@/lib/home/todo-waiting";
@@ -73,6 +74,7 @@ export function commandesAValider({ ctx, packs, today, ids, can, jobs, safe }: L
         const list = await pendingApprovals(ctx, ids);
         if (!list.length) return [];
         const total = Money.sum(list.map((a) => Money.of(a.totalHt)));
+        const unpriced = list.reduce((n, a) => n + a.unpriced, 0);
         return [
           {
             key: "achats-a-valider",
@@ -80,7 +82,7 @@ export function commandesAValider({ ctx, packs, today, ids, can, jobs, safe }: L
             level: "semaine" as const,
             title:
               list.length > 1 ? `${list.length} commandes à valider` : `Commande à valider : ${list[0]!.supplierName}`,
-            detail: `${formatEUR(total)} HT`,
+            detail: `${formatEUR(total)} HT${unpriced ? `, hors ${pluriel(unpriced, "produit")} au prix à confirmer` : ""}`,
             date: today,
             amount: total.amount.toString(),
             minutes: 2 * list.length,

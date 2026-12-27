@@ -18,7 +18,7 @@ import { HaccpError } from "@/lib/haccp/errors";
 import {
   buildPms,
   PMS_RECEPTION_SUPPLIERS,
-  PMS_STATUS_LABEL,
+  pmsStatusLabel,
   WATER_SOURCES,
   type PmsInput,
   type PmsSection,
@@ -526,7 +526,7 @@ export async function pmsVersionPdf(ctx: AccessContext, versionId: string, dbx: 
   await requireEstablishment(ctx, v.establishmentId, dbx);
   const c = v.content as PmsSnapshot;
   const head = `Version ${v.version} validée par ${v.validatedByName} le ${fmtDateTime(v.validatedAt)} (copie figée, empreinte ${v.fingerprint.slice(0, 16)}).`;
-  const bytes = await renderPdf(pmsBlocks(c, head, null), {
+  const bytes = await renderPdf(pmsBlocks(c, head, null, true), {
     title: `Plan de maîtrise sanitaire · ${c.establishmentName} · version ${v.version}`,
     author: c.establishmentName,
     footer: `${c.establishmentName} · Plan de maîtrise sanitaire · version ${v.version} du ${fmtDateTime(v.validatedAt)}`,
@@ -535,7 +535,13 @@ export async function pmsVersionPdf(ctx: AccessContext, versionId: string, dbx: 
 }
 
 /** Blocs PDF d'un plan (actuel ou version figée). */
-function pmsBlocks(plan: PmsSnapshot, head: string, seal: { qr: Uint8Array; lines: string[] } | null): Block[] {
+export function pmsBlocks(
+  plan: PmsSnapshot,
+  head: string,
+  seal: { qr: Uint8Array; lines: string[] } | null,
+  /** Validé tel quel : les textes types sont ceux du responsable (C01-337). */
+  adopted: boolean,
+): Block[] {
   const counts = plan.counts as Record<"renseigne" | "a_valider" | "manquant", number>;
   const blocks: Block[] = [
     { kind: "title", text: "Plan de maîtrise sanitaire" },
@@ -558,14 +564,15 @@ function pmsBlocks(plan: PmsSnapshot, head: string, seal: { qr: Uint8Array; line
     {
       kind: "para",
       size: 9,
-      text: `Sections : ${pluriel(counts.renseigne, "renseignée")}, ${counts.a_valider} à valider, ${counts.manquant} avec donnée manquante. « À valider » : texte type proposé par ALTAIR, à relire et adopter par le responsable. Ce document n'est ni une certification ni une attestation de conformité.`,
+      text: `Sections : ${pluriel(counts.renseigne, "renseignée")}, ${adopted ? pluriel(counts.a_valider, "validée") : `${counts.a_valider} à valider`}, ${counts.manquant} avec donnée manquante. ${adopted ? "Les textes types proposés par ALTAIR ont été relus et adoptés par le responsable." : "« À valider » : texte type proposé par ALTAIR, à relire et adopter par le responsable."} Ce document n'est ni une certification ni une attestation de conformité.`,
     },
   ];
   for (const s of plan.sections) {
-    blocks.push({ kind: "heading", text: `${s.number}. ${s.title} · ${PMS_STATUS_LABEL[s.status]}` });
+    blocks.push({ kind: "heading", text: `${s.number}. ${s.title} · ${pmsStatusLabel(s.status, adopted)}` });
     for (const b of s.blocks) {
       if (b.kind === "text") blocks.push({ kind: "para", text: b.text, size: 9 });
-      else if (b.kind === "verify") blocks.push({ kind: "para", text: `À VALIDER : ${b.text}`, size: 9 });
+      else if (b.kind === "verify")
+        blocks.push({ kind: "para", text: adopted ? b.text : `À VALIDER : ${b.text}`, size: 9 });
       else if (b.kind === "missing")
         blocks.push({ kind: "para", text: `DONNÉE MANQUANTE : ${b.text}`, size: 9, bold: true });
       else if (b.kind === "todo") blocks.push({ kind: "para", text: `À TRAITER : ${b.text}`, size: 9, bold: true });
@@ -589,7 +596,7 @@ function pmsBlocks(plan: PmsSnapshot, head: string, seal: { qr: Uint8Array; line
   return blocks;
 }
 
-/** PDF du plan : mêmes sections que la page, marques « À valider » et « Donnée manquante » comprises. */
+/** PDF du plan : mêmes sections que la page, marques « À valider » (tant qu'il n'est pas validé) et « Donnée manquante » comprises. */
 export async function haccpPmsPdf(
   ctx: AccessContext,
   establishmentId: string,
@@ -603,7 +610,7 @@ export async function haccpPmsPdf(
       ? `Validé par ${plan.validation.by} le ${fmtDateTime(plan.validation.at)}${plan.validation.upToDate ? "." : " ; le plan a changé depuis : NOUVELLE VALIDATION NÉCESSAIRE."}`
       : "PLAN NON VALIDÉ par le responsable."
   }`;
-  const blocks = pmsBlocks(plan, head, seal);
+  const blocks = pmsBlocks(plan, head, seal, !!plan.validation?.upToDate);
   const bytes = await renderPdf(blocks, {
     title: `Plan de maîtrise sanitaire · ${plan.establishmentName}`,
     author: plan.establishmentName,

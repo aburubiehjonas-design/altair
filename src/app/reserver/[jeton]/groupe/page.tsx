@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AltairMark } from "@/components/brand/logo";
-import { publicBookingPage, publicGroupPage } from "@/lib/services/reservations/online-booking";
+import {
+  closedBookingRestaurant,
+  publicBookingPage,
+  publicGroupPage,
+} from "@/lib/services/reservations/online-booking";
 import { publicPhone } from "@/lib/services/marketing/seo";
 import { formatPhone } from "@/lib/contact";
 import { GroupRequest } from "./form";
@@ -14,7 +18,9 @@ export default async function GroupPage({ params }: { params: Promise<{ jeton: s
   const info = await publicGroupPage(jeton);
   // Demandes de groupe fermées : la page classique peut être ouverte, elle reste proposée avec le numéro du restaurant.
   const shown = info ?? (await publicBookingPage(jeton));
-  const phone = shown ? await publicPhone(shown.establishmentId, shown.organizationId) : null;
+  // Page classique fermée aussi : il reste le nom et le numéro (C04-287).
+  const contact = shown ?? (await closedBookingRestaurant(jeton));
+  const phone = contact ? await publicPhone(contact.establishmentId, contact.organizationId) : null;
   const call = phone && (
     <a
       href={`tel:${phone.replace(/[^+\d]/g, "")}`}
@@ -41,12 +47,12 @@ export default async function GroupPage({ params }: { params: Promise<{ jeton: s
             className="rounded-[var(--radius-card)] border border-border bg-surface/80 p-6 text-sm shadow-card"
             role="alert"
           >
-            <h1 className="mb-2 text-base font-bold text-fg">Demande de groupe</h1>
+            <h1 className="mb-2 text-base font-bold text-fg">{contact?.restaurant ?? "Demande de groupe"}</h1>
             Les demandes de groupe en ligne ne sont pas disponibles pour le moment. Appelez directement le restaurant.
-            {shown && (
+            {contact && (
               <div className="mt-2 flex flex-wrap items-center gap-x-4">
                 {call}
-                {classic}
+                {shown && classic}
               </div>
             )}
           </div>

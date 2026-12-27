@@ -5,6 +5,7 @@
  */
 import type { VisiteResult, VisiteLevel, GapSeverity } from "./visite-blanche";
 import { LEVELS } from "./visite-blanche";
+import { motSingulier } from "@/lib/format/sans-accent";
 import type { HaccpHubGroupCode, HaccpHubItem } from "./sections";
 
 export type HubTone = "danger" | "warning" | "neutral" | "success";
@@ -19,6 +20,7 @@ export const VISITE_CHECK_TO_HREF: Record<string, string> = {
   "froid-releves": "/haccp/temperatures",
   "froid-equipements": "/haccp/equipements",
   "cuisson-refroidissement": "/haccp/refroidissement",
+  "cuisson-refroidissement-fin": "/haccp/refroidissement",
   "cuisson-produit": "/haccp/temperatures-produit",
   "cuisson-huiles": "/haccp/huiles",
   "tracabilite-dlc": "/haccp/tracabilite",
@@ -28,6 +30,8 @@ export const VISITE_CHECK_TO_HREF: Record<string, string> = {
   "nuisibles-suivi": "/haccp/nuisibles",
   "autocontroles-labo": "/haccp/laboratoire",
   "autocontroles-listes": "/haccp/checklists",
+  "documents-pms": "/haccp/pms",
+  "documents-formation": "/haccp/personnel",
 };
 
 const RANK: Record<GapSeverity, number> = { urgent: 0, majeur: 1, mineur: 2, conseil: 3 };
@@ -129,7 +133,7 @@ export function filterHub(
         }
         if (!words.length) return true;
         const hay = foldText(`${i.label} ${i.hint} ${i.keywords} ${g.title}`);
-        return words.every((w) => hay.includes(w));
+        return words.every((w) => hay.includes(motSingulier(w)));
       }),
     }))
     .filter((g) => g.items.length > 0);

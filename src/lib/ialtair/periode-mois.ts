@@ -43,6 +43,21 @@ export function moisEnchaines({ today, futur, has, plage, moisNomme }: Lecture):
 
 /** Les vacances scolaires, aux dates officielles. */
 export function vacancesScolaires({ today, futur, has, plage }: Lecture): PeriodeLue | null {
+  // « Les prochaines vacances scolaires » : les premières qui commencent après aujourd'hui, toutes zones réunies.
+  if (has("(?:prochaines vacances(?: scolaires)?|vacances (?:scolaires )?prochaines)")) {
+    const suivantes = SCHOOL_HOLIDAYS.filter((v) => v.from > today).sort((a, b) => a.from.localeCompare(b.from));
+    const tete = suivantes[0];
+    if (tete) {
+      const memes = suivantes.filter((v) => v.label === tete.label && v.from.slice(0, 4) === tete.from.slice(0, 4));
+      return plage(
+        tete.from,
+        memes
+          .map((v) => v.to)
+          .sort()
+          .at(-1)!,
+      );
+    }
+  }
   // « Pendant les vacances de Noël » : les dates officielles, celles des trois zones réunies quand elles diffèrent.
   const m = has(
     "vacances (?:de |d |du |des |de la |de l )?(noel|toussaint|fevrier|hiver|paques|printemps|ete)(?: (20\\d\\d|dernieres?|passees?|l an dernier|l annee derniere))?",

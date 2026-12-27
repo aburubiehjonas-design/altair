@@ -79,13 +79,6 @@ export default async function PurchasesPage({
         description="Factures et avoirs fournisseurs saisis dans ALTAIR. Ils alimentent le coût nourriture et le coût boissons du résultat estimé. Pennylane reste la comptabilité officielle."
         actions={
           <div className="flex flex-wrap items-end gap-2">
-            <ScopeFilter
-              action="/achats"
-              establishments={scope.establishments}
-              selected={scope.selection}
-              from={scope.period.from}
-              to={scope.period.to}
-            />
             {isCentralPurchasing(s.user) && (
               <Link href="/achats/prix" className={buttonClass("secondary", "sm") + " h-9"}>
                 Historique des prix
@@ -99,6 +92,15 @@ export default async function PurchasesPage({
           </div>
         }
       />
+      <div className="mb-4">
+        <ScopeFilter
+          action="/achats"
+          establishments={scope.establishments}
+          selected={scope.selection}
+          from={scope.period.from}
+          to={scope.period.to}
+        />
+      </div>
       {scope.error && (
         <div className="mb-4">
           <Alert tone="warning" title={scope.error} />

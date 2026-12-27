@@ -8,11 +8,14 @@ import {
 } from "./rules";
 
 export type PmsStatus = "renseigne" | "a_valider" | "manquant";
-export const PMS_STATUS_LABEL: Record<PmsStatus, string> = {
+const PMS_STATUS_LABEL: Record<PmsStatus, string> = {
   renseigne: "Renseigné",
   a_valider: "À valider",
   manquant: "Donnée manquante",
 };
+/** Plan validé et inchangé : le responsable a adopté les textes types, plus rien n'est « à valider » (C01-337). */
+export const pmsStatusLabel = (s: PmsStatus, adopted: boolean) =>
+  adopted && s === "a_valider" ? "Validé" : PMS_STATUS_LABEL[s];
 
 export type PmsBlock =
   | { kind: "text"; text: string }

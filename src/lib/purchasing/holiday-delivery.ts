@@ -10,3 +10,10 @@ export function holidayDeliveryWarning(date: string | null | undefined): string 
   const label = publicHolidayOn(date);
   return label ? `Jour férié (${label}) : vérifiez que ce fournisseur livre ce jour-là.` : null;
 }
+
+/** Livraison un jour où le restaurant est noté fermé : personne pour la recevoir (C03-311). La date reste au choix. */
+export function closedDeliveryWarning(date: string | null | undefined, closed: readonly string[]): string | null {
+  return date && closed.includes(date)
+    ? "Le restaurant est noté fermé ce jour-là : choisissez un autre jour, ou prévoyez quelqu'un pour la recevoir."
+    : null;
+}

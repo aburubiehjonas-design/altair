@@ -4,6 +4,7 @@ import { z } from "zod";
 import { schema, type DB } from "@/lib/db/pool";
 import { type AccessContext } from "@/lib/auth/permissions";
 import { isHHMM } from "@/lib/social/rules";
+import { encryptionAvailable } from "@/lib/auth/secret-box";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
 
@@ -82,3 +83,24 @@ export async function getPostRow(ctx: AccessContext, id: string, dbx: DB) {
 }
 
 export type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
+export type MetaAppConfig =
+  { ok: true; appId: string; appSecret: string; redirectUri: string } | { ok: false; reason: string };
+/** Application Meta d'ALTAIR déclarée sur le serveur (META_APP_ID / META_APP_SECRET, secrets GitHub). */
+export function metaAppConfig(env: NodeJS.ProcessEnv = process.env): MetaAppConfig {
+  const appId = env.META_APP_ID?.trim(),
+    appSecret = env.META_APP_SECRET?.trim();
+  const base = env.APP_URL
+    ? env.APP_URL.replace(/\/$/, "")
+    : env.ALTAIR_DOMAIN && /^[a-z0-9.-]+$/i.test(env.ALTAIR_DOMAIN)
+      ? `https://${env.ALTAIR_DOMAIN}`
+      : null;
+  if (!appId || !appSecret || !/^\d{5,30}$/.test(appId))
+    return {
+      ok: false,
+      reason: "L'application Meta d'ALTAIR n'est pas encore créée : la connexion en un clic arrive dès qu'elle l'est.",
+    };
+  if (!base) return { ok: false, reason: "Adresse publique du site non configurée (APP_URL)." };
+  if (!encryptionAvailable()) return { ok: false, reason: "Chiffrement des accès non configuré sur le serveur." };
+  return { ok: true, appId, appSecret, redirectUri: `${base}/connect/oauth/meta/retour` };
+}

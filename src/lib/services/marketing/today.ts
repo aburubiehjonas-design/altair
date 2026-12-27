@@ -28,12 +28,15 @@ import { googleReadingProblems } from "@/lib/services/marketing/google-fiche";
 import { brokenPublishedReplies } from "@/lib/services/marketing/avis-auto-anciens";
 import { activeCtx } from "@/lib/services/marketing/google-posts-brouillons";
 import { CLOSED_LABELS, closedStatus } from "@/lib/seo/opening-ld";
+import { renewalText } from "@/lib/social/renouvellement";
 import { googlePostQueue, isStoppedGooglePost } from "@/lib/services/marketing/google-posts";
 import { needsPerson } from "@/lib/services/marketing/reputation";
 import { listGroupBookings } from "@/lib/services/marketing/group-bookings";
+import { groupShortfalls } from "@/lib/services/reservations/reservations-groupes";
 import { getMetaStatus } from "@/lib/services/marketing/social-connexion";
+import { unsentCampaigns } from "@/lib/services/marketing/newsletter-renvoi";
 import { listPosts, pendingApprovalCount } from "@/lib/services/marketing/social";
-import { LATE_APPROVAL_DAYS, failedPosts, failedPostsAlert } from "@/lib/services/marketing/social-suivi";
+import { LATE_APPROVAL_DAYS, failedPosts, failedPostsAlerts } from "@/lib/services/marketing/social-suivi";
 
 const V = schema.reviews;
 
@@ -290,6 +293,14 @@ export async function marketingToday(
       text: `${groups.toValidate} groupe${groups.toValidate > 1 ? "s" : ""} à valider sous 48 h.`,
       href: `/groupes?e=${est.id}`,
     });
+  // Places encore proposées en ligne alors qu'un groupe les occupe (C04-290) : dit ici, la page Réservations les ajuste.
+  const taken = groups ? (await groupShortfalls(ctx, est.id, today, dbx)).filter((r) => r.people > 0) : [];
+  if (taken.length)
+    alerts.push({
+      tone: "warning",
+      text: `Des places retenues par un groupe sont encore proposées en ligne (${pluriel(taken.length, "service")}).`,
+      href: `/reservations-google?e=${est.id}`,
+    });
   // Avis et vues de la fiche : seulement pour qui a accès aux avis (tour 70).
   if (reviewsOk) {
     // Accès coupé par Google (ou retiré) : une panne à réparer, pas une fiche jamais reliée.
@@ -333,8 +344,25 @@ export async function marketingToday(
       toConnect("warning", `Facebook n'a pas autorisé ALTAIR à\u00a0: ${meta.refused}.`, " Reliez de nouveau la page."),
     );
 
-  const failedAlert = social ? failedPostsAlert(await failedPosts(ctx, est.id, now, dbx), est.id) : null;
-  if (failedAlert) alerts.push(failedAlert);
+  // Accès de 90 jours bientôt fini : Instagram peut s'arrêter sans aucune erreur (tour 83).
+  if (meta?.renewal)
+    alerts.push(
+      toConnect(
+        meta.renewal.expired ? "danger" : "warning",
+        `${renewalText(meta.renewal)}.`,
+        " Reliez de nouveau la page.",
+      ),
+    );
+
+  if (social) alerts.push(...failedPostsAlerts(await failedPosts(ctx, est.id, now, dbx), est.id));
+  if (social && hasPermission(ctx, "marketing.manage"))
+    alerts.push(
+      ...(await unsentCampaigns(ctx, est.id, now, dbx)).map((c) => ({
+        tone: "danger" as const,
+        text: `Newsletter « ${c.title} » : ${pluriel(c.unsent, "e-mail non parti", "e-mails non partis")}, ${c.blocked ? "boîte Gmail à relier" : "à renvoyer"}.`,
+        href: `/marketing/${c.id}`,
+      })),
+    );
   if (hasPermission(ctx, "marketing.manage")) alerts.push(...(await xhsWaiting(ctx, est.id, now, dbx)));
 
   // Actualités Google arrêtées (tour 24) : elles expirent si personne ne les relance ou ne les corrige à temps. Un nouvel
@@ -410,6 +438,7 @@ export async function marketingToday(
     toApprove,
     social,
     groups,
-    alerts,
+    // Les pannes (rouge) avant le reste : après plusieurs rappels, elles se lisaient en dernier. L'ordre ne change pas sinon.
+    alerts: alerts.toSorted((a, b) => Number(b.tone === "danger") - Number(a.tone === "danger")),
   };
 }

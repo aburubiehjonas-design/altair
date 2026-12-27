@@ -6,6 +6,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createDefaultServices } from "@/lib/services/reservations/reservations-services";
 import { createReservation, getReservation, setReservationStatus } from "@/lib/services/reservations/reservations";
 import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
+import { upcomingReservations } from "@/lib/services/reservations/reservations-google";
 import { addDays } from "@/lib/reservations/rules";
 import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -67,6 +68,20 @@ it("demande annulée par le client : « Confirmer » sur une page ancienne ne la
     status: "success",
   });
   expect((await read(id)).status).toBe("confirmee");
+});
+
+it("client sans e-mail : la réponse et la liste disent de l'appeler (C04-281)", async () => {
+  const id = await book("en_attente");
+  const r = await reservationStatusAction(idle, form({ id, status: "confirmee", vu: "en_attente" }));
+  const phone = (await read(id)).phone;
+  expect(r.message).toMatch(
+    phone ? /^Fait\. ALTAIR n'a pas prévenu le client : appelez-le au 0/ : /n'a pas laissé de téléphone/,
+  );
+  const { days } = await upcomingReservations(ctx, est, day);
+  expect(days.flatMap((d) => d.rows).find((x) => x.id === id)).toMatchObject({ told: false });
+  // Noter la venue, puis corriger : le client n'attend aucune nouvelle, rien n'est dit.
+  await reservationStatusAction(idle, form({ id, status: "arrivee", vu: "confirmee" }));
+  expect((await reservationStatusAction(idle, form({ id, status: "confirmee", vu: "arrivee" }))).message).toBe("Fait.");
 });
 
 it("réservation déplacée par un collègue : corriger le téléphone ne la remet pas à l'ancienne heure", async () => {

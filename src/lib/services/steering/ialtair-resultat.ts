@@ -203,7 +203,7 @@ export const personnel: Reponseur = async (d) => {
       ? `Environ ${formatEUR(Money.of(r.payrollChargesHt.value!).div(nbJours(p.period)).round())} par jour, jours de fermeture compris. `
       : "";
   // « Combien je vais payer de salaires en janvier ? » : rien n'est encore posé, le dernier mois complet sert de repère.
-  const dernier = !connu && p.period.from > d.today ? lirePeriode("le mois dernier", d.today) : null;
+  const dernier = !connu && aVenir(d, p) ? lirePeriode("le mois dernier", d.today) : null;
   const passe = dernier ? (await resultats(d, dernier)).r : null;
   if (passe && !absent(passe.payrollChargesHt))
     return blocChiffres("personnel", d, p, {
@@ -217,7 +217,7 @@ export const personnel: Reponseur = async (d) => {
     });
   return blocChiffres("personnel", d, p, {
     texte: connu
-      ? `${parJour}${sup || pasPrevu(d, p) ? `${sup || pasPrevu(d, p)}le` : "Le"} personnel ${aVenir(d, p) ? "devrait coûter" : "a coûté"} ${valeur(r.payrollChargesHt)}${absent(r.laborCostRatio) ? "" : `, soit ${valeur(r.laborCostRatio)} du CA HT`}.${e && d.contre ? ` C'est ${e}.` : ""}`
+      ? `${parJour}${sup || pasPrevu(d, p) ? `${sup || pasPrevu(d, p)}le` : "Le"} personnel ${aVenir(d, p) ? "devrait coûter" : "a coûté"} ${valeur(r.payrollChargesHt)}${absent(r.laborCostRatio) ? "" : `, soit ${valeur(r.laborCostRatio)} du CA HT`}${aVenir(d, p) ? ", d'après les seuls horaires déjà posés" : ""}.${e && d.contre ? ` C'est ${e}.` : ""}`
       : "Je n'ai pas de coût du personnel sur cette période : aucun salaire comptable, ni heures planifiées avec un taux horaire.",
     points,
     chiffres: connu ? [k("payrollChargesHt", true), k("laborCostRatio", true), k("revenueHt")] : [],

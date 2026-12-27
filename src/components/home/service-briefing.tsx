@@ -75,7 +75,7 @@ export function dayTiles(
         haccp === null
           ? null
           : haccp.late
-            ? named(`${haccp.late} en retard`, haccp.at?.name)
+            ? named(`${pluriel(haccp.late, "contrôle")} en retard`, haccp.at?.name)
             : haccp.left
               ? `${pluriel(haccp.left, "contrôle")} à faire`
               : haccp.done
