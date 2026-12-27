@@ -3,7 +3,7 @@
  * chantier 16, tours 106 à 108) : un pointage ajouté ou annulé à la main, un compteur corrigé, un congé accepté retiré d'une
  * semaine pas encore publiée.
  */
-import { and, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { jourParis } from "@/lib/format/date-heure";
@@ -62,6 +62,63 @@ export async function tellCounterCorrected(
     ...COUNTERS[counter],
     body: "Votre responsable a changé ce compteur à la main. Vérifiez-le dans Mes heures, et parlez-en ensemble s'il vous paraît faux.",
     href: "/mon-planning/heures",
+    email: false,
+    bellOnly: [userId],
+  });
+}
+
+/** Au-delà, supprimer un document est du rangement de dossier, pas une réponse à l'envoi. */
+const SENT_RECENTLY_MS = 31 * 86_400_000;
+
+/**
+ * Document envoyé depuis Mon espace ce mois-ci, puis supprimé par le responsable : le salarié croyait son arrêt maladie ou sa
+ * pièce d'identité entre ses mains. Rien si le même fichier reste au dossier (envoyé deux fois). Cloche seulement ; ni le nom
+ * ni le type du document ne sont écrits.
+ */
+export async function tellSentFileRemoved(
+  tx: Tx,
+  ctx: AccessContext,
+  file: { id: string; employeeId: string; sha256: string | null; createdAt: Date },
+) {
+  if (Date.now() - file.createdAt.getTime() > SENT_RECENTLY_MS) return;
+  const L = schema.auditLog,
+    F = schema.employeeFiles;
+  const [sent] = await tx
+    .select({ id: L.id })
+    .from(L)
+    .where(
+      and(
+        eq(L.organizationId, ctx.organizationId),
+        eq(L.action, "file.self_upload"),
+        eq(L.entityId, file.employeeId),
+        sql`${L.after}->>'fileId' = ${file.id}`,
+      ),
+    )
+    .limit(1);
+  if (!sent) return;
+  const userId = await accountToTell(tx, ctx, file.employeeId);
+  if (!userId) return;
+  if (file.sha256) {
+    const [copy] = await tx
+      .select({ id: F.id })
+      .from(F)
+      .where(
+        and(
+          eq(F.organizationId, ctx.organizationId),
+          eq(F.employeeId, file.employeeId),
+          eq(F.sha256, file.sha256),
+          ne(F.id, file.id),
+        ),
+      )
+      .limit(1);
+    if (copy) return;
+  }
+  await dispatchNotification(tx, ctx.organizationId, [userId], {
+    category: "documents_rh",
+    kind: "document_supprime",
+    title: "Un document que vous aviez envoyé a été supprimé",
+    body: "Votre responsable l'a retiré de votre dossier. Demandez-lui s'il faut l'envoyer à nouveau.",
+    href: "/mon-planning/documents",
     email: false,
     bellOnly: [userId],
   });

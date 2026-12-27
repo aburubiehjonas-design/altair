@@ -197,6 +197,16 @@ export default async function MyAbsences() {
               </div>
             </ActionForm>
           )}
+          {/* La maladie n'est pas dans les types à demander : rien ne disait où envoyer son arrêt (tour 120). */}
+          <p className="mt-2 text-xs text-muted" data-arret-maladie>
+            Malade ? Appelez votre responsable, puis{" "}
+            <Link
+              href="/mon-planning/documents#envoyer"
+              className="-my-3 inline-flex min-h-11 items-center font-medium text-accent"
+            >
+              envoyez votre arrêt
+            </Link>
+          </p>
           <h3 className="mb-1 mt-5 text-sm font-bold text-fg">Mes demandes</h3>
           {requests.length ? (
             <FoldedList>
