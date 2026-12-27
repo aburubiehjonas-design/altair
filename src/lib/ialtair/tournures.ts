@@ -1305,6 +1305,11 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
     /^(?:est ce que )?(?:j ai|on a|il y a) (?:prevu |mis |planifie )?trop (?:de monde|d heures|de personnel|de personnes|de serveurs) (?:prevus? |planifiees? |en service )?(demain|aujourd hui|ce soir|ce midi|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: soir| midi)?)$/,
     (m) => `il me faut combien de monde ${m[1]}`,
   ],
+  // « On ferme entre Noël et le jour de l'an, je fais quoi des salaires ? » : la règle, et non la masse salariale (CA15-188).
+  [
+    /^(?!.*(?<= |^)(?:combien|coute\w*|cout|perd\w*|economis\w*)(?= |$))(?=.*(?<= |^)ferm(?:e|er|ons|es|era|erai)(?= |$))(?=.*(?<= )(?:salaires?|paies?|salaries?|employes?|equipe|personnel)(?= |$))(?=.*(?<= )(?:(?:fais|fait|faire|font) quoi|quoi faire|que faire|que faut il faire|comment (?:je |on )?(?:fais|fait|faire)|(?:il |ca )?se passe quoi|que deviennent)(?= |$)).*$/,
+    "fermer sans payer l equipe",
+  ],
   // « Dois-je payer mes salariés si je ferme ? » : les salaires, et non les ventes perdues.
   [
     /^(?:est ce que )?(?:je )?(?:dois|doit|faut|faut il)(?: je| on)? (?:quand meme )?payer (?:mes |les |l |mon )(?:salaries?|equipe|employes?|personnel|salaires?|serveurs?)(?: .*)? (?:si|quand|pendant) .*ferm\w+(?: .*)?$/,

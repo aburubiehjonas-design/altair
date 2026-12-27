@@ -133,6 +133,33 @@ describe("tour 98", () => {
     expect((await dire(avant, suite)).titre).toBe(titre);
   });
 
+  it.each([
+    ["Température plat chaud 63", "Température d'un plat chaud", "juste le minimum"],
+    ["Température plat chaud 58", "Température d'un plat chaud", "pas assez"],
+    ["Température de la blanquette 55", "Température d'un plat chaud", "pas assez"],
+    ["Température du bourguignon 50 degrés", "Température d'un plat chaud", "pas assez"],
+    ["Température du poisson à 9", "Température d'un produit", "trop chaud"],
+    ["Température poisson 9", "Température d'un produit", "trop chaud"],
+    ["Température de la purée 30", "Température d'un plat chaud", "pas assez"],
+    ["Température du tiramisu 14", "Température d'un plat", "ni assez froid"],
+  ])("%s : lit le degré annoncé (CA15-189)", async (question, titre, dit) => {
+    const r = await dire(question);
+    expect(r.titre).toBe(titre);
+    expect(r.texte).toContain(dit);
+  });
+
+  it("garde le relevé pour un appareil", async () => {
+    for (const q of ["Température du frigo 2", "Température de la cave 12", "Température du bar 4"])
+      expect((await dire(q)).sujet).not.toBe("definition");
+  });
+
+  it.each([
+    "On ferme entre Noël et le jour de l'an, je fais quoi des salaires ?",
+    "Si je ferme deux semaines, il se passe quoi pour l'équipe ?",
+  ])("%s (CA15-188)", async (question) => {
+    expect((await dire(question)).titre).toBe("Fermer et payer l'équipe");
+  });
+
   it("suit chaque jour nommé dans une moyenne", async () => {
     const r = await dire("Combien rapporte un samedi ?", "Et un mardi ?", "Et le dimanche ?");
     expect(r.titre).toBe("Chiffre d'affaires moyen le dimanche");
