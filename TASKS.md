@@ -2,15 +2,37 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.13220.0 : Aide, audit 360°, tours 102 à 104 : gestes d'hygiène, de stocks et de recettes rejoués au téléphone, onze guides complétés, nouveautés 0.2796 à 0.2819 ajoutées, 59 questions nouvelles.
 - [x] v0.12810.0 : Aide, audit 360°, tours 99 à 101 : une quarantaine de gestes de direction menés jusqu'à l'enregistrement, seize guides complétés, un guide nouveau (livraison reportée), une centaine de questions nouvelles.
-- [x] v0.12310.0 : Aide, audit 360°, tours 96 à 98 : gestes du responsable menés jusqu'au bout, huit guides complétés, 61 questions nouvelles.
+- [x] Audit 360°, chantier 04 Marketing, tours 72 à 74 (v0.2818) : fusion de fiches, protection « à garder », anniversaire, bonne fiche après correction, effacement des e-mails de réservation (C04-309 à C04-313).
+- [x] Audit 360°, chantier 04 Marketing, tours 69 à 71 (v0.2800) : demandes sans réponse, e-mails après l'heure, doublons du jour, fiches au même téléphone, publication un jour fermé, groupe à date passée (C04-304 à C04-308).
+- [x] Audit 360°, chantier 03 Achats, tours 60 à 66 (v0.2805) : allergènes à vérifier, import de mercuriale, commande validée sans e-mail, comparaison des restaurants (C03-323 à C03-332).
+- [x] v0.2811.0 : audit 360°, chantier 14, tours 82 à 87 : demandes répondues jamais perdues, nombre de comptes par filtre, journal de l'administration par dates et cliquable, saut à une catégorie de photos (C14-232 à C14-243).
+- [x] Audit 360°, chantier 08, tours 88 à 90 (v0.2812.0) : recherches combinées, fiches trouvées mot par mot, clients attendus un jour de fermeture, avoirs et papiers du même nom (C08-251 à C08-254).
+- [x] Audit 360°, chantier 08, tours 85 à 87 (v0.11950.0) : recherche dictée au téléphone, codes lus sur un papier, accueil d'une personne sans restaurant (C08-247 à C08-250).
+- [x] Audit 360°, chantier 04 Marketing, tour 68 (v0.2770) : allergie dite sans détail à qui ne lit pas la fiche (C04-302, C04-303).
+- [x] v0.2791.0 : audit 360°, chantier 13, tours 112 à 114 : pauses du site sur de très gros fichiers (C13-225), deux essais de robustesse.
+- [x] v0.2806.0 : Aide, audit 360°, tours 96 à 98 : gestes du responsable menés jusqu'au bout, huit guides complétés, 61 questions nouvelles.
 - [x] v0.12010.0 : Aide, audit 360°, tours 93 à 95 : guides rangés par thème, étapes lues à voix haute, signature et pointage du salarié corrigés après essai.
+- [x] v0.11810.0 : Aide, audit 360°, tours 90 à 92 : confier un avis à un collègue, 85 questions nouvelles, guides du salarié rejoués.
+- [x] Audit 360°, chantier 13 Cybersécurité, tours 115 à 117 (v0.2807) : gestes coupés au milieu (C13-226 à C13-228).
+- [x] Audit 360°, chantier 04 Marketing, tour 68 (v0.2770) : allergie dite sans détail à qui ne lit pas la fiche (C04-302, C04-303).
+- [x] v0.2817.0 (audit 360°, chantier 11, tours 92 à 94) : fuseau horaire étranger, noms difficiles et formulaires enregistrés sans changement essayés ; prix d'un fournisseur archivé exportables, émoji composé gardé dans le nom du compte (C11-135, C11-136).
+- [x] v0.11520.0 (audit 360°, chantier 11, tours 89 à 91) : fiches incomplètes et gros volumes essayés sur toutes les pages ; allergènes en salle et recherche d'un produit plus rapides sur de longues listes (C11-133, C11-134).
 - [x] Audit 360°, chantier 04 Marketing, tour 68 (v0.2770) : allergie dite sans détail à qui ne lit pas la fiche (C04-302, C04-303).
 - [x] v0.2791.0 : audit 360°, chantier 13, tours 112 à 114 : pauses du site sur de très gros fichiers (C13-225), deux essais de robustesse.
 - [x] Audit 360°, chantier 04 Marketing, tours 66 et 67 (v0.2759) : allergie sur l'autre fiche du client, non-venues, carte tamponnée, newsletter avant une fermeture (C04-299 à C04-301).
 - [x] v0.2774.0 : audit 360°, chantier 14, tours 76 à 81 : un virement pour plusieurs factures, « À faire » qui ouvre la bonne page, offre donnée à un seul membre, journal d'un jour précis, tables de la base expliquées (C14-223 à C14-231).
 - [x] v0.2778.0 : Aide, audit 360°, tours 90 à 92 : confier un avis à un collègue, 85 questions nouvelles, guides du salarié rejoués.
 - [x] v0.11380.0 : Aide, audit 360°, tours 87 à 89 : l'aide d'une page mène à tous ses gestes, cinq guides suivis jusqu'au bout.
+- [x] Audit 360°, chantier 08, tours 85 à 87 (v0.2796.0) : recherche dictée au téléphone, codes lus sur un papier, accueil d'une personne sans restaurant (C08-247 à C08-250).
+- [x] v0.2797.0 : Aide, audit 360°, tours 93 à 95 : guides rangés par thème, étapes lues à voix haute, signature et pointage du salarié corrigés après essai.
+- [x] v0.11810.0 : Aide, audit 360°, tours 90 à 92 : confier un avis à un collègue, 85 questions nouvelles, guides du salarié rejoués.
+- [x] v0.11380.0 : Aide, audit 360°, tours 87 à 89 : l'aide d'une page mène à tous ses gestes, cinq guides suivis jusqu'au bout.
+- [x] v0.2798.0 (audit 360°, chantier 11, tours 89 à 91) : fiches incomplètes et gros volumes essayés sur toutes les pages ; allergènes en salle et recherche d'un produit plus rapides sur de longues listes (C11-133, C11-134).
+- [x] v0.11240.0 (audit 360°, chantier 11, tours 86 à 88) : pages imprimées sans colonne coupée, planning et présence sur feuille couchée ; « 1 234,50 € » accepté dans les factures envoyées à Pennylane ; impôt estimé à jour dès la saisie (C11-130 à C11-132).
+- [x] v0.2802.0 (audit 360°, chantier 20, tours 54 à 56) : « Modifier » garde les lettres des pages imprimées depuis Chrome, « PDF en Word » garde textes sur image, schémas et tableaux grisés, « Word en PDF » garde les renvois sans cible (CA20-159 à CA20-166).
+- [x] Audit 360°, chantier 04 Marketing, tours 66 et 67 (v0.2759) : allergie sur l'autre fiche du client, non-venues, carte tamponnée, newsletter avant une fermeture (C04-299 à C04-301).
 - [x] Audit 360°, chantier 04 Marketing, tours 63 à 65 (v0.2753) : avis confié et réponse automatique, jours fermés face à la réservation, à la publicité et aux groupes, plats retirés, allergies dans la liste des réservations (C04-293 à C04-298).
 - [x] Audit 360°, chantier 04 Marketing, tour 62 (v0.2735) : jours fermés dans HACCP, sur Google et à la réservation en ligne comparés (C04-291, C04-292).
 - [x] v0.2745.0 : Aide, audit 360°, tours 84 à 86 : cinq guides sur les gestes récents, mots difficiles expliqués.
@@ -231,6 +253,10 @@
 - [x] v0.2715.0 : audit 360° Sécurité, tours 78 et 79, équipement rendu et passages prévus dans IA.LTAIR (C06-213, C06-214).
 - [x] v0.2784.0 : audit 360° Sécurité, tours 84 à 86, doublons du registre signalés et questions de matériel comprises par IA.LTAIR (C06-221 à C06-226).
 - [x] v0.2786.0 : audit 360° Sécurité, tours 87 à 89, factures de réparation comptées une fois et équipements lus par IA.LTAIR (C06-227 à C06-235).
+- [x] v0.2801.0 : audit 360° Sécurité, tours 90 à 92, règles de sécurité dans IA.LTAIR et moyens de secours dans la recherche (C06-236 à C06-240).
+- [x] v0.2803.0 : audit 360° Sécurité, tours 93 à 95, passages prévus fiables, devis et dépanneurs lus par IA.LTAIR (C06-241 à C06-252).
+- [x] v0.12060.0 : audit 360° Sécurité, tours 90 à 92, règles de sécurité dans IA.LTAIR et moyens de secours dans la recherche (C06-236 à C06-240).
+- [x] v0.11900.0 : audit 360° Sécurité, tours 87 à 89, factures de réparation comptées une fois et équipements lus par IA.LTAIR (C06-227 à C06-235).
 - [x] v0.11480.0 : audit 360° Sécurité, tours 84 à 86, doublons du registre signalés et questions de matériel comprises par IA.LTAIR (C06-221 à C06-226).
 - [x] v0.2749.0 : audit 360° Sécurité, tours 82 et 83, rappel des équipements à récupérer, devis et garanties dans IA.LTAIR (C06-218 à C06-220).
 - [x] v0.2725.0 : audit 360° Sécurité, tours 80 et 81, équipements à récupérer au départ et prévention dans IA.LTAIR (C06-215 à C06-217).
@@ -688,8 +714,9 @@
 - [x] Audit 360°, chantier 16, notifications, tours 85 et 86 (v0.2697) : document jamais signé signalé à l'expiration, e-mails abandonnés après 7 jours dits une fois par jour, alertes des actualités Google jamais perdues, résumé HACCP du lundi envoyé même si un restaurant est illisible.
 - [x] Audit 360°, chantier 16, notifications, tours 87 et 88 (v0.2727) : DPAE refusée ou sans réponse signalée à celui qui l'a envoyée, lecture Pennylane incomplète dite une fois, commande récurrente non préparée jamais tue.
 - [x] Audit 360°, chantier 16, notifications, tours 89 et 90 (v0.2753) : « prévenu » affiché seulement si quelqu'un a reçu l'alerte (C16-231), planning à signer non reçu nommé (C16-232), deux envois en tout ou rien (C16-233).
-- [ ] Audit 360°, chantier 16, notifications, tours 91 à 96 : le maître d'hôtel et le serveur ouvrent la page Réservations où mènent leurs alertes (C16-234), clôture Cashpad incomplète dite une fois (C16-235), chaque page ouverte avec 20 comptes de rôles différents (C16-236, C16-237).
-- [ ] Audit 360°, chantier 16, notifications, tours 97 à 99 : alerte d'un groupe du Club jamais perdue (C16-238), contrôle du journal et son alerte ensemble (C16-239), alertes des autres chantiers relues.
+- [x] Audit 360°, chantier 16, notifications, tours 91 à 96 : le maître d'hôtel et le serveur ouvrent la page Réservations où mènent leurs alertes (C16-234), clôture Cashpad incomplète dite une fois (C16-235), chaque page ouverte avec 20 comptes de rôles différents (C16-236, C16-237). v0.2783.0.
+- [ ] Audit 360°, chantier 16, notifications, tours 100 à 102 : tous les textes d'alerte et d'e-mail produits par les tests relus, 9 corrigés (C16-240 à C16-246).
+- [x] Audit 360°, chantier 16, notifications, tours 97 à 99 : alerte d'un groupe du Club jamais perdue (C16-238), contrôle du journal et son alerte ensemble (C16-239), alertes des autres chantiers relues. v0.2795.0.
 - [x] Audit 360°, chantier 16, notifications, tour 52 (v0.2485) : connexion Apple coupée reprise tout de suite, téléphones Android gardés si Firebase est mal réglé, alertes avant la newsletter, nouveaux essais à l'heure.
 - [x] Audit 360°, chantier 16, notifications, tour 53 (v0.2158) : un seul rappel non lu à la fois pour les papiers, l'entretien, la sécurité et les thermomètres.
 - [x] Audit 360°, chantier 16, notifications, tour 53 (v0.2575) : un seul rappel non lu à la fois pour les papiers, l'entretien, la sécurité et les thermomètres.

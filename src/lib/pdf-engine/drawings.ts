@@ -6,7 +6,7 @@
  * modifiable. Un filet ou un tableau est laissé à la mise en page.
  */
 import type { Raster } from "./page-raster";
-import type { PlacedWord } from "./rows";
+import type { Grid, PlacedWord } from "./rows";
 import type { Rules } from "./ruled";
 
 export type Box = { x0: number; y0: number; x1: number; y1: number };
@@ -185,6 +185,18 @@ export function findDrawings(
   }
   const tall = words.map((w) => w.y1 - w.y0).sort((a, b) => a - b)[Math.floor(words.length / 2)] ?? 0;
   const textOf = (l: PlacedWord[]) => l.map((w) => w.text).join(" ");
+  /** Une pastille de couleur devant un mot, séparée de lui et de ce qui la précède par le papier : pas le fond d'une case. */
+  const dotted = (w: PlacedWord) => {
+    const ground = paper ? parseInt(paper, 16) : 0xffffff;
+    const inked = (from: number, to: number) => {
+      let n = 0;
+      for (let y = Math.ceil(w.y0 * scale); y < Math.min(page.height, w.y1 * scale); y++)
+        for (let x = Math.max(0, Math.round(from * scale)); x < Math.min(page.width, Math.round(to * scale)); x++)
+          if (far(colorAt(x, y), ground)) n++;
+      return n;
+    };
+    return inked(w.x0 - 11, w.x0 - 1.5) >= 6 && !inked(w.x0 - 1.5, w.x0 - 0.5) && !inked(w.x0 - 13.5, w.x0 - 12);
+  };
   const drawings = joined
     .map((b) => {
       // Un axe : les graduations écrites juste à côté font partie du graphique.
@@ -199,13 +211,34 @@ export function findDrawings(
         );
       if (!axis) return b;
       let wide = b;
+      const near: PlacedWord[][] = [];
       for (const l of lines)
         for (const w of l) {
           const [x, y] = [(w.x0 + w.x1) / 2, (w.y0 + w.y1) / 2];
           const under = y > b.y1 && w.y0 < b.y1 + 12 && x > b.x0 - 6 && x < b.x1 + 6;
           const beside = x < b.x0 && w.x1 > b.x0 - 14 && y > b.y0 - 6 && y < b.y1 + 6;
+          if (under && near.at(-1) !== l) near.push(l);
           if ((under && textOf(l).length < 60) || (beside && textOf(l).length < 16)) wide = union(wide, w);
         }
+      if (tolerance > 12) return wide;
+      // Étiquettes écrites de biais : Poppler les rend en miettes, de plus en plus bas ; la reprise les suit de proche en proche.
+      const crumbs = (l: PlacedWord[]) => l.every((w) => w.text.length <= 3) && l.length <= 12;
+      for (let turn = 0; turn < 4 && near.length && near.flat().length >= 3 && near.every(crumbs); turn++) {
+        const low = wide.y1;
+        for (const l of lines.filter(crumbs))
+          for (const w of l) {
+            const x = (w.x0 + w.x1) / 2;
+            if (w.y1 > low && w.y0 < low + 12 && x > b.x0 - 20 && x < b.x1 + 6) wide = union(wide, w);
+          }
+        if (wide.y1 === low) break;
+      }
+      // Légende à droite : des textes courts, chacun derrière sa pastille de couleur.
+      for (const l of lines) {
+        const [w, y] = [l[0], l[0] ? (l[0].y0 + l[0].y1) / 2 : 0];
+        const right = w && w.x0 > b.x1 - 2 && w.x0 < b.x1 + 40 && y > b.y0 - 6 && y < b.y1 + 6;
+        if (right && textOf(l).length < 30 && dotted(w))
+          for (const x of l) wide = union(wide, { ...x, x0: Math.max(b.x0, x.x0 - 12) });
+      }
       return wide;
     })
     .filter((b) => {
@@ -217,6 +250,83 @@ export function findDrawings(
       );
     });
   return { drawings, panels };
+}
+
+/**
+ * Place d'un tableau sans trait vertical dont les fonds de couleur suivent les cases (une ligne grise sur deux) : chaque case
+ * n'a qu'une couleur sous son texte. null pour les barres d'un graphique, un logo ou une courbe. Règle pure.
+ */
+export function plainTable(page: Raster, scale: number, g: Grid): Box | null {
+  if (page.per !== 3 || g.rows.length < 3) return null;
+  const words = [...g.words];
+  const [first, last] = [Math.min(...words.map((w) => w.x0)), Math.max(...words.map((w) => w.x1))];
+  const toneAt = (x: number, y: number) => {
+    const [px, py] = [Math.min(page.width - 1, Math.round(x)), Math.min(page.height - 1, Math.round(y))];
+    const i = (py * page.width + px) * 3;
+    return ((page.data[i]! >> 4) << 8) | ((page.data[i + 1]! >> 4) << 4) | (page.data[i + 2]! >> 4);
+  };
+  /** Couleur de chaque ligne au bord du texte, à droite et à gauche, à trois hauteurs. */
+  const heights = g.rows.flatMap((r) => [0.25, 0.5, 0.75].map((k) => (r.y0 + k * (r.y1 - r.y0)) * scale));
+  const until = (from: number, step: number) => {
+    const edge = heights.map((y) => toneAt(from, y));
+    let x = from;
+    while (x + step > 0 && x + step < page.width && heights.every((y, i) => toneAt(x + step, y) === edge[i])) x += step;
+    return x / scale;
+  };
+  const flat = g.rows.every((row) =>
+    row.cells.every((c) => {
+      const [y0, y1] = [row.y0 + 2, row.y1 - 2];
+      const [x0, x1] = [g.xs[c.col]! + 3, Math.min(last, g.xs[c.col + c.span]! - 3)];
+      const over = words.filter((w) => meet(w, { x0, x1, y0, y1 }, 1));
+      const seen = new Map<number, number>();
+      let all = 0;
+      for (let y = Math.ceil(y0 * scale); y < Math.min(page.height, y1 * scale); y += 2)
+        for (let x = Math.ceil(x0 * scale); x < Math.min(page.width, x1 * scale); x += 2) {
+          const [px, py] = [x / scale, y / scale];
+          if (over.some((w) => px > w.x0 - 1 && px < w.x1 + 1 && py > w.y0 - 1 && py < w.y1 + 1)) continue;
+          seen.set(toneAt(x, y), (seen.get(toneAt(x, y)) ?? 0) + 1);
+          all++;
+        }
+      return !all || Math.max(...seen.values()) > 0.9 * all;
+    }),
+  );
+  if (!flat) return null;
+  return {
+    x0: until(Math.floor((first - 1.5) * scale), -1),
+    x1: until(Math.ceil((last + 1.5) * scale), 1),
+    y0: g.y0,
+    y1: g.y1,
+  };
+}
+
+/** Écart au plus entre deux boîtes d'un même schéma, en points ; boîtes au plus regardées sur une page. */
+const STEP = 12;
+const MOST_BOXES = 200;
+
+/**
+ * Schéma fait d'au moins trois images qui se touchent presque (boîtes et flèches d'un SmartArt), avec des étiquettes courtes
+ * écrites dessus : il est repris d'un seul tenant, étiquettes comprises. Des photos légendées à côté n'en sont pas un. Règle pure.
+ */
+export function labelledBoxes(boxes: Box[], lines: PlacedWord[][], area: number) {
+  if (boxes.length < 3 || boxes.length > MOST_BOXES) return [];
+  const groups: { box: Box; from: number[] }[] = [];
+  boxes.forEach((b, i) => {
+    let next = { box: b, from: [i] };
+    for (let k = groups.findIndex((g) => meet(g.box, next.box, STEP)); k >= 0;) {
+      const [other] = groups.splice(k, 1);
+      next = { box: union(next.box, other!.box), from: [...next.from, ...other!.from] };
+      k = groups.findIndex((g) => meet(g.box, next.box, STEP));
+    }
+    groups.push(next);
+  });
+  return groups.flatMap(({ box, from }) => {
+    const held = lines.map((l) => l.filter((w) => inside(w, box))).filter((l) => l.length);
+    const words = new Set(held.flat());
+    const own = [...words].every((w) => from.some((i) => inside(w, boxes[i]!)));
+    const short = held.every((l) => l.map((w) => w.text).join(" ").length <= LABEL);
+    const small = (box.x1 - box.x0) * (box.y1 - box.y0) < 0.5 * area;
+    return from.length >= 3 && words.size && own && short && small ? [{ box, from, words }] : [];
+  });
 }
 
 /** Mots pris dans l'image d'un dessin. */

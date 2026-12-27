@@ -267,7 +267,7 @@ export async function refuserDonnee(e: Echange, c: Cloture): Promise<Reponse | n
       /^(?:et )?(?:(?:pour|de|d|celui|celle|le|salaire|combien|a) )*[a-z]+(?: [a-z]+)?$/.test(l.texte)) ||
     // « Que me coûte Yanis cette semaine » : un prénom de l'équipe, et non un fournisseur.
     (personnes?.cites.length === 1 &&
-      /^(?:combien|que) (?:(?:me |nous )?coute|(?:je |on |nous )(?:paie|paye|payons|verse)s?(?: a)?|(?:j ai |on a |nous avons )(?:paye|verse)(?: a)?|(?:a |ont )coute) (?!le |la |les |l )/.test(
+      /^(?:combien|que) (?:(?:me |nous |m a |nous a )?coute|(?:je |on |nous )(?:paie|paye|payons|verse)s?(?: a)?|(?:j ai |on a |nous avons )(?:paye|verse)(?: a)?|(?:a |ont )coute) (?!le |la |les |l )/.test(
         l.texte,
       ))
   )

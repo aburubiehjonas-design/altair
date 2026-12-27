@@ -89,12 +89,13 @@ function Constats({ constats, appli }: { constats: Constat[]; appli: Appli }) {
   );
 }
 
-function TableauReponse({ t }: { t: Tableau }) {
+function TableauReponse({ t, de }: { t: Tableau; de: string }) {
   const droite = (i: number) => (t.nombres?.includes(i) ? "num text-right" : undefined);
   return (
     <div className="mt-4">
       {t.titre && <h3 className="mb-2 text-sm font-semibold text-fg">{t.titre}</h3>}
-      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={t.titre ?? "Détail"}>
+      {/* Un groupe, et non une région : une conversation répète des tableaux du même nom (C06-252). */}
+      <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={t.titre ?? `Détail : ${de}`}>
         <table className={cn(tableClass, "max-sm:table max-sm:[&_td]:min-w-0")}>
           <thead>
             <tr>
@@ -171,7 +172,7 @@ function BlocReponse({ b, appli }: { b: Bloc; appli: Appli }) {
         </div>
       )}
       {!!b.constats?.length && <Constats constats={b.constats} appli={appli} />}
-      {b.tableau && b.tableau.lignes.length > 0 && <TableauReponse t={b.tableau} />}
+      {b.tableau && b.tableau.lignes.length > 0 && <TableauReponse t={b.tableau} de={b.titre} />}
       {!!b.aSavoir?.length && (
         <div className="mt-4 rounded-tile bg-surface-2 px-3.5 py-3 text-sm leading-relaxed text-muted">
           <p className="font-semibold text-fg">À savoir</p>

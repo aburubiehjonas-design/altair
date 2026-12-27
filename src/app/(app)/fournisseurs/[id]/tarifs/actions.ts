@@ -6,14 +6,14 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { MAX_PRICE_LIST_BYTES, PriceListError, readPriceFile, type PriceList } from "@/lib/imports/price-list";
 import {
   PriceImportError,
-  applyPriceList,
-  createItemsFromPriceList,
+  importPriceList,
   previewPriceList,
   priceListThreshold,
   type PreviewLine,
   type PreviewStatus,
 } from "@/lib/services/purchasing/price-import";
 import { PRODUCT_VAT_OPTIONS, vatOptionValue } from "@/lib/purchasing/product-vat";
+import { priceImportMessage } from "@/lib/purchasing/price-import-message";
 import { fmtThreshold } from "@/lib/finance";
 import { BASE_ACHATS_ACTIVE, isCentralPurchasing } from "@/lib/purchasing/central";
 import { PlatformAccessError, PlatformActionError } from "@/lib/services/platform/platform";
@@ -265,23 +265,16 @@ export async function applyPriceListAction(_p: ApplyState, f: FormData): Promise
         message: `Base Achats à jour${who} : ${n(r.updated, "prix modifié", "prix modifiés")}, ${n(r.unchanged, "inchangé", "inchangés")}, ${n(r.pricesCreated, "nouveau prix", "nouveaux prix")}${r.productsCreated ? `, ${n(r.productsCreated, "produit créé", "produits créés")}` : ""}. Restaurants : ${r.restaurantsUpdated} prix mis à jour, ${pluriel(r.restaurantsAdded, "ajout")}. Aucun doublon : même référence ou même désignation = même produit.`,
       };
     }
-    const made = toCreate.length
-      ? await createItemsFromPriceList(s.ctx, supplierId, toCreate)
-      : { created: 0, restored: 0, lines: [] };
-    const known = new Set(lines.map((l) => l.itemId));
-    for (const l of made.lines) if (!known.has(l.itemId)) lines.push(l);
-    const r = await applyPriceList(s.ctx, supplierId, {
+    const r = await importPriceList(s.ctx, supplierId, {
       fileName: String(f.get("fileName") ?? ""),
       effectiveDate: String(f.get("effectiveDate") ?? ""),
       basis,
       lines,
+      create: toCreate,
     });
     const threshold = fmtThreshold(await priceListThreshold(s.ctx));
     revalidatePath("/", "layout");
-    return {
-      status: "success",
-      message: `${made.restored ? `${pluriel(made.restored, "produit archivé réactivé", "produits archivés réactivés")} · ` : ""}${made.created ? `${made.created} produit${made.created > 1 ? "s" : ""} créé${made.created > 1 ? "s" : ""} · ` : ""}${r.applied} prix mis à jour${r.strongIncreases ? `, dont ${pluriel(r.strongIncreases, "hausse")} de plus de ${threshold} %` : ""}${r.vatSet + made.created ? ", TVA mise à jour" : ""}. Les fiches techniques sont recalculées au nouveau prix et les offres du fournisseur mises à jour.`,
-    };
+    return { status: "success", message: priceImportMessage(r, threshold) };
   } catch (e) {
     return { status: "error", message: e instanceof SyntaxError ? "Sélection invalide." : fail(e, "tarifs") };
   }

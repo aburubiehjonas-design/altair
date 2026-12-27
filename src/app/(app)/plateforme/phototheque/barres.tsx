@@ -8,7 +8,7 @@ import type { Etat } from "./etat";
 
 /** Boutons d'ajout et recherche. */
 export function Outils({ e }: { e: Etat }) {
-  const { photos, search, setSearch, setOpen, setMsg } = e;
+  const { photos, search, searching, allFolders, setSearch, setOpen, setMsg } = e;
   return (
     <div className="mb-4 flex flex-wrap items-center gap-2">
       <button
@@ -47,6 +47,30 @@ export function Outils({ e }: { e: Etat }) {
             data-library-recherche
           />
         </label>
+      )}
+      {!searching && allFolders.length > 5 && (
+        <Select
+          value=""
+          onChange={(ev) => {
+            const i = Number(ev.target.value);
+            const card = document.querySelector<HTMLElement>(`[data-library-rang="${i}"]`);
+            card?.scrollIntoView({ block: "start" });
+            card?.focus({ preventScroll: true });
+          }}
+          aria-label="Aller à une catégorie"
+          className="w-full sm:w-auto"
+          data-library-aller
+        >
+          <option value="">Aller à une catégorie</option>
+          {allFolders.map(
+            (f, i) =>
+              (f.folder !== "" || photos.some((p) => p.folder === "")) && (
+                <option key={f.folder} value={i}>
+                  {f.label} ({photos.filter((p) => p.folder === f.folder).length})
+                </option>
+              ),
+          )}
+        </Select>
       )}
     </div>
   );

@@ -22,12 +22,14 @@ const TONE = { arrivee: "success", terminee: "success", no_show: "danger", en_at
 
 type Step = { status: "confirmee" | "annulee" | "arrivee" | "no_show"; label: string; tone?: string; ask?: string };
 /** Ce que le client apprend tout seul, dit avant le geste : sans e-mail, c'est au restaurant de l'appeler (C04-281). */
-const news = (r: { told: boolean; phone: string | null }) =>
+const news = (r: { told: boolean; over?: boolean; phone: string | null }) =>
   r.told
     ? "Le client est prévenu par e-mail."
-    : r.phone
-      ? `Le client ne reçoit pas d'e-mail : appelez-le au ${formatPhone(r.phone)}.`
-      : "Le client ne reçoit pas d'e-mail et n'a pas laissé de téléphone.";
+    : r.over
+      ? "L'heure est passée : rien n'est envoyé au client."
+      : r.phone
+        ? `Le client ne reçoit pas d'e-mail : appelez-le au ${formatPhone(r.phone)}.`
+        : "Le client ne reçoit pas d'e-mail et n'a pas laissé de téléphone.";
 const CONFIRM: Step = { status: "confirmee", label: "Confirmer", tone: "border-success/60 text-success" };
 const REFUSE: Step = {
   status: "annulee",
@@ -43,11 +45,17 @@ const CANCEL: Step = {
 };
 const ARRIVED: Step = { status: "arrivee", label: "Arrivée", tone: "border-success/60 text-success" };
 const NO_SHOW: Step = { status: "no_show", label: "Non venue" };
+const DROP: Step = {
+  status: "annulee",
+  label: "Classer",
+  ask: "Classer cette demande restée sans réponse ?",
+};
 const UNDO: Step = { status: "confirmee", label: "Corriger" };
 
 /** Suites possibles : répondre à une demande, annuler avant le jour, noter la venue à partir du jour même. */
-function steps(status: string, day: string, today: string): Step[] {
-  if (status === "en_attente") return [CONFIRM, REFUSE];
+function steps(status: string, day: string, today: string, over: boolean): Step[] {
+  // Demande jamais confirmée, heure passée : le client est venu quand même, ou on la classe (jamais « Non venue »).
+  if (status === "en_attente") return over ? [ARRIVED, DROP] : [CONFIRM, REFUSE];
   if (status === "confirmee")
     return day > today ? [CANCEL] : day === today ? [ARRIVED, NO_SHOW, CANCEL] : [ARRIVED, NO_SHOW];
   if (status === "arrivee" || status === "no_show") return [UNDO];
@@ -77,6 +85,11 @@ function GuestNotes({ g }: { g: NonNullable<Row["guest"]> }) {
         </span>
       )}
       {g.preferences && <span className="block text-xs text-muted">Préférences : {g.preferences}</span>}
+      {g.birthday && (
+        <span className="block text-xs font-medium text-fg" data-guest-birthday>
+          Anniversaire le {dayTitle(g.birthday)}
+        </span>
+      )}
       {g.reward && (
         <span className="block text-xs font-medium text-success" data-guest-reward>
           Récompense à remettre : {g.reward}
@@ -97,7 +110,7 @@ export function BookingRow({
   manage: boolean;
   showDay?: boolean;
 }) {
-  const next = manage ? steps(r.status, r.day, today) : [];
+  const next = manage ? steps(r.status, r.day, today, r.over) : [];
   const actions = next.map((n) => (
     <StatusButton
       key={n.label}
@@ -127,6 +140,16 @@ export function BookingRow({
           </span>
         ) : null}
         {r.request && <span className="block text-xs text-muted">{r.request}</span>}
+        {r.over && r.status === "en_attente" && (
+          <span className="block text-xs font-medium text-warning" data-unanswered>
+            Demande restée sans réponse
+          </span>
+        )}
+        {r.sameDay.length > 0 && (
+          <span className="block text-xs text-warning" data-same-day>
+            Même contact, même jour : aussi à {r.sameDay.map((t) => t.replace(":", "\u00a0h\u00a0")).join(" et ")}
+          </span>
+        )}
         {r.stamped && r.day <= today && (r.status === "confirmee" || r.status === "no_show") && (
           <span className="block text-xs font-medium text-success" data-stamped>
             Carte de fidélité tamponnée ce jour-là : le client est venu

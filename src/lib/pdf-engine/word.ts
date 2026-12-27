@@ -22,7 +22,7 @@ import { tiltedSize } from "./skew";
 import type { PreparedPdf } from "./prepare";
 import { RULES_DPI, pageRules, ruledTables, tooVast, type Rules } from "./ruled";
 import { inkOf } from "./ink";
-import { drawnWords, findDrawings } from "./drawings";
+import { drawnWords, findDrawings, labelledBoxes, plainTable } from "./drawings";
 import type { PlacedWord } from "./rows";
 import { scanLayout } from "./scan-words";
 import { textFreeCopy } from "./text-edit";
@@ -33,6 +33,7 @@ import {
   gatherSigns,
   signedNumbers,
   lettersDrawn,
+  looseTables,
   markedWords,
   pageItems,
   paperOf,
@@ -125,7 +126,7 @@ function hugsText(m: Where, page: WordPage): boolean {
 }
 const cyOf = (w: PlacedWord) => (w.y0 + w.y1) / 2;
 
-async function placeImages(dir: string, p: PreparedPdf, pages: WordPage[], scans: Set<number>): Promise<number> {
+async function placeImages(dir: string, p: PreparedPdf, pages: WordPage[], scans: Set<number>) {
   const shown = (await imagesOf(p.viewPath)).filter((m) => {
     const page = pages[m.page - 1];
     if (!page || m.w * page.w < 6 || m.h * page.h < 6) return false;
@@ -149,11 +150,35 @@ async function placeImages(dir: string, p: PreparedPdf, pages: WordPage[], scans
     await writeFile(bare, await textFreeCopy(dir, p.viewPath));
   }
   const same = new Map<string, Uint8Array>();
+  const drawn: string[] = [];
   for (const n of [...new Set(kept.map((m) => m.page))]) {
     const render = await renderPage(dir, bare, n, IMAGE_DPI, false);
     if (!render) continue;
     const page = pages[n - 1]!;
-    for (const m of kept.filter((k) => k.page === n)) {
+    const here = kept.filter((k) => k.page === n);
+    const boxes = here.map((m) => ({
+      x0: m.x * page.w,
+      y0: m.y * page.h,
+      x1: (m.x + m.w) * page.w,
+      y1: (m.y + m.h) * page.h,
+    }));
+    const inSchema = new Set<Where>();
+    const schemas = page.scan ? [] : labelledBoxes(boxes, page.blocks.flat(), page.w * page.h);
+    const written = schemas.length ? await renderPage(dir, p.viewPath, n, IMAGE_DPI, false) : null;
+    for (const { box, from, words } of written ? schemas : []) {
+      const [w, h] = [box.x1 - box.x0, box.y1 - box.y0];
+      const cut = await crop(written!, { x: box.x0 / page.w, y: box.y0 / page.h, w: w / page.w, h: h / page.h });
+      if (!cut) continue;
+      const alt = [...words].map((x) => x.text).join(" ");
+      page.images.push({ x: box.x0, y: box.y0, w, h, ...cut, alt });
+      drawn.push(alt);
+      for (const i of from) inSchema.add(here[i]!);
+      page.blocks = page.blocks
+        .map((b) => b.map((l) => l.filter((x) => !words.has(x))).filter((l) => l.length))
+        .filter((b) => b.length);
+    }
+    for (const m of here) {
+      if (inSchema.has(m)) continue;
       // L'ombre d'un texte déjà repris le doublerait d'un fantôme gris ; un bandeau de couleur, lui, n'est pas blanc.
       if (!page.scan && hugsText(m, page) && toneOf(render, m).white > 0.4) {
         const [x0, y0] = [m.x * page.w, m.y * page.h];
@@ -176,7 +201,7 @@ async function placeImages(dir: string, p: PreparedPdf, pages: WordPage[], scans
       } satisfies PlacedImage);
     }
   }
-  return all.length - kept.length;
+  return { left: all.length - kept.length, drawn: drawn.join(" ") };
 }
 
 /** Couleur et épaisseur de trait d'une zone d'une page scannée, en points. */
@@ -243,15 +268,23 @@ async function levelPages(path: string, pages: Leaning[]) {
 
 /** Dessins d'une page, hors de ses images et de ses tableaux tracés. Un graphique à quadrillage n'est pas un tableau. */
 function drawingsOf(page: WordPage, rules: Rules | undefined, image: Raster, paper: string | null, scan: boolean) {
-  const tables = rules ? ruledTables(page.blocks.flat(2), rules) : [];
+  const words = page.blocks.flat(2);
+  const tables = rules ? ruledTables(words, rules) : [];
   const filled = tables.filter((g) => {
     const cells = g.rows.flatMap((r) => r.cells).filter((c) => c.start);
     return cells.filter((c) => c.words.length).length > 0.25 * cells.length;
   });
+  const lined = new Set(tables.flatMap((g) => [...g.words]));
+  const free = looseTables(
+    words.filter((w) => !lined.has(w)),
+    page.w,
+  );
   const skip = [
     ...page.images.map((m) => ({ x0: m.x, y0: m.y, x1: m.x + m.w, y1: m.y + m.h })),
     ...(page.shadows ?? []),
     ...filled.map((g) => ({ x0: g.xs[0]!, y0: g.y0, x1: g.xs.at(-1)!, y1: g.y1 })),
+    // Une ligne sur deux en gris : les fonds sont ceux des cases, pas un dessin.
+    ...(scan ? [] : free.flatMap((g) => plainTable(image, RULES_DPI / 72, g) ?? [])),
   ];
   return findDrawings(image, RULES_DPI / 72, page.blocks.flat(), rules, skip, paper, scan ? 70 : undefined);
 }
@@ -424,7 +457,7 @@ export async function editableWord(
     );
     read.push(...page.blocks.flat(2).map((w) => w.text));
   }
-  const left = await placeImages(dir, p, pages, new Set(scans.words.keys()));
+  const { left, drawn: written } = await placeImages(dir, p, pages, new Set(scans.words.keys()));
   const { rules, drawings, drawn, vast } = await takeDrawings(
     dir,
     p.viewPath,
@@ -543,7 +576,7 @@ export async function editableWord(
     images,
     left,
     drawings,
-    drawn,
+    drawn: `${drawn} ${written}`.trim(),
     vast,
     scans: scans.words.size,
     read: read.join(" "),

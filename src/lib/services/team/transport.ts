@@ -617,7 +617,8 @@ export async function sendTransportRequests(
             t.status === "expire_bientot"
               ? "Votre abonnement de transport arrive à échéance"
               : `Justificatif de transport pour ${monthName(month)}`,
-          body: "Déposez-le en photo ou en PDF pour être remboursé sur votre paie.",
+          // « Votre abonnement arrive à échéance. Déposez-le » : on ne savait pas s'il fallait renvoyer l'ancien ou le suivant.
+          body: `${t.status === "expire_bientot" ? "Déposez le nouveau" : "Déposez-le"} en photo ou en PDF pour être remboursé sur votre paie.`,
           href: "/mon-planning/transport",
           email: false,
         });

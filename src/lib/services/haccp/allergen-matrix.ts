@@ -11,7 +11,8 @@ import { and, eq, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { mergeAllergens, type AllergenCode } from "@/lib/recipes/allergens";
+import { type AllergenCode } from "@/lib/recipes/allergens";
+import { recipeAllergensReader } from "@/lib/recipes/recipe-allergens";
 import { COURSES, loadRecipeGraphUnchecked } from "@/lib/services/purchasing/recipes";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -50,8 +51,8 @@ export async function allergenDishesUnchecked(
           id: I.id,
           name: I.name,
           allergens: I.allergens,
-          traces: I.allergenTraces,
-          verifiedAt: I.allergensVerifiedAt,
+          allergenTraces: I.allergenTraces,
+          allergensVerifiedAt: I.allergensVerifiedAt,
           updatedAt: I.updatedAt,
         })
         .from(I)
@@ -59,47 +60,7 @@ export async function allergenDishesUnchecked(
     : [];
   const itemsById = new Map(items.map((i) => [i.id, i]));
   const byId = new Map(graph.map((g) => [g.recipe.id, g]));
-  const memo = new Map<string, { contains: AllergenCode[]; traces: AllergenCode[]; undeclared: Set<string> }>();
-  const walk = (
-    rid: string,
-    seen: Set<string> = new Set(),
-  ): { contains: AllergenCode[]; traces: AllergenCode[]; undeclared: Set<string> } => {
-    const m = memo.get(rid);
-    if (m) return m;
-    const g = byId.get(rid);
-    // Fiche introuvable ou boucle : la composition est inconnue, donc jamais « sans allergène ».
-    if (!g || seen.has(rid))
-      return {
-        contains: [],
-        traces: [],
-        undeclared: new Set([g ? `${g.recipe.name} (composition en boucle)` : "Sous-recette introuvable"]),
-      };
-    const next = new Set(seen).add(rid);
-    const undeclared = new Set<string>();
-    // Fiche sans aucun ingrédient (v0.383) : rien ne prouve que le plat est sans allergène, il reste « à vérifier ».
-    if (!g.lines.length) undeclared.add(`${g.recipe.name} (fiche technique sans ingrédient)`);
-    const parts = g.lines.map((l) => {
-      if (l.itemId) {
-        const it = itemsById.get(l.itemId);
-        if (!it) undeclared.add("Produit introuvable");
-        // Allergènes non vérifiés sur l'étiquette ou la fiche fournisseur : la liste peut être incomplète, même si un
-        // allergène est déjà coché. Le plat reste « Demandez au personnel », jamais « Convient » (REG-002).
-        else if (!it.verifiedAt) undeclared.add(it.name);
-        return { contains: it?.allergens ?? [], traces: it?.traces ?? [] };
-      }
-      if (!l.subRecipeId) {
-        undeclared.add("Ligne sans produit");
-        return { contains: [], traces: [] };
-      }
-      const sub = walk(l.subRecipeId, next);
-      sub.undeclared.forEach((n) => undeclared.add(n));
-      return sub;
-    });
-    const merged = mergeAllergens([{ contains: g.recipe.allergens, traces: g.recipe.allergenTraces }, ...parts]);
-    const out = { ...merged, undeclared };
-    memo.set(rid, out);
-    return out;
-  };
+  const read = recipeAllergensReader(byId, itemsById);
   const order = new Map<string, number>(COURSES.map((c, i) => [c.code, i]));
   const plates = graph.filter((g) => !g.recipe.archivedAt && g.recipe.course !== "preparation");
   const live = plates.filter((g) => g.recipe.sellingPriceTtc !== null);
@@ -110,7 +71,7 @@ export async function allergenDishesUnchecked(
     .sort((a, b) => a.localeCompare(b, "fr"));
   const dishes = live
     .map((g) => {
-      const a = walk(g.recipe.id);
+      const a = read(g.recipe.id);
       return {
         id: g.recipe.id,
         name: g.recipe.name,
@@ -118,13 +79,13 @@ export async function allergenDishesUnchecked(
         courseLabel: COURSES.find((c) => c.code === g.recipe.course)?.label ?? g.recipe.course,
         contains: a.contains,
         traces: a.traces,
-        undeclared: [...a.undeclared].sort((x, y) => x.localeCompare(y, "fr")),
+        undeclared: a.undeclared,
       };
     })
     .sort((a, b) => (order.get(a.course) ?? 99) - (order.get(b.course) ?? 99) || a.name.localeCompare(b.name, "fr"));
   const waiting = new Set(dishes.flatMap((d) => d.undeclared));
   const toVerify = items
-    .filter((i) => !i.verifiedAt && waiting.has(i.name))
+    .filter((i) => !i.allergensVerifiedAt && waiting.has(i.name))
     .map((i) => ({ id: i.id, name: i.name }))
     .sort((a, b) => a.name.localeCompare(b.name, "fr"));
   const stamps = [...graph.map((g) => g.recipe.updatedAt), ...items.map((i) => i.updatedAt)]

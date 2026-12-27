@@ -48,6 +48,19 @@ describe("Code-barres des produits", () => {
     expect((await findProductByBarcode(A.ctx, "123")).error).toMatch(/8, 12, 13 ou 14/);
     const s = await globalSearch(A.ctx, "3017620422003", "2026-11-29");
     expect(s.groups.find((g) => g.key === "produits")?.items.map((i) => i.id)).toEqual([id]);
+    // C08-248 : le code écrit sur un papier, avec son nom devant, ou seulement ses derniers chiffres.
+    for (const tape of ["EAN 3017620422003", "code-barres : 3 017620 422003", "422003"])
+      expect(
+        (await globalSearch(A.ctx, tape, "2026-11-29")).groups
+          .find((g) => g.key === "produits")
+          ?.items.map((i) => i.id),
+      ).toEqual([id]);
+    const lots = async (tape: string) =>
+      (await globalSearch(A.ctx, tape, "2026-11-29")).groups.find((g) => g.key === "lots")?.items[0]?.title;
+    expect(await lots("lot n° L-42")).toBe("Chercher le lot « L-42 »");
+    expect(await lots("48,50 €")).toBeUndefined();
+    // Le raccourci suit toujours les fiches trouvées.
+    expect((await globalSearch(A.ctx, "422003", "2026-11-29")).groups.map((g) => g.key).at(-1)).toBe("lots");
   });
 
   it("modification : absent = inchangé, vide = retiré", async () => {

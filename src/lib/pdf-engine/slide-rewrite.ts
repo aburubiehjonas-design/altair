@@ -12,11 +12,12 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
 import { reportStep, runEngine } from "./exec";
 import { openPdf } from "./open-pdf";
 import { pageByPage } from "./page-by-page";
-import { rasterRgba, renderPage } from "./page-raster";
+import { rasterRgba, renderPage, type Raster } from "./page-raster";
+import type { Box } from "./drawings";
 import { canWrite, isJoined, plainFonts, writtenWith } from "./plain-font";
 import type { PlacedWord } from "./rows";
 import { readTextLines, textFreeCopy, type TextLine } from "./text-edit";
-import { parseLayout } from "./word-layout";
+import { lettersDrawn, parseLayout } from "./word-layout";
 
 /** Au-delà, la réécriture ligne à ligne prendrait trop longtemps. */
 const MOST_PAGES = 60;
@@ -176,6 +177,26 @@ export async function rewrittenText(dir: string, path: string, pages: number): P
   return out;
 }
 
+/** Les mots se voient-ils autant sans leur texte qu'avec ? Leurs lettres sont alors aussi des dessins. Règle pure. */
+export function stillWritten(all: Raster, bare: Raster, width: number, words: Box[]): boolean {
+  if (!words.length || all.width !== bare.width || all.height !== bare.height || all.per !== bare.per) return false;
+  const scale = all.width / width;
+  const step = Math.max(1, Math.ceil(words.length / 200));
+  let [seen, same] = [0, 0];
+  for (let n = 0; n < words.length; n += step) {
+    const b = words[n]!;
+    let changed = 0;
+    for (let y = Math.max(0, Math.ceil(b.y0 * scale)); y < Math.min(all.height, b.y1 * scale); y++)
+      for (let x = Math.max(0, Math.ceil(b.x0 * scale)); x < Math.min(all.width, b.x1 * scale); x++) {
+        const i = (y * all.width + x) * all.per;
+        if (Math.abs(all.data[i]! - bare.data[i]!) > 40) changed++;
+      }
+    seen++;
+    if (changed < 3) same++;
+  }
+  return same > 0.5 * seen;
+}
+
 /** Points par pouce des dessins d'une présentation, repris en image. */
 const PICTURE_DPI = 150;
 
@@ -184,7 +205,13 @@ const PICTURE_DPI = 150;
  * LibreOffice reprend un graphique trait par trait : des minutes de travail, et des centaines de formes dans Word. null si
  * une page n'a pas pu être rendue ; la conversion ordinaire prend alors le relais.
  */
-export async function drawnAsPictures(dir: string, path: string, pages: number): Promise<string | null> {
+export async function drawnAsPictures(
+  dir: string,
+  path: string,
+  /** Mots de chaque page. */
+  words: PlacedWord[][],
+): Promise<string | null> {
+  const pages = words.length;
   const flat = join(dir, "diapos-a-plat.pdf");
   const turned = await runEngine("qpdf", ["--flatten-rotation", path, flat], { cwd: dir });
   if (turned.code !== 0 && turned.code !== 3) return null;
@@ -206,14 +233,20 @@ export async function drawnAsPictures(dir: string, path: string, pages: number):
     reportStep(`Dessins de la page ${i + 1} repris`);
     const seen = await renderPage(dir, shapes, i + 1, PICTURE_DPI, false);
     if (!seen) return null;
+    // Lettres restées dans l'image : elles doubleraient le texte modifiable.
+    const whole = words[i]!.length ? await renderPage(dir, flat, i + 1, PICTURE_DPI, false) : null;
+    if (whole && stillWritten(whole, seen, media.width, words[i]!)) return null;
+    // Texte découpé dans une image : Poppler ne le montre qu'une fois le fichier réécrit par Ghostscript.
+    if (whole && lettersDrawn(seen, media.width, words[i]!) && !lettersDrawn(whole, media.width, words[i]!))
+      return null;
     const behind = under.addPage([media.width, media.height]);
     // Page blanche : rien à mettre derrière ses textes.
     if (seen.data.every((v) => v === 255)) continue;
     const canvas = createCanvas(seen.width, seen.height);
     const pen = canvas.getContext("2d");
-    const whole = pen.createImageData(seen.width, seen.height);
-    whole.data.set(rasterRgba(seen));
-    pen.putImageData(whole, 0, 0);
+    const pixels = pen.createImageData(seen.width, seen.height);
+    pixels.data.set(rasterRgba(seen));
+    pen.putImageData(pixels, 0, 0);
     const jpeg = await canvas.encode("jpeg", 92);
     canvas.width = canvas.height = 1;
     behind.drawImage(await under.embedJpg(jpeg), { x: 0, y: 0, width: media.width, height: media.height });

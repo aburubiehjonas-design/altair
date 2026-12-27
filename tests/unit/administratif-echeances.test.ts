@@ -1,6 +1,7 @@
 /** v0.897 (audit 360°, chantier 05) : étapes des rappels, documents encore en cours et ordre d'urgence. */
 import { describe, expect, it } from "vitest";
 import {
+  reminderAdvice,
   reminderKey,
   reminderText,
   remindersOf,
@@ -160,5 +161,27 @@ describe("notification", () => {
     expect(defaultEnabled("papiers", "in_app")).toBe(true);
     expect(defaultEnabled("papiers", "push")).toBe(true);
     expect(defaultEnabled("papiers", "email")).toBe(false);
+  });
+});
+
+describe("papier expiré jamais remplacé, préavis (C05-145, C05-146)", () => {
+  const on = (expiresOn: string, today: string) =>
+    remindersOf({ expiresOn, noticeOn: null, reminderDays: 60 }, today)[0]!;
+  it("un rappel à la date passée, puis un au début de chaque mois, le même jour pour tous", () => {
+    const key = (day: string) => reminderKey(on("2027-09-30", day));
+    expect(key("2027-10-01")).toBe("echeance:passe:2027-09-30");
+    expect(key("2027-10-31")).toBe(key("2027-10-01"));
+    expect(key("2027-11-01")).toBe("echeance:passe:2027-09-30:2027-11");
+    expect(key("2027-11-30")).toBe(key("2027-11-01"));
+    expect(key("2027-12-01")).not.toBe(key("2027-11-01"));
+    // Expiré la veille du 1er : pas deux rappels en deux jours.
+    expect(on("2027-10-31", "2027-11-01").again).toBeUndefined();
+  });
+  it("un préavis ne demande jamais de déposer un nouveau document", () => {
+    const notice = (days: number) => reminderAdvice({ kind: "preavis", days });
+    expect(notice(10)).toContain("envoyez votre préavis");
+    expect(notice(-1)).toContain("Relisez le contrat");
+    for (const d of [10, 0, -1]) expect(notice(d)).not.toContain("Déposez");
+    expect(reminderAdvice({ kind: "echeance", days: 3 })).toContain("Déposez le nouveau document");
   });
 });

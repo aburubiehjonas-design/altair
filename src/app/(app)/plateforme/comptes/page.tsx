@@ -72,7 +72,7 @@ export default async function PlatformAccountsPage({
       <FilterChips
         label="Filtrer les comptes"
         active={filter}
-        items={ACCOUNT_FILTERS.map((f) => ({ key: f.key, label: f.label, href: href({ filtre: f.key }) }))}
+        items={ACCOUNT_FILTERS.map((f) => ({ ...f, count: r.counts[f.key], href: href({ filtre: f.key }) }))}
       />
       {r.items.length === 0 ? (
         <EmptyState title={filter === "bloques" && !q ? "Aucune connexion bloquée" : "Aucun compte ne correspond"}>
@@ -107,15 +107,15 @@ export default async function PlatformAccountsPage({
                   <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-x-3 text-xs text-muted">
                       {a.restaurants.map((x) => (
-                        <span key={x.id}>
+                        <span key={x.id} className="inline-flex flex-wrap items-center gap-x-1">
                           <Link
                             href={`/plateforme/${x.id}`}
                             className="inline-flex min-h-6 items-center font-medium text-accent hover:underline pointer-coarse:min-h-11"
                           >
                             {x.name}
-                          </Link>{" "}
-                          · {ROLE_LABEL[x.role as Role] ?? x.role}
-                          {x.suspended ? " · suspendu" : ""}
+                          </Link>
+                          <span>· {ROLE_LABEL[x.role as Role] ?? x.role}</span>
+                          {x.suspended && <Badge tone="warning">Suspendu</Badge>}
                         </span>
                       ))}
                     </p>
@@ -124,8 +124,11 @@ export default async function PlatformAccountsPage({
                     </p>
                   </div>
                 </div>
-                {!a.disabled && !a.platformAdmin && (
-                  <div className="flex shrink-0 flex-col items-end gap-2 sm:flex-row sm:items-start">
+                {a.disabled || a.platformAdmin ? (
+                  // Même largeur que les boutons des autres lignes : les colonnes restent alignées.
+                  <div className="hidden w-48 shrink-0 lg:block" aria-hidden />
+                ) : (
+                  <div className="flex shrink-0 flex-col items-end gap-2 lg:w-48">
                     {a.lock && (
                       <ActionForm
                         action={unlockAccountAction}

@@ -9,6 +9,7 @@ import { PhoneFold } from "@/components/ui/phone-fold";
 import { Badge, Card, CardTitle, Input, Label } from "@/components/ui/primitives";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 import { HANDLE, NETWORKS, POSTS, postId } from "@/lib/platform/promotion-kit";
+import { insecables } from "@/lib/format/insecables";
 import { todayParis } from "@/lib/web/scope";
 import { saveSocialsAction, setActionDoneAction } from "../actions";
 
@@ -87,18 +88,18 @@ export default async function NotorieteReseauxPage() {
                       href={linked ?? n.createUrl}
                       target="_blank"
                       rel="noopener"
-                      className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-accent hover:underline lg:min-h-0"
+                      className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-accent hover:underline lg:min-h-8"
                     >
                       {linked ? "Ouvrir le profil" : "Créer le compte"} <span className="sr-only">: {n.label}</span>
                       <ExternalLink className="h-3.5 w-3.5" aria-hidden />
                     </a>
                   </div>
                   <div className="flex flex-1 flex-col items-start gap-2 rounded-lg bg-surface-2 p-3 sm:flex-row">
-                    <p className="min-w-0 flex-1 whitespace-pre-line text-sm text-fg">{n.bio}</p>
+                    <p className="min-w-0 flex-1 whitespace-pre-line text-sm text-fg">{insecables(n.bio)}</p>
                     <CopyButton text={n.bio} label="Copier la bio" />
                   </div>
                   <p className="text-xs text-muted">
-                    {[...n.bio].length} caractères sur {n.bioMax} · {n.tip}
+                    {[...n.bio].length} caractères sur {n.bioMax} · {insecables(n.tip)}
                   </p>
                 </li>
               );
@@ -109,7 +110,9 @@ export default async function NotorieteReseauxPage() {
 
       <Card data-promo-calendar>
         <CardTitle
-          hint="Trois publications par semaine pendant quatre semaines. « Copier » prend le texte complet : accroche, texte, lien et mots-dièse. Cochez chaque publication une fois en ligne."
+          hint={insecables(
+            "Trois publications par semaine pendant quatre semaines. « Copier » prend le texte complet : accroche, texte, lien et mots-dièse. Cochez chaque publication une fois en ligne.",
+          )}
           action={
             <Badge tone={doneCount === POSTS.length ? "success" : "neutral"}>
               {doneCount} sur {POSTS.length} publiées
@@ -163,14 +166,14 @@ function WeekPosts({ posts, done }: { posts: typeof POSTS; done: Record<string, 
                 ))}
               </span>
             </div>
-            <p className="text-xs text-muted">{p.format}</p>
-            <p className="text-sm font-semibold text-fg">{p.hook}</p>
-            <p className="flex-1 text-sm text-fg">{p.caption}</p>
+            <p className="text-xs text-muted">{insecables(p.format)}</p>
+            <p className="text-sm font-semibold text-fg">{insecables(p.hook)}</p>
+            <p className="flex-1 text-sm text-fg">{insecables(p.caption)}</p>
             <p className="text-xs text-muted">{p.hashtags}</p>
             <div className="flex flex-wrap items-start justify-between gap-2">
               {on ? <Badge tone="success">Publiée le {on.split("-").reverse().join("/")}</Badge> : <span />}
               <span className="flex flex-wrap items-start justify-end gap-2">
-                <CopyButton text={postText(p)} label="Copier" />
+                <CopyButton text={postText(p)} haut />
                 <ActionForm
                   buttonClass="inline-flex h-11 items-center rounded-lg border border-border px-3 text-sm font-medium text-fg hover:border-accent lg:h-9"
                   action={setActionDoneAction}

@@ -35,6 +35,7 @@ export function chercherPieces(r: Recherche) {
           title: b.title,
           party: b.party,
           expiresOn: b.expiresOn,
+          added: sql<string>`to_char(${b.createdAt} at time zone 'Europe/Paris', 'DD/MM/YYYY')`,
           parFiche: sql<boolean>`coalesce(${fiche}, false)`,
         })
         .from(b)
@@ -78,6 +79,7 @@ export function chercherPieces(r: Recherche) {
               .filter(Boolean)
               .join(" · "),
             href: `/administratif/documents?e=${x.est}&doc=${x.id}`,
+            repere: x.expiresOn ? null : `ajouté le ${x.added}`,
             est: x.est,
           })),
         })),
@@ -125,6 +127,7 @@ export function chercherPieces(r: Recherche) {
           id: P.id,
           est: P.establishmentId,
           number: P.invoiceNumber,
+          kind: P.kind,
           date: P.invoiceDate,
           ttc: P.totalTtc,
           supplier: S.name,
@@ -151,7 +154,8 @@ export function chercherPieces(r: Recherche) {
           label: "Factures d'achat",
           items: rows.map((x) => ({
             id: x.id,
-            title: `Facture ${x.number}`,
+            // Un avoir se lisait comme une facture à payer du même montant (C08-254).
+            title: `${x.kind === "credit_note" ? "Avoir" : "Facture"} ${x.number}`,
             detail: [x.supplier, frDate(String(x.date)), x.ttc ? `${formatEUR(Money.of(x.ttc))} TTC` : ""]
               .filter(Boolean)
               .join(" · "),
