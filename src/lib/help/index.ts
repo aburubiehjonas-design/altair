@@ -678,11 +678,25 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     text: "Une démission ne se fait pas dans ALTAIR. Parlez-en à votre responsable, puis donnez-lui une lettre.",
   },
   {
+    // Tour 95 : la demande est partie, le salarié attend. On lui proposait d'en envoyer une autre.
+    words: [
+      "pas répondu à ma demande",
+      "ma demande est toujours en attente",
+      "ma demande est en attente",
+      "réponse à ma demande",
+      "ma demande a été vue",
+      "demande sans réponse",
+      "congé est toujours en attente",
+      "acompte est toujours en attente",
+    ],
+    text: "Une demande reste « En attente » tant que votre responsable n'a pas répondu. Vous recevez une notification dès sa réponse. C'est urgent ? Parlez-lui directement.",
+  },
+  {
     words: ["mutuelle", "visite médicale", "médecine du travail"],
     text: "Demandez à votre responsable. Vos papiers arrivent ensuite dans vos documents.",
   },
   {
-    words: ["accident", "blessé", "me suis coupé", "me suis brûlé"],
+    words: ["accident", "blessé", "me suis coupé", "me suis brûlé", "ai glissé", "ai trébuché", "ai dérapé"],
     // « J'ai une entorse » : il s'agit de l'arrêt, pas d'un accident en cuisine.
     when: (asked) => someoneHurt(asked) !== null && !asked.includes(" ai une "),
     unless: ["à prévenir", "contact"],

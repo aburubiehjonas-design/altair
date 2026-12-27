@@ -55,7 +55,7 @@ export async function copyPostAction(_p: FormState, f: FormData): Promise<FormSt
       message:
         n === 0
           ? "Déjà recopiée vers ces établissements."
-          : `${n} copie${n > 1 ? "s" : ""} à valider par ${n > 1 ? "chaque établissement" : "l'établissement"}${r.skipped ? ` (${r.skipped} déjà faite${r.skipped > 1 ? "s" : ""})` : ""}.`,
+          : `${n} copie${n > 1 ? "s" : ""} à valider par ${n > 1 ? "chaque établissement" : "l'établissement"}${r.skipped ? ` (${r.skipped} déjà faite${r.skipped > 1 ? "s" : ""})` : ""}.${r.closed.length ? ` Noté fermé ce jour-là : ${r.closed.join(", ")}. Changez la date de la copie si besoin.` : ""}`,
     };
   } catch (e) {
     return fail(e);

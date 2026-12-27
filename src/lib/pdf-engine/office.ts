@@ -27,6 +27,7 @@ import {
 import { openZip } from "@/lib/files/unzip";
 import { balisesSeules } from "@/lib/files/balises";
 import { PdfEngineError, oneJobAtATime, runEngine, withWorkDir } from "./exec";
+import { withoutDeadReferences } from "./dead-references";
 import { withoutExternalLinks } from "./external-links";
 import { refuseTooManyWords } from "./helpers";
 import { putInput } from "./inspect";
@@ -516,6 +517,7 @@ async function officeVersPdf(dir: string, inputs: InputFile[], o: Record<string,
       notes.push(
         `${f.name} : ${pluriel(alone.removed, "élément")} à aller chercher dans un autre fichier ou sur un site (image liée, par exemple) : non repris. Pour l'avoir dans le PDF, insérez-le dans le document.`,
       );
+    if (/^doc[xm]$/.test(fmt.ext)) alone.bytes = (await withoutDeadReferences(alone.bytes)) ?? alone.bytes;
     const src = await putInput(inside, `${label}.${fmt.ext}`, alone.bytes);
     const out = join(dir, `pdf-${i}`);
     const infilter =
@@ -604,7 +606,7 @@ async function officeVersPdf(dir: string, inputs: InputFile[], o: Record<string,
     outputs.push({ name: `${stem(f.name)}.pdf`, path: pdf, mime: MIME.pdf, checks });
   }
   notes.push(
-    "Si une police du document manque sur le serveur, une police libre de même largeur la remplace (Liberation) : vérifiez le rendu.",
+    "Si une police du document manque sur le serveur, une police libre proche la remplace : vérifiez le rendu.",
   );
   return { outputs, notes, engines: ["LibreOffice", "Poppler", "qpdf"] };
 }
@@ -844,7 +846,9 @@ export async function pdfVersOffice(
     const text = `${sourceText}\n${word.read}`;
     // Une présentation : ses textes sont écrits dans les formes et autour des graphiques, une page suivie les en sépare.
     if (!word.scans && isSlides(await layoutOf(p.viewPath), word)) {
-      const picture = await drawnAsPictures(dir, await framesFrom(), p.info.pages);
+      const slides = await framesFrom();
+      const written = (await layoutOf(slides)).map((page) => page.blocks.flat(2));
+      const picture = written.length === p.info.pages ? await drawnAsPictures(dir, slides, written) : null;
       const framed =
         picture &&
         (await convert(picture, "diapos", SLIDES_MS).catch((e: unknown) => {

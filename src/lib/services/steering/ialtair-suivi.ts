@@ -3,12 +3,11 @@ import { pluriel } from "@/lib/format/pluriel";
 import { normaliser } from "@/lib/ialtair/texte";
 import { minuscule, valeur } from "@/lib/ialtair/reponse";
 import { lirePeriode, type PeriodeLue } from "@/lib/ialtair/periode";
-import { dayWords } from "@/lib/maintenance/passage";
 import { issueSeverityLabel, issueStatusLabel } from "@/lib/ops/rules";
 import { equipmentRegister, listIssues } from "@/lib/services/compliance/maintenance";
-import { plannedVisits } from "@/lib/services/compliance/maintenance-passages";
 import { listCustomers } from "@/lib/services/reservations/customers";
 import { customerAnalysis } from "@/lib/services/reservations/customer-analytics";
+import { passagesPrevus } from "@/lib/services/steering/ialtair-passages";
 import { LIGNES_MAX, SITES_MAX, blocChiffres, lienSite, type Reponseur } from "@/lib/services/steering/ialtair-commun";
 
 const frDate = (d: string) => d.split("-").reverse().join("/");
@@ -31,55 +30,13 @@ export const pannes: Reponseur = async (d) => {
     // « Quand est passé le plombier la dernière fois ? » parle d'une visite déjà faite.
     !/(?<= |^)(?:est|etait) (?:\w+ )?(?:passee?|venue?|arrivee?)(?= |$)|(?<= |^)dernier(?:e|s|es)?(?= |$)/.test(d.texte)
   ) {
-    const lus = await Promise.all(
-      sites.map(async (s) => {
-        const [ouvertes, parc] = await Promise.all([
-          listIssues(d.ctx, s.id, { openOnly: true }),
-          equipmentRegister(d.ctx, s.id, d.now),
-        ]);
-        const [reparations, entretiens] = await Promise.all([
-          plannedVisits(
-            d.ctx.organizationId,
-            "maintenance_issue",
-            ouvertes.map((x) => x.id),
-          ),
-          plannedVisits(
-            d.ctx.organizationId,
-            "equipment",
-            parc.map((e) => e.equipment.id),
-          ),
-        ]);
-        return [
-          ...ouvertes.map((x) => ({ nom: x.equipmentName, pour: `Panne : ${x.title}`, le: reparations.get(x.id) })),
-          ...parc.map((e) => ({ nom: e.equipment.name, pour: "Entretien", le: entretiens.get(e.equipment.id) })),
-        ].flatMap(({ nom, pour, le }) => (le ? [{ nom: avecSite(s.name, nom), pour, le }] : []));
-      }),
-    );
-    const passages = lus.flat().sort((a, b) => a.le.localeCompare(b.le));
-    // Un jour dépassé sans intervention notée n'est pas un passage à venir : il se dit à part.
-    const suivant = passages.find((p) => p.le >= d.today);
-    const depasses = passages.filter((p) => p.le < d.today).length;
-    if (passages.length)
+    const lu = await passagesPrevus(d.ctx, sites, d.today, d.now);
+    if (lu)
       return blocChiffres("pannes", d, null, {
-        titre: "Passages prévus",
-        texte: [
-          suivant
-            ? `Prochain passage ${dayWords(suivant.le)}, pour « ${suivant.nom} ».`
-            : "Aucun passage à venir n'est noté.",
-          depasses
-            ? `${pluriel(depasses, "passage prévu", "passages prévus")} à une date dépassée, sans intervention notée.`
-            : "",
-        ]
-          .filter(Boolean)
-          .join(" "),
+        ...lu,
         chiffres: [],
         certitude: "sure",
         sources: ["Administratif › pannes et entretien"],
-        tableau: {
-          colonnes: ["Équipement", "Pour", "Prévu le"],
-          lignes: passages.slice(0, LIGNES_MAX).map((p) => [p.nom, p.pour, frDate(p.le)]),
-          ...(passages.length > LIGNES_MAX ? { reste: `${passages.length - LIGNES_MAX} autres passages.` } : {}),
-        },
         aSavoir,
         liens,
       });

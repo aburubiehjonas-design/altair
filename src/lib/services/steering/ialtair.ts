@@ -35,6 +35,7 @@ import { lecteurDePeriode, repondreAuxSujets, versLAvenir } from "@/lib/services
 import { repondrePlateforme } from "@/lib/services/steering/ialtair-plateformes";
 import { repondreClotures } from "@/lib/services/steering/ialtair-clotures";
 import { repondrePrevention } from "@/lib/services/steering/ialtair-prevention";
+import { repondreDepanneurs } from "@/lib/services/steering/ialtair-depanneurs";
 import { repondreMateriel } from "@/lib/services/steering/ialtair-materiel";
 import { repondreReparations } from "@/lib/services/steering/ialtair-reparations";
 import { repondreClients } from "@/lib/services/steering/ialtair-clients";
@@ -100,6 +101,7 @@ export async function repondre(
     (await repondreMateriel(e, c, true)) ??
     repondreUrgence(e, c) ??
     (await repondrePrevention(e, c)) ??
+    (await repondreDepanneurs(e, c)) ??
     (await repondreReparations(e, c)) ??
     (await repondreMateriel(e, c)) ??
     // Après une règle, « qui j'appelle ? » a parfois la sienne ; sinon « c'est grave ? » parle de celle d'avant.
