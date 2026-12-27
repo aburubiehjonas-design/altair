@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.13900.0 (audit 360°, chantier 11, tour 105 et suivants) : photo coupée, vide ou faux fichier image refusés dès leur choix (C11-147 à C11-149).
+- [x] v0.14070.0 (audit 360°, chantier 11, tours 105 à 107) : photo coupée, vide ou faux fichier image refusés dès leur choix (C11-147 à C11-149).
 - [x] v0.13740.0 (audit 360°, chantier 11, tours 101 à 104) : code postal en deux groupes, code de signature collé, molette sur une case de nombre, catégorie refusée, jours vendus dits « sans vente » (C11-142 à C11-146).
 - [x] Audit 360°, chantier 04 Marketing, tours 78 à 80 (v0.2871) : groupes du Club comptés à côté des réservations et signalés un jour de fermeture (C04-319 à C04-322).
 - [x] Audit 360°, chantier 04 Marketing, tours 75 à 77 (v0.2843) : allergie dans le message, jour fermé, message signalé, effacement d'un client attendu, clients d'accord comptés comme les envois (C04-314 à C04-318).
