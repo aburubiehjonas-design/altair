@@ -237,6 +237,23 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
           and r.category = 'hygiene' and r.status = 'realisee' and r.id <> t.id and (r.done_on, r.created_at) > (t.done_on, t.created_at))`,
   },
   {
+    // C16-228 : DPAE renvoyée depuis, déclarée autrement, ou salarié parti.
+    kinds: ["dpae_refusee", "dpae_sans_reponse"],
+    open: sql`select 1 from ${schema.employeeContracts} x join ${schema.employees} e on e.id = x.employee_id
+      where x.organization_id = ${N}.organization_id and x.dpae_status is null and e.archived_at is null
+        and ${HREF} like '/equipe/' || e.id::text || '?%'
+        and exists (select 1 from ${schema.auditLog} a where a.organization_id = x.organization_id
+          and a.action = 'dpae.send' and a.entity_id = x.id::text)
+        and not exists (select 1 from ${schema.auditLog} a where a.organization_id = x.organization_id
+          and a.action = 'dpae.send' and a.entity_id = x.id::text and a.created_at > ${N}.created_at)`,
+  },
+  {
+    // C16-229 : la marque tombe dès que tout est relu (connexions-coupees.ts).
+    kinds: ["lecture_incomplete"],
+    open: sql`select 1 from ${schema.integrationConnections} x where x.provider = 'pennylane' and x.secret_enc is not null
+      and x.public_config ? 'lectureIncomplete' and ${sameScope(sql`x`)}`,
+  },
+  {
     // Connexion coupée : réglée dès que ce service est relié de nouveau (ou délié exprès).
     kinds: ["connexion_coupee"],
     open: sql`select 1 from ${schema.integrationConnections} x where (x.status = 'error' or x.consecutive_failures > 0) and ${sameScope(sql`x`)}

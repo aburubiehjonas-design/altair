@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   expressGapTotal,
   expressLine,
+  expressUnvalued,
   expressWeight,
   pickExpressItems,
   weekStart,
@@ -40,6 +41,9 @@ describe("Inventaire express : choix des 20 produits", () => {
     const lines = [expressLine(c("Bœuf", "10", "20"), "9"), expressLine(c("Riz", "2", "3"), "3")];
     expect(expressGapTotal(lines)).toBe("-17.00");
     expect(expressGapTotal([expressLine(c("Sel", null, "1"), "2")])).toBeNull();
+    // Le total ne compte pas les lignes sans attendu ou sans coût : la page dit combien (C03-319).
+    expect(expressUnvalued(lines)).toBe(0);
+    expect(expressUnvalued([...lines, expressLine(c("Sel", null, "1"), "2")])).toBe(1);
   });
 
   it("semaine du lundi", () => {

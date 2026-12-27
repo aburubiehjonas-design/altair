@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
+import { Ensuite } from "@/components/ui/ensuite";
 import { Alert } from "@/components/ui/primitives";
 import {
   LEVELS,
@@ -75,7 +76,10 @@ function TaskRow({ t }: { t: TodoTask }) {
             {insecable(t.detail)}
           </span>
         </span>
-        <span className="shrink-0 whitespace-nowrap text-xs text-muted">{formatMinutes(t.minutes)}</span>
+        <span className="shrink-0 whitespace-nowrap text-right text-xs text-muted">
+          {formatMinutes(t.minutes)}
+          {t.whole ? <span className="max-sm:block"> sur {formatMinutes(t.whole)}</span> : null}
+        </span>
         <span
           className={`hidden shrink-0 rounded-btn px-3.5 py-2 text-meta font-semibold sm:inline-block sm:min-w-24 sm:text-center ${urgent || t.level === "semaine" ? "bg-accent text-white" : "bg-surface-2 text-accent"}`}
         >
@@ -213,11 +217,14 @@ function Niveaux({ todo, time, home }: Taches) {
                   <span className="hidden group-open:inline">Réduire</span>
                   <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden />
                 </summary>
-                <ul className="mt-2 space-y-2">
-                  {rest.map((t) => (
-                    <TaskRow key={t.key} t={t} />
-                  ))}
-                </ul>
+                {/* Repliées : elles se préparent une fois l'accueil affiché. */}
+                <Ensuite>
+                  <ul className="mt-2 space-y-2">
+                    {rest.map((t) => (
+                      <TaskRow key={t.key} t={t} />
+                    ))}
+                  </ul>
+                </Ensuite>
               </details>
             )}
           </section>

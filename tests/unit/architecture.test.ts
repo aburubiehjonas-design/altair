@@ -48,6 +48,10 @@ const NO_PERMISSION: Record<string, string> = {
     "interne : report d'une modification dans la transaction des services de la base Achats, qui vérifient assertCatalogManager",
   "avis-auto-programmation.ts":
     "appelé dans la transaction de syncGoogleReviews, qui vérifie le droit (google-business.ts)",
+  "google-avis-enregistrement.ts":
+    "appelé dans la transaction de syncGoogleReviews, qui vérifie le droit (google-business.ts)",
+  "google-avis-changements.ts":
+    "appelé dans la transaction de syncGoogleReviews, qui vérifie le droit (google-business.ts)",
   "template-packs.ts":
     "interne : suite d'un changement de colis, updateProduct et la base Achats ALTAIR ont déjà vérifié le droit",
   "recipe-doses.ts":

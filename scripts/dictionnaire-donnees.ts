@@ -13,6 +13,7 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { DB_DOMAINS, classifyColumn, domainLabel, domainOf, type DomainKey } from "../src/lib/platform/db-catalog";
+import { tableRoles } from "../src/lib/platform/table-roles";
 
 type Query = <T>(text: string) => Promise<T[]>;
 
@@ -30,24 +31,6 @@ const ON_DELETE: Record<string, string> = {
   n: "mise à vide",
   d: "valeur par défaut",
 };
-
-/** Première phrase du commentaire JSDoc qui précède chaque `pgTable("nom")` du schéma (src/lib/db/schema/). */
-export function tableRoles(schemaSource: string): Map<string, string> {
-  const roles = new Map<string, string>();
-  const re = /\/\*\*((?:(?!\*\/)[\s\S])*?)\*\/\s*export const \w+ = pgTable\(\s*"(\w+)"/g;
-  for (const m of schemaSource.matchAll(re)) {
-    const text = m[1]!
-      .split("\n")
-      .map((l) => l.replace(/^\s*\*\s?/, "").trim())
-      .filter(Boolean)
-      .join(" ")
-      .replace(/\s+/g, " ")
-      .trim();
-    const first = text.match(/^(.+?[.!?])(\s|$)/)?.[1] ?? text;
-    roles.set(m[2]!, first.length > 220 ? `${first.slice(0, 217).trimEnd()}…` : first);
-  }
-  return roles;
-}
 
 const cell = (s: string) => s.replace(/\|/g, "\\|").replace(/\n/g, " ");
 const tick = (s: string) => `\`${cell(s)}\``;

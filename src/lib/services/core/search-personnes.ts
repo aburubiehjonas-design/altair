@@ -1,9 +1,10 @@
 /** Recherche générale : clients et salariés. */
 import { pluriel } from "@/lib/format/pluriel";
 import { trouveMots } from "@/lib/format/sans-accent";
+import { formatPhone } from "@/lib/contact";
 import { listCustomers } from "@/lib/services/reservations/customers";
 import { listEmployees } from "@/lib/services/team/team-lecture";
-import { type Recherche } from "@/lib/services/core/search-commun";
+import { frDate, type Recherche } from "@/lib/services/core/search-commun";
 
 /** Clients et salariés. */
 export function chercherPersonnes(r: Recherche) {
@@ -20,6 +21,7 @@ export function chercherPersonnes(r: Recherche) {
             .filter(Boolean)
             .join(" · "),
           href: `/clients/${c.id}`,
+          repere: formatPhone(c.phone) || c.email || "sans téléphone ni e-mail",
         })),
       })),
     );
@@ -47,6 +49,7 @@ export function chercherPersonnes(r: Recherche) {
               .filter(Boolean)
               .join(" · "),
             href: `/equipe/${x.employee.id}`,
+            repere: x.hiredOn ? `depuis le ${frDate(x.hiredOn)}` : `matricule ${x.employee.registryNumber}`,
             est: x.employee.establishmentId,
           })),
       })),

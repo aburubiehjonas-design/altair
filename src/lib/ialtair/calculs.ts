@@ -37,7 +37,7 @@ export type Calcul =
   | { genre: "palmares"; rang: number; sens: "haut" | "bas" }
   /** « Combien de tickets à plus de 100 € » : les tickets un par un. */
   | ({ genre: "tickets" } & Pick<Limite, "de" | "a" | "compris">)
-  | { genre: "semaines"; mesure: "ca" | "couverts" | "ticket" | "achats" }
+  | { genre: "semaines"; mesure: "ca" | "couverts" | "ticket" | "achats"; weekEnds?: true }
   | { genre: "mois" }
   | { genre: "postes"; sujet: "personnel" | "matiere" | "marge" }
   | { genre: "sauf"; rangs: readonly number[]; dit: string }
@@ -354,6 +354,8 @@ export function calculDemande(
       (FAMILLE_SEULE.test(texte) && (VENTES.test(texte) || (!/nourriture/.test(texte) && !!periode))))
   )
     return { genre: "familles", parClient: false, alcool };
+  if (/^(?:meilleures|pires) fins de semaine(?= |$)/.test(texte))
+    return { genre: "semaines", mesure: "ca", weekEnds: true };
   // « Quelle sera ma plus mauvaise semaine ? » : l'avenir, que ce compte des semaines passées ne donne pas.
   if (SEMAINES.test(texte) && !/(?<= |^)(?:sera|seront|a venir)(?= |$)/.test(texte)) {
     // « Combien de beurre je consomme par semaine » ne parle pas des ventes.

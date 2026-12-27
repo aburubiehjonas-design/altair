@@ -1,4 +1,5 @@
 "use client";
+import { memo } from "react";
 /**
  * Lignes de la matrice des allergènes et plats servis (audit 360°, chantier 10, tour 23). Avec 250 plats, 3 500 cases
  * partaient deux fois (1,4 Mo). Le serveur envoie une lettre par case ; les 40 premiers plats sont dans la page, les autres
@@ -24,11 +25,17 @@ export interface DishAllergens {
 export function MatrixRows({ dishes }: { dishes: readonly DishAllergens[] }) {
   const n = useStaged(dishes.length, 40, 80);
   return (n < dishes.length ? dishes.slice(0, n) : dishes).map((d, i) => (
+    <DishRow key={d.id} d={d} odd={i % 2 === 1} />
+  ));
+}
+
+/** Gardée telle quelle pendant que les lignes suivantes s'écrivent. */
+const DishRow = memo(function DishRow({ d, odd }: { d: DishAllergens; odd: boolean }) {
+  return (
     // K-580 : la matrice imprimée suit la carte de l'établissement (plats décochés plus bas = pas imprimés).
     <tr
-      key={d.id}
       data-not-served={d.hidden || undefined}
-      className={`border-b border-border/60 ${i % 2 ? "bg-surface-2/40" : ""} ${d.hidden ? "print:hidden" : ""}`}
+      className={`border-b border-border/60 ${odd ? "bg-surface-2/40" : ""} ${d.hidden ? "print:hidden" : ""}`}
     >
       <th scope="row" className="sticky left-0 z-10 bg-surface px-3 py-2 text-left font-normal">
         <span className="font-medium text-fg">{d.name}</span> <span className="text-xs text-muted">{d.course}</span>
@@ -62,8 +69,8 @@ export function MatrixRows({ dishes }: { dishes: readonly DishAllergens[] }) {
         );
       })}
     </tr>
-  ));
-}
+  );
+});
 
 /** A-20 (v0.561) : la carte est commune à la société ; chaque établissement montre seulement ses plats. */
 export function ServedDishes({

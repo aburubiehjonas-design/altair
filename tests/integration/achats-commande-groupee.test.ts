@@ -433,4 +433,26 @@ describe("Arrêt au milieu (tour 23)", () => {
     );
     expect(await db.select().from(schema.notifications)).toEqual([]);
   });
+
+  it("commande récurrente impossible et alerte en échec : refaite au passage suivant (C16-230)", async () => {
+    await setSupplierArchived(A.ctx, habituel, true);
+    await db.update(schema.orderTemplates).set({ lastPreparedOn: null });
+    await db.delete(schema.notifications);
+    await piege(
+      "notifications",
+      "INSERT",
+      "IF NEW.title LIKE 'Commande récurrente non%' THEN RAISE EXCEPTION 'arrêt simulé'; END IF;",
+      async () => {
+        await runOrderTemplates();
+      },
+    );
+    expect(await db.select().from(schema.notifications)).toEqual([]);
+    await runOrderTemplates();
+    const titles = (await db.select().from(schema.notifications)).map((n) => n.title);
+    expect(titles.length).toBeGreaterThan(0);
+    for (const t of titles) expect(t).toMatch(/^Commande récurrente non préparée/);
+    await runOrderTemplates();
+    expect(await db.select().from(schema.notifications)).toHaveLength(titles.length);
+    await setSupplierArchived(A.ctx, habituel, false);
+  });
 });

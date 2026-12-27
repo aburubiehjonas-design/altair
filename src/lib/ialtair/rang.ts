@@ -53,8 +53,13 @@ export function direPremiers(question: string, tous: Bloc[]): Bloc[] {
   if (!lu || !premier || !t || premier.certitude === "absente") return blocs;
   const n = NOMBRES.includes(lu) ? NOMBRES.indexOf(lu) + 2 : Number(lu);
   const classe =
-    CLASSEMENT.has(t.colonnes[0]!) || /^(?:Meilleures journées|Journées les plus faibles)$/.test(premier.titre);
-  const colonne = t.lignes[0]?.findIndex(montant) ?? -1;
+    CLASSEMENT.has(t.colonnes[0]!) ||
+    /^(?:Meilleures journées|Journées les plus faibles|Meilleurs week-ends|Week-ends les plus faibles)$/.test(
+      premier.titre,
+    );
+  // « Les plus vendus en quantité » : le nombre vendu, puisque l'ordre en dépend.
+  const enNombre = t.colonnes[1] === "Quantité" && premier.aSavoir?.includes("Classement par quantité vendue.");
+  const colonne = enNombre ? 1 : (t.lignes[0]?.findIndex(montant) ?? -1);
   const chrono = /^Ventes par (?:mois|semaine)$/.test(premier.titre);
   const banque = t.colonnes[0] === "Date" && /plus (?:gros|grand)/.test(question);
   if (!(classe || chrono || banque) || colonne < 1) return blocs;
@@ -83,7 +88,7 @@ export function direPremiers(question: string, tous: Bloc[]): Bloc[] {
   // La phrase d'origine nomme déjà le premier : il ne se répète pas.
   const suite = premier.texte
     .replace(
-      /(?:^| )(?:Premier fournisseur|En tête[^:€.]*|La plus grosse|Votre journée la plus faible|La plus grosse opération|Votre meilleure journée) : [^€]*€(?: HT)?(?:, le [\d/]+)?(?: \([^)]*\))?\./,
+      /(?:^| )(?:Premier fournisseur|En tête[^:€.]*|La plus grosse|Votre journée la plus faible|La plus grosse opération|Votre meilleure journée|Votre meilleur week-end|Votre week-end le plus faible) : (?:[^€.]* vendus|[^€]*€(?: HT)?)(?:, le [\d/]+)?(?: \([^)]*\))?\./,
       "",
     )
     .trim();
