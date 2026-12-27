@@ -557,6 +557,17 @@ async function upsertMapping(
   });
 }
 
+/** Correspondance déjà enregistrée pour ce libellé, ou texte vide. */
+export async function mappingIdOf(ctx: AccessContext, label: string, dbx: DB = defaultDb): Promise<string> {
+  assertOrgWide(ctx);
+  const M = schema.salesProductRecipes;
+  const [m] = await dbx
+    .select({ id: M.id })
+    .from(M)
+    .where(and(eq(M.organizationId, ctx.organizationId), eq(M.matchKey, normalizeLabelKey(label))));
+  return m?.id ?? "";
+}
+
 /** Associe un produit vendu à une fiche (non archivée) de l'organisation. Remplace la correspondance existante. */
 const sameQty = (a: string | null, b: string | null) => (a === null || b === null ? a === b : new D(a).eq(b));
 
