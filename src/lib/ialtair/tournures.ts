@@ -1897,6 +1897,45 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
     /^(?:combien de temps|combien de jours) (?:il )?(?:me |nous )?reste (?:t il )?(?:pour|avant de) (?:payer|declarer|regler) (?:la |l |les )?(tva|urssaf|impots?|cfe|salaires|paies?)$/,
     (m) => `quand payer ${m[1] === "tva" || m[1] === "cfe" ? "la " : m[1] === "urssaf" ? "l " : "les "}${m[1]}`,
   ],
+  // « Ma marge en ce moment » : le mois en cours, et non la seule journée d'aujourd'hui.
+  [
+    /^((?:(?:quelle?|combien) (?:est|j ai) |c est quoi )?(?:(?:ma|mon|mes|la|le|de) )?(?:marge(?: brute| nette)?|resultat|benefice|rentabilite|cout matiere|masse salariale|food cost)) (?:en ce moment|actuellement|actuelle?)$/,
+    (m) => `${m[1]} ce mois ci`,
+  ],
+  // « Pourquoi février est si bas ? » : le chiffre d'affaires de ce mois.
+  [
+    /^pourquoi (?:le mois de )?(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)( 20\d\d)? (?:est|etait|a ete)(?: il)? (?:si |aussi |tres |plus )?(bas|faible|mauvais|calme|haut|fort|bon)$/,
+    (m) => `pourquoi le ca de ${m[1]}${m[2] ?? ""} est ${/haut|fort|bon/.test(m[3]!) ? "haut" : "bas"}`,
+  ],
+  // « Ma terrasse rapporte combien l'été ? » : un lieu que la caisse isole ou non, et non le midi ou le soir.
+  [
+    /^(?:ma |la |notre )?terrasse (?:me |nous )?(?:rapporte|fait|ramene|gagne) combien( .+)?$|^combien (?:me |nous )?(?:rapporte|fait|ramene) (?:ma |la |notre )?terrasse( .+)?$/,
+    (m) => `ventes en terrasse${m[1] ?? m[2] ?? ""}`,
+  ],
+  [
+    /^(?:(?:un|le|mon) client|il|une cliente|la cliente|des clients) (?:veut|voudrait|demande a|veulent|souhaite) (?:me )?(?:payer|regler) (?:en|par|avec un) cheques?$/,
+    "je peux refuser les cheques",
+  ],
+  // « Le poisson est arrivé avec 2 heures de retard ».
+  [
+    /^(?:le |la |les |l |mon |ma |mes )(?:pains?|viandes?|poissons?|legumes?|fruits|lait|boissons?|vins?|bieres?|surgeles?|colis|linge) (?:est |sont |a ete |ont ete )?(?:arrivee?s?|livree?s?|venue?s?) avec (?:\w+ ){1,3}de retard$/,
+    "la livraison est arrivee avec 2 heures de retard",
+  ],
+  // « Les heures de tout le monde la semaine dernière » : les heures de travail, et non un compte rendu.
+  [
+    /^(?:(?:donne|montre|dis|sors)(?: moi)? |je veux |il me faut )?(?:toutes )?(?:les )?heures (?:de |d |par )(?:tout le monde|chacune?|chaque (?:salarie|employe|personne)|tous(?: les (?:salaries|employes))?|mes (?:salaries|employes)|toute l equipe)( .+)?$/,
+    (m) => `heures de l equipe${m[1] ?? " cette semaine"}`,
+  ],
+  // « Ma plus grosse dépense après les salaires » : les charges hors salaires.
+  [
+    /^(?:quelle est |c est quoi |quelles sont )?(?:ma |mes |la |les )?plus (?:grosses?|grandes?) (?:charges?|depenses?|frais)(?: \w+){0,2}? (?:apres|a part|en dehors de|hormis|sans compter|sauf|hors) (?:les |des |la )?(?:salaires?|paies?|personnel|masse salariale|equipe)( .+)?$/,
+    (m) => `mes plus grosses charges hors salaires${m[1] ?? ""}`,
+  ],
+  // « Combien vaut mon restaurant si je le vends » : sa valeur, et non la simulation d'un plat.
+  [
+    /^(?:combien (?:vaut|coute|vaudrait)|(?:quel est )?le prix de|je peux vendre) (?:mon |le |notre )(?:restaurant|resto|fonds(?: de commerce)?|commerce|affaire|etablissement)(?: .+)?$/,
+    "combien vaut mon restaurant",
+  ],
   // « Fais le point sur l'équipe » : les heures, et non tout le restaurant.
   [
     /^(?:fais|donne)(?: moi)? (?:le |un )(?:point|bilan|resume) (?:sur|de) (?:l |mon |notre )?equipe( .+)?$/,

@@ -223,13 +223,26 @@ export const LIMITES: readonly {
     lien: { href: "/haccp/temperatures", label: "Voir les températures" },
   },
   {
+    mots: /(?<= |^)depuis (?:quand|combien de temps) (?:est ce que )?(?:j |je |on |nous )(?:achete|achetons|commande|travaille|travaillons|bosse|suis (?:client|avec))(?= |$)/,
+    titre: "Ancienneté d'un fournisseur",
+    texte:
+      "Je ne sais pas depuis quand vous travaillez avec un fournisseur : je ne vois que les factures enregistrées dans ALTAIR. Demandez par exemple « Combien ai-je acheté cette année, et chez qui ? ».",
+    lien: { href: "/achats/commandes", label: "Voir les commandes" },
+  },
+  {
+    mots: /(?<= |^)en retard (?:sur|pour|dans|de) (?:le |la |les |l |mes |mon |ma )?(?:paiements? (?:de |des |d )?(?:la |l )?)?(?:impots?|urssaf|tva|cotisations?|cfe|charges sociales)(?= |$)/,
+    titre: "Retard d'impôts ou de cotisations",
+    texte:
+      "Je ne peux pas le savoir : ALTAIR ne lit pas vos comptes des impôts ni de l'Urssaf. Regardez votre espace professionnel sur impots.gouv.fr et sur urssaf.fr. Pour les dates à venir, demandez « Quand payer la TVA ? ».",
+  },
+  {
     mots: /^(?:(?:peux tu|tu peux|pourrais tu) )?(?:rappell?e|rappeler|fais)(?: moi| me)? (?:de |d |penser a |que je dois )(?=\w+)|^(?:mets|ajoute|cree|programme)(?: moi)? un (?:rappel|pense bete)(?= |$)/,
     titre: "Je ne crée pas de rappel",
     texte:
       "Je lis et je calcule, mais je ne programme aucun rappel. ALTAIR affiche déjà ce qui est à payer et à faire : demandez « Qu'est-ce que j'ai à faire ? » ou « Quelles sont mes prochaines échéances ? ».",
   },
   {
-    mots: /(?<= |^)combien de temps (?!.*(?<= )(?:videos?|cameras?|videosurveillance|images?|enregistrements?)(?= |$))(?:\w+ ){0,4}(?:garder|conserver|gardes?|conserves?|tient|se garde\w*|se conserve\w*)(?= |$)|(?<= |^)(?:garder|conserver|stocker) (?:\w+ ){0,4}(?:combien de temps|a quelle temperature|(?:jusqu a|pour) (?:demain|apres demain|ce soir|lundi))(?= |$)|(?<= |^)(?:a )?(?:quelle temperature|combien) (?:on |je |nous |il faut |faut il )?(?:garde\w*|conserve\w*|stocke\w*) (?:le |la |les |l |mes |nos |un |une )|(?<= |^)temperature (?:max\w*|min\w*|ideale|legale|reglementaire|obligatoire)(?= |$)|(?<= |^)quelle temperature (?:pour|faut il pour) (?:le |la |les |l |du |de la |des )/,
+    mots: /(?<= |^)(?:date limite|dlc|duree) (?:\w+ ){0,3}(?:yaourts?|lait|creme|beurre|sauces?|fromages?|jambon|viandes?|poissons?|mayonnaise|oeufs?|bouteilles?|jus|produits?|pots?|boites?) (?:\w+ )?(?:ouverte?s?|entamee?s?)(?= |$)|(?<= |^)combien de temps (?!.*(?<= )(?:videos?|cameras?|videosurveillance|images?|enregistrements?)(?= |$))(?:\w+ ){0,4}(?:garder|conserver|gardes?|conserves?|tient|se garde\w*|se conserve\w*)(?= |$)|(?<= |^)(?:garder|conserver|stocker) (?:\w+ ){0,4}(?:combien de temps|a quelle temperature|(?:jusqu a|pour) (?:demain|apres demain|ce soir|lundi))(?= |$)|(?<= |^)(?:a )?(?:quelle temperature|combien) (?:on |je |nous |il faut |faut il )?(?:garde\w*|conserve\w*|stocke\w*) (?:le |la |les |l |mes |nos |un |une )|(?<= |^)temperature (?:max\w*|min\w*|ideale|legale|reglementaire|obligatoire)(?= |$)|(?<= |^)quelle temperature (?:pour|faut il pour) (?:le |la |les |l |du |de la |des )/,
     titre: "Conserver un produit",
     texte:
       "Je ne donne pas de durée ni de température de conservation : l'étiquette du fabricant et votre plan de maîtrise sanitaire font foi. Les étiquettes d'ALTAIR suivent vos produits ouverts et leur date limite.",
@@ -332,7 +345,7 @@ export const LIMITES: readonly {
     lien: { href: "/finance/masse-salariale", label: "Voir la masse salariale" },
   },
   {
-    mots: /(?<= |^)si (?:je|on) (?:le|la|les) (?:vends?|vendais|vendait|met|mets|supprime|retire|enleve)(?= |$)/,
+    mots: /^(?!.*(?<= |^)(?:restaurant|resto|fonds|commerce|affaire|etablissement)(?= |$)).*(?<= |^)si (?:je|on) (?:le|la|les) (?:vends?|vendais|vendait|met|mets|supprime|retire|enleve)(?= |$)/,
     titre: "Simulation sur un seul plat",
     texte:
       "Je ne simule pas un changement sur un seul plat. Je sais calculer une hausse ou une baisse de toute la carte, par exemple « si j'augmente mes prix de 5 % ». Pour un plat, ouvrez sa fiche technique : la marge y suit le prix que vous écrivez.",
