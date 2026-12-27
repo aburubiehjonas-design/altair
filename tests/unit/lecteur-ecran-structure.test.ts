@@ -33,6 +33,18 @@ describe("structure lue par un lecteur d'écran", () => {
     expect(where(/<pre\b(?=[^>]*overflow-)(?![^>]*tabIndex)[^>]*>/g)).toEqual([]);
   });
 
+  it("une fenêtre écrite à la main fait entrer le clavier dedans", () => {
+    const oubli = files.filter(
+      ({ source }) => /^\s*role="dialog"/m.test(source) && !/<(?:DialogKeyboard|VoletKeyboard)\b/.test(source),
+    );
+    expect(oubli.map((x) => x.f)).toEqual([]);
+  });
+
+  it("aucun bouton dans le titre d'un repli, aucun texte blanc trop pâle sur le site", () => {
+    expect(where(/<summary\b(?:(?!<\/summary>)[\s\S])*?<(?:button|a|input|select)\b/g)).toEqual([]);
+    expect(where(/<p className="[^"]*text-white\/(?:[1-4]\d|50)\b/g)).toEqual([]);
+  });
+
   it("les couleurs d'absence restent lisibles (contraste d'au moins 4,5)", () => {
     const faibles = Object.entries(GRID_CODES).filter(([, { bg, fg }]) => {
       const [clair, fonce] = [luminance(bg), luminance(fg)].sort((a, b) => b - a);

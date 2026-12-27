@@ -328,7 +328,7 @@ function MenuCards({ items }: { items: readonly { href: string; label: string; h
 function DrawerGroup({ title, links }: { title: string; links: readonly { href: string; label: string }[] }) {
   return (
     <div>
-      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/45">{title}</p>
+      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/60">{title}</p>
       <ul className="mt-2">
         {links.map((l) => (
           <li key={l.href}>

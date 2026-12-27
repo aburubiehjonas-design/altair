@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled], [type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
@@ -59,4 +59,23 @@ export function DialogKeyboard({ escape = true }: { escape?: boolean }) {
     };
   }, [escape]);
   return <span ref={ref} hidden />;
+}
+
+/** La même chose pour une fenêtre posée dans un `<details>` : elle est dans la page avant d'être ouverte, le clavier n'y entre qu'à l'ouverture. */
+export function VoletKeyboard() {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const volet = ref.current?.closest("details");
+    if (!volet) return;
+    const suivre = () => setOpen(volet.open);
+    suivre();
+    volet.addEventListener("toggle", suivre);
+    return () => volet.removeEventListener("toggle", suivre);
+  }, []);
+  return (
+    <span ref={ref} hidden>
+      {open && <DialogKeyboard />}
+    </span>
+  );
 }
