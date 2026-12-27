@@ -62,6 +62,7 @@ describe("Notifications Achats", () => {
       "commande_a_valider",
       "commande_validee",
       "commande_refusee",
+      "commande_annulee",
     ])
       expect(categoryOf(k).code).toBe("achats");
     expect(resolveEnabled("achats", "push", undefined)).toBe(true);
