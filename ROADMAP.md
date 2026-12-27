@@ -19,6 +19,12 @@
 
 **27/12/2026 (v0.11810.0)** : Aide, audit 360°, tours 90 à 92 : confier un avis à un collègue, 85 questions nouvelles, guides du salarié rejoués.
 **27/12/2026 (v0.2807)** : Cybersécurité, tours 115 à 117 : une commande validée, un planning publié et un produit créé depuis une facture s'enregistrent en une seule fois.
+**27/12/2026 (v0.2823.0)** : Aide, audit 360°, tours 99 à 101 : une quarantaine de gestes de direction menés jusqu'à l'enregistrement, seize guides complétés, un guide nouveau (livraison reportée), une centaine de questions nouvelles.
+
+**27/12/2026 (v0.12310.0)** : Aide, audit 360°, tours 96 à 98 : gestes du responsable menés jusqu'au bout, huit guides complétés, 61 questions nouvelles.
+
+**27/12/2026 (v0.12010.0)** : Aide, audit 360°, tours 93 à 95 : guides rangés par thème, étapes lues à voix haute, signature et pointage du salarié corrigés après essai.
+
 
 **27/12/2026 (v0.2770)** : Marketing, tour 68 : une allergie notée est dite aussi à qui voit les réservations sans voir les fiches clients.
 
