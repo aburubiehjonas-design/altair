@@ -133,6 +133,13 @@ const NOMS_COMPARES: Partial<Record<IntentionId, string>> = {
   charges: "charges",
 };
 
+const TON_ESTIMATION = seule(
+  "(?:quelle est |c est quoi )?(?:ton|votre|l|une) estimation(?: (?:d |de )?altair)?|(?:selon|d apres|pour) (?:toi|vous|altair)",
+);
+/** La réponse du comptable ne garde pas de sujet, seulement sa question : « et ton estimation ? » la reprend (C19-312). */
+export const estimationDemandee = (texte: string, precision: string | null | undefined) =>
+  TON_ESTIMATION.test(texte) && /(?<= |^)(?:resultat|benefice)(?= |$).* comptable(?= |$)/.test(precision ?? "");
+
 const SUITES: readonly Suite[] = [
   // « Le CA de lundi et mardi dernier », puis « ça fait combien d'écart ? » : ces deux jours comparés (CA15-135).
   {
@@ -146,6 +153,17 @@ const SUITES: readonly Suite[] = [
         ? `compare ${/couvert/.test(a.derniere!) ? "les couverts de " : ""}${m[1]}${m[2] ?? m[4] ?? ""} et ${m[3]}${m[4] ?? ""}`
         : null;
     },
+  },
+  // « Résultat du comptable pour novembre », puis « et ton estimation ? » ; et l'inverse (C19-312).
+  {
+    mots: TON_ESTIMATION,
+    apres: ["resultat"],
+    question: avec("resultat estime"),
+  },
+  {
+    mots: seule("(?:(?:selon|d apres|chez|pour|celui (?:de|du)) )?(?:le |mon |du )?comptable|en comptabilite"),
+    apres: ["resultat"],
+    question: avec("resultat net du comptable"),
   },
   // « Mes charges », « mon résultat », puis « et par rapport à novembre ? » : la même chose, comparée.
   {

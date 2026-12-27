@@ -3,6 +3,7 @@
  * un lieu (« en terrasse »), une personne (« le salaire de Camille »). Un total donné à la place, sans le dire, serait faux :
  * la réponse filtre les ventes sur ce mot, ou écrit qu'elle n'a pas pu en tenir compte.
  */
+import { CARD_METHOD, CASH_METHOD, VOUCHER_METHOD } from "@/lib/finance/payment-kind";
 import { JUSTES, VOCABULAIRE, type IntentionId } from "./intentions";
 import { borneEcrite } from "./bornes";
 import { MOTS_DE_PERIODE, seulementPeriode } from "./periode";
@@ -142,13 +143,10 @@ export function lieuDemande(texte: string): string | null {
 }
 
 const PAIEMENTS = {
-  "carte bancaire": [/cartes?(?: bancaires?| bleues?)?|cb/, /carte|cb|visa|mastercard|amex/],
-  espèces: [/especes|liquide|cash/, /espece|liquide|cash/],
+  "carte bancaire": [/cartes?(?: bancaires?| bleues?)?|cb/, CARD_METHOD],
+  espèces: [/especes|liquide|cash/, CASH_METHOD],
   chèque: [/cheques?(?! (?:dejeuners?|vacances))/, /^cheques?(?! (?:dejeuner|vacance))/],
-  "titre restaurant": [
-    /(?:tickets?|titres?|cheques?) (?:restaurants?|resto|dejeuners?)|swile|edenred/,
-    /titre|ticket|dejeuner|swile|edenred|sodexo|pluxee|\btr\b/,
-  ],
+  "titre restaurant": [/(?:tickets?|titres?|cheques?) (?:restaurants?|resto|dejeuners?)|swile|edenred/, VOUCHER_METHOD],
   virement: [/virements?/, /virement/],
 } as const;
 const CANAUX = {
