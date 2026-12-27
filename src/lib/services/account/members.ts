@@ -29,6 +29,7 @@ import { findProfile, profilePermissions } from "@/lib/auth/job-profiles";
 import { withoutOrphans } from "@/lib/auth/permission-catalog";
 import {
   MODULE_ROLES,
+  accessGap,
   describeModuleRoles,
   moduleRolesOf,
   normalizeModuleRoles,
@@ -166,6 +167,17 @@ const noticeDirectionAccess = (tx: Parameters<typeof noticeOwners>[0], ctx: Acce
     body: "Cette personne a maintenant des droits étendus sur votre compte. Si ce n'était pas voulu, retirez cet accès dans Réglages › Équipe et accès, puis changez votre mot de passe.",
     href: "/administration/membres",
   });
+
+/** Accès de direction retiré par un collègue (C16-267) : l'ouverture s'annonçait, pas le retrait. Rien quand un propriétaire agit. */
+const noticeDirectionLost = async (tx: Tx, ctx: AccessContext, name: string) =>
+  ctx.role === "owner"
+    ? undefined
+    : noticeOwners(tx, ctx.organizationId, {
+        kind: "acces_direction_retire",
+        title: `Accès de direction retiré à ${name}`,
+        body: "Cette personne n'a plus ses droits étendus sur votre compte. Si ce n'était pas voulu, rendez-lui son accès dans Réglages › Équipe et accès.",
+        href: "/administration/membres",
+      });
 
 /** Un administrateur limité à certains établissements ne donne pas « tous les établissements » et reste dans son périmètre. */
 async function checkScope(ctx: AccessContext, d: z.infer<typeof memberSchema>, dbx: DB) {
@@ -639,8 +651,14 @@ export async function updateMember(
     const prev = await assertAccessShown(tx, before.m, shown);
     // Les accès personnalisés restent, ramenés au nouveau rôle (un ajout déjà compris dans le rôle disparaît).
     // Rôles par module : les droits sont exactement ceux des modules choisis ; en quittant ce rôle, ils ne suivent pas.
-    const custom =
-      d.role === "module"
+    // Mêmes modules (seul un restaurant change) : le réglage fin du propriétaire reste, il s'effaçait sans un mot (C12-270).
+    const sameModules =
+      d.role === "module" &&
+      before.m.role === "module" &&
+      moduleGrants(d).join() === permissionsForModuleRoles(moduleRolesOf(before.m)).join();
+    const custom = sameModules
+      ? { added: before.m.permissionsAdded as Permission[], removed: before.m.permissionsRemoved as Permission[] }
+      : d.role === "module"
         ? { added: moduleGrants(d), removed: [] as Permission[] }
         : before.m.role === "module"
           ? { added: [] as Permission[], removed: [] as Permission[] }
@@ -701,11 +719,10 @@ export async function updateMember(
       },
     });
     await noticeAccess(tx, ctx, before.m.userId, "Vos accès ont changé", d.role as Role, ests);
-    if (
-      opensAccess(d.role, custom.added, custom.removed) &&
-      !opensAccess(before.m.role, before.m.permissionsAdded, before.m.permissionsRemoved)
-    )
-      await noticeDirectionAccess(tx, ctx, before.displayName);
+    const opened = opensAccess(before.m.role, before.m.permissionsAdded, before.m.permissionsRemoved);
+    const opens = opensAccess(d.role, custom.added, custom.removed);
+    if (opens && !opened) await noticeDirectionAccess(tx, ctx, before.displayName);
+    if (opened && !opens) await noticeDirectionLost(tx, ctx, before.displayName);
     return true;
   });
 }
@@ -790,6 +807,8 @@ export async function removeMember(
       entityId: membershipId,
       before: { userId: m.m.userId, role: m.m.role, email: m.email },
     });
+    if (opensAccess(m.m.role, m.m.permissionsAdded, m.m.permissionsRemoved))
+      await noticeDirectionLost(tx, ctx, m.displayName);
   });
 }
 
@@ -939,14 +958,15 @@ export async function getMemberAccess(ctx: AccessContext, membershipId: string, 
   if (ctx.role !== "owner") throw new MemberError("Seul le propriétaire personnalise les accès d'une personne.");
   const m = await loadMember(ctx, membershipId, dbx);
   const role = m.m.role as Role;
+  const { base, added, removed } = accessGap(role, m.m.permissionsAdded, m.m.permissionsRemoved);
   return {
     id: m.m.id,
     name: m.displayName,
     email: m.email,
     role,
-    roleDefaults: [...ROLE_PERMISSIONS[role]] as Permission[],
-    added: m.m.permissionsAdded as Permission[],
-    removed: m.m.permissionsRemoved as Permission[],
+    roleDefaults: base,
+    added,
+    removed,
   };
 }
 
@@ -1033,9 +1053,17 @@ export async function applyJobProfile(ctx: AccessContext, membershipId: string, 
   return setMemberPermissions(ctx, membershipId, profilePermissions(p), dbx, { code: p.code, label: p.label }, m.role);
 }
 
-/** Revenir aux droits du rôle, sans accès personnalisé. */
-export async function resetMemberPermissions(ctx: AccessContext, membershipId: string, dbx: DB = defaultDb) {
+/** Revenir aux droits du rôle, ou des modules affichés, sans accès personnalisé. */
+export async function resetMemberPermissions(
+  ctx: AccessContext,
+  membershipId: string,
+  dbx: DB = defaultDb,
+  /** `accessFingerprint` de l'accès affiché : les modules retirés entre-temps ne reviennent pas. */
+  shown?: string,
+) {
   assertNotAssistance((m) => new MemberError(m));
   const m = await getMemberAccess(ctx, membershipId, dbx);
-  return setMemberPermissions(ctx, membershipId, m.roleDefaults, dbx, undefined, m.role);
+  if (!m.roleDefaults.length)
+    throw new MemberError("Cette personne n'a plus aucun module complet : choisissez ses modules dans « Accès ».");
+  return setMemberPermissions(ctx, membershipId, m.roleDefaults, dbx, undefined, m.role, shown);
 }

@@ -8,7 +8,7 @@
  * comme les accès personnalisés du propriétaire. Le menu, les onglets et chaque page suivent ces droits réels
  * (src/lib/shell/navigation.ts). Règles pures, sans base.
  */
-import { effectivePermissions, type Permission } from "./permissions";
+import { effectivePermissions, ROLE_PERMISSIONS, type Permission, type Role } from "./permissions";
 import type { PackCode } from "@/lib/modules/packs";
 
 export const MODULE_ROLE_LEVELS = ["aucun", "lecture", "modification"] as const;
@@ -139,6 +139,25 @@ export function moduleRolesOf(m: {
     else if (def.read.every((p) => perms.has(p))) out[def.code] = "lecture";
   }
   return out;
+}
+
+/**
+ * Écart entre l'accès d'une personne et celui de son rôle, montré dans « Réglage fin ». Pour des rôles par module, `base` est
+ * ce que donnent les modules affichés : le rôle « module » n'a aucun droit propre, et comparer à lui faisait passer tout
+ * l'accès pour un ajout, que « Revenir aux accès du rôle » retirait en entier (C12-269).
+ */
+export function accessGap(
+  role: Role,
+  permissionsAdded: readonly string[] | null,
+  permissionsRemoved: readonly string[] | null,
+): { base: Permission[]; added: Permission[]; removed: Permission[] } {
+  const base: Permission[] =
+    role === "module"
+      ? permissionsForModuleRoles(moduleRolesOf({ permissionsAdded, permissionsRemoved }))
+      : [...ROLE_PERMISSIONS[role]];
+  const given = new Set(base);
+  const now = effectivePermissions(role, permissionsAdded ?? [], permissionsRemoved ?? []);
+  return { base, added: [...now].filter((p) => !given.has(p)).sort(), removed: base.filter((p) => !now.has(p)).sort() };
 }
 
 /** « HACCP · lecture et modification », pour les listes et l'e-mail d'invitation. */

@@ -540,6 +540,7 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 ### FIN-PROFIT-003 — détail à l'heure
 - CA HT de l'heure = ventes dont l'heure tombe dans l'heure ; ventes sans heure comptées dans le jour seulement (signalé).
 - Coût des marchandises de l'heure = CA de l'heure × (coût du jour ÷ CA du jour) ; masse salariale = masse du jour × minutes de présence de l'heure ÷ minutes de présence du jour (shifts assignés, non-venus et salariés absents exclus, heures réelles si validés ; à parts égales sur les heures de vente sans présence) ; autres charges = charges du jour ÷ heures ouvertes (présence ou ventes). Répartition au centime par plus fort reste (§ allocation). Journée de 5 h à 4 h.
+- Coût inconnu ce jour-là (marchandises, masse salariale ou autres charges) : « Donnée manquante » dans chaque heure, jamais 0 €, et le bénéfice est dit surestimé. Bénéfice du jour manquant : bénéfice de chaque heure manquant (C19-361).
 
 ### FIN-FEES-001 — commissions et redevances estimées
 - Règle × ventes concernées de chaque jour. Une charge réelle du même poste remplace l'estimation des jours qu'elle couvre : si son fournisseur ou son libellé nomme une plateforme (« Uber »), elle ne remplace que la règle de cette plateforme, ou à défaut les règles qui n'en nomment aucune (« Livraison ») ; sans nom connu, elle remplace toutes les règles du poste, pour ne jamais compter deux fois (`estimateFees`, C19-103 et C19-106).

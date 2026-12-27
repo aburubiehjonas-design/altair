@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { calculDemande, phraseDuCalcul, relireEcart, suiteDuCalcul, type Calcul } from "@/lib/ialtair/calculs";
 import { relireRaccourci } from "@/lib/ialtair/raccourcis";
 import { lirePeriode } from "@/lib/ialtair/periode";
+import { normaliser } from "@/lib/ialtair/texte";
 
 const JEUDI = "2026-12-24";
 const annee = lirePeriode("cette annee", JEUDI);
@@ -254,5 +255,22 @@ describe("calculs", () => {
     );
     expect(relireRaccourci("est ce que mes ventes de vin baissent")).toBe("mes ventes de vin");
     expect(relireRaccourci("est ce que je paie trop cher le beurre")).toBe("prix du beurre");
+  });
+});
+
+describe("bénéfice visé, dit autrement (C19-363)", () => {
+  it.each([
+    ["quel ca pour gagner 5000 € par mois", "gagner", "5000"],
+    ["quel chiffre d'affaires pour un bénéfice de 5 000 €", "gagner", "5000"],
+    ["quel ca faire pour dégager 4000 euros de bénéfice", "gagner", "4000"],
+  ])("« %s »", (q, genre, cible) => {
+    expect(calculDemande(normaliser(q), "2026-12-24")).toMatchObject({ genre, cible });
+  });
+  it("« de plus » : seulement les ventes en plus", () => {
+    expect(calculDemande(normaliser("combien de couverts pour gagner 5000 € de plus par mois"), "2026-12-24")).toEqual({
+      genre: "financer",
+      montant: "5000",
+      salaire: false,
+    });
   });
 });

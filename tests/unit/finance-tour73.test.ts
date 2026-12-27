@@ -69,6 +69,10 @@ describe("coûts pas encore connus", () => {
     ]);
     expect(missingCosts(ligne("4267.47", "0.00", null, "700.00"), avant)).toEqual(["salaires"]);
     expect(missingCosts(ligne("4267.47", null, null, null), ligne("5000.00", null, null, null))).toEqual([]);
+    // Aucune charge connue : le bénéfice est « Donnée manquante », il n'est pas « trop beau » (C19-360).
+    expect(missingCostsText(["marchandises"], false)).toBe(
+      "Pas encore de chiffre pour : marchandises. Le bénéfice ne peut pas encore être estimé.",
+    );
     expect(missingCostsText(["marchandises", "salaires"])).toBe(
       "Pas encore de chiffre pour : marchandises, salaires. Le bénéfice est donc trop beau.",
     );

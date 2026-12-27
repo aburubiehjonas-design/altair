@@ -1089,7 +1089,7 @@ function pennylaneWarnings(skipped: readonly PennylaneSkipped[], period: Period,
   const unsorted = sum(["uncategorized", "unmapped", "no_category"]);
   if (unsorted.n)
     out.push(
-      `${pluriel(unsorted.n, "facture Pennylane non catégorisée", "factures Pennylane non catégorisées")} ou à ranger (${fmt(unsorted.total)} € HT) : non comptées, le résultat est surestimé. Catégorisez-les dans Pennylane ou rangez la catégorie dans Finance › Catégories Pennylane.`,
+      `${pluriel(unsorted.n, "facture Pennylane non catégorisée", "factures Pennylane non catégorisées")} ou à ranger (${fmt(unsorted.total)} € HT) : non ${accord(unsorted.n, "comptée")}, le résultat est surestimé. ${accord(unsorted.n, "Catégorisez-la", "Catégorisez-les")} dans Pennylane ou rangez la catégorie dans Finance › Catégories Pennylane.`,
     );
   const noHt = sum(["no_ht"]);
   if (noHt.n)
