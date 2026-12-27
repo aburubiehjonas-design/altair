@@ -40,6 +40,7 @@ import { OcrError, ocrDocument, type OcrMime } from "@/lib/ocr/tesseract";
 import { parseLabelText, type LabelRead } from "@/lib/haccp/label-text";
 import { BarcodeError, normalizeBarcode } from "@/lib/stock/barcode";
 import { uniteDuCarton } from "@/lib/stock/gs1";
+import { optLot } from "@/lib/services/haccp/haccp-commun";
 import { motifSaisi } from "@/lib/format/motif";
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -85,7 +86,7 @@ export const traceSchema = z.object({
     .refine((v) => v === null || isCalendarDay(v), "DLC invalide")
     .refine((v) => v === null || !dlcTropLoin(v), DLC_TROP_LOIN),
   usage: z.enum(TRACE_USAGES.map((u) => u.code) as [TraceUsage, ...TraceUsage[]], { message: "Utilisation invalide" }),
-  lotNumber: optText(60),
+  lotNumber: optLot,
   allergens: z.array(z.enum(ALLERGEN_CODES)).max(14).default([]),
   productionName: optText(120),
   comment: optText(500),

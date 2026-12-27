@@ -32,7 +32,7 @@ import { membersWith } from "@/lib/services/core/notification-commun";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { HaccpError } from "@/lib/haccp/errors";
 import { motifSaisi } from "@/lib/format/motif";
-import { isUuid, optText, optTemp, parisDay } from "@/lib/services/haccp/haccp-commun";
+import { isUuid, optLot, optText, optTemp, parisDay } from "@/lib/services/haccp/haccp-commun";
 import { getReceptionControl } from "@/lib/services/haccp/haccp-livraisons-lecture";
 
 /* ──────────────── Contrôles à réception ──────────────── */
@@ -109,7 +109,7 @@ export const receptionSchema = z.object({
           .transform((v) => v || null)
           .refine((v) => v === null || isCalendarDay(v), "DLC invalide")
           .refine((v) => v === null || !dlcTropLoin(v), DLC_TROP_LOIN),
-        lotNumber: optText(60),
+        lotNumber: optLot,
         /** Quantité reçue en unité de stock (facultative) : avec un produit et une DLC, crée le lot à date limite du stock (v0.136). */
         quantity: z
           .string()

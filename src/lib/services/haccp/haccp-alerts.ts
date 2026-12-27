@@ -10,6 +10,7 @@
  */
 import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
+import { lotDuCode } from "@/lib/stock/gs1";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -44,7 +45,7 @@ const recallSchema = z.object({
   /** Site où ouvrir l'écart si le lot n'est retrouvé nulle part (défaut : tous les sites donnés). */
   fallbackEstablishmentId: z.string().uuid("Établissement invalide").optional().nullable(),
   product: z.string().trim().min(2, "Nom du produit obligatoire").max(120),
-  lot: z.string().trim().min(2, "N° de lot obligatoire").max(60),
+  lot: z.string().trim().min(2, "N° de lot obligatoire").max(60).transform(lotDuCode),
   supplier: optText(120),
   reason: optText(300),
 });

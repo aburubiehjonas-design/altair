@@ -116,3 +116,12 @@ export function uniteDuCarton(gtin: string): string | null {
   const body = gtin.slice(1, 13);
   return body + gs1CheckDigit(body);
 }
+
+/**
+ * N° de lot tapé par une douchette (tour 148) : pointée sur le champ « N° de lot » ou sur la recherche, elle y écrit tout le code
+ * du carton. Seul le lot compte, sinon un rappel ne retrouvait jamais ce produit. Tout autre texte est rendu tel quel.
+ */
+export function lotDuCode(v: string): string {
+  const lu = lireGs1(v);
+  return lu?.gtin && lu.lot ? lu.lot : v;
+}

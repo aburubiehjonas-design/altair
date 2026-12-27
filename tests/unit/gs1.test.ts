@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { gs1CheckDigit } from "@/lib/stock/barcode";
-import { lireGs1, uniteDuCarton } from "@/lib/stock/gs1";
+import { lireGs1, lotDuCode, uniteDuCarton } from "@/lib/stock/gs1";
 
 const GS = "\u001d";
 const carton = "1301762042200" + gs1CheckDigit("1301762042200");
@@ -45,5 +45,11 @@ describe("étiquette GS1 d'un carton (appli HACCP, tour 147)", () => {
     expect(uniteDuCarton(carton)).toBe("3017620422003");
     expect(uniteDuCarton("3017620422003")).toBeNull();
     expect(uniteDuCarton("9" + carton.slice(1))).toBeNull();
+  });
+
+  it("douchette pointée sur un champ « lot » : seul le lot reste, un lot ordinaire n'est jamais touché", () => {
+    expect(lotDuCode(`01${carton}1727011510L4502B`)).toBe("L4502B");
+    for (const lot of ["L4502B", "3017620422003", "2027011510", "10-4502", `01${carton}17270115`, ""])
+      expect(lotDuCode(lot)).toBe(lot);
   });
 });
