@@ -582,6 +582,8 @@ export async function refreshSocialStats(
     const conn = await activeConnection(r.organizationId, r.establishmentId, dbx);
     if (!conn) continue;
     const stats = { ...r.stats };
+    // Seule la marque est écrite : un nouvel essai sur l'autre réseau peut remplir `external` pendant cette lecture.
+    let external: SQL = sql`${P.external}`;
     for (const [net, ext] of Object.entries(r.external)) {
       if (net !== "instagram" && net !== "facebook") continue;
       try {
@@ -589,11 +591,16 @@ export async function refreshSocialStats(
           net === "instagram"
             ? await instagramStats(conn, ext.id, fetcher, r.kind)
             : await facebookStats(conn, ext.id, fetcher);
+        if (ext.retiree) external = sql`${external} #- ARRAY[${net}, 'retiree']::text[]`;
       } catch (e) {
+        // Retirée sur le réseau, par une personne ou par Meta : ALTAIR la disait encore « publiée » (tour 92). Une story, elle,
+        // disparaît toute seule après 24 h.
+        if (e instanceof MetaError && e.gone && !ext.retiree && r.kind !== "story")
+          external = sql`jsonb_set(${external}, ARRAY[${net}, 'retiree']::text[], to_jsonb(${now.toISOString()}::text), true)`;
         if (!(e instanceof MetaError)) console.error("[réseaux sociaux] statistiques", r.id, e);
       }
     }
-    await dbx.update(P).set({ stats, statsAt: now }).where(eq(P.id, r.id));
+    await dbx.update(P).set({ stats, statsAt: now, external }).where(eq(P.id, r.id));
     n++;
   }
   return n;
