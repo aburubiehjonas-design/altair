@@ -16,6 +16,7 @@ import { budgetBoard } from "@/lib/services/purchasing/purchase-budgets";
 import {
   SITES_MAX,
   absent,
+  achatsIncomplets,
   avecSite,
   blocChiffres,
   lienPeriode,
@@ -51,6 +52,23 @@ async function resultatAvec(d: Demande, variation: D): Promise<{ texte: string; 
       ...manque(result),
       "Résultat estimé avant impôt : les marchandises et les commissions suivent les ventes, le loyer et les salaires ne bougent pas.",
     ],
+  };
+}
+
+/**
+ * Après un changement des prix de x %, les ventes en plus (baisse) ou en moins (hausse) qui gardent le même résultat (C19-348) :
+ * x ÷ (marge − x) ou x ÷ (marge + x), la marge étant ce qui reste de 100 € vendus après marchandises et commissions. Null sans le droit ou sans marge connue ; « impossible » si la marge disparaît.
+ */
+async function clientsPourLeMemeResultat(d: Demande, variation: D): Promise<{ dit: string; part: D | null } | null> {
+  if (!hasPermission(d.ctx, "finance.view")) return null;
+  const p = moisFini(d);
+  const { breakEven, result } = await profitability(d.ctx, d.ids, p.period, {});
+  const taux = breakEven.contributionMarginRate;
+  if (absent(taux) || achatsIncomplets(result)) return null;
+  const marge = new D(taux.value!).times(taux.unit === "percent" ? 1 : 100);
+  return {
+    dit: p.dit,
+    part: marge.plus(variation).gt(0) ? variation.abs().div(marge.plus(variation)).times(100) : null,
   };
 }
 
@@ -113,9 +131,20 @@ export async function simulation(d: Demande, s: Exclude<Simulation, { genre: "pr
       enPlus && !absent(v.couverts)
         ? new D(v.couverts.value!).times(enPlus).div(100).toDecimalPlaces(0, D.ROUND_UP).toNumber()
         : null;
+    const garder = taux.isZero() ? null : await clientsPourLeMemeResultat(d, taux);
+    const demandeClients = /(?<= |^)(?:clients?|couverts?|monde|ventes? en (?:plus|moins)|compenser)(?= |$)/.test(
+      d.texte,
+    );
+    const plusDeClients = !garder
+      ? null
+      : garder.part
+        ? taux.gt(0)
+          ? `Votre résultat resterait le même avec environ ${pct(garder.part)} de clients en moins, d'après votre marge de ${garder.dit}.`
+          : `Pour garder le même résultat, il faudrait environ ${pct(garder.part)} de clients en plus, d'après votre marge de ${garder.dit}.`
+        : "Avec cette baisse, chaque vente vous ferait perdre de l'argent : aucun nombre de clients ne la rattrape.";
     return blocChiffres(sujet, d, p, {
       ...base,
-      texte: `Avec des prix ${s.sens > 0 ? "plus hauts" : "plus bas"} de ${pct(new D(s.nombre))} et les mêmes ventes, vous auriez fait ${formatEUR(s.sens > 0 ? effet : effet.negate())} HT ${s.sens > 0 ? "de plus" : "de moins"} en 4 semaines.`,
+      texte: `${demandeClients && plusDeClients ? `${plusDeClients} ` : ""}Avec des prix ${s.sens > 0 ? "plus hauts" : "plus bas"} de ${pct(new D(s.nombre))} et les mêmes ventes, vous auriez fait ${formatEUR(s.sens > 0 ? effet : effet.negate())} HT ${s.sens > 0 ? "de plus" : "de moins"} en 4 semaines.`,
       points: recul
         ? [
             `Votre CA reste gagnant tant que vous ne perdez pas plus de ${pct(recul)} de vos ventes.`,
@@ -124,7 +153,12 @@ export async function simulation(d: Demande, s: Exclude<Simulation, { genre: "pr
         : enPlus
           ? [
               `Pour garder le même CA, il faudrait ${pct(enPlus)} de clients en plus${couverts ? `, soit ${pluriel(couverts, "couvert")} de plus en 4 semaines` : ""}.`,
-              "Ces clients en plus demandent aussi des marchandises : pour garder le même résultat, il en faut davantage.",
+              ...(demandeClients && plusDeClients
+                ? []
+                : [
+                    plusDeClients ??
+                      "Ces clients en plus demandent aussi des marchandises : pour garder le même résultat, il en faut davantage.",
+                  ]),
             ]
           : [],
       chiffres: [{ figure: v.ca }],

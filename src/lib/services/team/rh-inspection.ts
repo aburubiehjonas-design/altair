@@ -203,11 +203,12 @@ export async function rhInspectionCheck(
     ).length;
     const nDpae = count(e.id, "dpae"),
       nContract = count(e.id, "contrat");
-    const pieceOf = (root: (typeof stays)[number]["root"], last: (typeof stays)[number]["last"]) => {
+    const pieceOf = ({ root, last, exit }: (typeof stays)[number]) => {
       const mySigs = sigs.filter((s) => s.employeeId === e.id && s.contractId === root.id);
       return employeePieces({
         contractKind: root.kind,
         hiredOn: root.startDate,
+        leftOn: exit,
         registerGaps: registerGaps({
           birthDate: e.birthDate,
           nationality: e.nationality,
@@ -253,7 +254,7 @@ export async function rhInspectionCheck(
       }).filter((x) => x.code !== "visite" || inspector === "inspection_travail"); // le suivi médical relève de l'inspection du travail
     };
     const { root, last, entry, exit } = stays[0]!;
-    const pieces = mergeHirePieces(stays.map((s) => ({ hiredOn: s.root.startDate, pieces: pieceOf(s.root, s.last) })));
+    const pieces = mergeHirePieces(stays.map((s) => ({ hiredOn: s.root.startDate, pieces: pieceOf(s) })));
     return {
       id: e.id,
       name: `${e.firstName} ${(e.lastName || e.birthName).toUpperCase()}`.trim(),

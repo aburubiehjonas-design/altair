@@ -36,6 +36,7 @@ import { mfaAvailableFor } from "@/lib/auth/permissions";
 import { accountOverview } from "@/lib/services/account/my-account";
 import { LogoutButton, MyDataGroup, NameRow, OwnerForm, PhotoRow, DevicesRow } from "./compte-lignes";
 import { storeAppAllows, storeAppDesktopOnly, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
+import { lieux } from "@/lib/format/lieux";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Mon compte" };
@@ -280,7 +281,7 @@ export default async function ProfilePage({
                 label="Mes restaurants"
                 hint={
                   ests.length
-                    ? ests.map(({ e }) => e.name).join(", ")
+                    ? lieux(ests.map(({ e }) => e.name))
                     : "Sociétés, restaurants, adresses, mentions employeur"
                 }
                 value={ests.length ? pluriel(ests.length, "restaurant") : undefined}

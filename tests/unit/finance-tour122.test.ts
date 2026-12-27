@@ -49,4 +49,14 @@ describe("Tour 122 : milliers écrits avec un point, « k » ou « million »", 
     expect(lu("−5")).toBe("-5");
     expect(lu("+ 12,5 %")).toBe("12.5");
   });
+
+  it.each([
+    ["tva sur 150 € ttc à 20 %", "25,00 € de TVA dans 150,00 € TTC à 20 %."],
+    ["150 € ttc à 20 % ça fait combien de tva", "25,00 € de TVA dans 150,00 € TTC à 20 %."],
+    ["tva sur 100 € ht à 10 %", "10,00 € de TVA à ajouter à 100,00 € HT à 10 %."],
+    ["ht de 22 € à 10 %", "22,00 € TTC font 20,00 € HT avec une TVA de 10 %."],
+    ["22 € ttc à 10 % en ht", "22,00 € TTC font 20,00 € HT avec une TVA de 10 %."],
+  ])("%s", (q, attendu) => {
+    expect(calculette(normaliser(q))?.texte.replace(/[\u202f\u00a0]/g, " ")).toBe(attendu);
+  });
 });

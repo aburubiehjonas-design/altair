@@ -596,7 +596,8 @@ async function enregistrerReservation(
     await notify(tx, p.s.organizationId, ids, {
       kind: "reservation_en_ligne",
       title: `Réservation en ligne${status === "en_attente" ? " à confirmer" : ""} : ${made.reservation.name}, ${d.covers} pers.`,
-      body: `${frDay} à ${d.time.replace(":", " h ")} · ${p.e.name}`,
+      // Le message lui-même reste dans la réservation : il peut parler de santé (C04-316).
+      body: `${frDay} à ${d.time.replace(":", " h ")} · ${p.e.name}${d.request ? " · Message du client à lire" : ""}`,
       href: reservationNoticeHref(p.e.id, d.day),
     });
     // Accords du client et accusé de réception avec la réservation (C16-218) : après une coupure, le client qui recommençait

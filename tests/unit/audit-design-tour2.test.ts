@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { lirePage } from "../lire-page";
 
 // Audit design, tour 2 : une seule pastille « sélectionnée » (fond bleu clair), le bleu plein reste aux boutons principaux.
 const CHIPS = [
@@ -14,7 +14,7 @@ const CHIPS = [
 
 describe("audit design tour 2 : pastilles", () => {
   it.each(CHIPS)("%s : pastille sélectionnée en bleu clair, 32 px au bureau", (file) => {
-    const src = readFileSync(file, "utf8");
+    const src = lirePage(file);
     expect(src).toContain("bg-accent-soft font-semibold text-accent");
     expect(src).not.toMatch(/"border-accent bg-accent text-white"|"bg-fg text-white"|"border-fg bg-fg text-white"/);
     expect(src).toMatch(
