@@ -4,7 +4,11 @@ import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { marketingToday } from "@/lib/services/marketing/today";
-import { closedElsewhere, openOnGoogle } from "@/lib/services/reservations/reservations-fermetures";
+import {
+  closedElsewhere,
+  closedWeekdaysBookable,
+  openOnGoogle,
+} from "@/lib/services/reservations/reservations-fermetures";
 import { closeDays, createDefaultServices } from "@/lib/services/reservations/reservations-services";
 import { saveOnlineSettings } from "@/lib/services/reservations/online-booking";
 import { DAYS, emptyWeek } from "@/lib/google/fiche-edit";
@@ -97,6 +101,23 @@ describe("restaurant fermé, mais encore réservable en ligne", () => {
     // Plus de 30 jours d'avance : toujours attribué à Google, jamais à HACCP.
     expect(await list()).toEqual([{ from: "2027-02-20", to: "2027-02-20", google: true }]);
     await db.delete(IC);
+  });
+
+  it("jour fermé chaque semaine dans HACCP, mais service en ligne ce jour-là", async () => {
+    const read = () => closedWeekdaysBookable(A.ctx, est);
+    const set = (o: object, t: typeof schema.haccpDaySettings | typeof schema.reservationServices) =>
+      db.update(t).set(o).where(eq(t.establishmentId, est));
+    expect(await read()).toEqual([]);
+    // 0 = lundi, 6 = dimanche dans HACCP.
+    await set({ closedWeekdays: [6, 0] }, schema.haccpDaySettings);
+    expect(await read()).toEqual([1, 7]);
+    await set({ weekdays: [2, 3, 4, 5, 6, 7] }, schema.reservationServices);
+    expect(await read()).toEqual([7]);
+    await online(false);
+    expect(await read()).toEqual([]);
+    await online(true);
+    await set({ closedWeekdays: null }, schema.haccpDaySettings);
+    await expect(closedWeekdaysBookable(B.ctx, est)).rejects.toThrow();
   });
 
   it("jour où aucun service n'est ouvert : pas signalé ; autre société refusée", async () => {

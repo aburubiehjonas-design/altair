@@ -246,6 +246,12 @@ export async function noLongerTrue(
     : null;
 }
 
+/**
+ * Photo dont le plat est encore à la carte, ou sans plat lié (C04-296) : la photo d'un plat retiré partait toute seule sur
+ * Google, Instagram ou Facebook. Elle reste dans la Photothèque.
+ */
+export const dishStillServed = sql`NOT EXISTS (SELECT 1 FROM recipes dish WHERE dish.id = ${schema.mediaAssets.recipeId} AND dish.archived_at IS NOT NULL)`;
+
 /** Boissons de la carte (fiches techniques) à relire quand une publication préparée seule les cite (CA04-04). */
 export async function menuDrinks(organizationId: string, dbx: DB): Promise<string[]> {
   const R = schema.recipes;
@@ -344,7 +350,8 @@ export async function gatherCommonFacts(
         // « Vos coups de cœur » : des plats, pas le café ni la bière, vendus plus que tout le reste (C04-217).
         .filter((g) => ["entree", "plat", "dessert"].includes(g.group))
         .flatMap((g) => g.items)
-        .filter((i) => !mentionsAlcohol(i.label))
+        // Retiré de la carte depuis : jamais annoncé comme coup de cœur (C04-296).
+        .filter((i) => !me.retired.has(i.key) && !mentionsAlcohol(i.label))
         .sort((a, b) => b.quantity.cmp(a.quantity))
         .slice(told * 3, told * 3 + 3)
         .map((i) => i.label);

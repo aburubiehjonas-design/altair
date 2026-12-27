@@ -90,22 +90,25 @@ export async function assignReviewAction(_p: FormState, f: FormData): Promise<Fo
   const to = str(f, "to");
   // Retrait seulement sur demande explicite : « Transmettre » sans personne choisie ne doit rien effacer.
   if (!to) return { status: "error", message: "Choisissez la personne à qui transmettre l'avis." };
+  let stopped;
   try {
     const vu = f.get("vu");
-    await assignReview(
+    ({ stopped } = await assignReview(
       s.ctx,
       str(f, "id"),
       to === "moi" ? s.ctx.userId : to === "retirer" ? null : to,
       undefined,
       undefined,
       typeof vu === "string" ? vu : undefined,
-    );
+    ));
   } catch (e) {
     return fail(e);
   }
   refresh();
   return {
     status: "success",
-    message: to === "retirer" ? "Transmission retirée." : to === "moi" ? "Cet avis est pour vous." : "Avis transmis.",
+    message:
+      (to === "retirer" ? "Transmission retirée." : to === "moi" ? "Cet avis est pour vous." : "Avis transmis.") +
+      (stopped ? " La réponse automatique prévue ne partira pas." : ""),
   };
 }
