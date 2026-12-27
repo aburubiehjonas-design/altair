@@ -111,7 +111,7 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
           l&apos;ancienne unité, non comparés.
         </p>
       )}
-      <Releves pts={pts} threshold={threshold} central={central} />
+      <Releves pts={pts} threshold={threshold} central={central} unit={h.beforeUnitChange ? h.item.unit : null} />
     </>
   );
 }
