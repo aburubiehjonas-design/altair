@@ -1,6 +1,6 @@
 # Feuille de route
 
-**27/12/2026 (v0.12290)** : Achats, tours 60 à 66 : allergènes non vérifiés signalés sur les fiches, import de mercuriale tout ou rien, commande validée sans e-mail expliquée.
+**27/12/2026 (v0.2805)** : Achats, tours 60 à 66 : allergènes non vérifiés signalés sur les fiches, import de mercuriale tout ou rien, commande validée sans e-mail expliquée.
 
 **27/12/2026 (v0.2770)** : Marketing, tour 68 : une allergie notée est dite aussi à qui voit les réservations sans voir les fiches clients.
 
