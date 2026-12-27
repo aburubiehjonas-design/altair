@@ -141,6 +141,16 @@ const MONTHS = [
   "novembre",
   "decembre",
 ];
+/** « 1er » mal lu sur une photo : « ler », « Ier », « ter », « 1° », seulement devant un mois. */
+const FIRST_OF = new RegExp(String.raw`(?:\b[lit!|]|\b1 ?)(?:er|°|\*|"|')\.? ?(?=(?:${MONTHS.join("|")})\b)`, "g");
+const JULY = /\bju[il1]{1,4}et (\d{4})\b/g;
+/** Texte sans accent, avec les erreurs habituelles de la lecture d'une photo réparées dans les dates (C05-165). */
+const legible = (t: string) =>
+  plain(t)
+    .replace(FIRST_OF, "1er ")
+    .replace(JULY, "juillet $1")
+    .replace(/\bcin[gd] (?=ans|mois)/g, "cinq ");
+
 /** « 31/12/2026 », « 1er mars 2027 » ou « 31/12/26 ». Année courte : jamais avec des espaces, un téléphone y ressemblerait. */
 const DATE_CORE = String.raw`(\d{1,2})(?:er)?(?:[ /.-](\d{1,2}|${MONTHS.join("|")})[ /.-](\d{4})|[/.-](\d{1,2})[/.-](\d{2}))`;
 const DATE = String.raw`${DATE_CORE}(?![/.-]?\d)`;
@@ -220,7 +230,7 @@ const ALONE = new RegExp(String.raw`^le ${DATE}\.?$`);
 function placedDate(text: string): string | null {
   for (const line of text.split(/\r?\n/)) {
     if (line.length > 80) continue;
-    const l = plain(line).trim(),
+    const l = legible(line).trim(),
       m = l.match(PLACED) ?? l.match(ALONE);
     if (m) return dateOf(m, 1);
   }
@@ -311,7 +321,7 @@ const DAY_RANGE = new RegExp(String.raw`\bdu \d{1,2}(?:er)? au (?=\d{1,2} (?:${M
 
 export function guessDocument(text: string, fileName: string): DocumentGuess {
   // « 2027-05-04 », la date des logiciels : remise dans l'ordre français, sauf dans un numéro (« F-2026-12-01 »).
-  const body = plain(text)
+  const body = legible(text)
       .replace(/(?<![\w./-])(\d{4})-(\d{2})-(\d{2})(?![\w/-])/g, "$3/$2/$1")
       // Kbis et statuts : la durée de vie de la société (99 ans) n'est pas l'échéance du papier (C05-155).
       .replace(LIFESPAN, " ; ")

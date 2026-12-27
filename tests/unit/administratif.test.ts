@@ -495,6 +495,29 @@ describe("lecture d'un document déposé", () => {
       expect(guessDocument(text, "scan.pdf"), text).toEqual({ piece, issuedOn, expiresOn });
   });
 
+  it("« 1er » et « juillet » mal lus sur une photo gardent leur date (C05-165)", () => {
+    // Textes rendus par la lecture optique de papiers fictifs photographiés.
+    const cases: [string, string | null, string | null][] = [
+      ["AUTORISATION DE TERRASSE\nValable du ler avril au 31 octobre 2027", null, "2027-10-31"],
+      [
+        "Multirisque\nValable du Ler janvier 2027 au ler janvier 2028\nNantes, le ler décembre 2026",
+        "2026-12-01",
+        "2028-01-01",
+      ],
+      ["Extrait Kbis\nà jour au 7 jullet 2027", "2027-07-07", null],
+      ["Bail commercial\nPrend fin le 1° juillet 2036", null, "2036-07-01"],
+      [
+        "Vidéoprotection\nParis, le 20 mai 2026\nAutorisation délivrée pour une durée de cing ans",
+        "2026-05-20",
+        "2031-05-20",
+      ],
+      // Hors d'une date, « ler » n'est pas touché.
+      ["Bail commercial\nPremier loyer : 4 juin", null, null],
+    ];
+    for (const [text, issuedOn, expiresOn] of cases)
+      expect(guessDocument(text, "scan.jpg"), text).toMatchObject({ issuedOn, expiresOn });
+  });
+
   it("une photo se range d'après son nom de fichier (C05-164)", () => {
     const names: Record<string, string | null> = {
       "bail.jpg": "bail",
