@@ -158,7 +158,7 @@ export async function replyToOldReviews(
     !isConnected(await orgConnection(ctx.organizationId, dbx)) ||
     !locationOf(await establishmentConnection(ctx.organizationId, e.id, dbx))
   ) {
-    throw new AutopublishError("Reliez d'abord la fiche Google de cet établissement (Marketing › Google › Connexion).");
+    throw new AutopublishError("Reliez d'abord la fiche Google de cet établissement (Réglages › Connexions).");
   }
   const all = await unansweredOld(ctx.organizationId, e.id, dbx);
   // Seulement les avis examinés par l'aperçu : la confirmation annonce leur nombre, les suivants se relisent ensuite.

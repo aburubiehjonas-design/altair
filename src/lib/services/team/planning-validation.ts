@@ -17,6 +17,7 @@ import {
   workedMinutes,
   realWorkedMinutes,
   grossCost,
+  hourlyRate,
   productivity,
   costPct,
 } from "@/lib/team/planning";
@@ -324,7 +325,8 @@ export async function weekPerformance(
         .groupBy(schema.salesEntries.businessDate)
     : [];
   const salesBy = new Map(sales.map((x) => [x.date, new D(x.ht)]));
-  const rateOf = new Map(w.rows.map((r) => [r.employee.id, r.rate]));
+  // Taux du jour, pas celui du début de semaine : un avenant peut commencer un mercredi (C12-166).
+  const rowOf = new Map(w.rows.map((r) => [r.employee.id, r]));
   const days = w.days.map((date) => {
     const list = w.rows.flatMap((r) => r.shifts).filter((x) => x.date === date && !w.idleShifts.has(x.id));
     const planned = list.reduce((n, x) => n + workedMinutes(x), 0);
@@ -335,7 +337,8 @@ export async function weekPerformance(
       for (const x of list) {
         const m = pick(x);
         if (!m) continue;
-        const r = rateOf.get(x.employeeId!);
+        const row = rowOf.get(x.employeeId!);
+        const r = hourlyRate(row?.contractByDay[date] ?? row?.contract ?? null);
         if (!r) return null;
         t = t.plus(grossCost(m, r));
       }

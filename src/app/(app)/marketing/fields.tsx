@@ -24,10 +24,16 @@ export function CampaignFields({
   c,
   establishments,
   counts,
+  bookingLinks = {},
+  ownTexts = false,
 }: {
   c?: C;
   establishments: { id: string; name: string }[];
   counts: Record<string, number> | null;
+  /** Lien « Réserver » suivi de chaque restaurant qui en a un. */
+  bookingLinks?: Record<string, string>;
+  /** Le texte proposé cite le téléphone ou les liens du premier restaurant. */
+  ownTexts?: boolean;
 }) {
   const first = c?.establishmentId ?? establishments[0]?.id ?? "";
   const [est, setEst] = useState(first);
@@ -35,6 +41,10 @@ export function CampaignFields({
   if (useChanged(first)) setEst(first);
   // Autre établissement choisi dans la liste : les nombres affichés étaient encore ceux du premier (C04-107).
   const shown = est === first ? counts : null;
+  const link = Object.hasOwn(bookingLinks, est) ? bookingLinks[est]! : null;
+  // Message écrit pour un restaurant, puis envoyé pour un autre : ses liens et son numéro ne suivent pas (C04-269).
+  const otherTexts =
+    est !== first && (ownTexts || (Object.hasOwn(bookingLinks, first) && c?.body.includes(bookingLinks[first]!)));
   const seg = c?.segment ?? "accord";
   // Segments « étiquette » : ceux des clients d'accord de l'établissement, plus celui de la campagne (même s'il n'a plus personne).
   const tagSegs = [
@@ -138,6 +148,9 @@ export function CampaignFields({
         </Label>
         <HintedTextarea
           noImage
+          addLine={
+            link ? { label: "Ajouter le lien pour réserver", line: `Réserver en ligne : ${link}`, has: link } : null
+          }
           id="m-body"
           name="body"
           required
@@ -147,6 +160,12 @@ export function CampaignFields({
           placeholder={EXAMPLE}
           className={area}
         />
+        {otherTexts && (
+          <p className="mt-1 text-sm text-warning" role="status" data-other-texts>
+            Le message et la version SMS citent les liens ou le téléphone du premier restaurant : remplacez-les avant
+            d&apos;enregistrer.
+          </p>
+        )}
         <p className="mt-1 text-xs text-muted">
           Écrivez {"{prénom}"} pour le prénom du client, {"{restaurant}"} pour celui du restaurant. Le nom du restaurant
           et un lien de désabonnement sont ajoutés automatiquement en bas.

@@ -5,7 +5,8 @@
  */
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { droitManquant } from "@/lib/auth/droits-des-pages";
+import { assertPermission, estRefusDeDroit, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { PackCode } from "@/lib/modules/packs";
 import { logged } from "@/lib/fallback";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -22,6 +23,7 @@ async function safe<T>(label: string, fn: () => Promise<T>): Promise<T | null> {
   try {
     return await fn();
   } catch (e) {
+    if (estRefusDeDroit(e)) return null;
     console.error(`[accueil-mise-en-place] ${label}`, e);
     return null;
   }
@@ -121,6 +123,7 @@ export async function homeSetup(
     establishmentId: id,
     establishmentName: first.name,
     multi: ests.length > 1,
-    steps: setupSteps(packs, facts, id),
+    // Une étape dont la page est refusée à ce compte n'est pas sa tâche (C08-226).
+    steps: setupSteps(packs, facts, id).filter((x) => !droitManquant(ctx, x.href)),
   };
 }

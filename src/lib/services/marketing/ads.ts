@@ -421,7 +421,9 @@ async function alertBudget(
       category: "publicite",
       kind: "publicite_budget",
       title:
-        level === "depasse" ? "Publicité Meta : budget du mois dépassé" : "Publicité Meta : 80 % du budget dépensés",
+        level === "depasse"
+          ? "Publicité Meta : budget du mois atteint ou dépassé"
+          : "Publicité Meta : au moins 80 % du budget dépensés",
       body: "ALTAIR n'arrête pas vos publicités : pour les réduire ou les mettre en pause, passez par Meta.",
       href,
       establishmentId: est,
@@ -509,6 +511,8 @@ export async function adsOverview(
       clicks: days.reduce((n, d) => n + d.clicks, 0),
       days: days.map((d) => ({ day: d.day, spend: d.spend })),
       budget: mb,
+      /** Dépensé exactement le budget : « atteint », pas « dépassé ». */
+      reached: comparable && spend!.compare(Money.of(mb!)) === 0,
       level: comparable ? budgetLevel(spend!, Money.of(mb!)) : null,
     },
     google: {

@@ -27,6 +27,7 @@ import {
 import { googleReadingProblems } from "@/lib/services/marketing/google-fiche";
 import { brokenPublishedReplies } from "@/lib/services/marketing/avis-auto-anciens";
 import { activeCtx } from "@/lib/services/marketing/google-posts-brouillons";
+import { CLOSED_LABELS, closedStatus } from "@/lib/seo/opening-ld";
 import { googlePostQueue, isStoppedGooglePost } from "@/lib/services/marketing/google-posts";
 import { needsPerson } from "@/lib/services/marketing/reputation";
 import { listGroupBookings } from "@/lib/services/marketing/group-bookings";
@@ -305,6 +306,14 @@ export async function marketingToday(
     // Compte relié, mais cette fiche n'est plus lue (droits retirés, échec depuis un jour) : même règle que la page Avis (tour 69).
     else if ((await googleReadingProblems(ctx, [est.id], now, dbx)).length)
       alerts.push(toConnect("danger", "Google : cette fiche n'est plus lue, avis et vues ne se mettent plus à jour."));
+    // Fiche fermée sur Google, parfois sans que le restaurant l'ait demandé : les clients ne viennent plus (tour 81).
+    const closed = closedStatus(insights?.info?.openStatus);
+    if (closed)
+      alerts.push({
+        tone: closed === "definitif" ? "danger" : "warning",
+        text: `Google affiche « ${CLOSED_LABELS[closed]} » : si ce n'est pas voulu, rouvrez la fiche ici sur ordinateur, ou dans Google Maps au téléphone.`,
+        href: "/referencement",
+      });
   }
   if (rv?.broken.length)
     alerts.push({
@@ -318,6 +327,11 @@ export async function marketingToday(
   if (meta && meta.state === "error")
     alerts.push(toConnect("danger", "Instagram / Facebook : connexion en erreur, rien ne se publie."));
   else if (meta && meta.state !== "connected") alerts.push(toConnect("warning", "Instagram / Facebook non reliés."));
+  // Relié avec une case décochée : tout semble en ordre, mais les publications échouent (tour 75).
+  else if (meta?.refused)
+    alerts.push(
+      toConnect("warning", `Facebook n'a pas autorisé ALTAIR à\u00a0: ${meta.refused}.`, " Reliez de nouveau la page."),
+    );
 
   const failedAlert = social ? failedPostsAlert(await failedPosts(ctx, est.id, now, dbx), est.id) : null;
   if (failedAlert) alerts.push(failedAlert);
@@ -353,7 +367,7 @@ export async function marketingToday(
   if (ads?.level === "depasse")
     alerts.push({
       tone: "danger",
-      text: "Publicité Meta : budget du mois dépassé.",
+      text: ads.reached ? "Publicité Meta : budget du mois atteint." : "Publicité Meta : budget du mois dépassé.",
       href: `/marketing-aujourdhui/publicite?e=${est.id}`,
     });
   else if (ads?.level === "attention")

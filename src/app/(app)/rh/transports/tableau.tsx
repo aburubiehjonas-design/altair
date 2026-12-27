@@ -59,7 +59,9 @@ export function Tableau({
             {sensitive && <th className="!text-right">Prix · taux</th>}
             {sensitive && <th className="!text-right">Sur la paie</th>}
             <th>Échéance</th>
-            <th />
+            <th>
+              <span className="sr-only">Actions</span>
+            </th>
           </tr>
         </thead>
         <tbody>

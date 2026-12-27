@@ -126,6 +126,27 @@ describe("jours en perte", () => {
     expect((await un("Combien de jours à perte cette année chez Lila ?")).texte).toContain("2 jours en perte sur 30");
     expect((await un("Combien de jours à perte en octobre chez Lila ?")).certitude).toBe("absente");
   });
+  it("« journées en perte », jours avec un gain, et la suite sur un autre mois (CA19-243)", async () => {
+    const b = await un("Combien de journées en perte au mois de novembre chez Lila ?");
+    expect(b.texte).toBe("2 jours en perte sur 30 jours de vente, pour 660,00 € en tout.");
+    const gain = await un("Combien de jours j'ai gagné de l'argent en novembre chez Lila ?");
+    // 28 bons jours à 1 000 × 0,7 − 400 = 300 €, moins 66 € de commission Uber Eats.
+    expect(gain.texte).toBe("28 jours avec un gain sur 30 jours de vente, pour 8 334,00 € en tout.");
+    expect((await un("Combien de jours rentables en novembre chez Lila ?")).texte).toBe(gain.texte);
+    expect((await un("et en octobre ?", gain.contexte)).titre).toBe("Jours avec un gain");
+    expect((await un("et en octobre ?", b.contexte)).titre).toBe("Jours en perte");
+  });
+  it("le jour où j'ai perdu ou gagné le plus, et non la meilleure journée de ventes (CA19-241)", async () => {
+    const pire =
+      /^Le jour où vous avez perdu le plus : mardi 10\/11\/2026, 330,00 € de perte estimée\. 2 jours en perte/;
+    expect((await un("Quel jour de novembre j'ai perdu le plus chez Lila ?")).texte).toMatch(pire);
+    expect((await un("Quel jour j'ai perdu le plus d'argent en novembre ?")).texte).toMatch(pire);
+    expect((await un("Quel jour de novembre on a gagné le plus ?")).texte).toMatch(
+      /^Le jour où vous avez gagné le plus : /,
+    );
+    // Le jour de la semaine reste une moyenne.
+    expect((await un("Quel jour de la semaine je perds le plus ?")).titre).toContain("jour par jour de la semaine");
+  });
 });
 
 describe("page Bénéfice par jour", () => {
@@ -194,6 +215,16 @@ describe("suites qui gardent la question d'avant", () => {
     expect((await un("et le 28 ?", hier.contexte)).texte).toContain("28/11/2026");
     const mois = await un("CA de janvier à mars");
     expect((await un("et l'an dernier ?", mois.contexte)).portee).toContain("mars 2025");
+  });
+  it("sans Pennylane relié, le chiffre du comptable manque et l'estimation ne le remplace pas (CA19-242)", async () => {
+    for (const q of [
+      "C'est quoi le résultat net de mon comptable chez Lila ?",
+      "Mon résultat net comptable chez Lila",
+    ]) {
+      const b = await un(q);
+      expect(b.texte).toMatch(/^Donnée manquante : Pennylane n'est pas relié pour Chez Lila\. Le résultat net/);
+      expect(b.texte).not.toMatch(/\d/);
+    }
   });
   it("le résultat net du comptable, et non l'estimation", async () => {
     const b = await un("Mon résultat net comptable en novembre");

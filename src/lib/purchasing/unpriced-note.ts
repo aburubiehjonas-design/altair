@@ -2,6 +2,7 @@
  * Produits sans prix connu dans un brouillon préparé par ALTAIR (audit Achats du 21/12/2026, ACH100-03) : la ligne est gardée
  * à 0 € (le bon exige un prix), et le commentaire le dit pour que le prix soit saisi avant l'envoi, au lieu d'un 0 muet.
  */
+import { D } from "@/lib/finance/decimal";
 import { pluriel } from "@/lib/format/pluriel";
 
 export function unpricedNote(names: readonly string[]): string {
@@ -9,5 +10,15 @@ export function unpricedNote(names: readonly string[]): string {
   const cut = (n: string) => (n.length > 60 ? `${n.slice(0, 59)}…` : n);
   const shown =
     names.slice(0, 5).map(cut).join(", ") + (names.length > 5 ? ` et ${pluriel(names.length - 5, "autre")}` : "");
-  return ` Prix inconnu, à saisir avant l'envoi (0 € sur le bon sinon) : ${shown}.`;
+  return ` Prix inconnu, à saisir avant l'envoi (« à confirmer » sur le bon sinon) : ${shown}.`;
+}
+
+/** Écrit à la place d'un prix inconnu : « 0,00 € » se lisait « gratuit » chez le fournisseur (C03-291). */
+export const PRICE_TO_CONFIRM = "à confirmer";
+export const isUnpriced = (unitPriceHt: string) => new D(unitPriceHt).isZero();
+
+/** « hors 2 produits au prix à confirmer », à côté d'un total qui ne les compte pas ; vide si tous les prix sont connus. */
+export function unpricedInTotal(unitPrices: readonly string[]): string {
+  const n = unitPrices.filter(isUnpriced).length;
+  return n ? `hors ${pluriel(n, "produit")} au prix à confirmer` : "";
 }

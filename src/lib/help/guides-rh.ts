@@ -456,8 +456,8 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     title: "Installer la pointeuse sur une tablette",
     steps: [
       "Installez l'application Pointeuse sur la tablette.",
-      "Donnez un nom à la tablette, puis touchez « Créer le code d'appairage ».",
-      "Tapez ce code sur la tablette : elle s'ouvre sur la borne.",
+      "Donnez un nom à la tablette, puis touchez « Créer le code ».",
+      "Sur la tablette, touchez « Relier cet appareil », puis tapez ce code : elle s'ouvre sur la borne.",
       "Chaque salarié touche sa carte, puis signe au doigt.",
     ],
     href: "/pointeuse/appareils",
@@ -1430,5 +1430,22 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     open: "Bulletins de paie",
     needs: ["team.sensitive"],
     words: ["mauvais fichier de paie", "mauvais mois de bulletins", "dépôt de bulletins en double"],
+  },
+  {
+    slug: "payer-au-minimum-legal",
+    area: "rh",
+    title: "Vérifier qu'un salarié est payé au minimum légal",
+    steps: [
+      "Touchez le nom du salarié, puis l'onglet « Contrats ».",
+      "Un message orange en haut ? Son taux horaire est sous le SMIC ou sous le minimum HCR de son niveau.",
+      "Dans « Actions », touchez « Déclarer un changement », gardez « Créer un avenant », puis « Suivant ».",
+      "À côté du taux horaire, touchez « SMIC » : le minimum de son niveau et de son échelon se remplit.",
+      "Mettez la date d'effet, puis touchez « Enregistrer l'avenant ».",
+    ],
+    tip: "Pas de message ? Son contrat est au-dessus du minimum. Faites confirmer le montant par votre comptable.",
+    href: "/equipe",
+    open: "Équipe",
+    needs: ["team.view", "team.manage", "team.sensitive"],
+    words: ["salaire minimum", "minimum HCR", "grille des salaires", "taux horaire minimum"],
   },
 ];

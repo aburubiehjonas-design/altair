@@ -152,6 +152,28 @@ export async function marketingMonthlyReport(
     googlePosts = g?.n ?? 0;
   }
 
+  let newsletter: MonthlyReport["newsletter"] = null;
+  if (social) {
+    const MC = schema.marketingCampaigns,
+      CR = schema.campaignRecipients;
+    const sent = and(
+      eq(MC.organizationId, ctx.organizationId),
+      eq(MC.establishmentId, est.id),
+      eq(MC.status, "envoyee"),
+      publishedIn(MC.sentAt),
+    );
+    const [c] = await dbx
+      .select({ n: sql<number>`count(*)::int`, to: sql<number>`coalesce(sum(${MC.recipientsCount}), 0)::int` })
+      .from(MC)
+      .where(sent);
+    const [u] = await dbx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(CR)
+      .innerJoin(MC, eq(MC.id, CR.campaignId))
+      .where(and(sent, isNotNull(CR.unsubscribedAt)));
+    newsletter = { campaigns: c?.n ?? 0, recipients: c?.to ?? 0, unsubscribed: u?.n ?? 0 };
+  }
+
   let socialPart: MonthlyReport["social"] = null;
   if (social) {
     const inMonth = sql`(coalesce(${SP.publishedAt}, ${SP.scheduledAt}) AT TIME ZONE 'Europe/Paris')::date`;
@@ -224,6 +246,7 @@ export async function marketingMonthlyReport(
     ficheTooOld: googleOk && !perf && !!cfg.insights?.months[0] && month < cfg.insights.months[0].month,
     googlePosts,
     social: socialPart,
+    newsletter,
     customers,
   };
 }
@@ -250,29 +273,32 @@ export async function setMonthlyReport(
     .from(RS)
     .where(and(eq(RS.organizationId, ctx.organizationId), eq(RS.establishmentId, est.id)));
   const by = on ? ctx.userId : null;
-  await dbx.transaction(async (tx) => {
-    await tx
-      .insert(RS)
-      .values({
-        establishmentId: est.id,
+  // Page restée ouverte : le résumé est passé à un collègue depuis, l'arrêter ici l'en privait sans rien lui dire.
+  const colleague = !on && !!before?.by && before.by !== ctx.userId;
+  if (!colleague)
+    await dbx.transaction(async (tx) => {
+      await tx
+        .insert(RS)
+        .values({
+          establishmentId: est.id,
+          organizationId: ctx.organizationId,
+          monthlyReportBy: by,
+          updatedBy: ctx.userId,
+        })
+        .onConflictDoUpdate({
+          target: RS.establishmentId,
+          set: { monthlyReportBy: by, updatedBy: ctx.userId, updatedAt: new Date() },
+        });
+      await writeAudit(tx, {
         organizationId: ctx.organizationId,
-        monthlyReportBy: by,
-        updatedBy: ctx.userId,
-      })
-      .onConflictDoUpdate({
-        target: RS.establishmentId,
-        set: { monthlyReportBy: by, updatedBy: ctx.userId, updatedAt: new Date() },
+        userId: ctx.userId,
+        action: "marketing.monthly_report_setting",
+        entityType: "establishment",
+        entityId: est.id,
+        before: { monthlyReportBy: before?.by ?? null },
+        after: { monthlyReportBy: by },
       });
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "marketing.monthly_report_setting",
-      entityType: "establishment",
-      entityId: est.id,
-      before: { monthlyReportBy: before?.by ?? null },
-      after: { monthlyReportBy: by },
     });
-  });
   const today = todayParis(now),
     month = previousMonth(today.slice(0, 7));
   const hhmm = parisTime(now);

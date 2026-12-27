@@ -150,7 +150,7 @@ function Total({ todo, time, urgent }: Omit<Taches, "home"> & { urgent: boolean 
           {sortedByMoment(todo.tasks) && (
             <span className="max-sm:hidden" data-home-moment={todo.moment.code}>
               {" "}
-              · {momentText(todo.moment, urgent)}
+              · {momentText(todo.moment, urgent, todo.tasks)}
             </span>
           )}
         </p>

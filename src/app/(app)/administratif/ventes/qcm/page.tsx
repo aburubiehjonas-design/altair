@@ -156,7 +156,9 @@ export default async function QcmPage({
             </div>
             {team && due > 0 && !b.mailReady && (
               <div className="mt-3">
-                <MailOff>La note part par e-mail, avec un code pour la signer.</MailOff>
+                <MailOff can={hasPermission(s.ctx, "connect.manage")}>
+                  La note part par e-mail, avec un code pour la signer.
+                </MailOff>
               </div>
             )}
             {!b.audience.length && (

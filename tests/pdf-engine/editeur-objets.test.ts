@@ -459,7 +459,7 @@ describe("l'ancienne ligne quitte le fichier", () => {
       expect(strings(b)).not.toContain(Buffer.from("21,00").toString("hex").toUpperCase());
     }
   });
-  it("deux colonnes écrites d'un bloc : rien ne disparaît, l'ancienne ligne est couverte et c'est dit", async () => {
+  it("deux colonnes écrites d'un bloc : seule la colonne corrigée est retirée, l'autre reste en place", async () => {
     const d = await PDFDocument.create();
     const font = await d.embedFont(StandardFonts.Helvetica);
     const page = d.addPage([500, 300]);
@@ -473,6 +473,7 @@ describe("l'ancienne ligne quitte le fichier", () => {
     const text = read((await readResult(owner, r.token!, 0))!.data, "-raw");
     expect(text).toContain("Droite 2");
     expect(text).toContain("Milieu 1");
-    expect(r.notes.join(" ")).toContain("reste dessous");
+    expect(text).not.toContain("Gauche");
+    expect(r.notes.join(" ")).not.toContain("reste dessous");
   });
 });

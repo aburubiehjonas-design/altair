@@ -5,7 +5,7 @@ import { ArrowRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { storeAppAllows, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
-import { ownGuide, type HelpHits } from "@/lib/help";
+import { answerLang, ownGuide, type HelpHits } from "@/lib/help";
 import { elsewhereGuide, lockedGuide, otherModuleGuide } from "@/lib/help/access";
 import { HURT_GUIDES } from "@/lib/help/search-rules";
 import { coversAllEstablishments } from "@/lib/services/core/scope";
@@ -117,7 +117,9 @@ function GesteAilleurs({
     <>
       {missing && (
         <Card data-help-missing>
-          <p className="text-body text-fg">{missing}</p>
+          <p className="text-body text-fg" lang={answerLang(missing)}>
+            {missing}
+          </p>
         </Card>
       )}
       {other && (

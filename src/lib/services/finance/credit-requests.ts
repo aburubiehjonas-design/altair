@@ -814,7 +814,8 @@ export async function suggestionsFromOrder(ctx: AccessContext, orderId: string, 
     const settled =
       !c?.invoicedUnitPrice &&
       pl.match?.lines.some((m) => m.expected?.lineId === l.id && m.priceGap !== null && m.priceGap.lte(0));
-    if (billed.gt(0) && gap.gt(0) && !settled && !priceGapWithinTolerance(gap, price, tolerance)) {
+    // Commandé à 0 € = commandé sans prix : aucun prix convenu, rien à réclamer (C03-290).
+    if (billed.gt(0) && price.gt(0) && gap.gt(0) && !settled && !priceGapWithinTolerance(gap, price, tolerance)) {
       const claimed = claimablePriceGap(c?.invoicedUnitPrice ?? rprice, price, gap, billed);
       out.push({
         ...base,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { moduleForPath } from "@/lib/feedback/module";
-import { parseAdminFilter, safePagePath } from "@/lib/feedback/rules";
+import { parseAdminFilter, safePagePath, nextToHandle } from "@/lib/feedback/rules";
 
 describe("Idées et demandes : règles", () => {
   it("rattache une page au module le plus précis", () => {
@@ -24,5 +24,19 @@ describe("Idées et demandes : règles", () => {
     expect(parseAdminFilter("faites")).toBe("faites");
     expect(parseAdminFilter("x")).toBe("a-traiter");
     expect(parseAdminFilter(["faites"])).toBe("a-traiter");
+  });
+});
+
+describe("Demande suivante à traiter (C14-202)", () => {
+  const attente = [{ id: "a" }, { id: "b" }, { id: "c" }];
+  it("ouvre la plus ancienne autre demande et ne se compte pas elle-même", () => {
+    expect(nextToHandle(attente, 30, "a", null)).toEqual({ next: { id: "b" }, others: 29 });
+    expect(nextToHandle(attente, 30, "z", "commentaire")).toEqual({ next: { id: "a" }, others: 29 });
+  });
+  it("déjà répondue : toutes les demandes en attente sont les autres", () => {
+    expect(nextToHandle(attente, 3, "z", "reponse")).toEqual({ next: { id: "a" }, others: 3 });
+  });
+  it("plus rien à traiter : pas de lien", () => {
+    expect(nextToHandle([{ id: "a" }], 1, "a", null)).toEqual({ next: null, others: 0 });
   });
 });

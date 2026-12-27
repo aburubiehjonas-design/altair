@@ -67,14 +67,14 @@ export const settingsSchema = z
       .transform((v) => v || null),
     language: z.enum(["fr", "en"]).default("fr"),
   })
+  // « Appeler » compose le téléphone de la fiche : l'adresse laissée dans le champ (lien « Réserver » proposé) ne compte pas.
+  .transform((v) => (v.defaultCtaType === "CALL" ? { ...v, defaultCtaUrl: null } : v))
   .superRefine((v, c) => {
     if (v.scheduleMode === "weekdays" && !v.weekdays.length)
       c.addIssue({ code: "custom", message: "Choisissez au moins un jour." });
     // Une adresse est contrôlée même sans bouton choisi (C07-137) : sinon « javascript: » ou http:// resterait enregistré.
     if ((v.defaultCtaType || v.defaultCtaUrl) && v.defaultCtaType !== "CALL" && !isHttpsUrl(v.defaultCtaUrl))
       c.addIssue({ code: "custom", message: "Adresse du bouton invalide (https://… obligatoire)." });
-    if (v.defaultCtaType === "CALL" && v.defaultCtaUrl)
-      c.addIssue({ code: "custom", message: "Le bouton « Appeler » n'a pas d'adresse." });
   });
 export type GooglePostSettingsInput = z.input<typeof settingsSchema>;
 
@@ -371,7 +371,7 @@ export async function setGooglePostAutopublish(
       if (!isConnected(await orgConnection(ctx.organizationId, tx)))
         throw new GooglePostError("Reliez d'abord le compte Google (Réglages › Connexions).");
       if (!locationOf(await establishmentConnection(ctx.organizationId, establishmentId, tx)))
-        throw new GooglePostError("Choisissez d'abord la fiche Google de cet établissement (Marketing › Google).");
+        throw new GooglePostError("Choisissez d'abord la fiche Google de cet établissement (Réglages › Connexions).");
       if (!row) throw new GooglePostError("Enregistrez d'abord le rythme et les sources des actualités.");
       await tx
         .update(S)

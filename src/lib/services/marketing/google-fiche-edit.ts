@@ -103,8 +103,7 @@ export async function saveGoogleFiche(
   if (await isDemo(ctx.organizationId, dbx))
     throw new GoogleError("Organisation de démonstration : rien n'est envoyé à Google.");
   const l = await linkedLocation(ctx, establishmentId, dbx);
-  if (!l)
-    throw new GoogleError("Aucune fiche Google reliée à cet établissement (Marketing › Google › Connexion Google).");
+  if (!l) throw new GoogleError("Aucune fiche Google reliée à cet établissement (Réglages › Connexions).");
   const token = await accessToken(ctx.organizationId, dbx, f, now);
   const current = await readFiche(token, l.location, f);
   const patch = buildFichePatch(current, changes);
@@ -195,8 +194,7 @@ export async function saveGoogleAttributes(
   if (await isDemo(ctx.organizationId, dbx))
     throw new GoogleError("Organisation de démonstration : rien n'est envoyé à Google.");
   const l = await linkedLocation(ctx, establishmentId, dbx);
-  if (!l)
-    throw new GoogleError("Aucune fiche Google reliée à cet établissement (Marketing › Google › Connexion Google).");
+  if (!l) throw new GoogleError("Aucune fiche Google reliée à cet établissement (Réglages › Connexions).");
   const token = await accessToken(ctx.organizationId, dbx, f, now);
   const { defs, values } = await readAttributes(token, l.location, f);
   const patch = buildAttributesPatch(defs, values, next);

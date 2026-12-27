@@ -40,7 +40,8 @@ export async function loadOrderView(
   const canManage = hasPermission(s.ctx, "purchases.manage");
   let catalog: CatalogRow[] = [],
     others: OtherItem[] = [];
-  if (status === "draft" && canManage) {
+  // Sans le droit de lire le stock, le brouillon s'ouvre quand même, sans la liste des produits à ajouter (C08-226).
+  if (status === "draft" && canManage && hasPermission(s.ctx, "stock.view")) {
     const cat = await orderCatalog(s.ctx, id);
     catalog = cat.map((c) => ({
       itemId: c.itemId,

@@ -1,3 +1,4 @@
+import { droitManquant } from "@/lib/auth/droits-des-pages";
 import { hasPermission, type AccessContext, type Permission } from "@/lib/auth/permissions";
 import { pathHidden, type ModuleView } from "@/lib/modules/packs";
 
@@ -16,7 +17,7 @@ export const QUICK_ACTIONS: readonly { href: string; label: string; icon: string
 
 export type QuickAction = { href: string; label: string; icon: string };
 export function quickActionsFor(ctx: AccessContext, view: ModuleView | null): QuickAction[] {
-  return QUICK_ACTIONS.filter((a) => hasPermission(ctx, a.permission) && (!view || !pathHidden(a.href, view))).map(
-    ({ href, label, icon }) => ({ href, label, icon }),
-  );
+  return QUICK_ACTIONS.filter(
+    (a) => hasPermission(ctx, a.permission) && !droitManquant(ctx, a.href) && (!view || !pathHidden(a.href, view)),
+  ).map(({ href, label, icon }) => ({ href, label, icon }));
 }

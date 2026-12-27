@@ -688,7 +688,7 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
       },
       {
         title: "Tablettes par établissement",
-        text: "Chaque site a ses tablettes appairées, qui s'ouvrent directement sur son HACCP ou sa pointeuse.",
+        text: "Chaque site a ses propres tablettes, qui s'ouvrent directement sur son HACCP ou sa pointeuse.",
       },
       {
         title: "Achats et stocks partagés",
@@ -930,7 +930,7 @@ export const SECURITY: {
   {
     icon: "HardDrive",
     title: "Des sauvegardes quotidiennes",
-    text: "La base est sauvegardée chaque nuit et avant chaque mise à jour. Chaque sauvegarde est relue en entier pour vérifier qu'elle est lisible, et celles des sept derniers jours sont conservées. Une copie chiffrée est aussi gardée dans un autre lieu, dans l'Union européenne.",
+    text: "La base est sauvegardée chaque nuit et avant chaque mise à jour. Chaque sauvegarde est relue en entier pour vérifier qu'elle est lisible, et celles des sept derniers jours sont conservées.",
   },
   {
     icon: "EyeOff",

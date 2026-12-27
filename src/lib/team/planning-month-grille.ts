@@ -64,9 +64,9 @@ export interface MonthGridInput {
 /** Code court et couleurs (fond, texte) de chaque type de case. Une absence inconnue prend le style « autre ». */
 export const GRID_CODES: Record<string, { code: string; label: string; bg: string; fg: string }> = {
   work: { code: "7h30", label: "Jour travaillé : heures du jour", bg: "#FFFFFF", fg: "#1C1C21" },
-  rest: { code: "R", label: "Repos hebdomadaire", bg: "#ECEAE4", fg: "#6B6B70" },
-  off: { code: "-", label: "Hors contrat (avant l'embauche ou après la sortie)", bg: "#FFFFFF", fg: "#B4B4B8" },
-  repos_hebdo: { code: "R", label: "Repos hebdomadaire", bg: "#ECEAE4", fg: "#6B6B70" },
+  rest: { code: "R", label: "Repos hebdomadaire", bg: "#ECEAE4", fg: "#5E5E63" },
+  off: { code: "-", label: "Hors contrat (avant l'embauche ou après la sortie)", bg: "#FFFFFF", fg: "#737378" },
+  repos_hebdo: { code: "R", label: "Repos hebdomadaire", bg: "#ECEAE4", fg: "#5E5E63" },
   conge_paye: { code: "CP", label: "Congé payé", bg: "#D9EEDD", fg: "#1F6B3A" },
   maladie: { code: "AM", label: "Arrêt maladie", bg: "#F8D5D6", fg: "#A3242A" },
   accident_travail: { code: "AT", label: "Accident du travail", bg: "#F6D9C4", fg: "#9A4A12" },
@@ -83,7 +83,7 @@ export const GRID_CODES: Record<string, { code: string; label: string; bg: strin
   sans_solde: { code: "SS", label: "Congé sans solde", bg: "#E6E0F3", fg: "#4B3A7A" },
   absence_justifiee: { code: "AJ", label: "Absence justifiée", bg: "#E6E0F3", fg: "#4B3A7A" },
   absence_injustifiee: { code: "AI", label: "Absence injustifiée", bg: "#FBE3C8", fg: "#8A3B00" },
-  indisponibilite: { code: "I", label: "Indisponibilité", bg: "#ECEAE4", fg: "#6B6B70" },
+  indisponibilite: { code: "I", label: "Indisponibilité", bg: "#ECEAE4", fg: "#5E5E63" },
   chomage_partiel: { code: "CHP", label: "Chômage partiel", bg: "#E6E0F3", fg: "#4B3A7A" },
   conge_parental: { code: "CPA", label: "Congé parental", bg: "#E6E0F3", fg: "#4B3A7A" },
   conge_maternite: { code: "MAT", label: "Congé maternité", bg: "#E6E0F3", fg: "#4B3A7A" },
@@ -204,6 +204,6 @@ export const SIGNATURE_TONE: Record<MonthGridSignature["status"], string> = {
   partiel: "#9A4A12",
   a_resigner: "#9A4A12",
   non_signe: "#A3242A",
-  aucun: "#B4B4B8",
+  aucun: "#737378",
 };
 export const fmtCount = (n: number) => (n ? String(n).replace(".", ",") : "");

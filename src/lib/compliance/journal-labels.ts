@@ -372,6 +372,8 @@ const EXACT: Record<string, string> = {
   "seo.profile.copy": "Référencement : informations copiées d'un établissement à l'autre",
   "social.meta_instagram_found": "Réseaux sociaux : compte Instagram trouvé",
   "social.meta_revoked": "Réseaux sociaux : accès retiré par Facebook",
+  "social.meta_changed": "Réseaux sociaux : page ou compte Instagram changé",
+  "social.video_refused": "Réseaux sociaux : vidéo refusée par Facebook après l'envoi",
   "social.meta_restored": "Réseaux sociaux : accès Facebook revenu",
   "review_platform.page": "Plateforme d'avis : page enregistrée",
   "review_platform.rating": "Plateforme d'avis : note relevée",

@@ -88,9 +88,9 @@ function Constat() {
       </div>
       <fieldset>
         <legend className="text-meta font-medium text-fg">Nuisibles</legend>
-        <div className="mt-1.5 grid grid-cols-2 gap-1.5 text-sm text-fg">
+        <div className="mt-1.5 grid grid-cols-2 gap-x-2 gap-y-1 text-sm text-fg">
           {PESTS.map((p) => (
-            <label key={p.code} className="flex items-center gap-2">
+            <label key={p.code} className="flex min-h-8 items-center gap-2">
               <input type="checkbox" name="pests" value={p.code} /> {p.label}
             </label>
           ))}

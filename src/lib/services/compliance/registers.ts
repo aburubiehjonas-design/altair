@@ -119,8 +119,9 @@ export async function addRegisterEntry(
   if (d.kind === "epi" && !d.employeeId) throw new RegisterError("Indiquez le salarié à qui l'équipement a été remis.");
   if (d.kind === "epi" && d.topic === "autre" && !d.title) throw new RegisterError("Écrivez le nom de cet équipement.");
   if (d.kind === "vigilance" && !d.supplierId) throw new RegisterError("Indiquez le fournisseur de l'attestation.");
-  if (d.kind === "exercice_incendie" && d.participants === null)
-    throw new RegisterError("Indiquez le nombre de participants à l'exercice.");
+  // Un exercice sans personne comptait comme fait et éteignait le rappel pour six mois (C06-204).
+  if (d.kind === "exercice_incendie" && !d.participants)
+    throw new RegisterError("Indiquez le nombre de participants à l'exercice : au moins une personne.");
   // Un nom écrit sous un autre type était perdu : le monte-charge devenait un contrôle des extincteurs (C06-074).
   if (d.kind === "controle" && d.topic === "autre" && !d.title)
     throw new RegisterError("Écrivez le nom de ce contrôle : ascenseur, monte-charge…");
@@ -238,23 +239,26 @@ export async function addControlVisit(
   also: readonly string[],
   today: string,
   dbx: DB = defaultDb,
+  /** Exercice : l'évacuation, le rappel des consignes et les extincteurs se font souvent le même jour (C06-203). */
+  kind: "controle" | "exercice_incendie" = "controle",
 ) {
   assertPermission(ctx, "compliance.manage");
   const others = [...new Set(also)].filter((t) => t && t !== input.topic);
   if (others.includes("autre")) throw new RegisterError("Un autre contrôle se note à part, avec son nom.");
   return dbx.transaction(async (tx) => {
     const t = tx as unknown as DB;
-    const rows = [await addRegisterEntry(ctx, { ...input, kind: "controle" }, today, t)];
+    const rows = [await addRegisterEntry(ctx, { ...input, kind }, today, t)];
     for (const topic of others)
       rows.push(
         await addRegisterEntry(
           ctx,
           {
             establishmentId: input.establishmentId,
-            kind: "controle",
+            kind,
             topic,
             performedOn: input.performedOn,
             organism: input.organism,
+            participants: input.participants,
             result: input.result === "conforme" ? "conforme" : null,
           },
           today,

@@ -612,7 +612,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
         );
         await m.locator("form", { has: m.locator("#ab-start") }).evaluate((f) => f.requestSubmit());
       }
-      await m.getByText("Demande envoyée à votre responsable.").waitFor();
+      await m.getByText(/Demande envoyée à votre responsable : /).waitFor();
       await shot(m, "28-salarie-profil");
       // Messagerie entre membres retirée (v0.192) : la page n'existe plus et aucun onglet n'y mène.
       await m.goto(BASE + "/messages");

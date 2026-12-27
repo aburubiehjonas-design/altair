@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ChevronRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL, type Role } from "@/lib/auth/permissions";
 import { PlatformActionError, isPlatformAdmin } from "@/lib/services/platform/platform";
-import { getRequest } from "@/lib/services/platform/platform-feedback";
+import { deviceLabel } from "@/lib/services/account/login-devices";
+import { getRequest, listRequests } from "@/lib/services/platform/platform-feedback";
+import { nombre } from "@/lib/format/nombre";
 import { moduleLabel } from "@/lib/feedback/module";
-import { FEEDBACK_STATUSES } from "@/lib/feedback/rules";
+import { FEEDBACK_STATUSES, nextToHandle } from "@/lib/feedback/rules";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, CardTitle, Label, Select, buttonClass } from "@/components/ui/primitives";
 import { Img } from "@/components/ui/img";
@@ -27,7 +29,10 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
     if (e instanceof PlatformActionError) notFound();
     throw e;
   });
+  // Répondre à onze demandes demandait onze retours à la liste (C14-202) : la suivante est celle qui attend le plus.
+  const waiting = await listRequests(s.user.id, { filter: "a-traiter" });
   const last = r.thread.at(-1);
+  const { next, others } = nextToHandle(waiting.items, waiting.counts["a-traiter"], r.id, last?.kind ?? null);
   const seenMessage = last?.id ?? "";
   // « Merci » du restaurant : à classer sans lui envoyer de message (C14-053). Une première demande attend toujours une réponse.
   const canClose = last?.kind === "commentaire" && r.replied;
@@ -46,21 +51,58 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
     ],
     ["Établissement", r.establishment ?? "Tout le compte"],
     ["Auteur", `${r.author ?? "Ancien membre"} · ${ROLE_LABEL[r.authorRole as Role] ?? r.authorRole}`],
-    ["E-mail", r.authorEmail ?? "Donnée manquante"],
+    [
+      "E-mail",
+      r.authorEmail ? (
+        <a
+          key="m"
+          href={`mailto:${r.authorEmail}`}
+          className="inline-flex min-h-6 items-center break-all text-accent hover:underline pointer-coarse:min-h-11"
+        >
+          {r.authorEmail}
+        </a>
+      ) : (
+        "Donnée manquante"
+      ),
+    ],
     ["Partie d'ALTAIR", moduleLabel(r.module)],
     ["Page", r.pagePath ?? "Donnée manquante"],
     ["Version", r.appVersion],
-    ["Appareil", r.userAgent ?? "Donnée manquante"],
+    [
+      "Appareil",
+      r.userAgent ? (
+        <span key="a">
+          {deviceLabel(r.userAgent)}
+          <span className="block text-xs text-muted">{r.userAgent}</span>
+        </span>
+      ) : (
+        "Donnée manquante"
+      ),
+    ],
   ];
   return (
     <>
-      <Link
-        href="/plateforme/demandes"
-        className="mb-3 inline-flex min-h-11 items-center gap-1.5 text-sm text-muted hover:text-fg"
-      >
-        <ArrowLeft className="h-4 w-4" aria-hidden />
-        Toutes les demandes
-      </Link>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4">
+        <Link
+          href="/plateforme/demandes"
+          className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted hover:text-fg"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden />
+          Toutes les demandes
+        </Link>
+        {next && (
+          <Link
+            href={`/plateforme/demandes/${next.id}`}
+            title={next.title}
+            className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-accent hover:underline"
+            data-demande-suivante
+          >
+            Suivante ({nombre(others)})
+            <span className="sr-only">{others > 1 ? "demandes restent à traiter" : "demande reste à traiter"}</span>
+            <ChevronRight className="h-4 w-4" aria-hidden />
+          </Link>
+        )}
+      </div>
       <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
         <div className="min-w-0 space-y-4">
           <Card>

@@ -97,9 +97,10 @@ export async function foodCostReport(ctx: AccessContext, openingId: string, clos
     extraStockWarnings: gap.countWarnings,
     closingIncomplete: gap.closingIncomplete,
   });
-  // Produits qui expliquent l'écart : plus gros écarts inexpliqués valorisés (positifs = surconsommation).
+  // Produits qui expliquent l'écart : plus gros écarts inexpliqués valorisés (positifs = surconsommation). Ceux dont le stock final
+  // est inconnu sont hors des totaux : les montrer ici accusait un produit simplement pas recompté (C03-295).
   const topGaps = gap.rows
-    .filter((r) => r.covered && r.values.unexplained && !r.values.unexplained.isZero())
+    .filter((r) => r.covered && !r.uncountedAtClose && r.values.unexplained && !r.values.unexplained.isZero())
     .slice(0, 8);
   return {
     gap,

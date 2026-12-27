@@ -61,3 +61,17 @@ export function safePagePath(path: string | null | undefined): string | null {
   const p = path.trim().slice(0, 300);
   return /^\/(?!\/)[\w\-./%?=&]*$/.test(p) ? p : null;
 }
+
+/**
+ * Demande à ouvrir après celle-ci : celle qui attend depuis le plus longtemps, et combien il en reste d'autres (C14-202).
+ * Comme dans la liste, une demande attend une réponse tant qu'elle est sans échange ou que le dernier mot est au restaurant.
+ */
+export function nextToHandle<T extends { id: string }>(
+  waiting: readonly T[],
+  total: number,
+  current: string,
+  lastKind: string | null,
+): { next: T | null; others: number } {
+  const others = total - (lastKind === null || lastKind === "commentaire" ? 1 : 0);
+  return { next: waiting.find((x) => x.id !== current) ?? null, others: Math.max(0, others) };
+}

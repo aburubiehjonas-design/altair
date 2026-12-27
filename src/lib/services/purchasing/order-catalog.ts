@@ -281,6 +281,8 @@ export async function orderingCatalog(
   const supById = new Map(suppliers.map((s) => [s.id, s]));
 
   const items: CatalogItem[] = [];
+  /** Suivis mais sans aucun prix : dits à l'écran, sinon ils manquent sans explication (C03-294). */
+  const unpriced: { itemId: string; name: string }[] = [];
   for (const r of active) {
     const base = comparisonBase(r.item.unit);
     const offers: CatalogOffer[] = [];
@@ -322,7 +324,11 @@ export async function orderingCatalog(
           ...packFields(orderPack(r.item, offerMaps.get(def)?.get(r.item.id))),
         });
     }
-    if (!offers.length) continue;
+    if (!offers.length) {
+      // Masqué exprès dans une mercuriale : rien à signaler.
+      if (!hiddenAt.size) unpriced.push({ itemId: r.item.id, name: r.item.name });
+      continue;
+    }
     const rank = rankOffers(
       offers.map((o) => ({
         supplierId: o.supplierId,
@@ -361,6 +367,7 @@ export async function orderingCatalog(
     today,
     time,
     items,
+    unpriced: unpriced.sort((a, b) => a.name.localeCompare(b.name, "fr")),
     suppliers: suppliers.filter((s) => items.some((i) => i.offers.some((o) => o.supplierId === s.id))),
     families,
   };

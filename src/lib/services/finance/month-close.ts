@@ -4,6 +4,8 @@
  * primes, transport et mutuelle ; contrôle avant l'envoi ; envoi enregistré en version (photo des variables) et
  * corrections faites après l'envoi montrées par comparaison. ALTAIR ne fait pas la paie et ne bloque rien.
  */
+import { exitLeftText } from "@/lib/team/exit-left";
+import { balancesOnExit } from "@/lib/services/team/leave";
 import { isDeepStrictEqual } from "node:util";
 import { DOUBLE_GESTE_SECONDES, unSeulGeste } from "@/lib/services/core/double-geste";
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
@@ -586,6 +588,8 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
       ),
     )
     .orderBy(asc(S.date));
+  // Ce qui reste au départ se paie avec le solde de tout compte. Un accès sans la fiche des salariés ne le lit pas.
+  const exitLeft = hasPermission(ctx, "team.view") ? await balancesOnExit(ctx, exits, dbx) : null;
   const checks: MonthCheck[] = monthChecks({
     afterEnd: [...groupBy(afterEnd, (x) => x.id)].map(([id, l]) => ({
       id,
@@ -622,7 +626,10 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
         .reduce((t, [, n]) => t + n, 0),
     })),
     entriesWithoutDpae,
-    exits,
+    exits: exits.map((x) => {
+      const left = exitLeft?.get(x.id);
+      return { ...x, left: left && exitLeftText(left) };
+    }),
     transportMissing,
     transportPending,
     transportTwice,

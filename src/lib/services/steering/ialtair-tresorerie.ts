@@ -48,15 +48,22 @@ async function mouvements(d: Demande): Promise<Bloc> {
     .flatMap(({ s, t }) => t.rows.map((r) => ({ s, r, montant: Money.of(r.amount) })))
     .filter(({ montant }) => (entrant ? !montant.isNegative() : sortant ? montant.isNegative() : true))
     .sort((a, b) => b.r.bookingDate.localeCompare(a.r.bookingDate));
+  // « Quel est le plus gros virement reçu ? » : cette opération, et les plus grosses d'abord.
+  const taille = (m: Money) => (m.isNegative() ? m.negate() : m);
+  const grosse = /(?<= |^)plus (?:gros|grosse|grand|grande)s?(?= |$)/.test(d.texte) && lignes.length > 0;
+  if (grosse) lignes.sort((a, b) => taille(b.montant).compare(taille(a.montant)));
+  const enTete = grosse
+    ? `La plus grosse opération : ${formatEUR(taille(lignes[0]!.montant))}, le ${frDate(lignes[0]!.r.bookingDate)} (${lignes[0]!.r.label}). `
+    : "";
   return blocChiffres("tresorerie", d, p, {
     titre: entrant ? "Argent reçu en banque" : sortant ? "Argent sorti de la banque" : "Mouvements bancaires",
     texte: !n
       ? "Aucune opération bancaire n'est connue sur cette période."
       : entrant
-        ? `${formatEUR(recu)} reçus en banque.`
+        ? `${enTete}${formatEUR(recu)} reçus en banque.`
         : sortant
-          ? `${formatEUR(sorti)} sortis de la banque.`
-          : `${formatEUR(recu)} reçus et ${formatEUR(sorti)} sortis de la banque.`,
+          ? `${enTete}${formatEUR(sorti)} sortis de la banque.`
+          : `${enTete}${formatEUR(recu)} reçus et ${formatEUR(sorti)} sortis de la banque.`,
     chiffres: [],
     certitude: n ? "partielle" : "absente",
     sources: ["Banque › opérations des relevés importés"],
