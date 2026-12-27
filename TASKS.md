@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.13110.0 (audit 360°, chantier 11, tours 95 à 97) : objectif du mois enregistré sans faire glisser le budget hors taxes, quatre formulaires de plus préviennent quand un collègue vient de modifier la même fiche (C11-137 à C11-139).
+- [x] v0.2844.0 (audit 360°, chantier 11, tours 95 à 97) : objectif du mois enregistré sans faire glisser le budget hors taxes, quatre formulaires de plus préviennent quand un collègue vient de modifier la même fiche (C11-137 à C11-139).
 - [x] v0.11930.0 (audit 360°, chantier 11, tours 92 à 94) : fuseau horaire étranger, noms difficiles et formulaires enregistrés sans changement essayés ; prix d'un fournisseur archivé exportables, émoji composé gardé dans le nom du compte (C11-135, C11-136).
 - [x] Audit 360°, chantier 04 Marketing, tours 69 à 71 (v0.2800) : demandes sans réponse, e-mails après l'heure, doublons du jour, fiches au même téléphone, publication un jour fermé, groupe à date passée (C04-304 à C04-308).
 - [x] Audit 360°, chantier 04 Marketing, tour 68 (v0.2770) : allergie dite sans détail à qui ne lit pas la fiche (C04-302, C04-303).
