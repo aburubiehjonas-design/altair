@@ -1,5 +1,6 @@
 /** Première étape d'IA.LTAIR : la question est complétée par la conversation, puis lue. */
 
+import { publicHolidays } from "@/lib/forecast/calendar";
 import { deuxPeriodes } from "@/lib/ialtair/tournures";
 import { hasPermission } from "@/lib/auth/permissions";
 import { lireQuestion, INTENTION } from "@/lib/ialtair/intentions";
@@ -104,6 +105,10 @@ function avantLu(avant: Contexte, today: string): Avant {
 const COUTE =
   /^(?:et )?(?:combien (?:ca |cela |il |elle )(?:m a |nous a |me |nous |a )?coute|(?:ca |cela |il |elle )(?:m a |nous a |me |nous |a )?coute combien|ca coute)$/;
 
+const PROCHAIN_FERIE = /(?:le |au |du |pour le )?prochain (?:jour )?ferie/;
+const EQUIPE_AU_FERIE =
+  /(?<= |^)(?:qui|combien de (?:personnes?|gens|monde|salaries|serveurs|cuisiniers)|planning|equipe)(?= ).*(?<= )prochain (?:jour )?ferie$/;
+
 /** « Il est là demain ? », « la plus grosse », « et du second ? » : la question reprend ce que la conversation sous-entend. */
 export async function completerQuestion(
   d: Demandeur,
@@ -111,6 +116,12 @@ export async function completerQuestion(
   avant: Contexte | null,
 ): Promise<Pick<Echange, "brut" | "motsEcrits" | "personnes">> {
   const { ctx, now, today, tousSites } = d;
+  // « Qui travaille le prochain jour férié ? » : ce jour-là, et non aujourd'hui.
+  if (EQUIPE_AU_FERIE.test(normaliser(brut))) {
+    const an = Number(today.slice(0, 4));
+    const ferie = [an, an + 1].flatMap((a) => publicHolidays(a)).find((x) => x.date > today);
+    if (ferie) brut = normaliser(brut).replace(PROCHAIN_FERIE, `le ${ferie.date.split("-").reverse().join("/")}`);
+  }
   /** Les mots écrits, avant toute relecture, sans le nom d'un établissement. */
   const motsEcrits = sansSites(normaliser(brut), tousSites);
   // « Heures de Yanis », puis « il est là demain ? » : le pronom est la personne de la question d'avant.
@@ -161,7 +172,7 @@ export async function completerQuestion(
     }
   }
   // « CA du premier semestre », puis « et du second ? » : le même découpage.
-  const decoupage = /(?<= |^)(semestre|trimestre|quinzaine)(?= |$)/.exec(normaliser(avant?.periode ?? ""))?.[1];
+  const decoupage = /(?<= |^)(semestre|trimestre)(?= |$)/.exec(normaliser(avant?.periode ?? ""))?.[1];
   const ordinal =
     /^(?:et )?(?:du |le |la |au |de la |pour le |pour la )?((?:premier|second|deuxieme|troisieme|quatrieme|dernier)e?)$/.exec(
       normaliser(brut),

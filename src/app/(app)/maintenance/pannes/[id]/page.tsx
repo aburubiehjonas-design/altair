@@ -52,7 +52,7 @@ export default async function IssuePage({
     if (e instanceof MaintenanceError || e instanceof PermissionDeniedError) notFound();
     throw e;
   }
-  const { issue, costs, invoices, validated, stage, closed, waitingInvoice } = data;
+  const { issue, costs, invoices, validated, stage, closed, waitingInvoice, pricedVisit } = data;
   const canManage = hasPermission(s.ctx, "maintenance.manage"),
     canApprove = hasPermission(s.ctx, "maintenance.approve");
   const canCorrect = canCorrectIssue(s.ctx, issue);
@@ -104,7 +104,9 @@ export default async function IssuePage({
             title={
               active
                 ? "Panne clôturée : réparée et facture rattachée."
-                : "Panne clôturée : réparée, aucun devis validé (pas de facture attendue)."
+                : pricedVisit
+                  ? "Panne clôturée : réparée, coût noté avec l'intervention."
+                  : "Panne clôturée : réparée, aucun devis validé (pas de facture attendue)."
             }
           />
         </div>
@@ -150,7 +152,13 @@ export default async function IssuePage({
         </div>
         {costs && (
           <div className="min-w-0 space-y-6">
-            <DevisPanne data={data} facturee={!!active} today={today} canManage={canManage} canApprove={canApprove} />
+            <DevisPanne
+              data={data}
+              facturee={!!active || pricedVisit}
+              today={today}
+              canManage={canManage}
+              canApprove={canApprove}
+            />
             <FacturePanne data={data} active={active} canManage={canManage} today={today} />
           </div>
         )}

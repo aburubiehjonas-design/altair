@@ -430,6 +430,40 @@ describe("repas du personnel", () => {
     expect(recap.topDishes[0]).toEqual({ name: "Volaille sauce suprême", count: 5 });
   });
 
+  it("repas cochés sur les shifts sans aucun repas saisi : la personne est au tableau (C12-230)", async () => {
+    const shift = (employeeId: string, day: string, meals: number) => ({
+      organizationId: A.org.id,
+      establishmentId: est,
+      employeeId,
+      team: "Salle",
+      date: day,
+      startTime: "10:00",
+      endTime: "15:00",
+      meals,
+      validatedAt: NOW,
+      createdBy: A.ctx.userId,
+    });
+    const jo = (
+      await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Jo", birthName: "Fictif" })
+    ).id;
+    const added = await db
+      .insert(shifts)
+      .values([shift(jo, "2026-12-01", 2), shift(jo, "2026-11-10", 1)])
+      .returning({ id: shifts.id });
+    const recap = await staffMealRecap(A.ctx, est, "2026-12");
+    expect(recap.people.find((p) => p.employeeId === jo)).toMatchObject({ name: "Jo Fictif", meals: 0, shiftMeals: 2 });
+    expect(recap.totals).toMatchObject({ meals: 5, staffMeals: 4 });
+    // Aucun repas saisi en novembre : ce restaurant ne tient pas ce tableau, rien à comparer.
+    expect((await staffMealRecap(A.ctx, est, "2026-11")).people).toEqual([]);
+    await db.delete(shifts).where(
+      inArray(
+        shifts.id,
+        added.map((x) => x.id),
+      ),
+    );
+    await db.delete(schema.employees).where(eq(schema.employees.id, jo));
+  });
+
   it("annulation tracée, choix des bénéficiaires, isolation", async () => {
     const [m] = (await staffMealRecap(A.ctx, est, "2026-12")).people;
     expect(m).toBeTruthy();

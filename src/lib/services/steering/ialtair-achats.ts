@@ -654,7 +654,7 @@ export async function allergenes(d: Demande): Promise<Bloc> {
     texte: !lus.length
       ? mots.length && dishes.length
         ? `Je ne trouve pas « ${mots.join(" ")} » dans les plats de votre carte.`
-        : "Aucun plat de votre carte n'a de fiche technique."
+        : "Aucun plat de votre carte n'a de fiche technique : je ne peux pas vous dire lequel convient. Vérifiez chaque ingrédient avec la cuisine avant de servir."
       : lus.length === 1
         ? `${lus[0]!.name} : ${lus[0]!.contains.length ? lus[0]!.contains.map(nom).join(", ") : "aucun allergène déclaré"}.${lus[0]!.undeclared.length ? " Liste incomplète : des ingrédients ne sont pas vérifiés." : ""}`
         : `${pluriel(lus.length, "plat")} dans votre carte.`,

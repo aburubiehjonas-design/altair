@@ -251,7 +251,8 @@ export function qrLink(
 ): string | null {
   const usable = rows.filter((r) => r.reviewUrl && r.inQr && r.qrAllowed);
   const google = rows.find((r) => r.code === "google")?.reviewUrl ?? null;
-  if (mode === "equilibre" && token && origin && usable.length >= 2) return `${origin}/avis/${token}`;
+  // « Toujours Google » sans lien Google (compte déconnecté) : les autres sites prennent le relais, sinon plus de QR code.
+  if ((mode === "equilibre" || !google) && token && origin && usable.length >= 2) return `${origin}/avis/${token}`;
   return google ?? (usable.length === 1 ? usable[0]!.reviewUrl : null);
 }
 
@@ -506,7 +507,7 @@ export const QR_SCAN_WINDOW_MINUTES = 60;
 
 /**
  * Scan du QR code « équilibré » (page publique, sans session) : la plateforme qui manque le plus d'avis à cet instant.
- * Mode « google » ou aucune autre plateforme : Google. null = jeton inconnu ou aucun lien d'avis.
+ * Mode « google » (s'il a son lien) ou aucune autre plateforme : Google. null = jeton inconnu ou aucun lien d'avis.
  */
 export async function resolveReviewQr(
   token: string,
@@ -523,8 +524,9 @@ export async function resolveReviewQr(
   if (!s) return null;
   const today = todayParis(now);
   const { rows } = await loadAll(s.org, s.est, today, dbx);
-  const pick = s.mode === "google" ? null : pickQrPlatform(candidates(rows));
   const google = rows.find((r) => r.code === "google" && r.reviewUrl);
+  // QR déjà imprimé : « toujours Google » sans lien Google mène à un autre site plutôt qu'à « plus actif ».
+  const pick = s.mode === "google" && google ? null : pickQrPlatform(candidates(rows));
   const dest = pick
     ? { url: pick.reviewUrl!, platform: pick.code }
     : google
