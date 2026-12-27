@@ -273,7 +273,7 @@ export function AllergenFields({ initial, open }: { initial: ProductInitial; ope
           value="1"
           className="mt-0.5 h-5 w-5"
           checked={verified}
-            onChange={(e) => setVerified(e.target.checked)}
+          onChange={(e) => setVerified(e.target.checked)}
         />
         <span>
           J&apos;ai vérifié les allergènes sur l&apos;étiquette ou la fiche technique du fournisseur.
