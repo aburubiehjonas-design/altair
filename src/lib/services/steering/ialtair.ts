@@ -33,6 +33,7 @@ import { lirePortee, repondreSansSujet } from "@/lib/services/steering/ialtair-p
 import { lecteurDePeriode, repondreAuxSujets, versLAvenir } from "@/lib/services/steering/ialtair-reponse";
 import { repondrePlateforme } from "@/lib/services/steering/ialtair-plateformes";
 import { repondreClotures } from "@/lib/services/steering/ialtair-clotures";
+import { repondrePrevention } from "@/lib/services/steering/ialtair-prevention";
 import { repondreClients } from "@/lib/services/steering/ialtair-clients";
 import { conclure } from "@/lib/services/steering/ialtair-conclusion";
 
@@ -92,7 +93,8 @@ export async function repondre(
   const e = await lireEchange({ ctx, vue, now, today, tousSites }, brut, avant);
   const c = cloturer(e);
   // L'ordre compte : une urgence d'abord, puis les règles et les refus, et seulement ensuite les chiffres.
-  const consigne = repondreUrgence(e, c) ?? repondreSansContexte(e, c) ?? repondreRegle(e, c);
+  const consigne =
+    repondreUrgence(e, c) ?? (await repondrePrevention(e, c)) ?? repondreSansContexte(e, c) ?? repondreRegle(e, c);
   if (consigne) return consigne;
   const a = aidesPour(e);
   const sansChiffre =
