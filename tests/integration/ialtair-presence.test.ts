@@ -1,6 +1,6 @@
 /** IA.LTAIR : heures d'une personne, retards, repos, réservations, hausse d'un produit (contre-audit du 24/12/2026). */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { ROLE_PERMISSIONS, type AccessContext } from "@/lib/auth/permissions";
 import { PACKS, viewOf } from "@/lib/modules/packs";
@@ -466,6 +466,24 @@ describe("questions de chef, de comptable et de salarié (24/12/2026)", () => {
     const b = await un("qui a oublié de pointer le 16 décembre");
     expect(b.texte).toBe("1 journée prévue sans pointage.");
     expect(b.tableau?.lignes).toEqual([["Maël Fictif", "16/12/2026", "10:00"]]);
+    // C02-252 : malade ce jour-là, le service resté au planning n'est pas un pointage oublié.
+    const [mael] = (await listEmployees(A.ctx, [est])).filter((x) => x.employee.firstName === "Maël");
+    await setAbsence(A.ctx, { employeeId: mael!.employee.id, date: "2026-12-16", kind: "maladie", part: "journee" });
+    expect((await un("qui a oublié de pointer le 16 décembre")).texte).toBe("Toutes les personnes prévues ont pointé.");
+    // C02-253 : un responsable qui gère les fiches lit le motif ici comme sur la page Absences ; un chef, non.
+    const lire = (droits: string[]) =>
+      poser("combien de jours de maladie a pris Maël en décembre", null, {
+        ...A.ctx,
+        role: "custom",
+        permissions: new Set(droits),
+      } as never);
+    expect((await lire(["team.view", "team.manage"])).blocs[0]!.texte).toMatch(/^Maël Fictif : 1 jour/);
+    expect((await lire(["team.view"])).blocs[0]!.texte).toMatch(/ne voit pas le motif/);
+    await db
+      .delete(schema.planningAbsences)
+      .where(
+        and(eq(schema.planningAbsences.employeeId, mael!.employee.id), eq(schema.planningAbsences.date, "2026-12-16")),
+      );
     expect((await un("qui n'a pas pointé le 24 novembre")).certitude).toBe("absente");
     const limite: AccessContext = { ...A.ctx, role: "custom", permissions: new Set(["team.view"]) } as never;
     expect((await poser("qui a oublié de pointer le 16 décembre", null, limite)).blocs[0]!.sujet).toBe("refus");
