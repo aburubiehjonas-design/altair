@@ -418,7 +418,8 @@ const SUITES: readonly Suite[] = [
     apres: ["echeances"],
     dite: /(?<= |^)tva(?= |$)/,
     ecrite: true,
-    question: () => "combien de tva a payer",
+    // « TVA du trimestre », « je la paie quand », « combien » : encore ce trimestre (C19-398).
+    question: (a) => `combien de tva a payer ${a.avantCelle ?? ""}`.trim(),
   },
   // « Mon chiffre d'hier sans la TVA », puis « et avec ? » : la réponse donne les deux.
   {
@@ -525,11 +526,18 @@ const SUITES: readonly Suite[] = [
   // « Mon food cost ? », puis « et l'objectif, c'est quoi ? » : son repère, et non l'objectif de ventes.
   {
     mots: seule(
-      "(?:c est quoi |quel est )(?:l |le |un )?(?:objectif|repere|norme|bon (?:chiffre|taux|niveau))|(?:l |le )?(?:objectif|repere|norme|bon (?:chiffre|taux|niveau)) c est (?:quoi|combien)|(?:il faut|je dois) (?:etre|viser) (?:a )?combien",
+      "(?:c est quoi |quel est )(?:l |le |un )?(?:objectif|repere|norme|bon (?:chiffre|taux|niveau))|(?:l |le )?(?:objectif|repere|norme|bon (?:chiffre|taux|niveau)) c est (?:quoi|combien)|(?:il faut|je dois) (?:etre|viser) (?:a )?combien|(?:combien il faudrait|il faudrait combien|ca devrait (?:etre|faire) combien|combien ca devrait (?:etre|faire))",
     ),
     apres: ["matiere", "personnel"],
     question: (a) =>
       a.sujets[0] === "matiere" ? "c est quoi le food cost ideal" : "part habituelle des salaires en restauration",
+  },
+  // « Mes plus grosses charges », puis « et les 3 plus petites ? » (C19-402).
+  {
+    mots: seule("(?:les |mes )?(\\d |deux |trois |quatre |cinq )?(?:plus )(petites?|faibles?|grosses?)"),
+    apres: ["charges"],
+    question: (a, m) =>
+      `les ${m[1] ?? ""}plus ${/^gros/.test(m[2]!) ? "grosses" : "petites"} charges ${a.quand}`.trim(),
   },
   // Tour 88. « Quels plats se vendent le midi ? », puis « et le soir ? ».
   {
@@ -3114,6 +3122,15 @@ const APRES_UNE_REGLE: readonly {
   dite: RegExp;
   question: string | ((m: RegExpExecArray, derniere: string) => string);
 }[] = [
+  // « Combien de CFE je dois payer ? », puis « je la paie quand ? » (C19-403).
+  {
+    mots: seule(
+      "(?:et )?(?:(?:je |on )(?:la |le )?(?:paie|paye|dois(?: la| le)? payer) |c est (?:pour |a payer )?|a payer |pour )?(?:quand|quelle date|quel jour)|(?:et )?quand (?:est ce que )?(?:je |on )(?:la |le )?(?:paie|paye|dois(?: la| le)? payer)",
+    ),
+    dite: /(?<= |^)(?:cfe|cotisation fonciere|taxes? foncieres?|taxe d apprentissage)(?= |$)/,
+    question: (_, d) =>
+      /apprentissage/.test(d) ? "taxe d apprentissage" : `quand payer la ${/taxe/.test(d) ? "taxe fonciere" : "cfe"}`,
+  },
   // « Yanis est malade », puis « qui le remplace ? », « il faut que je le paie ? ».
   {
     mots: seule(

@@ -96,7 +96,7 @@ export function direPremiers(question: string, tous: Bloc[]): Bloc[] {
   // La phrase d'origine nomme déjà le premier : il ne se répète pas.
   const suite = premier.texte
     .replace(
-      /(?:^| )(?:Premier fournisseur|En tête[^:€.]*|La plus grosse|Votre journée la plus faible|La plus grosse opération|Votre meilleure journée|Votre meilleur week-end|Votre week-end le plus faible) : (?:[^€.]* vendus|[^€]*€(?: HT)?)(?:, le [\d/]+)?(?: \([^)]*\))?\./,
+      /(?:^| )(?:Premier fournisseur|En tête[^:€.]*|La plus grosse|La plus petite|Votre journée la plus faible|La plus grosse opération|Votre meilleure journée|Votre meilleur week-end|Votre week-end le plus faible) : (?:[^€.]* vendus|[^€]*€(?: HT)?)(?:, le [\d/]+)?(?: \([^)]*\))?\./,
       "",
     )
     .trim();
