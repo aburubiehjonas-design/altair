@@ -208,6 +208,19 @@ async function loadTrace(ctx: AccessContext, id: string, dbx: DB) {
   return t;
 }
 
+/**
+ * Tour 142 : un collègue complète ou annule l'étiquette pendant qu'on touche à ses photos. Relue sous verrou : sinon la photo
+ * partait sur l'ancienne étiquette, annulée, et l'écran répondait « enregistré ».
+ */
+async function lockLiveTrace(tx: Pick<DB, "select">, id: string) {
+  const T = schema.traceLabels;
+  const [cur] = await tx.select({ cancelledAt: T.cancelledAt }).from(T).where(eq(T.id, id)).for("update");
+  if (!cur || cur.cancelledAt)
+    throw new HaccpError(
+      "Un collègue vient de compléter ou d'annuler cette étiquette : rechargez la page pour voir la bonne.",
+    );
+}
+
 /** Ajouter des photos à une étiquette déjà enregistrée, autant de fois que voulu (v0.249). */
 export async function addTracePhotos(ctx: AccessContext, traceId: string, photos: Uint8Array[], dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.record");
@@ -217,11 +230,7 @@ export async function addTracePhotos(ctx: AccessContext, traceId: string, photos
   if (!checked.length) throw new HaccpError("Choisissez au moins une photo.");
   const P = schema.traceLabelPhotos;
   return dbx.transaction(async (tx) => {
-    await tx
-      .select({ id: schema.traceLabels.id })
-      .from(schema.traceLabels)
-      .where(eq(schema.traceLabels.id, t.id))
-      .for("update");
+    await lockLiveTrace(tx, t.id);
     const [{ n }] = (await tx
       .select({ n: sql<number>`count(*)::int` })
       .from(P)
@@ -255,10 +264,13 @@ export async function removeTracePhoto(ctx: AccessContext, photoId: string, dbx:
   if (t.cancelledAt) throw new HaccpError("Cette étiquette est annulée.");
   if (p.removedAt) return;
   await dbx.transaction(async (tx) => {
-    await tx
+    await lockLiveTrace(tx, t.id);
+    const [done] = await tx
       .update(P)
       .set({ removedAt: new Date(), removedBy: ctx.userId })
-      .where(and(eq(P.id, p.id), isNull(P.removedAt)));
+      .where(and(eq(P.id, p.id), isNull(P.removedAt)))
+      .returning({ id: P.id });
+    if (!done) return;
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
