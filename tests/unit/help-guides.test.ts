@@ -69,6 +69,10 @@ function screen(href: string): string {
 }
 /** Gestes qui se finissent sur une autre page, ouverte depuis celle du guide. */
 const NEXT_PAGE: Record<string, string> = {
+  "comprendre-un-ecart-avec-la-caisse": "/ventes/caisse",
+  "rendre-les-jours-feries-travailles": "/equipe/conges/[id]",
+  "compter-le-repos-du-travail-de-nuit": "/equipe/conges/[id]",
+  "donner-un-prix-a-un-produit": "/stocks/produits/[id]",
   "recevoir-une-livraison": "/achats/commandes",
   "voir-les-hausses-de-prix": "/achats/reglages",
   "envoyer-une-newsletter": "/marketing/[id]",
