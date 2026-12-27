@@ -489,7 +489,6 @@ async function upsertMapping(
   label: string,
   recipeId: string | null,
   portionsPerSale: string | null,
-  action: string,
   code: string | null | undefined,
   dbx: DB,
   scope: MappingScope = "toujours",
@@ -533,7 +532,7 @@ async function upsertMapping(
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
-      action,
+      action: recipeId === null ? "sales.product_recipe.ignore" : "sales.product_recipe.set",
       entityType: "sales_product_recipe",
       entityId: row!.id,
       before: before
@@ -596,7 +595,6 @@ export async function setProductMapping(
     label,
     r.id,
     parsePortionsPerSale(input.portionsPerSale),
-    "sales.product_recipe.set",
     input.code === undefined ? undefined : parseArticleCode(input.code),
     dbx,
     input.scope,
@@ -617,7 +615,6 @@ export async function ignoreProduct(
     cleanLabel(rawLabel),
     null,
     null,
-    "sales.product_recipe.ignore",
     code === undefined ? undefined : parseArticleCode(code),
     dbx,
     scope,
