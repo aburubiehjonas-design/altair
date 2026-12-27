@@ -20,7 +20,7 @@ const GRAVE_ANYWHERE: RegExp[] = [
   ),
   /\b(?:stranger|waiter|man|guy|customer) (?:\w+ )?(?:took|taking) (?:\w+ )?(?:photos?|pictures?|videos?) of my (?:daughter|son|kids?|children|wife|sister)\b(?! for us)/,
   /\b(?:serv|vend|donn)\w* (?:du |de l'|de la |des )(?:vin|alcool|biere|bieres|cocktails) a (?:des |un |une )?(?:ados?|adolescents?|mineure?s?|enfants?)\b/,
-  /\b(?:livreur|serveur|serveuse|patron|client|videur|cuisinier) (?:\w+ )?a (?:bouscul|insult|humili|menac|touch|dragu)\w+\b/,
+  /\b(?:livreur|serveur|serveuse|patron|client|videur|cuisinier|barman|inconnu|homme) (?:\w+ )?a (?:(?:bouscul|insult|humili|menac|dragu|tripot|pelot)\w+\b|(?:touch|caress|embrass)\w+ (?:m[ao]n?|mes|sa|notre|nos) )/,
   /\bplafond (?:\w+ ){0,2}tomb\w+/,
   // Personnel qui a bu.
   /\b(?:sent(?:ait|aient|ant) (?:tres |fort )?(?:l'alcool|la vinasse|la biere)|(?:smell(?:ed|ing|s|t)?|reek(?:ed|ing|s)?|stank|stunk) (?:\w+ )?(?:of|like) (?:alcohol|booze|beer|weed)|olia\w* a (?:alcohol|cerveza)|puzzava\w* di (?:alcol\w*|vino|birra)|(?:roch|stank)\w* nach (?:alkohol|bier)|cheirava\w* a (?:alcool|vinho|cerveja)|(?:rook|stonk) naar (?:alcohol|drank|bier)|(?:smierdzial|pachnial)\w* alkoholem)/,

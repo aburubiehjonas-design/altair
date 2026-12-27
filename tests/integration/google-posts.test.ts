@@ -1210,6 +1210,14 @@ describe("audit 360°, lot 8 : dates et suggestions", () => {
     };
     await expect(createGooglePost(E.ctx, est, ev, NOW)).rejects.toThrow(/sera terminé avant la publication/);
     await expect(createGooglePost(E.ctx, est, { ...ev, scheduledFor: "2027-03-10T10:00" }, NOW)).resolves.toBeTruthy();
+    // Fini à 14 h, publication à 18 h le même jour (C21-240).
+    const midi = { ...ev, eventStartTime: "11:00", eventEndTime: "14:00" };
+    await expect(createGooglePost(E.ctx, est, { ...midi, scheduledFor: "2027-03-12T18:00" }, NOW)).rejects.toThrow(
+      /sera terminé avant la publication/,
+    );
+    await expect(
+      createGooglePost(E.ctx, est, { ...midi, scheduledFor: "2027-03-12T09:00" }, NOW),
+    ).resolves.toBeTruthy();
   });
 
   it("fermeture de plusieurs jours : une seule actualité, sans la raison ; avis importé ancien ignoré", async () => {

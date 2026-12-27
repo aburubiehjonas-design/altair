@@ -202,8 +202,8 @@ export function parseLocalDateTime(v: string): Date {
 }
 
 /** Un événement ou une offre déjà terminés le jour de la publication expireraient sans jamais partir : refusés tout de suite. */
-function notAfterEvent(c: { topicType: string; eventEndDate: string | null }, at: Date) {
-  if (outdatedFacts({ ...c, facts: null }, parisDay(at)))
+function notAfterEvent(c: { topicType: string; eventEndDate: string | null; eventEndTime?: string | null }, at: Date) {
+  if (outdatedFacts({ ...c, facts: null }, at))
     throw new GooglePostError(
       `${c.topicType === "OFFER" ? "L'offre sera terminée" : "L'événement sera terminé"} avant la publication : corrigez une des deux dates.`,
     );
@@ -383,7 +383,7 @@ export async function updateGooglePost(
   notAfterEvent(content, at);
   // Suggestion déplacée après le jour dont elle parle (fermeture, fête) : avec un nouveau texte, elle n'a plus ce jour pour
   // limite ; avec le même texte, elle expirerait en silence.
-  const past = outdatedFacts({ facts: before.facts, eventEndDate: null, topicType: "STANDARD" }, parisDay(at));
+  const past = outdatedFacts({ facts: before.facts, eventEndDate: null, topicType: "STANDARD" }, at);
   if (past && content.summary === before.summary)
     throw new GooglePostError("À cette date, le jour annoncé dans le texte sera passé : modifiez aussi le texte.");
   const status: GooglePostStatus =
@@ -477,7 +477,7 @@ async function transition(
 }
 
 async function recheck(ctx: AccessContext, p: PostRow, dbx: DB, now = new Date()) {
-  if (now.getTime() - p.scheduledFor.getTime() > MAX_LATE_HOURS * 3_600_000 || outdatedFacts(p, parisDay(now)))
+  if (now.getTime() - p.scheduledFor.getTime() > MAX_LATE_HOURS * 3_600_000 || outdatedFacts(p, now))
     throw new GooglePostError(
       "Le créneau de cette actualité est dépassé et son contenu risque d'être périmé : modifiez la date (et le texte) avant de la publier.",
     );
