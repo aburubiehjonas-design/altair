@@ -775,7 +775,7 @@ describe("aide : questions tapées en plein service", () => {
     expect(ask("urssaf ce mois ci combien").missing).toMatch(/urssaf\.fr/);
     expect(ask("cotisations urssaf à payer").guides[0]?.slug).toBe("noter-une-depense-a-venir");
     expect(ask("annuler ce que je viens de faire").missing).toMatch(/dernière action/);
-    expect(ask("coupure de courant cette nuit").guides[0]?.slug).toBe("traiter-une-action-corrective");
+    expect(ask("coupure de courant cette nuit").guides[0]?.slug).toBe("reagir-apres-une-coupure-de-froid");
     expect(ask("copier la semaine dernière").guides[0]?.slug).toBe("faire-le-planning");
   });
 
