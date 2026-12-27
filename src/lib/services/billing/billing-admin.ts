@@ -125,7 +125,9 @@ export async function billingOverview(adminUserId: string, now = new Date(), dbx
   });
 }
 
-export type DebitRow = Pick<Invoice, "id" | "number" | "place" | "ttcCents" | "dueOn"> & { debtor: string };
+export type DebitRow = Pick<Invoice, "id" | "number" | "place" | "ttcCents" | "dueOn" | "organizationId"> & {
+  debtor: string;
+};
 const debitRow = (i: Invoice): DebitRow => ({
   id: i.id,
   number: i.number,
@@ -133,6 +135,7 @@ const debitRow = (i: Invoice): DebitRow => ({
   ttcCents: i.ttcCents,
   dueOn: debitDay(i),
   debtor: i.buyer.name,
+  organizationId: i.organizationId,
 });
 
 /** Page Prélèvements : factures à remettre à la banque, et fichiers déjà créés. */

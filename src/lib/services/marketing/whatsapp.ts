@@ -10,7 +10,7 @@
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { waNumber } from "@/lib/whatsapp/rules";
+import { isFrenchLandline, waNumber } from "@/lib/whatsapp/rules";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { notRefusedElsewhere } from "@/lib/services/reservations/customers";
@@ -48,7 +48,8 @@ async function audienceRows(ctx: AccessContext, establishmentId: string, dbx: DB
   const out: { firstName: string | null; lastName: string; number: string }[] = [];
   for (const x of rows) {
     const n = waNumber(x.phone);
-    if (!n || seen.has(n)) continue;
+    // Un fixe français n'a pas WhatsApp : le contact importé ne recevrait rien (même règle que les SMS).
+    if (!n || isFrenchLandline(n) || seen.has(n)) continue;
     seen.add(n);
     out.push({ firstName: x.firstName, lastName: x.lastName, number: n });
   }

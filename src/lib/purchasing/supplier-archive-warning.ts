@@ -26,3 +26,12 @@ export function supplierArchiveWarning(name: string, u: SupplierUsage): string |
   const list = facts.length > 1 ? `${facts.slice(0, -1).join(", ")} et ${facts.at(-1)}` : facts[0];
   return `Archiver « ${name} » ? Il a encore ${list}. Vous pourrez le réactiver à tout moment.`;
 }
+
+/** Commandes en cours qui contiennent un produit qu'on archive ou supprime ; `null` si aucune. */
+export function itemOrdersText({ pending, drafts }: { pending: number; drafts: number }): string | null {
+  const facts = [
+    pending && pluriel(pending, "commande attendue", "commandes attendues"),
+    drafts && `${pluriel(drafts, "brouillon")} (${drafts > 1 ? "ils partiront" : "il partira"} sans lui)`,
+  ].filter(Boolean);
+  return facts.length ? `Il est encore sur ${facts.join(" et ")}.` : null;
+}

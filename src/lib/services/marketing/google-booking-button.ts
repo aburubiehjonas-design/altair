@@ -146,7 +146,7 @@ export async function placeGoogleButton(
   await requireEstablishment(ctx, establishmentId, dbx);
   const c = await context(ctx, establishmentId, dbx);
   if (c.demo) throw new GoogleError("Organisation de démonstration : rien n'est envoyé à Google.");
-  if (!c.location) throw new GoogleError("Reliez d'abord la fiche Google de l'établissement (Marketing › Google).");
+  if (!c.location) throw new GoogleError("Reliez d'abord la fiche Google de l'établissement (Réglages › Connexions).");
   if (!c.token || !c.pageOpen)
     throw new GoogleError("Ouvrez d'abord votre page de réservation en ligne (juste au-dessus).");
   const ours = googleButtonUrl(origin, c.token);

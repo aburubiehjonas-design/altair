@@ -230,7 +230,8 @@ export default async function ServersPage({
             </div>
             <p className="mt-2 text-xs text-muted">
               ★ salarié dont le nom correspond. Un ticket partagé compte pour chaque serveur. Les heures sont celles du
-              salarié dans le même établissement sur la période.
+              salarié dans le même établissement, les jours où la caisse donne des ventes au nom d'un serveur : le
+              planning à venir ne compte pas.
             </p>
           </Card>
         </>

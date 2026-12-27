@@ -42,7 +42,7 @@ export function ProduitsDuPanier({ g, setLine }: { g: CartGroup; setLine: RowAct
               >
                 <button
                   type="button"
-                  aria-label={`Retirer un ${it.name}`}
+                  aria-label={`Un de moins : ${it.name}`}
                   onClick={() => setLine(it.itemId, g.s.id, step(line.amount, -1))}
                   className="grid h-10 w-10 place-items-center rounded-full bg-surface-2 touch-manipulation"
                 >
@@ -60,7 +60,7 @@ export function ProduitsDuPanier({ g, setLine }: { g: CartGroup; setLine: RowAct
                 </span>
                 <button
                   type="button"
-                  aria-label={`Ajouter un ${it.name}`}
+                  aria-label={`Un de plus : ${it.name}`}
                   onClick={() => setLine(it.itemId, g.s.id, step(line.amount, 1))}
                   className="grid h-10 w-10 place-items-center rounded-full bg-surface-2 touch-manipulation"
                 >

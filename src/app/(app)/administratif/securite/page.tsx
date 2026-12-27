@@ -7,6 +7,7 @@ import { Printer } from "lucide-react";
 import { db, schema } from "@/lib/db/pool";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { stoppedFirst } from "@/lib/admin/accidents";
 import { TOPICS } from "@/lib/admin/registers";
 import { reportToDeposit } from "@/lib/administratif/piece-action";
 import {
@@ -28,7 +29,11 @@ import {
   type SupplierVigilance,
   type WorkGear,
 } from "@/lib/services/administratif/administratif-remises";
-import { safetyTrainings, type SafetyTrainingRow } from "@/lib/services/administratif/administratif-formations";
+import {
+  departedEmployees,
+  safetyTrainings,
+  type SafetyTrainingRow,
+} from "@/lib/services/administratif/administratif-formations";
 import { safetyPoints, type SafetyReminder } from "@/lib/services/administratif/administratif-securite";
 import { viewOf } from "@/lib/modules/packs";
 import { AddFold, rowActions } from "@/components/ui/add-fold";
@@ -435,11 +440,13 @@ function AccidentsCard({
       )}
       {accidents.length > 0 && (
         <>
-          <LongList
-            first={3}
-            rows={accidents.map((a) => (
-              <AccidentRow key={a.id} a={a} today={today} />
-            ))}
+          {/* Un accident suivi d'un arrêt reste à déclarer : il passe devant, au lieu de rester sous la liste (C06-210). */}
+          <PastFold
+            empty="Aucun accident en cours."
+            rows={stoppedFirst(accidents)}
+            past={(a) => !!a.cancelledAt}
+            label="Lignes annulées ou corrigées"
+            row={(a) => <AccidentRow key={a.id} a={a} today={today} />}
           />
           <a
             href={`/administratif/securite/accidents?e=${est}`}
@@ -731,7 +738,18 @@ export default async function SafetyPage({
     manage ? supplierVigilance(s.ctx, est.id, today) : null,
     manage ? safetyTrainings(s.ctx, est.id, today) : [],
   ]);
-  const names = people.map((p) => ({ id: p.id, name: `${p.first} ${p.last}` }));
+  const left = await departedEmployees(
+    s.ctx.organizationId,
+    people.map((p) => p.id),
+    today,
+    db,
+  );
+  // Un accident se note parfois après un départ. Une remise ou une formation, non (C06-205).
+  const everyone = people.map((p) => ({
+    id: p.id,
+    name: `${p.first} ${p.last}${left.has(p.id) ? " (contrat terminé)" : ""}`,
+  }));
+  const names = everyone.filter((p) => !left.has(p.id));
   return (
     <AdminShell
       path="/administratif/securite"
@@ -791,7 +809,7 @@ export default async function SafetyPage({
           </div>
           <div className="min-w-0">
             {r.accidents && (
-              <PeopleProvider people={names}>
+              <PeopleProvider people={everyone}>
                 <AccidentsCard
                   accidents={r.accidents}
                   toErase={r.accidentsToErase}

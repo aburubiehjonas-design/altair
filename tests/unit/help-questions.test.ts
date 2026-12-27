@@ -3,6 +3,9 @@ import { SALARIE_ANSWERS, SALARIE_GUIDES, guidesFor, salarieHelp, searchHelp } f
 
 /** Tour 5 de l'audit 360° (chantier 17) : questions tapées vite, sans accent, comme en plein service. */
 const QUESTIONS: Record<string, string[]> = {
+  // Tour 78 : versions 0.2628 à 0.2645.
+  "appeler-le-depanneur": ["numéro du dépanneur", "numéro de série de la machine"],
+  "ajouter-les-jours-de-fractionnement": ["jours de fractionnement"],
   // Tour 62 : nouveautés v0.2401 à v0.2452.
   "changer-ladresse-des-factures-altair": [
     "changer l'adresse des factures altair",
@@ -331,7 +334,6 @@ const QUESTIONS: Record<string, string[]> = {
   ],
   "suivre-une-panne": [
     "qui appeler pour une panne",
-    "numéro du dépanneur",
     "facture de réparation montant faux",
     "détacher une facture",
     "le réparateur est passé",
@@ -773,5 +775,25 @@ describe("aide : questions tapées en plein service", () => {
     expect(ask("annuler ce que je viens de faire").missing).toMatch(/dernière action/);
     expect(ask("coupure de courant cette nuit").guides[0]?.slug).toBe("traiter-une-action-corrective");
     expect(ask("copier la semaine dernière").guides[0]?.slug).toBe("faire-le-planning");
+  });
+
+  it("tours 75 à 77 : caisse, sinistre, déchets, caméras, SMIC et note d'hygiène", () => {
+    const ask = (q: string) => searchHelp(q, manager);
+    expect(ask("fond de caisse").missing).toMatch(/logiciel de caisse/);
+    expect(ask("la caisse ne remonte plus les ventes").missing).toBeNull();
+    expect(ask("le terminal de carte bleue est en panne").guides[0]?.slug).toBe("signaler-une-panne");
+    expect(ask("dégât des eaux").missing).toMatch(/assurance/);
+    expect(ask("incendie dans la cuisine").missing).toMatch(/18/);
+    expect(ask("tri des déchets").missing).toMatch(/2024/);
+    expect(ask("caméras de surveillance").missing).toMatch(/préfecture/);
+    expect(ask("faire un tiktok").missing).toMatch(/Instagram/);
+    expect(ask("imprimer mes affiches obligatoires").missing).toBeNull();
+    expect(ask("salaire minimum serveur").guides[0]?.slug).toBe("payer-au-minimum-legal");
+    expect(ask("note alim confiance").guides[0]?.slug).toBe("lire-ses-controles-officiels");
+    expect(
+      ask("mon restaurant n'apparait pas sur google maps")
+        .guides.slice(0, 2)
+        .map((g) => g.slug),
+    ).toContain("verifier-ses-infos-en-ligne");
   });
 });

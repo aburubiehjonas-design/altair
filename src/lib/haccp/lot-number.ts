@@ -48,16 +48,20 @@ export function lotsIn(v: string | null | undefined): string[] {
  */
 export function lotsSaisis(v: string | null | undefined): string[] {
   const whole = normalizeLot(v);
-  const parts = (v ?? "").split(/[;,]|\s+et\s+/i);
+  // Espaces réunis d'abord : cherchés autour de « et » depuis chaque signe, ils occupaient le serveur (C13-216).
+  const parts = (v ?? "").replace(/\s+/g, " ").split(/[;,]| et /i);
   return [...new Set([...(whole ? [whole] : []), ...parts.flatMap(lotsIn)])];
 }
+
+/** Plusieurs centaines de lots tapés ensemble : au-delà, l'adresse est fabriquée (C13-216). */
+const LOTS_MAX = 5000;
 
 /**
  * Motif (lettres et chiffres seulement) qui retrouve un lot tapé dans un lot normalisé : le lot tel quel, n'importe où, ou son
  * numéro sans préfixe, au début. Plusieurs lots tapés : l'un d'eux suffit. null = pas un n° de lot (nom de produit, saisie trop courte).
  */
 export function lotPattern(query: string): string | null {
-  const motifs = lotsSaisis(query)
+  const motifs = lotsSaisis(query.slice(0, LOTS_MAX))
     .filter((l) => l.length >= 4 && /\d/.test(l))
     .map(motifDuLot);
   return motifs.length ? motifs.join("|") : null;

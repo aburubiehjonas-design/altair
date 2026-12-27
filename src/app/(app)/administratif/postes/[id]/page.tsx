@@ -176,7 +176,9 @@ export default async function SheetPage({
             )}
             {maySend && !sheet.mailReady && sheet.holders.some((h) => h.hasEmail && h.state !== "signee") && (
               <div className="mt-3">
-                <MailOff>La fiche part par e-mail, avec un code pour la signer.</MailOff>
+                <MailOff can={hasPermission(s.ctx, "connect.manage")}>
+                  La fiche part par e-mail, avec un code pour la signer.
+                </MailOff>
               </div>
             )}
             {send && due.length > 1 && (

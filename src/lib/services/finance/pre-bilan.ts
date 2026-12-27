@@ -26,7 +26,7 @@ import { getProfitBreakdown } from "@/lib/services/finance/profit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { getValuationMethod } from "@/lib/services/purchasing/valuation";
 import { lateSalesNotice, salesHolesNotice } from "@/lib/home/late-sales";
-import { salesArrivals } from "@/lib/services/finance/forecast";
+import { salesArrivals, salesStarts } from "@/lib/services/finance/forecast";
 import { DomainError } from "@/lib/errors";
 
 export class PreBilanError extends DomainError {}
@@ -124,12 +124,13 @@ export async function getPreBilan(
     // Exercice complet : jusqu'au dernier jour du mois, même un 29 février.
     to: period.to === end ? lastDay(year - 1, fiscalEnd.month) : addMonthsClamped(period.to, -12),
   };
-  const [cur, prev, months, method, arrivals] = await Promise.all([
+  const [cur, prev, months, method, arrivals, starts] = await Promise.all([
     getOperatingResult(ctx, establishmentIds, period, dbx),
     getOperatingResult(ctx, establishmentIds, prevPeriod, dbx),
     getProfitBreakdown(ctx, establishmentIds, period, { granularity: "month", compare: "same_date" }, dbx),
     getValuationMethod(ctx, dbx),
     salesArrivals(ctx, establishmentIds, period, today, dbx),
+    salesStarts(ctx, establishmentIds, prevPeriod, dbx),
   ]);
   const catOf = (r: typeof cur, c: ExpenseCategory) =>
     r.chargesByCategory.find((x) => x.category === c)?.amountHt ?? null;
@@ -306,7 +307,19 @@ export async function getPreBilan(
         : "Paramètres de l'impôt confirmés.",
     },
   ];
-  return { year, period, prevPeriod, fiscalEnd, lines, months, checks, finished, warnings: cur.chargesHt.warnings };
+  return {
+    year,
+    period,
+    prevPeriod,
+    fiscalEnd,
+    lines,
+    months,
+    checks,
+    finished,
+    warnings: cur.chargesHt.warnings,
+    /** Restaurants ouverts en cours d'exercice précédent (C19-297) ; ventes reprises au comptable : exercice complet. */
+    prevStarts: prev.revenueFromBooks ? [] : starts,
+  };
 }
 
 export type PreBilan = Awaited<ReturnType<typeof getPreBilan>>;

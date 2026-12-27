@@ -59,7 +59,8 @@ export default async function RecipePage({
   const choosing = canChooseFood && typeof sp.ciqual === "string" ? sp.ciqual : null;
   const foodQuery = typeof sp.q === "string" ? sp.q.slice(0, 80) : "";
   const [opts, versions, photos, categories, nutrition, foodResults] = await Promise.all([
-    canManage ? recipeFormOptions(s.ctx, lines) : null,
+    // La modification choisit dans les produits du stock ; sans ce droit, la fiche se lit (C08-226).
+    canManage && hasPermission(s.ctx, "stock.view") ? recipeFormOptions(s.ctx, lines) : null,
     recipeVersionHistory(s.ctx, r.id),
     recipePhotos(s.ctx, [r.id]),
     listRecipeCategories(s.ctx),

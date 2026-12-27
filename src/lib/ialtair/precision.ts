@@ -900,7 +900,7 @@ export function conditionFournisseur(texte: string): "jours" | "minimum" | "dela
 export const demandeAlertesPlanning = (texte: string): boolean =>
   !ici("droit|legal\\w*|maximum|peut(?: on)?|puis je|autorise\\w*|interdit").test(texte) &&
   ici(
-    "(?:qui|quelqu un|combien de (?:personnes|salaries|gens)|un salarie|des salaries|un mineur|des mineurs) (?:\\w+ ){0,6}(?:48 ?h(?:eures)?|11 ?h(?:eures)?|35 ?h(?:eures)? de repos|heures de repos|pauses?|repos quotidien|repos hebdomadaire)|(?:qui|quelqu un|personnes?|salaries?|employes?) (?:\\w+ ){0,3}trop (?:d heures|travaille\\w*)|alertes? (?:du |de |au |sur le |dans le )planning|planning (?:\\w+ ){0,3}(?:legal|conforme|en regle|respecte)",
+    "(?:qui|quelqu un|combien de (?:personnes|salaries|gens)|un salarie|des salaries|un mineur|des mineurs) (?!(?:commence|arrive|debute|embauche|prend|finit|finissent|termine|part|sort|debauche)\\w* (?:\\w+ ){0,2}a \\d)(?:\\w+ ){0,6}(?:48 ?h(?:eures)?|11 ?h(?:eures)?|35 ?h(?:eures)? de repos|heures de repos|pauses?|repos quotidien|repos hebdomadaire)|(?:qui|quelqu un|personnes?|salaries?|employes?) (?:\\w+ ){0,3}trop (?:d heures|travaille\\w*)|alertes? (?:du |de |au |sur le |dans le )planning|planning (?:\\w+ ){0,3}(?:legal|conforme|en regle|respecte)",
   ).test(texte);
 /** « Combien de CA par heure travaillée ? », « ma productivité » : les ventes rapportées aux heures ou aux personnes. */
 export const demandeProductivite = (texte: string): "heure" | "personne" | null =>

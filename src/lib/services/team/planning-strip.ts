@@ -16,7 +16,7 @@ import { and, eq, gte, inArray, isNotNull, lt, lte, desc, sql } from "drizzle-or
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, hasPermission, type AccessContext, canReadResult } from "@/lib/auth/permissions";
 import { seesLaborCost } from "@/lib/team/labor-cost-privacy";
 import {
   D,
@@ -92,11 +92,11 @@ export async function planningCostStrip(
 
 async function fullCostStrip(ctx: AccessContext, establishmentId: string, anyDate: string, dbx: DB) {
   const b = await stripBase(ctx, establishmentId, anyDate, dbx);
-  const { monday, sunday, days, canSales, dayRows, week, months, lastYear } = b;
+  const { monday, sunday, days, dayRows, week, months, lastYear } = b;
   const shut = await closedDays(ctx, establishmentId, monday, sunday, dbx);
   // Prévision ALTAIR (module Prévisions) : seulement pour les rôles qui voient la finance et les ventes.
   const forecast = new Map<string, string>();
-  if (hasPermission(ctx, "finance.view") && canSales && (!week?.salesForecastHt || dayRows.length < 7)) {
+  if (canReadResult(ctx) && (!week?.salesForecastHt || dayRows.length < 7)) {
     const f = await calendarForecast(ctx, [establishmentId], { from: monday, to: sunday }, dbx);
     for (const d of f.days) {
       if (d.closed) shut.add(d.date);
@@ -339,20 +339,25 @@ async function finish(
     : [];
   // Contrat retenu pour la semaine : celui en vigueur le dernier jour où le salarié est planifié (avenant le plus récent).
   const employees = ids.map((id) => {
-    const last = shifts
-      .filter((x) => x.employeeId === id)
-      .map((x) => x.date)
-      .sort()
-      .at(-1)!;
-    const k =
+    const dates = [...new Set(shifts.filter((x) => x.employeeId === id).map((x) => x.date))].sort();
+    const contractOn = (day: string) =>
       contracts
-        .filter((c) => c.employeeId === id && isActiveOn(c, last))
+        .filter((c) => c.employeeId === id && isActiveOn(c, day))
         .sort((a, c) => (a.startDate < c.startDate ? -1 : 1))
         .at(-1) ?? null;
+    const k = contractOn(dates.at(-1)!);
     const r = hourlyRateWithMethod(k);
+    // Durée du contrat (majorations) : celle de l'avenant le plus récent. Taux : celui du jour de chaque service (C12-166).
+    const rateByDay = Object.fromEntries(
+      dates.flatMap((day) => {
+        const c = contractOn(day);
+        return c && c.id !== k?.id ? [[day, hourlyRateWithMethod(c)?.rate.toFixed() ?? null]] : [];
+      }),
+    );
     return {
       id,
       rate: r ? r.rate.toFixed() : null,
+      rateByDay,
       weeklyMinutes:
         k && k.kind !== "extra" && k.weeklyHours ? new D(k.weeklyHours).times(60).toDecimalPlaces(0).toNumber() : null,
       flatRate: workRegime(k) !== "heures",

@@ -7,6 +7,7 @@ import { contientCode, contientMots } from "@/lib/db/contient";
 import { contentMatches } from "@/lib/services/administratif/administratif-contenu";
 import { schema } from "@/lib/db/pool";
 import { Money, formatEUR } from "@/lib/finance";
+import { orderAmountHt } from "@/lib/purchasing/order-amount";
 import { frDate, type Recherche } from "@/lib/services/core/search-commun";
 
 /** État d'un bon de commande, en un mot. */
@@ -174,7 +175,9 @@ export function chercherPieces(r: Recherche) {
           expected: O.expectedDate,
           status: O.status,
           cancelledAt: O.cancelledAt,
-          ht: O.totalHt,
+          totalHt: O.totalHt,
+          receivedHt: O.receivedHt,
+          deliveryFeeHt: O.deliveryFeeHt,
           supplier: S.name,
         })
         .from(O)
@@ -202,7 +205,7 @@ export function chercherPieces(r: Recherche) {
               x.number ? x.supplier : "",
               x.cancelledAt ? "annulée" : ORDER_STATE[x.status],
               `livraison ${frDate(x.expected)}`,
-              `${formatEUR(Money.of(x.ht))} HT`,
+              `${formatEUR(orderAmountHt(x))} HT`,
             ]
               .filter(Boolean)
               .join(" · "),

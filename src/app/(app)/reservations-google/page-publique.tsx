@@ -4,6 +4,9 @@ import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import type { upcomingExceptions } from "@/lib/services/reservations/reservations-services";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, Input, Label } from "@/components/ui/primitives";
+import { CopyButton } from "@/components/ui/copy-button";
+import type { LinkPlacement } from "@/lib/reservations/channels";
+import { serviceWhen } from "@/lib/reservations/rules";
 import { ServiceForm } from "./service-form";
 import type { googleListingInfo } from "@/lib/services/marketing/seo";
 import { closedButBookable, closedStatus } from "@/lib/seo/opening-ld";
@@ -11,7 +14,12 @@ import { ClosedDays } from "./closed-days";
 import { openPageAction, servicesAction } from "./actions";
 import type { Reglages as ReglagesPage, Services } from "./commun";
 
-const DAY = ["", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
+/** Liens « Réserver » suivis à coller hors d'ALTAIR ; Google et la newsletter ont déjà le leur (C04-270). */
+const LIENS = [
+  { code: "instagram", nom: "Instagram", ou: "Modifier le profil, puis Liens." },
+  { code: "facebook", nom: "Facebook", ou: "Bouton de la page, ou dans une publication." },
+  { code: "site", nom: "Site", ou: "Derrière le bouton « Réserver » de votre site." },
+] as const satisfies readonly { code: LinkPlacement; nom: string; ou: string }[];
 
 /** La carte entière : ce qui manque, les services, les réglages, les fermetures et l'adresse. */
 export function PagePublique({
@@ -64,8 +72,7 @@ export function PagePublique({
           <ul className="mb-3 space-y-1 text-sm">
             {services.map((x) => (
               <li key={x.id} className={x.active ? "" : "text-muted line-through"}>
-                <b>{x.name}</b> · {x.weekdays.map((d) => DAY[d]).join(" ")} · {x.firstTime}–{x.lastTime} ·{" "}
-                {x.serviceCapacity ?? "sans limite de"} couv.
+                <b>{x.name}</b> · {serviceWhen(x)} · {x.serviceCapacity ?? "sans limite de"} couv.
               </li>
             ))}
           </ul>
@@ -111,6 +118,26 @@ export function PagePublique({
             {pageUrl}
           </a>
         </p>
+      )}
+      {online.enabled && !pageCut && pageUrl && (
+        <details className="mt-3" data-tracked-links>
+          <summary className="cursor-pointer text-sm text-accent">Liens pour Instagram, Facebook et votre site</summary>
+          <p className="mt-2 text-sm text-muted">
+            Collez chacun à sa place : ALTAIR compte alors les clics et les réservations de chaque endroit (Marketing ›
+            Aujourd&apos;hui).
+          </p>
+          <ul className="mt-2 divide-y divide-border">
+            {LIENS.map((l) => (
+              <li key={l.code} className="flex items-center justify-between gap-3 py-2 text-sm">
+                <span className="min-w-0">
+                  <b>{l.nom}</b>
+                  <span className="block text-xs text-muted">{l.ou}</span>
+                </span>
+                <CopyButton text={`${pageUrl}/bouton/${l.code}`} label={`Copier le lien ${l.nom}`} />
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </Card>
   );

@@ -126,10 +126,16 @@ export function ProduitsVendus({ d, vue }: { d: DetailVentes; vue: Vue }) {
         </div>
       )}
       <Coverage f={d.products.coverage} />
+      {d.products.previousCoverage?.warnings.map((w) => (
+        <p key={w} className="mt-2 text-xs text-muted" data-previous-coverage>
+          {w}
+        </p>
+      ))}
       {d.products.gone.length > 0 && (
         <details className="mt-3" data-section="products-gone">
           <summary className="cursor-pointer text-sm font-medium">
-            {pluriel(d.products.gone.length, "produit vendu")} sur la période de comparaison mais pas sur celle-ci
+            {pluriel(d.products.goneCount, "produit vendu")} sur la période de comparaison mais pas sur celle-ci
+            {d.products.goneCount > d.products.gone.length && ` (les ${d.products.gone.length} plus gros sont listés)`}
           </summary>
           <ul className="mt-2 grid gap-1 text-xs sm:grid-cols-2">
             {d.products.gone.map((g) => (

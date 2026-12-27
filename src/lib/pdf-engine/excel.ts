@@ -7,6 +7,9 @@ import { openZip } from "@/lib/files/unzip";
 import { pluriel } from "@/lib/format/pluriel";
 import { loadImageSafe } from "@/lib/images/safe-image";
 import { dateSerial, xlsxBook, type BookCell } from "@/lib/reports/xlsx";
+import { logged } from "@/lib/fallback";
+import { cellWords, cutInText, pageLetters } from "./cell-marks";
+import { openFile } from "./open-pdf";
 import { contentChecks } from "./office";
 import { readablePlaces } from "./right-to-left";
 import { PdfEngineError, reportStep, runEngine } from "./exec";
@@ -113,6 +116,20 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
   const pages: PlacedWord[][] = await pageByPage(bbox.stdout.toString("utf8"), (page) =>
     parseBbox(page).map((x) => wholeWords(readablePlaces(x.words), p.seenText[read++] ?? "")),
   );
+  // Cases voisines qui se touchent : reprises dans le dessin de la page. Un PDF que l'éditeur ne lit pas garde ses mots.
+  const doc = await openFile(dir, p.viewPath).catch(logged("altair-pdf-cases", null));
+  const seenText = [...p.seenText];
+  for (const [i, page] of (doc?.getPages() ?? []).entries()) {
+    if (!pages[i]?.length) continue;
+    await setImmediate();
+    try {
+      const cuts = new Map<string, string>();
+      pages[i] = cellWords(pages[i]!, pageLetters(page), cuts);
+      seenText[i] = cutInText(seenText[i] ?? "", cuts);
+    } catch (e) {
+      logged("altair-pdf-cases", null)(e);
+    }
+  }
   const scanned = pages.flatMap((w, i) => (w.length ? [] : [i + 1]));
   if (scanned.length > OCR_MAX_PAGES_PER_JOB)
     throw new PdfEngineError(
@@ -166,7 +183,7 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
   );
   await setImmediate();
   const tables = grids.reduce((n, g) => n + g.tables, 0);
-  const native = p.seenText.filter((_, i) => !scanned.includes(i + 1)).join("\n");
+  const native = seenText.filter((_, i) => !scanned.includes(i + 1)).join("\n");
   // Texte lu page par page : ce qui se répète et n'est écrit qu'une fois n'est pas du texte perdu.
   const written = grids.flatMap((g) => g.grid.map((r) => r.join(" "))).join("\n");
   const checks: QcCheck[] = [

@@ -339,7 +339,8 @@ export function checkPost(p: {
     state: bad ? (soft ? "voir" : "corriger") : "bon",
     label: bad ? ko : ok,
   });
-  const text = `${p.title}\n${p.body}`;
+  // Au-delà des limites, le texte est refusé de toute façon : le relire en entier occupait le serveur (C13-215).
+  const text = `${p.title.slice(0, 5 * TITLE_MAX)}\n${p.body.slice(0, 5 * BODY_MAX)}`;
   const out = OUTSIDE.exec(text)?.[0] ?? null,
     abs = ABSOLUTE.exec(text)?.[0] ?? null;
   const total = len(fullText(p.body, p.tags));

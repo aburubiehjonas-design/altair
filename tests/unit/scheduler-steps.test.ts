@@ -99,6 +99,7 @@ describe("planificateur : modules masqués", () => {
         "sorties de salariés",
         "actualités Google",
         "réseaux sociaux",
+        "vidéos Facebook",
         "données publiques",
       ]),
     );

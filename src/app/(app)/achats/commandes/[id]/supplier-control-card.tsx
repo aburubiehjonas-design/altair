@@ -1,3 +1,4 @@
+import { PRICE_TO_CONFIRM, isUnpriced } from "@/lib/purchasing/unpriced-note";
 import { LienIci } from "@/components/ui/lien-ici";
 import { AskForm } from "@/components/ui/ask-form";
 import { PhotoViewer } from "@/components/ui/photo-viewer";
@@ -76,7 +77,11 @@ function MatchTable({ m, docLabel, expectedLabel }: { m: DocumentMatch; docLabel
                 </div>
               </td>
               <td data-label="Prix attendu" className="num text-right">
-                {l.expected ? formatUnitPrice(l.expected.unitPriceHt) : "—"}
+                {!l.expected
+                  ? "—"
+                  : isUnpriced(l.expected.unitPriceHt)
+                    ? PRICE_TO_CONFIRM
+                    : formatUnitPrice(l.expected.unitPriceHt)}
               </td>
               <td
                 data-label={`Prix ${docLabel.toLowerCase()}`}

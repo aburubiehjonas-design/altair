@@ -77,6 +77,7 @@ export default async function MappingsPage({
 
       <Filtres establishments={scope.establishments} selection={scope.selection} period={period} />
 
+      <h2 className="sr-only">Couverture des ventes</h2>
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <FigureCard figure={sold.coverage} />
         <article className="rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs">

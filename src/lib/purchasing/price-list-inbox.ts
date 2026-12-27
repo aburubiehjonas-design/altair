@@ -173,7 +173,7 @@ export function autoDecision(l: {
 
 export const PENDING_REASON_LABEL: Record<Exclude<AutoDecision, "appliquer">, string> = {
   non_reconnu: "Produit non reconnu",
-  prix_illisible: "Prix illisible",
+  prix_illisible: "Sans prix lisible",
   ecart: `Écart de plus de ${AUTO_APPLY_MAX_VARIATION_PCT} %`,
   sans_colis: "Colis inconnu",
   unite: "Unité à vérifier",

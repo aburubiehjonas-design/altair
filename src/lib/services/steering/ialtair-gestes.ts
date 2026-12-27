@@ -147,6 +147,32 @@ export function repondreFeries(e: Echange, c: Cloture): Reponse | null {
       [],
     );
   }
+  // « C'est quand Pâques ? », « la fête des mères tombe quel jour en 2027 ? » : la prochaine date.
+  const FETE_DITE =
+    "(?:le |la |l |les )?((?:lundi de )?(?:paques|pentecote)|ascension|fete des (?:meres?|peres?)|noel|saint valentin|saint sylvestre|toussaint|jour de l an|armistice|14 juillet|15 aout|8 mai|1er mai)(?: (?:en |de )?(20\\d\\d|cette annee|l annee prochaine))?";
+  const fete =
+    new RegExp(
+      `^(?:c est quand|c est quel jour|quand (?:est ce que )?(?:est|c est|tombe|a lieu)|quel(?:le)? (?:jour|date) (?:est|c est|tombe|a lieu)|a quelle date (?:est|tombe)|date de) ${FETE_DITE}$`,
+    ).exec(l.texte) ??
+    new RegExp(
+      `^${FETE_DITE} (?:c est |ca |tombe |est )*(?:quand|quel jour|quelle date|a quelle date)(?: en (20\\d\\d))?$`,
+    ).exec(l.texte);
+  const fetee = fete && lirePeriode([fete[1], fete[2] ?? fete[3]].filter(Boolean).join(" "), today, true);
+  if (fetee?.nature === "jour") {
+    const jour = fetee.entiere.from;
+    const nom = publicHolidays(Number(jour.slice(0, 4))).find((x) => x.date === jour)?.label;
+    return fin(
+      [
+        bloc({
+          sujet: "definition",
+          titre: "Date d'une fête",
+          texte: `Le ${nomJour(jour)} ${jour.split("-").reverse().join("/")}.${nom ? " C'est un jour férié." : ` Ce n'est pas un jour férié${fete![1] === "paques" ? ", mais le lundi qui suit en est un" : ""}.`}`,
+          certitude: "sure",
+        }),
+      ],
+      [],
+    );
+  }
   if (
     compte?.genre !== "feries" &&
     (/^(?:les )?(?:jours? )?feries?(?: (?:de |en |cette )?(?:annee|20\d\d))?$/.test(l.texte) ||

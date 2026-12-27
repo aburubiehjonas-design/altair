@@ -7,7 +7,7 @@ import { randomBytes } from "node:crypto";
 import { and, desc, eq, gte, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, type AccessContext, canReadResult } from "@/lib/auth/permissions";
 import {
   INACTIVE_DAYS,
   MAX_MARKETING_PER_DAY,
@@ -848,7 +848,7 @@ export async function campaignReturn(
   today: string,
   dbx: DB = defaultDb,
 ): Promise<Figure | null> {
-  if (!hasPermission(ctx, "finance.view") || !c.sentAt || !c.results) return null;
+  if (!canReadResult(ctx) || !c.sentAt || !c.results) return null;
   const from = parisDate(c.sentAt);
   const end = new Date(Date.parse(`${from}T12:00:00Z`) + (RESULT_DAYS - 1) * 86_400_000).toISOString().slice(0, 10);
   const period = { from, to: end < today ? end : today < from ? from : today };

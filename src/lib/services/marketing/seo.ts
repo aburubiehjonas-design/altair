@@ -526,6 +526,19 @@ export async function googleListingInfo(organizationId: string, establishmentId:
   return ((c?.publicConfig ?? {}) as { insights?: GoogleInsights | null }).insights?.info ?? null;
 }
 
+/** Numéro public du restaurant (fiche ALTAIR, sinon fiche Google reliée), pour les pages sans balisage. */
+export async function publicPhone(establishmentId: string, organizationId: string, dbx: DB = defaultDb) {
+  const sp = schema.seoProfiles;
+  const [[p], info] = await Promise.all([
+    dbx
+      .select()
+      .from(sp)
+      .where(and(eq(sp.establishmentId, establishmentId), eq(sp.organizationId, organizationId))),
+    googleListingInfo(organizationId, establishmentId, dbx),
+  ]);
+  return contactShown(p, info).phone;
+}
+
 /** Balisage JSON-LD pour la page publique de réservation (aucune donnée privée : seulement la fiche publique). */
 export async function publicJsonLd(
   establishmentId: string,
