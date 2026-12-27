@@ -669,6 +669,7 @@ const EXACT: Record<string, string> = {
   "haccp.hygiene_training.renewal": "Formation hygiène renouvelée",
   "haccp_day_settings.witness_samples": "Horaires HACCP : plats témoins",
   "equipment.details": "Équipement : détails modifiés",
+  "equipment.visit": "Équipement : passage d'entretien prévu ou annulé",
   "temperature_sensor.rotate_token": "Capteur : nouvelle clé",
   "kitchen_label.shelf_life": "Étiquette cuisine : durée de conservation",
   "cooling.point": "Refroidissement : mesure",

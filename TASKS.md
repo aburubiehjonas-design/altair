@@ -176,6 +176,7 @@
 - [x] Audit 360°, chantier 08, tour 43 (v0.2760) : chiffres expliqués en une phrase, urgent rangé par la santé, modules en haut de page (C08-151 à C08-156).
 - [x] Audit 360°, chantier 13, tour 53 : saisies effacées à la déconnexion (C13-142), date d'un arrêt pour accident (C13-143). v0.2139.0
 - [x] v0.2658.0 : audit 360° Sécurité, tours 72 et 73, exercices d'évacuation et salariés partis (C06-203 à C06-207).
+- [x] v0.10600.0 : audit 360° Sécurité, tours 76 et 77, passage prévu du dépanneur (C06-211, C06-212).
 - [x] v0.2188.0 : audit 360° Sécurité, tour 50 (C06-165).
 - [x] v0.2196.0 : audit 360° Sécurité, tour 51 (C06-166, C06-167).
 - [x] v0.2145.0 : audit 360° Sécurité, tour 47 (C06-157, C06-158).

@@ -15,6 +15,7 @@ import {
 import { addQuote, decideQuote, releaseQuote, withdrawQuote } from "@/lib/services/compliance/maintenance-devis";
 import { attachInvoice, detachInvoice } from "@/lib/services/compliance/maintenance-factures";
 import { db } from "@/lib/db/pool";
+import { dayWords } from "@/lib/maintenance/passage";
 import { visitMessage } from "@/lib/maintenance/visit";
 import { addIssueNote } from "@/lib/services/compliance/maintenance-suivi";
 import { recordVisit } from "@/lib/services/compliance/maintenance-visite";
@@ -112,8 +113,14 @@ export async function correctIssueAction(_p: FormState, f: FormData): Promise<Fo
 export async function addIssueNoteAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run("maintenance.manage", async (ctx) => {
-    await addIssueNote(ctx, str(f, "id"), str(f, "note"));
-    return "Nouvelle notée, toute l'équipe la voit.";
+    const off = f.get("visitOff") === "on",
+      visitOn = str(f, "visitOn");
+    await addIssueNote(ctx, str(f, "id"), str(f, "note"), db, off ? null : visitOn);
+    return off
+      ? "Passage annulé, toute l'équipe le voit."
+      : visitOn
+        ? `Passage noté pour le ${dayWords(visitOn)}, toute l'équipe le voit.`
+        : "Nouvelle notée, toute l'équipe la voit.";
   });
 }
 export async function setIssueStatusAction(_p: FormState, f: FormData): Promise<FormState> {
