@@ -60,8 +60,12 @@ export function raisedLines(xml: string): string {
 export function slideText(xml: string, height = Infinity): string {
   const kept: string[] = [];
   const take = (part: string) => {
-    for (const p of balises(part, "a:p"))
-      kept.push([...balises(p.contenu ?? "", "a:t")].map((t) => plainXml(t.contenu ?? "")).join(""));
+    for (const p of balises(part, "a:p")) {
+      const body = p.contenu ?? "";
+      const bullet = /<a:buChar char="([^"]*)"/.exec(body)?.[1];
+      const text = [...balises(body, "a:t")].map((t) => plainXml(t.contenu ?? "")).join("");
+      kept.push(bullet ? `${plainXml(bullet)} ${text}` : text);
+    }
   };
   for (const s of balises(xml, "p:sp")) {
     const shape = xml.slice(s.debut, s.fin);
