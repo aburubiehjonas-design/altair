@@ -1,3 +1,4 @@
+import { DansLeVolet } from "@/components/ui/dans-le-volet";
 import { OpenedSince } from "@/components/ui/opened-since";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
@@ -297,48 +298,52 @@ export default async function RhAffichagesPage({
                           >
                             {editable(p) && p.model.fields.length ? "Sources et modifier" : "Sources"}
                           </summary>
-                          {legal && (
-                            <p className="mt-1 text-xs text-muted" data-sources>
-                              {LEGAL_LEVEL_LABEL[legal.level]} ·{" "}
-                              {legal.refs.map((r, i) => (
-                                <span key={r.url + i}>
-                                  {i > 0 && " · "}
-                                  <a href={r.url} target="_blank" rel="noopener" className="underline">
-                                    {r.label}
-                                  </a>
-                                </span>
-                              ))}
-                            </p>
-                          )}
-                          {editable(p) && p.model.fields.length > 0 && (
-                            <ActionForm
-                              action={saveRhPostingAction}
-                              hidden={{ establishmentId: est.id, code: p.model.code }}
-                              submit="Enregistrer"
-                              quoi={p.model.title}
-                              className="mt-2 space-y-2 rounded-xl border border-border bg-surface-2/60 p-4"
-                              buttonClass={small}
-                            >
-                              <OpenedSince />
-                              {p.model.officialModelWarning && (
-                                <p className="text-xs text-warning">{OFFICIAL_MODEL_NOTE}</p>
-                              )}
-                              <p className="text-xs text-muted">Un champ vide reprend la valeur trouvée par ALTAIR.</p>
-                              {p.model.fields.map((f) => (
-                                <FieldInput key={f.key} code={p.model.code} f={f} value={p.values[f.key] ?? ""} />
-                              ))}
-                              <div>
-                                <Label htmlFor={`${p.model.code}-loc`}>Emplacement</Label>
-                                <Input
-                                  id={`${p.model.code}-loc`}
-                                  name="location"
-                                  maxLength={200}
-                                  defaultValue={p.record?.location ?? ""}
-                                  placeholder="Vestiaire, salle de pause…"
-                                />
-                              </div>
-                            </ActionForm>
-                          )}
+                          <DansLeVolet>
+                            {legal && (
+                              <p className="mt-1 text-xs text-muted" data-sources>
+                                {LEGAL_LEVEL_LABEL[legal.level]} ·{" "}
+                                {legal.refs.map((r, i) => (
+                                  <span key={r.url + i}>
+                                    {i > 0 && " · "}
+                                    <a href={r.url} target="_blank" rel="noopener" className="underline">
+                                      {r.label}
+                                    </a>
+                                  </span>
+                                ))}
+                              </p>
+                            )}
+                            {editable(p) && p.model.fields.length > 0 && (
+                              <ActionForm
+                                action={saveRhPostingAction}
+                                hidden={{ establishmentId: est.id, code: p.model.code }}
+                                submit="Enregistrer"
+                                quoi={p.model.title}
+                                className="mt-2 space-y-2 rounded-xl border border-border bg-surface-2/60 p-4"
+                                buttonClass={small}
+                              >
+                                <OpenedSince />
+                                {p.model.officialModelWarning && (
+                                  <p className="text-xs text-warning">{OFFICIAL_MODEL_NOTE}</p>
+                                )}
+                                <p className="text-xs text-muted">
+                                  Un champ vide reprend la valeur trouvée par ALTAIR.
+                                </p>
+                                {p.model.fields.map((f) => (
+                                  <FieldInput key={f.key} code={p.model.code} f={f} value={p.values[f.key] ?? ""} />
+                                ))}
+                                <div>
+                                  <Label htmlFor={`${p.model.code}-loc`}>Emplacement</Label>
+                                  <Input
+                                    id={`${p.model.code}-loc`}
+                                    name="location"
+                                    maxLength={200}
+                                    defaultValue={p.record?.location ?? ""}
+                                    placeholder="Vestiaire, salle de pause…"
+                                  />
+                                </div>
+                              </ActionForm>
+                            )}
+                          </DansLeVolet>
                         </details>
                       )}
                     </div>

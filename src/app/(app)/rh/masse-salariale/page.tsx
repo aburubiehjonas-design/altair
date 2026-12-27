@@ -1,3 +1,4 @@
+import { DansLeVolet } from "@/components/ui/dans-le-volet";
 import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
@@ -324,9 +325,11 @@ export default async function RhPayrollPage({
               <span className="mr-1 inline-block transition-transform group-open:rotate-90">›</span>Détail : par jour,
               poste, équipe, semaine
             </summary>
-            <div className="mt-3">
-              <PayrollTrackingView t={data.current} est={est.id} period={period} today={today} resultLink={false} />
-            </div>
+            <DansLeVolet>
+              <div className="mt-3">
+                <PayrollTrackingView t={data.current} est={est.id} period={period} today={today} resultLink={false} />
+              </div>
+            </DansLeVolet>
           </details>
         </>
       )}
