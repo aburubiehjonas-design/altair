@@ -6,6 +6,7 @@ import { recordTemperatures } from "@/lib/services/haccp/haccp-temperatures";
 import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { reportCorrectiveAction } from "@/lib/services/haccp/haccp-corrective";
 import { haccpGroupBoard } from "@/lib/services/haccp/haccp-group";
+import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 /** HX-20 (audit HACCP v0.610) : vue de groupe, sites classés par gravité, en lecture seule, rapide à 50 sites. */
@@ -40,14 +41,18 @@ afterAll(async () => {
 
 describe("HX-20 : vue de groupe HACCP", () => {
   it("classe les sites : écart ouvert, puis relevés incomplets, puis ceux à jour ; jamais un autre compte", async () => {
-    const board = await haccpGroupBoard(A.ctx);
+    const demain = new Date(Date.parse(`${todayParis()}T11:30:00Z`) + 86_400_000);
+    const board = await haccpGroupBoard(A.ctx, demain);
     expect(board.map((s) => [s.name, s.level])).toEqual([
       ["B – Écart ouvert", "rouge"],
       ["A – Relevés incomplets", "orange"],
       ["C – Tout va bien", "vert"],
     ]);
     expect(board[0]).toMatchObject({ openActions: 1 });
-    expect(board[1]!.readings).toEqual({ done: 1, expected: 2 });
+    expect(board[1]).toMatchObject({ readings: { done: 0, expected: 2 }, lateReadings: 1 });
+    // C01-352 : au petit matin, aucune heure de relevé n'est passée ; le site n'est pas encore « à surveiller ».
+    const matin = await haccpGroupBoard(A.ctx, new Date(demain.getTime() - 5 * 3_600_000));
+    expect(matin.find((s) => s.establishmentId === s1)).toMatchObject({ level: "vert", lateReadings: 0 });
   });
   it("mêmes chiffres que le tableau par établissement (haccpDashboard)", async () => {
     const [d] = await haccpDashboard(A.ctx, [s1]);
