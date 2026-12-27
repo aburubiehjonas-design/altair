@@ -201,6 +201,9 @@ describe("À surveiller", () => {
     expect(items.find((i) => i.key === "bande")!.detail).toContain("2 salariés");
     // Congés et bande d'heures s'ouvrent sur le restaurant de l'alerte, pas sur le premier du compte (C08-176).
     const at = (key: string) => items.find((i) => i.key === key)!.href;
+    // C08-262 : le 8 décembre, le 31/05 est loin et le 31/12 pas encore pressant.
+    const level = (key: string) => items.find((i) => i.key === key)!.severity;
+    expect([level("cp-n1"), level("bande")]).toEqual(["bleu", "bleu"]);
     expect([at("cp-n1"), at("bande")]).toEqual(["/rh/conges?e=r2", "/rh/bande-heures?e=r2"]);
   });
 
