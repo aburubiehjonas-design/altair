@@ -358,7 +358,7 @@ export async function marketingToday(
   if (ads?.level === "depasse")
     alerts.push({
       tone: "danger",
-      text: "Publicité Meta : budget du mois dépassé.",
+      text: ads.reached ? "Publicité Meta : budget du mois atteint." : "Publicité Meta : budget du mois dépassé.",
       href: `/marketing-aujourdhui/publicite?e=${est.id}`,
     });
   else if (ads?.level === "attention")

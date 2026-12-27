@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { announcement, waChatUrl, waNumber, waShareUrl } from "@/lib/whatsapp/rules";
+import { announcement, isFrenchLandline, waNumber, waShareUrl } from "@/lib/whatsapp/rules";
 
 describe("numéros WhatsApp", () => {
   it("met les numéros français au format international", () => {
@@ -13,8 +13,11 @@ describe("numéros WhatsApp", () => {
     expect(waNumber("123")).toBeNull();
     expect(waNumber("abc0612345678")).toBeNull();
   });
+  it("reconnaît un fixe français, pas un mobile ni un numéro étranger", () => {
+    expect(["33142000000", "33912345678", "33801020304"].every(isFrenchLandline)).toBe(true);
+    expect(["33612345678", "33712345678", "447700900123"].some(isFrenchLandline)).toBe(false);
+  });
   it("liens gratuits wa.me", () => {
-    expect(waChatUrl("33612345678")).toBe("https://wa.me/33612345678");
     expect(waShareUrl("Soirée jazz & menu")).toBe("https://wa.me/?text=Soir%C3%A9e%20jazz%20%26%20menu");
     expect(announcement({ text: " Soirée jazz ", bookingUrl: "https://altair.paris/reserver/x" })).toBe(
       "Soirée jazz\n\nRéserver : https://altair.paris/reserver/x",

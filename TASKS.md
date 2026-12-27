@@ -3,6 +3,7 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] v0.2665.0 : audit 360°, chantier 03, tours 49 à 51 : prix inconnu jamais pris pour 0 € (mercuriales, stock, avoirs, bons), produits sans prix dans Commander, inventaires et écarts (C03-288 à C03-298).
+- [x] Audit 360°, chantier 04 Marketing, tours 52 à 54 (v0.2669) : lien pour réserver dans la newsletter, liens suivis à copier, e-mails aux clients dans le rapport du mois, publicité et WhatsApp plus justes (C04-269 à C04-275).
 - [x] v0.2630.0 : audit 360°, chantier 03, tour 48 : export de la mercuriale sur la fiche du fournisseur, prix à 0 € écartés, délais longs (C03-284 à C03-286).
 - [x] v0.2659.0 (audit 360°, chantier 11, tours 71 à 74) : accessibilité contrôlée sur 786 pages au téléphone et à l'ordinateur (colonnes nommées, titres, fenêtres, contrastes, petites cibles) ; 14 largeurs inhabituelles et v0.2649 contrôlées.
 - [x] v0.2633.0 (audit 360°, chantier 11, tours 67 et 68) : 537 e-mails et 795 notifications relus mot à mot, boutons nommés, « 1er » du mois partout, prix et accords ; plus rien ne dépasse de son cadre à 320 px.

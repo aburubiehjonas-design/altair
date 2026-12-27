@@ -1,6 +1,8 @@
 # Feuille de route
 
 **27/12/2026 (v0.2665.0)** : audit 360°, chantier 03, tours 49 à 51 : prix inconnu jamais pris pour 0 €, produits sans prix annoncés dans Commander, inventaire avec un produit épuisé sans prix (C03-288 à C03-298).
+**27/12/2026 (v0.2669)** : Marketing, tours 52 à 54 : lien pour réserver suivi dans la newsletter, liens à copier pour Instagram, Facebook et le site, e-mails aux clients dans le rapport du mois, budget de publicité « atteint », fixes écartés de WhatsApp.
+
 **26/12/2026 (v0.2638.0)** : audit 360°, chantier 13, tours 96 et 97 : recherche de produits rapide sur les très gros catalogues, textes démesurés sans effet sur le site.
 **26/12/2026 (v0.2649.0)** : HACCP, audit 360°, tours 55 à 59 : dossier de contrôle, photos et lots, rappels de produits, attestations, accès contrôleur, anciens historiques importés relus (C01-299 à 317, 319 à 321).
 **26/12/2026 (v0.2655.0)** : Aide, audit 360°, tours 69 à 74 : relier une tablette en mots simples, cinq guides pour l'équipe.

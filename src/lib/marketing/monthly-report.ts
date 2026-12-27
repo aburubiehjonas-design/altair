@@ -66,6 +66,8 @@ export interface MonthlyReport {
   googlePosts?: number | null;
   /** `partial` : parues sur un seul des réseaux demandés ; `xiaohongshu` : publications faites sur Xiaohongshu. */
   social: { published: number; failed: number; partial?: number; xiaohongshu?: number } | null;
+  /** E-mails envoyés aux clients dans le mois (C04-274) ; `unsubscribed` : personnes qui n'en veulent plus depuis. */
+  newsletter?: { campaigns: number; recipients: number; unsubscribed: number } | null;
   /** `restaurants` : nombre de restaurants qui partagent ce fichier clients (il est commun à l'organisation). */
   customers: { created: number; emailConsent: number; restaurants?: number } | null;
   /** Réservations par origine et clics « Réserver » (v0.636, estimation) ; null sans le droit Réservations. */
@@ -191,6 +193,18 @@ export function reportLines(r: MonthlyReport): { title: string; lines: string[] 
           : []),
         ...(r.social.failed ? [`${plural(r.social.failed, "publication en échec", "publications en échec")}`] : []),
       ],
+    });
+  if (r.newsletter)
+    out.push({
+      title: "E-mails aux clients",
+      lines: r.newsletter.campaigns
+        ? [
+            `${plural(r.newsletter.campaigns, "campagne envoyée", "campagnes envoyées")}, ${plural(r.newsletter.recipients, "e-mail", "e-mails")} en tout`,
+            r.newsletter.unsubscribed
+              ? plural(r.newsletter.unsubscribed, "désabonnement", "désabonnements")
+              : "Aucun désabonnement.",
+          ]
+        : [`Aucune campagne envoyée ${r.ongoing ? "pour l'instant" : "ce mois-là"}.`],
     });
   if (r.bookings) out.push({ title: "Réservations (estimation)", lines: attributionLines(r.bookings) });
   if (r.customers)
