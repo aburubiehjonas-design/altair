@@ -274,6 +274,19 @@ export async function photoTurn(bytes: Uint8Array, mime: OcrMime): Promise<90 | 
   }).catch(() => null);
 }
 
+/** La photo tournée de `deg` degrés dans le sens des aiguilles, en JPEG. */
+export async function turnedPhoto(bytes: Uint8Array, deg: 90 | 180 | 270): Promise<Uint8Array> {
+  const image = await loadImageSafe(bytes);
+  const { createCanvas } = await import("@napi-rs/canvas");
+  const lying = deg !== 180;
+  const c = createCanvas(lying ? image.height : image.width, lying ? image.width : image.height);
+  const g = c.getContext("2d");
+  g.translate(c.width / 2, c.height / 2);
+  g.rotate((deg * Math.PI) / 180);
+  g.drawImage(image, -image.width / 2, -image.height / 2);
+  return new Uint8Array(await c.encode("jpeg", 85));
+}
+
 /** Le serveur sait-il lire localement ? (affichage des réglages ; le transport simulé compte comme disponible). */
 export async function ocrAvailable(): Promise<boolean> {
   if (process.env.ALTAIR_OCR_TRANSPORT === "mock") return true;

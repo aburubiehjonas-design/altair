@@ -1,5 +1,5 @@
 /** v0.897 (audit 360°, chantier 05) : rappels, préavis gardé, modification, archives, versions, lecture, recherche. Données fictives. */
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi, onTestFinished } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -11,6 +11,7 @@ import {
   editDocument,
   setDocumentDates,
 } from "@/lib/services/administratif/administratif-documents";
+import { ocrAvailable } from "@/lib/ocr/tesseract";
 import { readDeposit } from "@/lib/services/administratif/administratif-lecture";
 import { setPreference } from "@/lib/services/core/notification-preferences";
 import { runDocumentReminders } from "@/lib/services/administratif/administratif-rappels";
@@ -531,6 +532,39 @@ describe("factures reprises d'Achats", () => {
     const text = await pdfText(files[name]!);
     expect(text).toContain("AV-1");
     expect(text).not.toContain("F-0");
+  });
+
+  it("photo couchée ou à l'envers : lue droite, et l'angle est donné ; une photo droite ou sans texte n'en a pas (C05-157)", async (t) => {
+    // Lecture réelle : le transport simulé ne sait pas dans quel sens est une photo.
+    vi.stubEnv("ALTAIR_OCR_TRANSPORT", "");
+    onTestFinished(() => void vi.unstubAllEnvs());
+    if (!(await ocrAvailable())) return t.skip();
+    const { createCanvas } = await import("@napi-rs/canvas");
+    const photo = (deg: number, lines: string[]) => {
+      const c = createCanvas(1600, 1600),
+        g = c.getContext("2d");
+      g.fillStyle = "#fff";
+      g.fillRect(0, 0, 1600, 1600);
+      g.translate(800, 800);
+      g.rotate((deg * Math.PI) / 180);
+      g.fillStyle = "#000";
+      g.font = "44px sans-serif";
+      lines.forEach((l, i) => g.fillText(l, -650, -500 + i * 110));
+      return { fileName: "IMG_0002.jpg", bytes: new Uint8Array(c.toBuffer("image/jpeg")) };
+    };
+    const lines = [
+      "RAPPORT DE VERIFICATION DES EXTINCTEURS",
+      "Client : Restaurant Fictif, rue des Exemples",
+      "Date d'intervention : 04/11/2026",
+      "Nombre d'appareils verifies dans les locaux : 6",
+      "Tous les appareils sont conformes",
+      "Prochaine visite : 04/11/2027",
+    ];
+    const read = async (deg: number, l = lines) => readDeposit(A.ctx, photo(deg, l));
+    expect(await read(0)).toMatchObject({ piece: "ext", issuedOn: "2026-11-04", turn: null });
+    expect(await read(90)).toMatchObject({ piece: "ext", issuedOn: "2026-11-04", turn: 270 });
+    expect(await read(180)).toMatchObject({ piece: "ext", expiresOn: "2027-11-04", turn: 180 });
+    expect(await read(0, [])).toMatchObject({ piece: null, turn: null });
   });
 });
 
