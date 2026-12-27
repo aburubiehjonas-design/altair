@@ -99,15 +99,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         Aller au contenu
       </a>
       {/* La case qui ouvre le menu, le menu et son voile dans une seule zone de page : la case seule restait hors de toute zone
-          pour un lecteur d'écran (C08-017, C21-017). « contents » : la zone ne prend aucune place dans la grille.
-          Ordinateur : le menu est toujours là, la case prenait un arrêt du clavier sans rien montrer (C14-209). */}
+          pour un lecteur d'écran (C08-017, C21-017). « contents » : la zone ne prend aucune place dans la grille. */}
       <aside className="contents" aria-label="Menu" data-tiroir>
-        <input
-          type="checkbox"
-          id="nav-toggle"
-          className="peer sr-only lg:hidden"
-          aria-label="Afficher le menu de navigation"
-        />
+        <input type="checkbox" id="nav-toggle" className="peer sr-only" aria-label="Afficher le menu de navigation" />
         <div className="print:hidden fixed inset-y-0 left-0 z-40 w-[min(300px,88vw)] -translate-x-full overflow-hidden bg-bg transition-transform peer-checked:shadow-float duration-300 ease-soft peer-checked:translate-x-0 lg:sticky lg:top-0 lg:h-dvh lg:w-auto lg:translate-x-0 lg:shadow-none">
           <ActiveSidebar
             categories={categories}
