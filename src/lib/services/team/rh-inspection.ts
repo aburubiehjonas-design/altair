@@ -240,7 +240,12 @@ export async function rhInspectionCheck(
             : null,
         medical:
           sensitive && !away
-            ? { lastVisit: e.medicalVisitDate, nextDue: e.medicalVisitNextDue, file: has(e.id, "sante") }
+            ? {
+                lastVisit: e.medicalVisitDate,
+                nextDue: e.medicalVisitNextDue,
+                reinforced: e.reinforcedMedical,
+                file: has(e.id, "sante"),
+              }
             : null,
         periodStart: pStart,
         periodEnd: pEnd,

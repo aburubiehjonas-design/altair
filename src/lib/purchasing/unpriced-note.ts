@@ -5,12 +5,20 @@
 import { D } from "@/lib/finance/decimal";
 import { pluriel } from "@/lib/format/pluriel";
 
+const cut = (n: string) => (n.length > 60 ? `${n.slice(0, 59)}…` : n);
+/** Cinq noms au plus, puis « et 3 autres ». */
+export const shownNames = (names: readonly string[]) =>
+  names.slice(0, 5).map(cut).join(", ") + (names.length > 5 ? ` et ${pluriel(names.length - 5, "autre")}` : "");
+
 export function unpricedNote(names: readonly string[]): string {
-  if (!names.length) return "";
-  const cut = (n: string) => (n.length > 60 ? `${n.slice(0, 59)}…` : n);
-  const shown =
-    names.slice(0, 5).map(cut).join(", ") + (names.length > 5 ? ` et ${pluriel(names.length - 5, "autre")}` : "");
-  return ` Prix inconnu, à saisir avant l'envoi (« à confirmer » sur le bon sinon) : ${shown}.`;
+  return names.length
+    ? ` Prix inconnu, à saisir avant l'envoi (« à confirmer » sur le bon sinon) : ${shownNames(names)}.`
+    : "";
+}
+
+/** Produits de la commande récurrente archivés depuis : absents du brouillon, qui le dit à la relecture (C03-310). */
+export function archivedNote(names: readonly string[]): string {
+  return names.length ? ` Non repris (archivé) : ${shownNames(names)}.` : "";
 }
 
 /** Écrit à la place d'un prix inconnu : « 0,00 € » se lisait « gratuit » chez le fournisseur (C03-291). */

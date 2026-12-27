@@ -151,16 +151,12 @@ export default async function PricesPage({
                   return (
                     <tr key={i.itemId}>
                       <td>
-                        <Link
-                          href={`/achats/prix/${i.itemId}`}
-                          className="line-clamp-2 min-w-32 break-words font-medium hover:text-accent"
-                          title={i.name}
-                        >
-                          {i.name}
+                        <Link href={`/achats/prix/${i.itemId}`} className="group block min-w-32" title={i.name}>
+                          <span className="line-clamp-2 break-words font-medium group-hover:text-accent">{i.name}</span>
+                          <span className="block text-xs text-muted">
+                            {EXPENSE_CATEGORIES.find((c) => c.code === i.category)?.label}
+                          </span>
                         </Link>
-                        <span className="block text-xs text-muted">
-                          {EXPENSE_CATEGORIES.find((c) => c.code === i.category)?.label}
-                        </span>
                       </td>
                       <td className="num text-right md:whitespace-nowrap" data-label="Dernier prix HT">
                         {formatUnitPrice(i.last.price)} / {i.unit}

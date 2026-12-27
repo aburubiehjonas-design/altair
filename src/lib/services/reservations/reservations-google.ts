@@ -6,6 +6,7 @@ import { and, asc, desc, eq, gte, isNull, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { addDays, isCounted } from "@/lib/reservations/rules";
+import { activeMailConfig } from "@/lib/services/core/mail";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
 export const UPCOMING_DAYS = 14;
@@ -20,7 +21,7 @@ export const CANCELLED_SHOWN = 30;
  * Réservations à venir, regroupées par jour avec le total des couverts : `days` pour les 14 prochains jours, `later` au-delà
  * (la page publique accepte jusqu'à un an d'avance : une demande lointaine doit se voir et se confirmer, C04-039).
  * `toRecord` : réservations confirmées des 7 derniers jours dont personne n'a noté la venue. Une réservation « Non venue »
- * reste visible le jour même (pour corriger), sans compter dans les couverts.
+ * reste visible le jour même (pour corriger), sans compter dans les couverts. `told` : un e-mail préviendra le client.
  */
 export async function upcomingReservations(
   ctx: AccessContext,
@@ -32,7 +33,9 @@ export async function upcomingReservations(
   await requireEstablishment(ctx, establishmentId, dbx);
   const R = schema.reservations;
   const lastDay = addDays(today, UPCOMING_DAYS - 1);
-  const rows = await dbx
+  // Le client ne reçoit rien sans adresse, ni sans boîte d'envoi : les boutons le disent avant le geste (C04-281).
+  const mailReady = !!(await activeMailConfig(ctx.organizationId, dbx));
+  const read = await dbx
     .select({
       id: R.id,
       day: R.day,
@@ -56,6 +59,7 @@ export async function upcomingReservations(
       ),
     )
     .orderBy(asc(R.day), asc(R.time));
+  const rows = read.map((r) => ({ ...r, told: mailReady && !!r.email }));
   // Annulées à venir : par erreur (à remettre) ou par le client. Les plus récentes d'abord.
   const cancelled = await dbx
     .select({
@@ -65,6 +69,7 @@ export async function upcomingReservations(
       covers: R.covers,
       name: R.name,
       phone: R.phone,
+      email: R.email,
       reason: R.cancelReason,
     })
     .from(R)
@@ -89,7 +94,7 @@ export async function upcomingReservations(
   return {
     days: [...days.values()].filter((d) => d.day <= lastDay),
     later: [...days.values()].filter((d) => d.day > lastDay),
-    cancelled,
+    cancelled: cancelled.map(({ email, ...r }) => ({ ...r, told: mailReady && !!email })),
     toRecord: rows.filter((r) => r.day < today && r.status === "confirmee"),
     fromGoogle: future.filter((r) => r.source === "google" && r.day <= lastDay && isCounted(r.status)).length,
     pending: future.filter((r) => r.status === "en_attente").length,

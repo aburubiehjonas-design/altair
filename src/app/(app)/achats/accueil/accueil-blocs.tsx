@@ -1,4 +1,5 @@
 /** Accueil Achats : démarrer, à faire maintenant, à valider, budgets, tuiles. */
+import { pluriel } from "@/lib/format/pluriel";
 import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { Check, ChevronRight, Clock } from "lucide-react";
@@ -125,11 +126,12 @@ export function AValider({
             <span className="block truncate font-semibold">
               {a.supplierName} · <span className="num">{formatEUR(Money.of(a.totalHt))}</span>
             </span>
-            <span className="block truncate text-xs text-muted">
+            <span className="block text-xs text-muted">
               {[
                 a.costCenter ? COST_CENTER_LABELS[a.costCenter] : null,
                 a.requestedBy,
                 several ? a.establishmentName : null,
+                a.unpriced ? `hors ${pluriel(a.unpriced, "produit")} au prix à confirmer` : null,
               ]
                 .filter(Boolean)
                 .join(" · ")}

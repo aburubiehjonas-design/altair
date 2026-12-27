@@ -82,7 +82,13 @@ function DocRow({
           )}
         </p>
         {d.fileName && (
-          <a href={file(d.id)} target="_blank" rel="noopener" className={buttonClass("secondary", "sm")}>
+          <a
+            href={file(d.id)}
+            target="_blank"
+            rel="noopener"
+            aria-label={`Ouvrir : ${d.title}`}
+            className={buttonClass("secondary", "sm")}
+          >
             Ouvrir
           </a>
         )}
@@ -131,6 +137,7 @@ function DocRow({
             action={archiveDocumentAction}
             hidden={{ id: d.id, e: est }}
             submit="Archiver"
+            quoi={d.title}
             pending="…"
             confirm={`Archiver « ${d.title} » ? Il ne sera plus dans les dossiers de contrôle. Il reste dans Archives, d'où vous pouvez le remettre.`}
             buttonClass="inline-flex min-h-11 items-center px-2 text-xs font-semibold text-muted hover:text-danger lg:min-h-8"
@@ -178,7 +185,13 @@ function Archives({
             </p>
             <div className="flex flex-wrap items-center gap-2">
               {d.fileName && (
-                <a href={file(d.id)} target="_blank" rel="noopener" className={buttonClass("secondary", "sm")}>
+                <a
+                  href={file(d.id)}
+                  target="_blank"
+                  rel="noopener"
+                  aria-label={`Ouvrir : ${d.title}`}
+                  className={buttonClass("secondary", "sm")}
+                >
                   Ouvrir
                 </a>
               )}
@@ -187,6 +200,7 @@ function Archives({
                   action={restoreDocumentAction}
                   hidden={{ id: d.id, e: est }}
                   submit="Remettre en place"
+                  quoi={d.title}
                   pending="…"
                   buttonClass={buttonClass("secondary", "sm")}
                 />
@@ -221,6 +235,19 @@ function Piece({
   const tenu = held ? ouvrir(p.href) : null;
   const def = pieceByCode(p.code);
   const toStart = !held && !p.docs.length && p.href.startsWith("/administratif/securite");
+  const ouvrirLa =
+    p.source === "affichage"
+      ? "Préparer les affiches"
+      : p.source === "registre"
+        ? "Ouvrir le registre"
+        : `Ouvrir dans ${p.source === "haccp" ? "HACCP" : "RH"}`;
+  const deposer = toStart
+    ? "Commencer le registre"
+    : !p.docs.length
+      ? "Déposer"
+      : def?.many
+        ? "Ajouter un fichier"
+        : "Remplacer";
   return (
     <li data-piece={p.code} data-state={p.state} data-source={p.source}>
       <details className="group" open={open}>
@@ -259,13 +286,9 @@ function Piece({
           )}
           <div className="mt-2 flex flex-wrap gap-2">
             {tenu ? (
-              <Link href={tenu} className={linkButton()}>
+              <Link href={tenu} aria-label={`${ouvrirLa} : ${p.label}`} className={linkButton()}>
                 <ExternalLink className="h-4 w-4" aria-hidden />
-                {p.source === "affichage"
-                  ? "Préparer les affiches"
-                  : p.source === "registre"
-                    ? "Ouvrir le registre"
-                    : `Ouvrir dans ${p.source === "haccp" ? "HACCP" : "RH"}`}
+                {ouvrirLa}
               </Link>
             ) : (
               !held &&
@@ -273,15 +296,10 @@ function Piece({
               p.state !== "reserve" && (
                 <Link
                   href={def && !p.undated ? p.href : `/administratif/documents?e=${est}&piece=${p.code}#deposer`}
+                  aria-label={`${deposer} : ${p.label}`}
                   className={linkButton()}
                 >
-                  {toStart
-                    ? "Commencer le registre"
-                    : !p.docs.length
-                      ? "Déposer"
-                      : def?.many
-                        ? "Ajouter un fichier"
-                        : "Remplacer"}
+                  {deposer}
                 </Link>
               )
             )}

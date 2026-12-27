@@ -26,7 +26,7 @@ describe("les autres gestes qui font disparaître leur formulaire (tour 107)", (
   const H = "src/app/(app)/haccp/";
   it.each([
     ["pms/forms.tsx", "savePmsSettingsAction, undefined, vu"],
-    ["refroidissement/method-forms.tsx", "archiveCoolingMethodAction"],
+    ["refroidissement/method-forms.tsx", "archiveCoolingMethodAction, undefined, vu"],
     ["thermometres/thermo-forms.tsx", "retireThermometerAction"],
     ["controleur/share-form.tsx", "revokeHaccpShareAction"],
   ])("%s garde la réponse", (f, action) => {
@@ -46,5 +46,12 @@ describe("« Terminer » une remise en température garde la réponse ET l'heure
 describe("« Terminer » montre le résultat (tour 108)", () => {
   it.each(["refroidissement", "temperatures-produit"])("%s remonte jusqu'à « Conforme » ou « Non conforme »", (p) => {
     expect(lire(`src/app/(app)/haccp/${p}/page.tsx`)).toContain("<ResultatVisible key={fin.id}>");
+  });
+});
+
+describe("« Enregistrer » qui ramène à la liste le dit (tour 109)", () => {
+  it.each(["equipements", "nettoyage/plan", "checklists"])("%s", (p) => {
+    expect(lire("src/app/(app)/haccp/actions.ts")).toMatch(new RegExp(`redirect\\(\`/haccp/${p}\\?e=[^\`]*&fait=1\``));
+    expect(lire(`src/app/(app)/haccp/${p}/page.tsx`)).toContain('sp.fait === "1" && <DitEnregistre');
   });
 });
