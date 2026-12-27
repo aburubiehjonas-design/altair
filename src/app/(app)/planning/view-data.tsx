@@ -1,6 +1,6 @@
 import { estTelephone } from "@/lib/web/telephone";
 import { requirePage } from "@/lib/auth/session";
-import { canReadPayroll, hasPermission } from "@/lib/auth/permissions";
+import { canReadPayroll, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { weekSignatures } from "@/lib/services/team/planning-signatures";
 import { hourBankEnabled } from "@/lib/services/team/hour-bank";
 import { clockedTimesForWeek, listShiftTemplates } from "@/lib/services/team/planning-rapide";
@@ -29,25 +29,13 @@ import { isDate, fmtDay } from "./format";
 
 import { planningPanel } from "./panel";
 import { shiftHelpers } from "./shift-cards";
-/**
- * Données et petits rendus du planning, calculés une fois pour la page et ses sections (audit d'architecture ARC-03,
- * v0.621 : la page faisait 1 800 lignes). Code déplacé tel quel depuis page.tsx.
- */
-export async function loadPlanningView(
-  s: Awaited<ReturnType<typeof requirePage>>,
-  sp: Record<string, string | string[] | undefined>,
-) {
-  const scope = await loadScope(s.ctx, sp, { allowAll: false });
-  const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
-  const zone = est ? schoolZoneOf(est.postalCode) : null;
-  const department = est ? departmentOf(est.postalCode) : null;
-  if (!est) return null;
-  // v0.764 : vacances publiées par l'API officielle au-delà de la table intégrée (lecture en base au plus une fois par heure).
-  await ensureSchoolCalendar();
-  const today = todayParis();
+type Params = Record<string, string | string[] | undefined>;
+type Semaine = Awaited<ReturnType<typeof lireSemaine>>;
+type Planning = Semaine["perf"]["week"];
+
+/** Semaine, vue et jour demandés par l'adresse. */
+function periodeAffichee(sp: Params, today: string, phone: boolean) {
   const monday = mondayOf(isDate(sp.semaine) ? sp.semaine : isDate(sp.jour) ? sp.jour : today);
-  // RH-005 (audit 13/12/2026) : sur téléphone, /planning ouvre la vue Jour en cartes légères (pas la grille de 7 jours).
-  const phone = await estTelephone();
   const vue: "jour" | "semaine" | "heures" =
     sp.vue === "jour" || (phone && !sp.vue && !isDate(sp.semaine))
       ? "jour"
@@ -60,11 +48,13 @@ export async function loadPlanningView(
       : monday <= today && today <= addDays(monday, 6)
         ? today
         : monday;
-  // v0.318 : jours « indisponible » de la fiche salarié → repos hebdomadaire posé d'avance (une seule fois, ensuite libre).
-  await prefillWeeklyRest(s.ctx, est.id, monday, { today });
+  return { monday, vue, jour };
+}
+
+async function lireSemaine(ctx: AccessContext, estId: string, monday: string, today: string) {
   // v0.572 : toutes les lectures de la semaine partent ensemble (avant : 4 vagues l'une après l'autre).
-  const perfP = weekPerformance(s.ctx, est.id, monday);
-  const clockedP = clockedTimesForWeek(s.ctx, est.id, monday);
+  const perfP = weekPerformance(ctx, estId, monday);
+  const clockedP = clockedTimesForWeek(ctx, estId, monday);
   const [
     perf,
     templates,
@@ -82,31 +72,51 @@ export async function loadPlanningView(
     hotels,
   ] = await Promise.all([
     perfP,
-    listShiftTemplates(s.ctx, est.id),
+    listShiftTemplates(ctx, estId),
     clockedP,
-    cumulativeBalances(s.ctx, est.id, monday),
-    planningCostStrip(s.ctx, est.id, monday),
-    planningFavoriteAbsences(s.ctx, est.id),
-    hourBankEnabled(s.ctx, est.id),
-    weekSignatures(s.ctx, est.id, monday),
-    clockedP.then((c) => planningRealStrip(s.ctx, est.id, monday, { today, clocked: c })),
-    weatherForEstablishment(s.ctx, est.id, monday, addDays(monday, 6)),
+    cumulativeBalances(ctx, estId, monday),
+    planningCostStrip(ctx, estId, monday),
+    planningFavoriteAbsences(ctx, estId),
+    hourBankEnabled(ctx, estId),
+    weekSignatures(ctx, estId, monday),
+    clockedP.then((c) => planningRealStrip(ctx, estId, monday, { today, clocked: c })),
+    weatherForEstablishment(ctx, estId, monday, addDays(monday, 6)),
     /** Couverts de groupe (Club des restaurants) sous chaque jour : demandé explicitement par le porteur le 15/12/2026. */
-    groupCoversForPlanning(s.ctx, est.id, monday, addDays(monday, 6)),
+    groupCoversForPlanning(ctx, estId, monday, addDays(monday, 6)),
     perfP.then((p) =>
       leaveBalancesFor(
-        s.ctx,
+        ctx,
         p.week.rows.map((r) => r.employee.id),
       ),
     ),
     // v0.764 : événements ponctuels à moins de 1 km (Paris) et occupation des hôtels de Paris (INSEE). Repères
     // d'appoint : une lecture en échec ne bloque jamais le planning (rien affiché).
-    nearbyEventsFor(s.ctx, est.id, monday, addDays(monday, 6)).catch(() => ({
+    nearbyEventsFor(ctx, estId, monday, addDays(monday, 6)).catch(() => ({
       covered: false,
       byDay: new Map<string, DayEvents>(),
     })),
     parisHotelOccupancy().catch(() => null),
   ]);
+  return {
+    perf,
+    templates,
+    clocked,
+    balances,
+    strip,
+    favoriteAbsences,
+    hourBank,
+    sigs,
+    realStrip,
+    weather,
+    groups,
+    leave,
+    events,
+    hotels,
+  };
+}
+
+/** Groupes, météo et événements d'un jour, en petites pastilles. */
+function pastilles({ groups, weather, events }: Pick<Semaine, "groups" | "weather" | "events">) {
   const Groups = ({ date, className }: { date: string; className?: string }) => (
     <DayGroupsBadge
       covers={groups.byDay.get(date)}
@@ -122,21 +132,115 @@ export async function loadPlanningView(
   const Events = ({ date, className }: { date: string; className?: string }) => (
     <DayEventsBadge ev={events.byDay.get(date)} date={date} className={className} />
   );
-  // v0.375 : objectifs suivis au mois → totaux du mois civil (prévu et réel) dans la colonne de gauche du panneau.
-  const monthTotals =
-    strip.objectivePeriod === "mois"
-      ? await Promise.all([
-          planningMonthTotals(s.ctx, est.id, monday, { mode: "budget", today }),
-          planningMonthTotals(s.ctx, est.id, monday, {
-            mode: "reel",
-            today,
-            clockedFor: (m) => clockedTimesForWeek(s.ctx, est.id, m),
-          }),
-        ])
-      : null;
+  return { Groups, Weather, Events };
+}
+
+/** v0.375 : objectifs suivis au mois → totaux du mois civil (prévu et réel) dans la colonne de gauche du panneau. */
+async function totauxDuMois(ctx: AccessContext, estId: string, monday: string, today: string, auMois: boolean) {
+  const monthTotals = auMois
+    ? await Promise.all([
+        planningMonthTotals(ctx, estId, monday, { mode: "budget", today }),
+        planningMonthTotals(ctx, estId, monday, {
+          mode: "reel",
+          today,
+          clockedFor: (m) => clockedTimesForWeek(ctx, estId, m),
+        }),
+      ])
+    : null;
   const monthLabel = monthTotals
     ? new Date(`${monthTotals[0].month}-15T12:00:00Z`).toLocaleDateString("fr-FR", { month: "long", timeZone: "UTC" })
     : "";
+  return { monthTotals, monthLabel };
+}
+
+const salaries = (w: Planning) => [
+  ...w.rows
+    .filter((r) => !r.employee.archivedAt)
+    .map((r) => ({
+      id: r.employee.id,
+      name: `${r.employee.firstName} ${r.employee.lastName}`,
+      team: r.employee.team,
+    })),
+  // Audit RH v0.631 : salariés d'un autre restaurant de la même société, prêtables (en fin de liste).
+  ...w.loanable.map((x) => ({
+    id: x.id,
+    name: `${x.firstName} ${x.lastName} (prêt · ${x.establishmentName})`,
+    team: x.team,
+  })),
+];
+
+function EtatPublication({ w }: { w: Planning }) {
+  return w.status !== "brouillon" && w.publishedTeams ? (
+    <Badge tone="warning">Publié pour {w.publishedTeams.join(", ")}</Badge>
+  ) : w.status === "publie" ? (
+    <Badge tone="success">Publié le {w.publishedAt!.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</Badge>
+  ) : w.status === "modifie" ? (
+    <Badge tone="warning">Modifié depuis la publication</Badge>
+  ) : (
+    <Badge>Brouillon</Badge>
+  );
+}
+
+const modeleAffiche = (t: Semaine["templates"][number]) => ({
+  id: t.id,
+  name: t.name,
+  startTime: t.startTime,
+  endTime: t.endTime,
+  resumeStart: t.resumeStart,
+  resumeEnd: t.resumeEnd,
+  breakMinutes: t.breakMinutes,
+  team: t.team,
+  cls: shiftColor({ color: t.color, team: t.team ?? "" }).cls,
+  meals: t.meals,
+  tag: t.tag,
+  color: t.color,
+});
+
+/**
+ * Données et petits rendus du planning, calculés une fois pour la page et ses sections (audit d'architecture ARC-03,
+ * v0.621 : la page faisait 1 800 lignes). Code déplacé tel quel depuis page.tsx.
+ */
+export async function loadPlanningView(
+  s: Awaited<ReturnType<typeof requirePage>>,
+  sp: Record<string, string | string[] | undefined>,
+) {
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
+  const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
+  const zone = est ? schoolZoneOf(est.postalCode) : null;
+  const department = est ? departmentOf(est.postalCode) : null;
+  if (!est) return null;
+  // v0.764 : vacances publiées par l'API officielle au-delà de la table intégrée (lecture en base au plus une fois par heure).
+  await ensureSchoolCalendar();
+  const today = todayParis();
+  // RH-005 (audit 13/12/2026) : sur téléphone, /planning ouvre la vue Jour en cartes légères (pas la grille de 7 jours).
+  const phone = await estTelephone();
+  const { monday, vue, jour } = periodeAffichee(sp, today, phone);
+  // v0.318 : jours « indisponible » de la fiche salarié → repos hebdomadaire posé d'avance (une seule fois, ensuite libre).
+  await prefillWeeklyRest(s.ctx, est.id, monday, { today });
+  const semaine = await lireSemaine(s.ctx, est.id, monday, today);
+  const {
+    perf,
+    templates,
+    clocked,
+    balances,
+    strip,
+    favoriteAbsences,
+    hourBank,
+    sigs,
+    realStrip,
+    weather,
+    groups,
+    leave,
+    hotels,
+  } = semaine;
+  const { Groups, Weather, Events } = pastilles(semaine);
+  const { monthTotals, monthLabel } = await totauxDuMois(
+    s.ctx,
+    est.id,
+    monday,
+    today,
+    strip.objectivePeriod === "mois",
+  );
   // v0.272 : envoyés à signer mais pas (ou plus) signés → alerte au responsable avec « Relancer ».
   const unsigned = [...sigs.entries()]
     .filter(([, v]) => v.status === "envoye" || v.status === "a_resigner")
@@ -157,21 +261,7 @@ export async function loadPlanningView(
   // Unité des congés (réglage de l'établissement) et département : fériés compris dans un congé posé (C02-011).
   const leaveRule = { unit: [...leave.values()][0]?.cp.unit ?? ("ouvrables" as const), department };
   const c = { leaveRule, establishmentId: est.id, vue: month ? ("mois" as const) : vue };
-  const employees = [
-    ...w.rows
-      .filter((r) => !r.employee.archivedAt)
-      .map((r) => ({
-        id: r.employee.id,
-        name: `${r.employee.firstName} ${r.employee.lastName}`,
-        team: r.employee.team,
-      })),
-    // Audit RH v0.631 : salariés d'un autre restaurant de la même société, prêtables (en fin de liste).
-    ...w.loanable.map((x) => ({
-      id: x.id,
-      name: `${x.firstName} ${x.lastName} (prêt · ${x.establishmentName})`,
-      team: x.team,
-    })),
-  ];
+  const employees = salaries(w);
   const allShifts = [...w.rows.flatMap((r) => r.shifts), ...w.unassigned];
 
   // Fenêtre d'édition complète (« Plus d'options ») : couleur, note, validation des heures réelles, absence sur plusieurs jours.
@@ -204,16 +294,7 @@ export async function loadPlanningView(
   });
 
   const teamPublished = (t: string) => w.status !== "brouillon" && (!w.publishedTeams || w.publishedTeams.includes(t));
-  const statusBadge =
-    w.status !== "brouillon" && w.publishedTeams ? (
-      <Badge tone="warning">Publié pour {w.publishedTeams.join(", ")}</Badge>
-    ) : w.status === "publie" ? (
-      <Badge tone="success">Publié le {w.publishedAt!.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</Badge>
-    ) : w.status === "modifie" ? (
-      <Badge tone="warning">Modifié depuis la publication</Badge>
-    ) : (
-      <Badge>Brouillon</Badge>
-    );
+  const statusBadge = <EtatPublication w={w} />;
   const dayMinutes = (d: string) =>
     allShifts
       .filter((x) => x.date === d && x.employeeId && !w.idleShifts.has(x.id))
@@ -223,20 +304,7 @@ export async function loadPlanningView(
   const { workedWeek, card, clockedLine } = shiftHelpers({ allShifts, clocked, w });
 
   const weekLabel = `${fmtDay(monday)} - ${fmtDay(addDays(monday, 6), true)}`;
-  const tplView = templates.map((t) => ({
-    id: t.id,
-    name: t.name,
-    startTime: t.startTime,
-    endTime: t.endTime,
-    resumeStart: t.resumeStart,
-    resumeEnd: t.resumeEnd,
-    breakMinutes: t.breakMinutes,
-    team: t.team,
-    cls: shiftColor({ color: t.color, team: t.team ?? "" }).cls,
-    meals: t.meals,
-    tag: t.tag,
-    color: t.color,
-  }));
+  const tplView = templates.map(modeleAffiche);
 
   return {
     s,
