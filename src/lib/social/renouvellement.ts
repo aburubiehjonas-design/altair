@@ -5,6 +5,8 @@
  * - « Debug Token » : `data_access_expires_at` (cette date-là) et `expires_at` (fin du jeton ; 0 : jamais).
  * Module pur ; dates en ISO.
  */
+import { dateFr } from "@/lib/format/premier-du-mois";
+
 export type MetaExpiry = { all: string | null; instagram: string | null };
 export type MetaRenewal = { until: string; expired: boolean; what: string };
 
@@ -24,7 +26,7 @@ export function metaRenewal(expiry: unknown, hasInstagram: boolean, now: Date): 
   return left > RENEW_NOTICE_DAYS * 86_400_000 ? null : { ...next, expired: left <= 0 };
 }
 
-const DAY = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long" });
+const DAY = dateFr({ timeZone: "Europe/Paris", day: "numeric", month: "long" });
 
 /** « Accès à Instagram à renouveler avant le 12 mars », la même phrase partout. */
 export const renewalText = (r: MetaRenewal) =>

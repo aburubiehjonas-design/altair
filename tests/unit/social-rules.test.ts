@@ -14,6 +14,7 @@ import {
   statFigures,
   withHashtags,
 } from "@/lib/social/rules";
+import { metaRenewal, renewalText } from "@/lib/social/renouvellement";
 import {
   MetaError,
   exchangeMetaCode,
@@ -497,5 +498,27 @@ describe("carrousel Instagram : photos recadrées sur la première (tour 77)", (
     expect(carouselCrops([null, 1.5])).toEqual([]);
     expect(carouselCrops([1.5, null, 1])).toEqual([3]);
     expect(carouselCrops([])).toEqual([]);
+  });
+});
+
+describe("accès Meta à renouveler (tour 83)", () => {
+  const at = (instagram: string | null, all: string | null = null) => ({ all, instagram });
+  const NOW = new Date("2026-12-20T09:00:00Z");
+  it("annonce la date la plus proche, avec « 1er », deux semaines avant", () => {
+    const r = metaRenewal(at("2027-01-01T11:00:00Z"), true, NOW)!;
+    expect(renewalText(r)).toBe("Accès à Instagram à renouveler avant le 1er janvier");
+    expect(renewalText(metaRenewal(at("2026-12-01T11:00:00Z"), true, NOW)!)).toBe(
+      "Accès à Instagram terminé depuis le 1er décembre",
+    );
+    expect(metaRenewal(at("2027-01-01T11:00:00Z", "2026-12-25T11:00:00Z"), true, NOW)).toMatchObject({
+      what: "Facebook et Instagram",
+      expired: false,
+    });
+  });
+  it("trop loin, inconnue ou sans compte Instagram : rien", () => {
+    expect(metaRenewal(at("2027-01-10T11:00:00Z"), true, NOW)).toBeNull();
+    expect(metaRenewal(at("2026-12-25T11:00:00Z"), false, NOW)).toBeNull();
+    expect(metaRenewal(null, true, NOW)).toBeNull();
+    expect(metaRenewal(at("pas une date"), true, NOW)).toBeNull();
   });
 });
