@@ -54,8 +54,7 @@ export default async function CashpadPage({
         }
       />
       <div className="grid items-start gap-6 xl:grid-cols-2">
-        {/* `key` : une clé commencée pour un restaurant ne reste pas dans le formulaire d'un autre (C12-267). */}
-        <ConnectionCard key={est.id} est={est} st={st} configure={configure} canSync={canSync} />
+        <ConnectionCard est={est} st={st} configure={configure} canSync={canSync} />
 
         <div className="min-w-0 space-y-6">
           <TodayCard today={today} />
@@ -65,7 +64,7 @@ export default async function CashpadPage({
       </div>
 
       {st.closures.length > 0 && (
-        <ClosuresCard key={est.id} estId={est.id} closures={st.closures} canReread={canSync && ready} />
+        <ClosuresCard estId={est.id} closures={st.closures} canReread={canSync && ready} />
       )}
     </>
   );

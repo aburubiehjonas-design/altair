@@ -15,7 +15,7 @@ export type { RoundRow };
 
 /** Tournée des températures sur téléphone : un champ par équipement, signe − affiché d'office dans le champ pour le froid négatif (bouton ± pour l'inverser), action corrective demandée si hors plage. */
 export function RoundForm(props: Props) {
-  // Autre restaurant choisi sur la même page : zone, message et tournée gardée ne sont plus ceux du précédent (C12-266).
+  // Autre restaurant ouvert par un lien (alerte, relevé refusé) : zone, message et tournée gardée ne sont plus ceux du précédent (C12-266).
   return <Round key={props.establishmentId} {...props} />;
 }
 
