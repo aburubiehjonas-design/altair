@@ -1,8 +1,9 @@
 /** Fin de mois : la ligne d'un salarié, en textes, telle que la comptable la reçoit (fonctions pures). */
 
-import { schema } from "@/lib/db/pool";
+import { lesJours } from "@/lib/format/pluriel";
 import { contractKindLabel } from "@/lib/team/hr";
-import { absenceShort, addDays } from "@/lib/team/planning";
+import { absenceShort } from "@/lib/team/planning";
+import { movesBetween } from "@/lib/team/embauches";
 import { decimalHours } from "@/lib/team/payroll";
 import { absenceRanges, type VariableKey } from "@/lib/team/month-close";
 import { fmtAmount, fmtCents } from "@/lib/services/team/payroll-deductions";
@@ -18,31 +19,9 @@ const cents = (v: string) => {
   return BigInt(i!) * 100n + BigInt((f + "00").slice(0, 2));
 };
 
-type Contract = typeof schema.employeeContracts.$inferSelect;
-
-/** Mouvements d'un salarié dans le mois : entrée (nouveau contrat, pas un renouvellement), avenant, sortie (fin sans suite). */
-function movements(own: readonly Contract[], first: string, last: string) {
-  const out: { entry?: string; exit?: string; amendments: string[] } = { amendments: [] };
-  for (const c of own) {
-    if (c.startDate >= first && c.startDate <= last) {
-      if (c.amendsId) out.amendments.push(c.startDate);
-      else if (
-        !own.some(
-          (o) => o.id !== c.id && o.startDate < c.startDate && (!o.endDate || o.endDate >= addDays(c.startDate, -1)),
-        )
-      )
-        out.entry = c.startDate;
-    }
-    if (
-      c.endDate &&
-      c.endDate >= first &&
-      c.endDate <= last &&
-      !own.some((o) => o.id !== c.id && o.startDate > c.startDate && o.startDate <= addDays(c.endDate!, 1))
-    )
-      out.exit = c.endDate;
-  }
-  return out;
-}
+/** « Entrée le 05/12 », ou « Entrées les 05/12, 12/12 et 20/12 » pour un extra revenu dans le mois (C12-227). */
+const moveText = (one: string, days: readonly string[]) =>
+  days.length > 0 && `${one}${days.length > 1 ? "s" : ""} ${lesJours(days.map(fr))}`;
 
 /** Ce qui compte ce mois-ci pour un salarié : contrat, mouvements, montants dus et rattachement. */
 export function employeeMonth(data: MonthData, id: string) {
@@ -51,7 +30,10 @@ export function employeeMonth(data: MonthData, id: string) {
   const emp = staff.find((e) => e.id === id) ?? away;
   const r = p.rows.find((x) => x.employee.id === id);
   const own = byEmp(id);
-  const mv = movements(own, first, last);
+  const mv = {
+    ...movesBetween(own, first, last),
+    amendments: own.filter((c) => c.amendsId && c.startDate >= first && c.startDate <= last).map((c) => c.startDate),
+  };
   const current = own.filter((c) => c.startDate <= last && (!c.endDate || c.endDate >= first)).at(-1) ?? null;
   // Une saisie « jusqu'à nouvel ordre » s'arrête avec le contrat : sans salaire, rien à retenir (C02-034).
   const left = own.length > 0 && !current && !r;
@@ -72,7 +54,7 @@ export function employeeMonth(data: MonthData, id: string) {
   // mois (audit RH 21/12, RH-04 : un salarié sous contrat sans aucune heure ni absence est payé quand même ; il garde sa
   // ligne et il est signalé, au lieu de disparaître du fichier).
   const underContract = Boolean(current && current.kind !== "dirigeant");
-  if (!r && !mv.entry && !mv.exit && !mv.amendments.length && !hasMoney && !underContract) return null;
+  if (!r && !mv.entries.length && !mv.exits.length && !mv.amendments.length && !hasMoney && !underContract) return null;
   /** Sous contrat, ni heure ni absence : signalé (RH-04). */
   const idle = Boolean(!r && underContract && emp && !away && !emp.archivedAt);
   const name = r?.employee.name ?? (emp ? fullName(emp) : "Salarié");
@@ -127,9 +109,9 @@ export function variableValues(data: MonthData, m: EmployeeMonth, sensitive: boo
   const shown = current ?? later;
   const mouvement = [
     later && `Embauche le ${fr(later.startDate)} : heures de la semaine commencée avant le 1er`,
-    mv.entry && `Entrée le ${fr(mv.entry)}`,
+    moveText("Entrée", mv.entries),
     ...mv.amendments.map((a) => `Avenant au ${fr(a)}`),
-    mv.exit && `Sortie le ${fr(mv.exit)}`,
+    moveText("Sortie", mv.exits),
   ]
     .filter(Boolean)
     .join(" · ");

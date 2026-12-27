@@ -57,22 +57,29 @@ export function employedSince<C extends Employment>(own: readonly C[], c: C): st
 }
 
 /**
- * Entrée et sortie d'un salarié entre deux dates, comme la Fin de mois les compte : un contrat qui prend la suite d'un autre
- * n'est pas une entrée, une fin suivie d'un contrat dès le lendemain n'est pas une sortie (C12-191).
+ * Entrées et sorties d'un salarié entre deux dates, sans doublon et dans l'ordre : un contrat qui prend la suite d'un autre
+ * n'est pas une entrée, une fin suivie d'un contrat dès le lendemain n'est pas une sortie (C12-191). Un stage n'est pas un
+ * emploi : le contrat de travail qui le suit est une entrée (C12-228).
  */
-export function movedBetween<C extends Employment>(own: readonly C[], from: string, to: string) {
+export function movesBetween<C extends Employment>(own: readonly C[], from: string, to: string) {
   const within = (d: string | null): d is string => !!d && d >= from && d <= to;
+  const days = (l: (string | null)[]) => [...new Set(l.filter(within))].sort();
+  const continues = (o: C, c: C) =>
+    o.id !== c.id &&
+    o.startDate < c.startDate &&
+    isActiveOn(o, dayBefore(c.startDate)) &&
+    (isEmployment(o.kind) || !isEmployment(c.kind));
   return {
-    entered: own.some(
-      (c) =>
-        !c.amendsId &&
-        within(c.startDate) &&
-        !own.some((o) => o.id !== c.id && o.startDate < c.startDate && isActiveOn(o, dayBefore(c.startDate))),
-    ),
-    left: own.some(
-      (c) =>
-        within(c.endDate) &&
-        !own.some((o) => o.id !== c.id && o.startDate > c.startDate && dayBefore(o.startDate) <= c.endDate!),
+    entries: days(own.filter((c) => !c.amendsId && !own.some((o) => continues(o, c))).map((c) => c.startDate)),
+    exits: days(
+      own
+        .filter(
+          (c) =>
+            !own.some(
+              (o) => o.id !== c.id && o.startDate > c.startDate && !!c.endDate && dayBefore(o.startDate) <= c.endDate,
+            ),
+        )
+        .map((c) => c.endDate),
     ),
   };
 }
