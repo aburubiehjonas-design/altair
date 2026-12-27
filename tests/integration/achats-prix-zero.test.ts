@@ -23,6 +23,7 @@ import { createProduct, getProduct, updateProduct } from "@/lib/services/purchas
 import { createInvoice } from "@/lib/services/purchasing/purchases";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import {
+  consumptionBetween,
   createInventory,
   getInventory,
   lastPricesUnchecked,
@@ -33,7 +34,7 @@ import {
 import { importCatalogue } from "@/lib/services/purchasing/supplier-import";
 import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
 import { stockLotsUnchecked } from "@/lib/services/purchasing/valuation";
-import { Money } from "@/lib/finance";
+import { Money, addDays } from "@/lib/finance";
 import { listAmount } from "@/lib/purchasing/unpriced-note";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -257,5 +258,11 @@ describe("prix à 0 €", () => {
     await validateInventory(A.ctx, inv);
     const line = (await getInventory(A.ctx, inv))!.lines.find((l) => l.line.itemId === morille)!.line;
     expect([line.quantity, line.unitCost, line.value]).toEqual(["0.0000", null, "0.0000"]);
+
+    // Consommation entre deux inventaires : la crème livrée sans prix ni facture est nommée, jamais comptée 0 € sans le dire (C03-357).
+    const avant = (await createInventory(A.ctx, { establishmentId: est, countDate: addDays(today, -1) })).id;
+    await saveInventoryCounts(A.ctx, avant, [{ itemId: morille, quantity: "0" }]);
+    await validateInventory(A.ctx, avant);
+    expect((await consumptionBetween(A.ctx, avant, inv)).unpricedDeliveries).toContain("Crème crue");
   });
 });
