@@ -401,9 +401,9 @@ describe("fiches de poste", () => {
     const asked = () => db.select().from(S).where(eq(S.jobSheetId, id));
     expect((await asked()).map((x) => [x.employeeId, x.status])).toEqual([[good, "en_attente"]]);
     // C05-151 : l'équipe changée garde la demande, un texte changé retire l'ancien de la signature.
-    await saveJobSheet(A.ctx, { ...f, team: "Bar" }, id);
+    expect((await saveJobSheet(A.ctx, { ...f, team: "Bar" }, id)).cancelled).toBe(0);
     expect((await asked()).map((x) => x.status)).toEqual(["en_attente"]);
-    await saveJobSheet(A.ctx, { ...f, mission: "Garer les voitures." }, id);
+    expect((await saveJobSheet(A.ctx, { ...f, mission: "Garer les voitures." }, id)).cancelled).toBe(1);
     expect((await asked()).map((x) => x.status)).toEqual(["annule"]);
     expect((await getJobSheet(A.ctx, id)).holders?.find((h) => h.id === good)?.state).toBe("a_envoyer");
     expect(await sendJobSheetToAll(A.ctx, id)).toMatchObject({ sent: 1 });

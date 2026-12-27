@@ -298,7 +298,7 @@ export async function saveJobSheet(
           .insert(J)
           .values({ ...data, organizationId: ctx.organizationId, establishmentId: est.id, createdBy: ctx.userId })
           .returning({ id: J.id, version: J.version });
-    if (changed) await cancelSheetSignatures(ctx, before.id, tx);
+    const cancelled = changed ? await cancelSheetSignatures(ctx, before.id, tx) : 0;
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -317,7 +317,7 @@ export async function saveJobSheet(
         : {}),
       after: { title: v.title, version: row!.version },
     });
-    return row!;
+    return { ...row!, cancelled };
   });
 }
 
@@ -414,7 +414,7 @@ export async function importJobSheet(
           .insert(J)
           .values({ ...data, organizationId: ctx.organizationId, establishmentId: est.id, createdBy: ctx.userId })
           .returning({ id: J.id });
-    if (before) await cancelSheetSignatures(ctx, before.id, tx);
+    const cancelled = before ? await cancelSheetSignatures(ctx, before.id, tx) : 0;
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -423,7 +423,7 @@ export async function importJobSheet(
       entityId: row!.id,
       after: { title: v.title, fileName: pdfName, size: file.bytes.length },
     });
-    return row!;
+    return { ...row!, cancelled };
   });
 }
 
