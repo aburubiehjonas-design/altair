@@ -4,11 +4,12 @@
  */
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import type { PDFPage } from "pdf-lib";
 import { PdfEngineError, oneJobAtATime, runEngine, withWorkDir } from "./exec";
 import { decodeImage, photoPages } from "./helpers";
 import { RENDER_MAX_PAGES } from "./limits";
 import { openPdf } from "./open-pdf";
-import { listFields, listImages, type PageField, type PageImage } from "./page-objects";
+import { listFields, listImages, namedWords, type PageField, type PageImage } from "./page-objects";
 import { preparePdf, type InputFile, type PreparedPdf } from "./prepare";
 import { sniffFormat } from "./sniff";
 import { readTextLines, type TextLine } from "./text-edit";
@@ -110,11 +111,12 @@ export async function renderPage(f: InputFile, page: number, reading = false): P
         };
         if (reading) return { ...shown, lines: [], images: [], fields: [] };
         // Page recadrée : un texte rogné reste dans le fichier mais n'est pas à l'écran, il ne se propose donc pas.
-        const lines = (await readTextLines(dir, p.viewPath, n)).filter(
+        const { page: one, ...objects } = await readObjects(dir, p, n);
+        const lines = (await readTextLines(dir, p.viewPath, n, one ? namedWords(one) : undefined)).filter(
           (l) => l.x + l.w > 0 && l.y + l.h > 0 && l.x < 1 && l.y < 1,
         );
         const sideways = !lines.length && (await hasText(dir, p.viewPath, n));
-        return { ...shown, lines, ...(sideways ? { sideways } : {}), ...(await readObjects(dir, p, n)) };
+        return { ...shown, lines, ...(sideways ? { sideways } : {}), ...objects };
       }),
     "court",
   );
@@ -126,9 +128,13 @@ async function hasText(dir: string, path: string, n: number): Promise<boolean> {
   return r.code === 0 && /[\p{L}\d]{2}/u.test(r.stdout.toString("utf8"));
 }
 
-/** Images et champs d'une page, lus sur un extrait d'une page (rapide même sur un gros document). */
-async function readObjects(dir: string, p: PreparedPdf, n: number): Promise<Pick<PageRender, "images" | "fields">> {
-  const none = { images: [], fields: [] };
+/** Images et champs d'une page, et la page elle-même, lus sur un extrait d'une page (rapide même sur un gros document). */
+async function readObjects(
+  dir: string,
+  p: PreparedPdf,
+  n: number,
+): Promise<Pick<PageRender, "images" | "fields"> & { page: PDFPage | null }> {
+  const none = { images: [], fields: [], page: null };
   const one = join(dir, "objets.pdf");
   const r = await runEngine("qpdf", [p.path, "--pages", ".", String(n), "--", one], { cwd: dir });
   if (r.code !== 0 && r.code !== 3) return none;
@@ -136,7 +142,7 @@ async function readObjects(dir: string, p: PreparedPdf, n: number): Promise<Pick
     const bytes = await readFile(one);
     const doc = await openPdf(bytes, { updateMetadata: false });
     const page = doc.getPage(0);
-    return { images: listImages(page), fields: listFields(doc, page) };
+    return { images: listImages(page), fields: listFields(doc, page), page };
   } catch {
     return none;
   }
