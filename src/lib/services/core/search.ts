@@ -15,7 +15,12 @@ import { namedPart, separateWords } from "@/lib/search/phrase";
 import { gestionFamilies } from "@/lib/services/core/search-gestion";
 import { moreFamilies } from "@/lib/services/core/search-more";
 import { logged } from "@/lib/fallback";
-import { SEARCH_LIMIT, type SearchFamily, type SearchGroup, preparerRecherche } from "@/lib/services/core/search-commun";
+import {
+  SEARCH_LIMIT,
+  type SearchFamily,
+  type SearchGroup,
+  preparerRecherche,
+} from "@/lib/services/core/search-commun";
 import { chercherPersonnes } from "@/lib/services/core/search-personnes";
 import { chercherProduits } from "@/lib/services/core/search-produits";
 import { chercherClientele } from "@/lib/services/core/search-clientele";

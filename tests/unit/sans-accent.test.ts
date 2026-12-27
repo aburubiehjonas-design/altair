@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chiffresTelephone, motsCherches, sansAccent, trouve, trouveMots } from "@/lib/format/sans-accent";
-import { closestWord } from "@/lib/search/suggest";
+import { closestWord, gluedName } from "@/lib/search/suggest";
 import { retourTardif } from "@/lib/home/fresh";
 import { montantCherche } from "@/lib/search/numbers";
 
@@ -58,4 +58,26 @@ describe("recherche comme on tape (audit 360°, chantier 08, tour 6)", () => {
     expect(closestWord("planing", ["Planchas"], true)).toBeNull();
     expect(["saum", "thon", "xyzabc", "sel"].map((w) => closestWord(w, known))).toEqual([null, null, null, null]);
   });
+});
+
+describe("nom écrit collé ou séparé (C08-244)", () => {
+  const names = [
+    "Marco D'Angelo",
+    "Coca-Cola Services",
+    "Saint-Honoré Viandes",
+    "7 Up 33cl",
+    "A.B.C. Boissons",
+    "Crème 35 %",
+  ];
+  it.each([
+    ["dangelo", "D'Angelo"],
+    ["cocacola", "Coca-Cola"],
+    ["st honoré", "Saint-Honoré"],
+    ["st. honore", "Saint-Honoré"],
+    ["7up", "7 Up"],
+    ["abc boissons", "A.B.C. Boissons"],
+    ["creme 35%", "Crème 35"],
+  ])("« %s » → « %s »", (typed, said) => expect(gluedName(typed, names)).toBe(said));
+  it("rien pour un morceau, un numéro ou un nom trop court", () =>
+    expect(["cocacol", "35", "up", "angelos", "steak"].map((q) => gluedName(q, names))).toEqual(Array(5).fill(null)));
 });

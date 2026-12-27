@@ -10,6 +10,9 @@ describe("recherche en base : lettres d'Europe de l'Est, turques et allemandes",
     ["Yiğit Işık", "yigit isik"],
     ["Đorđe Weiß", "dorde weiss"],
     ["Crème brûlée", "creme"],
+    // Accent à part de sa lettre (fichier préparé sur un Mac), puis lettres vietnamiennes (C08-243).
+    ["He\u0301le\u0300ne Che\u0301ron", "helene cheron"],
+    ["Nguyễn Đức Trường", "nguyen duc truong"],
   ])("%s est trouvé avec « %s »", async (nom, tape) => {
     const r = await db.execute(sql`SELECT ${contient(sql`${nom}::text`, `%${tape}%`)} AS ok`);
     expect(r.rows[0]).toEqual({ ok: true });
