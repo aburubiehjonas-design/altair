@@ -469,6 +469,34 @@ const PHRASES: Record<string, string> = {
     "un client veut verser un acompte pour un groupe | demander des arrhes | un séminaire de cinquante couverts | repas de fin d'année d'une société | privatiser le restaurant | demande pour quarante personnes | repas d'entreprise | devis pour un mariage | mariage de cinquante personnes | devis pour un anniversaire | un car de touristes | menu de groupe | demande de séminaire | baptême dimanche | fêter un anniversaire chez nous | trente personnes pour un repas | un pot d'entreprise | une famille veut toute la salle | cinquante couverts d'un coup | fêter un départ à la retraite | privatisation | privatisation de la salle",
   "ecrire-sur-whatsapp":
     "envoyer un whatsapp à un client | répondre aux messages whatsapp | envoyer un whatsapp aux clients | message whatsapp | répondre aux clients sur whatsapp | relier whatsapp",
+  "envoyer-sa-publication-xiaohongshu":
+    "mettre en ligne ma publication xiaohongshu | mon téléphone sonne pour publier en chinois | comment envoyer la publication chinoise | copier le texte chinois dans l'application | la publication xiaohongshu est prête et maintenant | dire que c'est publié sur xiaohongshu",
+  "repondre-a-un-commentaire-xiaohongshu":
+    "un client m'a écrit en chinois | répondre à un commentaire chinois | je comprends pas le commentaire en chinois | que répondre à un client chinois",
+  "noter-les-vues-xiaohongshu":
+    "combien de vues sur xiaohongshu | noter les statistiques xiaohongshu | est-ce que mes publications chinoises marchent | j'aime sur xiaohongshu",
+  "ranger-ses-plats-par-categorie":
+    "créer une catégorie de plats | mettre les desserts à part | changer l'ordre entrées plats desserts | renommer une catégorie de la carte | ajouter une catégorie cocktails | supprimer une catégorie de plats | mes fiches techniques sont en vrac",
+  "creer-une-liste-de-controle":
+    "ajouter sortir les poubelles à la checklist du soir | photo obligatoire dans la liste de fermeture | rajouter une ligne à la checklist | faire ma propre checklist | ajouter un point à la liste d'ouverture | modifier la liste de fermeture | créer une liste de tâches de fin de service | demander une photo dans la checklist | changer les questions du contrôle d'ouverture",
+  "remplir-les-mentions-employeur":
+    "où mettre mon numéro urssaf | numéro de cotisant urssaf | mettre le siret sur les contrats | changer le nom de celui qui signe les contrats | l'adresse de l'employeur est fausse sur le contrat | renseigner la mutuelle et la prévoyance de la société | code santé au travail pour la dpae | caisse de retraite sur le contrat",
+  "reporter-les-heures-pointees":
+    "mettre les heures pointées dans le planning | les heures de la pointeuse vont pas dans le planning | valider la journée avec les pointages | reprendre les heures réelles de la badgeuse",
+  "ecrire-son-numero-client":
+    "mon fournisseur me demande mon code | où mettre mon numéro client | mon code client chez le grossiste | le fournisseur demande mon numéro de client | numéro client sur le bon de commande",
+  "refaire-le-code-dune-tablette":
+    "le code de la tablette a expiré | la tablette redemande un code | j'ai perdu le code de la tablette | refaire un code pour la tablette | la tablette s'est déconnectée",
+  "ajouter-ses-equipements":
+    "j'ai acheté un four comment je l'enregistre | rentrer une nouvelle machine | ajouter mes machines | mettre la liste de mes équipements | ajouter la hotte et le four | enregistrer le lave-vaisselle | j'ai acheté un nouveau four",
+  "noter-un-rendez-vous-dentretien":
+    "le ramonage est reporté | le ramonage est décalé à une autre date | le passage du technicien est décalé | le ramoneur vient mardi | noter le passage pour la hotte | déplacer le rendez-vous de la maintenance | annuler le rendez-vous d'entretien | le technicien de la clim passe la semaine prochaine",
+  "voir-ce-que-rapporte-un-plat":
+    "combien je gagne sur le tartare | combien me rapporte un dessert | ce que je gagne sur une entrecôte | quel plat me rapporte le plus | sur quel plat je gagne le plus | ma marge sur chaque plat | quels plats sont rentables | ce plat me fait perdre de l'argent | combien je gagne sur une pizza | classer mes plats par marge",
+  "retrouver-un-document-dun-salarie":
+    "le contrat de mon plongeur il est où | je cherche le contrat de ma serveuse | retrouver le contrat signé d'un salarié | où est le contrat de mon serveur | voir le dossier d'un employé | la carte d'identité de mon cuisinier | les papiers d'un ancien salarié | où est rangé le titre de séjour",
+  "relier-xiaohongshu":
+    "brancher mon compte xiaohongshu | connecter xiaohongshu | mon compte chinois n'est pas relié | délier xiaohongshu | changer de compte xiaohongshu",
   "preparer-xiaohongshu":
     "attirer des clients chinois | réseau social chinois | attirer les clients chinois | publier en chinois | petit livre rouge | touristes chinois | traduction xiaohongshu | traduire pour xiaohongshu",
   "trouver-un-numero-utile":
