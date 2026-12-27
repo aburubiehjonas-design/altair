@@ -7,6 +7,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { GoogleError } from "@/lib/google/business";
 import { publicOrigin } from "@/lib/http/public-origin";
+import { fitPlacesToGroups } from "@/lib/services/reservations/reservations-groupes";
 import { getOnlineSettings, saveOnlineSettings } from "@/lib/services/reservations/online-booking";
 import { placeGoogleButton } from "@/lib/services/marketing/google-booking-button";
 import { ReservationError } from "@/lib/services/reservations/reservations-commun";
@@ -213,6 +214,28 @@ export async function closeDaysAction(_p: FormState, f: FormData): Promise<FormS
     message: r.booked
       ? `${done} Attention : ${pluriel(r.booked, "réservation déjà prise", "réservations déjà prises")} sur ces dates, à prévenir ou à annuler.`
       : done,
+  };
+}
+
+/** Aligne les places en ligne sur les groupes du Club (C04-288). */
+export async function fitGroupsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("reservations.settings");
+  const apart = str(f, "apart") === "1";
+  let n;
+  try {
+    n = await fitPlacesToGroups(s.ctx, str(f, "establishmentId"), todayParis(), apart);
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath(PATH);
+  return {
+    status: "success",
+    message: !n
+      ? "Déjà fait."
+      : apart
+        ? "C'est noté : les places en ligne restent entières."
+        : `Places ajustées pour ${pluriel(n, "service")}. Pour revenir en arrière : Jours fermés à la réservation.`,
   };
 }
 
