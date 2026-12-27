@@ -161,8 +161,12 @@ export default async function MarketingPage({
                     <span className="w-full pl-8 text-xs" data-campaign-stats>
                       {c.results.measured > 0 &&
                         `${rate(c.results.opened, c.results.measured)} % d'ouverture · ${rate(c.results.clicked, c.results.measured)} % de clics · ${pluriel(c.results.bookedAfterClick, "réservation")} après un clic · `}
-                      {pluriel(c.results.bookings, "réservation")} en {RESULT_DAYS} jours ·{" "}
-                      {pluriel(c.results.unsubscribed, "désabonnement")}
+                      {pluriel(c.results.bookings, "réservation")}
+                      {c.results.walkIns
+                        ? ` · ${pluriel(c.results.walkIns, "client revenu", "clients revenus")} sans réserver`
+                        : ""}
+                      {c.results.groupRequests ? ` · ${pluriel(c.results.groupRequests, "demande")} de groupe` : ""} en{" "}
+                      {RESULT_DAYS} jours · {pluriel(c.results.unsubscribed, "désabonnement")}
                     </span>
                   )}
                 </Link>

@@ -3,6 +3,7 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Audit 360°, chantier 06 Sécurité, tours 105 à 107 (v0.2943.0) : panne revenue rouverte depuis le signalement, contrôles et formations écrits de deux façons, noms en chinois (C06-273 à C06-275).
+- [x] Audit 360°, chantier 04 Marketing, tours 90 à 92 (v0.2952) : noms et cartes de clients d'un autre restaurant, demandes de groupe avant effacement, habitués à faire revenir, résultats d'une newsletter (C04-335 à C04-339).
 - [x] Audit 360°, chantier 04 Marketing, tours 87 à 89 (v0.2931) : clients à carte de fidélité visibles d'un responsable, fidélité et publicité au rapport du mois (C04-332 à C04-334).
 - [x] v0.2935.0 (audit 360°, chantier 11, tours 105 à 107) : photo coupée, vide ou faux fichier image refusés dès leur choix (C11-147 à C11-149).
 - [x] Audit 360°, chantier 14 Administration ALTAIR, tours 97 à 99 (v0.2946.0) : téléphone volé déconnecté à distance, journal qui nomme la personne aidée et se télécharge (C14-257 à C14-260).
