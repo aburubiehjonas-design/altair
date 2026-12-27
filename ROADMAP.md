@@ -1,6 +1,6 @@
 # Feuille de route
 
-**27/12/2026 (v0.12320)** : Cybersécurité, tours 115 à 117 : une commande validée, un planning publié et un produit créé depuis une facture s'enregistrent en une seule fois.
+**27/12/2026 (v0.2807)** : Cybersécurité, tours 115 à 117 : une commande validée, un planning publié et un produit créé depuis une facture s'enregistrent en une seule fois.
 
 **27/12/2026 (v0.2770)** : Marketing, tour 68 : une allergie notée est dite aussi à qui voit les réservations sans voir les fiches clients.
 
