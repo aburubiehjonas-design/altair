@@ -64,6 +64,7 @@ import {
   forgetSyncedReviews,
   releaseGooglePostData,
 } from "@/lib/services/marketing/google-review-cleanup";
+import { recheckListingPhotos } from "@/lib/services/marketing/google-listing-photos";
 import { recheckPublished } from "@/lib/services/marketing/google-moderation";
 import { recordGoogleRating } from "@/lib/services/marketing/review-platforms";
 import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
@@ -621,6 +622,7 @@ export async function runGoogleReviews(now: Date = new Date(), dbx: DB = default
       }
       out.published += (await publishDueReplies(r.orgId, now, dbx, f)).published;
       out.rejected += (await recheckPublished(r.orgId, now, dbx, f)).rejected;
+      await recheckListingPhotos(r.orgId, now, dbx, f);
     } catch (e) {
       console.error("[google] organisation", r.orgId, e instanceof PermissionDeniedError ? e.message : safeError(e));
     }

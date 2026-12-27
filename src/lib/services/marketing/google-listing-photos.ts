@@ -3,7 +3,7 @@
  * appuie sur « Ajouter à ma fiche » et confirme. Jamais la photo de couverture ni le logo, jamais deux fois la même photo sur la
  * même fiche, jamais en démonstration ni pendant l'arrêt d'urgence. Une photo ajoutée par ALTAIR peut être retirée d'ici.
  */
-import { and, desc, eq, isNull, lt, ne, or } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNotNull, isNull, lte, lt, ne, or } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { DomainError } from "@/lib/errors";
@@ -12,15 +12,21 @@ import {
   LISTING_PHOTO_MIN_BYTES,
   createListingPhoto,
   deleteListingPhoto,
+  getListingPhoto,
   type GoogleFetcher,
 } from "@/lib/google/business";
 import {
+  LISTING_PHOTO_GONE,
   LISTING_PHOTO_UNSURE,
+  LISTING_RECHECK_DAYS,
+  LISTING_RECHECK_MAX,
   LISTING_SENDING_MINUTES,
   isListingCategory,
   listingPhotoState,
 } from "@/lib/google/listing-photos";
+import { isGone, isReviewDeleted } from "@/lib/google/moderation";
 import { writeAudit } from "@/lib/services/core/audit";
+import { notify } from "@/lib/services/core/feedback";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import {
   accessToken,
@@ -31,6 +37,7 @@ import {
   safeError,
 } from "@/lib/services/marketing/google-connection";
 import { photoImage } from "@/lib/services/marketing/google-posts-visuels";
+import { reviewRecipients } from "@/lib/services/marketing/reputation-policy";
 import { automationState } from "@/lib/services/steering/automation-state";
 
 export class ListingPhotoError extends DomainError {}
@@ -157,7 +164,8 @@ export async function sendPhotoToListing(
     })
     .onConflictDoUpdate({
       target: [L.establishmentId, L.locationName, L.mediaId],
-      set: values,
+      // Renvoyée : la relecture repart de ce nouvel envoi.
+      set: { ...values, createdAt: now },
       setWhere: or(
         eq(L.status, "echec"),
         and(eq(L.status, "envoi"), lt(L.updatedAt, new Date(now.getTime() - LISTING_SENDING_MINUTES * 60_000))),
@@ -245,4 +253,80 @@ export async function removePhotoFromListing(
     });
   });
   if (error) throw new ListingPhotoError(error);
+}
+
+/**
+ * Relit chez Google les photos envoyées (tour 101) : une photo refusée par le contrôle de Google, ou retirée à la main, restait
+ * « Sur la fiche » pour toujours et ne pouvait plus être renvoyée. Lectures seulement chez Google. Appelée par le planificateur.
+ */
+export async function recheckListingPhotos(organizationId: string, now: Date, dbx: DB, f?: GoogleFetcher) {
+  const out = { checked: 0, gone: 0 };
+  const ago = (days: number) => new Date(now.getTime() - days * 86_400_000);
+  const rows = await dbx
+    .select({ row: L, title: M.title, archivedAt: M.archivedAt })
+    .from(L)
+    .innerJoin(M, eq(M.id, L.mediaId))
+    .where(
+      and(
+        eq(L.organizationId, organizationId),
+        eq(L.status, "envoyee"),
+        isNotNull(L.googleName),
+        lte(L.updatedAt, ago(1)),
+        or(gt(L.createdAt, ago(LISTING_RECHECK_DAYS)), lte(L.updatedAt, ago(LISTING_RECHECK_DAYS))),
+      ),
+    )
+    .orderBy(asc(L.updatedAt))
+    .limit(LISTING_RECHECK_MAX);
+  if (!rows.length || !isConnected(await orgConnection(organizationId, dbx))) return out;
+  const token = await accessToken(organizationId, dbx, f, now);
+  const locations = new Map<string, string | null>();
+  for (const { row: p, title, archivedAt } of rows) {
+    if (!locations.has(p.establishmentId))
+      locations.set(p.establishmentId, await linkedLocation(organizationId, p.establishmentId, dbx));
+    let gone = false;
+    // Fiche changée depuis l'envoi : plus lisible avec ce choix, la photo repasse seulement en fin de file.
+    if (locations.get(p.establishmentId) === p.locationName) {
+      out.checked++;
+      try {
+        await getListingPhoto(token, p.googleName!, f);
+      } catch (e) {
+        // Une fiche devenue illisible répond aussi 404 : la photo n'est dite retirée que si la fiche, elle, répond.
+        gone = isGone(e) && (await isReviewDeleted(token, `${p.locationName}/reviews/0`, now, f));
+        if (!gone) console.error("[google] relecture d'une photo", p.id, safeError(e));
+      }
+    }
+    await dbx.transaction(async (tx) => {
+      const [done] = await tx
+        .update(L)
+        .set({ updatedAt: now, ...(gone ? { status: "echec", googleName: null, lastError: LISTING_PHOTO_GONE } : {}) })
+        .where(and(eq(L.id, p.id), eq(L.status, "envoyee"), eq(L.googleName, p.googleName!)))
+        .returning({ id: L.id });
+      if (!done || !gone) return;
+      out.gone++;
+      await writeAudit(tx, {
+        organizationId,
+        userId: null,
+        action: "google_photo.gone",
+        entityType: "media_asset",
+        entityId: p.mediaId,
+        after: { establishmentId: p.establishmentId, googleName: p.googleName },
+      });
+      // Envoyée depuis peu et toujours utilisée : c'est sans doute un refus de Google, à dire. Sinon l'écran suffit.
+      if (archivedAt || p.createdAt <= ago(LISTING_RECHECK_DAYS)) return;
+      const people = await reviewRecipients(tx, organizationId, p.establishmentId, ["owner", "admin", "director"]);
+      await notify(
+        tx,
+        organizationId,
+        people.map((x) => x.id),
+        {
+          kind: "avis_alerte",
+          title: "Photo absente de votre fiche Google",
+          body: `« ${title} » : ${LISTING_PHOTO_GONE}`,
+          href: "/reputation/photos",
+          establishmentId: p.establishmentId,
+        },
+      );
+    });
+  }
+  return out;
 }

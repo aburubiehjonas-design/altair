@@ -294,6 +294,7 @@ const EXACT: Record<string, string> = {
   "review.reply_removed": "Avis client : réponse retirée",
   "google_post.rejected": "Publication Google : refusée par Google",
   "google_post.gone": "Publication Google : disparue de Google",
+  "google_photo.gone": "Photo de la fiche Google : disparue de Google",
   "google_post.autopublish_on": "Publication Google : publication automatique activée",
   "google_post.autopublish_off": "Publication Google : publication automatique désactivée",
   "media.reuse": "Photothèque : photo déjà présente réutilisée",

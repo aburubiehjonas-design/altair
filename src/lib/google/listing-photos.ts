@@ -15,6 +15,12 @@ export const listingCategoryLabel = (v: string) => LISTING_CATEGORIES.find((c) =
 /** Coupure pendant la dernière étape : Google a peut-être ajouté la photo. */
 export const LISTING_PHOTO_UNSURE =
   "Google n'a pas confirmé l'ajout : regardez d'abord si la photo est sur votre fiche avant de la renvoyer.";
+/** Relue après l'envoi (tour 101) : refusée par le contrôle de Google, ou retirée à la main sur la fiche. */
+export const LISTING_PHOTO_GONE =
+  "Cette photo n'est plus sur votre fiche Google (retirée ou refusée par Google). Vous pouvez en choisir une autre ou la renvoyer.";
+/** Relecture : chaque jour la première semaine, puis chaque semaine. */
+export const LISTING_RECHECK_DAYS = 7;
+export const LISTING_RECHECK_MAX = 10;
 /** Au-delà, un envoi resté « en cours » a été interrompu. */
 export const LISTING_SENDING_MINUTES = 10;
 

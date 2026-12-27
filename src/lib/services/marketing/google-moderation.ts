@@ -3,7 +3,7 @@
  * règles de contenu n'est jamais laissée « Publiée ». Appelée par le planificateur, après lecture du jeton de l'organisation.
  * Lectures seulement chez Google ; état, motif et alerte dans ALTAIR, avec audit.
  */
-import { and, asc, eq, inArray, isNotNull, isNull, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
 import { getLocalPost, getReview, type GoogleFetcher } from "@/lib/google/business";
 import {
@@ -95,7 +95,12 @@ export async function recheckPublished(
         eq(G.organizationId, organizationId),
         eq(G.status, "publie"),
         isNotNull(G.googleName),
-        or(isNull(G.googleState), notInArray(G.googleState, ["LIVE", "DELETED"])),
+        or(isNull(G.googleState), ne(G.googleState, "DELETED")),
+        // Vue en ligne : relue une fois par jour, Google peut encore la refuser ou elle peut être retirée à la main (tour 103).
+        or(
+          sql`${G.googleState} IS DISTINCT FROM 'LIVE'`,
+          sql`${G.updatedAt} <= ${new Date(now.getTime() - 24 * HOUR)}`,
+        ),
         due(G, now),
       ),
     )
