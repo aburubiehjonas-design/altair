@@ -137,7 +137,7 @@ export function AValider({
           </Link>
           {canApprove && (
             <div className="sm:w-64">
-              <ApprovalActions orderId={a.id} compact />
+              <ApprovalActions orderId={a.id} totalHt={a.totalHt} compact />
             </div>
           )}
         </div>

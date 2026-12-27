@@ -175,8 +175,8 @@ it("noms étrangers : ajoutés, en filigrane et dans un champ, puis relus tels q
   const mark = await runPdfTool(owner, "filigrane", [file(bytes)], { texte: "КОПІЯ" });
   const letters = await text(new Uint8Array((await readResult(owner, mark.token!, 0))!.data));
   for (const c of "КОПІЯ") expect(letters).toContain(c);
-  const bad = edit(bytes, [{ t: "texte", p: 1, x: 0.1, y: 0.1, s: 14, c: "noir", v: "Bonjour\n您好" }]);
-  await expect(bad).rejects.toThrow("« 您好 » contient un caractère");
+  const bad = edit(bytes, [{ t: "texte", p: 1, x: 0.1, y: 0.1, s: 14, c: "noir", v: "Bonjour\nనమస్తే" }]);
+  await expect(bad).rejects.toThrow("« నమస్తే » contient un caractère");
 });
 
 it("texte affiché couché : c'est dit, au lieu d'annoncer un scan", async () => {

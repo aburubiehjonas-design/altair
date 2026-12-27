@@ -98,15 +98,8 @@ export async function GoogleConnectionView({ s, back }: { s: Session; back: stri
                 </li>
               </ol>
               <p className="mt-3 text-xs text-muted">
-                Visible par l&apos;administration ALTAIR seulement. En attendant : saisissez ou importez vos avis dans{" "}
-                <LienIci href="/reputation" className="text-accent underline">
-                  Avis
-                </LienIci>
-                , les réponses se préparent selon vos{" "}
-                <LienIci href="/reputation/reponses" className="text-accent underline">
-                  réponses aux avis
-                </LienIci>{" "}
-                et se copient sur Google.
+                Visible par l&apos;administration ALTAIR seulement. Tant que l&apos;accès manque, aucun avis
+                n&apos;arrive dans ALTAIR : lisez-les et répondez-y sur votre fiche Google.
               </p>
             </Card>
           )}

@@ -477,7 +477,9 @@ export function compareLine(
   const expQ = new D(e.quantity),
     expP = new D(e.unitPriceHt);
   const quantityGap = docQ === null ? null : docQ.minus(expQ);
-  const priceGap = price === null ? null : unitPriceGap(price, expP, docQ, lineHt);
+  // Commandé à 0 € = commandé sans prix : tout le montant facturé passait pour un écart à réclamer (C03-290).
+  const unpriced = expP.isZero() && price !== null && price.gt(0);
+  const priceGap = price === null || unpriced ? null : unitPriceGap(price, expP, docQ, lineHt);
   if (quantityGap !== null && !quantityGap.isZero()) gaps.push(docQ!.isZero() ? "manquant" : "quantite");
   const tolerated =
     priceGap !== null && !priceGap.isZero() && priceGapWithinTolerance(priceGap, expP, opts.priceTolerancePct);
@@ -485,9 +487,10 @@ export function compareLine(
   // Ligne écrite « 0 » sur le document (rupture) : le produit manque en entier, il n'y a pas de prix à comparer (C03-269).
   const absent = docQ !== null && docQ.isZero();
   if (price === null && !absent && (lineHt !== null || unitPrice !== null)) notes.push("prix non comparable");
+  if (unpriced && !absent) notes.push("commandé sans prix");
   if (notes.length) gaps.push("a_verifier");
   const impactHt =
-    docQ !== null && price !== null
+    docQ !== null && price !== null && !unpriced
       ? Money.of(docQ.times(price))
           .round()
           .sub(Money.of(expQ.times(expP)).round())

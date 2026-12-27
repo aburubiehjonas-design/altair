@@ -189,6 +189,14 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await p.waitForFunction(() => window.scrollY > 200);
     const haut = await p.evaluate(() => document.querySelector("header.brand-stripe").getBoundingClientRect().top);
     assert.equal(haut, 0, "le bandeau du haut reste visible au défilement");
+    // Audit 360°, chantier 05 : au clavier, Échap referme la liste des pages et rend la main au bouton.
+    await p.goto(BASE + "/administratif/controles");
+    const pages = p.locator("[data-subnav-picker] [aria-expanded]");
+    await pages.click();
+    await p.waitForSelector("[data-subnav-picker] nav");
+    await p.keyboard.press("Escape");
+    await p.waitForSelector("[data-subnav-picker] nav", { state: "detached" });
+    assert.ok(await pages.evaluate((b) => b === document.activeElement), "le bouton des pages reprend le clavier");
     // Audit 360°, chantier 11 : texte du téléphone réglé à 200 %, aucune page ne glisse de côté.
     const cdp = await ctx.newCDPSession(p);
     await cdp.send("Page.enable");

@@ -15,11 +15,12 @@ import {
   productTempKindLabel,
   traceUsageLabel,
 } from "@/lib/haccp/rules";
-import { decisionLabel } from "@/lib/services/haccp/haccp-livraisons";
+import { decisionLabel, receptionProblemText } from "@/lib/services/haccp/haccp-livraisons";
 import { listEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { listReadings, readingCounts } from "@/lib/services/haccp/haccp-temperatures";
 import { listReceptionControls, receptionLinesFor } from "@/lib/services/haccp/haccp-livraisons-lecture";
 import { pageDemandee } from "@/lib/format/pagination";
+import { pluriel } from "@/lib/format/pluriel";
 import { trouve } from "@/lib/format/sans-accent";
 import { listImportedRecords } from "@/lib/services/haccp/haccp-import";
 import { listChecklistRuns } from "@/lib/services/haccp/haccp-listes-controle";
@@ -50,6 +51,8 @@ export type HistoryRow = {
   detail: string;
   value: string;
   conform: boolean | null;
+  /** Ce qui n'allait pas, quand le registre le note à part de l'action (réceptions, C01-327). */
+  problem?: string | null;
   action: string | null;
   comment: string | null;
   by: string;
@@ -60,12 +63,21 @@ export type HistoryRow = {
   hasTime?: boolean;
 };
 
+/** La même recherche est faite sur chaque ligne : son motif n'est préparé qu'une fois (C13-216). */
+let dernier: { q: string; lot: RegExp | null } = { q: "", lot: null };
+function lotCherche(q: string): RegExp | null {
+  if (dernier.q !== q) {
+    const pattern = lotPattern(q);
+    dernier = { q, lot: pattern ? new RegExp(pattern) : null };
+  }
+  return dernier.lot;
+}
+
 /** Recherche sans accents ni casse dans l'élément et le détail ; un n° de lot, quelle que soit sa ponctuation (C01-219). */
 export function matchesSearch(r: Pick<HistoryRow, "item" | "detail">, q: string | null | undefined): boolean {
   if (trouve(`${r.item} ${r.detail}`, q ?? "")) return true;
-  const pattern = lotPattern(q ?? "");
-  if (!pattern) return false;
-  const lot = new RegExp(pattern);
+  const lot = lotCherche(q ?? "");
+  if (!lot) return false;
   // Chaque lot est écrit « lot L-4512 », suivi d'une parenthèse ou d'un point médian ; sans produit, il sert de nom à la ligne.
   return [...`${r.item} · ${r.detail}`.matchAll(/\blot ([^()·]+)/gi)].some((m) => lot.test(normalizeLot(m[1]) ?? ""));
 }
@@ -268,6 +280,7 @@ async function ownHistory(
             .join(" · "),
           value: decisionLabel(c.decision),
           conform: c.conform,
+          problem: receptionProblemText(c, lines),
           action: c.correctiveAction,
           comment: c.comment,
           by,
@@ -301,16 +314,23 @@ async function ownHistory(
           at: r.doneAt,
           establishmentName,
           item: r.templateName,
-          detail: `${r.yesCount} oui · ${r.noCount} non · ${r.naCount} sans objet`,
+          detail: [
+            `${r.yesCount} oui`,
+            `${r.noCount} non`,
+            r.naCount ? pluriel(r.naCount, "non évalué", "non évalués") : null,
+          ]
+            .filter(Boolean)
+            .join(" · "),
           // C01-213 : « Tout Oui » seulement si c'est vrai, et ce qui a été fait pour chaque « Non » est dans l'export.
           value: r.noCount
             ? `${r.noCount} « Non »`
             : r.yesCount === 0
-              ? "Sans objet"
+              ? "Non évalué"
               : r.naCount
                 ? "Aucun « Non »"
                 : "Tout « Oui »",
-          conform: r.noCount === 0,
+          // C01-330 : une liste où rien n'a été évalué n'est pas « Conforme ».
+          conform: r.noCount ? false : r.yesCount ? true : null,
           action:
             r.answers
               .filter((a) => a.answer === "non")

@@ -13,7 +13,7 @@ import { ReservationError } from "@/lib/services/reservations/reservations-commu
 import {
   closeDays,
   createDefaultServices,
-  removeException,
+  removeExceptions,
   saveService,
 } from "@/lib/services/reservations/reservations-services";
 import {
@@ -209,13 +209,14 @@ export async function closeDaysAction(_p: FormState, f: FormData): Promise<FormS
 export async function reopenDayAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("reservations.settings");
+  let n;
   try {
-    await removeException(s.ctx, str(f, "id"));
+    n = (await removeExceptions(s.ctx, str(f, "ids").split(","))).length;
   } catch (e) {
     return fail(e);
   }
   revalidatePath(PATH);
-  return { status: "success", message: "Jour rouvert." };
+  return { status: "success", message: `${pluriel(n, "jour rouvert", "jours rouverts")}.` };
 }
 
 /** Champs communs à l'ajout et à la modification ; un téléphone illisible est refusé au lieu d'être perdu en silence. */

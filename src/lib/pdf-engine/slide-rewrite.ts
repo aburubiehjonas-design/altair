@@ -11,7 +11,7 @@ import { StandardFonts, rgb, type PDFFont } from "pdf-lib";
 import { reportStep, runEngine } from "./exec";
 import { openPdf } from "./open-pdf";
 import { pageByPage } from "./page-by-page";
-import { canWrite, plainFonts } from "./plain-font";
+import { canWrite, isJoined, plainFonts, writtenWith } from "./plain-font";
 import type { PlacedWord } from "./rows";
 import { readTextLines, textFreeCopy, type TextLine } from "./text-edit";
 import { parseLayout } from "./word-layout";
@@ -150,24 +150,20 @@ export async function rewrittenText(dir: string, path: string, pages: number): P
       const name = standardFont(p.look.font);
       let font = standard.get(name) ?? null;
       if (!font) standard.set(name, (font = await doc.embedFont(name)));
-      if (!canWrite(font, text)) font = await other(text);
+      const line = canWrite(font, text) ? writtenWith([{ text, font }]) : isJoined(text) ? null : await other(text);
       // Une écriture que le serveur ne sait pas écrire : la page ne peut pas être recomposée sans perte.
-      if (!font) return null;
+      if (!line) return null;
       // Jamais plus large que l'original : deux colonnes voisines se chevaucheraient.
-      const size = Math.min(
-        p.look.size,
-        (p.look.size * (p.x1 - p.x0) * sx * 1.03) / font.widthOfTextAtSize(text, p.look.size),
-      );
+      const size = Math.min(p.look.size, (p.look.size * (p.x1 - p.x0) * sx * 1.03) / line.width(p.look.size));
       const [r, g, b] = [1, 3, 5].map((k) => parseInt(p.look.color.slice(k, k + 2), 16) / 255) as [
         number,
         number,
         number,
       ];
-      page.drawText(text, {
+      line.draw(page, {
         x: box.x + p.x0 * sx,
         y: box.y + box.height - (p.y1 - (p.y1 - p.y0) * 0.22) * sy,
         size,
-        font,
         color: rgb(r, g, b),
       });
     }

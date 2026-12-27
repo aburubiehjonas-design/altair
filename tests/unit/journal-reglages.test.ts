@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { FIELD } from "@/lib/compliance/journal-fields";
 import { describeAction, journalSummary } from "@/lib/compliance/journal-labels";
 
@@ -25,5 +25,21 @@ describe("journal des réglages", () => {
     const mentions = [...src.matchAll(/"((?:urssaf|occupational|video|mobility)\w*)"/g)].map((m) => m[1]!);
     expect(mentions.length).toBeGreaterThan(3);
     expect(mentions.filter((m) => !Object.hasOwn(FIELD, m))).toEqual([]);
+  });
+
+  it("C07-138 : aucune action écrite par le logiciel n'est « autre action » ni un simple « enregistrement »", () => {
+    const actions = new Set<string>();
+    for (const f of readdirSync("src/lib/services", { recursive: true, encoding: "utf8" })) {
+      if (!f.endsWith(".ts")) continue;
+      const src = readFileSync(`src/lib/services/${f}`, "utf8");
+      for (const m of src.matchAll(/\baction:\s*(?:[^,;{}]*?\?\s*)?"([a-z_]+(?:\.[a-z_]+)+)"(?:\s*:\s*"([a-z_.]+)")?/g))
+        for (const a of [m[1], m[2]]) if (a?.includes(".")) actions.add(a);
+    }
+    expect(actions.size).toBeGreaterThan(700);
+    const flous = [...actions].filter((a) => {
+      const d = describeAction(a);
+      return !d.known || / : enregistrement$/.test(d.label);
+    });
+    expect(flous).toEqual([]);
   });
 });

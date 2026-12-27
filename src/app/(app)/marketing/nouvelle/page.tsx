@@ -1,7 +1,13 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { formatPhone } from "@/lib/contact";
+import { publicOrigin } from "@/lib/http/public-origin";
+import { getReviewCard } from "@/lib/services/marketing/review-card";
+import { newsletterBookingLinks } from "@/lib/services/reservations/booking-channels";
 import { segmentCounts } from "@/lib/services/marketing/marketing";
-import { findTemplate } from "@/lib/marketing/rules";
+import { findTemplate, templateTexts } from "@/lib/marketing/rules";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
@@ -24,7 +30,24 @@ export default async function NewCampaignPage({
   const ests = [...scope.establishments].sort((a, b) =>
     a.id === scope.selection ? -1 : b.id === scope.selection ? 1 : 0,
   );
-  const counts = await segmentCounts(s.ctx, ests[0]!.id, todayParis());
+  const first = ests[0]!.id;
+  const origin = publicOrigin(await headers());
+  const [counts, bookingLinks, card] = await Promise.all([
+    segmentCounts(s.ctx, first, todayParis()),
+    newsletterBookingLinks(
+      s.ctx,
+      ests.map((e) => e.id),
+      origin,
+    ),
+    // Téléphone et lien d'avis du restaurant : les mêmes que sur sa carte d'avis.
+    t && hasPermission(s.ctx, "reviews.view") ? getReviewCard(s.ctx, first, undefined, origin) : null,
+  ]);
+  const links = {
+    booking: Object.hasOwn(bookingLinks, first) ? bookingLinks[first] : null,
+    review: card?.reviewUrl,
+    phone: formatPhone(card?.defaults.telephone) || null,
+  };
+  const texts = t ? templateTexts(t, links) : null;
   return (
     <>
       <PageHeader
@@ -42,15 +65,17 @@ export default async function NewCampaignPage({
           <CampaignFields
             establishments={ests}
             counts={counts}
+            bookingLinks={bookingLinks}
+            ownTexts={!!t && !!texts && (texts.body !== t.body || texts.sms !== t.sms)}
             c={
-              t
+              t && texts
                 ? {
-                    establishmentId: ests[0]!.id,
+                    establishmentId: first,
                     title: t.title,
                     segment: t.segment,
                     subject: t.subject,
-                    body: t.body,
-                    smsText: t.sms,
+                    body: texts.body,
+                    smsText: texts.sms,
                   }
                 : undefined
             }

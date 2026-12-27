@@ -10,6 +10,7 @@ import {
   duerpPdf,
   completeDuerpAction,
   duerpReminders,
+  duerpReview,
   getDuerp,
   getDuerpVersion,
   loadDuerpTemplate,
@@ -23,6 +24,7 @@ import {
   copyDuerp,
   type DuerpSnapshot,
 } from "@/lib/services/compliance/compliance-duerp";
+import { addAccident } from "@/lib/services/administratif/administratif-registre";
 import { sosDossier } from "@/lib/services/compliance/compliance-sos";
 import { deleteEstablishment } from "@/lib/services/account/establishment-deletion";
 import { DUERP_TEMPLATE } from "@/lib/compliance/duerp";
@@ -501,5 +503,52 @@ describe("DUERP dans Mon espace", () => {
     await publishDuerp(A.ctx, paris, { note: "Nouvelle version", authorName: "Test" });
     const [now, before] = (await getDuerp(A.ctx, paris)).versions;
     expect([now!.sentAt, before!.sentAt instanceof Date]).toEqual([null, true]);
+  });
+});
+
+describe("DUERP : tours 74 et 75", () => {
+  it("C06-208, C06-209 : accident depuis la version, et ce qui change avant de publier", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Relecture SAS" });
+    const est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot Relecture" })).id;
+    const review = async (ctx = A.ctx, day = T) => duerpReview(ctx, await getDuerp(ctx, est, db, day), db, day);
+    const u = await saveDuerpUnit(A.ctx, { establishmentId: est, name: "Cuisine" });
+    const saisie = { unitId: u.id, hazard: "chute", situation: "Sol mouillé" };
+    const r = await saveDuerpRisk(A.ctx, saisie);
+    expect(await review()).toEqual({ accident: null, changes: null });
+    await publishDuerp(A.ctx, est, { note: "Création", authorName: "Test" });
+    expect(await review()).toEqual({ accident: null, changes: null });
+
+    // Noté le jour même, après la publication : le document reste « à jour », mais il est à relire.
+    await addAccident(
+      A.ctx,
+      {
+        establishmentId: est,
+        personName: "Extra Fictif",
+        occurredOn: T,
+        occurredTime: "00:00",
+        place: "Cuisine",
+        circumstances: "Glissade",
+        injury: "Genou",
+      },
+      T,
+    );
+    expect((await getDuerp(A.ctx, est)).state).toBe("a_jour");
+    expect(await review()).toEqual({ accident: T, changes: null });
+    // Sans la gestion de la conformité, le registre est fermé : l'accident ne se devine pas ici non plus.
+    const reader = { ...A.ctx, role: "accountant" as const };
+    expect((await review(reader)).accident).toBeNull();
+    await expect(duerpReview(B.ctx, await getDuerp(A.ctx, est))).rejects.toThrow();
+
+    await saveDuerpRisk(A.ctx, { ...saisie, id: r.id, gravity: "2", probability: "3" });
+    expect(await review()).toEqual({
+      accident: T,
+      changes: [{ kind: "modification", what: "Cuisine : Sol mouillé", points: ["évaluation"] }],
+    });
+    // Remis comme avant : modifié, mais le contenu est le même.
+    await saveDuerpRisk(A.ctx, { ...saisie, id: r.id });
+    expect((await getDuerp(A.ctx, est)).state).toBe("a_publier");
+    expect((await review()).changes).toEqual([]);
+    await publishDuerp(A.ctx, est, { note: "Accident", authorName: "Test" });
+    expect(await review()).toEqual({ accident: null, changes: null });
   });
 });

@@ -26,6 +26,7 @@ import {
   type RcCounters,
   type RcWeek,
 } from "@/lib/team/leave";
+import type { ExitBalances } from "@/lib/team/exit-left";
 import { splitLeave, type SplitLeave } from "@/lib/team/leave-split";
 import { writeAudit } from "@/lib/services/core/audit";
 import { garder } from "@/lib/web/saisie-fusion";
@@ -33,6 +34,7 @@ import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { absenceWhileEmployed } from "@/lib/services/team/expected-shifts";
 import { employeeTransfers, homeOn } from "@/lib/services/team/employee-homes";
+import { holidayRights, nightRights } from "@/lib/services/team/holiday-rights";
 import { restRules } from "@/lib/services/team/rest-settings";
 import { myEmployee } from "@/lib/services/team/my-employee";
 import { departmentOf } from "@/lib/forecast/calendar";
@@ -372,7 +374,37 @@ export async function leaveDetail(
       )
       .orderBy(asc(schema.leaveAdjustments.effectiveDate)),
   ]);
-  return { row: hideSick(ctx, row!), today, leaves: withVisibleKinds(ctx, leaves), adjustments };
+  const C = schema.employeeContracts,
+    A = schema.planningAbsences;
+  const [contracts, absences] = await Promise.all([
+    dbx
+      .select()
+      .from(C)
+      .where(and(eq(C.organizationId, ctx.organizationId), eq(C.employeeId, e.id))),
+    dbx
+      .select({ employeeId: A.employeeId, date: A.date, kind: A.kind, part: A.part })
+      .from(A)
+      .where(
+        and(
+          eq(A.organizationId, ctx.organizationId),
+          eq(A.employeeId, e.id),
+          gte(A.date, `${Number(today.slice(0, 4)) - 1}-01-01`),
+          absenceWhileEmployed(),
+        ),
+      ),
+  ]);
+  const [holidays, night] = await Promise.all([
+    holidayRights(ctx, contracts, absences, today, dbx),
+    nightRights(ctx, e.id, contracts, absences, today, dbx),
+  ]);
+  return {
+    row: hideSick(ctx, row!),
+    today,
+    leaves: withVisibleKinds(ctx, leaves),
+    adjustments,
+    holidays: holidays.get(e.id) ?? null,
+    night,
+  };
 }
 
 /** Solde du salarié connecté (espace salarié) : sa fiche seulement. Null si le compte n'est relié à aucune fiche. */
@@ -417,6 +449,52 @@ export async function leaveBalancesFor(ctx: AccessContext, employeeIds: string[]
   ).filter((p) => canAccessEstablishment(ctx, p.establishmentId));
   const rows = await computeFor(ctx, people, todayParis(), dbx);
   return new Map(rows.map((r) => [r.employee.id, r]));
+}
+
+/**
+ * Compteurs d'un salarié à la date de son départ (C02-232) : ce qui reste se paie avec le solde de tout compte. Le mois du départ
+ * est compté en entier par `computeCp`, au prorata des jours sous contrat ; les congés posés après le départ sont écartés.
+ */
+export async function balancesOnExit(
+  ctx: AccessContext,
+  exits: readonly { id: string; date: string }[],
+  dbx: DB = defaultDb,
+): Promise<Map<string, ExitBalances>> {
+  assertPermission(ctx, "team.view");
+  const out = new Map<string, ExitBalances>();
+  if (!exits.length) return out;
+  const E = schema.employees,
+    C = schema.employeeContracts,
+    A = schema.planningAbsences;
+  const ids = exits.map((x) => x.id);
+  const [people, contracts, absences] = await Promise.all([
+    dbx
+      .select()
+      .from(E)
+      .where(and(eq(E.organizationId, ctx.organizationId), inArray(E.id, ids))),
+    dbx
+      .select()
+      .from(C)
+      .where(and(eq(C.organizationId, ctx.organizationId), inArray(C.employeeId, ids))),
+    dbx
+      .select({ employeeId: A.employeeId, date: A.date, kind: A.kind, part: A.part })
+      .from(A)
+      .where(and(eq(A.organizationId, ctx.organizationId), inArray(A.employeeId, ids), absenceWhileEmployed())),
+  ]);
+  for (const x of exits) {
+    const person = people.find((p) => p.id === x.id && canAccessEstablishment(ctx, p.establishmentId));
+    if (!person) continue;
+    const next = `${addDays(`${x.date.slice(0, 7)}-28`, 4).slice(0, 7)}-01`;
+    const mine = <T extends { employeeId: string }>(l: readonly T[]) => l.filter((r) => r.employeeId === x.id);
+    const [row] = await computeFor(ctx, [person], next, dbx);
+    const h = (await holidayRights(ctx, mine(contracts), mine(absences), addDays(x.date, 1), dbx)).get(x.id);
+    out.set(x.id, {
+      cp: row!.cp.eligible ? { days: row!.cp.total, toConfirm: row!.cp.toConfirm } : null,
+      restMin: row!.rc.balanceMin,
+      holidayHalves: h ? h.previous.dueHalves + h.current.dueHalves : 0,
+    });
+  }
+  return out;
 }
 
 /* ── Écritures ────────────────────────────────────────────────────────── */

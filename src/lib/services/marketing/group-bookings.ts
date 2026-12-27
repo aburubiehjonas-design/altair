@@ -44,6 +44,8 @@ import { DomainError } from "@/lib/errors";
 import { sansFichiers } from "@/lib/db/sans-fichiers";
 import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
 export class GroupBookingError extends DomainError {}
 export type GroupOrigin = "compte" | "pdf";
 
@@ -157,10 +159,12 @@ export async function applyClubGroups(
   origin: GroupOrigin,
   now: Date = new Date(),
   dbx: DB = defaultDb,
+  onFailure?: (saved: GroupEvent[]) => Promise<void>,
 ): Promise<GroupApplySummary> {
   assertPermission(ctx, "reservations.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   const out: GroupApplySummary = { created: 0, updated: 0, cancelled: 0, unchanged: 0, skipped: [], events: [] };
+  let panne: unknown;
   // Fiches PDF reçues : menu, tarif, TVA, divers, infos lus dedans (une fiche illisible ne bloque rien).
   const sheets = new Map<string, ClubSheet>();
   for (const f of input.pdfs ?? []) {
@@ -178,7 +182,7 @@ export async function applyClubGroups(
       continue;
     }
     const read = p.data;
-    await dbx.transaction(async (tx) => {
+    const enregistrer = async (tx: Tx) => {
       const [ex] = await tx
         .select()
         .from(G)
@@ -288,7 +292,21 @@ export async function applyClubGroups(
       out.events.push({ id: ex!.id, kind, group: g, changes });
       if (plan.kind === "cancel") out.cancelled++;
       else out.updated++;
-    });
+    };
+    const avant = { ...out, events: out.events.length };
+    try {
+      await dbx.transaction(enregistrer);
+    } catch (e) {
+      Object.assign(out, avant, { events: out.events.slice(0, avant.events) });
+      panne ??= e;
+      console.error("[groupes du Club] groupe non enregistré", read.externalRef, e);
+    }
+  }
+  // Un groupe en échec ne tait pas les autres (C16-219) : déjà enregistrés, la lecture suivante les trouvait « inchangés » et
+  // personne n'apprenait leur annulation. L'erreur est rendue ensuite.
+  if (panne !== undefined) {
+    await onFailure?.(out.events);
+    throw panne;
   }
   for (const f of input.pdfs ?? []) {
     if (f.bytes.byteLength > 5 * 1024 * 1024) continue;
@@ -709,7 +727,14 @@ export async function syncClub(
     // Compte retiré ou changé pendant la lecture (C12-036) : ses groupes ne sont pas ajoutés.
     const [encore] = await dbx.select({ id: IC.id }).from(IC).where(connexionInchangee(c));
     if (!encore) throw new GroupBookingError("Le compte du Club a été retiré ou changé pendant la lecture.");
-    const s = await applyClubGroups(ctx, establishmentId, read, "compte", now, dbx);
+    // Première lecture d'un compte : tout est nouveau, la personne qui relie a la liste sous les yeux.
+    const annoncer = async (events: GroupEvent[]) => {
+      if (c.lastSyncAt)
+        await announceGroups(ctx, establishmentId, events, now, trigger, dbx).catch(
+          logged("groupes du Club, alerte", undefined),
+        );
+    };
+    const s = await applyClubGroups(ctx, establishmentId, read, "compte", now, dbx, annoncer);
     s.skipped.push(...(read.skipped ?? []));
     // Motif par groupe resté sans fiche (montré sur sa page) : remplacé à chaque lecture.
     const publicConfig = { ...(c.publicConfig as Record<string, unknown>), pdfMissing: read.pdfMissing ?? {} };
@@ -724,11 +749,7 @@ export async function syncClub(
       userId: ctx.userId,
       counts: { créés: s.created, modifiés: s.updated, annulés: s.cancelled, écartés: s.skipped.length },
     });
-    // Première lecture d'un compte : tout est nouveau, la personne qui relie a la liste sous les yeux.
-    if (c.lastSyncAt)
-      await announceGroups(ctx, establishmentId, s.events, now, trigger, dbx).catch(
-        logged("groupes du Club, alerte", undefined),
-      );
+    await annoncer(s.events);
     return s;
   } catch (e) {
     const msg =

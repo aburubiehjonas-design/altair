@@ -553,12 +553,9 @@ ${mid}
     // Chasses lues dans le PDF : la largeur du texte recodé est celle que pdf-lib a posée.
     const w = textWidth(embedded, encodeWith(embedded.codes, "Prix 12,50").hex)!;
     expect(w * 12).toBeCloseTo(sub.widthOfTextAtSize("Prix 12,50", 12), 1);
-    expect(
-      textWidth(
-        fonts.find((f) => f.name === "Helvetica")!,
-        "41",
-      ),
-    ).toBeNull();
+    // Police standard sans tableau de chasses dans le PDF : celles que tout lecteur connaît.
+    const known = fonts.find((f) => f.name === "Helvetica")!;
+    expect(textWidth(known, "41")).toBeCloseTo(helv.widthOfTextAtSize("A", 1), 3);
     expect(findDocFont(fonts, embedded.name, "Prix 12,50")).toBe(embedded);
     const std = fonts.find((f) => f.name === "Helvetica")!;
     expect(encodeWith(std.codes, "é€ 9").missing).toEqual([]);
@@ -649,7 +646,7 @@ ${mid}
       expect(got.getPageCount()).toBe(2);
       expect(readFileSync(out).length).toBeGreaterThan(bytes.length);
       expect(readFileSync(src)).toEqual(Buffer.from(bytes));
-      const bad = parseEdits(JSON.stringify([{ t: "texte", p: 1, x: 0.1, y: 0.1, s: 12, c: "noir", v: "漢字" }]), 2);
+      const bad = parseEdits(JSON.stringify([{ t: "texte", p: 1, x: 0.1, y: 0.1, s: 12, c: "noir", v: "నమస్తే" }]), 2);
       await expect(applyEdits(dir, p, bad)).rejects.toThrow(/caractère/);
     } finally {
       rmSync(dir, { recursive: true, force: true });

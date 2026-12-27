@@ -27,6 +27,8 @@ export type Para = {
   align: Align;
   /** Hauteur de ligne ; espace avant ; retraits à gauche, à droite et de première ligne. */
   line: number;
+  /** Nombre de lignes dans le PDF. */
+  rows?: number;
   before: number;
   left: number;
   right: number;
@@ -52,7 +54,7 @@ export type TableCell = {
   span: number;
   /** « start » : première case d'une fusion vers le bas, « more » : la suite. */
   down: "start" | "more" | null;
-  content: (Para | Picture)[];
+  content: Item[];
   shade: string | null;
 };
 export type Table = {
@@ -76,10 +78,14 @@ export type Section = {
   bottom?: Repeated;
   /** Numéro de la première page, quand il ne suit pas celui des pages d'avant. */
   start?: number;
+  /** La première page porte un numéro pair. */
+  opensEven?: boolean;
 };
 /** En-tête ou pied : son contenu et sa distance au bord de la page. */
 export type Repeated = {
   items: Item[];
+  /** Document relié : ce que montrent les pages paires, quand elles diffèrent des impaires. */
+  even?: Item[];
   edge: number;
   /** Absent de la première page (couverture). */
   cover: boolean;
@@ -109,7 +115,7 @@ const esc = (s: string) =>
 /** Seuls un site ou une adresse e-mail deviennent un lien : jamais un fichier ni un programme. */
 export const safeLink = (href: string | undefined) => (href && /^(https?:\/\/|mailto:)/i.test(href) ? href : undefined);
 
-type Document = [sections: Section[], title: string, paper?: string | null];
+type Document = [sections: Section[], title: string, paper?: string | null, tight?: number];
 
 /** Document court, écrit d'une traite. */
 export function docx(...document: Document): Uint8Array {
@@ -124,8 +130,10 @@ export function docx(...document: Document): Uint8Array {
 export const longDocx = async (...document: Document): Promise<Uint8Array> =>
   zipHorsDuFil(await parMorceaux(docxFiles(...document)));
 
-function* docxFiles(sections: Section[], title: string, paper: string | null = null): Morceaux<Zippable> {
+function* docxFiles(sections: Section[], title: string, paper: string | null = null, tight = 1): Morceaux<Zippable> {
   let k = 1;
+  /** Part de leur taille que gardent textes, interlignes et hauteurs ; les largeurs et le pied ne changent pas. */
+  let fit = tight;
   /** Points en vingtièmes de point, l'unité de Word. */
   const tw = (pt: number) => Math.round(pt * k * 20);
   const emu = (pt: number) => Math.round(pt * k * 12700);
@@ -148,7 +156,7 @@ function* docxFiles(sections: Section[], title: string, paper: string | null = n
   };
   const run = (r: Run) => {
     const font = esc(r.font);
-    const size = Math.max(2, Math.round(r.size * k * 2));
+    const size = Math.max(2, Math.round(r.size * k * fit * 2));
     const props = [
       `<w:rFonts w:ascii="${font}" w:hAnsi="${font}" w:eastAsia="${font}" w:cs="${font}"/>`,
       r.bold ? "<w:b/>" : "",
@@ -166,14 +174,16 @@ function* docxFiles(sections: Section[], title: string, paper: string | null = n
     const field = (name: string) =>
       `${piece('<w:fldChar w:fldCharType="begin"/>')}${piece(`<w:instrText xml:space="preserve"> ${name} </w:instrText>`)}${piece('<w:fldChar w:fldCharType="separate"/>')}${piece("<w:t>1</w:t>")}${piece('<w:fldChar w:fldCharType="end"/>')}`;
     const xml = r.text
-      .split(/([\ufdd0\ufdd1])/)
+      .split(/([\ufdd0\ufdd1\t])/)
       .filter((t, i) => t || !i)
       .map((t) =>
-        t === PAGE_MARK
-          ? field("PAGE")
-          : t === PAGES_MARK
-            ? field("NUMPAGES")
-            : piece(`<w:t xml:space="preserve">${esc(t)}</w:t>`),
+        t === "\t"
+          ? piece("<w:tab/>")
+          : t === PAGE_MARK
+            ? field("PAGE")
+            : t === PAGES_MARK
+              ? field("NUMPAGES")
+              : piece(`<w:t xml:space="preserve">${esc(t)}</w:t>`),
       )
       .join("");
     const href = safeLink(r.link);
@@ -181,9 +191,9 @@ function* docxFiles(sections: Section[], title: string, paper: string | null = n
   };
   /** Paragraphe jusqu'à ses mots, qui se ferme par `</w:p>`. */
   const paraStart = (p: Para, extra = "", before = p.before) => {
-    const line = p.line > 0 ? ` w:line="${tw(p.line)}" w:lineRule="exact"` : "";
+    const line = p.line > 0 ? ` w:line="${tw(p.line * fit)}" w:lineRule="exact"` : "";
     const first = p.first > 0 ? ` w:firstLine="${tw(p.first)}"` : p.first < 0 ? ` w:hanging="${tw(-p.first)}"` : "";
-    return `<w:p><w:pPr>${p.title ? `<w:pStyle w:val="Titre${p.title}"/>` : ""}${extra}${p.shade ? `<w:shd w:val="clear" w:color="auto" w:fill="${p.shade}"/>` : ""}<w:spacing w:before="${tw(before)}" w:after="0"${line}/><w:ind w:left="${tw(p.left)}" w:right="${tw(p.right)}"${first}/><w:jc w:val="${p.align}"/></w:pPr>`;
+    return `<w:p><w:pPr>${p.title ? `<w:pStyle w:val="Titre${p.title}"/>` : ""}${extra}${p.shade ? `<w:shd w:val="clear" w:color="auto" w:fill="${p.shade}"/>` : ""}<w:spacing w:before="${tw(before * fit)}" w:after="0"${line}/><w:ind w:left="${tw(p.left)}" w:right="${tw(p.right)}"${first}/><w:jc w:val="${p.align}"/></w:pPr>`;
   };
   const para = (p: Para) => `${paraStart(p)}${p.runs.map(run).join("")}</w:p>`;
   const picture = (m: Picture, extra: string) => {
@@ -196,19 +206,19 @@ function* docxFiles(sections: Section[], title: string, paper: string | null = n
     const id = `rI${/\d+/.exec(name)![0]}`;
     part.add(`<Relationship Id="${id}" Type="${REL}/image" Target="media/${name}"/>`);
     const n = ++drawings;
-    const size = `cx="${emu(m.w)}" cy="${emu(m.h)}"`;
-    return `<w:p><w:pPr>${extra}<w:spacing w:before="${tw(m.before)}" w:after="0"/><w:ind w:left="${tw(m.left)}"/><w:jc w:val="${m.align}"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent ${size}/><wp:docPr id="${n}" name="Image ${n}"${m.alt ? ` descr="${esc(m.alt)}"` : ""}/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${n}" name="${name}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ${size}/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+    const size = `cx="${emu(m.w * fit)}" cy="${emu(m.h * fit)}"`;
+    return `<w:p><w:pPr>${extra}<w:spacing w:before="${tw(m.before * fit)}" w:after="0"/><w:ind w:left="${tw(m.left)}"/><w:jc w:val="${m.align}"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent ${size}/><wp:docPr id="${n}" name="Image ${n}"${m.alt ? ` descr="${esc(m.alt)}"` : ""}/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${n}" name="${name}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ${size}/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
   };
   /** Paragraphe vide et minuscule : Word en demande un après un tableau, et avant lui pour changer de page. */
   const gap = (height: number, extra = "") =>
-    `<w:p><w:pPr>${extra}<w:spacing w:before="0" w:after="0" w:line="${tw(Math.max(1, height))}" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>`;
+    `<w:p><w:pPr>${extra}<w:spacing w:before="0" w:after="0" w:line="${tw(Math.max(1, height * fit))}" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>`;
   const table = (t: Table) => {
     const side = (n: string) =>
       `<w:${n} w:val="${t.borders ? "single" : "nil"}"${t.borders ? ' w:sz="4" w:space="0" w:color="808080"' : ""}/>`;
     const cell = (c: TableCell, at: number) => {
       const width = t.cols.slice(at, at + c.span).reduce((s, w) => s + w, 0);
       const down = c.down === "start" ? '<w:vMerge w:val="restart"/>' : c.down === "more" ? "<w:vMerge/>" : "";
-      return `<w:tc><w:tcPr><w:tcW w:w="${tw(width)}" w:type="dxa"/>${c.span > 1 ? `<w:gridSpan w:val="${c.span}"/>` : ""}${down}${c.shade ? `<w:shd w:val="clear" w:color="auto" w:fill="${c.shade}"/>` : ""}</w:tcPr>${c.content.length ? c.content.map((p) => (p.kind === "image" ? picture(p, "") : para(p))).join("") : gap(1)}</w:tc>`;
+      return `<w:tc><w:tcPr><w:tcW w:w="${tw(width)}" w:type="dxa"/>${c.span > 1 ? `<w:gridSpan w:val="${c.span}"/>` : ""}${down}${c.shade ? `<w:shd w:val="clear" w:color="auto" w:fill="${c.shade}"/>` : ""}</w:tcPr>${c.content.length ? c.content.map(itemXml).join("") : gap(1)}</w:tc>`;
     };
     const row = (r: Table["rows"][number], n: number) => {
       let at = 0;
@@ -217,7 +227,9 @@ function* docxFiles(sections: Section[], title: string, paper: string | null = n
         at += c.span;
         return xml;
       });
-      return `<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="${tw(r.height)}" w:hRule="atLeast"/>${n < (t.head ?? 0) ? "<w:tblHeader/>" : ""}</w:trPr>${cells.join("")}</w:tr>`;
+      // Colonnes côte à côte : une ligne haute comme la page doit pouvoir continuer sur la suivante.
+      const whole = r.height < 200 && r.cells.every((c) => c.content.every((x) => x.kind !== "table"));
+      return `<w:tr><w:trPr>${whole ? "<w:cantSplit/>" : ""}<w:trHeight w:val="${tw(r.height * fit)}" w:hRule="atLeast"/>${n < (t.head ?? 0) ? "<w:tblHeader/>" : ""}</w:trPr>${cells.join("")}</w:tr>`;
     };
     const sides = ["top", "left", "bottom", "right", "insideH", "insideV"].map(side).join("");
     const start = `<w:tbl><w:tblPr><w:tblW w:w="${tw(t.cols.reduce((s, w) => s + w, 0))}" w:type="dxa"/><w:tblInd w:w="${tw(t.left)}" w:type="dxa"/><w:tblBorders>${sides}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="30" w:type="dxa"/><w:right w:w="30" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${t.cols.map((w) => `<w:gridCol w:w="${tw(w)}"/>`).join("")}</w:tblGrid>`;
@@ -228,22 +240,26 @@ function* docxFiles(sections: Section[], title: string, paper: string | null = n
     return `${start}${t.rows.map(row).join("")}${end}`;
   };
 
-  const itemXml = (it: Item) =>
-    it.kind === "para" ? para(it) : it.kind === "image" ? picture(it, "") : wholeTable(it);
+  const itemXml = (it: Item): string =>
+    it.kind === "para"
+      ? para(it)
+      : it.kind === "image"
+        ? picture(it, "")
+        : (it.before > 1 ? gap(it.before) : "") + wholeTable(it);
   const repeated: string[] = [];
   const partRels = (list: Set<string>) =>
     strToU8(
       `${HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${[...list].join("")}</Relationships>`,
     );
   /** En-tête ou pied écrit dans son propre fichier. Vide, il empêche celui de la section d'avant de se répéter. */
-  const repeat = (kind: "header" | "footer", what: Repeated | undefined, page: "default" | "first" = "default") => {
+  const repeat = (kind: "header" | "footer", what: Item[] | undefined, page: "default" | "even" | "first") => {
     const name = `${kind}${repeated.length + 1}.xml`;
     repeated.push(name);
     const tag = kind === "header" ? "hdr" : "ftr";
     part = new Set();
-    const xml = what?.items
-      .map((it) => (it.kind === "table" && it.before > 1 ? gap(it.before) : "") + itemXml(it))
-      .join("");
+    fit = 1;
+    const xml = what?.map(itemXml).join("");
+    fit = tight;
     files[`word/${name}`] = strToU8(`${HEAD}<w:${tag} ${NS}>${xml || gap(1)}</w:${tag}>`);
     if (part.size) files[`word/_rels/${name}.rels`] = partRels(part);
     part = rels;
@@ -252,6 +268,8 @@ function* docxFiles(sections: Section[], title: string, paper: string | null = n
   };
   const anyTop = sections.some((s) => s.top);
   const anyBottom = sections.some((s) => s.bottom);
+  // Réglage de tout le document : chaque section dit alors ce que portent ses pages paires.
+  const facing = sections.some((s) => s.top?.even || s.bottom?.even);
 
   const body: string[] = [];
   const tired = compteur();
@@ -259,8 +277,15 @@ function* docxFiles(sections: Section[], title: string, paper: string | null = n
     const { margin: m } = s;
     k = Math.min(1, PAGE_MOST / Math.max(s.w, s.h));
     const cover = !!(s.top?.cover || s.bottom?.cover);
-    const both = (kind: "header" | "footer", what: Repeated | undefined) =>
-      repeat(kind, what) + (cover ? repeat(kind, what?.cover ? undefined : what, "first") : "");
+    const both = (kind: "header" | "footer", what: Repeated | undefined) => {
+      const even = what?.even ?? what?.items;
+      const opening = what?.cover ? undefined : s.opensEven ? even : what?.items;
+      return [
+        repeat(kind, what?.items, "default"),
+        facing ? repeat(kind, even, "even") : "",
+        cover ? repeat(kind, opening, "first") : "",
+      ].join("");
+    };
     const refs = `${anyTop ? both("header", s.top) : ""}${anyBottom ? both("footer", s.bottom) : ""}`;
     const extras = `${s.start === undefined ? "" : `<w:pgNumType w:start="${s.start}"/>`}${cover ? "<w:titlePg/>" : ""}`;
     const props = `<w:sectPr>${refs}<w:pgSz w:w="${tw(s.w)}" w:h="${tw(s.h)}"${s.w > s.h ? ' w:orient="landscape"' : ""}/><w:pgMar w:top="${tw(m.top)}" w:right="${tw(m.right)}" w:bottom="${tw(m.bottom)}" w:left="${tw(m.left)}" w:header="${tw(s.top?.edge ?? 0)}" w:footer="${tw(s.bottom?.edge ?? 0)}" w:gutter="0"/>${extras}</w:sectPr>`;
@@ -306,9 +331,10 @@ function* docxFiles(sections: Section[], title: string, paper: string | null = n
   files["word/styles.xml"] = strToU8(
     `${HEAD}<w:styles ${NS}><w:docDefaults><w:rPrDefault><w:rPr><w:sz w:val="22"/><w:lang w:val="fr-FR"/></w:rPr></w:rPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>${heading(1)}${heading(2)}</w:styles>`,
   );
-  if (paper) {
+  const settings = `${paper ? "<w:displayBackgroundShape/>" : ""}${facing ? "<w:evenAndOddHeaders/>" : ""}`;
+  if (settings) {
     rels.add(`<Relationship Id="rP" Type="${REL}/settings" Target="settings.xml"/>`);
-    files["word/settings.xml"] = strToU8(`${HEAD}<w:settings ${NS}><w:displayBackgroundShape/></w:settings>`);
+    files["word/settings.xml"] = strToU8(`${HEAD}<w:settings ${NS}>${settings}</w:settings>`);
   }
   files["word/_rels/document.xml.rels"] = partRels(rels);
   files["_rels/.rels"] = strToU8(
@@ -319,7 +345,7 @@ function* docxFiles(sections: Section[], title: string, paper: string | null = n
   );
   const type = "application/vnd.openxmlformats-officedocument.wordprocessingml";
   files["[Content_Types].xml"] = strToU8(
-    `${HEAD}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="${type}.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${type}.styles+xml"/>${repeated.map((n) => `<Override PartName="/word/${n}" ContentType="${type}.${n.startsWith("h") ? "header" : "footer"}+xml"/>`).join("")}${paper ? `<Override PartName="/word/settings.xml" ContentType="${type}.settings+xml"/>` : ""}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`,
+    `${HEAD}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="${type}.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${type}.styles+xml"/>${repeated.map((n) => `<Override PartName="/word/${n}" ContentType="${type}.${n.startsWith("h") ? "header" : "footer"}+xml"/>`).join("")}${settings ? `<Override PartName="/word/settings.xml" ContentType="${type}.settings+xml"/>` : ""}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`,
   );
   return files;
 }

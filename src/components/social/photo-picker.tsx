@@ -1,6 +1,7 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Img } from "@/components/ui/img";
+import { carouselCrops } from "@/lib/social/rules";
 import { saisieEnAttente } from "@/lib/web/saisie-gardee";
 import { GooglePhotoUpload } from "@/app/(app)/reputation/photos/upload";
 
@@ -31,6 +32,8 @@ export function PhotoPicker({
   const [picked, setPicked] = useState<string[]>(initial);
   const [added, setAdded] = useState<string[]>([]);
   const [shown, setShown] = useState(PAGE);
+  const [crops, setCrops] = useState<number[]>([]);
+  const grid = useRef<HTMLDivElement>(null);
   const max = multiple ? CAROUSEL_MAX : 1;
   const known = new Set(photos.map((p) => p.id));
   const list = [...photos.filter((p) => added.includes(p.id)), ...photos.filter((p) => !added.includes(p.id))];
@@ -43,6 +46,23 @@ export function PhotoPicker({
     const t = setTimeout(() => setShown((n) => Math.max(n, loin)), 0);
     return () => clearTimeout(t);
   }, [photos]);
+
+  // Carrousel : le format de chaque photo choisie se lit sur sa vignette, déjà affichée.
+  useEffect(() => {
+    if (!multiple) return;
+    const imgs = picked.map((id) =>
+      grid.current?.querySelector<HTMLImageElement>(`[data-choix="${CSS.escape(id)}"] img`),
+    );
+    const read = () =>
+      setCrops(carouselCrops(imgs.map((i) => (i?.naturalHeight ? i.naturalWidth / i.naturalHeight : null))));
+    const t = setTimeout(read, 0);
+    const waiting = imgs.filter((i) => i && !i.complete);
+    for (const i of waiting) i!.addEventListener("load", read);
+    return () => {
+      clearTimeout(t);
+      for (const i of waiting) i!.removeEventListener("load", read);
+    };
+  }, [multiple, picked, photos, shown]);
 
   const toggle = (id: string) =>
     setPicked((cur) =>
@@ -67,6 +87,7 @@ export function PhotoPicker({
       {list.length === 0 && <p className="text-sm text-muted">Aucune photo pour l&apos;instant.</p>}
       {list.length > 0 && (
         <div
+          ref={grid}
           role="group"
           aria-label={multiple ? "Photos à publier, dans l'ordre choisi" : "Photo à publier"}
           className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-8"
@@ -98,6 +119,15 @@ export function PhotoPicker({
             );
           })}
         </div>
+      )}
+      {crops.length > 0 && (
+        <p className="rounded-btn bg-warning/10 px-3 py-2 text-sm" role="status" data-carousel-crops>
+          Instagram donne à toutes les photos le format de la première :{" "}
+          {crops.length === 1
+            ? `la photo ${crops[0]} sera recadrée`
+            : `les photos ${crops.join(", ")} seront recadrées`}
+          .
+        </p>
       )}
       {list.length > shown && (
         <button

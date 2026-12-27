@@ -7,7 +7,16 @@ import { approveOrderAction, rejectOrderAction, type OrderState } from "@/app/(a
 const IDLE: OrderState = { status: "idle", message: null };
 
 /** Valider (un clic : la commande part chez le fournisseur) ou refuser avec un motif court (v0.401). */
-export function ApprovalActions({ orderId, compact = false }: { orderId: string; compact?: boolean }) {
+export function ApprovalActions({
+  orderId,
+  totalHt,
+  compact = false,
+}: {
+  orderId: string;
+  /** Montant affiché : il part avec « Valider », pour ne pas valider une commande modifiée entre-temps. */
+  totalHt: string;
+  compact?: boolean;
+}) {
   const [ok, approve, approving] = useActionState(sansCoupure(approveOrderAction), IDLE);
   const [no, reject, rejecting] = useActionState(sansCoupure(rejectOrderAction), IDLE);
   const [ask, setAsk] = useState(false);
@@ -24,6 +33,7 @@ export function ApprovalActions({ orderId, compact = false }: { orderId: string;
         <div className="flex gap-2">
           <form action={approve} className="flex-1">
             <input type="hidden" name="id" value={orderId} />
+            <input type="hidden" name="total" value={totalHt} />
             <Button
               type="submit"
               className="w-full"

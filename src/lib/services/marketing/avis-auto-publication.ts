@@ -16,6 +16,7 @@ import { PUBLISH_HOURS, MAX_ATTEMPTS, RETRY_DELAYS_MIN } from "@/lib/google/publ
 import { isReviewDeleted, REVIEW_GONE, isRejected, replyStateOf } from "@/lib/google/moderation";
 import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
+import { settleNotifications } from "@/lib/services/core/notification-center";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { automationState } from "@/lib/services/steering/automations";
 import { reviewRecipients, reputationPolicyFor } from "@/lib/services/marketing/reputation-policy";
@@ -68,6 +69,26 @@ export async function alertBlocked(
           ? `Avis ${rating} ★ : ${hold.join(" ; ")}. Rien n'a été publié ; relisez la réponse puis publiez-la.`
           : `Avis ${rating} ★ : réponse trop longue. Rien n'a été publié.`,
       href: `/reputation/${reviewId}`,
+    },
+  );
+}
+/** Réponse que plus aucun essai n'enverra : dite aux responsables avec l'abandon lui-même (C16-220, C16-222). */
+async function tellAbandoned(
+  tx: Tx,
+  p: { organizationId: string; establishmentId: string; reviewId: string },
+  body: string,
+) {
+  const people = await reviewRecipients(tx, p.organizationId, p.establishmentId, ALERT_ROLES);
+  await notify(
+    tx,
+    p.organizationId,
+    people.map((x) => x.id),
+    {
+      kind: "avis_alerte",
+      title: "Échec de publication d'une réponse sur Google",
+      establishmentId: p.establishmentId,
+      body,
+      href: `/reputation/${p.reviewId}`,
     },
   );
 }
@@ -159,23 +180,29 @@ export async function publishDueReplies(
       ),
     );
   // Interrompue au dernier essai : elle restait « en cours » pour toujours, sans possibilité de la reprendre.
-  await dbx
-    .update(P)
-    .set({
-      status: "failed",
-      lastError:
-        "Publication interrompue au dernier essai : vérifiez l'avis sur Google, puis publiez de nouveau si besoin.",
-      nextAttemptAt: null,
-      updatedAt: now,
-    })
-    .where(
-      and(
-        eq(P.organizationId, organizationId),
-        eq(P.status, "publishing"),
-        lt(P.updatedAt, new Date(now.getTime() - 30 * 60_000)),
-        gte(P.attempts, MAX_ATTEMPTS),
-      ),
-    );
+  // Elle passait ensuite « en échec » sans que personne ne soit prévenu (C16-222).
+  const lost =
+    "Publication interrompue au dernier essai : vérifiez l'avis sur Google, puis publiez de nouveau si besoin.";
+  await dbx.transaction(async (tx) => {
+    const ended = await tx
+      .update(P)
+      .set({
+        status: "failed",
+        lastError: lost,
+        nextAttemptAt: null,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(P.organizationId, organizationId),
+          eq(P.status, "publishing"),
+          lt(P.updatedAt, new Date(now.getTime() - 30 * 60_000)),
+          gte(P.attempts, MAX_ATTEMPTS),
+        ),
+      )
+      .returning({ organizationId: P.organizationId, establishmentId: P.establishmentId, reviewId: P.reviewId });
+    for (const p of ended) await tellAbandoned(tx, p, lost);
+  });
   const isDue = and(
     eq(P.organizationId, organizationId),
     inArray(P.status, ["scheduled", "failed"]),
@@ -220,6 +247,7 @@ export async function publishDueReplies(
       else levels = levelsOf(row);
     }
     const work: { p: Pub; ctx: AccessContext; levels: AutopublishLevels | null }[] = [];
+    const orphans: string[] = [];
     if (autoCtx && levels) for (const p of auto) work.push({ p, ctx: autoCtx, levels });
     // « Répondre à tous les anciens avis » (v0.329) : publié avec les droits de la personne qui a appuyé, relus à chaque passe.
     for (const p of bulk) {
@@ -227,17 +255,9 @@ export async function publishDueReplies(
       if (!requesters.has(uid)) requesters.set(uid, await requesterContext(uid, organizationId, dbx));
       const ctx = requesters.get(uid);
       if (ctx && canAccessEstablishment(ctx, establishmentId)) work.push({ p, ctx, levels: null });
-      else
-        await dbx
-          .update(P)
-          .set({
-            status: "cancelled",
-            lastError: "La personne qui a demandé ces réponses n'a plus les droits sur les avis : rien n'a été publié.",
-            nextAttemptAt: null,
-            updatedAt: now,
-          })
-          .where(and(eq(P.id, p.id), inArray(P.status, ["scheduled", "failed"])));
+      else orphans.push(p.id);
     }
+    if (orphans.length) await cancelOrphans(dbx, organizationId, establishmentId, orphans, now);
     if (!work.length) continue;
     if (!token) {
       try {
@@ -266,6 +286,40 @@ export async function publishDueReplies(
     }
   }
   return res;
+}
+
+/** Personne partie ou sans droit : ses réponses en attente s'annulent, et un seul message le dit (C16-222). */
+async function cancelOrphans(dbx: DB, organizationId: string, establishmentId: string, ids: string[], now: Date) {
+  await dbx.transaction(async (tx) => {
+    const done = await tx
+      .update(P)
+      .set({
+        status: "cancelled",
+        lastError: "La personne qui a demandé ces réponses n'a plus les droits sur les avis : rien n'a été publié.",
+        nextAttemptAt: null,
+        updatedAt: now,
+      })
+      .where(and(inArray(P.id, ids), inArray(P.status, ["scheduled", "failed"])))
+      .returning({ id: P.id });
+    if (!done.length) return;
+    const people = await reviewRecipients(tx, organizationId, establishmentId, ALERT_ROLES);
+    const title = "Réponses aux avis annulées : la personne n'a plus accès";
+    const href = `/reputation?${new URLSearchParams({ e: establishmentId, f: "a_repondre" })}`;
+    // Les réponses partent par petits paquets : le message d'avant, encore non lu, est remplacé.
+    await settleNotifications(tx, organizationId, { kinds: ["avis_alerte"], title, href });
+    await notify(
+      tx,
+      organizationId,
+      people.map((x) => x.id),
+      {
+        kind: "avis_alerte",
+        title,
+        body: "La personne qui avait demandé ces réponses n'a plus les droits sur les avis. Rien n'a été publié à sa place : ces avis attendent de nouveau une réponse.",
+        href,
+        establishmentId,
+      },
+    );
+  });
 }
 
 async function pauseFor(dbx: DB, row: typeof A.$inferSelect, reason: string) {
@@ -347,6 +401,7 @@ async function publishOne(
     extra: Partial<Pub> = {},
     review: Partial<typeof V.$inferSelect> | null = null,
     replacing: string | null = null,
+    abandoned = false,
   ) =>
     dbx.transaction(async (tx) => {
       const [done] = await tx
@@ -381,6 +436,10 @@ async function publishOne(
         entityId: p.reviewId,
         after: { status, attempts, error: extra.lastError ?? null, blockedWords: extra.blockedWords ?? null },
       });
+      // Plus aucun essai : l'alerte part avec l'abandon (C16-220).
+      if (abandoned) {
+        await tellAbandoned(tx, p, extra.lastError ?? "");
+      }
       return true;
     });
   const [review] = await dbx
@@ -558,22 +617,7 @@ async function publishOne(
     const retry = e instanceof GoogleError ? e.retryable : true;
     const final = !retry || attempts >= MAX_ATTEMPTS;
     const next = final ? null : new Date(now.getTime() + (RETRY_DELAYS_MIN[attempts - 1] ?? 720) * 60_000);
-    const kept = await finish("failed", { lastError: safeError(e), nextAttemptAt: next });
-    if (final && kept) {
-      const people = await reviewRecipients(dbx, p.organizationId, p.establishmentId, ALERT_ROLES);
-      await notify(
-        dbx,
-        p.organizationId,
-        people.map((x) => x.id),
-        {
-          kind: "avis_alerte",
-          title: "Échec de publication d'une réponse sur Google",
-          establishmentId: p.establishmentId,
-          body: safeError(e),
-          href: `/reputation/${p.reviewId}`,
-        },
-      );
-    }
+    await finish("failed", { lastError: safeError(e), nextAttemptAt: next }, null, null, final);
     const down = e instanceof GoogleError && e.retryable && (e.status === null || e.status < 500);
     return down ? "google_down" : "failed";
   }

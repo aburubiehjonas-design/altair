@@ -1,6 +1,6 @@
 import { globSync, readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ecouterPremiersGestes, oublierPremiersGestes, premiersGestes } from "@/lib/web/premiers-gestes";
+import { apresLaGarde, ecouterPremiersGestes, oublierPremiersGestes, premiersGestes } from "@/lib/web/premiers-gestes";
 
 /** C10-086 : le code de la garde des saisies arrive après l'écran ; rien de ce qui est tapé entre-temps n'est perdu. */
 describe("garde des saisies chargée après l'écran", () => {
@@ -38,6 +38,26 @@ describe("garde des saisies chargée après l'écran", () => {
     ]);
     oublierPremiersGestes();
     expect(premiersGestes()).toEqual([]);
+  });
+
+  it("un rechargement attend la garde si une saisie est commencée, trois secondes au plus (CA10-12)", () => {
+    vi.useFakeTimers();
+    const partis: string[] = [];
+    apresLaGarde(() => partis.push("rien de tapé"));
+    expect(partis).toEqual(["rien de tapé"]);
+    ecouterPremiersGestes();
+    geste("input", {});
+    apresLaGarde(() => partis.push("garde là"));
+    vi.advanceTimersByTime(500);
+    expect(partis).toHaveLength(1);
+    oublierPremiersGestes();
+    vi.advanceTimersByTime(5_000);
+    expect(partis).toEqual(["rien de tapé", "garde là"]);
+    geste("input", {});
+    apresLaGarde(() => partis.push("garde jamais venue"));
+    vi.advanceTimersByTime(3_000);
+    expect(partis).toEqual(["rien de tapé", "garde là", "garde jamais venue"]);
+    vi.useRealTimers();
   });
 
   it("oublie les gestes d'une page déjà quittée", () => {

@@ -8,7 +8,7 @@
  */
 import { runEngine } from "./exec";
 import { withPdfLib } from "./helpers";
-import { cutText } from "./page-objects";
+import { cutText, pushText } from "./page-objects";
 import type { PreparedPdf } from "./prepare";
 import { parseBbox } from "./redact";
 
@@ -129,6 +129,45 @@ export async function removeLines<T extends Line>(
       lines.filter((l) => l.p === n),
     );
   return { path, removed };
+}
+
+/**
+ * Pousse la suite d'une phrase (tour 47). Page par page : les lettres doivent rester les mêmes et rien ne doit bouger hors des
+ * lignes touchées, sinon la page est laissée comme elle était. `done` = numéros des pages où c'est fait.
+ */
+export async function pushLines(
+  dir: string,
+  p: PreparedPdf,
+  from: string,
+  pushes: (Line & { dx: number })[],
+): Promise<{ path: string; done: Set<number> }> {
+  const done = new Set<number>();
+  let path = from;
+  for (const n of new Set(pushes.map((l) => l.p))) {
+    const own = pushes.filter((l) => l.p === n);
+    const before = await wordsOf(dir, path, n);
+    if (!before) continue;
+    let shown = { w: 0, h: 0 };
+    let all = false;
+    const next = await withPdfLib(dir, { ...p, path }, (doc) => {
+      const page = doc.getPage(n - 1);
+      shown = shownOf(page.getCropBox(), page.getRotation().angle);
+      all = pushText(page, own).size === own.length;
+    });
+    const after = all ? await wordsOf(dir, next, n) : null;
+    if (!after) continue;
+    const letters = (l: Word[]) => [...l.map((w) => w.text).join("")].sort().join("");
+    const others = (l: Word[]) =>
+      l
+        .filter((w) => !own.some((o) => w.y1 > o.y * shown.h && w.y0 < (o.y + o.h) * shown.h))
+        .map((w) => `${w.text}|${Math.round(w.x0)}|${Math.round(w.y0)}`)
+        .sort()
+        .join(" ");
+    if (letters(before.words) !== letters(after.words) || others(before.words) !== others(after.words)) continue;
+    path = next;
+    done.add(n);
+  }
+  return { path, done };
 }
 
 const shownOf = (b: { width: number; height: number }, rot: number) =>

@@ -23,7 +23,7 @@ import { logged } from "@/lib/fallback";
 import { DomainError } from "@/lib/errors";
 import { parisHHMM } from "@/lib/team/clock";
 import { templateNote } from "@/lib/purchasing/order-note";
-import { unpricedNote } from "@/lib/purchasing/unpriced-note";
+import { isUnpriced, unpricedNote } from "@/lib/purchasing/unpriced-note";
 
 export class OrderTemplateError extends DomainError {}
 
@@ -374,7 +374,9 @@ export async function prepareFromTemplate(
       if ((shown ? new D(shown) : new D(1)).eq(pack ?? 1)) return new D(l.amount);
       return packsFor(new D(l.amount).times(shown ?? 1), pack);
     };
-    const unpriced = kept.filter((l) => !known.get(l.itemId)).map((l) => names.get(l.itemId) ?? "produit");
+    const unpriced = kept
+      .filter((l) => isUnpriced(known.get(l.itemId) ?? "0"))
+      .map((l) => names.get(l.itemId) ?? "produit");
     await saveOrderDraft(
       ctx,
       o.id,

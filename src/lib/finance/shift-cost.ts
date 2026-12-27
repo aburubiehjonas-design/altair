@@ -26,6 +26,8 @@ export interface CostEmployee {
   id: string;
   /** Taux horaire brut du contrat (chaîne décimale), null = Donnée manquante. */
   rate: string | null;
+  /** Taux des jours où un autre contrat était en vigueur (avenant en cours de semaine) ; absent = `rate`. */
+  rateByDay?: Readonly<Record<string, string | null>>;
   /** Durée hebdomadaire du contrat en minutes, null = extra ou inconnue. */
   weeklyMinutes: number | null;
   /** Forfait en jours ou dirigeant : heures au taux normal, jamais majorées (C02-215). */
@@ -153,10 +155,11 @@ export function computeShiftCostStrip(input: StripInput): StripResult {
   for (const s of input.shifts)
     if (s.minutes > 0 && perDay.has(s.date)) byEmp.set(s.employeeId, [...(byEmp.get(s.employeeId) ?? []), s]);
   for (const [id, list] of byEmp) {
-    const e = emp.get(id) ?? { id, rate: null, weeklyMinutes: null, flatRate: false };
+    const e: CostEmployee = emp.get(id) ?? { id, rate: null, weeklyMinutes: null, flatRate: false };
     list.sort((a, b) => (a.date === b.date ? (a.startTime < b.startTime ? -1 : 1) : a.date < b.date ? -1 : 1));
     let pos = 0;
     for (const s of list) {
+      const rate = e.rateByDay && s.date in e.rateByDay ? e.rateByDay[s.date]! : e.rate;
       const day = perDay.get(s.date)!;
       const segments: ReturnType<typeof premiumSegments> = e.flatRate
         ? [{ minutes: s.minutes, pct: "0", extra: false }]
@@ -166,12 +169,12 @@ export function computeShiftCostStrip(input: StripInput): StripResult {
           a.minutes += seg.minutes;
           if (seg.extra) a.extra += seg.minutes;
         }
-        if (e.rate === null) {
+        if (rate === null) {
           day.missing += seg.minutes;
           week.missing += seg.minutes;
           continue;
         }
-        const g = toDecimal(e.rate, "taux horaire")
+        const g = toDecimal(rate, "taux horaire")
           .times(seg.minutes)
           .div(60)
           .times(new D(1).plus(new D(seg.pct).div(100)));
