@@ -318,8 +318,8 @@ const FEMININE: Record<string, string> = {
   "1ere": "1er",
   seconde: "second",
 };
-/** Clé d'un intitulé de poste : « Serveuse », « serveur » et « SERVEUR » désignent la même fiche. */
-export const positionKey = (label: string) =>
+/** Clé d'un texte court : accents, casse et ponctuation ignorés, mots de métier au masculin. */
+export const textKey = (label: string) =>
   label
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
@@ -328,6 +328,24 @@ export const positionKey = (label: string) =>
     .filter(Boolean)
     .map((w) => FEMININE[w] ?? w)
     .join(" ");
+
+/** Mots de liaison : « Commis cuisine » et « Commis de cuisine » sont le même poste. */
+const LINKS = new Set(["de", "du", "des", "d", "la", "le", "l", "en"]);
+/**
+ * Clé d'un intitulé de poste : « Serveuse », « serveur » et « SERVEUR » désignent la même fiche. Les contrats et la paie écrivent
+ * aussi « Serveur(se) », « Serveur H/F » ou « Serveur / Serveuse » : ces salariés restaient sans fiche (C05-160).
+ */
+export const positionKey = (label: string) => {
+  const plain = label
+    // Terminaison entre parenthèses ou après un point médian : « Serveur(se) », « Employé·e », « Chef(fe) ».
+    .replace(/(?<=\p{L})\s?\((?:e|se|ve|ne|fe|ère|ere|rice|trice|euse|s|es)\)/giu, "")
+    .replace(/(?<=\p{L})[·•](?:e|se|ve|ne|fe|ère|ere|rice|trice|euse)(?!\p{L})/giu, "")
+    .replace(/(?<!\p{L})[hfm] ?\/ ?[hfm](?!\p{L})/giu, " ");
+  const words = textKey(plain).split(" ");
+  // « Serveur / Serveuse » : le second dit la même chose que le premier.
+  const kept = words.filter((w, i) => !LINKS.has(w) && w !== words[i - 1]);
+  return kept.join(" ") || textKey(label);
+};
 
 /** Fiche qui couvre un intitulé de contrat : d'abord un intitulé rattaché, sinon le titre de la fiche. */
 export function sheetFor<S extends { title: string; positions: readonly string[] }>(
