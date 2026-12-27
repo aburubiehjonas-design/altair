@@ -6,6 +6,7 @@ import {
   parseRecall,
   strengthOfTitle,
   type RecallProduct,
+  recallWhy,
 } from "@/lib/haccp/recalls";
 import { normalizeLot } from "@/lib/haccp/lot-number";
 
@@ -111,5 +112,15 @@ describe("RappelConso : « tous les lots » (fiche réelle du 12/12/2026)", () =
     expect(r.lots).toEqual([]);
     const m = matchRecall(r, [{ kind: "produit", id: "p1", name: "Tortilla", barcode: "4335619209497" }]);
     expect(m?.strength).toBe("certain");
+  });
+});
+
+describe("RappelConso : pourquoi ce rappel vous concerne (C01-362)", () => {
+  const why = "Concerné : lot L-4512 identique.";
+  it("ne garde que la raison, que la fiche donne ou non un motif", () => {
+    expect(recallWhy(`${why} Motif : listeria. Risque : listériose. À faire : vérifier le stock.`)).toBe(why);
+    expect(recallWhy(`${why} Risque : listériose. À faire : vérifier le stock.`)).toBe(why);
+    expect(recallWhy(`${why} À faire : vérifier le stock. Fiche officielle : https://exemple.fr/1`)).toBe(why);
+    expect(recallWhy(why)).toBe(why);
   });
 });

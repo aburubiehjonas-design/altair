@@ -150,6 +150,7 @@ export const GUARDED_REGISTRIES = [
   "file_downloads",
   "credit_request_lines",
   "credit_requests",
+  "dish_quality_checks",
   "inventories",
   "inventory_lines",
   "purchase_order_lines",
