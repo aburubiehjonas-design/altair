@@ -1,4 +1,4 @@
-import { and, eq, lt, sql, lte, or, gte, asc, inArray, exists, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, lt, sql, lte, or, gte, asc, inArray, exists, isNotNull, isNull, type SQL } from "drizzle-orm";
 import { type DB, schema, db as defaultDb } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -144,6 +144,346 @@ async function expireLatePosts(now: Date, dbx: DB) {
   return { expired, suite };
 }
 
+interface Passe {
+  now: Date;
+  appUrl: string | null;
+  dbx: DB;
+  fetcher?: MetaFetcher;
+  /** Ce que la passe a fait, lu par le planificateur. */
+  out: { published: number; waiting: number; failed: number; expired: number };
+}
+type Publication = NonNullable<Awaited<ReturnType<typeof relire>>>;
+type Connexion = NonNullable<Awaited<ReturnType<typeof activeConnection>>>;
+/** Annulée, corrigée ou déplacée depuis cette lecture (C12-054) : plus rien ne part de l'ancienne version. */
+const planifiee = (p: Publication) => and(eq(P.id, p.id), eq(P.status, "planifie"), inchangee(p.updatedAt));
+
+/**
+ * Relue juste avant l'envoi (C12-046) : annulée, corrigée ou déplacée pendant l'envoi des précédentes, c'est son état
+ * actuel qui compte, pas celui du début de la passe.
+ */
+async function relire(id: string, aEnvoyer: SQL | undefined, dbx: DB) {
+  const [p] = await dbx
+    .select({
+      id: P.id,
+      organizationId: P.organizationId,
+      establishmentId: P.establishmentId,
+      networks: P.networks,
+      caption: P.caption,
+      publicToken: P.publicToken,
+      kind: P.kind,
+      source: P.source,
+      sourceKey: P.sourceKey,
+      createdAt: P.createdAt,
+      approvedBy: P.approvedBy,
+      mediaIds: P.mediaIds,
+      videoToken: sql<
+        string | null
+      >`(SELECT sv.public_token FROM social_videos sv WHERE sv.id = ${sql`${P.videoId}`} AND sv.status = 'pret')`,
+      hasImage: sql<boolean>`${P.image} IS NOT NULL`,
+      external: P.external,
+      attempts: P.attempts,
+      lastError: P.lastError,
+      publishedAt: P.publishedAt,
+      updatedAt: P.updatedAt,
+    })
+    .from(P)
+    .where(and(eq(P.id, id), aEnvoyer));
+  return p;
+}
+
+/** Relue par personne : une fermeture ajoutée ou retirée, une photo retirée depuis la préparation (C04-211, C04-216). */
+async function retenue(p: Publication, { now, dbx }: Passe): Promise<boolean> {
+  const why = await noLongerTrue(
+    {
+      organizationId: p.organizationId,
+      establishmentId: p.establishmentId,
+      source: p.source === "fermeture" ? "horaires" : p.source,
+      sourceKey: p.sourceKey,
+      mediaIds: p.mediaIds,
+      day: parisDay(now),
+      announced: { text: p.caption, preparedOn: parisDay(p.createdAt) },
+    },
+    dbx,
+  );
+  if (!why) return false;
+  await dbx.transaction(async (tx) => {
+    const r = await tx
+      .update(P)
+      .set({ status: "a_valider", approvedAt: null, lastError: why, updatedAt: now })
+      .where(planifiee(p))
+      .returning({ id: P.id });
+    if (!r.length) return;
+    await writeAudit(tx, {
+      organizationId: p.organizationId,
+      userId: null,
+      action: "social.post_held",
+      entityType: "social_post",
+      entityId: p.id,
+      after: { status: "a_valider", reason: why === PHOTO_REMOVED ? "photo" : "calendar" },
+    });
+    await notify(tx, p.organizationId, await marketingManagers(p.organizationId, p.establishmentId, tx), {
+      kind: "social_a_valider",
+      establishmentId: p.establishmentId,
+      title: "Publication retenue avant son envoi",
+      body: `${why} Rien n'est parti.`,
+      href: `/reseaux-sociaux/${p.id}`,
+    });
+  });
+  return true;
+}
+
+/** Ce qui manque pour l'envoyer maintenant, ou null. */
+function ilManque(p: Publication, appUrl: string | null): string | null {
+  if (p.kind === "reel" && !p.videoToken) return "Vidéo effacée ou incomplète : programmez-la de nouveau.";
+  if (p.kind !== "reel" && !p.hasImage && !p.mediaIds.length)
+    return "Image pas encore dessinée : ouvrez le calendrier des réseaux sociaux sur un ordinateur ou une tablette pour la préparer.";
+  return appUrl ? null : "Adresse publique du site inconnue (APP_URL) : Meta ne peut pas lire l'image.";
+}
+
+/** Envoie sur un réseau. Reel Instagram pas encore prêt : son conteneur est gardé dans `external`, et rend « true ». */
+async function envoyerSur(
+  n: SocialNetwork,
+  p: Publication,
+  conn: Connexion,
+  external: Publication["external"],
+  { appUrl, fetcher }: Passe,
+): Promise<boolean> {
+  const reel = p.kind === "reel";
+  const videoUrl = reel ? `${appUrl}/api/social/video/${p.videoToken}` : "";
+  const kind: Exclude<PostKind, "reel"> = isPostKind(p.kind) && p.kind !== "reel" ? p.kind : "post";
+  const count = p.mediaIds.length || 1;
+  const imageUrls = Array.from(
+    { length: count },
+    (_, i) => `${appUrl}/api/social/image/${p.publicToken}${i ? `?n=${i + 1}` : ""}`,
+  );
+  if (reel && n === "instagram") {
+    // Reel : Instagram prépare la vidéo ; conteneur gardé pour le passage suivant s'il n'est pas prêt.
+    const deja = external[REEL_CONTAINER];
+    const autreCompte = !!deja?.compte && deja.compte !== conn.igUserId;
+    const r = await publishInstagramReel(
+      conn,
+      videoUrl,
+      p.caption,
+      deja && !autreCompte ? { id: deja.id, perime: !!deja.legende && deja.legende !== empreinte(p.caption) } : null,
+      fetcher,
+      publishWait,
+    );
+    if ("pending" in r) {
+      external[REEL_CONTAINER] = {
+        id: r.pending,
+        legende: empreinte(p.caption),
+        ...(conn.igUserId ? { compte: conn.igUserId } : {}),
+      };
+      return true;
+    } else {
+      external[n] = r;
+      delete external[REEL_CONTAINER];
+    }
+  } else if (reel) external[n] = await publishFacebookVideo(conn, videoUrl, p.caption, fetcher);
+  else
+    external[n] =
+      n === "instagram"
+        ? await publishInstagram(
+            conn,
+            // Le fil refuse les photos trop hautes ou trop larges ; Facebook et les stories prennent tout.
+            kind === "story" ? imageUrls : imageUrls.map((u) => `${u}${u.includes("?") ? "&" : "?"}cadre=instagram`),
+            p.caption,
+            kind,
+            fetcher,
+            publishWait,
+          )
+        : await publishFacebook(conn, imageUrls, p.caption, kind, fetcher);
+  return false;
+}
+
+/** Envoie sur chaque réseau où elle n'est pas encore parue ; `external` garde ce qui est paru ou en doute. */
+async function envoyerPartout(p: Publication, conn: Connexion, external: Publication["external"], passe: Passe) {
+  const { dbx } = passe;
+  const errors: string[] = [];
+  let retryable = false;
+  let pending = false;
+  let revoked = false;
+  for (const n of p.networks as SocialNetwork[]) {
+    if (external[n]) continue;
+    const reseau = n === "instagram" ? "Instagram" : "Facebook";
+    if (external[doute(n)]) {
+      errors.push(`${reseau} : ${UNCERTAIN}`);
+      continue;
+    }
+    // Réservée avant l'envoi. Annulée ou corrigée pendant l'envoi sur l'autre réseau : celui-ci n'est pas envoyé.
+    const [reservee] = await dbx
+      .update(P)
+      .set({ external: { ...external, [SENDING]: { id: n, at: new Date().toISOString() } } })
+      .where(planifiee(p))
+      .returning({ id: P.id });
+    if (!reservee) {
+      errors.push(`${reseau} : annulée ou modifiée avant l'envoi.`);
+      break;
+    }
+    try {
+      if (await envoyerSur(n, p, conn, external, passe)) pending = true;
+      // Gardé tout de suite : si le serveur s'arrête pendant le réseau suivant, celui-ci n'est pas publié une 2e fois.
+      if (external[n]) await dbx.update(P).set({ external }).where(eq(P.id, p.id));
+    } catch (e) {
+      const me = e instanceof MetaError ? e : new MetaError("Erreur technique pendant la publication.", true);
+      if (!(e instanceof MetaError)) console.error("[réseaux sociaux] publication", p.id, e);
+      // « Instagram : Instagram est en panne » : le réseau n'est nommé qu'une fois.
+      errors.push(me.message.startsWith(`${reseau} `) ? me.message : `${reseau} : ${me.message}`);
+      retryable ||= me.retryable;
+      revoked ||= me.revoked;
+      // Vidéo refusée ou expirée : relire le même conteneur échouerait toujours, le prochain essai en prépare un autre.
+      if ([REEL_EXPIRE, REEL_ILLISIBLE].includes(me.message)) delete external[REEL_CONTAINER];
+      if (me.message === UNCERTAIN) external[doute(n)] = { id: n, at: new Date().toISOString() };
+    }
+  }
+  return { errors, retryable, pending, revoked };
+}
+
+/**
+ * La personne a annulé ou modifié la publication pendant l'envoi : sa version reste. On garde seulement ce qui est paru
+ * (ou en doute) ; une publication entièrement parue est « publiée », car elle est visible.
+ */
+const garderParutions = (p: Publication, external: Publication["external"], errors: string[], { now, dbx }: Passe) =>
+  dbx.transaction(async (tx) => {
+    const [cur] = await tx
+      .select({ status: P.status, networks: P.networks })
+      .from(P)
+      .where(eq(P.id, p.id))
+      .for("update");
+    if (!cur) return null;
+    const parue = cur.networks.some((n) => external[n]);
+    const status = cur.networks.every((n) => external[n])
+      ? "publie"
+      : cur.status !== "planifie" && parue
+        ? "partiel"
+        : cur.status;
+    await tx
+      .update(P)
+      .set({
+        external,
+        status,
+        ...(status === "planifie" ? {} : { lastError: errors.join(" · ") || null, updatedAt: new Date() }),
+        ...(status !== "planifie" && parue ? { publishedAt: heureDeParution(p, external, now) } : {}),
+      })
+      .where(eq(P.id, p.id));
+    return status;
+  });
+
+/**
+ * Heure de parution : celle du dernier réseau où elle vient de paraître. Un nouvel essai raté sur l'autre la remplaçait, et
+ * « vos meilleures heures » se calculaient sur l'heure de l'échec (C12-217).
+ */
+const heureDeParution = (p: Publication, external: Publication["external"], now: Date) => {
+  const parus = (["instagram", "facebook"] as const).filter((n) => external[n]);
+  if (parus.some((n) => !p.external[n])) return now;
+  return parus.length ? (p.publishedAt ?? now) : null;
+};
+
+/** Une publication dont l'heure est passée : retenue, en attente, ou envoyée puis notée. */
+async function publier(id: string, aEnvoyer: SQL | undefined, passe: Passe) {
+  const { now, appUrl, dbx, fetcher, out } = passe;
+  const p = await relire(id, aEnvoyer, dbx);
+  if (!p) return;
+  const conn = await activeConnection(p.organizationId, p.establishmentId, dbx);
+  const wait = async (msg: string) => {
+    if (p.lastError !== msg) await dbx.update(P).set({ lastError: msg }).where(planifiee(p));
+    out.waiting++;
+  };
+  const deLaMachine = p.source !== "manuel" && !p.approvedBy;
+  // Partie de personne : l'arrêt d'urgence des automatisations la retient, comme les actualités Google.
+  if (deLaMachine && (await automationState(p.organizationId, dbx)).paused)
+    return wait("Arrêt d'urgence des automatisations actif : rien ne part tant qu'il dure.");
+  if (!conn) return wait(AWAITING_ACCESS);
+  if (deLaMachine && !Object.keys(p.external ?? {}).length && (await retenue(p, passe))) {
+    out.waiting++;
+    return;
+  }
+  const manque = ilManque(p, appUrl);
+  if (manque) return wait(manque);
+  const { [SENDING]: interrompu, ...external } = p.external;
+  if (interrompu?.at && now.getTime() - Date.parse(interrompu.at) < SENDING_MINUTES * 60_000) {
+    out.waiting++;
+    return;
+  }
+  if (interrompu) external[doute(interrompu.id)] = interrompu;
+  const envoi = await envoyerPartout(p, conn, external, passe);
+  const { errors, pending, revoked } = envoi;
+  // Vidéo encore en préparation chez Instagram (et rien en erreur) : pas un essai de plus, on repasse plus tard.
+  if (pending && !errors.length) {
+    const [gardee] = await dbx
+      .update(P)
+      .set({
+        external,
+        lastError: "Instagram prépare la vidéo : publication au prochain passage.",
+        publishedAt: heureDeParution(p, external, now),
+        updatedAt: new Date(),
+      })
+      .where(planifiee(p))
+      .returning({ id: P.id });
+    if (!gardee) await garderParutions(p, external, errors, passe);
+    out.waiting++;
+    return;
+  }
+  // Vidéo encore en préparation et l'autre réseau en erreur : elle n'est pas abandonnée (C12-054).
+  const retryable = envoi.retryable || pending;
+  // Accès retiré par Facebook (tour 72) : la publication attend la nouvelle liaison, sans essai perdu ni échec un par un.
+  const lost = revoked && (await confirmMetaRevoked(p.organizationId, p.establishmentId, now, dbx, fetcher));
+  const attempts = lost ? p.attempts : p.attempts + 1;
+  const allDone = p.networks.every((n) => external[n]);
+  const anyDone = p.networks.some((n) => external[n]);
+  const prevu: SocialStatus = allDone
+    ? "publie"
+    : lost || (retryable && attempts < MAX_ATTEMPTS)
+      ? "planifie"
+      : anyDone
+        ? "partiel"
+        : "echec";
+  const [ecrite] = await dbx
+    .update(P)
+    .set({
+      external,
+      attempts,
+      status: prevu,
+      lastError: errors.join(" · ") || null,
+      publishedAt: heureDeParution(p, external, now),
+      updatedAt: new Date(),
+    })
+    .where(planifiee(p))
+    .returning({ id: P.id });
+  const status = ecrite ? prevu : await garderParutions(p, external, errors, passe);
+  const enDoute = p.networks.some((n) => external[doute(n)]);
+  // Supprimée, ou annulée sans que rien ne soit paru : rien à signaler.
+  if (!status || (!ecrite && !anyDone && !enDoute)) return;
+  await writeAudit(dbx, {
+    organizationId: p.organizationId,
+    userId: null,
+    action: "social.post_publish",
+    entityType: "social_post",
+    entityId: p.id,
+    after: { status, networks: p.networks.filter((n) => external[n]), errors },
+  });
+  if (status === "publie") out.published++;
+  else if (status !== "planifie") {
+    out.failed++;
+    try {
+      await notify(dbx, p.organizationId, await marketingManagers(p.organizationId, p.establishmentId, dbx), {
+        kind: "social_echec",
+        establishmentId: p.establishmentId,
+        // Réponse de Meta perdue : « non parue » faisait republier ce qui était peut-être déjà en ligne (C12-218).
+        title: enDoute
+          ? "Publication peut-être parue : à vérifier"
+          : anyDone
+            ? "Publication parue sur un seul réseau"
+            : "Publication non parue",
+        body: errors.join(" · ") || "La publication n'a pas pu être envoyée.",
+        href: `/reseaux-sociaux/${p.id}`,
+      });
+    } catch (e) {
+      console.error("[réseaux sociaux] notification", e);
+    }
+  }
+}
+
 /**
  * Publie les publications planifiées dont l'heure est passée. Sans connexion Meta vérifiée : rien n'est envoyé, la
  * publication reste planifiée avec la mention « en attente d'accès ». Erreur passagère : jusqu'à 4 essais, de plus en
@@ -181,303 +521,14 @@ export async function runSocialPublisher(
     // Accès arrêté : personne ne pourrait voir, corriger ni arrêter ce qui part (C16-168).
     .where(and(aEnvoyer, eq(O.isDemo, false), organisationOuverte(P.organizationId)))
     .orderBy(asc(P.scheduledAt));
-  const out = { published: 0, waiting: 0, failed: 0, expired: late.expired };
-  const publier = async (id: string) => {
-    // Relue juste avant l'envoi (C12-046) : annulée, corrigée ou déplacée pendant l'envoi des précédentes, c'est son état
-    // actuel qui compte, pas celui du début de la passe.
-    const [p] = await dbx
-      .select({
-        id: P.id,
-        organizationId: P.organizationId,
-        establishmentId: P.establishmentId,
-        networks: P.networks,
-        caption: P.caption,
-        publicToken: P.publicToken,
-        kind: P.kind,
-        source: P.source,
-        sourceKey: P.sourceKey,
-        createdAt: P.createdAt,
-        approvedBy: P.approvedBy,
-        mediaIds: P.mediaIds,
-        videoToken: sql<
-          string | null
-        >`(SELECT sv.public_token FROM social_videos sv WHERE sv.id = ${sql`${P.videoId}`} AND sv.status = 'pret')`,
-        hasImage: sql<boolean>`${P.image} IS NOT NULL`,
-        external: P.external,
-        attempts: P.attempts,
-        lastError: P.lastError,
-        updatedAt: P.updatedAt,
-      })
-      .from(P)
-      .where(and(eq(P.id, id), aEnvoyer));
-    if (!p) return;
-    // Annulée, corrigée ou déplacée depuis cette lecture (C12-054) : plus rien ne part de l'ancienne version.
-    const planifiee = and(eq(P.id, p.id), eq(P.status, "planifie"), inchangee(p.updatedAt));
-    const conn = await activeConnection(p.organizationId, p.establishmentId, dbx);
-    const wait = async (msg: string) => {
-      if (p.lastError !== msg) await dbx.update(P).set({ lastError: msg }).where(planifiee);
-      out.waiting++;
-    };
-    // Partie de personne : l'arrêt d'urgence des automatisations la retient, comme les actualités Google.
-    if (p.source !== "manuel" && !p.approvedBy && (await automationState(p.organizationId, dbx)).paused) {
-      await wait("Arrêt d'urgence des automatisations actif : rien ne part tant qu'il dure.");
-      return;
-    }
-    if (!conn) {
-      await wait(AWAITING_ACCESS);
-      return;
-    }
-    // Relue par personne : une fermeture ajoutée ou retirée, une photo retirée depuis la préparation (C04-211, C04-216).
-    if (p.source !== "manuel" && !p.approvedBy && !Object.keys(p.external ?? {}).length) {
-      const why = await noLongerTrue(
-        {
-          organizationId: p.organizationId,
-          establishmentId: p.establishmentId,
-          source: p.source === "fermeture" ? "horaires" : p.source,
-          sourceKey: p.sourceKey,
-          mediaIds: p.mediaIds,
-          day: parisDay(now),
-          announced: { text: p.caption, preparedOn: parisDay(p.createdAt) },
-        },
-        dbx,
-      );
-      if (why) {
-        await dbx.transaction(async (tx) => {
-          const r = await tx
-            .update(P)
-            .set({ status: "a_valider", approvedAt: null, lastError: why, updatedAt: now })
-            .where(planifiee)
-            .returning({ id: P.id });
-          if (!r.length) return;
-          await writeAudit(tx, {
-            organizationId: p.organizationId,
-            userId: null,
-            action: "social.post_held",
-            entityType: "social_post",
-            entityId: p.id,
-            after: { status: "a_valider", reason: why === PHOTO_REMOVED ? "photo" : "calendar" },
-          });
-          await notify(tx, p.organizationId, await marketingManagers(p.organizationId, p.establishmentId, tx), {
-            kind: "social_a_valider",
-            establishmentId: p.establishmentId,
-            title: "Publication retenue avant son envoi",
-            body: `${why} Rien n'est parti.`,
-            href: `/reseaux-sociaux/${p.id}`,
-          });
-        });
-        out.waiting++;
-        return;
-      }
-    }
-    const reel = p.kind === "reel";
-    if (reel && !p.videoToken) {
-      await wait("Vidéo effacée ou incomplète : programmez-la de nouveau.");
-      return;
-    }
-    if (!reel && !p.hasImage && !p.mediaIds.length) {
-      await wait(
-        "Image pas encore dessinée : ouvrez le calendrier des réseaux sociaux sur un ordinateur ou une tablette pour la préparer.",
-      );
-      return;
-    }
-    if (!appUrl) {
-      await wait("Adresse publique du site inconnue (APP_URL) : Meta ne peut pas lire l'image.");
-      return;
-    }
-    const kind: Exclude<PostKind, "reel"> = isPostKind(p.kind) && p.kind !== "reel" ? p.kind : "post";
-    const count = p.mediaIds.length || 1;
-    const imageUrls = Array.from(
-      { length: count },
-      (_, i) => `${appUrl}/api/social/image/${p.publicToken}${i ? `?n=${i + 1}` : ""}`,
-    );
-    const { [SENDING]: interrompu, ...external } = p.external;
-    if (interrompu?.at && now.getTime() - Date.parse(interrompu.at) < SENDING_MINUTES * 60_000) {
-      out.waiting++;
-      return;
-    }
-    if (interrompu) external[doute(interrompu.id)] = interrompu;
-    const errors: string[] = [];
-    let retryable = false;
-    const videoUrl = reel ? `${appUrl}/api/social/video/${p.videoToken}` : "";
-    let pending = false;
-    let revoked = false;
-    for (const n of p.networks as SocialNetwork[]) {
-      if (external[n]) continue;
-      const reseau = n === "instagram" ? "Instagram" : "Facebook";
-      if (external[doute(n)]) {
-        errors.push(`${reseau} : ${UNCERTAIN}`);
-        continue;
-      }
-      // Réservée avant l'envoi. Annulée ou corrigée pendant l'envoi sur l'autre réseau : celui-ci n'est pas envoyé.
-      const [reservee] = await dbx
-        .update(P)
-        .set({ external: { ...external, [SENDING]: { id: n, at: new Date().toISOString() } } })
-        .where(planifiee)
-        .returning({ id: P.id });
-      if (!reservee) {
-        errors.push(`${reseau} : annulée ou modifiée avant l'envoi.`);
-        break;
-      }
-      try {
-        if (reel && n === "instagram") {
-          // Reel : Instagram prépare la vidéo ; conteneur gardé pour le passage suivant s'il n'est pas prêt.
-          const deja = external[REEL_CONTAINER];
-          const autreCompte = !!deja?.compte && deja.compte !== conn.igUserId;
-          const r = await publishInstagramReel(
-            conn,
-            videoUrl,
-            p.caption,
-            deja && !autreCompte
-              ? { id: deja.id, perime: !!deja.legende && deja.legende !== empreinte(p.caption) }
-              : null,
-            fetcher,
-            publishWait,
-          );
-          if ("pending" in r) {
-            external[REEL_CONTAINER] = {
-              id: r.pending,
-              legende: empreinte(p.caption),
-              ...(conn.igUserId ? { compte: conn.igUserId } : {}),
-            };
-            pending = true;
-          } else {
-            external[n] = r;
-            delete external[REEL_CONTAINER];
-          }
-        } else if (reel) external[n] = await publishFacebookVideo(conn, videoUrl, p.caption, fetcher);
-        else
-          external[n] =
-            n === "instagram"
-              ? await publishInstagram(
-                  conn,
-                  // Le fil refuse les photos trop hautes ou trop larges ; Facebook et les stories prennent tout.
-                  kind === "story"
-                    ? imageUrls
-                    : imageUrls.map((u) => `${u}${u.includes("?") ? "&" : "?"}cadre=instagram`),
-                  p.caption,
-                  kind,
-                  fetcher,
-                  publishWait,
-                )
-              : await publishFacebook(conn, imageUrls, p.caption, kind, fetcher);
-        // Gardé tout de suite : si le serveur s'arrête pendant le réseau suivant, celui-ci n'est pas publié une 2e fois.
-        if (external[n]) await dbx.update(P).set({ external }).where(eq(P.id, p.id));
-      } catch (e) {
-        const me = e instanceof MetaError ? e : new MetaError("Erreur technique pendant la publication.", true);
-        if (!(e instanceof MetaError)) console.error("[réseaux sociaux] publication", p.id, e);
-        // « Instagram : Instagram est en panne » : le réseau n'est nommé qu'une fois.
-        errors.push(me.message.startsWith(`${reseau} `) ? me.message : `${reseau} : ${me.message}`);
-        retryable ||= me.retryable;
-        revoked ||= me.revoked;
-        // Vidéo refusée ou expirée : relire le même conteneur échouerait toujours, le prochain essai en prépare un autre.
-        if ([REEL_EXPIRE, REEL_ILLISIBLE].includes(me.message)) delete external[REEL_CONTAINER];
-        if (me.message === UNCERTAIN) external[doute(n)] = { id: n, at: new Date().toISOString() };
-      }
-    }
-    /**
-     * La personne a annulé ou modifié la publication pendant l'envoi : sa version reste. On garde seulement ce qui est paru
-     * (ou en doute) ; une publication entièrement parue est « publiée », car elle est visible.
-     */
-    const garderParutions = () =>
-      dbx.transaction(async (tx) => {
-        const [cur] = await tx
-          .select({ status: P.status, networks: P.networks })
-          .from(P)
-          .where(eq(P.id, p.id))
-          .for("update");
-        if (!cur) return null;
-        const parue = cur.networks.some((n) => external[n]);
-        const status = cur.networks.every((n) => external[n])
-          ? "publie"
-          : cur.status !== "planifie" && parue
-            ? "partiel"
-            : cur.status;
-        await tx
-          .update(P)
-          .set({
-            external,
-            status,
-            ...(status === "planifie" ? {} : { lastError: errors.join(" · ") || null, updatedAt: new Date() }),
-            ...(status !== "planifie" && parue ? { publishedAt: now } : {}),
-          })
-          .where(eq(P.id, p.id));
-        return status;
-      });
-    // Vidéo encore en préparation chez Instagram (et rien en erreur) : pas un essai de plus, on repasse plus tard.
-    if (pending && !errors.length) {
-      const [gardee] = await dbx
-        .update(P)
-        .set({
-          external,
-          lastError: "Instagram prépare la vidéo : publication au prochain passage.",
-          updatedAt: new Date(),
-        })
-        .where(planifiee)
-        .returning({ id: P.id });
-      if (!gardee) await garderParutions();
-      out.waiting++;
-      return;
-    }
-    // Vidéo encore en préparation et l'autre réseau en erreur : elle n'est pas abandonnée (C12-054).
-    retryable ||= pending;
-    // Accès retiré par Facebook (tour 72) : la publication attend la nouvelle liaison, sans essai perdu ni échec un par un.
-    const lost = revoked && (await confirmMetaRevoked(p.organizationId, p.establishmentId, now, dbx, fetcher));
-    const attempts = lost ? p.attempts : p.attempts + 1;
-    const allDone = p.networks.every((n) => external[n]);
-    const anyDone = p.networks.some((n) => external[n]);
-    const prevu: SocialStatus = allDone
-      ? "publie"
-      : lost || (retryable && attempts < MAX_ATTEMPTS)
-        ? "planifie"
-        : anyDone
-          ? "partiel"
-          : "echec";
-    const [ecrite] = await dbx
-      .update(P)
-      .set({
-        external,
-        attempts,
-        status: prevu,
-        lastError: errors.join(" · ") || null,
-        publishedAt: anyDone ? now : null,
-        updatedAt: new Date(),
-      })
-      .where(planifiee)
-      .returning({ id: P.id });
-    const status = ecrite ? prevu : await garderParutions();
-    const enDoute = p.networks.some((n) => external[doute(n)]);
-    // Supprimée, ou annulée sans que rien ne soit paru : rien à signaler.
-    if (!status || (!ecrite && !anyDone && !enDoute)) return;
-    await writeAudit(dbx, {
-      organizationId: p.organizationId,
-      userId: null,
-      action: "social.post_publish",
-      entityType: "social_post",
-      entityId: p.id,
-      after: { status, networks: p.networks.filter((n) => external[n]), errors },
-    });
-    if (status === "publie") out.published++;
-    else if (status !== "planifie") {
-      out.failed++;
-      try {
-        await notify(dbx, p.organizationId, await marketingManagers(p.organizationId, p.establishmentId, dbx), {
-          kind: "social_echec",
-          establishmentId: p.establishmentId,
-          title: anyDone ? "Publication parue sur un seul réseau" : "Publication non parue",
-          body: errors.join(" · ") || "La publication n'a pas pu être envoyée.",
-          href: `/reseaux-sociaux/${p.id}`,
-        });
-      } catch (e) {
-        console.error("[réseaux sociaux] notification", e);
-      }
-    }
-  };
+  const out: Passe["out"] = { published: 0, waiting: 0, failed: 0, expired: late.expired };
+  const passe: Passe = { now, appUrl, dbx, fetcher, out };
   // Une publication en échec inattendu ne retient pas celles des autres restaurants (C12-038).
   const suite = chacun("publications");
   let faites = 0;
   for (const p of due) {
     if (faites - out.waiting >= SENDS_PER_PASS) break;
-    await suite.essayer(`publication ${p.id}`, () => publier(p.id), p.establishmentId);
+    await suite.essayer(`publication ${p.id}`, () => publier(p.id, aEnvoyer, passe), p.establishmentId);
     faites++;
   }
   suite.conclure();
