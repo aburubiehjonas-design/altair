@@ -33,7 +33,6 @@ import { saveOrderTemplate } from "@/lib/services/purchasing/order-templates";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
-import { todayParis } from "@/lib/web/scope";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, est2: string, sup: string, other: string, lait: string, oeufs: string, sel: string;
