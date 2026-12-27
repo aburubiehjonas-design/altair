@@ -3,7 +3,7 @@
  * le caractère nul et une moitié d'émoji (« 😀 » coupé en deux par une limite de longueur). Un seul de ces caractères dans une
  * fiche, un journal ou une réponse reçue faisait échouer tout l'enregistrement.
  */
-// Sans « (?<! » : ce fichier part aussi dans des écrans, et Safari 15 ne lit pas cette écriture (test anciens-ipad).
+// Aucune expression qui regarde en arrière : ce fichier part aussi dans des écrans, et Safari 15 ne sait pas la lire (test anciens-ipad).
 // Les paires « \\ » sont avalées d'abord : dans « \\u0000 », la barre est un vrai caractère et rien n'est à retirer.
 const NUL = /((?:\\\\)+)|\\u0000/g;
 const DEMI = /(^|[^\\])((?:\\\\)*)\\ud[89a-f][0-9a-f]{2}/g;
