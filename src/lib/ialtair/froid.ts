@@ -189,7 +189,7 @@ const SEULEMENT_UN_DEGRE = new RegExp(
 const ARRIVE_A = /(?<= |^)(?:arrivee?s?|livree?s?|recue?s?) a (moins )?(1?\d(?:,\d)?)$/;
 /** Un petit numéro (« frigo 2 ») désigne l'appareil. */
 const NOMBRE_SEUL = new RegExp(
-  `^(?:(?:le|la|mon|ma|notre|releve(?: du| de la)?) )?${APPAREIL} (moins )?([5-9]|[1-9]\\d|\\d{1,2},\\d)(?: (?:hier|ce|cette|soir|matin|midi|nuit))*$`,
+  `^(?:(?:le|la|mon|ma|notre|releve(?: du| de la)?) )?${APPAREIL} (?:(moins )(?=\\d)|)([5-9]|[1-9]\\d|\\d{1,2},\\d|(?<=moins )\\d)(?: (?:hier|ce|cette|soir|matin|midi|nuit))*$`,
 );
 /** Une vraie question, une alerte à régler ou un ordre : le degré n'y est pas un fait. */
 const PAS_UN_FAIT =
@@ -218,13 +218,15 @@ const SANS_APPAREIL: Definition = {
 
 /** « Température plat chaud 63 », « température de la blanquette 55 » : le produit et son degré, même sans « à » (CA15-189). */
 const PRODUIT_MESURE =
-  /^(?:la )?temperature (?:du |de la |de l |des |de |d )?([a-z]+(?: [a-z]+){0,3}?) (?:(?:est |etait )?a )?(moins )?(\d{1,2}(?:,\d)?)(?: ?(?:°c?|degres?|c))?$/;
+  /^(?:(?:la )?temperature (?:du |de la |de l |des |de |d )?|(?=.* moins \d))([a-z]+(?: [a-z]+){0,3}?) (?:(?:est |etait )?a )?(moins )?(\d{1,2}(?:,\d)?)(?: ?(?:°c?|degres?|c))?$/;
 /** Un lieu, un appareil, un liquide de travail, une date ou une vraie question : pas un produit à servir. */
 const PAS_UN_PLAT =
   /(?<= |^)(?:bars?|caves?|armoires?|saladettes?|timbres?|meubles?|tiroirs?|cellules?|reserves?|vitrines?|tours?|etuves?|bain marie|huiles?|friteuses?|bains?|fours?|eau|lave|rincage|lavage|salle|cuisine|terrasse|dehors|vins?|bieres?|cafes?|thes?|clim\w*|chauffe\w*|ballon|minimum|minimale|maximum|maximale|ideale?|conservation|cuisson|coeur|hier|demain|matin|midi|soir|semaine|le|ce|cette|depuis|numero|sonde|est|sont|etait|quelle?|combien|et|ou|a|en|pour|trop|relevee?s?)(?= |$)/;
 function produitMesure(dit: string): Definition | null {
   const m = PRODUIT_MESURE.exec(dit);
   if (!m || NOMME.test(m[1]!) || PAS_UN_PLAT.test(m[1]!)) return null;
+  // « Glace -20 », sans le mot « température » : seulement pour un aliment connu.
+  if (!dit.includes("temperature")) return verdict(m[1]!, `-${m[3]!.replace(",", ".")}`);
   const quoi = m[1]!;
   const degres = `${m[2] ? "-" : ""}${m[3]!.replace(",", ".")}`;
   const t = toDecimal(degres);
@@ -310,7 +312,7 @@ export function degreAnnonce(ecrit: string, avant?: string | null): Definition |
   return (
     suite && {
       ...suite,
-      texte: `Si vous parlez de ${formatTemperature(lu)} : ${suite.texte} Pour le relevé d'un appareil qui porte ce numéro, demandez « température du ${NOMME.exec(texte)![0]} ${seul[2]} ».`,
+      texte: `Si vous parlez de ${formatTemperature(lu)} : ${suite.texte}${seul[1] ? "" : ` Pour le relevé d'un appareil qui porte ce numéro, demandez « température du ${NOMME.exec(texte)![0]} ${seul[2]} ».`}`,
       certitude: "partielle",
     }
   );
