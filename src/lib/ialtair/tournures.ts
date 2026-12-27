@@ -282,6 +282,11 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
     /^(?:(?:combien|montant|total) (?:de |des ))?(?:les |mes )?remises? (?:de |des |par |en )?(?:cartes?|cb)(?: bancaires?)?( .+)?$/,
     (m) => `operations bancaires remises cartes${m[1] ?? ""}`,
   ],
+  // « Combien j'ai dépensé en banque en novembre » : ce qui en est sorti, et non le solde.
+  [
+    /^combien (?:est ce que )?(?:j ai|on a|nous avons|ai je|a t on) (?:depense|sorti|debite) (?:en banque|(?:de|sur) (?:la banque|le compte|mon compte))( .+)?$/,
+    (m) => `argent sorti${m[1] ?? ""}`,
+  ],
   // « Qu'est-ce qui est sorti de la banque hier », « montant des prélèvements du mois ».
   [
     /^(?:qu est ce qui|qu est ce qu il|quoi|que) (?:est|a ete) (?:sorti|parti|preleve|debite)(?: (?:de|sur|du) (?:la |ma |mon |le )?(?:banque|compte))?( .+)?$/,

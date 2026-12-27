@@ -39,6 +39,8 @@ const ORGANISMES = [
 /** « Remises de carte de novembre » : ce que la banque a versé pour les cartes, et non les remises faites aux clients. */
 const REMISES_CARTE = /(?<= |^)remises? cartes?(?= |$)/;
 const A_CLASSER = /(?<= |^)(?:a classer|(?:non|pas(?: encore)?) classees?|sans categorie)(?= |$)/;
+/** « Le dernier virement reçu » : cette opération, et non le total du mois. */
+const DERNIERE = /(?<= |^)derni(?:er|ere) (?:virement|prelevement|versement|mouvement|operation|remise)(?= |$)/;
 const LIENS_BANQUE = {
   pennylane: { href: "/banque/mouvements?voir=toutes", label: "Voir les opérations" },
   releves: { href: "/banque/operations", label: "Voir les opérations" },
@@ -139,7 +141,10 @@ async function dernierReleve(d: Demande): Promise<Bloc> {
 }
 
 async function mouvements(d: Demande): Promise<Bloc> {
-  const p = d.periode ?? lirePeriode("ce mois", d.today)!;
+  // La dernière opération peut dater d'avant ce mois : elle se cherche sur un an.
+  const derniere = DERNIERE.test(d.texte);
+  const lue = d.periode ?? lirePeriode(derniere ? "365 derniers jours" : "ce mois", d.today)!;
+  const p = derniere && !d.periode ? { ...lue, period: { ...lue.period, to: d.today } } : lue;
   const organisme = ORGANISMES.find((x) => x.question.test(d.texte));
   const lus = await lireMouvements(d, p.period);
   const toutes = aPlat(lus);
@@ -169,6 +174,7 @@ async function mouvements(d: Demande): Promise<Bloc> {
   const taille = (m: Money) => (m.isNegative() ? m.negate() : m);
   const grosse = /(?<= |^)plus (?:gros|grosse|grand|grande)s?(?= |$)/.test(d.texte) && lignes.length > 0;
   if (grosse) lignes.sort((a, b) => taille(b.montant).compare(taille(a.montant)));
+  const seule = derniere ? lignes[0] : undefined;
   const enTete = grosse
     ? `La plus grosse opération : ${formatEUR(taille(lignes[0]!.montant))}, le ${frDate(lignes[0]!.r.date)} (${lignes[0]!.r.label}). `
     : "";
@@ -191,19 +197,21 @@ async function mouvements(d: Demande): Promise<Bloc> {
             : "Mouvements bancaires",
     texte: !toutes.length
       ? "Aucune opération bancaire n'est connue sur cette période."
-      : organisme && !lignes.length
-        ? `Aucune opération bancaire ${entrant ? "reçue" : "versée"} ${organisme.dit} n'est connue sur cette période.`
-        : cartes
-          ? lignes.length
-            ? `${enTete}${formatEUR(recu)} de remises de carte, en ${pluriel(lignes.length, "opération")}.`
-            : "Aucune remise de carte n'est reconnue en banque sur cette période."
-          : entrant
-            ? `${enTete}${formatEUR(recu)} reçus en banque.`
-            : organisme
-              ? `${enTete}${formatEUR(sorti)} versés ${organisme.dit}, en ${pluriel(lignes.length, "opération")}.`
-              : sortant
-                ? `${enTete}${formatEUR(sorti)} sortis de la banque.`
-                : `${enTete}${formatEUR(recu)} reçus et ${formatEUR(sorti)} sortis de la banque.`,
+      : seule
+        ? `${formatEUR(taille(seule.montant))} ${seule.montant.isNegative() ? "sortis" : "reçus"} le ${frDate(seule.r.date)} (${seule.r.label}).`
+        : organisme && !lignes.length
+          ? `Aucune opération bancaire ${entrant ? "reçue" : "versée"} ${organisme.dit} n'est connue sur cette période.`
+          : cartes
+            ? lignes.length
+              ? `${enTete}${formatEUR(recu)} de remises de carte, en ${pluriel(lignes.length, "opération")}.`
+              : "Aucune remise de carte n'est reconnue en banque sur cette période."
+            : entrant
+              ? `${enTete}${formatEUR(recu)} reçus en banque.`
+              : organisme
+                ? `${enTete}${formatEUR(sorti)} versés ${organisme.dit}, en ${pluriel(lignes.length, "opération")}.`
+                : sortant
+                  ? `${enTete}${formatEUR(sorti)} sortis de la banque.`
+                  : `${enTete}${formatEUR(recu)} reçus et ${formatEUR(sorti)} sortis de la banque.`,
     chiffres: [],
     certitude: n ? "partielle" : "absente",
     ...tableauMouvements(d, lignes),

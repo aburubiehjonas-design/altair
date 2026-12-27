@@ -51,7 +51,7 @@ export function corrigerSujet(l: QuestionLue, today: string): Pick<Echange, "l" 
   // « Combien j'ai versé à l'URSSAF » : ce qui est parti de la banque, et non les prochaines échéances ;
   // « remises CB de novembre » : l'argent des cartes arrivé en banque, et non les ventes payées par carte.
   if (
-    /^(?:les |mes )?prelevements? (?:de l |des |d )?(?:urssaf|impots?)(?= |$)|^operations bancaires remises cartes(?= |$)/.test(
+    /^(?:quel (?:est|etait) )?(?:les |mes |le |mon )?(?:derniers? )?prelevements? (?:de l |des |d )?(?:urssaf|impots?)(?= |$)|^operations bancaires remises cartes(?= |$)/.test(
       l.texte,
     )
   )

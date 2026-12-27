@@ -218,6 +218,9 @@ describe("à classer et dernier relevé (C19-329)", () => {
   });
   it.each([
     ["qu'est-ce qui est sorti de la banque en novembre", "tresorerie", "3 750,00 € sortis de la banque."],
+    ["combien j'ai dépensé en banque en novembre", "tresorerie", "3 750,00 € sortis de la banque."],
+    ["le dernier virement reçu", "tresorerie", "900,00 € reçus le 06/12/2026 (REMISE CARTE)."],
+    ["quel est le dernier prélèvement de l'URSSAF", "tresorerie", "800,10 € sortis le 04/12/2026 (PRLV URSSAF)."],
     ["montant des prélèvements de novembre", "tresorerie", "3 750,00 € sortis de la banque."],
   ])("%s", async (q, sujet, texte) => {
     const b = await poser(R, q);
