@@ -1,7 +1,7 @@
 /** Dossier HACCP : registres tenus chaque jour (températures, réceptions, nettoyage, traçabilité). */
 import { type Block } from "@/lib/documents/pdf";
 import { fmtDateTime, fmtLabelTime } from "@/lib/format/date-heure";
-import { lateEntryText } from "@/lib/haccp/offline-time";
+import { entryNote } from "@/lib/haccp/offline-time";
 import {
   cleaningFrequencyLabel,
   equipmentKindLabel,
@@ -14,7 +14,7 @@ import {
 } from "@/lib/haccp/rules";
 import { allergenLabel } from "@/lib/recipes/allergens";
 import type { Period } from "@/lib/finance";
-import { serviceDay } from "@/lib/haccp/service-time";
+import { serviceDay, minutesEntamees } from "@/lib/haccp/service-time";
 import { composeAction, proposalValidated } from "@/lib/haccp/corrective-text";
 import { correctiveSourceLabel } from "@/lib/haccp/automation";
 import { decisionLabel, savedLineProblems } from "@/lib/services/haccp/haccp-livraisons";
@@ -107,7 +107,7 @@ export const temperatureBlocks = ({ readings, sensorDays }: DossierRows): Block[
               r.correctiveAction,
               r.comment,
               r.enteredOffline ? "saisi hors ligne" : null,
-              lateEntryText(r.readAt, r.createdAt)?.toUpperCase(),
+              entryNote(r.readAt, r.createdAt)?.toUpperCase(),
             ) + cancelled(r),
             by,
           ]),
@@ -231,17 +231,17 @@ export const productTempBlocks = ({ productTemps }: DossierRows): Block[] => [
             { label: "Résultat, action", width: 3 },
             { label: "Par", width: 1.4 },
           ],
-          rows: asc(productTemps).map(({ row: p, by }) => [
+          rows: asc(productTemps).map(({ row: p, by, endBy }) => [
             fmtDateTime(p.startAt),
             `${p.productLabel}\n${productTempKindLabel(p.kind)}`,
             t(p.startTemp),
             p.endAt
-              ? `${t(p.endTemp)} à ${fmtDateTime(p.endAt).slice(-5)} (${Math.round((new Date(p.endAt).getTime() - new Date(p.startAt).getTime()) / 60_000)} min)`
+              ? `${t(p.endTemp)} à ${fmtDateTime(p.endAt).slice(-5)} (${minutesEntamees(p.startAt, p.endAt)} min)`
               : p.status === "en_cours" && !p.cancelledAt
                 ? "en cours"
                 : "-",
             join(ok(p.conform), p.correctiveAction, p.comment) + cancelled(p),
-            by,
+            endBy && endBy !== by ? `${by}\nfin : ${endBy}` : by,
           ]),
         },
       ]
@@ -269,7 +269,8 @@ export const oilBlocks = ({ oils }: DossierRows): Block[] => [
             oilCheckKindLabel(c.kind).split(" (")[0]!,
             t(c.temperature),
             c.polarPct ? `${c.polarPct.replace(".", ",")} %` : "-",
-            join(ok(c.conform), c.correctiveAction, c.comment) + cancelled(c),
+            join(ok(c.conform), c.correctiveAction, c.comment, entryNote(c.checkedAt, c.createdAt)?.toUpperCase()) +
+              cancelled(c),
             by,
           ]),
         },
@@ -296,7 +297,7 @@ export const cleaningBlocks = ({ cleaning }: DossierRows): Block[] => [
             zone,
             task,
             cleaningFrequencyLabel(frequency),
-            join(r.comment, hasPhoto ? "photo" : null) + cancelled(r),
+            join(r.comment, hasPhoto ? "photo" : null, entryNote(r.doneAt, r.createdAt)?.toUpperCase()) + cancelled(r),
             by,
           ]),
         },
@@ -326,6 +327,7 @@ export const checklistBlocks = ({ checklists }: DossierRows): Block[] => [
               .map((a) => join(a.label, a.comment))
               // C01-301 : le commentaire général se lisait à l'écran, pas dans le dossier.
               .concat(r.comment ? [`Commentaire : ${r.comment}`] : [])
+              .concat(entryNote(r.doneAt, r.createdAt)?.toUpperCase() ?? [])
               .join("\n") || "-") + cancelled(r),
             by,
           ]),

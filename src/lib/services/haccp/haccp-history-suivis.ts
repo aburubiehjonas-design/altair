@@ -7,6 +7,7 @@ import { and, between, desc, eq, inArray, sql } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
 import { serviceDayBetween } from "@/lib/db/service-day";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { jourSeul } from "@/lib/format/date-heure";
 import type { Period } from "@/lib/finance";
 import { correctiveSourceLabel } from "@/lib/haccp/automation";
 import { kitchenLabelKindLabel } from "@/lib/haccp/kitchen-labels";
@@ -81,6 +82,7 @@ async function thawsAndWitnesses(org: string, ids: string[], period: Period, dbx
   return rows.map(({ k, est, by }): HistoryRow => ({
     id: k.id,
     at: k.producedAt,
+    hasTime: !jourSeul(k.producedAt),
     establishmentName: est,
     item: k.productLabel,
     detail: join(
