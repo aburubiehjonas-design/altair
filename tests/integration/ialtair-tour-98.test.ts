@@ -163,6 +163,29 @@ describe("tour 98", () => {
     expect(r.texte).not.toContain("trop chaud");
   });
 
+  it.each([
+    ["Le poisson surgelé est à -8", "trop chaud"],
+    ["Viande surgelée à -10", "trop chaud"],
+    ["Steaks hachés congelés -5", "trop chaud"],
+    ["Les poissons surgelés sont arrivés à -12 degrés", "Refusez le produit"],
+    ["Frites surgelées reçues à -10", "Refusez le produit"],
+    ["La viande du congélateur est à -8", "trop chaud"],
+    ["Le poisson surgelé est à -20", "dans la limite"],
+    ["Quelle température pour des steaks hachés surgelés ?", "−18 °C au plus"],
+  ])("%s : la limite du surgelé, quel que soit l'aliment (CA15-193)", async (question, dit) => {
+    const r = await dire(question);
+    expect(r.texte).toContain("Surgelés : −18 °C au plus");
+    expect(r.texte).toContain(dit);
+  });
+
+  it("donne les deux limites pour un degré négatif sans dire surgelé (CA15-193)", async () => {
+    const r = await dire("Poisson à -8");
+    expect(r.texte).toContain("Surgelé : −18 °C au plus. À −8 °C, c'est trop chaud");
+    expect(r.texte).toContain("Frais : 2 °C au plus");
+    expect(r.certitude).toBe("partielle");
+    expect((await dire("Le poisson décongelé est à 3 degrés")).texte).toContain("2 °C au plus");
+  });
+
   it("garde le relevé pour un appareil", async () => {
     for (const q of ["Température du frigo 2", "Température de la cave 12", "Température du bar 4"])
       expect((await dire(q)).sujet).not.toBe("definition");
