@@ -18,9 +18,10 @@ import {
   retryFailedMails,
 } from "@/lib/services/core/mail-envoi";
 import { nextMailRetryMs } from "@/lib/services/core/notification-envois";
-import { planningMail } from "@/lib/mail/messages";
+import { absenceRequestMail, planningMail } from "@/lib/mail/messages";
 import { PAST_REASON } from "@/lib/services/core/mail-perimes";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { connectMailbox } from "@/lib/services/account/connect";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -563,6 +564,81 @@ describe("sujet passé pendant que l'e-mail attendait (C16-176 à C16-178)", () 
     expect(await deliverOutbox(A.org.id, db, late)).toEqual({ sent: 4, failed: 0 });
     expect(await states(ids)).toEqual(["echec", "echec", "envoye", "envoye", "envoye", "envoye"]);
     expect((await row(ids[0]!)).lastError).toBe(PAST_REASON.planning);
+  });
+
+  it("demande d'avoir réglée entre-temps : le fournisseur n'est pas relancé (C16-287)", async () => {
+    const supplier = await createSupplier(A.ctx, { name: "Marée Durand", email: "avoir@maree.example" });
+    const ids: string[] = [];
+    const states5 = ["accepted", "refused", "cancelled", "sent", "partial"];
+    for (const [i, status] of states5.entries()) {
+      const number = `DA-2027-000${i + 1}`;
+      await db.insert(schema.creditRequests).values({
+        organizationId: A.org.id,
+        establishmentId: est,
+        supplierId: supplier.id,
+        number,
+        status,
+        requestDate: "2027-03-01",
+        totalHt: "10.00",
+        createdBy: A.userId,
+      });
+      const id = await wait("demande_avoir", "avoir@maree.example", "2027-03-10T16:00:00Z");
+      await db
+        .update(schema.emailOutbox)
+        .set({ subject: `${i % 2 ? "" : "Relance : "}Demande d'avoir ${number} — Relance — commande BC-2027-0009` })
+        .where(eq(schema.emailOutbox.id, id));
+      ids.push(id);
+    }
+    expect(await deliverOutbox(A.org.id, db, late)).toEqual({ sent: 2, failed: 0 });
+    expect(await states(ids)).toEqual(["echec", "echec", "echec", "envoye", "envoye"]);
+    expect((await row(ids[0]!)).lastError).toBe(PAST_REASON.credit);
+  });
+
+  it("demande d'absence retirée ou déjà traitée : le restaurant ne la reçoit plus (C16-289)", async () => {
+    let count = 0;
+    const ask = async (firstName: string, statuses: string[]) => {
+      const [e] = await db
+        .insert(schema.employees)
+        .values({
+          organizationId: A.org.id,
+          establishmentId: est,
+          team: "salle",
+          registryNumber: 900 + ++count,
+          firstName,
+          birthName: "D'Avis",
+          lastName: "D'Avis",
+        })
+        .returning();
+      for (const status of statuses)
+        await db.insert(schema.absenceRequests).values({
+          organizationId: A.org.id,
+          establishmentId: est,
+          employeeId: e!.id,
+          kind: "conge_paye",
+          startDate: "2027-04-01",
+          endDate: "2027-04-02",
+          status,
+          createdBy: A.userId,
+        });
+      const id = await wait("absence_demande", "direction@resto.example", "2027-03-10T16:00:00Z");
+      const { subject } = absenceRequestMail({
+        employee: `${firstName} D'Avis`,
+        what: "du 01/04 au 02/04",
+        comment: null,
+        link: "https://altair.test/planning/absences",
+        sender: "Relance",
+      });
+      await db.update(schema.emailOutbox).set({ subject }).where(eq(schema.emailOutbox.id, id));
+      return id;
+    };
+    const ids = [
+      await ask("Ines", ["annulee"]),
+      await ask("Omar", ["acceptee"]),
+      await ask("Lina", ["annulee", "en_attente"]),
+    ];
+    expect(await deliverOutbox(A.org.id, db, late)).toEqual({ sent: 1, failed: 0 });
+    expect(await states(ids)).toEqual(["echec", "echec", "envoye"]);
+    expect((await row(ids[0]!)).lastError).toBe(PAST_REASON.absence);
   });
 
   it("code de signature : plus après 15 minutes, et il ne reste pas en base", async () => {
