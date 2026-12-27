@@ -1,5 +1,5 @@
 /** Détail des congés : absences comptées et repos compensateur. */
-import { cpDayValue, fmtDays, fmtRestHours } from "@/lib/team/leave";
+import { CP_NOT_ACCRUING, cpDayValue, fmtDays, fmtRestHours } from "@/lib/team/leave";
 import { absenceLabel } from "@/lib/team/planning";
 import { HIDDEN_ABSENCE } from "@/lib/team/absence-privacy";
 import { Card, CardTitle } from "@/components/ui/primitives";
@@ -21,7 +21,8 @@ export function AbsencesComptees({
       <CardTitle hint="d'après le planning (demandes acceptées comprises)">Congés et absences comptés</CardTitle>
       {!leaves.length ? (
         <p className="text-sm text-muted">
-          Aucun CP, repos compensateur, congé sans solde ni arrêt maladie au planning sur les deux dernières périodes.
+          Aucun congé payé, repos compensateur, arrêt maladie ni absence sans droit à congés payés au planning sur les
+          deux dernières périodes.
         </p>
       ) : (
         <ul className="max-h-96 divide-y divide-border overflow-y-auto text-sm">
@@ -38,8 +39,8 @@ export function AbsencesComptees({
                     : `${fmtDays(cpDayValue(a, unit).toFixed(2))}${a.date > today ? " · à venir" : ""}`
                   : a.kind === "recuperation"
                     ? "repos compensateur"
-                    : a.kind === "sans_solde"
-                      ? "réduit l'acquisition"
+                    : CP_NOT_ACCRUING.has(a.kind)
+                      ? "n'ouvre pas de congés payés"
                       : (a.kind as string) === HIDDEN_ABSENCE
                         ? "motif réservé à la direction et aux RH"
                         : "acquisition réduite (2 j/mois)"}

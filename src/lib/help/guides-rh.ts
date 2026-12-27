@@ -264,7 +264,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Touchez le nom du salarié, puis l'onglet « Contrats ».",
       "Ouvrez « Actions », puis touchez « Terminer le contrat ».",
-      "Indiquez le motif et le dernier jour travaillé. ALTAIR rappelle le préavis de la convention HCR.",
+      "Indiquez le motif et le dernier jour travaillé. ALTAIR rappelle le préavis. Un message rouge ? Le salarié est protégé : voyez un conseil avant tout licenciement.",
       "Touchez « Enregistrer la fin de contrat ».",
       "Touchez « Préparer les documents de sortie ». Des shifts restent après son départ ? Touchez « Ouvrir cette semaine ».",
     ],

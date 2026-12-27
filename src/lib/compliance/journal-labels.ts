@@ -275,6 +275,9 @@ export function moduleLabel(code: JournalModule): string {
 
 /** Libellés exacts : actions fréquentes ou dont le sens ne se déduit pas des mots du code. */
 const EXACT: Record<string, string> = {
+  "sales.product_recipe.set": "produit vendu associé à une fiche technique",
+  "sales.product_recipe.ignore": "produit vendu mis hors stock",
+  "sales.product_recipe.delete": "lien entre un produit vendu et sa fiche supprimé",
   // Actions affichées « … : autre action » avant l'audit 360° (chantier 11, lot 13).
   "onboarding.step_skip": "Mise en place : étape passée",
   "onboarding.step_unskip": "Mise en place : étape reprise",
@@ -606,6 +609,7 @@ const EXACT: Record<string, string> = {
   "platform.client_rename": "Compte client renommé",
   "platform.db_view": "Base de données consultée",
   "platform.data_room_export": "Chiffres clés exportés",
+  "platform.client_list_export": "Liste des clients téléchargée",
   "platform.client_delete_planned": "Suppression du client programmée",
   "platform.client_delete_cancel": "Suppression du client annulée",
   "platform.cost_add": "Coût d'ALTAIR ajouté",

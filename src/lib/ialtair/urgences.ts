@@ -170,7 +170,7 @@ const URGENCES: readonly RegleDite[] = [
   },
   {
     si: [mots("gaz"), mots("sent|sentent|pue|puent|odeurs?|fuites?|fuit|fuient|siffle|echappe\\w*|reste ouvert")],
-    sauf: mots("factures?|prix|combien|contrat|fournisseurs?|consomm\\w*"),
+    sauf: mots("factures?|prix|combien|contrat|fournisseurs?|consomm\\w*|rouvr\\w*|reouvr\\w*"),
     dit: {
       titre: "Odeur de gaz",
       texte:

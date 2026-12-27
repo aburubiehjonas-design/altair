@@ -23,7 +23,7 @@ import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
 import { sealFileData } from "@/lib/team/file-crypt";
-import { MAX_FILE_BYTES, sniffMime } from "@/lib/services/team/employee-commun";
+import { employeesWithAccess, MAX_FILE_BYTES, sniffMime } from "@/lib/services/team/employee-commun";
 import {
   PASS_KIND_CODES,
   TRANSPORT_STATUSES,
@@ -581,7 +581,7 @@ export async function sendTransportRequests(
   let sent = 0,
     skipped = 0,
     noAccess = 0;
-  const reachable = await withAccess(
+  const reachable = await employeesWithAccess(
     ctx.organizationId,
     targets.map((t) => t.employeeId),
     dbx,
@@ -637,23 +637,6 @@ export async function sendTransportRequests(
     else skipped++;
   }
   return { sent, skipped, noAccess };
-}
-
-/**
- * Salariés qui ouvrent Mon espace. Pour les autres, rien n'est noté comme demandé (C16-215) : la page disait « Demande envoyée »
- * alors que personne n'avait rien reçu, et la demande ne repartait plus du mois.
- */
-async function withAccess(organizationId: string, employeeIds: string[], dbx: DB): Promise<Set<string>> {
-  if (!employeeIds.length) return new Set();
-  const E = schema.employees,
-    M = schema.memberships;
-  const rows = await dbx
-    .select({ id: E.id })
-    .from(E)
-    .innerJoin(M, and(eq(M.userId, E.userId), eq(M.organizationId, E.organizationId)))
-    .innerJoin(schema.users, and(eq(schema.users.id, M.userId), isNull(schema.users.disabledAt)))
-    .where(and(eq(E.organizationId, organizationId), inArray(E.id, employeeIds)));
-  return new Set(rows.map((r) => r.id));
 }
 
 /** Délai avant la seconde relance automatique d'une demande restée sans réponse (audit RH du 21/12, RH-15). */
@@ -712,7 +695,7 @@ export async function sendTransportSecondReminders(
       .map((a) => a.entityId),
   );
   let sent = 0;
-  const reachable = await withAccess(
+  const reachable = await employeesWithAccess(
     ctx.organizationId,
     old.map((o) => o.employeeId),
     dbx,

@@ -489,7 +489,6 @@ async function upsertMapping(
   label: string,
   recipeId: string | null,
   portionsPerSale: string | null,
-  action: string,
   code: string | null | undefined,
   dbx: DB,
   scope: MappingScope = "toujours",
@@ -533,7 +532,7 @@ async function upsertMapping(
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
-      action,
+      action: recipeId === null ? "sales.product_recipe.ignore" : "sales.product_recipe.set",
       entityType: "sales_product_recipe",
       entityId: row!.id,
       before: before
@@ -553,8 +552,27 @@ async function upsertMapping(
         ...(keptUntil ? { previousValidUntil: keptUntil } : {}),
       },
     });
-    return row!;
+    // Association supprimée puis refaite : les ventes d'avant la suppression gardent l'ancienne, l'écran le dit (C03-333).
+    const H = schema.salesProductRecipeHistory;
+    const [older] = before
+      ? []
+      : await tx
+          .select({ v: max(H.validUntil) })
+          .from(H)
+          .where(and(eq(H.organizationId, ctx.organizationId), eq(H.matchKey, key)));
+    return { ...row!, olderUntil: older?.v ?? null };
   });
+}
+
+/** Correspondance déjà enregistrée pour ce libellé, ou texte vide. */
+export async function mappingIdOf(ctx: AccessContext, label: string, dbx: DB = defaultDb): Promise<string> {
+  assertOrgWide(ctx);
+  const M = schema.salesProductRecipes;
+  const [m] = await dbx
+    .select({ id: M.id })
+    .from(M)
+    .where(and(eq(M.organizationId, ctx.organizationId), eq(M.matchKey, normalizeLabelKey(label))));
+  return m?.id ?? "";
 }
 
 /** Associe un produit vendu à une fiche (non archivée) de l'organisation. Remplace la correspondance existante. */
@@ -585,7 +603,6 @@ export async function setProductMapping(
     label,
     r.id,
     parsePortionsPerSale(input.portionsPerSale),
-    "sales.product_recipe.set",
     input.code === undefined ? undefined : parseArticleCode(input.code),
     dbx,
     input.scope,
@@ -606,7 +623,6 @@ export async function ignoreProduct(
     cleanLabel(rawLabel),
     null,
     null,
-    "sales.product_recipe.ignore",
     code === undefined ? undefined : parseArticleCode(code),
     dbx,
     scope,

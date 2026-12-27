@@ -1,12 +1,14 @@
 import Link from "next/link";
-import { Mail } from "lucide-react";
+import { Mail, Phone } from "lucide-react";
 import { Card, CardTitle } from "@/components/ui/primitives";
+import { formatPhone } from "@/lib/contact";
 import { formatSiret } from "@/lib/platform/assistance";
 import type { FicheClient } from "./fiche-donnees";
 
 /** Qui appeler : le propriétaire, les sociétés et les groupes du client. */
 export function QuiAppeler({ c, owner }: Pick<FicheClient, "c" | "owner">) {
   const groups = [...new Map(c.establishments.flatMap((e) => e.groups).map((g) => [g.id, g])).values()];
+  const phones = c.establishments.filter((e) => e.contactPhone);
   return (
     <Card data-fiche-contact>
       <CardTitle hint="Pour rappeler le restaurant">Qui appeler</CardTitle>
@@ -24,6 +26,25 @@ export function QuiAppeler({ c, owner }: Pick<FicheClient, "c" | "owner">) {
                 {owner.email}
               </a>
             </dd>
+          )}
+        </div>
+        <div data-fiche-telephones>
+          <dt className="text-xs text-muted">Téléphone</dt>
+          {phones.length === 0 ? (
+            <dd className="text-muted">Donnée manquante</dd>
+          ) : (
+            phones.map((e) => (
+              <dd key={e.id}>
+                <a
+                  href={`tel:${e.contactPhone}`}
+                  className="inline-flex min-h-8 items-center gap-1 text-accent hover:underline pointer-coarse:min-h-11"
+                >
+                  <Phone className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                  {formatPhone(e.contactPhone!)}
+                </a>
+                {c.establishments.length > 1 && <span className="ml-2 text-xs text-muted">{e.name}</span>}
+              </dd>
+            ))
           )}
         </div>
         <div>

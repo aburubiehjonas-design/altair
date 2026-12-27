@@ -953,7 +953,7 @@ export async function generateToEmployeeFiles(
   return uploadEmployeeFile(
     ctx,
     e.id,
-    { category, title, fileName, bytes, visibleToEmployee: input.visibleToEmployee ?? false },
+    { category, title, fileName, bytes, visibleToEmployee: input.visibleToEmployee ?? false, announce: true },
     dbx,
   );
 }

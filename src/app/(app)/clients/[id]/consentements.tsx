@@ -4,6 +4,7 @@ import { channelProof } from "@/lib/reservations/consent-proof";
 import { CONSENT_SOURCES, consentSourceLabel } from "@/lib/services/reservations/customers";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { ActionForm } from "@/components/ui/action-form";
+import { OpenedSince } from "@/components/ui/opened-since";
 import { Card, Label } from "@/components/ui/primitives";
 import { fmtDateTime } from "@/lib/format/date-heure";
 import { consentAction } from "../actions";
@@ -42,6 +43,7 @@ export function Consentements({ c, canManage }: { c: Client; canManage: boolean 
             submit="Enregistrer les consentements"
             buttonClass={`${btn} w-full border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2`}
           >
+            <OpenedSince />
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
