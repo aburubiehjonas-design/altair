@@ -6,7 +6,7 @@ import { centsLabel } from "@/lib/billing/pricing";
 import { RESTAURANT_STYLES } from "@/lib/etablissement/style";
 import { pluriel } from "@/lib/format/pluriel";
 import { PACK_LABEL, isPackCode } from "@/lib/modules/packs";
-import { GOOGLE_ACTIONS } from "@/lib/platform/promotion-kit";
+import { promoTitle } from "@/lib/platform/promotion-kit";
 
 export const ADMIN_JOURNAL_KINDS = [
   { key: "actions", label: "Toutes les actions" },
@@ -135,7 +135,7 @@ const WHAT: Record<string, (b: Fields, a: Fields, entityId: string | null) => st
 const steps = (now: unknown, before: unknown) =>
   Object.keys(fields(now))
     .filter((k) => !(k in fields(before)))
-    .map((k) => GOOGLE_ACTIONS.find((x) => x.id === k)?.title ?? k)
+    .map((k) => promoTitle(k) ?? k)
     .join(", ") || null;
 
 /** Précision d'une ligne : le motif d'abord, sinon le nom avant → après, sinon la cible. Jamais une donnée personnelle. */
