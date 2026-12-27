@@ -23,6 +23,7 @@ import {
   type Reponseur,
   avecNomsProches,
 } from "@/lib/services/steering/ialtair-commun";
+import { normaliser } from "@/lib/ialtair/texte";
 import { frDate } from "@/lib/services/steering/ialtair-finance-commun";
 
 /* ───────── Banque et factures ───────── */
@@ -43,7 +44,7 @@ async function mouvements(d: Demande): Promise<Bloc> {
     sorti = Money.sum(lus.map((x) => Money.of(x.t.outflow))).negate();
   // Le sens demandé seulement ; sans précision, les deux.
   const entrant = /(?<= |^)(?:recus?|entrants?|entrees?|encaisses?|entre|arrives?|versements?)(?= |$)/.test(d.texte),
-    sortant = /(?<= |^)(?:sortants?|sorties?|emis|prelevements?)(?= |$)/.test(d.texte) && !entrant;
+    sortant = /(?<= |^)(?:sortants?|sortie?s?|partie?s?|emis|prelevements?)(?= |$)/.test(d.texte) && !entrant;
   const lignes = lus
     .flatMap(({ s, t }) => t.rows.map((r) => ({ s, r, montant: Money.of(r.amount) })))
     .filter(({ montant }) => (entrant ? !montant.isNegative() : sortant ? montant.isNegative() : true))
@@ -205,13 +206,14 @@ async function sortiesPrevues(d: Demande): Promise<Bloc | null> {
   const dedans = sorties
     .filter(({ x }) => !x.overdue && x.date >= from && x.date <= bornes.to)
     .sort((a, b) => a.x.date.localeCompare(b.x.date) || b.montant.compare(a.montant));
+  const plusGrosse = [...dedans].sort((a, b) => b.montant.compare(a.montant))[0]!;
   const retard = sorties.filter(({ x }) => x.overdue);
   const manques = [...new Set(lus.flatMap(({ t }) => t.missingOutflows))];
   return blocChiffres("tresorerie", d, null, {
     titre: "Sorties d'argent prévues",
     portee: `${periodeTexte({ from, to: bornes.to })} · ${d.sites.length > 1 ? "tous les établissements" : d.sites[0]!.name}`,
     texte: dedans.length
-      ? `Environ ${formatEUR(Money.sum(dedans.map((x) => x.montant)))} à sortir, en ${pluriel(dedans.length, "paiement")}.`
+      ? `Environ ${formatEUR(Money.sum(dedans.map((x) => x.montant)))} à sortir, en ${pluriel(dedans.length, "paiement")}.${dedans.length > 1 ? ` Le plus gros : ${plusGrosse.x.label}, ${formatEUR(plusGrosse.montant)}.` : ""}`
       : "Je ne connais aucun paiement à venir sur ces jours.",
     points: retard.length
       ? [
@@ -256,6 +258,13 @@ export const tresorerie: Reponseur = async (d) => {
     const b = await rentreesPrevues(d);
     if (b) return b;
   }
+  // « Combien d'argent est sorti ce mois-ci ? » : ce qui est déjà parti, et non ce qui reste à payer (C15-946).
+  if (
+    /(?<= |^)(?:est|sont|a) (?:deja )?(?:sortie?s?|partie?s?)(?= |$)/.test(normaliser(`${d.ecrit} ${d.texte}`)) &&
+    d.periode &&
+    d.periode.entiere.from <= d.today
+  )
+    return mouvements(d);
   if (SORTIES_PREVUES.test(d.texte)) {
     const b = await sortiesPrevues(d);
     if (b) return b;

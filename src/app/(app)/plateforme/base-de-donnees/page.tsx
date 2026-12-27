@@ -6,6 +6,9 @@ import { dbOverview } from "@/lib/services/platform/db-explorer";
 import { DB_DOMAINS, domainLabel } from "@/lib/platform/db-catalog";
 import { Badge, Card, CardTitle, Input, Select, buttonClass, tableClass } from "@/components/ui/primitives";
 import { PhoneFold } from "@/components/ui/phone-fold";
+import { loadTableRoles } from "@/lib/platform/code-map";
+import { shortRole } from "@/lib/platform/table-roles";
+import { trouveMots } from "@/lib/format/sans-accent";
 import { READ_ONLY_NOTE, bytes, num } from "./format";
 import { pageParam, param } from "@/lib/web/params";
 import { pluriel } from "@/lib/format/pluriel";
@@ -33,14 +36,14 @@ export default async function DatabasePage({
   const raw = await searchParams;
   // Paramètre répété (« ?q=a&q=b ») : le premier compte, plus d'erreur 500 (C14-002).
   const sp = Object.fromEntries(KEYS.map((k) => [k, param(raw[k])])) as Record<(typeof KEYS)[number], string>;
-  const o = await dbOverview(s.user.id);
+  const [o, roles] = await Promise.all([dbOverview(s.user.id), loadTableRoles()]);
   const maxBytes = Math.max(1, ...o.domains.map((d) => d.bytes));
-  const q = sp.q.trim().toLowerCase();
+  const q = sp.q.trim();
   const tri = sp.tri === "nom" || sp.tri === "lignes" ? sp.tri : "taille";
   const list = o.tables
     .filter((t) => !sp.domaine || t.domain === sp.domaine)
     .filter((t) => sp.perso !== "1" || t.personal > 0)
-    .filter((t) => !q || t.name.includes(q))
+    .filter((t) => !q || t.name.includes(q.toLowerCase()) || trouveMots(roles[t.name], q))
     .sort((a, b) =>
       tri === "nom" ? a.name.localeCompare(b.name) : tri === "lignes" ? b.rows - a.rows : b.bytes - a.bytes,
     );
@@ -152,13 +155,13 @@ export default async function DatabasePage({
               </Select>
             </label>
             <label className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-1 text-meta text-muted">
-              Nom
-              <Input name="q" defaultValue={sp.q} placeholder="ex. purchase" className="w-44 max-w-full" />
+              Nom ou rôle
+              <Input name="q" defaultValue={sp.q} placeholder="ex. facture" className="w-44 max-w-full" />
             </label>
             <label className="flex h-10 items-center gap-2 text-sm text-fg">
               <input type="checkbox" name="perso" value="1" defaultChecked={sp.perso === "1"} /> Données personnelles
             </label>
-            <button className={buttonClass("secondary", "sm")} type="submit">
+            <button className={buttonClass("secondary")} type="submit">
               Filtrer
             </button>
             <span className="ml-auto text-meta text-muted">{pluriel(num(list.length), "table")}</span>
@@ -169,6 +172,11 @@ export default async function DatabasePage({
               <li key={t.name}>
                 <Link href={`/plateforme/base-de-donnees/${t.name}`} className="block min-h-11 py-2">
                   <span className="block break-words text-sm font-medium text-accent">{t.name}</span>
+                  {roles[t.name] ? (
+                    <span className="block text-sm text-fg" data-db-role>
+                      {shortRole(roles[t.name]!)}
+                    </span>
+                  ) : null}
                   <span className="block text-xs text-muted">
                     {[
                       domainLabel(t.domain),
@@ -220,6 +228,11 @@ export default async function DatabasePage({
                       >
                         {t.name}
                       </Link>
+                      {roles[t.name] ? (
+                        <span className="block max-w-md text-xs text-muted" data-db-role>
+                          {shortRole(roles[t.name]!)}
+                        </span>
+                      ) : null}
                     </td>
                     <td className="text-muted">{domainLabel(t.domain)}</td>
                     <td className="text-right tabular-nums">≈ {num(t.rows)}</td>

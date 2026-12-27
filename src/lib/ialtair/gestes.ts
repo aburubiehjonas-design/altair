@@ -99,7 +99,12 @@ export function guidesPour(
   /** Mots que l'Aide n'a pas à connaître : les prénoms de l'équipe. */
   noms: (mot: string) => boolean = () => false,
 ): HelpGuide[] {
-  const trouve = searchHelp(question, guides, 3);
+  // « Répondre à un avis » en vise un seul, pas l'envoi groupé des réponses en retard.
+  const cherche = question.replace(
+    /(repondre a (?:un|mon|cet|l)) avis(?: (?:positif|google))?(?= |$)(?! client)/,
+    "$1 avis client",
+  );
+  const trouve = searchHelp(cherche, guides, 3);
   if (trouve.offTopic || trouve.missing || trouve.unknown.some((m) => !noms(m))) return [];
   const utiles = trouve.guides.filter((g) => !EN_ROND.has(g.slug));
   // « Comment imprimer le planning ? » : le geste du gérant avant celui du salarié, sauf s'il parle de ses propres horaires.

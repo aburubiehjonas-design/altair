@@ -232,6 +232,9 @@ export type Post = {
   link: string;
 };
 
+/** Repère d'une publication parmi les actions cochées (« post-1-lundi »). */
+export const postId = (p: Pick<Post, "week" | "day">) => `post-${p.week}-${p.day.toLowerCase()}`;
+
 /** Quatre semaines de publications prêtes à copier (trois par semaine). */
 export const POSTS: Post[] = [
   {
@@ -710,3 +713,10 @@ export const ADS_STEPS: { title: string; detail: string; href?: string }[] = [
     detail: "Puis garder les mots-clés qui amènent des inscriptions, couper ceux qui ne coûtent que des clics.",
   },
 ];
+
+/** Titre d'une action cochée : action Google ou publication du calendrier. */
+export function promoTitle(id: string): string | null {
+  const post = POSTS.find((p) => postId(p) === id);
+  if (post) return `Publication de la semaine ${post.week}, ${post.day.toLowerCase()}`;
+  return GOOGLE_ACTIONS.find((a) => a.id === id)?.title ?? null;
+}

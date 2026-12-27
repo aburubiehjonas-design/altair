@@ -26,6 +26,12 @@ const enBref = (question: string, blocs: Bloc[]): Bloc[] =>
     ? blocs.slice(0, 1)
     : blocs;
 
+/** Deux sujets lus dans la même question peuvent mener à la même réponse : elle ne se dit qu'une fois. */
+const sansDoublon = (blocs: Bloc[]): Bloc[] =>
+  blocs.filter(
+    (b, i) => blocs.findIndex((x) => x.titre === b.titre && x.texte === b.texte && x.portee === b.portee) === i,
+  );
+
 /** Range les réponses, propose la suite et garde le contexte de la prochaine question. */
 export function conclure(
   e: Echange,
@@ -59,7 +65,7 @@ export function conclure(
       motsEcrits,
       direTendance(
         e.suiteLue ?? motsEcrits,
-        direPaiement(motsEcrits, enBref(motsEcrits, blocs.flat()).map(sansRedite)),
+        direPaiement(motsEcrits, enBref(motsEcrits, sansDoublon(blocs.flat())).map(sansRedite)),
       ),
     ),
   );

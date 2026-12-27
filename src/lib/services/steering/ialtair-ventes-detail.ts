@@ -431,7 +431,8 @@ export const meilleuresVentes: Reponseur = async (d) => {
   const liste = moins
     ? (await moinsVendus(d, p.period, n)).map((x) => [x.nom, x.quantite, x.ht, x.part])
     : m.topProducts.rows
-        .filter((r) => r.ht.value !== null)
+        // Un café offert n'est pas une meilleure vente, sauf si l'on compte les quantités.
+        .filter((r) => r.ht.value !== null && (enQuantite || toDecimal(r.ht.value).gt(0)))
         .sort((a, b) =>
           enQuantite ? toDecimal(b.quantity?.value ?? "0").comparedTo(toDecimal(a.quantity?.value ?? "0")) : 0,
         )

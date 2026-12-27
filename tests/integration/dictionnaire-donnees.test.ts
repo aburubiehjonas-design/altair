@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
-import { buildDictionary, DICTIONARY_DIR, readSchemaSource, tableRoles } from "../../scripts/dictionnaire-donnees";
+import { buildDictionary, DICTIONARY_DIR, readSchemaSource } from "../../scripts/dictionnaire-donnees";
+import { tableRoles } from "@/lib/platform/table-roles";
 import { resetTestDatabase } from "./helpers";
 
 /**
