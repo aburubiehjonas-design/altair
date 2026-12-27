@@ -26,7 +26,6 @@ import {
   lostText,
   whoIsOn,
   customerHurt,
-  someoneInDanger,
   someoneHurt,
 } from "./search-rules";
 import type { GlossaryTerm, HelpGuide } from "./types";
@@ -420,11 +419,6 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
   },
   {
     words: [],
-    when: someoneInDanger,
-    text: "Appelez tout de suite le 15 ou le 112, et suivez ce qu'on vous dit au téléphone. Ensuite, notez l'heure et les témoins. Si c'est un salarié, l'accident du travail se déclare sous 48 heures.",
-  },
-  {
-    words: [],
     when: customerHurt,
     text: "ALTAIR ne déclare pas l'accident d'un client. En cas d'urgence, appelez le 15 ou le 112. Notez ensuite la date, l'heure, les témoins et ses coordonnées, puis prévenez l'assurance du restaurant sous 5 jours.",
   },
@@ -697,11 +691,6 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
 ];
 /** Questions d'un salarié qui se règlent avec son responsable : l'aide de Mon espace le dit tout de suite. */
 export const SALARIE_ANSWERS: readonly Answer[] = [
-  {
-    words: [],
-    when: someoneInDanger,
-    text: "Appelez tout de suite le 15 ou le 112, et suivez ce qu'on vous dit au téléphone. Prévenez aussi votre responsable.",
-  },
   {
     // Tour 98 : la durée vient de `sessionTtlMs` (services/core/auth.ts) : quelques heures dans un navigateur, 30 à 90 jours dans l'application.
     words: [
