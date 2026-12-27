@@ -5,6 +5,7 @@
  */
 import { and, asc, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
+import { parAffichage } from "@/lib/cache/par-affichage";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
@@ -121,11 +122,13 @@ export interface ContactLead {
 
 /** Modules ouverts sur le compte. */
 export async function openPacks(ctx: AccessContext, dbx: DB): Promise<readonly string[]> {
-  const [org] = await dbx
-    .select({ modulePacks: schema.organizations.modulePacks })
-    .from(schema.organizations)
-    .where(eq(schema.organizations.id, ctx.organizationId));
-  return viewOf(org ?? { modulePacks: null }).packs;
+  return parAffichage(dbx, ["modules ouverts", ctx.organizationId], async () => {
+    const [org] = await dbx
+      .select({ modulePacks: schema.organizations.modulePacks })
+      .from(schema.organizations)
+      .where(eq(schema.organizations.id, ctx.organizationId));
+    return viewOf(org ?? { modulePacks: null }).packs;
+  });
 }
 
 export async function contactDirectory(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
