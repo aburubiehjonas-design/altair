@@ -19,7 +19,7 @@ const RAISONS: Record<string, string> = {
     "les deux lignes parlent de deux établissements ou de deux étapes",
   "marketing/social-connexion.ts saveMetaConnectionUneFois": "appel à Meta entre l'enregistrement et le résultat",
   "marketing/social-connexion.ts activeConnection": "Instagram retrouvé seul : la ligne ne fait que le signaler",
-  "marketing/social-envoi.ts runSocialPublisher": "appels à Meta entre les étapes",
+  "marketing/social-envoi.ts publier": "appels à Meta entre les étapes",
   "purchasing/supplier-package.ts importSupplierPackage":
     "chaque fournisseur est journalisé ; la ligne finale résume l'import",
   "team/clock-validation.ts runClockAutoApply":

@@ -8,7 +8,7 @@ import Link from "next/link";
 import { Truck } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { purchaseDashboard } from "@/lib/services/purchasing/purchase-dashboard";
-import { Money, formatEUR, formatEURRond, type Figure } from "@/lib/finance";
+import { type D, Money, formatEUR, formatEURRond, type Figure } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Card, CardTitle, EmptyState, PageHeader, Select, tableClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
@@ -32,6 +32,10 @@ const width = (v: Money, max: Money) =>
  * comparé à la semaine d'avant et au même mois N-1, où va l'argent (fournisseurs, familles, produits) et sur douze mois.
  * Ouvert à toute personne qui voit les achats (patron, directeur, chef, contrôleur en lecture).
  */
+/** Produit passé du fût au litre pendant le mois : les deux ne s'additionnent pas. */
+const quantiteRecue = (t: { quantity: D | null; unit: string }) =>
+  t.quantity ? unitCount(t.quantity.toDecimalPlaces(2), t.unit) : "Quantité : donnée manquante (unité changée)";
+
 export default async function PurchaseDashboardPage({
   searchParams,
 }: {
@@ -191,7 +195,7 @@ export default async function PurchaseDashboardPage({
                       {t.name}
                     </LienOuTexte>
                     <span className="block text-xs text-muted">
-                      {unitCount(t.quantity.toDecimalPlaces(2), t.unit)} · {t.supplierNames.join(", ")}
+                      {quantiteRecue(t)} · {t.supplierNames.join(", ")}
                     </span>
                     {!noLastYear(d.top) && <Change previous={t.previous} change={t.change} />}
                   </span>
@@ -228,7 +232,7 @@ export default async function PurchaseDashboardPage({
                         </LienOuTexte>
                       </td>
                       <td className="text-sm text-muted">{t.supplierNames.join(", ")}</td>
-                      <td className="num text-right">{unitCount(t.quantity.toDecimalPlaces(2), t.unit)}</td>
+                      <td className="num text-right">{quantiteRecue(t)}</td>
                       <td className="num text-right">{formatEUR(t.ht)}</td>
                       <td className="num text-right text-muted">{pct(monthShare(t.ht, d.month))}</td>
                       {!noLastYear(d.top) && (

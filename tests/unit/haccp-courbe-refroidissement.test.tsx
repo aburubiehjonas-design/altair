@@ -18,6 +18,12 @@ describe("Courbe de refroidissement (C01-236)", () => {
     expect(html).toContain('viewBox="0 0 640 260"');
     expect(html.match(/font-size="(\d+)"/g)!.every((x) => Number(/\d+/.exec(x)![0]) >= 12)).toBe(true);
   });
+  it("la petite courbe ne grandit pas avec une carte de tablette (C01-346)", () => {
+    const html = renderToStaticMarkup(
+      createElement(CoolingChart, { curve, targetTemp: "10.0", maxMinutes: 120, label: "Courbe", compact: true }),
+    );
+    expect(html).toMatch(/<figure class="[^"]*max-w-md/);
+  });
   it("garde les demi-heures sur 2 h et jamais plus de 7 repères", () => {
     expect(graduations(130)).toEqual([0, 30, 60, 90, 120]);
     for (const m of [200, 600, 2880, 90_000]) expect(graduations(m).length).toBeLessThanOrEqual(7);

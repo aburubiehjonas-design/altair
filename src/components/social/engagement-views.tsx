@@ -152,6 +152,14 @@ async function CommentList({
                       <p dir="auto" className="mt-1 whitespace-pre-line">
                         {c.text}
                       </p>
+                      {c.suite && (
+                        <div className="mt-2 border-l-2 border-border pl-3" data-comment-suite>
+                          <p className="text-xs text-muted">Après votre réponse, {when(c.suite.createdAt)}</p>
+                          <p dir="auto" className="mt-0.5 whitespace-pre-line">
+                            {c.suite.text}
+                          </p>
+                        </div>
+                      )}
                       {manage && !c.answered && (
                         <details className="group mt-1" data-reply>
                           <summary className="inline-flex w-fit min-h-11 cursor-pointer list-none items-center rounded-btn border border-border bg-surface px-3 font-semibold shadow-xs hover:bg-surface-2 lg:min-h-9 [&::-webkit-details-marker]:hidden">

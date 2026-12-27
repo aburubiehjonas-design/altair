@@ -126,7 +126,8 @@ export async function refusedAddresses(
 export async function membersWith(
   dbx: DB | Tx,
   organizationId: string,
-  permission: Permission,
+  /** Un droit, ou plusieurs tous exigés (agir et ouvrir la page de l'alerte). */
+  permission: Permission | readonly Permission[],
   establishmentId?: string | null,
   exceptUserId?: string | null,
 ): Promise<string[]> {
@@ -140,9 +141,11 @@ export async function membersWith(
     .from(schema.memberships)
     .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
     .where(and(eq(schema.memberships.organizationId, organizationId), isNull(schema.users.disabledAt)));
+  const needed = typeof permission === "string" ? [permission] : permission;
   const out: string[] = [];
   for (const r of rows) {
-    if (r.u === exceptUserId || !hasPermission(memberSubject(r), permission)) continue;
+    const subject = memberSubject(r);
+    if (r.u === exceptUserId || !needed.every((p) => hasPermission(subject, p))) continue;
     if (establishmentId) {
       const c = await loadAccessContext(r.u, organizationId, dbx as DB);
       if (!c || !canAccessEstablishment(c, establishmentId)) continue;

@@ -629,7 +629,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     tip: "Déjà fermé sur Google ou dans HACCP ? Un message le dit : touchez « Fermer la réservation ». Changement d'avis ? Touchez « Rouvrir » à côté de la date.",
     href: "/reservations-google",
     open: "Réservations",
-    needs: ["marketing.view", "reservations.view", "reservations.settings"],
+    needs: ["reservations.view", "reservations.settings"],
     words: [
       "fermer les réservations",
       "réservation fermée",
@@ -653,7 +653,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     tip: "Un client appelle pour réserver ? Touchez « Ajouter une réservation ».",
     href: "/reservations-google",
     open: "Réservations",
-    needs: ["marketing.view", "reservations.view", "reservations.manage"],
+    needs: ["reservations.view", "reservations.manage"],
     words: [
       "déplacer une réservation",
       "confirmer une réservation",
@@ -1226,7 +1226,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     tip: "ALTAIR ne répond pas au client à votre place.",
     href: "/groupes",
     open: "Groupes",
-    needs: ["marketing.view", "quotes.view", "quotes.manage"],
+    needs: ["reservations.view", "quotes.view", "quotes.manage"],
     words: [
       "groupe à valider",
       "réservation de groupe",
@@ -2950,7 +2950,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     tip: "Il change d'avis ? Touchez « Modifier » ou « Annuler » sur sa réservation.",
     href: "/reservations-google",
     open: "Réservations",
-    needs: ["marketing.view", "reservations.view", "reservations.manage"],
+    needs: ["reservations.view", "reservations.manage"],
     words: [
       "réservation par téléphone",
       "client appelle pour réserver",
@@ -3305,7 +3305,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     tip: "Avec un lien par endroit, ALTAIR compte les clics et les réservations de chacun.",
     href: "/reservations-google",
     open: "Réservations",
-    needs: ["marketing.view", "reservations.view"],
+    needs: ["reservations.view"],
     words: [
       "lien pour réserver",
       "lien de réservation",
@@ -3501,7 +3501,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     tip: "Le groupe annule ensuite ? La page vous propose de rendre ses places.",
     href: "/reservations-google",
     open: "Réservations",
-    needs: ["marketing.view", "reservations.view", "reservations.settings"],
+    needs: ["reservations.view", "reservations.settings"],
     words: [
       "places d'un groupe",
       "trop de réservations avec un groupe",

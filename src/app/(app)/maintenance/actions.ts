@@ -13,7 +13,7 @@ import {
   setIssueStatus,
 } from "@/lib/services/compliance/maintenance";
 import { addQuote, decideQuote, releaseQuote, withdrawQuote } from "@/lib/services/compliance/maintenance-devis";
-import { attachInvoice, detachInvoice } from "@/lib/services/compliance/maintenance-factures";
+import { attachInvoice, detachInvoice, invoiceElsewhere } from "@/lib/services/compliance/maintenance-factures";
 import { db } from "@/lib/db/pool";
 import { dayWords } from "@/lib/maintenance/passage";
 import { visitMessage } from "@/lib/maintenance/visit";
@@ -246,7 +246,8 @@ export async function attachInvoiceAction(_p: FormState, f: FormData): Promise<F
       },
       await fileOf(f, "document"),
     );
-    return `Facture rattachée (${[r.amountHt && `${euros(r.amountHt)} HT`, r.amountTtc && `${euros(r.amountTtc)} TTC`].filter(Boolean).join(", ")}).`;
+    const twin = await invoiceElsewhere(ctx, r.id);
+    return `Facture rattachée (${[r.amountHt && `${euros(r.amountHt)} HT`, r.amountTtc && `${euros(r.amountTtc)} TTC`].filter(Boolean).join(", ")}).${twin ? ` Attention, la facture n° ${twin.number} est déjà comptée pour « ${twin.equipmentName} »${twin.issueTitle ? ` (${twin.issueTitle})` : ""}. Si c'est la même, détachez l'une des deux.` : ""}`;
   });
 }
 export async function detachInvoiceAction(_p: FormState, f: FormData): Promise<FormState> {

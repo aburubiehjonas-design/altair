@@ -54,3 +54,38 @@ export function WaitingPosts({ posts, today }: { posts: readonly Row[]; today: s
     </Card>
   );
 }
+
+/** À venir, avec un point à relire (tour 93) : ces remarques étaient calculées, mais plus aucun écran ne les montrait. */
+export function PostsToCheck({ posts, today }: { posts: readonly (Row & { warnings: string[] })[]; today: string }) {
+  const flagged = posts.filter((p) => p.warnings.length);
+  if (!flagged.length) return null;
+  return (
+    <Card className="mb-4" data-posts-to-check={flagged.length}>
+      <CardTitle hint="Rien n'est bloqué : elles partiront à l'heure prévue.">
+        À relire avant parution ({flagged.length})
+      </CardTitle>
+      <Rows posts={flagged.map((p) => ({ ...p, lastError: p.warnings.join(" ") }))} today={today} tone="text-warning" />
+    </Card>
+  );
+}
+
+/** Parues puis introuvables sur le réseau (tour 92) : retirées là-bas, par quelqu'un ou par Meta. */
+export function RemovedPosts({
+  posts,
+  today,
+  reseau,
+}: {
+  posts: readonly Omit<Row, "lastError">[];
+  today: string;
+  reseau: string;
+}) {
+  if (!posts.length) return null;
+  return (
+    <Card className="mb-4" data-removed-posts={posts.length}>
+      <CardTitle hint={`Retirées sur ${reseau}, ou compte relié changé depuis leur parution.`}>
+        Plus visibles sur {reseau} ({posts.length})
+      </CardTitle>
+      <Rows posts={posts.map((p) => ({ ...p, lastError: null }))} today={today} tone="text-muted" />
+    </Card>
+  );
+}

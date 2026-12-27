@@ -107,24 +107,34 @@ export async function setLabResultAction(_p: FormState, f: FormData): Promise<Fo
   const refus = await refusPrenom("haccp.record");
   if (refus) return { status: "error", message: refus };
   const s = await requirePage("haccp.record");
-  let told: boolean | undefined;
+  let r: Awaited<ReturnType<typeof setLabResult>>;
   try {
-    const r = await setLabResult(s.ctx, str(f, "id"), {
+    r = await setLabResult(s.ctx, str(f, "id"), {
       result: str(f, "result"),
       resultNote: str(f, "resultNote"),
       correctionReason: str(f, "correctionReason"),
     });
-    told = r.told;
   } catch (e) {
     return toHygieneError(e);
   }
+  // C01-348 : la liste s'ouvre sur « En attente » ; « Résultat enregistré » faisait croire l'analyse rendue.
+  if (r.suite === "inchange")
+    return {
+      status: "error",
+      message:
+        str(f, "result") === "en_attente"
+          ? "Choisissez « Conforme » ou « Non conforme » : le résultat est encore en attente."
+          : "Rien n'a changé : le résultat enregistré est déjà celui-ci.",
+    };
   revalidatePath("/haccp/laboratoire");
   return {
     status: "success",
     message:
-      told === undefined
-        ? "Résultat enregistré."
-        : `Résultat enregistré. ${ecartDit(told, hasPermission(s.ctx, "haccp.manage"))}`,
+      r.suite === "en_attente"
+        ? "Commentaire enregistré. Le résultat reste en attente : choisissez « Conforme » ou « Non conforme » dès que vous l'avez."
+        : r.told === undefined
+          ? "Résultat enregistré."
+          : `Résultat enregistré. ${ecartDit(r.told, hasPermission(s.ctx, "haccp.manage"))}`,
   };
 }
 

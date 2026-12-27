@@ -134,6 +134,67 @@ describe("Meta : commentaires et Business Discovery", () => {
     expect(fb[0]).toMatchObject({ author: "Léa", answered: false });
     await expect(listComments(conn, "instagram", "../me", null, reply({}))).rejects.toThrow(/inconnue/);
   });
+  it("question posée après notre réponse : le commentaire redevient à répondre (tour 89)", async () => {
+    const at = (h: number) => `2026-12-19T${String(h).padStart(2, "0")}:00:00+0000`;
+    const lire = async (...replies: [string, string, number][]) =>
+      (
+        await listComments(
+          conn,
+          "instagram",
+          "1790001",
+          "Mon_Resto",
+          reply({
+            data: [
+              {
+                id: "1781",
+                text: "Ouvert samedi ?",
+                username: "ana",
+                timestamp: at(8),
+                replies: { data: replies.map(([username, text, h]) => ({ username, text, timestamp: at(h) })) },
+              },
+            ],
+          }),
+        )
+      )[0]!;
+    // L'ordre rendu par Meta n'est pas garanti : seules les dates comptent.
+    expect(await lire(["ana", "Et le dimanche ?", 10], ["mon_resto", "Oui !", 9])).toMatchObject({
+      answered: false,
+      suite: { text: "Et le dimanche ?", createdAt: at(10) },
+    });
+    expect(await lire(["mon_resto", "Oui !", 9], ["ana", "Merci !", 10])).toMatchObject({
+      answered: true,
+      suite: { text: "Merci !" },
+    });
+    const fini = await lire(["mon_resto", "Oui !", 9], ["ana", "Et dimanche ?", 10], ["mon_resto", "Aussi.", 11]);
+    expect(fini.answered).toBe(true);
+    expect(fini.suite).toBeUndefined();
+    // Une autre personne qui bavarde sous le commentaire ne le rouvre pas.
+    expect((await lire(["mon_resto", "Oui !", 9], ["bob", "On y va ?", 10])).answered).toBe(true);
+    // Facebook, même règle.
+    const [fb] = await listComments(
+      conn,
+      "facebook",
+      "100200300_5",
+      null,
+      reply({
+        data: [
+          {
+            id: "5_1",
+            message: "Une table ?",
+            from: { id: "77", name: "Léa" },
+            created_time: at(8),
+            comments: {
+              data: [
+                { from: { id: conn.pageId }, message: "Oui", created_time: at(9) },
+                { from: { id: "77" }, message: "Pour huit ?", created_time: at(10) },
+              ],
+            },
+          },
+        ],
+      }),
+    );
+    expect(fb).toMatchObject({ answered: false, suite: { text: "Pour huit ?" } });
+  });
   it("réponse : chemin selon le réseau", async () => {
     const seen: string[] = [];
     const f: MetaFetcher = async (url, init) => {

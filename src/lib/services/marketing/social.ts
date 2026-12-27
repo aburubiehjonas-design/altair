@@ -607,6 +607,18 @@ export async function listPosts(
   return out.map((r) => ({ ...r, warnings: warnings.get(r.id) ?? [] }));
 }
 
+/** Points à relire d'une publication à venir : répétition, date déjà passée dans le texte. */
+export async function postWarnings(
+  ctx: AccessContext,
+  p: { id: string; establishmentId: string; scheduledAt: Date },
+  dbx: DB = defaultDb,
+): Promise<string[]> {
+  assertPermission(ctx, "marketing.view");
+  await requireEstablishment(ctx, p.establishmentId, dbx);
+  const w = await postWarningsUnchecked(ctx.organizationId, [{ ...p, day: parisDay(p.scheduledAt) }], dbx);
+  return w.get(p.id) ?? [];
+}
+
 /** Nombre de publications à valider (pastille du menu). */
 export async function pendingApprovalCount(
   ctx: AccessContext,

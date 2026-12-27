@@ -75,10 +75,7 @@ const notifs = (t: typeof A) =>
     .select({ title: schema.notifications.title })
     .from(schema.notifications)
     .where(
-      and(
-        eq(schema.notifications.organizationId, t.ctx.organizationId),
-        like(schema.notifications.title, "%non parue%"),
-      ),
+      and(eq(schema.notifications.organizationId, t.ctx.organizationId), like(schema.notifications.title, "%parue%")),
     );
 
 describe("publications Instagram et Facebook en retard", () => {

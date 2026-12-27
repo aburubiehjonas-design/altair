@@ -1,4 +1,5 @@
 "use client";
+import { compareNoms } from "@/lib/format/ordre";
 import { trouveMots } from "@/lib/format/sans-accent";
 import { useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
@@ -108,8 +109,7 @@ export function TeamAllergens({ dishes }: { dishes: Dish[] }) {
           .filter((d) => d.courseLabel === c)
           .map((d) => ({ d, st: dishStatusFor(d, avoid) }))
           .sort(
-            (a, b) =>
-              (avoid.length ? ORDER.indexOf(a.st) - ORDER.indexOf(b.st) : 0) || a.d.name.localeCompare(b.d.name, "fr"),
+            (a, b) => (avoid.length ? ORDER.indexOf(a.st) - ORDER.indexOf(b.st) : 0) || compareNoms(a.d.name, b.d.name),
           );
         return (
           <section key={c}>

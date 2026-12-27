@@ -841,6 +841,46 @@ export async function confirmOrder(ctx: AccessContext, id: string, dbx: DB = def
   });
 }
 
+/**
+ * Le fournisseur livre un autre jour : la commande partie attend à la nouvelle date, sans retard annoncé à tort (CMD-326).
+ * Aucun e-mail ne part. La ponctualité du fournisseur reste jugée sur la première date (`supplierRatings`).
+ */
+export async function rescheduleOrder(ctx: AccessContext, id: string, date: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  const expectedDate = isoDate.parse(date);
+  if (expectedDate < today())
+    throw new OrderError("La date de livraison est passée : choisissez aujourd'hui ou plus tard.");
+  await mustLoad(ctx, id, dbx, ["sent", "confirmed"]);
+  await dbx.transaction(async (tx) => {
+    await lockOrder(tx, ctx, id, ["sent", "confirmed"]);
+    const mine = and(eq(schema.purchaseOrders.id, id), eq(schema.purchaseOrders.organizationId, ctx.organizationId));
+    const [before] = await tx
+      .select({ expectedDate: schema.purchaseOrders.expectedDate })
+      .from(schema.purchaseOrders)
+      .where(mine);
+    if (before!.expectedDate === expectedDate)
+      throw new OrderError("La livraison est déjà prévue ce jour-là : choisissez une autre date.");
+    await tx
+      .update(schema.purchaseOrders)
+      // Les alertes « aujourd'hui » et « en retard » repartent de la nouvelle date.
+      .set({ expectedDate, deliveryDueAlertAt: null, deliveryLateAlertAt: null, updatedAt: new Date() })
+      .where(mine);
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "purchase_order.reschedule",
+      entityType: "purchase_order",
+      entityId: id,
+      before: { expectedDate: before!.expectedDate },
+      after: { expectedDate },
+    });
+    await settleNotifications(tx, ctx.organizationId, {
+      kinds: ["livraison_du_jour", "livraison_en_retard"],
+      href: orderHref(id),
+    });
+  });
+}
+
 export async function cancelOrder(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
   await mustLoad(ctx, id, dbx, ["draft", "sent", "confirmed"]);

@@ -3,6 +3,7 @@
  * Mêmes règles : horodatage serveur, auteur enregistré, jamais modifié ni supprimé, annulation avec motif.
  * Exception encadrée en base : la fin d'un refroidissement ou d'une remise en température s'ajoute une seule fois.
  */
+import { rangerParNom } from "@/lib/format/ordre";
 import { serviceDayBetween } from "@/lib/db/service-day";
 import { and, asc, desc, eq, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { makeThumbnail, thumbnailCache } from "@/lib/files/thumb";
@@ -802,7 +803,7 @@ export async function productTempChoices(ctx: AccessContext, dbx: DB = defaultDb
     .where(and(eq(schema.recipes.organizationId, ctx.organizationId), isNull(schema.recipes.archivedAt)))
     .orderBy(asc(schema.recipes.name))
     .limit(500);
-  return rows.map((r) => r.name);
+  return rangerParNom(rows, (r) => r.name).map((r) => r.name);
 }
 
 /** Synthèse pour le tableau de bord. */

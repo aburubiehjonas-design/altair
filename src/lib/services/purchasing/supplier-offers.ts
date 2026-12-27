@@ -7,7 +7,7 @@ import { productVatField } from "@/lib/purchasing/product-vat-field";
 import { garder } from "@/lib/web/saisie-fusion";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { isCalendarDay } from "@/lib/format/date-heure";
-import { groupBy } from "@/lib/cache/memo";
+import { groupBy, pushTo } from "@/lib/cache/memo";
 import { and, asc, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -251,7 +251,7 @@ export async function offerPriceHistory(ctx: AccessContext, offerIds: string[], 
     .where(and(eq(P.organizationId, ctx.organizationId), inArray(P.offerId, offerIds)))
     .orderBy(desc(P.effectiveDate), desc(P.createdAt));
   const out = new Map<string, (typeof rows)[number][]>();
-  for (const r of rows) out.set(r.offerId, [...(out.get(r.offerId) ?? []), r]);
+  for (const r of rows) pushTo(out, r.offerId, r);
   return out;
 }
 
