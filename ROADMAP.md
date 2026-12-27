@@ -1,6 +1,6 @@
 # Feuille de route
 
-**27/12/2026 (v0.9700.0)** : HACCP, audit 360°, tour 65 : la visite blanche regarde le plan sanitaire et la formation, le dossier compte les listes oubliées, un plan validé ne dit plus « À valider » (C01-333 à 338).
+**27/12/2026 (v0.9700.0)** : HACCP, audit 360°, tours 65 et 66 : la visite blanche regarde le plan sanitaire et la formation, le dossier compte les listes oubliées, un plan validé ne dit plus « À valider » (C01-333 à 339).
 **27/12/2026 (v0.9550.0)** : HACCP, audit 360°, tours 63 et 64 : une livraison non conforme dit pourquoi dans l'historique, l'export et le dossier, listes non évaluées, registres plus lisibles (C01-327 à 332).
 **27/12/2026 (v0.9400.0)** : HACCP, audit 360°, tours 60 à 62 : écarts signalés aussitôt aux responsables, dossier de contrôle avec l'action proposée et son auteur, mesure de fin gardée quand le réseau coupe (C01-322 à 326).
 **26/12/2026 (v0.2638.0)** : audit 360°, chantier 13, tours 96 et 97 : recherche de produits rapide sur les très gros catalogues, textes démesurés sans effet sur le site.
