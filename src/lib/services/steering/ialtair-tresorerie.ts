@@ -434,7 +434,10 @@ export const tresorerie: Reponseur = async (d) => {
   const demandee = d.periode && d.periode.entiere.to > d.today ? d.periode.entiere.to : null;
   const rond = CASH_HORIZONS.find((h) => demandee === addDaysIso(d.today, h));
   const visee = rond ? null : demandee;
-  const horizon = rond ?? CASH_HORIZONS.find((h) => !visee || addDaysIso(d.today, h - 1) >= visee) ?? 90;
+  // « Quand serai-je à découvert ? » sans date : aussi loin que la prévision le sait, et non 30 jours seulement (C19-332).
+  const quandSousZero = !demandee && /^quand .*(?<= )decouvert(?= |$)/.test(d.texte);
+  const horizon =
+    rond ?? (quandSousZero ? 90 : (CASH_HORIZONS.find((h) => !visee || addDaysIso(d.today, h - 1) >= visee) ?? 90));
   const lus = await Promise.all(
     d.sites.map(async (s) => ({ s, t: await cashPosition(d.ctx, s.id, d.today, horizon) })),
   );

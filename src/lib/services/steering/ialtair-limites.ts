@@ -791,7 +791,7 @@ export const LIMITES: readonly {
     lien: { href: "/banque/operations", label: "Voir les opérations" },
   },
   {
-    mots: /^(?:combien (?:me )?coute|combien je (?:paie|paye|rembourse)|quel est|c est quoi) (?:mon |mes |le |pour mon )(?:credits?|prets?)(?= |$)(?!.*\d)|(?<= |^)(?:mensualites?|echeances?) (?:de |du |d )(?:mon |mes )?(?:credits?|prets?)(?= |$)(?!.*\d)|(?<= |^)(?:emprunts?|(?:dois|doit|devons|remboursements?|rembourse\w*) (?:\w+ ){0,3}(?:banque|credits?|prets?)|capital (?:\w+ )?restant)(?= |$)/,
+    mots: /^(?:combien (?:me )?coute|combien je (?:paie|paye|rembourse)|quel est|c est quoi) (?:mon |mes |le |pour mon )(?:credits?|prets?)(?= |$)(?! (?:de |d )?(?:la )?tva)(?!.*\d)|(?<= |^)(?:mensualites?|echeances?) (?:de |du |d )(?:mon |mes )?(?:credits?|prets?)(?= |$)(?!.*\d)|(?<= |^)(?:emprunts?|(?:dois|doit|devons|remboursements?|rembourse\w*) (?:\w+ ){0,3}(?:banque|credits?|prets?)|capital (?:\w+ )?restant)(?= |$)/,
     titre: "Emprunts",
     texte:
       "Je ne lis pas vos emprunts ici. Quand Pennylane est relié, ce qu'il reste à rembourser est dans Chiffres du comptable. L'échéancier exact se demande à votre banque. Je peux calculer une mensualité : demandez « Crédit de 30 000 € sur 5 ans à 4 % ».",
@@ -938,7 +938,7 @@ export const LIMITES: readonly {
     lien: { href: "/reseaux-sociaux/statistiques", label: "Voir les statistiques" },
   },
   {
-    mots: /(?<= |^)(?:paye|payes|regle|regles) par (?:mes |les |nos |des )?clients(?= |$)|factures? (?:de |des |a |aux )?(?:mes |nos )?clients?(?= |$)|(?<= |^)clients? (?:\w+ ){0,3}(?:doivent|doit)(?= |$)|(?<= |^)(?:doivent|doit) (?:mes |les |nos )clients?(?= |$)|(?<= |^)argent (?:\w+ ){0,2}(?:dehors|chez) (?:\w+ ){0,2}clients?(?= |$)/,
+    mots: /(?<= |^)(?:paye|payes|regle|regles) par (?:mes |les |nos |des )?clients(?= |$)|factures? (?:de |des |a |aux )?(?:mes |nos )?clients?(?= |$)|(?<= |^)clients? (?:\w+ ){0,3}(?:doivent|doit)(?= |$)|(?<= |^)(?:doivent|doit) (?:mes |les |nos )clients?(?= |$)|(?<= |^)argent (?:\w+ ){0,2}(?:dehors|chez) (?:\w+ ){0,2}clients?(?= |$)|^qui (?:me |nous )doit (?:encore )?(?:de l argent|des sous)$/,
     titre: "Factures de vos clients",
     texte:
       "Je ne donne pas ce montant ici. La page Factures client montre ce que vos clients vous doivent encore, lu dans Pennylane.",
