@@ -2170,6 +2170,80 @@ const TROIS_MOIS = new RegExp(
 
 /** Des questions entières reposées avant toute lecture : le calcul, les limites et l'Aide les lisent aussi avec ces mots. */
 const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // Tour 122. « On a coupé l'électricité » : quoi faire, et non la facture d'énergie.
+  [
+    /^(?:on (?:a|m a|nous a)|ils (?:ont|m ont|nous ont)|edf (?:a|m a|nous a)|enedis (?:a|m a|nous a)) (?:coupe|coupee) (?:l |le |notre |mon )?(?:electricite|courant)$/,
+    "coupure de courant",
+  ],
+  [
+    /^combien (?:de clients|de couverts|de monde) (?:avons nous |on a |j ai |a t on |ai je )?(?:perdus?|en moins|de moins)(?: (?:ce mois ci|ce mois|cette annee))?$/,
+    "couverts de ce mois par rapport au mois dernier a la meme date",
+  ],
+  [
+    /^(?:est ce que )?(?:je |on )(?:dois |peux |devrais )?(?:ferme|fermer) a \d{1,2} ?h(?:eures?)? ou (?:plutot )?(?:a )?\d{1,2} ?h(?:eures?)?$/,
+    "ventes par heure",
+  ],
+  // Tour 121. « Est-ce que je suis en avance sur le mois dernier ? » : les mêmes jours comparés, et non l'objectif.
+  [
+    /^(?:est ce que )?(?:je |on |nous )?(?:suis|est|sommes) (?:je |on )?(?:en avance|en retard|au dessus|en dessous|devant|derriere|mieux) (?:sur|par rapport a|par rapport au|que|du|de) ?(?:le |l )?mois dernier$/,
+    "ca de ce mois par rapport au mois dernier a la meme date",
+  ],
+  // « Si je fais 8 000 € aujourd'hui, c'est bien ? » : ce que fait ce restaurant chaque jour de la semaine.
+  [
+    /^(?:si )?(?:je fais|on fait|j ai fait|on a fait) (?:\d[\d ]*) ?(?:€|euros?)?(?: de ca)?(?: (?:aujourd hui|ce soir|ce midi|hier|dans la journee|par jour))? (?:et )?(?:c est|est ce que c est) (?:bien|bon|pas mal|normal|correct|suffisant)$/,
+    "ventes par jour de la semaine",
+  ],
+  [
+    /^qui (?:peut|pourrait|voudrait) (?:venir|travailler|me depanner|depanner) (.+)$/,
+    (m) => `qui est disponible ${m[1]}`,
+  ],
+  [
+    /^(?:est ce que )?(?:tout le monde|toute l equipe|l equipe|mon equipe) (?:est|sera) (?:bien )?(?:la|presente?|au complet|complete)(?: (?:aujourd hui|ce soir|ce midi|ce matin))?$/,
+    "qui est absent aujourd hui",
+  ],
+  // « Mon comptable me demande le bilan » : la clôture, et non le compte rendu de la semaine.
+  [
+    /^(?:(?:mon |ma |le |la )?(?:expert )?comptable (?:me |nous )?(?:demande|reclame|veut) (?:le |mon |un |notre )?bilan|comment (?:je )?(?:preparer?|faire) (?:mon |le |notre )bilan(?: (?:comptable|annuel|de fin d annee))?)$/,
+    "quand est ce que je cloture mon exercice",
+  ],
+  // Tour 120. « Est-ce que je dois arrêter le midi ? » : ce que ferait perdre l'arrêt, et non les factures dues.
+  [
+    /^(?:est ce que )?(?:je |on )(?:dois|doit|devrais|devrait|peux|peut|ferais mieux d) ?(?:arreter|fermer|supprimer) (?:le |mon |notre )?(?:service (?:du |de )?)?(midi|soir)$/,
+    (m) => `qu est ce que je perds si je ferme le ${m[1]}`,
+  ],
+  [
+    /^(?:est ce que )?(?:je |on )(?:dois|doit|devrais|devrait|peux|peut) (?:arreter|supprimer|enlever|retirer) (?:les |mes |nos )(?:desserts|entrees|plats|cocktails|vins|cafes)(?: de la carte)?$/,
+    "faut il changer la carte du restaurant",
+  ],
+  // « Est-ce que je dois fermer un jour par semaine ? » : ce que laisse chaque jour.
+  [
+    /^(?:est ce que )?(?:je |on )(?:dois|doit|devrais|devrait|peux|peut) (?:arreter|fermer) (?:un|1) jour (?:par|de la|dans la) semaine$/,
+    "quel est le jour le moins rentable de la semaine",
+  ],
+  // « Combien de couverts pour payer 2 200 € ? » : les ventes en plus pour cette somme, et non le seuil du mois.
+  [
+    /^(?:il (?:me |nous )?faut |il (?:me |nous )?faudrait )?combien de (?:couverts|clients)(?: (?:en plus|de plus|il (?:me |nous )?faut|supplementaires))* (?:pour|afin de) (?:payer|financer|couvrir|amortir) (\d[\d ]*) ?(?:€|euros?)?$/,
+    (m) => `combien de couverts pour gagner ${m[1]!.trim()} € de plus`,
+  ],
+  // « Mon CA baisse, que faire ? » : les ventes ont-elles vraiment baissé, puis « quand elles baissent » : des pistes.
+  [
+    /^(?:mon |mes |le |les )?(?:ca|chiffre(?: d affaires)?) (?:baisse(?:nt)?|chute(?:nt)?|diminue(?:nt)?|recule(?:nt)?|(?:est|sont) en baisse) (?:et )?(?:je |on )?(?:que faire|quoi faire|fais quoi|fait quoi|comment faire)$/,
+    "ca de ce mois par rapport au mois dernier a la meme date",
+  ],
+  [
+    /^(?:(?:que|quoi) faire (?:quand|si) (?:mon |mes |le |les )?(?:ca|chiffre(?: d affaires)?|ventes) (?:baisse(?:nt)?|chute(?:nt)?|diminue(?:nt)?|recule(?:nt)?)|comment (?:avoir|attirer|trouver|faire venir) (?:plus de |de nouveaux |des )clients)$/,
+    "comment augmenter mon chiffre d affaires",
+  ],
+  // « Mon chef me prend la tête », « un de mes salariés est difficile ».
+  [
+    /^(?:je me dispute (?:tout le temps |souvent )?avec|je (?:ne |n )?(?:m entends|supporte) (?:pas|plus) (?:avec )?)(?: ?)(?:mon|ma|un|une|le|la) (?:\w+ ){0,2}(?:chef|second|seconde|serveu\w+|cuisini\w+|salariee?|manager|responsable)$|^(?:mon|ma|un|une|le|la) (?:de mes )?(?:\w+ )?(?:chef|second|seconde|serveu\w+|cuisini\w+|salariee?s?|manager|responsable)(?: de (?:salle|cuisine|rang))? (?:me prend la tete|m enerve|me fatigue|est (?:tres |trop |vraiment )?(?:difficile|insupportable|ingerable|penible))$/,
+    "un salarie difficile a gerer au quotidien",
+  ],
+  // « Mon équipe est coincée dans les bouchons » : la consigne du retard, et non les retards passés.
+  [
+    /^(?:mon|toute l|l|toute mon|notre) ?equipe (?:est|va etre|sera|va arriver) (?:\w+ )?(?:coincee|bloquee|en retard|prise)(?: (?:dans|par|sur) .+)?$/,
+    "un serveur est en retard",
+  ],
   // « Heures d'un salarié de moins de 18 ans » : la règle, et non l'âge d'une personne (CA15-218).
   [
     /^(?:quelles? (?:sont )?)?(?:les |la )?(?:heures?|horaires?|duree|temps)(?: (?:de travail|maxi\w*|par (?:jour|semaine)))* (?:d |pour )(?:un |une |les )?(?:salariee?s?|employee?s?|jeunes?|serveu\w+|apprentie?s?) de moins de (1[68]) ans$/,

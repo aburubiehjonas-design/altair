@@ -3129,6 +3129,61 @@ const APRES_UNE_REGLE: readonly {
     dite: /(?<= |^)(?:en retards?|retards?)(?= |$)/,
     question: (_, d) => (/\blivr/.test(d) ? d : "un salarie est toujours en retard que faire"),
   },
+  // Tour 120. « Embaucher un cuisinier à 2 200 € net ? », puis « ça me coûte combien en tout ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:ca |il |elle )?(?:me |nous )?(?:coute|coutera|coutait|revient) (?:a )?combien(?: en tout| au total| tout compris)?",
+    ),
+    dite: /(?<= |^)(\d[\d ]*) ?(?:€|euros?)? ?(net|brut)(?= |$)/,
+    question: (_, d) => {
+      const m = /(?<= |^)(\d[\d ]*) ?(?:€|euros?)? ?(net|brut)(?= |$)/.exec(d)!;
+      return `combien coute un salarie a ${m[1]!.trim()} € ${m[2]}`;
+    },
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on |ca )?(?:vais|va|risque de|risque d|fait|fera) ?(?:perdre|fuir|faire fuir|faire partir) (?:des |mes |les )clients",
+    ),
+    dite: /(?<= |^)(?:augment\w*|hauss\w*|mont\w*) (?:\w+ ){0,3}(?:prix|tarifs?|carte)(?= |$)/,
+    question: "perdre des clients si j augmente mes prix",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on )(?:peux |peut |pourrais )?(?:le |la |les )?(?:decaler|repousser|reporter)",
+    ),
+    dite: /(?<= |^)(?:payer|a payer|factures?|loyer|echeances?|urssaf|tva)(?= |$)/,
+    question: "decaler le paiement d une facture",
+  },
+  {
+    mots: seule("(?:et )?(?:je |on )(?:fais|fait|dis|dit) quoi (?:avec le |au |du )livreur"),
+    dite: /(?<= |^)(?:livree?s?|livraison|livreur|recu)(?= |$)/,
+    question: "comment refuser une livraison",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:avec |il faut |dans )?(?:combien de (?:jours|temps)|quel delai|quel preavis)(?: (?:avant|de preavis|a l avance))?",
+    ),
+    dite: /(?<= |^)(?:licencier|arreter|rompre|virer|renvoyer)(?= ).*(?<= )(?:periode d essai|essai)(?= |$)/,
+    question: "rompre une periode d essai quel delai",
+  },
+  // « Yanis travaille trop ? », puis « combien d'heures ? » : les siennes, et non celles de toute l'équipe.
+  {
+    mots: seule(
+      "(?:et )?(?:il |elle )?(?:a |fait |fait il |fait elle )?(?:fait )?combien d heures(?: (?:en tout|au total|exactement))?",
+    ),
+    dite: /^(?:est ce que |et )?(?!(?:je|on|il|elle|nous|tu|ca|qui|que|quand|combien|personne|equipe) )([a-z]{2,}) (?:travaille|bosse|fait|a fait) (?:beaucoup )?(?:trop|assez|plus|beaucoup)(?= |$)/,
+    question: (_, d) => {
+      const nom = /^(?:est ce que |et )?([a-z]{2,}) /.exec(d)![1]!;
+      return `combien d heures a fait ${nom} ce mois ci`;
+    },
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:c est quoi|quelle est|d ou vient|ca vient d ou|quelles sont) ?(?:la cause|les causes|le probleme|la raison)?",
+    ),
+    dite: /(?<= |^)(?:cout matiere|cout des marchandises|food cost)(?= ).*(?<= )(?:trop|eleve|haut|monte|augmente|mauvais)(?= |$)/,
+    question: "pourquoi mon cout matiere augmente",
+  },
   // Tour 115. « Un salarié s'est coupé le doigt », puis « je dois le déclarer ? » : l'accident, et non l'embauche.
   {
     mots: seule(
@@ -5947,6 +6002,61 @@ const APRES_UNE_REGLE: readonly {
     dite: /(?<= |^)(?:reserve|reservations?)(?= ).*(?<= )(?:saint sylvestre|nouvel an|noel|reveillon|31 decembre|saint valentin)(?= |$)/,
     question: (_, d) =>
       `reservations du ${/saint valentin/.test(d) ? "14 fevrier" : /noel/.test(d) ? "25 decembre" : "31 decembre"}`,
+  },
+  // Tour 120. « Quel est le jour le moins rentable ? », puis « je le ferme ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on )(?:dois |peux |devrais )?(?:le |l )?(?:ferme|fermer|arrete|arreter)(?: (?:ce jour la|ou pas))?",
+    ),
+    dite: /(?<= |^)jour(?: \w+){0,2} (?:moins|plus mauvais|pire|plus faible|plus calme)(?: \w+)?(?= |$)/,
+    question: (_, d) => d,
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:du coup |alors )?(?:il (?:me |nous )?|j ai |on a )(?:reste(?:ra)?|aurai|aura) (?:quoi|combien)(?: (?:apres|a la fin))?",
+    ),
+    dite: /(?<= |^)(?:entrees et (?:les |mes |de )?sorties|sorties d argent|a payer|solde|banque|tresorerie)(?= |$)/,
+    question: "quel sera mon solde dans 30 jours",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:apres|une fois|sans) (?:la |ma )?tva(?: payee)?|(?:et )?(?:apres|une fois) (?:avoir )?paye (?:la )?tva",
+    ),
+    dite: /(?<= |^)(?:solde|banque|tresorerie|compte)(?= |$)/,
+    question: "quel sera mon solde dans 30 jours",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:il |elle |ils |elles |on |c est )(?:a |ont )?(?:le droit|autorise)(?: de (?:faire )?(?:autant|ca))?",
+    ),
+    dite: /(?<= |^)(?:heures?)(?= ).*(?<= )(?:semaine|jour|mois)(?= |$)/,
+    question: "duree maximale de travail par semaine",
+  },
+  {
+    mots: seule("(?:et )?(?:si |qu est ce que je perds si )(?:j |je |on )(?:l |le )?(?:arrete|ferme|supprime)"),
+    dite: /(?<= |^)(?:midi|soir)(?= |$)/,
+    question: (_, d) => `qu est ce que je perds si je ferme le ${/(?<= |^)(?:midi|soir)(?= |$)/.exec(d)![0]}`,
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on )(?:peux |peut |dois )(?:lui |leur |le |les )?(?:retenir|retirer|deduire|faire payer|faire rembourser)(?: (?:sur (?:sa paie|son salaire)))?",
+    ),
+    dite: /(?<= |^)(?:casse\w*|perdu\w*)(?= |$)/,
+    question: "je peux retenir la casse sur le salaire",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:il (?:me |nous )?faut |il (?:me |nous )?faudrait )?combien de (?:couverts|clients|ventes)(?: (?:en plus|de plus))? (?:pour (?:le |la |les |l )?(?:payer|financer|couvrir))",
+    ),
+    dite: /(?<= |^)\d[\d ]* ?(?:€|euros?|net|brut)(?= |$)/,
+    question: (_, d) =>
+      `combien de couverts pour gagner ${/(?<= |^)(\d[\d ]*) ?(?:€|euros?|net|brut)(?= |$)/.exec(d)![1]!.trim()} € de plus`,
+  },
+  {
+    mots: seule("(?:et )?(?:de |pour )?l an(?:nee)? (?:d avant|derniere?|passee?|precedente)"),
+    dite: /(?<= |^)(?:meilleur|pire|plus gros|plus mauvais) mois(?= ).*(?<= )(?:annee|an)(?= |$)/,
+    question: (_, d) =>
+      `quel est mon ${/(?<= )(?:pire|plus mauvais) mois/.test(d) ? "pire" : "meilleur"} mois de l annee derniere`,
   },
 ];
 export function relireApresUneRegle(texte: string, derniere: string): string | null {
