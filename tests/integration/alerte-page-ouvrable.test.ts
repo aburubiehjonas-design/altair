@@ -9,7 +9,7 @@ import {
   type AccessContext,
   type Permission,
 } from "@/lib/auth/permissions";
-import { JOB_PROFILES, profilePermissions } from "@/lib/auth/job-profiles";
+import { findProfile, JOB_PROFILES, profilePermissions } from "@/lib/auth/job-profiles";
 import { MODULE_ENTRY } from "@/lib/shell/navigation";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { applyJobProfile } from "@/lib/services/account/members";
@@ -31,6 +31,9 @@ vi.mock("@/lib/auth/session", () => ({
   },
 }));
 const { default: Reservations } = await import("@/app/(app)/reservations-google/page");
+const { default: Inventaires } = await import("@/app/(app)/stocks/inventaires/page");
+const { default: Pertes } = await import("@/app/(app)/stocks/pertes/page");
+const { ModuleHeader } = await import("@/components/purchasing/module-header");
 const { default: Groupes } = await import("@/app/(app)/groupes/page");
 
 /** Lectures différées de la page (`<Suspense>`) : une seule refusée affiche « Accès réservé » à la place de tout le reste. */
@@ -52,6 +55,14 @@ function liensClients(node: unknown, dedans = false): string[] {
   if ("canWhatsapp" in el.props) return liensClients((el.type as (p: unknown) => unknown)(el.props), true);
   const href = dedans && typeof el.props.href === "string" ? [el.props.href] : [];
   return [...href, ...liensClients(el.props.children, dedans)];
+}
+
+/** Réglages de l'en-tête d'un écran Stocks (flèche retour). */
+function entete(node: unknown): Record<string, unknown> | undefined {
+  if (Array.isArray(node)) return node.map(entete).find(Boolean);
+  const el = node as { type?: unknown; props?: Record<string, unknown> } | null;
+  if (!el?.props) return undefined;
+  return el.type === ModuleHeader ? el.props : entete(el.props.children);
 }
 
 let A: Awaited<ReturnType<typeof makeTenant>>;
@@ -109,5 +120,16 @@ describe("alertes de réservation", () => {
     const ids = await membersWith(db, A.org.id, ["quotes.manage", "reservations.view"], est);
     expect(ids).toEqual([A.userId]);
     expect(await membersWith(db, A.org.id, ["quotes.manage", "reservations.view"], est, A.userId)).toEqual([]);
+  });
+
+  it("C16-236 : le barman lit les stocks sans flèche vers l'accueil Achats, qui lui est refusé", async () => {
+    const barman = findProfile("barman")!;
+    const sans = { ...salle, permissions: new Set(profilePermissions(barman)) } as AccessContext;
+    for (const Page of [Inventaires, Pertes]) {
+      ctx = sans;
+      expect(entete(await Page({ searchParams: Promise.resolve({}) }))).toMatchObject({ back: null });
+      ctx = A.ctx;
+      expect(entete(await Page({ searchParams: Promise.resolve({}) }))!.back).toBeUndefined();
+    }
   });
 });
