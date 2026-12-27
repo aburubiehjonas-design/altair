@@ -21,7 +21,7 @@ import { StatusTabs } from "@/components/purchasing/status-tabs";
 import { ScopeFilter } from "@/components/shell/period-filter";
 import { FirstProducts } from "@/components/purchasing/first-products";
 import { loadScope } from "../../scope-data";
-import { CancelLossForm, LossForm } from "../product-forms";
+import { CancelLossForm, LossForm } from "../loss-forms";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Déclarations" };

@@ -10,6 +10,7 @@
  *  - FAQ API DPAE (https://www.dpae-edi.urssaf.fr/5493-API-DPAE-FAQ.pdf) : indicateur de test 1, dépôt réel 120.
  * Un fichier de test (indicateur 1) est contrôlé par l'URSSAF mais n'enregistre aucune embauche.
  */
+import { codePostalSerre } from "@/lib/contact";
 import { sansAccent } from "@/lib/format/sans-accent";
 
 /** Données d'une DPAE, déjà structurées (aucune valeur inventée : un champ absent reste null et bloque). */
@@ -92,6 +93,7 @@ export function dpaeXmlCheck(x: DpaeXmlInput, today: string): DpaeAnomaly[] {
   const a: DpaeAnomaly[] = [];
   const add = (code: string, field: string, message: string) => a.push({ code, field, message });
   const { employer: em, employee: p, contract: c } = x;
+  const postal = codePostalSerre(em.postalCode);
   if (!em.siret || !/^\d{14}$/.test(em.siret))
     add("01", "siret", "SIRET de l'établissement absent ou invalide (14 chiffres).");
   if (!em.urssafCode || !/^[0-9A-Z]{3}$/.test(em.urssafCode))
@@ -104,7 +106,7 @@ export function dpaeXmlCheck(x: DpaeXmlInput, today: string): DpaeAnomaly[] {
   if (!/^\d{4}[A-Z]?$/.test(ape)) add("03", "apeCode", "Code APE (NAF) absent ou invalide.");
   if (!urssafText(em.legalName, ORG_CHARS)) add("05", "legalName", "Raison sociale absente.");
   if (!urssafText(em.street, ORG_CHARS)) add("06", "street", "Adresse de l'établissement absente.");
-  if (!em.postalCode || !/^\d{5}$/.test(em.postalCode) || em.postalCode === "00000")
+  if (!postal || !/^\d{5}$/.test(postal) || postal === "00000")
     add("07", "postalCode", "Code postal de l'établissement invalide (5 chiffres).");
   if (!urssafText(em.city, ORG_CHARS)) add("08", "city", "Commune de l'établissement absente.");
   if (!urssafText(p.birthName, NAME_CHARS)) add("31", "birthName", manque("Nom de naissance", p.birthName));
@@ -189,7 +191,7 @@ export function buildDpaeXml(x: DpaeXmlInput, opts: { test: boolean; today: stri
     `<FR_EmployerAddress>`,
     tag("rxpadr:FR_PostalAddress.StreetDesignation.Text", org(em.street, 32)),
     tag("rxpadr:FR_PostalAddress.Town.Text", org(em.city, 24)),
-    tag("rxpadr:FR_PostalAddress.Postal.Code", em.postalCode!),
+    tag("rxpadr:FR_PostalAddress.Postal.Code", codePostalSerre(em.postalCode)!),
     `</FR_EmployerAddress>`,
     ...(phone.length === 10
       ? [

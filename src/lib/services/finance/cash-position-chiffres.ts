@@ -26,7 +26,7 @@ export function cashFigures({
   salesFlows,
   salesNote,
   altairUnpaid,
-  notes: { duplicateNotes, supplierCreditNotes, habitualWarnings },
+  notes: { payableNotes, receivableNotes, supplierCreditNotes, habitualWarnings },
 }: {
   today: string;
   end: string;
@@ -46,7 +46,12 @@ export function cashFigures({
   salesFlows: Flow[];
   salesNote: string;
   altairUnpaid: AltairInvoice[];
-  notes: { duplicateNotes: string[]; supplierCreditNotes: string[]; habitualWarnings: string[] };
+  notes: {
+    payableNotes: string[];
+    receivableNotes: string[];
+    supplierCreditNotes: string[];
+    habitualWarnings: string[];
+  };
 }) {
   const nextVat = vat.find((v) => v.dueDate >= today) ?? null;
   const fig = (
@@ -117,7 +122,8 @@ export function cashFigures({
       {
         warnings: [
           salesNote,
-          ...duplicateNotes,
+          ...payableNotes,
+          ...receivableNotes,
           ...supplierCreditNotes,
           ...habitualWarnings,
           ...(settings.vatRegime ? [] : ["Régime de TVA non renseigné : la TVA à payer n'est pas dans la prévision."]),
@@ -145,7 +151,7 @@ export function cashFigures({
           ...(payables.some((p) => p.overdue)
             ? [`${pluriel(payables.filter((p) => p.overdue).length, "facture")} en retard.`]
             : []),
-          ...duplicateNotes,
+          ...payableNotes,
           ...supplierCreditNotes,
         ],
       },
@@ -158,11 +164,14 @@ export function cashFigures({
       "Reste à encaisser TTC des factures clients non payées dont l'échéance tombe dans la période (en retard comprises)",
       ["Pennylane › factures clients"],
       {
-        warnings: receivables.some((p) => p.overdue)
-          ? [`${pluriel(receivables.filter((p) => p.overdue).length, "facture")} client en retard.`]
-          : synced("customer_invoice")
-            ? []
-            : ["Factures clients non lues dans Pennylane."],
+        warnings: [
+          ...(receivables.some((p) => p.overdue)
+            ? [`${pluriel(receivables.filter((p) => p.overdue).length, "facture")} client en retard.`]
+            : synced("customer_invoice")
+              ? []
+              : ["Factures clients non lues dans Pennylane."]),
+          ...receivableNotes,
+        ],
       },
     ),
     vat: fig(

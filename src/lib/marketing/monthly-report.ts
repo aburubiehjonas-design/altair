@@ -76,6 +76,11 @@ export interface MonthlyReport {
     total: number;
     clicks: Record<string, number>;
   } | null;
+  /**
+   * Groupes (C04-328) : ceux du Club attendus dans le mois, hors annulés, et les demandes reçues des clients dans le mois
+   * (`requests` null sans le droit Devis). Ils ne sont pas des réservations : comptés à part.
+   */
+  groups?: { club: number; people: number; requests: { received: number; accepted: number } | null } | null;
 }
 
 /** Lignes « D'où viennent les réservations » : origines non nulles, de la plus fréquente à la moins fréquente. */
@@ -207,6 +212,25 @@ export function reportLines(r: MonthlyReport): { title: string; lines: string[] 
         : [`Aucune campagne envoyée ${r.ongoing ? "pour l'instant" : "ce mois-là"}.`],
     });
   if (r.bookings) out.push({ title: "Réservations (estimation)", lines: attributionLines(r.bookings) });
+  const g = r.groups,
+    club = g?.club ?? 0,
+    asked = g?.requests?.received ?? 0;
+  // Un restaurant sans groupe n'a pas à lire une carte vide.
+  if (g && (club || asked))
+    out.push({
+      title: "Groupes",
+      lines: [
+        ...(club
+          ? [`${plural(club, "groupe du Club", "groupes du Club")}, ${plural(g.people, "personne", "personnes")}`]
+          : []),
+        ...(asked
+          ? [
+              `${plural(asked, "demande de groupe reçue", "demandes de groupe reçues")}, ${g.requests!.accepted ? `dont ${plural(g.requests!.accepted, "acceptée", "acceptées")}` : "aucune acceptée pour l'instant"}`,
+            ]
+          : []),
+        "Comptés à part des réservations.",
+      ],
+    });
   if (r.customers)
     out.push({
       title: "Clients",

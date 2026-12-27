@@ -5,11 +5,12 @@ import type { ReactNode } from "react";
 import { ActionForm } from "@/components/ui/action-form";
 import { PresDeLecran } from "@/components/ui/pres-de-lecran";
 import { Badge, Card, CardTitle } from "@/components/ui/primitives";
-import { LEAD_SOURCES, LEAD_STAGES, OPEN_STAGES, type LeadStage } from "@/lib/commercial/rules";
+import { groupStageLabel, LEAD_SOURCES, OPEN_STAGES, type LeadStage } from "@/lib/commercial/rules";
 import { pluriel } from "@/lib/format/pluriel";
 import { eventKindLabel } from "@/lib/quotes/rules";
 import { formatPhone } from "@/lib/reservations/rules";
 import type { LeadItem } from "@/lib/services/marketing/commercial";
+import type { KnownClient } from "@/lib/services/marketing/lead-clients";
 import { leadStageAction } from "./actions";
 import { dateFr, premierDuMois } from "@/lib/format/premier-du-mois";
 
@@ -56,8 +57,6 @@ const NEXT: Record<"nouveau" | "ouverte" | "classee", { stage: LeadStage; label:
   ],
   classee: [{ stage: "contacte", label: "Remettre en cours" }],
 };
-const stageLabel = (s: LeadStage) =>
-  s === "gagne" ? "Accepté" : s === "perdu" ? "Sans suite" : LEAD_STAGES.find((x) => x.code === s)!.label;
 
 const ContactLink = ({ href, icon, children }: { href: string; icon: ReactNode; children: ReactNode }) => (
   <a href={href} className="inline-flex min-h-11 items-center gap-2 break-all text-accent underline lg:min-h-9">
@@ -65,6 +64,34 @@ const ContactLink = ({ href, icon, children }: { href: string; icon: ReactNode; 
     {children}
   </a>
 );
+
+/** Client déjà connu : l'allergie d'abord, puis sa fiche. */
+function Known({ k }: { k: KnownClient }) {
+  return (
+    <>
+      {k.file?.allergies && (
+        <p className="font-semibold text-danger" data-lead-allergies>
+          Allergies : {k.file.allergies}
+        </p>
+      )}
+      {k.allergyHidden && (
+        <p className="font-semibold text-danger" data-lead-allergy-hidden>
+          Une allergie est notée pour ce contact : demandez-la au client ou au responsable.
+        </p>
+      )}
+      {k.file && (
+        <p data-lead-client>
+          Client connu :{" "}
+          <Link href={`/clients/${k.file.id}`} className="font-semibold text-accent underline">
+            {k.file.name}
+          </Link>
+          {k.file.vip ? ", VIP" : ""}
+          {k.file.visits ? `, ${pluriel(k.file.visits, "visite")}` : ""}.
+        </p>
+      )}
+    </>
+  );
+}
 
 /** Demandes de groupe reçues par la page de réservation : qui appeler, pour quand, combien, et le message du client. */
 export function GroupRequests({
@@ -74,6 +101,7 @@ export function GroupRequests({
   book,
   closed,
   taken,
+  known,
   focus,
 }: {
   leads: LeadItem[];
@@ -82,6 +110,7 @@ export function GroupRequests({
   /** Restaurant, pour qui peut noter une réservation. */ book: { est: string } | null;
   /** Jours demandés où le restaurant est fermé (HACCP, réservation en ligne, Google). */ closed: ReadonlySet<string>;
   /** Ce qui est déjà pris chaque jour demandé, en clair ; vide : rien. */ taken: ReadonlyMap<string, string>;
+  /** Clients déjà connus, par demande. */ known: ReadonlyMap<string, KnownClient>;
   focus: string | null;
 }) {
   const fresh = leads.filter((l) => l.stage === "nouveau").length;
@@ -114,7 +143,7 @@ export function GroupRequests({
                       {l.contactName}
                       {l.company ? ` · ${l.company}` : ""}
                     </span>
-                    <Badge tone={TONE[l.stage]}>{stageLabel(l.stage)}</Badge>
+                    <Badge tone={TONE[l.stage]}>{groupStageLabel(l.stage)}</Badge>
                   </div>
                   <p>
                     {eventKindLabel(l.eventKind)} ·{" "}
@@ -135,6 +164,7 @@ export function GroupRequests({
                       La date demandée est passée : classez cette demande.
                     </p>
                   )}
+                  {known.has(l.id) && <Known k={known.get(l.id)!} />}
                   <div className="flex flex-wrap gap-x-5">
                     {l.phone && (
                       <ContactLink

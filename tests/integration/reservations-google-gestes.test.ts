@@ -25,7 +25,8 @@ vi.mock("next/headers", () => ({
 }));
 vi.mock("next/server", () => ({ after: () => {} }));
 vi.mock("@/lib/auth/session", () => ({ requirePage: async () => ({ ctx: session.ctx }) }));
-const { editBookingAction, reservationStatusAction } = await import("@/app/(app)/reservations-google/actions");
+const { addBookingAction, editBookingAction, reservationStatusAction } =
+  await import("@/app/(app)/reservations-google/actions");
 
 process.env.ALTAIR_ENCRYPTION_KEY = process.env.ALTAIR_ENCRYPTION_KEY ?? "a".repeat(64);
 let ctx: AccessContext, est: string;
@@ -281,4 +282,33 @@ it("deux fiches au même téléphone : chacune s'enregistre encore, un numéro d
   await expect(updateCustomer(ctx, fresh.id, { ...sheet, phone: "06 66 66 66 66" })).rejects.toThrow(
     /déjà sur la fiche/,
   );
+});
+
+it("réservation prise ou déplacée un jour de congés notés : refusée, sauf « Accepter quand même » (C04-327)", async () => {
+  const shut = addDays(todayParis(), 9),
+    before = addDays(todayParis(), 8);
+  await db.insert(schema.haccpDaySettings).values({
+    organizationId: ctx.organizationId,
+    establishmentId: est,
+    closures: [{ from: shut, to: addDays(shut, 6), label: "Congés" }],
+  } as never);
+  const lu = { day: before, time: "20:00", covers: "2", name: "Client Congés", phone: "", email: "", request: "" };
+  const add = (o: Record<string, string>) =>
+    addBookingAction(idle, form({ establishmentId: est, source: "telephone", ...lu, ...o }));
+  expect(await add({ day: shut })).toMatchObject({ status: "error", message: expect.stringMatching(/noté fermé/) });
+  expect(await add({ day: shut, force: "1", name: "Privatisation" })).toMatchObject({ status: "success" });
+  expect(await add({})).toMatchObject({ status: "success" });
+  const [row] = await db.select().from(schema.reservations).where(eq(schema.reservations.name, "Client Congés"));
+  const edit = (id: string, from: Record<string, string>, change: Record<string, string>) =>
+    editBookingAction(idle, form({ id, ...from, ...change, [CHAMPS_LUS]: champsLus(from) }));
+  expect(await edit(row!.id, lu, { day: shut })).toMatchObject({
+    status: "error",
+    message: expect.stringMatching(/Accepter quand même/),
+  });
+  expect((await read(row!.id)).day).toBe(before);
+  // Déjà placée ce jour-là : changer l'heure ou le téléphone reste possible sans cocher.
+  const [kept] = await db.select().from(schema.reservations).where(eq(schema.reservations.name, "Privatisation"));
+  expect(await edit(kept!.id, { ...lu, day: shut, name: "Privatisation" }, { time: "20:30" })).toMatchObject({
+    status: "success",
+  });
 });

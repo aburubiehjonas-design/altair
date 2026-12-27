@@ -2338,6 +2338,20 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // « Combien vaut un point de food cost ? » : ce que rapporte un point de moins, et non le ratio du mois (C19-370).
+  {
+    si: [
+      mots("combien|vaut|represente|c est quoi|rapporte"),
+      mots("(?:un|1|chaque) points? (?:de |du )?(?:food cost|couts? matieres?|ratio matiere|masse salariale|marge)"),
+    ],
+    dit: {
+      titre: "La valeur d'un point",
+      texte:
+        "Un point, c'est 1 % de vos ventes hors taxes. Pour 100 000 € HT de ventes, un point de coût matière, de masse salariale ou de marge vaut 1 000 €. Pour votre restaurant, prenez vos ventes HT du mois et divisez par 100.",
+      page: { href: "/finance/simulations", label: "Faire une simulation" },
+      certitude: "partielle",
+    },
+  },
   {
     si: [
       mots("food cost|cout matiere|ratio matiere|cout des marchandises|cout des plats"),

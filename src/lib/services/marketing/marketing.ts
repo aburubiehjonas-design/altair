@@ -37,6 +37,7 @@ import { loyaltyStatesFor } from "@/lib/services/marketing/loyalty";
 import { closingSoon } from "@/lib/services/marketing/post-facts";
 import { notRefusedElsewhere } from "@/lib/services/reservations/customers";
 import { NO_DELIVERY, campaignDeliveries } from "@/lib/services/marketing/newsletter-renvoi";
+import { awaitedForGroup } from "@/lib/services/marketing/lead-clients";
 import { stampVisits, visitNotStamped } from "@/lib/services/reservations/visits";
 import { pluriel } from "@/lib/format/pluriel";
 import { DomainError } from "@/lib/errors";
@@ -145,12 +146,19 @@ async function audience(
   const loyalty = await loyaltyStatesFor(ctx.organizationId, establishmentId, today, dbx);
   const loyaltyOf = (id: string) =>
     loyalty ? (loyalty.states.get(id) ?? { available: 0, toNext: loyalty.program.visitsPerReward }) : null;
+  const awaited = await awaitedForGroup(ctx.organizationId, establishmentId, today, dbx);
   // Un SMS part d'un autre outil : ALTAIR ne sait pas qui l'a reçu, seul l'e-mail est limité.
   const solicited = channel === "email" ? await alreadySolicited(ctx, establishmentId, today, dbx) : null;
   return mergeContacts(
     rows.map((x) => {
       const email = (x.email ?? "").toLowerCase();
-      return { ...x, email, loyalty: loyaltyOf(x.id), solicited: solicited?.get(email) ?? [] };
+      return {
+        ...x,
+        upcoming: x.upcoming || awaited(x),
+        email,
+        loyalty: loyaltyOf(x.id),
+        solicited: solicited?.get(email) ?? [],
+      };
     }),
     (x) => (channel === "email" ? x.email : x.phone!),
   ).filter((x) => inSegment(segment, x, today));

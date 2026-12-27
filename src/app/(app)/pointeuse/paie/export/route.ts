@@ -1,3 +1,4 @@
+import { cpCounted } from "@/lib/team/leave";
 import { DomainError } from "@/lib/errors";
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -57,6 +58,8 @@ export async function GET(req: Request) {
     "Heures majorées prévues au contrat (déjà dans le salaire mensuel)",
     // Audit 360° (C02-001) : congés payés comptés dans le seuil des heures sup (Cass. soc. 10/09/2025, n° 23-14.455).
     "Congés payés comptés dans le seuil des heures sup (heures, non travaillées)",
+    // C02-255 : la colonne « Congé payé (jours) » compte les jours posés, dimanche compris.
+    `Congés payés décomptés du solde (jours ${p.cpUnit === "ouvres" ? "ouvrés" : "ouvrables"})`,
   ];
   const rows = p.rows.map((r) =>
     [
@@ -85,6 +88,9 @@ export async function GET(req: Request) {
       decimalHours(r.restCreditMin),
       decimalHours(r.contractOt.ot10 + r.contractOt.ot20 + r.contractOt.ot50),
       decimalHours(r.leaveThresholdMin),
+      cpCounted(r.absenceDates.conge_paye ?? [], p.cpUnit)
+        .toString()
+        .replace(".", ","),
     ].join(";"),
   );
   const body = "﻿" + [head.join(";"), ...rows].join("\r\n");

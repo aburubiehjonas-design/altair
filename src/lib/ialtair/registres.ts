@@ -16,7 +16,8 @@ export type Registre =
   | "thermometres"
   | "listes"
   | "decongelations"
-  | "etiquettes";
+  | "etiquettes"
+  | "plats";
 
 const mot = (re: string) => new RegExp(`(?<= |^)(?:${re})(?= |$)`);
 
@@ -86,6 +87,19 @@ const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
     id: "entames",
     dit: /^(?:quels? (?:produits?|trucs?|preparations?)|qu est ce qu(?:e|i| on| il)?|quoi) (?:est ce que )?(?:(?:je|on|nous|il) )?(?:dois|doit|devons|faut|a) (?:\w+ )?jeter(?: (?:aujourd hui|ce soir|demain|maintenant|ce matin))?$|^quoi jeter(?: (?:aujourd hui|ce soir|maintenant))?$|^(?:qu est ce qui|quoi|ce qui) (?:va )?(?:perimer?|expirer?)(?: (?:aujourd hui|demain|bientot|ce soir))?$|^(?:est ce qu )?(?:il )?(?:y a t il |y a |on a |j ai |reste t il )(?:des |du |un )?(?:trucs?|produits?|choses?|preparations?) (?:perimee?s?|a jeter|depassee?s?)(?: (?:dans|au|en|aujourd hui|ce soir)(?: \w+){0,4})?$/,
   },
+  {
+    id: "plats",
+    dit: mot(
+      "(?:controles?|temperatures?) (?:de |des |du |de la )(?:plats?|cuissons?|remises? en temperature)|remises? en temperature|plats? (?:\\w+ ){0,2}remis en temperature|(?:cuissons?|temperatures? a coeur) (?:\\w+ ){0,2}(?:d |de )?(?:aujourd hui|hier|ce midi|ce matin|cette semaine)",
+    ),
+    sauf: mot(
+      "comment|pourquoi|quelle|combien de temps|norme|regles?|doit|faut|que faire|minimum|maximum|minutes?|heures?|obligatoires?|noter|c est quoi|temoins?",
+    ),
+  },
+  {
+    id: "receptions",
+    dit: /^(?:qui|quels? fournisseurs?) (?:nous )?(?:a|ont) livre (?:hier|avant hier|aujourd hui|ce matin|cette semaine)$/,
+  },
   { id: "refusees", dit: /^quels? fournisseurs? .*(?:non conformes?|pas conformes?|refusee?s?)$/ },
   { id: "ecarts", dit: /^(?:quels? |les |combien d )?ecarts? (?:\w+ ){0,3}valid(?:er|es?)$/ },
   {
@@ -115,7 +129,7 @@ const DIRECTES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
   },
   {
     id: "etiquettes",
-    dit: /^(?:combien d |quelles? |les |mes )etiquettes? (?:\w+ ){0,4}(?:aujourd hui|hier|ce matin|cette semaine|imprimee?s?|faites?)$/,
+    dit: /^(?:combien d |quelles? |les |mes )etiquettes? (?:\w+ ){0,4}(?:aujourd hui|hier|ce matin|cette semaine|imprimee?s?|faites?)$|^les etiquettes faites .+$/,
   },
   {
     id: "receptions",
@@ -153,7 +167,7 @@ export function produitEtiquete(texte: string): { nom: string; quoi: "date" | "o
 
 /** « Qu'est-ce qu'on a nettoyé hier ? », « le nettoyage d'hier a été fait ? » : une date passée, sans nommer un appareil. */
 const NETTOYE_LE = mot(
-  "(?:nettoyee?s?|nettoyages?) (?:\\w+ ){0,2}(?:hier|avant hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)",
+  "(?:nettoyee?s?|nettoyages?) (?:\\w+ ){0,2}(?:hier|avant hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)|^qu est ce qu on a nettoye .+$",
 );
 
 /** Le registre demandé, ou `null` : la question suit alors son chemin habituel. */
