@@ -572,6 +572,7 @@ export const FIELD: Record<string, string> = {
   assessedOn: "évalué le",
   assignedAt: "attribué le",
   assignedBy: "attribué par",
+  autoReplyStopped: "réponse automatique arrêtée",
   author: "auteur",
   authorRole: "rôle de l'auteur",
   availableFrom: "disponible à partir de",

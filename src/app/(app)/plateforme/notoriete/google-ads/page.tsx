@@ -4,6 +4,9 @@ import { requirePage } from "@/lib/auth/session";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { Alert, Badge, Card, CardTitle, buttonClass } from "@/components/ui/primitives";
+import { ActionForm } from "@/components/ui/action-form";
+import { readPromotion } from "@/lib/services/platform/promotion";
+import { setActionDoneAction } from "../actions";
 import { CopyButton } from "@/components/ui/copy-button";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 import { formatEuros } from "@/lib/site/format";
@@ -30,6 +33,8 @@ const MATCH_LABEL = { Exact: "exact", Phrase: "expression" } as const;
 export default async function NotorieteAdsPage() {
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();
+  const { done } = await readPromotion();
+  const stepsDone = ADS_STEPS.filter((a) => done[a.id]).length;
   const groups = CAMPAIGNS.reduce((n, c) => n + c.adGroups.length, 0);
   const keywords = CAMPAIGNS.reduce((n, c) => n + c.adGroups.reduce((m, g) => m + g.keywords.length, 0), 0);
   return (
@@ -78,14 +83,23 @@ export default async function NotorieteAdsPage() {
         </Card>
 
         <Card data-ads-steps>
-          <CardTitle hint="Dans l'ordre, le jour où vous lancez.">Lancer les campagnes</CardTitle>
+          <CardTitle
+            hint="Dans l'ordre, le jour où vous lancez."
+            action={
+              <Badge tone={stepsDone === ADS_STEPS.length ? "success" : "neutral"}>
+                {stepsDone} sur {ADS_STEPS.length} faites
+              </Badge>
+            }
+          >
+            Lancer les campagnes
+          </CardTitle>
           <ol className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
             {ADS_STEPS.map((st, i) => (
               <li key={st.title} className="flex gap-3">
                 <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-accent">
                   {i + 1}
                 </span>
-                <span className="min-w-0">
+                <div className="min-w-0">
                   <span className="block text-sm font-semibold text-fg">{st.title}</span>
                   <span className="block text-sm text-muted">{st.detail}</span>
                   {st.href && (
@@ -99,7 +113,18 @@ export default async function NotorieteAdsPage() {
                       <ExternalLink className="h-3.5 w-3.5" aria-hidden />
                     </a>
                   )}
-                </span>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    {done[st.id] && <Badge tone="success">Fait le {done[st.id]!.split("-").reverse().join("/")}</Badge>}
+                    <ActionForm
+                      buttonClass="inline-flex h-11 items-center rounded-lg border border-border px-3 text-sm font-medium text-fg hover:border-accent lg:h-9"
+                      action={setActionDoneAction}
+                      hidden={{ id: st.id, done: done[st.id] ? "0" : "1" }}
+                      submit={done[st.id] ? "Remettre à faire" : "Marquer fait"}
+                      quoi={st.title}
+                      pending="Enregistrement…"
+                    />
+                  </div>
+                </div>
               </li>
             ))}
           </ol>

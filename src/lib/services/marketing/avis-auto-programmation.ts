@@ -130,6 +130,7 @@ export async function releaseLanguageHolds(tx: Tx, ctx: AccessContext, establish
         eq(P.establishmentId, establishmentId),
         eq(P.status, "blocked"),
         isNull(V.replyText),
+        isNull(V.assignedBy),
         sql`${P.lastError} LIKE '%avis en %, réponse en %'`,
       ),
     )

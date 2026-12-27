@@ -31,6 +31,22 @@ export const activeInMonth = (c: Pick<Cost, "startedOn" | "endedOn">, month: str
 export const activeOn = (c: Pick<Cost, "startedOn" | "endedOn">, day: string): boolean =>
   c.startedOn <= day && (c.endedOn === null || c.endedOn >= day);
 
+/** Prochain paiement d'un coût annuel, à l'anniversaire de son début ; null s'il est mensuel ou s'arrête avant (C14-220). */
+export function nextRenewal(c: Pick<Cost, "period" | "startedOn" | "endedOn">, today: string): string | null {
+  if (c.period !== "an") return null;
+  const [y, m, d] = c.startedOn.split("-").map(Number) as [number, number, number];
+  const on = (year: number) => {
+    // Payé un 29 février : le 28 les autres années.
+    const last = new Date(Date.UTC(year, m, 0)).getUTCDate();
+    return `${year}-${String(m).padStart(2, "0")}-${String(Math.min(d, last)).padStart(2, "0")}`;
+  };
+  let year = Math.max(y, Number(today.slice(0, 4)));
+  if (year > y && on(year) < today) year += 1;
+  if (year === y) year = c.startedOn >= today ? y : y + 1;
+  const day = on(year);
+  return c.endedOn !== null && c.endedOn < day ? null : day;
+}
+
 /**
  * Part d'un mois « AAAA-MM » : le mois entier, ou les seuls jours où le coût est en cours. Un prix changé le 15 (ancienne ligne
  * arrêtée le 14, nouvelle au 15) comptait deux mois entiers (C14-062).

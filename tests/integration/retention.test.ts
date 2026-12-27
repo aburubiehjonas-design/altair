@@ -79,6 +79,18 @@ describe("durées de conservation", () => {
     const goneTablet = await onTablet(gone);
     const presentTablet = await onTablet(present);
 
+    // Panne entre le préavis et sa date (C16-233) : ni l'un ni l'autre, sinon il repartait à chaque passe.
+    const N = schema.notifications;
+    await db.execute(
+      sql`alter table retention_states add constraint panne_test check (first_notice_at is null) not valid`,
+    );
+    try {
+      await expect(runRetentionRule(A.ctx.organizationId, "salarie_identite", NOW)).rejects.toThrow();
+    } finally {
+      await db.execute(sql`alter table retention_states drop constraint panne_test`);
+    }
+    expect(await db.$count(N, eq(N.kind, "conservation_preavis"))).toBe(0);
+
     // Premier passage : préavis seulement.
     const first = await runRetentionRule(A.ctx.organizationId, "salarie_identite", NOW);
     expect(first).toEqual({ notified: 1, applied: 0 });

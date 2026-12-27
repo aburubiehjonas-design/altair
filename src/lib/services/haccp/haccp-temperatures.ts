@@ -12,7 +12,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { activeAt, correctiveTextProblem, offlineCorrectiveText } from "@/lib/haccp/corrective-text";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { openCorrectiveActionTx, closeForCancelledSourceTx } from "@/lib/services/haccp/haccp-corrective";
-import { membersWith } from "@/lib/services/core/notification-commun";
+import { membersWith, reachedSomeone } from "@/lib/services/core/notification-commun";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { HaccpError } from "@/lib/haccp/errors";
 import { pluriel } from "@/lib/format/pluriel";
@@ -192,6 +192,7 @@ export async function recordTemperatures(
       });
     // Hors plage : une action corrective suivie est ouverte (à clôturer après retour en plage) et les responsables HACCP sont prévenus.
     const bad = inserted.filter((r) => !r.conform);
+    let told: boolean | undefined;
     if (bad.length) {
       // Tour 8 HACCP (v0.863) : « −20,0 °C hors plage (≤ −18 °C) » et non « -20.0 °C hors plage (… à −18.0 °C) » dans
       // la cloche, l'e-mail et le registre des actions correctives.
@@ -215,7 +216,7 @@ export async function recordTemperatures(
       const line = (r: (typeof bad)[number]) =>
         `${byId.get(r.equipmentId)!.name} : ${formatTemperature(r.temperature)}`;
       const one = bad.length === 1 ? bad[0]! : null;
-      await dispatchNotification(tx, ctx.organizationId, who, {
+      const r = await dispatchNotification(tx, ctx.organizationId, who, {
         category: "hygiene",
         kind: "temperature_hors_plage",
         title: one ? `${line(one)} hors plage` : `${bad.length} équipements hors plage`,
@@ -226,6 +227,7 @@ export async function recordTemperatures(
             ),
         href: `/haccp/temperatures?e=${data.establishmentId}`,
       });
+      told = reachedSomeone(r);
     }
     // HX-02 : relevé antidaté de plus d'1 h (envoyé longtemps après l'heure indiquée) : les responsables HACCP sont prévenus.
     const late = inserted.filter((r) => lateMinutes(r.readAt, r.createdAt) > LATE_ALERT_MINUTES);
@@ -244,6 +246,7 @@ export async function recordTemperatures(
     return {
       count: inserted.length,
       nonConform: inserted.filter((r) => !r.conform).length,
+      ...(told === undefined ? {} : { told }),
       ...(duplicates ? { duplicates } : {}),
       ...(refused.length ? { refused } : {}),
     };
