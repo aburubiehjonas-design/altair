@@ -3,10 +3,9 @@ import { and, eq, isNull, or, inArray, gte, lte, ne } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
-import { D } from "@/lib/finance";
 import { isActiveOn } from "@/lib/team/hr";
-import { workRegime } from "@/lib/team/heures-legales";
-import { mondayOf, addDays } from "@/lib/team/planning";
+import { weekContract, workRegime } from "@/lib/team/heures-legales";
+import { mondayOf, addDays, weekDates } from "@/lib/team/planning";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { type ReplacementCandidate, rankReplacements } from "@/lib/team/replacement";
 import { PlanningError } from "@/lib/services/team/planning-commun";
@@ -86,7 +85,6 @@ export async function suggestReplacements(ctx: AccessContext, shiftId: string, d
   for (const { e, estName } of emps) {
     const c = contracts.find((x) => x.employeeId === e.id && isActiveOn(x, shift.date));
     if (!c) continue;
-    const contractMinutes = c.weeklyHours ? Math.round(Number(new D(c.weeklyHours).times(60).toFixed(0))) : null;
     candidates.push({
       id: e.id,
       name: `${e.firstName} ${e.lastName}`.trim(),
@@ -95,8 +93,7 @@ export async function suggestReplacements(ctx: AccessContext, shiftId: string, d
       opts: {
         regime: workRegime(c),
         birthDate: e.birthDate,
-        partTime: contractMinutes !== null && contractMinutes < 35 * 60,
-        contractMinutes,
+        ...weekContract(weekDates(monday).map((d) => contracts.find((x) => x.employeeId === e.id && isActiveOn(x, d)))),
         workPermitExpiry: permitCheck(e),
         availability: avail.filter((a) => a.employeeId === e.id),
       },

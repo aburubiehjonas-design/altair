@@ -115,6 +115,37 @@ export async function countCovering(
   return r?.last ?? null;
 }
 
+/**
+ * Jours où chaque produit est entré en stock (commande reçue, facture sans commande, transfert reçu) après une date, sous la
+ * forme « produit|jour ». Ne vérifie aucun droit.
+ */
+export async function inflowDaysUnchecked(
+  ctx: AccessContext,
+  establishmentId: string,
+  since: string,
+  itemIds: readonly string[],
+  dbx: DB,
+): Promise<Set<string>> {
+  if (!itemIds.length) return new Set();
+  const ids = sql.join(
+    itemIds.map((x) => sql`${x}::uuid`),
+    sql`, `,
+  );
+  const r = await dbx.execute<{ k: string }>(sql`
+    select l.item_id || '|' || o.received_date as k from purchase_order_lines l join purchase_orders o on o.id = l.order_id
+    where o.organization_id = ${ctx.organizationId} and o.establishment_id = ${establishmentId} and o.status = 'received'
+      and l.received_quantity > 0 and o.received_date > ${since}::date and l.item_id in (${ids})
+    union
+    select l.item_id || '|' || f.invoice_date from purchase_invoice_lines l join purchase_invoices f on f.id = l.invoice_id
+    where f.organization_id = ${ctx.organizationId} and f.establishment_id = ${establishmentId} and f.cancelled_at is null
+      and f.kind = 'invoice' and f.purchase_order_id is null and f.invoice_date > ${since}::date and l.item_id in (${ids})
+    union
+    select l.item_id || '|' || t.transfer_date from stock_transfer_lines l join stock_transfers t on t.id = l.transfer_id
+    where t.organization_id = ${ctx.organizationId} and t.to_establishment_id = ${establishmentId} and t.cancelled_at is null
+      and t.transfer_date > ${since}::date and l.item_id in (${ids})`);
+  return new Set(r.rows.map((x) => x.k));
+}
+
 /** Dernier comptage validé de chaque produit avant une date (exclue). Ne vérifie aucun droit. */
 export async function lastCountsBeforeUnchecked(
   ctx: AccessContext,
@@ -162,10 +193,7 @@ async function purchaseMovementTotals(
   );
 }
 /** Relus seulement quand un achat a changé (vitesse, tour 29). */
-const KEPT_MOVEMENTS = new LectureGardee<Awaited<ReturnType<typeof purchaseMovementTotalsUncached>>>(
-  (v) => v.length,
-  80_000,
-);
+const KEPT_MOVEMENTS = new LectureGardee<Awaited<ReturnType<typeof purchaseMovementTotalsUncached>>>((v) => v.length);
 const LOST = schema.stockLosses;
 const achatsPrint = (org: string, ...establishmentIds: string[]) =>
   empreinteDe(defaultDb, [
@@ -263,8 +291,7 @@ export async function purchasedQuantitiesUnchecked(
 
 type PurchasedQuantities = { quantity: ReadonlyMap<string, D>; first: ReadonlyMap<string, string> };
 
-/** Environ quatre-vingts restaurants de mille produits par processus. */
-const KEPT_QUANTITIES = new LectureGardee<PurchasedQuantities>((v) => v.quantity.size + v.first.size, 160_000);
+const KEPT_QUANTITIES = new LectureGardee<PurchasedQuantities>((v) => v.quantity.size + v.first.size);
 /**
  * Une seule lecture par page : hausses de prix et comparaison des fournisseurs demandent la même année d'achats. Gardée
  * d'une page à l'autre tant qu'aucun achat n'a changé : le premier achat se cherche dans tout l'historique (C10-056).

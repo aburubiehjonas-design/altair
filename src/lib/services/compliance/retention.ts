@@ -39,6 +39,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { ifSomeoneTold, membersWith, mustReach } from "@/lib/services/core/notification-commun";
 import { organisationOuverte } from "@/lib/services/core/access";
+import { addMonthsClamped } from "@/lib/finance/recurrence";
 import { DomainError } from "@/lib/errors";
 import { ENVOI_GARDE_MS } from "@/lib/web/envoi-garde";
 import { forgetTabletPeople } from "@/lib/services/account/tablet-people";
@@ -49,11 +50,9 @@ import { GOOGLE_ACCOUNT_PROVIDER } from "@/lib/services/account/google-account";
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const DAY = 86_400_000;
 const ANON = "Client anonymisé";
-const monthsAgo = (now: Date, months: number) => {
-  const d = new Date(now);
-  d.setUTCMonth(d.getUTCMonth() - months);
-  return d;
-};
+/** Même quantième, borné à la fin du mois : le 31 mars, « 31 février » devenait le 3 mars et effaçait trois jours trop tôt (C16-293). */
+export const monthsAgo = (now: Date, months: number) =>
+  new Date(`${addMonthsClamped(now.toISOString().slice(0, 10), -months)}${now.toISOString().slice(10)}`);
 
 const BULLETIN = sql`f.organization_id = e.organization_id AND f.category = 'bulletin'`;
 /** Le salarié `e` a un bulletin à garder. `cutoff` : date limite de la règle « Fiche d'un salarié parti ». */

@@ -15,6 +15,7 @@ import {
   type HolidayYear,
   type NightYear,
 } from "@/lib/team/holiday-rights";
+import { dayHalves, onDayRate } from "@/lib/team/day-rate";
 import { nightChangesVisit } from "@/lib/team/medical-visit";
 import { addDays, mondayOf, weekDates } from "@/lib/team/planning";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
@@ -201,5 +202,29 @@ export async function nightWorkersForVisits(
         today,
       ),
     ),
+  );
+}
+
+/** Demi-journées travaillées depuis le 1er janvier par ceux qui sont au forfait en jours aujourd'hui (C02-269). */
+export async function dayRateYear(
+  ctx: AccessContext,
+  contracts: readonly (Contract & { timeMeasure: string })[],
+  absences: readonly Absence[],
+  today: string,
+  dbx: DB,
+): Promise<ReadonlyMap<string, number>> {
+  assertPermission(ctx, "team.view");
+  const own = byEmployee(contracts);
+  const ids = [...own.keys()].filter((id) => onDayRate(own.get(id)!, today));
+  if (!ids.length) return new Map();
+  const halfAbsent = new Set(absences.filter((a) => a.part !== "journee").map((a) => `${a.employeeId}|${a.date}`));
+  const hours = await workedDays(ctx, ids, today, { from: `${today.slice(0, 4)}-01-01` }, dbx);
+  return new Map(
+    ids.map((id) => [
+      id,
+      [...(hours.get(id) ?? [])]
+        .filter(([day, h]) => h.minutes > 0 && onDayRate(own.get(id)!, day))
+        .reduce((n, [day]) => n + dayHalves(halfAbsent.has(`${id}|${day}`)), 0),
+    ]),
   );
 }

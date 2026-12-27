@@ -7,6 +7,7 @@ import { and, asc, desc, eq, gt, isNotNull, isNull, lte, lt, ne, or } from "driz
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { DomainError } from "@/lib/errors";
+import { pluriel } from "@/lib/format/pluriel";
 import {
   GoogleError,
   LISTING_PHOTO_MIN_BYTES,
@@ -27,6 +28,7 @@ import {
 import { isGone, isReviewDeleted } from "@/lib/google/moderation";
 import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
+import { membersWith } from "@/lib/services/core/notification-commun";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import {
   accessToken,
@@ -41,6 +43,7 @@ import { reviewRecipients } from "@/lib/services/marketing/reputation-policy";
 import { automationState } from "@/lib/services/steering/automation-state";
 
 export class ListingPhotoError extends DomainError {}
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const L = schema.googleListingPhotos,
   M = schema.mediaAssets;
 const isUuid = (v: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v);
@@ -278,14 +281,18 @@ export async function recheckListingPhotos(organizationId: string, now: Date, db
     .orderBy(asc(L.updatedAt))
     .limit(LISTING_RECHECK_MAX);
   if (!rows.length || !isConnected(await orgConnection(organizationId, dbx))) return out;
-  const token = await accessToken(organizationId, dbx, f, now);
   const locations = new Map<string, string | null>();
+  const locationOfEst = async (id: string) => {
+    if (!locations.has(id)) locations.set(id, await linkedLocation(organizationId, id, dbx));
+    return locations.get(id);
+  };
+  const token = await accessToken(organizationId, dbx, f, now);
+  const read = new Map<string, { p: (typeof rows)[number]["row"]; title: string; used: boolean; gone: boolean }[]>();
   for (const { row: p, title, archivedAt } of rows) {
-    if (!locations.has(p.establishmentId))
-      locations.set(p.establishmentId, await linkedLocation(organizationId, p.establishmentId, dbx));
+    if (!read.has(p.establishmentId)) read.set(p.establishmentId, []);
     let gone = false;
     // Fiche changée depuis l'envoi : plus lisible avec ce choix, la photo repasse seulement en fin de file.
-    if (locations.get(p.establishmentId) === p.locationName) {
+    if ((await locationOfEst(p.establishmentId)) === p.locationName) {
       out.checked++;
       try {
         await getListingPhoto(token, p.googleName!, f);
@@ -295,38 +302,63 @@ export async function recheckListingPhotos(organizationId: string, now: Date, db
         if (!gone) console.error("[google] relecture d'une photo", p.id, safeError(e));
       }
     }
-    await dbx.transaction(async (tx) => {
-      const [done] = await tx
-        .update(L)
-        .set({ updatedAt: now, ...(gone ? { status: "echec", googleName: null, lastError: LISTING_PHOTO_GONE } : {}) })
-        .where(and(eq(L.id, p.id), eq(L.status, "envoyee"), eq(L.googleName, p.googleName!)))
-        .returning({ id: L.id });
-      if (!done || !gone) return;
-      out.gone++;
-      await writeAudit(tx, {
-        organizationId,
-        userId: null,
-        action: "google_photo.gone",
-        entityType: "media_asset",
-        entityId: p.mediaId,
-        after: { establishmentId: p.establishmentId, googleName: p.googleName },
-      });
-      // Envoyée depuis peu et toujours utilisée : c'est sans doute un refus de Google, à dire. Sinon l'écran suffit.
-      if (archivedAt || p.createdAt <= ago(LISTING_RECHECK_DAYS)) return;
-      const people = await reviewRecipients(tx, organizationId, p.establishmentId, ["owner", "admin", "director"]);
-      await notify(
-        tx,
-        organizationId,
-        people.map((x) => x.id),
-        {
-          kind: "avis_alerte",
-          title: "Photo absente de votre fiche Google",
-          body: `« ${title} » : ${LISTING_PHOTO_GONE}`,
-          href: "/reputation/photos",
-          establishmentId: p.establishmentId,
-        },
-      );
-    });
+    read.get(p.establishmentId)!.push({ p, title, used: !archivedAt, gone });
   }
+  for (const [establishmentId, photos] of read)
+    await dbx.transaction(async (tx) => {
+      const toTell: { title: string; sentBy: string | null }[] = [];
+      for (const { p, title, used, gone } of photos) {
+        const [done] = await tx
+          .update(L)
+          .set({
+            updatedAt: now,
+            ...(gone ? { status: "echec", googleName: null, lastError: LISTING_PHOTO_GONE } : {}),
+          })
+          .where(and(eq(L.id, p.id), eq(L.status, "envoyee"), eq(L.googleName, p.googleName!)))
+          .returning({ id: L.id });
+        if (!done || !gone) continue;
+        out.gone++;
+        await writeAudit(tx, {
+          organizationId,
+          userId: null,
+          action: "google_photo.gone",
+          entityType: "media_asset",
+          entityId: p.mediaId,
+          after: { establishmentId, googleName: p.googleName },
+        });
+        // Envoyée depuis peu et toujours utilisée : c'est sans doute un refus de Google, à dire. Sinon l'écran suffit.
+        if (used && p.createdAt > ago(LISTING_RECHECK_DAYS)) toTell.push({ title, sentBy: p.sentBy });
+      }
+      await tellPhotosGone(tx, organizationId, establishmentId, toTell);
+    });
   return out;
+}
+
+/** Une seule alerte par restaurant et par relecture (C16-297) : dix photos refusées en faisaient sonner dix. */
+async function tellPhotosGone(
+  tx: Tx,
+  organizationId: string,
+  establishmentId: string,
+  photos: readonly { title: string; sentBy: string | null }[],
+) {
+  if (!photos.length) return;
+  const direction = await reviewRecipients(tx, organizationId, establishmentId, ["owner", "admin", "director"]);
+  // La personne qui a ajouté la photo l'apprend aussi, même sans rôle de direction.
+  const senders = (await membersWith(tx, organizationId, "reviews.view", establishmentId)).filter((u) =>
+    photos.some((x) => x.sentBy === u),
+  );
+  const [first] = photos;
+  const names = photos.slice(0, 3).map((x) => `« ${x.title} »`);
+  const more = photos.length - names.length;
+  await notify(tx, organizationId, [...new Set([...direction.map((x) => x.id), ...senders])], {
+    kind: "avis_alerte",
+    ...(photos.length === 1
+      ? { title: "Photo absente de votre fiche Google", body: `« ${first!.title} » : ${LISTING_PHOTO_GONE}` }
+      : {
+          title: `${photos.length} photos absentes de votre fiche Google`,
+          body: `${names.join(", ")}${more ? ` et ${pluriel(more, "autre")}` : ""} : retirées ou refusées par Google. Vous pouvez les renvoyer ou en choisir d'autres.`,
+        }),
+    href: "/reputation/photos",
+    establishmentId,
+  });
 }

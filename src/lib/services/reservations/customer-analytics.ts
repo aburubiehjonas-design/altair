@@ -124,7 +124,7 @@ async function chiffresVentes(
   o: Note,
   dbx: DB,
 ) {
-  const res = await getOperatingResult(ctx, ids, period, dbx);
+  const res = await getOperatingResult(ctx, ids, period, dbx, { sansSalaires: true });
   const salesCovers = res.covers.value === null ? null : Number(res.covers.value);
   const both: Partial<FigureOpts> = { sources: [RESA, SALES], evidence: res.covers.evidence };
   // Mêmes jours des deux côtés (C19-150) : une caisse reliée depuis un mois ne se compare pas à douze mois de réservations.

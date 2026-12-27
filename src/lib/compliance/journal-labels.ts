@@ -615,6 +615,7 @@ const EXACT: Record<string, string> = {
   "platform.client_list_export": "Liste des clients téléchargée",
   "platform.journal_export": "Journal de l'administration téléchargé",
   "platform.client_delete_planned": "Suppression du client programmée",
+  "platform.client_owner": "Propriétaire du compte changé par ALTAIR",
   "platform.client_delete_cancel": "Suppression du client annulée",
   "platform.cost_add": "Coût d'ALTAIR ajouté",
   "platform.cost_price": "Prix d'un coût d'ALTAIR changé",

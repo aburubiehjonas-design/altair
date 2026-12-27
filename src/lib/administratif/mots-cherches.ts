@@ -42,3 +42,31 @@ const MOTS: Readonly<Record<string, string>> = {
 };
 
 export const motsDe = (code: string): string => MOTS[code] ?? "";
+
+/** Annuaire : ce que l'on tape le jour de la panne, quand le métier ne vient pas à l'esprit (C05-161). */
+const MOTS_METIER: Readonly<Record<string, string>> = {
+  froid: "frigo frigoriste réfrigérateur congélateur chambre froide clim climatiseur chauffage glaçons",
+  plomberie: "fuite d'eau robinet évier wc toilettes canalisation bouché débouchage chauffe-eau",
+  electricite: "courant panne disjoncteur prise lumière éclairage",
+  gaz: "four piano friteuse chaudière",
+  caisse: "tpe terminal carte bancaire imprimante ticket logiciel",
+  serrurerie: "clé porte serrure vitre vitrier rideau métallique",
+  informatique: "wifi box ordinateur téléphone imprimante",
+  alarme: "vidéosurveillance télésurveillance intrusion vol",
+  hotte: "ramoneur conduit cheminée extraction dégraissage",
+  nuisibles: "dératisation désinsectisation 3d rat souris cafard blatte insecte",
+  incendie: "feu ssi désenfumage",
+  materiel: "four friteuse lave-vaisselle plonge lave-verres machine à café piano réparateur",
+  menage: "ménage femme de ménage vitres",
+  linge: "blanchisserie pressing nappes serviettes torchons tenues",
+  dechets: "poubelles huile friture graisse bac biodéchets",
+  laboratoire: "prélèvement microbiologie hygiène",
+  comptable: "comptabilité paie impôts bilan",
+  assurance: "assureur sinistre dégât",
+  banque: "conseiller prêt compte",
+  avocat: "juriste notaire huissier prud'hommes",
+  bailleur: "propriétaire loyer immeuble",
+  sante_travail: "médecine du travail médecin visite médicale",
+  administration: "mairie préfecture urssaf impôts ddpp inspection",
+};
+export const motsMetier = (trade: string): string => MOTS_METIER[trade] ?? "";

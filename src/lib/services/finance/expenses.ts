@@ -375,7 +375,7 @@ const linesPrint = cache((org: string, withDeliveries: boolean) =>
     ...(withDeliveries ? [{ suivie: "purchase_orders" as const, org, recues: true }] : []),
   ]),
 );
-const KEPT_LINES = new LectureGardee<readonly CogsPurchaseInput[]>((v) => v.length, 60_000);
+const KEPT_LINES = new LectureGardee<readonly CogsPurchaseInput[]>((v) => v.length);
 
 async function purchaseLinesUncached(
   ctx: AccessContext,
@@ -473,7 +473,7 @@ export async function purchaseDocHeaders(
     () => purchaseDocHeadersUncached(ctx, ids, period, dbx),
   );
 }
-const KEPT_DOCS = new LectureGardee<readonly AltairPurchaseDoc[]>((v) => v.length, 60_000);
+const KEPT_DOCS = new LectureGardee<readonly AltairPurchaseDoc[]>((v) => v.length);
 async function purchaseDocHeadersUncached(
   ctx: AccessContext,
   establishmentIds: string[],

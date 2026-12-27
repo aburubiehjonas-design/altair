@@ -11,6 +11,7 @@ export const CLIENT_FILTERS = [
   { key: "tous", label: "Tous" },
   { key: "actifs", label: "Ouverts" },
   { key: "nouveaux", label: "Nouveaux (7 jours)" },
+  { key: "a-confirmer", label: "Adresse non confirmée" },
   { key: "inactifs", label: "Sans action (30 jours)" },
   { key: "suspendus", label: "Suspendus" },
   { key: "suppression", label: "Suppression prévue" },
@@ -51,6 +52,8 @@ type Org = {
   closureRequestedAt: Date | null;
   /** Au moins une action en 30 jours ; absent : non mesuré, donc jamais dit inactif. */
   active30?: boolean;
+  /** Inscription dont le propriétaire n'a pas ouvert son lien de confirmation : il ne peut pas se connecter. */
+  ownerUnconfirmed?: boolean;
 };
 
 const WEEK_MS = 7 * 24 * 3600 * 1000;
@@ -76,6 +79,9 @@ export function matchesClientFilter(o: Org, f: ClientFilter, now: Date = new Dat
         !o.closureRequestedAt &&
         now.getTime() - o.createdAt.getTime() >= 30 * 24 * 3600 * 1000
       );
+    // Bloqué à l'inscription, effacé au bout de 7 jours : à rappeler tout de suite (C14-265).
+    case "a-confirmer":
+      return !!o.ownerUnconfirmed && !o.suspendedAt;
     case "suspendus":
       return !!o.suspendedAt && !o.closureRequestedAt;
     case "suppression":
