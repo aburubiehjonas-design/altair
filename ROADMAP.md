@@ -1,6 +1,6 @@
 # Feuille de route
 
-**27/12/2026 (v0.14370.0)** : Aide, audit 360°, tours 117 à 119 : seize guides (coupure, avoir partiel, annuaires, avis, import de ventes…), huit guides mis à jour, 87 questions nouvelles posées à la recherche.
+**27/12/2026 (v0.2951.0)** : Aide, audit 360°, tours 117 à 119 : seize guides (coupure, avoir partiel, annuaires, avis, import de ventes…), huit guides mis à jour, 87 questions nouvelles posées à la recherche.
 
 **27/12/2026 (v0.14040.0)** : Aide, audit 360°, tours 114 à 116 : onze guides, bons gestes proposés sur onze sortes de fiches ouvertes, trente questions nouvelles posées à la recherche.
 
