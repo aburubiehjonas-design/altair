@@ -1,7 +1,7 @@
 "use client";
 import { useEnvoiGardee } from "@/components/ui/action-gardee";
 import { heureServeur, useHeureServeur } from "@/lib/haccp/heure-serveur";
-import { dureeEcoulee, dureeMinutes } from "@/lib/haccp/service-time";
+import { dureeEcoulee, dureeMinutes, minutesEntamees } from "@/lib/haccp/service-time";
 import { useEffect, useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { finishProductTempAction, startProductTempAction } from "../actions";
@@ -171,7 +171,7 @@ export function FinishForm({
   // C01-322 : mesure prise à temps, envoi coupé. Renvoyée telle quelle, elle garde son heure ; retapée autrement, c'en est une autre.
   const [coupee, setCoupee] = useState<{ temp: string; at: number; minutes: number } | null>(null);
   const gardee = coupee?.temp === temp ? coupee : null;
-  const minutes = gardee?.minutes ?? Math.round((now - Date.parse(startAt)) / 60_000);
+  const minutes = gardee?.minutes ?? minutesEntamees(startAt, new Date(now));
   const [s, action, pending] = useEnvoiGardee(async (prev: FormState, fd: FormData) => {
     const at = gardee?.at ?? heureServeur();
     const envoyer = (p: FormState, f: FormData) => {
@@ -187,7 +187,9 @@ export function FinishForm({
   const limit = kind === "refroidissement" ? 120 : 60;
   const late = minutes > limit;
   const t = num(temp);
-  const bad = late || (temp !== "" && !Number.isNaN(t) && (kind === "refroidissement" ? !(t < 10) : t < 63));
+  // Le délai a pu passer entre l'affichage et l'envoi : le serveur réclame l'action, le champ doit être là (C01-367).
+  const asked = s.status === "error" && !!s.message?.includes("indiquez l'action corrective");
+  const bad = late || asked || (temp !== "" && !Number.isNaN(t) && (kind === "refroidissement" ? !(t < 10) : t < 63));
   return (
     <form action={action} onSubmit={actionSubmit} className="space-y-2">
       <input type="hidden" name="id" value={id} />

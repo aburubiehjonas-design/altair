@@ -1,3 +1,4 @@
+import { entryNote } from "@/lib/haccp/offline-time";
 import { DitEnregistre } from "@/components/haccp/dit-enregistre";
 import { StagedRows } from "@/components/ui/staged-rows";
 import { ActionForm } from "@/components/ui/action-form";
@@ -204,6 +205,11 @@ export default async function ChecklistsPage({
                               >
                                 {r.templateName}
                               </Link>
+                              {entryNote(r.doneAt, r.createdAt) && (
+                                <p className="text-xs text-warning first-letter:uppercase">
+                                  {entryNote(r.doneAt, r.createdAt)}
+                                </p>
+                              )}
                               {r.cancelledAt && (
                                 <p className="text-xs">
                                   <Badge>Annulée</Badge> {r.cancelReason}

@@ -73,6 +73,7 @@ export function GroupRequests({
   today,
   book,
   closed,
+  taken,
   focus,
 }: {
   leads: LeadItem[];
@@ -80,6 +81,7 @@ export function GroupRequests({
   today: string;
   /** Restaurant, pour qui peut noter une réservation. */ book: { est: string } | null;
   /** Jours demandés où le restaurant est fermé (HACCP, réservation en ligne, Google). */ closed: ReadonlySet<string>;
+  /** Ce qui est déjà pris chaque jour demandé, en clair ; vide : rien. */ taken: ReadonlyMap<string, string>;
   focus: string | null;
 }) {
   const fresh = leads.filter((l) => l.stage === "nouveau").length;
@@ -124,6 +126,9 @@ export function GroupRequests({
                       Le restaurant est noté fermé ce jour-là.
                     </p>
                   )}
+                  {open && l.eventDate && taken.get(l.eventDate) && (
+                    <p data-lead-taken>Déjà ce jour-là : {taken.get(l.eventDate)}.</p>
+                  )}
                   {/* Restée ouverte après son jour, elle se lisait comme une demande à venir (C04-308). */}
                   {open && l.eventDate && l.eventDate < today && (
                     <p className="font-medium text-warning" data-lead-past>
@@ -158,12 +163,14 @@ export function GroupRequests({
                   {/* Acceptée, elle n'occupait aucune place : la page en ligne vendait toujours la salle (C04-289). */}
                   {book && l.stage === "gagne" && !l.noted && l.eventDate && l.eventDate >= today && (
                     <p data-lead-book>
-                      Elle n&apos;occupe encore aucune place dans vos réservations.{" "}
+                      {l.cancelled
+                        ? "Sa réservation a été annulée."
+                        : "Elle n'occupe encore aucune place dans vos réservations."}{" "}
                       <Link
                         href={`/reservations-google?e=${book.est}&demande=${l.id}#ajouter`}
                         className="font-semibold text-accent underline"
                       >
-                        Noter la réservation
+                        {l.cancelled ? "La noter de nouveau" : "Noter la réservation"}
                       </Link>
                     </p>
                   )}

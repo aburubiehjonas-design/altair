@@ -132,14 +132,14 @@ export function completenessBlocks({ comp }: DossierRows): Block[] {
           "Nettoyage quotidien (par poste et par jour)",
           String(comp.cleaning.expected),
           String(comp.cleaning.done),
-          "-",
+          String(comp.cleaning.late),
           String(comp.cleaning.missing),
         ],
         [
           "Listes de contrôle (par liste et par jour)",
           String(comp.checklists.expected),
           String(comp.checklists.done),
-          "-",
+          String(comp.checklists.late),
           String(comp.checklists.missing),
         ],
       ],
@@ -152,7 +152,7 @@ export function completenessBlocks({ comp }: DossierRows): Block[] {
         comp.closedDays.length
           ? `${pluriel(comp.closedDays.length, "jour fermé exclu")} : ${frDays(comp.closedDays)}.`
           : "Aucun jour fermé."
-      } « En retard » : relevé reçu plus de 15 minutes après l'heure indiquée.`,
+      } « En retard » : saisie reçue plus de 15 minutes après l'heure indiquée.`,
     },
     {
       kind: "para",

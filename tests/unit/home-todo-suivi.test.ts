@@ -52,6 +52,13 @@ describe("accueil « À faire » : commencé ou attendu (tour 61)", () => {
     expect(titles({ endsOn: "2026-12-22" })).toEqual([]);
     expect(titles({ endsOn: "2027-01-22" })).toEqual(["Contrat nuisibles à renouveler"]);
     expect(titles({ endsOn: "2027-01-23" })).toEqual([]);
+    // C01-366 : lien de signature expiré, activité jamais notée.
+    const [t] = fromProviders([row({ awaited: [{ id: "v", on: "2026-12-01" }] })], "2026-12-23", nowhere);
+    expect([t!.title, t!.detail, t!.href]).toEqual([
+      "Passage nuisibles jamais signé",
+      "passage du 01/12/2026, activité non notée · P",
+      "/haccp/nuisibles?e=e1&passage=v#passage-v",
+    ]);
     expect(titles({ kind: "laboratoire", due: "2026-10-01" })).toEqual(["Passage du laboratoire à demander"]);
     // Un prélèvement de quinze jours n'est pas encore en retard.
     expect(titles({ kind: "laboratoire", awaited: [{ id: "v", on: "2026-12-08" }] })).toEqual([]);
