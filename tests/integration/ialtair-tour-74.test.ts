@@ -210,7 +210,7 @@ describe("un produit, par service ou par jour", () => {
   );
   it("deux jours nommés sont comparés, et non le premier seul", async () => {
     const b = await dire("Est-ce que je vends plus de cafés le mardi ou le jeudi ?");
-    expect(b.titre).toBe("Ventes : cafes, le mardi et le jeudi");
+    expect(b.titre).toBe("Ventes : cafés, le mardi et le jeudi");
     expect(plat(b.texte)).toContain("Autant le mardi et le jeudi : 1 par jour en moyenne.");
   });
   it("un jour sans vente vaut zéro, et non un nom inconnu", async () => {

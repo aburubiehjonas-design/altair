@@ -191,7 +191,7 @@ describe("changer le prix d'un seul produit", () => {
   it.each([
     ["Si je baisse la formule midi de 50 centimes ?", "0,50 € de moins"],
     ["Si je baisse la formule midi de 120 euros ?", "je ne peux pas le baisser de 120,00 €"],
-    ["Si je monte le prix de l'entrecôte de 2 euros ?", "Je ne trouve pas « entrecote »"],
+    ["Si je monte le prix de l'entrecôte de 2 euros ?", "Je ne trouve pas « entrecôte »"],
   ])("%s", async (question, attendu) => {
     expect(plat((await dire(question)).texte)).toContain(attendu);
   });

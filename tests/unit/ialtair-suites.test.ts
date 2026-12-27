@@ -34,7 +34,9 @@ describe("relireSuite (C15-231)", () => {
     const t = apres("equipe_jour", "qui travaille samedi prochain", "samedi prochain");
     expect(t("ca fait combien d heures")).toBe("combien d heures au planning samedi prochain");
     expect(t("ca coute combien")).toBe("combien coute le planning samedi prochain");
-    expect(apres("personnel", "heures sup de novembre")("ca coute combien")).toBeNull();
+    expect(apres("personnel", "heures sup de novembre")("ca coute combien")).toBe(
+      "combien coutent mes heures sup novembre",
+    );
     expect(apres("absences", "combien d heures au planning novembre")("ca coute combien")).toBeNull();
   });
   it("un produit reste le même", () => {

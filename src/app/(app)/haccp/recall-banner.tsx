@@ -5,9 +5,9 @@ import { cn } from "@/components/ui/cn";
 import type { OpenSanitaryAlert } from "@/lib/services/haccp/haccp-alerts";
 import { pluriel } from "@/lib/format/pluriel";
 import { regrouperRappels } from "@/lib/haccp/rappels-bandeau";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
-const day = (d: Date) =>
-  new Date(d).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "short" });
+const day = (d: Date) => dateFr({ timeZone: "Europe/Paris", day: "numeric", month: "short" }).format(new Date(d));
 
 /**
  * Bandeau rouge « Produit rappelé » (v0.385) en haut de l'accueil HACCP et de la tablette : visible par toute l'équipe

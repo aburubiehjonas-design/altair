@@ -20,7 +20,7 @@ describe("mise en page des e-mails (v0.346)", () => {
 
   it("un lien en fin de phrase devient un bouton, un code à six chiffres est écrit en grand (v0.882)", () => {
     const h = textToHtml("Le planning est dans votre espace : https://altair.paris/s/abc\nVotre code : 482913");
-    expect(h).toContain("dans votre espace :</p>");
+    expect(h).toContain("dans votre espace\u00a0:</p>");
     expect(h).toContain(">Ouvrir le lien</a>");
     expect(h).toMatch(/<strong[^>]*>482913<\/strong>/);
     expect(textToHtml("Voir https://a.fr et : https://b.fr")).not.toContain("Ouvrir le lien");

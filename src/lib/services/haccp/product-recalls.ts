@@ -136,7 +136,8 @@ export async function establishmentProducts(
       and(
         eq(L.organizationId, organizationId),
         eq(L.establishmentId, establishmentId),
-        or(isNull(L.closedAt), gte(L.receivedOn, sinceDay)),
+        // C01-308 : un lot clos « saisie erronée » (contrôle annulé, n° mal tapé) n'est jamais entré ici.
+        or(isNull(L.closedAt), and(gte(L.receivedOn, sinceDay), sql`${L.closedReason} IS DISTINCT FROM 'erreur'`)),
       ),
     );
   // C01-026 : produits notés au contrôle de réception (nom, lot), même sans photo d'étiquette ni lot en stock.
@@ -147,13 +148,15 @@ export async function establishmentProducts(
     .from(RL)
     .innerJoin(R, eq(R.id, RL.controlId))
     .leftJoin(I, eq(I.id, RL.itemId))
+    .leftJoin(L, and(eq(L.id, RL.stockLotId), eq(L.organizationId, organizationId)))
     .where(
       and(
         eq(R.organizationId, organizationId),
         eq(R.establishmentId, establishmentId),
         isNull(R.cancelledAt),
         gte(R.receivedAt, since),
-        isNull(RL.stockLotId),
+        // C01-307 : la ligne reliée au lot d'une commande garde son propre n° ; celui du stock est souvent vide.
+        or(isNull(RL.stockLotId), and(isNotNull(RL.lotNumber), sql`${RL.lotNumber} IS DISTINCT FROM ${L.lotNumber}`)),
         or(isNotNull(RL.lotNumber), isNotNull(I.barcode)),
       ),
     );

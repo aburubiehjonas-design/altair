@@ -13,6 +13,7 @@ import { wrap } from "@/lib/compliance/posting-pdf";
 import type { MonthReview, ObjectiveMonth, WeekReview } from "@/lib/services/administratif/administratif-objectifs";
 import type { SalesStep } from "./sales-steps";
 import {
+  NO_SLOTS,
   CLOSED,
   SLOTS,
   WEEKDAYS_SHORT,
@@ -816,14 +817,7 @@ export async function planPdf(
       });
     });
     d.para("Calculé avec l'heure des tickets des 8 semaines d'avant.", gx, 436, W - M - gx, { size: 13, color: MUTED });
-  } else
-    d.para(
-      "Donnée manquante : les ventes importées n'ont pas l'heure du ticket. Le détail par créneau apparaît dès que la caisse la donne.",
-      gx,
-      140,
-      W - M - gx,
-      { size: 15 },
-    );
+  } else d.para(NO_SLOTS, gx, 140, W - M - gx, { size: 15 });
 
   d.slide(3, `${monthName(o.month).replace(/^./, (c) => c.toUpperCase())}, semaine par semaine`);
   d.table(

@@ -175,11 +175,14 @@ describe("QCM", () => {
     // C05-098 : aucune note envoyée, la page ne renvoie pas vers des documents vides.
     expect((await myQuiz(A.ctx, NOON))?.state).toBe("sans_note");
     expect((await quizNotePdf(A.ctx, est)).length).toBeGreaterThan(1000);
+    // C05-127 : sans boîte d'envoi, l'écran le dit au lieu de proposer un envoi qui sera refusé.
+    expect((await quizBoard(A.ctx, est)).mailReady).toBe(false);
     await saveMailSettings(
       A.ctx,
       { address: "resto@gmail.com", senderName: "Bistrot Ventes", appPassword: "abcdabcdabcdabcd" },
       "https://altair.exemple.test",
     );
+    expect((await quizBoard(A.ctx, est)).mailReady).toBe(true);
     expect(await sendQuizNotes(A.ctx, est)).toMatchObject({ sent: 2, left: [], noMail: [] });
     expect(await sendQuizNotes(A.ctx, est)).toMatchObject({ sent: 0, left: [], noMail: [] });
     expect((await myQuizStatus(A.ctx, NOON))?.state).toBe("note");
@@ -265,6 +268,9 @@ describe("QCM", () => {
     const noas = and(eq(R.kind, "note_qcm"), eq(R.employeeId, noa));
     await db.update(R).set({ status: "en_attente", signedAt: null }).where(noas);
     expect(await waits()).toEqual([1, [null, "note"]]);
+    // Demande annulée ou jamais partie : c'est à la direction d'envoyer, pas au salarié de signer (C05-128).
+    await db.update(R).set({ status: "annule" }).where(noas);
+    expect(await waits()).toEqual([1, [null, "envoi"]]);
     await db.update(R).set({ status: "signe", signedAt: NOON }).where(noas);
   });
   it("sans pointeuse, le shift du planning publié fait foi", async () => {

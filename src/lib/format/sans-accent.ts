@@ -24,9 +24,15 @@ export const sansAccent = (v: string): string =>
     .toLowerCase()
     .replace(/[œæßłđðøıħŧŋəþ]/g, (c) => LETTRES[c]!);
 
+/**
+ * Ce qui est tapé dans une recherche est comparé à chaque ligne de la liste : au-delà, le texte vient d'une adresse fabriquée et
+ * occupait le serveur plusieurs secondes (C13-213). Aucun nom de produit, de personne ou de fichier n'est plus long.
+ */
+export const RECHERCHE_MAX = 200;
+
 /** `texte` contient ce qui est tapé, accents et majuscules ignorés. */
 export const trouve = (texte: string | null | undefined, tape: string): boolean =>
-  sansAccent(texte ?? "").includes(sansAccent(tape.trim()));
+  sansAccent(texte ?? "").includes(sansAccent(tape.trim().slice(0, RECHERCHE_MAX)));
 
 /** Mot sans son « s » ou son « x » final, dès cinq lettres (« tomates » → « tomate »). */
 export const motSingulier = (mot: string): string => (/^\p{L}{4,}[sx]$/iu.test(mot) ? mot.slice(0, -1) : mot);
@@ -37,6 +43,7 @@ export const motsTapes = (tape: string): string[] =>
     ...new Set(
       tape
         .trim()
+        .slice(0, RECHERCHE_MAX)
         .replace(/(\p{L})-(?=\p{L})/gu, "$1 ")
         .split(/\s+/)
         .filter(Boolean),

@@ -2,7 +2,7 @@
 import { useHeureServeur } from "@/lib/haccp/heure-serveur";
 import { aMoment, fmtTime } from "@/lib/format/date-heure";
 import { dureeEcoulee, dureeMinutes as dur } from "@/lib/haccp/service-time";
-import { useActionState, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { coolingMeasureAction, startCoolingAction } from "./actions";
 import { Alert, Input, Label } from "@/components/ui/primitives";
@@ -10,7 +10,7 @@ import { TemperatureInput, signedTemperature } from "@/components/haccp/temperat
 import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { kgText } from "@/lib/haccp/cooling-text";
-import { HACCP_WAIT_MS, TECHNICAL_FAILURE, isOffline, keepOffline, useEnvoiGarde } from "../offline-sync";
+import { HACCP_WAIT_MS, TECHNICAL_FAILURE, haccpWait, isOffline, keepOffline, useEnvoiGarde } from "../offline-sync";
 import { avecDelai } from "@/lib/web/coupure-reseau";
 import { coolingFromForm } from "@/lib/haccp/offline-actions";
 import { correctiveTextProblem } from "@/lib/haccp/corrective-text";
@@ -48,7 +48,11 @@ export function StartCoolingForm({
   methods: MethodChoice[];
   products: string[];
 }) {
-  const [s, action, pending] = useActionState(sansCoupure(startCoolingAction, { uneFois: true }), idle);
+  // C01-311 : Wi-Fi sans Internet, le bouton restait bloqué plusieurs minutes ; la clé d'envoi écarte les doublons.
+  const [s, action, pending] = useEnvoiGarde(
+    sansCoupure(startCoolingAction, { uneFois: true, attente: haccpWait }),
+    idle,
+  );
   const submit = useKeptSubmit(s, action);
   const [methodId, setMethodId] = useState(methods[0]?.id ?? "");
   const [temp, setTemp] = useState("");

@@ -26,7 +26,8 @@ export function CarteCategorie({
       className="flex flex-col items-center gap-2 rounded-2xl border border-border bg-surface py-2 shadow-xs sm:p-3"
       data-category={r.family}
     >
-      <div className="flex w-full items-center justify-between">
+      {/* À 320 px la case fait 138 px : les flèches se resserrent au lieu de sortir de leur case (C11-114). */}
+      <div className="flex w-full items-center justify-between [&_button]:min-w-0!">
         <button
           type="button"
           onClick={() => move(i, -1)}

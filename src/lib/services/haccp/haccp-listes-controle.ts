@@ -269,7 +269,9 @@ export async function submitChecklist(
     const p = proofPhoto(bytes, `La photo de « ${items[index]} »`);
     if (p) proofs.push({ index, ...p });
   }
-  const needPhoto = (changed ? [] : (t.photoItems ?? [])).find(
+  // C01-300 : photo demandée pendant que la liste attendait le réseau. L'appareil ne garde pas les photos : le contrôle, déjà
+  // fait, était refusé à chaque envoi.
+  const needPhoto = (changed || input.offline ? [] : (t.photoItems ?? [])).find(
     (i) => i < items.length && data.answers[i]!.answer !== "na" && !proofs.some((p) => p.index === i),
   );
   if (needPhoto !== undefined) throw new HaccpError(`« ${items[needPhoto]} » : photo de preuve obligatoire.`);

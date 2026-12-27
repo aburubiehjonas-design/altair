@@ -211,9 +211,11 @@ async function openForResultTx(tx: Tx, ctx: AccessContext, v: typeof V.$inferSel
   await dispatchNotification(tx, ctx.organizationId, who, {
     category: "hygiene",
     kind: "ecart_ouvert",
-    title: "Analyse du laboratoire non conforme",
+    title: `Analyse du laboratoire non conforme (prélèvement du ${v.visitOn.split("-").reverse().join("/")})`,
     body: (v.resultNote ?? v.samples ?? "Voir le rapport du laboratoire.").slice(0, 300),
     href: `/haccp/actions-correctives?e=${v.establishmentId}`,
+    // Deux analyses non conformes au même motif : deux alertes, pas un doublon (C16-209).
+    sansDoublon: true,
   });
 }
 

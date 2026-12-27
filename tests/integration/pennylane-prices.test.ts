@@ -218,6 +218,16 @@ describe("Prix des articles et coût des fiches depuis les factures Pennylane", 
     await db.delete(P).where(gte(P.lineIndex, 1000));
   });
 
+  it("produit relié : une ligne offerte plus récente ne remplace pas le dernier prix payé (C03-287)", async () => {
+    const P = schema.pennylaneItemPrices;
+    const [some] = await db.select().from(P).where(eq(P.itemId, ent));
+    const { id: _id, ...copie } = some!;
+    await db.insert(P).values({ ...copie, lineIndex: 1000, invoiceDate: daysAgo(1), unitPriceHt: "0" });
+    const { latest } = await pennylanePriceReview(A.ctx, est);
+    expect(latest.find((l) => l.itemId === ent)).toMatchObject({ price: "5.000000", lines: 2 });
+    await db.delete(P).where(gte(P.lineIndex, 1000));
+  });
+
   it("nouvelle facture plus chère : le coût de la fiche se met à jour tout seul ; historique et isolation", async () => {
     invoices.push({
       id: 5,

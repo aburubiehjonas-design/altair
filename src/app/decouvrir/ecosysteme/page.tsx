@@ -32,6 +32,9 @@ export default async function EcosystemPage() {
         }
         lead="Des modules qui se suffisent à eux-mêmes et qui travaillent ensemble : la commande devient une réception à contrôler, le planning devient une feuille de pointage, l'équipe est la même partout."
       >
+        <Link href={signupOpen ? "/inscription" : "/login"} className="st-btn st-btn-red">
+          {signupOpen ? "Créer mon compte" : "Se connecter"}
+        </Link>
         <Link href="/decouvrir/demonstration" className="st-btn st-btn-white">
           Essayer la démonstration
         </Link>

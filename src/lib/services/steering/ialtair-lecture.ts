@@ -247,7 +247,11 @@ export async function reprendreConversation(
       : null;
   // « Septembre et le mois d'avant » dit ses deux périodes : rien ne part de la réponse précédente.
   const dite = /^(?:et )?(.+?) (?:et|contre|par rapport a|face a|compare a) /.exec(l.texte)?.[1];
-  const relative = base && !(dite && lirePeriode(dite, today)) ? periodeRelative(l.texte, base) : null;
+  const lueRelative = base && !(dite && lirePeriode(dite, today)) ? periodeRelative(l.texte, base) : null;
+  // « Hier », puis « et le 28 ? » : jamais un jour à venir quand la réponse d'avant parlait du passé.
+  const aVenir = !!lueRelative && /^(?:et |puis )?(?:pour )?(?:le |du |au )(?:1er|\d{1,2})$/.test(l.texte);
+  const relative =
+    aVenir && base!.entiere.from <= today && lirePeriode(lueRelative, today)!.entiere.from > today ? null : lueRelative;
   // « Et le vin ? », « et le midi ? » après une réponse : la même question, sur ce mot.
   if (avant && l.suite && !relative && lirePeriode(l.texte, today) === null) {
     const s = avant.sujets.find((x) => MEME_QUESTION[x]);

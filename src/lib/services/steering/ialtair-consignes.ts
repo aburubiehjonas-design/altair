@@ -15,6 +15,8 @@ import {
   calculer,
   demandeSmic,
   heuresDuSmic,
+  smicAutreDate,
+  minimumHcr,
   smicDuJour,
   jourFerie,
   vacancesScolaires,
@@ -121,7 +123,9 @@ export function repondreRegle(e: Echange, c: Cloture): Reponse | null {
       ? null
       : demandeSmic(l.texte) || heuresDuSmic(l.texte)
         ? smicDuJour(today, heuresDuSmic(l.texte))
-        : (jourFerie(l.texte) ??
+        : (smicAutreDate(l.texte, today) ??
+          minimumHcr(l.texte, today) ??
+          jourFerie(l.texte) ??
           vacancesScolaires(l.texte, today) ??
           temperatureConseillee(l.texte) ??
           tauxTva(l.texte) ??

@@ -286,4 +286,22 @@ export function corriger(
     .join(" ");
 }
 
+/** Mots sans accent dans une question relue, écrits comme il faut dans la réponse (CA15, tour 76). */
+const ACCENTS: Record<string, string> = {
+  cafe: "café",
+  cafes: "cafés",
+  the: "thé",
+  thes: "thés",
+  biere: "bière",
+  bieres: "bières",
+  entree: "entrée",
+  entrees: "entrées",
+  entrecote: "entrecôte",
+  entrecotes: "entrecôtes",
+  creme: "crème",
+  cremerie: "crèmerie",
+};
+const SANS_ACCENT = new RegExp(`(?<![\\p{L}\\d])(?:${Object.keys(ACCENTS).join("|")})(?![\\p{L}\\d])`, "gu");
+export const accentuer = (texte: string): string => texte.replace(SANS_ACCENT, (m) => ACCENTS[m]!);
+
 export const majuscule = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);

@@ -72,6 +72,18 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
         and x.approval_requested_at is null and ${HREF} like '/achats/commandes/' || x.id::text || '%')`,
   },
   {
+    // C16-203 : salarié parti (ses jours demandés d'après le départ ne sont plus à décider), ou fiche supprimée.
+    kinds: ["absence_demande"],
+    open: sql`select 1 from ${schema.absenceRequests} x join ${schema.employees} e on e.id = x.employee_id
+      where x.status = 'en_attente' and ${sameScope(sql`e`)}
+        and (e.archived_at is null or x.start_date <= (e.archived_at at time zone 'Europe/Paris')::date)`,
+  },
+  {
+    kinds: ["acompte_demande"],
+    open: sql`select 1 from ${schema.payrollDeductions} x where x.kind = 'acompte' and x.status = 'demande'
+      and ${sameScope(sql`x`)}`,
+  },
+  {
     kinds: ["mercuriale_recue"],
     open: sql`select 1 from ${schema.priceListMailResults} x where x.organization_id = ${N}.organization_id
       and x.reviewed_at is null and ${HREF} like '%#r-' || x.id::text || '%'`,
@@ -110,22 +122,35 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
       and x.status = 'en_cours' and x.cancelled_at is null and ${HREF} like '%#suivi-' || x.id::text`,
   },
   {
+    // C01-319 : plus aucun fichier importé à reprendre dans ce restaurant (repris ou annulé).
+    kinds: ["import_a_reprendre"],
+    open: sql`select 1 from ${schema.haccpImportBatches} x join ${schema.auditLog} l on l.organization_id = x.organization_id
+        and l.entity_type = 'haccp_import_batch' and l.entity_id = x.id::text and l.action = 'haccp.import_recheck'
+      where x.cancelled_at is null and (l.after->>'wrong')::int > 0 and ${sameScope(sql`x`)}`,
+  },
+  {
     kinds: ["ecart_ouvert", "ecart_en_retard"],
     open: sql`select 1 from ${schema.haccpCorrectiveActions} x where x.closed_at is null and ${sameScope(sql`x`)}`,
   },
   {
+    // Lien vers une seule actualité (campagne du groupe) : elle seule compte. Même règle pour les publications, en dessous.
     kinds: ["google_post_a_valider"],
-    open: sql`select 1 from ${schema.googlePosts} x where x.status in ('brouillon', 'bloque') and ${sameScope(sql`x`)}`,
+    open: sql`select 1 from ${schema.googlePosts} x where x.status in ('brouillon', 'bloque') and ${sameScope(sql`x`)}
+      and (${HREF} not like '/reputation/actualites/%' or ${HREF} like '/reputation/actualites/' || x.id::text || '%')`,
   },
   {
     kinds: ["social_a_valider"],
-    open: sql`select 1 from ${schema.socialPosts} x where x.status = 'a_valider' and ${sameScope(sql`x`)}`,
+    open: sql`select 1 from ${schema.socialPosts} x where x.status = 'a_valider' and ${sameScope(sql`x`)}
+      and (${HREF} not like '/reseaux-sociaux/%' or ${HREF} like '/reseaux-sociaux/' || x.id::text || '%')`,
   },
   {
     // C04-254 : « publications prêtes » n'attend aucune validation ; elle partait « lue » avant d'avoir été vue.
     kinds: ["xiaohongshu_a_valider"],
     open: sql`select 1 from ${schema.xiaohongshuPosts} x where ${sameScope(sql`x`)}
-      and x.status = case when ${N}.title ~ 'Xiaohongshu prêtes?$' then 'prete' else 'a_valider' end`,
+      and x.status = case when ${N}.title ~ 'Xiaohongshu prêtes?$' then 'prete' else 'a_valider' end
+      and not exists (select 1 from ${schema.notifications} n2 where n2.organization_id = ${N}.organization_id
+        and n2.user_id = ${N}.user_id and n2.kind = ${N}.kind and n2.href = ${N}.href and n2.created_at > ${N}.created_at
+        and n2.title ~ '^[0-9]' and ${N}.title ~ '^[0-9]' and (n2.title like '%à valider') = (${N}.title like '%à valider'))`,
   },
   {
     // C16-109 : republiée, annulée ou supprimée depuis. Un lien vers la liste des échecs compte toutes les publications.

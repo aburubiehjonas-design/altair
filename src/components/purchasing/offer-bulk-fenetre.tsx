@@ -71,8 +71,9 @@ function ContenuFenetre({
       {open === "family" && (
         <>
           <p className="text-muted">
-            {plural(n, "référence cochée", "références cochées")} : leurs produits passent dans la catégorie choisie
-            (les pastilles en haut de Mercuriales et de Commander).
+            {plural(n, "référence cochée", "références cochées")} :{" "}
+            {n > 1 ? "leurs produits passent" : "son produit passe"} dans la catégorie choisie (les pastilles en haut de
+            Mercuriales et de Commander).
           </p>
           <Select
             aria-label="Catégorie"

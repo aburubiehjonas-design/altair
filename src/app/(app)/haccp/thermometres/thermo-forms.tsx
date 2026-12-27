@@ -16,6 +16,7 @@ import {
 } from "./actions";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
+import { haccpWait, useEnvoiGarde } from "../offline-sync";
 import { fermerFenetre, ouvrirFenetre, surAnnulation } from "@/lib/web/fermer-fenetre";
 
 const idle: ThermoCheckState = { status: "idle", message: null };
@@ -101,7 +102,11 @@ function CheckSheet({
   me: string | null;
   onClose: () => void;
 }) {
-  const [s, dispatch, pending] = useActionState(sansCoupure(checkThermometerAction, { uneFois: true }), idle);
+  // C01-311 : Wi-Fi sans Internet, le bouton restait bloqué sur « … » plusieurs minutes.
+  const [s, dispatch, pending] = useEnvoiGarde(
+    sansCoupure(checkThermometerAction, { uneFois: true, attente: haccpWait }),
+    idle,
+  );
   const [neg, setNeg] = useState(false);
   const [digits, setDigits] = useState("");
   const lastPreparer = useLastPreparer(preparers);
@@ -112,6 +117,11 @@ function CheckSheet({
   const bad = outOfRange(neg, digits);
   const listed = all ? preparers : preparers.filter((p) => p.today || p.name === preparer).slice(0, 12);
   const needPreparer = !me && !preparer;
+  const envoyer = (f: FormData) => {
+    if (preparer) saveLastPreparer(preparer);
+    dispatch(f);
+  };
+  const onSubmit = useKeptSubmit(s, envoyer);
 
   if (s.status === "success")
     return (
@@ -137,14 +147,7 @@ function CheckSheet({
     );
 
   return (
-    <form
-      action={(f) => {
-        if (preparer) saveLastPreparer(preparer);
-        dispatch(f);
-      }}
-      data-thermo-sheet
-      className="flex max-h-[calc(100dvh-2.5rem)] flex-col"
-    >
+    <form action={envoyer} onSubmit={onSubmit} data-thermo-sheet className="flex max-h-[calc(100dvh-2.5rem)] flex-col">
       <input type="hidden" name="thermometerId" value={thermometer.id} />
       <input type="hidden" name="measured" value={signedTemperature(neg, digits)} />
       <input type="hidden" name="performedBy" value={preparer} />

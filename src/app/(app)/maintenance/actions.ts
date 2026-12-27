@@ -16,6 +16,7 @@ import { addQuote, decideQuote, releaseQuote, withdrawQuote } from "@/lib/servic
 import { attachInvoice, detachInvoice } from "@/lib/services/compliance/maintenance-factures";
 import { db } from "@/lib/db/pool";
 import { visitMessage } from "@/lib/maintenance/visit";
+import { addIssueNote } from "@/lib/services/compliance/maintenance-suivi";
 import { recordVisit } from "@/lib/services/compliance/maintenance-visite";
 import { Money, formatEUR } from "@/lib/finance";
 import type { FormState } from "@/components/ui/action-form";
@@ -105,6 +106,14 @@ export async function correctIssueAction(_p: FormState, f: FormData): Promise<Fo
       photo,
     );
     return "Signalement corrigé.";
+  });
+}
+/** « Réparateur attendu jeudi » : lu par toute l'équipe sur la panne et dans la liste (C06-198). */
+export async function addIssueNoteAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run("maintenance.manage", async (ctx) => {
+    await addIssueNote(ctx, str(f, "id"), str(f, "note"));
+    return "Nouvelle notée, toute l'équipe la voit.";
   });
 }
 export async function setIssueStatusAction(_p: FormState, f: FormData): Promise<FormState> {

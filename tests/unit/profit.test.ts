@@ -82,7 +82,7 @@ describe("Tranches et comparaisons (FIN-PROFIT-004)", () => {
     expect(one("2026-12-01", "2026-12-24")).toBe("déc. 2026 (du 1er au 24)");
     expect(one("2026-12-01", "2026-12-01")).toBe("déc. 2026 (le 1er)");
     expect(profitBuckets({ from: "2026-12-01", to: "2026-12-03" }, "day").map((b) => b.label)).toEqual([
-      "mar. 1 déc.",
+      "mar. 1er déc.",
       "mer. 2 déc.",
       "jeu. 3 déc.",
     ]);

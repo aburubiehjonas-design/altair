@@ -14,6 +14,7 @@ import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { pageDemandee } from "@/lib/format/pagination";
 import { pluriel } from "@/lib/format/pluriel";
 import { fmtDateTime } from "@/lib/format/date-heure";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 export const metadata: Metadata = { title: "Rappels de produits" };
 
@@ -23,12 +24,12 @@ const RECALLS_PER_PAGE = 5;
 const MINE_PER_PAGE = 10;
 
 const day = (d: Date) =>
-  new Date(d).toLocaleDateString("fr-FR", {
+  dateFr({
     timeZone: "Europe/Paris",
     day: "numeric",
     month: "short",
     year: "numeric",
-  });
+  }).format(new Date(d));
 
 /** Réponses toutes prêtes, un toucher sur la tablette (v0.385). */
 const QUICK_ANSWERS = [
@@ -328,7 +329,7 @@ export default async function RecallsPage({
                 {data.search
                   ? "Aucune fiche lue par ALTAIR depuis un an ne correspond à cette recherche."
                   : data.state?.lastError
-                    ? "RappelConso n'a pas encore répondu : touchez « Vérifier maintenant »."
+                    ? "RappelConso n'a pas encore répondu : ALTAIR réessaie tout seul toutes les 3 heures."
                     : "La première lecture a lieu au premier passage du matin."}
               </EmptyState>
             ) : (
@@ -355,7 +356,7 @@ export default async function RecallsPage({
                   <li className="text-danger" title={data.state.lastError}>
                     Le site RappelConso n&apos;a pas répondu
                     {data.state.lastAttemptAt ? ` le ${fmtDateTime(new Date(data.state.lastAttemptAt))}` : ""} : nouvel
-                    essai tout seul, ou «&nbsp;Vérifier maintenant&nbsp;».
+                    essai tout seul dans les 3&nbsp;heures.
                   </li>
                 )}
                 <li>

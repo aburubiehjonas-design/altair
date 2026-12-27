@@ -56,7 +56,7 @@ export function suiteDe(ecrit: string, avant: Contexte, today: string): Relance 
   if (
     avant.periodeAvant &&
     a("ca", "resultat", "couverts", "compte_rendu") &&
-    /^(?:et )?(?:(?:c est )?(?:lequel|laquelle|quel mois|quelle semaine|quel jour)(?: des deux)? (?:est |etait )?(?:le |la )?(?:meilleure?|mieux|(?:plus|moins) (?:fort|haut|gros|bas|basse|faible|bon|bonne|mauvais|mauvaise)e?|pire)|(?:le |la )(?:meilleure?|pire|moins bonne?|plus mauvaise?)|la difference|quelle (?:est la )?difference|(?:compare|ca fait quoi) (?:les deux|la difference))$/.test(
+    /^(?:et )?(?:(?:c est )?(?:lequel|laquelle|quel mois|quelle semaine|quel jour)(?: des deux)? (?:est |etait )?(?:le |la )?(?:meilleure?|mieux|(?:plus|moins) (?:fort|haut|gros|bas|basse|faible|bon|bonne|mauvais|mauvaise)e?|pire)|(?:le |la )(?:meilleure?|pire|moins bonne?|plus mauvaise?)|(?:l |la |quel(?:le)? (?:est )?(?:l |la )?)?(?:difference|ecart)(?: entre les deux| de combien)?|(?:ca |cela )?(?:fait|donne|represente) (?:quel(?:le)? |une? |combien (?:de |d |comme )?)(?:difference|ecart)|(?:compare|ca fait quoi) (?:les deux|la difference))$/.test(
       ecrit,
     )
   )
