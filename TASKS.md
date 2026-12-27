@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.15460.0 (audit 360°, chantier 11, tour 118) : messages d'échec d'AltairPDF en langage simple (C11-160).
 - [x] v0.15180.0 (audit 360°, chantier 11, tours 116 et 117) : nom de la fiche dans l'onglet du navigateur (C11-158), page Réservations qui ne saute plus sur téléphone (C11-159).
 - [x] Audit 360°, chantier 06 Sécurité, tours 114 à 116 (v0.3011.0) : panne à passer sur les locaux, registre sans contrôle jamais dit prêt (C06-283, C06-284).
 - [x] v0.3012.0 : aide, tours 126 à 128 (4 guides, 120 questions rejouées, réponses « pas dans ALTAIR »).

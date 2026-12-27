@@ -58,7 +58,7 @@ import { EDIT_COLORS, parseEdits, shownSize, toPdfPoint, type Edit } from "./ann
 import { alignShift, spacedText, textFreeCopy, type FontVerdict } from "./text-edit";
 import { parMorceaux } from "@/lib/files/par-morceaux";
 import { checkFinancialText, financeTries, INVOICE_MAX_TEXT, type FinanceReport } from "./finance-check";
-import { PdfEngineError, oneJobAtATime, qpdfJobFile, reportStep, runEngine, withWorkDir } from "./exec";
+import { PdfEngineError, engineFailed, oneJobAtATime, qpdfJobFile, reportStep, runEngine, withWorkDir } from "./exec";
 import {
   addNote,
   changeImages,
@@ -1272,7 +1272,7 @@ async function extrairePiecesJointes(dir: string, inputs: InputFile[]): Promise<
   return {
     outputs: [await zipOut(dir, files, `${stem(p.name)}-pieces-jointes.zip`)],
     notes: [
-      `${pluriel(files.length, "pièce jointe")}. ALTAÏR ne les ouvre pas : vérifiez leur provenance avant de les ouvrir (elles peuvent contenir un virus).`,
+      `${pluriel(files.length, "pièce jointe")}. ALTAIR ne les ouvre pas : vérifiez leur provenance avant de les ouvrir (elles peuvent contenir un virus).`,
       ...(pages.length ? [`Certaines sont posées sur une page (${onPages(pages)}).`] : []),
       ...(files.length < all.length
         ? [
@@ -1870,7 +1870,7 @@ async function proteger(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
       }),
     ],
     notes: [
-      "Chiffrement AES-256. ALTAÏR ne garde aucun mot de passe : notez-le, il ne pourra pas être retrouvé.",
+      "Chiffrement AES-256. ALTAIR ne garde aucun mot de passe : notez-le, il ne pourra pas être retrouvé.",
       o.proprietaire
         ? ""
         : "Sans mot de passe propriétaire, un mot de passe aléatoire est posé : les droits ne pourront plus être changés.",
@@ -2217,7 +2217,7 @@ async function reparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
     const info = await inspectPdf(dir, file.path, { password: inputs[0]!.password, size: file.size }).catch(() => null);
     if (info?.locked) throw passwordError(file.name, inputs[0]!.password);
     throw new PdfEngineError(
-      "Réparation impossible : ni qpdf ni Ghostscript n'ont pu reconstruire un PDF lisible. Les données sont probablement perdues.",
+      "Réparation impossible : aucune page lisible n'a pu être retrouvée. Le contenu est probablement perdu : redemandez le fichier à la personne qui l'a envoyé.",
     );
   }
   // Ghostscript rend une page blanche même d'octets pris au hasard : ce n'est pas un document retrouvé.
@@ -2272,7 +2272,12 @@ async function gsCompress(dir: string, src: string, out: string, dpi: number, se
     src,
     out,
   );
-  if (r.code !== 0) throw new PdfEngineError("La compression a échoué (Ghostscript).");
+  if (r.code !== 0)
+    throw engineFailed(
+      "Ghostscript",
+      r.code,
+      "La compression a échoué. Votre document est intact : réessayez avec un autre niveau.",
+    );
   return r.changed.signs;
 }
 
