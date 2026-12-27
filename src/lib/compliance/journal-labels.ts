@@ -5,6 +5,7 @@
  * Module pur (aucune base) : utilisé par la page « Journal et données », son filtre « Module » et l'export CSV.
  * Le code d'origine reste visible dans le détail replié : rien n'est caché, seulement mis en mots.
  */
+import { permissionLabel } from "@/lib/auth/permission-catalog";
 import { UNKNOWN_FIELD, fieldLabel } from "./journal-fields";
 
 export type JournalModule =
@@ -328,6 +329,7 @@ const EXACT: Record<string, string> = {
   "platform.catalog_offer_account_price": "Catalogue commun : prix propre à un compte",
   "platform.catalog_vat_fill": "Catalogue commun : TVA complétée",
   "transport.request_again": "Navigo et transports : justificatif redemandé",
+  "dpae.alerte": "DPAE refusée ou sans réponse : responsable prévenu",
   "dpae.ar": "DPAE : accusé de réception de l'Urssaf",
   "allergen_page.plats": "Tableau des allergènes : plats affichés modifiés",
   "haccp.pms_families": "Plan de maîtrise sanitaire : familles de production modifiées",
@@ -605,6 +607,7 @@ const EXACT: Record<string, string> = {
   "platform.client_delete_planned": "Suppression du client programmée",
   "platform.client_delete_cancel": "Suppression du client annulée",
   "platform.cost_add": "Coût d'ALTAIR ajouté",
+  "platform.cost_price": "Prix d'un coût d'ALTAIR changé",
   "platform.cost_resume": "Coût d'ALTAIR remis en cours",
   "platform.cost_stop": "Coût d'ALTAIR arrêté",
   "platform.cost_delete": "Coût d'ALTAIR supprimé",
@@ -743,6 +746,7 @@ const EXACT: Record<string, string> = {
   "accident.erase": "Accidents de plus de 5 ans effacés",
   "accident.declare": "Accident avec arrêt noté comme déclaré",
   "accident.undeclare": "Accident avec arrêt remis à déclarer",
+  "register.returned": "Équipement rendu par un salarié, noté ou annulé",
   "register.export": "Fiches de remise d'équipements imprimées",
   "accident.export": "Registre des accidents bénins imprimé",
   "rh.inspection_dossier": "Dossier pour l'inspection du travail",
@@ -1260,12 +1264,38 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
   return !!v && typeof v === "object" && !Array.isArray(v) && !(v instanceof Date);
 }
 
+const codes = (v: unknown) =>
+  Array.isArray(v) && v.every((x) => typeof x === "string") ? new Set(v as string[]) : null;
+
+/**
+ * Réglage fin des accès : les droits réellement gagnés ou perdus, par leur nom (C07-148 ; avant : « Modifié : retiré »).
+ * `added` et `removed` se lisent par rapport au rôle : sans objet quand le rôle change dans la même ligne.
+ */
+function rightsChanged(before: Record<string, unknown>, after: Record<string, unknown>): string[] | null {
+  const [a0, r0, a1, r1] = [codes(before.added), codes(before.removed), codes(after.added), codes(after.removed)];
+  if (!a0 || !r0 || !a1 || !r1 || before.role !== after.role) return null;
+  const minus = (x: Set<string>, y: Set<string>) => [...x].filter((c) => !y.has(c));
+  const say = (word: string, list: string[]) => {
+    const names = [...new Set(list)].map(permissionLabel);
+    if (!names.length) return [];
+    const rest = names.length - 3;
+    const more = rest > 0 ? ` et ${rest} autre${rest > 1 ? "s" : ""}` : "";
+    return [`${names.length > 1 ? `droits ${word}s` : `droit ${word}`} (${names.slice(0, 3).join(" ; ")}${more})`];
+  };
+  return [
+    ...say("ajouté", [...minus(a1, a0), ...minus(r0, r1)]),
+    ...say("retiré", [...minus(r1, r0), ...minus(a0, a1)]),
+  ];
+}
+
 /** Informations changées entre « avant » et « après » (premier niveau), en mots quand on les connaît. */
 export function changedFields(before: unknown, after: unknown, max = 6): { names: string[]; more: number } {
   if (!isPlainObject(before) || !isPlainObject(after)) return { names: [], more: 0 };
   const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
-  const changed: string[] = [];
+  const rights = rightsChanged(before, after);
+  const changed: string[] = rights ?? [];
   for (const k of keys) {
+    if (rights && (k === "added" || k === "removed")) continue;
     if (k === "updatedAt" || k === "createdAt" || k === "id" || k === "organizationId") continue;
     if (JSON.stringify(before[k] ?? null) !== JSON.stringify(after[k] ?? null)) changed.push(fieldLabel(k));
   }

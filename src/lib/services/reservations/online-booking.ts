@@ -297,6 +297,23 @@ export async function signalerPagesCoupees(dbx: DB = defaultDb): Promise<number>
   return n;
 }
 
+/**
+ * Restaurant d'un lien connu dont la page est fermée ou coupée : elle dit « appelez le restaurant » sans dire lequel ni à quel
+ * numéro, alors que le lien reste sur Google et Instagram (C04-287). Lien remplacé, inconnu ou compte fermé : null.
+ */
+export async function closedBookingRestaurant(token: string, dbx: DB = defaultDb) {
+  if (!token || token.length > 64 || !/^[\w-]+$/.test(token)) return null;
+  const t = schema.reservationSettings,
+    e = schema.establishments;
+  const [r] = await dbx
+    .select({ restaurant: e.name, establishmentId: e.id, organizationId: t.organizationId })
+    .from(t)
+    .innerJoin(e, eq(e.id, t.establishmentId))
+    .where(and(eq(t.onlineToken, token), organisationOuverte(t.organizationId)))
+    .limit(1);
+  return r ?? null;
+}
+
 export async function publicBookingPage(token: string, now = new Date(), dbx: DB = defaultDb) {
   const p = await loadPublic(token, dbx);
   if (!p) return null;
@@ -877,9 +894,10 @@ async function enregistrerDemandeGroupe(
     .limit(1);
   if (twin) {
     await rendre();
-    return { leadId: twin.id, organizationId: p.s.organizationId };
+    return { leadId: twin.id, organizationId: p.s.organizationId, emailed: await mailPossible(p, d.email, dbx) };
   }
   // Demande et alerte d'un seul tenant (C16-213).
+  let emailed = false;
   const lead = await dbx.transaction(async (tx) => {
     const lead = await createLead(
       p.ctx,
@@ -911,7 +929,7 @@ async function enregistrerDemandeGroupe(
     if (d.email) {
       const cfg = await activeMailConfig(p.s.organizationId, tx);
       if (cfg)
-        await enqueueMail(
+        emailed = await enqueueMail(
           tx,
           p.s.organizationId,
           {
@@ -931,5 +949,5 @@ async function enregistrerDemandeGroupe(
     }
     return lead;
   });
-  return { leadId: lead.id, organizationId: p.s.organizationId };
+  return { leadId: lead.id, organizationId: p.s.organizationId, emailed };
 }

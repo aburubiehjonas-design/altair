@@ -4,9 +4,10 @@
 import { dayFr, parisDay } from "@/lib/billing/calendar";
 import { centsLabel } from "@/lib/billing/pricing";
 import { RESTAURANT_STYLES } from "@/lib/etablissement/style";
+import { formatEUR, Money } from "@/lib/finance/money";
 import { pluriel } from "@/lib/format/pluriel";
 import { PACK_LABEL, isPackCode } from "@/lib/modules/packs";
-import { GOOGLE_ACTIONS } from "@/lib/platform/promotion-kit";
+import { promoTitle } from "@/lib/platform/promotion-kit";
 
 export const ADMIN_JOURNAL_KINDS = [
   { key: "actions", label: "Toutes les actions" },
@@ -128,6 +129,12 @@ const WHAT: Record<string, (b: Fields, a: Fields, entityId: string | null) => st
     SETTINGS.filter(([k]) => (b[k] ?? null) !== (a[k] ?? null) && (a[k] || b[k]))
       .map(([, label]) => label)
       .join(", ") || null,
+  "platform.cost_price": (b, a) => {
+    const [from, to] = [b.amount, a.amount].map((v) => (text(v) ? formatEUR(Money.of(text(v)!)) : null));
+    return [text(a.name), from && to ? `${from} → ${to}${a.period === "an" ? " par an" : " par mois"}` : null]
+      .filter(Boolean)
+      .join(", ");
+  },
   "platform.promotion_done": (b, a) => steps(a.done, b.done),
   "platform.promotion_undone": (b, a) => steps(b.done, a.done),
 };
@@ -135,7 +142,7 @@ const WHAT: Record<string, (b: Fields, a: Fields, entityId: string | null) => st
 const steps = (now: unknown, before: unknown) =>
   Object.keys(fields(now))
     .filter((k) => !(k in fields(before)))
-    .map((k) => GOOGLE_ACTIONS.find((x) => x.id === k)?.title ?? k)
+    .map((k) => promoTitle(k) ?? k)
     .join(", ") || null;
 
 /** Précision d'une ligne : le motif d'abord, sinon le nom avant → après, sinon la cible. Jamais une donnée personnelle. */

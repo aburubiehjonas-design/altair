@@ -374,6 +374,9 @@ function asksRecipe(asked: string): boolean {
   );
   return !!how && FOODS.has(how[1]!);
 }
+const FRENCH_ONLY =
+  "ALTAIR est écrit en français. Votre navigateur peut traduire la page : sur Chrome, ouvrez le menu puis « Traduire ». Relisez bien les chiffres et les noms.";
+
 /** « Le 1er mai est payé double ? », pas « on est ouvert le 1er mai ». */
 const mayDayPay =
   / (?:1er|premier) mai .*(?:paye|double|majore) | (?:paye|double|majore|ai travaille) .*(?:1er|premier) mai /;
@@ -453,6 +456,11 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     text: "ALTAIR n'envoie pas de SMS. Pour vos clients, utilisez l'e-mail, ou préparez une « Version SMS » dans une newsletter pour votre outil d'envoi. Pour l'équipe, il y a les notifications.",
   },
   {
+    // « publier en chinois » parle de Xiaohongshu : seule la langue d'ALTAIR est visée ici.
+    words: ["altair en chinois", "site en chinois", "appli en chinois", "application en chinois"],
+    text: FRENCH_ONLY,
+  },
+  {
     words: [
       "langue",
       "anglais",
@@ -466,7 +474,7 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     ],
     // « répondre à un avis en anglais » : la question porte sur l'avis, pas sur ALTAIR.
     unless: ["avis", "commentaire", "xiaohongshu", "chinois"],
-    text: "ALTAIR est écrit en français. Votre navigateur peut traduire la page : sur Chrome, ouvrez le menu puis « Traduire ». Relisez bien les chiffres et les noms.",
+    text: FRENCH_ONLY,
   },
   {
     words: [
@@ -718,9 +726,33 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     text: "La loi donne au moins 20 minutes de pause dès 6 heures de travail, et 30 minutes après 4 h 30 si vous êtes mineur. L'heure se décide avec votre responsable.",
   },
   {
-    words: ["férié payé", "férié je suis payé", "fériés payés", "nuit payée", "nuit sont payées", "nuit majorée"],
+    words: [
+      "contacter altair",
+      "joindre altair",
+      "appeler altair",
+      "téléphone altair",
+      "écrire à altair",
+      "support altair",
+    ],
+    text: "Pour vos horaires, vos heures ou votre paie, parlez à votre responsable : ALTAIR ne peut pas les changer. L'appli ne marche pas ? Ouvrez altair.paris/assistance pour nous écrire ou nous appeler.",
+  },
+  {
+    words: [
+      "férié payé",
+      "férié je suis payé",
+      "fériés payés",
+      "nuit payée",
+      "nuit sont payées",
+      "nuit majorée",
+      "férié travaillé",
+      "travaillé un jour férié",
+      "travaillé le 25 décembre",
+      "travaillé à noël",
+      "travaillé le 1er janvier",
+      "travaillé le 14 juillet",
+    ],
     when: (asked) => mayDayPay.test(asked),
-    text: "Le 1er mai travaillé est payé double : c'est la loi. Pour les autres jours fériés et la nuit, cela dépend de votre contrat et de la convention : demandez à votre responsable.",
+    text: "Le 1er mai travaillé est payé double : c'est la loi. Pour les autres, la convention des restaurants donne en général un jour de repos ou de paie en plus, après un an d'ancienneté. Demandez à votre responsable, aussi pour la nuit.",
     guide: "voir-mes-heures",
   },
   {

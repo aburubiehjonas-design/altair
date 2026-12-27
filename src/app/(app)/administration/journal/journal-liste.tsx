@@ -66,11 +66,11 @@ function CartesJournal({ res }: { res: Resultat }) {
               </p>
               <span className="num shrink-0 text-meta text-muted">{HOUR.format(r.createdAt)}</span>
             </div>
-            <p className="mt-1 text-meta text-muted">
-              {[author(r), place(r), r.moduleLabel, source(r)].filter(Boolean).join(" · ")}
-            </p>
             {r.reason && <p className="mt-1 text-meta">Motif : {r.reason}</p>}
-            <div className="mt-1">
+            <div className="mt-1 flex flex-wrap items-start justify-between gap-x-3">
+              <p className="min-w-0 flex-1 text-meta text-muted">
+                {[author(r), place(r), r.moduleLabel, source(r)].filter(Boolean).join(" · ")}
+              </p>
               <TechDetail id={r.id} />
             </div>
           </li>

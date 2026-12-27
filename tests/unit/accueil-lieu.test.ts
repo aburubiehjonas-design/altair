@@ -56,7 +56,7 @@ describe("accueil de tous les restaurants : la carte ouvre celui qui a un probl�
   it("nomme le restaurant en retard et ouvre sa page, même si « Tous » est demandé", () => {
     const at = { id: "b", name: "Restaurant b" };
     const [haccp] = dayTiles({}, { done: 0, left: 21, late: 3, eve: false, at }, null, "all");
-    expect(haccp).toMatchObject({ href: "/haccp?e=b", detail: "3 en retard, Restaurant b" });
+    expect(haccp).toMatchObject({ href: "/haccp?e=b", detail: "3 contrôles en retard, Restaurant b" });
     const [team] = dayTiles({ team: { midi: 2, soir: 2, open: 1, away: 1, at } }, undefined, null, "all");
     expect(team).toMatchObject({ href: "/planning?e=b", detail: "1 absent à remplacer · 1 à pourvoir, Restaurant b" });
   });

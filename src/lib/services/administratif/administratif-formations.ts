@@ -150,15 +150,15 @@ export async function trainingsDigest(organizationId: string, establishmentId: s
   const valid = (await counted(organizationId, establishmentId, today, dbx)).filter(
     (r) => !r.validUntil || r.validUntil >= today,
   );
-  const by = new Map<string, { label: string; people: Set<string>; last: string }>();
+  const by = new Map<string, { category: string; label: string; people: Set<string>; last: string }>();
   for (const r of valid) {
     const label = safetyTrainingLabel(r.category, r.title);
-    const g = by.get(label) ?? { label, people: new Set<string>(), last: r.doneOn! };
+    const g = by.get(label) ?? { category: r.category, label, people: new Set<string>(), last: r.doneOn! };
     g.people.add(r.employeeId);
     if (r.doneOn! > g.last) g.last = r.doneOn!;
     by.set(label, g);
   }
-  return [...by.values()].map((g) => ({ label: g.label, people: g.people.size, last: g.last }));
+  return [...by.values()].map((g) => ({ category: g.category, label: g.label, people: g.people.size, last: g.last }));
 }
 
 /**

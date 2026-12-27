@@ -11,7 +11,7 @@ import {
   getChecklistRun,
   readChecklistPhoto,
 } from "@/lib/services/haccp/haccp-listes-controle";
-import { decisionLabel } from "@/lib/services/haccp/haccp-livraisons";
+import { decisionLabel, savedLineReasons } from "@/lib/services/haccp/haccp-livraisons";
 import { getReceptionControl, readReceptionPhoto } from "@/lib/services/haccp/haccp-livraisons-lecture";
 
 type Pdf = { bytes: Uint8Array; fileName: string };
@@ -113,11 +113,7 @@ export async function receptionPdf(ctx: AccessContext, id: string, org: string, 
             `${l.temperature ? formatTemperature(l.temperature) : "—"}${l.tempMax ? `\nmax ${formatTemperature(l.tempMax)}` : ""}`,
             l.dlc ? day(l.dlc) : "—",
             l.lotNumber ?? "—",
-            [
-              l.conform ? "Conforme" : "Non conforme",
-              ...(l.packagingOk ? [] : ["Emballage abîmé"]),
-              ...(l.labelOk ? [] : ["Étiquetage absent ou illisible"]),
-            ].join("\n"),
+            [l.conform ? "Conforme" : "Non conforme", ...savedLineReasons(l, c.receivedAt)].join("\n"),
           ]),
         }
       : para("Aucune température à relever (produits secs)."),

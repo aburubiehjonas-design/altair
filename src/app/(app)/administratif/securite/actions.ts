@@ -28,6 +28,7 @@ import {
   updateSafetyDevice,
 } from "@/lib/services/administratif/administratif-registre";
 import { markDeclared } from "@/lib/services/administratif/administratif-declaration";
+import { markGearReturned } from "@/lib/services/administratif/administratif-rendus";
 import {
   addSafetySession,
   alreadyTrained,
@@ -141,6 +142,15 @@ export async function correctGearAction(_p: FormState, f: FormData): Promise<For
   f = asForm(f);
   return run(f, "Équipement corrigé. L'ancienne ligne reste au registre, annulée.", (ctx) =>
     correctRegisterEntry(ctx, str(f, "id"), gearOf(f), todayParis()),
+  );
+}
+
+/** Équipement rendu, ou retour noté par erreur (`undo`) (C06-213). */
+export async function returnGearAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const undo = str(f, "undo") === "1";
+  return run(f, undo ? "Retour annulé." : "Équipement noté comme rendu.", (ctx) =>
+    markGearReturned(ctx, str(f, "id"), undo ? null : str(f, "returnedOn"), todayParis()),
   );
 }
 

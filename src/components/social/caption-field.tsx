@@ -2,7 +2,14 @@
 import { useState } from "react";
 import { AlcoholHint } from "@/components/marketing/alcohol-hint";
 import { Input, Label } from "@/components/ui/primitives";
-import { MAX_CAPTION, MAX_HASHTAGS, countHashtags, parseHashtags, withHashtags } from "@/lib/social/rules";
+import {
+  IG_SHOWN_HASHTAGS,
+  MAX_CAPTION,
+  MAX_HASHTAGS,
+  countHashtags,
+  parseHashtags,
+  withHashtags,
+} from "@/lib/social/rules";
 
 const area = "min-h-32 w-full rounded-btn border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm";
 
@@ -34,7 +41,9 @@ export function CaptionField({
         ? "Instagram refusera la publication"
         : left > 0
           ? `plus de place pour ${left} ${left > 1 ? "hashtags" : "hashtag"} du champ Hashtags`
-          : null;
+          : tags > IG_SHOWN_HASHTAGS
+            ? `Instagram en accepte ${IG_SHOWN_HASHTAGS}, gardez les plus utiles`
+            : null;
   return (
     <div>
       <Label htmlFor="caption" required>
@@ -55,7 +64,7 @@ export function CaptionField({
         data-caption-count
       >
         {text.length.toLocaleString("fr-FR")} / {MAX_CAPTION.toLocaleString("fr-FR")} caractères · {tags} /{" "}
-        {MAX_HASHTAGS} hashtags{problem && ` : ${problem}`}
+        {IG_SHOWN_HASHTAGS} hashtags{problem && ` : ${problem}`}
       </p>
       <AlcoholHint text={text} onAdd={setText} />
       {hashtags !== undefined && (

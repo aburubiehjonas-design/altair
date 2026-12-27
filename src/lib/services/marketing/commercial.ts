@@ -5,7 +5,7 @@
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import type { LEAD_ACTIVITY_KIND_CODES } from "@/lib/db/value-lists";
-import { and, asc, desc, eq, gte, inArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -14,6 +14,7 @@ import { LEAD_SOURCES, LEAD_STAGES, OPEN_STAGES, type LeadStage } from "@/lib/co
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
+import { normalizePhone } from "@/lib/reservations/rules";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class LeadError extends DomainError {}
@@ -194,8 +195,42 @@ export async function listLeads(ctx: AccessContext, establishmentId: string, now
       ),
     )
     .orderBy(desc(l.createdAt), asc(l.id));
+  const noted = await notedLeads(ctx, establishmentId, rows, dbx);
   const rank = (s: string) => (s === "nouveau" ? 0 : OPEN_STAGES.includes(s as LeadStage) ? 1 : 2);
-  return rows.map((r) => ({ ...r, stage: r.stage as LeadStage })).sort((a, b) => rank(a.stage) - rank(b.stage));
+  return rows
+    .map((r) => ({ ...r, stage: r.stage as LeadStage, noted: noted.has(r.id) }))
+    .sort((a, b) => rank(a.stage) - rank(b.stage));
+}
+
+/** Demandes acceptées déjà notées dans les réservations : même jour, même téléphone ou même e-mail (C04-289). */
+async function notedLeads(
+  ctx: AccessContext,
+  establishmentId: string,
+  leads: { id: string; stage: string; eventDate: string | null; phone: string | null; email: string | null }[],
+  dbx: DB,
+): Promise<Set<string>> {
+  const won = leads.filter((l) => l.stage === "gagne" && l.eventDate);
+  if (!won.length) return new Set();
+  const r = schema.reservations;
+  const booked = await dbx
+    .select({ day: r.day, phone: r.phone, email: r.email })
+    .from(r)
+    .where(
+      and(
+        eq(r.organizationId, ctx.organizationId),
+        eq(r.establishmentId, establishmentId),
+        inArray(r.day, [...new Set(won.map((l) => l.eventDate!))]),
+        ne(r.status, "annulee"),
+      ),
+    );
+  const same = (a: string | null, b: string | null) => !!a && a.toLowerCase() === b?.toLowerCase();
+  return new Set(
+    won
+      .filter((l) =>
+        booked.some((b) => b.day === l.eventDate && (same(normalizePhone(l.phone), b.phone) || same(l.email, b.email))),
+      )
+      .map((l) => l.id),
+  );
 }
 export type LeadItem = Awaited<ReturnType<typeof listLeads>>[number];
 

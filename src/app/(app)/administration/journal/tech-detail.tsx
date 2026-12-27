@@ -37,13 +37,15 @@ export function TechDetail({ id }: { id: string }) {
   };
   return (
     <details
-      className="text-xs"
+      className="text-xs open:w-full max-md:pointer-coarse:-my-3 max-md:pointer-coarse:open:my-0"
       data-audit-detail
       onToggle={(e) => {
         if ((e.currentTarget as HTMLDetailsElement).open) load();
       }}
     >
-      <summary className="cursor-pointer text-accent">Détail technique</summary>
+      <summary className="cursor-pointer text-accent">
+        Détail<span className="max-md:sr-only"> technique</span>
+      </summary>
       {!d ? (
         <p className="mt-2 text-muted" role="status">
           {state === "error" ? "Détail indisponible : réessayez." : "Chargement…"}

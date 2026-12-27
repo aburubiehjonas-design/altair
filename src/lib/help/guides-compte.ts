@@ -867,7 +867,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     steps: [
       "À côté de son nom, touchez « Gérer l'accès ».",
       "Changez son rôle, ses modules ou ses restaurants (« Seulement certains »), puis touchez « Enregistrer l'accès ».",
-      "Un seul droit à changer ? Ouvrez « Réglage fin », cochez ou décochez, puis touchez « Enregistrer les accès ».",
+      "Un seul droit à changer ? Ouvrez « Réglage fin », puis son module, cochez ou décochez et touchez « Enregistrer les accès ».",
     ],
     tip: "Trompé dans les cases ? « Revenir aux accès du rôle » remet tout comme avant.",
     href: "/administration/membres",
@@ -1252,7 +1252,7 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Touchez « Modifier mes coordonnées » pour le téléphone et l'adresse.",
       "Pour l'IBAN ou une erreur dans votre fiche, touchez « Demander une correction ».",
-      "Votre responsable reçoit la demande.",
+      "Votre responsable est prévenu dans les deux cas.",
     ],
     href: "/mon-planning/moi",
     open: "Moi",
@@ -1650,5 +1650,27 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
     open: "Documents",
     needs: ["self.view"],
     words: ["affichage obligatoire", "inspection du travail", "médecine du travail", "numéros d'urgence"],
+  },
+  {
+    slug: "telecharger-mes-donnees",
+    area: "salarie",
+    title: "Télécharger mes données",
+    steps: [
+      "Descendez jusqu'à « Mes données ».",
+      "Touchez « Télécharger mes données » : un fichier Excel arrive sur votre téléphone.",
+      "Il contient votre fiche, vos contrats, vos horaires, vos pointages, vos absences et vos demandes.",
+    ],
+    tip: "Vous quittez le restaurant ? Faites-le avant : après, votre accès peut être coupé.",
+    href: "/mon-planning/compte",
+    open: "Mon compte",
+    needs: ["self.view"],
+    words: [
+      "mes données",
+      "mes données personnelles",
+      "RGPD",
+      "copie de mes horaires",
+      "fichier de mes pointages",
+      "preuve de mes heures",
+    ],
   },
 ];

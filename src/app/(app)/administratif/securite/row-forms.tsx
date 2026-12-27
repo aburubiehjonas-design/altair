@@ -34,6 +34,7 @@ import {
   correctEntryAction,
   correctGearAction,
   correctTrainingAction,
+  returnGearAction,
   updateDeviceAction,
 } from "./actions";
 import { small } from "./styles";
@@ -531,6 +532,47 @@ export function GearCorrect({ g, today }: { g: WorkGear; today: string }) {
             <GearFields g={g} today={today} />
           </ActionForm>
         </>
+      )}
+    </LazyDetails>
+  );
+}
+
+/** Le salarié a rendu l'équipement : la ligne passe dans les anciennes, et le remplacement n'est plus rappelé (C06-213). */
+export function GearReturn({ g, today }: { g: WorkGear; today: string }) {
+  const name = `${g.title}, ${g.employeeName ?? "Donnée manquante"}, ${frDate(g.performedOn)}`;
+  if (g.returnedOn)
+    return (
+      <ActionForm
+        action={returnGearAction}
+        hidden={{ id: g.id, undo: "1" }}
+        submit="Annuler le retour"
+        quoi={name}
+        buttonClass={small}
+      />
+    );
+  return (
+    <LazyDetails summary="Rendu" summaryLabel={`Rendu : ${name}`} summaryClassName={fold}>
+      {() => (
+        <ActionForm
+          action={returnGearAction}
+          hidden={{ id: g.id }}
+          submit="Noter le retour"
+          buttonClass={small}
+          className="max-w-sm"
+        >
+          <Label htmlFor={`back-${g.id}`} required>
+            Rendu le
+          </Label>
+          <Input
+            id={`back-${g.id}`}
+            name="returnedOn"
+            type="date"
+            required
+            min={g.performedOn}
+            max={today}
+            defaultValue={today}
+          />
+        </ActionForm>
       )}
     </LazyDetails>
   );

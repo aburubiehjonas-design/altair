@@ -12,6 +12,7 @@ import {
   workGear,
   workGearPdf,
 } from "@/lib/services/administratif/administratif-remises";
+import { markGearReturned } from "@/lib/services/administratif/administratif-rendus";
 import { safetyTodos } from "@/lib/services/administratif/administratif-securite";
 import {
   addHandover,
@@ -207,5 +208,35 @@ describe("équipements remis ensemble", () => {
       ["tenue", null],
       ["tablier", null],
     ]);
+  });
+});
+
+describe("équipement rendu", () => {
+  it("C06-213 : le retour termine la ligne et son rappel, s'imprime, et s'annule", async () => {
+    const employeeId = (
+      await createEmployee(A.ctx, { establishmentId: est, team: "salle", firstName: "Lise", birthName: "Fictif" })
+    ).id;
+    const o = { establishmentId: est, kind: "epi" as const, employeeId, topic: "tenue" };
+    const g = await addRegisterEntry(A.ctx, { ...o, performedOn: ago(6), nextDueOn: ago(1) }, T);
+    const line = async () => (await workGear(A.ctx, est, T)).find((x) => x.id === g.id)!;
+    const due = async () => (await handoversDue(A.ctx.organizationId, est, T, db)).gear;
+    expect(await due()).toEqual([ago(1)]);
+    await expect(markGearReturned(viewer(), g.id, T, T)).rejects.toThrow(PermissionDeniedError);
+    await expect(markGearReturned(B.ctx, g.id, T, T)).rejects.toThrow(/introuvable/);
+    await expect(markGearReturned(A.ctx, "pas-un-id", T, T)).rejects.toThrow(/introuvable/);
+    await expect(markGearReturned(A.ctx, g.id, "", T)).rejects.toThrow(/incomplète/);
+    await expect(markGearReturned(A.ctx, g.id, ago(-1), T)).rejects.toThrow(/futur/);
+    await expect(markGearReturned(A.ctx, g.id, ago(7), T)).rejects.toThrow(/avant la remise/);
+    expect((await line()).returnedOn).toBeNull();
+    await markGearReturned(A.ctx, g.id, T, T);
+    expect((await line()).returnedOn).toBe(T);
+    expect(await due()).toEqual([]);
+    const { text } = await extractText(await getDocumentProxy(await workGearPdf(A.ctx, est, T)), { mergePages: true });
+    expect(text).toContain("Rendu le");
+    await markGearReturned(A.ctx, g.id, null, T);
+    expect((await line()).returnedOn).toBeNull();
+    expect(await due()).toEqual([ago(1)]);
+    await cancelRegisterEntry(A.ctx, g.id, "Mauvaise personne");
+    await expect(markGearReturned(A.ctx, g.id, T, T)).rejects.toThrow(/annulée/);
   });
 });

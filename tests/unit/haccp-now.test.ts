@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildNowList,
   dueLabel,
+  lateBanner,
   normalizeTimes,
   openSlots,
   readingSlots,
@@ -132,5 +133,17 @@ describe("Heures par défaut (H-20)", () => {
       checklists: [{ id: "l", name: "Contrôles", dueBy: null, doneToday: false }],
     });
     expect(list.every((t) => t.dueBy === "15:00" && t.state === "plus_tard")).toBe(true);
+  });
+});
+
+describe("bandeau des retards (C08-237)", () => {
+  const t = (state: "en_retard" | "maintenant", count?: number) =>
+    ({ kind: "temperatures", title: "T", state, count }) as unknown as Parameters<typeof lateBanner>[0][number];
+  it("dit aussi les contrôles, dans l'unité de l'accueil, quand une tâche en regroupe plusieurs", () => {
+    expect(lateBanner([t("en_retard", 3), t("en_retard", 3), t("en_retard"), t("maintenant", 9)])).toBe(
+      "3 tâches en retard, soit 7 contrôles",
+    );
+    expect(lateBanner([t("en_retard"), t("en_retard")])).toBe("2 tâches en retard");
+    expect(lateBanner([t("en_retard")])).toBe("1 tâche en retard");
   });
 });

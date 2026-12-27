@@ -15,6 +15,10 @@ import { openedProductsWatch } from "@/lib/services/haccp/haccp-opened";
 import { openCorrectiveCount } from "@/lib/services/haccp/haccp-corrective";
 import { pestOverview } from "@/lib/services/haccp/pest-control";
 import { labOverview } from "@/lib/services/haccp/lab-sampling";
+import { haccpPms } from "@/lib/services/haccp/haccp-pms";
+import { personnelBoard } from "@/lib/services/haccp/haccp-personnel";
+import { runningPastDue } from "@/lib/services/haccp/haccp-attente";
+import { todayParis } from "@/lib/web/scope";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
 export const VISITE_WINDOW_DAYS = 30;
@@ -41,12 +45,13 @@ const ageDays = (last: Date | null, now: Date) =>
 export function completionOf(grid: DailyGrid, module: DailyModule): Completion | null {
   const row = grid.rows.find((r) => r.module === module);
   if (!row) return null;
-  const c: Completion = { done: 0, expected: 0, missedDays: 0 };
+  const c: Completion = { done: 0, expected: 0, expectedDays: 0, missedDays: 0 };
   let any = false;
   grid.days.forEach((d, i) => {
     const cell = row.cells[i];
     if (!d.open || !cell || !cell.expected) return;
     any = true;
+    c.expectedDays += 1;
     c.expected += cell.expected;
     c.done += Math.min(cell.done, cell.expected);
     if (cell.done < cell.expected) c.missedDays += 1;
@@ -65,23 +70,26 @@ export async function haccpVisiteBlanche(
   assertPermission(ctx, "haccp.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const yesterday = addDays(serviceDay(now), -1);
-  const [grid, [board], routines, traces, opened, corrective, pest, lab, fryers] = await Promise.all([
-    haccpDailyGrid(ctx, establishmentId, { days: VISITE_WINDOW_DAYS, endDay: yesterday, now }, dbx),
-    haccpDashboard(ctx, [establishmentId], now, dbx),
-    routineStats(ctx, establishmentId, now, dbx),
-    traceStats(ctx, establishmentId, now, dbx),
-    openedProductsWatch(ctx, establishmentId, now, dbx),
-    openCorrectiveCount(ctx, establishmentId, dbx),
-    pestOverview(ctx, establishmentId, now, dbx),
-    labOverview(ctx, establishmentId, now, dbx),
-    fryerChecks(ctx, establishmentId, dbx),
-  ]);
-  const zero: Completion = { done: 0, expected: 0, missedDays: 0 };
+  const [grid, [board], routines, traces, opened, corrective, pest, lab, fryers, pms, staff, running] =
+    await Promise.all([
+      haccpDailyGrid(ctx, establishmentId, { days: VISITE_WINDOW_DAYS, endDay: yesterday, now }, dbx),
+      haccpDashboard(ctx, [establishmentId], now, dbx),
+      routineStats(ctx, establishmentId, now, dbx),
+      traceStats(ctx, establishmentId, now, dbx),
+      openedProductsWatch(ctx, establishmentId, now, dbx),
+      openCorrectiveCount(ctx, establishmentId, dbx),
+      pestOverview(ctx, establishmentId, now, dbx),
+      labOverview(ctx, establishmentId, now, dbx),
+      fryerChecks(ctx, establishmentId, dbx),
+      haccpPms(ctx, establishmentId, now, dbx),
+      personnelBoard(ctx, establishmentId, todayParis(now), dbx),
+      runningPastDue(ctx, [establishmentId], now, dbx),
+    ]);
+  const zero: Completion = { done: 0, expected: 0, expectedDays: 0, missedDays: 0 };
   // C01-114 : la friteuse la moins suivie, pas la dernière contrôlée, qui cachait les autres.
   const fryer = [...fryers].sort((a, b) => (a.last?.getTime() ?? 0) - (b.last?.getTime() ?? 0))[0];
   const lastPest = pest.visits.find((v) => !v.cancelledAt) ?? null;
   const input: VisiteInput = {
-    windowDays: VISITE_WINDOW_DAYS,
     equipment: board?.today.equipment ?? 0,
     temperatures: completionOf(grid, "temperatures") ?? zero,
     receptionsExpected: completionOf(grid, "receptions"),
@@ -97,7 +105,8 @@ export async function haccpVisiteBlanche(
     traceLastDays: ageDays(traces.traces.last, now),
     openedExpired: opened.filter((o) => o.status === "depassee").length,
     coolingLate: traces.cooling.late,
-    productTempsInProgress: traces.productTemps.inProgress,
+    coolingToEnd: traces.cooling.endDue,
+    productTempsLate: running.filter((r) => r.state === "produit").length,
     correctiveOpen: corrective.open,
     correctiveOldestDays: ageDays(corrective.oldest, now),
     pest: {
@@ -113,6 +122,12 @@ export async function haccpVisiteBlanche(
       late: lab.late,
       nonConform12m: openLabNonConform(lab.visits, addDays(serviceDay(now), -365)),
     },
+    pms: {
+      validated: !!pms.validation,
+      upToDate: !!pms.validation?.upToDate,
+      reviewOverdue: pms.review.overdue,
+    },
+    training: { staff: staff.status.staff, trained: staff.status.trained, proven: staff.status.proven },
   };
   return { ...visiteBlanche(input, `?e=${establishmentId}`), from: grid.days[0]!.day, to: yesterday, computedAt: now };
 }
