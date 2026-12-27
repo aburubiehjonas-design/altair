@@ -1101,7 +1101,9 @@ const USAGES: readonly RegleDite[] = [
       mots("(?:paye\\w*|payer|paie|salaires?|recuper\\w*)"),
       mots("salariee?s?|equipe|employee?s?|serveu\\w+|cuisini\\w+|sans payer|salaires?|recuper\\w*|personnel|extras?"),
     ],
-    sauf: mots("combien|double|1er mai|travaille\\w*"),
+    sauf: mots(
+      "combien|double|1er mai|travaille\\w*|entre|semaines?|(?:une |deux |trois |\\d+ |quelques |plusieurs )jours|quinzaine|vacances|du \\d+ .*au \\d+",
+    ),
     dit: {
       titre: "Fermer un jour férié et payer l'équipe",
       texte:
@@ -4211,14 +4213,103 @@ const USAGES: readonly RegleDite[] = [
       certitude: "sure",
     },
   },
+  {
+    si: [mots("justificatif de depense perdu")],
+    dit: {
+      titre: "Un justificatif de dépense perdu",
+      texte:
+        "Demandez un duplicata au fournisseur ou au magasin : avec la date, le montant et votre nom ou votre carte, il le retrouve en général. Regardez aussi vos e-mails et l'espace client. En attendant, gardez la ligne de la banque et notez à quoi la dépense a servi : elle prouve le paiement, mais ne remplace pas une facture, surtout pour la TVA. S'il reste introuvable, dites-le à votre comptable.",
+      page: { href: "/achats/factures", label: "Voir les factures" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("(?:couts?|prix) (?:de |d )(?:la |une )?reparations?|combien coute(?:ra)? (?:la |une )?reparation")],
+    sauf: mots("mois|annee|semaine|hier|total"),
+    dit: {
+      titre: "Le prix d'une réparation",
+      texte:
+        "Je ne peux pas l'estimer : cela dépend de la pièce, du déplacement et de la garantie. Demandez un devis écrit avant toute intervention, avec le prix du déplacement même si la réparation ne se fait pas. Vérifiez d'abord la garantie et le contrat d'entretien. Si la réparation dépasse la moitié du prix d'un appareil neuf, comparez : c'est un repère d'usage. Pour ce qui a déjà été dépensé, demandez « Combien j'ai dépensé en réparations ? ».",
+      page: { href: "/administratif/pannes", label: "Voir les pannes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("acces pour le comptable ou un associe")],
+    dit: {
+      titre: "Donner un accès à votre comptable ou à un associé",
+      texte:
+        "Oui. Dans « Équipe et accès », touchez « Inviter un membre », tapez son nom et son e-mail, puis choisissez ce qu'il peut voir, module par module. Il reçoit un lien pour créer son mot de passe. Pour un comptable, laissez-lui seulement la lecture des finances. Ne lui donnez jamais votre mot de passe.",
+      page: { href: "/administration/membres", label: "Équipe et accès" },
+    },
+  },
+  {
+    si: [mots("debrancher l appareil froid")],
+    dit: {
+      titre: "Débrancher un appareil froid",
+      texte:
+        "Pas tant qu'il est plein et qu'il refroidit : débranché, il se réchauffe vite. Mesurez la température. Si elle est bonne, gardez-le branché et appelez le dépanneur. S'il sent le brûlé, fume ou fait des étincelles, coupez-le tout de suite sans toucher la prise abîmée. Dans tous les cas, avant de le couper, déplacez les produits dans un autre appareil froid et notez leur température.",
+      page: { href: "/administratif/pannes", label: "Signaler la panne" },
+    },
+  },
+  {
+    si: [mots("retirer un plat qui se vend mal")],
+    dit: {
+      titre: "Retirer un plat de la carte",
+      texte:
+        "Pas sur les ventes seules. Un plat peu vendu peut rapporter plus qu'un autre, attirer une table entière ou servir à écouler un produit. Regardez sa marge, puis essayez deux semaines avec un autre nom, une autre place sur la carte ou une proposition à voix haute. S'il ne bouge pas, retirez-le, écoulez son stock en plat du jour et mettez la caisse à jour le même jour.",
+      page: { href: "/menus", label: "Voir la carte" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("faire rentrer un salarie pas en etat")],
+    dit: {
+      titre: "Renvoyer chez lui un salarié ivre",
+      texte:
+        "Oui, il ne doit pas travailler dans cet état, mais ne le laissez pas repartir seul ni conduire : vous devez veiller à sa sécurité. Appelez un proche ou un taxi, et gardez-le au calme en attendant. S'il ne répond plus bien, vomit ou dort sans se réveiller, appelez le 15. Notez l'heure, les faits et les témoins. La paie de ces heures et une sanction se voient ensuite avec votre cabinet de paie.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("cdd|contrat a duree determinee"), mots("renouvel\\w*|prolong\\w*|reconduire|repousser")],
+    sauf: mots("essai|combien de (?:salaries?|contrats?|cdd)|liste|quels?|date|quand"),
+    dit: {
+      titre: "Renouveler un CDD",
+      texte:
+        "Oui, en général deux fois au plus, et sans dépasser la durée maximale, souvent 18 mois en tout. Faites signer un avenant avant la fin du contrat en cours, sauf si le contrat prévoyait déjà le renouvellement. S'il continue à travailler après la date sans avenant, il passe en CDI. Un accord de branche peut prévoir autre chose : vérifiez avec votre cabinet de paie.",
+      source: {
+        label: "Service-Public, renouvellement d'un CDD",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F38",
+      },
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:je veux|on veut|j aimerais|comment|je peux|envie de|commencer a) (?:\\w+ )?(?:vendre|proposer|faire|lancer)",
+      ),
+      mots("(?:a |de la vente a |vente a )emporter"),
+    ],
+    sauf: mots("combien|alcools?|vins?|bieres?|tva|ventes"),
+    dit: {
+      titre: "Se lancer dans la vente à emporter",
+      texte:
+        "Commencez petit : cinq plats qui voyagent bien, un créneau de retrait et un seul moyen de commander. Calculez l'emballage dans le coût de chaque plat. Affichez les prix et les allergènes, notez la date et la façon de réchauffer. Le chaud part à 63 °C au moins, le froid à 4 °C au plus. Créez ces ventes à part dans la caisse, car la TVA peut changer : demandez-moi « Quelle TVA pour un plat à emporter ? ». Pour l'alcool, il faut une licence.",
+      page: { href: "/menus", label: "Voir la carte" },
+      certitude: "partielle",
+    },
+  },
   // « Je peux fermer pour les fêtes sans payer l'équipe ? » : les salaires, et non la banque.
   {
     si: [
       mots("ferm(?:e|er|eture|ons|es)"),
       mots(
-        "(?:sans|dois(?: je)?|obliger? de|faut(?: il)?|je|continuer a) (?:\\w+ )?(?:payer?|paies?)|conges? (?:payes|imposes?)|imposer",
+        "(?:sans|dois(?: je)?|obliger? de|faut(?: il)?|je|continuer a) (?:\\w+ )?(?:payer?|paies?)|conges? (?:payes|imposes?)|imposer|(?:sont|est|seront|sera|ils? (?:sont|est)) (?:\w+ )?payee?s?",
       ),
-      mots("equipe|salariee?s?|employee?s?|personnel|salaires?|serveurs?|cuisiniers?|conges?"),
+      mots("equipes?|salariee?s?|employee?s?|personnel|salaires?|serveurs?|cuisiniers?|conges?"),
     ],
     sauf: mots("combien|coute|coutera|definitivement|banque|assez"),
     dit: {
