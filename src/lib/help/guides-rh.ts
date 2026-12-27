@@ -825,7 +825,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     title: "Suivre un titre de séjour",
     steps: [
       "Touchez le nom du salarié, puis « Modifier » dans « Informations personnelles ».",
-      "Ajoutez l'autorisation de travail : type, numéro et date d'expiration.",
+      "Touchez « Ajouter une autorisation de travail » : type, numéro, début et date d'expiration, puis « Enregistrer la fiche ».",
       "Rangez la photo du document dans l'onglet « Documents ».",
     ],
     tip: "ALTAIR prévient avant la date d'expiration.",
@@ -1503,5 +1503,21 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     needs: ["team.view", "team.manage"],
     words: ["travail de nuit", "heures de nuit", "repos de nuit", "travaille après 22 heures", "travailleur de nuit"],
     pages: ["/equipe/conges/*"],
+  },
+  {
+    slug: "suivre-les-heures-dun-etudiant-etranger",
+    area: "rh",
+    title: "Suivre les 964 heures d'un étudiant étranger",
+    steps: [
+      "Touchez le nom du salarié, puis « Modifier » dans « Informations personnelles ».",
+      "Touchez « Ajouter une autorisation de travail », puis tapez étudiant dans la liste pour choisir son titre de séjour.",
+      "Remplissez « Date de début de validité » et « Date d'expiration », puis touchez « Enregistrer la fiche ».",
+      "ALTAIR compte les heures depuis ce début et prévient dans RH, « À faire », avant la limite.",
+    ],
+    tip: "La limite est de 964 heures par an. Au-delà, il faut une autorisation de travail. Un étudiant algérien en a besoin dès l'embauche.",
+    href: "/equipe",
+    open: "Équipe",
+    needs: ["team.view", "team.manage", "team.sensitive"],
+    words: ["964 heures", "étudiant étranger", "titre de séjour étudiant", "limite d'heures étudiant", "visa étudiant"],
   },
 ];

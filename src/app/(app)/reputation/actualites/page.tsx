@@ -235,8 +235,14 @@ export default async function GooglePostsPage({
             ) : undefined
           }
         >
-          Choisissez les jours (ou le nombre par semaine) : ALTAIR prépare chaque actualité quelques heures avant, avec
-          l&apos;IA si elle est activée, sinon avec ses modèles.
+          {manage ? (
+            <>
+              Choisissez les jours (ou le nombre par semaine) : ALTAIR prépare chaque actualité quelques heures avant,
+              avec l&apos;IA si elle est activée, sinon avec ses modèles.
+            </>
+          ) : (
+            "Les prochaines s'affichent ici dès qu'une personne qui gère les avis en prépare."
+          )}
         </EmptyState>
       ) : (
         <>

@@ -57,7 +57,9 @@ export async function GoogleButtonState({
             </p>
           ) : (
             <p className="mb-3 text-sm text-muted">
-              Pas encore posé : un clic et le bouton « Réserver une table » de votre fiche mène à votre page ALTAIR.
+              {canPlace
+                ? "Pas encore posé : un clic et le bouton « Réserver une table » de votre fiche mène à votre page ALTAIR."
+                : "Pas encore posé : une personne qui gère les réservations et la fiche Google peut le faire ici."}
             </p>
           )}
           {button.links.filter((l) => l.uri !== button.ours).length > 0 && (

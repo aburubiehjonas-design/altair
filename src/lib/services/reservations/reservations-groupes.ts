@@ -37,6 +37,8 @@ export type GroupShortfall = {
   target: number;
   /** Places du service ce jour-là sans les groupes : limite posée par l'équipe, sinon places habituelles. */
   capacity: number;
+  /** Places habituelles du service. */
+  usual: number;
 };
 
 type Service = typeof S.$inferSelect;
@@ -121,7 +123,17 @@ export async function groupShortfalls(
     const target = Math.max(0, Math.min(capacity, Math.max(capacity, s.serviceCapacity) - n));
     // Places réduites autrement : on ne les remonte jamais, seules celles de ce geste suivent le groupe.
     if (places > target || (mine && places !== target))
-      out.push({ day, serviceId, service: s.name, people: n, option, places, target, capacity });
+      out.push({
+        day,
+        serviceId,
+        service: s.name,
+        people: n,
+        option,
+        places,
+        target,
+        capacity,
+        usual: s.serviceCapacity,
+      });
   }
   return out.sort((a, b) => a.day.localeCompare(b.day) || a.service.localeCompare(b.service));
 }
@@ -163,7 +175,8 @@ export async function fitPlacesToGroups(
           tx,
         );
       if (r.people) {
-        const target = apart ? r.capacity : r.target;
+        // Jamais la limite réduite de l'équipe : elle resterait ici après avoir été retirée.
+        const target = apart ? Math.max(r.capacity, r.usual) : r.target;
         await addException(
           ctx,
           {
