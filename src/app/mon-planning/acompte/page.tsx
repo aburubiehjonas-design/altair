@@ -106,7 +106,10 @@ export default async function MyAdvance() {
         <h2 className="text-body font-bold text-fg">Mes demandes</h2>
         {list.length ? (
           <FoldedList>
-            {topFirst(list, (a) => a.status === "demande" || isRecent(a.decidedAt)).map((a) => (
+            {topFirst(
+              list,
+              (a) => a.status === "demande" || isRecent(a.decidedAt) || isRecent(a.paidOn ? new Date(a.paidOn) : null),
+            ).map((a) => (
               <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
                 <span>
                   <span className="font-semibold">{fmtAmount(a.amount)}</span> · {monthLabel(a.monthFrom)}

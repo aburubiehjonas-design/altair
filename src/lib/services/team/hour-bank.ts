@@ -26,6 +26,7 @@ import { gridStyle } from "@/lib/team/planning-month-grille";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { tellCounterCorrected } from "@/lib/services/team/alertes-salarie";
 import { DomainError } from "@/lib/errors";
 
 /** Valeur d'une journée pour convertir le compteur en jours (porteur, 2026-12-08) : 1 jour = 8 h. */
@@ -544,6 +545,16 @@ const cleanReason = (r: string) => {
   return v.slice(0, 300);
 };
 
+/** Bande d'heures éteinte : le salarié ne la voit pas, il n'est pas dérangé pour elle. */
+async function tellBank(
+  tx: Parameters<Parameters<DB["transaction"]>[0]>[0],
+  ctx: AccessContext,
+  establishmentId: string,
+  employeeId: string,
+) {
+  if (await hourBankEnabled(ctx, establishmentId, tx)) await tellCounterCorrected(tx, ctx, employeeId, "heures");
+}
+
 /** Ajoute ou retire des heures au compteur à une date (motif obligatoire, journal). */
 export async function addHourBankCorrection(
   ctx: AccessContext,
@@ -580,6 +591,7 @@ export async function addHourBankCorrection(
       establishmentId: input.establishmentId,
       after: row,
     });
+    await tellBank(tx, ctx, input.establishmentId, input.employeeId);
   });
 }
 
@@ -638,6 +650,7 @@ export async function reportHourBank(
       before: before ?? null,
       after: row,
     });
+    await tellBank(tx, ctx, input.establishmentId, input.employeeId);
   });
 }
 
@@ -663,5 +676,6 @@ export async function deleteHourBankAdjustment(ctx: AccessContext, id: string, d
       establishmentId: r.establishmentId,
       before: r,
     });
+    await tellBank(tx, ctx, r.establishmentId, r.employeeId);
   });
 }

@@ -122,6 +122,33 @@ describe("acomptes et saisies sur salaire", () => {
     ]);
   });
 
+  it("acompte versé : le salarié l'apprend, une seule fois ; versement annulé, l'annonce n'est plus à lire (tour 116)", async () => {
+    const annonces = (userId: string, body: string) =>
+      db
+        .select({ body: schema.notifications.body, readAt: schema.notifications.readAt })
+        .from(schema.notifications)
+        .where(
+          and(
+            eq(schema.notifications.userId, userId),
+            eq(schema.notifications.title, "Acompte versé"),
+            eq(schema.notifications.body, body),
+          ),
+        );
+    const premier = "80 € sur la paie de janvier 2027, versé le 12/01/2027";
+    const r = await requestAdvance(linaCtx, { month: "2027-01", amount: "80" });
+    await decideAdvance(A.ctx, r.id, true);
+    await markAdvancePaid(A.ctx, r.id, "2027-01-12");
+    await markAdvancePaid(A.ctx, r.id, "2027-01-12");
+    expect((await annonces(linaCtx.userId, premier)).map((n) => n.readAt)).toEqual([null]);
+    await markAdvancePaid(A.ctx, r.id, null);
+    expect((await annonces(linaCtx.userId, premier)).filter((n) => n.readAt === null)).toEqual([]);
+    await markAdvancePaid(A.ctx, r.id, "2027-01-14");
+    expect(await annonces(linaCtx.userId, "80 € sur la paie de janvier 2027, versé le 14/01/2027")).toHaveLength(1);
+    expect((await myAdvances(linaCtx)).find((a) => a.id === r.id)?.paidOn).toBe("2027-01-14");
+    await markAdvancePaid(A.ctx, r.id, null);
+    await deleteDeduction(A.ctx, r.id, db, { unpaidOnly: true });
+  });
+
   it("saisie sur salaire sur une période, totaux du mois au centime", async () => {
     await expect(
       createDeduction(A.ctx, {
