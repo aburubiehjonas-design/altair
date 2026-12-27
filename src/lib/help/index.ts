@@ -199,7 +199,7 @@ const stem = (w: string) => STEMS.get(w) ?? cut(w);
 /** Verbes passe-partout : ils départagent deux guides, mais ne suffisent pas à en choisir un. */
 const VERBS = new Set(
   searchKey(
-    "ajouter créer supprimer enlever retirer effacer changer modifier corriger voir trouver chercher poser noter envoyer imprimer mettre donner demander lancer ouvrir activer enregistrer gérer suivre avoir obtenir savoir marche marquer inscrire client cuisine nouveau nouvelle demande prendre prend recevoir reçois appeler acheter gérer choisir garder arrêter commencer finir sortir laisser regarder montrer afficher toucher marcher jour mois semaine année truc site logiciel application gêner gêne",
+    "ajouter créer supprimer enlever retirer effacer changer modifier corriger voir trouver chercher poser noter envoyer imprimer mettre donner demander lancer ouvrir activer enregistrer gérer suivre avoir obtenir savoir marche marquer inscrire client cuisine nouveau nouvelle demande prendre prend recevoir reçois appeler acheter gérer choisir garder arrêter commencer finir sortir laisser regarder montrer afficher toucher marcher jour mois semaine année truc site logiciel application gêner gêne euro euros mille cent dix vingt trente cinquante",
   ).split(" "),
 );
 

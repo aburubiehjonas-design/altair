@@ -11,11 +11,12 @@ import {
   renameEstablishmentGroup,
   setGroupEstablishments,
 } from "@/lib/services/account/establishment-groups";
-import { adminJournal, listPlatformAdministrators } from "@/lib/services/platform/admin-journal";
+import { adminJournal, exportAdminJournal, listPlatformAdministrators } from "@/lib/services/platform/admin-journal";
 import { dataRoom, dataRoomCsv } from "@/lib/services/platform/data-room";
 import { dbActivity } from "@/lib/services/platform/db-explorer";
 import {
   clientUsage,
+  closeAccountSessions,
   searchAccounts,
   sendAccountResetLink,
   setClientModules,
@@ -57,6 +58,8 @@ describe("accès réservé", () => {
       () => searchAccounts(R.userId, {}),
       () => unlockAccount(R.userId, C.userId),
       () => sendAccountResetLink(R.userId, C.userId),
+      () => closeAccountSessions(R.userId, C.userId),
+      () => exportAdminJournal(R.userId, {}),
       () => setClientModules(R.userId, C.org.id, ["haccp"]),
       () => clientUsage(R.userId, C.org.id),
       () => adminJournal(R.userId),
@@ -394,5 +397,68 @@ describe("client supprimé", () => {
     expect((await audits("platform.account_unlock")).at(-1)).toMatchObject({ org: B.org.id });
     // Personne qui n'a plus aucun restaurant ouvert : introuvable, comme dans la recherche.
     await expect(unlockAccount(A.userId, old.userId, META)).rejects.toThrow(/introuvable/);
+  });
+});
+
+describe("téléphone perdu ou volé (C14-257)", () => {
+  const later = new Date(Date.now() + 3_600_000);
+  const open = (id: string, userId: string, extra: Partial<typeof schema.sessions.$inferInsert> = {}) =>
+    db.insert(schema.sessions).values({ id, userId, expiresAt: later, ...extra });
+  const left = async () =>
+    (await db.select({ id: schema.sessions.id }).from(schema.sessions)).map((x) => x.id).filter((x) => /^vol-/.test(x));
+
+  it("ferme toutes ses connexions et ses notifications, pas celles des autres ni l'assistance d'ALTAIR", async () => {
+    await db.delete(schema.sessions).where(eq(schema.sessions.userId, R.userId));
+    await open("vol-telephone", R.userId);
+    await open("vol-ordinateur", R.userId);
+    await open("vol-expiree", R.userId, { expiresAt: new Date(Date.now() - 1000) });
+    await open("vol-assistance", R.userId, { impersonatorUserId: A.userId });
+    await open("vol-voisin", C.userId);
+    const push = { p256dh: "x", auth: "x" };
+    await db.insert(schema.pushSubscriptions).values([
+      { ...push, organizationId: R.org.id, userId: R.userId, endpoint: "https://fcm.googleapis.com/vol-1" },
+      { ...push, organizationId: C.org.id, userId: C.userId, endpoint: "https://fcm.googleapis.com/vol-2" },
+    ]);
+    const mine = async () =>
+      (await searchAccounts(A.userId, { q: await emailOf(R.userId) })).items.find((x) => x.id === R.userId)!.sessions;
+    expect(await mine()).toBe(2);
+    expect(await closeAccountSessions(A.userId, R.userId, META)).toEqual({ closed: 2 });
+    expect(await mine()).toBe(0);
+    expect((await left()).sort()).toEqual(["vol-assistance", "vol-voisin"]);
+    expect(
+      (await db.select({ u: schema.pushSubscriptions.userId }).from(schema.pushSubscriptions)).map((x) => x.u),
+    ).toEqual([C.userId]);
+    expect(await audits("platform.account_sessions_closed")).toEqual([
+      { org: R.org.id, before: null, after: { closed: 2, notifications: 1 } },
+    ]);
+    // Rien à fermer : rien au journal.
+    expect(await closeAccountSessions(A.userId, R.userId, META)).toEqual({ closed: 0 });
+    expect(await audits("platform.account_sessions_closed")).toHaveLength(1);
+    await expect(closeAccountSessions(A.userId, A.userId, META)).rejects.toThrow(/administrateur ALTAIR/);
+  });
+
+  it("le journal dit de qui il s'agit, mène à son compte et se cherche par son nom (C14-258)", async () => {
+    await db.update(schema.users).set({ displayName: "Zoé Fictive" }).where(eq(schema.users.id, R.userId));
+    const j = await adminJournal(A.userId, { kind: "comptes", q: "zoe fictive" });
+    expect(j.lines[0]).toMatchObject({
+      label: "Appareils déconnectés par ALTAIR",
+      detail: "Zoé Fictive · 2 connexions fermées",
+      href: `/plateforme/comptes?q=${encodeURIComponent("Zoé Fictive")}`,
+    });
+    expect(j.lines.at(-1)!.detail).toBe("Zoé Fictive");
+    expect(j.lines.every((l) => l.detail!.startsWith("Zoé Fictive"))).toBe(true);
+  });
+
+  it("le journal affiché se télécharge en entier, et le téléchargement s'écrit au journal (C14-259)", async () => {
+    const { total } = await adminJournal(A.userId, { kind: "comptes" });
+    const f = await exportAdminJournal(A.userId, { kind: "comptes" }, META);
+    const rows = f.body.split("\r\n");
+    expect(rows).toHaveLength(total + 1);
+    expect(rows[0]).toBe("\ufeffDate et heure;Action;Client;Précision;Fait par");
+    expect(rows[1]).toContain("Appareils déconnectés par ALTAIR;Crêperie Émile;Zoé Fictive · 2 connexions fermées");
+    expect((await adminJournal(A.userId, { kind: "consultations" })).lines[0]).toMatchObject({
+      label: "Journal de l'administration téléchargé",
+      detail: expect.stringMatching(new RegExp(`^${f.fileName}, ${total} actions?$`)),
+    });
   });
 });

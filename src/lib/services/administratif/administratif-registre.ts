@@ -25,6 +25,7 @@ import {
   type DeviceKind,
 } from "@/lib/admin/safety";
 import { renderPdf, type Block } from "@/lib/documents/pdf";
+import { cleNom } from "@/lib/format/sans-accent";
 import { pluriel } from "@/lib/format/pluriel";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { DomainError, NotFoundError } from "@/lib/errors";
@@ -49,15 +50,7 @@ const D = schema.safetyDevices,
 const fr = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
 const uuid = z.string().uuid();
 /** « Zoé  MARTIN » et « martin zoe » : la même personne, le même endroit. */
-const nameKey = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter(Boolean)
-    .sort()
-    .join(" ");
+const nameKey = (s: string) => (cleNom(s) || s.trim()).split(" ").sort().join(" ");
 const opt = (max: number, label: string) =>
   z
     .string()
@@ -793,7 +786,10 @@ export async function sameAccident(
   const same = there.find(
     (x) =>
       x.id !== row.id &&
-      ((!!row.employeeId && x.employeeId === row.employeeId) || nameKey(x.personName) === nameKey(row.personName)),
+      // Deux salariés choisis dans la liste : deux homonymes ne sont pas la même personne.
+      (row.employeeId && x.employeeId
+        ? x.employeeId === row.employeeId
+        : nameKey(x.personName) === nameKey(row.personName)),
   );
   return same?.no ?? null;
 }

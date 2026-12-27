@@ -8,6 +8,7 @@
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { and, asc, desc, eq, gte, inArray, lt, or, sql, type SQL } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { anyUuid } from "@/lib/db/uuid-list";
 import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { todayParis } from "@/lib/web/scope";
 import { csvJoin, csvLine } from "@/lib/reports/period";
@@ -29,6 +30,8 @@ import {
 export const AUDIT_PAGE_SIZE = 50;
 /** Plafond d'un export CSV (au-delà, resserrer les filtres). */
 export const AUDIT_EXPORT_MAX = 20_000;
+/** Lignes lues à la fois pendant un export : au-delà, la seule lecture fige les pages des autres personnes (C10-115). */
+export const AUDIT_EXPORT_LOT = 500;
 
 export interface AuditFilters {
   /** Jours inclus, AAAA-MM-JJ (fuseau Europe/Paris). */
@@ -419,40 +422,60 @@ export async function exportAuditLogCsv(
 ): Promise<{ fileName: string; body: string; rows: number; truncated: boolean }> {
   assertPermission(ctx, "audit.view");
   const A = schema.auditLog;
-  const rows = await select(dbx)
+  // D'abord l'ordre des lignes, en une seule valeur : la liste est arrêtée une fois pour toutes, même si le journal s'allonge.
+  const ordre = dbx
+    .select({ id: A.id, createdAt: A.createdAt, chainSeq: A.chainSeq })
+    .from(A)
     .where(and(...conditions(ctx, f)))
     .orderBy(desc(A.createdAt), desc(A.chainSeq))
-    .limit(AUDIT_EXPORT_MAX + 1);
-  const truncated = rows.length > AUDIT_EXPORT_MAX;
+    .limit(AUDIT_EXPORT_MAX + 1)
+    .as("ordre");
+  const [liste] = await dbx
+    .select({
+      ids: sql<
+        string | null
+      >`string_agg(${ordre.id}::text, ',' ORDER BY ${ordre.createdAt} DESC, ${ordre.chainSeq} DESC)`,
+    })
+    .from(ordre);
+  const ids = liste?.ids ? liste.ids.split(",") : [];
+  const truncated = ids.length > AUDIT_EXPORT_MAX;
+  if (truncated) ids.length = AUDIT_EXPORT_MAX;
   // Un seul format réutilisé (PERF-13) : `toLocaleString` recrée le format à chaque ligne (44 µs contre 1,3 µs, ~2 s
   // sur 50 000 lignes). Texte identique, vérifié sur 100 000 dates.
   const fmt = (d: Date) => PARIS_DATE_TIME.format(d);
   const lines = [csvLine(AUDIT_EXPORT_HEAD)];
   // Jusqu'à 20 000 lignes : préparées d'un bloc, elles figeaient les pages des autres personnes (C10-036).
   const souffler = souffleur();
-  for (const raw of rows.slice(0, AUDIT_EXPORT_MAX)) {
-    await souffler();
-    const r = readableAuditData(ctx, raw);
-    lines.push(
-      csvLine([
-        fmt(r.createdAt),
-        r.chainSeq,
-        auditAuthor(r),
-        moduleLabel(moduleOfAction(r.action)),
-        journalSummary(r),
-        r.action,
-        entityLabel(r.entityType),
-        nameFromData(r.before, r.after),
-        r.entityId,
-        r.establishmentName ?? (r.establishmentId ? "Établissement supprimé" : ""),
-        r.reason,
-        r.source,
-        r.ip,
-        r.userAgent,
-        json(r.before),
-        json(r.after),
-      ]),
-    );
+  for (let i = 0; i < ids.length; i += AUDIT_EXPORT_LOT) {
+    const lot = ids.slice(i, i + AUDIT_EXPORT_LOT);
+    const lues = await select(dbx).where(and(eq(A.organizationId, ctx.organizationId), anyUuid(A.id, lot)));
+    const parId = new Map(lues.map((r) => [r.id, r]));
+    for (const id of lot) {
+      const raw = parId.get(id);
+      if (!raw) continue;
+      await souffler();
+      const r = readableAuditData(ctx, raw);
+      lines.push(
+        csvLine([
+          fmt(r.createdAt),
+          r.chainSeq,
+          auditAuthor(r),
+          moduleLabel(moduleOfAction(r.action)),
+          journalSummary(r),
+          r.action,
+          entityLabel(r.entityType),
+          nameFromData(r.before, r.after),
+          r.entityId,
+          r.establishmentName ?? (r.establishmentId ? "Établissement supprimé" : ""),
+          r.reason,
+          r.source,
+          r.ip,
+          r.userAgent,
+          json(r.before),
+          json(r.after),
+        ]),
+      );
+    }
   }
   const stamp = todayParis();
   // Export plafonné : le nom du fichier le dit, pour qu'un fichier incomplet ne passe jamais pour le journal entier.

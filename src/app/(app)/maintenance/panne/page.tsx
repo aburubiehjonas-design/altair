@@ -4,6 +4,7 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { equipmentRegister, listIssues } from "@/lib/services/compliance/maintenance";
+import { STILL_BROKEN_DAYS, canSayStillBroken } from "@/lib/services/compliance/maintenance-suivi";
 import { ISSUE_SEVERITIES } from "@/lib/ops/rules";
 import { PREMISES, PREMISES_NAME, isPremises } from "@/lib/maintenance/rules";
 import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
@@ -23,9 +24,18 @@ export default async function ReportIssuePage({
   const s = await requirePage("maintenance.report");
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
-  const [reg, open] = est
-    ? await Promise.all([equipmentRegister(s.ctx, est.id), listIssues(s.ctx, est.id, { openOnly: true })])
+  const repairedSince = new Date(new Date().getTime() - STILL_BROKEN_DAYS * 86_400_000);
+  const [reg, issues] = est
+    ? await Promise.all([
+        equipmentRegister(s.ctx, est.id),
+        listIssues(s.ctx, est.id, { openOnly: true, repairedSince }),
+      ])
     : [[], []];
+  // Réparée depuis peu et revenue : elle se rouvre, avec son histoire, au lieu d'être signalée à neuf (C06-273). Les locaux
+  // réunissent tout : une ampoule changée n'a rien à voir avec une fuite.
+  const known = issues.filter(
+    (i) => i.status !== "resolu" || (canSayStillBroken(i) && !isPremises({ name: i.equipmentName, kind: "autre" })),
+  );
   const canAdd = hasPermission(s.ctx, "maintenance.manage") && hasPermission(s.ctx, "haccp.manage");
   return (
     <>
@@ -81,10 +91,11 @@ export default async function ReportIssuePage({
                 .sort((a, b) => a.equipment.position - b.equipment.position || byNaturalName(a.equipment, b.equipment))
                 .map((r) => ({ id: r.equipment.id, name: r.equipment.name, location: r.equipment.location })),
             ]}
-            known={open.map((i) => ({
+            known={known.map((i) => ({
               id: i.id,
               equipmentId: i.equipmentId,
               title: i.title,
+              repaired: i.resolvedAt && todayParis(i.resolvedAt).split("-").reverse().join("/"),
               reported: todayParis(i.reportedAt).split("-").reverse().join("/"),
             }))}
             severities={ISSUE_SEVERITIES}

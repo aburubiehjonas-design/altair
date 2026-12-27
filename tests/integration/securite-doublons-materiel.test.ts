@@ -71,6 +71,10 @@ describe("doublons dits à la saisie (C06-221, C06-222)", () => {
     expect(await sameAccident(A.ctx, second)).toBe(first.recordNo);
     expect(await sameAccident(A.ctx, await note({ personName: "Autre Personne" }))).toBeNull();
     expect(await sameAccident(A.ctx, await note({ employeeId: zoe, occurredOn: ago(5) }))).toBeNull();
+    // Deux noms sans lettre latine donnaient la même clé, vide (C06-274).
+    const li = await note({ personName: "李雷" });
+    expect(await sameAccident(A.ctx, await note({ personName: "王芳" }))).toBeNull();
+    expect(await sameAccident(A.ctx, await note({ personName: "李雷", occurredTime: "11:00" }))).toBe(li.recordNo);
     await cancelAccident(A.ctx, first.id, "Doublon");
     expect(await sameAccident(A.ctx, second)).toBeNull();
     await expect(sameAccident({ ...A.ctx, role: "viewer" }, second)).rejects.toThrow();
@@ -83,6 +87,8 @@ describe("doublons dits à la saisie (C06-221, C06-222)", () => {
     expect(await alreadyPlaced(A.ctx, await add("extincteur", ["salle ", "Bar"]))).toEqual(["salle"]);
     expect(await alreadyPlaced(A.ctx, await add("alarme", ["Bar"]))).toEqual([]);
     expect(await alreadyPlaced(A.ctx, [])).toEqual([]);
+    await add("alarme", ["厨房"]);
+    expect(await alreadyPlaced(A.ctx, await add("alarme", ["仓库"]))).toEqual([]);
   });
 });
 

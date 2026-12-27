@@ -296,7 +296,8 @@ export async function allergenPosterPdf(
       { kind: "para", bold: true, align: "center", size: 30, text: "Allergènes" },
       { kind: "para", align: "center", size: 16, text: est.name },
       { kind: "space", size: 20 },
-      { kind: "qr", png: new Uint8Array(await QRCode.toBuffer(url, { margin: 1, width: 900 })), side: 260 },
+      // Imprimé sur 9 cm : 400 points suffisent, et l'image se prépare cinq fois plus vite que 900 (C10-116).
+      { kind: "qr", png: new Uint8Array(await QRCode.toBuffer(url, { margin: 1, width: 400 })), side: 260 },
       {
         kind: "para",
         align: "center",

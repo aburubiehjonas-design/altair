@@ -12,6 +12,7 @@ import { viewOf } from "@/lib/modules/packs";
 import {
   DocError,
   addDocumentDetailed,
+  fileSha256,
   getDocument,
   updateDocumentDetailed,
   type DocFile,
@@ -94,6 +95,19 @@ async function heldByModule(ctx: AccessContext, def: PieceDef, dbx: DB): Promise
   return viewOf(org ?? { modulePacks: null }).packs.includes(def.source);
 }
 
+/**
+ * Le fichier déjà en place, déposé avec une nouvelle échéance : l'ancien papier serait compté valable jusqu'à cette date
+ * (C05-154). Un ancien fichier repris (retour en arrière) passe, et l'écran le signale.
+ */
+function alreadyThere(d: Awaited<ReturnType<typeof getDocument>>, file: DocFile): boolean {
+  const sha = fileSha256(file.bytes);
+  if (d.sha256 === sha)
+    throw new DocError(
+      "Ce fichier est déjà celui en place. Choisissez le nouveau document, ou corrigez les dates avec « Modifier ».",
+    );
+  return d.fileVersions.some((v) => v.sha256 === sha);
+}
+
 /** Range le nouveau fichier et ses dates sur un document déjà là ; l'ancien fichier rejoint ses anciennes versions. */
 async function renew(
   ctx: AccessContext,
@@ -108,8 +122,9 @@ async function renew(
   // Archivé ou changé de pièce pendant la saisie : on ne range jamais le fichier sur un autre papier que celui choisi.
   if (d.archivedAt || d.establishmentId !== establishmentId || !fits(d))
     throw new DocError("Le document à remplacer n'est plus là : rechargez la page, puis choisissez à nouveau.");
+  const again = alreadyThere(d, file);
   const noticeEnded = endedNotice(d, dates.expiresOn);
-  await updateDocumentDetailed(
+  const { duplicate } = await updateDocumentDetailed(
     ctx,
     id,
     {
@@ -128,7 +143,7 @@ async function renew(
     file,
     tx,
   );
-  return { id, duplicate: null, noticeEnded };
+  return { id, duplicate: duplicate ?? (again ? { id, title: d.title } : null), noticeEnded };
 }
 
 export async function depositPiece(ctx: AccessContext, input: DepositInput, file: DocFile, dbx: DB = defaultDb) {
@@ -210,6 +225,7 @@ async function follow(
     throw new DocError("Ce document n'existe plus : rechargez la page.");
   if (!old.expiresOn || !dates.expiresOn || dates.expiresOn <= old.expiresOn)
     throw new DocError("L'échéance de la suite doit être après celle du document actuel.");
+  alreadyThere(old, file);
   const added = await addDocumentDetailed(
     ctx,
     {
