@@ -136,6 +136,19 @@ describe("accueil « À faire » : règle de priorité", () => {
   });
 });
 
+describe("accueil « À faire » : plusieurs restaurants (C08-245)", () => {
+  it("le nom du restaurant passe devant un détail qui peut être coupé", () => {
+    const say = (detail: string, place?: string) =>
+      groupAcrossPlaces([t({ key: "a", detail, ...(place ? { place } : {}) })])[0]!.detail;
+    expect(say("12 salariés sans visite à jour · Café Démo", "Café Démo")).toBe(
+      "Café Démo · 12 salariés sans visite à jour",
+    );
+    expect(say("Café Démo · 3 relevés", "Café Démo")).toBe("Café Démo · 3 relevés");
+    expect(say("Café Démo", "Café Démo")).toBe("Café Démo");
+    expect(say("sans restaurant")).toBe("sans restaurant");
+  });
+});
+
 describe("accueil « À faire » : liste longue (C08-134)", () => {
   const list = (n: number) => Array.from({ length: n }, (_, i) => i);
   it("cinq tâches puis la suite repliée ; l'urgent toujours entier ; jamais une seule tâche repliée", () => {
