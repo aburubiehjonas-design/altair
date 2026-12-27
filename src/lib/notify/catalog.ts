@@ -23,7 +23,8 @@ export const CHANNEL_CODES = CHANNELS.map((c) => c.code) as readonly Channel[];
  * (par exemple la liste de destinataires d'un rapport programmé), affiché sans interrupteur avec le lien du réglage.
  */
 export type ChannelRule =
-  | { mode: "choice"; default: boolean }
+  /** `parModule` : la personne choisit ici, mais le module écrit et envoie l'e-mail lui-même (`mailWanted`). */
+  | { mode: "choice"; default: boolean; parModule?: true }
   | { mode: "always" }
   | { mode: "elsewhere"; where: string; href: string }
   | { mode: "none" };
@@ -214,13 +215,14 @@ export const CATEGORIES: readonly Category[] = [
   {
     code: "avis",
     label: "Avis clients",
-    description: "Avis à traiter selon vos règles de réponse, avis transmis, actualités Google à valider.",
+    description:
+      "Avis à traiter, avis transmis, actualités Google à valider. L'e-mail ne part que pour un avis mécontent à traiter tout de suite.",
     kinds: ["avis_alerte", "avis_transmis", "google_post_a_valider"],
     modules: ["reputation"],
     needs: ["reviews.view", "reviews.manage"],
     channels: {
       in_app: on,
-      email: { mode: "elsewhere", where: "dans les règles de réponse aux avis", href: "/reputation" },
+      email: { ...on, parModule: true },
       push: on,
       sms: off,
     },
