@@ -7,7 +7,7 @@
  * officielle ni une liste exhaustive. Aucune obligation, aucun délai et aucune sanction ne sont déduits ici ; les repères
  * d'articles cités dans les libellés sont indicatifs et « à valider ».
  */
-import { nextMedicalVisit } from "./medical-visit";
+import { firstVisitDue, nextMedicalVisit } from "./medical-visit";
 
 export type PackInspector = "urssaf" | "inspection_travail";
 export const PACK_INSPECTORS: { code: PackInspector; label: string; hint: string }[] = [
@@ -186,6 +186,8 @@ export interface PackEmployeeInput {
   /** Dernier jour dans l'établissement : une date dépassée après le départ n'est pas un retard (C12-244). */
   leftOn?: string | null;
   /** Mentions du registre (C. trav. D1221-23, à valider) manquantes sur la fiche. */
+  /** Naissance : la première visite d'un mineur se fait avant l'embauche. */
+  birthDate?: string | null;
   registerGaps: string[];
   dpae: { file: boolean; status: string | null; declaredOn: string | null; reference: string | null };
   contract: { signed: boolean; pending: boolean; file: boolean };
@@ -218,10 +220,13 @@ export function employeePieces(i: PackEmployeeInput): PieceCheck[] {
   const out: PieceCheck[] = [];
   const until = i.leftOn && i.leftOn < i.today ? i.leftOn : i.today;
   const noEmp = NOT_EMPLOYEE.has(i.contractKind);
+  const manager = i.contractKind === "dirigeant";
   out.push(
-    i.registerGaps.length
-      ? { code: "registre", status: "alerte", detail: `Fiche à compléter : ${i.registerGaps.join(", ")}` }
-      : { code: "registre", status: "ok", detail: "Toutes les mentions sont sur la fiche" },
+    manager
+      ? { code: "registre", status: "na", detail: "Dirigeant : pas au registre du personnel" }
+      : i.registerGaps.length
+        ? { code: "registre", status: "alerte", detail: `Fiche à compléter : ${i.registerGaps.join(", ")}` }
+        : { code: "registre", status: "ok", detail: "Toutes les mentions sont sur la fiche" },
   );
 
   if (noEmp)
@@ -262,10 +267,21 @@ export function employeePieces(i: PackEmployeeInput): PieceCheck[] {
       status: "alerte",
       detail: `${rangedFor(i.shared.contract, i.shared.hires)} : vérifiez celle du ${fr(i.hiredOn)}`,
     });
-  else out.push({ code: "contrat", status: "manquant", detail: "Aucun contrat signé dans ALTAIR" });
+  else
+    out.push({
+      code: "contrat",
+      status: "manquant",
+      detail: ["apprentissage", "professionnalisation"].includes(i.contractKind)
+        ? "Cerfa signé à déposer (« Contrat et avenant signés »)"
+        : "Aucun contrat signé dans ALTAIR",
+    });
 
   const worked = i.months.filter((m) => m.planned);
-  if (!worked.length) {
+  if (manager) {
+    // Sans contrat de travail, ni horaire à signer ni heures à relever (C02-260).
+    out.push({ code: "planning", status: "na", detail: "Dirigeant : pas d'horaire à signer" });
+    out.push({ code: "presence", status: "na", detail: "Dirigeant : pas d'heures à relever" });
+  } else if (!worked.length) {
     out.push({ code: "planning", status: "na", detail: "Aucun jour au planning sur la période" });
     out.push({ code: "presence", status: "na", detail: "Aucun jour au planning sur la période" });
   } else {
@@ -292,7 +308,9 @@ export function employeePieces(i: PackEmployeeInput): PieceCheck[] {
     );
   }
 
-  if (!i.permit)
+  if (manager && i.permit)
+    out.push({ code: "titre", status: "na", detail: "Dirigeant : pas d'autorisation de travail salarié" });
+  else if (!i.permit)
     out.push({ code: "titre", status: "reserve", detail: "Réservé aux rôles qui voient les données sensibles" });
   else {
     const need = permitRequired(i.permit.nationality);
@@ -333,7 +351,7 @@ export function employeePieces(i: PackEmployeeInput): PieceCheck[] {
     nextMedicalVisit({ last: i.medical.lastVisit, next: i.medical.nextDue, reinforced: i.medical.reinforced });
   if (!i.medical)
     out.push({ code: "visite", status: "reserve", detail: "Réservé aux rôles qui voient les données de santé" });
-  else if (i.contractKind === "dirigeant") out.push({ code: "visite", status: "na", detail: "Dirigeant" });
+  else if (manager) out.push({ code: "visite", status: "na", detail: "Dirigeant" });
   else if (visit && visit.on < until)
     out.push({
       code: "visite",
@@ -345,7 +363,22 @@ export function employeePieces(i: PackEmployeeInput): PieceCheck[] {
   else if (i.medical.lastVisit)
     out.push({ code: "visite", status: "ok", detail: `Faite le ${fr(i.medical.lastVisit)}` });
   else if (i.medical.file) out.push({ code: "visite", status: "ok", detail: "Justificatif déposé" });
-  else out.push({ code: "visite", status: "manquant", detail: "Date de visite à renseigner sur la fiche" });
+  else {
+    const first = firstVisitDue({ hiredOn: i.hiredOn, kind: i.contractKind, birthDate: i.birthDate, on: until });
+    out.push(
+      !first
+        ? { code: "visite", status: "na", detail: i.contractKind === "stage" ? "Stage" : "Extra de moins de 3 mois" }
+        : first.late
+          ? {
+              code: "visite",
+              status: "manquant",
+              detail: `Attendue au plus tard le ${fr(first.limit)} : date à renseigner sur la fiche`,
+            }
+          : until < i.today
+            ? { code: "visite", status: "na", detail: `Parti avant la date limite du ${fr(first.limit)}` }
+            : { code: "visite", status: "alerte", detail: `À faire au plus tard le ${fr(first.limit)}` },
+    );
+  }
   return out;
 }
 

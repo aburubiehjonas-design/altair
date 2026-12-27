@@ -5,6 +5,7 @@
  */
 
 import { isEmployment } from "./embauches";
+import { firstVisitDue } from "./medical-visit";
 
 export type DossierStatus = "ok" | "manquant" | "alerte" | "reserve";
 export interface DossierItem {
@@ -35,6 +36,9 @@ export interface DossierInput {
   /** Type du dernier contrat : un stagiaire ou un dirigeant non salarié n'a ni DPAE, ni solde de tout compte (C02-257). */
   contractKind?: string | null;
   contractEnd: string | null;
+  /** Premier jour de l'emploi en cours et naissance : ils disent si la première visite est due, et pour quand (C02-259). */
+  hiredOn?: string | null;
+  birthDate?: string | null;
 }
 
 /** Rappel ALTAIR avant l'échéance du titre de travail (simple alerte d'organisation, pas un délai légal). */
@@ -180,7 +184,12 @@ export function dossierItems(i: DossierInput): DossierItem[] {
     ...(i.hasEmergency ? {} : { action: "fiche" as const }),
   });
   // Même règle que RH › À faire : pas de visite demandée à un stagiaire ou à un dirigeant ; une visite notée reste montrée.
-  if (employed || i.medicalVisitDate)
+  const firstVisit =
+    i.hiredOn && i.contractKind
+      ? firstVisitDue({ hiredOn: i.hiredOn, kind: i.contractKind, birthDate: i.birthDate, on: i.today })
+      : null;
+  const visitNoted = i.medicalVisitDate || i.medicalVisitNext || (i.medicalVisitDate !== undefined && has("sante"));
+  if (visitNoted || (employed && (firstVisit || !i.hiredOn)))
     out.push(
       i.medicalVisitDate === undefined
         ? {
@@ -207,8 +216,10 @@ export function dossierItems(i: DossierInput): DossierItem[] {
             : {
                 code: "visite",
                 label: "Visite d'information et de prévention",
-                status: "manquant",
-                detail: "Date à renseigner ou justificatif à déposer",
+                status: firstVisit && !firstVisit.late ? "alerte" : "manquant",
+                detail: firstVisit
+                  ? `À faire au plus tard le ${fr(firstVisit.limit)}${firstVisit.late ? ", dépassé" : ""} : date à renseigner ou justificatif à déposer`
+                  : "Date à renseigner ou justificatif à déposer",
                 action: "fiche",
               },
     );
