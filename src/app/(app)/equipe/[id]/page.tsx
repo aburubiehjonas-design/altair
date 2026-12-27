@@ -73,7 +73,7 @@ export default async function EmployeePage({
 
       <InformationsSection v={v} />
       {tab === "informations" && sp.modifier !== "1" && canManage && (
-        <div className="pointer-events-none sticky bottom-20 z-10 mt-8 flex justify-end sm:justify-center lg:bottom-6">
+        <div className="pointer-events-none sticky couche:static bottom-20 z-10 mt-8 flex justify-end sm:justify-center lg:bottom-6">
           <Link
             href={`/equipe/${e.id}?modifier=1`}
             aria-label="Modifier les informations personnelles"
