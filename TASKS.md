@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 04 Marketing, tours 84 à 86 (v0.13990) : clients reconnus dans les demandes de groupe, jour de congés refusé à la saisie, groupes au rapport du mois (C04-327 à C04-331).
+- [x] Audit 360°, chantier 04 Marketing, tours 84 à 86 (v0.2915) : clients reconnus dans les demandes de groupe, jour de congés refusé à la saisie, groupes au rapport du mois (C04-327 à C04-331).
 - [x] Audit 360°, chantier 04 Marketing, tours 81 à 83 (v0.2896) : demandes de groupe acceptées suivies jusqu'à leur jour (C04-323 à C04-326).
 - [x] Audit 360°, chantier 04 Marketing, tours 78 à 80 (v0.2871) : groupes du Club comptés à côté des réservations et signalés un jour de fermeture (C04-319 à C04-322).
 - [x] Audit 360°, chantier 04 Marketing, tours 75 à 77 (v0.2843) : allergie dans le message, jour fermé, message signalé, effacement d'un client attendu, clients d'accord comptés comme les envois (C04-314 à C04-318).
