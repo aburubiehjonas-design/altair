@@ -1,8 +1,8 @@
 /**
  * Rappels d'échéance des documents (v0.897, audit 360° chantier 05). La page Documents promettait un rappel, mais rien ne
  * partait depuis le retrait des automatisations. À partir de 8 h (Paris), chaque personne qui gère les documents d'un
- * établissement est prévenue une fois par étape (délai du document, 30 jours, 7 jours, date passée) pour l'échéance et
- * pour la date de préavis, dans une seule notification par établissement.
+ * établissement est prévenue une fois par étape (délai du document, 30 jours, 7 jours, date passée, puis chaque mois tant
+ * que le papier expiré n'est pas remplacé) pour l'échéance et pour la date de préavis, dans une seule notification par établissement.
  *
  * Mémoire des rappels : le journal d'audit (action document.reminder), sans nouvelle table. Une date corrigée change la
  * clé, donc relance les rappels. Personne ne reçoit le nom d'un document que son rôle ne peut pas lire.
@@ -12,6 +12,7 @@ import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { hasPermission } from "@/lib/auth/permissions";
 import {
+  reminderAdvice,
   reminderKey,
   reminderText,
   remindersOf,
@@ -206,11 +207,11 @@ export function reminderMessage(
   if (count(list) === 1)
     return {
       title: `${first.doc.title} : ${list.map((x) => reminderText(x.reminder)).join(", ")}`,
-      body: `${first.doc.establishment}. Déposez le nouveau document, ou corrigez sa date.${still}`,
+      body: `${first.doc.establishment}. ${reminderAdvice(first.reminder)}${still}`,
       href: count([...list, ...waiting]) === 1 ? docHref(est, first.doc.id) : listHref(est),
     };
   return {
-    title: `${first.doc.establishment} : ${count([...list, ...waiting])} documents à renouveler`,
+    title: `${first.doc.establishment} : ${count([...list, ...waiting])} documents ${[...list, ...waiting].some((x) => x.reminder.kind === "preavis") ? "à suivre" : "à renouveler"}`,
     body: named(list) + still,
     href: listHref(est),
   };

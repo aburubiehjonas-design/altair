@@ -169,6 +169,9 @@ export function figureText(f: Figure | null): string {
   return f.value;
 }
 
+/** « ratio matière 31,2 % », ou « ratio matière : donnée manquante » (« ratio matière Donnée manquante » ne se lisait pas). */
+const mesure = (nom: string, f: Figure) => (f.value === null ? `${nom} : donnée manquante` : `${nom} ${figureText(f)}`);
+
 /** Évolution d'un montant par rapport à la semaine précédente (« +12 % »), ou rien si l'une des deux manque ou
  * si elles ne comptent pas la même chose (factures d'un côté, livraisons de l'autre, C03-166). */
 export function weekChange(cur: Figure, prev: Figure): string {
@@ -196,15 +199,15 @@ export function weeklyDigestText(d: DigestInput, firstName: string): { subject: 
   lines.push("", "ACHATS DE LA SEMAINE");
   for (const e of d.establishments) {
     lines.push(
-      `- ${e.name} : ${figureText(e.purchases)} HT${e.receivedAhead ? ` de factures, pour ${formatEUR(e.receivedAhead)} HT de livraisons reçues (factures en retard)` : weekChange(e.purchases, e.previousPurchases)}`,
+      `- ${e.name} : ${figureText(e.purchases)}${e.purchases.value === null ? "" : " HT"}${e.receivedAhead ? ` de factures, pour ${formatEUR(e.receivedAhead)} HT de livraisons reçues (factures en retard)` : weekChange(e.purchases, e.previousPurchases)}`,
     );
     const extra = [
       e.foodCost
-        ? `ratio matière ${figureText(e.foodCost)}${e.salesLateSince ? ` (ventes reçues jusqu'au ${day(e.salesLateSince)} seulement : ratio trop haut)` : e.purchasesIncomplete ? " (factures sans doute incomplètes)" : ""}`
+        ? `${mesure("ratio matière", e.foodCost)}${e.salesLateSince ? ` (ventes reçues jusqu'au ${day(e.salesLateSince)} seulement : ratio trop haut)` : e.purchasesIncomplete ? " (factures sans doute incomplètes)" : ""}`
         : null,
-      e.losses ? `pertes déclarées ${figureText(e.losses)}` : null,
+      e.losses ? mesure("pertes déclarées", e.losses) : null,
       e.stockGap
-        ? `écart de stock inexpliqué ${figureText(e.stockGap)}${e.stockGapPeriod && e.stockGap.value !== null ? ` (inventaires du ${day(e.stockGapPeriod.from)} au ${day(e.stockGapPeriod.to)}${e.stockSalesIncomplete ? ", ventes incomplètes : écart sans doute trop haut" : ""})` : ""}`
+        ? `${mesure("écart de stock inexpliqué", e.stockGap)}${e.stockGapPeriod && e.stockGap.value !== null ? ` (inventaires du ${day(e.stockGapPeriod.from)} au ${day(e.stockGapPeriod.to)}${e.stockSalesIncomplete ? ", ventes incomplètes : écart sans doute trop haut" : ""})` : ""}`
         : null,
     ].filter(Boolean);
     if (extra.length) lines.push(`  ${extra.join(" · ")}`);

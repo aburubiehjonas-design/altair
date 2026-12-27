@@ -18,7 +18,7 @@ export function QuiAppeler({ c, owner }: Pick<FicheClient, "c" | "owner">) {
             <dd>
               <a
                 href={`mailto:${owner.email}`}
-                className="inline-flex min-h-6 items-center gap-1 break-all text-accent hover:underline pointer-coarse:min-h-11"
+                className="inline-flex min-h-8 items-center gap-1 break-all text-accent hover:underline pointer-coarse:min-h-11"
               >
                 <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden />
                 {owner.email}

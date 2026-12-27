@@ -20,6 +20,7 @@ import {
   googleSearchUrl,
   type Segment,
 } from "@/lib/platform/promotion-kit";
+import { insecables } from "@/lib/format/insecables";
 import { setActionDoneAction } from "./actions";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR · Faire connaître ALTAIR");
@@ -77,16 +78,16 @@ export default async function NotorieteGooglePage() {
                         <Badge tone="neutral">À faire</Badge>
                       )}
                     </span>
-                    <span className="mt-0.5 block text-sm text-muted">{a.detail}</span>
+                    <span className="mt-0.5 block text-sm text-muted">{insecables(a.detail)}</span>
                     {a.href && (
                       <a
                         href={a.href}
                         target={a.href.startsWith("http") ? "_blank" : undefined}
                         rel="noopener"
-                        className="mt-1 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-accent hover:underline lg:min-h-0"
+                        className="mt-1 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-accent hover:underline lg:min-h-8"
                       >
                         Ouvrir <span className="sr-only">: {a.title}</span>
-                        <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+                        {a.href.startsWith("http") && <ExternalLink className="h-3.5 w-3.5" aria-hidden />}
                       </a>
                     )}
                   </span>
@@ -107,7 +108,11 @@ export default async function NotorieteGooglePage() {
         </Card>
 
         <Card data-promo-keywords>
-          <CardTitle hint="Les recherches que tapent les restaurateurs, et la page d'ALTAIR qui y répond. « Voir » ouvre Google en France.">
+          <CardTitle
+            hint={insecables(
+              "Les recherches que tapent les restaurateurs, et la page d'ALTAIR qui y répond. « Voir » ouvre Google en France.",
+            )}
+          >
             Recherches visées
           </CardTitle>
           <PhoneFold label={`Voir les ${KEYWORDS.length} recherches`}>
@@ -209,7 +214,11 @@ export default async function NotorieteGooglePage() {
           </Link>
         </Card>
         <Card data-promo-stores>
-          <CardTitle hint="À recoller dans App Store Connect, champ « Mots-clés » de chaque application (100 caractères au plus).">
+          <CardTitle
+            hint={insecables(
+              "À recoller dans App Store Connect, champ « Mots-clés » de chaque application (100 caractères au plus).",
+            )}
+          >
             Mots-clés des applications
           </CardTitle>
           <PhoneFold label={`Voir les ${STORE_KEYWORDS.length} applications`}>
@@ -234,7 +243,7 @@ export default async function NotorieteGooglePage() {
             href={GBP_NOTE.source}
             target="_blank"
             rel="noopener"
-            className="inline-flex min-h-11 items-center underline lg:min-h-0"
+            className="inline-flex min-h-11 items-center underline lg:min-h-8"
           >
             Règle de Google
           </a>

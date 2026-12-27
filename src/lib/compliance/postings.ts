@@ -592,7 +592,8 @@ export type MenuEntry = {
   name: string;
   courseLabel: string;
   priceTtc: string;
-  allergens: { contains: readonly string[]; traces: readonly string[] };
+  /** `undeclared` : composants aux allergènes pas encore vérifiés. */
+  allergens: { contains: readonly string[]; traces: readonly string[]; undeclared?: readonly string[] };
 };
 
 /** Liste des prix TTC par rubrique de la carte, ou null si aucune fiche n'a de prix de vente. */
@@ -620,6 +621,8 @@ export function menuAllergensText(menu: readonly MenuEntry[], label: (code: stri
       const parts = [
         c.length ? `contient ${c.join(", ")}` : "allergènes à vérifier (aucun renseigné dans la fiche technique)",
         ...(t.length ? [`traces possibles : ${t.join(", ")}`] : []),
+        // Affiche lue par les clients : une liste incomplète ne se présente jamais comme complète (C03-328).
+        ...(c.length && m.allergens.undeclared?.length ? ["liste à compléter, demandez au personnel"] : []),
       ];
       return `${m.name} : ${parts.join(" ; ")}`;
     })

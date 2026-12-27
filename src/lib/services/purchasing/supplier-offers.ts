@@ -289,8 +289,11 @@ export async function listOffers(
     .orderBy(asc(schema.purchaseItems.name), asc(schema.suppliers.name));
 }
 
-/** Toutes les références actives de l'organisation (page Mercuriales, v0.196), produit et fournisseur non archivés. */
-export async function listAllOffers(ctx: AccessContext, dbx: DB = defaultDb) {
+/**
+ * Toutes les références actives de l'organisation (page Mercuriales, v0.196), produit et fournisseur non archivés.
+ * `supplierId` : ce fournisseur seulement, même archivé, car sa fiche montre encore ses prix et propose de les exporter (C11-135).
+ */
+export async function listAllOffers(ctx: AccessContext, dbx: DB = defaultDb, supplierId?: string) {
   assertPermission(ctx, "purchases.view");
   const rows = await dbx
     .select({
@@ -308,7 +311,7 @@ export async function listAllOffers(ctx: AccessContext, dbx: DB = defaultDb) {
       and(
         eq(schema.supplierOffers.organizationId, ctx.organizationId),
         isNull(schema.supplierOffers.archivedAt),
-        isNull(schema.suppliers.archivedAt),
+        supplierId ? eq(schema.suppliers.id, supplierId) : isNull(schema.suppliers.archivedAt),
         isNull(schema.purchaseItems.archivedAt),
       ),
     )

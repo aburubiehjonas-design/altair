@@ -591,9 +591,13 @@ describe("recherche dans le contenu", () => {
       expect([...has].map(([id, w]) => [id, [...w]])).toEqual([[two.id, ["ramonage"]]]);
       const mixed = (await globalSearch(A.ctx, "deux ramonage", T)).groups.flatMap((g) => g.items);
       expect(mixed.find((x) => x.id === two.id)?.detail).toContain("trouvé dans le texte du document");
-      expect(
-        (await globalSearch(A.ctx, "piscine ramonage", T)).groups.flatMap((g) => g.items.map((x) => x.id)),
-      ).not.toContain(two.id);
+      // Un seul des deux mots : jamais donné comme une réponse à la demande entière. Quand rien ne réunit
+      // les deux, il n'apparaît que dans un groupe signalé « mot par mot » (C08-252).
+      const apart = (await globalSearch(A.ctx, "piscine ramonage", T)).groups;
+      const idsOf = (split: boolean) =>
+        apart.filter((g) => Boolean(g.split) === split).flatMap((g) => g.items.map((x) => x.id));
+      expect(idsOf(false)).not.toContain(two.id);
+      expect(idsOf(true)).toContain(two.id);
       await editDocument(A.ctx, two.id, { title: "Papier deux", reminderDays: 30, notes: "Rangé chez Martin" });
       expect((await globalSearch(A.ctx, "martin", T)).groups.flatMap((g) => g.items.map((x) => x.id))).toContain(
         two.id,

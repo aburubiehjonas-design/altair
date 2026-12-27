@@ -2,7 +2,21 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 04 Marketing, tours 72 à 74 (v0.2818) : fusion de fiches, protection « à garder », anniversaire, bonne fiche après correction, effacement des e-mails de réservation (C04-309 à C04-313).
 - [x] Audit 360°, chantier 04 Marketing, tours 69 à 71 (v0.2800) : demandes sans réponse, e-mails après l'heure, doublons du jour, fiches au même téléphone, publication un jour fermé, groupe à date passée (C04-304 à C04-308).
+- [x] Audit 360°, chantier 03 Achats, tours 60 à 66 (v0.2805) : allergènes à vérifier, import de mercuriale, commande validée sans e-mail, comparaison des restaurants (C03-323 à C03-332).
+- [x] v0.2811.0 : audit 360°, chantier 14, tours 82 à 87 : demandes répondues jamais perdues, nombre de comptes par filtre, journal de l'administration par dates et cliquable, saut à une catégorie de photos (C14-232 à C14-243).
+- [x] Audit 360°, chantier 08, tours 88 à 90 (v0.2812.0) : recherches combinées, fiches trouvées mot par mot, clients attendus un jour de fermeture, avoirs et papiers du même nom (C08-251 à C08-254).
+- [x] Audit 360°, chantier 08, tours 85 à 87 (v0.11950.0) : recherche dictée au téléphone, codes lus sur un papier, accueil d'une personne sans restaurant (C08-247 à C08-250).
+- [x] Audit 360°, chantier 04 Marketing, tour 68 (v0.2770) : allergie dite sans détail à qui ne lit pas la fiche (C04-302, C04-303).
+- [x] v0.2791.0 : audit 360°, chantier 13, tours 112 à 114 : pauses du site sur de très gros fichiers (C13-225), deux essais de robustesse.
+- [x] v0.2806.0 : Aide, audit 360°, tours 96 à 98 : gestes du responsable menés jusqu'au bout, huit guides complétés, 61 questions nouvelles.
+- [x] v0.12010.0 : Aide, audit 360°, tours 93 à 95 : guides rangés par thème, étapes lues à voix haute, signature et pointage du salarié corrigés après essai.
+- [x] v0.11810.0 : Aide, audit 360°, tours 90 à 92 : confier un avis à un collègue, 85 questions nouvelles, guides du salarié rejoués.
+- [x] Audit 360°, chantier 13 Cybersécurité, tours 115 à 117 (v0.2807) : gestes coupés au milieu (C13-226 à C13-228).
+- [x] Audit 360°, chantier 04 Marketing, tour 68 (v0.2770) : allergie dite sans détail à qui ne lit pas la fiche (C04-302, C04-303).
+- [x] v0.2817.0 (audit 360°, chantier 11, tours 92 à 94) : fuseau horaire étranger, noms difficiles et formulaires enregistrés sans changement essayés ; prix d'un fournisseur archivé exportables, émoji composé gardé dans le nom du compte (C11-135, C11-136).
+- [x] v0.11520.0 (audit 360°, chantier 11, tours 89 à 91) : fiches incomplètes et gros volumes essayés sur toutes les pages ; allergènes en salle et recherche d'un produit plus rapides sur de longues listes (C11-133, C11-134).
 - [x] Audit 360°, chantier 04 Marketing, tour 68 (v0.2770) : allergie dite sans détail à qui ne lit pas la fiche (C04-302, C04-303).
 - [x] v0.2791.0 : audit 360°, chantier 13, tours 112 à 114 : pauses du site sur de très gros fichiers (C13-225), deux essais de robustesse.
 - [x] Audit 360°, chantier 04 Marketing, tours 66 et 67 (v0.2759) : allergie sur l'autre fiche du client, non-venues, carte tamponnée, newsletter avant une fermeture (C04-299 à C04-301).
@@ -698,8 +712,9 @@
 - [x] Audit 360°, chantier 16, notifications, tours 85 et 86 (v0.2697) : document jamais signé signalé à l'expiration, e-mails abandonnés après 7 jours dits une fois par jour, alertes des actualités Google jamais perdues, résumé HACCP du lundi envoyé même si un restaurant est illisible.
 - [x] Audit 360°, chantier 16, notifications, tours 87 et 88 (v0.2727) : DPAE refusée ou sans réponse signalée à celui qui l'a envoyée, lecture Pennylane incomplète dite une fois, commande récurrente non préparée jamais tue.
 - [x] Audit 360°, chantier 16, notifications, tours 89 et 90 (v0.2753) : « prévenu » affiché seulement si quelqu'un a reçu l'alerte (C16-231), planning à signer non reçu nommé (C16-232), deux envois en tout ou rien (C16-233).
-- [ ] Audit 360°, chantier 16, notifications, tours 91 à 96 : le maître d'hôtel et le serveur ouvrent la page Réservations où mènent leurs alertes (C16-234), clôture Cashpad incomplète dite une fois (C16-235), chaque page ouverte avec 20 comptes de rôles différents (C16-236, C16-237).
-- [ ] Audit 360°, chantier 16, notifications, tours 97 à 99 : alerte d'un groupe du Club jamais perdue (C16-238), contrôle du journal et son alerte ensemble (C16-239), alertes des autres chantiers relues.
+- [x] Audit 360°, chantier 16, notifications, tours 91 à 96 : le maître d'hôtel et le serveur ouvrent la page Réservations où mènent leurs alertes (C16-234), clôture Cashpad incomplète dite une fois (C16-235), chaque page ouverte avec 20 comptes de rôles différents (C16-236, C16-237). v0.2783.0.
+- [ ] Audit 360°, chantier 16, notifications, tours 100 à 102 : tous les textes d'alerte et d'e-mail produits par les tests relus, 9 corrigés (C16-240 à C16-246).
+- [x] Audit 360°, chantier 16, notifications, tours 97 à 99 : alerte d'un groupe du Club jamais perdue (C16-238), contrôle du journal et son alerte ensemble (C16-239), alertes des autres chantiers relues. v0.2795.0.
 - [x] Audit 360°, chantier 16, notifications, tour 52 (v0.2485) : connexion Apple coupée reprise tout de suite, téléphones Android gardés si Firebase est mal réglé, alertes avant la newsletter, nouveaux essais à l'heure.
 - [x] Audit 360°, chantier 16, notifications, tour 53 (v0.2158) : un seul rappel non lu à la fois pour les papiers, l'entretien, la sécurité et les thermomètres.
 - [x] Audit 360°, chantier 16, notifications, tour 53 (v0.2575) : un seul rappel non lu à la fois pour les papiers, l'entretien, la sécurité et les thermomètres.
