@@ -12,6 +12,8 @@ describe("Mes documents : contrat sans document déposé", () => {
     expect(emptyContractText({ ...c, endDate: "2026-12-24" }, "2026-12-24")).toMatch(/jusqu'au 24\/12\/2026/);
     expect(emptyContractText({ ...c, startDate: "2027-01-04" }, "2026-12-24")).toMatch(/à partir du 04\/01\/2027/);
     expect(emptyContractText(null, "2026-12-24")).toMatch(/Pas encore de contrat/);
+    // Passé au forfait en jours, le contrat garde son ancienne durée en base : elle n'est plus affichée (tour 99).
+    expect(emptyContractText({ ...c, timeMeasure: "jours" }, "2026-12-24")).toMatch(/au forfait en jours depuis/);
     // Avenant à venir : annoncé, sans faire croire que le CDI s'arrête (C02-189).
     const next = { ...c, weeklyHours: "24.00", startDate: "2027-02-01" };
     const said = emptyContractText(c, "2026-12-24", next);

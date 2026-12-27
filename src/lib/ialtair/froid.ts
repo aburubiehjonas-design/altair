@@ -23,7 +23,7 @@ const MESURE =
 
 /** « Le buffet froid est à 9 », « le bar à salades » : mêmes limites qu'une vitrine réfrigérée (CA15-179). */
 const BUFFET_FROID =
-  /(?<= |^)(?:buffets? (?:froids?|refrigerees?|de(?:s)? desserts?)|bars? a salades?|salad bars?)(?= |$)/;
+  /(?<= |^)(?:buffets? (?:froids?|refrigerees?|de(?:s)? desserts?)|bars? a salades?|buffets? (?:de |a )salades?|salade? bars?)(?= |$)/;
 const EQUIPEMENTS: readonly [RegExp, string][] = [
   [/(?<= |^)(?:congelateurs?|congelos?|congels?|armoires? negatives?)(?= |$)/, "congelateur"],
   [
@@ -163,7 +163,7 @@ function verdict(texte: string, degres: string): Definition | null {
 }
 
 const APPAREIL =
-  "(?:frigos?|frigidaires?|refrigerateurs?|congelateurs?|congelos?|congels?|chambres? (?:froides?|negatives?|positives?)|vitrines?|saladettes?|timbres?|buffets? (?:froids?|refrigerees?|de(?:s)? desserts?)|bars? a salades?|salad bars?|armoires? (?:froides?|refrigerees?|negatives?|positives?))";
+  "(?:frigos?|frigidaires?|refrigerateurs?|congelateurs?|congelos?|congels?|chambres? (?:froides?|negatives?|positives?)|vitrines?|saladettes?|timbres?|buffets? (?:froids?|refrigerees?|de(?:s)? desserts?)|bars? a salades?|buffets? (?:de |a )salades?|salade? bars?|armoires? (?:froides?|refrigerees?|negatives?|positives?))";
 const VALEUR = "(moins )?(\\d{1,2}(?:,\\d)?)";
 const ENVIRON =
   "(?:(?:qu a|plus de|environ|presque|pres de|sous|en dessous de|au dessous de|au moins|au dessus de|autour de|quasiment|deja|encore|jusqu a|meme) )?";
@@ -437,7 +437,7 @@ const CUIRE_BLANCHE: Definition = {
 const VOLAILLE_OU_PORC =
   /(?<= |^)(?:poulets?|poulardes?|chapons?|volailles?|dindes?|dindonneaux?|pintades?|cailles?|coquelets?|nuggets?|tenders?|porcs?|cochons?|echine|travers|saucisses?|merguez)(?= |$)/;
 const PLAT_CHAUD =
-  /(?<= |^)(?:soupes?|sauces?|riz|gratins?|plats? (?:chauds?|du jour|cuisines?)|ragouts?|bouillons?|puree|pates|lasagnes?|couscous|bain marie|frites?|veloutes?|potages?|legumes?|quiches?|pizzas?|omelettes?|tajines?|blanquettes?|currys?|chilis?|tourtes?|croques?(?: monsieur| madame)?)(?= |$)/;
+  /(?<= |^)(?:soupes?|sauces?|riz|gratins?|plats? (?:chauds?|du jour|cuisines?)|plats?(?= (?:est|sont|a) )|ragouts?|bouillons?|puree|pates|lasagnes?|couscous|bain marie|frites?|veloutes?|potages?|legumes?|quiches?|pizzas?|omelettes?|tajines?|blanquettes?|currys?|chilis?|tourtes?|croques?(?: monsieur| madame)?)(?= |$)/;
 /** Un plat déjà cuit et tenu au chaud : 63 °C au moins, ce n'est plus une cuisson (CA15-176). */
 const TENU_AU_CHAUD =
   /(?<= |^)(?:bain marie|buffet(?! froid)|(?:au|sur le) passe|etuve|vitrine chaude|(?:sous la )?lampe|(?:tenue?s?|gardee?s?|maintenue?s?|reste\w*) (?:au )?chaude?s?)(?= |$)/;
@@ -527,6 +527,12 @@ function plutotChaud(ecrit: string): Definition | null | undefined {
   // « Magret mesuré à 54 » : la mesure est donnée, et non demandée. « Sort du four » dit où était le plat, pas l'appareil.
   const texte = ecrit
     .replace(/(?<= |^)(?:mesuree?s?|relevee?s?|controlee?s?) (?=a \d)/, "est ")
+    // « Température du plat chaud à 58 » : le degré est donné. Sans lui, le dernier relevé rassurait à tort.
+    .replace(
+      /^(?:la )?temperature (?:du |de la |de l |des |de |d )(?=.* (?:a |est a )?[4-9]\d(?: ?(?:°c?|degres?|c))?$)/,
+      "",
+    )
+    .replace(/(?<!(?:est|sont|monte\w*|affiche\w*|sort\w*)) a ([4-9]\d)$/, " est a $1")
     .replace(/ (?:qui )?(?:sort|sorti|sortie|sortent|sortis|sorties) du four(?= |$)/, "");
   const rechauffer = RECHAUFFER.test(texte);
   const viande = PROTEINE.test(texte);

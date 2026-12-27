@@ -18,7 +18,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
 import { settleNotifications } from "@/lib/services/core/notification-center";
 import { loadAccessContext } from "@/lib/services/core/access";
-import { automationState } from "@/lib/services/steering/automations";
+import { automationState } from "@/lib/services/steering/automation-state";
 import { reviewRecipients, reputationPolicyFor } from "@/lib/services/marketing/reputation-policy";
 import {
   type Tx,

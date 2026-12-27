@@ -3,6 +3,7 @@
  * Mouvement figé : sortie de A, entrée dans B, même date, valorisé au coût de sortie de la méthode de l'organisation dans A.
  * Annulable avec un motif, jamais modifié. Le responsable doit avoir accès aux DEUX établissements pour créer ou annuler.
  */
+import { unitWhenSaved } from "@/lib/services/purchasing/purchases-commun";
 import { aLieu, deLieu } from "@/lib/format/lieu";
 import { unitCount } from "@/lib/format/quantite";
 import { typedNumber } from "@/lib/format/nombre-saisi";
@@ -369,7 +370,7 @@ export async function getTransfer(ctx: AccessContext, id: string, dbx: DB = defa
     .select({
       line: schema.stockTransferLines,
       name: schema.purchaseItems.name,
-      unit: schema.purchaseItems.unit,
+      unit: unitWhenSaved(schema.stockTransferLines.createdAt),
       category: schema.purchaseItems.category,
     })
     .from(schema.stockTransferLines)

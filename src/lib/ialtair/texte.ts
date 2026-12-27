@@ -215,15 +215,43 @@ const periodesEnLettres = (texte: string): string =>
       /semaine $/.test(tout.slice(0, i)) ? "prochaine" : "prochain",
     );
 
+/** « 2,5 » et 3 zéros : « 2500 ». La virgule se décale dans l'écriture, sans aucun calcul arrondi. */
+const decaler = (nombre: string, zeros: number): string => {
+  const [entier, decimales = ""] = nombre.replace(",", ".").split(".");
+  const reste = decimales.slice(zeros).replace(/0+$/, "");
+  return `${`${entier}${decimales.slice(0, zeros).padEnd(zeros, "0")}`.replace(/^0+(?=\d)/, "")}${reste ? `,${reste}` : ""}`;
+};
+
+/**
+ * Les grands montants, comme on les tape (C19-342, C19-343) : « 30.000 € », « 1.250,50 € », « 30'000 », « 30k€ », « 1,5 million
+ * d'euros ». Un poids, un volume, un pourcentage ou un prix au kilo gardent leurs décimales : « 1.250 kg », « 12.500 €/kg ».
+ */
+const montantsEntiers = (v: string): string =>
+  v
+    .replace(
+      /(?<![\d.,/-])([1-9]\d{0,2})((?:\.\d{3}){1,4})(?![\d/]|\.\d|\s?(?:kg|kilos?|g|gr|grammes?|l|cl|ml|litres?|°c?|degres?|%|pour ?cent)(?![a-z])|\s?(?:€|euros?|eur)?\s?(?:\/|(?:le|du|au|par) (?:kg|kilo|litre|l\b)))/g,
+      (_m, tete: string, groupes: string) => tete + groupes.replaceAll(".", ""),
+    )
+    .replace(/(?<![\d.,/-])([1-9]\d{0,2})((?:['’]\d{3}){1,4})(?!\d)/g, (_m, tete: string, groupes: string) =>
+      (tete + groupes).replace(/['’]/g, ""),
+    )
+    .replace(/(?<![\d.,/-])([1-9]\d{0,2}),000(?=\s?(?:€|euros?)(?!\s?(?:\/|(?:le|du|au|par) )))/g, "$1000")
+    .replace(
+      /(?<![\d.,/-])(\d{1,6}(?:[.,]\d{1,6})?)\s?(k|mille(?![\s-]?feuilles?)|millions?)(?![a-z0-9])(?:\s(?:d['’]\s?|de\s)?(?=euros?(?![a-z])))?/g,
+      (_m, nombre: string, unite: string) => `${decaler(nombre, unite.startsWith("million") ? 6 : 3)} `,
+    );
+
 /** « Où en est l'œuf ? » → « ou en est l oeuf ». Les séparateurs des dates (15/11) et des nombres (12,5) sont gardés. */
 export function normaliser(v: string): string {
   return periodesEnLettres(
     datesATirets(
-      v
-        .slice(0, QUESTION_MAX)
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase(),
+      montantsEntiers(
+        v
+          .slice(0, QUESTION_MAX)
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase(),
+      ),
     )
       .replace(/œ/gi, "oe")
       .replace(/æ/gi, "ae")

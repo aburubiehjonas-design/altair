@@ -4,7 +4,7 @@
  * médiathèque, moments de l'année). Aucune clé d'IA, aucune saisie.
  * Droits : marketing.view ; filtrage organization_id ; établissement vérifié.
  */
-import { datePassee } from "@/lib/social/date-passee";
+import { alerteDatePassee } from "@/lib/social/date-passee";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -189,8 +189,8 @@ export async function postWarningsUnchecked(
       all.filter((x) => x.establishmentId === p.establishmentId) as PlannedPost[],
       { maxPerDay: st.max, repeatDays: st.rep },
     );
-    const past = datePassee(me.caption, p.day);
-    if (past) w.unshift(`Le texte parle du ${past}, déjà passé le jour de la parution.`);
+    const past = alerteDatePassee(me.caption, p.day, parisDay(new Date()));
+    if (past) w.unshift(past);
     if (w.length) out.set(p.id, w);
   }
   return out;

@@ -22,6 +22,7 @@ import {
   assertGroupBudgetUnchecked,
   assertNoArchivedItemUnchecked,
   confirmOrder,
+  rescheduleOrder,
   createOrder,
   francoLinesOf,
   holdItemsUnchecked,
@@ -38,6 +39,7 @@ import { unpricedInTotal, unpricedLines, unpricedNote } from "@/lib/purchasing/u
 import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
 import { customerRefFor } from "@/lib/services/purchasing/supplier-customer-refs";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { closedLineUnit, unitsBeforeChangeUnchecked } from "@/lib/services/purchasing/purchases-commun";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
 const G = schema.purchaseOrderGroups,
@@ -270,6 +272,40 @@ export async function setOrderGroupDate(ctx: AccessContext, id: string, date: st
   });
 }
 
+/** Le fournisseur livre toute la commande groupée un autre jour : chaque bon encore attendu change de date (CMD-331). */
+export async function rescheduleOrderGroup(
+  ctx: AccessContext,
+  id: string,
+  date: string,
+  dbx: DB = defaultDb,
+): Promise<number> {
+  assertPermission(ctx, "purchases.manage");
+  const expectedDate = orderGroupSchema.shape.expectedDate.parse(date);
+  const { g, children } = await loadGroup(ctx, id, dbx);
+  if (g.status !== "sent") throw new OrderError("Validez d'abord la commande groupée.");
+  const waited = children.filter((c) => c.status === "sent" || c.status === "confirmed");
+  if (!waited.length) throw new OrderError("Aucun bon n'attend de livraison.");
+  const moved = waited.filter((c) => c.expectedDate !== expectedDate);
+  if (!moved.length) throw new OrderError("La livraison est déjà prévue ce jour-là : choisissez une autre date.");
+  await dbx.transaction(async (tx) => {
+    for (const c of moved) await rescheduleOrder(ctx, c.id, expectedDate, tx);
+    await tx
+      .update(G)
+      .set({ expectedDate, updatedAt: new Date() })
+      .where(and(eq(G.id, id), eq(G.organizationId, ctx.organizationId)));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "purchase_order_group.date",
+      entityType: "purchase_order_group",
+      entityId: id,
+      before: { expectedDate: g.expectedDate },
+      after: { expectedDate, orders: moved.length },
+    });
+  });
+  return moved.length;
+}
+
 /** Le fournisseur a confirmé toute la commande groupée : chaque bon encore « envoyée » passe « confirmée ». */
 export async function confirmOrderGroup(ctx: AccessContext, id: string, dbx: DB = defaultDb): Promise<number> {
   assertPermission(ctx, "purchases.manage");
@@ -347,8 +383,19 @@ export async function getOrderGroup(ctx: AccessContext, id: string, dbx: DB = de
     : [];
   // Référence de CE fournisseur (sa mercuriale), jamais celle d'un autre ; numéro client de chaque établissement.
   const refs = await orderLineRefs(ctx, g.supplierId, rawLines, dbx);
+  // Bon reçu avant que le produit passe au litre : il garde ses fûts, et le total du groupe les compte en litres (CMD-332).
+  const past = await unitsBeforeChangeUnchecked(
+    ctx.organizationId,
+    rawLines.map((l) => l.line.itemId),
+    dbx,
+  );
+  const orderOf = new Map(children.map((c) => [c.id, c]));
   const lines = rawLines.map(({ defaultSupplierId: _habitual, ...l }) => ({
     ...l,
+    unit: ["received", "cancelled"].includes(orderOf.get(l.line.orderId)!.status)
+      ? closedLineUnit(orderOf.get(l.line.orderId)!, l.line, l.unit, past.get(l.line.itemId))
+      : l.unit,
+    currentUnit: l.unit,
     supplierRef: refs.get(l.line.itemId) ?? null,
   }));
   const customerRefs = new Map<string, string | null>();
@@ -384,20 +431,23 @@ export async function getOrderGroup(ctx: AccessContext, id: string, dbx: DB = de
   >();
   for (const l of lines) {
     if (!orders.some((o) => o.order.id === l.line.orderId)) continue;
+    const factor = l.unit === l.currentUnit ? null : past.get(l.line.itemId)!.factor;
+    const scaled = (v: string | null) => (factor ? new D(v ?? "1").times(factor).toString() : v);
+    const packSize = scaled(l.line.packSize);
     const cur = byItem.get(l.line.itemId) ?? {
       name: l.name,
-      unit: l.unit,
+      unit: l.currentUnit,
       supplierRef: l.supplierRef,
       quantity: new D(0),
       packs: l.line.packs ? new D(0) : null,
       packLabel: l.line.packLabel,
-      packSize: l.line.packSize,
+      packSize,
       lineHt: Money.zero(),
       unpriced: 0,
     };
-    cur.quantity = cur.quantity.plus(l.line.quantity);
+    cur.quantity = cur.quantity.plus(scaled(l.line.quantity)!);
     // Colis de contenances différentes : seul le total en unités est juste (2 cartons de 6 et 1 de 12 ne font pas 3 cartons).
-    const samePack = !!l.line.packs && !!cur.packSize && !!l.line.packSize && new D(cur.packSize).eq(l.line.packSize);
+    const samePack = !!l.line.packs && !!cur.packSize && !!packSize && new D(cur.packSize).eq(packSize);
     if (cur.packs && l.line.packs && samePack) cur.packs = cur.packs.plus(l.line.packs);
     else cur.packs = null;
     cur.lineHt = cur.lineHt.add(Money.of(l.line.lineHt));

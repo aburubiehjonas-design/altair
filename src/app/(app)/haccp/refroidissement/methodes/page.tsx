@@ -1,3 +1,4 @@
+import { DansLeVolet } from "@/components/ui/dans-le-volet";
 import { deLieu } from "@/lib/format/lieu";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -123,26 +124,28 @@ export default async function CoolingMethodsPage({
                           >
                             Modifier
                           </summary>
-                          <div className="mt-3">
-                            <MethodForm
-                              establishmentId={est.id}
-                              kinds={COOLING_METHODS}
-                              equipment={cells}
-                              initial={{
-                                id: m.id,
-                                name: m.name,
-                                method: m.method,
-                                equipmentId: m.equipmentId,
-                                maxQuantityKg: m.maxQuantityKg,
-                                container: m.container,
-                                targetTemp: m.targetTemp,
-                                maxMinutes: m.maxMinutes,
-                                checkEveryMinutes: m.checkEveryMinutes,
-                                steps: m.steps,
-                                archived: false,
-                              }}
-                            />
-                          </div>
+                          <DansLeVolet>
+                            <div className="mt-3">
+                              <MethodForm
+                                establishmentId={est.id}
+                                kinds={COOLING_METHODS}
+                                equipment={cells}
+                                initial={{
+                                  id: m.id,
+                                  name: m.name,
+                                  method: m.method,
+                                  equipmentId: m.equipmentId,
+                                  maxQuantityKg: m.maxQuantityKg,
+                                  container: m.container,
+                                  targetTemp: m.targetTemp,
+                                  maxMinutes: m.maxMinutes,
+                                  checkEveryMinutes: m.checkEveryMinutes,
+                                  steps: m.steps,
+                                  archived: false,
+                                }}
+                              />
+                            </div>
+                          </DansLeVolet>
                         </details>
                       )}
                       <ArchiveMethod id={m.id} archived={!!m.archivedAt} />

@@ -332,10 +332,17 @@ export interface MealRecapRow {
 export async function staffMealRecap(ctx: AccessContext, establishmentId: string, month: string, dbx: DB = defaultDb) {
   const rows = (await listStaffMeals(ctx, establishmentId, month, dbx)).filter((r) => !r.cancelledAt);
   const { from, to } = monthRange(month);
-  const S = schema.shifts;
+  const S = schema.shifts,
+    E = schema.employees;
   const shifts = await dbx
-    .select({ employeeId: S.employeeId, meals: sql<number>`sum(${S.meals})::int` })
+    .select({
+      employeeId: E.id,
+      firstName: E.firstName,
+      lastName: E.lastName,
+      meals: sql<number>`sum(${S.meals})::int`,
+    })
     .from(S)
+    .innerJoin(E, eq(E.id, S.employeeId))
     .where(
       and(
         eq(S.organizationId, ctx.organizationId),
@@ -344,11 +351,10 @@ export async function staffMealRecap(ctx: AccessContext, establishmentId: string
         lte(S.date, to),
         isNotNull(S.validatedAt),
         eq(S.noShow, false),
-        isNotNull(S.employeeId),
       ),
     )
-    .groupBy(S.employeeId);
-  const shiftMeals = new Map(shifts.map((s) => [s.employeeId!, Number(s.meals)]));
+    .groupBy(E.id);
+  const shiftMeals = new Map(shifts.map((s) => [s.employeeId, Number(s.meals)]));
   const by = new Map<string, MealRecapRow>();
   for (const r of rows) {
     const key = r.employeeId ?? `autre:${r.beneficiaryName!.toLowerCase()}`;
@@ -377,11 +383,31 @@ export async function staffMealRecap(ctx: AccessContext, establishmentId: string
     }
     by.set(key, cur);
   }
+  // Repas cochés sur les shifts, aucun saisi ici : le plus grand écart n'apparaissait pas (C12-230). Un restaurant qui ne
+  // saisit aucun repas d'équipe ce mois-ci n'est pas concerné.
+  if (rows.some((r) => r.employeeId))
+    for (const s of shifts)
+      if (s.meals > 0 && !by.has(s.employeeId))
+        by.set(s.employeeId, {
+          key: s.employeeId,
+          name: `${s.firstName} ${s.lastName}`.trim(),
+          employeeId: s.employeeId,
+          meals: 0,
+          offered: 0,
+          cost: Money.zero(),
+          costUnknown: 0,
+          paid: Money.zero(),
+          benefit: Money.zero(),
+          unvalued: 0,
+          shiftMeals: s.meals,
+        });
   const people = [...by.values()].sort(
     (a, b) => (a.employeeId ? 0 : 1) - (b.employeeId ? 0 : 1) || a.name.localeCompare(b.name, "fr"),
   );
   const totals = {
     meals: people.reduce((n, p) => n + p.meals, 0),
+    /** Repas des salariés : les seuls qui ont un avantage en nature. */
+    staffMeals: people.reduce((n, p) => n + (p.employeeId ? p.meals : 0), 0),
     offered: people.reduce((n, p) => n + p.offered, 0),
     cost: Money.sum(people.map((p) => p.cost)),
     costUnknown: people.reduce((n, p) => n + p.costUnknown, 0),

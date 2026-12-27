@@ -67,8 +67,12 @@ export default async function MyReservationPage({ params }: { params: Promise<{ 
               data-my-reservation
             >
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm text-fg">
-                <dt className="text-muted">Au nom de</dt>
-                <dd className="font-medium">{v.name}</dd>
+                {v.name && (
+                  <>
+                    <dt className="text-muted">Au nom de</dt>
+                    <dd className="font-medium">{v.name}</dd>
+                  </>
+                )}
                 <dt className="text-muted">Date</dt>
                 <dd className="font-medium first-letter:uppercase">{frDate(v.day)}</dd>
                 <dt className="text-muted">Heure</dt>

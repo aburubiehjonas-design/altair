@@ -193,6 +193,7 @@ const GERANT: Record<string, string[]> = {
   "noter-une-saisie-sur-salaire": ["huissier salaire"],
   "savoir-si-je-peux-embaucher": ["est-ce que je peux embaucher", "est ce que je peux prendre quelqu'un en plus"],
   "savoir-si-je-gagne-de-largent": [
+    "est-ce que je gagne plus que l'an dernier",
     "est ce que je suis rentable",
     "est ce que je perds de l'argent",
     "est ce que mes charges sont trop hautes",
@@ -225,7 +226,7 @@ const GERANT: Record<string, string[]> = {
     "repondre a un client mécontent",
     "remercier un client pour son avis",
   ],
-  "signaler-un-avis-faux": ["quelqu'un ment dans un avis"],
+  "signaler-un-avis-faux": ["retirer un avis méchant", "quelqu'un ment dans un avis"],
   "choisir-ses-mots-cles": ["le restaurant n'apparait pas sur google"],
   "changer-la-fiche-du-restaurant": ["le nom sur google est faux", "changer le nom du restaurant"],
   "publier-sur-instagram": ["poster la photo du plat du jour", "menu de noël sur facebook", "faire une story"],
@@ -256,7 +257,11 @@ const GERANT: Record<string, string[]> = {
   ],
   "modifier-un-pdf": ["mettre deux pdf ensemble", "pdf trop lourd", "signer un document pdf", "menu en pdf a corriger"],
   "preparer-un-controle": ["la commission de securité passe"],
-  "imprimer-laffichage-obligatoire": ["affiche interdiction de fumer", "affiche salaire égal"],
+  "imprimer-laffichage-obligatoire": [
+    "imprimer toutes les affiches d'un coup",
+    "affiche interdiction de fumer",
+    "affiche salaire égal",
+  ],
   "inviter-un-collegue": [
     "donner le compte a ma femme",
     "mon associé veut voir les chiffres",
@@ -280,7 +285,11 @@ const GERANT: Record<string, string[]> = {
   "savoir-qui-a-fait-un-changement": ["qui a effacé ça"],
   "bien-demarrer": ["j'y comprends rien"],
   "trouver-une-page": ["je suis perdu", "je trouve pas la page", "le menu a disparu"],
-  "compter-les-commissions": ["uber eats me prend combien", "commission deliveroo"],
+  "compter-les-commissions": [
+    "où je mets la commission de just eat",
+    "uber eats me prend combien",
+    "commission deliveroo",
+  ],
   "comparer-les-prix": ["quel fournisseur est le moins cher pour l'huile"],
   "ajouter-un-fournisseur": ["nouveau grossiste"],
   "archiver-un-fournisseur": ["changer de fournisseur de pain", "mon fournisseur a fait faillite"],
@@ -335,7 +344,11 @@ const GERANT: Record<string, string[]> = {
   "importer-une-mercuriale": ["le catalogue du fournisseur a changé"],
   "comprendre-un-stock-qui-ne-bouge-pas": ["stock de champagne faux"],
   "transferer-un-produit": ["prêter des chaises à mon autre resto"],
-  "montrer-les-allergenes": ["liste des allergènes pour la salle", "affiche allergènes"],
+  "montrer-les-allergenes": [
+    "est-ce qu'il y a du sésame dans le burger",
+    "liste des allergènes pour la salle",
+    "affiche allergènes",
+  ],
   "ajouter-un-frigo": ["j'ai acheté un nouveau frigo"],
   "controler-un-plat-chaud": ["température du plat du jour au service"],
   "noter-un-prelevement-de-laboratoire": ["bactérie dans un plat le labo"],
@@ -362,6 +375,9 @@ const GERANT: Record<string, string[]> = {
   "fixer-lobjectif-du-mois": ["objectif de vente"],
   "comprendre-les-rappels-de-la-nuit": ["le telephone vibre la nuit"],
   "rapprocher-une-facture-de-la-banque": ["j'ai deja payé cette facture"],
+  "changer-le-jour-dune-livraison": ["ma livraison a été repoussée à lundi", "le poissonnier ne passera que vendredi"],
+  "creer-les-fiches-de-poste": ["faire signer sa fiche de poste au commis"],
+  "fixer-un-budget-dachat": ["combien j'ai le droit de dépenser au bar par semaine"],
 };
 
 /** Tour 45 : deux séries avec les mots du métier, écrites avant les corrections. Plusieurs guides peuvent répondre. */

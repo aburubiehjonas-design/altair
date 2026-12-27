@@ -72,8 +72,8 @@ export const PAGE_GUIDES: Record<string, readonly string[]> = {
   "/achats/commandes/[id]": [
     "recevoir-une-livraison",
     "verifier-que-la-commande-est-partie",
+    "changer-le-jour-dune-livraison",
     "annuler-une-commande",
-    "reclamer-un-ecart-au-fournisseur",
     "demander-un-avoir",
   ],
   "/achats/commandes/[id]/bon": ["verifier-que-la-commande-est-partie", "recevoir-une-livraison"],

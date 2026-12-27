@@ -70,6 +70,7 @@ import {
 } from "./page-objects";
 import { fullPagePlacement, pageView } from "./geometry";
 import { exactFontkit } from "@/lib/documents/pdf-scripts";
+import { pdfwrite } from "./pdfwrite";
 import { plainFonts, type Written } from "./plain-font";
 import { linePen, sentences, type Rewrite } from "./text-flow";
 import { withFoundTable } from "./xref-rescue";
@@ -2009,21 +2010,10 @@ async function signatures(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   };
 }
 
-/**
- * Réécriture par Ghostscript. Sans « None », il tourne chaque page dans le sens de la plupart de ses lettres ; sans « Printed »
- * à faux, il jette ce qui se voit à l’écran sans être marqué pour l’impression (cachet, logo posé en annotation).
- */
-const PDFWRITE = [
-  "-q",
-  "-dSAFER",
-  "-dNOPAUSE",
-  "-dBATCH",
-  "-sDEVICE=pdfwrite",
-  "-dAutoRotatePages=/None",
-  "-dPrinted=false",
-];
-
 // ───────────────────────────── Réparer et alléger ─────────────────────────────
+
+/** Sans quoi Ghostscript jette ce qui se voit à l'écran sans être marqué pour l'impression (cachet, logo en annotation). */
+const PRINTED = ["-dPrinted=false"];
 
 /** Aucune encre sur aucune page (au-delà de 50 pages, le document est tenu pour retrouvé). */
 async function onlyBlank(dir: string, path: string, pages: number): Promise<boolean> {
@@ -2081,7 +2071,7 @@ async function reparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   if (r1.code === 0 || r1.code === 3) attempts.push({ engine: "qpdf", path: q });
   const g = join(dir, "repare-gs.pdf");
   if (!inputs[0]!.password && !keep) {
-    const r2 = await runEngine("gs", [...PDFWRITE, `-sOutputFile=${g}`, file.path], { cwd: dir }).catch(() => null);
+    const r2 = await pdfwrite(dir, PRINTED, file.path, g).catch(() => null);
     if (r2 && r2.code === 0) attempts.push({ engine: "Ghostscript", path: g });
   }
   let best: { engine: string; path: string; checks: QcCheck[]; pages: number } | null = null;
@@ -2131,10 +2121,10 @@ const GS_PRESET: Record<string, { settings: string; dpi: number }> = {
 };
 
 async function gsCompress(dir: string, src: string, out: string, dpi: number, settings: string) {
-  const r = await runEngine(
-    "gs",
+  const r = await pdfwrite(
+    dir,
     [
-      ...PDFWRITE,
+      ...PRINTED,
       "-dCompatibilityLevel=1.6",
       `-dPDFSETTINGS=${settings}`,
       // Couleurs d'imprimeur (CMJN) laissées telles quelles, sauf au réglage le plus fort : les convertir les change à l'œil.
@@ -2147,12 +2137,12 @@ async function gsCompress(dir: string, src: string, out: string, dpi: number, se
       `-dColorImageResolution=${dpi}`,
       `-dGrayImageResolution=${dpi}`,
       "-dMonoImageResolution=300",
-      `-sOutputFile=${out}`,
-      src,
     ],
-    { cwd: dir },
+    src,
+    out,
   );
   if (r.code !== 0) throw new PdfEngineError("La compression a échoué (Ghostscript).");
+  return r.changed.signs;
 }
 
 async function compressOne(
@@ -2181,10 +2171,14 @@ async function compressOne(
   const engines = ["qpdf"];
   // Champs à remplir, fichiers joints : Ghostscript les perdrait. Seules les images sont alors allégées.
   let fragile = p.info.formFields > 0 || p.info.attachments.length > 0;
+  /** Signes qui ne se copient plus tels quels, pour chaque version écrite par Ghostscript. */
+  const changed = new Map<string, string[]>();
   const lighten = async (out: string, dpi: number, settings: string) => {
+    changed.delete(out);
     if (!fragile) {
       if (!engines.includes("Ghostscript")) engines.push("Ghostscript");
-      return gsCompress(dir, p.path, out, dpi, settings);
+      changed.set(out, await gsCompress(dir, p.path, out, dpi, settings));
+      return;
     }
     const draft = `${out}.images`;
     const done = await shrinkImages(dir, lossless, draft, dpi);
@@ -2221,6 +2215,16 @@ async function compressOne(
     engines.length = 1;
     path = await lightest();
     res = (await stat(path)).size < before ? await check() : null;
+  }
+  const signs = (res && changed.get(path)) || [];
+  if (res && signs.length) {
+    // Les lettres de formules (« 𝐸 ») sont comptées comme de simples lettres : les citer induirait en erreur.
+    const special = signs.filter((c) => !/[a-z0-9]/i.test(c)).slice(0, 12);
+    res.checks.push({
+      label: "Texte à copier",
+      status: "attention",
+      detail: `L'affichage est le même, mais quelques signes rares ne se copient et ne se cherchent plus tels quels${special.length ? ` (${special.join(" ")})` : ""}. Pour les garder, choisissez « Sans perte ».`,
+    });
   }
   const after = (await stat(path)).size;
   if (!res)

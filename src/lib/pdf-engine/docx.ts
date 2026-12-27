@@ -19,6 +19,8 @@ export type Run = {
   mark?: "under" | "strike";
   /** En exposant ou en indice. */
   lift?: "up" | "down";
+  /** Surligné : couleur (« rrggbb ») posée derrière ces mots seulement. */
+  back?: string;
   /** De la couleur de la page, écrit dans le PDF sur une image ou un fond. */
   pale?: boolean;
 };
@@ -169,6 +171,7 @@ function* docxFiles(sections: Section[], title: string, paper: string | null = n
       // Arabe, hébreu : Word prend alors sa propre taille pour ces écritures, et lit la suite de droite à gauche.
       isRtl(r.text) ? `<w:szCs w:val="${size}"/>` : "",
       r.mark === "under" ? '<w:u w:val="single"/>' : "",
+      r.back ? `<w:shd w:val="clear" w:color="auto" w:fill="${r.back}"/>` : "",
       r.lift ? `<w:vertAlign w:val="${r.lift === "up" ? "superscript" : "subscript"}"/>` : "",
       isRtl(r.text) ? "<w:rtl/>" : "",
     ].join("");

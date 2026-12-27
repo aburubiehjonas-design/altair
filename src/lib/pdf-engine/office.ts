@@ -48,6 +48,7 @@ import { editableSlides } from "./slide-text";
 import { editableWord } from "./word";
 import { boxOf, parseLayout } from "./word-layout";
 import { pageByPage } from "./page-by-page";
+import { pdfwrite } from "./pdfwrite";
 
 export type OfficeFamily = "texte" | "tableur" | "presentation";
 export interface OfficeFormat {
@@ -128,14 +129,41 @@ function* renamedParts(bytes: Uint8Array): Morceaux<Uint8Array | null> {
   }
 }
 
+/**
+ * Document chiffré par un mot de passe : Office récent, OpenDocument, et anciens Word, Excel et PowerPoint, lus dans
+ * l'en-tête de leur contenu, posé au début d'un secteur de 512 octets. Règle pure.
+ */
+export function officeLocked(b: Uint8Array): boolean {
+  if (b[0] === 0x50 && b[1] === 0x4b) {
+    try {
+      const name = "META-INF/manifest.xml";
+      const xml = openZip(b, { filter: (f) => f.name === name && f.originalSize < 4_000_000 })[name];
+      return !!xml && Buffer.from(xml).includes("encryption-data");
+    } catch {
+      return false;
+    }
+  }
+  if (!isOle(b)) return false;
+  if (has(b, "EncryptedPackage") || has(b, "EncryptedSummary")) return true;
+  const u16 = (at: number) => b[at]! | (b[at + 1]! << 8);
+  for (let at = 512; at + 16 <= b.length; at += 512) {
+    if (u16(at) === 0xa5ec) return (b[at + 11]! & 1) === 1;
+    // Classeur Excel 97 à 2003 : l'enregistrement « FILEPASS » (0x2F) suit de près celui du début.
+    if (u16(at) !== 0x0809 || u16(at + 4) !== 0x0600 || u16(at + 6) !== 5) continue;
+    for (let i = 0, p = at; i < 12 && p + 4 <= b.length; i++, p += 4 + u16(p + 2)) if (u16(p) === 0x2f) return true;
+    return false;
+  }
+  return false;
+}
+
 /** Pourquoi un fichier n'est pas converti, et quoi faire. Règle pure. */
 export function officeRefusal(name: string, b: Uint8Array): string {
   if (!b.length) return `${name} est vide.`;
   const real = sniffFormat(b.subarray(0, 2048));
   if (real === "pdf") return `${name} est déjà un PDF.`;
   if (isImageFormat(real)) return `${name} est une image : utilisez « Images en PDF ».`;
-  if (isOle(b) && has(b, "EncryptedPackage"))
-    return `${name} est protégé par un mot de passe : retirez-le dans Word, Excel ou PowerPoint, puis renvoyez le fichier.`;
+  if (officeLocked(b))
+    return `${name} est protégé par un mot de passe : retirez-le dans le logiciel qui l'a créé (Word, Excel, PowerPoint…), puis renvoyez le fichier.`;
   if (real === "zip" && /^(doc|xls|ppt)[xm]$|^od[tsp]$/.test(extOf(name)))
     return `${name} est abîmé, incomplet, ou n'est pas un vrai document Office : ouvrez-le et enregistrez-le à nouveau.`;
   return `${name} : format non reconnu d'après son contenu (Word, Excel, PowerPoint, OpenDocument, RTF, texte ou CSV).`;
@@ -526,13 +554,20 @@ async function officeVersPdf(dir: string, inputs: InputFile[], o: Record<string,
             `--infilter=CSV:${csvSeparator(new TextDecoder().decode(bytes.subarray(0, 4096))).charCodeAt(0)},34,76,1,${CSV_AS_WRITTEN}`,
           ]
         : [];
-    const fit =
-      fmt.family === "tableur" && o.feuilles !== "origine"
-        ? await fittedBook(dir, `${i}`, src, label, fmt, infilter)
-        : null;
-    let fitted = fit?.fitted ?? 0;
-    await soffice(dir, [...(fit ? [] : infilter), "--convert-to", "pdf", fit?.path ?? src], out);
-    let pdf = await onlyFile(out, "pdf");
+    let fitted = 0;
+    let pdf: string;
+    try {
+      const fit =
+        fmt.family === "tableur" && o.feuilles !== "origine"
+          ? await fittedBook(dir, `${i}`, src, label, fmt, infilter)
+          : null;
+      fitted = fit?.fitted ?? 0;
+      await soffice(dir, [...(fit ? [] : infilter), "--convert-to", "pdf", fit?.path ?? src], out);
+      pdf = await onlyFile(out, "pdf");
+    } catch (e) {
+      // Regardé après l'essai : un vieil Excel « en lecture seule » est chiffré avec un mot de passe connu de tous, et s'ouvre.
+      throw officeLocked(bytes) ? new PdfEngineError(officeRefusal(f.name, bytes)) : e;
+    }
     // Texte de la source, exporté par LibreOffice lui-même (texte brut ou CSV de toutes les feuilles).
     let sourceText = "";
     if (fmt.family === "texte") {
@@ -719,8 +754,7 @@ const WORD_LAYOUT_MAX_PAGES = 300;
 async function withoutCropped(dir: string, pdf: string): Promise<string> {
   const out = join(dir, "sans-rognures.pdf");
   const images = ["Color", "Gray"].flatMap((c) => [`-dAutoFilter${c}Images=false`, `-d${c}ImageFilter=/FlateEncode`]);
-  const device = ["-sDEVICE=pdfwrite", "-dAutoRotatePages=/None", ...images, `-sOutputFile=${out}`];
-  const r = await runEngine("gs", ["-q", "-dSAFER", "-dNOPAUSE", "-dBATCH", ...device, pdf], { cwd: dir });
+  const r = await pdfwrite(dir, images, pdf, out);
   if (r.code !== 0) throw new PdfEngineError("Ce PDF recadré n'a pas pu être préparé pour la conversion.");
   return out;
 }
