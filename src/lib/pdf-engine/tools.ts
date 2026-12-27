@@ -56,6 +56,7 @@ import { settleLayer, type Found } from "./ocr-layer";
 import { openFile, openPdf } from "./open-pdf";
 import { EDIT_COLORS, parseEdits, shownSize, toPdfPoint, type Edit } from "./annotate";
 import { alignShift, spacedText, textFreeCopy, type FontVerdict } from "./text-edit";
+import { parMorceaux } from "@/lib/files/par-morceaux";
 import { checkFinancialText, financeTries, INVOICE_MAX_TEXT, type FinanceReport } from "./finance-check";
 import { PdfEngineError, oneJobAtATime, qpdfJobFile, reportStep, runEngine, withWorkDir } from "./exec";
 import {
@@ -139,6 +140,7 @@ import {
 } from "./prepare";
 import { checkImage, checkPdf, listFiles, pageInk, pageRuns, qcVerdict, type QcCheck } from "./qc";
 import { layersOff } from "./hidden";
+import { checkEInvoice, EINVOICE_MAX_BYTES } from "./finance-einvoice";
 import { joinedContent, joinedFiles } from "./attachments";
 import { onPages } from "./signature-verdict";
 import { compareWithSigned } from "./signed-changes";
@@ -1154,7 +1156,9 @@ async function pagesWithNewImages(dir: string, p: PreparedPdf): Promise<number[]
 async function extraireImages(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "copy");
-  if (!p.info.imagesCount) return { outputs: [], notes: ["Ce PDF ne contient aucune image."], engines: ["Poppler"] };
+  // Une image peut être rangée dans un dessin de la page, ou écrite dans la page même : Poppler les voit toutes.
+  if (!p.info.imagesCount && !(await imageRows(dir, p.path)).length)
+    return { outputs: [], notes: ["Ce PDF ne contient aucune image."], engines: ["Poppler"] };
   // Les photos gardent leurs octets ; une page de fax (CCITT, JBIG2), illisible hors d'un PDF, devient un PNG sans perte ;
   // une image JPEG 2000 aussi : ni Windows, ni les navigateurs, ni Word ne l'ouvrent.
   const useful = await pagesWithNewImages(dir, p);
@@ -1377,7 +1381,7 @@ interface ReadResult {
   /** Passages que l'OCR n'a pas su lire, par page. */
   unread: Map<number, Box[]>;
   /** Texte de chaque page (natif, ou lu par OCR), et le PDF d'où il vient. */
-  pdf?: { path: string; pages: string[] };
+  pdf?: { path: string; pages: string[]; source: string; attachments: string[] };
 }
 
 /** Texte d'un PDF ou d'une image : texte natif quand il existe, OCR seulement sur les pages qui n'en ont pas. */
@@ -1438,7 +1442,7 @@ async function readDocument(dir: string, f: InputFile, lang: string): Promise<Re
     ocrPages: toOcr,
     meanConf: mean(words),
     unread,
-    pdf: { path: p.viewPath, pages: texts },
+    pdf: { path: p.viewPath, pages: texts, source: p.path, attachments: p.info.attachments },
   };
 }
 
@@ -1663,6 +1667,19 @@ function refuseTooLong(text: string): void {
     );
 }
 
+/** Facture électronique (Factur-X) : ses données jointes au PDF donnent les montants exacts. */
+async function electronicInvoice(dir: string, pdf: ReadResult["pdf"], printed: string): Promise<FinanceReport | null> {
+  if (!pdf?.attachments.some((name) => /\.xml$/i.test(name))) return null;
+  const joined = (await joinedFiles(dir, pdf.source)).filter((f) => f.page === null && /\.xml$/i.test(f.name));
+  for (const f of joined.slice(0, 3)) {
+    const data = await joinedContent(dir, pdf.source, f);
+    if (!data || data.length > EINVOICE_MAX_BYTES) continue;
+    const report = await parMorceaux(checkEInvoice(new TextDecoder().decode(data), printed));
+    if (report) return report;
+  }
+  return null;
+}
+
 async function verifierFacture(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
   const r = await readDocument(dir, inputs[0]!, o.lang || "fra+eng");
   let text = r.text.replace(/\f/g, "");
@@ -1675,10 +1692,15 @@ async function verifierFacture(dir: string, inputs: InputFile[], o: Opts): Promi
   refuseTooLong(byRows);
   const other = byRows ? checkFinancialText(byRows, left) : report;
   if (understood(other) > understood(report)) [text, report] = [byRows, other];
+  const exact = await electronicInvoice(dir, r.pdf, text);
+  if (exact) report = exact;
   const doubtful = r.words.filter((w) => w.conf < LOW_CONFIDENCE && /\d/.test(w.text));
   return {
     outputs: [],
     notes: [
+      ...(exact
+        ? ["Facture électronique : montants exacts lus dans les données jointes au PDF, puis cherchés sur la page."]
+        : []),
       report.verdict === "ok"
         ? "Calculs cohérents sur ce qui a été lu."
         : report.verdict === "incoherent"
@@ -1721,6 +1743,11 @@ async function analyser(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
   const file = await prepareFile(dir, 0, f);
   if (file.format !== "pdf") throw new PdfEngineError(`${f.name} n'est pas un PDF.`);
   const info: PdfInspection = await inspectPdf(dir, file.path, { password: f.password, size: file.size });
+  // Images rangées dans un dessin de la page ou écrites dans la page : qpdf ne compte que les autres.
+  if (!info.locked) {
+    const rows = (await imageRows(dir, file.path)).filter((r) => r[2] !== "smask" && r[2] !== "mask");
+    info.imagesCount = Math.max(info.imagesCount, rows.length);
+  }
   const sigs = info.locked || !info.active.signatures ? null : await checkedSignatures(dir, file.path, f.password);
   return {
     outputs: [],

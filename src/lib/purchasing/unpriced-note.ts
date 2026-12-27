@@ -3,6 +3,7 @@
  * à 0 € (le bon exige un prix), et le commentaire le dit pour que le prix soit saisi avant l'envoi, au lieu d'un 0 muet.
  */
 import { D } from "@/lib/finance/decimal";
+import { type Money, formatEUR } from "@/lib/finance/money";
 import { pluriel } from "@/lib/format/pluriel";
 
 const cut = (n: string) => (n.length > 60 ? `${n.slice(0, 59)}…` : n);
@@ -25,6 +26,9 @@ export function archivedNote(names: readonly string[]): string {
 export const PRICE_TO_CONFIRM = "à confirmer";
 export const isUnpriced = (unitPriceHt: string) => new D(unitPriceHt).isZero();
 
+/** Aucun prix connu dans tout le bon : son total n'est pas « 0,00 € », il est à confirmer (C03-351). */
+export const noPriceKnown = (unitPrices: readonly string[]) => unitPrices.length > 0 && unitPrices.every(isUnpriced);
+
 /** « hors 2 produits au prix à confirmer », à côté d'un total qui ne les compte pas ; vide si tous les prix sont connus. */
 export function unpricedInTotal(unitPrices: readonly string[]): string {
   const n = unitPrices.filter(isUnpriced).length;
@@ -44,3 +48,9 @@ export const unpricedLines = (
 
 /** « hors 2 prix à confirmer », sous un montant de liste ; vide si tous les prix sont connus. */
 export const unpricedShort = (n: number): string => (n > 0 ? `hors ${n} prix à confirmer` : "");
+
+/** Montant d'une liste et sa note : nul seulement parce qu'aucun prix n'est connu, il se lit « à confirmer » (C03-351). */
+export const listAmount = (amount: Money, unpriced: number): { amount: string; unpriced: string } =>
+  unpriced > 0 && amount.isZero()
+    ? { amount: "À confirmer", unpriced: "" }
+    : { amount: formatEUR(amount), unpriced: unpricedShort(unpriced) };

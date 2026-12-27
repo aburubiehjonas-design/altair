@@ -89,8 +89,25 @@ describe("Chacun ses pages", () => {
     demander("/a1", { qui: "a" });
     demander("/a2", { qui: "a" });
     await calculees("/a1", "/a2");
-    demander("/envoi", { qui: "a", method: "POST" });
-    await calculees("/a1", "/a2", "/envoi");
+    demander("/geste", { qui: "a", method: "POST", entetes: { "next-action": "00" } });
+    await calculees("/a1", "/a2", "/geste");
+    demander("/formulaire", {
+      qui: "a",
+      method: "POST",
+      entetes: { "content-type": "multipart/form-data; boundary=x" },
+    });
+    await calculees("/a1", "/a2", "/geste", "/formulaire");
+  });
+
+  it("compte comme une page un envoi qui n'est pas un geste d'ALTAIR (C13-241)", async () => {
+    const { demander, calculees, toutVu } = await ouvrir();
+    demander("/a1", { qui: "a" });
+    demander("/a2", { qui: "a", method: "POST" });
+    await calculees("/a1", "/a2");
+    demander("/a3", { qui: "a", method: "POST" });
+    await toutVu();
+    demander("/b1", { qui: "b" });
+    await calculees("/a1", "/a2", "/b1");
   });
 
   it("sert la page demandée avant celles que le navigateur prépare", async () => {

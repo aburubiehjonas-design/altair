@@ -979,8 +979,10 @@ export async function consumptionBetween(
     OL = schema.purchaseOrderLines;
   const received = await dbx
     .select({
+      name: schema.purchaseItems.name,
       category: schema.purchaseItems.category,
       quantity: OL.receivedQuantity,
+      ordered: OL.unitPriceHt,
       price: sql<string>`coalesce(${OL.receivedUnitPriceHt}, ${OL.unitPriceHt})`,
     })
     .from(OL)
@@ -997,9 +999,13 @@ export async function consumptionBetween(
         sql`NOT EXISTS (SELECT 1 FROM purchase_invoices pi WHERE pi.purchase_order_id = ${O.id} AND pi.cancelled_at IS NULL AND pi.kind = 'invoice')`,
       ),
     );
-  for (const r of received)
+  // Livré sans prix connu : compté 0 €, donc dit à l'écran (C03-357). Commandé à un prix et livré à 0 € : offert.
+  const unpriced = new Set<string>();
+  for (const r of received) {
     if (r.quantity && r.price)
       get(r.category).purchases = get(r.category).purchases.add(Money.of(new D(r.quantity).times(r.price)));
+    if (new D(r.price ?? 0).isZero() && new D(r.ordered ?? 0).isZero()) unpriced.add(r.name);
+  }
   // Transferts entre établissements (FIN-STOCK-008) datés dans ]début ; fin] : entrée +valeur, sortie −valeur, par catégorie du produit.
   const transfers = await transferValuesByCategoryUnchecked(
     ctx,
@@ -1023,6 +1029,8 @@ export async function consumptionBetween(
     opening: a,
     closing: b,
     byCategory,
+    /** Produits livrés sans prix ni facture sur la période : leurs achats manquent à la consommation. */
+    unpricedDeliveries: [...unpriced].sort((x, y) => x.localeCompare(y, "fr")),
     total: {
       opening: sum("opening"),
       purchases: sum("purchases"),

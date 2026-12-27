@@ -12,6 +12,7 @@ import {
   payables,
   supplierCredits,
   unprocessedPayables,
+  unreadPayables,
   type DueBucket,
   type Payable,
 } from "@/lib/services/finance/payables";
@@ -184,13 +185,14 @@ export default async function PayablesPage({
   const s = await requirePage("finance.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp);
-  const [list, credits, unprocessed, neverRead] = await Promise.all([
+  const [list, credits, unprocessed, neverRead, unread] = await Promise.all([
     scope.error ? [] : payables(s.ctx, scope.establishmentIds, todayParis()),
     // Audit FI-13 : les avoirs fournisseurs pas encore utilisés se déduisent de ce qui reste à payer.
     scope.error ? [] : supplierCredits(s.ctx, scope.establishmentIds),
     // Factures « à traiter » dans Pennylane : hors totaux, comme dans Pennylane, mais signalées (v0.634.10).
     scope.error ? null : unprocessedPayables(s.ctx, scope.establishmentIds),
     neverReadInPennylane(s.ctx, scope.establishmentIds),
+    scope.error ? [] : unreadPayables(s.ctx, scope.establishmentIds),
   ]);
   const t = payableTotals(list);
   const creditTotal = Money.sum(credits.map((c) => c.amountTtc));
@@ -271,6 +273,11 @@ export default async function PayablesPage({
           Pennylane.
         </p>
       )}
+      {unread.map((note) => (
+        <p key={note} className="mb-4 text-sm text-warning" data-section="payable-unread">
+          {note}
+        </p>
+      ))}
       {!unknown && (
         <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4" data-section="payable-tiles">
           <Tile

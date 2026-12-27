@@ -174,7 +174,10 @@ function lireArticle(lu: Lu, src: string, n: number) {
   if (nums.length < 3 || !/\p{L}{3,}/u.test(clean)) return;
   const amount = nums[nums.length - 1]!;
   const matched = matchLine(clean, nums, left) ?? matchBeforeVat(clean, nums, left);
-  if (!matched && IDENTITY.test(src)) return;
+  // Numéro de SIRET, de GLN ou code-barres : ni une quantité, ni un prix. Sans montant au bout, ce n'est pas un article.
+  const long = nums.slice(-3).some((x) => /^\d{8,}$/.test(x.raw));
+  const noAmount = amount.value.isZero() || (long && !/[.,]\d{2}$/.test(amount.raw));
+  if (!matched && (noAmount || IDENTITY.test(src))) return;
   lu.articles++;
   lu.articleSum = lu.articleSum.plus(matched?.amount ?? amount.value);
   if (matched) {
@@ -188,7 +191,7 @@ function lireArticle(lu: Lu, src: string, n: number) {
     findings.push({ kind: "ligne", status: "ok", line: n, source: src, message: "Quantité × prix = montant" });
     return;
   }
-  ligneFausse(lu, src, n, clean, nums);
+  if (!long) ligneFausse(lu, src, n, clean, nums);
 }
 
 /** Lit une ligne du document. */

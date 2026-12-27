@@ -515,12 +515,12 @@ export async function reportIssue(
 }
 
 /** Direction et responsables maintenance de l'établissement prévenus aussitôt (cloche, e-mail, téléphone selon leurs choix). */
-async function tellIssue(
+export async function tellIssue(
   tx: Tx,
   ctx: AccessContext,
   issue: { id: string; title: string; severity: IssueSeverity },
   equipment: { name: string; establishmentId: string },
-  how: "signalée" | "corrigée" | "rouverte",
+  how: "signalée" | "corrigée" | "rouverte" | "complétée",
   /** Personne déjà prévenue autrement (l'auteur du signalement, quand la panne est rouverte). */
   told?: string,
 ): Promise<boolean> {
@@ -860,21 +860,9 @@ async function tellReopened(
   });
 }
 
-/**
- * Réparation saisie par erreur puis annulée : la panne qu'elle avait close reprend son étape d'avant (C06-261). Elle reste réparée si
- * la réparation vient d'ailleurs (suivi, autre intervention) ou si une autre intervention a été notée après elle (doublon).
- * Une visite notée avant n'avait pas réparé la panne : elle ne la garde pas close (C06-088).
- */
-async function reopenIfRepairedBy(
-  tx: Tx,
-  ctx: AccessContext,
-  { id: interventionId, createdAt }: { id: string; createdAt: Date },
-  issueId: string,
-  why: string,
-) {
-  const p = schema.maintenanceIssues,
-    i = schema.maintenanceInterventions,
-    J = schema.auditLog;
+/** Dernier changement d'étape d'une panne, lu dans le journal. */
+export async function lastStep(tx: Tx, ctx: AccessContext, issueId: string) {
+  const J = schema.auditLog;
   const [last] = await tx
     .select({ before: J.before, after: J.after, at: J.createdAt })
     .from(J)
@@ -888,9 +876,27 @@ async function reopenIfRepairedBy(
     )
     .orderBy(desc(J.createdAt))
     .limit(1);
+  return last;
+}
+
+/**
+ * Réparation saisie par erreur puis annulée : la panne qu'elle avait close reprend son étape d'avant (C06-261). Elle reste réparée si
+ * la réparation vient d'ailleurs (suivi, autre intervention) ou si une autre intervention a été notée après elle (doublon).
+ * Une visite notée avant n'avait pas réparé la panne : elle ne la garde pas close (C06-088).
+ */
+async function reopenIfRepairedBy(
+  tx: Tx,
+  ctx: AccessContext,
+  { id: interventionId, createdAt }: { id: string; createdAt: Date },
+  issueId: string,
+  why: string,
+) {
+  const p = schema.maintenanceIssues,
+    i = schema.maintenanceInterventions;
+  const last = await lastStep(tx, ctx, issueId);
   const after = last?.after as { interventionId?: string; visitId?: string } | null;
   if (after?.visitId === interventionId) {
-    await releaseIssue(tx, ctx, issueId, interventionId, last!.at);
+    await releaseIssue(tx, ctx, issueId, { cancelledInterventionId: interventionId }, last!.at);
     return false;
   }
   if (after?.interventionId !== interventionId) return false;
@@ -931,8 +937,15 @@ async function reopenIfRepairedBy(
 /**
  * Visite annulée qui avait seule mis la panne « prise en charge » : personne ne s'en occupe, elle redevient à prendre en charge
  * et ses rappels reprennent (C06-261). Un devis, une autre visite ou une nouvelle écrite depuis la gardent en cours.
+ * Même règle pour un devis retiré parce qu'il était faux (C06-269).
  */
-async function releaseIssue(tx: Tx, ctx: AccessContext, issueId: string, visitId: string, since: Date) {
+export async function releaseIssue(
+  tx: Tx,
+  ctx: AccessContext,
+  issueId: string,
+  cause: { cancelledInterventionId: string } | { withdrawnQuoteId: string },
+  since: Date,
+) {
   const p = schema.maintenanceIssues,
     i = schema.maintenanceInterventions,
     q = schema.maintenanceQuotes,
@@ -965,8 +978,59 @@ async function releaseIssue(tx: Tx, ctx: AccessContext, issueId: string, visitId
     entityType: "maintenance_issue",
     entityId: issueId,
     before: { status: "en_cours" },
-    after: { status: "ouvert", cancelledInterventionId: visitId },
+    after: { status: "ouvert", ...cause },
   });
+}
+
+/** Panne revenue : son auteur et les responsables l'apprennent. Leur alerte s'était éteinte avec la réparation (C06-090). */
+async function tellBack(
+  tx: Tx,
+  ctx: AccessContext,
+  issue: Pick<
+    Awaited<ReturnType<typeof getIssue>>,
+    "id" | "severity" | "equipmentName" | "establishmentId" | "reportedBy"
+  >,
+  text: string,
+) {
+  await tellReopened(tx, ctx, issue, text);
+  return tellIssue(
+    tx,
+    ctx,
+    { id: issue.id, title: text, severity: issue.severity as IssueSeverity },
+    { name: issue.equipmentName, establishmentId: issue.establishmentId },
+    "rouverte",
+    issue.reportedBy,
+  );
+}
+
+/**
+ * « Toujours en panne » : qui signale les pannes rouvre une réparation qui n'a pas tenu, sans droit de gestion (C06-270).
+ * L'appelant a vérifié le droit et le délai. Rend `null` si la panne n'est plus réparée.
+ */
+export async function reopenStillBroken(
+  tx: Tx,
+  ctx: AccessContext,
+  issue: Awaited<ReturnType<typeof getIssue>>,
+  text: string,
+) {
+  const p = schema.maintenanceIssues;
+  const [row] = await tx
+    .update(p)
+    .set({ status: "ouvert", resolution: null, resolvedAt: null, resolvedBy: null })
+    .where(and(eq(p.id, issue.id), eq(p.organizationId, ctx.organizationId), eq(p.status, "resolu")))
+    .returning({ id: p.id });
+  if (!row) return null;
+  await writeAudit(tx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "maintenance_issue.status",
+    entityType: "maintenance_issue",
+    entityId: issue.id,
+    // Ce qui avait été fait reste écrit au journal.
+    before: { status: "resolu", resolution: issue.resolution },
+    after: { status: "ouvert", resolution: null },
+  });
+  return { told: await tellBack(tx, ctx, issue, text) };
 }
 
 /** Suivi d'une panne : prise en charge, réparée (avec ce qui a été fait), ou réouverte. */
@@ -1013,18 +1077,7 @@ export async function setIssueStatus(
       before: { status: before.status },
       after: { status, resolution: null },
     });
-    if (status === "ouvert") {
-      await tellReopened(tx, ctx, before, before.title);
-      // Leur alerte s'était éteinte avec la réparation : les autres responsables apprennent que la panne est revenue (C06-090).
-      await tellIssue(
-        tx,
-        ctx,
-        { id: before.id, title: before.title, severity: before.severity as IssueSeverity },
-        { name: before.equipmentName, establishmentId: before.establishmentId },
-        "rouverte",
-        before.reportedBy,
-      );
-    }
+    if (status === "ouvert") await tellBack(tx, ctx, before, before.title);
     return row!;
   });
 }
