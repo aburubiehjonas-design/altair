@@ -10,7 +10,7 @@ const ECRANS = [
   "src/app/(app)/plateforme/phototheque/etat.ts",
   "src/app/(app)/plateforme/phototheque/uploader.tsx",
   "src/app/(app)/haccp/importer/import-form.tsx",
-  "src/app/(app)/haccp/tracabilite/burst-form.tsx",
+  "src/app/(app)/haccp/tracabilite/rafale-photos.ts",
   "src/app/(app)/achats/mercuriales/categories/categories-etat.ts",
   "src/components/haccp/doc-strip.tsx",
 ];
