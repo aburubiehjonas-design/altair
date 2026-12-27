@@ -569,11 +569,11 @@ export async function testMail(
   }
 }
 
-/** Arrête les envois et efface le mot de passe enregistré. */
-export async function disconnectMail(ctx: AccessContext, dbx: DB = defaultDb) {
+/** Arrête les envois et efface le mot de passe enregistré. Rend le nombre d'e-mails en attente qui ne partiront pas. */
+export async function disconnectMail(ctx: AccessContext, dbx: DB = defaultDb): Promise<number> {
   assertPermission(ctx, "connect.manage");
   await requireAllEstablishments(ctx, dbx);
-  await dbx.transaction(async (tx) => {
+  return dbx.transaction(async (tx) => {
     await connexionCommuneTenue(tx, ctx.organizationId, MAIL_PROVIDER);
     // Toutes les lignes : deux propriétaires qui reliaient au même instant en laissaient deux (C12-096).
     const coupees = await tx
@@ -581,8 +581,8 @@ export async function disconnectMail(ctx: AccessContext, dbx: DB = defaultDb) {
       .set({ status: "disabled", secretEnc: null, lastError: null })
       .where(sharedConnection(ctx.organizationId))
       .returning({ id: schema.integrationConnections.id });
-    if (!coupees.length) return;
-    await tx
+    if (!coupees.length) return 0;
+    const lost = await tx
       .update(schema.emailOutbox)
       .set({ status: "echec", lastError: "Boîte déliée avant l'envoi" })
       .where(
@@ -592,13 +592,16 @@ export async function disconnectMail(ctx: AccessContext, dbx: DB = defaultDb) {
           // Ceux confiés à la boîte ALTAIR ne dépendent pas de cette boîte : ils partent quand même.
           isNull(schema.emailOutbox.via),
         ),
-      );
+      )
+      .returning({ id: schema.emailOutbox.id });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
       action: "mail.disconnect",
       entityType: "integration",
+      after: { mailsCancelled: lost.length },
     });
+    return lost.length;
   });
 }
 
@@ -1127,6 +1130,11 @@ export async function deliverAllPending(
   const o = schema.emailOutbox;
   await scrubExpiredLinks(dbx, now);
   await expireStaleMails(dbx, now);
+  try {
+    await (await import("@/lib/services/core/mail-retours")).tellAbandonedMails(now, dbx);
+  } catch (e) {
+    console.error("[mail] alerte des e-mails abandonnés", e);
+  }
   const orgs = await dbx
     .selectDistinct({ id: o.organizationId })
     .from(o)

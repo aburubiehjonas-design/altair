@@ -152,7 +152,7 @@ export function ControlCenter() {
           ))}
         </ul>
       </div>
-      <p className="mt-3 text-center text-xs text-white/45">Illustration avec des établissements fictifs.</p>
+      <p className="mt-3 text-center text-xs text-white/60">Illustration avec des établissements fictifs.</p>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { lirePage } from "../lire-page";
 import { globSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -33,7 +34,7 @@ describe("liens fixes vers une page qui dépend du restaurant", () => {
     // Connexions liste les fiches de tous les restaurants ; les campagnes du groupe s'écrivent pour tous.
     const COMMUNES = new Set(["/administration/connexions", "/marketing-aujourdhui/campagnes"]);
     const muettes = PAGES.filter((f) => !f.includes("[") && !COMMUNES.has(page(f))).filter((f) => {
-      const s = readFileSync(f, "utf8");
+      const s = lirePage(f);
       return (
         s.includes("allowAll: false") && !/EstablishmentPicker|name="e"|[sS]hell|establishments=|est\.name/.test(s)
       );

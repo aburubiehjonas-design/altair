@@ -188,26 +188,26 @@ export function RecipeImport() {
           </p>
           <ul className="divide-y divide-border rounded-xl border border-border">
             {recipes.map((r) => (
-              <li key={r.name} className="p-3">
-                <details className="group">
+              <li key={r.name} className="flex items-start gap-2 p-3">
+                {/* À côté du titre repliable, pas dedans : une case dans un bouton n'est pas annoncée. */}
+                {r.status === "ready" && (
+                  <input
+                    type="checkbox"
+                    aria-label={`Importer ${r.name}`}
+                    className="mt-0.5 h-5 w-5 shrink-0"
+                    checked={!skip.has(r.name)}
+                    onChange={(e) =>
+                      setSkip((s) => {
+                        const n = new Set(s);
+                        if (e.target.checked) n.delete(r.name);
+                        else n.add(r.name);
+                        return n;
+                      })
+                    }
+                  />
+                )}
+                <details className="group min-w-0 flex-1">
                   <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2">
-                    {r.status === "ready" && (
-                      <input
-                        type="checkbox"
-                        aria-label={`Importer ${r.name}`}
-                        className="h-5 w-5"
-                        checked={!skip.has(r.name)}
-                        onClick={(e) => e.stopPropagation()}
-                        onChange={(e) =>
-                          setSkip((s) => {
-                            const n = new Set(s);
-                            if (e.target.checked) n.delete(r.name);
-                            else n.add(r.name);
-                            return n;
-                          })
-                        }
-                      />
-                    )}
                     <span className="font-medium">{r.name}</span>
                     <span className="text-xs text-muted">
                       {fr(r.portions)} portion{Number(r.portions) > 1 ? "s" : ""}

@@ -175,7 +175,9 @@ export function repondreFeries(e: Echange, c: Cloture): Reponse | null {
   }
   if (
     compte?.genre !== "feries" &&
-    (/^(?:les )?(?:jours? )?feries?(?: (?:de |en |cette )?(?:annee|20\d\d))?$/.test(l.texte) ||
+    (/^(?:les )?(?:jours? )?feries?(?: (?:de |en |cette |l |de l )?(?:annee|an|20\d\d)(?: prochaine?)?)?$/.test(
+      l.texte,
+    ) ||
       (/(?<= |^)jours? feries?(?= |$)/.test(l.texte) &&
         /^(?:(?:j ai|on a|ai je|a t on)? ?(?:droit a )?combien|quels?|liste|les|y a|prochains?|(?:c est )?quand)/.test(
           l.texte,

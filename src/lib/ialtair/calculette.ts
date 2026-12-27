@@ -360,6 +360,24 @@ const REGLES: readonly Regle[] = [
       };
     },
   ],
+  // « Combien de temps pour rembourser un prêt de 50 000 à 1 000 par mois ? »
+  [
+    new RegExp(
+      `^(?:combien de (?:temps|mois) (?:il )?(?:me |nous )?(?:faut|faudra|faudrait)?(?: t il)? ?pour |en combien de (?:temps|mois) (?:je |on )?)?rembourser? (?:un |mon |le )?(?:credit |pret |emprunt )?(?:de )?${N}${E}? (?:a|avec|en payant|en versant) ${N}${E}? (?:par|chaque) mois(?: (?:il faut |ca prend )?combien de (?:temps|mois))?$`,
+    ),
+    (m) => {
+      if (!/combien/.test(m[0])) return null;
+      const [capital, parMois] = [lire(m[1]!), lire(m[2]!)];
+      if (parMois.isZero()) return null;
+      const n = capital.div(parMois).toDecimalPlaces(0, D.ROUND_UP);
+      const ans = n.div(12).toDecimalPlaces(1);
+      return {
+        titre: "Temps pour rembourser",
+        texte: `${dit(n)} mois${n.gte(12) ? `, soit environ ${dit(ans)} ${ans.gte(2) ? "ans" : "an"}` : ""}, sans compter les intérêts : avec un taux, il faut plus longtemps.`,
+        detail: [`${eur(capital)} ÷ ${eur(parMois)} par mois`],
+      };
+    },
+  ],
   // « Le quart de 3 200 € », « la moitié de 850 »
   [
     new RegExp(
@@ -528,10 +546,10 @@ const REGLES: readonly Regle[] = [
   // « Un plat à 15 € TTC avec 30 % de coût matière, je peux dépenser combien », « combien doit me coûter un plat vendu 20 € »
   [
     new RegExp(
-      `^(?:combien (?:doit|peut|devrait) (?:me )?couter (?:un |une |ce |mon )?(?:\\w+ ){1,2}|cout (?:matiere )?max(?:imum|imal)? (?:pour |d )(?:un |une )?(?:\\w+ ){1,2}|(?:un |une )?(?:\\w+ ){1,2})(?:vendue? |a )+${N}${E}(?: (ht|ttc))?(?: (?:avec |pour |a )${N} ?%(?: de (?:cout matiere|matiere|food cost|cout))?)?(?: (?:je |on )(?:peux|peut|dois) (?:depenser|mettre|acheter|payer) combien(?: de (?:matiere|marchandises?))?| (?:il )?doit (?:me )?couter combien)?$`,
+      `^(?:combien (?:doit|peut|devrait) (?:me )?couter (?:un |une |ce |mon )?(?:\\w+ ){1,2}|cout (?:matiere )?max(?:imum|imal)? (?:pour |d )(?:un |une )?(?:\\w+ ){1,2}|(?:un |une )?(?:\\w+ ){1,2})(?:vendue? |a )+${N}${E}(?: (ht|ttc))?(?: (?:avec |pour |a )${N} ?%(?: de (?:cout matiere|matiere|food cost|cout))?)?(?: (?:je |on )(?:peux|peut|dois) (?:depenser|mettre|acheter|payer) combien(?: de (?:matiere|marchandises?))?| (?:(?:il |ca )?(?:me )?|(?:il )?doit (?:me )?)cout(?:er|e) combien)?$`,
     ),
     (m) => {
-      const demande = /couter|cout |depenser|mettre|acheter|payer/.test(m[0]);
+      const demande = /coute|cout (?:matiere )?max|depenser|mettre|acheter|payer/.test(m[0]);
       if (!demande) return null;
       const taux = m[3] ? lire(m[3]) : BENCHMARKS.materialPct;
       const ht = m[2] === "ht" ? lire(m[1]!) : lire(m[1]!).div("1.1");

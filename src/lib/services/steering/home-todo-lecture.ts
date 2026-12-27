@@ -1,4 +1,5 @@
 /** Accueil « À faire » : ce que toutes les lectures partagent (droits, restaurants lus, lectures lancées, échecs). */
+import { dansLeDelai } from "@/lib/delai";
 import { estRefusDeDroit, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { PackCode } from "@/lib/modules/packs";
 import { todayParis } from "@/lib/web/scope";
@@ -37,7 +38,7 @@ export async function ouvrirLecture(
   /** Lance une lecture : le module compte comme lu, et un échec est retenu pour être dit à l'écran. */
   const safe = async (module: TodoModule, label: string, fn: () => Promise<TodoTask[]>): Promise<TodoTask[]> => {
     try {
-      const tasks = await fn();
+      const tasks = await dansLeDelai(fn());
       covered.add(module);
       return tasks;
     } catch (e) {

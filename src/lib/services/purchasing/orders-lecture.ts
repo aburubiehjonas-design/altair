@@ -4,6 +4,7 @@ import { stillComingFrom, hasRhythm, isDeliverable, earliestDelivery } from "@/l
 import { todayParis } from "@/lib/web/scope";
 import { francoOf, francoStatus } from "@/lib/purchasing/franco";
 import { customerRefFor } from "@/lib/services/purchasing/supplier-customer-refs";
+import { z } from "zod";
 import { sql, eq, and, isNull, inArray, desc, asc, gte, ne } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
@@ -411,6 +412,8 @@ export async function assertDeliveryDate(
   dbx: DB = defaultDb,
 ): Promise<void> {
   assertPermission(ctx, "purchases.view");
+  // Fournisseur vide : le refus nomme le champ, au lieu d'une « erreur technique » (C11-118).
+  z.string().uuid("Fournisseur obligatoire").parse(supplierId);
   const d = isoDate.parse(date);
   const today = todayParis(now);
   if (d < today) throw new OrderError("La date de livraison est passée : choisissez aujourd'hui ou plus tard.");

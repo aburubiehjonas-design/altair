@@ -20,6 +20,7 @@ import { guidesOf } from "@/lib/help/access";
 import { searchSettings, withSettings } from "@/lib/shell/settings-index";
 import { menuCategories, settingEntries } from "../menu-categories";
 import { droitManquant } from "@/lib/auth/droits-des-pages";
+import { dansLeDelai } from "@/lib/delai";
 import { hasPermission } from "@/lib/auth/permissions";
 import { Alert, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 
@@ -53,11 +54,15 @@ export default async function SearchPage({
   const raw = typeof sp.q === "string" ? sp.q : "";
   // « Voir tous » (tour 5) : une seule famille, jusqu'à 100 résultats.
   const family = searchFamily(sp.famille);
-  const found = await globalSearch(s.ctx, raw, todayParis(), db, family);
+  // Ensemble : une base lente ne fait pas attendre deux fois.
+  const [found, menu, guides] = await Promise.all([
+    globalSearch(s.ctx, raw, todayParis(), db, family),
+    menuCategories(s),
+    family ? [] : guidesOf(s),
+  ]);
   const q = found.q;
   // Audit 100/100 C-12 : les pages du menu de ce compte d'abord (même calcul que le menu : aucune page refusée).
   const central = isCentralPurchasing(s.user);
-  const menu = await menuCategories(s);
   const pages = family
     ? null
     : searchPages(
@@ -66,7 +71,7 @@ export default async function SearchPage({
         (permission) => hasPermission(s.ctx, permission as Parameters<typeof hasPermission>[1]),
         PAGES_LIMIT,
       );
-  const help = family ? null : helpGroup(found.q, await guidesOf(s));
+  const help = family ? null : helpGroup(found.q, guides);
   const groups = openSearchGroups(
     family
       ? found.groups
@@ -81,11 +86,13 @@ export default async function SearchPage({
   const more = groups.some((g) => g.more);
   const suggestion = found.incomplete
     ? null
-    : await suggestionFor(
-        s.ctx,
-        q,
-        todayParis(),
-        groups.filter((g) => g.key !== help?.key),
+    : await dansLeDelai(
+        suggestionFor(
+          s.ctx,
+          q,
+          todayParis(),
+          groups.filter((g) => g.key !== help?.key),
+        ),
       ).catch(logged("recherche-proposition", null));
   const didYouMean = suggestion && (
     <span className="mb-2 block text-base text-fg" data-search-suggestion>
