@@ -2,7 +2,12 @@
 import { notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requestMeta, requirePage } from "@/lib/auth/session";
-import { addPlatformCost, deletePlatformCost, stopPlatformCost } from "@/lib/services/platform/platform-costs";
+import {
+  addPlatformCost,
+  changePlatformCostPrice,
+  deletePlatformCost,
+  stopPlatformCost,
+} from "@/lib/services/platform/platform-costs";
 import { PlatformAccessError, PlatformActionError, isPlatformAdmin } from "@/lib/services/platform/platform";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
@@ -44,6 +49,19 @@ export async function addCostAction(_p: FormState, f: FormData): Promise<FormSta
       meta,
     ),
   );
+}
+
+export async function changeCostPriceAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(f, "Nouveau prix enregistré : les mois passés gardent l'ancien.", async (userId, meta) => {
+    const r = await changePlatformCostPrice(
+      userId,
+      str(f, "id"),
+      { amount: str(f, "amount"), from: str(f, "from") },
+      meta,
+    );
+    return r.changed ? undefined : "Aucun changement : ce prix était déjà enregistré.";
+  });
 }
 
 export async function stopCostAction(_p: FormState, f: FormData): Promise<FormState> {

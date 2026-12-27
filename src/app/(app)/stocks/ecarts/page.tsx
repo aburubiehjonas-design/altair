@@ -116,6 +116,7 @@ export default async function GapPage({
           />
         </div>
       )}
+      <h2 className="sr-only">Chiffres clés</h2>
       <div className="mb-6 grid grid-cols-2 gap-2 sm:gap-4 lg:grid-cols-3">
         <FigureCard compact figure={f.actual} />
         <FigureCard compact figure={f.theoretical} />
