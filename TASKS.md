@@ -779,6 +779,7 @@
 - [ ] Audit 360°, chantier 16, notifications, tours 106 à 108 : pointage corrigé et congé accepté puis retiré, le salarié est prévenu (C16-251, C16-252).
 - [ ] Audit 360°, chantier 16, notifications, tours 109 à 111 : bon de commande refusé par la boîte du fournisseur annoncé à l'acheteur, liens de contrôleur sans auteur affichés comme arrêtés (C16-253, C16-254).
 - [ ] Audit 360°, chantier 16, notifications, tours 112 à 114 : liste lisible jusqu'au bout au téléphone, un dessin par sujet (C16-255 à C16-257).
+- [ ] Audit 360°, chantier 16, notifications, tours 115 à 117 : alertes lues, réglées ou supprimées effacées une par une de l'écran du téléphone (C16-258).
 - [x] Notifications, lot 2 (v0.935) : un téléphone rattaché à toutes les sociétés de la personne, alerte ouverte dans la bonne société (migration 0311, K-901).
 - [x] IA.LTAIR, assistant de direction (v0.913, chantier 15 de l'audit 360°) : questions, comptes rendus, points anormaux, pistes de rentabilité, historique privé ; ciel 3D allégé.
 - [ ] IA.LTAIR : enrichir les tournures comprises avec les questions réelles (K-915).
