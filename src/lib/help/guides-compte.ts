@@ -7,7 +7,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     area: "depart",
     title: "Bien démarrer avec ALTAIR",
     steps: [
-      "Commencez par un seul module, celui qui vous fait gagner du temps tout de suite.",
+      "Commencez par une seule partie d'ALTAIR, par exemple l'hygiène ou le planning : celle qui vous aide tout de suite.",
       "Sur l'accueil, suivez les tâches proposées : chaque ligne ouvre la bonne page.",
       "Ajoutez une personne de l'équipe quand vous êtes à l'aise.",
       "Une question ? Touchez « Aide » : elle s'adapte à la page où vous êtes.",
@@ -37,7 +37,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     area: "depart",
     title: "Trouver une page ou une information",
     steps: [
-      "Touchez la loupe en haut de l'écran, ou Ctrl K sur un ordinateur.",
+      "Touchez la loupe en haut de l'écran. Sur un ordinateur, vous pouvez aussi appuyer sur Ctrl et K ensemble.",
       "Tapez quelques lettres : « frigo », « commande », le nom d'un salarié.",
       "Touchez le résultat pour l'ouvrir.",
     ],
