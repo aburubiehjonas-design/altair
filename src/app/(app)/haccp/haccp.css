@@ -239,10 +239,15 @@
   [data-haccp] .overflow-x-auto > table:not(.border-spacing-1) td:nth-child(2) { overflow-wrap: anywhere; min-width: 8rem; }
   [data-haccp] .overflow-x-auto > table:not(.border-spacing-1) td.wrap-anywhere { overflow-wrap: anywhere; }
   [data-haccp] .overflow-x-auto > table[data-serre] td:is(:first-child, :nth-child(3)) { overflow-wrap: anywhere; min-width: 6.5rem; }
+  /* Six colonnes du plan de maîtrise : « Action corrective » était coupée sur un grand iPad couché (tour 117). */
+  [data-haccp] .overflow-x-auto > table[data-serre][data-cartes="tablette"] td:nth-child(2) { min-width: 6.5rem; }
+  [data-haccp] .overflow-x-auto > table[data-serre][data-cartes="tablette"] td:nth-child(n + 4) { hyphens: auto; overflow-wrap: anywhere; min-width: 4.75rem; }
 }
 /* C01-272 : arbre de décision du plan de maîtrise sanitaire, « Résultat » visible au téléphone ; la case garde ses 44 px. */
 @media screen and (max-width: 639.98px) {
   table[data-arbre] :is(th, td) { padding-inline: 0; font-size: 0.75rem; }
+  /* Petit téléphone : « Résultat » dépassait encore de 20 px (tour 118). */
+  table[data-arbre] td:first-child { hyphens: auto; overflow-wrap: anywhere; }
 }
 /* C01-271 : même chose sur un ordinateur portable pour un registre placé à côté d'un formulaire (« Conformité » sortait du cadre). */
 @media screen and (min-width: 1280px) and (max-width: 1535.98px) {
