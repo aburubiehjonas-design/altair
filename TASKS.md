@@ -727,6 +727,7 @@
 - [x] Chantier appli Planning, tour 79 (v0.2651) : type et dates d'une demande d'absence relus au salarié, année de travers refusée.
 - [x] Chantier appli Planning, tour 84 (v0.2686) : réponse d'absence qui dit les jours déjà posés, e-mail de planning sans lien inutile pour un salarié sans accès.
 - [x] Chantier appli Planning, tours 85 et 86 (v0.2686) : « Télécharger mes données » contient la fiche, les horaires, les pointages et les demandes du salarié ; appli rejouée en entier, rien d'autre à corriger.
+- [x] Chantier appli Planning, tour 88 (v0.10350) : après une mutation, les semaines d'avant ne sont plus notées « En prêt » et suivent la publication de l'ancien restaurant ; tours 89 et 90 (relecture, appli rejouée) sans autre défaut.
 - [x] Chantier appli Planning, tours 1 à 3 (v0.891) : 171 écrans parcourus, Masse salariale rétablie pour le rôle RH, liens retenus hors ligne, envois jamais en double, cibles de 44 px au doigt.
 - [x] Chantier appli Planning, tours 4 à 6 (v0.930) : ouverture sans réseau sur le planning gardé (deux semaines), Wi-Fi sans internet, très grand texte, compte sans fiche salarié.
 - [x] Chantier appli Planning, tours 7 et 8 (v0.988) : petit téléphone et très grand texte, justificatif de transport annuel, coordonnées vérifiées, retrait d'une demande confirmé.
