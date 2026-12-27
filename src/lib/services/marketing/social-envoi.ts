@@ -542,8 +542,9 @@ export async function refreshSocialStats(
             : await facebookStats(conn, ext.id, fetcher);
         if (ext.retiree) external = sql`${external} #- ARRAY[${net}, 'retiree']::text[]`;
       } catch (e) {
-        // Retirée sur le réseau, par une personne ou par Meta : ALTAIR la disait encore « publiée » (tour 92).
-        if (e instanceof MetaError && e.gone && !ext.retiree)
+        // Retirée sur le réseau, par une personne ou par Meta : ALTAIR la disait encore « publiée » (tour 92). Une story, elle,
+        // disparaît toute seule après 24 h.
+        if (e instanceof MetaError && e.gone && !ext.retiree && r.kind !== "story")
           external = sql`jsonb_set(${external}, ARRAY[${net}, 'retiree']::text[], to_jsonb(${now.toISOString()}::text), true)`;
         if (!(e instanceof MetaError)) console.error("[réseaux sociaux] statistiques", r.id, e);
       }
