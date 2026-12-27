@@ -738,7 +738,7 @@ export function fromAbsenceRequests(
 }
 
 /** « du 04/01 » : la semaine se reconnaît à son lundi. */
-const dayMonth = (iso: string) => iso.slice(5).split("-").reverse().join("/");
+export const dayMonth = (iso: string) => iso.slice(5).split("-").reverse().join("/");
 
 /**
  * Planning pas encore publié : l'équipe ne voit pas ses horaires. Urgent si la semaine a déjà commencé, sinon à faire avant

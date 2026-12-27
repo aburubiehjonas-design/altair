@@ -5,6 +5,8 @@
 - [x] Audit 360°, chantier 04 Marketing, tours 69 à 71 (v0.2800) : demandes sans réponse, e-mails après l'heure, doublons du jour, fiches au même téléphone, publication un jour fermé, groupe à date passée (C04-304 à C04-308).
 - [x] Audit 360°, chantier 03 Achats, tours 60 à 66 (v0.2805) : allergènes à vérifier, import de mercuriale, commande validée sans e-mail, comparaison des restaurants (C03-323 à C03-332).
 - [x] v0.2811.0 : audit 360°, chantier 14, tours 82 à 87 : demandes répondues jamais perdues, nombre de comptes par filtre, journal de l'administration par dates et cliquable, saut à une catégorie de photos (C14-232 à C14-243).
+- [x] Audit 360°, chantier 08, tours 88 à 90 (v0.2812.0) : recherches combinées, fiches trouvées mot par mot, clients attendus un jour de fermeture, avoirs et papiers du même nom (C08-251 à C08-254).
+- [x] Audit 360°, chantier 08, tours 85 à 87 (v0.11950.0) : recherche dictée au téléphone, codes lus sur un papier, accueil d'une personne sans restaurant (C08-247 à C08-250).
 - [x] Audit 360°, chantier 04 Marketing, tour 68 (v0.2770) : allergie dite sans détail à qui ne lit pas la fiche (C04-302, C04-303).
 - [x] v0.2791.0 : audit 360°, chantier 13, tours 112 à 114 : pauses du site sur de très gros fichiers (C13-225), deux essais de robustesse.
 - [x] v0.2806.0 : Aide, audit 360°, tours 96 à 98 : gestes du responsable menés jusqu'au bout, huit guides complétés, 61 questions nouvelles.
