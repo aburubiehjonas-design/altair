@@ -57,6 +57,8 @@ export type PlatformCosts = {
   usage: { id: string; name: string; actions: number; emails: number }[];
 };
 
+const isOver = (c: { endedOn: string | null }, day: string) => c.endedOn !== null && c.endedOn < day;
+
 export async function platformCosts(
   adminUserId: string,
   today: string = todayParis(),
@@ -82,17 +84,20 @@ export async function platformCosts(
     const restaurants = Number((open.rows[0] as { n?: unknown } | undefined)?.n ?? 0);
     const total = monthTotal(rows, month);
     return {
-      lines: rows.map((r) => ({
-        id: r.id,
-        label: r.label,
-        category: r.category,
-        amount: r.amount,
-        period: r.period === "an" ? "an" : "mois",
-        startedOn: r.startedOn,
-        endedOn: r.endedOn,
-        active: activeOn(r, today),
-        monthly: monthlyCost(r),
-      })),
+      // Ce qui se paie encore d'abord : chaque nouveau prix laisse une ligne arrêtée (C14-217).
+      lines: [...rows]
+        .sort((a, b) => Number(isOver(a, today)) - Number(isOver(b, today)))
+        .map((r) => ({
+          id: r.id,
+          label: r.label,
+          category: r.category,
+          amount: r.amount,
+          period: r.period === "an" ? "an" : "mois",
+          startedOn: r.startedOn,
+          endedOn: r.endedOn,
+          active: activeOn(r, today),
+          monthly: monthlyCost(r),
+        })),
       month,
       total,
       yearly: monthlyRate(rows, today)?.mul(12) ?? null,

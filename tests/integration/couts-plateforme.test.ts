@@ -143,9 +143,12 @@ describe("coûts d'ALTAIR", () => {
     expect(await change()).toEqual({ changed: false });
     await expect(change({ amount: "70" })).rejects.toThrow("déjà arrêté");
     const c = await platformCosts(A.userId, TODAY);
-    expect(c.lines.map((l) => [l.startedOn, l.endedOn]).sort()).toEqual([
-      ["2026-10-01", "2026-12-15"],
+    // C14-217 : ce qui est arrêté passe à la fin, même commencé plus récemment.
+    await addPlatformCost(A.userId, cost({ label: "Ancien domaine", amount: "0", startedOn: "2025-01-01" }));
+    expect((await platformCosts(A.userId, TODAY)).lines.map((l) => [l.startedOn, l.endedOn])).toEqual([
       ["2026-12-16", null],
+      ["2025-01-01", null],
+      ["2026-10-01", "2026-12-15"],
     ]);
     // 15 jours à 31 € et 16 jours à 62 € par mois de 31 jours.
     expect(c.months.at(-1)!.total!.toFixed()).toBe("47.00");
