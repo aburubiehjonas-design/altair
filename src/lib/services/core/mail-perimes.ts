@@ -2,7 +2,8 @@
  * E-mails restés en file (boîte coupée, Gmail en panne) dont le sujet est passé entre-temps : ils partaient encore pendant
  * 7 jours. Réglés juste avant l'envoi, avec le motif dans « Derniers e-mails » (C16-176 à C16-181) :
  * - bon de commande : la commande a été annulée, livrée ou rouverte, ou son jour de livraison est passé ;
- * - réservation : le jour et l'heure du client sont passés ;
+ * - réservation : le jour et l'heure du client sont passés, ou elle a été annulée ou modifiée depuis (C16-285) ;
+ * - planning : une version plus récente de la même semaine suit, ou est déjà partie (C16-286) ;
  * - document à signer : demande annulée, déjà signée ou refusée, expirée, ou lien remplacé par un plus récent ;
  * - invitation et nouveau mot de passe : lien déjà utilisé, remplacé ou expiré ;
  * - dossier de contrôle : l'accès du contrôleur a été coupé ou a expiré ; celui qui l'a donné l'apprend (C16-183) ;
@@ -17,6 +18,8 @@ const O = schema.emailOutbox;
 export const PAST_REASON = {
   order: "Commande annulée, déjà livrée ou date de livraison passée avant l'envoi : cet e-mail n'est pas parti.",
   booking: "Date de la réservation passée avant l'envoi.",
+  bookingChanged: "Réservation annulée ou modifiée avant l'envoi : ce qu'annonçait cet e-mail n'était plus vrai.",
+  planning: "Planning changé avant l'envoi : le salarié reçoit seulement la version la plus récente.",
   link: "Lien déjà utilisé, remplacé ou expiré avant l'envoi : l'e-mail n'aurait plus servi.",
   code: "Code expiré avant l'envoi : la personne doit en redemander un.",
 } as const;
@@ -24,6 +27,19 @@ export const PAST_REASONS: readonly string[] = Object.values(PAST_REASON);
 
 // Même empreinte que hashToken (auth.ts) : le lien lui-même n'est jamais gardé ailleurs que dans l'e-mail.
 const linkHash = sql`encode(sha256(convert_to(substring(${O.text} from '#jeton=([A-Za-z0-9_-]+)'), 'UTF8')), 'hex')`;
+
+/** E-mails qui disent où en est une réservation : seul le dernier compte. */
+const BOOKING_STATE = ["reservation_confirmation", "reservation_demande", "reservation_modification"] as const;
+/** Un e-mail plus récent sur le même sujet attend aussi, ou est déjà parti. */
+const newer = (kinds: readonly string[], same: SQL) => sql`exists (select 1 from ${O} o2
+  where o2.organization_id = ${O.organizationId} and o2.created_at > ${O.createdAt} and o2.status in ('en_attente', 'envoye')
+    and o2.kind in (${sql.join(
+      kinds.map((k) => sql`${k}`),
+      sql`, `,
+    )}) and lower(o2.to_email) = lower(${O.toEmail}) and ${same})`;
+/** « Planning modifié au Port : semaine du… » et « Votre planning au Port de la semaine du… » parlent de la même semaine. */
+const weekOf = (subject: SQL) =>
+  sql`replace(regexp_replace(${subject}, '^(Votre planning|Planning modifié|Planning retiré)', ''), ' : semaine du', ' de la semaine du')`;
 
 /** Marque « en échec » les e-mails dont le sujet est passé. Rend leur nombre. */
 export async function dropPastMails(organizationId: string, dbx: DB, now: Date): Promise<number> {
@@ -71,6 +87,27 @@ export async function dropPastMails(organizationId: string, dbx: DB, now: Date):
         ),
       ),
       PAST_REASON.booking,
+    )) +
+    // Le lien « gérer ma réservation » dit de laquelle parle l'e-mail. L'annulation, elle, part toujours.
+    (await drop(
+      and(
+        inArray(O.kind, [...BOOKING_STATE]),
+        sql`exists (select 1 from ${schema.reservations} r where r.organization_id = ${O.organizationId}
+          and lower(r.email) = lower(${O.toEmail}) and position('/ma-reservation/' || r.manage_token in ${O.text}) > 0
+          and (r.status = 'annulee' or ${newer(BOOKING_STATE, sql`position('/ma-reservation/' || r.manage_token in o2.text) > 0`)}))`,
+      ),
+      PAST_REASON.bookingChanged,
+    )) +
+    // Même adresse, même prénom (une adresse peut servir à deux personnes), même restaurant et même semaine.
+    (await drop(
+      and(
+        eq(O.kind, "planning"),
+        newer(
+          ["planning"],
+          sql`split_part(o2.text, E'\\n', 1) = split_part(${O.text}, E'\\n', 1) and ${weekOf(sql`o2.subject`)} = ${weekOf(sql`${O.subject}`)}`,
+        ),
+      ),
+      PAST_REASON.planning,
     )) +
     (await drop(
       and(
