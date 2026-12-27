@@ -27,6 +27,15 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
     /^(?:est ce que )?((?:la |le )?(semaine|mois) prochaine?) (sera|va etre) (.+) que (?:celle|celui) ci$/,
     (m) => `${m[1]} ${m[3]} ${m[4]} que ${m[2] === "mois" ? "ce mois ci" : "cette semaine"}`,
   ],
+  // « Ma marge sera de combien en avril ? », « salaires de la semaine prochaine » : ce chiffre-là, et non les ventes (CA15-149).
+  [
+    /^(?:ma |mon |mes |la |le |les )?(marge(?: brute)?|cout matiere|ratio (?:de |du )?personnel|masse salariale|salaires?|ticket moyen) (?:sera|seront|va etre|vont etre) (?:de |a )?combien( .+)?$/,
+    (m) => `${m[1]}${m[2] ?? ""}`,
+  ],
+  [
+    /^(?:les |mes )?(?:salaires|paies?|payes?) (?:de |pour )((?:la |le |l )?(?:semaine|mois|trimestre|semestre|annee) prochaine?)$/,
+    (m) => `masse salariale ${m[1]}`,
+  ],
   // « Combien vais-je faire au premier trimestre ? » : le verbe à l'endroit.
   [
     /^combien (vais|va|allons) (?:je|t on|nous) (.+)$/,

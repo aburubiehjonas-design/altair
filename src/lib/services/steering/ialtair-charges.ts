@@ -6,6 +6,7 @@ import { evolution, minuscule, valeur } from "@/lib/ialtair/reponse";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import {
   type Demande,
+  aVenir,
   moisEntierDe,
   type Reponseur,
   absent,
@@ -17,7 +18,7 @@ import {
   LIGNES_MAX,
   lienPeriode,
 } from "@/lib/services/steering/ialtair-commun";
-import { resultats } from "@/lib/services/steering/ialtair-resultat";
+import { pasEncoreConnu, resultats } from "@/lib/services/steering/ialtair-resultat";
 import { comparable, PAR_RAPPORT_A_L_AN, douteux, manque } from "@/lib/services/steering/ialtair-finance-commun";
 import { posteRetire, chargeDite } from "@/lib/services/steering/ialtair-postes";
 
@@ -210,6 +211,23 @@ export const charges: Reponseur = async (d) => {
       aSavoir: [...pasRecues, ...manque(r)],
       liens: [lienPeriode(d, "/finance/charges", "Voir les charges", p)],
     });
+  // « Quelles charges fixes l'année prochaine ? » : ce qui est déjà noté n'est pas tout ce qu'il y aura à payer (CA15-149).
+  const plusTard = aVenir(d, p);
+  const situer = rows.length
+    ? null
+    : await pasEncoreConnu(d, p, "vos charges", (m) => {
+        const la = m.chargesByCategory.filter((x) => (dite ? dite[1].test(normaliser(x.label)) : true));
+        const vues = dite
+          ? la
+          : fixes
+            ? la.filter((x) => isFixedCategory(x.category))
+            : variables
+              ? la.filter((x) => VARIABLE_CATEGORIES.includes(x.category))
+              : la;
+        if (retire || !vues.length) return null;
+        const de = dite ? minuscule(vues[0]!.label) : `charges${fixes ? " fixes" : variables ? " variables" : ""}`;
+        return `${formatEUR(Money.sum(vues.map((x) => Money.of(x.amountHt))))} HT de ${de}`;
+      });
   return blocChiffres("charges", d, p, {
     ...(retire
       ? { titre: `Charges${fixes ? " fixes" : ""} hors ${retire.dit}` }
@@ -219,15 +237,17 @@ export const charges: Reponseur = async (d) => {
           ? { titre: "Charges variables" }
           : {}),
     texte: rows.length
-      ? fixes || variables || retire
-        ? `${fixesPar}${parCouvert}${formatEUR(total!)} HT de charges ${[fixes ? "fixes" : variables ? "variables" : "", retire ? `hors ${retire.dit}` : ""].filter(Boolean).join(" ")}. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
-        : `${seule ? "" : fixesPar}${parCouvert}${seule}${part}${seule || parCouvert ? "Toutes charges : " : ""}${valeur(r.chargesHt)}${seule || parCouvert ? "" : " de charges"}.${ecart && !seule ? ` C'est ${ecart}.` : ""} La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
-      : "Aucune charge n'est connue sur cette période.",
+      ? `${plusTard ? "Cette période n'a pas commencé : voici seulement ce qui est déjà noté, d'autres charges viendront. " : ""}${
+          fixes || variables || retire
+            ? `${fixesPar}${parCouvert}${formatEUR(total!)} HT de charges ${[fixes ? "fixes" : variables ? "variables" : "", retire ? `hors ${retire.dit}` : ""].filter(Boolean).join(" ")}. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
+            : `${seule ? "" : fixesPar}${parCouvert}${seule}${part}${seule || parCouvert ? "Toutes charges : " : ""}${valeur(r.chargesHt)}${seule || parCouvert ? "" : " de charges"}.${ecart && !seule ? ` C'est ${ecart}.` : ""} La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
+        }`
+      : (situer ?? "Aucune charge n'est connue sur cette période."),
     ...(bouge ? { points: [`${ligne!.label} ${bouge}.`] } : {}),
     chiffres: rows.length && !fixes && !variables && !retire ? [k("chargesHt", true)] : [],
     ...(fixes || variables || retire ? { sources: r.chargesHt.sources } : {}),
     certitude: rows.length
-      ? (douteux(r) && !fixes) || (dite && !ligne) || attendues.length
+      ? (douteux(r) && !fixes) || (dite && !ligne) || attendues.length || plusTard
         ? "partielle"
         : "sure"
       : "absente",

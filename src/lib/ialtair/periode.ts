@@ -195,10 +195,36 @@ function enChiffres(texte: string): string {
     .replace(new RegExp(`(?<= \\d{1,2}(?:er)? et (?:le )?)(${LETTRES})(?= (?:${M})(?: |$))`), n);
 }
 
+const prochain = (_: string, mot: string) =>
+  `${mot} ${mot === "semaine" || mot === "annee" ? "prochaine" : "prochain"}`;
+const DUREE_DITE = `mois|semaine|annee|an|trimestre|semestre|ete|hiver|printemps|automne|${J}`;
+const PROCHAIN_AVANT = new RegExp(`(?<= |^)prochaine? (${DUREE_DITE})(?= |$)`);
+const A_VENIR = new RegExp(
+  `(?<= |^)(?<!(?:\\d|deux|trois|quatre|cinq|six|douze) )(mois|semaine|annee|trimestre|semestre|week end) (?:a venir|qui (?:arrive|vient))(?= |$)`,
+);
+
 export function lirePeriode(texte: string, today: string, futur = false): PeriodeLue | null {
   // « Du premier au quinze novembre » : les nombres écrits en lettres.
   const chiffres = enChiffres(texte);
   if (chiffres !== texte) return lirePeriode(chiffres, today, futur);
+  // « Le prochain trimestre », « le trimestre à venir » : le trimestre prochain, et non celui en cours (CA15-148).
+  const apres = texte
+    .replace(PROCHAIN_AVANT, prochain)
+    .replace(A_VENIR, prochain)
+    .replace(
+      /(?<= |^)(\d+|deux|trois|quatre|six) (jours|semaines|mois) (?:a venir|qui (?:arrivent|viennent))(?= |$)/,
+      "$1 prochains $2",
+    );
+  if (apres !== texte) return lirePeriode(apres, today, futur);
+  // « Le prochain week-end », « le prochain Noël » : le plus proche à venir.
+  const auPlusTot = texte.replace(
+    /(?<= |^)prochaine? (?=(?:week end|noel|paques|pentecote|ascension|nouvel an|jour de l an|14 juillet|8 mai|toussaint|saint valentin)(?= |$))/,
+    "",
+  );
+  if (auPlusTot !== texte) return lirePeriode(auPlusTot, today, true);
+  // « L'été prochain » : la saison qui vient.
+  const sansProchain = texte.replace(/(?<= |^)(?:cet |l )?(ete|hiver|printemps|automne) prochain(?= |$)/, "l $1");
+  if (sansProchain !== texte) return lirePeriode(sansProchain, today, true);
   // « Samedi soir prochain » : samedi prochain. « Décembre dernier », en décembre : celui de l'an dernier.
   const remis = texte
     .replace(new RegExp(`(?<= |^)(${J}) (midi|soir) (prochain|dernier)(?= |$)`), "$1 $3 $2")

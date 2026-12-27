@@ -410,4 +410,46 @@ describe("une question au futur ne répond jamais sur une période finie (CA15-1
   });
   it("les produits ne se prévoient pas, et c'est dit", async () =>
     expect((await seul("Quel plat se vendra le mieux en janvier ?")).texte).toMatch(/^Je ne prévois pas ce détail/));
+  // CA15-148 : « prochain » avant le nom se lit comme après.
+  it.each([
+    ["CA du prochain trimestre", "1er janvier au 31 mars 2027"],
+    ["CA du trimestre à venir", "1er janvier au 31 mars 2027"],
+    ["La paie du prochain trimestre", "1er janvier au 31 mars 2027"],
+    ["Combien coûteront les salaires au prochain semestre ?", "1er janvier au 30 juin 2027"],
+    ["CA du semestre dernier", "1er janvier au 30 juin 2026"],
+    ["CA du prochain week-end", "26 au 27 décembre 2026"],
+    ["Mon bénéfice au prochain trimestre ?", "1er janvier au 31 mars 2027"],
+  ])("%s : %s", async (q, dit) => expect((await seul(q)).portee).toContain(dit));
+  // CA15-149 : seules les ventes sont prévues, la réponse le dit au lieu de donner un autre chiffre.
+  it.each([
+    ["Ma marge sera de combien en avril ?", "marge", "Je ne prévois pas la marge"],
+    ["Mon coût matière sera de combien en avril ?", "matiere", "Je ne prévois pas le coût des marchandises"],
+    ["Quelles charges fixes l'année prochaine ?", "charges", "Je ne prévois pas vos charges"],
+    ["Mon loyer le mois prochain", "charges", "Je ne prévois pas vos charges"],
+  ])("%s", async (q, sujet, dit) => {
+    const b = await seul(q);
+    expect(b.sujet).toBe(sujet);
+    expect(b.portee).toContain("2027");
+    expect(b.texte).toContain(dit);
+    expect(b.certitude).toBe("absente");
+  });
+  it("une charge déjà notée sur l'année qui vient n'est pas tout ce qu'il y aura à payer", async () => {
+    const site = (await db.select().from(schema.establishments)).find((e) => e.organizationId === A.org.id)!;
+    await createExpense(A.ctx, {
+      establishmentId: site.id,
+      category: "insurance",
+      label: "Charge fictive",
+      periodStart: "2027-01-01",
+      periodEnd: "2027-12-31",
+      amountHt: "933.24",
+      vatRate: "0",
+      dataStatus: "real_unvalidated",
+    } as never);
+    const b = await seul("Quelles charges fixes l'année prochaine ?");
+    expect(plat(b.texte)).toMatch(/^Cette période n'a pas commencé : voici seulement ce qui est déjà noté/);
+    expect(plat(b.texte)).toContain("933,24 €");
+    expect(b.certitude).toBe("partielle");
+  });
+  it("les salaires de la semaine prochaine ne sont pas les ventes prévues", async () =>
+    expect((await seul("Salaires de la semaine prochaine")).sujet).toBe("personnel"));
 });
