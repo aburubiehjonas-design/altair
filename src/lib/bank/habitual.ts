@@ -242,9 +242,12 @@ const listed = (dates: string[]) =>
  * Flux prévus et sorties habituelles de la même catégorie (C19-249, C19-258). Un flux qui revient remplace l'habitude à
  * partir de son premier mois. Un flux « une seule fois » ne la remplace que ce mois-là, s'il en a à peu près le montant ET
  * la date. Une prime, ou un 13e mois à une autre date, s'ajoute. Dans le doute, l'écran dit ce qui a été compté.
+ * `unreadFrom` : premier jour pas encore lu en banque (`plannedFlows`), un flux saisi depuis ce jour compte encore.
  */
-export function plannedOver(plans: readonly PlannedOutflow[], today: string, end: string) {
-  const live = plans.filter((p) => p.category && Money.of(p.amount).isNegative() && occurrences(p, today, end).length);
+export function plannedOver(plans: readonly PlannedOutflow[], today: string, end: string, unreadFrom = today) {
+  const live = plans.filter(
+    (p) => p.category && Money.of(p.amount).isNegative() && occurrences(p, unreadFrom, end).length,
+  );
   const keyOf = (category: string, date: string) => monthStart(addDays(date, -shiftOf(category as BankCategory)));
   /** Premier mois couvert par un flux qui revient, par catégorie. */
   const since = new Map<string, string>();
