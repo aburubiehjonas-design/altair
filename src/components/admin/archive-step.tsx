@@ -11,7 +11,7 @@ import { Download, CheckCircle2 } from "lucide-react";
 const EVERY_MS = 4000;
 const FOR_MS = 15 * 60_000;
 
-export function ArchiveStep({ archivedAt }: { archivedAt: string | null }) {
+export function ArchiveStep({ archivedAt, ancienne = false }: { archivedAt: string | null; ancienne?: boolean }) {
   const router = useRouter();
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const waiting = startedAt !== null && !archivedAt;
@@ -35,6 +35,11 @@ export function ArchiveStep({ archivedAt }: { archivedAt: string | null }) {
           {waiting
             ? "Téléchargement en cours : la suite s'ouvre quand il est terminé."
             : "Gardez une copie : registre du personnel, paie et HACCP se conservent plusieurs années."}
+        </p>
+      )}
+      {ancienne && (
+        <p className="text-sm text-warning" data-archive-ancienne>
+          Ce qui a été saisi depuis n&apos;est pas dedans : téléchargez-la à nouveau pour tout garder.
         </p>
       )}
       <a
