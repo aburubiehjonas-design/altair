@@ -257,6 +257,13 @@ function ActionsModele({ employeeId, m }: { employeeId: string; m: DocModel }) {
   );
 }
 
+/** Le modèle choisi reste dans la liste quoi qu'on cherche ensuite : caché, il ne partait plus avec le formulaire (C12-291). */
+export const modelesAffiches = <T extends Pick<DocModel, "value" | "label" | "detail">>(
+  models: T[],
+  q: string,
+  value: string,
+) => models.filter((x) => x.value === value || trouve(`${x.label} ${x.detail}`, q));
+
 export function GenerateDocumentForm({
   employeeId,
   models,
@@ -279,7 +286,7 @@ export function GenerateDocumentForm({
   const m = models.find((x) => x.value === value) ?? null;
   const [title, setTitle] = useState("");
   const [cat, setCat] = useState("autre");
-  const shown = useMemo(() => models.filter((x) => trouve(`${x.label} ${x.detail}`, q)), [models, q]);
+  const shown = useMemo(() => modelesAffiches(models, q, value), [models, q, value]);
   // v0.286 : signature et tampon de l'employeur à placer avant de signer (documents qui ont une colonne « Pour la Société »).
   const signs = !!m && !!marks && (!!marks.signature || !!marks.stamp) && m.kind !== "releve_heures";
   const pick = (v: string) => {

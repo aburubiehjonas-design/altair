@@ -151,7 +151,7 @@ function FicheLue({ r, checked, onCheck }: { r: Fiche; checked: boolean; onCheck
 
 /** Ce qui sera créé, fiche par fiche, et le bouton qui importe. */
 export function ApercuFiches({ plan, etat }: { plan: RecipeImportPlan; etat: ImportFiches }) {
-  const { skip, setSkip, pending, doImport } = etat;
+  const { skip, setSkip, pending, doImport, failure } = etat;
   // Ce qui bloque d'abord : dans un fichier de 100 fiches, la seule à corriger se perdait au milieu des autres.
   const recipes = [...plan.recipes].sort((x, y) => Number(y.status === "blocked") - Number(x.status === "blocked"));
   const ready = plan.recipes.filter((r) => r.status === "ready" && !skip.has(r.name)).length;
@@ -203,6 +203,7 @@ export function ApercuFiches({ plan, etat }: { plan: RecipeImportPlan; etat: Imp
             : "Aucune fiche prête : corrigez les lignes signalées dans votre fichier, puis relisez-le."}
         </p>
       )}
+      {failure && <Alert tone="danger" title={failure} />}
       <Button type="button" onClick={doImport} disabled={pending || !ready}>
         <CheckCircle2 className="h-4 w-4" /> Importer {ready} fiche{ready > 1 ? "s" : ""}
       </Button>

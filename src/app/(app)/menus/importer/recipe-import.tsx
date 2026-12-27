@@ -40,7 +40,12 @@ export function RecipeImport() {
           accept=".xlsx,.csv,.txt"
           className="sr-only"
           aria-label="Fichier de fiches techniques"
-          onChange={(e) => preview(e.target.files?.[0] ?? null)}
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            // Champ vidé : le même fichier corrigé puis rechoisi doit être relu, le navigateur ne disait rien (C12-289).
+            e.target.value = "";
+            if (f) preview(f);
+          }}
         />
         <Button type="button" onClick={() => input.current?.click()} disabled={pending}>
           <Upload className="h-4 w-4" /> {file ? "Changer de fichier" : "Choisir le fichier"}
@@ -56,6 +61,8 @@ export function RecipeImport() {
           type="checkbox"
           className="mt-0.5 h-5 w-5"
           checked={createMissing}
+          // Changée pendant l'import, la case relançait un aperçu qui remplaçait le résultat (C12-292).
+          disabled={pending && importing}
           onChange={(e) => {
             setCreateMissing(e.target.checked);
             if (file) preview(file, e.target.checked);

@@ -13,6 +13,8 @@ export function useImportFiches() {
   const [skip, setSkip] = useState<Set<string>>(new Set());
   const [pending, start] = useTransition();
   const [importing, setImporting] = useState(false);
+  /** Import qui n'a pas abouti : l'aperçu et les fiches décochées restent à l'écran (C12-290). */
+  const [failure, setFailure] = useState<string | null>(null);
   const form = (f: File, missing: boolean) => {
     const fd = new FormData();
     fd.append("file", f);
@@ -22,6 +24,7 @@ export function useImportFiches() {
   const preview = (f: File | null, missing = createMissing) => {
     setFile(f);
     setSkip(new Set());
+    setFailure(null);
     if (!f) {
       setState({ status: "idle" });
       return;
@@ -29,23 +32,33 @@ export function useImportFiches() {
     setImporting(false);
     const refus = envoiRefuse([f]);
     if (refus) return setState({ status: "error", message: refus });
+    const fd = form(f, missing);
     start(async () =>
       setState(
-        await envoiSansCoupure(previewRecipeImportAction(form(f, missing)), {
-          status: "error" as const,
-          message: MESSAGE_COUPURE,
-        }),
+        await envoiSansCoupure(
+          previewRecipeImportAction(fd),
+          { status: "error" as const, message: MESSAGE_COUPURE },
+          fd,
+        ),
       ),
     );
   };
   const doImport = () => {
     if (!file || state.status !== "preview") return;
     setImporting(true);
+    setFailure(null);
     const fd = form(file, createMissing);
     for (const r of state.plan.recipes) if (r.status === "ready" && !skip.has(r.name)) fd.append("only", r.name);
-    start(async () =>
-      setState(await envoiSansCoupure(importRecipesAction(fd), { status: "error" as const, message: MESSAGE_COUPURE })),
-    );
+    start(async () => {
+      const r = await envoiSansCoupure(
+        importRecipesAction(fd),
+        { status: "error" as const, message: MESSAGE_COUPURE },
+        fd,
+      );
+      setImporting(false);
+      if (r.status === "error") setFailure(r.message);
+      else setState(r);
+    });
   };
   return {
     input,
@@ -57,6 +70,7 @@ export function useImportFiches() {
     setSkip,
     pending,
     importing,
+    failure,
     preview,
     doImport,
   };
