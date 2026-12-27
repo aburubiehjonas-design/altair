@@ -7144,7 +7144,7 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
-    si: [mots("reduire|diminuer|raccourcir|changer|modifier|allonger"), mots("heures d ouverture")],
+    si: [mots("raccourcir"), mots("l ouverture du restaurant")],
     sauf: mots("combien|google|page"),
     dit: {
       titre: "Changer ses heures d'ouverture",

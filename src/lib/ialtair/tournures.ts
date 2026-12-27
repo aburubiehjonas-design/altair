@@ -2171,6 +2171,10 @@ const TROIS_MOIS = new RegExp(
 /** Des questions entières reposées avant toute lecture : le calcul, les limites et l'Aide les lisent aussi avec ces mots. */
 const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
   [
+    /^(?:(?:je (?:veux|voudrais|pense|vais|peux|dois)|on (?:va|peut|doit)|faut il|comment) )?(?:reduire|diminuer|raccourcir) (?:mes |les |nos |l )?(?:(?:heures|horaires?) d )?ouverture$/,
+    "raccourcir l ouverture du restaurant",
+  ],
+  [
     /^(?:une |la |deux |des |les )?(?:tables?|clients?|clientes?) (?:se plaint|se plaignent|rale|ralent) (?:du |de )froid$/,
     "des clients ont froid",
   ],
