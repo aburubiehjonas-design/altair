@@ -5,7 +5,8 @@
  * proches d'une ligne en cases, puis les cases en colonnes grâce aux couloirs vides qui traversent le tableau. Rien
  * n'est deviné : un mot n'est jamais perdu, et un nombre n'est écrit comme nombre que si son écriture est sans ambiguïté.
  */
-import { height, toRows, type Cell, type PlacedWord, type Row } from "./rows";
+import { compteur, type Morceaux } from "@/lib/files/par-morceaux";
+import { height, numeric, toRows, type Cell, type PlacedWord, type Row } from "./rows";
 import { gridText, ruledTables, type Rules } from "./ruled";
 
 export type { PlacedWord };
@@ -147,10 +148,32 @@ function joinAiry(groups: Row[][]): Row[][] {
   return out;
 }
 
+/**
+ * Ligne d'un paragraphe justifié : ses espaces, toutes égales, sont si larges que chaque mot formait une case. Une ligne de
+ * tableau a des blancs inégaux, ou des nombres. Règle pure.
+ */
+function unspread(r: Row): Row {
+  const [first, ...rest] = r.cells;
+  if (rest.length < 5 || !first) return r;
+  const gaps = rest.map((c, i) => c.x0 - r.cells[i]!.x1);
+  const [least, most] = [Math.min(...gaps.slice(0, 500)), Math.max(...gaps.slice(0, 500))];
+  const words = r.cells.filter((c) => c.words.length === 1 && /\p{L}{2}/u.test(c.text)).length;
+  if (gaps.length > 500 || most > 1.5 * height(r) || most - least > 0.2 * height(r) || words < 0.7 * r.cells.length)
+    return r;
+  if (r.cells.some((c) => c.words.some((w) => w.opens))) return r;
+  const cell = {
+    x0: first.x0,
+    x1: rest.at(-1)!.x1,
+    text: r.cells.map((c) => c.text).join(" "),
+    words: r.cells.flatMap((c) => c.words),
+  };
+  return { ...r, cells: [cell] };
+}
+
 /** Lignes regroupées : un grand blanc sépare deux groupes, sauf dans un relevé aux lignes espacées. */
 export function rowGroups(words: PlacedWord[]): Row[][] {
   const groups: Row[][] = [];
-  for (const r of toRows(words)) {
+  for (const r of toRows(words).map(unspread)) {
     const g = groups.at(-1);
     const prev = g?.at(-1);
     if (g && prev && r.y0 - prev.y1 < 1.6 * height(prev)) g.push(r);
@@ -172,7 +195,10 @@ function freeGrids(words: PlacedWord[]): { grid: string[][]; table: boolean }[] 
     const grid = g.map((r) => {
       const line: string[] = [];
       for (const c of r.cells) {
-        const i = columnOf(c, cols);
+        let i = columnOf(c, cols);
+        // Deux nombres au même endroit, le second débordant sur une colonne encore libre : c'est la sienne.
+        const next = cols[i + 1];
+        if (line[i] && next && next[0] < c.x1 && numeric(line[i]!) && numeric(c.text)) i++;
         while (line.length <= i) line.push("");
         line[i] = line[i] ? sideBySide(line[i]!, c.text) : c.text;
       }
@@ -203,18 +229,70 @@ export function pageGrid(words: PlacedWord[], rules?: Rules): { grid: string[][]
   };
 }
 
+/** Ce que vaut la virgule d'un document : décimales à la française, milliers à l'anglaise, ou rien qui le dise. */
+export type NumberStyle = "virgule" | "point" | "inconnu";
+
+/** Case entière à la française : « 12,50 », « 0,250 », « 1 234,56 € ». */
+const FRENCH =
+  /^[-−(]?\s?(?:\d{1,3}(?:[ .\u00a0\u202f]\d{3})+,\d+|\d+,(?:\d{1,2}|\d{4,})|0,\d+)\s?(?:€|EUR|%|kg|g|L|cl)?\)?$/i;
+/** Case entière à l'anglaise, sans équivoque : « 1,234.56 », « 12,345,678 », « $12.50 ». Jamais « 1.2 » ni « 5.5 % ». */
+const ENGLISH =
+  /^[-−(]?\s?(?:[$£]\s?\d[\d,]*\.\d{2}|[$£]?\s?\d{1,3}(?:,\d{3})+\.\d+|[$£]?\s?\d{1,3}(?:,\d{3}){2,})\)?$/;
+/** Mots courants des langues qui écrivent leurs décimales avec une virgule, puis de l'anglais. */
+const COMMA_WORDS = new Set(
+  "le la les des du une et pour avec sur dans est aux tva ht ttc produit produits prix quantité qté poids montant article articles désignation référence facture unité unitaire stock livraison commande der das und für mit il di della el los".split(
+    " ",
+  ),
+);
+const POINT_WORDS = new Set("the of and for with to from by your this are not all".split(" "));
+
+/**
+ * « 4,500 » vaut quatre mille cinq cents dans un document anglais, quatre et demi en français. Seules des cases entières et
+ * sans équivoque comptent, puis la langue du texte : un titre « 1.2 Poissons » ou une TVA « 5.5 % » ne prouvent rien. Au
+ * moindre désaccord, `inconnu`. `unsure` : le document contient un nombre à trancher. Règle pure.
+ */
+export function* numberStyle(texts: Iterable<string>): Morceaux<{ style: NumberStyle; unsure: boolean }> {
+  const tired = compteur();
+  let [french, english, comma, point, unsure] = [0, 0, 0, 0, false];
+  for (const text of texts) {
+    if (tired(40 + 4 * text.length)) yield;
+    unsure ||= /^\D{0,4}[1-9]\d{0,2},\d{3}\D{0,8}$/.test(text);
+    if (text.length < 40 && FRENCH.test(text)) french++;
+    else if (text.length < 40 && ENGLISH.test(text)) english++;
+    if (/\d,\d{3}\s?kg\b/.test(text)) comma++;
+    for (const [word] of text.matchAll(/[\p{L}€]+/gu)) {
+      const w = word.toLowerCase();
+      if (COMMA_WORDS.has(w) || /[€éèêàçùœ]/.test(w)) comma++;
+      else if (POINT_WORDS.has(w)) point++;
+    }
+  }
+  const language = point >= 3 && point >= 3 * comma ? "point" : comma ? "virgule" : "inconnu";
+  const numbers = french && english ? null : french ? "virgule" : english ? "point" : language;
+  const agreed = numbers && (language === "inconnu" || language === numbers);
+  return { style: agreed ? numbers : "inconnu", unsure };
+}
+const EITHER = /^[-−]?\s?[1-9]\d{0,2},\d{3}(?=$|\s?(?:€|EUR)$)/;
+
+/** « 1,234.56 » ou « 12,345,678 » : à l'anglaise, sans équivoque. « 1,234 », lui, dépend du document. */
+function englishAmount(text: string): { value: string; euros: boolean } | null {
+  const m = /^(-?)\s?(\d{1,3}(?:,\d{3})+\.\d{1,2}|\d{1,3}(?:,\d{3}){2,3})$/.exec(text);
+  const value = m && m[2]!.replaceAll(",", "");
+  return value && !/^0\d/.test(value) ? { value: `${m[1]}${value}`, euros: false } : null;
+}
+
 /**
  * Nombre écrit à la française (« 1 234,56 € », « 12,5 », « 3 ») en écriture décimale (« 1234.56 »), sans passer par un
  * nombre JavaScript. null si l'écriture est ambiguë ou si c'est un code (téléphone, SIRET, « 12.345 »).
  */
-export function readAmount(text: string): { value: string; euros: boolean } | null {
+export function readAmount(text: string, style: NumberStyle = "virgule"): { value: string; euros: boolean } | null {
   const s = text
     .replace(/[\u00a0\u202f\u2009]/g, " ")
     .replace(/−/g, "-")
     .trim();
+  if (style !== "virgule" && EITHER.test(s)) return style === "point" ? readAmount(s.replace(",", "")) : null;
   const m =
     /^(-?|\+(?=[\d ]+[.,€]))\s?(\d+|\d{1,3}(?:([ .])\d{3})(?:\3\d{3})*)(?:([.,])(\d{1,6}))?(\s?(?:€|EUR))?$/.exec(s);
-  if (!m) return null;
+  if (!m) return englishAmount(s);
   const [, sign, int, group, mark, dec, unit] = m;
   const digits = int!.replace(/[ .]/g, "");
   if (/^0\d/.test(digits) || digits.length > 11) return null;
@@ -227,7 +305,7 @@ export function readAmount(text: string): { value: string; euros: boolean } | nu
 
 /** Pourcentage (« 5,5 % », « -10% ») en fraction, calculée sur l'écriture : « 0.055 ». null si ce n'en est pas un. Règle pure. */
 export function readPercent(text: string): { number: string; percent: number } | null {
-  const m = /^([-−+]?)\s?(\d{1,4})(?:[.,](\d{1,4}))?[\s\u00a0\u202f]?%$/.exec(text.trim());
+  const m = /^([-−+]?)\s?(\d{1,4})(?:[.,](\d{1,6}))?[\s\u00a0\u202f]?%$/.exec(text.trim());
   if (!m) return null;
   const [, sign, int, dec = ""] = m;
   const digits = int!.padStart(3, "0");
@@ -235,15 +313,51 @@ export function readPercent(text: string): { number: string; percent: number } |
   return { number: `${sign && sign !== "+" ? "-" : ""}${whole}.${digits.slice(-2)}${dec}`, percent: dec.length };
 }
 
+export type DateOrder = "jour" | "mois" | "inconnu";
+const DATE = /^(\d{2})\/(\d{2})\/(\d{4})$/;
+/** Part des dates sûres sous laquelle l'autre écriture est une faute de frappe, non un usage. */
+const STRAY = 0.05;
+
+/**
+ * Ordre des dates d'un document : « 06/22/2015 » ne peut être que le 22 juin, à l'américaine, et « 07/01/2015 » y est alors le
+ * 1er juillet. `inconnu` : les deux écritures se côtoient, une date sans jour au-delà de 12 y reste ambiguë. Règle pure.
+ */
+export function* dateOrder(texts: Iterable<string>): Morceaux<DateOrder> {
+  const tired = compteur();
+  let [day, month] = [0, 0];
+  for (const t of texts) {
+    if (tired(40 + t.length)) yield;
+    const m = DATE.exec(t);
+    if (!m) continue;
+    const [a, b] = [Number(m[1]), Number(m[2])];
+    if (a > 12 && b <= 12) day++;
+    else if (b > 12 && a <= 12) month++;
+  }
+  const least = STRAY * (day + month);
+  if (month <= least) return "jour";
+  return day <= least ? "mois" : "inconnu";
+}
+
+/** Date d'une case remise à l'ordre français (« 07/01/2015 » écrit à l'américaine : « 01/07/2015 ») ; null si elle est ambiguë. */
+export function frenchDate(text: string, order: DateOrder): string | null {
+  const m = DATE.exec(text);
+  if (!m) return null;
+  const [, a, b, year] = m;
+  const swapped = `${b}/${a}/${year}`;
+  if (Number(b) > 12) return order === "jour" ? null : swapped;
+  if (order === "mois") return Number(a) > 12 ? null : swapped;
+  return order === "inconnu" && Number(a) <= 12 && a !== b ? null : text;
+}
+
 /** Unités reconnues, dans l'écriture gardée à l'écran. Une liste fermée : « 12 A » ou « 3 bis » ne sont pas des mesures. */
 const UNITS =
   /^(.*\d)\s?(°C|°F|kg|mg|g|L|l|cL|cl|mL|ml|hL|hl|km|cm|mm|m|m²|m2|m³|m3|kWh|min|pers\.?|pcs|(?:€|EUR)\/(?:kg|g|L|l|h|pièce|unité|pers\.?))$/;
 
 /** Mesure (« 1,4 °C », « 0,250 kg », « 12,50 €/kg ») : un nombre, son unité affichée. null si ce n'en est pas une. Règle pure. */
-export function readMeasure(text: string): { number: string; unit: string } | null {
+export function readMeasure(text: string, style?: NumberStyle): { number: string; unit: string } | null {
   const m = UNITS.exec(text.replace(/[\u00a0\u202f\u2009]/g, " ").trim());
   // « 0,250 kg » : trois décimales sont ici sans équivoque ; « 1.250 kg » reste du texte.
-  const n = m && readAmount(m[1]!);
+  const n = m && readAmount(m[1]!, style);
   return n && !n.euros ? { number: n.value, unit: m[2]! } : null;
 }
 
@@ -255,7 +369,10 @@ const AFTER = new RegExp(`^([-−]?)\\s?(\\d.*?)\\s?(${CURRENCY})$`);
  * Montant dont la monnaie est écrite devant (« € 12,50 », « $1,234.56 »), ou autre que l'euro (« 12.50 £ ») : un nombre et sa
  * monnaie. null s'il n'y en a pas, ou si l'écriture est ambiguë (« €1,234 »). Règle pure.
  */
-export function readMoney(text: string): { number: string; unit?: string; euros?: boolean } | null {
+export function readMoney(
+  text: string,
+  style?: NumberStyle,
+): { number: string; unit?: string; euros?: boolean } | null {
   const s = text.replace(/[\u00a0\u202f\u2009]/g, " ").trim();
   const [before, after] = [BEFORE.exec(s), AFTER.exec(s)];
   const [sign, unit, digits] = before
@@ -265,7 +382,11 @@ export function readMoney(text: string): { number: string; unit?: string; euros?
   const euros = unit === "€" || unit === "EUR";
   // À l'anglaise : la virgule sépare les milliers.
   const english = /^\d{1,3}(?:,\d{3})+(\.\d{1,2})?$/.exec(digits);
-  const value = english ? (euros && !english[1] ? null : digits.replaceAll(",", "")) : readAmount(digits)?.value;
+  const value = english
+    ? euros && !english[1] && style !== "point"
+      ? null
+      : digits.replaceAll(",", "")
+    : readAmount(digits, style)?.value;
   if (!value) return null;
   const number = `${sign ? "-" : ""}${value}`;
   return euros ? { number, euros } : { number, unit };

@@ -11,6 +11,7 @@ import { loadImageSafe } from "@/lib/images/safe-image";
 import { runEngine } from "./exec";
 import { rasterRgba } from "./page-raster";
 import { streamBytes } from "./stream-bytes";
+import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 
 const N = PDFName.of;
 /** En dessous, une image ne pèse rien dans le fichier. */
@@ -106,6 +107,6 @@ export async function shrinkImages(dir: string, src: string, out: string, dpi: n
     const small = await lighter(doc, img, ppi, dpi).catch(() => null);
     if (small) doc.context.assign(ref, small);
   }
-  await writeFile(out, await doc.save({ useObjectStreams: true, updateFieldAppearances: false }));
+  await writeFile(out, await enregistrerPdf(doc, { useObjectStreams: true, updateFieldAppearances: false }));
   return true;
 }

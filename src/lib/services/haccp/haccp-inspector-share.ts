@@ -16,14 +16,16 @@
 import { randomBytes } from "node:crypto";
 import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import { hashToken } from "@/lib/services/core/auth";
-import { loadAccessContext, loadAccessContexts } from "@/lib/services/core/access";
+import { loadAccessContext } from "@/lib/services/core/access";
 import {
   MAX_ACTIVE_SHARES,
   SHARE_DURATIONS,
   ShareUnavailableError,
+  auteurValable,
+  etatDesLiens,
   shareState,
 } from "@/lib/services/compliance/compliance-share";
 import { dossierPeriodError } from "@/lib/services/haccp/haccp-dossier";
@@ -119,12 +121,6 @@ export async function createHaccpShare(
   });
 }
 
-/** Le lien agit avec les droits de son auteur : parti, ou privé du HACCP de ce restaurant, il ne s'ouvre plus. */
-const auteurValable = (author: AccessContext | null | undefined, establishmentId: string): author is AccessContext =>
-  !!author &&
-  hasPermission(author, "haccp.view") &&
-  (!author.establishmentIds || author.establishmentIds.includes(establishmentId));
-
 /** Accès contrôleur HACCP d'un établissement (les plus récents d'abord), sans jeton. */
 export async function listHaccpShares(
   ctx: AccessContext,
@@ -137,6 +133,7 @@ export async function listHaccpShares(
   const rows = await dbx
     .select({
       id: S.id,
+      scope: S.scope,
       label: S.label,
       createdBy: S.createdBy,
       createdByName: S.createdByName,
@@ -152,14 +149,7 @@ export async function listHaccpShares(
     .where(and(eq(S.organizationId, ctx.organizationId), eq(S.establishmentId, est.id), eq(S.scope, "haccp")))
     .orderBy(desc(S.createdAt))
     .limit(30);
-  const actifs = rows.filter((r) => shareState(r, now) === "actif").flatMap((r) => (r.createdBy ? [r.createdBy] : []));
-  const authors = await loadAccessContexts([...new Set(actifs)], ctx.organizationId, dbx);
-  return rows.map(({ createdBy, ...r }) => {
-    const state = shareState(r, now);
-    // C01-314 : « Actif » en vert, alors que le contrôleur lisait « Ce lien n'est plus valable ».
-    const mort = state === "actif" && !auteurValable(createdBy ? authors.get(createdBy) : null, est.id);
-    return { ...r, state: mort ? ("sans_auteur" as const) : state };
-  });
+  return etatDesLiens(rows, ctx.organizationId, est.id, now, dbx);
 }
 
 /** Coupe un accès contrôleur HACCP (il reste dans la liste, marqué « Coupé »). */
@@ -224,7 +214,7 @@ async function resolveHaccpShare(token: string, now: Date, dbx: DB) {
   )
     throw new ShareUnavailableError();
   const ctx = await loadAccessContext(share.createdBy, share.organizationId, dbx);
-  if (!auteurValable(ctx, share.establishmentId)) throw new ShareUnavailableError();
+  if (!auteurValable("haccp", ctx, share.establishmentId)) throw new ShareUnavailableError();
   return { share, ctx, period: { from: share.periodFrom, to: share.periodTo } };
 }
 

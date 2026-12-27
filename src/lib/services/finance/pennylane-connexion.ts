@@ -1,3 +1,4 @@
+import { noticeDisconnected } from "@/lib/services/account/owner-notices";
 import { eq, and, ne, isNotNull, sql, inArray } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
@@ -331,6 +332,7 @@ export async function disconnectPennylane(
         spreadsDeleted,
       },
     });
+    if (c?.secretEnc) await noticeDisconnected(tx, ctx, "pennylane", establishmentId);
     return { recordsDeleted, historyDeleted: runs.length };
   });
 }

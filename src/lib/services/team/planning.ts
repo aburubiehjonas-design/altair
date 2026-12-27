@@ -77,10 +77,11 @@ export const shiftSchema = z
       .optional()
       .transform((v) => (v === undefined || v === "" ? 0 : Number(v)))
       .refine((v) => Number.isInteger(v) && v >= 0 && v <= 240, "Pause entre 0 et 240 minutes"),
+    // Aussi long que le nom d'un horaire type, qui sert d'étiquette quand il n'en a pas (C12-252).
     tag: z
       .string()
       .trim()
-      .max(30)
+      .max(40)
       .optional()
       .nullable()
       .transform((v) => v || null),

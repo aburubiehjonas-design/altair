@@ -131,7 +131,7 @@ export function EstablishmentScope({
         <div
           className={cn(
             "grid gap-2 sm:grid-cols-2 lg:grid-cols-3",
-            ests.length > 12 && "max-h-72 overflow-y-auto py-1",
+            ests.length > 12 && "max-h-72 overflow-y-auto rounded-btn border border-border bg-surface-2 p-2",
           )}
         >
           {/* Établissements déjà donnés en tête : dans un grand groupe, ils se perdaient au milieu de la liste. */}

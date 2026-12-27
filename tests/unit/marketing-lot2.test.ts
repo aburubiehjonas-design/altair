@@ -8,7 +8,7 @@ import {
   reportMailText,
   type MonthlyReport,
 } from "@/lib/marketing/monthly-report";
-import { pageHoursFromWeek } from "@/lib/services/marketing/social-page";
+import { pageHoursFrom, pageHoursFromWeek } from "@/lib/services/marketing/social-page";
 import { auditChecks, type SeoInput } from "@/lib/seo/rules";
 import { DAYS, type WeekHours } from "@/lib/google/fiche-edit";
 
@@ -146,5 +146,23 @@ describe("score de référencement nourri par la fiche Google (MKX-10)", () => {
     const c = auditChecks(ctx).find((x) => x.code === "consistent")!;
     expect(c.ok).toBe(false);
     expect(c.advice).toContain("Aucun annuaire vérifié");
+  });
+});
+
+describe("horaires de la page Facebook, comme une personne les écrit (tour 104)", () => {
+  const midi = { mon_1_open: "12:00", mon_1_close: "14:30" };
+  it("comprend les écritures courantes", () => {
+    for (const t of ["12:00-14:30", "12h-14h30", "12h00 - 14h30", "12:00–14:30", "de 12h à 14h30", " 12H à 14H30 "])
+      expect(pageHoursFrom({ mon: t }), t).toEqual(midi);
+    for (const t of ["12:00-14:30 19:00-24:00", "12h-14h30 et 19h-0h", "12h à 14h30 / 19h à 24h"])
+      expect(pageHoursFrom({ mon: t }), t).toEqual({ ...midi, mon_2_open: "19:00", mon_2_close: "00:00" });
+    for (const t of ["", " ", "Fermé", "fermée", "-", "—"]) expect(pageHoursFrom({ mon: t }), t).toEqual({});
+  });
+  it("refuse ce qui n'est pas clair, avec la bonne raison", () => {
+    for (const t of ["12 14", "112:00-14:00", "12:00-14:30:59", "midi", "12-14-16", "1".repeat(500)])
+      expect(() => pageHoursFrom({ mon: t }), t).toThrow(/écrivez par exemple/);
+    for (const t of ["25:00-26:00", "9h-9h", "12:75-14:00"])
+      expect(() => pageHoursFrom({ mon: t }), t).toThrow(/invalide/);
+    expect(() => pageHoursFrom({ mon: "8-9 10-11 12-13" })).toThrow(/Deux plages/);
   });
 });

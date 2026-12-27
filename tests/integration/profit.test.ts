@@ -202,6 +202,16 @@ describe("Vue Bénéfice (FIN-PROFIT-001 à 004)", () => {
       (await importSalesFile(A.ctx, { establishmentId: est2, fileName: "f.csv", content: csv, today: "2026-12-03" }))
         .ok,
     ).toBe(true);
+    await createExpense(A.ctx, {
+      establishmentId: est2,
+      category: "rent",
+      label: "Loyer fictif",
+      periodStart: "2026-02-10",
+      periodEnd: "2026-02-10",
+      amountHt: "50",
+      vatRate: "20",
+      dataStatus: "real_unvalidated",
+    });
     const v = await getProfitBreakdown(
       A.ctx,
       [est2],
@@ -230,7 +240,8 @@ describe("Vue Bénéfice (FIN-PROFIT-001 à 004)", () => {
     const benefice = async () =>
       (await getProfitBreakdown(A.ctx, [est3], { from: jour, to: jour }, { granularity: "day", compare: "none" }))
         .taxes[0]!.current.annualisedProfit;
-    expect(await benefice()).toBe("365000.00");
+    // Aucune charge connue : pas de bénéfice estimé, donc pas d'impôt (C19-352).
+    expect(await benefice()).toBeNull();
     await createExpense(A.ctx, {
       establishmentId: est3,
       category: "rent",

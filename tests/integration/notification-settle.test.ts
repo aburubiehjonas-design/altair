@@ -901,4 +901,46 @@ describe("alertes réglées", () => {
     await db.delete(ME).where(eq(ME.membershipId, m!.id));
     await db.update(M).set({ allEstablishments: true }).where(eq(M.id, m!.id));
   });
+
+  it("fiche ou document du salarié supprimé : l'alerte du responsable ne reste pas « non lue » (C16-259)", async () => {
+    const E = schema.employees,
+      F = schema.employeeFiles;
+    const [e] = await db
+      .insert(E)
+      .values({
+        organizationId: org,
+        establishmentId: est,
+        firstName: "Ana",
+        lastName: "Doublon",
+        birthName: "Doublon",
+        team: "Salle",
+        registryNumber: 77,
+      })
+      .returning({ id: E.id });
+    const [f] = await db
+      .insert(F)
+      .values({
+        organizationId: org,
+        employeeId: emp,
+        category: "autre",
+        title: "Diplôme",
+        fileName: "d.pdf",
+        mime: "application/pdf",
+        size: 1,
+        sha256: "0".repeat(64),
+        data: Buffer.from("x"),
+        uploadedBy: A.userId,
+      })
+      .returning({ id: F.id });
+    await put("fiche_completee", `/equipe/${e!.id}`, "coordonnées");
+    await put("fiche_correction", `/equipe/${e!.id}`, "correction");
+    await put("fiche_correction", `/equipe/${emp}`, "autre salarié");
+    await put("document_salarie", `/equipe/${emp}?onglet=documents`, "document");
+    await settleSolvedAlerts();
+    expect((await unread()).sort()).toEqual(["autre salarié", "coordonnées", "correction", "document"]);
+    await db.delete(E).where(eq(E.id, e!.id));
+    await db.delete(F).where(eq(F.id, f!.id));
+    await settleSolvedAlerts();
+    expect(await unread()).toEqual(["autre salarié"]);
+  });
 });

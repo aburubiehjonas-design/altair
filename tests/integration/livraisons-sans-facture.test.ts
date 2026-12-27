@@ -75,4 +75,26 @@ describe("Livraisons reçues sans facture (C19-217)", () => {
     await cancelInvoice(A.ctx, { id: f.id, reason: "essai" });
     expect(await dit()).not.toBeNull();
   });
+
+  it("reçue sans prix connu : signalée avec un montant à confirmer, alors qu'elle passait inaperçue (C03-340)", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Fiable Brest SAS" });
+    const e = (await createEstablishment(A.ctx, { companyId: co.id, name: "Fiable Brest" })).id;
+    const criee = (await createSupplier(A.ctx, { name: "Criée du Port" })).id;
+    const raie = (await createProduct(A.ctx, { name: "Raie", unit: "kg", category: "food" })).id;
+    const o = (await createOrder(A.ctx, { establishmentId: e, supplierId: criee, expectedDate: "2026-11-12" })).id;
+    await saveOrderDraft(A.ctx, o, {
+      expectedDate: "2026-11-12",
+      lines: [{ itemId: raie, amount: "4", unitPriceHt: "0" }],
+    });
+    await sendOrder(A.ctx, o);
+    await receiveOrder(A.ctx, o, {
+      receivedDate: "2026-11-12",
+      lines: [
+        { lineId: (await getOrder(A.ctx, o))!.lines[0]!.line.id, receivedQuantity: "4", receivedUnitPriceHt: "0" },
+      ],
+    });
+    expect((await getOperatingResult(A.ctx, [e], nov)).operatingResult.warnings.join(" ")).toContain(
+      "1 livraison reçue sans facture (montant à confirmer : Criée du Port)",
+    );
+  });
 });

@@ -466,18 +466,28 @@ async function publishOne(
   const editing = !!p.requestedBy && !!p.replaces;
   const correcting = marked || (editing && review.replyText === p.replaces);
   if (review.replyText && !correcting) {
-    await finish("skipped", {
-      lastError: editing ? REPLY_CHANGED : "Réponse déjà enregistrée dans ALTAIR.",
-      nextAttemptAt: null,
-    });
+    // La modification d'une personne qui ne part pas lui est dite, comme un échec.
+    await finish(
+      "skipped",
+      { lastError: editing ? REPLY_CHANGED : "Réponse déjà enregistrée dans ALTAIR.", nextAttemptAt: null },
+      null,
+      null,
+      editing,
+    );
     return "skipped";
   }
   // Réponse rédigée pour une autre note (avis modifié) : jamais publiée telle quelle (la synchronisation la refait pour la nouvelle note).
   if (review.rating !== p.rating) {
-    await finish("cancelled", {
-      lastError: `Note de l'avis modifiée (${p.rating} ★ → ${review.rating} ★) : réponse non publiée.`,
-      nextAttemptAt: null,
-    });
+    await finish(
+      "cancelled",
+      {
+        lastError: `Note de l'avis modifiée (${p.rating} ★ → ${review.rating} ★) : réponse non publiée.`,
+        nextAttemptAt: null,
+      },
+      null,
+      null,
+      !!p.requestedBy,
+    );
     return "skipped";
   }
   // Mots interdits revérifiés avec les réglages du moment.
@@ -574,6 +584,7 @@ async function publishOne(
           replyOrigin: "google",
         },
         correcting ? review.replyText : null,
+        editing,
       );
       return "skipped";
     }

@@ -8,7 +8,8 @@
  * - Tarifs confidentiels : prix, TVA et totaux renvoyés seulement avec reservations.manage.
  * - Planning RH : couverts de groupe de chaque jour (team.view suffit, sans aucun prix).
  */
-import { and, asc, desc, eq, gt, gte, lt, lte, ne, notInArray, sql } from "drizzle-orm";
+import { noticeDisconnected } from "@/lib/services/account/owner-notices";
+import { and, asc, desc, eq, gt, gte, isNotNull, lt, lte, ne, notInArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, hasPermission, memberSubject, type AccessContext } from "@/lib/auth/permissions";
@@ -634,7 +635,7 @@ export async function disconnectClub(ctx: AccessContext, establishmentId: string
   assertPermission(ctx, "reservations.settings");
   await requireEstablishment(ctx, establishmentId, dbx);
   await dbx.transaction(async (tx) => {
-    await tx
+    const cut = await tx
       .update(IC)
       .set({ status: "disabled", secretEnc: null, lastError: null, autoSync: false })
       .where(
@@ -642,8 +643,10 @@ export async function disconnectClub(ctx: AccessContext, establishmentId: string
           eq(IC.organizationId, ctx.organizationId),
           eq(IC.establishmentId, establishmentId),
           eq(IC.provider, CLUB_PROVIDER),
+          isNotNull(IC.secretEnc),
         ),
-      );
+      )
+      .returning({ id: IC.id });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -651,6 +654,7 @@ export async function disconnectClub(ctx: AccessContext, establishmentId: string
       entityType: "establishment",
       entityId: establishmentId,
     });
+    if (cut.length) await noticeDisconnected(tx, ctx, "club", establishmentId);
   });
 }
 

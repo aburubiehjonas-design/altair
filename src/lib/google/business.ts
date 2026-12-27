@@ -561,6 +561,12 @@ export async function createListingPhoto(
   return name && MEDIA_RE.test(name) ? name : null;
 }
 
+/** Photo encore connue de Google (GET {name}, référence v4 media.get lue le 27/12/2026) ; 404 : elle n'est plus sur la fiche. */
+export async function getListingPhoto(token: string, mediaName: string, f: GoogleFetcher = defaultFetcher()) {
+  if (!MEDIA_RE.test(mediaName)) throw new GoogleError("Photo Google invalide.");
+  await call(token, "GET", `${GBP_V4}/${mediaName}`, f);
+}
+
 /** Retire une photo de la fiche (DELETE {name}). */
 export async function deleteListingPhoto(token: string, mediaName: string, f: GoogleFetcher = defaultFetcher()) {
   if (!MEDIA_RE.test(mediaName)) throw new GoogleError("Photo Google invalide.");

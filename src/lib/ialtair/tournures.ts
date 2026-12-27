@@ -21,6 +21,31 @@ const NOMBRES = "(?:deux|trois|quatre|cinq|six|sept|huit|neuf|dix)";
 const PAS_UN_PRODUIT =
   "(?!.*(?<= |^)(?:ca|chiffre|marge|seuil|loyer|salaires?|smic|ticket|panier|solde|compte|banque|frigos?|chambres?|congel\\w*|temperature|vitrine|huile de|note|objectif|resultat|benefice|charges?|tva|taux|couverts?|menu|carte|plat|heure|frais|ratio|cout|prime)(?= |$))";
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // « Je veux augmenter mes prix de 3 % » : le calcul, et non la page où le faire.
+  [
+    /^(?:je veux|je voudrais|j aimerais|je pense|je vais|j envisage d|on veut|on va) (augmenter|monter|baisser|diminuer) (?:tous )?(?:mes|les|nos) prix de (\d+(?:,\d+)?) ?(?:%|pour ?cent)$/,
+    (m) => `si ${/^aug|^mon/.test(m[1]!) ? "j augmente" : "je baisse"} mes prix de ${m[2]} %`,
+  ],
+  // « J'ai un groupe de 40 personnes samedi » : comment le recevoir, et non les tables déjà réservées.
+  [
+    /^(?:j ai|on a|nous avons|j aurai) (?:une? )?(?:gros |grand )?groupe (?:de |d )(\d{2,3})(?: (?:personnes?|couverts?|clients?|pax))?((?: \w+){0,3})$/,
+    (m) => `un groupe de ${m[1]} personnes arrive${m[2]}`,
+  ],
+  // « Le nouveau commence lundi, il me faut quoi ? » : son arrivée, et non la liste des tâches.
+  [
+    /^(?:(?:le |la |mon |ma |un |une )(?:nouveau|nouvelle)|(?:il|elle)) (?:commence|arrive|demarre) (?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain|la semaine prochaine|bientot)(?: (?:il me faut quoi|je fais quoi|je prepare quoi|quoi faire|qu est ce qu il (?:me )?faut|que preparer|quels? papiers?))?$/,
+    "un nouveau salarie arrive",
+  ],
+  // « Mon commis a 16 ans » : ce qu'un mineur peut faire, et non sa fiche à changer.
+  [
+    /^(?:mon|ma|un|une|le|la|notre) (?:nouve(?:au|lle) )?(?:commis|serveu\w+|plongeu\w+|salariee?|employee?|cuisini\w+|extra|stagiaire|runner|jeune) (?:n )?(?:a|a que|a seulement) (1[4-7]) ans$/,
+    (m) => `embaucher un mineur de ${m[1]} ans`,
+  ],
+  // « La viande hachée, je peux la garder combien de jours ? » : la conservation.
+  [
+    /^(?:(?:pour )?(?:la|le|les|une?|des) )?((?:\w+ ){1,4})(?:je|on) (?:peux|peut|dois|doit) (?:la|le|les) (?:garder|conserver|stocker) (?:combien de (?:temps|jours|heures)|jusqu a quand|longtemps)$/,
+    (m) => `combien de temps garder ${m[1]!.trim()}`,
+  ],
   // « Est-ce que je dois faire un inventaire ? » : la règle, et non l'état du stock.
   [
     /^(?:est ce que )?(?:je |on |il )?(?:dois|doit|faut|suis oblige de|est oblige de)(?: il| je| on)? faire (?:un |l |des |mes |mon )inventaires?$/,
@@ -84,7 +109,7 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
   // « Un contrôleur est là, il veut voir les températures » : ce qu'il faut montrer, et non un appareil de ce nom.
   [
     /^(?=.*(?<= |^)(?:controleu\w*|inspect\w*|controle|services? veterinaires?|ddpp)(?= |$))(?=.*(?<= |^)(?:temperatures?|releves?)(?= |$)).*(?<= |^)(?:veut|veulent|demande\w*|voir|montrer|reclame\w*|donner|exige\w*)(?= |$).*$/,
-    "un controle d hygiene est arrive",
+    "que preparer pour un controle d hygiene",
   ],
   // « Est-ce que j'ai assez vendu aujourd'hui ? » : l'objectif du jour, et non la liste des tâches.
   [
@@ -1286,7 +1311,7 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
   // « Le contrôleur demande les relevés de température » : la visite, et non un appareil de ce nom.
   [
     /^(?:le |la |un |une |l )?(?:controleur|controleuse|inspecteur|inspectrice|inspection|ddpp|services? (?:d )?hygiene)(?: \w+)? (?:demande|veut|reclame|exige|voudrait|souhaite)(?:nt)? .*(?:temperatures?|releves?|haccp|hygiene|nettoyage|tracabilite|allergenes?|registres?|pms)(?: .*)?$/,
-    "un controle d hygiene est arrive",
+    "que preparer pour un controle d hygiene",
   ],
   // « Combien m'a coûté le beurre en novembre ? » : ce qui a été acheté, et non le prix d'un kilo.
   [
@@ -1386,7 +1411,7 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
   // « Le dossier pour un contrôle d'hygiène » : ce qu'il faut montrer, et non les relevés du jour.
   [
     /^(?:(?:je veux|il me faut|donne(?: moi)?|sors(?: moi)?|prepare(?: moi)?|ou est) )?(?:un |le |mon |les |des )?(?:dossier|documents?|papiers?|classeur) (?:pour|du|en cas de|lors d) (?:un |le |une )?(?:controle|inspection)(?: (?:d |de l )?(?:hygiene|sanitaire))?$/,
-    "un controle d hygiene est arrive",
+    "que preparer pour un controle d hygiene",
   ],
   // « Mon meilleur 14 juillet » : ce jour-là, face à l'an dernier.
   [
@@ -1896,6 +1921,45 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
   [
     /^(?:combien de temps|combien de jours) (?:il )?(?:me |nous )?reste (?:t il )?(?:pour|avant de) (?:payer|declarer|regler) (?:la |l |les )?(tva|urssaf|impots?|cfe|salaires|paies?)$/,
     (m) => `quand payer ${m[1] === "tva" || m[1] === "cfe" ? "la " : m[1] === "urssaf" ? "l " : "les "}${m[1]}`,
+  ],
+  // « Ma marge en ce moment » : le mois en cours, et non la seule journée d'aujourd'hui.
+  [
+    /^((?:(?:quelle?|combien) (?:est|j ai) |c est quoi )?(?:(?:ma|mon|mes|la|le|de) )?(?:marge(?: brute| nette)?|resultat|benefice|rentabilite|cout matiere|masse salariale|food cost)) (?:en ce moment|actuellement|actuelle?)$/,
+    (m) => `${m[1]} ce mois ci`,
+  ],
+  // « Pourquoi février est si bas ? » : le chiffre d'affaires de ce mois.
+  [
+    /^pourquoi (?:le mois de )?(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)( 20\d\d)? (?:est|etait|a ete)(?: il)? (?:si |aussi |tres |plus )?(bas|faible|mauvais|calme|haut|fort|bon)$/,
+    (m) => `pourquoi le ca de ${m[1]}${m[2] ?? ""} est ${/haut|fort|bon/.test(m[3]!) ? "haut" : "bas"}`,
+  ],
+  // « Ma terrasse rapporte combien l'été ? » : un lieu que la caisse isole ou non, et non le midi ou le soir.
+  [
+    /^(?:ma |la |notre )?terrasse (?:me |nous )?(?:rapporte|fait|ramene|gagne) combien( .+)?$|^combien (?:me |nous )?(?:rapporte|fait|ramene) (?:ma |la |notre )?terrasse( .+)?$/,
+    (m) => `ventes en terrasse${m[1] ?? m[2] ?? ""}`,
+  ],
+  [
+    /^(?:(?:un|le|mon) client|il|une cliente|la cliente|des clients) (?:veut|voudrait|demande a|veulent|souhaite) (?:me )?(?:payer|regler) (?:en|par|avec un) cheques?$/,
+    "je peux refuser les cheques",
+  ],
+  // « Le poisson est arrivé avec 2 heures de retard ».
+  [
+    /^(?:le |la |les |l |mon |ma |mes )(?:pains?|viandes?|poissons?|legumes?|fruits|lait|boissons?|vins?|bieres?|surgeles?|colis|linge) (?:est |sont |a ete |ont ete )?(?:arrivee?s?|livree?s?|venue?s?) avec (?:\w+ ){1,3}de retard$/,
+    "la livraison est arrivee avec 2 heures de retard",
+  ],
+  // « Les heures de tout le monde la semaine dernière » : les heures de travail, et non un compte rendu.
+  [
+    /^(?:(?:donne|montre|dis|sors)(?: moi)? |je veux |il me faut )?(?:toutes )?(?:les )?heures (?:de |d |par )(?:tout le monde|chacune?|chaque (?:salarie|employe|personne)|tous(?: les (?:salaries|employes))?|mes (?:salaries|employes)|toute l equipe)( .+)?$/,
+    (m) => `heures de l equipe${m[1] ?? " cette semaine"}`,
+  ],
+  // « Ma plus grosse dépense après les salaires » : les charges hors salaires.
+  [
+    /^(?:quelle est |c est quoi |quelles sont )?(?:ma |mes |la |les )?plus (?:grosses?|grandes?) (?:charges?|depenses?|frais)(?: \w+){0,2}? (?:apres|a part|en dehors de|hormis|sans compter|sauf|hors) (?:les |des |la )?(?:salaires?|paies?|personnel|masse salariale|equipe)( .+)?$/,
+    (m) => `mes plus grosses charges hors salaires${m[1] ?? ""}`,
+  ],
+  // « Combien vaut mon restaurant si je le vends » : sa valeur, et non la simulation d'un plat.
+  [
+    /^(?:combien (?:vaut|coute|vaudrait)|(?:quel est )?le prix de|je peux vendre) (?:mon |le |notre )(?:restaurant|resto|fonds(?: de commerce)?|commerce|affaire|etablissement)(?: .+)?$/,
+    "combien vaut mon restaurant",
   ],
   // « Fais le point sur l'équipe » : les heures, et non tout le restaurant.
   [

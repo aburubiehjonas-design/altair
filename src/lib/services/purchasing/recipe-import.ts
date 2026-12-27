@@ -237,7 +237,8 @@ export async function planRecipeImport(
     return {
       name: f.name,
       portions: f.portions ?? "1",
-      ...(!f.portions && !f.yieldQuantity && { portionsAssumed: true as const }),
+      ...// Portions écrites mais illisibles : « absentes du fichier » contredisait le vrai motif (C03-342).
+      (!f.portions && !f.yieldQuantity && !f.issues?.length && { portionsAssumed: true as const }),
       sellingPriceTtc: f.sellingPriceTtc,
       category: f.category,
       ...(f.category && !categoryNamed(cats, f.category) && { categoryUnknown: true as const }),

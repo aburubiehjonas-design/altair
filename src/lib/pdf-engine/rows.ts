@@ -52,6 +52,21 @@ export function wholeWords(words: PlacedWord[], text: string): PlacedWord[] {
   return out;
 }
 
+/** Points de conduite entre un libellé et son nombre (« Loyer . . . . 1 200 »). */
+const LEADERS = /(?:[.…]\s{0,3}){3,}$/;
+
+/**
+ * Bord droit d'un mot sans ses points de conduite espacés (« Loyer. . . . . ») : ils touchent la colonne des nombres, et le
+ * libellé se retrouvait dans la même case que le premier montant.
+ */
+function inkEnd(w: PlacedWord): number {
+  let ink = w.text.length;
+  while (ink && /[\s.…]/.test(w.text[ink - 1]!)) ink--;
+  const tail = w.text.slice(ink);
+  if (!/[.…]\s/.test(tail) && !/^\s*[.…]\s*$/.test(w.text)) return w.x1;
+  return w.x0 + ((w.x1 - w.x0) * ink) / w.text.length;
+}
+
 /** Mots regroupés en lignes (même hauteur sur la page), puis en cases (mots séparés par une simple espace). */
 export function toRows(words: PlacedWord[]): Row[] {
   const lines: PlacedWord[][] = [];
@@ -65,16 +80,20 @@ export function toRows(words: PlacedWord[]): Row[] {
   return lines.map((line) => {
     const cells: Cell[] = [];
     let last = "";
+    let ink = 0;
     for (const w of line.sort((a, b) => a.x0 - b.x0)) {
       const cell = cells.at(-1);
       // Deux nombres voisins (« 3 » et « 150,00 ») ne se rejoignent que s'ils se touchent presque : jamais « 3 150,00 »
       // fabriqué à partir de deux colonnes.
       const max = height(w) * (numeric(last) && numeric(w.text) ? 0.4 : 0.7);
-      if (cell && !w.opens && w.x0 - cell.x1 < max) {
+      const led = cell && numeric(w.text) && LEADERS.test(cell.text.slice(-12));
+      if (led) cell.x1 = Math.max(cell.x0, ink);
+      if (cell && !w.opens && !led && w.x0 - cell.x1 < max) {
         cell.text += ` ${w.text}`;
         cell.x1 = Math.max(cell.x1, w.x1);
         cell.words.push(w);
       } else cells.push({ x0: w.x0, x1: w.x1, text: w.text, words: [w] });
+      ink = Math.max(ink, inkEnd(w));
       last = w.text;
     }
     return { y0: Math.min(...line.map((w) => w.y0)), y1: Math.max(...line.map((w) => w.y1)), cells };

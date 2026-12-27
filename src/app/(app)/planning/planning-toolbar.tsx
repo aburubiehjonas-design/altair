@@ -6,7 +6,8 @@ import { addDays, isoWeekNumber, mondayOf, shiftColor } from "@/lib/team/plannin
 import { buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { WeekActions, DuplicateWeekButton } from "./editors";
-import { EmployeeSearch, EstablishmentSelect, MoreMenu, WeekPicker, SelectionBar, UndoButtons } from "./grid";
+import { EmployeeSearch, EstablishmentSelect, MoreMenu, WeekPicker, SelectionBar } from "./grille/barre";
+import { UndoButtons } from "./grille/historique";
 import { ViewSwitch } from "./view-switch";
 import type { PlanningView } from "./view-data";
 

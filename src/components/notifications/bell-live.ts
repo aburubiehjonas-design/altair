@@ -8,20 +8,25 @@ const TICK_MS = 60_000;
 export function startBell(o: { opened: number; shown: () => boolean; show: (n: number) => void }) {
   let asked = o.opened;
   let active = o.opened;
+  let last = Infinity;
   const show = (v: number) => {
     asked = Date.now();
     o.show(v);
   };
-  const read = async () => {
-    const res = await fetch("/api/notifications/non-lues", { cache: "no-store" });
-    return res.ok ? ((await res.json()) as { n: number | null; vide?: boolean }) : { n: null };
+  const read = async (shown: string[] = []) => {
+    const q = new URLSearchParams(shown.slice(0, 60).map((x) => ["affichee", x])).toString();
+    const res = await fetch(`/api/notifications/non-lues${q && `?${q}`}`, { cache: "no-store" });
+    return res.ok ? ((await res.json()) as { n: number | null; vide?: boolean; finies?: string[] }) : { n: null };
   };
-  // Tout est lu ou réglé : les alertes encore affichées par le téléphone s'effacent. Une question au serveur seulement s'il en
-  // reste ; celles vues avant la réponse seulement, jamais une alerte arrivée entre-temps.
+  // Lues ou réglées : les alertes encore affichées par le téléphone s'effacent, toutes ou une par une (C16-258). Une question au
+  // serveur seulement s'il en reste ; celles vues avant la réponse seulement, jamais une alerte arrivée entre-temps.
   const tidy = async () => {
     if (!o.shown()) return;
     const device = await shownOnDevice();
-    if (device && (await read().catch(() => null))?.vide) device.clear();
+    if (!device) return;
+    const r = await read(device.refs).catch(() => null);
+    if (r?.vide) device.clear();
+    else if (r?.finies?.length) device.drop(r.finies);
   };
   const ask = async (why: BellReason) => {
     const t = Date.now();
@@ -30,8 +35,10 @@ export function startBell(o: { opened: number; shown: () => boolean; show: (n: n
     try {
       const { n: v } = await read();
       // Une réponse partie avant la lecture de la page des notifications ne remet pas l'ancien nombre.
-      if (typeof v === "number" && asked === t) show(v);
-      if (v === 0) void tidy();
+      if (typeof v !== "number") return;
+      if (asked === t) show(v);
+      if (v < last || v === 0) void tidy();
+      last = v;
     } catch {
       /* réseau coupé : la cloche garde son dernier nombre */
     }
@@ -43,7 +50,8 @@ export function startBell(o: { opened: number; shown: () => boolean; show: (n: n
   const told = (e: Event) => {
     const v = Number((e as CustomEvent<number>).detail) || 0;
     show(v);
-    if (!v) void tidy();
+    last = v;
+    void tidy();
   };
   const timer = setInterval(() => void ask("minute"), TICK_MS);
   document.addEventListener("visibilitychange", back);

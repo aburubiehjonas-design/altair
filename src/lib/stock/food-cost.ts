@@ -17,6 +17,8 @@ export const MATIERE_GROUPS: readonly InventoryGroup[] = ["solide_alimentaire", 
 export interface FoodCostRow {
   category: string;
   covered: boolean;
+  /** Faux : aucune perte déclarée sur ce produit, son prix inconnu ne manque pas au total des pertes. */
+  hasLoss?: boolean;
   values: {
     opening: Money | null;
     purchased: Money | null;
@@ -37,11 +39,21 @@ export interface FoodCostSales {
   lastSyncAt: string | null;
 }
 
-type Sum = { value: Money | null; unvalued: number; n: number };
+export type Sum = { value: Money | null; unvalued: number; n: number };
 const sumOf = (xs: (Money | null)[]): Sum => {
   const valued = xs.filter((x): x is Money => x !== null);
   return { value: valued.length ? Money.sum(valued).round() : null, unvalued: xs.length - valued.length, n: xs.length };
 };
+
+/**
+ * Pertes déclarées : seuls les produits qui en ont comptent. Une perte au prix inconnu disparaissait derrière les produits sans
+ * perte, et le total affichait « 0,00 € » (C03-344) : il devient « Donnée manquante ». Aucune perte du tout : 0 € est vrai.
+ */
+export function sumLosses(rows: readonly { hasLoss?: boolean; values: { lost: Money | null } }[]): Sum {
+  const lost = rows.filter((r) => r.hasLoss !== false);
+  if (rows.length && !lost.length) return { value: Money.zero(), unvalued: 0, n: rows.length };
+  return sumOf(lost.map((r) => r.values.lost));
+}
 
 export interface GroupLine {
   group: InventoryGroup;
@@ -67,7 +79,7 @@ export function foodCostByGroup(rows: readonly FoodCostRow[]): GroupLine[] {
       purchased: sumOf(rs.map((r) => r.values.purchased)),
       closing: sumOf(rs.map((r) => r.values.closing)),
       actual: sumOf(rs.map((r) => r.values.actual)),
-      lost: sumOf(rs.map((r) => r.values.lost)),
+      lost: sumLosses(rs),
       theoretical: sumOf(cov.map((r) => r.values.theoretical)),
       unexplained: sumOf(cov.map((r) => r.values.unexplained)),
     };
@@ -148,7 +160,9 @@ export function foodCostFigures(input: {
   const merged = (pick: (g: GroupLine) => Sum) => (input.closingIncomplete ? gone : merge(pick));
   const actual = merged((g) => g.actual),
     theoretical = merged((g) => g.theoretical),
-    lost = merged((g) => g.lost);
+    allLost = merged((g) => g.lost),
+    // Cuisine au prix inconnu et bar sans perte : 0 € ne serait vrai que pour le bar.
+    lost = allLost.unvalued && allLost.value?.isZero() ? { ...allLost, value: null } : allLost;
   const food = groups.find((g) => g.group === "solide_alimentaire")!,
     drinks = groups.find((g) => g.group === "liquide")!;
   const stockSources = [
