@@ -869,8 +869,22 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
   ],
   // « Combien de jours à perte en novembre » : les jours où je perds, et non le résultat du mois.
   [
-    /^combien de jours (?:(?:de |en |a )perte|(?:j |on )(?:ai|a) (?:perdu(?: de l argent)?|(?:travaille|tourne|bosse|ouvert) a perte))( .+)?$/,
+    /^combien de (?:jours|journees) (?:(?:etaient |ont ete |sont )?(?:(?:de |en |a )(?:perte|deficit)|deficitaires?)|(?:j |on |nous )(?:ai|a|avons) (?:perdu(?: de l argent)?|(?:travaille|tourne|bosse|ouvert) a perte))( .+)?$/,
     (m) => `combien de jours j ai perdu de l argent${m[1] ?? ""}`,
+  ],
+  // « Combien de jours j'ai gagné de l'argent en novembre ? » : le compte des jours, et non le résultat du mois (CA19-243).
+  [
+    /^combien de (?:jours|journees) (?:(?:etaient |ont ete |sont )?(?:rentables?|beneficiaires?|en benefice)|(?:j |on |nous )(?:ai|a|avons) gagne(?: de l argent)?)( .+)?$/,
+    (m) => `combien de jours j ai gagne de l argent${m[1] ?? ""}`,
+  ],
+  // « Quel jour de novembre j'ai perdu le plus ? » : ce jour-là, et non la meilleure journée de ventes (CA19-241).
+  [
+    /^quel(?:le)? (?:jour|journee) ((?:de |d |du |en |au )(?!la semaine (?:j|on|nous) ).{3,40}? )(?:est ce qu )?(?:j|on|nous) (?:ai|a|avons) (?:le plus (perdu|gagne)|(perdu|gagne) le plus)(?: d argent)?$/,
+    (m) => `le jour ou j ai ${m[2] ?? m[3]} le plus d argent ${m[1]!.trim()}`,
+  ],
+  [
+    /^quel(?:le)? (?:jour|journee) (?:est ce qu )?(?:j|on|nous) (?:ai|a|avons) (?:le plus (perdu|gagne)|(perdu|gagne) le plus)(?: d argent)? ((?:de |d |du |en |au |cette |ce |le |la ).+)$/,
+    (m) => `le jour ou j ai ${m[1] ?? m[2]} le plus d argent ${m[3]}`,
   ],
   // « Combien coûte un salarié ? » : la moyenne de l'équipe, et non un produit du catalogue.
   [

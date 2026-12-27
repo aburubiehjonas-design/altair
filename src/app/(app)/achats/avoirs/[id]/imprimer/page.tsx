@@ -33,7 +33,7 @@ export default async function PrintCreditRequestPage({ params }: { params: Promi
       </div>
       <header className="flex justify-between gap-6 border-b border-gray-300 pb-4">
         <div>
-          <p className="text-xl font-semibold">Demande d&apos;avoir</p>
+          <h1 className="text-xl font-semibold">Demande d&apos;avoir</h1>
           <p className="mt-1 text-gray-600">
             {r.number} · {day(r.requestDate)}
           </p>

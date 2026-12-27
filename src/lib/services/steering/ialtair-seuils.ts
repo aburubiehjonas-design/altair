@@ -196,7 +196,9 @@ interface Service {
   ht: Money;
   /** Ventes du jour dont le service n'est pas connu : elles pourraient en faire partie. */
   flou: Money;
-  ttc: Money;
+  /** Couverts connus et TTC de leurs tickets : la dépense par couvert (C19-307). */
+  assis: number;
+  ttcAssis: Money;
   couverts: number;
   couvertsFlous: number | null;
   /** Une vente du service n'a pas ses couverts. */
@@ -228,7 +230,8 @@ export async function lireServices(d: Demande, p: PeriodeLue, service: "midi" | 
       jour: r.businessDate,
       ht: Money.zero(),
       flou: Money.zero(),
-      ttc: Money.zero(),
+      assis: 0,
+      ttcAssis: Money.zero(),
       couverts: 0,
       couvertsFlous: 0,
       sansCouverts: false,
@@ -237,7 +240,8 @@ export async function lireServices(d: Demande, p: PeriodeLue, service: "midi" | 
     const range = nom !== null;
     if (range && DU_SERVICE[service].test(normaliser(nom))) {
       x.ht = x.ht.add(Money.of(r.amountHt));
-      x.ttc = x.ttc.add(Money.of(r.amountTtc));
+      x.assis += r.coversKnown;
+      x.ttcAssis = x.ttcAssis.add(Money.of(r.seatedTtc));
       if (r.covers === null) {
         x.couvertsFlous = null;
         x.sansCouverts = true;
@@ -566,9 +570,8 @@ export async function ticketDuService(d: Demande, c: De<"ticket_service">): Prom
   const p = periodeDe(d, "couverts");
   const lire = async (service: "midi" | "soir", quand: PeriodeLue = p) => {
     const xs = await lireServices(d, quand, service);
-    const n = xs.reduce((s, x) => s + x.couverts, 0);
-    const complets = xs.every((x) => !x.sansCouverts);
-    const ttc = Money.sum(xs.map((x) => x.ttc));
+    const n = xs.reduce((s, x) => s + x.assis, 0);
+    const ttc = Money.sum(xs.map((x) => x.ttcAssis));
     // Couverts sans service ni heure : `null` si la caisse n'en donne pas le nombre.
     const sansHeure = xs.reduce<number | null>(
       (s, x) => (s === null || x.couvertsFlous === null ? null : s + x.couvertsFlous),
@@ -579,7 +582,7 @@ export async function ticketDuService(d: Demande, c: De<"ticket_service">): Prom
       n,
       sansHeure,
       flou: xs.some((x) => !x.flou.isZero()),
-      ticket: n && complets ? ttc.div(n).round() : null,
+      ticket: n ? ttc.div(n).round() : null,
     };
   };
   const deux = await Promise.all([lire("midi"), lire("soir")]);

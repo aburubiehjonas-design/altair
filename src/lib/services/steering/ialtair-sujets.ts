@@ -317,6 +317,8 @@ const FACETTES = [
   (t: string) => finance.QUEL_JOUR_SERA.test(t),
   // « Le café gagne combien par mois », puis « et la brasserie ? ».
   (t: string) => /(?<= |^)(?:resultat|benefices?|gagne|perd)(?= |$).*(?<= )par mois(?= |$)/.test(t),
+  // « Combien de jours j'ai perdu de l'argent en novembre ? », puis « et en octobre ? » : encore les jours (CA19-243).
+  (t: string) => /(?<= |^)(?:combien de jours|le jour ou) j ai (?:perdu|gagne)(?= |$)/.test(t),
   demandeAlertesPlanning,
   demandeCongesEnAttente,
   demandeHuile,

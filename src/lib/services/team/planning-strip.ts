@@ -16,7 +16,7 @@ import { and, eq, gte, inArray, isNotNull, lt, lte, desc, sql } from "drizzle-or
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, hasPermission, type AccessContext, canReadResult } from "@/lib/auth/permissions";
 import { seesLaborCost } from "@/lib/team/labor-cost-privacy";
 import {
   D,
@@ -92,11 +92,11 @@ export async function planningCostStrip(
 
 async function fullCostStrip(ctx: AccessContext, establishmentId: string, anyDate: string, dbx: DB) {
   const b = await stripBase(ctx, establishmentId, anyDate, dbx);
-  const { monday, sunday, days, canSales, dayRows, week, months, lastYear } = b;
+  const { monday, sunday, days, dayRows, week, months, lastYear } = b;
   const shut = await closedDays(ctx, establishmentId, monday, sunday, dbx);
   // Prévision ALTAIR (module Prévisions) : seulement pour les rôles qui voient la finance et les ventes.
   const forecast = new Map<string, string>();
-  if (hasPermission(ctx, "finance.view") && canSales && (!week?.salesForecastHt || dayRows.length < 7)) {
+  if (canReadResult(ctx) && (!week?.salesForecastHt || dayRows.length < 7)) {
     const f = await calendarForecast(ctx, [establishmentId], { from: monday, to: sunday }, dbx);
     for (const d of f.days) {
       if (d.closed) shut.add(d.date);

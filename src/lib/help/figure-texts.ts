@@ -226,6 +226,8 @@ const TEXTS: readonly [RegExp, string][] = [
     "Le budget que ce projet semble pouvoir supporter, votre apport compris. La banque décide de ce qu'elle prête.",
   ],
 
+  [/^couverture produits/i, "Sur 100 ventes de votre caisse, combien donnent le nom du produit vendu."],
+
   // Stock et fiches
   [
     /^couverture des ventes/i,

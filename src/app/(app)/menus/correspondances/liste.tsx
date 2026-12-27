@@ -50,7 +50,11 @@ export function Liste({
                 <th>Fiche</th>
                 <th className="!text-right">Portions / vente</th>
                 {canMap && <th>Modifier</th>}
-                {canMap && <th />}
+                {canMap && (
+                  <th>
+                    <span className="sr-only">Actions</span>
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>

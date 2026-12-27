@@ -58,13 +58,15 @@ export async function ventes(d: Demande, period: Period, rangs: readonly number[
   const couverts = rows.reduce((n, r) => n + (r.covers ?? 0), 0);
   const parSite = new Map<string, Money>();
   const parJour = new Map<string, Money>();
-  /** Couverts (null : au moins une vente du jour n'en a pas) et TTC de chaque jour. */
+  /** Couverts de chaque jour (null : au moins une vente du jour n'en a pas). */
   const couvertsParJour = new Map<string, number | null>();
-  const ttcParJour = new Map<string, Money>();
+  /** Couverts connus de chaque jour et TTC de leurs tickets : la dépense par couvert (C19-307). */
+  const assisParJour = new Map<string, { n: number; ttc: Money }>();
   for (const r of rows) {
     const deja = couvertsParJour.get(r.businessDate);
     couvertsParJour.set(r.businessDate, r.covers === null || deja === null ? null : (deja ?? 0) + r.covers);
-    ttcParJour.set(r.businessDate, (ttcParJour.get(r.businessDate) ?? Money.zero()).add(Money.of(r.amountTtc)));
+    const table = assisParJour.get(r.businessDate) ?? { n: 0, ttc: Money.zero() };
+    assisParJour.set(r.businessDate, { n: table.n + (r.covers ?? 0), ttc: table.ttc.add(Money.of(r.seatedTtc)) });
     parSite.set(r.establishmentId, (parSite.get(r.establishmentId) ?? Money.zero()).add(Money.of(r.amountHt)));
     parJour.set(r.businessDate, (parJour.get(r.businessDate) ?? Money.zero()).add(Money.of(r.amountHt)));
   }
@@ -73,6 +75,8 @@ export async function ventes(d: Demande, period: Period, rangs: readonly number[
   const rien = vide ? ["Aucune vente importée sur la période."] : [];
   const ht = Money.sum(rows.map((r) => Money.of(r.amountHt))),
     ttc = Money.sum(rows.map((r) => Money.of(r.amountTtc)));
+  const assis = Money.sum(rows.map((r) => Money.of(r.seatedTtc))),
+    aPart = ttc.sub(assis);
   const fiable = vide ? ("none" as const) : ("high" as const);
   const ca = chiffre({
     ...base,
@@ -116,17 +120,23 @@ export async function ventes(d: Demande, period: Period, rangs: readonly number[
       ...base,
       key: "ialtair.ticket_moyen",
       label: "Ticket moyen TTC par couvert",
-      // Des couverts manquent : diviser tout le CA par une partie des clients gonflerait le ticket.
-      value: vide || couverts === 0 || sansCouverts ? null : ttc.div(couverts).round().toFixed(),
+      // Les tickets sans couverts (bar, vente à emporter) n'y entrent pas : ils gonfleraient le ticket (C19-307).
+      value: vide || couverts === 0 ? null : assis.div(couverts).round().toFixed(),
       unit: "EUR_per_cover",
-      formula: "CA TTC ÷ couverts",
-      reliability: fiable,
-      warnings: vide ? rien : sansCouverts ? ["Couverts incomplets : le ticket moyen par couvert serait faux."] : [],
+      formula: "CA TTC des tickets avec couverts ÷ couverts",
+      reliability: vide || couverts === 0 ? "none" : aPart.isZero() ? "high" : "medium",
+      warnings: vide
+        ? rien
+        : couverts && !aPart.isZero()
+          ? [`${formatEUR(aPart)} TTC de tickets sans couverts (bar, vente à emporter) : hors de ce calcul.`]
+          : [],
     }),
     parSite,
     parJour,
     couvertsParJour,
-    ttcParJour,
+    assisParJour,
+    /** TTC des tickets sans couverts : hors de la dépense par couvert. */
+    aPart,
     jours,
     attendus,
   };

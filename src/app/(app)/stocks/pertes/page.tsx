@@ -161,7 +161,9 @@ export default async function LossesPage({
                 <th className="px-3 py-3">Motif</th>
                 <th className="px-3 py-3 text-right">Quantité</th>
                 <th className="px-3 py-3 text-right">Valeur HT</th>
-                <th className="px-3 py-3" />
+                <th className="px-3 py-3">
+                  <span className="sr-only">Actions</span>
+                </th>
               </tr>
             </thead>
             <tbody>

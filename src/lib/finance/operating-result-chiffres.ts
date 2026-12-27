@@ -1,4 +1,5 @@
 import { pluriel } from "@/lib/format/pluriel";
+import { formatEUR } from "./money";
 import { type Reliability, weakestStatus } from "./data-status";
 import { categoryName, type OperatingResult, pct } from "./operating-result-commun";
 import type { Lecture } from "./operating-result-lecture";
@@ -17,6 +18,8 @@ export function chiffresDesVentes(
     knownLines,
     tillLines,
     covers,
+    seatedTtc,
+    unseatedTtc,
     salesStatus,
     fromBooks,
     anyBooks,
@@ -77,15 +80,18 @@ export function chiffresDesVentes(
       ...base,
       key: "average_ticket_ttc",
       label: "Panier moyen TTC par couvert",
-      value: covers > 0 && knownLines === allLines ? revenueTtc.div(covers).round().toFixed() : null,
+      value: covers > 0 ? seatedTtc.div(covers).round().toFixed() : null,
       unit: "EUR_per_cover",
-      status: covers > 0 && knownLines === allLines ? salesStatus : "missing",
-      reliability: covers > 0 && knownLines === allLines ? "high" : "none",
-      formula: "CA TTC ÷ couverts (calculé seulement si toutes les lignes ont des couverts)",
+      status: covers > 0 ? salesStatus : "missing",
+      reliability: covers > 0 ? (unseatedTtc.isZero() ? "high" : "medium") : "none",
+      formula: "CA TTC des tickets avec couverts ÷ couverts",
       sources: salesSources,
       validation: "not_validated",
       evidence: evidenceSales,
-      warnings: [],
+      warnings:
+        covers > 0 && !unseatedTtc.isZero()
+          ? [`${formatEUR(unseatedTtc)} TTC de tickets sans couverts (bar, vente à emporter) : hors de ce calcul.`]
+          : [],
     },
   };
 }

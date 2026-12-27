@@ -100,7 +100,7 @@ export async function simulation(d: Demande, s: Exclude<Simulation, { genre: "pr
   }
   if (absent(v.ticket))
     return rien(
-      "Il me manque un nombre de couverts complet sur les 4 dernières semaines : sans ticket moyen, je ne peux pas le calculer.",
+      "Il me manque le nombre de couverts des 4 dernières semaines : sans ticket moyen, je ne peux pas le calculer.",
     );
   const ticket = Money.of(v.ticket.value!);
   if (s.genre === "ticket") {
@@ -124,7 +124,10 @@ export async function simulation(d: Demande, s: Exclude<Simulation, { genre: "pr
       ],
       chiffres: [{ figure: v.ticket }],
       certitude: "partielle",
-      aSavoir: ["Ticket moyen TTC des 4 dernières semaines."],
+      aSavoir: [
+        "Ticket moyen TTC des 4 dernières semaines.",
+        ...(v.aPart.isZero() ? [] : ["Les ventes sans couverts (bar, vente à emporter) s'ajoutent à ce calcul."]),
+      ],
     });
   }
   const parJour = ticket.mul(new D(s.nombre)).round();
