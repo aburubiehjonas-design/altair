@@ -378,8 +378,52 @@ async function achatsParSemaine(d: Demande, p: PeriodeLue): Promise<Bloc> {
   });
 }
 
+/** « Mon meilleur week-end de l'année » : le samedi et le dimanche ensemble, classés. */
+async function parWeekEnd(d: Demande): Promise<Bloc> {
+  const p = d.periode && nbJours(d.periode.period) > 7 ? d.periode : lirePeriode("cette annee", d.today)!;
+  const v = await ventes(d, p.period);
+  if (absent(v.ca)) return sansVente(d, p, "Ventes par week-end");
+  const par = new Map<string, Money>();
+  for (const [j, m] of v.parJour) {
+    const samedi = addDaysIso(weekOf(j).from, 5);
+    if (j >= samedi) par.set(samedi, (par.get(samedi) ?? Money.zero()).add(m));
+  }
+  const pire = /^pires/.test(d.texte);
+  // Un week-end coupé par le début ou la fin de la période n'est pas classé.
+  const classes = [...par]
+    .filter(([s]) => s >= p.period.from && addDaysIso(s, 1) <= p.period.to)
+    .sort((a, b) => (pire ? a[1].compare(b[1]) : b[1].compare(a[1])) || a[0].localeCompare(b[0]));
+  const dit = (s: string) => `samedi ${frDate(s)} et dimanche ${frDate(addDaysIso(s, 1))}`;
+  const tete = classes[0];
+  return blocChiffres("ca", d, p, {
+    titre: pire ? "Week-ends les plus faibles" : "Meilleurs week-ends",
+    texte: tete
+      ? `Votre ${pire ? "week-end le plus faible" : "meilleur week-end"} : ${dit(tete[0])}, ${formatEUR(tete[1])} HT. En moyenne : ${formatEUR(
+          Money.sum(classes.map(([, m]) => m))
+            .div(classes.length)
+            .round(),
+        )} HT sur ${pluriel(classes.length, "week-end")}.`
+      : "Aucun week-end entier avec des ventes sur cette période.",
+    chiffres: [],
+    certitude: tete ? "sure" : "absente",
+    sources: v.ca.sources,
+    ...(classes.length > 1
+      ? {
+          tableau: {
+            colonnes: ["Week-end", "CA HT"],
+            nombres: [1],
+            lignes: classes.slice(0, 5).map(([s, m]) => [dit(s), formatEUR(m)]),
+          },
+        }
+      : {}),
+    aSavoir: ["Un week-end avec un seul jour ouvert compte ce seul jour."],
+    liens: lienVentes(d, p),
+  });
+}
+
 /** « Le CA semaine par semaine » : du lundi au dimanche ; une semaine coupée est montrée, pas classée. */
-async function semaines(d: Demande, { mesure }: De<"semaines">): Promise<Bloc> {
+async function semaines(d: Demande, { mesure, weekEnds }: De<"semaines">): Promise<Bloc> {
+  if (weekEnds) return parWeekEnd(d);
   const huit = { from: weekOf(addDaysIso(d.today, -56)).from, to: weekOf(addDaysIso(d.today, -7)).to };
   const p: PeriodeLue =
     d.periode && d.periode.nature !== "jour" && d.periode.nature !== "semaine"

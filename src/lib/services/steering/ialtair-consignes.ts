@@ -26,6 +26,7 @@ import {
 import { degreAnnonce, temperatureConseillee } from "@/lib/ialtair/froid";
 import { calendrierDemande } from "@/lib/ialtair/calendrier";
 import { urgenceDemandee, blessureDite } from "@/lib/ialtair/urgences";
+import { embaucheDemandee } from "@/lib/ialtair/embauche";
 import { usageDemande } from "@/lib/ialtair/usages";
 import { relance } from "@/lib/ialtair/relance";
 import { type Reponse } from "@/lib/ialtair/reponse";
@@ -130,7 +131,8 @@ export function repondreRegle(e: Echange, c: Cloture): Reponse | null {
           vacancesScolaires(l.texte, today) ??
           temperatureConseillee(l.texte) ??
           tauxTva(l.texte) ??
-          usageDemande(l.texte) ??
+          // « Combien coûte une augmentation de 150 € ? » se calcule : la règle générale n'a rien à y ajouter (C15-914).
+          (embaucheDemandee(ditBrut)?.augmentation ? null : usageDemande(l.texte)) ??
           definir(l.texte));
   // « Quand Kevin est en repos ? » : une personne est nommée, la règle générale ne lui répond pas.
   if (def && (!personnes?.inconnu || MATERIEL.test(personnes.inconnu))) return fin([blocDefinition(def, vue.view)], []);

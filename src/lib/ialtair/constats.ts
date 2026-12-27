@@ -508,12 +508,28 @@ const CONSTATS: readonly RegleDite[] = [
     },
   },
   {
+    si: [
+      mots("livraison|colis|marchandises?|cartons?|cagettes?|commande"),
+      mots("restee?s?|laissee?s?|oubliee?s?|traine\\w*|passee?s?|attendu\\w*"),
+      mots(
+        "dehors|devant (?:la porte|le restaurant)|sur le trottoir|au soleil|hors du (?:froid|frigo)|en plein soleil",
+      ),
+    ],
+    sauf: mots("combien|quand|vides?|boissons?|vins?|bieres?"),
+    dit: {
+      titre: "Une livraison restée dehors",
+      texte:
+        "Prenez la température des produits frais et surgelés avant de les ranger. Au-dessus de la limite de l'étiquette, ou si vous ne savez pas depuis combien de temps ils sont dehors, ne les servez pas et jetez-les. Les produits secs et les conserves se gardent si l'emballage est intact et sec. Notez la perte, prenez des photos et prévenez le fournisseur si la dépose sans signature vient de lui.",
+      page: { href: "/haccp/receptions", label: "Contrôler la réception" },
+    },
+  },
+  {
     // Entre le froid et 63 °C, pendant des heures. Un plat tenu à 63 °C ou plus, ou au froid, n'est pas concerné.
     si: [
       mots(PLAT),
       mots("restee?s?|laissee?s?|oubliee?s?|traine\\w*|attendu\\w*|passee?s?"),
       mots(
-        "(?:[2-9]|1\\d|deux|trois|quatre|cinq|six|plusieurs) ?h(?:eures?)?|toute la (?:nuit|journee|matinee|soiree)|tout (?:le service|l apres midi)",
+        "(?:[2-9]|1\\d|deux|trois|quatre|cinq|six|plusieurs) ?h(?:eures?)?|(?:toute )?la (?:nuit|journee|matinee|soiree)|tout (?:le service|l apres midi)",
       ),
     ],
     sauf: mots(

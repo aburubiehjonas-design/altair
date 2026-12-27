@@ -12,7 +12,63 @@ const MOIS_DIT =
 const JOUR_NOMME = "(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week end)";
 const JOUR_SEUL = "(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)";
 const NOMBRES = "(?:deux|trois|quatre|cinq|six|sept|huit|neuf|dix)";
+/** « Le frigo est à combien ? », « ma marge est à combien ? » : ni l'un ni l'autre n'est un produit acheté. */
+const PAS_UN_PRODUIT =
+  "(?!.*(?<= |^)(?:ca|chiffre|marge|seuil|loyer|salaires?|smic|ticket|panier|solde|compte|banque|frigos?|chambres?|congel\\w*|temperature|vitrine|huile de|note|objectif|resultat|benefice|charges?|tva|taux|couverts?|menu|carte|plat|heure|frais|ratio|cout|prime)(?= |$))";
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // « Le beurre est à combien ? », « combien vaut le beurre ? » : son prix d'achat (C15-913).
+  [
+    new RegExp(
+      `^${PAS_UN_PRODUIT}(?:le |la |l |les )([a-z][a-z ]{2,30}?) (?:est|sont|c est|il est|elle est) (?:a )?combien(?: en ce moment| maintenant)?$`,
+    ),
+    (m) => `prix du ${m[1]}`,
+  ],
+  [
+    new RegExp(
+      `^${PAS_UN_PRODUIT}(?:combien (?:vaut|valent)|(?:il est|elle est|c est|ils sont) (?:a )?combien) (?:le |la |l |les )([a-z][a-z ]{2,30})$`,
+    ),
+    (m) => `prix du ${m[1]}`,
+  ],
+  // « J'ai jeté 5 kilos de saumon, ça fait combien ? », « combien coûtent 5 kg de beurre ? » : la quantité au dernier prix (C15-914).
+  [
+    /^(?:(?:j ai|on a|nous avons) (?:jete|perdu|casse|gaspille)|combien (?:coutent|coute|valent|vaut|font|fait|pour)|le prix de|prix de) (\d+(?:[.,]\d+)?) ?(kg|kilos?|l|litres?|pieces?|bouteilles?) (?:de |d )([a-z][a-z ]{2,30}?)(?: (?:ca|cela) (?:fait|coute|vaut|represente|me coute)(?: combien| quoi)?(?: d argent| en euros)?| combien (?:ca|cela) (?:fait|coute|vaut))?$/,
+    (m) => `prix du ${m[3]} pour ${m[1]} ${m[2]}`,
+  ],
+  // « J'ai payé deux fois le même fournisseur ? » : une facture payée deux fois.
+  [
+    /^(?:est ce que )?(?:j ai|on a|ai je|a t on)(?: bien| peut etre)? (?:paye|regle|enregistre|saisi) (?:2|deux) fois (?:le |la |un |une )?(?:meme )?fournisseur$/,
+    "factures en double",
+  ],
+  // « Combien coûte un serveur à l'heure, charges comprises ? »
+  [
+    /^combien (?:me |nous )?(?:coute|revient) (?:un |une |mon |ma )?(?:serveu\w+|cuisini\w+|salarie|salariee|employe|employee|personne|commis|plongeu\w+|chef|barman) (?:a|de) l heure(?: (?:charges comprises|tout compris|en tout|charge))?$/,
+    "combien me coute une heure de travail",
+  ],
+  // « Quelles températures n'ont pas été relevées hier ? » : celles qui manquent, et non celles faites (C15-915).
+  [
+    /^(?:quel(?:le)?s? |les )?(?:temperatures?|releves?(?: de temperatures?)?|controles?) (?:n ont pas|n a pas|pas) (?:ete )?(?:relevee?s?|faite?s?|notee?s?|prise?s?)( .+)?$/,
+    (m) => `quels releves de temperature manquent${m[1] ?? ""}`,
+  ],
+  // « Mon meilleur week-end de l'année » : les week-ends classés, et non le dernier (C15-916).
+  [
+    /^(?:quel(?:s)? (?:est|sont|a ete|ont ete|etait) |c est quoi )?(?:le |les |mon |mes )?(?:(?:[2-9]|deux|trois|quatre|cinq) )?(meilleurs?|pires?|plus (?:gros|forts?|calmes?|faibles?|mauvais)) week ends?(?: (.+))?$/,
+    (m) =>
+      `${/pire|calme|faible|mauvais/.test(m[1]!) ? "pires" : "meilleures"} fins de semaine${m[2] ? ` ${m[2]}` : ""}`,
+  ],
+  [
+    /^(?:mon |mes |le |les )?(?:ca|chiffres?(?: d affaires)?|ventes?|recettes?) (?:par week end|week end (?:par|apres) week end|(?:de )?chaque week end)(?: (.+))?$/,
+    (m) => `meilleures fins de semaine${m[1] ? ` ${m[1]}` : ""}`,
+  ],
+  // « Quel restaurant a le moins vendu en novembre ? » : les restaurants, et non les produits.
+  [
+    /^(?:quel|lequel de mes|lequel des) (?:restaurants?|etablissements?|sites?) (?:a |ont )?(?:le |la )?(moins|plus|mieux) (?:vendu|marche|travaille|encaisse)(?: (.+))?$/,
+    (m) => `quel restaurant marche le ${m[1] === "moins" ? "moins bien" : "mieux"}${m[2] ? ` ${m[2]}` : ""}`,
+  ],
+  // « Il me reste combien de jours pour déposer la TVA ? » : la date.
+  [
+    /^(?:il (?:me |nous )?reste )?combien de (?:jours|temps) (?:il (?:me |nous )?reste )?(?:pour|avant)(?: de)? (?:(?:deposer|declarer|payer|regler|envoyer) )?(?:ma |la )?(?:declaration de )?tva$/,
+    "quand dois je payer la tva",
+  ],
   // « Combien de personnes travaillent pour moi ? » : l'équipe entière, et non celle du jour (C15-900).
   [
     /^combien (?:de |d )(?:personnes|gens|monde|salaries|employes) (?:travaill\w+ (?:pour|chez) (?:moi|nous)|(?:sont |j ai |on a )?(?:en|sous) contrat|(?:j ai |on a )(?:en|sous) contrat|au total dans (?:l|mon) equipe)$/,
