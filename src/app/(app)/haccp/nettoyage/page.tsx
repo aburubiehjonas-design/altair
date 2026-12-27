@@ -1,3 +1,4 @@
+import { entryNote } from "@/lib/haccp/offline-time";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Camera } from "lucide-react";
@@ -122,6 +123,11 @@ export default async function CleaningPage({
                         <div className="flex items-center justify-between gap-3">
                           <div className="min-w-0">
                             <p className="text-xs text-muted">{[zone, by, r.comment].filter(Boolean).join(" · ")}</p>
+                            {entryNote(r.doneAt, r.createdAt) && (
+                              <p className="text-xs text-warning first-letter:uppercase">
+                                {entryNote(r.doneAt, r.createdAt)}
+                              </p>
+                            )}
                             {r.cancelledAt && (
                               <p className="text-xs">
                                 <Badge>Annulé</Badge> {r.cancelReason}
@@ -186,6 +192,11 @@ export default async function CleaningPage({
                                 {zone}
                                 {r.comment ? ` · ${r.comment}` : ""}
                               </p>
+                              {entryNote(r.doneAt, r.createdAt) && (
+                                <p className="text-xs text-warning first-letter:uppercase">
+                                  {entryNote(r.doneAt, r.createdAt)}
+                                </p>
+                              )}
                               {r.cancelledAt && (
                                 <p className="text-xs">
                                   <Badge>Annulé</Badge> {r.cancelReason}

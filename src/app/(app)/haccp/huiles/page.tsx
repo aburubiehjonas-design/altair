@@ -1,3 +1,4 @@
+import { entryNote } from "@/lib/haccp/offline-time";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -136,6 +137,11 @@ export default async function OilsPage({
                               <p className="text-xs text-muted">Action&nbsp;: {c.correctiveAction}</p>
                             )}
                             {c.comment && <p className="text-xs text-muted">{c.comment}</p>}
+                            {entryNote(c.checkedAt, c.createdAt) && (
+                              <p className="text-xs text-warning first-letter:uppercase">
+                                {entryNote(c.checkedAt, c.createdAt)}
+                              </p>
+                            )}
                             {c.cancelledAt && (
                               <p className="text-xs">
                                 <Badge>Annulé</Badge> {c.cancelReason}
