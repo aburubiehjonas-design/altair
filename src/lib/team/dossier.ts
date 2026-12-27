@@ -24,6 +24,8 @@ export interface DossierInput {
   workPermitExpiry: string | null;
   /** null : le lecteur n'a pas accès aux données de santé (team.sensitive). */
   medicalVisitDate: string | null | undefined;
+  /** Prochaine visite, saisie ou au plus tard selon la loi (`nextMedicalVisit`). */
+  medicalVisitNext?: string | null;
   fileCategories: string[];
   signedKinds: string[];
   pendingKinds: string[];
@@ -159,20 +161,28 @@ export function dossierItems(i: DossierInput): DossierItem[] {
           status: "reserve",
           detail: "Réservé aux rôles qui voient les données de santé",
         }
-      : i.medicalVisitDate || has("sante")
+      : i.medicalVisitNext && i.medicalVisitNext < i.today
         ? {
             code: "visite",
             label: "Visite d'information et de prévention",
-            status: "ok",
-            detail: i.medicalVisitDate ? `Effectuée le ${fr(i.medicalVisitDate)}` : "Justificatif déposé",
-          }
-        : {
-            code: "visite",
-            label: "Visite d'information et de prévention",
-            status: "manquant",
-            detail: "Date à renseigner ou justificatif à déposer",
+            status: "alerte",
+            detail: `À refaire, au plus tard le ${fr(i.medicalVisitNext)}`,
             action: "fiche",
-          },
+          }
+        : i.medicalVisitDate || has("sante")
+          ? {
+              code: "visite",
+              label: "Visite d'information et de prévention",
+              status: "ok",
+              detail: i.medicalVisitDate ? `Effectuée le ${fr(i.medicalVisitDate)}` : "Justificatif déposé",
+            }
+          : {
+              code: "visite",
+              label: "Visite d'information et de prévention",
+              status: "manquant",
+              detail: "Date à renseigner ou justificatif à déposer",
+              action: "fiche",
+            },
   );
   if (i.contractEnd && i.contractEnd <= i.today) {
     out.push(

@@ -6,7 +6,7 @@
  */
 import { anyUuid } from "@/lib/db/uuid-list";
 import { pluriel } from "@/lib/format/pluriel";
-import { and, eq, gte, isNull, lte, max, min, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lte, max, min, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
@@ -795,6 +795,35 @@ export async function stockRotation(
 }
 
 /** Inventaires validés d'un établissement (sélecteurs de la page des écarts), du plus récent au plus ancien. */
+/**
+ * Restaurant montré quand personne n'en a choisi : le premier qui a assez d'inventaires validés (deux pour comparer, un pour le
+ * stock), sinon le premier de la liste. Les pages s'ouvraient vides alors qu'un autre restaurant avait ses inventaires (C03-306).
+ */
+export async function comparableEstablishment(
+  ctx: AccessContext,
+  establishmentIds: readonly string[],
+  inventories: 1 | 2 = 2,
+  dbx: DB = defaultDb,
+): Promise<string | undefined> {
+  assertPermission(ctx, "stock.view");
+  if (establishmentIds.length < 2) return establishmentIds[0];
+  const I = schema.inventories;
+  const rows = await dbx
+    .select({ id: I.establishmentId })
+    .from(I)
+    .where(
+      and(
+        eq(I.organizationId, ctx.organizationId),
+        inArray(I.establishmentId, [...establishmentIds]),
+        eq(I.status, "validated"),
+      ),
+    )
+    .groupBy(I.establishmentId)
+    .having(sql`count(distinct ${I.countDate}) >= ${inventories}`);
+  const ready = new Set(rows.map((r) => r.id));
+  return establishmentIds.find((id) => ready.has(id)) ?? establishmentIds[0];
+}
+
 export async function validatedInventories(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.view");
   await requireEstablishment(ctx, establishmentId, dbx);

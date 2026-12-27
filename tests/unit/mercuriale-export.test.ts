@@ -152,7 +152,7 @@ describe("export des mercuriales", () => {
     expect(new TextDecoder().decode(pdf.slice(0, 5))).toBe("%PDF-");
   });
   it("fiche fournisseur : sa mercuriale s'exporte en Excel, CSV et PDF (demande de Jonas, 26/12/2026)", () => {
-    const page = readFileSync("src/app/(app)/fournisseurs/[id]/page.tsx", "utf8");
+    const page = readFileSync("src/app/(app)/fournisseurs/[id]/mercuriale.tsx", "utf8");
     const lien = /href=\{`\/achats\/mercuriales\/export(\?[^`]*)`\}/.exec(page)![1]!;
     for (const format of ["xlsx", "csv", "pdf"]) {
       expect(page).toContain(`${format}: "`);

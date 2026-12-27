@@ -63,10 +63,13 @@ export async function weekSpendUnchecked(
   const orderedDay = sql`(${o.orderedAt} at time zone 'Europe/Paris')::date`;
   // Même règle que `orderAmountHt` : les frais de livraison restent comptés une fois la commande reçue (C03-185).
   const amount = sql<string>`coalesce(sum(case when ${o.status} = 'received' then coalesce(${o.receivedHt} + case when ${o.receivedHt} = 0 then 0 else ${o.deliveryFeeHt} end, ${o.totalHt}) else ${o.totalHt} end), 0)::text`;
+  // Prix inconnu : la ligne vaut 0 € dans le total. La jauge le dit, un budget presque vide passait sinon pour respecté (C03-305).
+  const unpricedOrder = sql`exists (select 1 from ${schema.purchaseOrderLines} l where l.order_id = ${o.id} and l.unit_price_ht = 0
+    and (${o.status} <> 'received' or (l.received_quantity > 0 and coalesce(l.received_unit_price_ht, 0) = 0)))`;
   const [spentRows, pendingRows] = await allFor(dbx, [
     () =>
       dbx
-        .select({ c: o.costCenter, ht: amount, n: sql<number>`count(*)::int` })
+        .select({ c: o.costCenter, ht: amount, unpriced: sql<number>`(count(*) filter (where ${unpricedOrder}))::int` })
         .from(o)
         .where(
           and(
@@ -98,10 +101,13 @@ export async function weekSpendUnchecked(
   const spent = new Map<CostCenter | null, Money>(
     spentRows.map((r) => [isCostCenter(r.c) ? r.c : null, Money.of(r.ht)]),
   );
+  const unpriced = new Map<CostCenter | null, number>(
+    spentRows.map((r) => [isCostCenter(r.c) ? r.c : null, r.unpriced]),
+  );
   const pending = new Map<CostCenter | null, { ht: Money; n: number }>(
     pendingRows.map((r) => [isCostCenter(r.c) ? r.c : null, { ht: Money.of(r.ht), n: r.n }]),
   );
-  return { monday, sunday, spent, pending };
+  return { monday, sunday, spent, unpriced, pending };
 }
 
 export interface PosteBudget {
@@ -109,6 +115,8 @@ export interface PosteBudget {
   label: string;
   gauge: BudgetGauge;
   pendingCount: number;
+  /** Commandes de la semaine dont un prix est inconnu : leur montant complet n'est pas dans l'engagé. */
+  unpricedCount: number;
 }
 export interface BudgetBoard {
   establishmentId: string;
@@ -137,6 +145,7 @@ export async function budgetBoard(
     label: COST_CENTER_LABELS[c],
     gauge: budgetGauge(budgets.get(c) ?? null, w.spent.get(c) ?? Money.zero(), w.pending.get(c)?.ht ?? Money.zero()),
     pendingCount: w.pending.get(c)?.n ?? 0,
+    unpricedCount: w.unpriced.get(c) ?? 0,
   }));
   return {
     establishmentId,
@@ -257,6 +266,7 @@ export async function pendingApprovals(ctx: AccessContext, establishmentIds: str
       requestedAt: o.approvalRequestedAt,
       requestedBy: schema.users.displayName,
       lines: sql<number>`(select count(*)::int from ${schema.purchaseOrderLines} l where l.order_id = ${o.id})`,
+      unpriced: sql<number>`(select count(*)::int from ${schema.purchaseOrderLines} l where l.order_id = ${o.id} and l.unit_price_ht = 0)`,
     })
     .from(o)
     .innerJoin(schema.suppliers, eq(schema.suppliers.id, o.supplierId))

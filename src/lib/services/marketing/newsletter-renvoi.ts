@@ -1,0 +1,173 @@
+/**
+ * Newsletter jamais partie (C04-276) : boîte Gmail déliée ou en panne pendant l'envoi. Les e-mails en échec ne peuvent être
+ * renvoyés que pendant 7 jours, et rien ne le disait. La page « Derniers e-mails » n'en montre que 30, tous sujets mêlés.
+ */
+import { and, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { DomainError } from "@/lib/errors";
+import { pluriel } from "@/lib/format/pluriel";
+import { ADDRESS_REFUSED } from "@/lib/mail/refus";
+import { MAX_MARKETING_PER_DAY } from "@/lib/marketing/rules";
+import { writeAudit } from "@/lib/services/core/audit";
+import { requireEstablishment } from "@/lib/services/core/scope";
+import { activeMailConfig } from "@/lib/services/core/mail";
+
+/** Au-delà, un e-mail en échec n'est plus renvoyé (même règle que « Derniers e-mails »). */
+export const RESEND_DAYS = 7;
+const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+export class ResendError extends DomainError {}
+export interface Delivery {
+  pending: number;
+  failed: number;
+  /** En échec, mais pas par la faute de l'adresse : un nouvel envoi peut réussir. */
+  resendable: number;
+}
+export const NO_DELIVERY: Delivery = { pending: 0, failed: 0, resendable: 0 };
+
+const cr = schema.campaignRecipients,
+  o = schema.emailOutbox,
+  mc = schema.marketingCampaigns;
+
+/**
+ * La campagne et sa file sont écrites dans la même transaction, donc à la même heure exacte : c'est ce qui les relie. Une fois
+ * la file purgée (règle de conservation), il ne reste que zéro.
+ */
+const sameSend = (organizationId: string) =>
+  and(
+    eq(o.organizationId, organizationId),
+    eq(o.kind, "campagne"),
+    eq(o.createdAt, cr.createdAt),
+    sql`${o.toEmail} = lower(${cr.email})`,
+  );
+const canGoAgain = (now: Date) =>
+  and(
+    eq(o.status, "echec"),
+    isNull(o.sentAt),
+    gt(o.createdAt, new Date(now.getTime() - RESEND_DAYS * 86_400_000)),
+    sql`${o.lastError} is distinct from ${ADDRESS_REFUSED}`,
+  );
+
+/** Où en est l'envoi : e-mails encore en file, e-mails refusés, et ceux qui peuvent repartir. */
+export async function campaignDeliveries(ids: string[], organizationId: string, dbx: DB, now: Date = new Date()) {
+  if (!ids.length) return new Map<string, Delivery>();
+  const rows = await dbx
+    .select({
+      id: cr.campaignId,
+      pending: sql<number>`count(*) filter (where ${o.status} = 'en_attente')::int`,
+      failed: sql<number>`count(*) filter (where ${o.status} = 'echec')::int`,
+      resendable: sql<number>`count(*) filter (where ${canGoAgain(now)})::int`,
+    })
+    .from(cr)
+    .innerJoin(o, sameSend(organizationId))
+    .where(and(eq(cr.organizationId, organizationId), inArray(cr.campaignId, ids)))
+    .groupBy(cr.campaignId);
+  return new Map<string, Delivery>(rows.map(({ id, ...d }) => [id, d]));
+}
+
+/**
+ * Newsletters d'un restaurant dont des e-mails ne sont pas partis et le peuvent encore, la plus récente d'abord. `blocked` : la
+ * boîte Gmail ne répond plus, donc même ceux en file ne partent pas tant qu'elle n'est pas reliée (C04-279).
+ */
+export async function unsentCampaigns(
+  ctx: AccessContext,
+  establishmentId: string,
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "marketing.view");
+  const est = await requireEstablishment(ctx, establishmentId, dbx);
+  const sent = await dbx
+    .select({ id: mc.id, title: mc.title })
+    .from(mc)
+    .where(
+      and(
+        eq(mc.organizationId, ctx.organizationId),
+        eq(mc.establishmentId, est.id),
+        eq(mc.status, "envoyee"),
+        gt(mc.sentAt, new Date(now.getTime() - RESEND_DAYS * 86_400_000)),
+      ),
+    )
+    .orderBy(desc(mc.sentAt));
+  const state = await campaignDeliveries(
+    sent.map((c) => c.id),
+    ctx.organizationId,
+    dbx,
+    now,
+  );
+  const stuck = [...state.values()].some((d) => d.pending > 0 || d.resendable > 0);
+  const blocked = stuck && !(await activeMailConfig(ctx.organizationId, dbx));
+  return sent
+    .map((c) => {
+      const d = state.get(c.id) ?? NO_DELIVERY;
+      return { ...c, unsent: d.resendable + (blocked ? d.pending : 0), blocked };
+    })
+    .filter((c) => c.unsent > 0);
+}
+
+/**
+ * Remet en file les e-mails d'une newsletter qui ne sont pas partis. Un client désabonné entre-temps est retiré de la file
+ * juste avant l'envoi (dropRefusedCampaigns).
+ */
+export async function resendCampaign(
+  ctx: AccessContext,
+  id: string,
+  dbx: DB = defaultDb,
+  now: Date = new Date(),
+): Promise<{ requeued: number }> {
+  assertPermission(ctx, "marketing.manage");
+  const gone = () => new ResendError("Campagne introuvable.", { code: "introuvable" });
+  if (!isUuid(id)) throw gone();
+  const [c] = await dbx
+    .select({ establishmentId: mc.establishmentId })
+    .from(mc)
+    .where(and(eq(mc.id, id), eq(mc.organizationId, ctx.organizationId)));
+  if (!c) throw gone();
+  await requireEstablishment(ctx, c.establishmentId, dbx).catch(() => {
+    throw gone();
+  });
+  if (!(await activeMailConfig(ctx.organizationId, dbx)))
+    throw new ResendError("Boîte d'envoi non configurée (Réglages › Connexions) : aucun e-mail ne peut partir.");
+  return dbx.transaction(async (tx) => {
+    // Même verrou que l'envoi d'une campagne : la limite du jour compte les deux.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`campagne-envoi:${ctx.organizationId}`}))`);
+    const rows = await tx
+      .select({ id: o.id })
+      .from(cr)
+      .innerJoin(o, sameSend(ctx.organizationId))
+      .where(and(eq(cr.organizationId, ctx.organizationId), eq(cr.campaignId, id), canGoAgain(now)));
+    if (!rows.length) throw new ResendError("Plus aucun e-mail de cette campagne à renvoyer.");
+    const dayAgo = new Date(now.getTime() - 86_400_000).toISOString();
+    const [{ n: today } = { n: 0 }] = await tx
+      .select({
+        n: sql<number>`count(*) filter (where ${o.status} = 'en_attente' or ${o.sentAt} > ${dayAgo}::timestamptz)::int`,
+      })
+      .from(o)
+      .where(and(eq(o.organizationId, ctx.organizationId), isNull(o.via)));
+    if (today + rows.length > MAX_MARKETING_PER_DAY)
+      throw new ResendError(
+        `Limite d'envoi de Gmail : ${pluriel(today, "e-mail déjà parti ou en attente", "e-mails déjà partis ou en attente")} en 24 h, ${rows.length} à renvoyer. Réessayez demain.`,
+      );
+    await tx
+      .update(o)
+      .set({ status: "en_attente", attempts: 0, nextAttemptAt: null, lastError: null })
+      .where(
+        and(
+          eq(o.organizationId, ctx.organizationId),
+          inArray(
+            o.id,
+            rows.map((r) => r.id),
+          ),
+        ),
+      );
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "campaign.resend",
+      entityType: "campaign",
+      entityId: id,
+      after: { count: rows.length },
+    });
+    return { requeued: rows.length };
+  });
+}

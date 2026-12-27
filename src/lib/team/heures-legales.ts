@@ -20,6 +20,7 @@ import {
   mondayOf,
   shiftInstants,
 } from "./planning";
+import { isActiveOn } from "./hr";
 import { LEGAL_WEEK_MIN } from "./payroll";
 
 export interface DoneDay {
@@ -65,8 +66,8 @@ export function shiftsWithoutBreak(
 }
 
 export interface LegalOver {
-  /** `partiel` : temps partiel trop dépassé ; `repos_hebdo` : repos d'affilée de la semaine ; `moyenne` : sur 12 semaines. */
-  kind: "jour" | "semaine" | "repos" | "partiel" | "repos_hebdo" | "moyenne";
+  /** `partiel` : temps partiel trop dépassé ; `partiel_habituel` : dépassé 12 semaines (`limit` : durée du contrat) ; `repos_hebdo` : repos d'affilée de la semaine ; `moyenne` : sur 12 semaines. */
+  kind: "jour" | "semaine" | "repos" | "partiel" | "repos_hebdo" | "moyenne" | "partiel_habituel";
   /** Jour concerné ; lundi pour une semaine et pour la dernière d'une moyenne ; jour de la reprise pour un repos. */
   date: string;
   minutes: number;
@@ -155,6 +156,50 @@ export function averageOvers(
   });
 }
 
+const HABIT_WEEKS = 12;
+/** Semaines d'avant la dernière à relire : 12 semaines sur une période de 15. */
+export const PART_TIME_WINDOW_WEEKS = 15;
+
+/**
+ * Temps partiel dépassé d'au moins 2 h par semaine en moyenne, pendant 12 semaines de suite ou 12 semaines sur 15 (L3123-13,
+ * C02-233) : le contrat doit passer à la moyenne faite, avec 7 jours de préavis, sauf opposition du salarié. La durée du contrat
+ * doit être la même sur les semaines retenues et encore aujourd'hui. Une semaine de congé compte ses seules heures faites.
+ */
+export function partTimeHabit(
+  contracts: readonly {
+    kind: string;
+    timeMeasure?: string | null;
+    weeklyHours: string | null;
+    startDate: string;
+    endDate: string | null;
+  }[],
+  weeks: ReadonlyMap<string, number>,
+  mondays: readonly string[],
+): LegalOver | null {
+  const contractOf = (monday: string) => {
+    const on = (day: string) => contracts.filter((c) => isActiveOn(c, day)).at(-1);
+    const [a, b] = [on(monday), on(addDays(monday, 6))];
+    if (!a?.weeklyHours || !b || a.weeklyHours !== b.weeklyHours) return null;
+    if ([a, b].some((c) => c.kind === "extra" || workRegime(c) !== "heures")) return null;
+    const minutes = Math.round(Number(a.weeklyHours) * 60);
+    return minutes < LEGAL_WEEK_MIN ? minutes : null;
+  };
+  const worked = [...mondays].sort().reverse();
+  const contract = worked.length ? contractOf(worked[0]!) : null;
+  if (contract === null) return null;
+  for (const last of worked) {
+    const kept = Array.from({ length: PART_TIME_WINDOW_WEEKS }, (_, i) => addDays(last, -7 * i))
+      .filter((m) => contractOf(m) === contract)
+      .map((m) => weeks.get(m) ?? 0)
+      .sort((a, b) => b - a)
+      .slice(0, HABIT_WEEKS);
+    const sum = kept.reduce((n, m) => n + m, 0);
+    if (kept.length === HABIT_WEEKS && sum >= (contract + 120) * HABIT_WEEKS)
+      return { kind: "partiel_habituel", date: last, minutes: Math.floor(sum / HABIT_WEEKS), limit: contract };
+  }
+  return null;
+}
+
 /** Une limite dépassée, en mots courts. */
 export function overText(o: LegalOver): string {
   const day = `${o.date.slice(8, 10)}/${o.date.slice(5, 7)}`,
@@ -173,6 +218,8 @@ export function overText(o: LegalOver): string {
       return `${done} de repos avant le ${day} (${max} au moins)`;
     case "repos_hebdo":
       return `plus long repos de ${done} la semaine du ${day} (${max} d'affilée au moins)`;
+    case "partiel_habituel":
+      return `${done} par semaine en moyenne pour ${max} au contrat`;
     case "moyenne":
       return `${done} en moyenne sur 12 semaines jusqu'à celle du ${day} (${max} au plus)`;
   }

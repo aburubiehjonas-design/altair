@@ -4,7 +4,8 @@ import { fromMarketingWaiting } from "@/lib/home/todo-waiting";
 import { unansweredReviews } from "@/lib/services/marketing/reputation";
 import { googlePostQueue, isStoppedGooglePost } from "@/lib/services/marketing/google-posts";
 import { brokenPublishedReplies } from "@/lib/services/marketing/avis-auto-anciens";
-import { failedPosts, failedPostsAlert, postsToApprove } from "@/lib/services/marketing/social-suivi";
+import { unsentCampaigns } from "@/lib/services/marketing/newsletter-renvoi";
+import { failedByPage, failedPosts, postsToApprove } from "@/lib/services/marketing/social-suivi";
 import { listGroupBookings } from "@/lib/services/marketing/group-bookings";
 import { listXhsPosts } from "@/lib/services/marketing/xiaohongshu";
 import { waitingCustomers } from "@/lib/services/reservations/reservations-google";
@@ -54,7 +55,7 @@ export function marketingEnAttente({ ctx, packs, now, today, ests, where, can, j
     for (const e of ests)
       jobs.push(
         safe("marketing", "en-attente", async () => {
-          const [failed, toApprove, broken, club, xhs, news, wait] = await Promise.all([
+          const [failed, toApprove, broken, club, xhs, news, wait, unsent] = await Promise.all([
             publish ? failedPosts(ctx, e.id, now) : [],
             publish ? postsToApprove(ctx, e.id, now) : [],
             reply ? brokenPublishedReplies(ctx, e.id) : [],
@@ -62,11 +63,12 @@ export function marketingEnAttente({ ctx, packs, now, today, ests, where, can, j
             publish ? listXhsPosts(ctx, e.id, now) : null,
             reply ? googlePostQueue(ctx, [e.id]) : [],
             answer ? waitingCustomers(ctx, e.id, today) : null,
+            publish ? unsentCampaigns(ctx, e.id, now) : [],
           ]);
-          const alert = failedPostsAlert(failed, e.id);
           return fromMarketingWaiting(
             {
-              failed: alert ? { count: failed.length, href: alert.href } : null,
+              failed: failedByPage(failed, e.id),
+              unsent,
               toApprove,
               broken: broken.length,
               stuckNews: news.filter(isStoppedGooglePost),

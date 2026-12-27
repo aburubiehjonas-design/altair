@@ -1,5 +1,5 @@
 "use client";
-import { sansAccent } from "@/lib/format/sans-accent";
+import { trouveMots } from "@/lib/format/sans-accent";
 import { useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
 import { ALLERGENS, allergenLabel, type AllergenCode } from "@/lib/recipes/allergens";
@@ -28,8 +28,7 @@ export function TeamAllergens({ dishes }: { dishes: Dish[] }) {
   const [q, setQ] = useState("");
   const toggle = (c: AllergenCode) => setAvoid((s) => (s.includes(c) ? s.filter((x) => x !== c) : [...s, c]));
   const list = useMemo(() => {
-    const f = sansAccent(q.trim());
-    return dishes.filter((d) => !f || sansAccent(d.name).includes(f));
+    return dishes.filter((d) => trouveMots(d.name, q));
   }, [dishes, q]);
   const courses = [...new Set(list.map((d) => d.courseLabel))];
   const tally = avoid.length
