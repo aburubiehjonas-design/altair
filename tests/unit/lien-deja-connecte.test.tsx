@@ -10,7 +10,8 @@ describe("lien personnel ouvert par quelqu'un d'autre (C07-176)", () => {
   it("prévient la personne connectée, en nommant les deux comptes", () => {
     const h = html({ name: "Sam Patron", email: "sam@exemple.fr" });
     expect(h).toContain("Léa Exemple");
-    expect(h).toContain("Sam Patron");
+    expect(h).toContain("le compte de Sam Patron");
+    expect(html({ name: "Anne Patron", email: "anne@exemple.fr" })).toContain("le compte d&#x27;Anne Patron");
   });
   it("se tait sans session, ou quand c'est la bonne personne", () => {
     expect(html(null)).toBe("");
