@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 14 Administration ALTAIR, tours 100 à 105 (v0.14690.0) : adresse e-mail mal tapée corrigée, lien de confirmation renvoyé (C14-261 à C14-263).
+- [x] Audit 360°, chantier 14 Administration ALTAIR, tours 100 à 105 (v0.2974.0) : adresse e-mail mal tapée corrigée, lien de confirmation renvoyé (C14-261 à C14-263).
 - [x] Audit 360°, chantier 06 Sécurité, tours 105 à 107 (v0.2943.0) : panne revenue rouverte depuis le signalement, contrôles et formations écrits de deux façons, noms en chinois (C06-273 à C06-275).
 - [x] Audit 360°, chantier 04 Marketing, tours 90 à 92 (v0.2952) : noms et cartes de clients d'un autre restaurant, demandes de groupe avant effacement, habitués à faire revenir, résultats d'une newsletter (C04-335 à C04-339).
 - [x] Audit 360°, chantier 04 Marketing, tours 87 à 89 (v0.2931) : clients à carte de fidélité visibles d'un responsable, fidélité et publicité au rapport du mois (C04-332 à C04-334).
