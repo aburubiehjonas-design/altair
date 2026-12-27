@@ -762,8 +762,19 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
       "app iphone",
       "application iphone",
       "installer l'application",
+      "l'appli sur mon téléphone",
+      "télécharger l'appli",
     ],
     text: "Cherchez « ALTAIR Planning » dans l'App Store ou sur Google Play, puis connectez-vous avec votre compte.",
+  },
+  {
+    words: ["en panne", "ne marche plus", "est cassé", "est cassée", "ne chauffe plus", "ne refroidit plus"],
+    unless: ["appli", "application", "téléphone", "altair", "métro", "train", "bus", "voiture", "scooter", "vélo"],
+    text: "Prévenez votre responsable tout de suite, et n'utilisez plus l'appareil. Vous avez l'application HACCP ou une tablette en cuisine ? Touchez « Panne », puis dites ce que vous voyez.",
+  },
+  {
+    words: ["règles d'hygiène", "règle d'hygiène", "hygiène en cuisine"],
+    text: "Demandez à votre responsable les règles d'hygiène de la cuisine : il peut vous les faire lire et signer. En attendant : mains lavées souvent, tenue propre, plaie couverte, et prévenez si vous êtes malade.",
   },
   {
     words: ["temps de pause", "droit à une pause", "ma pause", "pause"],

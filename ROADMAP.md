@@ -1,5 +1,7 @@
 # Feuille de route
 
+**27/12/2026 (v0.14600.0)** : Aide, audit 360°, tours 120 à 122 : sept guides (recettes, stagiaire, deuxième restaurant…), 65 questions nouvelles dont 25 de salariés, plus de rappel de DPAE pour un stagiaire.
+
 **27/12/2026 (v0.2943.0)** : Sécurité, tours 105 à 107 : une panne revenue se rouvre depuis « Signaler une panne », contrôles et formations reconnus malgré l'orthographe.
 **27/12/2026 (v0.2952)** : Marketing, tours 90 à 92 : clients d'un autre restaurant mieux protégés, résultats d'une newsletter avec les clients revenus sans réserver et les demandes de groupe.
 
