@@ -79,6 +79,7 @@ describe("audit RH 21/12 · fichier de la comptable", () => {
   it("signale un salarié sous contrat sans heure ni absence", () => {
     const base = {
       establishmentId: "e1",
+      month: "2026-12",
       plannedOnly: [],
       pendingClock: 0,
       noShows: [],
