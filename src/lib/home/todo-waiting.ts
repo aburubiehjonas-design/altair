@@ -83,8 +83,10 @@ export function fromThermometers(
 /** Marketing : ce qui attend une personne dans un restaurant. */
 export function fromMarketingWaiting(
   w: {
-    /** Publications en échec, avec la page où les corriger. */
-    failed: { count: number; href: string } | null;
+    /** Publications en échec, par page où les corriger ; le réseau est nommé quand il y en a des deux côtés (C04-277). */
+    failed: readonly { count: number; href: string; network: string | null }[];
+    /** Newsletters dont des e-mails ne sont pas partis et peuvent encore être renvoyés (C04-276). */
+    unsent?: readonly { id: string; unsent: number; blocked?: boolean }[];
     /** Publications qui attendent un accord, la plus proche d'abord : le lien l'ouvre. */
     toApprove: readonly { id: string }[];
     groups: number;
@@ -165,16 +167,48 @@ export function fromMarketingWaiting(
         },
       ),
     );
-  if (w.failed)
+  for (const f of w.failed)
     out.push(
-      line("marketing-echecs", w.failed.count, { one: "Publication", many: "Publications", end: " en échec" }, place, {
-        ...own,
-        level: "semaine",
-        minutes: 5 * w.failed.count,
-        detail: "à corriger ou à relancer",
-        href: w.failed.href,
-        action: "Corriger",
-      }),
+      line(
+        f.network ? `marketing-echecs-${f.network.toLowerCase()}` : "marketing-echecs",
+        f.count,
+        {
+          one: "Publication",
+          many: "Publications",
+          end: `${f.network ? ` ${f.network}` : ""} en échec`,
+        },
+        place,
+        {
+          ...own,
+          level: "semaine",
+          minutes: 5 * f.count,
+          detail: "à corriger ou à relancer",
+          href: f.href,
+          action: "Corriger",
+        },
+      ),
+    );
+  const unsent = w.unsent ?? [];
+  if (unsent.length)
+    out.push(
+      line(
+        "marketing-newsletter",
+        unsent.length,
+        { one: "Newsletter", many: "Newsletters", end: " à renvoyer" },
+        place,
+        {
+          ...own,
+          level: "urgent",
+          minutes: 2 * unsent.length,
+          detail: `${plural(
+            unsent.reduce((n, c) => n + c.unsent, 0),
+            "e-mail non parti",
+            "e-mails non partis",
+          )} : ${unsent[0]!.blocked ? "reliez la boîte Gmail" : "possible"} dans les 7 jours après l'envoi`,
+          href: `/marketing/${unsent[0]!.id}`,
+          action: "Renvoyer",
+        },
+      ),
     );
   if (w.stuckNews.length)
     out.push(

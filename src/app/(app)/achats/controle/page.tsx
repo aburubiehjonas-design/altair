@@ -173,13 +173,8 @@ export default async function OrderControlPage({
                   data-pending-credit
                 >
                   {/* Au téléphone, le numéro, le fournisseur et le restaurant se coupaient n'importe où (C03-264). */}
-                  <span className="min-w-0 flex-1 basis-60">
-                    <Link
-                      href={`/achats/avoirs/${p.id}`}
-                      className="inline-flex items-center font-medium text-accent hover:underline pointer-coarse:min-h-11"
-                    >
-                      {p.supplierName}
-                    </Link>
+                  <Link href={`/achats/avoirs/${p.id}`} className="group block min-w-0 flex-1 basis-60">
+                    <span className="block font-medium text-accent group-hover:underline">{p.supplierName}</span>
                     <span className="block text-xs text-muted">
                       {[
                         p.number,
@@ -189,7 +184,7 @@ export default async function OrderControlPage({
                         .filter(Boolean)
                         .join(" · ")}
                     </span>
-                  </span>
+                  </Link>
                   <span className="flex items-center gap-3 max-sm:w-full max-sm:justify-between">
                     <span>
                       <span className="num block font-semibold">{formatEUR(p.totalHt)} HT</span>

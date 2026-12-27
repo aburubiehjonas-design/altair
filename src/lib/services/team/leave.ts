@@ -492,6 +492,7 @@ export async function balancesOnExit(
       cp: row!.cp.eligible ? { days: row!.cp.total, toConfirm: row!.cp.toConfirm } : null,
       restMin: row!.rc.balanceMin,
       holidayHalves: h ? h.previous.dueHalves + h.current.dueHalves : 0,
+      holidayUnknown: h ? h.previous.unknown + h.current.unknown : 0,
     });
   }
   return out;

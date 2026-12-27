@@ -5,6 +5,7 @@ import type { reviewAssignees } from "@/lib/services/marketing/reputation-policy
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, CardTitle, Select } from "@/components/ui/primitives";
 import { assignReviewAction, deleteReviewAction, noteAction } from "../actions";
+import { fmtDateTime } from "@/lib/format/date-heure";
 import { platformOf } from "@/lib/reputation/platforms";
 import { btn, type Fiche } from "./commun";
 
@@ -28,6 +29,18 @@ export function Responsable({
         <p className="mb-3 text-sm text-warning" data-assignee-gone>
           <span dir="auto">{g.assignee.name}</span> n&apos;a plus accès aux avis de ce restaurant : occupez-vous de cet
           avis ou transmettez-le à quelqu&apos;un d&apos;autre.
+        </p>
+      )}
+      {g.assignee && !g.assignee.gone && g.assignee.at && (
+        <p className="mb-3 text-sm text-muted" data-assigned-by>
+          {g.assignee.id === moi ? "À vous" : <span dir="auto">{g.assignee.name}</span>} depuis le{" "}
+          {fmtDateTime(g.assignee.at)}
+          {g.assignee.by && (
+            <>
+              , transmis par <span dir="auto">{g.assignee.by}</span>
+            </>
+          )}
+          .
         </p>
       )}
       <div className="flex flex-wrap items-end gap-3">

@@ -495,6 +495,31 @@ async function assertBudgetUnchecked(tx: Tx, ctx: AccessContext, id: string) {
     );
 }
 
+/** Budget de chaque restaurant d'une commande groupée, avant le premier bon : une personne qui ne peut pas valider ne le dépasse pas. */
+export async function assertGroupBudgetUnchecked(ctx: AccessContext, orderIds: readonly string[], dbx: DB) {
+  const O = schema.purchaseOrders;
+  for (const id of orderIds) {
+    const [o] = await dbx
+      .select({
+        establishmentId: O.establishmentId,
+        costCenter: O.costCenter,
+        totalHt: O.totalHt,
+        name: schema.establishments.name,
+      })
+      .from(O)
+      .innerJoin(schema.establishments, eq(schema.establishments.id, O.establishmentId))
+      .where(and(eq(O.id, id), eq(O.organizationId, ctx.organizationId)));
+    if (!o) continue;
+    const costCenter = o.costCenter ?? (await assignCostCenterUnchecked(ctx, id, dbx));
+    const over = await approvalCheckUnchecked(ctx, { ...o, costCenter }, new Date(), dbx);
+    if (over)
+      throw new OrderError(
+        `${o.name} : budget ${COST_CENTER_LABELS[over.costCenter].toLowerCase()} de la semaine dépassé de ${formatEUR(over.over)}. Réduisez son bon, ou demandez à un responsable d'envoyer la commande groupée. Rien n'est parti.`,
+        { code: "refus" },
+      );
+  }
+}
+
 export async function sendOrder(
   ctx: AccessContext,
   id: string,
@@ -532,7 +557,7 @@ export async function sendOrder(
     await assertNoArchivedItemUnchecked(dbx, [o.id]);
     await assertFranco(dbx, o.supplierId, o.linesHt, o.id);
   }
-  // Budget du poste (v0.401) : au-delà, la commande attend la validation d'un responsable (sauf commande groupée, préparée par la direction).
+  // Budget du poste (v0.401) : au-delà, la commande attend la validation d'un responsable (commande groupée : contrôlé avant le premier bon).
   if (!o.costCenter) o.costCenter = await assignCostCenterUnchecked(ctx, id, dbx);
   // Envoi sans numéro client bloqué si l'établissement l'a choisi (audit Achats du 20/12/2026, lot 2) ; sinon avertissement seul.
   const requireRef = (await purchaseControlForUnchecked(ctx, [o.establishmentId], dbx)).get(
