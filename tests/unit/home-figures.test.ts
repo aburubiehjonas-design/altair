@@ -337,10 +337,10 @@ describe("Accueil › documents et liste vide", () => {
       href: "/administratif/documents",
     });
   });
-  it("« tout est à jour » seulement quand tout a été lu, pour quelqu'un qui peut agir", () => {
+  it("« rien à faire » seulement quand tout a été lu, pour quelqu'un qui peut agir", () => {
     expect(emptyTodoMessage(["haccp", "rh"], [])).toMatchObject({
       ok: true,
-      text: "Tout est à jour : HACCP, RH & Planning.",
+      text: "Aucune tâche ne vous attend. Modules vérifiés : HACCP, RH & Planning.",
     });
     expect(emptyTodoMessage(["haccp"], [], true)).toMatchObject({ ok: false, title: "Aucune tâche pour l'instant" });
     // C08-249 : sans restaurant, rien n'a été lu ; « Tout est à jour » serait faux.

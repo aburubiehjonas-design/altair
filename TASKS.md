@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 08, tours 106 à 108 (v0.14100.0) : mois, week-ends, trimestres et « du … au … » dans la recherche, liste vide de l'accueil sans fausse assurance (C08-268 à C08-270).
 - [x] Audit 360°, chantier 08, tours 103 à 105 (v0.13990.0) : jours de fête et numéros de semaine dans la recherche, « avant ce soir » dans « En bref » (C08-266, C08-267).
 - [x] Audit 360°, chantier 08, tours 100 à 102 (v0.13900.0) : groupe « Avant ce soir » dans « À faire », recherche de fin d'année (C08-264, C08-265).
 - [x] Audit 360°, chantier 04 Marketing, tours 78 à 80 (v0.2871) : groupes du Club comptés à côté des réservations et signalés un jour de fermeture (C04-319 à C04-322).
