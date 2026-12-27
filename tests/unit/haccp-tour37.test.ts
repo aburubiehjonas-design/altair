@@ -13,8 +13,7 @@ it("aucune largeur maximale sous 1024 px sur les deux pages", () => {
 
 it("C01-267 : la décision est dite une seule fois, dans l'en-tête de la fiche de réception", () => {
   const fiche = read("src/app/(app)/haccp/receptions/[id]/page.tsx");
-  // Le message affiché juste après l'enregistrement la répète, une seule fois et volontairement (v0.3022.0).
-  expect(fiche.match(/[^$]\{decisionLabel\(c\.decision\)/g)).toHaveLength(1);
+  expect(fiche.match(/decisionLabel\(c\.decision\)/g)).toHaveLength(1);
   expect(fiche.indexOf("decisionLabel(c.decision)")).toBeLessThan(fiche.indexOf("actions={"));
 });
 
