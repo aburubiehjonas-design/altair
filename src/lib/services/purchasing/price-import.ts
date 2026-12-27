@@ -476,15 +476,21 @@ export async function applyPriceList(
           .toDecimalPlaces(content.gt(1) ? 4 : 6, D.ROUND_HALF_UP)
           .toFixed(6);
         offer.contentQuantity = before.contentQuantity;
-        offer.packLabel = before.packLabel;
       }
+      // Le colis de ce fournisseur suit sa mercuriale (CMD-319) : carton de 6 devenu carton de 12, le panier comptait encore 6.
+      // Prix à l'unité : son nom reste (« Caisse de 20 »), effacé, la commande perdait le colis.
+      if (before && !pack && (before.orderPackSize || (data.basis === "unit" && before.contentUnit === it.unit)))
+        offer.packLabel = before.packLabel;
+      if (pack && before?.packLabel && !l.offerPackLabel && new D(before.contentQuantity).eq(offer.contentQuantity))
+        offer.packLabel = before.packLabel;
+      const orderPackSize = pack && before?.orderPackSize ? offer.contentQuantity : (before?.orderPackSize ?? null);
       if (before) {
         // Mercuriale plus ancienne que le prix de l'offre : notée dans son historique, elle ne le remplace pas (C03-025).
         const older = !!before.priceDate && before.priceDate > data.effectiveDate;
         if (older) outdated++;
         updated.push({
           ...before,
-          ...(older ? {} : offer),
+          ...(older ? {} : { ...offer, orderPackSize }),
           supplierRef:
             ref && (before.supplierRef ?? "").trim().toLowerCase() !== ref.toLowerCase() ? ref : before.supplierRef,
         });
@@ -538,7 +544,8 @@ export async function applyPriceList(
     for (const part of parLots(updated))
       await tx.execute(sql`
         update ${O} set price_ht = x.price_ht, content_quantity = x.content_quantity, content_unit = x.content_unit,
-          price_date = x.price_date, pack_label = x.pack_label, supplier_ref = x.supplier_ref,
+          price_date = x.price_date, pack_label = x.pack_label, order_pack_size = x.order_pack_size,
+          supplier_ref = x.supplier_ref,
           source = 'import', updated_by = ${ctx.userId}::uuid, updated_at = now()
         from jsonb_to_recordset(${JSON.stringify(
           part.map((o) => ({
@@ -548,10 +555,11 @@ export async function applyPriceList(
             content_unit: o.contentUnit,
             price_date: o.priceDate,
             pack_label: o.packLabel,
+            order_pack_size: o.orderPackSize,
             supplier_ref: o.supplierRef,
           })),
         )}::jsonb) as x(id uuid, price_ht numeric, content_quantity numeric, content_unit text, price_date date,
-          pack_label text, supplier_ref text)
+          pack_label text, order_pack_size numeric, supplier_ref text)
         where ${O}.id = x.id and ${O}.organization_id = ${ctx.organizationId}::uuid`);
     for (const part of parLots(created))
       for (const o of await tx.insert(O).values(part).returning()) {

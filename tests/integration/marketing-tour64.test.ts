@@ -1,4 +1,4 @@
-/** Tour 64 : photo d'un plat retiré de la carte (C04-296), publicité payée pendant des congés (C04-295). */
+/** Tours 64 et 67 : plat retiré de la carte (C04-296), publicité (C04-295) et newsletter (C04-301) pendant des congés. */
 import { createHash } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
@@ -6,6 +6,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { photoQueue } from "@/lib/services/marketing/google-posts-visuels";
 import { socialPhotoQueue } from "@/lib/services/marketing/social-images";
+import { createCampaign, getCampaign } from "@/lib/services/marketing/marketing";
 import { marketingToday } from "@/lib/services/marketing/today";
 import { saveRecipe } from "@/lib/services/purchasing/recipes";
 import { closeDays } from "@/lib/services/reservations/reservations-services";
@@ -95,5 +96,21 @@ describe("ce qui part tout seul suit la carte et les congés", () => {
     await db.delete(schema.reservationExceptions);
     await closeDays(A.ctx, { establishmentId: est, from: "2026-12-21", to: "2026-12-21" }, TODAY);
     expect(await told()).toEqual([]);
+  });
+  it("newsletter en brouillon : une fermeture proche est dite, plus une fois envoyée (C04-301)", async () => {
+    await db.delete(schema.reservationExceptions);
+    const c = await createCampaign(A.ctx, {
+      establishmentId: est,
+      title: "Soirée",
+      segment: "accord",
+      subject: "Venez samedi",
+      body: "Bonjour {prénom}, venez samedi.",
+    });
+    const away = async () => (await getCampaign(A.ctx, c.id, TODAY)).away;
+    expect(await away()).toBeNull();
+    await closeDays(A.ctx, { establishmentId: est, from: "2026-12-20", to: "2026-12-24" }, TODAY);
+    expect(await away()).toEqual({ from: "2026-12-20", to: "2026-12-24", now: true });
+    await db.update(schema.marketingCampaigns).set({ status: "envoyee", sentAt: NOW });
+    expect(await away()).toBeNull();
   });
 });

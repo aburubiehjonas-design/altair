@@ -116,22 +116,22 @@ Le format `csv_altair_v2` est un format pivot ALTAIR (aucune hypothèse sur l'ex
 - Tickets : même formule (couples distincts). Toutes les lignes de la période au format v2 : numéros de ticket réels, fiabilité élevée, sans avertissement (K-103 résolu pour le v2). Mélange v1/v2 : fiabilité moyenne, l'avertissement donne le nombre de lignes v1. Ticket moyen : même règle de fiabilité.
 - Modes de paiement : pour un ticket qui a des lignes de paiement, ce sont elles qui alimentent les cases (ses articles comptent comme renseignés) ; les autres tickets restent sur le mode de leur ligne. La somme est inchangée (paiements = TTC du ticket, FIN-SALES-002). L'avertissement « plusieurs moyens non représentable » n'est émis que s'il reste des lignes v1 (K-104 résolu pour le v2).
 
-### FIN-SALES-006 — tickets (v0.102, `src/lib/finance/sales-detail.ts`)
+### FIN-SALES-006 — tickets (v0.102, `src/lib/finance/sales-detail-tickets.ts`)
 - Un ticket = lignes de même (établissement, date de service, numéro). Totaux HT, TVA, TTC = sommes exactes des lignes ; couverts = somme des couverts déclarés (portés par la première ligne en v2), « Donnée manquante » si aucune ligne n'en porte ; articles = Σ quantités, manquant si une ligne n'a pas de quantité.
 - Paiements : lignes de paiement v2 du ticket. Écart = Σ paiements − TTC, signalé (jamais corrigé). Signaux : ligne négative (montant ou quantité), ticket à 0, remise, offert, écart de paiement, plusieurs serveurs. Ce sont des faits du fichier, à contrôler dans la caisse officielle.
 
 ### FIN-SALES-007 — indicateurs détaillés et comparaison
 - Ticket moyen TTC = CA TTC ÷ tickets ; dépense par couvert = CA TTC des tickets avec couverts ÷ couverts (tickets sans couverts, comme le bar ou l'emporté, écartés et comptés dans l'avertissement, C19-301) ; articles par ticket = Σ quantités ÷ tickets (seulement si toutes les lignes ont une quantité). Arrondis au centime (Money) ou au centième.
-- Comparaison : période précédente de même durée (de 2 à 6 jours : les mêmes jours, la semaine d'avant, C19-175 ; mois entiers : autant de mois entiers juste avant, C19-265) ou même période N-1 (mois entiers : mêmes dates ; sinon mêmes jours de la semaine, 364 jours avant, comme Mon argent, C19-086), avec les mêmes filtres. Évolution en % (pt pour un pourcentage), aucune si l'une des valeurs manque.
+- Comparaison : période précédente de même durée (de 2 à 6 jours : les mêmes jours, la semaine d'avant, C19-175 ; mois entiers : autant de mois entiers juste avant, C19-265) ou même période N-1 (mois entiers : mêmes dates ; sinon mêmes jours de la semaine, 364 jours avant, comme Mon argent, C19-086), avec les mêmes filtres. Ventes reçues en partie : la comparaison garde le même nombre de jours, comptés depuis son début (C12-199). Évolution en % (pt pour un pourcentage), aucune si l'une des valeurs manque.
 - Filtres (service, jour de semaine ISO, canal, serveur, table) appliqués ligne à ligne : un ticket partagé est réparti entre les groupes. Le filtre et le détail serveur exigent « team.view » (K-114).
 
 ### FIN-SALES-008 — produits
 - Regroupement par libellé normalisé (sans accents, casse ni espaces multiples). Prix moyen encaissé TTC = CA TTC ÷ quantité (après remise ; les offerts le font baisser). Taux de présence = tickets contenant le produit ÷ tickets dont au moins un produit est connu × 100 (C19-302). Parts au centième par le plus fort reste (somme 100,00 %), non calculées si un montant est négatif.
-- Comparaison : CA et quantité du produit sur la période de comparaison ; 0 s'il n'y était pas vendu alors que la période a des ventes avec produit ; « Donnée manquante » si elle n'a aucune vente avec produit. Les produits vendus seulement sur la période de comparaison sont listés (20 plus gros, nombre total dit). Période de comparaison en partie sans nom de produit : c'est dit sous le tableau (C19-304).
+- Comparaison : CA et quantité du produit sur la période de comparaison ; 0 s'il n'y était pas vendu alors que la période a des ventes avec produit ; « Donnée manquante » si elle n'a aucune vente avec produit. Les produits vendus seulement sur la période de comparaison sont listés (20 plus gros, nombre total dit). Période de comparaison en partie sans nom de produit : c'est dit sous le tableau (C19-304). Quantité connue sur une partie des lignes : « total sous-estimé », sur les deux périodes (C12-201).
 
 ### FIN-SALES-009 — jours × heures, services, serveurs, tables
 - Grille : CA HT d'un créneau (jour de semaine de la date de service × heure de vente) ÷ jours de ce jour de semaine où l'établissement a au moins une vente avec son heure (C19-300), arrondi au centime. Lignes sans heure hors grille (couverture affichée).
-- Service : colonne « service », sinon déduit de l'heure et des horaires réglés. CA moyen par service = CA HT ÷ occurrences (établissement × date × service).
+- Service : colonne « service », sinon déduit de l'heure et des horaires réglés. CA moyen par service = CA HT ÷ occurrences (établissement × date × service, sans tenir compte des majuscules, accents et espaces, C12-198).
 - Taux de remise d'un groupe = remises TTC ÷ (CA TTC + remises TTC) × 100, sur les seuls fichiers qui donnent la colonne remise (C19-303).
 - Table : rotation = tickets de la table ÷ services occupés (jour × service) ; rotation moyenne = tickets avec table ÷ (table × jour × service) occupés.
 
@@ -628,6 +628,13 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 
 - Un restaurant dont la première vente connue tombe au moins 7 jours après le début de la période comparée (28 jours ou plus), ou après sa fin quand un autre vendait déjà, rend l'écart trompeur : Mon argent, ses fichiers, Bénéfice, Ventes détaillées, Pré-bilan, RH › Masse salariale et IA.LTAIR le disent, avec la date (C19-295 à C19-299). La phrase « … € vs la période d'avant » de Bénéfice et du Pré-bilan disparaît alors. Rien n'est dit quand le comptable couvre ces mois.
 - Un coût sans aucun chiffre n'est pas retiré du bénéfice, et c'est écrit (C19-292).
+
+## FIN-BANQUE-IA-001 — Ce qui est passé en banque, dans IA.LTAIR
+
+- Les opérations viennent de Pennylane quand sa dernière lecture a réussi, sinon des relevés importés, jamais des deux (C19-326). Toute la période est lue ; une devise étrangère n'est pas comptée, et c'est écrit.
+- « Est sorti » : opérations passées. « Va sortir », « sorties prévues » : la prévision de la page Trésorerie.
+- URSSAF et impôts : opérations dont le libellé cite l'organisme (C19-328). Les virements entre vos comptes restent dans le total, leur montant est dit.
+- Clôture d'un mois rouvert : l'écart se calcule avec la dernière clôture qui a figé des chiffres ; un verrou RH n'en fige aucun (C19-330).
 
 ## 8. Ce que le moteur ne fait pas (encore)
 Remises fournisseurs (les remises de vente sont traitées depuis v0.83, FIN-SALES-004), avoirs fournisseurs, acomptes, paiements partiels, échéances, amortissements autres que linéaires (FIN-008 : linéaire seulement ; valeur nette restante à la sortie d'un bien non comptée), provisions, TVA non récupérable, multi-devises, comptes de résultat consolidés au prorata des participations. Paie : pas d'import depuis le logiciel de paie ou le cabinet (K-108), majorations, congés payés (10 %), primes et cotisations sur les repas valorisés depuis v0.187 (section 16), pas de bulletin. Stock théorique : pas de versionnement des fiches (K-115), pas de formules ni de menus composés ni de modificateurs de caisse (K-116), pas de déduplication des offerts déclarés aussi en perte (K-119). Achats : pas d'historique de prix par offre ni d'alerte sur une offre saisie à la main (K-120), pas de poids pesé pour un produit suivi à la pièce (K-121), commandes non préremplies au prix de l'offre (K-122), impact annuel sans extrapolation ni saisonnalité (K-124).
