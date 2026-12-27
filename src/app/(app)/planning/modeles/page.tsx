@@ -10,6 +10,7 @@ import { teamNames } from "@/lib/services/team/team-lecture";
 import { ABSENCE_KINDS, fmtHours, shiftColor, templateHours, templateMinutes } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { PhoneFold } from "@/components/ui/phone-fold";
 import { ChoixRestaurant } from "@/components/ui/choix-restaurant";
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
@@ -61,7 +62,9 @@ export default async function ShiftTemplatesPage({
       <ChoixRestaurant page="/planning/modeles" establishments={scope.establishments} selected={est.id} />
       <div className="grid items-start gap-6 xl:grid-cols-2">
         <Card>
-          <CardTitle hint={`${pluriel(templates.length, "shift prédéfini")}`}>Vos shifts prédéfinis</CardTitle>
+          <CardTitle hint={templates.length ? pluriel(templates.length, "shift prédéfini") : undefined}>
+            Vos shifts prédéfinis
+          </CardTitle>
           {!templates.length ? (
             canManage && !suggestions.length ? (
               <StarterShifts establishmentId={est.id} />
@@ -169,17 +172,22 @@ export default async function ShiftTemplatesPage({
               Touchez l&apos;étoile pour mettre une absence en favori : elle apparaît au-dessus de la grille et en un
               clic dans le volet « + ».
             </p>
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))] gap-2">
-              {ABSENCE_KINDS.map((k) => (
-                <FavoriteAbsenceToggle
-                  key={k.code}
-                  c={c}
-                  kind={k.code}
-                  label={k.label}
-                  on={favorites.includes(k.code)}
-                />
-              ))}
-            </div>
+            {/* 25 absences à la suite : au téléphone, elles s'ouvrent au toucher (C07-151). */}
+            <PhoneFold
+              label={favorites.length ? `${pluriel(favorites.length, "absence")} en favori` : "Choisir les absences"}
+            >
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))] gap-2">
+                {ABSENCE_KINDS.map((k) => (
+                  <FavoriteAbsenceToggle
+                    key={k.code}
+                    c={c}
+                    kind={k.code}
+                    label={k.label}
+                    on={favorites.includes(k.code)}
+                  />
+                ))}
+              </div>
+            </PhoneFold>
           </Card>
         )}
       </div>

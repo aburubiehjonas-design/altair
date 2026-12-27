@@ -1,3 +1,6 @@
+import { Fragment } from "react";
+import { restaurantDuStock } from "../commun";
+import { ChoixRestaurant } from "../choix-restaurant";
 import { ProductPicker } from "@/components/purchasing/product-picker";
 import { unitCount } from "@/lib/format/quantite";
 import type { Metadata } from "next";
@@ -13,14 +16,13 @@ import {
 import { listItems } from "@/lib/services/purchasing/stock";
 import { D } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
-import { Card, CardTitle, EmptyState, Input, Label, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
+import { Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
 import { loadScope } from "../../scope-data";
 import { saveStockPreferencesAction } from "../preferences-actions";
 import { addExpiryLotAction } from "./actions";
 import { LotTable, type LotView } from "./lot-table";
 import { pluriel } from "@/lib/format/pluriel";
-import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Dates limites" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -69,7 +71,7 @@ export default async function ExpiryPage({
   const s = await requirePage("stock.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
-  const est = scope.establishmentIds[0];
+  const est = await restaurantDuStock(s.ctx, scope);
   const header = (
     <PageHeader
       eyebrow="ALTAIR Stocks"
@@ -92,28 +94,10 @@ export default async function ExpiryPage({
   ]);
   const urgent = data.rows.filter((r) => r.state === "perime" || r.state === "bientot");
   return (
-    <>
+    // Repartir de zéro pour chaque restaurant : une saisie commencée pour l'un restait affichée pour l'autre.
+    <Fragment key={est}>
       {header}
-      {scope.establishments.length > 1 && (
-        <form method="get" className="mb-6 flex flex-wrap items-end gap-2">
-          <div>
-            <label htmlFor="d-e" className="mb-1.5 block text-meta font-medium text-fg">
-              Établissement
-            </label>
-            <Select id="d-e" name="e" defaultValue={est} className="h-9 text-meta">
-              {scope.establishments.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.name}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <SubmitOnChange />
-          <button data-soc-fallback className={buttonClass("secondary", "sm") + " h-9"}>
-            Afficher
-          </button>
-        </form>
-      )}
+      <ChoixRestaurant id="d-e" establishments={scope.establishments} est={est} />
       <div className="mb-6 grid grid-cols-2 gap-3 max-sm:[&>*]:p-4 max-sm:[&>*:last-child]:col-span-2 sm:grid-cols-3 sm:gap-4">
         <Card>
           <p className="text-xs text-muted">Dates dépassées</p>
@@ -260,6 +244,6 @@ export default async function ExpiryPage({
           </Card>
         </div>
       )}
-    </>
+    </Fragment>
   );
 }

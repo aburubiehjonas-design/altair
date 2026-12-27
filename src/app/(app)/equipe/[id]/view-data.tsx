@@ -51,7 +51,12 @@ export async function loadEmployeeView(
   const blockers = hasPermission(s.ctx, "team.manage") ? await employeeDeletionBlockers(s.ctx, e.id) : [];
   const smic =
     current && !e.archivedAt
-      ? belowMinimum(current, e.birthDate, new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }))
+      ? belowMinimum(
+          current,
+          e.birthDate,
+          new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }),
+          wholeContract(contracts, current).startDate,
+        )
       : null;
   // RHP-08 (v0.597) : erreurs classiques du contrat en cours, signalées sans bloquer.
   const canManage = hasPermission(s.ctx, "team.manage");

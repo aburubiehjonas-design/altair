@@ -3,7 +3,7 @@
 import { pluriel } from "@/lib/format/pluriel";
 import { canReadResult } from "@/lib/auth/permissions";
 import { Money } from "@/lib/finance";
-import { addMonths, bankCategoryLabel, occurrences, type BankCategory } from "@/lib/bank/rules";
+import { addMonths, bankCategoryLabel, type BankCategory } from "@/lib/bank/rules";
 import {
   ESSENTIAL_CATEGORIES,
   habitualOutflows,
@@ -12,6 +12,7 @@ import {
   type HabitualFlow,
   type PastTx,
 } from "@/lib/bank/habitual";
+import { type plannedFlows } from "@/lib/bank/planned";
 import { addDays } from "@/lib/reservations/rules";
 import { listPlanItems, statementHistory } from "@/lib/services/finance/bank-tresorerie";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
@@ -22,35 +23,41 @@ import {
   type DueItem,
 } from "@/lib/services/finance/cash-position-commun";
 
-/** Ajoute les sorties habituelles à l'échéancier `due` et rend celles qui manquent. */
-export async function addHabitualOutflows(
-  { ctx, establishmentId, today, end, dbx }: CashScope,
-  history: CashTx[],
-  planItems: Awaited<ReturnType<typeof listPlanItems>>,
-  due: DueItem[],
-) {
-  const habitualWarnings: string[] = [];
-  let missingOutflows: string[] = [];
+/** Opérations de la banque lues : Pennylane ou, sans transaction Pennylane, les relevés importés (mêmes habitudes). */
+export async function bankPast({ ctx, establishmentId, today, dbx }: CashScope, history: readonly CashTx[]) {
   const past: PastTx[] = history.map((t) => ({
     date: t.date,
     amount: t.amount,
     category: t.category,
     invoiced: t.match?.kind === "invoice",
   }));
-  // Sans transaction Pennylane, les relevés importés donnent les mêmes habitudes (salaires, loyer, achats).
   const fromStatements = !past.length;
   if (fromStatements)
     past.push(...(await statementHistory(ctx, establishmentId, addDays(today, -TX_HISTORY_DAYS), today, dbx)));
-  const planned = plannedOver(planItems, today, end);
+  return { past, fromStatements };
+}
+export type BankPast = Awaited<ReturnType<typeof bankPast>>;
+
+/** Ajoute les sorties habituelles à l'échéancier `due` et rend celles qui manquent. */
+export async function addHabitualOutflows(
+  { ctx, establishmentId, today, end, dbx }: CashScope,
+  { past, fromStatements }: BankPast,
+  planItems: Awaited<ReturnType<typeof listPlanItems>>,
+  flowsDue: ReturnType<typeof plannedFlows>,
+  due: DueItem[],
+) {
+  const habitualWarnings: string[] = [];
+  let missingOutflows: string[] = [];
+  const planned = plannedOver(planItems, today, end, flowsDue.unreadFrom);
   const known = habitualOutflows(past, today, end, planned.replaced);
   const habitual = planned.keep(known);
   const purchases = upcomingPurchases(
     past,
     [
       ...due.filter((d) => d.kind === "fournisseur" && !d.overdue),
-      ...planItems
-        .filter((p) => p.category === "fournisseurs" && Money.of(p.amount).isNegative())
-        .flatMap((p) => occurrences(p, today, end).map((date) => ({ date, amount: p.amount }))),
+      ...flowsDue.flows
+        .filter((f) => !f.late && f.item.category === "fournisseurs" && Money.of(f.item.amount).isNegative())
+        .map((f) => ({ date: f.date, amount: f.item.amount })),
     ].map((d) => ({ date: d.date, amount: Money.of(d.amount).negate().toFixed() })),
     today,
     end,

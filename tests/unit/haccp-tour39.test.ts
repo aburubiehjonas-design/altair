@@ -10,8 +10,15 @@ describe("registres HACCP entiers à l'écran", () => {
   it("C01-271 : le registre de refroidissement et le plan sanitaire se resserrent entre 1280 et 1535 px", () => {
     const portable = css.slice(css.indexOf("(min-width: 1280px) and (max-width: 1535.98px)"));
     expect(portable).toMatch(/table\[data-serre\] :is\(th, td\) \{ min-width: 0;/);
-    expect(read("refroidissement/page.tsx")).toContain("<table data-cartes data-serre");
+    expect(read("refroidissement/registre.tsx")).toContain("<table data-cartes data-serre");
     expect(read("pms/page.tsx")).toContain("data-serre");
+  });
+
+  it("tours 117 et 118 : aucune colonne coupée, plan sanitaire sur grand iPad et mesures d'un refroidissement au téléphone", () => {
+    expect(css).toMatch(/table\[data-serre\]\[data-cartes="tablette"\] td:nth-child\(n \+ 4\) \{ hyphens: auto;/);
+    const mesures = read("refroidissement/[id]/page.tsx");
+    expect(mesures).toMatch(/<table data-cartes[^>]*data-testid="cooling-points"/);
+    expect(mesures.match(/data-suite="par "/g)).toHaveLength(3);
   });
 
   it("C01-272 : au téléphone, les questions de l'arbre passent au-dessus du tableau", () => {

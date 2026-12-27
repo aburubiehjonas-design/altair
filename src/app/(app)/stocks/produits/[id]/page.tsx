@@ -1,3 +1,4 @@
+import { restaurantDuStock } from "../../commun";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { unitCount } from "@/lib/format/quantite";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
@@ -46,7 +47,7 @@ export default async function ProductPage({
   if (!p) notFound();
   const { item } = p;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
-  const est = scope.establishmentIds[0];
+  const est = await restaurantDuStock(s.ctx, scope);
   const canManage = hasPermission(s.ctx, "stock.manage");
   const canPurchases = hasPermission(s.ctx, "purchases.view");
   const canOffers = hasPermission(s.ctx, "purchases.manage");

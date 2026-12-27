@@ -31,7 +31,7 @@ import { readBalance } from "@/lib/services/finance/cash-position-solde";
 import { altairOpenInvoices, classifiedTransactions } from "@/lib/services/finance/cash-position-mouvements";
 import { dueItems } from "@/lib/services/finance/cash-position-echeances";
 import { estimatedVat } from "@/lib/services/finance/cash-position-tva";
-import { addHabitualOutflows } from "@/lib/services/finance/cash-position-habitudes";
+import { addHabitualOutflows, bankPast } from "@/lib/services/finance/cash-position-habitudes";
 import { cashFigures } from "@/lib/services/finance/cash-position-chiffres";
 
 export class CashError extends DomainError {}
@@ -194,19 +194,26 @@ export async function cashPosition(
     synced,
   );
 
-  const { due, duplicated, duplicateNotes, supplierCreditNotes, planItems } = await dueItems(
+  const past = await bankPast(scope, history);
+  // Un flux prévu ne se compare qu'aux opérations de la même source que le solde : l'une peut être plus récente que l'autre.
+  const sameSource = balanceSource === (past.fromStatements ? "releves" : "pennylane");
+  const { due, flowsDue, duplicated, duplicateNotes, supplierCreditNotes, planItems } = await dueItems(
     scope,
     suppliers,
     customers,
     altairOpen,
     altairUnpaid,
+    sameSource ? past.past : [],
   );
   const vat = await estimatedVat(scope, settings, { suppliers, customers, plTx }, synced, duplicated, due);
   const { salesFlows, salesNote, basis } = estimatedSales(today, horizon, sales, txs);
   // Ajoutées seulement avec les encaissements estimés, pour ne pas compter un côté sans l'autre (C19-001).
-  const { habitualWarnings, missingOutflows, planNotes } = basis
-    ? await addHabitualOutflows(scope, history, planItems, due)
+  const habitual = basis
+    ? await addHabitualOutflows(scope, past, planItems, flowsDue, due)
     : { habitualWarnings: [], missingOutflows: [], planNotes: [] };
+  const { missingOutflows } = habitual;
+  const habitualWarnings = [...flowsDue.notes, ...habitual.habitualWarnings];
+  const planNotes = [...flowsDue.notes, ...habitual.planNotes];
   due.sort((a, b) => a.date.localeCompare(b.date) || a.label.localeCompare(b.label));
 
   /* Prévision */
