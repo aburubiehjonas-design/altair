@@ -2166,6 +2166,23 @@ const TROIS_MOIS = new RegExp(
 
 /** Des questions entières reposées avant toute lecture : le calcul, les limites et l'Aide les lisent aussi avec ces mots. */
 const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // « J'ai trop de stock » : quoi en faire (C15-1524).
+  [/^(?:j ai |on a |il y a )?(?:beaucoup )?trop de stock$/, "trop de stock que faire"],
+  // « Je paie un fournisseur en retard », « factures fournisseurs en retard » : l'argent, et non les livraisons (C15-1532).
+  [
+    /^(?:si )?(?:je |on )(?:paie|paye|regle) (?:un |une |mon |ma |mes |le |les )?(?:factures? (?:de |du |d un |de mon )?)?fournisseurs? (?:en retard|plus tard)(?: \w+){0,4}$|^(?:une |ma |la )?factures? (?:de |du |d un )?fournisseurs? en retard (?:je |on |ca )(?:risque|coute|fait) quoi$/,
+    "si je paie une facture en retard je risque quoi",
+  ],
+  [/^(?:mes |les |quelles )?factures? (?:de |des |de mes )?fournisseurs? (?:sont )?en retard$/, "factures en retard"],
+  [
+    /^(?:un |une |mon |ma |le |la )?(?:salariee?|serveu\w+|cuisini\w+|commis|chef|employee?|plongeu\w+|apprentie?) (?:blessee?|accidentee?|en accident(?: du travail)?)(?: au travail)? (?:il |elle )?(?:a droit a quoi|touche quoi|est payee?(?: combien)?|touche combien)$/,
+    "accident du travail il est paye",
+  ],
+  // « Pointages d'hier soir » : l'équipe, et non les ventes du soir (C15-1531).
+  [
+    /^(?:les |mes |voir les )?pointages (?:d |de |du )?(hier|avant hier|aujourd hui) (?:soir|midi|matin)$/,
+    (m) => `qui a pointe ${m[1]}`,
+  ],
   // « Électricité l'an dernier » : cette charge, et non les ventes (C15-1519).
   [
     /^(?:mon |ma |mes |l |le |la )?(electricite|gaz|energie|loyer|assurances?|telephone|entretien) ((?:de |en |d )?(?:l an dernier|l annee derniere|cette annee|le mois dernier|ce mois ci|20\d\d))$/,

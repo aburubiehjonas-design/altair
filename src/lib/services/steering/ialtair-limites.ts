@@ -318,10 +318,10 @@ export const LIMITES: readonly {
     lien: { href: "/finance/masse-salariale", label: "Voir la masse salariale" },
   },
   {
-    mots: /(?<= |^)derniers? (?:pointages?|a (?:avoir )?pointer?)(?= |$)|^qui (?:a |vient de |est )?(?:pointe|pointer)(?: \w+)? (?:en dernier|le dernier|dernierement)$/,
+    mots: /(?<= |^)derniers? (?:pointages?|a (?:avoir )?pointer?)(?= |$)|^qui (?:a |vient de |est )?(?:pointe|pointer)(?: \w+)? (?:en dernier|le dernier|dernierement)$|^qui (?:a (?:fait la fermeture|ferme(?: le restaurant| la boutique)?)|est partie? (?:le |la |en )?dernie(?:r|re))(?: (?:hier(?: soir)?|ce midi|avant hier))?$/,
     titre: "Dernier pointage",
     texte:
-      "Je ne donne pas ici le dernier pointage. La page Pointages montre les arrivées et les départs du jour, dans l'ordre. Je sais dire qui est prévu aujourd'hui, et qui est arrivé en retard.",
+      "Je ne donne pas ici le dernier pointage, ni qui a fermé. La page Pointages montre les arrivées et les départs du jour, dans l'ordre. Je sais dire qui est prévu aujourd'hui, et qui est arrivé en retard.",
     lien: { href: "/pointeuse", label: "Voir les pointages" },
   },
   {

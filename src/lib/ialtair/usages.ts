@@ -4230,7 +4230,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:ai|a|avons) (?:une reservation|(?:une? )?groupe|une table|une demande) (?:de |d |pour )\\d+(?: \\w+)?|(?:veut|veulent|voudrait|souhaite|demande) (?:reserver|une table|une reservation) (?:pour |a )?(?:[1-9]\\d) ?(?:personnes?|couverts?)?",
+        "(?:ai|a|avons) (?:une reservation|(?:une? )?groupe|une table|une demande) (?:de |d |pour )\\d+(?: \\w+)?|(?:veut|veulent|voudrait|souhaite|demande) (?:reserver|une table|une reservation) (?:pour |a )?(?:[1-9]\\d) ?(?:personnes?|couverts?)?|(?:mariage|bapteme|anniversaire|seminaire|communion|banquet|cocktail|repas d entreprise) (?:de |a |pour |avec )\\d+(?: \\w+)?",
       ),
     ],
     sauf: mots("combien|qui|liste|quand"),
@@ -5214,6 +5214,114 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // « Je veux changer de caisse », puis « je garde mes anciennes ventes ? » (C15-1522).
+  {
+    si: [
+      mots(
+        "(?:chang\\w*|quitt\\w*|remplac\\w*) (?:de |ma |mon |la |le |notre )?(?:logiciel de |systeme de )?caisse|nouvelle caisse|nouveau logiciel de caisse",
+      ),
+    ],
+    sauf: mots("combien|fond|tiroir|rouleau|hier|cashpad"),
+    dit: {
+      titre: "Changer de caisse",
+      texte:
+        "Avant de résilier, exportez toutes vos ventes et vos clôtures de l'ancienne caisse, avec sa notice. Vous devez les garder 6 ans, lisibles en cas de contrôle des impôts, même après le changement. Les compteurs de la nouvelle repartent de zéro : c'est normal. Changez un jour calme, juste après une clôture, et faites un service d'essai. Demandez l'attestation de conformité de la nouvelle caisse. Source : Bulletin officiel des finances publiques.",
+      source: {
+        label: "BOFiP, logiciels et systèmes de caisse",
+        url: "https://bofip.impots.gouv.fr/bofip/10691-PGP.html/identifiant=BOI-TVA-DECLA-30-10-30-20210519",
+      },
+      certitude: "partielle",
+    },
+  },
+  // « Ma facture d'eau a doublé », puis « c'est une fuite ? » (C15-1523).
+  {
+    si: [
+      mots("eau"),
+      mots("fuite cachee|(?:est ce|c est) (?:une )?fuite|verifier (?:une |la )?fuite|chercher (?:une |la )?fuite"),
+    ],
+    sauf: mots("combien|plafond|coule"),
+    dit: {
+      titre: "Chercher une fuite d'eau",
+      texte:
+        "Un essai simple le dit. Le soir, fermez tout, puis notez le chiffre du compteur. Relevez-le le matin avant d'ouvrir un robinet : s'il a bougé, il y a une fuite. Regardez d'abord les chasses d'eau, la machine à glaçons, l'adoucisseur et la plonge. S'il n'a pas bougé, comparez le relevé de la facture avec votre compteur : elle peut être estimée.",
+      certitude: "partielle",
+    },
+  },
+  // « J'ai trop de stock », puis « je fais quoi ? » (C15-1524).
+  {
+    si: [
+      mots(
+        "trop de (?:stock|produits?|marchandises?)|stock (?:trop (?:haut|gros|eleve)|qui dort)|trop (?:de )?(?:\\w+ ){1,2}en stock",
+      ),
+      mots("faire|fais|fait|quoi|comment|conseils?|ecouler|vendre"),
+    ],
+    sauf: mots("de quoi|en trop|quoi en stock|combien|quels?|liste|voir|montre"),
+    dit: {
+      titre: "Écouler un stock trop gros",
+      texte:
+        "Arrêtez d'abord de commander ces produits. Sortez en premier ceux qui périment le plus tôt : plat du jour, soupe, repas de l'équipe. Demandez à la salle de les proposer. Ce qui se congèle doit l'être avant sa date limite, avec une étiquette. Ce qui reste bon peut se donner à une association. Puis baissez la quantité commandée la fois suivante.",
+      page: { href: "/stocks", label: "Voir le stock" },
+      certitude: "partielle",
+    },
+  },
+  // « Les frites sont trop salées » (C15-1525).
+  {
+    si: [mots("trop (?:sale|salee|sales|salees|poivre\\w*|epice\\w*|sucre|sucree|sucres|sucrees|acides?)")],
+    sauf: mots("combien|avis|prix|assez"),
+    dit: {
+      titre: "Un plat raté en cuisine",
+      texte:
+        "Ne l'envoyez pas. Une sauce ou une soupe se rattrape souvent : ajoutez la même préparation sans assaisonnement, de la crème ou des légumes, puis goûtez. Des frites ou une viande trop salées ne se rattrapent pas : refaites-les, et salez en dehors du bain de friture. Notez la perte. Si le plat est déjà à table, remplacez-le sans discuter.",
+      page: { href: "/stocks/pertes", label: "Noter la perte" },
+      certitude: "partielle",
+    },
+  },
+  // « Un client a oublié sa carte bancaire » : à rendre, et non une carte de fidélité (C15-1526).
+  {
+    si: [
+      mots("clients?|clientes?|table|quelqu un|personne"),
+      mots(
+        "(?:oubliee?|laissee?|perdue?|laisse) (?:\\w+ ){0,2}(?:carte|cb)|(?:carte|cb) (?:\\w+ ){0,3}(?:oubliee?|laissee?|perdue?)",
+      ),
+    ],
+    sauf: mots("combien de|fidelite|vitale|menu|des vins|ma carte"),
+    dit: {
+      titre: "La carte bancaire d'un client oubliée",
+      texte:
+        "Mettez-la tout de suite dans le coffre ou un tiroir fermé, sans noter ni photographier le numéro. Appelez le client si vous avez sa réservation. Rendez-la seulement à son titulaire, sur présentation d'une pièce d'identité au même nom. S'il ne vient pas sous un jour ou deux, remettez-la à une agence de la banque écrite sur la carte. Il l'a sans doute déjà bloquée.",
+      certitude: "partielle",
+    },
+  },
+  // « Mon serveur veut passer à mi-temps », puis « son salaire change comment ? » (C15-1527).
+  {
+    si: [
+      mots("salaires?|paye?|paie|payer"),
+      mots("temps partiel|mi temps|moins d heures"),
+      mots("comment|calcul\\w*|change\\w*|baisse\\w*|d un|d une|combien"),
+    ],
+    sauf: mots("masse|total|ce mois|mes|coute"),
+    dit: {
+      titre: "Le salaire à temps partiel",
+      texte:
+        "Il suit les heures. Salaire brut par mois = taux horaire × heures par semaine × 52 ÷ 12. De 35 heures à 17 h 30, le salaire est donc divisé par deux, avec le même taux horaire. Les congés restent les mêmes, 2,5 jours par mois. Les heures faites en plus sont des heures complémentaires, mieux payées que les autres. Votre cabinet de paie fait le calcul exact.",
+      certitude: "partielle",
+    },
+  },
+  // « Le contrôle sanitaire passe demain », puis « et si j'ai une mauvaise note ? » (C15-1528).
+  {
+    si: [
+      mots("mauvais(?:e)? (?:note|resultat|rapport)|mal passee?|(?:rate|loupe|echoue)\\w*"),
+      mots("controles?|hygiene|sanitaire|ddpp|inspection"),
+    ],
+    sauf: mots("combien|avis|google|etoiles?|routier|alcool|technique"),
+    dit: {
+      titre: "Un mauvais contrôle d'hygiène",
+      texte:
+        "Lisez le rapport : il liste ce qu'il faut corriger et la date limite. Commencez par ce qui touche au froid, à la propreté et aux nuisibles. Gardez une photo avant et après, et les factures. Répondez par écrit avant la date en joignant ces preuves. Une fermeture n'est décidée que si le danger est grave, et elle se lève quand c'est corrigé. Le résultat est publié sur le site de l'État Alim'confiance.",
+      page: { href: "/haccp", label: "Voir les contrôles du jour" },
+      certitude: "partielle",
+    },
+  },
   // « Que se passe-t-il si je paie l'URSSAF en retard ? » (C15-1508).
   {
     si: [
@@ -5325,11 +5433,13 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:ne |n )?(?:la |le |les )?pay(?:e|es|ons|er)(?: pas)?|(?:paye|payer|regle|regler) (?:\\w+ )?(?:en retard|plus tard)",
+        "factures? (?:\\w+ ){0,2}en retard|(?:paie|paye|payer) (?:\\w+ ){1,3}(?:en retard|plus tard)|(?:ne |n )?(?:la |le |les )?pay(?:e|es|ons|er)(?: pas)?|(?:paye|payer|regle|regler) (?:\\w+ )?(?:en retard|plus tard)",
       ),
       mots("factures?|fournisseurs?"),
       mots("pas|en retard|plus tard|retard"),
-      mots("risque\\w*|que se passe t il|il se passe quoi|ca fait quoi|consequences?|si (?:je|on)"),
+      mots(
+        "risque\\w*|que se passe t il|il se passe quoi|ca fait quoi|consequences?|si (?:je|on)|(?:je |on )?(?:paie|paye) (?:un |une |mon |ma |mes |le |la |les )?(?:fournisseurs?|factures?)",
+      ),
     ],
     sauf: mots("combien|client\\w*|livraisons?|livreurs?|livre"),
     dit: {
