@@ -42,6 +42,13 @@ describe("fin de mois : comparaison avec la version envoyée", () => {
     ).toEqual([]);
     expect(diffVariables(sent, v("160,00 € (Assiduité, Noël)", "Navigo 45,40 €"), true)).toHaveLength(2);
   });
+  it("moitié de journée écrite depuis l'envoi : rien n'a changé ; une autre moitié ensuite, si (C02-244)", () => {
+    const v = (absences: string) => [row("a", "Eva", { absences })];
+    const morning = "CP 1,5 j (du 09/12 au 10/12, matin seulement le 10/12) · RTT 1 j (le 15/12)";
+    expect(diffVariables(v("RTT 1 j (le 15/12) · CP 1,5 j (du 09/12 au 10/12)"), v(morning), true)).toEqual([]);
+    expect(diffVariables(v(morning), v(morning.replace("matin", "après-midi")), true)).toHaveLength(1);
+    expect(diffVariables(v("CP 2 j (du 09/12 au 10/12) · RTT 1 j (le 15/12)"), v(morning), true)).toHaveLength(1);
+  });
   it("sans accès aux données sensibles, les montants ne sont ni comparés ni montrés", () => {
     const sent = [row("a", "Eva", { acompte: "100,00 €" })],
       now = [row("a", "Eva", { acompte: "200,00 €" })];

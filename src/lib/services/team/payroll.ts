@@ -80,8 +80,8 @@ export type PayrollRow = {
   firstNoShow?: string;
   firstPending?: string;
   absences: Record<string, number>;
-  /** Dates de chaque absence, par motif (RH-04) : le cabinet en a besoin pour les indemnités et la carence. */
-  absenceDates: Record<string, string[]>;
+  /** Jours de chaque absence, par motif (RH-04) : le cabinet en a besoin pour les indemnités et la carence. */
+  absenceDates: Record<string, { date: string; part: string }[]>;
   pendingClock: number;
   /** Jours avec une arrivée pointée sans départ, non validés (RH-16) : heures non comptées, à corriger. */
   incompleteDays: string[];

@@ -63,6 +63,29 @@ export function absenceRanges(dates: readonly string[]): string {
   return out.join(", ");
 }
 
+/**
+ * Les mêmes plages, avec la moitié de journée quand elle est seule (C02-244) : « 1,5 j (du 09/12 au 10/12) » ne disait pas
+ * quel jour était pris à moitié, ni si c'était le matin. Matin et après-midi du même jour font une journée entière.
+ */
+export function absenceDays(days: readonly { date: string; part: string }[]): string {
+  const dates = (part: string) => new Set(days.filter((d) => d.part === part).map((d) => d.date));
+  const whole = dates("journee"),
+    morning = dates("matin"),
+    afternoon = dates("apres_midi");
+  const only = (mine: ReadonlySet<string>, other: ReadonlySet<string>, label: string) => {
+    const l = [...mine].filter((d) => !whole.has(d) && !other.has(d)).sort();
+    return l.length ? [`${label} seulement le ${l.map((d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`).join(", ")}`] : [];
+  };
+  return [
+    absenceRanges(days.map((d) => d.date)),
+    ...only(morning, afternoon, "matin"),
+    ...only(afternoon, morning, "après-midi"),
+  ].join(", ");
+}
+/** Absences telles qu'elles étaient écrites avant C02-244, sans la moitié de journée. */
+const sansDemiJournee = (v: string) =>
+  v.replace(/, (?:matin|après-midi) seulement le \d\d\/\d\d(?:, \d\d\/\d\d)*/g, "");
+
 /** Une valeur vide s'affiche « — » et ne compte pas comme une variable. */
 export const EMPTY = "";
 
@@ -110,6 +133,8 @@ export function diffVariables(sent: readonly VariableRow[], now: readonly Variab
       // Un mois envoyé avant que les heures après minuit soient précisées n'est pas « modifié » pour autant.
       if (f.key === "feries" && !x.includes("après minuit") && x === feriesSansMinuit(y)) continue;
       if ((f.key === "absences" || f.key === "transport") && sansOrdre(x) === sansOrdre(y)) continue;
+      // Mois envoyé avant que la moitié de journée soit écrite : rien n'a changé non plus.
+      if (f.key === "absences" && x === sansDemiJournee(x) && sansOrdre(x) === sansOrdre(sansDemiJournee(y))) continue;
       if (f.key === "primes" && primesSansOrdre(x) === primesSansOrdre(y)) continue;
       if (x !== y) out.push({ employeeId: id, name, field: f.key, label: f.label, before: x, after: y });
     }

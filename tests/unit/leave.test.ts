@@ -1,4 +1,4 @@
-import { absenceRanges } from "@/lib/team/month-close";
+import { absenceDays, absenceRanges } from "@/lib/team/month-close";
 import { splitWeek, splitWithRest } from "@/lib/team/payroll";
 import { describe, expect, it } from "vitest";
 import {
@@ -293,6 +293,14 @@ describe("absences de la fin de mois en plages de dates (v0.542, RH-04)", () => 
   it("jours qui se suivent = une plage ; jours isolés à part", () => {
     expect(absenceRanges(["2026-12-03", "2026-12-01", "2026-12-02", "2026-12-15"])).toBe("du 01/12 au 03/12, le 15/12");
     expect(absenceRanges(["2026-11-30", "2026-12-01"])).toBe("du 30/11 au 01/12");
+  });
+  it("demi-journée seule : le jour et la moitié sont dits (C02-244)", () => {
+    const d = (date: string, part = "journee") => ({ date: `2026-12-${date}`, part });
+    expect(absenceDays([d("09"), d("10", "matin")])).toBe("du 09/12 au 10/12, matin seulement le 10/12");
+    expect(absenceDays([d("02", "apres_midi"), d("04", "apres_midi")])).toBe(
+      "le 02/12, le 04/12, après-midi seulement le 02/12, 04/12",
+    );
+    expect(absenceDays([d("10", "matin"), d("10", "apres_midi")])).toBe("le 10/12");
   });
 });
 
