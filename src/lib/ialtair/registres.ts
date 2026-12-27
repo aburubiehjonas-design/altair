@@ -62,7 +62,7 @@ const REGISTRES: readonly { id: Registre; dit: RegExp; sauf?: RegExp }[] = [
   {
     id: "nettoyage",
     dit: mot(
-      "nettoyages? (?:\\w+ ){0,4}(?:faite?s?|finie?s?|terminee?s?|a jour|a faire|en retard|restants?|restent|oublies?|manquants?)|(?:fait|fini|termine) (?:\\w+ ){0,2}nettoyages?|reste\\w* (?:\\w+ ){0,3}nettoyages?|nettoyages? (?:du jour|d aujourd hui|de ce soir)",
+      "nettoyages? (?:\\w+ ){0,4}(?:faite?s?|finie?s?|terminee?s?|a jour|a faire|en retard|restants?|restent|oublies?|manquants?)|(?:fait|fini|termine) (?:\\w+ ){0,2}nettoyages?|reste\\w* (?:\\w+ ){0,3}nettoyages?|nettoyages? (?:du jour|d aujourd hui|de ce soir)|reste\\w* (?:\\w+ ){0,2}(?:quoi )?(?:a )?nettoyer",
     ),
     sauf: mot("dernier|derniere|depuis|quand|hier|semaine|mois|hottes?|tenues?|tapis|vitres?|prix|coute|societe"),
   },

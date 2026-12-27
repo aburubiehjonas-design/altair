@@ -14,7 +14,7 @@ const COMMENT =
 
 /** « Je veux donner une prime » : une envie d'agir. « Je veux savoir… » demande un chiffre. */
 const ENVIE =
-  /^(?:je|on|nous) (?:(?:veu[xt]|voudrais|voudrait|voulons|aimerais|aimerait|souhaite|vais|va) )(?!(?:tout |juste |bien |aussi )*(?:savoir|connaitre|voir|comprendre|comparer|avoir|etre|gagner|vendre|faire (?:combien|\d)|regarder|analyser|suivre|un|une|le|la|les|des|mon|ma|mes|\d)(?= |$))(?:l |le |la |les |lui |leur |s |se |m |me )?[a-z]+(?:er|ir|re)(?= |$)/;
+  /^(?:je|on|nous) (?:(?:veu[xt]|voudrais|voudrait|voulons|aimerais|aimerait|souhaite|vais|va) )(?!(?:augmenter|monter|baisser|diminuer) (?:tous )?(?:mes|les|nos) prix de \d)(?!(?:tout |juste |bien |aussi )*(?:savoir|connaitre|voir|comprendre|comparer|avoir|etre|gagner|vendre|faire (?:combien|\d)|regarder|analyser|suivre|un|une|le|la|les|des|mon|ma|mes|\d)(?= |$))(?:l |le |la |les |lui |leur |s |se |m |me )?[a-z]+(?:er|ir|re)(?= |$)/;
 
 /** Un événement qui appelle un geste : accident, grossesse, départ, perte, livraison incomplète. */
 const EVENEMENTS: readonly RegExp[] = [

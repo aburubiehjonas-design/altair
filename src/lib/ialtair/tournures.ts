@@ -21,6 +21,31 @@ const NOMBRES = "(?:deux|trois|quatre|cinq|six|sept|huit|neuf|dix)";
 const PAS_UN_PRODUIT =
   "(?!.*(?<= |^)(?:ca|chiffre|marge|seuil|loyer|salaires?|smic|ticket|panier|solde|compte|banque|frigos?|chambres?|congel\\w*|temperature|vitrine|huile de|note|objectif|resultat|benefice|charges?|tva|taux|couverts?|menu|carte|plat|heure|frais|ratio|cout|prime)(?= |$))";
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // « Je veux augmenter mes prix de 3 % » : le calcul, et non la page où le faire.
+  [
+    /^(?:je veux|je voudrais|j aimerais|je pense|je vais|j envisage d|on veut|on va) (augmenter|monter|baisser|diminuer) (?:tous )?(?:mes|les|nos) prix de (\d+(?:,\d+)?) ?(?:%|pour ?cent)$/,
+    (m) => `si ${/^aug|^mon/.test(m[1]!) ? "j augmente" : "je baisse"} mes prix de ${m[2]} %`,
+  ],
+  // « J'ai un groupe de 40 personnes samedi » : comment le recevoir, et non les tables déjà réservées.
+  [
+    /^(?:j ai|on a|nous avons|j aurai) (?:une? )?(?:gros |grand )?groupe (?:de |d )(\d{2,3})(?: (?:personnes?|couverts?|clients?|pax))?((?: \w+){0,3})$/,
+    (m) => `un groupe de ${m[1]} personnes arrive${m[2]}`,
+  ],
+  // « Le nouveau commence lundi, il me faut quoi ? » : son arrivée, et non la liste des tâches.
+  [
+    /^(?:(?:le |la |mon |ma |un |une )(?:nouveau|nouvelle)|(?:il|elle)) (?:commence|arrive|demarre) (?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain|la semaine prochaine|bientot)(?: (?:il me faut quoi|je fais quoi|je prepare quoi|quoi faire|qu est ce qu il (?:me )?faut|que preparer|quels? papiers?))?$/,
+    "un nouveau salarie arrive",
+  ],
+  // « Mon commis a 16 ans » : ce qu'un mineur peut faire, et non sa fiche à changer.
+  [
+    /^(?:mon|ma|un|une|le|la|notre) (?:nouve(?:au|lle) )?(?:commis|serveu\w+|plongeu\w+|salariee?|employee?|cuisini\w+|extra|stagiaire|runner|jeune) (?:n )?(?:a|a que|a seulement) (1[4-7]) ans$/,
+    (m) => `embaucher un mineur de ${m[1]} ans`,
+  ],
+  // « La viande hachée, je peux la garder combien de jours ? » : la conservation.
+  [
+    /^(?:(?:pour )?(?:la|le|les|une?|des) )?((?:\w+ ){1,4})(?:je|on) (?:peux|peut|dois|doit) (?:la|le|les) (?:garder|conserver|stocker) (?:combien de (?:temps|jours|heures)|jusqu a quand|longtemps)$/,
+    (m) => `combien de temps garder ${m[1]!.trim()}`,
+  ],
   // « Est-ce que je dois faire un inventaire ? » : la règle, et non l'état du stock.
   [
     /^(?:est ce que )?(?:je |on |il )?(?:dois|doit|faut|suis oblige de|est oblige de)(?: il| je| on)? faire (?:un |l |des |mes |mon )inventaires?$/,
@@ -84,7 +109,7 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
   // « Un contrôleur est là, il veut voir les températures » : ce qu'il faut montrer, et non un appareil de ce nom.
   [
     /^(?=.*(?<= |^)(?:controleu\w*|inspect\w*|controle|services? veterinaires?|ddpp)(?= |$))(?=.*(?<= |^)(?:temperatures?|releves?)(?= |$)).*(?<= |^)(?:veut|veulent|demande\w*|voir|montrer|reclame\w*|donner|exige\w*)(?= |$).*$/,
-    "un controle d hygiene est arrive",
+    "que preparer pour un controle d hygiene",
   ],
   // « Est-ce que j'ai assez vendu aujourd'hui ? » : l'objectif du jour, et non la liste des tâches.
   [
@@ -1286,7 +1311,7 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
   // « Le contrôleur demande les relevés de température » : la visite, et non un appareil de ce nom.
   [
     /^(?:le |la |un |une |l )?(?:controleur|controleuse|inspecteur|inspectrice|inspection|ddpp|services? (?:d )?hygiene)(?: \w+)? (?:demande|veut|reclame|exige|voudrait|souhaite)(?:nt)? .*(?:temperatures?|releves?|haccp|hygiene|nettoyage|tracabilite|allergenes?|registres?|pms)(?: .*)?$/,
-    "un controle d hygiene est arrive",
+    "que preparer pour un controle d hygiene",
   ],
   // « Combien m'a coûté le beurre en novembre ? » : ce qui a été acheté, et non le prix d'un kilo.
   [
@@ -1386,7 +1411,7 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
   // « Le dossier pour un contrôle d'hygiène » : ce qu'il faut montrer, et non les relevés du jour.
   [
     /^(?:(?:je veux|il me faut|donne(?: moi)?|sors(?: moi)?|prepare(?: moi)?|ou est) )?(?:un |le |mon |les |des )?(?:dossier|documents?|papiers?|classeur) (?:pour|du|en cas de|lors d) (?:un |le |une )?(?:controle|inspection)(?: (?:d |de l )?(?:hygiene|sanitaire))?$/,
-    "un controle d hygiene est arrive",
+    "que preparer pour un controle d hygiene",
   ],
   // « Mon meilleur 14 juillet » : ce jour-là, face à l'an dernier.
   [
