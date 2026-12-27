@@ -178,6 +178,9 @@ erDiagram
     bytea photo
     text photo_mime
     timestamptz created_at
+    timestamptz cancelled_at
+    uuid cancelled_by FK
+    text cancel_reason
   }
   duerp_risks {
     uuid id PK
@@ -1312,6 +1315,7 @@ erDiagram
   users ||--o{ cleaning_records : "recorded_by"
   users ||--o{ compliance_items : "verified_by"
   users ||--o{ cooling_methods : "created_by"
+  users ||--o{ dish_quality_checks : "cancelled_by"
   users ||--o{ dish_quality_checks : "checked_by"
   users ||--o{ equipment : "created_by"
   users ||--o{ equipment_threshold_changes : "changed_by"

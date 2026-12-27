@@ -136,9 +136,9 @@ export const HACCP_REGISTER_GROUPS = [
       },
       {
         href: "/haccp/historique",
-        label: "Journal complet",
+        label: "Historique complet",
         hint: "Toutes les saisies HACCP, avec export.",
-        keywords: "export journal saisie historique",
+        keywords: "export journal complet saisie historique",
       },
       {
         href: "/haccp/pms",

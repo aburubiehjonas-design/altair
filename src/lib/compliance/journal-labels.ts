@@ -340,6 +340,7 @@ const EXACT: Record<string, string> = {
   "haccp.pms_families": "Plan de maîtrise sanitaire : familles de production modifiées",
   "haccp.pms_ccp": "Plan de maîtrise sanitaire : points critiques modifiés",
   "compliance.sos_dossier": "SOS contrôle : dossier préparé",
+  "dish_quality.cancel": "Qualité des plats : contrôle annulé",
   "dish_quality.target": "Qualité des plats : portion et dressage attendus modifiés",
   "pennylane.pay_decision": "Pennylane : décision de paiement d'une facture",
   "credit_request.settlement": "Avoir : règlement enregistré",
