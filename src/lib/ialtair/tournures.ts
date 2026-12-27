@@ -29,7 +29,7 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
   // « Un contrôleur est là, il veut voir les températures » : ce qu'il faut montrer, et non un appareil de ce nom.
   [
     /^(?=.*(?<= |^)(?:controleu\w*|inspect\w*|controle|services? veterinaires?|ddpp)(?= |$))(?=.*(?<= |^)(?:temperatures?|releves?)(?= |$)).*(?<= |^)(?:veut|veulent|demande\w*|voir|montrer|reclame\w*|donner|exige\w*)(?= |$).*$/,
-    "le controleur demande les releves de temperature",
+    "un controle d hygiene est arrive",
   ],
   // « Est-ce que j'ai assez vendu aujourd'hui ? » : l'objectif du jour, et non la liste des tâches.
   [
