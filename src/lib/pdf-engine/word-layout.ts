@@ -434,9 +434,11 @@ function joinLabels(placed: Placed[], start: number): Placed[] {
     if (label.item.kind !== "para" || !oneLine(label) || !/^\S{1,4}$/.test(textAt(label).trim())) continue;
     const tall = label.y1 - label.y0;
     if (!spend(placed.length)) break;
-    const next = placed
-      .filter((o) => o.x0 >= label.x1 - 1 && Math.abs(o.y0 - label.y0) < 0.6 * tall && o !== label && out.has(o))
-      .sort((a, b) => a.x0 - b.x0)[0];
+    let next: Placed | undefined;
+    for (const o of placed) {
+      if (o.x0 < label.x1 - 1 || (next && o.x0 >= next.x0)) continue;
+      if (Math.abs(o.y0 - label.y0) < 0.6 * tall && o !== label && out.has(o)) next = o;
+    }
     if (!next || next.item.kind !== "para" || next.x0 - label.x1 > 45 || textAt(next).length < 6) continue;
     if (Math.abs(next.item.first) > 2 || /\t/.test(textAt(next))) continue;
     const runs = label.item.runs.map((r, i, all) => (i === all.length - 1 ? { ...r, text: `${r.text.trim()}\t` } : r));
@@ -557,7 +559,7 @@ export function pageItems(
     italic: false,
     color: "000000",
   };
-  const spend = stepsOf(MOST_STEPS);
+  const spend = stepsOf(MOST_STEPS / 5);
   // Rangées par hauteur : chaque mot ne regarde que ses voisines, et une page très dense garde toutes ses polices.
   const zones = page.zones.map((z, i) => ({ z, i, y: cy(z) })).sort((a, b) => a.y - b.y);
   const styleAt = (w: PlacedWord): Style => {
