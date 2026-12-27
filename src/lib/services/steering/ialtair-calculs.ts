@@ -1039,10 +1039,25 @@ async function financer(d: Demande, c: Omit<De<"financer">, "genre">, dont?: str
   const part = connu ? toDecimal(taux.value!).div(taux.unit === "percent" ? 100 : 1) : null;
   const ca = part ? Money.of(m.amount.div(part).toFixed(2)) : null;
   const couverts = ca && enCouverts(ca, r);
+  // « Embaucher à 1 900 € net » : le coût complet est plus élevé, et la phrase le dit d'abord (C15-1012).
+  const enNet = /(?<= |^)nets?(?= |$)/.test(d.ecrit)
+    ? `${formatEUR(m)} nets coûtent plus que ce montant : il faut y ajouter toutes les cotisations. Sans elles, le calcul donne ceci. `
+    : "";
+  // « … combien de jours de ventes », « combien de couverts par jour » : ramené aux jours ouverts du mois lu (C15-991, 992).
+  const enJours = /(?<= |^)combien de jours?(?= |$)/.test(d.ecrit) || /(?<= |^)combien de jours?(?= |$)/.test(d.texte);
+  const parJour = /(?<= |^)par jour(?= |$)/.test(d.ecrit);
+  const ouverts = ca && (enJours || parJour) ? (await ventes(d, p.period)).parJour.size : 0;
+  const moyen = ouverts && !absent(r.revenueHt) ? toDecimal(r.revenueHt.value!).div(ouverts) : null;
+  const auJour =
+    !ca || !ouverts || !moyen?.gt(0)
+      ? ""
+      : enJours
+        ? `Environ ${pluriel(Number(ca.amount.div(moyen).toDecimalPlaces(0, D.ROUND_UP).toString()), "jour")} de ventes, au rythme de ${p.dit}. `
+        : `Environ ${formatEUR(Money.of(ca.amount.div(ouverts).toFixed(2)))} HT par jour${enCouverts(ca, r) ? `, soit ${enCouverts(Money.of(ca.amount.div(ouverts).toFixed(2)), r)} couverts par jour` : ""}, sur ${pluriel(ouverts, "jour ouvert", "jours ouverts")}. `;
   return blocChiffres("seuil", d, p, {
     titre: `Ventes pour financer ${formatEUR(m)}`,
     texte: ca
-      ? `${dont ?? ""}Il faut environ ${formatEUR(ca)} HT de ventes${dont ? "" : " en plus"}${couverts ? `, soit environ ${couverts} couverts,` : ""} pour couvrir ${formatEUR(m)}${dont ? "" : " de dépense"}.`
+      ? `${enNet}${auJour}${dont ?? ""}Il faut environ ${formatEUR(ca)} HT de ventes${dont ? "" : " en plus"}${couverts ? `, soit environ ${couverts} couverts,` : ""} pour couvrir ${formatEUR(m)}${dont ? "" : " de dépense"}.`
       : `Je ne peux pas le calculer : il manque les ventes ou les achats de ${p.dit}.`,
     points: part
       ? [

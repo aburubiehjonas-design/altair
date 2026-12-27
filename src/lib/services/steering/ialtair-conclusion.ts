@@ -62,7 +62,8 @@ export function conclure(
   const lus = direPremiers(
     motsEcrits,
     direRang(
-      motsEcrits,
+      // « Mon pire mois », puis « et le deuxième ? » : le rang se compte dans le sens de la question d'avant.
+      / (?:pire|faible) /.test(e.suiteLue ?? "") ? e.suiteLue! : motsEcrits,
       direTendance(
         e.suiteLue ?? motsEcrits,
         direPaiement(motsEcrits, enBref(motsEcrits, sansDoublon(blocs.flat())).map(sansRedite)),

@@ -2192,13 +2192,16 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "viandes?|poissons?|poulets?|volailles?|saumons?|steaks?|sauces?|plats?|riz|restes?|legumes?|cremes?|desserts?|soupes?|oeufs?",
+        "viandes?|poissons?|poulets?|volailles?|saumons?|cabillauds?|thons?|crevettes?|moules?|huitres?|boeuf|porc|agneau|jambons?|charcuterie|steaks?|sauces?|plats?|riz|restes?|legumes?|cremes?|desserts?|soupes?|oeufs?",
       ),
-      mots("d hier|d avant hier|de la veille|du week end|de lundi|de mardi"),
+      mots(
+        "d hier|d avant hier|de la veille|du week end|(?:de |livree?s? |recue?s? |ouverte?s? |depuis )(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|hier|avant hier|(?:un|deux|trois|quatre|cinq|\\d) jours?)",
+      ),
       mots(
         "encore (?:bonn?e?s?|utilisables?|consommables?|servir)|(?:peux|peut|puis) (?:je |on )?(?:l |la |le |les )?(?:encore )?(?:utiliser|servir|garder|cuisiner|manger|rechauffer)|bonn?e?s? (?:a|pour)",
       ),
     ],
+    sauf: mots("combien|depassee?s?|perimee?s?|commandee?s?|dlc|ddm|vendue?s?|dehors"),
     dit: {
       titre: "Un produit de la veille",
       texte:

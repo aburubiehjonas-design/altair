@@ -16,6 +16,76 @@ const NOMBRES = "(?:deux|trois|quatre|cinq|six|sept|huit|neuf|dix)";
 const PAS_UN_PRODUIT =
   "(?!.*(?<= |^)(?:ca|chiffre|marge|seuil|loyer|salaires?|smic|ticket|panier|solde|compte|banque|frigos?|chambres?|congel\\w*|temperature|vitrine|huile de|note|objectif|resultat|benefice|charges?|tva|taux|couverts?|menu|carte|plat|heure|frais|ratio|cout|prime)(?= |$))";
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // Tour 86 (C15-990 à 1011). « Mes tickets resto, ça fait combien ? » : un paiement, et non un restaurant.
+  [
+    /^(?:mes |les )?(?:tickets?|titres?) (?:restos?|restaurants?) (?:(?:ca |cela )?(?:fait|font|represente|representent) )?combien( .+)?$/,
+    (m) => `combien en tickets restaurant${m[1] ?? ""}`,
+  ],
+  // « Combien de lundis sont fermés ? » : les jours sans vente ; le jour de la semaine est relu dans la question.
+  [
+    /^combien de (?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s (?:(?:sont|etaient|ont ete|on a ete|j ai ete|on est|je suis|j ai|on a) )?(?:fermee?s?|ferme)( .+)?$/,
+    (m) => `combien de jours fermes${m[1] ?? ""}`,
+  ],
+  // « Mon loyer représente combien de jours de travail ? » : le loyer couvert par des jours de ventes.
+  [
+    /^(?:le |la |les |mon |ma |mes )?(loyer|salaires?|charges?|masse salariale|electricite|energie|assurances?) (?:represente|representent|fait|font|c est|coute|coutent) combien de jours? (?:de |d )(?:travail|ventes?|ca|chiffre|service|ouverture)( .+)?$/,
+    (m) => `combien de jours de ventes pour payer le ${m[1]}${m[2] ?? ""}`,
+  ],
+  // « Combien j'ai de cartons de vin ? » : le stock.
+  [
+    /^combien (?:(?:est ce que )?(?:j ai|on a|nous avons|il (?:me |nous )?reste|reste t il) (?:de |d )|(?:de |d ))(?:cartons?|caisses?|futs?|bidons?|sacs?|cageots?|cagettes?|boites?|paquets?|bacs?|packs?) (?:de |d )(?!(?:caisse|commande)(?= |$))([a-z ]{3,30}?)(?: (?:j ai|on a|il (?:me |nous )?reste|en stock|au stock))*$/,
+    (m) => `quel stock de ${m[1]}`,
+  ],
+  // « Je peux mettre le plat du jour à combien ? » : la façon de fixer un prix.
+  [
+    /^(?:a combien )?(?:je (?:peux|dois|devrais)|on (?:peut|doit)|je|on) (?:mettre|vendre|mets|met|vends|vend|proposer) (?:le |la |mon |ma |un |une )(plat du jour|formule(?: midi)?|menu(?: du jour| midi)?|dessert(?: du jour)?|entree(?: du jour)?)(?: a combien| a quel prix)?$/,
+    (m) => `comment fixer le prix de mon ${m[1]}`,
+  ],
+  // « Combien coûte l'Urssaf par mois ? » : les cotisations, et non un produit acheté.
+  [
+    /^(?:combien (?:me |nous )?(?:coute|coutent|je paie|je paye) |quel est le montant (?:de |des ))(?:l urssaf|les cotisations|cotisations|mon urssaf)( .+)?$/,
+    (m) => `mes cotisations${m[1] ?? ""}`,
+  ],
+  // « Mon plongeur ne vient pas demain » : une personne à remplacer, et non une prévision de ventes.
+  [
+    /^(?:(?:le|la|mon|ma|un|une|notre) )(chef|second|cuisinier|cuisiniere|commis|plongeur|plongeuse|serveur|serveuse|barman|pizzaiolo|patissier|extra|runner|salariee?|employee?) (?:(?:ne |n )?(?:(?:vient|viendra|sera|est|peut) pas(?: la| present| venir| dispo\w*)?)|(?:est|sera) (?:absente?|malade|en arret)) (?:demain|apres demain|samedi|dimanche|lundi|mardi|mercredi|jeudi|vendredi|ce week end|la semaine prochaine)(?: .*)?$/,
+    "mon cuisinier est absent demain je fais quoi",
+  ],
+  // « Combien de repas je peux faire avec 10 kilos de riz ? » : des portions.
+  [
+    /^combien de (?:repas|plats?|personnes|couverts|assiettes|portions|clients) (?:(?:est ce que )?(?:je|on) (?:peux|peut) (?:faire|servir|nourrir|sortir) )?(?:avec|dans) (\d+(?:,\d+)?) ?(kg|kilos?|g|grammes?|l|litres?) (?:de |d )(.+)$/,
+    (m) => `combien de portions avec ${m[1]} ${m[2]} de ${m[3]}`,
+  ],
+  // « Ai-je encore des contrats à faire signer ? » : les signatures attendues, et non un produit en stock (CA15-168).
+  [
+    /^(?:est ce que )?(?:(?:j ai|ai je|on a|a t on|il (?:me |nous )?reste|reste t il|y a t il|il y a|combien) )?(?:encore )?(?:des |de |d |les |quels? )?(?:contrats?|avenants?|documents?) (?:qui restent |restants? )?a (?:faire )?signer(?: .+)?$/,
+    "contrats a signer",
+  ],
+  // « Le café des deux restaurants, qui en vend le plus ? » : ce produit, restaurant par restaurant.
+  [
+    /^(?:le |la |les |l )?([a-z]{3,}(?: [a-z]{3,})?) (?:des|dans les|de mes) (?:deux |2 )?(?:restaurants?|etablissements?|restos?)(?: c est)? (?:qui|lequel) (?:est ce qui )?(?:en )?vend (?:le )?(plus|moins)$/,
+    (m) => `quel restaurant vend le ${m[2]} de ${m[1]}`,
+  ],
+  // « Il fait combien dans la chambre froide ? » : la température, et non les ventes.
+  [
+    /^(?:il |ca )?fait combien (?:dans|de degres dans) (?:le |la |les |l |mon |ma |mes )?(chambres? froides?|frigos?|congelateurs?|vitrines?|refrigerateurs?)( .+)?$/,
+    (m) => `temperature de la ${m[1]}${m[2] ?? ""}`,
+  ],
+  // « J'ai reçu une facture de 1 200 € de Metro, c'est normal ? » : les factures de ce fournisseur.
+  [
+    /^(?:j ai |on a )(?:recu|eu) une facture de \d+(?:,\d+)? ?(?:€|euros?) (?:de |d |chez )([a-z ]{3,30}?)(?: (?:est ce que )?(?:c est |ca te parait |ca parait )?(?:normal|cher|correct|beaucoup|trop))?$/,
+    (m) => `mes dernieres factures de ${m[1]}`,
+  ],
+  // « Mon chiffre d'affaires sans la TVA ? » : le montant HT, et non la TVA.
+  [
+    /^(?:quel est |c est quoi |combien (?:est |fait )?)?(?:le |mon |notre )?(?:ca|chiffre(?: d affaires?)?|ventes?) (?:sans|hors|moins) (?:la )?(?:tva|taxes?)( .+)?$/,
+    (m) => `mon chiffre d affaires hors taxe${m[1] ?? ""}`,
+  ],
+  // « La machine à café est cassée, je perds combien ? » : ce que les cafés rapportent par jour.
+  [
+    /^(?:la |ma |notre )?(?:machine a cafe|cafetiere|percolateur) (?:est |ne )?(?:cassee|en panne|hs|morte|marche (?:plus|pas))(?: (?:et )?(?:ca |cela )?(?:je|on|me|nous) (?:perds|perd|fait perdre|coute) combien| combien (?:je|on) perds?)$/,
+    "combien de cafes par jour",
+  ],
   // Tour 85 (C15-968 à 989). « J'ai fait une bonne journée hier ? » : face au même jour, une semaine avant.
   [
     /^(hier|avant hier) (?:(?:j ai|on a|nous avons) (?:fait|eu|passe)|c etait) (?:une (?:bonne|mauvaise) journee|bien|bon|mieux que d habitude|mauvais)$/,

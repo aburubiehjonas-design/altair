@@ -111,6 +111,7 @@ const achete = (a: Avant) =>
     a.question,
   )?.[1] ??
   /^(?:le |la |les |l )([a-z]{3,}) (?:coute|vaut|est a) combien/.exec(a.question)?.[1] ??
+  /(?<= |^)(?:kilo|kg|litre) (?:de |d |du )([a-z]{3,})(?= |$)/.exec(a.derniere ?? a.question)?.[1] ??
   (a.sujets[0] === "stock" ? a.produit : null);
 const surAchat = (dire: (x: string, reste: string) => string) => (a: Avant, m: RegExpExecArray) => {
   const x = achete(a);
@@ -145,6 +146,60 @@ export const estimationDemandee = (texte: string, precision: string | null | und
   TON_ESTIMATION.test(texte) && /(?<= |^)(?:resultat|benefice)(?= |$).* comptable(?= |$)/.test(precision ?? "");
 
 const SUITES: readonly Suite[] = [
+  // « Quand payer l'URSSAF ? », puis « et combien ? » : le montant, ou pourquoi il n'est pas connu (C15-995).
+  {
+    mots: seule("(?:de |c est |ca fait )?combien|quel montant|(?:c est |ca fait )combien"),
+    apres: ["echeances"],
+    dite: /(?<= |^)(?:urssaf|cotisations?|dsn)(?= |$)/,
+    question: () => "mes cotisations",
+  },
+  // « Je peux acheter un four à 5 000 € ? », puis « et en trois fois ? » (C15-1009).
+  {
+    mots: seule("(?:si je (?:paie|paye) |payer |paye )?en (\\d{1,2}|deux|trois|quatre|dix|douze) fois(?: sans frais)?"),
+    apres: ["tresorerie", "resultat"],
+    question: (a, m) => {
+      const prix = /(?<= )(\d{3,6})(?= ?(?:€|euros?)?(?: |$))/.exec(a.derniere ?? a.question)?.[1];
+      return prix ? `payer ${prix} euros en ${m[1]} fois` : null;
+    },
+  },
+  // « Tous les relevés sont faits ? », puis « lesquels manquent ? » (C15-1015).
+  {
+    mots: seule(
+      "(?:c est )?(?:lesquels|lesquelles|quoi|qu est ce qui)(?: (?:manque|manquent|reste|restent|sont en retard|ne sont pas faits))?(?: a faire)?|il manque quoi|ce qui manque",
+    ),
+    apres: ["haccp"],
+    dite: /(?<= |^)(?:releves?|controles?|taches?|haccp)(?= |$)/,
+    ecrite: true,
+    question: () => "quels controles haccp restent a faire aujourd hui",
+  },
+  // « Combien je paie le kilo de tomates ? », puis « c'est cher ? » : face au prix d'avant (C15-1017).
+  {
+    mots: seule("(?:est ce que )?c est (?:trop |plus )?cher(?: qu avant| que d habitude)?|(?:ca|il|elle) a augmente"),
+    apres: ["prix_produit", "hausses"],
+    question: surAchat((x) => `le prix ${/^[aeiouh]/.test(x) ? "de l " : "de "}${x} a augmente`),
+  },
+  // « Mon pire mois », puis « et le deuxième ? » : le deuxième plus faible (C15-998).
+  {
+    mots: seule("(?:c est (?:quoi |lequel )?)?(?:le |la )?(deuxieme|second|troisieme)(?: mois)?"),
+    apres: ["ventes_detail"],
+    dite: /(?<= |^)(?:pire|plus (?:mauvais|faible|calme)) mois(?= |$)/,
+    ecrite: true,
+    question: (a, m) => `mon ${m[1]} pire mois ${a.quand}`.trim(),
+  },
+  // « Quel plat enlever de la carte ? », puis « et lequel je mets en avant ? » (C15-1007).
+  {
+    mots: seule(
+      "(?:lequel|lesquels|quoi|quel plat)(?: est ce que)? (?:je |on )?(?:mets?|mettre|pousser?|garder?)(?: en avant)?",
+    ),
+    apres: ["plats"],
+    question: () => "quel plat mettre en avant",
+  },
+  // « Mon food cost est bon ? », puis « il était à combien le mois dernier ? » (C15-1008).
+  {
+    mots: seule("(?:il |elle |c |ca )(?:etait|faisait|valait)(?: a)? (?:de )?combien (.+)"),
+    apres: ["matiere", "marge", "personnel", "charges", "resultat", "couverts", "rentabilite", "seuil"],
+    question: (_, m) => `et ${m[1]}`,
+  },
   // « J'ai fait une bonne journée hier ? », puis « meilleure que la semaine d'avant ? » (C15-969).
   {
     mots: seule(
@@ -938,7 +993,7 @@ const SUITES: readonly Suite[] = [
     mots: seule(
       "(?:et )?(?:pour |si j en (?:prends|achete|commande) )?(\\d+(?:,\\d+)? ?(?:kg|kilos?|l|litres?|pieces?|bouteilles?))(?: (?:ca fait|c est) combien)?",
     ),
-    apres: ["prix_produit"],
+    apres: ["prix_produit", "hausses"],
     question: surAchat((x, n) => `prix du ${x} pour ${n.replace(/(\d) ?([a-z])/, "$1 $2")}`),
   },
   // « Ma plus grosse charge ? », puis « elle a augmenté ? ».
@@ -956,19 +1011,19 @@ const SUITES: readonly Suite[] = [
     mots: seule(
       "(?:qui|ou|quel fournisseur|chez qui)(?: est ce que)? (?:le |la |les |l )?(?:vend|trouve|trouver|est)?(?: je| on)? ?(?:le |la )?moins chere?",
     ),
-    apres: ["prix_produit"],
+    apres: ["prix_produit", "hausses"],
     question: surAchat((x) => `qui vend le ${x} le moins cher`),
   },
   {
     mots: seule(
       "(?:est ce qu )?(?:il )?(?:j en ai|on en a|il en reste|en reste|il m en reste)(?: t il)?(?: encore| en stock| assez| combien)*",
     ),
-    apres: ["prix_produit"],
+    apres: ["prix_produit", "hausses"],
     question: surAchat((x) => `stock de ${x}`),
   },
   {
     mots: seule("(?:combien )?(?:j en ai|on en a) (?:achete|commande|pris)(?: combien)?( .+)?"),
-    apres: ["prix_produit", "stock"],
+    apres: ["prix_produit", "stock", "hausses"],
     question: surAchat((x, q) => `combien de ${x} j ai achete${q}`),
   },
   // « Mes charges de novembre », puis « laquelle a augmenté ? ».
@@ -1868,6 +1923,28 @@ const APRES_UNE_REGLE: readonly {
   dite: RegExp;
   question: string | ((m: RegExpExecArray, derniere: string) => string);
 }[] = [
+  // « Il y a une souris en cuisine », puis « je dois fermer ? » (C15-1005).
+  {
+    mots: seule("(?:est ce que )?(?:je |on |il )?(?:dois|doit|faut)(?: je| on| il)? fermer(?: .+)?|je ferme"),
+    dite: /(?<= |^)(?:souris|rats?|cafards?|blattes?|nuisibles?|rongeurs?)(?= |$)/,
+    question: "une souris en cuisine je dois fermer",
+  },
+  // « J'ai un contrôle d'hygiène demain », puis « je prépare quoi ? » (C15-1006).
+  {
+    mots: seule(
+      "(?:je |on |il faut |je dois |qu est ce que je )*(?:prepare|preparer|montre|montrer|fais|faire)(?: quoi)?",
+    ),
+    dite: /(?<= |^)controles? (?:d |de |des |de la )?(?:hygiene|sanitaires?|ddpp|services? veterinaires?)(?= |$)/,
+    question: "que preparer pour un controle d hygiene",
+  },
+  // « Lou est en arrêt, je fais quoi ? », puis « et je la paie ? » (C15-1001).
+  {
+    mots: seule(
+      "(?:est ce que )?(?:je |on )(?:dois |doit )?(?:le |la |les |l )?(?:paie|paye|payer)(?: quand meme)?|(?:il|elle) est payee?",
+    ),
+    dite: /(?<= |^)(?:arret|malade|maladie)(?= |$)/,
+    question: "un salarie en arret maladie je le paie",
+  },
   // « La chambre froide est à 7 », puis « je jette tout ? » (C15-980).
   {
     mots: seule(

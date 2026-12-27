@@ -479,6 +479,21 @@ const REGLES: readonly Regle[] = [
       };
     },
   ],
+  // « Payer un four de 5 000 € en 3 fois » : chaque paiement, sans les frais que personne ne m'a donnés (C15-1009).
+  [
+    new RegExp(
+      `^(?:(?:je (?:peux|veux)|on peut|si je|combien (?:par mois )?(?:pour|si je)) )?(?:payer|paie|paye|acheter|achete|regler) (?:\\w+ ){0,5}?${N}${E} en (\\d{1,2}|deux|trois|quatre|dix|douze) fois(?: sans frais)?$`,
+    ),
+    (m) => {
+      const n = { deux: 2, trois: 3, quatre: 4, dix: 10, douze: 12 }[m[2]!] ?? Number(m[2]);
+      if (n < 2) return null;
+      return {
+        titre: `Paiement en ${n} fois`,
+        texte: `${n} paiements d'environ ${eur(lire(m[1]!).div(n))}, sans frais. Demandez le total écrit avant de signer : des frais ou des intérêts s'ajoutent parfois.`,
+        detail: [`${eur(lire(m[1]!))} ÷ ${n}`],
+      };
+    },
+  ],
   // « Remise de 10 % sur 45 € »
   [
     new RegExp(`^(?:une |avec )*(?:remise|reduction|rabais|ristourne|promo) de ${N} ?% (?:sur|de) ${N}${E}?${FIN}`),

@@ -522,6 +522,45 @@ const CONSTATS: readonly RegleDite[] = [
       page: { href: "/stocks/pertes", label: "Noter la perte" },
     },
   },
+  // Tour 86.
+  {
+    si: [
+      mots("(?:en |un |son |l )?arrets?(?: maladie| de travail)?|malades?|maladie"),
+      mots("(?:prendre|prend|poser|pose|partir en|mettre en) (?:\\w+ ){0,2}?(?:conges?|vacances)"),
+    ],
+    sauf: mots("combien|qui|retour|revien\\w*|apres|reprise"),
+    dit: {
+      titre: "Des congés pendant un arrêt maladie",
+      texte:
+        "Pas en même temps : pendant l'arrêt, la personne ne pose pas de congés. Elle les prend après, avec votre accord sur les dates. Si elle tombe malade pendant ses congés et vous envoie l'arrêt, les jours qui se chevauchent sont reportés. Laissez votre cabinet de paie tenir le compte des jours.",
+      source: {
+        label: "Code du travail numérique, arrêt maladie pendant les congés",
+        url: "https://code.travail.gouv.fr/contribution/1979-si-le-salarie-est-malade-pendant-ses-conges-quelles-en-sont-les-consequences",
+      },
+      page: { href: "/equipe/conges", label: "Voir les absences" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:en |un |son |l )?arrets?(?: maladie| de travail)?|malades?|maladie"),
+      mots(
+        "(?:je|on) (?:le |la |les |l |dois (?:le |la |les )?|doit (?:le |la |les )?)?(?:paie|paye|payer|remunere\\w*)|(?:est|sont|etre) payee?s?|maintien (?:de|du) salaire|qui (?:le |la |les )?(?:paie|paye)|carence",
+      ),
+    ],
+    sauf: mots("combien (?:de|d)|conges?|payes? quand|accidents?"),
+    dit: {
+      titre: "Payer un salarié en arrêt maladie",
+      texte:
+        "Dans les hôtels, cafés et restaurants, vous complétez les indemnités de la Sécurité sociale si la personne a au moins 1 an d'ancienneté. Rien les 7 premiers jours de chaque arrêt, puis un maintien à 90 % du salaire, et ensuite à 66,66 %. De 1 à 5 ans d'ancienneté : 30 jours à 90 %, puis 30 jours à 66,66 %. Après un accident du travail, dès le premier jour. Envoyez l'arrêt à votre cabinet de paie, qui fait le calcul.",
+      source: {
+        label: "Code du travail numérique, arrêt maladie dans les hôtels, cafés, restaurants",
+        url: "https://code.travail.gouv.fr/contribution/1979-en-cas-darret-maladie-du-salarie-lemployeur-doit-il-assurer-le-maintien-de-salaire",
+      },
+      page: { href: "/equipe/conges", label: "Noter l'absence" },
+      certitude: "partielle",
+    },
+  },
   // Tour 85.
   {
     si: [
@@ -756,6 +795,20 @@ const CONSTATS: readonly RegleDite[] = [
   },
 
   // Les nuisibles et la propreté.
+  {
+    si: [
+      mots("souris|rats?|cafards?|blattes?|nuisibles?|rongeurs?|asticots?"),
+      mots("fermer|ferme|fermeture|ouvrir|rester ouvert|servir quand meme"),
+    ],
+    sauf: mots("combien|contrats?|passages?|porte|fenetre|poubelles?"),
+    dit: {
+      titre: "Fermer à cause d'un nuisible",
+      texte:
+        "C'est à vous de décider, selon ce que vous trouvez. Des crottes, des traces ou des produits touchés en cuisine : arrêtez le service, jetez, nettoyez, désinfectez et faites passer la société de lutte contre les nuisibles avant de rouvrir. Une seule bête vue loin des aliments : traitez-la le jour même et surveillez. La préfecture peut faire fermer un restaurant quand l'hygiène met les clients en danger : gardez la preuve de ce que vous avez fait.",
+      page: { href: "/haccp/nuisibles", label: "Noter les nuisibles" },
+      certitude: "partielle",
+    },
+  },
   {
     si: [
       mots(

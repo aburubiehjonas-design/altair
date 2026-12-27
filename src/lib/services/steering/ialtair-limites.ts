@@ -419,7 +419,7 @@ export const LIMITES: readonly {
     mots: /(?<= |^)combien (?:de |d )(?:portions?|assiettes?) (?:\w+ ){0,5}(?:avec|dans|pour|a partir) (?:\w+ ){0,2}\d/,
     titre: "Nombre de portions",
     texte:
-      "Je ne fais pas ce calcul ici : il dépend de la quantité par assiette et des pertes, écrites dans la fiche technique du plat.",
+      "Je ne fais pas ce calcul ici : il dépend de la quantité par assiette et des pertes, écrites dans la fiche technique du plat. Donnez-moi le poids par assiette, par exemple « Combien de portions dans 10 kg à 80 grammes ? » : je calcule.",
     lien: { href: "/menus", label: "Ouvrir les fiches techniques" },
   },
   {
