@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 08, tours 94 à 96 (v0.13520.0) : alertes dites une seule fois gardées dans « À faire » tant qu'elles durent, recherches écrites comme une action (C08-259 à C08-261).
 - [x] Audit 360°, chantier 08, tours 91 à 93 (v0.13260.0) : marketing arrêté ou ouvert à tort dit à l'accueil, « ce soir », quantités, IBAN et adresses collées dans la recherche (C08-255 à C08-258).
 - [x] Audit 360°, chantier 04 Marketing, tours 72 à 74 (v0.2818) : fusion de fiches, protection « à garder », anniversaire, bonne fiche après correction, effacement des e-mails de réservation (C04-309 à C04-313).
 - [x] v0.2835.0 (audit 360°, chantier 20, tours 57 à 59) : « Compresser » garde les signes à la copie, tableaux à titres colorés, adresses, listes et surlignage en Word, monnaies en Excel, documents Office protégés (CA20-169 à CA20-174).

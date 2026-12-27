@@ -449,3 +449,39 @@ export async function settleSolvedAlerts(dbx: DB = defaultDb): Promise<number> {
     );
   return res.rowCount ?? 0;
 }
+
+/** Rien dans ALTAIR ne prouve que la personne a appelé le client ou l'équipe : l'alerte ouverte vaut « fait ». */
+export const FAIT_UNE_FOIS_LUE: readonly string[] = [
+  "planning_non_prevenu",
+  "reservation_non_remise",
+  "emails_abandonnes",
+];
+
+/**
+ * Alertes de cette personne dont le problème dure encore, même lues : dites une seule fois dans la cloche, elles étaient oubliées
+ * (C08-259). Mêmes règles que la passe qui les règle, donc une ligne de l'accueil part dès que le geste est fait. Une seule par
+ * lien : la dernière.
+ */
+export async function alertesEncoreOuvertes(
+  ctx: { organizationId: string; userId: string },
+  kinds: readonly string[],
+  dbx: DB = defaultDb,
+): Promise<{ id: string; kind: string; title: string; href: string; at: Date }[]> {
+  const list = (ks: readonly string[]) =>
+    sql.join(
+      ks.map((k) => sql`${k}`),
+      sql`, `,
+    );
+  const open = STILL_OPEN.filter((r) => r.kinds.some((k) => kinds.includes(k))).map(
+    (r) => sql`(n.kind in (${list(r.kinds)}) and exists (${r.open}))`,
+  );
+  if (!open.length) return [];
+  const { rows } = await dbx.execute<{ id: string; kind: string; title: string; href: string; at: string }>(sql`
+    select distinct on (n.kind, n.href) n.id, n.kind, n.title, n.href, n.created_at as at from ${schema.notifications} n
+    where n.organization_id = ${ctx.organizationId} and n.user_id = ${ctx.userId} and n.href is not null
+      and n.created_at > now() - interval '60 days' and n.kind in (${list(kinds)})
+      and (n.read_at is null or n.kind not in (${list(FAIT_UNE_FOIS_LUE)}))
+      and (${sql.join(open, sql` or `)}) and not ${PLACE_GONE}
+    order by n.kind, n.href, n.created_at desc limit 200`);
+  return rows.map((r) => ({ ...r, at: new Date(r.at) }));
+}

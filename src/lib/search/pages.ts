@@ -6,7 +6,7 @@
 import type { NavCategory } from "@/lib/shell/categories";
 import type { SearchGroup } from "@/lib/services/core/search";
 import { estIban, sansMesure } from "@/lib/search/numbers";
-import { isMoment, withoutPeriod } from "@/lib/search/phrase";
+import { isMoment, sansGeste, withoutPeriod } from "@/lib/search/phrase";
 import { droitsEnPlus } from "@/lib/auth/droits-des-pages";
 import { subPagesOf } from "@/lib/search/sub-pages";
 
@@ -70,6 +70,7 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
     "départ",
     "démission",
     "licenciement",
+    "licencier un salarié",
     "solde de tout compte",
     "mutuelle",
     "rupture conventionnelle",
@@ -96,11 +97,12 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
     "apprenti",
     "saisonnier",
     "embaucher un salarié",
+    "recruter",
     "ajouter un salarié",
     "nouveau salarié",
     "dpae",
   ],
-  "/equipe/demandes": ["demande de congé", "vacances", "congé à accepter"],
+  "/equipe/demandes": ["demande de congé", "vacances", "congé à accepter", "valider un congé", "poser des congés"],
   "/pointeuse": ["badge oublié", "pointage oublié", "heures pointées", "pointage", "badgeuse", "heures", "retard"],
   "/altair-pdf": [
     "convertir un pdf",
@@ -198,6 +200,7 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
   "/haccp/receptions": ["livraison", "réception"],
   "/haccp/etiquettes": ["dlc", "étiquette", "étiqueteuse", "imprimante"],
   "/haccp/temperatures-produit": ["température", "plat", "remise en température", "cuisson"],
+  "/haccp/decongelation": ["décongeler"],
   "/haccp/refroidissement": ["cellule", "refroidir"],
   "/haccp/huiles": ["friteuse", "huile", "friture"],
   "/haccp/rappels": ["rappel conso", "rappelconso", "rappel produit"],
@@ -258,6 +261,7 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
     "maintenance",
     "entretien",
     "reparation",
+    "reparer",
     "depanneur",
     "reparateur",
     "fuite",
@@ -501,7 +505,7 @@ export function searchPages(
   }
   const whole = rankPages(categories, rawQuery, can);
   const best = (found: typeof whole) => Math.min(...found.map((f) => f.rank));
-  const short = best(whole) < 3 ? null : simpler(rawQuery);
+  const short = best(whole) < 3 ? null : simpler(rawQuery, best(whole) >= WEAK);
   const other = short ? rankPages(categories, short, can) : [];
   // Sans la période, seule une vraie réponse compte : pas une ressemblance à un mot que la personne n'a pas tapé seul.
   const shortened = best(other) < Math.min(WEAK, best(whole));
@@ -517,10 +521,11 @@ export const pastedPath = (q: string): string | null =>
     .exec(q.trim())?.[1]
     ?.replace(/\/$/, "") ?? null;
 
-/** La même recherche sans ce qui n'est écrit dans aucune page : sa période, sa quantité, les chiffres d'un IBAN. */
-function simpler(q: string): string | null {
+/** La même recherche sans ce qui n'est écrit dans aucune page : le geste demandé, sa période, sa quantité, les chiffres d'un IBAN. */
+function simpler(q: string, unknown: boolean): string | null {
   if (estIban(q)) return "iban";
-  const bare = sansMesure(q);
+  // « Réparer le four » : la page des pannes connaît le geste, « four » seul ouvrait les fournisseurs.
+  const bare = unknown ? sansGeste(sansMesure(q)) : sansMesure(q);
   return withoutPeriod(bare) ?? (bare !== q && bare.length >= 3 ? bare : null);
 }
 

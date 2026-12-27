@@ -80,7 +80,7 @@ const FAMILY_WORDS: readonly (readonly [string, readonly SearchFamily[]])[] = [
   ["plus moins cher chere chers cheres gros grosse grosses grand grande petit petite meilleur meilleure pire sans", []],
   // « Nouvelle commande boucherie » : le geste demandé n'est écrit dans aucune fiche.
   [
-    "nouveau nouvelle ajoute ajouter cree creer modifie modifier supprime supprimer annule annuler imprime imprimer",
+    "nouveau nouvelle ajoute ajouter cree creer modifie modifier supprime supprimer annule annuler imprime imprimer importe importer exporte exporter valide valider pose poser refuse refuser reparer change changer corriger calculer",
     [],
   ],
   ["vente ventes vendu ca chiffre affaires pointage pointages", []],
@@ -157,6 +157,16 @@ export function separateWords(q: string): string[] {
   const list = [...new Set(words)].sort((a, b) => Number(/\d/.test(b)) - Number(/\d/.test(a)));
   return list.length < 2 ? [] : list.slice(0, 3);
 }
+
+/**
+ * « Poser des congés », « relire les avis » : le geste en tête n'est écrit dans aucun titre, ce qui suit l'est (C08-261). Un infinitif
+ * seulement, et suivi d'au moins un mot.
+ */
+export const sansGeste = (q: string): string => {
+  const [first, ...rest] = q.trim().split(/\s+/);
+  const left = rest.filter((w) => !isLinkWord(w));
+  return left.length && /^\p{L}{2,}(?:er|ir|dre|ire|ttre)$/iu.test(first!) ? left.join(" ") : q;
+};
 
 /** Dit au-dessus des résultats trouvés mot par mot : sinon ils passeraient pour une réponse à toute la phrase. */
 export const SPLIT_NOTICE = "Aucune fiche ne contient tous ces mots. Celles-ci en contiennent un.";
