@@ -10,7 +10,118 @@ const POSTE = "(?:loyer|electricite|gaz|energie|eau|assurance|telephone|entretie
 const MOIS_DIT =
   "(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: 20\\d\\d)?";
 const JOUR_NOMME = "(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week end)";
+const JOUR_SEUL = "(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)";
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // « Le chiffre de mardi et mercredi de la semaine dernière » : les deux jours de cette semaine-là (C15-869).
+  [
+    new RegExp(
+      `^(?!.*(?:entre|compar|contre) )(.*?)(?:le |de |du )?(${JOUR_SEUL}) et (?:le |de |du )?(${JOUR_SEUL}) (?:de )?((?:la )?semaine (?:derniere|passee|precedente|prochaine|d avant))$`,
+    ),
+    (m) => `${m[1]}${m[2]} de ${m[4]} et ${m[3]} de ${m[4]}`,
+  ],
+  // « Quand est passé le dernier livreur ? » : la dernière livraison reçue, et non celles qui arrivent.
+  [
+    /^(?:quand (?:est ce qu )?(?:est )?(?:passe|venu|arrive) (?:le |mon )?dernier livreur|(?:le |mon )?dernier livreur (?:est )?(?:passe|venu|arrive) quand)$/,
+    "derniere livraison recue",
+  ],
+  // « Je peux finir le mois à 250 000 ? » : ce qui manque pour y arriver, et non la banque.
+  [
+    /^(?:est ce que )?(?:je |on |nous )(?:peux|peut|pouvons|vais|va|allons) (?:finir|terminer|cloturer|boucler) (?:le mois|ce mois|decembre) (?:a|avec|sur) (\d[\d ]*\d)(?: ?(?:€|euros?))?$/,
+    (m) => `est ce que je vais atteindre ${m[1]!.replace(/ /g, "")} ce mois ci`,
+  ],
+  // « Est-ce que le mois est plié ? » : où il finira.
+  [
+    /^(?:est ce que )?(?:le mois|ce mois(?: ci)?) (?:est |il est )?(?:deja )?(?:plie|joue|fini d avance|sauve|gagne d avance)$/,
+    "objectif du mois",
+  ],
+  // « Quels produits je dois arrêter de vendre ? » : les moins vendus, et non les factures dues.
+  [
+    /^(?:quels?|quelles?) (?:produits?|plats?|articles?) (?:est ce que )?(?:je |on |nous )?(?:dois|doit|devrais|devrait|peux|peut|faut il|il faut) (?:je )?(?:arreter|cesser) (?:de vendre|de faire|de proposer)?$/,
+    "quels sont mes produits les moins vendus",
+  ],
+  // « Fermeture de caisse, il manque 20 euros » : l'écart à chercher, et non un jour fermé.
+  [
+    /^(?:a la |pour la )?(?:fermeture|cloture) (?:de |de la )?caisse (?:et )?(?:il )?(?:me |nous )?manque (\d+(?:,\d+)?) ?(?:€|euros?)$/,
+    (m) => `il manque ${m[1]} euros dans la caisse`,
+  ],
+  // « Quel restaurant a le plus de charges ? » : les charges de chacun, et non leurs ventes.
+  [
+    /^quel (?:restaurant|etablissement|resto|site) (?:a|fait|depense|paie) (?:le |la )?plus (?:de |en )?(charges?|depenses?|frais|salaires?|personnel|achats?)( .+)?$/,
+    (m) =>
+      `${/salaire|personnel/.test(m[1]!) ? "masse salariale" : /achat/.test(m[1]!) ? "cout matiere" : "charges"} par restaurant depense le plus${m[2] ?? ""}`,
+  ],
+  // « On me doit de l'argent ? » : les factures à encaisser.
+  [
+    /^(?:est ce que |est ce qu )?(?:on|des clients|quelqu un|mes clients) (?:me |nous )(?:doit|doivent) (?:de l argent|encore de l argent|quelque chose|combien)$|^qui (?:me |nous )doit de l argent$/,
+    "factures de mes clients",
+  ],
+  // « Si je prends un jour de repos par semaine, je perds combien ? » : un jour fermé de plus.
+  [
+    /^si (?:je |on )(?:prends?|ferme|fermait|fermais) un jour (?:de repos |de conge |de fermeture |de plus )?(?:par|chaque) semaine (?:je |on |ca )?(?:perds?|coute|me coute) combien$/,
+    "si je ferme un jour par semaine je perds combien",
+  ],
+  // « Ça va le business ? », « comment va le resto ? » : le point du mois.
+  [
+    /^(?:(?:comment )?(?:ca )?va|comment se porte|ca roule) (?:bien )?(?:le |mon |la |ma )?(?:business|resto|restaurant|boite|boutique|affaires?|entreprise)$|^comment vont (?:les |mes )affaires$|^les affaires (?:vont|marchent) (?:bien|comment)$/,
+    "fais moi le point du mois",
+  ],
+  // « Quels produits sont arrivés hier ? » : les livraisons reçues, et non le stock.
+  [
+    /^(?:quels?|quelles?) (?:produits?|marchandises?|livraisons?|commandes?) (?:sont |est )?(?:arrivee?s?|recue?s?|(?:ont|a) ete livree?s?|livree?s?(?= (?:hier|avant hier|ce matin|cette semaine|la semaine derniere)))( (?!demain|(?:la )?semaine prochaine).+)?$/,
+    (m) => `livraisons recues${m[1] ?? ""}`,
+  ],
+  // « Des réservations pour le nouvel an ? » : le réveillon et le lendemain, et non une table au nom de « Nouvel ».
+  [
+    /^(?!.*(?:combien coute|prix|menu))(?:.* )?(?:reservations?|resas?|reserve\w*|tables?|couverts?)(?: .*)? (?:nouvel an|jour de l an)$/,
+    (m) => `${m[0].startsWith("combien") ? "combien de " : ""}reservations du 31 decembre au 1er janvier`,
+  ],
+  // « Combien de cafés par jour en moyenne ? » : ces ventes-là, et non les couverts.
+  [
+    /^combien (?:de |d )(?!(?:couverts?|clients?|personnes?|heures?|tables?|reservations?|salaries?|serveu|temps|jours?|tickets?|factures?|repas|livraisons?|commandes?|ventes?|monde|gens|euros?))([a-z]{3,}(?: [a-z]{3,})?) (?:par jour en moyenne|en moyenne par jour)$/,
+    (m) => `combien je vends de ${m[1]} par jour`,
+  ],
+  // « Combien d'invendus cette semaine ? » : ce qui a été perdu, et non un produit de ce nom.
+  [/^(?:combien (?:de |d )|(?:mes |les |nos )?)invendus( .+)?$/, (m) => `combien de pertes${m[1] ?? ""}`],
+  // « Combien il me reste à rembourser ? » : les emprunts.
+  [
+    /^combien (?:est ce qu )?(?:il )?(?:me |nous )?reste(?: t il)? (?:a|de) rembourser$|^(?:il )?(?:me |nous )?reste combien a rembourser$/,
+    "combien il reste a rembourser a la banque",
+  ],
+  // « Est-ce que j'ai gagné plus d'argent en octobre ou en novembre ? » : les deux mois, comparés.
+  [
+    new RegExp(
+      `^(?:est ce que )?(?:j ai|on a|nous avons) (gagne|vendu|depense) (?:le )?plus (?:d argent )?en (${MOIS_DIT}) ou (?:en )?(${MOIS_DIT})$`,
+    ),
+    (m) => `${m[1] === "gagne" ? "resultat" : m[1] === "vendu" ? "ca" : "charges"} ${m[3]} par rapport a ${m[2]}`,
+  ],
+  // « Mes jours fermés en janvier », « on ferme quand ? » : les fermetures notées.
+  [
+    /^(?:quels sont |quelles sont |quels |quelles |c est quoi )?(?:mes |les |nos )?(?:jours? (?:de fermeture|fermee?s?)|fermetures?)(?! de (?:la )?caisse)( (?:en|de|du|cette|ce|la|le) .+)?$/,
+    (m) => `prevision fermeture${m[1] ?? " des 30 prochains jours"}`,
+  ],
+  [
+    /^(?:on|je|nous) ferm(?:e|ons) quand$|^quand (?:est ce qu(?:e| )?)?(?:on|je|nous) ferm(?:e|ons)$/,
+    "prevision fermeture des 30 prochains jours",
+  ],
+  // « Combien je gagnerai en 2027 ? » : le résultat à venir, et non les ventes (CA15-140).
+  [
+    /^combien (?:est ce que )?(?:je |on |nous )(?:gagnerai|gagnera|gagnerons|vais gagner|va gagner|allons gagner)(?: d argent| de benefice)?( (?:en|l|le|au) .+)$/,
+    (m) => `est ce que je gagnerai de l argent${m[1]}`,
+  ],
+  // « Ma plus grosse semaine depuis juin » : la meilleure, et non toutes les ventes.
+  [
+    /^(?:quelle (?:est|etait|a ete) )?(?:ma |la )(?:plus (?:grosse|grande|forte)) semaine( .+)?$/,
+    (m) => `ma meilleure semaine${m[1] ?? ""}`,
+  ],
+  // « Quel jour marchera le mieux en janvier ? » : les jours prévus, et non ceux d'il y a un an (CA15-141).
+  [
+    /^quels? jours?(?: de la semaine)? (?:est ce qui |qui )?(?:marchera|marcheront|sera|seront|fera|rapportera|vendra|tournera) le (?:mieux|plus(?: fort| gros| charge)?)( .+)?$/,
+    (m) => `quel jour sera le plus fort${m[1] ?? ""}`,
+  ],
+  [
+    /^quels? jours?(?: de la semaine)? (?:qui )?(?:marchera|sera|fera|rapportera|vendra|tournera) le (?:moins(?: bien| fort)?|plus (?:calme|faible|mauvais|dur))( .+)?$/,
+    (m) => `quel jour sera le plus calme${m[1] ?? ""}`,
+  ],
   // « Que m'a vendu la cave ce mois-ci ? » : les achats chez elle, et non les ventes du restaurant (CA15-137).
   [
     /^(?:qu est ce que |que |combien )(?:est ce que )?(?:m |nous )(?:a|ont) (?:vendu|livre|facture) (?:le |la |les |l |mon |ma )?(?!(?:serveu|equipe|personnel|salarie|client|cuisin|restaurant|caisse))([a-z]{3,})( (?:en |ce |cette |le mois |la semaine |l an |hier|depuis |au ).+)?$/,
@@ -1014,6 +1125,10 @@ export function deuxPeriodes(ecrit: string): boolean {
   return !!et && seule(et[1]!) && (PERIODE_VOISINE.test(et[2]!) || D_AVANT.test(et[2]!));
 }
 
+const TROIS_MOIS = new RegExp(
+  `^compare(?:r|z)?(?: moi)?(?: (?:le ca|les ventes))?(?: (?:de|d|du mois de|en))? (${MOIS_DIT})(?: ${MOIS_DIT})+ et (${MOIS_DIT})$`,
+);
+
 /** La question avec les mots connus, ou telle quelle. */
 export function relireTournure(ecrit: string): string {
   // « Le premier janvier » : une date, et non tout le mois.
@@ -1021,6 +1136,9 @@ export function relireTournure(ecrit: string): string {
     /(?<= |^)premier (?=(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?= |$))/g,
     "1er ",
   );
+  // « Compare octobre, novembre et décembre » : les mois un par un, et non les deux premiers ensemble.
+  const trois = TROIS_MOIS.exec(texte);
+  if (trois) return `evolution du ca par mois de ${trois[1]} a ${trois[2]}`;
   // « Novembre par rapport à septembre », « T3 contre T2 » : deux périodes seules, donc le CA.
   if (deuxPeriodes(texte)) {
     const lu = sansCompare(texte);

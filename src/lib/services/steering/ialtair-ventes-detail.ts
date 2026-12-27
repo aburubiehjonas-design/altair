@@ -101,14 +101,19 @@ async function ventesParMois(d: Demande): Promise<Bloc> {
     place >= 0
       ? `${majuscule(nom(finis[place]!.m))} est votre mois n° ${place + 1} sur ${finis.length}, avec ${formatEUR(finis[place]!.total)} HT. `
       : "";
+  // « Quel mois sera le plus dur l'an prochain ? » : une habitude, dite comme telle.
+  const futur = /(?<= |^)(?:sera|seront|prochaine?|marchera|fera|va etre)(?= |$)/.test(d.texte);
+  const aPrevoir = futur
+    ? "Je ne prévois pas toute une année mois par mois. Voici ce qu'ont donné vos derniers mois. "
+    : "";
   return blocChiffres("ventes_detail", d, annee, {
     titre: "Ventes par mois",
     texte:
       premier && dernier && finis.length > 1
-        ? `${lePlace}${moyenne}Votre meilleur mois est ${nom(premier.m)} (${formatEUR(premier.total)} HT), le plus faible ${nom(dernier.m)} (${formatEUR(dernier.total)} HT).`
+        ? `${aPrevoir}${lePlace}${moyenne}Votre meilleur mois est ${nom(premier.m)} (${formatEUR(premier.total)} HT), le plus faible ${nom(dernier.m)} (${formatEUR(dernier.total)} HT).`
         : "Il n'y a pas assez de mois terminés pour les comparer.",
     chiffres: [],
-    certitude: finis.length > 1 ? "sure" : "absente",
+    certitude: finis.length > 1 ? (futur ? "partielle" : "sure") : "absente",
     sources: v.ca.sources,
     ...(mois.length
       ? {

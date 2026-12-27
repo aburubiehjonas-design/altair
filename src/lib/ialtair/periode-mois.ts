@@ -237,7 +237,7 @@ export function saison({ texte, today, futur, has, plage }: Lecture): PeriodeLue
           !(
             m[0].startsWith(" cet") &&
             addDaysIso(de1(y).to, 183) >= today &&
-            !has("(?:je|j|on|nous) (?!vrai)\\w{2,}(?:rai|ra|rons)")
+            !has("(?:je|j|on|nous) (?!vrai)\\w{2,}(?:rai|ra|rons)|(?:ca|chiffre|ventes) prevue?s?|previsions?")
           )
             ? 1
             : 0;

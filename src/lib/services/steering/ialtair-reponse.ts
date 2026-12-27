@@ -29,6 +29,9 @@ import { type Portee } from "@/lib/services/steering/ialtair-portee";
 
 type LirePeriode = (texte: string | null, sujet: IntentionId) => PeriodeLue | null;
 
+/** « Quel bénéfice pour janvier ? », sans année ni « dernier ». */
+const POUR_UN_MOIS =
+  /(?<= |^)pour (?:le mois de |mois de )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)$/;
 /** Lit une période comme le sujet la comprend : vers l'avenir pour un planning, vers le passé pour des ventes. */
 export function lecteurDePeriode(e: Echange, p: Portee): LirePeriode {
   const { today, l } = e;
@@ -41,6 +44,12 @@ export function lecteurDePeriode(e: Echange, p: Portee): LirePeriode {
     if (sujet === "objectif") {
       const vient = lirePeriode(texte, today, true);
       if (vient?.nature === "mois" && vient.entiere.from <= addDaysIso(today, 92) && !/\d{4}|dernier|passe/.test(texte))
+        return vient;
+    }
+    // « Quel bénéfice pour janvier ? », demandé en décembre : le mois qui vient, et non celui d'il y a un an (CA15-141).
+    if ((sujet === "resultat" || sujet === "ca") && POUR_UN_MOIS.test(l.texte)) {
+      const vient = lirePeriode(texte, today, true);
+      if (vient?.nature === "mois" && vient.entiere.from > today && vient.entiere.from <= addDaysIso(today, 62))
         return vient;
     }
     // « Qui a travaillé dimanche ? » : le dimanche passé, même pour le planning.
@@ -140,18 +149,19 @@ async function calculerSujet(
   const { rel, l } = e;
   const { principal, sites } = p;
   // « La masse salariale par restaurant » : une réponse pour chacun, et non le total en silence.
+  const aClasser = QUEL_SITE.test(l.texte) || / par restaurant depense le plus(?= |$)/.test(l.texte);
   const separes =
     (UN_PAR_SITE.has(id) || (id === "ca" && produitsVendus(l.texte).length > 0)) &&
     sites.length > 1 &&
     sites.length <= SITES_MAX &&
-    (PAR_SITE.test(l.texte) || QUEL_SITE.test(l.texte))
+    (PAR_SITE.test(l.texte) || aClasser)
       ? sites
       : null;
   const reponses = separes
     ? await Promise.all(separes.map((s) => repondreSujet(id, { ...demande, sites: [s], ids: [s.id] })))
     : [await repondreSujet(id, demande)];
   const lus =
-    separes && QUEL_SITE.test(l.texte)
+    separes && aClasser
       ? classerSites(
           separes.map((s) => s.name),
           reponses,

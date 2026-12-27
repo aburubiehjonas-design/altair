@@ -209,6 +209,11 @@ export function periodeEnCours({ today, has, faire, jour }: Lecture): PeriodeLue
     return faire("mois", monthOf(addDaysIso(monthOf(today).to, 1)), "le mois prochain");
   if (has(`trimestre (?:${PASSE})`))
     return faire("plage", trimestre(addDaysIso(trimestre(today).from, -1)), "le trimestre dernier");
+  // « Le trimestre prochain », « l'année prochaine » : ceux qui viennent, et non ceux en cours (C15-890).
+  if (has("trimestre (?:prochain|suivant|qui vient)"))
+    return faire("plage", trimestre(addDaysIso(trimestre(today).to, 1)), "le trimestre prochain");
+  if (has("(?:annee|an) (?:prochaine?|suivante?|qui vient)"))
+    return faire("annee", an(annee(today) + 1), `l'année ${annee(today) + 1}`);
   if (has("trimestre")) return faire("plage", trimestre(today), "ce trimestre");
   if (has(`(?:annee|an) (?:${PASSE})`)) return faire("annee", an(annee(today) - 1), `l'année ${annee(today) - 1}`);
   const m =

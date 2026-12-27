@@ -107,6 +107,15 @@ export const charges: Reponseur = async (d) => {
     : ligne
       ? `${ligneParJour}${ligne.label} : ${formatEUR(Money.of(ligne.amountHt))} HT${avantLigne ? `, contre ${formatEUR(Money.of(avantLigne))} ${d.contre ? `pour ${minuscule(c.avantDit)}` : anDernier ? "un an avant" : "la période d'avant"}` : ""}. `
       : `Aucune charge « ${dite[2]} » n'est connue sur cette période. `;
+  // « Elle a augmenté ? » : ce poste face à la période de comparaison, et non toutes les charges.
+  const bouge =
+    ligne && avantLigne && !d.contre
+      ? evolution(
+          { ...r.chargesHt, value: ligne.amountHt },
+          { ...avant.chargesHt, value: avantLigne },
+          anDernier ? "un an avant" : "la période d'avant",
+        )
+      : null;
   // « Mon loyer représente combien du CA » : la part, avec les ventes HT de la même période.
   const ventesHt = ligne && r.revenueHt.value !== null ? Money.of(r.revenueHt.value) : null;
   const part =
@@ -214,6 +223,7 @@ export const charges: Reponseur = async (d) => {
         ? `${fixesPar}${parCouvert}${formatEUR(total!)} HT de charges ${[fixes ? "fixes" : variables ? "variables" : "", retire ? `hors ${retire.dit}` : ""].filter(Boolean).join(" ")}. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
         : `${seule ? "" : fixesPar}${parCouvert}${seule}${part}${seule || parCouvert ? "Toutes charges : " : ""}${valeur(r.chargesHt)}${seule || parCouvert ? "" : " de charges"}.${ecart && !seule ? ` C'est ${ecart}.` : ""} La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
       : "Aucune charge n'est connue sur cette période.",
+    ...(bouge ? { points: [`${ligne!.label} ${bouge}.`] } : {}),
     chiffres: rows.length && !fixes && !variables && !retire ? [k("chargesHt", true)] : [],
     ...(fixes || variables || retire ? { sources: r.chargesHt.sources } : {}),
     certitude: rows.length

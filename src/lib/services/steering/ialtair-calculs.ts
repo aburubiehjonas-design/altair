@@ -400,15 +400,17 @@ async function semaines(d: Demande, { mesure }: De<"semaines">): Promise<Bloc> {
   const [tete] = classees,
     queue = classees.at(-1);
   const semaine = (l: string) => `du ${frDate(l)} au ${frDate(addDaysIso(l, 6))}`;
+  // « Et la pire ? » après la meilleure : celle qui est demandée d'abord.
+  const pire = /(?<= |^)(?:pires?|moins bonnes?|plus (?:faibles?|calmes?|mauvaises?|basses?))(?= |$)/.test(d.texte);
   return blocChiffres("ca", d, p, {
     titre: "Ventes par semaine",
     texte:
       pleines.length > 1
-        ? `${formatEUR(
+        ? `${pire ? `Votre semaine la plus faible : ${semaine(queue![0])}, ${formatEUR(queue![1])}. ` : ""}${formatEUR(
             Money.sum(pleines.map(([, m]) => m))
               .div(pleines.length)
               .round(),
-          )} HT en moyenne sur ${pleines.length} semaines entières. La meilleure : ${semaine(tete![0])}, ${formatEUR(tete![1])}. La plus faible : ${semaine(queue![0])}, ${formatEUR(queue![1])}.`
+          )} HT en moyenne sur ${pleines.length} semaines entières. La meilleure : ${semaine(tete![0])}, ${formatEUR(tete![1])}.${pire ? "" : ` La plus faible : ${semaine(queue![0])}, ${formatEUR(queue![1])}.`}`
         : "Il n'y a pas assez de semaines entières sur cette période pour les comparer.",
     chiffres: [],
     certitude: pleines.length > 1 ? "sure" : "absente",
