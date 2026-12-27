@@ -1,6 +1,4 @@
 import { ResultatVisible } from "@/components/haccp/resultat-visible";
-import { deNom } from "@/lib/format/lieu";
-import { StagedRows } from "@/components/ui/staged-rows";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Download, Settings2 } from "lucide-react";
@@ -11,24 +9,18 @@ import { productTempChoices } from "@/lib/services/haccp/haccp-trace";
 import {
   COOLING_METHODS,
   COOLING_RULE_SCOPE,
-  analyseCooling,
   coolingMethodLabel,
   formatMinutes,
   suivisOublies,
 } from "@/lib/haccp/cooling";
-import { insecable } from "@/lib/format/espaces";
-import { coolingSummaryText, dangerExitText, degText, kgText } from "@/lib/haccp/cooling-text";
+import { dangerExitText, degText, kgText } from "@/lib/haccp/cooling-text";
 import { todayParis } from "@/lib/web/scope";
-import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
-import { PhoneMore } from "@/components/ui/phone-more";
+import { Alert, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
-import { cancelProductTempAction } from "../actions";
-import { CancelForm } from "../cancel-form";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
-import { aMoment, fmtDateTime, fmtTime } from "@/lib/format/date-heure";
-import { CoolingChart } from "./cooling-chart";
-import { MeasureForm, StartCoolingForm, type MethodChoice } from "./cooling-forms";
-import { cancelCoolingPointAction } from "./actions";
+import { StartCoolingForm, type MethodChoice } from "./cooling-forms";
+import { SuiviEnCours } from "./suivi-en-cours";
+import { RegistreRefroidissements } from "./registre";
 
 export const metadata: Metadata = { title: "Refroidissement rapide" };
 const minus = (iso: string, n: number) =>
@@ -47,17 +39,19 @@ export default async function CoolingPage({
     canManage = hasPermission(s.ctx, "haccp.manage");
   const today = todayParis();
   const period = { from: minus(today, 30), to: today };
-  const [running, rows, methods, products] = est
+  const [running, rows, allMethods, products] = est
     ? await Promise.all([
         listCoolings(s.ctx, [est.id], period, { inProgressOnly: true }),
         listCoolings(s.ctx, [est.id], period),
-        listCoolingMethods(s.ctx, est.id),
+        listCoolingMethods(s.ctx, est.id, { includeArchived: true }),
         canRecord ? productTempChoices(s.ctx) : [],
       ])
     : [[], [], [], []];
   const history = rows.filter((r) => r.row.status !== "en_cours" || r.row.cancelledAt);
   const fin = typeof sp.fin === "string" ? rows.find((r) => r.row.id === sp.fin && r.row.endAt)?.row : undefined;
-  const methodById = new Map(methods.map((m) => [m.method.id, m.method]));
+  // Une méthode archivée ne se choisit plus, mais un suivi déjà commencé garde ses étapes et son rappel (C12-179).
+  const methods = allMethods.filter((m) => !m.method.archivedAt);
+  const methodById = new Map(allMethods.map((m) => [m.method.id, m.method]));
   const choices: MethodChoice[] = methods.length
     ? methods.map(({ method: m, equipmentName }) => ({
         id: m.id,
@@ -84,110 +78,15 @@ export default async function CoolingPage({
   const q = est ? `?e=${est.id}` : "";
   const now = new Date();
   const { encours, oublies } = suivisOublies(running, now);
-  const suivi = ({ row: p, by, curve, points }: (typeof running)[number]) => {
-    const m = p.coolingMethodId ? methodById.get(p.coolingMethodId) : undefined;
-    const a = analyseCooling(curve, {
-      targetTemp: p.targetTemp,
-      maxMinutes: p.maxMinutes,
-      checkEveryMinutes: m?.checkEveryMinutes,
-      finished: false,
-      now,
-    });
-    const last = curve[curve.length - 1]!;
-    return (
-      <li
-        key={p.id}
-        id={`suivi-${p.id}`}
-        className="scroll-mt-20 rounded-xl border border-border bg-surface-2/60 p-4"
-        data-cooling-running={p.id}
-      >
-        <div className="flex items-start justify-between gap-2">
-          <p className="min-w-0 wrap-anywhere font-medium">
-            {p.productLabel}
-            <span className="block text-xs font-normal text-muted">{coolingSummaryText(p)}</span>
-          </p>
-          <Link
-            href={`/haccp/refroidissement/${p.id}${q}`}
-            aria-label={`Détail ${deNom(p.productLabel)}`}
-            className="-my-3 -mr-2 inline-flex min-h-11 shrink-0 items-center px-2 text-xs text-accent underline underline-offset-2"
-          >
-            Détail
-          </Link>
-        </div>
-        <p className="mt-1 text-xs text-muted">
-          Départ {p.startTemp.replace(".", ",")} °C {aMoment(p.startAt)} par {by} · dernière mesure{" "}
-          {last.temp.replace(".", ",")} °C {aMoment(last.at)}
-        </p>
-        <div className="my-2">
-          <CoolingChart
-            compact
-            curve={curve}
-            targetTemp={p.targetTemp ?? "10"}
-            maxMinutes={p.maxMinutes ?? 120}
-            nowMinutes={a.elapsedMinutes}
-            label={`Courbe de refroidissement ${deNom(p.productLabel)}`}
-          />
-        </div>
-        {canRecord ? (
-          <MeasureForm
-            id={p.id}
-            establishmentId={est!.id}
-            productLabel={p.productLabel}
-            startAt={new Date(p.startAt).toISOString()}
-            lastAt={last.at.toISOString()}
-            exitAt={a.dangerExitAt?.toISOString() ?? null}
-            targetTemp={p.targetTemp ?? "10"}
-            maxMinutes={p.maxMinutes ?? 120}
-            checkEveryMinutes={m?.checkEveryMinutes ?? null}
-            steps={(m?.steps ?? "")
-              .split("\n")
-              .map((x) => x.trim())
-              .filter(Boolean)
-              .slice(0, 8)}
-            depart={now.getTime()}
-          />
-        ) : (
-          <p className="text-xs text-muted">En attente des mesures.</p>
-        )}
-        {points.length > 0 && (
-          <details className="mt-2 text-xs">
-            <summary className="cursor-pointer text-muted">
-              {points.length} point{points.length > 1 ? "s" : ""} intermédiaire
-              {points.length > 1 ? "s" : ""}
-            </summary>
-            <ul className="mt-1 space-y-1">
-              {points.map(({ point: x, by: who }) => (
-                <li key={x.id} className={x.cancelledAt ? "ligne-annulee line-through" : undefined}>
-                  {aMoment(x.measuredAt).replace(/^(à|le) /, "")} · {x.temperature.replace(".", ",")} °C
-                  {x.note ? ` · ${x.note}` : ""} · {who}
-                  {canManage && !x.cancelledAt && (
-                    <div className="no-underline">
-                      <CancelForm
-                        id={x.id}
-                        action={cancelCoolingPointAction}
-                        label="Annuler cette mesure"
-                        quoi={fmtTime(x.measuredAt)}
-                      />
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
-        {canManage && (
-          <div className="mt-2">
-            <CancelForm
-              id={p.id}
-              action={cancelProductTempAction}
-              label="Annuler le refroidissement"
-              quoi={p.productLabel}
-            />
-          </div>
-        )}
-      </li>
-    );
-  };
+  const suivi = (r: (typeof running)[number]) => (
+    <SuiviEnCours
+      key={r.row.id}
+      suivi={r}
+      methode={r.row.coolingMethodId ? methodById.get(r.row.coolingMethodId) : undefined}
+      {...{ q, now, canRecord, canManage }}
+      estId={est!.id}
+    />
+  );
   return (
     <>
       <PageHeader
@@ -272,80 +171,7 @@ export default async function CoolingPage({
               </Card>
             )}
           </div>
-          <Card className="min-w-0 xl:self-start">
-            <CardTitle hint="30 derniers jours">Registre</CardTitle>
-            {!history.length ? (
-              <EmptyState title="Aucun refroidissement terminé">Rien pour l&apos;instant.</EmptyState>
-            ) : (
-              <PhoneMore count={history.length} step={10}>
-                <div className="overflow-x-auto">
-                  <table data-cartes data-serre className={tableClass} data-testid="cooling-register">
-                    <thead>
-                      <tr>
-                        <th>Début</th>
-                        <th>Produit, méthode</th>
-                        <th>Courbe mesurée</th>
-                        <th>Zone de danger quittée</th>
-                        <th>Conformité</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <StagedRows
-                        first={30}
-                        rows={history.map(({ row: p, by, curve }) => (
-                          <tr key={p.id} className={p.cancelledAt ? "ligne-annulee" : undefined}>
-                            <td className="num whitespace-nowrap">
-                              <Link
-                                href={`/haccp/refroidissement/${p.id}${q}`}
-                                className="underline underline-offset-2"
-                              >
-                                {fmtDateTime(p.startAt)}
-                              </Link>
-                              <p className="text-xs font-normal text-muted">par {by}</p>
-                            </td>
-                            <td data-label="Produit, méthode" data-suite="" className="min-w-44">
-                              {p.productLabel}
-                              <p className="text-xs text-muted">{coolingSummaryText(p)}</p>
-                            </td>
-                            <td data-label="Courbe mesurée" className="min-w-28 text-xs leading-relaxed">
-                              {curve.map((x, i) => (
-                                <span key={i} className="num block">
-                                  <span className="whitespace-nowrap">
-                                    {fmtTime(x.at)} · {x.temp.replace(".", ",")} °C
-                                  </span>
-                                  {x.note ? <span className="text-muted"> · {x.note}</span> : null}
-                                </span>
-                              ))}
-                            </td>
-                            <td data-label="Zone de danger quittée" className="min-w-36 text-xs font-medium">
-                              {insecable(dangerExitText(p))}
-                            </td>
-                            <td data-label="Conformité" data-etat="">
-                              {p.conform === null ? (
-                                <Badge>Non terminé</Badge>
-                              ) : p.conform ? (
-                                <Badge tone="success">Conforme</Badge>
-                              ) : (
-                                <Badge tone="danger">Non conforme</Badge>
-                              )}
-                              {p.correctiveAction && (
-                                <p className="text-xs text-muted">Action&nbsp;: {p.correctiveAction}</p>
-                              )}
-                              {p.cancelledAt && (
-                                <p className="text-xs">
-                                  <Badge>Annulé</Badge> {p.cancelReason}
-                                </p>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      />
-                    </tbody>
-                  </table>
-                </div>
-              </PhoneMore>
-            )}
-          </Card>
+          <RegistreRefroidissements history={history} q={q} />
         </div>
       )}
     </>

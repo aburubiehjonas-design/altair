@@ -10,7 +10,7 @@ describe("registres HACCP entiers à l'écran", () => {
   it("C01-271 : le registre de refroidissement et le plan sanitaire se resserrent entre 1280 et 1535 px", () => {
     const portable = css.slice(css.indexOf("(min-width: 1280px) and (max-width: 1535.98px)"));
     expect(portable).toMatch(/table\[data-serre\] :is\(th, td\) \{ min-width: 0;/);
-    expect(read("refroidissement/page.tsx")).toContain("<table data-cartes data-serre");
+    expect(read("refroidissement/registre.tsx")).toContain("<table data-cartes data-serre");
     expect(read("pms/page.tsx")).toContain("data-serre");
   });
 
