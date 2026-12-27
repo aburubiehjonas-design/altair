@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { AltairMark } from "@/components/brand/logo";
 import { publicAllergenMenu } from "@/lib/services/haccp/allergen-matrix";
 import { AllergenFilter } from "./filter";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 export const metadata: Metadata = { title: "Allergènes de la carte", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -28,7 +29,7 @@ export default async function PublicAllergensPage({ params }: { params: Promise<
             <p className="mt-2 text-sm leading-relaxed text-muted">
               Les 14 allergènes à déclaration obligatoire, plat par plat.
               {info.updatedAt
-                ? ` Mise à jour le ${info.updatedAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", year: "numeric" })}.`
+                ? ` Mise à jour le ${dateFr({ timeZone: "Europe/Paris", day: "numeric", month: "long", year: "numeric" }).format(info.updatedAt)}.`
                 : ""}
             </p>
           </header>

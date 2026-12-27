@@ -800,7 +800,7 @@ export const FAQ: { q: string; a: string }[] = frDeep([
   },
   {
     q: "Les applications sont-elles sur l'App Store et Google Play ?",
-    a: `${storesSentence()}. Les applications ALTAIR (HACCP, Planning, Pointeuse, Commande et Marketing) existent pour iPhone, iPad et Android, en France. Les liens de chaque application sont sur l'accueil, partie Applications. Chaque module s'installe aussi depuis le navigateur, avec sa propre icône.`,
+    a: `Elles sont ${storesSentence().replace(/^./, (c) => c.toLowerCase())}, en France : HACCP, Planning, Pointeuse, Commande et Marketing, pour iPhone, iPad et Android. Les liens de chaque application sont sur l'accueil, partie Applications. Chaque module s'installe aussi depuis le navigateur, avec sa propre icône.`,
   },
   {
     q: "ALTAIR remplace-t-il ma caisse ou mon logiciel comptable ?",
@@ -930,7 +930,7 @@ export const SECURITY: {
   {
     icon: "HardDrive",
     title: "Des sauvegardes quotidiennes",
-    text: "La base est sauvegardée chaque nuit et avant chaque mise à jour. Chaque sauvegarde est relue en entier pour vérifier qu'elle est lisible, et celles des sept derniers jours sont conservées.",
+    text: "La base est sauvegardée chaque nuit et avant chaque mise à jour. Chaque sauvegarde est relue en entier pour vérifier qu'elle est lisible, et celles des sept derniers jours sont conservées. Une copie chiffrée est aussi gardée dans un autre lieu, dans l'Union européenne.",
   },
   {
     icon: "EyeOff",

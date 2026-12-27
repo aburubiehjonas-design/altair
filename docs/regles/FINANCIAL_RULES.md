@@ -190,7 +190,7 @@ Le format `csv_altair_v2` est un format pivot ALTAIR (aucune hypothèse sur l'ex
 
 ## 15. Valorisation du stock et mercuriales (FIN-STOCK-003, `src/lib/finance/valuation.ts`, `src/lib/services/purchasing/price-import.ts`)
 - Méthode choisie par l'organisation (dernier prix par défaut). Stock de départ = dernier inventaire validé (quantité et coût unitaire figé) ; entrées = réceptions (prix livré) et factures hors commande datées après lui, jusqu'à la date ; les avoirs ne sont pas des entrées.
-- Dernier prix : quantité × dernier prix d'achat connu à la date.
+- Dernier prix : quantité × dernier prix d'achat connu à la date. Une ligne à 0 € (offerte, ou reçue sans prix connu) n'est pas un prix : le dernier prix payé reste (C03-285).
 - CUMP : coût = (Qd × Cd + Σ q × p) ÷ (Qd + Σ q) ; sans entrée valorisable, le dernier prix. Valeur = quantité × coût, arrondie au centime.
 - FIFO : la quantité restante est valorisée aux entrées les plus récentes, puis au stock de départ, puis au dernier prix pour le surplus. Entrée sans prix : dernier prix.
 - Prix inconnu : « Donnée manquante » (jamais 0). Stock nul ou négatif : valeur 0. Inventaire validé : coût unitaire = valeur ÷ quantité (6 décimales), figé ; changer de méthode ne le modifie pas.
@@ -365,7 +365,7 @@ Estimations de gestion : aucune de ces valeurs n'est un résultat comptable (Pen
 ### FIN-PURCH-010 — commandes du jour : qui commander et combien (v0.171)
 - Livraison obtenue par une commande passée le jour J avant l'heure limite : premier jour ≥ J + délai (1 jour si non renseigné) dont le jour de la semaine est un jour de livraison du fournisseur (tous les jours si aucun n'est coché).
 - **À commander aujourd'hui** si la livraison obtenue en commandant aujourd'hui est antérieure à celle obtenue en commandant demain. Heure limite passée : la livraison est manquée (« heure limite passée »), le prochain jour de commande est indiqué.
-- Jours couverts : d'aujourd'hui à la livraison suivante (exclue), 21 jours au plus.
+- Jours couverts : d'aujourd'hui à la livraison suivante (exclue), 90 jours au plus (délai de 60 jours accepté sur la fiche du fournisseur).
 - Consommation prévue d'un produit = consommation théorique des 28 derniers jours (FIN-STOCK-004) ÷ CA HT de la fenêtre × Σ CA attendu des jours couverts ; CA attendu d'un jour = moyenne des jours de même nom de la fenêtre ayant eu des ventes (0 si aucun) ; jour fermé (exception « fermé toute la journée ») = 0. Pas de CA dans la fenêtre : pas de prévision.
 - Quantité = consommation prévue + stock minimum − stock (K-118) − quantités des commandes envoyées ou confirmées ; sans prévision : stock cible − stock − en commande ; la plus grande des deux l'emporte ; arrondie au colis supérieur (`packsFor`). Stock inconnu : compté 0 et signalé « à vérifier ». ≤ 0 : rien à commander.
 - Montant estimé = colis × contenance × dernier prix connu (sinon prix catalogue) ; « Donnée manquante » si un prix manque ; alerte si sous le minimum de commande du fournisseur. Estimation de gestion : le bon préparé reste un brouillon à relire, jamais envoyé.
@@ -606,6 +606,15 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 ## FIN-CLIENTS-001 — Argent dû par les clients
 
 - Le reste à encaisser vient des factures client lues dans Pennylane : `toCollect` (`src/lib/pennylane/sale-state.ts`), le même sur la page Factures client et dans IA.LTAIR (C19-274). Un reste inconnu est compté à part, jamais 0 €.
+
+## FIN-JOURS-001 — Ventes connues au mois seulement
+
+- Un restaurant sans vente datée, dont le chiffre d'affaires vient du comptable au mois, n'entre pas dans les réponses par jour d'IA.LTAIR : il y est nommé (C19-284). Dans le bénéfice par jour, ses ventes ne sont que dans le total, et c'est écrit sous le tableau (C19-285).
+
+## FIN-COMPARE-002 — Période comparée incomplète
+
+- Un restaurant dont la première vente connue tombe au moins 7 jours après le début de la période comparée (28 jours ou plus), ou après sa fin quand un autre vendait déjà, rend l'écart trompeur : Mon argent, ses fichiers, Bénéfice et IA.LTAIR le disent, avec la date (C19-295). Rien n'est dit quand le comptable couvre ces mois.
+- Un coût sans aucun chiffre n'est pas retiré du bénéfice, et c'est écrit (C19-292).
 
 ## 8. Ce que le moteur ne fait pas (encore)
 Remises fournisseurs (les remises de vente sont traitées depuis v0.83, FIN-SALES-004), avoirs fournisseurs, acomptes, paiements partiels, échéances, amortissements autres que linéaires (FIN-008 : linéaire seulement ; valeur nette restante à la sortie d'un bien non comptée), provisions, TVA non récupérable, multi-devises, comptes de résultat consolidés au prorata des participations. Paie : pas d'import depuis le logiciel de paie ou le cabinet (K-108), majorations, congés payés (10 %), primes et cotisations sur les repas valorisés depuis v0.187 (section 16), pas de bulletin. Stock théorique : pas de versionnement des fiches (K-115), pas de formules ni de menus composés ni de modificateurs de caisse (K-116), pas de déduplication des offerts déclarés aussi en perte (K-119). Achats : pas d'historique de prix par offre ni d'alerte sur une offre saisie à la main (K-120), pas de poids pesé pour un produit suivi à la pièce (K-121), commandes non préremplies au prix de l'offre (K-122), impact annuel sans extrapolation ni saisonnalité (K-124).

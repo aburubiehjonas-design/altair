@@ -70,6 +70,7 @@ export function marketingEnAttente({ ctx, packs, now, today, ests, where, can, j
               toApprove,
               broken: broken.length,
               stuckNews: news.filter(isStoppedGooglePost),
+              newsToApprove: news.filter((p) => p.status === "brouillon"),
               waiting: wait && { ...wait, href: reservationNoticeHref(e.id, wait.firstDay ?? today) },
               groups: club?.stats.toValidate ?? 0,
               xhs: xhs?.waiting.filter((p) => p.status === "a_valider" && p.scheduledAt >= now).length ?? 0,

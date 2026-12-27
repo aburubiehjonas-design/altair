@@ -65,6 +65,44 @@ describe("alertes réglées", () => {
       },
     ],
     [
+      "absence_demande",
+      "/equipe/demandes",
+      async () => {
+        const T = schema.absenceRequests,
+          E = schema.employees;
+        await db.insert(T).values({
+          organizationId: org,
+          employeeId: emp,
+          kind: "conge_paye",
+          startDate: day(20),
+          endDate: day(21),
+          createdBy: A.userId,
+        });
+        // Salarié parti avant les jours demandés : plus rien à décider (C16-203).
+        return () => db.update(E).set({ archivedAt: new Date() }).where(eq(E.id, emp));
+      },
+    ],
+    [
+      "acompte_demande",
+      "/rh/acomptes",
+      async () => {
+        const T = schema.payrollDeductions;
+        await db.update(schema.employees).set({ archivedAt: null }).where(eq(schema.employees.id, emp));
+        await db.insert(T).values({
+          organizationId: org,
+          establishmentId: est,
+          employeeId: emp,
+          kind: "acompte",
+          status: "demande",
+          monthFrom: day(0).slice(0, 7),
+          monthTo: day(0).slice(0, 7),
+          amount: "150.00",
+          requestedByEmployee: true,
+        });
+        return () => db.delete(T);
+      },
+    ],
+    [
       "livraison_en_retard",
       "/achats/receptions",
       async () => {
@@ -224,6 +262,44 @@ describe("alertes réglées", () => {
     await db.update(O).set({ closureRequestedAt: null }).where(eq(O.id, org));
     await settleSolvedAlerts();
     expect(await unread()).toEqual(["aujourd'hui"]);
+  });
+
+  it("campagne du groupe : le lien vers une seule publication ou actualité ne regarde qu'elle (C04-260)", async () => {
+    const G = schema.googlePosts,
+      S = schema.socialPosts;
+    const own = { organizationId: org, establishmentId: est, source: "manuel" };
+    const google = (n: number) => ({
+      ...own,
+      generator: "humain",
+      summary: "Menu fictif",
+      publicToken: `campagne-google-${n}`,
+      scheduledFor: new Date(),
+      status: "brouillon",
+    });
+    const social = (n: number) => ({
+      ...own,
+      networks: ["instagram"],
+      caption: "Menu fictif",
+      publicToken: `campagne-social-${n}`,
+      scheduledAt: new Date(),
+      status: "a_valider",
+    });
+    const g = await db
+      .insert(G)
+      .values([google(1), google(2)])
+      .returning({ id: G.id });
+    const s = await db
+      .insert(S)
+      .values([social(1), social(2)])
+      .returning({ id: S.id });
+    for (const [i, r] of g.entries()) await put("google_post_a_valider", `/reputation/actualites/${r.id}`, `g${i}`);
+    for (const [i, r] of s.entries()) await put("social_a_valider", `/reseaux-sociaux/${r.id}`, `s${i}`);
+    await db.update(G).set({ status: "planifie" }).where(eq(G.id, g[0]!.id));
+    await db.update(S).set({ status: "planifie" }).where(eq(S.id, s[0]!.id));
+    await settleSolvedAlerts();
+    expect((await unread()).sort()).toEqual(["g1", "s1"]);
+    await db.delete(G);
+    await db.delete(S);
   });
 
   it("livraison : le lien vers une seule commande ne regarde qu'elle", async () => {

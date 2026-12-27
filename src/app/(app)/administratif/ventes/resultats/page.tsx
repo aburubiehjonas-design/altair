@@ -179,7 +179,9 @@ export default async function ResultatsPage({
                   ? "Aucun salarié n'a encore pu l'ouvrir"
                   : r.answers < r.expected
                     ? `${pluriel(r.expected - r.answers, "salarié")} sans réponse`
-                    : "Tout le monde a répondu"
+                    : r.rows.some((x) => x.waiting)
+                      ? "Tous ceux qui pouvaient l'ouvrir ont répondu"
+                      : "Tout le monde a répondu"
               }
             />
             <Tile
@@ -227,6 +229,16 @@ export default async function ResultatsPage({
                   </li>
                 ))}
               </ul>
+              {canSteps && r.rows.some((x) => x.waiting === "envoi") && (
+                <p className="border-t border-border px-4 py-1.5 text-sm">
+                  <Link
+                    href={`/administratif/ventes/qcm?e=${est.id}#information`}
+                    className="inline-flex min-h-11 items-center font-semibold text-accent hover:underline"
+                  >
+                    Envoyer l&apos;information aux salariés
+                  </Link>
+                </p>
+              )}
             </section>
             {r.series.length > 0 && <Chart series={r.series} />}
           </div>

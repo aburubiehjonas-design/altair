@@ -27,7 +27,8 @@ export default async function ControlesPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("compliance.view");
-  const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
+  const params = await searchParams;
+  const scope = await loadScope(s.ctx, params, { allowAll: false });
   const est = pickEstablishment(scope.establishments, scope.selection);
   if (!est) return <EmptyState title="Aucun établissement" />;
   const give = canGive(s.ctx);
@@ -64,6 +65,7 @@ export default async function ControlesPage({
         activity={b.activity}
         editable={hasPermission(s.ctx, "compliance.manage")}
         kindEditable={hasPermission(s.ctx, "structure.manage")}
+        open={params.activite === "1"}
       />
       {hidden.length > 0 && (
         <p className="mb-4 text-sm text-muted" data-hidden-controls>

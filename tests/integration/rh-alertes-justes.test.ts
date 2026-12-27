@@ -57,6 +57,38 @@ afterAll(async () => {
 });
 
 describe("audit RH 21/12 · RH › À faire reprend ce qui compte", () => {
+  it("retour après 60 jours d'arrêt : visite de reprise à demander, jusqu'à ce que sa date soit notée (C02-224)", async () => {
+    const { id } = await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Mahé",
+      birthName: "Fictif",
+      contract: {
+        kind: "cdi",
+        startDate: addDays(today, -400),
+        position: "Serveur",
+        weeklyHours: "35",
+        hourlyRateGross: "13",
+      },
+    });
+    await db.insert(schema.planningAbsences).values(
+      Array.from({ length: 60 }, (_, i) => ({
+        organizationId: A.ctx.organizationId,
+        employeeId: id,
+        date: addDays(today, i - 62),
+        kind: "maladie" as const,
+        part: "journee",
+        createdBy: A.ctx.userId,
+      })),
+    );
+    const visit = async () =>
+      (await rhWatch(A.ctx, est, today, undefined, { staffOnly: true })).items.find(
+        (i) => i.key === `visite_reprise-${id}`,
+      );
+    expect(await visit()).toMatchObject({ severity: "orange", date: addDays(today, 6) });
+    await db.update(schema.employees).set({ medicalVisitDate: today }).where(eq(schema.employees.id, id));
+    expect(await visit()).toBeUndefined();
+  });
   it("mineur embauché bientôt : la visite médicale est rappelée avant son premier jour (C02-150)", async () => {
     const hire = async (firstName: string, birthDate: string) =>
       (

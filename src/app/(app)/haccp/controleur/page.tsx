@@ -16,7 +16,7 @@ const fr = (iso: string) => iso.split("-").reverse().join("/");
 const DT = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
 const dt = (d: Date) => DT.format(d);
 const DURATION: Record<number, string> = { 1: "1 h", 4: "4 h", 24: "24 h", 72: "3 jours" };
-const STATE = { actif: "Actif", expire: "Expiré", revoque: "Coupé" } as const;
+const STATE = { actif: "Actif", expire: "Expiré", revoque: "Coupé", sans_auteur: "Ne s'ouvre plus" } as const;
 
 export default async function HaccpInspectorPage({
   searchParams,
@@ -60,9 +60,10 @@ export default async function HaccpInspectorPage({
             >
               <strong className="text-fg">Ce que voit le contrôleur&nbsp;:</strong> uniquement le HACCP{" "}
               {deLieu(est.name)}, en lecture seule&nbsp;: la synthèse de la période (relevés, écarts, actions
-              correctives) et le dossier HACCP scellé en PDF. <strong className="text-fg">Jamais&nbsp;:</strong>{" "}
-              planning, salaires, fiches salariés, photos ou signatures du personnel. Chaque consultation est
-              enregistrée&nbsp;; vous pouvez couper l&apos;accès à tout moment.
+              correctives), le dossier HACCP scellé en PDF et le plan de maîtrise sanitaire.{" "}
+              <strong className="text-fg">Jamais&nbsp;:</strong> planning, salaires, fiches salariés, photos ou
+              signatures du personnel. Chaque consultation est enregistrée&nbsp;; vous pouvez couper l&apos;accès à tout
+              moment.
             </p>
           </Card>
           <Card className="xl:self-start">
@@ -80,7 +81,11 @@ export default async function HaccpInspectorPage({
                     <span className="min-w-0">
                       <span className="flex flex-wrap items-center gap-2">
                         <span className="font-medium">{x.label ?? "Sans destinataire"}</span>
-                        <Badge tone={x.state === "actif" ? "success" : "neutral"}>{STATE[x.state]}</Badge>
+                        <Badge
+                          tone={x.state === "actif" ? "success" : x.state === "sans_auteur" ? "danger" : "neutral"}
+                        >
+                          {STATE[x.state]}
+                        </Badge>
                       </span>
                       <span className="block text-xs text-muted">
                         Relevés du {fr(x.periodFrom!)} au {fr(x.periodTo!)} · créé le {dt(x.createdAt)} par{" "}
@@ -90,8 +95,15 @@ export default async function HaccpInspectorPage({
                         Jusqu&apos;au {dt(x.expiresAt)} · {x.accessCount} consultation{x.accessCount > 1 ? "s" : ""}
                         {x.lastAccessAt ? `, dernière le ${dt(x.lastAccessAt)}` : ""}
                       </span>
+                      {x.state === "sans_auteur" && (
+                        <span className="block text-xs font-semibold text-danger">
+                          {x.createdByName} n&apos;a plus accès au HACCP de ce restaurant&nbsp;: donnez un nouvel accès.
+                        </span>
+                      )}
                     </span>
-                    {x.state === "actif" && <RevokeShare establishmentId={est.id} id={x.id} />}
+                    {(x.state === "actif" || x.state === "sans_auteur") && (
+                      <RevokeShare establishmentId={est.id} id={x.id} />
+                    )}
                   </li>
                 ))}
               </ul>

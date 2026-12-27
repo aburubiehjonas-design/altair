@@ -209,6 +209,16 @@ describe("toutes les pages se trouvent par la recherche", () => {
     ["congés d'août", "/rh/conges"],
     ["retard", "/pointeuse"],
     ["primes", "/finance/masse-salariale"],
+    // Tour 65 (C08-225) : mots du quotidien restés sans réponse, ou menant à une intoxication alimentaire pour « malade ».
+    ["malade", "/rh/absences"],
+    ["salarié absent", "/rh/absences"],
+    ["remplacer quelqu'un", "/planning"],
+    ["copier la semaine", "/planning"],
+    ["attestation employeur", "/equipe"],
+    ["ouvert dimanche", "/haccp/heures"],
+    ["découvert", "/banque"],
+    ["avoir fournisseur", "/achats/avoirs"],
+    ["contacter", "/aide"],
   ])("tours 26 et 28 : « %s » ouvre %s en premier", (q, href) => {
     const settings = settingsFor(
       () => true,

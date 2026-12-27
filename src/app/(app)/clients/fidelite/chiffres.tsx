@@ -10,7 +10,7 @@ export function Totaux({ totals }: { totals: NonNullable<Vue["totals"]> }) {
     <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
       {(
         [
-          ["Membres", totals.members, "au moins une visite comptée"],
+          ["Membres", totals.members, "une carte ou une visite comptée"],
           ["Récompenses à offrir", totals.rewardsAvailable, "disponibles maintenant"],
           ["À une visite", totals.oneVisitAway, "de leur prochaine récompense"],
           ["Remises en 30 jours", totals.rewardsLast30Days, "récompenses offertes"],

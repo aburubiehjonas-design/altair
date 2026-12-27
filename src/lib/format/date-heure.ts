@@ -1,3 +1,4 @@
+import { dateFr } from "@/lib/format/premier-du-mois";
 // Formats créés une seule fois (audit vitesse 360°, lot 7) : en créer un coûte bien plus que de s'en servir.
 const DATE_TIME = new Intl.DateTimeFormat("fr-FR", {
   timeZone: "Europe/Paris",
@@ -38,13 +39,13 @@ export const aMoment = (d: Date | string, now: Date = new Date()) => {
 export const frDate = (d: Date) => (Number.isNaN(d.getTime()) ? "Invalid Date" : FR_DAY.format(d));
 /** Date et heure courtes à Paris : « 12 déc. 09:42 » (idées, notifications). */
 export const frDateTime = (d: Date) =>
-  d.toLocaleString("fr-FR", {
+  dateFr({
     timeZone: "Europe/Paris",
     day: "numeric",
     month: "short",
     hour: "2-digit",
     minute: "2-digit",
-  });
+  }).format(d);
 
 /**
  * Jour civil réel « AAAA-MM-JJ » (refuse le 2026-13-45 ou le 31/02). Le motif seul laissait passer une date impossible

@@ -221,7 +221,7 @@ describe("Une adresse ou un produit", () => {
     expect(b.portee).toContain(nom);
   });
   it("laisse le produit quand la question parle de ventes ou de prix", async () => {
-    expect((await un("ventes de café")).titre).toBe("Ventes : cafe");
+    expect((await un("ventes de café")).titre).toBe("Ventes : café");
     expect((await un("prix du café")).sujet).toBe("prix_produit");
   });
   it.each([

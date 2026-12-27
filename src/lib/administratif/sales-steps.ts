@@ -324,6 +324,12 @@ export const quizDayLabel = (day: string) =>
     }),
   );
 
+/** Pourquoi le QCM ne s'est pas ouvert : information jamais envoyée (à la direction d'agir), pas encore signée, ou pas de service. */
+export type Unoffered = "envoi" | "note" | "repos";
+const UNOFFERED: Record<Unoffered, string> = {
+  envoi: "Information à envoyer",
+  note: "Information à signer",
+  repos: "Pas venu travailler",
+};
 /** Case « note » d'un salarié sans réponse : le QCM ne s'ouvre qu'avec la note d'information signée, pendant le service. */
-export const noAnswerLabel = (waiting: "note" | "repos" | null): string =>
-  waiting === "note" ? "Information à signer" : waiting === "repos" ? "Pas venu travailler" : "Pas répondu";
+export const noAnswerLabel = (waiting: Unoffered | null): string => (waiting ? UNOFFERED[waiting] : "Pas répondu");

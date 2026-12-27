@@ -8,7 +8,7 @@ import { viewOf } from "@/lib/modules/packs";
 import { hasPermission } from "@/lib/auth/permissions";
 import { personnelBoard, renfortsASigner } from "@/lib/services/haccp/haccp-personnel";
 import { HYGIENE_RULES, HYGIENE_TRAINING_SOURCE, newcomerSteps, trainingObligationMet } from "@/lib/haccp/personnel";
-import { frDate } from "@/lib/team/development";
+import { addDays, frDate } from "@/lib/team/development";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
@@ -265,7 +265,7 @@ export default async function HaccpPersonnelPage({
                                     establishmentId={est.id}
                                     trainingId={r.training.id}
                                     validUntil={r.training.validUntil}
-                                    min={r.training.doneOn ?? today}
+                                    min={r.training.doneOn ? addDays(r.training.doneOn, 1) : today}
                                   />
                                 </div>
                               </details>

@@ -1,10 +1,11 @@
 "use client";
 import { LienIci } from "@/components/ui/lien-ici";
-import { useActionState } from "react";
 import { Alert, CODE_INPUT } from "@/components/ui/primitives";
 import { supplierRecallAction, tiacAction, type AlertState } from "./actions";
 import { RECALL_STEPS, TIAC_STEPS } from "@/lib/haccp/alerts";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { haccpWait, useEnvoiGarde } from "../offline-sync";
 
 const idle: AlertState = { status: "idle", message: null, steps: [], items: [] };
 const input = "h-12 w-full rounded-btn border border-border bg-field px-3 text-base text-fg";
@@ -82,9 +83,14 @@ export function RecallForm({
   fallbackId: string;
   lot: string;
 }) {
-  const [s, action, pending] = useActionState(sansCoupure(supplierRecallAction, { uneFois: true }), idle);
+  // C01-311 : Wi-Fi sans Internet, « Enregistrement… » restait affiché plusieurs minutes, en pleine alerte.
+  const [s, action, pending] = useEnvoiGarde(
+    sansCoupure(supplierRecallAction, { uneFois: true, attente: haccpWait }),
+    idle,
+  );
+  const envoyer = useKeptSubmit(s, action);
   return (
-    <form action={action} className="space-y-4" data-testid="alerte-rappel">
+    <form action={action} onSubmit={envoyer} className="space-y-4" data-testid="alerte-rappel">
       {establishmentIds.map((id) => (
         <input key={id} type="hidden" name="establishmentId" value={id} />
       ))}
@@ -141,9 +147,10 @@ export function TiacForm({
   selected: string;
   today: string;
 }) {
-  const [s, action, pending] = useActionState(sansCoupure(tiacAction, { uneFois: true }), idle);
+  const [s, action, pending] = useEnvoiGarde(sansCoupure(tiacAction, { uneFois: true, attente: haccpWait }), idle);
+  const envoyer = useKeptSubmit(s, action);
   return (
-    <form action={action} className="space-y-4" data-testid="alerte-tiac">
+    <form action={action} onSubmit={envoyer} className="space-y-4" data-testid="alerte-tiac">
       {establishments.length > 1 ? (
         <label className={label}>
           Établissement

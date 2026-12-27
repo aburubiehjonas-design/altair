@@ -19,11 +19,11 @@ import { setAllergenPageAction } from "./actions";
 import { MatrixRows, ServedDishes, type DishAllergens } from "./matrix-rows";
 import { publicOrigin } from "@/lib/http/public-origin";
 import { pluriel } from "@/lib/format/pluriel";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 export const metadata: Metadata = { title: "Matrice des allergènes" };
 
-const fmt = (d: Date) =>
-  d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", year: "numeric" });
+const fmt = (d: Date) => dateFr({ timeZone: "Europe/Paris", day: "numeric", month: "long", year: "numeric" }).format(d);
 
 export default async function AllergenMatrixPage({
   searchParams,

@@ -117,6 +117,20 @@ const CONSTATS: readonly RegleDite[] = [
   },
   {
     si: [
+      mots("fournisseurs?|livreurs?"),
+      mots("(?:livree?s?|livraisons?|arrivee?s?) (?:\\w+ ){0,2}(?:en )?retard"),
+      mots("que faire|quoi faire|je fais quoi|on fait quoi"),
+    ],
+    dit: {
+      titre: "Une livraison arrivée en retard",
+      texte:
+        "Notez l'heure d'arrivée sur le bon de livraison avant de signer. Contrôlez la température des produits frais et surgelés, et refusez ce qui est trop chaud. Écrivez ensuite au fournisseur avec la date et les deux heures, prévue et réelle. Si le retard vous a fait perdre des ventes, demandez un geste commercial.",
+      page: { href: "/achats/commandes", label: "Voir les commandes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
       mots("livraisons?|livreurs?|camions?|fournisseurs?|commandes?"),
       mots("(?:avec|a|eu|ont) (?:\\w+ ){0,2}(?:heures?|h|\\d+h|minutes?|min|jours?) de retard"),
     ],
@@ -741,11 +755,13 @@ const CONSTATS: readonly RegleDite[] = [
 
   {
     si: [
-      mots("mauvais avis|avis (?:negatif|1 etoile|une etoile)"),
+      mots(
+        "(?:mauvais|faux) (?:avis|commentaire)|(?:avis|commentaire) (?:negatif|(?:a |d |avec )?(?:1|une) (?:seule )?etoile)|(?:laisse|mis|met) (?:1|une) (?:seule )?etoile",
+      ),
       mots("reponds?|repondre|reponse|quoi|que faire|comment"),
-      mots("j ai|on a|nous avons|recu|laisse|mis|vient"),
+      mots("j ai|on a|nous avons|recu|laisse|mis|vient|que repondre|quoi repondre|je reponds?|on repond"),
     ],
-    sauf: mots("guide|page"),
+    sauf: mots("guide|page|que repondre a un avis negatif"),
     dit: {
       titre: "Répondre à un mauvais avis",
       texte:

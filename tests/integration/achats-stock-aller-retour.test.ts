@@ -21,7 +21,7 @@ vi.mock("@/lib/auth/session", async (original) => ({
 let A: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, sup: string;
 const ids: string[] = [];
-// Jour de Paris, comme le prix de la fiche : en jour UTC, le test échouait chaque nuit entre minuit et 1 h (2 h en été).
+/** Jour de Paris : de minuit à une ou deux heures, celui du serveur est encore la veille, avant les prix saisis. */
 const today = todayParis();
 
 beforeAll(async () => {

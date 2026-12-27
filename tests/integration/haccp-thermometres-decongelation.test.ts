@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, like } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createProduct } from "@/lib/services/purchasing/products";
@@ -178,6 +178,25 @@ describe("vérification mensuelle des thermomètres", () => {
   });
 
   it("rappel aux responsables, au plus une fois par semaine", async () => {
+    // C16-201 : sujet coupé par tous, rien n'est noté ; il part dès qu'il est rallumé, sans attendre une semaine.
+    const P = schema.notificationPreferences;
+    const people = await db
+      .select({ id: schema.memberships.userId })
+      .from(schema.memberships)
+      .where(eq(schema.memberships.organizationId, A.ctx.organizationId));
+    await db.insert(P).values(
+      people.flatMap((p) =>
+        (["in_app", "email", "push"] as const).map((channel) => ({
+          organizationId: A.ctx.organizationId,
+          userId: p.id,
+          category: "hygiene",
+          channel,
+          enabled: false,
+        })),
+      ),
+    );
+    expect(await runThermometerReminders(NOW)).toBe(0);
+    await db.delete(P).where(eq(P.organizationId, A.ctx.organizationId));
     expect(await runThermometerReminders(NOW)).toBe(1);
     expect(await runThermometerReminders(new Date(NOW.getTime() + 3 * 86_400_000))).toBe(0);
     const n = await db
@@ -279,6 +298,42 @@ describe("vérification mensuelle des thermomètres", () => {
     await db.update(H).set({ archivedAt: new Date() }).where(eq(H.id, t.id));
     await cancelThermometerCheck(A.ctx, r2.id, "Saisi en double");
     expect((await db.select().from(H).where(eq(H.id, t.id)))[0]!.archivedAt).not.toBeNull();
+  });
+
+  it("C01-309 : « non fiable, relevés à revoir » reste non lu tant que personne ne l'a ouvert", async () => {
+    const N = schema.notifications;
+    const nonLus = async () =>
+      (
+        await db
+          .select({ title: N.title })
+          .from(N)
+          .where(
+            and(
+              eq(N.organizationId, A.ctx.organizationId),
+              eq(N.kind, "thermometre_a_verifier"),
+              isNull(N.readAt),
+              like(N.title, "%Sonde plonge%"),
+            ),
+          )
+      ).map((n) => n.title);
+    const t = await addThermometer(A.ctx, { establishmentId: est, name: "Sonde plonge", kind: "sonde" });
+    const quand = new Date("2027-01-05T10:00:00Z");
+    await recordThermometerCheck(
+      { ...cook, userId: B.userId },
+      { thermometerId: t.id, measured: "3", action: "retire" },
+      quand,
+    );
+    const attendu = ["Thermomètre « Sonde plonge » non fiable : écart de 3,0 °C"];
+    expect(await nonLus()).toEqual(attendu);
+    // Passe suivante, avec un rappel pour un autre thermomètre, puis sans plus rien à vérifier.
+    await runThermometerReminders(new Date(quand.getTime() + 20 * 86_400_000));
+    expect(await nonLus()).toEqual(attendu);
+    const H = schema.haccpThermometers;
+    const actifs = await db.select({ id: H.id }).from(H).where(isNull(H.archivedAt));
+    await db.update(H).set({ archivedAt: new Date() }).where(isNull(H.archivedAt));
+    await runThermometerReminders(new Date(quand.getTime() + 21 * 86_400_000));
+    expect(await nonLus()).toEqual(attendu);
+    for (const { id } of actifs) await db.update(H).set({ archivedAt: null }).where(eq(H.id, id));
   });
 
   it("registre : annulation avec motif seulement, jamais réécrit ni supprimé ; présent au dossier PDF", async () => {

@@ -6,7 +6,7 @@ import type { Facture } from "./facture-etat";
 
 export function TotauxFacture({ preview }: Pick<Facture, "preview">) {
   return (
-    <div className="min-w-64 text-sm" aria-live="polite">
+    <div className="min-w-[min(16rem,100%)] text-sm" aria-live="polite">
       {preview.ok ? (
         <dl className="grid grid-cols-[auto_auto] gap-x-6 gap-y-1">
           {preview.t.byRate.map((r) => (

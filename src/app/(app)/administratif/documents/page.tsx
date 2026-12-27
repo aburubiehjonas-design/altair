@@ -25,6 +25,7 @@ import { loadScope } from "../../scope-data";
 import { pickEstablishment } from "../../rh/rh-shell";
 import { pageOf } from "@/lib/administratif/pages";
 import { Pager } from "@/components/ui/pager";
+import { ActivityAsk } from "../activity-ask";
 import { AdminShell, StateBadge, linkButton } from "../admin-shell";
 import { archiveDocumentAction, restoreDocumentAction } from "./actions";
 import { DepositForm } from "./deposit-form";
@@ -608,6 +609,9 @@ export default async function DocumentsPage({
         </Card>
       ) : (
         <div className={active === "tout" ? "gap-4 lg:columns-2" : ""}>
+          {active === "traiter" && (
+            <ActivityAsk activity={b.activity} est={est.id} editable={hasPermission(s.ctx, "compliance.manage")} />
+          )}
           {(active === "tout" || active === "traiter") && todo.length > 0 && (
             <Group
               title="À traiter"

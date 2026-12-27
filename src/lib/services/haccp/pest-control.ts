@@ -455,7 +455,8 @@ async function openForActivity(
   });
   // Une aggravation garde le lien vers le premier écart : un passage signé ne se modifie plus (garde en base).
   if (!v.correctiveActionId) await tx.update(V).set({ correctiveActionId: id }).where(eq(V.id, v.id));
-  const who = await membersWith(tx, v.organizationId, "haccp.manage", v.establishmentId);
+  // Qui vient de le noter le sait déjà ; quand le technicien signe, tous les responsables sont prévenus (C16-202).
+  const who = await membersWith(tx, v.organizationId, "haccp.manage", v.establishmentId, by);
   await dispatchNotification(tx, v.organizationId, who, {
     category: "hygiene",
     kind: "nuisibles_activite",
@@ -812,7 +813,11 @@ export async function runPestReminders(now = new Date(), dbx: DB = defaultDb) {
   const today = parisDay(now),
     month = today.slice(0, 7);
   // Sans le plan des pièges (jusqu'à 5 Mo par contrat) : cette passe relit les contrats de tous les restaurants (C01-220).
-  const contracts = await dbx.select(sansFichiers(C)).from(C).where(isNull(C.archivedAt));
+  const contracts = await dbx
+    .select(sansFichiers(C))
+    .from(C)
+    // C01-310 : société suspendue, personne ne peut appeler le prestataire ni clore l'écart (même règle que C16-166).
+    .where(and(isNull(C.archivedAt), organisationOuverte(C.organizationId)));
   const suite = chacun("nuisibles");
   let opened = 0;
   for (const c of contracts) {

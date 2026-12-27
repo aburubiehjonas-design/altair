@@ -7,7 +7,7 @@ import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { NIGHT_SERVICE_MAX_MS } from "@/lib/team/clock";
-import { inClosure } from "@/lib/haccp/opening";
+import { openFromSettings } from "@/lib/haccp/opening";
 import { addDays, mondayOf } from "@/lib/team/planning";
 
 /** Au-delà, un départ oublié ou un pointage en attente se retrouve dans la fin de mois, pas sur l'accueil. */
@@ -21,9 +21,10 @@ export interface WeekToPublish {
 }
 
 /**
- * Semaine en cours (si des shifts y sont posés) et, à partir du jeudi, semaine prochaine, pas encore publiées. Seulement
- * pour un restaurant qui a publié une des quatre dernières semaines : les autres ne se servent pas de la publication.
- * Une semaine sans shift où le restaurant est fermé tous les jours n'est pas à faire.
+ * Semaine en cours et, à partir du jeudi, semaine prochaine, pas encore publiées. Seulement pour un restaurant qui a publié
+ * une des quatre dernières semaines : les autres ne se servent pas de la publication. Une semaine sans shift où le
+ * restaurant est fermé tous les jours n'est pas à faire. Semaine en cours encore vide (C08-221) : rappelée tant qu'il reste
+ * un jour d'ouverture ; elle disparaissait le lundi, le jour où elle manque le plus.
  */
 export async function weeksToPublish(
   ctx: AccessContext,
@@ -64,7 +65,7 @@ export async function weeksToPublish(
         ),
       ),
     dbx
-      .select({ e: H.establishmentId, closures: H.closures })
+      .select({ e: H.establishmentId, closures: H.closures, closed: H.closedWeekdays, openDays: H.openDays })
       .from(H)
       .where(and(eq(H.organizationId, ctx.organizationId), inArray(H.establishmentId, ids))),
   ]);
@@ -80,13 +81,17 @@ export async function weeksToPublish(
           (!p.teams || planned.every((x) => x.e !== id || x.next !== isNext || p.teams!.includes(x.team))),
       );
     const has = (isNext: boolean) => planned.some((p) => p.e === id && p.next === isNext);
+    const own = closures.find((c) => c.e === id);
+    /** Tous les jours fermés, de `from` au dimanche de la semaine. */
+    const shut = (from: string, week: string) =>
+      Array.from({ length: 7 }, (_, i) => addDays(week, i))
+        .filter((d) => d >= from)
+        .every((d) => openFromSettings(own ? { ...own, closed: own.closed ?? null } : null, d) === false);
     const out: WeekToPublish[] = [];
-    if (!isDone(monday, false) && has(false)) out.push({ establishmentId: id, weekStart: monday, empty: false });
-    if (nextDue && !isDone(next, true)) {
-      const list = closures.find((c) => c.e === id)?.closures ?? [];
-      const shut = Array.from({ length: 7 }, (_, i) => addDays(next, i)).every((d) => inClosure(list, d));
-      if (has(true) || !shut) out.push({ establishmentId: id, weekStart: next, empty: !has(true) });
-    }
+    if (!isDone(monday, false) && (has(false) || !shut(today, monday)))
+      out.push({ establishmentId: id, weekStart: monday, empty: !has(false) });
+    if (nextDue && !isDone(next, true) && (has(true) || !shut(next, next)))
+      out.push({ establishmentId: id, weekStart: next, empty: !has(true) });
     return out;
   });
 }
@@ -228,4 +233,55 @@ export async function payslipsToCheck(
     .from(B)
     .where(and(eq(B.organizationId, ctx.organizationId), inArray(B.establishmentId, ids), eq(B.status, "a_verifier")))
     .orderBy(B.createdAt);
+}
+
+/** Au-delà, les papiers ont été remis autrement (comptable, papier) : l'accueil n'insiste pas. */
+export const EXIT_LOOKBACK_DAYS = 15;
+
+/**
+ * Salariés partis depuis quinze jours au plus, sans reçu pour solde de tout compte signé ou envoyé ni document de fin de
+ * contrat dans leur dossier (C08-223). La fin de contrat était rappelée jusqu'au dernier jour, puis plus rien : la fiche
+ * est archivée au moment où les papiers sont dus. Stagiaires et dirigeants n'en ont pas ; ceux des extras, qui reviennent d'un
+ * service à l'autre, partent avec la paie. Une fiche archivée bien avant la fin prévue du contrat n'est pas rappelée après coup.
+ */
+export async function exitPapers(
+  ctx: AccessContext,
+  establishmentIds: readonly string[],
+  today: string,
+  dbx: DB = defaultDb,
+): Promise<{ id: string; establishmentId: string; name: string; leftOn: string }[]> {
+  assertPermission(ctx, "team.manage");
+  const ids = establishmentIds.filter((id) => canAccessEstablishment(ctx, id));
+  if (!ids.length) return [];
+  const E = schema.employees,
+    K = schema.employeeContracts,
+    G = schema.signatureRequests,
+    F = schema.employeeFiles;
+  const leftOn = sql<string>`max(${K.endDate})::text`;
+  return dbx
+    .select({
+      id: E.id,
+      establishmentId: E.establishmentId,
+      name: sql<string>`trim(${E.firstName} || ' ' || coalesce(nullif(${E.lastName}, ''), ${E.birthName}))`,
+      leftOn,
+    })
+    .from(E)
+    .innerJoin(K, eq(K.employeeId, E.id))
+    .where(
+      and(
+        eq(E.organizationId, ctx.organizationId),
+        inArray(E.establishmentId, ids),
+        gte(E.archivedAt, new Date(`${addDays(today, -EXIT_LOOKBACK_DAYS - 1)}T00:00:00Z`)),
+        sql`not exists (select 1 from ${G} where ${G.employeeId} = ${E.id} and ${G.kind} = 'solde_tout_compte'
+          and ${G.status} in ('signe', 'en_attente'))`,
+        sql`not exists (select 1 from ${F} where ${F.employeeId} = ${E.id} and ${F.category} = 'fin_contrat')`,
+      ),
+    )
+    .groupBy(E.id)
+    .having(
+      sql`bool_and(${K.endDate} is not null) and max(${K.endDate}) < ${today}
+        and max(${K.endDate}) >= ${addDays(today, -EXIT_LOOKBACK_DAYS)}
+        and (array_agg(${K.kind} order by ${K.startDate} desc))[1] not in ('stage', 'dirigeant', 'extra')`,
+    )
+    .orderBy(leftOn, E.lastName);
 }

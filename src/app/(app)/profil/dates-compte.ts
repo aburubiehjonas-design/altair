@@ -1,5 +1,6 @@
 /** Dates de connexion montrées sur Mon compte, écrites pareil pour un responsable et pour un salarié (C18-063). */
-const FORMAT = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Paris" });
+import { dateFr } from "@/lib/format/premier-du-mois";
+const FORMAT = dateFr({ dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Paris" });
 
 export const dateCompte = (d: Date | null) => (d ? FORMAT.format(d) : "Jamais");
 

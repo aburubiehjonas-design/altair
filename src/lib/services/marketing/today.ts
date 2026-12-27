@@ -325,7 +325,19 @@ export async function marketingToday(
 
   // Actualités Google arrêtées (tour 24) : elles expirent si personne ne les relance ou ne les corrige à temps. Un nouvel
   // essai déjà prévu n'est pas annoncé.
-  const stuckPosts = reviewsOk ? (await googlePostQueue(ctx, [est.id], dbx)).filter(isStoppedGooglePost) : [];
+  const news = reviewsOk ? await googlePostQueue(ctx, [est.id], dbx) : [];
+  // Actualité à valider : elle expire à son heure si personne ne la valide, et rien ne le rappelait ici (C04-261).
+  const newsToApprove = hasPermission(ctx, "reviews.manage") ? news.filter((p) => p.status === "brouillon") : [];
+  if (newsToApprove.length)
+    alerts.push({
+      tone: "warning",
+      text: `${pluriel(newsToApprove.length, "actualité")} Google à valider avant l'heure prévue.`,
+      href:
+        newsToApprove.length === 1
+          ? `/reputation/actualites/${newsToApprove[0]!.id}`
+          : `/reputation/actualites?e=${est.id}`,
+    });
+  const stuckPosts = news.filter(isStoppedGooglePost);
   if (stuckPosts.length)
     alerts.push({
       tone: "danger",
@@ -347,7 +359,7 @@ export async function marketingToday(
   else if (ads?.level === "attention")
     alerts.push({
       tone: "warning",
-      text: "Publicité Meta : 80 % du budget du mois dépensés.",
+      text: "Publicité Meta : au moins 80 % du budget du mois dépensés.",
       href: `/marketing-aujourdhui/publicite?e=${est.id}`,
     });
   if (ads && (ads.state === "erreur" || ads.tokenSoon))

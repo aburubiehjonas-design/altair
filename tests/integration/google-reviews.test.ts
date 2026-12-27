@@ -1374,7 +1374,7 @@ describe("accès retiré et déconnexion", () => {
     await runGoogleReviews(at("2026-12-13T10:30:00Z"), db, fake);
     expect(await gAccount(B.ctx.organizationId)).toMatchObject({
       status: "error",
-      lastError: expect.stringMatching(/Personne connue/),
+      lastError: expect.stringMatching(/ne sait plus qui a relié/),
     });
     // Personne retrouvée dans le journal de la connexion : synchronisation avec ses droits relus.
     await db.update(C).set({ status: "connected", lastError: null }).where(eq(C.id, row!.id));

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { createHash } from "node:crypto";
+import { createUser } from "@/lib/services/core/auth";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { saveMetaConnection } from "@/lib/services/marketing/social-connexion";
 import {
@@ -45,7 +46,7 @@ async function photo(establishmentId: string | null) {
 
 beforeAll(async () => {
   await resetTestDatabase();
-  A = await makeTenant("Réseaux 4");
+  A = await makeTenant("Réseaux 4", "owner", ["marketing"]);
   B = await makeTenant("Autre");
   const co = await createCompany(A.ctx, { legalName: "Réseaux SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Soleil", city: "Paris", postalCode: "75011" }))
@@ -175,6 +176,14 @@ describe("commentaires (v0.699)", () => {
 
 describe("recopier une publication (v0.699)", () => {
   it("copie à valider dans chaque établissement, texte adapté, jamais deux fois", async () => {
+    const collegue = await createUser({
+      email: "collegue@test.local",
+      displayName: "Collègue",
+      password: "MotDePasseTest-123",
+    });
+    await db
+      .insert(schema.memberships)
+      .values({ userId: collegue, organizationId: A.ctx.organizationId, role: "director", allEstablishments: true });
     expect((await copyTargets(A.ctx, est)).map((t) => t.name).sort()).toEqual(["L'Étoile", "La Lune"]);
     // Deux appuis en même temps : un seul crée les copies, l'autre les trouve déjà faites (C04-087).
     const both = await Promise.all(
@@ -190,6 +199,12 @@ describe("recopier une publication (v0.699)", () => {
       .from(P)
       .where(eq(P.sourceKey, `copie:${post}`));
     expect(copies.every((c) => c.status === "a_valider" && c.approvedBy === null)).toBe(true);
+    // L'équipe est prévenue une fois par copie, pas la personne qui copie (C04-260).
+    const N = schema.notifications;
+    const told = await db.select({ user: N.userId, href: N.href }).from(N).where(eq(N.kind, "social_a_valider"));
+    expect(told.map((t) => [t.user, t.href!.split("?")[0]]).sort()).toEqual(
+      copies.map((c) => [collegue, `/reseaux-sociaux/${c.id}`]).sort(),
+    );
     const lune = copies.find((c) => c.establishmentId === est2)!;
     expect(lune.caption).toBe("Ce soir au Soleil, tartare maison ! Paris 3e #LaLune #bistrot");
     expect(copies.find((c) => c.establishmentId === est3)!.caption).toMatch(/Lyon #LÉtoile/);

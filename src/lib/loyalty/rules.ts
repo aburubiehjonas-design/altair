@@ -3,6 +3,8 @@
  * Solde = visites comptées + ajustements − visites déjà échangées. Tout est en nombres entiers de visites :
  * aucun montant, aucun flottant, rien qui ressemble à une écriture comptable.
  */
+import { pluriel } from "@/lib/format/pluriel";
+
 export const MIN_VISITS_PER_REWARD = 2;
 export const MAX_VISITS_PER_REWARD = 50;
 /** Ajustement manuel borné : corriger une erreur ou ajouter une visite non réservée, pas créer un solde de toutes pièces. */
@@ -51,4 +53,18 @@ export function loyaltySummary(s: LoyaltyState, visitsPerReward: number): string
   return s.available > 0
     ? `${s.available} récompense${s.available > 1 ? "s" : ""} disponible${s.available > 1 ? "s" : ""} · ${next}`
     : next;
+}
+
+/**
+ * Venues d'un membre en une phrase. Un tampon est une visite : « 0 visite · 3 tampons » faisait croire que le client n'était
+ * jamais venu (C04-265).
+ */
+export function memberVisits(visits: number, adjustments: number): string {
+  if (adjustments < 0)
+    return `${pluriel(visits, "visite")} · ${pluriel(-adjustments, "visite retirée", "visites retirées")}`;
+  const total = visits + adjustments;
+  if (!total) return "Carte prise, pas encore de visite";
+  if (!adjustments) return pluriel(total, "visite");
+  if (!visits) return pluriel(total, "visite tamponnée", "visites tamponnées");
+  return `${pluriel(total, "visite")}, dont ${adjustments} par tampon`;
 }

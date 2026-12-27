@@ -5,7 +5,7 @@ import { and, asc as ascOrder, between, eq, inArray, sql } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
 import { type AccessContext } from "@/lib/auth/permissions";
 import { DossierTooLargeError, HaccpError } from "@/lib/haccp/errors";
-import { allergenDishesUnchecked } from "@/lib/services/haccp/allergen-matrix";
+import { haccpAllergens } from "@/lib/services/haccp/allergen-matrix";
 import type { Period } from "@/lib/finance";
 import { listCorrectiveActions } from "@/lib/services/haccp/haccp-corrective";
 import { receptionLinesFor, listReceptionControls } from "@/lib/services/haccp/haccp-livraisons-lecture";
@@ -137,8 +137,8 @@ export async function readDossier(
       `Trop d'enregistrements importés sur la période pour un seul dossier (plus de ${maxRows.toLocaleString("fr-FR")}). Découpez la période en plusieurs dossiers.`,
     );
   const files = importFiles.filter((f) => !f.cancelledAt);
-  // Allergènes de la carte (v0.383) : calculés depuis les fiches techniques, droit HACCP déjà vérifié ci-dessus.
-  const allergens = await allergenDishesUnchecked(ctx.organizationId, dbx);
+  // Allergènes de la carte (v0.383). C01-299 : la carte de cet établissement, comme à l'écran, et non celle de la société.
+  const allergens = await haccpAllergens(ctx, establishmentId, dbx);
   // HACCP-19 : jamais tronqué en silence (lu avec une ligne de plus, refusé au-delà comme les autres rubriques).
   const corrective = await listCorrectiveActions(ctx, ids, { status: "toutes", period, limit: maxRows + 1 }, dbx);
   if (corrective.length > maxRows)

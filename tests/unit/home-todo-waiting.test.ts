@@ -74,6 +74,12 @@ describe("accueil « À faire » : ce que les modules annonçaient déjà (tour 
       { failed: null, toApprove: [], groups: 0, broken: 0, stuckNews: [{ id: "n1" }, { id: "n2" }], xhs: 2 },
       place,
     );
+    // Actualités Google à valider : elles expirent à leur heure (C04-261).
+    const drafts = (...ids: string[]) =>
+      fromMarketingWaiting({ ...none, newsToApprove: ids.map((id) => ({ id })) }, place).map((x) => [x.title, x.href]);
+    expect(drafts()).toEqual([]);
+    expect(drafts("n1")).toEqual([["Actualité Google à valider", "/reputation/actualites/n1"]]);
+    expect(drafts("n1", "n2")).toEqual([["2 actualités Google à valider", "/reputation/actualites?e=e1"]]);
     // Au pluriel, les noms propres gardent leur majuscule (C08-174).
     expect(two.map((x) => x.title)).toEqual([
       "2 actualités Google non parties",

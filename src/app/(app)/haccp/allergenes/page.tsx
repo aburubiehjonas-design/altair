@@ -15,17 +15,18 @@ import { Alert, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { TeamAllergens } from "./team-allergens";
 import { pluriel } from "@/lib/format/pluriel";
 import { loadScope } from "../../scope-data";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 export const metadata: Metadata = { title: "Allergènes" };
 
 const fmt = (d: Date) =>
-  d.toLocaleString("fr-FR", {
+  dateFr({
     timeZone: "Europe/Paris",
     day: "numeric",
     month: "long",
     hour: "2-digit",
     minute: "2-digit",
-  });
+  }).format(d);
 
 /**
  * Allergènes pour l'équipe (v0.383) : un client demande « il y a du gluten ? », le serveur ou le cuisinier

@@ -6,9 +6,11 @@ import { fmtDateTime } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
 import { IMPORT_KINDS, importKindLabel, MAX_IMPORT_BYTES, MIXED } from "@/lib/imports/haccp-history";
 import { listHaccpImports } from "@/lib/services/haccp/haccp-import";
+import { importsAReprendre } from "@/lib/services/haccp/haccp-import-relecture";
+import { ActionForm } from "@/components/ui/action-form";
 import { loadScope } from "../../scope-data";
 import { CancelForm } from "../cancel-form";
-import { cancelImportAction } from "./actions";
+import { cancelImportAction, relireImportAction } from "./actions";
 import { HaccpImportForm } from "./import-form";
 
 export const metadata: Metadata = { title: "Importer l'historique HACCP" };
@@ -23,6 +25,10 @@ export default async function HaccpImportPage({
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const imports = est ? await listHaccpImports(s.ctx, est.id, { limit: 100 }) : [];
+  const aReprendre = await importsAReprendre(
+    s.ctx,
+    imports.filter((x) => !x.cancelledAt).map((x) => x.id),
+  );
   return (
     <>
       <PageHeader
@@ -70,7 +76,7 @@ export default async function HaccpImportPage({
               <ul className="divide-y divide-border text-sm" data-import-list>
                 {imports.map((x) => (
                   <li key={x.id} className="flex items-start justify-between gap-3 py-2.5">
-                    <span className="min-w-0">
+                    <div className="min-w-0">
                       <a
                         href={`/haccp/importer/fichier?id=${x.id}`}
                         className="inline-flex min-h-11 items-center break-all font-medium text-accent hover:underline sm:min-h-0"
@@ -89,10 +95,24 @@ export default async function HaccpImportPage({
                       <span className="block text-xs text-muted">
                         {fmtDateTime(x.createdAt)} par {x.by}
                       </span>
+                      {aReprendre.has(x.id) && (
+                        <div className="mt-1 text-xs text-danger" data-a-reprendre>
+                          {pluriel(aReprendre.get(x.id)!, "ligne")} à la conformité mal lue par ALTAIR. Le fichier
+                          d&apos;origine est gardé&nbsp;: relisez-le, l&apos;ancien import sera annulé et remplacé.
+                          <ActionForm
+                            action={relireImportAction}
+                            submit="Relire ce fichier"
+                            quoi={x.fileName}
+                            hidden={{ id: x.id }}
+                            className="mt-2"
+                            uneFois
+                          />
+                        </div>
+                      )}
                       {x.cancelReason && (
                         <span className="block text-xs text-danger">Motif&nbsp;: {x.cancelReason}</span>
                       )}
-                    </span>
+                    </div>
                     {x.cancelledAt ? (
                       <Badge tone="neutral">Annulé</Badge>
                     ) : (

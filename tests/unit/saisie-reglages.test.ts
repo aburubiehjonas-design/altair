@@ -44,6 +44,6 @@ describe("Réglages : une saisie commencée attend le retour sur la page", () =>
   });
 
   it("le cadre s'en sert quand la page est quittée", () => {
-    expect(readFileSync("src/components/shell/keep-input.tsx", "utf8")).toContain("!gardeReglage(path, lu.ids)");
+    expect(readFileSync("src/components/shell/garde-saisie.tsx", "utf8")).toContain("!gardeReglage(path, lu.ids)");
   });
 });

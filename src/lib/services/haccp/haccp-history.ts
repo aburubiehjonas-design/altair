@@ -381,7 +381,11 @@ async function ownHistory(
         detail: productTempKindLabel(p.kind),
         value: [
           formatTemperature(p.startTemp),
-          p.endTemp !== null ? formatTemperature(p.endTemp) : p.status === "en_cours" ? "en cours" : null,
+          p.endTemp !== null
+            ? formatTemperature(p.endTemp)
+            : p.status === "en_cours" && !p.cancelledAt
+              ? "en cours"
+              : null,
         ]
           .filter(Boolean)
           .join(" → "),

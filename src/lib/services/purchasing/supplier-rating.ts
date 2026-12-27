@@ -3,7 +3,7 @@
  * d'avoir déjà présentes dans ALTAIR ; aucune saisie. Recalculée à chaque affichage (rien n'est figé).
  * Droits : purchases.view ; filtrage organization_id ; périmètre d'établissements vérifié.
  */
-import { and, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { addDays } from "@/lib/finance";
@@ -107,6 +107,7 @@ export async function supplierRatings(
           inArray(I.establishmentId, establishmentIds),
           isNull(I.cancelledAt),
           eq(I.kind, "invoice"),
+          gt(IL.unitPriceHt, "0"),
           gte(I.invoiceDate, from),
           lte(I.invoiceDate, today),
           supFilter(I.supplierId),

@@ -953,6 +953,8 @@ export async function suggestionsFromInvoice(ctx: AccessContext, invoiceId: stri
 export function creditRequestEmailText(r: NonNullable<Awaited<ReturnType<typeof getCreditRequest>>>, orgName: string) {
   const fmt = (v: string) => new D(v).toDecimalPlaces(4).toString().replace(".", ",");
   const eur = (v: string) => Money.of(v).toFixed().replace(".", ",");
+  // Un prix a toujours ses centimes (« 3,20 € », pas « 3,2 € »), et ses décimales de plus quand il en a.
+  const price = (v: string) => (new D(v).decimalPlaces()! > 2 ? fmt(v) : eur(v));
   const ref = [
     r.order?.number ? `commande ${r.order.number}` : null,
     r.order?.deliveryNoteNumber ? `BL ${r.order.deliveryNoteNumber}` : null,
@@ -962,8 +964,8 @@ export function creditRequestEmailText(r: NonNullable<Awaited<ReturnType<typeof 
     .join(", ");
   const lines = r.lines.map(({ line: l, supplierRef }) =>
     l.expectedUnitPriceHt && l.deliveredUnitPriceHt
-      ? `- ${l.label}${supplierRef ? ` (réf. ${supplierRef})` : ""} : erreur de prix, prix convenu ${fmt(l.expectedUnitPriceHt)} € HT, prix facturé au BL ${fmt(l.deliveredUnitPriceHt)} € HT, différence ${fmt(l.unitPriceHt)} € × ${fmt(l.quantity)} ${l.unit} = ${eur(l.amountHt)} € HT${l.note ? ` (${l.note})` : ""}`
-      : `- ${l.label}${supplierRef ? ` (réf. ${supplierRef})` : ""} : ${creditReasonLabel(l.reason).toLowerCase()}, ${fmt(l.quantity)} ${l.unit} × ${fmt(l.unitPriceHt)} € = ${eur(l.amountHt)} € HT${l.note ? ` (${l.note})` : ""}`,
+      ? `- ${l.label}${supplierRef ? ` (réf. ${supplierRef})` : ""} : erreur de prix, prix convenu ${price(l.expectedUnitPriceHt)} € HT, prix facturé au BL ${price(l.deliveredUnitPriceHt)} € HT, différence ${price(l.unitPriceHt)} € × ${fmt(l.quantity)} ${l.unit} = ${eur(l.amountHt)} € HT${l.note ? ` (${l.note})` : ""}`
+      : `- ${l.label}${supplierRef ? ` (réf. ${supplierRef})` : ""} : ${creditReasonLabel(l.reason).toLowerCase()}, ${fmt(l.quantity)} ${l.unit} × ${price(l.unitPriceHt)} € = ${eur(l.amountHt)} € HT${l.note ? ` (${l.note})` : ""}`,
   );
   return {
     subject: `Demande d'avoir ${r.req.number} — ${orgName}${ref ? ` — ${ref}` : ""}`,

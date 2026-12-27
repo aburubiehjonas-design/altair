@@ -16,7 +16,7 @@ vi.mock("@/lib/auth/session", () => ({
   routeSession: async () => (session.ctx ? { ctx: session.ctx, user: {}, org: {} } : null),
 }));
 
-// Jour de Paris : en jour UTC, le test échouait chaque nuit entre minuit et 1 h (2 h en été).
+/** Jour de Paris : de minuit à une ou deux heures, celui du serveur est encore la veille, avant les prix saisis. */
 const today = todayParis();
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let inv: string, draft: string, est2: string;

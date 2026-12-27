@@ -1,19 +1,24 @@
 /** Accueil « À faire » : équipe (à surveiller, fin de mois, demandes, planning, transport, pointages, acomptes, signatures). */
 import { canReadPayroll } from "@/lib/auth/permissions";
-import { defaultCloseMonth, monthLabel } from "@/lib/team/month-close";
 import { fromAbsenceRequests, fromClockToFix, fromWatchItem, fromWeekToPublish } from "@/lib/home/todo";
 import { fromMySignatures } from "@/lib/home/todo-waiting";
-import { fromPayslips } from "@/lib/home/todo-suivi";
+import { fromExitPapers, fromMonthToSend, fromPayslips } from "@/lib/home/todo-suivi";
 import { rhWatch } from "@/lib/services/team/rh-overview";
-import { monthAlreadySent } from "@/lib/services/finance/month-close";
+import { monthsToSend } from "@/lib/services/finance/month-close";
 import { pendingAbsenceRequests } from "@/lib/services/team/employee-demandes";
-import { clockToFix, payslipsToCheck, transportToReview, weeksToPublish } from "@/lib/services/team/team-waiting";
+import {
+  clockToFix,
+  exitPapers,
+  payslipsToCheck,
+  transportToReview,
+  weeksToPublish,
+} from "@/lib/services/team/team-waiting";
 import { pendingAdvancesByPlace } from "@/lib/services/team/payroll-deductions";
 import { mySignatures } from "@/lib/services/team/signatures";
 import type { LectureAccueil } from "@/lib/services/steering/home-todo-lecture";
 
 /** À surveiller dans chaque restaurant, puis la fin de mois à envoyer à la comptable. */
-export function suiviEquipe({ ctx, packs, today, ests, multi, where, can, jobs, safe }: LectureAccueil): void {
+export function suiviEquipe({ ctx, packs, today, ests, ids, multi, whereId, can, jobs, safe }: LectureAccueil): void {
   if (packs.includes("rh") && can("team.manage")) {
     for (const e of ests)
       jobs.push(
@@ -29,32 +34,13 @@ export function suiviEquipe({ ctx, packs, today, ests, multi, where, can, jobs, 
             }),
         ),
       );
-    // Fin de mois : du 1er au 10, tant que le mois précédent n'est pas parti chez la comptable.
-    if (canReadPayroll(ctx) && can("clock.manage") && Number(today.slice(8, 10)) <= 10) {
-      const month = defaultCloseMonth(today);
-      for (const e of ests)
-        jobs.push(
-          safe("rh", "fin-de-mois", async () =>
-            (await monthAlreadySent(ctx, e.id, month))
-              ? []
-              : [
-                  {
-                    key: `rh-mois-${e.id}`,
-                    module: "rh" as const,
-                    level: "semaine" as const,
-                    title: `Envoyer ${monthLabel(month)} à la comptable`,
-                    detail: ["avant le 10", where(e.name)].filter(Boolean).join(" · "),
-                    date: `${today.slice(0, 7)}-10`,
-                    amount: null,
-                    minutes: 10,
-                    href: `/rh/fin-de-mois?e=${e.id}&mois=${month}`,
-                    action: "Préparer",
-                    ...(multi ? { place: e.name } : {}),
-                  },
-                ],
-          ),
-        );
-    }
+    // Fin de mois : tant que le mois précédent n'est pas parti chez la comptable.
+    if (canReadPayroll(ctx) && can("clock.manage"))
+      jobs.push(
+        safe("rh", "fin-de-mois", async () =>
+          (await monthsToSend(ctx, ids, today)).map((m) => fromMonthToSend(m, today, whereId(m.establishmentId))),
+        ),
+      );
   }
 }
 
@@ -66,6 +52,7 @@ export function demandesEquipe({ ctx, packs, now, today, ids, whereId, can, jobs
       safe("rh", "planning", async () =>
         (await weeksToPublish(ctx, ids, today)).map((w) => fromWeekToPublish(w, today, whereId(w.establishmentId))),
       ),
+      safe("rh", "sortie", async () => fromExitPapers(await exitPapers(ctx, ids, today), whereId)),
       safe("rh", "transport", async () =>
         (await transportToReview(ctx, ids)).map(({ establishmentId, n, month }) => {
           const name = whereId(establishmentId);

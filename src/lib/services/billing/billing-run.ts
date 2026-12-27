@@ -401,7 +401,7 @@ export async function founderTodo(dbx: DB, now: Date): Promise<string[]> {
     const total = centsLabel(waiting.reduce((n, i) => n + i.ttcCents, 0));
     const on = batchDay(waiting.map(debitDay), today);
     items.push(
-      `Créer le fichier de ${pluriel(waiting.length, "prélèvement")} (${total}) et l'envoyer à la banque pour un débit le ${dayFr(on)}.`,
+      `Créer le fichier ${waiting.length > 1 ? `de ${pluriel(waiting.length, "prélèvement")}` : "d'un prélèvement"} (${total}) et l'envoyer à la banque pour un débit le ${dayFr(on)}.`,
     );
   }
   const unsent = (await unsentDebits(dbx)).filter((i) => i.issuedOn < today);

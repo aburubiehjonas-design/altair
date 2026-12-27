@@ -97,7 +97,7 @@ describe("listes coupées", () => {
     expect(r!.lastBadAt).toBe(r!.maxAt);
     expect(new Date(r!.maxAt).toISOString()).toBe("2026-11-01T11:00:00.000Z");
     expect((await un("combien de fois la chambre froide a dépassé 2 degrés")).texte).toMatch(
-      /^(\d+) relevés au-dessus de 2 °C, sur \1\. Le plus haut : 3,0 °C, le lundi 30\/11\/2026/,
+      /^([\d\s]+) relevés au-dessus de 2 °C, sur \1\. Le plus haut : 3,0 °C, le lundi 30\/11\/2026/,
     );
   });
 

@@ -1,3 +1,6 @@
+import { hasPermission } from "@/lib/auth/permissions";
+import { lateStartsNotice } from "@/lib/home/late-sales";
+import { salesStarts } from "@/lib/services/finance/forecast";
 import { type Figure, toDecimal, type Period, type OperatingResult } from "@/lib/finance";
 import { monthOf, addDaysIso } from "@/lib/reports/period";
 import { type PeriodeLue, periodeTexte, MOIS_FR } from "@/lib/ialtair/periode";
@@ -58,3 +61,13 @@ export const manque = (r: OperatingResult) => [
 ];
 export const douteux = (r: OperatingResult) =>
   r.missingCategories.length > 0 || achatsIncomplets(r) || sansFacture(r) !== null;
+
+/** « Premières ventes connues : le 12/09/2025… » quand la période comparée n'est pas complète (C19-295) ; null sinon. */
+export async function comparaisonPartielle(d: Demande, compared: Period, r?: OperatingResult): Promise<string | null> {
+  // Un chiffre d'affaires repris au comptable couvre peut-être les mois d'avant la caisse.
+  if (!hasPermission(d.ctx, "sales.view") || r?.revenueFromBooks) return null;
+  return lateStartsNotice(
+    await salesStarts(d.ctx, d.ids, compared),
+    new Map(d.sites.filter((s) => d.ids.includes(s.id)).map((s) => [s.id, s.name])),
+  );
+}
