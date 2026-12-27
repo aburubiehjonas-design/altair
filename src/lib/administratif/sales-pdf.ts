@@ -28,6 +28,7 @@ export async function salesPosterPdf(o: {
 }): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle(`Étapes de vente · ${o.establishment}`);
+  doc.setLanguage("fr-FR");
   doc.setCreator("ALTAIR");
   doc.setProducer("ALTAIR");
   const reg = await doc.embedFont(StandardFonts.Helvetica),
