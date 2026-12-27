@@ -77,3 +77,7 @@ export function lateEntryText(declaredAt: Date | string, receivedAt: Date | stri
   if (m <= LATE_ENTRY_MINUTES) return null;
   return `saisi en retard : reçu le ${fmt(receivedAt)} (${delay(m)} après l'heure indiquée)`;
 }
+
+/** Mention des registres et de leurs exports : « saisi hors ligne » et retard de réception, ou null si tout est à l'heure (C01-364). */
+export const entryNote = (declaredAt: Date | string, receivedAt: Date | string, offline = false): string | null =>
+  [offline && "saisi hors ligne", lateEntryText(declaredAt, receivedAt)].filter(Boolean).join(", ") || null;

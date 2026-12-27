@@ -95,6 +95,7 @@ describe("Suivi par jour et dossier", () => {
       noCount: 0,
       naCount: 0,
       doneAt: at("2026-12-16", "00:30"), // journée du 15
+      createdAt: at("2026-12-16", "00:30"),
       recordedBy: A.userId,
     } as never);
     const c = await registerCompleteness(A.ctx, est, { from: "2026-12-14", to: "2026-12-16" }, now);
