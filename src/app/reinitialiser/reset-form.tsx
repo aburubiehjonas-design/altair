@@ -1,5 +1,6 @@
 "use client";
 import { estCoupureReseau, sansCoupureErreur } from "@/lib/web/coupure-reseau";
+import { DejaConnecte, type Connecte } from "@/app/inscription/deja-connecte";
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { hideUrlToken, useUrlToken } from "@/lib/react/use-url-token";
@@ -11,7 +12,7 @@ import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { PasswordInput, verifierConfirmation } from "@/components/ui/password-input";
 
 /** Le jeton arrive dans le fragment d'URL (#jeton=…) : il n'apparaît jamais dans les journaux du serveur web. */
-export function ResetForm() {
+export function ResetForm({ connecte }: { connecte: Connecte }) {
   const urlToken = useUrlToken({ onglet: true });
   const token = urlToken ?? "";
   const [loaded, setInfo] = useState<{ name: string; email: string } | null | undefined>(undefined);
@@ -62,6 +63,7 @@ export function ResetForm() {
   return (
     <form action={action} onSubmit={submit} onInput={verifierConfirmation} className="space-y-4">
       <input type="hidden" name="token" value={token} />
+      <DejaConnecte connecte={connecte} pour={info} />
       <p className="text-center text-sm text-muted">{info.name} · vos autres appareils seront déconnectés.</p>
       <div>
         <Label htmlFor="email">Identifiant</Label>
