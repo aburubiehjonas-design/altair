@@ -17,6 +17,12 @@
 **27/12/2026 (v0.3035)** : Google, tours 89 à 91 : réponses aux avis plus justes, moins de relectures inutiles.
 **27/12/2026 (v0.3011.0)** : Sécurité, tours 114 à 116 : une panne mal placée passe sur les locaux, registre « Prêt » seulement avec un contrôle noté.
 **27/12/2026 (v0.3012.0)** : aide, tours 126 à 128 : tablette d'hygiène, scan d'un carton, frigo arrêté la nuit, actualité republiée.
+**28/12/2026 (v0.3041.0)** : aide, tours 132 à 134 : une urgence montre la consigne et le numéro à appeler, coût d'un plat qui manque expliqué.
+
+**28/12/2026 (v0.15260.0)** : aide, tours 129 à 131 : le 15 d'abord pour un malaise, six guides dont quatre pour les salariés.
+
+**27/12/2026 (v0.3011.0)** : Sécurité, tours 114 à 116 : une panne mal placée passe sur les locaux, registre « Prêt » seulement avec un contrôle noté.
+**27/12/2026 (v0.3012.0)** : aide, tours 126 à 128 : tablette d'hygiène, scan d'un carton, frigo arrêté la nuit, actualité republiée.
 
 **27/12/2026 (v0.2990.0)** : Sécurité, tours 111 à 113 : travaux, consignes et personnes chargées de la sécurité au registre et dans son PDF.
 **27/12/2026 (v0.2997.0)** : Marketing, tours 99 à 101 : un lien « Réserver » ancien ou fermé mène quand même à la bonne page, alertes d'« Aujourd'hui » sans contradiction.

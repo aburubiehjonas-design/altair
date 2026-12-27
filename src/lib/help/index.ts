@@ -26,7 +26,6 @@ import {
   lostText,
   whoIsOn,
   customerHurt,
-  someoneInDanger,
   someoneHurt,
 } from "./search-rules";
 import type { GlossaryTerm, HelpGuide } from "./types";
@@ -403,6 +402,11 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     guide: "creer-une-fiche-technique",
   },
   {
+    words: ["cfe", "cotisation foncière", "taxe foncière", "taxe d'apprentissage", "taxe sur les salaires"],
+    text: "ALTAIR ne calcule pas cet impôt : votre comptable ou impots.gouv.fr donne le montant. Demandez à IA.LTAIR qui le paie et quand. Une fois la date connue, notez la dépense dans votre trésorerie.",
+    guide: "noter-une-depense-a-venir",
+  },
+  {
     words: ["pourboire"],
     unless: ["prime"],
     text: "ALTAIR ne suit pas les pourboires. Pour les partager, demandez à IA.LTAIR : « partager 450 € de pourboires entre 6 ». Voyez avec votre comptable comment les déclarer.",
@@ -417,11 +421,6 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
       "logo sur la commande",
     ],
     text: "Le bon de commande n'affiche pas votre logo. Il porte déjà le nom et l'adresse de votre restaurant.",
-  },
-  {
-    words: [],
-    when: someoneInDanger,
-    text: "Appelez tout de suite le 15 ou le 112, et suivez ce qu'on vous dit au téléphone. Ensuite, notez l'heure et les témoins. Si c'est un salarié, l'accident du travail se déclare sous 48 heures.",
   },
   {
     words: [],
@@ -697,11 +696,6 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
 ];
 /** Questions d'un salarié qui se règlent avec son responsable : l'aide de Mon espace le dit tout de suite. */
 export const SALARIE_ANSWERS: readonly Answer[] = [
-  {
-    words: [],
-    when: someoneInDanger,
-    text: "Appelez tout de suite le 15 ou le 112, et suivez ce qu'on vous dit au téléphone. Prévenez aussi votre responsable.",
-  },
   {
     // Tour 98 : la durée vient de `sessionTtlMs` (services/core/auth.ts) : quelques heures dans un navigateur, 30 à 90 jours dans l'application.
     words: [

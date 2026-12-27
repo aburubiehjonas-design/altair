@@ -17,6 +17,7 @@ import {
  * Le bon guide sortait en premier 57 fois sur 100. Une question d'ici qui change de réponse se regarde à la main.
  */
 const GERANT: Record<string, string[]> = {
+  "completer-le-cout-dun-plat": ["le coût du plat ne s'affiche plus"],
   "publier-une-photo-deja-la": ["publier une photo que j'ai déjà"],
   "dire-quand-un-fournisseur-livre": ["mon fournisseur livre aujourd'hui même"],
   "choisir-son-prenom-sur-la-tablette": [

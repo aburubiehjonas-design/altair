@@ -13,6 +13,11 @@
 - [x] v0.3019.0 : Achats, tours 90 et 91 de l'audit 360° (C03-369 à C03-371)
 - [x] v0.3024.0 : aide, tours 129 à 131 (6 guides, 130 questions rejouées, 18 écrans de Mon espace comparés à leur aide).
 - [x] v0.3026.0 (audit 360°, chantier 11, tours 116 et 117) : nom de la fiche dans l'onglet du navigateur (C11-158), page Réservations qui ne saute plus sur téléphone (C11-159).
+- [x] v0.3041.0 : aide, tours 132 à 134 (30 urgences et 50 questions rejouées, consignes d'IA.LTAIR dans l'aide).
+- [x] v0.15260.0 : aide, tours 129 à 131 (6 guides, 130 questions rejouées, 18 écrans de Mon espace comparés à leur aide).
+- [x] Audit 360°, chantier 06 Sécurité, tours 114 à 116 (v0.3011.0) : panne à passer sur les locaux, registre sans contrôle jamais dit prêt (C06-283, C06-284).
+- [x] v0.3012.0 : aide, tours 126 à 128 (4 guides, 120 questions rejouées, réponses « pas dans ALTAIR »).
+- [x] Audit 360°, chantier 08, tours 118 à 120 (v0.3017.0) : mots de stage, de congés, d'impôts locaux et de groupes dans la recherche (C08-277).
 - [x] Audit 360°, chantier 06 Sécurité, tours 111 à 113 (v0.2990.0) : travaux au registre de sécurité, qui fait quoi en cas d'incendie, registre en PDF complété (C06-281, C06-282).
 - [x] Audit 360°, chantier 08, tours 115 à 117 (v0.2992.0) : « ma photo », « mon téléphone », « mon accueil » dans la recherche, mots d'urgence isolés et 3114 (C08-276, CA08-03).
 - [x] v0.2995.0 (audit 360°, chantier 11, tours 112 et 113) : élément choisi au clavier toujours visible dans les onglets et tableaux qui défilent (C11-156, C11-157).
