@@ -19,15 +19,38 @@ import { ifSomeoneTold, membersWith, mustReach } from "@/lib/services/core/notif
 export const RUNNING_LATE_KINDS = ["refroidissement_hors_delai", "suivi_a_terminer"] as const;
 
 const P = schema.productTemperatures;
+type Tx = Parameters<typeof settleNotifications>[0];
 
 export const runningHref = (r: { id: string; establishmentId: string; kind: string }) =>
   `/haccp/${r.kind === "refroidissement" ? "refroidissement" : "temperatures-produit"}?e=${r.establishmentId}#suivi-${r.id}`;
 
 /** Mesure de fin prise ou suivi annulé : l'alerte passe à « lue » tout de suite, et le téléphone ne sonne plus au matin. */
 export const settleRunningLate = (
-  tx: Parameters<typeof settleNotifications>[0],
+  tx: Tx,
   r: { id: string; organizationId: string; establishmentId: string; kind: string },
 ) => settleNotifications(tx, r.organizationId, { kinds: RUNNING_LATE_KINDS, href: runningHref(r) });
+
+/** Produit passé sous la température visée dans le délai, d'après les mesures non annulées. */
+export async function underTargetInTime(tx: Tx, id: string): Promise<boolean> {
+  const [r] = await tx
+    .select({ yes: suiviEnRetard(new Date()).sousCibleATemps })
+    .from(P)
+    .where(eq(P.id, id));
+  return !!r?.yes;
+}
+
+/**
+ * La mesure qui prouvait le bon refroidissement est annulée (C16-283) : « il manque la mesure de fin » devient « délai dépassé, à
+ * mesurer maintenant ». L'ancienne alerte se règle et sa marque tombe, sinon la vraie alerte ne partait jamais.
+ */
+export async function reopenRunningLate(
+  tx: Tx,
+  r: { id: string; organizationId: string; establishmentId: string; kind: string },
+) {
+  await settleRunningLate(tx, r);
+  const A = schema.haccpLateAlerts;
+  await tx.delete(A).where(and(eq(A.establishmentId, r.establishmentId), eq(A.taskKey, `suivi:${r.id}`)));
+}
 
 /** Passe du planificateur (toutes les 15 minutes), pour tous les restaurants. Au-delà d'un jour, le suivi est oublié : la page le dit. */
 export async function runRunningLateAlerts(now: Date = new Date(), dbx: DB = defaultDb): Promise<{ sent: number }> {

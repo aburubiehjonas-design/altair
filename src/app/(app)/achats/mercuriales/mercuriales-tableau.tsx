@@ -14,7 +14,7 @@ import { OfferHiddenRestaurants } from "@/components/purchasing/offer-hidden-res
 import { OfferCheckCell, OfferCheckHead } from "@/components/purchasing/offer-bulk";
 import { PRODUCT_CATEGORIES } from "@/lib/stock/inventory-groups";
 import { PRODUCT_VAT_OPTIONS } from "@/lib/purchasing/product-vat";
-import { day, PHONE_ROWS, packPrice, vatText, PHONE_TAP, MaybeBulk, RowActions } from "./mercuriales-commun";
+import { day, PHONE_ROWS, packPrice, vatText, NAME_TAP, MaybeBulk, RowActions } from "./mercuriales-commun";
 import type { MercurialesData } from "./mercuriales-donnees";
 
 /** Produits, ou références avec leurs actions groupées. */
@@ -59,7 +59,7 @@ export function MercurialesTable({
           <span className="min-w-0">
             <LienOuTexte
               href={canProduct ? `/stocks/produits/${r.offer.itemId}` : null}
-              className={`${PHONE_TAP} font-semibold hover:text-accent`}
+              className={`${NAME_TAP} font-semibold hover:text-accent`}
               title={r.itemName}
               data-product-link
             >
@@ -128,7 +128,7 @@ export function MercurialesTable({
           <span className="min-w-0">
             <LienOuTexte
               href={canProduct ? `/stocks/produits/${r.offer.itemId}?offre=${r.offer.id}#offre-${r.offer.id}` : null}
-              className={`${PHONE_TAP} font-medium hover:text-accent`}
+              className={`${NAME_TAP} font-medium hover:text-accent`}
               title={r.offer.label ?? r.itemName}
               data-offer-link
             >

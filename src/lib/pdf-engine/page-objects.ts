@@ -1,5 +1,5 @@
 /**
- * AltairPDF, « Modifier » : images et champs de formulaire déjà présents sur une page (chantier 20). Serveur seulement.
+ * AltairPDF, « Modifier » : images déjà présentes sur une page (chantier 20 ; champs de formulaire : `form-fields.ts`). Serveur seulement.
  *
  * Une image de PDF est posée par une instruction (`/Nom Do`) dans un repère. On lit le contenu de la page mot à mot pour
  * retrouver chaque pose et son cadre, puis on réécrit seulement l'instruction concernée : le reste de la page n'est pas
@@ -8,21 +8,13 @@
 import { pushTo } from "@/lib/cache/memo";
 import {
   PDFArray,
-  PDFCheckBox,
   PDFDict,
   PDFDocument,
-  PDFDropdown,
   PDFName,
   PDFHexString,
-  PDFRadioGroup,
   PDFRawStream,
   PDFRef,
   PDFStream,
-  PDFString,
-  PDFTextField,
-  TextAlignment,
-  layoutMultilineText,
-  type PDFFont,
   type PDFPage,
 } from "pdf-lib";
 import type { EmbeddedImage } from "./helpers";
@@ -464,19 +456,9 @@ export interface PageImage {
   w: number;
   h: number;
 }
-export interface PageField {
-  name: string;
-  kind: "texte" | "case" | "liste";
-  value: string;
-  choices?: string[];
-  multiline?: boolean;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
 
-const bounds = (pts: [number, number][]) => {
+/** Cadre qui contient ces points. Règle pure. */
+export const bounds = (pts: [number, number][]) => {
   const xs = pts.map((p) => p[0]);
   const ys = pts.map((p) => p[1]);
   const x = Math.min(...xs);
@@ -497,130 +479,6 @@ export function listImages(page: PDFPage): PageImage[] {
     if (b.w < 0.01 || b.h < 0.01 || b.x > 0.99 || b.y > 0.99 || b.x + b.w < 0.01 || b.y + b.h < 0.01) return [];
     return [{ k, ...b }];
   });
-}
-
-/** Champs de formulaire de la page que l'on peut remplir. */
-export function listFields(doc: PDFDocument, page: PDFPage): PageField[] {
-  if (!doc.catalog.lookupMaybe(PDFName.of("AcroForm"), PDFDict)) return [];
-  const { box, rot } = pageView(page);
-  const here = new Set(
-    page.node
-      .Annots()
-      ?.asArray()
-      .map((r) => doc.context.lookup(r)) ?? [],
-  );
-  return doc
-    .getForm()
-    .getFields()
-    .flatMap((f): PageField[] => {
-      if (f.isReadOnly()) return [];
-      const base =
-        f instanceof PDFTextField
-          ? { kind: "texte" as const, value: f.getText() ?? "", multiline: f.isMultiline() }
-          : f instanceof PDFCheckBox
-            ? { kind: "case" as const, value: f.isChecked() ? "1" : "" }
-            : f instanceof PDFDropdown
-              ? { kind: "liste" as const, value: f.getSelected()[0] ?? "", choices: f.getOptions() }
-              : f instanceof PDFRadioGroup
-                ? { kind: "liste" as const, value: f.getSelected() ?? "", choices: f.getOptions() }
-                : null;
-      if (!base) return [];
-      const w = f.acroField.getWidgets().find((x) => here.has(x.dict));
-      if (!w) return [];
-      const r = w.getRectangle();
-      const b = bounds([toShownPoint(r.x, r.y, box, rot), toShownPoint(r.x + r.width, r.y + r.height, box, rot)]);
-      return [{ name: f.getName(), ...base, ...b }];
-    });
-}
-
-/** Place offerte au texte dans chaque cadre du champ, marges comprises (mêmes règles que pdf-lib, qui écrit l'aspect). */
-function textRooms(f: PDFTextField): { width: number; height: number }[] {
-  return f.acroField.getWidgets().map((w) => {
-    const r = w.getRectangle();
-    const edge = 2 * ((w.getBorderStyle()?.getWidth() ?? 0) + 1);
-    const turned = Math.abs(w.getAppearanceCharacteristics()?.getRotation() ?? 0) % 180 === 90;
-    const [width, height] = turned ? [r.height, r.width] : [r.width, r.height];
-    return { width: width - edge, height: height - edge };
-  });
-}
-
-/** Le texte tient-il dans le cadre à cette taille ? */
-function fits(text: string, font: PDFFont, size: number, multiline: boolean, room: { width: number; height: number }) {
-  if (!multiline) return font.widthOfTextAtSize(text, size) <= room.width + 0.5;
-  const { lines } = layoutMultilineText(text, {
-    alignment: TextAlignment.Left,
-    fontSize: size,
-    font,
-    bounds: { x: 0, y: 0, ...room },
-  });
-  return lines.every((l) => l.width <= room.width + 0.5 && l.y >= -0.5);
-}
-
-/** Taille écrite dans le réglage d'aspect du champ (`/Helv 12 Tf`) ; 0 ou absente = automatique. */
-const sizeOf = (da: string | undefined) => Number(da?.match(/([\d.]{1,20})\s{1,20}Tf/)?.[1] ?? 0);
-
-/**
- * Remplit les champs ; un champ inconnu, verrouillé ou un choix absent est refusé clairement. Renvoie les champs dont le
- * texte dépasse du cadre (`own` : police à prendre si celle des formulaires ne sait pas écrire) : il est bien dans le fichier, mais une partie ne se voit pas.
- */
-export function fillFields(doc: PDFDocument, values: { n: string; v: string }[], own?: PDFFont): string[] {
-  const form = doc.getForm();
-  const tight: string[] = [];
-  const restore: (() => void)[] = [];
-  // pdf-lib agrandit un texte de plusieurs lignes jusqu'à le couper, et fige la taille trouvée dans le champ. On choisit
-  // donc la taille comme les lecteurs de PDF (celle du champ, ou 12 points, réduite tant que le texte dépasse), le temps
-  // d'écrire l'aspect ; le réglage d'origine est remis ensuite.
-  const place = (f: PDFTextField, text: string) => {
-    const DA = PDFName.of("DA");
-    const holders = [f.acroField, ...f.acroField.getWidgets()];
-    for (const { dict } of holders) {
-      const before = dict.get(DA);
-      restore.push(() => (before ? dict.set(DA, before) : dict.delete(DA)));
-    }
-    const rooms = textRooms(f);
-    const font = own ?? form.getDefaultFont();
-    const multiline = f.isMultiline();
-    const all = (size: number) => rooms.every((r) => fits(text, font, size, multiline, r));
-    const set = Math.max(...holders.map((h) => sizeOf(h.getDefaultAppearance())));
-    if (set && all(set)) return;
-    // Une seule ligne en taille automatique : pdf-lib la calcule juste.
-    let size = !set && !multiline ? 4 : Math.min(set || 12, multiline ? 12 : 500);
-    while (size > 4 && !all(size)) size = Math.max(4, size - 0.5);
-    if (!all(size)) tight.push(f.getName());
-    if (!set && !multiline) return;
-    for (const h of holders) {
-      const da = h.getDefaultAppearance();
-      if (da) h.dict.set(DA, PDFString.of(da.replace(/[\d.]{1,20}(\s{1,20}Tf)/, `${size}$1`)));
-      else if (h === f.acroField) h.dict.set(DA, PDFString.of(`/Helv ${size} Tf 0 g`));
-    }
-  };
-  for (const { n, v } of values) {
-    const f = form.getFields().find((x) => x.getName() === n);
-    if (!f) throw new PdfEngineError(`Le champ « ${n} » n'existe plus dans ce document.`);
-    if (f.isReadOnly()) throw new PdfEngineError(`Le champ « ${n} » est verrouillé par l'auteur du document.`);
-    try {
-      if (f instanceof PDFTextField) {
-        f.setText(v || undefined);
-        if (v) place(f, v);
-      } else if (f instanceof PDFCheckBox) {
-        if (v) f.check();
-        else f.uncheck();
-      } else if (f instanceof PDFDropdown || f instanceof PDFRadioGroup) {
-        if (v && !f.getOptions().includes(v)) throw new Error("choix absent");
-        if (v) f.select(v);
-        else f.clear();
-      }
-    } catch {
-      throw new PdfEngineError(`« ${v.slice(0, 40)} » ne peut pas être écrit dans le champ « ${n} ».`);
-    }
-  }
-  try {
-    form.updateFieldAppearances(own);
-  } catch {
-    throw new PdfEngineError("Un champ contient un caractère que la police du formulaire ne sait pas écrire.");
-  }
-  restore.forEach((r) => r());
-  return tight;
 }
 
 type FracBox = { x: number; y: number; w: number; h: number };
