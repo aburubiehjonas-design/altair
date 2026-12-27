@@ -10,6 +10,7 @@ import {
   payrollText,
   mergeReadPass,
   readPassText,
+  phraseExoneration,
   ruleFor,
   validatePassInput,
   type TransportPass,
@@ -378,5 +379,11 @@ describe("transport : saisie et lecture d'un justificatif", () => {
     expect(mergeReadPass(typed, read, "2026-12")).toEqual(typed);
     // Photo ou PDF illisible : rien ne change.
     expect(mergeReadPass(form, {}, "2026-12")).toEqual(form);
+  });
+
+  it("la phrase d'exonération suit l'année affichée, sans inventer un plafond", () => {
+    expect(phraseExoneration("2026-12")).toBe("Exonération jusqu'à 75 % en 2026.");
+    expect(phraseExoneration("2027-01")).toContain("2027 non connu");
+    expect(phraseExoneration("2025-12")).not.toMatch(/75/);
   });
 });

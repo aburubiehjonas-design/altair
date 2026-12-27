@@ -28,7 +28,11 @@ export async function getPreferences(ctx: AccessContext, dbx: DB = defaultDb) {
       .from(P)
       .where(and(eq(P.organizationId, ctx.organizationId), eq(P.userId, ctx.userId))),
     dbx
-      .select({ phone: schema.users.notificationPhone, email: schema.users.email })
+      .select({
+        phone: schema.users.notificationPhone,
+        email: schema.users.email,
+        platformAdmin: schema.users.platformAdmin,
+      })
       .from(schema.users)
       .where(eq(schema.users.id, ctx.userId)),
     dbx
@@ -143,7 +147,8 @@ export async function getPreferences(ctx: AccessContext, dbx: DB = defaultDb) {
       description: c.description,
       modules: c.modules,
       needs: c.needs,
-      retired: c.retired,
+      // Reçu par l'équipe ALTAIR seulement : elle peut le régler, un restaurant ne le voit jamais (C14-222).
+      retired: c.code === "entraide" ? !me?.platformAdmin : c.retired,
       channels: CHANNEL_CODES.map((ch) => {
         const rule = c.channels[ch];
         const s = prefs.find((p) => p.category === c.code && p.channel === ch)?.enabled;
