@@ -24,6 +24,7 @@ import { haccpAllergens } from "@/lib/services/haccp/allergen-matrix";
 import { dishesToComplete } from "@/lib/haccp/allergens";
 import { todayParis } from "@/lib/web/scope";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { closuresOf } from "@/lib/services/haccp/haccp-routines-commun";
 
 export const VISITE_WINDOW_DAYS = 30;
 
@@ -42,8 +43,9 @@ export function openLabNonConform(
   }
   return n;
 }
-const ageDays = (last: Date | null, now: Date) =>
-  last ? Math.max(0, Math.floor((now.getTime() - last.getTime()) / 86_400_000)) : null;
+/** Jours depuis un enregistrement ; `closed` : jours de fermeture exceptionnelle à ne pas compter (C01-355). */
+const ageDays = (last: Date | null, now: Date, closed = 0) =>
+  last ? Math.max(0, Math.floor((now.getTime() - last.getTime()) / 86_400_000) - closed) : null;
 
 /** Fait sur attendu d'un module, jours ouverts seulement ; null si aucun jour n'avait d'objectif. */
 export function completionOf(grid: DailyGrid, module: DailyModule): Completion | null {
@@ -89,6 +91,7 @@ export async function haccpVisiteBlanche(
     running,
     thermometers,
     allergens,
+    closedBetween,
   ] = await Promise.all([
     haccpDailyGrid(ctx, establishmentId, { days: VISITE_WINDOW_DAYS, endDay: yesterday, now }, dbx),
     haccpDashboard(ctx, [establishmentId], now, dbx),
@@ -104,27 +107,32 @@ export async function haccpVisiteBlanche(
     runningPastDue(ctx, [establishmentId], now, dbx),
     thermometersDue(ctx, establishmentId, now, dbx),
     haccpAllergens(ctx, establishmentId, dbx),
+    closuresOf(dbx, establishmentId),
   ]);
   const zero: Completion = { done: 0, expected: 0, expectedDays: 0, missedDays: 0 };
   // C01-114 : la friteuse la moins suivie, pas la dernière contrôlée, qui cachait les autres.
   const fryer = [...fryers].sort((a, b) => (a.last?.getTime() ?? 0) - (b.last?.getTime() ?? 0))[0];
+  const closedSince = (last: Date | null) => (last ? closedBetween(serviceDay(last), serviceDay(now)) : 0);
+  const age = (last: Date | null) => ageDays(last, now, closedSince(last));
+  const lastReception = board?.receptions.last ?? null;
   const lastPest = pest.visits.find((v) => !v.cancelledAt) ?? null;
   const input: VisiteInput = {
     equipment: board?.today.equipment ?? 0,
     temperatures: completionOf(grid, "temperatures") ?? zero,
     thermometers,
     receptionsExpected: completionOf(grid, "receptions"),
+    closureDeducted: [lastReception, fryer?.last ?? null, traces.traces.last].some((d) => closedSince(d) > 0),
     receptionsTotal: board?.receptions.total ?? 0,
-    receptionLastDays: ageDays(board?.receptions.last ?? null, now),
+    receptionLastDays: age(lastReception),
     cleaningTasks: routines.cleaning.tasks,
     cleaning: completionOf(grid, "nettoyage") ?? zero,
     cleaningPeriodic: routines.cleaning.periodic,
     checklistTemplates: routines.checklists.templates,
     checklists: completionOf(grid, "checklists") ?? zero,
     fryers: fryers.length,
-    oilLastDays: ageDays(fryer?.last ?? null, now),
+    oilLastDays: age(fryer?.last ?? null),
     oilFryer: fryers.length > 1 ? fryer!.name : null,
-    traceLastDays: ageDays(traces.traces.last, now),
+    traceLastDays: age(traces.traces.last),
     openedExpired: opened.filter((o) => o.status === "depassee").length,
     coolingLate: traces.cooling.late,
     coolingToEnd: traces.cooling.endDue,

@@ -3,8 +3,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { dailyStatus, haccpDailyGrid } from "@/lib/services/haccp/haccp-daily";
+import { closedDaysSince, dailyStatus, haccpDailyGrid } from "@/lib/services/haccp/haccp-daily";
 import { haccpDashboard, temperatureTotals, type ModuleStat } from "@/lib/services/haccp/haccp";
+import { WEEKLY_LIMITS, freshness } from "@/lib/haccp/rules";
 import { routineStats } from "@/lib/services/haccp/haccp-routines";
 import { traceStats } from "@/lib/services/haccp/haccp-trace";
 import { Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
@@ -46,15 +47,17 @@ export default async function HaccpDailyPage({
   const fin = typeof sp.fin === "string" && isCalendarDay(sp.fin) ? sp.fin : undefined;
   // État des enregistrements de chaque établissement (déplacé de l'accueil, H-01) : dernier enregistrement par registre.
   const all = scope.establishments.map((e) => e.id);
-  const [grid, board, routines, traces, totals] = est
+  const [grid, board, routines, traces, totals, closedSince] = est
     ? await Promise.all([
         haccpDailyGrid(s.ctx, est.id, { days: 7, endDay: fin }),
         haccpDashboard(s.ctx, all),
         Promise.all(all.map(async (id) => [id, await routineStats(s.ctx, id)] as const)).then((l) => new Map(l)),
         Promise.all(all.map(async (id) => [id, await traceStats(s.ctx, id)] as const)).then((l) => new Map(l)),
         temperatureTotals(s.ctx, all),
+        closedDaysSince(s.ctx, all),
       ])
-    : ([null, [], new Map(), new Map(), new Map<string, number>()] as const);
+    : ([null, [], new Map(), new Map(), new Map<string, number>(), () => 0] as const);
+  const now = new Date();
   const last = grid?.days.at(-1);
   const link = (d: string) => `/haccp/suivi?e=${est?.id}&fin=${d}`;
   return (
@@ -184,7 +187,7 @@ export default async function HaccpDailyPage({
       )}
       {board.length > 0 && (
         <Card className="mt-6" data-haccp-freshness>
-          <CardTitle hint="Vert : moins de 2 jours · orange : moins de 4 jours · rouge : plus de 4 jours">
+          <CardTitle hint="Vert : moins de 2 jours · orange : moins de 4 jours · rouge : plus de 4 jours. Huiles : 7 et 14 jours. Les jours fermés ne comptent pas.">
             État des enregistrements
           </CardTitle>
           <div
@@ -224,7 +227,18 @@ export default async function HaccpDailyPage({
                       ) : (
                         cells.map((m, i) => (
                           <td key={i} data-label={BOARD_COLUMNS[i]}>
-                            <FreshBadge f={m.freshness} />
+                            {BOARD_COLUMNS[i] === "Huiles" && !m.last && !r?.oils.fryers ? (
+                              <span className="text-xs text-muted">Aucune friteuse suivie</span>
+                            ) : (
+                              <FreshBadge
+                                f={freshness(
+                                  m.last,
+                                  now,
+                                  closedSince(b.establishmentId, m.last),
+                                  BOARD_COLUMNS[i] === "Huiles" ? WEEKLY_LIMITS : undefined,
+                                )}
+                              />
+                            )}
                             {m.last && (
                               <p className="mt-1 text-xs text-muted">
                                 {fmtDateTime(m.last)} · total {m.total.toLocaleString("fr-FR")}

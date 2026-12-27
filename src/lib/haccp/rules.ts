@@ -212,12 +212,21 @@ export function formatTemperature(v: string, unit = true): string {
   return `${d.lt(0) ? "−" : ""}${s}${unit ? " °C" : ""}`;
 }
 
-/** Fraîcheur du dernier enregistrement : vert < 2 jours, orange < 4 jours, rouge au-delà, manquant si aucun. */
+/**
+ * Fraîcheur du dernier enregistrement : vert < 2 jours, orange < 4 jours, rouge au-delà, manquant si aucun.
+ * `closedDays` : jours fermés depuis, qui ne comptent pas (C01-356). Les huiles se jugent à la semaine (`WEEKLY_LIMITS`).
+ */
 export type Freshness = "ok" | "late" | "overdue" | "missing";
-export function freshness(last: Date | null, now: Date = new Date()): Freshness {
+export const WEEKLY_LIMITS = [7, 14] as const;
+export function freshness(
+  last: Date | null,
+  now: Date = new Date(),
+  closedDays = 0,
+  [ok, late]: readonly [number, number] = [2, 4],
+): Freshness {
   if (!last) return "missing";
-  const days = (now.getTime() - last.getTime()) / 86_400_000;
-  return days < 2 ? "ok" : days < 4 ? "late" : "overdue";
+  const days = (now.getTime() - last.getTime()) / 86_400_000 - closedDays;
+  return days < ok ? "ok" : days < late ? "late" : "overdue";
 }
 export const FRESHNESS_LABEL: Record<Freshness, string> = {
   ok: "À jour",
@@ -251,12 +260,20 @@ export function cleaningDue(frequency: string, lastDay: string | null, today: st
 /**
  * Poste de la semaine ou du mois oublié (C01-353) : sa période est passée depuis plus de 3 ou 7 jours, comptés du dernier
  * passage, ou de la création s'il n'a jamais été fait. Un poste quotidien se juge jour par jour, pas ici.
+ * `closedBetween` : jours de fermeture exceptionnelle entre les deux dates, qui ne comptent pas (C01-355).
  */
-export function cleaningForgotten(frequency: string, lastDay: string | null, createdDay: string, today: string) {
+export function cleaningForgotten(
+  frequency: string,
+  lastDay: string | null,
+  createdDay: string,
+  today: string,
+  closedBetween: (from: string, to: string) => number = () => 0,
+) {
   const max = { semaine: 10, mois: 37 }[frequency];
   if (!max) return false;
   const from = lastDay ?? createdDay;
-  return Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) > max;
+  const age = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+  return age > max && age - closedBetween(from, today) > max;
 }
 
 /**

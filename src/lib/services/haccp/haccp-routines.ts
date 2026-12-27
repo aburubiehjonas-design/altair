@@ -12,6 +12,7 @@ import { effectiveDueBy } from "@/lib/haccp/now";
 import { openOnDay } from "@/lib/services/haccp/haccp-corrective";
 import { cleaningPlan } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { listChecklistTemplates } from "@/lib/services/haccp/haccp-listes-controle";
+import { closuresOf } from "@/lib/services/haccp/haccp-routines-commun";
 import { listFryers } from "@/lib/services/haccp/haccp-huiles";
 
 /* ──────────────── Tableau de bord ──────────────── */
@@ -82,6 +83,7 @@ export async function routineStats(
   const templates = await listChecklistTemplates(ctx, establishmentId, { now }, dbx);
   // C01-146 : un jour fermé, rien n'est attendu ; et une liste sans heure a son heure automatique, comme « À faire maintenant ».
   const open = await openOnDay(dbx, establishmentId, serviceDay(now));
+  const closedBetween = await closuresOf(dbx, establishmentId);
   const [day] = await dbx
     .select({ defaultDueBy: schema.haccpDaySettings.defaultDueBy })
     .from(schema.haccpDaySettings)
@@ -118,6 +120,7 @@ export async function routineStats(
               t.lastDoneAt && serviceDay(t.lastDoneAt),
               serviceDay(t.createdAt),
               serviceDay(now),
+              closedBetween,
             ),
           )
           .map((t) => t.name),

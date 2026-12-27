@@ -35,6 +35,9 @@ export type VisiteInput = {
   /** null : aucune livraison attendue d'après les commandes, on juge alors sur le dernier contrôle. */
   receptionsExpected: Completion | null;
   receptionsTotal: number;
+  /** Une fermeture exceptionnelle a été déduite d'au moins un des âges ci-dessous : les titres le disent. */
+  closureDeducted?: boolean;
+  /** Âges en jours, fermetures exceptionnelles déduites (C01-355). */
   receptionLastDays: number | null;
   cleaningTasks: number;
   cleaning: Completion;
@@ -114,6 +117,9 @@ export const severityLabel: Record<GapSeverity, string> = {
 export const pct = (c: Completion) =>
   c.expected ? Math.floor((Math.min(c.done, c.expected) * 100) / c.expected) : 100;
 export const days = (n: number) => `${n} jour${n > 1 ? "s" : ""}`;
+/** « 9 jours », ou « 9 jours d'activité » quand une fermeture exceptionnelle a été déduite. */
+export const activeDays = (i: Pick<VisiteInput, "closureDeducted">, n: number) =>
+  `${days(n)}${i.closureDeducted ? " d'activité" : ""}`;
 
 /** Niveau d'après l'écart le plus grave (les conseils ne comptent pas). */
 export function levelOf(gaps: readonly Pick<VisiteGap, "severity">[]): VisiteLevel {
