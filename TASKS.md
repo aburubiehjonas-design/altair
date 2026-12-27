@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 08, tours 112 à 114 (v0.2975.0) : mots anglais, espagnols et chinois dans la recherche, appareils de cuisson vers les pannes (C08-274, C08-275).
 - [x] Audit 360°, chantier 08, tours 109 à 111 (v0.2956.0) : consignes et numéros d'urgence dans la recherche, planning du week-end, « fermer pour travaux » (C08-271 à C08-273).
 - [x] v0.2963.0 : Aide, audit 360°, tours 120 à 122 : sept guides (recettes, stagiaire, deuxième restaurant…), 65 questions nouvelles dont 25 de salariés, plus de rappel de DPAE pour un stagiaire.
 - [x] Audit 360°, chantier 06 Sécurité, tours 108 à 110 (v0.2964.0) : numéros d'urgence, extincteur, point de rassemblement, panne revenue et dépanneur dans IA.LTAIR, avertissement des noms en lettres latines (C06-276 à C06-280).
