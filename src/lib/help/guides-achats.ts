@@ -161,7 +161,7 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
       "Touchez le bouton qui met la TVA sur ces produits : aliments, eaux et sodas à 5,5 %, alcools et matériel à 20 %.",
       "Il en reste ? Touchez « Choisir la TVA », puis « Sélectionner », et cochez les références.",
     ],
-    tip: "Les taux déjà choisis ne changent pas. À l'import d'une mercuriale, la TVA se met toute seule.",
+    tip: "Les taux déjà choisis ne changent pas. À l'import d'une liste de prix d'un fournisseur, la TVA se met toute seule.",
     href: "/achats/mercuriales",
     open: "Mercuriales",
     needs: ["stock.manage", "purchases.view"],
@@ -635,7 +635,7 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
     title: "Comparer ses restaurants",
     steps: [
       "Choisissez « Semaine passée », « Ce mois » ou « Mois passé ».",
-      "Lisez le tableau : le meilleur ratio matière est en haut.",
+      "Lisez le tableau : en haut, le restaurant qui dépense le moins en nourriture pour ses ventes (ratio matière).",
       "Touchez « Recevoir chaque lundi » pour l'avoir par e-mail.",
     ],
     href: "/achats/etablissements",
@@ -773,7 +773,7 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
     area: "achats",
     title: "Ajouter les photos des produits d'un coup",
     steps: [
-      "Donnez à chaque image le nom de son produit, puis réunissez-les dans un fichier ZIP.",
+      "Donnez à chaque image le nom de son produit, puis réunissez-les dans un fichier ZIP : sélectionnez-les, clic droit, puis compresser.",
       "Déposez ce fichier et regardez l'aperçu.",
       "Une image sur le mauvais produit ? Corrigez-la avant de valider.",
     ],
@@ -827,7 +827,7 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
     title: "Recopier une facture à la main",
     steps: [
       "Choisissez le fournisseur, le numéro et la date.",
-      "Recopiez chaque ligne : quantité et prix HT.",
+      "Recopiez chaque ligne : quantité et prix sans la TVA (HT).",
       "Comparez le total avec celui imprimé sur la facture.",
       "Touchez « Enregistrer la facture ».",
     ],

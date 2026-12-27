@@ -108,7 +108,7 @@ describe("la suite d'une réponse sans chiffre (C15-449)", () => {
   it.each([
     [["Le four ne chauffe plus", "Qui j'appelle ?"], "Qui appeler pour une panne"],
     [["J'ai une fuite d'eau dans la cuisine", "Et qui j'appelle ?"], "Qui appeler pour une panne"],
-    [["Le frigo est monté à 9 degrés cette nuit", "Je jette quoi ?"], "Un appareil froid en panne"],
+    [["Le frigo est monté à 9 degrés cette nuit", "Je jette quoi ?"], "Que jeter après un frigo trop chaud"],
     [["Le meilleur vendeur du mois", "Et de desserts ?"], "Ventes par serveur"],
     [["C'est quoi le food cost ?", "Et le mien ?"], "Coût matière"],
     [["Mon chef veut partir", "Je le remplace comment ?"], "Embaucher quelqu'un"],

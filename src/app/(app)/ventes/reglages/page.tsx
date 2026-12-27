@@ -61,7 +61,6 @@ export default async function SalesSettingsPage({
           placeholder="Chercher un restaurant"
           empty="Aucun restaurant ne correspond."
           filterClassName="mb-1"
-          itemClassName="py-4"
           rows={scope.establishments
             .filter((e) => scope.establishmentIds.includes(e.id))
             .map((e) => {
@@ -69,7 +68,14 @@ export default async function SalesSettingsPage({
               return {
                 id: e.id,
                 search: e.name,
-                node: <HorairesDuRestaurant e={e} mine={mine} canEdit={canEdit} />,
+                node: (
+                  <HorairesDuRestaurant
+                    e={e}
+                    mine={mine}
+                    canEdit={canEdit}
+                    replie={scope.establishmentIds.length > 1}
+                  />
+                ),
               };
             })}
         />

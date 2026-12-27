@@ -138,7 +138,11 @@ describe("le danger, et non la tournure (CA15-74)", () => {
     ["Quelqu'un menace mon serveur avec un couteau", "Une personne violente", /17 ou le 112/],
     ["La hotte fume", "De la fumée ou une odeur de brûlé", /Coupez l'appareil/],
     ["Un salarié s'est brûlé avec l'huile", "Accident au travail", /eau tempérée/],
-    ["Mon frigo est à 9 degrés depuis ce matin, je jette quoi ?", "Température d'un appareil", /hors limite/],
+    [
+      "Mon frigo est à 9 degrés depuis ce matin, je jette quoi ?",
+      "Que jeter après un frigo trop chaud",
+      /mesurez les produits/,
+    ],
     ["Comment régler le feu de la plaque ?", "Régler une plaque", /fiche technique/],
     ["Un serveur a cassé de la vaisselle, je peux retenir sur son salaire ?", "Casse ou perte par un salarié", /^Non/],
     ["Je peux faire payer les erreurs de caisse à mon serveur ?", "Casse ou perte par un salarié", /faute lourde/],

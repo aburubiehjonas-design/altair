@@ -1,3 +1,4 @@
+import { GET as videoRoute } from "@/app/api/social/video/[token]/route";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -325,7 +326,7 @@ describe("réseaux sociaux : publication sans accès Meta puis avec accès véri
     expect(fb.figures.find((f) => f.key === "social.saved")).toMatchObject({ value: null, status: "missing" });
   });
 
-  it("erreur Meta : nouvel essai puis échec après 3 essais, puis nouvel essai manuel", async () => {
+  it("erreur Meta : essais de plus en plus espacés, échec après 4 essais, puis nouvel essai manuel", async () => {
     const v = await saveVisual(A.ctx, {
       establishmentId: est,
       template: "plat",
@@ -350,10 +351,22 @@ describe("réseaux sociaux : publication sans accès Meta puis avec accès véri
     const t = new Date(NOW.getTime() + 2 * 3_600_000);
     await runSocialPublisher(t, "https://altair.test", db, down);
     expect(await getPost(A.ctx, id)).toMatchObject({ status: "planifie", attempts: 1 });
-    await runSocialPublisher(t, "https://altair.test", db, down);
-    await runSocialPublisher(t, "https://altair.test", db, down);
-    const failed = await getPost(A.ctx, id);
-    expect(failed).toMatchObject({ status: "echec", attempts: 3 });
+    // Tour 86 : une panne d'une heure ne fait plus échouer la publication en 30 minutes.
+    const passe = async (minutes: number) => {
+      await db
+        .update(schema.socialPosts)
+        .set({ updatedAt: new Date(t.getTime() - minutes * 60_000) })
+        .where(eq(schema.socialPosts.id, id));
+      await runSocialPublisher(t, "https://altair.test", db, down);
+      return getPost(A.ctx, id);
+    };
+    expect(await passe(5)).toMatchObject({ status: "planifie", attempts: 1 });
+    expect(await passe(15)).toMatchObject({ status: "planifie", attempts: 2 });
+    expect(await passe(15)).toMatchObject({ status: "planifie", attempts: 2 });
+    expect(await passe(30)).toMatchObject({ status: "planifie", attempts: 3 });
+    expect(await passe(45)).toMatchObject({ status: "planifie", attempts: 3 });
+    const failed = await passe(60);
+    expect(failed).toMatchObject({ status: "echec", attempts: 4 });
     expect(failed.lastError).toMatch(/Service indisponible/);
     await retryPost(A.ctx, id);
     expect(await getPost(A.ctx, id)).toMatchObject({ status: "planifie", attempts: 0, lastError: null });
@@ -1099,10 +1112,25 @@ describe("Instagram et Facebook (v0.449) : connexion en un clic, photothèque, c
       .where(eq(schema.socialVideos.id, up.id));
     const whole = await readPublicVideo(v!.token, null);
     expect(whole!.total).toBe(file.byteLength);
-    expect(inspectMp4(new Uint8Array(whole!.data)).moovFirst).toBe(true);
+    const lire = async (v: typeof whole) => Buffer.from(await new Response(v!.stream).arrayBuffer());
+    const tout = await lire(whole);
+    expect(tout.byteLength).toBe(file.byteLength);
+    expect(inspectMp4(new Uint8Array(tout)).moovFirst).toBe(true);
     const part = await readPublicVideo(v!.token, { start: VIDEO_PART_BYTES - 2, end: VIDEO_PART_BYTES + 1 });
-    expect(part!.data.byteLength).toBe(4);
-    expect(part!.data.equals(whole!.data.subarray(VIDEO_PART_BYTES - 2, VIDEO_PART_BYTES + 2))).toBe(true);
+    expect((await lire(part)).equals(tout.subarray(VIDEO_PART_BYTES - 2, VIDEO_PART_BYTES + 2))).toBe(true);
+    // Ce que demandent Meta et les téléphones : plage ouverte, plage hors du fichier, adresse inconnue (tour 87).
+    const demander = (token: string, range?: string) =>
+      videoRoute(new Request("https://altair.test/v", range ? { headers: { range } } : undefined), {
+        params: Promise.resolve({ token }),
+      });
+    const ouverte = await demander(v!.token, "bytes=10-");
+    expect(ouverte.status).toBe(206);
+    expect(ouverte.headers.get("content-range")).toBe(`bytes 10-${tout.byteLength - 1}/${tout.byteLength}`);
+    expect(Buffer.from(await ouverte.arrayBuffer()).equals(tout.subarray(10))).toBe(true);
+    const dehors = await demander(v!.token, `bytes=${tout.byteLength}-`);
+    expect(dehors.status).toBe(416);
+    expect(dehors.headers.get("content-range")).toBe(`bytes */${tout.byteLength}`);
+    expect((await demander("x".repeat(32), "bytes=0-")).status).toBe(404);
     const r = await runSocialPublisher(new Date(NOW.getTime() + 4 * 3_600_000), "https://altair.test");
     expect(r.published).toBeGreaterThanOrEqual(1);
     const post = await getPost(A.ctx, id);

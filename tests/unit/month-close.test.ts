@@ -34,6 +34,14 @@ describe("fin de mois : comparaison avec la version envoyée", () => {
       "Zoé Test:mouvement:>Entrée le 20/11",
     ]);
   });
+  it("mêmes primes et mêmes transports dans un autre ordre : rien n'a changé (C12-185)", () => {
+    const v = (primes: string, transport: string) => [row("a", "Eva", { primes, transport })];
+    const sent = v("150,00 € (Noël, Assiduité)", "Navigo 45,40 € · Prime de transport 20,00 €");
+    expect(
+      diffVariables(sent, v("150,00 € (Assiduité, Noël)", "Prime de transport 20,00 € · Navigo 45,40 €"), true),
+    ).toEqual([]);
+    expect(diffVariables(sent, v("160,00 € (Assiduité, Noël)", "Navigo 45,40 €"), true)).toHaveLength(2);
+  });
   it("sans accès aux données sensibles, les montants ne sont ni comparés ni montrés", () => {
     const sent = [row("a", "Eva", { acompte: "100,00 €" })],
       now = [row("a", "Eva", { acompte: "200,00 €" })];

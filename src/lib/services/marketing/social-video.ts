@@ -139,17 +139,25 @@ export async function finishVideoUpload(ctx: AccessContext, id: string, dbx: DB 
 }
 
 /**
- * Lecture publique par Meta (adresse non devinable), seulement pour une vidéo prête liée à une publication planifiée ou
- * publiée. `range` : octets demandés [start, end] (en-tête Range), sinon tout le fichier.
+ * Lecture publique par Meta et par l'aperçu (adresse non devinable), seulement pour une vidéo prête liée à une publication
+ * planifiée ou publiée. `range` : octets demandés [start, end] (en-tête Range), sinon tout le fichier ; `stream` vaut null
+ * quand le début demandé dépasse la fin. Lue morceau par morceau (tour 87) : un fichier de 100 Mo chargé en entier prenait
+ * environ 300 Mo de mémoire par lecture, et l'aperçu attendait la fin du chargement pour démarrer.
  */
 export async function readPublicVideo(
   token: string,
   range: { start: number; end: number | null } | null,
   dbx: DB = defaultDb,
-): Promise<{ mime: string; total: number; start: number; end: number; data: Buffer } | null> {
+): Promise<{
+  mime: string;
+  total: number;
+  start: number;
+  end: number;
+  stream: ReadableStream<Uint8Array<ArrayBuffer>> | null;
+} | null> {
   if (!/^[A-Za-z0-9_-]{32}$/.test(token)) return null;
   const [v] = await dbx
-    .select({ id: V.id, mime: V.mime, size: V.size, parts: V.parts })
+    .select({ id: V.id, mime: V.mime, size: V.size })
     .from(V)
     .where(
       and(
@@ -159,20 +167,31 @@ export async function readPublicVideo(
       ),
     );
   if (!v) return null;
-  const start = range ? Math.max(0, range.start) : 0;
+  const start = range?.start ?? 0;
   const end = Math.min(v.size - 1, range?.end ?? v.size - 1);
-  if (start > end) return null;
-  const first = Math.floor(start / VIDEO_PART_BYTES),
-    last = Math.floor(end / VIDEO_PART_BYTES);
-  const rows = await dbx
-    .select({ idx: VP.idx, data: VP.data })
-    .from(VP)
-    .where(and(eq(VP.videoId, v.id), sql`${VP.idx} BETWEEN ${first} AND ${last}`))
-    .orderBy(asc(VP.idx));
-  if (rows.length !== last - first + 1) return null;
-  const buf = Buffer.concat(rows.map((r) => r.data));
-  const off = start - first * VIDEO_PART_BYTES;
-  return { mime: v.mime, total: v.size, start, end, data: buf.subarray(off, off + (end - start + 1)) };
+  const infos = { mime: v.mime, total: v.size, start, end };
+  if (start > end) return { ...infos, stream: null };
+  let at = start;
+  const stream = new ReadableStream<Uint8Array<ArrayBuffer>>(
+    {
+      async pull(controller) {
+        const idx = Math.floor(at / VIDEO_PART_BYTES);
+        const [part] = await dbx
+          .select({ data: VP.data })
+          .from(VP)
+          .where(and(eq(VP.videoId, v.id), eq(VP.idx, idx)));
+        const from = at - idx * VIDEO_PART_BYTES;
+        const bytes = part?.data.subarray(from, end + 1 - idx * VIDEO_PART_BYTES);
+        // Effacée pendant la lecture : la lecture s'arrête en erreur, jamais sur un fichier tronqué pris pour entier.
+        if (!bytes?.length) throw new Error("Vidéo effacée pendant sa lecture.");
+        controller.enqueue(new Uint8Array(bytes));
+        at += bytes.length;
+        if (at > end) controller.close();
+      },
+    },
+    { highWaterMark: 1 },
+  );
+  return { ...infos, stream };
 }
 
 /** Vidéo prête de l'établissement (pour programmer un reel), ou erreur lisible. */
