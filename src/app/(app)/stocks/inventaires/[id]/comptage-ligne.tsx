@@ -31,7 +31,7 @@ export const CountLine = memo(function CountLine({
       className={cn(
         // Lignes hors écran non dessinées par le navigateur (content-visibility) : avec 1 000 produits, chaque chiffre
         // tapé recalculait la mise en page des ~18 000 éléments de la page.
-        "flex flex-col gap-2 px-3 py-2.5 [contain-intrinsic-height:auto_7rem] [content-visibility:auto] sm:flex-row sm:items-center sm:gap-4",
+        "flex flex-col gap-2 px-3 py-2.5 [contain-intrinsic-size:auto_7rem] [content-visibility:auto] sm:flex-row sm:items-center sm:gap-4",
         total !== null && "bg-success/5",
       )}
     >

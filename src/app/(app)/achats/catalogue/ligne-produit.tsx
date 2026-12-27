@@ -196,7 +196,7 @@ export const ShopRow = memo(function ShopRow({
   ) : (
     <li
       key={it.itemId}
-      className="py-3.5 [contain-intrinsic-height:auto_139px] [content-visibility:auto] sm:py-5 sm:[contain-intrinsic-height:auto_97px] lg:[contain-intrinsic-height:auto_80px]"
+      className="py-3.5 [contain-intrinsic-size:auto_139px] [content-visibility:auto] sm:py-5 sm:[contain-intrinsic-size:auto_97px] lg:[contain-intrinsic-size:auto_80px]"
       data-catalog-item={it.name}
     >
       <div className="flex gap-3 sm:gap-4">

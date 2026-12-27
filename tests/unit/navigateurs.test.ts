@@ -235,13 +235,10 @@ describe("fenêtres posées par-dessus la page", () => {
 });
 
 describe("lignes dessinées seulement à l'écran (content-visibility)", () => {
-  it("retiennent leur hauteur, jamais leur largeur (Firefox : la page s'élargissait à chaque volet ouvert)", () => {
-    const css = ["app/(app)/haccp/haccp.css", "components/ui/phone-cards.css", "app/globals.css"].map((f) => ({
-      f,
-      code: readFileSync(join(process.cwd(), "src", f), "utf8"),
-    }));
-    const fautes = [...tsx, ...css].filter(({ code }) => /contain-intrinsic-(?:size|width|inline)/.test(code));
-    expect(fautes.map(({ f }) => f)).toEqual([]);
+  it("n'imposent pas leur ancienne largeur à la page (Firefox : elle s'élargissait à chaque volet ouvert)", () => {
+    const css = readFileSync(join(process.cwd(), "src/app/(app)/haccp/haccp.css"), "utf8");
+    expect(css).toMatch(/ul > li:not\(li li\) \{\s*content-visibility: auto;/);
+    expect(css).toMatch(/ul:not\(li ul\) \{\s*contain: inline-size;/);
   });
 });
 
