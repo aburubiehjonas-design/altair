@@ -54,6 +54,39 @@ describe("durées maximales et repos sur les heures faites (C02-210)", () => {
     ).toEqual([{ kind: "repos", date: addDays(MON, 1), minutes: 480, limit: 660 }]);
   });
 
+  it("moins de 18 ans : nuit faite et deux jours de repos de suite, même si le planning était en règle (C02-266)", () => {
+    const at = (birth: string | null, start: string, end: string) =>
+      legalOvers("Salle", birth, [done(MON, start, end, 300)]).filter((o) => o.kind === "nuit_mineur");
+    const young = "2009-06-01",
+      child = "2011-06-01";
+    expect(at(young, "17:00", "22:00")).toEqual([]);
+    const late = at(young, "17:00", "23:15");
+    expect(late).toEqual([{ kind: "nuit_mineur", date: MON, minutes: 75, limit: 1320 }]);
+    expect(overText(late[0]!)).toBe(
+      "1h15 de travail entre 22h et 6h le 02/11 (mineur : seulement sur dérogation, et jusqu'à 23h30)",
+    );
+    expect(at(young, "05:00", "10:00")[0]!.minutes).toBe(60);
+    expect(at(young, "18:00", "01:00")[0]!.minutes).toBe(180);
+    expect(at(null, "17:00", "23:15")).toEqual([]);
+    expect(at("2008-11-02", "17:00", "23:15")).toEqual([]); // 18 ans ce jour-là
+    expect(overText(at(child, "16:00", "20:30")[0]!)).toBe(
+      "0h30 de travail entre 20h et 6h le 02/11 (interdit avant 16 ans)",
+    );
+
+    const week = (birth: string | null, days: number[]) =>
+      legalOvers(
+        "Salle",
+        birth,
+        days.map((d) => done(addDays(MON, d), "10:00", "15:00", 300)),
+      ).filter((o) => o.kind === "repos_mineur");
+    expect(week(young, [0, 1, 2, 3, 4])).toEqual([]);
+    expect(week(young, [0, 2, 4, 5, 6])).toHaveLength(1); // mardi et jeudi seulement
+    expect(overText(week(young, [0, 2, 4, 6])[0]!)).toBe(
+      "4 jours travaillés sans 2 jours de repos de suite la semaine du 02/11 (mineur)",
+    );
+    expect(week(null, [0, 2, 4, 5, 6])).toEqual([]);
+  });
+
   it("moins de 18 ans, forfait en jours et dirigeant ont leurs propres limites", () => {
     const day = done(MON, "10:00", "19:00", 540);
     expect(legalOvers("Salle", "2009-06-01", [day]).map((o) => [o.kind, o.limit])).toEqual([["jour", 480]]);
@@ -211,6 +244,19 @@ describe("durées maximales et repos sur les heures faites (C02-210)", () => {
         { id: "d", name: "Max Fictif", overs: [{ kind: "partiel_habituel", date: MON, minutes: 1560, limit: 1440 }] },
       ],
     });
+    // La même limite dépassée trois jours se dit une fois, et ne cache pas l'autre (C02-266).
+    const night = (d: number) => ({ kind: "nuit_mineur" as const, date: addDays(MON, d), minutes: 75, limit: 1320 });
+    const often = monthChecks({
+      ...base,
+      legalOvers: [
+        {
+          id: "a",
+          name: "Léa Fictive",
+          overs: [night(0), night(1), night(2), { kind: "repos_mineur", date: MON, minutes: 5, limit: 5 }],
+        },
+      ],
+    })[0]!.detail;
+    expect(often).toContain("jusqu'à 23h30) et 2 autres fois, 5 jours travaillés sans 2 jours de repos de suite");
     expect(c).toHaveLength(2);
     const habit = c.find((x) => x.key === "temps-partiel-habituel");
     expect(habit).toMatchObject({ severity: "orange", href: "/equipe/d?onglet=contrats" });

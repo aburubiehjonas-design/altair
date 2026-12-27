@@ -334,10 +334,7 @@ export function checkEmployeeWeek(
 ): ComplianceAlert[] {
   const out: ComplianceAlert[] = [];
   // L'âge se lit le jour du service : à partir de son anniversaire, les règles changent en pleine semaine (C02-149).
-  const minorOn = (day: string): MinorRules | null => {
-    const age = opts.birthDate ? ageOn(opts.birthDate, day) : null;
-    return age !== null && age < 18 ? (age < 16 ? MINOR_UNDER_16 : MINOR_16_17) : null;
-  };
+  const minorOn = (day: string) => minorRules(opts.birthDate, day);
   const days = weekDates(monday);
   // Un dirigeant non salarié n'a ni durée maximale ni repos imposés ; un cadre au forfait en jours garde ses repos, sans
   // limite d'heures (L3121-62). Ils recevaient les alertes d'un salarié aux heures (C02-211).
@@ -661,14 +658,19 @@ export function ageOn(birthDate: string, iso: string): number {
   return y - by - (m < bm || (m === bm && d < bd) ? 1 : 0);
 }
 
+/** Règles d'un salarié de moins de 18 ans ce jour-là ; null pour un majeur ou sans date de naissance. */
+export function minorRules(birthDate: string | null | undefined, day: string): MinorRules | null {
+  const age = birthDate ? ageOn(birthDate, day) : 18;
+  return age >= 18 ? null : age < 16 ? MINOR_UNDER_16 : MINOR_16_17;
+}
+
 /** Durées maximales et repos quotidien d'une personne à une date (minutes), moins de 18 ans compris. */
 export function legalLimits(
   team: string,
   birthDate: string | null,
   day: string,
 ): { day: number; week: number; rest: number } {
-  const age = birthDate ? ageOn(birthDate, day) : null;
-  const young = age !== null && age < 18 ? (age < 16 ? MINOR_UNDER_16 : MINOR_16_17) : null;
+  const young = minorRules(birthDate, day);
   return young
     ? { day: young.dailyMax, week: young.weeklyMax, rest: young.dailyRest }
     : { day: dailyMaxMinutes(team), week: HCR_WEEKLY_MAX_MIN, rest: HCR_DAILY_REST_MIN };
