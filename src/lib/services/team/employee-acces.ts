@@ -2,6 +2,7 @@ import { closeInvites } from "@/lib/services/account/close-invites";
 import { randomBytes } from "node:crypto";
 import { eq, and, isNull, desc, sql } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
+import { withoutTenant } from "@/lib/db/tenant";
 import { userColumns } from "@/lib/db/user-columns";
 import {
   type AccessContext,
@@ -161,14 +162,7 @@ async function queueAppInstallMails(
   return n;
 }
 
-export async function grantEmployeeAccess(
-  ctx: AccessContext,
-  employeeId: string,
-  dbx: DB = defaultDb,
-  access: EmployeeAccessKind | readonly string[] = "staff",
-  password?: string | null,
-  shown?: string,
-): Promise<
+type AccesOuvert =
   | { token: string; expiresAt: Date; emailed: boolean; reason: null; passwordSet?: false }
   | {
       token: null;
@@ -176,8 +170,17 @@ export async function grantEmployeeAccess(
       emailed: false;
       reason: "existing" | "shared_pending" | "password";
       passwordSet?: boolean;
-    }
-> {
+      appMails?: number;
+    };
+
+export async function grantEmployeeAccess(
+  ctx: AccessContext,
+  employeeId: string,
+  dbx: DB = defaultDb,
+  access: EmployeeAccessKind | readonly string[] = "staff",
+  password?: string | null,
+  shown?: string,
+): Promise<AccesOuvert> {
   assertNotAssistance((m) => new SpaceError(m));
   assertPermission(ctx, "team.manage");
   const parts = resolveParts(access);
@@ -190,7 +193,9 @@ export async function grantEmployeeAccess(
   const want = accessForParts(parts);
   const kind = want.role;
   assertCanGive(ctx, want.permissions);
-  return dbx.transaction(async (tx) => {
+  // Sans isolation : l'adresse peut être celle d'un compte d'une autre organisation, que ce restaurant ne voit pas
+  // (C13-218) ; il faut le trouver pour le refuser clairement. Tout le reste est filtré sur ctx.organizationId.
+  const ouvrir = async (tx: Parameters<Parameters<DB["transaction"]>[0]>[0]): Promise<AccesOuvert> => {
     // Fiche verrouillée : accès donné et retiré, ou départ enregistré, au même instant (C13-130).
     const e = await loadEmployeeFor(ctx, employeeId, tx, true);
     if (e.archivedAt) throw new SpaceError("Ce salarié a quitté l'entreprise.");
@@ -377,7 +382,8 @@ export async function grantEmployeeAccess(
     return token && expiresAt
       ? { token, expiresAt, emailed, reason: null }
       : { token: null, expiresAt: null, emailed: false, reason: reason ?? "existing" };
-  });
+  };
+  return withoutTenant(() => dbx.transaction(ouvrir));
 }
 
 /** Le responsable peut-il fixer le mot de passe de ce compte ? Compte créé par son organisation, sans accès ailleurs, ni administrateur ALTAIR. */

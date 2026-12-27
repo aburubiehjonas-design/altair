@@ -12,6 +12,7 @@
 **27/12/2026 (v0.10220.0)** : Aide, audit 360°, tours 75 à 77 : aide à la connexion, note d'hygiène, salaire minimum.
 
 **27/12/2026 (v0.2683.0)** : Google, audit 360°, tours 55 à 57 : congés rouverts d'un coup, page de demande de groupe, services en clair.
+**27/12/2026 (v0.2687.0)** : audit 360°, chantier 13, tours 100 à 102 : connexions et invitations séparées entre restaurants dans la base, réglages communs en lecture seule.
 **26/12/2026 (v0.2638.0)** : audit 360°, chantier 13, tours 96 et 97 : recherche de produits rapide sur les très gros catalogues, textes démesurés sans effet sur le site.
 **26/12/2026 (v0.2649.0)** : HACCP, audit 360°, tours 55 à 59 : dossier de contrôle, photos et lots, rappels de produits, attestations, accès contrôleur, anciens historiques importés relus (C01-299 à 317, 319 à 321).
 **26/12/2026 (v0.2655.0)** : Aide, audit 360°, tours 69 à 74 : relier une tablette en mots simples, cinq guides pour l'équipe.
