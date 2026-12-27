@@ -40,7 +40,11 @@ export default async function IssuePage({
   const sp = await searchParams;
   // Rien ne dit « prévenus » quand personne n'a reçu l'alerte (C16-231).
   const chef = hasPermission(s.ctx, "maintenance.manage") || hasPermission(s.ctx, "maintenance.approve");
-  const personne = siPersonne(sp.ok === "personne" ? false : undefined, chef);
+  const suite = new Map([
+    ["1", " La direction et les responsables maintenance sont prévenus."],
+    ["personne", siPersonne(false, chef)],
+    ["deja", ""],
+  ]).get(String(sp.ok));
   let data;
   try {
     data = await issueRepairs(s.ctx, id);
@@ -84,12 +88,9 @@ export default async function IssuePage({
         title={issue.title}
         meta={`${issue.equipmentName} · signalée le ${fmtDateTime(issue.reportedAt)} par ${issue.by}`}
       />
-      {(sp.ok === "1" || sp.ok === "personne" || sp.ok === "deja") && (
+      {suite !== undefined && (
         <div className="mb-4">
-          <Alert
-            tone={personne ? "warning" : "success"}
-            title={`Panne signalée.${sp.ok === "1" ? " La direction et les responsables maintenance sont prévenus." : personne}`}
-          />
+          <Alert tone={sp.ok === "personne" && suite ? "warning" : "success"} title={`Panne signalée.${suite}`} />
         </div>
       )}
 
