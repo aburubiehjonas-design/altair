@@ -44,6 +44,7 @@ import {
   ratingFigure,
   type FigureOpts,
 } from "@/lib/reports/closing";
+import { TAKEN_BY_PERSON } from "@/lib/reputation/reponse-annulee";
 import { REVIEW_GONE, splitTranslation } from "@/lib/google/moderation";
 import { draftLanguage, sensitiveTopics } from "@/lib/reputation/reply-safety";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -852,7 +853,7 @@ export async function assignReview(
     if (!ok)
       throw new ReviewError("Responsable invalide : il doit pouvoir gérer les avis et accéder à cet établissement.");
   }
-  await dbx.transaction(async (tx) => {
+  return dbx.transaction(async (tx) => {
     const [cur] = await tx
       .select({ to: V.assignedTo, name: schema.users.displayName })
       .from(V)
@@ -860,7 +861,7 @@ export async function assignReview(
       .where(and(eq(V.id, id), eq(V.organizationId, ctx.organizationId)))
       .for("update", { of: V });
     // Déjà fait (double appui) : ni seconde notification, ni seconde ligne au journal.
-    if (cur && cur.to === userId) return;
+    if (cur && cur.to === userId) return { stopped: false };
     if (vu !== undefined && cur && (cur.to ?? "") !== vu)
       throw new ReviewError(
         cur.to
@@ -875,6 +876,23 @@ export async function assignReview(
           : { assignedTo: null, assignedAt: null, assignedBy: null },
       )
       .where(and(eq(V.id, id), eq(V.organizationId, ctx.organizationId)));
+    // Une personne s'en charge : la réponse automatique encore en attente ne part pas à sa place (C04-294). Une réponse
+    // écrite ou lancée par quelqu'un (`requestedBy`) garde son heure.
+    const PB = schema.reviewPublications;
+    const stopped = userId
+      ? await tx
+          .update(PB)
+          .set({ status: "cancelled", nextAttemptAt: null, lastError: TAKEN_BY_PERSON, updatedAt: now })
+          .where(
+            and(
+              eq(PB.reviewId, id),
+              eq(PB.organizationId, ctx.organizationId),
+              inArray(PB.status, ["scheduled", "failed"]),
+              isNull(PB.requestedBy),
+            ),
+          )
+          .returning({ id: PB.id })
+      : [];
     if (userId && userId !== ctx.userId) {
       const [est] = await tx
         .select({ name: schema.establishments.name })
@@ -894,8 +912,9 @@ export async function assignReview(
       entityType: "review",
       entityId: id,
       before: { assignedTo: cur?.to ?? null },
-      after: { assignedTo: userId },
+      after: { assignedTo: userId, ...(stopped.length ? { autoReplyStopped: true } : {}) },
     });
+    return { stopped: stopped.length > 0 };
   });
 }
 

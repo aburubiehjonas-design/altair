@@ -439,7 +439,7 @@ async function deliverOutboxUnscoped(organizationId: string, dbx: DB = defaultDb
 /**
  * Heure du nouvel essai quand c'est la boîte entière qui n'envoie plus : limite du jour, serveur injoignable, ou mot de passe
  * refusé. Celle du restaurant, notée en erreur, n'est plus essayée avant d'être reliée ; celle d'ALTAIR, une fois par heure :
- * un mot de passe révoqué perdait en cinq heures les e-mails de tous les restaurants, sans que personne l'apprenne (C12-214).
+ * un mot de passe révoqué perdait en cinq heures les e-mails de tous les restaurants, sans que ces restaurants l'apprennent (C12-214).
  */
 async function repriseSansEssai(
   t: Transporter | undefined,

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import {
   MaintenanceError,
   cancelIntervention,
@@ -19,6 +19,7 @@ import { dayWords } from "@/lib/maintenance/passage";
 import { visitMessage } from "@/lib/maintenance/visit";
 import { addIssueNote } from "@/lib/services/compliance/maintenance-suivi";
 import { recordVisit } from "@/lib/services/compliance/maintenance-visite";
+import { siPersonne } from "@/lib/notify/prevenu";
 import { Money, formatEUR } from "@/lib/finance";
 import type { FormState } from "@/components/ui/action-form";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
@@ -54,28 +55,26 @@ export async function reportIssueAction(_p: FormState, f: FormData): Promise<For
   f = asForm(f);
   const s = await requirePage("maintenance.report");
   const file = f.get("photo");
-  let id: string;
+  let r: Awaited<ReturnType<typeof reportIssue>>;
   try {
     const photo = file instanceof File && file.size > 0 ? await octetsRecus(file) : null;
-    id = (
-      await reportIssue(
-        s.ctx,
-        {
-          equipmentId: str(f, "equipmentId"),
-          establishmentId: str(f, "establishmentId") || undefined,
-          title: str(f, "title"),
-          description: str(f, "description"),
-          severity: str(f, "severity") as "mineur",
-        },
-        photo,
-      )
-    ).id;
+    r = await reportIssue(
+      s.ctx,
+      {
+        equipmentId: str(f, "equipmentId"),
+        establishmentId: str(f, "establishmentId") || undefined,
+        title: str(f, "title"),
+        description: str(f, "description"),
+        severity: str(f, "severity") as "mineur",
+      },
+      photo,
+    );
   } catch (e) {
     return toError(e);
   }
   revalidatePath("/maintenance", "layout");
   revalidatePath("/administratif", "layout");
-  redirect(`/maintenance/pannes/${id}?ok=1`);
+  redirect(`/maintenance/pannes/${r.id}?ok=${r.told ? "1" : r.told === false ? "personne" : "deja"}`);
 }
 export async function correctIssueAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
@@ -200,7 +199,7 @@ export async function addQuoteAction(_p: FormState, f: FormData): Promise<FormSt
     const read = r.read
       ? ` Lu dans le PDF${r.read.method === "facturx" ? " (facture électronique)" : ""} : ${[r.read.totalHt && `${euros(r.read.totalHt)} HT`, r.read.totalTtc && `${euros(r.read.totalTtc)} TTC`].filter(Boolean).join(", ") || "aucun montant, ceux que vous avez saisis sont gardés"}.`
       : "";
-    return `Devis ${deNom(r.repairer)} ajouté : la direction est prévenue pour le valider.${read}`;
+    return `Devis ${deNom(r.repairer)} ajouté${r.told ? " : la direction est prévenue pour le valider." : `, à valider.${siPersonne(r.told, hasPermission(ctx, "maintenance.approve"))}`}${read}`;
   });
 }
 export async function decideQuoteAction(_p: FormState, f: FormData): Promise<FormState> {

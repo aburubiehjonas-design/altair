@@ -1,6 +1,6 @@
 /** Abonnement de bout en bout : signature, factures, fichier de la banque, refus, virement, fermeture, reprise, arrêt. */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { and, eq, isNull, inArray, like } from "drizzle-orm";
+import { and, eq, isNull, inArray, like, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { withTenant } from "@/lib/db/tenant";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
@@ -562,6 +562,21 @@ describe("payer", () => {
     expect(await ordre()).toEqual([attendu, toTransfer[0]!.id]);
     await declareTransfer(m.ctx, toTransfer[0]!.id, at("2027-05-04"));
     expect(await ordre()).toEqual([toTransfer[0]!.id, attendu]);
+    // Le fondateur l'apprend tout de suite ; redit, rien de plus (C14-218).
+    await declareTransfer(m.ctx, toTransfer[0]!.id, at("2027-05-04"));
+    const told = await db
+      .select({
+        kind: schema.notifications.kind,
+        title: schema.notifications.title,
+        userId: schema.notifications.userId,
+      })
+      .from(schema.notifications)
+      .where(sql`${schema.notifications.title} LIKE 'Virement %' AND ${schema.notifications.kind} LIKE 'client_%'`)
+      .orderBy(schema.notifications.createdAt);
+    expect(told).toEqual([
+      { kind: "client_abonne", title: "Virement vient de s'abonner", userId: admin },
+      { kind: "client_virement", title: "Virement annonce un virement", userId: admin },
+    ]);
     expect((await state(m, "2027-05-04"))?.kind).toBe("coupe");
     await markTransfer(admin, toTransfer[0]!.id, meta, at("2027-05-05"));
     expect(await state(m, "2027-05-05")).toEqual({ kind: "abonne" });

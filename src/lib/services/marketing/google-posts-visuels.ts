@@ -6,6 +6,7 @@ import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { photoSubject } from "@/lib/google-posts/rules";
 import { isTemplate, formatOf } from "@/lib/studio/rules";
 import { renderVisualPng } from "@/lib/social/render";
+import { dishStillServed } from "@/lib/services/marketing/post-facts";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { loadBrand } from "@/lib/services/marketing/social-images";
 import { publicPhoto } from "@/lib/images/public-photo";
@@ -88,6 +89,7 @@ export async function photoQueue(
         eq(M.organizationId, organizationId),
         isNull(M.archivedAt),
         ne(M.source, "produit"),
+        dishStillServed,
         inArray(M.mime, PHOTO_MIMES),
         or(isNull(M.establishmentId), eq(M.establishmentId, establishmentId)),
         o.unusedOnly ? sql`${lastUse} IS NULL` : undefined,
