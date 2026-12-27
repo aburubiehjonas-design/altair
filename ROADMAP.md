@@ -7,6 +7,9 @@
 
 **27/12/2026 (v0.3018.0)** : Marketing, tours 102 à 104 : publications automatiques Instagram, Facebook et Xiaohongshu arrêtées dites sur l'accueil et dans « Aujourd'hui », autorisation Facebook manquante sur l'accueil.
 **27/12/2026 (v0.3019.0)** : Achats, audit 360° chantier 03, tours 90 et 91 : recherche d'un produit avec les mots de la cuisine, « 1.500 g » lu 1 500 grammes, colis à deux étages (C03-369 à C03-371).
+**28/12/2026 (v0.3024.0)** : aide, tours 129 à 131 : le 15 d'abord pour un malaise, six guides dont quatre pour les salariés.
+
+**27/12/2026 (v0.15130.0)** : aide, tours 126 à 128 : tablette d'hygiène, scan d'un carton, frigo arrêté la nuit, actualité republiée.
 
 **27/12/2026 (v0.2990.0)** : Sécurité, tours 111 à 113 : travaux, consignes et personnes chargées de la sécurité au registre et dans son PDF.
 **27/12/2026 (v0.2997.0)** : Marketing, tours 99 à 101 : un lien « Réserver » ancien ou fermé mène quand même à la bonne page, alertes d'« Aujourd'hui » sans contradiction.
