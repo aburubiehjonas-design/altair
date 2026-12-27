@@ -142,7 +142,7 @@ export function BookingRow({
         )}
         {r.sameDay.length > 0 && (
           <span className="block text-xs text-warning" data-same-day>
-            Même contact, même jour : aussi à {r.sameDay.map((t) => t.replace(":", " h ")).join(" et ")}
+            Même contact, même jour : aussi à {r.sameDay.map((t) => t.replace(":", "\u00a0h\u00a0")).join(" et ")}
           </span>
         )}
         {r.stamped && r.day <= today && (r.status === "confirmee" || r.status === "no_show") && (
