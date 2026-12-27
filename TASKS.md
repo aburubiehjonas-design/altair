@@ -16,6 +16,8 @@
 - [x] v0.2870.0 (audit 360°, chantier 11, tours 98 à 100) : réglages de publication et horaires des services modifiés à deux sans rien perdre (C11-140, C11-141).
 - [x] v0.2875.0 : audit 360°, chantier 14, tours 91 à 93 : « Non » lisible dans l'aperçu des tables, tables liées par domaine, client et table cliquables dans le journal (C14-249 à C14-252).
 - [x] Audit 360°, chantier 08, tours 94 à 96 (v0.2877.0) : alertes dites une seule fois gardées dans « À faire » tant qu'elles durent, recherches écrites comme une action (C08-259 à C08-261).
+- [x] Audit 360°, chantier 08, tours 97 à 99 (v0.2892.0) : planning de demain urgent, congés et compteurs rangés selon leur date limite, caractères invisibles dans la recherche (C08-262, C08-263).
+- [x] Audit 360°, chantier 08, tours 94 à 96 (v0.13520.0) : alertes dites une seule fois gardées dans « À faire » tant qu'elles durent, recherches écrites comme une action (C08-259 à C08-261).
 - [x] Audit 360°, chantier 08, tours 91 à 93 (v0.13260.0) : marketing arrêté ou ouvert à tort dit à l'accueil, « ce soir », quantités, IBAN et adresses collées dans la recherche (C08-255 à C08-258).
 - [x] Audit 360°, chantier 13 Cybersécurité, tours 124 à 126 (v0.2882.0) : 330 essais des outils PDF sur 13 genres de fichiers démesurés, enregistrement par morceaux (C13-237), budget des polices standard (C13-238).
 - [x] v0.2883.0 : Aide, audit 360°, tours 108 à 110 : quatre guides (mois de paie verrouillé, signature du dératiseur, jour noté fermé, logo sur la carte d'avis), test qui impose le nom du bouton final, 42 questions nouvelles.
