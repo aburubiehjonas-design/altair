@@ -584,9 +584,9 @@ const URGENCES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("fumees?|fume|ca sent le brule|sent le brule|etincelles?"),
+      mots("fumees?|fume|ca sent le brule|sent le brule|odeurs? de (?:brule|crame|roussi)|etincelles?"),
       mots(
-        "sort|sortent|hotte|four|friteuse|cuisine|prise|tableau|compteur|frigo|appareil|plafond|partout|brule|machine",
+        "sort|sortent|hotte|four|friteuse|cuisine|prise|tableau|compteur|frigo|appareil|plafond|partout|brule|crame|roussi|machine",
       ),
     ],
     sauf: mots(

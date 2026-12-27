@@ -5849,6 +5849,30 @@ const APRES_UNE_REGLE: readonly {
     question: (_, d) =>
       `heures sup de ${/heures? (?:de |d )?(?:a fait )?([a-z]{3,}) (?:a |fait )/.exec(d)?.[1] ?? "l equipe"} ${/(?<= |^)(?:cette semaine|la semaine derniere|ce mois ci|le mois dernier)(?= |$)/.exec(d)?.[0] ?? "ce mois ci"}`,
   },
+  // Tour 117. « Depuis le début de la semaine », puis « et la semaine d'avant à la même date ? » : les mêmes jours.
+  {
+    mots: seule(
+      "(?:et )?(?:pour )?la semaine (?:d avant|derniere|precedente|passee) (?:a la meme date|au meme (?:jour|moment|stade)|a la meme (?:periode|epoque))",
+    ),
+    dite: /(?<= |^)(?:ca|chiffre|vendu|ventes|fait)(?= |$)/,
+    question: "ca de cette semaine par rapport a la semaine derniere",
+  },
+  // « Combien de clients dimanche ? », puis « et c'était mieux que le dimanche d'avant ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:c etait |c est |on a fait |j ai fait )?(?:mieux|plus|moins(?: bien)?|pire) (?:que |qu )(?:le |la )?(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) (?:d avant|precedent|dernier)",
+    ),
+    dite: /(?<= |^)(?:clients?|couverts?)(?= |$)/,
+    question: (m) => `combien de couverts ${m[1]} par rapport au ${m[1]} d avant`,
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce qu |est ce que )?(?:il |on |j )?(?:me |nous )?(?:faut|ai besoin de|a besoin de)(?: il)? (?:plus|davantage) de (?:monde|personnel|serveurs)",
+    ),
+    dite: /(?<= |^)meteo(?= |$)/,
+    question: (_, d) =>
+      `j ai assez de monde ${/(?<= |^)(?:demain|aujourd hui|ce soir|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?= |$)/.exec(d)?.[0] ?? "demain"}`,
+  },
 ];
 export function relireApresUneRegle(texte: string, derniere: string): string | null {
   for (const x of APRES_UNE_REGLE) {

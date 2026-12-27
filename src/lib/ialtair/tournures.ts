@@ -2166,6 +2166,32 @@ const TROIS_MOIS = new RegExp(
 
 /** Des questions entières reposées avant toute lecture : le calcul, les limites et l'Aide les lisent aussi avec ces mots. */
 const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // Tour 117. « Le CA de la semaine dernière à la même date » : les mêmes jours, et non la semaine entière.
+  [
+    /^(?:(?:le |mon |mes |les )?(?:ca|chiffre(?: d affaires)?|ventes) )(?:de |sur )?la semaine (?:derniere|d avant|passee) (?:a la meme date|au meme (?:jour|moment|stade)|a la meme (?:periode|epoque))$/,
+    "ca de cette semaine par rapport a la semaine derniere",
+  ],
+  // « Mon CA est-il normal pour décembre ? » : à côté du même mois un an plus tôt.
+  [
+    /^(?:est ce que )?(?:mon |le |notre )?(?:ca|chiffre(?: d affaires)?) (?:de |d )?(?:(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre) )?(?:est |il est )(?:il )?(?:normal|correct|dans la moyenne)(?: pour (?:un mois (?:de |d )|le mois (?:de |d ))?(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre))?$/,
+    (m) => `ca de ${m[1] ?? m[2] ?? "ce mois ci"} par rapport a l an dernier`,
+  ],
+  [
+    /^(?:je |on |nous )(?:cherche|cherchons|recherche|recherchons|vais chercher|dois trouver) (?:un |une |des |deux )?(?:nouvel |nouvelle |nouveau |bon |bonne )?(?:serveu\w+|cuisini\w+|commis|plongeu\w+|barman|chef|second|salariee?s?|extras?|apprentie?)(?: (?:de |en )(?:cuisine|salle|rang|partie))?$/,
+    "je veux recruter un salarie",
+  ],
+  [
+    /^(?:je |on )(?:n |ne )?(?:ai |a )?(?:pas (?:encore )?)?(?:recu|recois)(?: pas)?(?: encore)? (?:mes |mon |les |l |le )?(?:sous|argent|versements?|virements?|paiements?) (?:de |des |du |par )(?:la |ma |mes |les )?(?:cartes?(?: bleues?| bancaires?)?|cb|tpe)$/,
+    "quand arrivent les paiements par carte",
+  ],
+  [
+    /^(?:je (?:veux|voudrais) (?:connaitre|savoir|voir) |quels sont |c est quoi |dis moi |donne moi )(?:mes |les |nos )(?:points? (?:faibles?|a ameliorer)|faiblesses)$/,
+    "qu est ce qui ne va pas dans mon restaurant",
+  ],
+  [
+    /^(?:quel est )?(?:le )?(?:montant|total) de (?:ma |la )derniere facture (?:de |d )(viande|poisson|legumes|boissons|vin|fromage|pain|fruits)$/,
+    (m) => `combien j ai depense en ${m[1]} ce mois ci`,
+  ],
   // Tour 116. « Je paie trop de loyer par rapport à mon chiffre ? » : sa part des ventes.
   [
     /^(?:est ce que )?(?:je |on |nous )(?:paie|paye|payons) (?:un )?trop (?:de |gros |cher (?:de |mon )?)?loyer(?: (?:par rapport a|pour|vu) (?:mon |mes |le |les |notre )?(?:ca|chiffre(?: d affaires)?|ventes?))?$/,

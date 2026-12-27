@@ -225,8 +225,9 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [mots("fume(?:nt)?|fumer|vapote\\w*|cigarettes?"), mots(`${EMPLOYE}|cuisine|reserve|equipe`)],
+    // « Fume devant le restaurant » : dehors, ce n'est pas interdit par cette règle.
     sauf: mots(
-      "combien|saumons?|poissons?|hotte|fours?|friteuses?|huiles?|viandes?|clients?|pauses?|plats?|poele|moteur",
+      "devant|dehors|exterieur|trottoir|combien|saumons?|poissons?|hotte|fours?|friteuses?|huiles?|viandes?|clients?|pauses?|plats?|poele|moteur",
     ),
     dit: {
       titre: "Un salarié qui fume à l'intérieur",
@@ -6935,6 +6936,47 @@ const USAGES: readonly RegleDite[] = [
       texte:
         "Comptez d'abord vos places à l'intérieur. Appelez les clients qui ont réservé dehors : proposez une table en salle, un autre horaire ou un autre jour. Gardez une ou deux tables libres en salle pour ceux qui arrivent quand même. Fermez les parasols si le vent se lève, rentrez ce qui peut s'envoler et essuyez l'entrée. Pour la prochaine fois, dites à la réservation que la terrasse dépend du temps.",
       page: { href: "/reservations-google", label: "Ouvrir les réservations" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("fume(?:nt)?|fumer|vapote\\w*|cigarettes?"),
+      mots("salariee?s?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|employee?s?|equipe|chef"),
+      mots("devant|dehors|exterieur|trottoir"),
+    ],
+    dit: {
+      titre: "Un salarié qui fume dehors",
+      texte:
+        "Dehors, la loi ne l'interdit pas. C'est à vous de dire quand et où : pendant une pause, à l'écart de l'entrée et de la terrasse, avec un cendrier. Demandez de retirer le tablier avant et de se laver les mains en revenant. Les pauses cigarette ne sont pas un droit en plus des pauses prévues. Écrivez la règle et appliquez la même à tous.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:manque|trou|disparu|disparition|ecart|difference)"),
+      mots("(?:en|a la|sur (?:le |mon )?compte(?: en)?|de la) banque|compte bancaire|releve bancaire"),
+    ],
+    sauf: mots("combien|quand|prevu\\w*|previsions?|fin (?:du|de) mois|salaires?"),
+    dit: {
+      titre: "De l'argent manque en banque",
+      texte:
+        "Cherchez d'abord dans les opérations : un prélèvement oublié, une commission sur les cartes, un chèque encaissé tard, des espèces pas encore déposées. Comparez avec les tickets de fin de journée, un jour après l'autre, jusqu'au premier écart. Une opération que vous ne reconnaissez pas : appelez votre banque aujourd'hui, faites opposition et demandez le remboursement par écrit.",
+      page: { href: "/banque", label: "Voir la banque" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("cheques?|empreinte (?:de carte|bancaire)"),
+      mots("cautions?|garanties?|acomptes?"),
+      mots("groupes?|clients?|reserv\\w*|tables?|privatis\\w*"),
+    ],
+    sauf: mots("combien|loyer|bail"),
+    dit: {
+      titre: "Un chèque de caution pour un groupe",
+      texte:
+        "Oui, si le client l'accepte par écrit avant la date. Dites sur le devis à quoi il sert : dégâts, ou groupe qui ne vient pas, et quand vous le rendez. N'encaissez que si ce cas arrive vraiment. Un acompte payé d'avance est souvent plus simple : il est déjà chez vous, et il s'enlève de la note finale.",
       certitude: "partielle",
     },
   },

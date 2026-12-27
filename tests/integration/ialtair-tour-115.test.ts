@@ -227,3 +227,31 @@ describe("tour 116", () => {
     [["Il pleut des cordes et la terrasse est réservée"], /pluie et la terrasse/],
   ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
 });
+
+describe("tour 117", () => {
+  it.each([
+    [["Une odeur de brûlé dans la salle"], /odeur de brûlé/],
+    [["Il y a une odeur de brûlé"], /odeur de brûlé/],
+    [["Je peux demander un chèque de caution pour un groupe ?"], /chèque de caution/],
+    [["Je cherche un second de cuisine"], /Embaucher/],
+    [["Quelle est la météo samedi ?", "il me faut plus de monde ?"], /Assez de monde/],
+    [["Je n'ai pas reçu mes sous de la carte bleue"], /cartes bancaires/],
+    [["Il y a un trou de 100 euros en banque"], /manque en banque/],
+    [["Un salarié fume devant le restaurant"], /fume dehors/],
+    [["Un salarié fume en cuisine"], /à l'intérieur/],
+    [["Je veux connaître mes points faibles"], /anormaux/],
+    [["Quel est le montant de ma dernière facture de viande ?"], /viande/],
+  ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
+
+  it.each([
+    [
+      ["Combien on a servi de clients dimanche ?", "et c'était mieux que le dimanche d'avant ?"],
+      /13\/12\/2026|dimanche/,
+    ],
+    [["Combien j'ai vendu depuis le début de la semaine ?", "et la semaine d'avant à la même date ?"], /du 14 au 16/],
+    [["CA de la semaine dernière à la même date"], /du 14 au 16/],
+  ])("compare les mêmes jours : %j", async (qs, dit) => {
+    const b = await dire(...qs);
+    expect(`${b.titre} ${b.texte} ${b.notes?.join(" ")} ${b.periode}`).toMatch(dit);
+  });
+});
