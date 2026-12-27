@@ -1,6 +1,6 @@
 # Feuille de route
 
-**27/12/2026 (v0.14500)** : Achats, tours 79 à 82 : une unité inconnue n'est plus comptée comme un colis, plus d'écritures reconnues dans les fichiers, petits liens agrandis sur tablette.
+**27/12/2026 (v0.2957)** : Achats, tours 79 à 82 : une unité inconnue n'est plus comptée comme un colis, plus d'écritures reconnues dans les fichiers, petits liens agrandis sur tablette.
 
 **27/12/2026 (v0.2931)** : Marketing, tours 87 à 89 : un responsable voit les clients inscrits par la carte de fidélité ; le rapport du mois compte la fidélité et la publicité.
 
