@@ -101,7 +101,7 @@ export default async function Dashboard({
     lateDeliveries: briefing.deliveries?.late ?? 0,
   };
   const bookingsHref =
-    !pathHidden("/reservations-google", view) && hasPermission(s0.ctx, "marketing.view")
+    !pathHidden("/reservations-google", view) && hasPermission(s0.ctx, "reservations.view")
       ? "/reservations-google"
       : null;
   const menuHref: Partial<Record<string, string>> = Object.fromEntries(
@@ -114,6 +114,7 @@ export default async function Dashboard({
       hiddenNotice={sp.masque === "1"}
       todo={{ ...todo, tasks: todo.tasks.map((t) => ({ ...t, href: avecLieu(t.href, place) })) }}
       lieu={lieu}
+      hautRempli={withFigures && !hidden.has("chiffres")}
       time={parseTimeChoice(sp.temps)}
       longDay={frDate(today, "long")}
       placeName={several ? (one?.name ?? "Tous les restaurants") : null}

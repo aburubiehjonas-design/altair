@@ -1,6 +1,7 @@
 "use client";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
+import { apresImage } from "@/lib/web/apres-image";
 
 /**
  * Zones qui défilent atteignables au clavier (UX-15, audit UX v0.462, WCAG 2.1.1) : un tableau large dans une zone
@@ -17,7 +18,8 @@ export function ScrollRegions() {
         (m) => m.markScrollRegions(),
         () => undefined,
       );
-    run();
+    // Une fois la page dessinée : ses tailles sont alors connues, les lire ne coûte rien.
+    const annule = apresImage(run);
     const t = window.setTimeout(run, 600);
     let frame = 0;
     const onResize = () => {
@@ -28,6 +30,7 @@ export function ScrollRegions() {
     // Un repli ouvert après coup peut contenir une zone qui défile (journal d'activité).
     document.addEventListener("toggle", onResize, true);
     return () => {
+      annule();
       window.clearTimeout(t);
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", onResize);

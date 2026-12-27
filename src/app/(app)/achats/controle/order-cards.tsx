@@ -1,4 +1,5 @@
 "use client";
+import { memo } from "react";
 /**
  * Cartes du contrôle des commandes (audit vitesse du 21/12). Même rendu qu'avant, mais :
  * - la page n'envoie que les données (déjà mises en forme côté serveur), plus l'arbre complet de chaque carte ;
@@ -103,7 +104,7 @@ export function OrderCards({ rows, canManage }: { rows: OrderControlView[]; canM
 }
 
 /** Une commande : commande, bon de livraison et facture Pennylane côte à côte (empilés sur téléphone, sans défilement de côté). */
-function OrderCard({ r, canManage }: { r: OrderControlView; canManage: boolean }) {
+const OrderCard = memo(function OrderCard({ r, canManage }: { r: OrderControlView; canManage: boolean }) {
   const noInvoice = r.invoice.state === "non_connecte" || r.invoice.state === "aucune_facture";
   // Tours 19 et 30 (C03-174, C03-202) : au téléphone, une commande sans aucun document tient dans un seul cadre de deux lignes.
   const bothMissing = r.bl.state === "absent" && noInvoice;
@@ -245,4 +246,4 @@ function OrderCard({ r, canManage }: { r: OrderControlView; canManage: boolean }
       )}
     </li>
   );
-}
+});

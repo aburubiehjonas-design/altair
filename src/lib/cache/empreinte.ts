@@ -59,7 +59,7 @@ export class LectureGardee<V extends object> {
 }
 
 /** Fige le résultat, ses tableaux et leurs lignes (trois niveaux : assez pour des lignes à plat). */
-function figer<V>(v: V, depth = 0): V {
+export function figer<V>(v: V, depth = 0): V {
   if (!v || typeof v !== "object" || depth > 2) return v;
   for (const x of Object.values(v)) figer(x, depth + 1);
   return Object.freeze(v);

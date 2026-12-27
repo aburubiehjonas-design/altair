@@ -13,13 +13,18 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
   const range = m ? { start: Number(m[1]), end: m[2] ? Number(m[2]) : null } : null;
   const v = await readPublicVideo(token, range);
   const base = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex", "X-Content-Type-Options": "nosniff" };
-  if (!v) return new Response("Introuvable", { status: m ? 416 : 404, headers: base });
-  return new Response(new Uint8Array(v.data), {
+  if (!v) return new Response("Introuvable", { status: 404, headers: base });
+  if (!v.stream)
+    return new Response("Plage hors du fichier", {
+      status: 416,
+      headers: { ...base, "Content-Range": `bytes */${v.total}` },
+    });
+  return new Response(v.stream, {
     status: m ? 206 : 200,
     headers: {
       ...base,
       "Content-Type": v.mime,
-      "Content-Length": String(v.data.byteLength),
+      "Content-Length": String(v.end - v.start + 1),
       "Accept-Ranges": "bytes",
       "Content-Disposition": "inline",
       ...(m ? { "Content-Range": `bytes ${v.start}-${v.end}/${v.total}` } : {}),

@@ -50,7 +50,7 @@ export function marketingEnAttente({ ctx, packs, now, today, ests, where, can, j
   const publish = can("marketing.view") && can("marketing.manage"),
     reply = can("reviews.view") && can("reviews.manage"),
     answer = can("reservations.view") && (can("reservations.manage") || can("quotes.manage")),
-    groups = can("marketing.view") && can("reservations.view") && can("reservations.manage");
+    groups = can("reservations.view") && can("reservations.manage");
   if (packs.includes("marketing") && (publish || reply || groups || answer))
     for (const e of ests)
       jobs.push(

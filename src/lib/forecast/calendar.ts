@@ -290,6 +290,7 @@ let published: readonly PublishedSchoolHoliday[] = [];
 let knownYears = new Set<string>();
 export function setPublishedSchoolHolidays(list: readonly PublishedSchoolHoliday[]): void {
   published = list;
+  kinds.clear();
   const need = ["Vacances de la Toussaint", "Vacances de Noël", "Vacances d'hiver", "Vacances de printemps"];
   const by = new Map<string, Set<string>>();
   for (const p of list) {
@@ -316,6 +317,26 @@ export function schoolHolidayOn(date: string, zone: SchoolZone): string | null |
   const p = published.find((h) => h.zone === zone && date >= h.from && date <= h.to);
   if (p) return p.endEstimated ? `${p.label} (fin estimée)` : p.label;
   return knownYears.has(`${zone}|${schoolYearOf(date)}`) ? null : undefined;
+}
+
+/** Type d'un jour pour mesurer un effet : férié prime sur vacances. */
+export type DayKind = "ferie" | "vacances" | "normal" | "inconnu";
+
+/** Types déjà cherchés, par zone ; vidé quand le calendrier officiel change ({@link setPublishedSchoolHolidays}). */
+const kinds = new Map<SchoolZone | null, Map<string, DayKind>>();
+/**
+ * Type d'un jour, hors événements. L'accueil et les prévisions le demandent pour chaque jour de treize mois d'historique :
+ * chaque date n'est cherchée qu'une fois (C10-095).
+ */
+export function dayKindOn(date: string, zone: SchoolZone | null): DayKind {
+  let known = kinds.get(zone);
+  if (!known) kinds.set(zone, (known = new Map()));
+  let kind = known.get(date);
+  if (!kind) {
+    if (known.size >= 5000) known.clear();
+    known.set(date, (kind = dayKind(dayContext(date, zone, [], ""))));
+  }
+  return kind;
 }
 
 /** Événement saisi par l'organisation (salon, concert, travaux, match…) avec un effet attendu facultatif. */
@@ -353,8 +374,6 @@ export function dayContext(
   };
 }
 
-/** Type d'un jour pour mesurer un effet : férié prime sur vacances. */
-export type DayKind = "ferie" | "vacances" | "normal" | "inconnu";
 export function dayKind(c: DayContext): DayKind {
   if (c.publicHoliday) return "ferie";
   if (c.schoolHoliday === undefined) return "inconnu";

@@ -24,4 +24,16 @@ describe("zoom de l'application sur ordinateur", () => {
     const values = [...css.matchAll(/--app-zoom: (0\.\d+)/g)].map((m) => Number(m[1]));
     expect(values).toEqual([0.85, 0.875, 0.9]);
   });
+
+  it("une distance lue à l'écran est divisée par le zoom avant de déplacer ou de faire défiler", () => {
+    const lire = (f: string) => readFileSync(`src/${f}`, "utf8");
+    // AltairPDF : la page 10 demandée ouvrait la page 9.
+    expect(lire("app/(app)/altair-pdf/reader.tsx")).toMatch(/getBoundingClientRect\(\)\.top\) \/ pageZoom\(el\) - 8/);
+    expect(lire("components/ui/active-tab-in-view.tsx")).toContain("/ pageZoom(row)");
+    expect(lire("app/(app)/idees/forms.tsx")).toContain("(e.clientX - r.left) / z");
+    const bulle = lire("components/ui/explication-au-doigt-bulle.tsx");
+    expect(bulle.match(/\) \/ z\}px/g)).toHaveLength(2);
+    // La largeur de la fenêtre lue sur la racine est déjà à l'échelle de l'écran.
+    expect(lire("lib/web/volets-flottants.ts")).not.toMatch(/clientWidth \* pageZoom/);
+  });
 });

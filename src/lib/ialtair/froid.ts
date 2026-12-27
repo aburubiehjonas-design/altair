@@ -353,7 +353,7 @@ const SERVIR =
 
 /** « Combien de temps on peut laisser un plat dehors ? » : aucune durée n'est autorisée par la loi, seulement des degrés. */
 const DEHORS =
-  /^(?!.*(?<= |^)(?:terrasse|table|client\w*)(?= |$)).*(?<= |^)(?:laisser|laisse\w*|rester?|sorti\w*|garder|tenir)(?= ).*(?<= )(?:dehors|hors du (?:frigo|froid)|temperature ambiante|sur le (?:plan|passe|comptoir))(?= |$)/;
+  /^(?!.*(?<= |^)(?:terrasse|table|client\w*|serveu\w*|cuisinie\w*|salariee?s?|employee?s?|commis|plongeu\w*|chefs?|equipe|livreu\w*|personnes?|gens|quelqu un|vins?|bieres?|champagnes?|sirops?|sodas?|farine|sucre|sel|conserves?|pain|baguettes?|fut|futs)(?= |$)).*(?<= |^)(?:laisser|laisse\w*|rester?|sorti\w*|garder|tenir)(?= ).*(?<= )(?:dehors|hors du (?:frigo|froid)|temperature ambiante|sur le (?:plan|passe|comptoir))(?= |$)/;
 const HORS_DU_FROID: Definition = {
   titre: "Un plat hors du froid",
   texte: `La règle donne des températures, pas une durée : un plat chaud reste à ${formatTemperature(CHAUD?.min ?? "63")} au moins, un plat froid reste au froid. Entre les deux, les microbes se multiplient vite : sortez les produits juste avant de les travailler, et jetez en cas de doute. Votre plan de maîtrise sanitaire peut fixer une durée. Source : arrêté du 21 décembre 2009.`,
@@ -425,7 +425,7 @@ const MONTER =
 
 /** « La viande est rouge à cœur », « le poulet est rosé », « pas assez cuit » : un défaut de cuisson, vu à l'œil (CA15-82). */
 const PAS_CUIT =
-  /(?<= |^)(?:(?:est|sont|encore|reste|restent|trop|tout|toute|un peu) (?:\w+ )?(?:rouges?|roses?|rosee?s?|crue?s?|sanguinolente?s?)|(?:rouges?|roses?|rosee?s?|crue?s?) (?:a coeur|au coeur|a l interieur|dedans|au milieu|au centre|a l os)|(?:pas|mal|peu) (?:assez |bien |tout a fait )?cuite?s?|(?:du |de )sang (?:a l os|a l interieur|dedans))(?= |$)/;
+  /(?<= |^)(?:(?:est|sont|encore|reste|restent|trop|tout|toute|un peu) (?:\w+ )?(?:rouges?|roses?|rosee?s?|crue?s?|sanguinolente?s?)|(?:rouges?|roses?|rosee?s?|crue?s?) (?:a coeur|au coeur|a l interieur|dedans|au milieu|au centre|a l os)|(?:pas|mal|peu) (?:assez |bien |tout a fait )?cuite?s?|(?:du |de )sang (?:a l os|a l interieur|dedans)|(?:renvoy\w*|renvoi\w*|rapport\w*|servi) (?:\w+ ){1,5}(?:crue?s?|roses?|rosee?s?))(?= |$)/;
 const CUIRE_VOLAILLE: Definition = {
   titre: "Une viande pas assez cuite",
   texte:

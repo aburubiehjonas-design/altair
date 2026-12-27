@@ -16,6 +16,7 @@ export type { Block, Offset, PdfMeta } from "@/lib/documents/pdf-blocs";
 export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle(meta.title);
+  doc.setLanguage("fr-FR");
   doc.setAuthor(meta.author);
   doc.setCreator("ALTAIR");
   doc.setProducer("ALTAIR");

@@ -254,6 +254,12 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
       and x.public_config ? 'lectureIncomplete' and ${sameScope(sql`x`)}`,
   },
   {
+    // C16-235 : plus aucune clôture refusée ou incomplète (même règle que closurePending), ou caisse déconnectée.
+    kinds: ["ventes_incompletes"],
+    open: sql`select 1 from ${schema.integrationConnections} x where x.provider = 'cashpad' and x.secret_enc is not null
+      and jsonb_path_exists(x.public_config, '$.closures[*] ? (@.result == "refused" || @.missed > 0)') and ${sameScope(sql`x`)}`,
+  },
+  {
     // Connexion coupée : réglée dès que ce service est relié de nouveau (ou délié exprès).
     kinds: ["connexion_coupee"],
     open: sql`select 1 from ${schema.integrationConnections} x where (x.status = 'error' or x.consecutive_failures > 0) and ${sameScope(sql`x`)}

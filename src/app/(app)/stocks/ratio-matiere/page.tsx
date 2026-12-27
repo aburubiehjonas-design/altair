@@ -1,3 +1,4 @@
+import { restaurantDuStock } from "../commun";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
@@ -9,7 +10,7 @@ import { requirePage } from "@/lib/auth/session";
 import { pluriel } from "@/lib/format/pluriel";
 import { formatEUR, valuationLabel, type Money } from "@/lib/finance";
 import { foodCostReport } from "@/lib/services/purchasing/food-cost";
-import { comparableEstablishment, validatedInventories } from "@/lib/services/purchasing/theoretical-stock";
+import { validatedInventories } from "@/lib/services/purchasing/theoretical-stock";
 import { StockError } from "@/lib/services/purchasing/stock";
 import { inventoryGroupLabel } from "@/lib/stock/inventory-groups";
 import { Alert, Card, CardTitle, EmptyState, Select, buttonClass, tableClass } from "@/components/ui/primitives";
@@ -34,12 +35,7 @@ export default async function FoodCostPage({
   const s = await requirePage("stock.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
-  const est = scope.auto
-    ? await comparableEstablishment(
-        s.ctx,
-        scope.establishments.map((e) => e.id),
-      )
-    : scope.establishmentIds[0];
+  const est = await restaurantDuStock(s.ctx, scope, 2);
   const header = <ModuleHeader title="Ratio matière" back="/stocks/inventaires" />;
   if (!est)
     return (
@@ -165,6 +161,7 @@ export default async function FoodCostPage({
           </Alert>
         </div>
       )}
+      <h2 className="sr-only">Chiffres clés</h2>
       <div className="mb-6 grid grid-cols-2 gap-2 sm:gap-4 lg:grid-cols-3" data-foodcost-figures>
         <FigureCard compact figure={f.actualRatio} emphasis lowerIsBetter />
         <FigureCard compact figure={f.theoreticalRatio} lowerIsBetter />

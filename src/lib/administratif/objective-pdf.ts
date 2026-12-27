@@ -94,6 +94,7 @@ class Deck {
   static async open(title: string, foot: string, content: unknown) {
     const doc = await PDFDocument.create();
     doc.setTitle(title);
+    doc.setLanguage("fr-FR");
     doc.setCreator("ALTAIR");
     doc.setProducer("ALTAIR");
     const [reg, bold, ital] = await Promise.all(

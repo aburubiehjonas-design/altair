@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   dayContext,
   dayKind,
+  dayKindOn,
   easterSunday,
   publicHolidayOn,
   publicHolidays,
   schoolHolidayOn,
   schoolZoneOf,
+  setPublishedSchoolHolidays,
   SCHOOL_HOLIDAYS,
 } from "@/lib/forecast/calendar";
 import { adjustForecast, measureEffects } from "@/lib/forecast/adjust";
@@ -55,6 +57,21 @@ describe("calendrier des prévisions", () => {
         if (i) expect(ps[i - 1]!.to < ps[i]!.from).toBe(true);
       }
     }
+  });
+
+  it("C10-095 : type d'un jour gardé, égal au calcul, et refait quand le calendrier officiel arrive", () => {
+    for (const z of ["A", "B", "C", null] as const)
+      for (let i = 0; i < 800; i++) {
+        const d = plus("2025-01-01", i);
+        const k = dayKind(dayContext(d, z, [], "e"));
+        expect([d, dayKindOn(d, z), dayKindOn(d, z)]).toEqual([d, k, k]);
+      }
+    expect(dayKindOn("2031-02-20", "C")).toBe("inconnu");
+    const vac = { zone: "C", label: "Vacances d'hiver", from: "2031-02-15", to: "2031-03-02" } as const;
+    setPublishedSchoolHolidays([{ ...vac, schoolYear: "2030-2031", endEstimated: false }]);
+    expect(dayKindOn("2031-02-20", "C")).toBe("vacances");
+    setPublishedSchoolHolidays([]);
+    expect(dayKindOn("2031-02-20", "C")).toBe("inconnu");
   });
 
   it("type de jour : férié prime sur vacances ; zone inconnue = inconnu", () => {

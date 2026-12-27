@@ -49,13 +49,7 @@ export default async function GroupesPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const s = await requirePage("marketing.view");
-  if (!hasPermission(s.ctx, "reservations.view"))
-    return (
-      <EmptyState title="Accès aux réservations non accordé">
-        Demandez à la direction le droit de voir les réservations.
-      </EmptyState>
-    );
+  const s = await requirePage("reservations.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];

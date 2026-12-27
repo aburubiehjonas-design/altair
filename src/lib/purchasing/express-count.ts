@@ -86,6 +86,10 @@ export function expressGapTotal(lines: readonly ExpressCountLine[]): string | nu
   return known.reduce((s, l) => s.add(new D(l.gapValue!)), new D(0)).toFixed(2);
 }
 
+/** Produits comptés que le total des écarts ne chiffre pas (stock attendu ou coût inconnu) : à dire à côté du total (C03-319). */
+export const expressUnvalued = (lines: readonly ExpressCountLine[]): number =>
+  lines.filter((l) => l.gapValue === null).length;
+
 /** Lundi (Europe/Paris) de la semaine d'une date « AAAA-MM-JJ ». */
 export function weekStart(day: string): string {
   const d = new Date(`${day}T12:00:00Z`);

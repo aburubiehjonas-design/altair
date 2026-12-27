@@ -79,6 +79,15 @@ export function ImportForm({
             c&apos;est le même compte et la même période, supprimez l&apos;un des deux dans « Relevés importés ».
           </Alert>
         )}
+        {s.detail?.bankGap && (
+          <Alert tone="warning" title="Le solde ne tombe pas juste">
+            {s.detail.bankGap} Il manque sans doute un relevé, ou le solde de départ du compte est à corriger dans{" "}
+            <Link href={`/banque/comptes?e=${establishmentId}`} className="text-accent underline">
+              Comptes
+            </Link>
+            .
+          </Alert>
+        )}
         {s.detail && s.detail.errors.length > 0 && (
           <ul className="max-h-48 overflow-auto rounded-xl border border-warning/25 bg-warning/8 p-3 text-xs">
             {s.detail.errors.map((e, i) => (

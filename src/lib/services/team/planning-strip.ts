@@ -32,6 +32,7 @@ import { weekdayOf } from "@/lib/finance/forecast";
 import { closedWeekdays } from "@/lib/home/figures";
 import { workRegime } from "@/lib/team/heures-legales";
 import { isActiveOn } from "@/lib/team/hr";
+import { mixedWeekMinutes } from "@/lib/team/hour-bank-absences";
 import {
   addDays,
   hourlyRateWithMethod,
@@ -347,19 +348,21 @@ async function finish(
         .at(-1) ?? null;
     const k = contractOn(dates.at(-1)!);
     const r = hourlyRateWithMethod(k);
-    // Durée du contrat (majorations) : celle de l'avenant le plus récent. Taux : celui du jour de chaque service (C12-166).
+    // Taux : celui du contrat du jour de chaque service (C12-166).
     const rateByDay = Object.fromEntries(
       dates.flatMap((day) => {
         const c = contractOn(day);
         return c && c.id !== k?.id ? [[day, hourlyRateWithMethod(c)?.rate.toFixed() ?? null]] : [];
       }),
     );
+    const weeklyOf = (c: typeof k) =>
+      c && c.kind !== "extra" && c.weeklyHours ? new D(c.weeklyHours).times(60).toDecimalPlaces(0).toNumber() : null;
     return {
       id,
       rate: r ? r.rate.toFixed() : null,
       rateByDay,
-      weeklyMinutes:
-        k && k.kind !== "extra" && k.weeklyHours ? new D(k.weeklyHours).times(60).toDecimalPlaces(0).toNumber() : null,
+      // Seuil des heures majorées : durée de chaque jour quand un avenant commence en cours de semaine, comme la paie (C19-323).
+      weeklyMinutes: mixedWeekMinutes(weekDates(monday).map((day) => weeklyOf(contractOn(day)))) ?? weeklyOf(k),
       flatRate: workRegime(k) !== "heures",
     };
   });

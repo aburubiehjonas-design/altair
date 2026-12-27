@@ -3,6 +3,7 @@ import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { Money, addDays } from "@/lib/finance";
 import { invoicesByAmount, matchScore, categorize } from "@/lib/bank/rules";
+import { quotesNumber } from "@/lib/bank/names";
 import { parseStatement } from "@/lib/bank/statement";
 import { souffleur } from "@/lib/web/souffleur";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -54,6 +55,26 @@ async function withoutOtherFormat<R extends { bookingDate: string; amount: strin
   const near = Array.from({ length: SHIFT_DAYS }, (_, n) => [n + 1, -n - 1]).flat();
   const shifted = fresh.filter((r) => near.some((n) => take(addDays(r.bookingDate, n), r.amount))).length;
   return { fresh, shifted };
+}
+
+/**
+ * Solde écrit par la banque dans le fichier, comparé au solde calculé le même jour (C19-325) ; null : pas de solde, ou même
+ * montant. Une opération manquante ou comptée deux fois se voit ici, le jour de l'import.
+ */
+async function bankGap(
+  tx: DB,
+  account: { id: string; openingDate: string; openingBalance: string },
+  closing: { date: string; balance: string } | null | undefined,
+) {
+  if (!closing || closing.date < account.openingDate) return null;
+  const t = schema.bankTransactions;
+  const [r] = await tx
+    .select({ total: sql<string>`coalesce(sum(${t.amount}), 0)::text` })
+    .from(t)
+    .where(and(eq(t.accountId, account.id), gte(t.bookingDate, account.openingDate), lte(t.bookingDate, closing.date)));
+  const computed = Money.of(account.openingBalance).add(Money.of(r!.total)).round();
+  const bank = Money.of(closing.balance).round();
+  return computed.equals(bank) ? null : { date: closing.date, bank: bank.toFixed(), computed: computed.toFixed() };
 }
 
 /** Importe un relevé : renvoie les lignes ajoutées, les doublons ignorés, les classements et rapprochements faits. */
@@ -128,6 +149,14 @@ export async function importStatement(
     const invoices = likely.length ? await openInvoices(tx as unknown as DB, ctx, account.establishmentId) : [];
     const invoicesFor = invoicesByAmount(invoices);
     const values: (typeof schema.bankTransactions.$inferInsert)[] = [];
+    // Un libellé qui dit le numéro d'une facture la prend avant tout autre du même montant (C19-322).
+    const quoted = new Map<(typeof fresh)[number], string>();
+    for (const r of fresh) {
+      const said = invoicesFor(r.amount).filter((inv) => !used.has(inv.id) && quotesNumber(r.label, inv.invoiceNumber));
+      if (said.length !== 1 || matchScore(r, said[0]!) < 80) continue;
+      quoted.set(r, said[0]!.id);
+      used.add(said[0]!.id);
+    }
     for (const r of fresh) {
       await souffle();
       let category = categorize(r.label, r.amount, rules);
@@ -137,7 +166,7 @@ export async function importStatement(
         .filter((inv) => !used.has(inv.id))
         .map((inv) => ({ inv, s: matchScore(r, inv) }))
         .filter((c) => c.s >= 80);
-      const invoiceId = cands.length === 1 ? cands[0]!.inv.id : null;
+      const invoiceId = quoted.get(r) ?? (cands.length === 1 ? cands[0]!.inv.id : null);
       if (invoiceId) {
         used.add(invoiceId);
         category = "fournisseurs";
@@ -189,6 +218,7 @@ export async function importStatement(
       .update(schema.bankImports)
       .set({ rowsInserted: inserted.length })
       .where(eq(schema.bankImports.id, imp!.id));
+    const gap = await bankGap(tx as unknown as DB, account, parsed.closing);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -213,6 +243,7 @@ export async function importStatement(
       duplicates: parsed.rows.length - inserted.length,
       /** Opérations sans doute comptées deux fois ; 0 tant que ce peut être le hasard (moins de 3, ou moins de la moitié). */
       maybeTwice: shifted >= 3 && shifted * 2 >= inserted.length ? shifted : 0,
+      bankGap: gap,
       categorized,
       matched,
       errors: parsed.errors,
