@@ -255,3 +255,20 @@ describe("tour 117", () => {
     expect(JSON.stringify(b)).toMatch(dit);
   });
 });
+
+describe("tour 118", () => {
+  it.each([
+    [["Le steak est cramé"], /plat raté/],
+    [["La viande est trop cuite"], /plat raté/],
+    [["Les verres sortent sales du lave-vaisselle"], /sort sale/],
+    [["Mes clients viennent moins souvent"], /viennent moins/],
+    [["Je voudrais comparer novembre et décembre"], /Chiffre d'affaires/],
+    [["Il y a combien de fériés en 2027 ?"], /Jours fériés/],
+    [["Quel jour il faut plus de personnel ?"], /jour de la semaine/],
+    [["Combien il me faut de pain pour ce soir ?"], /Quantité/],
+    [["Mon banquier me rappelle demain"], /prêt/],
+    [["Mon banquier me rappelle demain", "je lui dis quoi ?"], /prêt/],
+    [["Combien de temps dure la période d'essai d'un serveur ?", "je peux la renouveler ?"], /période d'essai/],
+    [["Combien de réservations cette semaine ?", "et le plus gros groupe ?"], /Réservations/],
+  ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
+});

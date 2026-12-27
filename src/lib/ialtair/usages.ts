@@ -5356,10 +5356,27 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Tour 118. « Le steak est cramé ».
+  {
+    si: [
+      mots("plats?|steaks?|viandes?|poissons?|poulets?|frites|pizzas?|gateaux?|sauces?|pains?|burgers?|tartes?"),
+      mots(
+        "trop (?:cuite?s?|sec|seche|secs|seches|grillee?s?)|(?:est |sont )(?:tout |toute |completement )?(?:brulee?s?|cramee?s?|carbonisee?s?)",
+      ),
+    ],
+    sauf: mots("combien|avis|prix|assez|clients?|clientes?|mains?|bras|doigts?"),
+    dit: {
+      titre: "Un plat raté en cuisine",
+      texte:
+        "Ne l'envoyez pas : le goût de brûlé ne se rattrape pas. Jetez les parties noires, relancez le plat en premier et prévenez la salle pour que le client sache combien de temps il attend. Si toute la table est prête, envoyez-lui de quoi patienter. Notez la perte. Si cela revient sur le même appareil, faites vérifier son réglage.",
+      page: { href: "/stocks/pertes", label: "Noter la perte" },
+      certitude: "partielle",
+    },
+  },
   // « Les frites sont trop salées » (C15-1525).
   {
     si: [mots("trop (?:sale|salee|sales|salees|poivre\\w*|epice\\w*|sucre|sucree|sucres|sucrees|acides?)")],
-    sauf: mots("combien|avis|prix|assez"),
+    sauf: mots("combien|avis|prix|assez|clients?|clientes?"),
     dit: {
       titre: "Un plat raté en cuisine",
       texte:
@@ -6977,6 +6994,36 @@ const USAGES: readonly RegleDite[] = [
       titre: "Un chèque de caution pour un groupe",
       texte:
         "Oui, si le client l'accepte par écrit avant la date. Dites sur le devis à quoi il sert : dégâts, ou groupe qui ne vient pas, et quand vous le rendez. N'encaissez que si ce cas arrive vraiment. Un acompte payé d'avance est souvent plus simple : il est déjà chez vous, et il s'enlève de la note finale.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("verres?|assiettes?|couverts|vaisselle"),
+      mots("sales?|taches?|tachee?s?|blancs|voilee?s?|mal lavee?s?|pas propres?|traces?|opaques?"),
+      mots("lave (?:vaisselle|verres?)|machine|plonge|sort(?:ent)?|ressort(?:ent)?"),
+    ],
+    sauf: mots("combien"),
+    dit: {
+      titre: "La vaisselle sort sale de la machine",
+      texte:
+        "Ne servez pas dedans : relavez à la main en attendant. Videz la machine et nettoyez les filtres, puis débouchez les bras de lavage. Regardez les bidons de lavage et de rinçage, puis le sel. Rincez les assiettes avant et ne chargez pas trop le panier. Des verres blancs viennent souvent du calcaire. Si l'eau reste tiède, appelez le dépanneur : la chaleur fait partie du lavage.",
+      page: { href: "/administratif/pannes", label: "Signaler la panne" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("clients?|clientele|habitues"),
+      mots(
+        "viennent (?:de )?moins(?: en moins)?(?: souvent)?|ne (?:reviennent|viennent) (?:plus|pas)|reviennent (?:pas|plus|moins)|desertent",
+      ),
+    ],
+    sauf: mots("combien|qui|quels?|quelles?|liste|reserv\\w*"),
+    dit: {
+      titre: "Des clients qui viennent moins",
+      texte:
+        "Vérifiez d'abord que c'est vrai : demandez-moi « Combien de couverts ce mois-ci par rapport à l'an dernier ? ». Si oui, cherchez depuis quand et à quel service : prix changés, plat retiré, attente plus longue, travaux dans la rue, nouveau voisin. Lisez vos derniers avis et posez la question à trois habitués. Corrigez une seule chose, puis comparez au bout d'un mois.",
       certitude: "partielle",
     },
   },

@@ -5873,6 +5873,29 @@ const APRES_UNE_REGLE: readonly {
     question: (_, d) =>
       `j ai assez de monde ${/(?<= |^)(?:demain|aujourd hui|ce soir|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?= |$)/.exec(d)?.[0] ?? "demain"}`,
   },
+  // Tour 118.
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on )?(?:peux |peut )(?:la |le )?(?:renouveler|prolonger)(?: une fois)?",
+    ),
+    dite: /(?<= |^)(?:periode )?d essai(?= |$)/,
+    question: "renouveler la periode d essai",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:quel est |quelle est )?(?:le |la )?plus (?:gros|grosse|grand|grande) (?:groupe|table|reservation)",
+    ),
+    dite: /(?<= |^)reservations?(?= |$)/,
+    question: (_, d) =>
+      `quelle est la plus grosse reservation ${/(?<= |^)(?:ce soir|demain|aujourd hui|cette semaine|la semaine prochaine|ce mois ci|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche))(?= |$)/.exec(d)?.[0] ?? ""}`.trim(),
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?(?:lui |leur )?(?:dis|dit|montre|prepare|demande)(?: lui)? quoi|(?:et )?(?:qu est ce que |quoi )?(?:je |on )?(?:lui |leur )?(?:dis|dire|montrer|preparer)",
+    ),
+    dite: /(?<= |^)(?:banquier|banque)(?= |$)/,
+    question: "que montrer a mon banquier",
+  },
 ];
 export function relireApresUneRegle(texte: string, derniere: string): string | null {
   for (const x of APRES_UNE_REGLE) {

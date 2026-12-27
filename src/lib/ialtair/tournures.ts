@@ -2166,6 +2166,32 @@ const TROIS_MOIS = new RegExp(
 
 /** Des questions entières reposées avant toute lecture : le calcul, les limites et l'Aide les lisent aussi avec ces mots. */
 const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // Tour 118. « Je voudrais comparer novembre et décembre » : les ventes du second mois à côté du premier.
+  [
+    /^(?:je (?:veux|voudrais|souhaite|peux) |tu peux |peux tu |on peut )(?:me )?comparer? (janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre) (?:et|a|avec) (janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)$/,
+    (m) => `ca de ${m[2]} par rapport a ${m[1]}`,
+  ],
+  [
+    /^(?:il y a |y a t il )?combien (?:il y a |y a t il )?de (?:jours? )?feries (?:il y a |y a t il )?en (20\d\d)$/,
+    (m) => `jours feries ${m[1]}`,
+  ],
+  // « Quel jour il faut plus de personnel ? » : le jour le plus fort, et non un planning.
+  [
+    /^(?:quels? jours?|quand) (?:est ce qu |est ce que )?(?:il (?:me |nous )?faut|j ai besoin d(?:e)?|on a besoin d(?:e)?|mettre|je mets) (?:il )?(?:le )?plus de (?:personnel|monde|serveurs|personnes)$/,
+    "quel est mon meilleur jour de la semaine",
+  ],
+  [
+    /^combien (?:est ce qu |est ce que )?(?:il (?:me |nous )?faut|je dois (?:commander|prendre|acheter)|je commande|on commande|je prends) (?:de |d )(pain|baguettes?|legumes|viande|poisson|frites|salade|fromage|desserts?|oeufs|lait|creme) (?:pour )?(?:ce soir|ce midi|demain|aujourd hui|ce week end|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche))$/,
+    (m) => `combien de ${m[1]} commander`,
+  ],
+  [
+    /^(?:mon |le )?(?:banquier|conseiller)(?: de la banque)? (?:me |nous )?(?:rappelle|appelle|recoit|vient|veut (?:me |nous )?(?:voir|parler)|passe)(?: (?:demain|aujourd hui|cette semaine|la semaine prochaine|lundi|mardi|mercredi|jeudi|vendredi))?$/,
+    "preparer un rendez vous a la banque",
+  ],
+  [
+    /^(?:je (?:veux|voudrais|pense a|vais) |faut il |on devrait )(?:supprimer|arreter|enlever|fermer) (?:le |mon )?(?:service (?:du |de )?)?(midi|soir) (?:le |du )?(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)$/,
+    (m) => `est ce que ca vaut le coup d ouvrir le ${m[2]} ${m[1]}`,
+  ],
   // Tour 117. « Le CA de la semaine dernière à la même date » : les mêmes jours, et non la semaine entière.
   [
     /^(?:(?:le |mon |mes |les )?(?:ca|chiffre(?: d affaires)?|ventes) )(?:de |sur )?la semaine (?:derniere|d avant|passee) (?:a la meme date|au meme (?:jour|moment|stade)|a la meme (?:periode|epoque))$/,
