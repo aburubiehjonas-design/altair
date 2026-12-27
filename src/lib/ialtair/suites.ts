@@ -1349,6 +1349,14 @@ const SUITES: readonly Suite[] = [
     apres: ["objectif"],
     question: () => "objectif du mois",
   },
+  // « Quel est mon objectif du mois ? », puis « je suis en retard ? » : l'objectif, et non les retards de l'équipe (C19-365).
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on |j )?(?:suis|est|y suis)(?: je| on)? (?:en retard|en avance|dans les temps|a la bourre)",
+    ),
+    apres: ["objectif"],
+    question: () => "objectif du mois",
+  },
   // « Combien de vin en stock ? », puis « ça vaut combien ? » : la valeur du stock, et non les ventes.
   {
     mots: seule(
@@ -2547,6 +2555,8 @@ const SUITES: readonly Suite[] = [
     ),
     apres: ["charges"],
     question: (a) => {
+      // « Combien je paie d'abonnements par mois ? », puis « par an ? » : encore les abonnements (C19-362).
+      if (/(?<= |^)abonnements(?= |$)/.test(a.derniere ?? a.question)) return "mes abonnements par an";
       const poste =
         /(?<= |^)(gaz|electricite|energie|eau|loyer|assurances?|telephone|entretien|frais bancaires)(?= |$)/;
       const dit = poste.exec(a.question)?.[1] ?? poste.exec(a.derniere ?? "")?.[1];
