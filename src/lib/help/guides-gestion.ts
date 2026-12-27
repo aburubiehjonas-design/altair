@@ -471,6 +471,21 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     pages: ["/reputation", "/reputation/fiche"],
   },
   {
+    slug: "mettre-son-logo-sur-la-carte-davis",
+    area: "marketing",
+    title: "Mettre son logo sur la carte d'avis à imprimer",
+    steps: [
+      "Descendez jusqu'à « Carte d'avis à imprimer ».",
+      "Choisissez l'image de votre logo, puis touchez « Ajouter le logo ».",
+      "Regardez le modèle, puis touchez « Télécharger pour imprimer (PDF) ».",
+    ],
+    tip: "Pour le changer, choisissez une autre image et touchez « Remplacer le logo ». « Retirer le logo » l'enlève.",
+    href: "/reputation/lien",
+    open: "Lien et QR code d'avis",
+    needs: ["reviews.view", "reviews.manage"],
+    words: ["logo sur la carte d'avis", "ajouter mon logo", "changer le logo", "logo du restaurant"],
+  },
+  {
     slug: "publier-une-actualite-google",
     area: "marketing",
     title: "Publier une actualité sur Google",

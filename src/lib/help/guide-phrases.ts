@@ -587,6 +587,13 @@ const PHRASES: Record<string, string> = {
     "j'ai une amende à payer | une amende | acheter un four | je vais acheter un four le mois prochain | gros achat prévu | travaux prévus dans deux mois | achat d'un four le mois prochain | grosse facture qui arrive | prévoir une dépense | impôt à payer en décembre | acheter un four neuf l'année prochaine | le 13e mois dans la trésorerie | prévoir les primes de fin d'année dans la trésorerie",
   "savoir-si-un-email-est-parti":
     "le mail est-il bien arrivé | il dit n'avoir rien reçu | le client n'a pas reçu mon mail | mail envoyé ou pas | mail en erreur | voir les e-mails envoyés | le mail est-il arrivé | personne ne reçoit les mails",
+  "verrouiller-le-mois-de-paie":
+    "verrouiller le mois de novembre | le mois est verrouillé je peux plus modifier | débloquer le mois de paie | la comptable a fini les bulletins",
+  "faire-signer-le-technicien-nuisibles":
+    "le dératiseur doit signer où | le technicien n'a pas signé | envoyer le lien au dératiseur",
+  "travailler-un-jour-note-ferme":
+    "l'application hygiène dit qu'on est fermé | on ouvre exceptionnellement lundi | altair croit qu'on est fermé aujourd'hui | les relevés ne s'affichent pas on est ouvert",
+  "mettre-son-logo-sur-la-carte-davis": "mettre notre logo sur le chevalet | logo sur le qr code des avis",
   "signaler-une-panne":
     "le frigo est tombé en panne cette nuit | la machine à glaçons est cassée | le four fait un bruit bizarre | fuite d'eau | plus de courant | ça ne s'allume plus | le four ne chauffe plus | le lave-vaisselle est cassé | plus d'électricité en cuisine | la friteuse ne s'allume pas | appareil en panne | la climatisation ne marche plus | l'évier est bouché | la machine à café est tombée en panne | le frigo fait du bruit | la hotte ne tourne plus | il y a de l'eau par terre | la chambre froide fuit | ça sent le gaz | une lumière clignote sur la machine | la plaque ne marche plus | le frigo à boissons ne refroidit plus | court-circuit | la chasse d'eau coule | un voyant clignote sur le four | ça fuit sous le lavabo | la machine à laver la vaisselle est cassée | la porte du frigo ne ferme plus | plus d'eau chaude | une prise ne marche plus | les toilettes sont bouchées | un robinet goutte",
   "tamponner-une-carte-de-fidelite":

@@ -17,6 +17,10 @@ import {
  * Le bon guide sortait en premier 57 fois sur 100. Une question d'ici qui change de réponse se regarde à la main.
  */
 const GERANT: Record<string, string[]> = {
+  "verrouiller-le-mois-de-paie": ["le mois est verrouillé je peux plus modifier"],
+  "faire-signer-le-technicien-nuisibles": ["le dératiseur doit signer où"],
+  "travailler-un-jour-note-ferme": ["l'application hygiène dit qu'on est fermé"],
+  "mettre-son-logo-sur-la-carte-davis": ["mettre notre logo sur le chevalet"],
   "commander-pour-plusieurs-restaurants": ["la commande groupée n'est pas partie"],
   "relier-les-ventes-aux-fiches": ["le café n'est pas un plat dans mes ventes"],
   "appeler-le-depanneur": ["c'est qui le dépanneur de la hotte"],
