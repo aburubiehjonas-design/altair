@@ -19,6 +19,7 @@ import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-
 import { offerPricesFor } from "@/lib/services/purchasing/supplier-offers";
 import { COST_CENTER_LABELS, guessCostCenter } from "@/lib/purchasing/cost-centers";
 import { approvalCheckUnchecked } from "@/lib/services/purchasing/purchase-budgets";
+import { parisDate } from "@/lib/team/clock";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
 import { motifSaisi } from "@/lib/format/motif";
@@ -694,10 +695,12 @@ async function assertSeenTotalUnchecked(tx: Tx, id: string, seen: string) {
 async function notifyApproval(
   ctx: AccessContext,
   o: typeof schema.purchaseOrders.$inferSelect,
-  kind: "commande_a_valider" | "commande_validee" | "commande_refusee",
+  kind: "commande_a_valider" | "commande_validee" | "commande_refusee" | "commande_annulee",
   to: string[],
   detail: string | null,
   dbx: Tx,
+  /** Bon supprimé : sa page n'existe plus, le lien ouvre la liste. */
+  deleted = false,
 ) {
   const ids = to.filter((u) => u !== ctx.userId);
   if (!ids.length) return;
@@ -712,7 +715,7 @@ async function notifyApproval(
       ? `Commande à valider : ${name} (${total})`
       : kind === "commande_validee"
         ? `Commande ${name} validée`
-        : `Commande ${name} refusée`;
+        : `Commande ${name} ${kind === "commande_refusee" ? "refusée" : "annulée"}`;
   await dispatchNotification(dbx, ctx.organizationId, ids, {
     category: "achats",
     kind,
@@ -723,7 +726,7 @@ async function notifyApproval(
         ? `${detail ?? ""} Ce fournisseur n'a pas d'adresse e-mail : transmettez-lui le bon.`.trim()
         : detail,
     establishmentId: o.establishmentId,
-    href: orderHref(o.id),
+    href: deleted ? "/achats/commandes" : orderHref(o.id),
   });
 }
 
@@ -890,7 +893,7 @@ export async function rescheduleOrder(ctx: AccessContext, id: string, date: stri
 
 export async function cancelOrder(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
-  await mustLoad(ctx, id, dbx, ["draft", "sent", "confirmed"]);
+  const o = await mustLoad(ctx, id, dbx, ["draft", "sent", "confirmed"]);
   const why = motifSaisi(reason);
   if (why.length < 3) throw new OrderError("Indiquez le motif de l'annulation.");
   await dbx.transaction(async (tx) => {
@@ -912,5 +915,26 @@ export async function cancelOrder(ctx: AccessContext, id: string, reason: string
       kinds: ["commande_a_valider"],
       href: orderHref(id),
     });
+    await tellCancelled(ctx, { ...o, status }, `Motif : ${why.slice(0, 300)}`, tx);
   });
+}
+
+/**
+ * Commande annulée ou supprimée par un collègue (C16-260) : la personne qui l'attend l'apprend, sinon elle compte sur une
+ * livraison qui ne viendra pas. Celle qui demandait la validation, ou celle qui l'a passée quand elle était partie chez le
+ * fournisseur. Rien pour un brouillon jamais envoyé, ni pour une livraison dont le jour est passé (rangement).
+ */
+export async function tellCancelled(
+  ctx: AccessContext,
+  o: typeof schema.purchaseOrders.$inferSelect,
+  detail: string,
+  tx: Tx,
+  deleted = false,
+) {
+  const waiting = o.status === "draft" ? (o.approvalRequestedAt ? o.approvalRequestedBy : null) : o.createdBy;
+  if (!waiting || waiting === ctx.userId) return;
+  if (o.status !== "draft" && o.expectedDate && o.expectedDate < parisDate(new Date())) return;
+  const team = await membersWith(tx, ctx.organizationId, "purchases.manage", o.establishmentId, ctx.userId);
+  if (!team.includes(waiting)) return;
+  await notifyApproval(ctx, o, "commande_annulee", [waiting], detail, tx, deleted);
 }

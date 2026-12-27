@@ -381,6 +381,27 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
       and (x.last_reminded_at is null or x.last_reminded_at <= ${N}.created_at)`,
   },
   {
+    // C16-259 : commande corrigée et redemandée, supprimée ou annulée ; validée puis livrée. Son lien pouvait mener à « Page introuvable ».
+    kinds: ["commande_refusee", "commande_validee"],
+    open: sql`select 1 from ${schema.purchaseOrders} x where x.organization_id = ${N}.organization_id
+      and ${HREF} like '/achats/commandes/' || x.id::text || '%'
+      and case when ${N}.kind = 'commande_refusee' then x.status = 'draft' and x.rejected_at is not null
+        else x.status in ('sent', 'confirmed') end`,
+  },
+  {
+    // C16-259 : fiche créée par erreur puis supprimée.
+    kinds: ["fiche_completee", "fiche_correction"],
+    open: sql`select 1 from ${schema.employees} x where x.organization_id = ${N}.organization_id
+      and ${HREF} like '/equipe/' || x.id::text || '%'`,
+  },
+  {
+    // C16-259 : document déposé par le salarié, supprimé depuis par un autre responsable.
+    kinds: ["document_salarie"],
+    open: sql`select 1 from ${schema.employeeFiles} x join ${schema.employees} e on e.id = x.employee_id
+      where e.organization_id = ${N}.organization_id and ${HREF} like '/equipe/' || e.id::text || '%'
+        and x.uploaded_by = e.user_id and x.created_at >= ${N}.created_at - interval '10 minutes'`,
+  },
+  {
     // C16-253 : commande renvoyée, confirmée, livrée ou annulée depuis.
     kinds: ["commande_non_remise"],
     open: sql`select 1 from ${schema.purchaseOrders} x where x.organization_id = ${N}.organization_id
