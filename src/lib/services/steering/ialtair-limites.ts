@@ -137,7 +137,7 @@ export const LIMITES: readonly {
     lien: { href: "/equipe", label: "Voir l'équipe" },
   },
   {
-    mots: /^(?:un |j ai (?:un )?)?groupe (?:de |d )(?:\w+ )?(?:personnes?|couverts?|clients?)(?: (?:demain|samedi|dimanche|vendredi|ce soir|ce midi).*)?$/,
+    mots: /^(?:un )?groupe (?:de |d )(?:\w+ )?(?:personnes?|couverts?|clients?)(?: (?:demain|samedi|dimanche|vendredi|ce soir|ce midi).*)?$/,
     titre: "Place pour un groupe",
     texte:
       "Je ne calcule pas s'il reste la place pour un groupe. Je peux vous dire combien de couverts sont déjà réservés ce jour-là : « réservations de samedi soir ».",

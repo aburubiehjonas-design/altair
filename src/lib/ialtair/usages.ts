@@ -106,6 +106,177 @@ const APPRENTI: Definition = {
 };
 
 const USAGES: readonly RegleDite[] = [
+  // Tour 102. « L'huile, je la change tous les combien ? » : la règle, et non le dernier contrôle noté.
+  {
+    si: [
+      mots("huiles?|bain de friture|friteuses?"),
+      mots(
+        "tous les combien|combien de (?:fois|temps|jours)|quelle frequence|(?:chaque|tous les) (?:jours?|semaines?)",
+      ),
+      mots("change\\w*|remplace\\w*|renouvel\\w*|garder?|dure\\w*|jeter?"),
+    ],
+    sauf: mots(
+      "dernier|derniere|hier|a ete|ont ete|changees?|a t on|(?:a|ai|avons|as) (?:\\w+ )?change|noter?|prix|coute\\w*|olive",
+    ),
+    dit: {
+      titre: "Tous les combien changer l'huile",
+      texte:
+        "Il n'y a pas de nombre de jours fixe : cela dépend de ce que vous cuisez et du nombre de bains. Contrôlez-la chaque jour d'utilisation avec un testeur ou une bandelette, et changez-la avant 25 % de composés polaires, la limite légale. Changez-la aussi tout de suite si elle fume, mousse, fonce ou sent mauvais. Filtrez-la chaque soir pour qu'elle dure plus longtemps. Pour le dernier contrôle noté, demandez-moi « Quand changer l'huile de friture ? ».",
+      page: { href: "/haccp/huiles", label: "Noter un contrôle d'huile" },
+      certitude: "partielle",
+    },
+  },
+  // « La salle est vide, je renvoie quelqu'un chez lui ? » : la journée prévue, et non un licenciement.
+  {
+    si: [
+      mots(
+        "(?:renvoyer?|renvoie|laisser? partir|laisse partir|liberer?|libere|fais partir|faire partir) (?:\\w+ ){0,3}(?:plus tot|chez (?:lui|elle|eux)|a la maison|avant l heure|avant la fin)",
+      ),
+      mots("calme|vide|personne|pas de (?:monde|clients?)|peu de (?:monde|clients?)|rien a faire|creux"),
+    ],
+    sauf: mots("malade|ivre|blessee?|bourre\\w*"),
+    dit: {
+      titre: "Laisser partir quelqu'un un soir calme",
+      texte:
+        "Vous pouvez le proposer, mais les heures prévues au planning restent normalement dues si c'est vous qui le demandez. S'il est d'accord pour partir, mettez-vous d'accord par écrit sur ces heures : payées, récupérées ou à sa demande. Sinon, occupez ce temps : nettoyage de fond, mise en place, inventaire. Pour les prochaines semaines, comparez les ventes et l'équipe de ce soir de la semaine avant de publier le planning.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  // « Le plat qui rapporte le moins », puis « j'en fais quoi ? ».
+  {
+    si: [
+      mots("que faire|quoi faire|fais quoi|fait quoi|garder|enlever|retirer|supprimer"),
+      mots("plats?"),
+      mots("(?:ne )?rapporte\\w* (?:pas|rien|peu|le moins)|pas rentables?|perdre? de l argent|peu rentables?"),
+    ],
+    sauf: mots("combien|quels?|quelles?|liste"),
+    dit: {
+      titre: "Un plat qui rapporte peu",
+      texte:
+        "Essayez dans l'ordre : vérifiez sa portion et le prix de ses produits, changez un ingrédient cher, puis montez un peu son prix. S'il se vend beaucoup, gardez-le et mettez à côté un plat à meilleure marge. S'il se vend peu et rapporte peu, retirez-le. Pour connaître sa vraie marge, reliez-le à une fiche technique avec son coût.",
+      page: { href: "/menus", label: "Voir la carte" },
+      certitude: "partielle",
+    },
+  },
+  // « J'ai oublié de commander le pain » : se dépanner ce soir, et non passer la commande habituelle.
+  {
+    si: [
+      mots("oublie\\w*|pas (?:passe|fait|envoye)|rate\\w*"),
+      mots("commander?|commandes?"),
+      mots(
+        "pains?|viandes?|poissons?|legumes?|fruits?|boissons?|vins?|bieres?|lait|oeufs?|beurre|farine|cafe|produits?|fournisseurs?|commande|baguettes?|huile|frites|glaces?|fromages?",
+      ),
+    ],
+    sauf: mots("clients?|tables?|combien|quand|qui|liste|serveu\\w+|cuisine"),
+    dit: {
+      titre: "Une commande oubliée",
+      texte:
+        "Appelez le fournisseur maintenant : certains ajoutent encore un produit à la tournée. Sinon, achetez de quoi tenir le prochain service chez un commerçant ou un grossiste proche, avec un ticket à votre nom. Regardez les étiquettes et les allergènes, qui peuvent changer. S'il en manque quand même, retirez les plats concernés et prévenez la salle. Pour la prochaine fois, une commande qui revient chaque semaine évite l'oubli.",
+      page: { href: "/achats/commandes", label: "Ouvrir les commandes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("temps partiel|mi temps"),
+      mots("embauch\\w*|recrut\\w*|contrat|minimum|minimale?|regles?|combien d heures|droit|possible|faut il"),
+    ],
+    sauf: mots(
+      "coupures?|therapeutique|qui|liste|combien (?:de|j ai) (?:salaries?|personnes?|contrats?)|sont|cette semaine|ce mois|supplementaires?|complementaires?",
+    ),
+    dit: {
+      titre: "Embaucher à temps partiel",
+      texte:
+        "Oui, avec un contrat écrit : sans lui, le salarié peut demander un temps plein. Le minimum est de 24 heures par semaine, sauf si votre convention prévoit moins. Exceptions : un étudiant de moins de 26 ans, un remplacement, un contrat de 7 jours au plus, ou une demande écrite du salarié avec ses raisons. Le contrat dit les heures, leur répartition et la limite des heures en plus.",
+      source: {
+        label: "Service-Public, temps partiel dans le privé",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F32428",
+      },
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("prime d activite")],
+    dit: {
+      titre: "La prime d'activité",
+      texte:
+        "C'est une aide de la Caf ou de la MSA, versée chaque mois au salarié : ce n'est pas vous qui la payez. Il faut avoir au moins 18 ans, travailler et avoir des revenus modestes. Le montant dépend des revenus et de la famille : je ne peux pas le calculer. Le salarié fait sa demande en ligne, sur le site de la Caf.",
+      source: {
+        label: "Service-Public, prime d'activité d'un salarié",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F2882",
+      },
+    },
+  },
+  // Tour 101. « Un contrôle hygiène vient d'arriver » : quoi faire tout de suite, et non les contrôles HACCP du jour.
+  {
+    si: [
+      mots(
+        "(?:controles?|inspections?|inspect(?:eur|rice)s?|controleu\\w+|agents?|visites?) (?:d |de l |de la |du |des |sanitaires? )?(?:hygiene|sanitaires?|ddpp|services? veterinaires?)|ddpp|services? (?:veterinaires?|d hygiene)|(?:l |^)hygiene",
+      ),
+      mots(
+        "vien(?:t|nent) d (?:arriver|entrer|debarquer)|(?:est|sont) (?:la|ici|arrivee?s?|en cuisine|devant|dans)|(?:arrive|debarque)(?:nt)?(?: (?:maintenant|la|ce matin))?",
+      ),
+    ],
+    sauf: mots("combien|quand|prevenir|droit|travail|urssaf|si|demain|\\w+ prochaine?|passe|hier|dernier|derniere"),
+    dit: {
+      titre: "Lors d'un contrôle d'hygiène",
+      texte:
+        "Demandez la carte de l'agent, restez calme et accompagnez-le partout. Ne cachez rien et ne jetez rien devant lui. Montrez d'abord le plan de maîtrise sanitaire, les relevés de température, la traçabilité et le nettoyage, puis la formation à l'hygiène et la liste des allergènes : ALTAIR les réunit dans un seul dossier. Corrigez tout de suite ce qui peut l'être, notez ses remarques et gardez une copie du rapport.",
+      page: { href: "/administratif/controles", label: "Ouvrir le dossier de contrôle" },
+      certitude: "partielle",
+    },
+  },
+  // « Mes contrats finissent bientôt », « je dois les prévenir quand ? » : la fin d'un CDD, et non une facture.
+  {
+    si: [
+      mots("cdd|contrats?|fin de contrat"),
+      mots("prevenir|avertir|preavis|annoncer|previens|dire"),
+      mots("fin|finit|finissent|termine\\w*|arrete\\w*|quand|combien de temps|delai|preavis"),
+    ],
+    sauf: mots(
+      "essai|cdi|rompre|rupture|demission\\w*|licenci\\w*|fournisseurs?|assurance|bail|loyer|apprentie?|client",
+    ),
+    dit: {
+      titre: "Prévenir de la fin d'un CDD",
+      texte:
+        "Un CDD s'arrête seul à la date écrite dans le contrat. La fiche de Service-Public ne cite aucun délai à respecter pour l'annoncer, mais relisez le contrat et votre convention, qui peuvent en prévoir un. Dites-le quand même tôt et par écrit. Si vous voulez le garder, proposez la suite par écrit avant cette date : s'il continue à travailler après, il passe en CDI.",
+      source: {
+        label: "Service-Public, fin d'un CDD",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F40",
+      },
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  // « Le pain est arrivé mouillé » : ce produit-là, et non les livraisons attendues.
+  {
+    si: [
+      mots("arrivee?s?|livree?s?|livraison|recue?s?|livreur"),
+      mots("mouillee?s?|trempee?s?|humides?|dechiree?s?|ecrasee?s?|ouverte?s?|souillee?s?|(?:tout |toute )?sales?"),
+    ],
+    sauf: mots(
+      "blesse\\w*|jambes?|pieds?|mains?|bras|doigts?|dos|tete|combien|liste|quels?|quelles?|heures?|sol|camion|terrasse|horaires?|dimanche|est ce que",
+    ),
+    dit: {
+      titre: "Un produit arrivé en mauvais état",
+      texte:
+        "Refusez-le si l'emballage est ouvert, sale ou mouillé : le produit a pu être touché ou s'abîmer. Écrivez-le sur le bon de livraison avec la quantité, prenez une photo et demandez un avoir ou un nouvel envoi. Si le livreur est déjà parti, prévenez le fournisseur par écrit le jour même et ne le servez pas dans le doute.",
+      page: { href: "/haccp/receptions", label: "Noter la réception" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("combien de personnel en plus pour un groupe")],
+    dit: {
+      titre: "L'équipe pour un groupe",
+      texte:
+        "Je ne peux pas donner un nombre sûr : cela dépend du menu, de l'heure et de votre salle. Cherchez un soir qui a fait à peu près le même total de couverts, demandez-moi « Qui travaillait ce jour-là ? », puis comparez avec l'équipe prévue. Un menu unique choisi à l'avance demande moins de monde qu'une carte ouverte.",
+      page: { href: "/planning", label: "Voir l'équipe prévue" },
+      certitude: "partielle",
+    },
+  },
   // « Combien coûte un apprenti de 18 ans » : son âge change la part du SMIC, déjà dite.
   {
     si: [
@@ -3842,7 +4013,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:ai|a|avons) (?:une reservation|un groupe|une table|une demande) (?:de |d |pour )\\d+(?: \\w+)?|(?:veut|veulent|voudrait|souhaite|demande) (?:reserver|une table|une reservation) (?:pour |a )?(?:[1-9]\\d) ?(?:personnes?|couverts?)?",
+        "(?:ai|a|avons) (?:une reservation|(?:une? )?groupe|une table|une demande) (?:de |d |pour )\\d+(?: \\w+)?|(?:veut|veulent|voudrait|souhaite|demande) (?:reserver|une table|une reservation) (?:pour |a )?(?:[1-9]\\d) ?(?:personnes?|couverts?)?",
       ),
     ],
     sauf: mots("combien|qui|liste|quand"),
