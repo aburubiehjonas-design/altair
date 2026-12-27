@@ -246,7 +246,8 @@ describe("Notifications", () => {
     expect(d.failed).toBe(0);
     // L'invitation a déjà servi : son e-mail, encore en file ici, n'a plus de lien valable (C16-181).
     const rest = (await outbox()).filter((m) => m.kind !== "invitation");
-    expect(rest.every((m) => m.status === "envoye")).toBe(true);
+    // Le premier planning attendait encore quand il a été modifié : seule la dernière version part (C16-286).
+    expect(rest.filter((m) => m.status !== "envoye").map((m) => m.subject)).toEqual([plans[0]!.subject]);
   });
 });
 

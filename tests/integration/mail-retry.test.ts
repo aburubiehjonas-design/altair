@@ -18,6 +18,7 @@ import {
   retryFailedMails,
 } from "@/lib/services/core/mail-envoi";
 import { nextMailRetryMs } from "@/lib/services/core/notification-envois";
+import { planningMail } from "@/lib/mail/messages";
 import { PAST_REASON } from "@/lib/services/core/mail-perimes";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
@@ -382,8 +383,11 @@ describe("C13-079 : la boîte d'envoi change", () => {
 describe("sujet passé pendant que l'e-mail attendait (C16-176 à C16-178)", () => {
   const late = new Date("2027-03-10T17:00:00Z");
   const wait = async (kind: string, to: string, written: string) => {
+    const O = schema.emailOutbox;
+    const all = async () => (await db.select({ id: O.id }).from(O).where(eq(O.toEmail, to))).map((x) => x.id);
+    const before = new Set(await all());
     await enqueueMail(db, A.org.id, { kind, to, subject: `Objet ${kind}`, text: "123456" });
-    const { id } = await lastOf(to);
+    const id = (await all()).find((x) => !before.has(x))!;
     await db
       .update(schema.emailOutbox)
       .set({ createdAt: new Date(written) })
@@ -480,6 +484,85 @@ describe("sujet passé pendant que l'e-mail attendait (C16-176 à C16-178)", () 
     ];
     expect(await deliverOutbox(A.org.id, db, late)).toEqual({ sent: 3, failed: 0 });
     expect(await states(ids)).toEqual(["echec", "envoye", "envoye", "echec", "envoye"]);
+  });
+
+  it("réservation annulée ou modifiée entre-temps : l'ancienne confirmation ne part pas (C16-285)", async () => {
+    const book = async (email: string, manageToken: string, status: "confirmee" | "annulee") => {
+      const startsAt = new Date("2027-03-20T11:30:00Z");
+      await db.insert(schema.reservations).values({
+        organizationId: A.org.id,
+        establishmentId: est,
+        day: "2027-03-20",
+        time: "12:30",
+        startsAt,
+        endsAt: new Date(startsAt.getTime() + 7_200_000),
+        covers: 2,
+        name: "Client Attente",
+        email,
+        status,
+        manageToken,
+        createdBy: A.userId,
+      });
+    };
+    await book("deux@client.example", "a".repeat(32), "annulee");
+    await book("deux@client.example", "b".repeat(32), "confirmee");
+    await book("change@client.example", "c".repeat(32), "confirmee");
+    const about = async (kind: string, to: string, token: string, written: string) => {
+      const id = await wait(kind, to, written);
+      await db
+        .update(schema.emailOutbox)
+        .set({ text: `Pour annuler : https://altair.test/ma-reservation/${token}` })
+        .where(eq(schema.emailOutbox.id, id));
+      return id;
+    };
+    const ids = [
+      await about("reservation_confirmation", "deux@client.example", "a".repeat(32), "2027-03-10T16:00:00Z"),
+      // Sa deuxième réservation tient toujours.
+      await about("reservation_confirmation", "deux@client.example", "b".repeat(32), "2027-03-10T16:01:00Z"),
+      await wait("reservation_annulation", "deux@client.example", "2027-03-10T16:02:00Z"),
+      await about("reservation_confirmation", "change@client.example", "c".repeat(32), "2027-03-10T16:00:00Z"),
+      await about("reservation_modification", "change@client.example", "c".repeat(32), "2027-03-10T16:05:00Z"),
+    ];
+    expect(await deliverOutbox(A.org.id, db, late)).toEqual({ sent: 3, failed: 0 });
+    expect(await states(ids)).toEqual(["echec", "envoye", "envoye", "echec", "envoye"]);
+    expect((await row(ids[0]!)).lastError).toBe(PAST_REASON.bookingChanged);
+  });
+
+  it("planning changé pendant l'attente : une seule version part, la dernière (C16-286)", async () => {
+    const plan = async (
+      firstName: string,
+      changed: boolean,
+      written: string,
+      monday = "2027-03-15",
+      place?: string,
+    ) => {
+      const id = await wait("planning", "famille@salarie.example", written);
+      const mail = planningMail({
+        firstName,
+        monday,
+        sunday: "2027-03-21",
+        changed,
+        lines: [],
+        total: "0 h",
+        link: null,
+        sender: "Relance",
+        place,
+      });
+      await db.update(schema.emailOutbox).set(mail).where(eq(schema.emailOutbox.id, id));
+      return id;
+    };
+    const ids = [
+      await plan("Ana", false, "2027-03-10T16:00:00Z"),
+      await plan("Ana", true, "2027-03-10T16:10:00Z"),
+      await plan("Ana", true, "2027-03-10T16:20:00Z"),
+      // Autre personne à la même adresse, autre semaine, autre restaurant : rien à voir.
+      await plan("Bob", false, "2027-03-10T16:00:00Z"),
+      await plan("Ana", false, "2027-03-10T16:00:00Z", "2027-03-22"),
+      await plan("Ana", false, "2027-03-10T16:00:00Z", "2027-03-15", "Le Port"),
+    ];
+    expect(await deliverOutbox(A.org.id, db, late)).toEqual({ sent: 4, failed: 0 });
+    expect(await states(ids)).toEqual(["echec", "echec", "envoye", "envoye", "envoye", "envoye"]);
+    expect((await row(ids[0]!)).lastError).toBe(PAST_REASON.planning);
   });
 
   it("code de signature : plus après 15 minutes, et il ne reste pas en base", async () => {
