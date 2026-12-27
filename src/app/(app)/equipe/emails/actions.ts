@@ -13,13 +13,13 @@ import {
   testMail,
 } from "@/lib/services/core/mail";
 import { connectMailbox } from "@/lib/services/account/connect";
+import { publicOrigin } from "@/lib/http/public-origin";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm } from "@/lib/web/action-args";
 
 async function origin() {
-  const h = await headers();
-  return `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
+  return publicOrigin(await headers());
 }
 
 function fail(e: unknown, where: string): FormState {

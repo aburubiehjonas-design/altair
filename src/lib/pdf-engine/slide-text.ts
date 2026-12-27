@@ -13,7 +13,7 @@ import { raisedLines } from "./office-place";
 import { plainXml } from "./parse";
 import type { GridCell, PlacedWord } from "./rows";
 import { ruledTables, type Rule } from "./ruled";
-import { joinLines } from "./word-layout";
+import { fontOf, joinLines } from "./word-layout";
 
 const EMU = 12_700;
 /** Zones de texte d'une page au plus : au-delà, c'est un plan ou une carte, rendue telle quelle. */
@@ -29,13 +29,26 @@ const MOST_WORK = 2_000_000;
 /** Puce ou numéro en tête d'une ligne : un nouveau paragraphe. */
 const startsList = (text: string) => /^([•◦▪●○■□–—*·‣➢✓-]|\(?(\d{1,2}|[a-zA-Z])[.)])(\s|$)/.test(text);
 
+/** Puces reprises comme de vraies puces ; un tiret peut être un signe moins, il reste du texte. */
+const BULLET = /^[•◦▪●○■□‣➢✓·\uE000-\uF8FF]$/;
+/** Puces de Symbol et de Wingdings, écrites hors des caractères ordinaires. */
+const SYMBOLS: Record<string, string> = { "\uF0B7": "•", "\uF0A7": "▪", "\uF0D8": "➢", "\uF0FC": "✓" };
+const isMarker = (text: string) => BULLET.test(text) || (text.length <= 5 && startsList(text));
+
+/** Police à chasse fixe : du code, un relevé, un ticket ; et la puce « o » de Word, écrite en Courier. */
+const FIXED = /<a:latin typeface="[^"]*(Courier|Mono|Consolas|Menlo|Typewriter)/i;
+
 type Run = { props: string; text: string; size: number };
 /** Une ligne de texte, faite d'une ou de plusieurs zones collées. */
-type Line = { x0: number; y0: number; x1: number; y1: number; size: number; runs: Run[]; from: number[] };
+type Line = { x0: number; y0: number; x1: number; y1: number; size: number; runs: Run[]; from: number[]; head?: Head };
+/** Puce ou numéro posé à part, en retrait : `text` est le bord gauche du texte qui le suit. */
+type Head = { run: Run; text: number };
 type Stroke = Rule & { across: boolean; at0: number; look: string };
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const textOf = (l: Line) => l.runs.map((r) => r.text).join("");
+/** Bord gauche du texte, puce non comprise. */
+const inner = (l: Line) => l.head?.text ?? l.x0;
+const textOf = (l: Line) => (l.head ? `${l.head.run.text} ` : "") + l.runs.map((r) => r.text).join("");
 const num = (s: string, re: RegExp) => Number(re.exec(s)?.[1] ?? NaN);
 
 function boxAt(xml: string) {
@@ -84,12 +97,30 @@ function strokeOf(xml: string, at0: number): Stroke | null {
 }
 
 /** Morceaux d'une même ligne, coupés à un changement de police : « 25 m », « 2 », « par jour ». */
-function wholeLines(lines: Line[]): Line[] {
+function wholeLines(lines: Line[], down: Rule[]): Line[] {
   const out: Line[] = [];
+  /** Puce ou numéro seul, puis son texte sur la même ligne, sans trait de tableau entre les deux. */
+  const headOf = (mark: Line, l: Line): Run | null => {
+    const text = textOf(mark).trim();
+    const shift = l.x0 - mark.x0;
+    const round = text === "o" && FIXED.test(mark.runs[0]!.props);
+    if (mark.head || mark.runs.length > 1 || !(round || isMarker(text))) return null;
+    if (shift < (/^[–—*-]$/.test(text) ? (/^\s*\d/.test(textOf(l)) ? 0.9 : 0.6) : 0.4) * l.size || shift > 4 * l.size)
+      return null;
+    const middle = (l.y0 + l.y1) / 2;
+    if (middle < mark.y0 || middle > mark.y1) return null;
+    if (down.some((d) => d.at > mark.x0 && d.at < l.x0 + 1 && d.from < middle && d.to > middle)) return null;
+    return { ...mark.runs[0]!, text };
+  };
   const endsWithSpace = (l: Line) => /\s/.test(l.runs.at(-1)!.text.slice(-1));
   const startsWithSpace = (l: Line) => /\s/.test(l.runs[0]!.text.slice(0, 1));
   for (const l of lines) {
     const last = out.at(-1);
+    const run = last && headOf(last, l);
+    if (last && run) {
+      Object.assign(last, l, { x0: last.x0, head: { run, text: l.x0 }, from: [...last.from, ...l.from] });
+      continue;
+    }
     const [small, big] = last && last.size < l.size ? [last, l] : [l, last];
     const gap = last ? l.x0 - last.x1 : Infinity;
     const level = last ? Math.min(last.y1, l.y1) - Math.max(last.y0, l.y0) : 0;
@@ -138,19 +169,41 @@ const runsXml = (runs: Run[]) =>
     .join("");
 
 /** Lignes d'un même texte, mises bout à bout. */
-function flowed(lines: Line[]): Run[] {
+function flowed(lines: Line[], justified = false): Run[] {
   const runs: Run[] = [];
   for (const l of lines) {
-    const [last, next] = [runs.at(-1), l.runs[0]!];
-    const own = l.runs.map((r) => ({ ...r }));
+    const last = runs.at(-1);
+    // Texte justifié : LibreOffice double les espaces pour l'étirer ; PowerPoint l'étire lui-même.
+    const own = l.runs.map((r) => ({ ...r, text: justified ? r.text.replace(/ {2,}/g, " ") : r.text }));
     if (last) {
-      const j = joinLines(last.text.trimEnd(), next.text.trimStart());
+      const j = joinLines(last.text.trimEnd(), own[0]!.text.trimStart());
       last.text = j.before + j.glue;
-      own[0]!.text = next.text.trimStart();
+      own[0]!.text = own[0]!.text.trimStart();
     }
     runs.push(...own);
   }
   return runs;
+}
+
+/** Une ligne de la page, telle que le PDF la place. */
+export type Extent = { x0: number; x1: number; y0: number; y1: number };
+
+/** LibreOffice annonce la largeur des lettres dans sa police, sans l'étirement d'un texte justifié : la vraie vient du PDF. */
+function trueWidths(lines: Line[], page: Extent[]): void {
+  const at = new Map<number, Extent[]>();
+  for (const e of page) at.set(Math.round(e.y0 / 10), [...(at.get(Math.round(e.y0 / 10)) ?? []), e].slice(0, 200));
+  for (const l of lines) {
+    const row = Math.round(l.y0 / 10);
+    const real = [row - 1, row, row + 1]
+      .flatMap((k) => at.get(k) ?? [])
+      .find(
+        (e) =>
+          Math.min(Math.abs(e.x0 - l.x0), Math.abs(e.x0 - inner(l))) < 1.5 &&
+          Math.min(e.y1, l.y1) - Math.max(e.y0, l.y0) > 0.6 * (l.y1 - l.y0) &&
+          Math.abs(e.x1 - l.x1) < 0.15 * (l.x1 - l.x0),
+      );
+    if (real) l.x1 = real.x1;
+  }
 }
 
 type Block = { lines: Line[]; align: "l" | "ctr"; pitch: number };
@@ -164,8 +217,8 @@ function blocksOf(lines: Line[]): Block[] {
       const pitch = l.y0 - last.y0;
       if (Math.abs(last.size - l.size) > 0.3 || pitch < 0.9 * l.size || pitch > 1.75 * l.size) return false;
       if (b.lines.length > 1 && Math.abs(pitch - b.pitch) > 0.08 * l.size) return false;
-      const left = Math.abs(last.x0 - l.x0) < 1.5;
-      const center = Math.abs(middle(last) - middle(l)) < 1.5;
+      const left = Math.abs(b.lines[0]!.x0 - l.x0) < 1.5 || Math.abs(inner(last) - inner(l)) < 1.5;
+      const center = !last.head && !l.head && Math.abs(middle(last) - middle(l)) < 1.5;
       return b.lines.length > 1 ? (b.align === "l" ? left : center) : left || center;
     });
     const last = fits?.lines.at(-1);
@@ -174,7 +227,8 @@ function blocksOf(lines: Line[]): Block[] {
       continue;
     }
     if (fits.lines.length === 1) {
-      fits.align = Math.abs(last.x0 - l.x0) < 1.5 ? "l" : "ctr";
+      const left = Math.abs(last.x0 - l.x0) < 1.5 || Math.abs(inner(last) - inner(l)) < 1.5;
+      fits.align = left ? "l" : "ctr";
       fits.pitch = l.y0 - last.y0;
     }
     fits.lines.push(l);
@@ -182,17 +236,29 @@ function blocksOf(lines: Line[]): Block[] {
   return out;
 }
 
+/** Largeur du premier mot d'une ligne. */
+const firstWord = (l: Line) => {
+  const text = textOf(l).trim();
+  return (text.split(" ")[0]!.length / Math.max(1, text.length)) * (l.x1 - l.x0);
+};
+
 /** Une phrase continue à la ligne quand le premier mot de la suivante n'y tenait pas. */
 function paragraphsOf(b: Block): Line[][] {
   const left = Math.min(...b.lines.map((l) => l.x0));
-  const width = Math.max(...b.lines.map((l) => l.x1)) - left;
+  const right = Math.max(...b.lines.map((l) => l.x1));
+  const width = right - left;
   const out: Line[][] = [];
   b.lines.forEach((l, i) => {
     const prev = b.lines[i - 1];
     const text = textOf(l).trim();
-    const word = (text.split(" ")[0]!.length / Math.max(1, text.length)) * (l.x1 - l.x0);
-    const room = prev ? width - (prev.x1 - prev.x0) : Infinity;
-    if (!prev || room > word + 0.06 * width || startsList(text)) out.push([l]);
+    const word = firstWord(l);
+    const room = !prev ? Infinity : b.align === "l" ? right - prev.x1 : width - (prev.x1 - prev.x0);
+    const apart = prev && b.align === "l" && Math.abs(inner(prev) - l.x0) >= 1.5;
+    // Après un point, une majuscule qui tenait sur la ligne du dessus ouvre un paragraphe.
+    const ends = prev && /[.?!:]$/.test(textOf(prev).trim()) && /^[\p{Lu}\d]/u.test(text);
+    // Chasse fixe : chaque ligne compte.
+    const fixed = l.runs.some((r) => FIXED.test(r.props));
+    if (!prev || apart || fixed || room > word + (ends ? 0.02 : 0.06) * width || startsList(text)) out.push([l]);
     else out.at(-1)!.push(l);
   });
   return out;
@@ -200,21 +266,50 @@ function paragraphsOf(b: Block): Line[][] {
 
 const emu = (pt: number) => Math.round(pt * EMU);
 
+/** Un paragraphe ; une puce ou un numéro garde son retrait, et la puce se prolonge à la ligne suivante quand on écrit. */
+function paraXml(lines: Line[], x0: number, algn: string, spacing: string): string {
+  const { head, size } = lines[0]!;
+  const runs = flowed(lines, algn === "just");
+  const text = algn !== "ctr" && algn !== "r" ? inner(lines[0]!) - x0 : 0;
+  if (!head)
+    return `<a:p><a:pPr marL="${text > 1.5 ? emu(text) : 0}" indent="0" algn="${algn}">${spacing}</a:pPr>${runsXml(runs)}</a:p>`;
+  const place = `marL="${emu(text)}" indent="${emu(lines[0]!.x0 - head.text)}" algn="${algn}"`;
+  const mark = head.run.text;
+  if (!BULLET.test(mark) && mark !== "o")
+    return `<a:p><a:pPr ${place}>${spacing}</a:pPr>${runsXml([{ ...head.run, text: `${mark}\t` }, ...runs])}</a:p>`;
+  const char = SYMBOLS[mark] ?? mark;
+  const color = [...balises(head.run.props, "a:solidFill")][0]?.contenu;
+  const font = char === mark ? /<a:latin typeface="([^"]*)"/.exec(head.run.props)?.[1] : "Arial";
+  const share = Math.min(400_000, Math.max(25_000, Math.round((head.run.size / size) * 100) * 1000));
+  const look = `${color ? `<a:buClr>${color}</a:buClr>` : ""}<a:buSzPct val="${share}"/>${font ? `<a:buFont typeface="${font}"/>` : ""}`;
+  return `<a:p><a:pPr ${place}>${spacing}${look}<a:buChar char="${esc(char)}"/></a:pPr>${runsXml(runs)}</a:p>`;
+}
+
 function blockXml(b: Block, id: number): string {
   const x0 = Math.min(...b.lines.map((l) => l.x0));
   const x1 = Math.max(...b.lines.map((l) => l.x1));
   const [first, last] = [b.lines[0]!, b.lines.at(-1)!];
   // Une hauteur de ligne fixe place le blanc au-dessus du texte : la zone remonte d'autant.
   const y0 = first.y0 - Math.max(0, b.pitch - (first.y1 - first.y0));
-  // Un rien de largeur en plus : le dernier mot de la ligne la plus longue ne passe pas en dessous.
-  const spare = 1;
-  const [x, w] = b.align === "l" ? [x0, x1 - x0 + spare] : [x0 - spare / 2, x1 - x0 + spare];
   const parts = paragraphsOf(b);
+  const right = Math.max(...b.lines.map((l) => l.x1));
+  // Texte justifié : toutes ses lignes, sauf la dernière, finissent au même bord.
+  const flush = (p: Line[]) => b.align === "l" && p.length > 2 && p.slice(0, -1).every((l) => right - l.x1 < 1);
+  // Un peu de largeur en plus, sans que le mot suivant d'aucune ligne n'y tienne : une police un rien plus large ne renvoie
+  // pas le dernier mot en dessous.
+  const next = parts.flatMap((p) =>
+    p
+      .slice(1)
+      .map(
+        (l, i) => p[i]!.x1 - p[i]!.x0 + 0.25 * l.size + firstWord(l) - (b.align === "l" ? right - p[i]!.x0 : x1 - x0),
+      ),
+  );
+  const spare = parts.some(flush) ? 1 : Math.max(1, Math.min(first.size, ...next.map((v) => v / 2)));
+  const [x, w] = b.align === "l" ? [x0, x1 - x0 + spare] : [x0 - spare / 2, x1 - x0 + spare];
   const wrap = parts.every((p) => p.length === 1) ? "none" : "square";
   const paras = parts
-    .map(
-      (p) =>
-        `<a:p><a:pPr algn="${b.align}"><a:lnSpc><a:spcPts val="${Math.round(b.pitch * 100)}"/></a:lnSpc></a:pPr>${runsXml(flowed(p))}</a:p>`,
+    .map((p) =>
+      paraXml(p, x0, flush(p) ? "just" : b.align, `<a:lnSpc><a:spcPts val="${Math.round(b.pitch * 100)}"/></a:lnSpc>`),
     )
     .join("");
   return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Texte ${id}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="${emu(x)}" y="${emu(y0)}"/><a:ext cx="${emu(w)}" cy="${emu(last.y1 - y0)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap="${wrap}" lIns="0" rIns="0" tIns="0" bIns="0" anchor="t"><a:noAutofit/></a:bodyPr>${paras}</p:txBody></p:sp>`;
@@ -249,14 +344,20 @@ function tableXml(g: Grid, lines: Map<PlacedWord, Line>, strokes: Stroke[], id: 
       if (own.some((l) => l.x0 < x0 - 1 || l.x1 > x1 + 1)) return null;
       const block = blocksOf(own);
       const [left, right] = [Math.min(...own.map((l) => l.x0)) - x0, x1 - Math.max(...own.map((l) => l.x1))];
-      const algn = own.length && Math.abs(left - right) < 2 && left > 6 ? "ctr" : right < left / 2 ? "r" : "l";
+      const algn = own.some((l) => l.head)
+        ? "l"
+        : own.length && Math.abs(left - right) < 2 && left > 6
+          ? "ctr"
+          : right < left / 2
+            ? "r"
+            : "l";
       const tall = block[0]?.pitch ?? 0;
       const spacing = tall
         ? `<a:lnSpc><a:spcPts val="${Math.round(tall * 100)}"/></a:lnSpc>`
         : '<a:lnSpc><a:spcPct val="100000"/></a:lnSpc>';
       const paras = block
         .flatMap(paragraphsOf)
-        .map((p) => `<a:p><a:pPr algn="${algn}">${spacing}</a:pPr>${runsXml(flowed(p))}</a:p>`)
+        .map((p) => paraXml(p, Math.min(...own.map((l) => l.x0)), algn, spacing))
         .join("");
       const top = own.length ? Math.max(0, own[0]!.y0 - row.y0) : 0;
       const [mid, height] = [(x0 + x1) / 2, (row.y0 + row.y1) / 2];
@@ -287,14 +388,21 @@ function tableXml(g: Grid, lines: Map<PlacedWord, Line>, strokes: Stroke[], id: 
 export function editableSlide(
   xml: string,
   room = MOST_WORK,
+  page: Extent[] = [],
 ): { xml: string; tables: number; merged: number; work: number; left?: boolean } {
   const same = { xml, tables: 0, merged: 0, work: 0 };
   const shapes = [...balises(xml, "p:sp")];
   // Formes groupées ou tournées ensemble : leurs positions ne sont pas celles de la page.
   if (shapes.length > MOST_BOXES || xml.includes("<p:grpSp>")) return same;
   const raw = shapes.map((s) => xml.slice(s.debut, s.fin));
-  const lines = wholeLines(raw.flatMap((s, i) => lineOf(s, i) ?? []));
   const strokes = raw.flatMap((s, i) => strokeOf(s, i) ?? []);
+  const down = strokes.filter((s) => !s.across);
+  // Page couverte de traits : c'est un plan, aucune puce n'y est cherchée.
+  const lines = wholeLines(
+    raw.flatMap((s, i) => lineOf(s, i) ?? []),
+    down.length <= MOST_STROKES ? down : [{ at: 0, from: -Infinity, to: Infinity }],
+  );
+  trueWidths(lines, page);
   let id = Math.max(0, ...[...xml.matchAll(/<p:cNvPr id="(\d+)"/g)].map((m) => Number(m[1])));
   const gone = new Set<number>();
   const added = new Map<number, string>();
@@ -307,7 +415,7 @@ export function editableSlide(
   const words = new Map(
     lines.map((l) => [{ x0: l.x0, y0: l.y0, x1: l.x1, y1: l.y1, text: textOf(l).trim() || "·" }, l] as const),
   );
-  const rules = { across: strokes.filter((s) => s.across), down: strokes.filter((s) => !s.across) };
+  const rules = { across: strokes.filter((s) => s.across), down };
   const held = new Set<Line>();
   let [tables, work] = [0, 0];
   const ruled = rules.down.length > 0 && Math.max(rules.down.length, rules.across.length) <= MOST_STROKES;
@@ -352,18 +460,48 @@ export function editableSlide(
   return { xml: out + xml.slice(at), tables, merged: count, work };
 }
 
-/** Présentation entière, une diapositive à la fois. null si rien n'y était à réunir ; `left` : diapositives trop chargées. */
-export const editableSlides = (file: Uint8Array) => parMorceaux(everySlide(file));
+/**
+ * Polices nommées comme dans Office : « Inter-Regular » ou « NimbusRoman-Italic » ne s'y trouvent pas, le texte était
+ * montré dans une police de secours et perdait son italique. Règle pure.
+ */
+export function officeFonts(xml: string): string {
+  let out = "";
+  let from = 0;
+  for (const r of balises(xml, "a:rPr")) {
+    const props = xml.slice(r.debut, r.fin);
+    const name = plainXml(/<a:latin typeface="([^"]*)"/.exec(props)?.[1] ?? "");
+    if (!name || name.includes(" ")) continue;
+    const { font, bold, italic } = fontOf(name);
+    const flags =
+      (bold && !/^<a:rPr[^>]* b=/.test(props) ? ' b="1"' : "") +
+      (italic && !/^<a:rPr[^>]* i=/.test(props) ? ' i="1"' : "");
+    const named = props
+      .replace(/(<a:(?:latin|ea|cs) typeface=")([^"]*)"/g, (all, tag: string, given: string) =>
+        plainXml(given) === name ? `${tag}${esc(font).replace(/"/g, "&quot;")}"` : all,
+      )
+      .replace("<a:rPr", () => `<a:rPr${flags}`);
+    if (named === props) continue;
+    out += xml.slice(from, r.debut) + named;
+    from = r.fin;
+  }
+  return from ? out + xml.slice(from) : xml;
+}
 
-function* everySlide(file: Uint8Array): Morceaux<{ file: Uint8Array; tables: number; left: number } | null> {
+/** Présentation entière, une diapositive à la fois. null si rien n'y était à réunir ; `left` : diapositives trop chargées. */
+export const editableSlides = (file: Uint8Array, pages: Extent[][] = []) => parMorceaux(everySlide(file, pages));
+
+function* everySlide(
+  file: Uint8Array,
+  pages: Extent[][],
+): Morceaux<{ file: Uint8Array; tables: number; left: number } | null> {
   const files = openZip(file);
   let [tables, merged, work, left, moved] = [0, 0, 0, 0, 0];
   for (const name of Object.keys(files).filter((f) => /^ppt\/slides\/slide\d+\.xml$/.test(f))) {
     yield;
     const given = strFromU8(files[name]!);
-    const placed = raisedLines(given);
+    const placed = officeFonts(raisedLines(given));
     if (placed !== given) moved++;
-    const slide = editableSlide(placed, MOST_WORK - work);
+    const slide = editableSlide(placed, MOST_WORK - work, pages[Number(/\d+/.exec(name)![0]) - 1]);
     if (slide.left) left++;
     if (!slide.tables && !slide.merged && placed === given) continue;
     tables += slide.tables;

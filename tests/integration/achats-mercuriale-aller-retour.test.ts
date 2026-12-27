@@ -9,7 +9,7 @@ import { applyPriceList, previewPriceList } from "@/lib/services/purchasing/pric
 import { createProduct } from "@/lib/services/purchasing/products";
 import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases-commun";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
-import { listAllOffers, saveOffer } from "@/lib/services/purchasing/supplier-offers";
+import { listAllOffers, offerPricesFor, saveOffer } from "@/lib/services/purchasing/supplier-offers";
 import { csvTable } from "@/lib/web/csv";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -122,5 +122,40 @@ describe("Mercuriale exportée puis réimportée (C03-274, C03-275)", () => {
       if (["heure", "forfait"].includes(unit)) expect([unit, got.doubt]).toEqual([unit, true]);
       else expect([unit, got.price]).toEqual([unit, "9.6"]);
     }
+  });
+
+  it("le colis du fournisseur suit sa mercuriale, son nom reste (CMD-319)", async () => {
+    const p = await createProduct(A.ctx, { name: "Limonade test", unit: "bouteille", category: "beverage" });
+    await saveOffer(A.ctx, {
+      itemId: p.id,
+      supplierId: supA,
+      supplierRef: "L6",
+      priceHt: "1",
+      contentQuantity: "1",
+      contentUnit: "bouteille",
+      priceMode: "unite",
+      packCount: "6",
+      packLabel: "Caisse de 6",
+      priceDate: "2026-12-01",
+    });
+    const pack = async () => {
+      const o = (await offerPricesFor(A.ctx, supA, [{ id: p.id, unit: "bouteille", supplierRef: "L6" }])).get(p.id)!;
+      return [o.price, o.packSize, o.packLabel];
+    };
+    const apply = (line: object, basis: "unit" | "pack", effectiveDate = today) =>
+      applyPriceList(A.ctx, supA, {
+        fileName: "l.csv",
+        effectiveDate,
+        basis,
+        lines: [{ itemId: p.id, priceHt: "1.1", ref: "L6", ...line }],
+      });
+    await apply({}, "unit");
+    expect(await pack()).toEqual(["1.100000", "6.0000", "Caisse de 6"]);
+    await apply({ offerPriceHt: "13.2", offerPackSize: "12", offerPackLabel: "Caisse de 12" }, "pack");
+    expect(await pack()).toEqual(["1.100000", "12.0000", "Caisse de 12"]);
+    // Même colis, nom absent du fichier : le nom connu reste. Une mercuriale plus ancienne ne change rien.
+    await apply({ offerPriceHt: "13.2", offerPackSize: "12" }, "pack");
+    await apply({ offerPriceHt: "6", offerPackSize: "6", priceHt: "1" }, "pack", "2026-11-01");
+    expect(await pack()).toEqual(["1.100000", "12.0000", "Caisse de 12"]);
   });
 });
