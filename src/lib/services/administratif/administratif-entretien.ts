@@ -5,11 +5,14 @@
  */
 import { chacun } from "@/lib/ops/chacun";
 import { and, asc, eq, gt, gte, isNull, lte, ne, sql } from "drizzle-orm";
+import { allFor } from "@/lib/db/concurrency";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { TodoTask } from "@/lib/home/todo";
 import { addDays } from "@/lib/team/planning";
 import { servicesToPlan } from "@/lib/services/compliance/maintenance";
+import { plannedVisits } from "@/lib/services/compliance/maintenance-passages";
+import { dayWords, visitMoment } from "@/lib/maintenance/passage";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { dispatchNotification, settleNotifications, unreadReminders } from "@/lib/services/core/notification-center";
 import {
@@ -39,7 +42,17 @@ const INVOICE_DAYS = 14;
 const LONG_DAYS = 30;
 
 export interface MaintenanceReminder {
-  key: "bloquantes" | "a-prendre" | "qui-dure" | "devis" | "factures" | "entretiens" | "a-prevoir" | "garanties";
+  key:
+    | "bloquantes"
+    | "a-prendre"
+    | "qui-dure"
+    | "devis"
+    | "factures"
+    | "entretiens"
+    | "a-prevoir"
+    | "garanties"
+    | "passages"
+    | "a-noter";
   title: string;
   detail: string;
   late: boolean;
@@ -60,7 +73,7 @@ async function remindersOf(
 ): Promise<MaintenanceReminder[]> {
   const old = (d: Date) => !o.before || d <= o.before;
   const repairedBefore = new Date(Date.parse(`${today}T12:00:00Z`) - INVOICE_DAYS * DAY);
-  const [issues, quotes, unbilled, services, warranties] = await Promise.all([
+  const [issues, quotes, unbilled, services, warranties, inUse] = await Promise.all([
     o.follow
       ? dbx
           .select({
@@ -136,6 +149,30 @@ async function remindersOf(
           )
           .orderBy(asc(E.warrantyUntil))
       : [],
+    o.follow
+      ? dbx
+          .select({ id: E.id, name: E.name })
+          .from(E)
+          .where(
+            and(eq(E.organizationId, organizationId), eq(E.establishmentId, establishmentId), isNull(E.archivedAt)),
+          )
+      : [],
+  ]);
+  const [issueVisits, serviceVisits] = await allFor(dbx, [
+    () =>
+      plannedVisits(
+        organizationId,
+        "maintenance_issue",
+        issues.map((i) => i.id),
+        dbx,
+      ),
+    () =>
+      plannedVisits(
+        organizationId,
+        "equipment",
+        inUse.map((e) => e.id),
+        dbx,
+      ),
   ]);
   const list = `/administratif/pannes?e=${establishmentId}`;
   const out: MaintenanceReminder[] = [];
@@ -151,7 +188,7 @@ async function remindersOf(
     out.push({
       key,
       title: rows.length > 1 ? `${rows.length} ${many}` : `${one} : ${first.equipment}`,
-      detail: rows.length > 1 ? names(rows.map((r) => r.equipment)) : first.detail,
+      detail: rows.length > 1 ? names([...new Set(rows.map((r) => r.equipment))]) : first.detail,
       href: rows.length > 1 ? list : first.href,
       ...rest,
     });
@@ -160,7 +197,8 @@ async function remindersOf(
     .filter((i) => old(i.at))
     .map((i) => ({
       ...i,
-      detail: `${i.title}, signalée le ${fr(todayParis(i.at))}`,
+      visit: issueVisits.get(i.id),
+      detail: `${i.title}, ${issueVisits.has(i.id) ? `dépanneur attendu ${dayWords(issueVisits.get(i.id)!)}` : `signalée le ${fr(todayParis(i.at))}`}`,
       href: `/maintenance/pannes/${i.id}`,
     }));
   add(
@@ -172,7 +210,7 @@ async function remindersOf(
   );
   add(
     "a-prendre",
-    waiting.filter((i) => i.severity !== "bloquant" && i.status === "ouvert"),
+    waiting.filter((i) => i.severity !== "bloquant" && i.status === "ouvert" && !i.visit),
     "Panne à prendre en charge",
     "pannes à prendre en charge",
     { late: false, date: null, action: "Suivre" },
@@ -180,11 +218,43 @@ async function remindersOf(
   const longAgo = todayParis(new Date(Date.parse(`${today}T12:00:00Z`) - LONG_DAYS * DAY));
   add(
     "qui-dure",
-    waiting.filter((i) => i.severity !== "bloquant" && i.status === "en_cours" && todayParis(i.at) <= longAgo),
+    waiting.filter(
+      (i) => i.severity !== "bloquant" && i.status === "en_cours" && !i.visit && todayParis(i.at) <= longAgo,
+    ),
     "Panne qui dure",
     "pannes durent depuis plus d'un mois",
     { late: false, date: null, action: "Suivre" },
   );
+  // Un rendez-vous pris remplace « à prendre en charge » et « appeler » : la veille et le jour même, il est annoncé ; passé sans
+  // rien de noté, il est demandé (C06-211, C06-212). La cloche, une fois par semaine, ne dit que ce qui reste à noter.
+  const visits = [
+    ...issues.flatMap((i) => {
+      const on = issueVisits.get(i.id);
+      return on ? [{ equipment: i.equipment, on, what: i.title, href: `/maintenance/pannes/${i.id}` }] : [];
+    }),
+    ...inUse.flatMap((e) => {
+      const on = serviceVisits.get(e.id);
+      return on
+        ? [{ equipment: e.name, on, what: "entretien", href: `/administratif/pannes/${e.id}?noter=1#interventions` }]
+        : [];
+    }),
+  ].sort((a, b) => a.on.localeCompare(b.on));
+  for (const moment of o.before ? (["passe"] as const) : (["proche", "passe"] as const)) {
+    const mine = visits.filter((v) => visitMoment(v.on, today) === moment);
+    const near = moment === "proche";
+    add(
+      near ? "passages" : "a-noter",
+      mine.map((v) => ({
+        ...v,
+        detail: near
+          ? `${v.on === today ? "aujourd'hui" : "demain"}, ${v.what}`
+          : `${v.what}, prévu ${dayWords(v.on)} : notez ce qui a été fait, ou la nouvelle date`,
+      })),
+      near ? "Dépanneur attendu" : "Passage à noter",
+      near ? "passages de dépanneur aujourd'hui ou demain" : "passages de dépanneur à noter",
+      { late: false, date: mine[0]?.on ?? null, action: near ? "Voir" : "Noter" },
+    );
+  }
   // Une panne peut avoir plusieurs devis : elle ne compte qu'une fois.
   const byIssue = new Map<string, string[]>();
   const pending = quotes.filter((q) => old(q.at));
@@ -212,7 +282,7 @@ async function remindersOf(
     { late: false, date: null, action: "Déposer" },
   );
   for (const late of [true, false]) {
-    const mine = services.filter((s) => s.late === late);
+    const mine = services.filter((s) => s.late === late && !serviceVisits.has(s.id));
     add(
       late ? "entretiens" : "a-prevoir",
       mine.map((s) => ({
