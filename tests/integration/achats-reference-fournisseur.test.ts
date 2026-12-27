@@ -5,6 +5,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createProduct, updateProduct } from "@/lib/services/purchasing/products";
 import { archiveOffer, saveOffer } from "@/lib/services/purchasing/supplier-offers";
+import { applyPriceList } from "@/lib/services/purchasing/price-import";
 import { createOrder, saveOrderDraft } from "@/lib/services/purchasing/orders";
 import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { deleteSuppliers, previewSupplierDeletion } from "@/lib/services/purchasing/supplier-deletion";
@@ -68,6 +69,23 @@ describe("Référence du fournisseur sur les bons et les avoirs", () => {
     const { id } = await offer(poire, metro, "M-20");
     await archiveOffer(A.ctx, id);
     expect(await orderRef(primeur, poire)).toBeNull();
+  });
+
+  it("CMD-342 : fiche vidée avant la correction, l'ancienne référence ne part pas ; l'import met la sienne", async () => {
+    const cassis = await product("Cassis", metro, "M-21");
+    const { id } = await offer(cassis, metro, "M-21");
+    await archiveOffer(A.ctx, id);
+    // État laissé par les versions d'avant : plus de fournisseur, mais sa référence toujours là.
+    await db.update(schema.purchaseItems).set({ supplierRef: "M-21" }).where(eq(schema.purchaseItems.id, cassis));
+    expect(await orderRef(primeur, cassis)).toBeNull();
+    expect(await orderRef(metro, cassis)).toBe("M-21");
+    await applyPriceList(A.ctx, primeur, {
+      fileName: "tarif.csv",
+      basis: "unit",
+      effectiveDate: "2026-12-01",
+      lines: [{ itemId: cassis, priceHt: "3", ref: "P-21" }],
+    });
+    expect([await sheetRef(cassis), await orderRef(primeur, cassis)]).toEqual(["P-21", "P-21"]);
   });
 
   it("CMD-340 : nouveau fournisseur habituel, la référence de l'ancien ne suit pas ; une référence retapée reste", async () => {
