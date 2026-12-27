@@ -37,7 +37,7 @@ export function embaucheDemandee(texte: string): Embauche | null {
     !horaire &&
     !smic &&
     !h &&
-    !/(?<= |^)(?:nouve\w+|embauche\w*|recrut\w*|temps plein|plein temps)(?= |$)/.test(texte)
+    !/(?<= |^)(?:nouve\w+|embauche\w*|recrut\w*|temps plein|plein temps|(?:en|de) plus)(?= |$)/.test(texte)
   )
     return null;
   return {

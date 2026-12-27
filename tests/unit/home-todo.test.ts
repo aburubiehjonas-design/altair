@@ -377,14 +377,28 @@ describe("ordre selon le moment de la journée (UX-35)", () => {
     ]);
     expect(dayMoment(12).label).toBe("Trié pour le service du midi : HACCP et équipe d'abord");
     // Une urgence passe avant l'ordre du moment : la phrase ne dit plus « équipe et finance d'abord » (C08-201).
-    expect(momentText(dayMoment(12), false)).toBe(dayMoment(12).label);
-    expect([8, 12, 16, 20, 23].map((h) => momentText(dayMoment(h), true))).toEqual([
+    const liste = (...modules: TodoTask["module"][]) =>
+      modules.map((module) => ({ module, level: "semaine" as const }));
+    const tous = liste("achats", "haccp", "rh", "finance", "administratif", "marketing");
+    expect(momentText(dayMoment(12), false, tous)).toBe(dayMoment(12).label);
+    expect([8, 12, 16, 20, 23].map((h) => momentText(dayMoment(h), true, tous))).toEqual([
       "Urgences, puis réceptions et relevés",
       "Urgences, puis HACCP et équipe",
       "Urgences, puis équipe et finance",
       "Urgences, puis HACCP et équipe",
       "Urgences, puis équipe et finance",
     ]);
+    // Seuls les modules de la liste sont nommés (C08-229).
+    expect(momentText(dayMoment(16), false, liste("achats", "administratif"))).toBe(
+      "Trié pour l'après-midi : administratif d'abord",
+    );
+    expect(momentText(dayMoment(16), true, liste("finance", "administratif"))).toBe("Urgences, puis finance");
+    expect(momentText(dayMoment(8), false, liste("haccp", "administratif"))).toBe(
+      "Trié pour le matin : relevés d'abord",
+    );
+    expect(momentText(dayMoment(12), true, [{ module: "rh", level: "urgent" }, ...liste("marketing", "achats")])).toBe(
+      "Urgences, puis achats",
+    );
   });
 
   it("le matin : réceptions et relevés d'abord ; pendant le service : HACCP et équipe ; l'après-midi : équipe et finance", () => {

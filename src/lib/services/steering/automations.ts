@@ -44,7 +44,7 @@ import { dueFollowUps } from "@/lib/services/marketing/commercial";
 import { leadHref } from "@/lib/commercial/rules";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
-import { dispatchNotification, leavePlan } from "@/lib/services/core/notification-center";
+import { dispatchNotification, leavePlan, settleNotifications } from "@/lib/services/core/notification-center";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireAllEstablishments, requireEstablishment } from "@/lib/services/core/scope";
 import {
@@ -685,14 +685,38 @@ async function queueForApproval(
         .returning({ id: schema.automationApprovals.id });
       added += ins.length;
     }
-    if (added)
+    if (added) {
+      // Le nouveau message compte tout ce qui attend pour cette règle et remplace le précédent, encore non lu (C16-216).
+      const A = schema.automationApprovals;
+      const mine = and(eq(A.ruleId, rule.id), eq(A.approverId, approver.userId), eq(A.status, "pending"));
+      const waiting = await tx.$count(A, mine);
+      const title = (n: number) => `${rule.name} : ${pluriel(n, "situation")} à valider`;
+      const before = await tx
+        .selectDistinct({ title: schema.notifications.title })
+        .from(schema.notifications)
+        .where(
+          and(
+            eq(schema.notifications.organizationId, organizationId),
+            eq(schema.notifications.userId, approver.userId),
+            eq(schema.notifications.kind, "automatisation_a_valider"),
+            isNull(schema.notifications.readAt),
+          ),
+        );
+      for (const b of before)
+        if (b.title.startsWith(`${rule.name} : `.slice(0, 200)))
+          await settleNotifications(tx, organizationId, {
+            kinds: ["automatisation_a_valider"],
+            title: b.title,
+            userIds: [approver.userId],
+          });
       await dispatchNotification(tx, organizationId, [approver.userId], {
         category: "validations",
         kind: "automatisation_a_valider",
-        title: `${rule.name} : ${pluriel(added, "situation")} à valider`,
+        title: title(waiting),
         body: `Validez pour prévenir ${pluriel(rule.recipientIds.length, "personne")}, ou refusez avec un motif.`,
         href: "/automatisations/validations",
       });
+    }
     return added;
   });
 }

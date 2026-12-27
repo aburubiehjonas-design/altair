@@ -299,7 +299,15 @@ function AnalyseView({ data }: { data: { info: PdfInspection; signatures: { sign
       />
       <Row k="Champs de formulaire" v={i.formFields} />
       <Row k="Signets" v={i.outlines} />
-      <Row k="Pièces jointes" v={i.attachments.length ? i.attachments.slice(0, 5).join(", ") : "Aucune"} />
+      <Row
+        k="Pièces jointes"
+        v={
+          i.attachments.length
+            ? i.attachments.slice(0, 5).join(", ") +
+              (i.attachments.length > 5 ? ` et ${pluriel(i.attachments.length - 5, "autre")}` : "")
+            : "Aucune"
+        }
+      />
       <Row k="Contenu actif" v={active.length ? <Badge tone="warning">{active.join(", ")}</Badge> : "Aucun"} />
       <Row
         k="Structure"

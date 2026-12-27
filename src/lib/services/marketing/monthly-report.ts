@@ -250,29 +250,32 @@ export async function setMonthlyReport(
     .from(RS)
     .where(and(eq(RS.organizationId, ctx.organizationId), eq(RS.establishmentId, est.id)));
   const by = on ? ctx.userId : null;
-  await dbx.transaction(async (tx) => {
-    await tx
-      .insert(RS)
-      .values({
-        establishmentId: est.id,
+  // Page restée ouverte : le résumé est passé à un collègue depuis, l'arrêter ici l'en privait sans rien lui dire.
+  const colleague = !on && !!before?.by && before.by !== ctx.userId;
+  if (!colleague)
+    await dbx.transaction(async (tx) => {
+      await tx
+        .insert(RS)
+        .values({
+          establishmentId: est.id,
+          organizationId: ctx.organizationId,
+          monthlyReportBy: by,
+          updatedBy: ctx.userId,
+        })
+        .onConflictDoUpdate({
+          target: RS.establishmentId,
+          set: { monthlyReportBy: by, updatedBy: ctx.userId, updatedAt: new Date() },
+        });
+      await writeAudit(tx, {
         organizationId: ctx.organizationId,
-        monthlyReportBy: by,
-        updatedBy: ctx.userId,
-      })
-      .onConflictDoUpdate({
-        target: RS.establishmentId,
-        set: { monthlyReportBy: by, updatedBy: ctx.userId, updatedAt: new Date() },
+        userId: ctx.userId,
+        action: "marketing.monthly_report_setting",
+        entityType: "establishment",
+        entityId: est.id,
+        before: { monthlyReportBy: before?.by ?? null },
+        after: { monthlyReportBy: by },
       });
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "marketing.monthly_report_setting",
-      entityType: "establishment",
-      entityId: est.id,
-      before: { monthlyReportBy: before?.by ?? null },
-      after: { monthlyReportBy: by },
     });
-  });
   const today = todayParis(now),
     month = previousMonth(today.slice(0, 7));
   const hhmm = parisTime(now);

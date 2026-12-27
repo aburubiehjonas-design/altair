@@ -75,7 +75,7 @@ const RYTHME = new RegExp(
   "(?<= |^)(?:combien|nombre|ventes?) (?:de |d |des )((?!(?:ca|ventes?|euros?|fois|chiffres?|kilos?|litres?|argent|semaines?|mois|produits?|plats? vendus|articles?|services?|recettes?)(?= |$))[a-z]{3,}(?: (?:de |du |des |d |au |aux |a la )?(?!par |vendu|je |on |nous |en |se )[a-z]+)?) (?:(?:vendue?s?|je|on|nous|vends?|vendons|en moyenne) )*par (semaine|mois)(?= |$)",
 );
 const COUVRIR = ici(
-  "(?:payer|couvrir|rembourser|financer) (?:mon |le |la |l |mes |les |ma )?(loyers?|electricite|energie|gaz|eau|assurances?|telephone|internet|credit|emprunt|comptable|honoraires|publicite)",
+  "(?:payer|couvrir|rembourser|financer) (?:mon |le |la |l |mes |les |ma )?(loyers?|electricite|energie|gaz|eau|assurances?|telephone|internet|credit|emprunt|comptable|honoraires|publicite|salaires)",
 );
 
 /** « Combien de tables à plus de 200 € » : une table servie, c'est un ticket. */
@@ -354,7 +354,8 @@ export function calculDemande(
       (FAMILLE_SEULE.test(texte) && (VENTES.test(texte) || (!/nourriture/.test(texte) && !!periode))))
   )
     return { genre: "familles", parClient: false, alcool };
-  if (SEMAINES.test(texte)) {
+  // « Quelle sera ma plus mauvaise semaine ? » : l'avenir, que ce compte des semaines passées ne donne pas.
+  if (SEMAINES.test(texte) && !/(?<= |^)(?:sera|seront|a venir)(?= |$)/.test(texte)) {
     // « Combien de beurre je consomme par semaine » ne parle pas des ventes.
     if (!autre && !/(?<= |^)(?:consomm\w*|utilis\w*|kilos?|litres?)(?= |$)/.test(texte))
       return { genre: "semaines", mesure: "ca" };

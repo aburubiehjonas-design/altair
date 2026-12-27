@@ -108,7 +108,7 @@ export const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<
   prime_cost: finance.primeCost,
   // « Marge sur le café gourmand » : la fiche du plat, et non la marge de tout le restaurant.
   marge: (d) => (platDemande(d.texte) && sujetOuvert(d, "plats") ? terrain.plats(d) : finance.marge(d)),
-  resultat: finance.resultat,
+  resultat: async (d) => (await finance.resultatAVenir(d)) ?? finance.resultat(d),
   charges: finance.charges,
   tresorerie: finance.tresorerie,
   a_payer: finance.aPayer,
@@ -148,7 +148,8 @@ export const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<
         ? achats.coutRecette(d)
         : terrain.plats(d),
   equipe_jour: async (d) =>
-    demandeAlertesPlanning(d.texte)
+    (await rh.parPoste(d)) ??
+    (demandeAlertesPlanning(d.texte)
       ? personne.alertesPlanning(d)
       : demandeDeparts(d.texte)
         ? rh.departs(d)
@@ -166,7 +167,7 @@ export const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<
                     ? presence.repos(d)
                     : demandeEffectif(d.texte)
                       ? rh.effectif(d)
-                      : ((await presence.horairesDe(d)) ?? terrain.equipeJour(d)),
+                      : ((await presence.horairesDe(d)) ?? terrain.equipeJour(d))),
   absences: async (d) =>
     (demandeReposDe(d.texte) ? await personne.reposDe(d) : null) ??
     (demandeCongesPris(d.texte) ? await rh.congesPris(d) : null) ??

@@ -175,7 +175,13 @@ describe("Mon espace : corriger une demande déjà envoyée", () => {
   it("deux demandes d'absence en attente ne se chevauchent pas, sauf matin et après-midi", async () => {
     const absence = (v: Record<string, string>) =>
       requestMyAbsenceAction(null as never, form({ kind: "conge_paye", ...v }));
-    expect(await absence({ startDate: future(50), endDate: future(54) })).toMatchObject({ status: "success" });
+    const fr = (d: string) => d.split("-").reverse().join("/");
+    // Les dates demandées sont redites, et une année tapée de travers est refusée (tour 79).
+    expect(await absence({ startDate: future(50), endDate: future(54) })).toEqual({
+      status: "success",
+      message: `Demande envoyée à votre responsable : Congé payé du ${fr(future(50))} au ${fr(future(54))}.`,
+    });
+    expect(await absence({ startDate: future(800) })).toMatchObject({ status: "error", message: /vérifiez l'année/ });
     expect(await absence({ startDate: future(52), endDate: future(56) })).toMatchObject({
       status: "error",
       message: /couvre déjà ces jours \(Congé payé du .* annulez-la d'abord/,
@@ -239,6 +245,16 @@ describe("Mon espace : saisies refusées avec un message clair", () => {
     expect(e!.phone?.replace(/\D/g, "")).toMatch(/600000000$/);
     const days = Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((d) => [`s${d}`, "disponible"]));
     expect(await saveMyAvailabilityAction(null as never, form(days))).toMatchObject({ status: "success" });
+    // Rien de changé : le responsable n'est pas dérangé. Un jour changé : il est prévenu (tour 82).
+    const told = async () =>
+      (await db.select().from(schema.notifications).where(eq(schema.notifications.organizationId, A.org.id)))
+        .filter((n) => n.title.includes("a changé ses disponibilités"))
+        .map((n) => n.body);
+    expect(await told()).toEqual([]);
+    expect(
+      await saveMyAvailabilityAction(null as never, form({ ...days, s2: "indisponible", note2: "fac" })),
+    ).toMatchObject({ status: "success" });
+    expect(await told()).toEqual(["Chaque semaine, mardi : indisponible."]);
     expect(await completeMyFileAction(null as never, form({ birthPlace: "Paris" }))).toHaveProperty("status");
     expect(await declareNoPassAction(null as never, form({ month: "2026-12" }))).toHaveProperty("status");
   });

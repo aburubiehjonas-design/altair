@@ -43,7 +43,7 @@ export async function DevicesPanel({
       <div className="lg:max-w-2xl">
         <Card>
           <CardTitle>Ajouter un appareil</CardTitle>
-          <PairingForm action={addDeviceAction} hidden={{ establishmentId, mode }} submit="Créer le code d'appairage">
+          <PairingForm action={addDeviceAction} hidden={{ establishmentId, mode }} submit="Créer le code">
             <label className="block text-meta font-medium text-fg">
               Nom
               <input
@@ -78,7 +78,7 @@ export async function DevicesPanel({
                       online(t.lastSeenAt, now) ? (
                         <Badge tone="success">En ligne</Badge>
                       ) : (
-                        <Badge tone="neutral">Appairé</Badge>
+                        <Badge tone="neutral">Relié</Badge>
                       )
                     ) : t.waitingCode ? (
                       <Badge tone="warning">Code en attente</Badge>

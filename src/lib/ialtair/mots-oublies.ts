@@ -49,6 +49,7 @@ const NOTIONS: readonly Notion[] = [
   { mots: mot("minuit"), repris: /minuit|(?<= |^)(?:00|24) ?(?:h|00)/ },
   { mots: mot("couverts?"), repris: /couvert|reserv|table/, dit: true },
   { mots: /(?<= |^)(?:couverts?|repas|clients|assiettes) (par service)(?= |$)/, repris: /par service/, dit: true },
+  { mots: /(?<= |^)combien de (tables)(?= |$)/, repris: /table|reserv|tickets? de|rien perdre/ },
   { mots: mot("ticket moyen|panier moyen"), repris: /ticket|panier|par couvert/ },
   {
     mots: mot("cuisiniers?|cuisinieres?|barmans?|barmaids?|serveurs?|serveuses?"),

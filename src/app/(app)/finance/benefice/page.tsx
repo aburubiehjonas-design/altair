@@ -29,6 +29,7 @@ export default async function ProfitPage({
   const {
     arrivals,
     starts,
+    beforeStarts,
     cmpLabel,
     compare,
     context,
@@ -139,6 +140,15 @@ export default async function ProfitPage({
           <LateStartsAlert
             starts={starts}
             label={n1Label}
+            names={
+              new Map(
+                scope.establishments.filter((e) => scope.establishmentIds.includes(e.id)).map((e) => [e.id, e.name]),
+              )
+            }
+          />
+          <LateStartsAlert
+            starts={beforeStarts}
+            label="la période précédente"
             names={
               new Map(
                 scope.establishments.filter((e) => scope.establishmentIds.includes(e.id)).map((e) => [e.id, e.name]),

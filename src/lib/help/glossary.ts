@@ -350,9 +350,9 @@ export const GLOSSARY: readonly GlossaryTerm[] = [
   {
     slug: "appairage",
     theme: "equipe",
-    term: "Code d'appairage",
+    term: "Code pour relier un appareil",
     text: "Un code à taper une seule fois sur une tablette pour la relier à votre restaurant. Ensuite, elle s'ouvre toute seule.",
-    words: ["code", "tablette", "relier"],
+    words: ["code", "tablette", "relier", "appairage", "appairer"],
     pages: ["/haccp/appareils", "/pointeuse/appareils", "/achats/appareils", "/tablettes"],
   },
   {

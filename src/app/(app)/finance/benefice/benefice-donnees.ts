@@ -64,7 +64,7 @@ export async function profitPageData(
     .filter((e) => scope.establishmentIds.includes(e.id))
     .every((e) => !e.postalCode || IDF.includes(e.postalCode.trim().slice(0, 2)));
   // Audit vitesse 360° (lot 6) : les plats et le contexte (météo, hôtels) sont lus en même temps que ces deux années.
-  const [y1, y2, dishes, context, arrivals, starts] = await Promise.all([
+  const [y1, y2, dishes, context, arrivals, starts, justBefore] = await Promise.all([
     data ? (compare === yearMode ? data : sideCall(data.period)) : null,
     p1 ? sideCall(p1) : null,
     data ? getDishProfits(s.ctx, scope.establishmentIds, data.period, data.total.line) : null,
@@ -77,9 +77,15 @@ export async function profitPageData(
       : null,
     data ? salesArrivals(s.ctx, scope.establishmentIds, data.period, todayParis()) : { late: [], holes: [] },
     salesStarts(s.ctx, scope.establishmentIds, p1),
+    // « Période précédente » choisie : elle aussi peut contenir l'ouverture (C19-299).
+    compare === "previous" ? salesStarts(s.ctx, scope.establishmentIds, data?.comparePeriod) : [],
   ]);
   // Des mois repris au comptable couvrent peut-être le début de la période : rien à signaler (C19-295).
-  const fromBooks = y1?.total.compare?.line.revenueHt.sources.some((x) => x.includes("comptes 70"));
+  const booked = (d: ProfitBreakdown | null) =>
+    !!d?.total.compare?.line.revenueHt.sources.some((x) => x.includes("comptes 70"));
+  const yearStarts = booked(y1) ? [] : starts;
+  const beforeStarts = booked(data) ? [] : justBefore;
+  const partial = compare === "previous" ? beforeStarts.length > 0 : yearStarts.length > 0;
   const yearOf = (p: { from: string; to: string } | null | undefined) =>
     !p
       ? undefined
@@ -94,8 +100,9 @@ export async function profitPageData(
   const explained = data
     ? explainProfit({
         total: data.total.line,
+        // Période comparée incomplète : la phrase « plus que … » ne mesurerait que l'ouverture (C19-299).
         compare:
-          data.total.compare && data.comparePeriod
+          data.total.compare && data.comparePeriod && !partial
             ? {
                 line: data.total.compare.line,
                 label: PROFIT_COMPARE_MODES.find((m) => m.code === compare)!.label.toLowerCase(),
@@ -117,7 +124,8 @@ export async function profitPageData(
   const incomplete = !!gap || (!!t && missingCosts(t.line, t.compare?.line).length > 0);
   return {
     arrivals,
-    starts: fromBooks ? [] : starts,
+    starts: yearStarts,
+    beforeStarts,
     cmpLabel,
     compare,
     context,

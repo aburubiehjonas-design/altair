@@ -51,7 +51,12 @@ function FileRow({ f, label }: { f: File; label: string }) {
   return (
     <li className="flex flex-wrap items-center gap-3 py-3">
       {/* Largeur minimale : sans elle, « Retirer ce document » réduisait le titre à une lettre par ligne sur téléphone. */}
-      <a href={`/fichiers/${f.id}`} target="_blank" rel="noopener" className="flex min-w-32 flex-1 items-center gap-3">
+      <a
+        href={`/fichiers/${f.id}`}
+        target="_blank"
+        rel="noopener"
+        className="flex min-h-11 min-w-32 flex-1 items-center gap-3"
+      >
         {/* Très petit téléphone : le titre prend la place de l'icône (il tenait sur cinq lignes). */}
         <span
           aria-hidden

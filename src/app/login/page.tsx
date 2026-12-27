@@ -7,6 +7,7 @@ import { currentSession } from "@/lib/auth/session";
 import { signupAvailability } from "@/lib/services/account/signup";
 import { KeptInputNotice } from "@/components/shell/kept-input-notice";
 import { LoginForm } from "./login-form";
+import { ConnexionAide } from "@/components/help/connexion-aide";
 import { safeReturnPath } from "@/lib/auth/return-path";
 import { headers } from "next/headers";
 import { storeAppFromUserAgent, storeAppPairingMode } from "@/lib/pwa/store-apps";
@@ -112,10 +113,11 @@ export default async function LoginPage({
             className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg hover:border-border-strong"
           >
             <QrCode className="h-5 w-5 shrink-0" aria-hidden />
-            Appairer cet appareil
+            Relier cet appareil
           </Link>
         </div>
       )}
+      <ConnexionAide />
     </AuthShell>
   );
 }
