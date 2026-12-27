@@ -49,6 +49,8 @@ export type Member = {
   moduleRoles: ModuleRoles | null;
   viaGroup: boolean;
 };
+const jour = (d: Date) =>
+  d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "2-digit" });
 const fr = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
 
 /** Personne jamais connectée : invitation en cours avec sa date de fin, ou expirée et à renvoyer (C07-064). */
@@ -369,12 +371,22 @@ export function MembersCard({
                 {m.hidden && <Badge tone="neutral">compte d&apos;une autre organisation</Badge>}
                 {!m.hidden && !m.lastLoginAt && <InviteBadge until={m.inviteUntil} shared={m.shared} />}
               </div>
-              <p className="mt-1 text-meta leading-snug text-muted">
-                {m.email} ·{" "}
+              {/* Au téléphone : l'adresse sur une ligne, puis l'accès et la dernière venue (C07-145). */}
+              <p className="mt-1 text-meta leading-snug text-muted" data-member-line>
+                <span className="max-sm:block max-sm:truncate">{m.email}</span>
+                <span className="max-sm:hidden"> · </span>
                 {m.all
                   ? "Tous les établissements"
                   : lieux(m.establishments.map((e) => e.name)) || "Aucun établissement"}
-                {m.lastLoginAt && <span className="block">Dernière connexion : {fr(m.lastLoginAt)}</span>}
+                {m.lastLoginAt && (
+                  <>
+                    <span className="sm:hidden">
+                      {" "}
+                      · <span className="whitespace-nowrap">vu le {jour(m.lastLoginAt)}</span>
+                    </span>
+                    <span className="hidden sm:block">Dernière connexion : {fr(m.lastLoginAt)}</span>
+                  </>
+                )}
               </p>
             </div>
             {(m.customizable || m.editable) && (

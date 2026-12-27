@@ -37,7 +37,7 @@ export function TechDetail({ id }: { id: string }) {
   };
   return (
     <details
-      className="text-xs open:w-full max-md:-my-3 max-md:open:my-0"
+      className="text-xs open:w-full max-md:pointer-coarse:-my-3 max-md:pointer-coarse:open:my-0"
       data-audit-detail
       onToggle={(e) => {
         if ((e.currentTarget as HTMLDetailsElement).open) load();
