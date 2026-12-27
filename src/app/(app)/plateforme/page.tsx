@@ -118,6 +118,8 @@ export default async function PlatformPage({
         <Badge tone="danger">Suppression prévue</Badge>
       ) : o.suspendedAt ? (
         <Badge tone="danger">Suspendu</Badge>
+      ) : matchesClientFilter(o, "a-confirmer") ? (
+        <Badge tone="warning">Adresse non confirmée</Badge>
       ) : null}
     </>
   );
@@ -328,7 +330,7 @@ export default async function PlatformPage({
                           <span className="text-danger">Suspendu</span>
                         ) : matchesClientFilter(o, "inactifs") ? (
                           <span className="text-warning">Sans action (30 jours)</span>
-                        ) : (
+                        ) : matchesClientFilter(o, "a-confirmer") ? null : (
                           <span className="text-success">Ouvert</span>
                         )}
                       </span>

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { inviteMember, transferOwnership } from "@/lib/services/account/members";
+import { inviteMember, transferOwnership, transferOwnershipByAltair } from "@/lib/services/account/members";
 import { MemberError } from "@/lib/services/account/members";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -93,5 +93,64 @@ describe("Transférer la direction (UX-002)", () => {
     expect(told.map((n) => n.u).sort()).toEqual([after.userId, A.userId].sort());
     // L'ancien propriétaire ne peut plus transférer.
     await expect(transferOwnership({ ...A.ctx, role: "admin" }, dir.id)).rejects.toBeInstanceOf(MemberError);
+  });
+});
+
+describe("Propriétaire changé par ALTAIR (C14-264)", () => {
+  const META = { ip: "203.0.113.9" };
+  const ask = (admin: string, organizationId: string, userId: string, reason = "le repreneur, Kbis reçu") =>
+    transferOwnershipByAltair(admin, { organizationId, userId, reason }, META);
+
+  it("un membre déjà connecté devient propriétaire, l'ancien administrateur ; prévenus, journal, sessions fermées", async () => {
+    const P = await makeTenant("Plateforme");
+    await db.update(schema.users).set({ platformAdmin: true }).where(eq(schema.users.id, P.userId));
+    const C = await makeTenant("Restaurant vendu");
+    for (const [name, email] of [
+      ["Repreneur Fictif", "repreneur@test.local"],
+      ["Jamais Connecté", "absent@test.local"],
+    ] as const)
+      await inviteMember(C.ctx, { name, email, role: "manager", allEstablishments: true });
+    const next = (await membership("repreneur@test.local", C.org.id)).userId;
+    const never = (await membership("absent@test.local", C.org.id)).userId;
+    await expect(ask(C.userId, C.org.id, next)).rejects.toThrow();
+    await expect(ask(P.userId, C.org.id, next)).rejects.toThrow(/connectée/);
+    await db.update(schema.users).set({ lastLoginAt: new Date() }).where(eq(schema.users.id, next));
+    await expect(ask(P.userId, C.org.id, never)).rejects.toThrow(/connectée/);
+    await expect(ask(P.userId, C.org.id, next, " ")).rejects.toThrow(/qui l'a demandé/);
+    await expect(ask(P.userId, C.org.id, C.userId)).rejects.toThrow(/déjà propriétaire/);
+    await expect(ask(P.userId, B.org.id, next)).rejects.toThrow(/introuvable/);
+    await expect(ask(P.userId, P.org.id, P.userId)).rejects.toThrow(/administrateur ALTAIR/);
+    await db.insert(schema.sessions).values({
+      id: "s-vendu",
+      userId: C.userId,
+      organizationId: C.org.id,
+      expiresAt: new Date(Date.now() + 3_600_000),
+    });
+
+    expect(await ask(P.userId, C.org.id, next)).toEqual({ name: "Repreneur Fictif" });
+    const roles = await db
+      .select({ u: schema.memberships.userId, r: schema.memberships.role })
+      .from(schema.memberships)
+      .where(eq(schema.memberships.organizationId, C.org.id));
+    expect(new Map(roles.map((x) => [x.u, x.r]))).toEqual(
+      new Map([
+        [next, "owner"],
+        [C.userId, "admin"],
+        [never, "manager"],
+      ]),
+    );
+    expect(await db.select().from(schema.sessions).where(eq(schema.sessions.id, "s-vendu"))).toHaveLength(0);
+    const [line] = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "platform.client_owner"));
+    expect(line).toMatchObject({ organizationId: C.org.id, userId: P.userId, reason: "le repreneur, Kbis reçu" });
+    const told = await db
+      .select({ u: schema.notifications.userId })
+      .from(schema.notifications)
+      .where(
+        and(
+          eq(schema.notifications.organizationId, C.org.id),
+          eq(schema.notifications.title, "Direction transférée à Repreneur Fictif"),
+        ),
+      );
+    expect(new Set(told.map((x) => x.u))).toEqual(new Set([next, C.userId]));
   });
 });
