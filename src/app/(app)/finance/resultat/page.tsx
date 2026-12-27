@@ -126,8 +126,8 @@ export default async function ResultPage({
             <div className="mt-4">
               <Alert tone="warning" title="Résultat incomplet">
                 Aucune charge saisie pour :{" "}
-                {r.missingCategories.map((c) => EXPENSE_CATEGORIES.find((x) => x.code === c)?.label).join(", ")}. Le
-                résultat affiché est donc surestimé.
+                {r.missingCategories.map((c) => EXPENSE_CATEGORIES.find((x) => x.code === c)?.label).join(", ")}.
+                {r.operatingResult.value === null ? "" : " Le résultat affiché est donc surestimé."}
               </Alert>
             </div>
           )}

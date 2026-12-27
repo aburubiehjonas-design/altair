@@ -283,6 +283,43 @@ describe("Détail à l'heure (FIN-PROFIT-003)", () => {
     expect(h12.tax.value).toBe("97.92");
   });
 
+  it("coûts inconnus : jamais 0 € dans une heure, ni un bénéfice égal aux ventes (C19-361)", () => {
+    const heures = (expenses: ExpenseInput[]) => {
+      const r = computeOperatingResult({
+        period: { from: "2026-12-01", to: "2026-12-01" },
+        now: "2026-12-02T00:00:00Z",
+        isDemo: false,
+        lastSyncAt: null,
+        sales: [sale("2026-12-01", "1000.00")],
+        expenses,
+      });
+      const h = computeHourlyProfit({
+        date: "2026-12-01",
+        day: profitLineFromResult(r, missingTaxRate(DEFAULT_CORPORATE_TAX)),
+        salesHtByHour: Array.from({ length: 24 }, (_, i) => (i === 12 ? "600.00" : null)),
+        untimedHt: "400.00",
+        staffMinutes: Array(24).fill(0),
+        taxRatePct: "25",
+      });
+      return {
+        lignes: [h.rows[0]!.line, h.untimedRow!].map((l) =>
+          [l.revenueHt, l.costOfGoods, l.payroll, l.otherCharges, l.profitBeforeTax, l.tax].map((f) => f.value),
+        ),
+        alertes: h.warnings.join(" "),
+      };
+    };
+    const vide = heures([]);
+    expect(vide.lignes).toEqual([
+      ["600.00", null, null, null, null, null],
+      ["400.00", null, null, null, null, null],
+    ]);
+    expect(vide.alertes).toContain("le bénéfice ne peut pas être estimé");
+    expect(vide.alertes).not.toContain("surestimé");
+    const loyer = heures([exp("rent", "2026-12-01", "2026-12-01", "100.00")]);
+    expect(loyer.lignes[0]).toEqual(["600.00", null, null, "60.00", "540.00", "135.00"]);
+    expect(loyer.alertes).toContain("Masse salariale du jour : Donnée manquante, non déduite dans les heures");
+  });
+
   it("sans heure de vente ni présence : indisponible (Donnée manquante)", () => {
     const period = { from: "2026-12-01", to: "2026-12-01" };
     const r = computeOperatingResult({
