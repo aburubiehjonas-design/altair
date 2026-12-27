@@ -52,7 +52,7 @@ export default async function KioskSettingsPage({
               action={setPhotoModeAction}
               hidden={{ establishmentId: est.id }}
               submit="Enregistrer"
-              className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 space-y-0"
+              className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 space-y-0 max-sm:[&>label]:w-full"
             >
               {PHOTO_MODES.map((m) => (
                 <label key={m} className="flex min-h-11 items-center gap-2 text-sm">

@@ -39,7 +39,7 @@ export const APP_FILE_ROUTES: readonly RegExp[] = [
   /^\/moi\/document(-unique)?$/,
   /^\/mon-planning\/agenda$/,
   /^\/planning\/(export-mois|pdf)$/,
-  /^\/plateforme\/(base-de-donnees\/cube\/export|chiffres\/export|notoriete\/google-ads\/fichier)$/,
+  /^\/plateforme\/(base-de-donnees\/cube\/export|chiffres\/export|clients\/export|notoriete\/google-ads\/fichier)$/,
   /^\/plateforme\/abonnements\/(factures|prelevements\/[^/]+\/xml|document\/(facture|mandat)\/[^/]+)$/,
   /^\/administration\/abonnement\/(facture|mandat)\/[^/]+$/,
   /^\/pointeuse\/paie\/export$/,

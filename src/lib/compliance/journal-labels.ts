@@ -608,6 +608,7 @@ const EXACT: Record<string, string> = {
   "platform.client_rename": "Compte client renommé",
   "platform.db_view": "Base de données consultée",
   "platform.data_room_export": "Chiffres clés exportés",
+  "platform.client_list_export": "Liste des clients téléchargée",
   "platform.client_delete_planned": "Suppression du client programmée",
   "platform.client_delete_cancel": "Suppression du client annulée",
   "platform.cost_add": "Coût d'ALTAIR ajouté",

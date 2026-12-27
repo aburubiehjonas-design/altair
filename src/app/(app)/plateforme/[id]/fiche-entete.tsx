@@ -31,7 +31,7 @@ export function EnTete({ c, packs, owner, protectedOrg }: Pick<FicheClient, "c" 
           </AdminDialog>
         </div>
         <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-sm text-muted">
-          {c.suspendedAt ? <Badge tone="danger">Suspendu</Badge> : <Badge tone="success">Actif</Badge>}
+          {c.suspendedAt ? <Badge tone="danger">Suspendu</Badge> : <Badge tone="success">Ouvert</Badge>}
           {c.eraseOn && (
             <Badge tone="danger" className="whitespace-normal!">
               {c.closureByClient ? "Fermeture demandée par le client, effacé le" : "Effacé le"} {dateFr(c.eraseOn)}

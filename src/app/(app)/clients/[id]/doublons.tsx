@@ -48,7 +48,13 @@ export function Doublons({
 }
 
 /** Anonymisation à la demande du client. */
-export function Effacement({ customerId }: { customerId: string }) {
+export function Effacement({
+  customerId,
+  next,
+}: {
+  customerId: string;
+  /** Prochaine réservation (« samedi 2 janvier à 20 h 00 »), s'il est encore attendu. */ next: string | null;
+}) {
   return (
     <Card>
       <h2 className="mb-1 text-lead font-semibold text-fg">Effacer les données (RGPD)</h2>
@@ -59,12 +65,18 @@ export function Effacement({ customerId }: { customerId: string }) {
           réservations restent dans les chiffres, sans nom ; un devis accepté est gardé 10 ans (pièce comptable).
           Irréversible.
         </p>
+        {next && (
+          <p className="mb-3 text-xs font-medium text-warning" data-erase-next>
+            Ce client est attendu {next}. Effacé, il n&apos;aura plus ni nom ni téléphone dans vos réservations :
+            annulez d&apos;abord la table s&apos;il ne vient plus.
+          </p>
+        )}
         <ActionForm
           action={anonymizeAction}
           hidden={{ id: customerId }}
           submit="Anonymiser la fiche"
           buttonClass={`${btn} w-full border border-danger/50 bg-surface text-danger shadow-xs hover:bg-danger/8`}
-          confirm="Anonymiser définitivement cette fiche client ? Son nom, son téléphone, son e-mail et ses notes sont effacés, sans retour possible."
+          confirm={`Anonymiser définitivement cette fiche client ? Son nom, son téléphone, son e-mail et ses notes sont effacés, sans retour possible.${next ? ` Il est encore attendu ${next}.` : ""}`}
         >
           <div>
             <Label htmlFor="c-confirm" required>
