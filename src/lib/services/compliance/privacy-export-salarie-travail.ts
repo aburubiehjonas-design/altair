@@ -2,6 +2,7 @@
  * Export RGPD d'un salarié, partie « travail » : contrats, planning, absences, pointages, paie, signatures et registres.
  * Chaque fonction rend ses fichiers dans l'ordre de l'archive ; les droits sont vérifiés par exportEmployeeData.
  */
+import { returnedGear } from "@/lib/services/administratif/administratif-rendus";
 import { asc, eq } from "drizzle-orm";
 import { schema } from "@/lib/db/pool";
 import { sansFichiers } from "@/lib/db/sans-fichiers";
@@ -300,10 +301,15 @@ export async function signaturesPlanningExportees({ dbx, mine }: SalarieExporte)
 }
 
 /** Registres, accidents bénins et noms de serveur dans la caisse. */
-export async function registresExportes({ dbx, mine }: SalarieExporte): Promise<ZipEntry[]> {
+export async function registresExportes({ org, dbx, mine }: SalarieExporte): Promise<ZipEntry[]> {
   const entries: ZipEntry[] = [];
   const RE = schema.registerEntries;
   const regs = await dbx.select().from(RE).where(mine(RE)).orderBy(asc(RE.performedOn));
+  const rendus = await returnedGear(
+    org,
+    regs.map((x) => x.id),
+    dbx,
+  );
   entries.push(
     csvEntry(
       "registres.csv",
@@ -317,6 +323,7 @@ export async function registresExportes({ dbx, mine }: SalarieExporte): Promise<
         "Observations",
         "Annulée le",
         "Motif d'annulation",
+        "Rendu le",
       ],
       regs.map((x) => [
         x.kind,
@@ -328,6 +335,7 @@ export async function registresExportes({ dbx, mine }: SalarieExporte): Promise<
         x.observations,
         iso(x.cancelledAt),
         x.cancelReason,
+        rendus.get(x.id),
       ]),
     ),
   );
