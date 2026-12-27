@@ -7,6 +7,8 @@ import { createDefaultServices } from "@/lib/services/reservations/reservations-
 import { createReservation, getReservation, setReservationStatus } from "@/lib/services/reservations/reservations";
 import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { upcomingReservations } from "@/lib/services/reservations/reservations-google";
+import { createCustomer } from "@/lib/services/reservations/customers";
+import { adjustLoyalty, redeemReward, saveProgram } from "@/lib/services/marketing/loyalty";
 import { addDays } from "@/lib/reservations/rules";
 import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -92,4 +94,46 @@ it("réservation déplacée par un collègue : corriger le téléphone ne la rem
   expect(await send({ time: "20:30", covers: "4" })).toMatchObject({ status: "success" });
   expect(await send({ phone: "06 12 34 56 78" })).toMatchObject({ status: "success" });
   expect(await read(id)).toMatchObject({ time: "20:30", covers: 4, phone: "+33612345678" });
+});
+
+it("l'allergie, les préférences et la récompense gagnée se lisent dans la liste, avec le droit de voir les clients (C04-298)", async () => {
+  const c = await createCustomer(ctx, {
+    lastName: "Durand",
+    phone: "06 44 44 44 44",
+    allergies: "Arachide",
+    allergyConsent: true,
+    preferences: "Table au calme",
+    vip: true,
+  });
+  await createReservation(ctx, {
+    establishmentId: est,
+    day,
+    time: "21:00",
+    covers: 2,
+    name: "Durand",
+    phone: "06 44 44 44 44",
+    status: "confirmee",
+  });
+  const guest = async (who = ctx) =>
+    (await upcomingReservations(who, est, todayParis())).days.flatMap((d) => d.rows).find((r) => r.name === "Durand")!
+      .guest;
+  const known = { id: c.id, vip: true, allergies: "Arachide", preferences: "Table au calme" };
+  expect(await guest()).toEqual({ ...known, reward: null });
+  await saveProgram(ctx, {
+    establishmentId: est,
+    active: true,
+    visitsPerReward: 2,
+    rewardLabel: "Café offert",
+    startsOn: "2026-01-01",
+  });
+  await adjustLoyalty(
+    ctx,
+    { establishmentId: est, customerId: c.id, visits: 2, reason: "Carte papier reprise" },
+    todayParis(),
+  );
+  expect(await guest()).toEqual({ ...known, reward: "Café offert" });
+  await redeemReward(ctx, { establishmentId: est, customerId: c.id }, todayParis());
+  expect(await guest()).toEqual({ ...known, reward: null });
+  const permissions = new Set(["reservations.view"] as const);
+  expect(await guest({ ...ctx, role: "manager", permissions })).toBeNull();
 });

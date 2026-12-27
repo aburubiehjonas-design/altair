@@ -14,6 +14,7 @@ import { and, eq, gte, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { withoutTenant } from "@/lib/db/tenant";
+import { tellTeam } from "@/lib/services/platform/team-notice";
 import { writeAudit } from "@/lib/services/core/audit";
 import { retirerAccesGoogle } from "@/lib/services/account/google-account";
 import { closeGoogleCards } from "@/lib/services/marketing/wallet-close";
@@ -115,6 +116,15 @@ export async function requestAccountClosure(
       href: "/administration/fermer",
     });
   });
+  await tellTeam(
+    org.id,
+    {
+      kind: "client_fermeture",
+      what: "demande la fermeture de son compte",
+      body: `Tout sera effacé le ${closureDay(now)}, sauf si le propriétaire annule.`,
+    },
+    dbx,
+  );
   return { eraseOn: closureDate(now) };
 }
 
@@ -152,6 +162,11 @@ export async function cancelAccountClosure(ctx: AccessContext, dbx: DB = default
       href: "/administration/fermer",
     });
   });
+  await tellTeam(
+    org.id,
+    { kind: "client_fermeture", what: "annule sa fermeture", body: "Le compte reste ouvert, rien n'est effacé." },
+    dbx,
+  );
   return { cancelled: true };
 }
 

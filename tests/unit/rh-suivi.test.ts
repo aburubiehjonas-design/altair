@@ -125,7 +125,6 @@ const emp = (o: Partial<WatchEmployee>): WatchEmployee => ({
   workPermitExpiry: null,
   medicalVisitDate: "2026-10-20",
   medicalVisitNextDue: null,
-  lastProfessionalReview: null,
   pendingSignatures: 0,
   cpPrevBalance: "0.00",
   bankYearEnd: null,

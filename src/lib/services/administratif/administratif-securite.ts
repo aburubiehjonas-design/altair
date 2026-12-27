@@ -178,6 +178,19 @@ async function remindersOf(
         href: `/administratif/securite?e=${establishmentId}#${key}`,
         action: "Voir",
       });
+  if (due?.toReturn.length)
+    out.push({
+      key: "a-rendre",
+      label:
+        due.toReturn.length > 1
+          ? `Équipements à récupérer auprès de ${due.toReturn.length} salariés partis`
+          : "Équipements à récupérer auprès d'un salarié parti",
+      detail: `dernier jour le ${fr(due.toReturn[0]!)}`,
+      late: false,
+      date: null,
+      href: `/administratif/securite?e=${establishmentId}#equipements`,
+      action: "Voir",
+    });
   const href = `/rh/duerp?e=${establishmentId}`;
   if (duerp?.late.length)
     out.push({

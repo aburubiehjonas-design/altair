@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { createHash } from "node:crypto";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -325,6 +325,15 @@ describe("préparation automatique", () => {
       closed: true,
       createdBy: A.ctx.userId,
     });
+    // Panne au moment de prévenir (C16-233) : rien n'est préparé sans annonce, la passe suivante refait les deux.
+    await db.execute(
+      sql`alter table notifications add constraint panne_test check (kind <> 'xiaohongshu_a_valider') not valid`,
+    );
+    try {
+      expect(await prepareXhsPosts(NOW)).toBe(0);
+    } finally {
+      await db.execute(sql`alter table notifications drop constraint panne_test`);
+    }
     expect(await prepareXhsPosts(NOW)).toBe(2);
     expect(await prepareXhsPosts(later(1))).toBe(0);
     const { waiting } = await listXhsPosts(A.ctx, est, NOW);
