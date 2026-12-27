@@ -2,6 +2,7 @@ import {
   DATA_STATUS_LABEL,
   Money,
   figureChange,
+  quelleComparaison,
   formatEUR,
   type DataStatus,
   type Figure,
@@ -96,7 +97,7 @@ function Compare({
         compact && "max-sm:text-xs max-sm:[&>span]:ml-0 max-sm:[&>span]:flex max-sm:[&>span]:w-fit",
       )}
       {...attrs}
-      title={`${second ? "Même période deux ans avant" : "Même période un an avant"} : ${fmtDay(previous.period.from)} → ${fmtDay(previous.period.to)}`}
+      title={`${quelleComparaison(figure.period.from, previous.period.from)} : ${fmtDay(previous.period.from)} → ${fmtDay(previous.period.to)}`}
     >
       {label} : {previous.value === null ? "Donnée manquante" : formatFigure(previous)}
       {c.text && (

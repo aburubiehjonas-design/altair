@@ -9,7 +9,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
-import { membersWith } from "@/lib/services/core/notification-commun";
+import { membersWith, reachedSomeone } from "@/lib/services/core/notification-commun";
 import { closeForCancelledSourceTx, openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
 import { HaccpError } from "@/lib/haccp/errors";
 import { sniffMime } from "@/lib/services/team/employee-commun";
@@ -208,7 +208,7 @@ async function openForResultTx(tx: Tx, ctx: AccessContext, v: typeof V.$inferSel
       ...(await membersWith(tx, ctx.organizationId, "members.manage", v.establishmentId, ctx.userId)),
     ]),
   ];
-  await dispatchNotification(tx, ctx.organizationId, who, {
+  const r = await dispatchNotification(tx, ctx.organizationId, who, {
     category: "hygiene",
     kind: "ecart_ouvert",
     title: `Analyse du laboratoire non conforme (prélèvement du ${v.visitOn.split("-").reverse().join("/")})`,
@@ -217,6 +217,7 @@ async function openForResultTx(tx: Tx, ctx: AccessContext, v: typeof V.$inferSel
     // Deux analyses non conformes au même motif : deux alertes, pas un doublon (C16-209).
     sansDoublon: true,
   });
+  return reachedSomeone(r);
 }
 
 export async function recordLabVisit(
@@ -256,8 +257,8 @@ export async function recordLabVisit(
       entityId: row!.id,
       after: row!,
     });
-    if (row!.result === "non_conforme") await openForResultTx(tx, ctx, row!);
-    return row!;
+    const told = row!.result === "non_conforme" ? await openForResultTx(tx, ctx, row!) : undefined;
+    return { ...row!, told };
   });
 }
 
@@ -299,7 +300,7 @@ export async function setLabResult(
         "Résultat déjà rendu : indiquez le motif de la correction (ex. erreur de saisie, rapport rectifié).",
       );
   }
-  await dbx.transaction(async (tx) => {
+  return dbx.transaction(async (tx) => {
     // C01-198 : deux personnes rendent le résultat en même temps ; la seconde effaçait le premier sans motif.
     const [cur] = await tx
       .select({ result: V.result, resultNote: V.resultNote, cancelledAt: V.cancelledAt })
@@ -322,8 +323,9 @@ export async function setLabResult(
       after: { result, resultNote, ...(changing ? { correctionReason: reason } : {}) },
     });
     if (result === "non_conforme" && v.result !== "non_conforme") {
-      await openForResultTx(tx, ctx, { ...v, resultNote });
+      return { told: await openForResultTx(tx, ctx, { ...v, resultNote }) };
     }
+    return { told: undefined };
   });
 }
 

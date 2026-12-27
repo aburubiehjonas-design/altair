@@ -75,6 +75,7 @@ it("compté en fûts puis suivi en litres : aucun nombre de fûts n'est écrit e
     daysOfStock: null,
     warnings: [],
     uncountedAtClose: false,
+    unitChanged: false,
     countedAtOpen: true,
     countedAtClose: true,
   };

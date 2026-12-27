@@ -27,7 +27,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { PREMISES, PREMISES_NAME } from "@/lib/maintenance/rules";
 import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
-import { membersWith } from "@/lib/services/core/notification-commun";
+import { membersWith, reachedSomeone } from "@/lib/services/core/notification-commun";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { motifSaisi } from "@/lib/format/motif";
@@ -484,7 +484,7 @@ export async function reportIssue(
     };
     // Panne envoyée deux fois : une seule fiche, l'équipe n'est prévenue qu'une fois.
     const deja = await dejaSaisi(tx, schema.maintenanceIssues, `panne:${e.id}`, saisie);
-    if (deja) return { id: deja.id };
+    if (deja) return { id: deja.id, told: undefined };
     const [row] = await tx
       .insert(schema.maintenanceIssues)
       .values(saisie)
@@ -497,8 +497,7 @@ export async function reportIssue(
       entityId: row!.id,
       after: { ...d, equipmentId: e.id, photo: !!mime },
     });
-    await tellIssue(tx, ctx, { ...d, id: row!.id }, e, "signalée");
-    return row!;
+    return { id: row!.id, told: await tellIssue(tx, ctx, { ...d, id: row!.id }, e, "signalée") };
   });
 }
 
@@ -511,21 +510,21 @@ async function tellIssue(
   how: "signalée" | "corrigée" | "rouverte",
   /** Personne déjà prévenue autrement (l'auteur du signalement, quand la panne est rouverte). */
   told?: string,
-) {
+): Promise<boolean> {
   const to = [
     ...new Set([
       ...(await membersWith(tx, ctx.organizationId, "maintenance.manage", equipment.establishmentId, ctx.userId)),
       ...(await membersWith(tx, ctx.organizationId, "maintenance.approve", equipment.establishmentId, ctx.userId)),
     ]),
   ].filter((u) => u !== told);
-  if (!to.length) return;
+  if (!to.length) return false;
   const [me] = await tx
     .select({ name: schema.users.displayName })
     .from(schema.users)
     .where(eq(schema.users.id, ctx.userId));
   const sev =
     issue.severity === "bloquant" ? "Panne bloquante" : issue.severity === "genant" ? "Panne" : "Petite panne";
-  await dispatchNotification(tx, ctx.organizationId, to, {
+  const r = await dispatchNotification(tx, ctx.organizationId, to, {
     category: "maintenance",
     // Une ampoule grillée ne réveille personne et n'est pas « urgente » ; une panne bloquante ou gênante, si.
     kind: issue.severity === "mineur" ? "petite_panne" : "panne_signalee",
@@ -534,6 +533,7 @@ async function tellIssue(
     establishmentId: equipment.establishmentId,
     href: `/maintenance/pannes/${issue.id}`,
   });
+  return reachedSomeone(r);
 }
 
 /** Corriger un signalement : la gestion tant que la panne n'est pas réparée, son auteur tant que personne ne l'a prise en charge. */
