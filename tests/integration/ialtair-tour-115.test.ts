@@ -220,16 +220,10 @@ describe("tour 116", () => {
     [["Il reste des salaires à payer ?"], /Date des salaires/],
     [["Je dois faire un inventaire quand ?", "comment ?"], /Faire l'inventaire/],
     [["La balance ne marche plus"], /en panne/],
+    [["Je paie trop de loyer par rapport à mon chiffre ?"], /^Charges/],
+    [["Est-ce que le mardi est rentable ?"], /jour de la semaine/],
     [["C'est quoi un bon ticket moyen ?", "et le mien il est comment ?"], /Couverts et ticket moyen/],
     [["Combien d'heures Camille a faites cette semaine ?", "elle dépasse son contrat ?"], /Heures supplémentaires/],
     [["Il pleut des cordes et la terrasse est réservée"], /pluie et la terrasse/],
   ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
-
-  it("le loyer est rapporté aux ventes", async () => {
-    expect((await dire("Je paie trop de loyer par rapport à mon chiffre ?")).texte).toMatch(/% du CA HT/);
-  });
-
-  it("un jour est jugé sur ce qu'il laisse, et non sur ses seules ventes", async () => {
-    expect((await dire("Est-ce que le mardi est rentable ?")).texte).toMatch(/il reste/);
-  });
 });

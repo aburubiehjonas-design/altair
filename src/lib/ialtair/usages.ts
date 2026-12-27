@@ -6923,7 +6923,12 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
-    si: [mots("terrasse|dehors"), mots("pleut|pluie|orage|averses?|vent|tempete")],
+    si: [
+      mots("terrasse|dehors"),
+      mots("pleut|pluie|orage|averses?|vent|tempete"),
+      // « Il pleut, je garde la terrasse ? » demande la météo.
+      mots("reserv\\w*|clients?|tables?"),
+    ],
     sauf: mots("combien|ventes?|ca|couverts|previsions?|demain|(?:va t il|il va) pleuvoir"),
     dit: {
       titre: "La pluie et la terrasse",
