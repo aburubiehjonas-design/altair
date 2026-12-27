@@ -1438,7 +1438,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     title: "Vérifier qu'un salarié est payé au minimum légal",
     steps: [
       "Touchez le nom du salarié, puis l'onglet « Contrats ».",
-      "Un message orange en haut ? Son taux horaire est sous le SMIC ou sous le minimum HCR de son niveau.",
+      "Un message orange en haut ? Son taux horaire est sous le SMIC, le minimum HCR de son niveau, ou celui d'un apprenti de son âge.",
       "Dans « Actions », touchez « Déclarer un changement », gardez « Créer un avenant », puis « Suivant ».",
       "À côté du taux horaire, touchez « SMIC » : le minimum de son niveau et de son échelon se remplit.",
       "Mettez la date d'effet, puis touchez « Enregistrer l'avenant ».",
