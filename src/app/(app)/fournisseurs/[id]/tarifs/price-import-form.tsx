@@ -57,7 +57,7 @@ const statusOf = (
   identique: { label: "Inchangé", tone: "neutral" },
   nouveau: { label: "Premier prix", tone: "info" },
   non_reconnu: { label: "Produit non reconnu", tone: "neutral" },
-  prix_illisible: { label: "Prix illisible", tone: "neutral" },
+  prix_illisible: { label: "Sans prix lisible", tone: "neutral" },
   doublon: { label: "Déjà lu plus haut", tone: "neutral" },
   sans_colis: { label: "Colis non renseigné", tone: "neutral" },
   unite_differente: { label: "Unité à vérifier", tone: "warning" },

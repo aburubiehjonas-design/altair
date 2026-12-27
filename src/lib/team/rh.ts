@@ -241,6 +241,8 @@ export interface WatchEmployee {
   sickReturn?: { to: string; informBy: string } | null;
   /** Jours de fractionnement à vérifier (L3141-23, C02-225). */
   splitDays?: number;
+  /** Fériés de l'an dernier travaillés ou garantis, sans récupération posée (HCR art. 11, C02-229), en demi-journées. */
+  holidayDueHalves?: number;
 }
 
 /**
@@ -478,6 +480,17 @@ export function watchItems(
       title: "Jours de fractionnement à vérifier",
       detail: `${plural(split.length, "salarié")} (${names(split)}) : 1 ou 2 jours de congés en plus, sauf accord d'entreprise ou renonciation écrite`,
       href: split.length === 1 ? `/equipe/conges/${split[0]!.id}#fractionnement` : `/equipe/conges${at}`,
+      action: "Congés",
+    });
+  // Le compte des fériés se vérifie en fin d'année ; ce qui reste se prend avant le 30 juin, puis se paie.
+  const owed = ["01", "06"].includes(today.slice(5, 7)) ? list.filter((e) => e.contract && e.holidayDueHalves) : [];
+  if (owed.length)
+    out.push({
+      key: "feries-a-verifier",
+      severity: "bleu",
+      title: `Jours fériés de ${Number(today.slice(0, 4)) - 1} à vérifier`,
+      detail: `${plural(owed.length, "salarié")} (${names(owed)}) : information écrite à donner, puis repos à prendre avant le 30/06 ou jours à payer, sauf s'ils l'ont déjà été`,
+      href: owed.length === 1 ? `/equipe/conges/${owed[0]!.id}#feries` : `/equipe/conges${at}`,
       action: "Congés",
     });
   const doubtful = list.filter((e) => e.contract && e.cpToConfirm);

@@ -5,6 +5,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { publicOrigin } from "@/lib/http/public-origin";
 import { getOnlineSettings } from "@/lib/services/reservations/online-booking";
 import { getWhatsapp, whatsappContacts } from "@/lib/services/marketing/whatsapp";
+import { formatPhone } from "@/lib/contact";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
@@ -93,7 +94,7 @@ export default async function WhatsappPage({
                           rel="noreferrer"
                           className="num text-accent"
                         >
-                          +{c.number}
+                          {formatPhone(`+${c.number}`)}
                         </a>
                       </li>
                     ))}
@@ -101,6 +102,7 @@ export default async function WhatsappPage({
                 </details>
                 <p className="mt-3 text-xs text-muted">
                   Un client qui ne veut plus de vos nouvelles se retire de sa fiche (Clients) : il sort de cette liste.
+                  Retirez-le aussi de votre liste de diffusion WhatsApp : ALTAIR n&apos;y a pas accès.
                 </p>
               </>
             )}
@@ -119,13 +121,13 @@ export default async function WhatsappPage({
                     id="wa-phone"
                     name="phone"
                     type="tel"
-                    defaultValue={wa.contactPhone ? `+${wa.contactPhone}` : ""}
+                    defaultValue={wa.contactPhone ? formatPhone(`+${wa.contactPhone}`) : ""}
                     placeholder="06 12 34 56 78"
                   />
                 </div>
               </ActionForm>
             ) : (
-              <p className="text-sm">{wa.contactPhone ? `+${wa.contactPhone}` : "Aucun numéro."}</p>
+              <p className="text-sm">{wa.contactPhone ? formatPhone(`+${wa.contactPhone}`) : "Aucun numéro."}</p>
             )}
           </Card>
         </div>

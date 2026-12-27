@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lotPattern, lotsIn, normalizeLot, sameLotKey } from "@/lib/haccp/lot-number";
+import { lotPattern, lotsSaisis, lotsIn, normalizeLot, sameLotKey } from "@/lib/haccp/lot-number";
 import { matchRecall, parseRecall, recalledLotsSince } from "@/lib/haccp/recalls";
 
 const fiche = (lot: string) =>
@@ -63,5 +63,12 @@ describe("n° de lot écrits de plusieurs façons (C01-215, C01-218)", () => {
     expect(["L2347", "92345"].some((v) => deux.test(v))).toBe(false);
     expect(lotPattern("Crème fraîche")).toBeNull();
     expect(lotPattern("L-1")).toBeNull();
+  });
+  it("C13-216 : une saisie démesurée ne bloque pas la recherche", () => {
+    const debut = performance.now();
+    expect(lotPattern(`L4512 et${"\t ".repeat(200_000)}L4513`)).toContain("L4512");
+    expect(lotsSaisis(`L4512${"\t ".repeat(200_000)}et L4513`)).toEqual(["L4512ETL4513", "L4512", "L4513"]);
+    expect(lotPattern("L4512 ".repeat(100_000))!.length).toBeLessThan(100_000);
+    expect(performance.now() - debut).toBeLessThan(2000);
   });
 });

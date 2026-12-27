@@ -14,7 +14,7 @@ import { objectifEnVigueur } from "@/lib/finance/planning-objectives";
 import { isActiveOn } from "@/lib/team/hr";
 import { workRegime } from "@/lib/team/heures-legales";
 import { addDays, mondayOf, weekDates } from "@/lib/team/planning";
-import { permitCheck } from "@/lib/services/team/planning-semaine";
+import { permitCheck } from "@/lib/services/team/planning-semaine-alertes";
 import { AUTO_HISTORY_WEEKS, proposePlanning, type AutoPlanningResult } from "@/lib/team/auto-planning";
 import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
 import { requireEstablishment } from "@/lib/services/core/scope";

@@ -25,6 +25,7 @@ import {
   PDFStream,
   type PDFObject,
 } from "pdf-lib";
+import { Encodings, Font, FontNames } from "@pdf-lib/standard-fonts";
 import { openPdf } from "./open-pdf";
 import { PdfEngineError, oneJobAtATime, runEngine, withWorkDir } from "./exec";
 import { plainXml } from "./parse";
@@ -49,6 +50,8 @@ export interface TextLine {
   color: string;
   /** Alignement déduit des lignes voisines : gauche, centré ou droite (une ligne plus longue garde son axe). */
   align?: Align;
+  /** Police de chaque mot de `text`, quand la ligne en mêle plusieurs (« Total : **12,50 €** net »). */
+  wordFonts?: string[];
 }
 
 export type Align = "g" | "c" | "d";
@@ -57,13 +60,47 @@ export type Align = "g" | "c" | "d";
 const ZOOM = 3;
 const LINES_MAX = 2000;
 
+type Spec = { size: number; family: string; color: string };
+const plainFamily = (name: string) =>
+  name.replace(/^[A-Z]{6}\+/, "").replace(/[^a-z]|bold|italic|oblique|regular|roman|mt/gi, "");
+
+/**
+ * Poppler réunit en une ligne des morceaux gras, maigres ou penchés d'une même famille, sous la police du premier. Police de
+ * chaque mot, d'après les balises et les polices de la page ; undefined pour une ligne d'une seule police. Règle pure.
+ */
+export function wordFontsOf(inner: string, spec: Spec, specs: Iterable<Spec>): string[] | undefined {
+  const all = [...specs].filter((s) => s.size === spec.size && s.color === spec.color);
+  let [bold, italic] = [false, false];
+  const letters: string[] = [];
+  let text = "";
+  for (const bit of inner.split(/(<\/?[a-z][^>]{0,200}>)/i)) {
+    if (/^<\/?b>$/i.test(bit)) bold = bit[1] !== "/";
+    else if (/^<\/?i>$/i.test(bit)) italic = bit[1] !== "/";
+    if (bit.startsWith("<")) continue;
+    const looks = (f: string) => /bold/i.test(f) === bold && /italic|oblique/i.test(f) === italic;
+    const font = looks(spec.family)
+      ? spec
+      : all.find((s) => looks(s.family) && plainFamily(s.family) === plainFamily(spec.family));
+    for (const c of plainXml(bit)) {
+      text += c;
+      for (let i = 0; i < c.length; i++) letters.push((font ?? spec).family);
+    }
+  }
+  if (letters.every((f) => f === letters[0])) return undefined;
+  return [...text.matchAll(/\S+/g)].map((m) => {
+    // Une virgule maigre collée à un mot gras : le mot garde la police de la plupart de ses lettres.
+    const own = letters.slice(m.index, m.index + m[0].length);
+    return own.toSorted((a, b) => own.filter((f) => f === b).length - own.filter((f) => f === a).length)[0]!;
+  });
+}
+
 /** Lit la sortie `pdftohtml -xml -zoom 3` d'une page. Règle pure. */
 export function parsePdftohtmlXml(xml: string): { width: number; height: number; lines: TextLine[] } {
   const page = /<page\b[^>]*\bheight="([\d.]+)"[^>]*\bwidth="([\d.]+)"/.exec(xml);
   if (!page) return { width: 0, height: 0, lines: [] };
   const height = Number(page[1]),
     width = Number(page[2]);
-  const specs = new Map<string, { size: number; family: string; color: string }>();
+  const specs = new Map<string, Spec>();
   for (const m of xml.matchAll(/<fontspec\b([^>]*)\/>/g)) {
     const a = attrs(m[1]!);
     if (a.id) specs.set(a.id, { size: Number(a.size), family: plainXml(a.family ?? ""), color: a.color ?? "#000000" });
@@ -73,6 +110,7 @@ export function parsePdftohtmlXml(xml: string): { width: number; height: number;
     const a = attrs(m[1]!);
     const spec = specs.get(a.font ?? "");
     const text = plainXml(m[2]!).replace(/\s+/g, " ").trim();
+    const fonts = spec && /<[bi]>/i.test(m[2]!) ? wordFontsOf(m[2]!, spec, specs.values()) : undefined;
     const [top, left, w, h] = [a.top, a.left, a.width, a.height].map(Number) as [number, number, number, number];
     if (!spec || !text || !(w > 0) || !(h > 0) || !width || !height) continue;
     lines.push({
@@ -84,6 +122,7 @@ export function parsePdftohtmlXml(xml: string): { width: number; height: number;
       font: spec.family,
       size: Math.round((spec.size / ZOOM) * 10) / 10,
       color: /^#[0-9a-f]{6}$/i.test(spec.color) ? spec.color.toLowerCase() : "#000000",
+      ...(fonts ? { wordFonts: fonts } : {}),
     });
     if (lines.length >= LINES_MAX) break;
   }
@@ -96,7 +135,7 @@ function attrs(s: string): Record<string, string> {
   return o;
 }
 
-type Word = { x0: number; y0: number; x1: number; y1: number; t: string };
+type Word = { x0: number; y0: number; x1: number; y1: number; t: string; f?: string };
 
 /** Mots de `pdftotext -bbox` (points, flottants) en fractions de la page. Règle pure. */
 export function parseBboxWords(html: string, landscape: boolean): Word[] {
@@ -134,7 +173,7 @@ export function refineLines(lines: TextLine[], words: Word[], pageW: number, pag
     seen.add(k);
     return true;
   });
-  function split(l: TextLine): TextLine[] {
+  function split({ wordFonts, ...l }: TextLine): TextLine[] {
     const tol = l.h * 0.35;
     // Un mot à cheval sur deux styles (« **Modèle**, ») est lu d'un bloc : chaque ligne n'en prend que ce qui lui revient.
     const edge = 1 / Math.max(1, pageW);
@@ -152,13 +191,13 @@ export function refineLines(lines: TextLine[], words: Word[], pageW: number, pag
         x1: w.x1 > l.x + l.w + edge ? l.x + l.w : w.x1,
       }))
       .sort((a, b) => a.x0 - b.x0)
-      .map((w, i, all) => (all.length === tokens.length ? { ...w, t: tokens[i]! } : w));
+      .map((w, i, all) => (all.length === tokens.length ? { ...w, t: tokens[i]!, f: wordFonts?.[i] } : w));
     if (!inside.length) return [l];
     const groups: Word[][] = [[inside[0]!]];
     for (const w of inside.slice(1)) {
       const prev = groups.at(-1)!.at(-1)!;
       const gap = (w.x0 - prev.x1) * pageW;
-      if (gap > 0.6 * (w.y1 - w.y0) * pageH) groups.push([w]);
+      if (gap > 0.6 * (w.y1 - w.y0) * pageH || w.f !== prev.f) groups.push([w]);
       else groups.at(-1)!.push(w);
     }
     const box = (g: Word[]) => {
@@ -166,8 +205,8 @@ export function refineLines(lines: TextLine[], words: Word[], pageW: number, pag
         y = Math.min(...g.map((w) => w.y0));
       return { x, y, w: Math.max(...g.map((w) => w.x1)) - x, h: Math.max(...g.map((w) => w.y1)) - y };
     };
-    if (groups.length === 1) return [{ ...l, ...box(inside) }];
-    return groups.map((g) => ({ ...l, ...box(g), text: g.map((w) => w.t).join(" ") }));
+    if (groups.length === 1) return [{ ...l, ...box(inside), font: inside[0]!.f ?? l.font }];
+    return groups.map((g) => ({ ...l, ...box(g), text: g.map((w) => w.t).join(" "), font: g[0]!.f ?? l.font }));
   }
 }
 
@@ -532,14 +571,43 @@ function cidWidths(kid: PDFDict, reads: Reads): { map: Map<number, number>; dflt
   return { map, dflt: numOf(kid.lookup(PDFName.of("DW"))) ?? 1000 };
 }
 
-/** Chasses d'une police simple (/FirstChar + /Widths) ; null pour une police standard sans tableau. */
+/** Les polices que tout lecteur de PDF possède : un document les nomme sans donner leurs chasses. */
+const STANDARD: [RegExp, FontNames[]][] = [
+  [
+    /^(Helvetica|Arial)/,
+    [FontNames.Helvetica, FontNames.HelveticaBold, FontNames.HelveticaOblique, FontNames.HelveticaBoldOblique],
+  ],
+  [
+    /^Times/,
+    [FontNames.TimesRoman, FontNames.TimesRomanBold, FontNames.TimesRomanItalic, FontNames.TimesRomanBoldItalic],
+  ],
+  [/^Courier/, [FontNames.Courier, FontNames.CourierBold, FontNames.CourierOblique, FontNames.CourierBoldOblique]],
+];
+function standardWidths(f: PDFDict, reads: Reads): { map: Map<number, number>; dflt: number } | null {
+  const base = f.lookup(PDFName.of("BaseFont"));
+  const name = base instanceof PDFName ? base.decodeText() : "";
+  const looks = STANDARD.find(([is]) => is.test(name))?.[1];
+  if (!looks) return null;
+  const font = Font.load(looks[(/bold/i.test(name) ? 1 : 0) + (/italic|oblique/i.test(name) ? 2 : 0)]!);
+  const map = new Map<number, number>();
+  for (const [ch, code] of simpleCodes(f, reads).map) {
+    const point = ch.codePointAt(0)!;
+    if (!Encodings.WinAnsi.canEncodeUnicodeCodePoint(point)) continue;
+    const w = font.getWidthOfGlyph(Encodings.WinAnsi.encodeUnicodeCodePoint(point).name);
+    if (w !== undefined) map.set(parseInt(code, 16), w);
+  }
+  return map.size ? { map, dflt: 0 } : null;
+}
+
+/** Chasses d'une police simple (/FirstChar + /Widths) ; null pour une police inconnue sans tableau. */
 function simpleWidths(
   f: PDFDict,
   desc: PDFDict | null,
   reads: Reads,
 ): { map: Map<number, number>; dflt: number } | null {
   const arr = f.lookup(PDFName.of("Widths"));
-  if (!(arr instanceof PDFArray) || (reads.left -= arr.size()) < 0) return null;
+  if (!(arr instanceof PDFArray)) return standardWidths(f, reads);
+  if ((reads.left -= arr.size()) < 0) return null;
   const first = numOf(f.lookup(PDFName.of("FirstChar"))) ?? 0;
   const map = new Map<number, number>();
   for (let i = 0; i < arr.size(); i++) {
