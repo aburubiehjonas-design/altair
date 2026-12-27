@@ -177,6 +177,10 @@ describe("suites qui perdaient le sujet", () => {
     expect(b.texte).toMatch(/2\s400,00\s€/);
   });
 
+  it("un prénom absent de l'équipe est dit, et les retards d'un autre ne sont pas donnés", async () => {
+    expect((await dire("Zoé arrive toujours en retard")).titre).toBe("Personne introuvable");
+  });
+
   it("la plus chère des factures est nommée", async () => {
     const b = await dire("Combien de factures j'ai reçues ce mois-ci ?", "la plus chère ?");
     expect(b.titre).toMatch(/Factures/);
