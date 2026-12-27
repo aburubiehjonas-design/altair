@@ -36,7 +36,7 @@ export function montrerEntier(el: EventTarget | null): void {
   if (Math.abs(ecart) >= 1) zone.scrollBy({ left: ecart / pageZoom(zone), behavior: "instant" });
 }
 
-/** `:focus-visible` reste faux dans le moteur de Safari pendant cet évènement : on regarde la touche elle-même. */
+/** Seulement à la touche Tab : un champ choisi à la souris a aussi `:focus-visible`, et ne doit rien faire bouger. */
 export function ecouterFocus(): () => void {
   let tab = false;
   const touche = (e: KeyboardEvent) => void (tab = e.key === "Tab");

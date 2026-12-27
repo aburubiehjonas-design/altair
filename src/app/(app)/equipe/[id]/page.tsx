@@ -49,7 +49,7 @@ export default async function EmployeePage({
       <FicheHeader v={v} />
       <FicheNotices v={v} />
       <nav
-        className="mb-5 flex gap-1 overflow-x-auto sm:mb-8 rounded-full border border-border bg-surface p-1.5 [scrollbar-width:none]"
+        className="focus-within:relative focus-within:z-20 mb-5 flex gap-1 overflow-x-auto sm:mb-8 rounded-full border border-border bg-surface p-1.5 [scrollbar-width:none]"
         aria-label="Sections de la fiche"
       >
         <ActiveTabInView active={tab} />
