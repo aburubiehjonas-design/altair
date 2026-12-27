@@ -47,8 +47,9 @@ import {
 } from "@/lib/reports/closing";
 import { TAKEN_BY_PERSON } from "@/lib/reputation/reponse-annulee";
 import { REVIEW_GONE, splitTranslation } from "@/lib/google/moderation";
-import { draftLanguage, sensitiveTopics } from "@/lib/reputation/reply-safety";
+import { checkAutoReply, draftLanguage, sensitiveTopics } from "@/lib/reputation/reply-safety";
 import { writeAudit } from "@/lib/services/core/audit";
+import { automationState } from "@/lib/services/steering/automations";
 import { replyKeywords } from "@/lib/services/marketing/reply-keywords";
 import { notify } from "@/lib/services/core/feedback";
 import { mailWanted, nightWait } from "@/lib/services/core/notification-center";
@@ -172,6 +173,48 @@ const minusDays = (iso: string, n: number) =>
 const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
 /**
+ * Ce que devient la réponse aux avis signalés par e-mail. « Elle part seule » n'est dit que si c'est vrai : note en
+ * automatique, ni pause ni arrêt d'urgence, et rien dans l'avis qui la retienne (l'e-mail le disait d'une intoxication).
+ */
+async function replyNote(tx: Tx, organizationId: string, establishmentId: string, alerted: Inserted[]) {
+  const T = schema.reviewAutopublish;
+  const [ap] = await tx
+    .select({ levels: T.levels, paused: T.pausedReason })
+    .from(T)
+    .where(and(eq(T.establishmentId, establishmentId), eq(T.organizationId, organizationId)));
+  // La note de CES avis : une autre note en automatique ne dit rien de la réponse attendue ici.
+  const planned =
+    ap && !ap.paused && !(await automationState(organizationId, tx)).paused
+      ? alerted.filter(
+          (r) => r.source === "google" && !!ap.levels?.[levelOf(r.rating) as keyof typeof ap.levels]?.enabled,
+        )
+      : [];
+  if (!planned.length)
+    return "Aucune réponse n'est partie : préparez-la dans ALTAIR, puis publiez-la sur Google ou copiez-la sur la plateforme.";
+  const texts = await tx
+    .select({ rating: V.rating, text: V.text })
+    .from(V)
+    .where(
+      and(
+        eq(V.organizationId, organizationId),
+        inArray(
+          V.id,
+          planned.map((r) => r.id),
+        ),
+      ),
+    );
+  const held = texts.filter((r) => {
+    const { original, translation } = splitTranslation(r.text);
+    return checkAutoReply({ rating: r.rating, text: original, translation }, "").hold.length > 0;
+  }).length;
+  if (!held)
+    return "Les réponses à cette note partent seules sur Google : vérifiez dans ALTAIR la réponse prévue (modifiable ou annulable avant publication).";
+  return alerted.length === 1
+    ? "La réponse préparée ne part pas seule : cet avis demande votre relecture dans ALTAIR."
+    : `${held > 1 ? `${held} de ces avis demandent` : "Un de ces avis demande"} votre relecture dans ALTAIR : la réponse préparée ne part pas seule.`;
+}
+
+/**
  * Applique la règle de la note à des avis tout juste insérés (dans la transaction de saisie ou d'import) : action recopiée dans
  * `rule_action` ; pour un avis récent (moins de 7 jours), alerte immédiate (cloche aux propriétaires et à la direction, e-mail
  * si demandé, boîte active et organisation réelle) ou transmission (responsable désigné, sinon les gérants de l'établissement).
@@ -236,6 +279,40 @@ export async function applyReviewRules(
   const label = (xs: Inserted[]) => (new Set(xs.map((x) => x.rating)).size === 1 ? `${xs[0]!.rating} ★` : "négatifs");
   const listHref = `/reputation?${new URLSearchParams({ e: establishmentId, f: "a_repondre" })}`;
 
+  // E-mail : seulement si demandé, organisation réelle et boîte d'envoi active (sinon : cloche seulement).
+  const mail = async (
+    people: { id: string; email: string; displayName: string }[],
+    m: { title: string; what: string; href: string; note: string },
+  ): Promise<number> => {
+    if (!policy.emailAlerts || !people.length || (await orgIsDemo(ctx.organizationId, tx))) return 0;
+    const cfg = await activeMailConfig(ctx.organizationId, tx);
+    if (!cfg) return 0;
+    const wait = await nightWait(tx, ctx.organizationId, "avis_alerte");
+    const wanted = await mailWanted(
+      tx,
+      ctx.organizationId,
+      "avis_alerte",
+      people.map((p) => p.id),
+    );
+    let sent = 0;
+    for (const p of people.filter((x) => wanted.has(x.id))) {
+      const ok = await enqueueMail(
+        tx,
+        ctx.organizationId,
+        {
+          kind: "avis_alerte",
+          to: p.email,
+          notBefore: wait(p.id),
+          subject: m.title,
+          text: `Bonjour ${p.displayName.split(" ")[0] ?? p.displayName},\n\n${m.what}\nÀ consulter et à traiter : ${cfg.appUrl}${m.href}\n\n${m.note}\n\nModifier vos réponses par note : ${cfg.appUrl}/reputation/reponses\nNe plus recevoir ces e-mails : ${cfg.appUrl}/notifications/preferences\n\n${cfg.senderName}`,
+        },
+        cfg,
+      );
+      if (ok) sent++;
+    }
+    return sent;
+  };
+
   if (toAlert.length) {
     // Idempotent : une alerte n'est posée qu'une fois par avis.
     const marked = await tx
@@ -275,59 +352,16 @@ export async function applyReviewRules(
         },
       );
       out.notified += people.length;
-      const [org] = await tx
-        .select({ isDemo: schema.organizations.isDemo })
-        .from(schema.organizations)
-        .where(eq(schema.organizations.id, ctx.organizationId));
-      // E-mail : seulement si demandé, organisation réelle et boîte d'envoi active (sinon : cloche seulement).
-      const cfg = policy.emailAlerts && org && !org.isDemo ? await activeMailConfig(ctx.organizationId, tx) : null;
-      if (cfg) {
-        const [ap] = await tx
-          .select({ levels: schema.reviewAutopublish.levels, paused: schema.reviewAutopublish.pausedReason })
-          .from(schema.reviewAutopublish)
-          .where(
-            and(
-              eq(schema.reviewAutopublish.establishmentId, establishmentId),
-              eq(schema.reviewAutopublish.organizationId, ctx.organizationId),
-            ),
-          );
-        // La note de CES avis : une autre note en automatique ne dit rien de la réponse attendue ici.
-        const auto =
-          !!ap &&
-          !ap.paused &&
-          alerted.some(
-            (r) => r.source === "google" && !!ap.levels?.[levelOf(r.rating) as keyof typeof ap.levels]?.enabled,
-          );
-        const publishNote = auto
-          ? "Les réponses à cette note partent seules sur Google : vérifiez dans ALTAIR la réponse prévue (modifiable ou annulable avant publication)."
-          : "Aucune réponse n'est partie : préparez-la dans ALTAIR, puis publiez-la sur Google ou copiez-la sur la plateforme.";
-        const wait = await nightWait(tx, ctx.organizationId, "avis_alerte");
-        const wanted = await mailWanted(
-          tx,
-          ctx.organizationId,
-          "avis_alerte",
-          people.map((p) => p.id),
-        );
-        for (const p of people.filter((x) => wanted.has(x.id))) {
-          // Minimisation : ni le texte de l'avis ni son auteur dans l'e-mail.
-          const what = one
-            ? `Un avis ${one.rating} ★ (${sourceLabel(one.source)}, ${one.reviewedOn.split("-").reverse().join("/")}) vient d'être enregistré pour ${estName}.`
-            : `${alerted.length} avis ${label(alerted)} récents viennent d'être importés pour ${estName}.`;
-          const sent = await enqueueMail(
-            tx,
-            ctx.organizationId,
-            {
-              kind: "avis_alerte",
-              to: p.email,
-              notBefore: wait(p.id),
-              subject: title,
-              text: `Bonjour ${p.displayName.split(" ")[0] ?? p.displayName},\n\n${what}\nÀ consulter et à traiter : ${cfg.appUrl}${one ? `/reputation/${one.id}` : listHref}\n\n${publishNote}\n\nModifier vos réponses par note : ${cfg.appUrl}/reputation/reponses\nNe plus recevoir ces e-mails : ${cfg.appUrl}/notifications/preferences\n\n${cfg.senderName}`,
-            },
-            cfg,
-          );
-          if (sent) out.emailed++;
-        }
-      }
+      const publishNote = await replyNote(tx, ctx.organizationId, establishmentId, alerted);
+      out.emailed += await mail(people, {
+        title,
+        // Minimisation : ni le texte de l'avis ni son auteur dans l'e-mail.
+        what: one
+          ? `Un avis ${one.rating} ★ (${sourceLabel(one.source)}, ${one.reviewedOn.split("-").reverse().join("/")}) vient d'être enregistré pour ${estName}.`
+          : `${alerted.length} avis ${label(alerted)} récents viennent d'être importés pour ${estName}.`,
+        href: one ? `/reputation/${one.id}` : listHref,
+        note: publishNote,
+      });
     }
   }
 
@@ -351,6 +385,7 @@ export async function applyReviewRules(
         (p) => p.id !== actorId,
       );
       const topics = [...new Set(hit.flatMap((x) => x.topics))];
+      const href = hit.length === 1 ? `/reputation/${hit[0]!.id}` : listHref;
       await notify(
         tx,
         ctx.organizationId,
@@ -362,9 +397,20 @@ export async function applyReviewRules(
               ? `Avis sensible (${topics.join(", ")}) : ${estName}`
               : `${hit.length} avis sensibles : ${estName}`,
           body: `Sujet repéré dans le texte : ${topics.join(", ")}. Aucune réponse automatique n'est publiée : à lire et traiter vous-même.`,
-          href: hit.length === 1 ? `/reputation/${hit[0]!.id}` : listHref,
+          href,
         },
       );
+      // Un 1 ★ « plat froid » envoyait un e-mail, une intoxication notée 2 ★ non. Le sujet repéré ne sort pas d'ALTAIR.
+      out.emailed += await mail(people, {
+        title:
+          hit.length === 1 ? `Avis sensible à lire : ${estName}` : `${hit.length} avis sensibles à lire : ${estName}`,
+        what:
+          hit.length === 1
+            ? `Un avis qui parle d'un sujet sensible vient d'être enregistré pour ${estName}.`
+            : `${hit.length} avis qui parlent de sujets sensibles viennent d'être enregistrés pour ${estName}.`,
+        href,
+        note: "Aucune réponse automatique n'est publiée sur ce type d'avis : lisez-le et répondez vous-même.",
+      });
       out.alerted += hit.length;
       out.notified += people.length;
     }

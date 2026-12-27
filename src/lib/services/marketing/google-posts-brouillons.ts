@@ -356,6 +356,10 @@ export async function expireGoogleDrafts(
   return expired;
 }
 
+/** Préparation tombée en panne : heure du prochain essai, sinon l'IA est rappelée (et payée) à chaque passage du planificateur. */
+const retryAfter = new Map<string, number>();
+const RETRY_MS = 3_600_000;
+
 /**
  * Une passe de préparation : une fois par jour et par établissement (6 h – 22 h, Paris), pour chaque créneau à moins de
  * `lead_hours` encore libre, choisit une source (rotation) et prépare le texte (IA ou modèle). Organisations de démonstration ou
@@ -376,6 +380,9 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
   let created = 0;
   for (const { s: st } of list) {
     if (st.lastGeneratedAt && parisDay(st.lastGeneratedAt) === today) continue;
+    // Réglages enregistrés depuis la panne : nouvel essai tout de suite.
+    const attempt = `${st.establishmentId}:${st.updatedAt.getTime()}`;
+    if (now.getTime() < (retryAfter.get(attempt) ?? 0)) continue;
     if ((await automationState(st.organizationId, dbx)).paused) continue;
     const before = created;
     let toApprove = 0;
@@ -612,7 +619,9 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
         }
       }
       await dbx.update(S).set({ lastGeneratedAt: now }).where(eq(S.establishmentId, st.establishmentId));
+      retryAfter.delete(attempt);
     } catch (e) {
+      retryAfter.set(attempt, now.getTime() + RETRY_MS);
       console.error("[actualités Google] préparation", st.establishmentId, e);
     }
     if (toApprove > 0 && created > before) {
