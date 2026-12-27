@@ -8,6 +8,7 @@ import { thermoHint } from "@/app/(app)/haccp/tablet-home";
 import { sealVerifyUrl } from "@/lib/services/haccp/haccp-seal";
 import { newcomerSteps, personnelHint, personnelStatus, HYGIENE_RULES } from "@/lib/haccp/personnel";
 import { HACCP_REGISTER_GROUPS } from "@/lib/haccp/sections";
+import { lirePage } from "../lire-page";
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({
@@ -41,8 +42,7 @@ describe("UX-A4 : congélateur, le signe « − » est prérempli d'après la pl
     expect(signedTemperature(fridge.neg, fridge.digits)).toBe("3,5");
   });
   it("plus de valeur d'exemple « 3,5 » dans le champ de relevé", async () => {
-    const { readFileSync } = await import("node:fs");
-    const src = readFileSync("src/app/(app)/haccp/round-form.tsx", "utf8");
+    const src = lirePage("src/app/(app)/haccp/round-form.tsx");
     expect(src).not.toContain('placeholder="3,5"');
     expect(src).toContain("defaultNeg={negative}");
   });
