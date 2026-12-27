@@ -16,7 +16,7 @@ import { closeForSettledLotsTx } from "@/lib/services/haccp/haccp-corrective";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { getRotationSettings } from "@/lib/services/purchasing/theoretical-stock";
-import { allocateFifo } from "@/lib/services/haccp/stock-expiry-auto";
+import { allocateFifo, lotsInCurrentUnitUnchecked } from "@/lib/services/haccp/stock-expiry-auto";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
@@ -209,12 +209,13 @@ async function openLotsUnchecked(
   dbx: DB,
 ): Promise<ExpiryRow[]> {
   const L = schema.stockExpiryLots;
-  const lots = await dbx
+  const stored = await dbx
     .select()
     .from(L)
     .where(and(eq(L.organizationId, ctx.organizationId), eq(L.establishmentId, establishmentId), isNull(L.closedAt)))
     .orderBy(asc(L.expiresOn));
-  if (!lots.length) return [];
+  if (!stored.length) return [];
+  const lots = await lotsInCurrentUnitUnchecked(ctx.organizationId, stored, dbx);
   const levels = await stockLevels(ctx, establishmentId, { asOf, includeArchived: true }, dbx);
   const byItem = new Map(levels.map((r) => [r.item.id, r]));
   const groups = new Map<string, typeof lots>();
