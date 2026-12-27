@@ -11,16 +11,18 @@ export async function GET(req: Request) {
   try {
     const f = parseAuditFilters(Object.fromEntries(new URL(req.url).searchParams));
     const { fileName, body, truncated } = await exportAuditLogCsv(s.ctx, f);
+    // Mis en octets une seule fois (10 Mo pour un an de journal) : pour l'empreinte et pour la réponse.
+    const bytes = Buffer.from(body, "utf8");
     await logGeneratedDownload(s.ctx, {
       permission: "audit.view",
       source: "data_export",
       fileName,
       disposition: "attachment",
       sensitivity: "restreint",
-      bytes: body,
+      bytes,
       ip: requestIp(req),
     });
-    return new Response(body, {
+    return new Response(bytes, {
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
         "Content-Disposition": `attachment; filename="${fileName}"`,
