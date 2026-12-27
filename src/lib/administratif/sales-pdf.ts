@@ -6,6 +6,7 @@ import { cleaner, wrap } from "@/lib/compliance/posting-pdf";
 import { renderPdf, type Block } from "@/lib/documents/pdf";
 import { pluriel } from "@/lib/format/pluriel";
 import { fmtMark, noAnswerLabel, type Unoffered, type SalesStep } from "./sales-steps";
+import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 
 const W = 595.28,
   H = 841.89,
@@ -106,7 +107,7 @@ export async function salesPosterPdf(o: {
     if (i < o.steps.length - 1) page.drawLine({ start: { x, y }, end: { x: W - M, y }, thickness: 0.6, color: LINE });
     y -= gap / 2;
   });
-  return doc.save();
+  return enregistrerPdf(doc);
 }
 
 export async function quizResultsPdf(o: {

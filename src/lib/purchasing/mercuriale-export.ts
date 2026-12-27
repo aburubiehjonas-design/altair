@@ -15,6 +15,7 @@ import { wrap } from "@/lib/compliance/posting-pdf";
 import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { D } from "@/lib/finance";
+import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 
 export type ExportScope = "tout" | "fournisseur" | "famille";
 export type ExportDetail = "references" | "produits";
@@ -392,5 +393,5 @@ export async function renderExportPdf(t: ExportTable): Promise<Uint8Array> {
       },
     );
   }
-  return doc.save({ objectsPerTick: 20 });
+  return enregistrerPdf(doc);
 }

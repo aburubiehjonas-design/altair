@@ -3,6 +3,7 @@
  * page, un bail devenait autant de documents, et sur une pièce à fichier unique la page 2 remplaçait la page 1.
  */
 import { preparerPhotos } from "@/lib/web/shrink-photo";
+import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 
 export const MAX_PAGES = 12;
 /** Sous la limite d'un document (4,5 Mo), avec une marge pour l'enveloppe du PDF. */
@@ -27,7 +28,7 @@ export async function pdfDePhotos(photos: readonly Uint8Array[]): Promise<Uint8A
       height = img.height * k;
     doc.addPage([w, h]).drawImage(img, { x: (w - width) / 2, y: (h - height) / 2, width, height });
   }
-  return doc.save();
+  return enregistrerPdf(doc);
 }
 
 /** Le PDF, ou la raison pour laquelle il n'est pas fait : jamais un document auquel il manque une page sans le dire. */

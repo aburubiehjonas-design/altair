@@ -17,6 +17,7 @@ import { inspectPdf, passwordArgs, putInput, type PdfInspection, type PdfPermiss
 import { PDF_MAX_FILE_BYTES, PDF_MAX_PAGES, frBytes } from "./limits";
 import { parseQpdfJson } from "./qpdf-json";
 import { sniffFormat, type RealFormat } from "./sniff";
+import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 
 export interface InputFile {
   name: string;
@@ -158,7 +159,7 @@ async function visibleCopy(dir: string, i: number, path: string, pages: number):
     page.setCropBox(box.x, box.y, box.width, box.height);
   }
   const out = join(dir, `vue-${i}.pdf`);
-  await writeFile(out, await doc.save({ useObjectStreams: true }));
+  await writeFile(out, await enregistrerPdf(doc, { useObjectStreams: true }));
   return out;
 }
 

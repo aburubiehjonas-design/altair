@@ -33,6 +33,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { openFileData, sealFileData } from "@/lib/team/file-crypt";
 import { DomainError } from "@/lib/errors";
 import { sansFichiers } from "@/lib/db/sans-fichiers";
+import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 
 export class PayslipBatchError extends DomainError {}
 
@@ -287,7 +288,7 @@ export async function payslipBatchPage(
   const out = await PDFDocument.create();
   const [p] = await out.copyPages(src, [page - 1]);
   out.addPage(p!);
-  const bytes = await out.save();
+  const bytes = await enregistrerPdf(out);
   const fileName = `page-${page}.pdf`;
   await writeAudit(dbx, {
     organizationId: ctx.organizationId,
@@ -352,7 +353,7 @@ export async function distributePayslipBatch(
       nums.map((n) => n - 1),
     ))
       out.addPage(p);
-    files.push({ employeeId, bytes: await out.save(), pages: nums });
+    files.push({ employeeId, bytes: await enregistrerPdf(out), pages: nums });
   }
   const label = monthLabel(v.period);
   const [mm, yy] = [v.period.slice(5), v.period.slice(0, 4)];
