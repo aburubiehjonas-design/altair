@@ -591,7 +591,7 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
       "Appelez le fournisseur pour le prévenir.",
       "Pour changer les quantités, refaites ensuite une nouvelle commande.",
     ],
-    tip: "Un brouillon, lui, se modifie librement tant qu'il n'est pas envoyé.",
+    tip: "Le fournisseur livre un autre jour ? Changez la date dans la commande, sous « Suivi ».",
     href: "/achats/commandes",
     open: "Commandes",
     needs: ["purchases.view", "purchases.manage"],
