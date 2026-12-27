@@ -5,6 +5,7 @@ import { formulaireRefuse } from "@/lib/web/poids-envoi";
 import { useActionState, useEffect, useEffectEvent, useRef, useState, useTransition } from "react";
 import { IDLE, type FormState } from "@/components/ui/action-form";
 import { inViewport, showToast } from "@/components/ui/toast";
+import { trierPhotos } from "@/lib/web/photo-lisible";
 import { shrinkInputPhoto } from "@/lib/web/shrink-photo";
 import { stillValid } from "@/lib/administratif/echeances";
 import { reunirPhotos } from "@/lib/web/photos-pdf";
@@ -141,7 +142,13 @@ export function useDepot({ families, initial }: Omit<DepotProps, "establishmentI
     setSeveral([]);
     put(done.file, photos);
   };
-  const choose = (files: FileList | null) => {
+  /** Fichiers glissés à la souris : mêmes photos refusées qu'avec le bouton (`FileWeightGuard`). */
+  const drop = async (files: FileList) => {
+    const { bonnes, message } = await trierPhotos(Array.from(files));
+    if (message) showToast(message, "erreur");
+    if (bonnes.length) choose(bonnes);
+  };
+  const choose = (files: FileList | File[] | null) => {
     const list = Array.from(files ?? []);
     setWarn(null);
     if (list.length > 1 && list.every(isPhoto)) {
@@ -225,6 +232,7 @@ export function useDepot({ families, initial }: Omit<DepotProps, "establishmentI
     early,
     join,
     choose,
+    drop,
     open,
     choisirPiece,
     sansAttendre,
