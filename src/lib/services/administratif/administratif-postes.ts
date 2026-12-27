@@ -259,7 +259,10 @@ async function assertFree(
   }
 }
 
-/** Crée (sans id) ou modifie une fiche écrite. La version n'augmente que si le texte lu par le salarié change. */
+/**
+ * Crée (sans id) ou modifie une fiche écrite. La version n'augmente que si le texte lu par le salarié change. Une demande encore
+ * en attente est alors annulée : le salarié signait l'ancien texte, puis devait recommencer (C05-151).
+ */
 export async function saveJobSheet(
   ctx: AccessContext,
   input: JobSheetInput,
@@ -295,6 +298,7 @@ export async function saveJobSheet(
           .insert(J)
           .values({ ...data, organizationId: ctx.organizationId, establishmentId: est.id, createdBy: ctx.userId })
           .returning({ id: J.id, version: J.version });
+    const cancelled = changed ? await cancelSheetSignatures(ctx, before.id, tx) : 0;
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -313,7 +317,7 @@ export async function saveJobSheet(
         : {}),
       after: { title: v.title, version: row!.version },
     });
-    return row!;
+    return { ...row!, cancelled };
   });
 }
 
@@ -410,6 +414,7 @@ export async function importJobSheet(
           .insert(J)
           .values({ ...data, organizationId: ctx.organizationId, establishmentId: est.id, createdBy: ctx.userId })
           .returning({ id: J.id });
+    const cancelled = before ? await cancelSheetSignatures(ctx, before.id, tx) : 0;
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -418,7 +423,7 @@ export async function importJobSheet(
       entityId: row!.id,
       after: { title: v.title, fileName: pdfName, size: file.bytes.length },
     });
-    return row!;
+    return { ...row!, cancelled };
   });
 }
 

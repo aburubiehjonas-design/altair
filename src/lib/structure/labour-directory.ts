@@ -12,6 +12,8 @@
  * - Réponse absente, lente (5 s) ou illisible : null, le champ reste « À compléter » (jamais de valeur inventée).
  * - Le service trouvé est celui du département : la section exacte et le nom de l'inspecteur restent à vérifier.
  * - Résultats gardés en mémoire 7 jours (échec : 1 heure) pour ne pas solliciter l'annuaire à chaque affichage.
+ * - Annuaire en panne au moment de relire : les coordonnées déjà trouvées restent. Sinon trois affiches au mur repassaient
+ *   « À compléter » et quittaient le dossier de contrôle le temps de la panne (C05-152).
  */
 import { codePostalSerre } from "@/lib/contact";
 import { appelExterne } from "@/lib/http/appel-externe";
@@ -68,7 +70,7 @@ export function parseOffice(rec: unknown): PublicOffice | null {
   return { name, address, phone: t ? str(t.valeur) : null };
 }
 
-const cache = new Map<string, { at: number; value: PublicOffice | null }>();
+const cache = new Map<string, { at: number; value: PublicOffice | null; failed: boolean }>();
 const TTL_OK = 7 * 24 * 3600_000,
   TTL_FAIL = 3600_000;
 
@@ -85,8 +87,9 @@ async function query(where: string, fetcher: DirectoryFetcher): Promise<PublicOf
   // Tests et environnements sans réseau : aucun appel (ALTAIR_PUBLIC_DIRECTORY_TRANSPORT=mock).
   if (process.env.ALTAIR_PUBLIC_DIRECTORY_TRANSPORT === "mock" && fetcher === defaultFetcher) return null;
   const hit = cache.get(where);
-  if (hit && Date.now() - hit.at < (hit.value ? TTL_OK : TTL_FAIL)) return hit.value;
-  let value: PublicOffice | null = null;
+  if (hit && Date.now() - hit.at < (hit.value && !hit.failed ? TTL_OK : TTL_FAIL)) return hit.value;
+  let value: PublicOffice | null = null,
+    failed = true;
   try {
     const res = await fetcher(`${ANNUAIRE_URL}?${new URLSearchParams({ where, limit: "5" }).toString()}`);
     if (res.ok) {
@@ -95,11 +98,13 @@ async function query(where: string, fetcher: DirectoryFetcher): Promise<PublicOf
         value = parseOffice(rec);
         if (value) break;
       }
+      failed = !Array.isArray(body?.results);
     }
   } catch {
-    value = null;
+    failed = true;
   }
-  cache.set(where, { at: Date.now(), value });
+  if (failed) value = hit?.value ?? null;
+  cache.set(where, { at: Date.now(), value, failed });
   return value;
 }
 
