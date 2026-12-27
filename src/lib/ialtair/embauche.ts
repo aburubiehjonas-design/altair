@@ -39,6 +39,8 @@ export interface Embauche {
   augmentation: boolean;
   /** « Une prime de 200 € » : une seule fois, et non chaque mois. */
   prime?: boolean;
+  /** « 300 € nets » : le brut est plus élevé, et je ne le devine pas (CA15-162). */
+  net?: boolean;
   /** « Tout le monde », « mes salariés » : le montant vaut pour chaque personne. */
   pourTous: boolean;
   /** « Par an » est demandé. */
@@ -52,12 +54,14 @@ export const demandeUneAugmentation = (texte: string) =>
   );
 
 /** « Une prime de 200 € pour Sacha » : versée une fois, avec les mêmes charges (CA15-158). */
-const PRIME = /(?<= |^)primes? (?!cost)(?:\w+ ){0,3}?(?:de |d |a )?(\d{2,5}(?:,\d{1,2})?) ?(?:€|euros?)(?= |$)/;
+const PRIME = /(?<= |^)primes? (?!cost)(?:\w+ ){0,6}?(?:de |d |a )?(\d{2,5}(?:,\d{1,2})?) ?(?:€|euros?)(?= |$)/;
+const EUROS_DE_PRIME =
+  /(?<= |^)(\d{2,5}(?:,\d{1,2})?) ?(?:€|euros?) (?:nets? |brute?s? )?(?:de |en )primes?(?! cost)(?= |$)/;
 const PAS_UNE_PRIME = /(?<= |^)(?:assurances?|recue?s?|touche\w*|energie|cee|embaucher?|par mois|chaque mois)(?= |$)/;
 
 /** `nommee` : une personne de l'équipe est citée, « je veux augmenter Lou de 100 € ». */
 export function embaucheDemandee(texte: string, nommee = false): Embauche | null {
-  const prime = PAS_UNE_PRIME.test(texte) ? null : PRIME.exec(texte)?.[1];
+  const prime = PAS_UNE_PRIME.test(texte) ? null : (PRIME.exec(texte) ?? EUROS_DE_PRIME.exec(texte))?.[1];
   if (prime)
     return {
       brut: prime.replace(",", "."),
@@ -67,6 +71,7 @@ export function embaucheDemandee(texte: string, nommee = false): Embauche | null
       smic: false,
       augmentation: true,
       prime: true,
+      net: /(?<= |^)net(?:s|te|tes)?(?= |$)/.test(texte),
       pourTous: POUR_TOUS.test(texte),
       parAn: false,
     };
