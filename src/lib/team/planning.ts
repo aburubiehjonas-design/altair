@@ -341,7 +341,8 @@ export function checkEmployeeWeek(
   const days = weekDates(monday);
   // Un dirigeant non salarié n'a ni durée maximale ni repos imposés ; un cadre au forfait en jours garde ses repos, sans
   // limite d'heures (L3121-62). Ils recevaient les alertes d'un salarié aux heures (C02-211).
-  const hourLimits = (opts.regime ?? "heures") === "heures",
+  const intern = opts.regime === "stage",
+    hourLimits = intern || (opts.regime ?? "heures") === "heures",
     employed = opts.regime !== "dirigeant";
   /** Durée et repos de la semaine entière : l'âge du lundi, le plus protecteur. */
   const minor = minorOn(monday);
@@ -434,7 +435,7 @@ export function checkEmployeeWeek(
       });
   }
   // Audit 60 métiers A-13 (v0.554) : temps partiel sans accord, au plus une coupure par jour et de 2 h au plus (L3123-30).
-  if (opts.partTime && hourLimits)
+  if (opts.partTime && hourLimits && !intern)
     for (const d of days) {
       const day = inWeek.filter((x) => x.s.date === d);
       const gaps = day.slice(1).map((x, i) => x.start - day[i]!.end);
@@ -477,7 +478,16 @@ export function checkEmployeeWeek(
   // Audit RH v0.631 (P1-1) : temps partiel, heures complémentaires au-delà du dixième (un tiers avec accord, L3123-20
   // et L3123-28), et jamais jusqu'à la durée légale (L3123-9). Alerte seulement : le porteur planifie librement.
   const cm = opts.contractMinutes ?? null;
-  if (hourLimits && cm !== null && cm > 0 && cm < 35 * 60 && total > cm) {
+  // Stage : la durée de la convention, 35 h au plus ; pas d'heures supplémentaires sans contrat de travail (C02-258).
+  const internMax = Math.min(cm || 35 * 60, 35 * 60);
+  if (intern && total > internMax && total <= HCR_WEEKLY_MAX_MIN)
+    out.push({
+      employeeId,
+      date: null,
+      level: "warning",
+      message: `${fmtHours(total)} planifiées pour un stage de ${fmtHours(internMax)} : un stagiaire ne fait pas d'heures supplémentaires`,
+    });
+  if (hourLimits && !intern && cm !== null && cm > 0 && cm < 35 * 60 && total > cm) {
     const extra = total - cm;
     if (total >= 35 * 60)
       out.push({
@@ -582,7 +592,7 @@ export interface WeekCheckOptions {
    */
   idle?: ReadonlySet<string>;
   /** Dirigeant non salarié ou forfait en jours : pas les mêmes limites (C02-211) ; absent = salarié aux heures. */
-  regime?: "heures" | "jours" | "dirigeant";
+  regime?: "heures" | "jours" | "dirigeant" | "stage";
   /** Date de naissance du salarié (fiche) : contrôles des moins de 18 ans. */
   birthDate?: string | null;
   /** Minutes planifiées des 11 semaines précédentes (moyenne sur 12 semaines) ; null = non chargé. */

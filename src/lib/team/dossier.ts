@@ -4,6 +4,9 @@
  * aucune obligation, aucun délai légal n'est déduit ici.
  */
 
+import { isEmployment } from "./embauches";
+import { firstVisitDue } from "./medical-visit";
+
 export type DossierStatus = "ok" | "manquant" | "alerte" | "reserve";
 export interface DossierItem {
   code: string;
@@ -30,11 +33,23 @@ export interface DossierInput {
   signedKinds: string[];
   pendingKinds: string[];
   hasContract: boolean;
+  /** Type du dernier contrat : un stagiaire ou un dirigeant non salarié n'a ni DPAE, ni solde de tout compte (C02-257). */
+  contractKind?: string | null;
   contractEnd: string | null;
+  /** Premier jour de l'emploi en cours et naissance : ils disent si la première visite est due, et pour quand (C02-259). */
+  hiredOn?: string | null;
+  birthDate?: string | null;
 }
 
 /** Rappel ALTAIR avant l'échéance du titre de travail (simple alerte d'organisation, pas un délai légal). */
 export const PERMIT_WARNING_DAYS = 60;
+
+/** Contrats faits hors d'ALTAIR (Cerfa, convention de l'école) : l'exemplaire signé se dépose (C02-257). */
+const OUTSIDE_PAPERS: Readonly<Record<string, string>> = {
+  stage: "Convention de stage signée",
+  apprentissage: "Contrat d'apprentissage signé (Cerfa)",
+  professionnalisation: "Contrat de professionnalisation signé (Cerfa)",
+};
 
 const addDays = (iso: string, n: number) =>
   new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -65,25 +80,40 @@ export function dossierItems(i: DossierInput): DossierItem[] {
           },
     );
   }
-  out.push(
-    has("dpae")
-      ? { code: "dpae", label: "Accusé de réception de la DPAE", status: "ok", detail: "Rangé dans les fichiers" }
-      : has("dpae_preparee")
-        ? {
-            code: "dpae",
-            label: "Accusé de réception de la DPAE",
-            status: "alerte",
-            detail: "DPAE préparée : à déposer en ligne, puis ranger l'accusé (onglet Contrats)",
-            action: "fichier",
-          }
+  const outside = i.contractKind ? OUTSIDE_PAPERS[i.contractKind] : undefined;
+  if (outside)
+    out.push(
+      has("contrat")
+        ? { code: "contrat", label: outside, status: "ok", detail: "Exemplaire signé déposé" }
         : {
-            code: "dpae",
-            label: "Accusé de réception de la DPAE",
+            code: "contrat",
+            label: outside,
             status: "manquant",
-            detail: "« Déclarer la DPAE » dans l'onglet Contrats, ou déposer l'accusé reçu",
+            detail: "À déposer dans « Contrat et avenant signés »",
             action: "fichier",
           },
-  );
+    );
+  const employed = !i.contractKind || isEmployment(i.contractKind);
+  if (employed)
+    out.push(
+      has("dpae")
+        ? { code: "dpae", label: "Accusé de réception de la DPAE", status: "ok", detail: "Rangé dans les fichiers" }
+        : has("dpae_preparee")
+          ? {
+              code: "dpae",
+              label: "Accusé de réception de la DPAE",
+              status: "alerte",
+              detail: "DPAE préparée : à déposer en ligne, puis ranger l'accusé (onglet Contrats)",
+              action: "fichier",
+            }
+          : {
+              code: "dpae",
+              label: "Accusé de réception de la DPAE",
+              status: "manquant",
+              detail: "« Déclarer la DPAE » dans l'onglet Contrats, ou déposer l'accusé reçu",
+              action: "fichier",
+            },
+    );
   out.push(
     has("identite")
       ? { code: "identite", label: "Pièce d'identité", status: "ok", detail: "Déposée" }
@@ -153,38 +183,61 @@ export function dossierItems(i: DossierInput): DossierItem[] {
     detail: i.hasEmergency ? "Renseigné" : "À renseigner sur la fiche",
     ...(i.hasEmergency ? {} : { action: "fiche" as const }),
   });
-  out.push(
-    i.medicalVisitDate === undefined
-      ? {
-          code: "visite",
-          label: "Visite d'information et de prévention",
-          status: "reserve",
-          detail: "Réservé aux rôles qui voient les données de santé",
-        }
-      : i.medicalVisitNext && i.medicalVisitNext < i.today
+  // Même règle que RH › À faire : pas de visite demandée à un stagiaire ou à un dirigeant ; une visite notée reste montrée.
+  const firstVisit =
+    i.hiredOn && i.contractKind
+      ? firstVisitDue({ hiredOn: i.hiredOn, kind: i.contractKind, birthDate: i.birthDate, on: i.today })
+      : null;
+  const visitNoted = i.medicalVisitDate || i.medicalVisitNext || (i.medicalVisitDate !== undefined && has("sante"));
+  if (visitNoted || (employed && (firstVisit || !i.hiredOn)))
+    out.push(
+      i.medicalVisitDate === undefined
         ? {
             code: "visite",
             label: "Visite d'information et de prévention",
-            status: "alerte",
-            detail: `À refaire, au plus tard le ${fr(i.medicalVisitNext)}`,
-            action: "fiche",
+            status: "reserve",
+            detail: "Réservé aux rôles qui voient les données de santé",
           }
-        : i.medicalVisitDate || has("sante")
+        : i.medicalVisitNext && i.medicalVisitNext < i.today
           ? {
               code: "visite",
               label: "Visite d'information et de prévention",
-              status: "ok",
-              detail: i.medicalVisitDate ? `Effectuée le ${fr(i.medicalVisitDate)}` : "Justificatif déposé",
-            }
-          : {
-              code: "visite",
-              label: "Visite d'information et de prévention",
-              status: "manquant",
-              detail: "Date à renseigner ou justificatif à déposer",
+              status: "alerte",
+              detail: `À refaire, au plus tard le ${fr(i.medicalVisitNext)}`,
               action: "fiche",
-            },
-  );
-  if (i.contractEnd && i.contractEnd <= i.today) {
+            }
+          : i.medicalVisitDate || has("sante")
+            ? {
+                code: "visite",
+                label: "Visite d'information et de prévention",
+                status: "ok",
+                detail: i.medicalVisitDate ? `Effectuée le ${fr(i.medicalVisitDate)}` : "Justificatif déposé",
+              }
+            : {
+                code: "visite",
+                label: "Visite d'information et de prévention",
+                status: firstVisit && !firstVisit.late ? "alerte" : "manquant",
+                detail: firstVisit
+                  ? `À faire au plus tard le ${fr(firstVisit.limit)}${firstVisit.late ? ", dépassé" : ""} : date à renseigner ou justificatif à déposer`
+                  : "Date à renseigner ou justificatif à déposer",
+                action: "fiche",
+              },
+    );
+  const over = !!i.contractEnd && i.contractEnd <= i.today;
+  if (over && i.contractKind === "stage")
+    out.push(
+      has("attestation")
+        ? { code: "fin_stage", label: "Attestation de fin de stage", status: "ok", detail: "Rangée dans les fichiers" }
+        : {
+            code: "fin_stage",
+            label: "Attestation de fin de stage",
+            status: "manquant",
+            detail:
+              "À remettre au stagiaire (durée du stage, gratification versée), puis à déposer dans « Attestation »",
+            action: "fichier",
+          },
+    );
+  if (over && employed) {
     out.push(
       signed("solde_tout_compte") || has("fin_contrat")
         ? {
