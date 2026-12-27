@@ -168,6 +168,17 @@ const noticeDirectionAccess = (tx: Parameters<typeof noticeOwners>[0], ctx: Acce
     href: "/administration/membres",
   });
 
+/** Accès de direction retiré par un collègue (C16-267) : l'ouverture s'annonçait, pas le retrait. Rien quand un propriétaire agit. */
+const noticeDirectionLost = async (tx: Tx, ctx: AccessContext, name: string) =>
+  ctx.role === "owner"
+    ? undefined
+    : noticeOwners(tx, ctx.organizationId, {
+        kind: "acces_direction_retire",
+        title: `Accès de direction retiré à ${name}`,
+        body: "Cette personne n'a plus ses droits étendus sur votre compte. Si ce n'était pas voulu, rendez-lui son accès dans Réglages › Équipe et accès.",
+        href: "/administration/membres",
+      });
+
 /** Un administrateur limité à certains établissements ne donne pas « tous les établissements » et reste dans son périmètre. */
 async function checkScope(ctx: AccessContext, d: z.infer<typeof memberSchema>, dbx: DB) {
   if (d.allEstablishments && ctx.establishmentIds !== null)
@@ -708,11 +719,10 @@ export async function updateMember(
       },
     });
     await noticeAccess(tx, ctx, before.m.userId, "Vos accès ont changé", d.role as Role, ests);
-    if (
-      opensAccess(d.role, custom.added, custom.removed) &&
-      !opensAccess(before.m.role, before.m.permissionsAdded, before.m.permissionsRemoved)
-    )
-      await noticeDirectionAccess(tx, ctx, before.displayName);
+    const opened = opensAccess(before.m.role, before.m.permissionsAdded, before.m.permissionsRemoved);
+    const opens = opensAccess(d.role, custom.added, custom.removed);
+    if (opens && !opened) await noticeDirectionAccess(tx, ctx, before.displayName);
+    if (opened && !opens) await noticeDirectionLost(tx, ctx, before.displayName);
     return true;
   });
 }
@@ -797,6 +807,8 @@ export async function removeMember(
       entityId: membershipId,
       before: { userId: m.m.userId, role: m.m.role, email: m.email },
     });
+    if (opensAccess(m.m.role, m.m.permissionsAdded, m.m.permissionsRemoved))
+      await noticeDirectionLost(tx, ctx, m.displayName);
   });
 }
 
