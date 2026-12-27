@@ -29,6 +29,7 @@ const QUESTIONS: Record<string, string[]> = {
   "noter-qui-detient-une-societe": ["ma holding a 60 pour cent du bistrot"],
   "supprimer-une-societe": ["supprimer une société"],
   "refuser-un-devis-de-reparation": ["le réparateur demande une fortune je refuse"],
+  "dire-toujours-en-panne": ["le four est toujours en panne", "la réparation n'a pas tenu"],
   "annuler-une-intervention": ["annuler une intervention", "j'ai noté une réparation qui n'a pas eu lieu"],
   "corriger-une-livraison-controlee": ["corriger une réception"],
   "retirer-une-contestation": ["contester une facture"],

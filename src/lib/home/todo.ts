@@ -18,7 +18,8 @@ import { pluriel } from "@/lib/format/pluriel";
 import { addDaysIso } from "@/lib/reports/period";
 import { trainingObligationMet, type PersonnelStatus } from "@/lib/haccp/personnel";
 
-export type TodoLevel = "urgent" | "semaine" | "temps";
+/** « jour » (C08-264) : ce qui s'arrête avant ce soir. Un relevé « avant 11:00 » se lisait sous « Cette semaine ». */
+export type TodoLevel = "urgent" | "jour" | "semaine" | "temps";
 export type TodoModule = "haccp" | "rh" | "achats" | "marketing" | "finance" | "administratif";
 
 export const TODO_MODULE_LABEL: Record<TodoModule, string> = {
@@ -32,6 +33,7 @@ export const TODO_MODULE_LABEL: Record<TodoModule, string> = {
 
 export const LEVELS: readonly { code: TodoLevel; label: string; hint: string | null }[] = [
   { code: "urgent", label: "Urgent", hint: "la santé, la loi ou de l'argent en jeu" },
+  { code: "jour", label: "Avant ce soir", hint: "contrôles et livraisons" },
   { code: "semaine", label: "Cette semaine", hint: "une échéance arrive" },
   { code: "temps", label: "Quand vous avez le temps", hint: null },
 ];
@@ -45,6 +47,8 @@ export interface TodoTask {
   detail: string;
   /** Échéance ISO (AAAA-MM-JJ), null si la tâche n'en a pas. */
   date: string | null;
+  /** Heure limite du jour (« 11:00 ») : à échéance égale, la plus proche d'abord (C08-264). */
+  hour?: string | null;
   /** Montant en euros (chaîne décimale, jamais un flottant), pour départager deux tâches de même niveau et même date. */
   amount: string | null;
   /** Durée estimée en minutes : un repère fixé par type de tâche, pas une mesure. */
@@ -122,13 +126,14 @@ export function groupAcrossPlaces(tasks: readonly TodoTask[]): TodoTask[] {
           .map((t) => t.date)
           .filter((d): d is string => !!d)
           .sort()[0] ?? null,
+      hour: list.flatMap((t) => t.hour ?? []).sort()[0] ?? null,
       minutes: list.reduce((n, t) => n + t.minutes, 0),
       parts: list.reduce((n, t) => n + partsOf(t), 0),
     };
   });
 }
 
-const LEVEL_RANK: Record<TodoLevel, number> = { urgent: 0, semaine: 1, temps: 2 };
+const LEVEL_RANK: Record<TodoLevel, number> = { urgent: 0, jour: 1, semaine: 2, temps: 3 };
 
 /**
  * Moment de la journée (UX-35, v0.496) : à niveau égal, les modules utiles à ce moment passent devant. Règles fixes,
@@ -200,7 +205,7 @@ export function dayMoment(hour: number): DayMoment {
 }
 
 /**
- * Range les tâches : niveau, puis (si un moment est donné) module utile à ce moment, puis date la plus proche,
+ * Range les tâches : niveau, puis (si un moment est donné) module utile à ce moment, puis date et heure les plus proches,
  * puis plus gros montant, puis titre (ordre stable).
  */
 export function rankTodos(tasks: readonly TodoTask[], moment?: DayMoment): TodoTask[] {
@@ -213,6 +218,7 @@ export function rankTodos(tasks: readonly TodoTask[], moment?: DayMoment): TodoT
       Number(!!b.first) - Number(!!a.first) ||
       rank(a) - rank(b) ||
       (a.date ?? "9999-99-99").localeCompare(b.date ?? "9999-99-99") ||
+      (a.hour ?? "99:99").localeCompare(b.hour ?? "99:99") ||
       toDecimal(b.amount ?? "0").comparedTo(toDecimal(a.amount ?? "0")) ||
       a.title.localeCompare(b.title, "fr"),
   );
@@ -274,7 +280,7 @@ export function parseTimeChoice(raw: unknown): number | null {
 /**
  * Les tâches les plus importantes qui tiennent dans `budget` minutes, dans l'ordre de priorité. Une tâche trop longue
  * est sautée et la suivante essayée. Si même la première ne tient pas, elle est montrée seule : on ne laisse pas l'écran vide.
- * Une tâche urgente faite de plusieurs gestes n'est pas sautée mais commencée : « 21 contrôles en retard » (42 min)
+ * Une tâche urgente ou du jour faite de plusieurs gestes n'est pas sautée mais commencée : « 21 contrôles en retard » (42 min)
  * disparaissait de « J'ai 15 min » au profit d'une tâche de moindre importance (C08-239).
  */
 export function fitInTime(
@@ -289,7 +295,7 @@ export function fitInTime(
       shown.push(t);
       left -= t.minutes;
     } else if (
-      t.level === "urgent" &&
+      (t.level === "urgent" || t.level === "jour") &&
       left >= WORTH_STARTING &&
       partsOf(t) > 1 &&
       Math.ceil(t.minutes / partsOf(t)) <= left
@@ -325,15 +331,15 @@ export function formatMinutes(m: number): string {
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${nombre(n)} ${n > 1 ? many : one}`;
 
-/** Tâches montrées d'abord dans un niveau qui n'est pas urgent. */
+/** Tâches montrées d'abord dans un niveau qui peut attendre demain. */
 export const TASKS_FIRST = 5;
 
 /**
  * Au-delà de cinq, la suite d'un niveau se déplie d'un toucher : 16 tâches faisaient presque cinq écrans de téléphone (tour 40).
- * L'urgent reste toujours entier, et un repli ne cache jamais une seule tâche.
+ * L'urgent et le jour même restent toujours entiers, et un repli ne cache jamais une seule tâche.
  */
 export function foldTasks<T>(level: TodoLevel, list: readonly T[]): { first: readonly T[]; rest: readonly T[] } {
-  return level === "urgent" || list.length <= TASKS_FIRST + 1
+  return level === "urgent" || level === "jour" || list.length <= TASKS_FIRST + 1
     ? { first: list, rest: [] }
     : { first: list.slice(0, TASKS_FIRST), rest: list.slice(TASKS_FIRST) };
 }
@@ -462,7 +468,7 @@ const HACCP_ACTION: Record<NowTask["kind"], string> = {
 
 /**
  * Tâches HACCP du jour, regroupées par type : « en retard » = urgent (rouge, sécurité des aliments) ; tout le reste dû
- * aujourd'hui = « cette semaine » (ambre), avec son heure limite. UX-A3 (audit v0.610) : les tâches dues plus tard dans la
+ * aujourd'hui = « avant ce soir » (ambre), avec son heure limite. UX-A3 (audit v0.610) : les tâches dues plus tard dans la
  * journée apparaissent aussi, sinon l'accueil disait « Rien à faire » avec 16 tâches HACCP à faire avant 15 h.
  * Une tâche seule garde son détail et son lien.
  */
@@ -505,7 +511,7 @@ export function fromHaccpNow(
       out.push({
         key: `haccp-${state}-${kind}${opts.establishment ? `-${opts.establishment}` : ""}`,
         module: "haccp",
-        level: late ? "urgent" : "semaine",
+        level: late ? "urgent" : "jour",
         title: tallyTitle(tally),
         tally,
         // Plusieurs : l'heure et le restaurant d'abord, la liste des noms peut être coupée au téléphone.
@@ -518,6 +524,7 @@ export function fromHaccpNow(
           .filter(Boolean)
           .join(" · "),
         date: today,
+        hour: due,
         amount: null,
         // Une tournée relève chaque appareil : une minute chacun, deux au moins ; le reste se compte par contrôle.
         minutes: list.reduce(
@@ -859,7 +866,7 @@ export function fromDeliveries(rows: readonly DeliveryRow[], place: (d: Delivery
     return {
       ...base,
       key: `achats-${send ? "transmettre" : "recevoir"}-${r.id}`,
-      level: send ? "urgent" : "semaine",
+      level: send ? "urgent" : r.state === "aujourdhui" ? "jour" : "semaine",
       title: `${send ? "Transmettre la commande à" : "Recevoir"} ${r.supplierName}`,
       detail: [send ? `e-mail non parti, livraison prévue ${when}` : `attendue ${when}`, place(r)]
         .filter(Boolean)

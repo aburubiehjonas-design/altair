@@ -35,7 +35,13 @@ import { deleteDraftOrder } from "@/lib/services/purchasing/orders-reception";
 import { supplierCatalogUnchecked, orderLineRefs } from "@/lib/services/purchasing/orders-lecture";
 import { francoOf, francoStatus } from "@/lib/purchasing/franco";
 import { lineQuantityText, supplierComment } from "@/lib/purchasing/order-note";
-import { unpricedInTotal, unpricedLines, unpricedNote } from "@/lib/purchasing/unpriced-note";
+import {
+  PRICE_TO_CONFIRM,
+  noPriceKnown,
+  unpricedInTotal,
+  unpricedLines,
+  unpricedNote,
+} from "@/lib/purchasing/unpriced-note";
 import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
 import { customerRefFor } from "@/lib/services/purchasing/supplier-customer-refs";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -714,7 +720,9 @@ export function groupEmailText(
       ...d.items.map((i) => `- ${i.name} : ${lineQuantityText(i, i.unit)}`),
       "",
       comment ? `Commentaire : ${comment}` : "",
-      `Montant estimé : ${d.totals.totalHt.toFixed().replace(".", ",")} € HT, livraison comprise${without ? ` (${without})` : ""}.`,
+      noPriceKnown([...prices.values()])
+        ? `Montant : ${PRICE_TO_CONFIRM}.`
+        : `Montant estimé : ${d.totals.totalHt.toFixed().replace(".", ",")} € HT, livraison comprise${without ? ` (${without})` : ""}.`,
       "",
       "Cordialement,",
     ]

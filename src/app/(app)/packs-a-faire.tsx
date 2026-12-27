@@ -40,8 +40,9 @@ import { toneStyle } from "./packs-commun";
 /** Couleur de pastille par niveau (mêmes tons que RH « À surveiller »). */
 const LEVEL_TONE: Record<TodoLevel, { text: string; dot: string }> = {
   urgent: { text: "text-danger", dot: "bg-danger" },
-  semaine: { text: "text-warning", dot: "bg-wait" },
-  temps: { text: "text-accent", dot: "bg-navy-dot" },
+  jour: { text: "text-warning", dot: "bg-wait" },
+  semaine: { text: "text-accent", dot: "bg-navy-dot" },
+  temps: { text: "text-muted", dot: "bg-muted" },
 };
 const MODULE_ICON: Record<TodoModule, LucideIcon> = {
   haccp: ShieldCheck,
@@ -84,7 +85,7 @@ function TaskRow({ t }: { t: TodoTask }) {
           {t.whole ? <span className="max-sm:block"> sur {formatMinutes(t.whole)}</span> : null}
         </span>
         <span
-          className={`hidden shrink-0 rounded-btn px-3.5 py-2 text-meta font-semibold sm:inline-block sm:min-w-24 sm:text-center ${urgent || t.level === "semaine" ? "bg-accent text-white" : "bg-surface-2 text-accent"}`}
+          className={`hidden shrink-0 rounded-btn px-3.5 py-2 text-meta font-semibold sm:inline-block sm:min-w-24 sm:text-center ${t.level !== "temps" ? "bg-accent text-white" : "bg-surface-2 text-accent"}`}
         >
           {t.action}
         </span>

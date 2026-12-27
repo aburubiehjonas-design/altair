@@ -3,7 +3,15 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { and, asc, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { anonymizeCustomer, createCustomer, mergeCustomers, setConsent } from "@/lib/services/reservations/customers";
+import {
+  anonymizeCustomer,
+  createCustomer,
+  getCustomer,
+  listCustomers,
+  mergeCustomers,
+  setConsent,
+} from "@/lib/services/reservations/customers";
+import { knownClients } from "@/lib/services/marketing/lead-clients";
 import { runAccountClosures } from "@/lib/services/account/account-closure";
 import { customerLoyalty, loyaltyOverview, saveProgram } from "@/lib/services/marketing/loyalty";
 import {
@@ -225,6 +233,17 @@ describe("cartes de fidélité (v0.571)", () => {
     const card = await createCardForCustomer(A.ctx, { customerId: c.id, establishmentId: est });
     const limited = { ...A.ctx, establishmentIds: [est] } as typeof A.ctx;
     expect(await stampCard(limited, card, TODAY)).toMatchObject({ progress: 1 });
+    // Sa fiche et la liste des clients aussi : un responsable y arrivait sur une page introuvable (C04-332).
+    expect((await getCustomer(limited, c.id, TODAY)).customer.id).toBe(c.id);
+    expect((await listCustomers(limited, { q: "Sansresa", today: TODAY })).rows).toMatchObject([
+      { id: c.id, bookings: 0, visits: 1 },
+    ]);
+    const lead = { id: "l", phone: "06 22 33 44 55", email: null };
+    expect((await knownClients(limited, [lead])).get("l")?.file).toMatchObject({ id: c.id, visits: 1 });
+    // Client sans rien dans ce restaurant : toujours hors de portée.
+    const loin = await createCustomer(A.ctx, { lastName: "Lointain", phone: "0622334466" });
+    await expect(getCustomer(limited, loin.id, TODAY)).rejects.toThrow(/introuvable/);
+    expect((await listCustomers(limited, { q: "Lointain", today: TODAY })).total).toBe(0);
     // Limité à un autre établissement : refusé.
     const ailleurs = { ...A.ctx, establishmentIds: [] } as typeof A.ctx;
     await expect(stampCard(ailleurs, card, TODAY, new Date(Date.now() + 5 * 3_600_000))).rejects.toThrow();

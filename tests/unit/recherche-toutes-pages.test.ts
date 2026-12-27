@@ -265,6 +265,18 @@ describe("toutes les pages se trouvent par la recherche", () => {
     expect(searchPages(fullMenu, q, () => true)?.items[0]?.href).toBe(href);
   });
 
+  it.each([
+    ["clôturer l'année", "/finance/pre-bilan"],
+    ["action refusée", "/haccp/actions-correctives"],
+    ["action à refaire", "/haccp/actions-correctives"],
+    ["verrouiller la paie", "/rh/fin-de-mois"],
+    ["départ oublié", "/pointeuse"],
+    ["proche aidant", "/equipe/demandes"],
+    ["ebe", "/finance/comptable"],
+  ])("tour 102 : « %s » ouvre %s en premier (C08-265)", (q, href) => {
+    expect(searchPages(fullMenu, q, () => true)?.items[0]?.href).toBe(href);
+  });
+
   it("un pluriel tapé est un mot fini : « congés » n'ouvre plus les congélateurs (tour 41)", () => {
     const hrefs = (q: string) => searchPages(fullMenu, q, () => true, 30)?.items.map((i) => i.href) ?? [];
     expect(hrefs("congés")).toContain("/rh/conges");

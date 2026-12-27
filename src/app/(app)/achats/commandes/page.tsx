@@ -1,4 +1,4 @@
-import { unpricedShort } from "@/lib/purchasing/unpriced-note";
+import { listAmount } from "@/lib/purchasing/unpriced-note";
 import { RECENT_ORDERS, moreOrders, ordersShown } from "@/lib/purchasing/order-history";
 import type { Metadata } from "next";
 import { LienIci } from "@/components/ui/lien-ici";
@@ -12,7 +12,6 @@ import { ORDER_STATUS_LABELS, type OrderStatus } from "@/lib/services/purchasing
 import { listOrders, orderCounts, ordersWithNotePhoto } from "@/lib/services/purchasing/orders-lecture";
 import { listOrderTemplates } from "@/lib/services/purchasing/order-templates";
 import { suppliersWithLogo } from "@/lib/services/purchasing/supplier-directory";
-import { formatEUR } from "@/lib/finance";
 import { StatusTabs } from "@/components/purchasing/status-tabs";
 import { EmptyState, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { orderMailStates } from "@/lib/services/purchasing/order-mail";
@@ -250,8 +249,8 @@ export default async function OrdersPage({
                   },
                   invoiceMissing: st === "received" && !invoiceId,
                   // Bon vide (ouvert sans produit) : « Vide » plutôt qu'un 0,00 € qui ressemble à un montant (ACH100-04).
-                  amount: lineCount === 0 && st === "draft" ? "Vide" : formatEUR(orderAmountHt(o)),
-                  unpriced: unpricedShort(unpriced),
+                  ...listAmount(orderAmountHt(o), unpriced),
+                  ...(lineCount === 0 && st === "draft" ? { amount: "Vide" } : {}),
                   phoneStatus: late
                     ? "En retard"
                     : st === "draft" && o.approvalRequestedAt
