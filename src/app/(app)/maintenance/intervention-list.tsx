@@ -1,10 +1,8 @@
 import type { listInterventions } from "@/lib/services/compliance/maintenance";
 import { interventionKindLabel } from "@/lib/ops/rules";
 import { Money, formatEUR } from "@/lib/finance";
-import { ActionForm } from "@/components/ui/action-form";
-import { Input, Label, buttonClass } from "@/components/ui/primitives";
 import { LongList } from "../administratif/long-list";
-import { cancelInterventionAction } from "./actions";
+import { CancelIntervention } from "./cancel-intervention";
 
 /** Interventions notées, sur une panne ou sur la fiche d'un équipement. Une erreur de saisie s'annule avec un motif. */
 export function InterventionList({
@@ -34,33 +32,10 @@ export function InterventionList({
             <p className="break-words text-xs text-muted">Annulée : {i.cancelReason}</p>
           ) : (
             manage && (
-              <details>
-                <summary
-                  aria-label={`Annuler : ${interventionKindLabel(i.kind)} du ${i.performedOn.split("-").reverse().join("/")}`}
-                  className="flex min-h-11 cursor-pointer items-center text-xs text-muted lg:min-h-8"
-                >
-                  Annuler
-                </summary>
-                <ActionForm
-                  action={cancelInterventionAction}
-                  hidden={{ id: i.id }}
-                  submit="Annuler cette intervention"
-                  buttonClass={buttonClass("secondary", "sm")}
-                  className="max-w-sm"
-                >
-                  <Label htmlFor={`ci-${i.id}`} required>
-                    Motif
-                  </Label>
-                  <Input
-                    id={`ci-${i.id}`}
-                    name="reason"
-                    required
-                    minLength={3}
-                    maxLength={300}
-                    placeholder="Ex. erreur de montant"
-                  />
-                </ActionForm>
-              </details>
+              <CancelIntervention
+                id={i.id}
+                name={`${interventionKindLabel(i.kind)} du ${i.performedOn.split("-").reverse().join("/")}`}
+              />
             )
           )}
         </li>
