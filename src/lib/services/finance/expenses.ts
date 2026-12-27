@@ -368,6 +368,8 @@ const linesPrint = cache((org: string, withDeliveries: boolean) =>
     { suivie: "purchase_invoices", org },
     { suivie: "purchase_invoice_lines", org },
     { suivie: "suppliers", org },
+    // La catégorie d'un produit décide de celle de ses achats entre deux inventaires (C19-390).
+    { table: schema.purchaseItems, where: eq(schema.purchaseItems.organizationId, org) },
     // Le motif d'un avoir décide de son jour d'entrée en stock (neverDelivered).
     { table: schema.creditRequestLines, where: eq(schema.creditRequestLines.organizationId, org) },
     ...(withDeliveries ? [{ suivie: "purchase_orders" as const, org, recues: true }] : []),
@@ -393,6 +395,7 @@ async function purchaseLinesUncached(
       stockDate: sql<string>`(${stockEntryDate()})::text`,
       status: i.dataStatus,
       category: l.category,
+      itemCategory: schema.purchaseItems.category,
       lineHt: l.lineHt,
       supplier: schema.suppliers.name,
       number: i.invoiceNumber,
@@ -402,6 +405,7 @@ async function purchaseLinesUncached(
     .innerJoin(i, eq(i.id, l.invoiceId))
     .innerJoin(schema.suppliers, eq(schema.suppliers.id, i.supplierId))
     .leftJoin(schema.purchaseOrders, deliveredOrderOf())
+    .leftJoin(schema.purchaseItems, eq(schema.purchaseItems.id, l.itemId))
     .where(
       and(
         eq(i.organizationId, ctx.organizationId),
@@ -422,7 +426,8 @@ async function purchaseLinesUncached(
   const grouped = new Map<string, CogsPurchaseInput & { total: Money }>();
   for (const r of rows) {
     const amount = r.kind === "credit_note" ? Money.of(r.lineHt).negate() : Money.of(r.lineHt);
-    const key = `${r.invoiceId}:${r.category}:${r.stockDate}`;
+    const stockCategory = (r.itemCategory ?? r.category) as ExpenseCategory;
+    const key = `${r.invoiceId}:${r.category}:${stockCategory}:${r.stockDate}`;
     const cur = grouped.get(key);
     if (cur) {
       cur.total = cur.total.add(amount);
@@ -434,6 +439,7 @@ async function purchaseLinesUncached(
       category: r.category as ExpenseCategory,
       date: r.date,
       ...(r.stockDate !== r.date && { stockDate: r.stockDate }),
+      ...(stockCategory !== r.category && { stockCategory }),
       amountHt: "0",
       supplier: r.supplier,
       status: r.status as DataStatus,
