@@ -101,8 +101,8 @@ const UNIT_WORDS = new Set([
  */
 const isUnitWord = (w: string) => UNIT_WORDS.has(w) || OTHER_UNITS.has(w) || knownUnit(w) !== null;
 const OTHER_UNITS = new Set(["dz", "douz", "douzaine", "douzaines"]);
-/** Ligne de reprise (« Tomate   -2   2,40   -4,80 ») : ni livrée ni à compter. */
-const TAKEN_BACK = /\s-\s?\d[\d.,]*\s(?:.*\s)?-\s?\d[\d\s.]*,\d{2}\s?€?$/;
+/** Ligne de reprise (« Tomate   -2   2,40   -4,80 ») : ni livrée ni à compter. Un tiret suivi d'une espace sépare deux colonnes. */
+const TAKEN_BACK = /\s-\d[\d.,]*\s(?:.*\s)?-\d[\d\s.]*,\d{2}\s?€?$/;
 /** Nombre, éventuellement suivi d'un « % » (fait partie du nom) ou d'un mot d'unité, collé ou non (« 90L », « 3 fûts »). */
 const NUM_UNIT =
   /(?<![\w,.])(\d{1,3}(?:[  .]\d{3})+(?:,\d{1,4})?|\d+(?:[.,]\d{1,4})?)(?:\s?([a-zA-Zéèêûô]{1,10})\b|(\s?%))?(?![\d])/g;

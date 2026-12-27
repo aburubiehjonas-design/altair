@@ -20,6 +20,16 @@ describe("C03-368 : bon de livraison, ce qui n'est pas arrivé", () => {
     expect(line("Tomate   -2   2,40   -4,80", ["Tomate"])).toMatchObject({ quantity: null, unitPriceHt: null });
     expect(line("Crevettes - 16/20   2   12,00   24,00", ["Crevettes 16/20"])).toMatchObject({ quantity: "2" });
   });
+  it("des colonnes séparées par des tirets gardent quantité et prix (CA03-21)", () => {
+    const read = (t: string, n: string) => {
+      const l = line(t, [n])!;
+      return [l.quantity, l.unit, l.lineHt];
+    };
+    expect(read("Evian 1L - 6 bouteilles - 4,80 €", "Evian 1L")).toEqual(["6", "bouteilles", "4.8"]);
+    expect(read("Tomate grappe - 5 kg - 12,50 €", "Tomate grappe")).toEqual(["5", "kg", "12.5"]);
+    expect(read("Jambon - tranché - 2 - 8,00 - 16,00", "Jambon tranché")).toEqual(["2", null, "16"]);
+    expect(line("Beurre doux - 10 x 250 g - 18,40", ["Beurre doux"])!.quantity).not.toBeNull();
+  });
   it("deux plateaux de trente œufs ne sont pas deux œufs", () => {
     const l = line("Oeufs plein air x30   2   plt   6,50   13,00", ["Oeufs plein air"])!;
     expect(l).toMatchObject({ quantity: "2", unit: "plt" });
