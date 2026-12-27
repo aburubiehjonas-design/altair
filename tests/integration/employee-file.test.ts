@@ -23,7 +23,7 @@ import {
   setManager,
 } from "@/lib/services/team/employee-file";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
-import { readShownAvailability, shownAvailability } from "@/lib/team/availability";
+import { availabilityChanges, readShownAvailability, shownAvailability } from "@/lib/team/availability";
 import { addDays } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -161,6 +161,21 @@ describe("Fiche salarié : temps de travail et disponibilités", () => {
     expect(readShownAvailability("pas du json")).toBeNull();
   });
   // Audit 60 métiers A-15 (v0.559) : le salarié déclare lui-même ses disponibilités depuis « Mon espace ».
+  it("ce qui change dans les disponibilités est nommé, sans la remarque (appli Planning, tour 82)", () => {
+    const days = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
+    const before = [
+      { weekday: 1, status: "indisponible" },
+      { weekday: 2, status: "partiel", fromTime: "18:00:00", toTime: "23:00:00" },
+    ];
+    const after = [
+      { weekday: 1, status: "disponible" },
+      { weekday: 2, status: "partiel", fromTime: "18:00", toTime: "23:00", note: "privé" },
+      { weekday: 3, status: "disponible", note: "privé" },
+      { weekday: 6, status: "partiel", fromTime: "10:00", toTime: "15:00" },
+    ];
+    expect(availabilityChanges(before, after, days)).toBe("lundi : disponible, samedi : 10:00 à 15:00");
+  });
+
   it("le salarié relié à sa fiche déclare ses propres disponibilités", async () => {
     const me = as("staff");
     expect(await getMyAvailability(me)).toBeNull();

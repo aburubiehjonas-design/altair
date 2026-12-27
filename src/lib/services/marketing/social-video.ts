@@ -13,7 +13,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { estInfecte } from "@/lib/services/core/fichiers-recus";
 import { REFUS_VIRUS } from "@/lib/files/antivirus";
-import { fastStart, inspectMp4 } from "@/lib/social/mp4";
+import { fastStart, inspectMp4, reelAdvice } from "@/lib/social/mp4";
 import { DomainError } from "@/lib/errors";
 
 export class VideoError extends DomainError {}
@@ -85,8 +85,7 @@ export async function putVideoPart(ctx: AccessContext, id: string, idx: number, 
 export async function finishVideoUpload(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "marketing.manage");
   const v = await ownVideo(ctx, id, dbx);
-  if (v.status === "pret") return { id: v.id, seconds: v.seconds };
-  if (v.status !== "envoi") throw new VideoError("Vidéo effacée : envoyez-la de nouveau.");
+  if (v.status !== "envoi" && v.status !== "pret") throw new VideoError("Vidéo effacée : envoyez-la de nouveau.");
   const rows = await dbx
     .select({ idx: VP.idx, data: VP.data })
     .from(VP)
@@ -95,6 +94,8 @@ export async function finishVideoUpload(ctx: AccessContext, id: string, dbx: DB 
   if (rows.length !== v.parts || rows.some((r, i) => r.idx !== i))
     throw new VideoError("Envoi incomplet : renvoyez la vidéo.");
   const whole = Buffer.concat(rows.map((r) => r.data));
+  // Fin rappelée après une coupure : rien n'est refait, mais le conseil pour Instagram est redonné.
+  if (v.status === "pret") return { id: v.id, seconds: v.seconds, advice: reelAdvice(whole) };
   if (whole.byteLength !== v.size) throw new VideoError("Envoi incomplet : renvoyez la vidéo.");
   if (await estInfecte(whole, ctx.userId)) {
     await dbx.delete(VP).where(eq(VP.videoId, v.id));
@@ -134,7 +135,7 @@ export async function finishVideoUpload(ctx: AccessContext, id: string, dbx: DB 
       after: { size: v.size, seconds, fastStart: file !== whole },
     });
   });
-  return { id: v.id, seconds };
+  return { id: v.id, seconds, advice: reelAdvice(file) };
 }
 
 /**

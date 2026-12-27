@@ -457,10 +457,10 @@ const MOMENT_EMOJIS: Record<string, string> = {
 };
 
 /** Variante stable pour une même actualité (même texte à chaque génération), différente d'une actualité à l'autre. */
-function variant<T>(key: string, options: readonly T[]): T {
+function variant<T>(key: string, options: readonly T[], turn = 0): T {
   let h = 0;
   for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return options[h % options.length]!;
+  return options[(h + turn) % options.length]!;
 }
 
 /** Mots-dièse de fin : genre d'établissement + lieu, puis les recherches Google. Jamais de caractère interdit. */
@@ -485,8 +485,27 @@ function hashtags(e: EstablishmentInfo, kw: string[]): string {
     .join(" ");
 }
 
+/** Restauration rapide : on n'y réserve pas de table (C21-179). */
+const NO_BOOKING: readonly [RegExp, string][] = [
+  [/📅 (?:Réservez votre table dès maintenant|Pensez à réserver votre table pour l'occasion) !/gu, "On vous attend !"],
+  [/📅 Réservez dès maintenant votre table (.+)\.(?=\n|$)/gu, "On vous attend $1 !"],
+  [/📅 Réservez votre table dès maintenant, nous vous attendons !/gu, "Nous vous attendons !"],
+  [/📞 Pensez à réserver votre table (.+)\.(?=\n|$)/gu, "À très vite $1 !"],
+  [/Réservez votre table, (on|nous) vous attend(ons)? !/gu, "Passez nous voir, $1 vous attend$2 !"],
+  [/Réservez votre table et laissez-vous tenter !/gu, "Laissez-vous tenter !"],
+  [/Alors, on vous garde une table \?/gu, "Alors, on vous attend ?"],
+  [/Un dîner en amoureux, ça se réserve\./gu, "Un repas à deux, tout simplement."],
+];
+
 /** Brouillon par modèle (sans IA) : déterministe, 1 500 caractères au plus, jamais de nom de client ni de nom de fichier. */
-export function templateDraft(f: PostFacts, e: EstablishmentInfo): GeneratedDraft {
+export function templateDraft(
+  f: PostFacts,
+  e: EstablishmentInfo,
+  /** Texte suivant demandé par une personne ; 0 = celui de la préparation. */
+  turn = 0,
+): GeneratedDraft {
+  const pick = <T>(key: string, options: readonly T[]) => variant(key, options, turn);
+  const next = <T>(options: readonly T[]) => options[turn % options.length]!;
   const name = displayName(e.name);
   const place = placeName(e.city, e.postalCode);
   const k = kindOf(e.style);
@@ -501,31 +520,31 @@ export function templateDraft(f: PostFacts, e: EstablishmentInfo): GeneratedDraf
       const when = f.day === e.today ? "aujourd'hui" : `${frLongDay(f.day, e.today)}`;
       const lines = f.dishes.map((d) => `${foodEmoji(d) ?? "▪️"} ${cap(d)}`).join("\n");
       summary = end(
-        `🍽️ Au menu ${when === "aujourd'hui" ? "aujourd'hui" : `du ${when}`} ${chezLieu(where)} :\n${lines}${f.offers.length ? `\n\n💶 ${f.offers.length > 1 ? "Formules" : "Formule"} : ${list(f.offers)}.` : ""}\n\n${variant(f.key, ["Venez en profiter, nous vous attendons ! 😊", "Réservez votre table, on vous attend ! 😊", "Bon appétit à tous, à tout à l'heure ! 😋"])}`,
+        `🍽️ Au menu ${when === "aujourd'hui" ? "aujourd'hui" : `du ${when}`} ${chezLieu(where)} :\n${lines}${f.offers.length ? `\n\n💶 ${f.offers.length > 1 ? "Formules" : "Formule"} : ${list(f.offers)}.` : ""}\n\n${pick(f.key, ["Venez en profiter, nous vous attendons ! 😊", "Réservez votre table, on vous attend ! 😊", "Bon appétit à tous, à tout à l'heure ! 😋"])}`,
       );
       rationale = "Menu du jour enregistré dans ALTAIR.";
       break;
     }
     case "evenement":
       summary = end(
-        `🎉 ${cap(f.when ? f.title.trim().replace(/\s*[.!…]+$/u, "") : f.title.trim())}${f.when ? ` : ${f.when}` : ""} ${chezLieu(where)} !${f.description ? `\n\n${cap(f.description.trim())}` : ""}\n\n📅 ${variant(f.key, ["Réservez votre table dès maintenant !", "Pensez à réserver votre table pour l'occasion !"])}`,
+        `🎉 ${cap(f.when ? f.title.trim().replace(/\s*[.!…]+$/u, "") : f.title.trim())}${f.when ? ` : ${f.when}` : ""} ${chezLieu(where)} !${f.description ? `\n\n${cap(f.description.trim())}` : ""}\n\n📅 ${pick(f.key, ["Réservez votre table dès maintenant !", "Pensez à réserver votre table pour l'occasion !"])}`,
       );
       rationale = "Nouvel événement créé dans ALTAIR.";
       break;
     case "horaires":
       summary = f.closed
         ? end(
-            `📢 Information : fermeture exceptionnelle ${closedWhen(f, e.today)} ${chezLieu(name)}.\n\nMerci de votre compréhension, on se retrouve très vite ! 🙏`,
+            `📢 Information : fermeture exceptionnelle ${closedWhen(f, e.today)} ${chezLieu(name)}.\n\n${next(["Merci de votre compréhension, on se retrouve très vite ! 🙏", "Merci à tous, et à très bientôt ! 🙏"])}`,
           )
         : end(
-            `⏰ Information : ${f.service ? `le service « ${f.service} » sera exceptionnellement fermé` : "nos horaires changent"} ${closedWhen(f, e.today)}.\n\n📞 Pensez à réserver votre table ${chezLieu(where)}.`,
+            `⏰ Information : ${f.service ? `le service « ${f.service} » sera exceptionnellement fermé` : "nos horaires changent"} ${closedWhen(f, e.today)}.\n\n${next(["📞 Pensez à réserver votre table", "📅 Réservez dès maintenant votre table"])} ${chezLieu(where)}.`,
           );
       rationale = "Fermeture ou service modifié dans le calendrier des réservations.";
       break;
     case "meilleures_ventes": {
       const lines = f.items.map((d) => `${foodEmoji(d) ?? "⭐"} ${cap(d)}`).join("\n");
       summary = end(
-        `❤️ Vos coups de cœur du moment ${chezLieu(where)} :\n${lines}\n\n${variant(f.key, ["Venez (re)découvrir les plats préférés de nos clients ! 😋", "Les plats que vous commandez le plus, à savourer sans attendre ! 😋"])}`,
+        `❤️ Vos coups de cœur du moment ${chezLieu(where)} :\n${lines}\n\n${pick(f.key, ["Venez (re)découvrir les plats préférés de nos clients ! 😋", "Les plats que vous commandez le plus, à savourer sans attendre ! 😋"])}`,
       );
       rationale = "Plats les plus vendus ces 4 dernières semaines (ventes importées).";
       break;
@@ -542,14 +561,14 @@ export function templateDraft(f: PostFacts, e: EstablishmentInfo): GeneratedDraf
               ? "approchent"
               : "approche";
       summary = end(
-        `${emoji} ${cap(f.moment.label)}${arrive.startsWith("c'est") ? "," : ""} ${arrive} ! ${isPeriod(f.moment.code) ? "" : `${name} vous accueille pour l'occasion. `}${f.moment.hint}\n\n📅 Réservez dès maintenant votre table ${chezLieu(where)}.`,
+        `${emoji} ${cap(f.moment.label)}${arrive.startsWith("c'est") ? "," : ""} ${arrive} ! ${isPeriod(f.moment.code) ? "" : `${next([`${name} vous accueille pour l'occasion.`, `Toute l'équipe vous attend ${chezLieu(name)}.`])} `}${f.moment.hint}\n\n📅 Réservez dès maintenant votre table ${chezLieu(where)}.`,
       );
       rationale = `Calendrier fixe des moments de l'année (${f.moment.label}).`;
       break;
     }
     case "avis":
       summary = end(
-        `${"⭐".repeat(Math.min(5, Math.max(1, Math.round(f.rating))))} Merci à nos clients !\n\n« ${f.excerpt} »\n\nToute l'équipe vous remercie et vous attend pour votre prochaine visite. 🙏\n📍 ${where}`,
+        `${"⭐".repeat(Math.min(5, Math.max(1, Math.round(f.rating))))} ${next(["Merci à nos clients !", "Vos mots nous touchent !"])}\n\n« ${f.excerpt} »\n\n${next(["Toute l'équipe vous remercie et vous attend pour votre prochaine visite. 🙏", "Merci de votre confiance, et à très bientôt ! 🙏"])}\n📍 ${where}`,
       );
       rationale = `Avis récent de ${f.rating} étoiles (extrait anonyme).`;
       break;
@@ -558,11 +577,11 @@ export function templateDraft(f: PostFacts, e: EstablishmentInfo): GeneratedDraf
       summary = subject
         ? end(
             isPlacePhoto(subject)
-              ? `📸 ${cap(subject)}, ${chezLieu(where)}.\n\n${variant(f.key, ["Une bonne raison de passer nous voir ! 😊", "Venez partager un bon moment avec nous ! 😊", "Réservez votre table, nous vous attendons ! 😊"])}`
-              : `${foodEmoji(subject) ?? "📸"} ${cap(subject)}${variant(`${f.key}:debut`, [" : à découvrir dès maintenant", ", à savourer", ", à partager ou à garder pour vous,"])} ${chezLieu(where)} !\n\n${variant(f.key, ["Venez y goûter sur place, nous vous attendons ! 😋", "Une bonne raison de passer nous voir ! 😋", "Réservez votre table et laissez-vous tenter ! 😋", "Alors, on vous garde une table ? 😋", "Et vous, avec qui viendrez-vous y goûter ? 😋"])}`,
+              ? `📸 ${cap(subject)}, ${chezLieu(where)}.\n\n${pick(f.key, ["Une bonne raison de passer nous voir ! 😊", "Venez partager un bon moment avec nous ! 😊", "Réservez votre table, nous vous attendons ! 😊"])}`
+              : `${foodEmoji(subject) ?? "📸"} ${cap(subject)}${pick(`${f.key}:debut`, [" : à découvrir dès maintenant", ", à savourer", ", à partager ou à garder pour vous,"])} ${chezLieu(where)} !\n\n${pick(f.key, ["Venez y goûter sur place, nous vous attendons ! 😋", "Une bonne raison de passer nous voir ! 😋", "Réservez votre table et laissez-vous tenter ! 😋", "Alors, on vous garde une table ? 😋", "Et vous, avec qui viendrez-vous y goûter ? 😋"])}`,
           )
         : end(
-            `📸 ${variant(f.key, ["Un petit aperçu de ce qui vous attend", "Une envie de bonne table ? Voici ce qui vous attend", "Petit avant-goût de votre prochaine visite"])} ${chezLieu(where)} !\n\n🍽️ Venez découvrir notre carte et partager un bon moment à table.\n📅 Réservez votre table dès maintenant, nous vous attendons ! 😊`,
+            `📸 ${pick(f.key, ["Un petit aperçu de ce qui vous attend", "Une envie de bonne table ? Voici ce qui vous attend", "Petit avant-goût de votre prochaine visite"])} ${chezLieu(where)} !\n\n🍽️ Venez découvrir notre carte et partager un bon moment à table.\n📅 Réservez votre table dès maintenant, nous vous attendons ! 😊`,
           );
       rationale = subject
         ? "Photo de votre photothèque, jamais encore publiée sur Google."
@@ -570,7 +589,17 @@ export function templateDraft(f: PostFacts, e: EstablishmentInfo): GeneratedDraf
       break;
     }
   }
+  if (e.style === "fast_food") for (const [re, by] of NO_BOOKING) summary = summary.replace(re, by);
   return { topicType: "STANDARD", summary: clip(tidy(summary)), rationale };
+}
+
+/** Texte suivant d'un modèle, différent de celui affiché (« Régénérer » rendait le même sans IA). */
+export function nextTemplateTurn(f: PostFacts, e: EstablishmentInfo, shown: string): number {
+  const texts = Array.from({ length: 12 }, (_, i) => templateDraft(f, e, i).summary);
+  const from = texts.indexOf(shown) + 1;
+  for (let i = 0; i < texts.length; i++)
+    if (texts[(from + i) % texts.length] !== shown) return (from + i) % texts.length;
+  return 0;
 }
 
 /** Espaces propres : pas d'espace double, pas d'espace avant un retour à la ligne, 2 retours à la ligne au plus. */

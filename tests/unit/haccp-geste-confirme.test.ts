@@ -21,3 +21,22 @@ describe("un geste sur une ligne répond toujours (appli HACCP, tour 102)", () =
     expect(page.match(/action=\{archiveChecklistTemplateAction\}/g)).toHaveLength(2);
   });
 });
+
+describe("les autres gestes qui font disparaître leur formulaire (tour 107)", () => {
+  const H = "src/app/(app)/haccp/";
+  it.each([
+    ["pms/forms.tsx", "savePmsSettingsAction, undefined, vu"],
+    ["temperatures-produit/product-temp-forms.tsx", "finishProductTempAction"],
+    ["refroidissement/method-forms.tsx", "archiveCoolingMethodAction"],
+    ["thermometres/thermo-forms.tsx", "retireThermometerAction"],
+    ["controleur/share-form.tsx", "revokeHaccpShareAction"],
+  ])("%s garde la réponse", (f, action) => {
+    expect(lire(H + f)).toContain(`useActionGardee(${action})`);
+  });
+});
+
+describe("« Terminer » montre le résultat (tour 108)", () => {
+  it.each(["refroidissement", "temperatures-produit"])("%s remonte jusqu'à « Conforme » ou « Non conforme »", (p) => {
+    expect(lire(`src/app/(app)/haccp/${p}/page.tsx`)).toContain("<ResultatVisible key={fin.id}>");
+  });
+});

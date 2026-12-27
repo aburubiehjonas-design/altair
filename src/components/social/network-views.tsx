@@ -1183,6 +1183,15 @@ export async function NetworkConnection({
               {meta.igUsername ? <> · @{meta.igUsername}</> : " · aucun Instagram pro relié à la page"}
             </p>
           )}
+          {meta.refused && (
+            <div className="mb-3" data-meta-refused>
+              <Alert tone="warning" title={`Facebook n'a pas autorisé ALTAIR à\u00a0: ${meta.refused}.`}>
+                {connect
+                  ? "Touchez « Relier de nouveau » et laissez toutes les cases cochées."
+                  : "Prévenez la direction."}
+              </Alert>
+            </div>
+          )}
           {meta.state === "awaiting" && (
             <p className="mb-3 text-sm" data-meta-state="awaiting">
               <Badge>Non relié</Badge> rien n'est publié tant que la page n'est pas reliée
