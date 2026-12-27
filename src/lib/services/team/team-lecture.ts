@@ -328,8 +328,9 @@ export async function belowMinimumEmployees(
     .orderBy(asc(c.startDate));
   const current = new Map<string, (typeof rows)[number]>();
   for (const r of rows) current.set(r.id, r); // le dernier commencé l'emporte
-  // Apprentis (C02-237) : le pourcentage suit l'année du contrat, comptée depuis sa première version et non depuis l'avenant.
-  const learners = [...current.values()].filter((r) => r.c.kind === "apprentissage").map((r) => r.id);
+  // Alternants (C02-237, C02-238) : le pourcentage suit l'année du contrat, comptée depuis sa première version et non depuis l'avenant.
+  const training = (kind: string) => kind === "apprentissage" || kind === "professionnalisation";
+  const learners = [...current.values()].filter((r) => training(r.c.kind)).map((r) => r.id);
   const versions = learners.length
     ? await dbx
         .select()
@@ -337,7 +338,7 @@ export async function belowMinimumEmployees(
         .where(and(eq(c.organizationId, ctx.organizationId), inArray(c.employeeId, learners)))
     : [];
   return [...current.values()].flatMap((r) => {
-    const since = r.c.kind === "apprentissage" ? wholeContract(versions, r.c).startDate : null;
+    const since = training(r.c.kind) ? wholeContract(versions, r.c).startDate : null;
     const below = belowMinimum(r.c, r.birthDate, today, since);
     return below ? [{ id: r.id, name: `${r.firstName} ${r.lastName || r.birthName}`.trim(), ...below }] : [];
   });

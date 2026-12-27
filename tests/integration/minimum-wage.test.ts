@@ -101,6 +101,26 @@ describe("SMIC dans le centre d'alertes", () => {
       source: "apprenti",
       level: "18 à 20 ans, 2e année, 55 %",
     });
+    const pro = await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Ugo",
+      birthName: "Fictif",
+      birthDate: "2003-02-02",
+      contract: {
+        kind: "professionnalisation",
+        startDate: "2026-09-01",
+        endDate: "2027-08-31",
+        position: "Serveur",
+        weeklyHours: "35",
+        hourlyRateGross: "8,00",
+      },
+    });
+    expect((await belowMinimumEmployees(A.ctx, [est], TODAY)).find((x) => x.id === pro.id)).toMatchObject({
+      minimum: "8.62",
+      source: "pro",
+      level: "21 ans et plus, 70 % du SMIC",
+    });
     const a = (await listAlerts(A.ctx, [est], TODAY)).find((x) => x.title.startsWith("Noé"));
     expect(a?.title).toBe("Noé Fictif : taux horaire sous le minimum d'un apprenti");
   });

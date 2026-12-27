@@ -120,7 +120,7 @@ export default async function EmployeePage({
         <div className="mb-4" data-smic-warning>
           <Alert
             tone="warning"
-            title={`Taux horaire brut du contrat en cours : ${smic.rate.replace(".", ",")}\u00a0€, sous le ${smic.source === "smic" ? "SMIC horaire brut" : smic.source === "hcr" ? `minimum HCR du niveau ${smic.level}` : `minimum HCR d'un apprenti de ${smic.level}`} (${smic.minimum.replace(".", ",")}\u00a0€).`}
+            title={`Taux horaire brut du contrat en cours : ${smic.rate.replace(".", ",")}\u00a0€, sous le ${smic.source === "smic" ? "SMIC horaire brut" : smic.source === "hcr" ? `minimum HCR du niveau ${smic.level}` : smic.source === "apprenti" ? `minimum HCR d'un apprenti de ${smic.level}` : `minimum d'un contrat de professionnalisation, ${smic.level}`} (${smic.minimum.replace(".", ",")}\u00a0€).`}
           >
             Vérifiez la rémunération avec votre expert-comptable. Montant du SMIC vérifié le{" "}
             {SMIC_REFERENCE.verifiedOn.split("-").reverse().join("/")} sur {SMIC_REFERENCE.source}
@@ -130,7 +130,9 @@ export default async function EmployeePage({
             {smic.source === "hcr" ? `. Minimum HCR : ${hcrReferenceOn(today)}, en vigueur à ce jour` : ""}
             {smic.source === "apprenti"
               ? ". Grille des apprentis HCR en vigueur depuis le 1er août 2025, lue le 27/12/2026 ; un apprenti entré en cours de formation peut relever d'une année plus avancée, donc d'un minimum plus élevé"
-              : ""}
+              : smic.source === "pro"
+                ? ". Règle du contrat de professionnalisation lue le 27/12/2026 sur Service-Public ; avec un bac professionnel ou équivalent, le minimum monte de 10 points avant 26 ans"
+                : ""}
             .
           </Alert>
         </div>

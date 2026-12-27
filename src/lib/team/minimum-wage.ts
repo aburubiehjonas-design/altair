@@ -13,7 +13,7 @@
  * À compléter à chaque revalorisation (une ligne de plus, jamais de modification d'une ligne passée).
  */
 import { D } from "@/lib/finance/decimal";
-import { apprenticeMinimum, apprenticeShare } from "./apprentice-pay";
+import { apprenticeMinimum, apprenticeShare, professionalShare } from "./apprentice-pay";
 
 export const SMIC_HISTORY: readonly { from: string; hourlyGross: string }[] = [
   { from: "2024-11-01", hourlyGross: "11.88" },
@@ -201,7 +201,12 @@ export function belowSmic(
 }
 
 /** Taux du contrat sous le minimum : le montant à atteindre, et s'il vient du SMIC ou de la grille HCR. */
-export type BelowMinimum = { rate: string; minimum: string; source: "smic" | "hcr" | "apprenti"; level?: string };
+export type BelowMinimum = {
+  rate: string;
+  minimum: string;
+  source: "smic" | "hcr" | "apprenti" | "pro";
+  level?: string;
+};
 
 /**
  * Taux horaire brut du contrat s'il est sous le minimum à la date `on` : le SMIC, ou le minimum HCR du niveau et de
@@ -212,11 +217,11 @@ export function belowMinimum(
   c: WageContract & { level?: string | null; step?: string | null; timeMeasure?: string | null },
   birthDate: string | null,
   on: string,
-  /** Début du contrat d'apprentissage, avenants compris : sans lui ou sans date de naissance, l'apprenti n'est pas contrôlé. */
-  apprenticeSince?: string | null,
+  /** Début du contrat en alternance, première version : sans lui ou sans date de naissance, l'alternant n'est pas contrôlé. */
+  trainingSince?: string | null,
 ): BelowMinimum | null {
   if (c.kind === "apprentissage") {
-    const share = apprenticeSince && birthDate ? apprenticeShare(apprenticeSince, birthDate, on) : null;
+    const share = trainingSince && birthDate ? apprenticeShare(trainingSince, birthDate, on) : null;
     const base = share && minimumHourlyOn("I", "1", on);
     const r = paidRate(c);
     if (!share || !base || !r) return null;
@@ -224,6 +229,18 @@ export function belowMinimum(
     return r.lt(minimum)
       ? { rate: r.toFixed(2), minimum, source: "apprenti", level: `${share.label}, ${share.pct} %` }
       : null;
+  }
+  if (c.kind === "professionnalisation") {
+    const share = trainingSince && birthDate ? professionalShare(trainingSince, birthDate, on) : null;
+    const smic = smicOn(on);
+    const r = paidRate(c);
+    if (!share || !smic || !r) return null;
+    const hcr = share.pct === 100 ? hcrMinimumOn(c.level, c.step, on) : null;
+    const branch = hcr && apprenticeMinimum(hcr.hourlyGross, 85);
+    const own = apprenticeMinimum(smic, share.pct);
+    const minimum = branch && new D(branch).gt(own) ? branch : own;
+    const part = minimum === own ? (share.pct === 100 ? "SMIC" : `${share.pct} % du SMIC`) : "85 % du minimum HCR";
+    return r.lt(minimum) ? { rate: r.toFixed(2), minimum, source: "pro", level: `${share.label}, ${part}` } : null;
   }
   const min = minimumHourlyOn(c.level, c.step, on);
   const minor = birthDate !== null && ageAt(birthDate, on) < 18;
