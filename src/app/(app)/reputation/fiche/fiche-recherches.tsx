@@ -19,7 +19,7 @@ export function VuesParMois({ f }: { f: Fiche }) {
               <div
                 key={x.month}
                 className="flex min-w-10 flex-1 flex-col items-center gap-1"
-                title={`${mLong(x.month)} : ${x.maps} sur Maps, ${x.search} en recherche`}
+                title={`${mLong(x.month)} : ${nombre(x.maps)} sur Maps, ${nombre(x.search)} en recherche`}
               >
                 <div className="flex w-full max-w-10 flex-col justify-end" style={{ height: "8rem" }}>
                   <div

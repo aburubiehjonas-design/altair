@@ -218,12 +218,13 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
           and x.id::text = substring(${HREF} from 13 for 36) and (x.replied_at is null or x.replied_at < ${N}.created_at))
       when ${HREF} ~ '^/reputation/actualites/[0-9a-f-]{36}' then exists (
         select 1 from ${schema.googlePosts} x where x.organization_id = ${N}.organization_id
-          and x.id::text = substring(${HREF} from 24 for 36) and x.status in ('brouillon', 'bloque', 'echec'))
+          and x.id::text = substring(${HREF} from 24 for 36) and (x.status in ('brouillon', 'bloque', 'echec')
+            or (x.status = 'expire' and (${N}.title like 'Échec de publication%' or ${N}.title like 'Actualité refusée%' or ${N}.title like '%à vérifier sur votre fiche'))))
       when ${HREF} like '/reputation/actualites/reglages%' then exists (
         select 1 from ${schema.googlePostSettings} x where x.enabled and x.updated_at < ${N}.created_at and ${sameScope(sql`x`)})
       when ${HREF} like '/reputation/reponses%' then exists (
         select 1 from ${schema.reviewAutopublish} x where x.paused_reason is not null and ${sameScope(sql`x`)})
-      when ${N}.title like '%accès refusé par Google' then exists (
+      when ${N}.title like 'Réponses aux avis en attente%' then exists (
         select 1 from ${schema.reviewPublications} x where x.status in ('scheduled', 'failed', 'publishing')
           and x.next_attempt_at is not null and x.last_error is not null and ${sameScope(sql`x`)})
       else true end`,
