@@ -1,7 +1,7 @@
-import { Money, comparisonPeriod, daysInPeriod, type Figure } from "@/lib/finance";
+import { comparisonPeriod } from "@/lib/finance";
 import type { requirePage } from "@/lib/auth/session";
 import { connu } from "@/lib/format/dictionnaire";
-import { previousPeriod } from "@/lib/reports/period";
+import { comparedUntil, previousPeriod } from "@/lib/reports/period";
 import { lateSalesSeen, salesStarts } from "@/lib/services/finance/forecast";
 import { SalesVolumeError } from "@/lib/services/finance/sales";
 import { getSalesDetail } from "@/lib/services/finance/sales-detail";
@@ -9,9 +9,7 @@ import { yearCompareMode } from "@/lib/services/team/my-money";
 import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
 import { detailQuery, parseDetailFilters } from "../detail-filters";
-
-export const SORTS = { ca: "CA HT", qte: "Quantité", tickets: "Tickets", evol: "Évolution" } as const;
-export type SortKey = keyof typeof SORTS;
+import { SORTS, type SortKey } from "./tri-produits";
 
 export const addDaysIso = (day: string, n: number) => {
   const d = new Date(`${day}T12:00:00Z`);
@@ -40,10 +38,7 @@ export async function lireAnalyse(s: Session, sp: Record<string, string | string
     .sort()
     .at(-1);
   const short = !!until && until >= scope.period.from && late.length === scope.establishmentIds.length;
-  const compare =
-    whole && short
-      ? { from: whole.from, to: addDaysIso(whole.to, 1 - daysInPeriod({ from: until, to: scope.period.to })) }
-      : whole;
+  const compare = whole && short ? comparedUntil(whole, scope.period, until) : whole;
   // C19-296 : ventes connues en cours de route seulement sur la période comparée, l'évolution ne mesure que l'ouverture.
   const starts = await salesStarts(s.ctx, scope.establishmentIds, compare);
   const sort: SortKey = typeof sp.tri === "string" && connu(SORTS, sp.tri) ? sp.tri : "ca";
@@ -69,20 +64,3 @@ export const baseDe = (scope: Vue["scope"]) => ({
 /** Paramètres d'un lien qui garde filtres, comparaison et tri. */
 export const lienDe = (d: DetailVentes, { scope, cmp, sort }: Vue, extra: Record<string, string | null> = {}) =>
   detailQuery(baseDe(scope), d.filters, { cmp, tri: sort, ...extra });
-
-const num = (f: Figure) => (f.value === null ? null : Money.of(f.value));
-/** Produits dans l'ordre choisi ; à égalité, le rang par chiffre d'affaires. */
-export function trierProduits(rows: DetailVentes["products"]["rows"], sort: SortKey) {
-  return [...rows].sort((a, b) => {
-    if (sort === "qte") return (num(b.quantity)?.compare(num(a.quantity) ?? Money.zero()) ?? -1) || a.rank - b.rank;
-    if (sort === "tickets") return Number(b.tickets.value) - Number(a.tickets.value) || a.rank - b.rank;
-    if (sort === "evol") {
-      const diff = (r: typeof a) =>
-        r.previousHt.value === null ? null : Money.of(r.ht.value!).sub(Money.of(r.previousHt.value));
-      const da = diff(a),
-        db = diff(b);
-      return db && da ? db.compare(da) : db ? 1 : da ? -1 : a.rank - b.rank;
-    }
-    return a.rank - b.rank;
-  });
-}
