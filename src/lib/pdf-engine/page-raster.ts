@@ -3,7 +3,7 @@
  * 0,2 s pour le rendu lui-même. Serveur seulement.
  */
 import { paperLevel } from "./ocr-variants";
-import type { Image } from "@napi-rs/canvas";
+import type { Canvas, Image } from "@napi-rs/canvas";
 import { readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
@@ -195,7 +195,7 @@ export function isBlankScan({ width, height, per, data }: Raster): boolean {
 }
 
 /** Points d'une image décodée (quatre octets chacun). */
-export async function pixelsOf(img: Image): Promise<Uint8ClampedArray> {
+export async function pixelsOf(img: Image | Canvas): Promise<Uint8ClampedArray> {
   const { createCanvas } = await import("@napi-rs/canvas");
   const g = createCanvas(img.width, img.height).getContext("2d");
   g.drawImage(img, 0, 0);

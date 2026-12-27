@@ -18,10 +18,23 @@ function* pieces(text: string): Generator<string> {
   }
 }
 
+/**
+ * Ce qui se colle ou se coupe selon la largeur de la ligne, sans que rien ne manque : pointillés d'un sommaire, numéro
+ * collé à son titre (« 3.1.Titre »), écritures sans espaces, comparées alors signe par signe, symbole posé à part du
+ * montant, décimales d'un calcul au-delà de la quatrième (« 1,333333 » pour 1,33333333333333).
+ */
+const loosened = (text: string) =>
+  text
+    .replace(/[.…_]{4,}/g, " ")
+    .replace(/(\d\.)(?=\p{L})/gu, "$1 ")
+    .replace(/[€$£%]/g, " $& ")
+    .replace(/([.,]\d{4})\d+/g, "$1")
+    .replace(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}]/gu, " $& ");
+
 /** Les mots de `normalizedWords`, donnés à `take` par petits paquets. */
 function* eachWord(text: string, take: (word: string) => void): Morceaux<void> {
   for (const piece of pieces(text)) {
-    for (const w of normalizedWords(piece)) take(w);
+    for (const w of normalizedWords(loosened(piece))) take(w);
     yield;
   }
 }
@@ -35,7 +48,7 @@ export function hasWords(text: string): boolean {
 /**
  * Part des mots de `before` retrouvés dans `after` (multiensemble), de 0 à 1. 1 si `before` est vide. Un mot collé à un
  * ajout voisin (« Total » suivi d'un numéro de page lu « TotalPage ») compte comme retrouvé : il est toujours là. Avec
- * `cuts`, un mot coupé en fin de ligne (« cli- » puis « mate ») et rendu en deux morceaux aussi ; jamais un nombre.
+ * `cuts`, un mot coupé en fin de ligne (« cli- » puis « mate ») et rendu en deux morceaux aussi ; jamais entre deux chiffres.
  */
 function* wordRetentionParts(before: string, after: string, cuts: boolean): Morceaux<number> {
   const bag = new Map<string, number>();
@@ -43,16 +56,38 @@ function* wordRetentionParts(before: string, after: string, cuts: boolean): Morc
   let kept = 0;
   let total = 0;
   const lost: string[] = [];
+  /** Mot perdu, avec ses voisins dans la source : deux cases qui se touchent se lisent d'un seul tenant (« 0a »). */
+  const beside: { at: number; before: string; after: string }[] = [];
+  let last = "";
   yield* eachWord(before, (w) => {
+    const open = beside.at(-1);
+    if (cuts && open?.at === total - 1) open.after = w;
     total++;
     const n = bag.get(w) ?? 0;
     if (n > 0) {
       kept++;
       bag.set(w, n - 1);
-    } else if (lost.length <= MOST_LOST) lost.push(w);
+    } else if (lost.length <= MOST_LOST) {
+      lost.push(w);
+      beside.push({ at: total - 1, before: last, after: "" });
+    }
+    last = w;
   });
   if (!total) return 1;
   if (lost.length && lost.length <= MOST_LOST) {
+    /** Deux nombres collés n'en font qu'un, faux : ils restent comptés comme perdus. */
+    const together = (x: string, y: string) => (/\d$/.test(x) && /^\d/.test(y) ? "" : x && y && x + y);
+    /** Chaque bloc lu d'un seul tenant rend deux mots au plus. */
+    const joined = new Map<string, number>();
+    for (const [i, { before: b, after: a }] of cuts ? beside.entries() : []) {
+      const w = lost[i]!;
+      const whole = [together(b, w), together(w, a)].find((x) => x && (joined.get(x) ?? 0) < 2 * (bag.get(x) ?? 0));
+      if (!whole) continue;
+      kept++;
+      lost[i] = "";
+      joined.set(whole, (joined.get(whole) ?? 0) + 1);
+    }
+    for (const x of joined.keys()) bag.delete(x);
     const spare = [...bag].filter(([, n]) => n > 0).map(([w]) => w);
     for (const w of lost) {
       const i = w.length >= 4 ? spare.findIndex((s) => s.includes(w)) : -1;
@@ -63,10 +98,10 @@ function* wordRetentionParts(before: string, after: string, cuts: boolean): Morc
     const loose = new Map<string, number>();
     for (const s of cuts ? spare : []) loose.set(s, (loose.get(s) ?? 0) + 1);
     for (const w of cuts ? lost : []) {
-      if (w.length > 60 || !/^[\p{L}-]+$/u.test(w)) continue;
+      if (w.length > 60 || !/^\p{L}[\p{L}\p{N}-]*$/u.test(w)) continue;
       const [a, b] =
         Array.from({ length: Math.max(0, w.length - 1) }, (_, i) => [w.slice(0, i + 1), w.slice(i + 1)]).find(
-          ([x, y]) => loose.get(x!) && loose.get(y!),
+          ([x, y]) => /[\p{L}-]$/u.test(x!) && /^[\p{L}-]/u.test(y!) && loose.get(x!) && loose.get(y!),
         ) ?? [];
       if (!a || !b) continue;
       kept++;

@@ -257,6 +257,8 @@ export async function addException(ctx: AccessContext, input: z.input<typeof exc
 
 /** Durée la plus longue d'une fermeture saisie en une fois (congés). */
 export const MAX_CLOSED_DAYS = 62;
+/** Jours rouverts en une fois : plusieurs périodes à la suite peuvent ne faire qu'une ligne à l'écran. */
+const MAX_REOPENED = 400;
 
 /**
  * Ferme la réservation en ligne un jour ou une période, toute la journée ou un seul service. Un jour déjà fermé n'est pas
@@ -352,28 +354,38 @@ export async function upcomingExceptions(
     .orderBy(asc(x.day), asc(s.sortOrder), asc(x.createdAt));
 }
 
-/** Rouvre un jour fermé (ou retire une capacité changée). */
-export async function removeException(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+/** Rouvre des jours fermés (ou retire des capacités changées) d'un coup : tout ou rien. Un jour déjà rouvert par un collègue est passé, sauf s'il n'en reste aucun. */
+export async function removeExceptions(ctx: AccessContext, ids: string[], dbx: DB = defaultDb) {
   assertPermission(ctx, "reservations.settings");
-  if (!isUuid(id)) throw new ReservationError("Fermeture introuvable.", { code: "introuvable" });
+  if (!ids.length || ids.length > MAX_REOPENED || !ids.every(isUuid))
+    throw new ReservationError("Fermeture introuvable.", { code: "introuvable" });
   const x = schema.reservationExceptions;
   return dbx.transaction(async (tx) => {
-    const [row] = await tx
+    const rows = await tx
       .select()
       .from(x)
-      .where(and(eq(x.id, id), eq(x.organizationId, ctx.organizationId)));
-    if (!row) throw new ReservationError("Fermeture introuvable.", { code: "introuvable" });
-    await requireEstablishment(ctx, row.establishmentId, tx as unknown as DB);
-    await tx.delete(x).where(eq(x.id, id));
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "reservation_exception.delete",
-      entityType: "reservation_exception",
-      entityId: id,
-      before: row,
-    });
-    return row;
+      .where(and(inArray(x.id, ids), eq(x.organizationId, ctx.organizationId)))
+      .orderBy(asc(x.day), asc(x.id))
+      .for("update");
+    if (!rows.length) throw new ReservationError("Fermeture introuvable.", { code: "introuvable" });
+    for (const e of new Set(rows.map((r) => r.establishmentId)))
+      await requireEstablishment(ctx, e, tx as unknown as DB);
+    await tx.delete(x).where(
+      inArray(
+        x.id,
+        rows.map((r) => r.id),
+      ),
+    );
+    for (const row of rows)
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "reservation_exception.delete",
+        entityType: "reservation_exception",
+        entityId: row.id,
+        before: row,
+      });
+    return rows;
   });
 }
 

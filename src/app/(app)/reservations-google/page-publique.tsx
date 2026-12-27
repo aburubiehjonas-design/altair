@@ -6,6 +6,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, Input, Label } from "@/components/ui/primitives";
 import { CopyButton } from "@/components/ui/copy-button";
 import type { LinkPlacement } from "@/lib/reservations/channels";
+import { serviceWhen } from "@/lib/reservations/rules";
 import { ServiceForm } from "./service-form";
 import type { googleListingInfo } from "@/lib/services/marketing/seo";
 import { closedButBookable, closedStatus } from "@/lib/seo/opening-ld";
@@ -19,8 +20,6 @@ const LIENS = [
   { code: "facebook", nom: "Facebook", ou: "Bouton de la page, ou dans une publication." },
   { code: "site", nom: "Site", ou: "Derrière le bouton « Réserver » de votre site." },
 ] as const satisfies readonly { code: LinkPlacement; nom: string; ou: string }[];
-
-const DAY = ["", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
 
 /** La carte entière : ce qui manque, les services, les réglages, les fermetures et l'adresse. */
 export function PagePublique({
@@ -73,8 +72,7 @@ export function PagePublique({
           <ul className="mb-3 space-y-1 text-sm">
             {services.map((x) => (
               <li key={x.id} className={x.active ? "" : "text-muted line-through"}>
-                <b>{x.name}</b> · {x.weekdays.map((d) => DAY[d]).join(" ")} · {x.firstTime}–{x.lastTime} ·{" "}
-                {x.serviceCapacity ?? "sans limite de"} couv.
+                <b>{x.name}</b> · {serviceWhen(x)} · {x.serviceCapacity ?? "sans limite de"} couv.
               </li>
             ))}
           </ul>

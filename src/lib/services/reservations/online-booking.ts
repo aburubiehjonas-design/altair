@@ -787,7 +787,15 @@ export async function publicGroupPage(token: string, now = new Date(), dbx: DB =
   if (!p) return null;
   const today = todayParis(now);
   const menus = await publicGroupMenus(p.s.organizationId, p.e.id, today, dbx);
-  return { restaurant: p.e.name, firstDay: today, lastDay: addDays(today, 730), message: p.s.onlineMessage, menus };
+  return {
+    restaurant: p.e.name,
+    firstDay: today,
+    lastDay: addDays(today, 730),
+    message: p.s.onlineMessage,
+    menus,
+    establishmentId: p.e.id,
+    organizationId: p.e.organizationId,
+  };
 }
 
 /** Limite commune aux réservations et aux demandes de groupe : la place est prise avant le travail, rendue s'il échoue. */
