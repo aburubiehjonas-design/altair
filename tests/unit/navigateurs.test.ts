@@ -269,6 +269,27 @@ describe("volets ouverts au téléphone", () => {
     expect(style).toMatchObject({ marginLeft: "", marginRight: "78px" });
     vi.unstubAllGlobals();
   });
+  it("sur ordinateur, un volet déjà dans l'écran reste sous son bouton (l'application y est réduite à 87,5 %)", () => {
+    const style: Record<string, string> = {};
+    const volet = (left: number, right: number) =>
+      ({
+        style,
+        currentCSSZoom: 0.875,
+        getBoundingClientRect() {
+          const m = parseFloat(style.marginLeft || "0") * 0.875;
+          return { left: left + m, right: right + m };
+        },
+      }) as unknown as HTMLElement;
+    vi.stubGlobal("window", {});
+    vi.stubGlobal("document", { documentElement: { clientWidth: 1440, currentCSSZoom: 0.875 } });
+    // Menu Mon compte : il s'écartait de 167 px de son bouton.
+    garderDansEcran(volet(1195, 1419));
+    expect(style).toMatchObject({ marginLeft: "", marginRight: "" });
+    // Volet qui dépasse vraiment : ramené à 8 px du bord, marge comptée avant réduction.
+    garderDansEcran(volet(1243, 1467));
+    expect(style.marginLeft).toBe("-40px");
+    vi.unstubAllGlobals();
+  });
   it("le panneau des chiffres du planning laisse voir la grille et reste au-dessus des onglets", () => {
     const code = de("planning/stats-dock.tsx");
     expect(code).toMatch(
