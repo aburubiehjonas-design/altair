@@ -1,6 +1,6 @@
 # Feuille de route
 
-**28/12/2026 (v0.15260.0)** : aide, tours 129 à 131 : le 15 d'abord pour un malaise, six guides dont quatre pour les salariés.
+**28/12/2026 (v0.3024.0)** : aide, tours 129 à 131 : le 15 d'abord pour un malaise, six guides dont quatre pour les salariés.
 
 **27/12/2026 (v0.15130.0)** : aide, tours 126 à 128 : tablette d'hygiène, scan d'un carton, frigo arrêté la nuit, actualité republiée.
 
