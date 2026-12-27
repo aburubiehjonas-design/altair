@@ -579,7 +579,7 @@ export function computeBreakEven(input: BreakEvenInput): BreakEven {
     fixedCharges: fig(
       "fixed_charges",
       "Charges fixes",
-      revenue && known ? fixed.toFixed() : null,
+      revenue && !fixed.isZero() ? fixed.toFixed() : null,
       "EUR",
       "Somme des charges hors achats alimentaires, boissons, commissions (bancaires, plateformes) et redevances, au prorata de la période",
     ),
