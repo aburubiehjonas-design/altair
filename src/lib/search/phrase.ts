@@ -110,7 +110,12 @@ export function namedPart(q: string): { name: string; families: SearchFamily[] }
   );
   // « Facture DEMO-F-110 du 14/12 », « boucherie 2026 », « Metro 12 décembre » : le nom ou le numéro suffit, la date
   // écrite à côté n'est pas dans la même colonne.
-  const named = useful.some((w) => /\p{L}{2}/u.test(w) && !DATE_WORDS.has(key(w)) && !/^\d{1,2}(?:er|h\d*)$/i.test(w));
+  const named = useful.some(
+    (w) =>
+      (/\p{L}{2}/u.test(w) || (/\p{L}/u.test(w) && /\d/.test(w))) &&
+      !DATE_WORDS.has(key(w)) &&
+      !/^\d{1,2}(?:er|h\d*)$/i.test(w),
+  );
   const isDate = (w: string, i: number) =>
     DATE_WORDS.has(key(w)) ||
     (named &&
