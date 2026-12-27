@@ -27,6 +27,22 @@ export const selonPanne = (e: unknown, texte: string) => (serveurMuet(e) ? versi
 export const ENVOI_COUPURE = "Pas de connexion : l'envoi n'a pas abouti. Vérifiez le réseau, puis réessayez.";
 export const ENVOI_MUET = versionMuette(ENVOI_COUPURE);
 
+/**
+ * Un tableau corrigé puis renvoyé sans être rechoisi : le navigateur refuse de lire la version changée et annonce la même
+ * erreur qu'une coupure. « Pas de connexion, réessayez » tournait alors en rond (C12-288). À n'appeler qu'après cette erreur.
+ */
+export async function fichierChange(valeurs: Iterable<unknown>): Promise<string | null> {
+  for (const v of valeurs) {
+    if (!(v instanceof File) || !v.size) continue;
+    try {
+      await v.slice(0, 1).arrayBuffer();
+    } catch {
+      return `« ${v.name} » a été modifié ou déplacé depuis que vous l'avez choisi : choisissez-le de nouveau.`;
+    }
+  }
+  return null;
+}
+
 /** Événement : le serveur a répondu à un formulaire qui porte `<OpenedSince />` ; `detail` est la durée envoyée. */
 export const REPONSE_RECUE = "altair:reponse-recue";
 function annoncerReponse(f: FormData) {
@@ -85,7 +101,8 @@ export const sansCoupure =
     } catch (e) {
       if (estCoupureReseau(e)) {
         if (cle) finEnvoi(cle, true);
-        return garder({ ...s, status: "error", message: selonPanne(e, MESSAGE_COUPURE) });
+        const message = (await fichierChange(f.values())) ?? selonPanne(e, MESSAGE_COUPURE);
+        return garder({ ...s, status: "error", message });
       }
       if (cle) finEnvoi(cle, false);
       throw e;
@@ -183,13 +200,19 @@ export const gesteSansCoupure = <R extends { ok: boolean }>(envoi: Promise<R>) =
  * Même garde pour une action qui renvoie son propre type d'erreur (`{ ok: false, error }`, `{ status: "error" }`…) :
  * une coupure rend `siCoupure`, la saisie reste à l'écran (audit Achats du 23/12, signalé par le chantier RH). Ses textes
  * « Pas de connexion… » deviennent « ALTAIR n'a pas répondu… » quand c'est ALTAIR qui redémarre (tour 38).
+ * `envoye` : le formulaire envoyé, s'il porte un fichier (voir `fichierChange`).
  */
-export const envoiSansCoupure = <R>(envoi: Promise<R>, siCoupure: R): Promise<R> =>
-  envoi.catch((e: unknown) => {
+export const envoiSansCoupure = <R>(envoi: Promise<R>, siCoupure: R, envoye?: FormData): Promise<R> =>
+  envoi.catch(async (e: unknown) => {
     if (!estCoupureReseau(e)) throw e;
-    if (!serveurMuet(e) || !siCoupure || typeof siCoupure !== "object" || Array.isArray(siCoupure)) return siCoupure;
+    const change = envoye ? await fichierChange(envoye.values()) : null;
+    if ((!change && !serveurMuet(e)) || !siCoupure || typeof siCoupure !== "object" || Array.isArray(siCoupure))
+      return siCoupure;
     return Object.fromEntries(
-      Object.entries(siCoupure).map(([k, v]) => [k, typeof v === "string" ? selonPanne(e, v) : v]),
+      Object.entries(siCoupure).map(([k, v]) => [
+        k,
+        change && v === MESSAGE_COUPURE ? change : typeof v === "string" ? selonPanne(e, v) : v,
+      ]),
     ) as R;
   });
 

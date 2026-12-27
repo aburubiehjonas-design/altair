@@ -6,7 +6,9 @@ import { PhoneFold } from "@/components/ui/phone-fold";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, Input, Label } from "@/components/ui/primitives";
 import { anonymizeAction, mergeCustomerAction } from "../actions";
-import { btn } from "./commun";
+import type { leadsToErase } from "@/lib/services/marketing/lead-clients";
+import { pluriel } from "@/lib/format/pluriel";
+import { btn, fmt } from "./commun";
 
 /** Fiches au même téléphone, au même e-mail ou au même nom, à fusionner dans celle-ci. */
 export function Doublons({
@@ -51,10 +53,21 @@ export function Doublons({
 export function Effacement({
   customerId,
   next,
+  groups,
 }: {
   customerId: string;
   /** Prochaine réservation (« samedi 2 janvier à 20 h 00 »), s'il est encore attendu. */ next: string | null;
+  /** Demandes de groupe en cours, supprimées avec la fiche (C04-337). */
+  groups: Awaited<ReturnType<typeof leadsToErase>>;
 }) {
+  const first = groups[0];
+  const what =
+    groups.length > 1
+      ? `Ses ${groups.length} demandes de groupe en cours seront supprimées`
+      : "Sa demande de groupe en cours sera supprimée";
+  const group = first
+    ? `${what}${first.eventDate ? ` (${groups.length > 1 ? "la première " : ""}le ${fmt(first.eventDate)}${first.guests ? `, ${pluriel(first.guests, "personne")}` : ""})` : ""}.`
+    : "";
   return (
     <Card>
       <h2 className="mb-1 text-lead font-semibold text-fg">Effacer les données (RGPD)</h2>
@@ -71,12 +84,17 @@ export function Effacement({
             annulez d&apos;abord la table s&apos;il ne vient plus.
           </p>
         )}
+        {group && (
+          <p className="mb-3 text-xs font-medium text-warning" data-erase-groups={groups.length}>
+            {group} Si le groupe vient toujours, notez d&apos;abord sa table au nom de quelqu&apos;un d&apos;autre.
+          </p>
+        )}
         <ActionForm
           action={anonymizeAction}
           hidden={{ id: customerId }}
           submit="Anonymiser la fiche"
           buttonClass={`${btn} w-full border border-danger/50 bg-surface text-danger shadow-xs hover:bg-danger/8`}
-          confirm={`Anonymiser définitivement cette fiche client ? Son nom, son téléphone, son e-mail et ses notes sont effacés, sans retour possible.${next ? ` Il est encore attendu ${next}.` : ""}`}
+          confirm={`Anonymiser définitivement cette fiche client ? Son nom, son téléphone, son e-mail et ses notes sont effacés, sans retour possible.${next ? ` Il est encore attendu ${next}.` : ""}${group ? ` ${group}` : ""}`}
         >
           <div>
             <Label htmlFor="c-confirm" required>

@@ -9,13 +9,13 @@ import { ACCOUNT_FILTERS, parseAccountFilter, searchAccounts } from "@/lib/servi
 import { ActionForm } from "@/components/ui/action-form";
 import { FilterChips } from "@/components/ui/filter-chips";
 import { Pager } from "@/components/ui/pager";
-import { Badge, Card, EmptyState } from "@/components/ui/primitives";
+import { Badge, Card, EmptyState, buttonClass } from "@/components/ui/primitives";
 import { pluriel } from "@/lib/format/pluriel";
 import { pageParam, param } from "@/lib/web/params";
 import { AdminDialog } from "../admin-dialog";
 import { platformMetadata } from "../metadata";
 import { dateTimeFr, iconButton, num } from "../tabs";
-import { sendAccountResetLinkAction, unlockAccountAction } from "./actions";
+import { closeAccountSessionsAction, sendAccountResetLinkAction, unlockAccountAction } from "./actions";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR · Comptes");
 export const dynamic = "force-dynamic";
@@ -121,6 +121,7 @@ export default async function PlatformAccountsPage({
                     </p>
                     <p className="text-xs text-muted">
                       Dernière connexion : {a.lastLoginAt ? dateTimeFr(a.lastLoginAt) : "jamais"}
+                      {a.sessions > 0 && ` · ${pluriel(a.sessions, "connexion ouverte", "connexions ouvertes")}`}
                     </p>
                   </div>
                 </div>
@@ -146,17 +147,18 @@ export default async function PlatformAccountsPage({
                     )}
                     <AdminDialog
                       id={`lien-${a.id}`}
-                      title={`Nouveau mot de passe · ${a.displayName}`}
+                      title={`Accès ${deNom(a.displayName)}`}
                       triggerClass={`${iconButton} pointer-coarse:h-11`}
-                      triggerLabel={`Lien de mot de passe : ${a.displayName}`}
+                      triggerLabel={`Dépanner l'accès : ${a.displayName}`}
                       trigger={
                         <>
                           <KeyRound className="h-3.5 w-3.5" aria-hidden />
                           {/* Une ligne entière par compte pour ce bouton : six écrans au téléphone pour 25 comptes. */}
-                          <span className="max-sm:sr-only">Lien de mot de passe</span>
+                          <span className="max-sm:sr-only">Dépanner l&apos;accès</span>
                         </>
                       }
                     >
+                      <h3 className="mb-1 font-semibold text-fg">Mot de passe oublié</h3>
                       <ActionForm
                         action={sendAccountResetLinkAction}
                         uneFois
@@ -168,6 +170,24 @@ export default async function PlatformAccountsPage({
                           Un e-mail part à <span className="break-all font-medium text-fg">{a.email}</span> avec un lien
                           valable 1 heure. Vous ne voyez pas ce lien, et le mot de passe actuel marche tant que la
                           personne n&apos;en choisit pas un autre.
+                        </p>
+                      </ActionForm>
+                      <h3 className="mb-1 mt-5 border-t border-border pt-4 font-semibold text-fg">
+                        Téléphone perdu ou volé
+                      </h3>
+                      <ActionForm
+                        action={closeAccountSessionsAction}
+                        hidden={{ userId: a.id }}
+                        submit="Déconnecter tous ses appareils"
+                        pending="Déconnexion…"
+                        buttonClass={`${buttonClass("secondary", "md")} pointer-coarse:min-h-11`}
+                      >
+                        <p className="text-muted">
+                          {a.sessions > 0
+                            ? `${pluriel(a.sessions, "connexion ouverte", "connexions ouvertes")} en ce moment. Tout se ferme, et les notifications s'arrêtent sur ses appareils.`
+                            : "Aucune connexion ouverte en ce moment. Les notifications s'arrêtent sur ses appareils."}{" "}
+                          Son mot de passe ne change pas : si quelqu&apos;un d&apos;autre le connaît, envoyez aussi le
+                          lien ci-dessus.
                         </p>
                       </ActionForm>
                     </AdminDialog>

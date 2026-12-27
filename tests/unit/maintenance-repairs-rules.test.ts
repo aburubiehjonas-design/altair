@@ -275,5 +275,6 @@ describe("nom du réparateur dans le libellé d'une facture (C06-268)", () => {
   });
   it("un nom sans lettre latine ne correspond pas à toutes les factures", () => {
     expect(cherche("水管工", "Facture Grossiste Fictif")).toBe(0);
+    expect(cherche("水管工", "Facture 水管工")).toBe(1);
   });
 });

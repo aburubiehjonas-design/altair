@@ -1,6 +1,11 @@
 # Feuille de route
 
+**27/12/2026 (v0.2943.0)** : Sécurité, tours 105 à 107 : une panne revenue se rouvre depuis « Signaler une panne », contrôles et formations reconnus malgré l'orthographe.
+**27/12/2026 (v0.2952)** : Marketing, tours 90 à 92 : clients d'un autre restaurant mieux protégés, résultats d'une newsletter avec les clients revenus sans réserver et les demandes de groupe.
+
 **27/12/2026 (v0.2931)** : Marketing, tours 87 à 89 : un responsable voit les clients inscrits par la carte de fidélité ; le rapport du mois compte la fidélité et la publicité.
+**27/12/2026 (v0.2945)** : Google, tours 82 et 83 : alerte immédiate pour un fait grave à toute note et dans toutes les langues, réponse proposée avec des excuses.
+**27/12/2026 (v0.2951.0)** : Aide, audit 360°, tours 117 à 119 : seize guides (coupure, avoir partiel, annuaires, avis, import de ventes…), huit guides mis à jour, 87 questions nouvelles posées à la recherche.
 
 **27/12/2026 (v0.2915)** : Marketing, tours 84 à 86 : client connu et allergie dits sur chaque demande de groupe, demandes de groupe sur la fiche client et au rapport du mois, réservation refusée un jour de congés sauf accord.
 

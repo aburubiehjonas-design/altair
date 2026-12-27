@@ -11,7 +11,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { pageParam, param } from "@/lib/web/params";
 import { platformMetadata } from "../metadata";
-import { byDay, num, timeFr } from "../tabs";
+import { byDay, iconButton, num, timeFr } from "../tabs";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR · Journal");
 export const dynamic = "force-dynamic";
@@ -153,6 +153,18 @@ export default async function PlatformJournalPage({
       <p className="mt-3 text-center text-xs text-muted" data-journal-count>
         {pluriel(num(j.total), "action")}
       </p>
+      {j.total > 0 && (
+        <p className="mt-2 text-center print:hidden">
+          <a
+            href={href(kind).replace("/plateforme/journal", "/plateforme/journal/export")}
+            className={iconButton}
+            data-journal-export
+            download
+          >
+            Télécharger ces actions (CSV)
+          </a>
+        </p>
+      )}
       <Pager page={j.page} pages={j.pages} href={(n) => href(kind, n)} label="Pages du journal" className="mt-3" />
     </>
   );

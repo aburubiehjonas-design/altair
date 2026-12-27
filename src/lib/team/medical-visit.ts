@@ -5,6 +5,8 @@
  * plus pour un travailleur de nuit, handicapé ou en invalidité, R4624-17 : à saisir). Module pur.
  */
 import { addMonths } from "./development";
+import { isEmployment } from "./embauches";
+import { addDays, ageOn } from "./planning";
 
 export interface NextMedicalVisit {
   on: string;
@@ -22,4 +24,27 @@ export function nextMedicalVisit(e: {
   const limit = e.last ? addMonths(e.last, e.reinforced ? 48 : 60) : null;
   if (typed && (!limit || typed <= limit)) return { on: typed, legal: false };
   return limit ? { on: limit, legal: true } : null;
+}
+
+/**
+ * Dernier jour pour la première visite : avant l'embauche pour un mineur (R4624-18), 2 mois pour un apprenti majeur
+ * (source INRS, lue le 25/12/2026), 3 mois sinon (R4624-10). C02-150.
+ */
+const firstVisitLimit = (hiredOn: string, kind: string, birthDate?: string | null) =>
+  birthDate && ageOn(birthDate, hiredOn) < 18
+    ? addDays(hiredOn, -1)
+    : kind === "apprentissage"
+      ? addMonths(hiredOn, 2)
+      : addDays(hiredOn, 90);
+
+/**
+ * Première visite encore à faire au jour `on` : même réponse pour RH › À faire, le dossier du salarié et le contrôle (C02-259).
+ * Null sans objet : stagiaire, dirigeant, ou extra encore dans le délai (une mission de quelques jours est finie avant). Un extra
+ * mineur, ou resté au-delà du délai dans le même contrat, est concerné comme les autres.
+ */
+export function firstVisitDue(e: { hiredOn: string; kind: string; birthDate?: string | null; on: string }) {
+  if (!isEmployment(e.kind)) return null;
+  const limit = firstVisitLimit(e.hiredOn, e.kind, e.birthDate),
+    late = limit < e.on;
+  return e.kind === "extra" && !late ? null : { limit, late };
 }

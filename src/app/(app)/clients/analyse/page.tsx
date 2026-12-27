@@ -88,7 +88,7 @@ export default async function CustomerAnalysisPage({
         <div className="grid min-w-0 gap-6">
           <Card className="min-w-0" data-at-risk>
             <CardTitle
-              hint="3 visites ou plus, pas revenus depuis 90 jours"
+              hint="3 visites ou plus, pas revenus depuis 90 jours, sans réservation ni groupe à venir"
               action={
                 canCampaign && a.atRisk.length > 0 ? (
                   <Link
@@ -111,7 +111,7 @@ export default async function CustomerAnalysisPage({
               </EmptyState>
             ) : a.atRisk.length === 0 ? (
               <EmptyState title="Aucun habitué perdu de vue">
-                Tous les clients venus 3 fois ou plus sont revenus ces 90 derniers jours.
+                Tous les clients venus 3 fois ou plus sont revenus ces 90 derniers jours, ou ont déjà prévu de revenir.
               </EmptyState>
             ) : (
               <PhoneMore count={a.atRisk.length} step={10} partout>

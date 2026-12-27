@@ -2,6 +2,7 @@
 import { useEffect } from "react";
 import { showToast } from "@/components/ui/toast";
 import { anneeRefusee } from "@/lib/web/date-saisie";
+import { aVerifier, photosSeulement, trierPhotos } from "@/lib/web/photo-lisible";
 import { envoiRefuse } from "@/lib/web/poids-envoi";
 
 /**
@@ -10,6 +11,8 @@ import { envoiRefuse } from "@/lib/web/poids-envoi";
  * champ dont le nom finit par `Input` (simple choix de photo : la page envoie une copie réduite, contrôlée par `sansCoupure`).
  * Une date dont l'année est impossible (« 0026 ») est arrêtée de la même façon.
  * Les photos sont réduites et nettoyées dès leur choix (`preparePhotos`) ; un envoi demandé avant la fin attend.
+ * Avant tout, chaque photo choisie est vérifiée sur son fichier d'origine (`trierPhotos`) : coupée, vide ou d'un autre
+ * format, elle est retirée du champ avec un message, et la page n'apprend le choix qu'ensuite.
  */
 const concerne = (x: Element): x is HTMLInputElement =>
   x instanceof HTMLInputElement && x.type === "file" && !!x.name && !/Input$/.test(x.name);
@@ -17,24 +20,60 @@ const concerne = (x: Element): x is HTMLInputElement =>
 export function FileWeightGuard() {
   useEffect(() => {
     const enCours = new Map<HTMLFormElement, number>();
+    /** L'envoi de ce formulaire attend ; rend de quoi le libérer. */
+    const occuper = (form: HTMLFormElement | null) => {
+      if (!form) return () => {};
+      enCours.set(form, (enCours.get(form) ?? 0) + 1);
+      return () => {
+        const n = (enCours.get(form) ?? 1) - 1;
+        if (n > 0) enCours.set(form, n);
+        else enCours.delete(form);
+      };
+    };
+    const verifies = new WeakSet<Event>();
+    const verifierPhotos = async (x: HTMLInputElement) => {
+      const liberer = occuper(x.form);
+      try {
+        const choix = Array.from(x.files ?? []);
+        const { bonnes, message } = await trierPhotos(choix, photosSeulement(x.accept));
+        // Autre choix fait entre-temps : il a sa propre vérification.
+        if (x.files?.length !== choix.length || choix.some((f, i) => x.files?.[i] !== f)) return;
+        if (message) {
+          x.value = "";
+          if (bonnes.length) {
+            const dt = new DataTransfer();
+            for (const f of bonnes) dt.items.add(f);
+            x.files = dt.files;
+          }
+          showToast(message, "erreur");
+        }
+        const suite = new Event("change", { bubbles: true });
+        verifies.add(suite);
+        x.dispatchEvent(suite);
+      } finally {
+        liberer();
+      }
+    };
     const choisir = (e: Event) => {
       const x = e.target;
-      if (!(x instanceof HTMLInputElement) || !concerne(x)) return;
+      if (!(x instanceof HTMLInputElement) || x.type !== "file") return;
+      if (!verifies.has(e) && aVerifier(x.files, photosSeulement(x.accept))) {
+        e.stopImmediatePropagation();
+        void verifierPhotos(x);
+        return;
+      }
+      if (!concerne(x)) return;
       const form = x.form;
       if (!form || form.hasAttribute("data-gros-fichiers")) return;
       delete x.dataset.photoReduite;
-      enCours.set(form, (enCours.get(form) ?? 0) + 1);
+      const liberer = occuper(form);
       // Après les gestes de la page : un écran qui réduit lui-même ses photos garde sa propre taille.
       window.setTimeout(() => {
         // Chargé au premier choix d'un fichier : aucune page n'en porte le poids.
         void import("@/lib/web/shrink-photo")
           .then((m) => (x.dataset.photoReduite ? m.reductionEnCours(x) : m.preparePhotos(x)))
           .catch(() => {})
-          .finally(() => {
-            const n = (enCours.get(form) ?? 1) - 1;
-            if (n > 0) enCours.set(form, n);
-            else enCours.delete(form);
-          });
+          .finally(liberer);
       }, 0);
     };
     const attendre = (form: HTMLFormElement, bouton: HTMLElement | null, essai = 0) => {

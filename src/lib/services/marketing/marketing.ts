@@ -5,9 +5,10 @@
  */
 import { randomBytes } from "node:crypto";
 import { and, desc, eq, gte, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext, canReadResult } from "@/lib/auth/permissions";
+import { assertPermission, type AccessContext, canReadResult, hasPermission } from "@/lib/auth/permissions";
 import {
   INACTIVE_DAYS,
   MAX_MARKETING_PER_DAY,
@@ -38,7 +39,7 @@ import { closingSoon } from "@/lib/services/marketing/post-facts";
 import { notRefusedElsewhere } from "@/lib/services/reservations/customers";
 import { NO_DELIVERY, campaignDeliveries } from "@/lib/services/marketing/newsletter-renvoi";
 import { awaitedForGroup } from "@/lib/services/marketing/lead-clients";
-import { stampVisits, visitNotStamped } from "@/lib/services/reservations/visits";
+import { STAMP_LABEL, STAMP_VISIT_HOURS, stampVisits, visitNotStamped } from "@/lib/services/reservations/visits";
 import { pluriel } from "@/lib/format/pluriel";
 import { DomainError } from "@/lib/errors";
 import { parisDate } from "@/lib/team/clock";
@@ -344,15 +345,25 @@ export interface Results {
   covers: number;
   honored: number;
   honoredCovers: number;
+  /** Destinataires revenus sans réserver, carte de fidélité tamponnée ; null sans programme de fidélité (C04-339). */
+  walkIns: number | null;
+  /** Demandes de groupe des destinataires ; null sans le droit de les voir. */
+  groupRequests: number | null;
 }
 
 /** Résultats : désabonnements et réservations (hors annulées) des destinataires dans les 30 jours suivant l'envoi (corrélation, pas preuve). */
-async function results(ids: string[], dbx: DB) {
+async function results(ctx: AccessContext, ids: string[], dbx: DB) {
   if (!ids.length) return new Map<string, Results>();
   const cr = schema.campaignRecipients,
     r = schema.reservations,
-    mc = schema.marketingCampaigns;
-  const [unsub, bookings, viaMail] = await Promise.all([
+    mc = schema.marketingCampaigns,
+    le = schema.loyaltyEvents,
+    lp = schema.loyaltyPrograms,
+    ld = schema.leads;
+  /** Dans les 30 jours après l'envoi. */
+  const after = (at: AnyPgColumn) =>
+    and(sql`${at} >= ${mc.sentAt}`, sql`${at} < ${mc.sentAt} + make_interval(days => ${RESULT_DAYS})`);
+  const [unsub, bookings, viaMail, stamped, programs, groups] = await Promise.all([
     dbx
       .select({
         id: cr.campaignId,
@@ -403,6 +414,52 @@ async function results(ids: string[], dbx: DB) {
       )
       .where(and(inArray(cr.campaignId, ids), sql`${cr.clickedAt} is not null`))
       .groupBy(cr.campaignId),
+    // Venus sans réserver : une carte tamponnée pendant une réservation est déjà comptée avec elle.
+    dbx
+      .select({ id: cr.campaignId, n: sql<number>`count(distinct ${cr.customerId})::int` })
+      .from(cr)
+      .innerJoin(mc, eq(mc.id, cr.campaignId))
+      .innerJoin(
+        le,
+        and(
+          eq(le.customerId, cr.customerId),
+          eq(le.establishmentId, mc.establishmentId),
+          eq(le.kind, "ajustement"),
+          eq(le.label, STAMP_LABEL),
+          after(le.createdAt),
+          sql`not exists (select 1 from ${r} where ${r.customerId} = ${le.customerId} and ${r.establishmentId} = ${le.establishmentId}
+            and ${r.status} <> 'annulee' and ${le.createdAt} >= ${r.startsAt} - make_interval(hours => ${STAMP_VISIT_HOURS})
+            and ${le.createdAt} <= ${r.endsAt} + make_interval(hours => ${STAMP_VISIT_HOURS}))`,
+        ),
+      )
+      .where(inArray(cr.campaignId, ids))
+      .groupBy(cr.campaignId),
+    dbx
+      .select({ id: mc.id })
+      .from(mc)
+      .innerJoin(lp, eq(lp.establishmentId, mc.establishmentId))
+      .where(inArray(mc.id, ids)),
+    // Une demande de groupe n'est liée à aucune fiche : retrouvée par l'adresse à laquelle la newsletter est partie.
+    hasPermission(ctx, "quotes.view")
+      ? dbx
+          .select({ id: cr.campaignId, n: sql<number>`count(distinct ${ld.id})::int` })
+          .from(cr)
+          .innerJoin(mc, eq(mc.id, cr.campaignId))
+          .innerJoin(
+            ld,
+            and(
+              eq(ld.organizationId, mc.organizationId),
+              eq(ld.establishmentId, mc.establishmentId),
+              or(
+                eq(ld.customerId, cr.customerId),
+                and(sql`${cr.email} <> ''`, sql`lower(trim(${ld.email})) = lower(${cr.email})`),
+              ),
+              after(ld.createdAt),
+            ),
+          )
+          .where(inArray(cr.campaignId, ids))
+          .groupBy(cr.campaignId)
+      : null,
   ]);
   const m = new Map<string, Results>();
   for (const id of ids) {
@@ -417,6 +474,8 @@ async function results(ids: string[], dbx: DB) {
       covers: 0,
       honored: 0,
       honoredCovers: 0,
+      walkIns: programs.some((p) => p.id === id) ? (stamped.find((x) => x.id === id)?.n ?? 0) : null,
+      groupRequests: groups && (groups.find((x) => x.id === id)?.n ?? 0),
     });
   }
   for (const b of bookings)
@@ -442,6 +501,7 @@ export async function listCampaigns(ctx: AccessContext, selection: string | "all
     .orderBy(desc(mc.createdAt))
     .limit(200);
   const res = await results(
+    ctx,
     rows.filter((r) => r.c.status === "envoyee").map((r) => r.c.id),
     dbx,
   );
@@ -466,7 +526,7 @@ export async function getCampaign(ctx: AccessContext, id: string, today: string,
   const smsAudienceCount = c.smsText
     ? (await audience(ctx, c.establishmentId, c.segment, today, dbx, "sms")).length
     : null;
-  const res = c.status === "envoyee" ? (await results([c.id], dbx)).get(c.id)! : null;
+  const res = c.status === "envoyee" ? (await results(ctx, [c.id], dbx)).get(c.id)! : null;
   return {
     ...c,
     establishment: est?.name ?? "",

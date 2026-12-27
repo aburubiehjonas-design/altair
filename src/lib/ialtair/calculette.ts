@@ -357,7 +357,7 @@ const REGLES: readonly Regle[] = [
       if (!t || t.isZero())
         return {
           titre: "Mensualité d'un crédit",
-          texte: `${eur(capital.div(n))} par mois sans compter les intérêts ni l'assurance.`,
+          texte: `${eur(capital.div(n))} par mois sur ${dit(n)} mois, sans compter les intérêts ni l'assurance.`,
           detail: [
             `${eur(capital)} ÷ ${dit(n)} mois`,
             "Donnez le taux pour les compter : « crédit de 30 000 € sur 5 ans à 4 % ».",

@@ -3,7 +3,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { schema } from "@/lib/db/pool";
 import { type AccessContext } from "@/lib/auth/permissions";
 import { mapReview } from "@/lib/google/business";
-import { sensitiveTopics } from "@/lib/reputation/reply-safety";
+import { seriousTopics } from "@/lib/reputation/avis-grave";
 import { reviewFingerprint } from "@/lib/reputation/rules";
 import { writeAudit } from "@/lib/services/core/audit";
 import { type NewGoogleReview, type WithdrawnReply } from "@/lib/services/marketing/avis-auto-programmation";
@@ -159,13 +159,13 @@ async function avisRelu(
     })
     .where(eq(V.id, same.id));
   // Sujet sensible (hygiène, intoxication…) ajouté par le client dans un avis déjà lu.
-  const known = new Set(sensitiveTopics(same.text).map((t) => t.code));
-  const topics = sensitiveTopics(g.text).filter((t) => !known.has(t.code));
+  const known = new Set(seriousTopics(same.rating, same.text));
+  const topics = seriousTopics(g.rating, g.text).filter((t) => !known.has(t));
   if (same.rating !== g.rating || topics.length)
     await reviewRewritten(tx, ctx.organizationId, establishmentId, same.id, {
       from: same.rating,
       to: g.rating,
-      topics: topics.map((t) => t.label),
+      topics,
       answered: !!(same.replyText || g.reply),
       settled: !!g.reply && g.reply.at > g.externalUpdatedAt,
     });

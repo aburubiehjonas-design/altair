@@ -5,7 +5,8 @@ import { formulaireRefuse } from "@/lib/web/poids-envoi";
 import { useActionState, useEffect, useEffectEvent, useRef, useState, useTransition } from "react";
 import { IDLE, type FormState } from "@/components/ui/action-form";
 import { inViewport, showToast } from "@/components/ui/toast";
-import { shrinkInputPhoto } from "@/lib/web/shrink-photo";
+import { trierPhotos } from "@/lib/web/photo-lisible";
+import { shrinkInputPhoto, shrinkPhoto } from "@/lib/web/shrink-photo";
 import { stillValid } from "@/lib/administratif/echeances";
 import { reunirPhotos } from "@/lib/web/photos-pdf";
 import { depositAction, readDocumentAction } from "./actions";
@@ -29,6 +30,8 @@ const UNREADABLE = {
     "Ce fichier semble abîmé : ALTAIR n'arrive pas à l'ouvrir, un contrôleur non plus. Vérifiez-le, ou déposez une autre copie.",
   format: "Ce fichier ne pourra pas être enregistré. Formats acceptés : PDF, JPEG, PNG ou WebP.",
 };
+/** Assez net pour lire un papier au format A4. */
+const A4 = { maxSide: 2200, quality: 0.82 };
 const EMPTY = { issuedOn: "", expiresOn: "" };
 
 export type DepotProps = {
@@ -82,8 +85,7 @@ export function useDepot({ families, initial }: Omit<DepotProps, "establishmentI
       const mine = ++turn.current;
       setWarn(null);
       if (!el?.files?.[0]) return setFile(null);
-      // Assez net pour lire un papier au format A4.
-      await shrinkInputPhoto(el, { maxSide: 2200, quality: 0.82 });
+      await shrinkInputPhoto(el, A4);
       const f = el.files[0];
       setFile(f.name);
       const data = new FormData();
@@ -92,6 +94,15 @@ export function useDepot({ families, initial }: Omit<DepotProps, "establishmentI
       const refused = formulaireRefuse(data);
       const g = refused ? null : await readDocumentAction(data).catch(() => null);
       if (mine !== turn.current) return;
+      if (g?.turn) {
+        // Photo couchée ou à l'envers : lue droite par le serveur, rangée droite aussi (C05-157).
+        const upright = new File([await shrinkPhoto(f, { ...A4, turn: g.turn })], f.name, { type: "image/jpeg" });
+        if (mine !== turn.current) return;
+        const dt = new DataTransfer();
+        dt.items.add(upright);
+        el.files = dt.files;
+        setPages([upright]);
+      }
       setWarn(
         refused ??
           (g?.locked
@@ -141,7 +152,13 @@ export function useDepot({ families, initial }: Omit<DepotProps, "establishmentI
     setSeveral([]);
     put(done.file, photos);
   };
-  const choose = (files: FileList | null) => {
+  /** Fichiers glissés à la souris : mêmes photos refusées qu'avec le bouton (`FileWeightGuard`). */
+  const drop = async (files: FileList) => {
+    const { bonnes, message } = await trierPhotos(Array.from(files));
+    if (message) showToast(message, "erreur");
+    if (bonnes.length) choose(bonnes);
+  };
+  const choose = (files: FileList | File[] | null) => {
     const list = Array.from(files ?? []);
     setWarn(null);
     if (list.length > 1 && list.every(isPhoto)) {
@@ -225,6 +242,7 @@ export function useDepot({ families, initial }: Omit<DepotProps, "establishmentI
     early,
     join,
     choose,
+    drop,
     open,
     choisirPiece,
     sansAttendre,

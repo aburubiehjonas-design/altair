@@ -138,7 +138,7 @@ export async function removeMemberAction(_p: FormState, f: FormData): Promise<Fo
   return { status: "success", message: "Membre supprimé : cette personne n'a plus accès. Son historique reste." };
 }
 
-/** Transférer la direction : les deux comptes sont déconnectés, la page de connexion s'ouvre. */
+/** Transférer la direction : les deux comptes sont déconnectés, la page de connexion dit pourquoi (C07-175). */
 export async function transferOwnershipAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("members.manage");
@@ -149,7 +149,7 @@ export async function transferOwnershipAction(_p: FormState, f: FormData): Promi
   } catch (e) {
     return fail(e);
   }
-  redirect("/login");
+  redirect("/login?direction=transferee");
 }
 
 export async function resetLinkAction(_p: FormState, f: FormData): Promise<FormState> {

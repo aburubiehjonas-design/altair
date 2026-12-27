@@ -9,6 +9,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import {
   getIssue,
   issuesTakenBy,
+  listIssues,
   recordIntervention,
   reportIssue,
   setIssueStatus,
@@ -118,6 +119,22 @@ describe("mot de l'équipe sur une panne (C06-270)", () => {
     const issue = await getIssue(A.ctx, id);
     expect(issue).toMatchObject({ status: "ouvert", resolution: null, resolvedAt: null });
     expect((await bell(A.userId, id)).some((n) => n.body?.includes("S'éteint encore · rouverte par"))).toBe(true);
+  });
+
+  it("page « Signaler » : les pannes en cours et celles réparées depuis peu, pas les anciennes (C06-273)", async () => {
+    const fresh = await breakdown("Réparée hier"),
+      old = await breakdown("Réparée au printemps"),
+      open = await breakdown("Encore en cours");
+    for (const id of [fresh, old]) await setIssueStatus(A.ctx, { id, status: "resolu", resolution: "Réglée" });
+    await db
+      .update(schema.maintenanceIssues)
+      .set({ resolvedAt: new Date("2026-03-20T10:00:00Z") })
+      .where(eq(schema.maintenanceIssues.id, old));
+    const repairedSince = new Date(Date.now() - 30 * 86_400_000);
+    const ids = (await listIssues(cook, est, { openOnly: true, repairedSince })).map((i) => i.id);
+    expect(ids).toEqual(expect.arrayContaining([fresh, open]));
+    expect(ids).not.toContain(old);
+    expect((await listIssues(cook, est, { openOnly: true })).map((i) => i.id)).not.toContain(fresh);
   });
 
   it("réparation ancienne, équipement retiré, texte vide : refusés avec la raison", async () => {

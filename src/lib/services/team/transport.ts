@@ -916,6 +916,7 @@ export async function myTransport(ctx: AccessContext, today: string, dbx: DB = d
       coverEnd: p.coverEnd,
       review: p.review as PassReview,
       refusalReason: p.refusalReason,
+      reviewedAt: p.reviewedAt,
       /** Son propre envoi, pas encore vérifié : il peut le retirer. */
       canWithdraw: p.review === "a_verifier" && p.source === "salarie",
     })),

@@ -49,10 +49,14 @@ export function PackageImport() {
     const fd = new FormData();
     fd.append("file", f);
     start(async () => {
-      const r = await envoiSansCoupure(previewPackageAction(fd), {
-        status: "error" as const,
-        message: MESSAGE_COUPURE,
-      });
+      const r = await envoiSansCoupure(
+        previewPackageAction(fd),
+        {
+          status: "error" as const,
+          message: MESSAGE_COUPURE,
+        },
+        fd,
+      );
       if (reading.current !== turn) return;
       if (r.status === "preview") setEst(r.preview.establishments[0]?.id ?? "");
       setState(r);
@@ -77,7 +81,11 @@ export function PackageImport() {
     const turn = reading.current;
     setImporting(true);
     start(async () => {
-      const r = await envoiSansCoupure(importPackageAction(fd), { status: "error" as const, message: MESSAGE_COUPURE });
+      const r = await envoiSansCoupure(
+        importPackageAction(fd),
+        { status: "error" as const, message: MESSAGE_COUPURE },
+        fd,
+      );
       setImporting(false);
       if (r.status === "done") {
         reading.current++;

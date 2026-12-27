@@ -5,6 +5,7 @@ import { fmtAmount } from "@/lib/services/team/payroll-deductions";
 import { DEFAULT_PASS_KIND, PASS_KINDS, monthLast, monthName } from "@/lib/team/transport";
 import { todayParis } from "@/lib/web/scope";
 import { FoldedList } from "@/components/team/my-space/folded-list";
+import { isRecent, topFirst } from "@/components/team/my-space/recent-first";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Input, Label, Select } from "@/components/ui/primitives";
 import { PhoneFileInput } from "@/components/team/phone-file-input";
@@ -118,7 +119,7 @@ export default async function MyTransport() {
           <p className="py-2 text-sm text-muted">Aucun abonnement déposé.</p>
         ) : (
           <FoldedList>
-            {t.passes.map((p) => (
+            {topFirst(t.passes, (p) => p.review === "a_verifier" || isRecent(p.reviewedAt)).map((p) => (
               <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
                 <span>
                   <b className="block">{p.label}</b>

@@ -983,8 +983,10 @@ export function emptyTodoMessage(
       ok: false,
       title: "Aucun restaurant ouvert pour vous",
       text: canManage
-        ? "Créez votre restaurant dans Réglages, Mes restaurants : ses tâches arriveront ici."
+        ? "Créez votre restaurant : ses tâches arriveront ici."
         : "Rien n'a donc été vérifié. Demandez à la direction de vous ouvrir un restaurant dans Réglages, Équipe et accès.",
+      // C07-174 : la page à ouvrir est à un toucher, pas seulement nommée.
+      lien: canManage ? { href: "/administration", label: "Créer mon restaurant" } : undefined,
     };
   if (!covered.length)
     return {
