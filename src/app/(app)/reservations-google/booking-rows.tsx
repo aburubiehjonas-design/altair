@@ -85,6 +85,11 @@ function GuestNotes({ g }: { g: NonNullable<Row["guest"]> }) {
         </span>
       )}
       {g.preferences && <span className="block text-xs text-muted">Préférences : {g.preferences}</span>}
+      {g.birthday && (
+        <span className="block text-xs font-medium text-fg" data-guest-birthday>
+          Anniversaire le {dayTitle(g.birthday)}
+        </span>
+      )}
       {g.reward && (
         <span className="block text-xs font-medium text-success" data-guest-reward>
           Récompense à remettre : {g.reward}
