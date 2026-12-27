@@ -15,7 +15,7 @@ import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/
 import { HaccpError } from "@/lib/haccp/errors";
 import { correctiveTextProblem, offlineCorrectiveText } from "@/lib/haccp/corrective-text";
 import { openRecordedNcTx } from "@/lib/services/haccp/haccp-corrective";
-import { settleRunningLate } from "@/lib/services/haccp/haccp-suivis-retard";
+import { reopenRunningLate, settleRunningLate, underTargetInTime } from "@/lib/services/haccp/haccp-suivis-retard";
 import { parseTemperature } from "@/lib/haccp/rules";
 import {
   COOLING_LIMIT,
@@ -597,12 +597,15 @@ export async function cancelCoolingPoint(ctx: AccessContext, pointId: string, re
     throw new HaccpError("Refroidissement terminé : annulez le refroidissement entier avec un motif.");
   await dbx.transaction(async (tx) => {
     await lockRunning(tx, p.productTemperatureId);
+    const proved = await underTargetInTime(tx, p.productTemperatureId);
     const [row] = await tx
       .update(PT)
       .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) })
       .where(and(eq(PT.id, pointId), isNull(PT.cancelledAt)))
       .returning();
     if (!row) throw new HaccpError("Cette mesure est déjà annulée.");
+    if (proved && !(await underTargetInTime(tx, p.productTemperatureId)))
+      await reopenRunningLate(tx, { ...p, id: p.productTemperatureId, kind: "refroidissement" });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
