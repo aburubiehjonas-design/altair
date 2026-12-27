@@ -1,5 +1,7 @@
 # Feuille de route
 
+**27/12/2026 (v0.10420.0)** : Aide, audit 360°, tours 78 à 80 : appeler le dépanneur, jours de fractionnement, 359 guides rejoués.
+
 **27/12/2026 (v0.10220.0)** : Aide, audit 360°, tours 75 à 77 : aide à la connexion, note d'hygiène, salaire minimum.
 
 **26/12/2026 (v0.10040.0)** : Aide, audit 360°, tours 69 à 74 : relier une tablette en mots simples, cinq guides pour l'équipe.

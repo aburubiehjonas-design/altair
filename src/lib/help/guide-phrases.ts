@@ -601,6 +601,10 @@ const PHRASES: Record<string, string> = {
     "note alim confiance | ma note d'hygiène sur internet | le smiley du contrôle sanitaire | quel résultat j'ai eu au contrôle d'hygiène | les clients voient ma note d'hygiène",
   "payer-au-minimum-legal":
     "le smic a augmenté | salaire minimum d'un serveur | grille des salaires hcr | est-ce que je paie assez mes salariés | combien je dois payer un commis | convention hcr salaire | taux horaire minimum",
+  "appeler-le-depanneur":
+    "appeler le dépanneur | qui appeler pour réparer le four | le numéro du frigoriste | quel est le modèle de mon lave-vaisselle | numéro de série de la machine | envoyer un sms au réparateur | est-ce encore sous garantie",
+  "ajouter-les-jours-de-fractionnement":
+    "jours de fractionnement | congés pris en hiver jours en plus | il a pris ses congés en novembre | deux jours de congé supplémentaires",
   "planning-sans-internet":
     "voir mes horaires dans le métro | il n'y a plus de réseau | je n'ai plus de forfait | pas de wifi au sous-sol | voir mon planning en avion | internet ne marche pas | plus de connexion | mon planning ne s'affiche plus | je ne vois plus rien sur mon téléphone",
   "faire-mon-attestation-employeur":
