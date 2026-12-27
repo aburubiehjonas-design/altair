@@ -88,6 +88,37 @@ const WORDS: readonly [piece: string, patterns: readonly RegExp[]][] = [
   ["fact", [/^facture/, /\bfacture n/]],
 ];
 
+/**
+ * Mots courts du nom de fichier (« bail.jpg », « assurance 2027.jpg ») : d'une photo, on ne connaît que le nom (C05-164). Dans
+ * le texte d'un papier, ils seraient cités partout. L'ordre compte : une facture d'extincteurs est une facture.
+ */
+const NAME_WORDS: readonly [piece: string, pattern: RegExp][] = [
+  ["fact", /\bfactures?\b/],
+  ["assur", /\bassurances?\b|\brc pro\b/],
+  ["bail", /\bbail\b/],
+  ["statuts", /\bpv (?:d.?)?(?:ag|age|ago|assemblee)\b|\bstatuts\b/],
+  ["licence", /\blicence ?[34]\b/],
+  ["permis", /\bpermis (?:d.?)?exploit/],
+  ["elec", /\belec\b|\belectri(?:que|cite)s?\b/],
+  ["alarme", /\balarmes?\b|\beclairage secours\b/],
+  ["gaz", /\bgaz\b/],
+  ["hyg", /\bhaccp\b|\bformation hygiene\b/],
+  ["pms", /\bpms\b/],
+  ["nuis", /\brats?\b|\bsouris\b|\bcafards?\b/],
+  ["duerp", /\bdocument unique\b/],
+  ["rup", /\bregistre (?:unique )?(?:du )?personnel\b/],
+  ["secu", /\bregistre (?:de )?securite\b/],
+  ["contrats", /\bcd[id]\b/],
+  ["med", /\bvisite medicale\b|\bmedecine du travail\b/],
+  ["paie", /\b(?:fiches?|bulletins?) (?:de )?(?:paie|paye|salaire)\b|\bdsn\b/],
+  ["caisse", /\b(?:attestation|certificat) (?:de |du )?(?:logiciel |systeme )?(?:de )?caisse\b/],
+  ["z", /^z (?:de |du )?(?:caisse|\d)|\bcloture caisse\b/],
+  ["compta", /\bliasse\b/],
+  ["cam", /\bcameras?\b/],
+  ["huile", /\bhuiles?\b/],
+  ["voirie", /\bvoirie\b/],
+];
+
 export const plain = (t: string) =>
   t
     .normalize("NFD")
@@ -289,12 +320,13 @@ export function guessDocument(text: string, fileName: string): DocumentGuess {
       .replace(DAY_RANGE, "du ")
       .trim(),
     name = plain(fileName.replace(/\.[a-z0-9]+$/i, "").replace(/[-_.]+/g, " ")).trim();
-  const title = titlePiece(body);
+  const title = titlePiece(body),
+    named = NAME_WORDS.find(([, p]) => p.test(name))?.[0];
   let best: { piece: string; score: number } | null = null;
   for (const [piece, patterns] of WORDS) {
     const score = patterns.reduce(
       (a, p) => a + (p.test(name) ? 3 : 0) + (p.test(body) ? 2 : 0),
-      piece === title ? 5 : 0,
+      (piece === title ? 5 : 0) + (piece === named ? 4 : 0),
     );
     if (score && (!best || score > best.score)) best = { piece, score };
   }

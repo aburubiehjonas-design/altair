@@ -495,6 +495,33 @@ describe("lecture d'un document déposé", () => {
       expect(guessDocument(text, "scan.pdf"), text).toEqual({ piece, issuedOn, expiresOn });
   });
 
+  it("une photo se range d'après son nom de fichier (C05-164)", () => {
+    const names: Record<string, string | null> = {
+      "bail.jpg": "bail",
+      "Assurance 2027.jpg": "assur",
+      "RC pro.pdf": "assur",
+      "PV AG 2026.pdf": "statuts",
+      "licence4.jpg": "licence",
+      "controle electrique.jpg": "elec",
+      "gaz.jpg": "gaz",
+      "PMS.pdf": "pms",
+      "document unique.pdf": "duerp",
+      "contrat CDI.pdf": "contrats",
+      "visite médicale.jpg": "med",
+      "Z du 12.jpg": "z",
+      "caméra préfecture.pdf": "cam",
+      "huile.jpg": "huile",
+      // Une facture reste une facture, quoi qu'elle facture.
+      "facture extincteurs.pdf": "fact",
+      "huile d'olive facture.pdf": "fact",
+      "WhatsApp Image 2027-01-01.jpg": null,
+      "menu.pdf": null,
+    };
+    for (const [name, piece] of Object.entries(names)) expect(guessDocument("", name).piece, name).toBe(piece);
+    // Le texte du papier passe avant un nom de fichier trompeur.
+    expect(guessDocument("Facture n° 12\nLoyer du bail commercial", "bail.pdf").piece).toBe("fact");
+  });
+
   it("jamais de fin inventée : garantie, devis, tacite reconduction, durée sans date, bulletin de paie (C05-163)", () => {
     for (const t of [
       "Facture n° 118\nFour à gaz\nDate de facture : 03/03/2027\nGarantie 2 ans",
