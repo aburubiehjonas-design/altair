@@ -473,7 +473,11 @@ export async function updateCustomer(ctx: AccessContext, id: string, input: Cust
   if (newAllergies && !allergyConsent) throw new CustomerError(ALLERGY_CONSENT_ERROR);
   const phone = normalizePhone(d.phone);
   return dbx.transaction(async (tx) => {
-    await assertNoDuplicate(tx, ctx.organizationId, phone, d.email, id);
+    // Seulement une coordonnée qui change : deux fiches au même téléphone existent (réservation en ligne avec une autre
+    // adresse, famille), et plus rien ne s'y enregistrait, pas même une allergie (C04-306).
+    const newPhone = phone !== before.phone ? phone : null,
+      newEmail = d.email?.toLowerCase() !== before.email?.toLowerCase() ? d.email : null;
+    await assertNoDuplicate(tx, ctx.organizationId, newPhone, newEmail, id);
     const [row] = await tx
       .update(schema.customers)
       .set({ ...d, phone, updatedAt: new Date() })

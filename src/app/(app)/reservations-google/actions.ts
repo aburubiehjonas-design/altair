@@ -150,8 +150,9 @@ export async function reservationStatusAction(_p: FormState, f: FormData): Promi
   // Réponse au client restée sans e-mail (aucune adresse, ou boîte non reliée) : « Fait. » le laissait croire prévenu (C04-281).
   const seen = str(f, "vu");
   const answer =
-    status === "annulee" ||
-    (status === "confirmee" && (seen === "annulee" || (seen === "en_attente" && !r.reservation.confirmationSentAt)));
+    r.reservation.startsAt > new Date() &&
+    (status === "annulee" ||
+      (status === "confirmee" && (seen === "annulee" || (seen === "en_attente" && !r.reservation.confirmationSentAt))));
   const call =
     answer && !r.emailed
       ? ` ALTAIR n'a pas prévenu le client${r.reservation.phone ? ` : appelez-le au ${formatPhone(r.reservation.phone)}` : ", qui n'a pas laissé de téléphone"}.`

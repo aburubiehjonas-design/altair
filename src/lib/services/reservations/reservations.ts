@@ -451,7 +451,13 @@ async function statutTenu(tx: Tx, id: string) {
 }
 
 /** Modifie date, heure, couverts, tables, coordonnées ou notes d'une réservation encore à venir ou en cours. */
-export async function updateReservation(ctx: AccessContext, id: string, input: ReservationInput, dbx: DB = defaultDb) {
+export async function updateReservation(
+  ctx: AccessContext,
+  id: string,
+  input: ReservationInput,
+  dbx: DB = defaultDb,
+  now: Date = new Date(),
+) {
   assertPermission(ctx, "reservations.manage");
   const d = reservationSchema.parse(input);
   const before = await loadReservation(ctx, id, dbx);
@@ -503,7 +509,7 @@ export async function updateReservation(ctx: AccessContext, id: string, input: R
       const labels = await attachTables(tx, ctx, d.establishmentId, id, d.tableIds, slot.startsAt, slot.endsAt);
       let emailed = false;
       const changed = before.day !== d.day || before.time !== d.time || before.covers !== d.covers;
-      if (d.sendEmail && d.email && changed) {
+      if (d.sendEmail && d.email && changed && slot.startsAt > now) {
         const m = await mailContext(tx, ctx.organizationId, d.establishmentId);
         if (m)
           emailed = await enqueueMail(
@@ -640,10 +646,12 @@ export async function setReservationStatus(
         .returning();
       if (!row) throw new ReservationError("Cette réservation vient d'être modifiée : rechargez la page.");
       let emailed = false;
+      // Heure passée : confirmer ou refuser ne s'annonce plus au client, il est venu ou non (C04-304).
+      const tell = opts.notify && r.startsAt > now;
       // Demande acceptée : le client a reçu « pas encore confirmée, nous revenons vers vous ». La réponse part ici (C04-038).
       // Annulation reprise : le client a pu recevoir l'e-mail d'annulation, il reçoit la confirmation à jour.
       const toConfirm = r.status === "annulee" || (r.status === "en_attente" && !r.confirmationSentAt);
-      if (status === "confirmee" && toConfirm && opts.notify && r.email) {
+      if (status === "confirmee" && toConfirm && tell && r.email) {
         const m = await mailContext(tx, ctx.organizationId, r.establishmentId);
         if (m)
           emailed = await enqueueMail(
@@ -669,7 +677,7 @@ export async function setReservationStatus(
         if (emailed)
           await tx.update(schema.reservations).set({ confirmationSentAt: now }).where(eq(schema.reservations.id, id));
       }
-      if (status === "annulee" && opts.notify && r.email) {
+      if (status === "annulee" && tell && r.email) {
         const m = await mailContext(tx, ctx.organizationId, r.establishmentId);
         if (m)
           emailed = await enqueueMail(

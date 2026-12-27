@@ -18,6 +18,18 @@ describe("phrase tapée dans la recherche", () => {
     ["facture n° F-130", "F-130", ["factures", "pennylane"]],
     ["virement de 4883,39", "4883,39", ["operations", "pennylane"]],
     ["qui est en repos demain", "demain", ["equipe"]],
+    // C08-247 : demande dictée au téléphone.
+    ["je cherche Hugo Garnier", "Hugo Garnier", []],
+    ["donne-moi le téléphone de Hugo Garnier", "Hugo Garnier", ["annuaire", "fournisseurs", "equipe"]],
+    ["affiche la fiche de Camille s'il te plaît", "Camille", []],
+    ["peux-tu ouvrir le contrat de Camille", "Camille", ["equipe"]],
+    // C08-248 : lu sur un papier.
+    ["EAN 3017620422003", "3017620422003", ["produits"]],
+    ["code barre 3017620422003", "3017620422003", ["produits"]],
+    ["BL 4587", "4587", ["receptions", "commandes"]],
+    ["total ttc 185,26 €", "185,26 €", ["factures", "pennylane", "operations"]],
+    ["facture DEMO-F-110 du 14/12", "DEMO-F-110", ["factures", "pennylane"]],
+    ["nouvelle commande boucherie", "boucherie", ["commandes", "receptions", "fournisseurs"]],
   ])("« %s » cherche « %s »", (q, name, families) => expect(namedPart(q)).toEqual({ name, families }));
 
   it("rien à retirer, ou rien qui reste : pas de seconde recherche", () => {
@@ -26,6 +38,8 @@ describe("phrase tapée dans la recherche", () => {
     expect(namedPart("qui travaille ce soir")).toBeNull();
     expect(namedPart("planning semaine prochaine")).toBeNull();
     expect(namedPart("prix a")).toBeNull();
+    expect(namedPart("ouvre le planning")).toBeNull();
+    expect(namedPart("facture du 14/12")?.name).toBe("14/12");
     // « passe » n'est un moment qu'après « mois » ou « semaine » : on ne cherche pas « mot » tout seul.
     expect(namedPart("mot de passe")?.name).toBe("mot passe");
     expect(namedPart("ventes du mois passé")).toBeNull();

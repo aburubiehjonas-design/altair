@@ -2,7 +2,7 @@
  * Devis à valider, garantie et numéro de série d'un équipement (audit 360°, chantier 06, tour 82, C06-219 et C06-220) :
  * IA.LTAIR ne comprenait pas, ou renvoyait vers la fiche d'un fournisseur. Lecture seule.
  */
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { db, schema } from "@/lib/db/pool";
 import { pluriel } from "@/lib/format/pluriel";
 import { type EquipmentKind } from "@/lib/haccp/rules";
@@ -20,12 +20,12 @@ const A_VALIDER = lire("attend\\w*|attente|valider|accepter|signer|accord|approu
 const GARANTIE = lire("garanties?");
 const SERIE = lire("numeros? de serie|n de serie");
 /** Un groupe, un contrat d'assurance ou une règle : une autre réponse s'en charge. */
-const AUTRE = lire(
+export const AUTRE_DEVIS = lire(
   "clients?|groupes?|traiteurs?|mariages?|assurances?|assureurs?|sinistres?|decennale|legale|comment|c est quoi|acomptes?|obligatoires?|loyers?|bail|baux|depots?|cautions?|locatives?|bancaires?|prets?",
 );
 
 export function reparationDemandee(texte: string): "devis" | "garantie" | "serie" | null {
-  if (AUTRE.test(texte)) return null;
+  if (AUTRE_DEVIS.test(texte)) return null;
   if (DEVIS.test(texte)) return A_VALIDER.test(texte) ? "devis" : null;
   if (SERIE.test(texte)) return "serie";
   return GARANTIE.test(texte) ? "garantie" : null;
@@ -140,6 +140,7 @@ async function fiche(
   const Q = schema.equipment;
   const tous = await db
     .select({
+      id: Q.id,
       name: Q.name,
       kind: Q.kind,
       establishmentId: Q.establishmentId,
@@ -159,8 +160,26 @@ async function fiche(
     )
     .orderBy(asc(Q.position), asc(Q.name));
   const dit = typeEcrit(e.l.texte);
-  const vises = equipementsVises(e.l.texte, tous);
   const serie = quoi === "serie";
+  let vises = equipementsVises(e.l.texte, tous);
+  // « La garantie couvre la panne ? » : les équipements en panne en ce moment (C06-246).
+  if (!vises.length && !serie && !dit && lire("pannes?").test(e.l.texte)) {
+    const P = schema.maintenanceIssues;
+    const enPanne = await db
+      .selectDistinct({ id: P.equipmentId })
+      .from(P)
+      .where(
+        and(
+          eq(P.organizationId, e.ctx.organizationId),
+          inArray(
+            P.establishmentId,
+            sites.map((s) => s.id),
+          ),
+          ne(P.status, "resolu"),
+        ),
+      );
+    vises = tous.filter((x) => enPanne.some((p) => p.id === x.id));
+  }
   // Sans équipement reconnu : la liste de ce qui est sous garantie, mais jamais tous les numéros de série.
   // « Lesquels ne sont plus sous garantie ? » : les garanties terminées, et non celles en cours (C06-234).
   const finie = lire(
