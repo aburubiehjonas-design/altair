@@ -30,6 +30,8 @@ import {
   stockRotation,
   theoreticalFor,
   theoreticalGap,
+  validatedInventories,
+  comparableEstablishment,
 } from "@/lib/services/purchasing/theoretical-stock";
 import { foodCostReport } from "@/lib/services/purchasing/food-cost";
 import { menuEngineering } from "@/lib/services/purchasing/menu-engineering";
@@ -51,7 +53,8 @@ const SALES =
   ].join("\n") + "\n";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
-let est: string,
+let coId: string,
+  est: string,
   est2: string,
   estB: string,
   sup: string,
@@ -85,6 +88,7 @@ beforeAll(async () => {
   B = await makeTenant("Voisin");
   const co = await createCompany(A.ctx, { legalName: "Théorique SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Théo Paris" })).id;
+  coId = co.id;
   est2 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Théo Lyon" })).id;
   estB = (
     await createEstablishment(B.ctx, {
@@ -388,6 +392,16 @@ describe("Écart théorique / réel (FIN-STOCK-006)", () => {
     expect(g.figures.unexplained).toMatchObject({ value: null, status: "missing", reliability: "none" });
     expect(g.figures.actual).toMatchObject({ value: "1.00", status: "estimated" }); // 5 − 4 = 1 kg × 1,00 €
     await revertImport(A.ctx, pain.batchId, "test sans correspondance");
+  });
+
+  it("sans restaurant choisi : celui qui a deux inventaires validés, pas le premier de la liste (C03-306)", async () => {
+    expect((await validatedInventories(A.ctx, est)).length).toBeGreaterThanOrEqual(2);
+    const vide = await createEstablishment(A.ctx, { companyId: coId, name: "Sans inventaire" });
+    expect(await comparableEstablishment(A.ctx, [vide.id, est])).toBe(est);
+    expect(await comparableEstablishment(A.ctx, [vide.id])).toBe(vide.id);
+    expect(await comparableEstablishment(A.ctx, [])).toBeUndefined();
+    // Les inventaires d'une autre organisation ne comptent pas.
+    expect(await comparableEstablishment(B.ctx, [estB, est])).toBe(estB);
   });
 
   it("préconditions : ordre des inventaires, autre organisation", async () => {
