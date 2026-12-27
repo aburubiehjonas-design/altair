@@ -1,10 +1,11 @@
 "use client";
 import { envoiRefuse } from "@/lib/web/poids-envoi";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { importCatalogueAction, previewCatalogueAction, type CatalogueState } from "../actions";
 import { Alert, Button } from "@/components/ui/primitives";
 import { mergeImportFiles } from "@/lib/purchasing/import-files";
+import { pluriel } from "@/lib/format/pluriel";
 import { envoiSansCoupure, MESSAGE_COUPURE } from "@/lib/web/coupure-reseau";
 import { CatalogueDone, CatalogueDrop, CatalogueTable, CheckAll, FileChips, ReplaceOffers } from "./catalogue-parts";
 
@@ -18,6 +19,12 @@ export function CatalogueImport() {
   const [state, setState] = useState<CatalogueState>({ status: "idle" });
   const [skip, setSkip] = useState<Set<string>>(new Set());
   const [replace, setReplace] = useState(true);
+  /** Import refusé ou coupé : dit sous l'aperçu, qui reste à l'écran avec ses choix (C12-274). */
+  const [failure, setFailure] = useState<string | null>(null);
+  /** Numéro de la lecture en cours : la réponse d'une lecture dépassée n'est pas affichée (C12-273). */
+  const reading = useRef(0);
+  /** Vrai pendant l'import seulement : relire un fichier n'est pas importer (C12-276). */
+  const [importing, setImporting] = useState(false);
   const [pending, start] = useTransition();
   const form = (list: File[]) => {
     const fd = new FormData();
@@ -25,7 +32,9 @@ export function CatalogueImport() {
     return fd;
   };
   const read = (list: File[]) => {
+    const turn = ++reading.current;
     setNotice(null);
+    setFailure(null);
     setFiles(list);
     setSkip(new Set());
     if (!list.length) {
@@ -34,14 +43,13 @@ export function CatalogueImport() {
     }
     const refus = envoiRefuse(list);
     if (refus) return setState({ status: "error", message: refus });
-    start(async () =>
-      setState(
-        await envoiSansCoupure(previewCatalogueAction(form(list)), {
-          status: "error" as const,
-          message: MESSAGE_COUPURE,
-        }),
-      ),
-    );
+    start(async () => {
+      const r = await envoiSansCoupure(previewCatalogueAction(form(list)), {
+        status: "error" as const,
+        message: MESSAGE_COUPURE,
+      });
+      if (reading.current === turn) setState(r);
+    });
   };
   const add = (fl: FileList | null) => {
     const r = mergeImportFiles(files, Array.from(fl ?? []));
@@ -60,11 +68,20 @@ export function CatalogueImport() {
     const fd = form(files);
     for (const s of state.preview.suppliers) if (!skip.has(s.key)) fd.append("only", s.key);
     if (replace) fd.append("replace", "1");
-    start(async () =>
-      setState(
-        await envoiSansCoupure(importCatalogueAction(fd), { status: "error" as const, message: MESSAGE_COUPURE }),
-      ),
-    );
+    setFailure(null);
+    const turn = reading.current;
+    setImporting(true);
+    start(async () => {
+      const r = await envoiSansCoupure(importCatalogueAction(fd), {
+        status: "error" as const,
+        message: MESSAGE_COUPURE,
+      });
+      setImporting(false);
+      if (r.status === "done") {
+        reading.current++;
+        setState(r);
+      } else if (r.status === "error" && reading.current === turn) setFailure(r.message);
+    });
   };
   if (state.status === "done") return <CatalogueDone result={state.result} logos={state.logos} />;
   return (
@@ -72,14 +89,15 @@ export function CatalogueImport() {
       <CatalogueDrop onFiles={add} />
       {files.length > 0 && <FileChips files={files} onRemove={(f) => read(files.filter((x) => x !== f))} />}
       {notice && <Alert tone="warning" title={notice} />}
-      {pending && <p className="text-sm text-muted">Lecture…</p>}
+      {pending && <p className="text-sm text-muted">{importing ? "Import en cours…" : "Lecture…"}</p>}
       {state.status === "error" && <Alert tone="danger" title={state.message} />}
       {state.status === "preview" && (
         <div className="space-y-4" data-catalogue-preview>
           <p className="text-sm">
-            <strong>{state.preview.suppliers.length}</strong> fournisseurs ({state.preview.newSuppliers} nouveaux) et{" "}
-            <strong>{state.preview.articles}</strong> articles reconnus. Les fournisseurs déjà présents sont complétés,
-            jamais dupliqués.
+            <strong>{pluriel(state.preview.suppliers.length, "fournisseur")}</strong> (
+            {pluriel(state.preview.newSuppliers, "nouveau", "nouveaux")}) et{" "}
+            <strong>{pluriel(state.preview.articles, "article reconnu", "articles reconnus")}</strong>. Les fournisseurs
+            déjà présents sont complétés, jamais dupliqués.
           </p>
           <CheckAll onCheck={(all) => setSkip(new Set(all ? [] : state.preview.suppliers.map((s) => s.key)))} />
           <CatalogueTable suppliers={state.preview.suppliers} skip={skip} onToggle={toggle} />
@@ -91,10 +109,11 @@ export function CatalogueImport() {
             data-catalogue-import
           >
             <CheckCircle2 className="h-4 w-4" />{" "}
-            {pending
+            {importing
               ? "Import en cours…"
-              : `Importer ${state.preview.suppliers.length - skip.size} fournisseurs et leurs articles`}
+              : `Importer ${pluriel(state.preview.suppliers.length - skip.size, "fournisseur et ses articles", "fournisseurs et leurs articles")}`}
           </Button>
+          {failure && <Alert tone="danger" title={failure} />}
         </div>
       )}
     </div>

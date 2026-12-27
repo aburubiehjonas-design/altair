@@ -1,6 +1,6 @@
 "use client";
 import { envoiRefuse } from "@/lib/web/poids-envoi";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { CheckCircle2, FileArchive, X } from "lucide-react";
 import { importPackageAction, previewPackageAction, type PackageState } from "../actions";
 import { Alert, Button } from "@/components/ui/primitives";
@@ -26,10 +26,18 @@ export function PackageImport() {
   const [refs, setRefs] = useState<Record<string, string>>({});
   const [mercuriale, setMercuriale] = useState(true);
   const [est, setEst] = useState("");
+  /** Import refusé ou coupé : dit sous l'aperçu, qui garde les numéros client déjà saisis (C12-274). */
+  const [failure, setFailure] = useState<string | null>(null);
+  /** Numéro de la lecture en cours : la réponse d'une lecture dépassée n'est pas affichée (C12-273). */
+  const reading = useRef(0);
+  /** Vrai pendant l'import seulement : relire un fichier n'est pas importer (C12-276). */
+  const [importing, setImporting] = useState(false);
   const [pending, start] = useTransition();
 
   const read = (f: File | null) => {
+    const turn = ++reading.current;
     setFile(f);
+    setFailure(null);
     setSkip(new Set());
     setRefs({});
     if (!f) {
@@ -45,6 +53,7 @@ export function PackageImport() {
         status: "error" as const,
         message: MESSAGE_COUPURE,
       });
+      if (reading.current !== turn) return;
       if (r.status === "preview") setEst(r.preview.establishments[0]?.id ?? "");
       setState(r);
     });
@@ -64,9 +73,17 @@ export function PackageImport() {
     for (const [k, v] of Object.entries(refs)) if (v.trim() && !skip.has(k)) fd.append(`ref-${k}`, v);
     if (mercuriale) fd.append("mercuriale", "1");
     if (est) fd.append("establishmentId", est);
-    start(async () =>
-      setState(await envoiSansCoupure(importPackageAction(fd), { status: "error" as const, message: MESSAGE_COUPURE })),
-    );
+    setFailure(null);
+    const turn = reading.current;
+    setImporting(true);
+    start(async () => {
+      const r = await envoiSansCoupure(importPackageAction(fd), { status: "error" as const, message: MESSAGE_COUPURE });
+      setImporting(false);
+      if (r.status === "done") {
+        reading.current++;
+        setState(r);
+      } else if (r.status === "error" && reading.current === turn) setFailure(r.message);
+    });
   };
 
   if (state.status === "done") return <PackageDone result={state.result} />;
@@ -88,13 +105,14 @@ export function PackageImport() {
           </button>
         </p>
       )}
-      {pending && <p className="text-sm text-muted">{state.status === "preview" ? "Import en cours…" : "Lecture…"}</p>}
+      {pending && <p className="text-sm text-muted">{importing ? "Import en cours…" : "Lecture…"}</p>}
       {state.status === "error" && <Alert tone="danger" title={state.message} />}
       {state.status === "preview" && (
         <div className="space-y-4" data-package-preview>
           <p className="text-sm">
-            <strong>{state.preview.suppliers.length}</strong> fournisseurs ({state.preview.newSuppliers} nouveaux),{" "}
-            {plural(state.preview.logos, "logo")}, <strong>{state.preview.products}</strong> produits et{" "}
+            <strong>{plural(state.preview.suppliers.length, "fournisseur")}</strong> (
+            {plural(state.preview.newSuppliers, "nouveau", "nouveaux")}), {plural(state.preview.logos, "logo")},{" "}
+            <strong>{plural(state.preview.products, "produit")}</strong> et{" "}
             {plural(state.preview.offers, "prix", "prix")}
             {state.preview.categoryImages
               ? `, ${plural(state.preview.categoryImages, "image de catégorie", "images de catégories")}`
@@ -119,8 +137,9 @@ export function PackageImport() {
           {state.preview.offers > 0 && <PackageOffers mercuriale={mercuriale} setMercuriale={setMercuriale} />}
           <Button type="button" onClick={run} disabled={pending || kept <= 0} data-package-import>
             <CheckCircle2 className="h-4 w-4" />{" "}
-            {pending ? "Import en cours…" : `Importer ${plural(kept, "fournisseur")}`}
+            {importing ? "Import en cours…" : `Importer ${plural(kept, "fournisseur")}`}
           </Button>
+          {failure && <Alert tone="danger" title={failure} />}
         </div>
       )}
     </div>

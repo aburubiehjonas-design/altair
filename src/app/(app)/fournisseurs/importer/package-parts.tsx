@@ -189,9 +189,11 @@ export function PackageTable({
                   {s.orderCutoff ? ` · avant ${s.orderCutoff.replace(":", " h ").replace(/ h 00$/, " h")}` : ""}
                 </span>
                 <span className="block text-muted">
-                  {s.deliveryDays.length && s.deliveryDays.length < 7
-                    ? `Livre ${s.deliveryDays.map((d) => DAY_SHORT[d - 1]).join(", ")}`
-                    : "Livre tous les jours"}
+                  {!s.deliveryDays.length
+                    ? "Jours de livraison non renseignés"
+                    : s.deliveryDays.length < 7
+                      ? `Livre ${s.deliveryDays.map((d) => DAY_SHORT[d - 1]).join(", ")}`
+                      : "Livre tous les jours"}
                 </span>
                 {s.orderNote && <span className="block text-danger">{s.orderNote}</span>}
               </td>

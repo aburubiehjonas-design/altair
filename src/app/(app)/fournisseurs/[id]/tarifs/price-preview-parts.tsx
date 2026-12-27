@@ -71,8 +71,8 @@ export function PriceSummary({
           title={`${pluriel(counts.unit, "prix", "prix")} dans une autre unité que la fiche produit`}
         >
           <p className="text-sm" data-price-unit-doubt>
-            Exemple : prix au carton pour un produit suivi au kilo. Ces lignes sont décochées. Cochez-les seulement si
-            le nouveau prix affiché est le bon.
+            Exemple : prix au carton pour un produit suivi au kilo. Ces lignes sont décochées, et « Tout cocher » ne les
+            coche pas. Cochez-les seulement si le nouveau prix affiché est le bon.
           </p>
         </Alert>
       )}

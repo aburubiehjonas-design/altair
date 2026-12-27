@@ -7,6 +7,10 @@ import { applicable } from "./price-row";
 const vatMoves = (r: PreviewRow) => !!r.vat && r.vat.rate !== "" && r.vat.rate !== r.vat.before;
 type Preview = Extract<PriceImportState, { status: "preview" }>;
 
+/** « Tout cocher » laisse les prix d'une autre unité que la fiche : ils se cochent un par un, une fois vérifiés (C12-272). */
+export const linesToCheck = (rows: PreviewRow[], already: Set<number>) =>
+  rows.filter((x) => applicable(x) && (x.status !== "unite_differente" || already.has(x.line))).map((x) => x.line);
+
 /** Lignes cochées, produits à créer et TVA choisies dans l'aperçu, et ce qui part au serveur. */
 export function usePriceChoice(state: Preview) {
   const [checked, setChecked] = useState<Set<number>>(
@@ -77,7 +81,7 @@ export function usePriceChoice(state: Preview) {
   );
 
   const checkAll = (all: boolean) => {
-    setChecked(new Set(all ? state.rows.filter(applicable).map((x) => x.line) : []));
+    setChecked((v) => new Set(all ? linesToCheck(state.rows, v) : []));
     setCreating(new Set(all ? state.rows.filter((x) => x.proposal).map((x) => x.line) : []));
   };
   return {
