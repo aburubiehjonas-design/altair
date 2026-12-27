@@ -34,7 +34,7 @@ import type { Period } from "@/lib/finance";
 import { sniffMime } from "@/lib/services/team/employee-commun";
 import { writeAudit } from "@/lib/services/core/audit";
 import { settleRunningLate } from "@/lib/services/haccp/haccp-suivis-retard";
-import { finishCooling } from "@/lib/services/haccp/haccp-cooling";
+import { finishCooling, refusSuiviClos } from "@/lib/services/haccp/haccp-cooling";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { OcrError, ocrDocument, type OcrMime } from "@/lib/ocr/tesseract";
 import { parseLabelText, type LabelRead } from "@/lib/haccp/label-text";
@@ -676,7 +676,7 @@ export async function finishProductTemperature(
     );
   if (!r) throw new HaccpError("Contrôle introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
-  if (r.status !== "en_cours" || r.cancelledAt) throw new HaccpError("Ce contrôle est déjà terminé.");
+  if (r.status !== "en_cours" || r.cancelledAt) throw refusSuiviClos(r);
   // Heure de mesure donnée par l'appareil : avant le départ du produit, elle est fausse, celle du serveur compte.
   const now = mesureLe < r.startAt ? new Date() : mesureLe;
   // Refroidissement rapide : courbe complète (points intermédiaires, sortie de zone de danger), v0.319.
@@ -712,7 +712,10 @@ export async function finishProductTemperature(
         ),
       )
       .returning();
-    if (!row) throw new HaccpError("Ce contrôle est déjà terminé.");
+    if (!row) {
+      const [cur] = await tx.select().from(schema.productTemperatures).where(eq(schema.productTemperatures.id, r.id));
+      throw refusSuiviClos(cur ?? r);
+    }
     await settleRunningLate(tx, r);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,

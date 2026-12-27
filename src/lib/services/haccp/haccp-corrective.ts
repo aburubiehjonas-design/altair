@@ -275,8 +275,7 @@ function parseTreat(input: TreatInput | string) {
   // Le navigateur envoie chaque retour à la ligne sur deux caractères : un texte plein perdait sa fin (C01-286).
   const text = (raw.actionTaken ?? "").replace(/\r\n/g, "\n").trim();
   const immediate = raw.immediateAction ? String(raw.immediateAction) : null;
-  if (immediate && !isImmediateAction(immediate))
-    throw new HaccpError("Mesure immédiate inconnue : rechargez la page.");
+  if (immediate && !isImmediateAction(immediate)) throw new HaccpError("Mesure immédiate inconnue : rouvrez la page.");
   const problem = correctiveTextProblem(text);
   if (problem) throw new HaccpError(problem);
   return { immediate, text: text.slice(0, 1000) };
@@ -474,7 +473,7 @@ export async function decideCorrectiveAction(
       // Seulement la proposition lue : une autre, arrivée entre-temps, n'est ni validée ni refusée à sa place.
       .where(and(eq(CA.id, id), isNull(CA.closedAt), eq(CA.proposedAt, row.proposedAt!)))
       .returning();
-    if (!after) throw new HaccpError("Cette action corrective vient de changer : rechargez la page.");
+    if (!after) throw new HaccpError("Cette action corrective vient de changer : rouvrez la page.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

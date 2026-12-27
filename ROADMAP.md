@@ -3,6 +3,7 @@
 **27/12/2026 (v0.2943.0)** : Sécurité, tours 105 à 107 : une panne revenue se rouvre depuis « Signaler une panne », contrôles et formations reconnus malgré l'orthographe.
 **27/12/2026 (v0.2952)** : Marketing, tours 90 à 92 : clients d'un autre restaurant mieux protégés, résultats d'une newsletter avec les clients revenus sans réserver et les demandes de groupe.
 **27/12/2026 (v0.2957)** : Achats, tours 79 à 82 : une unité inconnue n'est plus comptée comme un colis, plus d'écritures reconnues dans les fichiers, petits liens agrandis sur tablette.
+**27/12/2026 (v0.2960)** : HACCP, audit 360°, tours 93 et 94 : deux personnes sur le même nettoyage ou le même refroidissement, chacune lit ce que l'autre a déjà enregistré.
 
 **27/12/2026 (v0.2931)** : Marketing, tours 87 à 89 : un responsable voit les clients inscrits par la carte de fidélité ; le rapport du mois compte la fidélité et la publicité.
 **27/12/2026 (v0.2945)** : Google, tours 82 et 83 : alerte immédiate pour un fait grave à toute note et dans toutes les langues, réponse proposée avec des excuses.
