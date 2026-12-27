@@ -274,3 +274,17 @@ describe("bénéfice visé, dit autrement (C19-363)", () => {
     });
   });
 });
+
+describe("« gagner » sans argent (C19-366)", () => {
+  it.each(["quelles ventes pour gagner une étoile", "combien de clients pour gagner 2 clients fidèles"])(
+    "« %s » : aucun calcul",
+    (q) => {
+      const c = calculDemande(normaliser(q), "2026-12-24");
+      expect(c?.genre).not.toBe("gagner");
+      expect(c?.genre).not.toBe("financer");
+    },
+  );
+  it("« 50 € » reste une somme", () => {
+    expect(calculDemande(normaliser("quel ca pour gagner 50 € par mois"), "2026-12-24")).toMatchObject({ cible: "50" });
+  });
+});

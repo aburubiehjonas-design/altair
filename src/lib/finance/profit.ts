@@ -280,6 +280,7 @@ export interface ProfitRow extends ProfitBucket {
  * Pourquoi la somme des lignes ne fait pas le total. Null si rien à expliquer.
  * - Tranches sans vente (jour de fermeture, ventes pas encore reçues) : leur bénéfice est une donnée manquante, mais leurs
  *   charges comptent dans le total (C19-148).
+ * - Tranches vendues sans achats ni salaires connus : pas de résultat sur la ligne, ventes et charges comptées dans le total.
  * - Chiffre d'affaires du comptable, connu par mois entier : jamais réparti sur les jours, alors que les charges du même
  *   restaurant le sont. Sans le dire, chaque jour semble en perte à côté d'un total en bénéfice (C19-285).
  */
@@ -290,12 +291,15 @@ export function chargesWithoutSales(
 ): string | null {
   if (granularity === "hour" || total.profitBeforeTax.value === null) return null;
   const unit = granularity === "day" ? "jour" : granularity === "week" ? "semaine" : "mois";
-  const amounts = rows
-    .filter((r) => r.line.profitBeforeTax.value === null)
+  const missing = rows.filter((r) => r.line.profitBeforeTax.value === null);
+  const sold = (r: Pick<ProfitRow, "line">) => !Money.of(r.line.revenueHt.value ?? "0").isZero();
+  const amounts = missing
+    .filter((r) => !sold(r))
     .map((r) =>
       Money.sum([r.line.costOfGoods, r.line.payroll, r.line.otherCharges].map((f) => Money.of(f.value ?? "0"))),
     )
     .filter((m) => !m.isZero());
+  const unknownCharges = missing.filter(sold).length;
   const revenueInTotalOnly = Money.of(total.revenueHt.value ?? "0").sub(
     Money.sum(rows.map((r) => Money.of(r.line.revenueHt.value ?? "0"))),
   );
@@ -303,6 +307,12 @@ export function chargesWithoutSales(
     ...(amounts.length
       ? [
           `${pluriel(amounts.length, unit)} sans vente : ${formatEUR(Money.sum(amounts).round())} de charges, comptées dans le total seulement.`,
+        ]
+      : []),
+    // Des ventes, mais ni marchandises ni salaires : la ligne n'a pas de résultat, le total compte pourtant ses ventes (C11-146).
+    ...(unknownCharges
+      ? [
+          `${pluriel(unknownCharges, unit)} avec des ventes, sans achats ni salaires connus : résultat non calculé sur ${unknownCharges > 1 ? "ces lignes" : "cette ligne"}, ventes comptées dans le total.`,
         ]
       : []),
     // Moins d'un euro : les arrondis de chaque ligne.

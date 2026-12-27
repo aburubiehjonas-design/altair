@@ -1,5 +1,6 @@
 /** Première étape d'IA.LTAIR : la question est complétée par la conversation, puis lue. */
 
+import { reposer } from "@/lib/ialtair/tournures";
 import { publicHolidays } from "@/lib/forecast/calendar";
 import { deuxPeriodes } from "@/lib/ialtair/tournures";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -204,7 +205,7 @@ export async function completerQuestion(
     )
   )
     brut = `${/argent|rentable|gagne|perd/.test(normaliser(brut)) ? "resultat" : "ca"} par restaurant ${motsDePeriode(avant.periode ?? "", today)}`;
-  return { brut, motsEcrits, personnes };
+  return { brut: reposer(normaliser(brut)) ?? brut, motsEcrits, personnes };
 }
 
 /** L'établissement nommé et le lien avec la réponse d'avant, puis la première lecture du sujet. */

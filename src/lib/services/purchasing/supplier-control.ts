@@ -123,6 +123,7 @@ export interface ExpectedSource {
   unit: string;
   barcode: string | null;
   supplierRef: string | null;
+  defaultSupplierId: string | null;
   packSize: string | null;
   netQuantity: string | null;
   netUnit: string | null;
@@ -170,7 +171,9 @@ async function prefetchExpected(ctx: AccessContext, orders: readonly Order[], db
       name: I.name,
       unit: I.unit,
       barcode: I.barcode,
+      // La référence de la fiche ne vaut que pour le fournisseur qu'elle désigne : chez un autre, elle peut être celle d'un autre article (CMD-343).
       supplierRef: I.supplierRef,
+      defaultSupplierId: I.defaultSupplierId,
       packSize: I.packSize,
       netQuantity: I.netQuantity,
       netUnit: I.netUnit,
@@ -246,25 +249,28 @@ async function prefetchExpected(ctx: AccessContext, orders: readonly Order[], db
 function buildExpected(o: Order, basis: "commande" | "facture", data: ExpectedPrefetch): ExpectedLine[] {
   const own = data.lines.get(o.id) ?? [];
   const received = basis === "facture" && o.status === "received";
-  return own.map(({ line: l, name, unit, barcode, supplierRef, packSize, netQuantity, netUnit, past }) => {
-    const offers = data.offers.get(offerKey(o.supplierId, l.itemId)) ?? [];
-    return {
-      lineId: l.id,
-      itemId: l.itemId,
-      name,
-      unit: past?.unit ?? unit,
-      // « 3 fûts » reçus, facturés « 3 fûts » ou « 90 L » : la même livraison.
-      content: past ? { quantity: past.factor, unit } : resolveItemContent({ name, unit, netQuantity, netUnit }),
-      aliases: [
-        ...(data.aliases.get(l.itemId) ?? []).map((a) => a.label),
-        ...offers.filter((x) => x.label).map((x) => x.label!),
-      ],
-      references: [barcode, supplierRef, ...offers.map((x) => x.ref)].filter((x): x is string => !!x),
-      packSize: past ? l.packSize : (l.packSize ?? packSize),
-      quantity: received ? (l.receivedQuantity ?? "0") : l.quantity,
-      unitPriceHt: l.unitPriceHt,
-    };
-  });
+  return own.map(
+    ({ line: l, name, unit, barcode, supplierRef, defaultSupplierId, packSize, netQuantity, netUnit, past }) => {
+      const sheetRef = !defaultSupplierId || defaultSupplierId === o.supplierId ? supplierRef : null;
+      const offers = data.offers.get(offerKey(o.supplierId, l.itemId)) ?? [];
+      return {
+        lineId: l.id,
+        itemId: l.itemId,
+        name,
+        unit: past?.unit ?? unit,
+        // « 3 fûts » reçus, facturés « 3 fûts » ou « 90 L » : la même livraison.
+        content: past ? { quantity: past.factor, unit } : resolveItemContent({ name, unit, netQuantity, netUnit }),
+        aliases: [
+          ...(data.aliases.get(l.itemId) ?? []).map((a) => a.label),
+          ...offers.filter((x) => x.label).map((x) => x.label!),
+        ],
+        references: [barcode, sheetRef, ...offers.map((x) => x.ref)].filter((x): x is string => !!x),
+        packSize: past ? l.packSize : (l.packSize ?? packSize),
+        quantity: received ? (l.receivedQuantity ?? "0") : l.quantity,
+        unitPriceHt: l.unitPriceHt,
+      };
+    },
+  );
 }
 
 /* ───────── Bon de livraison photographié ───────── */

@@ -81,6 +81,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
                         </div>
                       ))}
                     </div>
+                    <p className="text-xs text-muted">
+                      Au-delà de 10 000, Xiaohongshu écrit <span lang="zh">1.2万</span>&nbsp;: cela veut dire 12 000.
+                    </p>
                   </ActionForm>
                 ) : (
                   <p className="text-sm">

@@ -1,7 +1,7 @@
 /** Suite des réponses d'IA.LTAIR sur les registres HACCP (tour 135) : réceptions, analyses, thermomètres, listes, étiquettes. */
 import { frDate, fmtTime } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
-import { receptionGoodsLabel } from "@/lib/haccp/rules";
+import { formatTemperature, productTempKindLabel, receptionGoodsLabel } from "@/lib/haccp/rules";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { lirePeriode, periodeTexte } from "@/lib/ialtair/periode";
 import type { Bloc } from "@/lib/ialtair/reponse";
@@ -11,7 +11,7 @@ import { listChecklistTemplates } from "@/lib/services/haccp/haccp-listes-contro
 import { listReceptionControls } from "@/lib/services/haccp/haccp-livraisons-lecture";
 import { listCleaningRecords } from "@/lib/services/haccp/haccp-nettoyage-releves";
 import { listThermometers } from "@/lib/services/haccp/haccp-thermometers";
-import { listTraces } from "@/lib/services/haccp/haccp-trace";
+import { listProductTemperatures, listTraces } from "@/lib/services/haccp/haccp-trace";
 import { listKitchenLabels } from "@/lib/services/haccp/kitchen-labels";
 import { labOverview } from "@/lib/services/haccp/lab-sampling";
 import { avecSite, blocChiffres, lienSite, type Demande } from "@/lib/services/steering/ialtair-commun";
@@ -219,6 +219,42 @@ export async function etiquettes(d: Demande): Promise<Bloc> {
     ),
     aSavoir: nonLus(d),
     liens: [lienSite(d, "/haccp/etiquettes", "Voir les étiquettes")],
+  });
+}
+
+/** « Les contrôles de plats d'aujourd'hui » : cuissons, remises en température et plats froids, sans les refroidissements. */
+export async function plats(d: Demande): Promise<Bloc> {
+  // Sans date écrite : les 7 derniers jours, pour que « le dernier plat contrôlé » ait une réponse.
+  const p = d.periode?.entiere ?? { from: addDaysIso(d.today, -6), to: d.today };
+  const xs = (
+    await listProductTemperatures(
+      d.ctx,
+      lus(d).map((s) => s.id),
+      p,
+      { excludeKind: "refroidissement" },
+    )
+  ).filter((x) => !x.row.cancelledAt);
+  const mauvais = xs.filter((x) => x.row.conform === false).length;
+  return blocChiffres("haccp", d, null, {
+    titre: "Contrôles de plats",
+    texte: xs.length
+      ? `${pluriel(xs.length, "contrôle noté", "contrôles notés")} : ${periodeTexte(p)}${mauvais ? `, dont ${mauvais} non ${mauvais > 1 ? "conformes" : "conforme"}` : ""}. Le dernier : ${xs[0]!.row.productLabel}, le ${quand(xs[0]!.row.startAt)}.`
+      : `Aucun contrôle de plat n'est noté : ${periodeTexte(p)}.`,
+    chiffres: [],
+    certitude: xs.length ? "sure" : "absente",
+    sources: ["HACCP › températures des plats"],
+    ...lignesDe(
+      xs.map(({ row: r, establishmentName }) => [
+        avecSite(d, establishmentName, r.productLabel),
+        productTempKindLabel(r.kind),
+        `${quand(r.startAt)}, ${formatTemperature(r.endTemp ?? r.startTemp)}`,
+        r.status === "en_cours" ? "En cours" : r.conform === false ? "Non conforme" : "Conforme",
+      ]),
+      ["Plat", "Contrôle", "Noté le", "Résultat"],
+      "contrôles",
+    ),
+    aSavoir: nonLus(d),
+    liens: [lienSite(d, "/haccp/temperatures-produit", "Voir les contrôles")],
   });
 }
 

@@ -1,4 +1,5 @@
 /** Paie du mois : lectures en base (services, pointages, salariés, contrats, absences, autres restaurants). Voir `payroll.ts`. */
+import { type LeaveUnit } from "@/lib/team/leave";
 import { groupBy } from "@/lib/cache/memo";
 import { and, asc, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
@@ -152,8 +153,13 @@ export async function lireMoisDePaie(
   // FIN-012 : la durée du travail s'apprécie par salarié et par employeur. Les heures des mêmes semaines dans les autres
   // établissements de la même société comptent pour savoir où commencent les heures supplémentaires.
   const [own0] = await dbx
-    .select({ companyId: schema.establishments.companyId, hourBank: schema.establishments.hourBank })
+    .select({
+      companyId: schema.establishments.companyId,
+      hourBank: schema.establishments.hourBank,
+      cpUnit: schema.leaveSettings.cpUnit,
+    })
     .from(schema.establishments)
+    .leftJoin(schema.leaveSettings, eq(schema.leaveSettings.establishmentId, schema.establishments.id))
     .where(
       and(eq(schema.establishments.organizationId, ctx.organizationId), eq(schema.establishments.id, establishmentId)),
     );
@@ -172,6 +178,7 @@ export async function lireMoisDePaie(
       ).map((x) => x.id)
     : [];
   const hourBank = own0?.hourBank ?? false;
+  const cpUnit: LeaveUnit = own0?.cpUnit === "ouvres" ? "ouvres" : "ouvrables";
   // Réglage en vigueur ce mois-là : le changer aujourd'hui ne modifie pas la paie des mois passés (C02-098).
   const overtimeAsRest = (await restRules(ctx.organizationId, dbx)).restOn(establishmentId, month);
   const peopleIds = people.map((p) => p.id);
@@ -245,6 +252,7 @@ export async function lireMoisDePaie(
     siblings,
     hourBank,
     overtimeAsRest,
+    cpUnit,
     weekLeave,
     ownSites,
     servicesDe: (est: string, employeeId: string, day: string) => shiftsBy.get(cell(est, employeeId, day)) ?? [],

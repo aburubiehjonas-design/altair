@@ -166,6 +166,29 @@ export async function updateProduct(
       : allergensVerified
         ? { allergensVerifiedAt: new Date(), allergensVerifiedBy: ctx.userId }
         : { allergensVerifiedAt: null, allergensVerifiedBy: null };
+  // Nouveau fournisseur, référence laissée telle quelle : si c'est celle de l'ancien dans sa mercuriale, elle ne suit pas
+  // (le nouveau préparerait un autre article, CMD-340).
+  if (
+    before.supplierRef &&
+    data.supplierRef === before.supplierRef &&
+    before.defaultSupplierId &&
+    data.defaultSupplierId !== before.defaultSupplierId
+  ) {
+    const O = schema.supplierOffers;
+    const [sold] = await dbx
+      .select({ id: O.id })
+      .from(O)
+      .where(
+        and(
+          eq(O.organizationId, ctx.organizationId),
+          eq(O.itemId, id),
+          eq(O.supplierId, before.defaultSupplierId),
+          sql`lower(trim(${O.supplierRef})) = ${before.supplierRef.trim().toLowerCase()}`,
+        ),
+      )
+      .limit(1);
+    if (sold) data.supplierRef = null;
+  }
   const priceChanged =
     (data.catalogPriceHt ?? null) !== null &&
     (before.catalogPriceHt === null || !new D(before.catalogPriceHt).eq(data.catalogPriceHt!));

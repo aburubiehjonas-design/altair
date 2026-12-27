@@ -130,8 +130,10 @@ export function namedPart(q: string): { name: string; families: SearchFamily[] }
       (/^(?:20\d{2}|\d{1,2}[/.]\d{1,2}(?:[/.]\d{2,4})?)$/.test(w) ||
         (/^\d{1,2}(?:er)?$/.test(w) && MONTHS.has(key(useful[i + 1] ?? "")))));
   const names = useful.filter((w, i) => !isDate(w, i));
-  // « 15 décembre » reste entier : le mois n'est retiré qu'à côté d'un vrai nom.
-  const kept = (names.some((w) => /\p{L}{2}/u.test(w)) ? names : useful).map((w) => w.replace(/[?!,;:]+$/, ""));
+  // « 15 décembre » et « 1er janvier » restent entiers : le mois n'est retiré qu'à côté d'un vrai nom.
+  const kept = (names.some((w) => /\p{L}{2}/u.test(w) && !/^\d{1,2}er$/i.test(w)) ? names : useful).map((w) =>
+    w.replace(/[?!,;:]+$/, ""),
+  );
   if (!kept.length || kept.length === split(q).length) return null;
   const name = kept.join(" ");
   return name.length < 2

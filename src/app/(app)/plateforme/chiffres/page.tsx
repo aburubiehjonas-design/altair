@@ -35,7 +35,7 @@ export default async function PlatformDataRoomPage() {
   const maxModule = Math.max(1, ...d.modules.map((m) => m.actions));
 
   const tiles: [number, string][] = [
-    [d.accounts.open, "comptes restaurants ouverts"],
+    [d.accounts.open, "comptes restaurants"],
     [d.accounts.establishments, "établissements"],
     [d.accounts.people, "personnes rattachées"],
     [d.active.orgs7, "comptes actifs sur 7 jours"],
@@ -50,7 +50,12 @@ export default async function PlatformDataRoomPage() {
           <p className="text-xs text-muted">
             Comptes réels seulement (ni démonstration ni test interne). Calculé le {dateTimeFr(d.generatedAt)}.
           </p>
-          <a href={`/plateforme/chiffres/export`} className={iconButton} data-chiffres-export download>
+          <a
+            href={`/plateforme/chiffres/export`}
+            className={`${iconButton} print:hidden`}
+            data-chiffres-export
+            download
+          >
             Télécharger (CSV)
           </a>
         </div>
@@ -64,7 +69,7 @@ export default async function PlatformDataRoomPage() {
         </ul>
         <p className="mt-2 text-xs text-muted">
           Actif = au moins une action enregistrée (relevé, commande, planning…), hors inscription, connexions,
-          automatismes et assistance ALTAIR. Parmi les ouverts : {pluriel(nf.format(d.accounts.suspended), "suspendu")}{" "}
+          automatismes et assistance ALTAIR. Parmi les comptes : {pluriel(nf.format(d.accounts.suspended), "suspendu")}{" "}
           et {pluriel(nf.format(d.accounts.closing), "fermeture demandée", "fermetures demandées")}. Supprimés depuis
           l&apos;ouverture : {nf.format(d.accounts.deleted)}.
         </p>

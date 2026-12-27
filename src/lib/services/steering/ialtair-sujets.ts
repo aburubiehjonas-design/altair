@@ -223,7 +223,10 @@ async function repondreSujetBrut(id: IntentionId, d: DemandeVue): Promise<Bloc[]
   const dit = blocs[0]?.sujet;
   // « Frais bancaires » : la réponse donne déjà cette charge à part, sous ce nom (C19-165).
   const ignores = nonPrisEnCompte(d.texte, dit && connu(INTENTION, dit) ? dit : id).filter(
-    (m) => dit !== "charges" || !finance.chargeDite(m)?.[1].test(m),
+    (m) =>
+      (dit !== "charges" || !finance.chargeDite(m)?.[1].test(m)) &&
+      // « Combien de bénéfice cette année ? » : c'est le résultat lui-même, et non une part à isoler (C15-1506).
+      !(dit === "resultat" && /^(?:benefices?|benef|profits?|gains?|pertes?)$/.test(m)),
   );
   if (ignores.length) return blocs.map((b, i) => (i ? b : sansPrecision(b, ignores)));
   // Les factures appliquent la leur.

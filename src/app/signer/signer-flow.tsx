@@ -203,8 +203,8 @@ export function SignerFlow({ id }: { id?: string }) {
                 id="sg-code"
                 name="code"
                 inputMode="numeric"
-                pattern="\d{6}"
-                maxLength={6}
+                pattern="\s*\d{3}[\s\-]?\d{3}\s*"
+                maxLength={12}
                 required
                 autoComplete="one-time-code"
               />

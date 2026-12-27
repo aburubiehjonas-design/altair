@@ -1,4 +1,6 @@
 /** Réponses d'IA.LTAIR sur les retards, les personnes en repos et les réservations (audit 360°, C15-045). Lecture seule. */
+import { cpDayValue, type LeaveUnit } from "@/lib/team/leave";
+import { leaveUnit } from "@/lib/services/team/rh-suivi-lectures";
 import { seesAbsenceReason } from "@/lib/team/absence-privacy";
 import { mixedWeekMinutes } from "@/lib/team/hour-bank-absences";
 import { DEJA_FAIT } from "@/lib/ialtair/deja-fait";
@@ -221,8 +223,19 @@ export async function absencesDe(d: Demande): Promise<Bloc | null> {
   const dates = (x: (typeof suites)[number]) =>
     x.du === x.au ? `le ${frDate(x.du)}${x.demi ? " (demi-journée)" : ""}` : `du ${frDate(x.du)} au ${frDate(x.au)}`;
   const premiere = suites[0];
-  const nombre = (id: string) =>
-    jours.filter((j) => j.employeeId === id).reduce((s, j) => s.plus(j.part === "journee" ? 1 : "0.5"), toDecimal("0"));
+  // Congé payé : les jours décomptés du solde, comme RH › Congés (C02-255) ; les autres absences, tous les jours notés.
+  const unites = new Map<string, LeaveUnit>();
+  if (motifs && jours.some((j) => j.kind === "conge_paye"))
+    for (const est of new Set(cites.map((e) => e.establishmentId))) unites.set(est, await leaveUnit(d.ctx, est, db));
+  const nombre = (id: string) => {
+    const unite = unites.get(cites.find((e) => e.id === id)!.establishmentId);
+    return jours
+      .filter((j) => j.employeeId === id)
+      .reduce(
+        (s, j) => s.plus(unite && j.kind === "conge_paye" ? cpDayValue(j, unite) : j.part === "journee" ? 1 : "0.5"),
+        toDecimal("0"),
+      );
+  };
   const enJours = (n: D) => `${n.toString().replace(".", ",")} ${n.gte(2) ? "jours" : "jour"}`;
   const quoi = motifs ? ` (${motifs.dit})` : " d'absence";
   return blocChiffres("absences", d, p, {
@@ -1127,6 +1140,21 @@ export const heuresTravail: Reponseur = async (d) => {
     parSemaine && total
       ? `${heures(Math.round(total / semaines))} par semaine en moyenne${lignes.length > 1 ? ", toute l'équipe réunie" : ""}. `
       : "";
+  const rang = /(?<= |^)(?:qui|lequel) (?:\w+ ){0,5}(plus|moins)(?= |$)/.exec(d.texte)?.[1];
+  const borneHeures = rang === "moins" ? lignes.at(-1)?.minutes : lignes[0]?.minutes;
+  // À égalité, tous les noms : en citer un seul laisserait croire qu'il a fait plus que les autres.
+  const egaux = lignes.filter((l) => l.minutes === borneHeures);
+  const extreme =
+    !rang || borneHeures === undefined
+      ? ""
+      : egaux.length === lignes.length
+        ? `Tous autant : ${heures(borneHeures)} chacun. `
+        : `Le ${rang} : ${egaux
+            .slice(0, 6)
+            .map((l) => l.nom)
+            .join(
+              ", ",
+            )}${egaux.length > 6 ? ` et ${egaux.length - 6} autres` : ""}, ${heures(borneHeures)}${egaux.length > 1 ? " chacun" : ""}. `;
   return blocChiffres("absences", d, p, {
     ...base,
     texte: borne
@@ -1140,7 +1168,7 @@ export const heuresTravail: Reponseur = async (d) => {
         ? "Aucune heure pointée, validée ou prévue sur cette période."
         : lignes.length === 1
           ? `${moyenne}${lignes[0]!.nom} : ${heures(total)} sur ${pluriel(jours, "jour")}.`
-          : `${moyenne}${/(?<= |^)(?:qui|lequel) (?:\w+ ){0,5}(?:plus|moins)(?= |$)/.test(d.texte) ? `${/moins/.test(d.texte) ? "Le moins" : "Le plus"} : ${(/moins/.test(d.texte) ? lignes.at(-1)! : lignes[0]!).nom}, ${heures((/moins/.test(d.texte) ? lignes.at(-1)! : lignes[0]!).minutes)}. ` : ""}${heures(total)} en tout pour ${pluriel(lignes.length, "personne")}.`,
+          : `${moyenne}${extreme}${heures(total)} en tout pour ${pluriel(lignes.length, "personne")}.`,
     certitude: !lignes.length && !borne ? "absente" : planning ? "partielle" : "sure",
     sources: ["Heures validées, sinon pointages, sinon planning"],
     ...(lignes.length > 1

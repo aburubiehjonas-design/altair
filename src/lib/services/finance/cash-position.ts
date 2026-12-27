@@ -197,7 +197,7 @@ export async function cashPosition(
   const past = await bankPast(scope, history);
   // Un flux prévu ne se compare qu'aux opérations de la même source que le solde : l'une peut être plus récente que l'autre.
   const sameSource = balanceSource === (past.fromStatements ? "releves" : "pennylane");
-  const { due, flowsDue, duplicated, duplicateNotes, supplierCreditNotes, planItems } = await dueItems(
+  const { due, flowsDue, duplicated, payableNotes, receivableNotes, supplierCreditNotes, planItems } = await dueItems(
     scope,
     suppliers,
     customers,
@@ -252,7 +252,7 @@ export async function cashPosition(
     salesFlows,
     salesNote,
     altairUnpaid,
-    notes: { duplicateNotes, supplierCreditNotes, habitualWarnings },
+    notes: { payableNotes, receivableNotes, supplierCreditNotes, habitualWarnings },
   });
   return {
     establishment: est.name,

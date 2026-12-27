@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  peutEtreUnLot,
   codeSerre,
   entrepriseCherchee,
   estIban,
@@ -135,4 +136,11 @@ describe("une action tapée (C08-261)", () => {
     expect(sansGeste("poser des congés")).toBe("congés");
     for (const q of ["réparer", "facture boucherie", "maître d'hôtel", "ouvrir le"]) expect(sansGeste(q)).toBe(q);
   });
+});
+
+it("un numéro de lot, ou une phrase avec un chiffre (C08-265)", () => {
+  for (const q of ["L-42", "L42 B7", "lot 2027", "LOTS 2027", "240615", "tomate 12", "15/12", "01 23 45"])
+    expect(peutEtreUnLot(q), q).toBe(true);
+  for (const q of ["smic 2027", "inventaire au 31 décembre", "' OR 1=1 --", "<b>1</b>", "%E9"])
+    expect(peutEtreUnLot(q), q).toBe(false);
 });

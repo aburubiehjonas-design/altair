@@ -59,7 +59,7 @@ export function fromRunningProducts(rows: readonly RunningProduct[], place: Plac
       "fin",
       "haccp-refroidissement-fin",
       { one: "Refroidissement", many: "Refroidissements", end: " à terminer" },
-      { level: "semaine", more: "il manque la mesure de fin", action: "Terminer" },
+      { level: "jour", more: "il manque la mesure de fin", action: "Terminer" },
     ),
     // Plus d'un jour : le produit est parti, il reste le registre à tenir. Même partage que la page.
     ...task(

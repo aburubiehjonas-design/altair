@@ -120,6 +120,7 @@ describe("calendrier fiscal et social", () => {
     name: "Soleil SAS",
     settings: { fiscalYearEndMonth: 12, corporateTax: true, dsnDay: null },
     headcount: 8,
+    employed: 8,
     establishments: [{ id: "e1", name: "Brasserie", vatRegime: "monthly", vatDueDay: 19 }],
     ...over,
   });
@@ -141,10 +142,16 @@ describe("calendrier fiscal et social", () => {
       dsnDayFor(company({ headcount: 3, settings: { fiscalYearEndMonth: 12, corporateTax: true, dsnDay: 5 } })),
     ).toBe(5);
     expect(
-      buildDeadlines([company({ headcount: 0 })], "2026-12-01", "2027-03-01").deadlines.some(
+      buildDeadlines([company({ headcount: 0, employed: 0 })], "2026-12-01", "2027-03-01").deadlines.some(
         (d) => d.kind === "social",
       ),
     ).toBe(false);
+    // Un seul apprenti : hors des seuils d'effectif, mais sa paie est déclarée (C02-254).
+    const apprenti = buildDeadlines([company({ headcount: 0, employed: 1 })], "2026-12-01", "2027-03-01").deadlines;
+    expect(apprenti.find((d) => d.kind === "social")).toMatchObject({
+      date: "2026-12-15",
+      detail: expect.stringContaining("1 salarié sous contrat"),
+    });
   });
   it("réglages absents : signalés, jamais inventés", () => {
     const { deadlines, missing } = buildDeadlines(

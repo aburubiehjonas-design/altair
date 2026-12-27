@@ -1,18 +1,11 @@
 "use client";
 import { deNom } from "@/lib/format/lieu";
-import {
-  memo,
-  startTransition,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type FormEvent,
-} from "react";
+import { memo, startTransition, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { FormState } from "@/components/ui/action-form";
 import { saveShelfLifeAction } from "../actions";
+import { useImpression } from "@/lib/react/use-impression";
 import { usePret } from "@/lib/react/use-pret";
+import { useRetrouve } from "@/lib/web/retrouve";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const idle: FormState = { status: "idle", message: null };
@@ -21,41 +14,25 @@ const idle: FormState = { status: "idle", message: null };
 export type ShelfRowData = [id: string, name: string, days: number | null, storageNote?: string | null];
 type Target = "recipe" | "item" | "thaw";
 type RowState = { pending: boolean; s: FormState; n: number };
-const WIDE = "(min-width: 1200px)";
-const isWide = () => window.matchMedia(WIDE).matches;
-const onWide = (f: () => void) => {
-  const m = window.matchMedia(WIDE);
-  m.addEventListener("change", f);
-  return () => m.removeEventListener("change", f);
-};
-/** Lignes envoyées avec la page, puis lignes ajoutées par paquet, chacune dans sa propre tâche (téléphone fluide). */
-const FIRST = 40;
-const STEP = 150;
-/** Téléphone et tablette (moins de 1200 px) : lignes montrées d'abord, le reste sur « Afficher les N suivantes ». */
-const FOLDED = 20;
+/** Lignes montrées d'abord, puis ajoutées par « Afficher les N suivantes ». */
+const FIRST = 20;
+const STEP = 100;
 
 /**
  * Liste réglable des durées J+n (v0.707) : un seul composant client par liste au lieu d'un par ligne. Chaque ligne garde
  * son formulaire, son bouton OK, son état d'envoi et son message ; la saisie reste en cas d'erreur et le formulaire est
  * remis à zéro après un succès, comme avant (useKeptSubmit). Une boutique de 900 produits affichait 2 700 formulaires,
  * chacun avec ses champs cachés d'action et ses crochets React : la page pesait 2,7 Mo et bloquait le téléphone.
- * Les 40 premières lignes arrivent avec la page, les suivantes s'ajoutent juste après par paquets de 150 : la liste
- * finale est la même, dans le même ordre.
  * Appli HACCP, tour 9 : sur téléphone et tablette, trois listes de 900 produits faisaient 76 000 px de haut. Elles sont
  * repliées à 20 lignes, et la suite n'est construite qu'à la demande.
+ * Audit 360°, chantier 10, C10-110 : l'ordinateur les écrivait encore toutes. Chrome relit tous les champs de la page à
+ * chaque formulaire ajouté : la page se figeait en défilant. Même repli partout, par 100 ; la recherche trouve le reste.
  */
 export function ShelfList({ target, rows, canManage }: { target: Target; rows: ShelfRowData[]; canManage: boolean }) {
   const [states, setStates] = useState<Record<string, RowState>>({});
   const forms = useRef(new Map<string, HTMLFormElement>());
   const seen = useRef(new Map<string, number>());
-  const [shown, setShown] = useState(FIRST);
-  const [open, setOpen] = useState(false);
-  const wide = useSyncExternalStore(onWide, isWide, () => false);
-  useEffect(() => {
-    if (shown >= rows.length || !(open || wide)) return;
-    const t = setTimeout(() => startTransition(() => setShown((n) => n + STEP)), 0);
-    return () => clearTimeout(t);
-  }, [shown, rows.length, open, wide]);
+  const [shown, setShown] = useRetrouve(`conservation-${target}`, FIRST);
   // Après un succès, remise à zéro du formulaire une fois la page rafraîchie (nouvelle valeur par défaut affichée).
   useEffect(() => {
     for (const [id, st] of Object.entries(states)) {
@@ -86,11 +63,12 @@ export function ShelfList({ target, rows, canManage }: { target: Target; rows: S
     [rows],
   );
   const pret = usePret();
-  const rest = rows.length - FOLDED;
+  const imprime = useImpression();
+  const rest = rows.length - shown;
   return (
     <>
-      <ul className={`divide-y divide-border ${open ? "" : "max-[1199.98px]:[&>li:nth-child(n+21)]:hidden"}`}>
-        {(shown >= rows.length ? rows : rows.slice(0, shown)).map((r) => (
+      <ul className="divide-y divide-border">
+        {(imprime ? rows : rows.slice(0, shown)).map((r) => (
           <ShelfRow
             key={r[0]}
             target={target}
@@ -102,14 +80,14 @@ export function ShelfList({ target, rows, canManage }: { target: Target; rows: S
           />
         ))}
       </ul>
-      {rest > 0 && !open && (
+      {rest > 0 && (
         <button
           type="button"
-          onClick={() => setOpen(true)}
+          onClick={() => setShown((n) => n + STEP)}
           data-shelf-more={target}
-          className="flex min-h-12 w-full touch-manipulation items-center justify-center border-t border-border px-4 text-sm font-semibold text-accent min-[1200px]:hidden print:hidden"
+          className="flex min-h-12 w-full touch-manipulation items-center justify-center border-t border-border px-4 text-sm font-semibold text-accent print:hidden"
         >
-          Afficher {rest > 1 ? `les ${rest} suivantes` : "la suivante"}
+          Afficher {rest > 1 ? `les ${Math.min(STEP, rest)} suivantes` : "la suivante"}
         </button>
       )}
     </>

@@ -44,7 +44,7 @@ describe("commandes écrites près de l'écran", () => {
       createdAt: new Date("2026-12-20T10:00:00Z"),
     })) as unknown as LeadItem[];
     const rendre = (focus: string | null) => {
-      const lignes = GroupRequests({ leads, manage: true, book: null, focus });
+      const lignes = GroupRequests({ leads, manage: true, book: null, known: new Map(), focus });
       return renderToStaticMarkup(<ul>{toutesLesLignes(lignes)}</ul>);
     };
     const html = rendre(null);

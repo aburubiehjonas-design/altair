@@ -31,6 +31,8 @@ import {
 import { readingComplete } from "@/lib/reputation/trend";
 import { themeStats } from "@/lib/reputation/rules";
 import { sensitiveTopics } from "@/lib/reputation/reply-safety";
+import { STAMP_LABEL } from "@/lib/services/reservations/visits";
+import { expectedGroups } from "@/lib/services/reservations/reservations-groupes";
 import { bookingAttribution } from "@/lib/services/marketing/attribution";
 import {
   MONTH_RE,
@@ -47,6 +49,7 @@ const V = schema.reviews,
   GP = schema.googlePosts,
   XP = schema.xiaohongshuPosts,
   C = schema.customers,
+  L = schema.leads,
   RS = schema.reputationSettings;
 
 export async function marketingMonthlyReport(
@@ -233,12 +236,78 @@ export async function marketingMonthlyReport(
     customers = { created: c?.n ?? 0, emailConsent: c?.mail ?? 0, restaurants: e?.n ?? 1 };
   }
 
+  let loyalty: MonthlyReport["loyalty"] = null;
+  if (hasPermission(ctx, "customers.view")) {
+    const LE = schema.loyaltyEvents,
+      LC = schema.loyaltyCards;
+    const [e] = await dbx
+      .select({
+        stamps: sql<number>`count(*) FILTER (WHERE ${LE.kind} = 'ajustement' AND ${LE.label} = ${STAMP_LABEL})::int`,
+        rewards: sql<number>`count(*) FILTER (WHERE ${LE.kind} = 'recompense')::int`,
+      })
+      .from(LE)
+      .where(and(eq(LE.organizationId, ctx.organizationId), eq(LE.establishmentId, est.id), publishedIn(LE.createdAt)));
+    const cards = await dbx.$count(
+      LC,
+      and(eq(LC.organizationId, ctx.organizationId), eq(LC.establishmentId, est.id), publishedIn(LC.createdAt)),
+    );
+    loyalty = { cards, stamps: e?.stamps ?? 0, rewards: e?.rewards ?? 0 };
+  }
+
+  let ads: MonthlyReport["ads"] = null;
+  if (social) {
+    const AD = schema.adSpendDays;
+    const rows = await dbx
+      .select({
+        currency: AD.currency,
+        amount: sql<string>`sum(${AD.spend})::text`,
+        clicks: sql<number>`sum(${AD.clicks})::int`,
+      })
+      .from(AD)
+      .where(
+        and(
+          eq(AD.organizationId, ctx.organizationId),
+          eq(AD.establishmentId, est.id),
+          eq(AD.platform, "meta"),
+          gte(AD.day, from),
+          lt(AD.day, to),
+        ),
+      )
+      .groupBy(AD.currency)
+      .orderBy(AD.currency);
+    if (rows.length)
+      ads = {
+        spend: rows.map(({ amount, currency }) => ({ amount, currency })),
+        clicks: rows.reduce((n, x) => n + x.clicks, 0),
+      };
+  }
+
+  let groups: MonthlyReport["groups"] = null;
+  if (hasPermission(ctx, "reservations.view")) {
+    const club = await expectedGroups(ctx, [est.id], from, addDaysIso(to, -1), dbx);
+    let requests: { received: number; accepted: number } | null = null;
+    if (hasPermission(ctx, "quotes.view")) {
+      const [q] = await dbx
+        .select({
+          received: sql<number>`count(*)::int`,
+          accepted: sql<number>`count(*) FILTER (WHERE ${L.stage} = 'gagne')::int`,
+        })
+        .from(L)
+        .where(and(eq(L.organizationId, ctx.organizationId), eq(L.establishmentId, est.id), publishedIn(L.createdAt)));
+      requests = q ?? null;
+    }
+    groups = { club: club.length, people: club.reduce((n, g) => n + g.people, 0), requests };
+  }
+
   const att = await bookingAttribution(ctx, est.id, from, to, dbx);
   return {
     establishment: est.name,
     month,
     ongoing: month === todayParis(now).slice(0, 7),
     bookings: att ? { bySource: att.bySource, total: att.total, clicks: att.clicks } : null,
+    groups,
+    loyalty,
+    ads,
     reviews,
     fiche,
     googleLost,

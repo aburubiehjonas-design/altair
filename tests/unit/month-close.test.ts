@@ -50,6 +50,14 @@ describe("fin de mois : comparaison avec la version envoyée", () => {
     expect(diffVariables(v(morning), v(morning.replace("matin", "après-midi")), true)).toHaveLength(1);
     expect(diffVariables(v("CP 2 j (du 09/12 au 10/12) · RTT 1 j (le 15/12)"), v(morning), true)).toHaveLength(1);
   });
+  it("congés décomptés écrits depuis l'envoi : rien n'a changé ; un autre nombre ensuite, si (C02-255)", () => {
+    const v = (absences: string) => [row("a", "Eva", { absences })];
+    const week = "CP 7 j dont 6 décomptés (du 07/12 au 13/12) · RTT 0,5 j (le 15/12, matin)";
+    expect(diffVariables(v("CP 7 j (du 07/12 au 13/12) · RTT 0,5 j (le 15/12, matin)"), v(week), true)).toEqual([]);
+    expect(diffVariables(v("RTT 0,5 j (le 15/12) · CP 7 j (du 07/12 au 13/12)"), v(week), true)).toEqual([]);
+    expect(diffVariables(v(week), v(week.replace("6", "5")), true)).toHaveLength(1);
+    expect(diffVariables(v("CP 6 j (du 07/12 au 12/12) · RTT 0,5 j (le 15/12, matin)"), v(week), true)).toHaveLength(1);
+  });
   it("sans accès aux données sensibles, les montants ne sont ni comparés ni montrés", () => {
     const sent = [row("a", "Eva", { acompte: "100,00 €" })],
       now = [row("a", "Eva", { acompte: "200,00 €" })];
