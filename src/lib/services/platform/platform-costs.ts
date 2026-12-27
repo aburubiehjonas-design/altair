@@ -5,13 +5,14 @@
  * ajout, arrêt ou suppression est écrit au journal.
  */
 import { uneLigne } from "@/lib/platform/texte";
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { parseAmount } from "@/lib/bank/statement";
 import { montantsDuFichier } from "@/lib/format/milliers";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
-import { FinancialInputError } from "@/lib/finance/decimal";
+import { addDays, dayFr } from "@/lib/billing/calendar";
+import { FinancialInputError, toDecimal } from "@/lib/finance/decimal";
 import type { Money } from "@/lib/finance/money";
 import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
 import {
@@ -56,6 +57,8 @@ export type PlatformCosts = {
   usage: { id: string; name: string; actions: number; emails: number }[];
 };
 
+const isOver = (c: { endedOn: string | null }, day: string) => c.endedOn !== null && c.endedOn < day;
+
 export async function platformCosts(
   adminUserId: string,
   today: string = todayParis(),
@@ -81,17 +84,20 @@ export async function platformCosts(
     const restaurants = Number((open.rows[0] as { n?: unknown } | undefined)?.n ?? 0);
     const total = monthTotal(rows, month);
     return {
-      lines: rows.map((r) => ({
-        id: r.id,
-        label: r.label,
-        category: r.category,
-        amount: r.amount,
-        period: r.period === "an" ? "an" : "mois",
-        startedOn: r.startedOn,
-        endedOn: r.endedOn,
-        active: activeOn(r, today),
-        monthly: monthlyCost(r),
-      })),
+      // Ce qui se paie encore d'abord : chaque nouveau prix laisse une ligne arrêtée (C14-217).
+      lines: [...rows]
+        .sort((a, b) => Number(isOver(a, today)) - Number(isOver(b, today)))
+        .map((r) => ({
+          id: r.id,
+          label: r.label,
+          category: r.category,
+          amount: r.amount,
+          period: r.period === "an" ? "an" : "mois",
+          startedOn: r.startedOn,
+          endedOn: r.endedOn,
+          active: activeOn(r, today),
+          monthly: monthlyCost(r),
+        })),
       month,
       total,
       yearly: monthlyRate(rows, today)?.mul(12) ?? null,
@@ -129,6 +135,22 @@ const costSchema = z.object({
   startedOn: isoDay,
 });
 
+/** Montant TTC tapé, vérifié. */
+function costAmount(raw: string): string {
+  let amount: string;
+  try {
+    // « 1.250 » : mille deux cent cinquante ou un euro vingt-cinq ? Refusé, comme dans les imports (C19-248).
+    amount = parseAmount(montantsDuFichier([raw])(raw));
+  } catch (e) {
+    if (e instanceof FinancialInputError)
+      throw new PlatformActionError("Montant invalide : écrivez par exemple 12,50.");
+    throw e;
+  }
+  if (amount.startsWith("-") || amount.replace(/\..*/, "").length > 7)
+    throw new PlatformActionError("Montant invalide : entre 0 et 9 999 999 €.");
+  return amount;
+}
+
 export async function addPlatformCost(
   adminUserId: string,
   input: { label: string; category: string; amount: string; period: string; startedOn: string },
@@ -138,17 +160,7 @@ export async function addPlatformCost(
   await assertPlatformAdmin(adminUserId, dbx);
   const p = costSchema.safeParse(input);
   if (!p.success) throw new PlatformActionError(p.error.issues[0]?.message ?? "Saisie invalide.");
-  let amount: string;
-  try {
-    // « 1.250 » : mille deux cent cinquante ou un euro vingt-cinq ? Refusé, comme dans les imports (C19-248).
-    amount = parseAmount(montantsDuFichier([p.data.amount])(p.data.amount));
-  } catch (e) {
-    if (e instanceof FinancialInputError)
-      throw new PlatformActionError("Montant invalide : écrivez par exemple 12,50.");
-    throw e;
-  }
-  if (amount.startsWith("-") || amount.replace(/\..*/, "").length > 7)
-    throw new PlatformActionError("Montant invalide : entre 0 et 9 999 999 €.");
+  const amount = costAmount(p.data.amount);
   return withoutTenant(() =>
     dbx.transaction(async (tx) => {
       const saisie = { ...p.data, amount, createdBy: adminUserId };
@@ -205,6 +217,68 @@ export async function stopPlatformCost(
         entityId: c.id,
         before: { endedOn: c.endedOn },
         after: { endedOn: end, name: c.label },
+        ip: meta.ip,
+      });
+      return true;
+    }),
+  );
+  return { changed };
+}
+
+/**
+ * Change le prix d'un coût en cours à partir d'une date (C14-216) : l'ancienne ligne s'arrête la veille, la nouvelle la
+ * suit, dans la même transaction. Avant, il fallait arrêter puis tout retaper, avec un trou ou un jour en double au passage.
+ */
+export async function changePlatformCostPrice(
+  adminUserId: string,
+  id: string,
+  input: { amount: string; from: string },
+  meta: Meta = { ip: null },
+  dbx: DB = defaultDb,
+): Promise<{ changed: boolean }> {
+  await assertPlatformAdmin(adminUserId, dbx);
+  if (!isoDay.safeParse(input.from).success) throw new PlatformActionError("Date du nouveau prix invalide.");
+  const amount = costAmount(costSchema.shape.amount.safeParse(input.amount).data ?? "");
+  const lastDay = addDays(input.from, -1);
+  const changed = await withoutTenant(() =>
+    dbx.transaction(async (tx) => {
+      const c = await load(tx, id);
+      const same = { label: c.label, category: c.category, period: c.period };
+      if (c.endedOn) {
+        // Réponse perdue puis renvoi : le nouveau prix est déjà là, rien n'est ajouté une deuxième fois.
+        const [next] = await tx
+          .select({ id: C.id })
+          .from(C)
+          .where(
+            and(
+              eq(C.label, c.label),
+              eq(C.category, c.category),
+              eq(C.period, c.period),
+              eq(C.startedOn, input.from),
+              eq(C.amount, amount),
+            ),
+          );
+        if (c.endedOn === lastDay && next) return false;
+        throw new PlatformActionError("Ce coût est déjà arrêté : rechargez la page.");
+      }
+      if (toDecimal(c.amount).eq(toDecimal(amount))) return false;
+      if (input.from <= c.startedOn)
+        throw new PlatformActionError(
+          `Ce coût commence le ${dayFr(c.startedOn)} : choisissez un jour après. Prix mal saisi dès le départ ? Supprimez la ligne et ajoutez-la de nouveau.`,
+        );
+      await tx.update(C).set({ endedOn: lastDay }).where(eq(C.id, c.id));
+      const [row] = await tx
+        .insert(C)
+        .values({ ...same, amount, startedOn: input.from, createdBy: adminUserId })
+        .returning({ id: C.id });
+      await writeAudit(tx, {
+        organizationId: null,
+        userId: adminUserId,
+        action: "platform.cost_price",
+        entityType: "platform_cost",
+        entityId: row!.id,
+        before: { name: c.label, amount: c.amount, period: c.period, endedOn: lastDay },
+        after: { name: c.label, amount, period: c.period, startedOn: input.from },
         ip: meta.ip,
       });
       return true;
