@@ -399,6 +399,7 @@ describe("Écart théorique / réel (FIN-STOCK-006)", () => {
     const vide = await createEstablishment(A.ctx, { companyId: coId, name: "Sans inventaire" });
     expect(await comparableEstablishment(A.ctx, [vide.id, est])).toBe(est);
     expect(await comparableEstablishment(A.ctx, [vide.id])).toBe(vide.id);
+    expect(await comparableEstablishment(A.ctx, [vide.id, est], 1)).toBe(est);
     expect(await comparableEstablishment(A.ctx, [])).toBeUndefined();
     // Les inventaires d'une autre organisation ne comptent pas.
     expect(await comparableEstablishment(B.ctx, [estB, est])).toBe(estB);

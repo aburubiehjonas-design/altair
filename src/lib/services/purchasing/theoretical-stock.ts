@@ -784,12 +784,13 @@ export async function stockRotation(
 
 /** Inventaires validés d'un établissement (sélecteurs de la page des écarts), du plus récent au plus ancien. */
 /**
- * Restaurant montré quand personne n'en a choisi : le premier qui a deux inventaires validés, sinon le premier de la liste. Les
- * pages de comparaison s'ouvraient sur « il faut deux inventaires » alors qu'un autre restaurant en avait (C03-306).
+ * Restaurant montré quand personne n'en a choisi : le premier qui a assez d'inventaires validés (deux pour comparer, un pour le
+ * stock), sinon le premier de la liste. Les pages s'ouvraient vides alors qu'un autre restaurant avait ses inventaires (C03-306).
  */
 export async function comparableEstablishment(
   ctx: AccessContext,
   establishmentIds: readonly string[],
+  inventories: 1 | 2 = 2,
   dbx: DB = defaultDb,
 ): Promise<string | undefined> {
   assertPermission(ctx, "stock.view");
@@ -806,7 +807,7 @@ export async function comparableEstablishment(
       ),
     )
     .groupBy(I.establishmentId)
-    .having(sql`count(distinct ${I.countDate}) >= 2`);
+    .having(sql`count(distinct ${I.countDate}) >= ${inventories}`);
   const ready = new Set(rows.map((r) => r.id));
   return establishmentIds.find((id) => ready.has(id)) ?? establishmentIds[0];
 }
