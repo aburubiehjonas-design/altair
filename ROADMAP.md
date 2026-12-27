@@ -1,6 +1,6 @@
 # Feuille de route
 
-**27/12/2026 (v0.9970.0)** : HACCP, audit 360°, tour 77 : la vue de groupe ne signale un relevé qu'une fois son heure passée (C01-352).
+**27/12/2026 (v0.9970.0)** : HACCP, audit 360°, tours 77 à 79 : la vue de groupe ne signale un relevé qu'une fois son heure passée, la visite blanche nomme les nettoyages de la semaine ou du mois oubliés (C01-352 à 354).
 **27/12/2026 (v0.9960.0)** : HACCP, audit 360°, tours 70 à 75 : la visite blanche juge les thermomètres, les allergènes et les résultats d'analyse en retard ; refroidissements sans mesure de fin annoncés au contrôleur (C01-345 à 351).
 **27/12/2026 (v0.2753)** : Marketing, tours 63 à 65 : allergies, préférences et récompense du client dans la liste des réservations ; avis confié sans réponse automatique ; jours fermés de HACCP comparés à la réservation en ligne ; publicité pendant une fermeture signalée ; plats retirés hors des publications automatiques.
 

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { levelOf, visiteBlanche, type VisiteInput } from "@/lib/haccp/visite-blanche";
+import { VISITE_CHECK_TO_HREF } from "@/lib/haccp/hub";
+import { HACCP_REGISTER_GROUPS } from "@/lib/haccp/sections";
 import { cleaningForgotten } from "@/lib/haccp/rules";
 import { completionOf, openLabNonConform } from "@/lib/services/haccp/haccp-visite-blanche";
 import type { DailyGrid } from "@/lib/services/haccp/haccp-daily";
@@ -174,6 +176,31 @@ describe("visite blanche HACCP (v0.384)", () => {
     expect(of({ allergens: { dishes: 12, incomplete: 3 } }).gaps[0]!.title).toBe("Allergènes à compléter pour 3 plats");
     const sans = of({ allergens: { dishes: 0, incomplete: 0 } });
     expect([...sans.gaps, ...sans.ok].some((x) => x.id === "documents-allergenes")).toBe(false);
+  });
+
+  it("C01-354 : chaque point de la visite donne sa pastille à la page qu'il concerne dans « Tout le HACCP »", () => {
+    const pages = new Set<string>(HACCP_REGISTER_GROUPS.flatMap((g) => g.items.map((i) => i.href)));
+    const vide = visiteBlanche({
+      ...perfect(),
+      equipment: 0,
+      thermometers: { total: 1, unreliable: 1, due: 0 },
+      allergens: { dishes: 3, incomplete: 1 },
+      coolingLate: 1,
+      coolingToEnd: 1,
+      productTempsLate: 1,
+      fryers: 1,
+      oilLastDays: null,
+      openedExpired: 1,
+      traceLastDays: null,
+      checklistTemplates: 1,
+      checklists: { done: 0, expected: 30, expectedDays: 30, missedDays: 30 },
+      lab: { ...LABO, overdueResults: 1 },
+      pms: { validated: false, upToDate: false, reviewOverdue: false },
+      training: { staff: 2, trained: 0, proven: 0 },
+    });
+    const oublies = vide.gaps.filter((g) => pages.has(g.href) && VISITE_CHECK_TO_HREF[g.id] !== g.href);
+    expect(oublies.map((g) => g.id)).toEqual([]);
+    expect(vide.gaps.filter((g) => pages.has(g.href)).length).toBeGreaterThan(10);
   });
 
   it("C01-353 : un poste de la semaine ou du mois oublié se voit", () => {
