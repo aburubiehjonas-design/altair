@@ -243,7 +243,7 @@ export function calculDemande(
   ).exec(texte);
   if (ticket && !/par (?:mois|semaine|an)(?= |$)/.test(texte))
     return { genre: "ticket_pour", cible: montant(ticket[1]!, ticket[2]) };
-  const gagner =
+  const benefice =
     ici(
       `combien (?:il |je |on |me |nous )*(?:(?:faut|faudrait|dois|doit|faire|vendre) )*(?:de |d )?(?:ca|chiffres?(?: d affaires?)?|ventes?|couverts?|clients?|je dois vendre|vendre) (?:\\w+ ){0,4}?(?:gagner|gagne|degager|benefice de|resultat de) (?:\\w+ ){0,3}?${NOMBRE}`,
     ).exec(texte) ??
@@ -255,7 +255,9 @@ export function calculDemande(
     ici(
       `(?:combien|quel(?:le)?s?) (?:\\w+ ){0,6}?(?:ca|chiffres?(?: d affaires?)?|ventes?|couverts?|clients?|vendre) (?:\\w+ ){0,5}?(?:pour|afin de|si je veux) (?:\\w+ ){0,3}?(?:(?:gagner|degager|benefices? de|resultat de) (?:\\w+ ){0,2}?${NOMBRE}|(?:avoir|faire|sortir|atteindre|obtenir) (?:\\w+ ){0,2}?${NOMBRE} (?:de |d )?(?:benefices?|resultat|profit))`,
     ).exec(texte);
-  const vise = gagner && montant((gagner[1] ?? gagner[3])!, gagner[1] ? gagner[2] : gagner[4]);
+  const somme = benefice && montant((benefice[1] ?? benefice[3])!, benefice[1] ? benefice[2] : benefice[4]);
+  // « Gagner une étoile », « gagner 2 clients » : pas une somme d'argent (C19-366).
+  const vise = somme && (somme.split(".")[0]!.length >= 3 || /(?:€|euros?)(?= |$)/.test(benefice[0])) ? somme : null;
   if (vise && !/(?<= |^)par (?:an|service)(?= |$)|(?<= |^)(?:de|en) (?:plus|moins)(?= |$)/.test(texte)) {
     const par = /(?<= |^)par (jour|semaine)(?= |$)/.exec(texte)?.[1] as "jour" | "semaine" | undefined;
     return {

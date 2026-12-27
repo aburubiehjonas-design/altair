@@ -63,7 +63,7 @@ function FineBadges({ member: m }: { member: Member }) {
         </Badge>
       )}
       {sensitiveAdded(added).map((l) => (
-        <Badge key={l} tone="danger" className="max-sm:whitespace-normal" data-sensitive-added>
+        <Badge key={l} tone="danger" className="whitespace-normal!" data-sensitive-added>
           + {l}
         </Badge>
       ))}

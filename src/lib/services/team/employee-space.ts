@@ -16,7 +16,7 @@ import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { myEmployee } from "@/lib/services/team/my-employee";
-import { contactInputError } from "@/lib/contact";
+import { codePostalSerre, contactInputError } from "@/lib/contact";
 import { renewedTrialEnds, trialExtension } from "@/lib/services/team/trial-renewals";
 import { todayParis, SpaceError, requireMe } from "@/lib/services/team/employee-commun";
 
@@ -89,7 +89,7 @@ export const selfContactSchema = z.object({
     .trim()
     .max(10)
     .optional()
-    .transform((v) => v || null),
+    .transform((v) => codePostalSerre(v) || null),
   city: z
     .string()
     .trim()

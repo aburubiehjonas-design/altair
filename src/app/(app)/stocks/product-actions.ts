@@ -63,6 +63,7 @@ export async function saveProductAction(_p: ProductState, f: FormData): Promise<
   return uneSeuleFois(f, s.ctx.userId, async () => {
     const id = str(f, "id");
     let saved: string;
+    let toCheck = false;
     try {
       const other = await changedByOther(
         s.ctx,
@@ -70,15 +71,22 @@ export async function saveProductAction(_p: ProductState, f: FormData): Promise<
         f,
       );
       if (other) return { status: "error", message: other };
-      saved = id
-        ? (await updateProduct(s.ctx, id, productInput(f), undefined, str(f, "uniteVue"), champsInchanges(f))).id
-        : (await createProduct(s.ctx, productInput(f))).id;
+      const row = id
+        ? await updateProduct(s.ctx, id, productInput(f), undefined, str(f, "uniteVue"), champsInchanges(f))
+        : await createProduct(s.ctx, productInput(f));
+      saved = row.id;
+      toCheck = f.get("allergensVerified") === "1" && !row.allergensVerifiedAt;
     } catch (e) {
       return toError(e, "produits");
     }
     revalidatePath("/stocks", "layout");
     if (!id) redirect(`/stocks/produits/${saved}?cree=1`);
-    return { status: "success", message: "Produit enregistré." };
+    return {
+      status: "success",
+      message: toCheck
+        ? "Produit enregistré. Nouveau fournisseur : relisez son étiquette, puis cochez à nouveau les allergènes vérifiés."
+        : "Produit enregistré.",
+    };
   });
 }
 

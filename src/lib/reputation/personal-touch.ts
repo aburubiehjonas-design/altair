@@ -361,6 +361,14 @@ const NEGATIVE = [
   "overcooked",
   "undercooked",
   "tasteless",
+  "mou",
+  "mous",
+  "molle",
+  "molles",
+  "caoutchouteux",
+  "caoutchouteuse",
+  "pateux",
+  "pateuse",
 ];
 const POSITIVE = [
   "regal",
@@ -773,6 +781,9 @@ const DOUBT =
 
 /** « Service rapide mais froid » parle de l'accueil, pas d'un plat froid. */
 const STAFF = / (?:service|accueil|personnel|equipe|serveurs?|serveuses?) /;
+/** « 45 minutes pour deux burgers » : l'attente, même sans la nommer. */
+const LONG_WAIT =
+  / (?:[3-9]\d|1\d\d|une heure|1 ?h|deux heures|2 ?h) ?(?:min|mn|minutes?)? pour (?:avoir|etre|recevoir|voir|une?|deux|trois|des|nos|mon|ma|mes) /;
 /** On ne remercie pour la rapidité que si le client en parle : « un peu d'attente » n'est pas un compliment. */
 const FAST = / (?:rapides?|rapidement|rapidite|vite|prompt|promptly|fast|quick|quickly) /;
 const NO_WAIT = / (?:pas|sans|aucune|no|peu) (?:d )?(?:attente|attendu|attendre|wait) /;
@@ -812,6 +823,7 @@ export function reviewFeel(text: string | null, rating: number): ReviewFeel {
     if (WAITED.test(topics) && !has(p, FOOD_FAULT) && !has(p, POSITIVE))
       topics = topics.replace(/ (?:plats?|desserts?|entrees?|repas|food|meals?|dish|dishes)(?= )/g, " ");
     before = p;
+    if (rating <= 3 && LONG_WAIT.test(p)) regretted.add("attente");
     const themes = (Object.keys(THEME_WORDS) as ReviewTheme[]).filter((t) => has(topics, THEME_WORDS[t]));
     if (!themes.length) continue;
     const feel = feelOf(p, rating);
@@ -822,7 +834,12 @@ export function reviewFeel(text: string | null, rating: number): ReviewFeel {
       } else if (feel === "bad") regretted.add(t);
     }
   }
-  if (rating >= 4 && / worth the wait | (?:so|well|totally|really) worth it /.test(reviewPlain(text)))
+  if (
+    rating >= 4 &&
+    / vaut (?:[a-z]+ )?(?:l attente|d attendre|le coup d attendre) | worth the wait | (?:so|well|totally|really) worth it /.test(
+      reviewPlain(text),
+    )
+  )
     regretted.delete("attente");
   if (rating >= 4 && WORTH.test(reviewPlain(text))) regretted.delete("prix");
   for (const t of regretted) praised.delete(t);

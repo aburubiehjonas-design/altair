@@ -7,6 +7,8 @@
  * - Historique : `ai_conversations` et `ai_messages`, visible par son auteur seul, effacé après 12 mois sans question.
  */
 
+import { enClair } from "@/lib/ialtair/cuisine-dictee";
+import { suiteDuRegistre } from "@/lib/ialtair/registres-suite";
 import { type AccessContext } from "@/lib/auth/permissions";
 import { definir } from "@/lib/ialtair/savoir";
 import { deuxProduits, entreesEtSorties } from "@/lib/ialtair/familles";
@@ -69,6 +71,12 @@ export async function repondre(
   avant: Contexte | null = null,
   now: Date = new Date(),
 ): Promise<Reponse> {
+  // « Ya quoi a jeter », « dlc creme » : la question dictée est écrite en entier avant d'être lue.
+  const clair = enClair(normaliser(brut), brut.includes("?"));
+  if (clair) return repondre(ctx, clair, vue, avant, now);
+  // « Et jeudi ? » après « quelles réceptions hier ? » : le même registre HACCP, à l'autre date.
+  const registre = avant?.refus ? null : suiteDuRegistre(normaliser(brut), avant?.derniere ?? avant?.question);
+  if (registre) return repondre(ctx, registre, vue, avant, now);
   // « Comment tu calcules le résultat ? » : le chiffre est lu, puis expliqué avec sa formule et ses sources.
   const aExpliquer = calculNomme(normaliser(brut));
   if (aExpliquer && !definir(normaliser(brut))) {

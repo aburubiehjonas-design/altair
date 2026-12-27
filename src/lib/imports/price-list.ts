@@ -14,6 +14,7 @@ import { DomainError } from "@/lib/errors";
 import { isMeasureUnit } from "@/lib/finance/stock";
 import { readFileUnit } from "@/lib/purchasing/file-unit";
 import { fileVatColumn } from "@/lib/purchasing/import-vat";
+import { withoutInvisible } from "@/lib/web/action-args";
 
 export const MAX_PRICE_LIST_BYTES = 5 * 1024 * 1024;
 export const MAX_PRICE_LIST_ROWS = 5000;
@@ -69,10 +70,20 @@ export function decodeText(bytes: Uint8Array): string {
   return text.replace(/^﻿/, "");
 }
 
+/**
+ * Caractères invisibles retirés, comme dans un formulaire (C13-239) : copiés d'une page web dans le fichier, ils rendaient un prix
+ * illisible, une adresse de commande inutilisable, « Viande hachée » méconnaissable pour l'hygiène, ou un nom écrit à l'envers.
+ */
+const sansInvisibles = (rows: string[][]): string[][] => rows.map((r) => r.map((c) => (c ? withoutInvisible(c) : c)));
+
+/** Feuilles d'un classeur envoyé par un fournisseur ou un autre logiciel. */
+export const readSheets = (bytes: Uint8Array): XlsxSheet[] =>
+  readXlsxSheets(bytes).map((x) => ({ ...x, rows: sansInvisibles(x.rows) }));
+
 /** Lit un fichier en tableau de lignes de cellules texte. */
 export function readTable(fileName: string, bytes: Uint8Array, opts: XlsxReadOptions = {}): string[][] {
   if (bytes.byteLength > MAX_PRICE_LIST_BYTES) throw new PriceListError("Fichier trop volumineux (5 Mo maximum).");
-  if (/\.xlsx$/i.test(fileName)) return readXlsx(bytes, opts);
+  if (/\.xlsx$/i.test(fileName)) return sansInvisibles(readXlsx(bytes, opts));
   if (/\.xls$/i.test(fileName))
     throw new PriceListError(
       "Ancien format Excel (.xls) : ouvrez le fichier dans Excel et enregistrez-le en .xlsx ou .csv.",
@@ -82,7 +93,7 @@ export function readTable(fileName: string, bytes: Uint8Array, opts: XlsxReadOpt
     const parsed = Papa.parse<string[]>(text, { delimiter: guessDelimiter(text), preview: MAX_CSV_ROWS + 1 });
     if (parsed.data.length > MAX_CSV_ROWS)
       throw new PriceListError(`Trop de lignes (${MAX_CSV_ROWS} au plus) : découpez le fichier.`);
-    return parsed.data.map((r) => r.slice(0, MAX_COLUMNS).map((c) => String(c ?? "")));
+    return sansInvisibles(parsed.data.map((r) => r.slice(0, MAX_COLUMNS).map((c) => String(c ?? ""))));
   }
   throw new PriceListError("Format attendu : .xlsx (Excel) ou .csv.");
 }
@@ -709,7 +720,7 @@ export function extractPriceRows(table: string[][]): PriceList {
 export function readPriceFile(fileName: string, bytes: Uint8Array): { list: () => PriceList; text: string } {
   const all: XlsxSheet[] =
     /\.xlsx$/i.test(fileName) && bytes.byteLength <= MAX_PRICE_LIST_BYTES
-      ? readXlsxSheets(bytes)
+      ? readSheets(bytes)
       : [{ name: "", rows: readTable(fileName, bytes) }];
   const visible = all.some((x) => !x.hidden) ? all.filter((x) => !x.hidden) : all;
   const head = (x: XlsxSheet) => x.rows.slice(0, 40).map((r) => r.join(" "));
