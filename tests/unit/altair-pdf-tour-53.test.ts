@@ -97,7 +97,11 @@ describe("noms de polices d'Office", () => {
 });
 
 describe("présentation ou document couché", () => {
-  const page = (w: number, h: number, words = 50) => ({ w, h, blocks: [[Array.from({ length: words }, () => ({}))]] });
+  const page = (w: number, h: number, words = 50, text = "mot") => ({
+    w,
+    h,
+    blocks: [[Array.from({ length: words }, () => ({ text }))]],
+  });
   it.each([
     ["diapositive de texte", [page(960, 540)], 0, 0, true],
     ["graphiques", [page(720, 540), page(720, 540)], 6, 1, true],
@@ -105,6 +109,8 @@ describe("présentation ou document couché", () => {
     ["lettre en A4 couché", [page(842, 595)], 0, 0, false],
     ["affiche A4 dessinée", [page(842, 595)], 3, 0, true],
     ["facture A4 couchée, un logo", [page(842, 595)], 1, 1, false],
+    ["diapositive en arabe", [page(960, 540, 5, "مرحبا")], 3, 0, false],
+    ["étiquette", [page(400, 200)], 1, 0, false],
     ["page debout", [page(595, 842)], 3, 0, false],
     ["export couché très écrit", [page(960, 540, 400)], 3, 0, false],
   ])("%s", (_, pages, drawings, tables, expected) => expect(isSlides(pages, { drawings, tables })).toBe(expected));

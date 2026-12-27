@@ -657,7 +657,15 @@ const TIGHTEN_MAX_PAGES = 20;
 const BESIDE_MS = 60_000;
 /** Temps laissé à la reprise d'une présentation en cadres : au-delà, le document suivi est livré. */
 const SLIDES_MS = 60_000;
-type Sheet = { w: number; h: number; blocks: unknown[][][] };
+type Sheet = { w: number; h: number; blocks: { text: string }[][][] };
+/** Arabe ou hébreu : les cadres de LibreOffice ne disent pas le sens de lecture, la page suivie si. */
+const RIGHT_TO_LEFT = /[\p{Script=Arabic}\p{Script=Hebrew}]/u;
+const isSlide = (page: Sheet) => {
+  const words = page.blocks.flat(2);
+  return (
+    page.w >= 600 && page.w > 1.2 * page.h && words.length <= 200 && !words.some((w) => RIGHT_TO_LEFT.test(w.text))
+  );
+};
 /** Feuille A4 ou Letter couchée : souvent un tableau ou une affichette, non une diapositive (4:3 ou 16:9). */
 const isPaper = ({ w, h }: Sheet) => [1.414, 1.294].some((ratio) => Math.abs(w / h - ratio) < 0.012);
 /**
@@ -669,7 +677,7 @@ export function isSlides(pages: Sheet[], { drawings, tables }: { drawings: numbe
   return (
     pages.length > 0 &&
     pages.length <= 60 &&
-    pages.every((page) => page.w > 1.2 * page.h && page.blocks.flat(2).length <= 200) &&
+    pages.every(isSlide) &&
     (drawn || (tables <= pages.length / 4 && !pages.some(isPaper)))
   );
 }
