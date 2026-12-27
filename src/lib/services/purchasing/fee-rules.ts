@@ -5,6 +5,7 @@
  * détectées seules et proposées : il ne reste qu'à confirmer le taux du contrat.
  * Droits : voir = finance.view ; régler = expenses.create. Filtrage organization_id, établissement vérifié, audit.
  */
+import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -139,8 +140,34 @@ export async function platformPaidSales(
   period: Period,
   wanted: readonly string[],
   dbx: DB = defaultDb,
-): Promise<(FeeSale & { n: number })[]> {
+): Promise<readonly PlatformSale[]> {
   if (!establishmentIds.length || !wanted.length) return [];
+  const org = ctx.organizationId,
+    read = () => platformPaidUncached(ctx, establishmentIds, period, wanted, dbx);
+  if (dbx !== defaultDb) return read();
+  const B = schema.salesImportBatches;
+  return PLATFORM_PAID.lire(
+    JSON.stringify([org, establishmentIds, period.from, period.to, wanted]),
+    () =>
+      empreinteDe(dbx, [
+        { suivie: "sales_entries", org, scopes: establishmentIds, jours: period },
+        // Les lignes de paiement ne se modifient pas : elles arrivent et repartent avec leur import, dont la ligne change alors.
+        { table: B, where: and(eq(B.organizationId, org), inArray(B.establishmentId, establishmentIds)) },
+      ]),
+    read,
+  );
+}
+type PlatformSale = FeeSale & { n: number };
+/** Relues seulement quand un import ou une vente a changé (C10-100) : 15 ms à chaque résultat estimé d'une année. */
+const PLATFORM_PAID = new LectureGardee<readonly PlatformSale[]>((v) => v.length, 40_000);
+
+async function platformPaidUncached(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  wanted: readonly string[],
+  dbx: DB,
+): Promise<PlatformSale[]> {
   const P = schema.salesPayments;
   const inScope = and(
     eq(P.organizationId, ctx.organizationId),

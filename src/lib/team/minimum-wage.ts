@@ -13,6 +13,7 @@
  * À compléter à chaque revalorisation (une ligne de plus, jamais de modification d'une ligne passée).
  */
 import { D } from "@/lib/finance/decimal";
+import { apprenticeMinimum, apprenticeShare, professionalShare } from "./apprentice-pay";
 
 export const SMIC_HISTORY: readonly { from: string; hourlyGross: string }[] = [
   { from: "2024-11-01", hourlyGross: "11.88" },
@@ -107,7 +108,7 @@ export function minimumHourlyOn(
   return { hourlyGross: smic!, smic, hcr, source: "smic" };
 }
 
-/** Contrats sans contrôle : rémunération en pourcentage du SMIC (apprentissage, professionnalisation), gratification de stage, non-salarié. */
+/** Contrats sans contrôle du SMIC entier : rémunération en pourcentage du SMIC (apprentissage, professionnalisation), gratification de stage, non-salarié. */
 const NOT_CHECKED = new Set(["apprentissage", "professionnalisation", "stage", "dirigeant"]);
 
 /** Taux « 12.5100 » écrit comme on le saisit : « 12,51 ». */
@@ -168,7 +169,9 @@ export function weightedWeeklyHours(hours: D): D {
 
 /** Taux horaire brut du contrat, arrondi au centime (12,5099 € saisi pour 12,51 € n'est pas signalé) ; null s'il n'est pas à contrôler. */
 function contractRate(c: WageContract): D | null {
-  if (NOT_CHECKED.has(c.kind)) return null;
+  return NOT_CHECKED.has(c.kind) ? null : paidRate(c);
+}
+function paidRate(c: WageContract): D | null {
   let rate: D | null = null;
   if (c.hourlyRateGross && new D(c.hourlyRateGross).gt(0)) rate = new D(c.hourlyRateGross);
   else if (c.monthlyGross && c.weeklyHours && new D(c.weeklyHours).gt(0))
@@ -198,7 +201,12 @@ export function belowSmic(
 }
 
 /** Taux du contrat sous le minimum : le montant à atteindre, et s'il vient du SMIC ou de la grille HCR. */
-export type BelowMinimum = { rate: string; minimum: string; source: "smic" | "hcr"; level?: string };
+export type BelowMinimum = {
+  rate: string;
+  minimum: string;
+  source: "smic" | "hcr" | "apprenti" | "pro";
+  level?: string;
+};
 
 /**
  * Taux horaire brut du contrat s'il est sous le minimum à la date `on` : le SMIC, ou le minimum HCR du niveau et de
@@ -209,7 +217,31 @@ export function belowMinimum(
   c: WageContract & { level?: string | null; step?: string | null; timeMeasure?: string | null },
   birthDate: string | null,
   on: string,
+  /** Début du contrat en alternance, première version : sans lui ou sans date de naissance, l'alternant n'est pas contrôlé. */
+  trainingSince?: string | null,
 ): BelowMinimum | null {
+  if (c.kind === "apprentissage") {
+    const share = trainingSince && birthDate ? apprenticeShare(trainingSince, birthDate, on) : null;
+    const base = share && minimumHourlyOn("I", "1", on);
+    const r = paidRate(c);
+    if (!share || !base || !r) return null;
+    const minimum = apprenticeMinimum(base.hourlyGross, share.pct);
+    return r.lt(minimum)
+      ? { rate: r.toFixed(2), minimum, source: "apprenti", level: `${share.label}, ${share.pct} %` }
+      : null;
+  }
+  if (c.kind === "professionnalisation") {
+    const share = trainingSince && birthDate ? professionalShare(trainingSince, birthDate, on) : null;
+    const smic = smicOn(on);
+    const r = paidRate(c);
+    if (!share || !smic || !r) return null;
+    const hcr = share.pct === 100 ? hcrMinimumOn(c.level, c.step, on) : null;
+    const branch = hcr && apprenticeMinimum(hcr.hourlyGross, 85);
+    const own = apprenticeMinimum(smic, share.pct);
+    const minimum = branch && new D(branch).gt(own) ? branch : own;
+    const part = minimum === own ? (share.pct === 100 ? "SMIC" : `${share.pct} % du SMIC`) : "85 % du minimum HCR";
+    return r.lt(minimum) ? { rate: r.toFixed(2), minimum, source: "pro", level: `${share.label}, ${part}` } : null;
+  }
   const min = minimumHourlyOn(c.level, c.step, on);
   const minor = birthDate !== null && ageAt(birthDate, on) < 18;
   if (min?.source === "hcr" && !minor && c.timeMeasure !== "jours") {
