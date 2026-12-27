@@ -136,6 +136,7 @@ describe("durées maximales et repos sur les heures faites (C02-210)", () => {
     expect(overText(week(young, [0, 2, 4, 6])[0]!)).toBe(
       "4 jours travaillés sans 2 jours de repos de suite la semaine du 02/11 (mineur)",
     );
+    expect(week(young, [1, 2, 3, 4, 5])).toEqual([]); // dimanche et lundi libres (CA02-95)
     expect(week(null, [0, 2, 4, 5, 6])).toEqual([]);
   });
 

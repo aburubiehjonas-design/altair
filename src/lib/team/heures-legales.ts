@@ -19,6 +19,7 @@ import {
   fmtHours,
   legalLimits,
   minorRules,
+  minorWeekRest,
   mondayOf,
   shiftInstants,
   weekDates,
@@ -347,7 +348,8 @@ export function legalOvers(
     const first = done.findIndex((d) => mondayOf(d.date) === monday);
     const week = done.filter((d) => mondayOf(d.date) === monday);
     const off = weekDates(monday).map((day) => !week.some((d) => d.date === day));
-    if (minorRules(birthDate, monday) && !off.some((free, i) => free && off[i + 1]))
+    // Repos du dimanche et du lundi : le planning le signale déjà, ce n'est pas un manque (CA02-95).
+    if (minorRules(birthDate, monday) && minorWeekRest(off) === "manque")
       out.push({ kind: "repos_mineur", date: monday, minutes: week.length, limit: 5 });
     const before = done[first - 1] ?? (eve && eve.minutes > 0 ? eve : null);
     const rest = weeklyRest(monday, week, before, done[first + week.length] ?? null);
