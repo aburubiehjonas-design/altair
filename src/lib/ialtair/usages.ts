@@ -4811,7 +4811,9 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots("fournisseurs?|livreur|grossiste"),
-      mots("d avance|avant (?:la livraison|de livrer)|a la commande|comptant|cash"),
+      mots(
+        "d avance|avant (?:la livraison|de livrer)|a la commande|comptant|cash|(?:paie|paye|payer|paiement|regle|regler|payee?) (?:tout de suite |direct\\w* )?(?:a|des) (?:la )?(?:livraison|reception)",
+      ),
     ],
     sauf: mots("combien|quels?|liste"),
     dit: {
@@ -6470,6 +6472,130 @@ const USAGES: readonly RegleDite[] = [
       texte:
         "Je ne peux pas l'annoncer d'avance : cela dépend de vos appareils et de votre contrat. Demandez-moi « Et si mes charges d'énergie baissent de 10 % ? » : je calcule la somme avec vos factures. Relevez ensuite le compteur chaque lundi pendant un mois, avant et après vos changements, pour voir le vrai gain.",
       page: { href: "/finance/charges", label: "Ouvrir les charges" },
+      certitude: "partielle",
+    },
+  },
+  // Tour 111.
+  {
+    si: [mots("heures? d ouverture"), mots("combien|total|par semaine")],
+    sauf: mots("rapporte\\w*|ventes?|chiffre|coute\\w*|salaries?|travaille\\w*|jours?"),
+    dit: {
+      titre: "Vos heures d'ouverture",
+      texte:
+        "Je ne connais pas vos heures d'ouverture au public. Comptez-les par service : l'heure de fermeture moins l'heure d'ouverture, puis multipliez par le nombre de services dans la semaine. Pour les heures de l'équipe, demandez-moi « Combien d'heures l'équipe a fait cette semaine ? ».",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:quelles? |la |les |une )(?:meilleures? )?tables?"),
+      mots("rapporte\\w*|(?:plus|mieux) (?:vend\\w*|chiffre)|rentables?"),
+    ],
+    sauf: mots("serveu\\w*|heure|combien"),
+    dit: {
+      titre: "Les ventes par table",
+      texte:
+        "Je n'ai pas les ventes table par table : votre caisse ne me les envoie pas. Regardez sur la caisse le total de chaque table pendant deux semaines, et le temps passé à table. Souvent, une petite table qui tourne deux fois rapporte plus qu'une grande. Je peux vous donner le ticket moyen et les ventes par serveur.",
+      page: { href: "/reservations/plan", label: "Voir le plan de salle" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("qr ?codes?"), mots("cartes?|menus?|papier|plats")],
+    sauf: mots("avis|google|combien|pointe\\w*|frigo|etiquettes?|fidelite"),
+    dit: {
+      titre: "La carte par QR code",
+      texte:
+        "Vous pouvez proposer un QR code, mais pas seulement : gardez des cartes et des menus à donner en salle, les mêmes que ceux affichés dehors. Un client sans téléphone doit pouvoir choisir. La carte en ligne montre les mêmes prix, les allergènes et l'origine des viandes, et se change le même jour que la carte papier. ALTAIR ne fabrique pas de carte. Source : répression des fraudes (DGCCRF).",
+      source: {
+        label: "DGCCRF, droits et obligations des restaurants",
+        url: "https://www.economie.gouv.fr/dgccrf/les-fiches-pratiques/restaurants-droits-et-obligations-des-professionnels",
+      },
+    },
+  },
+  {
+    si: [
+      mots(
+        "biodechets?|tri(?:er)? (?:des |les |mes |de )?(?:dechets?|poubelles?|ordures)|(?:dechets?|poubelles?|ordures)(?= ).*(?<= )tri(?:er|e|ees?)?|(?:poubelles?|bacs?) (?:obligatoires?|differentes?)",
+      ),
+    ],
+    sauf: mots("sorti\\w*|sortir|vide\\w*|plan de nettoyage"),
+    dit: {
+      titre: "Trier les déchets du restaurant",
+      texte:
+        "Séparez les restes de cuisine et d'assiettes (biodéchets) : c'est obligatoire pour tous les professionnels depuis le 31 décembre 2023. Le papier et le carton, le métal, le plastique, le verre et le bois se trient aussi. En pratique : un bac pour les restes, un pour les emballages et le carton, un pour le verre, un pour le reste. L'huile de friture part à part, chez un collecteur qui vous donne un bon. Demandez à votre mairie ce qu'elle ramasse et avec quels bacs ; sinon, prenez un collecteur privé et gardez ses attestations.",
+      source: {
+        label: "Ministère de la Transition écologique, tri des déchets",
+        url: "https://www.ecologie.gouv.fr/politiques-publiques/tri-dechets",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("vacances|conges?(?: payes)?"),
+      mots(
+        "patron|patronne|gerante?|dirigeante?|president|presidente|independant|chef d entreprise|a mon compte|en tant que (?:patron|gerant|dirigeant)",
+      ),
+      mots("combien|droit|prendre|ai je|j ai|avoir"),
+    ],
+    sauf: mots("salaries?|equipe|serveurs?|cuisiniers?|demande\\w*"),
+    dit: {
+      titre: "Les vacances du patron",
+      texte:
+        "Un dirigeant sans contrat de travail n'a pas de congés payés prévus par la loi : vous prenez les vacances que vous voulez, sans jours à compter, et votre rémunération ne change que si vous le décidez. Si vous avez aussi un vrai contrat de travail avec la société, vous avez des congés comme les autres salariés : demandez à votre cabinet comptable. Avant de partir, demandez-moi « Je pars en vacances, je prépare quoi ? ».",
+      source: {
+        label: "Bpifrance Création, situation du président de SAS",
+        url: "https://bpifrance-creation.fr/moment-de-vie/quelle-est-situation-sociale-fiscale-du-president-sas",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("papiers?|documents?|dossier|pieces?|preparer|prepare|apporter|montrer|fournir"),
+      mots(
+        "(?:pret|credit|emprunt)(?: (?:bancaire|pro|professionnel|a la banque))?|(?:pour|a|voir) (?:la |une |ma |mon )?(?:banque|banquier)|rendez vous (?:a la |avec (?:la |ma |mon )?)(?:banque|banquier)",
+      ),
+    ],
+    sauf: mots("combien|rembours\\w*|mensualites?|payer|taux|fiches? de paie|salarie|releves?"),
+    dit: {
+      titre: "Le dossier pour un prêt",
+      texte:
+        "Préparez un dossier court : ce que vous voulez acheter avec les devis, la somme et la durée demandées, vos trois derniers bilans si vous les avez, vos relevés de compte récents, la liste des crédits en cours, un prévisionnel sur trois ans et un plan de trésorerie qui montre que les mensualités passent. Ajoutez l'extrait Kbis, les statuts, le bail et votre pièce d'identité. La banque demande souvent un apport et une caution personnelle : lisez bien jusqu'où elle vous engage. Voyez deux banques pour comparer, et demandez-moi « Combien je rembourse par mois pour 30 000 € sur 5 ans ? ».",
+      source: {
+        label: "Bpifrance Création, recourir à un prêt bancaire",
+        url: "https://bpifrance-creation.fr/encyclopedie/financements/lemprunt/recourir-a-pret-bancaire-financer-son-projet-creation",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("creux|calme|vide|mort|personne|heures? creuses?"),
+      mots("(?:a |vers )?1[4-8] ?h(?:eures?)?|l apres midi|entre les (?:deux )?services|heures? creuses?"),
+      mots("pourquoi|comment|que faire|remplir|occuper|y a|il y a"),
+    ],
+    sauf: mots("qui|planning|combien|telephone"),
+    dit: {
+      titre: "Le creux de l'après-midi",
+      texte:
+        "C'est normal entre deux services : peu de gens mangent entre 15 h et 18 h. Je vois vos ventes, pas la raison du creux chez vous. Trois choix : fermer entre les services et économiser les heures, garder une équipe réduite qui prépare le soir, ou essayer une offre simple comme un goûter, un café avec un dessert ou un apéritif tôt. Essayez quatre semaines, puis comparez les ventes de ces heures au coût de l'équipe.",
+      page: { href: "/aide/voir-les-heures-qui-marchent", label: "Voir les ventes par heure" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:jeunes?|gens|personne) (?:ne |n )?(?:veu\\w*|veut) (?:plus|pas) (?:\\w+ )?(?:travailler|bosser|venir travailler)|(?:arrive|arrivons|trouve|trouvons) (?:pas|plus) (?:a )?(?:recruter|embaucher|trouver (?:de |du |un |des |quelqu un)(?:\\w+ )?(?:personnel|serveurs?|cuisiniers?|monde|salaries?|candidats?)?)|(?:personne|aucun candidat) ne repond a mon annonce|(?:pas|plus|aucun|manque) (?:de |d )?candidats?",
+      ),
+    ],
+    sauf: mots("combien|remplac\\w*|altair|bouton|page"),
+    dit: {
+      titre: "Du mal à recruter",
+      texte:
+        "Écrivez dans l'annonce ce qu'on cherche à savoir : le salaire, les horaires exacts, les jours de repos, si les services sont coupés, et une photo de l'équipe. Répondez dans la journée et proposez un essai rapide. Deux jours de repos de suite et un planning donné tôt comptent souvent autant que le salaire. Demandez à votre équipe de proposer quelqu'un, et déposez l'annonce chez France Travail et au lycée hôtelier le plus proche. Puis gardez ceux que vous avez : c'est toujours moins cher.",
       certitude: "partielle",
     },
   },

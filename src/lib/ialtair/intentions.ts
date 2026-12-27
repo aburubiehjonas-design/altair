@@ -1159,6 +1159,7 @@ export const INTENTIONS: readonly Intention[] = [
     sens: "futur",
     defaut: "jour",
     motifs: [
+      [30, "ecart au contrat"],
       [16, "(?:qui|quelqu un|personnes?|salaries?|employes?) (?:\\w+ ){0,3}trop (?:d heures|travaille\\w*)"],
       [15, "^(?:les |mes |combien (?:de |d )|nombre (?:de |d ))?(?:embauches|departs|arrivees)(?= |$)"],
       [
