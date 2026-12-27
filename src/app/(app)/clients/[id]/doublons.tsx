@@ -8,7 +8,7 @@ import { Card, Input, Label } from "@/components/ui/primitives";
 import { anonymizeAction, mergeCustomerAction } from "../actions";
 import { btn } from "./commun";
 
-/** Fiches au même nom, à fusionner dans celle-ci. */
+/** Fiches au même téléphone, au même e-mail ou au même nom, à fusionner dans celle-ci. */
 export function Doublons({
   customerId,
   dups,
@@ -20,8 +20,9 @@ export function Doublons({
     <Card data-duplicates>
       <h2 className="mb-1 text-lead font-semibold text-fg">Doublons possibles</h2>
       <p className="mb-3 text-xs text-muted">
-        Même nom de famille. Si c&apos;est le même client, fusionnez : réservations, devis et demandes passent sur cette
-        fiche, les champs vides sont complétés et les allergies conservées. Irréversible.
+        Même téléphone, même e-mail ou même nom. Si c&apos;est le même client, fusionnez : réservations, devis et
+        demandes passent sur cette fiche, les champs vides sont complétés, les allergies et l&apos;autre numéro sont
+        gardés. Irréversible.
       </p>
       <ul className="space-y-3">
         {dups.map((d) => (
