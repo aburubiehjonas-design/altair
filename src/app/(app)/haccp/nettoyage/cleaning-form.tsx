@@ -1,18 +1,15 @@
 "use client";
-import { deNom } from "@/lib/format/lieu";
 import { formulaireRefuse } from "@/lib/web/poids-envoi";
-import { heure } from "@/lib/haccp/now";
-import { Img } from "@/components/ui/img";
 import { startTransition, useMemo, useState, type FormEvent } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { useRevokeDropped } from "@/lib/react/use-object-urls";
-import { Camera, Check } from "lucide-react";
 import { Alert } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
 import { LABEL_PHOTO, preparerPhotos } from "@/lib/web/shrink-photo";
 import { cleaningFromForm } from "@/lib/haccp/offline-actions";
 import { cleaningWithFallback, isOffline, keepOffline, useEnvoiGarde, useOfflineSent } from "../offline-sync";
 import { pluriel } from "@/lib/format/pluriel";
+import { CleaningTask, type Shot } from "./cleaning-task";
 
 const idle: FormState = { status: "idle", message: null };
 export type CleaningZoneView = {
@@ -29,8 +26,6 @@ export type CleaningZoneView = {
     last: string | null;
   }[];
 };
-
-type Shot = { blob: Blob; url: string };
 
 /** Postes à nettoyer, cochés au doigt, validés en une fois. v0.263 : une photo facultative par poste coché, réduite avant l'envoi. */
 export function CleaningForm({ establishmentId, zones }: { establishmentId: string; zones: CleaningZoneView[] }) {
@@ -156,99 +151,18 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
             <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">{z.name}</h2>
             <ul className="grid gap-2 lg:grid-cols-2">
               {tasks.map((t) => {
-                const on = checked.has(t.id);
-                const shot = shots.get(t.id);
                 return (
-                  <li
+                  <CleaningTask
                     key={t.id}
-                    className={`flex flex-wrap items-stretch gap-2 rounded-2xl border ${on ? "border-success bg-success/10" : "border-border bg-surface"}`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => toggle(t.id)}
-                      aria-pressed={on}
-                      className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-4 text-left touch-manipulation"
-                    >
-                      <span
-                        className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg border-2 ${on ? "border-success bg-success text-white" : "border-border-strong"}`}
-                      >
-                        {on && <Check className="h-5 w-5" aria-hidden />}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block font-medium text-fg">
-                          {t.name}
-                          {t.late && (
-                            <span className="ml-2 whitespace-nowrap rounded-full bg-danger/12 px-2 py-0.5 text-xs font-semibold text-danger">
-                              En retard
-                            </span>
-                          )}
-                        </span>
-                        <span className="block text-xs text-muted">
-                          {t.frequency}
-                          {t.dueBy ? ` · avant ${heure(t.dueBy)}` : ""}
-                          {t.method ? ` · ${t.method}` : ""}
-                        </span>
-                        {t.last && <span className="block text-xs text-muted">Dernier&nbsp;: {t.last}</span>}
-                      </span>
-                    </button>
-                    {on &&
-                      (shot ? (
-                        <span className="relative my-3 mr-4 shrink-0 self-center">
-                          <Img
-                            src={shot.url}
-                            alt={`Photo : ${t.name}`}
-                            className="h-16 w-16 rounded-xl border border-border object-cover"
-                            data-cleaning-photo={t.id}
-                          />
-                          <button
-                            type="button"
-                            onClick={() => dropShot(t.id)}
-                            aria-label={`Retirer la photo ${deNom(t.name)}`}
-                            className="absolute -right-3 -top-3 grid h-11 w-11 place-items-center touch-manipulation"
-                          >
-                            <span
-                              className="grid h-8 w-8 place-items-center rounded-full border border-border bg-surface text-lg leading-none text-danger shadow-xs"
-                              aria-hidden
-                            >
-                              ×
-                            </span>
-                          </button>
-                        </span>
-                      ) : (
-                        <label className="my-3 mr-3 flex shrink-0 cursor-pointer items-center gap-1.5 self-center rounded-xl border-2 border-dashed border-accent/50 bg-accent-soft px-3 py-2 text-xs font-semibold text-accent touch-manipulation">
-                          <Camera className="h-4 w-4" aria-hidden />
-                          {/* Au téléphone, « (facultatif) » écrasait le nom du poste sur 5 lignes. */}
-                          {busy === t.id ? (
-                            "Préparation…"
-                          ) : (
-                            <span>
-                              Photo<span className="max-sm:hidden"> (facultatif)</span>
-                            </span>
-                          )}
-                          <input
-                            type="file"
-                            accept="image/*"
-                            capture="environment"
-                            className="sr-only"
-                            aria-label={`Photo (facultatif) : ${t.name}`}
-                            data-cleaning-photo-input={t.id}
-                            onChange={(e) => {
-                              void pick(t.id, e.target.files);
-                              e.target.value = "";
-                            }}
-                          />
-                        </label>
-                      ))}
-                    {/* Tour 64 : téléphone couché, la barre du bas n'est plus collée ; la photo refusée ne disait rien. */}
-                    {on && photoMsg && photoDe === t.id && (
-                      <p
-                        className="hidden basis-full px-4 pb-3 text-sm font-semibold text-danger [@media(max-height:520px)]:block"
-                        data-photo-refusee
-                      >
-                        {photoMsg}
-                      </p>
-                    )}
-                  </li>
+                    task={t}
+                    on={checked.has(t.id)}
+                    onToggle={toggle}
+                    shot={shots.get(t.id)}
+                    busy={busy === t.id}
+                    onPickPhoto={(id, files) => void pick(id, files)}
+                    onDropPhoto={dropShot}
+                    photoRefused={photoDe === t.id ? photoMsg : null}
+                  />
                 );
               })}
             </ul>
