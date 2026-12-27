@@ -1,10 +1,10 @@
 import { deLieu } from "@/lib/format/lieu";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Input } from "@/components/ui/primitives";
-import { dayFr, parisDay } from "@/lib/billing/calendar";
+import { addDays, dayFr, parisDay } from "@/lib/billing/calendar";
 import { OFFER_LABEL, centsLabel } from "@/lib/billing/pricing";
 import { pluriel } from "@/lib/format/pluriel";
-import type { clientBilling } from "@/lib/services/billing/billing-admin";
+import { MAX_FREE_DAYS, type clientBilling } from "@/lib/services/billing/billing-admin";
 import { INVOICE_STATUS } from "../../administration/abonnement/sections";
 import { stopNowAction, undoTransferAction } from "../abonnements/actions";
 import { CreditDialog, STATE, smallButton } from "../abonnements/parts";
@@ -26,8 +26,10 @@ export function BillingCard({
 }) {
   const a = b.account;
   const now = new Date();
+  const today = parisDay(now);
+  const freeDay = parisDay(new Date(a.freeUntil.getTime() - 1));
   const rows: [string, string][] = [
-    ["Offre", `${OFFER_LABEL[a.offer]}, gratuite jusqu'au ${dayFr(parisDay(new Date(a.freeUntil.getTime() - 1)))}`],
+    ["Offre", `${OFFER_LABEL[a.offer]}, gratuite jusqu'au ${dayFr(freeDay)}`],
     ...(b.live.length
       ? ([["Montant", `${centsLabel(b.monthlyHt)} HT par mois, ${pluriel(b.live.length, "restaurant")}`]] as [
           string,
@@ -168,7 +170,15 @@ export function BillingCard({
               <label htmlFor="pf-free-until" className="mb-1 block text-xs font-medium text-muted">
                 Gratuit jusqu&apos;à la fin du mois de cette date
               </label>
-              <Input id="pf-free-until" name="until" type="date" required />
+              <Input
+                id="pf-free-until"
+                name="until"
+                type="date"
+                required
+                min={today}
+                max={addDays(today, MAX_FREE_DAYS)}
+                defaultValue={freeDay > today ? freeDay : today}
+              />
               <AdminCodeField id="pf-free-code" />
             </ActionForm>
           </AdminDialog>

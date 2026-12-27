@@ -85,9 +85,14 @@ function beforeOpenQuote(v: string): string {
 const capital = (v: string) => v.charAt(0).toUpperCase() + v.slice(1);
 
 const SHORT = 140;
+/** Une parenthèse restée ouverte après la coupe s'en va avec ce qu'elle disait. */
+function closed(v: string): string {
+  const open = v.lastIndexOf("(");
+  return open > 0 && !v.includes(")", open) ? v.slice(0, open).trimEnd() : v;
+}
 /** Pour une liste : ce qu'est la table, sans l'explication qui suit le deux-points, coupée à un mot si elle reste longue. */
 export function shortRole(role: string): string {
-  const v = role.split(/ [:;] /)[0]!.replace(/\.$/, "");
+  const v = closed(role.split(/ [:;] /)[0]!).replace(/\.$/, "");
   return v.length <= SHORT ? v : `${v.slice(0, SHORT).replace(/[\s,;(]+\S*$/, "")}…`;
 }
 
