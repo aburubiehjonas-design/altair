@@ -10,6 +10,7 @@ import {
   formatEUR,
   BENCHMARKS,
 } from "@/lib/finance";
+import { trimestre } from "@/lib/ialtair/periode-commun";
 import { addDaysIso, monthOf } from "@/lib/reports/period";
 import { hasPermission } from "@/lib/auth/permissions";
 import { pluriel } from "@/lib/format/pluriel";
@@ -450,6 +451,60 @@ async function resultatParMois(d: Demande): Promise<Bloc> {
   });
 }
 
+/** « Le trimestre le moins rentable ? » : les trimestres finis de l'année sont classés, celui en cours est seulement montré. */
+async function resultatParTrimestre(d: Demande): Promise<Bloc> {
+  // « Par trimestre en 2025 » : l'année dite, et non le trimestre en cours.
+  const lue = lirePeriode(d.texte.replace("par trimestre", ""), d.today);
+  const p = lue && addDaysIso(lue.period.from, 180) <= lue.period.to ? lue : lirePeriode("cette annee", d.today)!;
+  const mois = moisDe(p);
+  const groupes = [...new Set(mois.map((m) => trimestre(m.from).from))].map((from) => trimestre(from));
+  const lus = await Promise.all(
+    groupes.map(async (t) => {
+      const fini = t.from >= p.period.from && t.to <= p.period.to;
+      const n = Math.floor((Number(t.from.slice(5, 7)) - 1) / 3) + 1;
+      return {
+        nom: `${n === 1 ? "1er" : `${n}e`} trimestre ${t.from.slice(0, 4)}`,
+        fini,
+        r: await getOperatingResult(d.ctx, d.ids, { from: t.from, to: t.to < p.period.to ? t.to : p.period.to }),
+      };
+    }),
+  );
+  const connus = lus.filter(({ r }) => !absent(r.operatingResult) && !absent(r.revenueHt));
+  // Sans ses achats, un trimestre paraît toujours meilleur : il n'est pas classé.
+  const rang = connus
+    .filter((x) => x.fini && !achatsIncomplets(x.r))
+    .sort((a, b) => Money.of(b.r.operatingResult.value!).compare(Money.of(a.r.operatingResult.value!)));
+  const dit = (x: (typeof connus)[number]) => `${x.nom} (${valeur(x.r.operatingResult)})`;
+  const flous = connus.filter(({ r }) => douteux(r)).length;
+  return blocChiffres("resultat", d, p, {
+    titre: "Résultat estimé par trimestre",
+    texte:
+      rang.length > 1
+        ? `Le plus rentable : ${dit(rang[0]!)}. Le moins rentable : ${dit(rang.at(-1)!)}.`
+        : "Il n'y a pas assez de trimestres finis et complets pour les comparer.",
+    chiffres: [],
+    certitude: rang.length < 2 ? "absente" : flous ? "partielle" : "sure",
+    sources: connus[0]?.r.operatingResult.sources,
+    ...(connus.length
+      ? {
+          tableau: {
+            colonnes: ["Trimestre", "CA HT", "Résultat estimé"],
+            nombres: [1, 2],
+            lignes: connus.map((x) => [
+              `${x.nom}${x.fini ? "" : " (incomplet)"}`,
+              valeur(x.r.revenueHt),
+              valeur(x.r.operatingResult),
+            ]),
+          },
+        }
+      : {}),
+    aSavoir: [
+      "Estimation de gestion d'ALTAIR, avant impôt sur les bénéfices. Votre comptabilité officielle reste Pennylane.",
+    ],
+    liens: [{ href: "/finance/resultat", label: "Voir le résultat" }],
+  });
+}
+
 /**
  * Les restaurants qui ont des ventes jour par jour. Un restaurant dont le chiffre d'affaires vient du comptable, au mois, n'apporte
  * que ses charges à chaque journée : tous les jours semblaient en perte (C19-284).
@@ -735,6 +790,7 @@ export const resultat: Reponseur = async (d) => {
     (/evolu/.test(d.texte) && !!d.periode && moisDe(d.periode).length > 1)
   )
     return resultatParMois(d);
+  if (/(?<= |^)par trimestre(?= |$)/.test(d.texte)) return resultatParTrimestre(d);
   if (/(?<= |^)(?:quels? jours?(?! du mois)|(?:meilleur|pire) jour|chaque jour de la semaine)(?= |$)/.test(d.texte))
     return resultatParJour(d);
   const sortes = deuxSortesDeJours(d.texte);

@@ -181,6 +181,33 @@ export const pannes: Reponseur = async (d) => {
     });
   }
   const lus = visees.length ? visees : toutes;
+  // « Depuis quand le four est en panne ? » : sa date, ou l'aveu qu'aucune panne n'est notée pour lui.
+  const depuis = /^quels equipements sont en panne (.+)$/.exec(d.texte)?.[1];
+  if (depuis) {
+    const frigo = /^(?:frigo|refrig)/;
+    const cherches = depuis.split(" ").filter((m) => m.length > 2);
+    const siens = toutes.filter(({ x }) =>
+      normaliser(x.equipmentName)
+        .split(" ")
+        .some((m) =>
+          cherches.some((c) => m.replace(/s$/, "") === c.replace(/s$/, "") || (frigo.test(c) && frigo.test(m))),
+        ),
+    );
+    return blocChiffres("pannes", d, null, {
+      titre: "Date d'une panne",
+      texte: siens.length
+        ? siens
+            .slice(0, LIGNES_MAX)
+            .map(({ s, x }) => `${avecSite(s.name, x.equipmentName)} : panne signalée le ${jourDe(x.reportedAt)}.`)
+            .join(" ")
+        : `Aucune panne en cours n'est signalée pour « ${depuis} » : je ne connais pas sa date. Signalez-la dans « Pannes et entretien » pour garder l'historique.`,
+      chiffres: [],
+      certitude: siens.length ? "sure" : "absente",
+      sources: ["Administratif › pannes signalées"],
+      aSavoir: ["La date est celle du signalement dans ALTAIR, pas toujours celle de la panne."],
+      liens,
+    });
+  }
   const arret = lus.filter(({ x }) => x.severity === "bloquant").length;
   return blocChiffres("pannes", d, null, {
     titre: "Matériel en panne",

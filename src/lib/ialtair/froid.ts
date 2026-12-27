@@ -422,6 +422,9 @@ const VOLAILLE_OU_PORC =
   /(?<= |^)(?:poulets?|poulardes?|chapons?|volailles?|dindes?|dindonneaux?|pintades?|cailles?|coquelets?|nuggets?|tenders?|porcs?|cochons?|echine|travers|saucisses?|merguez)(?= |$)/;
 const PLAT_CHAUD =
   /(?<= |^)(?:soupes?|sauces?|riz|gratins?|plats? (?:chauds?|du jour|cuisines?)|ragouts?|bouillons?|puree|pates|lasagnes?|couscous|bain marie|frites?|veloutes?|potages?|legumes?|quiches?|pizzas?|omelettes?|tajines?|blanquettes?|currys?|chilis?|tourtes?|croques?(?: monsieur| madame)?)(?= |$)/;
+/** Un plat déjà cuit et tenu au chaud : 63 °C au moins, ce n'est plus une cuisson (CA15-176). */
+const TENU_AU_CHAUD =
+  /(?<= |^)(?:bain marie|buffet(?! froid)|(?:au|sur le) passe|etuve|vitrine chaude|(?:sous la )?lampe|(?:tenue?s?|gardee?s?|maintenue?s?|reste\w*) (?:au )?chaude?s?)(?= |$)/;
 const RECHAUFFER = /(?<= |^)(?:rechauff\w*|(?:remise|remettre|remet\w*) en temperature)(?= |$)/;
 const HAUT = 63;
 
@@ -432,7 +435,9 @@ const mesureDite = (texte: string) =>
   /(?<= )(?:(?:sort\w*|monte\w*|affiche\w*|est|sont) (?:\w+ ){0,3}?(?:a )?|atteint |atteignent )([4-9]\d(?:,\d)?)(?:$| (?:je|on) (?:sers|sors|envoie|peux (?:servir|envoyer|sortir)|arrete)(?= |$)| (?:c est|ca est|est ce que c est) (?:bon|cuit|assez|ok|suffisant)(?= |$)| (?:ca va|ok|bon)(?= |$)| dans (?:le|la|les|l|mon|ma|mes) )/.exec(
     texte,
   )?.[1] ??
-  /(?<= )a ([4-9]\d(?:,\d)?) (?:au|dans le) bain marie(?= |$)/.exec(texte)?.[1] ??
+  /(?<= )a ([4-9]\d(?:,\d)?) (?:au|sur le|dans le|en|sous la|dans la) (?:bain marie|buffet|passe|etuve|service|lampe|vitrine chaude)(?= |$)/.exec(
+    texte,
+  )?.[1] ??
   null;
 
 const SAIGNANT = /(?<= |^)(?:saignante?s?|bleue?s?|rosee?s?)(?= |$)/;
@@ -515,12 +520,13 @@ function plutotChaud(ecrit: string): Definition | null | undefined {
   const lu = mesureDite(texte);
   const t = lu ? toDecimal(lu.replace(",", ".")) : null;
   // « Mon poulet rôti est à 68 degrés, je sers ? » : à plus de 40 °C, ce n'est plus un produit gardé au froid.
-  const cuire = !rechauffer && (cuisson || (viande && !!t?.gte(40) && !AU_FROID.test(texte)));
-  if (lu && t && (cuire || rechauffer || PLAT_CHAUD.test(texte)) && !MESURE.test(texte)) {
+  const tenu = !!t?.gte(40) && TENU_AU_CHAUD.test(texte) && !/(?<= |^)(?:cru\w*|cuire|cuisson)(?= |$)/.test(texte);
+  const cuire = !rechauffer && !tenu && (cuisson || (viande && !!t?.gte(40) && !AU_FROID.test(texte)));
+  if (lu && t && (cuire || rechauffer || tenu || PLAT_CHAUD.test(texte)) && !MESURE.test(texte)) {
     // À moins de 20 °C, on parle d'un plat froid : les autres règles répondent.
     if (t.lt(20)) return undefined;
     const vu = formatTemperature(lu.replace(",", "."));
-    const hache = HACHE.test(texte) && !BLANCHE.test(texte);
+    const hache = !tenu && HACHE.test(texte) && !BLANCHE.test(texte);
     // Volaille et porc : 70 °C à cœur, la même valeur que dans les autres réponses (CA15-171).
     if (cuire && VOLAILLE_OU_PORC.test(texte) && !PLAT_CHAUD.test(texte))
       return {

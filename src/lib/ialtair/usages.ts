@@ -3421,14 +3421,17 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:clients?|clientes?|enfant|convive)(?: \\w+)? (?:est tombee?(?! d accord)|(?:a|vient de) (?:gliss\\w+|chut\\w+|tomber|fait un malaise)|s est (?:\\w+ )?(?:coupee?|brulee?|blessee?|fait mal|evanouie?))",
+        "(?:clients?|clientes?|enfant|convive)(?: \\w+)? (?:est tombee?(?! (?:d accord|amoureu\\w*))|(?:a|vient de) (?:gliss\\w+|chut\\w+|tomber|fait un malaise)|s est (?:\\w+ )?(?:coupee?|brulee?|blessee?|fait mal|evanouie?|ebouillantee?|ouverte?))",
       ),
     ],
-    sauf: mots("combien|qui|liste"),
+    // « Qui appeler ? » demande un numéro, et non une liste (CA15-177).
+    sauf: mots(
+      "combien|(?<!(?:appelle|appeler|previens|prevenir|contacte|contacter) )qui(?! (?:appeler|j appelle|appelle|on appelle|appelle t on|je dois appeler|dois je appeler|faut il appeler|il faut appeler|prevenir|je previens|contacter|je contacte)(?= |$))|liste",
+    ),
     dit: {
       titre: "Un client blessé",
       texte:
-        "Occupez-vous d'abord de la personne, et appelez le 15 ou le 18 si c'est grave. Une brûlure se refroidit tout de suite à l'eau tempérée ; une plaie qui saigne se presse avec un linge propre. Notez ensuite l'heure, le lieu, ses coordonnées et celles des témoins, et prenez une photo. Prévenez votre assurance responsabilité civile sans attendre, puis corrigez la cause (sol mouillé, marche, plat trop chaud).",
+        "Occupez-vous d'abord de la personne, et appelez le 15, le 18 ou le 112 si c'est grave. Une brûlure se refroidit tout de suite à l'eau tempérée ; une plaie qui saigne se presse avec un linge propre. Notez ensuite l'heure, le lieu, ses coordonnées et celles des témoins, et prenez une photo. Prévenez votre assurance responsabilité civile sans attendre, puis corrigez la cause (sol mouillé, marche, plat trop chaud).",
     },
   },
   {
@@ -3453,16 +3456,16 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "accidents? (?:d[eu] travail|au travail|en cuisine)|(?:salariee?|serveu\\w+|cuisini\\w+|cuistots?|barmaids?|barmans?|pizzaiolos?|patissi\\w+|livreurs?|runners?|managers?|seconde?|gars|commis|plongeu\\w+|chef|equipier|quelqu un|employee?)(?: \\w+)? (?:s est|a ete) (?:\\w+ )?(?:coupee?|brulee?|blessee?|fait mal|tordue?|ouverte?|entaillee?|cassee?|foulee?|electrocutee?)|(?:salariee?|serveu\\w+|cuisini\\w+|cuistots?|barmaids?|barmans?|pizzaiolos?|patissi\\w+|livreurs?|runners?|managers?|seconde?|gars|commis|plongeu\\w+|chef|equipier|equipiere|quelqu un|employee?|apprentie?|extra)(?: \\w+)? (?:est tombee?(?! (?:malade|enceinte|d accord|sur))|(?:a|vient de) (?:gliss\\w+|chut\\w+|tomber|fait un malaise|recu un choc)|s est (?:ouverte?|evanouie?|electrocutee?|coincee?|cassee?|foulee?))|est tombee? (?:en cuisine|en salle|au travail|dans l escalier)",
+        "accidents? (?:d[eu] travail|au travail|en cuisine)|(?:salariee?|serveu\\w+|cuisini\\w+|cuistots?|barmaids?|barmans?|pizzaiolos?|patissi\\w+|livreurs?|runners?|managers?|seconde?|gars|commis|plongeu\\w+|chef|equipier|quelqu un|employee?)(?: \\w+)? (?:s est|a ete) (?:\\w+ )?(?:coupee?|brulee?|blessee?|fait mal|tordue?|ouverte?|entaillee?|cassee?|foulee?|electrocutee?|ebouillantee?)|(?:salariee?|serveu\\w+|cuisini\\w+|cuistots?|barmaids?|barmans?|pizzaiolos?|patissi\\w+|livreurs?|runners?|managers?|seconde?|gars|commis|plongeu\\w+|chef|equipier|equipiere|quelqu un|employee?|apprentie?|extra)(?: \\w+)? (?:est tombee?(?! (?:malade|enceinte|d accord|sur))|(?:a|vient de) (?:gliss\\w+|chut\\w+|tomber|fait un malaise|recu un choc)|s est (?:ouverte?|evanouie?|electrocutee?|ebouillantee?|coincee?|cassee?|foulee?))|est tombee? (?:en cuisine|en salle|au travail|dans l escalier)",
       ),
     ],
     sauf: mots(
-      "chiffres?|ventes?|delais?|combien|quels?(?! (?:papiers?|documents?))|quelles?(?! (?:sont les )?(?:demarches?|formalites?))|liste|qui|nombre|dernier",
+      "chiffres?|ventes?|delais?|combien|quels?(?! (?:papiers?|documents?|numeros?))|quelles?(?! (?:sont les )?(?:demarches?|formalites?))|liste|(?<!(?:appelle|appeler|previens|prevenir|contacte|contacter) )qui(?! (?:appeler|j appelle|appelle|on appelle|appelle t on|je dois appeler|dois je appeler|faut il appeler|il faut appeler|prevenir|je previens|contacter|je contacte)(?= |$))|nombre|dernier",
     ),
     dit: {
       titre: "Accident au travail",
       texte:
-        "Soignez d'abord : si c'est grave, appelez le 15 ou le 18. Une brûlure se refroidit tout de suite à l'eau tempérée ; une plaie qui saigne se presse avec un linge propre. Déclarez ensuite l'accident dans les 48 heures sur net-entreprises.fr, hors dimanches et jours fériés, et remettez la feuille d'accident au salarié. Une petite blessure sans arrêt ni soins payés par la Sécurité sociale peut se noter au registre des accidents bénins, s'il est tenu dans les règles. Source : Assurance Maladie.",
+        "Soignez d'abord : si c'est grave, appelez le 15, le 18 ou le 112. Une brûlure se refroidit tout de suite à l'eau tempérée ; une plaie qui saigne se presse avec un linge propre. Déclarez ensuite l'accident dans les 48 heures sur net-entreprises.fr, hors dimanches et jours fériés, et remettez la feuille d'accident au salarié. Une petite blessure sans arrêt ni soins payés par la Sécurité sociale peut se noter au registre des accidents bénins, s'il est tenu dans les règles. Source : Assurance Maladie.",
       page: { href: "/administratif/securite", label: "Ouvrir le registre de sécurité" },
       source: {
         label: "Assurance Maladie, accident du travail : les démarches de l'employeur",
@@ -4105,6 +4108,39 @@ const USAGES: readonly RegleDite[] = [
         label: "Entreprendre.Service-Public, DUERP",
         url: "https://entreprendre.service-public.gouv.fr/vosdroits/F35360",
       },
+    },
+  },
+  // « Ma paie est fausse », « il y a une erreur sur une fiche de paie » : quoi vérifier, et non la masse salariale.
+  {
+    si: [
+      mots("paies?|(?:fiches?|bulletins?) de (?:paie|salaire)s?|bulletins?"),
+      mots(
+        "(?:est|sont|etait) (?:\\w+ )?(?:fausse?s?|pas (?:bonne?s?|juste?s?|correcte?s?)|incorrecte?s?)|erreurs?|se trompe\\w*|trompee?",
+      ),
+    ],
+    sauf: mots("combien|qui|liste|export\\w*|anomalies?|quels?|quelles?"),
+    dit: {
+      titre: "Une erreur sur une fiche de paie",
+      texte:
+        "Comparez d'abord les heures, les absences et les primes de la fiche de paie avec celles validées dans ALTAIR. Demandez ensuite la correction à la personne qui fait vos paies, avec le mois et la ligne en cause. S'il manque de l'argent au salarié, versez-le sans attendre la paie suivante. ALTAIR prépare les heures, il ne calcule pas la fiche de paie.",
+      page: { href: "/planning?vue=heures", label: "Voir les heures" },
+      certitude: "partielle",
+    },
+  },
+  // « Le pain est arrivé en retard ce matin » : un produit reçu, et non un salarié.
+  {
+    si: [
+      mots(
+        "(?:le |la |les |l |mon |ma |mes )(?:pains?|viandes?|poissons?|legumes?|fruits|lait|cremerie|epicerie|boissons?|bieres?|vins?|marchandises?|colis|surgeles?|produits frais|livraison|commande|linge|glace|glacons?) (?:est |sont |a ete |ont ete )?(?:arrivee?s?|livree?s?|recue?s?) (?:\\w+ ){0,2}(?:en retard|trop tard|tard)",
+      ),
+    ],
+    sauf: mots("quels?|quelles?|combien|qui|facture|souvent|est ce que|liste"),
+    dit: {
+      titre: "Une livraison arrivée en retard",
+      texte:
+        "Notez l'heure d'arrivée et le retard sur le bon de livraison, avant de signer. Pour la viande, le poisson et les produits frais, mesurez la température avant de ranger : un camion en retard a pu chauffer. Si vous avez perdu des ventes, écrivez-le au fournisseur le jour même. Si cela se répète, demandez une heure limite de livraison par écrit.",
+      page: { href: "/achats/commandes", label: "Voir les commandes" },
+      certitude: "partielle",
     },
   },
   {

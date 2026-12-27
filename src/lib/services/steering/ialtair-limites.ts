@@ -750,6 +750,13 @@ export const LIMITES: readonly {
       "Je n'ai pas les prix du matériel. Demandez deux ou trois devis, puis demandez-moi « Combien de ventes pour payer 3 000 € ? » avec le montant pour savoir s'il se rembourse vite.",
   },
   {
+    mots: /(?<= |^)(?:mois|annee|periode|trimestre) (?:ou |que )?(?:\w+ ){0,4}(?:embauche\w*|recrute\w*)(?= |$)|(?<= |^)(?:embauches|recrutements|departs) (?:par|chaque) (?:mois|an|annee)(?= |$)/,
+    titre: "Embauches par mois",
+    texte:
+      "Je ne compte pas les embauches mois par mois. Demandez-moi « Combien de salariés j'ai ? » pour l'équipe d'aujourd'hui ; les dates d'entrée sont sur les fiches.",
+    lien: { href: "/equipe", label: "Ouvrir l'équipe" },
+  },
+  {
     mots: /(?<= |^)(?:contester|litige|reclamer sur|refuser de payer) (?:\w+ ){0,3}(?:factures?|livraisons?)(?= |$)/,
     titre: "Contester une facture",
     texte:

@@ -1092,7 +1092,7 @@ const SUITES: readonly Suite[] = [
   // « Combien de CDD ? », puis « ils finissent quand ? ».
   {
     mots: seule(
-      "(?:ils?|elles?|ca|leurs? contrats?) (?:finit|finissent|se terminent?|s arretent?|partent) quand|jusqu a quand",
+      "(?:et )?(?:(?:ils?|elles?|ca|leurs? contrats?) (?:finit|finissent|se terminent?|s arretent?|partent) quand|jusqu a quand|quand (?:est ce qu )?(?:(?:ils?|elles?) )?(?:finissent|finit|se terminent?|s arretent?|partent)(?: (?:ils?|elles?))?|(?:quelle est )?(?:la |leur )?date de fin)",
     ),
     apres: ["equipe_jour", "personnel"],
     dite: /(?<= |^)(?:cdd|contrats?|apprentis?|extras?|stagiaires?)(?= |$)/,
@@ -1535,6 +1535,70 @@ const SUITES: readonly Suite[] = [
     ),
     apres: ["compte_rendu", ...VENTES],
     question: avec("pourquoi le ca"),
+  },
+  // « Combien j'ai gagné hier ? », « et avant-hier ? », puis « pourquoi cette différence ? » : les ventes des deux jours.
+  {
+    mots: seule(
+      "(?:et )?(?:pourquoi|comment ca se fait)(?: (?:une |cette |la |cet |l |ce )?(?:telle )?(?:difference|ecart|hausse|baisse)|(?: une)? si grosse difference)|(?:d ou vient|qu est ce qui explique) (?:la |cette |l |cet )?(?:difference|ecart|hausse|baisse)",
+    ),
+    apres: ["resultat"],
+    question: (a) =>
+      a.quand && a.avantCelle
+        ? `ca de ${duMois(a.quand)} par rapport a ${sansDe(a.avantCelle)}`.replace("de de ", "de ")
+        : null,
+  },
+  // « Si j'augmente le café de 20 centimes », puis « ça me rapporte combien par an ? » : le même calcul.
+  {
+    mots: seule(
+      "(?:et )?(?:ca |cela )?(?:me |nous )?(?:rapporte|rapporterait|rapportera|ferait|fait|donne|donnerait) combien (?:par|sur|en) (?:un |1 )?an(?:nee)?|(?:et )?(?:par|sur) (?:un |1 )?an(?: (?:ca |cela )?(?:me |nous )?(?:fait|rapporte|donne) combien)?",
+    ),
+    apres: ["ca"],
+    dite: /(?<= |^)(?:si (?:je|j|on) )?(?:augmente|baisse|monte|diminue)r? .*\d.* ?(?:centimes?|cts?|euros?|€)(?= |$)/,
+    ecrite: true,
+    question: (a) => `${a.question.replace(/ par an$/, "")} par an`,
+  },
+  // « Le mardi, ça vaut le coup ? », puis « et sans le personnel ? » : le même jour, sans le coût de l'équipe.
+  {
+    mots: seule(
+      "(?:et )?(?:sans|hors|si j enleve|sans compter) (?:le |les |l |la )?(?:personnel|equipe|salaires?|masse salariale)",
+    ),
+    apres: ["ventes_detail"],
+    dite: /(?<= |^)(?:ouvr\w+|ferm\w+|vaut)(?= |$)/,
+    question: (a) => {
+      const jour = JOURS.find((j) => new RegExp(`(?<= |^)${j}s?(?= |$)`).test(a.derniere ?? a.question));
+      return jour ? `ca vaut le coup d ouvrir le ${jour} avant le cout de l equipe` : null;
+    },
+  },
+  // « Qui a le plus d'heures sup ? », puis « je lui paye combien en plus ? » : les majorations.
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )(?:lui |leur |les |la |le )?(?:paye|paie|dois) (?:lui |leur )?(?:payer )?combien(?: (?:en plus|de plus|pour ca))?|(?:et )?(?:c est|elles sont|ils sont) payee?s? combien",
+    ),
+    apres: ["absences", "personnel"],
+    dite: /(?<= |^)(?:heures? sup\w*|supplementaires?)(?= |$)/,
+    ecrite: true,
+    question: () => "combien sont payees les heures sup",
+  },
+  // « C'est quand la prochaine livraison ? », puis « elle contient quoi ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:elle |il |elles |ca )?(?:contient|contiennent|comprend) quoi|(?:et )?(?:il )?y a quoi dedans|(?:et )?(?:qu est ce qu |quoi )(?:il )?y a dedans",
+    ),
+    apres: ["livraisons"],
+    question: () => "que contient la livraison attendue",
+  },
+  // « Le prix du beurre a augmenté ? », puis « chez qui il est moins cher ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:chez|avec) (?:qui|quel fournisseur) (?:est ce que )?(?:c est|il est|elle est|est ce|est il|je le trouve|je l ai) (?:le |la )?moins cher|(?:et )?(?:qui|quel fournisseur) (?:est |le vend )?(?:le )?moins cher",
+    ),
+    question: (a) => {
+      const produit =
+        /(?<= |^)prix (?:du|de la|des|de l|de|d) ([a-z]{3,}(?: [a-z]{3,})??)(?= (?:a|ont|est|sont|en|depuis|monte|baisse|augmente)(?= |$)|$)/.exec(
+          a.derniere ?? "",
+        )?.[1];
+      return produit ? `quel fournisseur est le moins cher pour ${produit}` : null;
+    },
   },
   // « Qui travaille demain ? », puis « ça fait combien d'heures ? ».
   {
@@ -2174,6 +2238,22 @@ const APRES_UNE_REGLE: readonly {
   dite: RegExp;
   question: string | ((m: RegExpExecArray, derniere: string) => string);
 }[] = [
+  // « La caisse ne correspond pas aux ventes », puis « il manque combien ? » : l'argent, et non le stock.
+  {
+    mots: seule(
+      "(?:et )?(?:il |ca )?manque combien|(?:et )?combien (?:il |ca )?(?:me )?manque|(?:l |quel )?ecart (?:est )?de combien|de combien",
+    ),
+    dite: /(?<= |^)(?:caisse|tiroir|cloture)(?= |$)/,
+    question: "la caisse est juste",
+  },
+  // « Je veux licencier un cuisinier », puis « ça me coûte combien ? » : pas la masse salariale.
+  {
+    mots: seule(
+      "(?:et )?(?:ca |cela )?(?:me |nous )?(?:va |vais )?(?:coute|couter|coutera|couterait) combien|(?:et )?combien (?:est ce que )?(?:ca |cela )(?:me |nous )?(?:va )?(?:coute|couter|coutera|couterait)|(?:et )?je (?:lui )?dois (?:lui )?(?:payer |verser |donner )?(?:combien|quoi)",
+    ),
+    dite: /(?<= |^)(?:licenci\w*|virer|renvoyer)(?= |$)/,
+    question: "combien coute un licenciement",
+  },
   // « Lou me demande une augmentation », puis « de 100 euros par mois, ça me coûte combien ? ».
   {
     mots: seule(

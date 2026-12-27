@@ -45,6 +45,11 @@ const NOTIONS: readonly Notion[] = [
   },
   // « Et hier à la même heure ? » : la journée entière n'est pas la même chose.
   { mots: mot("(?:a la )?meme heure"), repris: /(?<= |^)(?:heures?|\d+ ?h)(?= |$)/, dit: true },
+  // « Quel mois j'ai le plus embauché ? » : les ventes par mois ne parlent pas d'embauches.
+  {
+    mots: /(?<= |^)(embauch\w*|recrut\w*)(?= |$)/,
+    repris: /embauch|recrut|contrat|equipe|salari|arrivee|personnel|dpae|financer|planning|horaire/,
+  },
   // « Qui finit à minuit demain ? » : la liste de l'équipe ne le dit que si un horaire va jusque-là.
   { mots: mot("minuit"), repris: /minuit|(?<= |^)(?:00|24) ?(?:h|00)/ },
   { mots: mot("couverts?"), repris: /couvert|reserv|table/, dit: true },

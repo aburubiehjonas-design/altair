@@ -1017,6 +1017,54 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
     ),
     (m) => `si ${m[1]} ${m[2]} passe a ${m[3]} euros`,
   ],
+  // « Quelle est ma charge la plus lourde ? » : les charges, et non les ventes par service.
+  [
+    /^(?:quelle? (?:est|sont)|c est quoi|dis moi) (?:la |ma |mes |les |notre |nos )?(?:charge|depense|cout)s? (?:la |le |les )?plus (?:lourde?s?|grosse?s?|elevee?s?|importante?s?|forte?s?)( .+)?$/,
+    (m) => `plus grosses charges${m[1] ?? ""}`,
+  ],
+  // « Je veux augmenter le café de 20 centimes » : le même calcul que « si j'augmente… ».
+  [
+    /^(?:je (?:veux|voudrais|vais|pense|compte|souhaite)|on (?:veut|va|voudrait)|j aimerais|j ai envie d|j envisage d|et si j)(?: e)? ?(augmenter|baisser|monter|diminuer) ((?:le |la |les |l |mon |ma |mes )(?:prix (?:du |de la |de l |des )?)?[a-z]{3,}(?: [a-z]{2,}){0,2}?) (de|d) (\d{1,3}(?:,\d{1,2})? ?(?:centimes?|cts?))$/,
+    (m) => `si je ${m[1]!.replace(/r$/, "")} ${m[2]} ${m[3]} ${m[4]}`,
+  ],
+  // « Mon chiffre est bon ce mois-ci ? » : bon par rapport à quoi, sinon ce n'est qu'un montant.
+  [
+    /^(?:est ce que )?(?:mon |le |notre )(?:chiffre(?: d affaires?)?|ca) (?:(?:d |de )?(hier|avant hier) )?(?:est|etait|a ete)(?: il)? (?:bon|correct|normal|bien|mauvais|pas mal)(?: (hier|avant hier|ce mois ci|cette semaine|cette annee|en [a-z]+))?$/,
+    (m) => {
+      const jour = m[1] ?? (/hier/.test(m[2] ?? "") ? m[2] : undefined);
+      return jour ? `${jour} est normal` : `ca ${m[2] ?? "ce mois ci"} par rapport a l an dernier`;
+    },
+  ],
+  // « Combien coûte le personnel ce mois-ci ? » : la masse salariale, et non toutes les charges.
+  [
+    /^combien (?:me |nous |m a |nous a )?(?:coute|coutent|a coute|ont coute) (?:le |mon |notre |l |les |mes )(?:personnel|equipe|salaries|salaires)( (?:ce|cette|le|la|en|depuis|hier|du) ?.*)?$/,
+    (m) => `masse salariale${m[1] ?? ""}`,
+  ],
+  // « Le four n'est pas assez chaud » : l'appareil, et non un plat à mesurer.
+  [
+    /^(?:le |mon |notre )(four|piano|grill|friteuse|plancha)(?: ne| n)? est (?:pas|plus) (?:assez )?chaud$/,
+    (m) => `le ${m[1]} ne chauffe plus`,
+  ],
+  // « Yanis veut poser sa semaine en février » : ce qu'il lui reste de congés, avant de répondre.
+  [
+    /^(?!(?:on|je|tu|il|elle|qui|equipe|client|cliente|salarie|salariee|serveur|serveuse|cuisinier|cuisiniere|chef|apprenti|fournisseur)(?= ))([a-z]{3,}) (?:veut|voudrait|demande|souhaite|aimerait|me demande)(?: a| de)? (?:poser |prendre |avoir )?(?:sa |ses |une |un |des |deux |\d+ )?(?:semaines?|jours?)?(?: (?:de |d )?(?:conges?|vacances|repos))?(?: .*)?(?<=(?:poser|prendre|conges?|vacances)(?: .*)?)$/,
+    (m) => `solde de conges de ${m[1]}`,
+  ],
+  // « Mon meilleur 14 juillet » : ce jour-là, face à l'an dernier.
+  [
+    /^(?:quel (?:a ete |est |etait )?)?(?:mon |le |notre )?(?:meilleur|plus (?:gros|fort)) ((?:1er|\d{1,2}) (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre))$/,
+    (m) => `ca du ${m[1]} par rapport a l an dernier`,
+  ],
+  // « Le trimestre le moins rentable » : le résultat de chaque trimestre.
+  [
+    /^(?:quel (?:est |a ete )?)?(?:le |mon |notre )?(?:trimestre (?:le |a ete le |est le )?(?:(?:plus|moins) (?:rentable|profitable)|(?:meilleur|pire) (?:resultat|benefice))|(?:meilleur|pire) trimestre (?:en |pour le |de )(?:resultat|benefice))( .+)?$|^(?:mon |le )?(?:resultat|benefice)s? (?:estime )?par trimestre( .+)?$/,
+    (m) => `resultat par trimestre${m[1] ?? m[2] ?? ""}`,
+  ],
+  // « Depuis quand le four est en panne ? » : la panne signalée, et non un prix.
+  [
+    /^depuis (?:quand|combien de temps) (?:est ce que )?(?:le |la |les |l |mon |ma |mes |notre )(.+?) (?:est |sont |ne )?(?:tombee?s? )?(?:en panne|hs|cassee?s?|marchent? (?:plus|pas))$|^(?:le |la |les |l |mon |ma |mes |notre )(.+?) (?:est |sont |ne )?(?:tombee?s? )?(?:en panne|hs|cassee?s?|marchent? (?:plus|pas)) depuis (?:quand|combien de temps)$/,
+    (m) => `quels equipements sont en panne ${m[1] ?? m[2]}`,
+  ],
   // « Quelles grosses dépenses arrivent ? » : les sorties d'argent prévues.
   [
     /^(?:quelles?|quels?|est ce que j ai (?:de |des )?|j ai (?:de |des )?|y a t il (?:de |des )?)(?: sont)?(?: (?:les|mes|nos))? ?(?:grosses?|gros|grandes?)? ?(?:depenses?|paiements?|frais|sorties?)(?: d argent)? (?:(?:qui )?(?:arrivent|arrive|vont arriver|tombent|a venir)|m attendent|bientot)(?: bientot| ce mois ci| prochainement)?$/,
@@ -1706,6 +1754,11 @@ export function relireTournure(ecrit: string): string {
     .replace(
       /^(?=.*(?<= |^)(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|noel|paques|semaine|mois|trimestre|semestre|hier|ete|hiver|printemps|automne|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week end)(?= ))(.+?) (?:par rapport a|comparee?s? a|contre) (?:(?:il y a )?(?:un|1) an avant|l (?:annee|an) (?:d avant|precedente?))$/,
       "$1 par rapport a l an dernier",
+    )
+    // « Mes ventes de novembre en 2025 » : l'année du mois, et non ce mois-ci de cette année.
+    .replace(
+      /(?<= |^)(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre) (?:en |de |d )(20\d\d)(?= |$)/g,
+      "$1 $2",
     )
     // « Le trimestre qui arrive, je fais combien ? » : une période, et non une livraison (CA15-151).
     .replace(
