@@ -27,10 +27,16 @@ export function TeamAllergens({ dishes }: { dishes: Dish[] }) {
   const [avoid, setAvoid] = useState<AllergenCode[]>([]);
   const [q, setQ] = useState("");
   const toggle = (c: AllergenCode) => setAvoid((s) => (s.includes(c) ? s.filter((x) => x !== c) : [...s, c]));
-  const list = useMemo(() => {
-    return dishes.filter((d) => trouveMots(d.name, q));
-  }, [dishes, q]);
-  const courses = [...new Set(list.map((d) => d.courseLabel))];
+  // Rangés une seule fois par nom : un allergène touché ne fait plus que regrouper les réponses (C11-134).
+  const parNom = useMemo(() => {
+    const nom = new Intl.Collator("fr");
+    return [...dishes].sort((a, b) => nom.compare(a.name, b.name));
+  }, [dishes]);
+  const list = useMemo(() => parNom.filter((d) => trouveMots(d.name, q)), [parNom, q]);
+  const courses = useMemo(() => {
+    const montres = new Set(list.map((d) => d.courseLabel));
+    return [...new Set(dishes.map((d) => d.courseLabel))].filter((c) => montres.has(c));
+  }, [dishes, list]);
   const tally = avoid.length
     ? ORDER.map((st) => [st, list.filter((d) => dishStatusFor(d, avoid) === st).length] as const)
     : [];
@@ -107,10 +113,7 @@ export function TeamAllergens({ dishes }: { dishes: Dish[] }) {
         const rows = list
           .filter((d) => d.courseLabel === c)
           .map((d) => ({ d, st: dishStatusFor(d, avoid) }))
-          .sort(
-            (a, b) =>
-              (avoid.length ? ORDER.indexOf(a.st) - ORDER.indexOf(b.st) : 0) || a.d.name.localeCompare(b.d.name, "fr"),
-          );
+          .sort((a, b) => (avoid.length ? ORDER.indexOf(a.st) - ORDER.indexOf(b.st) : 0));
         return (
           <section key={c}>
             <h2 className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-muted">{c}</h2>

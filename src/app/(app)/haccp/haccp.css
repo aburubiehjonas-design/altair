@@ -177,12 +177,14 @@
    sont dessinées qu'en arrivant dessus (« Afficher les 350 suivantes » figeait l'écran sur un téléphone modeste) ; la ligne
    dont l'annulation est ouverte est toujours dessinée, sinon son formulaire serait coupé. */
 /* `:not(li li)` : jamais les petites listes d'une ligne (photos d'une étiquette), dont la hauteur sautait au défilement. */
+[data-team-allergens] ul > li,
 [data-phone-more][data-more-tablet] ul > li:not(li li) {
   content-visibility: auto;
   contain-intrinsic-size: auto 7rem;
 }
 /* Firefox retient aussi la largeur d'une ligne passée hors écran et l'imposait à la grille : la page Laboratoire s'élargissait
    à chaque volet ouvert. La liste ne demande plus de largeur, elle prend celle de sa place (C11-127). */
+[data-team-allergens] ul,
 [data-phone-more][data-more-tablet] ul:not(li ul) {
   contain: inline-size;
 }
