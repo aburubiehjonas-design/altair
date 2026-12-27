@@ -67,6 +67,7 @@ const SANS_CONTROLE: { raison: string; fonctions: Record<string, string> }[] = [
       "feedback.ts": "notifyAltairTeam withdrawFeedback",
       "db-guard.ts": "runRegistryGuardCheck runDbGuard dbGuardCheck",
       "platform-incidents.ts": "recordIncidents",
+      "team-notice.ts": "tellTeam",
       "supervision.ts": "collectChecks",
       "product-photo-library.ts": "ecrire",
       "visibility.ts": "writePublicPage",

@@ -141,7 +141,6 @@ it("À faire : un rappel groupé en janvier et en juin, muet le reste de l'anné
       workPermitPending: false,
       medicalVisitDate: null,
       medicalVisitNextDue: null,
-      lastProfessionalReview: null,
       pendingSignatures: 0,
       cpPrevBalance: null,
       bankYearEnd: null,

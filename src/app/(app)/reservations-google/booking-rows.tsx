@@ -53,6 +53,25 @@ function steps(status: string, day: string, today: string): Step[] {
   return [];
 }
 
+/** Ce que dit la fiche du client attendu : l'allergie d'abord, puis ce qui lui fait plaisir. */
+function GuestNotes({ g }: { g: NonNullable<Row["guest"]> }) {
+  return (
+    <>
+      {g.allergies && (
+        <span className="block text-xs font-semibold text-danger" data-guest-allergies>
+          Allergies : {g.allergies}
+        </span>
+      )}
+      {g.preferences && <span className="block text-xs text-muted">Préférences : {g.preferences}</span>}
+      {g.reward && (
+        <span className="block text-xs font-medium text-success" data-guest-reward>
+          Récompense à remettre : {g.reward}
+        </span>
+      )}
+    </>
+  );
+}
+
 export function BookingRow({
   r,
   today,
@@ -94,7 +113,9 @@ export function BookingRow({
           </span>
         ) : null}
         {r.request && <span className="block text-xs text-muted">{r.request}</span>}
+        {r.guest && <GuestNotes g={r.guest} />}
       </span>
+      {r.guest?.vip && <Badge tone="accent">VIP</Badge>}
       {r.source === "google" ? <Badge tone="info">Google</Badge> : <Badge>{sourceLabel(r.source)}</Badge>}
       {(r.status !== "en_attente" || !manage) && (
         <Badge tone={TONE[r.status as keyof typeof TONE] ?? "neutral"}>{statusLabel(r.status)}</Badge>
