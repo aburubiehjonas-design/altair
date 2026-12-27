@@ -9,6 +9,7 @@
 - [x] v0.2751.0 : audit 360°, chantier 14, tours 73 à 75 : l'équipe ALTAIR prévenue des gestes des clients, étapes Google Ads à cocher, échéance des coûts annuels (C14-218 à C14-222).
 - [x] v0.2757.0 : audit 360°, chantier 13, tours 109 à 111 : adresse des liens d'invitation (C13-223), import fournisseurs mieux contrôlé (C13-224), trois essais de robustesse.
 - [x] v0.2760.0 : Aide, audit 360°, tours 87 à 89 : l'aide d'une page mène à tous ses gestes, cinq guides suivis jusqu'au bout.
+- [x] v0.2762.0 : audit 360°, chantier 03, tours 58 et 59 : « hors N prix à confirmer » sous les montants de Commandes, Réceptions, Contrôle et des commandes groupées, une seule règle pour le restaurant ouvert par le stock (C03-321 et C03-322).
 - [x] Audit 360°, chantier 04 Marketing, tour 62 (v0.2735) : jours fermés dans HACCP, sur Google et à la réservation en ligne comparés (C04-291, C04-292).
 - [x] v0.2745.0 : Aide, audit 360°, tours 84 à 86 : cinq guides sur les gestes récents, mots difficiles expliqués.
 - [x] v0.2712.0 (audit 360°, chantier 11, tours 78 et 79) : v0.2676 comparée page par page ; 416 pages avec les moteurs de Safari et de Firefox ; bas du menu caché dans Safari sur Mac corrigé.

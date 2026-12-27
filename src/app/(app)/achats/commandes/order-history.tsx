@@ -30,6 +30,8 @@ export interface OrderRowView {
   badge: { tone: Tone; label: string };
   invoiceMissing: boolean;
   amount: string;
+  /** « hors 1 prix à confirmer », ou vide. */
+  unpriced: string;
   phoneStatus: string;
 }
 
@@ -141,6 +143,7 @@ const OrderRow = memo(function OrderRow({ r, toPhoto }: { r: OrderRowView; toPho
           <p className="num font-semibold">{r.amount}</p>
           <p className="text-xs text-muted sm:hidden">{r.phoneStatus}</p>
           {r.amount !== "Vide" && <p className="hidden text-xs text-muted sm:block">HT</p>}
+          {r.unpriced && <p className="ml-auto max-w-24 text-xs text-warning">{r.unpriced}</p>}
         </div>
         <ChevronRight className="hidden h-4 w-4 text-muted sm:block" aria-hidden />
       </Link>

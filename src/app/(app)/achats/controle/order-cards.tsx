@@ -28,6 +28,9 @@ export interface OrderControlView {
   gapFromInvoice: boolean;
   ordered: string;
   received: string | null;
+  /** « hors 1 prix à confirmer », ou vide : à la réception (sinon à la commande), puis à la commande. */
+  unpriced: string;
+  orderedUnpriced: string;
   bl: {
     state: "absent" | "echec" | "lu";
     number: string | null;
@@ -147,9 +150,13 @@ const OrderCard = memo(function OrderCard({ r, canManage }: { r: OrderControlVie
         <div className={doc}>
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">Commande</p>
           <div className={DOC_BODY}>
-            <p className="num mt-1 text-sm">Commandé : {r.ordered} HT</p>
+            <p className="num mt-1 text-sm">
+              Commandé : {r.ordered} HT
+              {r.orderedUnpriced && <span className="block text-xs text-warning">{r.orderedUnpriced}</span>}
+            </p>
             <p className="num text-sm">
               Reçu : {r.received ? `${r.received} HT` : <span className="text-xs text-muted">réception à valider</span>}
+              {r.received && r.unpriced && <span className="block text-xs text-warning">{r.unpriced}</span>}
             </p>
           </div>
         </div>
@@ -159,6 +166,9 @@ const OrderCard = memo(function OrderCard({ r, canManage }: { r: OrderControlVie
               {r.received
                 ? `Commandé ${r.ordered} · reçu ${r.received} HT`
                 : `Commandé ${r.ordered} HT · réception à valider`}
+              {(r.unpriced || r.orderedUnpriced) && (
+                <span className="block text-xs text-warning">{r.unpriced || `commandé ${r.orderedUnpriced}`}</span>
+              )}
             </p>
             <p className="text-xs text-muted">
               Donnée manquante :{" "}
