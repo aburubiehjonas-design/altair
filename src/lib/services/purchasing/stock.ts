@@ -25,7 +25,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
 import { deliveredOrderOf, neverDelivered, stockEntryDate } from "@/lib/services/purchasing/stock-entry-date";
-import { DomainError } from "@/lib/errors";
+import { DomainError, isDuplicate } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class StockError extends DomainError {}
@@ -880,7 +880,7 @@ export async function validateInventory(ctx: AccessContext, id: string, dbx: DB 
       });
     });
   } catch (e) {
-    if (/inventories_validated_day_uq|duplicate key/.test(String(e) + String((e as { cause?: unknown }).cause ?? "")))
+    if (isDuplicate(e, "inventories_validated_day_uq"))
       throw new StockError("Un inventaire est déjà validé pour cet établissement à cette date.");
     throw e;
   }

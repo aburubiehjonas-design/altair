@@ -8,6 +8,8 @@
 **27/12/2026 (v0.2850.0)** : Aide, audit 360°, tours 102 à 104 : gestes d'hygiène, de stocks et de recettes rejoués au téléphone, onze guides complétés, nouveautés 0.2796 à 0.2819 ajoutées, 59 questions nouvelles.
 
 **27/12/2026 (v0.12810.0)** : Aide, audit 360°, tours 99 à 101 : une quarantaine de gestes de direction menés jusqu'à l'enregistrement, seize guides complétés, un guide nouveau (livraison reportée), une centaine de questions nouvelles.
+**27/12/2026 (v0.2852.0)** : Cybersécurité, tours 121 à 123 : pages PDF très chargées lues et converties sans ralentir le site, journaux de la base et du serveur sans donnée personnelle ni mot de passe (C13-233 à C13-236).
+**27/12/2026 (v0.2855)** : Achats, tours 67 à 70 : catégories reconnues à l'import des fiches techniques, prix de la fiche dès la première offre du fournisseur habituel, refus et imports expliqués.
 
 **27/12/2026 (v0.2818)** : Marketing, tours 72 à 74 : fusion de fiches sans perte de coordonnées, réservation rattachée au bon client après correction, anniversaire dit dans la liste des réservations.
 

@@ -8,7 +8,7 @@ import { garder } from "@/lib/web/saisie-fusion";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { groupBy, pushTo } from "@/lib/cache/memo";
-import { and, asc, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -36,7 +36,7 @@ import { purchasedQuantitiesUnchecked } from "@/lib/services/purchasing/stocks-m
 import { PRODUCT_CATEGORIES } from "@/lib/stock/inventory-groups";
 import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
 import { listEstablishments } from "@/lib/services/account/structure";
-import { DomainError } from "@/lib/errors";
+import { DomainError, isDuplicate } from "@/lib/errors";
 import { parisDate } from "@/lib/team/clock";
 
 export class SupplierOfferError extends DomainError {}
@@ -133,8 +133,6 @@ export const offerSchema = z.object({
 });
 export type OfferInput = z.input<typeof offerSchema>;
 
-const dup = (e: unknown) =>
-  /supplier_offers_active_uq|duplicate key/.test(String(e) + String((e as { cause?: unknown }).cause ?? ""));
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
 
 async function orgIsDemo(ctx: AccessContext, dbx: DB) {
@@ -238,6 +236,31 @@ export async function syncCatalogFromOfferUnchecked(tx: Tx, ctx: AccessContext, 
     createdBy: ctx.userId,
   });
   return { oldPriceHt: item.catalogPriceHt, newPriceHt: price.toFixed(6) };
+}
+
+/**
+ * Première offre du fournisseur habituel : son prix devient celui de la fiche, comme une mercuriale importée. Sans cela, les
+ * recettes et le stock restaient « Donnée manquante » alors que Commander connaissait déjà le prix (C03-335). Une seconde
+ * référence du même fournisseur ne change rien à une fiche qui a son prix.
+ */
+async function firstOfferPriceUnchecked(tx: Tx, ctx: AccessContext, offer: OfferRow) {
+  const O = schema.supplierOffers;
+  const [other] = await tx
+    .select({ price: schema.purchaseItems.catalogPriceHt })
+    .from(O)
+    .innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, O.itemId))
+    .where(
+      and(
+        eq(O.organizationId, ctx.organizationId),
+        eq(O.itemId, offer.itemId),
+        eq(O.supplierId, offer.supplierId),
+        ne(O.id, offer.id),
+        isNull(O.archivedAt),
+      ),
+    )
+    .limit(1);
+  if (other && new D(other.price ?? 0).gt(0)) return null;
+  return syncCatalogFromOfferUnchecked(tx, ctx, offer);
 }
 
 /** Historique des prix de plusieurs offres, le plus récent d'abord. */
@@ -646,18 +669,19 @@ export async function saveOffer(
         priceKind: data.priceKind,
         reason: data.priceReason,
       });
+      const catalog = await firstOfferPriceUnchecked(tx, ctx, row!);
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,
         action: "supplier_offer.create",
         entityType: "supplier_offer",
         entityId: row!.id,
-        after: row,
+        after: { ...row, ...(catalog ? { catalog } : {}) },
       });
       return row!;
     });
   } catch (e) {
-    if (dup(e))
+    if (isDuplicate(e, "supplier_offers_active_uq"))
       throw new SupplierOfferError("Ce fournisseur a déjà une offre active pour ce produit avec cette référence.");
     throw e;
   }

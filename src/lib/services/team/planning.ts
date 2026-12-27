@@ -2,6 +2,7 @@
  * Planning (lot 4, étape 2) : shifts, repos et absences, duplication et publication de semaine, contrôles HCR, compteurs.
  * Lecture : team.view. Écriture : team.manage. Toute écriture est auditée et marque la semaine « modifiée depuis publication ».
  */
+import { tellLeaveRemoved } from "@/lib/services/team/alertes-salarie";
 import { logged } from "@/lib/fallback";
 import { type ABSENCE_KIND_CODES } from "@/lib/db/value-lists";
 import { allFor } from "@/lib/db/concurrency";
@@ -533,6 +534,7 @@ export async function removeAbsence(ctx: AccessContext, id: string, dbx: DB = de
       entityId: a.a.employeeId,
       before: a.a,
     });
+    await tellLeaveRemoved(tx, ctx, a.a.employeeId, [a.a.date]);
   });
 }
 
@@ -796,6 +798,13 @@ export async function moveAbsences(
         ...(replaced.length ? { replaced } : {}),
       },
     });
+    if (!to.copy)
+      await tellLeaveRemoved(
+        tx,
+        ctx,
+        from.a.employeeId,
+        rows.map((r) => r.a.date),
+      );
     return { moved: moves.length, replaced };
   });
 }
