@@ -1,5 +1,7 @@
 # Feuille de route
 
+**27/12/2026 (v0.2759)** : Marketing, tours 66 et 67 : allergie notée sur une autre fiche du même client signalée, non-venues et carte tamponnée dans la liste des réservations, newsletter avant une fermeture.
+
 **27/12/2026 (v0.2753)** : Marketing, tours 63 à 65 : allergies, préférences et récompense du client dans la liste des réservations ; avis confié sans réponse automatique ; jours fermés de HACCP comparés à la réservation en ligne ; publicité pendant une fermeture signalée ; plats retirés hors des publications automatiques.
 **27/12/2026 (v0.2757.0)** : audit 360°, chantier 13, tours 109 à 111 : liens d'invitation toujours à l'adresse officielle (C13-223), import fournisseurs mieux contrôlé (C13-224) ; nombres impossibles, en-têtes truqués et noms piégés essayés.
 
