@@ -214,6 +214,7 @@
 - [x] Audit 360°, chantier 13, tour 53 : saisies effacées à la déconnexion (C13-142), date d'un arrêt pour accident (C13-143). v0.2139.0
 - [x] v0.2658.0 : audit 360° Sécurité, tours 72 et 73, exercices d'évacuation et salariés partis (C06-203 à C06-207).
 - [x] v0.2715.0 : audit 360° Sécurité, tours 78 et 79, équipement rendu et passages prévus dans IA.LTAIR (C06-213, C06-214).
+- [x] v0.12240.0 : audit 360° Sécurité, tours 93 à 95, passages prévus fiables, devis et dépanneurs lus par IA.LTAIR (C06-241 à C06-252).
 - [x] v0.12060.0 : audit 360° Sécurité, tours 90 à 92, règles de sécurité dans IA.LTAIR et moyens de secours dans la recherche (C06-236 à C06-240).
 - [x] v0.11900.0 : audit 360° Sécurité, tours 87 à 89, factures de réparation comptées une fois et équipements lus par IA.LTAIR (C06-227 à C06-235).
 - [x] v0.11480.0 : audit 360° Sécurité, tours 84 à 86, doublons du registre signalés et questions de matériel comprises par IA.LTAIR (C06-221 à C06-226).

@@ -31,6 +31,12 @@ import { todayParis } from "@/lib/web/scope";
 
 const PANNES = lire("pannes?");
 const SOUVENT = lire("(?:le |la )?plus (?:souvent|de pannes)|souvent|(?:combien|nombre) (?:de fois|de pannes)");
+/** « L'historique », « quelles pannes ce mois-ci ? » : les pannes signalées, et non celles en cours (C06-247). */
+const PASSEES = lire(
+  "historiques?|(?:quelles?|liste|toutes) (?:\\w+ ){0,3}pannes (?:\\w+ ){0,4}(?:hier|mois|annee|semaine|trimestre|20\\d\\d)",
+);
+/** « Quels équipements coûtent le plus cher ? » : les frais notés, et non les hausses de prix (C06-247). */
+const PLUS_CHERS = lire("quels? (?:equipements?|appareils?|machines?) (?:\\w+ ){0,4}(?:cher|cout\\w*)");
 const REPAREES = lire("reparee?s?|resolues?|terminees?");
 const EN_COURS = lire("en cours|ouvertes?|restent?|pas (?:encore )?reparee?s?|non reparee?s?|a reparer|en ce moment");
 const DEPUIS = lire("depuis (?:quand|combien de temps)");
@@ -51,13 +57,15 @@ const LISTE = lire(
   "(?:liste|quels sont|combien (?:de|d)) (?:\\w+ ){0,2}(?:equipements|appareils)|combien (?:de|d) (?:\\w+ ){1,3}(?:j ai|ai je|on a|a t on|avons nous|y a t il)|(?:j ai|on a) combien (?:de|d)",
 );
 const GRAVE = lire("bloquantes?|graves?|urgentes?|a l arret|prioritaires?");
+/** « Quel équipement est hors service ? » donnait les ventes par service (C06-250). */
+const HORS_SERVICE = lire("(?:equipements?|appareils?|machines?) (?:\\w+ ){0,3}(?:hors service|hs|a l arret)");
 const ENTRETIEN = lire("entretiens?|revisions?|revisee?s?|entretenue?s?|ramonages?|ramonee?s?");
 const REMARCHE = lire("remarche\\w*|refonctionne\\w*|(?:est|sont) (?:enfin |bien |deja )?reparee?s?");
 const QUAND = lire(
   "quand|prochaine?s?|derniere?s?|date|entretenue?s?|revisee?s?|ramonee?s?|(?:a jour|en retard)|depuis (?:quand|combien de temps)",
 );
 const REMPLACER = lire(
-  "(?:faut il|dois je|doit on|je dois|vaut mieux|faut) (?:\\w+ ){0,2}(?:remplacer|racheter|changer)",
+  "(?:faut il|dois je|doit on|je dois|vaut mieux|faut) (?:\\w+ ){0,3}(?:remplacer|racheter|changer)",
 );
 /** Une pièce se change sans remplacer l'appareil. */
 const PIECE = lire("huiles?|filtres?|joints?|ampoules?|produits?|sel|bacs?|temperature|reglages?");
@@ -117,12 +125,17 @@ export function materielDemande(t: string): Materiel | null {
   if (lire("qui (?:a|avait) (?:signale\\w*|declare\\w*)").test(t) && PANNES.test(t)) return { quoi: "signalee" };
   if (APPELER.test(t)) return { quoi: "appeler" };
   if (REMPLACER.test(t) && !PIECE.test(t)) return { quoi: "remplacer" };
-  if (PANNES.test(t) && !EN_COURS.test(t) && (SOUVENT.test(t) || REPAREES.test(t)))
+  if (
+    PANNES.test(t) &&
+    !EN_COURS.test(t) &&
+    (SOUVENT.test(t) || REPAREES.test(t) || (PASSEES.test(t) && !COUT.test(t)))
+  )
     return { quoi: "historique", reparees: REPAREES.test(t) };
-  if (COUT.test(t) && REPARATION.test(t)) return { quoi: "cout" };
+  if ((COUT.test(t) && REPARATION.test(t)) || PLUS_CHERS.test(t)) return { quoi: "cout" };
   if (LISTE.test(t) && !PANNES.test(t) && !LIVRAISON.test(t)) return { quoi: "liste" };
   if (IDENTITE.test(t) && !PANNES.test(t) && !LIVRAISON.test(t)) return { quoi: "identite" };
   if (PANNES.test(t) && GRAVE.test(t) && !REPAREES.test(t)) return { quoi: "graves" };
+  if (HORS_SERVICE.test(t)) return { quoi: "graves" };
   if (REMARCHE.test(t) && !PANNES.test(t) && !lire("quand|qui|combien").test(t)) return { quoi: "remarche" };
   if (ENTRETIEN.test(t) && QUAND.test(t) && !PANNES.test(t)) return { quoi: "service" };
   return null;
@@ -576,7 +589,7 @@ export async function repondreMateriel(e: Echange, c: Cloture, seulementSecours 
               : m.quoi === "liste"
                 ? await inventaire(e, sites)
                 : ((await fiches(e, sites, m.quoi)) ??
-                  (m.quoi === "cout" && REPARATIONS.test(l.texte) && !typeEcrit(l.texte)
+                  (m.quoi === "cout" && (REPARATIONS.test(l.texte) || PLUS_CHERS.test(l.texte)) && !typeEcrit(l.texte)
                     ? await depenses(e, sites)
                     : null));
   if (!lu) return null;

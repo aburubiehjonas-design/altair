@@ -26,7 +26,7 @@ const ETAT = lire(
 const ACTIONS = lire("actions? (?:\\w+ ){0,3}prevention|preventions? (?:\\w+ ){0,3}(?:en retard|a faire)");
 const SECOURISTES = lire("secouristes?|sst");
 const FORMATIONS = lire(
-  "(?:formations?|formee?s?) (?:\\w+ ){0,4}(?:incendie|secours|securite|evacuation|electriques?|secourisme)|habilitations? electriques?",
+  "(?:formations?|formee?s?) (?:\\w+ ){0,4}(?:incendie|secours|securite|evacuation|electriques?|secourisme|extincteurs?)|habilitations? electriques?",
 );
 const A_REFAIRE = lire("qui (?:doit|doivent) (?:re\\w+)|(?:a|en) (?:renouveler|retard)|perimee?s?|expiree?s?");
 const HYGIENE = lire("hygiene|haccp|alimentaire|sanitaire");
