@@ -13,6 +13,7 @@
 - [x] v0.13910.0 : audit 360°, chantier 13, tours 127 à 129 : pages d'une même personne servies chacune à leur tour, textes importés nettoyés (C13-239, C13-240).
 - [x] Audit 360°, chantier 08, tours 103 à 105 (v0.2918.0) : jours de fête et numéros de semaine dans la recherche, « avant ce soir » dans « En bref » (C08-266, C08-267).
 - [x] Audit 360°, chantier 08, tours 100 à 102 (v0.13900.0) : groupe « Avant ce soir » dans « À faire », recherche de fin d'année (C08-264, C08-265).
+- [x] Audit 360°, chantier 20, tours 63 à 65 (v0.2919.0) : « Vérifier une facture » lit les factures électroniques Factur-X, « Extraire les images » les trouve toutes, SIRET et codes-barres hors des calculs, TIFF transparents (CA20-185 à CA20-188).
 - [x] Audit 360°, chantier 04 Marketing, tours 78 à 80 (v0.2871) : groupes du Club comptés à côté des réservations et signalés un jour de fermeture (C04-319 à C04-322).
 - [x] Audit 360°, chantier 04 Marketing, tours 75 à 77 (v0.2843) : allergie dans le message, jour fermé, message signalé, effacement d'un client attendu, clients d'accord comptés comme les envois (C04-314 à C04-318).
 - [x] v0.2849.0 : audit 360°, chantier 14, tours 88 à 90 : client retrouvé par téléphone ou SIREN, filtre « Sans action (30 jours) », liste à télécharger, téléphone dans « Qui appeler » (C14-244 à C14-248).
