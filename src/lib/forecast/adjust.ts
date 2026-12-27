@@ -18,7 +18,16 @@ import { D, toDecimal } from "@/lib/finance/decimal";
 import { Money } from "@/lib/finance/money";
 import type { Figure, Reliability } from "@/lib/finance/data-status";
 import { FORECAST_DISCLAIMER, type DailyActual, type RevenueForecast } from "@/lib/finance/forecast";
-import { dayContext, dayKind, type CalendarEvent, type DayContext, type DayKind, type SchoolZone } from "./calendar";
+import {
+  dayContext,
+  dayKind,
+  dayKindOn,
+  publishedSchoolHolidays,
+  type CalendarEvent,
+  type DayContext,
+  type DayKind,
+  type SchoolZone,
+} from "./calendar";
 
 export const MIN_SAMPLES: Record<"ferie" | "vacances", number> = { ferie: 2, vacances: 5 };
 /** Bornes de sécurité d'un effet mesuré (un jour exceptionnel isolé ne doit pas tout fausser). */
@@ -39,6 +48,19 @@ export interface EstablishmentEffects {
 const plus = (date: string, n: number) =>
   new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
+/** Effets déjà mesurés sur un historique figé, tant que le calendrier officiel est le même (C10-095). */
+const measured = new WeakMap<object, { calendar: object; effects: Map<string, EstablishmentEffects> }>();
+function effectsOf(id: string, zone: SchoolZone | null, history: readonly DailyActual[]): EstablishmentEffects {
+  if (!Object.isFrozen(history)) return measureEffects(id, zone, history);
+  const calendar = publishedSchoolHolidays();
+  let kept = measured.get(history);
+  if (kept?.calendar !== calendar) measured.set(history, (kept = { calendar, effects: new Map() }));
+  const key = `${id}|${zone ?? ""}`;
+  let e = kept.effects.get(key);
+  if (!e) kept.effects.set(key, (e = measureEffects(id, zone, history)));
+  return e;
+}
+
 /** Effets mesurés sur l'historique d'un établissement (jours avec CA connu). */
 export function measureEffects(
   establishmentId: string,
@@ -46,8 +68,8 @@ export function measureEffects(
   history: readonly DailyActual[],
 ): EstablishmentEffects {
   const mine = history.filter((h) => h.establishmentId === establishmentId);
-  const byDate = new Map(mine.map((h) => [h.date, toDecimal(h.amountHt, "CA HT")]));
-  const kindOf = (date: string) => dayKind(dayContext(date, zone, [], establishmentId));
+  const byDate = new Map(mine.map((h) => [h.date, h.amountHt]));
+  const kindOf = (date: string) => dayKindOn(date, zone);
   const ratios: Record<"ferie" | "vacances", D[]> = { ferie: [], vacances: [] };
   for (const h of mine) {
     const k = kindOf(h.date);
@@ -57,12 +79,12 @@ export function measureEffects(
       if (w === 0) continue;
       const p = plus(h.date, 7 * w);
       const v = byDate.get(p);
-      if (v !== undefined && kindOf(p) === "normal") peers.push(v);
+      if (v !== undefined && kindOf(p) === "normal") peers.push(toDecimal(v, "CA HT"));
     }
     if (peers.length < 2) continue;
     const base = peers.reduce((a, x) => a.plus(x), new D(0)).div(peers.length);
     if (base.lte(0)) continue;
-    ratios[k].push(byDate.get(h.date)!.div(base));
+    ratios[k].push(toDecimal(byDate.get(h.date)!, "CA HT").div(base));
   }
   const effect = (k: "ferie" | "vacances"): MeasuredEffect => {
     const r = ratios[k];
@@ -143,13 +165,20 @@ const pctText = (f: D) => {
 
 export function adjustForecast(input: AdjustInput): AdjustedForecast {
   const { forecast } = input;
-  const effects = Object.keys(input.zones).map((id) => measureEffects(id, input.zones[id] ?? null, input.history));
+  const effects = Object.keys(input.zones).map((id) => effectsOf(id, input.zones[id] ?? null, input.history));
   const effectOf = new Map(effects.map((e) => [e.establishmentId, e]));
+  // Jours vendus de chaque établissement, rangés une fois pour tous les jours prévus.
+  const soldOn = new Map<string, Set<string>>();
+  for (const h of input.history) {
+    const dates = soldOn.get(h.establishmentId);
+    if (dates) dates.add(h.date);
+    else soldOn.set(h.establishmentId, new Set([h.date]));
+  }
 
   const days: AdjustedDay[] = forecast.days.map((d) => {
     const per: AdjustedDayEstablishment[] = d.byEstablishment.map((p) => {
       const zone = input.zones[p.establishmentId] ?? null;
-      const eff = effectOf.get(p.establishmentId) ?? measureEffects(p.establishmentId, zone, input.history);
+      const eff = effectOf.get(p.establishmentId) ?? effectsOf(p.establishmentId, zone, input.history);
       const ctx = dayContext(d.date, zone, input.events, p.establishmentId);
       const notes: string[] = [];
       if (p.central === null || p.closed) {
@@ -172,12 +201,8 @@ export function adjustForecast(input: AdjustInput): AdjustedForecast {
       const kind = dayKind(ctx);
       const target = factorOf(kind, eff);
       // Jours de référence réellement utilisés (ceux qui ont des ventes) et leur effet moyen.
-      const histDates = new Set(
-        input.history.filter((h) => h.establishmentId === p.establishmentId).map((h) => h.date),
-      );
-      const refKinds = p.referenceDates
-        .filter((r) => histDates.has(r))
-        .map((r) => dayKind(dayContext(r, zone, [], p.establishmentId)));
+      const histDates = soldOn.get(p.establishmentId);
+      const refKinds = p.referenceDates.filter((r) => histDates?.has(r)).map((r) => dayKindOn(r, zone));
       const refFactors = refKinds.map((k) => factorOf(k, eff));
       if (target === null) {
         if (kind === "ferie")
