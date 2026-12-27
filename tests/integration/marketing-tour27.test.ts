@@ -3,7 +3,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { seal } from "@/lib/auth/secret-box";
-import { deliverOutbox } from "@/lib/services/core/mail";
+import { deliverOutbox } from "@/lib/services/core/mail-envoi";
 import { createCampaign, getCampaign, sendCampaign, unsubscribe } from "@/lib/services/marketing/marketing";
 import { marketingToday } from "@/lib/services/marketing/today";
 import { makeTenant, resetTestDatabase } from "./helpers";

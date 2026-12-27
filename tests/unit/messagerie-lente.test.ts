@@ -78,7 +78,9 @@ describe("messagerie qui répond au compte-gouttes (C13-168)", () => {
   });
 
   it("aucun envoi ni connexion hors de cette durée", () => {
-    const mail = readFileSync("src/lib/services/core/mail.ts", "utf8");
+    const mail = ["mail/smtp", "services/core/mail", "services/core/mail-envoi"]
+      .map((f) => readFileSync(`src/lib/${f}.ts`, "utf8"))
+      .join("\n");
     for (const call of ["sendMail(", "t.verify("])
       expect(
         mail.split("\n").filter((l) => l.includes(call) && !l.includes("dansLaDuree(")),

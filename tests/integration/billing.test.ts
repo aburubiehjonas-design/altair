@@ -52,7 +52,7 @@ import { closureBlockedBy, requestAccountClosure } from "@/lib/services/account/
 import { deleteCompany, previewCompanyDeletion } from "@/lib/services/account/company-deletion";
 import { deleteEstablishment, previewEstablishmentDeletion } from "@/lib/services/account/establishment-deletion";
 import { droitsDesRestaurants } from "../../scripts/db-roles";
-import { deliverOutbox } from "@/lib/services/core/mail";
+import { deliverOutbox } from "@/lib/services/core/mail-envoi";
 import { connectPlatformMailbox, makeTenant, markArchivesTaken, resetTestDatabase } from "./helpers";
 
 type Tenant = Awaited<ReturnType<typeof makeTenant>>;

@@ -60,8 +60,9 @@ const NO_PERMISSION: Record<string, string> = {
     "accès Meta relu par le planificateur ou pendant un envoi : seul l'état donné par Meta est noté, aucune action d'une personne",
   "notification-waiting.ts": "envois en attente arrêtés, appelée par le centre de notifications et le planificateur",
   "mail-retours.ts": "avis de non-remise de la boîte d'ALTAIR, lus par le planificateur sans utilisateur",
-  "mail-perimes.ts": "e-mails en file dont le sujet est passé, appelée par deliverOutbox (mail.ts) sans utilisateur",
-  "night-mails.ts": "file d'envoi au matin, appelée par deliverOutbox (mail.ts) sans utilisateur",
+  "mail-perimes.ts":
+    "e-mails en file dont le sujet est passé, appelée par deliverOutbox (mail-envoi.ts) sans utilisateur",
+  "night-mails.ts": "file d'envoi au matin, appelée par deliverOutbox (mail-envoi.ts) sans utilisateur",
   "ialtair-oubli.ts": "effacement d'une personne : droit vérifié par l'appelant (fiche client, durées de conservation)",
   "tablet-people.ts":
     "nom effacé dans la transaction d\'un appelant qui a vérifié le droit et écrit le journal (client supprimé, fin de conservation)",
