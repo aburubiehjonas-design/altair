@@ -465,6 +465,47 @@ describe("lecture d'un document déposé", () => {
       expect(guessDocument(t, "scan.pdf"), t).toMatchObject({ issuedOn: null, expiresOn: null });
   });
 
+  it("papiers du quotidien d'un restaurant : pièce, date et fin de validité (C05-163)", () => {
+    const cases: [string, string | null, string | null, string | null][] = [
+      ["Installations thermiques : friteuse, four à gaz\nDate d'intervention : 08/02/2027", "gaz", "2027-02-08", null],
+      ["Bordereau de déchets\nHuiles de friture usagées\nDate d'enlèvement : 12/04/2027", "huile", "2027-04-12", null],
+      ["Système de sécurité incendie\nDéclencheurs manuels\nIntervention du 21/06/2027", "alarme", "2027-06-21", null],
+      ["Traitement contre les rongeurs\nDate de passage : 04/07/2027", "nuis", "2027-07-04", null],
+      ["Fiche d'aptitude médicale\nVisite du 13/09/2027", "med", "2027-09-13", null],
+      ["Décisions de l'associé unique\nApprobation des comptes\nLe 30 juin 2027", "statuts", "2027-06-30", null],
+      ["Assemblée générale ordinaire du 28 juin 2027\nExercice clos le 31/12/2026", "statuts", "2027-06-28", null],
+      ["Statuts\nLa durée de la société est fixée à 99 ans\nFait à Paris le 01/12/2025", "statuts", "2025-12-01", null],
+      ["Plan de maîtrise sanitaire\nVersion 3, mise à jour du 22/08/2027", "pms", "2027-08-22", null],
+      ["Installation électrique\nVérification du 25 au 26 août 2027", "elec", "2027-08-26", null],
+      ["Commission de sécurité\nVisite périodique du 11 mai 2027", "avis", "2027-05-11", null],
+      ["Terrasse\nSaison 2027 : du 15 mars au 15 novembre 2027", "terr", null, "2027-11-15"],
+      // Une durée écrite en toutes lettres se compte depuis la date du papier.
+      ["Permis d'exploitation\nDélivré le 15/06/2017\nValable dix ans", "permis", "2017-06-15", "2027-06-15"],
+      ["Permis d'exploitation délivré le 29/02/2024\nDurée de validité : 10 ans", "permis", "2024-02-29", "2034-02-28"],
+      ["Dégraissage de la hotte réalisé le 31/08/2027\nValidité 6 mois", "hotte", "2027-08-31", "2028-02-29"],
+      ["Attestation d'assurance valable 12 mois à compter du 14/04/2027", "assur", null, "2028-04-14"],
+      [
+        "Vidéoprotection\nParis, le 20 mai 2026\nAutorisation délivrée pour une durée de cinq ans",
+        "cam",
+        "2026-05-20",
+        "2031-05-20",
+      ],
+    ];
+    for (const [text, piece, issuedOn, expiresOn] of cases)
+      expect(guessDocument(text, "scan.pdf"), text).toEqual({ piece, issuedOn, expiresOn });
+  });
+
+  it("jamais de fin inventée : garantie, devis, tacite reconduction, durée sans date, bulletin de paie (C05-163)", () => {
+    for (const t of [
+      "Facture n° 118\nFour à gaz\nDate de facture : 03/03/2027\nGarantie 2 ans",
+      "Devis nettoyage de la hotte\nDate : 03/03/2027\nDevis valable 3 mois",
+      "Contrat dératisation signé le 02/02/2027\nValable 1 an, tacite reconduction",
+      "Permis d'exploitation valable dix ans",
+      "Bulletin de salaire\nPériode du 01/10/2027 au 31/10/2027",
+    ])
+      expect(guessDocument(t, "scan.pdf").expiresOn, t).toBeNull();
+  });
+
   it("une date isolée n'est jamais prise pour une échéance ; une photo ne donne que son nom", () => {
     expect(guessDocument("Vérification des extincteurs 12/03/2026", "scan.pdf")).toMatchObject({
       piece: "ext",
