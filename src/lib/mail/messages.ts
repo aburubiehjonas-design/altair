@@ -216,14 +216,15 @@ export function absenceDecisionMail(o: {
   note: string | null;
   /** Jours demandés qui gardent une absence déjà posée (arrêt, férié…) : le congé n'y est pas posé. */
   keptDays?: number;
-  link: string;
+  /** Null : salarié sans accès, il ne passerait pas la page de connexion. */
+  link: string | null;
   sender: string;
 }) {
   return {
     subject: o.accepted ? "Demande d'absence acceptée" : "Demande d'absence refusée",
     text:
       `Bonjour ${o.firstName},\n\nVotre demande d'absence ${absenceDates(o.what)}`.trimEnd() +
-      ` a été ${o.accepted ? "acceptée : l'absence est posée sur le planning" : "refusée"}.${o.keptDays ? `\n${keptDaysText(o.keptDays)}.` : ""}${o.note ? `\nRéponse : « ${o.note} »` : ""}\n\nVotre espace : ${o.link}${sign(o.sender)}`,
+      ` a été ${o.accepted ? "acceptée : l'absence est posée sur le planning" : "refusée"}.${o.keptDays ? `\n${keptDaysText(o.keptDays)}.` : ""}${o.note ? `\nRéponse : « ${o.note} »` : ""}${o.link ? `\n\nVotre espace : ${o.link}` : ""}${sign(o.sender)}`,
   };
 }
 
@@ -246,18 +247,22 @@ export function signatureRequestMail(o: {
   };
 }
 
-/** Relance automatique d'un document en attente de signature (v0.101) : nouveau lien, même échéance. */
+/**
+ * Relance automatique d'un document en attente de signature (v0.101) : nouveau lien, même échéance. `space` : le salarié
+ * ouvre Mon espace ; sans accès (contrat signé avant l'embauche), on ne l'y envoie pas (tour 115).
+ */
 export function signatureReminderMail(o: {
   firstName: string;
   title: string;
   organization: string;
   link: string;
   expiresAt: Date;
+  space: boolean;
   sender: string;
 }) {
   return {
     subject: docInSubject("Rappel : document à signer", o.title, ", "),
-    text: `Bonjour ${o.firstName},\n\n${o.organization} attend toujours votre signature électronique pour : ${o.title}.\n\nVoici votre lien personnel (le lien précédent ne fonctionne plus), valable jusqu'au ${frDateTime(o.expiresAt)} :\n${o.link}\n\nVous pouvez aussi signer depuis votre espace salarié ALTAIR, onglet Documents. Si vous ne souhaitez pas signer, indiquez-le depuis le lien : votre responsable sera prévenu.\n\nNe transférez pas cet e-mail : le lien vous est personnel.${sign(o.sender)}`,
+    text: `Bonjour ${o.firstName},\n\n${o.organization} attend toujours votre signature électronique pour : ${o.title}.\n\nVoici votre lien personnel (le lien précédent ne fonctionne plus), valable jusqu'au ${frDateTime(o.expiresAt)} :\n${o.link}\n\n${o.space ? "Vous pouvez aussi signer depuis votre espace salarié ALTAIR, onglet Documents. " : ""}Si vous ne souhaitez pas signer, indiquez-le depuis le lien : votre responsable sera prévenu.\n\nNe transférez pas cet e-mail : le lien vous est personnel.${sign(o.sender)}`,
   };
 }
 
@@ -276,6 +281,8 @@ export function signatureDoneMail(o: {
   title: string;
   signedAt: Date;
   forEmployer: boolean;
+  /** Le salarié ouvre Mon espace : son exemplaire y reste. Sinon, il n'a que cet e-mail. */
+  space: boolean;
   employee: string;
   sender: string;
 }) {
@@ -283,7 +290,7 @@ export function signatureDoneMail(o: {
     subject: docInSubject(o.forEmployer ? `Document signé par ${o.employee}` : "Document signé", o.title),
     text: o.forEmployer
       ? `Bonjour,\n\n${o.employee} a signé « ${o.title} » le ${frDateTime(o.signedAt)}.\nLe document signé, avec son certificat de signature, est joint et rangé sur la fiche du salarié (onglet Documents).${sign(o.sender)}`
-      : `Bonjour ${o.firstName},\n\nVous avez signé « ${o.title} » le ${frDateTime(o.signedAt)}. Votre exemplaire signé est joint à cet e-mail et reste disponible dans votre espace salarié ALTAIR, onglet Documents.${sign(o.sender)}`,
+      : `Bonjour ${o.firstName},\n\nVous avez signé « ${o.title} » le ${frDateTime(o.signedAt)}. Votre exemplaire signé est joint à cet e-mail${o.space ? " et reste disponible dans votre espace salarié ALTAIR, onglet Documents." : " : gardez-le."}${sign(o.sender)}`,
   };
 }
 
