@@ -1,0 +1,112 @@
+/** Congés notés dans HACCP ou jour fermé sur Google, mais page de réservation encore ouverte (C04-291). */
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { marketingToday } from "@/lib/services/marketing/today";
+import { closedElsewhere, openOnGoogle } from "@/lib/services/reservations/reservations-fermetures";
+import { closeDays, createDefaultServices } from "@/lib/services/reservations/reservations-services";
+import { saveOnlineSettings } from "@/lib/services/reservations/online-booking";
+import { DAYS, emptyWeek } from "@/lib/google/fiche-edit";
+import { GOOGLE_PROVIDER } from "@/lib/services/marketing/google-connection";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+vi.mock("server-only", () => ({}));
+const TODAY = "2027-01-10",
+  NOW = new Date("2027-01-10T09:00:00Z");
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>, est: string;
+const list = () => closedElsewhere(A.ctx, est, TODAY);
+const online = (enabled: boolean) =>
+  saveOnlineSettings(A.ctx, {
+    establishmentId: est,
+    enabled,
+    maxCovers: 8,
+    autoConfirm: true,
+    leadMinutes: 60,
+    days: 60,
+  });
+const told = async () =>
+  (await marketingToday(A.ctx, est, TODAY, NOW)).alerts.filter((a) => a.text.startsWith("Restaurant fermé"));
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Fermetures");
+  B = await makeTenant("Voisin");
+  const co = await createCompany(A.ctx, { legalName: "Fermetures SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot" })).id;
+  await createDefaultServices(A.ctx, est, { serviceCapacity: 50 });
+  await db.insert(schema.haccpDaySettings).values({
+    establishmentId: est,
+    organizationId: A.ctx.organizationId,
+    closures: [
+      { from: "2027-02-01", to: "2027-02-07", label: "Congés" },
+      { from: "2027-01-05", to: "2027-01-06", label: "Passé" },
+    ],
+    openDays: ["2027-02-04"],
+  });
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("restaurant fermé, mais encore réservable en ligne", () => {
+  it("page fermée : rien à dire", async () => {
+    expect(await list()).toEqual([]);
+    expect(await told()).toEqual([]);
+  });
+
+  it("les congés HACCP sont dits, sans le jour rouvert, puis réglés en fermant la période", async () => {
+    await online(true);
+    expect(await list()).toEqual([
+      { from: "2027-02-01", to: "2027-02-03", google: false },
+      { from: "2027-02-05", to: "2027-02-07", google: false },
+    ]);
+    expect(await told()).toMatchObject([
+      { text: "Restaurant fermé du 1er février au 3 février, mais encore réservable en ligne." },
+    ]);
+    for (const r of await list())
+      await closeDays(A.ctx, { establishmentId: est, from: r.from, to: r.to, note: "Congés" }, TODAY);
+    expect(await list()).toEqual([]);
+    expect(await told()).toEqual([]);
+    expect(await db.select().from(schema.reservationExceptions)).toHaveLength(6);
+  });
+
+  it("fiche Google : ouverte pendant les congés, dite ; jour fermé sur Google, attribué à Google", async () => {
+    const open = () => openOnGoogle(A.ctx, est, TODAY);
+    expect(await open()).toEqual([]);
+    const slot = [{ open: "12:00", close: "22:00" }];
+    const week = { ...emptyWeek(), ...Object.fromEntries(DAYS.slice(1).map((d) => [d, slot])) };
+    const info = (specialDays?: object[]) => ({ insights: { info: { week, openStatus: "OPEN", specialDays } } });
+    const IC = schema.integrationConnections;
+    await db.insert(IC).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      provider: GOOGLE_PROVIDER,
+      status: "connected",
+      publicConfig: info(),
+    });
+    // Jours exceptionnels jamais lus : rien n'est affirmé.
+    expect(await open()).toEqual([]);
+    const closed = (date: string) => ({ date, closed: true, open: "", close: "" });
+    // Le 1er février est un lundi, fermé d'habitude sur Google ; le 3 y est déjà marqué fermé.
+    await db.update(IC).set({ publicConfig: info([closed("2027-02-03"), closed("2027-02-20")]) });
+    expect(await open()).toEqual([
+      { from: "2027-02-02", to: "2027-02-02" },
+      { from: "2027-02-05", to: "2027-02-07" },
+    ]);
+    // Plus de 30 jours d'avance : toujours attribué à Google, jamais à HACCP.
+    expect(await list()).toEqual([{ from: "2027-02-20", to: "2027-02-20", google: true }]);
+    await db.delete(IC);
+  });
+
+  it("jour où aucun service n'est ouvert : pas signalé ; autre société refusée", async () => {
+    await db.delete(schema.reservationExceptions);
+    // 1er février 2027 : un lundi.
+    await db
+      .update(schema.reservationServices)
+      .set({ weekdays: [2, 3, 4, 5, 6, 7] })
+      .where(eq(schema.reservationServices.establishmentId, est));
+    expect((await list())[0]).toMatchObject({ from: "2027-02-02" });
+    await expect(closedElsewhere(B.ctx, est, TODAY)).rejects.toThrow();
+  });
+});

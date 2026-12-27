@@ -392,12 +392,20 @@ async function sortiesPrevues(d: Demande): Promise<Bloc | null> {
 }
 
 /** Rien si le dernier mois fini n'a pas de salaires connus : le solde seul est alors donné. */
+const APRES_LES_SALAIRES =
+  /(?<= |^)(?:reste|restera|resterait|restait)(?= ).*(?<= )(?:apres|une fois|moins)(?= ).*(?<= )(?:salaires?|payes?|paies?|equipe)(?= |$)/;
+
 async function salairesFaceAuSolde(d: Demande, ids: string[], solde: Figure): Promise<string> {
   const p = moisFini(d);
   const { result } = await profitability(d.ctx, ids, p.period, {});
   const f = result.payrollChargesHt;
   if (absent(f) || absent(solde) || !toDecimal(f.value!).gt(0)) return "";
   const couvre = Money.of(solde.value!).compare(Money.of(f.value!)) >= 0;
+  // « Combien il me reste sur le compte après les salaires ? » : la soustraction demandée (C15-963).
+  if (APRES_LES_SALAIRES.test(d.texte)) {
+    const reste = Money.of(solde.value!).sub(Money.of(f.value!));
+    return `Il resterait environ ${formatEUR(reste)} après un mois de salaires et cotisations comme ${p.dit} (${valeur(f)}). `;
+  }
   return `${couvre ? "Oui, le solde du jour suffit" : "Non, le solde du jour ne suffit pas"} pour un mois de salaires et cotisations comme ${p.dit} (${valeur(f)}). `;
 }
 
@@ -490,9 +498,11 @@ export const tresorerie: Reponseur = async (d) => {
       : [];
   // « Assez pour payer les salaires ? » : le solde face aux salaires du dernier mois fini.
   const paie =
-    /(?<= |^)(?:assez|payer|verser|regler|couvr\w*)(?= ).*(?<= )(?:salaires?|payes?|paies?|equipe)(?= |$)/.test(
-      d.texte,
-    ) && hasPermission(d.ctx, "finance.view")
+    (APRES_LES_SALAIRES.test(d.texte) ||
+      /(?<= |^)(?:assez|payer|verser|regler|couvr\w*)(?= ).*(?<= )(?:salaires?|payes?|paies?|equipe)(?= |$)/.test(
+        d.texte,
+      )) &&
+    hasPermission(d.ctx, "finance.view")
       ? await salairesFaceAuSolde(
           d,
           connus.map((x) => x.s.id),
