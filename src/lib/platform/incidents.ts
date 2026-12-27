@@ -115,3 +115,6 @@ export function incidentDuration(start: Date, end: Date): string {
   if (h < 36) return `${h} h`;
   return `${Math.round(h / 24)} jours`;
 }
+
+/** Ligne de `context_sources` qui garde l'heure de la dernière passe : l'état en mémoire disparaît avec le serveur. */
+export const SCHEDULER_SOURCE = "planificateur";
