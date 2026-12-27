@@ -76,14 +76,7 @@ export default async function ReceptionPage({
       />
       {sp.ok === "1" && (
         <div className="mb-4">
-          <Alert
-            tone={c.decision === "accepte" ? "success" : "warning"}
-            title={
-              c.decision === "accepte"
-                ? "Contrôle enregistré."
-                : `Contrôle enregistré : ${decisionLabel(c.decision).toLowerCase()}.`
-            }
-          />
+          <Alert tone={c.decision === "accepte" ? "success" : "warning"} title="Contrôle enregistré." />
           <RetourApresReception liste={`/haccp/receptions?e=${c.establishmentId}`} />
           {!c.replacesId && <ReceptionDraftDone establishmentId={c.establishmentId} />}
         </div>
