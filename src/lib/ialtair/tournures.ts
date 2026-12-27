@@ -2166,6 +2166,25 @@ const TROIS_MOIS = new RegExp(
 
 /** Des questions entières reposées avant toute lecture : le calcul, les limites et l'Aide les lisent aussi avec ces mots. */
 const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // « Électricité l'an dernier » : cette charge, et non les ventes (C15-1519).
+  [
+    /^(?:mon |ma |mes |l |le |la )?(electricite|gaz|energie|loyer|assurances?|telephone|entretien) ((?:de |en |d )?(?:l an dernier|l annee derniere|cette annee|le mois dernier|ce mois ci|20\d\d))$/,
+    (m) => `combien de ${m[1]} ${m[2]}`,
+  ],
+  // « Je peux faire une béchamel avec du lait périmé ? » : la règle, et non les dates du stock (C15-1520).
+  [
+    /^(?:est ce que )?(?:je |on )?(?:peux|peut|pourrais) (?:\w+ ){1,6}(?:avec |du |de la |des |un |une |le |la |les )(?:\w+ ){0,3}(?:perimee?s?|dlc depassee|date depassee)$/,
+    "un produit perime je peux l utiliser",
+  ],
+  [
+    /^(?:un |une |mon |ma |le |la )?(?:salariee?|serveu\w+|cuisini\w+|commis|chef|employee?|plongeu\w+|apprentie?) absente? (?:ne |n )?(?:me )?(?:repond|donne) (?:pas|plus)(?: de nouvelles)?$/,
+    "un salarie absent sans nouvelles",
+  ],
+  // « Combien de temps je paie un salarié malade ? »
+  [
+    /^(?:pendant )?combien de (?:temps|jours) (?:je |on |dois je |il faut )(?:dois |doit )?(?:paie|paye|payer) (?:un |une |mon |ma |le |la )?(?:salariee?|serveu\w+|cuisini\w+|commis|chef|employee?|plongeu\w+|apprentie?) (?:malade|en arret(?: maladie)?)$/,
+    "un salarie en arret maladie je le paie",
+  ],
   // « Un client est mécontent de son plat » : quoi faire à table, et non les avis en ligne.
   [
     /^(?:un|une|le|la|des|les) (?:clients?|clientes?|table) (?:est|sont|n est|ne sont) (?:mecontente?s?|pas contente?s?|decue?s?) (?:de|du|par) (?:son|leur|le|la|l) ?(?:plat|assiette|repas|viande|steak|poisson)$/,

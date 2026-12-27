@@ -1514,7 +1514,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "mentions?|infos?|informations?|quoi (?:mettre|ecrire|marquer)|(?:mettre|ecrire|marquer) quoi|obligatoires?|doi(?:t|vent) (?:indiquer|comporter|contenir|mentionner)",
+        "siret|siren|mentions?|infos?|informations?|quoi (?:mettre|ecrire|marquer)|(?:mettre|ecrire|marquer) quoi|obligatoires?|doi(?:t|vent) (?:indiquer|comporter|contenir|mentionner)",
       ),
       mots("factures?"),
       mots("mes|ma|mon|une|clients?|clientes?|societe|entreprise|professionnel|pro|obligatoires?"),
@@ -2114,8 +2114,13 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
-    si: [mots("terrasses?"), mots("mairie|redevance|droits? (?:de voirie|de terrasse)|domaine public")],
-    sauf: mots("installer|ouvrir|autorisation|demander|chauff\\w*"),
+    si: [
+      mots("terrasses?"),
+      mots("mairie|redevance|droits? (?:de voirie|de terrasse)|domaine public|coute|coutent|cout|prix|tarif"),
+    ],
+    sauf: mots(
+      "installer|ouvrir|autorisation|demander|chauff\\w*|tables?|chaises?|parasols?|ventes?|personnel|carte|menus?|plats?",
+    ),
     dit: {
       titre: "Le prix de la terrasse sur le trottoir",
       texte:
@@ -2515,8 +2520,8 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots("terrasses?"),
-      mots("ouvrir|installer|mettre|creer|agrandir|sortir|faire"),
-      mots("peux|peut|puis|droit|autorisation|faut|comment|dois"),
+      mots("ouvrir|installer|mettre|creer|agrandir|sortir|faire|autorisee?s?|autorisation|en regle"),
+      mots("peux|peut|puis|droit|autorisation|autorisee?s?|en regle|faut|comment|dois"),
     ],
     sauf: mots(
       "combien|demain|ce soir|ce midi|aujourd|samedi|dimanche|chauff\\w*|fumer|bruit|heures?|meteo|temps|ventes?|musique|planning|reserv\\w*",
@@ -3422,7 +3427,8 @@ const USAGES: readonly RegleDite[] = [
       mots("combien de fois|a quelle frequence|quelle frequence|tous les combien|quand faut il|quand dois je"),
       mots("nettoy\\w*|nettoie\\w*|laver|degraiss\\w*|desinfect\\w*|degivr\\w*|ramon\\w*"),
     ],
-    sauf: mots("hier|semaine derniere|ete|a t on|on a|j ai"),
+    // La hotte a sa propre règle, plus précise.
+    sauf: mots("hottes?|hier|semaine derniere|ete|a t on|on a|j ai"),
     dit: {
       titre: "Fréquence de nettoyage",
       texte:
@@ -5208,12 +5214,98 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // « Que se passe-t-il si je paie l'URSSAF en retard ? » (C15-1508).
+  {
+    si: [
+      mots("urssaf|cotisations?|dsn"),
+      mots(
+        "en retard|retard de paiement|(?:paie|paye|payer|payee?|regle|regler) (?:pas |plus )?(?:a temps|trop tard|apres la date)|oublie\\w* de payer|majorations? de retard",
+      ),
+    ],
+    sauf: mots("combien j ai|clients?|salariee? en retard|serveu\\w+|loyer|tva"),
+    dit: {
+      titre: "Payer l'URSSAF en retard",
+      texte:
+        "5 % de majoration sur la somme non payée, dès le premier jour, puis 0,2 % par mois de retard commencé. Rien n'est dû si vous payez dans les 30 jours, à trois conditions : aucun retard depuis 24 mois, déclarations faites, et majoration sous le plafond fixé chaque année (4 005 € d'après Service-Public). Si vous ne pouvez pas payer, demandez un échéancier avant la date, et envoyez toujours la déclaration à l'heure.",
+      source: {
+        label: "Service-Public Entreprendre, majorations de retard",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F38145",
+      },
+      certitude: "partielle",
+    },
+  },
+  // « Le nettoyage de la hotte est obligatoire ? » (C15-1509). « Quand a-t-on nettoyé la hotte ? » reste lu dans les relevés.
+  {
+    si: [
+      mots("hottes?|conduits? d extraction|conduits? de (?:la )?hotte|filtres? de (?:la )?hotte"),
+      mots(
+        "obligatoires?|obligation|obligee?|tous les combien|quelle frequence|a quelle frequence|combien de fois|ramon\\w*|la loi|souvent",
+      ),
+    ],
+    sauf: mots("bruit|panne|aspire|prix|devis|coute|dernier|derniere"),
+    dit: {
+      titre: "Nettoyer la hotte",
+      texte:
+        "Oui, c'est obligatoire. Le conduit se fait ramoner au moins une fois par an : la graisse qu'il contient peut prendre feu. Hotte et conduits se dégraissent aussi souvent que nécessaire, et un professionnel les vérifie. Les filtres se lavent souvent : une fois par semaine est un bon rythme, plus avec des friteuses. Gardez l'attestation de ramonage, la commission de sécurité et l'assurance la demandent. Source : Ville de Strasbourg, règles des petits établissements (article PE 4).",
+      source: {
+        label: "Ville de Strasbourg, sécurité incendie des petits établissements",
+        url: "https://www.strasbourg.eu/documents/d/strasbourg.eu/principales_regles_erp_5e_sans_hebergement-202606",
+      },
+      certitude: "partielle",
+    },
+  },
+  // « Je veux passer au paiement sans contact », « ça coûte cher ? » (C15-1510).
+  {
+    si: [
+      mots("sans contact|terminal de paiement|tpe"),
+      mots("passer|installer|mettre|activer|proposer|accepter|coute|cher|prix|frais|commissions?|avoir"),
+    ],
+    sauf: mots("combien j ai|encaiss\\w*|ventes?|part|panne|marche (?:pas|plus)|refuse\\w*|minimum|hier|mois|semaine"),
+    dit: {
+      titre: "Le paiement sans contact",
+      texte:
+        "La plupart des terminaux de carte le font déjà : demandez à votre banque ou au loueur du terminal de l'activer. Ce que vous payez, c'est la commission de chaque paiement par carte, plus la location du terminal. Les deux sont dans votre contrat, je ne connais pas leur montant. Comparez deux offres sur le total d'un mois, et non sur le taux seul.",
+      certitude: "partielle",
+    },
+  },
+  // « Un enfant a renversé de l'eau » : le sol, et non la facture d'eau (C15-1511).
+  {
+    si: [
+      mots("renverse\\w*|sol (?:est )?(?:mouille|glissant|trempe)|ca glisse|flaque"),
+      mots("eau|verre|jus|sirop|soda|vin|biere|lait|carafe|sol|salle|glisse|boisson|cafe"),
+    ],
+    sauf: mots(
+      "bouillante?|chaude?|brulee?|sur (?:un|une|le|la|mon|ma|sa|son|moi) (?:clients?|clientes?|robe|chemise|veste|manteau|pantalon|serveu\\w+|ordinateur|telephone|caisse|tablette)|combien|ventes?|scooter|voiture|moto|velo",
+    ),
+    dit: {
+      titre: "Un sol mouillé",
+      texte:
+        "Faites essuyer tout de suite, et laissez quelqu'un à côté jusqu'à ce que le sol soit sec, ou posez un panneau « sol glissant ». Ramassez les morceaux de verre avec une pelle, jamais à la main. Si quelqu'un a glissé, demandez-lui s'il a mal avant de le relever.",
+      certitude: "partielle",
+    },
+  },
+  // « J'attends 80 personnes samedi » : ce qu'il faut préparer, et non les livraisons attendues (C15-1512).
+  {
+    si: [
+      mots(
+        "(?:attends|attend|attendons|recois|recoit|recevons|accueille|accueillons) (?:un groupe de |environ |presque |plus de )?\\d{2,3} (?:personnes|couverts|clients|invites)",
+      ),
+    ],
+    sauf: mots("combien|maintenant|la tout de suite"),
+    dit: {
+      titre: "Beaucoup de monde attendu",
+      texte:
+        "Réglez trois choses. L'équipe : demandez-moi « J'ai assez de monde samedi ? », avec votre jour. Les produits : passez la commande avant l'heure limite de vos fournisseurs, avec un peu de marge sur les plats qui partent le plus. La salle : décalez les arrivées de 15 à 30 minutes pour que la cuisine suive. Pour un seul groupe, faites choisir le menu à l'avance et demandez des arrhes.",
+      page: { href: "/planning", label: "Voir l'équipe prévue" },
+      certitude: "partielle",
+    },
+  },
   // « Je peux fermer pour les fêtes sans payer l'équipe ? » : les salaires, et non la banque.
   {
     si: [
       mots("ferm(?:e|er|eture|ons|es)"),
       mots(
-        "(?:sans|dois(?: je)?|obliger? de|faut(?: il)?|je|continuer a) (?:\\w+ )?(?:payer?|paies?)|conges? (?:payes|imposes?)|imposer|(?:sont|est|seront|sera|ils? (?:sont|est)) (?:\w+ )?payee?s?",
+        "(?:sans|dois(?: je)?|obliger? de|faut(?: il)?|je|continuer a) (?:\\w+ )?(?:payer?|paies?)|conges? (?:payes|imposes?)|imposer|(?:sont|est|seront|sera|ils? (?:sont|est)) (?:\\w+ )?payee?s?",
       ),
       mots("equipes?|salariee?s?|employee?s?|personnel|salaires?|serveurs?|cuisiniers?|conges?"),
     ],
@@ -5733,6 +5825,24 @@ const USAGES: readonly RegleDite[] = [
       texte:
         "Regardez d'abord qui, dans l'équipe, sait tenir le poste et combien d'heures il lui reste. Ensuite, un extra ou un contrat court pour remplacer cette personne, avec une déclaration avant l'embauche. Faites écrire les fiches des plats, les commandes et les contacts avant le départ, et raccourcissez la carte si besoin. Demandez « Qui peut remplacer » avec le prénom et le jour, je cherche dans le planning. C'est un usage du métier.",
       page: { href: "/planning", label: "Ouvrir le planning" },
+    },
+  },
+  // « On peut servir un tartare ? », puis « et à un enfant ? » (C15-1517).
+  {
+    si: [
+      mots("tartares?|carpaccios?|viande crue|steak (?:cru|bleu|saignant)"),
+      mots("enfants?|bebe|petits?|gamins?|enceintes?|agees?"),
+    ],
+    sauf: mots("combien|vend\\w*|ventes?|prix|malades?|petits? prix"),
+    dit: {
+      titre: "De la viande crue pour un enfant",
+      texte:
+        "Non, ne la conseillez pas : dites-le aux parents et proposez une viande cuite. La viande crue peut porter des bactéries dangereuses pour un enfant, une femme enceinte ou une personne fragile. Un steak haché pour un enfant se cuit à cœur, à 70 °C, sans rose à l'intérieur.",
+      source: {
+        label: "L'Hôtellerie Restauration, hygiène de la viande hachée",
+        url: "https://www.lhotellerie-restauration.fr/actualite/les-regles-d-hygiene-a-respecter-pour-proposer-de-la-viande-hachee-tartares",
+      },
+      certitude: "partielle",
     },
   },
   {

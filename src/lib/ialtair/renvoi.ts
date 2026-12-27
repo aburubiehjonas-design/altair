@@ -43,7 +43,7 @@ const PARLE_DE_LUI =
   /^(?:(?:et|mais|alors|donc|du coup|est ce que|est ce qu|comment|quand|pourquoi|combien|ou) )*(?:(?:il|elle|ils|elles) (?!(?:(?:me|nous|te|lui|leur|n|ne) )?(?:faut|reste|manque|y|pleut|fait (?:chaud|froid|beau))(?= |$))|(?:c est|c|ca|cela) |(?:je|on|tu|nous) (?:(?:ne|n) )?(?:le|la|les|l|lui|leur|en|y) )|(?<= )(?:avec|dedans|dessus|aussi)$/;
 /** Des mots qui nomment un sujet ailleurs, mais pas ici : « il gagne combien », « je le paie ». */
 const PAS_UN_SUJET =
-  /(?<= |^)(?:(?:il|elle|ils|elles) gagne(?:nt)?|(?:le|la|les|l|lui|leur) (?:paie|paye|dois|compte|faire|fais)|ca)(?= |$)/g;
+  /(?<= |^)(?:(?:il|elle|ils|elles) gagne(?:nt)?|(?:le|la|les|l|lui|leur) (?:paie|paye|dois|compte|faire|fais)|(?:peux|peut|dois|doit) (?:en )?faire|ca)(?= |$)/g;
 
 /**
  * Après une règle du métier, « il ne répond pas » ou « je peux en faire une sauce avec ? » ne nomme aucun autre sujet :
@@ -53,10 +53,10 @@ export function suiteEgaree(ecrit: string, b: { sujet: string; titre: string; ce
   if (ecrit.split(" ").length > 10 || !PARLE_DE_LUI.test(ecrit)) return false;
   if (b.titre === "Je n'ai pas compris") return true;
   const reste = ecrit.replace(PAS_UN_SUJET, "");
-  if (b.sujet === "page") {
-    const titre = normaliser(b.titre).split(" ");
-    return !reste.split(" ").some((m) => m.length > 4 && titre.some((t) => t.slice(0, 5) === m.slice(0, 5)));
-  }
+  // Un mot du titre est dans la question : « il a besoin d'une visite médicale » et « Visites médicales ».
+  const titre = normaliser(b.titre).split(" ");
+  if (reste.split(" ").some((m) => m.length > 4 && titre.some((t) => t.slice(0, 5) === m.slice(0, 5)))) return false;
+  if (b.sujet === "page") return true;
   return nommeLeSujet(reste, b.sujet) === false;
 }
 
