@@ -1,7 +1,8 @@
 /** Dernière étape d'IA.LTAIR : les questions proposées et ce que la conversation retient. */
 
 import { direPaiement, signalerOublis } from "@/lib/ialtair/mots-oublies";
-import { direRang } from "@/lib/ialtair/rang";
+import { direAncienPrevu } from "@/lib/ialtair/avenir";
+import { direPremiers, direRang } from "@/lib/ialtair/rang";
 import { direTendance } from "@/lib/ialtair/tendance";
 import { lireQuestion } from "@/lib/ialtair/intentions";
 import { lirePeriode } from "@/lib/ialtair/periode";
@@ -52,9 +53,15 @@ export function conclure(
   const gardes = sujets.filter((s) => !SANS_SUITE.has(s));
   // « Factures de la boucherie Léa » : un fournisseur, et non la personne.
   const noms = sujets.some((x) => SUR_UNE_PERSONNE.has(x)) ? (personnes?.cites.map((e) => e.firstName) ?? []) : [];
-  const lus = direRang(
+  const lus = direPremiers(
     motsEcrits,
-    direTendance(e.suiteLue ?? motsEcrits, direPaiement(motsEcrits, enBref(motsEcrits, blocs.flat()).map(sansRedite))),
+    direRang(
+      motsEcrits,
+      direTendance(
+        e.suiteLue ?? motsEcrits,
+        direPaiement(motsEcrits, enBref(motsEcrits, blocs.flat()).map(sansRedite)),
+      ),
+    ),
   );
   const lueIci = gardes[0] ? lire(textePeriode, gardes[0]) : null;
   const inegales = !!contre && !!lueIci && lueIci.nature !== "jour" && lirePeriode(contre, today)?.nature === "jour";
@@ -64,7 +71,7 @@ export function conclure(
       texte: `Je ne compare pas toute une période à une seule journée. ${lus[0].texte}`,
       certitude: lus[0].certitude === "sure" ? "partielle" : lus[0].certitude,
     };
-  return fin(signalerOublis(motsEcrits, lus, noms), suites, {
+  return fin(signalerOublis(motsEcrits, direAncienPrevu(motsEcrits, lus), noms), suites, {
     sujets: gardes,
     periode: textePeriode && gardes[0] ? periodeEcrite(textePeriode, lire(textePeriode, gardes[0])) : textePeriode,
     // « Prix du beurre », puis « chez qui ? » : le produit reste celui de la question d'avant.

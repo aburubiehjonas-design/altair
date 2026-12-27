@@ -3,6 +3,7 @@
  * un lieu (« en terrasse »), une personne (« le salaire de Camille »). Un total donné à la place, sans le dire, serait faux :
  * la réponse filtre les ventes sur ce mot, ou écrit qu'elle n'a pas pu en tenir compte.
  */
+import { CARD_METHOD, CASH_METHOD, VOUCHER_METHOD } from "@/lib/finance/payment-kind";
 import { JUSTES, VOCABULAIRE, type IntentionId } from "./intentions";
 import { borneEcrite } from "./bornes";
 import { MOTS_DE_PERIODE, seulementPeriode } from "./periode";
@@ -13,7 +14,7 @@ const FIN =
   "ai|as|a|ont|avons|on|je|j|nous|vous|il|ils|est|sont|vend|vends|vendons|vendu|vendus|vendue|vendues|fait|faites|faits|encaisse|servi|servis|achete|achetes|depense|hier|avant|aujourd|demain|en|dans|au|aux|par|pour|sur|depuis|entre|du|ce|cet|cette|ces|la|le|les|l|chez|qui|que|qu|et|ou|avec|pendant|cumule|total|svp|stp|merci|contre|vs|combien|represente|rapporte|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|dernier|derniere|derniers|dernieres|prochain|prochaine|moyen|moyenne|ht|ttc";
 /** Mots qui suivent « ventes de » sans désigner un produit. */
 const PAS_UN_PRODUIT = new Set(
-  `${FIN.replaceAll("|", " ")} lequel laquelle lesquels lesquelles ne n fois habitude repas restaurant resto etablissement etablissements boite affaire affaires brasserie bistrot groupe site sites tous toutes tout moi jour jours journee semaine semaines mois annee annees an ans week trimestre periode moment noel toussaint assomption armistice ascension pentecote paques ete hiver printemps automne ferie feries saint reveillon midi midis soir soirs matin matins service services dejeuner diner heure heures monde gens personnes personne client clients couvert couverts table tables ticket tickets argent sous temps euro euros tva taxe taxes especes cash liquide cheque cheques ca chiffre chiffres vente ventes d de des plus moins mieux baisse hausse cours detail details argent marge marges resultat achat achats mes mon ma nos notre leur sa son ses plats plat produit produits article articles carte menus equipe personnel salaire salaires charges paiements paiement encaissements reglements cartes depenses loyer energie fin debut assiettes assiette food matiere matieres affair affairs apres un une deux trois quatre cinq six sept huit neuf dix douze quinze vingt trente pont premier premiere premiers premieres deuxieme troisieme quatrieme cinquieme seconde second eme quinzaine quinzaines meme memes epoque date dates`.split(
+  `${FIN.replaceAll("|", " ")} lequel laquelle lesquels lesquelles ne n fois habitude repas restaurant resto etablissement etablissements boite affaire affaires brasserie bistrot groupe site sites tous toutes tout moi jour jours journee semaine semaines mois annee annees an ans week trimestre trimestres semestre semestres vacances scolaires prochaines prochains periode moment noel toussaint assomption armistice ascension pentecote paques ete hiver printemps automne ferie feries saint reveillon midi midis soir soirs matin matins service services dejeuner diner heure heures monde gens personnes personne client clients couvert couverts table tables ticket tickets argent sous temps euro euros tva taxe taxes especes cash liquide cheque cheques ca chiffre chiffres vente ventes d de des plus moins mieux baisse hausse cours detail details argent marge marges resultat achat achats mes mon ma nos notre leur sa son ses plats plat produit produits article articles carte menus equipe personnel salaire salaires charges paiements paiement encaissements reglements cartes depenses loyer energie fin debut assiettes assiette food matiere matieres affair affairs apres un une deux trois quatre cinq six sept huit neuf dix douze quinze vingt trente pont premier premiere premiers premieres deuxieme troisieme quatrieme cinquieme seconde second eme quinzaine quinzaines meme memes epoque date dates`.split(
     " ",
   ),
 );
@@ -142,13 +143,10 @@ export function lieuDemande(texte: string): string | null {
 }
 
 const PAIEMENTS = {
-  "carte bancaire": [/cartes?(?: bancaires?| bleues?)?|cb/, /carte|cb|visa|mastercard|amex/],
-  espèces: [/especes|liquide|cash/, /espece|liquide|cash/],
+  "carte bancaire": [/cartes?(?: bancaires?| bleues?)?|cb/, CARD_METHOD],
+  espèces: [/especes|liquide|cash/, CASH_METHOD],
   chèque: [/cheques?(?! (?:dejeuners?|vacances))/, /^cheques?(?! (?:dejeuner|vacance))/],
-  "titre restaurant": [
-    /(?:tickets?|titres?|cheques?) (?:restaurants?|resto|dejeuners?)|swile|edenred/,
-    /titre|ticket|dejeuner|swile|edenred|sodexo|pluxee|\btr\b/,
-  ],
+  "titre restaurant": [/(?:tickets?|titres?|cheques?) (?:restaurants?|resto|dejeuners?)|swile|edenred/, VOUCHER_METHOD],
   virement: [/virements?/, /virement/],
 } as const;
 const CANAUX = {
@@ -232,7 +230,7 @@ const CHIFFRES = new Set<IntentionId>([
   "prime_cost",
 ]);
 const CONNUS_DES_CHIFFRES = new Set(
-  "tot simplement simple ht ttc sa excel export exports variables fixes couvert ferme fermes economise economiser atteignable atteindre celui mediane pourcent pourcents croissance salaire semestre million millions glissant glissants cumul cumule cumulee gerant patron merci stp svp please bonjour bonsoir salut hello coucou quoi donc alors calcul rapide vite infos info resume point bilan stats statistique statistiques exercice comptable courant".split(
+  "perdrai perdra perdrons tot simplement simple ht ttc sa excel export exports variables fixes couvert ferme fermes economise economiser atteignable atteindre celui mediane pourcent pourcents croissance salaire semestre million millions glissant glissants cumul cumule cumulee gerant patron merci stp svp please bonjour bonsoir salut hello coucou quoi donc alors calcul rapide vite infos info resume point bilan stats statistique statistiques exercice comptable courant".split(
     " ",
   ),
 );

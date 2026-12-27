@@ -73,6 +73,7 @@ import { avantComme, writeAudit } from "@/lib/services/core/audit";
 import { coversCompany, requireEstablishment, requireWholeCompany } from "@/lib/services/core/scope";
 import { withAgreedEnds } from "@/lib/services/team/contract-terms";
 import { trameForPosition } from "@/lib/services/team/contract-trames";
+import { nextMedicalVisit } from "@/lib/team/medical-visit";
 import { sameSigner } from "@/lib/team/signataire";
 import { renewedTrialEnds } from "@/lib/services/team/trial-renewals";
 import { DomainError } from "@/lib/errors";
@@ -1244,6 +1245,9 @@ export async function employeeDossier(ctx: AccessContext, employeeId: string, db
     workPermitType: sensitive ? e.workPermitType : null,
     workPermitExpiry: sensitive ? e.workPermitExpiry : null,
     medicalVisitDate: sensitive ? e.medicalVisitDate : undefined,
+    medicalVisitNext: sensitive
+      ? nextMedicalVisit({ last: e.medicalVisitDate, next: e.medicalVisitNextDue, reinforced: e.reinforcedMedical })?.on
+      : undefined,
     fileCategories: [...new Set(categories)].filter((c) => c !== "sante" || sensitive),
     signedKinds: forCurrent.filter((x) => x.status === "signe").map((x) => x.kind),
     pendingKinds: forCurrent.filter((x) => x.status === "en_attente").map((x) => x.kind),

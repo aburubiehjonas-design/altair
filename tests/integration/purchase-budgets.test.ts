@@ -203,6 +203,45 @@ describe("Budgets par poste et commandes à valider", () => {
     expect(late.bo.expectedDate! >= todayParis()).toBe(true);
   });
 
+  it("un prix inconnu est signalé à côté du montant, un produit offert ne l'est pas (C03-305)", async () => {
+    const avant = (await board()).bar.unpricedCount;
+    const sansPrix = await order(A.ctx, vin, "3", "0");
+    await saveOrderDraft(A.ctx, sansPrix, {
+      expectedDate: day,
+      costCenter: "bar",
+      lines: [{ itemId: vin, amount: "3", unitPriceHt: "0" }],
+    });
+    await sendOrder(A.ctx, sansPrix);
+    expect((await board()).bar.unpricedCount).toBe(avant + 1);
+    // Le prix est connu à la livraison : plus rien à signaler.
+    const [l] = await db
+      .select()
+      .from(schema.purchaseOrderLines)
+      .where(eq(schema.purchaseOrderLines.orderId, sansPrix));
+    await receiveOrder(A.ctx, sansPrix, {
+      receivedDate: todayParis(),
+      lines: [{ lineId: l!.id, receivedQuantity: "3", receivedUnitPriceHt: "7" }],
+    });
+    expect((await board()).bar.unpricedCount).toBe(avant);
+    // Commandé à un prix et reçu à 0 € : offert, le montant est complet.
+    const offert = await createOrder(A.ctx, { establishmentId: est, supplierId: sup, expectedDate: day });
+    await saveOrderDraft(A.ctx, offert.id, {
+      expectedDate: day,
+      costCenter: "bar",
+      lines: [{ itemId: vin, amount: "1", unitPriceHt: "8" }],
+    });
+    await sendOrder(A.ctx, offert.id);
+    const [o] = await db
+      .select()
+      .from(schema.purchaseOrderLines)
+      .where(eq(schema.purchaseOrderLines.orderId, offert.id));
+    await receiveOrder(A.ctx, offert.id, {
+      receivedDate: todayParis(),
+      lines: [{ lineId: o!.id, receivedQuantity: "1", receivedUnitPriceHt: "0" }],
+    });
+    expect((await board()).bar.unpricedCount).toBe(avant);
+  });
+
   it("aucune fuite entre organisations", async () => {
     expect(await pendingApprovals(B.ctx, [est])).toEqual([]);
   });

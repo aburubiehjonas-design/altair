@@ -12,11 +12,18 @@
  * Établissement permanent seulement (ouvert plus de 9 mois par an) ; contrat saisonnier : prorata laissé au cabinet. ALTAIR ne sait
  * pas ce qui a déjà été payé sur un bulletin : il signale, il n'ajoute rien aux compteurs. Module pur.
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { publicHolidays } from "@/lib/forecast/calendar";
 import { addDays, mondayOf } from "@/lib/team/planning";
 import { isActiveOn } from "@/lib/team/hr";
 
 export const GUARANTEED_HOLIDAYS = 6;
+/** « 3 fériés à vérifier, aucun planning ces semaines-là » ; null quand tous les jours sont connus. */
+export const holidayGapText = (unknown: number) =>
+  unknown > 0
+    ? `${pluriel(unknown, "férié")} à vérifier, aucun planning ${unknown > 1 ? "ces semaines-là" : "cette semaine-là"}`
+    : null;
+
 /** Compensations d'une année encore prenables jusqu'à cette date de l'année suivante. */
 export const holidayCatchUpEnd = (year: number) => `${year + 1}-06-30`;
 /** Les 10 fériés de la convention : le 1er mai a sa propre règle, les deux fériés d'Alsace-Moselle s'y ajoutent sans être garantis. */
@@ -78,6 +85,8 @@ export interface HolidayYear {
   days: { date: string; label: string; state: HolidayState }[];
   /** Fériés travaillés : un jour de compensation chacun. */
   worked: number;
+  /** Fériés d'une semaine sans planning : rien ne permet de dire s'ils sont dus (CA02-94). */
+  unknown: number;
   /** Jours en plus pour arriver aux six garantis ; null tant que l'année n'est pas complète ou qu'une donnée manque. */
   topUp: number | null;
   /** Récupérations de férié déjà posées pour cette année, en demi-journées. */
@@ -132,7 +141,15 @@ export function holidayYears(input: {
       : null;
     const due = 2 * (count("travaille") + (topUp ?? 0));
     const takenHalves = Math.min(due, taken(due));
-    return { year, days, worked: count("travaille"), topUp, takenHalves, dueHalves: due - takenHalves };
+    return {
+      year,
+      days,
+      worked: count("travaille"),
+      unknown: count("inconnu"),
+      topUp,
+      takenHalves,
+      dueHalves: due - takenHalves,
+    };
   };
   const y = Number(today.slice(0, 4));
   const own = halves(`${y - 1}-01-01`, `${y - 1}-12-31`),

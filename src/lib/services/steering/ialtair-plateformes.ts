@@ -34,7 +34,9 @@ export async function repondrePlateforme(e: Echange, c: Cloture): Promise<Repons
   // « Et Deliveroo ? », « et en octobre ? », « et au Café ? » : la même demande, avec ce qui change.
   const dite = lirePeriode(l.texte, today);
   const suite =
-    !demande && !!derniere && (SUITE.test(l.texte) || (l.suite && !l.intentions.length && (!!dite || !!site.id)));
+    !!derniere &&
+    // Les mots écrits : la question relue porte déjà le nom de l'autre plateforme.
+    (SUITE.test(normaliser(e.motsEcrits)) || (!demande && l.suite && !l.intentions.length && (!!dite || !!site.id)));
   if (!demande && !suite) return null;
   const plateforme = plateformeDe(l.texte) ?? (suite ? plateformeDe(derniere!) : null);
   if (!plateforme) return null;

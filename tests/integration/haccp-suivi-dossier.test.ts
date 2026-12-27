@@ -11,6 +11,8 @@ import { haccpGroupBoard } from "@/lib/services/haccp/haccp-group";
 import { fryerChecks, recordOilCheck } from "@/lib/services/haccp/haccp-huiles";
 import { recordCleaning } from "@/lib/services/haccp/haccp-nettoyage-releves";
 import { saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-nettoyage-plan";
+import { saveChecklistTemplate } from "@/lib/services/haccp/haccp-listes-controle";
+import { completenessBlocks } from "@/lib/services/haccp/haccp-dossier-synthese";
 import { haccpVisiteBlanche } from "@/lib/services/haccp/haccp-visite-blanche";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -74,6 +76,37 @@ describe("Suivi par jour et dossier", () => {
       const c = await registerCompleteness(A.ctx, est, { from: d, to: d }, now);
       expect(c.temperatures.expected).toBe(expected);
     }
+  });
+
+  it("C01-336 : une liste de contrôle oubliée se lit dans le dossier comme dans le Suivi", async () => {
+    const { id } = await saveChecklistTemplate(A.ctx, null, {
+      establishmentId: est,
+      name: "Fermeture",
+      items: ["Gaz coupé"],
+    });
+    await db.execute(sql`update checklist_templates set created_at = '2026-12-14T09:00:00Z' where id = ${id}`);
+    await db.insert(schema.checklistRuns).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      templateId: id,
+      templateName: "Fermeture",
+      answers: [{ label: "Gaz coupé", answer: "oui", comment: null }],
+      yesCount: 1,
+      noCount: 0,
+      naCount: 0,
+      doneAt: at("2026-12-16", "00:30"), // journée du 15
+      recordedBy: A.userId,
+    } as never);
+    const c = await registerCompleteness(A.ctx, est, { from: "2026-12-14", to: "2026-12-16" }, now);
+    expect(c.checklists).toEqual({ expected: 2, done: 1, late: 0, missing: 1 });
+    expect(c.incompleteDays.find((d) => d.day === "2026-12-16")!.details).toContain("liste « Fermeture »");
+    expect(await cellOf("checklists", "2026-12-15")).toEqual({ done: 1, expected: 1 });
+    expect(await cellOf("checklists", "2026-12-16")).toEqual({ done: 0, expected: 1 });
+    const seule = {
+      ...c,
+      incompleteDays: [{ ...c.incompleteDays[0]!, temperatures: 0, cleaning: 0, corrective: null }],
+    };
+    expect(JSON.stringify(completenessBlocks({ comp: seule } as never))).not.toContain("AUCUNE ACTION CORRECTIVE");
   });
 
   it("les jours ouverts lus en une fois sont ceux de la lecture jour par jour", async () => {

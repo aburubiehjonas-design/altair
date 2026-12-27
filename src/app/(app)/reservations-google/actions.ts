@@ -7,7 +7,9 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { GoogleError } from "@/lib/google/business";
 import { publicOrigin } from "@/lib/http/public-origin";
-import { getOnlineSettings, saveOnlineSettings } from "@/lib/services/reservations/online-booking";
+import { fitPlacesToGroups } from "@/lib/services/reservations/reservations-groupes";
+import { getOnlineSettings, openBookingToken, saveOnlineSettings } from "@/lib/services/reservations/online-booking";
+import { bookingLink } from "@/lib/reservations/self-cancel";
 import { placeGoogleButton } from "@/lib/services/marketing/google-booking-button";
 import { ReservationError } from "@/lib/services/reservations/reservations-commun";
 import {
@@ -22,6 +24,7 @@ import {
   setReservationStatus,
   updateReservation,
 } from "@/lib/services/reservations/reservations";
+import { formatPhone } from "@/lib/contact";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { pluriel } from "@/lib/format/pluriel";
 import { refreshCardsAfterResponse } from "@/lib/web/cartes-after";
@@ -121,8 +124,16 @@ export async function reservationStatusAction(_p: FormState, f: FormData): Promi
     return { status: "error", message: "Action inconnue : rechargez la page." };
   let r;
   try {
+    // Refus ou annulation : l'e-mail mène à la page de réservation quand elle est ouverte.
+    const token =
+      status === "annulee"
+        ? await getReservation(s.ctx, str(f, "id")).then(({ reservation: x }) =>
+            openBookingToken(x.organizationId, x.establishmentId),
+          )
+        : null;
     r = await setReservationStatus(s.ctx, str(f, "id"), status as (typeof ROW_STATUSES)[number], {
       notify: true,
+      bookingLink: bookingLink(token),
       vu: str(f, "vu") || undefined,
       // Motif obligatoire pour une annulation (historique) : il manquait, « Refuser » échouait toujours (C04-037).
       reason: status === "annulee" ? CANCEL_REASON : null,
@@ -136,7 +147,16 @@ export async function reservationStatusAction(_p: FormState, f: FormData): Promi
   if (customerId) refreshCardsAfterResponse(s.ctx.organizationId, customerId);
   revalidatePath(PATH);
   const warn = r.overbooked.length ? ` Attention : ${r.overbooked.join(", ")}.` : "";
-  return { status: "success", message: `${r.emailed ? "Fait · e-mail envoyé au client." : "Fait."}${warn}` };
+  // Réponse au client restée sans e-mail (aucune adresse, ou boîte non reliée) : « Fait. » le laissait croire prévenu (C04-281).
+  const seen = str(f, "vu");
+  const answer =
+    status === "annulee" ||
+    (status === "confirmee" && (seen === "annulee" || (seen === "en_attente" && !r.reservation.confirmationSentAt)));
+  const call =
+    answer && !r.emailed
+      ? ` ALTAIR n'a pas prévenu le client${r.reservation.phone ? ` : appelez-le au ${formatPhone(r.reservation.phone)}` : ", qui n'a pas laissé de téléphone"}.`
+      : "";
+  return { status: "success", message: `${r.emailed ? "Fait · e-mail envoyé au client." : "Fait."}${call}${warn}` };
 }
 
 /** Ajouter ou modifier un service (jours, horaires, capacité) : formulaire de la page Réservations Google. */
@@ -203,6 +223,28 @@ export async function closeDaysAction(_p: FormState, f: FormData): Promise<FormS
     message: r.booked
       ? `${done} Attention : ${pluriel(r.booked, "réservation déjà prise", "réservations déjà prises")} sur ces dates, à prévenir ou à annuler.`
       : done,
+  };
+}
+
+/** Aligne les places en ligne sur les groupes du Club (C04-288). */
+export async function fitGroupsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("reservations.settings");
+  const apart = str(f, "apart") === "1";
+  let n;
+  try {
+    n = await fitPlacesToGroups(s.ctx, str(f, "establishmentId"), todayParis(), apart);
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath(PATH);
+  return {
+    status: "success",
+    message: !n
+      ? "Déjà fait."
+      : apart
+        ? "C'est noté : les places en ligne restent entières."
+        : `Places ajustées pour ${pluriel(n, "service")}. Pour revenir en arrière : Jours fermés à la réservation.`,
   };
 }
 

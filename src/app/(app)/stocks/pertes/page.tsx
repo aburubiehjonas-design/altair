@@ -130,6 +130,7 @@ export default async function LossesPage({
             <span className="num font-semibold text-fg">
               {valued.length ? formatEUR(shownValue) : "Donnée manquante"}
             </span>
+            {valued.length > 0 && unvalued > 0 && `, hors ${pluriel(unvalued, "perte")} sans prix connu`}
           </p>
         )}
       </div>

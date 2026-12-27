@@ -230,4 +230,4 @@ export function direPaiement(question: string, blocs: Bloc[]): Bloc[] {
   ];
 }
 const PAYE =
-  /^(?!.*(?<= |^)(?:(?<!le )combien|a payer|dois)(?= |$)).*(?<= |^)(?:payee?s?|reglee?s?|passee?s?|prelevee?s?|viree?s?|versee?s?)(?= |$)/;
+  /^(?!.*(?<= |^)(?:(?<!le )combien|a payer|dois)(?= |$)).*(?<= |^)(?:payee?s?|reglee?s?|passee?s?|prelevee?s?|viree?s?|versee?s?|en retard)(?= |$)/;

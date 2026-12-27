@@ -141,8 +141,8 @@ export function Jour({
               </span>
             </p>
             {x.place && (
-              <p className="text-xs font-medium text-accent" data-loan>
-                En prêt : {x.place}
+              <p className="text-xs font-medium text-accent" data-loan={x.loan || undefined}>
+                {x.loan ? `En prêt : ${x.place}` : x.place}
               </p>
             )}
             {x.note && <p className="text-xs text-muted">{x.note}</p>}

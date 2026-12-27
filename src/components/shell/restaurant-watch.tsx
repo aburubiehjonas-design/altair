@@ -2,8 +2,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { TriangleAlert } from "lucide-react";
-
-const CLE = "altair:restaurant-choisi";
+import { CLE_COMPTE } from "@/lib/web/onglet-du-compte";
 
 /**
  * Deux onglets, deux restaurants (audit du 23/12, tour 31) : le restaurant choisi vaut pour tout le navigateur. L'onglet resté
@@ -16,13 +15,13 @@ export function RestaurantWatch({ owner, chosen }: { owner: string; chosen: stri
   const mine = `${owner}|${chosen}`;
   useEffect(() => {
     try {
-      if (localStorage.getItem(CLE) !== mine) localStorage.setItem(CLE, mine);
+      if (localStorage.getItem(CLE_COMPTE) !== mine) localStorage.setItem(CLE_COMPTE, mine);
     } catch {
       // Stockage refusé (navigation privée) : pas d'avertissement possible.
     }
     // Même compte seulement : un autre compte ou une autre société a déjà son message (`SessionWatch`).
     const onStorage = (e: StorageEvent) => {
-      if (e.key === CLE && e.newValue?.startsWith(`${owner}|`)) setOther(e.newValue);
+      if (e.key === CLE_COMPTE && e.newValue?.startsWith(`${owner}|`)) setOther(e.newValue);
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);

@@ -14,7 +14,7 @@ import { presentation, personnel, equipements, nettoyage, nuisibles } from "./pm
 import { approvisionnement, eauDechets, enregistrements, tracabilite } from "./pms-produits";
 import { planHaccp } from "./pms-dangers";
 
-export { PMS_RECEPTION_SUPPLIERS, PMS_STATUS_LABEL, WATER_SOURCES } from "./pms-commun";
+export { PMS_RECEPTION_SUPPLIERS, pmsStatusLabel, WATER_SOURCES } from "./pms-commun";
 export type { PmsBlock, PmsInput, PmsSection, PmsStatus } from "./pms-commun";
 
 export function buildPms(input: PmsInput): {

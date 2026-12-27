@@ -178,13 +178,19 @@ export async function recordLossAction(_p: ProductState, f: FormData): Promise<P
 export async function cancelLossAction(_p: ProductState, f: FormData): Promise<ProductState> {
   f = asForm(f);
   const s = await requirePage("stock.manage");
+  let countedOn: string | null;
   try {
-    await cancelLoss(s.ctx, str(f, "id"), str(f, "reason"));
+    ({ countedOn } = await cancelLoss(s.ctx, str(f, "id"), str(f, "reason")));
   } catch (e) {
     return toError(e, "pertes");
   }
   revalidatePath("/stocks", "layout");
-  return { status: "success", message: "Perte annulée." };
+  return {
+    status: "success",
+    message: countedOn
+      ? `Perte annulée. Le stock affiché ne change pas : l'inventaire du ${countedOn.split("-").reverse().join("/")} compte déjà cette journée.`
+      : "Perte annulée.",
+  };
 }
 
 export type ContentState = { ok: boolean; message: string | null; content: { quantity: string; unit: string } | null };

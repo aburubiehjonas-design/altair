@@ -4,15 +4,27 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { inviteMember } from "@/lib/services/account/members";
-import { deliverAllPending, deliverOutbox, enqueueMail, saveMailSettings } from "@/lib/services/core/mail";
-import { tellUndelivered } from "@/lib/services/core/mail-retours";
+import {
+  deliverAllPending,
+  deliverOutbox,
+  disconnectMail,
+  enqueueMail,
+  saveMailSettings,
+} from "@/lib/services/core/mail";
+import { tellAbandonedMails, tellUndelivered } from "@/lib/services/core/mail-retours";
+import { setPreference } from "@/lib/services/core/notification-preferences";
 import { createCreditRequest } from "@/lib/services/finance/credit-requests";
 import { emailCreditRequest, remindCreditRequest } from "@/lib/services/finance/credit-auto";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { updateEmployer } from "@/lib/services/team/hr-documents";
-import { cancelSignature, requestSignature, resendSignature } from "@/lib/services/team/signatures";
+import {
+  cancelSignature,
+  requestSignature,
+  resendSignature,
+  runExpiredSignatures,
+} from "@/lib/services/team/signatures";
 import { createEmployee } from "@/lib/services/team/team";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -274,6 +286,37 @@ it("table proposée en liste d'attente, e-mail refusé : le restaurant appelle (
   expect(alert!.body).toContain("Aucun téléphone n'est noté");
 });
 
+it("demande de groupe : accusé de réception refusé, l'équipe appelle avant le devis, réglé une fois rappelée", async () => {
+  const to = "groupe@refus-definitif.invalid";
+  const [lead] = await db
+    .insert(schema.leads)
+    .values({
+      organizationId: A.org.id,
+      establishmentId: est,
+      title: "Séminaire : 30 pers.",
+      eventKind: "seminaire",
+      contactName: "Client Fictif",
+      guests: 30,
+      email: to,
+      phone: "+33600000000",
+      source: "site",
+      createdBy: A.userId,
+    })
+    .returning();
+  await enqueueMail(db, A.org.id, { kind: "groupe_demande", to, subject: "Demande reçue", text: "Demande reçue" });
+  await deliverOutbox(A.org.id);
+  const [alert] = await bell("groupe_non_remise");
+  expect(alert!.title).toContain("Demande de groupe, e-mail non reçu : 30 pers.");
+  expect(alert!.title).not.toContain("Client Fictif");
+  expect(alert!.body).toContain("Appelez cette personne");
+  expect(alert!.href).toContain(lead!.id);
+  await settleSolvedAlerts();
+  expect(await unread("groupe_non_remise")).toBe(1);
+  await db.update(schema.leads).set({ stage: "contacte" }).where(eq(schema.leads.id, lead!.id));
+  await settleSolvedAlerts();
+  expect(await unread("groupe_non_remise")).toBe(0);
+});
+
 it("adresse de son propre compte refusée : dit une fois dans la cloche, réglé une fois corrigée (C16-149)", async () => {
   const mine = (email: string) => db.update(schema.users).set({ email }).where(eq(schema.users.id, A.userId));
   const [me] = await db.select().from(schema.users).where(eq(schema.users.id, A.userId));
@@ -444,4 +487,94 @@ it("base indisponible juste après l'envoi : l'e-mail est noté parti et ne repa
   }
   const [m] = await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.toEmail, "une-fois@test.local"));
   expect(m).toMatchObject({ status: "envoye", attempts: 1, lastError: null });
+});
+
+it("C16-223 : document jamais signé, celui qui l'a envoyé l'apprend une fois quand le lien expire", async () => {
+  await address("lea@test.local");
+  const { id } = await requestSignature(A.ctx, emp, "contrat", contractId);
+  await deliverOutbox(A.org.id);
+  const R = schema.signatureRequests;
+  const expire = (ago: string) =>
+    db.execute(sql`update signature_requests set expires_at = now() - ${ago}::interval where id = ${id}`);
+  const run = (hour = 10) => runExpiredSignatures(new Date(), hour);
+  expect(await run()).toEqual({ told: 0 });
+  await expire("1 hour");
+  expect(await run(22)).toEqual({ told: 0 });
+
+  // Sujet coupé partout : rien n'est noté, l'alerte reste à dire.
+  const cut = (enabled: boolean) =>
+    Promise.all(
+      (["in_app", "push"] as const).map((channel) =>
+        setPreference(A.ctx, { category: "documents_rh", channel, enabled }),
+      ),
+    );
+  await cut(false);
+  expect(await run()).toEqual({ told: 0 });
+  await cut(true);
+  expect(await run()).toEqual({ told: 1 });
+  expect(await run()).toEqual({ told: 0 });
+  const [n, ...more] = await bell("signature_expiree");
+  expect(more).toHaveLength(0);
+  expect(n!.title).toBe("Document non signé à temps : Léa Fictive");
+  expect(n!.href).toContain(`/equipe/${emp}?onglet=documents`);
+  expect(n!.body).not.toMatch(/contrat/i);
+  await settleSolvedAlerts();
+  expect(await unread("signature_expiree")).toBe(1);
+
+  // Renvoyé : réglé. S'il expire de nouveau, c'est dit de nouveau.
+  await resendSignature(A.ctx, id);
+  await settleSolvedAlerts();
+  expect(await unread("signature_expiree")).toBe(0);
+  await db.execute(sql`update notification_deliveries set created_at = created_at - interval '1 hour'`);
+  await db.execute(sql`update signature_requests set events = (select jsonb_agg(case when x ->> 'event' = 'expiration'
+    then jsonb_set(x, '{at}', to_jsonb((now() - interval '15 days')::text)) else x end) from jsonb_array_elements(events) x) where id = ${id}`);
+  await expire("1 hour");
+  expect(await run()).toEqual({ told: 1 });
+  // Périmé avant la fenêtre : la fiche le dit, le téléphone ne sonne pas pour de l'ancien.
+  await expire("4 days");
+  expect(await run()).toEqual({ told: 0 });
+  await cancelSignature(A.ctx, id);
+  await settleSolvedAlerts();
+  expect(await unread("signature_expiree")).toBe(0);
+  const [r] = await db.select({ events: R.events }).from(R).where(eq(R.id, id));
+  expect(r!.events.filter((e) => e.event === "expiration")).toHaveLength(2);
+});
+
+it("C16-224 : e-mails abandonnés après 7 jours, un seul message par jour qui les compte tous", async () => {
+  const O = schema.emailOutbox;
+  await db.delete(O).where(eq(O.organizationId, A.org.id));
+  await db.delete(schema.notificationDeliveries).where(eq(schema.notificationDeliveries.organizationId, A.org.id));
+  await db.delete(N).where(eq(N.kind, "emails_abandonnes"));
+  const now = Date.now();
+  const mail = (kind: string, hours: number) => ({
+    organizationId: A.org.id,
+    kind,
+    toEmail: "x@test.local",
+    subject: "S",
+    text: "t",
+    createdAt: new Date(now - 7 * 86_400_000 - hours * 3_600_000),
+  });
+  await db.insert(O).values([mail("planning", 1), mail("planning", 2), mail("invitation", 1), mail("test", 1)]);
+  await deliverAllPending(db, new Date(now));
+  const [n] = await bell("emails_abandonnes");
+  expect(n!.body).toMatch(/^3 e-mails abandonnés après 7 jours d'attente : Planning \(2\), Invitation\./);
+  // Un quatrième, deux heures plus tard : pas de second message le même jour.
+  await db.insert(O).values([mail("devis", -2)]);
+  await deliverAllPending(db, new Date(now + 3 * 3_600_000));
+  expect(await bell("emails_abandonnes")).toHaveLength(1);
+  // Le lendemain, il est dit, seul, et l'ancien message ne reste pas à côté.
+  expect(await tellAbandonedMails(new Date(now + 25 * 3_600_000))).toBe(1);
+  const [second] = await bell("emails_abandonnes");
+  expect(second!.body).toMatch(/^1 e-mail abandonné .* : Devis\./);
+  await settleSolvedAlerts();
+  expect(await unread("emails_abandonnes")).toBe(1);
+  expect(await tellAbandonedMails(new Date(now + 50 * 3_600_000))).toBe(0);
+});
+
+it("C16-227 : délier la boîte dit combien d'e-mails en attente ne partiront pas", async () => {
+  const later = new Date(Date.now() + 3_600_000);
+  for (const to of ["a@test.local", "b@test.local"])
+    await enqueueMail(db, A.org.id, { kind: "planning", to, subject: "S", text: "t", notBefore: later });
+  expect(await disconnectMail(A.ctx)).toBe(2);
+  expect(await disconnectMail(A.ctx)).toBe(0);
 });

@@ -6,7 +6,7 @@
  */
 import { anyUuid } from "@/lib/db/uuid-list";
 import { pluriel } from "@/lib/format/pluriel";
-import { and, eq, gte, isNull, lte, max, min, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lte, max, min, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
@@ -161,6 +161,10 @@ export interface GapRow {
   uncountedAtClose: boolean;
   countedAtOpen: boolean;
   countedAtClose: boolean;
+  /** Inventaire initial compté dans l'ancienne unité (fût, avant le passage au litre) : ces nombres ne sont pas des litres. */
+  openingOldUnit: boolean;
+  /** Inventaire final aussi : montants justes (3 fûts à 51 €), mais ni quantité ni écart avec des fiches en litres (C12-171). */
+  closingOldUnit: boolean;
 }
 
 /**
@@ -299,6 +303,7 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
   const rows: GapRow[] = items
     .map(({ convertedAt, ...item }) => {
       const unitChanged = !!convertedAt && countedOn(a.inv) < convertedAt && countedOn(b.inv) >= convertedAt;
+      const oldUnit = !!convertedAt && countedOn(b.inv) < convertedAt;
       const al = aLines.get(item.id),
         bl = bLines.get(item.id);
       const opening = al ? new D(al.line.quantity) : new D(0),
@@ -307,7 +312,7 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
       const transfers = (moves.transferIn.get(item.id) ?? new D(0)).minus(moves.transferOut.get(item.id) ?? new D(0));
       const purchased = (moves.purchased.get(item.id) ?? new D(0)).plus(transfers),
         lost = moves.lost.get(item.id) ?? new D(0);
-      const covered = t.coveredItems.has(item.id);
+      const covered = t.coveredItems.has(item.id) && !oldUnit;
       const theoretical = t.byItem === null ? null : covered ? (t.byItem.get(item.id) ?? new D(0)) : new D(0);
       const warnings: string[] = [];
       if (unitChanged) warnings.push("Unité changée entre les deux inventaires : produit exclu des totaux.");
@@ -318,7 +323,12 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
             ? `Non compté le ${day(b.inv.countDate)} : stock final inconnu, produit exclu des totaux.`
             : `Non compté le ${day(b.inv.countDate)}, compté comme 0.`,
         );
-      if (!covered) warnings.push("Non couvert par les fiches : consommation attendue inconnue, écart non calculé.");
+      if (oldUnit)
+        warnings.push(
+          `Compté avant son passage en « ${item.unit} » : quantités dans l'ancienne unité, écart avec les fiches non calculé.`,
+        );
+      else if (!covered)
+        warnings.push("Non couvert par les fiches : consommation attendue inconnue, écart non calculé.");
       if (
         covered &&
         [...(moves.lossReasons.get(item.id) ?? [])].some((r) => (COMP_LOSS_REASONS as readonly string[]).includes(r))
@@ -360,6 +370,8 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
         uncountedAtClose: unitChanged || (!!al && !bl),
         countedAtOpen: !!al,
         countedAtClose: !!bl,
+        openingOldUnit: unitChanged || oldUnit,
+        closingOldUnit: oldUnit,
       };
     })
     .sort(
@@ -783,6 +795,35 @@ export async function stockRotation(
 }
 
 /** Inventaires validés d'un établissement (sélecteurs de la page des écarts), du plus récent au plus ancien. */
+/**
+ * Restaurant montré quand personne n'en a choisi : le premier qui a assez d'inventaires validés (deux pour comparer, un pour le
+ * stock), sinon le premier de la liste. Les pages s'ouvraient vides alors qu'un autre restaurant avait ses inventaires (C03-306).
+ */
+export async function comparableEstablishment(
+  ctx: AccessContext,
+  establishmentIds: readonly string[],
+  inventories: 1 | 2 = 2,
+  dbx: DB = defaultDb,
+): Promise<string | undefined> {
+  assertPermission(ctx, "stock.view");
+  if (establishmentIds.length < 2) return establishmentIds[0];
+  const I = schema.inventories;
+  const rows = await dbx
+    .select({ id: I.establishmentId })
+    .from(I)
+    .where(
+      and(
+        eq(I.organizationId, ctx.organizationId),
+        inArray(I.establishmentId, [...establishmentIds]),
+        eq(I.status, "validated"),
+      ),
+    )
+    .groupBy(I.establishmentId)
+    .having(sql`count(distinct ${I.countDate}) >= ${inventories}`);
+  const ready = new Set(rows.map((r) => r.id));
+  return establishmentIds.find((id) => ready.has(id)) ?? establishmentIds[0];
+}
+
 export async function validatedInventories(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.view");
   await requireEstablishment(ctx, establishmentId, dbx);

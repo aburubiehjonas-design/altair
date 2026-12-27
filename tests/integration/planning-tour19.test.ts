@@ -84,7 +84,22 @@ it("« Mon planning » : la semaine d'avant montre encore les congés et n'est p
   const week = await myPlanningWeek(await asLea(), PAST);
   expect(week.absences.map((a) => a.date)).toEqual([0, 1, 2].map((n) => addDays(PAST, n)));
   expect(week).toMatchObject({ published: true, ownPublished: true });
-  expect(week.shifts).toHaveLength(1);
+  // Il y travaillait : ce n'est pas un prêt (tour 88).
+  expect(week.shifts).toMatchObject([{ place: "Avant", loan: false }]);
+});
+
+it("« Mon planning » : le nouveau restaurant publie sa semaine d'alors, les jours d'avant suivent toujours l'ancien (tour 88)", async () => {
+  await setWeekPublished(A.ctx, after, PAST, true);
+  expect(await myPlanningWeek(await asLea(), PAST)).toMatchObject({ published: true, ownPublished: true });
+  await setWeekPublished(A.ctx, before, PAST, false);
+  expect(await myPlanningWeek(await asLea(), PAST)).toMatchObject({
+    published: false,
+    ownPublished: false,
+    absences: [],
+    shifts: [],
+  });
+  await setWeekPublished(A.ctx, before, PAST, true);
+  await setWeekPublished(A.ctx, after, PAST, false);
 });
 
 it("une semaine que le nouveau restaurant n'a pas publiée reste cachée", async () => {

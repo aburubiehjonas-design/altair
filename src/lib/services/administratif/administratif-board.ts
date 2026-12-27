@@ -463,7 +463,7 @@ export async function adminBoard(
       }
       case "hyg": {
         const s = staff!.status;
-        if (s.missingTraining) return v("manquant", s.staff ? "Personne n'est formé" : "Aucun salarié enregistré");
+        if (s.missingTraining) return v("manquant", s.staff ? "Personne n'est formé" : "Aucun salarié en poste");
         if (!s.proven) return v("verifier", "Attestation à photographier", false);
         return v(
           "pret",

@@ -166,6 +166,9 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
     // Instagram détaché de la page (tour 80) : réglé une fois un compte retrouvé. Compte remplacé : une information, à lire.
     open: sql`select 1 where case
       when ${HREF} like '/administration/connexions?instagram=change%' then true
+      when ${HREF} like '/administration/connexions?acces=%' then exists (
+        select 1 from ${schema.integrationConnections} x where x.provider = ${META_PROVIDER}
+          and x.public_config->>'renewalTold' = substring(${HREF} from 'acces=([a-z]+)') and ${sameScope(sql`x`)})
       when ${HREF} like '/administration/connexions?instagram=detache%' then exists (
         select 1 from ${schema.integrationConnections} x where x.provider = ${META_PROVIDER} and x.status = 'connected'
           and x.public_config->>'igUserId' is null and ${sameScope(sql`x`)})
@@ -248,7 +251,7 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
   },
   {
     // C16-134 : demande de groupe déjà rappelée, chiffrée, gagnée ou perdue.
-    kinds: ["groupe_en_ligne"],
+    kinds: ["groupe_en_ligne", "groupe_non_remise"],
     open: sql`select 1 from ${schema.leads} x where x.organization_id = ${N}.organization_id and x.stage = 'nouveau'
       and ${HREF} like '%demande=' || x.id::text || '%'`,
   },
@@ -338,6 +341,12 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
       and (x.last_reminded_at is null or x.last_reminded_at <= ${N}.created_at)`,
   },
   {
+    // C16-223 : document renvoyé, annulé ou signé autrement.
+    kinds: ["signature_expiree"],
+    open: sql`select 1 from ${schema.signatureRequests} x where x.organization_id = ${N}.organization_id
+      and x.status = 'en_attente' and x.expires_at <= now() and ${HREF} like '/equipe/' || x.employee_id::text || '?%'`,
+  },
+  {
     // C16-143 : document signé, annulé ou expiré, renvoyé, ou relancé à une autre adresse.
     kinds: ["signature_non_remise"],
     open: sql`select 1 from ${schema.signatureRequests} x join ${schema.emailOutbox} o on o.signature_request_id = x.id
@@ -349,7 +358,7 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
   },
   {
     // Rappels de la semaine : le nouveau dit tout ce que disait l'ancien, un seul reste « non lu ».
-    kinds: ["entretien_a_suivre", "securite_a_jour", "thermometre_a_verifier"],
+    kinds: ["emails_abandonnes", "entretien_a_suivre", "securite_a_jour", "thermometre_a_verifier"],
     open: sql`select 1 where not exists (select 1 from ${schema.notifications} x where x.organization_id = ${N}.organization_id
       and x.user_id = ${N}.user_id and x.kind = ${N}.kind and x.created_at > ${N}.created_at
       and (x.title = ${N}.title or (x.href = ${N}.href and x.title like '%à vérifier' and ${N}.title like '%à vérifier')))`,

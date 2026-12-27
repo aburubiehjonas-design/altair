@@ -205,6 +205,7 @@ export default async function RhAffichagesPage({
                     action={fillRhPostingsAction}
                     hidden={{ establishmentId: est.id }}
                     submit="Enregistrer"
+                    quoi={audience === "salaries" ? "affiches du personnel" : "affiches pour les clients"}
                     className="border-t border-border p-4"
                   >
                     <div className="grid gap-3 lg:grid-cols-2">
@@ -290,7 +291,10 @@ export default async function RhAffichagesPage({
                       </div>
                       {p.applies && (legal || (editable(p) && p.model.fields.length > 0)) && (
                         <details className="sm:-mt-2 sm:basis-full max-sm:open:basis-full">
-                          <summary className="-mb-1 cursor-pointer py-2 text-xs max-sm:mb-0 max-sm:py-3.5 font-semibold text-accent">
+                          <summary
+                            className="-mb-1 cursor-pointer py-2 text-xs max-sm:mb-0 max-sm:py-3.5 font-semibold text-accent"
+                            aria-label={`${editable(p) && p.model.fields.length ? "Sources et modifier" : "Sources"} : ${p.model.title}`}
+                          >
                             {editable(p) && p.model.fields.length ? "Sources et modifier" : "Sources"}
                           </summary>
                           {legal && (
@@ -311,6 +315,7 @@ export default async function RhAffichagesPage({
                               action={saveRhPostingAction}
                               hidden={{ establishmentId: est.id, code: p.model.code }}
                               submit="Enregistrer"
+                              quoi={p.model.title}
                               className="mt-2 space-y-2 rounded-xl border border-border bg-surface-2/60 p-4"
                               buttonClass={small}
                             >

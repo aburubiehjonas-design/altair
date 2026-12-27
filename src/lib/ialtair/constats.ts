@@ -20,7 +20,7 @@ const REGLE = mots(
 const ALIMENT =
   "produits?|lots?|aliments?|viandes?|boeuf|veau|porc|agneau|poulets?|volailles?|canard|dinde|steaks?|saucisses?|charcuterie|jambon|poissons?|saumon|thon|cabillaud|crevettes?|moules|huitres?|coquillages|fromages?|lait|beurre|creme|oeufs?|yaourts?|legumes?|salades?|fruits?|farine|riz|pates|sauces?|glaces?|desserts?|conserves?|epices?|graines|chocolat|tahin|houmous";
 const PLAT =
-  "plats?|repas|riz|pates|sauces?|soupes?|bouillons?|gratins?|lasagnes|quiches?|puree|legumes?|viandes?|poulets?|poissons?|boeuf|porc|crevettes?|preparations?|garnitures?|farces?|desserts?|cremes?";
+  "plats?|repas|riz|pates|sauces?|soupes?|bouillons?|gratins?|lasagnes|quiches?|puree|legumes?|viandes?|poulets?|poissons?|boeuf|porc|crevettes?|preparations?|garnitures?|farces?|desserts?|cremes?|frites?|patates|pommes de terre|oeufs?|salades?|burgers?|pizzas?|saumon|thon|moules|huitres?|jambon|fromages?|lait|mayonnaise";
 const LIEU =
   "hottes?|filtres?|cuisines?|toilettes|wc|sanitaires|sols?|carrelage|murs?|plafonds?|plans? de travail|planches?|frigos?|chambres? froides?|congelateurs?|congelo|vaisselle|verres?|couverts|assiettes?|salle|fours?|friteuses?|plaques?|piano|reserve|poubelles?|vestiaires?|plonge|eviers?|siphons?|machines? a cafe|tables?|terrasse|vitrines?|torchons?|ustensiles?";
 const SALE =
@@ -866,7 +866,9 @@ const CONSTATS: readonly RegleDite[] = [
         "sans contrat|(?:pas|jamais) (?:de|signe de|signe son|signe le|encore signe\\w*(?: \\w+)?) contrat|contrat (?:n est |est )?(?:pas|jamais) (?:encore )?signe|risque\\w* (?:\\w+ ){0,4}(?:sans contrat|contrat (?:n est )?pas signe)|(?:pas|jamais) (?:ete )?declaree?s?|au noir|sans dpae",
       ),
     ],
-    sauf: mots("combien|quels?|clients?|fournisseurs?|revenus?|ventes?|location|assurance|accident|bail"),
+    sauf: mots(
+      "combien|quels?|clients?|fournisseurs?|revenus?|ventes?|location|assurance|accident|bail|(?:peux|peut|puis|pouvons|ai le droit)(?: je| on)? (?:de )?(?:\\w+ ){0,3}(?:payer|regler|embaucher|prendre|faire (?:travailler|bosser))",
+    ),
     dit: {
       titre: "Un salarié sans contrat ou non déclaré",
       texte:
