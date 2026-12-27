@@ -88,6 +88,7 @@ const NO_PERMISSION: Record<string, string> = {
   "ape-refresh.ts":
     "tâche planifiée du serveur (nouveau code APE relu dans l'annuaire public), aucune personne derrière",
   "delivery-alerts.ts": "tâche planifiée du serveur (livraisons du jour et en retard), aucune personne derrière",
+  "missed-out.ts": "tâche planifiée du serveur (rappel de départ oublié), aucune personne derrière",
   "missed-clock.ts": "tâche planifiée du serveur (rappel de pointage), aucune personne derrière",
   "pennylane-changes.ts":
     "tâche planifiée du serveur (changements Pennylane toutes les 5 minutes), aucune personne derrière",
