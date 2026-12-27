@@ -108,6 +108,35 @@ describe("Résultat opérationnel estimé", () => {
     expect(r.operatingResult.reliability).toBe("none");
   });
 
+  it("un transfert de stock entre restaurants n'est pas une charge connue (CA19-248)", () => {
+    const transfert = (amountHt: string) => ({
+      ...exp("food", "2026-11-05", "2026-11-05", amountHt),
+      source: "stock_transfer" as const,
+    });
+    const lire = (expenses: Parameters<typeof computeOperatingResult>[0]["expenses"]) => {
+      const r = computeOperatingResult({
+        period,
+        now,
+        isDemo: false,
+        lastSyncAt: null,
+        sales: [sale("2026-11-02", "1000", "1100")],
+        expenses,
+      });
+      return [r.chargesHt.value, r.costOfGoods.value, r.grossMargin.value, r.operatingResult.value];
+    };
+    // Les deux restaurants affichés : le transfert s'annule, rien n'est connu.
+    expect(lire([transfert("-80"), transfert("80")])).toEqual([null, null, null, null]);
+    // Le seul restaurant qui reçoit : la marchandise reçue est connue, le résultat ne l'est pas.
+    expect(lire([transfert("80")])).toEqual(["80.00", "80.00", "920.00", null]);
+    // Une vraie charge à côté : le résultat revient, le transfert compte.
+    expect(lire([transfert("80"), exp("rent", "2026-11-01", "2026-11-30", "300")])).toEqual([
+      "380.00",
+      "80.00",
+      "920.00",
+      "620.00",
+    ]);
+  });
+
   it("signale les catégories essentielles manquantes et dégrade la fiabilité", () => {
     const r = computeOperatingResult({
       period,
