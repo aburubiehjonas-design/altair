@@ -116,6 +116,290 @@ async function xhsAlerts(ctx: AccessContext, establishmentId: string, now: Date,
 const DAY_MONTH = dateFr({ timeZone: "UTC", day: "numeric", month: "long" });
 const frDay = (iso: string) => DAY_MONTH.format(new Date(`${iso}T12:00:00Z`));
 
+async function reviewPart(ctx: AccessContext, establishmentId: string, today: string, now: Date, dbx: DB) {
+  const scope = and(
+    eq(V.organizationId, ctx.organizationId),
+    eq(V.establishmentId, establishmentId),
+    eq(V.source, "google"),
+  );
+
+  const [all] = await dbx
+    .select({ n: sql<number>`count(*)::int`, avg: sql<string | null>`round(avg(${V.rating})::numeric, 1)::text` })
+    .from(V)
+    .where(scope);
+  const [last90] = await dbx
+    .select({ n: sql<number>`count(*)::int`, avg: sql<string | null>`round(avg(${V.rating})::numeric, 1)::text` })
+    .from(V)
+    // 90 jours avec aujourd'hui (comme la page Avis), pas 91 (tour 6 Marketing).
+    .where(and(scope, gt(V.reviewedOn, addDaysIso(today, -90))));
+  const [week] = await dbx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(V)
+    .where(and(scope, gte(V.reviewedOn, addDaysIso(today, -6))));
+  // Même condition pour le nombre, la liste et la page Avis (« À relire ») : ils ne peuvent pas se contredire.
+  const toRead = and(scope, needsPerson(today, now));
+  const [toReviewCount] = await dbx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(V)
+    .where(toRead);
+  const toReview = await dbx
+    .select({ id: V.id, rating: V.rating, author: V.author, text: V.text, reviewedOn: V.reviewedOn })
+    .from(V)
+    .where(toRead)
+    .orderBy(V.rating, desc(V.reviewedOn))
+    .limit(3);
+  const broken = await brokenPublishedReplies(ctx, establishmentId, dbx);
+  // Avis par mois sur 6 mois (MKX-16) : le dernier relevé de Google dit si la lecture est complète.
+  const months = await dbx
+    .select({ month: sql<string>`to_char(${V.reviewedOn}, 'YYYY-MM')`, n: sql<number>`count(*)::int` })
+    .from(V)
+    .where(and(scope, gte(V.reviewedOn, `${addDaysIso(today, -200).slice(0, 7)}-01`)))
+    .groupBy(sql`1`);
+  return { all, last90, week, toReviewCount, toReview, broken, months };
+}
+
+/** Trois publications au plus pour l'écran d'accueil : retards récents, puis prochaines. */
+async function nextPosts(ctx: AccessContext, establishmentId: string, today: string, now: Date, dbx: DB) {
+  const listed = (
+    await listPosts(ctx, [establishmentId], addDaysIso(today, -LATE_APPROVAL_DAYS), addDaysIso(today, 13), dbx)
+  )
+    // Heure passée comprise : à valider (comptée dans le titre) ou en attente d'un nouvel essai (tour 88).
+    .filter((p) => p.status === "a_valider" || p.status === "planifie");
+  // Les retards les plus récents d'abord, sans prendre toutes les places : les prochaines publications restent visibles (C04-189).
+  const next = listed.filter((p) => p.scheduledAt.getTime() >= now.getTime());
+  const late = listed.filter((p) => p.scheduledAt.getTime() < now.getTime());
+  return [...late.slice(-Math.max(1, 3 - next.length)), ...next].slice(0, 3);
+}
+
+async function nextGroups(ctx: AccessContext, establishmentId: string, today: string, dbx: DB) {
+  const g = await listGroupBookings(ctx, establishmentId, today, dbx);
+  return {
+    toValidate: g.stats.toValidate,
+    next: g.items
+      .filter((i) => i.state !== "annulee")
+      .slice(0, 3)
+      .map((i) => ({
+        id: i.id,
+        day: i.day,
+        time: i.time,
+        name: i.groupName || i.agency,
+        pax: i.pax + i.childPax,
+        toValidate: i.toValidate,
+      })),
+  };
+}
+
+/** Relier un compte demande un droit à part : sans lui, l'alerte dit à qui s'adresser (tour 70). */
+const toConnect = (ctx: AccessContext, tone: TodayAlert["tone"], text: string, fix = ""): TodayAlert => ({
+  tone,
+  text: `${text}${hasPermission(ctx, "connect.manage") ? fix : " Prévenez la direction."}`,
+  href: "/administration/connexions",
+});
+
+/** Clients qui attendent une réponse, groupes à valider, places et jours encore ouverts en ligne. `toValidate` : null sans le droit Réservations. */
+async function reservationAlerts(
+  ctx: AccessContext,
+  establishmentId: string,
+  today: string,
+  toValidate: number | null,
+  dbx: DB,
+): Promise<TodayAlert[]> {
+  const alerts: TodayAlert[] = [];
+  const waiting = await waitingCustomers(ctx, establishmentId, today, dbx);
+  if (waiting.firstDay)
+    alerts.push({
+      tone: waiting.firstDay === today ? "danger" : "warning",
+      text: `${pluriel(waiting.bookings, "réservation")} à confirmer${waiting.firstDay === today ? " dès aujourd'hui" : ""} : ${waiting.bookings > 1 ? "les clients attendent" : "le client attend"} votre réponse.`,
+      href: reservationNoticeHref(establishmentId, waiting.firstDay),
+    });
+  if (waiting.requests.length)
+    alerts.push({
+      tone: "warning",
+      text: `${pluriel(waiting.requests.length, "demande")} de groupe à rappeler.`,
+      href:
+        waiting.requests.length === 1
+          ? leadHref(establishmentId, waiting.requests[0]!.id)
+          : `/groupes?e=${establishmentId}`,
+    });
+  if (toValidate)
+    alerts.push({
+      tone: "warning",
+      text: `${toValidate} groupe${toValidate > 1 ? "s" : ""} à valider sous 48 h.`,
+      href: `/groupes?e=${establishmentId}`,
+    });
+  // Places encore proposées en ligne alors qu'un groupe les occupe (C04-290) : dit ici, la page Réservations les ajuste.
+  const taken =
+    toValidate !== null ? (await groupShortfalls(ctx, establishmentId, today, dbx)).filter((r) => r.people > 0) : [];
+  if (taken.length)
+    alerts.push({
+      tone: "warning",
+      text: `Des places retenues par un groupe sont encore proposées en ligne (${pluriel(taken.length, "service")}).`,
+      href: `/reservations-google?e=${establishmentId}`,
+    });
+  // Congés notés dans HACCP ou jour fermé sur Google, mais page de réservation ouverte (C04-291).
+  const shut = toValidate !== null ? (await closedElsewhere(ctx, establishmentId, today, dbx))[0] : null;
+  if (shut)
+    alerts.push({
+      tone: "warning",
+      text: `Restaurant fermé ${shut.from === shut.to ? `le ${frDay(shut.from)}` : `du ${frDay(shut.from)} au ${frDay(shut.to)}`}, mais encore réservable en ligne.`,
+      href: `/reservations-google?e=${establishmentId}`,
+    });
+  return alerts;
+}
+
+/** Connexion Google coupée ou absente, fiche plus lue, fiche affichée fermée. */
+async function googleAlerts(
+  ctx: AccessContext,
+  establishmentId: string,
+  {
+    oc,
+    ec,
+    googleOk,
+    openStatus,
+  }: {
+    oc: Awaited<ReturnType<typeof orgConnection>>;
+    ec: Awaited<ReturnType<typeof establishmentConnection>>;
+    googleOk: boolean;
+    openStatus: Parameters<typeof closedStatus>[0];
+  },
+  now: Date,
+  dbx: DB,
+): Promise<TodayAlert[]> {
+  const alerts: TodayAlert[] = [];
+  // Accès coupé par Google (ou retiré) : une panne à réparer, pas une fiche jamais reliée.
+  if (!googleOk && oc?.status === "error" && locationOf(ec))
+    alerts.push(
+      toConnect(
+        ctx,
+        "danger",
+        "Google : connexion coupée, avis et vues ne se mettent plus à jour.",
+        " Reliez à nouveau le compte.",
+      ),
+    );
+  else if (!googleOk)
+    alerts.push(toConnect(ctx, "warning", "Fiche Google non reliée : avis et vues ne se mettent pas à jour."));
+  // Compte relié, mais cette fiche n'est plus lue (droits retirés, échec depuis un jour) : même règle que la page Avis (tour 69).
+  else if ((await googleReadingProblems(ctx, [establishmentId], now, dbx)).length)
+    alerts.push(
+      toConnect(ctx, "danger", "Google : cette fiche n'est plus lue, avis et vues ne se mettent plus à jour."),
+    );
+  // Fiche fermée sur Google, parfois sans que le restaurant l'ait demandé : les clients ne viennent plus (tour 81).
+  const closed = closedStatus(openStatus);
+  if (closed)
+    alerts.push({
+      tone: closed === "definitif" ? "danger" : "warning",
+      text: `Google affiche « ${CLOSED_LABELS[closed]} » : si ce n'est pas voulu, rouvrez la fiche ici sur ordinateur, ou dans Google Maps au téléphone.`,
+      href: "/referencement",
+    });
+  return alerts;
+}
+
+/** Instagram et Facebook : connexion en erreur, absente, incomplète ou bientôt expirée. */
+function metaAlerts(ctx: AccessContext, meta: Awaited<ReturnType<typeof getMetaStatus>>): TodayAlert[] {
+  const alerts: TodayAlert[] = [];
+  if (meta.state === "error")
+    alerts.push(toConnect(ctx, "danger", "Instagram / Facebook : connexion en erreur, rien ne se publie."));
+  else if (meta.state !== "connected") alerts.push(toConnect(ctx, "warning", "Instagram / Facebook non reliés."));
+  // Relié avec une case décochée : tout semble en ordre, mais les publications échouent (tour 75).
+  else if (meta.refused)
+    alerts.push(
+      toConnect(
+        ctx,
+        "warning",
+        `Facebook n'a pas autorisé ALTAIR à\u00a0: ${meta.refused}.`,
+        " Reliez de nouveau la page.",
+      ),
+    );
+
+  // Accès de 90 jours bientôt fini : Instagram peut s'arrêter sans aucune erreur (tour 83).
+  if (meta.renewal)
+    alerts.push(
+      toConnect(
+        ctx,
+        meta.renewal.expired ? "danger" : "warning",
+        `${renewalText(meta.renewal)}.`,
+        " Reliez de nouveau la page.",
+      ),
+    );
+
+  return alerts;
+}
+
+/** Actualités Google à valider, arrêtées ou à corriger. */
+async function newsAlerts(ctx: AccessContext, establishmentId: string, dbx: DB): Promise<TodayAlert[]> {
+  const alerts: TodayAlert[] = [];
+  // Actualités Google arrêtées (tour 24) : elles expirent si personne ne les relance ou ne les corrige à temps. Un nouvel
+  // essai déjà prévu n'est pas annoncé.
+  const news = await googlePostQueue(ctx, [establishmentId], dbx);
+  // Actualité à valider : elle expire à son heure si personne ne la valide, et rien ne le rappelait ici (C04-261).
+  const newsToApprove = hasPermission(ctx, "reviews.manage") ? news.filter((p) => p.status === "brouillon") : [];
+  if (newsToApprove.length)
+    alerts.push({
+      tone: "warning",
+      text: `${pluriel(newsToApprove.length, "actualité")} Google à valider avant l'heure prévue.`,
+      href:
+        newsToApprove.length === 1
+          ? `/reputation/actualites/${newsToApprove[0]!.id}`
+          : `/reputation/actualites?e=${establishmentId}`,
+    });
+  const stuckPosts = news.filter(isStoppedGooglePost);
+  if (stuckPosts.length)
+    alerts.push({
+      tone: "danger",
+      text: `${stuckPosts.length} actualité${stuckPosts.length > 1 ? "s" : ""} Google non partie${stuckPosts.length > 1 ? "s" : ""} : corriger ou relancer.`,
+      href:
+        stuckPosts.length === 1
+          ? `/reputation/actualites/${stuckPosts[0]!.id}`
+          : `/reputation/actualites?e=${establishmentId}#en-echec`,
+    });
+
+  return alerts;
+}
+
+async function adsAlerts(
+  ctx: AccessContext,
+  establishmentId: string,
+  today: string,
+  now: Date,
+  dbx: DB,
+): Promise<TodayAlert[]> {
+  const alerts: TodayAlert[] = [];
+  // Publicité en lecture (v0.639) : budget prévu dépassé ou presque, accès Meta en erreur ou bientôt expiré.
+  const ads = (await adsOverview(ctx, establishmentId, today, dbx, now)).meta;
+  if (ads?.level === "depasse")
+    alerts.push({
+      tone: "danger",
+      text: ads.reached ? "Publicité Meta : budget du mois atteint." : "Publicité Meta : budget du mois dépassé.",
+      href: `/marketing-aujourdhui/publicite?e=${establishmentId}`,
+    });
+  else if (ads?.level === "attention")
+    alerts.push({
+      tone: "warning",
+      text: "Publicité Meta : au moins 80 % du budget du mois dépensés.",
+      href: `/marketing-aujourdhui/publicite?e=${establishmentId}`,
+    });
+  // Des annonces payées pendant des congés (C04-295) : dépense lue hier ou aujourd'hui, fermeture d'au moins trois jours.
+  const running = !!ads && adsRunning(ads.days, today);
+  const away = running ? await closingSoon(ctx.organizationId, establishmentId, today, dbx) : null;
+  if (away)
+    alerts.push({
+      tone: "warning",
+      text: `Publicité Meta : des annonces tournent alors que le restaurant ${away.now ? `est fermé jusqu'au ${frDay(away.to)}` : `ferme du ${frDay(away.from)} au ${frDay(away.to)}`}. Mettez-les en pause dans Meta si vous ne voulez pas payer ces jours-là.`,
+      href: `/marketing-aujourdhui/publicite?e=${establishmentId}`,
+    });
+  if (ads && (ads.state === "erreur" || ads.tokenSoon))
+    alerts.push({
+      tone: "warning",
+      text:
+        ads.state === "erreur"
+          ? "Publicité Meta : lecture en erreur."
+          : "Publicité Meta : accès à renouveler cette semaine.",
+      href: `/marketing-aujourdhui/publicite?e=${establishmentId}`,
+    });
+
+  return alerts;
+}
+
 export async function marketingToday(
   ctx: AccessContext,
   establishmentId: string,
@@ -128,44 +412,7 @@ export async function marketingToday(
   const social = hasPermission(ctx, "marketing.view");
   if (!social) assertPermission(ctx, "reviews.view");
   const est = await requireEstablishment(ctx, establishmentId, dbx);
-  const reviewPart = async () => {
-    const scope = and(eq(V.organizationId, ctx.organizationId), eq(V.establishmentId, est.id), eq(V.source, "google"));
-
-    const [all] = await dbx
-      .select({ n: sql<number>`count(*)::int`, avg: sql<string | null>`round(avg(${V.rating})::numeric, 1)::text` })
-      .from(V)
-      .where(scope);
-    const [last90] = await dbx
-      .select({ n: sql<number>`count(*)::int`, avg: sql<string | null>`round(avg(${V.rating})::numeric, 1)::text` })
-      .from(V)
-      // 90 jours avec aujourd'hui (comme la page Avis), pas 91 (tour 6 Marketing).
-      .where(and(scope, gt(V.reviewedOn, addDaysIso(today, -90))));
-    const [week] = await dbx
-      .select({ n: sql<number>`count(*)::int` })
-      .from(V)
-      .where(and(scope, gte(V.reviewedOn, addDaysIso(today, -6))));
-    // Même condition pour le nombre, la liste et la page Avis (« À relire ») : ils ne peuvent pas se contredire.
-    const toRead = and(scope, needsPerson(today, now));
-    const [toReviewCount] = await dbx
-      .select({ n: sql<number>`count(*)::int` })
-      .from(V)
-      .where(toRead);
-    const toReview = await dbx
-      .select({ id: V.id, rating: V.rating, author: V.author, text: V.text, reviewedOn: V.reviewedOn })
-      .from(V)
-      .where(toRead)
-      .orderBy(V.rating, desc(V.reviewedOn))
-      .limit(3);
-    const broken = await brokenPublishedReplies(ctx, est.id, dbx);
-    // Avis par mois sur 6 mois (MKX-16) : le dernier relevé de Google dit si la lecture est complète.
-    const months = await dbx
-      .select({ month: sql<string>`to_char(${V.reviewedOn}, 'YYYY-MM')`, n: sql<number>`count(*)::int` })
-      .from(V)
-      .where(and(scope, gte(V.reviewedOn, `${addDaysIso(today, -200).slice(0, 7)}-01`)))
-      .groupBy(sql`1`);
-    return { all, last90, week, toReviewCount, toReview, broken, months };
-  };
-  const rv = reviewsOk ? await reviewPart() : null;
+  const rv = reviewsOk ? await reviewPart(ctx, est.id, today, now, dbx) : null;
 
   // Fiche Google : vues des 28 derniers jours (relevé Performance), état de la connexion.
   const [oc, ec] = await Promise.all([
@@ -185,16 +432,7 @@ export async function marketingToday(
     : null;
   const viewsPrev = insights ? insights.prev28.views : null;
 
-  // Réseaux sociaux (droit Marketing) : prochaines publications, à valider, connexion Meta.
-  const listed = social
-    ? (await listPosts(ctx, [est.id], addDaysIso(today, -LATE_APPROVAL_DAYS), addDaysIso(today, 13), dbx))
-        // Heure passée comprise : à valider (comptée dans le titre) ou en attente d'un nouvel essai (tour 88).
-        .filter((p) => p.status === "a_valider" || p.status === "planifie")
-    : [];
-  // Les retards les plus récents d'abord, sans prendre toutes les places : les prochaines publications restent visibles (C04-189).
-  const next = listed.filter((p) => p.scheduledAt.getTime() >= now.getTime());
-  const late = listed.filter((p) => p.scheduledAt.getTime() < now.getTime());
-  const posts = [...late.slice(-Math.max(1, 3 - next.length)), ...next].slice(0, 3);
+  const posts = social ? await nextPosts(ctx, est.id, today, now, dbx) : [];
   const toApprove = social ? await pendingApprovalCount(ctx, [est.id], dbx) : 0;
   const meta = social ? await getMetaStatus(ctx, est.id, dbx, now) : null;
 
@@ -203,92 +441,15 @@ export async function marketingToday(
 
   // Groupes du Club (v0.684.0, Jonas 20/12 : « besoin du module Groupe dans marketing ») : à valider sous 48 h et les
   // trois prochains, droit Réservations.
-  const g = hasPermission(ctx, "reservations.view") ? await listGroupBookings(ctx, est.id, today, dbx) : null;
-  const groups = g
-    ? {
-        toValidate: g.stats.toValidate,
-        next: g.items
-          .filter((i) => i.state !== "annulee")
-          .slice(0, 3)
-          .map((i) => ({
-            id: i.id,
-            day: i.day,
-            time: i.time,
-            name: i.groupName || i.agency,
-            pax: i.pax + i.childPax,
-            toValidate: i.toValidate,
-          })),
-      }
-    : null;
+  const groups = hasPermission(ctx, "reservations.view") ? await nextGroups(ctx, est.id, today, dbx) : null;
 
   const alerts: TodayAlert[] = [];
-  // Relier un compte demande un droit à part : sans lui, l'alerte dit à qui s'adresser (tour 70).
-  const canConnect = hasPermission(ctx, "connect.manage");
-  const toConnect = (tone: TodayAlert["tone"], text: string, fix = ""): TodayAlert => ({
-    tone,
-    text: `${text}${canConnect ? fix : " Prévenez la direction."}`,
-    href: "/administration/connexions",
-  });
-  const waiting = await waitingCustomers(ctx, est.id, today, dbx);
-  if (waiting.firstDay)
-    alerts.push({
-      tone: waiting.firstDay === today ? "danger" : "warning",
-      text: `${pluriel(waiting.bookings, "réservation")} à confirmer${waiting.firstDay === today ? " dès aujourd'hui" : ""} : ${waiting.bookings > 1 ? "les clients attendent" : "le client attend"} votre réponse.`,
-      href: reservationNoticeHref(est.id, waiting.firstDay),
-    });
-  if (waiting.requests.length)
-    alerts.push({
-      tone: "warning",
-      text: `${pluriel(waiting.requests.length, "demande")} de groupe à rappeler.`,
-      href: waiting.requests.length === 1 ? leadHref(est.id, waiting.requests[0]!.id) : `/groupes?e=${est.id}`,
-    });
-  if (groups?.toValidate)
-    alerts.push({
-      tone: "warning",
-      text: `${groups.toValidate} groupe${groups.toValidate > 1 ? "s" : ""} à valider sous 48 h.`,
-      href: `/groupes?e=${est.id}`,
-    });
-  // Places encore proposées en ligne alors qu'un groupe les occupe (C04-290) : dit ici, la page Réservations les ajuste.
-  const taken = groups ? (await groupShortfalls(ctx, est.id, today, dbx)).filter((r) => r.people > 0) : [];
-  if (taken.length)
-    alerts.push({
-      tone: "warning",
-      text: `Des places retenues par un groupe sont encore proposées en ligne (${pluriel(taken.length, "service")}).`,
-      href: `/reservations-google?e=${est.id}`,
-    });
-  // Congés notés dans HACCP ou jour fermé sur Google, mais page de réservation ouverte (C04-291).
-  const shut = g ? (await closedElsewhere(ctx, est.id, today, dbx))[0] : null;
-  if (shut)
-    alerts.push({
-      tone: "warning",
-      text: `Restaurant fermé ${shut.from === shut.to ? `le ${frDay(shut.from)}` : `du ${frDay(shut.from)} au ${frDay(shut.to)}`}, mais encore réservable en ligne.`,
-      href: `/reservations-google?e=${est.id}`,
-    });
+  alerts.push(...(await reservationAlerts(ctx, est.id, today, groups?.toValidate ?? null, dbx)));
   // Avis et vues de la fiche : seulement pour qui a accès aux avis (tour 70).
-  if (reviewsOk) {
-    // Accès coupé par Google (ou retiré) : une panne à réparer, pas une fiche jamais reliée.
-    if (!googleOk && oc?.status === "error" && locationOf(ec))
-      alerts.push(
-        toConnect(
-          "danger",
-          "Google : connexion coupée, avis et vues ne se mettent plus à jour.",
-          " Reliez à nouveau le compte.",
-        ),
-      );
-    else if (!googleOk)
-      alerts.push(toConnect("warning", "Fiche Google non reliée : avis et vues ne se mettent pas à jour."));
-    // Compte relié, mais cette fiche n'est plus lue (droits retirés, échec depuis un jour) : même règle que la page Avis (tour 69).
-    else if ((await googleReadingProblems(ctx, [est.id], now, dbx)).length)
-      alerts.push(toConnect("danger", "Google : cette fiche n'est plus lue, avis et vues ne se mettent plus à jour."));
-    // Fiche fermée sur Google, parfois sans que le restaurant l'ait demandé : les clients ne viennent plus (tour 81).
-    const closed = closedStatus(insights?.info?.openStatus);
-    if (closed)
-      alerts.push({
-        tone: closed === "definitif" ? "danger" : "warning",
-        text: `Google affiche « ${CLOSED_LABELS[closed]} » : si ce n'est pas voulu, rouvrez la fiche ici sur ordinateur, ou dans Google Maps au téléphone.`,
-        href: "/referencement",
-      });
-  }
+  if (reviewsOk)
+    alerts.push(
+      ...(await googleAlerts(ctx, est.id, { oc, ec, googleOk, openStatus: insights?.info?.openStatus }, now, dbx)),
+    );
   if (rv?.broken.length)
     alerts.push({
       tone: "danger",
@@ -298,24 +459,7 @@ export async function marketingToday(
       appHref: `/reputation/${(rv.broken.find((b) => !b.pending) ?? rv.broken[0]!).reviewId}`,
     });
   if (reviewsOk) alerts.push(...(await pausedAlerts(ctx, est.id, dbx)));
-  if (meta && meta.state === "error")
-    alerts.push(toConnect("danger", "Instagram / Facebook : connexion en erreur, rien ne se publie."));
-  else if (meta && meta.state !== "connected") alerts.push(toConnect("warning", "Instagram / Facebook non reliés."));
-  // Relié avec une case décochée : tout semble en ordre, mais les publications échouent (tour 75).
-  else if (meta?.refused)
-    alerts.push(
-      toConnect("warning", `Facebook n'a pas autorisé ALTAIR à\u00a0: ${meta.refused}.`, " Reliez de nouveau la page."),
-    );
-
-  // Accès de 90 jours bientôt fini : Instagram peut s'arrêter sans aucune erreur (tour 83).
-  if (meta?.renewal)
-    alerts.push(
-      toConnect(
-        meta.renewal.expired ? "danger" : "warning",
-        `${renewalText(meta.renewal)}.`,
-        " Reliez de nouveau la page.",
-      ),
-    );
+  if (meta) alerts.push(...metaAlerts(ctx, meta));
 
   if (social) alerts.push(...failedPostsAlerts(await failedPosts(ctx, est.id, now, dbx), est.id));
   if (social && hasPermission(ctx, "marketing.manage"))
@@ -328,63 +472,8 @@ export async function marketingToday(
     );
   if (hasPermission(ctx, "marketing.manage")) alerts.push(...(await xhsAlerts(ctx, est.id, now, dbx)));
 
-  // Actualités Google arrêtées (tour 24) : elles expirent si personne ne les relance ou ne les corrige à temps. Un nouvel
-  // essai déjà prévu n'est pas annoncé.
-  const news = reviewsOk ? await googlePostQueue(ctx, [est.id], dbx) : [];
-  // Actualité à valider : elle expire à son heure si personne ne la valide, et rien ne le rappelait ici (C04-261).
-  const newsToApprove = hasPermission(ctx, "reviews.manage") ? news.filter((p) => p.status === "brouillon") : [];
-  if (newsToApprove.length)
-    alerts.push({
-      tone: "warning",
-      text: `${pluriel(newsToApprove.length, "actualité")} Google à valider avant l'heure prévue.`,
-      href:
-        newsToApprove.length === 1
-          ? `/reputation/actualites/${newsToApprove[0]!.id}`
-          : `/reputation/actualites?e=${est.id}`,
-    });
-  const stuckPosts = news.filter(isStoppedGooglePost);
-  if (stuckPosts.length)
-    alerts.push({
-      tone: "danger",
-      text: `${stuckPosts.length} actualité${stuckPosts.length > 1 ? "s" : ""} Google non partie${stuckPosts.length > 1 ? "s" : ""} : corriger ou relancer.`,
-      href:
-        stuckPosts.length === 1
-          ? `/reputation/actualites/${stuckPosts[0]!.id}`
-          : `/reputation/actualites?e=${est.id}#en-echec`,
-    });
-
-  // Publicité en lecture (v0.639) : budget prévu dépassé ou presque, accès Meta en erreur ou bientôt expiré.
-  const ads = social ? (await adsOverview(ctx, est.id, today, dbx, now)).meta : null;
-  if (ads?.level === "depasse")
-    alerts.push({
-      tone: "danger",
-      text: ads.reached ? "Publicité Meta : budget du mois atteint." : "Publicité Meta : budget du mois dépassé.",
-      href: `/marketing-aujourdhui/publicite?e=${est.id}`,
-    });
-  else if (ads?.level === "attention")
-    alerts.push({
-      tone: "warning",
-      text: "Publicité Meta : au moins 80 % du budget du mois dépensés.",
-      href: `/marketing-aujourdhui/publicite?e=${est.id}`,
-    });
-  // Des annonces payées pendant des congés (C04-295) : dépense lue hier ou aujourd'hui, fermeture d'au moins trois jours.
-  const running = !!ads && adsRunning(ads.days, today);
-  const away = running ? await closingSoon(ctx.organizationId, est.id, today, dbx) : null;
-  if (away)
-    alerts.push({
-      tone: "warning",
-      text: `Publicité Meta : des annonces tournent alors que le restaurant ${away.now ? `est fermé jusqu'au ${frDay(away.to)}` : `ferme du ${frDay(away.from)} au ${frDay(away.to)}`}. Mettez-les en pause dans Meta si vous ne voulez pas payer ces jours-là.`,
-      href: `/marketing-aujourdhui/publicite?e=${est.id}`,
-    });
-  if (ads && (ads.state === "erreur" || ads.tokenSoon))
-    alerts.push({
-      tone: "warning",
-      text:
-        ads.state === "erreur"
-          ? "Publicité Meta : lecture en erreur."
-          : "Publicité Meta : accès à renouveler cette semaine.",
-      href: `/marketing-aujourdhui/publicite?e=${est.id}`,
-    });
+  if (reviewsOk) alerts.push(...(await newsAlerts(ctx, est.id, dbx)));
+  if (social) alerts.push(...(await adsAlerts(ctx, est.id, today, now, dbx)));
 
   return {
     establishment: { id: est.id, name: est.name },
