@@ -36,9 +36,6 @@ const { default: Pertes } = await import("@/app/(app)/stocks/pertes/page");
 const { ModuleHeader } = await import("@/components/purchasing/module-header");
 const { default: Groupes } = await import("@/app/(app)/groupes/page");
 
-/** Le contenu d'un bloc : ses enfants, ou les deux côtés de `DeuxColonnes`. */
-const enfants = (p: Record<string, unknown>) => [p.children, p.gauche, p.droite];
-
 /** Lectures différées de la page (`<Suspense>`) : une seule refusée affiche « Accès réservé » à la place de tout le reste. */
 function lectures(node: unknown): (() => Promise<unknown>)[] {
   if (Array.isArray(node)) return node.flatMap(lectures);
@@ -46,7 +43,7 @@ function lectures(node: unknown): (() => Promise<unknown>)[] {
   if (!props) return [];
   return [
     ...(typeof props.read === "function" ? [props.read as () => Promise<unknown>] : []),
-    ...lectures(enfants(props)),
+    ...lectures(props.children),
   ];
 }
 
@@ -57,7 +54,7 @@ function liensClients(node: unknown, dedans = false): string[] {
   if (!el?.props) return [];
   if ("canWhatsapp" in el.props) return liensClients((el.type as (p: unknown) => unknown)(el.props), true);
   const href = dedans && typeof el.props.href === "string" ? [el.props.href] : [];
-  return [...href, ...liensClients(enfants(el.props), dedans)];
+  return [...href, ...liensClients(el.props.children, dedans)];
 }
 
 /** Réglages de l'en-tête d'un écran Stocks (flèche retour). */
@@ -65,7 +62,7 @@ function entete(node: unknown): Record<string, unknown> | undefined {
   if (Array.isArray(node)) return node.map(entete).find(Boolean);
   const el = node as { type?: unknown; props?: Record<string, unknown> } | null;
   if (!el?.props) return undefined;
-  return el.type === ModuleHeader ? el.props : entete(enfants(el.props));
+  return el.type === ModuleHeader ? el.props : entete(el.props.children);
 }
 
 let A: Awaited<ReturnType<typeof makeTenant>>;
