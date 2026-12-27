@@ -340,6 +340,14 @@ export function smicAutreDate(texte: string, today: string): Definition | null {
     texte: `Brut par heure, en métropole : ${connus.map((s) => `${euros(s.hourlyGross)} depuis le ${fr(s.from)}`).join(", puis ")}.`,
   };
 }
+/** Un salarié de moins de 18 ans n'a pas la durée maximale des adultes. */
+const HEURES_MINEURS: Definition = {
+  titre: "Les heures d'un salarié de moins de 18 ans",
+  texte:
+    "8 heures par jour et 35 heures par semaine au plus. Une pause d'au moins 30 minutes dès 4 h 30 de travail d'affilée. Au moins 12 heures de repos entre deux journées, et deux jours de repos par semaine en principe. Des dépassements existent, mais il faut une autorisation. Pour un apprenti, les heures de cours comptent comme du travail. Source : Code du travail, L3162-1, L3162-3, L3164-1 et L3164-2.",
+  page: { href: "/planning", label: "Ouvrir le planning" },
+  certitude: "partielle",
+};
 const MINEURS: Definition = {
   titre: "Travail d'un mineur le soir",
   texte:
@@ -449,6 +457,14 @@ export function regleDuTravail(texte: string, sujets = 0): Definition | null {
       titre: "Travail d'un apprenti le soir",
       texte: `Un apprenti majeur suit les mêmes règles que les autres salariés. S'il est mineur : ${MINEURS.texte.charAt(0).toLowerCase()}${MINEURS.texte.slice(1)}`,
     };
+  if (
+    /(?<= |^)(?:mineure?s?|1[4-7] ans|moins de 18 ans)(?= |$)/.test(texte) &&
+    /(?<= |^)(?:combien d heures?|combien de temps|heures? (?:maxi\w*|max|par (?:jour|semaine))|durees?|temps de (?:travail|repos)|pauses?|repos|35 ?h(?:eures)?|8 ?h(?:eures)?)(?= |$)/.test(
+      texte,
+    ) &&
+    !/(?<= |^)(?:soirs?|nuits?|minuit|tard|apres|22 ?h|23 ?h|pay\w*|salaires?|cout\w*)(?= |$)/.test(texte)
+  )
+    return HEURES_MINEURS;
   if (
     /(?<= |^)(?:mineure?s?|1[4-7] ans)(?= |$)/.test(texte) &&
     /(?<= |^)(?:soirs?|nuits?|minuit|tard|heures?|22 ?h|23 ?h)(?= |$)/.test(texte)

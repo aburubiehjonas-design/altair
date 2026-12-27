@@ -2170,6 +2170,145 @@ const TROIS_MOIS = new RegExp(
 
 /** Des questions entières reposées avant toute lecture : le calcul, les limites et l'Aide les lisent aussi avec ces mots. */
 const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  [
+    /^(?:(?:je (?:veux|voudrais|pense|vais|peux|dois)|on (?:va|peut|doit)|faut il|comment) )?(?:reduire|diminuer|raccourcir) (?:mes |les |nos |l )?(?:(?:heures|horaires?) d )?ouverture$/,
+    "raccourcir l ouverture du restaurant",
+  ],
+  [
+    /^(?:une |la |deux |des |les )?(?:tables?|clients?|clientes?) (?:se plaint|se plaignent|rale|ralent) (?:du |de )froid$/,
+    "des clients ont froid",
+  ],
+  [
+    /^(?:mon |ma |un |une |l )?(?:apprentie?|salariee?|serveu\w+|commis) (?:a |de )(1[4-7]) ans (?:et )?(?:il |elle )?(?:peut |doit |a le droit de )?(?:faire |travailler )?combien d heures?(?: par (?:jour|semaine))?$/,
+    "heures maximum d un salarie de moins de 18 ans",
+  ],
+  // Tour 119. « Je ne sais plus combien j'ai payé Metro » : la question sans ce qui l'annonce.
+  [/^je (?:ne )?(?:sais|me rappelle|me souviens) (?:plus|pas) (combien .+)$/, (m) => m[1]!],
+  [/^(?:mon |le |mes |les )?(ca|chiffre(?: d affaires)?|ventes) de la nuit derniere$/, "ventes d hier soir"],
+  [
+    /^(?:il )?(?:me |nous )?manque (?:un |une |deux )(?:cuisini\w+|serveu\w+|commis|plongeu\w+|barman|chef|second|extra|personne) ((?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain)(?: soir| midi| prochain)?)$/,
+    (m) => `j ai assez de monde ${m[1]}`,
+  ],
+  [
+    /^(?:est ce que )?(?:mon |l |toute l |mes )?(?:equipe|salaries) (?:a eu|ont eu|a|ont|a bien eu) (?:ses |leurs |les )?(?:11 ?h|11 heures|onze heures)(?: de repos)?$/,
+    "repos entre deux services",
+  ],
+  [
+    /^(?:j ai|on a|nous avons) ferme (?:hier|aujourd hui|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|ce midi|ce soir)(?: \w+){0,2}$/,
+    "noter une fermeture exceptionnelle",
+  ],
+  [
+    /^(?:le )?(?:ramoneur|ramonage) (?:doit )?(?:passe|passer|vient|venir|revient)(?: a| en)? quand$|^quand (?:doit )?(?:passe|passer|vient) (?:le )?(?:ramoneur|ramonage)$/,
+    "date du ramonage",
+  ],
+  [
+    /^(?:est ce que )?(?:ma |la |notre )cuisine (?:est |est elle )(?:conforme|aux normes|en regle)$/,
+    "suis je pret pour un controle d hygiene",
+  ],
+  // Tour 118. « Je voudrais comparer novembre et décembre » : les ventes du second mois à côté du premier.
+  [
+    /^(?:je (?:veux|voudrais|souhaite|peux) |tu peux |peux tu |on peut )(?:me )?comparer? (janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre) (?:et|a|avec) (janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)$/,
+    (m) => `ca de ${m[2]} par rapport a ${m[1]}`,
+  ],
+  [
+    /^(?:il y a |y a t il )?combien (?:il y a |y a t il )?de (?:jours? )?feries (?:il y a |y a t il )?en (20\d\d)$/,
+    (m) => `jours feries ${m[1]}`,
+  ],
+  // « Quel jour il faut plus de personnel ? » : le jour le plus fort, et non un planning.
+  [
+    /^(?:quels? jours?|quand) (?:est ce qu |est ce que )?(?:il (?:me |nous )?faut|j ai besoin d(?:e)?|on a besoin d(?:e)?|mettre|je mets) (?:il )?(?:le )?plus de (?:personnel|monde|serveurs|personnes)$/,
+    "quel est mon meilleur jour de la semaine",
+  ],
+  [
+    /^combien (?:est ce qu |est ce que )?(?:il (?:me |nous )?faut|je dois (?:commander|prendre|acheter)|je commande|on commande|je prends) (?:de |d )(pain|baguettes?|legumes|viande|poisson|frites|salade|fromage|desserts?|oeufs|lait|creme) (?:pour )?(?:ce soir|ce midi|demain|aujourd hui|ce week end|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche))$/,
+    (m) => `combien de ${m[1]} commander`,
+  ],
+  [
+    /^(?:mon |le )?(?:banquier|conseiller)(?: de la banque)? (?:me |nous )?(?:rappelle|appelle|recoit|vient|veut (?:me |nous )?(?:voir|parler)|passe)(?: (?:demain|aujourd hui|cette semaine|la semaine prochaine|lundi|mardi|mercredi|jeudi|vendredi))?$/,
+    "preparer un rendez vous a la banque",
+  ],
+  [
+    /^(?:je (?:veux|voudrais|pense a|vais) |faut il |on devrait )(?:supprimer|arreter|enlever|fermer) (?:le |mon )?(?:service (?:du |de )?)?(midi|soir) (?:le |du )?(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)$/,
+    (m) => `est ce que ca vaut le coup d ouvrir le ${m[2]} ${m[1]}`,
+  ],
+  // Tour 117. « Le CA de la semaine dernière à la même date » : les mêmes jours, et non la semaine entière.
+  [
+    /^(?:(?:le |mon |mes |les )?(?:ca|chiffre(?: d affaires)?|ventes) )(?:de |sur )?la semaine (?:derniere|d avant|passee) (?:a la meme date|au meme (?:jour|moment|stade)|a la meme (?:periode|epoque))$/,
+    "ca de cette semaine par rapport a la semaine derniere",
+  ],
+  // « Mon CA est-il normal pour décembre ? » : à côté du même mois un an plus tôt.
+  [
+    /^(?:est ce que )?(?:mon |le |notre )?(?:ca|chiffre(?: d affaires)?) (?:de |d )?(?:(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre) )?(?:est |il est )(?:il )?(?:normal|correct|dans la moyenne)(?: pour (?:un mois (?:de |d )|le mois (?:de |d ))?(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre))?$/,
+    (m) => `ca de ${m[1] ?? m[2] ?? "ce mois ci"} par rapport a l an dernier`,
+  ],
+  [
+    /^(?:je |on |nous )(?:cherche|cherchons|recherche|recherchons|vais chercher|dois trouver) (?:un |une |des |deux )?(?:nouvel |nouvelle |nouveau |bon |bonne )?(?:serveu\w+|cuisini\w+|commis|plongeu\w+|barman|chef|second|salariee?s?|extras?|apprentie?)(?: (?:de |en )(?:cuisine|salle|rang|partie))?$/,
+    "je veux recruter un salarie",
+  ],
+  [
+    /^(?:je |on )(?:n |ne )?(?:ai |a )?(?:pas (?:encore )?)?(?:recu|recois)(?: pas)?(?: encore)? (?:mes |mon |les |l |le )?(?:sous|argent|versements?|virements?|paiements?) (?:de |des |du |par )(?:la |ma |mes |les )?(?:cartes?(?: bleues?| bancaires?)?|cb|tpe)$/,
+    "quand arrivent les paiements par carte",
+  ],
+  [
+    /^(?:je (?:veux|voudrais) (?:connaitre|savoir|voir) |quels sont |c est quoi |dis moi |donne moi )(?:mes |les |nos )(?:points? (?:faibles?|a ameliorer)|faiblesses)$/,
+    "qu est ce qui ne va pas dans mon restaurant",
+  ],
+  [
+    /^(?:quel est )?(?:le )?(?:montant|total) de (?:ma |la )derniere facture (?:de |d )(viande|poisson|legumes|boissons|vin|fromage|pain|fruits)$/,
+    (m) => `combien j ai depense en ${m[1]} ce mois ci`,
+  ],
+  // Tour 116. « Je paie trop de loyer par rapport à mon chiffre ? » : sa part des ventes.
+  [
+    /^(?:est ce que )?(?:je |on |nous )(?:paie|paye|payons) (?:un )?trop (?:de |gros |cher (?:de |mon )?)?loyer(?: (?:par rapport a|pour|vu) (?:mon |mes |le |les |notre )?(?:ca|chiffre(?: d affaires)?|ventes?))?$/,
+    "mon loyer est trop cher",
+  ],
+  [
+    /^(?:il |est ce qu il )?(?:me |nous )?(?:reste|y a)(?: encore)? (?:t il )?(?:des |les )(?:salaires|paies) (?:a payer|a verser|pas payes)$/,
+    "quand payer les salaires",
+  ],
+  // « Est-ce que le mardi est rentable ? » : ce qu'il reste ce jour-là, et non le seul chiffre d'affaires.
+  [
+    /^(?:est ce que |est ce qu )?(?:le |mon |mes )?(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s? (?:est|sont)(?: il| ils)? (?:vraiment )?rentables?$/,
+    (m) => `est ce que ca vaut le coup d ouvrir le ${m[1]}`,
+  ],
+  [
+    /^(?:on |un client |une cliente |une societe |un groupe )(?:me |nous )?(?:demande|veut|voudrait|reclame) (?:une )?(?:facture|note) pour (?:une |sa |ses |des |la |les )?(?:notes? de frais|societe|entreprise|comptabilite|patron|frais)$/,
+    "un client veut une facture au nom de sa societe",
+  ],
+  // « Est-ce que je dois fermer en août ? » : ce que la fermeture fait perdre, et non une facture due.
+  [
+    /^(?:est ce que )?(?:je |on |nous )(?:dois |doit |devrais |devrait |fais bien de |ferme |peux |peut )?(?:je )?(?:fermer )?(?:le restaurant |le resto )?en (janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)$/,
+    (m) => (/ferme/.test(m[0]) ? `si je ferme en ${m[1]} je perds combien` : m[0]),
+  ],
+  // « Qui a le droit de voir les salaires ? » : les accès, et non la masse salariale.
+  [
+    /^(?:qui (?:a le droit de |peut |a acces pour )(?:voir|lire|consulter)|qui voit|qui a acces a(?:ux)?|droits? d acces a(?:ux)?) (?:les |mes |nos )?(?:salaires?|paies?|chiffres?|resultats?|comptes?|finances?)$/,
+    "qui peut voir les salaires dans altair",
+  ],
+  // « J'embauche un serveur demain » : la démarche, et non les ventes de demain.
+  [
+    /^(?:j |je |on |nous )(?:embauche|recrute|embauchons|recrutons|vais embaucher|vais recruter|va embaucher|va recruter|viens d embaucher|viens de recruter) (?:un |une |deux |des |mon |ma )?(?:nouvel |nouvelle |nouveau )?(?:serveu\w+|cuisini\w+|commis|plongeu\w+|barman|chef|salariee?s?|personne|quelqu un)(?: (?:demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|la semaine prochaine|bientot|ce soir))?$/,
+    "que faire avant l arrivee d un nouveau salarie",
+  ],
+  // « Quand sont payés mes salariés ? » : la date, et non le montant.
+  [
+    /^(?:quand|a quelle date|quel jour) (?:sont |est |je |on |dois je |faut il |il faut )(?:payee?s? |paie |paye |payer |verser |verse |dois payer )(?:mes |les |mon |l |la )?(?:salariee?s?|equipe|employee?s?|salaires?|paies?|serveurs|personnel)$|^date (?:limite )?(?:pour payer |de versement |de paiement )(?:les |des )salaires$/,
+    "quand payer les salaires",
+  ],
+  // Tour 115. « Est-ce que je paie trop d'intérêts ? » : ceux de l'emprunt, et non les salaires.
+  [
+    /^(?:est ce que )?(?:je |on |nous )(?:paie|paye|payons|verse) (?:trop |beaucoup )?(?:d |des |les )(?:interets?|agios)(?: (?:a la banque|d emprunt))?$/,
+    "combien je paie d interets",
+  ],
+  // « Est-ce que le personnel est bien réparti ? » : le planning comparé aux ventes, et non son coût.
+  [
+    /^(?:est ce que )?(?:le |mon |l |mes |notre )?(?:personnel|equipe|salaries|horaires?|planning) (?:est|sont) (?:elle |il |ils )?(?:bien|mal) (?:repartie?s?|equilibree?s?)$/,
+    "est ce que j ai trop de monde au planning",
+  ],
+  [
+    /^faut il (?:baisser|couper|eteindre) (?:le |la |l )(?:chauffage|clim|climatisation)$/,
+    "comment reduire la facture de chauffage",
+  ],
   // Tour 109. « Combien coûte mon équipe ce week-end ? » : les horaires posés, et non le week-end passé ni toute la semaine.
   [
     /^(?:combien (?:me |nous )?(?:va (?:me |nous )?)?coute(?:r|ra)? |cout (?:de |du )|(?:le |la |mon |l )(?=(?:planning|equipe|personnel).* combien$))(?:le |la |l |mon |notre )?(?:planning|equipe|personnel) (?:de |du |pour )?(?:le |ce )?week end(?: prochain)?(?: (?:me |nous |va me )?coute(?:r|ra)? combien)?$/,
