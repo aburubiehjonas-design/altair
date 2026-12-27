@@ -1084,6 +1084,7 @@ const VERB: Record<string, string> = {
   merge: "fusion",
   move: "déplacement",
   note: "note",
+  precision: "précision",
   open: "ouverture",
   paid: "payé",
   photo: "photo",

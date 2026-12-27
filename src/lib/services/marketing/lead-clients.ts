@@ -9,7 +9,7 @@ import { anyUuid } from "@/lib/db/uuid-list";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { leadShown, type LeadStage } from "@/lib/commercial/rules";
 import { normalizePhone } from "@/lib/reservations/rules";
-import { loadCustomer, memesCoordonnees } from "@/lib/services/reservations/customers";
+import { clientDici, loadCustomer, memesCoordonnees } from "@/lib/services/reservations/customers";
 import { stampVisits, visitNotStamped } from "@/lib/services/reservations/visits";
 import { todayParis } from "@/lib/web/scope";
 
@@ -85,6 +85,7 @@ export async function knownClients(
       email: C.email,
       vip: C.vip,
       allergies: C.allergies,
+      mine: sql<boolean>`${clientDici(ctx) ?? sql`true`}`,
     })
     .from(C)
     .where(
@@ -112,9 +113,8 @@ export async function knownClients(
     .groupBy(R.customerId);
   const sp = stampVisits(dbx, ctx.organizationId, own);
   const stamps = await dbx.select({ id: sp.customerId, n: sp.n }).from(sp).where(anyUuid(sp.customerId, ids));
-  // Même règle que la fiche client : une personne limitée à son restaurant ne lit que les clients qui y ont réservé.
-  const reads = (id: string) =>
-    hasPermission(ctx, "customers.view") && (own === null || booked.some((b) => b.id === id));
+  // Même règle que la fiche client : une personne limitée à son restaurant ne lit que les clients de ce restaurant.
+  const reads = (id: string) => hasPermission(ctx, "customers.view") && files.some((f) => f.id === id && f.mine);
   const out = new Map<string, KnownClient>();
   for (const l of leads) {
     const phone = normalizePhone(l.phone),

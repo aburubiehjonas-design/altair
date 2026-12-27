@@ -11,7 +11,7 @@ import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, Input, Label } from "@/components/ui/primitives";
 import { fmtDateTime } from "@/lib/format/date-heure";
 import { CorrectIssueForm, InterventionForm, IssueStatusForm } from "../../forms";
-import { addIssueNoteAction } from "../../actions";
+import { addIssueNoteAction, addPrecisionAction } from "../../actions";
 import { LongList } from "../../../administratif/long-list";
 import { InterventionList } from "../../intervention-list";
 
@@ -32,6 +32,7 @@ export function SignalementPanne({
   today,
   canManage,
   canCorrect,
+  precision,
   others,
 }: {
   issue: Panne["issue"];
@@ -42,6 +43,8 @@ export function SignalementPanne({
   today: string;
   canManage: boolean;
   canCorrect: boolean;
+  /** Ce que l'équipe peut encore dire, sans gérer la panne : une précision, ou qu'elle n'est pas réparée. */
+  precision: "precision" | "revenue" | null;
   others: Awaited<ReturnType<typeof equipmentForCorrection>>;
 }) {
   return (
@@ -124,6 +127,30 @@ export function SignalementPanne({
                   Le passage prévu {dayWords(visit)} est annulé
                 </label>
               )}
+            </ActionForm>
+          </AddFold>
+        </div>
+      )}
+      {precision && (
+        <div className="mt-3" data-precision={precision}>
+          <AddFold label={precision === "revenue" ? "Toujours en panne ?" : "Ajouter une précision"}>
+            <ActionForm
+              action={addPrecisionAction}
+              hidden={{ id: issue.id }}
+              submit={precision === "revenue" ? "Rouvrir la panne" : "Envoyer aux responsables"}
+              reset
+            >
+              <Label htmlFor="iss-p" required>
+                Ce que vous voyez
+              </Label>
+              <Input
+                id="iss-p"
+                name="note"
+                required
+                minLength={3}
+                maxLength={300}
+                placeholder="Ne démarre plus du tout"
+              />
             </ActionForm>
           </AddFold>
         </div>

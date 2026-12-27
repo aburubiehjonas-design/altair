@@ -140,7 +140,7 @@ export function JourDeLivraison({
             </div>
           ) : (
             <p className="p-2 text-xs text-muted">
-              Aucune livraison possible dans les 14 prochains jours d&apos;après les réglages de ce fournisseur.
+              Aucune livraison possible prochainement d&apos;après les réglages de ce fournisseur.
             </p>
           )}
         </div>

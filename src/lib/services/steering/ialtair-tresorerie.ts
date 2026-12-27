@@ -8,7 +8,7 @@ import { fournisseursDemandes, chezQui } from "@/lib/ialtair/filtres";
 import { type Bloc, valeur, avertissements, chiffre } from "@/lib/ialtair/reponse";
 import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { profitability } from "@/lib/services/finance/forecast";
-import { payables, payableTotals } from "@/lib/services/finance/payables";
+import { payables, payableTotals, unreadPayables } from "@/lib/services/finance/payables";
 import { bankMoves, lastStatement } from "@/lib/services/finance/bank-periode";
 import { parisDate } from "@/lib/team/clock";
 import { CASH_HORIZONS, cashPosition } from "@/lib/services/finance/cash-position";
@@ -600,6 +600,9 @@ export const aPayer: Reponseur = async (d) => {
   if (proche) return aPayer(proche);
   const liste = chez.length ? toutes.filter((x) => x.supplier && chez.includes(x.supplier)) : inconnu ? [] : toutes;
   const t = payableTotals(liste);
+  const manques = chez.length || inconnu ? [] : await unreadPayables(d.ctx, d.ids);
+  // Des factures sans aucun montant, et rien d'autre à payer : la phrase le dit, « aucune facture » serait faux (C19-372).
+  const sansMontant = manques.find((x) => x.includes("sans montant lu"));
   const horizon: PeriodeLue["period"] = { from: d.today, to: d.today };
   const f = (key: string, label: string, m: Money, formula: string) =>
     chiffre({
@@ -633,12 +636,14 @@ export const aPayer: Reponseur = async (d) => {
       : "";
   return blocChiffres("a_payer", d, null, {
     titre: chez.length ? `Factures à payer : ${chez.join(" et ")}` : "Factures à payer",
-    certitude: liste.length ? "sure" : "absente",
+    certitude: !liste.length ? "absente" : manques.length ? "partielle" : "sure",
     texte: aRegler.length
       ? `${echues}${formatEUR(t.total)} TTC à payer en ${pluriel(aRegler.length, "facture")}${t.lateCount ? `, dont ${formatEUR(t.late)} en retard` : ", aucune en retard"}.`
       : inconnu
         ? `Aucune facture à payer au nom de « ${inconnu} » n'est connue.`
-        : "Pennylane ne me donne aucune facture à payer.",
+        : sansMontant
+          ? `Je ne peux pas donner de total : ${sansMontant.split(" : ")[0]!}.`
+          : "Pennylane ne me donne aucune facture à payer.",
     chiffres: aRegler.length
       ? [
           { figure: f("total", "Total à payer TTC", t.total, "Somme des restes à payer TTC des factures à régler") },
@@ -664,10 +669,13 @@ export const aPayer: Reponseur = async (d) => {
         }
       : {}),
     aSavoir: [
+      ...(aRegler.length ? manques : manques.filter((x) => x !== sansMontant)),
       ...(t.heldCount
         ? [`${pluriel(t.heldCount, "facture mise", "factures mises")} de côté : ${formatEUR(t.held)}, non comptés.`]
         : []),
-      ...(liste.length ? [] : ["Les factures à payer viennent de Pennylane : vérifiez qu'il est relié."]),
+      ...(liste.length || sansMontant
+        ? []
+        : ["Les factures à payer viennent de Pennylane : vérifiez qu'il est relié."]),
       "Je ne paie rien : le règlement se fait depuis votre banque ou Pennylane.",
     ],
     liens: [lienSite(d, "/finance/a-payer", "Voir les factures à payer")],

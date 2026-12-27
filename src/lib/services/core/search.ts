@@ -52,9 +52,11 @@ export async function globalSearch(
   const phrase = await searchPhrase(ctx, rawQuery, today, dbx, family);
   const found = await wordByWord(ctx, phrase, today, dbx, family);
   // « Ventes semaine dernière », « planning samedi » : la page ouverte sur la bonne période, avant les fiches.
-  const period = family
-    ? null
-    : periodGroup(found.q, today, (p) => hasPermission(ctx, p as Parameters<typeof hasPermission>[1]));
+  const can = (p: string) => hasPermission(ctx, p as Parameters<typeof hasPermission>[1]);
+  const period = family ? null : periodGroup(found.q, today, can);
+  // « Planning semaine 53 » : le nombre seul était cherché dans les tickets et les lots (C08-266).
+  const whole = family || period ? null : periodGroup(rechercheNettoyee(rawQuery.slice(0, 200)), today, can);
+  if (whole) return { ...found, groups: [whole] };
   return period ? { ...found, groups: [period, ...found.groups.filter((g) => g.key !== "jour")] } : found;
 }
 

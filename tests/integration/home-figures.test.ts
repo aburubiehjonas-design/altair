@@ -428,8 +428,8 @@ describe("Accueil › À faire et Aujourd'hui", () => {
     const todo = await homeTodo(D.ctx, ["achats"], NOW);
     expect(todo.tasks.map((t) => [t.level, t.title])).toEqual([
       ["urgent", "Transmettre la commande à Marée B"],
+      ["jour", "Recevoir Primeur A"],
       ["semaine", "Recevoir Cave C"],
-      ["semaine", "Recevoir Primeur A"],
       ["temps", expect.stringContaining("papiers à déposer")],
     ]);
   });

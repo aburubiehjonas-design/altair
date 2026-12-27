@@ -1,5 +1,6 @@
 "use client";
 import { useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import { submitRoundAction } from "./actions";
 import { HACCP_WAIT_MS } from "./offline-sync";
 import { avecDelai } from "@/lib/web/coupure-reseau";
@@ -51,7 +52,8 @@ function Round({ establishmentId, rows, canManage = false }: Props) {
     }
     const refusal = roundRefusal(batch.entries, rows) ?? commentAlone(data, rows);
     if (refusal) {
-      setS({ status: "error", message: refusal.message, fautif: refusal.equipmentId });
+      // Affiché avant le défilement : la carte peut être masquée par le filtre de zone (C01-369).
+      flushSync(() => setS({ status: "error", message: refusal.message, fautif: refusal.equipmentId }));
       const field = form.querySelector<HTMLElement>(`[name="${refusal.field}:${refusal.equipmentId}"]`);
       field?.closest("li")?.scrollIntoView({ block: "center" });
       if (refusal.field === "a") field?.focus({ preventScroll: true });

@@ -15,12 +15,21 @@ import { deuxProduits, entreesEtSorties } from "@/lib/ialtair/familles";
 import { toDecimal } from "@/lib/finance";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { accentuer, majuscule, normaliser } from "@/lib/ialtair/texte";
-import { demandeLesGestes, renvoieALaRegle } from "@/lib/ialtair/renvoi";
+import { demandeLesGestes, renvoieALaRegle, reponseAuHasard, suiteEgaree } from "@/lib/ialtair/renvoi";
+import { nommeLeSujet } from "@/lib/ialtair/lexique";
+import { FILET_URGENCE, dangerDit } from "@/lib/ialtair/urgences";
+import { gesteSurQuelquun } from "@/lib/ialtair/urgences-bloquees";
 import { calculNomme } from "@/lib/ialtair/relance";
 import { type Contexte, type Reponse } from "@/lib/ialtair/reponse";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { todayParis } from "@/lib/web/scope";
-import { type Demandeur, type Echange, type Vue, cloturer } from "@/lib/services/steering/ialtair-echange";
+import {
+  type Cloture,
+  type Demandeur,
+  type Echange,
+  type Vue,
+  cloturer,
+} from "@/lib/services/steering/ialtair-echange";
 import { completerQuestion, situerQuestion, reprendreConversation } from "@/lib/services/steering/ialtair-lecture";
 import { corrigerSujet, corrigerSelonNoms } from "@/lib/services/steering/ialtair-corrections";
 import { repondreUrgence, repondreSansContexte, repondreRegle } from "@/lib/services/steering/ialtair-consignes";
@@ -32,6 +41,7 @@ import {
   refuserDonnee,
 } from "@/lib/services/steering/ialtair-gestes";
 import { repondreComptable } from "@/lib/services/steering/ialtair-comptable";
+import { bloc } from "@/lib/services/steering/ialtair-exemples";
 import { lirePortee, repondreSansSujet } from "@/lib/services/steering/ialtair-portee";
 import { lecteurDePeriode, repondreAuxSujets, versLAvenir } from "@/lib/services/steering/ialtair-reponse";
 import { repondrePlateforme } from "@/lib/services/steering/ialtair-plateformes";
@@ -131,19 +141,61 @@ export async function repondre(
     (await repondrePlateforme(e, c)) ??
     (await repondreLimite(e, c, a)) ??
     (await refuserDonnee(e, c));
-  if (sansChiffre) return sansChiffre;
+  if (sansChiffre) return jamaisAuHasard(e, c, sansChiffre, now);
   const portee = lirePortee(e, a);
   const sansSujet = await repondreSansSujet(e, c, a, portee);
-  if (sansSujet) return sansSujet;
+  if (sansSujet) return jamaisAuHasard(e, c, sansSujet, now);
   const lire = lecteurDePeriode(e, portee);
   const p = versLAvenir(e, portee, lire);
-  return conclure(e, c, p, await repondreAuxSujets(e, a, p, lire), lire);
+  return jamaisAuHasard(e, c, conclure(e, c, p, await repondreAuxSujets(e, a, p, lire), lire), now);
+}
+
+const PAS_COMPRIS = bloc({
+  sujet: "incompris",
+  titre: "Je n'ai pas compris",
+  texte: "Je ne vois pas de quoi parle cette suite. Écrivez la question en entier, avec le sujet.",
+  aSavoir: [FILET_URGENCE],
+});
+
+const DEMANDE_LE_POINT = /(?<= |^)(?:point|bilan|resume|recap\w*|compte rendu|journee|semaine)(?= |$)/;
+/** La question d'avant annonçait un danger pour quelqu'un. */
+const danger = (e: Echange) =>
+  !!e.avant?.derniere && !e.avant.sujets.length && !!dangerDit(normaliser(e.avant.derniere));
+
+const DANGER_OU_AUTRE =
+  "Si cette personne est en danger, appelez le 15, le 18 ou le 112 maintenant. Sinon, dites-moi ce qui se passe avec d'autres mots : je préfère ne pas vous donner un chiffre au hasard.";
+
+/** « Je peux dire non ? » après une réponse : jamais le solde de la banque ni un guide sans rapport. */
+async function jamaisAuHasard(e: Echange, c: Cloture, r: Reponse, now: Date): Promise<Reponse> {
+  const [b, ...reste] = r.blocs;
+  const ecrit = normaliser(e.motsEcrits);
+  // « On n'arrive pas à calmer un client » : jamais le nombre de couverts (CA15-201).
+  if (b && !["incompris", "definition", "page"].includes(b.sujet) && gesteSurQuelquun(ecrit))
+    return c.fin([{ ...PAS_COMPRIS, texte: DANGER_OU_AUTRE }], c.propose());
+  // « Une cliente suffoque », puis « je la mets comment ? » : l'urgence, jamais les ventes ni le point du jour.
+  if (
+    danger(e) &&
+    b &&
+    ecrit.split(" ").length < 9 &&
+    (reste.length
+      ? !DEMANDE_LE_POINT.test(ecrit)
+      : b.titre === PAS_COMPRIS.titre ||
+        /(?<= |^)(?:attend\w*|arrivent?)(?= |$)/.test(ecrit) ||
+        nommeLeSujet(ecrit, b.sujet) === false ||
+        suiteEgaree(ecrit, b))
+  )
+    return (await redireLaRegle(e, now, true)) ?? r;
+  if (!e.avant?.derniere || e.suiteLue || !b || reste.length) return r;
+  const egaree = !e.avant.sujets.length && suiteEgaree(ecrit, b);
+  if (!egaree && !reponseAuHasard(ecrit, b)) return r;
+  return (await redireLaRegle(e, now, true)) ?? c.fin([PAS_COMPRIS], c.propose());
 }
 
 /** « Ça dure combien de temps ? » après une règle du métier : la règle, sans chiffre au hasard, et en disant que le détail manque. */
-async function redireLaRegle(e: Echange, now: Date): Promise<Reponse | null> {
+async function redireLaRegle(e: Echange, now: Date, certaine = false): Promise<Reponse | null> {
   const { avant } = e;
-  if (!avant?.derniere || avant.sujets.length || e.suiteLue || !renvoieALaRegle(normaliser(e.motsEcrits))) return null;
+  if (!avant?.derniere || avant.sujets.length || e.suiteLue || !(certaine || renvoieALaRegle(normaliser(e.motsEcrits))))
+    return null;
   const r = await repondre(e.ctx, avant.derniere, e.vue, null, now);
   const [b, ...reste] = r.blocs;
   if (!b || reste.length || b.titre === "Je n'ai pas compris") return null;
@@ -152,9 +204,11 @@ async function redireLaRegle(e: Echange, now: Date): Promise<Reponse | null> {
   if (!["definition", "page"].includes(b.sujet)) return null;
   if (demandeLesGestes(normaliser(e.motsEcrits))) return { ...r, contexte: avant };
   const texte =
-    b.sujet === "page"
-      ? "Je n'ai pas ce détail. Voici le guide le plus proche."
-      : `Je n'ai pas ce détail à part. Voici ce que je sais sur ce sujet. ${b.texte}`;
+    danger(e) && /(?<= |^)(?:15|17|18|112)(?=\W)/.test(b.texte)
+      ? `${b.texte} Pour ce détail, demandez aux secours au téléphone.`
+      : b.sujet === "page"
+        ? "Je n'ai pas ce détail. Voici le guide le plus proche."
+        : `Je n'ai pas ce détail à part. Voici ce que je sais sur ce sujet. ${b.texte}`;
   return { ...r, contexte: avant, blocs: [{ ...b, texte, certitude: "partielle" }] };
 }
 

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq, isNull } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -22,6 +22,9 @@ import { receptionBlocks } from "@/lib/services/haccp/haccp-dossier-registres";
 import { addDays } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/auth/session", () => ({ routeSession: async () => ({ ctx: A.ctx }) }));
 
 /** Tour 52 : corriger un contrôle à réception ne perd rien et prévient d'un nouveau problème (C01-293 à 295). */
 let A: Awaited<ReturnType<typeof makeTenant>>;
@@ -240,4 +243,17 @@ describe("C01-327 : un contrôle non conforme dit pourquoi, à l'historique comm
     const rows = await haccpHistory(A.ctx, [est], "receptions", { from: addDays(today, -1), to: today });
     expect(rows.find((r) => r.id === c.id)!.problem).toBeNull();
   });
+});
+
+it("C01-372 : l'export dit qu'un contrôle en remplace un autre, sans identifiant interne", async () => {
+  const { GET } = await import("@/app/(app)/haccp/receptions/export/route");
+  const a = await createReceptionControl(A.ctx, base({ goods: ["sec"], declaredConform: true, lines: [] }));
+  await createReceptionControl(A.ctx, base({ ...fix(a.id), goods: ["sec"], declaredConform: true, lines: [] }));
+  const day = todayParis();
+  const res = await GET(new Request(`http://localhost/haccp/receptions/export?p=perso&from=${day}&to=${day}&e=${est}`));
+  const body = await res.text();
+  const [head, ...lines] = body.split("\r\n");
+  expect(head!.endsWith(";Remplace un contrôle annulé")).toBe(true);
+  expect(lines.some((l) => l.endsWith(";oui"))).toBe(true);
+  expect(body).not.toContain(a.id);
 });

@@ -3,23 +3,35 @@ import { ISSUE_STAGES } from "@/lib/maintenance/rules";
 
 import { Check } from "lucide-react";
 
+const NONE: ReadonlySet<string> = new Set();
+
 /** Avancement de la panne : une seule barre au téléphone avec l'étape en toutes lettres, chaque étape nommée au-delà. */
-export function Stages({ stage, closed, skipped }: { stage: string; closed: boolean; skipped: ReadonlySet<string> }) {
-  const at = ISSUE_STAGES.findIndex((x) => x.code === stage);
-  const next = closed ? undefined : ISSUE_STAGES.slice(at + 1).find((x) => !skipped.has(x.code));
+export function Stages({
+  stage,
+  closed,
+  skipped = NONE,
+  stages = ISSUE_STAGES,
+}: {
+  stage: string;
+  closed: boolean;
+  skipped?: ReadonlySet<string>;
+  stages?: readonly { code: string; label: string }[];
+}) {
+  const at = stages.findIndex((x) => x.code === stage);
+  const next = closed ? undefined : stages.slice(at + 1).find((x) => !skipped.has(x.code));
   return (
     <div className="mb-6" data-stage={stage}>
       <p className="mb-2 text-sm sm:hidden" aria-hidden>
-        <span className="font-semibold text-fg">{ISSUE_STAGES[at]?.label}</span>
+        <span className="font-semibold text-fg">{stages[at]?.label}</span>
         <span className="text-muted">
           {" "}
           {/* « étape 4 sur 5 » laissait croire qu'il restait quelque chose à faire (C06-255). */}·{" "}
-          {closed ? "terminé" : `étape ${at + 1} sur ${ISSUE_STAGES.length}`}
+          {closed ? "terminé" : `étape ${at + 1} sur ${stages.length}`}
           {next && `, ensuite : ${next.label.toLowerCase()}`}
         </span>
       </p>
-      <ol className="grid grid-cols-5 gap-1.5 sm:gap-2" aria-label="Étapes de la panne">
-        {ISSUE_STAGES.map((st, i) => {
+      <ol className="grid auto-cols-fr grid-flow-col gap-1.5 sm:gap-2" aria-label="Étapes de la panne">
+        {stages.map((st, i) => {
           const no = i < at && skipped.has(st.code),
             done = !no && (i < at || (i === at && closed)),
             now = i === at && !closed;

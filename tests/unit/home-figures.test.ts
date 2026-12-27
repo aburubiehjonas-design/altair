@@ -217,6 +217,19 @@ describe("Accueil › En bref", () => {
     expect(lines[2]!.text).toContain("41,2 %");
   });
 
+  it("un matin sans urgence dit ce qui s'arrête ce soir (C08-267)", () => {
+    const text = (count: number, urgent = 0) =>
+      homeBrief({
+        ...calm,
+        urgent: { count: urgent, first: "Relevé en retard" },
+        tonight: { count, first: "2 relevés de température", hour: "11:00" },
+        tiles: [],
+      }).map((l) => l.text);
+    expect(text(3)).toEqual(["3 tâches à finir avant ce soir, d'abord « 2 relevés de température », avant 11:00."]);
+    expect(text(1)).toEqual(["Une tâche à finir avant ce soir : « 2 relevés de température », avant 11:00."]);
+    expect(text(3, 1)).toEqual(["Une tâche urgente : « Relevé en retard »."]);
+  });
+
   it("ne se félicite pas d'un résultat incomplet, et ne dit rien quand il n'y a rien à dire", () => {
     expect(homeBrief({ ...calm, tiles: [tile("resultat", { note: "sans les salaires" })] })).toEqual([]);
     expect(

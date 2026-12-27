@@ -79,6 +79,13 @@ export function fermetureDemandee(dit: string): Fermeture | null {
     ).test(texte)
   )
     return null;
+  // « L'équipe est payée si je ferme en août ? » : la règle des salaires (C15-1507).
+  if (
+    ici(
+      "(?:equipe|salariee?s?|employee?s?|personnel|serveu\\w+|cuisini\\w+) (?:est|sont|sera|seront) (?:\\w+ )?payee?s?",
+    ).test(texte)
+  )
+    return null;
   if (!FERME.test(texte) || AUTRE_OBJET.test(texte) || ici("heures?|\\d{1,2} ?h").test(texte)) return null;
   const duree = DUREE.exec(texte);
   const signale = SI.test(texte) || PERTE.test(texte) || / combien$/.test(texte);

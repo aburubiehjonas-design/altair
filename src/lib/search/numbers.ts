@@ -66,3 +66,12 @@ export const codeSerre = (q: string): string | null => {
     ? t.replace(/[^a-z\d]/g, "")
     : null;
 };
+
+/**
+ * « smic 2027 », « inventaire au 31 décembre » et « \' OR 1=1 » ne sont pas des numéros de lot (C08-265) : un mot courant suivi
+ * d'une année, deux mots entiers, ou un signe qu'aucune étiquette ne porte.
+ */
+export const peutEtreUnLot = (q: string): boolean =>
+  !/[<>='"$%\\{}?!]/.test(q) &&
+  (q.match(/(?:^|\s)\p{L}{4,}(?=\s|$)/gu) ?? []).length < 2 &&
+  !/^\p{Ll}{4,}\s20\d\d$/u.test(q);

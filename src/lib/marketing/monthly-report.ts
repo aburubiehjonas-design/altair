@@ -3,6 +3,7 @@
  * Chaque chiffre vient d'une donnée lue ; absent = « Donnée manquante », jamais 0 inventé. Rien n'est une promesse de
  * classement Google : les vues sont celles que Google annonce pour la fiche.
  */
+import { Money, formatEUR } from "@/lib/finance";
 import { deMois } from "@/lib/home/dates";
 import { monthLabel } from "@/lib/reputation/trend";
 import { sourceLabel } from "@/lib/reservations/rules";
@@ -81,7 +82,17 @@ export interface MonthlyReport {
    * (`requests` null sans le droit Devis). Ils ne sont pas des réservations : comptés à part.
    */
   groups?: { club: number; people: number; requests: { received: number; accepted: number } | null } | null;
+  /** Carte de fidélité (C04-333) : cartes créées, tampons donnés et récompenses remises dans le mois. */
+  loyalty?: { cards: number; stamps: number; rewards: number } | null;
+  /** Publicité Meta (C04-334) : dépense lue jour par jour ; absent quand rien n'a été lu, jamais 0 inventé. */
+  ads?: { spend: { amount: string; currency: string }[]; clicks: number } | null;
 }
+
+/** « 120,00 € », ou « 120,00 USD » quand le compte publicitaire est dans une autre monnaie. */
+const spent = (s: { amount: string; currency: string }) => {
+  const eur = formatEUR(Money.of(s.amount));
+  return s.currency === "EUR" ? eur : eur.replace("€", s.currency);
+};
 
 /** Lignes « D'où viennent les réservations » : origines non nulles, de la plus fréquente à la moins fréquente. */
 export function attributionLines(b: NonNullable<MonthlyReport["bookings"]>): string[] {
@@ -211,6 +222,11 @@ export function reportLines(r: MonthlyReport): { title: string; lines: string[] 
           ]
         : [`Aucune campagne envoyée ${r.ongoing ? "pour l'instant" : "ce mois-là"}.`],
     });
+  if (r.ads?.spend.length)
+    out.push({
+      title: "Publicité Instagram et Facebook",
+      lines: [`Dépense lue chez Meta : ${r.ads.spend.map(spent).join(" · ")}`, plural(r.ads.clicks, "clic", "clics")],
+    });
   if (r.bookings) out.push({ title: "Réservations (estimation)", lines: attributionLines(r.bookings) });
   const g = r.groups,
     club = g?.club ?? 0,
@@ -229,6 +245,16 @@ export function reportLines(r: MonthlyReport): { title: string; lines: string[] 
             ]
           : []),
         "Comptés à part des réservations.",
+      ],
+    });
+  const f = r.loyalty;
+  if (f && (f.cards || f.stamps || f.rewards))
+    out.push({
+      title: "Fidélité",
+      lines: [
+        plural(f.cards, "nouvelle carte", "nouvelles cartes"),
+        plural(f.stamps, "tampon donné", "tampons donnés"),
+        plural(f.rewards, "récompense remise", "récompenses remises"),
       ],
     });
   if (r.customers)

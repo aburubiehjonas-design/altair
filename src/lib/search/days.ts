@@ -5,6 +5,7 @@
 import { sansAccent } from "@/lib/format/sans-accent";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { addDaysIso } from "@/lib/reports/period";
+import { publicHolidays } from "@/lib/forecast/calendar";
 import { mondayOf } from "@/lib/team/planning";
 import { isLinkWord, sansPronom, withoutPeriod } from "@/lib/search/phrase";
 import type { SearchGroup } from "@/lib/services/core/search";
@@ -83,6 +84,18 @@ const BOOKINGS = /\b(reserv\w+|couverts?|tables?)\b/;
 const READINGS = /\b(temperatures?|releves?|frigos?|haccp|hygiene)\b/;
 
 /**
+ * « Ventes du 1er janvier », tapé fin décembre : le plus proche est dans cinq jours et n'a pas de ventes ; c'est le dernier
+ * passé (C08-266). Un jour et un mois sans année seulement : « demain » reste demain.
+ */
+function dejaPasse(raw: string, phrase: string, d: string, today: string): string {
+  const without = /^\D*\d{1,2}(?:er)?(?: ?[/.-] ?\d{1,2}| ?\p{L}{3,}\.?)$/u.test(raw.trim());
+  if (d <= today || !without || PLANNING.test(phrase) || BOOKINGS.test(phrase)) return d;
+  if (![SALES, CLOCK, READINGS].some((r) => r.test(phrase))) return d;
+  const last = `${Number(d.slice(0, 4)) - 1}${d.slice(4)}`;
+  return isCalendarDay(last) ? last : d;
+}
+
+/**
  * Liens de la journée tapée. `phrase` est la recherche entière (tour 25) : « températures d'hier » montre d'abord les
  * relevés. Une phrase qui parle d'autre chose (« avis d'hier ») rend le groupe `weak` : la page citée passe devant.
  */
@@ -92,8 +105,9 @@ export function dayGroup(
   can: (permission: string) => boolean,
   phrase: string = raw,
 ): SearchGroup | null {
-  const d = typedDay(raw, today);
-  if (!d) return null;
+  const typed = typedDay(raw, today);
+  if (!typed) return null;
+  const d = dejaPasse(raw, sansAccent(phrase), typed, today);
   const past = d <= today;
   const links = [
     {
@@ -209,6 +223,72 @@ function typedPeriod(text: string, today: string, ahead: boolean | null): TypedP
   return month(next ? latest + 12 : step < 0 && latest === thisMonth ? latest - 12 : latest);
 }
 
+/** Jours de fête comme on les écrit, sans mot de liaison : « réveillon de Noël », « jour de l'an ». */
+const FETES: readonly [RegExp, (y: number) => string | undefined][] = [
+  [/^(?:reveillon|veille) noel$/, (y) => `${y}-12-24`],
+  [/^noel$/, (y) => `${y}-12-25`],
+  [/^(?:reveillon(?: (?:nouvel an|jour an|saint sylvestre))?|(?:saint|st)[- ]sylvestre)$/, (y) => `${y}-12-31`],
+  [/^(?:nouvel an|jour an)$/, (y) => `${y}-01-01`],
+  [/^(?:saint|st)[- ]valentin$/, (y) => `${y}-02-14`],
+  ...(
+    [
+      [/^lundi paques$/, "Lundi de Pâques"],
+      [/^(?:jeudi )?ascension$/, "Ascension"],
+      [/^(?:lundi )?pentecote$/, "Lundi de Pentecôte"],
+      [/^toussaint$/, "Toussaint"],
+      [/^armistice$/, "Armistice 1918"],
+    ] as const
+  ).map(([r, label]): [RegExp, (y: number) => string | undefined] => [
+    r,
+    (y) => publicHolidays(y).find((h) => h.label === label)?.date,
+  ]),
+];
+
+type Side = "prochain" | "proche" | "passe";
+
+/**
+ * Jour de fête, numéro de semaine ou quantième, à côté d'un sujet seulement (C08-266) : « réservations nouvel an », « planning
+ * semaine 1 », « qui travaille le 31 ». Pour une réservation, le prochain ; pour le planning, le plus
+ * proche ; pour des ventes ou des relevés, le dernier passé.
+ */
+function namedPeriod(text: string, phrase: string, today: string, side: Side): TypedPeriod | null {
+  const y = Number(today.slice(0, 4));
+  const pick = (days: (string | undefined)[], start = (d: string) => d): string | null => {
+    const valid = days.filter((d): d is string => !!d && isCalendarDay(d)).sort();
+    if (side === "passe") return valid.reverse().find((d) => d <= today) ?? null;
+    if (side === "prochain") return valid.find((d) => d >= start(today)) ?? null;
+    const gap = (d: string) => Math.abs(Date.parse(d) - Date.parse(start(today)));
+    return valid.sort((a, b) => gap(a) - gap(b))[0] ?? null;
+  };
+  const day = (d: string | null | undefined): TypedPeriod | null => (d ? { kind: "jour", from: d, to: d } : null);
+  const [, bare, year] = /^(.*?)(?: (20\d{2}))?$/.exec(text)!;
+  const fete = FETES.find(([r]) => r.test(bare!))?.[1];
+  if (fete) return day(year ? fete(Number(year)) : pick([y - 1, y, y + 1].map(fete)));
+  const week = /^semaine (?:n° ?)?(\d{1,2})$/.exec(bare!);
+  if (week) {
+    // Semaine ISO : celle du 4 janvier est la première ; la 53 n'existe que certaines années.
+    const n = Number(week[1]);
+    const monday = (of: number) => {
+      const d = addDaysIso(mondayOf(`${of}-01-04`), 7 * (n - 1));
+      return n >= 1 && d < mondayOf(`${of + 1}-01-04`) ? d : undefined;
+    };
+    const from = year ? monday(Number(year)) : pick([y - 1, y, y + 1].map(monday), mondayOf);
+    return from ? { kind: "semaine", from, to: addDaysIso(from, 6) } : null;
+  }
+  // « Le 31 », « le 1er » : jamais un nombre seul, qui peut être un numéro.
+  const date = year ? null : /^(\d{1,2})(?:er)?$/.exec(bare!);
+  if (!date || !new RegExp(`\\ble ${bare}\\b`).test(sansAccent(phrase))) return null;
+  const index = y * 12 + Number(today.slice(5, 7)) - 1;
+  return day(
+    pick(
+      [-2, -1, 0, 1, 2].map(
+        (i) =>
+          `${Math.floor((index + i) / 12)}-${String(((index + i) % 12) + 1).padStart(2, "0")}-${date[1]!.padStart(2, "0")}`,
+      ),
+    ),
+  );
+}
+
 /**
  * « Ventes semaine dernière », « planning samedi », « températures de décembre » ouvrent la page sur la bonne période
  * (tour 29) : avant, elles ouvraient la page du jour, sans dire que la période était ignorée. Null dès que la phrase nomme
@@ -226,7 +306,15 @@ export function periodGroup(phrase: string, today: string, can: (permission: str
   const p =
     !rest.length && CE_JOUR.test(sansAccent(phrase))
       ? { kind: "jour" as const, from: today, to: today }
-      : typedPeriod(rest.join(" "), today, ahead);
+      : (typedPeriod(rest.join(" "), today, ahead) ??
+        (ahead === null
+          ? null
+          : namedPeriod(
+              rest.join(" "),
+              phrase,
+              today,
+              subjects.includes(BOOKINGS) ? "prochain" : ahead ? "proche" : "passe",
+            )));
   if (!p) return null;
   const begun = p.from <= today;
   // La période en cours s'arrête aujourd'hui : le reste n'a encore ni ventes ni relevés.
