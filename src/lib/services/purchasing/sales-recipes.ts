@@ -552,7 +552,15 @@ async function upsertMapping(
         ...(keptUntil ? { previousValidUntil: keptUntil } : {}),
       },
     });
-    return row!;
+    // Association supprimée puis refaite : les ventes d'avant la suppression gardent l'ancienne, l'écran le dit (C03-333).
+    const H = schema.salesProductRecipeHistory;
+    const [older] = before
+      ? []
+      : await tx
+          .select({ v: max(H.validUntil) })
+          .from(H)
+          .where(and(eq(H.organizationId, ctx.organizationId), eq(H.matchKey, key)));
+    return { ...row!, olderUntil: older?.v ?? null };
   });
 }
 

@@ -2,6 +2,7 @@
  * Valeurs nutritionnelles des fiches techniques (v0.764) d'après la table Ciqual de l'Anses (voir src/lib/recipes/nutrition.ts).
  * Lecture seule. Choisir un autre aliment pour un produit : `setProductCiqual` (droit stock.manage, journalisé).
  */
+import { DomainError } from "@/lib/errors";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -106,6 +107,8 @@ export async function searchCiqual(ctx: AccessContext, q: string, dbx: DB = defa
     .limit(20);
 }
 
+export class NutritionError extends DomainError {}
+
 /**
  * Aliment Ciqual choisi par le restaurant pour un produit (jamais remplacé par la recherche automatique), ou retour à la
  * recherche automatique (`code` null). Droit stock.manage, journalisé.
@@ -117,13 +120,13 @@ export async function setProductCiqual(ctx: AccessContext, itemId: string, code:
     .select({ id: p.id, name: p.name, ciqualCode: p.ciqualCode })
     .from(p)
     .where(and(eq(p.id, itemId), eq(p.organizationId, ctx.organizationId), isNull(p.archivedAt)));
-  if (!item) throw new Error("Produit introuvable.");
+  if (!item) throw new NutritionError("Produit introuvable.", { code: "introuvable" });
   if (code !== null) {
     const [f] = await dbx
       .select({ code: schema.ciqualFoods.code })
       .from(schema.ciqualFoods)
       .where(eq(schema.ciqualFoods.code, code));
-    if (!f) throw new Error("Aliment Ciqual introuvable.");
+    if (!f) throw new NutritionError("Aliment Ciqual introuvable.", { code: "introuvable" });
   }
   await dbx.transaction(async (tx) => {
     await tx

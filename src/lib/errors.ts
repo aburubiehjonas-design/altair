@@ -64,6 +64,18 @@ export function hasPgCode(e: unknown, codes: readonly string[]): boolean {
   return false;
 }
 
+/**
+ * Deux fiches pour la même place : refus d'une clé unique (23505), de celle-ci si elle est nommée. Reconnu au code, jamais au
+ * texte : le message d'une panne contient les valeurs envoyées, et un prix ou un code-barres pouvait y ressembler (C03-336).
+ */
+export function isDuplicate(e: unknown, constraint?: string): boolean {
+  if (!hasPgCode(e, ["23505"])) return false;
+  if (!constraint) return true;
+  for (let x: unknown = e, i = 0; x && typeof x === "object" && i < 4; x = (x as { cause?: unknown }).cause, i++)
+    if ((x as { constraint?: unknown }).constraint === constraint) return true;
+  return false;
+}
+
 /** Refus attendu (règle, droit, fiche absente, saisie ou identifiant mal formé), par opposition à une panne. */
 export const estRefus = (e: unknown): boolean =>
   e instanceof DomainError || (e as Error | null)?.name === "ZodError" || isMalformedId(e);

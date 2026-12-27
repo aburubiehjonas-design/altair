@@ -46,7 +46,7 @@ import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases-commun";
 import { orderMailboxes } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { DomainError } from "@/lib/errors";
+import { DomainError, isDuplicate } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class PriceRequestError extends DomainError {}
@@ -80,8 +80,6 @@ const price = z
     (v) => !/^0+(\.0+)?$/.test(v),
     "Un prix à 0 € n'est pas accepté : laissez vide si vous ne pouvez pas fournir.",
   );
-const dup = (e: unknown, name: string) =>
-  new RegExp(`${name}|duplicate key`).test(String(e) + String((e as { cause?: unknown }).cause ?? ""));
 
 export const priceRequestSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
@@ -321,7 +319,7 @@ export async function createPriceRequest(
         return r!.id;
       });
     } catch (e) {
-      if (!dup(e, "price_requests_number_uq")) throw e;
+      if (!isDuplicate(e, "price_requests_number_uq")) throw e;
     }
   }
   throw new PriceRequestError("Numérotation impossible, réessayez.");
