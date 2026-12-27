@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PER_PAGE, invoicesShown } from "@/lib/billing/invoice-list";
+import { PER_PAGE, invoicesShown, owedBy } from "@/lib/billing/invoice-list";
 import { revenueByMonth } from "@/lib/services/billing/revenue";
 
 const rows = Array.from({ length: 60 }, (_, k) => ({
@@ -9,6 +9,15 @@ const rows = Array.from({ length: 60 }, (_, k) => ({
   ttcCents: k === 7 ? 119520 : 29880,
 }));
 const shown = (q: string, page = 1) => invoicesShown(rows, { q, page, client: (r) => r.buyer });
+
+it("un seul virement pour plusieurs factures : le total dû par le client les trouve toutes (C14-207)", () => {
+  const deux = rows.map((r, k) => ({ ...r, compte: k === 3 || k === 41 ? "groupe" : `c${k}` }));
+  const cherche = (q: string) =>
+    invoicesShown(deux, { q, page: 1, client: (r) => r.buyer, payer: (r) => r.compte }).rows.map((r) => r.number);
+  expect(owedBy(deux, (r) => r.compte).get("groupe")).toEqual({ count: 2, ttc: 59760 });
+  expect(cherche("597,60 €")).toEqual(["ALT-2027-0004", "ALT-2027-0042"]);
+  expect(shown("597,60").total).toBe(0);
+});
 
 describe("listes de factures de l'Admin (C14-171)", () => {
   it("montre une page à la fois, et la dernière si la page demandée n'existe plus", () => {

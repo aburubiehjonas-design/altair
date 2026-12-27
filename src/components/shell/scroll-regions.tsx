@@ -25,10 +25,13 @@ export function ScrollRegions() {
       frame = requestAnimationFrame(run);
     };
     window.addEventListener("resize", onResize);
+    // Un repli ouvert après coup peut contenir une zone qui défile (journal d'activité).
+    document.addEventListener("toggle", onResize, true);
     return () => {
       window.clearTimeout(t);
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", onResize);
+      document.removeEventListener("toggle", onResize, true);
     };
   }, [path]);
   return null;

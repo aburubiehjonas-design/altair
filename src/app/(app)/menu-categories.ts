@@ -1,5 +1,6 @@
 import "server-only";
 import { headers } from "next/headers";
+import { sansPagesRefusees } from "@/lib/auth/droits-des-pages";
 import { hasPermission } from "@/lib/auth/permissions";
 import { currentBilling, type requirePage } from "@/lib/auth/session";
 import { logged } from "@/lib/fallback";
@@ -30,7 +31,7 @@ export async function menuCategories(s: Awaited<ReturnType<typeof requirePage>>)
     centralPurchasing: central,
   });
   const platformConsole = s.org.isTest && s.user.platformAdmin;
-  return categoriesFor(
+  const all = categoriesFor(
     nav.personal,
     nav.modules,
     (slug) => {
@@ -50,6 +51,7 @@ export async function menuCategories(s: Awaited<ReturnType<typeof requirePage>>)
       },
     },
   );
+  return sansPagesRefusees(s.ctx, all);
 }
 
 /** Réglages ouverts à ce compte, pour la recherche (audit 360° C07-001). */

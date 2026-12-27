@@ -28,7 +28,11 @@ import {
   type SupplierVigilance,
   type WorkGear,
 } from "@/lib/services/administratif/administratif-remises";
-import { safetyTrainings, type SafetyTrainingRow } from "@/lib/services/administratif/administratif-formations";
+import {
+  departedEmployees,
+  safetyTrainings,
+  type SafetyTrainingRow,
+} from "@/lib/services/administratif/administratif-formations";
 import { safetyPoints, type SafetyReminder } from "@/lib/services/administratif/administratif-securite";
 import { viewOf } from "@/lib/modules/packs";
 import { AddFold, rowActions } from "@/components/ui/add-fold";
@@ -731,7 +735,18 @@ export default async function SafetyPage({
     manage ? supplierVigilance(s.ctx, est.id, today) : null,
     manage ? safetyTrainings(s.ctx, est.id, today) : [],
   ]);
-  const names = people.map((p) => ({ id: p.id, name: `${p.first} ${p.last}` }));
+  const left = await departedEmployees(
+    s.ctx.organizationId,
+    people.map((p) => p.id),
+    today,
+    db,
+  );
+  // Un accident se note parfois après un départ. Une remise ou une formation, non (C06-205).
+  const everyone = people.map((p) => ({
+    id: p.id,
+    name: `${p.first} ${p.last}${left.has(p.id) ? " (contrat terminé)" : ""}`,
+  }));
+  const names = everyone.filter((p) => !left.has(p.id));
   return (
     <AdminShell
       path="/administratif/securite"
@@ -791,7 +806,7 @@ export default async function SafetyPage({
           </div>
           <div className="min-w-0">
             {r.accidents && (
-              <PeopleProvider people={names}>
+              <PeopleProvider people={everyone}>
                 <AccidentsCard
                   accidents={r.accidents}
                   toErase={r.accidentsToErase}

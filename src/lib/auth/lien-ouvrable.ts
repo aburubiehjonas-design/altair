@@ -1,3 +1,4 @@
+import { droitManquant } from "@/lib/auth/droits-des-pages";
 import { hasPermission, type Permission, type PermissionSubject } from "@/lib/auth/permissions";
 
 /**
@@ -35,6 +36,7 @@ export const PAGES_RESERVEES: readonly { page: string; droit: Permission; lectur
 export function lienOuvrable(ctx: PermissionSubject, href: string): string | null {
   const chemin = href.split(/[?#]/)[0]!;
   const r = PAGES_RESERVEES.find((x) => x.page === chemin);
-  if (!r || hasPermission(ctx, r.droit)) return href;
+  if (!r) return droitManquant(ctx, href) ? null : href;
+  if (hasPermission(ctx, r.droit) && !droitManquant(ctx, href)) return href;
   return r.lecture ? lienOuvrable(ctx, r.lecture + href.slice(chemin.length)) : null;
 }

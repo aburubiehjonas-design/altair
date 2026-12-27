@@ -100,7 +100,8 @@ export function repondreSansContexte(e: Echange, c: Cloture): Reponse | null {
     return fin(
       [bloc({ sujet: "calcul", titre: calcul.titre, texte: calcul.texte, points: calcul.detail, certitude: "sure" })],
       [],
-      /^(?:Prix de vente|Marge d'un plat|Du (?:HT|TTC)|Nombre de portions)/.test(calcul.titre)
+      /^(?:Prix de vente|Marge d'un plat|Du (?:HT|TTC)|Nombre de portions)/.test(calcul.titre) ||
+        /^\d+(?:,\d+)? fois \d/.test(l.texte)
         ? {
             sujets: avant?.sujets ?? [],
             periode: avant?.periode ?? null,

@@ -208,6 +208,9 @@ export function lirePortee(e: Echange, a: Aides): Portee {
     memeMoment ||
     (!!avant && (l.suite || !sujets.length) && (aPeriode || !!site.id || site.tous || sujets.length > 0));
   if (!sujets.length && reprend) sujets = avant!.sujets;
+  // « Mon panier moyen en livraison » : ce que les clients se font livrer, et non les fournisseurs attendus.
+  if (sujets.length > 1 && /(?<= |^)(?:en|a la|sur la) livraisons?(?= |$)/.test(principal))
+    sujets = sujets.filter((x) => x !== "livraisons");
   // « Couverts du samedi contre le dimanche en novembre » : le détail des ventes répéterait la même comparaison.
   if (sujets.length > 1 && deuxSortesDeJours(principal)) sujets = sujets.filter((x) => x !== "ventes_detail");
   // « Le CA de samedi et de dimanche » : une réponse pour chacune des deux périodes.

@@ -5,7 +5,7 @@
  */
 import { and, eq, inArray, max, min } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { canReadResult, type AccessContext } from "@/lib/auth/permissions";
 import type { PackCode } from "@/lib/modules/packs";
 import {
   Money,
@@ -58,7 +58,7 @@ export interface HomeFigures {
 
 /** L'accueil montre-t-il des chiffres à cette personne ? */
 export const canSeeHomeFigures = (ctx: AccessContext, packs: readonly PackCode[]) =>
-  packs.includes("finance") && hasPermission(ctx, "finance.view") && hasPermission(ctx, "sales.view");
+  packs.includes("finance") && canReadResult(ctx);
 
 /** Jours terminés avant de comparer le coût des achats à l'objectif du mois. */
 const GOAL_AFTER_DAYS = 7;

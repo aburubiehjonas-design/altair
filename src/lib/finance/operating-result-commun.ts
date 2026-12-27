@@ -51,6 +51,8 @@ export interface SaleInput {
   amountHt: string;
   amountTtc: string;
   covers: number | null;
+  /** Part du TTC des tickets qui portent des couverts (C19-307). Absente : le TTC de la vente si elle a des couverts. */
+  seatedTtc?: string;
   status: DataStatus;
   batchId: string;
   /** Nombre de lignes de vente représentées (ventes agrégées en base, TEC-001) ; 1 par défaut. */

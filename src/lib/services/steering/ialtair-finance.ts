@@ -10,4 +10,4 @@ export { marge, matiere, personnel, primeCost, resultat } from "@/lib/services/s
 export { charges } from "@/lib/services/steering/ialtair-charges";
 export { chargeDite, posteRetire, resultatSansPoste } from "@/lib/services/steering/ialtair-postes";
 export { RENTREES_PREVUES, SORTIES_PREVUES, aPayer, tresorerie } from "@/lib/services/steering/ialtair-tresorerie";
-export { objectif, seuil } from "@/lib/services/steering/ialtair-previsions";
+export { objectif, resultatAVenir, seuil } from "@/lib/services/steering/ialtair-previsions";

@@ -1,3 +1,4 @@
+import { pluriel } from "@/lib/format/pluriel";
 import { D } from "./decimal";
 import { Money } from "./money";
 import { type DataStatus, type Figure, type Period, type Reliability, weakestStatus } from "./data-status";
@@ -8,7 +9,9 @@ import { ticketKeyOf, type DetailLineInput } from "./sales-detail";
  * Serveurs de caisse reliés aux salariés et productivité (règle FIN-SALES-010) : le nom du serveur vient du fichier de
  * caisse ; il est relié à une fiche salarié par une association enregistrée, sinon automatiquement quand un seul salarié
  * de l'établissement correspond (prénom + nom, « Prénom N. », ou prénom unique). Le CA par heure travaillée divise le CA HT
- * du serveur par ses heures (validées, pointées, sinon planning publié) dans le même établissement sur la période.
+ * du serveur par ses heures (validées, pointées, sinon planning publié) dans le même établissement, les jours où la caisse
+ * y donne des ventes avec un nom de serveur. Les heures d'un jour sans ces ventes (planning à venir, fichier de caisse pas
+ * encore reçu ou sans la colonne « serveur ») faisaient baisser le rythme de chacun (C19-306).
  * Estimation de gestion : jamais une évaluation individuelle officielle.
  */
 export interface LinkEmployee {
@@ -153,6 +156,7 @@ export function computeServerProductivity(input: {
     if (g) g.push(x);
     else groups.set(k, [x]);
   }
+  const soldDays = new Set(ls.map((x) => `${x.establishmentId}|${x.businessDate}`));
   const linkOf = new Map(input.links.map((l) => [`${l.establishmentId}|${l.serverKey}`, l]));
   // Un salarié connu sous deux noms de caisse (« Léa », « Léa M. ») n'a qu'un total d'heures : son rythme se calcule sur
   // toutes ses ventes, sinon chaque nom porterait la totalité des heures pour une partie du chiffre d'affaires.
@@ -178,7 +182,7 @@ export function computeServerProductivity(input: {
       ttc = Money.sum(g.map((x) => Money.of(x.amountTtc)));
     const tickets = new Set(g.map(ticketKeyOf)).size;
     const status: DataStatus = weakestStatus(g.map((x) => x.status));
-    const work = link.employeeId
+    const worked = link.employeeId
       ? input.days.filter(
           (d) =>
             d.employeeId === link.employeeId &&
@@ -187,6 +191,10 @@ export function computeServerProductivity(input: {
             d.date <= period.to,
         )
       : [];
+    const work = worked.filter((d) => soldDays.has(`${est}|${d.date}`));
+    const aside = worked.filter((d) => d.minutes > 0 && !soldDays.has(`${est}|${d.date}`));
+    const asideMinutes = aside.reduce((a, d) => a + d.minutes, 0);
+    const asideDays = new Set(aside.map((d) => d.date)).size;
     const minutes = work.reduce((a, d) => a + d.minutes, 0);
     const hm = { validated: 0, clock: 0, planning: 0 };
     for (const d of work) hm[d.method] += d.minutes;
@@ -227,7 +235,7 @@ export function computeServerProductivity(input: {
             : "Nom de caisse non relié à un salarié : heures inconnues.",
         ];
     const noHours =
-      link.employeeId && minutes === 0
+      link.employeeId && worked.every((d) => d.minutes === 0)
         ? [
             "Aucune heure validée, pointée ni planifiée (semaine publiée) pour ce salarié dans cet établissement sur la période.",
           ]
@@ -238,6 +246,11 @@ export function computeServerProductivity(input: {
             `${Math.round((hm.planning * 100) / Math.max(minutes, 1))} % des heures viennent du planning publié (ni validées ni pointées).`,
           ]
         : [];
+    const asideWarn = aside.length
+      ? [
+          `${Math.floor(asideMinutes / 60)} h ${String(asideMinutes % 60).padStart(2, "0")} sur ${pluriel(asideDays, "jour")} sans vente au nom d'un serveur (planning à venir ou fichier de caisse pas encore reçu) : hors de ce calcul.`,
+        ]
+      : [];
     const perHour = (amount: D) => (minutes > 0 ? amount.times(60).div(minutes) : null);
     const person = link.employeeId ? byPerson.get(`${est}|${link.employeeId}`) : undefined;
     const several = (person?.labels.length ?? 0) > 1;
@@ -279,8 +292,8 @@ export function computeServerProductivity(input: {
         link.employeeId && minutes > 0 ? String(minutes) : null,
         "minutes",
         hoursRel,
-        "Σ minutes retenues par jour (validées, sinon pointées, sinon planning publié), même établissement",
-        [...noLink, ...noHours, ...hoursWarn],
+        "Σ minutes retenues par jour (validées, sinon pointées, sinon planning publié), même établissement, jours avec des ventes au nom d'un serveur",
+        [...noLink, ...noHours, ...hoursWarn, ...asideWarn],
         "real_unvalidated",
       ),
       htPerHour: fig(
@@ -294,6 +307,7 @@ export function computeServerProductivity(input: {
           ...noLink,
           ...noHours,
           ...hoursWarn,
+          ...asideWarn,
           ...shared,
           "Estimation de gestion : dépend du poste (salle, bar, comptoir) et des tickets partagés.",
         ],
@@ -306,7 +320,7 @@ export function computeServerProductivity(input: {
         "count",
         hoursRel,
         "Tickets × 60 ÷ minutes travaillées",
-        [...noLink, ...noHours, ...hoursWarn, ...shared],
+        [...noLink, ...noHours, ...hoursWarn, ...asideWarn, ...shared],
         est2,
       ),
     };
