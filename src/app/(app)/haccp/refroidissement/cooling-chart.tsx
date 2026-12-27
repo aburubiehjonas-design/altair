@@ -62,7 +62,8 @@ function Dessin({
   const path = pts.map((p, i) => `${i ? "L" : "M"}${x(p.m).toFixed(1)},${y(p.v).toFixed(1)}`).join(" ");
   const xTicks = graduations(xMax);
   const yTicks = [0, target, 63].filter((v, i, a) => a.indexOf(v) === i);
-  // Délai collé au bord gauche (suivi resté ouvert longtemps) : son nom passe à droite du trait au lieu d'être coupé.
+  // Délai collé au bord gauche (suivi resté ouvert longtemps) : son nom passe à droite du trait au lieu d'être coupé,
+  // et en bas : en haut, il couvrait la température de départ (tour 118).
   const delaiSerre = x(maxMinutes) - pad.l < 40;
   const last = pts[pts.length - 1]!;
   const tl = (m: number) => (m % 60 === 0 ? `${m / 60} h` : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60}`);
@@ -116,7 +117,7 @@ function Dessin({
         />
         <text
           x={delaiSerre ? x(maxMinutes) + 5 : x(maxMinutes) - 4}
-          y={pad.t + 9}
+          y={delaiSerre ? H - pad.b - 5 : pad.t + 9}
           textAnchor={delaiSerre ? "start" : "end"}
           fontSize={compact ? 10 : 12}
           fill="var(--danger)"

@@ -23,7 +23,8 @@ export const CHANNEL_CODES = CHANNELS.map((c) => c.code) as readonly Channel[];
  * (par exemple la liste de destinataires d'un rapport programmé), affiché sans interrupteur avec le lien du réglage.
  */
 export type ChannelRule =
-  | { mode: "choice"; default: boolean }
+  /** `parModule` : la personne choisit ici, mais le module écrit et envoie l'e-mail lui-même (`mailWanted`). */
+  | { mode: "choice"; default: boolean; parModule?: true }
   | { mode: "always" }
   | { mode: "elsewhere"; where: string; href: string }
   | { mode: "none" };
@@ -214,13 +215,14 @@ export const CATEGORIES: readonly Category[] = [
   {
     code: "avis",
     label: "Avis clients",
-    description: "Avis à traiter selon vos règles de réponse, avis transmis, actualités Google à valider.",
+    description:
+      "Avis à traiter, avis transmis, actualités Google à valider. Par e-mail : la direction seulement, pour un avis à traiter tout de suite.",
     kinds: ["avis_alerte", "avis_transmis", "google_post_a_valider"],
     modules: ["reputation"],
     needs: ["reviews.view", "reviews.manage"],
     channels: {
       in_app: on,
-      email: { mode: "elsewhere", where: "dans les règles de réponse aux avis", href: "/reputation" },
+      email: { ...on, parModule: true },
       push: on,
       sms: off,
     },
@@ -338,8 +340,8 @@ export const CATEGORIES: readonly Category[] = [
     code: "echeances_rh",
     label: "Échéances de l'équipe",
     description:
-      "Fin de période d'essai ou de contrat, DPAE à faire, titre de séjour ou visite médicale à renouveler : quand la date approche, jamais chaque jour.",
-    kinds: ["echeance_rh"],
+      "Fin de période d'essai ou de contrat, DPAE à faire, refusée ou sans réponse de l'URSSAF, titre de séjour ou visite médicale à renouveler : quand la date approche, jamais chaque jour.",
+    kinds: ["echeance_rh", "dpae_refusee", "dpae_sans_reponse"],
     modules: ["rh"],
     needs: ["team.manage"],
     channels: { in_app: on, email: off, push: on, sms: none },
@@ -369,7 +371,7 @@ export const CATEGORIES: readonly Category[] = [
     label: "Comptes reliés",
     description:
       "Boîte d'envoi Gmail, caisse, Pennylane, Club des restaurants ou publicité Meta qui ne répond plus : une fois par panne. E-mails abandonnés après 7 jours d'attente : une fois par jour au plus.",
-    kinds: ["connexion_coupee", "emails_abandonnes"],
+    kinds: ["connexion_coupee", "lecture_incomplete", "emails_abandonnes"],
     needs: ["connect.manage"],
     channels: { in_app: on, email: on, push: on, sms: none },
   },

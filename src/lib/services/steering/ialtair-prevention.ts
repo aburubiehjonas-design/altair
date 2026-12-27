@@ -1,0 +1,123 @@
+/**
+ * Où en est la prévention (audit 360°, chantier 06, tour 81, C06-217) : « le DUERP est à jour ? », « des actions de prévention
+ * en retard ? », « on a un secouriste ? ». IA.LTAIR donnait la définition, les retards de l'équipe ou rien. Lecture seule ;
+ * une conversation se garde, donc aucun nom de salarié n'y est écrit.
+ */
+import { db } from "@/lib/db/pool";
+import { dueState } from "@/lib/business-docs/rules";
+import { pluriel } from "@/lib/format/pluriel";
+import { type Reponse } from "@/lib/ialtair/reponse";
+import { trainingsDigest, trainingsDue } from "@/lib/services/administratif/administratif-formations";
+import { getDuerp } from "@/lib/services/compliance/compliance-duerp";
+import { SITES_MAX } from "@/lib/services/steering/ialtair-commun";
+import { type Cloture, type Echange } from "@/lib/services/steering/ialtair-echange";
+import { bloc, sujetPermis } from "@/lib/services/steering/ialtair-exemples";
+
+const lire = (motif: string) => new RegExp(`(?<= |^)(?:${motif})(?= |$)`);
+/** Une règle, une définition ou un geste : une autre réponse s'en charge. */
+const REGLE = lire(
+  "obligatoires?|oblige\\w*|faut|doit|dois|c est quoi|qu est ce|definition|comment|pourquoi|quand|tous les|cout\\w*|prix|tarifs?|ou (?:est|trouver|se trouve)|imprim\\w*|telecharg\\w*",
+);
+const DUERP = lire("duerp|document unique");
+const ETAT = lire(
+  "a jour|ou en est|ou en sont|en retard|perimee?|publiee?|a relire|a refaire|a publier|etat|derniere (?:version|mise a jour)|actions?|risques? (?:\\w+ ){0,2}(?:a evaluer|eleves?)",
+);
+const ACTIONS = lire("actions? (?:\\w+ ){0,3}prevention|preventions? (?:\\w+ ){0,3}(?:en retard|a faire)");
+const SECOURISTES = lire("secouristes?|sst");
+const FORMATIONS = lire(
+  "(?:formations?|formee?s?) (?:\\w+ ){0,4}(?:incendie|secours|securite|evacuation|electriques?|secourisme)|habilitations? electriques?",
+);
+const HYGIENE = lire("hygiene|haccp|alimentaire|sanitaire");
+
+/** La question porte sur l'état du document unique, ou sur les personnes formées ; `null` pour tout le reste. */
+export function preventionDemandee(texte: string): "duerp" | "secouristes" | "formations" | null {
+  if (REGLE.test(texte)) return null;
+  if (ACTIONS.test(texte) || (DUERP.test(texte) && ETAT.test(texte))) return "duerp";
+  if (SECOURISTES.test(texte)) return "secouristes";
+  return FORMATIONS.test(texte) && !HYGIENE.test(texte) ? "formations" : null;
+}
+
+const fr = (d: string) => d.split("-").reverse().join("/");
+const ETATS = {
+  jamais: "aucune version n'est publiée",
+  a_publier: "des changements attendent d'être publiés",
+  a_relire: "il n'a pas été relu depuis plus d'un an",
+  a_jour: "il est à jour",
+} as const;
+const jour = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
+
+async function duerp(e: Echange, id: string): Promise<string> {
+  const d = await getDuerp(e.ctx, id, undefined, e.today);
+  const last = d.versions[0];
+  const { openActions, lateActions } = d.counts;
+  return [
+    `${ETATS[d.state]}${last ? `, dernière version le ${jour(last.publishedAt)}` : ""}.`,
+    openActions
+      ? `${pluriel(openActions, "action")} de prévention à faire${lateActions ? `, dont ${lateActions} en retard` : ""}.`
+      : "Aucune action de prévention à faire.",
+  ].join(" ");
+}
+
+async function formes(e: Echange, id: string, secouristes: boolean): Promise<string> {
+  const org = e.ctx.organizationId;
+  const lus = (await trainingsDigest(org, id, e.today, db)).filter((x) => !secouristes || x.category === "sst");
+  const dits = lus.length
+    ? `${lus.map((x) => `${x.label} : ${pluriel(x.people, "personne")} à jour`).join(" ; ")}.`
+    : secouristes
+      ? "aucun secouriste à jour n'est noté."
+      : "aucune formation à la sécurité n'est notée.";
+  const dues = secouristes ? [] : await trainingsDue(org, id, e.today, db);
+  const depassees = dues.filter((on) => dueState(on, 0, e.today).state === "expired").length;
+  return dues.length
+    ? `${dits} ${pluriel(dues.length, "formation")} à renouveler${depassees ? `, dont ${depassees} à une date dépassée` : ""}, la première le ${fr(dues[0]!)}.`
+    : dits;
+}
+
+export async function repondrePrevention(e: Echange, c: Cloture): Promise<Reponse | null> {
+  const { ctx, vue, l, site, tousSites, compte } = e;
+  const quoi = compte || l.ordre || l.ouComment ? null : preventionDemandee(l.texte);
+  if (!quoi || sujetPermis(ctx, vue.view, "documents") !== "oui") return null;
+  const choisis = site.id ? tousSites.filter((s) => s.id === site.id) : tousSites;
+  if (!choisis.length) return null;
+  const sites = choisis.slice(0, SITES_MAX);
+  const lus = await Promise.all(
+    sites.map(async (s) => ({
+      nom: s.name,
+      dit: quoi === "duerp" ? await duerp(e, s.id) : await formes(e, s.id, quoi === "secouristes"),
+    })),
+  );
+  const seul = lus.length === 1;
+  const majuscule = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+  return c.fin(
+    [
+      bloc({
+        sujet: "documents",
+        titre:
+          quoi === "duerp"
+            ? "Document unique et prévention"
+            : quoi === "secouristes"
+              ? "Secouristes"
+              : "Formations à la sécurité",
+        portee: seul
+          ? sites[0]!.name
+          : choisis.length > SITES_MAX
+            ? `${SITES_MAX} établissements`
+            : "tous les établissements",
+        texte: seul ? majuscule(lus[0]!.dit) : `Voici où en est chacun de vos ${lus.length} établissements.`,
+        ...(seul ? {} : { points: lus.map((x) => `${x.nom} : ${x.dit}`) }),
+        certitude: "sure",
+        sources: [quoi === "duerp" ? "RH › Document unique" : "Administratif › Registre de sécurité"],
+        aSavoir: [
+          ...(quoi === "duerp" ? [] : ["Les noms ne sont pas écrits ici : ils sont dans le registre de sécurité."]),
+          ...(choisis.length > SITES_MAX ? [`${SITES_MAX} établissements lus sur ${choisis.length}.`] : []),
+        ],
+        liens: [
+          quoi === "duerp"
+            ? { href: "/rh/duerp", label: "Ouvrir le document unique" }
+            : { href: "/administratif/securite", label: "Ouvrir le registre de sécurité" },
+        ],
+      }),
+    ],
+    [],
+  );
+}

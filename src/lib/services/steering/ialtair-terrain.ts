@@ -66,6 +66,7 @@ import {
   lienPeriode,
   lienSite,
   nombreFr,
+  pct1,
   periodeDe,
   quantiteFr,
   references,
@@ -136,7 +137,9 @@ export const achats: Reponseur = async (d) => {
   const tete = r.bySupplier[0];
   return blocChiffres("achats", d, p, {
     texte: r.invoiceCount
-      ? `${formatEUR(r.totalHt)} HT d'achats en ${pluriel(r.invoiceCount, "facture")}. Premier fournisseur : ${tete!.name}, ${formatEUR(tete!.ht)}.`
+      ? /(?<= |^)(?:plus gros|premier|principal|gros|plus grand) fournisseur(?= |$)/.test(d.texte)
+        ? `${tete!.name}, ${formatEUR(tete!.ht)} HT d'achats${r.totalHt.isZero() ? "" : `, soit ${pct1(tete!.ht.div(r.totalHt.amount).amount.times(100))} du total`}. En tout : ${formatEUR(r.totalHt)} HT en ${pluriel(r.invoiceCount, "facture")}.`
+        : `${formatEUR(r.totalHt)} HT d'achats en ${pluriel(r.invoiceCount, "facture")}. Premier fournisseur : ${tete!.name}, ${formatEUR(tete!.ht)}.`
       : enCharges
         ? `${formatEUR(enCharges.ht)} HT de marchandises dans vos charges. Aucune facture d'achat détaillée dans ALTAIR sur cette période.`
         : "Aucune facture d'achat sur cette période.",
@@ -263,6 +266,7 @@ export function produitDemande(texte: string): string | null {
   if (!brut) return null;
   const net = brut
     .replace(/^(?:kilos?|kg|litres?|pieces?|bouteilles?|prix) (?:de |du |d |des |de la |de l )/, "")
+    .replace(/ pour \d+(?:[.,]\d+)? (?:kg|kilos?|l|litres?|pieces?|bouteilles?)$/, "")
     .replace(/ (?:depuis|sur|au cours)(?= |$).*$/, "")
     .replace(
       / (?:(?:a|ont) t (?:il|elle|ils|elles)|(?:a |ont )(?:augmente|baisse|monte|bouge|change|pris)|augmente|baisse|monte|est (?:en hausse|en baisse|stable)|evolution|chez|cette|ce|hier|il y a|l an|l annee|en (?:20\d\d|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)|au mois|la semaine|le mois|en ce moment|aujourd hui|actuellement|au kilo|le kilo|maintenant).*$/,
@@ -278,6 +282,22 @@ export async function prixProduits(d: Demande): Promise<Bloc[]> {
   return noms.length > 1
     ? Promise.all(noms.slice(0, 3).map((n) => prixProduit({ ...d, texte: `prix du ${n}` })))
     : [await prixProduit(d)];
+}
+
+const UNITES: readonly [RegExp, RegExp][] = [
+  [/^(?:kg|kilos?)$/, /^kg$/i],
+  [/^(?:l|litres?)$/, /^l(?:itres?)?$/i],
+  [/^(?:pieces?|bouteilles?)$/, /^(?:pi[eè]ces?|bouteilles?|unit[eé]s?)$/i],
+];
+/** « 5 kg de saumon, ça fait combien ? » : au dernier prix d'achat, dans la même unité seulement. */
+function pourQuantite(texte: string, unite: string, prixHt: string | null): string {
+  const m = / pour (\d+(?:[.,]\d+)?) (kg|kilos?|l|litres?|pieces?|bouteilles?)$/.exec(texte);
+  if (!m) return "";
+  if (!prixHt) return "Je ne peux pas faire ce calcul sans un prix d'achat. ";
+  if (!UNITES.some(([dite, achat]) => dite.test(m[2]!) && achat.test(unite.trim())))
+    return `Je ne peux pas convertir : ce produit s'achète en ${unite}. `;
+  const n = toDecimal(m[1]!.replace(",", "."));
+  return `${m[1]!.replace(".", ",")} ${unite} : ${formatEUR(Money.of(n.times(toDecimal(prixHt)).toFixed(2)))} HT au dernier prix d'achat. `;
 }
 
 export const prixProduit: Reponseur = async (d) => {
@@ -334,6 +354,7 @@ export const prixProduit: Reponseur = async (d) => {
     });
   const lignes: string[][] = [];
   let tete: string | null = null,
+    total = "",
     constat: string | null = null;
   const passee = d.periode && d.periode.entiere.to < d.today ? d.periode.entiere : null;
   for (const it of items) {
@@ -345,6 +366,7 @@ export const prixProduit: Reponseur = async (d) => {
     const dernier = achetes[0];
     const offre = cmp?.rows.find((r) => r.best);
     const achete = dernier ? `${prix(dernier.unitPriceHt)} / ${it.unit}` : null;
+    if (it === items[0]) total = pourQuantite(d.texte, it.unit, dernier?.unitPriceHt ?? null);
     if (it === items[0])
       tete = achete
         ? `${it.name} : dernier achat à ${achete} HT chez ${dernier!.supplier}, le ${frDate(dernier!.date)}.`
@@ -383,11 +405,16 @@ export const prixProduit: Reponseur = async (d) => {
   return blocChiffres("prix_produit", d, null, {
     ...base,
     titre: `Prix : ${nom}`,
-    texte: constat ? `${constat} ${tete!}` : tete!,
-    certitude: passee && lignes[0]![2] === "—" ? "absente" : "sure",
+    texte: `${total}${constat ? `${constat} ` : ""}${tete!}`,
+    certitude: passee && lignes[0]![2] === "—" ? "absente" : total.startsWith("Je ne peux pas") ? "partielle" : "sure",
     sources: ["Factures d'achat et tarifs de vos fournisseurs"],
     tableau: { colonnes: ["Produit", "Dernier prix HT", "Chez qui", "Meilleure offre HT"], nombres: [1], lignes },
-    liens: [{ href: `/stocks/produits/${items[0]!.id}`, label: `Fiche ${items[0]!.name}` }],
+    liens: [
+      { href: `/stocks/produits/${items[0]!.id}`, label: `Fiche ${items[0]!.name}` },
+      ...(total && /(?<= |^)(?:jete|perdu|casse|gaspille)(?= |$)/.test(normaliser(d.ecrit))
+        ? [{ href: "/stocks/pertes", label: "Noter la perte" }]
+        : []),
+    ],
   });
 };
 
@@ -1442,6 +1469,20 @@ export const avis: Reponseur = async (d) => {
   const surPeriode = recus
     ? `${recus.n ? pluriel(recus.n, "avis reçu", "avis reçus") : "Aucun avis reçu"} (${d.periode!.dit})${sens && recus.n ? `, dont ${pluriel(recus[sens], sens === "mauvais" ? "mauvais" : "bon", sens === "mauvais" ? "mauvais" : "bons")}` : etoiles && recus.n ? `, dont ${recus.note} à ${pluriel(Number(etoiles), "étoile")}` : ""}${recus.moyenne ? `. Leur moyenne : ${note(recus.moyenne)}` : ""}. Depuis le début : `
     : "";
+  // « Mes avis sont meilleurs qu'avant ? » : les 90 derniers jours face aux 90 d'avant, avant la note générale (C15-962).
+  const compare =
+    !cites &&
+    !d.periode &&
+    /(?<= |^)(?:meilleure?s?|mieux|pires?|moins bone?s?|moins bonnes?|evolu\w*|progress\w*|amelior\w*|degrad\w*|baiss\w*|monte\w*|augment\w*)(?= |$)/.test(
+      normaliser(`${d.ecrit} ${d.texte}`),
+    );
+  const tendance = !compare
+    ? ""
+    : s.average90 === null
+      ? "Aucun avis ces 90 derniers jours : je ne peux pas dire si votre note change. "
+      : s.averagePrevious90 === null
+        ? `Je ne peux pas comparer : aucun avis entre 91 et 180 jours. Ces 90 derniers jours : ${note(s.average90)}. `
+        : `${{ "1": "Oui, en hausse", "0": "Note stable", "-1": "En baisse" }[String(Math.sign(toDecimal(String(s.average90)).comparedTo(toDecimal(String(s.averagePrevious90))))) as "0"]} : ${note(s.average90)} ces 90 derniers jours, contre ${note(s.averagePrevious90)} les 90 jours d'avant. `;
   const vide = d.periode ? "Aucun avis sur cette période. " : "";
   const tete =
     cites && textes[0]
@@ -1466,7 +1507,7 @@ export const avis: Reponseur = async (d) => {
         }
       : {}),
     texte: s.count
-      ? `${tete}${surPeriode}${compte}${note(s.average)} en moyenne sur ${pluriel(s.count, "avis", "avis")}. ${s.unanswered ? `${pluriel(s.unanswered, "avis attend", "avis attendent")} une réponse.` : "Tous ont une réponse."}`
+      ? `${tete}${tendance}${surPeriode}${compte}${note(s.average)} en moyenne sur ${pluriel(s.count, "avis", "avis")}. ${s.unanswered ? `${pluriel(s.unanswered, "avis attend", "avis attendent")} une réponse.` : "Tous ont une réponse."}`
       : "Aucun avis n'est encore dans ALTAIR.",
     points: s.count
       ? [
@@ -1482,7 +1523,11 @@ export const avis: Reponseur = async (d) => {
         ].filter((x) => x !== null)
       : [],
     chiffres: [],
-    certitude: s.count ? "sure" : "absente",
+    certitude: s.count
+      ? compare && (s.average90 === null || s.averagePrevious90 === null)
+        ? "partielle"
+        : "sure"
+      : "absente",
     sources: ["Avis reçus dans Réputation"],
     aSavoir: critiques.length ? ["Thèmes repérés par mots-clés dans le texte des avis."] : [],
     liens: [

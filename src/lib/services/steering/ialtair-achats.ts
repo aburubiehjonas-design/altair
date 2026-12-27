@@ -872,7 +872,7 @@ export async function stockDuProduit(d: Demande): Promise<Bloc | null> {
   const bas = rangs.filter(({ r }) => ETATS[r.status]).length;
   return blocChiffres("stock", d, null, {
     ...base,
-    texte: `${quantiteACommander(d.texte) ? "Je ne calcule pas la quantité à commander : elle dépend de vos ventes à venir. " : ""}${
+    texte: `${/(?<= |^)(?:combien de (?:jours|temps)|jusqu a quand|tenir|durer)(?= |$)/.test(d.texte) ? "Je ne calcule pas combien de temps ce stock va durer : ALTAIR connaît ce qui reste, pas ce que vous utilisez chaque jour. " : ""}${quantiteACommander(d.texte) ? "Je ne calcule pas la quantité à commander : elle dépend de vos ventes à venir. " : ""}${
       seul
         ? `${nomme(seul)} : il reste environ ${dit(seul)}.${ETATS[seul.r.status] ? ` ${ETATS[seul.r.status]}.` : ""}`
         : `${pluriel(rangs.length, "produit trouvé", "produits trouvés")} pour « ${mot} »${bas ? `, dont ${bas} à recommander` : ""}.`

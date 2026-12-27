@@ -53,6 +53,6 @@ export async function setActionDoneAction(_p: FormState, f: FormData): Promise<F
   } catch (e) {
     return fail(e);
   }
-  revalidatePath("/plateforme/notoriete");
+  revalidatePath("/plateforme/notoriete", "layout");
   return { status: "success", message: done ? "Action cochée." : "Action remise à faire." };
 }

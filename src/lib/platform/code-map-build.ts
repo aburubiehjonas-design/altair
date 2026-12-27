@@ -5,6 +5,7 @@
  */
 import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
 import { join, relative, sep } from "node:path";
+import { plainTableRoles } from "./table-roles";
 import type { CodeArea, CodeDoc, CodeMap, CodeModule } from "./code-map";
 
 const CODE_EXT = /\.(ts|tsx|mjs|cjs|js|css|sh|yml)$/;
@@ -223,5 +224,10 @@ export function buildCodeMap(root: string, now = new Date()): CodeMap {
       rootDocs: rootDocs.length,
     },
     docs,
+    tables: plainTableRoles(
+      measure(root, "src/lib/db/schema", /\.ts$/)
+        .map((f) => f.text)
+        .join("\n"),
+    ),
   };
 }

@@ -23,6 +23,7 @@ import {
   type Reponseur,
   avecNomsProches,
 } from "@/lib/services/steering/ialtair-commun";
+import { normaliser } from "@/lib/ialtair/texte";
 import { frDate } from "@/lib/services/steering/ialtair-finance-commun";
 
 /* ───────── Banque et factures ───────── */
@@ -43,7 +44,7 @@ async function mouvements(d: Demande): Promise<Bloc> {
     sorti = Money.sum(lus.map((x) => Money.of(x.t.outflow))).negate();
   // Le sens demandé seulement ; sans précision, les deux.
   const entrant = /(?<= |^)(?:recus?|entrants?|entrees?|encaisses?|entre|arrives?|versements?)(?= |$)/.test(d.texte),
-    sortant = /(?<= |^)(?:sortants?|sorties?|emis|prelevements?)(?= |$)/.test(d.texte) && !entrant;
+    sortant = /(?<= |^)(?:sortants?|sortie?s?|partie?s?|emis|prelevements?)(?= |$)/.test(d.texte) && !entrant;
   const lignes = lus
     .flatMap(({ s, t }) => t.rows.map((r) => ({ s, r, montant: Money.of(r.amount) })))
     .filter(({ montant }) => (entrant ? !montant.isNegative() : sortant ? montant.isNegative() : true))
@@ -205,13 +206,14 @@ async function sortiesPrevues(d: Demande): Promise<Bloc | null> {
   const dedans = sorties
     .filter(({ x }) => !x.overdue && x.date >= from && x.date <= bornes.to)
     .sort((a, b) => a.x.date.localeCompare(b.x.date) || b.montant.compare(a.montant));
+  const plusGrosse = [...dedans].sort((a, b) => b.montant.compare(a.montant))[0]!;
   const retard = sorties.filter(({ x }) => x.overdue);
   const manques = [...new Set(lus.flatMap(({ t }) => t.missingOutflows))];
   return blocChiffres("tresorerie", d, null, {
     titre: "Sorties d'argent prévues",
     portee: `${periodeTexte({ from, to: bornes.to })} · ${d.sites.length > 1 ? "tous les établissements" : d.sites[0]!.name}`,
     texte: dedans.length
-      ? `Environ ${formatEUR(Money.sum(dedans.map((x) => x.montant)))} à sortir, en ${pluriel(dedans.length, "paiement")}.`
+      ? `Environ ${formatEUR(Money.sum(dedans.map((x) => x.montant)))} à sortir, en ${pluriel(dedans.length, "paiement")}.${dedans.length > 1 ? ` Le plus gros : ${plusGrosse.x.label}, ${formatEUR(plusGrosse.montant)}.` : ""}`
       : "Je ne connais aucun paiement à venir sur ces jours.",
     points: retard.length
       ? [
@@ -242,12 +244,20 @@ async function sortiesPrevues(d: Demande): Promise<Bloc | null> {
 }
 
 /** Rien si le dernier mois fini n'a pas de salaires connus : le solde seul est alors donné. */
+const APRES_LES_SALAIRES =
+  /(?<= |^)(?:reste|restera|resterait|restait)(?= ).*(?<= )(?:apres|une fois|moins)(?= ).*(?<= )(?:salaires?|payes?|paies?|equipe)(?= |$)/;
+
 async function salairesFaceAuSolde(d: Demande, ids: string[], solde: Figure): Promise<string> {
   const p = moisFini(d);
   const { result } = await profitability(d.ctx, ids, p.period, {});
   const f = result.payrollChargesHt;
   if (absent(f) || absent(solde) || !toDecimal(f.value!).gt(0)) return "";
   const couvre = Money.of(solde.value!).compare(Money.of(f.value!)) >= 0;
+  // « Combien il me reste sur le compte après les salaires ? » : la soustraction demandée (C15-963).
+  if (APRES_LES_SALAIRES.test(d.texte)) {
+    const reste = Money.of(solde.value!).sub(Money.of(f.value!));
+    return `Il resterait environ ${formatEUR(reste)} après un mois de salaires et cotisations comme ${p.dit} (${valeur(f)}). `;
+  }
   return `${couvre ? "Oui, le solde du jour suffit" : "Non, le solde du jour ne suffit pas"} pour un mois de salaires et cotisations comme ${p.dit} (${valeur(f)}). `;
 }
 
@@ -256,6 +266,13 @@ export const tresorerie: Reponseur = async (d) => {
     const b = await rentreesPrevues(d);
     if (b) return b;
   }
+  // « Combien d'argent est sorti ce mois-ci ? » : ce qui est déjà parti, et non ce qui reste à payer (C15-946).
+  if (
+    /(?<= |^)(?:est|sont|a) (?:deja )?(?:sortie?s?|partie?s?)(?= |$)/.test(normaliser(`${d.ecrit} ${d.texte}`)) &&
+    d.periode &&
+    d.periode.entiere.from <= d.today
+  )
+    return mouvements(d);
   if (SORTIES_PREVUES.test(d.texte)) {
     const b = await sortiesPrevues(d);
     if (b) return b;
@@ -331,9 +348,11 @@ export const tresorerie: Reponseur = async (d) => {
       : [];
   // « Assez pour payer les salaires ? » : le solde face aux salaires du dernier mois fini.
   const paie =
-    /(?<= |^)(?:assez|payer|verser|regler|couvr\w*)(?= ).*(?<= )(?:salaires?|payes?|paies?|equipe)(?= |$)/.test(
-      d.texte,
-    ) && hasPermission(d.ctx, "finance.view")
+    (APRES_LES_SALAIRES.test(d.texte) ||
+      /(?<= |^)(?:assez|payer|verser|regler|couvr\w*)(?= ).*(?<= )(?:salaires?|payes?|paies?|equipe)(?= |$)/.test(
+        d.texte,
+      )) &&
+    hasPermission(d.ctx, "finance.view")
       ? await salairesFaceAuSolde(
           d,
           connus.map((x) => x.s.id),

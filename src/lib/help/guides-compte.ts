@@ -1074,6 +1074,29 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
     words: ["supprimer mon compte", "effacer mes données", "fermer mon compte"],
   },
   {
+    slug: "telecharger-ce-qualtair-sait-de-moi",
+    area: "salarie",
+    title: "Télécharger mes données",
+    steps: [
+      "Descendez jusqu'à « Mes données » et touchez « Télécharger mes données ».",
+      "Un tableau s'ouvre : votre fiche, vos horaires publiés, vos pointages, vos absences et vos demandes.",
+      "Gardez-le ou envoyez-le depuis votre téléphone.",
+    ],
+    tip: "Vos fiches de paie et vos contrats se téléchargent dans Documents. Le reste de votre dossier se demande à votre employeur.",
+    href: "/mon-planning/compte",
+    open: "Mon compte",
+    needs: ["self.view"],
+    words: [
+      "télécharger mes données",
+      "copie de mes données",
+      "données personnelles",
+      "RGPD",
+      "récupérer mes données",
+      "garder mes horaires",
+      "copie de mes pointages",
+    ],
+  },
+  {
     slug: "signer-mes-heures",
     area: "salarie",
     title: "Signer mes heures",
@@ -1166,7 +1189,7 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
     title: "Donner mes disponibilités",
     steps: [
       "Indiquez les jours et les heures où vous pouvez travailler.",
-      "Enregistrez : votre responsable les voit quand il prépare le planning.",
+      "Enregistrez : votre responsable est prévenu, et les voit quand il prépare le planning.",
     ],
     href: "/mon-planning/disponibilites",
     open: "Mes disponibilités",

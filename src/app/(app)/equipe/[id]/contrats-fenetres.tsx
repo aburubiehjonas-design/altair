@@ -3,6 +3,8 @@
 import { deNom } from "@/lib/format/lieu";
 import { endReasonsFor } from "@/lib/services/team/team-contrats";
 import { CDD_REASONS, MEAL_BENEFITS, categoryLabel, contractKindLabel } from "@/lib/team/hr";
+import { endReasonHint } from "@/lib/team/notice-period";
+import { employedSince } from "@/lib/team/holiday-rights";
 import { DISPENSE_REASONS, TRANSPORT_KINDS } from "@/lib/services/team/employee-file";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
@@ -133,8 +135,14 @@ export function FenetresSaisie({ v }: { v: DonneesContrats }) {
 
 /** Fin du contrat et ce qu'elle entraîne. */
 export function FenetreFin({ v }: { v: DonneesContrats }) {
-  const { e, current, base, editable, win } = v;
+  const { e, contracts, current, base, editable, win, today, rootOf } = v;
   const name = `${e.firstName}`;
+  const hint = (reason: string, c: NonNullable<typeof current>) =>
+    endReasonHint(
+      reason,
+      { ...c, startDate: rootOf(c).startDate, since: employedSince(contracts, today) ?? rootOf(c).startDate },
+      today,
+    );
   return (
     <>
       {win === "terminer" && current && editable && (
@@ -153,7 +161,7 @@ export function FenetreFin({ v }: { v: DonneesContrats }) {
           </div>
           <EndContractForm
             contractId={current.id}
-            reasons={endReasonsFor(current.kind)}
+            reasons={endReasonsFor(current.kind).map((r) => ({ ...r, hint: hint(r.code, current) }))}
             defaultDate={current.endDate ?? undefined}
             defaultReason={current.endReason ?? undefined}
           />

@@ -58,3 +58,33 @@ it("augmentation au 1er janvier, un vendredi : 8 h à 13 € puis 8 h à 16 € 
   const bande = await planningCostStrip(A.ctx, est, "2026-12-28");
   expect(Number(bande.week.cost)).toBe(232);
 });
+
+it("avenant de 39 h à 24 h le jeudi : la bande compte les heures en plus comme la paie (C19-323)", async () => {
+  const contract = { kind: "cdi", position: "Cuisinier", hourlyRateGross: "15", startDate: "2026-01-05" };
+  const e = await createEmployee(A.ctx, {
+    establishmentId: est,
+    team: "Cuisine",
+    firstName: "Léo",
+    birthName: "Fictif",
+    contract: { ...contract, weeklyHours: "39" },
+  } as never);
+  const [premier] = await db.select().from(C).where(eq(C.employeeId, e.id));
+  await addContract(A.ctx, e.id, {
+    ...contract,
+    weeklyHours: "24",
+    startDate: "2027-02-04",
+    amendsId: premier!.id,
+  } as never);
+  for (const d of ["01", "02", "03", "04", "05"])
+    await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: e.id,
+      team: "Cuisine",
+      date: `2027-02-${d}`,
+      startTime: "10:00",
+      endTime: "17:00",
+      breakMinutes: 0,
+    });
+  // Seuil de la semaine : (3 × 39 h + 4 × 24 h) ÷ 7 = 1 826 min ; 35 h prévues, donc 274 min en plus (660 avant).
+  expect((await planningCostStrip(A.ctx, est, "2027-02-01")).week.extraMinutes).toBe(274);
+});

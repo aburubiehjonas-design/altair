@@ -1,14 +1,11 @@
+import { restaurantDuStock } from "../commun";
 import { Ensuite } from "@/components/ui/ensuite";
 import type { Metadata } from "next";
 import { LienIci } from "@/components/ui/lien-ici";
 import { requirePage } from "@/lib/auth/session";
 import { pluriel } from "@/lib/format/pluriel";
 import { valuationLabel } from "@/lib/finance";
-import {
-  comparableEstablishment,
-  theoreticalGap,
-  validatedInventories,
-} from "@/lib/services/purchasing/theoretical-stock";
+import { theoreticalGap, validatedInventories } from "@/lib/services/purchasing/theoretical-stock";
 import { StockError } from "@/lib/services/purchasing/stock";
 import { Alert, Card, CardTitle, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { FigureCard } from "@/components/finance/figure";
@@ -27,12 +24,7 @@ export default async function GapPage({
   const s = await requirePage("stock.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
-  const est = scope.auto
-    ? await comparableEstablishment(
-        s.ctx,
-        scope.establishments.map((e) => e.id),
-      )
-    : scope.establishmentIds[0];
+  const est = await restaurantDuStock(s.ctx, scope, 2);
   const header = (
     <PageHeader
       eyebrow="ALTAIR Stocks"
@@ -116,6 +108,7 @@ export default async function GapPage({
           />
         </div>
       )}
+      <h2 className="sr-only">Chiffres clés</h2>
       <div className="mb-6 grid grid-cols-2 gap-2 sm:gap-4 lg:grid-cols-3">
         <FigureCard compact figure={f.actual} />
         <FigureCard compact figure={f.theoretical} />

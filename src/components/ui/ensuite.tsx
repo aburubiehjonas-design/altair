@@ -1,10 +1,9 @@
 "use client";
-import { startTransition, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { startTransition, useEffect, useRef, useState, type ReactNode } from "react";
+import { petitEcran, useDuServeur } from "@/components/ui/du-serveur";
 import { cibleAncre, montreCible } from "@/lib/web/ancre";
+import { apresImage } from "@/lib/web/apres-image";
 import { estUnRetour } from "@/lib/web/retour-arriere";
-
-const jamais = () => () => {};
-const petitEcran = () => window.matchMedia("(max-width: 767.98px)").matches;
 
 /**
  * Bas d'une longue page : dessiné juste après le haut, sans rien demander à la personne (audit 360°, chantier 10, tour 17).
@@ -26,11 +25,7 @@ export function Ensuite({
   telephone?: boolean;
   children: ReactNode;
 }) {
-  const duServeur = useSyncExternalStore(
-    jamais,
-    () => false,
-    () => true,
-  );
+  const duServeur = useDuServeur();
   const [pret, setPret] = useState(() => duServeur || estUnRetour() || (telephone && !petitEcran()));
   const ancreAttendue = useRef(false);
   useEffect(() => {
@@ -42,18 +37,7 @@ export function Ensuite({
     }
     // L'endroit visé (« #plats ») n'est pas encore là : on y va dès qu'il est dessiné.
     ancreAttendue.current = window.location.hash !== "" && !cibleAncre();
-    // Une image d'abord : lancée tout de suite, la suite serait dessinée avec le haut.
-    let t = 0;
-    const image = requestAnimationFrame(() => {
-      t = window.setTimeout(() => startTransition(() => setPret(true)));
-    });
-    // Onglet en arrière-plan : aucune image n'est dessinée, le contenu ne doit pas attendre.
-    const secours = window.setTimeout(() => setPret(true), 1000);
-    return () => {
-      cancelAnimationFrame(image);
-      window.clearTimeout(t);
-      window.clearTimeout(secours);
-    };
+    return apresImage(() => startTransition(() => setPret(true)));
   }, [pret]);
   if (pret) return children;
   return lignes ? (

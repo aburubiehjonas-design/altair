@@ -3,6 +3,7 @@ import { type ReactNode } from "react";
 import { Money, formatEUR } from "@/lib/finance";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { END_REASONS, endReasonsFor } from "@/lib/services/team/team-contrats";
+import { gearToReturn } from "@/lib/services/administratif/administratif-rendus";
 import { shiftsLeftAfterExit } from "@/lib/services/team/team-depart";
 import { contractKindLabel, endAfterAmendments, type contractChains } from "@/lib/team/hr";
 import { periodOf, listCoverages, listTransport } from "@/lib/services/team/employee-file";
@@ -148,6 +149,7 @@ export async function lireContrats({
   // Fin réelle : un avenant à venir clôt la version en cours sans terminer le contrat (C02-189).
   const real = shown ? endAfterAmendments(contracts, shown) : null;
   const shiftsLeft = canManage && !shown && e.archivedAt ? await shiftsLeftAfterExit(ctx, e.id) : null;
+  const gear = canManage && !shown && contracts.length ? await gearToReturn(ctx, e.id) : null;
   const isLast = (c: Contract) => !contracts.some((x) => x.amendsId === c.id);
   const target =
     win === "corriger" || win === "supprimer" ? (contracts.find((c) => c.id === sp.contrat) ?? null) : null;
@@ -177,6 +179,7 @@ export async function lireContrats({
     shown,
     real,
     shiftsLeft,
+    gear,
     isLast,
     target,
   };

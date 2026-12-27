@@ -1,4 +1,5 @@
 "use client";
+import { memo } from "react";
 /**
  * Demandes d'avoir (audit 360°, chantier 10, tour 23) : l'historique s'allonge d'année en année et chaque ligne partait deux
  * fois. Le serveur envoie les textes déjà mis en forme et les 30 premières demandes ; les autres s'écrivent juste après
@@ -38,47 +39,51 @@ export function CreditTable({ rows, children }: { rows: readonly CreditView[]; c
       {children}
       <tbody>
         {(n < rows.length ? rows.slice(0, n) : rows).map((r) => (
-          <tr key={r.id}>
-            <td className="case-large -order-2">
-              {/* Audit Achats 21/12 (4 tours) : numéros sur une ligne (« DA- / 2026- / 0001 » sur tablette). */}
-              <Link
-                prefetch={false}
-                href={`/achats/avoirs/${r.id}`}
-                className="whitespace-nowrap font-medium text-accent hover:underline"
-              >
-                {r.number}
-              </Link>
-              {r.establishment && <p className="text-xs text-muted">{r.establishment}</p>}
-            </td>
-            <td className="num" data-label="Date">
-              {r.date}
-            </td>
-            {/* Tour 13 (v0.865) : nom de fournisseur très long sur 2 lignes au plus (9 lignes et hors de l'écran avant). */}
-            <td className="case-large" title={r.supplier} data-label="Fournisseur">
-              <span className="line-clamp-2 min-w-32 break-words">{r.supplier}</span>
-            </td>
-            <td className="case-large whitespace-nowrap text-muted md:empty:before:content-['—']" data-label="Commande">
-              {r.order}
-            </td>
-            <td className="num text-right" data-label="Demandé HT">
-              {r.asked}
-            </td>
-            <td
-              className="num text-right md:empty:before:text-muted md:empty:before:content-['—']"
-              data-label="Reçu HT"
-            >
-              {r.received}
-            </td>
-            <td className="num text-right" data-label="Reste HT">
-              {r.remaining}
-            </td>
-            <td data-label="Statut" className="-order-1">
-              <Badge tone={r.tone}>{r.status}</Badge>
-              {r.waiting && <p className="mt-0.5 text-xs text-warning">{r.waiting}</p>}
-            </td>
-          </tr>
+          <CreditRow key={r.id} r={r} />
         ))}
       </tbody>
     </table>
   );
 }
+
+/** Gardée telle quelle pendant que les lignes suivantes s'écrivent. */
+const CreditRow = memo(function CreditRow({ r }: { r: CreditView }) {
+  return (
+    <tr>
+      <td className="case-large -order-2">
+        {/* Audit Achats 21/12 (4 tours) : numéros sur une ligne (« DA- / 2026- / 0001 » sur tablette). */}
+        <Link
+          prefetch={false}
+          href={`/achats/avoirs/${r.id}`}
+          className="whitespace-nowrap font-medium text-accent hover:underline"
+        >
+          {r.number}
+        </Link>
+        {r.establishment && <p className="text-xs text-muted">{r.establishment}</p>}
+      </td>
+      <td className="num" data-label="Date">
+        {r.date}
+      </td>
+      {/* Tour 13 (v0.865) : nom de fournisseur très long sur 2 lignes au plus (9 lignes et hors de l'écran avant). */}
+      <td className="case-large" title={r.supplier} data-label="Fournisseur">
+        <span className="line-clamp-2 min-w-32 break-words">{r.supplier}</span>
+      </td>
+      <td className="case-large whitespace-nowrap text-muted md:empty:before:content-['—']" data-label="Commande">
+        {r.order}
+      </td>
+      <td className="num text-right" data-label="Demandé HT">
+        {r.asked}
+      </td>
+      <td className="num text-right md:empty:before:text-muted md:empty:before:content-['—']" data-label="Reçu HT">
+        {r.received}
+      </td>
+      <td className="num text-right" data-label="Reste HT">
+        {r.remaining}
+      </td>
+      <td data-label="Statut" className="-order-1">
+        <Badge tone={r.tone}>{r.status}</Badge>
+        {r.waiting && <p className="mt-0.5 text-xs text-warning">{r.waiting}</p>}
+      </td>
+    </tr>
+  );
+});

@@ -4,6 +4,7 @@
  */
 import { Money } from "@/lib/finance";
 import { addDays } from "@/lib/reservations/rules";
+import { namesParty, quotesNumber } from "./names";
 
 export const BANK_CATEGORIES = [
   { code: "ventes_cb", label: "Encaissements carte", dir: "in" },
@@ -35,24 +36,61 @@ export const bankCategoryLabel = (c: string | null) =>
 export const DEFAULT_RULES: { keyword: string; direction: "in" | "out" | "any"; category: BankCategory }[] = [
   { keyword: "remise carte", direction: "in", category: "ventes_cb" },
   { keyword: "remise cb", direction: "in", category: "ventes_cb" },
+  { keyword: "remise de carte", direction: "in", category: "ventes_cb" },
+  { keyword: "rem cb", direction: "in", category: "ventes_cb" },
+  { keyword: "rem carte", direction: "in", category: "ventes_cb" },
+  { keyword: "remcb", direction: "in", category: "ventes_cb" },
+  { keyword: "telecollecte", direction: "in", category: "ventes_cb" },
   { keyword: "versement especes", direction: "in", category: "ventes_especes" },
+  { keyword: "versement d especes", direction: "in", category: "ventes_especes" },
+  { keyword: "vrst especes", direction: "in", category: "ventes_especes" },
+  { keyword: "depot especes", direction: "in", category: "ventes_especes" },
+  { keyword: "depot d especes", direction: "in", category: "ventes_especes" },
+  { keyword: "uber eats", direction: "in", category: "ventes_autres" },
+  { keyword: "deliveroo", direction: "in", category: "ventes_autres" },
+  { keyword: "edenred", direction: "in", category: "ventes_autres" },
+  { keyword: "pluxee", direction: "in", category: "ventes_autres" },
+  { keyword: "swile", direction: "in", category: "ventes_autres" },
   { keyword: "urssaf", direction: "out", category: "charges_sociales" },
+  { keyword: "klesia", direction: "out", category: "charges_sociales" },
+  { keyword: "ag2r", direction: "out", category: "charges_sociales" },
+  { keyword: "malakoff", direction: "out", category: "charges_sociales" },
+  { keyword: "retraite", direction: "out", category: "charges_sociales" },
   { keyword: "dgfip", direction: "out", category: "impots_tva" },
   { keyword: "impot", direction: "out", category: "impots_tva" },
+  { keyword: "finances publiques", direction: "out", category: "impots_tva" },
   { keyword: "edf", direction: "out", category: "energie" },
   { keyword: "engie", direction: "out", category: "energie" },
+  { keyword: "veolia", direction: "out", category: "energie" },
   { keyword: "commission", direction: "out", category: "frais_bancaires" },
   // « frais » seul rangeait « METRO PRODUITS FRAIS » en frais bancaires (C19-020).
   { keyword: "frais bancaire", direction: "out", category: "frais_bancaires" },
   { keyword: "frais de tenue", direction: "out", category: "frais_bancaires" },
   { keyword: "frais tenue", direction: "out", category: "frais_bancaires" },
   { keyword: "frais virement", direction: "out", category: "frais_bancaires" },
+  { keyword: "frais rejet", direction: "out", category: "frais_bancaires" },
+  { keyword: "cotisation carte", direction: "out", category: "frais_bancaires" },
+  { keyword: "cotis carte", direction: "out", category: "frais_bancaires" },
+  { keyword: "agios", direction: "out", category: "frais_bancaires" },
+  { keyword: "interets debiteurs", direction: "out", category: "frais_bancaires" },
   { keyword: "salaire", direction: "out", category: "salaires" },
   { keyword: "loyer", direction: "out", category: "loyer" },
   { keyword: "echeance pret", direction: "out", category: "emprunt" },
+  { keyword: "echeance de pret", direction: "out", category: "emprunt" },
+  { keyword: "ech pret", direction: "out", category: "emprunt" },
+  { keyword: "echeance emprunt", direction: "out", category: "emprunt" },
+  { keyword: "remboursement pret", direction: "out", category: "emprunt" },
+  { keyword: "remboursement de pret", direction: "out", category: "emprunt" },
+  { keyword: "remb pret", direction: "out", category: "emprunt" },
 ];
 
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+/** Signes et espaces ramenés à un espace : les banques écrivent « REMISE  CB », « VERSEMENT D'ESPECES » ou « COTIS. CARTE » (C19-324). */
+const plain = (s: string) =>
+  fold(s)
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
 
 /**
  * Le mot est-il dans le libellé ? Un mot court (moins de 5 lettres) doit commencer un mot : « eau » rangeait
@@ -66,19 +104,29 @@ function hasKeyword(label: string, keyword: string): boolean {
   return false;
 }
 
+type Rule = { keyword: string; direction: string; category: string };
+/** Règles préparées une fois par liste, les mots les plus longs d'abord : un relevé compte jusqu'à 20 000 opérations. */
+const prepared = new WeakMap<readonly Rule[], { rule: Rule; raw: string; plain: string }[]>();
+function prepare(rules: readonly Rule[]) {
+  let ready = prepared.get(rules);
+  if (!ready) {
+    ready = [...rules]
+      .sort((a, b) => b.keyword.length - a.keyword.length)
+      .map((rule) => ({ rule, raw: fold(rule.keyword).trim(), plain: plain(rule.keyword) }));
+    prepared.set(rules, ready);
+  }
+  return ready;
+}
+
 /** Première règle qui s'applique (les mots les plus longs d'abord : « remise carte » avant « carte »). */
-export function categorize(
-  label: string,
-  amount: string,
-  rules: { keyword: string; direction: string; category: string }[],
-): string | null {
-  const l = fold(label);
+export function categorize(label: string, amount: string, rules: readonly Rule[]): string | null {
+  const raw = fold(label),
+    l = plain(label);
   const out = Money.of(amount).isNegative();
-  const sorted = [...rules].sort((a, b) => b.keyword.length - a.keyword.length);
-  for (const r of sorted) {
-    if (r.direction === "in" && out) continue;
-    if (r.direction === "out" && !out) continue;
-    if (hasKeyword(l, fold(r.keyword).trim())) return r.category;
+  for (const r of prepare(rules)) {
+    if (r.rule.direction === "in" && out) continue;
+    if (r.rule.direction === "out" && !out) continue;
+    if (hasKeyword(l, r.plain) || hasKeyword(raw, r.raw)) return r.rule.category;
   }
   return null;
 }
@@ -106,11 +154,18 @@ export function invoicesByAmount<T extends { totalTtc: string; kind: string }>(
 
 /**
  * Note de rapprochement opération ↔ facture fournisseur (0 à 100) : montant exact obligatoire (TTC, signe inclus),
- * puis proximité de la date (échéance ou date de facture) et nom du fournisseur dans le libellé.
+ * puis proximité de la date (échéance ou date de facture) et nom du fournisseur ou numéro de la facture dans le libellé.
  */
 export function matchScore(
   tx: { amount: string; bookingDate: string; label: string },
-  inv: { totalTtc: string; kind: string; invoiceDate: string; dueDate: string | null; supplier: string },
+  inv: {
+    totalTtc: string;
+    kind: string;
+    invoiceDate: string;
+    dueDate: string | null;
+    supplier: string;
+    invoiceNumber?: string;
+  },
 ): number {
   if (!Money.of(tx.amount).round().equals(expectedAmount(inv))) return 0;
   const target = inv.dueDate ?? inv.invoiceDate;
@@ -120,10 +175,7 @@ export function matchScore(
   if (days <= 3) score += 20;
   else if (days <= 15) score += 10;
   else if (days > 90) score -= 20;
-  const words = fold(inv.supplier)
-    .split(/[^a-z0-9]+/)
-    .filter((w) => w.length >= 3 && !["sas", "sarl", "sa", "eurl", "the", "les", "des"].includes(w));
-  if (words.some((w) => fold(tx.label).includes(w))) score += 30;
+  if (namesParty(tx.label, inv.supplier) || quotesNumber(tx.label, inv.invoiceNumber ?? null)) score += 30;
   return Math.max(1, Math.min(100, score));
 }
 

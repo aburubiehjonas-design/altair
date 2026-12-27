@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+import { restaurantDuStock } from "../commun";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { requireCentralPurchasingPage } from "@/lib/purchasing/central-guard";
 import type { Metadata } from "next";
@@ -30,7 +32,7 @@ export default async function SettingsPage({
   const s = await requirePage("stock.manage");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
-  const est = scope.establishmentIds[0];
+  const est = await restaurantDuStock(s.ctx, scope);
   const [rows, prefs] = est
     ? await Promise.all([stockLevels(s.ctx, est), getRotationSettings(s.ctx, est)])
     : [[], null];
@@ -51,7 +53,8 @@ export default async function SettingsPage({
   const link = (extra: Record<string, string>) =>
     `/stocks/seuils?${new URLSearchParams({ ...(est ? { e: est } : {}), ...(fam ? { famille: fam } : {}), ...(q ? { q } : {}), ...extra })}`;
   return (
-    <>
+    // Repartir de zéro pour chaque restaurant : une saisie commencée pour l'un restait affichée pour l'autre.
+    <Fragment key={est}>
       <PageHeader
         eyebrow="ALTAIR Stocks"
         title="Seuils de stock"
@@ -171,6 +174,6 @@ export default async function SettingsPage({
           </>
         )}
       </Card>
-    </>
+    </Fragment>
   );
 }
