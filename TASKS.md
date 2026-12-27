@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.11990.0 : audit 360°, chantier 14, tours 82 à 84 : demandes répondues jamais perdues, nombre de comptes par filtre, journal de l'administration par dates et cliquable, saut à une catégorie de photos (C14-232 à C14-239).
+- [x] v0.12350.0 : audit 360°, chantier 14, tours 82 à 87 : demandes répondues jamais perdues, nombre de comptes par filtre, journal de l'administration par dates et cliquable, saut à une catégorie de photos (C14-232 à C14-243).
 - [x] Audit 360°, chantier 04 Marketing, tour 68 (v0.2770) : allergie dite sans détail à qui ne lit pas la fiche (C04-302, C04-303).
 - [x] v0.2791.0 : audit 360°, chantier 13, tours 112 à 114 : pauses du site sur de très gros fichiers (C13-225), deux essais de robustesse.
 - [x] Audit 360°, chantier 04 Marketing, tours 66 et 67 (v0.2759) : allergie sur l'autre fiche du client, non-venues, carte tamponnée, newsletter avant une fermeture (C04-299 à C04-301).

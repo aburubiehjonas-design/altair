@@ -29,7 +29,10 @@ export function BillingCard({
   const today = parisDay(now);
   const freeDay = parisDay(new Date(a.freeUntil.getTime() - 1));
   const rows: [string, string][] = [
-    ["Offre", `${OFFER_LABEL[a.offer]}, gratuite jusqu'au ${dayFr(freeDay)}`],
+    [
+      "Offre",
+      `${OFFER_LABEL[a.offer]}, ${freeDay < today ? "mois gratuits finis le" : "mois gratuits jusqu'au"} ${dayFr(freeDay)}`,
+    ],
     ...(b.live.length
       ? ([["Montant", `${centsLabel(b.monthlyHt)} HT par mois, ${pluriel(b.live.length, "restaurant")}`]] as [
           string,
@@ -115,7 +118,9 @@ export function BillingCard({
       </ul>
       {b.invoices.length > 0 && (
         <details className="mt-3 text-sm">
-          <summary className="cursor-pointer py-2 font-medium">Factures ({b.invoices.length})</summary>
+          <summary className="flex min-h-11 cursor-pointer items-center font-medium text-accent">
+            Voir les factures ({b.invoices.length})
+          </summary>
           <ul className="divide-y divide-border">
             {b.invoices.map((i) => (
               <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 py-2">

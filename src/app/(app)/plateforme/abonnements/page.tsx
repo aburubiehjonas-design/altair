@@ -108,7 +108,9 @@ export default async function SubscriptionsPage({
           </CardTitle>
           {without.length > 12 ? (
             <details className="mb-3 text-sm">
-              <summary className="cursor-pointer py-2 font-medium">Voir les noms</summary>
+              <summary className="flex min-h-11 cursor-pointer items-center font-medium text-accent">
+                Voir les noms
+              </summary>
               {names}
             </details>
           ) : (
