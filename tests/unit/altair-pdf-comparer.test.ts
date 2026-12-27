@@ -2,9 +2,9 @@ import { mkdtempSync, mkdirSync, existsSync, rmSync, utimesSync } from "node:fs"
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { lineDiff, pairPages } from "@/lib/pdf-engine/diff";
+import { lineDiff, pairPages, splitMoved } from "@/lib/pdf-engine/diff";
 import { sweepWorkDirs } from "@/lib/pdf-engine/exec";
-import { changedShare } from "@/lib/pdf-engine/page-raster";
+import { pageChange } from "@/lib/pdf-engine/page-raster";
 
 const doc = (n: number, lines = 3) =>
   Array.from({ length: n }, (_, p) => Array.from({ length: lines }, (_, i) => `Article ${p}-${i}`).join("\n"));
@@ -37,17 +37,49 @@ describe("pages de deux versions mises face à face", () => {
     const changed = (await lineDiff(a, ["Couverture", ...a])).filter((d) => d.op !== "same");
     expect(changed).toEqual([{ op: "add", page: 1, text: "Couverture" }]);
   });
-  it("part des points qui changent", () => {
-    const image = (...px: number[]) => ({
-      width: px.length / 3,
-      height: 1,
-      per: 3 as const,
-      data: Uint8Array.from(px),
+  it("ligne écrite ailleurs sur la page : dite déplacée, sans cacher un vrai changement", async () => {
+    const pairs = [{ a: 1, b: 1 }];
+    const lines = await lineDiff(["Total 12,00\nMerci\nBeurre 3,00"], ["Merci\nTotal 12,00\nBeurre 4,00"], pairs);
+    const { changed, moved } = splitMoved(
+      lines.filter((d) => d.op !== "same"),
+      pairs,
+    );
+    expect(changed.map((d) => `${d.op} ${d.text}`)).toEqual(["del Beurre 3,00", "add Beurre 4,00"]);
+    expect(moved).toHaveLength(1);
+  });
+});
+
+describe("aspect de deux pages", () => {
+  const [w, h] = [90, 120];
+  const sheet = (...inks: [number, number, number][]) => {
+    const data = new Uint8Array(w * h).fill(255);
+    for (const [x, y, v] of inks) data[y * w + x] = v;
+    return { width: w, height: h, per: 1 as const, data };
+  };
+  const bar = (x: number, v = 0) => Array.from({ length: 20 }, (_, i): [number, number, number] => [x, 20 + i, v]);
+  it("une petite coche ajoutée se voit, et sa place est dite", async () => {
+    const tick: [number, number, number][] = [
+      [80, 110, 30],
+      [81, 111, 30],
+      [82, 110, 30],
+    ];
+    expect(await pageChange(sheet(...bar(10)), sheet(...bar(10), ...tick))).toEqual({
+      changed: true,
+      where: "en bas à droite",
     });
-    expect(changedShare(image(0, 0, 0, 255, 255, 255), image(0, 0, 0, 0, 0, 0))).toBe(0.5);
-    expect(changedShare(image(0, 0, 0), image(9, 9, 9))).toBe(0);
-    expect(changedShare(image(0, 0, 0), image(0, 0, 0, 0, 0, 0))).toBe(1);
-    expect(changedShare(image(0, 0, 0), undefined)).toBeNull();
+    expect(await pageChange(sheet(...tick), sheet())).toMatchObject({ changed: true });
+  });
+  it("le même trait posé un point plus loin ne change rien", async () => {
+    expect(await pageChange(sheet(...bar(10)), sheet(...bar(11)))).toEqual({ changed: false, where: "" });
+  });
+  it("un fond à peine teinté se voit, une poussière non", async () => {
+    const tinted = { ...sheet(), data: new Uint8Array(w * h).fill(225) };
+    expect((await pageChange(sheet(), tinted))!.changed).toBe(true);
+    expect((await pageChange(sheet(), sheet([5, 5, 0])))!.changed).toBe(false);
+  });
+  it("tailles différentes ou page manquante", async () => {
+    expect(await pageChange(sheet(), { ...sheet(), width: h, height: w })).toEqual({ changed: true, where: "" });
+    expect(await pageChange(sheet(), undefined)).toBeNull();
   });
 });
 
