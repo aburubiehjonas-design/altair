@@ -40,6 +40,10 @@ const EQUIPEMENTS: readonly [RegExp, string][] = [
   [/(?<= |^)saladettes?(?= |$)/, "saladette"],
   [/(?<= |^)(?:bains? maries?|etuves?|maintien (?:au )?chaud|plats? chauds?)(?= |$)/, "maintien_chaud"],
 ];
+/** « Poisson surgelé », « steaks congelés », « la viande du congélateur » : −18 °C, quel que soit l'aliment (CA15-193). */
+const SURGELE =
+  /(?<= |^)(?:(?:surgele|congele)e?s?|(?:du|dans le|au|des) congelateurs?|(?:du|dans le|au) congelo)(?= |$)/;
+const SURGELE_DIT = /(?<= |^)(?:surgele|congele)e?s?(?= |$)/;
 const PRODUITS: readonly [RegExp, string][] = [
   [/(?<= |^)(?:viandes? hachees?|steaks? haches?|tartares?)(?= |$)/, "viande_hachee"],
   [
@@ -117,12 +121,31 @@ function typeNomme(texte: string, code: string) {
   return e && BUFFET_FROID.test(texte) ? { ...e, label: "Buffet froid" } : e;
 }
 
+/** La catégorie d'aliment nommée. Le « bar » à salades n'est pas un poisson, et un surgelé garde −18 °C quel que soit l'aliment. */
+function categorieNommee(texte: string) {
+  const nomme = PRODUITS.find(([mots]) => mots.test(texte.replace(BUFFET_FROID, "")))?.[1];
+  const surgele = nomme !== "glace" && SURGELE.test(texte) && (nomme || SURGELE_DIT.test(texte));
+  return RECEPTION_CATEGORIES.find((c) => c.code === (surgele ? "surgele" : nomme));
+}
+
 /** Le degré dit dans la question, face à la limite du produit ou de l'appareil nommé. */
 function verdict(texte: string, degres: string): Definition | null {
   const recu = /(?<= |^)(?:livraisons?|livree?s?|arrivee?s?|recue?s?|reception|fournisseur)(?= |$)/.test(texte);
-  // Le « bar » à salades n'est pas un poisson.
-  const produit = PRODUITS.find(([mots]) => mots.test(texte.replace(BUFFET_FROID, "")));
-  const p = produit && RECEPTION_CATEGORIES.find((c) => c.code === produit[1]);
+  const p = categorieNommee(texte);
+  // « Poisson à -8 » : frais ou surgelé, la limite change tout. Les deux sont dites, jamais une seule.
+  const froidDur = RECEPTION_CATEGORIES.find((c) => c.code === "surgele")?.max;
+  if (p?.max && froidDur && toDecimal(degres).lt(0) && !isConform(p.max, null, froidDur)) {
+    const bon = isConform(degres, null, froidDur);
+    return {
+      titre: "Température d'un produit",
+      texte: `Frais ou surgelé ? Surgelé : ${plage(null, froidDur)}. À ${formatTemperature(degres)}, c'est ${bon ? "dans la limite" : `trop chaud : ${recu ? "refusez-le ou faites noter une réserve sur le bon de livraison" : "ne le recongelez pas et ne le servez pas si vous ne savez pas depuis combien de temps"}`}. Frais : ${plage(null, p.max)}, donc assez froid, mais il est en train de geler : vérifiez le réglage. Notez ${recu ? "la réception avec sa température" : "le relevé"}.`,
+      page: {
+        href: recu ? "/haccp/receptions" : "/haccp/temperatures",
+        label: recu ? "Noter une réception" : "Noter un relevé",
+      },
+      certitude: "partielle",
+    };
+  }
   if (p?.max) {
     const bon = isConform(degres, null, p.max);
     return {
@@ -726,9 +749,7 @@ export function temperatureConseillee(texte: string): Definition | null {
   )
     return AU_CHAUD;
   if (!DEMANDE_REPERE.test(texte) || MESURE.test(texte)) return null;
-  // Le « bar » à salades n'est pas un poisson.
-  const produit = PRODUITS.find(([mots]) => mots.test(texte.replace(BUFFET_FROID, "")));
-  const p = produit && RECEPTION_CATEGORIES.find((c) => c.code === produit[1]);
+  const p = categorieNommee(texte);
   if (p?.max && p.basis)
     return {
       titre: "Température à respecter",
