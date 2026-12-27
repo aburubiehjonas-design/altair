@@ -222,7 +222,9 @@ export function periodeEnCours({ today, has, faire, jour }: Lecture): PeriodeLue
   }
   if (has("(?:annee|an) (?:prochaine?|suivante?|qui vient)"))
     return faire("annee", an(annee(today) + 1), `l'année ${annee(today) + 1}`);
-  if (has("trimestre")) return faire("plage", trimestre(today), "ce trimestre");
+  // « Ventes par trimestre en 2025 » : l'année dite, et non le trimestre en cours (C19-337).
+  const parTrimestre = has("(?:par|chaque|quel|meilleur|pire) trimestre") && has("20\\d\\d|annees?|12 mois|douze mois");
+  if (has("trimestre") && !parTrimestre) return faire("plage", trimestre(today), "ce trimestre");
   if (has(`(?:annee|an) (?:${PASSE})`)) return faire("annee", an(annee(today) - 1), `l'année ${annee(today) - 1}`);
   const m =
     has("(?:en |annee |de |sur )?(20\\d\\d)(?! (?:net|brut|euros?|€|couverts?|clients?))") ??
