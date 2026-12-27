@@ -5,6 +5,7 @@
  * Google (v0.132) : avis lus par API et réponses publiées automatiquement quand le porteur l'a activé (services google-business
  * et review-autopublish) ; l'accès à l'API Business Profile doit d'abord être accordé par Google (K-221).
  */
+import { trouveMots } from "@/lib/format/sans-accent";
 import { REWRITTEN_DAYS, REWRITTEN_MARGIN_MIN } from "@/lib/reputation/avis-change";
 import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lte, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -736,6 +737,8 @@ export async function listReviews(
     filter?: ReviewFilter;
     source?: string;
     theme?: string;
+    /** Mots cherchés dans le nom du client, son avis et la réponse, accents et majuscules ignorés. */
+    q?: string;
     /** Page (1…) de `perPage` avis ; sans `perPage`, les 300 plus récents (accueil, tableau de bord). */
     page?: number;
     perPage?: number;
@@ -767,6 +770,7 @@ export async function listReviews(
   const stats = reviewStats(light, today);
   const f = opts.filter ?? "tous";
   const theme = opts.theme && isTheme(opts.theme) ? opts.theme : null;
+  const q = opts.q?.trim();
   const where = and(
     scope,
     f === "a_repondre"
@@ -799,9 +803,13 @@ export async function listReviews(
     xs.map(({ r, est }) => ({ ...r, establishmentName: est, themes: themesOf(r.text) }));
   let rows: ReturnType<typeof enrich>;
   let total: number;
-  if (theme) {
-    // Les thèmes viennent du texte (mots-clés) : filtrés ici, sur les avis du filtre choisi.
-    const matching = enrich(await base()).filter((r) => r.themes.includes(theme));
+  if (theme || q) {
+    // Les thèmes viennent du texte (mots-clés) : filtrés ici, comme la recherche, sur les avis du filtre choisi.
+    const matching = enrich(await base()).filter(
+      (r) =>
+        (!theme || r.themes.includes(theme)) &&
+        (!q || trouveMots(`${r.author ?? ""}\n${r.text ?? ""}\n${r.replyText ?? ""}`, q)),
+    );
     total = matching.length;
     rows = matching.slice(offsetFor(total), offsetFor(total) + perPage);
   } else {
