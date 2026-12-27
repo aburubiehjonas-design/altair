@@ -11,13 +11,8 @@ import {
   requestPasswordReset,
   resetInfo,
 } from "@/lib/services/account/password-reset";
-import {
-  PLATFORM_RESET_KIND,
-  canResend,
-  deliverOutbox,
-  recentMails,
-  scrubExpiredLinks,
-} from "@/lib/services/core/mail";
+import { PLATFORM_RESET_KIND } from "@/lib/services/core/mail";
+import { canResend, deliverOutbox, recentMails, scrubExpiredLinks } from "@/lib/services/core/mail-envoi";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>;

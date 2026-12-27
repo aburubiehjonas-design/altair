@@ -30,7 +30,7 @@ const SANS_CHAUFFAGE = {
 const MALADE_EN_CUISINE: Definition = {
   titre: "Un salarié malade en cuisine",
   texte:
-    "Avec une diarrhée, une gastro, des vomissements ou une plaie infectée, il ne doit pas toucher aux aliments ni entrer en cuisine s'il y a un risque de les contaminer : c'est la règle d'hygiène européenne. Il doit vous le dire tout de suite. Pour un rhume ou une toux : masque, mains lavées souvent, et plutôt un poste loin des plats prêts à servir. En cas de doute, demandez un avis médical avant de le remettre en cuisine.",
+    "Avec une diarrhée, une gastro, des vomissements ou une plaie infectée, il ne doit pas toucher aux aliments ni entrer en cuisine s'il y a un risque de les contaminer : c'est la règle d'hygiène européenne. Il doit vous le dire tout de suite. Pour un rhume ou une toux : masque, mains lavées souvent, et plutôt un poste loin des plats prêts à servir. Avec de la fièvre, laissez-le rentrer et voir un médecin ; s'il respire mal ou perd connaissance, appelez le 15. En cas de doute, demandez un avis médical avant de le remettre en cuisine.",
   source: {
     label: "Règlement européen 852/2004, annexe II, chapitre VIII",
     url: "https://eur-lex.europa.eu/legal-content/FR/TXT/?uri=CELEX:32004R0852",
@@ -1561,10 +1561,27 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots("cuisini\\w*|commis|chef|plongeu\\w*|serveu\\w*|salariee?s?|employee?s?|equipier|apprentie?|extra"),
-      mots("(?:a|ont) (?:\\w+ )?(?:la |une )?(?:gastro|diarrhee|plaie infectee)|(?:a|ont) vomi"),
+      mots("(?:a|ont) (?:\\w+ )?(?:la |une )?(?:gastro|diarrhee|plaie infectee)|(?:a|ont) vomi|vomit|fievre"),
     ],
     sauf: mots("combien|arret|paye\\w*|salaire|remplac\\w*|clients?|cliente"),
     dit: MALADE_EN_CUISINE,
+  },
+  {
+    si: [
+      mots("avis|commentaires?"),
+      mots("(?:dit|dise|ecrit|parle|raconte|se plaint|critique|reproche)(?: (?:que|qu|du|de|des|un|une|le|la|les|d))?"),
+      mots(
+        "froid\\w*|long\\w*|attente|cher|chere|sale|bruit\\w*|mauvais\\w*|desagreable|crue?|dur|sale|service|menti\\w*|faux",
+      ),
+    ],
+    sauf: mots("combien|quels?|quelles?|cette semaine|ce mois|hier|avis google sont"),
+    dit: {
+      titre: "Un avis qui se plaint",
+      texte:
+        "Répondez sous deux jours, en quelques lignes : remerciez, dites que vous comprenez, et ce que vous allez changer. N'accusez pas le client et ne donnez aucun détail sur lui. Proposez-lui de vous écrire. Regardez aussi la date de l'avis : qui était de service, et est-ce que d'autres avis disent la même chose ? Si c'est faux, signalez-le au site avec vos preuves.",
+      page: { href: "/reputation", label: "Voir les avis" },
+      certitude: "partielle",
+    },
   },
   {
     si: [
@@ -2192,13 +2209,16 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "viandes?|poissons?|poulets?|volailles?|saumons?|steaks?|sauces?|plats?|riz|restes?|legumes?|cremes?|desserts?|soupes?|oeufs?",
+        "viandes?|poissons?|poulets?|volailles?|saumons?|cabillauds?|thons?|crevettes?|moules?|huitres?|boeuf|porc|agneau|jambons?|charcuterie|steaks?|sauces?|plats?|riz|restes?|legumes?|cremes?|desserts?|soupes?|oeufs?",
       ),
-      mots("d hier|d avant hier|de la veille|du week end|de lundi|de mardi"),
+      mots(
+        "d hier|d avant hier|de la veille|du week end|(?:de |livree?s? |recue?s? |ouverte?s? |depuis )(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|hier|avant hier|(?:un|deux|trois|quatre|cinq|\\d) jours?)",
+      ),
       mots(
         "encore (?:bonn?e?s?|utilisables?|consommables?|servir)|(?:peux|peut|puis) (?:je |on )?(?:l |la |le |les )?(?:encore )?(?:utiliser|servir|garder|cuisiner|manger|rechauffer)|bonn?e?s? (?:a|pour)",
       ),
     ],
+    sauf: mots("combien|depassee?s?|perimee?s?|commandee?s?|dlc|ddm|vendue?s?|dehors"),
     dit: {
       titre: "Un produit de la veille",
       texte:
@@ -2265,6 +2285,105 @@ const USAGES: readonly RegleDite[] = [
       texte:
         "Un plat cuit passe de 63 °C à moins de 10 °C en moins de deux heures, puis se garde entre 0 et 3 °C. Notez l'heure de début, l'heure de fin et les deux températures. Source : arrêté du 21 décembre 2009.",
       page: { href: "/haccp/refroidissement", label: "Noter un refroidissement" },
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:laits?|cremes?|sauces?|beurres?|jus|bouteilles?|pots?|sachets?|bocal|boites?|produits?|fromages?|jambons?|vins?|yaourts?)",
+      ),
+      mots(
+        "(?:est|sont|a ete|c est) (?:\\w+ )?(?:ouverte?s?|entamee?s?) depuis (?:combien de temps|quand)|depuis (?:quand|combien de temps) (?:\\w+ ){0,5}?(?:ouverte?s?|entamee?s?)|quand (?:\\w+ ){0,5}?(?:ouverte?s?|entamee?s?)",
+      ),
+    ],
+    sauf: mots("restaurant|terrasse|cuisine|caisse|compte"),
+    dit: {
+      titre: "Depuis quand un produit est ouvert",
+      texte:
+        "Regardez l'étiquette collée sur le produit : elle porte le jour d'ouverture et la date limite. S'il n'y a pas d'étiquette et que personne ne connaît le jour, jetez-le et notez la perte. Pour la prochaine fois, faites l'étiquette au moment où vous ouvrez.",
+      page: { href: "/haccp/etiquettes", label: "Ouvrir les étiquettes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("reserve|stock|frigos?|chambre froide|congelateur|cave"),
+      mots("(?:est|sont) (?:deja |trop |encore )?plein\\w*|deborde\\w*|plus de place|trop plein\\w*"),
+    ],
+    sauf: mots("combien|quel(?:le)?s?|reservations?|valeur|quoi"),
+    dit: {
+      titre: "Une réserve déjà pleine",
+      texte:
+        "Ne commandez que ce qui va manquer avant la prochaine livraison. Regardez d'abord les dates : sortez devant ce qui se périme le plus tôt et mettez-le au menu cette semaine. Pour le reste, demandez-moi « Que dois-je commander ? » : seuls les produits sous leur minimum y sont. Si une grosse commande est déjà partie, appelez le fournisseur pour la décaler ou la réduire.",
+      page: { href: "/stocks", label: "Voir le stock" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("accidents? de trajet|accidents? (?:en venant|sur le trajet|sur la route|en allant)"),
+      mots("salaires?|paie|paye|payer|payee?|garde|maintien\\w*|carence|indemni\\w*|complement"),
+    ],
+    sauf: mots("conges?|combien (?:de|d)"),
+    dit: {
+      titre: "Payer un salarié après un accident de trajet",
+      texte:
+        "Le complément de l'employeur suit la règle de l'arrêt maladie, et non celle de l'accident du travail : il commence après 7 jours d'absence, si la personne a au moins 1 an d'ancienneté. La Sécurité sociale verse ses indemnités à part. Déclarez l'accident dans les 48 heures et envoyez l'arrêt à votre cabinet de paie, qui fait le calcul.",
+      source: {
+        label: "Code du travail, article D1226-3",
+        url: "https://www.legifrance.gouv.fr/codes/id/LEGISCTA000018537772/",
+      },
+      page: { href: "/equipe/conges", label: "Noter l'absence" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:laits?|cremes?|sauces?|beurres?|jus|bouteilles?|pots?|sachets?|bocal|boites?|bidons?|bricks?|briques?|produits?|fromages?|jambons?|yaourts?|mayonnaises?|coulis)",
+      ),
+      mots("ouverte?s?|entamee?s?"),
+      mots(
+        "(?:depuis|il y a) (?:\\d+ (?:jours?|semaines?|mois)|une semaine|un mois|hier|avant hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)",
+      ),
+    ],
+    sauf: mots("restaurant|terrasse|cuisine|caisse|compte|combien coute|ventes?|vins?"),
+    dit: {
+      titre: "Un produit ouvert depuis plusieurs jours",
+      texte:
+        "Regardez l'emballage : le fabricant écrit souvent « après ouverture, à consommer dans les… jours ». Si ce délai est dépassé, jetez-le et notez la perte, même s'il sent bon. S'il n'est pas écrit, suivez la durée de votre plan de maîtrise sanitaire, et jetez en cas de doute. La date imprimée ne vaut que pour un produit fermé.",
+      page: { href: "/haccp/etiquettes", label: "Ouvrir les étiquettes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("oeufs?|coquilles?"), mots("casse\\w*|fele\\w*|fendue?s?|abimee?s?|sales?")],
+    sauf: mots("combien|noix|jacques|moules|huitres?|recettes?|blancs?|neige|vend\\w*"),
+    dit: {
+      titre: "Un œuf cassé ou fêlé",
+      texte:
+        "Jetez l'œuf cassé ou fêlé : la coquille ne le protège plus. Gardez les autres s'ils sont entiers et propres, dans une boîte propre. Ne les lavez pas avant de les ranger : l'eau peut faire entrer les microbes dans la coquille. Lavez-vous les mains et nettoyez ce qui a coulé. Si beaucoup sont cassés à la livraison, faites une réserve sur le bon.",
+      source: {
+        label: "Anses, la salmonellose (ne pas laver les œufs)",
+        url: "https://www.anses.fr/fr/content/quest-ce-que-la-salmonellose-et-comment-sen-premunir",
+      },
+      page: { href: "/stocks/pertes", label: "Noter la perte" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("allergenes?"),
+      mots("oubli\\w*|manqu\\w*|faux|fausses?|erreurs?|pas (?:ecrits?|notes?|indiques?|marques?)|trompee?s?"),
+      mots("cartes?|menus?|liste|affich\\w*|ardoise|fiches?"),
+    ],
+    sauf: mots("combien|quels? plats?|clients? a mange"),
+    dit: {
+      titre: "Un allergène oublié sur la carte",
+      texte:
+        "Corrigez-le avant le prochain service. Prévenez toute l'équipe maintenant, puis écrivez l'allergène à la main sur la carte et sur la liste, en attendant la nouvelle version. Vérifiez les autres plats qui utilisent le même produit ou la même sauce. Corrigez aussi la fiche technique, et votre site ou vos plateformes de livraison. Si un client allergique en a déjà mangé et se sent mal, appelez le 15 ou le 112.",
+      page: { href: "/haccp/allergenes", label: "Voir les allergènes" },
+      certitude: "partielle",
     },
   },
   {

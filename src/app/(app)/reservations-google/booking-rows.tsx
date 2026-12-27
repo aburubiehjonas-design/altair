@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Badge, Card } from "@/components/ui/primitives";
 import { formatPhone } from "@/lib/contact";
+import { pluriel } from "@/lib/format/pluriel";
 import { sourceLabel, statusLabel } from "@/lib/reservations/rules";
 import type { upcomingReservations } from "@/lib/services/reservations/reservations-google";
 import { EditBooking, StatusButton } from "./booking-form";
@@ -62,6 +63,19 @@ function GuestNotes({ g }: { g: NonNullable<Row["guest"]> }) {
           Allergies : {g.allergies}
         </span>
       )}
+      {g.twin && (
+        <span className="block text-xs font-semibold text-danger" data-guest-twin>
+          Allergies à vérifier : {g.twin.allergies}.{" "}
+          <Link href={`/clients/${g.twin.id}`} className="font-normal underline underline-offset-2">
+            Notées sur une autre fiche au même contact
+          </Link>
+        </span>
+      )}
+      {g.noShows > 0 && (
+        <span className="block text-xs text-warning" data-guest-missed>
+          Déjà {pluriel(g.noShows, "réservation non honorée", "réservations non honorées")} ici
+        </span>
+      )}
       {g.preferences && <span className="block text-xs text-muted">Préférences : {g.preferences}</span>}
       {g.reward && (
         <span className="block text-xs font-medium text-success" data-guest-reward>
@@ -113,6 +127,16 @@ export function BookingRow({
           </span>
         ) : null}
         {r.request && <span className="block text-xs text-muted">{r.request}</span>}
+        {r.stamped && r.day <= today && (r.status === "confirmee" || r.status === "no_show") && (
+          <span className="block text-xs font-medium text-success" data-stamped>
+            Carte de fidélité tamponnée ce jour-là : le client est venu
+          </span>
+        )}
+        {r.allergyHidden && (
+          <span className="block text-xs font-semibold text-danger" data-allergy-hidden>
+            Une allergie est notée pour ce contact : demandez-la au client ou au responsable
+          </span>
+        )}
         {r.guest && <GuestNotes g={r.guest} />}
       </span>
       {r.guest?.vip && <Badge tone="accent">VIP</Badge>}

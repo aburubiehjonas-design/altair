@@ -2,10 +2,20 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 04 Marketing, tour 68 (v0.2770) : allergie dite sans détail à qui ne lit pas la fiche (C04-302, C04-303).
+- [x] Audit 360°, chantier 04 Marketing, tours 66 et 67 (v0.2759) : allergie sur l'autre fiche du client, non-venues, carte tamponnée, newsletter avant une fermeture (C04-299 à C04-301).
+- [x] v0.2774.0 : audit 360°, chantier 14, tours 76 à 81 : un virement pour plusieurs factures, « À faire » qui ouvre la bonne page, offre donnée à un seul membre, journal d'un jour précis, tables de la base expliquées (C14-223 à C14-231).
 - [x] Audit 360°, chantier 04 Marketing, tours 63 à 65 (v0.2753) : avis confié et réponse automatique, jours fermés face à la réservation, à la publicité et aux groupes, plats retirés, allergies dans la liste des réservations (C04-293 à C04-298).
 - [x] Audit 360°, chantier 04 Marketing, tour 62 (v0.2735) : jours fermés dans HACCP, sur Google et à la réservation en ligne comparés (C04-291, C04-292).
 - [x] v0.2745.0 : Aide, audit 360°, tours 84 à 86 : cinq guides sur les gestes récents, mots difficiles expliqués.
 - [x] v0.2751.0 : audit 360°, chantier 14, tours 73 à 75 : l'équipe ALTAIR prévenue des gestes des clients, étapes Google Ads à cocher, échéance des coûts annuels (C14-218 à C14-222).
+- [x] v0.2757.0 : audit 360°, chantier 13, tours 109 à 111 : adresse des liens d'invitation (C13-223), import fournisseurs mieux contrôlé (C13-224), trois essais de robustesse.
+- [x] v0.2760.0 : Aide, audit 360°, tours 87 à 89 : l'aide d'une page mène à tous ses gestes, cinq guides suivis jusqu'au bout.
+- [x] v0.2762.0 : audit 360°, chantier 03, tours 58 et 59 : « hors N prix à confirmer » sous les montants de Commandes, Réceptions, Contrôle et des commandes groupées, une seule règle pour le restaurant ouvert par le stock (C03-321 et C03-322).
+- [x] v0.2767.0 (audit 360°, chantier 11, tours 86 à 88) : pages imprimées sans colonne coupée, planning et présence sur feuille couchée ; « 1 234,50 € » accepté dans les factures envoyées à Pennylane ; impôt estimé à jour dès la saisie (C11-130 à C11-132).
+- [x] v0.11080.0 (audit 360°, chantier 11, tours 83 à 85) : 416 pages ouvertes au 31 décembre, 1er et 4 janvier 2027 ; plafond d'exonération transport de l'année affichée, infobulle des comparaisons juste (C11-128, C11-129).
+- [x] Audit 360°, chantier 04 Marketing, tour 62 (v0.2735) : jours fermés dans HACCP, sur Google et à la réservation en ligne comparés (C04-291, C04-292).
+- [x] v0.2745.0 : Aide, audit 360°, tours 84 à 86 : cinq guides sur les gestes récents, mots difficiles expliqués.
 - [x] v0.2712.0 (audit 360°, chantier 11, tours 78 et 79) : v0.2676 comparée page par page ; 416 pages avec les moteurs de Safari et de Firefox ; bas du menu caché dans Safari sur Mac corrigé.
 - [x] Audit 360°, chantier 04 Marketing, tours 59 à 61 (v0.2716) : groupes et places en ligne, demande de groupe notée en réservation, page fermée avec téléphone, panne du lien d'avis (C04-286 à C04-290).
 - [x] v0.2722.0 : audit 360°, chantier 14, tours 70 à 72 : publications à cocher, rôle en français de chaque table, nouveau prix d'un coût en un geste (C14-214 à C14-217).
@@ -127,6 +137,7 @@
 - [x] Audit 360°, chantier 13, tour 76 (v0.2356.0) : photo de profil et connexions faites ailleurs retirées des archives remises au responsable (C13-186, C13-187).
 - [x] Audit 360°, chantier 13, tour 77 (v0.2357.0) : promesses de confidentialité comparées au code, notes Google effacées avec le compte (C13-188, C13-189).
 - [x] Audit 360°, chantier 13, tour 74 (v0.2347.0) : textes, styles et liens d'un classeur comptés pendant la lecture (C13-176).
+- [x] Audit 360°, chantier 20, tours 51 à 53 (v0.2755.0) : « PDF en Word » garde la mise en page d'une présentation, « PDF en PowerPoint » rend de vraies puces, les polices d'Office et le texte justifié, « Comparer » voit et situe les petites marques, « PDF en Excel » sépare les nombres serrés contre un trait, « Même mise en page » rend toutes les pages, et les polices de Word et d'Excel ont leur équivalent sur le serveur (CA20-120, CA20-150 à CA20-158). Reste : ouverture dans un vrai Microsoft Office, documents denses qui prennent parfois une page de plus dans Word.
 - [x] Audit 360°, chantier 20, tours 47 et 48 (v0.2666.0) : « Modifier » pousse la suite de la phrase et garde gras et italique, filigrane en chinois ou en arabe, « Compresser » garde logos et couleurs, « PDF en Word » garde colonnes, puces et en-têtes pairs et impairs (CA20-106 à CA20-113). Reste : pages en trop dans Word sur 40 des 118 documents d'essai comparés (80 avant), ouverture dans un vrai Microsoft Word.
 - [x] Audit 360°, chantier 20, tours 49 et 50 (v0.2677.0) : « PDF en Excel » sépare deux cases qui se touchent, photos WebP et PNG remises droites, TIFF refusés ou inversés lus, documents Office refusés à tort acceptés (CA20-114 à CA20-119). Reste : tableaux plus larges que la page, rendus coupés comme à l'impression.
 - [x] Audit 360°, chantier 20, tours 47 et 48 (v0.9780.0) : « Modifier » pousse la suite de la phrase et garde gras et italique, filigrane en chinois ou en arabe, « Compresser » garde logos et couleurs, « PDF en Word » garde colonnes, puces et en-têtes pairs et impairs (CA20-106 à CA20-113). Reste : pages en trop dans Word sur 40 des 118 documents d'essai comparés (80 avant), ouverture dans un vrai Microsoft Word.

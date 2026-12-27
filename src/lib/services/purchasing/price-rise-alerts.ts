@@ -201,6 +201,7 @@ export async function priceRiseAlerts(ctx: AccessContext, today: string, dbx: DB
             lastPaidNormalized: currentNormalized,
             best: alt.normalized,
             quantity12mInBase: c.quantity12mInBase,
+            unitChanged: c.unitChanged,
             baseLabel: c.base.label,
             firstPurchaseDate: row.firstPurchaseDate,
             today,

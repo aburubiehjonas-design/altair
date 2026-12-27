@@ -40,6 +40,7 @@ import { myEmployee } from "@/lib/services/team/my-employee";
 import { departmentOf } from "@/lib/forecast/calendar";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { typedNumber } from "@/lib/format/nombre-saisi";
 
 export class LeaveError extends DomainError {}
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
@@ -570,7 +571,7 @@ export const leaveAdjustmentSchema = z.object({
   amount: z
     .string()
     .trim()
-    .transform((s) => s.replace(",", "."))
+    .transform((s) => typedNumber(s, ""))
     .refine((s) => /^-?\d{1,3}(\.\d{1,2})?$/.test(s) && Number(s) !== 0, "Nombre invalide (ex. 12,5 ou -2)"),
   reason: z.string().trim().min(3, "Motif obligatoire (ex. reprise du solde de l'ancien logiciel)").max(300),
 });
@@ -617,7 +618,7 @@ const soldeBulletin = (what: string, negative: boolean) =>
   z
     .string()
     .trim()
-    .transform((v) => v.replace(",", "."))
+    .transform((v) => typedNumber(v, ""))
     .refine(
       (v) => (negative ? /^-?\d{1,3}(\.\d{1,2})?$/ : /^\d{1,3}(\.\d{1,2})?$/).test(v),
       `${what} : nombre de jours attendu (ex. 12,5 ou 0)`,

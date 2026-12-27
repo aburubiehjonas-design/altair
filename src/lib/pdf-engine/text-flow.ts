@@ -3,6 +3,7 @@
  * morceaux. Un morceau rallongé s'écrivait par-dessus le suivant : toute la phrase est maintenant reposée à la suite.
  */
 import { readFile } from "node:fs/promises";
+import { setImmediate } from "node:timers/promises";
 import type { PDFDocument, PDFFont } from "pdf-lib";
 import { exactFontkit } from "@/lib/documents/pdf-scripts";
 import type { Edit } from "./annotate";
@@ -57,6 +58,9 @@ export function flowed(parts: { x: number; w: number; wide: number }[], align: "
   });
 }
 
+/** Morceaux voisins regardés au plus pour trouver le bord d'une phrase : une page ordinaire en a quelques dizaines. */
+const MOST_BESIDE = 200;
+
 /** Bord que garde une phrase entière, lu sur les phrases voisines : un prix en gras n'est pas « centré » sur la ligne du dessus. */
 export function alignOf(row: TextLine[], lines: TextLine[], page: { w: number; h: number }): "g" | "c" | "d" {
   const whole = (r: TextLine[]) => {
@@ -66,9 +70,12 @@ export function alignOf(row: TextLine[], lines: TextLine[], page: { w: number; h
   const done = new Set(row);
   const all = [whole(row)];
   const [top, end] = [row[0]!.y, row[0]!.y + row[0]!.h];
-  for (const l of lines) {
-    if (done.has(l) || l.y > end + 5 * l.h || l.y + l.h < top - 5 * l.h) continue;
-    const other = sentenceOf(l, lines, page);
+  const beside = lines.filter((l) => l.y <= end + 5 * l.h && l.y + l.h >= top - 5 * l.h);
+  // Page trop chargée pour y chercher un alignement : la phrase garde son bord gauche.
+  if (beside.length > MOST_BESIDE) return "g";
+  for (const l of beside) {
+    if (done.has(l)) continue;
+    const other = sentenceOf(l, beside, page);
     for (const o of other) done.add(o);
     all.push(whole(other.length ? other : [l]));
   }
@@ -99,6 +106,8 @@ export async function sentences(
     for (const e of own) {
       // Morceau effacé : la suite reste où elle est, un blanc a pu être voulu.
       if (!e.v || places.has(e)) continue;
+      // Les autres personnes sont servies entre deux corrections.
+      await setImmediate();
       const row = sentenceOf(e, lines, page);
       if (row.length < 2) continue;
       const parts = await Promise.all(

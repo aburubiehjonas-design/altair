@@ -147,6 +147,20 @@ export async function simulation(d: Demande, s: Exclude<Simulation, { genre: "pr
       aSavoir: ["Ticket moyen et couverts des 4 dernières semaines, sans changement du nombre de clients."],
     });
   }
+  if (s.genre === "ticket_a") {
+    const ecart = Money.of(s.nombre).sub(ticket);
+    const plus = ecart.isNegative() ? "de moins" : "de plus";
+    const abs = ecart.isNegative() ? ecart.negate() : ecart;
+    return blocChiffres(sujet, d, p, {
+      ...base,
+      texte: ecart.isZero()
+        ? `Votre ticket moyen est déjà de ${formatEUR(ticket)} TTC.`
+        : `Un ticket moyen de ${formatEUR(Money.of(s.nombre))} TTC au lieu de ${formatEUR(ticket)}, c'est ${formatEUR(abs.round())} ${plus} par couvert, soit environ ${formatEUR(abs.mul(new D(v.couverts.value!)).round())} TTC ${plus} en 4 semaines, avec vos ${valeur(v.couverts)} couverts.`,
+      chiffres: [{ figure: v.ticket }, { figure: v.couverts }],
+      certitude: "partielle",
+      aSavoir: ["Ticket moyen et couverts des 4 dernières semaines, sans changement du nombre de clients."],
+    });
+  }
   if (s.genre === "atteindre") {
     const cible = Money.of(s.nombre);
     const n = cible.amount.div(ticket.amount).toDecimalPlaces(0, D.ROUND_UP);
