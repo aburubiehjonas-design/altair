@@ -17,6 +17,7 @@ import {
  * Le bon guide sortait en premier 57 fois sur 100. Une question d'ici qui change de réponse se regarde à la main.
  */
 const GERANT: Record<string, string[]> = {
+  "voir-ses-abonnements": ["combien je paie d'abonnements chaque mois"],
   "annuler-une-commande-groupee": ["je veux arrêter la commande groupée"],
   "annuler-une-liste-de-controle-remplie": ["la checklist de ce matin est fausse"],
   "accueillir-une-recrue-en-cuisine": ["nouveau commis lundi qu'est ce qu'il doit signer pour l'hygiène"],

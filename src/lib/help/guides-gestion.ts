@@ -170,6 +170,22 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     pages: ["/finance/charges", "/finance/benefice", "/finance/mon-argent", "/finance/abonnements"],
   },
   {
+    slug: "voir-ses-abonnements",
+    area: "finance",
+    title: "Voir tous les abonnements que vous payez",
+    steps: [
+      "Lisez la liste : téléphone, logiciels, location de matériel. ALTAIR la trouve seul dans vos factures et vos charges.",
+      "En haut, regardez le total par mois et par an.",
+      "Une ligne « À vérifier » n'a pas été payée récemment. Une hausse de prix est écrite sous la ligne.",
+      "Vous ne vous en servez plus ? Résiliez chez le fournisseur : ALTAIR ne le fait pas pour vous.",
+    ],
+    tip: "Il en manque un ? ALTAIR attend trois paiements réguliers du même montant, ou deux s'il est annuel.",
+    href: "/finance/abonnements",
+    open: "Abonnements",
+    needs: ["finance.view"],
+    words: ["abonnements payés", "logiciels payés", "résilier un abonnement"],
+  },
+  {
     slug: "arreter-une-charge-fixe",
     area: "finance",
     title: "Arrêter une charge fixe ou changer son montant",

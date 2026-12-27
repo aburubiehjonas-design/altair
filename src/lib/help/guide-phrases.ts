@@ -517,6 +517,8 @@ const PHRASES: Record<string, string> = {
     "un nouveau commence en cuisine | que montrer au nouveau cuisinier | faire signer les règles d'hygiène au nouveau | premier jour d'un commis | l'extra doit signer les règles d'hygiène",
   "ajouter-une-facture-dentretien":
     "où mettre la facture du ramonage | ranger la facture de la maintenance de la clim | joindre la facture du technicien à la hotte | facture du contrat d'entretien",
+  "voir-ses-abonnements":
+    "combien je paie d'abonnements | la liste de mes abonnements | mettre canal plus dans les abonnements | l'abonnement internet du restaurant a augmenté | trouver un abonnement que je n'utilise plus | combien me coûtent mes logiciels par mois",
   "preparer-xiaohongshu":
     "attirer des clients chinois | réseau social chinois | attirer les clients chinois | publier en chinois | petit livre rouge | touristes chinois | traduction xiaohongshu | traduire pour xiaohongshu",
   "trouver-un-numero-utile":
