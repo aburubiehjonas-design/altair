@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 04 Marketing, tours 72 à 74 (v0.12430) : fusion de fiches, protection « à garder », anniversaire, bonne fiche après correction, effacement des e-mails de réservation (C04-309 à C04-313).
+- [x] Audit 360°, chantier 04 Marketing, tours 72 à 74 (v0.2818) : fusion de fiches, protection « à garder », anniversaire, bonne fiche après correction, effacement des e-mails de réservation (C04-309 à C04-313).
 - [x] Audit 360°, chantier 04 Marketing, tours 69 à 71 (v0.2800) : demandes sans réponse, e-mails après l'heure, doublons du jour, fiches au même téléphone, publication un jour fermé, groupe à date passée (C04-304 à C04-308).
 - [x] Audit 360°, chantier 04 Marketing, tour 68 (v0.2770) : allergie dite sans détail à qui ne lit pas la fiche (C04-302, C04-303).
 - [x] v0.2791.0 : audit 360°, chantier 13, tours 112 à 114 : pauses du site sur de très gros fichiers (C13-225), deux essais de robustesse.

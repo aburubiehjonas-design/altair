@@ -1,6 +1,6 @@
 # Feuille de route
 
-**27/12/2026 (v0.12430)** : Marketing, tours 72 à 74 : fusion de fiches sans perte de coordonnées, réservation rattachée au bon client après correction, anniversaire dit dans la liste des réservations.
+**27/12/2026 (v0.2818)** : Marketing, tours 72 à 74 : fusion de fiches sans perte de coordonnées, réservation rattachée au bon client après correction, anniversaire dit dans la liste des réservations.
 
 **27/12/2026 (v0.2800)** : Marketing, tours 69 à 71 : demandes de réservation restées sans réponse gardées à l'écran, deux fiches client au même téléphone modifiables, jour de fermeture signalé sur une publication.
 
