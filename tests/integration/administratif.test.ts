@@ -405,6 +405,13 @@ describe("dossier et accès du contrôleur", () => {
     await expect(publicAdminShareDossier(r.token, "paie", null)).rejects.toThrow(/pas dans le dossier/);
     const [s] = await listAdminShares(A.ctx, est, { control: "libre", activeOnly: true });
     expect(s).toMatchObject({ id: r.id, accessCount: 3, state: "actif" });
+    // C16-254 : la personne qui a donné l'accès est partie, l'historique ne dit plus « Actif ».
+    const T = schema.inspectionShares;
+    const by = (id: string) => db.update(T).set({ createdBy: id }).where(eq(T.id, r.id));
+    await by(B.userId);
+    expect((await listAdminShares(A.ctx, est, { control: "libre", activeOnly: true }))[0]!.state).toBe("sans_auteur");
+    await expect(publicAdminShareView(r.token, null)).rejects.toThrow(ShareUnavailableError);
+    await by(A.userId);
     await expect(revokeAdminShare(B.ctx, estB, r.id)).rejects.toThrow();
     await revokeAdminShare(A.ctx, est, r.id);
     await expect(publicAdminShareView(r.token, null)).rejects.toThrow(ShareUnavailableError);

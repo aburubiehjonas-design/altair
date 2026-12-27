@@ -381,6 +381,13 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
       and (x.last_reminded_at is null or x.last_reminded_at <= ${N}.created_at)`,
   },
   {
+    // C16-253 : commande renvoyée, confirmée, livrée ou annulée depuis.
+    kinds: ["commande_non_remise"],
+    open: sql`select 1 from ${schema.purchaseOrders} x where x.organization_id = ${N}.organization_id
+      and x.status = 'sent' and ${HREF} like '/achats/commandes/' || x.id::text || '%'
+      and not exists (select 1 from ${schema.emailOutbox} o where o.id = any(x.email_outbox_ids) and o.status <> 'echec')`,
+  },
+  {
     // C16-223 : document renvoyé, annulé ou signé autrement.
     kinds: ["signature_expiree"],
     open: sql`select 1 from ${schema.signatureRequests} x where x.organization_id = ${N}.organization_id

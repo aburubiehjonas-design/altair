@@ -150,7 +150,7 @@ export const CATEGORIES: readonly Category[] = [
     code: "achats",
     label: "Achats : livraisons, écarts et commandes à valider",
     description:
-      "Livraison attendue aujourd'hui ou en retard, écart lu sur un bon de livraison, demande d'avoir que le fournisseur n'a pas reçue, commande à valider (dépassement du budget), commande validée ou refusée.",
+      "Livraison attendue aujourd'hui ou en retard, écart lu sur un bon de livraison, commande ou demande d'avoir que le fournisseur n'a pas reçue, commande à valider (dépassement du budget), commande validée ou refusée.",
     kinds: [
       "livraison_du_jour",
       "livraison_en_retard",
@@ -160,6 +160,7 @@ export const CATEGORIES: readonly Category[] = [
       "commande_refusee",
       "demande_prix_reponse",
       "avoir_non_remis",
+      "commande_non_remise",
     ],
     modules: ["achats"],
     needs: ["purchases.manage", "purchases.approve"],

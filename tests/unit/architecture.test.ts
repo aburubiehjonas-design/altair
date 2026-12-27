@@ -20,6 +20,8 @@ const WRITES = /\.(insert|update|delete)\(/;
 const GUARD = /\bassert[A-Z]\w*\(|\bhasPermission\(/;
 
 const NO_PERMISSION: Record<string, string> = {
+  "administratif-dossier.ts":
+    "dossier composé pour un appelant déjà passé par canGive (page et lien du contrôleur) ; chaque pièce relit son propre droit",
   "employee-invitations.ts":
     "invitation acceptée par la personne elle-même : lien personnel secret, à usage unique et daté",
   "notification-envois.ts": "file d'envoi relue par le planificateur : aucune action d'une personne",
