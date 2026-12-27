@@ -172,7 +172,7 @@ export async function completerQuestion(
     }
   }
   // « CA du premier semestre », puis « et du second ? » : le même découpage.
-  const decoupage = /(?<= |^)(semestre|trimestre|quinzaine)(?= |$)/.exec(normaliser(avant?.periode ?? ""))?.[1];
+  const decoupage = /(?<= |^)(semestre|trimestre)(?= |$)/.exec(normaliser(avant?.periode ?? ""))?.[1];
   const ordinal =
     /^(?:et )?(?:du |le |la |au |de la |pour le |pour la )?((?:premier|second|deuxieme|troisieme|quatrieme|dernier)e?)$/.exec(
       normaliser(brut),
