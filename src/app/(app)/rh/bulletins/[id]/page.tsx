@@ -41,6 +41,10 @@ export default async function PayslipBatchPage({ params }: { params: Promise<{ i
   const toCheck = b.pages.filter((p) => needsCheck(p.reason)).length;
   const people = new Set(b.pages.map((p) => p.employeeId).filter(Boolean)).size;
   const already = employees.filter((e) => alreadyFor.includes(e.id) && b.pages.some((p) => p.employeeId === e.id));
+  // C16-248 : « distribué » laissait croire que tout le monde pouvait lire son bulletin.
+  const without = employees
+    .filter((e) => !e.hasAccount && b.pages.some((p) => p.employeeId === e.id))
+    .map((e) => e.name);
   const name = (id: string | null) => employees.find((e) => e.id === id)?.name ?? "";
   return (
     <>
@@ -60,6 +64,13 @@ export default async function PayslipBatchPage({ params }: { params: Promise<{ i
           tone="success"
           title={`Distribué à ${b.distributedCount} salarié${b.distributedCount > 1 ? "s" : ""}.`}
         />
+      )}
+      {b.status === "distribue" && without.length > 0 && (
+        <div className="mt-3">
+          <Alert tone="warning" title={`Sans accès à Mon planning : ${without.join(", ")}.`}>
+            Le bulletin est rangé dans le dossier : remettez-le vous-même, ou ouvrez l&apos;accès depuis la fiche.
+          </Alert>
+        </div>
       )}
       {b.status === "annule" && <Alert tone="info" title="Dépôt annulé." />}
       {editable && (toSort > 0 || toCheck > 0) && (

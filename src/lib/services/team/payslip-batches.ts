@@ -25,7 +25,7 @@ import {
   type PageMatch,
   type SplitCandidate,
 } from "@/lib/team/payslip-split";
-import { MAX_FILE_BYTES, sniffMime } from "@/lib/services/team/employee-commun";
+import { employeesWithAccess, MAX_FILE_BYTES, sniffMime } from "@/lib/services/team/employee-commun";
 import { uploadEmployeeFileDetailed } from "@/lib/services/team/employee-fichiers";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -230,6 +230,7 @@ export async function getPayslipBatch(ctx: AccessContext, id: string, dbx: DB = 
   const people = await candidatesFor(ctx, dbx);
   const ids = people.map((p) => p.id);
   const existing = await employeesWithPayslip(ctx, ids, batch.period, dbx);
+  const access = await employeesWithAccess(ctx.organizationId, ids, dbx);
   return {
     batch,
     employees: people
@@ -238,7 +239,7 @@ export async function getPayslipBatch(ctx: AccessContext, id: string, dbx: DB = 
         name: `${p.lastName.toUpperCase()} ${p.firstName}`,
         archived: !!p.archivedAt,
         registryNumber: p.registryNumber,
-        hasAccount: !!p.userId,
+        hasAccount: access.has(p.id),
       }))
       .sort((a, z) => Number(a.archived) - Number(z.archived) || a.name.localeCompare(z.name, "fr")),
     alreadyFor: existing,
@@ -355,6 +356,7 @@ export async function distributePayslipBatch(
   }
   const label = monthLabel(v.period);
   const [mm, yy] = [v.period.slice(5), v.period.slice(0, 4)];
+  const access = await employeesWithAccess(ctx.organizationId, [...groups.keys()], dbx);
   return dbx.transaction(async (tx) => {
     // Dépôt pris d'abord : deux appuis simultanés ne rangent pas deux fois les bulletins.
     await claimBatch(tx, b.id, "distribue");
@@ -376,7 +378,7 @@ export async function distributePayslipBatch(
         tx,
       );
       created.push(r.id);
-      if (e.userId)
+      if (e.userId && access.has(f.employeeId))
         await dispatchNotification(tx, ctx.organizationId, [e.userId], {
           category: "documents_rh",
           kind: "bulletin_disponible",
@@ -504,6 +506,11 @@ export async function payslipMonthStatus(
             ),
           )
       : [];
+  const access = await employeesWithAccess(
+    ctx.organizationId,
+    people.map((p) => p.id),
+    dbx,
+  );
   return people
     .map((p) => {
       const mine = slips
@@ -516,7 +523,7 @@ export async function payslipMonthStatus(
       return {
         employeeId: p.id,
         name: `${p.lastName.toUpperCase()} ${p.firstName}`,
-        hasAccount: !!p.userId,
+        hasAccount: access.has(p.id),
         slips: mine.length,
         depositedAt: mine[0]?.createdAt ?? null,
         firstViewedAt: seen[0] ?? null,

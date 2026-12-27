@@ -11,7 +11,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { eq, and, inArray, isNull, sql, or, gte, lt, desc } from "drizzle-orm";
 import { serviceDayIs } from "@/lib/db/service-day";
 import { type DB, schema, db as defaultDb } from "@/lib/db/pool";
-import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
+import { type AccessContext, assertPermission, hasPermission, memberSubject } from "@/lib/auth/permissions";
 import { pathRemoved } from "@/lib/modules/removed";
 import { viewOf, moduleVisible } from "@/lib/modules/packs";
 import { type Channel, resolveEnabled, categoryOf, type TemplateVars, CHANNEL_CODES } from "@/lib/notify/catalog";
@@ -187,6 +187,9 @@ export async function dispatchNotification(
       email: schema.users.email,
       name: schema.users.displayName,
       phone: schema.users.notificationPhone,
+      role: schema.memberships.role,
+      permissionsAdded: schema.memberships.permissionsAdded,
+      permissionsRemoved: schema.memberships.permissionsRemoved,
     })
     .from(schema.memberships)
     .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
@@ -207,6 +210,27 @@ export async function dispatchNotification(
       ),
     );
   if (!people.length) return res;
+  // Accès « HACCP » ou « Commande » seul : Mon planning lui est refusé. Il garde l'information (IBAN changé, pointage oublié…), sans
+  // un lien qui ouvre « Accès refusé » (C16-249).
+  if (n.href?.startsWith("/mon-planning")) {
+    const [open, shut] = [true, false].map((ok) =>
+      people.filter((p) => hasPermission(memberSubject(p), "self.view") === ok).map((p) => p.id),
+    ) as [string[], string[]];
+    if (shut.length) {
+      const [a, b] = [
+        await dispatchNotification(dbx, organizationId, open, n),
+        await dispatchNotification(dbx, organizationId, shut, { ...n, href: null }),
+      ];
+      const repeated = (a.repeated ?? 0) + (b.repeated ?? 0);
+      return {
+        inApp: a.inApp + b.inApp,
+        email: a.email + b.email,
+        push: a.push + b.push,
+        sms: a.sms + b.sms,
+        ...(repeated ? { repeated } : {}),
+      };
+    }
+  }
   const place = await placeOf(dbx, organizationId, n);
   // Page retirée d'ALTAIR : la notification part sans lien, au lieu d'ouvrir l'accueil sans explication.
   const href = place.href && !pathRemoved(place.href.split(/[?#]/)[0]!) ? place.href : null;
