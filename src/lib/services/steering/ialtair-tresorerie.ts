@@ -8,7 +8,7 @@ import { fournisseursDemandes, chezQui } from "@/lib/ialtair/filtres";
 import { type Bloc, valeur, avertissements, chiffre } from "@/lib/ialtair/reponse";
 import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { profitability } from "@/lib/services/finance/forecast";
-import { payables, payableTotals } from "@/lib/services/finance/payables";
+import { payables, payableTotals, unreadPayables } from "@/lib/services/finance/payables";
 import { bankMoves, lastStatement } from "@/lib/services/finance/bank-periode";
 import { parisDate } from "@/lib/team/clock";
 import { CASH_HORIZONS, cashPosition } from "@/lib/services/finance/cash-position";
@@ -600,6 +600,7 @@ export const aPayer: Reponseur = async (d) => {
   if (proche) return aPayer(proche);
   const liste = chez.length ? toutes.filter((x) => x.supplier && chez.includes(x.supplier)) : inconnu ? [] : toutes;
   const t = payableTotals(liste);
+  const manques = chez.length || inconnu ? [] : await unreadPayables(d.ctx, d.ids);
   const horizon: PeriodeLue["period"] = { from: d.today, to: d.today };
   const f = (key: string, label: string, m: Money, formula: string) =>
     chiffre({
@@ -633,7 +634,7 @@ export const aPayer: Reponseur = async (d) => {
       : "";
   return blocChiffres("a_payer", d, null, {
     titre: chez.length ? `Factures à payer : ${chez.join(" et ")}` : "Factures à payer",
-    certitude: liste.length ? "sure" : "absente",
+    certitude: !liste.length ? "absente" : manques.length ? "partielle" : "sure",
     texte: aRegler.length
       ? `${echues}${formatEUR(t.total)} TTC à payer en ${pluriel(aRegler.length, "facture")}${t.lateCount ? `, dont ${formatEUR(t.late)} en retard` : ", aucune en retard"}.`
       : inconnu
@@ -664,6 +665,7 @@ export const aPayer: Reponseur = async (d) => {
         }
       : {}),
     aSavoir: [
+      ...manques,
       ...(t.heldCount
         ? [`${pluriel(t.heldCount, "facture mise", "factures mises")} de côté : ${formatEUR(t.held)}, non comptés.`]
         : []),
