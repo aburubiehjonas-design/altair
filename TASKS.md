@@ -9,6 +9,8 @@
 - [x] v0.2903.0 : Aide, audit 360°, tours 111 à 113 : quatorze guides (compte et publication Xiaohongshu, informations de l'employeur, heures pointées, marge d'un plat, documents d'un salarié…) et sept guides complétés jusqu'au dernier bouton.
 - [x] v0.2913.0 : audit 360°, chantier 14, tours 94 à 96 : impressions sans boutons, gestes sensibles ni champs à remplir, « comptes restaurants » au lieu de « ouverts », nombres jamais seuls en bout de ligne (C14-253 à C14-256).
 - [x] Audit 360°, chantier 08, tours 100 à 102 (v0.2916.0) : groupe « Avant ce soir » dans « À faire », recherche de fin d'année (C08-264, C08-265).
+- [x] v0.2917.0 : audit 360°, chantier 13, tours 130 à 132 : envois d'une même personne servis chacun à leur tour (C13-241).
+- [x] v0.13910.0 : audit 360°, chantier 13, tours 127 à 129 : pages d'une même personne servies chacune à leur tour, textes importés nettoyés (C13-239, C13-240).
 - [x] Audit 360°, chantier 04 Marketing, tours 78 à 80 (v0.2871) : groupes du Club comptés à côté des réservations et signalés un jour de fermeture (C04-319 à C04-322).
 - [x] Audit 360°, chantier 04 Marketing, tours 75 à 77 (v0.2843) : allergie dans le message, jour fermé, message signalé, effacement d'un client attendu, clients d'accord comptés comme les envois (C04-314 à C04-318).
 - [x] v0.2849.0 : audit 360°, chantier 14, tours 88 à 90 : client retrouvé par téléphone ou SIREN, filtre « Sans action (30 jours) », liste à télécharger, téléphone dans « Qui appeler » (C14-244 à C14-248).
