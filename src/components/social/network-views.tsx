@@ -1265,7 +1265,7 @@ export async function NetworkConnection({
               action={disconnectMetaAction}
               hidden={{ establishmentId: est.id }}
               submit="Délier"
-              confirm="Délier Facebook et Instagram ? Les publications prévues ne partiront plus tant qu'un compte n'est pas relié."
+              confirm="Délier Facebook et Instagram ? Les publications prévues ne partiront plus tant qu'un compte n'est pas relié. ALTAIR efface sa clé ; l'autorisation reste notée chez Facebook, où vous pouvez aussi la retirer dans vos réglages."
               buttonClass={`${small} mt-3 text-danger`}
               className="space-y-0"
             />

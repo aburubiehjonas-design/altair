@@ -418,7 +418,7 @@ export const createVerifiedSession = (
   withoutTenant(() => ouvrirSession(user.id, meta, dbx, user.passwordHash));
 
 export async function createSession(userId: string, meta: Meta, dbx: DB = defaultDb): Promise<SessionOuverte> {
-  return (await ouvrirSession(userId, meta, dbx))!;
+  return (await withoutTenant(() => ouvrirSession(userId, meta, dbx)))!;
 }
 
 async function ouvrirSession(
@@ -484,14 +484,16 @@ export async function createFileReadSession(
   dbx: DB = defaultDb,
 ): Promise<string> {
   const token = randomBytes(32).toString("base64url");
-  await dbx.insert(schema.sessions).values({
-    id: hashToken(token),
-    userId,
-    organizationId,
-    expiresAt: new Date(Date.now() + 2 * 60_000),
-    ip: meta.ip,
-    userAgent: "ALTAIR, fichier ouvert depuis une application",
-  });
+  await withoutTenant(() =>
+    dbx.insert(schema.sessions).values({
+      id: hashToken(token),
+      userId,
+      organizationId,
+      expiresAt: new Date(Date.now() + 2 * 60_000),
+      ip: meta.ip,
+      userAgent: "ALTAIR, fichier ouvert depuis une application",
+    }),
+  );
   return token;
 }
 
@@ -712,10 +714,12 @@ export async function getSession(token: string, dbx: DB = defaultDb, veille = fa
   // Dernière activité, pour « Appareils connectés » : au plus une écriture toutes les 5 minutes par session, et jamais une page
   // refusée si l'écriture échoue.
   const stale = () => Date.now() - (row.session.lastSeenAt ?? row.session.createdAt).getTime() > SEEN_EVERY_MS;
+  const noter = (set: { lastSeenAt: Date; expiresAt?: Date }) =>
+    withoutTenant(() => dbx.update(schema.sessions).set(set).where(eq(schema.sessions.id, row.session.id)));
   const noteSeen = async (more: { expiresAt?: Date } = {}) => {
     const set = { lastSeenAt: new Date(), ...more };
     try {
-      await dbx.update(schema.sessions).set(set).where(eq(schema.sessions.id, row.session.id));
+      await noter(set);
       Object.assign(row.session, set);
     } catch (e) {
       console.error("[session] activité", e);
@@ -733,7 +737,7 @@ export async function getSession(token: string, dbx: DB = defaultDb, veille = fa
     const seen = now.getTime() - (row.session.lastSeenAt ?? row.session.createdAt).getTime() > SEEN_EVERY_MS;
     if (extend || seen) {
       const set = { lastSeenAt: now, ...(extend ? { expiresAt: next } : {}) };
-      await dbx.update(schema.sessions).set(set).where(eq(schema.sessions.id, row.session.id));
+      await noter(set);
       Object.assign(row.session, set);
     }
   } else if (storeAppFromUserAgent(row.session.userAgent)) {
@@ -773,18 +777,21 @@ export function adminSessionExpiry(createdAt: Date, now: Date): Date {
  * prévue de l'assistance (toujours dans la limite des 8 h), pour que « Quitter » le ramène à l'administration.
  */
 export async function keepAdminSessionUntil(token: string, until: Date, dbx: DB = defaultDb): Promise<Date | null> {
-  const [row] = await dbx
-    .update(schema.sessions)
-    .set({
-      expiresAt: sql`least(${schema.sessions.createdAt} + make_interval(hours => ${ADMIN_SESSION_MAX_HOURS}), ${until.toISOString()}::timestamptz)`,
-    })
-    .where(and(eq(schema.sessions.id, hashToken(token)), gt(schema.sessions.expiresAt, new Date())))
-    .returning({ expiresAt: schema.sessions.expiresAt });
+  // Sans isolation : l'appel vient parfois d'un client en assistance, dont l'administrateur n'est pas membre (migration 0325).
+  const [row] = await withoutTenant(() =>
+    dbx
+      .update(schema.sessions)
+      .set({
+        expiresAt: sql`least(${schema.sessions.createdAt} + make_interval(hours => ${ADMIN_SESSION_MAX_HOURS}), ${until.toISOString()}::timestamptz)`,
+      })
+      .where(and(eq(schema.sessions.id, hashToken(token)), gt(schema.sessions.expiresAt, new Date())))
+      .returning({ expiresAt: schema.sessions.expiresAt }),
+  );
   return row?.expiresAt ?? null;
 }
 
 export async function logout(token: string, dbx: DB = defaultDb): Promise<void> {
-  await dbx.delete(schema.sessions).where(eq(schema.sessions.id, hashToken(token)));
+  await withoutTenant(() => dbx.delete(schema.sessions).where(eq(schema.sessions.id, hashToken(token))));
 }
 
 /**

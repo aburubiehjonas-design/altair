@@ -35,7 +35,7 @@ describe("photos en rafale gardées sur l'appareil (appli HACCP, tour 8)", () =>
   it("C01-091 : le moment choisi est gardé avec les photos", () => {
     const l = [{ ...photo("1", T - 1000), usage: "decongelation" }];
     expect(usableBurstPhotos(l, "a", T)[0]!.usage).toBe("decongelation");
-    const src = readFileSync("src/app/(app)/haccp/tracabilite/burst-form.tsx", "utf8");
+    const src = readFileSync("src/app/(app)/haccp/tracabilite/rafale-photos.ts", "utf8");
     expect(src.match(/keepBurstPhoto\(\{[^}]*usage/g)).toHaveLength(3);
     expect(src).toContain("setUsage(moment)");
   });

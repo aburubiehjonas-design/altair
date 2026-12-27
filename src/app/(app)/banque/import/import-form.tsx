@@ -69,6 +69,16 @@ export function ImportForm({
             )}
           </Alert>
         )}
+        {!!s.detail?.maybeTwice && (
+          <Alert
+            tone="warning"
+            title={`${pluriel(s.detail.maybeTwice, "opération")} sans doute comptées deux fois`}
+            data-maybe-twice
+          >
+            Les mêmes montants sont déjà là, à 1 à 3 jours près, dans un relevé de l&apos;autre format (CSV ou OFX). Si
+            c&apos;est le même compte et la même période, supprimez l&apos;un des deux dans « Relevés importés ».
+          </Alert>
+        )}
         {s.detail && s.detail.errors.length > 0 && (
           <ul className="max-h-48 overflow-auto rounded-xl border border-warning/25 bg-warning/8 p-3 text-xs">
             {s.detail.errors.map((e, i) => (

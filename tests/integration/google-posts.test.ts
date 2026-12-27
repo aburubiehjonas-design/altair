@@ -5,7 +5,7 @@
  * Google n'est JAMAIS appelé : un faux Google (fetcher injecté) répond, et `fetch` lève une erreur s'il était utilisé.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { and, eq, inArray, ne, isNull } from "drizzle-orm";
+import { and, eq, inArray, ne, isNull, like, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { seal } from "@/lib/auth/secret-box";
@@ -610,6 +610,40 @@ describe("validation et publication", () => {
     await publishDueGooglePosts(later(1, at), null, db, fake);
     expect(await postOf(b)).toMatchObject({ status: "publie", attempts: 2 });
     expect(posts()).toBe(n + 1);
+  });
+
+  it("C16-225 : alerte impossible à écrire, l'échec définitif n'est pas noté sans elle et la passe suivante la refait", async () => {
+    const at = new Date("2026-12-02T10:00:00Z");
+    const id = await createGooglePost(
+      A.ctx,
+      est2,
+      MANUAL("2026-12-02T09:00", "Actualité interrompue au cinquième essai."),
+      T,
+    );
+    await db
+      .update(G)
+      .set({ status: "publishing", attempts: 5, updatedAt: new Date(at.getTime() - 60 * 60_000) })
+      .where(eq(G.id, id));
+    const N = schema.notifications;
+    const told = () =>
+      db
+        .select({ id: N.id })
+        .from(N)
+        .where(like(N.href, `/reputation/actualites/${id}%`));
+    await db.execute(
+      sql`alter table notifications add constraint panne_test check (title not like 'Échec de publication%') not valid`,
+    );
+    try {
+      await publishDueGooglePosts(at, null, db, fake).catch(() => null);
+    } finally {
+      await db.execute(sql`alter table notifications drop constraint panne_test`);
+    }
+    expect((await postOf(id)).status).toBe("publishing");
+    expect(await told()).toHaveLength(0);
+    await publishDueGooglePosts(later(1, at), null, db, fake);
+    expect(await postOf(id)).toMatchObject({ status: "echec", nextAttemptAt: null });
+    expect((await told()).length).toBeGreaterThan(0);
+    await cancelGooglePost(A.ctx, id, at);
   });
 
   it("Google ne répond pas pendant l'envoi : vérifié chez Google avant tout nouvel essai, jamais en double", async () => {

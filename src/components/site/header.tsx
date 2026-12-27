@@ -206,7 +206,7 @@ export function SiteHeader({
             {open === "ecosysteme" && (
               <div className="grid grid-cols-[1.5fr_1fr] gap-10">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/50">Ouverts aux membres</p>
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/60">Ouverts aux membres</p>
                   <ul className="mt-4 grid grid-cols-2 gap-2">
                     {MODULES.map((m) => (
                       <li key={m.slug}>
@@ -239,7 +239,7 @@ export function SiteHeader({
                   </ul>
                 </div>
                 <div className="self-start rounded-3xl border border-white/10 bg-white/4 p-6">
-                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/50">Bientôt</p>
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/60">Bientôt</p>
                   <ul className="mt-4 flex flex-wrap gap-2">
                     {COMING_SOON.map((c) => (
                       <li
@@ -329,7 +329,7 @@ function MenuCards({ items }: { items: readonly { href: string; label: string; h
 function DrawerGroup({ title, links }: { title: string; links: readonly { href: string; label: string }[] }) {
   return (
     <div>
-      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/45">{title}</p>
+      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/60">{title}</p>
       <ul className="mt-2">
         {links.map((l) => (
           <li key={l.href}>

@@ -11,6 +11,7 @@ import {
   issuesTakenBy,
   listInterventions,
 } from "@/lib/services/compliance/maintenance";
+import { plannedVisits } from "@/lib/services/compliance/maintenance-passages";
 import { issueNotes, pastRepairs } from "@/lib/services/compliance/maintenance-suivi";
 import { whoToCall } from "@/lib/services/compliance/maintenance-contacts";
 import { issueRepairs } from "@/lib/services/compliance/maintenance-repairs";
@@ -47,7 +48,7 @@ export default async function IssuePage({
   const canManage = hasPermission(s.ctx, "maintenance.manage"),
     canApprove = hasPermission(s.ctx, "maintenance.approve");
   const canCorrect = canCorrectIssue(s.ctx, issue);
-  const [interventions, others, callable, taken, notes, past] = await Promise.all([
+  const [interventions, others, callable, taken, notes, past, visit] = await Promise.all([
     listInterventions(s.ctx, issue.establishmentId, { issueId: issue.id }),
     canCorrect ? equipmentForCorrection(s.ctx, issue.id) : [],
     issue.status !== "resolu" && !issue.retired ? whoToCall(s.ctx, issue, validated?.repairer ?? null) : [],
@@ -55,6 +56,9 @@ export default async function IssuePage({
     issueNotes(s.ctx, [issue.id]).then((m) => m.get(issue.id) ?? []),
     // Les locaux réunissent tout : une ampoule n'éclaire pas une fuite.
     isPremises({ name: issue.equipmentName, kind: issue.equipmentKind }) ? [] : pastRepairs(s.ctx, issue),
+    issue.status === "resolu"
+      ? null
+      : plannedVisits(s.ctx.organizationId, "maintenance_issue", [issue.id]).then((m) => m.get(issue.id) ?? null),
   ]);
   const active = invoices.find((i) => !i.cancelledAt) ?? null;
   const today = todayParis();
@@ -117,6 +121,8 @@ export default async function IssuePage({
             issue={issue}
             taken={taken}
             notes={notes}
+            visit={visit}
+            today={today}
             canManage={canManage}
             canCorrect={canCorrect}
             others={others}

@@ -963,7 +963,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Touchez « Signaler une panne », choisissez l'équipement, ou « Locaux » pour une porte, une ampoule ou une fuite, et ajoutez une photo.",
       "Ouvrez la panne. Vous vous en occupez ? Touchez « Prendre en charge ». Le devis arrive ? Touchez « Ajouter le devis du réparateur ».",
-      "Le réparateur vient jeudi ? Touchez « Donner une nouvelle à l'équipe » : tout le monde la lit dans la liste des pannes.",
+      "Le réparateur vient jeudi ? Touchez « Donner une nouvelle à l'équipe » et choisissez le jour : l'équipe le voit, et l'accueil vous le rappelle la veille.",
       "La direction valide ou refuse le devis. Si le réparateur renonce ensuite, elle touche « Ce devis ne tient plus ».",
       "Une fois l'appareil réparé, touchez « Marquer réparée ».",
     ],
@@ -1003,7 +1003,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
       "Un passage pour plusieurs équipements ? Cochez-les sous « Ce passage concernait aussi un autre équipement ».",
       "Pour une hotte ou un équipement de sécurité, choisissez le contrôle dans « Noter aussi au registre de sécurité ».",
     ],
-    tip: "Un entretien apparaît dans « À faire », à l'accueil, un mois avant sa date et jusqu'à ce que vous le notiez.",
+    tip: "Un entretien apparaît dans « À faire », à l'accueil, un mois avant sa date. Rendez-vous pris ? Notez-le sur la fiche : l'accueil vous le rappelle la veille.",
     href: "/administratif/pannes",
     open: "Pannes et entretien",
     needs: ["maintenance.view", "maintenance.manage"],

@@ -1,3 +1,4 @@
+import { dansLeDelai, LECTURE_CHIFFRES_MS } from "@/lib/delai";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
@@ -69,7 +70,9 @@ export default async function Dashboard({
   const today = todayParis();
   // Lancé tout de suite, attendu un court instant : prêts, les chiffres partent avec la page ; trop longs, ils arrivent
   // ensuite à leur place sans retarder les tâches.
-  const figures = homeFigures(s0.ctx, view.packs, ids, today).catch(logged("accueil-chiffres", "error" as const));
+  const figures = dansLeDelai(homeFigures(s0.ctx, view.packs, ids, today), LECTURE_CHIFFRES_MS).catch(
+    logged("accueil-chiffres", "error" as const),
+  );
   const ready = Promise.race([figures, new Promise<null>((r) => setTimeout(r, FIGURES_WAIT_MS, null))]);
   // « Mise en place » (audit nouveau membre, 21/12/2026) : tant que l'essentiel des modules n'est pas paramétré, une carte
   // remplace « Rien à faire, tout est à jour ».
@@ -79,7 +82,7 @@ export default async function Dashboard({
       logged("accueil-jour", {} as ServiceBriefing),
     ),
     homeSetup(s0.ctx, view.packs, undefined, one?.id).catch(logged("accueil-mise-en-place", null)),
-    homeHidden(s0.ctx).catch(logged("accueil-affichage", new Set<HomeItemKey>())),
+    dansLeDelai(homeHidden(s0.ctx)).catch(logged("accueil-affichage", new Set<HomeItemKey>())),
     menuCategories(s0),
     ready,
   ]);
@@ -179,7 +182,7 @@ async function FiguresBlock({
     ...brief,
     tiles: known?.tiles ?? [],
     monthName: known?.monthName ?? "",
-    lastSale: known?.lastSale,
+    lastSale: known?.shut ? null : known?.lastSale,
   });
   const tiles = known?.tiles.filter((t) => !hidden.has(t.key)) ?? [];
   return (

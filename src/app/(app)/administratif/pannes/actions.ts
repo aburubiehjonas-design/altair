@@ -11,6 +11,8 @@ import {
   type EquipmentInput,
 } from "@/lib/services/haccp/haccp-materiel";
 import { saveEquipmentDetails } from "@/lib/services/compliance/maintenance";
+import { planEquipmentVisit } from "@/lib/services/compliance/maintenance-passages";
+import { dayWords } from "@/lib/maintenance/passage";
 import { COMMON_EQUIPMENT } from "@/lib/maintenance/starter";
 import type { FormState } from "@/components/ui/action-form";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
@@ -98,6 +100,21 @@ export async function saveSheetAction(_p: FormState, f: FormData): Promise<FormS
   }
   revalidatePath("/administratif", "layout");
   return { status: "success", message: "Fiche enregistrée." };
+}
+
+/** Rendez-vous d'entretien pris, déplacé ou annulé : l'accueil cesse de demander d'appeler (C06-212). */
+export async function planVisitAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("maintenance.manage");
+  const off = str(f, "off") === "1",
+    on = str(f, "visitOn");
+  try {
+    await planEquipmentVisit(s.ctx, str(f, "id"), off ? null : on);
+  } catch (e) {
+    return refus(e);
+  }
+  revalidatePath("/administratif", "layout");
+  return { status: "success", message: off ? "Rendez-vous annulé." : `Rendez-vous noté pour le ${dayWords(on)}.` };
 }
 
 /** Équipement vendu, remplacé ou ajouté par erreur : retiré du suivi, son historique reste (C06-078). */

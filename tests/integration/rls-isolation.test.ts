@@ -4,6 +4,17 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { bindTenant, currentTenant, withTenant, withoutTenant } from "@/lib/db/tenant";
 import { createCompany, createEstablishment, listEstablishments } from "@/lib/services/account/structure";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
+import { inviteMember } from "@/lib/services/account/members";
+import { createEmployee } from "@/lib/services/team/team";
+import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
+import {
+  createFileReadSession,
+  createSession,
+  getSession,
+  keepAdminSessionUntil,
+  logout,
+} from "@/lib/services/core/auth";
+import { setPublicPage } from "@/lib/services/marketing/visibility";
 import { writeAudit } from "@/lib/services/core/audit";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -13,7 +24,7 @@ import { makeTenant, resetTestDatabase } from "./helpers";
  */
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let estA: string, estB: string;
-/** Tables sans la politique tenant_isolation (migration 0121) ; memberships a ses propres politiques depuis la 0291. */
+/** Tables sans la politique tenant_isolation (migration 0121) ; memberships (0291), sessions et account_invites (0325) ont les leurs. */
 const SHARED = ["memberships", "sessions", "account_invites"];
 
 beforeAll(async () => {
@@ -200,6 +211,95 @@ describe("isolation des restaurants dans la base (RLS)", () => {
       db.select().from(schema.memberships).where(eq(schema.memberships.userId, A.ctx.userId)),
     );
     expect(mine.length).toBe(1);
+  });
+
+  it("connexions ouvertes et liens d'invitation : ceux d'un autre restaurant sont invisibles et intouchables (migration 0325)", async () => {
+    const S = schema.sessions,
+      I = schema.accountInvites;
+    const demain = new Date(Date.now() + 86_400_000);
+    for (const [t, id] of [
+      [A, "rls-a"],
+      [B, "rls-b"],
+    ] as const) {
+      await db.insert(S).values({ id, userId: t.userId, organizationId: t.org.id, expiresAt: demain, ip: "192.0.2.1" });
+      await db.insert(I).values({
+        organizationId: t.org.id,
+        userId: t.userId,
+        tokenHash: id,
+        expiresAt: demain,
+        createdBy: t.userId,
+      });
+    }
+    // Aucun filtre, volontairement.
+    const vu = await withTenant(A.org.id, async () => ({
+      sessions: (await db.select({ id: S.id }).from(S)).map((r) => r.id),
+      liens: (await db.select({ id: I.tokenHash }).from(I)).map((r) => r.id),
+    }));
+    expect(vu).toEqual({ sessions: ["rls-a"], liens: ["rls-a"] });
+    const retire = await withTenant(A.org.id, () => db.delete(S).where(eq(S.id, "rls-b")).returning());
+    expect(retire).toEqual([]);
+    // Ouvrir une session au nom d'une personne d'un autre restaurant : refusé par la base.
+    await deniedByRls(
+      withTenant(A.org.id, () =>
+        db.insert(S).values({ id: "rls-pirate", userId: B.userId, organizationId: B.org.id, expiresAt: demain }),
+      ),
+    );
+    // Membre retiré : sa session dans ce restaurant reste fermable, même s'il garde un accès ailleurs.
+    await db.insert(S).values({ id: "rls-parti", userId: B.userId, organizationId: A.org.id, expiresAt: demain });
+    const fermee = await withTenant(A.org.id, () => db.delete(S).where(eq(S.userId, B.userId)).returning({ id: S.id }));
+    expect(fermee.map((r) => r.id)).toEqual(["rls-parti"]);
+    // Sans organisation liée (connexion, planificateur) : tout reste visible.
+    expect((await db.select({ id: S.id }).from(S)).map((r) => r.id).sort()).toEqual(["rls-a", "rls-b"]);
+  });
+
+  it("session lue par son seul jeton : elle s'ouvre, se prolonge et se ferme même liée à un autre restaurant (assistance)", async () => {
+    // L'administrateur, chez le client B en assistance, garde sa propre session : A n'est pas un restaurant de B.
+    const { token } = await withTenant(B.org.id, () => createSession(A.userId, { ip: "192.0.2.9", userAgent: null }));
+    expect((await getSession(token))?.session.organizationId).toBe(A.org.id);
+    const fin = new Date(Date.now() + 3_600_000);
+    expect(await withTenant(B.org.id, () => keepAdminSessionUntil(token, fin))).toEqual(fin);
+    await withTenant(B.org.id, () => logout(token));
+    expect(await getSession(token)).toBeNull();
+    const fichier = await withTenant(B.org.id, () =>
+      createFileReadSession(A.userId, A.org.id, { ip: null, userAgent: null }),
+    );
+    expect(await getSession(fichier)).not.toBeNull();
+  });
+
+  it("page publique : deux restaurants du même nom ont chacun leur adresse, sans se voir (C13-219)", async () => {
+    await db.update(schema.establishments).set({ name: "Le Jumeau", city: "Lyon" });
+    const enLigne = (t: typeof A, establishmentId: string) =>
+      withTenant(t.org.id, () => setPublicPage(t.ctx, { establishmentId, enabled: true }));
+    expect((await enLigne(A, estA)).publicSlug).toBe("le-jumeau-lyon");
+    expect((await enLigne(B, estB)).publicSlug).toBe("le-jumeau-lyon-2");
+  });
+
+  it("inviter une adresse déjà prise ailleurs : refus clair, comme sur le site où ce compte est invisible (C13-218)", async () => {
+    const [b] = await db.select({ email: schema.users.email }).from(schema.users).where(eq(schema.users.id, B.userId));
+    // Le restaurant A ne voit pas ce compte…
+    expect(
+      await withTenant(A.org.id, () =>
+        db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.id, B.userId)),
+      ),
+    ).toEqual([]);
+    // … mais la réponse le dit, au lieu d'une panne ou de « rechargez la page ».
+    await expect(
+      withTenant(A.org.id, () =>
+        inviteMember(A.ctx, { name: "Bea", email: b!.email, role: "director", allEstablishments: true }),
+      ),
+    ).rejects.toThrow(/autre organisation/);
+    const { id } = await createEmployee(A.ctx, {
+      establishmentId: estA,
+      team: "Salle",
+      firstName: "Bea",
+      birthName: "Exemple",
+      email: b!.email,
+    });
+    await expect(withTenant(A.org.id, () => grantEmployeeAccess(A.ctx, id))).rejects.toThrow(/autre organisation/);
+    // Une adresse libre marche toujours, et la fiche d'un autre restaurant reste introuvable.
+    await db.update(schema.employees).set({ email: "bea-libre@test.local" }).where(eq(schema.employees.id, id));
+    expect((await withTenant(A.org.id, () => grantEmployeeAccess(A.ctx, id))).token).toBeTruthy();
+    await expect(withTenant(B.org.id, () => grantEmployeeAccess(B.ctx, id))).rejects.toThrow(/introuvable/);
   });
 
   it("interrupteur d'urgence ALTAIR_RLS=off : aucune isolation", async () => {

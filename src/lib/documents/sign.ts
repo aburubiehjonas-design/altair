@@ -45,6 +45,7 @@ const EVENT_LABEL: Record<string, string> = {
   signature: "Document signé",
   refus: "Signature refusée",
   annulation: "Demande annulée",
+  expiration: "Lien expiré sans signature",
 };
 export const signatureEventLabel = (e: string) => EVENT_LABEL[e] ?? e;
 
