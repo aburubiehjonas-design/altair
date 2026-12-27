@@ -196,7 +196,7 @@ const PHRASES: Record<string, string> = {
   "changer-un-salarie-de-restaurant":
     "il part travailler dans l'autre restaurant | muter un cuisinier | prêter un serveur à l'autre établissement | muter un serveur | il va travailler dans l'autre établissement | prêter un cuisinier à mon autre restaurant | transférer un employé | il travaille dans les deux restaurants",
   "envoyer-la-dpae":
-    "déclarer une embauche à l'urssaf | déclaration avant la prise de poste | déclarer un salarié à l'urssaf | déclaration avant embauche | j'ai oublié de déclarer un employé | déclarer un extra | la déclaration d'embauche est-elle partie | accusé de réception urssaf",
+    "l'urssaf refuse ma déclaration | dpae sans réponse | la dpae n'est pas passée | déclarer une embauche à l'urssaf | déclaration avant la prise de poste | déclarer un salarié à l'urssaf | déclaration avant embauche | j'ai oublié de déclarer un employé | déclarer un extra | la déclaration d'embauche est-elle partie | accusé de réception urssaf",
   "donner-un-acces-a-un-salarie":
     "montrer altair à mon équipe | expliquer l'appli à mes employés | il ne voit pas ses horaires sur son téléphone | mon serveur veut l'application | envoyer le lien à un employé | le salarié veut voir ses horaires sur son téléphone | compte pour un serveur | mon employé n'arrive pas à se connecter | code pour l'application planning | l'équipe doit installer l'appli | envoyer l'accès au nouveau | un serveur ne voit pas ses horaires | mon équipe ne trouve pas l'appli pour ses horaires | les jeunes veulent leurs horaires sur leur portable | envoyer un lien au salarié pour qu'il voie son planning | les salariés ne voient pas le planning | planning pas visible par les employés | un salarié a perdu son accès | mon employé n'arrive plus à entrer dans l'application | une employée ne voit pas son planning | mon équipe n'a pas l'application | il n'a pas reçu ses codes",
   "importer-son-equipe":
@@ -736,7 +736,7 @@ const PHRASES: Record<string, string> = {
   "comprendre-un-ecart-de-stock":
     "on me vole des bouteilles | il me manque des bouteilles | il manque des bouteilles de vin | il manque de la viande dans le stock | des bouteilles disparaissent | on me vole de l'alcool | mon stock ne correspond pas aux ventes | où part la marchandise",
   "importer-un-releve-de-banque":
-    "mettre mon relevé de banque | déposer le relevé bancaire | importer le fichier de la banque | relevé de compte",
+    "le solde de la banque ne tombe pas juste | le solde ne correspond pas à celui de la banque | il manque un relevé dans la banque | mettre mon relevé de banque | déposer le relevé bancaire | importer le fichier de la banque | relevé de compte",
   "publier-automatiquement-sur-google":
     "publier tout seul sur google | google se remplit tout seul | actualités google chaque semaine",
   "repondre-aux-anciens-avis":
@@ -762,7 +762,7 @@ const PHRASES: Record<string, string> = {
   "supprimer-un-compte-bancaire":
     "supprimer un compte bancaire et ses opérations | j'ai changé de banque | on est passé d'une banque à une autre | je suis passé à la bnp | je suis passé du crédit agricole à une autre banque | j'ai fermé mon compte en banque | enlever un compte bancaire | mauvais compte bancaire ajouté",
   "classer-la-banque-toute-seule":
-    "ajouter une règle automatique pour l'urssaf en banque | retirer une règle automatique de banque | ranger les lignes de la banque toutes seules | classer automatiquement les opérations | les prélèvements ne sont pas dans la bonne catégorie | catégoriser le relevé",
+    "règles toutes faites pour la banque | ajouter les règles courantes | ajouter une règle automatique pour l'urssaf en banque | retirer une règle automatique de banque | ranger les lignes de la banque toutes seules | classer automatiquement les opérations | les prélèvements ne sont pas dans la bonne catégorie | catégoriser le relevé",
   "ajouter-une-societe":
     "créer une nouvelle société dans mon compte | j'ai ouvert une deuxième société | j'ai créé une deuxième boîte | monter une autre boîte | ajouter une autre entreprise | mon nouveau restaurant est dans une autre société | créer une sarl dans altair",
   "noter-qui-detient-une-societe":
