@@ -587,6 +587,8 @@ export function EstablishmentEditForm({ establishment: e }: { establishment: Est
           idccOther: idccChoice(e.idcc) === "autre" ? e.idcc : "",
         })}
       />
+      {/* Le SIRET remplit le reste : il passe en premier, comme à la création (C07-153). */}
+      <IdentityFields key={e.idcc ?? ""} prefix="ee" values={e} />
       <div className="grid grid-cols-2 gap-3">
         <div>
           <Label htmlFor="ee-name" required>
@@ -643,7 +645,6 @@ export function EstablishmentEditForm({ establishment: e }: { establishment: Est
           <Input id="ee-tel" name="contactPhone" type="tel" maxLength={25} defaultValue={formatPhone(e.contactPhone)} />
         </div>
       </div>
-      <IdentityFields key={e.idcc ?? ""} prefix="ee" values={e} />
       <Button type="submit" size="sm" className="h-10! px-4! text-sm! max-sm:w-full" disabled={p}>
         {p ? "Enregistrement…" : "Enregistrer"}
       </Button>

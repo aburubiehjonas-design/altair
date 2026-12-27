@@ -85,7 +85,8 @@ describe("IA.LTAIR, tour 40", () => {
     async (q) => {
       const b = await dire(q);
       expect(b.titre).toBe("Température de cuisson");
-      expect(b.texte).not.toMatch(/\d °C/);
+      // La cuisson à cœur (Anses), et jamais les 4 °C où le produit se garde.
+      expect(b.texte.match(/\d+ °C/g)).toEqual(["70 °C"]);
     },
   );
 

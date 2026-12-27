@@ -6,6 +6,7 @@ import { and, eq, gte, inArray, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { jourParis } from "@/lib/format/date-heure";
 import { effectiveTrialEnd } from "@/lib/team/templates";
+import { extendTrial, PROTECTED_LEAVE, protectedLeave, type TrialExtension } from "@/lib/team/trial-extension";
 
 interface TrialContract {
   id: string;
@@ -48,6 +49,28 @@ export async function renewedTrialEnds(
     if (end) out.set(c.id, end);
   }
   return out;
+}
+
+/**
+ * Fin d'essai repoussée par les absences du salarié (C02-239), `trialEnd` : fin d'origine ou renouvelée ; `refused` : motif qui
+ * interdit de rompre l'essai le jour `on` (C02-240). Droits déjà vérifiés.
+ */
+export async function trialExtension(
+  organizationId: string,
+  c: { employeeId: string; startDate: string },
+  trialEnd: string,
+  on: string,
+  dbx: Pick<DB, "select"> = defaultDb,
+): Promise<{ longer: TrialExtension | null; refused: string | null }> {
+  const P = schema.planningAbsences;
+  const rows = await dbx
+    .select({ date: P.date, kind: P.kind, part: P.part })
+    .from(P)
+    .where(and(eq(P.organizationId, organizationId), eq(P.employeeId, c.employeeId), gte(P.date, c.startDate)));
+  return {
+    longer: extendTrial(c.startDate, trialEnd, rows),
+    refused: protectedLeave(rows, on) ? PROTECTED_LEAVE : null,
+  };
 }
 
 /**

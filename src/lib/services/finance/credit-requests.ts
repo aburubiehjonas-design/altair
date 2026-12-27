@@ -260,7 +260,9 @@ export async function createCreditRequest(ctx: AccessContext, input: CreditReque
         throw new CreditRequestError(
           `Ligne ${i + 1} : « ${l.label} » est suivi en ${units.get(l.itemId!)}, indiquez la quantité dans cette unité pour la retirer du stock.`,
         );
-    prices = await lastPricesUnchecked(ctx, [data.establishmentId], data.requestDate, ids, dbx);
+    prices = await lastPricesUnchecked(ctx, [data.establishmentId], data.requestDate, ids, dbx, {
+      currentUnit: true,
+    });
   }
   const year = data.requestDate.slice(0, 4);
   for (let attempt = 0; attempt < 5; attempt++) {

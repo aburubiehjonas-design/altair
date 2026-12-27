@@ -1,10 +1,10 @@
-import { and, eq, ne, isNull, sql, asc, inArray, gt, gte, lte, type SQL } from "drizzle-orm";
+import { and, eq, ne, isNull, sql, asc, inArray, gt, gte, lte, type SQL, type SQLWrapper } from "drizzle-orm";
 import { z } from "zod";
 import { schema, type DB, db as defaultDb } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { type Period, Money, priceChangePct } from "@/lib/finance";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { signed } from "@/lib/services/purchasing/purchases-commun";
+import { beforeUnitChange, signed } from "@/lib/services/purchasing/purchases-commun";
 
 /** Fenêtre de recherche des doublons de facture, en jours de part et d'autre de la date de la pièce. */
 export const DUPLICATE_WINDOW_DAYS = 7;
@@ -146,6 +146,9 @@ export async function priceHistory(ctx: AccessContext, itemId: string, dbx: DB =
     .where(and(eq(schema.purchaseItems.id, itemId), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
   if (!item) return null;
   const scope = ctx.establishmentIds;
+  // Prix au fût d'avant le passage au litre : une courbe de 51 € à 1,70 € annonçait une baisse de 97 % (CMD-323).
+  const convertedAt = sql`${item.unitConvertedAt?.toISOString() ?? null}::timestamptz`;
+  const oldUnit = (day: SQLWrapper, savedAt: SQLWrapper) => beforeUnitChange(convertedAt, day, savedAt);
   const rows = await dbx
     .select({
       date: schema.purchaseInvoices.invoiceDate,
@@ -154,6 +157,7 @@ export async function priceHistory(ctx: AccessContext, itemId: string, dbx: DB =
       invoiceId: schema.purchaseInvoices.id,
       invoiceNumber: schema.purchaseInvoices.invoiceNumber,
       establishment: schema.establishments.name,
+      oldUnit: oldUnit(schema.purchaseInvoices.invoiceDate, schema.purchaseInvoiceLines.createdAt),
     })
     .from(schema.purchaseInvoiceLines)
     .innerJoin(schema.purchaseInvoices, eq(schema.purchaseInvoices.id, schema.purchaseInvoiceLines.invoiceId))
@@ -187,6 +191,7 @@ export async function priceHistory(ctx: AccessContext, itemId: string, dbx: DB =
       invoiceId: O.id,
       invoiceNumber: O.number,
       establishment: schema.establishments.name,
+      oldUnit: oldUnit(O.receivedDate, O.updatedAt),
     })
     .from(OL)
     .innerJoin(O, eq(O.id, OL.orderId))
@@ -214,6 +219,10 @@ export async function priceHistory(ctx: AccessContext, itemId: string, dbx: DB =
       invoiceId: P.recordId,
       invoiceNumber: R.number,
       establishment: schema.establishments.name,
+      // Recalculés dans l'unité du produit à chaque lecture de Pennylane.
+      oldUnit: item.unitConvertedAt
+        ? sql<boolean>`${P.createdAt} < ${item.unitConvertedAt.toISOString()}::timestamptz`
+        : sql<boolean>`false`,
     })
     .from(P)
     .innerJoin(R, eq(R.id, P.recordId))
@@ -237,11 +246,12 @@ export async function priceHistory(ctx: AccessContext, itemId: string, dbx: DB =
       source: "pennylane" as const,
     })),
   ].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-  const points = all.map((r, i, rows) => ({
+  const kept = all.filter((r) => !r.oldUnit);
+  const points = kept.map(({ oldUnit: _, ...r }, i, rows) => ({
     ...r,
     changePct: i > 0 ? (priceChangePct(rows[i - 1]!.unitPriceHt, r.unitPriceHt)?.toFixed(1) ?? null) : null,
   }));
-  return { item, points };
+  return { item, points, beforeUnitChange: all.length - kept.length };
 }
 
 /**
@@ -275,23 +285,31 @@ export async function listTrackedItems(ctx: AccessContext, dbx: DB = defaultDb) 
     with releves as (
       select l.item_id, o.received_date as date, l.received_unit_price_ht as price, s.name as supplier, 0 as rang, l.created_at
       from purchase_order_lines l
+      join purchase_items i on i.id = l.item_id
       join purchase_orders o on o.id = l.order_id
       join suppliers s on s.id = o.supplier_id
       where o.organization_id = ${ctx.organizationId} and o.status = 'received' and o.received_date is not null
         and l.received_quantity > 0 and l.received_unit_price_ht > 0 ${within(sql`o.establishment_id`)}
         and not exists (select 1 from purchase_invoices f where f.purchase_order_id = o.id and f.cancelled_at is null
           and f.kind = 'invoice')
+        -- Prix au fût d'avant le passage au litre : comparé au prix du litre, il annonçait « −97 % » (CMD-323).
+        and not ${beforeUnitChange(sql`i.unit_converted_at`, sql`o.received_date`, sql`o.updated_at`)}
       union all
       select l.item_id, f.invoice_date, l.unit_price_ht, s.name, 1, l.created_at
       from purchase_invoice_lines l
       join purchase_invoices f on f.id = l.invoice_id
       join suppliers s on s.id = f.supplier_id
+      join purchase_items i on i.id = l.item_id
       where f.organization_id = ${ctx.organizationId} and f.cancelled_at is null and f.kind = 'invoice'
         and l.item_id is not null and l.unit_price_ht > 0 ${within(sql`f.establishment_id`)}
+        and not ${beforeUnitChange(sql`i.unit_converted_at`, sql`f.invoice_date`, sql`l.created_at`)}
       union all
       select p.item_id, p.invoice_date, p.unit_price_ht, coalesce(p.supplier_name, 'Facture Pennylane'), 2, p.created_at
       from pennylane_item_prices p
+      join purchase_items i on i.id = p.item_id
       where p.organization_id = ${ctx.organizationId} and p.unit_price_ht > 0 ${within(sql`p.establishment_id`)}
+        -- Prix recalculés dans l'unité du produit à chaque lecture de Pennylane : seuls ceux d'avant le changement sont faux.
+        and (i.unit_converted_at is null or p.created_at >= i.unit_converted_at)
     ), ordre as (
       -- Le relevé précédent est la ligne suivante du même tri : le chercher par une seconde lecture des relevés coûtait
       -- (articles × relevés), 80 ms pour 95 articles et 13 000 livraisons.

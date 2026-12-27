@@ -410,22 +410,21 @@ export async function stockRotation(
   };
 }
 
-/** Inventaires validés d'un établissement (sélecteurs de la page des écarts), du plus récent au plus ancien. */
 /**
- * Restaurant montré quand personne n'en a choisi : le premier qui a assez d'inventaires validés (deux pour comparer, un pour le
- * stock), sinon le premier de la liste. Les pages s'ouvraient vides alors qu'un autre restaurant avait ses inventaires (C03-306).
+ * Restaurant montré quand personne n'en a choisi : le premier qui a deux inventaires validés, sinon le premier qui en a un, sinon
+ * le premier de la liste (C03-306). La même règle pour toutes les pages du stock : avec « deux » ici et « un » là, elles
+ * s'ouvraient encore sur deux restaurants (C03-321).
  */
 export async function comparableEstablishment(
   ctx: AccessContext,
   establishmentIds: readonly string[],
-  inventories: 1 | 2 = 2,
   dbx: DB = defaultDb,
 ): Promise<string | undefined> {
   assertPermission(ctx, "stock.view");
   if (establishmentIds.length < 2) return establishmentIds[0];
   const I = schema.inventories;
   const rows = await dbx
-    .select({ id: I.establishmentId })
+    .select({ id: I.establishmentId, n: sql<number>`count(distinct ${I.countDate})::int` })
     .from(I)
     .where(
       and(
@@ -434,12 +433,13 @@ export async function comparableEstablishment(
         eq(I.status, "validated"),
       ),
     )
-    .groupBy(I.establishmentId)
-    .having(sql`count(distinct ${I.countDate}) >= ${inventories}`);
-  const ready = new Set(rows.map((r) => r.id));
-  return establishmentIds.find((id) => ready.has(id)) ?? establishmentIds[0];
+    .groupBy(I.establishmentId);
+  const count = new Map(rows.map((r) => [r.id, r.n]));
+  const withAtLeast = (n: number) => establishmentIds.find((id) => (count.get(id) ?? 0) >= n);
+  return withAtLeast(2) ?? withAtLeast(1) ?? establishmentIds[0];
 }
 
+/** Inventaires validés d'un établissement (sélecteurs de la page des écarts), du plus récent au plus ancien. */
 export async function validatedInventories(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.view");
   await requireEstablishment(ctx, establishmentId, dbx);

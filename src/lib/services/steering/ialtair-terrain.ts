@@ -1622,7 +1622,10 @@ const DOCUMENT_NOMME =
   /(?<= |^)(assurances?|bail|licences?|kbis|extincteurs?|hotte|ramonage|securite|deratisation|sacem|duerp|terrasse|gaz|electricite)(?= |$)/;
 const ACCENTS: Readonly<Record<string, string>> = {
   deratisation: "dératisation",
+  duerp: "DUERP",
   electricite: "électricité",
+  kbis: "Kbis",
+  sacem: "Sacem",
   securite: "sécurité",
 };
 export const documents: Reponseur = async (d) => {
@@ -1652,7 +1655,7 @@ const papiers: Reponseur = async (d) => {
     : [];
   if (nomme && siens.length)
     return blocChiffres("documents", d, null, {
-      titre: `Documents : ${nomme}`,
+      titre: `Documents : ${ACCENTS[nomme] ?? nomme}`,
       texte: siens.every(({ x }) => x.state === "pret")
         ? `${siens.length > 1 ? "Ces documents sont prêts" : "Ce document est prêt"} pour un contrôle.`
         : `${pluriel(siens.filter(({ x }) => x.state !== "pret").length, "document")} à compléter ou à vérifier sur ${siens.length}.`,

@@ -33,7 +33,7 @@ export async function uploadTramesAction(_p: FormState, f: FormData): Promise<Fo
     const replaced = r.saved.filter((x) => x.replaced).length;
     const ok = `${r.saved.length} trame${r.saved.length > 1 ? "s" : ""} enregistrée${r.saved.length > 1 ? "s" : ""}${replaced ? `, dont ${pluriel(replaced, "remplacée")}` : ""}.`;
     const ko = r.rejected.length
-      ? ` Refusé : ${r.rejected.map((x) => `${x.fileName} (${x.reason})`).join(" ; ")}.`
+      ? ` Refusé : ${r.rejected.map((x) => `${x.fileName} (${x.reason.replace(/\.$/, "")})`).join(" ; ")}.`
       : "";
     return { status: r.saved.length ? "success" : "error", message: `${ok}${ko}`.slice(0, 1500) };
   } catch (e) {

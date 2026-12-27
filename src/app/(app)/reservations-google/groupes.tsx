@@ -13,7 +13,7 @@ const DAY = dateFr({ timeZone: "UTC", weekday: "short", day: "numeric", month: "
 
 const line = (r: GroupShortfall) =>
   !r.people
-    ? `groupe annulé, ${r.target} places peuvent revenir`
+    ? `groupe annulé, ${pluriel(r.target, "place peut revenir", "places peuvent revenir")}`
     : `${pluriel(r.people, "personne")} en groupe${r.option === r.people ? " (en option)" : r.option ? ` (dont ${r.option} en option)` : ""}, ${pluriel(r.places, "place proposée", "places proposées")} : ${
         r.target ? `en garder ${r.target}` : "fermer ce service en ligne"
       }`;

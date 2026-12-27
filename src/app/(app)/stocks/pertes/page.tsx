@@ -83,7 +83,7 @@ export default async function LossesPage({
   const shown = rows.slice((page - 1) * PAGE, page * PAGE);
   return (
     <>
-      <ModuleHeader title="Déclarations">
+      <ModuleHeader title="Déclarations" back={hasPermission(s.ctx, "purchases.view") ? undefined : null}>
         {canManage && items.length > 0 && scope.establishments.length > 0 && (
           <ModalButton
             label="Nouvelle déclaration"

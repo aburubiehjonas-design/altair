@@ -340,7 +340,7 @@ export const reservations = pgTable(
 );
 
 /**
- * Tables attribuées à une réservation, sur un créneau [starts_at, ends_at).
+ * Tables attribuées à une réservation, sur un créneau (début compris, fin non comprise).
  * Contrainte d'exclusion (migration) : une table ne peut pas être occupée deux fois au même moment
  * tant que l'attribution n'est pas libérée (annulation, no-show, départ).
  */
@@ -1737,12 +1737,20 @@ export const socialPosts = pgTable(
     publishedAt: timestamp("published_at", { withTimezone: true }),
     attempts: integer("attempts").notNull().default(0),
     lastError: text("last_error"),
-    /** Identifiants et liens rendus par Meta, par réseau ; `at` : heure d'un envoi en cours, noté avant l'appel (C12-051) ; `prete` : vidéo Facebook relue et visible (tour 82). */
+    /** Identifiants et liens rendus par Meta, par réseau ; `at` : heure d'un envoi en cours, noté avant l'appel (C12-051) ; `prete` : vidéo Facebook relue et visible (tour 82) ; `retiree` : heure où le réseau ne la connaissait plus (tour 92). */
     external: jsonb("external")
       .$type<
         Record<
           string,
-          { id: string; permalink?: string | null; at?: string; legende?: string; compte?: string; prete?: boolean }
+          {
+            id: string;
+            permalink?: string | null;
+            at?: string;
+            legende?: string;
+            compte?: string;
+            prete?: boolean;
+            retiree?: string;
+          }
         >
       >()
       .notNull()

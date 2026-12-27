@@ -147,6 +147,27 @@ describe("commentaires (v0.699)", () => {
     expect(audit).toHaveLength(1);
   });
 
+  it("question posée juste après notre réponse : une deuxième réponse peut partir (tour 89)", async () => {
+    const c = { id: "17800000000888", text: "Ouvert samedi ?", username: "ana", timestamp: "2026-12-19T10:00:00+0000" };
+    const replies: { username: string; text: string; timestamp: string }[] = [];
+    let sent = 0;
+    const f: MetaFetcher = async (_url, init) => ({
+      status: 200,
+      text: async () =>
+        JSON.stringify(
+          init.method === "POST" ? { id: `1799${++sent}` } : { data: [{ ...c, replies: { data: replies } }] },
+        ),
+    });
+    const go = (message: string) =>
+      replyToPostComment(A.ctx, { postId: post, network: "instagram", commentId: c.id, message }, db, f);
+    await go("Oui !");
+    replies.push({ username: "altair_test", text: "Oui !", timestamp: new Date(Date.now() - 1000).toISOString() });
+    await expect(go("Oui, oui !")).rejects.toThrow(/déjà une réponse/);
+    replies.push({ username: "ana", text: "Et dimanche ?", timestamp: new Date(Date.now() + 1000).toISOString() });
+    await go("Dimanche aussi.");
+    expect(sent).toBe(2);
+  });
+
   it("ne répond jamais deux fois au même commentaire (déjà répondu par la page)", async () => {
     const done = (await listRecentComments(A.ctx, est, "instagram", NOW))!.posts[0]!.comments.find((c) => c.answered)!;
     await expect(

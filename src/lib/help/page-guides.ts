@@ -5,6 +5,56 @@
  * aucun, la règle générale reprend.
  */
 export const PAGE_GUIDES: Record<string, readonly string[]> = {
+  "/achats/catalogue": [
+    "passer-une-commande",
+    "donner-un-prix-a-un-produit",
+    "comparer-les-prix",
+    "programmer-une-commande-habituelle",
+  ],
+  "/achats/mercuriales": [
+    "comparer-les-prix",
+    "importer-une-mercuriale",
+    "mettre-la-tva-des-produits",
+    "masquer-un-produit-dun-fournisseur",
+    "supprimer-les-prix-dun-fournisseur",
+  ],
+  "/banque/comptes": ["classer-la-banque-toute-seule", "importer-un-releve-de-banque", "supprimer-un-compte-bancaire"],
+  "/banque/releves": ["importer-un-releve-de-banque", "suivre-la-tresorerie"],
+  "/banque/operations/[id]": ["rapprocher-une-facture-de-la-banque", "classer-la-banque-toute-seule"],
+  "/finance/charges": ["ajouter-une-charge-fixe", "retirer-une-charge", "arreter-une-charge-fixe"],
+  "/finance/resultat": [
+    "savoir-si-je-gagne-de-largent",
+    "completer-une-donnee-manquante",
+    "trouver-les-livraisons-sans-facture",
+  ],
+  "/finance/comptable/ecritures": ["telecharger-le-fec", "comparer-avec-le-comptable"],
+  "/fournisseurs/[id]": [
+    "changer-la-fiche-dun-fournisseur",
+    "passer-une-commande",
+    "voir-ses-depenses-par-fournisseur",
+    "archiver-un-fournisseur",
+  ],
+  "/fournisseurs/[id]/tarifs": ["importer-une-mercuriale", "comparer-les-prix", "donner-un-prix-a-un-produit"],
+  "/haccp/archives": ["preparer-un-controle-dhygiene"],
+  "/haccp/receptions": ["controler-une-livraison", "corriger-une-livraison-controlee"],
+  "/haccp/temperatures": ["relever-les-temperatures", "annuler-un-releve-faux"],
+  "/marketing": ["envoyer-une-newsletter", "savoir-si-un-email-est-parti", "renvoyer-une-newsletter-pas-partie"],
+  "/menus/[id]/fabrication": ["suivre-une-fiche-de-fabrication", "preparer-la-mise-en-place"],
+  "/pointeuse/paie": ["envoyer-la-paie-a-la-comptable", "corriger-un-pointage", "noter-une-saisie-sur-salaire"],
+  "/reputation/fiche": [
+    "changer-ses-horaires-google",
+    "obtenir-plus-davis",
+    "repondre-a-un-avis",
+    "relier-google-et-les-reseaux",
+  ],
+  "/stocks/transferts": ["transferer-un-produit", "annuler-un-transfert"],
+  "/administratif/pannes": [
+    "suivre-une-panne",
+    "signaler-une-panne",
+    "prevoir-lentretien-dun-equipement",
+    "appeler-le-depanneur",
+    "rouvrir-une-panne",
+  ],
   "/achats/accueil": [
     "passer-une-commande",
     "recevoir-une-livraison",
@@ -64,7 +114,11 @@ export const PAGE_GUIDES: Record<string, readonly string[]> = {
   "/administration/modules": ["afficher-ou-masquer-un-module", "trouver-une-page"],
   "/administration/journal": ["savoir-qui-a-fait-un-changement", "telecharger-ses-donnees"],
   "/administration/membres/[id]": ["changer-les-acces-dun-collegue", "retirer-un-acces", "renvoyer-une-invitation"],
-  "/administration/societes/[id]/supprimer": ["supprimer-un-restaurant", "telecharger-ses-donnees"],
+  "/administration/societes/[id]/supprimer": [
+    "supprimer-une-societe",
+    "supprimer-un-restaurant",
+    "telecharger-ses-donnees",
+  ],
   "/banque/mouvements": ["rapprocher-une-facture-de-la-banque", "suivre-la-tresorerie"],
   "/banque/mouvements/[id]": ["rapprocher-une-facture-de-la-banque", "suivre-la-tresorerie"],
   "/equipe": [
@@ -127,11 +181,12 @@ export const PAGE_GUIDES: Record<string, readonly string[]> = {
   ],
   "/mon-planning/compte": [
     "changer-mon-mot-de-passe",
+    "changer-ma-photo-de-profil",
     "me-deconnecter",
-    "telecharger-ce-qualtair-sait-de-moi",
+    "telecharger-mes-donnees",
     "supprimer-mon-compte",
   ],
-  "/mon-planning/compte/appareils": ["me-deconnecter", "changer-mon-mot-de-passe"],
+  "/mon-planning/compte/appareils": ["deconnecter-mon-telephone-perdu", "me-deconnecter", "changer-mon-mot-de-passe"],
   "/mon-planning/documents": [
     "trouver-ma-fiche-de-paie",
     "envoyer-mon-arret-maladie",

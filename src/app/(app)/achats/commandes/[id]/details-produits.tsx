@@ -2,7 +2,13 @@
 import { PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
 import { unitCount } from "@/lib/format/quantite";
 import { Money, formatEUR, formatUnitPrice } from "@/lib/finance";
-import { PRICE_TO_CONFIRM, isUnpriced, unpricedInTotal } from "@/lib/purchasing/unpriced-note";
+import {
+  PRICE_TO_CONFIRM,
+  isUnpriced,
+  unpricedInTotal,
+  unpricedLines,
+  unpricedShort,
+} from "@/lib/purchasing/unpriced-note";
 import { tableClass } from "@/components/ui/primitives";
 import type { OrderView } from "./view-data";
 
@@ -73,6 +79,10 @@ export function ProduitsCommandes({ v }: { v: OrderView }) {
 
 export function TotauxCommande({ v }: { v: OrderView }) {
   const { vat, manager, o, lines } = v;
+  const stillUnknown = unpricedLines(
+    lines.map((l) => l.line),
+    true,
+  );
   const without = unpricedInTotal(lines.map((l) => l.line.unitPriceHt));
   return (
     <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
@@ -117,7 +127,12 @@ export function TotauxCommande({ v }: { v: OrderView }) {
       {o.receivedHt && (
         <>
           <dt className="font-semibold">Livré HT (hors frais)</dt>
-          <dd className="num text-right font-semibold">{formatEUR(Money.of(o.receivedHt))}</dd>
+          <dd className="num text-right font-semibold">
+            {formatEUR(Money.of(o.receivedHt))}
+            {stillUnknown > 0 && (
+              <span className="block text-xs font-normal text-warning">{unpricedShort(stillUnknown)}</span>
+            )}
+          </dd>
         </>
       )}
     </dl>

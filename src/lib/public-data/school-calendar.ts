@@ -11,6 +11,7 @@
  *  - population « Enseignants » ignorée (dates des élèves).
  * Converties ainsi, les années 2026-2027 et 2027-2028 redonnent exactement la table intégrée (test unitaire).
  */
+import { formatDiffere } from "@/lib/format/format-differe";
 import { easterSunday, type SchoolZone } from "@/lib/forecast/calendar";
 
 export const SCHOOL_CALENDAR_API =
@@ -36,7 +37,7 @@ export function schoolCalendarUrl(): string {
   return `${SCHOOL_CALENDAR_API}?${q.toString()}`;
 }
 
-const PARIS = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" });
+const PARIS = formatDiffere("en-CA", { timeZone: "Europe/Paris" });
 /** Jour de Paris (AAAA-MM-JJ) d'un horodatage ISO ; null si illisible. */
 export function parisDay(isoTs: string | null | undefined): string | null {
   const t = Date.parse(isoTs ?? "");

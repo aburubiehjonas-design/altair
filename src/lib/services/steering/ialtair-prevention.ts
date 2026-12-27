@@ -27,10 +27,13 @@ const SECOURISTES = lire("secouristes?|sst");
 const FORMATIONS = lire(
   "(?:formations?|formee?s?) (?:\\w+ ){0,4}(?:incendie|secours|securite|evacuation|electriques?|secourisme)|habilitations? electriques?",
 );
+const A_REFAIRE = lire("qui (?:doit|doivent) (?:re\\w+)|(?:a|en) (?:renouveler|retard)|perimee?s?|expiree?s?");
 const HYGIENE = lire("hygiene|haccp|alimentaire|sanitaire");
 
 /** La question porte sur l'état du document unique, ou sur les personnes formées ; `null` pour tout le reste. */
 export function preventionDemandee(texte: string): "duerp" | "secouristes" | "formations" | null {
+  // « Qui doit repasser la formation incendie ? » : ce qui est à renouveler, et non la règle.
+  if (FORMATIONS.test(texte) && A_REFAIRE.test(texte) && !HYGIENE.test(texte)) return "formations";
   if (REGLE.test(texte)) return null;
   if (ACTIONS.test(texte) || (DUERP.test(texte) && ETAT.test(texte))) return "duerp";
   if (SECOURISTES.test(texte)) return "secouristes";

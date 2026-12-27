@@ -64,6 +64,7 @@ describe("fin de mois : comparaison avec la version envoyée", () => {
 describe("fin de mois : contrôle avant l'envoi", () => {
   const base = {
     establishmentId: "e1",
+    month: "2026-11",
     plannedOnly: [],
     pendingClock: 0,
     noShows: [],
@@ -75,6 +76,54 @@ describe("fin de mois : contrôle avant l'envoi", () => {
     exits: [],
   };
   it("rien à signaler", () => expect(monthChecks(base)).toEqual([]));
+  it("les liens ouvrent le mois contrôlé, au premier jour à regarder (C12-210)", () => {
+    const eva = { id: "a", name: "Eva" };
+    const links = Object.fromEntries(
+      monthChecks({
+        ...base,
+        plannedOnly: [
+          { name: "Eva", days: 2, first: "2026-11-14" },
+          { name: "Léo", days: 1, first: "2026-11-03" },
+          { name: "Max", days: 0 },
+        ],
+        pendingClock: 1,
+        firstPending: "2026-11-09",
+        noShows: [{ name: "Eva", count: 1, first: "2026-11-20" }],
+        mixedWeeks: [{ name: "Eva", days: ["2026-11-09"] }],
+        idle: [eva, { id: "b", name: "Léo" }],
+        sickness: [{ name: "Eva", days: 2 }],
+        transportPending: [eva],
+        transportMissing: [eva],
+        transportTwice: [eva, { id: "b", name: "Léo" }],
+        overtimeYear: [{ ...eva, hours: 320 }],
+      }).map((c) => [c.key, c.href]),
+    );
+    expect(links).toMatchObject({
+      planning: "/pointeuse/emargement?e=e1&d=2026-11-03",
+      pointages: "/pointeuse?e=e1&d=2026-11-09",
+      injustifiees: "/pointeuse/emargement?e=e1&d=2026-11-20",
+      "avenant-semaine": "/pointeuse/paie?e=e1&m=2026-11",
+      "sans-activite": "/planning?e=e1&vue=mois&mois=2026-11",
+      arrets: "/rh/absences?e=e1&mois=2026-11",
+      transport_a_verifier: "/rh/transports?e=e1&mois=2026-11",
+      transport_manquant: "/rh/transports?e=e1&mois=2026-11",
+      transport_double: "/equipe",
+      contingent: "/rh/bande-heures?e=e1&annee=2026",
+    });
+  });
+  it("plus de six personnes au-dessus d'un seuil : les autres sont comptées (C12-211)", () => {
+    const people = Array.from({ length: 8 }, (_, k) => ({ id: `p${k}`, name: `P${k}` }));
+    const c = monthChecks({
+      ...base,
+      extrasDays: people.map((p) => ({ ...p, days: 55 })),
+      overtimeYear: people.map((p) => ({ ...p, hours: 320 })),
+    });
+    expect(c.map((x) => x.key)).toEqual(["extras", "contingent"]);
+    for (const x of c) {
+      expect(x.detail).toContain("P5");
+      expect(x.detail).toContain("et 2 autres");
+    }
+  });
   it("rouge d'abord, puis orange, puis bleu, avec un lien utile", () => {
     const c = monthChecks({
       ...base,

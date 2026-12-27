@@ -12,11 +12,12 @@ import {
   UserRound,
 } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { GLOSSARY, HELP_AREAS, guidesForPage, termsForPage } from "@/lib/help";
+import { GLOSSARY, HELP_AREAS, guidesForPage, moreForPage, termsForPage } from "@/lib/help";
 import { guidesOf } from "@/lib/help/access";
 import { EDITOR } from "@/lib/site/legal";
 import { Fold } from "@/components/help/fold";
 import { GuideList } from "@/components/help/guide-list";
+import { pluriel } from "@/lib/format/pluriel";
 import { TermText } from "@/components/help/steps";
 import { Card, CardTitle, buttonClass } from "@/components/ui/primitives";
 import { menuCategories } from "../menu-categories";
@@ -33,6 +34,7 @@ type Accueil = {
 
 export function AccueilAide({ s, from, ask, search, guides, categories }: Accueil) {
   const here = from ? guidesForPage(from, guides) : [];
+  const more = from && here.length ? moreForPage(from, guides, here) : [];
   const words = from ? termsForPage(from) : [];
   // Un module : ses guides, et son lien. Un module ouvert mais sans guide pour ce rôle garde son lien.
   const areas = HELP_AREAS.filter((a) => a.code !== "depart")
@@ -49,6 +51,13 @@ export function AccueilAide({ s, from, ask, search, guides, categories }: Accuei
           <Card data-aide-ici className="border-accent/40">
             <CardTitle>Sur la page où vous étiez</CardTitle>
             <GuideList guides={here} />
+            {more.length > 0 && (
+              <div className="border-t border-border" data-aide-suite>
+                <Fold title={`${pluriel(more.length, "autre geste", "autres gestes")} sur cette page`}>
+                  <GuideList guides={more} columns />
+                </Fold>
+              </div>
+            )}
             {words.length > 0 && (
               <div className="mt-2 divide-y divide-border border-t border-border">
                 {words.map((t) => (

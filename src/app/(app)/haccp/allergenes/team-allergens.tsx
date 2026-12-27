@@ -1,4 +1,5 @@
 "use client";
+import { rangerParNom } from "@/lib/format/ordre";
 import { trouveMots } from "@/lib/format/sans-accent";
 import { useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
@@ -28,10 +29,7 @@ export function TeamAllergens({ dishes }: { dishes: Dish[] }) {
   const [q, setQ] = useState("");
   const toggle = (c: AllergenCode) => setAvoid((s) => (s.includes(c) ? s.filter((x) => x !== c) : [...s, c]));
   // Rangés une seule fois par nom : un allergène touché ne fait plus que regrouper les réponses (C11-134).
-  const parNom = useMemo(() => {
-    const nom = new Intl.Collator("fr");
-    return [...dishes].sort((a, b) => nom.compare(a.name, b.name));
-  }, [dishes]);
+  const parNom = useMemo(() => rangerParNom(dishes, (d) => d.name), [dishes]);
   const list = useMemo(() => parNom.filter((d) => trouveMots(d.name, q)), [parNom, q]);
   const courses = useMemo(() => {
     const montres = new Set(list.map((d) => d.courseLabel));

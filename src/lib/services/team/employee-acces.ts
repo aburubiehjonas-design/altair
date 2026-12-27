@@ -44,6 +44,8 @@ export async function employeeAccess(ctx: AccessContext, employeeId: string, dbx
       lastLoginAt: schema.users.lastLoginAt,
       disabledAt: schema.users.disabledAt,
       createdBy: schema.users.createdByOrganizationId,
+      passwordChangedAt: schema.users.passwordChangedAt,
+      passwordMustChange: schema.users.passwordMustChange,
     })
     .from(schema.users)
     .where(eq(schema.users.id, e.userId));
@@ -73,6 +75,7 @@ export async function employeeAccess(ctx: AccessContext, employeeId: string, dbx
     )
     .orderBy(desc(schema.accountInvites.createdAt))
     .limit(1);
+  const fiche = e.email?.trim().toLowerCase() ?? null;
   return {
     linked: true as const,
     email: u?.email ?? e.email,
@@ -83,8 +86,17 @@ export async function employeeAccess(ctx: AccessContext, employeeId: string, dbx
     /** Fin de la dernière invitation jamais ouverte, dépassée ou non : l'écran dit quand il faut la renvoyer (C07-069). */
     inviteUntil: inv?.expiresAt ?? null,
     shared,
+    /** L'e-mail de la fiche a changé depuis : ouvrir l'accès crée un compte à cette adresse (tour 95). */
+    newAccountFor:
+      fiche && u0 && fiche !== u0.email.toLowerCase() && !(m && (shared || !isAccessKind(m.role) || dejaServi(u0)))
+        ? fiche
+        : null,
   };
 }
+
+/** Compte que son titulaire a déjà ouvert : connecté au moins une fois, ou mot de passe choisi par lui. */
+const dejaServi = (u: { lastLoginAt: Date | null; passwordChangedAt: Date | null; passwordMustChange: boolean }) =>
+  !!u.lastLoginAt || (!!u.passwordChangedAt && !u.passwordMustChange);
 
 /**
  * Ouvre l'accès du salarié : compte (créé si besoin, rôle « Employé » limité à son établissement), lien avec la fiche,
@@ -215,6 +227,46 @@ export async function grantEmployeeAccess(
         .where(eq(schema.users.id, e.userId));
       if (old && !isErasedEmail(old.email)) throw new SpaceError("La fiche est déjà reliée à un autre compte.");
     }
+    // E-mail de la fiche changé, sans compte à la nouvelle adresse (tour 95). Un accès dont le salarié se sert déjà continue
+    // sur son compte : un second compte lui faisait perdre Mon espace. Une invitation partie à une mauvaise adresse est
+    // remplacée : l'ancien compte restait membre et son lien ouvrait encore l'accès à qui le recevait.
+    let remplace = false;
+    if (!u && e.userId) {
+      const [old] = await tx
+        .select(userColumns)
+        .from(schema.users)
+        .where(eq(schema.users.id, e.userId))
+        .for("no key update");
+      const [mo] = await tx
+        .select()
+        .from(schema.memberships)
+        .where(and(eq(schema.memberships.userId, e.userId), eq(schema.memberships.organizationId, ctx.organizationId)))
+        .for("update");
+      if (old && mo && !isErasedEmail(old.email)) {
+        const ailleurs =
+          old.createdByOrganizationId !== ctx.organizationId &&
+          (await hasMembershipOutside(tx, old.id, ctx.organizationId));
+        if (!isAccessKind(mo.role) || ailleurs || dejaServi(old)) u = old;
+        else {
+          assertPartsShown(mo, shown);
+          assertCanGive(ctx, effectivePermissions(mo.role, mo.permissionsAdded, mo.permissionsRemoved));
+          remplace = true;
+          await tx.delete(schema.memberships).where(eq(schema.memberships.id, mo.id));
+          await closeInvites(tx, old.id, ctx.organizationId);
+          await tx
+            .delete(schema.sessions)
+            .where(and(eq(schema.sessions.userId, old.id), eq(schema.sessions.organizationId, ctx.organizationId)));
+          await writeAudit(tx, {
+            organizationId: ctx.organizationId,
+            userId: ctx.userId,
+            action: "employee.access_revoke",
+            entityType: "employee",
+            entityId: e.id,
+            after: { userId: old.id, reason: "email_corrige" },
+          });
+        }
+      }
+    }
     const created = !u;
     if (!u) {
       u = await insertUser(tx, {
@@ -231,7 +283,7 @@ export async function grantEmployeeAccess(
       .from(schema.memberships)
       .where(and(eq(schema.memberships.userId, user.id), eq(schema.memberships.organizationId, ctx.organizationId)))
       .for("update");
-    assertPartsShown(m, shown);
+    if (!remplace) assertPartsShown(m, shown);
     // Accès ajoutés (un e-mail d'installation chacun, v0.256) : tous pour un nouveau membre, les nouveaux pour un salarié déjà relié.
     const newParts = !m ? parts : isAccessKind(m.role) ? addedParts(partsOfMembership(m) ?? [], parts) : [];
     // Pas encore membre : compte d'une autre organisation refusé ; compte jamais utilisé repris par cette organisation.

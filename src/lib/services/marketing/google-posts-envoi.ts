@@ -119,6 +119,7 @@ export async function publishDueGooglePosts(
         establishmentId: P.establishmentId,
         status: P.status,
         lastError: P.lastError,
+        updatedAt: P.updatedAt,
       },
     })
     .from(P)
@@ -149,7 +150,7 @@ export async function publishDueGooglePosts(
     for (const [establishmentId, list] of byEst) {
       const loc = locationOf(await establishmentConnection(organizationId, establishmentId, dbx));
       const wait = async (p: Due, msg: string) => {
-        if (p.status === "publishing") return;
+        if (p.status === "publishing") return giveUpUnverified(p, now, dbx);
         if (p.lastError !== msg)
           await dbx
             .update(P)
@@ -208,6 +209,44 @@ const sameText = (a: string | null | undefined, b: string) => {
   return n(a ?? "") === n(b);
 };
 
+/**
+ * Envoi interrompu que Google ne laisse pas vérifier (droits retirés, fiche introuvable, compte à relier) : après un jour,
+ * l'actualité n'est plus « en cours » sans fin. ALTAIR ne la renvoie pas et dit de regarder la fiche : elle y est peut-être.
+ */
+async function giveUpUnverified(
+  p: Pick<DuePost, "id" | "organizationId" | "establishmentId" | "updatedAt">,
+  now: Date,
+  dbx: DB,
+) {
+  if (now.getTime() - p.updatedAt.getTime() < MAX_LATE_HOURS * 3_600_000) return;
+  const reason =
+    "Envoi interrompu, et Google ne laisse pas vérifier si l'actualité est en ligne : regardez votre fiche Google avant de la refaire.";
+  await dbx.transaction(async (tx) => {
+    const done = await tx
+      .update(P)
+      .set({ status: "expire", nextAttemptAt: null, lastError: reason, updatedAt: now })
+      .where(and(eq(P.id, p.id), eq(P.status, "publishing"), eq(P.updatedAt, p.updatedAt)))
+      .returning({ id: P.id });
+    if (!done.length) return;
+    await writeAudit(tx, {
+      organizationId: p.organizationId,
+      userId: null,
+      action: "google_post.expire",
+      entityType: "google_post",
+      entityId: p.id,
+      after: { status: "expire", from: "publishing", reason: "unchecked" },
+    });
+    await alert(
+      tx,
+      p.organizationId,
+      p.establishmentId,
+      "Actualité Google à vérifier sur votre fiche",
+      reason,
+      `/reputation/actualites/${p.id}`,
+    );
+  });
+}
+
 /** Publication interrompue (processus arrêté pendant l'envoi) : retrouvée chez Google (même texte, créée après la réservation) ou nouvel essai. Jamais de doublon. */
 async function reconcile(
   p: DuePost,
@@ -227,6 +266,7 @@ async function reconcile(
       ) ?? null;
   } catch (e) {
     console.error("[actualités Google] rapprochement", p.id, safeError(e));
+    await giveUpUnverified(p, now, dbx);
     return null; // relu à la passe suivante, jamais renvoyé sans vérification
   }
   const final = p.attempts >= MAX_ATTEMPTS;
@@ -529,6 +569,18 @@ async function publishOne(
         !(await finish("planifie", {
           attempts: attempts - 1,
           lastError: AWAITING_API,
+          nextAttemptAt: new Date(now.getTime() + 6 * 3_600_000),
+        }))
+      )
+        return null;
+      return "waiting";
+    }
+    // Fiche suspendue ou introuvable pour le moment : comme les réponses aux avis, l'actualité attend, dans la même limite.
+    if (e instanceof GoogleError && e.status === 404) {
+      if (
+        !(await finish("planifie", {
+          attempts: attempts - 1,
+          lastError: `En attente : ${safeError(e)}`,
           nextAttemptAt: new Date(now.getTime() + 6 * 3_600_000),
         }))
       )

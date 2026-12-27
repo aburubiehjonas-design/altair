@@ -18,12 +18,12 @@ import { myFiles } from "@/lib/services/team/employee-fichiers";
 import {
   MailError,
   activeMailConfig,
-  deliverOutbox,
   disconnectMail,
   enqueueMail,
   getMailSettings,
   saveMailSettings,
 } from "@/lib/services/core/mail";
+import { deliverOutbox } from "@/lib/services/core/mail-envoi";
 import {
   SignatureError,
   cancelSignature,

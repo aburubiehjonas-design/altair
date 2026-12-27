@@ -67,15 +67,21 @@ export const REPLY_GONE = "Cette réponse n'est plus sur Google (retirée direct
  */
 export const REVIEW_GONE =
   "Avis supprimé chez Google (par son auteur ou par Google) : la réponse n'est plus en ligne, rien à corriger.";
-/** Après un 404 sur un avis : la fiche répond-elle ? Oui, l'avis a été supprimé ; non, c'est la fiche qui n'est plus lisible. */
-export async function isReviewDeleted(token: string, reviewName: string, now: Date, f?: GoogleFetcher) {
+/**
+ * Après un 404 sur un avis : la fiche répond-elle ? Oui, l'avis a été supprimé ; non (404), c'est la fiche qui n'est plus
+ * lisible. Toute autre erreur (panne, débit, accès) remonte : elle ne dit rien de la fiche.
+ */
+export async function listingAnswers(token: string, reviewName: string, now: Date, f?: GoogleFetcher) {
   try {
     await listReviews(token, reviewName.replace(/\/reviews\/[^/]+$/, ""), { since: now }, f);
     return true;
-  } catch {
-    return false;
+  } catch (e) {
+    if (isGone(e)) return false;
+    throw e;
   }
 }
+export const isReviewDeleted = (token: string, reviewName: string, now: Date, f?: GoogleFetcher) =>
+  listingAnswers(token, reviewName, now, f).catch(() => false);
 
 /** Même contrôle pour une actualité : la fiche répond et l'actualité n'y est plus. */
 export async function isPostDeleted(token: string, postName: string, f?: GoogleFetcher) {

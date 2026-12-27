@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, ChevronRight, X } from "lucide-react";
 import { pageHelpAction, type PageHelpContent } from "@/app/(app)/aide/actions";
 import { buttonClass } from "@/components/ui/primitives";
+import { pluriel } from "@/lib/format/pluriel";
 import { HELP_OPEN, helpHref } from "./open";
 import { GuideSteps, TermText } from "./steps";
 
@@ -25,6 +26,25 @@ function missingOnPage(): string[] | null {
   if (!main?.innerText.includes("Donnée manquante")) return null;
   const reasons = [...main.querySelectorAll<HTMLElement>("[data-manque]")].map((e) => e.dataset.manque ?? "");
   return [...new Set(reasons.filter(Boolean))].slice(0, 4);
+}
+
+function GestureList({ guides, onPick }: { guides: PageHelpContent["guides"]; onPick: (slug: string) => void }) {
+  return (
+    <ul className="-mx-2">
+      {guides.map((g) => (
+        <li key={g.slug}>
+          <button
+            type="button"
+            onClick={() => onPick(g.slug)}
+            className="flex min-h-12 w-full items-center gap-3 rounded-xl px-2 py-2 text-left text-body font-medium text-fg hover:bg-surface-2"
+          >
+            <span className="min-w-0 flex-1">{g.title}</span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-muted" aria-hidden />
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 /**
@@ -73,7 +93,8 @@ export function PageHelpPanel({ tablet = false, all }: { tablet?: boolean; all?:
     dialog.current?.close();
     back.current?.focus?.();
   };
-  const guide = state?.content?.guides.find((g) => g.slug === slug) ?? null;
+  const guide =
+    (state?.content && [...state.content.guides, ...state.content.more].find((g) => g.slug === slug)) ?? null;
   const moved = !!state && state.path !== path;
   const locked = state?.content?.locked ?? null;
   const empty = !!state?.content && !state.content.guides.length && !state.content.terms.length && !locked;
@@ -179,20 +200,18 @@ export function PageHelpPanel({ tablet = false, all }: { tablet?: boolean; all?:
                 </div>
               )}
               {state.content.guides.length > 0 && (
-                <ul className="-mx-2" data-page-guides>
-                  {state.content.guides.map((g) => (
-                    <li key={g.slug}>
-                      <button
-                        type="button"
-                        onClick={() => show(g.slug)}
-                        className="flex min-h-12 w-full items-center gap-3 rounded-xl px-2 py-2 text-left text-body font-medium text-fg hover:bg-surface-2"
-                      >
-                        <span className="min-w-0 flex-1">{g.title}</span>
-                        <ChevronRight className="h-4 w-4 shrink-0 text-muted" aria-hidden />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+                <div data-page-guides>
+                  <GestureList guides={state.content.guides} onPick={show} />
+                </div>
+              )}
+              {state.content.more.length > 0 && (
+                <details className="group" data-page-more>
+                  <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-accent [&::-webkit-details-marker]:hidden">
+                    {pluriel(state.content.more.length, "autre geste", "autres gestes")} sur cette page
+                    <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" aria-hidden />
+                  </summary>
+                  <GestureList guides={state.content.more} onPick={show} />
+                </details>
               )}
               {locked && (
                 <div className="text-sm leading-relaxed" data-page-locked>

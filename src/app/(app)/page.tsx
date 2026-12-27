@@ -101,7 +101,7 @@ export default async function Dashboard({
     lateDeliveries: briefing.deliveries?.late ?? 0,
   };
   const bookingsHref =
-    !pathHidden("/reservations-google", view) && hasPermission(s0.ctx, "marketing.view")
+    !pathHidden("/reservations-google", view) && hasPermission(s0.ctx, "reservations.view")
       ? "/reservations-google"
       : null;
   const menuHref: Partial<Record<string, string>> = Object.fromEntries(

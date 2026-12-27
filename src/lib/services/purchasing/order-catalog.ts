@@ -6,6 +6,7 @@
  * fournisseur si la personne le demande, puis attend sa réception.
  * Chaque fonction : permission, filtrage organization_id, établissement contrôlé, audit des écritures (par les services de commande).
  */
+import { unpricedLinesSql } from "@/lib/purchasing/unpriced-sql";
 import { packKey } from "@/lib/purchasing/cart-packs";
 import { orderAmountHt } from "@/lib/purchasing/order-amount";
 import { francoOf, type Franco } from "@/lib/purchasing/franco";
@@ -781,6 +782,7 @@ export async function receptionsByDate(
       supplierName: schema.suppliers.name,
       establishmentName: schema.establishments.name,
       lines: sql<number>`(select count(*)::int from ${schema.purchaseOrderLines} l where l.order_id = ${O.id})`,
+      unpriced: unpricedLinesSql(),
     })
     .from(O)
     .innerJoin(schema.suppliers, eq(schema.suppliers.id, O.supplierId))
@@ -814,6 +816,7 @@ export async function receptionsByDate(
       establishmentName: r.establishmentName,
       lines: r.lines,
       totalHt: orderAmountHt(r.o).toFixed(),
+      unpriced: r.unpriced,
       state,
       confirmed: r.o.status === "confirmed",
       emailed: !!r.o.emailedTo,
@@ -849,6 +852,8 @@ export interface ReceptionRow {
   establishmentName: string;
   lines: number;
   totalHt: string;
+  /** Produits dont le prix reste inconnu : hors du montant. */
+  unpriced: number;
   state: ReceptionState;
   confirmed: boolean;
   emailed: boolean;

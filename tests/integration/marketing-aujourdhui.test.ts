@@ -1,4 +1,5 @@
 /** Marketing › Aujourd'hui (v0.634, audit Marketing lot 1) : chiffres lus, avis à relire, isolation, jamais de 0 inventé. */
+import { avisChange } from "@/lib/reputation/avis-change";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -256,6 +257,26 @@ describe("Marketing › Aujourd'hui", () => {
     const list = await listReviews(A.ctx, { selection: est, filter: "a_relire" }, TODAY);
     expect(list.rows.map((r) => r.author)).toContain("Arrêtée");
     expect(list.rows.some((r) => r.reviewedOn === "2026-06-02" || r.reviewedOn === "2026-06-04")).toBe(false);
+  });
+
+  it("avis baissé à 1-2 ★ après la réponse : à relire jusqu'à la nouvelle réponse (tour 90)", async () => {
+    const start = await marketingToday(A.ctx, est, TODAY, NOW);
+    const jours = (d: number) => new Date(NOW.getTime() - d * 86_400_000);
+    const avis = (author: string, rating: number, repliedAt: Date, externalUpdatedAt: Date) =>
+      review(rating, "2026-03-01", { author, replyText: "Merci pour vos 5 étoiles !", repliedAt, externalUpdatedAt });
+    const baisse = await avis("Baissé", 1, jours(10), jours(2));
+    // Rien à relire : réponse plus récente, avis resté bon, changement ancien, date de Google juste après la réponse.
+    await avis("Répondu depuis", 1, jours(1), jours(2));
+    await avis("Toujours bon", 5, jours(10), jours(2));
+    await avis("Ancien", 1, jours(40), jours(30));
+    await avis("Même instant", 1, jours(2), new Date(jours(2).getTime() + 60_000));
+    const t = await marketingToday(A.ctx, est, TODAY, NOW);
+    expect(t.toReviewCount).toBe(start.toReviewCount + 1);
+    const row = async () => (await db.select().from(schema.reviews).where(eq(schema.reviews.id, baisse.id)))[0]!;
+    expect(avisChange(await row(), NOW)).toBe(true);
+    await db.update(schema.reviews).set({ repliedAt: NOW }).where(eq(schema.reviews.id, baisse.id));
+    expect(avisChange(await row(), NOW)).toBe(false);
+    expect((await marketingToday(A.ctx, est, TODAY, NOW)).toReviewCount).toBe(start.toReviewCount);
   });
 
   it("actualités Google arrêtées : rappelées, sauf si un nouvel essai est prévu (tour 24)", async () => {

@@ -11,6 +11,16 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
 import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
+import { purchaseDashboard } from "@/lib/services/purchasing/purchase-dashboard";
+import { listTrackedItems, priceHistory } from "@/lib/services/purchasing/purchases-analyse";
+import {
+  createInventory,
+  lastPricesUnchecked,
+  saveInventoryCounts,
+  validateInventory,
+} from "@/lib/services/purchasing/stock";
+import { setValuationMethod } from "@/lib/services/purchasing/valuation";
+import { D, addDays } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -211,9 +221,65 @@ describe("Retirer un bon de livraison lu", () => {
     await receive("5", "60");
     // 5 fûts payés 60 € au lieu de 40 € : 100 € d'écart.
     expect((await offerComparison(A.ctx, id))!.saving.value).toBe("100.00");
+    await setValuationMethod(A.ctx, "cump");
+    const T = todayParis();
+    const compte = async (countDate: string, quantity: string) => {
+      const inv = (await createInventory(A.ctx, { establishmentId: est, countDate })).id;
+      await saveInventoryCounts(A.ctx, inv, [{ itemId: id, quantity }]);
+      return inv;
+    };
+    await db
+      .update(schema.purchaseItems)
+      .set({ catalogPriceHt: "60", catalogPriceDate: addDays(T, -10) })
+      .where(eq(schema.purchaseItems.id, id));
+    await validateInventory(A.ctx, await compte(addDays(T, -1), "2"));
+    // Compté en fûts avant le changement, validé après : 3 fûts deviennent 60 L.
+    const enCours = await compte(T, "3");
     await convertItemToContentUnit(A.ctx, id);
     const after = (await offerComparison(A.ctx, id))!;
     expect(after.quantity12mInBase).toBeNull();
     expect(after.saving).toMatchObject({ value: null, status: "missing" });
+
+    // CMD-322 : le tableau de bord garde le montant, plus une quantité qui mélange fûts et litres.
+    const top = (await purchaseDashboard(A.ctx, [est], T)).top.find((t) => t.itemId === id)!;
+    expect([top.ht.toFixed(), top.quantity]).toEqual(["300.00", null]);
+    // CMD-323 : le prix au fût ne se compare plus au prix du litre.
+    expect(await priceHistory(A.ctx, id)).toMatchObject({ points: [], beforeUnitChange: 1 });
+    await receive("40", "3");
+    const h = (await priceHistory(A.ctx, id))!;
+    expect(h.points.map((p) => [new D(p.unitPriceHt).toString(), p.changePct])).toEqual([["3", null]]);
+    const suivi = (await listTrackedItems(A.ctx)).find((i) => i.itemId === id)!;
+    expect([new D(suivi.last.price).toString(), suivi.previous, suivi.purchases]).toEqual(["3", null, 1]);
+    // CMD-325 : l'ancien bon garde ses fûts, le nouveau est en litres.
+    const bons = await db
+      .select({ id: schema.purchaseOrders.id })
+      .from(schema.purchaseOrders)
+      .innerJoin(schema.purchaseOrderLines, eq(schema.purchaseOrderLines.orderId, schema.purchaseOrders.id))
+      .where(eq(schema.purchaseOrderLines.itemId, id))
+      .orderBy(schema.purchaseOrders.createdAt);
+    const unites = [];
+    for (const b of bons) unites.push((await getOrder(A.ctx, b.id))!.lines[0]!.unit);
+    expect(unites).toEqual(["fût", "L"]);
+    // CMD-324 : 60 L au prix du litre (3 €), jamais à 60 € le litre.
+    await validateInventory(A.ctx, enCours);
+    const [l] = await db.select().from(schema.inventoryLines).where(eq(schema.inventoryLines.inventoryId, enCours));
+    expect([new D(l!.quantity).toString(), new D(l!.unitCost!).toString(), new D(l!.value!).toString()]).toEqual([
+      "60",
+      "3",
+      "180",
+    ]);
+  });
+
+  it("perte de la veille notée en litres après le changement : chiffrée au prix du litre (CMD-324)", async () => {
+    const id = (await createProduct(A.ctx, { name: "Fût bière rousse 30 L", unit: "fût", category: "beverage" })).id;
+    await db
+      .update(schema.purchaseItems)
+      .set({ catalogPriceHt: "90", catalogPriceDate: addDays(todayParis(), -10) })
+      .where(eq(schema.purchaseItems.id, id));
+    await convertItemToContentUnit(A.ctx, id);
+    const veille = addDays(todayParis(), -1);
+    const lu = async (currentUnit: boolean) =>
+      (await lastPricesUnchecked(A.ctx, [est], veille, [id], db, { currentUnit })).get(id)?.price;
+    expect(new D((await lu(true))!).toString()).toBe("3");
   });
 });

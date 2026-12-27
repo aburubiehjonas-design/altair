@@ -1,4 +1,5 @@
 /** Marketing › Réservations : le client ou un collègue a changé la réservation pendant que la page était ouverte (chantier 21, tour 22). */
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
@@ -136,7 +137,18 @@ it("l'allergie, les préférences et la récompense gagnée se lisent dans la li
   await redeemReward(ctx, { establishmentId: est, customerId: c.id }, todayParis());
   expect(await guest()).toEqual({ ...known, reward: null });
   const permissions = new Set(["reservations.view"] as const);
-  expect(await guest({ ...ctx, role: "manager", permissions })).toBeNull();
+  const waiter = { ...ctx, role: "manager" as const, permissions };
+  expect(await guest(waiter)).toBeNull();
+  // Le serveur ne lit pas la fiche, mais sait qu'une allergie est notée (C04-303), même si le téléphone a changé depuis.
+  const line = async (who: AccessContext) =>
+    (await upcomingReservations(who, est, todayParis())).days.flatMap((d) => d.rows).find((r) => r.name === "Durand")!;
+  expect((await line(ctx)).allergyHidden).toBe(false);
+  expect((await line(waiter)).allergyHidden).toBe(true);
+  expect(JSON.stringify(await line(waiter))).not.toContain("Arachide");
+  await db.update(schema.customers).set({ phone: "+33600000001" }).where(eq(schema.customers.id, c.id));
+  expect((await line(waiter)).allergyHidden).toBe(true);
+  await db.update(schema.customers).set({ allergies: null }).where(eq(schema.customers.id, c.id));
+  expect((await line(waiter)).allergyHidden).toBe(false);
 });
 
 it("même téléphone, autre e-mail : l'allergie de l'ancienne fiche est dite ; non-venues comptées (C04-299)", async () => {
@@ -168,8 +180,12 @@ it("même téléphone, autre e-mail : l'allergie de l'ancienne fiche est dite ; 
     twin: { id: old.id, allergies: "Sésame" },
     noShows: 1,
   });
-  // Personne limitée à ce restaurant : la fiche d'un client jamais venu ici reste cachée.
-  expect((await row({ ...ctx, role: "manager", establishmentIds: [est] })).guest?.twin).toBeNull();
+  expect((await row()).allergyHidden).toBe(false);
+  // Personne limitée à ce restaurant : la fiche d'un client jamais venu ici reste cachée, l'allergie est dite sans détail.
+  const local = await row({ ...ctx, role: "manager", establishmentIds: [est] });
+  expect(local.guest?.twin).toBeNull();
+  expect(local.allergyHidden).toBe(true);
+  expect(JSON.stringify(local)).not.toContain("Sésame");
 });
 
 it("carte tamponnée pendant la réservation : la liste dit que le client est venu (C04-300)", async () => {
