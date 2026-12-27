@@ -104,7 +104,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Touchez chaque poste nettoyé : il se coche.",
       "Ajoutez une photo si vous voulez garder une preuve.",
-      "Validez avec le bouton en bas de l'écran.",
+      "Touchez « Valider », en bas de l'écran.",
     ],
     tip: "La liste ne montre que ce qui est à faire aujourd'hui. « Afficher tous les postes » montre le reste.",
     href: "/haccp/nettoyage",
@@ -247,7 +247,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
       "Prenez en photo l'étiquette d'origine du produit avec « Photographier ».",
       "Précisez le moment : « Réception », « Ouverture / entame » ou « Utilisé en production ».",
       "Pour plusieurs étiquettes de suite, choisissez « Rafale ».",
-      "Enregistrez : la photo est gardée avec la date et l'heure.",
+      "Touchez « Enregistrer » : la photo est gardée avec la date et l'heure.",
     ],
     href: "/haccp/tracabilite",
     open: "Traçabilité",
@@ -528,7 +528,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Exportez vos enregistrements depuis votre ancien logiciel.",
       "Touchez « Choisir les fichiers » et sélectionnez-les.",
-      "Vérifiez l'aperçu, puis confirmez.",
+      "Vérifiez l'aperçu, puis touchez « Importer ».",
     ],
     tip: "Une ligne rouge sous un fichier dit qu'il a été mal lu ? Touchez « Relire ce fichier » : inutile de l'envoyer de nouveau.",
     href: "/haccp/importer",
@@ -575,7 +575,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
       "La première fois, écrivez son nom sous « Ajouter un thermomètre », puis touchez « Ajouter ». Ensuite, touchez « Vérifier » à côté de lui.",
       "Plongez-le dans l'eau glacée comme indiqué : il doit lire environ 0 °C.",
       "Écrivez la valeur lue : ALTAIR dit « Fiable » ou « Non fiable ».",
-      "Non fiable ? Choisissez ce que vous avez fait, puis enregistrez : le responsable est prévenu.",
+      "Non fiable ? Choisissez ce que vous avez fait, puis touchez « Enregistrer » : le responsable est prévenu.",
     ],
     href: "/haccp/thermometres",
     open: "Thermomètres",
@@ -709,7 +709,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     title: "Contrôler l'assiette avant l'envoi",
     steps: [
       "Choisissez le plat et pesez l'assiette.",
-      "Dites si le dressage est bon. Il ne l'est pas ? Écrivez pourquoi dans la remarque, sinon rien ne s'enregistre. Une photo est possible.",
+      "Notez la température et le dressage. L'un des deux ne va pas ? Écrivez pourquoi dans la remarque, sinon rien ne s'enregistre.",
       "Touchez « Enregistrer le contrôle ».",
       "ALTAIR compare avec le poids prévu et suit chaque plat sur 30 jours.",
     ],
@@ -874,7 +874,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Touchez la livraison dans la liste.",
       "Touchez « Corriger cette réception ».",
-      "Changez ce qui est faux, puis enregistrez.",
+      "Changez ce qui est faux, puis touchez « Valider la correction ».",
     ],
     tip: "La première version reste visible avec la nouvelle : un contrôleur doit voir ce qui a été corrigé.",
     href: "/haccp/receptions",
