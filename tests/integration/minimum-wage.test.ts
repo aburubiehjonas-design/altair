@@ -74,6 +74,36 @@ describe("SMIC dans le centre d'alertes", () => {
     expect(a?.title).toBe("Zoé Fictif : taux horaire sous le minimum HCR");
     expect(a?.detail).toContain("un minimum HCR (niveau III-2) à 13,81 €");
   });
+  it("apprenti : minimum selon l'âge et l'année, comptée depuis le début du contrat (C02-237)", async () => {
+    const mk = (firstName: string, rate: string, startDate: string) =>
+      createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Cuisine",
+        firstName,
+        birthName: "Fictif",
+        birthDate: "2007-05-10",
+        contract: {
+          kind: "apprentissage",
+          startDate,
+          endDate: "2027-08-31",
+          position: "Cuisinier",
+          weeklyHours: "35",
+          hourlyRateGross: rate,
+        },
+      });
+    const second = await mk("Noé", "6,00", "2025-09-01");
+    const first = await mk("Tom", "6,00", "2026-09-01");
+    const found = await belowMinimumEmployees(A.ctx, [est], TODAY);
+    expect(found.find((x) => x.id === first.id)).toBeUndefined();
+    expect(found.find((x) => x.id === second.id)).toMatchObject({
+      rate: "6.00",
+      minimum: "6.77",
+      source: "apprenti",
+      level: "18 à 20 ans, 2e année, 55 %",
+    });
+    const a = (await listAlerts(A.ctx, [est], TODAY)).find((x) => x.title.startsWith("Noé"));
+    expect(a?.title).toBe("Noé Fictif : taux horaire sous le minimum d'un apprenti");
+  });
   it("le taux n'est jamais écrit à un membre qui ne lit pas la paie (C02-135)", async () => {
     const reader = {
       ...A.ctx,

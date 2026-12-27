@@ -120,14 +120,18 @@ export default async function EmployeePage({
         <div className="mb-4" data-smic-warning>
           <Alert
             tone="warning"
-            title={`Taux horaire brut du contrat en cours : ${smic.rate.replace(".", ",")} €, sous le ${smic.source === "hcr" ? `minimum HCR du niveau ${smic.level}` : "SMIC horaire brut"} (${smic.minimum.replace(".", ",")} €).`}
+            title={`Taux horaire brut du contrat en cours : ${smic.rate.replace(".", ",")}\u00a0€, sous le ${smic.source === "smic" ? "SMIC horaire brut" : smic.source === "hcr" ? `minimum HCR du niveau ${smic.level}` : `minimum HCR d'un apprenti de ${smic.level}`} (${smic.minimum.replace(".", ",")}\u00a0€).`}
           >
             Vérifiez la rémunération avec votre expert-comptable. Montant du SMIC vérifié le{" "}
             {SMIC_REFERENCE.verifiedOn.split("-").reverse().join("/")} sur {SMIC_REFERENCE.source}
             {smicCheck?.smic.ok && smicCheck.checkedAt
               ? `, recoupé automatiquement avec l'INSEE le ${smicCheck.checkedAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}`
               : ""}
-            {smic.source === "hcr" ? `. Minimum HCR : ${hcrReferenceOn(today)}, en vigueur à ce jour` : ""}.
+            {smic.source === "hcr" ? `. Minimum HCR : ${hcrReferenceOn(today)}, en vigueur à ce jour` : ""}
+            {smic.source === "apprenti"
+              ? ". Grille des apprentis HCR en vigueur depuis le 1er août 2025, lue le 27/12/2026 ; un apprenti entré en cours de formation peut relever d'une année plus avancée, donc d'un minimum plus élevé"
+              : ""}
+            .
           </Alert>
         </div>
       )}

@@ -4,7 +4,7 @@ import { chiffresTelephone, trouveMots } from "@/lib/format/sans-accent";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission, canReadPayroll, hasPermission } from "@/lib/auth/permissions";
 import { open } from "@/lib/auth/secret-box";
-import { isActiveOn, contractChains, mask } from "@/lib/team/hr";
+import { isActiveOn, contractChains, mask, wholeContract } from "@/lib/team/hr";
 import { writeAudit } from "@/lib/services/core/audit";
 import { inAssistance } from "@/lib/services/core/assistance-guard";
 import { belowMinimum } from "@/lib/team/minimum-wage";
@@ -328,8 +328,17 @@ export async function belowMinimumEmployees(
     .orderBy(asc(c.startDate));
   const current = new Map<string, (typeof rows)[number]>();
   for (const r of rows) current.set(r.id, r); // le dernier commencé l'emporte
+  // Apprentis (C02-237) : le pourcentage suit l'année du contrat, comptée depuis sa première version et non depuis l'avenant.
+  const learners = [...current.values()].filter((r) => r.c.kind === "apprentissage").map((r) => r.id);
+  const versions = learners.length
+    ? await dbx
+        .select()
+        .from(c)
+        .where(and(eq(c.organizationId, ctx.organizationId), inArray(c.employeeId, learners)))
+    : [];
   return [...current.values()].flatMap((r) => {
-    const below = belowMinimum(r.c, r.birthDate, today);
+    const since = r.c.kind === "apprentissage" ? wholeContract(versions, r.c).startDate : null;
+    const below = belowMinimum(r.c, r.birthDate, today, since);
     return below ? [{ id: r.id, name: `${r.firstName} ${r.lastName || r.birthName}`.trim(), ...below }] : [];
   });
 }

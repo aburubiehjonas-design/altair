@@ -81,8 +81,8 @@ export async function listAlerts(
       out.push({
         kind: "equipe",
         severity: "danger",
-        title: `${x.name} : taux horaire sous le ${x.source === "hcr" ? "minimum HCR" : "SMIC"}`,
-        detail: `${x.rate.replace(".", ",")} € brut de l'heure pour ${x.source === "hcr" ? `un minimum HCR (niveau ${x.level})` : "un SMIC"} à ${x.minimum.replace(".", ",")} € : à vérifier avec l'expert-comptable.`,
+        title: `${x.name} : taux horaire sous le ${x.source === "smic" ? "SMIC" : x.source === "hcr" ? "minimum HCR" : "minimum d'un apprenti"}`,
+        detail: `${x.rate.replace(".", ",")} € brut de l'heure pour ${x.source === "smic" ? "un SMIC" : x.source === "hcr" ? `un minimum HCR (niveau ${x.level})` : `un minimum HCR d'apprenti (${x.level})`} à ${x.minimum.replace(".", ",")} € : à vérifier avec l'expert-comptable.`,
         href: `/equipe/${x.id}?onglet=contrats`,
         date: null,
       });
