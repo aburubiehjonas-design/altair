@@ -1,0 +1,68 @@
+/**
+ * Les questions dictées ou tapées d'une main en cuisine (tour 139) : « ya quoi a jeter », « dlc creme », « combien decart ».
+ * Chaque tournure est réécrite en question entière, que les registres HACCP savent lire. Rien d'autre n'est touché.
+ */
+const JOUR = "(aujourd hui|d aujourd hui|hier|d hier|ce matin|ce midi|ce soir|cette semaine)";
+const TOURNURES: readonly [RegExp, (m: RegExpExecArray) => string][] = [
+  // « Kel produit je doi jeté », « ya quoi a jeter », « montre moi les truc périmé ».
+  [
+    /^(?:quels? (?:produits?|trucs?) (?:je|on|il) (?:doi|dois|doit|faut) (?:jete|jeter)|(?:il )?y a quoi a (?:jeter|jete)|quoi a (?:jeter|jete)|(?:montre moi |donne moi |voir )?(?:les |des )?(?:produits?|trucs?) (?:perimes?|a jeter))$/,
+    () => "quels produits je dois jeter",
+  ],
+  [/^(?:les |des |mes )?(?:ecarts?) a (?:faire|voir)$/, () => "quels ecarts restent a traiter"],
+  [
+    /^combien (?:decarts?|ecarts?|d ecarts?)(?: (?:il y a|on a|j ai))?$/,
+    () => "combien d ecarts sont ouverts en hygiene",
+  ],
+  [
+    /^(?:kess?kil|keskil|qu est ce qu il|il|quoi)(?: me| nous)? reste(?: quoi)? a (?:netoyer|nettoyer|laver)(?: ce soir| aujourd hui)?$/,
+    () => "quels nettoyages restent a faire",
+  ],
+  [/^(?:les |des )?refroidiss?ements? en cours$/, () => "quels refroidissements sont en cours"],
+  // « La livraison de ce matin était conforme ? » : les refus et réserves de ce jour-là.
+  [
+    new RegExp(
+      `^(?:est ce que )?(?:la |les |ma |mes )?(?:livraisons?|receptions?) (?:de )?${JOUR} (?:etait|etaient|est|sont|a ete|ont ete) (?:bonnes?|ok|conformes?)$`,
+    ),
+    (m) => `quelles livraisons ont ete refusees ${m[1]}`,
+  ],
+  [
+    /^(?:le )?labo(?:ratoire)? (?:passe|vient|repasse) quand$|^quand (?:passe|vient|repasse) le labo(?:ratoire)?$/,
+    () => "quand est la prochaine analyse",
+  ],
+  [new RegExp(`^etiquettes? (?:de )?${JOUR}$`), (m) => `les etiquettes faites ${m[1]}`],
+  [
+    /^combien (?:fait|il fait|est|marque) (?:dans |a )?(?:le |la |l )?((?:frigo|congelateur|congelo|chambre froide|chambre negative|vitrine|armoire froide)(?: [a-z]+){0,3})$/,
+    (m) => `temperature ${m[1]!.replace(/^congelo/, "congelateur")}`,
+  ],
+  // « DLC crème » : sans article ni verbe.
+  [
+    /^(?:dlc|date limite) (?!(?:de|du|des|d|la|le|les|l|aujourd|demain|depassee?s?|secondaire|et|ou|pour|sur|dans|max\w*|legale?|haccp|hier|bientot|proches?|du) ?)([a-z]+(?: [a-z]+){0,2})$/,
+    (m) => `c est quand la dlc de la ${m[1]}`,
+  ],
+  [
+    /^(?:quand|depuis quand) (?:est ce qu )?(?:on a|a t on|ont ete|a ete) (?:decongelee?s?|sortie?s? du congelateur) (?:le |la |les |l )([a-z]+(?: [a-z]+){0,2})$/,
+    (m) => `la ${m[1]} a ete ouverte quand`,
+  ],
+  [
+    /^(?:le |la |les |l )([a-z]+(?: [a-z]+){0,2}) (?:est |sont |c est )(?:encore )?(?:bonne?s? |valables? )?jusqu a quand$/,
+    (m) => `c est quand la dlc de la ${m[1]}`,
+  ],
+];
+/**
+ * « Le lot L-T33 est rappelé ? », « y a un rappel sur la crème ? » : une question. Sans « ? », c'est peut-être une nouvelle, et la
+ * consigne « ne le servez plus » doit sortir au lieu d'un « aucun rappel » trompeur.
+ */
+const RAPPEL =
+  /^(?:est ce que )?le lot .+ (?:est|a ete)(?: t il)? rappele$|^(?:est ce qu )?(?:il )?(?:y a t il |y a )(?:un |des )?rappels? (?:en cours |ouverts? )?(?:sur|pour|de|du|d) .+$/;
+
+export function enClair(texte: string, question: boolean): string | null {
+  if (question && RAPPEL.test(texte)) return "quels lots sont rappeles";
+  for (const [dit, reecrit] of TOURNURES) {
+    const m = dit.exec(texte);
+    if (!m) continue;
+    const clair = reecrit(m);
+    return clair === texte ? null : clair;
+  }
+  return null;
+}
