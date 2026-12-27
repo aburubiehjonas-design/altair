@@ -267,7 +267,7 @@ async function nettoyage(d: Demande): Promise<Bloc> {
 }
 
 const ALERTES =
-  /^(?:est ce qu )?(?:il )?(?:y a t il |y a |on a )(?:des |une? )?(?:alertes?|problemes?|anomalies?)(?: haccp| hygiene| en cuisine| aujourd hui)?$/;
+  /^(?:est ce qu )?(?:il )?(?:y a t il |y a |on a )(?:des |une? )?(?:alertes?|ecarts?|problemes?|anomalies?)(?: haccp| hygiene| en cuisine| aujourd hui)?$/;
 
 /** Une question sur un registre HACCP, ou `null` : elle suit alors son chemin habituel. */
 export async function repondreRegistres(e: Echange, c: Cloture): Promise<Reponse | null> {
@@ -313,6 +313,7 @@ export async function repondreRegistres(e: Echange, c: Cloture): Promise<Reponse
     thermometres: async () => [await suivis.thermometres(d)],
     listes: async () => [await suivis.listes(d)],
     decongelations: async () => [await suivis.decongelations(d)],
+    plats: async () => [await suivis.plats(d)],
     etiquettes: async () => [await suivis.etiquettes(d)],
     releves: async () => [await temperatures({ ...d, texte: "temperatures", ecrit: "temperatures" })],
   };

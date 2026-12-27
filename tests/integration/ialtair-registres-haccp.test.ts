@@ -209,6 +209,40 @@ describe("registres remplis", () => {
       expect((await cuisine(indiceQuestion(ctx, vue.view, "haccp"))).sujet).toBe("haccp");
       expect(indiceQuestion(ctx, vue.view)).toBe("Votre question");
     });
+    it("« et mercredi ? » reste sur les réceptions, plusieurs fois de suite (tour 137)", async () => {
+      const ctx = { ...A.ctx, role: "cuisine" as const };
+      const un = await repondre(ctx, "Quelles réceptions aujourd'hui ?", vue, null, NOW);
+      const deux = await repondre(ctx, "et mercredi ?", vue, un.contexte, NOW);
+      const trois = await repondre(ctx, "et dimanche ?", vue, deux.contexte, NOW);
+      expect([un, deux, trois].map((r) => r.blocs[0]!.tableau!.lignes[0]![0])).toEqual(["Marée", "Halles", "Primeur"]);
+    });
+    it("les contrôles de plats, sans les refroidissements ni les annulés (tour 139)", async () => {
+      const plat = (productLabel: string, kind: string, conform: boolean, cancelledAt: Date | null = null) => ({
+        ...org(),
+        productLabel,
+        kind,
+        conform,
+        startAt: new Date("2026-12-24T09:30:00Z"),
+        startTemp: "58.0",
+        status: "termine",
+        correctiveAction: conform ? null : "Remis en cuisson",
+        recordedBy: A.userId,
+        cancelledAt,
+        cancelledBy: cancelledAt ? A.userId : null,
+        cancelReason: cancelledAt ? "Erreur" : null,
+      });
+      await db
+        .insert(schema.productTemperatures)
+        .values([plat("Poulet rôti", "coeur_chaud", false), plat("Annulé", "coeur_chaud", true, NOW)]);
+      const b = await cuisine("les contrôles de plats d'aujourd'hui");
+      expect(b.texte).toContain("1 contrôle noté");
+      expect(b.texte).toContain("dont 1 non conforme");
+      expect(b.tableau!.lignes.map((l) => l[0])).toEqual(["Poulet rôti"]);
+    });
+    it("« qui a livré ce matin » et « ya des ecart » ne sont plus refusés", async () => {
+      expect((await cuisine("qui a livré ce matin")).texte).toContain("La dernière : Marée");
+      expect((await cuisine("ya des ecart")).titre).toBe("Écarts à traiter");
+    });
     it("une étiquette annulée n'est jamais donnée", async () => {
       expect((await cuisine("C'est quand la DLC du lait annulé ?")).texte).toContain(
         "Aucune étiquette des 90 derniers jours",
