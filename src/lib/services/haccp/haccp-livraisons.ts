@@ -13,6 +13,7 @@ import {
   DLC_TROP_LOIN,
   isConform,
   dlcExpired,
+  formatTemperature,
   receptionCategoryLabel,
   EXTRA_CONTROL_LABELS,
   strictColdCategories,
@@ -149,6 +150,43 @@ export function receptionLineCheck(
   if (!l.packagingOk) problems.push("emballage abîmé");
   if (!l.labelOk) problems.push("étiquetage absent ou illisible");
   return { max, conform: problems.length === 0, problems };
+}
+
+type SavedLine = Pick<
+  typeof schema.receptionControlLines.$inferSelect,
+  "label" | "temperature" | "tempMax" | "dlc" | "packagingOk" | "labelOk" | "conform"
+>;
+
+/** Pourquoi une ligne enregistrée n'est pas conforme, avec le maximum qui valait ce jour-là (C01-327). */
+export function savedLineProblems(l: SavedLine, receivedAt: Date): string[] {
+  if (l.conform) return [];
+  const out: string[] = [];
+  if (l.temperature !== null && l.tempMax !== null && !isConform(l.temperature, null, l.tempMax))
+    out.push(`${formatTemperature(l.temperature)} pour ${formatTemperature(l.tempMax)} au plus`);
+  if (l.dlc && dlcExpired(l.dlc, parisDay(new Date(receivedAt)))) out.push("DLC dépassée");
+  if (!l.packagingOk) out.push("emballage abîmé");
+  if (!l.labelOk) out.push("étiquetage absent ou illisible");
+  return out.length ? out : ["non conforme"];
+}
+
+/** Problèmes d'un contrôle enregistré, en une phrase : produits, camion, texte de l'équipe. Null si tout est conforme. */
+export function receptionProblemText(
+  c: { receivedAt: Date; vehicleClean: boolean | null; problem: string | null },
+  lines: readonly SavedLine[],
+): string | null {
+  return (
+    [
+      ...lines.flatMap((l) => {
+        // Le formulaire propose souvent la température dans le texte du problème : elle n'est pas répétée.
+        const why = savedLineProblems(l, c.receivedAt).filter(
+          (p) => !(l.temperature && p.includes("au plus") && c.problem?.includes(formatTemperature(l.temperature))),
+        );
+        return why.length ? [`${l.label} (${why.join(", ")})`] : [];
+      }),
+      ...(c.vehicleClean === false ? ["camion sale"] : []),
+      ...(c.problem ? [c.problem] : []),
+    ].join(" ; ") || null
+  );
 }
 
 /** Lignes enregistrées : une par catégorie livrée qui demande une température, puis les contrôles complémentaires. */

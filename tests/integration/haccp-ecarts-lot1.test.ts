@@ -8,6 +8,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createUser } from "@/lib/services/core/auth";
+import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { createReceptionControl } from "@/lib/services/haccp/haccp-livraisons";
 import { recordTemperatures } from "@/lib/services/haccp/haccp-temperatures";
 import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
@@ -15,6 +16,7 @@ import {
   closeForCancelledSourceTx,
   closeCorrectiveAction,
   decideCorrectiveAction,
+  openCorrectiveActionTx,
   reportCorrectiveAction,
   runCorrectiveReminders,
 } from "@/lib/services/haccp/haccp-corrective";
@@ -212,6 +214,49 @@ describe("HX-03 : livraison non conforme", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]!.title).toContain("Marée");
     expect(await notes(chef.userId, "ecart_ouvert")).toBe(before + 1);
+  });
+});
+
+describe("écart signalé par l'équipe et proposition devenue sans objet", () => {
+  const title = "Bac de crème laissé hors du froid";
+  const unread = async (userId: string, t: string) =>
+    (await db.select().from(schema.notifications).where(eq(schema.notifications.userId, userId))).filter(
+      (n) => n.title === t && !n.readAt,
+    ).length;
+
+  it("les responsables sont prévenus tout de suite, pas l'auteur (C01-323)", async () => {
+    await reportCorrectiveAction(staff, { establishmentId: est, title, detail: "Deux heures sur le plan de travail" });
+    expect(await unread(chef.userId, `Écart signalé : ${title}`)).toBe(1);
+    expect(await unread(staff.userId, `Écart signalé : ${title}`)).toBe(0);
+    await reportCorrectiveAction(chef, { establishmentId: est, title: "Joint fendu" });
+    expect(await unread(chef.userId, "Écart signalé : Joint fendu")).toBe(0);
+  });
+
+  it("relevé annulé : « à valider » et « refusée » ne restent pas non lues (C01-325)", async () => {
+    const sourceId = crypto.randomUUID();
+    const id = await db.transaction((tx) =>
+      openCorrectiveActionTx(tx, {
+        organizationId: A.org.id,
+        establishmentId: est,
+        source: "huile",
+        sourceId,
+        dedupKey: `huile:${sourceId}`,
+        title: "Friteuse d'essai trop chaude",
+      }),
+    );
+    const waiting = "Écart à valider : Friteuse d'essai trop chaude",
+      refused = "Action refusée : Friteuse d'essai trop chaude";
+    await closeCorrectiveAction(staff, id, "Thermostat baissé à 170");
+    await decideCorrectiveAction(chef, id, "refuser", "Changez l'huile");
+    await settleSolvedAlerts();
+    expect(await unread(staff.userId, refused)).toBe(1);
+    await closeCorrectiveAction(staff, id, "Huile changée puis contrôlée");
+    await settleSolvedAlerts();
+    expect(await unread(staff.userId, refused)).toBe(0);
+    expect(await unread(chef.userId, waiting)).toBe(1);
+    await closeForCancelledSourceTx(db, chef, { source: "huile", sourceIds: [sourceId], why: "mauvaise friteuse" });
+    await settleSolvedAlerts();
+    expect(await unread(chef.userId, waiting)).toBe(0);
   });
 });
 

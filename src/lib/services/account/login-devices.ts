@@ -12,6 +12,7 @@
  *   l'appareil et l'adresse IP, et le lien vers Profil › Appareils pour oublier l'appareil et fermer les autres sessions.
  * L'alerte part par le centre de notifications de l'organisation active du compte (sa boîte Gmail) ; jamais par une autre.
  */
+import { withoutTenant } from "@/lib/db/tenant";
 import { randomBytes } from "node:crypto";
 import { and, desc, eq, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -197,10 +198,12 @@ export async function noteLoginDevice(
 
 /** Relie la session qui vient de s'ouvrir à son appareil (page « Appareils connectés »). */
 export async function linkSessionDevice(sessionToken: string, deviceId: string, dbx: DB = defaultDb): Promise<void> {
-  await dbx
-    .update(schema.sessions)
-    .set({ deviceId })
-    .where(eq(schema.sessions.id, hashToken(sessionToken)));
+  await withoutTenant(() =>
+    dbx
+      .update(schema.sessions)
+      .set({ deviceId })
+      .where(eq(schema.sessions.id, hashToken(sessionToken))),
+  );
 }
 
 /** Appareils connus du compte (Profil › Appareils), le plus récent en premier. */

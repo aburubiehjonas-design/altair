@@ -32,6 +32,24 @@ export function ecouterPremiersGestes(): () => void {
 /** Gestes faits sur la page encore ouverte, dans l'ordre. */
 export const premiersGestes = (): Geste[] => gestes.filter((g) => g.path === location.pathname);
 
+const attentes: (() => void)[] = [];
+
+/** La garde des saisies a relu ces gestes : elle écoute désormais elle-même. */
 export function oublierPremiersGestes(): void {
   gestes = [];
+  for (const suite of attentes.splice(0)) suite();
+}
+
+/** Une saisie commencée attend encore la garde : `suite` part dès son arrivée, au plus tard après `max` ms. */
+export function apresLaGarde(suite: () => void, max = 3_000): void {
+  if (!premiersGestes().length) return suite();
+  let fait = false;
+  const partir = () => {
+    if (fait) return;
+    fait = true;
+    suite();
+  };
+  // Après le montage : l'écoute de « garder la saisie » est posée juste après la relecture des gestes.
+  attentes.push(() => setTimeout(partir, 0));
+  setTimeout(partir, max);
 }

@@ -35,6 +35,8 @@ export type EtatEcran = {
   occupe: boolean;
   dernierGeste: number;
   derniereMiseAJour: number;
+  /** Page rouverte par « retour » : le navigateur la montre telle qu'il l'avait quittée, la tâche faite y est encore (C08-231). */
+  gardee?: boolean;
   /** L'écran vient d'être rallumé : inutile d'attendre une minute sans geste. */
   retour?: boolean;
 };
@@ -45,7 +47,10 @@ export function doitMettreAJour(e: EtatEcran, now: number): boolean {
     e.visible &&
     e.enLigne &&
     !e.occupe &&
-    now - e.derniereMiseAJour >= MISE_A_JOUR_MS &&
-    (!!e.retour || now - e.dernierGeste >= CALME_MS)
+    (!!e.gardee || (now - e.derniereMiseAJour >= MISE_A_JOUR_MS && (!!e.retour || now - e.dernierGeste >= CALME_MS)))
   );
 }
+
+/** Un « retour » du navigateur vieux de plus de ce délai ne concerne plus la page qui s'ouvre. */
+export const RETOUR_MS = 3_000;
+export const rouverteParRetour = (dernierRetour: number, now: number): boolean => now - dernierRetour < RETOUR_MS;

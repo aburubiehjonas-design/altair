@@ -582,33 +582,31 @@ async function enregistrerReservation(
       body: `${frDay} à ${d.time.replace(":", " h ")} · ${p.e.name}`,
       href: reservationNoticeHref(p.e.id, d.day),
     });
-    return made;
-  });
-  if ("again" in made) {
-    await rendre();
-    return { ...made.again, emailed: await mailPossible(p, d.email, dbx) };
-  }
-  const { reservation } = made;
-  let emailed = made.emailed;
-  // Accords donnés par le client sur la page (RGPD) : ajoutés à sa fiche, jamais retirés ici (un retrait passe par le lien de désinscription ou l'équipe).
-  // Fiche retrouvée par le téléphone OU l'e-mail : un visiteur qui tape le téléphone d'un vrai client ne doit pas inscrire
-  // l'adresse de ce client. Chaque accord ne vaut que pour la coordonnée tapée ici (audit 17/12/2026, MKT-06).
-  const [fiche] = reservation.customerId
-    ? await dbx
-        .select({ email: schema.customers.email, phone: schema.customers.phone })
-        .from(schema.customers)
-        .where(
-          and(eq(schema.customers.id, reservation.customerId), eq(schema.customers.organizationId, p.s.organizationId)),
-        )
-    : [];
-  const sameEmail = !!fiche?.email && normalizeEmailLikeDb(fiche.email) === normalizeEmailLikeDb(d.email);
-  const samePhone = !!fiche?.phone && normalizePhoneLikeDb(fiche.phone) === normalizePhoneLikeDb(d.phone);
-  const email = d.consentEmail && !!d.email && sameEmail,
-    whatsapp = d.consentWhatsapp && samePhone,
-    tracking = email && d.consentEmailTracking;
-  const { customerId } = reservation;
-  if ((email || whatsapp) && customerId) {
-    await dbx.transaction(async (tx) => {
+    // Accords du client et accusé de réception avec la réservation (C16-218) : après une coupure, le client qui recommençait
+    // retrouvait sa réservation, la page annonçait un e-mail, et rien n'était parti.
+    const { reservation } = made;
+    let emailed = made.emailed;
+    // Accords donnés par le client sur la page (RGPD) : ajoutés à sa fiche, jamais retirés ici (un retrait passe par le lien de désinscription ou l'équipe).
+    // Fiche retrouvée par le téléphone OU l'e-mail : un visiteur qui tape le téléphone d'un vrai client ne doit pas inscrire
+    // l'adresse de ce client. Chaque accord ne vaut que pour la coordonnée tapée ici (audit 17/12/2026, MKT-06).
+    const [fiche] = reservation.customerId
+      ? await tx
+          .select({ email: schema.customers.email, phone: schema.customers.phone })
+          .from(schema.customers)
+          .where(
+            and(
+              eq(schema.customers.id, reservation.customerId),
+              eq(schema.customers.organizationId, p.s.organizationId),
+            ),
+          )
+      : [];
+    const sameEmail = !!fiche?.email && normalizeEmailLikeDb(fiche.email) === normalizeEmailLikeDb(d.email);
+    const samePhone = !!fiche?.phone && normalizePhoneLikeDb(fiche.phone) === normalizePhoneLikeDb(d.phone);
+    const email = d.consentEmail && !!d.email && sameEmail,
+      whatsapp = d.consentWhatsapp && samePhone,
+      tracking = email && d.consentEmailTracking;
+    const { customerId } = reservation;
+    if ((email || whatsapp) && customerId) {
       await tx
         .update(schema.customers)
         .set({
@@ -637,31 +635,37 @@ async function enregistrerReservation(
           source: "reservation_en_ligne",
         },
       });
-    });
+    }
+    // Accusé de réception au client quand la réservation attend la confirmation de l'équipe.
+    if (status === "en_attente" && d.email) {
+      const cfg = await activeMailConfig(p.s.organizationId, tx);
+      if (cfg)
+        emailed = await enqueueMail(
+          tx,
+          p.s.organizationId,
+          {
+            kind: "reservation_demande",
+            to: d.email,
+            ...reservationRequestedMail({
+              name: reservation.name,
+              restaurant: p.e.name,
+              day: d.day,
+              time: d.time,
+              covers: d.covers,
+              sender: cfg.senderName,
+              manageLink: manageLink(reservation.manageToken),
+            }),
+          },
+          cfg,
+        );
+    }
+    return { reservation, emailed };
+  });
+  if (made.again) {
+    await rendre();
+    return { ...made.again, emailed: await mailPossible(p, d.email, dbx) };
   }
-  // Accusé de réception au client quand la réservation attend la confirmation de l'équipe.
-  if (status === "en_attente" && d.email) {
-    const cfg = await activeMailConfig(p.s.organizationId, dbx);
-    if (cfg)
-      emailed = await enqueueMail(
-        dbx,
-        p.s.organizationId,
-        {
-          kind: "reservation_demande",
-          to: d.email,
-          ...reservationRequestedMail({
-            name: reservation.name,
-            restaurant: p.e.name,
-            day: d.day,
-            time: d.time,
-            covers: d.covers,
-            sender: cfg.senderName,
-            manageLink: manageLink(reservation.manageToken),
-          }),
-        },
-        cfg,
-      );
-  }
+  const { reservation, emailed } = made;
   return { status, organizationId: p.s.organizationId, manageToken: reservation.manageToken, emailed };
 }
 
@@ -783,7 +787,15 @@ export async function publicGroupPage(token: string, now = new Date(), dbx: DB =
   if (!p) return null;
   const today = todayParis(now);
   const menus = await publicGroupMenus(p.s.organizationId, p.e.id, today, dbx);
-  return { restaurant: p.e.name, firstDay: today, lastDay: addDays(today, 730), message: p.s.onlineMessage, menus };
+  return {
+    restaurant: p.e.name,
+    firstDay: today,
+    lastDay: addDays(today, 730),
+    message: p.s.onlineMessage,
+    menus,
+    establishmentId: p.e.id,
+    organizationId: p.e.organizationId,
+  };
 }
 
 /** Limite commune aux réservations et aux demandes de groupe : la place est prise avant le travail, rendue s'il échoue. */
@@ -896,28 +908,28 @@ async function enregistrerDemandeGroupe(
       body: `${d.contactName}${d.company ? ` · ${d.company}` : ""}${d.eventDate ? ` · ${d.eventDate.split("-").reverse().join("/")}` : ""} · ${p.e.name}`,
       href: leadHref(p.e.id, lead.id),
     });
+    if (d.email) {
+      const cfg = await activeMailConfig(p.s.organizationId, tx);
+      if (cfg)
+        await enqueueMail(
+          tx,
+          p.s.organizationId,
+          {
+            kind: "groupe_demande",
+            to: d.email,
+            ...groupRequestedMail({
+              name: d.contactName,
+              restaurant: p.e.name,
+              kind,
+              guests: d.guests,
+              day: d.eventDate,
+              sender: cfg.senderName,
+            }),
+          },
+          cfg,
+        );
+    }
     return lead;
   });
-  if (d.email) {
-    const cfg = await activeMailConfig(p.s.organizationId, dbx);
-    if (cfg)
-      await enqueueMail(
-        dbx,
-        p.s.organizationId,
-        {
-          kind: "groupe_demande",
-          to: d.email,
-          ...groupRequestedMail({
-            name: d.contactName,
-            restaurant: p.e.name,
-            kind,
-            guests: d.guests,
-            day: d.eventDate,
-            sender: cfg.senderName,
-          }),
-        },
-        cfg,
-      );
-  }
   return { leadId: lead.id, organizationId: p.s.organizationId };
 }

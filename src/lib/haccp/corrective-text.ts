@@ -32,6 +32,22 @@ export type ImmediateAction = (typeof IMMEDIATE_ACTIONS)[number]["code"];
 export const immediateActionLabel = (code: string | null | undefined) =>
   IMMEDIATE_ACTIONS.find((a) => a.code === code)?.label ?? null;
 
+/** Texte de clôture : la mesure choisie, puis les mots écrits. */
+export const composeAction = (immediate: string | null, text: string) => {
+  const label = immediateActionLabel(immediate);
+  return label ? `${label} : ${text}` : text;
+};
+
+/**
+ * L'action de clôture est-elle bien celle proposée par le salarié ? (C01-324) Un écart clos autrement (enregistrement annulé,
+ * lot sorti du stock, action écrite par le responsable) garde la proposition : son texte n'est pas du salarié pour autant.
+ */
+export const proposalValidated = (a: {
+  immediateAction: string | null;
+  proposedAction: string | null;
+  actionTaken: string | null;
+}) => !!a.proposedAction && a.actionTaken === composeAction(a.immediateAction, a.proposedAction);
+
 export const isImmediateAction = (v: unknown): v is ImmediateAction =>
   typeof v === "string" && IMMEDIATE_ACTIONS.some((a) => a.code === v);
 

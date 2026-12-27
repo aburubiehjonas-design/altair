@@ -86,6 +86,119 @@ const EMBAUCHER_UN_MINEUR: RegleDite["dit"] = {
 };
 
 const USAGES: readonly RegleDite[] = [
+  // Tour 80.
+  {
+    si: [
+      mots("payer?|paie|regler|embaucher|prendre|faire (?:travailler|bosser)"),
+      mots("extras?|salariee?s?|serveu\\w+|cuisini\\w+|plongeu\\w+|quelqu un|equipe|heures?|apprentie?s?"),
+      mots("au noir|au black|black|sans (?:le |la |les )?declarer|non declaree?s?|sans contrat ni declaration"),
+    ],
+    sauf: mots("combien|j ai|on a|a ete|risque\\w*|amende"),
+    dit: {
+      titre: "Payer sans déclarer",
+      texte:
+        "Non, jamais, même pour un soir : c'est du travail dissimulé. Déclarez l'embauche (DPAE) avant la première heure, faites signer le contrat et donnez un bulletin de paie. Pour un besoin court, le contrat d'extra est fait pour cela.",
+      certitude: "sure",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+    },
+  },
+  {
+    si: [
+      mots("cdd|contrat a duree determinee"),
+      mots("combien de (?:temps|mois)|duree|jusqu a quand|maximum|maxi?|limite|longtemps"),
+    ],
+    sauf: mots("essai|conserv\\w*|archiv\\w*|preavis|delai|signer|transmettre|remettre|entre deux|carence|prime"),
+    dit: {
+      titre: "Durée d'un CDD",
+      texte:
+        "En général, 18 mois au plus, renouvellements compris. Pour remplacer quelqu'un, il s'arrête à son retour. Pour attendre l'arrivée d'une personne déjà embauchée en CDI, 9 mois. Un contrat de saison dure la saison, un contrat d'extra la durée de la mission. Un accord de branche peut prévoir autre chose : vérifiez avec votre cabinet de paie.",
+      certitude: "partielle",
+      source: {
+        label: "Code du travail numérique, durée maximale d'un CDD",
+        url: "https://code.travail.gouv.fr/contribution/quelle-peut-etre-la-duree-maximale-dun-cdd",
+      },
+    },
+  },
+  {
+    si: [
+      mots("pass(?:e|er|ent)|mettre|baisser|augmenter|changer"),
+      mots(
+        "(?:a|en) temps (?:partiel|plein|complet)|(?:a|de) \\d\\d ?h(?:eures?)?(?: (?:a|par semaine))?(?: \\d\\d ?h?(?:eures?)?)?|mi temps",
+      ),
+    ],
+    sauf: mots("combien|coute\\w*|frigos?|qui|heure d ete|service|ouverture|fermeture|planning|ce soir|demain|chiffre"),
+    dit: {
+      titre: "Changer la durée du contrat",
+      texte:
+        "Il faut l'accord du salarié, écrit et signé dans un avenant au contrat, avant le changement : vous ne pouvez pas le décider seul. L'avenant donne les nouvelles heures, le salaire et la date. À temps partiel, il précise aussi comment les heures sont réparties. Une durée minimale peut s'appliquer : demandez à votre cabinet de paie avant de signer.",
+      certitude: "partielle",
+      source: {
+        label: "Code du travail numérique, passer à temps partiel",
+        url: "https://code.travail.gouv.fr/fiche-service-public/comment-faire-pour-passer-a-temps-partiel-dans-le-secteur-prive",
+      },
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+    },
+  },
+  {
+    si: [
+      mots(
+        "soldes? de tout compte|(?:documents?|papiers?) de (?:fin de contrat|depart|sortie)|(?:documents?|papiers?|quoi) (?:\\w+ ){0,5}(?:salariee?|serveu\\w+|cuisini\\w+|employee?|quelqu un) qui (?:part|s en va|quitte)",
+      ),
+    ],
+    dit: {
+      titre: "Quand un salarié part",
+      texte:
+        "Préparez trois documents : le certificat de travail, le reçu pour solde de tout compte, qui liste ce que vous versez à la fin, et l'attestation France Travail. Ajoutez le relevé d'épargne salariale si vous en avez une. Je ne calcule pas le montant : votre cabinet de paie le fait, avec les congés non pris.",
+      certitude: "partielle",
+      source: {
+        label: "Code du travail numérique, documents de fin de contrat",
+        url: "https://code.travail.gouv.fr/fiche-service-public/fin-de-contrat-documents-a-remettre-au-salarie",
+      },
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+    },
+  },
+  {
+    si: [mots("licence (?:4|iv)|licence quatre"), mots("combien|prix|coute|cout|acheter|obtenir|avoir|creer")],
+    dit: {
+      titre: "Obtenir une licence IV",
+      texte:
+        "On ne peut plus en créer : il faut en racheter une à quelqu'un qui la vend. Il n'y a pas de prix officiel, il change selon la ville et il est souvent élevé. Pour servir de l'alcool seulement avec les repas, une licence restaurant suffit, et elle est gratuite : elle se déclare en mairie, avec un permis d'exploitation.",
+      certitude: "sure",
+      source: {
+        label: "Service-Public Entreprendre, licences de débit de boissons",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F22379?language=fr",
+      },
+    },
+  },
+  {
+    si: [mots("urssaf"), mots("numero|telephone|appeler|joindre|contacter")],
+    sauf: mots("siret|compte|cotisant|dossier|salariee?|securite sociale"),
+    dit: {
+      titre: "Appeler l'Urssaf",
+      texte:
+        "Pour un employeur, c'est le 39 57, du lundi au vendredi. Pour un indépendant, c'est le 36 98. Gardez votre SIRET sous la main. Vérifiez les horaires sur urssaf.fr avant d'appeler.",
+      certitude: "partielle",
+      source: {
+        label: "Urssaf, contacts pour les employeurs",
+        url: "https://www.urssaf.fr/accueil/contacter-urssaf/employeur-demarches-formalites.html",
+      },
+    },
+  },
+  {
+    si: [mots("amendes?|sanctions?|risque\\w*|puni\\w*"), mots("allergenes?")],
+    sauf: mots("croise\\w*|contamination|quels? plats?"),
+    dit: {
+      titre: "Allergènes non affichés",
+      texte:
+        "Oui, vous risquez une sanction : tous les allergènes de vos plats doivent être écrits et faciles à lire pour le client. Je ne donne pas le montant de l'amende, car je n'en ai pas trouvé dans une source officielle. Le plus grave reste un client malade, qui engage votre responsabilité. Mettez la liste en salle dès aujourd'hui.",
+      certitude: "partielle",
+      source: {
+        label: "Service-Public, allergènes",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F32192?lang=fr",
+      },
+      page: { href: "/haccp/allergenes", label: "Voir les allergènes" },
+    },
+  },
   PERSONNE_MANQUE,
   // Tour 76.
   {

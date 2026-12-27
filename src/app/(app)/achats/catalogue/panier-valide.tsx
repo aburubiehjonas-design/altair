@@ -6,6 +6,7 @@ import Link from "next/link";
 import { AlertCircle, CheckCircle2, Phone } from "lucide-react";
 
 import { Money, formatEUR } from "@/lib/finance";
+import { pluriel } from "@/lib/format/pluriel";
 
 import { Badge } from "@/components/ui/primitives";
 
@@ -23,7 +24,7 @@ const MAIL_REASON: Record<string, string> = {
 };
 
 /** Ce qui est parti, ce qui reste à transmettre et ce qui attend le franco. */
-export function CartDone({ s, kept }: { s: CartState; kept: string[] }) {
+export function CartDone({ s, kept, addedMeanwhile }: { s: CartState; kept: string[]; addedMeanwhile: number }) {
   // Audit Achats AC-01 : une commande validée dont l'e-mail n'est pas parti n'est pas « envoyée » : le fournisseur ne l'a pas.
   const toTransmit = s.results.filter((r) => r.number && r.mail && !r.mail.emailed);
   const allGood = toTransmit.length === 0 && s.results.every((r) => !r.error);
@@ -46,6 +47,12 @@ export function CartDone({ s, kept }: { s: CartState; kept: string[] }) {
       {kept.length > 0 && (
         <p className="rounded-2xl border border-warning/30 bg-warning/10 p-3 text-sm" data-cart-kept>
           En attente du franco, toujours dans le panier : {kept.join(", ")}.
+        </p>
+      )}
+      {addedMeanwhile > 0 && (
+        <p className="rounded-2xl border border-warning/30 bg-warning/10 p-3 text-sm" data-cart-added>
+          Pas encore {addedMeanwhile > 1 ? "commandés" : "commandé"} :{" "}
+          {pluriel(addedMeanwhile, "produit ajouté", "produits ajoutés")} pendant l&apos;envoi, toujours dans le panier.
         </p>
       )}
       <ul className="space-y-2">

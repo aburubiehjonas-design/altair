@@ -180,7 +180,7 @@ export default async function AdsPage({
                 action={disconnectAdsAction}
                 hidden={{ establishmentId: est.id }}
                 submit="Retirer l'accès"
-                confirm="Retirer l'accès ? ALTAIR ne lira plus vos dépenses Meta. Celles déjà lues sont gardées et vous pourrez relier le compte de nouveau."
+                confirm="Retirer l'accès ? ALTAIR ne lira plus vos dépenses Meta. Celles déjà lues sont gardées et vous pourrez relier le compte de nouveau. L'autorisation reste notée chez Facebook, où vous pouvez aussi la retirer dans vos réglages."
               />
             </div>
           )}

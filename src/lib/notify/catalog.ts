@@ -77,13 +77,14 @@ export const CATEGORIES: readonly Category[] = [
     code: "documents_rh",
     label: "Bulletins de paie et documents",
     description:
-      "Votre bulletin de paie du mois est disponible dans votre espace (sans aucun montant dans la notification), document à signer, document signé, refusé ou jamais reçu par un salarié, justificatif de transport à déposer ou déposé.",
+      "Votre bulletin de paie du mois est disponible dans votre espace (sans aucun montant dans la notification), document à signer, document signé, refusé, non signé à temps ou jamais reçu par un salarié, justificatif de transport à déposer ou déposé.",
     kinds: [
       "bulletin_disponible",
       "document_a_signer",
       "document_signe",
       "document_refuse",
       "signature_non_remise",
+      "signature_expiree",
       "justificatif_transport",
       "transport_depose",
     ],
@@ -366,8 +367,8 @@ export const CATEGORIES: readonly Category[] = [
     code: "connexions",
     label: "Comptes reliés",
     description:
-      "Boîte d'envoi Gmail, caisse, Pennylane, Club des restaurants ou publicité Meta qui ne répond plus : une fois par panne.",
-    kinds: ["connexion_coupee"],
+      "Boîte d'envoi Gmail, caisse, Pennylane, Club des restaurants ou publicité Meta qui ne répond plus : une fois par panne. E-mails abandonnés après 7 jours d'attente : une fois par jour au plus.",
+    kinds: ["connexion_coupee", "emails_abandonnes"],
     needs: ["connect.manage"],
     channels: { in_app: on, email: on, push: on, sms: none },
   },

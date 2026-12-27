@@ -963,7 +963,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Touchez « Signaler une panne », choisissez l'équipement, ou « Locaux » pour une porte, une ampoule ou une fuite, et ajoutez une photo.",
       "Ouvrez la panne. Vous vous en occupez ? Touchez « Prendre en charge ». Le devis arrive ? Touchez « Ajouter le devis du réparateur ».",
-      "Le réparateur vient jeudi ? Touchez « Donner une nouvelle à l'équipe » : tout le monde la lit dans la liste des pannes.",
+      "Le réparateur vient jeudi ? Touchez « Donner une nouvelle à l'équipe » et choisissez le jour : l'équipe le voit, et l'accueil vous le rappelle la veille.",
       "La direction valide ou refuse le devis. Si le réparateur renonce ensuite, elle touche « Ce devis ne tient plus ».",
       "Une fois l'appareil réparé, touchez « Marquer réparée ».",
     ],
@@ -1003,7 +1003,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
       "Un passage pour plusieurs équipements ? Cochez-les sous « Ce passage concernait aussi un autre équipement ».",
       "Pour une hotte ou un équipement de sécurité, choisissez le contrôle dans « Noter aussi au registre de sécurité ».",
     ],
-    tip: "Un entretien apparaît dans « À faire », à l'accueil, un mois avant sa date et jusqu'à ce que vous le notiez.",
+    tip: "Un entretien apparaît dans « À faire », à l'accueil, un mois avant sa date. Rendez-vous pris ? Notez-le sur la fiche : l'accueil vous le rappelle la veille.",
     href: "/administratif/pannes",
     open: "Pannes et entretien",
     needs: ["maintenance.view", "maintenance.manage"],
@@ -3110,7 +3110,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     title: "Annuler une réparation notée par erreur",
     steps: [
       "Ouvrez la panne, ou l'équipement réparé.",
-      "Dans « Interventions », touchez « Annuler » sous la ligne fausse.",
+      "Dans « Interventions », à ouvrir d'abord sur un téléphone, touchez « Annuler » sous la ligne fausse.",
       "Écrivez le « Motif », puis touchez « Annuler cette intervention ».",
     ],
     tip: "La ligne reste visible, barrée, et son montant n'est plus compté.",
@@ -3267,5 +3267,21 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     open: "Journal des actions",
     needs: ["audit.view"],
     words: ["journal falsifié", "intégrité du journal", "preuve des changements"],
+  },
+  {
+    slug: "appeler-le-depanneur",
+    area: "administratif",
+    title: "Appeler le dépanneur avec les bonnes informations",
+    steps: [
+      "Touchez la panne dans la liste.",
+      "Dans « Qui appeler », touchez « Appeler le », suivi du numéro, ou « Écrire un SMS » : le message est déjà prêt.",
+      "Lisez-lui la ligne « À lui donner » : marque, modèle et numéro de série.",
+      "Il a donné un jour ? Touchez « Donner une nouvelle à l'équipe » pour que tout le monde le sache.",
+    ],
+    tip: "Personne dans « Qui appeler » ? Ajoutez le dépanneur dans l'annuaire. Encore sous garantie ? L'écran le dit : ne payez pas avant d'avoir demandé.",
+    href: "/administratif/pannes",
+    open: "Pannes et entretien",
+    needs: ["maintenance.view", "maintenance.manage"],
+    words: ["numéro du dépanneur", "numéro de série", "sous garantie", "appeler le réparateur"],
   },
 ];

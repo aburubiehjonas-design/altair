@@ -247,10 +247,11 @@ async function reconcile(
           // Premier essai repris tout de suite ; ensuite, délai croissant comme les autres échecs.
           nextAttemptAt: final ? null : p.attempts <= 1 ? now : retryAt(now, p.attempts),
         };
-    await tx
+    const done = await tx
       .update(P)
       .set({ ...set, updatedAt: now })
-      .where(and(eq(P.id, p.id), eq(P.status, "publishing")));
+      .where(and(eq(P.id, p.id), eq(P.status, "publishing")))
+      .returning({ id: P.id });
     await writeAudit(tx, {
       organizationId: p.organizationId,
       userId: null,
@@ -259,16 +260,17 @@ async function reconcile(
       entityId: p.id,
       after: { found: !!found, googleName: found?.name ?? null },
     });
+    // Avec le statut (C16-225) : une alerte perdue après un dernier essai n'était jamais refaite.
+    if (done.length && !found && final)
+      await alert(
+        tx,
+        p.organizationId,
+        p.establishmentId,
+        "Échec de publication d'une actualité Google",
+        "Google n'a pas répondu et l'actualité n'est pas en ligne.",
+        `/reputation/actualites/${p.id}`,
+      );
   });
-  if (!found && final)
-    await alert(
-      dbx,
-      p.organizationId,
-      p.establishmentId,
-      "Échec de publication d'une actualité Google",
-      "Google n'a pas répondu et l'actualité n'est pas en ligne.",
-      `/reputation/actualites/${p.id}`,
-    );
   return found ? "reconciled" : "failed";
 }
 
@@ -289,15 +291,15 @@ async function pauseAutopublish(dbx: DB, st: Settings, reason: string, now: Date
       entityId: st.establishmentId,
       after: { reason },
     });
+    await alert(
+      tx,
+      st.organizationId,
+      st.establishmentId,
+      "Publication automatique des actualités Google en pause",
+      reason,
+      "/reputation/actualites/reglages",
+    );
   });
-  await alert(
-    dbx,
-    st.organizationId,
-    st.establishmentId,
-    "Publication automatique des actualités Google en pause",
-    reason,
-    "/reputation/actualites/reglages",
-  );
 }
 
 /** Un essai de publication. Renvoie le compteur à incrémenter, null (rien fait) ou "stop" (arrêt d'urgence). */
@@ -447,7 +449,12 @@ async function publishOne(
    * déconnecté), elle le reste et n'est jamais relancée. Exception : une actualité réellement créée chez Google est enregistrée
    * « publiée » (avec son nom Google) pour pouvoir être retirée. Renvoie false si l'actualité avait été annulée.
    */
-  const finish = async (status: GooglePostStatus, extra: Partial<typeof P.$inferInsert>) =>
+  const finish = async (
+    status: GooglePostStatus,
+    extra: Partial<typeof P.$inferInsert>,
+    /** Alerte écrite avec le statut (C16-225) : l'une ne part pas sans l'autre. */
+    tell?: { title: string; body: string },
+  ) =>
     dbx.transaction(async (tx) => {
       const from: GooglePostStatus[] = status === "publie" ? ["publishing", "annule"] : ["publishing"];
       const done = await tx
@@ -471,6 +478,8 @@ async function publishOne(
             }
           : { status: "annule", attempts, cancelledDuringSend: true, error: extra.lastError ?? null },
       });
+      if (done.length && tell)
+        await alert(tx, p.organizationId, p.establishmentId, tell.title, tell.body, `/reputation/actualites/${p.id}`);
       return done.length > 0;
     });
   // Mots interdits et règles revérifiés avec les réglages du moment.
@@ -481,22 +490,21 @@ async function publishOne(
   const problems = postProblems(claimed);
   if (bad.length || problems.length) {
     if (
-      !(await finish("bloque", {
-        attempts: attempts - 1,
-        blockedWords: bad.length ? bad : null,
-        lastError: bad.length ? "Mot interdit dans l'actualité : rien n'a été publié." : problems.join(" "),
-        nextAttemptAt: null,
-      }))
+      !(await finish(
+        "bloque",
+        {
+          attempts: attempts - 1,
+          blockedWords: bad.length ? bad : null,
+          lastError: bad.length ? "Mot interdit dans l'actualité : rien n'a été publié." : problems.join(" "),
+          nextAttemptAt: null,
+        },
+        {
+          title: "Actualité Google bloquée",
+          body: bad.length ? `Mot interdit (« ${bad.join(" », « ")} ») : rien n'a été publié.` : problems.join(" "),
+        },
+      ))
     )
       return null;
-    await alert(
-      dbx,
-      p.organizationId,
-      p.establishmentId,
-      "Actualité Google bloquée",
-      bad.length ? `Mot interdit (« ${bad.join(" », « ")} ») : rien n'a été publié.` : problems.join(" "),
-      `/reputation/actualites/${p.id}`,
-    );
     return "blocked";
   }
   const imageUrl = appUrl && claimed.image ? `${appUrl}/api/google-posts/image/${claimed.publicToken}` : null;
@@ -542,17 +550,14 @@ async function publishOne(
     // Droits insuffisants sur la fiche (403) ou autre erreur définitive : échec, alerte, jamais d'attente sans fin.
     const retry = e instanceof GoogleError ? e.retryable : true;
     const final = !retry || attempts >= MAX_ATTEMPTS;
-    if (!(await finish("echec", { lastError: safeError(e), nextAttemptAt: final ? null : retryAt(now, attempts) })))
+    if (
+      !(await finish(
+        "echec",
+        { lastError: safeError(e), nextAttemptAt: final ? null : retryAt(now, attempts) },
+        final ? { title: "Échec de publication d'une actualité Google", body: safeError(e) } : undefined,
+      ))
+    )
       return null;
-    if (final)
-      await alert(
-        dbx,
-        p.organizationId,
-        p.establishmentId,
-        "Échec de publication d'une actualité Google",
-        safeError(e),
-        `/reputation/actualites/${p.id}`,
-      );
     return "failed";
   }
   // Hors du `try` : en ligne chez Google, une panne d'enregistrement ici ne doit jamais programmer un second envoi.

@@ -71,6 +71,7 @@ export type ImportResult = FormState & {
     rows: number;
     inserted: number;
     duplicates: number;
+    maybeTwice?: number;
     categorized: number;
     matched: number;
     errors: { line: number; message: string }[];

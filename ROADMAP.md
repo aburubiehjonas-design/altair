@@ -3,6 +3,14 @@
 **27/12/2026 (v0.2665.0)** : audit 360°, chantier 03, tours 49 à 51 : prix inconnu jamais pris pour 0 €, produits sans prix annoncés dans Commander, inventaire avec un produit épuisé sans prix (C03-288 à C03-298).
 **27/12/2026 (v0.2669)** : Marketing, tours 52 à 54 : lien pour réserver suivi dans la newsletter, liens à copier pour Instagram, Facebook et le site, e-mails aux clients dans le rapport du mois, budget de publicité « atteint », fixes écartés de WhatsApp.
 
+**27/12/2026 (v0.2681.0)** : HACCP, audit 360°, tours 63 et 64 : une livraison non conforme dit pourquoi dans l'historique, l'export et le dossier, listes non évaluées, registres plus lisibles (C01-327 à 332).
+**27/12/2026 (v0.9400.0)** : HACCP, audit 360°, tours 60 à 62 : écarts signalés aussitôt aux responsables, dossier de contrôle avec l'action proposée et son auteur, mesure de fin gardée quand le réseau coupe (C01-322 à 326).
+**27/12/2026 (v0.2682.0)** : Aide, audit 360°, tours 78 à 80 : appeler le dépanneur, jours de fractionnement, 359 guides rejoués.
+
+**27/12/2026 (v0.10220.0)** : Aide, audit 360°, tours 75 à 77 : aide à la connexion, note d'hygiène, salaire minimum.
+
+**27/12/2026 (v0.2683.0)** : Google, audit 360°, tours 55 à 57 : congés rouverts d'un coup, page de demande de groupe, services en clair.
+**27/12/2026 (v0.2687.0)** : audit 360°, chantier 13, tours 100 à 102 : connexions et invitations séparées entre restaurants dans la base, réglages communs en lecture seule.
 **26/12/2026 (v0.2638.0)** : audit 360°, chantier 13, tours 96 et 97 : recherche de produits rapide sur les très gros catalogues, textes démesurés sans effet sur le site.
 **26/12/2026 (v0.2649.0)** : HACCP, audit 360°, tours 55 à 59 : dossier de contrôle, photos et lots, rappels de produits, attestations, accès contrôleur, anciens historiques importés relus (C01-299 à 317, 319 à 321).
 **26/12/2026 (v0.2655.0)** : Aide, audit 360°, tours 69 à 74 : relier une tablette en mots simples, cinq guides pour l'équipe.
@@ -158,6 +166,8 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 **25/12/2026 (v0.2185.0)** : audit 360°, chantier 13 (cybersécurité), tour 58 : un fichier reçu est toujours remis avec l'extension de son vrai type.
 
 - v0.2658.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 72 et 73. Exercices du même jour notés ensemble, salariés partis hors des listes (C06-203 à C06-207).
+- v0.2679.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 74 et 75. Document unique à relire après un accident, et ce qui change dit avant de publier (C06-208 à C06-210).
+- v0.2696.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 76 et 77. Passage prévu du dépanneur, pour une panne ou un entretien, rappelé la veille (C06-211, C06-212).
 - v0.2188.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 50. Coréen et thaï écrits dans les PDF (C06-165).
 **25/12/2026 (v0.2189)** : Aide, tour 46 : recherche deux fois plus rapide, guides rejoués sur la version 0.2148.
 **25/12/2026 (v0.2650)** : Aide, tour 44 : recherche des salariés enrichie (260 phrases), nombre de réponses annoncé, guides rejoués après les changements d'écrans.
