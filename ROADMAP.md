@@ -2,9 +2,13 @@
 
 **27/12/2026 (v0.14050.0)** : Sécurité, tours 102 à 104 : l'équipe dit « toujours en panne » ou ajoute une précision, et ne lit plus d'étapes de devis inventées.
 
+**27/12/2026 (v0.2896)** : Marketing, tours 81 à 83 : groupes acceptés gardés à l'écran jusqu'à leur jour et rappelés à l'accueil tant qu'ils ne sont pas notés, ce qui est déjà pris dit sur chaque demande.
+
 **27/12/2026 (v0.2871)** : Marketing, tours 78 à 80 : groupes du Club dits à l'accueil, sur la page Réservations et par IA.LTAIR, et rappelés s'ils tombent un jour de fermeture.
 **27/12/2026 (v0.2882.0)** : Cybersécurité, audit 360°, tours 124 à 126 : enregistrement des très gros PDF sans arrêter le site (toute l'application), polices sans nombre dans « PDF en Excel », composants et serveur vérifiés à jour.
 
+**27/12/2026 (v0.2897.0)** : HACCP, audit 360°, tours 88 et 89 : les saisies en retard, les mesures de livraison et les durées se lisent de la même façon dans les pages, l'historique, l'export et le dossier ; un passage nuisibles jamais signé est rappelé à l'accueil (C01-363 à 368).
+**27/12/2026 (v0.2856.0)** : HACCP, audit 360°, tours 83 à 86 : l'historique complet montre et exporte aussi la décongélation, les thermomètres, les actions correctives, les nuisibles et le laboratoire ; un contrôle de plat mal saisi s'annule avec un motif (C01-359 à 362, migration 0326).
 **27/12/2026 (v0.2843)** : Marketing, tours 75 à 77 : allergie écrite par le client mise en rouge, jour de fermeture dit dans la liste des réservations, effacement d'un client encore attendu.
 **27/12/2026 (v0.2850.0)** : Aide, audit 360°, tours 102 à 104 : gestes d'hygiène, de stocks et de recettes rejoués au téléphone, onze guides complétés, nouveautés 0.2796 à 0.2819 ajoutées, 59 questions nouvelles.
 **27/12/2026 (v0.2861.0)** : Aide, audit 360°, tours 105 à 107 : dernier bouton de chaque geste écrit (bulletins de paie, facture client, commande groupée, accès d'un salarié…), une trentaine de guides corrigés, 61 questions nouvelles.

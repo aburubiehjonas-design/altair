@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
+import { todayParis } from "@/lib/web/scope";
 import { createUser } from "@/lib/services/core/auth";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import {
@@ -107,7 +108,7 @@ describe("mot de l'équipe sur une panne (C06-270)", () => {
     await recordIntervention(A.ctx, {
       equipmentId: oven,
       issueId: id,
-      performedOn: new Date().toISOString().slice(0, 10),
+      performedOn: todayParis(),
       kind: "curative",
       description: "Brûleur nettoyé",
       resolveIssue: true,
@@ -152,7 +153,7 @@ describe("facture proposée : la société venue réparer passe avant un devis �
       externalId,
       label: "Dépannage",
       thirdParty,
-      date: new Date().toISOString().slice(0, 10),
+      date: todayParis(),
       amount: "120.00",
       raw: {},
     });
@@ -164,7 +165,7 @@ describe("facture proposée : la société venue réparer passe avant un devis �
     await recordIntervention(A.ctx, {
       equipmentId: oven,
       issueId: id,
-      performedOn: new Date().toISOString().slice(0, 10),
+      performedOn: todayParis(),
       kind: "curative",
       provider: "Froid Fictif",
       description: "Pièce changée",
