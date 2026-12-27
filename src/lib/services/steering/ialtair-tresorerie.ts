@@ -601,6 +601,8 @@ export const aPayer: Reponseur = async (d) => {
   const liste = chez.length ? toutes.filter((x) => x.supplier && chez.includes(x.supplier)) : inconnu ? [] : toutes;
   const t = payableTotals(liste);
   const manques = chez.length || inconnu ? [] : await unreadPayables(d.ctx, d.ids);
+  // Des factures sans aucun montant, et rien d'autre à payer : la phrase le dit, « aucune facture » serait faux (C19-372).
+  const sansMontant = manques.find((x) => x.includes("sans montant lu"));
   const horizon: PeriodeLue["period"] = { from: d.today, to: d.today };
   const f = (key: string, label: string, m: Money, formula: string) =>
     chiffre({
@@ -639,7 +641,9 @@ export const aPayer: Reponseur = async (d) => {
       ? `${echues}${formatEUR(t.total)} TTC à payer en ${pluriel(aRegler.length, "facture")}${t.lateCount ? `, dont ${formatEUR(t.late)} en retard` : ", aucune en retard"}.`
       : inconnu
         ? `Aucune facture à payer au nom de « ${inconnu} » n'est connue.`
-        : "Pennylane ne me donne aucune facture à payer.",
+        : sansMontant
+          ? `Je ne peux pas donner de total : ${sansMontant.split(" : ")[0]!}.`
+          : "Pennylane ne me donne aucune facture à payer.",
     chiffres: aRegler.length
       ? [
           { figure: f("total", "Total à payer TTC", t.total, "Somme des restes à payer TTC des factures à régler") },
@@ -665,11 +669,13 @@ export const aPayer: Reponseur = async (d) => {
         }
       : {}),
     aSavoir: [
-      ...manques,
+      ...(aRegler.length ? manques : manques.filter((x) => x !== sansMontant)),
       ...(t.heldCount
         ? [`${pluriel(t.heldCount, "facture mise", "factures mises")} de côté : ${formatEUR(t.held)}, non comptés.`]
         : []),
-      ...(liste.length ? [] : ["Les factures à payer viennent de Pennylane : vérifiez qu'il est relié."]),
+      ...(liste.length || sansMontant
+        ? []
+        : ["Les factures à payer viennent de Pennylane : vérifiez qu'il est relié."]),
       "Je ne paie rien : le règlement se fait depuis votre banque ou Pennylane.",
     ],
     liens: [lienSite(d, "/finance/a-payer", "Voir les factures à payer")],

@@ -3,9 +3,10 @@
  * IA.LTAIR (C19-372 à C19-378).
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import type { Contexte } from "@/lib/ialtair/reponse";
+import { direPremiers } from "@/lib/ialtair/rang";
+import type { Bloc, Contexte } from "@/lib/ialtair/reponse";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { unreadPayables } from "@/lib/services/finance/payables";
@@ -94,10 +95,36 @@ describe("Questions d'argent (C19-373 à C19-378)", () => {
     expect((await poser("combien par mois", total.contexte)).titre).toBe("Emprunts");
     expect((await poser("combien je rembourse par mois à la banque")).titre).toBe("Emprunts");
   });
+  it("à payer, puis « combien par mois » : les charges, et non le résultat", async () => {
+    const du = await poser("combien je dois payer aux fournisseurs");
+    expect(du.sujet).toBe("a_payer");
+    expect((await poser("combien par mois", du.contexte)).sujet).toBe("charges");
+  });
+  it("les trois premiers fournisseurs : leur somme et leur part, et non tout le total", () => {
+    const bloc = {
+      sujet: "achats",
+      titre: "Achats",
+      texte: "512,43 € HT d'achats en 5 factures. Premier fournisseur : A, 174,00 €.",
+      certitude: "sure",
+      tableau: {
+        colonnes: ["Fournisseur", "Achats HT"],
+        lignes: [
+          ["A", "174,00 €"],
+          ["B", "154,38 €"],
+          ["C", "92,90 €"],
+          ["D", "91,15 €"],
+        ],
+      },
+    } as unknown as Bloc;
+    expect(plat(direPremiers("mes 3 plus gros fournisseurs", [bloc])[0]!.texte)).toContain(
+      "Ensemble : 421,28 €, soit 82,2 % du total.",
+    );
+  });
   it("les plus gros fournisseurs, puis « combien ils représentent »", async () => {
     const trois = await poser("qui sont mes 3 plus gros fournisseurs");
     const r = await poser("combien ils représentent", trois.contexte);
     expect(r.sujet).toBe("achats");
+    expect(r.contexte?.derniere).toContain("mes 3 plus gros fournisseurs");
   });
   it.each(["quelle est la différence entre mon ca et mes encaissements", "c'est quoi un encaissement"])(
     "« %s » : une explication",
@@ -107,5 +134,14 @@ describe("Questions d'argent (C19-373 à C19-378)", () => {
   );
   it("« combien j'ai encaissé hier » garde son chiffre", async () => {
     expect((await poser("combien j'ai encaissé hier")).sujet).toBe("ca");
+  });
+});
+
+describe("Toutes les factures à payer sont sans montant (C19-372)", () => {
+  it("la phrase le dit, au lieu de « aucune facture à payer »", async () => {
+    const R = schema.pennylaneRecords;
+    await db.delete(R).where(and(eq(R.establishmentId, est), inArray(R.externalId, ["f1", "f3"])));
+    const r = await poser("combien il reste à payer aux fournisseurs");
+    expect(r.texte).toBe("Je ne peux pas donner de total : 1 facture sans montant lu dans Pennylane.");
   });
 });
