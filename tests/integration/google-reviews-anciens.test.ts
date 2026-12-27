@@ -5,7 +5,7 @@
  * Alertes 1 ★ / transmissions 2 ★ retirées par défaut. Google n'est JAMAIS appelé : faux Google injecté.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { and, eq, inArray, isNotNull, like } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, like } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { GoogleFetcher } from "@/lib/google/business";
@@ -533,6 +533,22 @@ describe("répondre à tous les anciens avis", () => {
     expect(await publishDueReplies(A.ctx.organizationId, new Date(t.getTime() + 7_200_000), db, fake)).toMatchObject({
       published: 3,
     });
+  });
+
+  it("second appui pendant l'envoi : à la suite de la file, jamais plus de 40 par minute", async () => {
+    const t = new Date("2026-12-16T10:00:00Z");
+    await db.delete(P);
+    await db.update(schema.reviews).set({ replyText: "Merci", repliedAt: t }).where(isNull(schema.reviews.replyText));
+    const more = async (n: number, first: string) => {
+      for (let i = 0; i < n; i++) {
+        const id = add(5, new Date(`2026-04-${first}T10:00:00Z`));
+        store.find((r) => r.reviewId === id)!.updateTime = t.toISOString();
+      }
+      await syncGoogleReviews(A.ctx, est1, t, db, fake);
+      return replyToOldReviews(A.ctx, est1, t);
+    };
+    expect(await more(BULK_PER_MINUTE + 1, "02")).toMatchObject({ until: new Date(t.getTime() + 60_000) });
+    expect(await more(1, "03")).toMatchObject({ scheduled: 1, until: new Date(t.getTime() + 120_000) });
   });
 
   it("compte Google déconnecté pendant une lecture : les avis retirés ne reviennent pas (C12-017)", async () => {
