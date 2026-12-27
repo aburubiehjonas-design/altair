@@ -17,7 +17,7 @@ export interface Definition {
   source?: { label: string; url: string };
   page?: { href: string; label: string };
   /** Absent : la réponse est sûre. « partielle » : elle dit ce qu'elle ne peut pas affirmer. */
-  certitude?: "sure" | "partielle";
+  certitude?: "sure" | "partielle" | "absente";
 }
 
 interface Entree extends Definition {

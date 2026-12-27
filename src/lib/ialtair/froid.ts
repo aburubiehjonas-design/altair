@@ -21,6 +21,9 @@ const DEMANDE_REPERE =
 const MESURE =
   /(?<= |^)(?:hier|aujourd|ce matin|ce midi|ce soir|demain|semaine|releve\w*|mesure\w*|dehors|meteo|il fait|fait il|fera|actuel\w*|maintenant|en ce moment)(?= |$)/;
 
+/** « Le buffet froid est à 9 », « le bar à salades » : mêmes limites qu'une vitrine réfrigérée (CA15-179). */
+const BUFFET_FROID =
+  /(?<= |^)(?:buffets? (?:froids?|refrigerees?|de(?:s)? desserts?)|bars? a salades?|salad bars?)(?= |$)/;
 const EQUIPEMENTS: readonly [RegExp, string][] = [
   [/(?<= |^)(?:congelateurs?|congelos?|congels?|armoires? negatives?)(?= |$)/, "congelateur"],
   [
@@ -32,6 +35,7 @@ const EQUIPEMENTS: readonly [RegExp, string][] = [
     /(?<= |^)(?:frigos?|frigidaires?|refrigerateurs?|timbres?|armoires? (?:froides?|refrigerees?|positives?))(?= |$)/,
     "refrigerateur",
   ],
+  [BUFFET_FROID, "vitrine"],
   [/(?<= |^)vitrines?(?= |$)/, "vitrine"],
   [/(?<= |^)saladettes?(?= |$)/, "saladette"],
   [/(?<= |^)(?:bains? maries?|etuves?|maintien (?:au )?chaud|plats? chauds?)(?= |$)/, "maintien_chaud"],
@@ -107,10 +111,17 @@ function horsLimite(ecrit: string): Definition | null {
   return verdict(texte, `${(lu[1] ?? lu[3]) ? "-" : ""}${(lu[2] ?? lu[4]!).replace(",", ".")}`);
 }
 
+/** L'équipement et ses limites ; un buffet froid garde son nom. */
+function typeNomme(texte: string, code: string) {
+  const e = EQUIPMENT_KINDS.find((k) => k.code === code);
+  return e && BUFFET_FROID.test(texte) ? { ...e, label: "Buffet froid" } : e;
+}
+
 /** Le degré dit dans la question, face à la limite du produit ou de l'appareil nommé. */
 function verdict(texte: string, degres: string): Definition | null {
   const recu = /(?<= |^)(?:livraisons?|livree?s?|arrivee?s?|recue?s?|reception|fournisseur)(?= |$)/.test(texte);
-  const produit = PRODUITS.find(([mots]) => mots.test(texte));
+  // Le « bar » à salades n'est pas un poisson.
+  const produit = PRODUITS.find(([mots]) => mots.test(texte.replace(BUFFET_FROID, "")));
   const p = produit && RECEPTION_CATEGORIES.find((c) => c.code === produit[1]);
   if (p?.max) {
     const bon = isConform(degres, null, p.max);
@@ -130,7 +141,7 @@ function verdict(texte: string, degres: string): Definition | null {
     };
   }
   const equipement = EQUIPEMENTS.find(([mots]) => mots.test(texte));
-  const e = equipement && EQUIPMENT_KINDS.find((k) => k.code === equipement[1]);
+  const e = equipement && typeNomme(texte, equipement[1]);
   if (!e) return null;
   const bon = isConform(degres, e.min, e.max);
   // « Le congélateur est à 18 » : le signe moins est souvent oublié, les deux cas sont dits.
@@ -152,7 +163,7 @@ function verdict(texte: string, degres: string): Definition | null {
 }
 
 const APPAREIL =
-  "(?:frigos?|frigidaires?|refrigerateurs?|congelateurs?|congelos?|congels?|chambres? (?:froides?|negatives?|positives?)|vitrines?|saladettes?|timbres?|armoires? (?:froides?|refrigerees?|negatives?|positives?))";
+  "(?:frigos?|frigidaires?|refrigerateurs?|congelateurs?|congelos?|congels?|chambres? (?:froides?|negatives?|positives?)|vitrines?|saladettes?|timbres?|buffets? (?:froids?|refrigerees?|de(?:s)? desserts?)|bars? a salades?|salad bars?|armoires? (?:froides?|refrigerees?|negatives?|positives?))";
 const VALEUR = "(moins )?(\\d{1,2}(?:,\\d)?)";
 const ENVIRON =
   "(?:(?:qu a|plus de|environ|presque|pres de|sous|en dessous de|au dessous de|au moins|au dessus de|autour de|quasiment|deja|encore|jusqu a|meme) )?";
@@ -213,6 +224,11 @@ export function degreAnnonce(ecrit: string, avant?: string | null): Definition |
   const dit = ecrit
     .replace(PLACE, "$1")
     .replace(CHALEUR, "")
+    // « La mousse est restée à 12 sur le buffet » : moins de 20 °C, c'est un buffet froid.
+    .replace(
+      /^.* a (1?\d(?:,\d)?)(?: ?(?:°c?|degres?|c))? (?:sur|au|dans) (?:le |un |notre |mon )?buffet(?: froid)?$/,
+      "buffet froid a $1",
+    )
     // « De 3 à 12 », « entre 5 et 9 » : c'est la plus haute qui compte.
     .replace(
       / (?:de (?:moins )?\d{1,2}(?:,\d)?(?: ?(?:°c?|degres?|c))? a|entre (?:moins )?\d{1,2}(?:,\d)? et) (?=(?:moins )?\d{1,2}(?:,\d)?(?! ?h))/g,
@@ -243,7 +259,7 @@ export function degreAnnonce(ecrit: string, avant?: string | null): Definition |
     return { ...recu, texte: `Si vous parlez de ${degre} : ${recu.texte}`, certitude: "partielle" };
   }
   const appareil = EQUIPEMENTS.find(([mots]) => mots.test(texte));
-  const e = appareil && EQUIPMENT_KINDS.find((k) => k.code === appareil[1]);
+  const e = appareil && typeNomme(texte, appareil[1]);
   if (!e || !NOMME.test(texte)) {
     // « La viande est montée à 12 degrés cette nuit » : au-delà de 20 °C, on parle d'une cuisson ou d'un plat chaud.
     const froid = dits.length && toDecimal(dits[0]!).lt(20) && !CUISSON.test(texte) && !PLAT_CHAUD.test(texte);
@@ -311,7 +327,7 @@ export function appareilDecrit(ecrit: string, avant?: string | null): Definition
   // « Les plats en vitrine se vendent bien » : une vitrine n'est un appareil froid que si un défaut est décrit.
   if (!defaut && /(?<= |^)vitrines?(?= |$)/.test(texte)) return null;
   const appareil = EQUIPEMENTS.find(([mots]) => mots.test(texte));
-  const e = appareil && EQUIPMENT_KINDS.find((k) => k.code === appareil[1]);
+  const e = appareil && typeNomme(texte, appareil[1]);
   if (!e) return null;
   return {
     ...(defaut ? {} : { certitude: "partielle" as const }),
@@ -660,7 +676,8 @@ export function temperatureConseillee(texte: string): Definition | null {
   )
     return AU_CHAUD;
   if (!DEMANDE_REPERE.test(texte) || MESURE.test(texte)) return null;
-  const produit = PRODUITS.find(([mots]) => mots.test(texte));
+  // Le « bar » à salades n'est pas un poisson.
+  const produit = PRODUITS.find(([mots]) => mots.test(texte.replace(BUFFET_FROID, "")));
   const p = produit && RECEPTION_CATEGORIES.find((c) => c.code === produit[1]);
   if (p?.max && p.basis)
     return {
@@ -669,7 +686,7 @@ export function temperatureConseillee(texte: string): Definition | null {
       page: { href: "/haccp/temperatures", label: "Voir les températures" },
     };
   const equipement = EQUIPEMENTS.find(([mots]) => mots.test(texte));
-  const e = equipement && EQUIPMENT_KINDS.find((k) => k.code === equipement[1]);
+  const e = equipement && typeNomme(texte, equipement[1]);
   if (!e) return null;
   // « Chambre froide » sans autre mot : les deux existent.
   const autre =

@@ -2,6 +2,7 @@
  * Des tournures de tous les jours, dites avec les mots qu'IA.LTAIR sait déjà lire. Une ligne par tournure ; la première qui
  * correspond gagne. Le sens ne change jamais : une question à laquelle rien ne répond garde ses mots.
  */
+import { ALIMENT } from "./constats";
 import { PERIODE_VOISINE, seulementPeriode } from "./periode";
 
 const APPAREIL = "(?:frigo|refrigerateur|congelateur|congelo|chambre froide)";
@@ -20,6 +21,16 @@ const NOMBRES = "(?:deux|trois|quatre|cinq|six|sept|huit|neuf|dix)";
 const PAS_UN_PRODUIT =
   "(?!.*(?<= |^)(?:ca|chiffre|marge|seuil|loyer|salaires?|smic|ticket|panier|solde|compte|banque|frigos?|chambres?|congel\\w*|temperature|vitrine|huile de|note|objectif|resultat|benefice|charges?|tva|taux|couverts?|menu|carte|plat|heure|frais|ratio|cout|prime)(?= |$))";
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // « Combien on a perdu avec la casse ? », « il me reste combien de steaks ? » : le stock, et non le résultat.
+  [
+    /^combien (?:est ce qu(?:e)? )?(?:j ai|on a|nous avons|a t on|on) (?:perdu|jete|casse) (?:avec|en|dans|a cause de) (?:la |les |le |l )?(?:casse|pertes?|poubelles?|gaspillage|produits? (?:jetes?|perimes?))((?: .*)?)$/,
+    (m) => `gaspillage${m[1]}`,
+  ],
+  [/^(?:les |mes |nos )?pertes (?:de |pour )?(ce mois ci|cette semaine|cette annee)$/, (m) => `gaspillage ${m[1]}`],
+  [
+    /^(?:combien (?:est ce qu )?il (?:me |nous |m en |en )?reste|il (?:me |nous )?reste combien|(?:j ai|on a) encore combien) (?:de |d |du |des )(?!temps|jours?|places?|tables?|conges?|heures?|argent|sous|budget|marge|cash|chambres?|monde|personnes?|couverts?|semaines?|mois|euros|factures?|credits?|taches?|controles?|releves?|reservations?)(\w+(?: \w+)?)$/,
+    (m) => `il reste combien de ${m[1]}`,
+  ],
   // Tour 86 (C15-990 à 1011). « Mes tickets resto, ça fait combien ? » : un paiement, et non un restaurant.
   [
     /^(?:mes |les )?(?:tickets?|titres?) (?:restos?|restaurants?) (?:(?:ca |cela )?(?:fait|font|represente|representent) )?combien( .+)?$/,
@@ -1049,6 +1060,53 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
   [
     /^(?!(?:on|je|tu|il|elle|qui|equipe|client|cliente|salarie|salariee|serveur|serveuse|cuisinier|cuisiniere|chef|apprenti|fournisseur)(?= ))([a-z]{3,}) (?:veut|voudrait|demande|souhaite|aimerait|me demande)(?: a| de)? (?:poser |prendre |avoir )?(?:sa |ses |une |un |des |deux |\d+ )?(?:semaines?|jours?)?(?: (?:de |d )?(?:conges?|vacances|repos))?(?: .*)?(?<=(?:poser|prendre|conges?|vacances)(?: .*)?)$/,
     (m) => `solde de conges de ${m[1]}`,
+  ],
+  // « Mon fournisseur de viande a changé ses prix » : les hausses vues dans les factures.
+  [
+    /^(?:mon |le |mes |les |notre )(?:fournisseurs?|boucher|poissonnier|primeur|grossiste|brasseur|caviste)(?: d[eu] (?:la )?[a-z]+)? (?:a|ont) (?:change|modifie|revu|augmente|monte) (?:ses|leurs|les) (?:prix|tarifs)$/,
+    "quels prix fournisseurs ont augmente",
+  ],
+  // « Est-ce que j'ai assez de cash pour payer les salaires ? » : la banque face à un mois de salaires.
+  [
+    /^(?:est ce que )?(?:j ai|on a|ai je|il y a|y a t il) (?:assez|suffisamment) (?:de |d )(?:cash|liquide|sous) pour (?:payer |verser |sortir )?(?:les |mes )?(?:salaires|paies|payes)( .+)?$/,
+    (m) => `est ce que je peux payer les salaires${m[1] ?? " a la fin du mois"}`,
+  ],
+  // « Combien d'heures je peux donner cette semaine ? » : les heures utiles face au planning, et non les heures faites.
+  [
+    /^combien (?:d heures?|de temps) (?:est ce que )?(?:(?:je|on) peux? (?:donner|distribuer|planifier|mettre|ajouter)|(?:il )?(?:me |nous )?reste(?: t il)? a (?:planifier|donner|mettre|distribuer|placer))( .+)?$/,
+    (m) => `il me faut combien de monde${m[1] ?? " la semaine prochaine"}`,
+  ],
+  // « Le contrôleur demande les relevés de température » : la visite, et non un appareil de ce nom.
+  [
+    /^(?:le |la |un |une |l )?(?:controleur|controleuse|inspecteur|inspectrice|inspection|ddpp|services? (?:d )?hygiene)(?: \w+)? (?:demande|veut|reclame|exige|voudrait|souhaite)(?:nt)? .*(?:temperatures?|releves?|haccp|hygiene|nettoyage|tracabilite|allergenes?|registres?|pms)(?: .*)?$/,
+    "un controle d hygiene est arrive",
+  ],
+  // « Combien m'a coûté le beurre en novembre ? » : ce qui a été acheté, et non le prix d'un kilo.
+  [
+    new RegExp(
+      `^combien (?:m a|nous a|m ont|nous ont) coutee?s? (?:le |la |les |l )(?!produits?|desserts?)(${ALIMENT}|vin|vins|huile|biere|bieres|champagne|cafe|sucre|sel|poivre|pain|mozzarella|tomates?|oignons?)((?: (?:en|le|la|ce|cette|depuis|hier|cet) .*)?)$`,
+    ),
+    (m) => `combien j ai depense en ${m[1]}${m[2]}`,
+  ],
+  // « Je veux changer mes horaires d'ouverture » : où le faire, et non ce que je ne lis pas.
+  [
+    /^(?:je (?:veux|voudrais|vais|dois|souhaite)|on (?:veut|va|doit)|j aimerais) (?:changer|modifier|elargir|reduire|etendre) (?:mes |nos |les )(?:horaires|heures) (?:d ouverture|du restaurant)$/,
+    "comment changer mes horaires d ouverture",
+  ],
+  // « J'ai trop de monde demain ? » : l'équipe prévue, et non les clients.
+  [
+    /^(?:est ce que )?(?:j ai|on a|il y a) (?:prevu |mis |planifie )?trop (?:de monde|d heures|de personnel|de personnes|de serveurs) (?:prevus? |planifiees? |en service )?(demain|aujourd hui|ce soir|ce midi|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: soir| midi)?)$/,
+    (m) => `il me faut combien de monde ${m[1]}`,
+  ],
+  // « Dois-je payer mes salariés si je ferme ? » : les salaires, et non les ventes perdues.
+  [
+    /^(?:est ce que )?(?:je )?(?:dois|doit|faut|faut il)(?: je| on)? (?:quand meme )?payer (?:mes |les |l |mon )(?:salaries?|equipe|employes?|personnel|salaires?|serveurs?)(?: .*)? (?:si|quand|pendant) .*ferm\w+(?: .*)?$/,
+    "fermer sans payer l equipe",
+  ],
+  // « Le dossier pour un contrôle d'hygiène » : ce qu'il faut montrer, et non les relevés du jour.
+  [
+    /^(?:(?:je veux|il me faut|donne(?: moi)?|sors(?: moi)?|prepare(?: moi)?|ou est) )?(?:un |le |mon |les |des )?(?:dossier|documents?|papiers?|classeur) (?:pour|du|en cas de|lors d) (?:un |le |une )?(?:controle|inspection)(?: (?:d |de l )?(?:hygiene|sanitaire))?$/,
+    "un controle d hygiene est arrive",
   ],
   // « Mon meilleur 14 juillet » : ce jour-là, face à l'an dernier.
   [

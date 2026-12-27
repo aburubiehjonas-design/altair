@@ -665,7 +665,7 @@ export const stock: Reponseur = async (d) => {
     texte: !connus.length
       ? "Aucun inventaire validé : je ne connais pas votre stock."
       : total && /(?<= |^)(?:vaut|valeur|argent|euros?|montant)(?= |$)/.test(d.texte)
-        ? `Votre stock vaut environ ${formatEUR(total)} HT.`
+        ? `${d.periode && d.periode.entiere.to < d.today ? `Je ne garde pas la valeur du stock d'une période passée (${minuscule(d.periode.dit)}) : voici celle d'aujourd'hui. ` : ""}Votre stock vaut environ ${formatEUR(total)} HT.`
         : bas.length
           ? `${pluriel(bas.length, "produit")} à recommander, dont ${ruptures} en rupture.`
           : "Aucun produit suivi n'est sous son minimum.",
@@ -1154,7 +1154,7 @@ export const planningPropose: Reponseur = async (d) => {
               ? `Il faut environ ${heures(utiles)} de travail ce jour-là, et ${heures(prevues)} sont déjà prévues. `
               : "";
   return blocChiffres("planning_propose", d, un ? p : lue, {
-    texte: `${poste ? `Je compte toute l'équipe ensemble, je ne sais pas juger « ${poste} » à part. ` : ""}${verdict}${texteProposition(proposes, vides, verdict !== "")}`,
+    texte: `${p.entiere.to > addDaysIso(jour, 13) ? `Je regarde une semaine à la fois, du ${frDate(semaine.from)} au ${frDate(semaine.to)}. ` : ""}${poste ? `Je compte toute l'équipe ensemble, je ne sais pas juger « ${poste} » à part. ` : ""}${verdict}${texteProposition(proposes, vides, verdict !== "")}`,
     ...(verdict && sens ? { titre: "Assez de monde ?" } : {}),
     chiffres: [],
     certitude: proposes || verdict ? "partielle" : "absente",

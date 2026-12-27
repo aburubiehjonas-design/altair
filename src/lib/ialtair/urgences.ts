@@ -419,7 +419,9 @@ const URGENCES: readonly RegleDite[] = [
         "clients?|clientes?|serveu\\w+|salariee?s?|equipe|quelqu un|personne|homme|barman|commis|en salle|bar|restaurant|table|couteau|arme",
       ),
     ],
-    sauf: mots("combien|avis|mails?|courrier|banque|fournisseurs?|proprietaire|bailleur|urssaf|prud hommes?|refuser"),
+    sauf: mots(
+      "(?:porter |deposer )?plainte|proces|avocat|tribunal|combien|avis|mails?|courrier|banque|fournisseurs?|proprietaire|bailleur|urssaf|prud hommes?|refuser",
+    ),
     dit: {
       titre: "Une personne violente",
       texte:

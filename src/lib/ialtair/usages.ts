@@ -964,7 +964,9 @@ const USAGES: readonly RegleDite[] = [
       mots("(?<!re)congeler|congele|surgeler"),
       mots("(?:je|on) (?:peux|peut|a le droit de|ai le droit de)|(?:puis je|peut on)|droit|autorise|possible|interdit"),
     ],
-    sauf: mots("(?:deja |etait |ete )?decongel\\w*|recongel\\w*|combien|temperature"),
+    sauf: mots(
+      "(?:deja |etait |ete )?decongel\\w*|recongel\\w*|combien|temperature|carte|menu|servir|vendre|proposer|acheter",
+    ),
     dit: {
       titre: "Congeler un produit soi-même",
       texte:
@@ -1365,7 +1367,8 @@ const USAGES: readonly RegleDite[] = [
         "(?:de |un |mon |d )(?:autre |nouveau )?(?:fournisseur|boucher|poissonnier|primeur|grossiste|brasseur|caviste)",
       ),
     ],
-    sauf: mots("combien|coordonnees|numero|adresse|telephone|fiche"),
+    // « Mon fournisseur a changé ses prix » : ses prix, et non un autre fournisseur.
+    sauf: mots("prix|tarifs?|combien|coordonnees|numero|adresse|telephone|fiche"),
     dit: {
       titre: "Changer de fournisseur",
       texte:
@@ -3607,7 +3610,8 @@ const USAGES: readonly RegleDite[] = [
       mots("extras?|salariee?s?|salaires?|serveu\\w+|equipe|heures?"),
       mots("(?:en |du )?(?:liquide|especes|cash)|au noir|black"),
     ],
-    sauf: mots("combien|clients?|factures?"),
+    // « J'ai assez de cash pour payer les salaires ? » parle de la banque, pas d'un paiement en billets.
+    sauf: mots("combien|clients?|factures?|(?:assez|suffisamment|plus|manque) (?:de |d )?(?:cash|liquide|especes)"),
     dit: {
       titre: "Payer un salaire en espèces",
       texte:
@@ -4108,6 +4112,193 @@ const USAGES: readonly RegleDite[] = [
         label: "Entreprendre.Service-Public, DUERP",
         url: "https://entreprendre.service-public.gouv.fr/vosdroits/F35360",
       },
+    },
+  },
+  // « Où sont les relevés de température ? » : les retrouver, et non en corriger un.
+  {
+    si: [
+      mots("releves?|temperatures? (?:notees?|relevees?|du mois|d hier|passees?)|historique"),
+      mots("temperatures?|haccp|hygiene|frigos?"),
+      mots(
+        "ou (?:sont|est|se trouvent?|trouver|(?:je )?(?:trouve|vois|retrouve)|retrouver|voir)|(?:trouver?|retrouver?|vois|voir) ou",
+      ),
+    ],
+    sauf: mots("corriger|modifier|effacer|supprimer|sondes?|thermometres?"),
+    dit: {
+      titre: "Retrouver les relevés de température",
+      texte:
+        "Tous les relevés passés sont dans l'historique HACCP, jour par jour. Pour un contrôle, le dossier d'hygiène les réunit avec le nettoyage, les huiles et les allergènes.",
+      page: { href: "/haccp/historique", label: "Voir l'historique HACCP" },
+      certitude: "sure",
+    },
+  },
+  // « Je peux fermer pour les fêtes sans payer l'équipe ? » : les salaires, et non la banque.
+  {
+    si: [
+      mots("ferm(?:e|er|eture|ons|es)"),
+      mots(
+        "(?:sans|dois(?: je)?|obliger? de|faut(?: il)?|je|continuer a) (?:\\w+ )?(?:payer?|paies?)|conges? (?:payes|imposes?)|imposer",
+      ),
+      mots("equipe|salariee?s?|employee?s?|personnel|salaires?|serveurs?|cuisiniers?|conges?"),
+    ],
+    sauf: mots("combien|coute|coutera|definitivement|banque|assez"),
+    dit: {
+      titre: "Fermer et payer l'équipe",
+      texte:
+        "Fermer ne supprime pas les salaires. Vous pouvez poser les jours en congés payés, au plus 24 jours ouvrables par an : prévenez l'équipe au moins un mois avant. Sinon, vous devez payer les heures perdues. Celui qui n'a pas assez de congés peut demander une avance ; si vous la refusez, il prend un congé sans solde. Source : Code du travail numérique.",
+      source: {
+        label: "Code du travail numérique, fermeture pour congés",
+        url: "https://code.travail.gouv.fr/fiche-service-public/fermeture-de-lentreprise-pour-conges-annuels-le-salarie-est-il-indemnise",
+      },
+      certitude: "partielle",
+    },
+  },
+  // « Je risque quoi si je ne paye pas une facture ? »
+  {
+    si: [
+      mots(
+        "(?:ne |n )?(?:la |le |les )?pay(?:e|es|ons|er)(?: pas)?|(?:paye|payer|regle|regler) (?:\\w+ )?(?:en retard|plus tard)",
+      ),
+      mots("factures?|fournisseurs?"),
+      mots("pas|en retard|plus tard|retard"),
+      mots("risque\\w*|que se passe t il|il se passe quoi|ca fait quoi|consequences?|si (?:je|on)"),
+    ],
+    sauf: mots("combien|client\\w*|livraisons?|livreurs?|livre"),
+    dit: {
+      titre: "Payer une facture en retard",
+      texte:
+        "Le retard coûte 40 € par facture, plus des pénalités calculées par jour. Le fournisseur peut aussi arrêter de vous livrer ou demander le paiement d'avance. Si la caisse est juste, appelez-le avant la date et proposez un calendrier écrit : c'est souvent accepté. Payez d'abord les salaires, l'URSSAF et les produits du quotidien.",
+      source: {
+        label: "Service-Public Entreprendre, délais de paiement",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F23211",
+      },
+      certitude: "partielle",
+    },
+  },
+  // « Un client ne paye pas sa facture » : la relance, et non les charges.
+  {
+    si: [
+      mots("clients?|clientes?|traiteur|entreprise|agence"),
+      mots(
+        "(?:ne |n )(?:me |m |nous )?(?:paye|paie|a|ont|payent|regle|reglent)(?: toujours)? (?:pas|jamais|plus)(?: encore)?(?: (?:paye|regle))?|pas (?:encore |toujours )?(?:paye|regle)|refuse de (?:payer|regler)",
+      ),
+      mots("factures?"),
+    ],
+    sauf: mots("combien|quels?|quelles?|liste|total|ma facture|mon fournisseur"),
+    dit: {
+      titre: "Un client ne paie pas sa facture",
+      texte:
+        "Relancez d'abord par téléphone, puis par écrit avec la facture jointe et une date limite. Sans réponse, envoyez une mise en demeure par lettre recommandée. Ensuite, le tribunal peut ordonner le paiement : c'est l'injonction de payer, possible sans avocat. Gardez le devis signé et les échanges, et demandez un acompte la prochaine fois.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [/^de quoi parlez vous$/],
+    dit: {
+      titre: "De quoi parlez-vous ?",
+      texte:
+        "Je n'ai pas compris ce que vous voulez chiffrer. Nommez-le, par exemple « combien coûte l'électricité par an ? » ou « combien rapporte le midi ? ».",
+      certitude: "absente",
+    },
+  },
+  // « La différence entre marge brute et marge nette » : les deux, et non la première seule.
+  {
+    si: [
+      mots("marges? brutes?|la brute"),
+      mots("nettes?|resultat|benefice"),
+      mots("differences?|c est quoi|explique\\w*|et|ou"),
+    ],
+    sauf: mots("combien|ma|mon|mes|calcule"),
+    dit: {
+      titre: "Marge brute et marge nette",
+      texte:
+        "La marge brute est ce qu'il reste des ventes une fois les marchandises payées. La marge nette est ce qu'il reste après tout : marchandises, salaires, loyer, énergie, autres charges et impôts. Un plat peut avoir une belle marge brute et le restaurant perdre quand même de l'argent si l'équipe ou le loyer coûtent trop.",
+      page: { href: "/finance/resultat", label: "Voir le résultat" },
+      certitude: "sure",
+    },
+  },
+  // « Un client me réclame 200 euros de dommages », « menace de porter plainte » : son assurance, avant toute promesse.
+  {
+    si: [
+      mots("clients?|clientes?"),
+      mots(
+        "(?:reclame|demande|veut|exige)(?:nt)? .*(?:dommages?|indemnis\\w+|dedommag\\w+)|(?:menace(?:nt)?|veut|va|vont|veulent) .*(?:plainte|proces|avocat|tribunal|justice)|porte(?:nt)? plainte",
+      ),
+    ],
+    sauf: mots("combien|liste|quels?|quelles?|frappe\\w*|agress\\w*|couteau|arme"),
+    dit: {
+      titre: "Un client réclame de l'argent ou menace d'un procès",
+      texte:
+        "Restez calme et demandez-lui d'écrire ce qu'il reproche, avec la date et les justificatifs. Ne reconnaissez pas de faute et ne promettez rien par écrit. Prévenez tout de suite votre assurance responsabilité civile : c'est elle qui juge la demande et répond. Gardez la note, les photos, le nom des témoins et les relevés du jour.",
+      page: { href: "/administratif/documents", label: "Voir les documents" },
+      certitude: "partielle",
+    },
+  },
+  // « Le livreur s'est trompé », « on m'a livré le mauvais produit ».
+  {
+    si: [
+      mots(
+        "(?:livreur|fournisseur|livraison|grossiste)(?: \\w+)? (?:s est trompee?|est fausse|a fait une erreur|est pas la bonne)|(?:livre|recu|livrent) (?:le |un |les |des |la |une )?(?:mauvaise?s?|pas (?:le |la |les )?bonn?e?s?) (?:produits?|articles?|commandes?|marchandises?|references?)|(?:erreur|probleme) (?:dans|sur|avec) (?:la |une |ma |cette )?livraison|recu la commande d un autre",
+      ),
+    ],
+    sauf: mots("combien|qui|liste|quels?|quelles?|souvent|prix|facture|iban|compte"),
+    dit: {
+      titre: "Une livraison qui n'est pas la bonne",
+      texte:
+        "Avant de signer, comparez avec votre commande et refusez ce qui n'est pas à vous. Écrivez l'erreur sur le bon de livraison et prenez une photo. Appelez le fournisseur tout de suite pour l'échange ou un avoir. Si le livreur est déjà parti, gardez les produits au frais sans les utiliser jusqu'à sa réponse.",
+      page: { href: "/achats/receptions", label: "Voir les réceptions" },
+      certitude: "partielle",
+    },
+  },
+  // « Je peux mettre du poisson congelé sur la carte ? » : le servir, et non le congeler soi-même.
+  {
+    si: [
+      mots("(?:servir|vendre|proposer|utiliser|cuisiner|mettre|acheter|prendre)"),
+      mots("surgelee?s?|congelee?s?|surgeles"),
+      mots("(?:je|on) (?:peux|peut)|puis je|peut on|droit|autorise|possible|interdit|j ai le droit"),
+    ],
+    sauf: mots("decongel\\w*|recongel\\w*|combien|temperature|au congelateur|congeler|surgeler"),
+    dit: {
+      titre: "Servir un produit surgelé",
+      texte:
+        "Oui, un restaurant peut servir des produits surgelés. N'écrivez pas « frais » sur la carte pour un produit qui ne l'est pas : c'est une tromperie. Décongelez-le au réfrigérateur, jamais à l'air libre, et ne le recongelez pas. Gardez l'étiquette pour la traçabilité.",
+      page: { href: "/haccp", label: "Ouvrir l'HACCP" },
+      certitude: "partielle",
+    },
+  },
+  // « Mon lundi est vide, que faire ? », « comment remplir un jour creux ».
+  {
+    si: [
+      mots(
+        "(?:remplir|animer|booster|relancer|dynamiser|reveiller) (?:un |une |le |la |les |mes |mon |ma )?(?:jours?|soirs?|midis?|services?|semaines?|lundis?|mardis?|mercredis?|jeudis?|vendredis?|samedis?|dimanches?)(?: \\w+)?|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?(?: (?:midi|soir))? (?:est|sont) (?:trop |tres |toujours |souvent )?(?:vides?|creux|calmes?|morts?|mous)",
+      ),
+      mots("comment|que faire|quoi faire|idees?|conseils?|je fais quoi|aide\\w*"),
+    ],
+    sauf: mots("planning|horaires?|fiche|formulaire|combien"),
+    dit: {
+      titre: "Remplir un jour calme",
+      texte:
+        "Choisissez une seule idée et tenez-la deux mois, le même jour : une formule réservée à ce jour, une soirée à thème, un plat à partager, ou une offre aux entreprises et associations du quartier. Annoncez-la en salle et sur votre fiche Google. Notez les couverts avant et après, puis gardez-la seulement si la marge suit. Si rien ne bouge, prévoyez une équipe plus petite ce jour-là.",
+      page: { href: "/ventes/analyse", label: "Analyser les ventes" },
+      certitude: "partielle",
+    },
+  },
+  // « Combien faire payer un groupe de 40 personnes ? » : le prix que VOUS demandez.
+  {
+    si: [
+      mots(
+        "combien (?:je |on |faire |faut il |dois je )*(?:facture|facturer|payer|demande|demander|prendre|prends|faire payer)|quel (?:prix|tarif)",
+      ),
+      mots(
+        "(?:un |une |au |pour un |pour une |d un |d une )?(?:groupe|traiteur|privatisation|mariage|banquet|seminaire|buffet)",
+      ),
+    ],
+    sauf: mots("(?:j ai|on a) (?:paye|facture)|hier|mois|semaine|annee"),
+    dit: {
+      titre: "Le prix d'un groupe ou d'une privatisation",
+      texte:
+        "Je ne fixe pas ce prix à votre place, voici comment le calculer. Prenez au moins ce que la salle vous rapporte d'habitude à ce service : demandez-moi « Combien je fais le samedi soir ? ». Pour un repas, ajoutez le coût des produits par personne, les heures de l'équipe et votre marge. Écrivez un devis avec le menu, le nombre de personnes et un acompte.",
+      certitude: "partielle",
     },
   },
   // « Ma paie est fausse », « il y a une erreur sur une fiche de paie » : quoi vérifier, et non la masse salariale.
