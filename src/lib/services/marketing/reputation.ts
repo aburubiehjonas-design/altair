@@ -48,7 +48,8 @@ import {
 } from "@/lib/reports/closing";
 import { TAKEN_BY_PERSON } from "@/lib/reputation/reponse-annulee";
 import { REVIEW_GONE, splitTranslation } from "@/lib/google/moderation";
-import { checkAutoReply, draftLanguage, sensitiveTopics } from "@/lib/reputation/reply-safety";
+import { seriousTopics } from "@/lib/reputation/avis-grave";
+import { checkAutoReply, draftLanguage } from "@/lib/reputation/reply-safety";
 import { writeAudit } from "@/lib/services/core/audit";
 import { automationState } from "@/lib/services/steering/automation-state";
 import { replyKeywords } from "@/lib/services/marketing/reply-keywords";
@@ -258,17 +259,17 @@ export async function applyReviewRules(
   const recent = rows.filter((r) => r.reviewedOn >= since && r.reviewedOn <= today);
   const toAlert = recent.filter((r) => out.actions.get(r.id) === "alerte");
   const toPass = recent.filter((r) => out.actions.get(r.id) === "transmettre");
-  // Sujet sensible (v0.698) : un avis 1 à 3 ★ qui parle d'hygiène, d'intoxication, d'allergie, de facturation… alerte
-  // tout de suite, même si la règle de sa note ne le prévoit pas.
-  const lowIds = recent.filter((r) => r.rating <= 3 && out.actions.get(r.id) !== "alerte").map((r) => r.id);
-  const sensitive = lowIds.length
+  // Sujet sensible (v0.698) : un avis qui parle d'hygiène, d'intoxication, d'allergie, de facturation… alerte tout de suite,
+  // même si la règle de sa note ne le prévoit pas ; à toute note et dans toutes les langues (C21-233).
+  const otherIds = recent.filter((r) => out.actions.get(r.id) !== "alerte").map((r) => r.id);
+  const sensitive = otherIds.length
     ? (
         await tx
-          .select({ id: V.id, text: V.text })
+          .select({ id: V.id, rating: V.rating, text: V.text })
           .from(V)
-          .where(and(eq(V.organizationId, ctx.organizationId), inArray(V.id, lowIds), isNull(V.alertedAt)))
+          .where(and(eq(V.organizationId, ctx.organizationId), inArray(V.id, otherIds), isNull(V.alertedAt)))
       )
-        .map((x) => ({ id: x.id, topics: sensitiveTopics(x.text).map((t) => t.label) }))
+        .map((x) => ({ id: x.id, topics: seriousTopics(x.rating, x.text) }))
         .filter((x) => x.topics.length)
     : [];
   if (!toAlert.length && !toPass.length && !sensitive.length) return out;
