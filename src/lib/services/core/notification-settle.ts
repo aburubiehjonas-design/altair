@@ -218,7 +218,8 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
           and x.id::text = substring(${HREF} from 13 for 36) and (x.replied_at is null or x.replied_at < ${N}.created_at))
       when ${HREF} ~ '^/reputation/actualites/[0-9a-f-]{36}' then exists (
         select 1 from ${schema.googlePosts} x where x.organization_id = ${N}.organization_id
-          and x.id::text = substring(${HREF} from 24 for 36) and x.status in ('brouillon', 'bloque', 'echec'))
+          and x.id::text = substring(${HREF} from 24 for 36) and (x.status in ('brouillon', 'bloque', 'echec')
+            or (x.status = 'expire' and (${N}.title like 'Échec de publication%' or ${N}.title like '%à vérifier sur votre fiche'))))
       when ${HREF} like '/reputation/actualites/reglages%' then exists (
         select 1 from ${schema.googlePostSettings} x where x.enabled and x.updated_at < ${N}.created_at and ${sameScope(sql`x`)})
       when ${HREF} like '/reputation/reponses%' then exists (

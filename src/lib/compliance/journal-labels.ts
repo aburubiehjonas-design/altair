@@ -1345,6 +1345,7 @@ const REASON_CODES: Record<string, string> = {
   rights: "Droits insuffisants",
   suspended: "Compte suspendu",
   throttled: "Trop de demandes",
+  unchecked: "Impossible à vérifier chez Google",
   unknown_user: "Compte introuvable",
   unvalidated: "Pas validé à temps",
   unverified: "Adresse non vérifiée",
