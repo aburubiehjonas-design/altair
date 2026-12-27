@@ -41,6 +41,8 @@ export class DbExplorerError extends DomainError {}
  * Auteur d'un événement, sans nom de personne (audit admin AA-06, v0.580) : le fondateur ne suit pas les équipes des
  * restaurants. Rôle dans l'organisation de l'événement, « Équipe ALTAIR » pour l'administrateur, null hors compte (système).
  */
+/** Client dont la fiche s'ouvre encore : rien pour un client supprimé. */
+const LIVE_ORG = sql`CASE WHEN o.deleted_at IS NULL THEN o.id END`;
 const WHO_ROLE = sql`CASE WHEN u.id IS NULL THEN NULL WHEN u.platform_admin THEN 'altair' ELSE coalesce(
   (SELECT m.role::text FROM memberships m WHERE m.user_id = u.id AND m.organization_id = l.organization_id LIMIT 1), 'compte') END`;
 export function whoLabel(code: string | null): string | null {
@@ -351,11 +353,12 @@ export async function dbTable(userId: string, table: string, dbx: DB = defaultDb
       at: Date;
       who: string | null;
       org: string | null;
+      orgId: string | null;
       source: string | null;
     }>(
       tx,
       sql`
-      SELECT l.action, l.entity_id AS "entityId", l.created_at AS at, ${WHO_ROLE} AS who, o.name AS org, l.source
+      SELECT l.action, l.entity_id AS "entityId", l.created_at AS at, ${WHO_ROLE} AS who, o.name AS org, ${LIVE_ORG} AS "orgId", l.source
       FROM audit_log l LEFT JOIN users u ON u.id = l.user_id LEFT JOIN organizations o ON o.id = l.organization_id
       WHERE l.entity_type IN (${sql.join(
         types.map((x) => sql`${x}`),
@@ -402,6 +405,8 @@ export async function dbTable(userId: string, table: string, dbx: DB = defaultDb
         }),
       ),
       events: events.map((e) => ({ ...e, who: whoLabel(e.who) })),
+      /** Mot à chercher dans « Qui a fait quoi » pour tout retrouver ; absent quand un seul mot ne couvre pas tous les types. */
+      auditType: types.find((x) => types.every((y) => y.includes(x))) ?? null,
     };
   });
   if (!data) throw new DbExplorerError("Table inconnue.");
@@ -570,7 +575,7 @@ export async function dbActivity(
       tx,
       sql`
       SELECT l.id, l.action, l.entity_type AS "entityType", l.entity_id AS "entityId", l.created_at AS at, ${WHO_ROLE} AS who,
-        o.name AS org, l.organization_id AS "orgId", l.source,
+        o.name AS org, ${LIVE_ORG} AS "orgId", l.source,
         (SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(CASE WHEN jsonb_typeof(l.after) = 'object' THEN l.after ELSE '{}'::jsonb END) k) AS changed
       FROM audit_log l LEFT JOIN users u ON u.id = l.user_id LEFT JOIN organizations o ON o.id = l.organization_id
       ${where} ORDER BY l.created_at DESC, l.id DESC LIMIT ${limit + 1} OFFSET ${offset}`,

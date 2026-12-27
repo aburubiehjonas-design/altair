@@ -99,6 +99,21 @@ const CONSTATS: readonly RegleDite[] = [
   },
   {
     si: [
+      mots("lave mains?|lavabos?|savon"),
+      mots(
+        "(?:plus|pas|manque|vide) ?(?:de |du |d )?(?:savon|papier|essuie mains?|eau chaude)|savon (?:est )?vide|(?:manque|fini)",
+      ),
+    ],
+    sauf: mots("combien|quels?|liste|commander|prix|acheter|stock"),
+    dit: {
+      titre: "Un lave-mains sans savon",
+      texte:
+        "Remettez-en tout de suite : personne ne doit toucher un aliment sans pouvoir se laver les mains. En attendant, envoyez l'équipe à un autre lave-mains équipé. Sans rien d'autre, achetez un savon à côté et gardez le ticket. Il faut toujours de l'eau chaude, du savon et de quoi s'essuyer à usage unique : c'est aussi regardé lors d'un contrôle.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
       new RegExp(
         `^(?:il n y a |y a )?plus (?:du tout )?(?:de|d) (?:(?:${ALIMENT}|tomates?|oignons?|frites|pommes de terre|pain|baguettes?|citrons?|cafe|vin|biere)(?: (?:\\w+ ){0,2}(?:pour|ce|en)(?: \\w+){1,3})?|(?!(?:clients?|monde|personnes?|personnel|serveu\\w*|cuisini\\w*|tables?|places?|couverts|reservations?|ventes?|chiffre|ca|marge|temps|papier|gaz|eau|courant|electricite|tickets?|commandes?|livraisons?|heures?)(?= ))[a-z]{3,} pour (?:ce (?:soir|midi)|demain|le service|le (?:midi|soir)))$`,
       ),
@@ -1233,7 +1248,7 @@ export const PERSONNE_MANQUE: RegleDite = {
     ),
   ],
   sauf: mots(
-    "combien|qui|quels?|quelles?|quand|liste|t (?:il|elle)|clients?|clientes?|groupes?|livraisons?|livreurs?|commandes?|factures?|depanneurs?|peut|virer|licenci\\w*|travailler|peux|paye\\w*|payer|droit|hier|semaine|mois|souvent|toujours en retard|remplac\\w*|sans nouvelles|fournisseurs?|frigo|chambre|reservation|dimanche|lundi|mardi|mercredi|jeudi|vendredi|samedi|demain",
+    "combien|accidents?|qui|quels?|quelles?|quand|liste|t (?:il|elle)|clients?|clientes?|groupes?|livraisons?|livreurs?|commandes?|factures?|depanneurs?|peut|virer|licenci\\w*|travailler|peux|paye\\w*|payer|droit|hier|semaine|mois|souvent|toujours en retard|remplac\\w*|sans nouvelles|fournisseurs?|frigo|chambre|reservation|dimanche|lundi|mardi|mercredi|jeudi|vendredi|samedi|demain",
   ),
   dit: {
     titre: "Une personne manque aujourd'hui",

@@ -7,6 +7,7 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf
 import { pdfPen } from "@/lib/documents/pdf-scripts";
 import { pdfText } from "@/lib/documents/pdf-text";
 import { LOGO_PNG, LOGO_RATIO } from "./logo";
+import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 
 export type InvoiceSheet = {
   title: string;
@@ -192,5 +193,5 @@ export async function drawInvoice(s: InvoiceSheet): Promise<Uint8Array> {
     text(l, LEFT, foot, 7, reg, GREY);
     foot -= 10;
   }
-  return doc.save();
+  return enregistrerPdf(doc);
 }

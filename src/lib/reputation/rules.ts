@@ -715,6 +715,8 @@ export function buildReplyDraft(
     // Le texte du porteur reste tel quel ; la phrase personnalisée s'y glisse ({perso}, ou après la première phrase),
     // sauf s'il cite déjà les thèmes avec {themes}.
     if (!o.template.includes("{themes}") || o.template.includes("{perso}")) body = insertTouch(body, touch);
+    // Modèle fait seulement de marqueurs, et rien à y mettre pour cet avis : la réponse habituelle, jamais un texte vide.
+    if (!/[^\s.,!?…:;-]/u.test(body)) return buildReplyDraft(r, { ...options, template: null });
   } else {
     const b = BODIES[lang][tone];
     const key = replyKind(o.action, r.rating);

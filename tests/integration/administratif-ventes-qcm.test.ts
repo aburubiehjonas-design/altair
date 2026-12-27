@@ -1,6 +1,6 @@
 /** v0.804 : étapes de vente et QCM (réglages, note à signer, service pointé, notes, droits, effacement). Données fictives. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -27,6 +27,8 @@ import {
 import { quizDaysOf } from "@/lib/services/administratif/administratif-objectifs-envois";
 import { saveMailSettings } from "@/lib/services/core/mail";
 import { createEmployee } from "@/lib/services/team/team";
+import { noAnswerLabel } from "@/lib/administratif/sales-steps";
+import { addDays } from "@/lib/team/planning";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -258,6 +260,10 @@ describe("QCM", () => {
     const r = (await quizResults(A.ctx, est, null, next)).result!;
     expect([r.averageBefore, r.series.length, r.rows[0]!.before]).toEqual([14, 2, 14]);
     expect((await quizResults(A.ctx, est, "2026-12-21", next)).result!.expected).toBe(1);
+    // C05-148 : seul le dernier QCM annonce ce que le prochain reprendra.
+    expect([r.coming, r.toReview?.next]).toEqual([true, true]);
+    const older = (await quizResults(A.ctx, est, "2026-12-21", next)).result!;
+    expect([older.coming, older.toReview?.next]).toEqual([false, false]);
     // Noa n'a pas travaillé depuis ce QCM : ni en faute, ni compté (C05-109).
     const waits = async () => {
       const x = (await quizResults(A.ctx, est, null, next)).result!;
@@ -311,6 +317,29 @@ describe("QCM", () => {
     expect((await myQuizStatus(A.ctx, at))?.state).toBe("attente");
     await db.delete(schema.planningAbsences).where(eq(schema.planningAbsences.id, sick!.id));
     expect((await myQuizStatus(A.ctx, at))?.state).toBe("ouvert");
+  });
+  it("sans pointeuse, un salarié absent du planning publié n'est pas en faute (C05-149)", async () => {
+    const waits = async (at: string) => {
+      const { result } = await quizResults(A.ctx, est, null, new Date(at));
+      return [result!.day, result!.expected, result!.rows.map((x) => [x.name, noAnswerLabel(x.waiting)])];
+    };
+    expect((await myQuiz(A.ctx, new Date("2027-01-25T11:00:00Z")))?.state).toBe("ouvert");
+    const lines = (l: string) => [
+      ["Lina Fictif", l],
+      ["Noa Fictif", "Pas prévu au planning"],
+    ];
+    expect(await waits("2027-01-25T11:00:00Z")).toEqual(["2027-01-25", 1, lines("Pas répondu")]);
+    // Avant l'heure du service, personne n'a encore pu l'ouvrir.
+    expect(await waits("2027-01-25T08:00:00Z")).toEqual(["2027-01-25", 0, lines("Pas prévu au planning")]);
+  });
+  it("un QCM reste consultable tant qu'il est gardé, même le centième (C05-147)", async () => {
+    const extra = Array.from({ length: 80 }, (_, i) => addDays("2026-09-01", i));
+    const [q] = await db.select().from(schema.salesQuizzes).where(eq(schema.salesQuizzes.id, first));
+    const { id: _id, ...copy } = q!;
+    await db.insert(schema.salesQuizzes).values(extra.map((day) => ({ ...copy, day })));
+    const r = await quizResults(A.ctx, est, "2026-09-01");
+    expect([r.days.length > 80, r.result!.day]).toEqual([true, "2026-09-01"]);
+    await db.delete(schema.salesQuizzes).where(inArray(schema.salesQuizzes.day, extra));
   });
   it("sans question à poser, pas de « QCM à faire » qui mène à une page vide", async () => {
     const at = new Date("2027-01-25T11:00:00Z");

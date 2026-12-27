@@ -8,7 +8,8 @@ import { dishStats, dishTargets, listDishChecks } from "@/lib/services/complianc
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, Input, Label, Select, tableClass } from "@/components/ui/primitives";
 import { fmtDateTime } from "@/lib/format/date-heure";
-import { recordDishCheckAction } from "./actions";
+import { CancelForm } from "../cancel-form";
+import { cancelDishCheckAction, recordDishCheckAction } from "./actions";
 import { pluriel } from "@/lib/format/pluriel";
 import { PhoneMore } from "@/components/ui/phone-more";
 
@@ -146,10 +147,12 @@ const lignePlat = (r: ReturnType<typeof dishStats>[number]) => (
 /** Les plats les moins réguliers d'abord, sur 30 jours. */
 export function RegulariteParPlat({ checks }: { checks: Checks }) {
   const stats = dishStats(checks);
+  const active = checks.filter((c) => !c.cancelledAt);
+  const cancelled = checks.length - active.length;
   return (
     <Card>
       <CardTitle
-        hint={`${pluriel(checks.length, "contrôle")} en 30 jours, ${pluriel(checks.filter((c) => c.conform).length, "conforme")}. Les plats les moins réguliers d'abord.`}
+        hint={`${pluriel(active.length, "contrôle")} en 30 jours, ${pluriel(active.filter((c) => c.conform).length, "conforme")}${cancelled ? `, ${pluriel(cancelled, "annulé")}` : ""}. Les plats les moins réguliers d'abord.`}
       >
         Régularité par plat
       </CardTitle>
@@ -192,10 +195,13 @@ export function RegulariteParPlat({ checks }: { checks: Checks }) {
   );
 }
 
-function ligneControle(c: Checks[number]) {
+function ligneControle(c: Checks[number], canCancel: boolean) {
   const w = weightVerdict(c.weightG, c.targetWeightG, c.tolerancePct);
   return (
-    <li key={c.id} className="flex flex-wrap items-start justify-between gap-2 py-2">
+    <li
+      key={c.id}
+      className={`flex flex-wrap items-start justify-between gap-2 py-2 ${c.cancelledAt ? "ligne-annulee" : ""}`}
+    >
       <div className="min-w-0">
         <p className="font-medium">
           {c.recipeName}{" "}
@@ -211,8 +217,13 @@ function ligneControle(c: Checks[number]) {
           {c.temperatureOk === false ? " · température non conforme" : ""}
         </p>
         {c.comment && <p className="text-xs text-muted">{c.comment}</p>}
+        {c.cancelledAt && (
+          <p className="mt-1 text-xs">
+            <Badge>Annulé</Badge> {c.cancelReason}
+          </p>
+        )}
       </div>
-      <div className="flex items-center gap-2">
+      <div className="ml-auto flex items-center gap-2">
         {c.hasPhoto && (
           <a href={`/haccp/qualite/photo?id=${c.id}`} target="_blank" rel="noreferrer">
             <Img
@@ -223,13 +234,16 @@ function ligneControle(c: Checks[number]) {
           </a>
         )}
         <Badge tone={c.conform ? "success" : "danger"}>{c.conform ? "Conforme" : "Non conforme"}</Badge>
+        {canCancel && !c.cancelledAt && (
+          <CancelForm id={c.id} action={cancelDishCheckAction} quoi={`${c.recipeName}, ${fmtDateTime(c.checkedAt)}`} />
+        )}
       </div>
     </li>
   );
 }
 
 /** Les 100 derniers contrôles, avec leur photo. */
-export function DerniersControles({ checks }: { checks: Checks }) {
+export function DerniersControles({ checks, canCancel }: { checks: Checks; canCancel: boolean }) {
   return (
     <Card>
       <CardTitle hint={checks.length > 100 ? `les 100 derniers sur ${checks.length} en 30 jours` : "30 derniers jours"}>
@@ -240,7 +254,7 @@ export function DerniersControles({ checks }: { checks: Checks }) {
       ) : (
         <PhoneMore count={Math.min(checks.length, 100)} step={10} partout>
           <ul className="divide-y divide-border text-sm" data-testid="dish-checks">
-            <StagedRows first={30} rows={checks.slice(0, 100).map(ligneControle)} />
+            <StagedRows first={30} rows={checks.slice(0, 100).map((c) => ligneControle(c, canCancel))} />
           </ul>
         </PhoneMore>
       )}

@@ -120,6 +120,16 @@ beforeAll(async () => {
     fingerprint: "tour90-1",
     createdBy: T.userId,
   });
+  await createExpense(T.ctx, {
+    establishmentId: est,
+    category: "rent",
+    label: "Loyer fictif",
+    periodStart: "2025-01-01",
+    periodEnd: "2025-12-31",
+    amountHt: "12000",
+    vatRate: "20",
+    dataStatus: "real_unvalidated",
+  });
   for (const [category, amountHt] of [
     ["energy", "300"],
     ["rent", "1000"],

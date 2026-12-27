@@ -108,6 +108,48 @@ export async function scheduleAutoReplies(
   return out;
 }
 
+export interface WithdrawnReply {
+  reviewId: string;
+  text: string;
+  requestedBy: string;
+  from: number;
+  to: number;
+}
+
+/**
+ * Réponse demandée par une personne puis retirée parce que le client a changé sa note, et qu'aucune réponse automatique ne
+ * remplace : son texte est gardé « à relire », et les responsables sont prévenus (il disparaissait sans un mot).
+ */
+export async function keepWithdrawnReplies(
+  tx: Tx,
+  ctx: AccessContext,
+  establishmentId: string,
+  replies: WithdrawnReply[],
+  now: Date,
+) {
+  if (!replies.length) return;
+  const { name } = await draftFacts(establishmentId, tx);
+  for (const r of replies) {
+    const why = `le client a changé sa note (${r.from} ★ → ${r.to} ★)`;
+    const [kept] = await tx
+      .insert(P)
+      .values({
+        organizationId: ctx.organizationId,
+        establishmentId,
+        reviewId: r.reviewId,
+        rating: r.to,
+        text: r.text,
+        status: "blocked",
+        lastError: `À relire : ${why}.`,
+        requestedBy: r.requestedBy,
+        updatedAt: now,
+      })
+      .onConflictDoNothing({ target: P.reviewId })
+      .returning({ id: P.id });
+    if (kept) await alertBlocked(tx, ctx.organizationId, establishmentId, name, r.reviewId, r.to, [], [why]);
+  }
+}
+
 /** Réponses retenues seulement à cause de la langue, reprises par passage. */
 const LANGUAGE_HOLDS_PER_RUN = 20;
 

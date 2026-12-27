@@ -7,13 +7,14 @@ import { and, eq } from "drizzle-orm";
 import { createCanvas } from "@napi-rs/canvas";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { LISTING_PHOTO_UNSURE } from "@/lib/google/listing-photos";
+import { LISTING_PHOTO_GONE, LISTING_PHOTO_UNSURE } from "@/lib/google/listing-photos";
 import type { GoogleFetcher } from "@/lib/google/business";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { GOOGLE_ACCOUNT_PROVIDER, sealGoogleTokens } from "@/lib/services/account/google-account";
 import { runGoogleReviews } from "@/lib/services/marketing/google-business";
 import {
   listingPhotos,
+  recheckListingPhotos,
   removePhotoFromListing,
   sendPhotoToListing,
 } from "@/lib/services/marketing/google-listing-photos";
@@ -52,6 +53,9 @@ const calls: { line: string; body?: string; size?: number }[] = [];
 /** Réponse donnée par Google à la création (dernière étape) de la photo de la fiche. */
 let creation: 200 | 400 | 503 | "coupure" = 200;
 let deletion = 200;
+/** Réponse donnée à la relecture d'une photo, et de la fiche elle-même. */
+let lecture = 200,
+  fiche = 200;
 const res = (status: number, body: unknown): Awaited<ReturnType<GoogleFetcher>> => ({
   status,
   headers: { get: () => null },
@@ -67,8 +71,8 @@ const fake: GoogleFetcher = async (url, init) => {
     if (creation === "coupure") throw new Error("réseau");
     return creation === 200 ? res(200, { name: `${LOC}/media/ph1` }) : res(creation, {});
   }
-  if (path === `/v4/${LOC}/media/ph1`) return res(deletion, {});
-  if (path === `/v4/${LOC}/reviews`) return res(200, { reviews: [greview], totalReviewCount: 1, averageRating: 5 });
+  if (path === `/v4/${LOC}/media/ph1`) return res(init.method === "GET" ? lecture : deletion, {});
+  if (path === `/v4/${LOC}/reviews`) return res(fiche, { reviews: [greview], totalReviewCount: 1, averageRating: 5 });
   if (path === `/v4/${LOC}/reviews/un`) return res(200, greview);
   if (path === `/v4/${LOC}/reviews/un/reply`) {
     const { comment } = JSON.parse(init.body!) as { comment: string };
@@ -106,7 +110,7 @@ beforeAll(async () => {
     throw new Error("Appel réseau réel interdit dans les tests");
   });
   await resetTestDatabase();
-  A = await makeTenant("Photos fiche");
+  A = await makeTenant("Photos fiche", "owner", ["marketing"]);
   B = await makeTenant("Autre");
   const co = await createCompany(A.ctx, { legalName: "Photos SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Bistrot" })).id;
@@ -221,6 +225,9 @@ describe("modifier une réponse déjà en ligne", () => {
     expect(puts()).toBe(0);
     expect(await review()).toMatchObject({ replyText: "Écrite sur Google", replyOrigin: "google" });
     expect(await pub()).toMatchObject({ status: "skipped", lastError: REPLY_CHANGED, replaces: null });
+    // La modification demandée par une personne n'est pas partie : elle est prévenue (C21-218).
+    const told = await db.select().from(schema.notifications).where(eq(schema.notifications.kind, "avis_alerte"));
+    expect(told).toMatchObject([{ body: expect.stringContaining(REPLY_CHANGED), href: `/reputation/${id}` }]);
   });
 
   it("essai interrompu juste après l'envoi : reconnu comme publié, sans second envoi", async () => {
@@ -342,5 +349,39 @@ describe("photos de la fiche", () => {
         and(eq(schema.auditLog.organizationId, A.ctx.organizationId), eq(schema.auditLog.action, "google_photo.send")),
       );
     expect(audits).toHaveLength(4);
+  });
+
+  it("relue après l'envoi : refusée par Google, elle est dite absente et peut repartir (tour 101)", async () => {
+    await db.delete(L);
+    creation = 200;
+    await send();
+    const recheck = (iso: string, org = A.ctx.organizationId) => recheckListingPhotos(org, at(iso), db, fake);
+    expect(await recheck("2026-12-20T20:00:00Z")).toEqual({ checked: 0, gone: 0 });
+    expect(await recheck("2026-12-21T12:00:00Z", B.ctx.organizationId)).toEqual({ checked: 0, gone: 0 });
+    await db.update(L).set({ createdAt: at("2026-12-20T12:00:00Z") });
+    expect(await recheck("2026-12-21T12:00:00Z")).toEqual({ checked: 1, gone: 0 });
+    // Fiche illisible elle aussi : on ne conclut rien. Google en panne : pareil.
+    lecture = 404;
+    fiche = 404;
+    expect(await recheck("2026-12-22T12:00:00Z")).toEqual({ checked: 1, gone: 0 });
+    fiche = 200;
+    lecture = 503;
+    expect(await recheck("2026-12-23T12:00:00Z")).toEqual({ checked: 1, gone: 0 });
+    expect(await state()).toMatchObject({ state: "envoyee" });
+    lecture = 404;
+    expect(await recheck("2026-12-24T12:00:00Z")).toEqual({ checked: 1, gone: 1 });
+    expect(await state()).toMatchObject({ state: "echec", error: LISTING_PHOTO_GONE, removable: false });
+    const N = schema.notifications;
+    const told = () => db.select().from(N).where(eq(N.title, "Photo absente de votre fiche Google"));
+    expect((await told()).length).toBeGreaterThan(0);
+    expect(await recheck("2026-12-26T12:00:00Z")).toEqual({ checked: 0, gone: 0 });
+    // Renvoyée, puis retirée à la main bien plus tard : une relecture par semaine, sans alerte.
+    await send();
+    const before = (await told()).length;
+    await db.update(L).set({ createdAt: at("2026-12-01T12:00:00Z") });
+    expect((await recheck("2026-12-23T12:00:00Z")).checked).toBe(0);
+    expect(await recheck("2026-12-28T12:00:00Z")).toEqual({ checked: 1, gone: 1 });
+    expect(await told()).toHaveLength(before);
+    lecture = 200;
   });
 });

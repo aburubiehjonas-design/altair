@@ -39,7 +39,7 @@ export function PrinterPanel({
         ref={ref}
         onCancel={surAnnulation}
         aria-label="Imprimante de cet appareil"
-        className="m-auto w-[min(560px,calc(100vw-2rem))] rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30 backdrop:backdrop-blur-sm"
+        className="m-auto w-[min(560px,calc(100vw-2rem))] rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30"
         onClick={(e) => {
           if (e.target === ref.current) fermerFenetre(ref.current);
         }}

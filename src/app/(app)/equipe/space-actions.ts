@@ -85,7 +85,8 @@ export async function setPasswordAction(_p: FormState, f: FormData): Promise<For
   const s = await requirePage("team.manage");
   const id = str(f, "employeeId");
   try {
-    await setEmployeePassword(s.ctx, id, str(f, "password"));
+    const r = await setEmployeePassword(s.ctx, id, str(f, "password"));
+    if (r.mailOrganizationId) deliverAfterResponse(r.mailOrganizationId);
   } catch (e) {
     return fail(e);
   }

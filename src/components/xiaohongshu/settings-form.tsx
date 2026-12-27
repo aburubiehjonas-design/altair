@@ -68,6 +68,10 @@ export function XhsSettingsForm({
       key={establishmentId}
       action={saveXhsSettingsAction}
       hidden={{ establishmentId, keys: toggles.map((t) => t.key).join(",") }}
+      lus={{
+        ...Object.fromEntries(toggles.map((t) => [t.key, t.on ? "on" : ""])),
+        ...(rhythm ? { weekdays: rhythm.weekdays.join(","), autoTime: rhythm.time } : {}),
+      }}
       submit="Enregistrer"
     >
       {days}

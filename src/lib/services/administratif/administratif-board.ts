@@ -150,13 +150,23 @@ export const undatedHref = (establishmentId: string, documentId: string) =>
   `/administratif/documents?e=${establishmentId}&doc=${documentId}`;
 
 /**
+ * Papiers de chaque mois : début du dernier mois attendu de la période, sans jamais réclamer le mois en cours ni le mois passé, souvent
+ * pas encore rangés (même tolérance que les bulletins repris de RH).
+ */
+export function monthlySince(period: MonthPeriod, today: string): string {
+  const settled = addMonths(today.slice(0, 7), -2);
+  return monthStart(period.to < settled ? period.to : settled);
+}
+
+/**
  * État d'une pièce déposée : la plus mauvaise de ses lignes ; une date dépassée la rend manquante (« Expiré »). Un ancien
  * fichier dont la suite est déposée à côté ne compte plus.
  */
 export function documentVerdict(
-  def: Pick<PieceDef, "maxAgeDays" | "recurring" | "optional"> & { code?: string },
+  def: Pick<PieceDef, "maxAgeDays" | "recurring" | "optional" | "monthly"> & { code?: string },
   docs: AdminDoc[],
   today: string,
+  since: string | null = null,
 ): Verdict {
   if (!docs.length) return def.optional ? v("na", def.optional) : v("manquant", "À déposer");
   const files = docs.filter((d) => d.fileName);
@@ -201,6 +211,9 @@ export function documentVerdict(
       );
     }
   }
+  // Une clôture ou une facture de l'an dernier restait « Prête » pour toujours (C05-150).
+  if (def.monthly && since && last < since)
+    return v("verifier", `Dernier fichier du ${fr(last)}, rien de plus récent pour la période`);
   // Un papier qui se renouvelle toujours : sans échéance notée, aucun rappel ne pourrait partir.
   if (def.code && NEEDS_EXPIRY.includes(def.code) && current.some((d) => !d.expiresOn))
     return v("verifier", "Échéance à indiquer");
@@ -536,7 +549,7 @@ export async function adminBoard(
     else if (toStart && can.docs) verdict = v("manquant", "À commencer dans ALTAIR, ou ancien registre à déposer");
     else if (!can.docs || (mine.length && !docs.length)) verdict = RESERVED;
     else {
-      verdict = withNoted(documentVerdict(d, docs, today), docs, notedOn);
+      verdict = withNoted(documentVerdict(d, docs, today, monthlySince(period, today)), docs, notedOn);
       // Registre déposé en PDF : il ne cache pas un défaut noté dans ALTAIR (C06-098).
       if (toFix && verdict.state === "pret") verdict = v("verifier", toReopen);
       else if (withRegister) verdict = { ...verdict, detail: `${verdict.detail}, avec le registre tenu dans ALTAIR` };

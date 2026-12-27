@@ -47,7 +47,8 @@ export function chezLieu(nom: string): string {
  */
 export function placerNom(texte: string, marqueur: string, nom: string): string {
   const n = nom.trim();
-  const article = /^les?\s+\S/i.test(n);
+  // « Chez Paul » porte sa préposition : « au {restaurant} » donne « chez Paul », jamais « au Chez Paul » (ni « au La Table »).
+  const article = /^(?:(?:les?|la)\s+|l['’]\s*)\S/i.test(n) || OWN_PLACE.test(n);
   const m = marqueur.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return texte
     .replace(

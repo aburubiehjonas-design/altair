@@ -57,3 +57,39 @@ export async function noticeOwners(
     }),
   });
 }
+
+const DELIE = {
+  gmail: ["Boîte d'envoi débranchée d'ALTAIR", "Les e-mails ne partent plus de votre adresse.", "gmail"],
+  cashpad: ["Caisse Cashpad débranchée d'ALTAIR", "Les ventes n'arrivent plus toutes seules.", "cashpad"],
+  pennylane: [
+    "Pennylane débranché d'ALTAIR",
+    "Les factures et la banque lues chez Pennylane ont été retirées d'ALTAIR.",
+    "pennylane",
+  ],
+  google: ["Compte Google débranché d'ALTAIR", "Les avis et les actualités ne sont plus suivis.", "google"],
+  meta: ["Facebook et Instagram débranchés d'ALTAIR", "Les publications prévues ne partiront pas.", "meta"],
+  club: ["Club des restaurants débranché d'ALTAIR", "Les nouvelles demandes de groupes n'arrivent plus.", "club"],
+} as const;
+
+/**
+ * Compte relié débranché par un collègue (C16-263) : une panne s'annonçait, pas ce geste, et les ventes ou les avis cessaient
+ * d'arriver sans que le propriétaire le sache. Rien pour celui qui l'a fait.
+ */
+export async function noticeDisconnected(
+  tx: Tx | DB,
+  ctx: { organizationId: string; userId: string },
+  service: keyof typeof DELIE,
+  establishmentId: string | null = null,
+): Promise<void> {
+  const others = (await ownersOf(tx, ctx.organizationId)).filter((id) => id !== ctx.userId);
+  if (!others.length) return;
+  const [title, effect, anchor] = DELIE[service];
+  await dispatchNotification(tx, ctx.organizationId, others, {
+    category: "connexions",
+    kind: "connexion_retiree",
+    title,
+    body: `Un collègue l'a fait depuis ses réglages. ${effect} Si ce n'était pas voulu, reliez à nouveau ce compte.`,
+    href: `/administration/connexions#cx-${anchor}`,
+    establishmentId,
+  });
+}

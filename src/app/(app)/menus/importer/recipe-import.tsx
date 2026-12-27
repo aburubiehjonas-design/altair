@@ -178,7 +178,12 @@ export function RecipeImport() {
             {plan.newProducts.length > 0 && (
               <>
                 {" "}
-                {plan.newProducts.length} produit{plan.newProducts.length > 1 ? "s" : ""} à créer.
+                {plan.newProducts.length} produit{plan.newProducts.length > 1 ? "s" : ""} à créer :{" "}
+                {plan.newProducts
+                  .slice(0, 5)
+                  .map((p) => p.name)
+                  .join(", ")}
+                {plan.newProducts.length > 5 && ` et ${pluriel(plan.newProducts.length - 5, "autre")}`}.
               </>
             )}
           </p>

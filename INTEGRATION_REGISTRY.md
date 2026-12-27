@@ -233,7 +233,7 @@ Vérifié le 2026-11-30 (documentation officielle seulement, aucun appel réel) 
 
 Relecture après publication (v4.9, documentation relue le 23/12/2026, v0.899) : `reviewReply.reviewReplyState` (PENDING, APPROVED, REJECTED) et `policyViolation` (motif, une quarantaine de valeurs, liste qui grandit : motif inconnu toléré) ; `localPosts.state` (PROCESSING, LIVE, REJECTED, SCHEDULED, RECURRING). ALTAIR relit ses publications de moins de 7 jours. Chemin v4 et renouvellement du jeton vérifiés en vrai (K-222, K-223). Aucune variable propre : application Google d'ALTAIR (`GOOGLE_OAUTH_CLIENT_ID` / `_SECRET`), voir `DEPLOYMENT.md`.
 
-Fermé par Google : questions et réponses (API arrêtée le 03/11/2025), statistiques par actualité (`reportInsights`, 2023). Fait en v0.916 (documentation lue le 23/12/2026, jamais appelé en vrai, K-904) : photos des avis (`reviewMediaItems`, lecture), photos de la fiche (`media:startUpload`, envoi des octets, `media` create et delete ; au moins 250 pixels et 10 240 octets), au clic confirmé d'une personne.
+Fermé par Google : questions et réponses (API arrêtée le 03/11/2025), statistiques par actualité (`reportInsights`, 2023). Fait en v0.916 (documentation lue le 23/12/2026, jamais appelé en vrai, K-904) : photos des avis (`reviewMediaItems`, lecture), photos de la fiche (`media:startUpload`, envoi des octets, `media` create et delete ; au moins 250 pixels et 10 240 octets), au clic confirmé d'une personne. Relecture des photos envoyées (`accounts.locations.media.get`, référence v4 trouvée le 27/12/2026, jamais appelée en vrai) : chaque jour la première semaine, puis chaque semaine.
 
 ### Bouton « Réserver une table » de la fiche Google et WhatsApp (v0.447, 14/12/2026)
 

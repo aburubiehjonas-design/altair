@@ -10,6 +10,7 @@ import { db, schema, type DB } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { Money, addDays, type Period } from "@/lib/finance";
 import { pluriel } from "@/lib/format/pluriel";
+import { unpricedShort } from "@/lib/purchasing/unpriced-note";
 import { sameSupplier } from "@/lib/pennylane/categories";
 
 export interface UninvoicedDelivery {
@@ -19,6 +20,8 @@ export interface UninvoicedDelivery {
   date: string;
   /** Quantités reçues × prix livré, HT, chaque ligne arrondie au centime. */
   amountHt: string;
+  /** Lignes reçues au prix encore inconnu, absentes du montant (0 € = prix à confirmer, C03-340). */
+  unpriced: number;
 }
 
 /** Livraisons de la période sans facture ALTAIR liée. Interne : l'appelant a vérifié « finance.view » et les établissements. */
@@ -51,6 +54,8 @@ async function deliveriesUncached(org: string, establishmentIds: string[], perio
   const O = schema.purchaseOrders,
     L = schema.purchaseOrderLines,
     S = schema.suppliers;
+  // Sans prix à la commande ni à la réception ; même règle que `unpricedLinesSql`. Commandé à un prix, livré à 0 € : offert.
+  const unknown = sql`${L.unitPriceHt} = 0 AND coalesce(${L.receivedUnitPriceHt}, 0) = 0`;
   const rows = await dbx
     .select({
       orderId: O.id,
@@ -58,6 +63,7 @@ async function deliveriesUncached(org: string, establishmentIds: string[], perio
       supplier: S.name,
       date: sql<string>`${O.receivedDate}::text`,
       amountHt: sql<string>`sum(round(${L.receivedQuantity} * coalesce(${L.receivedUnitPriceHt}, ${L.unitPriceHt}), 2))::text`,
+      unpriced: sql<number>`count(*) FILTER (WHERE ${unknown})::int`,
     })
     .from(L)
     .innerJoin(O, eq(O.id, L.orderId))
@@ -75,7 +81,7 @@ async function deliveriesUncached(org: string, establishmentIds: string[], perio
       ),
     )
     .groupBy(O.id, O.establishmentId, S.name, O.receivedDate);
-  return rows.filter((r) => r.amountHt !== null && !Money.of(r.amountHt).isZero());
+  return rows.filter((r) => r.unpriced > 0 || (r.amountHt !== null && !Money.of(r.amountHt).isZero()));
 }
 
 /** Facture qui pourrait couvrir une livraison : même fournisseur, un peu avant ou dans les semaines qui suivent. */
@@ -144,8 +150,11 @@ export function uninvoicedWarning(
   if (!alone.length) return null;
   const total = Money.sum(alone.map((d) => Money.of(d.amountHt)));
   const names = [...new Set(alone.map((d) => d.supplier))].sort((a, b) => a.localeCompare(b, "fr"));
+  const amount = total.isZero() ? "" : `${total.round().toFixed().replace(".", ",")} € HT`,
+    unpriced = unpricedShort(alone.reduce((n, d) => n + d.unpriced, 0));
+  const worth = amount ? [amount, unpriced].filter(Boolean).join(" ") : "montant à confirmer";
   const list = names.slice(0, 3).join(", ") + (names.length > 3 ? ` et ${pluriel(names.length - 3, "autre")}` : "");
-  return `${pluriel(alone.length, "livraison reçue", "livraisons reçues")} sans facture (${total.round().toFixed().replace(".", ",")} € HT : ${list}) : ${alone.length > 1 ? "elles ne sont pas comptées" : "elle n'est pas comptée"} dans les charges, le résultat est donc surestimé. Enregistrez la facture dans Achats, ou attendez qu'elle arrive de Pennylane.`;
+  return `${pluriel(alone.length, "livraison reçue", "livraisons reçues")} sans facture (${worth} : ${list}) : ${alone.length > 1 ? "elles ne sont pas comptées" : "elle n'est pas comptée"} dans les charges, le résultat est donc surestimé. Enregistrez la facture dans Achats, ou attendez qu'elle arrive de Pennylane.`;
 }
 
 /**

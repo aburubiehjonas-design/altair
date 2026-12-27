@@ -222,7 +222,7 @@ const QUESTIONS: Record<string, string[]> = {
   "transferer-la-direction": ["transférer la direction"],
   "supprimer-un-restaurant": ["supprimer un restaurant", "supprimer ma société"],
   "relier-les-ventes-aux-fiches": ["meilleur plat"],
-  "obtenir-plus-davis": ["avoir plus d'etoiles", "changer le logo"],
+  "obtenir-plus-davis": ["avoir plus d'etoiles"],
   "retirer-un-produit": ["archiver un produit utilisé dans une recette", "ingrédient archivé", "supprimer un produit"],
   "relier-une-tablette": ["la tablette est déconnectée"],
   "comparer-les-salaires-aux-ventes": ["salaires sur ventes"],
@@ -513,6 +513,7 @@ const QUESTIONS: Record<string, string[]> = {
     "corriger un pointage",
     "combien d'heures a fait karim",
   ],
+  "mettre-son-logo-sur-la-carte-davis": ["changer le logo"],
   "distribuer-les-bulletins": ["envoyer la paie", "fiches de paie des salariés"],
   "faire-le-planning": [
     "planning de la semaine prochaine",

@@ -19,6 +19,7 @@ import { parseCategoryLinks } from "@/lib/pennylane/categories";
 import { INVOICE_FILE_MAX_BYTES, linesHaveQuantities, readInvoiceFile } from "@/lib/pennylane/invoice-file";
 import { raisonLisible } from "@/lib/errors";
 import { type LineSync, type Connection, siTenue } from "@/lib/services/finance/pennylane-commun";
+import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 
 /** Factures fournisseurs dont les catégories sont lues (jours) : 13 mois, pour la comparaison avec l'an dernier. */
 export const CATEGORY_SYNC_DAYS = 400;
@@ -157,7 +158,7 @@ async function mockInvoiceFile(url: string): Promise<Uint8Array | null> {
   ].forEach((t, i) =>
     page.drawText(t.normalize("NFD").replace(/[\u0300-\u036f]/g, ""), { x: 40, y: 800 - i * 20, size: 11, font }),
   );
-  return doc.save();
+  return enregistrerPdf(doc);
 }
 
 /**

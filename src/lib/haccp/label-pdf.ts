@@ -21,6 +21,7 @@ import {
   type KitchenLabelIngredient,
   type Segment,
 } from "./kitchen-labels";
+import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 
 export interface LabelPrint {
   kind: string;
@@ -345,5 +346,5 @@ export async function renderKitchenLabelsPdf(labels: readonly LabelPrint[], form
       drawLabel(page, f, l, fmt.widthMm, fmt.heightMm, qr);
     }
   }
-  return doc.save();
+  return enregistrerPdf(doc);
 }

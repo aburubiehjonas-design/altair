@@ -3,7 +3,9 @@ import Link from "next/link";
 import { TriangleAlert, UtensilsCrossed } from "lucide-react";
 import { absenceLabel, absenceShort, addDays, fmtHours, shiftColor, shortDate } from "@/lib/team/planning";
 import { cn } from "@/components/ui/cn";
-import { AbsenceBar, GridCell, ShiftCard } from "./grid";
+import { AbsenceBar } from "./grille/absence";
+import { GridCell } from "./grille/case";
+import { ShiftCard } from "./grille/shift";
 import { deltaLabel, hm, norm, PART, signed } from "./format";
 import { ValidatedMark } from "./validated-mark";
 

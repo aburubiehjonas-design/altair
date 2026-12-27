@@ -420,7 +420,7 @@ async function resultatParMois(d: Demande): Promise<Bloc> {
   return blocChiffres("resultat", d, p, {
     titre: "Résultat estimé, mois par mois",
     texte: !connus.length
-      ? "Je ne peux pas estimer le résultat : aucune vente sur cette période."
+      ? "Je ne peux pas estimer le résultat : il manque les ventes ou les charges de cette période."
       : moyenne +
         (pertes.length
           ? `${pertes.length > 1 ? `${pertes.length} mois en perte estimée` : "Un mois en perte estimée"} : ${pertes.map(dit).join(", ")}.`
@@ -859,7 +859,7 @@ export const resultat: Reponseur = async (d) => {
       ? perte
         ? `${sansEcart}${parJour}${parCouvert}${suite(pasPrevu(d, p), "Perte estimée")} de ${valeur(r.operatingResult).replace(/^[−-]/, "")} : les charges connues dépassent les ventes.`
         : `${sansEcart}${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}${parJour}${parCouvert}${e ? classement(d, p, r.operatingResult, avant.operatingResult, "") : ""}${suite(pasPrevu(d, p), "Résultat estimé")} : ${valeur(r.operatingResult)}, soit ${valeur(r.operatingMargin)} du CA HT.${e && d.contre ? ` C'est ${e}.` : ""}`
-      : `Je ne peux pas estimer le résultat : aucune vente sur cette période.${recu ? ` Dernières ventes reçues : le ${nomJour(recu)} ${frDate(recu)}.` : ""}`,
+      : `Je ne peux pas estimer le résultat : ${absent(r.revenueHt) ? "aucune vente" : "aucune charge connue (salaires, loyer, factures…)"} sur cette période.${absent(r.revenueHt) ? "" : ` Vos ventes : ${valeur(r.revenueHt)} HT.`}${recu ? ` Dernières ventes reçues : le ${nomJour(recu)} ${frDate(recu)}.` : ""}`,
     points: connu
       ? [
           `${valeur(r.revenueHt)} de ventes HT moins ${valeur(r.chargesHt)} de charges.`,

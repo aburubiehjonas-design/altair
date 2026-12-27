@@ -95,7 +95,7 @@ const stateSchema = z.object({
   startTime: time,
   endTime: time,
   breakMinutes: z.number().int().min(0).max(240),
-  tag: z.string().max(30).nullable(),
+  tag: z.string().max(40).nullable(),
   note: z.string().max(300).nullable(),
   color: z.string().nullable(),
   meals: z.number().int().min(0).max(3),

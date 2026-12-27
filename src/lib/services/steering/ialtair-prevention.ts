@@ -28,6 +28,13 @@ const DERNIERE_VERSION = lire(
   "(?:quand|date) (?:\\w+ ){0,5}(?:mis a jour|publiee?|relue?|modifiee?|(?:derniere )?(?:version|publication|mise a jour))",
 );
 const ACTIONS = lire("actions? (?:\\w+ ){0,3}prevention|preventions? (?:\\w+ ){0,3}(?:en retard|a faire)");
+/** « Combien de risques restent à évaluer ? » : ceux du document unique, même s'il n'est pas nommé (C06-266). */
+const RISQUES = lire("risques? (?:\\w+ ){0,3}(?:a (?:re)?evaluer|non evalues?|pas evalues?|eleves?|professionnels?)");
+const AUTRE_RISQUE = lire(
+  "ruptures?|stocks?|allerg\\w*|impayes?|clients?|tresorerie|produits?|faillite|perte|hygiene|sanitaires?|alimentaires?|vol|fraude",
+);
+/** « Y a-t-il un risque de brûlure dans le document unique ? » */
+const CONTENU = lire("y a t il|contient|mentionne\\w*|parle|combien de risques");
 const SECOURISTES = lire("secouristes?|sst");
 const FORMATIONS = lire(
   "(?:formations?|formee?s?) (?:\\w+ ){0,4}(?:incendie|secours|securite|evacuation|electriques?|secourisme|extincteurs?)|habilitations? electriques?",
@@ -42,7 +49,12 @@ export function preventionDemandee(texte: string): "duerp" | "secouristes" | "fo
   if (DUERP.test(texte) && DERNIERE_VERSION.test(texte) && !/(?<= |^)(?:faut|doit|dois)(?= |$)/.test(texte))
     return "duerp";
   if (REGLE.test(texte)) return null;
-  if (ACTIONS.test(texte) || (DUERP.test(texte) && ETAT.test(texte))) return "duerp";
+  if (
+    ACTIONS.test(texte) ||
+    (RISQUES.test(texte) && !AUTRE_RISQUE.test(texte)) ||
+    (DUERP.test(texte) && (ETAT.test(texte) || CONTENU.test(texte)))
+  )
+    return "duerp";
   if (SECOURISTES.test(texte)) return "secouristes";
   return FORMATIONS.test(texte) && !HYGIENE.test(texte) ? "formations" : null;
 }
@@ -59,12 +71,17 @@ const jour = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Pari
 async function duerp(e: Echange, id: string): Promise<string> {
   const d = await getDuerp(e.ctx, id, undefined, e.today);
   const last = d.versions[0];
-  const { openActions, lateActions } = d.counts;
+  const { openActions, lateActions, risks, high, toEvaluate } = d.counts;
   return [
     `${ETATS[d.state]}${last ? `, dernière version le ${jour(last.publishedAt)}` : ""}.`,
     openActions
       ? `${pluriel(openActions, "action")} de prévention à faire${lateActions ? `, dont ${lateActions} en retard` : ""}.`
       : "Aucune action de prévention à faire.",
+    ...(risks
+      ? [
+          `${pluriel(risks, "risque")} au total : ${high ? pluriel(high, "élevé") : "aucun élevé"}, ${toEvaluate ? `${toEvaluate} à évaluer` : "tous évalués"}.`,
+        ]
+      : []),
   ].join(" ");
 }
 

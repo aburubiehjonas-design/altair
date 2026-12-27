@@ -448,6 +448,7 @@ export async function quickCreateShifts(input: {
   breaks: { minutes: string; paid: boolean }[];
   meals: string;
   tag: string;
+  color?: string | null;
   note: string;
 }): Promise<DndResult> {
   const s = await requirePage("team.manage");
@@ -471,6 +472,7 @@ export async function quickCreateShifts(input: {
     endTime: String(input.endTime),
     breakMinutes: unpaid,
     tag: String(input.tag ?? ""),
+    color: input.color ? String(input.color) : null,
     note,
     meals: String(input.meals ?? ""),
   };

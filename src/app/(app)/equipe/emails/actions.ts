@@ -4,9 +4,9 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { MailError, disconnectMail, teamMailState, testMail } from "@/lib/services/core/mail";
+import { MailError, teamMailState, testMail } from "@/lib/services/core/mail";
 import { deliverOutbox, retryFailedMails } from "@/lib/services/core/mail-envoi";
-import { connectMailbox } from "@/lib/services/account/connect";
+import { connectMailbox, disconnectMailbox } from "@/lib/services/account/connect";
 import { publicOrigin } from "@/lib/http/public-origin";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
@@ -62,7 +62,7 @@ export async function testMailAction(_p: FormState): Promise<FormState> {
 export async function disconnectMailAction(_p: FormState): Promise<FormState> {
   const s = await requirePage("connect.manage");
   try {
-    const lost = await disconnectMail(s.ctx);
+    const lost = await disconnectMailbox(s.ctx);
     revalidatePath("/equipe/emails");
     // Sans boîte à lui, le restaurant envoie par la boîte ALTAIR : ne pas annoncer que plus rien ne part.
     const relay = await teamMailState(s.ctx.organizationId);

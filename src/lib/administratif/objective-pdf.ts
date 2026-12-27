@@ -41,6 +41,7 @@ import {
   whole,
   type Insight,
 } from "./objectives";
+import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 
 /** « 1 couvert », « 1 125 couverts ». */
 const couverts = (n: Parameters<typeof whole>[0]) => pluriel(whole(n), "couvert");
@@ -395,7 +396,7 @@ export async function weekPdf(r: WeekReview, team: boolean): Promise<Uint8Array>
     488,
     { size: 14, font: d.bold, max: W - 2 * M },
   );
-  return d.doc.save();
+  return enregistrerPdf(d.doc);
 }
 /** Numéro ISO de la semaine, dans la pastille du titre. */
 const isoWeek = (monday: string) => {
@@ -693,7 +694,7 @@ export async function reviewPdf(r: MonthReview, next: ObjectiveMonth, team: bool
     d.text(p.title, M + 84, y + 54, { size: 22, font: d.bold, color: i ? INK : WHITE, max: W - 2 * M - 110 });
     d.text(p.text, M + 84, y + 80, { size: 15, color: i ? MUTED : PALE, max: W - 2 * M - 110 });
   });
-  return d.doc.save();
+  return enregistrerPdf(d.doc);
 }
 
 /** Plan d'action affiché à l'écran et dans le PDF. */
@@ -917,7 +918,7 @@ export async function planPdf(
     d.disc(i + 1, 580, 176 + i * 62, 14, WHITE, NAVY);
     d.para(t, 606, 181 + i * 62, W - M - 630, { size: 15, color: WHITE });
   });
-  return d.doc.save();
+  return enregistrerPdf(d.doc);
 }
 const third = (W - 2 * M - 28) / 3;
 const w6 = (n: number) => Math.min(62, 320 / n);

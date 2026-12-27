@@ -488,6 +488,17 @@ describe("sans validation et jours choisis (v0.2510)", () => {
     );
     // Sans validation, la sonnerie ne peut pas être coupée.
     expect(await getXhsProfile(A.ctx, other.id)).toMatchObject({ remindPublish: true, autoWeekdays: [3] });
+    // Deux personnes à la fois (C11-140) : seul ce que chacune a touché s'écrit, et la règle de la sonnerie tient toujours.
+    await saveXhsSettings(A.ctx, other.id, { autoMenus: true }, NOW, undefined, {});
+    await saveXhsSettings(A.ctx, other.id, { remindPublish: false }, NOW, undefined, { time: "19:00" });
+    expect(await getXhsProfile(A.ctx, other.id)).toMatchObject({
+      remindPublish: true,
+      autoReady: true,
+      autoMenus: true,
+      autoWeekdays: [3],
+      autoTime: "19:00",
+    });
+    await saveXhsSettings(A.ctx, other.id, { autoMenus: false }, NOW);
     await prepareXhsPosts(NOW);
     const [p] = await db
       .select()
