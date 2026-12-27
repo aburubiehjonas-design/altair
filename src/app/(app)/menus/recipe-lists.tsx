@@ -130,7 +130,7 @@ export function RecipeTable({ groups, children }: { groups: readonly RecipeGroup
                 {r.margin ?? "—"}
               </td>
               <td data-label="Allergènes" className="max-w-56 text-xs text-muted">
-                {r.contains || "—"}
+                {r.contains || "Aucun déclaré"}
                 {r.traces && <span className="block text-xs text-muted">traces : {r.traces}</span>}
               </td>
             </tr>

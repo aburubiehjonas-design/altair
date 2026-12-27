@@ -211,4 +211,39 @@ describe("HACCP › Personnel", () => {
     await settleSolvedAlerts();
     expect(await bell()).toHaveLength(0);
   });
+
+  it("recrue formée qui n'est pas encore arrivée : au tableau, mais elle ne remplit pas l'obligation (C12-176)", async () => {
+    const lieu = est2;
+    const C = schema.employeeContracts;
+    await db.insert(schema.employeeTrainings).values({
+      organizationId: A.org.id,
+      employeeId: other,
+      category: "hygiene",
+      title: "Formation hygiène",
+      status: "realisee",
+      doneOn: "2026-06-01",
+      createdBy: A.userId,
+    });
+    const contrat = (startDate: string, endDate: string | null) =>
+      db.insert(C).values({
+        organizationId: A.org.id,
+        employeeId: other,
+        kind: "cdd",
+        startDate,
+        endDate,
+        position: "Cuisine",
+        createdBy: A.userId,
+      });
+    // Sans contrat saisi, rien ne dit qu'elle n'est pas là.
+    expect((await personnelBoard(A.ctx, lieu, TODAY)).status).toMatchObject({ staff: 1, trained: 1 });
+    await contrat("2027-01-04", null);
+    const avant = await personnelBoard(A.ctx, lieu, TODAY);
+    expect(avant.rows.map((r) => r.arrivesOn)).toEqual(["2027-01-04"]);
+    expect(avant.status).toMatchObject({ staff: 0, trained: 0, tone: "danger" });
+    expect((await personnelBoard(A.ctx, lieu, "2027-01-04")).status).toMatchObject({ staff: 1, trained: 1 });
+    // Saisonnière de l'été dernier qui revient en janvier : absente aujourd'hui, présente pendant son contrat.
+    await contrat("2026-07-01", "2026-08-31");
+    expect((await personnelBoard(A.ctx, lieu, TODAY)).status.staff).toBe(0);
+    expect((await personnelBoard(A.ctx, lieu, "2026-08-31")).status.staff).toBe(1);
+  });
 });

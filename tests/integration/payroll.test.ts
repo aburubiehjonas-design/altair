@@ -473,7 +473,8 @@ describe("préparation de la paie : changements en cours de mois", () => {
       ).id;
     const partiel = await add("Partiel", "24"),
       long = await add("Long", "39"),
-      back = await add("Retour", "39");
+      back = await add("Retour", "39"),
+      habitue = await add("Habituel", "24");
     const day = (employeeId: string, date: string, endTime: string) => ({
       organizationId: A.ctx.organizationId,
       establishmentId: est,
@@ -495,6 +496,10 @@ describe("préparation de la paie : changements en cours de mois", () => {
         [0, 1, 2, 3, 4].map((i) => day(back, addDays(m, i), i < 4 ? "20:00" : w === 0 ? "13:00" : "18:00")),
       ),
       ...[0, 1, 2, 3].map((i) => day(partiel, addDays("2026-09-07", i), "18:30")),
+      // 27 h par semaine pour 24 h au contrat, 6 semaines, 3 de congé, 6 semaines (C02-233).
+      ...Array.from({ length: 15 }, (_, i) => i)
+        .filter((i) => i < 6 || i > 8)
+        .flatMap((w) => [0, 1, 2].map((i) => day(habitue, addDays("2026-09-07", i - 7 * w), "19:00"))),
     ]);
     const { rows } = await payrollMonth(A.ctx, est, "2026-09");
     const of = (id: string) => rows.find((r) => r.employee.id === id)!.legalOvers;
@@ -504,6 +509,11 @@ describe("préparation de la paie : changements en cours de mois", () => {
     expect(pauses).toMatchObject({ severity: "bleu" });
     expect(pauses?.detail).toContain("Partiel Moyenne (4 jours)");
     expect(of(partiel)).toEqual([{ kind: "partiel", date: "2026-09-07", minutes: 34 * 60, limit: 32 * 60 }]);
+    expect(of(habitue)).toEqual([{ kind: "partiel_habituel", date: "2026-09-07", minutes: 27 * 60, limit: 24 * 60 }]);
+    expect(view.checks.find((c) => c.key === "temps-partiel-habituel")).toMatchObject({
+      detail: expect.stringContaining("Habituel Moyenne : 27h par semaine en moyenne pour 24h au contrat"),
+      href: `/equipe/${habitue}?onglet=contrats`,
+    });
     expect(of(back)).toEqual([{ kind: "moyenne", date: "2026-09-07", minutes: 47 * 60 + 35, limit: 46 * 60 }]);
     expect(of(long)).toEqual([{ kind: "moyenne", date: "2026-09-07", minutes: 47 * 60, limit: 46 * 60 }]);
   });

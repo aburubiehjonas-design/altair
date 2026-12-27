@@ -31,7 +31,7 @@ describe("le retour en arrière retrouve la page comme on l'a laissée", () => {
 describe("un formulaire branché directement sur une action montre qu'il attend", () => {
   it.each([
     ["src/app/(app)/cadre-bandeaux.tsx", "annonceErreursLueAction"],
-    ["src/app/(app)/haccp/nettoyage/plan/page.tsx", "moveCleaningAction"],
+    ["src/app/(app)/haccp/nettoyage/plan/boutons.tsx", "moveCleaningAction"],
     ["src/app/(app)/planning/bande-heures/page.tsx", "toggleHourBankAction"],
   ])("%s", (f, action) => {
     const blocs = readFileSync(f, "utf8")

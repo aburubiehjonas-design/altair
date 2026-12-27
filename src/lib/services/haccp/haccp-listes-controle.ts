@@ -23,7 +23,7 @@ export const checklistTemplateSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
   name: z.string().trim().min(1, "Nom de la liste de contrôle obligatoire").max(80),
   items: z
-    .array(z.string().trim().max(200))
+    .array(z.string().trim().max(200, "Un point fait 200 caractères au plus : coupez-le en deux lignes."))
     .transform((a) => a.filter(Boolean))
     .refine((a) => a.length > 0, "Ajoutez au moins un point de contrôle")
     .refine((a) => a.length <= 60, "60 points au maximum"),

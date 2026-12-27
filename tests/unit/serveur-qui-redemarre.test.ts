@@ -49,7 +49,7 @@ describe("ALTAIR qui redémarre n'est pas une coupure de réseau (chantier 11, t
     for (const f of [
       "src/components/purchasing/photo-buttons.tsx",
       "src/app/(app)/stocks/product-forms.tsx",
-      "src/app/(app)/haccp/tracabilite/burst-form.tsx",
+      "src/app/(app)/haccp/tracabilite/rafale-photos.ts",
       "src/app/(app)/pointeuse/emargement/emargement-etat.ts",
     ]) {
       const code = readFileSync(f, "utf8");

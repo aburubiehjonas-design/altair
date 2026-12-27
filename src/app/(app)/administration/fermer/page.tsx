@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { Check, ChevronLeft } from "lucide-react";
-import { hasPermission } from "@/lib/auth/permissions";
 import { requirePage } from "@/lib/auth/session";
 import { Alert, PageHeader } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
@@ -25,13 +24,13 @@ const day = (d: Date) => dateFr({ timeZone: "Europe/Paris", day: "numeric", mont
 
 const panel = "rounded-[var(--radius-card)] border border-border bg-surface p-5";
 
-/** Même retour que sur les autres pages de réglages : au-dessus du titre, avec le nom de la page (C07-125). */
-const Back = ({ journal }: { journal: boolean }) => (
+/** Retour vers l'entrée allumée dans le menu (C07-141) : la page s'ouvre depuis Mon compte et y revient, droits du journal ou non. */
+const Back = () => (
   <Link
-    href={journal ? "/administration/journal" : "/"}
+    href="/profil"
     className="mb-3 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-muted hover:text-fg"
   >
-    <ChevronLeft aria-hidden className="h-4 w-4" /> {journal ? "Journal et données" : "Accueil"}
+    <ChevronLeft aria-hidden className="h-4 w-4" /> Mon compte
   </Link>
 );
 
@@ -73,11 +72,10 @@ function Step({
 export default async function CloseAccountPage() {
   const s = await requirePage(undefined, { arret: true });
   const owner = s.ctx.role === "owner" && s.ctx.establishmentIds === null;
-  const journal = hasPermission(s.ctx, "audit.view");
   if (!owner || s.org.isTest) {
     return (
       <>
-        <Back journal={journal} />
+        <Back />
         <PageHeader eyebrow="Réglages" title="Fermer le compte du restaurant" />
         <Alert
           tone="warning"
@@ -93,7 +91,7 @@ export default async function CloseAccountPage() {
   if (s.org.closureRequestedAt) {
     return (
       <>
-        <Back journal={journal} />
+        <Back />
         <PageHeader eyebrow="Réglages" title="Fermer le compte du restaurant" />
         <SettingsPage>
           <section className={panel} data-closure-pending>
@@ -116,13 +114,13 @@ export default async function CloseAccountPage() {
   const [archivedAt, subscription] = await Promise.all([recentExportAt(s.org.id), closureBlockedBy(s.ctx)]);
   return (
     <>
-      <Back journal={journal} />
+      <Back />
       <PageHeader
         eyebrow="Réglages"
         title="Fermer le compte du restaurant"
         description={`Compte effacé dans ${CLOSURE_DAYS} jours. Vous pouvez annuler d'ici là.`}
       />
-      <SettingsPage>
+      <div className="space-y-6">
         {subscription && (
           <Alert tone="warning" title="Fermeture impossible pour le moment.">
             <span data-closure-subscription>{subscription}</span>{" "}
@@ -131,62 +129,64 @@ export default async function CloseAccountPage() {
             </Link>
           </Alert>
         )}
-        <section className={panel} aria-labelledby="ce-qui-se-passe">
-          <h2 id="ce-qui-se-passe" className="mb-3 text-lead font-semibold text-fg">
-            Ce qui se passe
-          </h2>
-          <dl className="space-y-3 text-sm">
-            {[
-              ["Aujourd'hui", "Rien ne change : l'équipe continue de travailler dans ALTAIR."],
-              [`Pendant ${CLOSURE_DAYS} jours`, "Vous pouvez annuler d'un bouton, sur cette page."],
-              [
-                `Le ${day(closureDate(new Date()))}`,
-                "Restaurants, équipe, HACCP, achats et documents sont effacés, sans retour possible.",
-              ],
-            ].map(([when, what]) => (
-              <div key={when} className="grid gap-x-4 sm:grid-cols-[10rem_minmax(0,1fr)]">
-                <dt className="font-semibold text-fg">{when}</dt>
-                <dd className="text-muted">{what}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-        <ol className="divide-y divide-border overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface">
-          <Step n={1} title="Gardez une archive" done={archivedAt !== null} data-archive-card>
-            <ArchiveStep archivedAt={fr(archivedAt)} />
-          </Step>
-          <Step n={2} title="Confirmez la fermeture" waiting={!archivedAt || !!subscription} data-closure-confirm>
-            {subscription ? (
-              <p className="text-sm text-muted">Possible une fois l&apos;abonnement terminé.</p>
-            ) : archivedAt ? (
-              <ActionForm
-                action={requestClosureAction}
-                submit={`Fermer dans ${CLOSURE_DAYS} jours`}
-                pending="Enregistrement…"
-                buttonClass="inline-flex h-10 items-center justify-center rounded-btn bg-danger px-4 text-sm font-semibold text-white shadow-xs hover:brightness-110 disabled:opacity-50"
-                confirm={`Fermer le compte « ${s.org.name} » ? Toutes les données seront effacées dans ${CLOSURE_DAYS} jours.`}
-              >
-                <div>
-                  <Label htmlFor="close-name" required>
-                    {ponctuation(`Retapez le nom du compte : « ${s.org.name} »`)}
-                  </Label>
-                  <Input id="close-name" name="confirmName" autoComplete="off" spellCheck={false} required />
+        <div className="grid items-start gap-6 xl:grid-cols-2">
+          <section className={panel} aria-labelledby="ce-qui-se-passe">
+            <h2 id="ce-qui-se-passe" className="mb-3 text-lead font-semibold text-fg">
+              Ce qui se passe
+            </h2>
+            <dl className="space-y-3 text-sm">
+              {[
+                ["Aujourd'hui", "Rien ne change : l'équipe continue de travailler dans ALTAIR."],
+                [`Pendant ${CLOSURE_DAYS} jours`, "Vous pouvez annuler d'un bouton, sur cette page."],
+                [
+                  `Le ${day(closureDate(new Date()))}`,
+                  "Restaurants, équipe, HACCP, achats et documents sont effacés, sans retour possible.",
+                ],
+              ].map(([when, what]) => (
+                <div key={when} className="grid gap-x-4 sm:grid-cols-[10rem_minmax(0,1fr)]">
+                  <dt className="font-semibold text-fg">{when}</dt>
+                  <dd className="text-muted">{what}</dd>
                 </div>
-                <div>
-                  <Label htmlFor="close-password" required>
-                    Votre mot de passe
-                  </Label>
-                  <PasswordInput id="close-password" name="password" autoComplete="current-password" required />
-                </div>
-              </ActionForm>
-            ) : (
-              <p className="text-sm text-muted" data-archive-needed>
-                Téléchargez d&apos;abord l&apos;archive (étape 1).
-              </p>
-            )}
-          </Step>
-        </ol>
-      </SettingsPage>
+              ))}
+            </dl>
+          </section>
+          <ol className="divide-y divide-border overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface">
+            <Step n={1} title="Gardez une archive" done={archivedAt !== null} data-archive-card>
+              <ArchiveStep archivedAt={fr(archivedAt)} />
+            </Step>
+            <Step n={2} title="Confirmez la fermeture" waiting={!archivedAt || !!subscription} data-closure-confirm>
+              {subscription ? (
+                <p className="text-sm text-muted">Possible une fois l&apos;abonnement terminé.</p>
+              ) : archivedAt ? (
+                <ActionForm
+                  action={requestClosureAction}
+                  submit={`Fermer dans ${CLOSURE_DAYS} jours`}
+                  pending="Enregistrement…"
+                  buttonClass="inline-flex h-10 items-center justify-center rounded-btn bg-danger px-4 text-sm font-semibold text-white shadow-xs hover:brightness-110 disabled:opacity-50"
+                  confirm={`Fermer le compte « ${s.org.name} » ? Toutes les données seront effacées dans ${CLOSURE_DAYS} jours.`}
+                >
+                  <div>
+                    <Label htmlFor="close-name" required>
+                      {ponctuation(`Retapez le nom du compte : « ${s.org.name} »`)}
+                    </Label>
+                    <Input id="close-name" name="confirmName" autoComplete="off" spellCheck={false} required />
+                  </div>
+                  <div>
+                    <Label htmlFor="close-password" required>
+                      Votre mot de passe
+                    </Label>
+                    <PasswordInput id="close-password" name="password" autoComplete="current-password" required />
+                  </div>
+                </ActionForm>
+              ) : (
+                <p className="text-sm text-muted" data-archive-needed>
+                  Téléchargez d&apos;abord l&apos;archive (étape 1).
+                </p>
+              )}
+            </Step>
+          </ol>
+        </div>
+      </div>
     </>
   );
 }

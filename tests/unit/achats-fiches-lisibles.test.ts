@@ -9,12 +9,12 @@ const read = (p: string) => readFileSync(`src/app/(app)/${p}`, "utf8");
 describe("Achats : fiches plus lisibles", () => {
   it("fiche fournisseur : la mercuriale avant les numéros client et la fiche à modifier (C03-253)", () => {
     const s = read("fournisseurs/[id]/page.tsx");
-    const at = ["data-supplier-rating", "data-supplier-offers", "data-supplier-customer-refs", 'id="modifier"'].map(
-      (x) => s.indexOf(x),
+    const at = ["data-supplier-rating", "<MercurialeFournisseur", "<NumerosClient", "<ModifierFournisseur"].map((x) =>
+      s.indexOf(x),
     );
     expect(at.every((x) => x > 0)).toBe(true);
     expect(at).toEqual([...at].sort((a, b) => a - b));
-    expect(s).toContain("?modifier=1#modifier");
+    expect(lirePage("src/app/(app)/fournisseurs/[id]/page.tsx")).toContain("?modifier=1#modifier");
   });
   it("note du fournisseur : jamais « 0 produit sur 0 » (C03-253)", () => {
     const s = scoreSupplier({

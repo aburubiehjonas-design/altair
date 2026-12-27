@@ -49,7 +49,9 @@ export function dayTiles(
         t === null
           ? null
           : none
-            ? "aucun shift prévu"
+            ? b.closed?.all
+              ? "restaurant fermé"
+              : "aucun shift prévu"
             : t.open + t.away
               ? named(missingStaff(t), t.at?.name)
               : "au complet",
@@ -73,7 +75,7 @@ export function dayTiles(
         haccp === null
           ? null
           : haccp.late
-            ? named(`${haccp.late} en retard`, haccp.at?.name)
+            ? named(`${pluriel(haccp.late, "contrôle")} en retard`, haccp.at?.name)
             : haccp.left
               ? `${pluriel(haccp.left, "contrôle")} à faire`
               : haccp.done
@@ -145,6 +147,15 @@ export function ServiceBriefingCard({
       <h2 id="accueil-jour" className="mb-2 text-lead font-semibold text-fg">
         Aujourd&apos;hui
       </h2>
+      {b.closed && (
+        <p className="mb-2 text-body text-fg" data-briefing-closed>
+          {b.closed.lines.map((l) => (
+            <span key={l} className="block">
+              {l}
+            </span>
+          ))}
+        </p>
+      )}
       <ul className="grid grid-cols-[repeat(auto-fit,minmax(max(8rem,40%),1fr))] gap-2.5 lg:grid-cols-[repeat(auto-fit,minmax(min(12rem,100%),1fr))]">
         {tiles.map((t) => {
           const body = (

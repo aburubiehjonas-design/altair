@@ -6,8 +6,10 @@ import {
   classifyTransaction,
   indexInvoices,
   matchTransaction,
+  quotesInvoice,
   type InvoiceCandidate,
   type SalesDay,
+  type TxMatch,
 } from "@/lib/bank/cash-rules";
 import { addDays } from "@/lib/reservations/rules";
 import { listRules } from "@/lib/services/finance/bank";
@@ -110,22 +112,37 @@ export function classifiedTransactions(
   const displayFrom = addDays(today, -90);
   // Rapprochées sur tout l'historique lu : un loyer trimestriel payé sur facture il y a plus de 90 jours passait pour une
   // habitude à prévoir, en plus de sa prochaine facture (C19-251).
-  const history: CashTx[] = plTx
+  const lines = plTx
     .filter((r) => r.date && r.amount)
     .sort((a, b) => a.date!.localeCompare(b.date!))
-    .map((r) => {
-      let { category, source } = classifyTransaction(
-        { label: r.label, amount: r.amount!, categories: txCategories(r) },
-        rules,
-      );
-      const match = matchTransaction(
-        { amount: r.amount!, date: r.date!, label: r.label, category },
+    .map((r) => ({
+      r,
+      ...classifyTransaction({ label: r.label, amount: r.amount!, categories: txCategories(r) }, rules),
+      match: null as TxMatch | null,
+    }));
+  // Du plus certain au moins certain : numéro de facture dans le libellé, puis rapprochement sûr, puis probable. Une opération
+  // du même montant, datée d'avant, prenait la facture d'une autre dont le libellé dit pourtant le numéro ou le nom (C19-313).
+  const passes: ((m: TxMatch, label: string | null) => boolean)[] = [
+    (m, label) => m.kind === "invoice" && quotesInvoice(label, m.invoice),
+    (m) => m.confidence === "sure",
+    () => true,
+  ];
+  for (const enough of passes)
+    for (const x of lines) {
+      if (x.match) continue;
+      const found = matchTransaction(
+        { amount: x.r.amount!, date: x.r.date!, label: x.r.label, category: x.category },
         invoices,
         sales,
         used,
       );
+      if (!found || !enough(found, x.r.label)) continue;
+      x.match = found;
+      used.add(found.kind === "invoice" ? found.invoice.ref : `sales:${found.method}:${found.date}`);
+    }
+  const history: CashTx[] = lines
+    .map(({ r, category, source, match }) => {
       if (match?.kind === "invoice") {
-        used.add(match.invoice.ref);
         category =
           match.invoice.source === "pennylane_customer"
             ? category?.startsWith("ventes")
@@ -134,10 +151,7 @@ export function classifiedTransactions(
             : "fournisseurs";
         source = "invoice";
       }
-      if (match?.kind === "sales") {
-        used.add(`sales:${match.method}:${match.date}`);
-        source = source ?? "sales";
-      }
+      if (match?.kind === "sales") source = source ?? "sales";
       return {
         id: r.externalId,
         date: r.date!,

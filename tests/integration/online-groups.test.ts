@@ -10,6 +10,7 @@ import {
   publicGroupRequest,
   saveOnlineSettings,
 } from "@/lib/services/reservations/online-booking";
+import { createReservation, setReservationStatus } from "@/lib/services/reservations/reservations";
 import { publicPhone } from "@/lib/services/marketing/seo";
 import { dueFollowUps, listLeads, setLeadStage } from "@/lib/services/marketing/commercial";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -131,6 +132,31 @@ describe("demandes de groupe en ligne", () => {
     await expect(listLeads(B.ctx, est, NOW)).rejects.toThrow();
     await expect(setLeadStage(B.ctx, l!.id, "perdu")).rejects.toThrow(/introuvable/);
     expect((await listLeads(A.ctx, est, NOW))[0]!.stage).toBe("nouveau");
+  });
+
+  it("C04-289 : acceptée, elle reste à noter tant qu'aucune réservation ne lui répond ce jour-là", async () => {
+    const [l] = await listLeads(A.ctx, est);
+    await setLeadStage(A.ctx, l!.id, "gagne");
+    const noted = async () => (await listLeads(A.ctx, est)).find((x) => x.id === l!.id)!.noted;
+    const book = (day: string, phone: string) =>
+      createReservation(A.ctx, {
+        establishmentId: est,
+        day,
+        time: "12:30",
+        covers: 35,
+        name: "Sophie Martin",
+        phone,
+        source: "telephone",
+      } as never);
+    expect(await noted()).toBe(false);
+    await book("2027-03-13", "06 12 34 56 78");
+    await book("2027-03-12", "06 00 00 00 00");
+    expect(await noted()).toBe(false);
+    const { reservation } = await book("2027-03-12", "+33 6 12 34 56 78");
+    expect(await noted()).toBe(true);
+    await setReservationStatus(A.ctx, reservation.id, "annulee", { reason: "Reporté" });
+    expect(await noted()).toBe(false);
+    await setLeadStage(A.ctx, l!.id, "contacte");
   });
 
   it("garde-fous : contact obligatoire, date passée, champ piège, limite par connexion", async () => {

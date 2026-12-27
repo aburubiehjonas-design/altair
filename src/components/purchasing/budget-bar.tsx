@@ -1,5 +1,6 @@
 import { Money, formatEUR } from "@/lib/finance";
 import { budgetGauge, type CostCenter } from "@/lib/purchasing/cost-centers";
+import { pluriel } from "@/lib/format/pluriel";
 import { cn } from "@/components/ui/cn";
 
 /** Budget d'un poste envoyé à l'écran (chaînes, sérialisables). budget null = pas de budget réglé. */
@@ -10,6 +11,7 @@ export type PosteBudgetView = {
   spent: string;
   pending: string;
   pendingCount: number;
+  unpricedCount: number;
 };
 
 const TONE = { ok: "bg-success", attention: "bg-warning", depasse: "bg-danger", sans_budget: "bg-border" } as const;
@@ -65,6 +67,11 @@ export function BudgetBar({
             </>
           )}
           {b.pendingCount > 0 && <> · {b.pendingCount} à valider</>}
+          {b.unpricedCount > 0 && (
+            <span className="block text-muted">
+              Prix à confirmer dans {pluriel(b.unpricedCount, "commande")} : montant incomplet.
+            </span>
+          )}
         </p>
       )}
     </div>

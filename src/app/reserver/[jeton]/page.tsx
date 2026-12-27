@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AltairMark } from "@/components/brand/logo";
-import { publicBookingPage } from "@/lib/services/reservations/online-booking";
+import { closedBookingRestaurant, publicBookingPage } from "@/lib/services/reservations/online-booking";
 import { isLinkPlacement } from "@/lib/reservations/channels";
 import { PublicBooking } from "./booking";
 import { headers } from "next/headers";
-import { publicJsonLd } from "@/lib/services/marketing/seo";
+import { publicJsonLd, publicPhone } from "@/lib/services/marketing/seo";
 import { formatPhone } from "@/lib/contact";
 import { publicOrigin } from "@/lib/http/public-origin";
 
@@ -30,7 +30,21 @@ export default async function ReservePage({
     ld = await publicJsonLd(info.establishmentId, info.organizationId, `${origin}/reserver/${jeton}`);
   }
   // La page dit « appelez le restaurant » quand c'est complet : le numéro public est donc à portée de doigt.
-  const phone = typeof ld?.telephone === "string" ? ld.telephone : null;
+  const closed = info ? null : await closedBookingRestaurant(jeton);
+  const phone = closed
+    ? await publicPhone(closed.establishmentId, closed.organizationId)
+    : typeof ld?.telephone === "string"
+      ? ld.telephone
+      : null;
+  const call = phone && (
+    <a
+      href={`tel:${phone.replace(/[^+\d]/g, "")}`}
+      className="inline-flex min-h-11 items-center text-sm text-accent underline"
+      data-call
+    >
+      Appeler : {formatPhone(phone)}
+    </a>
+  );
   return (
     <main className="relative grid min-h-dvh place-items-center overflow-hidden px-4 py-8">
       {ld && (
@@ -50,23 +64,16 @@ export default async function ReservePage({
             className="rounded-[var(--radius-card)] border border-border bg-surface/80 p-6 text-sm shadow-card"
             role="alert"
           >
-            <h1 className="mb-2 text-base font-bold text-fg">Réservation en ligne</h1>
+            <h1 className="mb-2 text-base font-bold text-fg">{closed?.restaurant ?? "Réservation en ligne"}</h1>
             La réservation en ligne n&apos;est pas disponible pour le moment. Appelez directement le restaurant.
+            {call && <div className="mt-2">{call}</div>}
           </div>
         ) : (
           <>
             <div className="mb-6 text-center">
               <h1 className="text-h2 font-bold leading-tight tracking-[-0.025em] text-fg">{info.restaurant}</h1>
               {info.address && <p className="mt-1 text-sm text-muted">{info.address}</p>}
-              {phone && (
-                <a
-                  href={`tel:${phone.replace(/[^+\d]/g, "")}`}
-                  className="inline-flex min-h-11 items-center text-sm text-accent underline"
-                  data-call
-                >
-                  Appeler : {formatPhone(phone)}
-                </a>
-              )}
+              {call}
               <p className="mt-2 text-sm">Réserver une table</p>
               {info.message && (
                 <p className="mt-3 rounded-xl border border-border bg-surface-2/60 px-3 py-2 text-sm">{info.message}</p>

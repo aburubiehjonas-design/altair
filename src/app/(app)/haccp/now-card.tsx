@@ -15,7 +15,7 @@ import {
 import { ActionForm } from "@/components/ui/action-form";
 import { cn } from "@/components/ui/cn";
 import { pluriel } from "@/lib/format/pluriel";
-import { calmBanner, dueLabel, type NowKind, type NowState, type NowTask } from "@/lib/haccp/now";
+import { calmBanner, dueLabel, lateBanner, type NowKind, type NowState, type NowTask } from "@/lib/haccp/now";
 import type { HaccpNow } from "@/lib/services/haccp/haccp-now";
 import { markOpenTodayAction } from "./actions";
 import { NowCleaningButton } from "./offline-sync";
@@ -145,7 +145,7 @@ export function NowCard({
           className="flex items-center gap-2 rounded-2xl bg-danger px-4 py-3 text-sm font-semibold text-white shadow-xs sm:text-base"
         >
           <TriangleAlert className="h-5 w-5 shrink-0" aria-hidden />
-          {now.late === 1 ? "1 tâche en retard" : `${now.late} tâches en retard`}
+          {lateBanner(now.tasks)}
         </p>
       )}
       <div className={cn("rounded-2xl border p-4 shadow-xs sm:p-5", tone.card)}>

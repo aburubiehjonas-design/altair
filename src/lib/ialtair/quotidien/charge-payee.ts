@@ -1,7 +1,7 @@
 /** « Mon loyer est payé ? » : la charge demandée. */
 import { MOIS, A_PAYER } from "./mots";
 
-const PAYEE = "(?:payee?s?|reglee?s?|passee?s?|prelevee?s?|viree?s?|versee?s?)";
+const PAYEE = "(?:payee?s?|reglee?s?|passee?s?|prelevee?s?|viree?s?|versee?s?|en retard)";
 
 /** La charge dont on demande si elle est payée, ou rien. « J'ai payé combien d'électricité » demande un montant. */
 export function chargePayee(texte: string): string | null {

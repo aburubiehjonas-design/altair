@@ -8,7 +8,7 @@
  */
 import { sansAccent } from "@/lib/format/sans-accent";
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
-import { and, asc, desc, eq, gt, inArray, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, lt, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
@@ -31,7 +31,7 @@ import { assertNotAssistance, inAssistance, lecteurReel } from "@/lib/services/c
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
-import { membersWith } from "@/lib/services/core/notification-commun";
+import { ifSomeoneTold, membersWith, mustReach } from "@/lib/services/core/notification-commun";
 import { hashToken } from "@/lib/services/core/auth";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { generateHrDocument, type DocOptions } from "@/lib/services/team/hr-documents";
@@ -618,6 +618,89 @@ export async function runSignatureReminders(
   }
   suite.conclure();
   return { sent };
+}
+
+/** Au-delà, un document périmé avant cette alerte ne sonne plus : sa fiche dit « Lien expiré ». */
+const EXPIRED_WATCH_MS = 3 * 86_400_000;
+
+/**
+ * Planificateur : document jamais signé, dont le lien vient d'expirer (C16-223). Le salarié ne peut plus signer, et celui qui
+ * l'avait envoyé attendait encore : une alerte par salarié et par envoi, réglée par un renvoi ou une annulation.
+ */
+export async function runExpiredSignatures(
+  now: Date,
+  parisHourNow: number,
+  dbx: DB = defaultDb,
+): Promise<{ told: number }> {
+  if (parisHourNow < 9 || parisHourNow >= 20) return { told: 0 };
+  const sr = schema.signatureRequests,
+    E = schema.employees;
+  const expired = and(
+    eq(sr.status, "en_attente"),
+    lte(sr.expiresAt, now),
+    gt(sr.expiresAt, new Date(now.getTime() - EXPIRED_WATCH_MS)),
+    // Déjà dit pour cet envoi ; un renvoi repousse l'échéance, et sa propre expiration sera dite à son tour.
+    sql`not exists (select 1 from jsonb_array_elements(${sr.events}) x
+      where x ->> 'event' = 'expiration' and (x ->> 'at')::timestamptz >= ${sr.expiresAt})`,
+  );
+  const people = await dbx
+    .selectDistinct({ organizationId: sr.organizationId, employeeId: sr.employeeId })
+    .from(sr)
+    .innerJoin(schema.organizations, eq(schema.organizations.id, sr.organizationId))
+    .where(and(expired, organisationOuverte(sr.organizationId), eq(schema.organizations.isDemo, false)));
+  const suite = chacun("documents non signés à temps");
+  let told = 0;
+  for (const p of people)
+    await suite.essayer(
+      `salarié ${p.employeeId}`,
+      async () => {
+        const done = await ifSomeoneTold(dbx, async (tx) => {
+          const rows = await tx
+            .update(sr)
+            .set({ events: appendEvent({ ...event("expiration"), at: now.toISOString() }) })
+            .where(and(eq(sr.organizationId, p.organizationId), eq(sr.employeeId, p.employeeId), expired))
+            .returning({ id: sr.id, by: sr.createdBy, establishmentId: sr.establishmentId });
+          if (!rows.length) return false;
+          const [e] = await tx
+            .select({ first: E.firstName, last: E.lastName, userId: E.userId })
+            .from(E)
+            .where(eq(E.id, p.employeeId));
+          const managers = await membersWith(
+            tx,
+            p.organizationId,
+            "team.manage",
+            rows[0]!.establishmentId,
+            e?.userId ?? null,
+          );
+          const senders = [...new Set(rows.map((r) => r.by))].filter((u) => managers.includes(u));
+          const n = rows.length;
+          const r = await dispatchNotification(tx, p.organizationId, senders.length ? senders : managers, {
+            category: "documents_rh",
+            kind: "signature_expiree",
+            title: `${n > 1 ? `${n} documents non signés` : "Document non signé"} à temps : ${`${e?.first ?? ""} ${e?.last ?? ""}`.trim()}`,
+            // Sans le nom du document : certains droits ne le voient pas.
+            body: "Le lien envoyé a expiré, la signature n'est plus possible. Renvoyez le document depuis sa fiche, ou annulez la demande.",
+            href: `/equipe/${p.employeeId}?onglet=documents`,
+            email: false,
+          });
+          mustReach(r);
+          for (const x of rows)
+            await writeAudit(tx, {
+              organizationId: p.organizationId,
+              userId: null,
+              action: "signature.expire",
+              entityType: "employee",
+              entityId: p.employeeId,
+              after: { id: x.id },
+            });
+          return true;
+        });
+        if (done) told++;
+      },
+      p.organizationId,
+    );
+  suite.conclure();
+  return { told };
 }
 
 /** Catégorie du fichier salarié qui reçoit l'exemplaire signé (et donc son niveau de sensibilité, ADR-096). */

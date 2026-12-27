@@ -17,7 +17,13 @@ type Contract = Pick<
 type Absence = Pick<typeof schema.planningAbsences.$inferSelect, "employeeId" | "date" | "kind" | "part">;
 
 /** Services et pointages passés de ces salariés : les jours donnés, ou tout depuis `from`. */
-async function worked(ctx: AccessContext, ids: string[], today: string, days: string[] | { from: string }, dbx: DB) {
+export async function workedDays(
+  ctx: AccessContext,
+  ids: string[],
+  today: string,
+  days: string[] | { from: string },
+  dbx: DB,
+) {
   const S = schema.shifts,
     E = schema.clockEvents;
   const [shifts, events] = await Promise.all([
@@ -115,7 +121,7 @@ export async function holidayRights(
   const days = [...hcrHolidays(y - 1), ...hcrHolidays(y)]
     .filter((h) => h.date < today)
     .flatMap((h) => weekDates(mondayOf(h.date)));
-  const hours = await worked(ctx, ids, today, [...new Set(days)], dbx);
+  const hours = await workedDays(ctx, ids, today, [...new Set(days)], dbx);
   return new Map(
     ids.map((id) => {
       const mine = [...(hours.get(id) ?? [])],
@@ -145,7 +151,7 @@ export async function nightRights(
   dbx: DB,
 ): Promise<NightYear> {
   assertPermission(ctx, "team.view");
-  const hours = await worked(ctx, [employeeId], today, { from: `${today.slice(0, 4)}-01-01` }, dbx);
+  const hours = await workedDays(ctx, [employeeId], today, { from: `${today.slice(0, 4)}-01-01` }, dbx);
   return nightYear({
     days: [...(hours.get(employeeId) ?? [])].map(([date, h]) => ({ date, ...h })),
     contracts,

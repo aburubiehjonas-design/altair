@@ -54,6 +54,16 @@ export default async function DeleteEstablishmentPage({ params }: { params: Prom
   }
   const archivedAt = await recentExportAt(s.ctx.organizationId);
   const blocked = !!p.subscription || p.blockers.length > 0;
+  // Rien à confirmer tant que quelque chose bloque : la raison passe en premier, l'archive ensuite (C07-144).
+  const archive = (
+    <Card data-archive-card>
+      <CardTitle>{blocked ? "Garder une archive" : "1. Gardez une archive"}</CardTitle>
+      <ArchiveStep archivedAt={fr(archivedAt)} />
+      <p className="mt-3 text-xs text-muted">
+        Registres HACCP : ALTAIR garde une copie PDF en lecture seule (HACCP › Archives).
+      </p>
+    </Card>
+  );
   return (
     <>
       <PageHeader
@@ -83,15 +93,9 @@ export default async function DeleteEstablishmentPage({ params }: { params: Prom
         </Card>
         {/* Suppression impossible : sur téléphone, la raison passe avant la liste de ce qui serait effacé (C07-121). */}
         <div className={cn("space-y-6", blocked && "order-first xl:order-none")} data-deletion-steps>
-          <Card data-archive-card>
-            <CardTitle>1. Gardez une archive</CardTitle>
-            <ArchiveStep archivedAt={fr(archivedAt)} />
-            <p className="mt-3 text-xs text-muted">
-              Registres HACCP : ALTAIR garde une copie PDF en lecture seule (HACCP › Archives).
-            </p>
-          </Card>
+          {!blocked && archive}
           <Card>
-            <CardTitle>2. Confirmer la suppression</CardTitle>
+            <CardTitle>{blocked ? "Avant de supprimer" : "2. Confirmer la suppression"}</CardTitle>
             {p.isLast && (
               <div className="mb-3" data-deletion-last>
                 <Alert
@@ -124,6 +128,7 @@ export default async function DeleteEstablishmentPage({ params }: { params: Prom
               </Link>
             </p>
           </Card>
+          {blocked && archive}
         </div>
       </div>
     </>

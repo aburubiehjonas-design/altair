@@ -203,7 +203,7 @@ export const personnel: Reponseur = async (d) => {
       ? `Environ ${formatEUR(Money.of(r.payrollChargesHt.value!).div(nbJours(p.period)).round())} par jour, jours de fermeture compris. `
       : "";
   // « Combien je vais payer de salaires en janvier ? » : rien n'est encore posé, le dernier mois complet sert de repère.
-  const dernier = !connu && p.period.from > d.today ? lirePeriode("le mois dernier", d.today) : null;
+  const dernier = !connu && aVenir(d, p) ? lirePeriode("le mois dernier", d.today) : null;
   const passe = dernier ? (await resultats(d, dernier)).r : null;
   if (passe && !absent(passe.payrollChargesHt))
     return blocChiffres("personnel", d, p, {
@@ -217,7 +217,7 @@ export const personnel: Reponseur = async (d) => {
     });
   return blocChiffres("personnel", d, p, {
     texte: connu
-      ? `${parJour}${sup || pasPrevu(d, p) ? `${sup || pasPrevu(d, p)}le` : "Le"} personnel ${aVenir(d, p) ? "devrait coûter" : "a coûté"} ${valeur(r.payrollChargesHt)}${absent(r.laborCostRatio) ? "" : `, soit ${valeur(r.laborCostRatio)} du CA HT`}.${e && d.contre ? ` C'est ${e}.` : ""}`
+      ? `${parJour}${sup || pasPrevu(d, p) ? `${sup || pasPrevu(d, p)}le` : "Le"} personnel ${aVenir(d, p) ? "devrait coûter" : "a coûté"} ${valeur(r.payrollChargesHt)}${absent(r.laborCostRatio) ? "" : `, soit ${valeur(r.laborCostRatio)} du CA HT`}${aVenir(d, p) ? ", d'après les seuls horaires déjà posés" : ""}.${e && d.contre ? ` C'est ${e}.` : ""}`
       : "Je n'ai pas de coût du personnel sur cette période : aucun salaire comptable, ni heures planifiées avec un taux horaire.",
     points,
     chiffres: connu ? [k("payrollChargesHt", true), k("laborCostRatio", true), k("revenueHt")] : [],
@@ -230,15 +230,37 @@ export const personnel: Reponseur = async (d) => {
   });
 };
 
+/**
+ * « Ma marge sera de combien en avril ? » (CA15-149) : seules les ventes sont prévues. La réponse le dit, puis donne le dernier
+ * mois complet pour situer.
+ */
+export async function pasEncoreConnu(
+  d: Demande,
+  p: PeriodeLue,
+  quoi: string,
+  dire: (r: Awaited<ReturnType<typeof resultats>>["r"]) => string | null,
+) {
+  if (!aVenir(d, p)) return null;
+  const dernier = lirePeriode("le mois dernier", d.today)!;
+  const { r } = await resultats(d, { ...dernier, parDefaut: true });
+  const situe = dire(r);
+  return `Je ne prévois pas ${quoi} : cette période n'a pas commencé, et je ne prévois que les ventes.${situe ? ` Pour situer, ${minuscule(dernier.dit)} : ${situe}.` : ""}`;
+}
+
 export const matiere: Reponseur = async (d) => {
   const p = periodeDe(d, "matiere");
   const { r, avant, c, k } = await resultats(d, p);
+  const plusTard = absent(r.costOfGoods)
+    ? await pasEncoreConnu(d, p, "le coût des marchandises", (m) =>
+        absent(m.costOfGoods) ? null : `${valeur(m.costOfGoods)} de marchandises`,
+      )
+    : null;
   const connu = !absent(r.costOfGoods);
   const e = comparable(r, avant) ? evolution(r.costOfGoods, avant.costOfGoods, minuscule(c.avantDit)) : null;
   return blocChiffres("matiere", d, p, {
     texte: connu
       ? `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}Les marchandises ont coûté ${valeur(r.costOfGoods)} : ${r.foodOnSide ? `nourriture ${valeur(r.foodCostRatio)} des ventes de nourriture, boissons ${valeur(r.beverageCostRatio)} des ventes de boissons` : `nourriture ${valeur(r.foodCostRatio)} et boissons ${valeur(r.beverageCostRatio)} du CA HT`}.${e && d.contre ? ` C'est ${e}.` : ""}`
-      : "Je n'ai pas de coût des marchandises : aucune facture d'achat sur cette période.",
+      : (plusTard ?? "Je n'ai pas de coût des marchandises : aucune facture d'achat sur cette période."),
     points: [
       achatsIncomplets(r) ? ACHATS_INCOMPLETS : repere(r.foodCostRatio, BENCHMARKS.materialPct, USAGE),
       e && !d.contre ? `Coût des marchandises ${e}.` : null,
@@ -271,6 +293,13 @@ export const primeCost: Reponseur = async (d) => {
 export const marge: Reponseur = async (d) => {
   const p = periodeDe(d, "marge");
   const { r, avant, c, k } = await resultats(d, p);
+  const plusTard = absent(r.grossMargin)
+    ? await pasEncoreConnu(d, p, "la marge", (m) =>
+        absent(m.grossMargin)
+          ? null
+          : `${valeur(m.grossMargin)} de marge brute${absent(m.grossMarginRate) ? "" : `, soit ${valeur(m.grossMarginRate)} du CA HT`}`,
+      )
+    : null;
   const e = comparable(r, avant) ? evolution(r.grossMargin, avant.grossMargin, minuscule(c.avantDit)) : null;
   // « Ma marge a augmenté ? » sans comparaison possible : la réponse le dit au lieu de donner le chiffre seul.
   const sansEcart =
@@ -281,7 +310,7 @@ export const marge: Reponseur = async (d) => {
       : "";
   return blocChiffres("marge", d, p, {
     texte: absent(r.grossMargin)
-      ? "Je ne peux pas calculer la marge brute : il manque les ventes ou les achats de la période."
+      ? (plusTard ?? "Je ne peux pas calculer la marge brute : il manque les ventes ou les achats de la période.")
       : `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}Marge brute : ${valeur(r.grossMargin)}, soit ${valeur(r.grossMarginRate)} du CA HT, une fois les marchandises payées.${e && d.contre ? ` C'est ${e}.` : ""}${sansEcart}`,
     points: [...(e && !d.contre ? [`Marge brute ${e}.`] : []), ...(achatsIncomplets(r) ? [ACHATS_INCOMPLETS] : [])],
     ...(achatsIncomplets(r) && !absent(r.grossMargin) ? { certitude: "partielle" as const } : {}),

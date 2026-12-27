@@ -34,6 +34,7 @@ import {
   correctEntryAction,
   correctGearAction,
   correctTrainingAction,
+  returnGearAction,
   updateDeviceAction,
 } from "./actions";
 import { small } from "./styles";
@@ -76,6 +77,7 @@ export function CancelRow({ id, of, name }: { id: string; of: "entry" | "acciden
           action={of === "entry" ? cancelEntryAction : cancelAccidentAction}
           hidden={{ id }}
           submit="Annuler cette ligne"
+          quoi={name}
           buttonClass={small}
           className="max-w-sm"
         >
@@ -236,7 +238,13 @@ export function EntryCorrect({ e, today }: { e: Entry; today: string }) {
           <p className="mb-2 text-xs text-muted">
             La ligne juste s&apos;ajoute au registre. L&apos;ancienne y reste, annulée.
           </p>
-          <ActionForm action={correctEntryAction} hidden={{ id: e.id }} submit="Enregistrer la correction" uneFois>
+          <ActionForm
+            action={correctEntryAction}
+            hidden={{ id: e.id }}
+            submit="Enregistrer la correction"
+            quoi={`${e.title}, ${frDate(e.performedOn)}`}
+            uneFois
+          >
             <EntryFields kind={e.kind} today={today} e={e} />
           </ActionForm>
         </>
@@ -303,7 +311,12 @@ export function DeviceEdit({ d, today }: { d: Device; today: string }) {
     >
       {() => (
         <>
-          <ActionForm action={updateDeviceAction} hidden={{ id: d.id }} submit="Enregistrer">
+          <ActionForm
+            action={updateDeviceAction}
+            hidden={{ id: d.id }}
+            submit="Enregistrer"
+            quoi={`${deviceLabel(d.kind)}, ${d.location}`}
+          >
             <OpenedSince loadedAt={loadedAt} />
             <DeviceFields d={d} today={today} />
           </ActionForm>
@@ -406,7 +419,13 @@ export function AccidentCorrect({ a, today }: { a: Accident; today: string }) {
           <p className="mb-2 text-xs text-muted">
             La ligne corrigée prend un nouveau numéro. L&apos;ancienne reste au registre, annulée.
           </p>
-          <ActionForm action={correctAccidentAction} hidden={{ id: a.id }} submit="Enregistrer la correction" uneFois>
+          <ActionForm
+            action={correctAccidentAction}
+            hidden={{ id: a.id }}
+            submit="Enregistrer la correction"
+            quoi={`accident n° ${a.recordNo}`}
+            uneFois
+          >
             <AccidentFields a={a} today={today} />
           </ActionForm>
         </>
@@ -503,10 +522,57 @@ export function GearCorrect({ g, today }: { g: WorkGear; today: string }) {
           <p className="mb-2 text-xs text-muted">
             La ligne juste s&apos;ajoute au registre. L&apos;ancienne y reste, annulée.
           </p>
-          <ActionForm action={correctGearAction} hidden={{ id: g.id }} submit="Enregistrer la correction" uneFois>
+          <ActionForm
+            action={correctGearAction}
+            hidden={{ id: g.id }}
+            submit="Enregistrer la correction"
+            quoi={`${g.title}, ${g.employeeName ?? "Donnée manquante"}, ${frDate(g.performedOn)}`}
+            uneFois
+          >
             <GearFields g={g} today={today} />
           </ActionForm>
         </>
+      )}
+    </LazyDetails>
+  );
+}
+
+/** Le salarié a rendu l'équipement : la ligne passe dans les anciennes, et le remplacement n'est plus rappelé (C06-213). */
+export function GearReturn({ g, today }: { g: WorkGear; today: string }) {
+  const name = `${g.title}, ${g.employeeName ?? "Donnée manquante"}, ${frDate(g.performedOn)}`;
+  if (g.returnedOn)
+    return (
+      <ActionForm
+        action={returnGearAction}
+        hidden={{ id: g.id, undo: "1" }}
+        submit="Annuler le retour"
+        quoi={name}
+        buttonClass={small}
+      />
+    );
+  return (
+    <LazyDetails summary="Rendu" summaryLabel={`Rendu : ${name}`} summaryClassName={fold}>
+      {() => (
+        <ActionForm
+          action={returnGearAction}
+          hidden={{ id: g.id }}
+          submit="Noter le retour"
+          buttonClass={small}
+          className="max-w-sm"
+        >
+          <Label htmlFor={`back-${g.id}`} required>
+            Rendu le
+          </Label>
+          <Input
+            id={`back-${g.id}`}
+            name="returnedOn"
+            type="date"
+            required
+            min={g.performedOn}
+            max={today}
+            defaultValue={today}
+          />
+        </ActionForm>
       )}
     </LazyDetails>
   );
@@ -599,7 +665,13 @@ export function TrainingCorrect({ t, today }: { t: SafetyTrainingRow; today: str
       summaryClassName={fold}
     >
       {() => (
-        <ActionForm action={correctTrainingAction} hidden={{ id: t.id }} submit="Enregistrer la correction" uneFois>
+        <ActionForm
+          action={correctTrainingAction}
+          hidden={{ id: t.id }}
+          submit="Enregistrer la correction"
+          quoi={`${safetyTrainingLabel(t.category, t.title)}, ${t.employeeName}`}
+          uneFois
+        >
           <OpenedSince loadedAt={loadedAt} />
           <TrainingFields t={t} today={today} />
         </ActionForm>

@@ -6,21 +6,21 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { type AccessContext } from "@/lib/auth/permissions";
 import { Money } from "@/lib/finance";
+import { CARD_METHOD, CASH_METHOD, paymentLabel } from "@/lib/finance/payment-kind";
 import { type Flow } from "@/lib/bank/rules";
 import { type SalesDay } from "@/lib/bank/cash-rules";
 import { readUntil } from "@/lib/bank/habitual";
 import { addDays } from "@/lib/reservations/rules";
 import { daysBetween, frDay, type CashTx } from "@/lib/services/finance/cash-position-commun";
 
-const isCard = (m: string) => /(cb|carte|card|visa|master|amex|tpe|contact)/i.test(m);
-const isCash = (m: string) => /(esp|cash|liquide)/i.test(m);
-
 /** Environ quatre-vingts restaurants par processus : une année de jours, quelques moyens de paiement. */
 const KEPT_DAILY_SALES = new LectureGardee<{ d: string; m: string | null; total: string }[]>((v) => v.length, 100_000);
 
 /**
- * Ventes au format v1 par jour et moyen de paiement. L'accueil les additionnait à chaque ouverture, sa plus longue requête :
- * gardées tant qu'aucune vente de la période n'a changé (C10-062).
+ * Ventes par jour et moyen de paiement noté sur la ligne, dans les deux formats de fichier : le détaillé peut aussi le noter
+ * sur l'article (C19-309). Un ticket réglé par des lignes de paiement n'en porte aucun : rien n'est compté deux fois.
+ * L'accueil les additionnait à chaque ouverture, sa plus longue requête : gardées tant qu'aucune vente de la période n'a
+ * changé (C10-062).
  */
 export function dailySales(org: string, establishmentId: string, from: string, to: string, dbx: DB = defaultDb) {
   const e = schema.salesEntries;
@@ -34,7 +34,6 @@ export function dailySales(org: string, establishmentId: string, from: string, t
           eq(e.establishmentId, establishmentId),
           gte(e.businessDate, from),
           lte(e.businessDate, to),
-          eq(e.formatVersion, 1),
         ),
       )
       .groupBy(e.businessDate, e.paymentMethod);
@@ -46,7 +45,7 @@ export function dailySales(org: string, establishmentId: string, from: string, t
   );
 }
 
-/** Encaissements de la caisse par jour (carte et espèces), depuis les paiements v2, sinon les lignes v1. */
+/** Encaissements de la caisse par jour (carte et espèces), lignes de paiement et moyens notés sur les ventes réunis. */
 export async function salesDays(
   ctx: AccessContext,
   establishmentId: string,
@@ -71,12 +70,11 @@ export async function salesDays(
     dailySales(ctx.organizationId, establishmentId, from, to, dbx),
   ]);
   const days = new Map<string, { card: Money; cash: Money }>();
-  const withPayments = new Set(pay.map((x) => x.d));
-  for (const x of [...pay, ...lines.filter((l) => !withPayments.has(l.d))]) {
-    const m = x.m ?? "";
+  for (const x of [...pay, ...lines]) {
+    const m = paymentLabel(x.m ?? "");
     const cur = days.get(x.d) ?? { card: Money.zero(), cash: Money.zero() };
-    if (isCard(m)) cur.card = cur.card.add(Money.of(x.total));
-    else if (isCash(m)) cur.cash = cur.cash.add(Money.of(x.total));
+    if (CARD_METHOD.test(m)) cur.card = cur.card.add(Money.of(x.total));
+    else if (CASH_METHOD.test(m)) cur.cash = cur.cash.add(Money.of(x.total));
     days.set(x.d, cur);
   }
   return [...days]

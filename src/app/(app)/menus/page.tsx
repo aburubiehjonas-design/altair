@@ -14,7 +14,7 @@ import { Money, formatEUR } from "@/lib/finance";
 import { Card, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { ModuleHeader } from "@/components/purchasing/module-header";
-import { productImage } from "@/lib/purchasing/product-images";
+import { dishImage } from "@/lib/recipes/dish-image";
 import { RecipeCards, RecipeTable, type RecipeGroupView, type RecipeView } from "./recipe-lists";
 import { RecipeSearch } from "./recipe-search";
 import { recipePhotos } from "@/lib/services/marketing/media";
@@ -31,7 +31,7 @@ const viewOf = ({ recipe: r, cost, lines, allergens }: Row, photo: string | null
   id: r.id,
   name: r.name,
   photo,
-  fallback: productImage(r.name, null, "food"),
+  fallback: dishImage(r.name),
   missingPrices: cost.missingPrices,
   cost: cost.costPerPortion ? formatEUR(cost.costPerPortion) : null,
   price: r.sellingPriceTtc ? formatEUR(Money.of(r.sellingPriceTtc)) : null,

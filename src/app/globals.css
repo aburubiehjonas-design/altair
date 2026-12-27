@@ -282,11 +282,15 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; -moz-
 h1, h2 { font-family: var(--font-display); letter-spacing: -0.018em; text-wrap: balance; }
 ::selection { background: var(--accent-soft); }
 :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 8px; }
+/* Choix de fichier au clavier : le champ est invisible, c'est son bouton qui montre où l'on est (C14-213). */
+label:has(input.sr-only:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
 /* Clavier (audit du 23/12/2026) : un champ atteint avec Tab ne reste pas sous une barre collée en haut ou en bas de l'écran. */
 :where(a, button, input, select, textarea, summary) { scroll-margin-block: 5.5rem; }
 /* Contrastes forcés (Windows) : les fonds disparaissent, un trait garde la forme des boutons et le nom ALTAIR reste dessiné. */
 @media (forced-colors: active) {
-  :where(button) { border: 1px solid; }
+  :where(button, a.rounded-btn) { border: 1px solid; }
+  :where([aria-current], [aria-pressed="true"]) { outline: 3px solid Highlight; outline-offset: -3px; }
+  [data-barre] { forced-color-adjust: none; background: CanvasText; }
   [data-wordmark] { forced-color-adjust: none; background: CanvasText; }
 }
 /* Texte à lire (pages légales, inscription) : sans chiffres de largeur fixe, qui élargissaient aussi les tirets (« Faites - vous »). */
@@ -307,6 +311,8 @@ hr { border-color: var(--border); }
 :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="submit"], [type="button"], [type="image"]), select, textarea):hover:not(:disabled, :focus) { border-color: var(--border-strong); }
 :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="submit"], [type="button"], [type="image"]), select, textarea):focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--ring-soft); }
 :where(input, select, textarea)[aria-invalid="true"] { border-color: var(--danger); }
+/* La case du menu est invisible : son contour se montre sur « Plus » (tour 111). */
+.app-grid:has(#nav-toggle:focus-visible) nav label[for="nav-toggle"] { outline: 2px solid var(--ring); outline-offset: -2px; }
 /* Liste sans bordure (nom du restaurant en haut de page) : l'anneau pâle seul ne se voit pas au clavier. */
 select.border-0:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 :where(input, select, textarea)[aria-invalid="true"]:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 22%, transparent); }
@@ -394,6 +400,9 @@ button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  /* Sans ceci, toute la page s'affichait une fraction de seconde en trop grand, puis rétrécissait : la taille du texte et la
+     marge posées par la feuille de style passaient elles-mêmes par une « transition » (C11-120). */
+  html, body { transition-property: none !important; }
 }
 
 /* Carte cliquable (refonte du 20/12/2026) : au survol, le filet se renforce seulement ; plus de soulèvement ni d'ombre. */
@@ -545,9 +554,12 @@ dialog[data-ferme], dialog[data-ferme]::backdrop { opacity: 0; }
  */
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
   :root:has(.app-grid) { --app-zoom: 0.85; zoom: var(--app-zoom); }
-  :root:has(.app-grid) .min-h-dvh { min-height: calc(100dvh / var(--app-zoom)); }
-  :root:has(.app-grid) .h-dvh, :root:has(.app-grid) .md\:h-dvh, :root:has(.app-grid) .lg\:h-dvh { height: calc(100dvh / var(--app-zoom)); }
-  :root:has(.app-grid) .lg\:h-\[calc\(100dvh-7rem\)\] { height: calc(100dvh / var(--app-zoom) - 7rem); }
+  /* Safari ne réduit pas dvh sous un zoom : rien à compenser (hauteur-ecran.ts, C11-123). */
+  :root:has(.app-grid) { --zoom-hauteur: var(--app-zoom); }
+  :root[data-hauteur-nette]:has(.app-grid) { --zoom-hauteur: 1; }
+  :root:has(.app-grid) .min-h-dvh { min-height: calc(100dvh / var(--zoom-hauteur)); }
+  :root:has(.app-grid) .h-dvh, :root:has(.app-grid) .md\:h-dvh, :root:has(.app-grid) .lg\:h-dvh { height: calc(100dvh / var(--zoom-hauteur)); }
+  :root:has(.app-grid) .lg\:h-\[calc\(100dvh-7rem\)\] { height: calc(100dvh / var(--zoom-hauteur) - 7rem); }
 }
 @media (min-width: 1440px) and (hover: hover) and (pointer: fine) { :root:has(.app-grid) { --app-zoom: 0.875; } }
 @media (min-width: 1920px) and (hover: hover) and (pointer: fine) { :root:has(.app-grid) { --app-zoom: 0.9; } }

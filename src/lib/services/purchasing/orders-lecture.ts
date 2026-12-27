@@ -1,11 +1,23 @@
+import { reusableComment } from "@/lib/purchasing/order-note";
+import { archivedNote, isUnpriced, unpricedNote } from "@/lib/purchasing/unpriced-note";
 import { trouveMots } from "@/lib/format/sans-accent";
 import { orderPack, amountInCurrentPack } from "@/lib/purchasing/pack-count";
-import { stillComingFrom, hasRhythm, isDeliverable, earliestDelivery } from "@/lib/purchasing/order-day";
+import {
+  dayAdd,
+  MAX_COVERAGE_DAYS,
+  stillComingFrom,
+  hasRhythm,
+  isDeliverable,
+  earliestDelivery,
+} from "@/lib/purchasing/order-day";
+import { enteredClosuresUnchecked } from "@/lib/services/finance/forecast";
 import { todayParis } from "@/lib/web/scope";
 import { francoOf, francoStatus } from "@/lib/purchasing/franco";
 import { customerRefFor } from "@/lib/services/purchasing/supplier-customer-refs";
+import { z } from "zod";
 import { sql, eq, and, isNull, inArray, desc, asc, gte, ne } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
+import { requireEstablishment } from "@/lib/services/core/scope";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { D, packsFor } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -32,6 +44,19 @@ import {
 import { dateFr } from "@/lib/format/premier-du-mois";
 
 /* ───────────── Lecture ───────────── */
+
+/** Jours où le restaurant est noté fermé (congés, travaux), pour prévenir quand une livraison y tombe (C03-311). */
+export async function closedDeliveryDays(
+  ctx: AccessContext,
+  establishmentId: string,
+  today: string,
+  dbx: DB = defaultDb,
+): Promise<string[]> {
+  assertPermission(ctx, "purchases.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const period = { from: today, to: dayAdd(today, MAX_COVERAGE_DAYS) };
+  return (await enteredClosuresUnchecked(ctx, [establishmentId], period, dbx)).map((c) => c.date);
+}
 
 export async function listOrders(
   ctx: AccessContext,
@@ -312,6 +337,8 @@ export async function supplierCatalogUnchecked(
   ctx: AccessContext,
   o: { id?: string; supplierId: string; establishmentId: string },
   dbx: DB = defaultDb,
+  /** Aussi les produits masqués dans la mercuriale : seulement pour lire le prix d'un produit déjà choisi. */
+  withHidden = false,
 ) {
   const bought = await dbx
     .selectDistinct({ itemId: schema.purchaseInvoiceLines.itemId })
@@ -352,7 +379,9 @@ export async function supplierCatalogUnchecked(
     levels.map((r) => ({ id: r.item.id, unit: r.item.unit, supplierRef: r.item.supplierRef })),
     dbx,
   );
-  return levels
+  // Masqué dans la mercuriale de ce fournisseur : plus proposé ni prérempli, il reste à ajouter à la main (C03-315).
+  const shown = withHidden ? levels : levels.filter((r) => !offers.get(r.item.id)?.hidden);
+  return shown
     .filter((r) => r.item.defaultSupplierId === o.supplierId || boughtIds.has(r.item.id) || offers.has(r.item.id))
     .map((r) => {
       const inc = incoming.get(r.item.id) ?? new D(0);
@@ -411,6 +440,8 @@ export async function assertDeliveryDate(
   dbx: DB = defaultDb,
 ): Promise<void> {
   assertPermission(ctx, "purchases.view");
+  // Fournisseur vide : le refus nomme le champ, au lieu d'une « erreur technique » (C11-118).
+  z.string().uuid("Fournisseur obligatoire").parse(supplierId);
   const d = isoDate.parse(date);
   const today = todayParis(now);
   if (d < today) throw new OrderError("La date de livraison est passée : choisissez aujourd'hui ou plus tard.");
@@ -461,11 +492,13 @@ export async function reorderOrder(ctx: AccessContext, sourceId: string, expecte
       .where(ofSource)
       .orderBy(asc(L.position));
     const kept = srcLines.filter((r) => !r.item.archivedAt);
+    const written = reusableComment(src.comment);
     if (!kept.length) throw new OrderError("Aucun produit de cette commande n'est encore actif.");
     const catalog = await supplierCatalogUnchecked(
       ctx,
       { supplierId: src.supplierId, establishmentId: src.establishmentId },
       t,
+      true,
     );
     const created = await createOrder(
       ctx,
@@ -473,7 +506,9 @@ export async function reorderOrder(ctx: AccessContext, sourceId: string, expecte
         establishmentId: src.establishmentId,
         supplierId: src.supplierId,
         expectedDate: date,
-        comment: src.comment ?? undefined,
+        comment: written ?? undefined,
+        // Même poste (cuisine, bar…) que la commande d'origine : son budget est le bon.
+        costCenter: src.costCenter,
       },
       t,
     );
@@ -497,7 +532,17 @@ export async function reorderOrder(ctx: AccessContext, sourceId: string, expecte
       const price = prices.get(item.id) ?? l.unitPriceHt;
       return { itemId: item.id, amount: amount.toFixed(4), unitPriceHt: new D(price).toFixed(6) };
     });
-    await saveOrderDraft(ctx, created.id, { expectedDate: date, comment: src.comment, lines }, t);
+    const notes =
+      archivedNote(srcLines.filter((r) => r.item.archivedAt).map((r) => r.item.name)) +
+      unpricedNote(kept.filter((_, k) => isUnpriced(lines[k]!.unitPriceHt)).map((r) => r.item.name));
+    // Un commentaire déjà très long passe avant nos notes : coupées, elles partiraient chez le fournisseur.
+    const full = `${written ?? ""}${notes}`.trim();
+    await saveOrderDraft(
+      ctx,
+      created.id,
+      { expectedDate: date, comment: full.length <= 1000 ? full : written, lines },
+      t,
+    );
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

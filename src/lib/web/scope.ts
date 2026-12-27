@@ -30,6 +30,16 @@ export function closedDaysPeriod(today: string): Period {
 }
 
 /**
+ * Mois en cours arrêté à hier (C19-319) : la journée d'aujourd'hui a déjà ses salaires et son loyer, pas encore ses ventes.
+ * Le 1er du mois, aujourd'hui seulement. null : mois terminé ou à venir.
+ */
+export function monthToYesterday(month: Period, today: string): Period | null {
+  if (today < month.from || today > month.to) return null;
+  const day = Math.max(1, Number(today.slice(8, 10)) - 1);
+  return { from: month.from, to: `${today.slice(0, 8)}${String(day).padStart(2, "0")}` };
+}
+
+/**
  * Lit e/from/to depuis l'URL avec valeurs par défaut sûres : mois en cours jusqu'à aujourd'hui, ou jours clos seulement
  * (`closedDays`, écrans qui comparent des périodes).
  */

@@ -18,6 +18,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { OrderError } from "@/lib/services/purchasing/orders-commun";
 import {
   assertFranco,
+  assertGroupBudgetUnchecked,
   assertNoArchivedItemUnchecked,
   confirmOrder,
   createOrder,
@@ -488,6 +489,13 @@ export async function sendOrderGroup(ctx: AccessContext, id: string, today: stri
         { code: "refus" },
       );
     }
+  // Envoi interrompu : la relance doit pouvoir finir, le budget a été contrôlé avant le premier bon.
+  if (!alreadySent.length)
+    await assertGroupBudgetUnchecked(
+      ctx,
+      filled.map((c) => c.id),
+      dbx,
+    );
   for (const c of drafts.filter((d) => !filled.includes(d))) await deleteDraftOrder(ctx, c.id, dbx);
   // Frais répartis une seule fois, avant le premier envoi (ne pas changer ceux des bons déjà partis).
   if (!alreadySent.length) await dbx.transaction((tx) => rebalanceGroupFeesUnchecked(tx, ctx.organizationId, id));

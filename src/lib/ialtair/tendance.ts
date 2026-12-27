@@ -73,9 +73,27 @@ const SELON_SUJET: Partial<Record<Bloc["sujet"], string>> = {
   personnel: "Coût du personnel",
 };
 
+/** « Ma facture d'électricité », puis « elle a augmenté ? » : ce poste-là, avec son nom, et non toutes les charges. */
+const POSTE_BOUGE = new RegExp(`(?<= |^)${BOUGE}(?= |$)`);
+const ECART_DU_POSTE = /^(.+?) (?:([+−-])(\d+,\d) %|(stable)) (par rapport .+?)\.$/;
+function posteQuiBouge(posee: string, bloc: Bloc): string | null {
+  if (bloc.sujet !== "charges" || AUTRE.test(posee) || !POSTE_BOUGE.test(posee)) return null;
+  const m = (bloc.points ?? [])
+    .map((p) => ECART_DU_POSTE.exec(p))
+    .find((x) => x && bloc.texte.includes(`${x[1]} :`) && !x[1]!.startsWith("Charges d'exploitation"));
+  if (!m) return null;
+  const [, nom, signe, taux, stable, face] = m;
+  return stable
+    ? `${nom} : stable ${face}.`
+    : `${nom} : ${signe === "+" ? "en hausse" : "en baisse"}, ${signe}${taux} % ${face}.`;
+}
+
 export function direTendance(question: string, blocs: Bloc[]): Bloc[] {
   const posee = question.replace(/^est ce qu(?:e)? /, "");
   const [premier, ...reste] = blocs;
+  const poste = premier && posteQuiBouge(posee, premier);
+  if (poste)
+    return [{ ...premier, texte: `${poste} ${premier.texte.replace(/^Jugez avec ces repères\. /, "")}` }, ...reste];
   const habitude = HABITUDE.test(posee);
   if (!premier || premier.certitude === "absente" || (!habitude && AUTRE.test(posee))) return blocs;
   const mesure = MESURES.find((x) =>

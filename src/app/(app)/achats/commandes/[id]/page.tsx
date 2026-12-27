@@ -1,3 +1,4 @@
+import { ClosedDays } from "@/components/purchasing/closed-days";
 import { RestaurantFiche } from "@/components/ui/lien-ici";
 import { MailLink } from "@/components/purchasing/mail-link";
 import { todayParis } from "@/lib/web/scope";
@@ -8,7 +9,7 @@ import { OTHER, OtherEstablishment, unlessOtherEstablishment } from "@/component
 import { Camera, FileImage } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { ORDER_STATUS_LABELS } from "@/lib/services/purchasing/orders-commun";
-import { getOrder } from "@/lib/services/purchasing/orders-lecture";
+import { closedDeliveryDays, getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { Badge, Card, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { SupplierControlCard } from "./supplier-control-card";
 import { OrderPdfButton } from "./pdf-button";
@@ -40,8 +41,10 @@ export default async function OrderPage({
   if (!data) notFound();
   const v = await loadOrderView(s, id, ok, mailResult, haccpResult, data);
   const { status, canManage, mailto, mailState, toTransmit, bl, notePages, pl, receiving, o, supplier } = v;
+  // Commande reçue ou annulée : plus de date à choisir, sauf « Commander à nouveau » (même restaurant).
+  const closed = await closedDeliveryDays(s.ctx, o.establishmentId, todayParis());
   return (
-    <>
+    <ClosedDays days={closed}>
       <RestaurantFiche id={v.o.establishmentId} />
       <PageHeader
         eyebrow="ALTAIR Achats"
@@ -131,6 +134,6 @@ export default async function OrderPage({
           />
         </Card>
       )}
-    </>
+    </ClosedDays>
   );
 }

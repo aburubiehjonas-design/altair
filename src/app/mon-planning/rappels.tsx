@@ -14,7 +14,7 @@ export function ServiceEnCours({ night }: { night: Awaited<ReturnType<typeof myP
       <p className="font-semibold text-fg">Votre service en cours</p>
       <p className="text-xs text-muted">
         Depuis hier {night.startTime}, fin prévue à {night.endTime}
-        {night.place ? ` (en prêt : ${night.place})` : ""}
+        {night.place ? ` (${night.loan ? "en prêt : " : ""}${night.place})` : ""}
       </p>
     </div>
   );

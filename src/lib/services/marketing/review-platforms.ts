@@ -190,6 +190,23 @@ const daysAgo = (a: string, b: string) =>
 const candidates = (rows: PlatformRow[]): QrCandidate[] =>
   rows.map((r) => ({ code: r.code, reviewUrl: r.reviewUrl, inQr: r.inQr, count: r.count, rating: r.rating }));
 
+/** Scans du QR code « équilibré » sur 30 jours, par plateforme où le client a été envoyé. */
+async function scansOf30Days(ctx: AccessContext, establishmentId: string, today: string, dbx: DB) {
+  const since = new Date(Date.parse(`${today}T12:00:00Z`) - 29 * 86_400_000).toISOString().slice(0, 10);
+  const scans = await dbx
+    .select({ platform: SCANS.platform, n: sql<number>`sum(${SCANS.scans})::int` })
+    .from(SCANS)
+    .where(
+      and(
+        eq(SCANS.establishmentId, establishmentId),
+        eq(SCANS.organizationId, ctx.organizationId),
+        gte(SCANS.day, since),
+      ),
+    )
+    .groupBy(SCANS.platform);
+  return scans.map((s) => ({ platform: s.platform, scans: Number(s.n) }));
+}
+
 /** Tableau « Mes notes partout » d'un établissement. */
 export async function platformBoard(
   ctx: AccessContext,
@@ -210,18 +227,6 @@ export async function platformBoard(
           return c ? rows.find((r) => r.code === c.code)! : null;
         })();
   const qrUrl = qrLink(mode, settings?.qrToken ?? null, rows, origin);
-  const since = new Date(Date.parse(`${today}T12:00:00Z`) - 29 * 86_400_000).toISOString().slice(0, 10);
-  const scans = await dbx
-    .select({ platform: SCANS.platform, n: sql<number>`sum(${SCANS.scans})::int` })
-    .from(SCANS)
-    .where(
-      and(
-        eq(SCANS.establishmentId, establishmentId),
-        eq(SCANS.organizationId, ctx.organizationId),
-        gte(SCANS.day, since),
-      ),
-    )
-    .groupBy(SCANS.platform);
   return {
     rows,
     googleLinked,
@@ -229,7 +234,7 @@ export async function platformBoard(
     mode,
     target,
     qrUrl,
-    scans30: scans.map((s) => ({ platform: s.platform, scans: Number(s.n) })),
+    scans30: await scansOf30Days(ctx, establishmentId, today, dbx),
     toUpdate: rows.filter((r) => !r.auto && (r.pageUrl || r.rating) && r.stale).length,
   };
 }
@@ -275,7 +280,13 @@ export async function reviewQrChoice(ctx: AccessContext, establishmentId: string
   const { rows, settings } = await loadAll(ctx.organizationId, establishmentId, todayParis(), dbx);
   const usable = rows.filter((r) => r.reviewUrl && r.inQr && r.qrAllowed);
   if (usable.length < 2 || !usable.some((r) => r.code === "google")) return null;
+  const scans = await scansOf30Days(ctx, establishmentId, todayParis(), dbx);
   return {
+    // Comptés depuis la v0.396, mais aucun écran ne les montrait plus (C04-280).
+    scans: rows
+      .map((r) => ({ label: r.label, scans: scans.find((x) => x.platform === r.code)?.scans ?? 0 }))
+      .filter((x) => x.scans > 0)
+      .sort((a, b) => b.scans - a.scans),
     mode: (settings && isQrMode(settings.qrMode) ? settings.qrMode : "equilibre") as QrMode,
     // Google est lu tout seul ; ailleurs le nombre d'avis a été relevé à la main : son jour est dit.
     platforms: usable.map((r) => ({
