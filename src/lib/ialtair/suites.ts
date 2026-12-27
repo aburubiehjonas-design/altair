@@ -161,6 +161,26 @@ const UN_SEUL_JOUR = new RegExp(
   `^(?:et )?(?:le )?(?:avant )?(?:hier|aujourd hui|(?:${JOURS.join("|")})(?: dernier)?(?: \\d{1,2}.*)?|\\d{1,2}(?:er)? [a-z]+(?: 20\\d\\d)?|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?)(?: (?:midi|soir))?$`,
 );
 const SUITES: readonly Suite[] = [
+  // « Ça va mieux que l'année dernière ? », puis « grâce à quoi ? ».
+  {
+    mots: seule("(?:c est )?(?:grace a|a cause de|du a) quoi|ca vient de quoi"),
+    question: () => "pourquoi",
+  },
+  // Tour 104. « Combien je dépense en viande ? », puis « c'est plus que le poisson ? » : l'autre rayon, à comparer.
+  {
+    mots: seule(
+      "(?:c est )?(?:plus|moins|autant) (?:que |qu )(?:le |la |les |l |en )?(poissons?|viandes?|legumes?|fruits?|boissons?|vins?|pain|epicerie|volailles?)",
+    ),
+    apres: ["achats"],
+    question: (a, m) => `achats de ${m[1]} ${a.quand}`.trim(),
+  },
+  // « Et de desserts ? », puis « c'est peu, non ? » : la même réponse, à juger.
+  {
+    mots: seule(
+      "(?:c est )?(?:(?:trop |tres |vraiment |si )?(?:peu|pas beaucoup|pas terrible|pas top|nul|faible|bas))(?: non| hein)?",
+    ),
+    question: () => "c est normal",
+  },
   // Tour 103. « Je gagne plus le midi ou le soir ? », puis « le week-end aussi ? ».
   {
     mots: seule("(?:et )?(?:(?:c est )?(?:pareil |la meme chose )?)?(?:le |les )?week ends?(?: aussi| egalement)?"),
@@ -2946,6 +2966,150 @@ const APRES_UNE_REGLE: readonly {
   dite: RegExp;
   question: string | ((m: RegExpExecArray, derniere: string) => string);
 }[] = [
+  // « La machine à café coûte 6 000 euros », puis « je peux me la payer ? » : cet achat-là.
+  {
+    mots: seule(
+      "(?:est ce que )?(?:je |on )?(?:peux|peut|ai les moyens de|a les moyens de) (?:me |se |nous )?(?:la |le |l |les )?(?:payer|offrir|acheter|permettre)|j ai les moyens",
+    ),
+    dite: /^je peux acheter .* \d{3,6} ?(?:€|euros?)$/,
+    question: (_, d) => d,
+  },
+  {
+    mots: seule("(?:c est |il est |le feu est )(?:eteint|maitrise|fini)(?: maintenant)?|(?:on l a |je l ai )eteint"),
+    dite: /(?<= |^)(?:feu|incendie|flammes?|brule)(?= |$)/,
+    question: "le feu est eteint",
+  },
+  {
+    mots: seule(
+      "(?:je |on |il faut )?(?:previens|previent|prevenir|appelle|appeler|dois prevenir|dois appeler|doit prevenir) (?:qui|quelqu un)|qui (?:je |on )?(?:prevenir|previens|appeler|appelle)",
+    ),
+    dite: /(?<= |^)(?:feu|incendie|flammes?)(?= |$)/,
+    question: (_, d) => d,
+  },
+  // « Un stagiaire est arrivé », puis « je le paie ? ».
+  {
+    mots: seule(
+      "(?:est ce que )?(?:je |on )?(?:dois |doit )?(?:le |la )?(?:pay\\w+|paie|remuner\\w+)(?: combien)?|(?:il |elle )(?:est |a )(?:paye\\w*|un salaire)|combien",
+    ),
+    dite: /(?<= |^)(?:stagiaires?|stage)(?= |$)/,
+    question: "payer un stagiaire",
+  },
+  {
+    mots: seule(
+      "(?:est ce que )?(?:il |elle |je |on )?(?:doit |dois |peut |peux )?(?:le |la |lui )?(?:payer|rembourser|faire payer|facturer)",
+    ),
+    dite: /(?<= |^)(?:clients?|clientes?|enfants?) .*(?:casse\w*|renverse\w*|abime\w*)(?= |$)/,
+    question: "un client casse un verre doit il payer",
+  },
+  {
+    mots: seule(
+      "(?:mais )?(?:et )?si (?:je|on|personne) (?:ne |n )?(?:suis |est |sommes )?(?:pas |absente?|ferme|n est )(?: ?(?:la|present))?|et si (?:je suis absente?|c est ferme)",
+    ),
+    dite: /(?<= |^)(?:livraisons?|livreurs?|livre\w*)(?= |$)/,
+    question: "une livraison arrive et personne n est la",
+  },
+  {
+    mots: seule(
+      "(?:est ce que )?(?:je |on )?(?:peux |peut |dois )?(?:garder?|rendre|rends) (?:l |les |son |leur )?(?:acomptes?|arrhes|argent)",
+    ),
+    dite: /(?<= |^)(?:annul\w*|reservations?|groupe|viennent pas)(?= |$)/,
+    question: "garder l acompte d un client qui annule",
+  },
+  // « Un salarié refuse de porter sa tenue », puis « c'est une faute ? » : la même règle.
+  {
+    mots: seule(
+      "(?:est ce que )?(?:c est |ca fait )?(?:une |un )?(?:faute(?: grave)?|motif(?: de (?:licenciement|sanction))?)(?: professionnelle)?|(?:je |on )?(?:peux |peut )?(?:le |la )?(?:sanctionner|punir|avertir)",
+    ),
+    dite: /(?<= |^)(?:refuse\w*|dort|retards?|parle mal|vol\w*|insulte\w*|fume\w*|telephone|absente?s?)(?= |$)/,
+    question: (_, d) => d,
+  },
+  {
+    mots: seule(
+      "(?:il |ca )?(?:me |nous |en )?(?:manque|manquent|manquait) (?:des |les |une partie des |plusieurs )(?:tickets?|ventes?|notes?|additions?|commandes?)",
+    ),
+    dite: /(?<= |^)(?:chiffre|ca|ventes?|caisse)(?= |$)/,
+    question: (_, d) => d,
+  },
+  {
+    mots: seule(
+      "(?:comment |je peux |on peut )?(?:je |on )?(?:peux |peut )?(?:recuperer?|recupere|ravoir|me faire rembourser)(?: (?:l argent|mon argent|la somme|le trop paye))?",
+    ),
+    dite: /(?<= |^)(?:deux fois|en double|trop paye)(?= |$)/,
+    question: "recuperer l argent d une facture payee deux fois",
+  },
+  {
+    mots: seule(
+      "(?:je |on )?(?:lui |leur )(?:dis|dit|parle|reponds) (?:quoi|comment)|(?:que |quoi |comment )(?:lui )?(?:dire|parler)",
+    ),
+    dite: /(?<= |^)(?:parle mal|repond mal|impolie?|desagreable|dort|insolente?)(?= |$)/,
+    question: (_, d) => d,
+  },
+  {
+    mots: seule("(?:et )?(?:en |dans la |a la |au )(?:cuisine|bar|vestiaires?|salle)"),
+    dite: /(?<= |^)affich\w*(?= |$)/,
+    question: "affichages obligatoires",
+  },
+  // Tour 104. « Une serveuse est enceinte », puis « son congé dure combien ? ».
+  {
+    mots: seule(
+      "(?:son |le )?conge (?:\\w+ )?(?:dure|c est) (?:combien(?: de temps)?|longtemps)|combien (?:de temps |de semaines )?(?:dure )?(?:son|le) conge|(?:elle |il )(?:part|s arrete|est absente) (?:combien de temps|quand)",
+    ),
+    dite: /(?<= |^)(?:enceinte|grossesse|maternite)(?= |$)/,
+    question: "duree du conge maternite",
+  },
+  // « On a cassé une vitre », puis « l'assurance paie ? » : la règle, et non les papiers à compléter.
+  {
+    mots: seule(
+      "(?:est ce que )?(?:l |mon |notre )?assurances?(?: (?:va|peut))?(?: \\w+)? (?:paie|paye|payer|rembourse|rembourser|couvre|couvrir|marche)(?: (?:ca|tout))?|(?:c est |je suis |on est )(?:assuree?|couverte?|rembourse)",
+    ),
+    dite: /(?<= |^)(?:casse\w*|vitres?|fuite|bouche\w*|inond\w*|degat\w*|vole?s?|incendie|feu|cambriol\w*)(?= |$)/,
+    question: (_, d) => d,
+  },
+  // « Une coupure d'eau », puis « on peut ouvrir ce midi ? » : la règle, et non les ventes du midi.
+  {
+    mots: seule(
+      "(?:est ce que )?(?:je |on )?(?:peux |peut |dois |doit )(?:ouvrir|servir|rester ouverts?|fermer|travailler)(?: (?:ce midi|ce soir|quand meme|aujourd hui|demain|comme ca|le restaurant|sans))*",
+    ),
+    dite: /(?<= |^)(?:coupure|panne|plus d (?:eau|electricite)|plus de (?:gaz|courant|chauffage)|fuite|bouche\w*|incendie|feu)(?= |$)/,
+    question: (_, d) => d,
+  },
+  {
+    mots: seule(
+      "(?:la banque |elle |ils |on )?(?:va |vont |peut )?(?:me |nous )?demande\\w*(?:r)? quoi|(?:quels? |il faut quels? )(?:papiers?|documents?)(?: (?:pour ca|il faut|preparer))?|(?:je |il faut )?prepare?r? quoi|(?:elle |ils )(?:va |vont )?accepter?",
+    ),
+    dite: /(?<= |^)(?:prets?|emprunt\w*|credit)(?= |$)/,
+    question: "demander un credit a la banque",
+  },
+  // « Il me manque 40 euros en caisse », puis « je peux lui demander de rembourser ? ».
+  {
+    mots: seule(
+      "(?:est ce que )?(?:je |on |il |elle )?(?:peux |peut |dois |doit )?(?:lui |leur )?(?:demander? de |faire )?(?:me |nous |le |la |les )?(?:rembourser?|payer la difference|retirer de sa paie|retenir sur (?:sa|la) paie)",
+    ),
+    dite: /(?<= |^)(?:caisse|casse\w*|perdu\w*)(?= |$)/,
+    question: "je peux demander a un salarie de rembourser une erreur de caisse",
+  },
+  {
+    mots: seule(
+      "(?:ca fait |je l attends depuis |on l attend depuis |depuis |il a |deja )+(?:\\d+|une?|deux|trois|quatre) ?(?:h|heures?|min|minutes?)(?: de retard)?",
+    ),
+    dite: /^(?=.*(?<= |^)(?:livr\w*|camion|fournisseur)(?= |$)).*(?<= |^)(?:retard|attend\w*)(?= |$)/,
+    question: "un livreur en retard de deux heures",
+  },
+  // « Un inspecteur du travail est là », puis « je peux refuser ? ».
+  {
+    mots: seule(
+      "(?:est ce que )?(?:je |on )?(?:peux |peut |ai le droit de |a le droit de )?(?:lui |le |la |l )?(?:refuser?|dire non|empecher d entrer|laisser dehors)(?: (?:l entree|le controle|d ouvrir|qu il entre))?",
+    ),
+    dite: /(?<= |^)inspect\w+ du travail(?= |$)/,
+    question: "refuser l inspection du travail",
+  },
+  {
+    mots: seule(
+      "(?:il |elle |ca )?(?:me |nous )?(?:demande|reclame|veut|fait) \\d{2,6} ?(?:€|euros?)|(?:je |on )?(?:dois |doit )?(?:payer|repondre)|je (?:fais|reponds|risque) quoi|je le paie",
+    ),
+    dite: /(?<= |^)(?:ancien(?:ne)?|ex) (?:salarie|employe|serveu|cuisini|apprenti|commis|chef)/,
+    question: "un ancien salarie me reclame de l argent",
+  },
   // Tour 103. « La livraison était incomplète », puis « il manquait le beurre ».
   {
     mots: seule("(?:il |ca )?(?:manquait|manque|manquaient|manquent) (?:\\w+ ?){1,4}"),
@@ -2995,7 +3159,10 @@ const APRES_UNE_REGLE: readonly {
       "(?:ca dure |c est )?depuis (?:cette nuit|hier(?: soir| matin| midi)?|ce matin|ce midi|toute la nuit|longtemps)",
     ),
     dite: /(?<= |^)(?:frigos?|froide?|congelateurs?|vitrine|degres?)(?= |$)/,
-    question: "le frigo etait en panne toute la nuit",
+    question: (m, d) =>
+      /(?<= |^)(?:frigos?|froide?|congelateurs?|vitrine)(?= |$)/.test(d)
+        ? `${d} ${/depuis .*$|toute la nuit/.exec(m[0])![0]}`
+        : "le frigo etait en panne toute la nuit",
   },
   // « Il a fait 48 heures », puis « je lui dois combien en plus ? » : la majoration de chaque heure.
   {
@@ -3008,7 +3175,7 @@ const APRES_UNE_REGLE: readonly {
   // « Une cliente a trouvé un cheveu », puis « je lui offre le dessert ? ».
   {
     mots: seule(
-      "(?:est ce que )?(?:je |on )?(?:peux |peut |dois |doit )?(?:lui |leur )?offr(?:e|ir) (?:\\w+(?: \\w+){0,3})",
+      "(?:est ce que )?(?:je |on )?(?:peux |peut |dois |doit )?(?:lui |leur )?offr(?:e|ir) (?!quoi|combien)(?:\\w+(?: \\w+){0,3})",
     ),
     dite: /(?<= |^)(?:clients?|clientes?|table|plat|cheveux?|assiette)(?= |$)/,
     question: "offrir un cafe a un client",

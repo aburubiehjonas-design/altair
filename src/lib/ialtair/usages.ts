@@ -106,6 +106,155 @@ const APPRENTI: Definition = {
 };
 
 const USAGES: readonly RegleDite[] = [
+  {
+    si: [mots("recommand(?:e|er|ee|es|ees)"), mots("lettre|courrier|recu|facteur|un recommande")],
+    sauf: mots("envoy\\w*|envoie|combien|salariee?s?|licenci\\w*|demission\\w*|client|dose|temperature|taux"),
+    dit: {
+      titre: "Une lettre recommandée reçue",
+      texte:
+        "Allez la chercher et ouvrez-la le jour même : un délai court souvent à partir de la date de réception, même si vous ne la retirez pas. Gardez l'enveloppe et notez la date. Lisez qui écrit et ce qui est demandé, puis répondez par écrit avant la date limite. Pour un avocat, un tribunal ou l'administration, montrez-la à votre comptable ou à un avocat avant de répondre. Dites-moi de qui elle vient pour en savoir plus.",
+      page: { href: "/administratif/documents", label: "Ranger la lettre" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(EMPLOYE),
+      mots(
+        "(?:parl\\w*|repond\\w*) (?:tres |si |super )?mal (?:a|au|aux)|impolie?s?|desagreables?|malpolie?s?|insolente?s?|manque de respect|agressi(?:f|ve)s?|grossi(?:er|ere)s?",
+      ),
+    ],
+    sauf: mots(
+      "combien|avis|clients? (?:\\w+ )?(?:est|sont|parle\\w*|repond\\w*|impoli\\w*|desagreable\\w*|agressi\\w*)|frapp\\w*",
+    ),
+    dit: {
+      titre: "Un salarié désagréable avec les clients ou l'équipe",
+      texte:
+        "Voyez-le le jour même, seul à seul, jamais devant la salle. Citez un fait précis : la table, l'heure, les mots dits. Demandez ce qui s'est passé, puis dites clairement ce que vous attendez au prochain service. Notez la date et ce qui a été convenu. Si cela recommence, un avertissement écrit est possible, dans les deux mois après les faits. Excusez-vous auprès du client.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(EMPLOYE),
+      mots(
+        "dort|dormait|s endort|s est endormie?|endormie?|fait la sieste|au telephone|sur son (?:telephone|portable)|passe son temps",
+      ),
+    ],
+    sauf: mots("combien|numero|appelle|vol\\w*|perdu\\w*|dans (?:le|la|une?) (?:restaurant|reserve) la nuit"),
+    dit: {
+      titre: "Un salarié qui ne travaille pas pendant le service",
+      texte:
+        "Demandez-lui d'abord s'il va bien : un malaise, un traitement ou trop d'heures de suite peuvent l'expliquer, et il doit alors arrêter les couteaux et les machines. Regardez ses heures de la semaine et ses pauses. Si tout va bien, rappelez la règle seul à seul et notez la date. Si cela se répète, un avertissement écrit est possible.",
+      page: { href: "/planning", label: "Voir ses horaires" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("livraisons?|livreurs?|livree?s?|colis"),
+      mots(
+        "(?:personne|je|on) (?:\\w+ ){0,3}(?:pas la|pas present|absente?|sera la|est la|n est la)|(?:quand|si) (?:c est |on est |je suis )?(?:ferme|absente?)",
+      ),
+    ],
+    sauf: mots("combien|en retard|liste|quand arrive"),
+    dit: {
+      titre: "Recevoir une livraison sans vous",
+      texte:
+        "Désignez une personne pour ce créneau et montrez-lui trois gestes : compter, prendre la température des produits frais, écrire les manques sur le bon avant de signer. Ne laissez pas de produits frais dehors ou derrière la porte : la chaîne du froid serait rompue et personne ne pourrait le prouver. Si personne n'est là, demandez au fournisseur un autre horaire.",
+      page: { href: "/achats/commandes", label: "Voir les commandes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("fournisseurs?|factures?|trop paye\\w*"),
+      mots("(?:recuper\\w*|rendre|rembours\\w*|ravoir)"),
+      mots("argent|trop paye\\w*|deux fois|somme|double|payee? deux fois"),
+    ],
+    sauf: mots("combien|clients?|salariee?s?|tva|depot"),
+    dit: {
+      titre: "Récupérer une facture payée deux fois",
+      texte:
+        "Envoyez au fournisseur les deux preuves de paiement, avec le numéro de la facture. Demandez par écrit un remboursement par virement, ou un avoir à déduire de la prochaine facture, et une date. Ne déduisez rien vous-même sans son accord écrit. Prévenez votre comptable : les deux paiements sont en banque, une seule facture existe.",
+      page: { href: "/banque", label: "Voir la banque" },
+      certitude: "partielle",
+    },
+  },
+  // Tour 104. « Le stagiaire est payé ? » : la règle, et non la paie d'une personne.
+  {
+    si: [mots("stagiaires?|stages?"), mots("pay\\w*|gratif\\w*|remuner\\w*|indemni\\w*|salaire|cout\\w*")],
+    sauf: mots("pages?|factures?|cfa|convention"),
+    dit: {
+      titre: "Payer un stagiaire",
+      texte:
+        "Un stagiaire n'a pas de salaire. Au-delà de 2 mois de stage dans la même année scolaire (44 jours de 7 heures, ou 309 heures), vous lui devez une gratification : au moins 4,50 € par heure de présence en 2026. En dessous, c'est à vous de choisir. Il faut toujours une convention signée avec l'école. Source : Service-Public.",
+      source: {
+        label: "Service-Public, gratification d'un stagiaire",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F32131",
+      },
+    },
+  },
+  // « Un apprenti peut faire des heures sup ? » : son âge change tout.
+  {
+    si: [
+      mots("apprentie?s?|mineure?s?|moins de 18 ans|1[4-7] ans"),
+      mots("heures? sup\\w*|plus de 35 ?h\\w*|depasser (?:les )?35"),
+    ],
+    sauf: mots("qui|combien d heures|liste"),
+    dit: {
+      titre: "Heures supplémentaires d'un jeune",
+      texte:
+        "À partir de 18 ans, oui, comme les autres salariés, sans prendre sur les heures de cours. À 16 et 17 ans, non : 8 heures par jour et 35 heures par semaine au plus. L'inspection du travail peut accepter jusqu'à 5 heures de plus par semaine, à titre exceptionnel, avec l'avis du médecin du travail. Avant 16 ans, aucune heure en plus. Source : Service-Public.",
+      source: {
+        label: "Service-Public, durée du travail des moins de 18 ans",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F2216",
+      },
+    },
+  },
+  {
+    si: [mots("refus\\w*|interdire|empecher|mettre dehors|pas (?:laisser|ouvrir)"), mots("inspect\\w+ du travail")],
+    dit: {
+      titre: "Refuser un contrôle du travail",
+      texte:
+        "Non. L'inspecteur peut entrer sans prévenir, voir les locaux, parler aux salariés et demander les documents. Lui faire obstacle est un délit : jusqu'à un an de prison et 37 500 € d'amende. Demandez sa carte professionnelle, restez poli, et dites simplement ce que vous enverrez plus tard s'il manque un papier. Source : Code du travail, L8114-1.",
+      source: { label: "Code du travail, L8114-1", url: "https://code.travail.gouv.fr/code-du-travail/l8114-1" },
+      page: { href: "/rh/controle", label: "Voir ce qui est prêt" },
+    },
+  },
+  {
+    si: [mots("fume(?:nt)?|fumer|vapote\\w*|cigarettes?"), mots(`${EMPLOYE}|cuisine|reserve|equipe`)],
+    sauf: mots(
+      "combien|saumons?|poissons?|hotte|fours?|friteuses?|huiles?|viandes?|clients?|pauses?|plats?|poele|moteur",
+    ),
+    dit: {
+      titre: "Un salarié qui fume à l'intérieur",
+      texte:
+        "C'est interdit dans un lieu de travail fermé, et la cuisine en est un. Demandez-lui d'éteindre et de se laver les mains avant de reprendre. La personne risque jusqu'à 750 € d'amende, vous aussi si vous laissez faire ou si l'affiche manque. Rappelez la règle à toute l'équipe et montrez où fumer dehors. Si cela recommence, un avertissement écrit est possible. Source : Service-Public.",
+      source: {
+        label: "Service-Public, interdiction de fumer",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F160",
+      },
+    },
+  },
+  // « Un ancien salarié me réclame 3 000 euros » : lire, vérifier, répondre, et jamais une facture à payer.
+  {
+    si: [
+      mots("(?:ancien(?:ne)?|ex) (?:salariee?|employee?|serveu\\w+|cuisini\\w+|apprentie?|commis|chef)"),
+      mots(
+        "recommande\\w*|reclam\\w*|demande\\w*|attaque\\w*|prud ?hom\\w*|avocat|courrier|lettre|proces|conteste\\w*",
+      ),
+    ],
+    sauf: mots("attestation|certificat|revenir|reprendre|reembauch\\w*"),
+    dit: {
+      titre: "Un ancien salarié vous réclame de l'argent",
+      texte:
+        "Notez la date de réception : les délais partent de là. Ne payez rien et ne reconnaissez rien avant d'avoir vérifié. Réunissez son contrat, ses bulletins, ses heures pointées et son solde de tout compte, puis montrez tout à votre cabinet de paie. S'il parle des prud'hommes ou écrit par un avocat, prenez aussi un avocat et prévenez votre assurance. Répondez par écrit, avec calme, et gardez une copie.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
   // Tour 103. « Je peux payer la TVA en plusieurs fois ? » : la demande à faire, et non l'argent en banque.
   {
     si: [
@@ -5676,6 +5825,22 @@ const USAGES: readonly RegleDite[] = [
       titre: "Quand c'est trop",
       texte:
         "Prenez d'abord une pause, même dix minutes. Ensuite, une seule chose à la fois : demandez « Que faire en premier ? », je vous donne la plus pressée. Confiez ce qu'un autre peut faire, et reportez le reste. Si la fatigue dure, parlez-en à un proche ou à votre médecin.",
+    },
+  },
+  // Le cas général, après toutes les plaintes qui ont leur propre règle.
+  {
+    si: [
+      mots("(?:un|une|le|la|des|les|mon|ce|cette) (?:clients?|clientes?|table)"),
+      mots(
+        "se plain(?:t|gnent)|mecontente?s?|pas contente?s?|en colere|furieu\\w+|enervee?s?|rale(?:nt)?|crie(?:nt)?|s enerve(?:nt)?",
+      ),
+    ],
+    sauf: mots("combien|avis|google|internet|tripadvisor|quels?|quelles?|liste"),
+    dit: {
+      titre: "Un client mécontent",
+      texte:
+        "Allez le voir vous-même, tout de suite, et laissez-le parler sans le couper. Excusez-vous pour la gêne, même si vous n'êtes pas en tort. Dites ce que vous faites maintenant et en combien de temps, puis revenez vérifier. Si l'erreur vient de vous, faites un geste simple et tapez-le en « offert » sur la caisse. Après le service, notez la cause pour qu'elle ne revienne pas.",
+      certitude: "partielle",
     },
   },
 ];

@@ -339,10 +339,21 @@ const URGENCES: readonly RegleDite[] = [
         "Appelez le 15 ou le 112 maintenant, même si vous hésitez : dites ce que vous voyez, l'âge et l'adresse exacte. Ne la laissez pas seule, desserrez ses vêtements, et ne lui donnez ni à boire ni à manger. Notez l'heure du début. En cas de convulsions, ne retenez pas ses gestes, écartez ce qui peut la blesser. Si elle ne réagit plus ou ne respire plus, redites-le aux secours, qui vous guident.",
     },
   },
+  // « On a eu un départ de feu », puis « c'est éteint » : il peut repartir, et rien ne se rallume avant contrôle.
+  {
+    si: [mots("feu|incendie|flammes?"), mots("eteinte?s?|(?:a ete |est )?maitrisee?s?|c est fini")],
+    sauf: mots("comment|combien|pas eteinte?s?|pas maitrisee?s?|registre|bougies?|feux? de cuisson"),
+    dit: {
+      titre: "Un feu éteint",
+      texte:
+        "Il peut repartir : s'il reste de la fumée, de la chaleur ou une odeur, faites sortir tout le monde et appelez le 18 ou le 112. Si quelqu'un a respiré la fumée, appelez le 15. Coupez le gaz et l'électricité de l'appareil, aérez, et ne rallumez rien avant le passage d'un technicien. Jetez les aliments touchés par la fumée ou la poudre. Prenez des photos, prévenez votre assurance vite, faites remplacer l'extincteur utilisé et notez l'incident dans le registre de sécurité.",
+      certitude: "partielle",
+    },
+  },
   {
     si: [
       mots(
-        "(?:prend|pris|prennent|en) feu|enflamm\\w*|embras\\w*|le feu (?:a pris|est|prend)|feu (?:d huile|de friteuse|de cuisine|dans|sur)|au feu|incendie|explosion|en flammes?|flammes?|(?:hotte|four|friteuse|poubelles?|rideaux?|cuisine|huile|plaques?|torchons?|prise|voiture|terrasse|reserve) (?:brule|brulent|crame|flambe|a explose)",
+        "(?:prend|pris|prennent|en) feu|enflamm\\w*|embras\\w*|le feu (?:a pris|est|prend)|(?:debut|depart) (?:de |d )(?:feu|incendie)|feu (?:d huile|de friteuse|de cuisine|dans|sur)|au feu|incendie|explosion|en flammes?|flammes?|(?:hotte|four|friteuse|poubelles?|rideaux?|cuisine|huile|plaques?|torchons?|prise|voiture|terrasse|reserve) (?:brule|brulent|crame|flambe|a explose)",
       ),
       mots(
         "cuisine|friteuses?|huile|poeles?|casseroles?|four|hotte|plaques?|poubelles?|salle|restaurant|reserve|il y a|a|quoi|que faire",
@@ -502,11 +513,15 @@ const PAS_UNE_BLESSURE = mots(
   "combien|quels?|quelles?|piercings?|bijoux?|bagues?|ongles?|tatou\\w*|gants|autorisee?s?|droit|obligatoires?|financ\\w*|loyer|argent|lave\\w*(?= ).*(?<= )mains|chiffres?|ventes?|vendue?s?|recettes?|cuisson|fiche technique|main d oeuvre|(?:en|coup de|donn\\w+ un coup de|prendre en|main) main|mains? (?:lourde|courante|legere)|(?:lave\\w*|laver|lavage)(?: \\w+)? (?:les |des |ses |leurs )?mains|lave mains|mise a pied|sur pied|verres? a pied|pieds? (?:dans le plat|de (?:porc|cochon|veau|table))|bras droit|(?:prend|prise de|casse|en) (?:la )?tete|tete (?:de|d) (?:veau|liste|gondole)|a l oeil|coup d oeil|yeux (?:fermes|plus gros)|dos (?:de|d) \\w+|(?:cuisses?|poitrine|epaule|gorge|jambes?|oreilles?|joue) (?:de|d) (?:poulet|canard|porc|veau|agneau|boeuf|dinde|grenouille|cochon|lapin)|mal (?:au portefeuille|aux finances|a la caisse|a la marge)|(?:budget|marge|caisse|tresorerie|resultat|affaires?|commerce|restaurant|resto|service|cuisine|salle) (?:va|vont|souffre\\w*)|chez le (?:medecin|dentiste)|mal a l aise|mal (?:pointe|paye|note|range|forme)\\w*",
 );
 
+/** « Un serveur parle mal aux clients » : un manque de respect, et non une douleur. */
+const PARLE_MAL = /(?<= |^)(?:parl\w*|repond\w*|s adresse\w*) (?:tres |si |super )?mal (?=(?:a|au|aux) )/;
+
 /**
  * Une personne et un mal, ou une personne et une partie du corps, sans règle propre plus haut (CA15-76, CA15-77) : la
  * consigne générale, jamais un chiffre. Lue après les définitions, qui connaissent des cas plus précis.
  */
-export function blessureDite(texte: string, nommee = false): Definition | null {
+export function blessureDite(ecrit: string, nommee = false): Definition | null {
+  const texte = ecrit.replace(PARLE_MAL, "manque de respect ");
   if (PAS_UNE_BLESSURE.test(texte) || (!nommee && !PERSONNE.test(texte) && !ABIME.test(texte))) return null;
   if (!MAL.test(texte) && !CORPS.test(texte)) return null;
   return PERSONNE_BLESSEE;

@@ -2166,6 +2166,36 @@ const TROIS_MOIS = new RegExp(
 
 /** Des questions entières reposées avant toute lecture : le calcul, les limites et l'Aide les lisent aussi avec ces mots. */
 const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // « Un client est mécontent de son plat » : quoi faire à table, et non les avis en ligne.
+  [
+    /^(?:un|une|le|la|des|les) (?:clients?|clientes?|table) (?:est|sont|n est|ne sont) (?:mecontente?s?|pas contente?s?|decue?s?) (?:de|du|par) (?:son|leur|le|la|l) ?(?:plat|assiette|repas|viande|steak|poisson)$/,
+    "un client renvoie son plat",
+  ],
+  // « Le client parle mal à mon serveur » : protéger l'équipe.
+  [
+    /^(?:un|une|le|la|des|les) (?:clients?|clientes?|table) (?:parle(?:nt)?|repond(?:ent)?|s adresse(?:nt)?) (?:tres )?mal (?:a|au|aux) (?:mon |ma |mes |un |une |la |l |le )?(?:serveu\w+|equipe|salaries?|barman|personnel|patron|chef)$/,
+    "un client insulte un serveur",
+  ],
+  // « Il me faut combien de pain pour demain ? » : une quantité, et non des heures de travail.
+  [
+    /^(?:il (?:me |nous )?faut|je prends|je prevois) combien (?:de |d )(pains?|baguettes?|viandes?|poissons?|legumes?|salades?|frites?|desserts?|glaces?|bieres?|vins?|bouteilles?|oeufs?|lait|farine|beurre|fromages?|poulets?|steaks?)((?: \w+){0,4})$/,
+    (m) => `combien de ${m[1]} commander${m[2]}`,
+  ],
+  // « Un stagiaire est arrivé » : son accueil, et non une livraison.
+  [
+    /^(?:un |une |le |la |mon |ma |notre )?(?:nouve(?:au|lle) )?(stagiaire|apprentie?|extra) (?:est arrivee?|arrive|commence|demarre)(?: \w+){0,2}$/,
+    (m) => `un nouveau ${m[1]} arrive`,
+  ],
+  // « J'ai besoin d'un prêt ».
+  [
+    /^(?:j ai besoin d|il me faut|je cherche|je veux|je voudrais) ?(?:un |de faire un |demander un )(?:pret|emprunt|credit)(?: (?:bancaire|a la banque|pour (?:le|mon) (?:restaurant|resto)))?$/,
+    "demander un credit a la banque",
+  ],
+  // « La machine à café coûte 6 000 euros » : un achat à peser.
+  [
+    /^(?:la|le|un|une|ma|mon|cette|ce) ((?:machine|four|piano|frigo|chambre|hotte|lave|friteuse|trancheuse|congelateur|vitrine|caisse|plancha|robot)(?: \w+){0,3}) (?:coute|vaut|est a|fait) (\d{3,6}) ?(?:€|euros?)$/,
+    (m) => `je peux acheter ${m[1]} a ${m[2]} euros`,
+  ],
   // « Je voudrais faire un menu à 25 euros » : ce qu'il peut coûter en marchandises.
   [
     /^(?:je (?:voudrais|veux|vais|pense)|j aimerais|on (?:veut|voudrait|va)) (?:faire|proposer|creer|lancer|mettre|vendre) (?:un |une )(menu|plat|formule|dessert|entree)(?: \w+){0,3} a (\d{1,3}(?:,\d{1,2})?) ?(?:€|euros?)$/,
