@@ -1,6 +1,6 @@
 # Feuille de route
 
-**27/12/2026 (v0.11380.0)** : Aide, audit 360°, tours 87 à 89 : l'aide d'une page mène à tous ses gestes, cinq guides suivis jusqu'au bout.
+**27/12/2026 (v0.2760.0)** : Aide, audit 360°, tours 87 à 89 : l'aide d'une page mène à tous ses gestes, cinq guides suivis jusqu'au bout.
 
 **27/12/2026 (v0.2730)** : Achats, tours 55 à 57 : même restaurant sur toutes les pages du stock, écart de réception calculé sur les prix connus, choix du restaurant dans l'inventaire express.
 **27/12/2026 (v0.2735)** : Marketing, tour 62 : congés notés dans HACCP, réservation en ligne et fiche Google comparés, un jour fermé est signalé là où il reste ouvert.
