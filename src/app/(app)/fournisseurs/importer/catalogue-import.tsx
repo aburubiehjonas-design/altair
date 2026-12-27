@@ -44,10 +44,15 @@ export function CatalogueImport() {
     const refus = envoiRefuse(list);
     if (refus) return setState({ status: "error", message: refus });
     start(async () => {
-      const r = await envoiSansCoupure(previewCatalogueAction(form(list)), {
-        status: "error" as const,
-        message: MESSAGE_COUPURE,
-      });
+      const fd = form(list);
+      const r = await envoiSansCoupure(
+        previewCatalogueAction(fd),
+        {
+          status: "error" as const,
+          message: MESSAGE_COUPURE,
+        },
+        fd,
+      );
       if (reading.current === turn) setState(r);
     });
   };
@@ -72,10 +77,14 @@ export function CatalogueImport() {
     const turn = reading.current;
     setImporting(true);
     start(async () => {
-      const r = await envoiSansCoupure(importCatalogueAction(fd), {
-        status: "error" as const,
-        message: MESSAGE_COUPURE,
-      });
+      const r = await envoiSansCoupure(
+        importCatalogueAction(fd),
+        {
+          status: "error" as const,
+          message: MESSAGE_COUPURE,
+        },
+        fd,
+      );
       setImporting(false);
       if (r.status === "done") {
         reading.current++;

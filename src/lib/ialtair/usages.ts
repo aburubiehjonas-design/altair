@@ -5514,6 +5514,64 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Tour 109.
+  {
+    si: [
+      mots(
+        "organiser une soiree musicale|(?:faire|organiser|proposer|prevoir|lancer) (?:un |une |des |le |la )?(?:soirees? )?(?:karaokes?|concerts?|dj|soirees? (?:dj|musicales?|concert|dansantes?))",
+      ),
+    ],
+    sauf: mots("combien|vend\\w*|ventes?|ce soir la"),
+    dit: {
+      titre: "Une soirée karaoké ou un concert",
+      texte:
+        "Déclarez la musique à la Sacem avant la soirée. Demandez à la mairie s'il faut une autorisation, surtout si vous fermez plus tard que l'heure permise ou si vous utilisez la rue. Si vous faites de la musique forte souvent, il faut une étude du bruit par un bureau d'études. Respectez le nombre de personnes permis dans la salle et gardez les sorties libres. Un artiste payé se déclare, comme tout salarié. Prévenez les voisins et fermez portes et fenêtres.",
+      source: {
+        label: "ARS Île-de-France, lieux diffusant des sons amplifiés",
+        url: "https://www.iledefrance.ars.sante.fr/les-lieux-diffusant-des-sons-amplifies-ldsa",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:suspendre|mettre en pause|couper|arreter) (?:une |les |la |ma )?(?:plateformes?(?: de livraison)?|uber(?: eats)?|deliveroo|just eat)|mettre (?:uber(?: eats)?|deliveroo|just eat|les plateformes) en pause",
+      ),
+    ],
+    dit: {
+      titre: "Mettre une plateforme en pause",
+      texte:
+        "Cela se fait sur la tablette ou l'application de la plateforme, pas dans ALTAIR. Cherchez l'état du restaurant, choisissez une pause courte, puis vérifiez que le restaurant est bien fermé dans l'application des clients. Vous pouvez aussi allonger le temps de préparation annoncé : les commandes ralentissent sans s'arrêter. Pensez à rouvrir après le service.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "annoncer de nouveaux horaires|(?:change\\w*|nouveaux?) (?:mes |les |d )?horaires? d ouverture.* (?:prevenir|previens|annoncer|dire)|(?:prevenir|annoncer).* horaires? d ouverture",
+      ),
+    ],
+    dit: {
+      titre: "Annoncer de nouveaux horaires",
+      texte:
+        "L'équipe d'abord : donnez le nouveau planning au moins 15 jours avant, sauf accord ou urgence, et vérifiez les heures des contrats. Ensuite Google, votre site, les plateformes de livraison et de réservation, et l'affiche sur la porte. Prévenez aussi vos fournisseurs, pour l'heure des livraisons. Si vous ouvrez plus tard le soir, vérifiez l'heure de fermeture permise dans votre ville.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      /^(?:j |on |je vais |nous )?(?:ouvre|ouvrir|ouvrons)(?: (?:mon |un |le |notre )?(?:premier |nouveau )?restaurant)? (?:dans|en|le|la|bientot)(?= |$)(?! (?:dimanche|lundi|soir|midi|samedi|nouveau))(?=.*(?:semaines?|mois|jours|bientot)).*$|^(?:que |qu est ce qu il |il |quoi )?(?:me )?faut(?: il)?(?: quoi)? pour ouvrir (?:un |mon |son )restaurant$|^(?:check ?list|demarches|obligations|papiers) (?:pour (?:l )?)?(?:ouvrir|ouverture) (?:d )?(?:un |mon |du )?restaurant$/,
+    ],
+    dit: {
+      titre: "Avant d'ouvrir le restaurant",
+      texte:
+        "Vérifiez cette liste : la société inscrite et l'assurance signée, le permis d'exploitation et la licence si vous servez de l'alcool, la déclaration à la DDPP pour l'hygiène, une personne formée à l'hygiène, le plan HACCP, les extincteurs et l'accord de sécurité de la mairie, la caisse, l'affichage des prix et des allergènes, les contrats et les déclarations d'embauche. Certaines démarches prennent plusieurs semaines : commencez par la mairie. Faites un service d'essai avec des proches avant le jour J.",
+      page: { href: "/administratif", label: "Ouvrir Administratif" },
+      certitude: "partielle",
+    },
+  },
   // Tour 108.
   {
     si: [mots("travailler sans un appareil en panne")],
@@ -6301,6 +6359,135 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  {
+    si: [
+      mots(
+        "ce qu il faut pour vendre de l alcool|(?:vendre|servir) (?:de l |du |des )(?:alcools?|vin|bieres?) sans licence",
+      ),
+    ],
+    dit: {
+      titre: "Ce qu'il faut pour vendre de l'alcool",
+      texte:
+        "Deux choses : une licence et le permis d'exploitation. Pour servir seulement avec les repas, une licence restaurant suffit : la petite pour le vin et la bière, la grande pour tous les alcools. Déclarez-la au moins 15 jours avant à la mairie, ou à la préfecture de police à Paris. Le permis d'exploitation s'obtient après une formation d'au moins 20 heures. Jamais d'alcool à un mineur. Gardez les deux papiers sur place pour un contrôle. Source : Service-Public Entreprendre.",
+      source: {
+        label: "Service-Public Entreprendre, licence de débit de boissons",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F22379",
+      },
+      page: { href: "/administratif/documents", label: "Ouvrir les documents" },
+    },
+  },
+  {
+    si: [
+      mots(
+        "negocier avec un fournisseur|negocier (?:mes|les|des) prix (?:avec|d achat)|negocier (?:une hausse|avec (?:mon|mes) fournisseurs?)",
+      ),
+    ],
+    dit: {
+      titre: "Négocier avec un fournisseur",
+      texte:
+        "Oui, surtout sur les produits que vous achetez toutes les semaines. Arrivez avec trois chiffres : la quantité par mois, le prix payé il y a un an et le devis d'un concurrent. Demandez une chose à la fois : un prix bloqué pendant trois mois, une remise à partir d'une quantité, ou le port gratuit. En échange, proposez des commandes régulières ou un paiement plus rapide. ALTAIR prépare l'e-mail pour un prix qui a monté. Faites écrire l'accord avec sa date de fin, puis vérifiez la première facture.",
+      page: { href: "/achats/prix/hausses", label: "Écrire au fournisseur" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("oblige de donner une prime|demande une prime|(?:doit|dois) (?:lui |leur )?(?:donner|verser) une prime")],
+    dit: {
+      titre: "Une prime demandée",
+      texte:
+        "Vous devez la verser si elle est écrite dans son contrat, dans la convention collective ou un accord, ou si vous la donnez à tous, chaque année, de la même façon. Sinon, c'est votre choix : répondez-lui en tête à tête et donnez la raison. Une prime compte comme du salaire : cotisations et impôt. La prime de partage de la valeur suit des règles à part, demandez-les à votre cabinet de paie avant de promettre un montant. Traitez de la même façon ceux qui font le même travail. Source : Service-Public.",
+      source: {
+        label: "Service-Public, salaire, primes et avantages",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F2301",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("des gens en plus pour un jour ouvert de plus")],
+    dit: {
+      titre: "Qui faire travailler un jour de plus",
+      texte:
+        "Comptez au moins une personne en cuisine et une en salle, puis ajoutez selon les réservations. Regardez d'abord qui a peu d'heures : demandez-moi « Combien d'heures a fait l'équipe cette semaine ? ». Chacun garde ses jours de repos : si l'équipe est déjà pleine, il faut un extra ou un temps partiel. Demandez-moi ensuite « Propose-moi un planning pour la semaine prochaine ».",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  // Tour 109. « Je le répare ou je le change ? » : l'appareil, et non les pistes de rentabilité.
+  {
+    si: [mots("reparer ou (?:le |la |en |un |une )?(?:changer|remplacer|racheter)")],
+    dit: {
+      titre: "Réparer ou remplacer un appareil",
+      texte:
+        "Demandez un devis écrit au technicien, puis comparez-le au prix d'un appareil neuf livré et posé. Réparez s'il est sous garantie, encore récent, ou si la panne est petite et n'est jamais arrivée. Remplacez s'il tombe souvent en panne, si la pièce n'existe plus, ou si la réparation coûte environ la moitié d'un neuf. Comptez aussi les produits perdus et les services gâchés. C'est un usage du métier : je ne connais pas l'état de l'appareil.",
+      page: { href: "/administratif/pannes", label: "Voir les pannes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:au|en|du|le|tout|passer|cuisine|100) (?:\\w+ )?(?:bio|biologiques?)"),
+      mots(
+        "passer|cher|carte|annoncer|ecrire|mettre|afficher|proposer|servir|label|coute\\w*|cuisiner|cuisine|droit|restaurant",
+      ),
+    ],
+    sauf: mots("vendu\\w*|ventes|biodechets?|fournisseurs?|chiffre|ca"),
+    dit: {
+      titre: "Passer au bio",
+      texte:
+        "Commencez par deux ou trois produits qui se voient, comme les œufs, le pain ou le vin, et faites chiffrer le reste. Le bio coûte souvent plus cher à l'achat : refaites la fiche de chaque plat avec le nouveau prix avant de changer la carte. Pour écrire « bio » sur la carte, déclarez-vous d'abord à l'Agence Bio et faites contrôler vos plats par un organisme agréé. Dites clairement quels ingrédients sont bio et lesquels ne le sont pas, et gardez les factures. Source : guide de Certipaq Bio, à confirmer avec l'organisme.",
+      source: {
+        label: "Certipaq Bio, guide de la restauration commerciale",
+        url: "https://www.certipaq.com/wp-content/uploads/2023/04/BIO_Guide_Restauration_Commerciale_21102022.pdf",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("(?:donner|faire|envoyer|mettre|ecrire|rediger) (?:un |mon |l )?avertissements?")],
+    sauf: mots("combien|hygiene|controle\\w*|avis"),
+    dit: {
+      titre: "Donner un avertissement",
+      texte:
+        "Écrivez une lettre datée avec les faits précis : jours, heures, ce qui a été dit. Remettez-la en main propre contre signature, ou envoyez-la en recommandé avec accusé de réception. Vous avez deux mois après avoir appris les faits. Un entretien n'est pas obligatoire pour un simple avertissement. Une seule sanction pour les mêmes faits, et jamais une amende ni une retenue. Faites relire la lettre par votre cabinet de paie ou un avocat : elle peut être contestée. Source : Service-Public.",
+      source: {
+        label: "Service-Public, sanctions disciplinaires dans le secteur privé",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F2234",
+      },
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("(?:propose\\w*|juger|signer|prendre|cher) (?:\\w+ ){0,2}?contrat (?:de |d )(?:maintenance|entretien)")],
+    sauf: mots("echeances?|expire\\w*|combien de"),
+    dit: {
+      titre: "Un contrat d'entretien proposé",
+      texte:
+        "Ne signez pas le jour même. Regardez ce qui est compris : le nombre de visites, le déplacement, les pièces, le délai pour venir un soir ou un dimanche. Regardez aussi la durée, la date limite pour arrêter et la hausse prévue chaque année. Puis comparez avec un deuxième devis et avec ce que vos pannes vous ont coûté sur un an. La hotte, l'extincteur, le gaz et le froid ont déjà des visites obligatoires : demandez si le contrat les couvre.",
+      page: { href: "/administratif/pannes", label: "Voir les pannes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("combien de baisse pour une promo\\w*")],
+    dit: {
+      titre: "De combien baisser pour une promotion",
+      texte:
+        "Partez de ce que le produit vous coûte, jamais du prix affiché. Prenez le prix hors taxe, retirez le coût d'achat : la baisse doit rester bien en dessous de cette marge. Demandez-moi « Si je baisse mes prix de 10 % ? » pour voir ce que cela enlève. Pour écouler un vin, vendez-le plutôt au verre ou avec un plat, sans toucher au prix de la bouteille. Fixez une date de fin.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("economiser combien sur l energie")],
+    dit: {
+      titre: "Ce que vous pouvez économiser sur l'énergie",
+      texte:
+        "Je ne peux pas l'annoncer d'avance : cela dépend de vos appareils et de votre contrat. Demandez-moi « Et si mes charges d'énergie baissent de 10 % ? » : je calcule la somme avec vos factures. Relevez ensuite le compteur chaque lundi pendant un mois, avant et après vos changements, pour voir le vrai gain.",
+      page: { href: "/finance/charges", label: "Ouvrir les charges" },
+      certitude: "partielle",
+    },
+  },
   // « L'équipe est à bout de souffle » : sa fatigue, et non le planning (CA15-202).
   {
     si: [
@@ -6319,13 +6506,13 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:j en ai|on en a) (?:marre|assez|ras le bol)|je (?:suis|me sens) (?:deborde\\w*|epuise\\w*|creve\\w*|a bout|submerge\\w*)|je n en peux plus|(?:arrive (?:pas|plus) a|peux (?:pas|plus)) dormir|^je (?:ne )?dors (?:pas|plus)$",
+        "(?:j en ai|on en a) (?:marre|assez|ras le bol)|je (?:suis|me sens) (?:deborde\\w*|epuise\\w*|creve\\w*|a bout|submerge\\w*)|je n en peux plus|(?:suis|me sens) au bout du rouleau|(?:arrive (?:pas|plus) a|peux (?:pas|plus)) dormir|^je (?:ne )?dors (?:pas|plus)$",
       ),
     ],
     dit: {
       titre: "Quand c'est trop",
       texte:
-        "Prenez d'abord une pause, même dix minutes. Ensuite, une seule chose à la fois : demandez « Que faire en premier ? », je vous donne la plus pressée. Confiez ce qu'un autre peut faire, et reportez le reste. Si la fatigue dure, parlez-en à un proche ou à votre médecin.",
+        "Prenez d'abord une pause, même dix minutes. Ensuite, une seule chose à la fois : demandez « Que faire en premier ? », je vous donne la plus pressée. Confiez ce qu'un autre peut faire, et reportez le reste. Si la fatigue dure, parlez-en à un proche ou à votre médecin. Si vous avez des idées noires, appelez le 3114 : c'est gratuit, jour et nuit.",
     },
   },
   // Le cas général, après toutes les plaintes qui ont leur propre règle.

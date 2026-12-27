@@ -8,7 +8,7 @@ import { guessDocument, type DocumentGuess } from "@/lib/administratif/read-docu
 import { pdfText } from "@/lib/business-docs/date-detect";
 import { logged } from "@/lib/fallback";
 import { loadImageSafe, readImageHeader, safeToDecode } from "@/lib/images/safe-image";
-import { ocrDocument, type OcrMime } from "@/lib/ocr/tesseract";
+import { ocrDocument, photoTurn, turnedPhoto, type OcrMime } from "@/lib/ocr/tesseract";
 import { fileSha256, findDuplicate, type DocFile, type DuplicateInfo } from "@/lib/services/finance/business-docs";
 import { pdfProblem } from "@/lib/pdf-engine/print-copy";
 import { sniffMime } from "@/lib/services/team/employee-commun";
@@ -19,6 +19,8 @@ export interface DepositReading extends DocumentGuess {
   locked: boolean;
   /** Fichier abîmé (envoi coupé, photo incomplète) ou d'un format que personne n'ouvrirait ici (C05-118). */
   unreadable: "abime" | "format" | null;
+  /** Photo couchée ou à l'envers, donc illisible : degrés à tourner. Elle est lue droite ici, l'écran la redresse avant de l'envoyer (C05-157). */
+  turn: 90 | 180 | 270 | null;
 }
 
 /** Photo sans taille lisible, ou que le décodeur refuse. Une photo très grande n'est pas décodée, on n'affirme rien. */
@@ -40,6 +42,23 @@ export async function fileProblem(bytes: Uint8Array): Promise<"mot_de_passe" | "
   return p === "illisible" ? "abime" : p;
 }
 
+const saysNothing = (g: DocumentGuess) => !g.piece && !g.issuedOn && !g.expiresOn;
+
+/**
+ * Photo dont rien n'est lisible : couchée ou à l'envers ? Le sens reconnu est essayé seul. Souvent il ne l'est pas (feuille
+ * couchée au milieu d'une table) : les deux côtés sont alors essayés. Gardé seulement si le papier dit enfin quelque chose.
+ */
+async function readTurned(bytes: Uint8Array, mime: OcrMime, fileName: string) {
+  const known = await photoTurn(bytes, mime);
+  for (const turn of known ? [known] : ([90, 270] as const)) {
+    const text = await turnedPhoto(bytes, turn)
+      .then((b) => ocrDocument(b, "image/jpeg"))
+      .catch(logged("lecture-tournee", ""));
+    if (!saysNothing(guessDocument(text, ""))) return { turn, guess: guessDocument(text, fileName) };
+  }
+  return null;
+}
+
 export async function readDeposit(ctx: AccessContext, file: DocFile, dbx: DB = defaultDb): Promise<DepositReading> {
   assertPermission(ctx, "documents.manage");
   const mime = sniffMime(file.bytes);
@@ -55,10 +74,21 @@ export async function readDeposit(ctx: AccessContext, file: DocFile, dbx: DB = d
     }
   }
   let guess = guessDocument(text, file.fileName);
+  let turn: DepositReading["turn"] = null;
   // Photo, scan, ou PDF dont le texte n'a rien donné. Une lecture en échec laisse la personne choisir.
   if (mime && !locked && !guess.issuedOn && !guess.expiresOn) {
     const read = await ocrDocument(file.bytes, mime as OcrMime).catch(logged("lecture-document", ""));
     if (read.trim()) guess = guessDocument(read, file.fileName);
+    if (mime !== "application/pdf" && !problem && !dup && saysNothing(guessDocument(read, ""))) {
+      const turned = await readTurned(file.bytes, mime as OcrMime, file.fileName);
+      if (turned) ({ turn, guess } = turned);
+    }
   }
-  return { ...guess, duplicate: dup?.info ?? null, locked, unreadable: problem === "mot_de_passe" ? null : problem };
+  return {
+    ...guess,
+    duplicate: dup?.info ?? null,
+    locked,
+    unreadable: problem === "mot_de_passe" ? null : problem,
+    turn,
+  };
 }

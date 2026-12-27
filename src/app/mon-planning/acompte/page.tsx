@@ -1,6 +1,7 @@
 import { requirePage } from "@/lib/auth/session";
 import { fmtAmount, myAdvances } from "@/lib/services/team/payroll-deductions";
 import { FoldedList } from "@/components/team/my-space/folded-list";
+import { isRecent, topFirst } from "@/components/team/my-space/recent-first";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Input, Label, Select } from "@/components/ui/primitives";
 import { NotLinked } from "@/components/team/my-space/not-linked";
@@ -105,7 +106,7 @@ export default async function MyAdvance() {
         <h2 className="text-body font-bold text-fg">Mes demandes</h2>
         {list.length ? (
           <FoldedList>
-            {list.map((a) => (
+            {topFirst(list, (a) => a.status === "demande" || isRecent(a.decidedAt)).map((a) => (
               <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
                 <span>
                   <span className="font-semibold">{fmtAmount(a.amount)}</span> · {monthLabel(a.monthFrom)}

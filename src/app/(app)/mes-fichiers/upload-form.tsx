@@ -3,7 +3,7 @@ import { useEffect, useRef, useSyncExternalStore, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Upload } from "lucide-react";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
-import { avecReprises, estCoupureReseau, serveurMuet } from "@/lib/web/coupure-reseau";
+import { avecReprises, estCoupureReseau, fichierChange, serveurMuet } from "@/lib/web/coupure-reseau";
 import {
   ENVOI_EXPIRE,
   FILE_ACCEPT,
@@ -136,10 +136,13 @@ export function UploadForm({
       if (!estCoupureReseau(e)) console.error("[mes-fichiers]", e);
       const conseil = serveurMuet(e) ? "Attendez une minute" : "Vérifiez votre connexion";
       interrupted = true;
+      const change = estCoupureReseau(e) ? await fichierChange(rest) : null;
       errors.push(
-        rest.size > 1
-          ? `Envoi interrompu : ${rest.size} fichiers restent choisis. ${conseil}, puis touchez « Ranger ».`
-          : `Envoi interrompu : « ${[...rest][0]!.name} » reste choisi. ${conseil}, puis touchez « Ranger ».`,
+        change
+          ? change
+          : rest.size > 1
+            ? `Envoi interrompu : ${rest.size} fichiers restent choisis. ${conseil}, puis touchez « Ranger ».`
+            : `Envoi interrompu : « ${[...rest][0]!.name} » reste choisi. ${conseil}, puis touchez « Ranger ».`,
       );
     }
     noterFichiers(cle, {

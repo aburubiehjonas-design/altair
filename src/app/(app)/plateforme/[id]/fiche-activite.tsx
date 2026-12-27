@@ -112,7 +112,17 @@ export function Comptes({ c, protectedOrg }: Pick<FicheClient, "c" | "protectedO
               <div className="flex items-center justify-between gap-3">
                 <span className="min-w-0">
                   <span className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-medium">{m.displayName}</span>
+                    {m.disabled || m.platformAdmin || protectedOrg ? (
+                      <span className="font-medium">{m.displayName}</span>
+                    ) : (
+                      // Débloquer, envoyer un mot de passe ou déconnecter ses appareils : à un geste de la fiche (C14-260).
+                      <Link
+                        href={`/plateforme/comptes?q=${encodeURIComponent(m.displayName)}`}
+                        className="inline-flex min-h-6 items-center font-medium text-accent hover:underline pointer-coarse:min-h-11"
+                      >
+                        {m.displayName}
+                      </Link>
+                    )}
                     <span className="text-xs text-muted">{ROLE_LABEL[m.role as Role] ?? m.role}</span>
                     {m.disabled && <Badge tone="neutral">Désactivé</Badge>}
                     {m.platformAdmin && <Badge tone="info">Admin ALTAIR</Badge>}

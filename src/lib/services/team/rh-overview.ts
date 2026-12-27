@@ -9,7 +9,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { absenceWhileEmployed } from "@/lib/services/team/expected-shifts";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { allFor, isTransaction } from "@/lib/db/concurrency";
-import { movesBetween } from "@/lib/team/embauches";
+import { isEmployment, movesBetween } from "@/lib/team/embauches";
 import { isActiveOn } from "@/lib/team/hr";
 import { addDays, mondayOf, workedMinutes } from "@/lib/team/planning";
 import { sickReturnsTold } from "@/lib/services/team/sick-return";
@@ -50,6 +50,7 @@ import {
 } from "@/lib/services/team/rh-suivi-salarie";
 
 export interface RhKpis {
+  /** Salariés sous contrat : ni stagiaire, ni dirigeant non salarié (C02-257). */
   inContract: number;
   entries: number;
   exits: number;
@@ -191,7 +192,7 @@ export async function rhWatch(
     items,
     hourBank: bankOn,
     kpis: {
-      inContract: list.filter((x) => x.contract).length,
+      inContract: list.filter((x) => x.contract && isEmployment(x.contract.kind)).length,
       entries,
       exits,
       absenteeism: absenteeismRate(absentHalf, contractDays),

@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/auth/permissions";
+import { canReadPayroll, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { recordSensitiveView } from "@/lib/services/compliance/sensitive-views";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { employeeDeletionBlockers } from "@/lib/services/team/team-depart";
@@ -15,11 +15,27 @@ import { contractChains, wholeContract } from "@/lib/team/hr";
 import { employeeHierarchy, managerCandidates } from "@/lib/services/team/employee-file";
 import { belowMinimum } from "@/lib/team/minimum-wage";
 import { cddSequenceWarnings, contractWarnings } from "@/lib/team/contract-checks";
+import { internshipWarnings, type Internship } from "@/lib/team/internships";
+import { internshipHostWarnings } from "@/lib/services/team/internships";
 import { withAgreedEnds } from "@/lib/services/team/contract-terms";
 import { transferTargets } from "@/lib/services/team/employee-transfer";
 import { logged } from "@/lib/fallback";
 import { TABS, TabKey } from "./fiche-format";
 import { estRefus } from "@/lib/errors";
+
+/** Durée, gratification et nombre de stagiaires (C02-256) ; la fiche s'ouvre même si les autres stages ne se lisent pas. */
+async function stageAlerts(
+  ctx: AccessContext,
+  e: { id: string; establishmentId: string },
+  c: Internship & { position: string; internTutor: string | null },
+  today: string,
+) {
+  const mine = { ...c, employeeId: e.id, establishmentId: e.establishmentId, tutor: c.internTutor };
+  return [
+    ...internshipWarnings(c, today, canReadPayroll(ctx)),
+    ...(await internshipHostWarnings(ctx, mine, today).catch(logged("equipe/[id]", []))),
+  ];
+}
 
 /** Données de la fiche salarié, lues une fois pour la page et ses sections (ARC-03, v0.621). Code déplacé de page.tsx. */
 export async function loadEmployeeView(
@@ -68,6 +84,9 @@ export async function loadEmployeeView(
         // Motifs de départ réservés à qui tient les dossiers : sans eux, un départ voulu passerait pour une fin de CDD (C02-223).
         ...(canManage && tab === "contrats"
           ? cddSequenceWarnings(await withAgreedEnds(s.ctx.organizationId, contracts), today)
+          : []),
+        ...(current?.kind === "stage" && canManage && tab === "contrats"
+          ? await stageAlerts(s.ctx, e, wholeContract(contracts, current), today)
           : []),
       ];
   const [ests, teams] =

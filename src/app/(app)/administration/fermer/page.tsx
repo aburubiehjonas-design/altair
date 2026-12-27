@@ -11,7 +11,7 @@ import { ponctuation } from "@/lib/format/ponctuation";
 import { SettingsPage } from "@/components/ui/settings-list";
 import { cn } from "@/components/ui/cn";
 import { ArchiveStep } from "@/components/admin/archive-step";
-import { recentExportAt } from "@/lib/services/account/export-archive-gate";
+import { archiveAncienne, recentExportAt } from "@/lib/services/account/export-archive-gate";
 import { CLOSURE_DAYS, closureBlockedBy, closureDate } from "@/lib/services/account/account-closure";
 import { cancelClosureAction, requestClosureAction } from "./actions";
 import { dateFr } from "@/lib/format/premier-du-mois";
@@ -104,6 +104,7 @@ export default async function CloseAccountPage() {
     );
   }
   if (s.org.closureRequestedAt) {
+    const derniere = await recentExportAt(s.org.id);
     return (
       <>
         <Back />
@@ -120,7 +121,7 @@ export default async function CloseAccountPage() {
           </section>
           <section className={panel}>
             <h2 className="mb-2 text-lead font-semibold text-fg">Votre archive</h2>
-            <ArchiveStep archivedAt={fr(await recentExportAt(s.org.id))} />
+            <ArchiveStep archivedAt={fr(derniere)} ancienne={archiveAncienne(derniere)} />
           </section>
         </SettingsPage>
       </>
@@ -167,7 +168,7 @@ export default async function CloseAccountPage() {
           </section>
           <ol className="divide-y divide-border overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface">
             <Step n={1} title="Gardez une archive" done={archivedAt !== null} data-archive-card>
-              <ArchiveStep archivedAt={fr(archivedAt)} />
+              <ArchiveStep archivedAt={fr(archivedAt)} ancienne={archiveAncienne(archivedAt)} />
             </Step>
             <Step n={2} title="Confirmez la fermeture" waiting={!archivedAt || !!subscription} data-closure-confirm>
               {subscription ? (

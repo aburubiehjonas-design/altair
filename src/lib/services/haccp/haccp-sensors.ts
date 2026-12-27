@@ -17,7 +17,7 @@ import { aMoment } from "@/lib/format/date-heure";
 import { HaccpError } from "@/lib/haccp/errors";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
+import { closeForRetiredSensorsTx, openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { ifSomeoneTold, membersWith, mustReach } from "@/lib/services/core/notification-commun";
 import { pushToHaccpTablets } from "@/lib/services/core/notification-envois";
@@ -163,6 +163,7 @@ export async function setSensorArchived(ctx: AccessContext, id: string, archived
       .update(schema.temperatureSensors)
       .set({ archivedAt: archived ? new Date() : null })
       .where(eq(schema.temperatureSensors.id, id));
+    if (archived) await closeForRetiredSensorsTx(tx, ctx, [id], "Sonde retirée");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

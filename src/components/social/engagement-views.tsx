@@ -1,6 +1,7 @@
 /**
  * Réseaux sociaux, lot 4 du Marketing complet (v0.699) : Commentaires (Instagram et Facebook) et Comparer (Instagram).
  */
+import { apercu } from "@/lib/format/apercu";
 import { Suspense } from "react";
 import Link from "next/link";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -134,8 +135,7 @@ async function CommentList({
                   p.publishedAt ? `publiée le ${parisDay(p.publishedAt).split("-").reverse().join("/")}` : undefined
                 }
               >
-                {p.caption.slice(0, 80) || "Publication"}
-                {p.caption.length > 80 ? "…" : ""}
+                {apercu(p.caption, 80) || "Publication"}
               </CardTitle>
               <ul className="divide-y divide-border">
                 {p.comments

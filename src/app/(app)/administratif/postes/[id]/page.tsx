@@ -177,6 +177,26 @@ export default async function SheetPage({
                 ))}
               </ul>
             )}
+            {sheet.moved.length > 0 && (
+              <div className="mt-3 border-t border-border pt-3 text-sm" data-moved>
+                <p className="text-muted">
+                  N&apos;{sheet.moved.length > 1 ? "ont" : "a"} plus ce poste, mais la fiche est encore à signer.
+                  Annulez la demande dans son dossier :
+                </p>
+                <ul>
+                  {sheet.moved.map((m) => (
+                    <li key={m.id}>
+                      <Link
+                        href={`/equipe/${m.id}?onglet=documents`}
+                        className="inline-flex min-h-11 items-center font-semibold hover:underline"
+                      >
+                        {m.name}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {maySend && !sheet.mailReady && sheet.holders.some((h) => h.hasEmail && h.state !== "signee") && (
               <div className="mt-3">
                 <MailOff can={hasPermission(s.ctx, "connect.manage")}>

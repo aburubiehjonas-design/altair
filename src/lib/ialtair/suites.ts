@@ -161,6 +161,23 @@ const UN_SEUL_JOUR = new RegExp(
   `^(?:et )?(?:le )?(?:avant )?(?:hier|aujourd hui|(?:${JOURS.join("|")})(?: dernier)?(?: \\d{1,2}.*)?|\\d{1,2}(?:er)? [a-z]+(?: 20\\d\\d)?|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?)(?: (?:midi|soir))?$`,
 );
 const SUITES: readonly Suite[] = [
+  // « Mon CA de la semaine dernière ? », puis « quel jour a été le plus faible ? » : les jours de cette semaine-là (tour 110).
+  {
+    mots: seule(
+      "(?:et )?quel (?:jour|soir) (?:a ete |est |etait |j ai fait )?(?:le |la )?(plus faible|moins bon|plus mauvais|pire|plus calme|meilleur|plus fort)(?: jour)?",
+    ),
+    apres: ["ca"],
+    question: (a, m) =>
+      a.quand ? `quel jour le ${/fort|meilleur/.test(m[1]!) ? "plus fort" : "plus faible"} ${a.quand}` : null,
+  },
+  // « Je suis à combien de coût matière ? », puis « comment je fais pour descendre à 28 % ? » (tour 109).
+  {
+    mots: seule(
+      "(?:et )?comment (?:je fais |on fait |faire )?(?:pour )?(?:le )?(?:descendre|baisser|passer|arriver|tomber|revenir)(?: (?:a|sous|vers) .{1,12})?",
+    ),
+    apres: ["matiere"],
+    question: () => "mon cout matiere est trop haut que faire",
+  },
   // « Ma marge baisse », puis « je monte mes prix ? », « de combien ? » (C15-1529).
   {
     mots: seule(
@@ -4864,6 +4881,305 @@ const APRES_UNE_REGLE: readonly {
     ),
     dite: /(?<= |^)(?:prix|combien|coute|tarif)(?= |$).*(?<= |^)(?:fournisseurs?|kilo|achat)(?= |$)/,
     question: "comparer un prix chez un autre fournisseur",
+  },
+  // Tour 109. « Un client s'est évanoui », puis « il respire » : comment le tourner et le surveiller.
+  {
+    mots: seule(
+      "(?:oui |mais |et )?(?:il |elle |la personne |le client |la cliente )(?:respire|respire encore|respire bien|est vivante?)(?: (?:encore|toujours|normalement))?",
+    ),
+    dite: /(?<= |^)(?:evanoui\w*|inconsciente?|perdu connaissance|tombee? dans les pommes|reagit (?:plus|pas)|repond (?:plus|pas)|malaise)(?= |$)/,
+    question: "position laterale de securite",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:c est |la plaie est |elle est |la coupure est )?(?:tres |assez |vraiment )?(?:profonde?|ouverte|ca saigne (?:beaucoup|fort))",
+    ),
+    dite: /(?<= |^)(?:coupee?|coupure|entaille|plaie)(?= |$)/,
+    question: "une coupure profonde",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?(?:peux |peut |dois |doit )?(?:enlever|retirer|supprimer|mettre) (?:quelqu un|une personne|un serveur|un cuisinier|qui)(?: (?:du planning|en repos))?|(?:et )?(?:j en |on en )enleve (?:un|une|qui)",
+    ),
+    dite: /(?<= |^)(?:equipe|personnel|masse salariale|planning|monde)(?= |$)|^c est trop$/,
+    question: (_, d) =>
+      `j ai assez de monde ${/(?<= |^)(?:demain|ce soir|ce midi|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|la semaine prochaine)(?= |$)/.exec(d)?.[0] ?? "cette semaine"}`,
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:il (?:me |nous )?faut |j ai besoin d |je dois demander |on a besoin d )(?:une? )?(?:autorisations?|permis|declaration)(?: (?:de la mairie|pour ca))?|(?:et )?j ai le droit",
+    ),
+    dite: /(?<= |^)(?:karaoke|concert|dj|soiree|musiciens?|groupe de musique)(?= |$)/,
+    question: "organiser une soiree musicale au restaurant",
+  },
+  // « Mes ventes de vin baissent », puis « depuis quand ? », « je fais quoi ? ».
+  {
+    mots: seule("(?:et )?depuis (?:quand|combien de temps)"),
+    dite: /^(?:mes |les )?ventes de (?!(?:midi|soir|jour|nuit)(?= |$))[a-z]+ (?:baissent|diminuent|chutent|reculent|augmentent|montent)/,
+    question: (_, d) => `mes ventes de ${/ventes de ([a-z]+)/.exec(d)?.[1]} par mois`,
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )(?:fais|fait|peux faire|dois faire) quoi|(?:et )?que faire|(?:et )?comment (?:les |le |en )?(?:faire remonter|remonter|vendre plus|relancer)",
+    ),
+    dite: /^(?:mes |les )?ventes de (?!(?:midi|soir|jour|nuit)(?= |$))[a-z]+ (?:baissent|diminuent|chutent|reculent|par mois)/,
+    question: (_, d) => `comment vendre plus de ${/ventes de ([a-z]+)/.exec(d)?.[1]}`,
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?(?:fais |fait |peux |peut )?(?:comment )?(?:pour )?(?:le |les )?(?:corriger|modifier|rectifier|ajouter)(?: (?:le |un |son )?(?:pointage|oubli))?(?: comment)?",
+    ),
+    dite: /(?<= |^)point(?:e|er|age|ages)(?= |$)/,
+    question: "comment corriger un pointage",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?(?:le |la )?(?:trouve|trouver|recupere|telecharge) ou|(?:et )?(?:il |c )est ou|(?:et )?qui (?:le |me le )?(?:fait|donne)",
+    ),
+    dite: /(?<= |^)(?:bilans?|liasse)(?= |$)/,
+    question: "mon bilan comptable pour la banque",
+  },
+  // « Assez de monde pour le réveillon ? », puis « combien de couverts d'habitude ce soir-là ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:on |je )?(?:fait |fais |a fait |ai fait )?combien de (?:couverts|clients|monde)(?: (?:on fait|d habitude|l an dernier|en general))*(?: (?:ce soir la|ce jour la))?(?: d habitude| l an dernier)?",
+    ),
+    dite: /(?<= |^)(?:reveillon|saint sylvestre|31 decembre)(?= |$)/,
+    question: "combien de couverts la saint sylvestre l an dernier",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:pour |a |aux |chez )(?:un |une |les |des )?(?:enfants?|bebe|petits?|femme enceinte|femmes enceintes|personnes? agees?)",
+    ),
+    dite: /(?<= |^)(?:hache\w*|hachee\w*|burgers?)(?= |$)/,
+    question: "je peux servir un steak hache saignant a un enfant",
+  },
+  // « Un client a glissé », puis « il veut porter plainte ».
+  {
+    mots: seule(
+      "(?:et |mais )?(?:il |elle |le client |la cliente )(?:veut|va|menace de|a|dit qu il va) (?:de )?(?:porter|porte) plainte|(?:et )?(?:il |elle )(?:reclame|veut|demande) (?:de l argent|une indemnisation|des dommages)",
+    ),
+    dite: /(?<= |^)(?:clients?|clientes?|glisse\w*|tombee?|blessee?|malade)(?= |$)/,
+    question: "un client veut porter plainte",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:ca fait |c est )?combien de (?:fois|retards)( (?:ce mois ci|cette semaine|cette annee|le mois dernier))?",
+    ),
+    dite: /^(?!(?:il|elle|on|qui|un|une|le|la|mon|ma) )[a-z]{3,} (?:est |arrive )(?:toujours |souvent |encore |tout le temps )*en retard(?= |$)/,
+    question: (m, d) => `combien de retards de ${d.split(" ")[0]}${m[1] ?? " ce mois ci"}`,
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?(?:les |la |le )?(?:mets|met|mettre|coupe|arrete)(?: (?:en pause|pause))?(?: comment)?|(?:et )?comment (?:je |on )?(?:les |la |le )?(?:mets|met|mettre|coupe|couper|arreter?)(?: en pause)?",
+    ),
+    dite: /(?<= |^)(?:uber|deliveroo|just eat|plateformes?)(?= |$)/,
+    question: "suspendre une plateforme de livraison",
+  },
+  // « Le contrôleur est là », puis « il demande les températures ».
+  {
+    mots: seule(
+      "(?:et )?(?:il |elle |le controleur )?(?:demande|veut|veut voir|reclame|regarde) (?:les |la |le |l |des )?(?:temperatures?|releves?|tracabilite|etiquettes?|nettoyage|huiles?|documents?|papiers?)(?: .+)?|(?:et )?(?:l |les )?attestations? (?:d |de formation )?hygiene",
+    ),
+    dite: /(?<= |^)(?:controleu\w*|controle|inspect\w*|ddpp|services? veterinaires?)(?= |$)/,
+    question: "montrer les temperatures au controleur",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?(?:peux |peut |dois |doit )?(?:le |la |les |l )?(?:refuse|refuser|renvoie|renvoyer|rends|rendre)(?: au livreur)?",
+    ),
+    dite: /(?<= |^)(?:livr\w*|livraison)(?= |$)/,
+    question: "je peux refuser une livraison",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?(?:previens|dois prevenir|previent|dis a) qui|(?:et )?qui (?:je |on |il faut )?(?:dois )?prevenir",
+    ),
+    dite: /(?<= |^)(?:horaires|heures) d ouverture(?= |$)/,
+    question: "annoncer de nouveaux horaires d ouverture",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:il |ca |c )?(?:vaut|est a|se vend) combien|(?:et )?(?:a )?combien (?:il |ca )?(?:vaut|le vendre)|(?:et )?quel prix",
+    ),
+    dite: /(?<= |^)(?:vendre|ceder) (?:mon |le |ma )?(?:restaurant|fonds|affaire|etablissement|commerce|brasserie|bar)(?= |$)/,
+    question: "combien vaut mon restaurant",
+  },
+  // Tour 109. Des suites courtes après une règle du métier : la bonne règle, jamais un total.
+  {
+    mots: seule(
+      "(?:je |on )?(?:le |la |l )?repare(?:r)? ou (?:je |on )?(?:(?:le |la |l |en |j en )?(?:change|changer|remplace|remplacer|rachete|racheter)(?: un)?)",
+    ),
+    dite: /(?<= |^)(?:frigos?|fours?|congelateur|lave vaisselle|machine|hotte|friteuse|plaques?|chambre froide|appareil|climatisation|clim|chauffe eau|lave verres?)(?= |$)/,
+    question: "reparer ou changer un appareil",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:ca |c est |on |je )?(?:va |vais )?(?:me |nous )?(?:coute|coutera?|est|sera) (?:beaucoup )?plus cher",
+    ),
+    dite: /(?<= |^)bio(?= |$)/,
+    question: "passer au bio coute plus cher",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:on|je|ca) (?:va |vais |peut |peux |fait )?(?:economiser?|gagner?|economies?) combien|combien (?:on|je|d) (?:peut |peux )?(?:economi\\w*|gagner?)",
+    ),
+    dite: /(?<= |^)(?:electricite|energie|gaz|chauffage)(?= |$)/,
+    question: "economiser combien sur l energie",
+  },
+  {
+    mots: seule("(?:et )?(?:je |on |il faut |faut il )?(?:dois |doit )?change(?:r)? (?:la |les |ma |mes )?serrures?"),
+    dite: /(?<= |^)(?:cles?|clefs?|trousseau|badge)(?= |$)/,
+    question: "on a perdu les cles du restaurant",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?(?:rembourse|paie|paye|rends) combien (?:par|chaque|tous les) mois|(?:et )?(?:ca |c est )?(?:fait )?combien par mois",
+    ),
+    dite: /(?<= |^)(?:credits?|emprunt\w*|prets?)(?= |$).*(?<= )\d{4,7}(?= |€|$)/,
+    question: (_, avant) => `mensualite pour un emprunt de ${/(?<= )\d{4,7}(?= |€|$)/.exec(avant)![0]} sur 5 ans`,
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?(?:les |le )?(?:partage|repartis|divise|distribue)(?:r|nt)? comment|(?:et )?comment (?:je |on )?(?:les |le )?(?:partage|repartis|repartir|partager|divise|diviser)(?:r)?",
+    ),
+    dite: /(?<= |^)pourboires?(?= |$)/,
+    question: "comment partager les pourboires",
+  },
+  {
+    mots: seule("(?:et )?(?:ils sont |c est |est ce que c est )?(?:imposes?|imposables?|declares?|a declarer)"),
+    dite: /(?<= |^)pourboires?(?= |$)/,
+    question: "les pourboires sont imposes",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:la |ma |pour la )?caisse(?: marche| fonctionne)?(?: encore| quand meme)?|(?:et )?les (?:cartes|paiements)",
+    ),
+    dite: /(?<= |^)(?:wifi|internet|box|reseau|connexion)(?= |$)/,
+    question: "la caisse ne marche plus sans internet",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:il|elle) (?:est|sera|va etre|reste) (?:en )?arret(?:e|ee)? combien de temps|(?:et )?(?:ca |l arret )(?:dure|durera) combien de temps",
+    ),
+    dite: /(?<= |^)(?:(?:s est|est) (?:coupe|brule|blesse|fait mal|ouvert|foule|casse|tombe)e?|accident|malade|arret)(?= |$)/,
+    question: "duree d un arret de travail",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?(?:fais|fait|faire|lance|peux faire|peut faire)?(?: une| des)? (?:promos?|promotions?|reductions?)|(?:et )?une (?:promo|promotion)",
+    ),
+    dite: /(?<= |^)(?:trop de|stock|ecouler|invendus?|reste)(?= |$)/,
+    question: "faire une promo pour ecouler du stock",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:de |a )?combien(?: de baisse| je baisse| de moins)?|(?:et )?(?:quel|quelle) (?:prix|baisse|pourcentage|reduction)",
+    ),
+    dite: /(?<= |^)faire une promo(?= |$)/,
+    question: "combien de baisse pour une promo",
+  },
+  {
+    mots: seule("(?:et )?(?:je |on )?(?:lui |leur )?(?:demande |prends |prend |peux demander )?un acompte"),
+    dite: /(?<= |^)(?:privatis\w*|groupe|banquet|mariage|anniversaire)(?= |$)/,
+    question: "demander un acompte pour un groupe",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?(?:peux |peut )?(?:lui )?(?:retiens|retire|retirer|retenir|enleve|deduis) (?:ca |le retard |de l argent )?(?:sur|de) (?:son|sa|le|la) (?:salaire|paie)",
+    ),
+    dite: /(?<= |^)(?:retards?|absent\w*|absences?)(?= |$)/,
+    question: "retirer du salaire pour un retard",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?(?:lui )?(?:peux |peut )?(?:lui )?(?:donne(?:r)? |fais |faire |mets |envoie |envoyer )?un avertissement(?: alors)?",
+    ),
+    dite: /(?<= |^)(?:retards?|absent\w*|refuse|insulte\w*|faute|telephone|alcool|vole|salaire|sanction\w*|tenue)(?= |$)/,
+    question: "donner un avertissement",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?(?:le |l |en )?(?:change|changer|quitte|remplace)(?: de fournisseur)?|(?:et )?(?:tu )?(?:en )?connais (?:tu )?(?:un |d )?autres?(?: fournisseurs?)?",
+    ),
+    dite: /(?<= |^)(?:fournisseur|boucher|boulanger|primeur|poissonnier|maraicher|livreur|grossiste)(?= |$).*(?<= )(?:retard|livre|oublie|cher|augmente)(?= |$)/,
+    question: "changer de fournisseur",
+  },
+  {
+    mots: seule("(?:et )?(?:ca |c est )?(?:fait )?combien (?:par|a l) an(?:nee)?|(?:et )?(?:par|a l) an(?:nee)?"),
+    dite: /(?<= )\d+(?:,\d+)? (?:euros|€) (?:par|chaque|tous les) mois(?= |$)/,
+    question: (_, avant) => `${/(?<= )(\d+(?:,\d+)?) (?:euros|€) (?:par|chaque|tous les) mois/.exec(avant)![1]} x 12`,
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:si |quand )?(?:je |j |on )?(?:n )?(?:ai|a|peux|peut) (?:pas|plus) (?:assez|de quoi|payer|la payer|les payer|l argent)(?: .{1,20})?",
+    ),
+    dite: /(?<= |^)(?:tva|urssaf|impots?|cotisations?|loyer|salaires)(?= |$)/,
+    question: "je ne peux pas payer la tva",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:le |la |les |du |de la |des )?(?:fromages?|charcuterie|poissons?|sushis?|oeufs?|salade|crudites|viande|saumon|foie gras|huitres?|coquillages|mousse|tiramisu)",
+    ),
+    dite: /(?<= |^)enceinte(?= |$)/,
+    question: (m) => `une cliente enceinte peut manger ${m[0].replace(/^et /, "")}`,
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:ca |c est |il |elle )?(?:dure|valable|est valable)(?: combien)?(?: de temps)?|(?:et )?(?:pour )?combien de temps",
+    ),
+    dite: /(?<= |^)(?:ce qu il faut pour vendre de l alcool|permis d exploitation)(?= |$)/,
+    question: "le permis d exploitation dure combien de temps",
+  },
+  // Tour 110.
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?(?:peux |peut |dois )?(?:le |les |la )?negocier?(?: (?:avec eux|avec lui|les prix|le prix))?|(?:et )?comment (?:je |on )?(?:les |le )?negocier?",
+    ),
+    dite: /(?<= |^)(?:fournisseurs?|hausses?|augmente\w*|prix|devis|contrat)(?= |$)/,
+    question: "negocier avec un fournisseur",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?(?:suis |est |sommes )?(?:oblige|force)(?:e|s)?(?: d accepter| de la donner| de dire oui| de lui donner)?|(?:et )?(?:je |on )?(?:peux |peut )?refuser?",
+    ),
+    dite: /(?<= |^)primes?(?= |$)/,
+    question: "suis je oblige de donner une prime",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:c est |elle est |est ce que c est )?(?:chargee?|cotisee?|soumise? a cotisations?|imposable|imposee?|taxee?)|(?:et )?(?:je |on )?(?:paie |paye )?(?:des |les )?(?:charges|cotisations) dessus",
+    ),
+    dite: /(?<= |^)primes?(?= |$)/,
+    question: "suis je oblige de donner une prime",
+  },
+  {
+    mots: seule(
+      "(?:et )?comment (?:je peux |on peut |faire pour )?(?:les |le |l )?(?:eviter|reduire|limiter|empecher)",
+    ),
+    dite: /(?<= |^)(?:no shows?|non venues?|lapins?)(?= |$)/,
+    question: "comment eviter les no show",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:il |elle )?(?:a )?(?:droit a )?combien (?:de |d )(?:jours|semaines|conges?)|(?:et )?(?:il |elle )(?:a droit a quoi|a droit a un conge)",
+    ),
+    dite: /(?<= |^)(?:(?:a|vient d) (?:eu|avoir) un (?:bebe|enfant)|naissance|papa)(?= |$)/,
+    question: "conge paternite combien de jours",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )?(?:dois |doit )?(?:lui |leur )?(?:montrer?|donner?|presenter?|sortir) quoi|(?:et )?(?:il |elle )?(?:veut|demande|regarde|controle) quoi|(?:et )?quels (?:papiers|documents)",
+    ),
+    dite: /(?<= |^)(?:controleu\w*|inspect\w*) du travail(?= |$)/,
+    question: "que montrer a l inspection du travail",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:il (?:me |nous )?faudrait |il (?:me |nous )?faut |j aurais besoin de )(?:qui|combien de (?:monde|personnes|salaries))|(?:et )?(?:avec )?qui (?:travaillerait|viendrait)",
+    ),
+    dite: /(?<= |^)(?:ouvrir|ouvre) (?:le |un )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|midi|soir|jour)(?= |$)/,
+    question: "des gens en plus pour un jour ouvert de plus",
   },
 ];
 export function relireApresUneRegle(texte: string, derniere: string): string | null {

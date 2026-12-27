@@ -271,6 +271,20 @@ async function docTarget(ctx: AccessContext, kind: PestDocKind, id: string, dbx:
   return { establishmentId: v.est, contractId: null, visitId: id };
 }
 
+/** Tour 143 : passage annulé par un collègue pendant l'envoi. Relu sous verrou : le fichier y serait parti sans être revu. */
+async function lockDocTarget(tx: Pick<DB, "select">, t: { contractId: string | null; visitId: string | null }) {
+  // Le verrou du contrat compte aussi : deux envois à la fois dépassaient le nombre de fichiers permis.
+  if (t.contractId) {
+    await tx.select({ id: C.id }).from(C).where(eq(C.id, t.contractId)).for("update");
+    return;
+  }
+  const [v] = await tx.select({ cancelledAt: V.cancelledAt }).from(V).where(eq(V.id, t.visitId!)).for("update");
+  if (!v || v.cancelledAt)
+    throw new HaccpError(
+      "Un collègue vient d'annuler ce passage : le fichier n'est pas enregistré. Rechargez la page.",
+    );
+}
+
 /** Fichiers relus avant toute écriture : un refus après l'enregistrement ferait saisir le passage deux fois (C01-077). */
 export function checkPestFiles(files: PestDocFile[]) {
   const list = files.filter((f) => f.bytes.length > 0);
@@ -295,6 +309,7 @@ export async function addPestDocuments(
   const t = await docTarget(ctx, kind, targetId, dbx);
   const checked = checkPestFiles(files);
   return dbx.transaction(async (tx) => {
+    await lockDocTarget(tx, t);
     const owner = kind === "contrat" ? eq(D.contractId, targetId) : eq(D.visitId, targetId);
     const [{ n }] = (await tx
       .select({ n: sql<number>`count(*)::int` })

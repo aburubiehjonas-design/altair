@@ -1,3 +1,4 @@
+import { apologyInstead } from "@/lib/reputation/avis-grave";
 import { eq, and } from "drizzle-orm";
 import { z } from "zod";
 import { schema, type DB } from "@/lib/db/pool";
@@ -144,16 +145,19 @@ export async function draftFor(
   // Le client reçoit une réponse dans sa langue ; le modèle du restaurant sert quand l'avis est écrit dans la sienne.
   const { original, translation } = splitTranslation(review.text);
   const { language, template } = draftLanguage(original, level.template, pol.language);
-  const d = buildReplyDraft(review, {
-    establishment: name,
-    signature: signatureFor(facts.signature, name, language),
-    action: level.action,
-    template,
-    keywords: await facts.keywords.get(lv)!,
-    tone: pol.tone,
-    language,
-    forbiddenWords: pol.forbiddenWords,
-  });
+  const d = buildReplyDraft(
+    review,
+    apologyInstead(review, {
+      establishment: name,
+      signature: signatureFor(facts.signature, name, language),
+      action: level.action,
+      template,
+      keywords: await facts.keywords.get(lv)!,
+      tone: pol.tone,
+      language,
+      forbiddenWords: pol.forbiddenWords,
+    }),
+  );
   const check = checkAutoReply({ ...review, text: original, translation }, d.text, name);
   return {
     text: d.text,

@@ -124,10 +124,11 @@ function endOfPeriod(text: string): string | null {
   }
   return null;
 }
-const EXPIRY =
-  "valable jusqu|valide jusqu|date de validite|fin de (?:validite|garantie|contrat)|date de fin|limite de validite|expire le|expiration|echeance|jusqu'au|prochaine?s? (?:verification|visite|echeance|controle|entretien|passage|intervention|maintenance|inspection|revision|ramonage|degraissage|nettoyage)s?|a (?:renouveler|verifier|controler|refaire) (?:le|avant)|expirant le|prend fin le|se termine(?:r|ra)? le";
+const NEXT =
+  "prochaine?s? (?:verification|visite|echeance|controle|entretien|passage|intervention|prestation|maintenance|inspection|revision|ramonage|degraissage|nettoyage)s?";
+const EXPIRY = `valable jusqu|valide jusqu|date de validite|fin de (?:validite|garantie|contrat)|date de fin|limite de validite|expire le|expiration|echeance|jusqu'au|${NEXT}|a (?:renouveler|verifier|controler|refaire|revoir) (?:le|avant|au plus tard)|expirant le|finissant le|prend fin le|se termine(?:r|ra)? le`;
 const ISSUED =
-  "fait a [a-z' -]{2,30},? ?le|fait le|delivre[e]? le|date d'emission|emis le|en date du|a jour au|signe[e]? le";
+  "fait a [a-z' -]{2,30},? ?le|fait le|delivree? (?:a [a-z.' -]{2,40} )?le|date d'emission|emis le|en date du|a jour au|signee? (?:electroniquement )?le|etablie? (?:a [a-z' -]{2,30} )?le|notifiee? le";
 
 /**
  * Faute de mieux : « Date : 24/12/2026 » en tête d'une facture ou d'un contrat (C05-110). La date suit tout de suite : un champ
@@ -139,6 +140,36 @@ const LABELLED = new RegExp(
 function labelledDate(text: string): string | null {
   const m = text.match(LABELLED);
   return m && dateOf(m, 1);
+}
+
+/**
+ * « Paris, le 12 février 2027 » seul sur sa ligne : la date d'un courrier, d'un arrêté ou d'une facture, avant celles qu'il
+ * cite. Dans une phrase, ce serait une naissance ou un sinistre.
+ */
+const PLACED = new RegExp(
+  String.raw`^(?!.*\b(?:nee?|naissance)\b)(?:\d{5} )?[a-z][a-z' -]{1,30}(?: \d{1,2})? ?, le ${DATE}\.?$`,
+);
+function placedDate(text: string): string | null {
+  for (const line of text.split(/\r?\n/)) {
+    if (line.length > 80) continue;
+    const m = plain(line).trim().match(PLACED);
+    if (m) return dateOf(m, 1);
+  }
+  return null;
+}
+
+/**
+ * « Prochaine visite : novembre 2027 » ou « 11/2027 » : la visite se fait dans le mois, l'échéance proposée est son dernier
+ * jour. Seulement après une prochaine visite : ailleurs, un mois seul ne dit rien d'une échéance (C05-156).
+ */
+const NEXT_MONTH = new RegExp(
+  String.raw`(?:${NEXT})(?:(?!\. ?[a-z])[^0-9]){0,30}?(?:\b(${MONTHS.join("|")}) |\b(0?[1-9]|1[0-2])/)(20\d{2})(?![/.-]?\d)`,
+);
+function nextMonth(text: string): string | null {
+  const m = text.match(NEXT_MONTH);
+  if (!m) return null;
+  const month = m[1] ? MONTHS.indexOf(m[1]) + 1 : Number(m[2]);
+  return new Date(Date.UTC(Number(m[3]), month, 0)).toISOString().slice(0, 10);
 }
 
 /** Ce que le document dit être : le reste du texte cite souvent d'autres pièces (C06-135). */
@@ -163,8 +194,8 @@ function titlePiece(body: string): string | null {
 /** Rapports de sécurité, passages nuisibles et enlèvements : la date qui compte est celle du contrôle, pas celle du papier (C06-134). */
 const CONTROLS = new Set(["avis", "alarme", "secu", "ext", "hotte", "gaz", "elec", "nuis", "huile", "bio"]);
 const ACT =
-  "(?:verification|visite|controle|entretien|passage|intervention|maintenance|inspection|ramonage|degraissage|nettoyage|enlevement|collecte)s?";
-const DONE = String.raw`\bdates? (?:de |du |d'|des )(?:la |l'|votre |notre )?${ACT}|\b(?:effectue|realise|verifie|controle|execute)e?s? (?:le|les|du)\b|\b${ACT} du\b`;
+  "(?:verification|visite|controle|entretien|passage|intervention|prestation|maintenance|inspection|ramonage|degraissage|nettoyage|enlevement|collecte)s?";
+const DONE = String.raw`\bdates?(?:\(s\))? (?:de |du |d'|des )(?:la |l'|votre |notre )?${ACT}|\b(?:effectue|realise|verifie|controle|execute)e?s? (?:le|les|du)\b|\b${ACT} (?:n ?[°o] ?\d+ )?du\b`;
 /** « Dernière vérification : 12/03/2025 », « prochain passage le … » : ni l'une ni l'autre n'est la date du contrôle. */
 const OTHER_VISIT = new RegExp(String.raw`\b(?:derni|preced|prochain)[a-z]*\b${GAP}${DATE}`, "g");
 function controlDate(body: string): string | null {
@@ -172,10 +203,23 @@ function controlDate(body: string): string | null {
   return dateAfter(text, DONE) ?? dateAfter(text, ISSUED) ?? dateAfter(text, String.raw`\bdate ?:`);
 }
 
+const LIFESPAN = new RegExp(
+  String.raw`\bduree de la (?:personne morale|societe)\b[^0-9]{0,40}(?:\d{2} (?:ans|annees)[^0-9]{0,90})?${DATE}`,
+  "g",
+);
+const SEVERAL_DAYS = new RegExp(
+  String.raw`\bles \d{1,2}(?:er)?(?:, \d{1,2})* et (?=\d{1,2} (?:${MONTHS.join("|")}) \d{4})`,
+  "g",
+);
+
 export function guessDocument(text: string, fileName: string): DocumentGuess {
   // « 2027-05-04 », la date des logiciels : remise dans l'ordre français, sauf dans un numéro (« F-2026-12-01 »).
   const body = plain(text)
       .replace(/(?<![\w./-])(\d{4})-(\d{2})-(\d{2})(?![\w/-])/g, "$3/$2/$1")
+      // Kbis et statuts : la durée de vie de la société (99 ans) n'est pas l'échéance du papier (C05-155).
+      .replace(LIFESPAN, " ; ")
+      // « les 3 et 4 novembre 2026 » : le dernier jour porte la date.
+      .replace(SEVERAL_DAYS, "le ")
       .trim(),
     name = plain(fileName.replace(/\.[a-z0-9]+$/i, "").replace(/[-_.]+/g, " ")).trim();
   const title = titlePiece(body);
@@ -187,9 +231,15 @@ export function guessDocument(text: string, fileName: string): DocumentGuess {
     );
     if (score && (!best || score > best.score)) best = { piece, score };
   }
-  const expiresOn = dateAfter(body, EXPIRY) ?? endOfPeriod(body);
+  const expiresOn = dateAfter(body, EXPIRY) ?? endOfPeriod(body) ?? nextMonth(body);
   const issuedOn =
-    best && CONTROLS.has(best.piece) ? controlDate(body) : (dateAfter(body, ISSUED) ?? labelledDate(body));
+    best && CONTROLS.has(best.piece)
+      ? controlDate(body)
+      : (placedDate(text) ??
+        dateAfter(body, ISSUED) ??
+        labelledDate(body) ??
+        // Accusé de réception d'une déclaration.
+        dateAfter(body, "\\brecue le"));
   return {
     piece: best?.piece ?? null,
     expiresOn,
