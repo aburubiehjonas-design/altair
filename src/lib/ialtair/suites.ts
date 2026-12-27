@@ -3184,6 +3184,116 @@ const APRES_UNE_REGLE: readonly {
     dite: /(?<= |^)(?:cout matiere|cout des marchandises|food cost)(?= ).*(?<= )(?:trop|eleve|haut|monte|augmente|mauvais)(?= |$)/,
     question: "pourquoi mon cout matiere augmente",
   },
+  // Tour 123. Des suites qui perdaient le sujet.
+  {
+    mots: seule("(?:et )?combien (?:sont )?en (cuisine|salle)"),
+    dite: /^(?=.*(?<= |^)combien (?:de |d )(?:personnes?|salariee?s?|employee?s?|monde)(?= |$))(?!.*(?<= |^)(?:demain|ce soir|aujourd hui|samedi|dimanche|planning)(?= |$)).*(?<= )(?:travaillent|chez moi|equipe|salariee?s?|employee?s?)(?= |$)/,
+    question: (m) => `combien de personnes en ${m[1]}`,
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:il |elle |ils |on |lui )?(?:en )?(?:a |ont )?(?:en )?(?:fait )?combien(?: d heures)?|(?:et )?(?:il |elle )en a fait combien",
+    ),
+    dite: /(?<= |^)heures? sup\w*(?= |$)/,
+    question: (_, d) =>
+      `heures sup par personne ${/(?<= |^)(?:(?:de |d |en )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)|cette semaine|la semaine derniere|le mois dernier|ce mois ci)(?= |$)/.exec(d)?.[0] ?? "ce mois ci"}`,
+  },
+  {
+    mots: seule("(?:et )?(?:il (?:me |nous )?manque qui|qui (?:il (?:me |nous )?manque|manque))"),
+    dite: /(?<= |^)(?:personnel|equipe|planning|assez de monde)(?= |$)/,
+    question: (_, d) =>
+      `qui est disponible ${/(?<= |^)(?:aujourd hui|demain|ce soir|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?= |$)/.exec(d)?.[0] ?? "aujourd hui"}`,
+  },
+  {
+    mots: seule("(?:et )?(?:celui|celle) (du bar|de la cuisine|de la cave|de la reserve|de la salle|de la terrasse)"),
+    dite: /(?<= |^)(frigo|congelateur|chambre froide|four|lave vaisselle|vitrine)(?= |$)/,
+    question: (m, d) =>
+      `mon ${/(?<= |^)(frigo|congelateur|chambre froide|four|lave vaisselle|vitrine)(?= |$)/.exec(d)![0]} ${m[1]} marche bien`,
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:c est |il faut le |on doit le |je dois le |le )?(?:a )?refaire (?:quand|tous les combien)|(?:et )?c est quand (?:le prochain|la prochaine(?: fois)?)|(?:et )?tous les combien",
+    ),
+    dite: /(?<= |^)(?:nettoye\w*|degraisse\w*|ramon\w*)(?= ).*(?<= )hotte(?= |$)/,
+    question: "tous les combien nettoyer la hotte",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:du coup |alors )?(?:il (?:me |nous )?faut |il (?:me |nous )?faudrait |ca fait )combien de (?:clients|couverts)(?: (?:par jour|minimum|au minimum))?(?: pour (?:les )?(?:payer|couvrir))?",
+    ),
+    dite: /(?<= |^)(?:charges?|loyer|frais)(?= |$)|^et par jour$/,
+    question: "combien de couverts par jour pour couvrir mes charges",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )(?:fais|fait|peux faire|peut faire) quoi (?:ces jours la|ce jour la|pour les remplir|pour (?:ca|changer ca))|(?:et )?comment (?:je )?(?:les |le )(?:remplir|remplis)",
+    ),
+    dite: /(?<= |^)jours?(?= ).*(?<= )(?:creux|calmes?|faibles?|mauvais|morts?)(?= |$)|(?<= |^)(?:pires?|moins bons?) jours?(?= |$)/,
+    question: "comment remplir un jour creux",
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:comment )(?:je (?:fais|peux faire) )?(?:pour )?(?:le |la |les )?(?:reduire|baisser|diminuer|faire baisser)",
+    ),
+    dite: /(?<= |^)(?:postes? de depenses?|depenses?|charges?)(?= |$)|^(?:et )?(?:il|elle) a augmente$/,
+    question: "comment reduire mes charges",
+  },
+  {
+    mots: seule("(?:et )?(?:ils |elles |on les |je les )(?:sont |paie |paye )?(?:payee?s? )?combien"),
+    dite: /(?<= |^)(?:noel|25 decembre|jour ferie|1er mai|1er janvier|14 juillet|15 aout|11 novembre)(?= |$)/,
+    question: "jour ferie paye double",
+  },
+  {
+    mots: seule(
+      "(?:j ai |on a )?(?:deja )?appele (?:le 15|le samu|les secours|les pompiers|le 18|le 112)(?: (?:et )?(?:apres|maintenant|ensuite|je fais quoi|quoi faire))*",
+    ),
+    dite: /(?<= |^)(?:malaise|blesse\w*|coupe\w*|brule\w*|tombe\w*|evanoui\w*)(?= |$)/,
+    question: (_, d) => d,
+  },
+  {
+    mots: seule("(?:et )?(?:quelle est )?(?:la mienne|la notre)"),
+    dite: /(?<= |^)(?:bonne|normale|quelle|bon taux de) marge(?= |$)/,
+    question: "quelle est ma marge brute",
+  },
+  // Tour 124.
+  {
+    mots: seule(
+      "(?:et )?quel (?:est le )?mois (?:a |m a )?(?:coute |ou j ai paye )?(?:le )?(?:plus|plus cher)(?: coute)?",
+    ),
+    dite: /(?<= |^)(electricite|gaz|energie|eau)(?= |$)/,
+    question: (_, d) => `${/(?<= |^)(?:electricite|gaz|energie|eau)(?= |$)/.exec(d)![0]} par mois cette annee`,
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:lequel|laquelle) (?:a|coute) (?:le )?(?:moins|plus) (?:de |d |en )?(?:personnel|salaires?|masse salariale|equipe)",
+    ),
+    dite: /(?<= |^)(?:restaurants?|etablissements?|restos?)(?= |$)|(?<= |^)(?:lequel|laquelle)(?= |$)/,
+    question: "masse salariale par restaurant",
+  },
+  {
+    mots: seule("(?:et )?(?:c est )?(plus|moins) que le (midi|soir)"),
+    dite: /(?<= |^)(?:clients?|couverts?|monde)(?= ).*(?<= )(?:midi|soir)(?= |$)/,
+    question: (m) => `combien de clients le ${m[2]}`,
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:est ce que )?(?:je |on )(?:peux |peut |dois )(?:ne pas )?(?:lui |les |le )?(?:retirer|payer|enlever|deduire)(?: (?:ces heures|ce temps|quand meme|ses heures))?",
+    ),
+    dite: /(?<= |^)(?:retard|en retard)(?= |$)/,
+    question: (_, d) => d,
+  },
+  {
+    mots: seule("(?:et )?(?:c est )?(?:mieux|moins bien|plus|pire) que l (ete|hiver|automne) (?:dernier|d avant)"),
+    dite: /(?<= |^)(?:ete|hiver|automne)(?= |$)/,
+    question: (m) => `ca de l ${m[1]} par rapport a l ${m[1]} dernier`,
+  },
+  {
+    mots: seule(
+      "(?:et )?(?:je |on )(?:le |la |les )?(?:remplace|remplacer|prends|achete)(?: ca)? (?:par quoi|ou|ailleurs|chez qui)",
+    ),
+    dite: /(?<= |^)(?:augmente|augmentation|cher|chere|hausse)(?= |$)/,
+    question: "comment changer de fournisseur",
+  },
   // Tour 115. « Un salarié s'est coupé le doigt », puis « je dois le déclarer ? » : l'accident, et non l'embauche.
   {
     mots: seule(

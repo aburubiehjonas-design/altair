@@ -1,4 +1,4 @@
-/** IA.LTAIR : questions neuves des tours 120 à 122. */
+/** IA.LTAIR : questions neuves des tours 120 à 124. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { HELP_GUIDES } from "@/lib/help";
@@ -7,6 +7,7 @@ import { PACKS, viewOf } from "@/lib/modules/packs";
 import { repondre, type Vue } from "@/lib/services/steering/ialtair";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createShift } from "@/lib/services/team/planning";
+import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { createEmployee } from "@/lib/services/team/team";
 import { addDaysIso } from "@/lib/reports/period";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -175,4 +176,60 @@ describe("tours 121 et 122", () => {
   it("une hausse des prix fournisseurs reste une question d'achats", async () => {
     expect((await dire("Est-ce que mes fournisseurs ont augmenté leurs prix ?")).titre).toMatch(/fournisseur/i);
   });
+});
+
+describe("tour 123", () => {
+  it.each([
+    [["J'ai une facture que je ne reconnais pas"], /ne reconnaissez pas/],
+    [["Un fournisseur m'a facturé deux fois", "je fais quoi ?"], /facture en double/],
+    [["Est-ce que j'ai des factures en double ?"], /Factures en double/],
+    [["Est-ce que je peux donner une prime à Yanis ?"], /Donner une prime/],
+    [["Combien de viande pour 40 personnes ?"], /Quantité à prévoir/],
+    [["Combien de serveurs pour 80 personnes ?"], /^(?!Quantité)/],
+    [["Est-ce que le personnel de samedi est suffisant ?"], /Assez de monde|Proposition de planning/],
+    [["Quels sont mes jours creux ?", "je fais quoi ces jours-là ?"], /Remplir un jour calme/],
+    [["Mes charges fixes par mois", "et par jour ?", "donc il me faut combien de clients par jour ?"], /Seuil/],
+    [["Un salarié me réclame ses heures sup de novembre", "il en a fait combien ?"], /Heures supplémentaires/],
+    [["C'est quoi une bonne marge ?"], /bonne marge/],
+    [["C'est quoi une bonne marge ?", "et la mienne ?"], /Marge brute/],
+    [["Qui travaille à Noël ?", "ils sont payés combien ?"], /férié/],
+    [["Combien j'ai fait de plus que l'année dernière à Noël ?"], /Chiffre d'affaires/],
+    [["Quand est-ce qu'on a nettoyé la hotte ?", "c'est à refaire quand ?"], /Nettoyer la hotte/],
+  ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
+
+  it("la quantité par personne donnée est calculée", async () => {
+    expect((await dire("Combien de viande pour 40 personnes à 180 g ?")).texte).toContain("7,2 kg");
+  });
+
+  it("un appareil d'un autre endroit n'est jamais donné comme sûr", async () => {
+    const { rows } = await pool.query<{ id: string }>("select id from establishments where organization_id = $1", [
+      T.org.id,
+    ]);
+    await saveEquipment(T.ctx, null, {
+      establishmentId: rows[0]!.id,
+      name: "Frigo cuisine",
+      kind: "refrigerateur",
+      tempMin: "0",
+      tempMax: "4",
+    });
+    const bar = await dire("Mon frigo du bar marche bien ?");
+    expect(bar.texte).toMatch(/Je ne trouve pas d'appareil « bar »/);
+    expect(bar.certitude).toBe("partielle");
+    expect((await dire("Mon frigo de la cuisine marche bien ?")).certitude).not.toBe("partielle");
+  });
+});
+
+describe("tour 124", () => {
+  it.each([
+    [["Est-ce qu'il vaut mieux un CDD ou un extra ?"], /Extra ou CDD/],
+    [["Le client n'a pas de quoi payer"], /ne peut pas payer/],
+    [["Un client est parti sans payer"], /part sans payer/],
+    [["Quel mois j'ai payé le plus d'électricité ?"], /^(?!Coupure)/],
+    [["Je dois augmenter le SMIC de mes salariés ?"], /SMIC/],
+    [["Quelle est la date du prochain inventaire ?"], /inventaire/],
+    [["Un salarié est arrivé avec 2 h de retard", "je peux ne pas les payer ?"], /arrive en retard/],
+    [["Le poisson a augmenté ?", "je le remplace par quoi ?"], /Changer de fournisseur/],
+    [["Combien je perds si je suis fermé demain ?"], /Si vous fermez/],
+    [["Mon chiffre d'affaires de l'été", "mieux que l'été dernier ?"], /Chiffre d'affaires/],
+  ])("%j", async (qs, titre) => expect((await dire(...qs)).titre).toMatch(titre));
 });

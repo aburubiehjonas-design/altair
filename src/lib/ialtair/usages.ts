@@ -6918,6 +6918,95 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // Tour 124.
+  {
+    si: [
+      /^(?:c est quoi un extra|(?:c est quoi |quelle est )?(?:la )?difference entre (?:un )?(?:cdd et (?:un )?extra|extra et (?:un )?cdd)|(?:est ce qu )?(?:il )?vaut (?:il )?mieux (?:prendre |faire )?un (?:cdd ou (?:un )?extra|extra ou (?:un )?cdd)|(?:un )?(?:cdd ou (?:un )?extra|extra ou (?:un )?cdd))$/,
+    ],
+    dit: {
+      titre: "Extra ou CDD",
+      texte:
+        "Un extra est un CDD très court, pour quelques heures ou quelques jours : une soirée, un remplacement de dernière minute. Pour plusieurs semaines de suite, prenez plutôt un CDD classique, avec son motif et sa date de fin. Dans les deux cas : déclaration avant la première heure, contrat écrit et bulletin de paie. Un extra qui revient trop souvent peut demander un CDI.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      source: {
+        label: "Code du travail numérique, le CDD d'usage",
+        url: "https://code.travail.gouv.fr/fiche-ministere-travail/le-contrat-a-duree-determinee-dusage",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("clients?|clientes?|table"),
+      mots(
+        "(?:peut|peuvent|a|ont) pas (?:de quoi |les moyens de )?payer|pas (?:assez )?(?:d argent|de moyen de paiement|sa carte|son portefeuille)|carte (?:est )?refusee|carte (?:ne )?passe pas",
+      ),
+    ],
+    sauf: mots("parti\\w*|part|combien|sans payer|terminal|tpe"),
+    dit: {
+      titre: "Un client qui ne peut pas payer",
+      texte:
+        "Restez calme et parlez-lui à l'écart. Proposez un autre moyen : une autre carte, un virement ou un proche qui paie à distance. Sinon, notez son nom et son téléphone, avec le montant et une date de paiement qu'il signe. Ne gardez ni ses papiers ni la personne de force. S'il refuse de laisser son nom, gardez la note et portez plainte.",
+      certitude: "partielle",
+    },
+  },
+  // Tour 123.
+  {
+    si: [
+      mots("factures?|prelevements?|debits?"),
+      mots(
+        "(?:ne |n )?(?:reconnais|connais|connait|reconnait) pas|jamais (?:commande|achete)|(?:de |d )?(?:origine )?inconnue?",
+      ),
+    ],
+    sauf: mots("combien|quels?|quelles?|liste|clients?"),
+    dit: {
+      titre: "Une facture que vous ne reconnaissez pas",
+      texte:
+        "Ne la payez pas tout de suite. Demandez à l'équipe si quelqu'un a commandé, puis cherchez le nom et le SIRET du fournisseur, et un bon de livraison. Rien ne correspond : écrivez au fournisseur et demandez la preuve de la commande, sans donner vos coordonnées bancaires. Un prélèvement déjà passé que vous n'avez pas autorisé se conteste vite auprès de votre banque.",
+      page: { href: "/achats/factures", label: "Voir les factures" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("factur\\w*|prelev\\w*|debit\\w*|payee?|paye"),
+      mots("(?:deux|2) fois|en double"),
+      mots("fournisseurs?|livreur|grossiste|facture en double"),
+    ],
+    sauf: mots("combien|quels?|quelles?|liste|cherche\\w*|trouve\\w*|y a t il|clients?|est ce que j ai|ai je"),
+    dit: {
+      titre: "Une facture en double",
+      texte:
+        "Comparez les deux : même numéro, même date, même montant, même bon de livraison. Si c'est la même, ne payez qu'une fois et demandez par écrit l'annulation ou un avoir. Si les deux sont déjà payées, demandez le remboursement ou une déduction sur la prochaine. Je ne cherche pas les doubles moi-même : triez vos factures par fournisseur pour les voir.",
+      page: { href: "/achats/factures", label: "Voir les factures" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      /^(?:est ce que )?(?:je |on )(?:peux |peut |dois )(?:donner |verser |faire )?(?:une )?prime (?:a |pour )\w+$|^(?:est ce que )?(?:je |on )(?:peux |peut |dois )(?:donner |verser |faire )(?:une )?prime (?:a |pour )(?:\w+ )?\w+$/,
+    ],
+    sauf: mots("noel|combien|liquide|especes"),
+    dit: {
+      titre: "Donner une prime",
+      texte:
+        "Oui, c'est votre choix. Elle passe par le bulletin de paie, avec les cotisations. Dites pourquoi vous la donnez : si une autre personne est dans la même situation, elle peut demander la même chose. Une prime donnée chaque année peut aussi devenir un dû. Pour le montant, demandez-moi « Combien coûte une prime de 300 € ? » et « Combien ai-je en banque ? ».",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      /^(?:il (?:me |nous )?faut )?combien (?:de |d )(?:(?:kilos?|kg|litres?|bouteilles?) (?:de |d ))?(?!(?:temps|serveu\w+|cuisini\w+|personnes?|personnel|salaries?|monde|extras?|tables?|places?|chaises?|couverts?|clients?|ventes?|heures?|jours?|marge|argent|euros?|benefices?|menus?|reservations?|desserts?|entrees?|plats?|cafes?|vins?|verres?|bouteilles?|boissons?|formules?|cocktails?|bieres?)(?= ))\w+(?: \w+)?(?: (?:il (?:me |nous )?faut|je prevois|on prevoit|prevoir|commander|acheter|preparer))? pour \d+ (?:personnes?|couverts?|clients?|invites?|convives|\w*pizzas?|brunchs?|burgers?|menus?|plats?|assiettes?|portions?|desserts?|crepes?|salades?)$|^combien (?:je prevois|on prevoit|prevoir|commander|acheter) (?:de |d )\w+ pour \d+ (?:personnes?|couverts?|clients?|invites?)$/,
+    ],
+    dit: {
+      titre: "Quantité à prévoir",
+      texte:
+        "Il me manque la quantité par personne ou par plat. Donnez-la et je calcule : « Combien de viande pour 40 personnes à 180 g ? ». Pour une recette, prenez la quantité écrite sur sa fiche technique et multipliez par le nombre de plats.",
+      page: { href: "/menus", label: "Fiches techniques" },
+      certitude: "absente",
+    },
+  },
   // Tour 120.
   {
     si: [

@@ -2170,6 +2170,51 @@ const TROIS_MOIS = new RegExp(
 
 /** Des questions entières reposées avant toute lecture : le calcul, les limites et l'Aide les lisent aussi avec ces mots. */
 const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // Tour 124. « Quel mois j'ai payé le plus d'électricité ? » : la charge mois par mois, et non une coupure de courant.
+  [
+    /^(?:quel (?:est le )?mois|en quel mois) (?:ou )?(?:est ce que )?(?:j ai |on a )?(?:paye|depense|consomme) (?:le )?plus (?:d |de |en )(electricite|gaz|energie|eau)$/,
+    (m) => `${m[1]} par mois cette annee`,
+  ],
+  [
+    /^(?:mon |ma |mes |le |la |les )?([a-z]{3,}(?: [a-z]{3,})?) (?:me |nous )revien(?:t|nent) a combien$/,
+    (m) => `prix du ${m[1]}`,
+  ],
+  [
+    /^(?:quelle est |c est quand |quand est )?(?:la )?(?:date )?(?:du |le |de mon |mon )?prochain inventaire$/,
+    "quand faire l inventaire obligatoire",
+  ],
+  [/^(?:est ce que )?(?:je |on )(?:dois|doit) (?:augmenter|monter|changer) le smic(?: .+)?$/, "quel est le smic"],
+  [
+    /^combien (?:est ce que )?(?:je |on )(?:perds|perd|perdrais|perdrait) si (?:je suis |on est |je |on )?(?:ferme|fermee?) (demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)$/,
+    (m) => `qu est ce que je perds si je ferme ${m[1]}`,
+  ],
+  // Tour 123. « Le personnel de samedi est suffisant ? » : le planning à venir, et non le coût du samedi passé.
+  [
+    /^(?:est ce que )?(?:le personnel|l equipe|mon equipe|le planning) (?:de |du |d |prevue? (?:pour )?)?(aujourd hui|demain|ce soir|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|ce week end) (?:est (?:il |elle )?)?(?:suffisante?|suffit|assez (?:nombreu(?:x|se)|grande?)|complete?|au complet)$/,
+    (m) => `assez de monde au planning ${m[1]}`,
+  ],
+  [
+    /^(?:combien |est ce que )?(?:d argent )?(?:j ai |on a )?(?:combien )?(?:d argent )?(?:mis )de cote$/,
+    "combien ai je en banque",
+  ],
+  [
+    /^(?:combien de temps |quand )(?:il )?(?:me )?(?:reste |reste t il )?(?:avant )?(?:la )?fin (?:du|de mon|de notre) bail$/,
+    "quand se termine mon bail",
+  ],
+  [
+    /^(?:quel est |c est quoi |quand est )?(?:le |la )?(?:dernier jour|date limite|derniere date) (?:pour |de |d )(?:declarer |payer |la declaration de )?(?:la |ma )?tva$/,
+    "quand declarer la tva",
+  ],
+  // « Combien j'ai fait de plus que l'année dernière à Noël ? » : les ventes de ce jour, et non les achats.
+  [
+    /^combien (?:est ce que )?(?:j ai|on a) (?:fait|vendu|gagne) (?:de plus|de moins|en plus|en moins) (?:que |qu )(?:l annee derniere|l an dernier|l an passe) (?:a |pour |au )(noel|nouvel an|saint valentin)$/,
+    (m) =>
+      `ca du ${m[1] === "noel" ? "25 decembre" : m[1] === "nouvel an" ? "1er janvier" : "14 fevrier"} par rapport a l an dernier`,
+  ],
+  [
+    /^(?:c est quoi|c est combien|quelle est|quoi comme) (?:une |la )?(?:bonne|normale|vraie) marge(?: brute)?$/,
+    "quelle marge brute viser",
+  ],
   // Tour 122. « On a coupé l'électricité » : quoi faire, et non la facture d'énergie.
   [
     /^(?:on (?:a|m a|nous a)|ils (?:ont|m ont|nous ont)|edf (?:a|m a|nous a)|enedis (?:a|m a|nous a)) (?:coupe|coupee) (?:l |le |notre |mon )?(?:electricite|courant)$/,
