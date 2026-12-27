@@ -822,6 +822,7 @@
 - [x] Chantier appli Planning, tour 88 (v0.2713) : après une mutation, les semaines d'avant ne sont plus notées « En prêt » et suivent la publication de l'ancien restaurant ; tours 89 et 90 (relecture, appli rejouée) sans autre défaut.
 - [x] Chantier appli Planning, tour 91 (v0.2743) : aide du salarié comparée aux écrans, guide « Télécharger mes données » ajouté ; tours 92 et 93 (saisies inhabituelles, appli rejouée) sans défaut.
 - [x] Chantier appli Planning, tours 94 à 96 (v0.2782) : accès à rouvrir signalé à la réembauche ; e-mail de la fiche changé, plus de second compte ni d'ancien lien valable ; espace d'un salarié réembauché vu page par page, sans défaut.
+- [x] Chantier appli Planning, tours 98 à 100 (v0.2837) : deux fiches au même e-mail, le salarié ne perd plus son premier planning ; forfait en jours affiché comme tel ; départ oublié la veille, le téléphone propose l'arrivée.
 - [x] Chantier appli Planning, tours 1 à 3 (v0.891) : 171 écrans parcourus, Masse salariale rétablie pour le rôle RH, liens retenus hors ligne, envois jamais en double, cibles de 44 px au doigt.
 - [x] Chantier appli Planning, tours 4 à 6 (v0.930) : ouverture sans réseau sur le planning gardé (deux semaines), Wi-Fi sans internet, très grand texte, compte sans fiche salarié.
 - [x] Chantier appli Planning, tours 7 et 8 (v0.988) : petit téléphone et très grand texte, justificatif de transport annuel, coordonnées vérifiées, retrait d'une demande confirmé.
