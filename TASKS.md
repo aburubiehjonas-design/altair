@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.13220.0 : Aide, audit 360°, tours 102 à 104 : gestes d'hygiène, de stocks et de recettes rejoués au téléphone, onze guides complétés, nouveautés 0.2796 à 0.2819 ajoutées, 59 questions nouvelles.
+- [x] v0.2850.0 : Aide, audit 360°, tours 102 à 104 : gestes d'hygiène, de stocks et de recettes rejoués au téléphone, onze guides complétés, nouveautés 0.2796 à 0.2819 ajoutées, 59 questions nouvelles.
 - [x] v0.12810.0 : Aide, audit 360°, tours 99 à 101 : une quarantaine de gestes de direction menés jusqu'à l'enregistrement, seize guides complétés, un guide nouveau (livraison reportée), une centaine de questions nouvelles.
 - [x] Audit 360°, chantier 04 Marketing, tours 72 à 74 (v0.2818) : fusion de fiches, protection « à garder », anniversaire, bonne fiche après correction, effacement des e-mails de réservation (C04-309 à C04-313).
 - [x] Audit 360°, chantier 04 Marketing, tours 69 à 71 (v0.2800) : demandes sans réponse, e-mails après l'heure, doublons du jour, fiches au même téléphone, publication un jour fermé, groupe à date passée (C04-304 à C04-308).
