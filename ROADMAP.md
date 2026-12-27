@@ -11,6 +11,8 @@
 **27/12/2026 (v0.2855)** : Achats, tours 67 à 70 : catégories reconnues à l'import des fiches techniques, prix de la fiche dès la première offre du fournisseur habituel, refus et imports expliqués.
 **27/12/2026 (v0.2864)** : Google, tours 73 à 75 : réponse d'une personne gardée quand le client change sa note, avis confié jamais répondu tout seul, restaurants nommés « Étoiles », modèles de réponse sans vide, code d'inscription fidélité unique.
 
+**27/12/2026 (v0.12810.0)** : Aide, audit 360°, tours 99 à 101 : une quarantaine de gestes de direction menés jusqu'à l'enregistrement, seize guides complétés, un guide nouveau (livraison reportée), une centaine de questions nouvelles.
+
 **27/12/2026 (v0.2818)** : Marketing, tours 72 à 74 : fusion de fiches sans perte de coordonnées, réservation rattachée au bon client après correction, anniversaire dit dans la liste des réservations.
 
 **27/12/2026 (v0.2800)** : Marketing, tours 69 à 71 : demandes de réservation restées sans réponse gardées à l'écran, deux fiches client au même téléphone modifiables, jour de fermeture signalé sur une publication.
