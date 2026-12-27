@@ -958,7 +958,7 @@ export function fromDueDocuments(docs: readonly DueDocument[], place: (d: DueDoc
 /* ── Message quand la liste est vide ──────────────────────────────────────── */
 
 /**
- * Une liste vide n'a pas toujours le même sens (audit 360°, C08-002 et C08-003) : « tout est à jour » ne se dit que si des
+ * Une liste vide n'a pas toujours le même sens (audit 360°, C08-002 et C08-003) : « rien à faire » ne se dit que si des
  * modules ont vraiment été lus, tous, pour une personne qui peut y agir.
  */
 export function emptyTodoMessage(
@@ -1001,6 +1001,7 @@ export function emptyTodoMessage(
   return {
     ok: true,
     title: "Rien à faire",
-    text: `Tout est à jour : ${covered.map((m) => TODO_MODULE_LABEL[m]).join(", ")}.`,
+    // « Tout est à jour : Finance » se lisait sous « ventes en retard pour 2 restaurants » (C08-269).
+    text: `Aucune tâche ne vous attend. ${covered.length > 1 ? "Modules vérifiés" : "Module vérifié"} : ${covered.map((m) => TODO_MODULE_LABEL[m]).join(", ")}.`,
   };
 }
