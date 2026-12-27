@@ -7,6 +7,8 @@
 import { sansAccent } from "@/lib/format/sans-accent";
 import type { SearchFamily } from "@/lib/services/core/search";
 
+import { estIban, sansMesure } from "@/lib/search/numbers";
+
 const list = (v: string) => v.split(" ");
 
 /** Mots qui relient ou posent la question, sans rien nommer. */
@@ -74,6 +76,8 @@ const FAMILY_WORDS: readonly (readonly [string, readonly SearchFamily[]])[] = [
   ["total ttc ht", ["factures", "pennylane", "operations"]],
   // « Commande boucherie en attente », « factures impayées boucherie » : l'état se lit sur la fiche trouvée.
   ["attente retard impaye impayes impayee impayees payes payee payees recu recue recus recues envoyee envoyees", []],
+  // « La plus grosse facture », « facture sans bon » : une comparaison, que des avis (« sans plus ») contenaient (C08-258).
+  ["plus moins cher chere chers cheres gros grosse grosses grand grande petit petite meilleur meilleure pire sans", []],
   // « Nouvelle commande boucherie » : le geste demandé n'est écrit dans aucune fiche.
   [
     "nouveau nouvelle ajoute ajouter cree creer modifie modifier supprime supprimer annule annuler imprime imprimer",
@@ -100,10 +104,14 @@ export const sansPronom = (q: string): string =>
 /** Nom ou date restant une fois les mots courants retirés, et familles citées ; null si la phrase n'en contient pas. */
 export function namedPart(q: string): { name: string; families: SearchFamily[] } | null {
   // « l'avis d'Alex » : l'apostrophe sépare deux mots ; « aujourd'hui » reste entier.
-  const words = sansPronom(q)
-    .replace(/(\p{L}*)['’]/gu, sansElision)
-    .split(/\s+/)
-    .filter(Boolean);
+  const split = (v: string) =>
+    sansPronom(v)
+      .replace(/(\p{L}*)['’]/gu, sansElision)
+      .split(/\s+/)
+      .filter(Boolean);
+  // « Beurre 10 kg », « frigo 3 °C » : la quantité n'est pas écrite dans la fiche (C08-258).
+  const bare = sansMesure(q);
+  const words = split(/\p{L}{2}/u.test(bare) ? bare : q);
   const key = wordKey;
   const useful = words.filter(
     (w, i) => key(w) && !DROPPED.has(key(w)) && !afterMoment(words, i, (x) => MOMENTS.includes(key(x))),
@@ -124,7 +132,7 @@ export function namedPart(q: string): { name: string; families: SearchFamily[] }
   const names = useful.filter((w, i) => !isDate(w, i));
   // « 15 décembre » reste entier : le mois n'est retiré qu'à côté d'un vrai nom.
   const kept = (names.some((w) => /\p{L}{2}/u.test(w)) ? names : useful).map((w) => w.replace(/[?!,;:]+$/, ""));
-  if (!kept.length || kept.length === words.length) return null;
+  if (!kept.length || kept.length === split(q).length) return null;
   const name = kept.join(" ");
   return name.length < 2
     ? null
@@ -136,6 +144,7 @@ export function namedPart(q: string): { name: string; families: SearchFamily[] }
  * 185,26 € ») : trois au plus, les nombres d'abord parce qu'ils désignent une seule fiche. Vide pour un mot seul.
  */
 export function separateWords(q: string): string[] {
+  if (estIban(q)) return [];
   const words = (namedPart(q)?.name ?? q)
     .replace(/(\d)\s+(?=€|eur)/gi, "$1")
     .split(/\s+/)
@@ -181,6 +190,9 @@ export function withoutPeriod(q: string): string | null {
   // « Jour de l'an » : il ne reste que « an », qui ne nomme aucune page.
   return short.length >= 3 ? short : null;
 }
+
+/** « Service du soir » nomme un réglage ; dans « réservations ce soir », « soir » ne dit que le moment. */
+export const isMoment = (w: string): boolean => MOMENTS.includes(wordKey(w));
 
 /** La personne pose une question : IA.LTAIR sait la calculer, la recherche ne fait que retrouver des pages et des fiches. */
 export const isQuestion = (q: string): boolean =>

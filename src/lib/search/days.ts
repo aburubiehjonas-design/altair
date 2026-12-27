@@ -24,6 +24,8 @@ const MOIS = [
   ["decembre", "dec"],
 ];
 const PROCHES: Record<string, number> = { "avant-hier": -2, hier: -1, "aujourd'hui": 0, demain: 1, "apres-demain": 2 };
+/** « Ce soir », « cet après-midi » : aujourd'hui, comme dans « qui travaille ce soir » (C08-257). */
+const CE_JOUR = /\bce(?:t|tte)? (?:matin|midi|soir|nuit|apres[- ]midi)\b/;
 const JOUR = /^(?:le )?(?:(lun|mar|mer|jeu|ven|sam|dim)(?:di|credi|dredi|edi|anche|\.)? )?/;
 
 /** Date ISO tapée, ou null. Sans année, la plus proche d'aujourd'hui : « 28/12 » le 3 janvier, c'est l'an dernier. */
@@ -37,6 +39,7 @@ export function typedDay(raw: string, today: string): string | null {
     .replace(/(\d{4}) (?:a )?\d{1,2}[h:]\d{0,2}$/, "$1")
     .replace(/^(\d{4})[/.](\d{2})[/.](\d{2})$/, "$1-$2-$3")
     .replace(/^(\d{2})(?: (\d{2}) |(\d{2}))(20\d{2})$/, "$1/$2$3/$4");
+  if (new RegExp(`^${CE_JOUR.source}$`).test(q)) return today;
   if (Object.hasOwn(PROCHES, q)) return addDaysIso(today, PROCHES[q]!);
   const weekday = JOUR.exec(q)![1];
   const text = q.replace(JOUR, "");
@@ -76,6 +79,7 @@ export function typedDay(raw: string, today: string): string | null {
 const SALES = /\b(ventes?|vendus?|ca|chiffre|affaires|resultat|benefice|argent|recettes?|gagne)\b/;
 const PLANNING = /\b(planning|travail\w*|equipe|horaires?|shifts?|absen\w+|repos)\b/;
 const CLOCK = /\b(point\w+|emargement|heures?|retards?)\b/;
+const BOOKINGS = /\b(reserv\w+|couverts?|tables?)\b/;
 const READINGS = /\b(temperatures?|releves?|frigos?|haccp|hygiene)\b/;
 
 /**
@@ -122,6 +126,15 @@ export function dayGroup(
     },
   ];
   const asked = sansAccent(phrase);
+  // Seulement si la phrase parle de réservations : la page ne montre que les jours à venir.
+  if (d >= today && BOOKINGS.test(asked))
+    links.push({
+      title: "Réservations du jour",
+      detail: "Marketing",
+      href: `/reservations-google?j=${d}#jour-${d}`,
+      ok: can("reservations.view"),
+      words: BOOKINGS,
+    });
   const cited = (l: (typeof links)[number]) => l.words.test(asked);
   const shown = links.filter((l) => l.ok);
   const items = [...shown.filter(cited), ...shown.filter((l) => !cited(l))].map(({ title, detail, href }) => ({
@@ -207,10 +220,13 @@ export function periodGroup(phrase: string, today: string, can: (permission: str
     .split(/\s+/)
     .map((w) => w.replace(/[?!.,;:]+$/, ""))
     .filter((w) => w && !isLinkWord(w) && !/^(?:matin|midi|soir)$/.test(w));
-  const subjects = [SALES, PLANNING, CLOCK, READINGS].filter((r) => words.some((w) => r.test(w)));
+  const subjects = [SALES, PLANNING, CLOCK, READINGS, BOOKINGS].filter((r) => words.some((w) => r.test(w)));
   const rest = words.filter((w) => !subjects.some((r) => r.test(w)));
-  const ahead = subjects.length ? subjects.includes(PLANNING) : null;
-  const p = typedPeriod(rest.join(" "), today, ahead);
+  const ahead = subjects.length ? subjects.includes(PLANNING) || subjects.includes(BOOKINGS) : null;
+  const p =
+    !rest.length && CE_JOUR.test(sansAccent(phrase))
+      ? { kind: "jour" as const, from: today, to: today }
+      : typedPeriod(rest.join(" "), today, ahead);
   if (!p) return null;
   const begun = p.from <= today;
   // La période en cours s'arrête aujourd'hui : le reste n'a encore ni ventes ni relevés.

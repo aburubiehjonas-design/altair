@@ -5,7 +5,8 @@
  */
 import type { NavCategory } from "@/lib/shell/categories";
 import type { SearchGroup } from "@/lib/services/core/search";
-import { withoutPeriod } from "@/lib/search/phrase";
+import { estIban, sansMesure } from "@/lib/search/numbers";
+import { isMoment, withoutPeriod } from "@/lib/search/phrase";
 import { droitsEnPlus } from "@/lib/auth/droits-des-pages";
 import { subPagesOf } from "@/lib/search/sub-pages";
 
@@ -59,6 +60,8 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
   ],
   "/equipe": [
     "avenant",
+    "cdd qui finissent",
+    "fin de cdd",
     "salarié",
     "employé",
     "personnel",
@@ -153,7 +156,16 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
   "/stocks/produits/nouveau": ["code barre"],
   "/stocks/ratio-matiere": ["food cost", "coût matière"],
   "/stocks/pertes": ["perte", "casse", "gaspillage"],
-  "/reputation": ["avis", "avis négatif", "mauvais avis", "avis client", "note google", "répondre aux avis"],
+  "/reputation": [
+    "avis",
+    "étoile",
+    "note",
+    "avis négatif",
+    "mauvais avis",
+    "avis client",
+    "note google",
+    "répondre aux avis",
+  ],
   "/reservations-google": ["réserver une table", "couverts"],
   "/haccp/actions-correctives": ["écart", "anomalie", "non conformité"],
   "/finance/mon-argent": ["bénéfice", "résultat", "chiffre d'affaires", "ca", "marge", "compte de résultat"],
@@ -431,7 +443,12 @@ export function matchRank(label: string, otherWords: readonly string[], q: strin
     phrase.every((w) => begins(text, w) || (w.length >= 4 && text.split(" ").some((t) => nearWord(w, t))));
   if (phrase.length > 1 && all.some((t) => near(t) && phrase.some((w) => begins(t, w)))) return CLOSE;
   // Le mot de la page qui couvre le plus la phrase d'abord : « plat le plus vendu » parle des ventes, pas des fiches.
-  const cited = Math.max(0, ...all.filter((w) => w.length >= 4 && ` ${q} `.includes(` ${w} `)).map((w) => w.length));
+  const cited = Math.max(
+    0,
+    ...all
+      .filter((w) => w.length >= 4 && !(typed.length > 1 && isMoment(w)) && ` ${q} `.includes(` ${w} `))
+      .map((w) => w.length),
+  );
   if (cited) return 3.9 - (0.9 * cited) / q.length;
   // Faute de frappe : chaque mot de 4 lettres et plus de la recherche doit ressembler à un mot de la page.
   const long = words.filter((x) => x.length >= 4);
@@ -474,9 +491,17 @@ export function searchPages(
   can: (permission: string) => boolean = () => false,
   limit = 6,
 ): SearchGroup | null {
+  // Adresse d'une page d'ALTAIR copiée dans un message : elle ouvre cette page (C08-257).
+  const address = pastedPath(rawQuery);
+  if (address) {
+    const page = rankPages(categories, "", can, address)
+      .filter((f) => address === f.item.href || address.startsWith(`${f.item.href}/`))
+      .sort((a, b) => b.item.href.length - a.item.href.length)[0];
+    return page ? { key: "pages", label: "Pages", items: [page.item], exact: true } : null;
+  }
   const whole = rankPages(categories, rawQuery, can);
   const best = (found: typeof whole) => Math.min(...found.map((f) => f.rank));
-  const short = best(whole) < 3 ? null : withoutPeriod(rawQuery);
+  const short = best(whole) < 3 ? null : simpler(rawQuery);
   const other = short ? rankPages(categories, short, can) : [];
   // Sans la période, seule une vraie réponse compte : pas une ressemblance à un mot que la personne n'a pas tapé seul.
   const shortened = best(other) < Math.min(WEAK, best(whole));
@@ -486,18 +511,33 @@ export function searchPages(
     : null;
 }
 
+/** Chemin d'une adresse d'ALTAIR collée dans la recherche, sinon null. */
+export const pastedPath = (q: string): string | null =>
+  /^(?:https?:\/\/)?(?:www\.)?altair\.(?:paris|klencio\.fr)(\/[\w/-]*)?(?:[?#].*)?$/i
+    .exec(q.trim())?.[1]
+    ?.replace(/\/$/, "") ?? null;
+
+/** La même recherche sans ce qui n'est écrit dans aucune page : sa période, sa quantité, les chiffres d'un IBAN. */
+function simpler(q: string): string | null {
+  if (estIban(q)) return "iban";
+  const bare = sansMesure(q);
+  return withoutPeriod(bare) ?? (bare !== q && bare.length >= 3 ? bare : null);
+}
+
 function rankPages(
   categories: readonly NavCategory[],
   rawQuery: string,
   can: (permission: string) => boolean,
+  /** Adresse cherchée : toutes les pages ouvertes à la personne, sans regarder leurs mots. */
+  address?: string,
 ): { item: SearchGroup["items"][number]; rank: number }[] {
   const q = searchKey(rawQuery);
-  if (q.length < 2) return [];
+  if (q.length < 2 && !address) return [];
   const seen = new Set<string>();
   const found: { item: SearchGroup["items"][number]; rank: number }[] = [];
   const consider = (href: string, label: string, where: string, sub?: readonly string[]) => {
     const path = href.split("?")[0]!;
-    const match = matchRank(label, [...(PAGE_WORDS[path] ?? []), ...(sub ?? [])], q, rawQuery);
+    const match = address ? 0 : matchRank(label, [...(PAGE_WORDS[path] ?? []), ...(sub ?? [])], q, rawQuery);
     if (seen.has(path)) {
       // Même page sous un autre nom, tapé en entier (« Commandes fournisseurs ») : elle garde son nom du menu, mais en tête.
       const same = match === -1 ? found.find((f) => f.item.href === href) : null;
