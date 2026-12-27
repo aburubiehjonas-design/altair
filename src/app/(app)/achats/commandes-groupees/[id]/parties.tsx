@@ -1,3 +1,4 @@
+import { telHref } from "@/lib/contact";
 import type { ComponentProps } from "react";
 import { unpricedShort } from "@/lib/purchasing/unpriced-note";
 import { MailLink } from "@/components/purchasing/mail-link";
@@ -27,7 +28,6 @@ import {
   sendGroupAction,
   setGroupDateAction,
 } from "../actions";
-import { telHref } from "@/components/purchasing/order-mail-notice";
 import { todayParis } from "@/lib/web/scope";
 import { lineQuantityText } from "@/lib/purchasing/order-note";
 

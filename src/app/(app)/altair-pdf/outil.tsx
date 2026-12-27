@@ -433,6 +433,7 @@ export function ToolPanel(props: ReglagesPanneau) {
       <input
         ref={input}
         type="file"
+        data-fichier-abime
         className="sr-only"
         accept={acceptOf(tool) + (heic && /image/.test(acceptOf(tool)) ? HEIC : "")}
         multiple={tool.maxFiles > 1}

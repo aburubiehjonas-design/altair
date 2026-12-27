@@ -5,7 +5,7 @@ import { ROLE_LABEL, type Role } from "@/lib/auth/permissions";
 import { listEmployees, teamAccounts } from "@/lib/services/team/team-lecture";
 import { Badge } from "@/components/ui/primitives";
 import { InviteButton } from "./invite-button";
-import { formatPhone } from "@/lib/contact";
+import { formatPhone, telHref } from "@/lib/contact";
 import { initials, LEAD_ROLES } from "./equipe-commun";
 
 type Comptes = Awaited<ReturnType<typeof teamAccounts>>;
@@ -173,7 +173,7 @@ function CellulesContact({ e }: { e: LigneEquipe["employee"] }) {
         )}
         <span className="num mt-0.5 block whitespace-nowrap text-muted xl:hidden">
           {e.phone ? (
-            <a href={`tel:${e.phone}`} className="hover:text-accent">
+            <a href={telHref(e.phone)} className="hover:text-accent">
               {formatPhone(e.phone)}
             </a>
           ) : (
@@ -183,7 +183,7 @@ function CellulesContact({ e }: { e: LigneEquipe["employee"] }) {
       </td>
       <td className="num whitespace-nowrap px-3 py-3.5 max-xl:hidden">
         {e.phone ? (
-          <a href={`tel:${e.phone}`} className="hover:text-accent">
+          <a href={telHref(e.phone)} className="hover:text-accent">
             {formatPhone(e.phone)}
           </a>
         ) : (

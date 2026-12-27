@@ -16,13 +16,31 @@ export function contenuReconnu(b: Uint8Array): boolean {
   return /^(\xff\xd8|\x89PNG|RIFF[^]{4}WEBP|GIF8|BM|II\*\0|MM\0\*|[^]{4}ftyp|%PDF)/.test(debut);
 }
 
+const annoncePdf = (f: { name: string; type: string }) => f.type === "application/pdf" || /\.pdf$/i.test(f.name);
+
+/**
+ * PDF dont la copie s'est interrompue : il a des objets, mais aucune fin (« %%EOF ») ni table (« startxref »). Il s'enregistrait
+ * comme les autres et ne s'ouvrait plus le jour du contrôle.
+ */
+export function pdfCoupe(b: Uint8Array): boolean {
+  const texte = (x: Uint8Array) => new TextDecoder("latin1").decode(x);
+  const fin = /%%EOF|startxref/;
+  if (!texte(b.subarray(0, 1024)).includes("%PDF-") || fin.test(texte(b.subarray(-65536)))) return false;
+  const tout = texte(b);
+  return / obj\b/.test(tout) && !fin.test(tout);
+}
+
 /** Champ réservé aux photos : « Tous les fichiers », sur ordinateur, y laisse quand même choisir un texte ou un PDF. */
 export const photosSeulement = (accept: string): boolean =>
   !!accept &&
   accept.split(",").every((x) => /^\s*(image\/|\.(jpe?g|png|webp|gif|avif|bmp|tiff?|hei[cf])\s*$)/i.test(x));
 
-const defaut = async (f: File, seulement: boolean): Promise<"vide" | "coupee" | "autre" | null> => {
-  if (!seulement && !annoncePhoto(f)) return null;
+type Defaut = "vide" | "coupee" | "autre" | "pdf" | null;
+const defaut = async (f: File, seulement: boolean): Promise<Defaut> => {
+  const pdf = !seulement && annoncePdf(f);
+  if (!seulement && !pdf && !annoncePhoto(f)) return null;
+  // Un PDF vide est déjà annoncé à l'envoi, avec son nom (`envoiRefuse`).
+  if (pdf && !f.size) return null;
   if (!f.size) return "vide";
   if (f.size > MAX_LU) return null;
   // Fichier que le navigateur ne peut pas ouvrir maintenant (disque débranché) : laissé aux contrôles habituels.
@@ -31,6 +49,7 @@ const defaut = async (f: File, seulement: boolean): Promise<"vide" | "coupee" | 
     () => null,
   );
   if (!b) return null;
+  if (pdf) return pdfCoupe(b) ? "pdf" : null;
   if (seulement && b[0] === 0x25 && b[1] === 0x50) return "autre"; // « %PDF »
   // Dessin SVG d'un logo : du texte, accepté ou refusé par la page elle-même.
   if (/svg/i.test(f.type)) return null;
@@ -40,6 +59,7 @@ const defaut = async (f: File, seulement: boolean): Promise<"vide" | "coupee" | 
 const MOTIFS = {
   vide: "le fichier est vide. Choisissez une autre photo.",
   coupee: PHOTO_COUPEE,
+  pdf: "le document est incomplet (copie interrompue). Déposez à nouveau le fichier d'origine.",
   autre: "ce fichier n'est pas une photo lisible. Choisissez-en une autre.",
 };
 
@@ -61,10 +81,10 @@ export async function trierPhotos(
   const message =
     refus.length === 1
       ? `« ${un!.nom} » : ${MOTIFS[un!.motif]}`
-      : `${refus.length} photos ne sont pas gardées, incomplètes ou illisibles : ${refus.map((r) => `« ${r.nom} »`).join(", ")}. Reprenez-les.`;
+      : `${refus.length} fichiers ne sont pas gardés, incomplets ou illisibles : ${refus.map((r) => `« ${r.nom} »`).join(", ")}. Choisissez-les à nouveau.`;
   return { bonnes, message };
 }
 
-/** Ce choix contient-il un fichier annoncé comme une photo, ou est-il fait dans un champ réservé aux photos ? */
+/** Ce choix contient-il un fichier annoncé comme une photo ou un PDF, ou est-il fait dans un champ réservé aux photos ? */
 export const aVerifier = (files: FileList | readonly File[] | null, seulement = false) =>
-  Array.from(files ?? []).some((f) => seulement || annoncePhoto(f));
+  Array.from(files ?? []).some((f) => seulement || annoncePhoto(f) || annoncePdf(f));

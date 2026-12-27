@@ -1,4 +1,5 @@
 /** Fiche d'une panne : ce qui est signalé, qui appeler, les interventions. */
+import { telHref } from "@/lib/contact";
 import Link from "next/link";
 import { AddFold } from "@/components/ui/add-fold";
 import { ActionForm } from "@/components/ui/action-form";
@@ -16,7 +17,6 @@ import { LongList } from "../../../administratif/long-list";
 import { InterventionList } from "../../intervention-list";
 
 import { MessageSquare, Phone } from "lucide-react";
-import { telHref } from "@/lib/administratif/directory";
 import { CopyButton } from "@/components/ui/copy-button";
 import { callMessage, plateOf, smsHref } from "@/lib/maintenance/call";
 import { dayWords, newsText } from "@/lib/maintenance/passage";
