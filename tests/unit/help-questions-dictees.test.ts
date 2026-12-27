@@ -17,6 +17,20 @@ import {
  * Le bon guide sortait en premier 57 fois sur 100. Une question d'ici qui change de réponse se regarde à la main.
  */
 const GERANT: Record<string, string[]> = {
+  "annuler-une-perte": ["annuler une perte notée par erreur"],
+  "annuler-un-repas-du-personnel": ["annuler un repas du personnel"],
+  "changer-la-regle-de-fidelite": ["changer la récompense de la carte de fidélité", "arrêter la carte de fidélité"],
+  "changer-un-horaire-type": ["supprimer un modèle d'horaires"],
+  "archiver-un-papier-du-restaurant": ["supprimer un document de l'entreprise"],
+  "donner-les-ventes-au-comptable": ["mon comptable veut les ventes du mois"],
+  "voir-les-heures-qui-marchent": ["je veux payer moins de personnel le lundi"],
+  "prendre-un-stagiaire": ["j'ai une élève de l'école hôtelière qui vient en janvier"],
+  "simuler-un-deuxieme-restaurant": ["est-ce que je peux me payer un deuxième resto"],
+  "viser-un-benefice": ["combien vendre en plus pour gagner deux mille euros"],
+  "voir-ce-qua-donne-un-email": ["mon mail aux clients a servi à quelque chose"],
+  "choisir-son-imprimante-detiquettes": ["l'étiquette sort toute petite"],
+  "changer-une-recette": ["changer le nom d'un plat"],
+  "copier-une-recette": ["faire une version végétarienne d'un plat"],
   "planifier-une-coupure": ["il finit à 15h et reprend à 18h30", "mon serveur fait midi et soir comment je le mets"],
   "mettre-les-memes-horaires-plusieurs-jours": [
     "mettre les mêmes heures du mardi au samedi",
@@ -90,7 +104,7 @@ const GERANT: Record<string, string[]> = {
     "qui est là ce soir",
     "on est combien demain soir",
   ],
-  "changer-le-prix-dun-plat": ["changer le prix d'un plat"],
+  "changer-le-prix-dun-plat": ["changer le prix de la pizza", "changer le prix d'un plat"],
   "declarer-une-perte": [
     "jai jeté des tomates",
     "casse de verres",
@@ -207,8 +221,12 @@ const GERANT: Record<string, string[]> = {
   "deconnecter-pennylane": ["enlever pennylane"],
   "regler-les-heures-du-midi-et-du-soir": ["chiffre du midi"],
   "mettre-le-lien-pour-reserver-sur-instagram": ["je veux mettre un lien réserver dans ma bio"],
-  "supprimer-des-fournisseurs": ["supprimer plusieurs fournisseurs"],
-  "rendre-les-jours-feries-travailles": ["il a travaillé un jour férié", "combien de fériés je lui dois"],
+  "supprimer-des-fournisseurs": ["j'ai deux fois le même fournisseur", "supprimer plusieurs fournisseurs"],
+  "rendre-les-jours-feries-travailles": [
+    "est ce que je dois payer le 1er mai",
+    "il a travaillé un jour férié",
+    "combien de fériés je lui dois",
+  ],
   "envoyer-la-paie-a-la-comptable": [
     "envoyer les heures au comptable",
     "la comptable attend les variables",
@@ -253,6 +271,7 @@ const GERANT: Record<string, string[]> = {
     "le chiffre est faux",
   ],
   "demander-un-chiffre": [
+    "je veux voir hier",
     "mon chiffre d'affaires d'hier",
     "combien j'ai fait ce mois ci",
     "combien j'ai gagné hier",
@@ -336,7 +355,7 @@ const GERANT: Record<string, string[]> = {
   "ajouter-un-restaurant": ["j'ouvre un deuxième restaurant"],
   "transferer-la-direction": ["j'ai vendu mon restaurant"],
   "demander-de-laide": ["je veux parler a quelqu'un", "ça bug"],
-  "comprendre-un-message-derreur": ["la page est blanche", "trop de messages rouges"],
+  "comprendre-un-message-derreur": ["le bouton ne marche pas", "la page est blanche", "trop de messages rouges"],
   "retrouver-un-fichier-retire": ["je me suis trompé j'ai supprimé"],
   "savoir-qui-a-fait-un-changement": ["qui a effacé ça"],
   "bien-demarrer": ["j'y comprends rien"],
@@ -460,7 +479,7 @@ const METIER_45: [question: string, slugs: string][] = [
   ["combien me coûte une entrecôte frites", "creer-une-fiche-technique trouver-son-prix-de-vente"],
   [
     "je veux changer mon prix du tiramisu",
-    "trouver-son-prix-de-vente simuler-un-changement-de-prix creer-une-fiche-technique",
+    "changer-le-prix-dun-plat trouver-son-prix-de-vente simuler-un-changement-de-prix creer-une-fiche-technique",
   ],
   ["combien de mojitos on a vendus", "demander-un-chiffre ranger-les-ventes-par-famille"],
   ["le cabillaud était à 8 degrés à la livraison", "controler-une-livraison"],
@@ -644,7 +663,12 @@ const SALARIE: Record<string, string[]> = {
   "donner-mes-disponibilites": ["je suis pas dispo le mardi", "j'ai cours le jeudi"],
   "pointer-avec-mon-telephone": ["la pointeuse ne me reconnait pas", "pointer arrivée"],
   "prevenir-dun-retard": ["j'ai oublié de badger en partant", "je vais arriver en retard", "bouchons metro en panne"],
-  "changer-mes-coordonnees": ["j'ai déménagé", "nouveau numéro de téléphone", "j'ai changé de banque"],
+  "changer-mes-coordonnees": [
+    "je change de compte bancaire",
+    "j'ai déménagé",
+    "nouveau numéro de téléphone",
+    "j'ai changé de banque",
+  ],
   "changer-mon-mot-de-passe": ["mot de passe perdu"],
   "etre-prevenu-sur-mon-telephone": ["je reçois pas les notifications"],
   "signer-un-document": ["mon contrat a signer"],
@@ -822,6 +846,9 @@ describe("aide : chercher un mot du lexique (tour 49)", () => {
     ["mercruiale", "mercuriale"],
     ["c'est quoi un avoir", "avoir"],
     ["duerp", "duerp"],
+    ["onglet", "onglet"],
+    ["flasher", "qr-code"],
+    ["c'est quoi un brouillon", "brouillon"],
   ])("« %s » → %s", (q, slug) => expect(first(q)).toBe(slug));
   it("rien pour un mot inconnu ou une case vide", () => {
     for (const q of ["", "?", "zzzz", "licorne"]) expect(searchTerms(q), q).toEqual([]);

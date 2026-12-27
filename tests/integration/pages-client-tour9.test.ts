@@ -135,7 +135,7 @@ describe("Pages du client, tour 9", () => {
     );
     expect(await publicReservationView(r.manageToken)).toMatchObject({
       phone: "+33100000000",
-      bookingToken: token,
+      bookingUrl: `/reserver/${token}`,
     });
     await publicCancelReservation(r.manageToken, META);
     expect((await publicReservationView(r.manageToken))!.state).toMatchObject({ reason: "deja_annulee" });

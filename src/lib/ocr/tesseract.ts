@@ -278,6 +278,32 @@ export async function photoTurn(bytes: Uint8Array, mime: OcrMime): Promise<90 | 
   }).catch(() => null);
 }
 
+/** Première page d'un PDF en photo (JPEG), à la taille où les scans sont lus. */
+export async function firstPagePhoto(bytes: Uint8Array): Promise<Uint8Array> {
+  return oneAtATime(async () => {
+    const dir = await mkdtemp(join(tmpdir(), "altair-ocr-"));
+    try {
+      const src = join(dir, "doc.pdf");
+      await writeFile(src, bytes);
+      await run("pdftoppm", [
+        "-scale-to",
+        "2400",
+        "-jpeg",
+        "-f",
+        "1",
+        "-l",
+        "1",
+        "-singlefile",
+        src,
+        join(dir, "page"),
+      ]);
+      return new Uint8Array(await readFile(join(dir, "page.jpg")));
+    } finally {
+      await rm(dir, { recursive: true, force: true }).catch(() => {});
+    }
+  });
+}
+
 /** La photo tournée de `deg` degrés dans le sens des aiguilles, en JPEG. */
 export async function turnedPhoto(bytes: Uint8Array, deg: 90 | 180 | 270): Promise<Uint8Array> {
   const image = await loadImageSafe(bytes);

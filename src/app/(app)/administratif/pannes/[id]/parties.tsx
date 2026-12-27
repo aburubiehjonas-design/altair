@@ -1,6 +1,7 @@
+import { telHref } from "@/lib/contact";
 import Link from "next/link";
 import { Phone } from "lucide-react";
-import { formatPhone, telHref } from "@/lib/administratif/directory";
+import { formatPhone } from "@/lib/administratif/directory";
 import { equipmentSheet, listIssues } from "@/lib/services/compliance/maintenance";
 import { equipmentInvoices } from "@/lib/services/compliance/maintenance-repairs";
 import { dayWords } from "@/lib/maintenance/passage";

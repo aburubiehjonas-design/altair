@@ -180,6 +180,8 @@ export const SENSITIVE_TOPICS: { code: string; label: string; words: string[]; p
       /\b(?:verre|vis|clous?|agrafe|plastique|metal|caillou|pansement|ongle) dans (?:l[ea] |les |l'|m(?:on|a|es) |notre |nos |s(?:on|a|es) )(?!mains?\b|salle\b|terrasse\b)/,
       /\b(?:poulet|volaille|porc|dinde|steak hache|viande hachee)s? (?:\w+ |n'){0,3}(?:crue?s?|roses?|pas (?:assez )?cuite?s?|mal cuite?s?)\b/,
       /\bfuites? de gaz\b/,
+      // « La viande sentait mauvais », « le poisson avait une odeur bizarre » (tour 84).
+      /\b(?:viande|poisson|poulet|crevettes?|huitres?|moules|fruits de mer|plats?|sauce|creme) (?:\w+ ){0,2}(?:sent(?:ait|aient|ent)?|puait|puaient|pue) (?:\w+ )?(?:mauvais|fort|l'ammoniaque|le pourri|le renferme)\b/,
       // Tour 27, avis de touristes : « threw up all night », « raw chicken », « glass in my salad » (sans « a glass of wine »).
       /\b(?:threw|throw|throwing) up\b/,
       /\b(?:glass|plastic|metal|wire|stones?|nails?|band aid|bandage|larvae?|spiders?) in (?:my|our|the|his|her) (?!hands?\b|room\b|terrace\b|garden\b)/,
@@ -412,6 +414,8 @@ const ENGLISH_GRAVE =
 
 /** Suite (tour 45) : 18 avis graves sur 35, écrits pour l'essai, recevaient une réponse toute faite. */
 const ENGLISH_GRAVE_MORE = [
+  // Allergie annoncée puis servie quand même (tour 85).
+  /\b(?:allerg\w*|celiac|coeliac)[^.!?]{0,40}(?:still|anyway)[^.!?]{0,12}(?:brought|served|gave|put|got)\b[^.!?]{0,25}(?:nuts?|peanuts?|gluten|dairy|milk|shellfish|sesame|eggs?|it)\b/,
   // Attouchements (CA21-10) : « bottom of the pizza » et « chicken breast » restent ordinaires.
   /\b(?:squeez|pat|patt|pinch|slapp|strok|grabb|touch|rubb|feel|felt|grop)(?:ed|ing)? .{0,25}\b(?:bum|butt|buttocks|bottom|breasts?|boobs?|thighs?|ass|arse)\b|\bhands? (?:on|up|down) (?:my|her|his|our) .{0,20}\b(?:bum|butt|breasts?|chest|thighs?|legs?|knees?|skirt|bottom|ass|waist)\b/,
   // Santé, hygiène

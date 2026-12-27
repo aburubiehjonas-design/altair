@@ -1,4 +1,5 @@
 /** v0.801 : annuaire et fiches de poste, règles pures (téléphones, rapprochements, modèles). */
+import { telHref } from "@/lib/contact";
 import { describe, expect, it } from "vitest";
 import { PDFDocument } from "pdf-lib";
 import {
@@ -6,7 +7,6 @@ import {
   addressGaps,
   companyKey,
   formatPhone,
-  telHref,
   tradeFromApe,
   tradeOf,
 } from "@/lib/administratif/directory";
@@ -37,7 +37,7 @@ describe("annuaire", () => {
     expect(formatPhone("+33 0142680000")).toBe("01 42 68 00 00");
     expect(formatPhone("0032 2 555 12 12")).toBe("0032 2 555 12 12");
     expect(formatPhone("112")).toBe("112");
-    expect(telHref("01 99 00 45 10")).toBe("tel:0199004510");
+    expect(telHref("01 99 00 45 10")).toBe("tel:+33199004510");
   });
   it("rapproche deux écritures d'une même société et devine le métier depuis le code APE", () => {
     expect(companyKey("SARL Froid Démo")).toBe(companyKey("froid demo"));

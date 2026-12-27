@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useClientValue } from "@/lib/react/use-client-value";
 import { Flashlight, ScanBarcode, X } from "lucide-react";
 import { BarcodeError, expandUpcE, normalizeBarcode } from "@/lib/stock/barcode";
+import { lireGs1, type Gs1 } from "@/lib/stock/gs1";
 
 type Detector = { detect: (src: HTMLVideoElement) => Promise<{ rawValue: string; format?: string }[]> };
 type DetectorCtor = new (o: { formats: string[] }) => Detector;
@@ -32,9 +33,12 @@ async function detectorCtor(): Promise<DetectorCtor | null> {
  */
 export function BarcodeScan({
   onCode,
+  onGs1,
   label = "Scanner un code-barres",
 }: {
   onCode: (code: string) => void;
+  /** Étiquette d'un carton (produit, date limite, lot). Sans lui, seul le code du produit est transmis à `onCode`. */
+  onGs1?: (lu: Gs1) => void;
   label?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -50,12 +54,26 @@ export function BarcodeScan({
   const video = useRef<HTMLVideoElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const cb = useRef(onCode);
+  /** Transmet l'étiquette de carton lue ; faux si ce n'en est pas une, ou si l'écran n'a que faire d'un lot seul. */
+  const carton = (raw: string) => {
+    const lu = lireGs1(raw);
+    if (!lu || (!onGs1 && !lu.gtin)) return false;
+    setOpen(false);
+    if (onGs1) onGs1(lu);
+    else onCode(lu.gtin!);
+    return true;
+  };
+  const cb = useRef({ onCode, carton });
   useEffect(() => {
-    cb.current = onCode;
-  }, [onCode]);
+    cb.current = { onCode, carton };
+  });
 
   const submit = (raw: string) => {
+    if (carton(raw)) {
+      setError(null);
+      setTyped("");
+      return;
+    }
     try {
       const code = normalizeBarcode(raw);
       if (!code) {
@@ -95,7 +113,7 @@ export function BarcodeScan({
         input.current?.focus();
         return;
       }
-      const detector = new Ctor({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "itf"] });
+      const detector = new Ctor({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "itf", "code_128", "data_matrix"] });
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
         // Fermé pendant la demande d'autorisation : la caméra s'allumait quand même, et restait allumée.
@@ -114,7 +132,13 @@ export function BarcodeScan({
           if (stopped || !video.current) return;
           try {
             const found = await detector.detect(video.current);
-            const hit = found[0];
+            // Un carton porte souvent les deux : l'étiquette GS1 dit aussi le lot et la date.
+            const logistique = found.filter((x) => x.format === "code_128" || x.format === "data_matrix");
+            if (logistique.some((x) => cb.current.carton(x.rawValue))) {
+              stopped = true;
+              return;
+            }
+            const hit = found.find((x) => !logistique.includes(x));
             const raw = hit?.format === "upc_e" ? (expandUpcE(hit.rawValue) ?? hit.rawValue) : hit?.rawValue;
             if (raw) {
               try {
@@ -122,7 +146,7 @@ export function BarcodeScan({
                 if (c) {
                   stopped = true;
                   setOpen(false);
-                  cb.current(c);
+                  cb.current.onCode(c);
                   return;
                 }
               } catch {

@@ -13,6 +13,7 @@ import { travailleAu } from "@/lib/ialtair/regles";
 import { lirePeriode, nomJour, type PeriodeLue } from "@/lib/ialtair/periode";
 import { chiffre, heures, valeur, type Bloc } from "@/lib/ialtair/reponse";
 import { addDaysIso, monthOf, weekOf } from "@/lib/reports/period";
+import { workRegime } from "@/lib/team/heures-legales";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { getWeek } from "@/lib/services/team/planning-semaine";
 import { suggestReplacements } from "@/lib/services/team/planning-remplacant";
@@ -106,6 +107,75 @@ export async function alertesPlanning(d: Demande): Promise<Bloc> {
         }
       : {}),
     aSavoir: ["Contrôle des horaires prévus, et non des pointages."],
+    liens: [lienSite(d, "/planning", "Voir le planning")],
+  });
+}
+
+/** « Qui a encore des heures à faire cette semaine ? » : heures prévues au planning, face aux heures dues par le contrat. */
+export async function heuresPrevuesEtContrat(d: Demande): Promise<Bloc> {
+  const semaine = weekOf((d.periode ?? lirePeriode("cette semaine", d.today)!).entiere.from);
+  const p: PeriodeLue = {
+    nature: "semaine",
+    period: semaine,
+    entiere: semaine,
+    enCours: false,
+    dit: "la semaine",
+    parDefaut: d.periode === null,
+  };
+  const vues = await Promise.all(d.sites.slice(0, SITES_MAX).map((s) => getWeek(d.ctx, s.id, semaine.from)));
+  // Une personne prêtée a des horaires dans deux adresses : ses heures s'ajoutent, son contrat ne compte qu'une fois.
+  const gens = new Map<string, { nom: string; minutes: number; dues: number | null }>();
+  for (const r of vues.flatMap((w) => w.rows)) {
+    if (workRegime(r.contract) !== "heures") continue;
+    const deja = gens.get(r.employee.id);
+    gens.set(r.employee.id, {
+      nom: `${r.employee.firstName} ${r.employee.lastName}`.trim(),
+      minutes: (deja?.minutes ?? 0) + r.minutes,
+      dues: deja?.dues ?? r.dueMinutes,
+    });
+  }
+  const tous = [...gens.values()];
+  const connus = tous.flatMap((g) => (g.dues === null ? [] : [{ ...g, ecart: g.minutes - g.dues }]));
+  const manque = connus.filter((g) => g.ecart < 0).sort((a, b) => a.ecart - b.ecart);
+  const plus = connus.filter((g) => g.ecart > 0).length;
+  const poses = vues.some((w) => w.shiftCount > 0);
+  const sansContrat = tous.length - connus.length;
+  return blocChiffres("equipe_jour", d, p, {
+    titre: "Heures prévues et contrat",
+    texte: !poses
+      ? "Aucun horaire n'est posé cette semaine-là : tout le monde a encore ses heures à faire."
+      : !connus.length
+        ? "Je ne peux pas comparer : aucun contrat n'indique d'heures par semaine."
+        : manque.length
+          ? `${pluriel(manque.length, "personne a moins d'heures prévues que son contrat", "personnes ont moins d'heures prévues que leur contrat")}. Le plus grand écart : ${manque[0]!.nom}, il manque ${heures(-manque[0]!.ecart)}.`
+          : "Personne n'a moins d'heures prévues que son contrat.",
+    points:
+      poses && plus ? [`${pluriel(plus, "personne dépasse", "personnes dépassent")} les heures de leur contrat.`] : [],
+    chiffres: [],
+    certitude: !poses || !connus.length ? "absente" : sansContrat ? "partielle" : "sure",
+    sources: ["Planning, contrats et absences"],
+    ...(poses && connus.length
+      ? {
+          tableau: {
+            colonnes: ["Personne", "Prévu", "Au contrat", "Écart"],
+            nombres: [1, 2, 3],
+            lignes: connus
+              .toSorted((a, b) => a.ecart - b.ecart)
+              .slice(0, 40)
+              .map((g) => [
+                g.nom,
+                heures(g.minutes),
+                heures(g.dues!),
+                g.ecart === 0 ? "0 h" : `${g.ecart < 0 ? "−" : "+"}${heures(Math.abs(g.ecart))}`,
+              ]),
+            ...(connus.length > 40 ? { reste: `${connus.length - 40} autres personnes.` } : {}),
+          },
+        }
+      : {}),
+    aSavoir: [
+      "Heures du contrat, moins les congés et les arrêts notés cette semaine. Je compte les horaires prévus, et non les pointages.",
+      ...(sansContrat ? [`${pluriel(sansContrat, "personne")} sans heures connues au contrat : non comparée.`] : []),
+    ],
     liens: [lienSite(d, "/planning", "Voir le planning")],
   });
 }
@@ -372,7 +442,7 @@ export async function coutMoyen(d: Demande): Promise<Bloc> {
     titre: "Coût moyen d'un salarié",
     texte: connu
       ? `Une personne vous coûte ${valeur(f)} en moyenne, charges comprises : ${valeur(cout)} pour ${pluriel(presents, "personne")}.`
-      : "Je ne peux pas le calculer : il manque le coût du personnel ou les heures de la période.",
+      : "Je ne peux pas le calculer : il manque le coût du personnel ou les heures de la période. Avec un salaire, je peux : écrivez par exemple « Combien coûte un salarié à 2 500 € brut ? ».",
     chiffres: connu ? [{ figure: f }, { figure: cout }] : [],
     certitude: connu ? "partielle" : "absente",
     aSavoir: [

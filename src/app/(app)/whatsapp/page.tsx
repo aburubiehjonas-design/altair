@@ -3,17 +3,20 @@ import { headers } from "next/headers";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { publicOrigin } from "@/lib/http/public-origin";
-import { getOnlineSettings } from "@/lib/services/reservations/online-booking";
+import { announcementBookingLink } from "@/lib/services/reservations/booking-channels";
 import { getWhatsapp, whatsappContacts } from "@/lib/services/marketing/whatsapp";
 import { formatPhone } from "@/lib/contact";
+import { dateFr } from "@/lib/format/premier-du-mois";
 import { ActionForm } from "@/components/ui/action-form";
-import { Card, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
+import { Alert, Card, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { contactAction } from "./actions";
 import { Composer } from "./composer";
 
 export const metadata: Metadata = { title: "WhatsApp" };
+const jourMois = dateFr({ day: "numeric", month: "long", timeZone: "UTC" });
+const jour = (iso: string) => jourMois.format(new Date(`${iso}T12:00:00Z`));
 const H2 = ({ children }: { children: React.ReactNode }) => (
   <h2 className="mb-2 text-lead font-bold tracking-[-0.02em] text-fg">{children}</h2>
 );
@@ -33,8 +36,7 @@ export default async function WhatsappPage({
   const wa = await getWhatsapp(s.ctx, est.id);
   const canList = hasPermission(s.ctx, "customers.view");
   const contacts = canList ? await whatsappContacts(s.ctx, est.id) : [];
-  const online = hasPermission(s.ctx, "reservations.view") ? await getOnlineSettings(s.ctx, est.id) : null;
-  const bookingUrl = online?.enabled && online.token ? `${origin}/reserver/${online.token}` : null;
+  const bookingUrl = await announcementBookingLink(s.ctx, est.id, origin);
   return (
     <>
       <PageHeader
@@ -51,6 +53,20 @@ export default async function WhatsappPage({
               <b className="num">{wa.audience}</b> {wa.audience >= 2 ? "clients" : "client"} d&apos;accord pour recevoir
               vos nouvelles sur WhatsApp (case cochée en réservant).
             </p>
+            {wa.away && (
+              <div className="mb-3" data-wa-closed>
+                <Alert
+                  tone="warning"
+                  title={
+                    wa.away.now
+                      ? `Le restaurant est fermé jusqu'au ${jour(wa.away.to)}`
+                      : `Le restaurant ferme du ${jour(wa.away.from)} au ${jour(wa.away.to)}`
+                  }
+                >
+                  Si votre annonce invite à venir, dites la date de réouverture ou envoyez-la plus tard.
+                </Alert>
+              </div>
+            )}
             <Composer initial="" bookingUrl={bookingUrl} />
             <p className="mt-3 text-xs text-muted">
               WhatsApp s&apos;ouvre avec le message prêt : envoyez-le à votre chaîne, à une liste de diffusion ou à vos

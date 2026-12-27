@@ -680,7 +680,7 @@ export async function decideAbsenceRequest(
             accepted: accept,
             note: decisionNote,
             keptDays,
-            link: `${cfg.appUrl}/mon-planning/absences`,
+            link: null,
             sender: cfg.senderName,
           }),
         },

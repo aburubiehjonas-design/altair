@@ -24,7 +24,7 @@ import {
   type GooglePostSource,
 } from "@/lib/google-posts/rules";
 import { findForbiddenWords } from "@/lib/reputation/rules";
-import { parisDay, parisInstant, addDaysIso } from "@/lib/social/rules";
+import { parisDay, parisInstant, addDaysIso, isHHMM } from "@/lib/social/rules";
 import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
 import { settleNotifications } from "@/lib/services/core/notification-center";
@@ -229,17 +229,23 @@ async function suggest(
   }
 }
 
-/** Faits datés d'une actualité dont le jour est passé (menu du jour, fermeture, moment de l'année, fin d'événement). */
+/**
+ * Faits datés d'une actualité dont le jour est passé (menu du jour, fermeture, moment de l'année), événement ou offre fini :
+ * à son heure de fin quand elle est écrite. « Brunch jusqu'à 14 h » partait encore à 18 h le jour même (C21-240).
+ */
 export function outdatedFacts(
-  p: { facts: unknown; eventEndDate: string | null; topicType: string },
-  today: string,
+  p: { facts: unknown; eventEndDate: string | null; eventEndTime?: string | null; topicType: string },
+  at: Date,
 ): boolean {
+  const today = parisDay(at);
   const f = p.facts as PostFacts | null;
   if (f?.source === "menu_du_jour" || f?.source === "horaires") {
     if (((f.source === "horaires" && f.until) || f.day) < today) return true;
   }
   if (f?.source === "saison" && f.moment?.day && f.moment.day < today) return true;
-  return (p.topicType === "EVENT" || p.topicType === "OFFER") && !!p.eventEndDate && p.eventEndDate < today;
+  if ((p.topicType !== "EVENT" && p.topicType !== "OFFER") || !p.eventEndDate) return false;
+  if (p.eventEndDate !== today || !p.eventEndTime || !isHHMM(p.eventEndTime)) return p.eventEndDate < today;
+  return parisInstant(p.eventEndDate, p.eventEndTime) <= at;
 }
 
 /**
@@ -254,7 +260,6 @@ export async function expireGoogleDrafts(
   dbx: DB = defaultDb,
   suite?: ReturnType<typeof chacun>,
 ): Promise<number> {
-  const today = parisDay(now);
   const rows = await dbx
     .select({
       id: P.id,
@@ -266,6 +271,7 @@ export async function expireGoogleDrafts(
       scheduledFor: P.scheduledFor,
       facts: P.facts,
       eventEndDate: P.eventEndDate,
+      eventEndTime: P.eventEndTime,
       topicType: P.topicType,
     })
     .from(P)
@@ -284,7 +290,7 @@ export async function expireGoogleDrafts(
   for (const p of rows) {
     const tooLate = now.getTime() - p.scheduledFor.getTime() > MAX_LATE_HOURS * 3_600_000;
     const unread = p.status === "brouillon" && p.lastError === null;
-    if (!unread && !tooLate && !outdatedFacts(p, today)) continue;
+    if (!unread && !tooLate && !outdatedFacts(p, now)) continue;
     const list = byEst.get(p.establishmentId) ?? [];
     list.push({
       id: p.id,
@@ -299,7 +305,7 @@ export async function expireGoogleDrafts(
           ? p.lastError // refusée par Google, droits retirés… : la vraie cause reste lisible
           : tooLate
             ? `Non publiée dans les ${MAX_LATE_HOURS} h suivant son créneau : expirée pour ne pas publier un contenu périmé.`
-            : "Le jour de cette actualité est passé : expirée pour ne pas publier un contenu périmé.",
+            : "Le jour ou l'heure de cette actualité est passé : expirée pour ne pas publier un contenu périmé.",
     });
     byEst.set(p.establishmentId, list);
   }
@@ -346,7 +352,7 @@ export async function expireGoogleDrafts(
             establishmentId,
             `${toTell} actualité${toTell > 1 ? "s" : ""} Google non publiée${toTell > 1 ? "s" : ""} à temps`,
             `Google n'a pas pu ${toTell > 1 ? "les recevoir à leur heure" : "la recevoir à son heure"} (accès en attente ou erreur) : ${toTell > 1 ? "elles ont" : "elle a"} expiré pour ne pas publier un contenu périmé.`,
-            "/reputation/actualites",
+            "/reputation/actualites#non-publiees",
           );
         return n;
       });

@@ -3,11 +3,20 @@
  * sinon prévues), dans tous les restaurants de la société. Lecture seule ; règles dans `lib/team/holiday-rights.ts`.
  */
 import { and, asc, eq, gte, inArray, lt } from "drizzle-orm";
-import { schema, type DB } from "@/lib/db/pool";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { chooseDayMinutes, dayNightMinutes } from "@/lib/team/day-hours";
-import { hcrHolidays, holidayYears, nightYear, type HolidayYear, type NightYear } from "@/lib/team/holiday-rights";
-import { mondayOf, weekDates } from "@/lib/team/planning";
+import {
+  hcrHolidays,
+  holidayYears,
+  isNightWorker,
+  NIGHT_LOOKBACK_DAYS,
+  nightYear,
+  type HolidayYear,
+  type NightYear,
+} from "@/lib/team/holiday-rights";
+import { nightChangesVisit } from "@/lib/team/medical-visit";
+import { addDays, mondayOf, weekDates } from "@/lib/team/planning";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 
 type Contract = Pick<
@@ -158,4 +167,39 @@ export async function nightRights(
     absences,
     today,
   });
+}
+
+/**
+ * Travailleurs de nuit parmi ces salariés, pour l'échéance de leur visite médicale (C02-265). Leurs heures ne sont lues que si la
+ * réponse peut changer cette échéance, avant `before` quand il est donné.
+ */
+export async function nightWorkersForVisits(
+  ctx: AccessContext,
+  people: readonly Pick<
+    typeof schema.employees.$inferSelect,
+    "id" | "medicalVisitDate" | "reinforcedMedical" | "disability"
+  >[],
+  today: string,
+  before?: string,
+  dbx: DB = defaultDb,
+): Promise<ReadonlySet<string>> {
+  assertPermission(ctx, "team.sensitive");
+  const ids = people
+    .filter((e) =>
+      nightChangesVisit(
+        { last: e.medicalVisitDate, reinforced: e.reinforcedMedical, disability: e.disability },
+        before,
+      ),
+    )
+    .map((e) => e.id);
+  if (!ids.length) return new Set();
+  const hours = await workedDays(ctx, ids, today, { from: addDays(today, -NIGHT_LOOKBACK_DAYS) }, dbx);
+  return new Set(
+    ids.filter((id) =>
+      isNightWorker(
+        [...(hours.get(id) ?? [])].map(([date, h]) => ({ date, ...h })),
+        today,
+      ),
+    ),
+  );
 }

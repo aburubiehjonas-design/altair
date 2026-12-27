@@ -236,6 +236,13 @@ describe("état d'une pièce", () => {
   it("équipe : sans salarié, sans objet", () => {
     expect(teamVerdict([], ["dpae"]).state).toBe("na");
   });
+  it("équipe : les salariés à vérifier sont dits même quand un autre manque (C11-154)", () => {
+    const rows = (["manquant", "alerte", "alerte", "ok"] as const).map((status) => ({
+      filed: [],
+      pieces: [{ code: "visite" as const, status, detail: "" }],
+    }));
+    expect(teamVerdict(rows as never, ["visite"]).detail).toBe("1 salarié sur 4, 1 manquant, 2 à vérifier");
+  });
   it("équipe : « Voir » seulement s'il y a un fichier rangé (C11-095)", () => {
     const row = (code: "dpae" | "titre" | "contrat", status: "ok" | "alerte", filed: string[]) => ({
       filed,
@@ -415,6 +422,12 @@ describe("lecture d'un document déposé", () => {
         "STATUTS mis à jour\nDurée de la société : 99 ans à compter de l'immatriculation, soit jusqu'au 11/03/2118\nFait à Paris, le 02/03/2024",
       ),
     ).toEqual(["statuts", "2024-03-02", null]);
+    // Début puis fin, dans la même phrase (CA05-08).
+    expect(
+      read(
+        "Extrait Kbis\nDurée de la société : 99 ans à compter du 12/03/2019, soit jusqu'au 11/03/2118\nExtrait délivré le 14/12/2026",
+      ),
+    ).toEqual(["kbis", "2026-12-14", null]);
     expect(read("Bail commercial. Durée du bail : jusqu'au 30/06/2031")).toEqual(["bail", null, "2031-06-30"]);
   });
 

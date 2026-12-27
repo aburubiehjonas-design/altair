@@ -187,7 +187,7 @@ async function prixCharge(
   return blocChiffres(paie ? "personnel" : libelle === MARCHANDISES[1] ? "achats" : "charges", d, p, {
     titre: `${nom.charAt(0).toUpperCase()}${nom.slice(1)} : ${c.sens > 0 ? "+" : "−"}${nombreFr(c.pct)} %`,
     texte: connu
-      ? `${formatEUR(ecart)} HT de ${c.sens > 0 ? "plus" : "moins"} à payer sur la même durée : ${plusieurs ? `${nom} ont coûté` : "cette charge a coûté"} ${formatEUR(total)} HT.`
+      ? `${formatEUR(ecart)} HT de ${c.sens > 0 ? "plus" : "moins"} à payer sur la même durée : ${plusieurs ? `${nom} ont coûté` : "cette charge a coûté"} ${formatEUR(total)} HT.${nbJours(p.period) >= 365 ? ` Soit ${formatEUR(ecart.div(12).round())} HT par mois en moyenne.` : ""}`
       : `Aucune charge « ${nom} » n'est connue sur cette période.`,
     chiffres: [],
     certitude: connu ? "partielle" : "absente",

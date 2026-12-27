@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { lotDuCode } from "@/lib/stock/gs1";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { receptionChoices } from "@/lib/services/haccp/haccp-livraisons-lecture";
@@ -40,7 +41,7 @@ export default async function TracePage({
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const canRecord = hasPermission(s.ctx, "haccp.record"),
     canManage = hasPermission(s.ctx, "haccp.manage");
-  const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 80) : "";
+  const q = typeof sp.q === "string" ? lotDuCode(sp.q.trim()).slice(0, 80) : "";
   const today = todayParis();
   const period = { from: minus(today, q ? 3 * 365 : 30), to: today };
   const completerId = typeof sp.completer === "string" ? sp.completer : null;

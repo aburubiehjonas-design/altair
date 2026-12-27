@@ -16,6 +16,7 @@ import { MODULE_PAGES, searchPages } from "@/lib/search/pages";
 import { SPLIT_NOTICE, isQuestion } from "@/lib/search/phrase";
 import { peutDemander } from "@/lib/ialtair/droits";
 import { helpGroup, missingAnswer } from "@/lib/help";
+import { enFrancais, motFrancais } from "@/lib/search/autres-langues";
 import { emergencyFor } from "@/lib/search/secours";
 import { EmergencyNotice } from "@/components/emergency-notice";
 import { guidesOf } from "@/lib/help/access";
@@ -63,22 +64,25 @@ export default async function SearchPage({
     family ? [] : guidesOf(s),
   ]);
   const q = found.q;
+  // « Payslip » : les pages se cherchent avec le mot français, les fiches avec le mot tapé.
+  const french = family ? null : enFrancais(q);
+  const words = french ?? q;
   // Audit 100/100 C-12 : les pages du menu de ce compte d'abord (même calcul que le menu : aucune page refusée).
   const central = isCentralPurchasing(s.user);
   const pages = family
     ? null
     : searchPages(
         menu,
-        found.q,
+        words,
         (permission) => hasPermission(s.ctx, permission as Parameters<typeof hasPermission>[1]),
         PAGES_LIMIT,
       );
-  const help = family ? null : helpGroup(found.q, guides);
+  const help = family ? null : helpGroup(words, guides);
   const groups = openSearchGroups(
     family
       ? found.groups
       : [
-          ...withSettings(pages, searchSettings(settingEntries(s), found.q, PAGES_LIMIT), found.groups, found.q),
+          ...withSettings(pages, searchSettings(settingEntries(s), words, PAGES_LIMIT), found.groups, words),
           ...(help ? [help] : []),
         ],
     viewOf(s.org),
@@ -86,16 +90,17 @@ export default async function SearchPage({
   );
   const total = groups.reduce((a, g) => a + g.items.length, 0);
   const more = groups.some((g) => g.more);
-  const suggestion = found.incomplete
-    ? null
-    : await dansLeDelai(
-        suggestionFor(
-          s.ctx,
-          q,
-          todayParis(),
-          groups.filter((g) => g.key !== help?.key),
-        ),
-      ).catch(logged("recherche-proposition", null));
+  const suggestion =
+    found.incomplete || french
+      ? null
+      : await dansLeDelai(
+          suggestionFor(
+            s.ctx,
+            q,
+            todayParis(),
+            groups.filter((g) => g.key !== help?.key),
+          ),
+        ).catch(logged("recherche-proposition", null));
   const didYouMean = suggestion && (
     <span className="mb-2 block text-base text-fg" data-search-suggestion>
       Vouliez-vous dire{" "}
@@ -108,8 +113,8 @@ export default async function SearchPage({
       ?
     </span>
   );
-  const missing = family ? null : missingAnswer(q);
-  const emergency = family ? null : emergencyFor(q);
+  const missing = family ? null : french ? motFrancais(french) : missingAnswer(q);
+  const emergency = family ? null : emergencyFor(words);
   // « Combien j'ai vendu hier ? » : la recherche ouvre une page, IA.LTAIR donne le chiffre.
   const ask = !family && isQuestion(q) && !s.tablet && peutDemander(s.ctx) && (
     <p className="mb-3">

@@ -32,12 +32,12 @@ describe("cases et boutons ronds", () => {
       ["case", "Yes", ""],
       ["case", "Non", ""],
     ]);
-    fillFields(doc, [{ n: "marie", v: "Non" }]);
+    await fillFields(doc, [{ n: "marie", v: "Non" }]);
     expect(states(f)).toEqual(["Off", "Non"]);
     expect(listFields(doc, page).map((x) => x.value)).toEqual(["Non", "Non"]);
-    fillFields(doc, [{ n: "marie", v: "" }]);
+    await fillFields(doc, [{ n: "marie", v: "" }]);
     expect(states(f)).toEqual(["Off", "Off"]);
-    expect(() => fillFields(doc, [{ n: "marie", v: "Peut-être" }])).toThrow(/ce choix n'y est pas/);
+    await expect(fillFields(doc, [{ n: "marie", v: "Peut-être" }])).rejects.toThrow(/ce choix n'y est pas/);
   });
 
   it("boutons ronds : un cadre par choix, un seul coché", async () => {
@@ -47,9 +47,9 @@ describe("cases et boutons ronds", () => {
     r.addOptionToPage("CDD", page, box(80, 300, 14, 14));
     const [cdi, cdd] = listFields(doc, page);
     expect([cdi!.label, cdd!.label]).toEqual(["contrat : CDI", "contrat : CDD"]);
-    fillFields(doc, [{ n: "contrat", v: cdd!.on! }]);
+    await fillFields(doc, [{ n: "contrat", v: cdd!.on! }]);
     expect(r.getSelected()).toBe("CDD");
-    fillFields(doc, [{ n: "contrat", v: cdi!.on! }]);
+    await fillFields(doc, [{ n: "contrat", v: cdi!.on! }]);
     expect(r.getSelected()).toBe("CDI");
     expect(states(r).filter((s) => s !== "Off")).toHaveLength(1);
   });
@@ -64,10 +64,10 @@ describe("cases et boutons ronds", () => {
     const { doc, f } = await yesNo();
     const [a, b] = widgets(f).map((w) => w.getAppearances()!.normal as PDFDict);
     const own = b!.get(N("Non"));
-    fillFields(doc, [{ n: "marie", v: "Non" }]);
+    await fillFields(doc, [{ n: "marie", v: "Non" }]);
     expect((widgets(f)[1]!.getAppearances()!.normal as PDFDict).get(N("Non"))).toBe(own);
     a!.set(N("Yes"), doc.context.register(doc.context.stream("/Tx BMC\nEMC\n")));
-    fillFields(doc, [{ n: "marie", v: "Yes" }]);
+    await fillFields(doc, [{ n: "marie", v: "Yes" }]);
     const now = (widgets(f)[0]!.getAppearances()!.normal as PDFDict).lookup(N("Yes")) as PDFRawStream;
     expect(now.getContentsSize()).toBeGreaterThan(20);
     expect((widgets(f)[1]!.getAppearances()!.normal as PDFDict).get(N("Non"))).toBe(own);
@@ -76,7 +76,7 @@ describe("cases et boutons ronds", () => {
   it("police des signes déclarée quand le champ n'en a pas", async () => {
     const { doc, f, page } = await yesNo();
     for (const h of [f.acroField, ...widgets(f)]) h.dict.set(N("DA"), PDFString.of("0.3 g"));
-    fillFields(doc, [{ n: "marie", v: listFields(doc, page)[0]!.on! }]);
+    await fillFields(doc, [{ n: "marie", v: listFields(doc, page)[0]!.on! }]);
     expect(f.acroField.getDefaultAppearance()).toMatch(/\/ZaDb 0 Tf/);
     const dr = doc.getForm().acroForm.dict.lookup(N("DR"), PDFDict);
     expect(dr.lookup(N("Font"), PDFDict).has(N("ZaDb"))).toBe(true);
@@ -91,8 +91,10 @@ describe("textes et listes", () => {
     t.acroField.dict.set(N("TU"), PDFString.of("Code postal"));
     t.addToPage(page, box(20, 300));
     expect(listFields(doc, page)[0]).toMatchObject({ label: "Code postal", max: 5 });
-    expect(() => fillFields(doc, [{ n: "p1.f05", v: "750011" }])).toThrow(/« Code postal » : 5 caractères au plus/);
-    fillFields(doc, [{ n: "p1.f05", v: "75001" }]);
+    await expect(fillFields(doc, [{ n: "p1.f05", v: "750011" }])).rejects.toThrow(
+      /« Code postal » : 5 caractères au plus/,
+    );
+    await fillFields(doc, [{ n: "p1.f05", v: "75001" }]);
     expect(t.getText()).toBe("75001");
   });
 
@@ -104,7 +106,7 @@ describe("textes et listes", () => {
     d.acroField.setOptions([pair("FR", "France"), pair("IT", "Italie")]);
     d.acroField.dict.set(N("V"), PDFString.of("FR"));
     expect(listFields(doc, page)[0]).toMatchObject({ value: "France", choices: ["France", "Italie"] });
-    fillFields(doc, [{ n: "pays", v: "Italie" }]);
+    await fillFields(doc, [{ n: "pays", v: "Italie" }]);
     expect(d.getSelected()).toEqual(["IT"]);
     expect(listFields(doc, page)[0]!.value).toBe("Italie");
   });
@@ -114,7 +116,7 @@ describe("textes et listes", () => {
     const l = form.createOptionList("jours");
     l.addOptions(["Lundi", "Mardi", "Jeudi"]);
     l.addToPage(page, box(20, 200, 100, 80));
-    fillFields(doc, [{ n: "jours", v: "Mardi" }]);
+    await fillFields(doc, [{ n: "jours", v: "Mardi" }]);
     expect(listFields(doc, page)[0]).toMatchObject({ kind: "liste", value: "Mardi" });
     l.enableMultiselect();
     l.select(["Lundi", "Jeudi"]);
@@ -136,7 +138,7 @@ describe("textes et listes", () => {
     t.enableRichFormatting();
     t.acroField.dict.set(N("RV"), PDFString.of("<p>ancien</p>"));
     expect(listFields(doc, page)[0]!.value).toBe("");
-    fillFields(doc, [{ n: "note", v: "neuf" }]);
+    await fillFields(doc, [{ n: "note", v: "neuf" }]);
     expect(t.getText()).toBe("neuf");
     expect(t.acroField.dict.has(N("RV"))).toBe(false);
   });

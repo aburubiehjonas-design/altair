@@ -158,8 +158,8 @@ describe("messages envoyés", () => {
     const at = new Date("2026-12-27T09:00:00Z");
     const base = { firstName: "Léa", title: "Avenant", organization: "Le Bistrot", sender: "Le Bistrot" };
     for (const { text } of [
-      signatureReminderMail({ ...base, link: "https://exemple.test/s", expiresAt: at }),
-      signatureDoneMail({ ...base, signedAt: at, forEmployer: false, employee: "Léa" }),
+      signatureReminderMail({ ...base, space: true, link: "https://exemple.test/s", expiresAt: at }),
+      signatureDoneMail({ ...base, space: true, signedAt: at, forEmployer: false, employee: "Léa" }),
     ]) {
       expect(text).toContain("onglet Documents");
       expect(text).not.toContain("Mon profil");

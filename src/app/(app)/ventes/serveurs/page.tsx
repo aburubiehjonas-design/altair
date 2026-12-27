@@ -66,7 +66,7 @@ export default async function ServersPage({
     );
   }
   const sp = await searchParams;
-  const scope = await loadScope(s.ctx, sp);
+  const scope = await loadScope(s.ctx, sp, { salesDays: true });
   const d = await getServerProductivity(s.ctx, scope.establishmentIds, scope.period).catch((e: unknown) => {
     if (e instanceof SalesVolumeError) return e;
     throw e;

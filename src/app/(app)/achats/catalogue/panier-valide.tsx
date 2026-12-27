@@ -1,5 +1,6 @@
 "use client";
 
+import { telHref } from "@/lib/contact";
 import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 
@@ -110,7 +111,7 @@ export function CartDone({ s, kept, addedMeanwhile }: { s: CartState; kept: stri
                 )}
                 {r.supplierPhone && (
                   <a
-                    href={`tel:${r.supplierPhone.replace(/\(0\)/, "").replace(/[^\d+]/g, "")}`}
+                    href={telHref(r.supplierPhone)}
                     className="inline-flex h-10 items-center gap-1.5 rounded-btn bg-accent px-3 text-sm font-semibold text-white"
                   >
                     <Phone className="h-4 w-4" aria-hidden /> Appeler

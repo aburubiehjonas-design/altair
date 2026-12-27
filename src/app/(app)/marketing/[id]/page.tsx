@@ -125,6 +125,17 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
           </Alert>
         </div>
       )}
+      {manage && c.bookingClosed && (
+        <div className="mb-4" data-campaign-booking-closed>
+          <Alert tone="warning" title="La réservation en ligne est fermée">
+            Le lien « Réserver » de cette newsletter mène à une page fermée.{" "}
+            <Link href={`/reservations-google?e=${c.establishmentId}`} className="underline">
+              Rouvrez-la
+            </Link>{" "}
+            ou retirez le lien avant l&apos;envoi.
+          </Alert>
+        </div>
+      )}
       <div className="grid items-start gap-6 xl:grid-cols-[1fr_380px]">
         <Card className="min-w-0">
           <h2 className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">
@@ -141,14 +152,14 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
           <p className="whitespace-pre-line text-sm" data-preview>
             {c.preview}
           </p>
-          {c.smsText && (
+          {c.sms && (
             <div className="mt-4 border-t border-border pt-3" data-sms>
               <h2 className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">
-                Version SMS ({[...personalize(c.smsText, "Camille", c.establishment)].length} caractères,{" "}
-                {smsParts(personalize(c.smsText, "Camille", c.establishment))} SMS)
+                Version SMS ({[...personalize(c.sms, "Camille", c.establishment)].length} caractères,{" "}
+                {smsParts(personalize(c.sms, "Camille", c.establishment))} SMS)
               </h2>
               <p className="whitespace-pre-line text-sm" data-sms-preview>
-                {personalize(c.smsText, "Camille", c.establishment)}
+                {personalize(c.sms, "Camille", c.establishment)}
               </p>
               {manage && (
                 <p className="mt-2 text-sm">
