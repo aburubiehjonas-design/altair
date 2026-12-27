@@ -128,6 +128,7 @@ async function firstPricesInWindow(
     .where(
       and(
         eq(schema.catalogPriceChanges.organizationId, ctx.organizationId),
+        gt(schema.catalogPriceChanges.newPriceHt, "0"),
         gt(schema.catalogPriceChanges.effectiveDate, start),
         lte(schema.catalogPriceChanges.effectiveDate, today),
         inArray(schema.catalogPriceChanges.itemId, itemIds),

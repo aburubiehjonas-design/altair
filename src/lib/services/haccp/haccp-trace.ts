@@ -646,7 +646,7 @@ export async function startProductTemperature(
 export async function finishProductTemperature(
   ctx: AccessContext,
   input: { id: string; temperature: string; correctiveAction?: string | null; comment?: string | null },
-  now: Date = new Date(),
+  mesureLe: Date = new Date(),
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "haccp.record");
@@ -663,6 +663,8 @@ export async function finishProductTemperature(
   if (!r) throw new HaccpError("Contrôle introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
   if (r.status !== "en_cours" || r.cancelledAt) throw new HaccpError("Ce contrôle est déjà terminé.");
+  // Heure de mesure donnée par l'appareil : avant le départ du produit, elle est fausse, celle du serveur compte.
+  const now = mesureLe < r.startAt ? new Date() : mesureLe;
   // Refroidissement rapide : courbe complète (points intermédiaires, sortie de zone de danger), v0.319.
   if (r.kind === "refroidissement") return finishCooling(ctx, input, now, dbx);
   const t = temp(input.temperature);

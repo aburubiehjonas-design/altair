@@ -4,6 +4,7 @@ import {
   DUERP_TEMPLATE,
   HAZARDS,
   actionLate,
+  duerpChanges,
   duerpState,
   nextToEvaluate,
   riskPriority,
@@ -48,5 +49,69 @@ describe("DUERP : règles (v0.93)", () => {
     expect(DUERP_DISCLAIMER).toMatch(/à valider par un professionnel/);
     const all = JSON.stringify(DUERP_TEMPLATE).toLowerCase();
     expect(all).not.toMatch(/amende|sanction|€|\ban\b|annuel|obligatoire/);
+  });
+});
+
+describe("DUERP : ce qui change depuis la dernière version (C06-209)", () => {
+  const risk = (situation: string, o: Record<string, unknown> = {}) => ({
+    hazard: "chute",
+    situation,
+    existingMeasures: null,
+    gravity: null,
+    probability: null,
+    plannedAction: null,
+    actionOwner: null,
+    actionDue: null,
+    actionStatus: null,
+    ...o,
+  });
+  const unit = (name: string, risks: ReturnType<typeof risk>[], headcount: number | null = null) => ({
+    name,
+    description: null,
+    headcount,
+    risks,
+  });
+
+  it("même contenu, même dans un autre ordre : rien ne change", () => {
+    const a = risk("Sol mouillé"),
+      b = risk("Escalier", { gravity: 2, probability: 2 });
+    expect(duerpChanges([unit("Cuisine", [a, b])], [unit("Cuisine", [b, a])])).toEqual([]);
+    // Deux risques écrits pareil se comparent un à un.
+    expect(duerpChanges([unit("Cuisine", [a, a])], [unit("Cuisine", [a])])).toMatchObject([{ kind: "retrait" }]);
+  });
+
+  it("ajout, retrait et points modifiés, unité par unité", () => {
+    const before = [unit("Cuisine", [risk("Sol mouillé"), risk("Couteau", { hazard: "coupure" })]), unit("Bar", [])];
+    const after = [
+      unit("Cuisine", [
+        risk("Sol mouillé", { gravity: 3, probability: 2, plannedAction: "Tapis", actionStatus: "a_faire" }),
+        risk("Four", { hazard: "brulure" }),
+      ]),
+      unit("Terrasse", [risk("Marche")], 2),
+    ];
+    expect(duerpChanges(before, after)).toEqual([
+      {
+        kind: "modification",
+        what: "Cuisine : Sol mouillé",
+        points: ["évaluation", "action", "avancement de l'action"],
+      },
+      { kind: "ajout", what: "Cuisine : Four", points: [] },
+      { kind: "retrait", what: "Cuisine : Couteau", points: [] },
+      { kind: "ajout", what: "Unité Terrasse", points: [] },
+      { kind: "ajout", what: "Terrasse : Marche", points: [] },
+      { kind: "retrait", what: "Unité Bar", points: [] },
+    ]);
+  });
+
+  it("unité renommée et situation réécrite : une modification, pas un retrait et un ajout", () => {
+    expect(
+      duerpChanges(
+        [unit("Bar", [risk("Marche"), risk("Froid", { hazard: "thermique" })])],
+        [unit("Bar et salle", [risk("Marche"), risk("Chambre froide", { hazard: "thermique" })], 3)],
+      ),
+    ).toEqual([
+      { kind: "modification", what: "Unité Bar et salle", points: ["renommée, avant « Bar »", "personnes exposées"] },
+      { kind: "modification", what: "Bar et salle : Chambre froide", points: ["situation réécrite"] },
+    ]);
   });
 });

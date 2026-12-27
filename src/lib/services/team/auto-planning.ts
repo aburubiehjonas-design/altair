@@ -8,13 +8,13 @@ import { allFor } from "@/lib/db/concurrency";
 import { and, asc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, hasPermission, type AccessContext, canReadResult } from "@/lib/auth/permissions";
 import { D } from "@/lib/finance";
 import { objectifEnVigueur } from "@/lib/finance/planning-objectives";
 import { isActiveOn } from "@/lib/team/hr";
 import { workRegime } from "@/lib/team/heures-legales";
 import { addDays, mondayOf, weekDates } from "@/lib/team/planning";
-import { permitCheck } from "@/lib/services/team/planning-semaine";
+import { permitCheck } from "@/lib/services/team/planning-semaine-alertes";
 import { AUTO_HISTORY_WEEKS, proposePlanning, type AutoPlanningResult } from "@/lib/team/auto-planning";
 import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -193,7 +193,7 @@ export async function autoPlanningProposal(
   }
   const labels = new Map<string, string[]>();
   const closed = new Set<string>();
-  const canForecast = hasPermission(ctx, "finance.view");
+  const canForecast = canReadResult(ctx);
   let historyRevenueHt: string | null = null;
   if (canForecast) {
     const f = await calendarForecast(ctx, [establishmentId], { from: monday, to: sunday }, dbx);

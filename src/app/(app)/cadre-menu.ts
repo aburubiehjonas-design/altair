@@ -1,5 +1,6 @@
 /** Menu et onglets d'une page, selon les droits, la société et l'application (voir `layout.tsx`). */
 import type { currentBilling, requirePage } from "@/lib/auth/session";
+import { sansPagesRefusees } from "@/lib/auth/droits-des-pages";
 import { hasPermission } from "@/lib/auth/permissions";
 import { storeAppTabs } from "@/lib/pwa/store-tabs";
 import type { requestDashboardLayout, requestMyEmployee } from "./request-cache";
@@ -35,7 +36,7 @@ export function menuDeLaPage(
   // Compte ALTAIR du fondateur (société de test, audit admin v0.525) : ni pages de restaurant ni suivi des clients, seulement
   // Réglages, et aucun raccourci de restaurant (Résultat, Stock…) dans la barre du bas ; l'administration passe par « Admin ALTAIR » sous le logo, l'aide à un restaurant par « Se connecter ».
   const platformConsole = s.org.isTest && s.user.platformAdmin;
-  const allCategories = categoriesFor(
+  const menuEntier = categoriesFor(
     nav.personal,
     nav.modules,
     (slug) => {
@@ -55,6 +56,7 @@ export function menuDeLaPage(
       },
     },
   );
+  const allCategories = sansPagesRefusees(s.ctx, menuEntier);
   // Application des stores (v0.333, « ALTAIR - HACCP »…) : seulement les pages de son module, et le bouton « Restaurant ».
   const categories = storeApp
     ? allCategories

@@ -10,11 +10,13 @@ import { and, eq, gte, inArray, isNotNull, lte, min, or, sql } from "drizzle-orm
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { allFor } from "@/lib/db/concurrency";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { pluriel } from "@/lib/format/pluriel";
 import { Money, type Figure, type Period } from "@/lib/finance";
 import {
   byFamily,
   bySupplier,
   dashboardPeriods,
+  inPeriod,
   periodCovered,
   topProducts,
   totalIn,
@@ -64,7 +66,13 @@ export async function purchaseDashboard(
         .groupBy(schema.purchaseOrders.establishmentId),
     () =>
       dbx
-        .select({ date: schema.purchaseOrders.receivedDate, lineHt: sql<string>`SUM(${lines.receivedLineHt})::text` })
+        .select({
+          date: schema.purchaseOrders.receivedDate,
+          lineHt: sql<string>`SUM(${lines.receivedLineHt})::text`,
+          // Commandé et reçu à 0 € : prix inconnu, le total ne le compte pas (C03-293).
+          unpriced: sql<number>`(COUNT(*) FILTER (WHERE ${lines.receivedQuantity} > 0 AND ${lines.unitPriceHt} = 0
+            AND COALESCE(${lines.receivedUnitPriceHt}, 0) = 0))::int`,
+        })
         .from(lines)
         .innerJoin(schema.purchaseOrders, eq(schema.purchaseOrders.id, lines.orderId))
         .where(and(receivedLines, between({ from: periods.from, to: today })))
@@ -123,7 +131,7 @@ export async function purchaseDashboard(
   ]);
   // Première réception de chaque établissement : le groupe n'est comparable que depuis la dernière d'entre elles (C03-237).
   const starts = firsts.flatMap((r) => (r.d ? [r.d] : [])).sort();
-  const days: DayTotal[] = dayRows.map((r) => ({ date: r.date!, lineHt: r.lineHt }));
+  const days: DayTotal[] = dayRows.map((r) => ({ date: r.date!, lineHt: r.lineHt, unpriced: r.unpriced }));
   const monthLines: ReceivedLine[] = lineRows.map((r) => ({
     ...r,
     date: r.date!,
@@ -145,7 +153,10 @@ export async function purchaseDashboard(
 }
 
 /** Montant HT des lignes reçues un jour donné. */
-type DayTotal = Pick<ReceivedLine, "date" | "lineHt">;
+type DayTotal = Pick<ReceivedLine, "date" | "lineHt"> & {
+  /** Lignes reçues sans prix connu. */
+  unpriced: number;
+};
 
 function build(
   periods: DashboardPeriods,
@@ -183,6 +194,11 @@ function build(
                 `Période incomplète : première réception dans ALTAIR le ${firstReception.split("-").reverse().join("/")}.`,
               ]
             : [];
+    const unpriced = days.reduce((n, d) => (inPeriod(d.date, p) ? n + d.unpriced : n), 0);
+    if (unpriced && started)
+      warnings.push(
+        `${pluriel(unpriced, "produit reçu", "produits reçus")} sans prix : le total ne ${unpriced > 1 ? "les" : "le"} compte pas.`,
+      );
     return {
       key,
       label,

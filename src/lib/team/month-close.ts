@@ -81,6 +81,9 @@ const feriesSansMinuit = (v: string) =>
     .map((x) => x.replace(/ \(dont [^)]*après minuit\)$/, ""))
     .join(" · ");
 
+/** Mêmes motifs d'absence dans un autre ordre : la même information (C12-169). */
+const sansOrdre = (v: string) => v.split(" · ").sort().join(" · ");
+
 /**
  * Différences entre la version envoyée et les données d'aujourd'hui : ligne par ligne, colonne par colonne. Un salarié
  * apparu ou disparu depuis l'envoi donne une différence sur chaque colonne non vide. `sensitive` false : les montants
@@ -101,6 +104,7 @@ export function diffVariables(sent: readonly VariableRow[], now: readonly Variab
         y = a?.values[f.key] ?? EMPTY;
       // Un mois envoyé avant que les heures après minuit soient précisées n'est pas « modifié » pour autant.
       if (f.key === "feries" && !x.includes("après minuit") && x === feriesSansMinuit(y)) continue;
+      if (f.key === "absences" && sansOrdre(x) === sansOrdre(y)) continue;
       if (x !== y) out.push({ employeeId: id, name, field: f.key, label: f.label, before: x, after: y });
     }
   }
@@ -144,7 +148,7 @@ export type CheckInput = {
   unpaidAdvances?: { month: string; people: { name: string }[] };
   sickness: { name: string; days: number }[];
   entriesWithoutDpae: { id: string; name: string }[];
-  exits: { id: string; name: string; date: string }[];
+  exits: { id: string; name: string; date: string; left?: string }[];
   /** Audit RH v0.631 : extras (CDD d'usage) et jours travaillés dans le trimestre civil (60 au plus en HCR). */
   extrasDays?: { id: string; name: string; days: number }[];
   /** Audit RH v0.631 : heures au-delà de 35 h par semaine depuis le 1er janvier (contingent HCR : 360 h). */
@@ -373,7 +377,7 @@ export function monthChecks(i: CheckInput): MonthCheck[] {
       key: "sorties",
       severity: "bleu",
       title: "Sorties du mois",
-      detail: `${i.exits.map((x) => `${x.name} le ${fr(x.date)}`).join(", ")} : solde de tout compte, certificat de travail et attestation France Travail à préparer`,
+      detail: `${i.exits.map((x) => `${x.name} le ${fr(x.date)}${x.left ? ` (${x.left})` : ""}`).join(", ")} : solde de tout compte, certificat de travail et attestation France Travail à préparer`,
       href: i.exits.length === 1 ? `/equipe/${i.exits[0]!.id}?onglet=contrats` : "/equipe",
       action: "Fiche",
     });

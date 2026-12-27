@@ -15,7 +15,7 @@ import { hasActiveAccount } from "@/lib/services/team/planning-notices";
 import { activeMailConfig, enqueueMail, mailLimitReached, teamMailConfig } from "@/lib/services/core/mail";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
-import { absenceRequestMail, absenceDecisionMail } from "@/lib/mail/messages";
+import { absenceRequestMail, absenceDecisionMail, keptDaysText } from "@/lib/mail/messages";
 import { departmentOf } from "@/lib/forecast/calendar";
 import { contractEndedBefore } from "@/lib/team/hr";
 import { MAX_REQUEST_DAYS, holidaysInLeave } from "@/lib/team/leave-holidays";
@@ -621,6 +621,7 @@ export async function decideAbsenceRequest(
       entityId: r.r.employeeId,
       after: { id, note: decisionNote, ...(accept && opts.holidaysOff ? { holidaysOff: true } : {}) },
     });
+    const keptDays = new Set(kept.map((k) => k.date)).size;
     const cfg = await teamMailConfig(ctx.organizationId, tx);
     const [e] = await tx
       .select({
@@ -638,7 +639,7 @@ export async function decideAbsenceRequest(
         category: "absences",
         kind: "absence_reponse",
         title: `Demande d'absence ${accept ? "acceptée" : "refusée"}`,
-        body: `${describeRequest(r.r)}${decisionNote ? ` · ${decisionNote}` : ""}`,
+        body: `${describeRequest(r.r)}${keptDays ? ` · ${keptDaysText(keptDays)}` : ""}${decisionNote ? ` · ${decisionNote}` : ""}`,
         // Absences de Mon espace : « /moi/profil » renvoyait un compte « Mon planning » à son planning, sans la réponse.
         href: "/mon-planning/absences",
         email: ({ cfg: c }) =>
@@ -647,6 +648,7 @@ export async function decideAbsenceRequest(
             what: describeRequest(r.r),
             accepted: accept,
             note: decisionNote,
+            keptDays,
             link: `${c.appUrl}/mon-planning/absences`,
             sender: c.senderName,
           }),
@@ -669,6 +671,7 @@ export async function decideAbsenceRequest(
             what: describeRequest(r.r),
             accepted: accept,
             note: decisionNote,
+            keptDays,
             link: `${cfg.appUrl}/mon-planning/absences`,
             sender: cfg.senderName,
           }),

@@ -133,6 +133,13 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
     open: sql`select 1 from ${schema.haccpCorrectiveActions} x where x.closed_at is null and ${sameScope(sql`x`)}`,
   },
   {
+    // C01-325 : écart clos sans décision (enregistrement annulé, lot sorti du stock), ou refus auquel l'équipe a répondu.
+    kinds: ["ecart_a_valider"],
+    open: sql`select 1 from ${schema.haccpCorrectiveActions} x where x.closed_at is null and ${sameScope(sql`x`)}
+      and ((x.proposed_at is not null and ${N}.title = left('Écart à valider : ' || x.title, 200))
+        or (x.proposed_at is null and ${N}.title = left('Action refusée : ' || x.title, 200)))`,
+  },
+  {
     // Lien vers une seule actualité (campagne du groupe) : elle seule compte. Même règle pour les publications, en dessous.
     kinds: ["google_post_a_valider"],
     open: sql`select 1 from ${schema.googlePosts} x where x.status in ('brouillon', 'bloque') and ${sameScope(sql`x`)}
@@ -156,7 +163,12 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
     // C16-109 : republiée, annulée ou supprimée depuis. Un lien vers la liste des échecs compte toutes les publications.
     // Accès retiré par Facebook (tour 72) : réglé quand la page de ce restaurant est de nouveau reliée, ou déliée exprès.
     kinds: ["social_echec"],
+    // Instagram détaché de la page (tour 80) : réglé une fois un compte retrouvé. Compte remplacé : une information, à lire.
     open: sql`select 1 where case
+      when ${HREF} like '/administration/connexions?instagram=change%' then true
+      when ${HREF} like '/administration/connexions?instagram=detache%' then exists (
+        select 1 from ${schema.integrationConnections} x where x.provider = ${META_PROVIDER} and x.status = 'connected'
+          and x.public_config->>'igUserId' is null and ${sameScope(sql`x`)})
       when ${HREF} like '/administration/connexions%' then exists (
         select 1 from ${schema.integrationConnections} x where x.provider = ${META_PROVIDER} and x.status = 'error' and ${sameScope(sql`x`)})
       else exists (
@@ -188,12 +200,16 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
   {
     // Compte Google à relier de nouveau : réglé quand plus aucune liaison Google n'est en erreur.
     // Un avis précis (C16-108) : réglé quand quelqu'un y a répondu depuis l'alerte, ou quand l'avis n'existe plus.
+    // Fiche affichée fermée par Google (tour 81) : réglé dès qu'elle est de nouveau ouverte, ou déliée.
     // C04-255 : actualité corrigée, publiée ou écartée ; réglages enregistrés de nouveau ; réponses en attente reparties.
     kinds: ["avis_alerte", "avis_transmis"],
     open: sql`select 1 where case
       when ${HREF} like '/administration/connexions%' then exists (
         select 1 from ${schema.integrationConnections} x where x.organization_id = ${N}.organization_id
           and x.provider in (${GOOGLE_LISTING_PROVIDER}, ${GOOGLE_ACCOUNT_PROVIDER}) and x.last_error is not null)
+      when ${HREF} like '/marketing-aujourdhui%' then exists (
+        select 1 from ${schema.integrationConnections} x where x.provider = ${GOOGLE_LISTING_PROVIDER} and x.status <> 'disabled'
+          and x.public_config #>> '{insights,info,openStatus}' like 'CLOSED%' and ${sameScope(sql`x`)})
       when ${HREF} ~ '^/reputation/[0-9a-f-]{36}' then exists (
         select 1 from ${schema.reviews} x where x.organization_id = ${N}.organization_id
           and x.id::text = substring(${HREF} from 13 for 36) and (x.replied_at is null or x.replied_at < ${N}.created_at))

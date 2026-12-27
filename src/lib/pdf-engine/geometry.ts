@@ -98,6 +98,26 @@ export function croppedPages(out: string): number[] {
   return cropped;
 }
 
+/** Orientation (1 à 8) écrite dans un bloc EXIF qui commence à `t`. 1 si absente. Règle pure. */
+function exifOrientation(b: Uint8Array, t: number): number {
+  if (t + 8 >= b.length) return 1;
+  const le = b[t] === 0x49;
+  const u16 = (p: number) => (le ? b[p]! | (b[p + 1]! << 8) : (b[p]! << 8) | b[p + 1]!);
+  const u32 = (p: number) => (le ? u16(p) + u16(p + 2) * 65536 : u16(p) * 65536 + u16(p + 2));
+  const ifd = t + u32(t + 4);
+  if (ifd + 2 > b.length) return 1;
+  const n = u16(ifd);
+  for (let k = 0; k < n && ifd + 2 + (k + 1) * 12 <= b.length; k++) {
+    const e = ifd + 2 + k * 12;
+    if (u16(e) !== 0x0112) continue;
+    const v = u16(e + 8);
+    return v >= 1 && v <= 8 ? v : 1;
+  }
+  return 1;
+}
+
+const letters = (b: Uint8Array, at: number, n: number) => String.fromCharCode(...b.subarray(at, at + n));
+
 /** Orientation EXIF d'un JPEG (1 à 8) : une photo de téléphone est souvent rangée couchée. 1 si absente. Règle pure. */
 export function jpegOrientation(b: Uint8Array): number {
   if (b[0] !== 0xff || b[1] !== 0xd8) return 1;
@@ -107,24 +127,46 @@ export function jpegOrientation(b: Uint8Array): number {
     if (marker === 0xda) return 1;
     const len = (b[i + 2]! << 8) | b[i + 3]!;
     if (len < 2) return 1;
-    const t = i + 10;
-    if (marker === 0xe1 && String.fromCharCode(...b.subarray(i + 4, i + 8)) === "Exif" && t + 8 < b.length) {
-      const le = b[t] === 0x49;
-      const u16 = (p: number) => (le ? b[p]! | (b[p + 1]! << 8) : (b[p]! << 8) | b[p + 1]!);
-      const u32 = (p: number) => (le ? u16(p) + u16(p + 2) * 65536 : u16(p) * 65536 + u16(p + 2));
-      const ifd = t + u32(t + 4);
-      if (ifd + 2 > b.length) return 1;
-      const n = u16(ifd);
-      for (let k = 0; k < n && ifd + 2 + (k + 1) * 12 <= b.length; k++) {
-        const e = ifd + 2 + k * 12;
-        if (u16(e) === 0x0112) {
-          const v = u16(e + 8);
-          return v >= 1 && v <= 8 ? v : 1;
-        }
-      }
-      return 1;
-    }
+    if (marker === 0xe1 && letters(b, i + 4, 4) === "Exif" && i + 18 < b.length) return exifOrientation(b, i + 10);
     i += 2 + len;
   }
   return 1;
+}
+
+/**
+ * Orientation EXIF d'un WebP ou d'un PNG, que le décodeur d'images laisse de côté alors que le navigateur la suit : la
+ * photo se voyait droite à l'écran et sortait couchée. 1 si absente. Règle pure.
+ */
+export function blockOrientation(b: Uint8Array): number {
+  const at = exifBlock(b);
+  if (at === null) return 1;
+  const prefix = letters(b, at, 4) === "Exif" ? 6 : 0;
+  return exifOrientation(b.subarray(at + prefix), 0);
+}
+
+/**
+ * WebP dont le bloc EXIF n'est plus reconnu : le décodeur redresse ceux qui suivent la norme et pas les autres, et la photo
+ * serait tournée deux fois. Règle pure.
+ */
+export function webpAsStored(b: Uint8Array): Uint8Array {
+  const at = exifBlock(b);
+  if (at === null) return b;
+  const copy = b.slice();
+  copy.fill(0x58, at - 8, at - 4);
+  return copy;
+}
+
+/** Début du contenu EXIF d'un WebP ou d'un PNG, ou `null`. */
+function exifBlock(b: Uint8Array): number | null {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const webp = letters(b, 0, 4) === "RIFF" && letters(b, 8, 4) === "WEBP";
+  if (!webp && letters(b, 1, 3) !== "PNG") return null;
+  for (let at = webp ? 12 : 8; at + 8 <= b.length;) {
+    const size = webp ? v.getUint32(at + 4, true) : v.getUint32(at);
+    const name = letters(b, webp ? at : at + 4, 4);
+    if (name === "EXIF" || name === "eXIf") return at + 8;
+    if (name === "IEND") return null;
+    at += webp ? 8 + size + (size % 2) : 12 + size;
+  }
+  return null;
 }

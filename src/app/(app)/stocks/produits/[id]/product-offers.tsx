@@ -77,7 +77,7 @@ export function ProductOffers({
               className={cn(
                 "scroll-mt-24 rounded-2xl border bg-surface",
                 open === o.id ? "border-accent" : "border-border",
-                o.hiddenAt && "opacity-80",
+                o.hiddenAt && "border-dashed bg-surface-2/40",
               )}
               data-product-offer={o.id}
             >

@@ -54,7 +54,7 @@ export function conclure(
   const noms = sujets.some((x) => SUR_UNE_PERSONNE.has(x)) ? (personnes?.cites.map((e) => e.firstName) ?? []) : [];
   const lus = direRang(
     motsEcrits,
-    direTendance(motsEcrits, direPaiement(motsEcrits, enBref(motsEcrits, blocs.flat()).map(sansRedite))),
+    direTendance(e.suiteLue ?? motsEcrits, direPaiement(motsEcrits, enBref(motsEcrits, blocs.flat()).map(sansRedite))),
   );
   const lueIci = gardes[0] ? lire(textePeriode, gardes[0]) : null;
   const inegales = !!contre && !!lueIci && lueIci.nature !== "jour" && lirePeriode(contre, today)?.nature === "jour";

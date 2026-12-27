@@ -30,6 +30,8 @@ import { editScheduledReply } from "@/lib/services/marketing/avis-auto-actions";
 import { oldReviewsPreview, replyToOldReviews } from "@/lib/services/marketing/avis-auto-anciens";
 import { publishDueReplies } from "@/lib/services/marketing/avis-auto-publication";
 import { seasonalMoments } from "@/lib/google-posts/rules";
+import { marketingToday } from "@/lib/services/marketing/today";
+import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 process.env.GOOGLE_OAUTH_CLIENT_ID = "test-client.apps.googleusercontent.com";
@@ -56,6 +58,7 @@ type GReview = {
 };
 const store = new Map<string, GReview[]>();
 let during: (() => Promise<void>) | null = null; // ce qui arrive pendant que Google répond
+let gbpInfo: Record<string, unknown> | null = null; // fiche telle que Google la rend
 let cutAfterPut = false;
 let puts = 0;
 const res = (status: number, body: unknown): Awaited<ReturnType<GoogleFetcher>> => ({
@@ -84,6 +87,9 @@ const fake: GoogleFetcher = async (url, init) => {
       ],
     });
   }
+  // Infos et chiffres de la fiche : servis seulement aux tests qui en ont besoin.
+  if (gbpInfo && u.pathname === "/v1/locations/10") return res(200, gbpInfo);
+  if (gbpInfo && u.hostname.startsWith("businessprofileperformance")) return res(200, {});
   const m = u.pathname.match(/^\/v4\/(accounts\/1\/locations\/\d+)\/reviews(?:\/([\w-]+))?(\/reply)?$/);
   if (!m) return res(404, {});
   const list = store.get(m[1]!) ?? [];
@@ -157,6 +163,7 @@ beforeEach(async () => {
   });
   store.clear();
   during = null;
+  gbpInfo = null;
   puts = 0;
   await resetTestDatabase();
   A = await makeTenant("Lecture", "owner", ["marketing"]);
@@ -222,6 +229,66 @@ describe("pendant une lecture chez Google", () => {
     };
     await syncGoogleReviews(A.ctx, est, T0, db, fake);
     expect((await listing()).publicConfig).toMatchObject({ insightsRefresh: true });
+  });
+});
+
+describe("ce que Google change tout seul sur la fiche", () => {
+  const info = (status: string, title = "Le Bistrot") => ({
+    title,
+    openInfo: { status },
+    storefrontAddress: { addressLines: ["2 rue Neuve"], postalCode: "69001", locality: "Lyon" },
+  });
+  const read = async (at: Date) => expect((await syncGoogleReviews(A.ctx, est, at, db, fake)).error).toBeNull();
+  const closedAlert = async (at: Date) =>
+    (await marketingToday(A.ctx, est, "2026-12-01", at, db)).alerts.filter((a) => /Google affiche/.test(a.text));
+
+  it("renommée ou déplacée : ALTAIR suit le nom et l'adresse de Google", async () => {
+    gbpInfo = info("OPEN", "Le Nouveau Bistrot");
+    await read(T0);
+    expect((await listing()).publicConfig).toMatchObject({
+      locationName: L10,
+      title: "Le Nouveau Bistrot",
+      address: "2 rue Neuve, 69001 Lyon",
+    });
+  });
+
+  it("infos illisibles ce jour-là : le nom connu reste", async () => {
+    await read(T0);
+    expect((await listing()).publicConfig).toMatchObject({ title: "Ancienne" });
+  });
+
+  it("passée « fermée » : prévenu une seule fois, rappel tant qu'elle l'est, réglé à la réouverture", async () => {
+    gbpInfo = info("OPEN");
+    await read(T0);
+    expect(await bell(/Google affiche/)).toEqual([]);
+    expect(await closedAlert(T0)).toEqual([]);
+
+    gbpInfo = info("CLOSED_PERMANENTLY");
+    const t2 = later(13 * 60);
+    await read(t2);
+    const [n, ...rest] = await bell(/Google affiche « Fermé définitivement » : Le Bistrot/);
+    expect(rest).toEqual([]);
+    expect(n).toMatchObject({ href: `/marketing-aujourdhui?e=${est}`, readAt: null });
+    expect(await closedAlert(t2)).toMatchObject([{ tone: "danger" }]);
+    await settleSolvedAlerts(db);
+    expect((await bell(/Google affiche/))[0]!.readAt).toBeNull();
+
+    await read(later(26 * 60)); // toujours fermée : pas de deuxième alerte
+    expect(await bell(/Google affiche/)).toHaveLength(1);
+
+    gbpInfo = info("OPEN");
+    const t4 = later(39 * 60);
+    await read(t4);
+    expect(await closedAlert(t4)).toEqual([]);
+    await settleSolvedAlerts(db);
+    expect((await bell(/Google affiche/))[0]!.readAt).not.toBeNull();
+  });
+
+  it("déjà fermée le jour de la liaison : montrée sur Aujourd'hui, sans alerte", async () => {
+    gbpInfo = info("CLOSED_TEMPORARILY");
+    await read(T0);
+    expect(await bell(/Google affiche/)).toEqual([]);
+    expect(await closedAlert(T0)).toMatchObject([{ tone: "warning" }]);
   });
 });
 

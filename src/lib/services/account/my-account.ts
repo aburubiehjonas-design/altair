@@ -124,7 +124,7 @@ function choixLisible(categorie: string, canal: string): string {
   return `${sujet}, ${(CHANNELS.find((c) => c.code === canal)?.label ?? "autre").toLocaleLowerCase("fr").replace("altair", "ALTAIR")}`;
 }
 
-/** Copie lisible de ce qu'ALTAIR garde sur le compte lui-même (les données du restaurant ne sont pas les siennes). */
+/** Copie lisible de ce qu'ALTAIR garde sur le compte et, pour un salarié, sur son travail (les données du restaurant ne sont pas les siennes). */
 export async function exportMyAccount(
   userId: string,
   meta: Meta,
@@ -146,7 +146,8 @@ export async function exportMyAccount(
       T = schema.fileDownloads;
     // Chargé à la demande : l'assistant entier, pour une copie demandée rarement.
     const { copieConversations } = await import("@/lib/services/steering/ialtair-conversations");
-    const [members, sessions, devices, pushes, prefs, talks, logs, asks, replies, opinions, vues, fichiers] =
+    const { copieSalarie } = await import("@/lib/services/team/my-data-copy");
+    const [members, sessions, devices, pushes, prefs, talks, logs, asks, replies, opinions, vues, fichiers, travail] =
       await Promise.all([
         dbx
           .select({ role: M.role, since: M.createdAt, org: schema.organizations.name })
@@ -206,6 +207,7 @@ export async function exportMyAccount(
           .where(eq(T.userId, userId))
           .orderBy(desc(T.createdAt))
           .limit(EXPORT_MAX + 1),
+        copieSalarie(userId, EXPORT_MAX, (x) => JOUR_HEURE.format(x), dbx),
       ]);
     await writeAudit(dbx, {
       organizationId: null,
@@ -237,6 +239,7 @@ export async function exportMyAccount(
       ["Compte", "Créé", null, d(u.createdAt)],
       ["Compte", "Mot de passe changé", u.passwordChangedAt ? null : "Jamais", d(u.passwordChangedAt)],
       ["Compte", "Dernière connexion", null, d(u.lastLoginAt)],
+      ...travail,
       ...members.map((m) => ["Accès", m.org, ROLE_LABEL[m.role], d(m.since)]),
       ...sessions.map((x) => ["Connexion ouverte", deviceLabel(x.ua), x.ip, d(x.at)]),
       ...devices.map((x) => ["Appareil connu", x.label, x.lastIp, d(x.lastSeenAt)]),

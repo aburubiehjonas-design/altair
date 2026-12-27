@@ -23,13 +23,21 @@ let calls: string[] = [];
 let n = 0;
 /** Facebook refuse : `reads` dit si la simple lecture de la page est refusée aussi. */
 const meta =
-  (o: { reads: "ok" | "revoked" | "down" }): MetaFetcher =>
+  (o: { reads: "ok" | "revoked" | "down"; ig?: { id: string; username: string } | null }): MetaFetcher =>
   async (url, init) => {
     calls.push(init.method);
+    const ig = o.ig ?? { id: "987654", username: "test" };
     const refused = { error: { message: "Session has expired", code: 190, error_subcode: 460 } };
     const [status, body] =
       init.method === "GET" && o.reads === "ok"
-        ? [200, { name: "Page Test", status_code: "FINISHED" }]
+        ? [
+            200,
+            {
+              name: "Page Test",
+              status_code: "FINISHED",
+              ...(o.ig === null ? {} : { instagram_business_account: ig }),
+            },
+          ]
         : init.method === "GET" && o.reads === "down"
           ? [500, { error: { message: "Service unavailable", code: 2 } }]
           : [400, refused];
@@ -91,11 +99,15 @@ afterAll(async () => {
 
 describe("Accès Meta retiré par Facebook", () => {
   it("relu une fois par jour ; retiré : connexion en erreur et une seule notification, puis reprise toute seule", async () => {
-    expect(await checkMetaAccess(NOW, db, meta({ reads: "ok" }))).toEqual({ revoked: 0, restored: 0 });
+    expect(await checkMetaAccess(NOW, db, meta({ reads: "ok" }))).toEqual({ revoked: 0, restored: 0, changed: 0 });
     expect(calls).toHaveLength(1);
     await checkMetaAccess(at(2), db, meta({ reads: "revoked" }));
     expect(calls).toHaveLength(1);
-    expect(await checkMetaAccess(at(25), db, meta({ reads: "revoked" }))).toEqual({ revoked: 1, restored: 0 });
+    expect(await checkMetaAccess(at(25), db, meta({ reads: "revoked" }))).toEqual({
+      revoked: 1,
+      restored: 0,
+      changed: 0,
+    });
     expect(await connection()).toMatchObject({ status: "error", lastError: META_REVOKED });
     expect(await alerts()).toMatchObject([
       { title: "Instagram / Facebook : accès retiré", href: `/administration/connexions?e=${est}` },
@@ -106,7 +118,7 @@ describe("Accès Meta retiré par Facebook", () => {
     await settleSolvedAlerts(db);
     expect((await alerts())[0]!.readAt).toBeNull();
     // Contrôle de sécurité levé chez Facebook : le même accès remarche, la notification est réglée.
-    expect(await checkMetaAccess(at(39), db, meta({ reads: "ok" }))).toEqual({ revoked: 0, restored: 1 });
+    expect(await checkMetaAccess(at(39), db, meta({ reads: "ok" }))).toEqual({ revoked: 0, restored: 1, changed: 0 });
     expect(await connection()).toMatchObject({ status: "connected", lastError: null });
     await settleSolvedAlerts(db);
     expect((await alerts())[0]!.readAt).not.toBeNull();
@@ -135,5 +147,38 @@ describe("Accès Meta retiré par Facebook", () => {
     await runSocialPublisher(NOW, "https://altair.example", db, meta({ reads: "ok" }));
     expect((await connection()).status).toBe("connected");
     expect((await read(id)).status).toBe("echec");
+  });
+
+  it("compte Instagram renommé : suivi sans bruit ; remplacé : suivi et annoncé une fois", async () => {
+    const config = async () => (await connection()).publicConfig;
+    expect(
+      (await checkMetaAccess(NOW, db, meta({ reads: "ok", ig: { id: "987654", username: "neuf" } }))).changed,
+    ).toBe(1);
+    expect(await config()).toMatchObject({ pageId: "123456", igUserId: "987654", igUsername: "neuf", tokenHint: "x" });
+    expect(await alerts()).toHaveLength(0);
+    const other = meta({ reads: "ok", ig: { id: "555555", username: "autre" } });
+    expect((await checkMetaAccess(at(25), db, other)).changed).toBe(1);
+    expect((await checkMetaAccess(at(50), db, other)).changed).toBe(0);
+    expect(await config()).toMatchObject({ igUserId: "555555", igUsername: "autre" });
+    expect(await alerts()).toMatchObject([{ title: "Instagram : le compte a changé" }]);
+    await settleSolvedAlerts(db);
+    expect((await alerts())[0]!.readAt).toBeNull();
+  });
+
+  it("Instagram détaché de la page : relu avant de le croire, annoncé, puis réglé quand il revient", async () => {
+    await checkMetaAccess(NOW, db, meta({ reads: "ok", ig: null }));
+    expect(calls).toHaveLength(2);
+    expect(await connection()).toMatchObject({
+      status: "connected",
+      publicConfig: { igUserId: null, igUsername: null },
+    });
+    expect(await alerts()).toMatchObject([{ title: "Instagram n'est plus rattaché à la page Facebook" }]);
+    await settleSolvedAlerts(db);
+    expect((await alerts())[0]!.readAt).toBeNull();
+    await checkMetaAccess(at(25), db, meta({ reads: "ok" }));
+    expect((await connection()).publicConfig).toMatchObject({ igUserId: "987654" });
+    expect(await alerts()).toHaveLength(1);
+    await settleSolvedAlerts(db);
+    expect((await alerts())[0]!.readAt).not.toBeNull();
   });
 });

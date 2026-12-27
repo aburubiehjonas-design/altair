@@ -125,7 +125,7 @@ export async function saveAutopublish(
       if (!isConnected(await orgConnection(ctx.organizationId, tx)))
         throw new AutopublishError("Reliez d'abord le compte Google (Réglages › Connexions).");
       if (!locationOf(await establishmentConnection(ctx.organizationId, establishmentId, tx)))
-        throw new AutopublishError("Choisissez d'abord l'établissement Google correspondant (Marketing › Google).");
+        throw new AutopublishError("Choisissez d'abord l'établissement Google correspondant (Réglages › Connexions).");
     }
     const policy = (await reputationPolicyFor(ctx, [establishmentId], tx)).get(establishmentId)!;
     const facts = await draftFacts(establishmentId, tx);

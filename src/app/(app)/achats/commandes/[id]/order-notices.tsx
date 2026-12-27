@@ -31,6 +31,18 @@ export function OrderNotices({ v, countedOn, skipped }: { v: OrderView; countedO
     supplier,
     groupOpen,
   } = v;
+  // Produit archivé depuis que le brouillon existe : l'éditeur ne le propose plus, on dit lequel et pourquoi (C03-306).
+  // Livré, il entrerait dans un stock que personne ne voit : on le dit avant la réception (C03-308).
+  const waited = status === "sent" || status === "confirmed";
+  const archived = status === "draft" || waited ? v.lines.filter((l) => l.archivedAt).map((l) => l.name) : [];
+  const fate =
+    archived.length > 1
+      ? waited
+        ? "n'apparaîtront pas dans les stocks"
+        : "ne seront pas commandés"
+      : waited
+        ? "une fois livré, il n'apparaîtra pas dans les stocks"
+        : "il ne sera pas commandé";
   return (
     <>
       <AnswerOnTop answer={ok} />
@@ -44,7 +56,7 @@ export function OrderNotices({ v, countedOn, skipped }: { v: OrderView; countedO
           </p>
           {hasPermission(s.ctx, "purchases.approve") ? (
             <div className="mt-3 max-w-md">
-              <ApprovalActions orderId={id} />
+              <ApprovalActions orderId={id} totalHt={o.totalHt} />
             </div>
           ) : (
             <p className="text-meta text-muted">
@@ -57,6 +69,25 @@ export function OrderNotices({ v, countedOn, skipped }: { v: OrderView; countedO
         <div className="mb-4" data-order-rejected>
           <Alert tone="danger" title={`Refusée${o.rejectReason ? ` : ${o.rejectReason}` : ""}`}>
             Modifiez-la puis renvoyez-la.
+          </Alert>
+        </div>
+      )}
+      {archived.length > 0 && (
+        <div className="mb-4" data-order-archived>
+          <Alert
+            tone="warning"
+            title={
+              archived.length === 1
+                ? `« ${archived[0]} » est archivé : ${fate}.`
+                : `${archived.length} produits archivés ${fate}.`
+            }
+          >
+            {archived.length > 1 && `${archived.join(", ")}. `}
+            {waited
+              ? "S'il sert encore, réactivez-le sur sa fiche produit."
+              : v.canManage
+                ? "Vérifiez la commande puis enregistrez-la, ou réactivez le produit sur sa fiche."
+                : "Un responsable des achats doit vérifier la commande."}
           </Alert>
         </div>
       )}

@@ -709,6 +709,10 @@ describe("site public : audit 360° (chantier 09)", () => {
     ])
       expect(redirects).toContainEqual({ source, destination, permanent: false });
   });
+  it("téléphone : le bouton d'inscription reste dans l'en-tête, retiré si le texte est trop agrandi (tour 56)", () => {
+    expect(read("src/components/site/header.tsx")).toContain('className="st-head-cta"');
+    expect(read("src/app/decouvrir/site.css")).toContain("(min-width: 22.5em) { .st-head-cta { display: block; } }");
+  });
   it("menu du téléphone : sortir de l'en-tête au clavier le referme (tour 14)", () => {
     const h = read("src/components/site/header.tsx");
     expect(h).toMatch(/relatedTarget\)\) \{\s+setOpen\(null\);\s+setDrawer\(false\);/);

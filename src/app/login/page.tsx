@@ -7,6 +7,7 @@ import { currentSession } from "@/lib/auth/session";
 import { signupAvailability } from "@/lib/services/account/signup";
 import { KeptInputNotice } from "@/components/shell/kept-input-notice";
 import { LoginForm } from "./login-form";
+import { ConnexionAide } from "@/components/help/connexion-aide";
 import { safeReturnPath } from "@/lib/auth/return-path";
 import { headers } from "next/headers";
 import { storeAppFromUserAgent, storeAppPairingMode } from "@/lib/pwa/store-apps";
@@ -116,6 +117,7 @@ export default async function LoginPage({
           </Link>
         </div>
       )}
+      <ConnexionAide />
     </AuthShell>
   );
 }

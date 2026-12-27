@@ -81,7 +81,7 @@ export const offerSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null),
-  priceHt: dec("Prix HT", 6),
+  priceHt: dec("Prix HT", 6).refine((v) => !/^0+(\.0+)?$/.test(v), "Le prix HT doit être supérieur à 0 €"),
   contentQuantity: dec("Contenu", 4).refine(
     (v) => !/^\d{1,13}(\.\d{1,4})?$/.test(v) || new D(v).gt(0),
     "Le contenu doit être supérieur à 0",

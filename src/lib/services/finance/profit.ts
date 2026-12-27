@@ -101,7 +101,10 @@ const decimal = (label: string, max: string) =>
     .string()
     .trim()
     .transform((v) => typedNumber(v, "€%"))
-    .refine((v) => /^\d{1,9}(\.\d{1,2})?$/.test(v) && new D(v).lte(max), `${label} : nombre positif (au plus ${max})`);
+    .refine(
+      (v) => /^\d{1,9}(\.\d{1,2})?$/.test(v) && new D(v).lte(max),
+      `${label} : nombre positif (au plus ${Number(max).toLocaleString("fr-FR")})`,
+    );
 
 export const corporateTaxSchema = z.object({
   companyId: z.string().uuid("Société obligatoire"),

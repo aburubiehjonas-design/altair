@@ -36,6 +36,9 @@ function lireVentes(input: OperatingResultInput) {
     knownLines = lineCount(coversKnown),
     tillLines = lineCount(s.filter((x) => !x.fromBooks));
   const covers = coversKnown.reduce((a, x) => a + (x.covers ?? 0), 0);
+  // Dépense par couvert (C19-307) : les tickets sans couverts (bar, vente à emporter) n'y entrent pas.
+  const seatedTtc = Money.sum(s.map((x) => Money.of(x.seatedTtc ?? (x.covers ? x.amountTtc : "0"))));
+  const unseatedTtc = Money.sum(s.filter((x) => !x.fromBooks).map((x) => Money.of(x.amountTtc))).sub(seatedTtc);
   const salesStatus = s.length ? weakestStatus(s.map((x) => x.status)) : "missing";
   // Vraies données 18/12/2026 : sans caisse, le CA du comptable (mois entiers) ; ni TTC, ni détail par jour.
   const fromBooks = s.length > 0 && s.every((x) => x.fromBooks);
@@ -73,6 +76,8 @@ function lireVentes(input: OperatingResultInput) {
     knownLines,
     tillLines,
     covers,
+    seatedTtc,
+    unseatedTtc,
     salesStatus,
     fromBooks,
     anyBooks,

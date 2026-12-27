@@ -1,6 +1,6 @@
 "use client";
 import { usePathname } from "next/navigation";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronDown } from "lucide-react";
 import { LienIci } from "@/components/ui/lien-ici";
 import { crumbTrail, useNavCategories } from "./crumb-trail";
@@ -46,6 +46,18 @@ export function SubNav({
   const parentInPicker = register && !!crumbTrail(path, categories, [items])?.fromPicker;
   const [openAt, setOpenAt] = useState<string | null>(null);
   const open = openAt === path;
+  const bouton = useRef<HTMLButtonElement>(null);
+  // Échap ferme la liste, comme le menu des modules, et rend le curseur au bouton (C10-089).
+  useEffect(() => {
+    if (!open) return;
+    const fermer = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      setOpenAt(null);
+      bouton.current?.focus({ preventScroll: true });
+    };
+    document.addEventListener("keydown", fermer);
+    return () => document.removeEventListener("keydown", fermer);
+  }, [open]);
   // Audit design v0.705 D-04 (v0.751) : au téléphone, le choix de page n'est plus un second titre en pastille. Il devient une
   // petite ligne au-dessus du titre de la page. Quand le titre dit déjà la même chose (« Avis » / « Avis »), la ligne nomme
   // la liste (« Pages Marketing ▾ ») au lieu de répéter le mot ; rien n'est retiré, la liste s'ouvre pareil.
@@ -63,8 +75,15 @@ export function SubNav({
       <div
         className={`relative -mt-2 mb-1 lg:hidden ${phoneHiddenAt.includes(path) ? "hidden" : ""}`}
         data-subnav-picker
+        // Clavier : Échap referme la liste et revient au bouton, comme le choix du module (C05-132).
+        onKeyDown={(e) => {
+          if (e.key !== "Escape" || !open) return;
+          setOpenAt(null);
+          e.currentTarget.querySelector<HTMLButtonElement>("[aria-expanded]")?.focus();
+        }}
       >
         <button
+          ref={bouton}
           type="button"
           aria-expanded={open}
           aria-haspopup="true"

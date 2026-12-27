@@ -5,9 +5,7 @@ import { schema, type DB } from "@/lib/db/pool";
 import { type AccessContext } from "@/lib/auth/permissions";
 import { PUBLISH_HOURS } from "@/lib/google/publishing";
 import { isHHMM } from "@/lib/social/rules";
-import { openBookingToken } from "@/lib/services/reservations/online-booking";
-import { choiceOf } from "@/lib/services/reservations/booking-channels";
-import { resolveTarget } from "@/lib/reservations/channels";
+import { trackedBookingLink } from "@/lib/services/reservations/booking-channels";
 import { notify } from "@/lib/services/core/feedback";
 import { reputationPolicyFor, reviewRecipients } from "@/lib/services/marketing/reputation-policy";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -97,20 +95,7 @@ const appUrlFromEnv = (env: NodeJS.ProcessEnv = process.env) =>
  * « Actualités Google » : il mène au canal choisi pour la fiche Google (page ALTAIR, TheFork…) et ses clics sont comptés.
  */
 export async function bookingUrl(organizationId: string, establishmentId: string, dbx: DB) {
-  const set = schema.reservationSettings,
-    bc = schema.bookingChannels;
-  const origin = appUrlFromEnv();
-  const [b] = await dbx
-    .select({ token: set.onlineToken, ch: bc })
-    .from(set)
-    .leftJoin(bc, eq(bc.establishmentId, set.establishmentId))
-    .where(and(eq(set.organizationId, organizationId), eq(set.establishmentId, establishmentId)));
-  if (!b?.token || !origin) return null;
-  // Le lien mène quelque part : page ALTAIR qui prend vraiment des réservations, ou plateforme choisie (C21-131).
-  const open = !!(await openBookingToken(organizationId, establishmentId, dbx));
-  return resolveTarget(choiceOf(b.ch ?? undefined, open), "actualites")
-    ? `${origin}/reserver/${b.token}/bouton/actualites`
-    : null;
+  return trackedBookingLink(organizationId, establishmentId, "actualites", appUrlFromEnv(), dbx);
 }
 
 /**

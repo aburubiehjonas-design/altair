@@ -831,13 +831,18 @@ export async function finishProductTempAction(_p: FormState, f: FormData): Promi
   f = asForm(f);
   const id = str(f, "id"),
     e = str(f, "e");
-  const r = await run("haccp.record", async (ctx) => {
-    await finishProductTemperature(ctx, {
-      id,
-      temperature: str(f, "temperature"),
-      correctiveAction: str(f, "correctiveAction"),
-      comment: str(f, "comment"),
-    });
+  const r = await runUneFois(f, "haccp.record", async (ctx) => {
+    await finishProductTemperature(
+      ctx,
+      {
+        id,
+        temperature: str(f, "temperature"),
+        correctiveAction: str(f, "correctiveAction"),
+        comment: str(f, "comment"),
+      },
+      // C01-322 : envoi coupé puis repris, la mesure garde l'heure où elle a été prise.
+      photoTakenAt(f.get("age"), new Date()),
+    );
     return "ok";
   });
   if (r.status !== "success") return r;

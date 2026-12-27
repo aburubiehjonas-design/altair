@@ -31,6 +31,14 @@ describe("Rapprochement document ↔ commande", () => {
     expect(line("10", "0.021", "0.24").gaps).toEqual([]); // 3 centimes sur la ligne : rien à réclamer
   });
 
+  it("commandé sans prix (0 €) : à vérifier, le montant facturé n'est pas un écart (C03-290)", () => {
+    const doc = (unitPriceHt: string) => ({ label: "Farine", quantity: "10", unit: "kg", unitPriceHt });
+    const l = compareLine(e("Farine", "10", "0"), doc("8"));
+    expect([l.gaps, l.priceGap, l.impactHt, l.note]).toEqual([["a_verifier"], null, null, "commandé sans prix"]);
+    expect(compareLine(e("Farine", "10", "0"), doc("0")).gaps).toEqual([]);
+    expect(compareLine(e("Farine", "10", "7"), doc("8")).impactHt!.toFixed()).toBe("10.00");
+  });
+
   it("quantité exacte et prix au centime, conversion d'unités et de colis", () => {
     expect(
       compareLine(e("Farine", "25", "1.20"), { label: "Farine", quantity: "25000", unit: "g", lineHt: "30.00" }).gaps,

@@ -1,7 +1,7 @@
 import { pluriel } from "@/lib/format/pluriel";
 import { eq, and, isNull, sql, isNotNull } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
-import { type AccessContext, assertPermission, PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
+import { type AccessContext, assertPermission, PermissionDeniedError, canReadResult } from "@/lib/auth/permissions";
 import { toDecimal } from "@/lib/finance";
 import { type Figure } from "@/lib/finance/data-status";
 import { type CostLine, kindOfIntervention, buildCostReport, htKnown, shareOfRevenue } from "@/lib/maintenance/rules";
@@ -244,7 +244,7 @@ export async function maintenanceCostReport(
     chargesMaintenanceHt: string | null;
     gapHt: string | null;
   } | null = null;
-  if (hasPermission(ctx, "finance.view") && to >= from) {
+  if (canReadResult(ctx) && to >= from) {
     try {
       const res = await getOperatingResult(ctx, [establishmentId], { from, to }, dbx);
       const charge = res.chargesByCategory.find((c) => c.category === "cleaning_maintenance");

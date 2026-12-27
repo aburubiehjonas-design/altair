@@ -86,6 +86,8 @@ const ABREGES: Record<string, string> = {
   fraix: "frais",
   sui: "suis",
   stok: "stock",
+  stoc: "stock",
+  stocs: "stocks",
   stoque: "stock",
   pri: "prix",
   beur: "beurre",

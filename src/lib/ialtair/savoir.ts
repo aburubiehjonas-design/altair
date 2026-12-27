@@ -174,7 +174,7 @@ const REGLES: readonly { mots: RegExp; code: keyof typeof RULE_HELP; titre: stri
     titre: "Repos de la semaine",
   },
   {
-    mots: mots("repos(?: quotidien| entre)?|11 ?h(?:eures)?"),
+    mots: mots("repos(?: quotidien| entre)?|(?<! a )11 ?h(?:eures)?"),
     code: "repos_quotidien",
     titre: "Repos entre deux journées",
   },
@@ -401,7 +401,8 @@ const ACCIDENT: Definition = {
 };
 
 /** « La TVA sur l'alcool, c'est combien ? » : le taux, et non la TVA encaissée. */
-export function tauxTva(texte: string): Definition | null {
+export function tauxTva(ecrit: string): Definition | null {
+  const texte = ecrit.replace(/(?<= |^)mon (?=taux(?= |$))/, "le ");
   if (
     !/(?<= |^)tva(?= |$)/.test(texte) ||
     /\d|(?<= |^)(?:encaisse\w*|collecte\w*|payer?|dois|doit|declar\w*|mois|semaine|annee|hier|trimestre|montant|mes|ma|mon)(?= |$)/.test(
@@ -441,7 +442,7 @@ export function regleDuTravail(texte: string, sujets = 0): Definition | null {
   if (
     /(?<= |^)apprentie?s?(?= |$)/.test(texte) &&
     /(?<= |^)(?:peut|peuvent|droit|autorise\w*|legal|jusqu)(?= |$)/.test(texte) &&
-    /(?<= |^)(?:soirs?|nuits?|tard|22 ?h|23 ?h)(?= |$)/.test(texte)
+    /(?<= |^)(?:soirs?|nuits?|tard|quelle heure|22 ?h|23 ?h)(?= |$)/.test(texte)
   )
     return {
       ...MINEURS,
@@ -479,6 +480,16 @@ const tauxDeMarge = (q: string): boolean =>
 /** « Coûte 9 €, je le vends combien ? », puis « et avec 75 % de marge ? », « et s'il coûte 10 € ? » : le même calcul, refait. */
 export function memeCalcul(ecrit: string, dite: string): string | null {
   const suite = enChiffres(dite);
+  // « 50 couverts à 35 euros », puis « et avec 60 ? », « et à 40 euros ? » : la même multiplication.
+  const produit = /^(\d+(?:,\d+)?) fois (\d+(?:,\d+)?)( euros)?$/.exec(ecrit);
+  if (produit) {
+    const autre =
+      /^(?:et |mais )*(?:avec |a |pour |si (?:je |on )(?:fais|fait|ai|a) )?(\d+(?:,\d+)?)(?: (couverts?|clients?|personnes?|tables?)| ?(€|euros?))?$/.exec(
+        suite,
+      );
+    if (!autre) return null;
+    return autre[3] ? `${produit[1]} fois ${autre[1]} euros` : `${autre[1]} fois ${produit[2]}${produit[3] ?? ""}`;
+  }
   // Une marge déjà calculée a son prix et son coût : ils sont repris tels qu'ils ont été lus, dans n'importe quel ordre.
   const marge = calculer(ecrit)?.marge;
   const avant = marge
@@ -500,6 +511,9 @@ export function memeCalcul(ecrit: string, dite: string): string | null {
     const autre = new RegExp(`^(?:et |mais )*(?:a |avec )?(?:une tva (?:de |a ))?${NOMBRE} ?%$`).exec(suite);
     if (autre) return avant.replace(new RegExp(` a ${NOMBRE} ?%`), ` a ${autre[1]} %`);
   }
+  // « Je veux 70 % de marge… », puis « et avec 75 ? » : le même pourcentage, dit sans son signe.
+  const nu = tauxDeMarge(avant) && !marge ? /^(?:et |mais )*(?:avec |a |pour )(\d{2}(?:,\d+)?)$/.exec(suite) : null;
+  if (nu) return memeCalcul(ecrit, `${nu[1]} %`);
   const taux = new RegExp(
     `^(?:et |mais )*(?:avec |a |pour |si je (?:veux|vise|fais|garde) )?(?:une? (marge|cout matiere|food cost) (?:de |a ))?${NOMBRE} ?%(?: de (marge|cout matiere|food cost))?$`,
   ).exec(suite);
