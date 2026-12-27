@@ -25,7 +25,7 @@ import { seesRepairCosts } from "@/lib/services/compliance/maintenance-repairs";
 import { LIGNES_MAX } from "@/lib/services/steering/ialtair-commun";
 import { type Cloture, type Echange } from "@/lib/services/steering/ialtair-echange";
 import { bloc, sujetPermis } from "@/lib/services/steering/ialtair-exemples";
-import { equipementsVises, lire, typeEcrit } from "@/lib/services/steering/ialtair-reparations";
+import { equipementsNommes, equipementsVises, lire, typeEcrit } from "@/lib/services/steering/ialtair-reparations";
 import { addDays } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 
@@ -45,7 +45,7 @@ const REPARATIONS = lire("reparateurs?|depanneurs?|reparations?|depannages?");
 const PAR_REPARATEUR = lire("quels? (?:reparateurs?|depanneurs?)|par (?:reparateur|depanneur)");
 /** Ce qui est écrit sur la fiche d'un équipement : marque, modèle, mise en service, prix d'achat. */
 const IDENTITE = lire(
-  "(?:quel )?age|marques?|modeles?|(?:quand|date) (?:\\w+ ){0,5}(?:achete\\w*|installe\\w*|achat|mise en service)|(?:prix|combien) (?:\\w+ ){0,4}(?:achat|achete\\w*|coute)|depuis quand (?:\\w+ ){0,2}(?:a|ai|avons)",
+  "(?:quel )?age|marques?|modeles?|(?:quand|date) (?:\\w+ ){0,5}(?:achete\\w*|installe\\w*|achat|mise en service)|(?:prix|combien) (?:\\w+ ){0,4}(?:achat|achete\\w*)|combien (?:(?:m|t|nous|vous|l) )?(?:a|ont|avait) coute|depuis quand (?:\\w+ ){0,2}(?:a|ai|avons)",
 );
 const LISTE = lire(
   "(?:liste|quels sont|combien (?:de|d)) (?:\\w+ ){0,2}(?:equipements|appareils)|combien (?:de|d) (?:\\w+ ){1,3}(?:j ai|ai je|on a|a t on|avons nous|y a t il)|(?:j ai|on a) combien (?:de|d)",
@@ -300,7 +300,7 @@ async function inventaire(e: Echange, sites: Site[]): Promise<Lu | null> {
   ).flat();
   const ecrit = typeEcrit(e.l.texte);
   const general = lire("equipements?|appareils?").test(e.l.texte);
-  const vises = equipementsVises(e.l.texte, tous);
+  const vises = equipementsNommes(e.l.texte, tous);
   // « Combien de salariés j'ai ? » : rien ici ne parle d'un équipement.
   if (!general && !ecrit && !vises.length) return null;
   const xs = vises.length ? vises : ecrit ? [] : tous;
@@ -331,7 +331,7 @@ const FICHES_MAX = 5;
 async function fiches(e: Echange, sites: Site[], quoi: string): Promise<Lu | null> {
   const { ctx } = e;
   const tous = (await Promise.all(sites.map((s) => equipmentRegister(ctx, s.id, e.now)))).flat();
-  const vises = equipementsVises(
+  const vises = (quoi === "identite" ? equipementsNommes : equipementsVises)(
     e.l.texte,
     tous.map((r) => ({ ...r, name: r.equipment.name, kind: r.equipment.kind })),
   );

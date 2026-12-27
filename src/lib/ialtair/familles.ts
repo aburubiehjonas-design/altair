@@ -9,7 +9,7 @@ const FROID = mot("frigos?|refrigerateurs?|congelateurs?|chambres? froides?|chai
 
 /** Un autre sujet qui cite un frigo : la panne, l'achat, le ménage, la règle, un contrôle à faire. */
 const PAS_LES_DEGRES = mot(
-  "garanties?|serie|devis|releves?|controles?|nettoy\\w*|lave\\w*|laver|degivr\\w*|combien|degres?|oubli\\w*|manqu\\w*|pannes?|marche(?:nt)? (?:pas|plus)|casse\\w*|repar\\w*|entretien|revision|maintenance|prix|coute\\w*|achet\\w*|garder|conserver|stocker|ranger|legale?|doit|dois|obligatoire|dehors|repas|plats?|que faire|quoi faire|temperatures?|menage|vide\\w*|reste\\w*|(?:a |de )?moins \\d+|(?:est|affiche|indique|monte)(?: a)? \\d+",
+  "garanties?|age|marques?|modeles?|install\\w*|remarche\\w*|serie|devis|releves?|controles?|nettoy\\w*|lave\\w*|laver|degivr\\w*|combien|degres?|oubli\\w*|manqu\\w*|pannes?|marche(?:nt)? (?:pas|plus)|casse\\w*|repar\\w*|entretien|revision|maintenance|prix|coute\\w*|achet\\w*|garder|conserver|stocker|ranger|legale?|doit|dois|obligatoire|dehors|repas|plats?|que faire|quoi faire|temperatures?|menage|vide\\w*|reste\\w*|(?:a |de )?moins \\d+|(?:est|affiche|indique|monte)(?: a)? \\d+",
 );
 
 /** « Combien de fois un frigo a dépassé la limite » : encore les degrés relevés. */

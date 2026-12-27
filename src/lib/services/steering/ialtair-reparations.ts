@@ -64,10 +64,31 @@ const TYPES: [RegExp, EquipmentKind[]][] = [
 export const typeEcrit = (texte: string): string | null =>
   TYPES.find(([motif]) => motif.test(texte))?.[0].exec(texte)?.[0] ?? null;
 
+/** Un emplacement seul (« en cuisine ») ne désigne pas le « Frigo cuisine » (CA06-02). */
+const LIEU = /^(?:cuisine|bar|salle|reserve|cave|terrasse|plonge|etage|comptoir|office|entree|vestiaire|bureau)$/;
+
+/** Équipement vraiment nommé : son nom entier, son premier mot ou son type. Un autre mot du nom ne suffit pas. */
+export function equipementsNommes<T extends { name: string; kind: string }>(texte: string, tous: readonly T[]): T[] {
+  // « Combien a coûté le poulet au four ? » parle du plat.
+  const t = texte.replace(/(?<= |^)(?:au|aux|a la) (?:four|grill|plancha|friteuse)(?= |$)/g, "");
+  const dits = new Set(mots(t));
+  return equipementsVises(t, tous).filter((x) => {
+    const siens = mots(x.name);
+    return (
+      !!typeEcrit(t) ||
+      (dits.has(siens[0] ?? "") && !LIEU.test(siens[0]!)) ||
+      (siens.length > 0 && siens.every((m) => dits.has(m)))
+    );
+  });
+}
+
 /** Équipements nommés dans la question : par leur nom, sinon par leur type. */
 export function equipementsVises<T extends { name: string; kind: string }>(texte: string, tous: readonly T[]): T[] {
   const dits = new Set(mots(texte));
-  const nommes = tous.filter((x) => mots(x.name).some((m) => dits.has(m)));
+  const nommes = tous.filter((x) => {
+    const siens = mots(x.name);
+    return siens.some((m) => dits.has(m) && !LIEU.test(m)) || (siens.length > 0 && siens.every((m) => dits.has(m)));
+  });
   if (nommes.length) return nommes;
   const type = TYPES.find(([motif]) => motif.test(texte));
   return tous.filter((x) => type?.[1].some((k) => k === x.kind));

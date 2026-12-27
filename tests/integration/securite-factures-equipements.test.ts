@@ -187,6 +187,27 @@ describe("IA.LTAIR lit la fiche des équipements (C06-230 à C06-235)", () => {
     expect((await bloc("Les alarmes ont été testées quand ?")).titre).toMatch(/Alarme/);
   });
 
+  it("un lieu ou un plat n'est pas un équipement (CA06-02)", async () => {
+    await addStarterEquipment(A.ctx, est, [{ name: "Frigo cuisine", kind: "refrigerateur", location: "" }]);
+    for (const q of [
+      "Combien coûte mon équipe en cuisine ?",
+      "Combien coûte un plat en cuisine ?",
+      "Combien m'a coûté la cuisine ce mois-ci ?",
+      "Combien coûte le ménage de la cuisine ?",
+      "Combien a coûté le personnel de cuisine en novembre ?",
+      "Quel âge a mon chef de cuisine ?",
+      "Combien de couteaux en cuisine j'ai ?",
+      "Combien a coûté le poulet au four ?",
+    ]) {
+      const b = await bloc(q);
+      expect(["Fiche de l'équipement", "Vos équipements"], q).not.toContain(b.titre);
+    }
+    expect((await bloc("Combien coûte mon équipe en cuisine ?")).titre).toMatch(/[Mm]asse salariale/);
+    for (const q of ["Quel âge a le frigo cuisine ?", "Quelle est la marque du frigo ?"])
+      expect((await bloc(q)).texte, q).toMatch(/^« Frigo cuisine »/);
+    expect((await bloc("Le frigo remarche")).texte).toMatch(/« Frigo cuisine » : il n.y a rien à clôturer/);
+  });
+
   it("les autres sujets gardent leur réponse", async () => {
     for (const [q, titre] of [
       ["J'ai combien de salariés ?", "Effectif"],
