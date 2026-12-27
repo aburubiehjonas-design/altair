@@ -10,7 +10,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { EVENT_KINDS } from "@/lib/quotes/rules";
-import { LEAD_SOURCES, LEAD_STAGES, OPEN_STAGES, type LeadStage } from "@/lib/commercial/rules";
+import { CLOSED_LEAD_DAYS, LEAD_SOURCES, LEAD_STAGES, OPEN_STAGES, type LeadStage } from "@/lib/commercial/rules";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
@@ -162,9 +162,6 @@ export async function dueFollowUps(ctx: AccessContext, establishmentIds: string[
     )
     .orderBy(asc(schema.leads.nextActionOn));
 }
-
-/** Durée d'affichage d'une demande classée dans Groupes ; un groupe accepté reste jusqu'à son jour. */
-export const CLOSED_LEAD_DAYS = 30;
 
 /** Demandes de groupe d'un établissement : toutes celles en cours, puis celles acceptées à venir ou classées depuis moins de 30 jours. */
 export async function listLeads(ctx: AccessContext, establishmentId: string, now = new Date(), dbx: DB = defaultDb) {

@@ -9,7 +9,8 @@ import { publicRestaurantPage, publicRestaurantUrl } from "@/lib/services/market
 import { directionsUrl, publicRestaurantLd } from "@/lib/seo/public-page";
 import { DAYS, DAY_LABELS } from "@/lib/google/fiche-edit";
 import { slotLabel } from "@/lib/seo/opening-ld";
-import { LINK_KEYS } from "@/lib/seo/rules";
+import { LINK_KEYS, kitchenWords } from "@/lib/seo/rules";
+import { placeName } from "@/lib/google-posts/rules";
 import { siteUrl } from "@/lib/site/url";
 
 export const dynamic = "force-dynamic";
@@ -32,12 +33,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const r = await publicRestaurantPage(slug);
   if (!r) return { title: "Restaurant", robots: { index: false, follow: false } };
-  const where = r.city ? ` ${aLieu(r.city)}` : "";
-  const what = r.cuisines.length ? `Restaurant ${r.cuisines.slice(0, 2).join(", ")}${where}` : `Restaurant${where}`;
-  const kitchen = r.cuisines.length ? `, cuisine ${r.cuisines.slice(0, 2).join(", ").toLocaleLowerCase("fr-FR")}` : "";
+  const place = placeName(r.city, r.postalCode);
+  const where = place ? ` ${aLieu(place)}` : "";
+  const { restaurant, kitchen } = kitchenWords(r.cuisines);
+  const what = `${restaurant}${where}`;
   const description = clip(
     r.description ??
-      `${r.name}, restaurant${where}${kitchen} : carte, horaires, adresse${r.bookingToken ? " et réservation en ligne" : ""}.`,
+      `${r.name}, restaurant${where}${kitchen && `, ${kitchen}`} : carte, horaires, adresse${r.bookingToken ? " et réservation en ligne" : ""}.`,
   );
   const url = publicRestaurantUrl(r.slug);
   return {
@@ -80,7 +82,8 @@ export default async function RestaurantPage({ params }: Props) {
       />
       <header>
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">
-          {[r.cuisines.join(" · "), r.priceRange, r.city].filter(Boolean).join(" · ") || "Restaurant"}
+          {[r.cuisines.join(" · "), r.priceRange, placeName(r.city, r.postalCode)].filter(Boolean).join(" · ") ||
+            "Restaurant"}
         </p>
         <h1 className="mt-1 text-3xl font-bold leading-tight tracking-[-0.02em] text-fg">{r.name}</h1>
         {r.description && <p className="mt-3 whitespace-pre-line text-body leading-relaxed text-fg">{r.description}</p>}

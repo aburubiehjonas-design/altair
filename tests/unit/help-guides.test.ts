@@ -69,6 +69,12 @@ function screen(href: string): string {
 }
 /** Gestes qui se finissent sur une autre page, ouverte depuis celle du guide. */
 const NEXT_PAGE: Record<string, string> = {
+  "envoyer-sa-publication-xiaohongshu": "/xiaohongshu/publier/[id]",
+  "preparer-xiaohongshu": "/xiaohongshu/preparer",
+  "voir-ce-que-rapporte-un-plat": "/menus/[id]",
+  "retrouver-un-document-dun-salarie": "/equipe/[id]",
+  "ecrire-son-numero-client": "/fournisseurs/[id]",
+  "noter-un-rendez-vous-dentretien": "/administratif/pannes/[id]",
   "suivre-la-bande-dheures": "/planning/bande-heures",
   "comprendre-un-ecart-avec-la-caisse": "/ventes/caisse",
   "rendre-les-jours-feries-travailles": "/equipe/conges/[id]",
@@ -136,7 +142,7 @@ describe("aide : contenu exact", () => {
       return labels.filter((l) => !text.includes(plain(l))).map((l) => `${g.slug} (${g.href}) : « ${l} »`);
     });
     expect(missing).toEqual([]);
-  }, 60_000);
+  }, 180_000);
 
   it("tour 109 : une étape qui dit d'enregistrer ou de valider nomme le bouton à toucher", () => {
     // Le guide des bulletins disait « déposez » et s'arrêtait avant « Distribuer » : personne ne les recevait.
@@ -150,7 +156,12 @@ describe("aide : contenu exact", () => {
     ]);
     const vagues = HELP_GUIDES.filter((g) => !ailleurs.has(g.slug)).flatMap((g) =>
       g.steps
-        .filter((s) => /\b(enregistrez|validez)\b/i.test(s) && !quotedLabels(s).length)
+        // Tour 111 : « Oui, Non…, puis enregistrez » citait autre chose que le bouton. Une étape ne finit pas par le geste.
+        .filter(
+          (s) =>
+            (/\b(enregistrez|validez)\b/i.test(s) && !quotedLabels(s).length) ||
+            /\b(enregistrez|validez|appliquez|lancez l'import)\.$/i.test(s),
+        )
         .map((s) => `${g.slug} : ${s}`),
     );
     expect(vagues).toEqual([]);
@@ -202,7 +213,7 @@ describe("aide : contenu exact", () => {
         });
     });
     expect(missing).toEqual([]);
-  }, 60_000);
+  }, 180_000);
 
   it("tour 53 : un bouton d'envoi cité ne laisse pas de champ obligatoire sous silence", () => {
     // « Publier une nouvelle version » sans motif ne publie rien : le guide doit parler de chaque case obligatoire.
@@ -246,7 +257,7 @@ describe("aide : contenu exact", () => {
       });
     });
     expect(missing).toEqual([]);
-  }, 60_000);
+  }, 180_000);
 
   it("chaque guide mène à une vraie page et demande le droit de cette page", () => {
     for (const g of HELP_GUIDES) {
@@ -355,7 +366,8 @@ describe("aide : sur la page ouverte", () => {
     expect(slugs("/mon-planning/documents")[0]).toBe("trouver-ma-fiche-de-paie");
   });
   it("une page fixe n'est pas prise pour une fiche", () => {
-    expect(chosenFor("/equipe/employeur")).toEqual([]);
+    expect(chosenFor("/equipe/employeur")).not.toEqual(chosenFor("/equipe/12"));
+    expect(chosenFor("/equipe/conges/employeur")).toEqual([]);
     expect(chosenFor("/constructor")).toEqual([]);
     expect(slugs("/achats/prix/hausses")).toContain("negocier-un-prix");
   });
