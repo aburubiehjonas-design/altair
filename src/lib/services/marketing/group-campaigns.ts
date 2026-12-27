@@ -24,6 +24,8 @@ import { establishmentConnections, locationOf } from "@/lib/services/marketing/g
 import { GooglePostError } from "@/lib/services/marketing/google-posts-commun";
 import { draftCampaignGooglePost, parseLocalDateTime } from "@/lib/services/marketing/google-posts";
 import { META_PROVIDER, SocialError } from "@/lib/services/marketing/social-commun";
+import { closedDays } from "@/lib/services/marketing/post-facts";
+import { parisDay } from "@/lib/social/rules";
 import { draftCampaignSocialPost } from "@/lib/services/marketing/social";
 import { tellPostToApprove } from "@/lib/services/marketing/social-envoi";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
@@ -51,7 +53,13 @@ export async function createGroupCampaign(
   input: GroupCampaignInput,
   now = new Date(),
   dbx: DB = defaultDb,
-): Promise<{ id: string; created: number; notes: string[] }> {
+): Promise<{
+  id: string;
+  created: number;
+  notes: string[];
+  /** Restaurants qui l'ont reçue pour un jour où ils sont notés fermés (C04-343). */
+  closed: string[];
+}> {
   assertPermission(ctx, "marketing.manage");
   const title = input.title.trim();
   if (!title || title.length > CAMPAIGN_TITLE_MAX)
@@ -85,6 +93,10 @@ export async function createGroupCampaign(
     }
     sites.push({ e, budget });
   }
+  // Même date pour tous, autre calendrier : le siège et l'établissement l'apprenaient trop tard (C04-343).
+  const day = parisDay(at),
+    shut = new Set<string>();
+  for (const { e } of sites) if ((await closedDays(ctx.organizationId, e.id, day, day, dbx)).length) shut.add(e.id);
   const google = googleText
     ? new Set(
         (await establishmentConnections(ctx.organizationId, dbx))
@@ -133,11 +145,16 @@ export async function createGroupCampaign(
             const note = before.find((b) => b.establishmentId === e.id)!.note;
             return note ? [`${e.name} : ${note}`] : [];
           }),
+          closed: sites.flatMap(({ e }) => {
+            const b = before.find((x) => x.establishmentId === e.id)!;
+            return shut.has(e.id) && (b.googlePostId || b.socialPostId) ? [e.name] : [];
+          }),
         };
     }
     const [c] = await tx.insert(GC).values(saisie).returning({ id: GC.id });
     const id = c!.id;
-    const notes: string[] = [];
+    const notes: string[] = [],
+      closed: string[] = [];
     let created = 0;
     for (const { e, budget } of sites) {
       const site = { name: e.name, city: e.city ?? null };
@@ -179,9 +196,12 @@ export async function createGroupCampaign(
             problems.push(`Réseaux : ${m}`);
           }
       }
-      if (googlePostId || socialPostId) created++;
+      if (googlePostId || socialPostId) {
+        created++;
+        if (shut.has(e.id)) closed.push(e.name);
+      }
       // Sans ce mot, l'établissement n'apprenait la campagne qu'en ouvrant la page, souvent trop tard (C04-260).
-      const from = `Campagne du groupe « ${title} »`;
+      const from = `Campagne du groupe « ${title} »${shut.has(e.id) ? ", prévue un jour où votre restaurant est noté fermé" : ""}`;
       if (googlePostId) {
         const to = (await membersWithAccess(tx, ctx.organizationId, e.id))
           .filter((m) => m.access && m.id !== ctx.userId && hasPermission(m.subject, "reviews.manage"))
@@ -225,7 +245,7 @@ export async function createGroupCampaign(
         social: !!socialCaption,
       },
     });
-    return { id, created, notes };
+    return { id, created, notes, closed };
   });
 }
 

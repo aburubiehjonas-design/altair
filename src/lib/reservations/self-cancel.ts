@@ -40,7 +40,7 @@ export function clientStatus(status: string, over = false): string {
 }
 
 /** Adresse publique du site ; null si elle n'est pas configurée (APP_URL ou ALTAIR_DOMAIN). */
-const siteBase = (env: NodeJS.ProcessEnv) =>
+export const siteBase = (env: NodeJS.ProcessEnv = process.env) =>
   env.APP_URL
     ? env.APP_URL.replace(/\/$/, "")
     : env.ALTAIR_DOMAIN && /^[a-z0-9.-]+$/i.test(env.ALTAIR_DOMAIN)
