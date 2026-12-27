@@ -2,7 +2,8 @@ import { addDaysIso } from "@/lib/social/rules";
 
 /**
  * Texte qui annonce une date déjà passée le jour où il paraît (appli MARKETING, tour 93) : publication déplacée, validée en
- * retard ou reprise d'une ancienne, avec « samedi 20 décembre » resté dans la légende. Module pur.
+ * retard ou reprise d'une ancienne, avec « samedi 20 décembre » resté dans la légende. Lit aussi « 12月20日 » (tour 97 : une
+ * publication Xiaohongshu en retard, dans une langue que le restaurant ne relit pas forcément). Module pur.
  */
 const MONTHS: Record<string, number> = {
   janvier: 1,
@@ -37,6 +38,9 @@ const DATE = new RegExp(
     .join("|")})(?![\\p{L}])\\.?(?:\\s+(\\d{4})(?!\\d))?`,
   "giu",
 );
+/** « 12月20日 », « 12月24日至26日 » (jusqu'au 26), « 12月3日起 » (depuis le 3 : rien à signaler). */
+const ZH_DATE = /(\d{1,2})月(\d{1,2})[日号](?: ?[至到~—–-] ?(\d{1,2})[日号])?(起|开始)?/g;
+const MONTH_NAMES = Object.keys(MONTHS).filter((m, i, all) => all.findIndex((x) => MONTHS[x] === MONTHS[m]) === i);
 const iso = (y: number, m: number, d: number) => {
   const t = new Date(Date.UTC(y, m - 1, d));
   return t.getUTCMonth() === m - 1 ? t.toISOString().slice(0, 10) : null;
@@ -46,17 +50,34 @@ const iso = (y: number, m: number, d: number) => {
 export function datePassee(text: string, day: string): string | null {
   const year = Number(day.slice(0, 4));
   let past: string | null = null;
-  for (const m of text.normalize("NFC").matchAll(DATE)) {
-    if (m[2]) continue;
-    const d = Number(m[3]),
-      month = MONTHS[m[4]!.toLowerCase()]!;
+  const clean = text.normalize("NFC");
+  const dates = [
+    ...[...clean.matchAll(DATE)]
+      .filter((m) => !m[2])
+      .map((m) => ({ d: Number(m[3]), month: MONTHS[m[4]!.toLowerCase()]!, name: m[4]!.toLowerCase(), y: m[5] })),
+    ...[...clean.matchAll(ZH_DATE)]
+      .filter((m) => !m[4])
+      .map((m) => ({
+        d: Number(m[3] ?? m[2]),
+        month: Number(m[1]),
+        name: MONTH_NAMES[Number(m[1]) - 1],
+        y: undefined,
+      })),
+  ];
+  for (const { d, month, name, y: written } of dates) {
     // Sans année : l'occurrence la plus proche du jour de parution (« 2 janvier » écrit fin décembre est à venir).
-    const all = (m[5] ? [Number(m[5])] : [year - 1, year, year + 1]).flatMap((y) => iso(y, month, d) ?? []);
+    const all = (written ? [Number(written)] : [year - 1, year, year + 1]).flatMap((y) => iso(y, month, d) ?? []);
     const gap = (x: string) => Math.abs(Date.parse(x) - Date.parse(day));
     const at = all.sort((a, b) => gap(a) - gap(b))[0];
     if (!at) continue;
     if (at >= day) return null;
-    if (at >= addDaysIso(day, -RECENT_DAYS)) past ??= `${m[3]}${m[3] === "1" ? "er" : ""} ${m[4]!.toLowerCase()}`;
+    if (at >= addDaysIso(day, -RECENT_DAYS)) past ??= `${d}${d === 1 ? "er" : ""} ${name}`;
   }
   return past;
+}
+
+/** La phrase affichée. Un créneau déjà dépassé ne peut plus paraître qu'aujourd'hui. */
+export function alerteDatePassee(text: string, day: string, today: string): string | null {
+  const past = datePassee(text, day < today ? today : day);
+  return past && `Le texte parle du ${past}, déjà passé le jour de la parution.`;
 }
