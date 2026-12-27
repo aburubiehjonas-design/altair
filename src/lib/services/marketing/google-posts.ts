@@ -41,6 +41,7 @@ import {
   V,
   postCols,
   P,
+  M,
   GooglePostError,
   forbiddenFor,
   newToken,
@@ -49,6 +50,7 @@ import {
   MAX_LATE_HOURS,
   orgIsDemo,
 } from "@/lib/services/marketing/google-posts-commun";
+import { chosenPhoto } from "@/lib/services/marketing/google-posts-visuels";
 import { outdatedFacts } from "@/lib/services/marketing/google-posts-brouillons";
 
 export async function getGooglePost(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
@@ -265,7 +267,8 @@ async function checkContent(ctx: AccessContext, establishmentId: string, input: 
 export async function createGooglePost(
   ctx: AccessContext,
   establishmentId: string,
-  input: GooglePostContent & { scheduledFor: string },
+  /** `photoId` : photo de la photothèque, envoyée avec le texte. */
+  input: GooglePostContent & { scheduledFor: string; photoId?: string },
   now = new Date(),
   dbx: DB = defaultDb,
 ): Promise<string> {
@@ -275,6 +278,7 @@ export async function createGooglePost(
   const at = parseLocalDateTime(input.scheduledFor);
   if (at.getTime() < now.getTime() - 60_000) throw new GooglePostError("La date de publication est passée.");
   notAfterEvent(content, at);
+  const photo = input.photoId ? await chosenPhoto(ctx.organizationId, establishmentId, input.photoId, dbx) : null;
   return dbx.transaction(async (tx) => {
     // Double clic ou deux onglets (tour 6 Marketing) : la même actualité enregistrée deux fois partirait deux fois sur
     // Google. Verrou par établissement, puis refus d'un texte identique enregistré depuis moins de 10 minutes, même déjà
@@ -305,6 +309,7 @@ export async function createGooglePost(
         source: "manuel",
         generator: "humain",
         ...content,
+        ...photo,
         publicToken: newToken(),
         scheduledFor: at,
         status: "planifie",
@@ -314,13 +319,23 @@ export async function createGooglePost(
         createdBy: ctx.userId,
       })
       .returning({ id: P.id });
+    if (photo)
+      await tx
+        .update(M)
+        .set({ usedCount: sql`${M.usedCount} + 1`, lastUsedAt: now })
+        .where(and(eq(M.id, photo.photoMediaId), eq(M.organizationId, ctx.organizationId)));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
       action: "google_post.create",
       entityType: "google_post",
       entityId: r!.id,
-      after: { establishmentId, topicType: content.topicType, scheduledFor: at.toISOString() },
+      after: {
+        establishmentId,
+        topicType: content.topicType,
+        scheduledFor: at.toISOString(),
+        photoMediaId: photo?.photoMediaId ?? null,
+      },
     });
     return r!.id;
   });

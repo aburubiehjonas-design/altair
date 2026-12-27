@@ -120,6 +120,7 @@ const FICHES: Record<string, Geste> = {
 const LIEUX: Record<string, Geste> = {
   createGooglePost: (c, e) => gp.createGooglePost(c, e, actu, NOW),
   getGooglePostSettings: (c, e) => gp.getGooglePostSettings(c, e),
+  googlePostPhotos: (c, e) => gp.googlePostPhotos(c, e),
   googlePhotoLibrary: (c, e) => gp.googlePhotoLibrary(c, e),
   linkXhsAccount: (c, e) => xhs.linkXhsAccount(c, { establishmentId: e, name: "Bistrot", profile: "" }),
   unlinkXhsAccount: (c, e) => xhs.unlinkXhsAccount(c, e),
