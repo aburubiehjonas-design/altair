@@ -4,7 +4,7 @@ import { pennylaneAnswers } from "@/lib/services/finance/pennylane-commun";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { chargesWithoutSales, isProfitGranularity, allMissing } from "@/lib/finance";
-import { moneyLinks, myMoney, type MoneyLinks, type MyMoney } from "@/lib/services/team/my-money";
+import { dishesToReview, moneyLinks, myMoney, type MoneyLinks } from "@/lib/services/team/my-money";
 import { todayParis } from "@/lib/web/scope";
 import {
   missingCosts,
@@ -29,16 +29,22 @@ export async function myMoneyPageData(
   const hourDate = one(sp.jour) ?? null;
   const canSales = hasPermission(s.ctx, "sales.view");
 
-  let data: MyMoney | null = null;
   const error = !canSales ? "Ces chiffres partent des ventes : il faut aussi le droit « Ventes »." : null;
-  if (canSales && !scope.error)
-    data = await myMoney(s.ctx, scope.establishmentIds, scope.period, { granularity, hourDate });
-  const pennylaneOn = hasPermission(s.ctx, "bank.view") && (await pennylaneAnswers(s.ctx));
+  const show = canSales && !scope.error;
+  // Ces lectures ne dépendent pas les unes des autres : demandées ensemble (C10-099).
+  const dishes = show ? dishesToReview(s.ctx, todayParis()) : null;
+  const [data, pennylaneOn, arrivals] = await Promise.all([
+    show ? myMoney(s.ctx, scope.establishmentIds, scope.period, { granularity, hourDate }) : null,
+    hasPermission(s.ctx, "bank.view") && pennylaneAnswers(s.ctx),
+    show ? salesArrivals(s.ctx, scope.establishmentIds, scope.period, todayParis()) : { late: [], holes: [] },
+    dishes,
+  ]);
   const canAccounting = hasPermission(s.ctx, "accounting.view");
-  const arrivals = data
-    ? await salesArrivals(s.ctx, scope.establishmentIds, scope.period, todayParis())
-    : { late: [], holes: [] };
-  const links: MoneyLinks | null = data ? await moneyLinks(s.ctx, scope.establishmentIds, data, todayParis()) : null;
+  const compared = data?.years[1];
+  const [links, starts]: [MoneyLinks | null, Awaited<ReturnType<typeof salesStarts>>] = await Promise.all([
+    data ? moneyLinks(s.ctx, scope.establishmentIds, data, todayParis(), undefined, dishes!) : null,
+    compared && !compared.withBooks ? salesStarts(s.ctx, scope.establishmentIds, compared.period) : [],
+  ]);
 
   const q = (over: Record<string, string>) =>
     `/finance/mon-argent?${new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to, maille: granularity, ...(hourDate ? { jour: hourDate } : {}), ...over })}`;
@@ -66,7 +72,7 @@ export async function myMoneyPageData(
   const started =
     cur && y1 && !y1.withBooks
       ? lateStartsNotice(
-          await salesStarts(s.ctx, scope.establishmentIds, y1.period),
+          starts,
           new Map(scope.establishments.filter((e) => scope.establishmentIds.includes(e.id)).map((e) => [e.id, e.name])),
         )
       : null;

@@ -194,6 +194,8 @@ export default async function parcours({ step, shot, loginAs, owner }) {
     );
     await p.goto(BASE + "/administration/journal");
     await p.locator("[data-export-all]").waitFor();
+    // C07-142 : le résultat du contrôle tient sur une ligne, la vérification s'ouvre dessous.
+    await p.locator("[data-audit-integrity] summary").click();
     await p.getByRole("button", { name: "Vérifier l'intégrité du journal" }).waitFor();
     // Journal lisible (Réglages lot 3, RG-15) : actions en mots, codes rangés dans « Détail technique », filtre par module.
     const firstRow = p.locator("table [data-audit-row]").first();

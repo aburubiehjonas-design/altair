@@ -96,7 +96,7 @@ export async function bookAction(_p: BookState, f: FormData): Promise<BookState>
   }
 }
 
-export type GroupState = { status: "idle" | "done" | "error"; message: string | null };
+export type GroupState = { status: "idle" | "done" | "error"; message: string | null; emailed?: boolean };
 
 export async function groupAction(_p: GroupState, f: FormData): Promise<GroupState> {
   f = asForm(f);
@@ -119,7 +119,7 @@ export async function groupAction(_p: GroupState, f: FormData): Promise<GroupSta
       await requestMeta(),
     );
     deliverAfterResponse(r.organizationId);
-    return { status: "done", message: null };
+    return { status: "done", message: null, emailed: r.emailed };
   } catch (e) {
     if (e instanceof ZodError) return { status: "error", message: e.issues.map((i) => i.message).join(" · ") };
     if (e instanceof PublicBookingError || e instanceof LeadError) return { status: "error", message: e.message };

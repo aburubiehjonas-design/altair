@@ -23,6 +23,7 @@
  * ALTAIR_META_TRANSPORT=mock (tests, e2e, poste de développement) : aucune requête réseau, réponses fictives.
  */
 import { appelExterne } from "@/lib/http/appel-externe";
+import type { MetaExpiry } from "./renouvellement";
 import { cleanStats, networkMetrics } from "./rules";
 
 export const META_GRAPH_VERSION = "v25.0";
@@ -200,7 +201,7 @@ async function call(
 /* ──────────────── Connexion (OAuth) ──────────────── */
 
 /** Adresse de la fenêtre de connexion Facebook (code d'autorisation, Instagram proposé dans la même fenêtre). */
-export function metaLoginUrl(appId: string, redirectUri: string, state: string): string {
+export function metaLoginUrl(appId: string, redirectUri: string, state: string, renew = false): string {
   const q = new URLSearchParams({
     client_id: appId,
     redirect_uri: redirectUri,
@@ -210,7 +211,8 @@ export function metaLoginUrl(appId: string, redirectUri: string, state: string):
     scope: META_SCOPES.join(","),
     // Sans ce réglage, Facebook ne repropose jamais une case décochée : « Relier de nouveau » ne réparait rien (tour 75,
     // documentation « Facebook Login, manual flow », relue le 26/12/2026).
-    auth_type: "rerequest",
+    // Accès de 90 jours à renouveler (tour 83) : seul « reauthorize » en fait repartir le compte.
+    auth_type: renew ? "reauthorize" : "rerequest",
     extras: JSON.stringify({ setup: { channel: "IG_API_ONBOARDING" } }),
   });
   return `${META_DIALOG_URL}?${q}`;
@@ -379,6 +381,28 @@ export async function verifyPage(
     igUserId: isId(ig?.id) ? ig.id : null,
     igUsername: typeof ig?.username === "string" ? ig.username.slice(0, 40) : null,
   };
+}
+
+/**
+ * Dates de fin de l'accès (tour 83, « Debug Token »). Elles ne se lisent qu'avec les clés de l'application qui a créé le jeton.
+ * null : illisibles, donc rien à annoncer.
+ */
+export async function readMetaExpiry(
+  app: { appId: string; appSecret: string },
+  token: string,
+  fetcher: MetaFetcher = defaultFetcher(),
+): Promise<MetaExpiry | null> {
+  let b: Record<string, unknown>;
+  try {
+    b = await call(fetcher, `${app.appId}|${app.appSecret}`, "GET", "/debug_token", { input_token: token });
+  } catch (e) {
+    if (e instanceof MetaError) return null;
+    throw e;
+  }
+  const d = b.data as Record<string, unknown> | undefined;
+  if (!d || d.is_valid !== true) return null;
+  const date = (v: unknown) => (typeof v === "number" && v > 0 ? new Date(v * 1000).toISOString() : null);
+  return { all: date(d.expires_at), instagram: date(d.data_access_expires_at) };
 }
 
 /* ──────────────── Publication ──────────────── */
@@ -1034,6 +1058,8 @@ function mockResponse(method: string, url: URL, body: URLSearchParams): { status
     }
     return { status: 200, body: { data: out } };
   }
+  if (method === "GET" && p === "/debug_token")
+    return { status: 200, body: { data: { is_valid: true, expires_at: 0, data_access_expires_at: 0 } } };
   if (method === "GET" && p === "/me/permissions")
     return { status: 200, body: { data: META_SCOPES.map((permission) => ({ permission, status: "granted" })) } };
   if (method === "GET" && p === "/me/accounts")

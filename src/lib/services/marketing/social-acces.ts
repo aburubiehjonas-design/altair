@@ -6,18 +6,22 @@
  *
  * La même lecture suit ce qui change chez Facebook après la liaison (tour 80) : page ou compte Instagram renommés, Instagram
  * remplacé ou détaché de la page. Avant, l'ancien compte restait enregistré et ses publications échouaient.
+ *
+ * Elle lit aussi la date de fin de l'accès (tour 83) : Instagram peut s'arrêter 90 jours après la liaison, parfois sans
+ * erreur. Prévenu deux semaines avant, puis le jour même.
  */
 import { and, asc, eq, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { schema, type DB, db as defaultDb } from "@/lib/db/pool";
 import { encryptionAvailable, open } from "@/lib/auth/secret-box";
-import { MetaError, verifyPage, type MetaFetcher } from "@/lib/social/meta";
+import { MetaError, readMetaExpiry, verifyPage, type MetaFetcher } from "@/lib/social/meta";
+import { metaRenewal, renewalText, type MetaExpiry } from "@/lib/social/renouvellement";
 import { chacun } from "@/lib/ops/chacun";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
 import { connexionInchangee, connexionTenue } from "@/lib/services/core/sync-journal";
 import { connectManagers } from "@/lib/services/marketing/google-connection";
-import { IC, META_PROVIDER } from "@/lib/services/marketing/social-commun";
+import { IC, META_PROVIDER, metaAppConfig } from "@/lib/services/marketing/social-commun";
 
 export const META_REVOKED = "Accès retiré par Facebook : reliez de nouveau Facebook et Instagram.";
 const CHECK_HOURS = 24;
@@ -95,7 +99,14 @@ export async function confirmMetaRevoked(
 }
 
 type PageRead = Awaited<ReturnType<typeof verifyPage>>;
-type PageConfig = { pageId: string; pageName?: string | null; igUserId?: string | null; igUsername?: string | null };
+type PageConfig = {
+  pageId: string;
+  pageName?: string | null;
+  igUserId?: string | null;
+  igUsername?: string | null;
+  expiry?: MetaExpiry | null;
+  renewalTold?: "bientot" | "termine" | null;
+};
 
 /** Enregistre ce que la page dit aujourd'hui ; compte Instagram remplacé ou détaché : la direction est prévenue. */
 async function followPage(c: typeof IC.$inferSelect, read: PageRead, dbx: DB): Promise<boolean> {
@@ -142,6 +153,37 @@ async function followPage(c: typeof IC.$inferSelect, read: PageRead, dbx: DB): P
   });
 }
 
+/** Garde la date de fin de l'accès et prévient une fois à chaque étape : bientôt, puis terminé. */
+async function followExpiry(c: typeof IC.$inferSelect, expiry: MetaExpiry, now: Date, dbx: DB): Promise<void> {
+  await dbx.transaction(async (tx) => {
+    const held = await connexionTenue(tx, c);
+    const cfg = held?.publicConfig as PageConfig | null | undefined;
+    if (!held || !cfg) return;
+    const due = metaRenewal(expiry, !!cfg.igUserId, now);
+    const told = due ? (due.expired ? "termine" : "bientot") : null;
+    const same = cfg.expiry?.all === expiry.all && cfg.expiry?.instagram === expiry.instagram;
+    if (same && (cfg.renewalTold ?? null) === told) return;
+    await tx
+      .update(IC)
+      .set({ publicConfig: { ...cfg, expiry, renewalTold: told } })
+      .where(eq(IC.id, held.id));
+    if (!due || (cfg.renewalTold ?? null) === told) return;
+    const [est] = await tx
+      .select({ name: schema.establishments.name })
+      .from(schema.establishments)
+      .where(eq(schema.establishments.id, c.establishmentId!));
+    await notify(tx, c.organizationId, await connectManagers(tx, c.organizationId), {
+      kind: "social_echec",
+      establishmentId: c.establishmentId,
+      title: renewalText(due),
+      body: `${est ? `${est.name} : ` : ""}${
+        due.expired ? "vos publications peuvent ne plus partir." : "sans cela, vos publications peuvent ne plus partir."
+      } Touchez « Relier de nouveau » dans Connexions, une minute suffit.`,
+      href: `/administration/connexions?acces=${told}&e=${c.establishmentId}`,
+    });
+  });
+}
+
 /** Relit l'accès des pages reliées, une fois par jour chacune (planificateur). Lecture seule chez Meta. */
 export async function checkMetaAccess(now = new Date(), dbx: DB = defaultDb, fetcher?: MetaFetcher) {
   const out = { revoked: 0, restored: 0, changed: 0 };
@@ -180,6 +222,7 @@ export async function checkMetaAccess(now = new Date(), dbx: DB = defaultDb, fet
           return; // Accès illisible : dit à la prochaine utilisation (`activeConnection`).
         }
         const cfg = c.publicConfig as PageConfig;
+        const app = metaAppConfig();
         let read: PageRead;
         try {
           read = await verifyPage(token, cfg.pageId, fetcher);
@@ -190,7 +233,11 @@ export async function checkMetaAccess(now = new Date(), dbx: DB = defaultDb, fet
           if (e.revoked && c.status === "connected" && (await markMetaRevoked(c, now, dbx))) out.revoked++;
           return;
         }
-        if (await followPage(c, read, dbx)) out.changed++;
+        const expiry = app.ok ? await readMetaExpiry(app, token, fetcher) : null;
+        if (expiry) await followExpiry(c, expiry, now, dbx);
+        // Accès terminé : Meta peut ne plus rendre le compte Instagram. Il n'est pas détaché pour autant.
+        const hidden = !!cfg.igUserId && !read.igUserId && metaRenewal(expiry ?? cfg.expiry, true, now)?.expired;
+        if (!hidden && (await followPage(c, read, dbx))) out.changed++;
         if (c.status !== "error") return;
         const back = await dbx.transaction(async (tx) => {
           const [ligne] = await tx

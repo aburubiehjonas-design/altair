@@ -11,7 +11,163 @@ const MOIS_DIT =
   "(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: 20\\d\\d)?";
 const JOUR_NOMME = "(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week end)";
 const JOUR_SEUL = "(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)";
+const NOMBRES = "(?:deux|trois|quatre|cinq|six|sept|huit|neuf|dix)";
+/** « Le frigo est à combien ? », « ma marge est à combien ? » : ni l'un ni l'autre n'est un produit acheté. */
+const PAS_UN_PRODUIT =
+  "(?!.*(?<= |^)(?:ca|chiffre|marge|seuil|loyer|salaires?|smic|ticket|panier|solde|compte|banque|frigos?|chambres?|congel\\w*|temperature|vitrine|huile de|note|objectif|resultat|benefice|charges?|tva|taux|couverts?|menu|carte|plat|heure|frais|ratio|cout|prime)(?= |$))";
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // « Mon chiffre a baissé, c'est à cause de quoi ? » (C15-937).
+  [
+    /^(?:mon |le |mes |les )?(ca|chiffres?(?: d affaires)?|ventes?|benefice|resultat) (?:a |ont |est |sont )?(?:en )?(baisse|chute|diminue|recule|augmente|monte|hausse)( (?!c est |ca vient ).+?)? (?:c est |ca vient )?(?:a cause de quoi|du a quoi|de quoi|d ou|pourquoi)$/,
+    (m) =>
+      `pourquoi mon ${/benef|result/.test(m[1]!) ? "resultat" : "ca"} a ${/monte|augmente|hausse/.test(m[2]!) ? "augmente" : "baisse"}${m[3] ?? ""}`,
+  ],
+  // « Combien de clients nouveaux ce mois-ci ? » : les fiches clients, et non les couverts, dits sûrs (C15-938).
+  [
+    /^combien (?:de |d )(?:clients?|clientes?) (?:nouveaux|nouvelles)( .+)?$/,
+    (m) => `combien de nouveaux clients${m[1] ?? ""}`,
+  ],
+  // « Quel jour je suis en sureffectif ? » : le personnel face aux ventes, jour par jour (C15-939).
+  [
+    /^(?:quels? jours? |quand (?:est ce que )?)(?:est ce que |est ce qu )?(?:je suis |on est |suis je |est on |j ai |on a )?(?:en sureffectif|en sur effectif|trop de (?:monde en (?:salle|cuisine)|personnel|serveurs|salaries))$/,
+    "quel jour l equipe coute trop cher",
+  ],
+  // « Combien j'ai de tables ce soir ? » : les réservations de ce soir, et non le mobilier.
+  [
+    /^combien (?:j ai |on a |ai je |a t on )?(?:de |d )tables (?:j ai |on a )?(?:pour |de prises? )?(ce soir|ce midi|demain(?: (?:midi|soir))?|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: prochain)?(?: (?:midi|soir))?)$/,
+    (m) => `combien de reservations ${m[1]}`,
+  ],
+  // « Qu'est-ce qui rentre comme argent en janvier ? » : le mois à venir, et la banque (CA15-157).
+  [
+    /^(?:qu est ce qui |qu est ce qu il |combien (?:d argent )?(?:ca |il )?|quel argent |quoi )(?:va |doit )?(?:rentrer?|rentrera|arriver?|entrer?)(?: (?:comme argent|d argent|en banque|sur (?:le|mon) compte))+( .+)?$/,
+    (m) =>
+      `rentrees d argent prevues${(m[1] ?? "").replace(/ (?:en |au mois (?:de |d ))?(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)$/, " en $1 prochain")}`,
+  ],
+  // « Mes ventes ont augmenté de combien depuis l'été ? » : mois par mois, et non un seul total.
+  [
+    /^(?:de combien )?(?:mon |mes |le |les )?(?:ca|chiffres?(?: d affaires)?|ventes?) (?:a |ont )(?:t (?:il|elles) )?(?:augmente|baisse|monte|progresse|evolue|chute|recule)(?: de combien| comment)? depuis (.+)$/,
+    (m) => `ca mois par mois depuis ${m[1]}`,
+  ],
+  // « J'ai fait plus ou moins que l'année dernière à Noël ? » : cette fête face à celle d'avant.
+  [
+    /^(?:est ce que )?(?:j ai |on a )?(?:fait |vendu )?(?:plus ou moins|plus|moins|mieux) que l (?:an|annee) (?:derniere?|passee?|d avant) (?:a |au |pour |le )(noel|nouvel an|jour de l an|14 juillet|reveillon|saint valentin|halloween|toussaint|paques|fete des meres|fete des peres)$/,
+    (m) => `ca de ${m[1]} par rapport a l an dernier`,
+  ],
+  // « Quelqu'un a nettoyé la cuisine hier ? » : les nettoyages notés, et non tous les contrôles.
+  [
+    /^(?:est ce qu ?e? ?)?(?:quelqu un|on|l equipe) (?:a|ont) (?:bien )?(?:nettoye|fait le menage)(?: (?:dans |de )?(?:la |le |les |l )?(cuisine|salle|frigos?|hotte|sols?|toilettes|sanitaires|plonge))?( .+)?$/,
+    (m) => `est ce que le menage a ete fait${m[1] ? ` ${m[1]}` : ""}${m[2] ?? ""}`,
+  ],
+  // « Le beurre est à combien ? », « combien vaut le beurre ? » : son prix d'achat (C15-913).
+  [
+    new RegExp(
+      `^${PAS_UN_PRODUIT}(?:le |la |l |les )([a-z][a-z ]{2,30}?) (?:est|sont|c est|il est|elle est) (?:a )?combien(?: en ce moment| maintenant)?$`,
+    ),
+    (m) => `prix du ${m[1]}`,
+  ],
+  [
+    new RegExp(
+      `^${PAS_UN_PRODUIT}(?:combien (?:vaut|valent)|(?:il est|elle est|c est|ils sont) (?:a )?combien) (?:le |la |l |les )([a-z][a-z ]{2,30})$`,
+    ),
+    (m) => `prix du ${m[1]}`,
+  ],
+  // « J'ai jeté 5 kilos de saumon, ça fait combien ? », « combien coûtent 5 kg de beurre ? » : la quantité au dernier prix (C15-914).
+  [
+    /^(?:(?:j ai|on a|nous avons) (?:jete|perdu|casse|gaspille)|combien (?:coutent|coute|valent|vaut|font|fait|pour)|le prix de|prix de|pour|si j achete|j achete)? ?(\d+(?:[.,]\d+)?) ?(kg|kilos?|l|litres?|pieces?|bouteilles?) (?:de |d )([a-z][a-z ]{2,30}?)( (?:ca|cela|c est|il faut compter)(?: me)?(?: (?:fait|coute|vaut|represente|revient a|coutera|va me couter))?(?: combien| quoi)(?: d argent| en euros)?| (?:ca|cela) (?:fait|coute|vaut|represente)| combien (?:ca |cela )?(?:me )?(?:fait|coute|vaut)?)?$/,
+    // « 20 kilos de tomates », sans rien demander : ce n'est pas encore une question.
+    (m) => (/^\d/.test(m[0]) && !m[4] ? m[0] : `prix du ${m[3]} pour ${m[1]} ${m[2]}`),
+  ],
+  // « J'ai payé deux fois le même fournisseur ? » : une facture payée deux fois.
+  [
+    /^(?:est ce que )?(?:j ai|on a|ai je|a t on)(?: bien| peut etre)? (?:paye|regle|enregistre|saisi) (?:2|deux) fois (?:le |la |un |une )?(?:meme )?fournisseur$/,
+    "factures en double",
+  ],
+  // « Combien coûte un serveur à l'heure, charges comprises ? »
+  [
+    /^combien (?:me |nous )?(?:coute|revient) (?:un |une |mon |ma )?(?:serveu\w+|cuisini\w+|salarie|salariee|employe|employee|personne|commis|plongeu\w+|chef|barman) (?:a|de) l heure(?: (?:charges comprises|tout compris|en tout|charge))?$/,
+    "combien me coute une heure de travail",
+  ],
+  // « Quelles températures n'ont pas été relevées hier ? » : celles qui manquent, et non celles faites (C15-915).
+  [
+    /^(?:quel(?:le)?s? |les )?(?:temperatures?|releves?(?: de temperatures?)?|controles?) (?:n ont pas|n a pas|pas) (?:ete )?(?:relevee?s?|faite?s?|notee?s?|prise?s?)( .+)?$/,
+    (m) => `quels releves de temperature manquent${m[1] ?? ""}`,
+  ],
+  // « Mon meilleur week-end de l'année » : les week-ends classés, et non le dernier (C15-916).
+  [
+    /^(?:quel(?:s)? (?:est|sont|a ete|ont ete|etait) |c est quoi )?(?:le |les |mon |mes )?(?:(?:[2-9]|deux|trois|quatre|cinq) )?(meilleurs?|pires?|plus (?:gros|forts?|calmes?|faibles?|mauvais)) week ends?(?: (.+))?$/,
+    (m) =>
+      `${/pire|calme|faible|mauvais/.test(m[1]!) ? "pires" : "meilleures"} fins de semaine${m[2] ? ` ${m[2]}` : ""}`,
+  ],
+  [
+    /^(?:mon |mes |le |les )?(?:ca|chiffres?(?: d affaires)?|ventes?|recettes?) (?:par week end|week end (?:par|apres) week end|(?:de )?chaque week end)(?: (.+))?$/,
+    (m) => `meilleures fins de semaine${m[1] ? ` ${m[1]}` : ""}`,
+  ],
+  // « Quel restaurant a le moins vendu en novembre ? » : les restaurants, et non les produits.
+  [
+    /^(?:quel|lequel de mes|lequel des) (?:restaurants?|etablissements?|sites?) (?:a |ont )?(?:le |la )?(moins|plus|mieux) (?:vendu|marche|travaille|encaisse)(?: (.+))?$/,
+    (m) => `quel restaurant marche le ${m[1] === "moins" ? "moins bien" : "mieux"}${m[2] ? ` ${m[2]}` : ""}`,
+  ],
+  // « Il me reste combien de jours pour déposer la TVA ? » : la date.
+  [
+    /^(?:il (?:me |nous )?reste )?combien de (?:jours|temps) (?:il (?:me |nous )?reste )?(?:pour|avant)(?: de)? (?:(?:deposer|declarer|payer|regler|envoyer) )?(?:ma |la )?(?:declaration de )?tva$/,
+    "quand dois je payer la tva",
+  ],
+  // « Combien de personnes travaillent pour moi ? » : l'équipe entière, et non celle du jour (C15-900).
+  [
+    /^combien (?:de |d )(?:personnes|gens|monde|salaries|employes) (?:travaill\w+ (?:pour|chez) (?:moi|nous)|(?:sont |j ai |on a )?(?:en|sous) contrat|(?:j ai |on a )(?:en|sous) contrat|au total dans (?:l|mon) equipe)$/,
+    "quel est mon effectif",
+  ],
+  // « Yanis a fait combien de retards ? », « combien de retards a eu Yanis ? » (C15-901).
+  [
+    /^(?:est ce que )?([a-z]{3,}) (?:a |en est a )(?:fait |eu |cumule )?combien de (retards?|absences?)( .+)?$/,
+    (m) => `${m[2]!.replace(/s$/, "")}s de ${m[1]}${m[3] ?? ""}`,
+  ],
+  [
+    /^combien de (retards?|absences?) (?:a |pour )(?:fait |eu |cumule )?([a-z]{3,})( .+)?$/,
+    (m) => `${m[1]!.replace(/s$/, "")}s de ${m[2]}${m[3] ?? ""}`,
+  ],
+  // « Le plat que les gens prennent le plus le soir » : le plus vendu, ce service-là (C15-902).
+  [
+    /^(?:quel est |c est quoi )?(?:le |la |les )?(plats?|desserts?|entrees?|boissons?|vins?|cocktails?|produits?) (?:que |qu )(?:les |mes |nos )?(?:gens|clients|clientes|on|ils|elles) (?:prennent|prend|commandent|commande|demandent|achetent|choisissent) le (plus|moins)( .+)?$/,
+    (m) => `quel est le ${m[1]!.replace(/s$/, "")} le ${m[2]} vendu${m[3] ?? ""}`,
+  ],
+  // « Mon plus gros jour de décembre », « mes deux meilleurs jours du mois » : les dates de vente, et non les achats (C15-903).
+  [
+    new RegExp(
+      `^(?:quels? (?:est|sont|etait|etaient|a ete) |c est quoi |c est quand )?(?:le |la |les |mon |ma |mes |nos |notre )?(?:\\d |${NOMBRES} )?(meilleure?s?|pires?|plus (?:gros(?:se)?s?|forte?s?|grande?s?|belles?|faibles?|calmes?|mauvais(?:es?)?)) (?:jours?|journees?)(?: de ventes?| de ca| de chiffre)? ((?:du |de |d |en |ce |cette |l )(?:.*(?<= |^))?(?:mois(?: (?:ci|dernier|passe))?|annee(?: (?:derniere|passee))?|an dernier|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|20\\d\\d)(?: 20\\d\\d)?)$`,
+    ),
+    (m) => `${/pire|faible|calme|mauvais/.test(m[1]!) ? "pire" : "meilleure"} journee ${m[2]}`,
+  ],
+  // « Mes 3 pires mois », « mes 4 meilleures semaines » : le classement des ventes (C15-905).
+  [
+    new RegExp(
+      `^(?:quels? sont |c est quoi )?(?:les |mes |nos )(?:[2-9]|10|${NOMBRES}) (meilleure?s|pires|plus (?:gros(?:se)?s|forte?s|faibles|calmes|mauvais(?:es)?)) (mois|semaines)(?: (.+))?$`,
+    ),
+    (m) =>
+      `${m[2] === "mois" ? "quel est mon" : "quelle est ma"} ${/pire|faible|calme|mauvais/.test(m[1]!) ? "pire" : m[2] === "mois" ? "meilleur" : "meilleure"} ${m[2]!.replace(/semaines/, "semaine")}${m[3] ? ` ${m[3]}` : ""}`,
+  ],
+  // « Les 3 premiers jours de décembre » : les ventes de ces jours.
+  [
+    /^(?:les |mes )((?:\d{1,2}|deux|trois|quatre|cinq|six|sept|dix|quinze) (?:premiers|derniers) jours (?:de |du |d ).+)$/,
+    (m) => `ca des ${m[1]}`,
+  ],
+  // « Où je vois mes contrats ? » : l'onglet de chaque fiche salarié.
+  [
+    /^(?:ou (?:est ce que )?(?:je )?(?:vois|voir|trouve|trouver|peux voir|sont)(?: je)?|(?:montre|affiche)(?: moi)?|voir) (?:les |mes |nos )?contrats?(?: de travail)?(?: (?:de|des) (?:mes |l )?(?:salaries|employes|equipe))?(?: signes)?$/,
+    "ou sont les contrats de travail",
+  ],
+  // « Fais le point de ce matin » : le compte rendu, et non les ventes entre 6 h et midi (C15-904).
+  [
+    /^(?:fais|fait|faites|donne|fais moi|donne moi|je veux)(?: moi)? (?:le |un )(point|resume|bilan|compte rendu|topo|brief) (?:de |pour |du )?(?:ce matin|la matinee|le matin|matin)$/,
+    "compte rendu d hier",
+  ],
+  // « Ma viande est trop chère » : son prix chez les fournisseurs.
+  [
+    new RegExp(
+      `^(?:je trouve (?:que )?)?(?:ma |mon |mes |la |le |les )(viande|poisson|legumes?|fruits?|vin|vins|fromages?|beurre|cafe|huile|boeuf|poulet|saumon|creme|farine|oeufs?|lait) (?:est|sont|coute|coutent|me coute|revient) (?:beaucoup )?trop (?:chere?s?|cher)$`,
+    ),
+    (m) => `prix ${m[1]}`,
+  ],
   // « Quand est-ce que j'atteindrai 200 000 € ce mois-ci ? » : ce qui manque, et le jour prévu.
   [
     /^quand (?:est ce que )?(?:je |j |on |nous )?(?:vais |va |allons )?(?:atteindr\w+|passer\w*|depasser\w*|arriver\w*|fer(?:ai|a|ons))(?: je| t on)? (?:a |les )?(\d[\d ]*\d)(?: ?(?:€|euros?))?(?: de (?:ca|chiffre))?( .+)?$/,
@@ -1175,10 +1331,25 @@ const TROIS_MOIS = new RegExp(
 /** La question avec les mots connus, ou telle quelle. */
 export function relireTournure(ecrit: string): string {
   // « Le premier janvier » : une date, et non tout le mois.
-  const texte = ecrit.replace(
-    /(?<= |^)premier (?=(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?= |$))/g,
-    "1er ",
-  );
+  const texte = ecrit
+    .replace(
+      /(?<= |^)premier (?=(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?= |$))/g,
+      "1er ",
+    )
+    // « Juillet par rapport à l'année d'avant » : un an plus tôt. « 2025 par rapport à l'année d'avant » reste une année (C15-945).
+    .replace(
+      /^(?=.*(?<= |^)(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|noel|paques|semaine|mois|trimestre|semestre|hier|ete|hiver|printemps|automne|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week end)(?= ))(.+?) (?:par rapport a|comparee?s? a|contre) (?:(?:il y a )?(?:un|1) an avant|l (?:annee|an) (?:d avant|precedente?))$/,
+      "$1 par rapport a l an dernier",
+    )
+    // « Le trimestre qui arrive, je fais combien ? » : une période, et non une livraison (CA15-151).
+    .replace(
+      /(?<= |^)(mois|trimestre|semestre|week end|semaine|annee|quinzaine) qui (?:arrive|vient)(?= |$)/,
+      (_, x: string) => `${x} ${/^(?:semaine|annee|quinzaine)$/.test(x) ? "prochaine" : "prochain"}`,
+    )
+    .replace(
+      /^(?:pour |sur )?((?:le |la |l )(?:mois|trimestre|semestre|week end|semaine|annee|quinzaine) prochaine?) (?:je|on|nous) (?:fais|fait|fera|ferai|vais faire|va faire|ferons|faisons) combien$/,
+      "ca $1",
+    );
   // « Compare octobre, novembre et décembre » : les mois un par un, et non les deux premiers ensemble.
   const trois = TROIS_MOIS.exec(texte);
   if (trois) return `evolution du ca par mois de ${trois[1]} a ${trois[2]}`;

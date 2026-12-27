@@ -216,7 +216,7 @@ export default async function HaccpHoursPage({
               </ul>
             )}
             <ActionForm action={saveClosureAction} submit="Ajouter" hidden={{ establishmentId: est.id }}>
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 <div>
                   <Label htmlFor="closure-from">Du</Label>
                   <Input id="closure-from" name="from" type="date" required className="h-12" />
@@ -225,7 +225,7 @@ export default async function HaccpHoursPage({
                   <Label htmlFor="closure-to">Au (inclus)</Label>
                   <Input id="closure-to" name="to" type="date" className="h-12" />
                 </div>
-                <div>
+                <div className="col-span-2 sm:col-span-1">
                   <Label htmlFor="closure-label">Motif</Label>
                   <Input id="closure-label" name="label" maxLength={80} placeholder="Congés d'été" className="h-12" />
                 </div>

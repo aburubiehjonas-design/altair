@@ -5,6 +5,7 @@
  *   au-delà, un relevé de plus ne comble pas le manque d'un autre équipement.
  * - Nettoyage : chaque poste « chaque jour » ou « après chaque service » attend au moins un passage par jour, et un passage
  *   du soir après chaque service quand il y avait un service du soir (même règle que l'action corrective automatique).
+ * - Listes de contrôle : chaque liste en service attend un passage par jour, comme le Suivi par jour (C01-336).
  * - Jour = journée de service, de 4 h à 4 h (C01-001). Un contrôle refait après un écart n'est pas une tournée (C01-002).
  * - Jours fermés exclus, même règle que la détection automatique (`openDaysOf`) ; un équipement ou un poste compte à partir
  *   du lendemain de sa création et jusqu'à son retrait. Le jour en cours n'est pas jugé (journée pas finie).
@@ -18,7 +19,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { Period } from "@/lib/finance";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { openDaysOf } from "@/lib/services/haccp/haccp-corrective";
-import { reglagesPasses, relevesAttendus, rythmeQuotidien } from "@/lib/services/haccp/reglages-passes";
+import { enService, reglagesPasses, relevesAttendus, rythmeQuotidien } from "@/lib/services/haccp/reglages-passes";
 import { eveningServiceDays } from "@/lib/services/haccp/evening-service";
 import { countsAsRound } from "@/lib/db/reading-rounds";
 import { serviceDayBetween, serviceDayOf, serviceTimeOf } from "@/lib/db/service-day";
@@ -33,6 +34,7 @@ export type IncompleteDay = {
   day: string;
   temperatures: number;
   cleaning: number;
+  checklists: number;
   details: string[];
   corrective: string | null;
 };
@@ -42,6 +44,7 @@ export type Completeness = {
   closedDays: string[];
   temperatures: RegisterTotals;
   cleaning: RegisterTotals;
+  checklists: RegisterTotals;
   incompleteDays: IncompleteDay[];
 };
 
@@ -62,6 +65,7 @@ export async function registerCompleteness(
     closedDays: [],
     temperatures: { expected: 0, done: 0, late: 0, missing: 0 },
     cleaning: { expected: 0, done: 0, late: 0, missing: 0 },
+    checklists: { expected: 0, done: 0, late: 0, missing: 0 },
     incompleteDays: [],
   };
   if (!days.length) return out;
@@ -120,9 +124,30 @@ export async function registerCompleteness(
     .from(T)
     .innerJoin(Z, eq(Z.id, T.zoneId))
     .where(and(eq(T.organizationId, ctx.organizationId), eq(Z.establishmentId, establishmentId)));
+  const CT = schema.checklistTemplates,
+    CR = schema.checklistRuns;
+  const lists = await dbx
+    .select({ id: CT.id, name: CT.name, createdAt: CT.createdAt, archivedAt: CT.archivedAt })
+    .from(CT)
+    .where(and(eq(CT.organizationId, ctx.organizationId), eq(CT.establishmentId, establishmentId)));
+  const runDay = sql<string>`${serviceDayOf(CR.doneAt)}::text`;
+  const runs = lists.length
+    ? await dbx
+        .selectDistinct({ list: CR.templateId, day: runDay })
+        .from(CR)
+        .where(
+          and(
+            eq(CR.organizationId, ctx.organizationId),
+            eq(CR.establishmentId, establishmentId),
+            sql`${CR.cancelledAt} IS NULL`,
+            serviceDayBetween(CR.doneAt, first, last),
+          ),
+        )
+    : [];
+  const filled = new Set(runs.map((r) => `${r.list}|${r.day}`));
   // Chaque jour est jugé avec les réglages qui valaient ce jour-là (C01-201).
   const org = [ctx.organizationId];
-  const [eqAt, taskAt, zoneAt] = await Promise.all([
+  const [eqAt, taskAt, zoneAt, listAt] = await Promise.all([
     reglagesPasses(
       dbx,
       org,
@@ -138,6 +163,13 @@ export async function registerCompleteness(
       first,
     ),
     reglagesPasses(dbx, org, "cleaning_zone", [...new Set(tasks.map((t) => t.zoneId))], first),
+    reglagesPasses(
+      dbx,
+      org,
+      "checklist_template",
+      lists.map((l) => l.id),
+      first,
+    ),
   ]);
   const doneDay = sql<string>`${serviceDayOf(C.doneAt)}::text`;
   const cleaned = tasks.length
@@ -198,7 +230,8 @@ export async function registerCompleteness(
     out.openDays++;
     const details: string[] = [];
     let tMissing = 0,
-      cMissing = 0;
+      cMissing = 0,
+      lMissing = 0;
     for (const e of eqs) {
       if (serviceDay(e.createdAt) >= day) continue;
       const per = relevesAttendus(
@@ -234,9 +267,20 @@ export async function registerCompleteness(
         details.push(`nettoyage ${t.zone} › ${t.name}${eveningMissing ? " (soir)" : ""}`);
       }
     }
+    for (const l of lists) {
+      if (serviceDay(l.createdAt) >= day) continue;
+      if (!listAt(l.id, day, { archivedAt: l.archivedAt }).every((r) => enService(r, day))) continue;
+      out.checklists.expected += 1;
+      if (filled.has(`${l.id}|${day}`)) out.checklists.done += 1;
+      else {
+        lMissing += 1;
+        details.push(`liste « ${l.name} »`);
+      }
+    }
+    out.checklists.missing += lMissing;
     out.temperatures.missing += tMissing;
     out.cleaning.missing += cMissing;
-    if (tMissing || cMissing) {
+    if (tMissing || cMissing || lMissing) {
       const ca = [
         tMissing ? caText(`releves_manquants:${establishmentId}:${day}`) : null,
         cMissing ? caText(`nettoyage_manquant:${establishmentId}:${day}`) : null,
@@ -245,6 +289,7 @@ export async function registerCompleteness(
         day,
         temperatures: tMissing,
         cleaning: cMissing,
+        checklists: lMissing,
         details,
         corrective: ca.length ? ca.join(" ; ") : null,
       });

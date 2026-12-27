@@ -726,7 +726,13 @@ export async function endContract(
       (m) => new TeamError(m),
     );
   return dbx.transaction(
-    async (tx): Promise<{ exited: ExitOutcome | null; shiftsLeft: { count: number; first: string } | null }> => {
+    async (
+      tx,
+    ): Promise<{
+      employeeId: string;
+      exited: ExitOutcome | null;
+      shiftsLeft: { count: number; first: string } | null;
+    }> => {
       // Le salarié d'abord, puis son contrat : même ordre qu'un transfert, sinon les deux gestes se bloquent (C12-074).
       await tx
         .select({ id: schema.employees.id })
@@ -759,12 +765,16 @@ export async function endContract(
       // Shifts déjà posés après le dernier jour, sans contrat suivant : ils restent au planning, le responsable est prévenu.
       const shiftsLeft = later.length ? null : await shiftsAfter(tx, ctx.organizationId, c.employeeId, endDate);
       // Fin passée sans contrat suivant : sortie des effectifs, accès ALTAIR et code PIN retirés (une fin à venir est traitée par le planificateur).
-      if (later.length || endDate >= today()) return { exited: null, shiftsLeft };
+      if (later.length || endDate >= today()) return { employeeId: c.employeeId, exited: null, shiftsLeft };
       await tx
         .update(schema.employees)
         .set({ archivedAt: new Date(), updatedAt: new Date() })
         .where(eq(schema.employees.id, c.employeeId));
-      return { exited: emp.archivedAt ? null : await offboardEmployee(tx, ctx, emp), shiftsLeft };
+      return {
+        employeeId: c.employeeId,
+        exited: emp.archivedAt ? null : await offboardEmployee(tx, ctx, emp),
+        shiftsLeft,
+      };
     },
   );
 }

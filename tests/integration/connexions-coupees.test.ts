@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { signalerConnexionsCoupees } from "@/lib/services/core/connexions-coupees";
+import { signalerConnexionsCoupees, signalerLecturesIncompletes } from "@/lib/services/core/connexions-coupees";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -122,5 +122,63 @@ describe("connexions coupées", () => {
     await signalerConnexionsCoupees();
     await db.update(C).set({ consecutiveFailures: 6 }).where(mine("club_groupes"));
     expect(await signalerConnexionsCoupees()).toBe(1);
+  });
+
+  it("C16-229 : Pennylane lu en partie, dit une fois après six lectures, réglé quand tout est relu", async () => {
+    const R = schema.integrationSyncRuns,
+      O = schema.organizations;
+    await db.insert(C).values({
+      organizationId: A.org.id,
+      establishmentId: est,
+      provider: "pennylane",
+      status: "connected",
+      secretEnc: "x",
+      lastSyncAt: new Date(),
+      publicConfig: { garde: "oui" },
+    });
+    let t = Date.now() - 86_400_000;
+    const read = async (times: number, errors: Record<string, string>) => {
+      for (let i = 0; i < times; i++) {
+        const at = new Date((t += 60_000));
+        const outcome = Object.keys(errors).length ? "partial" : "success";
+        await db.insert(R).values({
+          organizationId: A.org.id,
+          establishmentId: est,
+          provider: "pennylane",
+          trigger: "auto",
+          outcome,
+          startedAt: at,
+          finishedAt: at,
+          errors,
+        });
+      }
+    };
+    const told = () => db.select().from(N).where(eq(N.kind, "lecture_incomplete"));
+    // Banque jamais lue : droit non donné exprès, personne n'est dérangé.
+    await read(7, { transaction: "Droit manquant" });
+    expect(await signalerLecturesIncompletes()).toBe(0);
+    await read(5, { transaction: "Droit manquant", supplier_invoice: "Droit manquant" });
+    expect(await signalerLecturesIncompletes()).toBe(0);
+    await read(1, { transaction: "Droit manquant", supplier_invoice: "Droit manquant" });
+    // Module Finance fermé : la page qui répare n'existe pas pour ce restaurant.
+    expect(await signalerLecturesIncompletes()).toBe(0);
+    await db
+      .update(O)
+      .set({ modulePacks: ["finance"] })
+      .where(eq(O.id, A.org.id));
+    expect(await signalerLecturesIncompletes()).toBe(1);
+    expect(await signalerLecturesIncompletes()).toBe(0);
+    const [n] = await told();
+    expect(n!.body).toContain("factures fournisseurs.");
+    expect(n!.body).not.toContain("bancaires");
+    await settleSolvedAlerts();
+    expect((await told())[0]!.readAt).toBeNull();
+
+    await read(1, { transaction: "Droit manquant" });
+    expect(await signalerLecturesIncompletes()).toBe(0);
+    await settleSolvedAlerts();
+    expect((await told())[0]!.readAt).not.toBeNull();
+    const [c] = await db.select().from(C).where(mine("pennylane"));
+    expect(c!.publicConfig).toEqual({ garde: "oui" });
   });
 });

@@ -9,9 +9,15 @@ import { reservationNoticeHref } from "@/lib/reservations/links";
 import { and, eq, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
-import { MANAGE_TOKEN_RE, SELF_CANCEL_DEFAULT_MINUTES, selfCancelState } from "@/lib/reservations/self-cancel";
+import {
+  MANAGE_TOKEN_RE,
+  bookingLink,
+  SELF_CANCEL_DEFAULT_MINUTES,
+  selfCancelState,
+} from "@/lib/reservations/self-cancel";
 import { reservationCancelledMail } from "@/lib/mail/messages";
 import { writeAudit } from "@/lib/services/core/audit";
+import { publicPhone } from "@/lib/services/marketing/seo";
 import { openBookingToken } from "@/lib/services/reservations/online-booking";
 import { sousLimite } from "@/lib/services/core/auth";
 import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
@@ -54,7 +60,8 @@ export async function publicReservationView(token: string, now = new Date(), dbx
   return {
     restaurant: e.name,
     address,
-    phone: e.contactPhone || null,
+    // Le numéro de la page de réservation d'abord : le client venu de là ne le retrouvait plus ici.
+    phone: (await publicPhone(r.establishmentId, r.organizationId, dbx)) ?? (e.contactPhone || null),
     /** Pour réserver à nouveau après une annulation, si la réservation en ligne est ouverte. */
     bookingToken: s?.onlineEnabled ? await openBookingToken(r.organizationId, r.establishmentId, dbx) : null,
     name: r.name,
@@ -167,6 +174,11 @@ async function annuler(token: string, now: Date, dbx: DB) {
               day: r.day,
               time: r.time,
               sender: cfg.senderName,
+              bookingLink: bookingLink(
+                s?.onlineEnabled
+                  ? await openBookingToken(r.organizationId, r.establishmentId, tx as unknown as DB)
+                  : null,
+              ),
             }),
           },
           cfg,

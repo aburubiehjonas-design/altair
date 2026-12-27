@@ -10,6 +10,7 @@ import { budgetVsActual } from "@/lib/services/finance/budget";
 import {
   type Demande,
   type Reponseur,
+  aVenir,
   moisFini,
   periodeDe,
   blocChiffres,
@@ -61,6 +62,11 @@ export const objectif: Reponseur = async (d) => {
   const jusquA = b.current && b.elapsed ? " jusqu'à hier" : "";
   return blocChiffres("objectif", d, lue, {
     texte: `${parMois}${
+      // « J'y suis à combien de pour cent ? » : la part atteinte, dite en premier.
+      !absent(l.actual) && /(?<= |^)(?:pourcent\w*|pour ?cent|%)(?= |$)/.test(d.texte)
+        ? `${toDecimal(l.actual.value!).div(toDecimal(cible.toFixed())).times(100).toDecimalPlaces(1).toString().replace(".", ",")} % de l'objectif du mois${jusquA}. `
+        : ""
+    }${
       absent(l.actual)
         ? `Objectif : ${formatEUR(cible)} HT. Aucune vente n'est encore importée ce mois-ci.`
         : rythme
@@ -168,7 +174,7 @@ export const seuil: Reponseur = async (d) => {
 /** « Est-ce que je serai dans le rouge en février ? » : les ventes prévues face au seuil du dernier mois fini. */
 export async function resultatAVenir(d: Demande): Promise<Bloc | null> {
   const p = d.periode;
-  if (!p || p.entiere.from <= d.today || /(?<= |^)impots?(?= |$)/.test(d.texte)) return null;
+  if (!p || !aVenir(d, p) || /(?<= |^)impots?(?= |$)/.test(d.texte)) return null;
   const titre = "Résultat d'une période à venir";
   const liens = [lienSite(d, "/finance/previsions", "Voir les prévisions")];
   const dernier = moisFini(d);

@@ -219,6 +219,14 @@ describe("toutes les pages se trouvent par la recherche", () => {
     ["découvert", "/banque"],
     ["avoir fournisseur", "/achats/avoirs"],
     ["contacter", "/aide"],
+    // Tour 75 (C08-236) : seule l'aide répondait, pas la page où le geste se fait.
+    ["secouriste", "/administratif/securite"],
+    ["pdf en word", "/altair-pdf"],
+    ["compresser", "/altair-pdf"],
+    ["dératiseur", "/haccp/nuisibles"],
+    ["coefficient", "/menus"],
+    ["badge oublié", "/pointeuse"],
+    ["avenant", "/equipe"],
   ])("tours 26 et 28 : « %s » ouvre %s en premier", (q, href) => {
     const settings = settingsFor(
       () => true,

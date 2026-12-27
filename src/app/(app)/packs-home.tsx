@@ -4,6 +4,7 @@ import { avecLieu } from "@/lib/home/lieu";
 import { SlidersHorizontal } from "lucide-react";
 import { type PackCode } from "@/lib/modules/packs";
 import { RecentPagesStrip } from "@/components/shell/recent-pages-strip";
+import { Ensuite } from "@/components/ui/ensuite";
 import { Alert } from "@/components/ui/primitives";
 import { emptyTodoMessage } from "@/lib/home/todo";
 import type { HomeTodo } from "@/lib/services/steering/home-todo";
@@ -37,6 +38,7 @@ export function PacksHome({
   administratifHref = null,
   menuHref = {},
   lieu = null,
+  hautRempli = false,
 }: {
   firstName: string;
   packs: readonly PackCode[];
@@ -68,12 +70,41 @@ export function PacksHome({
   menuHref?: Partial<Record<string, string>>;
   /** Restaurant (ou « all ») demandé par l'adresse, gardé par les liens de l'accueil vers lui-même. */
   lieu?: string | null;
+  /** Les chiffres clés remplissent déjà l'écran du téléphone : les tâches se préparent juste après l'affichage. */
+  hautRempli?: boolean;
 }) {
   const home = avecLieu("/", lieu);
   const urgent = todo.tasks.some((t) => t.level === "urgent");
   // Produit rappelé, intoxication, accident : ces tâches passent aussi devant la mise en place au téléphone (C08-200).
   const setupOnTop = setupFirst && !todo.tasks.some((t) => t.first);
   const empty = emptyTodoMessage(todo.covered, todo.failed, !!setup);
+  const cote = (
+    <>
+      {/* Téléphone : après les tâches ; grand écran : à droite, où la place était vide sous les modules. */}
+      {!setupOnTop && setup && <div className="mt-8">{setup}</div>}
+      {!hidden.has("pages") && <RecentPagesStrip />}
+      {!hidden.has("modules") && (
+        <MesModules
+          packs={packs}
+          menuHref={menuHref}
+          todo={todo}
+          canManage={canManage}
+          manageOpen={manageOpen}
+          administratifHref={administratifHref}
+          home={home}
+          lieu={lieu}
+        />
+      )}
+    </>
+  );
+  const grille = (
+    <div className="grid items-start gap-x-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <AFaire todo={todo} time={time} home={home} lieu={lieu} empty={empty} urgent={urgent} />
+      <div className="min-w-0 xl:-mt-8" data-home-side>
+        {hautRempli ? cote : <Ensuite telephone>{cote}</Ensuite>}
+      </div>
+    </div>
+  );
   return (
     <>
       <EcranAJour />
@@ -111,26 +142,7 @@ export function PacksHome({
       {figures}
       {setupOnTop && urgent && <div className="mt-6">{setup}</div>}
       {briefing}
-      <div className="grid items-start gap-x-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <AFaire todo={todo} time={time} home={home} lieu={lieu} empty={empty} urgent={urgent} />
-        <div className="min-w-0 xl:-mt-8" data-home-side>
-          {/* Téléphone : après les tâches ; grand écran : à droite, où la place était vide sous les modules. */}
-          {!setupOnTop && setup && <div className="mt-8">{setup}</div>}
-          {!hidden.has("pages") && <RecentPagesStrip />}
-          {!hidden.has("modules") && (
-            <MesModules
-              packs={packs}
-              menuHref={menuHref}
-              todo={todo}
-              canManage={canManage}
-              manageOpen={manageOpen}
-              administratifHref={administratifHref}
-              home={home}
-              lieu={lieu}
-            />
-          )}
-        </div>
-      </div>
+      {hautRempli ? <Ensuite telephone>{grille}</Ensuite> : grille}
     </>
   );
 }

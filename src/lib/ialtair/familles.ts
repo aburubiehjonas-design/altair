@@ -71,6 +71,12 @@ const MOIS_CONTRE_MOIS = new RegExp(
   `^(?:est ce que )?(?:le mois de )?((?:${MOIS})(?: 20\\d\\d)?) (?:est|a ete|etait|marche|a marche|fait|a fait)(?: t)?(?: il)? (?:meilleur|mieux|plus fort|moins bon|pire|plus calme|moins fort) (?:que|qu) (?:le mois de )?((?:${MOIS})(?: 20\\d\\d)?)$`,
 );
 
+/** « 2026 est meilleure que 2025 ? » : les deux années (C15-899). */
+const UNE_ANNEE = "(?:l annee )?20\\d\\d|cette annee|l annee (?:derniere|passee)|l an (?:dernier|passe)";
+const ANNEE_CONTRE_ANNEE = new RegExp(
+  `^(?:est ce que )?(${UNE_ANNEE}) (?:est|a ete|etait|sera|marche|a marche|fait|a fait)(?: t)?(?: elle| il)? (?:une )?(?:meilleure?|mieux|plus (?:fort|forte|bonne?)|moins (?:bonne?|forte?|bien)|pire)(?: annee)? (?:que|qu) (${UNE_ANNEE})$`,
+);
+
 /** « Lequel est le meilleur entre novembre et décembre ? », « quel mois a le mieux marché, novembre ou décembre ? » */
 const LEQUEL_DES_MOIS = new RegExp(
   `^(?:lequel|quel mois) (?:est |a ete |etait |a |marche )?(?:le )?(?:plus |moins )?(?:meilleur|mieux|bon|fort|pire|calme)(?: marche)? (?:entre )?((?:${MOIS})(?: 20\\d\\d)?) (?:et|ou) ((?:${MOIS})(?: 20\\d\\d)?)$`,
@@ -91,6 +97,8 @@ export function relireFamille(ecrit: string): string {
     );
   const mois = MOIS_CONTRE_MOIS.exec(texte);
   if (mois) return `compare ${mois[1]} et ${mois[2]}`;
+  const annees = ANNEE_CONTRE_ANNEE.exec(texte);
+  if (annees) return `compare ${annees[1]} et ${annees[2]}`;
   // « Entre octobre et décembre, quel mois a le mieux marché ? » : novembre compte aussi (CA15-136).
   const entre = /^entre .* quel mois(?= |$)/.test(texte)
     ? DE_CES_MOIS_LEQUEL.exec(texte)

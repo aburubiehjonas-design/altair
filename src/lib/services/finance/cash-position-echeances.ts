@@ -2,7 +2,8 @@
 
 import { pluriel } from "@/lib/format/pluriel";
 import { Money, formatEUR } from "@/lib/finance";
-import { occurrences } from "@/lib/bank/rules";
+import { type PastTx } from "@/lib/bank/habitual";
+import { plannedFlows } from "@/lib/bank/planned";
 import {
   applySupplierCredits,
   creditNotes,
@@ -22,6 +23,8 @@ export async function dueItems(
   customers: Rec[],
   altairOpen: AltairInvoice[],
   altairUnpaid: AltairInvoice[],
+  /** Opérations de la banque dont vient le solde de départ. */
+  read: readonly PastTx[],
 ) {
   const due: DueItem[] = [];
   const dueOf = (r: Rec) => r.dueDate ?? (r.date ? addDays(r.date, 30) : today);
@@ -121,18 +124,18 @@ export async function dueItems(
       });
   }
   const planItems = await listPlanItems(ctx, establishmentId, dbx);
-  for (const p of planItems) {
-    for (const d of occurrences(p, today, end))
-      due.push({
-        date: d,
-        amount: Money.of(p.amount).toFixed(),
-        label: p.label,
-        kind: "prevu",
-        overdue: false,
-        source: "Flux prévus",
-        estimated: true,
-        ref: p.id,
-      });
-  }
-  return { due, duplicated, duplicateNotes, supplierCreditNotes, planItems };
+  // C12-182, C12-183 : un flux déjà passé en banque est dans le solde ; une sortie pas encore lue reste à compter.
+  const flowsDue = plannedFlows(planItems, read, today, end);
+  for (const f of flowsDue.flows)
+    due.push({
+      date: f.date,
+      amount: Money.of(f.item.amount).toFixed(),
+      label: f.late ? `${f.item.label} (pas encore lu en banque)` : f.item.label,
+      kind: "prevu",
+      overdue: false,
+      source: "Flux prévus",
+      estimated: true,
+      ref: f.item.id,
+    });
+  return { flowsDue, due, duplicated, duplicateNotes, supplierCreditNotes, planItems };
 }

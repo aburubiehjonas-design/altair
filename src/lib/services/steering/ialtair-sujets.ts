@@ -123,15 +123,20 @@ export async function repondreSujet(id: IntentionId, d: DemandeVue): Promise<Blo
     }
   }
   // « Est-ce que je peux embaucher ? » : la réponse dit ce qui manque, au lieu de laisser deviner (CA15-36).
-  if (id === "personnel" && /(?<= |^)(?:embaucher|recruter)(?= |$)/.test(d.texte) && blocs[0])
+  if (id === "personnel" && /(?<= |^)(?:embaucher|recruter)(?= |$)/.test(d.texte) && blocs[0]) {
+    const metier =
+      /(?<= )(serveu\w+|cuisini\w+|commis|plongeu\w+|barman|barmaid|runner|manager|chef|second)(?= |$)/.exec(
+        d.texte,
+      )?.[1];
     return blocs.map((b, i) =>
       i
         ? b
         : {
             ...b,
-            texte: `Je ne peux pas dire oui ou non sans le salaire : demandez « Combien de ventes pour payer un salarié à 2 000 € ? ». ${b.texte}`,
+            texte: `Je ne peux pas dire oui ou non sans le salaire ${metier ? `de ce poste (${metier}) ` : ""}: demandez « Combien de ventes pour payer un salarié à 2 000 € ? ». ${b.texte}`,
           },
     );
+  }
   return jour && blocs[0] && !JSON.stringify(blocs[0]).toLowerCase().includes(jour.replace(" ", "-"))
     ? blocs.map((b, i) => (i ? b : sansPrecision(b, [jour])))
     : blocs;

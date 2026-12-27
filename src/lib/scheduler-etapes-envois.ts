@@ -2,7 +2,7 @@ import { purgeOldMarks } from "@/lib/cache/empreinte";
 import { purgeOldTracePhotos } from "@/lib/services/haccp/haccp-trace";
 import { purgeOldClientMeasures } from "@/lib/services/platform/client-measures";
 import { deliverAllPending } from "@/lib/services/core/mail";
-import { signalerConnexionsCoupees } from "@/lib/services/core/connexions-coupees";
+import { signalerConnexionsCoupees, signalerLecturesIncompletes } from "@/lib/services/core/connexions-coupees";
 import { signalerPagesCoupees } from "@/lib/services/reservations/online-booking";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { deliverPendingPush, schedulePushFlush } from "@/lib/services/core/notification-envois";
@@ -39,6 +39,13 @@ export const etapesEnvois = (now: Date): SchedulerStep[] => [
     run: async () => {
       const n = await signalerConnexionsCoupees();
       if (n) info(`connexions coupées signalées : ${n}`);
+    },
+  },
+  {
+    name: "lectures incomplètes",
+    run: async () => {
+      const n = await signalerLecturesIncompletes();
+      if (n) info(`lectures Pennylane incomplètes signalées : ${n}`);
     },
   },
   {

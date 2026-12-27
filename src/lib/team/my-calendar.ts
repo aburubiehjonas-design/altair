@@ -16,7 +16,9 @@ export interface CalendarShift {
   endTime: string;
   team: string;
   tag: string | null;
+  /** Autre restaurant que le sien aujourd'hui ; `loan` : il y est en prêt (sinon, son restaurant d'avant une mutation). */
   place: string | null;
+  loan?: boolean;
 }
 
 const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
@@ -66,7 +68,7 @@ export function shiftsToIcs(
       `DTSTAMP:${utc(o.stamp)}`,
       `DTSTART:${utc(start)}`,
       `DTEND:${utc(end)}`,
-      `SUMMARY:${esc(`Travail : ${s.team}${s.tag ? ` (${s.tag})` : ""}${s.place ? ` · prêt ${aLieu(s.place)}` : ""}`)}`,
+      `SUMMARY:${esc(`Travail : ${s.team}${s.tag ? ` (${s.tag})` : ""}${s.place && s.loan ? ` · prêt ${aLieu(s.place)}` : ""}`)}`,
       `LOCATION:${esc(where)}`,
       `DESCRIPTION:${esc(`Shift ${s.startTime} – ${s.endTime}, planning publié. À jour au moment du téléchargement : le planning dans l'application fait foi.`)}`,
       "BEGIN:VALARM",

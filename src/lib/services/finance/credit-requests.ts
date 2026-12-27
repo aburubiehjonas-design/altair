@@ -11,6 +11,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { D, Money, priceGapWithinTolerance, claimablePriceGap, unitPriceGap } from "@/lib/finance";
+import { countCovering } from "@/lib/services/purchasing/stocks-mouvements";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
@@ -382,15 +383,19 @@ export async function markCreditRequestSent(ctx: AccessContext, id: string, dbx:
   });
 }
 
-/** Refus du fournisseur ou abandon : la demande est figée. */
+/**
+ * Refus du fournisseur ou abandon : la demande est figée. `countedOn` : inventaire validé qui compte déjà le jour de la sortie de
+ * stock annulée ; le stock ne change donc pas, l'écran le dit (CMD-317).
+ */
 export async function closeCreditRequest(
   ctx: AccessContext,
   id: string,
   outcome: "refused" | "cancelled",
   reason: string,
   dbx: DB = defaultDb,
-) {
+): Promise<{ countedOn: string | null }> {
   assertPermission(ctx, "purchases.manage");
+  let countedOn: string | null = null;
   // Avoir partiel déjà reçu : le fournisseur peut refuser le reste, mais la demande ne s'annule plus (argent déjà reçu).
   const r = await mustLoad(ctx, id, dbx, outcome === "refused" ? ["open", "sent", "partial"] : ["open", "sent"]);
   const why = motifSaisi(reason);
@@ -405,8 +410,10 @@ export async function closeCreditRequest(
       .selectDistinct({ date: L.lossDate })
       .from(L)
       .where(and(eq(L.organizationId, ctx.organizationId), eq(L.creditRequestId, id), isNull(L.cancelledAt)));
-    for (const { date } of back)
+    for (const { date } of back) {
       await assertStockPeriodOpen(dbx, ctx.organizationId, r.establishmentId, date, (m) => new CreditRequestError(m));
+      countedOn = await countCovering(ctx, r.establishmentId, date, dbx);
+    }
   }
   await dbx.transaction(async (tx) => {
     // Statut revérifié dans l'UPDATE : un avoir a pu solder la demande depuis le contrôle ci-dessus.
@@ -455,6 +462,7 @@ export async function closeCreditRequest(
       after: { status: outcome, reason: why },
     });
   });
+  return { countedOn };
 }
 
 export async function listCreditRequests(

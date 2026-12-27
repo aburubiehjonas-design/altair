@@ -5,6 +5,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { createCleaningPreset } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { haccpVisiteBlanche } from "@/lib/services/haccp/haccp-visite-blanche";
+import { startProductTemperature } from "@/lib/services/haccp/haccp-trace";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -44,6 +45,30 @@ describe("visite blanche HACCP (v0.384)", () => {
     const ids = (await haccpVisiteBlanche(A.ctx, est)).gaps.map((g) => g.id);
     expect(ids).not.toContain("froid-equipements");
     expect(ids).not.toContain("nettoyage-plan");
+  });
+
+  it("C01-333 : le plan jamais validé et la formation non renseignée ont leur ligne", async () => {
+    const gaps = (await haccpVisiteBlanche(A.ctx, est)).gaps;
+    expect(gaps.find((g) => g.id === "documents-pms")).toMatchObject({
+      severity: "majeur",
+      href: `/haccp/pms?e=${est}`,
+    });
+    expect(gaps.find((g) => g.id === "documents-formation")?.title).toMatch(/donnée manquante/);
+  });
+
+  it("C01-334 : une remise en température en cours n'est un oubli qu'après deux heures", async () => {
+    await startProductTemperature(A.ctx, {
+      establishmentId: est,
+      kind: "remise_en_temperature",
+      productLabel: "Blanquette",
+      temperature: "5",
+    });
+    const has = async (h: number) =>
+      (await haccpVisiteBlanche(A.ctx, est, new Date(Date.now() + h * 3_600_000))).gaps.some(
+        (g) => g.id === "cuisson-produit",
+      );
+    expect(await has(0)).toBe(false);
+    expect(await has(3)).toBe(true);
   });
 
   it("un autre restaurant ne peut pas lire la visite blanche de cet établissement", async () => {
