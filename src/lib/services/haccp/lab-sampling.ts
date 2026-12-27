@@ -284,7 +284,7 @@ export async function setLabResult(
   visitId: string,
   input: { result: string; resultNote?: string | null; correctionReason?: string | null },
   dbx: DB = defaultDb,
-) {
+): Promise<{ suite: "inchange" | "en_attente" | "rendu"; told?: boolean }> {
   assertPermission(ctx, "haccp.record");
   const v = await loadVisit(ctx, visitId, dbx);
   const result = resultEnum.parse(input.result);
@@ -292,6 +292,8 @@ export async function setLabResult(
   // Le commentaire fait partie du résultat rendu : il se vidait sans droit ni motif (C01-151).
   const changing = v.result !== "en_attente" && (result !== v.result || resultNote !== v.resultNote);
   const reason = (input.correctionReason ?? "").trim();
+  // C01-348 : rien n'a bougé, rien ne s'écrit et l'écran ne dit pas « Résultat enregistré ».
+  if (result === v.result && resultNote === v.resultNote) return { suite: "inchange" };
   if (changing) {
     if (!hasPermission(ctx, "haccp.manage"))
       throw new HaccpError("Résultat déjà rendu : seul un responsable HACCP peut le corriger, avec un motif.");
@@ -323,9 +325,9 @@ export async function setLabResult(
       after: { result, resultNote, ...(changing ? { correctionReason: reason } : {}) },
     });
     if (result === "non_conforme" && v.result !== "non_conforme") {
-      return { told: await openForResultTx(tx, ctx, { ...v, resultNote }) };
+      return { suite: "rendu", told: await openForResultTx(tx, ctx, { ...v, resultNote }) };
     }
-    return { told: undefined };
+    return { suite: result === "en_attente" ? "en_attente" : "rendu" };
   });
 }
 

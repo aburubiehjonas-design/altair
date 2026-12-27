@@ -1,3 +1,4 @@
+import { pushTo } from "@/lib/cache/memo";
 import { D, toDecimal, type DecimalInput } from "./decimal";
 import { Money } from "./money";
 
@@ -114,7 +115,7 @@ export function classifyMenu(products: readonly MenuProductInput[]): {
       ...(p.unitCost ? {} : { reason: "non classé : coût incomplet" }),
     };
     if (item.unitMargin) item.totalMargin = item.unitMargin.mul(n);
-    byGroup.set(p.group, [...(byGroup.get(p.group) ?? []), item]);
+    pushTo(byGroup, p.group, item);
   }
   const groups: MenuGroupResult[] = [];
   for (const [group, items] of byGroup) {

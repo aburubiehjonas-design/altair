@@ -183,7 +183,7 @@ async function avisRelu(
         ),
       )
       .returning({ status: schema.reviewPublications.status, rating: schema.reviewPublications.rating });
-    if (gone.length) {
+    if (gone.length)
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,
@@ -193,6 +193,9 @@ async function avisRelu(
         before: { rating: gone[0]!.rating, status: gone[0]!.status },
         after: { rating: g.rating },
       });
+    // Nouvelle note : elle a droit à la réponse de son niveau, même si l'ancienne n'en prévoyait aucune (3 ★ passé à 5 ★).
+    // Une réponse déjà traitée (annulée par une personne, publiée) garde sa ligne : rien n'est prévu une seconde fois.
+    if (gone.length || same.rating !== g.rating)
       fresh.push({
         id: same.id,
         rating: g.rating,
@@ -201,7 +204,6 @@ async function avisRelu(
         createdAt: g.createdAt,
         hasReply: false,
       });
-    }
   }
   result.updated++;
 }

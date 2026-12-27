@@ -4,6 +4,7 @@
  * allergènes incomplets. Règles pures.
  */
 import { Money, formatEUR } from "@/lib/finance";
+import { RESULTAT_LABO_JOURS } from "@/lib/haccp/contrat-passages";
 import { deMois } from "@/lib/home/dates";
 import { plural, type TodoTask } from "@/lib/home/todo";
 import { line, names, type Place, type Words } from "@/lib/home/todo-waiting";
@@ -89,8 +90,6 @@ export interface ProviderFollowUp {
 
 /** Nuisibles : quinze jours après la date prévue, un écart est ouvert et a déjà sa tâche. */
 const PEST_GAP_DAYS = 15;
-/** Un laboratoire répond en une à deux semaines. */
-const RESULT_DAYS = 15;
 const RENEW_DAYS = 30;
 const frDay = (iso: string) => iso.split("-").reverse().join("/");
 
@@ -140,7 +139,7 @@ export function fromProviders(
           action: "Renouveler",
         }),
       );
-    const old = r.awaited.filter((v) => addDays(v.on, RESULT_DAYS) < today);
+    const old = r.awaited.filter((v) => addDays(v.on, RESULTAT_LABO_JOURS) < today);
     if (old.length)
       out.push(
         task("resultat", {

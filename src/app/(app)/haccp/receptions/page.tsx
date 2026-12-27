@@ -47,16 +47,18 @@ export default async function ReceptionsPage({
               from={scope.period.from}
               to={scope.period.to}
             />
-            <a href={`/haccp/receptions/export?${qs}`} className={`${buttonClass("secondary")} self-end`}>
-              <Download className="h-4 w-4" aria-hidden />
-              Export Excel
-            </a>
-            {hasPermission(s.ctx, "haccp.record") && (
-              <Link href={newHref} className={`${buttonClass()} self-end`}>
-                <Plus className="h-4 w-4" aria-hidden />
-                Nouvelle réception
-              </Link>
-            )}
+            <div className="flex flex-wrap gap-2 self-end">
+              <a href={`/haccp/receptions/export?${qs}`} className={buttonClass("secondary")}>
+                <Download className="h-4 w-4" aria-hidden />
+                Export Excel
+              </a>
+              {hasPermission(s.ctx, "haccp.record") && (
+                <Link href={newHref} className={buttonClass()}>
+                  <Plus className="h-4 w-4" aria-hidden />
+                  Nouvelle réception
+                </Link>
+              )}
+            </div>
           </>
         }
       />

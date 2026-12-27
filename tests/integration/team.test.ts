@@ -205,13 +205,14 @@ describe("Fiches salariés", () => {
         /sorti des effectifs/,
       );
       const soon = addDays(todayParis(), 7);
-      await addContract(A.ctx, id, {
+      const back = await addContract(A.ctx, id, {
         ...cdi,
         kind: "extra",
         startDate: soon,
         endDate: soon,
         cddReason: "usage",
       });
+      expect(back.rehired).toBe(true);
       expect((await getEmployee(A.ctx, id))!.employee.archivedAt).toBeNull();
       expect((await getEmployee(A.ctx, id))!.contracts.some((c) => c.id === cur.id && c.endDate === "2026-10-31")).toBe(
         true,

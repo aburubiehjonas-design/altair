@@ -3,6 +3,7 @@ import { StagedRows } from "@/components/ui/staged-rows";
 import { Mail, Phone } from "lucide-react";
 import type { ReactNode } from "react";
 import { ActionForm } from "@/components/ui/action-form";
+import { PresDeLecran } from "@/components/ui/pres-de-lecran";
 import { Badge, Card, CardTitle } from "@/components/ui/primitives";
 import { LEAD_SOURCES, LEAD_STAGES, OPEN_STAGES, type LeadStage } from "@/lib/commercial/rules";
 import { pluriel } from "@/lib/format/pluriel";
@@ -29,6 +30,8 @@ const RECEIVED = new Intl.DateTimeFormat("fr-FR", {
   hour: "2-digit",
   minute: "2-digit",
 });
+/** Demandes affichées tout de suite avec leurs boutons ; les suivantes les reçoivent en approchant de l'écran. */
+const PREMIERES = 8;
 const day = (iso: string) => premierDuMois(DAY.format(new Date(`${iso}T12:00:00Z`)));
 const received = (d: Date) => premierDuMois(RECEIVED.format(d));
 
@@ -90,8 +93,8 @@ export function GroupRequests({
       ) : (
         <ul className="divide-y divide-border">
           <StagedRows
-            first={8}
-            rows={leads.map((l) => {
+            first={PREMIERES}
+            rows={leads.map((l, i) => {
               const open = OPEN_STAGES.includes(l.stage);
               const source = LEAD_SOURCES.find((s) => s.code === l.source)?.label;
               return (
@@ -157,19 +160,25 @@ export function GroupRequests({
                     </p>
                   )}
                   {manage && (
-                    <div className="flex flex-wrap gap-2">
-                      {NEXT[l.stage === "nouveau" ? "nouveau" : open ? "ouverte" : "classee"].map((n) => (
-                        <ActionForm
-                          key={n.stage}
-                          action={leadStageAction}
-                          hidden={{ id: l.id, stage: n.stage }}
-                          submit={n.label}
-                          pending="…"
-                          buttonClass={small}
-                          className="space-y-0"
-                        />
-                      ))}
-                    </div>
+                    // 500 demandes = 1 200 formulaires montés d'un coup à l'ouverture (C10-103).
+                    <PresDeLecran
+                      deja={i < PREMIERES || focus === l.id}
+                      className={l.stage === "nouveau" ? "h-24 sm:h-11 lg:h-9" : "h-11 lg:h-9"}
+                    >
+                      <div className="flex flex-wrap gap-2">
+                        {NEXT[l.stage === "nouveau" ? "nouveau" : open ? "ouverte" : "classee"].map((n) => (
+                          <ActionForm
+                            key={n.stage}
+                            action={leadStageAction}
+                            hidden={{ id: l.id, stage: n.stage }}
+                            submit={n.label}
+                            pending="…"
+                            buttonClass={small}
+                            className="space-y-0"
+                          />
+                        ))}
+                      </div>
+                    </PresDeLecran>
                   )}
                 </li>
               );

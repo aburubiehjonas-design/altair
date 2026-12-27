@@ -2,6 +2,7 @@ import { deLieu, deNom } from "@/lib/format/lieu";
 import type { Metadata } from "next";
 import { pluriel } from "@/lib/format/pluriel";
 import Link from "next/link";
+import { adresseEnLigne } from "@/lib/format/adresse";
 import { Building2, Plus, Store } from "lucide-react";
 import { currentBilling, requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -97,8 +98,7 @@ export default async function AdminPage({
           filterClassName="p-3"
           rows={ests.map(({ e, companyName }) => {
             const needs = contractNeeds.get(e.id) ?? [];
-            const address =
-              [e.addressLine, e.postalCode, e.city].filter(Boolean).join(", ") || "Adresse non renseignée";
+            const address = adresseEnLigne(e) || "Adresse non renseignée";
             // Une information absente se dit une seule fois : dans la phrase des contrats si elle la réclame, sinon ici.
             const ids = [
               e.siret ? `SIRET ${e.siret}` : needs.includes(MENTION_SIRET) ? "" : "SIRET non renseigné",
@@ -269,7 +269,7 @@ export default async function AdminPage({
                       </p>
                       <Link
                         href={`/administration/societes/${c.id}/supprimer`}
-                        className="text-meta font-semibold text-danger hover:underline"
+                        className="inline-flex items-center text-meta font-semibold text-danger hover:underline pointer-coarse:min-h-11"
                         data-delete-company={c.legalName}
                       >
                         Supprimer cette société…

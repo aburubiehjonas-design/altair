@@ -167,9 +167,15 @@ const DEJA_REPONDU = "Ce commentaire a déjà une réponse de votre page : recha
 
 /**
  * Réponse partie d'ALTAIR à l'instant : Meta peut mettre un moment à la rendre dans la liste des réponses. Passé dix minutes,
- * seule la liste de Meta compte (réponse supprimée là-bas : on peut en écrire une autre).
+ * seule la liste de Meta compte (réponse supprimée là-bas : on peut en écrire une autre). Une question posée depuis cette
+ * réponse n'est pas retenue (tour 89).
  */
-async function vientDeRepondre(organizationId: string, postId: string, commentId: string, dbx: DB): Promise<boolean> {
+async function vientDeRepondre(
+  organizationId: string,
+  postId: string,
+  comment: SocialComment,
+  dbx: DB,
+): Promise<boolean> {
   const A = schema.auditLog;
   const [r] = await dbx
     .select({ id: A.id })
@@ -181,7 +187,8 @@ async function vientDeRepondre(organizationId: string, postId: string, commentId
         eq(A.entityId, postId),
         eq(A.action, "social.comment_reply"),
         gte(A.createdAt, sql`now() - interval '10 minutes'`),
-        sql`${A.after}->>'commentId' = ${commentId}`,
+        sql`${A.after}->>'commentId' = ${comment.id}`,
+        comment.suite ? gte(A.createdAt, new Date(comment.suite.createdAt)) : undefined,
       ),
     )
     .limit(1);
@@ -220,7 +227,7 @@ export async function replyToPostComment(
     const target = list.find((x) => x.id === input.commentId);
     if (!target) throw new SocialError("Commentaire introuvable sous cette publication (supprimé ?).");
     // Deux clics, deux onglets ou deux personnes : jamais deux réponses de la page au même commentaire (tour 6 Marketing).
-    if (target.answered || (await vientDeRepondre(ctx.organizationId, p.id, target.id, dbx)))
+    if (target.answered || (await vientDeRepondre(ctx.organizationId, p.id, target, dbx)))
       throw new SocialError(DEJA_REPONDU);
     const id = await replyToComment(c.conn, network, target.id, message, fetcher);
     await writeAudit(dbx, {

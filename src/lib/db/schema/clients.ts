@@ -1737,12 +1737,20 @@ export const socialPosts = pgTable(
     publishedAt: timestamp("published_at", { withTimezone: true }),
     attempts: integer("attempts").notNull().default(0),
     lastError: text("last_error"),
-    /** Identifiants et liens rendus par Meta, par réseau ; `at` : heure d'un envoi en cours, noté avant l'appel (C12-051) ; `prete` : vidéo Facebook relue et visible (tour 82). */
+    /** Identifiants et liens rendus par Meta, par réseau ; `at` : heure d'un envoi en cours, noté avant l'appel (C12-051) ; `prete` : vidéo Facebook relue et visible (tour 82) ; `retiree` : heure où le réseau ne la connaissait plus (tour 92). */
     external: jsonb("external")
       .$type<
         Record<
           string,
-          { id: string; permalink?: string | null; at?: string; legende?: string; compte?: string; prete?: boolean }
+          {
+            id: string;
+            permalink?: string | null;
+            at?: string;
+            legende?: string;
+            compte?: string;
+            prete?: boolean;
+            retiree?: string;
+          }
         >
       >()
       .notNull()

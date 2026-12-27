@@ -1,17 +1,20 @@
 /** Lignes du planning du mois en PDF : bandeau du poste, salarié, total. */
 import { textWidth } from "@/lib/documents/pdf-scripts";
 import type { PDFPage } from "pdf-lib";
-import { BAND, GRID, hex, INK, M, MUTED, NAVY, type Plume, W } from "./planning-month-dessin";
+import { BAND, GRID, hex, INK, M, MUTED, NAVY, type Plume } from "./planning-month-dessin";
 import { fmtCount, gridStyle, type MonthGridRow, SIGNATURE_TONE } from "./planning-month-grille";
 import type { Grille } from "./planning-month-mesures";
 
 const ORANGE = hex("#E0A100"),
   PAYC = hex("#7A4B00");
 
+/** « 21,5 » : virgule française. */
+const joursTravailles = (n: number) => String(n).replace(".", ",");
+
 /** Bandeau d'un poste ; rend la hauteur de la ligne suivante. */
 export function ligneBandeau(d: Plume, g: Grille, pg: PDFPage, nom: string, haut: number): number {
   const { bold, put } = d;
-  const { rowH } = g;
+  const { W, rowH } = g;
   let y = haut;
   pg.drawRectangle({ x: M, y: y - rowH, width: W - 2 * M, height: rowH, color: BAND });
   put(pg, nom.toUpperCase(), M + 4, y - rowH + 4.5, {
@@ -29,6 +32,7 @@ export function ligneBandeau(d: Plume, g: Grille, pg: PDFPage, nom: string, haut
 export function ligneTotal(d: Plume, g: Grille, pg: PDFPage, haut: number): number {
   const { p, bold, put } = d;
   const {
+    W,
     countCols,
     sum,
     workedAll,
@@ -56,7 +60,7 @@ export function ligneTotal(d: Plume, g: Grille, pg: PDFPage, haut: number): numb
     width: hoursW - 3,
     align: "right",
   });
-  put(pg, String(workedAll), xDays, y - rowH + 4.5, {
+  put(pg, joursTravailles(workedAll), xDays, y - rowH + 4.5, {
     size: 7.5,
     font: bold,
     color: NAVY,
@@ -141,7 +145,7 @@ function totauxDuSalarie(d: Plume, g: Grille, pg: PDFPage, r: MonthGridRow, y: n
     xCnt,
   } = g;
   put(pg, r.hours, xHours, y - rowH + 4.5, { size: 7.5, font: bold, width: hoursW - 3, align: "right" });
-  put(pg, String(r.workedDays), xDays, y - rowH + 4.5, { size: 7.5, width: daysW, align: "center" });
+  put(pg, joursTravailles(r.workedDays), xDays, y - rowH + 4.5, { size: 7.5, width: daysW, align: "center" });
   if (hasBank)
     put(pg, r.bank ?? "", xBank, y - rowH + 4.5, {
       size: 7,
@@ -214,7 +218,7 @@ function caseSignature(d: Plume, g: Grille, pg: PDFPage, r: MonthGridRow, y: num
 /** Ligne d'un salarié ; rend la hauteur de la ligne suivante. */
 export function ligneSalarie(d: Plume, g: Grille, pg: PDFPage, r: MonthGridRow, haut: number): number {
   const { put } = d;
-  const { nameW, contractW, rowH } = g;
+  const { W, nameW, contractW, rowH } = g;
   let y = haut;
   put(pg, r.name, M + 4, y - rowH + 4.5, { size: 8, width: nameW - contractW - 6 });
   put(pg, r.contract || "-", M + nameW - contractW, y - rowH + 4.5, {

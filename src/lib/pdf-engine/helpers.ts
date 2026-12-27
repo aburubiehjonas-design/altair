@@ -1,6 +1,7 @@
 /**
  * AltairPDF : briques communes aux outils (écriture, contrôle, images, lecture OCR). Serveur seulement.
  */
+import { pushTo } from "@/lib/cache/memo";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
@@ -300,7 +301,7 @@ export async function withMissed(
     words.push({ ...f, line: beside ? beside.line : ++next });
   }
   const byLine = new Map<number, OcrWord[]>();
-  for (const w of words) byLine.set(w.line, [...(byLine.get(w.line) ?? []), w]);
+  for (const w of words) pushTo(byLine, w.line, w);
   const lines = [...byLine.values()].map((l) => l.sort((a, b) => a.box.x - b.box.x));
   // Une ligne entièrement retrouvée se range à sa hauteur, sans déplacer les autres (colonnes comprises).
   const old = lines.filter((l) => l[0]!.line <= Math.max(0, ...seen.words.map((w) => w.line)));

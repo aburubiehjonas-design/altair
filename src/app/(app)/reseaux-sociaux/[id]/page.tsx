@@ -18,7 +18,7 @@ import {
 } from "@/lib/social/rules";
 import { AWAITING_ACCESS } from "@/lib/services/marketing/social-envoi";
 import { SocialError } from "@/lib/services/marketing/social-commun";
-import { getPost, sourceText } from "@/lib/services/marketing/social";
+import { getPost, postWarnings, sourceText } from "@/lib/services/marketing/social";
 import { getMetaStatus } from "@/lib/services/marketing/social-connexion";
 import { postsNeedingImage } from "@/lib/services/marketing/social-images";
 import { formatOf } from "@/lib/studio/rules";
@@ -94,6 +94,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   const copyable = manage && p.status !== "annule" && p.kind !== "reel" && !p.visualId && p.mediaIds.length > 0;
   // Une publication à venir ne part pas tant que le compte n'est pas relié : le dire ici aussi.
   const waiting = p.status === "planifie" || p.status === "a_valider";
+  const warnings = waiting ? await postWarnings(s.ctx, p) : [];
   const metaState = waiting ? (await getMetaStatus(s.ctx, p.establishmentId)).state : "connected";
   const targets = copyable ? await copyTargets(s.ctx, p.establishmentId) : [];
   return (
@@ -161,6 +162,13 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
           <Alert tone={p.status === "planifie" ? "warning" : "danger"} title={p.lastError} />
         </div>
       )}
+      {warnings.length > 0 && (
+        <div className="mb-4" data-post-warnings>
+          <Alert tone="warning" title="À relire avant parution">
+            {warnings.join(" ")}
+          </Alert>
+        </div>
+      )}
       {manage && <ImageRenderer items={pending} />}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
@@ -213,7 +221,12 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
               {online.map((n) => (
                 <p key={n}>
                   {networkLabel(n)} :{" "}
-                  {p.external[n]?.permalink ? (
+                  {p.external[n]?.retiree ? (
+                    <span className="text-warning" data-post-retiree={n}>
+                      plus visible au relevé du {stamp(new Date(p.external[n]!.retiree!))} : retirée sur le réseau, ou
+                      compte relié changé depuis.
+                    </span>
+                  ) : p.external[n]?.permalink ? (
                     <a
                       href={p.external[n]!.permalink}
                       target="_blank"

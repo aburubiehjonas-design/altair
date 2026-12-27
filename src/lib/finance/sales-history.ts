@@ -4,6 +4,7 @@
  * ticket moyen = CA ÷ tickets, couvert moyen = CA ÷ couverts, évolution = (CA − CA N−1) ÷ CA N−1 × 100.
  * Une valeur absente reste « Donnée manquante », jamais 0. Ces totaux ne sont jamais ajoutés aux ventes ALTAIR.
  */
+import { groupBy } from "@/lib/cache/memo";
 import { D } from "./decimal";
 import type { Figure } from "./data-status";
 import type { HistoryRow } from "@/lib/imports/cashpad-synthese";
@@ -89,8 +90,7 @@ const revenueIn = (rs: Row[], basis: "HT" | "TTC") => {
 /** Un résumé par mois connu, du plus récent au plus ancien. */
 export function monthSummaries(rows: Row[]): MonthSummary[] {
   const months = [...new Set(rows.map((r) => r.month))].sort().reverse();
-  const byMonth = new Map<string, Row[]>();
-  for (const r of rows) byMonth.set(r.month, [...(byMonth.get(r.month) ?? []), r]);
+  const byMonth = groupBy(rows, (r) => r.month);
   const totalOf = (m: string) => byMonth.get(m)?.find((r) => r.kind === "total") ?? null;
   return months.map((m) => {
     const rs = byMonth.get(m) ?? [];

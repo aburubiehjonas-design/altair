@@ -44,7 +44,7 @@ export class GoogleError extends Error {
     readonly status: number | null = null,
     readonly retryable = false,
     readonly code: "revoked" | "no_access" | null = null,
-    readonly detail: "quota" | "rights" | null = null,
+    readonly detail: "quota" | "rights" | "listing" | null = null,
   ) {
     super(message);
   }

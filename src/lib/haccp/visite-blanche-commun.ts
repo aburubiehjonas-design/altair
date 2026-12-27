@@ -20,7 +20,7 @@ export const DOMAINS: Record<VisiteDomain, string> = {
   cuisson: "Cuisson, refroidissement et huiles",
   nuisibles: "Lutte contre les nuisibles",
   autocontroles: "Autocontrôles et actions correctives",
-  documents: "Plan sanitaire et formation",
+  documents: "Plan sanitaire, formation et allergènes",
 };
 
 /** Fait sur attendu, sur les jours ouverts de la période (aujourd'hui exclu : la journée n'est pas finie). */
@@ -30,6 +30,8 @@ export type VisiteInput = {
   /** Équipements froids suivis (frigos, chambres froides, congélateurs). */
   equipment: number;
   temperatures: Completion;
+  /** Thermomètres en service, dont ceux hors tolérance et ceux sans vérification depuis un mois (C01-350). */
+  thermometers: { total: number; unreliable: number; due: number };
   /** null : aucune livraison attendue d'après les commandes, on juge alors sur le dernier contrôle. */
   receptionsExpected: Completion | null;
   receptionsTotal: number;
@@ -64,12 +66,23 @@ export type VisiteInput = {
     /** Activité au dernier passage ; null si personne ne l'a renseignée. */
     lastActivity: string | null;
   };
-  /** nonConform12m : analyses non conformes de l'année qu'aucune analyse conforme n'a suivies. */
-  lab: { contract: boolean; late: boolean; nonConform12m: number };
+  lab: {
+    contract: boolean;
+    contractExpired: boolean;
+    late: boolean;
+    /** Analyses non conformes de l'année qu'aucune analyse conforme n'a suivies. */
+    nonConform12m: number;
+    /** Prélèvements de l'année, résultat rendu ou non. */
+    visits12m: number;
+    /** Résultats attendus depuis trop longtemps (C01-349). */
+    overdueResults: number;
+  };
   /** Plan de maîtrise sanitaire : validé une fois, inchangé depuis, revu dans l'année (C01-333). */
   pms: { validated: boolean; upToDate: boolean; reviewOverdue: boolean };
   /** Personnel actif, formés à l'hygiène, formés dont l'attestation est jointe (C01-333). */
   training: { staff: number; trained: number; proven: number };
+  /** Plats à la carte, et ceux dont les allergènes restent à vérifier (C01-351). */
+  allergens: { dishes: number; incomplete: number };
 };
 
 export type VisiteGap = {
