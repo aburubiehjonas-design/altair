@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { deNom } from "@/lib/format/lieu";
 import { unitCount } from "@/lib/format/quantite";
 import type { Metadata } from "next";
@@ -80,7 +81,8 @@ export default async function ExpressCountPage({
   const canManage = hasPermission(s.ctx, "stock.manage");
   const done = sheet.thisWeek;
   return (
-    <>
+    // Repartir de zéro pour chaque restaurant : une saisie commencée pour l'un restait affichée pour l'autre.
+    <Fragment key={est.id}>
       <ModuleHeader title="Inventaire express" back="/stocks/inventaires" />
       <p className="mb-4 text-sm text-muted">
         {est.name} · les produits qui pèsent le plus, à compter en 5 minutes chaque semaine. Ne change pas le stock.
@@ -175,6 +177,6 @@ export default async function ExpressCountPage({
         </LienIci>
         .
       </p>
-    </>
+    </Fragment>
   );
 }

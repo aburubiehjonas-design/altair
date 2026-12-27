@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { restaurantDuStock } from "../commun";
 import { ChoixRestaurant } from "../choix-restaurant";
 import { ProductPicker } from "@/components/purchasing/product-picker";
@@ -93,7 +94,8 @@ export default async function ExpiryPage({
   ]);
   const urgent = data.rows.filter((r) => r.state === "perime" || r.state === "bientot");
   return (
-    <>
+    // Repartir de zéro pour chaque restaurant : une saisie commencée pour l'un restait affichée pour l'autre.
+    <Fragment key={est}>
       {header}
       <ChoixRestaurant id="d-e" establishments={scope.establishments} est={est} />
       <div className="mb-6 grid grid-cols-2 gap-3 max-sm:[&>*]:p-4 max-sm:[&>*:last-child]:col-span-2 sm:grid-cols-3 sm:gap-4">
@@ -242,6 +244,6 @@ export default async function ExpiryPage({
           </Card>
         </div>
       )}
-    </>
+    </Fragment>
   );
 }

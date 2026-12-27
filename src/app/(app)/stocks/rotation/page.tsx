@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { restaurantDuStock } from "../commun";
 import { ChoixRestaurant } from "../choix-restaurant";
 import { unitCount } from "@/lib/format/quantite";
@@ -68,7 +69,8 @@ export default async function RotationPage({
   const rienCalcule = inconnus === r.rows.length;
   const horsCalcul = !rienCalcule && inconnus > 0 ? ` · ${pluriel(inconnus, "produit")} hors calcul` : "";
   return (
-    <>
+    // Repartir de zéro pour chaque restaurant : une saisie commencée pour l'un restait affichée pour l'autre.
+    <Fragment key={est}>
       {header}
       <ChoixRestaurant id="r-e" establishments={scope.establishments} est={est} />
       <div className="space-y-3">
@@ -264,7 +266,7 @@ export default async function RotationPage({
           </div>
         )}
       </Card>
-    </>
+    </Fragment>
   );
 }
 
