@@ -43,6 +43,7 @@ export function NegotiationDraft({
       <input
         id={`${id}-to`}
         type="email"
+        autoComplete="off"
         value={dest}
         onChange={(e) => setDest(e.target.value)}
         placeholder="E-mail du fournisseur"

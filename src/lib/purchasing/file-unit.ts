@@ -1,4 +1,5 @@
 import { D } from "@/lib/finance";
+import { knownUnit } from "@/lib/finance/document-match";
 import { conversionIssue, convertToItemUnit, isMeasureUnit, resolveItemContent } from "@/lib/finance/stock";
 import { cleNom } from "@/lib/format/sans-accent";
 import { unitFromText } from "@/lib/purchasing/product-images";
@@ -69,6 +70,7 @@ const CONTAINERS: Record<string, string> = {
   bib: "BIB",
   unit: "pièce",
   units: "pièce",
+  uvc: "pièce",
   unites: "pièce",
   oeufs: "pièce",
   portions: "pièce",
@@ -123,7 +125,7 @@ const readWord = (w: string | undefined): Word | null => {
   if (!w) return null;
   if (Object.hasOwn(MEASURES, w)) return { unit: MEASURES[w]![0], times: new D(MEASURES[w]![1]), measure: true };
   if (Object.hasOwn(COUNTS, w)) return { unit: "pièce", times: new D(COUNTS[w]!), measure: false };
-  const unit = Object.hasOwn(CONTAINERS, w) ? CONTAINERS[w]! : unitFromText(w);
+  const unit = Object.hasOwn(CONTAINERS, w) ? CONTAINERS[w]! : (unitFromText(w) ?? knownUnit(w));
   return unit ? { unit, times: new D(1), measure: isMeasureUnit(unit) } : null;
 };
 
@@ -143,6 +145,12 @@ function plain(raw: string): string {
     .toLowerCase()
     .replace(/(\d),(?=\d)/g, "$1.")
     .replace(/\bdemi\b/g, "1/2")
+    // « 12/carton », « 6 btl / colis », « 5 kg par sac » : ce que contient le colis, pas douze cartons (C03-364).
+    .replace(
+      /^ ?(\d{1,5}(?:\.\d{1,3})?) ?(?:([a-z]{1,12})\.? ?)?(?:\/|par ) ?([a-z]{2,12})\.? ?$/,
+      (all, n: string, inside: string | undefined, box: string) =>
+        PACKS.has(readWord(box)?.unit ?? "") ? `${box} ${n} ${inside ?? ""}` : all,
+    )
     // « 5/6 kg », « 1-2 kg », « 200 à 300 g » : un calibre, pas une contenance. « 1/2 kg » et « 1/4 L » restent des fractions.
     .replace(CALIBRE, (all) => (/^1 ?\/ ?[24](?!\d)/.test(all) ? all : " calibre "))
     // « Boîte 4/4 » est un format, sans contenance connue.

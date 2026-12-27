@@ -62,6 +62,36 @@ const splitUnit = (name: string, unit: string | null): { name: string; unit: str
   return m ? { name: m[1]!.trim(), unit: m[2]! } : { name, unit };
 };
 
+/**
+ * Ce que la lecture d'un bon de livraison laisse après le nom, et qui en fait partie sur une mercuriale : « Crevettes 16/20 »,
+ * « Tomates concassées 4/4 », « Saumon 3/4 kg », « Huîtres n°3 ». Sans lui, deux calibres portaient le même nom et le second
+ * était écarté comme un doublon (C03-363).
+ */
+const SIZE = /^\s?(\d{1,4}\s?[/–-]\s?(\d{1,4}))(?![\d.,/–-])(?:(\s?)(kg|gr?|cl|ml|l|mm|cm)(?![a-zà-ÿ]))?/i;
+const NUMBER = /^\s?(\d{1,2})(?![\d.,/])/;
+function withSize(raw: string, label: string): { name: string; unit?: string } {
+  const line = raw.replace(/\s+/g, " ");
+  const at = line.indexOf(label);
+  if (at < 0) return { name: label };
+  let rest = line.slice(at + label.length);
+  if (/\bn°$/i.test(label)) {
+    const n = NUMBER.exec(rest);
+    return { name: n ? `${label}${n[1]}` : label };
+  }
+  const m = SIZE.exec(rest);
+  if (!m) return { name: label };
+  // « 80/85 kg » est un calibre vendu au kilo ; « 3/4 kg », « 200/300 g » disent le poids d'une pièce.
+  const own = m[4] && (!/^(?:kg|l)$/i.test(m[4]) || Number(m[2]) <= 15) ? `${m[3]}${m[4]}` : "";
+  let name = `${label} ${m[1]!.replace(/\s/g, "")}${own}`;
+  rest = rest.slice(m[0].length);
+  // « Côte de bœuf 1/2 maturée » : les mots qui suivent, jusqu'à la colonne « Unité ».
+  for (let w; (!m[4] || own) && (w = /^\s([a-zà-ÿœ'’-]{3,30})(?=\s)/i.exec(rest)) && !readFileUnit(w[1]);) {
+    name += ` ${w[1]}`;
+    rest = rest.slice(w[0].length);
+  }
+  return { name: name.slice(0, 300), ...(m[4] && !own ? { unit: m[4] } : {}) };
+}
+
 /** « 12,50 €/kg », « 0,55 € HT / pièce » : l'unité écrite juste après le prix. */
 const PRICE_UNIT = /^\s{0,3}(?:€\s{0,3})?(?:HT\s{0,3})?(?:\/|par\s)\s{0,3}((?:\d{1,4}\s?)?[a-zà-ÿ]{1,12})/i;
 /** Contenants de plusieurs unités ou d'un poids : leur contenance dit le prix au kilo ou au litre. */
@@ -151,10 +181,12 @@ export function priceRowsFromText(text: string, column?: number): PriceList {
     if (!found.length && lost === null) continue;
     count = Math.max(count, found.length);
     const pick = column ? found[column - 1] : lost === null ? found[found.length - 1] : undefined;
+    const { name, unit } = withSize(raw, p.label);
     rows.push({
       line,
       ref: p.reference,
-      ...splitUnit(p.label, pricedUnit(raw, pick, p)),
+      ...splitUnit(name, pricedUnit(raw, pick, p) ?? unit ?? null),
+      ...(name === p.label ? {} : { shortName: p.label }),
       price: pick?.price ?? null,
       rawPrice: pick?.raw ?? lost ?? "",
       scanned: true,

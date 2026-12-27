@@ -12,7 +12,8 @@ import { envoiRefuse } from "@/lib/web/poids-envoi";
  * Une date dont l'année est impossible (« 0026 ») est arrêtée de la même façon.
  * Les photos sont réduites et nettoyées dès leur choix (`preparePhotos`) ; un envoi demandé avant la fin attend.
  * Avant tout, chaque photo choisie est vérifiée sur son fichier d'origine (`trierPhotos`) : coupée, vide ou d'un autre
- * format, elle est retirée du champ avec un message, et la page n'apprend le choix qu'ensuite.
+ * format, elle est retirée du champ avec un message, et la page n'apprend le choix qu'ensuite. Un PDF coupé aussi, sauf dans
+ * un champ marqué `data-fichier-abime` (AltairPDF sait le réparer).
  */
 const concerne = (x: Element): x is HTMLInputElement =>
   x instanceof HTMLInputElement && x.type === "file" && !!x.name && !/Input$/.test(x.name);
@@ -57,7 +58,7 @@ export function FileWeightGuard() {
     const choisir = (e: Event) => {
       const x = e.target;
       if (!(x instanceof HTMLInputElement) || x.type !== "file") return;
-      if (!verifies.has(e) && aVerifier(x.files, photosSeulement(x.accept))) {
+      if (!verifies.has(e) && !x.hasAttribute("data-fichier-abime") && aVerifier(x.files, photosSeulement(x.accept))) {
         e.stopImmediatePropagation();
         void verifierPhotos(x);
         return;

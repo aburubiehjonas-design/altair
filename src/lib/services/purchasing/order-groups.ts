@@ -7,6 +7,7 @@
  * livraison et liste par établissement, puis total par produit. Aucun envoi automatique : e-mail prérempli à transmettre.
  * Droits : voir = purchases.view ; créer, envoyer, annuler = purchases.manage. Tous les établissements du groupe vérifiés.
  */
+import { pushTo } from "@/lib/cache/memo";
 import { unpricedLinesSql } from "@/lib/purchasing/unpriced-sql";
 import { isDuplicate, raisonLisible } from "@/lib/errors";
 import { pluriel } from "@/lib/format/pluriel";
@@ -73,6 +74,30 @@ export function groupStatus(status: string, orders: readonly string[]): string {
   if (orders.every((o) => o === "received")) return "received";
   if (orders.includes("received")) return "partial";
   return orders.includes("sent") ? "sent" : "confirmed";
+}
+
+/**
+ * Reliquats encore attendus de bons reçus, reliquats de reliquats compris, par bon d'origine : un reliquat ne porte pas le
+ * groupe, et la commande groupée se disait « Reçue » avec de la marchandise en route (CMD-347).
+ */
+async function waitedBackorders(ctx: AccessContext, orderIds: readonly string[], dbx: DB) {
+  const out = new Map<string, { id: string; number: string | null; expectedDate: string }[]>();
+  let from = new Map(orderIds.map((id) => [id, id]));
+  while (from.size) {
+    const next = await dbx
+      .select({ id: O.id, number: O.number, expectedDate: O.expectedDate, status: O.status, parent: O.backorderOfId })
+      .from(O)
+      .where(and(eq(O.organizationId, ctx.organizationId), inArray(O.backorderOfId, [...from.keys()])))
+      .orderBy(asc(O.createdAt));
+    const roots = new Map<string, string>();
+    for (const { status, parent, ...b } of next) {
+      const root = from.get(parent!)!;
+      roots.set(b.id, root);
+      if (status === "sent" || status === "confirmed") pushTo(out, root, b);
+    }
+    from = roots;
+  }
+  return out;
 }
 
 /** Bon déjà parti (envoyé, confirmé ou reçu). */
@@ -353,6 +378,7 @@ export async function listOrderGroups(ctx: AccessContext, establishmentIds: stri
       // Bons annulés après l'envoi : hors du compte et du total, comme sur la fiche de la commande groupée.
       orders: sql<number>`count(${O.id}) filter (where ${O.status} <> 'cancelled')::int`,
       states: sql<string[]>`coalesce(array_agg(${O.status}::text) filter (where ${O.status} <> 'cancelled'), '{}')`,
+      received: sql<string[]>`coalesce(array_agg(${O.id}::text) filter (where ${O.status} = 'received'), '{}')`,
       totalHt: sql<string>`coalesce(sum(${O.totalHt}) filter (where ${O.status} <> 'cancelled'), 0)::text`,
       unpriced: sql<number>`coalesce(sum(${unpricedLinesSql()}) filter (where ${O.status} <> 'cancelled'), 0)::int`,
       // Aucun produit dans aucun bon : « Vide » se lit mieux que « 0,00 € » (C03-341).
@@ -370,12 +396,35 @@ export async function listOrderGroups(ctx: AccessContext, establishmentIds: stri
     )
     .orderBy(desc(G.createdAt))
     .limit(100);
-  return rows.map((r) => ({ ...r, status: groupStatus(r.g.status, r.states) }));
+  const waited = await waitedBackorders(
+    ctx,
+    rows.flatMap((r) => r.received),
+    dbx,
+  );
+  return rows.map(({ received, ...r }) => ({
+    ...r,
+    status: groupStatus(r.g.status, received.some((id) => waited.has(id)) ? [...r.states, "sent"] : r.states),
+  }));
 }
 
-export async function getOrderGroup(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+/**
+ * `awaited` : seulement les bons encore attendus, avec leurs totaux. L'e-mail renvoyé après une première livraison redemandait
+ * ce qui était déjà reçu (CMD-348).
+ */
+export async function getOrderGroup(
+  ctx: AccessContext,
+  id: string,
+  dbx: DB = defaultDb,
+  { awaited = false }: { awaited?: boolean } = {},
+) {
   assertPermission(ctx, "purchases.view");
-  const { g, children } = await loadGroup(ctx, id, dbx);
+  const { g, children: all } = await loadGroup(ctx, id, dbx);
+  const children = awaited ? all.filter((c) => c.status === "sent" || c.status === "confirmed") : all;
+  const backorders = await waitedBackorders(
+    ctx,
+    children.filter((c) => c.status === "received").map((c) => c.id),
+    dbx,
+  );
   const [supplier] = await dbx.select().from(schema.suppliers).where(eq(schema.suppliers.id, g.supplierId));
   const ests = children.length
     ? await dbx
@@ -438,6 +487,8 @@ export async function getOrderGroup(ctx: AccessContext, id: string, dbx: DB = de
       establishment: estOf.get(c.establishmentId)!,
       customerRef: customerRefs.get(c.id) ?? null,
       lines: lines.filter((l) => l.line.orderId === c.id),
+      /** Reste de ce bon, encore attendu. */
+      backorders: backorders.get(c.id) ?? [],
     }));
   // Total par produit (préparation chez le fournisseur).
   const byItem = new Map<
@@ -498,10 +549,7 @@ export async function getOrderGroup(ctx: AccessContext, id: string, dbx: DB = de
   const franco = g.status === "draft" ? francoOf(supplier!) : null;
   return {
     group: g,
-    status: groupStatus(
-      g.status,
-      orders.map((o) => o.order.status),
-    ),
+    status: groupStatus(g.status, [...orders.map((o) => o.order.status), ...(backorders.size ? ["sent"] : [])]),
     /** Produits à 0 € dans un bon encore en brouillon : le fournisseur recevrait une commande sans prix. */
     unpriced: [
       ...new Set(
@@ -701,9 +749,9 @@ export function groupEmailText(
       "",
     ].join("\n");
   });
-  // Un produit commandé par plusieurs établissements ne se compte qu'une fois.
-  const prices = new Map(d.orders.flatMap((o) => o.lines.map((l) => [l.line.itemId, l.line.unitPriceHt])));
-  const without = unpricedInTotal([...prices.values()]);
+  const prices = d.orders.flatMap((o) => o.lines.map((l) => l.line.unitPriceHt));
+  // Un produit commandé par plusieurs établissements ne se compte qu'une fois, même si son prix ne manque que sur un bon (C03-360).
+  const without = unpricedInTotal(d.items.map((i) => (i.unpriced ? "0" : "1")));
   return {
     subject:
       `Commande groupée ${d.group.number ?? ""} — ${orgName} — ${pluriel(d.orders.length, "établissement")} — livraison le ${date}`.replace(
@@ -720,7 +768,7 @@ export function groupEmailText(
       ...d.items.map((i) => `- ${i.name} : ${lineQuantityText(i, i.unit)}`),
       "",
       comment ? `Commentaire : ${comment}` : "",
-      noPriceKnown([...prices.values()])
+      noPriceKnown(prices)
         ? `Montant : ${PRICE_TO_CONFIRM}.`
         : `Montant estimé : ${d.totals.totalHt.toFixed().replace(".", ",")} € HT, livraison comprise${without ? ` (${without})` : ""}.`,
       "",

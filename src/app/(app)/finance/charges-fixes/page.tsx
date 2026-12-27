@@ -93,8 +93,9 @@ export default async function FixedChargesPage({
       <p className="mt-2 text-xs text-muted">
         {toDate && (
           <span className="block font-medium" data-month-to-date>
-            Mois en cours : du 1er au {Number(toDate.to.slice(8, 10))} {monthLabel(month).split(" ")[0]}, charges
-            comptées au jour près (mêmes chiffres que Résultat et Bénéfice).
+            Mois en cours : {toDate.to.endsWith("-01") ? "le 1er" : `du 1er au ${Number(toDate.to.slice(8, 10))}`}{" "}
+            {monthLabel(month).split(" ")[0]?.toLowerCase()}, charges comptées au jour près (mêmes chiffres que Résultat
+            et Bénéfice).
           </span>
         )}
         Estimation de gestion (chiffre d&apos;affaires − achats, salaires et charges du mois), jamais un résultat

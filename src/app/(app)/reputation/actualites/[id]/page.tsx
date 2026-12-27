@@ -24,6 +24,8 @@ import { GooglePostError } from "@/lib/services/marketing/google-posts-commun";
 import { accessState, publishReadiness } from "@/lib/services/marketing/google-posts-reglages";
 import { getGooglePost } from "@/lib/services/marketing/google-posts";
 import { postStateLabel } from "@/lib/google/moderation";
+import { db } from "@/lib/db/pool";
+import { closedDays } from "@/lib/services/marketing/post-facts";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
@@ -73,6 +75,11 @@ export default async function GooglePostPage({
   const ready = publishReadiness(await accessState(s.ctx.organizationId, p.establishmentId));
   const today = todayParis();
   const past = EDITABLE.includes(p.status as GooglePostStatus) ? alerteDatePassee(p.summary, p.day, today) : null;
+  // Annoncer une fermeture ce jour-là est normal ; pour tout le reste, le dire avant que les clients se déplacent (C04-342).
+  const closed =
+    EDITABLE.includes(p.status as GooglePostStatus) && p.source !== "horaires"
+      ? (await closedDays(s.ctx.organizationId, p.establishmentId, p.day, p.day, db)).length > 0
+      : false;
   const facts = p.facts as PostFacts | null;
   const info = { name: p.establishmentName, city: null, today };
   return (
@@ -181,6 +188,13 @@ export default async function GooglePostPage({
       {sp.ok === "1" && p.status === "planifie" && (
         <div className="mb-4">
           <Alert tone="success" title="Actualité enregistrée et planifiée." />
+        </div>
+      )}
+      {closed && (
+        <div className="mb-4" data-gpost-closed>
+          <Alert tone="warning" title="Le restaurant est noté fermé ce jour-là.">
+            Vérifiez que l&apos;actualité n&apos;invite pas à venir ce jour-là, ou changez sa date.
+          </Alert>
         </div>
       )}
       <div className="mb-4 flex flex-wrap gap-2">

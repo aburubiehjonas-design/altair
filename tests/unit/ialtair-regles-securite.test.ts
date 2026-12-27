@@ -77,3 +77,29 @@ it.each([
   const lu = searchPages(cats as unknown as Parameters<typeof searchPages>[0], mot, () => true);
   expect(lu?.items.map((i) => i.href)).toContain(page);
 });
+
+describe("urgences et consignes de l'équipe (C06-279, C06-280)", () => {
+  it.each([
+    ["Qui appeler en cas de feu ?", "Qui appeler en urgence"],
+    ["Quel numéro en cas d'incendie ?", "Qui appeler en urgence"],
+    ["Qui appeler en cas de malaise ?", "Qui appeler en urgence"],
+    ["Qui appeler si quelqu'un se coupe ?", "Qui appeler en urgence"],
+    ["Faut-il appeler le 15 ou le 18 ?", "Qui appeler en urgence"],
+    ["Comment utiliser un extincteur ?", "Se servir d'un extincteur"],
+    ["Où est le point de rassemblement ?", "Le point de rassemblement"],
+    ["Que faire en cas de coupure ?", "En cas de coupure"],
+  ])("%s", (q, attendu) => expect(titre(q)).toBe(attendu));
+
+  it("laisse les comptes, les coupures de courant et le registre à leur réponse", () => {
+    for (const q of [
+      "Combien d'accidents ce mois-ci ?",
+      "Que faire en cas de coupure de courant ?",
+      "Comment noter la vérification d'un extincteur ?",
+      "Quel numéro de table a eu un accident ?",
+      "Qui appeler en cas de fuite de gaz ?",
+      "Qui prévenir en cas d'accident du travail ?",
+      "Coup de feu : qui appeler en renfort ?",
+    ])
+      expect(titre(q) ?? "", q).not.toMatch(/^(?:Qui appeler en urgence|Se servir|En cas de coupure)/);
+  });
+});

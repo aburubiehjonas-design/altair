@@ -16,6 +16,13 @@ export const DPAE_NOT_APPLICABLE: Record<string, string> = {
   dirigeant: "Un dirigeant non salarié n'est pas déclaré par une DPAE.",
 };
 
+/** Rappel après une embauche : un stagiaire a une convention à signer, un dirigeant non salarié n'a rien à déclarer ici. */
+export function apresEmbauche(kind: string | undefined): string {
+  if (kind === "stage")
+    return `${DPAE_NOT_APPLICABLE.stage} Faites signer la convention de stage avant le premier jour.`;
+  return DPAE_NOT_APPLICABLE[kind ?? ""] ?? "Pensez à la DPAE avant le premier jour.";
+}
+
 /** Nature du contrat telle qu'elle se coche sur la DPAE (CDI ou CDD ; l'apprentissage est un CDD sauf s'il est conclu en CDI). */
 export function dpaeContractNature(kind: string): { code: "CDI" | "CDD"; label: string } {
   if (kind === "cdi") return { code: "CDI", label: "Contrat à durée indéterminée (CDI)" };

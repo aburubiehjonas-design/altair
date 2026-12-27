@@ -13,6 +13,7 @@ import { Money, formatEUR } from "@/lib/finance";
 import { pluriel } from "@/lib/format/pluriel";
 import { lirePeriode } from "@/lib/ialtair/periode";
 import { normaliser } from "@/lib/ialtair/texte";
+import { dangerDit } from "@/lib/ialtair/urgences";
 import { type Bloc, type Reponse } from "@/lib/ialtair/reponse";
 import { ISSUE_SEVERITIES } from "@/lib/ops/rules";
 import { stopsAfterAccidents, stopsToDeclare } from "@/lib/services/administratif/administratif-declaration";
@@ -63,7 +64,7 @@ const GRAVE = lire("bloquantes?|graves?|urgentes?|a l arret|prioritaires?");
 const HORS_SERVICE = lire("(?:equipements?|appareils?|machines?) (?:\\w+ ){0,3}(?:hors service|hs|a l arret)");
 const ENTRETIEN = lire("entretiens?|revisions?|revisee?s?|reviser|entretenue?s?|entretenir|ramonages?|ramonee?s?");
 const REMARCHE = lire(
-  "remarche\\w*|refonctionne\\w*|(?:est|sont) (?:enfin |bien |deja )?reparee?s?|(?:marche|fonctionne)(?: encore| toujours| bien| correctement)?$",
+  "(?:remarche|refonctionne)(?:nt)?(?! (?:pas|plus))|remarcher|(?:est|sont|ete|sera|seront) (?:(?:il|elle|ils|elles|enfin|bien|deja) ){0,3}reparee?s?|(?:marche|fonctionne)(?: encore| toujours| bien| correctement)?$",
 );
 const QUAND = lire(
   "quand|prochaine?s?|derniere?s?|date|entretenue?s?|revisee?s?|ramonee?s?|(?:a jour|en retard)|depuis (?:quand|combien de temps)",
@@ -148,7 +149,10 @@ export function materielDemande(t: string): Materiel | null {
   if (IDENTITE.test(t) && !PANNES.test(t) && !LIVRAISON.test(t)) return { quoi: "identite" };
   if (PANNES.test(t) && GRAVE.test(t) && !REPAREES.test(t)) return { quoi: "graves" };
   if (HORS_SERVICE.test(t)) return { quoi: "graves" };
-  if (REMARCHE.test(t) && !PANNES.test(t) && !lire("quand|qui|combien").test(t)) return { quoi: "remarche" };
+  // « Quand le four a-t-il été réparé ? » disait « aucune panne en cours », sans la date (C06-277).
+  const jourDeReparation = lire("quand (?:\\w+ ){0,6}(?:est|sont|ete|sera|seront) (?:\\w+ ){0,2}reparee?s?").test(t);
+  if (REMARCHE.test(t) && !PANNES.test(t) && (jourDeReparation || !lire("quand|qui|combien").test(t)))
+    return { quoi: "remarche" };
   if (ENTRETIEN.test(t) && QUAND.test(t) && !PANNES.test(t)) return { quoi: "service" };
   return null;
 }
@@ -639,7 +643,12 @@ export async function repondreMateriel(e: Echange, c: Cloture, seulementSecours 
           : l.ouComment
             ? null
             : materielDemande(l.texte);
-  if (!m || (m.quoi === "secours") !== seulementSecours) return null;
+  if (!m) return null;
+  // « Qui appeler pour le frigo ? » donnait la température à tenir : son dépanneur passe avant le conseil général, jamais
+  // avant un danger (C06-278).
+  const depanneur =
+    m.quoi === "appeler" && !DANGER.test(normaliser(e.motsEcrits)) && !dangerDit(normaliser(e.motsEcrits));
+  if (seulementSecours ? m.quoi !== "secours" && !depanneur : m.quoi === "secours") return null;
   const registre =
     m.quoi === "secours" ||
     m.quoi === "rendre" ||

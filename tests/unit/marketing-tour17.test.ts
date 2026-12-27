@@ -1,9 +1,9 @@
 /** Marketing, audit 360° tour 17 (C04-116 à C04-122) : pages ouvertes au client du restaurant. */
-import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DomainError } from "@/lib/errors";
 import { fileFailure } from "@/lib/http/file-failure";
 import { guestsRange } from "@/lib/reservations/group-menu-hint";
+import { lirePage } from "../lire-page";
 
 const svc = vi.hoisted(() => ({
   publishedRestaurantSlugs: vi.fn(),
@@ -11,7 +11,6 @@ const svc = vi.hoisted(() => ({
   publicRestaurantUrl: (s: string) => `https://exemple.test/restaurant/${s}`,
 }));
 vi.mock("@/lib/services/marketing/visibility", () => svc);
-const src = (p: string) => readFileSync(p, "utf8");
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -42,7 +41,7 @@ describe("Page publique du restaurant", () => {
       city: "Paris",
       cuisines: ["Française"],
       description: null,
-      bookingToken: null,
+      bookingUrl: null,
     });
     const { generateMetadata } = await import("@/app/restaurant/[slug]/page");
     const m = await generateMetadata({ params: Promise.resolve({ slug: "chez-test" }) });
@@ -55,7 +54,7 @@ describe("Page publique du restaurant", () => {
       city: null,
       cuisines: [],
       description: "Une adresse pour déjeuner ; ".repeat(12),
-      bookingToken: null,
+      bookingUrl: null,
     });
     const { generateMetadata } = await import("@/app/restaurant/[slug]/page");
     const d = (await generateMetadata({ params: Promise.resolve({ slug: "chez-test" }) })).description!;
@@ -77,7 +76,7 @@ describe("Formulaires du client", () => {
       "src/app/reserver/[jeton]/groupe/form.tsx",
       "src/app/reserver/[jeton]/booking.tsx",
     ])
-      expect(src(p), p).toMatch(/href="\/confidentialite#clients"[^>]*target="_blank"/);
+      expect(lirePage(p), p).toMatch(/href="\/confidentialite#clients"[^>]*target="_blank"/);
   });
 });
 

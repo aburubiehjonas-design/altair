@@ -184,6 +184,16 @@ function contractChecks(i: CheckInput): MonthCheck[] {
   return out;
 }
 
+/** Une limite dépassée dix fois se dit une fois, avec le nombre : les autres limites restent visibles. */
+function oversText(overs: readonly LegalOver[]): string {
+  return [...new Set(overs.map((o) => o.kind))]
+    .map((kind) => {
+      const same = overs.filter((o) => o.kind === kind);
+      return `${overText(same[0]!)}${same.length > 1 ? ` et ${pluriel(same.length - 1, "autre")} fois` : ""}`;
+    })
+    .join(", ");
+}
+
 /** Durées, repos et pauses de la loi. */
 function hoursChecks(i: CheckInput): MonthCheck[] {
   const e = `?e=${i.establishmentId}`;
@@ -216,7 +226,7 @@ function hoursChecks(i: CheckInput): MonthCheck[] {
       title: "Durée maximale ou repos non respecté",
       detail: `${over
         .slice(0, 6)
-        .map((x) => `${x.name} : ${x.overs.slice(0, 3).map(overText).join(", ")}${x.overs.length > 3 ? "…" : ""}`)
+        .map((x) => `${x.name} : ${oversText(x.overs)}`)
         .join(
           " ; ",
         )}${over.length > 6 ? ` ; et ${pluriel(over.length - 6, "autre")}` : ""}. Vérifiez les heures ; si elles sont justes, allégez les prochaines semaines`,

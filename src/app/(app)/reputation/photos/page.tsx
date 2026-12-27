@@ -1,3 +1,5 @@
+import { trouveMots } from "@/lib/format/sans-accent";
+import { PhotoSearch, photoQuery } from "@/components/social/photo-search";
 import { fr } from "@/lib/site/typo";
 import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
@@ -66,7 +68,9 @@ export default async function GooglePhotosPage({
   const publish = listing.linked && hasPermission(s.ctx, "reviews.manage");
   const manage = hasPermission(s.ctx, "marketing.manage");
   const removed = manage ? await removedPhotos(s.ctx, est.id) : [];
-  const { items, page, pages } = photoPage(nextThenNewest(lib.photos), sp.p);
+  const q = photoQuery(sp.q);
+  const found = q ? lib.photos.filter((p) => trouveMots(p.title, q)) : lib.photos;
+  const { items, page, pages } = photoPage(nextThenNewest(found), sp.p);
   const awaited = manage
     ? await photosAwaited(
         s.ctx,
@@ -124,6 +128,13 @@ export default async function GooglePhotosPage({
           d&apos;Achats n&apos;y sont pas). Retouche naturelle, jamais d&apos;effet filtre.
         </p>
       </Card>
+      <PhotoSearch
+        page="/reputation/photos"
+        establishmentId={est.id}
+        q={q}
+        total={lib.photos.length}
+        found={found.length}
+      />
       {lib.photos.length === 0 ? (
         <div className="mt-4">
           <EmptyState title="Aucune photo pour l'instant">
@@ -217,7 +228,9 @@ export default async function GooglePhotosPage({
       <Pager
         page={page}
         pages={pages}
-        href={(n) => `/reputation/photos?e=${est.id}${n > 1 ? `&p=${n}` : ""}#photos`}
+        href={(n) =>
+          `/reputation/photos?e=${est.id}${q ? `&q=${encodeURIComponent(q)}` : ""}${n > 1 ? `&p=${n}` : ""}#photos`
+        }
         label="Pages des photos"
         className="mt-4"
       />

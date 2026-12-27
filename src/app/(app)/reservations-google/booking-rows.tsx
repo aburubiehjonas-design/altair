@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Badge, Card } from "@/components/ui/primitives";
-import { formatPhone } from "@/lib/contact";
+import { formatPhone, telHref } from "@/lib/contact";
 import { pluriel } from "@/lib/format/pluriel";
 import { saysAllergy } from "@/lib/reservations/allergie-ecrite";
 import { sourceLabel, statusLabel } from "@/lib/reservations/rules";
@@ -133,10 +133,7 @@ export function BookingRow({
         {r.phone ? (
           <span className="text-muted">
             {" · "}
-            <a
-              href={`tel:${r.phone.replace(/[^+\d]/g, "")}`}
-              className="whitespace-nowrap text-accent underline underline-offset-2"
-            >
+            <a href={telHref(r.phone)} className="whitespace-nowrap text-accent underline underline-offset-2">
               {formatPhone(r.phone)}
             </a>
           </span>
@@ -301,10 +298,7 @@ export function CancelledRow({ r, manage }: { r: Cancelled; manage: boolean }) {
         {r.phone && (
           <span className="text-muted">
             {" · "}
-            <a
-              href={`tel:${r.phone.replace(/[^+\d]/g, "")}`}
-              className="whitespace-nowrap text-accent underline underline-offset-2"
-            >
+            <a href={telHref(r.phone)} className="whitespace-nowrap text-accent underline underline-offset-2">
               {formatPhone(r.phone)}
             </a>
           </span>

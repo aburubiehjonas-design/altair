@@ -34,11 +34,13 @@ import type { Period } from "@/lib/finance";
 import { sniffMime } from "@/lib/services/team/employee-commun";
 import { writeAudit } from "@/lib/services/core/audit";
 import { settleRunningLate } from "@/lib/services/haccp/haccp-suivis-retard";
-import { finishCooling } from "@/lib/services/haccp/haccp-cooling";
+import { finishCooling, refusSuiviClos } from "@/lib/services/haccp/haccp-cooling";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { OcrError, ocrDocument, type OcrMime } from "@/lib/ocr/tesseract";
 import { parseLabelText, type LabelRead } from "@/lib/haccp/label-text";
 import { BarcodeError, normalizeBarcode } from "@/lib/stock/barcode";
+import { uniteDuCarton } from "@/lib/stock/gs1";
+import { optLot } from "@/lib/services/haccp/haccp-commun";
 import { motifSaisi } from "@/lib/format/motif";
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -84,7 +86,7 @@ export const traceSchema = z.object({
     .refine((v) => v === null || isCalendarDay(v), "DLC invalide")
     .refine((v) => v === null || !dlcTropLoin(v), DLC_TROP_LOIN),
   usage: z.enum(TRACE_USAGES.map((u) => u.code) as [TraceUsage, ...TraceUsage[]], { message: "Utilisation invalide" }),
-  lotNumber: optText(60),
+  lotNumber: optLot,
   allergens: z.array(z.enum(ALLERGEN_CODES)).max(14).default([]),
   productionName: optText(120),
   comment: optText(500),
@@ -676,7 +678,7 @@ export async function finishProductTemperature(
     );
   if (!r) throw new HaccpError("Contrôle introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
-  if (r.status !== "en_cours" || r.cancelledAt) throw new HaccpError("Ce contrôle est déjà terminé.");
+  if (r.status !== "en_cours" || r.cancelledAt) throw refusSuiviClos(r);
   // Heure de mesure donnée par l'appareil : avant le départ du produit, elle est fausse, celle du serveur compte.
   const now = mesureLe < r.startAt ? new Date() : mesureLe;
   // Refroidissement rapide : courbe complète (points intermédiaires, sortie de zone de danger), v0.319.
@@ -712,7 +714,10 @@ export async function finishProductTemperature(
         ),
       )
       .returning();
-    if (!row) throw new HaccpError("Ce contrôle est déjà terminé.");
+    if (!row) {
+      const [cur] = await tx.select().from(schema.productTemperatures).where(eq(schema.productTemperatures.id, r.id));
+      throw refusSuiviClos(cur ?? r);
+    }
     await settleRunningLate(tx, r);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -974,9 +979,18 @@ export async function traceItemByBarcode(
   }
   if (!code) return { code: null, name: null, error: "Code-barres vide." };
   const I = schema.purchaseItems;
-  const [item] = await dbx
-    .select({ name: I.name })
+  // Tour 147 : le carton porte son propre code ; la fiche porte souvent celui de l'unité qu'il contient. Même produit.
+  const unite = uniteDuCarton(code);
+  const found = await dbx
+    .select({ name: I.name, barcode: I.barcode })
     .from(I)
-    .where(and(eq(I.organizationId, ctx.organizationId), eq(I.barcode, code), isNull(I.archivedAt)));
+    .where(
+      and(
+        eq(I.organizationId, ctx.organizationId),
+        inArray(I.barcode, unite ? [code, unite] : [code]),
+        isNull(I.archivedAt),
+      ),
+    );
+  const item = found.find((x) => x.barcode === code) ?? found[0];
   return { code, name: item?.name ?? null, error: null };
 }

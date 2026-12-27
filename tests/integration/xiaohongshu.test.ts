@@ -14,6 +14,7 @@ import {
   getXhsPost,
   getXhsProfile,
   linkXhsAccount,
+  listXhsOlder,
   listXhsPosts,
   markXhsPublished,
   markXhsScheduledThere,
@@ -291,6 +292,15 @@ describe("préparer, publier, suivre", () => {
     expect((await read()).map((f) => [f.value, f.status])).toEqual(Array(4).fill([null, "missing"]));
     await saveXhsStats(A.ctx, id, { views: "1 240", likes: "0" }, NOW);
     expect((await read()).map((f) => f.value)).toEqual(["1240", "0", null, null]);
+    // Après 90 jours, elle passe dans l'autre liste : toujours dans l'une des deux, jamais dans les deux (tour 115).
+    for (const [jours, recente] of [
+      [89, true],
+      [91, false],
+    ] as const) {
+      const t = new Date(NOW.getTime() + jours * 86_400_000);
+      expect((await listXhsPosts(A.ctx, est, t)).published.some((p) => p.id === id)).toBe(recente);
+      expect((await listXhsOlder(A.ctx, est, t)).some((p) => p.id === id)).toBe(!recente);
+    }
     await expect(saveXhsStats(A.ctx, id, { views: "beaucoup" }, NOW)).rejects.toThrow(/Vues/);
   });
   it("photo recadrée en 1080 × 1440 ; nom chinois d'un plat gardé", async () => {

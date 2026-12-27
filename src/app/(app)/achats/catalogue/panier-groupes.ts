@@ -50,30 +50,30 @@ export function useGroupes(cart: CartLine[], byId: Map<string, CatalogItem>, sup
 
 /** Conseils du panier : atteindre un minimum en déplaçant un produit, ou être livré plus tôt ailleurs. */
 export function useConseils(groups: CartGroup[], suppliers: Supplier[], opts: Record<string, SupplierOpts>) {
-  const advice = useMemo(
-    () =>
-      minimumAdvice(
-        groups.flatMap((g) =>
-          g.lines.map((x) => ({
-            itemId: x.it.itemId,
-            name: x.it.name,
-            supplierId: g.s.id,
-            amountHt: new D(x.ht.toFixed()),
-            alternatives: x.it.offers
-              .filter((o) => o.supplierId !== g.s.id)
-              .map((o) => ({
-                supplierId: o.supplierId,
-                // En colis de l'autre fournisseur (même quantité réelle), comme « Déplacer » la mettra au panier.
-                amountHt: new D(
-                  lineHt(x.it, o.supplierId, amountAt(x.it, g.s.id, o.supplierId, x.line.amount))!.toFixed(),
-                ),
-              })),
-          })),
-        ),
-        new Map(suppliers.map((x) => [x.id, x.franco?.unit === "eur" ? new D(x.franco.min) : null])),
+  const advice = useMemo(() => {
+    // Minimum en bouteilles ou en litres pas atteint : y déplacer un produit bloquerait aussi cette commande (C03-361).
+    const short = new Set(groups.flatMap((g) => (g.fst && !g.fst.ok ? [g.s.id] : [])));
+    return minimumAdvice(
+      groups.flatMap((g) =>
+        g.lines.map((x) => ({
+          itemId: x.it.itemId,
+          name: x.it.name,
+          supplierId: g.s.id,
+          amountHt: new D(x.ht.toFixed()),
+          alternatives: x.it.offers
+            .filter((o) => o.supplierId !== g.s.id && !short.has(o.supplierId))
+            .map((o) => ({
+              supplierId: o.supplierId,
+              // En colis de l'autre fournisseur (même quantité réelle), comme « Déplacer » la mettra au panier.
+              amountHt: new D(
+                lineHt(x.it, o.supplierId, amountAt(x.it, g.s.id, o.supplierId, x.line.amount))!.toFixed(),
+              ),
+            })),
+        })),
       ),
-    [groups, suppliers],
-  );
+      new Map(suppliers.map((x) => [x.id, x.franco?.unit === "eur" ? new D(x.franco.min) : null])),
+    );
+  }, [groups, suppliers]);
 
   // Plus rapide ailleurs (v0.695, Jonas 20/12) : même produit chez un fournisseur qui livre plus tôt, ou qui part
   // tout de suite quand la commande actuelle attend son franco. Rien ne bouge sans clic ; le surcoût est affiché.
