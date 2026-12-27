@@ -108,6 +108,31 @@ export async function closedWeekdaysBookable(
     .sort((a, b) => a - b);
 }
 
+/** Congés et travaux notés, encore à venir : dit si un jour est fermé. Null quand il n'y en a pas. */
+async function notedClosures(ctx: AccessContext, establishmentId: string, today: string, dbx: DB) {
+  const H = schema.haccpDaySettings;
+  const [st] = await dbx
+    .select({ closures: H.closures, openOn: H.openOn, openDays: H.openDays })
+    .from(H)
+    .where(and(eq(H.organizationId, ctx.organizationId), eq(H.establishmentId, establishmentId)));
+  if (!st?.closures.some((c) => c.to >= today)) return null;
+  return (day: string) => openFromSettings({ ...st, closed: null }, day) === false;
+}
+
+/** Parmi ces jours, ceux où des clients sont attendus alors que le restaurant est noté fermé (C04-315). */
+export async function closedAmong(
+  ctx: AccessContext,
+  establishmentId: string,
+  today: string,
+  days: string[],
+  dbx: DB = defaultDb,
+): Promise<Set<string>> {
+  assertPermission(ctx, "reservations.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const isShut = await notedClosures(ctx, establishmentId, today, dbx);
+  return new Set(isShut ? days.filter((d) => d >= today && isShut(d)) : []);
+}
+
 /**
  * Clients encore attendus un jour où le restaurant est noté fermé (congés, travaux) : prises avant la fermeture, ces tables
  * n'étaient plus rappelées à personne et le client trouvait porte close (C08-253). Une journée seulement fermée à la
@@ -121,13 +146,9 @@ export async function bookingsWhileClosed(
 ): Promise<{ count: number; firstDay: string | null }> {
   assertPermission(ctx, "reservations.view");
   await requireEstablishment(ctx, establishmentId, dbx);
-  const R = schema.reservations,
-    H = schema.haccpDaySettings;
-  const [st] = await dbx
-    .select({ closures: H.closures, openOn: H.openOn, openDays: H.openDays })
-    .from(H)
-    .where(and(eq(H.organizationId, ctx.organizationId), eq(H.establishmentId, establishmentId)));
-  if (!st?.closures.some((c) => c.to >= today)) return { count: 0, firstDay: null };
+  const R = schema.reservations;
+  const isShut = await notedClosures(ctx, establishmentId, today, dbx);
+  if (!isShut) return { count: 0, firstDay: null };
   const rows = await dbx
     .select({ day: R.day })
     .from(R)
@@ -141,6 +162,6 @@ export async function bookingsWhileClosed(
       ),
     )
     .orderBy(asc(R.day));
-  const shut = rows.filter((r) => openFromSettings({ ...st, closed: null }, r.day) === false);
+  const shut = rows.filter((r) => isShut(r.day));
   return { count: shut.length, firstDay: shut[0]?.day ?? null };
 }

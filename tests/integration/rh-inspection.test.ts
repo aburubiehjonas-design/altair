@@ -428,6 +428,13 @@ describe("dossier de contrôle : tout le personnel de la période (C02-059, C02-
     const left = await row(A.ctx, est, nora);
     expect(left).toMatchObject({ leftOn: `${PREV}-14`, filesUntil: null });
     expect(await row(A.ctx, est2, nora)).toMatchObject({ hiredOn: `${PREV}-15`, leftOn: null });
+    // Visite à refaire après la mutation : en retard dans le nouveau restaurant, pas dans celui qu'elle a quitté (C12-244).
+    await db
+      .update(schema.employees)
+      .set({ medicalVisitDate: `${addMonths(PREV, -2)}-02`, medicalVisitNextDue: `${PREV}-20` })
+      .where(eq(schema.employees.id, nora));
+    const visite = async (e: string) => (await row(A.ctx, e, nora))!.pieces.find((p) => p.code === "visite")!.status;
+    expect([await visite(est), await visite(est2)]).toEqual(["ok", "alerte"]);
     // Responsable du seul restaurant quitté : ni les fichiers d'après, ni titre, ni visite.
     const here: AccessContext = { ...A.ctx, role: "admin", establishmentIds: [est] };
     const seen = (await row(here, est, nora))!;

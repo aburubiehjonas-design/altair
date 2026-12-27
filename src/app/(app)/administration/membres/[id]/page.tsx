@@ -146,7 +146,6 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
         <details
           className="group mb-4 rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs sm:p-5"
           data-fine-access
-          open={diff > 0}
         >
           <summary
             className="flex cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden"

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { AuthNotice } from "@/app/inscription/shell";
+import { AuthNotice } from "@/app/inscription/notice";
 import { saisieEnAttente } from "@/lib/web/saisie-gardee";
 
 /** Page de connexion : dit pourquoi on y est et que la saisie n'est pas perdue. */

@@ -9,11 +9,14 @@ import { createShift, setAbsence } from "@/lib/services/team/planning";
 import { cumulativeBalances } from "@/lib/services/team/planning-cumuls";
 import { monthPlanningData } from "@/lib/services/team/planning-export-mois";
 import {
+  addHourBankCorrection,
   asBankDays,
   hourBankBalances,
   hourBankEnabled,
   hourBankYearEndAlert,
+  reportHourBank,
   setHourBank,
+  staffToPost,
 } from "@/lib/services/team/hour-bank";
 import { payrollMonth } from "@/lib/services/team/payroll";
 import { addDays } from "@/lib/team/planning";
@@ -97,17 +100,17 @@ describe("bande d'heures", () => {
     ]);
     expect(k!.weeks[6]!.rbDays).toBe(1);
     expect(k!.balance).toBe(0);
-    // Solde au 24 janvier (S4) : +5 h ; 1 jour de 7 h 48 → 1 jour de RB à poser (arrondi à la demi-journée).
+    // Solde au 24 janvier (S4) : +5 h = 1 jour de RB, déjà placé en S8 : plus rien à poser (C12-239).
     const [mid] = await hourBankBalances(A.ctx, est, "2026-01-24");
     expect(mid!.balance).toBe(5 * 60);
-    expect(mid!.daysToPost).toBe(1);
+    expect([mid!.daysToPost, mid!.rbPlanned]).toEqual([0, 1]);
   });
 
   it("v0.264 : journée de 8 h pour les jours à poser, détail jour par jour à la minute", async () => {
-    // Fin S3 : +9 h = 1 journée de 8 h et 1 h → 1,5 jour de RB (arrondi à la demi-journée supérieure).
+    // Fin S3 : +9 h = 1 journée de 8 h et 1 h → 1,5 jour de RB (demi-journée supérieure), dont 1 déjà placé en S8.
     const [k] = await hourBankBalances(A.ctx, est, "2026-01-17");
     expect(k!.balance).toBe(9 * 60);
-    expect(k!.daysToPost).toBe(1.5);
+    expect([k!.daysToPost, k!.rbPlanned]).toEqual([0.5, 1]);
     expect(asBankDays(9 * 60)).toEqual({ days: 1, minutes: 60 });
     expect(asBankDays(-(17 * 60 + 30))).toEqual({ days: 2, minutes: 90 });
     // S8 : 4 jours de 7 h 48 puis un congé payé crédité 1/5 de 39 h ; le week-end à 0.
@@ -252,6 +255,35 @@ describe("bande d'heures", () => {
     // 7 h faites + 4 jours de congé à 7 h = 35 h : écart nul (avant : + 7 h au planning).
     expect(k!.balance).toBe(0);
     expect((await cumulativeBalances(A.ctx, est, "2026-04-20")).get(id)!.minutes).toBe(0);
+  });
+
+  it("C12-239 : jours à poser sans les RB déjà placés ni le solde reporté sur l'année suivante", async () => {
+    const id = await hire("Rappel");
+    // Semaine du 30 novembre : 6 jours de 7 h au lieu de 5, plus une correction de 9 h, soit +16 h = 2 jours.
+    for (let i = 0; i < 6; i++) await shift(id, addDays("2026-11-30", i));
+    await addHourBankCorrection(A.ctx, {
+      establishmentId: est,
+      employeeId: id,
+      minutes: 9 * 60,
+      date: "2026-12-02",
+      reason: "Inventaire de nuit",
+    });
+    const lu = async () => {
+      const list = await hourBankBalances(A.ctx, est, "2026-12-06", { includePlanned: true, employeeId: id });
+      const rappel = staffToPost(list, { on: true, past: false, today: "2026-12-06" });
+      return [list[0]!.balance / 60, list[0]!.daysToPost, list[0]!.rbPlanned, rappel.length];
+    };
+    expect(await lu()).toEqual([16, 2, 0, 1]);
+    await setAbsence(A.ctx, { employeeId: id, date: "2026-12-09", kind: "recup_bande" });
+    expect(await lu()).toEqual([16, 1, 1, 1]);
+    const reporte = (minutes: number) =>
+      reportHourBank(A.ctx, { establishmentId: est, employeeId: id, year: 2026, minutes, reason: "Accord écrit" });
+    await reporte(4 * 60);
+    expect(await lu()).toEqual([16, 0.5, 1, 1]);
+    await reporte(8 * 60);
+    expect(await lu()).toEqual([16, 0, 1, 0]);
+    await reporte(16 * 60);
+    expect(await lu()).toEqual([16, 0, 1, 0]);
   });
 
   it("une absence posée après l'ouverture de la page retire aussitôt le service du jour", async () => {

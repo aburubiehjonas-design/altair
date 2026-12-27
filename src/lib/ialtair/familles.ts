@@ -113,7 +113,12 @@ export function relireFamille(ecrit: string): string {
   const quotidien = relireQuotidien(texte);
   if (quotidien) return quotidien;
 
-  if (FROID.test(texte) && (!PAS_LES_DEGRES.test(texte) || HORS_LIMITES.test(texte)))
+  // « Coupure de courant, les frigos sont bons ? » : le dernier relevé date d'avant.
+  if (
+    FROID.test(texte) &&
+    !/(?<= |^)(?:coupures?|panne (?:de|d) (?:courant|electricite))(?= |$)/.test(texte) &&
+    (!PAS_LES_DEGRES.test(texte) || HORS_LIMITES.test(texte))
+  )
     return `${appareil(texte)} ${jours(texte) || quand(texte) || (mot("problemes?|soucis?|alertes?").test(texte) ? "des 7 derniers jours" : "")}`.trim();
 
   // « Le vin se vend mieux quel jour ? », « quel jour de la semaine marche le mieux pour les formules ? »
