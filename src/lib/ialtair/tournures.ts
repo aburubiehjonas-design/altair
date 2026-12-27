@@ -2469,8 +2469,8 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     "quel est mon mois le plus faible",
   ],
   [
-    /^(?:quelle est la date de |quand (?:est|sera|aura lieu|a lieu) |c est quand )?(?:mon|le) prochain controle(?: (?:d |de l )?hygiene| sanitaire| dd ?pp)?$/,
-    "que regarde un inspecteur de l hygiene",
+    /^quelle est la date (?:de mon|du) prochain controle(?: (?:d |de l )?hygiene| sanitaire| dd ?pp)?$/,
+    "mon prochain controle hygiene",
   ],
 ];
 export function reposer(ecrit: string): string | null {

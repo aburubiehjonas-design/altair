@@ -5588,7 +5588,7 @@ const APRES_UNE_REGLE: readonly {
       "(?:et )?comment (?:j y arrive|y arriver|on y arrive|je fais pour y arriver|faire pour y arriver|je l ameliore|l ameliorer)",
     ),
     dite: /(?<= |^)(?:cout matiere|food cost|et moi|marge|ratio)(?= |$)/,
-    question: "comment baisser mon cout matiere",
+    question: "mon cout matiere est trop haut que faire",
   },
   {
     mots: seule(
