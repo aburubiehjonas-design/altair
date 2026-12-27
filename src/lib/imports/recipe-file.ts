@@ -10,7 +10,7 @@ import { MEASURE_UNITS } from "@/lib/finance/stock";
 import { D } from "@/lib/finance";
 import { cleNom } from "@/lib/format/sans-accent";
 import { knownUnit } from "@/lib/finance/document-match";
-import { PriceListError, normalizeLabel, readTable, scientificCell } from "./price-list";
+import { PriceListError, dotThousands, normalizeLabel, readTable, scientificCell } from "./price-list";
 import { valeurDe } from "@/lib/format/dictionnaire";
 
 export const MAX_RECIPE_FILE_ROWS = 5000;
@@ -210,6 +210,7 @@ export function extractRecipes(table: string[][]): {
   const recipes: RecipeFileCandidate[] = [];
   let cur: RecipeFileCandidate | null = null;
   let pricesDiffer = false;
+  const thousands = dotThousands(table.slice(headerLine + 1).map((r) => cell(r, "quantity")));
   for (let i = headerLine + 1; i < table.length; i++) {
     const r = table[i]!;
     const name = cell(r, "recipe");
@@ -251,8 +252,8 @@ export function extractRecipes(table: string[][]): {
     } else cur.yieldUnit ??= normalizeUnit(cell(r, "yieldUnit"));
     if (!ingredient) continue;
     const rawQ = cell(r, "quantity"),
-      amount = withFraction(rawQ),
       rawU = cell(r, "unit"),
+      amount = withFraction(thousands(rawQ, rawU)),
       rawW = cell(r, "waste");
     // « 150 g » dans la colonne Quantité : la ligne était refusée, unité ou non.
     const mixed = numberAndWord(amount),
