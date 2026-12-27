@@ -356,6 +356,8 @@ const UNIT_ALIASES: Record<string, string> = {
   barquette: "barquette",
   barquettes: "barquette",
   plateau: "plateau",
+  plt: "plateau",
+  plts: "plateau",
   plateaux: "plateau",
   filet: "filet",
   filets: "filet",

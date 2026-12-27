@@ -5,6 +5,7 @@
  * chaque ligne « libellé … quantité [unité] » est reconnue.
  */
 import { D } from "@/lib/finance";
+import { readFileUnit } from "@/lib/purchasing/file-unit";
 import {
   PriceListError,
   fractionCell,
@@ -153,7 +154,9 @@ export function extractInventoryRows(table: string[][]): InventoryFile {
       written = cell(r, h.idx.quantity) ?? "";
     if (!name && !ref && !written) continue;
     // « Total », et titres répétés en haut de chaque page imprimée : ce ne sont pas des produits (C03-300).
-    if (isTotalRow({ ref, name })) continue;
+    // « Total liquide » de l'inventaire exporté par ALTAIR : sans quantité ni unité (C03-365).
+    if (isTotalRow({ ref, name }) || (!written && !ref && !cell(r, h.idx.unit) && /^total\b/i.test(name ?? "")))
+      continue;
     if (written && written === cell(h.labels, h.idx.quantity) && name === cell(h.labels, h.idx.name)) continue;
     const read = readQuantity(written, cell(r, h.idx.unit) ?? h.said);
     rows.push({
@@ -184,15 +187,11 @@ export function extractInventoryRows(table: string[][]): InventoryFile {
   };
 }
 
-const UNIT_WORD =
-  "kg|kgs|kilos?|g|gr|grammes?|l|lt|litres?|dl|cl|ml|pi[eè]ces?|pces?|pc|u|unit[eé]s?|colis|cartons?|bouteilles?|btl|bottes?|f[uû]ts?|lots?";
 /** Un nombre, puis du texte ; l'écriture scientifique d'Excel (« 1.2E-2 ») n'en est pas. */
 const QUANTITY_TEXT = /^([0-9][0-9\s.,]*)(?!e[+-]?\d)([a-zà-ÿ].*)$/i;
 /** Un espace ne sépare que des milliers : « Bordeaux 2019 12 bouteilles » était lu 201 912 bouteilles (C19-199). */
-const FREE_LINE = new RegExp(
-  `^(.*?[a-zà-ÿ].*?)\\s+((?:[0-9]{1,3}(?:\\s[0-9]{3})+|[0-9]+)(?:[.,][0-9]+)?)\\s*(${UNIT_WORD})?\\.?\\s*$`,
-  "i",
-);
+const FREE_LINE =
+  /^(.*?[a-zà-ÿ].*?)\s+((?:[0-9]{1,3}(?:\s[0-9]{3})+|[0-9]+)(?:[.,][0-9]+)?)\s*([a-zà-ÿ]{1,14})?\.?\s*$/i;
 
 /** Lignes libres d'un PDF sans tableau : « Beurre doux 2,5 kg ». */
 export function extractFreeLines(text: string): InventoryFile {
@@ -203,6 +202,8 @@ export function extractFreeLines(text: string): InventoryFile {
     const m = FREE_LINE.exec(l);
     if (!m || /^(sous-?total|total|page|date|inventaire|t[eé]l|t[eé]l[eé]phone|siret|siren|fax|n° tva)\b/i.test(m[1]!))
       return;
+    // Une unité que les autres fichiers connaissent (« 3 sacs », « 2 boîtes ») : sans elle, la ligne disparaissait (C03-365).
+    if (m[3] && !readFileUnit(m[3])) return;
     const read = inCentilitres(m[2]!.trim(), parseQuantityCell(m[2]!), m[3] ?? null);
     rows.push({
       line: i + 1,

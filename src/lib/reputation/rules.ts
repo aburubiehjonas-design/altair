@@ -18,6 +18,7 @@ import { findForbiddenWords, normalizeWord } from "./words";
 export { findForbiddenWords } from "./words";
 import { leftoverMarkers, ratingMismatch } from "./reply-safety";
 import { insertTouch, personalTouch, reviewPlain, withoutPlaces } from "./personal-touch";
+import { topicsTold, withoutLookalikes } from "./theme-topics";
 import { valeurDe } from "@/lib/format/dictionnaire";
 
 export const REVIEW_SOURCES = [
@@ -679,7 +680,7 @@ export function buildReplyDraft(
     tone = o.tone;
   // « une bonne table », « petit déjeuner complet » : jamais « vos remarques sur la réservation ».
   const booking = / (?:reservation|reserve|booking) /.test(reviewPlain(r.text ?? ""));
-  const themes = themesOf(r.text).filter((t) => t !== "reservation" || booking);
+  const themes = replyThemes(r.text).filter((t) => t !== "reservation" || booking);
   const fr = themes.map((t) => THEME_PHRASE[t]).slice(0, 3),
     en = themes.map((t) => THEME_PHRASE_EN[t]).slice(0, 3);
   const about =
@@ -1166,13 +1167,31 @@ export const isTheme = (c: string): c is ReviewTheme => REVIEW_THEMES.some((t) =
 
 const THEME_PATTERNS = REVIEW_THEMES.map((t) => ({ code: t.code as ReviewTheme, words: t.words.map((w) => ` ${w} `) }));
 
+const plainTopics = (text: string) => withoutPlaces(reviewPlain(text));
+/** Thèmes repris dans une réponse au client : mots sûrs seulement. */
+const replyThemes = (text: string | null): readonly ReviewTheme[] => {
+  if (!text) return [];
+  const p = plainTopics(text);
+  return THEME_PATTERNS.filter((t) => t.words.some((w) => p.includes(w))).map((t) => t.code);
+};
+
 /** Relus à chaque ouverture de l'accueil pour tous les avis de l'année : 0,05 s de calcul pour 4 000 avis (C10-056). */
 const themesOfText = memoize((text: string): readonly ReviewTheme[] => {
-  const p = withoutPlaces(reviewPlain(text));
-  return Object.freeze(THEME_PATTERNS.filter((t) => t.words.some((w) => p.includes(w))).map((t) => t.code));
+  const p = plainTopics(text);
+  const told = topicsTold(p);
+  return Object.freeze(
+    THEME_PATTERNS.filter((t) => {
+      if (told.includes(t.code)) return true;
+      const read = withoutLookalikes(p, t.code);
+      return t.words.some((w) => read.includes(w));
+    }).map((t) => t.code),
+  );
 }, 20_000);
 
-/** Thèmes abordés par un texte (ordre de la liste). « trop salé » parle de la cuisine, pas de la propreté. */
+/**
+ * Thèmes abordés par un texte (ordre de la liste), pour l'analyse : « trop salé » parle de la cuisine, pas de la propreté ;
+ * « un cheveu dans mon assiette » parle de propreté, « 1 h 30 pour avoir nos plats » d'attente (C21-241).
+ */
 export const themesOf = (text: string | null): readonly ReviewTheme[] => (text ? themesOfText(text) : []);
 
 /** Par thème : nombre d'avis, dont négatifs (1-2 ★) et positifs (4-5 ★), sur les avis qui ont un texte. Thèmes jamais cités exclus ; les plus critiqués d'abord. */

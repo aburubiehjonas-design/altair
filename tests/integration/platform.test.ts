@@ -87,6 +87,7 @@ describe("console de la plateforme : accès", () => {
       "modulePacks",
       "name",
       "ownerEmail",
+      "ownerUnconfirmed",
       "suspendedAt",
     ]);
     const by = new Map(list.map((o) => [o.id, o]));

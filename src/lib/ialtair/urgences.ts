@@ -7,7 +7,15 @@ import { UNE_PERSONNE } from "./personnes-dites";
 import { mots, type RegleDite } from "./regles-dites";
 import type { Definition } from "./savoir";
 import { urgencesBloquees } from "./urgences-bloquees";
-import { PAS_UN_MAL, S_EST_BLESSE, S_EST_BRULE, VA_MAL, personneNommee } from "./urgences-nommees";
+import {
+  PAS_UN_MAL,
+  PLUSIEURS_AU_PLUS_MAL,
+  S_EST_BLESSE,
+  S_EST_BRULE,
+  VA_MAL,
+  auSingulier,
+  personneNommee,
+} from "./urgences-nommees";
 
 const ALLERGIE: Definition = {
   titre: "Une réaction allergique",
@@ -188,7 +196,10 @@ const URGENCES: readonly RegleDite[] = [
         "(?:enfants?|fils|fille|petit garcon|petite fille|bebe|gamine?|gosse)(?= ).*(?<= )(?:disparue?s?|perdue?|introuvable|enlevee?)|(?:perdu|cherche|trouve plus|retrouve (?:plus|pas))(?= ).*(?<= )(?:enfant|fils|fille|petit garcon|petite fille|gamine?)",
       ),
     ],
-    sauf: mots("combien|menus?|chaise|jouet|doudou|veste|manteau"),
+    // « Mon fils a perdu sa tablette » : un objet perdu, et non l'enfant.
+    sauf: mots(
+      "combien|menus?|chaise|jouet|doudou|veste|manteau|perd(?:u|re)? (?:connaissance|l equilibre)|(?:perdu|cherche) (?:sa|son|ses|une?|des|le|la|les|l) (?!(?:petite?s? |jeunes? )?(?:enfants?|fils|filles?|garcons?|gamine?s?|gosses?|bebes?|maman|mamans|mere|parents?|papa|pere)(?= |$))\\w+",
+    ),
     dit: {
       titre: "Un enfant a disparu",
       texte:
@@ -573,9 +584,9 @@ const URGENCES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("fumees?|fume|ca sent le brule|sent le brule|etincelles?"),
+      mots("fumees?|fume|ca sent le brule|sent le brule|odeurs? de (?:brule|crame|roussi)|etincelles?"),
       mots(
-        "sort|sortent|hotte|four|friteuse|cuisine|prise|tableau|compteur|frigo|appareil|plafond|partout|brule|machine",
+        "sort|sortent|hotte|four|friteuse|cuisine|prise|tableau|compteur|frigo|appareil|plafond|partout|brule|crame|roussi|machine",
       ),
     ],
     sauf: mots(
@@ -637,7 +648,7 @@ const danger = (texte: string) =>
 
 /** Un danger pour quelqu'un, et rien d'autre ; la personne peut être dite par son seul prénom (CA15-214). */
 export function dangerDit(texte: string): Definition | null {
-  const dit = danger(texte);
+  const dit = danger(texte) ?? (PLUSIEURS_AU_PLUS_MAL.test(texte) ? danger(auSingulier(texte)) : null);
   if (dit) return dit;
   const nommee = personneNommee(texte);
   if (!nommee || PAS_UN_MAL.test(nommee)) return null;

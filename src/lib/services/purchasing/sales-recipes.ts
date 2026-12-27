@@ -84,7 +84,7 @@ export async function soldQuantitiesUnchecked(
   );
 }
 /** Relues seulement quand une vente ou un import a changé (vitesse, tour 29). */
-const KEPT_SOLD = new LectureGardee<Awaited<ReturnType<typeof soldQuantitiesUncached>>>((v) => v.sold.length, 60_000);
+const KEPT_SOLD = new LectureGardee<Awaited<ReturnType<typeof soldQuantitiesUncached>>>((v) => v.sold.length);
 
 async function soldQuantitiesUncached(
   ctx: AccessContext,

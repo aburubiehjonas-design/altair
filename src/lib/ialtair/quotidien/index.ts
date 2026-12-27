@@ -13,6 +13,12 @@ const LECTURES = [lecture1, lecture2, lecture3, lecture4, lecture5, lecture6, le
 
 /** « Combien j'ai jeté », « commande en attente », « combien coûte la plonge », « le loyer est payé ? » : CA15-42 à CA15-45. */
 export function relireQuotidien(texte: string): string | null {
+  // « Un mineur peut faire 35 heures ? » : la règle des adultes serait fausse, le mot doit rester dans la question.
+  if (
+    /(?<= |^)(?:mineure?s?|1[4-7] ans|moins de 18 ans)(?= |$)/.test(texte) &&
+    /(?<= |^)(?:heures?|\d+ ?h|repos|pauses?)(?= |$)/.test(texte)
+  )
+    return null;
   for (const lire of LECTURES) {
     const lu = lire(texte);
     if (lu !== null) return lu;

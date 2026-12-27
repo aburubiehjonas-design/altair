@@ -7,7 +7,13 @@ import {
   setProductContent,
   updateProduct,
 } from "@/lib/services/purchasing/products";
-import { getRecipe, recipeItemOptions, recipesUsingItem, saveRecipe } from "@/lib/services/purchasing/recipes";
+import {
+  getRecipe,
+  listRecipes,
+  recipeItemOptions,
+  recipesUsingItem,
+  saveRecipe,
+} from "@/lib/services/purchasing/recipes";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -99,6 +105,17 @@ describe("Fiche technique en L, cl et ml (v0.327)", () => {
     expect([row.netQuantity, row.netUnit]).toEqual(["1.5000", "L"]);
     row = await updateProduct(A.ctx, sirop, { ...base, netQuantity: "", netUnit: "cl" });
     expect([row.netQuantity, row.netUnit]).toEqual([null, null]);
+  });
+
+  it("contenance retirée : la fiche dit quel ingrédient n'a plus de coût et quoi corriger (CMD-351)", async () => {
+    // Le test d'avant a retiré la contenance du sirop, dosé en cl dans le Ti-punch.
+    const punch = (await listRecipes(A.ctx)).find((r) => r.recipe.name === "Ti-punch")!;
+    expect([punch.cost.totalCost, punch.cost.missingPrices, punch.cost.unconvertible]).toEqual([null, 0, 1]);
+    expect(punch.lines[0]!.issue).toMatch(/Sirop de sucre de canne.*indiquez sa contenance/);
+    await setProductContent(A.ctx, sirop, "70", "cl");
+    const fixed = (await getRecipe(A.ctx, punch.recipe.id))!;
+    expect(fixed.lines[0]!.issue).toBeNull();
+    expect(fixed.cost.totalCost!.toFixed()).toBe("0.20");
   });
 
   it("changer l'unité d'un produit garde le coût des plats qui l'utilisent (« bouteille » devient « fût »)", async () => {

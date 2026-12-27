@@ -871,7 +871,7 @@ export async function signatureDocument(loc: Locator, meta: Meta, dbx: DB = defa
   const r = await resolve(loc, dbx);
   if (linkClosed(loc, r))
     throw new SignatureError(
-      "Ce lien a expiré. Votre exemplaire signé vous a été envoyé par e-mail ; il est aussi dans Mon espace.",
+      "Ce lien a expiré. Votre exemplaire signé vous a été envoyé par e-mail ; il est aussi dans Mon espace, si vous y avez accès.",
     );
   if (r.status === "signe" && r.signedPdf)
     return { bytes: new Uint8Array(openFileData(r.signedPdf)), fileName: r.fileName.replace(/\.pdf$/, "-signe.pdf") };

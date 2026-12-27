@@ -16,6 +16,7 @@ import { coolingFromForm } from "@/lib/haccp/offline-actions";
 import { correctiveTextProblem } from "@/lib/haccp/corrective-text";
 import { impossibleTemperature, temperatureTapee } from "@/lib/haccp/offline-queue";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
+import { tonReponse } from "@/lib/haccp/ton-reponse";
 
 const idle: FormState = { status: "idle", message: null };
 /** Aides à l'écran seulement : la conformité officielle est recalculée par le serveur. */
@@ -157,9 +158,7 @@ export function StartCoolingForm({
         L&apos;heure de départ est prise maintenant par le serveur. Ajoutez des points pendant le service&nbsp;: la
         courbe est tracée avec les heures réelles.
       </p>
-      <div aria-live="polite">
-        {s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}
-      </div>
+      <div aria-live="polite">{s.message && <Alert tone={tonReponse(s.status, s.message)} title={s.message} />}</div>
       <button
         type="submit"
         disabled={pending}

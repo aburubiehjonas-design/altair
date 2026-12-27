@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { isCounted, openDays } from "@/lib/reservations/rules";
 import { pluriel } from "@/lib/format/pluriel";
-import { Card, EmptyState } from "@/components/ui/primitives";
+import { matchesBooking } from "@/lib/reservations/recherche";
+import { Card, EmptyState, Input } from "@/components/ui/primitives";
 import { BookingDay, BookingRow, CancelledRow, FoldedDay } from "./booking-rows";
 import { AddBooking, type BookingValues } from "./booking-form";
 import type { ExpectedGroup } from "@/lib/services/reservations/reservations-groupes";
@@ -11,12 +12,18 @@ import { H2, small, type AVenir } from "./commun";
 /** Venues à noter montrées d'un coup. */
 const TO_RECORD_SHOWN = 40;
 
+/** Au-delà, un nom ne se retrouve plus d'un coup d'œil : la recherche apparaît. */
+const SEARCH_FROM = 8;
+/** Réservations trouvées montrées d'un coup. */
+const FOUND_SHOWN = 40;
+
 /** Les jours proches en entier, les autres repliés. */
 export function ListeReservations({
   est,
   today,
   jour,
   onlyGoogle,
+  q,
   upcoming,
   canManage,
   closed,
@@ -27,6 +34,7 @@ export function ListeReservations({
   today: string;
   /** Jour visé par une notification : le volet qui le contient s'ouvre. */ jour: string | null;
   onlyGoogle: boolean;
+  /** Client cherché : nom, téléphone ou e-mail. */ q: string;
   upcoming: AVenir;
   canManage: boolean;
   /** Jours affichés où le restaurant est noté fermé. */ closed: ReadonlySet<string>;
@@ -70,12 +78,31 @@ export function ListeReservations({
         href={`/reservations-google?${new URLSearchParams({ e: est.id, ...(onlyGoogle ? { v: "google" } : {}), j: d.day })}#jour-${d.day}`}
       />
     );
-  return (
-    <div className="min-w-0 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <H2>Réservations à venir</H2>
-        <FiltreSource est={est} onlyGoogle={onlyGoogle} />
+  const total =
+    [...upcoming.days, ...upcoming.later].reduce((n, d) => n + d.rows.length, 0) +
+    upcoming.cancelled.length +
+    upcoming.toRecord.length;
+  // Téléphone : la liste passait sous tous les réglages. Dès qu'il y a une réservation, elle vient en premier.
+  const place = `min-w-0 scroll-mt-20 space-y-4 ${total || q ? "order-first xl:order-none" : ""}`;
+  // Le même en-tête avec ou sans recherche : la page reprend où elle était, la case reste sous les yeux.
+  const titre = (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <H2>Réservations à venir</H2>
+      <FiltreSource est={est} onlyGoogle={onlyGoogle && !q} />
+    </div>
+  );
+  if (q)
+    return (
+      <div className={place} id="reservations">
+        {titre}
+        <Recherche est={est} q={q} />
+        <Trouvees est={est} today={today} q={q} upcoming={upcoming} canManage={canManage} />
       </div>
+    );
+  return (
+    <div className={place} id="reservations">
+      {titre}
+      {total > SEARCH_FROM && <Recherche est={est} q={q} />}
       {canManage && <AddBooking establishmentId={est.id} today={today} buttonClass={small} from={from} />}
       {!days.length ? (
         <EmptyState title={onlyGoogle ? "Aucune réservation venue de Google" : "Aucune réservation à venir"}>
@@ -108,6 +135,95 @@ export function ListeReservations({
         </details>
       )}
       {canManage && upcoming.toRecord.length > 0 && <VenuesANoter upcoming={upcoming} today={today} />}
+    </div>
+  );
+}
+
+/** Un client appelle pour changer ou annuler : son nom suffit, sans ouvrir les jours un à un. */
+function Recherche({ est, q }: { est: { id: string }; q: string }) {
+  return (
+    <form method="get" action="/reservations-google" role="search" data-booking-search>
+      <input type="hidden" name="e" value={est.id} />
+      <label htmlFor="resa-q" className="sr-only">
+        Chercher une réservation
+      </label>
+      <Input
+        key={q}
+        id="resa-q"
+        name="q"
+        type="search"
+        enterKeyHint="search"
+        maxLength={80}
+        defaultValue={q}
+        placeholder="Nom ou téléphone du client"
+        className="w-full sm:max-w-sm"
+      />
+    </form>
+  );
+}
+
+/** Réservations du client cherché : à venir, passées à noter, puis annulées. */
+function Trouvees({
+  est,
+  today,
+  q,
+  upcoming,
+  canManage,
+}: {
+  est: { id: string };
+  today: string;
+  q: string;
+  upcoming: AVenir;
+  canManage: boolean;
+}) {
+  const rows = [
+    ...[...upcoming.days, ...upcoming.later].flatMap((d) => d.rows),
+    ...(canManage ? upcoming.toRecord : []),
+  ].filter((r) => matchesBooking(r, q));
+  const cancelled = upcoming.cancelled.filter((r) => matchesBooking(r, q));
+  const found = rows.length + cancelled.length;
+  const all = (
+    <Link
+      href={`/reservations-google?e=${est.id}#reservations`}
+      className="inline-flex min-h-11 items-center text-accent underline lg:min-h-0"
+    >
+      Revoir toutes les réservations
+    </Link>
+  );
+  if (!found)
+    return (
+      <EmptyState title="Aucune réservation ne correspond">
+        Rien pour « {q} » dans les réservations à venir. {all}
+      </EmptyState>
+    );
+  const shown = rows.slice(0, FOUND_SHOWN),
+    shownCancelled = cancelled.slice(0, FOUND_SHOWN),
+    rest = found - shown.length - shownCancelled.length;
+  return (
+    <div className="space-y-3" data-booking-found={found}>
+      <p className="flex flex-wrap items-center gap-x-3 text-sm" role="status">
+        {pluriel(found, "réservation")} pour « {q} » {all}
+      </p>
+      <Card className="!p-0">
+        <ul className="divide-y divide-border">
+          {shown.map((r) => (
+            <BookingRow key={r.id} r={r} today={today} manage={canManage} showDay />
+          ))}
+          {shownCancelled.length > 0 && (
+            <li className="bg-surface-2 px-5 py-2 text-xs font-semibold text-muted">
+              {shownCancelled.length > 1 ? "Annulées" : "Annulée"}
+            </li>
+          )}
+          {shownCancelled.map((r) => (
+            <CancelledRow key={r.id} r={r} manage={canManage} />
+          ))}
+        </ul>
+        {rest > 0 && (
+          <p className="border-t border-border px-5 py-3 text-xs text-muted">
+            Et {pluriel(rest, "autre", "autres")} : précisez le nom ou le téléphone.
+          </p>
+        )}
+      </Card>
     </div>
   );
 }

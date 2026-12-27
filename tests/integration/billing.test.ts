@@ -6,7 +6,7 @@ import { withTenant } from "@/lib/db/tenant";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { dayFr, parisDay, parisMidnight } from "@/lib/billing/calendar";
 import { MARK } from "@/lib/billing/state";
-import { accountBillingState, assertNoSubscription } from "@/lib/services/billing/accounts";
+import { accountBillingState, assertNoSubscription, debitStaysNote } from "@/lib/services/billing/accounts";
 import { countRealAccounts, grantOffer } from "@/lib/services/billing/offer";
 import { saveSettings, settingsView } from "@/lib/services/billing/settings";
 import {
@@ -58,6 +58,7 @@ import { closureBlockedBy, requestAccountClosure } from "@/lib/services/account/
 import { deleteCompany, previewCompanyDeletion } from "@/lib/services/account/company-deletion";
 import { deleteEstablishment, previewEstablishmentDeletion } from "@/lib/services/account/establishment-deletion";
 import { droitsDesRestaurants } from "../../scripts/db-roles";
+import { dropPastMails } from "@/lib/services/core/mail-perimes";
 import { deliverOutbox } from "@/lib/services/core/mail-envoi";
 import { connectPlatformMailbox, makeTenant, markArchivesTaken, resetTestDatabase } from "./helpers";
 
@@ -652,6 +653,52 @@ describe("payer", () => {
     await markTransfer(admin, i!.id, meta, at("2027-05-11"));
     expect(await state(m, "2027-05-11")).toEqual({ kind: "abonne" });
   });
+  it("facture payée ou abonnement signé avant le départ de l'e-mail : plus rien n'est réclamé (C16-290)", async () => {
+    const m = await member("Payeur", "2027-05-01");
+    await sign(m, "2027-04-05");
+    await runBilling(at("2027-04-10"));
+    await createBatch(admin, meta, at("2027-04-12"));
+    const [i] = await invoices(m);
+    await reportRefusal(admin, i!.id, "provision", meta, at("2027-04-16"));
+    await runBilling(at("2027-04-16"));
+    const O = schema.emailOutbox;
+    const waiting = async () =>
+      (
+        await db
+          .select()
+          .from(O)
+          .where(and(eq(O.kind, "abonnement"), eq(O.status, "en_attente")))
+      ).map((x) => x.subject);
+    await dropPastMails(P.org.id, db, at("2027-04-16"));
+    const before = await waiting();
+    expect(before).toContain("ALTAIR : votre prélèvement a été refusé");
+    await markTransfer(admin, i!.id, meta, at("2027-04-16"));
+    await dropPastMails(P.org.id, db, at("2027-04-16"));
+    // La facture, le contrat et le merci partent toujours.
+    expect(await waiting()).toEqual(before.filter((s) => s !== "ALTAIR : votre prélèvement a été refusé"));
+
+    // Fin de la période gratuite : le propriétaire signe avant 7 h. Son autre compte, pas abonné, garde son rappel.
+    await db.delete(O);
+    const ending = "ALTAIR : votre accès devient payant le 1er juin 2027";
+    const n = await member("Signe", "2027-06-01");
+    const [{ email }] = (await db
+      .select({ email: schema.users.email })
+      .from(schema.users)
+      .where(eq(schema.users.id, n.userId))) as [{ email: string }];
+    const remind = () =>
+      db.insert(O).values({ organizationId: P.org.id, kind: "abonnement", toEmail: email, subject: ending, text: "x" });
+    await remind();
+    await dropPastMails(P.org.id, db, new Date());
+    expect(await waiting()).toEqual([ending]);
+    await sign(n, "2027-05-25");
+    await dropPastMails(P.org.id, db, new Date());
+    expect(await waiting()).not.toContain(ending);
+    const other = await member("Second", "2027-06-01");
+    await db.insert(schema.memberships).values({ organizationId: other.org.id, userId: n.userId, role: "owner" });
+    await remind();
+    await dropPastMails(P.org.id, db, new Date());
+    expect(await waiting()).toContain(ending);
+  });
   it("compte bancaire fermé : la suite par virement, jusqu'à un nouvel IBAN ; le même IBAN ne remet pas à zéro", async () => {
     const m = await member("Clos", "2027-05-01", 2);
     await sign(m, "2027-04-05");
@@ -1084,6 +1131,12 @@ describe("cas du fondateur", () => {
     await runBilling(at("2027-04-10"));
     await runBilling(at("2027-05-20"));
     expect(await invoices(m)).toEqual([]);
+    // C14-268 : l'Admin ne compte pas ce que personne ne paiera, comme les Chiffres clés.
+    const paused = await billingOverview(admin, at("2027-05-20"));
+    expect(paused.members.find((x) => x.id === m.org.id)).toMatchObject({ suspended: true, state: { kind: "abonne" } });
+    const others = paused.members.filter((x) => !x.suspended);
+    expect(paused.places).toBe(others.reduce((n, x) => n + x.live.length, 0));
+    expect(paused.monthlyHt).toBe(others.reduce((n, x) => n + x.monthlyHt, 0));
     await db.update(schema.organizations).set({ suspendedAt: null }).where(eq(schema.organizations.id, m.org.id));
     await runBilling(at("2027-06-10"));
     expect((await invoices(m)).map((x) => x.periodStart)).toEqual(["2027-06-01", "2027-07-01"]);
@@ -1091,6 +1144,21 @@ describe("cas du fondateur", () => {
     await setFreeUntil(admin, free.org.id, "2027-07-15", meta, db, at("2027-05-10"));
     expect(await state(free, "2027-07-31")).toMatchObject({ kind: "gratuit" });
     expect(() => setFreeUntil(admin, free.org.id, "2037-07-15", meta, db, at("2027-05-10"))).toThrow(/un an/);
+  });
+  it("direction transférée : l'avis dit quel compte bancaire reste prélevé, et rien sans abonnement (C14-267)", async () => {
+    const m = await member("Vendu", "2027-05-01");
+    expect(await debitStaysNote(db, m.org.id, at("2027-04-05"))).toBe("");
+    await sign(m, "2027-04-05");
+    const note = await debitStaysNote(db, m.org.id, at("2027-04-06"));
+    expect(note).toContain(`IBAN ···· ${IBANS[0]!.replaceAll(" ", "").slice(-4)}`);
+    expect(note).toContain("SAS Vendu");
+    expect(note).not.toContain(IBANS[0]!.replaceAll(" ", ""));
+    const [s] = await db
+      .select()
+      .from(schema.billingSubscriptions)
+      .where(eq(schema.billingSubscriptions.organizationId, m.org.id));
+    await stopNow(admin, m.org.id, s!.id, meta, db, at("2027-04-07"));
+    expect(await debitStaysNote(db, m.org.id, at("2027-04-08"))).toBe("");
   });
   it("fin de période jamais annoncée : pas de fermeture surprise, la date est repoussée une seule fois", async () => {
     const m = await member("Surprise", "2027-05-01");

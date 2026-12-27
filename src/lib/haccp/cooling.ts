@@ -178,3 +178,16 @@ export function suivisOublies<T extends { row: { startAt: Date } }>(running: rea
   const oubli = (r: T) => now.getTime() - r.row.startAt.getTime() > COOLING_FORGOTTEN_MS;
   return { encours: running.filter((r) => !oubli(r)), oublies: running.filter(oubli) };
 }
+
+/**
+ * Cellules proposées dans une méthode : celles en service, et celle déjà choisie même retirée depuis. Absente de la liste, elle
+ * s'effaçait de la méthode sans un mot dès qu'on changeait autre chose (C01-377).
+ */
+export function cellulesAuChoix(
+  equipment: readonly { id: string; name: string; kind: string; archivedAt: Date | null }[],
+  choisie: string | null = null,
+): { id: string; name: string }[] {
+  return equipment
+    .filter((e) => e.id === choisie || (e.kind === "cellule" && !e.archivedAt))
+    .map((e) => ({ id: e.id, name: e.archivedAt ? `${e.name} (retirée)` : e.name }));
+}

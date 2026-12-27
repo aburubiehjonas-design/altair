@@ -21,6 +21,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { myEmployee } from "@/lib/services/team/my-employee";
 import { drawFor, loadGuide, quizAudience, quizNotes } from "@/lib/services/administratif/administratif-ventes";
 import { parisDate, parisHHMM, serviceDay, stateAfter, type ClockKind } from "@/lib/team/clock";
+import { addMonthsClamped } from "@/lib/finance/recurrence";
 import { publishedForTeam } from "@/lib/team/planning";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { DomainError } from "@/lib/errors";
@@ -439,13 +440,10 @@ export type QuizResults = NonNullable<Awaited<ReturnType<typeof quizResults>>["r
 
 /** QCM et notes de plus de 12 mois effacés par le planificateur. Toutes organisations : traitement technique, sans session. */
 export async function purgeOldQuizzes(now: Date = new Date(), dbx: DB = defaultDb): Promise<number> {
-  const limit = new Date(now);
-  limit.setUTCMonth(limit.getUTCMonth() - QUIZ_KEEP_MONTHS);
+  // Le 29 février, douze mois plus tôt est le 28 : « 29 février 2027 » devenait le 1er mars (C16-293).
+  const limit = addMonthsClamped(parisDate(now), -QUIZ_KEEP_MONTHS);
   return withoutTenant(async () => {
-    const rows = await dbx
-      .delete(Q)
-      .where(lt(Q.day, parisDate(limit)))
-      .returning({ id: Q.id });
+    const rows = await dbx.delete(Q).where(lt(Q.day, limit)).returning({ id: Q.id });
     return rows.length;
   });
 }

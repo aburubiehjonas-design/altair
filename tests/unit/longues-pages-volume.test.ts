@@ -87,7 +87,7 @@ describe("fiches techniques", () => {
       name: `Fiche ${id}${i}`,
       photo: null,
       fallback: "/f.svg",
-      missingPrices: i === 0 ? 2 : 0,
+      missing: i === 0 ? "2 prix manquants" : "",
       cost: i === 0 ? null : "3,20 €",
       price: null,
       foodCost: null,

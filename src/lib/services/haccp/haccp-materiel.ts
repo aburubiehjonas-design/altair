@@ -7,6 +7,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { correctiveTextProblem } from "@/lib/haccp/corrective-text";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { settleNotifications } from "@/lib/services/core/notification-center";
+import { cleNom } from "@/lib/format/sans-accent";
 import { HaccpError } from "@/lib/haccp/errors";
 import { closeForRetiredEquipmentTx } from "@/lib/services/haccp/haccp-corrective";
 import { optText, optTemp, loadEquipment } from "@/lib/services/haccp/haccp-commun";
@@ -72,6 +73,23 @@ export async function listEquipment(
       ),
     )
     .orderBy(asc(schema.equipment.position), asc(schema.equipment.name));
+}
+
+const cleEquipement = (x: string | null | undefined) => cleNom(x ?? "");
+
+/**
+ * Équipement en service de même nom, au même emplacement (C07-178) : deux « Frigo » identiques ne se distinguent plus sur
+ * la tablette, et un relevé peut être noté sur le mauvais. Contrôle de l'ajout à la main ; l'import garde ses noms.
+ */
+export async function equipementHomonyme(
+  ctx: AccessContext,
+  e: { establishmentId: string; name: string; location?: string | null },
+  dbx: DB = defaultDb,
+): Promise<string | null> {
+  const memes = (await listEquipment(ctx, [e.establishmentId], {}, dbx)).filter(
+    (x) => cleEquipement(x.name) === cleEquipement(e.name) && cleEquipement(x.location) === cleEquipement(e.location),
+  );
+  return memes[0]?.name ?? null;
 }
 
 export async function saveEquipment(ctx: AccessContext, id: string | null, input: EquipmentInput, dbx: DB = defaultDb) {
@@ -239,7 +257,7 @@ export async function equipmentThresholdHistory(ctx: AccessContext, id: string, 
 
 /**
  * Supprimer un équipement (demande du porteur, v0.198) : effacé pour de bon s'il n'a aucun historique (relevé, sonde,
- * contrôle d'huile, panne, intervention, facture) ; sinon archivé et masqué de la liste, ses enregistrements HACCP restent
+ * contrôle d'huile, panne, intervention, facture, méthode de refroidissement) ; sinon archivé et masqué de la liste, ses enregistrements HACCP restent
  * intacts (un registre ne s'efface jamais).
  */
 export async function deleteEquipment(
@@ -258,6 +276,8 @@ export async function deleteEquipment(
       schema.maintenanceInterventions,
       schema.maintenanceInvoices,
       schema.equipmentThresholdChanges,
+      // C01-378 : effacée, la cellule disparaissait de la méthode de refroidissement qui la nomme.
+      schema.coolingMethods,
     ] as const;
     let used = false;
     for (const t of refs) {

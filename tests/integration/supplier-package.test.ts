@@ -302,3 +302,35 @@ describe("Produit déjà archivé dans le restaurant qui importe (C03-080)", () 
     expect([r.productsCreated, r.offers]).toEqual([1, 1]);
   });
 });
+
+describe("Fournisseur habituel non repris (CMD-356)", () => {
+  it("la référence de ce fournisseur ne reste pas sur le produit créé", async () => {
+    const E = await makeTenant("PrimeurSeul");
+    const pkg = readSupplierPackage((await exportSupplierPackage(A.ctx)).bytes);
+    const key = (name: string) => pkg.data.suppliers.find((s) => s.name === name)!.key;
+    // Tomates : habituelles chez la Cave (réf. T-CAVE), vendues aussi par le primeur, seul repris ici.
+    Object.assign(
+      pkg.data.items.find((i) => i.name === "Tomates grappe")!,
+      {
+        defaultSupplierKey: key("Cave Exemple"),
+        supplierRef: "T-CAVE",
+      },
+    );
+    const opts = { withMercuriale: true, establishmentId: null, customerRefs: {}, fileName: "x.zip" };
+    const read = async (org: string) => {
+      const I = schema.purchaseItems;
+      const [row] = await db
+        .select({ sup: I.defaultSupplierId, ref: I.supplierRef })
+        .from(I)
+        .where(and(eq(I.organizationId, org), eq(I.name, "Tomates grappe")));
+      return row!;
+    };
+    await importSupplierPackage(E.ctx, pkg, { ...opts, only: [key("Primeur Exemple")] });
+    expect(await read(E.ctx.organizationId)).toEqual({ sup: null, ref: null });
+    // Tout repris : le fournisseur habituel et sa référence suivent.
+    const F = await makeTenant("ToutRepris");
+    await importSupplierPackage(F.ctx, pkg, opts);
+    const all = await read(F.ctx.organizationId);
+    expect([all.sup !== null, all.ref]).toEqual([true, "T-CAVE"]);
+  });
+});

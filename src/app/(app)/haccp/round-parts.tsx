@@ -6,6 +6,7 @@ import { Alert } from "@/components/ui/primitives";
 import { pluriel } from "@/lib/format/pluriel";
 import type { useOfflineRounds } from "./use-offline-rounds";
 import type { RoundRow } from "./round-row";
+import { tonReponse } from "@/lib/haccp/ton-reponse";
 
 type Offline = ReturnType<typeof useOfflineRounds>;
 
@@ -111,7 +112,7 @@ export function RoundBar({
           <Alert tone={offline.notice.tone} title={offline.notice.text} />
         )}
         {message && (status === "error" || !offline.notice) && (
-          <Alert tone={status === "success" ? "success" : "danger"} title={message} />
+          <Alert tone={tonReponse(status, message)} title={message} />
         )}
       </div>
       {offline.pending > 0 && <Waiting offline={offline} rows={rows} />}

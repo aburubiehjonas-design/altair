@@ -11,6 +11,7 @@ import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/
 import { MoisChart } from "./mois-chart";
 import { PhoneMore } from "@/components/ui/phone-more";
 import { loadScope } from "../../scope-data";
+import { nombre } from "@/lib/format/nombre";
 import { pluriel } from "@/lib/format/pluriel";
 import { lienEtablissement } from "@/lib/web/lien-etablissement";
 import { dateFr } from "@/lib/format/premier-du-mois";
@@ -105,6 +106,12 @@ export default async function CustomerAnalysisPage({
             >
               Habitués à faire revenir
             </CardTitle>
+            {a.atRiskTotal > a.atRisk.length && (
+              <p className="mb-2 text-xs text-muted" data-at-risk-total>
+                {nombre(a.atRisk.length)} habitués affichés sur {nombre(a.atRiskTotal)}, les derniers venus
+                d&apos;abord.
+              </p>
+            )}
             {a.regulars === 0 ? (
               <EmptyState title="Pas encore d'habitué">
                 Aucun client n&apos;est encore venu 3 fois avec une réservation : la liste se remplira toute seule.

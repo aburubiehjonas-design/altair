@@ -24,13 +24,14 @@ import {
 import { toDecimal } from "@/lib/finance";
 import { sniffMime } from "@/lib/services/team/employee-commun";
 import { writeAudit } from "@/lib/services/core/audit";
-import { PREMISES, PREMISES_NAME } from "@/lib/maintenance/rules";
+import { PREMISES, PREMISES_NAME, isPremises } from "@/lib/maintenance/rules";
 import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { membersWith, reachedSomeone } from "@/lib/services/core/notification-commun";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { motifSaisi } from "@/lib/format/motif";
+import { isNamedTopic } from "@/lib/admin/registers";
 import { isSafetyTopic } from "@/lib/admin/safety";
 import { addRegisterEntry, uncompleteReport } from "./registers";
 
@@ -535,6 +536,13 @@ export async function tellIssue(
     .select({ name: schema.users.displayName })
     .from(schema.users)
     .where(eq(schema.users.id, ctx.userId));
+  // Précision de l'équipe (C16-298) : elle remplace l'alerte encore non lue, au lieu d'en empiler une par mot écrit.
+  if (how === "complétée")
+    await settleNotifications(tx, ctx.organizationId, {
+      kinds: ["panne_signalee", "petite_panne"],
+      href: `/maintenance/pannes/${issue.id}`,
+      userIds: to,
+    });
   const sev =
     issue.severity === "bloquant" ? "Panne bloquante" : issue.severity === "genant" ? "Panne" : "Petite panne";
   const r = await dispatchNotification(tx, ctx.organizationId, to, {
@@ -571,8 +579,8 @@ export async function equipmentForCorrection(ctx: AccessContext, issueId: string
   const issue = await getIssue(ctx, issueId, dbx);
   if (!canCorrectIssue(ctx, issue) || (await issueHasPapers(dbx, issue.id))) return [];
   const e = schema.equipment;
-  return dbx
-    .select({ id: e.id, name: e.name })
+  const rows = await dbx
+    .select({ id: e.id, name: e.name, kind: e.kind })
     .from(e)
     .where(
       and(
@@ -582,6 +590,10 @@ export async function equipmentForCorrection(ctx: AccessContext, issueId: string
       ),
     )
     .orderBy(asc(e.position), asc(e.name));
+  const list = rows.map(({ id, name }) => ({ id, name }));
+  // Une fuite signalée sur le lave-vaisselle vient parfois du mur : les locaux se choisissent aussi ici, comme au
+  // signalement, même quand personne ne les a encore signalés (C06-284).
+  return rows.some(isPremises) ? list : [...list, { id: PREMISES, name: PREMISES_NAME }];
 }
 
 /**
@@ -605,12 +617,13 @@ export async function correctIssue(
       throw new MaintenanceError("Cette panne est déjà prise en charge : demandez la correction à un responsable.");
     throw new PermissionDeniedError("maintenance.manage");
   }
-  const e = await loadEquipment(ctx, d.equipmentId, dbx);
-  const moved = e.id !== before.equipmentId;
-  if (e.establishmentId !== before.establishmentId)
+  const known = d.equipmentId === PREMISES ? null : await loadEquipment(ctx, d.equipmentId, dbx);
+  if (known && known.establishmentId !== before.establishmentId)
     throw new MaintenanceError("Choisissez un équipement du même établissement.");
-  if (moved && e.archivedAt) throw new MaintenanceError("Cet équipement est archivé.");
+  if (known?.archivedAt && known.id !== before.equipmentId) throw new MaintenanceError("Cet équipement est archivé.");
   return dbx.transaction(async (tx) => {
+    const e = known ?? (await premisesOf(ctx, before.establishmentId, tx));
+    const moved = e.id !== before.equipmentId;
     const p = schema.maintenanceIssues;
     await tx.select({ id: p.id }).from(p).where(eq(p.id, before.id)).for("no key update");
     if (moved && (await issueHasPapers(tx, before.id)))
@@ -642,7 +655,12 @@ export async function correctIssue(
         severity: before.severity,
         photo: before.hasPhoto,
       },
-      after: { ...d, photo: photo === undefined ? before.hasPhoto : !!mime, photoChanged: photo !== undefined },
+      after: {
+        ...d,
+        equipmentId: e.id,
+        photo: photo === undefined ? before.hasPhoto : !!mime,
+        photoChanged: photo !== undefined,
+      },
     });
     const rank = (s: string) => ISSUE_SEVERITIES.findIndex((x) => x.code === s);
     if (moved || rank(d.severity) < rank(before.severity)) {
@@ -1114,7 +1132,7 @@ export const interventionSchema = z.object({
   nextDueOn: optDate,
   resolveIssue: z.boolean().default(false),
   /** Contrôle du registre de sécurité à noter en même temps (nettoyage de la hotte, extincteurs…) ; vide : aucun. */
-  registerTopic: optText(40).refine((v) => v === null || (isSafetyTopic(v) && v !== "autre"), "Contrôle inconnu"),
+  registerTopic: optText(40).refine((v) => v === null || (isSafetyTopic(v) && !isNamedTopic(v)), "Contrôle inconnu"),
 });
 
 export async function recordIntervention(

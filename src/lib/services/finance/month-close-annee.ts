@@ -17,8 +17,8 @@ interface YearDay {
   date: string;
   minutes: number;
 }
-/** Une ligne par journée : environ cinq restaurants de quarante personnes par processus. */
-const KEPT_YEAR = new LectureGardee<readonly YearDay[]>((v) => v.length, 80_000);
+/** Une ligne par journée. */
+const KEPT_YEAR = new LectureGardee<readonly YearDay[]>((v) => v.length);
 
 /**
  * Journées de l'année pour `yearCounters`. Une année de services et de pointages était relue à chaque ouverture de Fin de

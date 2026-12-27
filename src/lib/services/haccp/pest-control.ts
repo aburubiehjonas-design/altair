@@ -6,7 +6,7 @@
  */
 import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { randomBytes } from "node:crypto";
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, like, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, like, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
@@ -140,7 +140,7 @@ export async function saveContract(
         );
       if (!before) throw new HaccpError("Contrat introuvable.", { code: "introuvable" });
       // Écran resté ouvert pendant un changement de prestataire : la modification partait dans l'ancien contrat, sans le dire.
-      if (before.archivedAt) throw new HaccpError("Ce contrat a été remplacé depuis. Rechargez la page.");
+      if (before.archivedAt) throw new HaccpError("Ce contrat a été remplacé depuis. Rouvrez la page.");
       const [after] = await tx
         .update(C)
         .set({ ...data, updatedAt: new Date() })
@@ -280,9 +280,7 @@ async function lockDocTarget(tx: Pick<DB, "select">, t: { contractId: string | n
   }
   const [v] = await tx.select({ cancelledAt: V.cancelledAt }).from(V).where(eq(V.id, t.visitId!)).for("update");
   if (!v || v.cancelledAt)
-    throw new HaccpError(
-      "Un collègue vient d'annuler ce passage : le fichier n'est pas enregistré. Rechargez la page.",
-    );
+    throw new HaccpError("Un collègue vient d'annuler ce passage : le fichier n'est pas enregistré. Rouvrez la page.");
 }
 
 /** Fichiers relus avant toute écriture : un refus après l'enregistrement ferait saisir le passage deux fois (C01-077). */
@@ -562,7 +560,7 @@ export async function renewSignLink(ctx: AccessContext, visitId: string, now = n
       })
       .where(and(eq(V.id, v.id), isNull(V.signedAt), isNull(V.cancelledAt)))
       .returning({ id: V.id });
-    if (!done) throw new HaccpError("Ce passage vient d'être signé ou annulé. Rechargez la page.");
+    if (!done) throw new HaccpError("Ce passage vient d'être signé ou annulé. Rouvrez la page.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -819,6 +817,9 @@ export async function signVisit(
   });
 }
 
+/** Jours de répit après la clôture d'un écart « nuisibles » qui n'est pas réglé. */
+const PEST_AGAIN_DAYS = 15;
+
 /**
  * Planificateur : passage prévu au contrat en retard de plus de 15 jours, ou contrat arrivé à échéance → une action
  * corrective à la fois : tant qu'elle est ouverte, le mois suivant n'en ouvre pas une deuxième (C01-160). Close sans que
@@ -878,7 +879,11 @@ export async function runPestReminders(now = new Date(), dbx: DB = defaultDb) {
                 eq(CA.establishmentId, c.establishmentId),
                 or(
                   eq(CA.dedupKey, it.key),
-                  and(isNull(CA.closedAt), like(CA.dedupKey, `${it.key.slice(0, it.key.indexOf(":") + 1)}%`)),
+                  // Close le 31, elle revenait le 1er, dès le lendemain (C16-295).
+                  and(
+                    or(isNull(CA.closedAt), gt(CA.closedAt, new Date(now.getTime() - PEST_AGAIN_DAYS * 86_400_000))),
+                    like(CA.dedupKey, `${it.key.slice(0, it.key.indexOf(":") + 1)}%`),
+                  ),
                 ),
               ),
             )

@@ -210,6 +210,26 @@ describe("résultat estimé (C10-098)", () => {
     expect(await getOperatingResult(A.ctx, [est2], YEAR)).not.toBe(un);
   });
 
+  it("sans les salaires : mêmes ventes, couverts et autres charges, aucune heure lue (C10-121)", async () => {
+    const entier = await getOperatingResult(A.ctx, [est], YEAR);
+    const sans = await getOperatingResult(A.ctx, [est], YEAR, undefined, { sansSalaires: true });
+    const utile = (r: typeof sans) =>
+      JSON.stringify(
+        [
+          r.revenueHt,
+          r.covers,
+          r.averageTicketTtc,
+          r.chargesByCategory.filter((c) => c.category === "cleaning_maintenance"),
+        ],
+        (k, v: unknown) => (k === "computedAt" ? undefined : v),
+      );
+    expect(utile(sans)).toBe(utile(entier));
+    const minutes = (r: typeof sans) =>
+      r.payrollMethod.detail.flatMap((x) => Object.values(x.hours)).reduce((a, n) => a + n, 0);
+    expect(minutes(entier)).toBeGreaterThan(0);
+    expect(minutes(sans)).toBe(0);
+  });
+
   it("suit les charges et les biens", async () => {
     const org = A.ctx.organizationId,
       user = A.ctx.userId;

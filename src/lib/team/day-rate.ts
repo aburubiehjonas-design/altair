@@ -16,6 +16,9 @@ export const onDayRate = (own: readonly Contract[], day: string) => {
   return !!c && workRegime(c) === "jours";
 };
 
+/** À partir de là, RH › À faire prévient : il reste de quoi organiser la fin d'année. */
+export const DAY_RATE_WARN = 210;
+
 /** Demi-journées comptées pour un jour travaillé. */
 export const dayHalves = (halfAbsent: boolean) => (halfAbsent ? 1 : 2);
 
