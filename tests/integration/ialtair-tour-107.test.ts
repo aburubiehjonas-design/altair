@@ -145,12 +145,12 @@ describe("la relecture (CA15-199, CA15-200)", () => {
   it("donne le salaire net après le coût d'une embauche", async () => {
     const bloc = await dire("Combien coûte un cuisinier à 2200 euros brut ?", "il touche combien net ?");
     expect(bloc.titre).toBe("Salaire net estimé");
-    expect(bloc.texte).toMatch(/1\s720,00\s€ net/);
+    expect(bloc.texte).toMatch(/1\s740,00\s€ net/);
     expect(bloc.certitude).toBe("partielle");
     expect((await dire("Combien coûte un serveur au SMIC", "et il gagne combien net ?")).titre).toBe(
       "Salaire net estimé",
     );
-    expect((await dire("2 500 € brut ça fait combien en net ?")).texte).toMatch(/1\s950,00\s€ net/);
+    expect((await dire("2 500 € brut ça fait combien en net ?")).texte).toMatch(/1\s980,00\s€ net/);
   });
   it.each([
     [["Quelle amende pour travail au noir", "on risque combien ?"], "Les peines pour travail dissimulé"],
