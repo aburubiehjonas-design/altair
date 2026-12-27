@@ -185,12 +185,20 @@ describe("recopier une publication (v0.699)", () => {
       .insert(schema.memberships)
       .values({ userId: collegue, organizationId: A.ctx.organizationId, role: "director", allEstablishments: true });
     expect((await copyTargets(A.ctx, est)).map((t) => t.name).sort()).toEqual(["L'Étoile", "La Lune"]);
+    // La Lune ferme ce jour-là : la copie se fait, la réponse et l'alerte le disent (C04-307).
+    await db.insert(schema.reservationExceptions).values({
+      organizationId: A.org.id,
+      establishmentId: est2,
+      day: "2026-12-20",
+      closed: true,
+      createdBy: A.ctx.userId,
+    });
     // Deux appuis en même temps : un seul crée les copies, l'autre les trouve déjà faites (C04-087).
     const both = await Promise.all(
       [1, 2].map(() => copyPostToEstablishments(A.ctx, { postId: post, establishmentIds: [est2, est3] }, NOW)),
     );
     const r = both.find((x) => x.created)!;
-    expect(r).toMatchObject({ created: 2, skipped: 0 });
+    expect(r).toMatchObject({ created: 2, skipped: 0, closed: ["La Lune"] });
     expect(both.find((x) => x !== r)).toMatchObject({ created: 0, skipped: 2 });
     // Date passée : demain à la même heure, au plus tôt dans une heure.
     expect(r.scheduledAt.toISOString()).toBe("2026-12-20T17:00:00.000Z");
@@ -205,7 +213,11 @@ describe("recopier une publication (v0.699)", () => {
     expect(told.map((t) => [t.user, t.href!.split("?")[0]]).sort()).toEqual(
       copies.map((c) => [collegue, `/reseaux-sociaux/${c.id}`]).sort(),
     );
+    const bodies = await db.select({ href: N.href, body: N.body }).from(N).where(eq(N.kind, "social_a_valider"));
     const lune = copies.find((c) => c.establishmentId === est2)!;
+    expect(bodies.filter((b) => b.body!.includes("noté fermé")).map((b) => b.href!.split("?")[0])).toEqual([
+      `/reseaux-sociaux/${lune.id}`,
+    ]);
     expect(lune.caption).toBe("Ce soir au Soleil, tartare maison ! Paris 3e #LaLune #bistrot");
     expect(copies.find((c) => c.establishmentId === est3)!.caption).toMatch(/Lyon #LÉtoile/);
     expect(await copyPostToEstablishments(A.ctx, { postId: post, establishmentIds: [est2] }, NOW)).toMatchObject({
