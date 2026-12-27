@@ -85,6 +85,11 @@ describe("accueil « À faire » : règle de priorité", () => {
     expect(fitInTime(ranked, null).shown).toHaveLength(4);
   });
 
+  it("une longue tâche à finir avant ce soir se commence aussi (C08-267)", () => {
+    const list = [t({ key: "nettoyages", level: "jour", minutes: 70, parts: 14 }), t({ key: "avis", minutes: 8 })];
+    expect(fitInTime(list, 15).shown).toMatchObject([{ key: "nettoyages", minutes: 15, whole: 70 }]);
+  });
+
   it("une tâche urgente écartée par le temps choisi se dit (C08-154)", () => {
     const list = [
       t({ key: "a", level: "urgent", minutes: 5 }),
