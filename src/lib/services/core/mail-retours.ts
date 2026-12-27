@@ -3,17 +3,19 @@
  * et l'e-mail passe en échec. Les écrans qui lisent la file le disent alors seuls : commande à transmettre autrement, adresse à
  * corriger dans « Mes notifications ». La boîte Gmail d'un restaurant n'est jamais lue : ses avis arrivent chez lui.
  */
-import { and, desc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, inArray, isNotNull, isNull, lte, notInArray, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import type { fetchBounceSources } from "@/lib/mail/imap-inbox";
 import { ADDRESS_REFUSED } from "@/lib/mail/refus";
 import { readBounce } from "@/lib/mail/retours";
-import { platformInboxBox } from "@/lib/services/core/mail";
+import { STALE_DAYS, STALE_REASON, platformInboxBox } from "@/lib/services/core/mail";
+import { mailKindLabel } from "@/lib/mail/kinds";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { reservationNoticeHref } from "@/lib/reservations/links";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
-import { membersWith } from "@/lib/services/core/notification-commun";
+import { ifSomeoneTold, membersWith, mustReach } from "@/lib/services/core/notification-commun";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 export interface FailedMail {
@@ -60,6 +62,76 @@ export const runBounces = (now = new Date(), fetcher?: typeof fetchBounceSources
     }
     return refused;
   });
+
+export const ABANDONED_TITLE = "Des e-mails ne sont jamais partis";
+/** Rien à refaire : un essai, un code ou un lien que la personne redemande elle-même. */
+const NOT_MISSED = ["test", "campagne_test", "signature_code", "mot_de_passe_plateforme"];
+const DAY_MS = 86_400_000;
+
+/**
+ * E-mails abandonnés après 7 jours de file (C16-224) : invitation, planning ou document à signer disparaissaient sans un mot.
+ * Un seul message par restaurant et par jour au plus, qui compte ceux abandonnés depuis le précédent ; l'heure d'abandon se
+ * déduit de celle de l'écriture. Les notifications n'y sont pas : la personne les a déjà dans la cloche.
+ */
+export async function tellAbandonedMails(now = new Date(), dbx: DB = defaultDb): Promise<number> {
+  const O = schema.emailOutbox,
+    D = schema.notificationDeliveries;
+  const staleAt = (since: number) => new Date(since - STALE_DAYS * DAY_MS);
+  const lost = (since: number) =>
+    and(
+      eq(O.status, "echec"),
+      sql`starts_with(${O.lastError}, ${STALE_REASON})`,
+      notInArray(O.kind, NOT_MISSED),
+      gt(O.createdAt, staleAt(since)),
+      lte(O.createdAt, staleAt(now.getTime())),
+      sql`not exists (select 1 from ${D} d where d.email_outbox_id = ${O.id})`,
+    );
+  const window = now.getTime() - 2 * DAY_MS;
+  const orgs = await dbx
+    .selectDistinct({ id: O.organizationId })
+    .from(O)
+    .where(and(lost(window), organisationOuverte(O.organizationId)));
+  let n = 0;
+  for (const { id } of orgs) {
+    try {
+      const told = await ifSomeoneTold(dbx, async (tx) => {
+        // Deux passages en même temps : un seul prévient.
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`emails_abandonnes:${id}`}))`);
+        const [last] = await tx
+          .select({ at: D.createdAt })
+          .from(D)
+          .where(and(eq(D.organizationId, id), eq(D.title, ABANDONED_TITLE), gt(D.createdAt, new Date(window))))
+          .orderBy(desc(D.createdAt))
+          .limit(1);
+        if (last && last.at.getTime() > now.getTime() - DAY_MS) return false;
+        const rows = await tx
+          .select({ kind: O.kind, n: count() })
+          .from(O)
+          .where(and(eq(O.organizationId, id), lost(last?.at.getTime() ?? window)))
+          .groupBy(O.kind)
+          .orderBy(desc(count()), O.kind);
+        if (!rows.length) return false;
+        const total = rows.reduce((s, r) => s + r.n, 0);
+        const list = rows.map((r) => `${mailKindLabel(r.kind)}${r.n > 1 ? ` (${r.n})` : ""}`);
+        const r = await dispatchNotification(tx, id, await membersWith(tx, id, "connect.manage", null), {
+          category: "connexions",
+          kind: "emails_abandonnes",
+          title: ABANDONED_TITLE,
+          body: `${total > 1 ? `${total} e-mails abandonnés` : "1 e-mail abandonné"} après ${STALE_DAYS} jours d'attente : ${list.join(", ")}. Prévenez ces personnes autrement, ou refaites l'envoi.`,
+          href: "/equipe/emails",
+          // Par la boîte qui ne marche pas : cet e-mail attendrait à son tour.
+          email: false,
+        });
+        mustReach(r);
+        return true;
+      });
+      if (told) n++;
+    } catch (e) {
+      console.error("[mail] e-mails abandonnés", id, e);
+    }
+  }
+  return n;
+}
 
 /**
  * Personne ne regarde la file d'envoi : celui qui a invité, ou envoyé un document à signer, attendait une réponse qui ne
