@@ -5,6 +5,7 @@
 - [x] Audit 360°, chantier 06 Sécurité, tours 105 à 107 (v0.2943.0) : panne revenue rouverte depuis le signalement, contrôles et formations écrits de deux façons, noms en chinois (C06-273 à C06-275).
 - [x] Audit 360°, chantier 04 Marketing, tours 87 à 89 (v0.2931) : clients à carte de fidélité visibles d'un responsable, fidélité et publicité au rapport du mois (C04-332 à C04-334).
 - [x] v0.2935.0 (audit 360°, chantier 11, tours 105 à 107) : photo coupée, vide ou faux fichier image refusés dès leur choix (C11-147 à C11-149).
+- [x] Audit 360°, chantier 14 Administration ALTAIR, tours 97 à 99 (v0.2946.0) : téléphone volé déconnecté à distance, journal qui nomme la personne aidée et se télécharge (C14-257 à C14-260).
 - [x] Audit 360°, chantier 04 Marketing, tours 84 à 86 (v0.2915) : clients reconnus dans les demandes de groupe, jour de congés refusé à la saisie, groupes au rapport du mois (C04-327 à C04-331).
 - [x] Audit 360°, chantier 04 Marketing, tours 81 à 83 (v0.2896) : demandes de groupe acceptées suivies jusqu'à leur jour (C04-323 à C04-326).
 - [x] v0.2898.0 (audit 360°, chantier 11, tours 101 à 104) : code postal en deux groupes, code de signature collé, molette sur une case de nombre, catégorie refusée, jours vendus dits « sans vente » (C11-142 à C11-146).
