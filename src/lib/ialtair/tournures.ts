@@ -2360,6 +2360,11 @@ const REPOSEES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] =
     /^((?:quelles? |les |mes )?(?:livraisons?|receptions?|commandes?) recues?) (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)$/,
     (m) => `${m[1]} ${m[2]} dernier`,
   ],
+  // Le même jour passé, quel que soit l'ordre des mots (CA15-209).
+  [
+    /^(?=.*(?<= |^)(?:recue?s?|receptionnee?s?|(?:est|sont|a ete|ont ete) (?:arrivee?s?|livree?s?))(?= |$))(?=.*(?<= |^)(?:livraisons?|receptions?|commandes?|quoi|qu est ce qu\w*|marchandises?|produits?)(?= |$))(?!.*(?<= |^)(?:pas|plus|si|sera|seront|attend\w*|prevue?s?|doi\w*|va|vont)(?= |$))(.*?(?<= |^)(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche))(?! (?:prochaine?|derniere?|passee?|\d)(?= |$))((?: .*)?)$/,
+    (m) => `${m[1]} dernier${m[2]}`,
+  ],
 ];
 export function reposer(ecrit: string): string | null {
   for (const [mots, dit] of REPOSEES) {
