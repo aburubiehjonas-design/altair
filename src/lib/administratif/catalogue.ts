@@ -48,6 +48,8 @@ export interface PieceDef {
   optional?: string;
   /** Plusieurs fichiers attendus : un dépôt s'ajoute au lieu de remplacer. */
   many?: boolean;
+  /** Papiers de chaque mois : un seul vieux fichier ne rend pas la période « prête » (C05-150). */
+  monthly?: boolean;
   /** Données personnelles : jointe seulement avec l'accord donné sur l'écran du contrôle. */
   consent?: boolean;
 }
@@ -344,6 +346,7 @@ export const PIECES: readonly PieceDef[] = [
     source: "document",
     slots: ["bulletins"],
     many: true,
+    monthly: true,
     consent: true,
   },
   // Caisse et impôts
@@ -363,6 +366,7 @@ export const PIECES: readonly PieceDef[] = [
     source: "document",
     slots: ["clotures_z"],
     many: true,
+    monthly: true,
   },
   {
     code: "fact",
@@ -372,6 +376,7 @@ export const PIECES: readonly PieceDef[] = [
     source: "document",
     slots: ["factures"],
     many: true,
+    monthly: true,
   },
   {
     code: "compta",
