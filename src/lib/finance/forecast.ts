@@ -517,11 +517,18 @@ export function computeBreakEven(input: BreakEvenInput): BreakEven {
   const days = daysInPeriod(period);
   const { fixed, variable } = splitCharges(input.chargesByCategory);
   const revenue = input.revenueHt === null ? null : Money.of(input.revenueHt);
-  const { rate, seuil } = revenue ? breakEvenFrom(revenue, variable, fixed) : { rate: null, seuil: null };
+  // Sans aucune charge connue, « 0 € de charges fixes » et « seuil atteint le 1er » seraient inventés (C19-353).
+  const known = input.chargesByCategory.length > 0;
+  const { rate, seuil: computed } =
+    revenue && known ? breakEvenFrom(revenue, variable, fixed) : { rate: null, seuil: null };
+  const seuil = fixed.isZero() ? null : computed;
   const status: DataStatus =
     revenue && input.revenueStatus !== "missing" ? weakestStatus([input.revenueStatus, "estimated"]) : "missing";
   const rel: Reliability = minRel(input.inheritedReliability ?? "medium", "medium");
   const warnings = [
+    ...(revenue && fixed.isZero()
+      ? ["Aucune charge fixe connue sur la période (loyer, salaires, énergie…) : le seuil ne peut pas être calculé."]
+      : []),
     "Hypothèse de classement : achats alimentaires, boissons, commissions bancaires, commissions des plateformes et redevances de franchise sont variables (proportionnelles au chiffre d'affaires) ; loyer, énergie, masse salariale et autres charges sont fixes. À valider avec l'expert-comptable.",
     ...(input.inheritedWarnings ?? []),
   ];
@@ -572,14 +579,14 @@ export function computeBreakEven(input: BreakEvenInput): BreakEven {
     fixedCharges: fig(
       "fixed_charges",
       "Charges fixes",
-      revenue ? fixed.toFixed() : null,
+      revenue && !fixed.isZero() ? fixed.toFixed() : null,
       "EUR",
       "Somme des charges hors achats alimentaires, boissons, commissions (bancaires, plateformes) et redevances, au prorata de la période",
     ),
     variableCharges: fig(
       "variable_charges",
       "Charges variables",
-      revenue ? variable.toFixed() : null,
+      revenue && known ? variable.toFixed() : null,
       "EUR",
       "Achats alimentaires + boissons + commissions (bancaires, plateformes) + redevances de la période",
     ),

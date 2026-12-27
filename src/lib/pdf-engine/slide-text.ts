@@ -487,6 +487,12 @@ export function officeFonts(xml: string): string {
   return from ? out + xml.slice(from) : xml;
 }
 
+/**
+ * Signe de commande, invisible dans le PDF, que LibreOffice écrit en toutes lettres : « _x0003_ » se lirait sur la diapositive.
+ * Une police abîmée s'en sert souvent d'espace : il en devient une.
+ */
+const HIDDEN = /_x00(?:0[0-8BCEF]|1[0-9A-F]|7F)_/gi;
+
 /** Présentation entière, une diapositive à la fois. null si rien n'y était à réunir ; `left` : diapositives trop chargées. */
 export const editableSlides = (file: Uint8Array, pages: Extent[][] = []) => parMorceaux(everySlide(file, pages));
 
@@ -499,7 +505,7 @@ function* everySlide(
   for (const name of Object.keys(files).filter((f) => /^ppt\/slides\/slide\d+\.xml$/.test(f))) {
     yield;
     const given = strFromU8(files[name]!);
-    const placed = officeFonts(raisedLines(given));
+    const placed = officeFonts(raisedLines(given.replace(HIDDEN, " ")));
     if (placed !== given) moved++;
     const slide = editableSlide(placed, MOST_WORK - work, pages[Number(/\d+/.exec(name)![0]) - 1]);
     if (slide.left) left++;

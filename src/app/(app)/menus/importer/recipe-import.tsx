@@ -178,7 +178,12 @@ export function RecipeImport() {
             {plan.newProducts.length > 0 && (
               <>
                 {" "}
-                {plan.newProducts.length} produit{plan.newProducts.length > 1 ? "s" : ""} à créer.
+                {plan.newProducts.length} produit{plan.newProducts.length > 1 ? "s" : ""} à créer :{" "}
+                {plan.newProducts
+                  .slice(0, 5)
+                  .map((p) => p.name)
+                  .join(", ")}
+                {plan.newProducts.length > 5 && ` et ${pluriel(plan.newProducts.length - 5, "autre")}`}.
               </>
             )}
           </p>
@@ -222,6 +227,11 @@ export function RecipeImport() {
                     {r.portionsAssumed && r.status !== "exists" && (
                       <span className="w-full text-xs text-warning">
                         Portions absentes du fichier : comptée pour 1. À corriger sur la fiche si elle en donne plus.
+                      </span>
+                    )}
+                    {r.categoryUnknown && r.status !== "exists" && (
+                      <span className="w-full text-xs text-warning">
+                        Catégorie « {r.category} » absente de votre carte : la fiche sera sans catégorie.
                       </span>
                     )}
                     {/* Ce qui bloque se lit sans ouvrir la fiche : rien ne disait qu'elle s'ouvrait (C03-300). */}

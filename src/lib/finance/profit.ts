@@ -359,7 +359,7 @@ export function profitLineFromResult(r: OperatingResult, tax: EffectiveTaxRate):
           : []),
         ...(rate === null
           ? [
-              "Taux d'impôt : Donnée manquante (aucune vente dans ALTAIR sur l'exercice en cours) : impôt et bénéfice après impôt non estimés.",
+              "Taux d'impôt : Donnée manquante (aucune vente ou aucune charge connue sur l'exercice en cours) : impôt et bénéfice après impôt non estimés.",
             ]
           : []),
         ...(rate !== null && rate.isZero()

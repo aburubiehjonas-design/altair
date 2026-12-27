@@ -258,11 +258,20 @@ describe("Commande groupée, tour 12", () => {
     expect([(await row()).orders, Number((await row()).totalHt), (await row()).status]).toEqual([
       1,
       Number(fiche.totals.totalHt.toFixed()),
-      "sent",
+      "confirmed",
     ]);
     await cancelOrder(A.ctx, b!.order.id, "Fermeture exceptionnelle");
     expect((await row()).status).toBe("cancelled");
     expect((await getOrderGroup(A.ctx, gid)).status).toBe("cancelled");
+  });
+
+  it("aucun produit dans aucun bon : « Vide » dans la liste, pas « 0,00 € » (C03-341)", async () => {
+    const { id } = await createOrderGroup(A.ctx, { supplierId: second, expectedDate: DAY, establishmentIds: [e1, e2] });
+    const vides = async () => (await listOrderGroups(A.ctx, [e1, e2, e3])).find((r) => r.g.id === id)!.empty;
+    for (const o of (await getOrderGroup(A.ctx, id)).orders)
+      await saveOrderDraft(A.ctx, o.order.id, { expectedDate: DAY, comment: null, lines: [] });
+    expect(await vides()).toBe(true);
+    expect((await listOrderGroups(A.ctx, [e1, e2, e3])).find((r) => r.g.id === gid)!.empty).toBe(false);
   });
 });
 
@@ -487,6 +496,9 @@ describe("Commande groupée livrée un autre jour, produit passé au litre (CMD-
       lines: [{ lineId: first!.lines[0]!.line.id, receivedQuantity: "2", receivedUnitPriceHt: "60" }],
     } as never);
     await cancelOrder(A.ctx, third!.order.id, "fermeture");
+    // C12-260 : ni « Envoyée » ni « Reçue », la fiche et la liste disent la même chose.
+    expect((await getOrderGroup(A.ctx, id)).status).toBe("partial");
+    expect((await listOrderGroups(A.ctx, [e1, e2, e3])).find((r) => r.g.id === id)!.status).toBe("partial");
     expect(await rescheduleOrderGroup(A.ctx, id, addDays(day, 1))).toBe(1);
     await expect(rescheduleOrderGroup(A.ctx, id, addDays(day, 1))).rejects.toThrow("déjà prévue");
     await convertItemToContentUnit(A.ctx, fut);

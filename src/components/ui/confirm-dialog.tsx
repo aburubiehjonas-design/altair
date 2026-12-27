@@ -129,7 +129,7 @@ export function ConfirmHost() {
         e.preventDefault();
         done(false);
       }}
-      className="m-auto w-[min(440px,calc(100vw-2rem))] rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30 backdrop:backdrop-blur-sm"
+      className="m-auto w-[min(440px,calc(100vw-2rem))] rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30"
     >
       {current && texts && (
         <div className="p-6">

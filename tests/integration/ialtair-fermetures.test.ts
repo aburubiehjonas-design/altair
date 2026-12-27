@@ -5,6 +5,7 @@ import { PACKS, viewOf } from "@/lib/modules/packs";
 import type { Contexte } from "@/lib/ialtair/reponse";
 import { addDaysIso } from "@/lib/reports/period";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createExpense } from "@/lib/services/finance/expenses";
 import { saveServicePeriod } from "@/lib/services/finance/sales-settings";
 import { repondre } from "@/lib/services/steering/ialtair";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -192,6 +193,18 @@ describe("La conversation", () => {
     expect((await un("combien de personnes travaillent samedi midi")).sujet).toBe("equipe_jour");
   });
   it("revient aux deux adresses pour « lequel gagne le plus ? »", async () => {
+    // Un loyer ce jour-là : 40 € au café, 50 € à la brasserie.
+    for (const [i, amountHt] of ["40", "50"].entries())
+      await createExpense(A.ctx, {
+        establishmentId: adresses[i]!,
+        category: "rent",
+        label: "Loyer fictif",
+        periodStart: "2026-12-23",
+        periodEnd: "2026-12-23",
+        amountHt,
+        vatRate: "20",
+        dataStatus: "real_unvalidated",
+      });
     const r = await suite(["combien la brasserie a fait hier", "et le café ?", "lequel gagne le plus d'argent ?"]);
     expect(r[1]![0]!.texte).toContain("100,00 € HT");
     // La période seule est reprise, et non les mots de la première question.
@@ -200,8 +213,8 @@ describe("La conversation", () => {
       "Brasserie Martin vend le plus : 9 000,00 € HT, soit 75 % du total, contre 3 000,00 € HT",
     );
     expect(r[2]!.map((b) => [b.titre, b.portee, b.texte])).toEqual([
-      ["Résultat estimé", "mercredi 23 décembre 2026 · Brasserie Martin", expect.stringContaining("300,00 €")],
-      ["Résultat estimé", "mercredi 23 décembre 2026 · Café Martin", expect.stringContaining("100,00 €")],
+      ["Résultat estimé", "mercredi 23 décembre 2026 · Brasserie Martin", expect.stringContaining("250,00 €")],
+      ["Résultat estimé", "mercredi 23 décembre 2026 · Café Martin", expect.stringContaining("60,00 €")],
     ]);
   });
   it("ne choisit rien quand il n'y a rien à départager", async () => {

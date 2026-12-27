@@ -168,7 +168,7 @@ export default async function OrderControlPage({
           <h2 className="mb-3 text-body font-semibold">Avoirs à relancer</h2>
           <ul className="divide-y divide-border">
             <StagedRows
-              first={8}
+              first={30}
               rows={pending.map((p) => (
                 <li
                   key={p.id}

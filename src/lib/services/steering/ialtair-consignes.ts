@@ -117,7 +117,7 @@ export function repondreSansContexte(e: Echange, c: Cloture): Reponse | null {
       [],
     );
   }
-  const calcul = calculette(ditBrut) ?? calculer(l.texte);
+  const calcul = calculette(ditBrut) ?? (e.suiteLue ? calculette(e.suiteLue) : null) ?? calculer(l.texte);
   if (calcul)
     return fin(
       [bloc({ sujet: "calcul", titre: calcul.titre, texte: calcul.texte, points: calcul.detail, certitude: "sure" })],

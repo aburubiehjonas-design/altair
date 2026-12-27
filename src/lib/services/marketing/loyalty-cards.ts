@@ -65,8 +65,18 @@ export async function ensureSignupCode(ctx: AccessContext, establishmentId: stri
   if (!p) throw new LoyaltyError("Créez d'abord le programme de fidélité.");
   if (p.signupCode) return p.signupCode;
   const code = newCode(8);
-  await dbx.transaction(async (tx) => {
-    await tx.update(lp).set({ signupCode: code, updatedAt: new Date() }).where(eq(lp.id, p.id));
+  return dbx.transaction(async (tx) => {
+    // Deux appuis au même instant : le premier code reste, car un QR a pu être imprimé avec (C21-219).
+    const [mine] = await tx
+      .update(lp)
+      .set({ signupCode: code, updatedAt: new Date() })
+      .where(and(eq(lp.id, p.id), isNull(lp.signupCode)))
+      .returning({ id: lp.id });
+    if (!mine) {
+      const [r] = await tx.select({ code: lp.signupCode }).from(lp).where(eq(lp.id, p.id));
+      if (!r?.code) throw new LoyaltyError("Créez d'abord le programme de fidélité.");
+      return r.code;
+    }
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -74,8 +84,8 @@ export async function ensureSignupCode(ctx: AccessContext, establishmentId: stri
       entityType: "establishment",
       entityId: establishmentId,
     });
+    return code;
   });
-  return code;
 }
 
 async function programBySignup(code: string, dbx: DB) {

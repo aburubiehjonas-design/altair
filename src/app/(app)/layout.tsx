@@ -121,7 +121,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
         <label
           htmlFor="nav-toggle"
-          className="fixed inset-0 z-30 hidden bg-fg/40 backdrop-blur-[2px] peer-checked:block lg:hidden"
+          className="fixed inset-0 z-30 hidden bg-fg/40 peer-checked:block lg:hidden"
           aria-hidden
         />
       </aside>

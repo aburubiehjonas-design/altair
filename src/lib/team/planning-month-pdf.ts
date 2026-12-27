@@ -9,6 +9,7 @@ import type { MonthGridInput } from "./planning-month-grille";
 import { mesurer } from "./planning-month-mesures";
 import { pagesDuTableau } from "./planning-month-tableau";
 import { pagesDesRegles, pagesDesSignatures } from "./planning-month-annexes";
+import { enregistrerPdf } from "@/lib/documents/enregistrer-pdf";
 
 export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Array> {
   const d = await preparerDocument(p);
@@ -16,5 +17,5 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
   await pagesDuTableau(d, g);
   if (g.hasSignature) await pagesDesSignatures(d, g);
   pagesDesRegles(d, g);
-  return d.doc.save({ objectsPerTick: 20 });
+  return enregistrerPdf(d.doc);
 }

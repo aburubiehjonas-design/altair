@@ -233,7 +233,14 @@ const sameCount = (file: string, item: { name: string; unit: string }) =>
     // « Boîte » d'un produit compté à la pièce : le même objet seulement si son nom le dit (« Tomates en boîte »).
     (file === "pièce" || (item.unit === "pièce" && cleNom(item.name).split(" ").includes(cleNom(file)))));
 
-type Item = { name: string; unit: string; netQuantity?: string | null; netUnit?: string | null };
+type Item = {
+  name: string;
+  unit: string;
+  netQuantity?: string | null;
+  netUnit?: string | null;
+  packSize?: string | null;
+  packLabel?: string | null;
+};
 /** Nombre d'unités de la fiche dans ce que le fichier vend à ce prix ; null si rien ne permet de le dire. */
 function unitsInside(file: FileUnit, item: Item): D | null {
   const content = resolveItemContent(item);
@@ -243,7 +250,10 @@ function unitsInside(file: FileUnit, item: Item): D | null {
   if (isMeasureUnit(file.unit)) return measured(file.quantity, file.unit);
   if (isMeasureUnit(item.unit)) {
     const each = file.each && measured(file.each.quantity, file.each.unit);
-    return each ? each.times(file.count ?? 1).times(file.quantity) : null;
+    if (each) return each.times(file.count ?? 1).times(file.quantity);
+    // « fût » d'un produit compté en litres : le colis de la fiche, « Fût » de 30 L (CMD-337).
+    const pack = !file.each && !file.count && item.packSize && readFileUnit(item.packLabel)?.unit === file.unit;
+    return pack ? new D(item.packSize!).times(file.quantity) : null;
   }
   if (file.count) return PACKS.has(item.unit) ? null : new D(file.count).times(file.quantity);
   return sameCount(file.unit, item) ? new D(file.quantity) : null;
@@ -289,7 +299,7 @@ export function priceInItemUnit(price: string, rawUnit: string | null, item: Ite
 export function packInItemUnit(
   price: string,
   rawUnit: string | null,
-  item: Item & { packSize: string | null },
+  item: Item,
   oldPrice: string | null,
 ): { size: string; doubt: boolean } | null {
   const sheet = item.packSize && new D(item.packSize).gt(0) ? new D(item.packSize) : null;

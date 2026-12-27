@@ -94,7 +94,8 @@ export default async function StaffMealsPage({
           {canSee && recap ? (
             <div className="min-w-0 space-y-6">
               <Recapitulatif recap={recap} month={month} today={today} qs={qs} />
-              <RepasSaisis rows={rows} canRecord={canRecord} />
+              {/* Mois sans repas : le récapitulatif le dit déjà (C03-343). */}
+              {rows.length > 0 && <RepasSaisis rows={rows} canRecord={canRecord} />}
             </div>
           ) : !canRecord ? (
             <EmptyState title="Accès réservé">

@@ -1,0 +1,340 @@
+/** Suite des réponses d'IA.LTAIR sur les registres HACCP (tour 135) : réceptions, analyses, thermomètres, listes, étiquettes. */
+import { frDate, fmtTime } from "@/lib/format/date-heure";
+import { pluriel } from "@/lib/format/pluriel";
+import { receptionGoodsLabel } from "@/lib/haccp/rules";
+import { serviceDay } from "@/lib/haccp/service-time";
+import { lirePeriode, periodeTexte } from "@/lib/ialtair/periode";
+import type { Bloc } from "@/lib/ialtair/reponse";
+import { addDaysIso } from "@/lib/reports/period";
+import { recalledLots } from "@/lib/services/haccp/haccp-alerts";
+import { listChecklistTemplates } from "@/lib/services/haccp/haccp-listes-controle";
+import { listReceptionControls } from "@/lib/services/haccp/haccp-livraisons-lecture";
+import { listCleaningRecords } from "@/lib/services/haccp/haccp-nettoyage-releves";
+import { listThermometers } from "@/lib/services/haccp/haccp-thermometers";
+import { listTraces } from "@/lib/services/haccp/haccp-trace";
+import { listKitchenLabels } from "@/lib/services/haccp/kitchen-labels";
+import { labOverview } from "@/lib/services/haccp/lab-sampling";
+import { avecSite, blocChiffres, lienSite, type Demande } from "@/lib/services/steering/ialtair-commun";
+import { lignesDe, lus, nonLus } from "@/lib/services/steering/ialtair-registres-commun";
+
+const jour = (iso: string) => iso.split("-").reverse().join("/");
+const quand = (at: Date) => `${frDate(at)} ${fmtTime(at)}`;
+const chacun = async <T>(d: Demande, lire: (id: string) => Promise<T>) =>
+  Promise.all(lus(d).map(async (s) => ({ s, r: await lire(s.id) })));
+
+/** « La dernière réception », « les réceptions d'hier » : le registre des réceptions, sur 30 jours sans date écrite. */
+export async function receptions(d: Demande): Promise<Bloc> {
+  const p = d.periode?.entiere ?? { from: addDaysIso(d.today, -30), to: d.today };
+  const xs = (
+    await listReceptionControls(
+      d.ctx,
+      lus(d).map((s) => s.id),
+      p,
+    )
+  ).filter((x) => !x.control.cancelledAt);
+  const derniere = xs[0]?.control;
+  const mauvaises = xs.filter((x) => !x.control.conform).length;
+  return blocChiffres("haccp", d, null, {
+    titre: "Réceptions",
+    texte: derniere
+      ? `${pluriel(xs.length, "réception notée", "réceptions notées")} : ${periodeTexte(p)}${mauvaises ? `, dont ${mauvaises} non ${mauvaises > 1 ? "conformes" : "conforme"}` : ""}. La dernière : ${derniere.supplierName}, le ${frDate(derniere.receivedAt)} à ${fmtTime(derniere.receivedAt)}.`
+      : `Aucune réception n'est notée dans HACCP : ${periodeTexte(p)}.`,
+    chiffres: [],
+    certitude: derniere ? "sure" : "absente",
+    sources: ["HACCP › réceptions"],
+    ...lignesDe(
+      xs.map(({ control: c, establishmentName }) => [
+        avecSite(d, establishmentName, c.supplierName),
+        quand(c.receivedAt),
+        c.goods.map(receptionGoodsLabel).join(", ") || "Donnée manquante",
+        c.decision === "refuse" ? "Refusée" : c.conform ? "Conforme" : "Non conforme",
+      ]),
+      ["Fournisseur", "Reçue le", "Marchandises", "Résultat"],
+      "réceptions",
+    ),
+    aSavoir: ["Le contrôle note la famille (frais, surgelé, sec), pas chaque produit livré.", ...nonLus(d)],
+    liens: [lienSite(d, "/haccp/receptions", "Voir les réceptions")],
+  });
+}
+
+const RESULTAT: Record<string, string> = {
+  conforme: "Conforme",
+  non_conforme: "Non conforme",
+  en_attente: "Résultat attendu",
+};
+/** « Résultat de la dernière analyse », « la prochaine analyse » : le registre du laboratoire. */
+export async function analyses(d: Demande): Promise<Bloc> {
+  const vus = await chacun(d, (id) => labOverview(d.ctx, id, d.now));
+  const connus = vus.filter(({ r }) => r.contract || r.visits.some((v) => !v.cancelledAt));
+  return blocChiffres("haccp", d, null, {
+    titre: "Analyses du laboratoire",
+    texte: connus.length
+      ? connus
+          .map(({ s, r }) => {
+            const v = r.visits.find((x) => !x.cancelledAt);
+            const passe = v
+              ? `dernier prélèvement le ${jour(v.visitOn)}, ${(RESULTAT[v.result] ?? v.result).toLowerCase()}`
+              : "aucun prélèvement noté";
+            const suite = r.nextDue
+              ? `prochain ${r.late ? "en retard, il était attendu le" : "attendu vers le"} ${jour(r.nextDue)}`
+              : "date du prochain inconnue, sans contrat enregistré";
+            const phrase = avecSite(d, s.name, `${passe} ; ${suite}`);
+            return `${phrase.charAt(0).toUpperCase()}${phrase.slice(1)}.`;
+          })
+          .join(" ")
+      : "Aucun contrat ni prélèvement de laboratoire n'est enregistré dans ALTAIR.",
+    chiffres: [],
+    certitude: connus.length ? "sure" : "absente",
+    sources: ["HACCP › laboratoire"],
+    aSavoir: nonLus(d),
+    liens: [lienSite(d, "/haccp/laboratoire", "Voir les analyses")],
+  });
+}
+
+const FIABLE = { a_jour: "À jour", bientot: "Bientôt", a_verifier: "À vérifier", non_fiable: "Non fiable" } as const;
+/** « Mes thermomètres sont vérifiés ? » : l'état de chacun, et la date de la prochaine vérification. */
+export async function thermometres(d: Demande): Promise<Bloc> {
+  const xs = (await chacun(d, (id) => listThermometers(d.ctx, id, d.now))).flatMap(({ s, r }) =>
+    r.map((t) => ({ s, t })),
+  );
+  const faux = xs.filter(({ t }) => t.status === "non_fiable").length;
+  const dus = xs.filter(({ t }) => t.status === "a_verifier").length;
+  const prochain = xs.flatMap(({ t }) => (t.dueOn ? [t.dueOn] : [])).sort()[0];
+  return blocChiffres("haccp", d, null, {
+    titre: "Thermomètres",
+    texte: !xs.length
+      ? "Aucun thermomètre n'est enregistré dans HACCP : je ne peux pas dire s'ils sont justes."
+      : faux || dus
+        ? `${[...(faux ? [`${pluriel(faux, "thermomètre non fiable", "thermomètres non fiables")}, à ne pas utiliser`] : []), ...(dus ? [`${pluriel(dus, "thermomètre")} à vérifier`] : [])].join(" ; ")}, sur ${xs.length}.`
+        : `Tous vos thermomètres sont vérifiés (${xs.length}).${prochain ? ` Prochaine vérification avant le ${jour(prochain)}.` : ""}`,
+    chiffres: [],
+    certitude: xs.length ? "sure" : "absente",
+    sources: ["HACCP › thermomètres"],
+    ...lignesDe(
+      [...xs]
+        .sort((a, b) => (a.t.dueOn ?? "").localeCompare(b.t.dueOn ?? ""))
+        .map(({ s, t }) => [
+          avecSite(d, s.name, t.name),
+          t.last ? frDate(t.last.at) : "Jamais vérifié",
+          t.dueOn ? jour(t.dueOn) : "Maintenant",
+          FIABLE[t.status],
+        ]),
+      ["Thermomètre", "Vérifié le", "À refaire avant", "État"],
+      "thermomètres",
+    ),
+    aSavoir: nonLus(d),
+    liens: [lienSite(d, "/haccp/thermometres", "Voir les thermomètres")],
+  });
+}
+
+/** « La checklist d'ouverture est faite ? » : les listes de contrôle, faites ou non aujourd'hui. */
+export async function listes(d: Demande): Promise<Bloc> {
+  const toutes = (await chacun(d, (id) => listChecklistTemplates(d.ctx, id, { now: d.now }))).flatMap(({ s, r }) =>
+    r.map((x) => ({ s, ...x })),
+  );
+  const mot = /(?<= |^)(ouverture|fermeture)(?= |$)/.exec(d.texte)?.[1];
+  const visees = mot ? toutes.filter((x) => x.template.name.toLowerCase().includes(mot)) : toutes;
+  const xs = visees.length ? visees : toutes;
+  const faites = xs.filter((x) => x.doneToday > 0).length;
+  const seule = xs.length === 1 ? xs[0]! : null;
+  return blocChiffres("haccp", d, null, {
+    titre: "Listes de contrôle",
+    texte: !xs.length
+      ? "Aucune liste de contrôle n'est créée dans HACCP."
+      : mot && !visees.length
+        ? `Aucune liste n'a « ${mot} » dans son nom. Aujourd'hui, ${faites} sur ${xs.length} ${faites > 1 ? "sont faites" : "est faite"}.`
+        : seule
+          ? `${avecSite(d, seule.s.name, seule.template.name)} : ${seule.doneToday ? "faite aujourd'hui" : `pas encore faite aujourd'hui${seule.lastDoneAt ? `, dernière fois le ${quand(new Date(seule.lastDoneAt))}` : ""}`}.`
+          : `${faites ? pluriel(faites, "liste faite", "listes faites") : "Aucune liste faite"} aujourd'hui sur ${xs.length}.`,
+    chiffres: [],
+    certitude: xs.length ? "sure" : "absente",
+    sources: ["HACCP › listes de contrôle"],
+    ...lignesDe(
+      [...xs]
+        .sort((a, b) => Number(a.doneToday > 0) - Number(b.doneToday > 0))
+        .map((x) => [
+          avecSite(d, x.s.name, x.template.name),
+          x.lastDoneAt ? quand(new Date(x.lastDoneAt)) : "Jamais faite",
+          x.doneToday ? "Faite" : "Pas faite aujourd'hui",
+        ]),
+      ["Liste", "Dernière fois", "Aujourd'hui"],
+      "listes",
+    ),
+    aSavoir: nonLus(d),
+    liens: [lienSite(d, "/haccp/checklists", "Voir les listes")],
+  });
+}
+
+/** « Décongélations en cours » : les étiquettes de décongélation encore valables. */
+export async function decongelations(d: Demande): Promise<Bloc> {
+  const jourHaccp = serviceDay(d.now);
+  const xs = (await chacun(d, (id) => listKitchenLabels(d.ctx, id, { kind: "decongelation", days: 30 }, d.now)))
+    .flatMap(({ s, r }) => r.filter((x) => !x.cancelledAt && x.dlc >= jourHaccp).map((x) => ({ s, x })))
+    .sort((a, b) => a.x.dlc.localeCompare(b.x.dlc));
+  return blocChiffres("haccp", d, null, {
+    titre: "Décongélations en cours",
+    texte: xs.length
+      ? `${pluriel(xs.length, "produit décongelé est encore valable", "produits décongelés sont encore valables")}. Un produit décongelé ne se recongèle jamais.`
+      : "Aucune décongélation en cours n'est étiquetée.",
+    chiffres: [],
+    certitude: "sure",
+    sources: ["HACCP › décongélation"],
+    ...lignesDe(
+      xs.map(({ s, x }) => [
+        avecSite(d, s.name, x.productLabel),
+        quand(x.producedAt),
+        jour(x.dlc),
+        x.dlc === jourHaccp ? "Dernier jour" : "En cours",
+      ]),
+      ["Produit", "Sorti le", "À utiliser avant", "État"],
+      "produits",
+    ),
+    aSavoir: ["Seuls les produits étiquetés à la sortie du congélateur sont vus.", ...nonLus(d)],
+    liens: [lienSite(d, "/haccp/decongelation", "Voir la décongélation")],
+  });
+}
+
+/** « Combien d'étiquettes imprimées aujourd'hui ? » : celles de l'étiqueteuse, sur la date demandée. */
+export async function etiquettes(d: Demande): Promise<Bloc> {
+  const p = d.periode?.entiere ?? { from: serviceDay(d.now), to: serviceDay(d.now) };
+  const jours = Math.round((d.now.getTime() - Date.parse(`${p.from}T00:00:00Z`)) / 86_400_000) + 2;
+  const xs = (await chacun(d, (id) => listKitchenLabels(d.ctx, id, { days: Math.max(2, jours) }, d.now))).flatMap(
+    ({ s, r }) =>
+      r
+        .filter((x) => !x.cancelledAt && serviceDay(x.producedAt) >= p.from && serviceDay(x.producedAt) <= p.to)
+        .map((x) => ({ s, x })),
+  );
+  return blocChiffres("haccp", d, null, {
+    titre: "Étiquettes imprimées",
+    texte: xs.length
+      ? `${pluriel(xs.length, "étiquette enregistrée", "étiquettes enregistrées")} : ${periodeTexte(p)}.`
+      : `Aucune étiquette imprimée : ${periodeTexte(p)}.`,
+    chiffres: [],
+    certitude: "sure",
+    sources: ["HACCP › étiquettes"],
+    ...lignesDe(
+      xs.map(({ s, x }) => [avecSite(d, s.name, x.productLabel), quand(x.producedAt), jour(x.dlc), String(x.copies)]),
+      ["Produit", "Faite le", "Date limite", "Exemplaires"],
+      "étiquettes",
+    ),
+    aSavoir: nonLus(d),
+    liens: [lienSite(d, "/haccp/etiquettes", "Voir les étiquettes")],
+  });
+}
+
+/** « Qu'est-ce qu'on a nettoyé hier ? » : les nettoyages notés à cette date. */
+export async function nettoyes(d: Demande): Promise<Bloc> {
+  const p = (d.periode ?? lirePeriode("hier", d.today)!).entiere;
+  const xs = (
+    await listCleaningRecords(
+      d.ctx,
+      lus(d).map((s) => s.id),
+      p,
+    )
+  ).filter((x) => !x.record.cancelledAt);
+  return blocChiffres("haccp", d, null, {
+    titre: "Nettoyages notés",
+    texte: xs.length
+      ? `${pluriel(xs.length, "nettoyage noté", "nettoyages notés")} : ${periodeTexte(p)}.`
+      : `Aucun nettoyage n'est noté : ${periodeTexte(p)}.`,
+    chiffres: [],
+    certitude: xs.length ? "sure" : "absente",
+    sources: ["HACCP › nettoyage"],
+    ...lignesDe(
+      xs.map((x) => [avecSite(d, x.establishmentName, x.task), x.zone, quand(x.record.doneAt)]),
+      ["Poste", "Zone", "Fait le"],
+      "nettoyages",
+    ),
+    aSavoir: [
+      "Je lis ce qui a été noté dans HACCP. Le nom de la personne est dans l'historique, pas ici.",
+      ...nonLus(d),
+    ],
+    liens: [lienSite(d, "/haccp/historique?m=nettoyage", "Voir l'historique")],
+  });
+}
+
+/** « C'est quand la DLC de la crème ? » : les étiquettes de ce produit, de l'étiqueteuse et de la traçabilité. */
+export async function produit(d: Demande, nom: string, quoi: "date" | "ouvert" | "lot"): Promise<Bloc | null> {
+  const depuis = { from: addDaysIso(d.today, -90), to: d.today };
+  const sites = lus(d);
+  const [traces, faites] = await Promise.all([
+    listTraces(
+      d.ctx,
+      sites.map((s) => s.id),
+      depuis,
+      { search: nom, limit: 200 },
+    ),
+    chacun(d, (id) => listKitchenLabels(d.ctx, id, { search: nom, days: 90 }, d.now)),
+  ]);
+  // Une étiquette imprimée depuis une photo est dans les deux registres : une seule ligne.
+  const imprimees = new Set(faites.flatMap(({ r }) => r.map((x) => x.traceLabelId)));
+  const site = (id: string) => sites.find((s) => s.id === id)?.name ?? "";
+  const xs = [
+    ...traces.flatMap((t) =>
+      t.cancelledAt || imprimees.has(t.id)
+        ? []
+        : [
+            {
+              s: site(t.establishmentId),
+              nom: t.productionName ?? t.productLabel,
+              at: t.takenAt,
+              dlc: t.dlc,
+              lot: t.lotNumber,
+            },
+          ],
+    ),
+    ...faites.flatMap(({ s, r }) =>
+      r
+        .filter((x) => !x.cancelledAt)
+        .map((x) => ({
+          s: s.name,
+          nom: x.productLabel,
+          at: x.producedAt,
+          dlc: x.dlc,
+          lot: x.supplierLot ?? x.lotNumber,
+        })),
+    ),
+  ].sort((a, b) => b.at.getTime() - a.at.getTime());
+  // Sans étiquette, « le restaurant est ouvert quand ? » n'est pas un produit et « quelle DLC pour la mayonnaise ? » demande
+  // une règle : la question suit son chemin habituel.
+  if (!xs.length && quoi !== "lot" && !(quoi === "date" && /(?:^| )quand /.test(d.texte))) return null;
+  const x = xs[0];
+  // Donner la date d'un lot rappelé sans le dire laisserait croire que le produit est bon à servir.
+  const rappeles = await recalledLots(
+    d.ctx,
+    xs.map((y) => y.lot),
+  );
+  const dit = !x
+    ? `Aucune étiquette des 90 derniers jours ne porte le nom « ${nom} ».`
+    : quoi === "lot"
+      ? `Lot ${x.lot ?? "non noté"}`
+      : quoi === "ouvert"
+        ? `Étiquette faite le ${quand(x.at)}`
+        : x.dlc
+          ? `À utiliser avant le ${jour(x.dlc)}`
+          : "Date limite non notée";
+  return blocChiffres("haccp", d, null, {
+    titre: "Étiquettes de ce produit",
+    texte: x
+      ? `${avecSite(d, x.s, x.nom)}, étiquette la plus récente : ${dit.charAt(0).toLowerCase()}${dit.slice(1)}.`
+      : dit,
+    chiffres: [],
+    certitude: x ? "partielle" : "absente",
+    ...(rappeles.length
+      ? { points: [`Lot rappelé par le fournisseur : ${rappeles.join(", ")}. Ne l'utilisez pas, mettez-le à part.`] }
+      : {}),
+    sources: ["HACCP › étiquettes et traçabilité"],
+    ...lignesDe(
+      xs.map((y) => [
+        avecSite(d, y.s, y.nom),
+        quand(y.at),
+        y.dlc ? jour(y.dlc) : "Donnée manquante",
+        y.lot ?? "Donnée manquante",
+      ]),
+      ["Produit", "Étiquette du", "Date limite", "Lot"],
+      "étiquettes",
+    ),
+    aSavoir: ["L'étiquette collée sur le produit fait foi : comparez avant de le servir.", ...nonLus(d)],
+    liens: [lienSite(d, "/haccp/tracabilite", "Voir la traçabilité")],
+  });
+}

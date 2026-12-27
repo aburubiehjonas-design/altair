@@ -6,7 +6,8 @@ import { requirePage } from "@/lib/auth/session";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { DbExplorerError, dbTable } from "@/lib/services/platform/db-explorer";
 import { loadTableRoles } from "@/lib/platform/code-map";
-import { domainLabel } from "@/lib/platform/db-catalog";
+import { groupBy } from "@/lib/cache/memo";
+import { domainLabel, domainOf } from "@/lib/platform/db-catalog";
 import { Badge, Card, CardTitle, tableClass } from "@/components/ui/primitives";
 import { DbEventList } from "../event-list";
 import { READ_ONLY_NOTE, bytes, num, rowTitle, shortCell, splitPreview, typeFr } from "../format";
@@ -25,12 +26,12 @@ const ON_DELETE: Record<string, string> = {
   d: "valeur par défaut",
 };
 
-/** Tables dépendantes montrées d'abord : `organizations` en a près de 300. */
+/** Au-delà, les tables dépendantes se rangent par domaine : `organizations` en a près de 300. */
 const LINKS_SHOWN = 15;
 const inLink = (l: { src: string; col: string }) => (
   <li key={`${l.src}.${l.col}`}>
     <Link
-      className="inline-flex min-h-6 max-w-full items-center text-accent underline underline-offset-2 wrap-anywhere"
+      className="inline-flex min-h-8 max-w-full items-center text-accent underline underline-offset-2 wrap-anywhere"
       href={`/plateforme/base-de-donnees/${l.src}`}
     >
       {l.src}
@@ -228,17 +229,30 @@ export default async function DatabaseTablePage({ params }: { params: Promise<{ 
             <Card>
               <CardTitle hint="Tables qui pointent vers celle-ci.">Tables qui en dépendent</CardTitle>
               {t.inLinks.length ? (
-                <>
-                  <ul className="grid gap-1 text-sm">{t.inLinks.slice(0, LINKS_SHOWN).map(inLink)}</ul>
-                  {t.inLinks.length > LINKS_SHOWN && (
-                    <details className="mt-2 text-sm">
-                      <summary className="flex min-h-11 cursor-pointer items-center font-medium text-accent">
-                        Voir les {t.inLinks.length - LINKS_SHOWN} autres
-                      </summary>
-                      <ul className="grid gap-1">{t.inLinks.slice(LINKS_SHOWN).map(inLink)}</ul>
-                    </details>
-                  )}
-                </>
+                t.inLinks.length <= LINKS_SHOWN ? (
+                  <ul className="grid gap-1 text-sm">{t.inLinks.map(inLink)}</ul>
+                ) : (
+                  <ul className="divide-y divide-border text-sm" data-db-liens-domaines>
+                    {[...groupBy(t.inLinks, (l) => domainLabel(domainOf(l.src)))]
+                      .sort(([a], [b]) => a.localeCompare(b, "fr"))
+                      .map(([label, links]) => (
+                        <li key={label}>
+                          <details className="group">
+                            <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 font-medium text-fg">
+                              <span>
+                                {label} <span className="num font-normal text-muted">{links.length}</span>
+                              </span>
+                              <ChevronDown
+                                aria-hidden
+                                className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180"
+                              />
+                            </summary>
+                            <ul className="grid gap-1 pb-3">{links.map(inLink)}</ul>
+                          </details>
+                        </li>
+                      ))}
+                  </ul>
+                )
               ) : (
                 <p className="text-sm text-muted">Aucune.</p>
               )}
@@ -250,7 +264,7 @@ export default async function DatabaseTablePage({ params }: { params: Promise<{ 
                       <li key={l.col}>
                         <span className="font-mono text-xs">{l.col}</span> →{" "}
                         <Link
-                          className="inline-flex min-h-6 max-w-full items-center text-accent underline underline-offset-2 wrap-anywhere"
+                          className="inline-flex min-h-8 max-w-full items-center text-accent underline underline-offset-2 wrap-anywhere"
                           href={`/plateforme/base-de-donnees/${l.dst}`}
                         >
                           {l.dst}
@@ -289,7 +303,17 @@ export default async function DatabaseTablePage({ params }: { params: Promise<{ 
             Qui a fait quoi sur cette table
           </CardTitle>
           {t.events.length ? (
-            <DbEventList events={t.events} />
+            <>
+              <DbEventList events={t.events} />
+              {t.auditType && (
+                <Link
+                  href={`/plateforme/base-de-donnees/qui-a-fait-quoi?q=${encodeURIComponent(t.auditType)}`}
+                  className="mt-3 inline-flex min-h-8 items-center text-sm font-medium text-accent hover:underline pointer-coarse:min-h-11"
+                >
+                  Tout voir dans « Qui a fait quoi »
+                </Link>
+              )}
+            </>
           ) : (
             <p className="text-sm text-muted">Aucun événement au journal pour ce type de fiche.</p>
           )}

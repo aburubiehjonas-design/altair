@@ -193,25 +193,27 @@ export async function saveXhsSettings(
   input: XhsSettings,
   now = new Date(),
   dbx: DB = defaultDb,
-  /** Jours (1 = lundi) et heure des publications avec photo ; absent : inchangés. */
-  rhythm?: { weekdays: number[]; time: string },
+  /** Jours (1 = lundi) et heure des publications avec photo ; absents : inchangés. */
+  rhythm?: { weekdays?: number[]; time?: string },
 ) {
   assertPermission(ctx, "marketing.manage");
   const e = await requireEstablishment(ctx, establishmentId, dbx);
   const set: XhsSettings & { autoWeekdays?: number[]; autoTime?: string } = {};
-  if (rhythm) {
+  if (rhythm?.weekdays) {
     const days = [...new Set(rhythm.weekdays)].filter((d) => Number.isInteger(d) && d >= 1 && d <= 7).sort();
     if (!days.length) throw new XiaohongshuError("Choisissez au moins un jour.");
-    if (!isHHMM(rhythm.time)) throw new XiaohongshuError("Heure incomplète : écrivez-la comme 18:30.");
     set.autoWeekdays = days;
+  }
+  if (rhythm?.time !== undefined) {
+    if (!isHHMM(rhythm.time)) throw new XiaohongshuError("Heure incomplète : écrivez-la comme 18:30.");
     set.autoTime = rhythm.time;
   }
   for (const k of [...AUTO_KEYS, ...FACT_KEYS]) if (typeof input[k] === "boolean") set[k] = input[k];
-  // Sans validation, la sonnerie est le seul signal : elle ne peut pas être coupée.
-  if (set.autoReady) set.remindPublish = true;
   if (!Object.keys(set).length) return;
   await dbx.transaction(async (tx) => {
     const before = await loadProfile(ctx.organizationId, e.id, tx);
+    // Sans validation, la sonnerie est le seul signal : elle ne peut pas être coupée.
+    if (set.autoReady ?? before.autoReady) set.remindPublish = true;
     // Rien d'antérieur au moment où l'on coche n'est repris (vieux menus, vieilles publications Instagram).
     const starts = (["autoMenus", "autoInstagram"] as const).some((k) => set[k] && !before[k]);
     const values = { ...set, ...(starts ? { autoSince: now } : {}), updatedBy: ctx.userId, updatedAt: now };

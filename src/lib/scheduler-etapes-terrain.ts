@@ -1,5 +1,6 @@
 import { runPlanningNotices } from "@/lib/services/team/planning-notices";
 import { runMissedClockAlerts } from "@/lib/services/team/missed-clock";
+import { runMissedOutReminders } from "@/lib/services/team/missed-out";
 import { runPlanningSignatureAuto } from "@/lib/services/team/planning-signatures";
 import { runOrderTemplates } from "@/lib/services/purchasing/order-templates";
 import { runDeliveryAlerts } from "@/lib/services/purchasing/delivery-alerts";
@@ -97,6 +98,14 @@ export const etapesTerrain = (now: Date): SchedulerStep[] => [
     run: async () => {
       const mc = await runMissedClockAlerts(now);
       if (mc.sent) info(`oublis de pointage : ${mc.sent} rappel(s), ${mc.establishments} établissement(s)`);
+    },
+  },
+  // Tour 105 : une heure après la fin d'un shift publié sans départ pointé, rappel au salarié.
+  {
+    name: "départs oubliés",
+    run: async () => {
+      const n = await runMissedOutReminders(now);
+      if (n) info(`départs oubliés : ${n} rappel(s)`);
     },
   },
   // Rappel du matin « fournisseurs à commander » retiré (Jonas 15/12/2026) : le restaurant sait quoi commander et quand.

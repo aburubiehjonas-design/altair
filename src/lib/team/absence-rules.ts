@@ -16,7 +16,7 @@ export const PAY_RULES: Record<string, string> = {
   accident_travail:
     "Jour de l'accident payé en entier par l'employeur. IJSS dès le lendemain, sans carence ; maintien de salaire légal dès le 1er jour (1 an d'ancienneté). Déclaration d'accident à la CPAM sous 48 h. Assimilé à du travail effectif pour les CP.",
   accident_trajet:
-    "Traité comme un accident du travail par la Sécurité sociale (IJSS sans carence). Déclaration à la CPAM sous 48 h. À signaler au gestionnaire de paie pour le maintien de salaire.",
+    "Traité comme un accident du travail par la Sécurité sociale (IJSS sans carence). Déclaration à la CPAM sous 48 h. Maintien de salaire légal comme pour une maladie : après 1 an d'ancienneté, à partir du 8e jour d'absence. Assimilé à du travail effectif pour les CP.",
   maladie_pro:
     "Comme un accident du travail : IJSS sans carence, maintien de salaire dès le 1er jour (1 an d'ancienneté). Déclaration faite par le salarié. Assimilé à du travail effectif pour les CP.",
   temps_partiel_therapeutique:
@@ -38,20 +38,21 @@ export const PAY_RULES: Record<string, string> = {
   indisponibilite: "Hors planning : pas d'incidence sur la paie.",
   chomage_partiel:
     "Indemnité d'activité partielle versée par l'employeur à la place du salaire, remboursée par l'État (demande préalable sur le portail activité partielle).",
-  conge_parental: "Non payé : contrat suspendu (prestation versée par la CAF).",
+  conge_parental: "Non payé : contrat suspendu (prestation versée par la CAF). N'ouvre pas de congés payés.",
   conge_maternite:
     "Indemnités journalières de la Sécurité sociale, sans carence ; complément selon convention / prévoyance. Assimilé à du travail effectif pour les CP.",
   conge_paternite:
     "Indemnités journalières de la Sécurité sociale (25 jours calendaires, 32 en cas de naissances multiples). Assimilé à du travail effectif pour les CP.",
   conge_naissance: "Payé par l'employeur : 3 jours pour chaque naissance (à prendre autour de la naissance).",
   conge_naissance_supp:
-    "Congé supplémentaire de naissance (depuis le 1er juillet 2026) : indemnisé par la Sécurité sociale, contrat suspendu.",
+    "Congé supplémentaire de naissance (depuis le 1er juillet 2026) : indemnisé par la Sécurité sociale, contrat suspendu. N'ouvre pas de congés payés, sauf accord plus favorable.",
   conge_adoption:
     "Indemnités journalières de la Sécurité sociale, sans carence. Assimilé à du travail effectif pour les CP.",
   enfant_malade:
     "Non payé (sauf accord plus favorable) : 3 jours par an, 5 si l'enfant a moins d'un an ou s'il y a 3 enfants ou plus de moins de 16 ans.",
-  presence_parentale: "Non payé : allocation journalière de présence parentale versée par la CAF.",
-  proche_aidant: "Non payé : allocation journalière du proche aidant versée par la CAF.",
+  presence_parentale:
+    "Non payé : allocation journalière de présence parentale versée par la CAF. N'ouvre pas de congés payés.",
+  proche_aidant: "Non payé : allocation journalière du proche aidant versée par la CAF. N'ouvre pas de congés payés.",
   mise_a_pied: "Disciplinaire : non payée. Conservatoire : payée si aucune faute grave n'est retenue ensuite.",
   repas_an:
     "Avantage en nature nourriture : nombre de repas du mois × valeur forfaitaire URSSAF de l'année (HCR : repas fourni ou indemnité compensatrice). Point orange (PDF) ou 🍽 (Excel) = jour avec repas.",

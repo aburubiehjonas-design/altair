@@ -948,7 +948,8 @@ export async function applyPendingPriceLines(
       .update(schema.priceListMailResults)
       .set({
         pending: left,
-        applied: encore.applied + res.applied,
+        // Plus ancien que le prix en cours : gardé dans l'historique, pas « mis à jour », comme à la réception (C03-337).
+        applied: encore.applied + res.applied - res.outdated,
         increases: encore.increases + res.increases,
         status: left.length ? "a_verifier" : "appliquee",
         reviewedAt: left.length ? null : new Date(),
@@ -962,7 +963,7 @@ export async function applyPendingPriceLines(
       entityId: r.supplierId,
       after: { resultId: r.id, applied: res.applied, left: left.length },
     });
-    return { applied: res.applied, left: left.length, outdated: res.outdated };
+    return { applied: res.applied - res.outdated, left: left.length, outdated: res.outdated };
   });
 }
 

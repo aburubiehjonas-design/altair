@@ -13,6 +13,7 @@ import {
   saveServicePeriod,
   setFamilyRule,
 } from "@/lib/services/finance/sales-settings";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm } from "@/lib/web/action-args";
 
@@ -96,6 +97,19 @@ export async function saveServiceAction(_p: FormState, f: FormData): Promise<For
   const s = await requirePage("sales.import");
   const id = String(f.get("id") ?? "") || undefined;
   return run("service", async () => {
+    const autre =
+      id &&
+      (await changedByOther(
+        s.ctx,
+        {
+          entityType: "sales_service_period",
+          entityId: id,
+          action: "sales.service_period.save",
+          label: "ce service",
+        },
+        f,
+      ));
+    if (autre) throw new SalesSettingsError(autre);
     await saveServicePeriod(s.ctx, String(f.get("establishmentId") ?? ""), {
       id,
       name: String(f.get("name") ?? ""),

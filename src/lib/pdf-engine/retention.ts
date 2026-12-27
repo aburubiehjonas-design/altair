@@ -218,3 +218,15 @@ function* signsChangedParts(before: string, after: string): Morceaux<SignsChange
   return changed;
 }
 export const signsChanged = (before: string, after: string) => parMorceaux(signsChangedParts(before, after));
+
+/**
+ * Lettres, chiffres et parenthèses de `before` absents de `after`, comptés un par un, même dans un autre ordre. Zéro : rien
+ * n'est perdu, seul le découpage en mots peut différer (lettres posées une à une, signe dessiné entre deux chiffres).
+ */
+function* signsMissingParts(before: string, after: string): Morceaux<number> {
+  const [a, b] = [yield* countSigns(before), yield* countSigns(after)];
+  let missing = 0;
+  for (const [c, n] of a) if (/[\p{L}\p{N}()[\]{}]/u.test(c)) missing += Math.max(0, n - (b.get(c) ?? 0));
+  return missing;
+}
+export const signsMissing = (before: string, after: string) => parMorceaux(signsMissingParts(before, after));

@@ -12,6 +12,7 @@ import { createCreditRequest } from "@/lib/services/finance/credit-requests";
 import { emailCreditRequest, remindCreditRequest } from "@/lib/services/finance/credit-auto";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { homeTodo } from "@/lib/services/steering/home-todo";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { updateEmployer } from "@/lib/services/team/hr-documents";
 import {
@@ -197,9 +198,16 @@ it("planning d'un salarié sans accès : le responsable est prévenu, une seule 
   await send();
   expect(await bell("planning_non_remis")).toHaveLength(2);
   expect(await unread("planning_non_remis")).toBe(1);
+  // C08-259 : même lue, l'alerte reste une tâche de l'accueil tant que l'adresse n'est pas corrigée.
+  await db.update(N).set({ readAt: new Date() }).where(eq(N.kind, "planning_non_remis"));
+  const home = async () =>
+    (await homeTodo(A.ctx, ["rh"])).tasks.filter((t) => t.title.startsWith("Planning non remis"));
+  expect(await home()).toMatchObject([{ title: "Planning non remis à Léa Fictive", level: "urgent", module: "rh" }]);
+  expect((await homeTodo(A.ctx, ["haccp"])).tasks.filter((t) => t.title.startsWith("Planning non remis"))).toEqual([]);
   await address("lea@test.local");
   await send();
   expect(await unread("planning_non_remis")).toBe(0);
+  expect(await home()).toEqual([]);
 });
 
 it("réservation : le restaurant sait que le client n'a rien reçu (C16-147)", async () => {

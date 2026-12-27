@@ -1,15 +1,19 @@
 /** Réservations : les quatre chiffres en tête de page. */
 import { bookingClients, UPCOMING_DAYS } from "@/lib/services/reservations/reservations-google";
 import { Card } from "@/components/ui/primitives";
+import type { ExpectedGroup } from "@/lib/services/reservations/reservations-groupes";
+import { pluriel } from "@/lib/format/pluriel";
 import type { AVenir } from "./commun";
 
 /** Couverts, réservations venues de Google, à confirmer et clients d'accord. */
 export function Chiffres({
   covers,
+  groups,
   upcoming,
   clients,
 }: {
   covers: number;
+  /** Groupes du Club attendus sur les mêmes jours. */ groups: readonly ExpectedGroup[];
   upcoming: AVenir;
   /** Null sans le droit de voir les clients. */ clients: Awaited<ReturnType<typeof bookingClients>>;
 }) {
@@ -21,6 +25,11 @@ export function Chiffres({
           {covers}
         </p>
         <p className="text-xs text-muted">{UPCOMING_DAYS} prochains jours</p>
+        {groups.length > 0 && (
+          <p className="text-xs text-muted" data-covers-groups>
+            et {groups.reduce((n, g) => n + g.people, 0)} pers. en {pluriel(groups.length, "groupe")}
+          </p>
+        )}
       </Card>
       <Card>
         <p className="text-xs text-muted">Venues de Google</p>
