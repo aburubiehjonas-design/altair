@@ -187,6 +187,15 @@ function RienAFaire({ empty }: { empty: ReturnType<typeof emptyTodoMessage> }) {
       <div>
         <p className="text-body font-semibold">{empty.title}</p>
         <p className="text-sm">{empty.text}</p>
+        {empty.lien && (
+          <Link
+            href={empty.lien.href}
+            className="inline-flex min-h-11 items-center text-sm font-semibold text-accent"
+            data-home-todo-lien
+          >
+            {empty.lien.label}
+          </Link>
+        )}
       </div>
     </div>
   );
