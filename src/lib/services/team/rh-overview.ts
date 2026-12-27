@@ -38,6 +38,7 @@ import {
   type WatchItem,
 } from "@/lib/team/rh";
 import { hourBankBalances, hourBankEnabled, hourBankYearEndAlert } from "@/lib/services/team/hour-bank";
+import { extendTrial } from "@/lib/team/trial-extension";
 import { renewedTrialEnds, trialBreakLetters } from "@/lib/services/team/trial-renewals";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
@@ -434,6 +435,8 @@ export async function rhWatch(
         ? root
         : nextHireWithoutDpae(own, today);
     const trialEnd = renewals.get(root.id) ?? root.trialEndDate ?? cur.trialEndDate;
+    const trialLonger = trialEnd ? extendTrial(root.startDate, trialEnd, ownAbs) : null;
+    const trialLast = trialLonger?.end ?? trialEnd;
     const broken = breaks.get(root.id);
     // Fin réelle, avenants compris : un CDD modifié avant son terme garde son alerte de fin (C02-191).
     const end = endAfterAmendments(own, cur).endDate;
@@ -449,6 +452,7 @@ export async function rhWatch(
         endDate: followed ? null : end,
         trialEndDate: trialEnd,
       },
+      trialExtended: trialLonger,
       hiredOn: root.startDate,
       dpaeMissing: undeclared !== null,
       dpaeHireDate: undeclared?.startDate ?? null,
@@ -481,7 +485,7 @@ export async function rhWatch(
           .sort()
           .at(-1) ?? null,
       pendingSignatures: pendingSigs.filter((s) => s.employeeId === e.id).length,
-      trialBrokenOn: broken && (!end || (trialEnd && end > trialEnd)) ? broken : null,
+      trialBrokenOn: broken && (!end || (trialLast && end > trialLast)) ? broken : null,
       cpPrevBalance: cp.eligible ? cp.balancePrev : null,
       cpToConfirm: cp.eligible && cp.toConfirm,
       splitDays: cp.eligible ? splitLeave({ absences: ownAbs, adjustments: adj, unit, today })?.extra : undefined,

@@ -127,6 +127,38 @@ it("signé à temps : rupture possible, second renouvellement refusé, rappel et
   expect(watch?.date).toBe(renewedEnd);
 });
 
+it("absences pendant l'essai : fin repoussée d'autant, rupture possible jusque-là (C02-239)", async () => {
+  await sign("annule", null);
+  const P = schema.planningAbsences;
+  const post = (dates: string[], kind: "maladie" | "accident_travail") =>
+    db
+      .insert(P)
+      .values(
+        dates.map((date) => ({ organizationId: A.org.id, employeeId: emp, date, kind, createdBy: A.ctx.userId })),
+      );
+  expect(await docs()).toEqual([]);
+  const late = Math.round((Date.parse(today) - Date.parse(trialEnd)) / 86_400_000);
+  await post(
+    Array.from({ length: late + 3 }, (_, i) => addDays(start, 10 + i)),
+    "maladie",
+  );
+  const longer = addDays(trialEnd, late + 3);
+  const found = await docs();
+  expect(found.map((d) => d.kind)).toEqual(["fin_essai"]);
+  expect(found[0]!.detail).toContain(`fin repoussée au ${fr(longer)} par ${late + 3} jours d'absence`);
+  expect((await breakOff()).bytes.length).toBeGreaterThan(1000);
+  await expect(generateHrDocument(A.ctx, emp, "renouvellement_essai", contractId)).rejects.toThrow(/déjà terminée/);
+  const item = async (on: string) => (await rhWatch(A.ctx, est, on)).items.find((i) => i.key === `essai-${emp}`);
+  expect((await item(addDays(trialEnd, -2)))?.date).toBe(trialEnd);
+  expect((await item(today))?.date).toBe(longer);
+  // Accident du travail aujourd'hui : pas de rupture pendant l'arrêt (C02-240).
+  await post([today], "accident_travail");
+  expect((await docs())[0]!.blocked).toMatch(/accident du travail/);
+  await expect(breakOff()).rejects.toThrow(/sauf faute grave/);
+  await db.delete(P).where(eq(P.employeeId, emp));
+  await sign("signe", addDays(trialEnd, -3));
+});
+
 it("lettre de rupture envoyée sans date de fin au contrat : rappel, jusqu'à la fin saisie ou l'annulation (C02-158)", async () => {
   await db
     .update(schema.signatureRequests)
