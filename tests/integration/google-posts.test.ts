@@ -1126,7 +1126,10 @@ describe("garde-fous : rythme, désactivation, annulation pendant l'envoi, retar
       ).filter((x) => /non publiée/.test(x.t)).length;
     const before = await late();
     await expireGoogleDrafts(later(26 * 60, at));
-    expect((await postOf(ko)).status).toBe("expire");
+    expect(await postOf(ko)).toMatchObject({
+      status: "expire",
+      lastError: expect.stringMatching(/droits insuffisants/),
+    });
     expect(await late()).toBe(before);
     // L'alerte d'échec reste visible, elle n'est pas réglée toute seule.
     await settleSolvedAlerts(db);

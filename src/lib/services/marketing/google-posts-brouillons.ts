@@ -295,9 +295,11 @@ export async function expireGoogleDrafts(
       motif: unread ? "unvalidated" : tooLate ? "late" : "outdated",
       reason: unread
         ? "Créneau passé sans validation."
-        : tooLate
-          ? `Non publiée dans les ${MAX_LATE_HOURS} h suivant son créneau : expirée pour ne pas publier un contenu périmé.`
-          : "Le jour de cette actualité est passé : expirée pour ne pas publier un contenu périmé.",
+        : p.status === "echec" && !p.nextAttemptAt && p.lastError
+          ? p.lastError // refusée par Google, droits retirés… : la vraie cause reste lisible
+          : tooLate
+            ? `Non publiée dans les ${MAX_LATE_HOURS} h suivant son créneau : expirée pour ne pas publier un contenu périmé.`
+            : "Le jour de cette actualité est passé : expirée pour ne pas publier un contenu périmé.",
     });
     byEst.set(p.establishmentId, list);
   }
