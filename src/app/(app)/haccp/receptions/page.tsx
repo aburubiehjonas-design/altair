@@ -49,7 +49,7 @@ export default async function ReceptionsPage({
             />
             <a href={`/haccp/receptions/export?${qs}`} className={`${buttonClass("secondary")} self-end`}>
               <Download className="h-4 w-4" aria-hidden />
-              Export CSV
+              Export Excel
             </a>
             {hasPermission(s.ctx, "haccp.record") && (
               <Link href={newHref} className={`${buttonClass()} self-end`}>
@@ -104,7 +104,7 @@ export default async function ReceptionsPage({
                           {fmtDateTime(c.receivedAt)}
                         </Link>
                         <p className="text-xs font-normal text-muted">
-                          {scope.establishments.length > 1 ? `${establishmentName} · ${by}` : `par ${by}`}
+                          {scope.establishmentIds.length > 1 ? `${establishmentName} · ${by}` : `par ${by}`}
                         </p>
                       </td>
                       <td data-label="Fournisseur" data-suite="">
@@ -117,12 +117,20 @@ export default async function ReceptionsPage({
                         {c.deliveryNote && <p className="text-xs text-muted">BL {c.deliveryNote}</p>}
                       </td>
                       <td data-label="Livré, contrôles" data-suite="" className="text-sm">
-                        {c.goods.length ? c.goods.map(receptionGoodsLabel).join(", ") : `${pluriel(lines, "produit")}`}
+                        {c.goods.length
+                          ? c.goods.map(receptionGoodsLabel).join(", ")
+                          : lines
+                            ? pluriel(lines, "produit")
+                            : "Sans détail des produits"}
                         {c.goods.length > 0 && lines > 0 && <span className="text-muted"> · {lines} T°</span>}
-                        {nonConformLines > 0 && (
+                        {/* C01-331 : camion sale ou problème noté sans produit en cause, la ligne ne disait pas « non conforme ». */}
+                        {!c.conform && (
                           <span className="text-danger">
                             {" "}
-                            · {pluriel(nonConformLines, "non conforme", "non conformes")}
+                            ·{" "}
+                            {nonConformLines
+                              ? pluriel(nonConformLines, "non conforme", "non conformes")
+                              : "non conforme"}
                           </span>
                         )}
                       </td>

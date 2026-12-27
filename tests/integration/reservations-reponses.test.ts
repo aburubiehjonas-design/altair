@@ -14,7 +14,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import {
   closeDays,
   createDefaultServices,
-  removeException,
+  removeExceptions,
   upcomingExceptions,
 } from "@/lib/services/reservations/reservations-services";
 import { createReservation } from "@/lib/services/reservations/reservations";
@@ -35,6 +35,7 @@ vi.mock("@/lib/auth/session", () => ({
 import {
   addBookingAction,
   closeDaysAction,
+  reopenDayAction,
   editBookingAction,
   openPageAction,
   reservationStatusAction,
@@ -182,9 +183,17 @@ describe("jours fermés à la réservation", () => {
       [d1, "Congés"],
       [d2, "Congés"],
     ]);
-    await expect(removeException(B.ctx, list[0]!.id)).rejects.toThrow(/introuvable/);
-    await removeException(A.ctx, list[0]!.id);
+    await expect(removeExceptions(B.ctx, [list[0]!.id])).rejects.toThrow(/introuvable/);
+    // Toute la période d'un appui ; un jour déjà rouvert par un collègue ne bloque pas les autres.
+    const ids = list.map((x) => x.id);
+    await removeExceptions(A.ctx, [ids[0]!]);
     expect((await publicTimes(token, d1, 2)).length).toBeGreaterThan(0);
+    expect(await reopenDayAction(IDLE, form({ ids: ids.join(",") }))).toMatchObject({
+      status: "success",
+      message: "1 jour rouvert.",
+    });
+    expect(await upcomingExceptions(A.ctx, est, TODAY)).toEqual([]);
+    expect(await reopenDayAction(IDLE, form({ ids: ids.join(",") }))).toMatchObject({ status: "error" });
   });
 
   it("garde-fous : date passée, période à l'envers ou trop longue, droits", async () => {

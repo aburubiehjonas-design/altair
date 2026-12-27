@@ -81,6 +81,9 @@ const feriesSansMinuit = (v: string) =>
     .map((x) => x.replace(/ \(dont [^)]*après minuit\)$/, ""))
     .join(" · ");
 
+/** Mêmes motifs d'absence dans un autre ordre : la même information (C12-169). */
+const sansOrdre = (v: string) => v.split(" · ").sort().join(" · ");
+
 /**
  * Différences entre la version envoyée et les données d'aujourd'hui : ligne par ligne, colonne par colonne. Un salarié
  * apparu ou disparu depuis l'envoi donne une différence sur chaque colonne non vide. `sensitive` false : les montants
@@ -101,6 +104,7 @@ export function diffVariables(sent: readonly VariableRow[], now: readonly Variab
         y = a?.values[f.key] ?? EMPTY;
       // Un mois envoyé avant que les heures après minuit soient précisées n'est pas « modifié » pour autant.
       if (f.key === "feries" && !x.includes("après minuit") && x === feriesSansMinuit(y)) continue;
+      if (f.key === "absences" && sansOrdre(x) === sansOrdre(y)) continue;
       if (x !== y) out.push({ employeeId: id, name, field: f.key, label: f.label, before: x, after: y });
     }
   }

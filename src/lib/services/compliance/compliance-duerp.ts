@@ -13,7 +13,7 @@ import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte, max, ne, or, s
 import { z } from "zod";
 import { allFor } from "@/lib/db/concurrency";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, hasPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import {
   ACTION_STATUSES,
   DUERP_DISCLAIMER,
@@ -23,6 +23,7 @@ import {
   PROBABILITY,
   actionLate,
   actionStatusLabel,
+  duerpChanges,
   duerpState,
   hazardLabel,
   isHazard,
@@ -206,6 +207,31 @@ export async function getDuerp(ctx: AccessContext, establishmentId: string, dbx:
       fromTemplate: all.filter((r) => r.fromTemplate).length,
     },
   };
+}
+
+/**
+ * Ce qu'il faut savoir avant de publier : le dernier accident depuis la version (C06-208) et ce qui change par rapport à elle
+ * (C06-209). La date de l'accident suit la même règle que son rappel et que le registre : gestion de la conformité seulement.
+ */
+export async function duerpReview(
+  ctx: AccessContext,
+  d: Awaited<ReturnType<typeof getDuerp>>,
+  dbx: DB = defaultDb,
+  today = todayParis(),
+) {
+  assertPermission(ctx, "compliance.view");
+  const last = d.versions[0];
+  if (!last) return { accident: null, changes: null };
+  const est = await requireEstablishment(ctx, d.establishment.id, dbx);
+  const accident = hasPermission(ctx, "compliance.manage")
+    ? await accidentSince(ctx.organizationId, est.id, last.publishedAt, today, dbx)
+    : null;
+  if (d.state !== "a_publier") return { accident, changes: null };
+  const [v] = await dbx
+    .select({ snapshot: V.snapshot })
+    .from(V)
+    .where(and(eq(V.id, last.id), eq(V.organizationId, ctx.organizationId), eq(V.establishmentId, est.id)));
+  return { accident, changes: v ? duerpChanges((v.snapshot as DuerpSnapshot).units, d.units) : null };
 }
 
 /** Une unité ou un risque ajouté, modifié ou retiré après la dernière version publiée ? */

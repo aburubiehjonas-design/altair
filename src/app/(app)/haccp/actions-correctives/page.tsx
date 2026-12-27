@@ -16,8 +16,9 @@ import {
   decideCorrectiveActionAction,
   reportCorrectiveActionAction,
 } from "../auto-actions";
-import { IMMEDIATE_ACTIONS, immediateActionLabel, splitSteps } from "@/lib/haccp/corrective-text";
+import { IMMEDIATE_ACTIONS, immediateActionLabel, proposalValidated, splitSteps } from "@/lib/haccp/corrective-text";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
+import { insecable } from "@/lib/format/espaces";
 import { pluriel } from "@/lib/format/pluriel";
 import { Pager } from "@/components/ui/pager";
 import { pageDemandee } from "@/lib/format/pagination";
@@ -120,7 +121,7 @@ export default async function CorrectivePage({
                 <Card key={a.id} role="group" aria-label={`${a.title}, ${fmtDateTime(new Date(a.detectedAt))}`}>
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="font-semibold text-fg">{a.title}</p>
+                      <p className="font-semibold text-fg">{insecable(a.title)}</p>
                       <p className="text-xs text-muted">
                         {correctiveSourceLabel(a.source)} · détecté le {fmtDateTime(new Date(a.detectedAt))}
                         {createdByName ? ` par ${createdByName}` : " automatiquement"}
@@ -148,7 +149,9 @@ export default async function CorrectivePage({
                     <p className="mt-3 rounded-xl border border-border bg-surface-2/60 p-3 text-sm">
                       <span className="font-medium">Action menée&nbsp;:</span> {a.actionTaken}
                       <span className="block text-xs text-muted">
-                        {a.proposedBy && proposedByName ? `Faite par ${proposedByName}, validée par ` : "Close par "}
+                        {proposedByName && proposalValidated(a)
+                          ? `Faite par ${proposedByName}, validée par `
+                          : "Close par "}
                         {closedByName ?? "—"} · {fmtDateTime(new Date(a.closedAt))}
                       </span>
                     </p>
@@ -328,11 +331,11 @@ function Detail({ text }: { text: string }) {
   );
   return (
     <div className="mt-2 text-sm text-muted" data-ecart-detail>
-      <p>{intro}</p>
+      <p>{insecable(intro)}</p>
       {steps.length > 0 && (
         <ol className="mt-1.5 list-decimal space-y-1 pl-5 text-fg">
           {steps.map((x) => (
-            <li key={x}>{x}</li>
+            <li key={x}>{insecable(x)}</li>
           ))}
         </ol>
       )}

@@ -108,3 +108,33 @@ it("nuits de changement d'heure : la durée réelle, pas l'heure affichée (C02-
     ]),
   ).toEqual([460, 340, 240]);
 });
+
+it("nuits de changement d'heure et nuits d'hiver : mêmes minutes qu'un comptage à la minute avec l'heure affichée (C10-087)", () => {
+  const paris = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Paris",
+    dateStyle: "short",
+    timeStyle: "short",
+    hourCycle: "h23",
+  });
+  let seed = 27122026;
+  const pick = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+  for (const day of ["2026-03-28", "2026-10-24", "2026-12-26"])
+    for (let i = 0; i < 12; i++) {
+      const start = Date.parse(`${day}T17:00:00Z`) + pick(300) * 60_000;
+      const end = start + (300 + pick(420)) * 60_000;
+      let nights = 0,
+        after = 0;
+      for (let t = start; t < end; t += 60_000) {
+        const [date, time] = paris.format(t).split(", ") as [string, string];
+        if (time < "07:00" || time >= "22:00") nights++;
+        if (date > day) after++;
+      }
+      const e = [
+        { kind: "in", at: new Date(start), status: "ok" },
+        { kind: "out", at: new Date(end), status: "ok" },
+      ];
+      const h = chooseDayMinutes([], e, { plannedFallback: "any" });
+      expect(dayNightMinutes([], e, h), `${day} ${start} ${end}`).toBe(nights);
+      expect(dayMinutesAfterMidnight(day, [], e, h), `${day} ${start} ${end}`).toBe(after);
+    }
+});

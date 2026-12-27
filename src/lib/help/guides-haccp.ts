@@ -529,6 +529,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
       "Touchez « Choisir les fichiers » et sélectionnez-les.",
       "Vérifiez l'aperçu, puis confirmez.",
     ],
+    tip: "Une ligne rouge sous un fichier dit qu'il a été mal lu ? Touchez « Relire ce fichier » : inutile de l'envoyer de nouveau.",
     href: "/haccp/importer",
     open: "Importer l'historique",
     needs: ["haccp.manage"],
@@ -660,7 +661,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Chaque salarié touche son nom, lit les règles d'hygiène et signe.",
       "Un responsable range les certificats de formation dans « Ajouter une attestation ».",
-      "Il choisit le salarié et la date, prend la photo, puis enregistre.",
+      "Il choisit le salarié et la date, prend la photo, choisit s'il veut un rappel, puis enregistre.",
     ],
     tip: "La loi demande au moins une personne formée à l'hygiène par restaurant.",
     href: "/haccp/personnel",
