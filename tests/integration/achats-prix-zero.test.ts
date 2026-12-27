@@ -7,6 +7,7 @@ import { eq } from "drizzle-orm";
 import { extractText, getDocumentProxy } from "unpdf";
 import { globalSearch } from "@/lib/services/core/search";
 import { orderEmailText, orderPdf } from "@/lib/services/purchasing/orders-envoi";
+import { orderingCatalog } from "@/lib/services/purchasing/order-catalog";
 import { purchaseDashboard } from "@/lib/services/purchasing/purchase-dashboard";
 import { db, pool, schema } from "@/lib/db/pool";
 import { extractPriceRows, readTable } from "@/lib/imports/price-list";
@@ -21,7 +22,14 @@ import { applyPriceList, previewPriceList } from "@/lib/services/purchasing/pric
 import { createProduct, getProduct, updateProduct } from "@/lib/services/purchasing/products";
 import { createInvoice } from "@/lib/services/purchasing/purchases";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
-import { lastPricesUnchecked, parisToday } from "@/lib/services/purchasing/stock";
+import {
+  createInventory,
+  getInventory,
+  lastPricesUnchecked,
+  parisToday,
+  saveInventoryCounts,
+  validateInventory,
+} from "@/lib/services/purchasing/stock";
 import { importCatalogue } from "@/lib/services/purchasing/supplier-import";
 import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
 import { stockLotsUnchecked } from "@/lib/services/purchasing/valuation";
@@ -197,5 +205,29 @@ describe("prix à 0 €", () => {
     // La recherche montre le montant livré, comme la liste des commandes (C03-292).
     const trouve = (await globalSearch(A.ctx, vu.order.number!, today)).groups.flatMap((g) => g.items);
     expect(trouve.find((x) => x.id === o)!.detail).toContain("32,00");
+  });
+
+  it("Commander : un produit sans aucun prix est annoncé à part, jamais un produit masqué exprès (C03-294)", async () => {
+    const sansPrix = (
+      await createProduct(A.ctx, { name: "Truffe noire", unit: "kg", category: "food", defaultSupplierId: sup })
+    ).id;
+    const cat = await orderingCatalog(A.ctx, est);
+    expect(cat.unpriced).toContainEqual({ itemId: sansPrix, name: "Truffe noire" });
+    expect(cat.items.map((i) => i.itemId)).not.toContain(sansPrix);
+    expect(cat.unpriced.map((u) => u.itemId)).not.toContain(beurre);
+  });
+
+  it("inventaire : un produit sans prix compté à 0 vaut 0 € et n'empêche pas de valider (C03-297)", async () => {
+    const morille = (await createProduct(A.ctx, { name: "Morille", unit: "kg", category: "food" })).id;
+    const inv = (await createInventory(A.ctx, { establishmentId: est, countDate: today })).id;
+    await saveInventoryCounts(A.ctx, inv, [
+      { itemId: beurre, quantity: "1" },
+      { itemId: morille, quantity: "2" },
+    ]);
+    await expect(validateInventory(A.ctx, inv)).rejects.toThrow(/Prix d'achat inconnu à cette date pour : Morille/);
+    await saveInventoryCounts(A.ctx, inv, [{ itemId: morille, quantity: "0" }], undefined, { merge: true });
+    await validateInventory(A.ctx, inv);
+    const line = (await getInventory(A.ctx, inv))!.lines.find((l) => l.line.itemId === morille)!.line;
+    expect([line.quantity, line.unitCost, line.value]).toEqual(["0.0000", null, "0.0000"]);
   });
 });

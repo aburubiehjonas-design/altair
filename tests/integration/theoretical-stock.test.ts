@@ -31,6 +31,7 @@ import {
   theoreticalFor,
   theoreticalGap,
 } from "@/lib/services/purchasing/theoretical-stock";
+import { foodCostReport } from "@/lib/services/purchasing/food-cost";
 import { menuEngineering } from "@/lib/services/purchasing/menu-engineering";
 import { getDishProfits, getProfitBreakdown } from "@/lib/services/finance/profit";
 import { computedSituations } from "@/lib/services/steering/automation-triggers";
@@ -293,7 +294,9 @@ describe("Écart théorique / réel (FIN-STOCK-006)", () => {
       "1 produit compté à l'inventaire de début mais laissé vide le 15/11/2026",
     );
     expect(g.figures.lost.value).toBe("0.00");
-    expect(g.rows[0]!.item.id).toBe(beurre); // tri par écart valorisé
+    // Tri par écart valorisé, mais le stock final inconnu passe après, et n'est jamais « où part la marge » (C03-295).
+    expect(g.rows.map((r) => r.item.id).indexOf(farine)).toBeLessThan(g.rows.map((r) => r.item.id).indexOf(beurre));
+    expect((await foodCostReport(A.ctx, invA, invB)).topGaps.map((r) => r.item.id)).toEqual([farine]);
     expect(g.rotation.figure.unit).toBe("count");
   });
 
