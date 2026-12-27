@@ -1,5 +1,6 @@
 "use client";
 import { useEffect } from "react";
+import { garderFenetreOuverte } from "@/lib/web/geste-hors-fenetre";
 
 const MARK = "fenetreOuverte";
 const CLOSE = '[data-dialog-close], [aria-label="Fermer"]';
@@ -28,6 +29,7 @@ function topWindow(): (() => void) | null {
  * fermeture : ce recul pourrait annuler la page qu'un envoi réussi est en train d'ouvrir.
  */
 export function BackCloses() {
+  useEffect(() => garderFenetreOuverte(window), []);
   // Une page choisie dans le menu du téléphone s'ouvrait derrière lui : il restait ouvert.
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
