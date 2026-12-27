@@ -6,7 +6,7 @@ import { cn } from "@/components/ui/cn";
 import type { Depot } from "./depot-etat";
 
 export function ZoneFichier({ d }: { d: Depot }) {
-  const { input, file, chosen, over, setOver, choose } = d;
+  const { input, file, chosen, over, setOver, choose, drop } = d;
   return (
     <label
       className={cn(
@@ -21,7 +21,7 @@ export function ZoneFichier({ d }: { d: Depot }) {
       onDrop={(e) => {
         e.preventDefault();
         setOver(false);
-        if (e.dataTransfer.files.length) choose(e.dataTransfer.files);
+        if (e.dataTransfer.files.length) void drop(e.dataTransfer.files);
       }}
     >
       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--mod-administratif-soft)] text-[var(--mod-administratif)]">

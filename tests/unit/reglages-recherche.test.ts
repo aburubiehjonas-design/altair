@@ -78,6 +78,14 @@ describe("C07-001 : chaque réglage courant se trouve par son mot", () => {
     ["résilier mon abonnement", "/administration/fermer"],
   ])("« %s » ouvre le bon réglage en premier", (q, href) => expect(first(q)[0]).toBe(href));
 
+  it.each(["fermer pour travaux", "fermer une semaine", "fermer dimanche"])(
+    "C08-273 : « %s » ouvre les jours de fermeture, jamais la fermeture du compte",
+    (q) => {
+      expect(first(q)[0]).toBe("/haccp/heures");
+      expect(first(q)).not.toContain("/administration/fermer");
+    },
+  );
+
   it("une faute de frappe est pardonnée, un mot sans rapport ne donne rien", () => {
     expect(first("tampn")).toContain("/administration/etablissements/courant?onglet=signature");
     expect(searchSettings(owner, "saumon")).toBeNull();

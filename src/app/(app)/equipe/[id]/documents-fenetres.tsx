@@ -7,7 +7,7 @@ import { SETTLEMENT_LINES, WARNING_KINDS } from "@/lib/team/templates";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Input, Label, Select, fileInputClass } from "@/components/ui/primitives";
 import { uploadFileAction } from "../space-actions";
-import { GenerateDocumentForm, type DocModel } from "./fiche-forms";
+import { GenerateDocumentForm, type DocModel } from "./document-form";
 import { Modal } from "./fiche-parts";
 import { AVIS_HORS_HCR, horsHcr } from "@/lib/structure/identifiers";
 import { type DonneesDocuments } from "./documents-donnees";

@@ -105,8 +105,19 @@ describe("planning à publier", () => {
     const at = (day: string) => weeksToPublish(A.ctx, [est], day);
     const empty = { establishmentId: est, weekStart: NEXT, empty: true };
     expect(await at(NEXT)).toEqual([empty]);
+    // C08-271 : le vendredi, les deux semaines ; le week-end, seulement celle qui vient.
+    const after = { ...empty, weekStart: "2026-12-28" };
+    expect(await at("2026-12-25")).toEqual([empty, after]);
+    expect(await at("2026-12-26")).toEqual([after]);
+    expect(await at("2026-12-27")).toEqual([after]);
     // Fermé le dimanche : le dimanche, il n'y a plus rien à préparer pour cette semaine.
-    await db.insert(H).values({ organizationId: A.ctx.organizationId, establishmentId: est, closedWeekdays: [6] });
+    // La semaine suivante est fermée : elle n'est pas à préparer.
+    await db.insert(H).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      closedWeekdays: [6],
+      closures: [{ from: "2026-12-28", to: "2027-01-03", label: "Fêtes" }],
+    });
     expect(await at("2026-12-26")).toContainEqual(empty);
     expect(await at("2026-12-27")).not.toContainEqual(empty);
     // Ouvert ce dimanche-là, par exception.

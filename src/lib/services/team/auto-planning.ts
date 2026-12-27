@@ -333,32 +333,36 @@ export async function applyAutoPlanning(
       (m) => new AutoPlanningError(m),
     );
     let n = 0;
-    for (const s of chosen) {
-      const [row] = await tx
+    // Par paquets (C10-117) : une semaine sans planning peut proposer des centaines de shifts, écrits avant un par un.
+    for (let i = 0; i < chosen.length; i += 500) {
+      const rows = await tx
         .insert(schema.shifts)
-        .values({
-          organizationId: ctx.organizationId,
-          establishmentId,
-          employeeId: s.employeeId,
-          team: s.team,
-          date: s.date,
-          startTime: s.startTime,
-          endTime: s.endTime,
-          breakMinutes: s.breakMinutes,
-          tag: s.tag,
-          note: "Proposé par ALTAIR d'après les prévisions",
-          createdBy: ctx.userId,
-        })
+        .values(
+          chosen.slice(i, i + 500).map((s) => ({
+            organizationId: ctx.organizationId,
+            establishmentId,
+            employeeId: s.employeeId,
+            team: s.team,
+            date: s.date,
+            startTime: s.startTime,
+            endTime: s.endTime,
+            breakMinutes: s.breakMinutes,
+            tag: s.tag,
+            note: "Proposé par ALTAIR d'après les prévisions",
+            createdBy: ctx.userId,
+          })),
+        )
         .returning();
-      await writeAudit(tx, {
-        organizationId: ctx.organizationId,
-        userId: ctx.userId,
-        action: "shift.create",
-        entityType: "shift",
-        entityId: row!.id,
-        after: { ...row, origin: "planning_auto" },
-      });
-      n++;
+      for (const row of rows)
+        await writeAudit(tx, {
+          organizationId: ctx.organizationId,
+          userId: ctx.userId,
+          action: "shift.create",
+          entityType: "shift",
+          entityId: row.id,
+          after: { ...row, origin: "planning_auto" },
+        });
+      n += rows.length;
     }
     await tx
       .update(schema.planningWeeks)

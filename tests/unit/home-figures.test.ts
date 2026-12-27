@@ -337,10 +337,10 @@ describe("Accueil › documents et liste vide", () => {
       href: "/administratif/documents",
     });
   });
-  it("« tout est à jour » seulement quand tout a été lu, pour quelqu'un qui peut agir", () => {
+  it("« rien à faire » seulement quand tout a été lu, pour quelqu'un qui peut agir", () => {
     expect(emptyTodoMessage(["haccp", "rh"], [])).toMatchObject({
       ok: true,
-      text: "Tout est à jour : HACCP, RH & Planning.",
+      text: "Aucune tâche ne vous attend. Modules vérifiés : HACCP, RH & Planning.",
     });
     expect(emptyTodoMessage(["haccp"], [], true)).toMatchObject({ ok: false, title: "Aucune tâche pour l'instant" });
     // C08-249 : sans restaurant, rien n'a été lu ; « Tout est à jour » serait faux.
@@ -350,6 +350,9 @@ describe("Accueil › documents et liste vide", () => {
     });
     expect(emptyTodoMessage(["haccp"], [], false, 0).text).toContain("Demandez à la direction");
     expect(emptyTodoMessage(["haccp"], [], true, 0, true).text).toContain("Créez votre restaurant");
+    // C07-174 : seul celui qui peut créer un restaurant reçoit le lien vers la page.
+    expect(emptyTodoMessage(["haccp"], [], true, 0, true).lien?.href).toBe("/administration");
+    expect(emptyTodoMessage(["haccp"], [], false, 0).lien).toBeUndefined();
     expect(emptyTodoMessage([], [], false, 0).title).toBe("Aucun restaurant ouvert pour vous");
     expect(emptyTodoMessage([], []).title).toBe("Aucune tâche pour votre accès");
     expect(emptyTodoMessage(["haccp", "rh"], ["haccp"])).toMatchObject({ ok: false, title: "Liste incomplète" });

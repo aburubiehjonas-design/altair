@@ -16,6 +16,8 @@ import { MODULE_PAGES, searchPages } from "@/lib/search/pages";
 import { SPLIT_NOTICE, isQuestion } from "@/lib/search/phrase";
 import { peutDemander } from "@/lib/ialtair/droits";
 import { helpGroup, missingAnswer } from "@/lib/help";
+import { emergencyFor } from "@/lib/search/secours";
+import { EmergencyNotice } from "@/components/emergency-notice";
 import { guidesOf } from "@/lib/help/access";
 import { searchSettings, withSettings } from "@/lib/shell/settings-index";
 import { menuCategories, settingEntries } from "../menu-categories";
@@ -107,6 +109,7 @@ export default async function SearchPage({
     </span>
   );
   const missing = family ? null : missingAnswer(q);
+  const emergency = family ? null : emergencyFor(q);
   // « Combien j'ai vendu hier ? » : la recherche ouvre une page, IA.LTAIR donne le chiffre.
   const ask = !family && isQuestion(q) && !s.tablet && peutDemander(s.ctx) && (
     <p className="mb-3">
@@ -159,6 +162,11 @@ export default async function SearchPage({
         title="Recherche"
         description="Une page, un réglage, un nom, un produit, une facture ou un lot."
       />
+      {emergency && (
+        <div className="mb-4 max-w-3xl">
+          <EmergencyNotice e={emergency} />
+        </div>
+      )}
       <form method="get" action="/recherche" role="search" className="mb-6 flex gap-2">
         <label htmlFor="search-q" className="sr-only">
           Rechercher
@@ -170,7 +178,8 @@ export default async function SearchPage({
           defaultValue={q}
           minLength={2}
           maxLength={60}
-          autoFocus
+          // Sinon la page défile jusqu'au champ et cache la consigne sur un petit écran.
+          autoFocus={!emergency}
           placeholder="Ex. saumon, Lefèvre"
           autoComplete="off"
           className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-surface-2 px-3 text-base sm:max-w-lg lg:h-10 lg:text-sm"
@@ -205,7 +214,7 @@ export default async function SearchPage({
           {q && <p className="mb-4 text-sm text-muted">Tapez au moins 2 caractères.</p>}
           {shortcuts}
         </>
-      ) : total === 0 && missing ? null : total === 0 ? (
+      ) : total === 0 && (missing || emergency) ? null : total === 0 ? (
         <>
           <EmptyState title={`Aucun résultat pour « ${q} »`}>
             {didYouMean}

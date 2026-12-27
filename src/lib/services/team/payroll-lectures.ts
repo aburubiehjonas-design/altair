@@ -239,6 +239,25 @@ export async function lireMoisDePaie(
         )
     : [];
 
+  // Forfait en jours : une demi-journée d'absence laisse une demi-journée de travail (C02-263). Rien à lire sans un tel contrat.
+  const dayRateIds = [...new Set(contracts.filter((c) => c.timeMeasure === "jours").map((c) => c.employeeId))];
+  const halfDayRows = dayRateIds.length
+    ? await dbx
+        .select({ employeeId: schema.planningAbsences.employeeId, date: schema.planningAbsences.date })
+        .from(schema.planningAbsences)
+        .where(
+          and(
+            eq(schema.planningAbsences.organizationId, ctx.organizationId),
+            inArray(schema.planningAbsences.employeeId, dayRateIds),
+            ne(schema.planningAbsences.part, "journee"),
+            gte(schema.planningAbsences.date, from),
+            lte(schema.planningAbsences.date, to),
+            absenceWhileEmployed(),
+          ),
+        )
+    : [];
+  const halfDays = new Set(halfDayRows.map((a) => `${a.employeeId}|${a.date}`));
+
   // Restaurant hors du périmètre de l'utilisateur : ses heures ne sont montrées nulle part.
   const ownSites = [establishmentId, ...siblings.filter((x) => canAccessEstablishment(ctx, x))];
   return {
@@ -254,6 +273,7 @@ export async function lireMoisDePaie(
     overtimeAsRest,
     cpUnit,
     weekLeave,
+    halfDays,
     ownSites,
     servicesDe: (est: string, employeeId: string, day: string) => shiftsBy.get(cell(est, employeeId, day)) ?? [],
     pointagesDe: (est: string, employeeId: string, day: string) => eventsBy.get(cell(est, employeeId, day)) ?? [],

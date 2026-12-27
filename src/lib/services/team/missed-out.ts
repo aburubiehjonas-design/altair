@@ -16,7 +16,7 @@ import { ifSomeoneTold, mustReach } from "@/lib/services/core/notification-commu
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { parisHHMM } from "@/lib/team/clock";
 import { missedOutShift } from "@/lib/team/missed-out";
-import { addDays, mondayOf } from "@/lib/team/planning";
+import { addDays, mondayOf, shiftInstants } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 
 const S = schema.shifts,
@@ -119,6 +119,7 @@ export async function runMissedOutReminders(now: Date = new Date(), dbx: DB = de
   return sent;
 
   async function remind({ shift: s, since, sameEvening }: (typeof due)[number], at: Date, base: DB): Promise<boolean> {
+    const end = shiftInstants(s.date, s.startTime, s.endTime).end.toISOString();
     return ifSomeoneTold(base, async (tx) => {
       // Deux passages en même temps : le second attend, puis lit la marque du premier.
       await tx.select({ id: S.id }).from(S).where(eq(S.id, s.id)).for("no key update");
@@ -132,6 +133,8 @@ export async function runMissedOutReminders(now: Date = new Date(), dbx: DB = de
             eq(L.entityId, s.employeeId),
             eq(L.action, ACTION),
             sql`${L.after}->>'shiftId' = ${s.id}`,
+            // Service prolongé depuis (C16-279) : la personne travaillait encore, l'oubli à la nouvelle fin est à dire.
+            sql`coalesce((${L.after}->>'end')::timestamptz, 'infinity') >= ${end}::timestamptz`,
           ),
         )
         .limit(1);
@@ -158,7 +161,7 @@ export async function runMissedOutReminders(now: Date = new Date(), dbx: DB = de
         action: ACTION,
         entityType: "employee",
         entityId: s.employeeId,
-        after: { shiftId: s.id, date: s.date },
+        after: { shiftId: s.id, date: s.date, end },
       });
       return true;
     });

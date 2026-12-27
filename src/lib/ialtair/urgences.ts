@@ -3,6 +3,7 @@
  * phrase. Le danger est reconnu, et non une tournure précise. Règles pures ; les sources ont été lues le 25/12/2026.
  */
 import { constatDit } from "./constats";
+import { UNE_PERSONNE } from "./personnes-dites";
 import { mots, type RegleDite } from "./regles-dites";
 import type { Definition } from "./savoir";
 import { urgencesBloquees } from "./urgences-bloquees";
@@ -61,8 +62,7 @@ const APPAREIL_QUI_RESISTE: Definition = {
 const PAS_UN_INCENDIE =
   "pot au feu|combien|extincteurs?|registre|alarmes?|bougies?|bougeoirs?|feux? (?:de cuisson|rouges?|verts?|tricolores?|doux|vif|moyen|d artifice)|cheminee|brasero|barbecue|exercices?|assurances?|formation|recettes?|vend\\w*";
 
-const PERSONNES =
-  "clients?|clientes?|enfants?|bebe|fils|fille|garcon|dame|monsieur|femme|homme|mari|personne|quelqu un|il|elle|ils|elles|serveu\\w*|cuisini\\w*|commis|plongeu\\w*|salariee?s?|collegue|convive";
+const PERSONNES = `${UNE_PERSONNE}|il|elle|ils|elles`;
 /** Une allergie grave se voit aussi au ventre et au souffle, sans rien sur la peau (CA15-83). */
 const SIGNES =
   "vomi\\w*|touss\\w*|suffoqu\\w*|siffle\\w*|(?:respir\\w*|souffle) (?:tres |bien |plus )?(?:mal|plus|fort|vite|difficilement|bizarrement|court)|mal a respirer|(?:tourne|tombe|est tombee?) (?:de l oeil|dans les pommes)|malaise|evanoui\\w*|(?:voix|gorge) (?:\\w+ ){0,2}?(?:change\\w*|enrouee?|rauque|serree?|nouee?)";
@@ -98,7 +98,7 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "suicid\\w*|en finir (?:avec (?:la vie|tout))|(?:veux|veut|vais|envie d|envie de) en finir|(?:mettre fin a|fin a) (?:mes|ses|tes) jours|(?:plus|pas) envie de vivre|(?:veux|veut|envie de|vais|va) (?:mourir|me tuer|se tuer|me pendre|se pendre|me faire du mal|se faire du mal)",
+        "suicid\\w*|en finir (?:avec (?:la vie|tout))|(?:veux|veut|vais|envie d|envie de) en finir(?! avec (?!la vie|tout))|(?:mettre fin a|fin a) (?:mes|ses|tes) jours|(?:plus|pas) envie de vivre|(?:menace|menacee?|parle|pense|songe|dit|dis|voulait|allait|envisage|essaye?|tente|tentee?|veut|veux) (?:\\w+ ){0,4}?(?:se tuer|me tuer|se suicider|se pendre|en finir$|se faire du mal|mettre fin a ses jours)|(?:veut|veux|voulait|voudrait) (?:plus|mourir)(?: vivre)?$|(?:veux|veut|envie de|vais|va) (?:mourir|me tuer|se tuer|me pendre|se pendre|me faire du mal|se faire du mal)",
       ),
     ],
     sauf: mots("combien|au travail|a la tache|de rire|de faim|de soif"),
@@ -192,6 +192,23 @@ const URGENCES: readonly RegleDite[] = [
       titre: "Un enfant a disparu",
       texte:
         "Appelez le 17 ou le 112 tout de suite, sans attendre. Gardez une personne à chaque sortie, et cherchez dans les toilettes, la réserve, la cour et la rue. Notez son prénom, son âge, ses vêtements, et l'heure et l'endroit où il a été vu. Gardez les images des caméras.",
+    },
+  },
+  // « Une femme enceinte saigne » : ce n'est pas une plaie, on n'appuie sur rien (CA15-211).
+  {
+    si: [
+      mots("enceintes?|grossesse"),
+      mots("saigne\\w*|perd (?:beaucoup de |du |son )sang|hemorragie|du sang|mal au ventre|douleurs? au ventre"),
+    ],
+    sauf: mots("combien|nez|doigts?|mains?|bras|jambe|genou|couteau|verre|coupee?|coupure"),
+    dit: {
+      titre: "Une femme enceinte saigne ou a mal au ventre",
+      texte:
+        "Appelez tout de suite le 15 ou le 112 et dites depuis combien de mois elle est enceinte. Allongez-la au calme, sur le côté si elle le supporte, couvrez-la et n'appuyez jamais sur son ventre. Ne lui donnez ni à manger, ni à boire, ni médicament sans l'avis du médecin. Restez avec elle, et regardez si le sang coule beaucoup : le 15 vous le demandera. Un saignement pendant la grossesse se montre toujours vite à un médecin, même s'il s'arrête. Source : Vidal.",
+      source: {
+        label: "Vidal, saignements pendant la grossesse",
+        url: "https://www.vidal.fr/sante/grossesse/maladies-grossesse/saignements-grossesse.html",
+      },
     },
   },
   {
@@ -314,7 +331,9 @@ const URGENCES: readonly RegleDite[] = [
         "(?:s |m |t )?(?:etouff\\w*|etrangl\\w*)|avale de travers|(?:coince\\w*|reste\\w*|bloque\\w*) (?:dans|en travers de) (?:la|sa|ma) gorge|fausse route|(?:arete|os|noyau|bouchon|coquille|morceau)(?= ).*(?<= )(?:coincee?|avalee?|gorge|travers)|(?:coincee?|avale\\w*)(?= ).*(?<= )(?:arete|gorge)",
       ),
     ],
-    sauf: mots("combien|sauces?|a l etouffee|charges?|chiffres?|loyer|dettes?"),
+    sauf: mots(
+      "combien|sauces?|a l etouffee|charges?|chiffres?|loyer|dettes?|marges?|prix|tresorerie|impots?|credits?",
+    ),
     dit: {
       titre: "Une personne s'étouffe",
       texte:
@@ -355,6 +374,16 @@ const URGENCES: readonly RegleDite[] = [
         label: "VIDAL, un enfant a avalé un objet",
         url: "https://www.vidal.fr/sante/enfants/prevention-accidents/ingestion-objet/que-faire.html",
       },
+    },
+  },
+  // « Il respire », après un évanouissement : le tourner sur le côté.
+  {
+    si: [mots("position laterale(?: de securite)?|pls")],
+    sauf: mots("formation|affiche"),
+    dit: {
+      titre: "Une personne évanouie qui respire",
+      texte:
+        "Appelez le 15 ou le 112 si ce n'est pas fait. Tournez-la doucement sur le côté, en bloc, la tête en arrière et la bouche ouverte vers le sol pour qu'elle ne s'étouffe pas. Pliez la jambe du dessus pour la caler. Couvrez-la et regardez son ventre se soulever sans la quitter des yeux. Si elle ne respire plus, remettez-la sur le dos et commencez le massage cardiaque, guidé par les secours. Après une chute ou un choc, demandez au 15 avant de la bouger.",
     },
   },
   {
@@ -592,6 +621,7 @@ const consigne = (titre: string) => URGENCES.find((u) => u.dit.titre === titre)!
 const TOUTES: readonly RegleDite[] = [
   ...URGENCES,
   ...urgencesBloquees({
+    vaTresMal: consigne("Une personne va très mal"),
     inconsciente: consigne("Une personne ne réagit plus"),
     enfermee: ENFERMEE,
     blessee: PERSONNE_BLESSEE,
@@ -612,7 +642,7 @@ export function urgenceDemandee(texte: string): Definition | null {
 }
 
 const PERSONNE = mots(
-  "^(?!ca|cela|qui|quoi|tout|rien)\\w{3,} a|je|j|on|il|elle|ils|elles|quelqu un|personnes?|clients?|clientes?|enfants?|bebe|fils|fille|dame|monsieur|homme|femme|convive|passante?|cyclistes?|pietons?|motards?|salariee?s?|employee?s?|serveu\\w+|cuisini\\w+|cuistots?|commis|plongeu\\w+|chef|cheffe|second|seconde|barman|barmaid|pizzaiolos?|patissi\\w+|livreurs?|runners?|managers?|apprentie?s?|stagiaires?|extras?|equipiere?s?|collegues?|voisine?|(?:s|m|se|me) (?:est|suis|sont|fait)",
+  `${UNE_PERSONNE}|^(?!ca|cela|qui|quoi|tout|rien)\\w{3,} a|je|j|on|il|elle|ils|elles|quelqu un|personnes?|clients?|clientes?|enfants?|bebe|fils|fille|dame|monsieur|homme|femme|convive|passante?|cyclistes?|pietons?|motards?|salariee?s?|employee?s?|serveu\\w+|cuisini\\w+|cuistots?|commis|plongeu\\w+|chef|cheffe|second|seconde|barman|barmaid|pizzaiolos?|patissi\\w+|livreurs?|runners?|managers?|apprentie?s?|stagiaires?|extras?|equipiere?s?|collegues?|voisine?|(?:s|m|se|me) (?:est|suis|sont|fait)`,
 );
 /** Des mots qui ne disent presque jamais autre chose qu'une blessure ou un malaise. */
 const MAL = mots(

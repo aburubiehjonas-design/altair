@@ -212,3 +212,17 @@ describe("deux personnes notent la même formation (C05-126)", () => {
     await expect(alreadyTrained(B.ctx, est.id, session)).rejects.toThrow();
   });
 });
+
+describe("la même formation écrite de deux façons (C06-275)", () => {
+  it("la nouvelle remplace l'ancienne, malgré un tiret ou un accent", async () => {
+    await add({ employeeId: noa, category: "securite", title: "Travail en hauteur", doneOn: "2025-01-10" });
+    const recent = await add({
+      employeeId: noa,
+      category: "securite",
+      title: "travail  en-Hauteur",
+      doneOn: "2026-10-10",
+    });
+    const mine = (await list()).filter((t) => t.employeeId === noa && /hauteur/i.test(t.title) && !t.cancelled);
+    expect(mine.filter((t) => !t.replaced).map((t) => t.id)).toEqual([recent.id]);
+  });
+});

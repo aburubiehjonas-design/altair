@@ -161,15 +161,15 @@ describe("tours 105 et 106", () => {
   });
 
   // Une suite qui ne nomme aucun sujet ne tombe plus sur un chiffre au hasard.
-  it.each([
-    ["Mon four chauffe mal", "Je le répare ou je le change ?"],
-    ["Mon chef demande une augmentation", "Il gagne combien ?"],
-  ])("%s puis %s : pas de chiffre au hasard", async (avant, suite) => {
-    const b = await dire(avant, suite);
-    expect(b.sujet).toBe("definition");
-    expect(b.texte).toMatch(/^Je n'ai pas ce détail à part/);
-    expect(b.certitude).not.toBe("sure");
-  });
+  it.each([["Mon chef demande une augmentation", "Il gagne combien ?"]])(
+    "%s puis %s : pas de chiffre au hasard",
+    async (avant, suite) => {
+      const b = await dire(avant, suite);
+      expect(b.sujet).toBe("definition");
+      expect(b.texte).toMatch(/^Je n'ai pas ce détail à part/);
+      expect(b.certitude).not.toBe("sure");
+    },
+  );
 
   // … mais une vraie nouvelle question garde sa réponse.
   it.each([

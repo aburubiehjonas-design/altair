@@ -172,7 +172,7 @@ export function comingEmployee(e: Employee, own: Contract[], today: string, sens
   const coming = own
     .filter((c) => !c.amendsId && c.startDate > today)
     .sort((a, b) => a.startDate.localeCompare(b.startDate));
-  const first = coming.find((c) => c.kind !== "extra");
+  const first = coming.find((c) => isEmployment(c.kind));
   const minor =
     sensitive &&
     first &&

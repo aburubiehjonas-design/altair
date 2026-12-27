@@ -58,7 +58,11 @@ export const PAGE_GUIDES: Record<string, readonly string[]> = {
   "/achats/commandes-groupees/[id]": ["commander-pour-plusieurs-restaurants", "annuler-une-commande-groupee"],
   "/administratif/postes/[id]": ["creer-les-fiches-de-poste", "retirer-une-fiche-de-poste"],
   "/haccp/archives": ["preparer-un-controle-dhygiene"],
-  "/haccp/receptions": ["controler-une-livraison", "corriger-une-livraison-controlee"],
+  "/haccp/receptions": [
+    "controler-une-livraison",
+    "corriger-une-livraison-controlee",
+    "annuler-un-controle-de-livraison",
+  ],
   "/haccp/temperatures": ["relever-les-temperatures", "annuler-un-releve-faux"],
   "/marketing": ["envoyer-une-newsletter", "savoir-si-un-email-est-parti", "renvoyer-une-newsletter-pas-partie"],
   "/menus/[id]/fabrication": ["suivre-une-fiche-de-fabrication", "preparer-la-mise-en-place"],
@@ -256,6 +260,7 @@ export const PAGE_GUIDES: Record<string, readonly string[]> = {
     "comprendre-un-stock-qui-ne-bouge-pas",
   ],
   "/stocks/produits/[id]": [
+    "reverifier-les-allergenes-dun-produit",
     "compter-un-produit-en-litres",
     "retirer-un-produit",
     "comprendre-un-stock-qui-ne-bouge-pas",

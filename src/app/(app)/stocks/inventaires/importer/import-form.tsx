@@ -14,7 +14,7 @@ import { MESSAGE_COUPURE, envoiSansCoupure, sansCoupure } from "@/lib/web/coupur
 
 // Tour 16 (v0.875) : une coupure de réseau pendant la lecture du fichier affiche un message au lieu de la page d'erreur.
 const previewSansCoupure = (p: ImportState, f: FormData) =>
-  envoiSansCoupure(previewInventoryImportAction(p, f), { status: "error" as const, message: MESSAGE_COUPURE });
+  envoiSansCoupure(previewInventoryImportAction(p, f), { status: "error" as const, message: MESSAGE_COUPURE }, f);
 
 const TONE: Record<ImportStatus, "success" | "info" | "warning" | "danger" | "neutral"> = {
   ok: "success",

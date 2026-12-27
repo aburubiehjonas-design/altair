@@ -9,6 +9,7 @@ import { euroCents } from "@/lib/format/nombre-saisi";
 import { MEASURE_UNITS } from "@/lib/finance/stock";
 import { D } from "@/lib/finance";
 import { cleNom } from "@/lib/format/sans-accent";
+import { knownUnit } from "@/lib/finance/document-match";
 import { PriceListError, normalizeLabel, readTable, scientificCell } from "./price-list";
 import { valeurDe } from "@/lib/format/dictionnaire";
 
@@ -149,7 +150,9 @@ const UNIT_ALIASES: Record<string, string> = {
 export function normalizeUnit(raw: string): string | null {
   const t = raw.trim();
   if ((MEASURE_UNITS as readonly string[]).includes(t)) return t;
-  return valeurDe(UNIT_ALIASES, normalizeLabel(t)) ?? null;
+  // Mêmes écritures que les bons et les inventaires (« pcs », « bout. », « kg net »), sans leurs colis ni leurs cartons.
+  const known = valeurDe(UNIT_ALIASES, normalizeLabel(t)) ?? knownUnit(t);
+  return known && Object.values(UNIT_ALIASES).includes(known) ? known : null;
 }
 
 /** Nombre et mot de la même cellule : « 150 g », « 10 personnes ». */

@@ -1,6 +1,6 @@
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { cache } from "react";
-import { and, eq, isNull, lte, sql, gte, lt, desc, inArray, or } from "drizzle-orm";
+import { and, eq, isNull, isNotNull, lte, not, sql, gte, lt, desc, inArray, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { allFor } from "@/lib/db/concurrency";
@@ -8,6 +8,7 @@ import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { D } from "@/lib/finance";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { closedLineUnit, unitsBeforeChangeUnchecked } from "@/lib/services/purchasing/purchases-commun";
+import { alreadyRemovedFromStock, priceOnlyCredit } from "@/lib/services/purchasing/stock-entry-date";
 import { transferMovementsUnchecked } from "@/lib/services/purchasing/stock-transfer-moves";
 import { isUuid, LOSS_REASONS } from "@/lib/services/purchasing/products-commun";
 
@@ -165,8 +166,11 @@ const KEPT_MOVEMENTS = new LectureGardee<Awaited<ReturnType<typeof purchaseMovem
   (v) => v.length,
   80_000,
 );
+const LOST = schema.stockLosses;
 const achatsPrint = (org: string, ...establishmentIds: string[]) =>
   empreinteDe(defaultDb, [
+    // Sorties de stock des demandes d'avoir : annulées, l'avoir compte de nouveau.
+    { table: LOST, where: and(eq(LOST.organizationId, org), isNotNull(LOST.creditRequestId)) },
     { suivie: "purchase_invoices", org },
     { suivie: "purchase_invoice_lines", org },
     // Commandes reçues seulement ; leurs lignes ne peuvent plus changer (altair_order_lines_frozen).
@@ -207,6 +211,9 @@ async function purchaseMovementTotalsUncached(
             lte(I.invoiceDate, toIncl),
             sql`${IL.itemId} IS NOT NULL`,
             isNull(I.purchaseOrderId),
+            // Prix corrigé, ou produit déjà sorti par la demande d'avoir : rien ne quitte le stock à l'arrivée de l'avoir (CMD-346).
+            not(priceOnlyCredit()),
+            not(alreadyRemovedFromStock()),
           ),
         )
         .groupBy(IL.itemId),
@@ -310,6 +317,7 @@ async function readPurchasedQuantities(
             sql`${IL.quantity} IS NOT NULL`,
             // Une facture issue d'une réception ne compte pas deux fois : la réception porte déjà les quantités.
             isNull(I.purchaseOrderId),
+            not(priceOnlyCredit()),
           ),
         )
         .groupBy(IL.itemId),
@@ -401,6 +409,8 @@ export async function productMovements(
         eq(schema.purchaseInvoiceLines.itemId, itemId),
         eq(schema.purchaseInvoiceLines.organizationId, ctx.organizationId),
         inArray(schema.purchaseInvoices.establishmentId, establishmentIds),
+        not(priceOnlyCredit()),
+        not(alreadyRemovedFromStock()),
       ),
     );
   const rec = await dbx

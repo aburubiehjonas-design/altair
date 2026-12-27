@@ -30,8 +30,8 @@ import {
 } from "@/lib/services/marketing/google-connection";
 import { readingComplete } from "@/lib/reputation/trend";
 import { themeStats } from "@/lib/reputation/rules";
-import { sensitiveTopics } from "@/lib/reputation/reply-safety";
 import { STAMP_LABEL } from "@/lib/services/reservations/visits";
+import { seriousTopics } from "@/lib/reputation/avis-grave";
 import { expectedGroups } from "@/lib/services/reservations/reservations-groupes";
 import { bookingAttribution } from "@/lib/services/marketing/attribution";
 import {
@@ -106,7 +106,7 @@ export async function marketingMonthlyReport(
         .sort((a, b) => b.count - a.count)
         .slice(0, 3)
         .map((t) => ({ label: t.label, positive: t.positive, negative: t.negative })),
-      sensitive: texts.filter((x) => x.rating <= 3 && sensitiveTopics(x.text).length > 0).length,
+      sensitive: texts.filter((x) => seriousTopics(x.rating, x.text).length > 0).length,
       count: m?.n ?? 0,
       previous: p?.n ?? 0,
       average: m?.avg ?? null,

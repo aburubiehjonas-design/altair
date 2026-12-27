@@ -15,7 +15,7 @@
  *   rien n'est envoyé ; l'actualité reste « planifiée, en attente d'accès » sans consommer d'essai.
  * Droits : `reviews.view` (voir), `reviews.manage` (régler, rédiger, valider, publier). Chaque écriture est auditée.
  */
-import { eq, and, inArray, gte, lt, asc, sql } from "drizzle-orm";
+import { eq, and, inArray, gte, lt, asc, desc, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
@@ -126,6 +126,43 @@ export async function googlePostQueue(ctx: AccessContext, establishmentIds: stri
     .orderBy(asc(P.scheduledFor))
     .limit(100);
   return rows.map((r) => ({ ...r, day: parisDay(r.scheduledFor), time: parisTime(r.scheduledFor) }));
+}
+
+/** Actualités listées de chaque côté du calendrier. */
+export const OUTSIDE_MAX = 200;
+
+/**
+ * Hors du calendrier de la page (tour 111 de l'appli MARKETING) : prévues après `to`, et publiées avant `from`. Sans elles, une
+ * actualité programmée dans trois semaines ou une offre encore en ligne depuis deux mois n'était visible nulle part.
+ */
+export async function googlePostsOutside(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  from: string,
+  to: string,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "reviews.view");
+  if (!establishmentIds.length) return { later: [], older: [] };
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const read = (side: SQL | undefined, order: SQL) =>
+    dbx
+      .select({ ...postCols, establishmentName: schema.establishments.name })
+      .from(P)
+      .innerJoin(schema.establishments, eq(schema.establishments.id, P.establishmentId))
+      .where(and(eq(P.organizationId, ctx.organizationId), inArray(P.establishmentId, establishmentIds), side))
+      .orderBy(order)
+      .limit(OUTSIDE_MAX);
+  const [later, older] = await Promise.all([
+    read(
+      and(eq(P.status, "planifie"), gte(P.scheduledFor, parisInstant(addDaysIso(to, 1), "00:00"))),
+      asc(P.scheduledFor),
+    ),
+    read(and(eq(P.status, "publie"), lt(P.scheduledFor, parisInstant(from, "00:00"))), desc(P.scheduledFor)),
+  ]);
+  const dated = (rows: typeof later) =>
+    rows.map((r) => ({ ...r, day: parisDay(r.scheduledFor), time: parisTime(r.scheduledFor) }));
+  return { later: dated(later), older: dated(older) };
 }
 
 /* Saisie : contenu d'une actualité (formulaire). */

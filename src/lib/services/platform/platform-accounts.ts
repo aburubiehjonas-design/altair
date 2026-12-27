@@ -9,7 +9,7 @@
  * - Refusé sur un compte d'administrateur ALTAIR. Chaque geste est écrit au journal du restaurant.
  */
 import { uneLigne } from "@/lib/platform/texte";
-import { and, desc, eq, exists, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, exists, gt, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { contient } from "@/lib/db/contient";
@@ -48,6 +48,8 @@ export type PlatformAccount = {
   platformAdmin: boolean;
   /** Connexion bloquée en ce moment : trop d'essais ratés (« verrou »), ou compte visé depuis plusieurs endroits. */
   lock: "verrou" | "protection" | null;
+  /** Connexions ouvertes en ce moment (téléphones, ordinateurs), sans les assistances d'ALTAIR. */
+  sessions: number;
   restaurants: { id: string; name: string; role: string; suspended: boolean }[];
 };
 
@@ -128,7 +130,7 @@ export async function searchAccounts(
       .limit(ACCOUNTS_PER_PAGE)
       .offset((page - 1) * ACCOUNTS_PER_PAGE);
     if (!users.length) return { items: [], counts, total, page, pages };
-    const [links, locks] = await Promise.all([
+    const [links, locks, open] = await Promise.all([
       dbx
         .select({ userId: m.userId, id: o.id, name: o.name, role: m.role, suspendedAt: o.suspendedAt })
         .from(m)
@@ -144,6 +146,20 @@ export async function searchAccounts(
         )
         .orderBy(o.name),
       accountLocks(users, dbx),
+      dbx
+        .select({ userId: S.userId, n: sql<number>`count(*)::int` })
+        .from(S)
+        .where(
+          and(
+            inArray(
+              S.userId,
+              users.map((x) => x.id),
+            ),
+            isNull(S.impersonatorUserId),
+            gt(S.expiresAt, new Date()),
+          ),
+        )
+        .groupBy(S.userId),
     ]);
     return {
       items: users.map((x) => ({
@@ -155,6 +171,7 @@ export async function searchAccounts(
         disabled: !!x.disabledAt,
         platformAdmin: x.platformAdmin,
         lock: locks.get(x.id) ?? null,
+        sessions: open.find((s) => s.userId === x.id)?.n ?? 0,
         restaurants: links
           .filter((l) => l.userId === x.id)
           .map((l) => ({ id: l.id, name: l.name, role: l.role, suspended: !!l.suspendedAt })),
@@ -166,6 +183,9 @@ export async function searchAccounts(
     };
   });
 }
+
+/** Connexions de la personne : une assistance ouverte par ALTAIR sur son compte n'en est pas une. */
+const S = schema.sessions;
 
 /** Compte à aider, et le restaurant au journal duquel le geste est écrit (le premier rejoint). */
 async function helpTarget(dbx: DB, userId: string) {
@@ -223,6 +243,45 @@ export async function unlockAccount(
       });
     });
     return { wasLocked: true };
+  });
+}
+
+/**
+ * Téléphone perdu ou volé (C14-257) : ferme toutes les connexions de la personne et arrête les notifications sur ses
+ * appareils. Son mot de passe ne change pas : elle se reconnecte là où elle veut. Une assistance ouverte par ALTAIR sur ce
+ * compte reste ouverte. Renvoie le nombre de connexions fermées.
+ */
+export async function closeAccountSessions(
+  adminUserId: string,
+  userId: string,
+  meta: Meta = { ip: null },
+  dbx: DB = defaultDb,
+): Promise<{ closed: number }> {
+  await assertPlatformAdmin(adminUserId, dbx);
+  return withoutTenant(async () => {
+    const t = await helpTarget(dbx, userId);
+    return dbx.transaction(async (tx) => {
+      const gone = await tx
+        .delete(S)
+        .where(and(eq(S.userId, t.id), isNull(S.impersonatorUserId)))
+        .returning({ expiresAt: S.expiresAt });
+      const push = await tx
+        .delete(schema.pushSubscriptions)
+        .where(eq(schema.pushSubscriptions.userId, t.id))
+        .returning({ id: schema.pushSubscriptions.id });
+      const closed = gone.filter((x) => x.expiresAt > new Date()).length;
+      if (closed || push.length)
+        await writeAudit(tx, {
+          organizationId: t.organizationId,
+          userId: adminUserId,
+          action: "platform.account_sessions_closed",
+          entityType: "user",
+          entityId: t.id,
+          after: { closed, notifications: push.length },
+          ip: meta.ip,
+        });
+      return { closed };
+    });
   });
 }
 
