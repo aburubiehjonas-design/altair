@@ -11,6 +11,7 @@
 **26/12/2026 (v0.10040.0)** : Aide, audit 360°, tours 69 à 74 : relier une tablette en mots simples, cinq guides pour l'équipe.
 
 **26/12/2026 (v0.2656.0)** : audit 360°, chantier 21, tours 53 et 54 : campagnes Google Ads livrées en pause, actualités Google régénérées sans IA, résumé du mois gardé par un collègue.
+**27/12/2026 (v0.2670.0)** : audit 360°, chantier 13, tours 98 et 99 : recherche de lots plus légère, textes et dates démesurés essayés sur tous les services.
 **26/12/2026 (v0.2622.0)** : audit 360°, chantier 13, tours 94 et 95 : planning proposé, analyse des ventes, clôtures, Mon argent et budget calculés en plusieurs temps.
 **26/12/2026 (v0.9580.0)** : audit 360°, chantier 13, tour 93 : très gros restaurant ouvert page par page ; exports, comparaison, mercuriales et clôtures n'arrêtent plus le site.
 **26/12/2026 (v0.8790.0)** : AltairPDF, audit 360°, chantier 13, tour 92 : très gros classeurs Excel écrits et relus par morceaux.
