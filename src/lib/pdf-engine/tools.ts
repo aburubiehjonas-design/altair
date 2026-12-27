@@ -2142,7 +2142,7 @@ async function gsCompress(dir: string, src: string, out: string, dpi: number, se
     out,
   );
   if (r.code !== 0) throw new PdfEngineError("La compression a échoué (Ghostscript).");
-  return r.changed;
+  return r.changed.signs;
 }
 
 async function compressOne(
@@ -2216,10 +2216,10 @@ async function compressOne(
     path = await lightest();
     res = (await stat(path)).size < before ? await check() : null;
   }
-  const signs = new Set(res ? changed.get(path) : []);
-  if (res && signs.size) {
+  const signs = (res && changed.get(path)) || [];
+  if (res && signs.length) {
     // Les lettres de formules (« 𝐸 ») sont comptées comme de simples lettres : les citer induirait en erreur.
-    const special = [...signs].filter((c) => !/[a-z0-9]/i.test(c)).slice(0, 12);
+    const special = signs.filter((c) => !/[a-z0-9]/i.test(c)).slice(0, 12);
     res.checks.push({
       label: "Texte à copier",
       status: "attention",
