@@ -1,5 +1,6 @@
 /** Textes des e-mails envoyés par ALTAIR (texte brut, en français, sans donnée sensible : ni NIR, ni IBAN, ni salaire). */
 import { aLieu, deLieu } from "@/lib/format/lieu";
+import { pluriel } from "@/lib/format/pluriel";
 import { premierDuMois } from "@/lib/format/premier-du-mois";
 import { withoutAbsenceReason } from "@/lib/notify/private-push";
 
@@ -136,7 +137,8 @@ export function planningMail(o: {
   changed: boolean;
   lines: PlanningLine[];
   total: string;
-  link: string;
+  /** Null : salarié sans accès à ALTAIR. « Votre espace » l'envoyait sur une page de connexion qu'il ne peut pas passer. */
+  link: string | null;
   sender: string;
   changedDays?: string[];
   /** Restaurant d'accueil d'un salarié en prêt. */
@@ -156,7 +158,7 @@ export function planningMail(o: {
     subject: o.changed
       ? `Planning modifié${at} : semaine du ${frDate(o.monday)}`
       : `Votre planning${at} de la semaine du ${frDate(o.monday)}`,
-    text: `Bonjour ${o.firstName},\n\n${o.changed ? "Le planning de la semaine a été modifié. Voici vos horaires à jour" : "Le planning de la semaine est publié. Voici vos horaires"}${at} (du ${frDate(o.monday)} au ${frDate(o.sunday)}) :\n\n${days}\n\nTotal : ${o.total}\n\nLe planning complet est dans votre espace : ${o.link}${sign(o.sender)}`,
+    text: `Bonjour ${o.firstName},\n\n${o.changed ? "Le planning de la semaine a été modifié. Voici vos horaires à jour" : "Le planning de la semaine est publié. Voici vos horaires"}${at} (du ${frDate(o.monday)} au ${frDate(o.sunday)}) :\n\n${days}\n\nTotal : ${o.total}\n\n${o.link ? `Le planning complet est dans votre espace : ${o.link}` : "Pour le voir à tout moment sur votre téléphone, demandez un accès à votre responsable."}${sign(o.sender)}`,
   };
 }
 
@@ -203,11 +205,17 @@ export function absenceRequestMail(o: {
   };
 }
 
+/** Sans dire laquelle : l'alerte se lit sur l'écran verrouillé. */
+export const keptDaysText = (days: number) =>
+  `${pluriel(days, "jour garde", "jours gardent")} l'absence déjà posée au planning`;
+
 export function absenceDecisionMail(o: {
   firstName: string;
   what: string;
   accepted: boolean;
   note: string | null;
+  /** Jours demandés qui gardent une absence déjà posée (arrêt, férié…) : le congé n'y est pas posé. */
+  keptDays?: number;
   link: string;
   sender: string;
 }) {
@@ -215,7 +223,7 @@ export function absenceDecisionMail(o: {
     subject: o.accepted ? "Demande d'absence acceptée" : "Demande d'absence refusée",
     text:
       `Bonjour ${o.firstName},\n\nVotre demande d'absence ${absenceDates(o.what)}`.trimEnd() +
-      ` a été ${o.accepted ? "acceptée : l'absence est posée sur le planning" : "refusée"}.${o.note ? `\nRéponse : « ${o.note} »` : ""}\n\nVotre espace : ${o.link}${sign(o.sender)}`,
+      ` a été ${o.accepted ? "acceptée : l'absence est posée sur le planning" : "refusée"}.${o.keptDays ? `\n${keptDaysText(o.keptDays)}.` : ""}${o.note ? `\nRéponse : « ${o.note} »` : ""}\n\nVotre espace : ${o.link}${sign(o.sender)}`,
   };
 }
 

@@ -10,6 +10,7 @@ import {
   publicGroupRequest,
   saveOnlineSettings,
 } from "@/lib/services/reservations/online-booking";
+import { publicPhone } from "@/lib/services/marketing/seo";
 import { dueFollowUps, listLeads, setLeadStage } from "@/lib/services/marketing/commercial";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -52,6 +53,17 @@ afterAll(async () => {
 });
 
 describe("demandes de groupe en ligne", () => {
+  it("la page de groupe montre le numéro public et le message du restaurant", async () => {
+    const t = (await saveOnlineSettings(A.ctx, settings({ message: "Terrasse fermée en hiver" }))).onlineToken!;
+    const page = (await publicGroupPage(t, NOW))!;
+    expect(page.message).toBe("Terrasse fermée en hiver");
+    expect(await publicPhone(page.establishmentId, page.organizationId)).toBeNull();
+    await db
+      .insert(schema.seoProfiles)
+      .values({ organizationId: A.org.id, establishmentId: est, phone: "+33140000000" });
+    expect(await publicPhone(page.establishmentId, page.organizationId)).toBe("+33140000000");
+  });
+
   it("fermées tant que l'option n'est pas cochée ; la réservation classique reste ouverte", async () => {
     token = (await saveOnlineSettings(A.ctx, settings({ groups: false }))).onlineToken!;
     expect(await publicGroupPage(token, NOW)).toBeNull();

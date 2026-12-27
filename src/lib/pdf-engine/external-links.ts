@@ -131,7 +131,9 @@ function* selfContained(ext: string, bytes: Uint8Array): Morceaux<{ bytes: Uint8
   }
   const open = /^od[tsp]$/.test(ext);
   if (!open && !/^(doc|xls|ppt)[xm]$/.test(ext)) return { bytes, removed: 0 };
-  const wanted = (name: string) => (open ? /\.(xml|rdf)$/i.test(name) : /\.rels$/i.test(name));
+  // `__MACOSX` : doublons qu'ajoute un Mac en recompressant un document ; ils n'en font pas partie.
+  const wanted = (name: string) =>
+    !name.startsWith("__MACOSX/") && (open ? /\.(xml|rdf)$/i.test(name) : /\.rels$/i.test(name));
   const read = (keep: (name: string) => boolean) => {
     let total = 0;
     return openZip(bytes, {
@@ -146,7 +148,13 @@ function* selfContained(ext: string, bytes: Uint8Array): Morceaux<{ bytes: Uint8
   let removed = 0;
   let done = 0;
   const changed = new Map<string, Uint8Array>();
-  for (const [name, data] of Object.entries(read(wanted))) {
+  const parts = Object.entries(read(wanted));
+  const manifest = parts.find(([name]) => name === "META-INF/manifest.xml")?.[1];
+  if (open && manifest && Buffer.from(manifest).includes("<manifest:encryption-data"))
+    throw new PdfEngineError(
+      "Ce document est protégé par un mot de passe : retirez-le dans LibreOffice, puis renvoyez le fichier.",
+    );
+  for (const [name, data] of parts) {
     // Autre codage que l'UTF-8 : aucun logiciel courant n'en écrit, et les liens n'y seraient pas lisibles.
     const head = strFromU8(data.subarray(0, 200), true);
     if (head.includes("\0") || /encoding\s*=\s*["'](?!utf-?8|us-ascii)/i.test(head))

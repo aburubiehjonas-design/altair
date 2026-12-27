@@ -175,14 +175,18 @@ export async function registerCompleteness(
     `nettoyage_manquant:${establishmentId}:${d}`,
   ]);
   const actions = await dbx
-    .select({ key: CA.dedupKey, closedAt: CA.closedAt, actionTaken: CA.actionTaken })
+    .select({ key: CA.dedupKey, closedAt: CA.closedAt, proposedAt: CA.proposedAt, actionTaken: CA.actionTaken })
     .from(CA)
     .where(and(eq(CA.organizationId, ctx.organizationId), inArray(CA.dedupKey, keys)));
   const byKey = new Map(actions.map((a) => [a.key, a]));
   const caText = (k: string) => {
     const a = byKey.get(k);
     if (!a) return null;
-    return a.closedAt ? `traitée : ${a.actionTaken ?? ""}`.trim() : "ouverte, à traiter";
+    return a.closedAt
+      ? `traitée : ${a.actionTaken ?? ""}`.trim()
+      : a.proposedAt
+        ? "action proposée, à valider"
+        : "ouverte, à traiter";
   };
 
   const open = await openDaysOf(dbx, [establishmentId], days);
