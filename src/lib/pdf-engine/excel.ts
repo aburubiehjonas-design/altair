@@ -34,7 +34,7 @@ import { unreadAfter, unreadCheck, type Box } from "./ocr-unread";
 import { RULES_DPI, pageRules, type Rules } from "./ruled";
 import { uprightText } from "./upright";
 import { oneSheet } from "./one-sheet";
-import { pageGrid, readAmount, readMeasure, readPercent, type PlacedWord } from "./tables";
+import { pageGrid, readAmount, readMeasure, readMoney, readPercent, type PlacedWord } from "./tables";
 
 const toCell = (text: string): BookCell | null => {
   if (!text) return null;
@@ -44,6 +44,8 @@ const toCell = (text: string): BookCell | null => {
   if (percent) return percent;
   const measure = readMeasure(text);
   if (measure) return measure;
+  const money = readMoney(text);
+  if (money) return money;
   const n = readAmount(isOddNegative(text) ? `-${text.replace(/[()\-−]/g, "").trim()}` : text);
   return n ? { number: n.value, euros: n.euros } : { text };
 };
