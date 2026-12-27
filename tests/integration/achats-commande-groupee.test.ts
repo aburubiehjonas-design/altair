@@ -233,6 +233,10 @@ describe("Commande groupée, tour 12", () => {
       lines: line("6"),
     });
     expect((await getOrderGroup(A.ctx, gid)).unpriced).toEqual(["Vin blanc"]);
+    // Prix connu sur un bon, inconnu sur l'autre : l'e-mail dit que le total ne compte pas tout (C03-360).
+    expect(groupEmailText(await getOrderGroup(A.ctx, gid), "Groupe SAS").body).toContain(
+      "hors 1 produit au prix à confirmer",
+    );
     await saveOrderDraft(A.ctx, a!.order.id, { expectedDate: NEXT, comment: a!.order.comment, lines: line("6") });
     expect((await getOrderGroup(A.ctx, gid)).unpriced).toEqual([]);
   });
