@@ -1,4 +1,4 @@
-import { and, eq, inArray, type SQL, sql, desc } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, ne, type SQL, sql, desc } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { Money } from "@/lib/finance";
@@ -10,6 +10,44 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { loadAccount, BankError, isUuid } from "@/lib/services/finance/bank-commun";
 import { listRules } from "@/lib/services/finance/bank";
 import { openInvoices } from "@/lib/services/finance/bank-mouvements";
+
+/**
+ * Même compte importé en CSV puis en OFX (ou l'inverse) : les empreintes diffèrent, et chaque opération comptait deux fois
+ * (C19-315). Une opération du même jour et du même montant déjà lue dans l'autre format est la même ; chacune ne sert qu'une
+ * fois, deux paiements identiques restent donc deux paiements.
+ */
+async function withoutOtherFormat<R extends { bookingDate: string; amount: string }>(
+  tx: DB,
+  accountId: string,
+  format: "csv" | "ofx",
+  rows: R[],
+): Promise<R[]> {
+  if (!rows.length) return rows;
+  const t = schema.bankTransactions,
+    i = schema.bankImports;
+  const days = rows.map((r) => r.bookingDate).sort();
+  const others = await tx
+    .select({ date: t.bookingDate, amount: t.amount })
+    .from(t)
+    .innerJoin(i, eq(i.id, t.importId))
+    .where(
+      and(
+        eq(t.accountId, accountId),
+        ne(i.format, format),
+        gte(t.bookingDate, days[0]!),
+        lte(t.bookingDate, days.at(-1)!),
+      ),
+    );
+  const key = (date: string, amount: string) => `${date}|${Money.of(amount).toFixed()}`;
+  const left = new Map<string, number>();
+  for (const o of others) left.set(key(o.date, o.amount), (left.get(key(o.date, o.amount)) ?? 0) + 1);
+  return rows.filter((r) => {
+    const k = key(r.bookingDate, r.amount);
+    const n = left.get(k) ?? 0;
+    if (n) left.set(k, n - 1);
+    return !n;
+  });
+}
 
 /** Importe un relevé : renvoie les lignes ajoutées, les doublons ignorés, les classements et rapprochements faits. */
 export async function importStatement(
@@ -58,7 +96,7 @@ export async function importStatement(
         .from(t)
         .where(and(eq(t.accountId, account.id), inArray(t.rowHash, hashes.slice(i, i + 1000)))))
         present.set(x.h, x.amount);
-    const fresh = parsed.rows.flatMap((r) => {
+    const unread = parsed.rows.flatMap((r) => {
       const known = present.get(r.rowHash);
       if (known === undefined) return [r];
       // Même identifiant de banque, autre montant : ce n'est pas la même opération.
@@ -66,6 +104,7 @@ export async function importStatement(
         return [{ ...r, rowHash: r.altHash }];
       return [];
     });
+    const fresh = await withoutOtherFormat(tx as unknown as DB, account.id, parsed.format, unread);
     // Factures lues puis tenues ici : payée, rapprochée ou annulée pendant l'import, elle n'est plus proposée (C12-072).
     const open = await openInvoices(tx as unknown as DB, ctx, account.establishmentId);
     const souffle = souffleur();
