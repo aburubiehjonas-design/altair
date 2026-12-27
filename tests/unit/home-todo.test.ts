@@ -182,6 +182,13 @@ describe("accueil « À faire » : sources", () => {
       action: "Congés",
     });
     expect(cp).toMatchObject({ minutes: 10, action: "Planifier" });
+    // Une ligne qui réunit plusieurs salariés ou journées compte chacun, et peut se commencer (C08-241).
+    const many = (key: string, n: number) =>
+      fromWatchItem({ key, severity: "rouge", title: "T", detail: "", href: "/rh", action: "Voir", n });
+    expect(many("visites-retard", 1)).toMatchObject({ minutes: 10 });
+    expect(many("visites-retard", 12)).toMatchObject({ minutes: 65, parts: 12 });
+    expect(many("heures-a-confirmer", 30).minutes).toBe(34);
+    expect(fitInTime([many("visites-retard", 12)], 15).shown[0]).toMatchObject({ minutes: 15, whole: 65 });
     // Sans mot de paie ni « rien n'est bloqué » dans l'urgent (C08-157).
     const rh = (key: string, title: string, detail = "") =>
       fromWatchItem({ key, severity: "rouge", title, detail, href: "/rh", action: "Page" });

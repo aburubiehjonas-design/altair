@@ -134,7 +134,6 @@ describe("autorisation en cours", () => {
       workPermitPending: true,
       medicalVisitDate: null,
       medicalVisitNextDue: null,
-      lastProfessionalReview: null,
       pendingSignatures: 0,
       cpPrevBalance: null,
       bankYearEnd: null,

@@ -7,7 +7,7 @@ import { Money, formatEUR, toDecimal } from "@/lib/finance";
 import { DOCUMENT_MAX_BYTES, sniffDocumentMime, readRepairDocument } from "@/lib/maintenance/document-reader";
 import { type ReadDocument } from "@/lib/maintenance/invoice-text";
 import { MaintenanceError } from "@/lib/services/compliance/maintenance";
-import { membersWith } from "@/lib/services/core/notification-commun";
+import { membersWith, reachedSomeone } from "@/lib/services/core/notification-commun";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { writeAudit } from "@/lib/services/core/audit";
 
@@ -75,7 +75,10 @@ export async function notifyApprovers(
   n: { kind: string; title: string; body: string; href: string },
 ) {
   const to = await membersWith(tx, organizationId, "maintenance.approve", establishmentId, except);
-  if (to.length) await dispatchNotification(tx, organizationId, to, { category: "maintenance", establishmentId, ...n });
+  if (!to.length) return false;
+  return reachedSomeone(
+    await dispatchNotification(tx, organizationId, to, { category: "maintenance", establishmentId, ...n }),
+  );
 }
 
 /** Un devis arrive ou est retenu : la panne encore « ouverte » passe « prise en charge », et le journal le garde. */

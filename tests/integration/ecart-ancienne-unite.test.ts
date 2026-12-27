@@ -76,3 +76,15 @@ it("après, 3 fûts ne sont pas comparés aux 90 litres des fiches", async () =>
   expect(r.warnings.join(" ")).toContain("Compté avant son passage en « L »");
   expect((await theoreticalGap(A.ctx, inv1, inv2)).figures.unexplained.value).toBeNull();
 });
+
+it("un produit converti entre les deux inventaires n'est pas annoncé « laissé vide » (C12-195)", async () => {
+  // La conversion date le prix du jour : il était connu avant cet inventaire.
+  await db.update(schema.purchaseItems).set({ catalogPriceDate: "2026-10-01" }).where(eq(schema.purchaseItems.id, fut));
+  const inv3 = await count("2026-11-28", "60");
+  const g = await theoreticalGap(A.ctx, inv2, inv3);
+  const said = g.countWarnings.join(" ");
+  expect(said).toContain("1 produit dont l'unité a changé entre les deux inventaires");
+  expect(said).not.toContain("laissé vide");
+  // Seul produit compté, et il est exclu : toujours aucun total.
+  expect([g.closingIncomplete, g.figures.actual.value]).toEqual([true, null]);
+});
