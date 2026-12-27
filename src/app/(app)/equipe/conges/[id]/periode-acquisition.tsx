@@ -10,48 +10,59 @@ export function PeriodeAcquisition({ p }: { p: Compteurs["periods"][number] }) {
   const reduced = p.months.some((m) => m.reducedDays !== null && m.reducedDays !== "0.00");
   // Absent pour qui ne lit pas les motifs d'absence : un arrêt maladie s'y devinerait (C12-142).
   const retained = p.months.every((m) => m.eligibleDays !== null);
+  // Une période close se résume à ses totaux ; ses mois restent à un geste (C02-230).
+  const mois = (
+    <div className="overflow-x-auto">
+      <PhoneTable className={tableClass}>
+        <thead>
+          <tr>
+            <th>Mois</th>
+            {retained && <th>Jours retenus</th>}
+            {reduced && <th>Jours réduits</th>}
+            <th>Acquis</th>
+          </tr>
+        </thead>
+        <tbody>
+          {p.months.map((m) => (
+            <tr key={m.month}>
+              <td>{monthLabel(m.month)}</td>
+              {retained && (
+                <td className="tabular-nums">
+                  {m.eligibleDays?.replace(/\.00$/, "").replace(".", ",") ?? "—"} / {m.days}
+                </td>
+              )}
+              {reduced && (
+                <td className="tabular-nums">
+                  {!m.reducedDays || m.reducedDays === "0.00" ? "—" : m.reducedDays.replace(".", ",")}
+                </td>
+              )}
+              <td className="tabular-nums">{fmtDays(m.acquired)}</td>
+            </tr>
+          ))}
+          {!p.months.length && (
+            <tr>
+              <td colSpan={3} className="text-muted">
+                Aucun mois terminé couvert par un contrat.
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </PhoneTable>
+    </div>
+  );
   return (
     <Card>
       <CardTitle hint={p.closed ? "période close" : "période en cours"}>
         Acquisition du {fr(p.start)} au {fr(p.end)}
       </CardTitle>
-      <div className="overflow-x-auto">
-        <PhoneTable className={tableClass}>
-          <thead>
-            <tr>
-              <th>Mois</th>
-              {retained && <th>Jours retenus</th>}
-              {reduced && <th>Jours réduits</th>}
-              <th>Acquis</th>
-            </tr>
-          </thead>
-          <tbody>
-            {p.months.map((m) => (
-              <tr key={m.month}>
-                <td>{monthLabel(m.month)}</td>
-                {retained && (
-                  <td className="tabular-nums">
-                    {m.eligibleDays?.replace(/\.00$/, "").replace(".", ",") ?? "—"} / {m.days}
-                  </td>
-                )}
-                {reduced && (
-                  <td className="tabular-nums">
-                    {!m.reducedDays || m.reducedDays === "0.00" ? "—" : m.reducedDays.replace(".", ",")}
-                  </td>
-                )}
-                <td className="tabular-nums">{fmtDays(m.acquired)}</td>
-              </tr>
-            ))}
-            {!p.months.length && (
-              <tr>
-                <td colSpan={3} className="text-muted">
-                  Aucun mois terminé couvert par un contrat.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </PhoneTable>
-      </div>
+      {p.closed ? (
+        <details>
+          <summary className="cursor-pointer text-sm text-muted">Mois par mois ({p.months.length})</summary>
+          <div className="mt-2">{mois}</div>
+        </details>
+      ) : (
+        mois
+      )}
       <ul className="mt-3 space-y-1 text-sm">
         <li>
           Acquis sur la période : <strong>{fmtDays(p.acquired)}</strong>

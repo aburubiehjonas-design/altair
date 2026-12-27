@@ -5,7 +5,7 @@ import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { AUTOPUBLISH_CONFIRMATION } from "@/lib/google/publishing";
 import { isCta, isHttpsUrl, slotsFor } from "@/lib/google-posts/rules";
 import { addDaysIso, parisDay } from "@/lib/social/rules";
-import { writeAudit } from "@/lib/services/core/audit";
+import { avantComme, writeAudit } from "@/lib/services/core/audit";
 import { automationState } from "@/lib/services/steering/automations";
 import { aiConnection } from "@/lib/services/steering/ai-budget";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -42,7 +42,7 @@ export const settingsSchema = z
     postTime: hhmm,
     leadHours: z.coerce
       .number()
-      .int()
+      .int("Préparation : nombre d'heures sans virgule.")
       .min(12, "Préparation : entre 12 et 168 heures avant.")
       .max(168, "Préparation : entre 12 et 168 heures avant."),
     srcMenu: bool,
@@ -72,7 +72,8 @@ export const settingsSchema = z
   .superRefine((v, c) => {
     if (v.scheduleMode === "weekdays" && !v.weekdays.length)
       c.addIssue({ code: "custom", message: "Choisissez au moins un jour." });
-    if (v.defaultCtaType && v.defaultCtaType !== "CALL" && !isHttpsUrl(v.defaultCtaUrl))
+    // Une adresse est contrôlée même sans bouton choisi (C07-137) : sinon « javascript: » ou http:// resterait enregistré.
+    if ((v.defaultCtaType || v.defaultCtaUrl) && v.defaultCtaType !== "CALL" && !isHttpsUrl(v.defaultCtaUrl))
       c.addIssue({ code: "custom", message: "Adresse du bouton invalide (https://… obligatoire)." });
   });
 export type GooglePostSettingsInput = z.input<typeof settingsSchema>;
@@ -327,16 +328,13 @@ export async function saveGooglePostSettings(
       action: "google_post.settings_save",
       entityType: "establishment",
       entityId: establishmentId,
-      before: before
-        ? {
-            enabled: before.enabled,
-            scheduleMode: before.scheduleMode,
-            weekdays: before.weekdays,
-            perWeek: before.perWeek,
-            postTime: before.postTime,
-          }
-        : null,
-      after: { ...v, weekdays, cancelled: cancel.length, backToDraft: toDraft.length },
+      before: before ? avantComme({ ...before, defaultCtaUrl: beforeUrl }, v) : null,
+      after: {
+        ...v,
+        weekdays,
+        ...(cancel.length ? { cancelled: cancel.length } : {}),
+        ...(toDraft.length ? { backToDraft: toDraft.length } : {}),
+      },
     });
     return { cancelled: cancel.length, backToDraft: toDraft.length };
   });
@@ -373,7 +371,7 @@ export async function setGooglePostAutopublish(
       if (!isConnected(await orgConnection(ctx.organizationId, tx)))
         throw new GooglePostError("Reliez d'abord le compte Google (Réglages › Connexions).");
       if (!locationOf(await establishmentConnection(ctx.organizationId, establishmentId, tx)))
-        throw new GooglePostError("Choisissez d'abord la fiche Google de cet établissement (Marketing › Google).");
+        throw new GooglePostError("Choisissez d'abord la fiche Google de cet établissement (Réglages › Connexions).");
       if (!row) throw new GooglePostError("Enregistrez d'abord le rythme et les sources des actualités.");
       await tx
         .update(S)

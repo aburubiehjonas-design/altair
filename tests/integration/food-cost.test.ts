@@ -13,6 +13,7 @@ import {
   validateInventory,
 } from "@/lib/services/purchasing/stock";
 import { fillProductZones } from "@/lib/services/purchasing/products";
+import { theoreticalGap } from "@/lib/services/purchasing/theoretical-stock";
 import { foodCostReport } from "@/lib/services/purchasing/food-cost";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -159,5 +160,35 @@ describe("Ratio matière (v0.393)", () => {
     expect(r.figures.actualRatio.value).toBeNull();
     expect(r.figures.actual.value).toBe("16.00");
     await expect(foodCostReport(B.ctx, invA, invB)).rejects.toThrow();
+  });
+
+  it("inventaire de fin partiel : la rotation est inconnue, comme les autres totaux (C03-296)", async () => {
+    expect((await theoreticalGap(A.ctx, invA, invB)).rotation.figure.value).not.toBeNull();
+    await createInvoice(A.ctx, {
+      establishmentId: est,
+      supplierId: (await createSupplier(A.ctx, { name: "Salines" })).id,
+      invoiceNumber: "F2",
+      invoiceDate: "2026-12-02",
+      lines: [
+        {
+          label: "Sel",
+          category: "food",
+          quantity: "3",
+          unit: "kg",
+          unitPriceHt: "1.00",
+          vatRate: "5,5",
+          trackPrice: true,
+        },
+      ],
+    });
+    const sel = (await listItems(A.ctx)).find((i) => i.name === "Sel")!.id;
+    const invC = (await createInventory(A.ctx, { establishmentId: est, countDate: "2026-12-10" })).id;
+    await saveInventoryCounts(A.ctx, invC, [{ itemId: sel, quantity: "3" }]); // ni farine ni vin
+    await validateInventory(A.ctx, invC);
+    const { rotation } = await theoreticalGap(A.ctx, invB, invC);
+    expect(rotation.figure).toMatchObject({ value: null, status: "missing", reliability: "none" });
+    expect(rotation.figure.warnings.join(" ")).toContain(
+      "2 produits comptés à l'inventaire de début mais laissés vides",
+    );
   });
 });

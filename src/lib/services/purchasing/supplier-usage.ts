@@ -3,7 +3,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { allFor } from "@/lib/db/concurrency";
 import { requireAllEstablishments } from "@/lib/services/core/scope";
-import type { SupplierUsage } from "@/lib/purchasing/supplier-archive-warning";
+import { itemOrdersText, type SupplierUsage } from "@/lib/purchasing/supplier-archive-warning";
 
 /**
  * Ce qui est encore en cours chez un fournisseur, tous restaurants de la société confondus : seule une personne qui les voit
@@ -65,4 +65,31 @@ export async function supplierUsage(
     recurring: templates[0]?.n ?? 0,
     onlyHere: items[0]?.n ?? 0,
   };
+}
+
+/**
+ * Commandes en cours qui contiennent un produit, dites en une phrase ; `null` si aucune (C03-308). Tous restaurants confondus,
+ * comme pour un fournisseur : seule une personne qui les voit tous peut archiver un produit.
+ */
+export async function itemOpenOrdersText(ctx: AccessContext, itemId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.view");
+  await requireAllEstablishments(ctx, dbx);
+  const O = schema.purchaseOrders;
+  const L = schema.purchaseOrderLines;
+  const rows = await dbx
+    .select({ draft: sql<boolean>`${O.status} = 'draft'`, n: sql<number>`count(distinct ${O.id})::int` })
+    .from(L)
+    .innerJoin(O, eq(O.id, L.orderId))
+    .where(
+      and(
+        eq(O.organizationId, ctx.organizationId),
+        eq(L.itemId, itemId),
+        inArray(O.status, ["draft", "sent", "confirmed"]),
+      ),
+    )
+    .groupBy(sql`1`);
+  return itemOrdersText({
+    pending: rows.find((r) => !r.draft)?.n ?? 0,
+    drafts: rows.find((r) => r.draft)?.n ?? 0,
+  });
 }

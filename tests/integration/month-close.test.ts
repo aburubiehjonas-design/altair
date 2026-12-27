@@ -169,6 +169,10 @@ describe("RH › Fin de mois", () => {
       "sorties",
       "mois-precedent-absent",
     ]);
+    // C02-232 : ce qui reste à Max le jour de son départ. 2 mois à 2,5 j, puis 20 jours de novembre dont un d'arrêt : 1,65 j.
+    expect(v.checks.find((c) => c.key === "sorties")!.detail).toContain(
+      "Max Fictif le 20/11 (6,65 j de congés restants) : solde de tout compte",
+    );
     // Audit RH 21/12 (RH-04) : Zoé, sous contrat sans aucune heure ni absence, garde sa ligne (0 h) et elle est signalée.
     expect(v.rows.find((r) => r.employeeId === zoe)!.values.heures).toBe("0");
     expect(v.checks.find((c) => c.key === "sans-activite")!.detail).toContain("Zoé");

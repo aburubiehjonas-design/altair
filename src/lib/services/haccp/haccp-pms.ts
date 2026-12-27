@@ -384,7 +384,7 @@ export async function savePmsSettings(
             wasteNote: before.wasteNote,
           }
         : null,
-      after: { ...values, establishmentId },
+      after: values,
     });
   });
 }

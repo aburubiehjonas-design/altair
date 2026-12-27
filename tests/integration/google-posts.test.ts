@@ -241,6 +241,10 @@ describe("droits, périmètre et réglages", () => {
     delete process.env.GOOGLE_OAUTH_CLIENT_ID;
     expect((await getGooglePostSettings(A.ctx, est1)).readiness.code).toBe("api");
     process.env.GOOGLE_OAUTH_CLIENT_ID = id;
+    // C07-137 : contrôlée aussi quand aucun bouton n'est choisi.
+    await expect(
+      saveGooglePostSettings(A.ctx, est1, { ...SETTINGS, defaultCtaType: null, defaultCtaUrl: "javascript:alert(1)" }),
+    ).rejects.toThrow(/Adresse du bouton invalide/);
     await expect(saveGooglePostSettings(A.ctx, est1, { ...SETTINGS, defaultCtaUrl: "http://pas-sur" })).rejects.toThrow(
       /https/,
     );

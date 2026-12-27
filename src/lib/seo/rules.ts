@@ -412,8 +412,8 @@ export function auditChecks(a: AuditContext): AuditCheck[] {
       label: "Lien « laisser un avis »",
       ok: !!a.reviewUrl,
       weight: 1,
-      advice: "Renseignez le lien d'avis Google dans Google › Avis.",
-      href: "/reputation",
+      advice: "Renseignez le lien pour laisser un avis dans Google › Lien et QR code.",
+      href: "/reputation/lien",
     },
     {
       code: "recent_reviews",

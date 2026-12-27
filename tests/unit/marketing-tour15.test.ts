@@ -133,7 +133,7 @@ describe("réseaux sociaux", () => {
       throw refused;
     }).catch((x: unknown) => x);
     expect(e).toBeInstanceOf(MetaError);
-    expect((e as MetaError).message).toMatch(/injoignable/);
+    expect((e as MetaError).message).toMatch(/ne répond pas/);
   });
 });
 

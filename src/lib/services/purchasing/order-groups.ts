@@ -18,6 +18,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { OrderError } from "@/lib/services/purchasing/orders-commun";
 import {
   assertFranco,
+  assertNoArchivedItemUnchecked,
   confirmOrder,
   createOrder,
   francoLinesOf,
@@ -31,7 +32,7 @@ import { deleteDraftOrder } from "@/lib/services/purchasing/orders-reception";
 import { supplierCatalogUnchecked, orderLineRefs } from "@/lib/services/purchasing/orders-lecture";
 import { francoOf, francoStatus } from "@/lib/purchasing/franco";
 import { lineQuantityText, supplierComment } from "@/lib/purchasing/order-note";
-import { unpricedNote } from "@/lib/purchasing/unpriced-note";
+import { unpricedInTotal, unpricedNote } from "@/lib/purchasing/unpriced-note";
 import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
 import { customerRefFor } from "@/lib/services/purchasing/supplier-customer-refs";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -458,6 +459,11 @@ export async function sendOrderGroup(ctx: AccessContext, id: string, today: stri
     throw new OrderError("Ajoutez des produits dans au moins un établissement avant d'envoyer.");
   // Contrôles avant le premier bon : rien ne part si le groupe entier ne peut pas partir. Minimum du fournisseur vérifié sur
   // le total du groupe (une seule commande chez lui), numéro client exigé vérifié établissement par établissement.
+  if (filled.length)
+    await assertNoArchivedItemUnchecked(
+      dbx,
+      filled.map((c) => c.id),
+    );
   if (!alreadySent.length)
     await assertFranco(
       dbx,
@@ -595,6 +601,9 @@ export function groupEmailText(
       "",
     ].join("\n");
   });
+  // Un produit commandé par plusieurs établissements ne se compte qu'une fois.
+  const prices = new Map(d.orders.flatMap((o) => o.lines.map((l) => [l.line.itemId, l.line.unitPriceHt])));
+  const without = unpricedInTotal([...prices.values()]);
   return {
     subject:
       `Commande groupée ${d.group.number ?? ""} — ${orgName} — ${pluriel(d.orders.length, "établissement")} — livraison le ${date}`.replace(
@@ -611,7 +620,7 @@ export function groupEmailText(
       ...d.items.map((i) => `- ${i.name} : ${lineQuantityText(i, i.unit)}`),
       "",
       comment ? `Commentaire : ${comment}` : "",
-      `Montant estimé : ${d.totals.totalHt.toFixed().replace(".", ",")} € HT, livraison comprise.`,
+      `Montant estimé : ${d.totals.totalHt.toFixed().replace(".", ",")} € HT, livraison comprise${without ? ` (${without})` : ""}.`,
       "",
       "Cordialement,",
     ]

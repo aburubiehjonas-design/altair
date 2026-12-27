@@ -234,7 +234,9 @@ export async function importCatalogue(
     out.productsCreated += created.created;
     out.productsRepaired += created.repaired;
     // Prix du conditionnement : article du fichier de même référence et même prix unitaire.
-    const lines = created.lines.map((l) => {
+    // Produit à 0,00 dans le fichier : la fiche est créée, son prix reste inconnu et un prix déjà connu n'est pas effacé (C03-288).
+    const priced = created.lines.filter((l) => new D(l.priceHt).gt(0));
+    const lines = priced.map((l) => {
       const src = list.find((a) => (a.ref ?? null) === l.ref && new D(a.unitPriceHt).eq(l.priceHt));
       return {
         itemId: l.itemId,

@@ -15,6 +15,7 @@ import path from "node:path";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import { D } from "@/lib/finance";
 import { logged } from "@/lib/fallback";
+import { PRICE_TO_CONFIRM, isUnpriced, unpricedInTotal } from "./unpriced-note";
 
 export interface OrderPdfLine {
   name: string;
@@ -224,8 +225,9 @@ export async function renderOrderPdf(d: OrderPdfData): Promise<Uint8Array> {
     pack.forEach((t, k) => text(t, c.pack, ym - k * 10, 8, reg, MUTED));
     right(qty(l.billedQuantity), c.billed, ym, 8.5);
     text(fit(l.billedUnit, reg, 8, c.price - c.unit - 50), c.unit, ym, 8, reg, MUTED);
-    right(unitEuros(l.unitPriceHt), c.price, ym, 8.5);
-    right(euros(l.lineHt), c.total - 8, ym, 9, bold);
+    const known = !isUnpriced(l.unitPriceHt);
+    right(known ? unitEuros(l.unitPriceHt) : PRICE_TO_CONFIRM, c.price, ym, 8.5);
+    right(known ? euros(l.lineHt) : "-", c.total - 8, ym, 9, bold);
     y -= h;
   });
   page.drawLine({ start: { x: M.x, y: y + 8 }, end: { x: M.x + W, y: y + 8 }, thickness: 0.6, color: RULE });
@@ -253,6 +255,12 @@ export async function renderOrderPdf(d: OrderPdfData): Promise<Uint8Array> {
   if (d.vat && !d.vat.missing && d.vat.rates.length) {
     for (const r of d.vat.rates) totalRow(`TVA ${r.label}`, r.vat, false);
     totalRow("TOTAL TTC", d.vat.rates.reduce((a, r) => a.plus(r.vat), new D(d.totalHt)).toFixed(2), true);
+  }
+  const without = unpricedInTotal(d.lines.map((l) => l.unitPriceHt));
+  if (without) {
+    if (y < M.bottom) newPage();
+    right(`Total ${without}`, c.total - 8, y, 8, reg);
+    y -= 14;
   }
   if (d.comment?.trim()) {
     y -= 8;

@@ -92,7 +92,11 @@ export async function stockLotsUnchecked(
     .select({
       itemId: schema.purchaseOrderLines.itemId,
       quantity: schema.purchaseOrderLines.receivedQuantity,
-      price: schema.purchaseOrderLines.receivedUnitPriceHt,
+      // Commandé et reçu à 0 € : prix inconnu, le dernier prix s'applique (C03-289). Reçu à 0 € mais commandé à un prix : offert.
+      price: sql<
+        string | null
+      >`CASE WHEN ${schema.purchaseOrderLines.receivedUnitPriceHt} = 0 AND ${schema.purchaseOrderLines.unitPriceHt} = 0
+        THEN NULL ELSE ${schema.purchaseOrderLines.receivedUnitPriceHt} END`,
       date: schema.purchaseOrders.receivedDate,
     })
     .from(schema.purchaseOrderLines)

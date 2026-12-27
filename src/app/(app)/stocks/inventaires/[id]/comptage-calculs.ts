@@ -38,7 +38,8 @@ export function useCalculs({ id, rows, entries, setEntries, setTouched, byZone, 
       const t = totalOf(r);
       if (t === null) continue;
       if (!r.unitPrice) {
-        noPrice += 1;
+        // Compté à 0 : aucun prix à chercher, il reste compté (C03-297).
+        if (t.gt(0)) noPrice += 1;
         continue;
       }
       const v = t.times(r.unitPrice);
@@ -49,7 +50,7 @@ export function useCalculs({ id, rows, entries, setEntries, setTouched, byZone, 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- totalOf lit rows et entries, déjà listés
   }, [rows, entries]);
   const clearUnpriced = () => {
-    const ids = rows.filter((r) => !r.unitPrice && totalOf(r) !== null).map((r) => r.itemId);
+    const ids = rows.filter((r) => !r.unitPrice && totalOf(r)?.gt(0)).map((r) => r.itemId);
     if (!ids.length) return;
     setTouched((t) => new Set([...t, ...ids]));
     const emptied = Object.fromEntries(ids.map((i) => [i, EMPTY_ENTRY]));

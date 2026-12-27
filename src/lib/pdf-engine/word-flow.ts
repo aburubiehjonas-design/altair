@@ -88,6 +88,9 @@ function numbered(rows: Piece[], ranks: number[], total: number): { words: Place
   return known ? { words, shift } : null;
 }
 
+/** En-tête ou pied trouvé. `other` : celui des pages de rang opposé, dans un document relié (pages paires et impaires). */
+type Found = Band & { cover: boolean; other?: Band };
+
 /**
  * En-tête (`top`) ou pied (`bottom`) commun aux pages, retiré de chacune ; null s'il n'y en a pas. La première page peut ne
  * pas l'avoir (couverture). `first` : rang de la première page dans le document, `total` : son nombre de pages. Par
@@ -99,7 +102,7 @@ export function* takeBand(
   edge: Edge,
   first: number,
   total: number,
-): Morceaux<(Band & { cover: boolean }) | null> {
+): Morceaux<Found | null> {
   const tired = compteur();
   const all: Piece[][] = [];
   for (const page of pages) {
@@ -107,14 +110,20 @@ export function* takeBand(
     all.push(pieces);
     if (tired(costOf(pieces))) yield;
   }
-  for (const start of pages.length > 2 ? [0, 1] : [0]) {
-    const used = pages.slice(start);
+  /** Bande commune aux pages `start`, `start + step`… */
+  const find = function* (start: number, step: number) {
+    const each = <T>(list: T[]) => list.filter((_, i) => i >= start && (i - start) % step === 0);
+    const used = each(pages);
     if (used.length < 2) return null;
-    const band = yield* bandOf(used, all.slice(start), rulesAt(start), edge, first + start, total);
-    if (!band) continue;
-    for (const [i, pieces] of band.taken.entries()) {
-      if (tired(costOf(all[start + i]!))) yield;
-      const page = used[i]!;
+    const band = yield* bandOf(used, each(all), rulesAt(start), edge, first + start, total, step);
+    return band && { ...band, from: start, step };
+  };
+  type Side = NonNullable<ReturnType<typeof find> extends Generator<unknown, infer R> ? R : never>;
+  const take = function* (band: Side): Morceaux<Band> {
+    for (const [n, pieces] of band.taken.entries()) {
+      const i = band.from + n * band.step;
+      if (tired(costOf(all[i]!))) yield;
+      const page = pages[i]!;
       const words = new Set(pieces.flatMap((p) => p.words));
       const images = new Set(pieces.map((p) => p.image));
       page.images = page.images.filter((m) => !images.has(m));
@@ -123,9 +132,48 @@ export function* takeBand(
         .filter((b) => b.length);
       page.panels = page.panels?.filter((f) => (edge === "top" ? f.y0 >= band.y1 : f.y1 <= band.y0));
     }
-    return { page: band.page, from: start, y0: band.y0, y1: band.y1, shift: band.shift, cover: start > 0 };
+    return { page: band.page, from: band.from, y0: band.y0, y1: band.y1, shift: band.shift };
+  };
+  const starts = pages.length > 2 ? [0, 1] : [0];
+  for (const start of starts) {
+    const band = yield* find(start, 1);
+    if (band) return { ...(yield* take(band)), cover: start > 0 };
+  }
+  // Document relié : le numéro est au bord extérieur, à gauche d'une page et à droite de la suivante.
+  for (const start of starts) {
+    if (pages.length - start < 4) break;
+    const [one, two] = [yield* find(start, 2), yield* find(start + 1, 2)];
+    if (!one || !two || one.shift !== two.shift) continue;
+    return { ...(yield* take(one)), cover: start > 0, other: yield* take(two) };
   }
   return null;
+}
+
+/**
+ * Bas d'un document d'une seule page (adresse, SIRET, logo), écrit à part tout en bas : c'est son pied, retiré de la page.
+ * Posé dans le texte, il était le premier à passer sur une page de plus.
+ */
+export function loneFoot(page: WordPage): Found | null {
+  const pieces = piecesOf(page).sort((a, b) => b.y1 - a.y1);
+  // Du bas vers le haut, jusqu'au dernier vrai blanc : ce qui touche le texte ou le tableau d'au-dessus y reste.
+  let [count, top, y0] = [0, Infinity, Infinity];
+  for (const [i, p] of pieces.entries()) {
+    if (top - p.y1 >= 6) [count, y0] = [i, top];
+    top = Math.min(top, p.y0);
+    if (top < 0.88 * page.h || i > MOST_PIECES) break;
+  }
+  const foot = pieces.slice(0, count);
+  if (!count || page.panels?.some((f) => f.y1 > y0 - 2)) return null;
+  const words = new Set(foot.flatMap((p) => p.words));
+  const images = new Set(foot.map((p) => p.image));
+  const only = (own: boolean) =>
+    page.blocks
+      .map((b) => b.map((l) => l.filter((w) => words.has(w) === own)).filter((l) => l.length))
+      .filter((b) => b.length);
+  const band = { ...page, blocks: only(true), images: page.images.filter((m) => images.has(m)), panels: [] };
+  page.blocks = only(false);
+  page.images = page.images.filter((m) => !images.has(m));
+  return { page: band, from: 0, y0, y1: Math.max(...foot.map((p) => p.y1)), shift: null, cover: false };
 }
 
 function* bandOf(
@@ -135,11 +183,12 @@ function* bandOf(
   edge: Edge,
   first: number,
   total: number,
+  step: number,
 ): Morceaux<(Omit<Band, "from"> & { taken: Piece[][] }) | null> {
   const tired = compteur();
   const page = pages[0]!;
   const order = [...all[0]!].sort((a, b) => (edge === "top" ? a.y0 - b.y0 : b.y1 - a.y1));
-  const ranks = pages.map((_, i) => first + i);
+  const ranks = pages.map((_, i) => first + i * step);
   const usual = middling(page.blocks.flat(2).map((w) => w.y1 - w.y0));
   const reach = (p: Piece) => (edge === "top" ? p.y1 : page.h - p.y0);
   let shift: number | null = null;
@@ -232,7 +281,7 @@ function joinedPara(a: Para, b: Para, own: boolean): Para | null {
 }
 
 const rowText = (t: Table, r: number) =>
-  t.rows[r]?.cells.map((c) => c.content.map((x) => (x.kind === "para" ? textOf(x) : "image")).join("\n")).join("\t");
+  t.rows[r]?.cells.map((c) => c.content.map((x) => (x.kind === "para" ? textOf(x) : x.kind)).join("\n")).join("\t");
 
 /** Le tableau continue : mêmes colonnes. Ses titres, répétés en haut de la page suivante, le sont ensuite par Word. */
 function joinedTable(a: Table, b: Table, own: boolean): Table | null {
@@ -248,7 +297,13 @@ function joinedTable(a: Table, b: Table, own: boolean): Table | null {
   return one;
 }
 
-const heightOf = (it: Item) => (it.kind === "para" ? it.line : it.kind === "image" ? it.h : (it.rows[0]?.height ?? 0));
+/** Colonnes côte à côte : leur grande ligne se coupe, elle n'a pas à tenir entière. */
+const heightOf = (it: Item) =>
+  it.kind === "para"
+    ? it.line
+    : it.kind === "image"
+      ? it.h
+      : Math.min(it.rows[0]?.height ?? 0, it.borders || it.rows.length > 1 ? Infinity : 24);
 
 /**
  * Pages à la suite réunies quand la coupure venait seulement de la fin du papier : phrase ou tableau qui continue, ou suite
@@ -287,7 +342,7 @@ export function flowPages(pages: Item[][], ends: number[], h: number): { pages: 
       grown.add(one);
       here[here.length - 1] = one;
       append(here, next, 1);
-    } else if (room < heightOf(b) * (b.kind !== "para" ? 1 : b.title ? 2.5 : 2)) {
+    } else if (b.kind !== "image" && room < heightOf(b) * (b.kind !== "para" ? 1 : b.title ? 2.5 : 2)) {
       const before = b.kind === "para" ? Math.max(b.before, b.title ? usual.title : usual.text) : b.before;
       here.push({ ...b, before });
       append(here, next, 1);
@@ -298,4 +353,29 @@ export function flowPages(pages: Item[][], ends: number[], h: number): { pages: 
     joined++;
   }
   return { pages: out, joined };
+}
+
+/**
+ * Garde `wanted` points libres en bas d'une page où il n'en reste que `room` : les espaces entre éléments, tous un peu
+ * réduits, absorbent les traits d'un tableau ou une ligne de plus. Sans cela, le pied passait seul sur une page de plus.
+ */
+export function spareRoom(items: Item[], room: number, wanted: number) {
+  let need = wanted - Math.max(0, room);
+  if (need <= 0) return;
+  // Colonnes côte à côte : chacune se resserre pour son compte.
+  const beside = items.flatMap((x) =>
+    x.kind === "table" && !x.borders && x.rows.length === 1 && x.rows[0]!.height > 60 ? [x.rows[0]!] : [],
+  );
+  const inner = items.slice(1);
+  const total = inner.reduce((n, x) => n + x.before, 0);
+  const tall = beside.reduce((n, r) => n + r.height, 0);
+  const own = (need * tall) / (tall + total || 1);
+  for (const r of beside) {
+    const cut = Math.min(0.15 * r.height, (own * r.height) / tall);
+    for (const c of r.cells) spareRoom(c.content, 0, cut);
+    r.height -= cut;
+  }
+  need -= own;
+  const share = total ? 1 - Math.min(0.5, need / total) : 1;
+  for (const x of inner) x.before *= share;
 }
