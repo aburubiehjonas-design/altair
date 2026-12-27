@@ -9,6 +9,7 @@ import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { assertNotAssistance, lecteurReel } from "@/lib/services/core/assistance-guard";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { myEmployee } from "@/lib/services/team/my-employee";
+import { tellSentFileRemoved } from "@/lib/services/team/alertes-salarie";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { membersWith, reachedSomeone } from "@/lib/services/core/notification-commun";
 import { jourParis } from "@/lib/format/date-heure";
@@ -435,7 +436,7 @@ export async function deleteEmployeeFile(ctx: AccessContext, fileId: string, dbx
   assertPermission(ctx, "team.manage");
   if (!isUuid(fileId)) throw new SpaceError("Fichier introuvable.", { code: "introuvable" });
   const [f] = await dbx
-    .select({ ...fileColumns, est: schema.employees.establishmentId })
+    .select({ ...fileColumns, sha256: schema.employeeFiles.sha256, est: schema.employees.establishmentId })
     .from(schema.employeeFiles)
     .innerJoin(schema.employees, eq(schema.employees.id, schema.employeeFiles.employeeId))
     .where(and(eq(schema.employeeFiles.id, fileId), eq(schema.employeeFiles.organizationId, ctx.organizationId)));
@@ -453,5 +454,6 @@ export async function deleteEmployeeFile(ctx: AccessContext, fileId: string, dbx
       entityId: f.employeeId,
       before: { fileId, category: f.category, title: f.title },
     });
+    await tellSentFileRemoved(tx, ctx, f);
   });
 }
