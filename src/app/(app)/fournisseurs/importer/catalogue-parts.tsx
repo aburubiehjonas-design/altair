@@ -201,7 +201,9 @@ export function CatalogueTable({
               <td className="px-3 py-2 text-xs" data-catalogue-planning>
                 <Planning planning={s.planning} />
               </td>
-              <td className="px-3 py-2 text-right tabular-nums">{eur(s.minOrderHt)}</td>
+              <td className="px-3 py-2 text-right tabular-nums">
+                {s.minOrderHt ? eur(s.minOrderHt) : (s.minimumText ?? eur(null))}
+              </td>
               <td className="px-3 py-2 text-right tabular-nums">{eur(s.deliveryFeeHt)}</td>
               <td className="px-3 py-2 text-right tabular-nums">{s.articles}</td>
             </tr>

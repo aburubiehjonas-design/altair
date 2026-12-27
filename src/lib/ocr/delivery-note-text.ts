@@ -8,7 +8,7 @@
  * Les totaux, la TVA, les en-têtes et les lignes sans rapport avec la commande sont écartés.
  */
 import { D } from "@/lib/finance/decimal";
-import { MATCH_THRESHOLD, labelIndex, labelSimilarity, normalizeLabel } from "@/lib/finance/document-match";
+import { MATCH_THRESHOLD, knownUnit, labelIndex, labelSimilarity, normalizeLabel } from "@/lib/finance/document-match";
 
 export interface TextNoteLine {
   label: string;
@@ -95,6 +95,14 @@ const UNIT_WORDS = new Set([
   "sachet",
   "sachets",
 ]);
+/**
+ * Mot d'unité écrit sur un bon, y compris ceux que le reste de l'application connaît (« btls », « plt », « paquets ») : sans lui,
+ * « 2 plt » de trente œufs se lisait 2 œufs (C03-368).
+ */
+const isUnitWord = (w: string) => UNIT_WORDS.has(w) || OTHER_UNITS.has(w) || knownUnit(w) !== null;
+const OTHER_UNITS = new Set(["dz", "douz", "douzaine", "douzaines"]);
+/** Ligne de reprise (« Tomate   -2   2,40   -4,80 ») : ni livrée ni à compter. */
+const TAKEN_BACK = /\s-\s?\d[\d.,]*\s(?:.*\s)?-\s?\d[\d\s.]*,\d{2}\s?€?$/;
 /** Nombre, éventuellement suivi d'un « % » (fait partie du nom) ou d'un mot d'unité, collé ou non (« 90L », « 3 fûts »). */
 const NUM_UNIT =
   /(?<![\w,.])(\d{1,3}(?:[  .]\d{3})+(?:,\d{1,4})?|\d+(?:[.,]\d{1,4})?)(?:\s?([a-zA-Zéèêûô]{1,10})\b|(\s?%))?(?![\d])/g;
@@ -206,7 +214,7 @@ function readProductLine(
   if (digits) {
     const after = rest.slice(digits[0].length);
     const useful = [...after.matchAll(NUM_UNIT)].some(
-      (m) => !m[3] && (hasCents(m[1]!) || (m[2] && UNIT_WORDS.has(normalizeLabel(m[2])))),
+      (m) => !m[3] && (hasCents(m[1]!) || (m[2] && isUnitWord(normalizeLabel(m[2])))),
     );
     if (useful) {
       reference = digits[1]!;
@@ -218,7 +226,7 @@ function readProductLine(
   // Quantité en tête mal lue (« 4) », « l] ») : écartée, elle se retrouve par montant ÷ prix.
   rest = rest.replace(/^[\dIl]{1,3}[)\]}]\s+/, "");
   const leadUnit = rest.match(/^([A-Za-zÀ-ÿ]{1,10})\t(?=.*[A-Za-zÀ-ÿ]{3})/);
-  const firstUnit = leadUnit && UNIT_WORDS.has(normalizeLabel(leadUnit[1]!)) ? leadUnit[1]! : null;
+  const firstUnit = leadUnit && isUnitWord(normalizeLabel(leadUnit[1]!)) ? leadUnit[1]! : null;
   if (firstUnit) rest = rest.slice(leadUnit![0].length);
   // Quantité en tête (« 10 Salade batavia 1,20 12,00 ») : lue seulement si quantité × prix = montant.
   const lead = rest.match(
@@ -227,7 +235,7 @@ function readProductLine(
   if (lead && /[a-zà-ÿ]{3}/i.test(lead[3]!) && hasCents(lead[4]!) && hasCents(lead[5]!)) {
     const [q0, p0, m0] = [toDec(lead[1]!), toDec(lead[4]!), toDec(lead[5]!)];
     if (q0?.gt(0) && p0?.gt(0) && m0 && near(q0.times(p0), m0)) {
-      const u = lead[2] && UNIT_WORDS.has(normalizeLabel(lead[2])) ? lead[2] : null;
+      const u = lead[2] && isUnitWord(normalizeLabel(lead[2])) ? lead[2] : null;
       return {
         deduced: false,
         line: {
@@ -261,7 +269,7 @@ function readProductLine(
       continue;
     }
     const w = m[2] ? normalizeLabel(m[2]) : "";
-    const unit = w && UNIT_WORDS.has(w) ? m[2]! : null;
+    const unit = w && isUnitWord(w) ? m[2]! : null;
     all.push({
       raw: m[1]!,
       v,
@@ -289,7 +297,9 @@ function readProductLine(
     for (let j = k - 1; j >= 1; j--)
       for (let i = j - 1; i >= 0; i--) {
         if (--left.tries < 0) break outer;
-        if (!nums[i]!.v.gt(0) || !priced(j, k)) continue;
+        // « 2   0   12,00   0,00 » : deux commandés, aucun livré. Le zéro est la quantité, pas le prix (C03-368).
+        const none = nums[i]!.v.isZero() && !isMoney(nums[i]!.raw) && nums[j]!.v.gt(0) && nums[k]!.v.isZero();
+        if ((!nums[i]!.v.gt(0) && !none) || !priced(j, k)) continue;
         // Trois décimales au bout de la ligne : un poids, jamais un montant (« cat 1   5,000   5,000 kg » n'est pas 1 × 5 €).
         if (/,\d{3}$/.test(nums[k]!.raw) || (/,\d{3}$/.test(nums[j]!.raw) && nums[k]!.measure)) continue;
         const gross = nums[i]!.v.times(nums[j]!.v);
@@ -378,6 +388,8 @@ function readProductLine(
   if (!/[a-zà-ÿ]{3}/i.test(label)) return null;
   const unit = nums[qi]!.unit ?? firstUnit;
   const s = (v: string | null) => (v === null ? null : toDec(v)!.toString());
+  if (TAKEN_BACK.test(line))
+    return { line: { label, reference, quantity: null, unit, unitPriceHt: null, lineHt: null }, deduced: false };
   return { line: { label, reference, quantity: s(q), unit, unitPriceHt: s(pu), lineHt: s(total) }, deduced };
 }
 
