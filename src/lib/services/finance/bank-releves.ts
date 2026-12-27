@@ -3,6 +3,7 @@ import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { Money, addDays } from "@/lib/finance";
 import { invoicesByAmount, matchScore, categorize } from "@/lib/bank/rules";
+import { quotesNumber } from "@/lib/bank/names";
 import { parseStatement } from "@/lib/bank/statement";
 import { souffleur } from "@/lib/web/souffleur";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -128,6 +129,14 @@ export async function importStatement(
     const invoices = likely.length ? await openInvoices(tx as unknown as DB, ctx, account.establishmentId) : [];
     const invoicesFor = invoicesByAmount(invoices);
     const values: (typeof schema.bankTransactions.$inferInsert)[] = [];
+    // Un libellé qui dit le numéro d'une facture la prend avant tout autre du même montant (C19-322).
+    const quoted = new Map<(typeof fresh)[number], string>();
+    for (const r of fresh) {
+      const said = invoicesFor(r.amount).filter((inv) => !used.has(inv.id) && quotesNumber(r.label, inv.invoiceNumber));
+      if (said.length !== 1 || matchScore(r, said[0]!) < 80) continue;
+      quoted.set(r, said[0]!.id);
+      used.add(said[0]!.id);
+    }
     for (const r of fresh) {
       await souffle();
       let category = categorize(r.label, r.amount, rules);
@@ -137,7 +146,7 @@ export async function importStatement(
         .filter((inv) => !used.has(inv.id))
         .map((inv) => ({ inv, s: matchScore(r, inv) }))
         .filter((c) => c.s >= 80);
-      const invoiceId = cands.length === 1 ? cands[0]!.inv.id : null;
+      const invoiceId = quoted.get(r) ?? (cands.length === 1 ? cands[0]!.inv.id : null);
       if (invoiceId) {
         used.add(invoiceId);
         category = "fournisseurs";

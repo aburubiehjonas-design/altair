@@ -4,6 +4,7 @@
  */
 import { Money } from "@/lib/finance";
 import { addDays } from "@/lib/reservations/rules";
+import { namesParty, quotesNumber } from "./names";
 
 export const BANK_CATEGORIES = [
   { code: "ventes_cb", label: "Encaissements carte", dir: "in" },
@@ -106,11 +107,18 @@ export function invoicesByAmount<T extends { totalTtc: string; kind: string }>(
 
 /**
  * Note de rapprochement opération ↔ facture fournisseur (0 à 100) : montant exact obligatoire (TTC, signe inclus),
- * puis proximité de la date (échéance ou date de facture) et nom du fournisseur dans le libellé.
+ * puis proximité de la date (échéance ou date de facture) et nom du fournisseur ou numéro de la facture dans le libellé.
  */
 export function matchScore(
   tx: { amount: string; bookingDate: string; label: string },
-  inv: { totalTtc: string; kind: string; invoiceDate: string; dueDate: string | null; supplier: string },
+  inv: {
+    totalTtc: string;
+    kind: string;
+    invoiceDate: string;
+    dueDate: string | null;
+    supplier: string;
+    invoiceNumber?: string;
+  },
 ): number {
   if (!Money.of(tx.amount).round().equals(expectedAmount(inv))) return 0;
   const target = inv.dueDate ?? inv.invoiceDate;
@@ -120,10 +128,7 @@ export function matchScore(
   if (days <= 3) score += 20;
   else if (days <= 15) score += 10;
   else if (days > 90) score -= 20;
-  const words = fold(inv.supplier)
-    .split(/[^a-z0-9]+/)
-    .filter((w) => w.length >= 3 && !["sas", "sarl", "sa", "eurl", "the", "les", "des"].includes(w));
-  if (words.some((w) => fold(tx.label).includes(w))) score += 30;
+  if (namesParty(tx.label, inv.supplier) || quotesNumber(tx.label, inv.invoiceNumber ?? null)) score += 30;
   return Math.max(1, Math.min(100, score));
 }
 
