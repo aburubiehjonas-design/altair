@@ -153,7 +153,8 @@ describe("Résultat opérationnel estimé", () => {
     expect(r.operatingResult.warnings[0]).toContain("Aucune charge connue");
     expect(r.foodCostRatio.value).toBeNull();
     expect(r.foodCostRatio.status).toBe("missing");
-    expect(r.operatingResult.warnings.join(" ")).toMatch(/surestimé/);
+    // Sans aucun résultat estimé, rien ne peut être dit « surestimé » (C19-360).
+    expect(r.operatingResult.warnings.join(" ")).not.toMatch(/surestimé/);
   });
 
   it("ignore les ventes et charges hors période", () => {

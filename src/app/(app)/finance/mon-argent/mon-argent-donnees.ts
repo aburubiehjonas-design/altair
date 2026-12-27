@@ -78,10 +78,11 @@ export async function myMoneyPageData(
       : null;
   const brief = cur ? briefOf(cur, started ? undefined : y1, afterTax?.cur ?? null) : [];
   if (brief.length && started) brief.push(`En ${y1!.label}, ${started.charAt(0).toLowerCase()}${started.slice(1)}`);
-  if (brief.length && unknown.length) brief.push(missingCostsText(unknown));
+  const estime = !!b && b.total.line.profitBeforeTax.value !== null;
+  if (brief.length && unknown.length) brief.push(missingCostsText(unknown, estime));
   // C19-292 : un coût jamais noté, ni cette année ni la précédente, est dit aussi.
   const uncounted = b ? uncountedCosts(b.total.line, b.total.compare?.line) : [];
-  if (brief.length && uncounted.length) brief.push(uncountedCostsText(uncounted));
+  if (brief.length && uncounted.length) brief.push(uncountedCostsText(uncounted, estime));
   // C-02 (audit 21/12) : achats bien plus bas que d'habitude = factures sans doute pas encore arrivées.
   const amt = (y: typeof cur, k: string) => y?.cards.find((c) => c.key === k)?.amount.value ?? null;
   const gap =
