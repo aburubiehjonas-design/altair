@@ -2,13 +2,14 @@
  * Contrôles qualité par plat (v0.162) : au passe, le chef ou un cuisinier pèse l'assiette, juge le dressage (photo
  * facultative) et ALTAIR dit tout seul si la portion respecte le poids de la fiche technique (tolérance de 5 % par défaut).
  * - Saisie : haccp.record (comptes cuisine et tablette HACCP compris) ; cibles par plat : recipes.manage.
- * - Jamais modifié ni supprimé ; la cible est recopiée au moment du contrôle (la fiche peut changer ensuite).
+ * - Jamais modifié ni supprimé, seulement annulé avec un motif (haccp.manage) ; la cible est recopiée au moment du contrôle (la fiche peut changer ensuite).
  */
 import { and, desc, eq, isNull, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { checkConform, weightVerdict } from "@/lib/quality/dish";
+import { motifSaisi } from "@/lib/format/motif";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { proofPhoto } from "@/lib/services/haccp/photo-proof";
@@ -109,6 +110,37 @@ export async function recordDishCheck(
   });
 }
 
+/** C01-360 : une assiette mal saisie faussait la régularité du plat pendant 30 jours. Elle reste visible avec le motif. */
+export async function cancelDishCheck(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.manage");
+  const why = motifSaisi(reason);
+  if (why.length < 3) throw new QualityError("Indiquez le motif de l'annulation.");
+  if (!isUuid(id)) throw new QualityError("Contrôle introuvable.", { code: "introuvable" });
+  const q = schema.dishQualityChecks;
+  const [row] = await dbx
+    .select({ establishmentId: q.establishmentId })
+    .from(q)
+    .where(and(eq(q.id, id), eq(q.organizationId, ctx.organizationId)));
+  if (!row) throw new QualityError("Contrôle introuvable.", { code: "introuvable" });
+  await requireEstablishment(ctx, row.establishmentId, dbx);
+  await dbx.transaction(async (tx) => {
+    const [done] = await tx
+      .update(q)
+      .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) })
+      .where(and(eq(q.id, id), eq(q.organizationId, ctx.organizationId), isNull(q.cancelledAt)))
+      .returning({ id: q.id });
+    if (!done) throw new QualityError("Contrôle déjà annulé.");
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "dish_quality.cancel",
+      entityType: "dish_quality_check",
+      entityId: id,
+      after: { reason: why },
+    });
+  });
+}
+
 /** Contrôles d'une période (jours de Paris inclus), les plus récents d'abord. */
 export async function listDishChecks(
   ctx: AccessContext,
@@ -138,6 +170,8 @@ export async function listDishChecks(
         conform: q.conform,
         comment: q.comment,
         hasPhoto: sql<boolean>`${q.photo} IS NOT NULL`,
+        cancelledAt: q.cancelledAt,
+        cancelReason: q.cancelReason,
       })
       .from(q)
       .innerJoin(r, eq(r.id, q.recipeId))
@@ -155,7 +189,7 @@ export async function listDishChecks(
   );
 }
 
-/** Par plat sur la période : nombre de contrôles, conformes, portions trop légères ou trop lourdes, écart moyen (g, entier). */
+/** Par plat sur la période, contrôles annulés exclus : nombre de contrôles, conformes, portions trop légères ou trop lourdes, écart moyen (g, entier). */
 export function dishStats(checks: Awaited<ReturnType<typeof listDishChecks>>) {
   const by = new Map<
     string,
@@ -172,6 +206,7 @@ export function dishStats(checks: Awaited<ReturnType<typeof listDishChecks>>) {
     }
   >();
   for (const c of checks) {
+    if (c.cancelledAt) continue;
     const s = by.get(c.recipeId) ?? {
       recipeId: c.recipeId,
       recipeName: c.recipeName,

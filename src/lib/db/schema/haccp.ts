@@ -2230,7 +2230,7 @@ export const accidentRecords = pgTable(
   ],
 );
 
-/** Contrôle qualité d'un plat au passe (v0.162) : grammage pesé, dressage, photo. Jamais modifié ni supprimé. */
+/** Contrôle qualité d'un plat au passe (v0.162) : grammage pesé, dressage, photo. Jamais modifié ni supprimé, seulement annulé. */
 export const dishQualityChecks = pgTable(
   "dish_quality_checks",
   {
@@ -2258,11 +2258,20 @@ export const dishQualityChecks = pgTable(
     comment: text("comment"),
     photo: bytea("photo"),
     photoMime: text("photo_mime"),
+    /** Saisie erronée (C01-360) : la ligne reste visible avec son motif et ne compte plus. */
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancelledBy: uuid("cancelled_by").references(() => users.id),
+    cancelReason: text("cancel_reason"),
     createdAt: createdAt(),
   },
   (t) => [
     index("dish_quality_checks_est_idx").on(t.organizationId, t.establishmentId, t.checkedAt),
     index("dish_quality_checks_recipe_idx").on(t.recipeId, t.checkedAt),
+    index("dish_quality_checks_cancelled_by_fkx").on(t.cancelledBy),
+    check(
+      "dish_quality_checks_cancel_ck",
+      sql`${t.cancelledAt} IS NULL OR (${t.cancelledBy} IS NOT NULL AND ${t.cancelReason} IS NOT NULL)`,
+    ),
     check(
       "dish_quality_checks_weight_ck",
       sql`(${t.weightG} IS NULL OR ${t.weightG} BETWEEN 1 AND 20000) AND (${t.targetWeightG} IS NULL OR ${t.targetWeightG} BETWEEN 1 AND 20000)`,

@@ -29,7 +29,8 @@ import {
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { fmtDateTime } from "@/lib/format/date-heure";
-import { recordDishCheckAction } from "./actions";
+import { CancelForm } from "../cancel-form";
+import { cancelDishCheckAction, recordDishCheckAction } from "./actions";
 import { DishTargets } from "./dish-targets";
 import { pluriel } from "@/lib/format/pluriel";
 import { PhoneFold } from "@/components/ui/phone-fold";
@@ -60,7 +61,10 @@ export default async function QualitePage({
     ? await Promise.all([dishTargets(s.ctx), listDishChecks(s.ctx, est.id, from, today)])
     : [[], []];
   const stats = dishStats(checks);
-  const todayChecks = checks.filter((c) => serviceDay(c.checkedAt) === serviceDay(new Date()));
+  const active = checks.filter((c) => !c.cancelledAt);
+  const cancelled = checks.length - active.length;
+  const canCancel = hasPermission(s.ctx, "haccp.manage");
+  const todayChecks = active.filter((c) => serviceDay(c.checkedAt) === serviceDay(new Date()));
   return (
     <>
       <PageHeader
@@ -197,7 +201,7 @@ export default async function QualitePage({
           <div className="min-w-0 space-y-6">
             <Card>
               <CardTitle
-                hint={`${pluriel(checks.length, "contrôle")} en 30 jours, ${pluriel(checks.filter((c) => c.conform).length, "conforme")}. Les plats les moins réguliers d'abord.`}
+                hint={`${pluriel(active.length, "contrôle")} en 30 jours, ${pluriel(active.filter((c) => c.conform).length, "conforme")}${cancelled ? `, ${pluriel(cancelled, "annulé")}` : ""}. Les plats les moins réguliers d'abord.`}
               >
                 Régularité par plat
               </CardTitle>
@@ -291,7 +295,10 @@ export default async function QualitePage({
                       rows={checks.slice(0, 100).map((c) => {
                         const w = weightVerdict(c.weightG, c.targetWeightG, c.tolerancePct);
                         return (
-                          <li key={c.id} className="flex flex-wrap items-start justify-between gap-2 py-2">
+                          <li
+                            key={c.id}
+                            className={`flex flex-wrap items-start justify-between gap-2 py-2 ${c.cancelledAt ? "ligne-annulee" : ""}`}
+                          >
                             <div className="min-w-0">
                               <p className="font-medium">
                                 {c.recipeName}{" "}
@@ -311,8 +318,13 @@ export default async function QualitePage({
                                 {c.temperatureOk === false ? " · température non conforme" : ""}
                               </p>
                               {c.comment && <p className="text-xs text-muted">{c.comment}</p>}
+                              {c.cancelledAt && (
+                                <p className="mt-1 text-xs">
+                                  <Badge>Annulé</Badge> {c.cancelReason}
+                                </p>
+                              )}
                             </div>
-                            <div className="flex items-center gap-2">
+                            <div className="ml-auto flex items-center gap-2">
                               {c.hasPhoto && (
                                 <a href={`/haccp/qualite/photo?id=${c.id}`} target="_blank" rel="noreferrer">
                                   <Img
@@ -325,6 +337,13 @@ export default async function QualitePage({
                               <Badge tone={c.conform ? "success" : "danger"}>
                                 {c.conform ? "Conforme" : "Non conforme"}
                               </Badge>
+                              {canCancel && !c.cancelledAt && (
+                                <CancelForm
+                                  id={c.id}
+                                  action={cancelDishCheckAction}
+                                  quoi={`${c.recipeName}, ${fmtDateTime(c.checkedAt)}`}
+                                />
+                              )}
                             </div>
                           </li>
                         );
