@@ -21,6 +21,13 @@ import { recipePhotos } from "@/lib/services/marketing/media";
 
 export const metadata: Metadata = { title: "Fiches techniques" };
 const pct = (d: { toString(): string }) => `${d.toString().replace(".", ",").replace(/^-/, "−")} %`;
+const missingText = (prices: number, units: number) =>
+  [
+    prices > 0 && `${prices} prix manquant${prices > 1 ? "s" : ""}`,
+    units > 0 && `${units} unité${units > 1 ? "s" : ""} à corriger`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 const NONE = "sans";
 
 type Row = Awaited<ReturnType<typeof listRecipes>>[number];
@@ -32,7 +39,7 @@ const viewOf = ({ recipe: r, cost, lines, allergens }: Row, photo: string | null
   name: r.name,
   photo,
   fallback: dishImage(r.name),
-  missingPrices: cost.missingPrices,
+  missing: missingText(cost.missingPrices, cost.unconvertible),
   cost: cost.costPerPortion ? formatEUR(cost.costPerPortion) : null,
   price: r.sellingPriceTtc ? formatEUR(Money.of(r.sellingPriceTtc)) : null,
   foodCost: cost.foodCostPct ? { text: pct(cost.foodCostPct), high: cost.foodCostPct.gte(FOOD_COST_ALERT_PCT) } : null,
@@ -251,8 +258,8 @@ export default async function MenusPage({
                   }}
                 />
                 <p className="mt-3 text-xs text-muted">
-                  Source : dernières factures d&apos;achat validées · statut : estimation de gestion · seuil
-                  d&apos;alerte coût nourriture : {pct(FOOD_COST_ALERT_PCT)} du prix HT.
+                  Source : derniers prix connus (facture, réception ou catalogue) · statut : estimation de gestion ·
+                  seuil d&apos;alerte coût nourriture : {pct(FOOD_COST_ALERT_PCT)} du prix HT.
                 </p>
               </div>
             )}

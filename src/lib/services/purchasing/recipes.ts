@@ -689,6 +689,8 @@ export type RecipeLineView = {
   allergens: RecipeAllergens;
   /** Produit ou préparation archivé : la fiche garde son dernier coût, mais il n'est plus proposé à la commande. */
   archived: boolean;
+  /** Pourquoi la quantité ne se convertit plus dans l'unité d'achat (contenance retirée, unité changée) ; null = tout va bien. */
+  issue: string | null;
 };
 
 /**
@@ -797,6 +799,7 @@ async function costRecipes(ctx: AccessContext, wanted: RecipeRow[], dbx: DB) {
     const lines: RecipeLineView[] = own.map((l) => {
       if (l.itemId) {
         const it = itemsById.get(l.itemId);
+        const issue = it ? conversionIssue(l.unit, it.unit, resolveItemContent(it)) : null;
         return {
           line: l,
           kind: "item",
@@ -805,6 +808,7 @@ async function costRecipes(ctx: AccessContext, wanted: RecipeRow[], dbx: DB) {
           price: prices.get(l.itemId) ?? null,
           allergens: itemAllergens(it),
           archived: !!it?.archivedAt,
+          issue: issue && conversionIssueMessage(issue, it!.name, it!.unit, l.unit),
         };
       }
       const sub = recipesById.get(l.subRecipeId!)?.recipe;
@@ -816,6 +820,7 @@ async function costRecipes(ctx: AccessContext, wanted: RecipeRow[], dbx: DB) {
         price: null,
         allergens: allergensOf(l.subRecipeId!),
         archived: !!sub?.archivedAt,
+        issue: null,
       };
     });
     const cost = costs.get(r.id)!;
