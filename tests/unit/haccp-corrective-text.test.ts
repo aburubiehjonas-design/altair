@@ -4,6 +4,7 @@ import {
   correctiveTextProblem,
   IMMEDIATE_ACTIONS,
   isImmediateAction,
+  proposalValidated,
   splitSteps,
 } from "@/lib/haccp/corrective-text";
 import { reminderStep } from "@/lib/services/haccp/haccp-corrective";
@@ -47,4 +48,15 @@ describe("consignes numérotées lisibles (C01-037)", () => {
     "ne coupe jamais un texte ordinaire : « %s »",
     (t) => expect(splitSteps(t)).toEqual({ intro: t, steps: [] }),
   );
+});
+
+describe("action proposée et validée (C01-324)", () => {
+  const gap = { immediateAction: "jetes", proposedAction: "4 barquettes au bac", actionTaken: null };
+  it("seule la clôture avec les mots du salarié lui est attribuée", () => {
+    expect(proposalValidated({ ...gap, actionTaken: "Produits jetés : 4 barquettes au bac" })).toBe(true);
+    expect(proposalValidated({ ...gap, immediateAction: null, actionTaken: "4 barquettes au bac" })).toBe(true);
+    expect(proposalValidated({ ...gap, actionTaken: "Enregistrement annulé : mauvais frigo" })).toBe(false);
+    expect(proposalValidated({ ...gap, proposedAction: null, actionTaken: "Porte refermée" })).toBe(false);
+    expect(proposalValidated(gap)).toBe(false);
+  });
 });

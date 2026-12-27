@@ -185,13 +185,14 @@ function dayMinutesIn(
   if (hours.method === "validated") total = shifts.reduce((t, s) => t + ofShift(s, true), 0);
   else if (hours.method === "clock") {
     const ok = events.filter((e) => e.status === "ok").map((e) => ({ kind: e.kind as ClockKind, at: e.at }));
-    // Durée réelle, quart d'heure par quart d'heure : les nuits de changement d'heure, l'heure affichée saute ou se répète (C02-209).
+    // Durée réelle, heure par heure : les nuits de changement d'heure, l'heure affichée saute ou se répète (C02-209). Le décalage
+    // de Paris est un nombre entier d'heures : 22 h, minuit et 7 h tombent toujours sur une heure pile (C10-087).
     const span = (start: Date, end: Date) => {
       let t = Math.floor(start.getTime() / 60_000);
       const last = Math.floor(end.getTime() / 60_000);
       let minutes = 0;
       while (t < last) {
-        const next = Math.min(last, (Math.floor(t / 15) + 1) * 15);
+        const next = Math.min(last, (Math.floor(t / 60) + 1) * 60);
         if (inRange(new Date(t * 60_000))) minutes += next - t;
         t = next;
       }

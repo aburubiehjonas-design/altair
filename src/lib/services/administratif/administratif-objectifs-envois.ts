@@ -356,7 +356,8 @@ export async function runObjectiveSendings(
         // e-mails vont ensemble (C12-027) : une coupure entre les deux perdait l'envoi de la semaine ou du mois.
         const r = await dbx.transaction(async (tx) => {
           let queued = 0,
-            ignored = 0;
+            ignored = 0,
+            failed: unknown;
           const claimed = await tx
             .update(T)
             .set(p.mark)
@@ -392,10 +393,14 @@ export async function runObjectiveSendings(
                 else ignored++;
               } catch (e) {
                 console.error("[objectif et analyses]", e);
+                failed ??= e;
                 ignored++;
               }
             }
           }
+          // Aucun PDF n'a pu être préparé (C16-221) : la période n'est pas notée comme envoyée, elle est refaite à la passe suivante,
+          // pendant trois jours au plus.
+          if (failed && !queued && today <= addDays(p.start, MAIL_WAIT_DAYS)) throw failed;
           await writeAudit(tx, {
             organizationId: t.organizationId,
             userId: null,

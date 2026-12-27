@@ -212,7 +212,7 @@ export async function sendWeekNotice(
     total = fmtHours(o.minutes),
     planned = !o.minutes ? "Aucune heure prévue." : `${total} ${o.minutes < 120 ? "prévue" : "prévues"}.`,
     href = weekHref(o.monday);
-  const mail = (link: string, sender: string) =>
+  const mail = (link: string | null, sender: string) =>
     planningMail({
       firstName: e.firstName,
       monday: o.monday,
@@ -247,7 +247,7 @@ export async function sendWeekNotice(
     // Compte rattaché mais e-mail coupé ou compte désactivé : on n'écrit pas à l'adresse de la fiche à sa place.
     if (await hasActiveAccount(dbx, organizationId, e.userId)) return null;
   }
-  return mailToFile(dbx, organizationId, e, o.cfg, (cfg) => mail(`${cfg.appUrl}${href}`, cfg.senderName));
+  return mailToFile(dbx, organizationId, e, o.cfg, (cfg) => mail(null, cfg.senderName));
 }
 
 /** Ce que le planning d'une semaine contient pour chaque salarié (minutes prévues et lignes). */

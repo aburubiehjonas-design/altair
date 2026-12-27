@@ -7,6 +7,8 @@ export type PlacedWord = {
   text: string;
   /** Exposant ou indice (« m² ») : le mot qu'il suit, dont il prend la hauteur pour rester sur sa ligne. */
   sign?: { lift: "up" | "down"; base: PlacedWord };
+  /** Début d'une case de tableur, même tout près du mot d'avant (`cell-marks.ts`). */
+  opens?: true;
 };
 export type Cell = { x0: number; x1: number; text: string; words: PlacedWord[] };
 export type Row = { y0: number; y1: number; cells: Cell[] };
@@ -68,7 +70,7 @@ export function toRows(words: PlacedWord[]): Row[] {
       // Deux nombres voisins (« 3 » et « 150,00 ») ne se rejoignent que s'ils se touchent presque : jamais « 3 150,00 »
       // fabriqué à partir de deux colonnes.
       const max = height(w) * (numeric(last) && numeric(w.text) ? 0.4 : 0.7);
-      if (cell && w.x0 - cell.x1 < max) {
+      if (cell && !w.opens && w.x0 - cell.x1 < max) {
         cell.text += ` ${w.text}`;
         cell.x1 = Math.max(cell.x1, w.x1);
         cell.words.push(w);
