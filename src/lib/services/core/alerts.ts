@@ -3,7 +3,7 @@
  * Chaque section n'apparaît que si le rôle peut consulter les données correspondantes.
  */
 import { D, Money, formatEUR } from "@/lib/finance";
-import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { hasPermission, type AccessContext, canReadResult } from "@/lib/auth/permissions";
 import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { listEstablishments } from "@/lib/services/account/structure";
 
@@ -92,7 +92,7 @@ export async function listAlerts(
   if (can("team.view") && can("team.sensitive"))
     out.push(...(await hrComplianceAlerts(ctx, establishmentIds, today, dbx)));
   // Masse salariale / CA (FIN-PAYROLL-004) : jours clos et vendus du mois, par établissement, seuil paramétré ou objectif du budget.
-  if (can("finance.view")) {
+  if (canReadResult(ctx)) {
     const thresholds = await laborAlertThresholds(ctx, establishmentIds, closedDaysPeriod(today).to, dbx);
     const names = thresholds.size
       ? new Map((await estList()).map((r) => [r.e.id, r.e.name]))

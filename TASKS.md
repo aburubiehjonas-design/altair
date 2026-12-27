@@ -56,6 +56,7 @@
 - [x] v0.2486.0 : Aide, audit 360°, tour 62 : trois guides de plus (factures ALTAIR, publication annulée, consommation entre deux inventaires), trois réponses pour les imprévus du service, 101 questions neuves. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
 - [x] v0.2487.0 : audit 360°, chantier 13, tour 87 : mot de passe oublié et connexion, même réponse pour toutes les adresses (C13-197).
 - [x] v0.2496.0 : Aide, audit 360°, tour 63 : aide relue sur les 429 pages, six guides pour les pages qui n'en avaient pas, 37 questions neuves dont 29 dictées ou avec des fautes. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
+- [x] Audit 360°, chantier 08, tours 66 et 67 (v0.2661.0) : pages, menu, accueil et recherche justes pour un compte à qui un seul droit a été retiré, phrase de tri limitée aux modules du restaurant (C08-226 à C08-229).
 - [x] Audit 360°, chantier 08, tours 64 et 65 (v0.2631.0) : rappels de l'accueil gardés après leur échéance (planning vide, mois à envoyer, papiers de sortie), ventes qui n'arrivent plus, mots de recherche du quotidien (C08-221 à C08-225).
 - [x] Audit 360°, chantier 08, tour 63 (v0.2604.0) : cloisonnement par restaurant revérifié sans fuite, accueil essayé avec 50 ouvertures simultanées, lectures en double partagées (C08-220).
 - [x] Audit 360°, chantier 08, tour 62 (v0.2576.0) : accueil et contrôle des commandes trois fois plus rapides avec un mois de 300 commandes, accords des phrases qui suivent un nombre (C08-217 à C08-219).
