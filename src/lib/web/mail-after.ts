@@ -1,5 +1,5 @@
 import { after } from "next/server";
-import { deliverOutbox } from "@/lib/services/core/mail";
+import { deliverOutbox } from "@/lib/services/core/mail-envoi";
 import { withoutTenant } from "@/lib/db/tenant";
 
 /** Envoie les e-mails en file juste après la réponse (la page ne patiente pas pour Gmail), par lots de 50, 10 lots au plus. */

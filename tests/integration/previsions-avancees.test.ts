@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, lt } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { importSalesFile } from "@/lib/services/finance/sales";
+import { importSalesFile, revertImport } from "@/lib/services/finance/sales";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift } from "@/lib/services/team/planning";
 import { savePayrollParameters } from "@/lib/services/team/payroll-cost";
@@ -31,6 +31,8 @@ const as = (role: AccessContext["role"], establishmentIds: string[] | null = nul
 const plus = (d: string, n: number) =>
   new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const MONDAY = "2026-12-14";
+/** Le jour où la proposition est demandée : avant la semaine, rien n'est encore passé. */
+const AVANT = "2026-12-01";
 
 beforeAll(async () => {
   await resetTestDatabase();
@@ -222,7 +224,7 @@ describe("prévisions corrigées du calendrier (FIN-FORECAST-005)", () => {
 
 describe("planning proposé (TEAM-AUTO-001)", () => {
   it("proposition : prévision du calendrier ÷ productivité, habitudes, vacances qui ajoutent du monde", async () => {
-    const p = await autoPlanningProposal(A.ctx, est, "2026-12-23");
+    const p = await autoPlanningProposal(A.ctx, est, "2026-12-23", undefined, AVANT);
     expect(p.monday).toBe("2026-12-21");
     expect(p.productivity).toEqual({ value: "100.00", source: "parametre" });
     const tue = p.days[1]!;
@@ -238,13 +240,17 @@ describe("planning proposé (TEAM-AUTO-001)", () => {
   });
 
   it("droits et isolation", async () => {
-    await expect(autoPlanningProposal(B.ctx, est, MONDAY)).rejects.toBeInstanceOf(PermissionDeniedError);
-    await expect(autoPlanningProposal(as("manager", [other]), est, MONDAY)).rejects.toBeInstanceOf(
+    await expect(autoPlanningProposal(B.ctx, est, MONDAY, undefined, AVANT)).rejects.toBeInstanceOf(
       PermissionDeniedError,
     );
-    await expect(applyAutoPlanning(as("viewer"), est, MONDAY, "all")).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(autoPlanningProposal(as("manager", [other]), est, MONDAY, undefined, AVANT)).rejects.toBeInstanceOf(
+      PermissionDeniedError,
+    );
+    await expect(applyAutoPlanning(as("viewer"), est, MONDAY, "all", undefined, AVANT)).rejects.toBeInstanceOf(
+      PermissionDeniedError,
+    );
     // RH : pas de droit finance → heures habituelles, signalé.
-    const rh = await autoPlanningProposal(as("rh"), est, MONDAY);
+    const rh = await autoPlanningProposal(as("rh"), est, MONDAY, undefined, AVANT);
     expect(rh.warnings[0]).toMatch(/ne voit pas les prévisions/);
   });
 
@@ -252,7 +258,7 @@ describe("planning proposé (TEAM-AUTO-001)", () => {
     const tue = plus(MONDAY, 1);
     const mine = (p: Awaited<ReturnType<typeof autoPlanningProposal>>) =>
       p.shifts.filter((s) => s.employeeId === alice).map((s) => s.date);
-    const before = await autoPlanningProposal(A.ctx, est, MONDAY);
+    const before = await autoPlanningProposal(A.ctx, est, MONDAY, undefined, AVANT);
     expect(mine(before)).toContain(tue);
     const [av] = await db
       .insert(schema.employeeAvailabilities)
@@ -273,7 +279,7 @@ describe("planning proposé (TEAM-AUTO-001)", () => {
       })
       .returning();
     try {
-      const p = await autoPlanningProposal(A.ctx, est, MONDAY);
+      const p = await autoPlanningProposal(A.ctx, est, MONDAY, undefined, AVANT);
       expect(mine(p)).not.toContain(tue);
       expect(p.days[1]!.existingMinutes).toBe(before.days[1]!.existingMinutes);
       expect(p.days[1]!.proposedMinutes).toBe(before.days[1]!.proposedMinutes);
@@ -296,19 +302,96 @@ describe("planning proposé (TEAM-AUTO-001)", () => {
       })
       .returning();
     try {
-      await expect(applyAutoPlanning(A.ctx, est, MONDAY, "all")).rejects.toThrow(/clôturé/);
+      await expect(applyAutoPlanning(A.ctx, est, MONDAY, "all", undefined, AVANT)).rejects.toThrow(/clôturé/);
     } finally {
       await db.delete(schema.periodCloses).where(eq(schema.periodCloses.id, closed!.id));
     }
   });
 
+  it("la proposition a changé depuis l'affichage : rien d'ajouté en silence (C12-205)", async () => {
+    const tue = plus(MONDAY, 1);
+    const p = await autoPlanningProposal(A.ctx, est, MONDAY, undefined, AVANT);
+    const shown = p.shifts.filter((s) => s.date === tue && s.employeeId === alice);
+    expect(shown).toHaveLength(1);
+    const [off] = await db
+      .insert(schema.planningAbsences)
+      .values({
+        organizationId: A.org.id,
+        employeeId: alice,
+        date: tue,
+        kind: "conge_paye",
+        part: "journee",
+        createdBy: A.userId,
+      })
+      .returning();
+    try {
+      await expect(
+        applyAutoPlanning(
+          A.ctx,
+          est,
+          MONDAY,
+          p.shifts.map((s) => s.key),
+          undefined,
+          AVANT,
+        ),
+      ).rejects.toThrow(/a changé depuis l'affichage/);
+    } finally {
+      await db.delete(schema.planningAbsences).where(eq(schema.planningAbsences.id, off!.id));
+    }
+  });
+
+  it("semaine commencée : les jours passés gardent leur besoin, sans shift proposé (C12-204)", async () => {
+    const thu = plus(MONDAY, 3);
+    const p = await autoPlanningProposal(A.ctx, est, MONDAY, undefined, thu);
+    expect(p.shifts.length).toBeGreaterThan(0);
+    expect(p.shifts.every((s) => s.date >= thu)).toBe(true);
+    expect(p.days[1]!.neededMinutes).toBeGreaterThan(0);
+    expect(p.days[1]!.note).toMatch(/déjà passé/);
+  });
+
+  it("productivité habituelle : seulement les semaines avec un planning et des ventes (C12-203)", async () => {
+    const saved = await db
+      .select()
+      .from(schema.payrollParameters)
+      .where(eq(schema.payrollParameters.establishmentId, est));
+    await db.delete(schema.payrollParameters).where(eq(schema.payrollParameters.establishmentId, est));
+    const S = schema.shifts;
+    const first4 = and(eq(S.establishmentId, est), lt(S.date, plus(MONDAY, -28)));
+    const gone = await db.select().from(S).where(first4);
+    expect(gone.length).toBeGreaterThan(0);
+    // Huit semaines de ventes, 1 000 € HT par jour ouvert ; le planning n'existe que sur les quatre dernières.
+    const lines = ["date;reference;categorie;montant_ttc;taux_tva;couverts"];
+    for (let w = 1; w <= 8; w++)
+      for (let i = 1; i <= 5; i++) {
+        const day = plus(plus(MONDAY, -7 * w), i);
+        lines.push(`${day};H-${day};Cuisine;1100,00;10;40`);
+      }
+    const sales = await importSalesFile(A.ctx, {
+      establishmentId: est,
+      fileName: "habituelles.csv",
+      content: lines.join("\n"),
+      today: "2026-12-14",
+    });
+    if (!sales.ok) throw new Error(JSON.stringify(sales.errors));
+    try {
+      await db.delete(S).where(first4);
+      const half = await autoPlanningProposal(A.ctx, est, MONDAY, undefined, AVANT);
+      // 20 jours × 1 000 € ÷ (20 jours × 12 h 30) ; les ventes des huit semaines donnaient plus du double.
+      expect(half.productivity).toEqual({ value: "80.00", source: "habituelle" });
+    } finally {
+      await db.insert(S).values(gone).onConflictDoNothing();
+      await revertImport(A.ctx, sales.batchId, "Fin du test");
+      await db.insert(schema.payrollParameters).values(saved);
+    }
+  });
+
   it("ajout en brouillon, audité ; une seconde fois : rien à ajouter", async () => {
-    const p = await autoPlanningProposal(A.ctx, est, MONDAY);
+    const p = await autoPlanningProposal(A.ctx, est, MONDAY, undefined, AVANT);
     const keep = p.shifts.slice(0, 2).map((s) => s.key);
     // Audit ChatGPT PEO-16 : deux validations simultanées, une seule crée les shifts, l'autre voit la proposition périmée.
     const both = await Promise.allSettled([
-      applyAutoPlanning(A.ctx, est, MONDAY, keep),
-      applyAutoPlanning(A.ctx, est, MONDAY, keep),
+      applyAutoPlanning(A.ctx, est, MONDAY, keep, undefined, AVANT),
+      applyAutoPlanning(A.ctx, est, MONDAY, keep, undefined, AVANT),
     ]);
     const done = both.filter((x) => x.status === "fulfilled");
     expect(done).toHaveLength(1);
@@ -317,7 +400,7 @@ describe("planning proposé (TEAM-AUTO-001)", () => {
     expect((both.find((x) => x.status === "rejected") as PromiseRejectedResult).reason).toBeInstanceOf(
       AutoPlanningError,
     );
-    const all = await applyAutoPlanning(A.ctx, est, MONDAY, "all");
+    const all = await applyAutoPlanning(A.ctx, est, MONDAY, "all", undefined, AVANT);
     expect(all.created).toBe(p.shifts.length - 2);
     const week = await db
       .select()
@@ -329,7 +412,9 @@ describe("planning proposé (TEAM-AUTO-001)", () => {
       .from(schema.planningWeeks)
       .where(and(eq(schema.planningWeeks.establishmentId, est), eq(schema.planningWeeks.weekStart, MONDAY)));
     expect(published.filter((w) => w.publishedAt)).toEqual([]);
-    await expect(applyAutoPlanning(A.ctx, est, MONDAY, "all")).rejects.toBeInstanceOf(AutoPlanningError);
+    await expect(applyAutoPlanning(A.ctx, est, MONDAY, "all", undefined, AVANT)).rejects.toBeInstanceOf(
+      AutoPlanningError,
+    );
     const logs = await db
       .select()
       .from(schema.auditLog)

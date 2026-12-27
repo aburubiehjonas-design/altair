@@ -17,6 +17,8 @@ import {
  * Le bon guide sortait en premier 57 fois sur 100. Une question d'ici qui change de réponse se regarde à la main.
  */
 const GERANT: Record<string, string[]> = {
+  "classer-la-banque-toute-seule": ["règles courantes banque"],
+  "importer-un-releve-de-banque": ["le solde de la banque ne tombe pas juste", "il manque un relevé"],
   "recevoir-une-livraison": [
     "le boucher est passé ce matin",
     "le maraicher a livré trop de salades",
@@ -105,7 +107,11 @@ const GERANT: Record<string, string[]> = {
     "ma plongeuse est malade",
   ],
   "traiter-un-acompte": ["le commis demande une avance", "il veut son argent avant la fin du mois"],
-  "envoyer-la-dpae": ["declarer un nouveau cuisinier a l'urssaf"],
+  "envoyer-la-dpae": [
+    "ma dpae a été refusée",
+    "l'urssaf n'a pas répondu à ma déclaration",
+    "declarer un nouveau cuisinier a l'urssaf",
+  ],
   "ajouter-un-salarie": [
     "jai embauché quelqu'un",
     "il commence demain matin",

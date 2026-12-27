@@ -137,14 +137,7 @@ export default async function DepositPage({
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label htmlFor="d-amount">Montant TTC (€)</Label>
-                <Input
-                  id="d-amount"
-                  name="amount"
-                  inputMode="decimal"
-                  required
-                  pattern="\d{1,7}([.,]\d{1,2})?"
-                  defaultValue={prefillAmount}
-                />
+                <Input id="d-amount" name="amount" inputMode="decimal" required defaultValue={prefillAmount} />
               </div>
               <div>
                 <Label htmlFor="d-vat">TVA</Label>
@@ -161,7 +154,7 @@ export default async function DepositPage({
                 <div className="mt-2 grid gap-3 sm:grid-cols-2">
                   <div>
                     <Label htmlFor="d-amount2">Dont TTC au second taux (€)</Label>
-                    <Input id="d-amount2" name="amount2" inputMode="decimal" pattern="\d{1,7}([.,]\d{1,2})?" />
+                    <Input id="d-amount2" name="amount2" inputMode="decimal" />
                   </div>
                   <div>
                     <Label htmlFor="d-vat2">Second taux</Label>
