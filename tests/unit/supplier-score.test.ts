@@ -60,4 +60,21 @@ describe("Note automatique des fournisseurs", () => {
     });
     expect(r.criteria.conformity.good).toBe(1);
   });
+
+  it("établissements aux réglages différents : chaque ligne suit le sien, et le détail dit la fourchette (CMD-357)", () => {
+    const line = { quantity: "10", receivedQuantity: "9.7", unitPriceHt: "2", receivedUnitPriceHt: "2" };
+    const r = scoreSupplier({
+      ...base,
+      orders: [],
+      lines: [
+        { ...line, tolerancePct: "5" },
+        { ...line, tolerancePct: "2.5" },
+      ],
+      prices: [{ first: "10", last: "11", riseThresholdPct: "10" }],
+      disputes: 0,
+    });
+    expect(r.criteria.conformity).toMatchObject({ good: 1, total: 2 });
+    expect(r.criteria.conformity.detail).toContain("tolérance de 2,5 % à 5 %, selon l'établissement");
+    expect(r.criteria.prices).toMatchObject({ good: 1, total: 1 });
+  });
 });
