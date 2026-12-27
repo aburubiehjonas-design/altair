@@ -18,50 +18,49 @@ import { currentTenant, withTenant } from "@/lib/db/tenant";
 const MAX_AGE_MS = 86_400_000;
 
 /**
- * Place partagée par toutes les lectures gardées d'un processus, en lignes (C10-118). Chaque mémoire a sa place garantie
- * (`max`) ; au-delà, elle emprunte ce que les autres n'utilisent pas. Avec un plafond fixe chacune, 20 restaurants qui
- * ouvraient Bénéfice dépassaient d'un rien celui des livraisons : chacun effaçait la lecture du suivant et tout était
- * recalculé (0,1 → 0,5 s), alors que les autres mémoires étaient presque vides.
+ * Place partagée par toutes les lectures gardées d'un processus, en lignes (C10-118, C10-120). Pleine, elle fait sortir la
+ * lecture la plus anciennement servie, toutes mémoires confondues : une page que plus personne n'ouvre laisse sa place à
+ * celles qui servent. Avec un plafond par mémoire, puis une place garantie à chacune, vingt restaurants qui rouvraient
+ * Bénéfice, Mon argent ou la Bande d'heures effaçaient chacun la lecture du suivant, et tout était recalculé.
  */
 export class PlacePartagee {
-  private readonly membres = new Set<{ total: number; max: number; sortir: () => void }>();
-  constructor(private readonly lignes: number) {}
+  private readonly lectures = new Map<object, () => void>();
+  private total = 0;
+  constructor(private readonly max: number) {}
 
-  inscrire(m: { total: number; max: number; sortir: () => void }) {
-    this.membres.add(m);
+  /** Lignes gardées en ce moment. */
+  get lignes(): number {
+    return this.total;
   }
 
-  /** Trop de lignes en tout : la mémoire qui dépasse le plus sa place garantie rend ses plus anciennes lectures. */
-  ajuster() {
-    let total = 0;
-    for (const m of this.membres) total += m.total;
-    while (total > this.lignes) {
-      let pire: { total: number; max: number; sortir: () => void } | null = null;
-      for (const m of this.membres) if (m.total > m.max && (!pire || m.total - m.max > pire.total - pire.max)) pire = m;
-      if (!pire) return;
-      const avant = pire.total;
-      pire.sortir();
-      total -= avant - pire.total;
+  ajouter(lecture: { weight: number }, sortir: () => void) {
+    this.lectures.set(lecture, sortir);
+    this.total += lecture.weight;
+    for (const [plusAncienne, faireSortir] of this.lectures) {
+      if (this.total <= this.max) break;
+      this.retirer(plusAncienne as { weight: number });
+      faireSortir();
     }
+  }
+
+  servir(lecture: object) {
+    const sortir = this.lectures.get(lecture);
+    if (sortir && this.lectures.delete(lecture)) this.lectures.set(lecture, sortir);
+  }
+
+  retirer(lecture: { weight: number }) {
+    if (this.lectures.delete(lecture)) this.total -= lecture.weight;
   }
 }
 const PLACE = new PlacePartagee(500_000);
 
 export class LectureGardee<V extends object> {
   private readonly map = new Map<string, { print: string; value: V; weight: number; at: number }>();
-  /** Lignes gardées en ce moment. */
-  total = 0;
-  /**
-   * `poids` : nombre de lignes d'un résultat. `max` : place garantie ; au-delà, et seulement quand la place partagée est
-   * pleine, les lectures les plus anciennement servies sortent.
-   */
+  /** `poids` : nombre de lignes d'un résultat, compté dans la place partagée. */
   constructor(
     private readonly poids: (v: V) => number,
-    readonly max: number,
     private readonly place: PlacePartagee = PLACE,
-  ) {
-    place.inscrire(this);
-  }
+  ) {}
 
   async lire(key: string, empreinte: () => Promise<string>, load: () => Promise<V>): Promise<V> {
     // Lue AVANT les données : un changement entre les deux sera vu à la demande suivante.
@@ -69,31 +68,20 @@ export class LectureGardee<V extends object> {
     const print = await empreinte();
     const hit = this.map.get(key);
     if (hit?.print === print && Date.now() - hit.at < MAX_AGE_MS) {
-      this.map.delete(key);
-      this.map.set(key, hit);
+      this.place.servir(hit);
       return hit.value;
     }
     const value = figer(await load());
-    this.retirer(key);
-    const weight = this.poids(value) + 1;
-    this.map.set(key, { print, value, weight, at });
-    this.total += weight;
-    this.place.ajuster();
+    const ancienne = this.map.get(key);
+    if (ancienne) this.place.retirer(ancienne);
+    const lecture = { print, value, weight: this.poids(value) + 1, at };
+    this.map.set(key, lecture);
+    this.place.ajouter(lecture, () => this.map.delete(key));
     return value;
-  }
-
-  /** Retire la lecture la plus anciennement servie. */
-  sortir() {
-    for (const k of this.map.keys()) return this.retirer(k);
   }
 
   get size(): number {
     return this.map.size;
-  }
-
-  private retirer(key: string) {
-    this.total -= this.map.get(key)?.weight ?? 0;
-    this.map.delete(key);
   }
 }
 

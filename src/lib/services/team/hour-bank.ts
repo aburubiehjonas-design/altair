@@ -192,8 +192,8 @@ interface WorkedDay {
   date: string;
   minutes: number;
 }
-/** Une ligne par salarié et par jour : environ dix restaurants de vingt personnes par processus. */
-const KEPT_DAYS = new LectureGardee<readonly WorkedDay[]>((v) => v.length, 60_000);
+/** Une ligne par salarié et par jour. */
+const KEPT_DAYS = new LectureGardee<readonly WorkedDay[]>((v) => v.length);
 
 /**
  * Minutes de chaque journée de l'année. L'équipe entière n'est recalculée que si un shift, un pointage ou une absence de ces

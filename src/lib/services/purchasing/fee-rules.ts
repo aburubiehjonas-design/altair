@@ -159,7 +159,7 @@ export async function platformPaidSales(
 }
 type PlatformSale = FeeSale & { n: number };
 /** Relues seulement quand un import ou une vente a changé (C10-100) : 15 ms à chaque résultat estimé d'une année. */
-const PLATFORM_PAID = new LectureGardee<readonly PlatformSale[]>((v) => v.length, 40_000);
+const PLATFORM_PAID = new LectureGardee<readonly PlatformSale[]>((v) => v.length);
 
 async function platformPaidUncached(
   ctx: AccessContext,

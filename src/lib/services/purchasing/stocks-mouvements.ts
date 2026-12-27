@@ -193,10 +193,7 @@ async function purchaseMovementTotals(
   );
 }
 /** Relus seulement quand un achat a changé (vitesse, tour 29). */
-const KEPT_MOVEMENTS = new LectureGardee<Awaited<ReturnType<typeof purchaseMovementTotalsUncached>>>(
-  (v) => v.length,
-  80_000,
-);
+const KEPT_MOVEMENTS = new LectureGardee<Awaited<ReturnType<typeof purchaseMovementTotalsUncached>>>((v) => v.length);
 const LOST = schema.stockLosses;
 const achatsPrint = (org: string, ...establishmentIds: string[]) =>
   empreinteDe(defaultDb, [
@@ -294,8 +291,7 @@ export async function purchasedQuantitiesUnchecked(
 
 type PurchasedQuantities = { quantity: ReadonlyMap<string, D>; first: ReadonlyMap<string, string> };
 
-/** Environ quatre-vingts restaurants de mille produits par processus. */
-const KEPT_QUANTITIES = new LectureGardee<PurchasedQuantities>((v) => v.quantity.size + v.first.size, 160_000);
+const KEPT_QUANTITIES = new LectureGardee<PurchasedQuantities>((v) => v.quantity.size + v.first.size);
 /**
  * Une seule lecture par page : hausses de prix et comparaison des fournisseurs demandent la même année d'achats. Gardée
  * d'une page à l'autre tant qu'aucun achat n'a changé : le premier achat se cherche dans tout l'historique (C10-056).
