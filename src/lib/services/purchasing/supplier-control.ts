@@ -1040,6 +1040,45 @@ function withBackorders(
   return match.gapCount < pl.match.gapCount ? { ...pl, match } : null;
 }
 
+/**
+ * Factures des commandes d'une période (tableau de contrôle, alertes). Avant de réclamer un écart, les livraisons juste avant et
+ * juste après la période sont relues : un reliquat arrivé le mois suivant passait pour « facturé en trop », et la facture d'une
+ * livraison de la veille pour celle du 1er du mois (CMD-320). La fiche de la commande, elle, voyait juste.
+ */
+export async function invoicesOfPeriodUnchecked(
+  ctx: AccessContext,
+  orders: readonly Order[],
+  dbx: DB,
+  pre?: InvoicePrefetch,
+): Promise<Map<string, PennylaneInvoiceMatch>> {
+  const found = await invoicesByOrderUnchecked(ctx, orders, dbx, pre);
+  const gaps = orders.filter((o) => o.status === "received" && found.get(o.id)?.match?.status === "ecart");
+  if (!gaps.length) return found;
+  const O = schema.purchaseOrders;
+  const span = INVOICE_WINDOW.before + INVOICE_WINDOW.after;
+  const days = gaps.map(refDate).sort();
+  const day = sql`coalesce(${O.receivedDate}, ${O.expectedDate})`;
+  const known = new Set(orders.map((o) => o.id));
+  const around = (
+    await dbx
+      .select()
+      .from(O)
+      .where(
+        and(
+          eq(O.organizationId, ctx.organizationId),
+          inArray(O.establishmentId, [...new Set(gaps.map((o) => o.establishmentId))]),
+          inArray(O.supplierId, [...new Set(gaps.map((o) => o.supplierId))]),
+          inArray(O.status, ["sent", "confirmed", "received"]),
+          sql`${day} >= ${addDays(days[0]!, -span)}`,
+          sql`${day} <= ${addDays(days.at(-1)!, span)}`,
+        ),
+      )
+  ).filter((o) => !known.has(o.id));
+  if (!around.length) return found;
+  const all = await invoicesByOrderUnchecked(ctx, [...orders, ...around], dbx);
+  return new Map(orders.map((o) => [o.id, all.get(o.id)!]));
+}
+
 /** Facture d'une seule commande, en tenant compte des autres livraisons du même fournisseur à la même période. */
 export async function orderInvoiceUnchecked(ctx: AccessContext, o: Order, dbx: DB): Promise<PennylaneInvoiceMatch> {
   const O = schema.purchaseOrders;
@@ -1179,7 +1218,7 @@ export async function supplierGaps(
       dbx,
     ),
     // Toutes les commandes, même déjà traitées : une facture qui leur appartient ne passe pas à une autre livraison.
-    invoicesByOrderUnchecked(ctx, toCheck, dbx),
+    invoicesOfPeriodUnchecked(ctx, toCheck, dbx),
   ]);
   const expected = await prefetchExpected(
     ctx,
