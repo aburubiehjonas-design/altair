@@ -2012,6 +2012,26 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
+    // Article D4711-3 : la réponse parlait de la conservation des aliments (C06-235).
+    si: [
+      ...GARDER,
+      mots(
+        "registres? de securite|rapports?|controles?|verifications?|extincteurs?|ramonages?|commission de securite|duerp|document unique",
+      ),
+    ],
+    sauf: mots("haccp|temperatures?|hygiene|alimentaires?|produits?|releves?|cameras?"),
+    dit: {
+      titre: "Garder les rapports de sécurité",
+      texte:
+        "5 ans pour les rapports de vérification et de contrôle, et toujours les deux derniers, même plus anciens. Le document unique se garde 40 ans, avec toutes ses versions. Dans ALTAIR, les lignes du registre et les versions publiées restent. Source : Code du travail, articles D4711-3 et R4121-4.",
+      source: {
+        label: "Code du travail, article D4711-3",
+        url: "https://code.travail.gouv.fr/code-du-travail/d4711-3",
+      },
+      page: { href: "/administratif/securite", label: "Ouvrir le registre de sécurité" },
+    },
+  },
+  {
     si: [...GARDER, mots("releves?|temperatures?|haccp|tracabilite|bons? de livraison|etiquettes?")],
     sauf: mots("a quelle|quelle temperature|banque|bancaires?"),
     dit: {

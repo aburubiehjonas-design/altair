@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { adresseEnLigne } from "@/lib/format/adresse";
 import { notFound, redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
@@ -148,7 +149,7 @@ export default async function EstablishmentPage({
             <dl className="mt-3 grid grid-cols-[130px_1fr] gap-x-3 gap-y-1.5 text-sm">
               <dt className="text-muted">Adresse</dt>
               <dd className={e.addressLine ? undefined : "text-wait-deep"}>
-                {e.addressLine ? [e.addressLine, e.postalCode, e.city].filter(Boolean).join(", ") : "Donnée manquante"}
+                {e.addressLine ? adresseEnLigne(e) : "Donnée manquante"}
               </dd>
               <dt className="text-muted">SIRET</dt>
               <dd className={e.siret ? "num" : "text-wait-deep"}>

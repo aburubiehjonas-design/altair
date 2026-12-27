@@ -1,3 +1,4 @@
+import { unpricedShort } from "@/lib/purchasing/unpriced-note";
 import { deNom } from "@/lib/format/lieu";
 import { closedDeliveryDays } from "@/lib/services/purchasing/orders-lecture";
 import { MailLink } from "@/components/purchasing/mail-link";
@@ -229,7 +230,12 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
                   {formatEUR(totals.feeHt)}
                 </td>
                 <td data-label="Total HT" className="num text-right">
-                  {formatEUR(totals.totalHt)}
+                  <span>
+                    {formatEUR(totals.totalHt)}
+                    {totals.unpriced > 0 && (
+                      <span className="block text-xs font-normal text-warning">{unpricedShort(totals.unpriced)}</span>
+                    )}
+                  </span>
                 </td>
                 <td />
               </tr>
@@ -276,7 +282,14 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
                 </span>
                 <span className="num text-right">
                   {lineQuantityText(i, i.unit)} ·{" "}
-                  <span className="whitespace-nowrap">{formatEUR(i.lineHt.round())}</span>
+                  {i.unpriced > 0 && i.lineHt.isZero() ? (
+                    <span className="text-warning">prix à confirmer</span>
+                  ) : (
+                    <span className="whitespace-nowrap">{formatEUR(i.lineHt.round())}</span>
+                  )}
+                  {i.unpriced > 0 && !i.lineHt.isZero() && (
+                    <span className="block text-xs text-warning">{unpricedShort(i.unpriced)}</span>
+                  )}
                 </span>
               </li>
             ))}

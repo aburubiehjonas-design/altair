@@ -43,6 +43,11 @@ describe("phrase en plusieurs morceaux", () => {
     expect(alignOf(right.slice(0, 2), right, page)).toBe("d");
     expect(alignOf([total, amount, net], lines, page)).toBe("g");
   });
+  it("page trop chargée : la phrase garde son bord gauche, sans tout relire", () => {
+    const right = [part("Net", 400, 20, 130), part("9,00", 423, 27, 130), part("Remise 10,00", 380, 70, 145)];
+    const crowd = Array.from({ length: 2000 }, (_, i) => part("x", 10 + (i % 50) * 7, 5, 130));
+    expect(alignOf(right.slice(0, 2), [...right, ...crowd], page)).toBe("g");
+  });
 });
 
 describe("police de chaque mot d'une ligne à plusieurs styles", () => {

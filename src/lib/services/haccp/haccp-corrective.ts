@@ -689,29 +689,20 @@ export type AutomationReport = {
   expired: number;
 };
 
-/**
- * Une passe de détection (toutes les organisations) : sondes muettes, relevés et nettoyages quotidiens non faits la veille,
- * lots à DLC dépassée encore ouverts. Idempotente : relancer la passe n'ouvre rien de plus.
- * Accès arrêté ou société suspendue : personne ne peut rien noter, aucun écart n'est ouvert à sa charge (C16-166).
- */
-export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defaultDb): Promise<AutomationReport> {
-  const today = parisDay(now),
-    // Journée de service (C01-001) : avant 4 h, l'équipe du soir ferme encore ; la veille n'est jugée qu'à partir de 4 h.
-    yesterday = previousDay(serviceDay(now));
-  const suite = chacun("HACCP");
-  const rep: AutomationReport = { opened: 0, silent: 0, missingReadings: 0, missingCleaning: 0, expired: 0 };
-  const open = async (o: OpenInput) => {
-    const before = await dbx
-      .select({ id: CA.id })
-      .from(CA)
-      .where(and(eq(CA.organizationId, o.organizationId), eq(CA.dedupKey, o.dedupKey!)));
-    if (before.length) return false;
-    await dbx.transaction((tx) => openCorrectiveActionTx(tx, o));
-    rep.opened++;
-    return true;
-  };
+interface PasseHaccp {
+  now: Date;
+  today: string;
+  /** Journée de service (C01-001) : avant 4 h, l'équipe du soir ferme encore ; la veille n'est jugée qu'à partir de 4 h. */
+  yesterday: string;
+  dbx: DB;
+  suite: ReturnType<typeof chacun>;
+  rep: AutomationReport;
+  /** Ouvre l'écart s'il ne l'a jamais été ; dit s'il est nouveau. */
+  open: (o: OpenInput) => Promise<boolean>;
+}
 
-  // 1. Sondes muettes (un écart ouvert à la fois par sonde ; clos sans réparation, un autre le lendemain).
+/** Sondes muettes (un écart ouvert à la fois par sonde ; clos sans réparation, un autre le lendemain). */
+async function sondesMuettes({ now, today, dbx, suite, rep, open }: PasseHaccp) {
   const sensors = await dbx
     .select({ s: schema.temperatureSensors, eqName: schema.equipment.name, estName: schema.establishments.name })
     .from(schema.temperatureSensors)
@@ -789,8 +780,10 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
         });
       }),
     );
+}
 
-  // 2. Relevés de température de la veille : un écart par établissement et par jour.
+/** Relevés de température de la veille : un écart par établissement et par jour. */
+async function relevesManquants({ now, yesterday, dbx, suite, rep, open }: PasseHaccp) {
   const E = schema.equipment,
     R = schema.temperatureReadings;
   const eqs = await dbx
@@ -850,8 +843,10 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
         rep.missingReadings++;
     });
   }
+}
 
-  // 3. Nettoyage quotidien (« chaque jour », « après chaque service ») non fait la veille.
+/** Nettoyage quotidien (« chaque jour », « après chaque service ») non fait la veille. */
+async function nettoyagesManquants({ now, yesterday, dbx, suite, rep, open }: PasseHaccp) {
   const T = schema.cleaningTasks,
     Z = schema.cleaningZones,
     C = schema.cleaningRecords;
@@ -926,9 +921,13 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
         rep.missingCleaning++;
     });
   }
+}
 
-  // 4. Lots à DLC dépassée encore ouverts en stock (la DDM dépassée n'est pas un risque sanitaire : non signalée ici).
-  //    Seulement les DLC des 60 derniers jours : les lots plus anciens oubliés restent visibles dans Stocks › Dates limites.
+/**
+ * Lots à DLC dépassée encore ouverts en stock (la DDM dépassée n'est pas un risque sanitaire : non signalée ici).
+ * Seulement les DLC des 60 derniers jours : les lots plus anciens oubliés restent visibles dans Stocks › Dates limites.
+ */
+async function lotsPerimes({ now, today, dbx, suite, rep, open }: PasseHaccp) {
   const L = schema.stockExpiryLots;
   const lots = await dbx
     .select({
@@ -975,6 +974,39 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
       l.est,
     );
   }
+}
+
+/**
+ * Une passe de détection (toutes les organisations) : sondes muettes, relevés et nettoyages quotidiens non faits la veille,
+ * lots à DLC dépassée encore ouverts. Idempotente : relancer la passe n'ouvre rien de plus.
+ * Accès arrêté ou société suspendue : personne ne peut rien noter, aucun écart n'est ouvert à sa charge (C16-166).
+ */
+export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defaultDb): Promise<AutomationReport> {
+  const suite = chacun("HACCP");
+  const rep: AutomationReport = { opened: 0, silent: 0, missingReadings: 0, missingCleaning: 0, expired: 0 };
+  const open = async (o: OpenInput) => {
+    const before = await dbx
+      .select({ id: CA.id })
+      .from(CA)
+      .where(and(eq(CA.organizationId, o.organizationId), eq(CA.dedupKey, o.dedupKey!)));
+    if (before.length) return false;
+    await dbx.transaction((tx) => openCorrectiveActionTx(tx, o));
+    rep.opened++;
+    return true;
+  };
+  const passe: PasseHaccp = {
+    now,
+    today: parisDay(now),
+    yesterday: previousDay(serviceDay(now)),
+    dbx,
+    suite,
+    rep,
+    open,
+  };
+  await sondesMuettes(passe);
+  await relevesManquants(passe);
+  await nettoyagesManquants(passe);
+  await lotsPerimes(passe);
   suite.conclure();
   return rep;
 }

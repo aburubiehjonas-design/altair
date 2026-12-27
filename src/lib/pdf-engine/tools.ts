@@ -12,6 +12,7 @@
  *
  * Chaque fichier produit passe par le contrôle qualité (`qc.ts`) avant d'être proposé.
  */
+import { pushTo } from "@/lib/cache/memo";
 import { deNom } from "@/lib/format/lieu";
 import { toRows } from "./rows";
 import { shrinkImages } from "./shrink-images";
@@ -104,7 +105,17 @@ import {
   TARGET_SIZE_MAX_ATTEMPTS,
   frBytes,
 } from "./limits";
-import { changedShare, hasInk, isBlankScan, rasterRgba, renderPage, renderPages, withDpi } from "./page-raster";
+import {
+  COMPARE_DPI,
+  SCAN_COMPARE_DPI,
+  hasInk,
+  isBlankScan,
+  pageChange,
+  rasterRgba,
+  renderPage,
+  renderPages,
+  withDpi,
+} from "./page-raster";
 import { hasActiveContent, normalizedWords, parsePageRanges, parseSetting, plainDashes, splitPages } from "./parse";
 import {
   isOwnerPassword,
@@ -121,7 +132,7 @@ import { joinedContent, joinedFiles } from "./attachments";
 import { onPages } from "./signature-verdict";
 import { compareWithSigned } from "./signed-changes";
 import { verifySignatures, type SignatureReport } from "./signatures";
-import { lineDiff, pairPages, type DiffLine } from "./diff";
+import { lineDiff, pairPages, splitMoved } from "./diff";
 import { OFFICE_RUNNERS } from "./office";
 import { pdfVersExcel } from "./excel";
 import { logged } from "@/lib/fallback";
@@ -723,7 +734,7 @@ async function applyContentEdits(
         embedded.set(e.i, image);
       }
       const change = { x: e.x, y: e.y, w: e.w, h: e.h, k: e.t === "image" ? null : e.k, image };
-      pageOf.set(e.p, [...(pageOf.get(e.p) ?? []), { ...change, remove: e.t === "image-doc" && !!e.d }]);
+      pushTo(pageOf, e.p, { ...change, remove: e.t === "image-doc" && !!e.d });
     }
     const gone = [...pageOf].flatMap(([n, changes]) => changeImages(doc.getPage(n - 1), changes));
     kept = dropImages(doc, gone);
@@ -1558,7 +1569,7 @@ const understood = ({ lines, totals }: FinanceReport) =>
 /** Pente d'un scan posé un peu de travers, d'après les lignes de texte (hauteur gagnée par point avancé). Règle pure. */
 function tiltOf(words: OcrWord[]): number {
   const lines = new Map<number, OcrWord[]>();
-  for (const w of words) lines.set(w.line, [...(lines.get(w.line) ?? []), w]);
+  for (const w of words) pushTo(lines, w.line, w);
   const slopes = [...lines.values()].flatMap((l) => {
     const [a, b] = [l[0]!.box, l.at(-1)!.box];
     const far = b.x - a.x;
@@ -2249,9 +2260,23 @@ async function comparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const texts = [a.seenText, b.seenText].map((t) => [...t]);
   // Page restée la même d'une version à l'autre : lue une seule fois, et jamais de deux façons.
   const known = new Map<string, string>();
+  // Même scan réenregistré : ses points ont un peu bougé, ses chiffres non. Relu, il montrerait des différences de lecture.
+  const resaved = async (n: number) => {
+    if (!bare[0]!.includes(n)) return false;
+    const [pa, pb] = [
+      await renderPage(dir, a.viewPath, n, SCAN_COMPARE_DPI, true),
+      await renderPage(dir, b.viewPath, n, SCAN_COMPARE_DPI, true),
+    ];
+    const seen = pa && pb ? await pageChange(pa, pb) : null;
+    return seen !== null && !seen.changed;
+  };
   for (const [i, p] of [a, b].entries())
     for (const n of tooMany ? [] : bare[i]!) {
       reportStep(`Lecture de la page scannée ${n} ${deNom(p.name)}`);
+      if (i && (await resaved(n))) {
+        texts[1]![n - 1] = texts[0]![n - 1]!;
+        continue;
+      }
       const image = await pageImage(dir, p, n);
       const same = createHash("sha256")
         .update(await readFile(image))
@@ -2267,37 +2292,54 @@ async function comparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const [ta, tb] = [texts[0]!, texts[1]!];
   const scans = !tooMany && texts.some((t, i) => bare[i]!.some((n) => t[n - 1]!.trim()));
   const pairs = await pairPages(ta, tb);
-  const diff: DiffLine[] = await lineDiff(ta, tb, pairs);
-  const changed = diff.filter((d) => d.op !== "same");
-  // Différence visuelle, pages mises face à face (rendu basse définition, part de pixels qui changent).
+  const { changed, moved } = splitMoved(
+    (await lineDiff(ta, tb, pairs)).filter((d) => d.op !== "same"),
+    pairs,
+  );
+  // Différence visuelle, pages mises face à face.
   const facing = pairs.flatMap((x) => (x.a !== null && x.b !== null ? [{ a: x.a, b: x.b }] : []));
   const seen = facing.slice(0, RENDER_MAX_PAGES);
   const added = pairs.flatMap((x) => (x.a === null ? [x.b!] : []));
   const removed = pairs.flatMap((x) => (x.b === null ? [x.a!] : []));
-  const visual: { page: number; ratio: number | null }[] = [];
+  const visual: { page: number; changed: boolean; where: string }[] = [];
   const BATCH = 20;
   for (let at = 0; at < seen.length; at += BATCH) {
     const part = seen.slice(at, at + BATCH);
     reportStep(`Comparaison des pages ${at + 1} à ${at + part.length} sur ${seen.length}`);
-    const [ia, ib] = [
-      await renderPages(dir, a.viewPath, pageRuns(part.map((x) => x.a)), 40),
-      await renderPages(dir, b.viewPath, pageRuns(part.map((x) => x.b)), 40),
-    ];
-    visual.push(...part.map((x) => ({ page: x.b, ratio: changedShare(ia.get(x.a), ib.get(x.b)) })));
+    const both = async (list: typeof part, dpi: number) =>
+      [
+        await renderPages(dir, a.viewPath, pageRuns(list.map((x) => x.a)), dpi),
+        await renderPages(dir, b.viewPath, pageRuns(list.map((x) => x.b)), dpi),
+      ] as const;
+    const [ia, ib] = await both(part, COMPARE_DPI);
+    for (const x of part) {
+      let [pa, pb] = [ia.get(x.a), ib.get(x.b)];
+      // Page immense : comparée plus petite plutôt que pas du tout.
+      if (!pa || !pb) {
+        const [sa, sb] = await both([x], COMPARE_DPI / 2);
+        [pa, pb] = [sa.get(x.a), sb.get(x.b)];
+      }
+      visual.push({ page: x.b, ...((await pageChange(pa, pb)) ?? { changed: true, where: "" }) });
+    }
   }
   const money = changed.filter((d) => /\d[.,]\d{2}/.test(d.text));
   // Image, trait ou couleur changés sans toucher au texte : le rapport doit le dire aussi.
-  const looks = visual.filter((v) => v.ratio === null || v.ratio > 0.001).map((v) => v.page);
+  const looks = visual.filter((v) => v.changed);
+  const places = looks.map((v) => `page ${v.page}${v.where ? ` (${v.where})` : ""}`);
   const report = [
     `Comparaison : ${a.name} → ${b.name}`,
     `Pages : ${a.info.pages} → ${b.info.pages}`,
     ...(added.length ? [`Pages ajoutées : ${added.join(", ")}`] : []),
     ...(removed.length ? [`Pages retirées : ${removed.join(", ")}`] : []),
     `Lignes ajoutées : ${changed.filter((d) => d.op === "add").length}, retirées : ${changed.filter((d) => d.op === "del").length}`,
-    ...(looks.length ? [`Aspect modifié : ${pageList(looks)} de la seconde version`] : []),
-    ...(!looks.length && !changed.length && !added.length && !removed.length ? ["Aucune différence trouvée"] : []),
+    ...(looks.length ? [`Aspect modifié dans la seconde version : ${places.join(", ")}`] : []),
+    ...(moved.length ? [`Lignes déplacées dans la page, texte inchangé : ${moved.length}`] : []),
+    ...(!looks.length && !changed.length && !moved.length && !added.length && !removed.length
+      ? ["Aucune différence trouvée"]
+      : []),
     "",
     ...changed.map((d) => `${d.op === "add" ? "+" : "−"} p.${d.page} ${d.text}`),
+    ...(moved.length ? ["", "Lignes déplacées :", ...moved.map((d) => `↕ p.${d.page} ${d.text}`)] : []),
   ].join("\n");
   const out = join(dir, "differences.txt");
   await writeFile(out, report);
@@ -2327,6 +2369,7 @@ async function comparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
     data: {
       kind: "comparaison",
       diff: changed.slice(0, 2000),
+      moved: moved.length,
       money: money.slice(0, 300),
       visual,
       pages: [a.info.pages, b.info.pages],

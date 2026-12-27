@@ -801,6 +801,24 @@ describe("publication automatique", () => {
     expect(acts).toContain("review.autopublish_rating_changed");
   });
 
+  it("note passée d'un niveau sans réponse automatique (4 ★) à un niveau qui en a une (5 ★) : réponse prévue", async () => {
+    const r = gReview(LOC10, 4, at("2026-12-10T14:10:00Z"));
+    await syncGoogleReviews(A.ctx, est1, at("2026-12-10T14:11:00Z"), db, fake);
+    expect(await pubOf(r.reviewId)).toBeUndefined();
+    r.starRating = "FIVE";
+    r.updateTime = "2026-12-10T14:20:00Z";
+    expect(await syncGoogleReviews(A.ctx, est1, at("2026-12-10T14:21:00Z"), db, fake)).toMatchObject({
+      updated: 1,
+      scheduled: 1,
+    });
+    expect(await pubOf(r.reviewId)).toMatchObject({ status: "scheduled", rating: 5 });
+    await db.delete(schema.reviews).where(eq(schema.reviews.externalId, r.reviewId));
+    store.set(
+      LOC10,
+      store.get(LOC10)!.filter((x) => x !== r),
+    );
+  });
+
   it("réponse enregistrée dans ALTAIR pendant la publication : jamais écrasée, rien publié ; saisie refusée pendant l'appel", async () => {
     calls.length = 0;
     const w = gReview(LOC10, 5, at("2026-12-10T15:00:00Z"));

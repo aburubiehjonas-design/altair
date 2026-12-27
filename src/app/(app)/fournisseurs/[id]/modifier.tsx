@@ -1,3 +1,4 @@
+import { adresseEnLigne } from "@/lib/format/adresse";
 import { FormPending } from "@/components/ui/form-pending";
 import { getSupplier, listSupplierFamilies } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { Button, Card, CardTitle } from "@/components/ui/primitives";
@@ -35,7 +36,7 @@ export function ModifierFournisseur({
           <dt className="text-muted">SIRET</dt>
           <dd>{sup.siret ?? "—"}</dd>
           <dt className="text-muted">Adresse</dt>
-          <dd>{[sup.addressLine, sup.postalCode, sup.city].filter(Boolean).join(" ") || "—"}</dd>
+          <dd>{adresseEnLigne(sup) || "—"}</dd>
           <dt className="text-muted">Délai</dt>
           <dd>{sup.paymentTermsDays != null ? pluriel(sup.paymentTermsDays, "jour") : "—"}</dd>
           <dt className="text-muted">Notes</dt>

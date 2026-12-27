@@ -1,6 +1,7 @@
+import { formatDiffere } from "@/lib/format/format-differe";
 import { dateFr } from "@/lib/format/premier-du-mois";
 // Formats créés une seule fois (audit vitesse 360°, lot 7) : en créer un coûte bien plus que de s'en servir.
-const DATE_TIME = new Intl.DateTimeFormat("fr-FR", {
+const DATE_TIME = formatDiffere("fr-FR", {
   timeZone: "Europe/Paris",
   day: "2-digit",
   month: "2-digit",
@@ -8,9 +9,9 @@ const DATE_TIME = new Intl.DateTimeFormat("fr-FR", {
   hour: "2-digit",
   minute: "2-digit",
 });
-const TIME = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" });
-const FR_DAY = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris" });
-const ISO_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" });
+const TIME = formatDiffere("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" });
+const FR_DAY = formatDiffere("fr-FR", { timeZone: "Europe/Paris" });
+const ISO_DAY = formatDiffere("en-CA", { timeZone: "Europe/Paris" });
 
 /** Jour à Paris, « AAAA-MM-JJ » (aujourd'hui par défaut). */
 export const jourParis = (d: Date = new Date()) => ISO_DAY.format(d);

@@ -18,6 +18,7 @@ import {
   ATTEMPT_DONE,
 } from "@/lib/services/finance/pennylane-write-commun";
 import { pennylaneVatCode } from "@/lib/services/finance/pennylane-write-commandes";
+import { typedNumber } from "@/lib/format/nombre-saisi";
 
 /* ───────── Lot 4 Pennylane dans ALTAIR : ventes (factures client, lu le 17/12/2026 sur pennylane.readme.io) ───────── */
 
@@ -122,15 +123,17 @@ export function checkCustomerInvoice(inv: Pick<NewCustomerInvoice, "date" | "dea
   const lines = inv.lines
     .map((l) => ({
       label: l.label.trim().slice(0, 200),
-      quantity: l.quantity.trim().replace(",", "."),
-      unitPriceHt: l.unitPriceHt.trim().replace(",", "."),
+      quantity: typedNumber(l.quantity, ""),
+      unitPriceHt: typedNumber(l.unitPriceHt),
       vatRate: l.vatRate,
     }))
     .filter((l) => l.label || l.quantity || l.unitPriceHt);
   if (!lines.length || lines.length > 50) throw new PennylaneError("Ajoutez au moins une ligne.", 422);
   for (const l of lines) {
-    if (!l.label || !QTY.test(l.quantity) || !PRICE.test(l.unitPriceHt) || !pennylaneVatCode(l.vatRate))
+    if (!l.label || !l.quantity || !l.unitPriceHt || !pennylaneVatCode(l.vatRate))
       throw new PennylaneError("Ligne incomplète.", 422);
+    if (!QTY.test(l.quantity)) throw new PennylaneError("Quantité illisible (ex. 2,5).", 422);
+    if (!PRICE.test(l.unitPriceHt)) throw new PennylaneError("Prix illisible (ex. 1 250,50).", 422);
     if (Money.of(l.quantity).isZero()) throw new PennylaneError("Ligne incomplète.", 422);
   }
   return lines;

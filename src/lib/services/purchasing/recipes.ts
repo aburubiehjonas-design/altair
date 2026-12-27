@@ -728,6 +728,7 @@ export async function recipeCostItemsAtUnchecked(
   const prices = ids.length
     ? await lastPricesUnchecked(ctx, await accessibleEstablishmentIds(ctx, dbx), asOf, ids, dbx, {
         excludeTransfers: true,
+        currentUnit: true,
       })
     : new Map();
   const fallback = new Set<string>();

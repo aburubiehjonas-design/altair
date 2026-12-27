@@ -1,3 +1,4 @@
+import { rangerParNom } from "@/lib/format/ordre";
 import { parAffichage } from "@/lib/cache/par-affichage";
 import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { fusionner } from "@/lib/web/saisie-fusion";
@@ -13,6 +14,7 @@ import { canDeleteHolding } from "@/lib/services/account/structure-deletion-righ
 import { DomainError, NotFoundError } from "@/lib/errors";
 import { toDecimal } from "@/lib/finance";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
+import { typedNumber } from "@/lib/format/nombre-saisi";
 
 export async function getOrganization(ctx: AccessContext, dbx: DB = defaultDb) {
   return parAffichage(dbx, ["organisation", ctx.organizationId], async () => {
@@ -42,12 +44,13 @@ async function readEstablishments(ctx: AccessContext, dbx: DB) {
             ctx.establishmentIds.length ? [...ctx.establishmentIds] : ["00000000-0000-0000-0000-000000000000"],
           ),
         );
-  return dbx
+  const lignes = await dbx
     .select({ e: schema.establishments, companyName: schema.companies.legalName })
     .from(schema.establishments)
     .innerJoin(schema.companies, eq(schema.companies.id, schema.establishments.companyId))
     .where(where)
     .orderBy(schema.establishments.name);
+  return rangerParNom(lignes, (l) => l.e.name);
 }
 
 /**
@@ -464,7 +467,7 @@ export const holdingSchema = z
     childCompanyId: z.string().uuid(),
     ownershipPct: z
       .string()
-      .transform((v) => v.trim().replace(",", "."))
+      .transform((v) => typedNumber(v, "%"))
       .refine(
         (v) => /^\d{1,3}(\.\d{1,4})?$/.test(v) && Number(v) > 0 && Number(v) <= 100,
         "Pourcentage entre 0 et 100",

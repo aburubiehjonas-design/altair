@@ -3,6 +3,7 @@
  * « Factures d'achat et de vente ». C'est une liste de travail : les originaux et la comptabilité officielle restent dans
  * Pennylane, la pièce n'est donc jamais annoncée complète grâce à elle.
  */
+import { parAffichage } from "@/lib/cache/par-affichage";
 import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { renderPdf } from "@/lib/documents/pdf";
@@ -32,6 +33,17 @@ export async function listPurchases(
   dbx: DB = defaultDb,
 ): Promise<PurchaseRow[]> {
   if (!canReadPurchases(ctx)) return [];
+  // La vue d'ensemble les demande deux fois : une seule lecture par page (C05-144).
+  return parAffichage(dbx, ["factures d'achat", ctx.organizationId, establishmentId, days.from, days.to], () =>
+    readPurchases(ctx, establishmentId, days, dbx),
+  );
+}
+async function readPurchases(
+  ctx: AccessContext,
+  establishmentId: string,
+  days: { from: string; to: string },
+  dbx: DB,
+): Promise<PurchaseRow[]> {
   const rows = await listInvoices(ctx, [establishmentId], days, {}, dbx);
   return rows.reverse().map(({ inv, supplierName }) => {
     const credit = inv.kind === "credit_note";

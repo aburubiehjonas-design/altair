@@ -4,11 +4,14 @@ import { MAX_AUTO_FAILURES } from "@/lib/integrations/health";
 import { CASHPAD_PROVIDER } from "@/lib/cashpad/client";
 import { CLUB_PROVIDER } from "@/lib/integrations/club-groupes";
 import { PENNYLANE_KINDS } from "@/lib/pennylane/client";
+import { addDays } from "@/lib/reservations/rules";
+import { todayParis } from "@/lib/web/scope";
 import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { ADS_BACK, META_ADS_PROVIDER } from "@/lib/services/marketing/ads";
 import { PENNYLANE_PROVIDER } from "@/lib/services/finance/pennylane-commun";
 import { MAIL_PROVIDER, PANNE_SIGNALEE } from "@/lib/services/core/mail";
 import { organisationOuverte } from "@/lib/services/core/access";
+import { closurePending, FIRST_SYNC_DAYS, type CashpadConfig } from "@/lib/services/finance/cashpad";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { ifSomeoneTold, membersWith, mustReach } from "@/lib/services/core/notification-commun";
 
@@ -213,6 +216,91 @@ export async function signalerLecturesIncompletes(dbx: DB = defaultDb): Promise<
       if (told) n++;
     } catch (e) {
       console.error("[lecture incomplète]", c.id, e);
+    }
+  }
+  return n;
+}
+
+/** Clôtures déjà signalées, dans la configuration de la connexion. */
+const CLOTURES_DITES = "cloturesSignalees";
+
+/**
+ * Clôtures Cashpad refusées ou incomplètes (C16-235) : la caisse reste « reliée », et le chiffre d'affaires de ces jours était
+ * trop bas sans que personne ne le sache. Un message pour toutes les nouvelles, une seule fois par clôture ; la relecture
+ * de chaque jour continue (cashpad.ts), et l'alerte se règle quand tout est rentré.
+ */
+export async function signalerVentesIncompletes(dbx: DB = defaultDb, today = todayParis()): Promise<number> {
+  const C = schema.integrationConnections,
+    O = schema.organizations;
+  const href = TEXTE[CASHPAD_PROVIDER]!.href;
+  const rows = await dbx
+    .select({ c: C, modulePacks: O.modulePacks })
+    .from(C)
+    .innerJoin(O, eq(O.id, C.organizationId))
+    .where(
+      and(
+        eq(C.provider, CASHPAD_PROVIDER),
+        eq(C.status, "connected"),
+        isNotNull(C.secretEnc),
+        organisationOuverte(C.organizationId),
+      ),
+    );
+  let n = 0;
+  for (const { c, modulePacks } of rows) {
+    if (pathHidden(href, viewOf({ modulePacks }))) continue;
+    try {
+      const cfg = (c.publicConfig ?? {}) as Partial<CashpadConfig> & { [CLOTURES_DITES]?: number[] };
+      const known = cfg[CLOTURES_DITES] ?? [];
+      // Plus ancienne que la relecture de chaque jour : ALTAIR n'y revient plus, elle n'est pas dite non plus.
+      const pending = (cfg.closures ?? []).filter(
+        (l) => closurePending(l) && (!l.day || l.day >= addDays(today, -FIRST_SYNC_DAYS)),
+      );
+      const fresh = pending.filter((l) => !known.includes(l.sequentialId));
+      if (!fresh.length) continue;
+      const told = await ifSomeoneTold(dbx, async (tx) => {
+        const [marked] = await tx
+          .update(C)
+          .set({
+            publicConfig: sql`${C.publicConfig} || ${JSON.stringify({ [CLOTURES_DITES]: pending.map((l) => l.sequentialId) })}::jsonb`,
+          })
+          // Un autre passage vient de le dire : rien à refaire.
+          .where(
+            and(
+              eq(C.id, c.id),
+              sql`coalesce(${C.publicConfig} -> ${CLOTURES_DITES}::text, '[]'::jsonb) = ${JSON.stringify(known)}::jsonb`,
+            ),
+          )
+          .returning({ id: C.id });
+        if (!marked) return false;
+        const days = [...new Set(fresh.flatMap((l) => l.day ?? []))].sort();
+        const named = days.slice(-3).map((d) => d.split("-").reverse().join("/"));
+        const which = !days.length
+          ? ""
+          : days.length > 3
+            ? ` Derniers jours concernés : ${named.join(", ")}.`
+            : ` ${days.length > 1 ? "Jours concernés" : "Jour concerné"} : ${named.join(", ")}.`;
+        const r = await dispatchNotification(
+          tx,
+          c.organizationId,
+          await membersWith(tx, c.organizationId, ["connect.manage", "sales.view"], c.establishmentId),
+          {
+            category: "connexions",
+            kind: "ventes_incompletes",
+            establishmentId: c.establishmentId,
+            title:
+              fresh.length > 1
+                ? `Caisse Cashpad : ${fresh.length} clôtures incomplètes`
+                : "Caisse Cashpad : une clôture incomplète",
+            body: `Des tickets manquent dans vos ventes : le chiffre d'affaires affiché est trop bas.${which} Le motif est sur la page Caisse.`,
+            href,
+          },
+        );
+        mustReach(r);
+        return true;
+      });
+      if (told) n++;
+    } catch (e) {
+      console.error("[ventes incomplètes]", c.id, e);
     }
   }
   return n;

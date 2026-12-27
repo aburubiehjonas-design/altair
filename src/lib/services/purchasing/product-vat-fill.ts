@@ -2,6 +2,7 @@
  * TVA des produits déjà importés sans taux (Jonas, 25/12/2026) : mise en un geste d'après leur famille. Seules les cases vides
  * sont remplies, un taux choisi à la main ou lu dans un fichier ne bouge jamais ; un produit inconnu reste « TVA à choisir ».
  */
+import { pushTo } from "@/lib/cache/memo";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -33,7 +34,7 @@ export async function fillProductVat(ctx: AccessContext, dbx: DB = defaultDb) {
   return dbx.transaction(async (tx) => {
     const rows = await blankVat(ctx, tx as unknown as DB);
     const byRate = new Map<string, string[]>();
-    for (const r of rows) if (r.rate) byRate.set(r.rate, [...(byRate.get(r.rate) ?? []), r.id]);
+    for (const r of rows) if (r.rate) pushTo(byRate, r.rate, r.id);
     const filled: { itemId: string; vatRate: string }[] = [];
     for (const [rate, ids] of byRate) {
       const done = await tx

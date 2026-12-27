@@ -2,7 +2,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { signalerConnexionsCoupees, signalerLecturesIncompletes } from "@/lib/services/core/connexions-coupees";
+import {
+  signalerConnexionsCoupees,
+  signalerLecturesIncompletes,
+  signalerVentesIncompletes,
+} from "@/lib/services/core/connexions-coupees";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -180,5 +184,64 @@ describe("connexions coupées", () => {
     expect((await told())[0]!.readAt).not.toBeNull();
     const [c] = await db.select().from(C).where(mine("pennylane"));
     expect(c!.publicConfig).toEqual({ garde: "oui" });
+  });
+
+  it("C16-235 : clôture Cashpad incomplète, dite une seule fois, réglée quand tout est rentré", async () => {
+    const O = schema.organizations;
+    const cl = (sequentialId: number, day: string | null, over: object = {}) => ({
+      sequentialId,
+      day,
+      tickets: 3,
+      totalTtc: "30.00",
+      result: "imported",
+      note: null,
+      ...over,
+    });
+    const put = async (closures: object[]) => {
+      const [c] = await db.select().from(C).where(mine("cashpad"));
+      await db
+        .update(C)
+        .set({
+          status: "connected",
+          consecutiveFailures: 0,
+          publicConfig: { ...(c!.publicConfig as object), garde: "oui", closures },
+        })
+        .where(eq(C.id, c!.id));
+    };
+    const told = () => db.select().from(N).where(eq(N.kind, "ventes_incompletes")).orderBy(N.createdAt);
+    const today = "2026-12-27";
+    const packs = (modulePacks: string[]) => db.update(O).set({ modulePacks }).where(eq(O.id, A.org.id));
+
+    await packs(["finance"]);
+    // Tout est rentré, ou trop ancien pour être relu : personne n'est dérangé.
+    await put([cl(1, "2026-12-24"), cl(2, "2026-09-01", { result: "refused" })]);
+    expect(await signalerVentesIncompletes(db, today)).toBe(0);
+    // Un ticket manque dans une clôture enregistrée, une autre est refusée en entier.
+    const lost = [cl(3, "2026-12-25", { missed: 1 }), cl(4, "2026-12-26", { result: "refused", missed: 3 })];
+    await put([cl(1, "2026-12-24"), ...lost]);
+    // Module Finance fermé : la page qui répare n'existe pas pour ce restaurant.
+    await packs(["haccp"]);
+    expect(await signalerVentesIncompletes(db, today)).toBe(0);
+    await packs(["finance"]);
+    const r = await Promise.all([signalerVentesIncompletes(db, today), signalerVentesIncompletes(db, today)]);
+    expect(r[0] + r[1]).toBe(1);
+    expect(await signalerVentesIncompletes(db, today)).toBe(0);
+    const [n] = await told();
+    expect(n).toMatchObject({ userId: A.userId, href: "/ventes/caisse", organizationId: A.org.id });
+    expect(n!.title).toContain("2 clôtures incomplètes");
+    expect(n!.body).toContain("Jours concernés : 25/12/2026, 26/12/2026.");
+    await settleSolvedAlerts();
+    expect((await told())[0]!.readAt).toBeNull();
+    // Une nouvelle clôture incomplète : elle seule est dite.
+    await put([...lost, cl(5, "2026-12-27", { missed: 2 })]);
+    expect(await signalerVentesIncompletes(db, today)).toBe(1);
+    expect((await told())[1]!.body).toContain("Jour concerné : 27/12/2026.");
+    // Tout est rentré à la relecture du jour.
+    await put([cl(3, "2026-12-25"), cl(4, "2026-12-26"), cl(5, "2026-12-27")]);
+    expect(await signalerVentesIncompletes(db, today)).toBe(0);
+    await settleSolvedAlerts();
+    expect((await told()).every((x) => x.readAt)).toBe(true);
+    const [c] = await db.select().from(C).where(mine("cashpad"));
+    expect(c!.publicConfig).toMatchObject({ garde: "oui" });
   });
 });

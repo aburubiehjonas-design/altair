@@ -17,7 +17,7 @@ import { membersWith } from "@/lib/services/core/notification-commun";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { myEmployee } from "@/lib/services/team/my-employee";
 import { contactInputError } from "@/lib/contact";
-import { renewedTrialEnds } from "@/lib/services/team/trial-renewals";
+import { renewedTrialEnds, trialExtension } from "@/lib/services/team/trial-renewals";
 import { todayParis, SpaceError, requireMe } from "@/lib/services/team/employee-commun";
 
 /* ── Profil ────────────────────────────────────────────────────────────── */
@@ -50,6 +50,11 @@ export async function myProfile(ctx: AccessContext, dbx: DB = defaultDb) {
     ? (contractChains(contracts).find((ch) => ch.versions.some((v) => v.id === current.id))?.root ?? current)
     : null;
   const end = current ? endAfterAmendments(contracts, current) : null;
+  // Fin d'essai : renouvellement signé (C02-155), puis absences du salarié (C02-239).
+  const trialEnd = hire
+    ? ((await renewedTrialEnds(ctx.organizationId, [hire], dbx)).get(hire.id) ?? hire.trialEndDate)
+    : null;
+  const longer = hire && trialEnd ? (await trialExtension(ctx.organizationId, hire, trialEnd, t, dbx)).longer : null;
   return {
     employee: rest,
     establishmentName: est?.name ?? "",
@@ -59,10 +64,7 @@ export async function myProfile(ctx: AccessContext, dbx: DB = defaultDb) {
     /** Fin réelle du contrat, avenants à venir compris (C02-189). */
     currentEnd: end?.endDate ?? null,
     nextAmendment: end?.next ?? null,
-    /** Fin d'essai, renouvellement signé compris (C02-155). */
-    trialEndDate: hire
-      ? ((await renewedTrialEnds(ctx.organizationId, [hire], dbx)).get(hire.id) ?? hire.trialEndDate)
-      : null,
+    trialEndDate: longer?.end ?? trialEnd,
     contracts,
     socialSecurity: masked(socialSecurityEnc),
     iban: masked(ibanEnc),

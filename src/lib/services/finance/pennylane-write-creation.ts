@@ -19,6 +19,7 @@ import {
   ATTEMPT_DONE,
 } from "@/lib/services/finance/pennylane-write-commun";
 import { pennylaneVatCode } from "@/lib/services/finance/pennylane-write-commandes";
+import { typedNumber } from "@/lib/format/nombre-saisi";
 
 export interface NewSupplier {
   name: string;
@@ -85,18 +86,19 @@ export function checkNewInvoice(inv: Omit<NewInvoice, "file" | "supplierId" | "s
     throw new PennylaneError("Date incomplète : choisissez le jour, le mois et l'année.", 422);
   const code = pennylaneVatCode(inv.vatRate);
   if (!code) throw new PennylaneError("Taux de TVA inconnu.", 422);
-  if (!/^\d{1,7}([.,]\d{1,2})?$/.test(inv.amountTtc.trim()))
-    throw new PennylaneError("Montant illisible (ex. 150,50).", 422);
-  const ttc = Money.of(inv.amountTtc.trim().replace(",", "."));
+  // « 1 234,50 € » recopié de la facture est accepté (C11-131).
+  const montant = typedNumber(inv.amountTtc);
+  if (!/^\d{1,7}(\.\d{1,2})?$/.test(montant)) throw new PennylaneError("Montant illisible (ex. 150,50).", 422);
+  const ttc = Money.of(montant);
   if (ttc.isZero() || ttc.isNegative()) throw new PennylaneError("Montant illisible (ex. 150,50).", 422);
   // TTC saisi → HT et TVA par taux (arrondis au centime, TVA = TTC − HT).
   const parts: { ttc: Money; rate: string; code: string }[] = [];
   if (inv.second?.amountTtc.trim()) {
     const code2 = pennylaneVatCode(inv.second.vatRate);
     if (!code2) throw new PennylaneError("Second taux de TVA inconnu.", 422);
-    if (!/^\d{1,7}([.,]\d{1,2})?$/.test(inv.second.amountTtc.trim()))
-      throw new PennylaneError("Montant illisible (ex. 150,50).", 422);
-    const ttc2 = Money.of(inv.second.amountTtc.trim().replace(",", "."));
+    const montant2 = typedNumber(inv.second.amountTtc);
+    if (!/^\d{1,7}(\.\d{1,2})?$/.test(montant2)) throw new PennylaneError("Montant illisible (ex. 150,50).", 422);
+    const ttc2 = Money.of(montant2);
     const ttc1 = ttc.sub(ttc2);
     if (ttc2.isZero() || ttc2.isNegative() || ttc1.isZero() || ttc1.isNegative())
       throw new PennylaneError("Le montant au second taux doit être inférieur au total TTC.", 422);

@@ -27,13 +27,14 @@ async function readFile(f: FormData) {
 function done(r: Awaited<ReturnType<typeof importEmployeesFile>>): ImportState {
   if (r.dryRun) {
     const n = r.lines.filter((l) => l.status === "new").length,
-      err = r.lines.filter((l) => l.status === "error").length;
+      err = r.lines.filter((l) => l.status === "error").length,
+      doutes = r.lines.filter((l) => l.status === "new" && l.message?.includes("À vérifier")).length;
     return {
       status: "preview",
       report: r,
       message: err
         ? `${pluriel(err, "ligne")} en erreur à corriger dans le fichier ; rien n'a été créé.`
-        : `Aperçu : ${pluriel(n, "salarié")} à créer. Rien n'est encore enregistré.`,
+        : `Aperçu : ${pluriel(n, "salarié")} à créer${doutes ? `, dont ${doutes} à vérifier` : ""}. Rien n'est encore enregistré.`,
     };
   }
   return { status: "success", report: { ...r, dryRun: false }, message: `${pluriel(r.created, "salarié créé")}.` };

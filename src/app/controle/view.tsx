@@ -200,6 +200,11 @@ function HaccpShareView({ info, token }: { info: Extract<ShareInfo, { kind: "hac
               </span>
             </p>
           )}
+          {info.cooling.unfinished > 0 && (
+            <p className="mt-1 text-xs font-semibold">
+              {n(info.cooling.unfinished)} sans mesure de fin à ce jour&nbsp;: en cours, ou fin jamais notée.
+            </p>
+          )}
         </div>
         <DownloadForm
           action="/controle/haccp"

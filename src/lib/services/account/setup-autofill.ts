@@ -21,6 +21,9 @@ import {
   type EmployeeInput,
 } from "@/lib/services/team/team-commun";
 import { createEmployee } from "@/lib/services/team/team";
+import { ageAt, belowMinimum } from "@/lib/team/minimum-wage";
+import { pluriel } from "@/lib/format/pluriel";
+import { todayParis } from "@/lib/web/scope";
 import { contractKindLabel, hcrPosition, HCR_POSITIONS } from "@/lib/team/hr";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import type { z } from "zod";
@@ -281,6 +284,7 @@ export async function importEmployeesFile(
   const remember = (key: string, birth: string | null) => seen.set(key, [...(seen.get(key) ?? []), birth]);
   for (const e of existing) for (const k of new Set([personKey(e.f, e.l), personKey(e.f, e.u)])) remember(k, e.b);
   const team = (input.defaultTeam ?? "").trim() || "Salle";
+  const emails = new Map<string, number>();
   const plan: { line: ImportLine; input: (EmployeeInput & { contract?: ContractInput }) | null }[] = parsed.rows.map(
     (r) => {
       const v = r.values;
@@ -325,14 +329,20 @@ export async function importEmployeesFile(
           input: null,
         };
       remember(key, birthDate);
+      const email = candidate.email?.toLowerCase();
+      const sameEmail = email ? emails.get(email) : undefined;
+      if (email && !sameEmail) emails.set(email, r.line);
+      const doubts = importDoubts(birthDate, contract, sameEmail);
       return {
         line: {
           line: r.line,
           label,
           status: "new",
-          message: contract
-            ? `Avec contrat : ${contractKindLabel(contract.kind)}, ${contract.position}`
-            : "Sans contrat : à compléter sur la fiche.",
+          message:
+            (contract
+              ? `Avec contrat : ${contractKindLabel(contract.kind)}, ${contract.position}`
+              : "Sans contrat : à compléter sur la fiche.") +
+            (doubts.length ? `${contract ? "." : ""} À vérifier : ${doubts.join(" ; ")}.` : ""),
         },
         input: candidate,
       };
@@ -374,6 +384,45 @@ export async function importEmployeesFile(
     });
   });
   return { ...report, created: todo.length };
+}
+
+/**
+ * Ce qu'une ligne valable a de douteux, dit dès l'aperçu sans bloquer (C07-157) : faute de frappe dans l'année de
+ * naissance, taux sous le minimum, même e-mail que plus haut. La fiche le signalait seulement après la création.
+ */
+function importDoubts(
+  birthDate: string | null,
+  contract: ContractInput | null,
+  sameEmail: number | undefined,
+): string[] {
+  const out: string[] = [];
+  const start = contract?.startDate ?? todayParis();
+  if (birthDate) {
+    const age = ageAt(birthDate, start);
+    if (age < 14) out.push(age < 0 ? "date de naissance après l'embauche" : `${pluriel(age, "an")} à l'embauche`);
+  }
+  if (contract) {
+    const p = hcrPosition(contract.position);
+    const low = belowMinimum(
+      {
+        kind: contract.kind,
+        weeklyHours: contract.weeklyHours ?? null,
+        hourlyRateGross: contract.hourlyRateGross ?? null,
+        monthlyGross: null,
+        level: p?.level,
+        step: p?.step,
+      },
+      birthDate,
+      start,
+      start,
+    );
+    if (low)
+      out.push(
+        `taux de ${low.rate.replace(".", ",")} €, sous le ${low.source === "smic" ? "SMIC" : "minimum"} (${low.minimum.replace(".", ",")} €)`,
+      );
+  }
+  if (sameEmail) out.push(`même e-mail que la ligne ${sameEmail}`);
+  return out;
 }
 
 const posKey = (s: string) => personKey(s, "");

@@ -1,5 +1,20 @@
 # Feuille de route
 
+**27/12/2026 (v0.2770)** : Marketing, tour 68 : une allergie notée est dite aussi à qui voit les réservations sans voir les fiches clients.
+**27/12/2026 (v0.2791.0)** : audit 360°, chantier 13, tours 112 à 114 : historique des ventes et outils PDF sans pause sur un très gros fichier (C13-225) ; textes à la place des montants et fichiers publics du site vérifiés.
+
+**27/12/2026 (v0.2759)** : Marketing, tours 66 et 67 : allergie notée sur une autre fiche du même client signalée, non-venues et carte tamponnée dans la liste des réservations, newsletter avant une fermeture.
+
+**27/12/2026 (v0.2776.0)** : HACCP, audit 360°, tours 70 à 75 : la visite blanche juge les thermomètres, les allergènes et les résultats d'analyse en retard ; refroidissements sans mesure de fin annoncés au contrôleur (C01-345 à 351).
+**27/12/2026 (v0.2753)** : Marketing, tours 63 à 65 : allergies, préférences et récompense du client dans la liste des réservations ; avis confié sans réponse automatique ; jours fermés de HACCP comparés à la réservation en ligne ; publicité pendant une fermeture signalée ; plats retirés hors des publications automatiques.
+**27/12/2026 (v0.2757.0)** : audit 360°, chantier 13, tours 109 à 111 : liens d'invitation toujours à l'adresse officielle (C13-223), import fournisseurs mieux contrôlé (C13-224) ; nombres impossibles, en-têtes truqués et noms piégés essayés.
+**27/12/2026 (v0.2760.0)** : Aide, audit 360°, tours 87 à 89 : l'aide d'une page mène à tous ses gestes, cinq guides suivis jusqu'au bout.
+**27/12/2026 (v0.2762)** : Achats, tours 58 et 59 : « hors N prix à confirmer » sous les montants de Commandes, Réceptions, Contrôle et des commandes groupées, une seule règle pour le restaurant ouvert par le stock.
+**27/12/2026 (v0.2778.0)** : Aide, audit 360°, tours 90 à 92 : confier un avis à un collègue, 85 questions nouvelles, guides du salarié rejoués.
+
+**27/12/2026 (v0.11380.0)** : Aide, audit 360°, tours 87 à 89 : l'aide d'une page mène à tous ses gestes, cinq guides suivis jusqu'au bout.
+**27/12/2026 (v0.2781)** : Google, tours 63 à 68 : réponses et actualités gardées en attente si la fiche est suspendue, une seule alerte, rien ne reste « en cours » sans fin, réponse prévue quand le client monte sa note.
+
 **27/12/2026 (v0.2753)** : Marketing, tours 63 à 65 : allergies, préférences et récompense du client dans la liste des réservations ; avis confié sans réponse automatique ; jours fermés de HACCP comparés à la réservation en ligne ; publicité pendant une fermeture signalée ; plats retirés hors des publications automatiques.
 
 **27/12/2026 (v0.2730)** : Achats, tours 55 à 57 : même restaurant sur toutes les pages du stock, écart de réception calculé sur les prix connus, choix du restaurant dans l'inventaire express.
@@ -186,6 +201,9 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 
 - v0.2658.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 72 et 73. Exercices du même jour notés ensemble, salariés partis hors des listes (C06-203 à C06-207).
 - v0.2715.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 78 et 79. Équipement rendu par un salarié (C06-213), IA.LTAIR dit quand passe le dépanneur (C06-214).
+- v0.2784.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 84 à 86. Doublons d'accidents et de moyens de secours signalés (C06-221, C06-222), pannes passées, dépanneur, frais, emplacements de secours et protections dans IA.LTAIR (C06-223 à C06-226).
+- v0.2786.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 87 à 89. Une facture de réparation n'est plus comptée deux fois (C06-227, C06-228), historique des pannes dans l'ordre (C06-229), entretien, fiche, coûts et pannes bloquantes lus par IA.LTAIR (C06-230 à C06-235). Sans migration.
+- v0.11480.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 84 à 86. Doublons d'accidents et de moyens de secours signalés (C06-221, C06-222), pannes passées, dépanneur, frais, emplacements de secours et protections dans IA.LTAIR (C06-223 à C06-226).
 - v0.2749.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 82 et 83. Équipements à récupérer rappelés après un départ (C06-218), devis, garanties et numéros de série dans IA.LTAIR (C06-219, C06-220).
 - v0.2725.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 80 et 81. Équipements à récupérer dits au départ d'un salarié (C06-215, C06-216), prévention et secouristes dans IA.LTAIR (C06-217).
 - v0.10760.0 (27/12/2026) : audit 360°, chantier 06 Sécurité, tours 78 et 79. Équipement rendu par un salarié (C06-213), IA.LTAIR dit quand passe le dépanneur (C06-214).

@@ -20,6 +20,7 @@ import { gearToReturn } from "@/lib/services/administratif/administratif-rendus"
 import { logged } from "@/lib/fallback";
 import { pluriel } from "@/lib/format/pluriel";
 import type { FormState } from "@/components/ui/action-form";
+import { employeeAccess } from "@/lib/services/team/employee-acces";
 import type { ExitOutcome } from "@/lib/services/team/employee-exit";
 import { parseWorkPermitsField } from "@/lib/team/work-permits";
 import { quickHire } from "@/lib/services/account/onboarding";
@@ -262,6 +263,11 @@ export async function addContractAction(_p: ActionState, f: FormData): Promise<A
     // Avenant rétroactif (FIN-013) : l'effet chiffré est affiché sur la fiche après redirection.
     if (row.retroImpact)
       impact = `&avenant=${encodeURIComponent([row.retroImpact.weeks, row.retroImpact.loadedDelta ?? row.retroImpact.grossDelta ?? "", row.retroImpact.loadedDelta ? "charge" : "brut"].join("~"))}`;
+    // Son accès a été retiré à son départ et n'est pas rendu d'office : sans ce rappel, personne ne le rouvrait (tour 94).
+    if (row.rehired) {
+      const access = await employeeAccess(s.ctx, employeeId);
+      impact += `&ok=reembauche${access.linked && !access.active ? "&acces=a-rouvrir" : ""}`;
+    }
   } catch (e) {
     return toError(e);
   }

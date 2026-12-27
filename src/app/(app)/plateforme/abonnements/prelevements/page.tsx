@@ -71,7 +71,12 @@ export default async function DebitsPage({
           </p>
         )}
         {!open && (
-          <Alert tone="info" title="Ajoutez d'abord votre identifiant créancier et votre IBAN dans Réglages." />
+          <Alert tone="info" title="Les abonnements sont fermés.">
+            <Link href="/plateforme/abonnements/reglages" className="underline">
+              Ajoutez d&apos;abord votre identifiant créancier et votre IBAN
+            </Link>
+            .
+          </Alert>
         )}
       </Card>
       <Card data-fichiers>

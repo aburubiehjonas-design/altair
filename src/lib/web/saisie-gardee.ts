@@ -24,10 +24,12 @@ const MARKETING = /^\/(instagram|facebook|reputation)(\/|$)/;
 const HACCP_REDIGE =
   /^\/haccp\/(actions-correctives|alerte|allergenes|appareils|checklists\/modeles|controleur|equipements|etiquettes|heures|laboratoire|nettoyage\/plan|nuisibles|personnel|pms|qualite|receptions|sondes|tracabilite)(\/|$)/;
 /**
- * Administratif (C05-141) : fiche de poste, accident, document, contact, étape de vente. Leurs formulaires nomment tous leur
- * fiche ou leur restaurant. Pas les pannes (le formulaire ne nomme pas le restaurant) ni les dossiers de contrôle (un accord s'y donne).
+ * Administratif (C05-141, C05-142) : fiche de poste, accident, document, contact, étape de vente, panne signalée,
+ * entretien. Leurs formulaires nomment tous leur fiche ou leur restaurant. Pas les dossiers de contrôle : un accord
+ * s'y donne.
  */
-const ADMINISTRATIF_REDIGE = /^\/administratif\/(annuaire|documents|postes|securite|ventes)(\/|$)/;
+const ADMINISTRATIF_REDIGE =
+  /^\/(administratif\/(annuaire|documents|pannes|postes|securite|ventes)|maintenance\/panne)(\/|$)/;
 export const gardeSiCachee = (path: string) => GARDE_SI_CACHEE.test(path) || ADMINISTRATIF_REDIGE.test(path);
 export const gardeSiQuittee = (path: string) =>
   MARKETING.test(path) || HACCP_REDIGE.test(path) || ADMINISTRATIF_REDIGE.test(path);

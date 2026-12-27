@@ -95,4 +95,22 @@ describe("Paquet « Mes fournisseurs ALTAIR »", () => {
     };
     expect(() => readSupplierPackage(zipSync({ [PACKAGE_JSON]: strToU8(JSON.stringify(bad)) }))).toThrow(/abîmé/);
   });
+
+  it("paliers de frais : montants illisibles ou seuils dans le désordre refusés dès la lecture (C13-224)", () => {
+    const read = (deliveryFeeTiers: { from: string; fee: string }[]) => {
+      const d = data();
+      d.suppliers[0] = { ...d.suppliers[0]!, deliveryFeeMode: "tiers", deliveryFeePercent: null, deliveryFeeTiers };
+      return readSupplierPackage(zipSync({ [PACKAGE_JSON]: strToU8(JSON.stringify(d)) })).data.suppliers[0]!;
+    };
+    const good = [
+      { from: "0", fee: "15" },
+      { from: "150.00", fee: "0.00" },
+    ];
+    expect(read(good).deliveryFeeTiers).toEqual(good);
+    for (const bad of ["abc", "NaN", "Infinity", "-5", "", "1e9"]) {
+      expect(() => read([{ from: bad, fee: "1" }])).toThrow(/modifié/);
+      expect(() => read([{ from: "0", fee: bad }])).toThrow(/modifié/);
+    }
+    expect(() => read([...good].reverse())).toThrow(/modifié/);
+  });
 });

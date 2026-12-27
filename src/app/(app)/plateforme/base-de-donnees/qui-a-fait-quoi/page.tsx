@@ -27,13 +27,15 @@ export default async function DatabaseActivityPage({
   const raw = await searchParams;
   const org = param(raw.org),
     q = param(raw.q).trim().slice(0, 60),
+    since = isCalendarDay(param(raw.du)) ? param(raw.du) : "",
     until = isCalendarDay(param(raw.jusquau)) ? param(raw.jusquau) : "",
     page = pageParam(raw.page, 200);
-  const d = await dbActivity(s.user.id, { org, q, until, limit: EVENTS_PER_PAGE, page });
+  const d = await dbActivity(s.user.id, { org, q, since, until, limit: EVENTS_PER_PAGE, page });
   const href = (n: number) => {
     const u = new URLSearchParams();
     if (org) u.set("org", org);
     if (q) u.set("q", q);
+    if (since) u.set("du", since);
     if (until) u.set("jusquau", until);
     if (n > 1) u.set("page", String(n));
     const str = u.toString();
@@ -76,15 +78,25 @@ export default async function DatabaseActivityPage({
             <Input name="q" defaultValue={q} placeholder="ex. salarié, connexion" className="w-52 max-w-full" />
           </label>
           <label className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-1 text-meta text-muted">
+            Du
+            <Input name="du" type="date" defaultValue={since} className="w-40 max-w-full" />
+          </label>
+          <label className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-1 text-meta text-muted">
             Jusqu&apos;au
             <Input name="jusquau" type="date" defaultValue={until} className="w-40 max-w-full" />
           </label>
-          <button className={buttonClass("secondary", "sm")} type="submit">
+          <button className={`${buttonClass("secondary", "sm")} h-10 pointer-coarse:h-11`} type="submit">
             Filtrer
           </button>
         </form>
         <DbEventList events={d.events} />
-        {d.events.length === 0 && <p className="py-4 text-sm text-muted">Aucun événement ne correspond.</p>}
+        {d.events.length === 0 && (
+          <p className="py-4 text-sm text-muted">
+            {since && until && since > until
+              ? "La date de début est après la date de fin."
+              : "Aucun événement ne correspond."}
+          </p>
+        )}
         {/* Pas de total : le compter obligerait à relire tout le journal à chaque page. */}
         {(page > 1 || d.more) && (
           <nav aria-label="Pages du journal" className="mt-4 flex items-center justify-between gap-3 text-sm">

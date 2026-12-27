@@ -1,7 +1,8 @@
+import { formatDiffere } from "@/lib/format/format-differe";
 import { assertPeriod, daysInPeriod, type Period } from "@/lib/finance";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
-const PARIS_DAY = new Intl.DateTimeFormat("en-CA", {
+const PARIS_DAY = formatDiffere("en-CA", {
   timeZone: "Europe/Paris",
   year: "numeric",
   month: "2-digit",

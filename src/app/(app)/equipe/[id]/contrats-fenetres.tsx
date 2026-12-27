@@ -3,6 +3,7 @@
 import { deNom } from "@/lib/format/lieu";
 import { endReasonsFor } from "@/lib/services/team/team-contrats";
 import { CDD_REASONS, MEAL_BENEFITS, categoryLabel, contractKindLabel } from "@/lib/team/hr";
+import { extensionText } from "@/lib/team/trial-extension";
 import { endReasonHint } from "@/lib/team/notice-period";
 import { employedSince } from "@/lib/team/holiday-rights";
 import { DISPENSE_REASONS, TRANSPORT_KINDS } from "@/lib/services/team/employee-file";
@@ -16,7 +17,7 @@ import { Drawer, LockedField, Modal } from "./fiche-parts";
 import { type DonneesContrats, day, num, measure, pay } from "./contrats-donnees";
 /** Tous les champs du contrat, en lecture seule. */
 export function DetailContrat({ v }: { v: DonneesContrats }) {
-  const { e, canSeePay, base, detail, renewedEnd } = v;
+  const { e, canSeePay, base, detail, renewedEnd, trialLonger } = v;
   return (
     <>
       {detail && (
@@ -29,7 +30,7 @@ export function DetailContrat({ v }: { v: DonneesContrats }) {
           {detail.trialEndDate && (
             <LockedField
               label="Fin de la période d'essai"
-              value={`${day(renewedEnd ?? detail.trialEndDate)}${renewedEnd ? " (renouvelée)" : ""}`}
+              value={`${day(renewedEnd ?? detail.trialEndDate)}${renewedEnd ? " (renouvelée)" : ""}${trialLonger ? `, ${extensionText(trialLonger)}` : ""}`}
             />
           )}
           <LockedField label="Durée hebdomadaire" value={detail.weeklyHours ? `${num(detail.weeklyHours)} h` : null} />

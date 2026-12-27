@@ -34,8 +34,12 @@ describe("Importer son équipe avec les contrats (R-22)", () => {
       dryRun: true,
     });
     expect(p.lines.map((l) => [l.label, l.status, l.message])).toEqual([
-      ["Ana Exemple", "new", "Avec contrat : CDI, Chef de partie"],
-      ["Bob Fictif", "new", "Avec contrat : CDD, Serveur"],
+      [
+        "Ana Exemple",
+        "new",
+        "Avec contrat : CDI, Chef de partie. À vérifier : taux de 12,50 €, sous le minimum (13,59 €).",
+      ],
+      ["Bob Fictif", "new", "Avec contrat : CDD, Serveur. À vérifier : taux de 12,02 €, sous le SMIC (12,51 €)."],
       ["Cyd Essai", "new", "Sans contrat : à compléter sur la fiche."],
     ]);
     expect(
@@ -81,6 +85,20 @@ describe("Importer son équipe avec les contrats (R-22)", () => {
     await expect(
       importEmployeesFile(A.ctx, { establishmentId: est, fileName: "e.csv", bytes: file, dryRun: false }),
     ).rejects.toThrow(/rien n'a été créé/);
+  });
+
+  it("signale dès l'aperçu une année de naissance, un taux ou un e-mail douteux, sans bloquer (C07-157)", async () => {
+    const file = enc(
+      "Prénom;Nom;E-mail;Date de naissance;Poste;Type de contrat;Date d'entrée;Heures par semaine;Taux horaire brut\n" +
+        "Gil;Doute;g@exemple.invalid;15/04/2020;Serveur;CDI;01/02/2027;35;15\n" +
+        "Hal;Doute;G@exemple.invalid;15/04/1998;Serveur;CDI;01/02/2027;35;8,00\n" +
+        "Ida;Doute;i@exemple.invalid;15/04/1998;Serveur;CDI;01/02/2027;35;15\n",
+    );
+    const p = await importEmployeesFile(A.ctx, { establishmentId: est, fileName: "d.csv", bytes: file, dryRun: true });
+    expect(p.lines.map((l) => l.status)).toEqual(["new", "new", "new"]);
+    expect(p.lines[0]!.message).toBe("Avec contrat : CDI, Serveur. À vérifier : 6 ans à l'embauche.");
+    expect(p.lines[1]!.message).toMatch(/À vérifier : taux de 8,00 €, sous le .+ ; même e-mail que la ligne 2\.$/);
+    expect(p.lines[2]!.message).toBe("Avec contrat : CDI, Serveur");
   });
 
   it("« 35h30 » est lu, et deux noms chinois ne sont pas pris pour un doublon (v0.885)", async () => {

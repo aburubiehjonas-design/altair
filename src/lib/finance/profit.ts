@@ -13,6 +13,7 @@
  *   sur les heures ouvertes (présence ou ventes). Répartition au centime par la méthode du plus fort reste.
  * - FIN-PROFIT-004 : comparaison au choix : même jour de semaine un an avant (J − 364), même date un an avant, période précédente.
  */
+import { pushTo } from "@/lib/cache/memo";
 import { pluriel } from "@/lib/format/pluriel";
 import { D, toDecimal } from "./decimal";
 import { Money, formatEUR, formatEURRond } from "./money";
@@ -204,7 +205,7 @@ export function profitBuckets(period: Period, granularity: Exclude<ProfitGranula
   const groups = new Map<string, string[]>();
   for (const d of days) {
     const k = granularity === "week" ? mondayOfDate(d) : d.slice(0, 7);
-    groups.set(k, [...(groups.get(k) ?? []), d]);
+    pushTo(groups, k, d);
   }
   return [...groups.entries()].map(([k, ds]) => {
     const p = { from: ds[0]!, to: ds[ds.length - 1]! };

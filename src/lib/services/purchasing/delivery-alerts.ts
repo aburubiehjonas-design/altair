@@ -10,6 +10,7 @@
  * qui gèrent les achats de l'établissement (cloche et téléphone selon leurs préférences « Achats »). Jamais pour une
  * organisation de démonstration. Aucun rappel de commande (Jonas, 15/12/2026) : seulement ce qui arrive ou n'est pas arrivé.
  */
+import { pushTo } from "@/lib/cache/memo";
 import { aLieu } from "@/lib/format/lieu";
 import { pluriel } from "@/lib/format/pluriel";
 import { and, eq, gte, inArray, isNull, lt } from "drizzle-orm";
@@ -100,7 +101,7 @@ export async function runDeliveryAlerts(
     ["en_retard", late],
   ] as const) {
     const groups = new Map<string, typeof list>();
-    for (const r of list) groups.set(`${r.org}|${r.est}`, [...(groups.get(`${r.org}|${r.est}`) ?? []), r]);
+    for (const r of list) pushTo(groups, `${r.org}|${r.est}`, r);
     for (const g of groups.values()) {
       const first = g[0]!;
       await suite.essayer(`établissement ${first.est}`, async () => {

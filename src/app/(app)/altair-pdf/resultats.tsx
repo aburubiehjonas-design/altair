@@ -227,7 +227,8 @@ function DataView({ data }: { data: unknown }) {
           d as unknown as {
             diff: { op: string; page: number; text: string }[];
             money: { op: string; page: number; text: string }[];
-            visual: { page: number; ratio: number | null }[];
+            moved: number;
+            visual: { page: number; changed: boolean; where: string }[];
           }
         }
       />
@@ -461,11 +462,12 @@ function CompareView({
   data: {
     diff: { op: string; page: number; text: string }[];
     money: { op: string; page: number; text: string }[];
-    visual: { page: number; ratio: number | null }[];
+    moved: number;
+    visual: { page: number; changed: boolean; where: string }[];
   };
 }) {
   const [i, setI] = useState(0);
-  const changed = data.visual.filter((v) => v.ratio === null || v.ratio > 0.001);
+  const changed = data.visual.filter((v) => v.changed);
   return (
     <Card className="space-y-3 p-3" data-pdf-compare>
       <div className="flex flex-wrap gap-2 text-sm">
@@ -475,7 +477,9 @@ function CompareView({
           {pluriel(data.money.length, "ligne")} avec montant changé
         </Badge>
         <span className="text-muted">
-          Pages qui changent à l&apos;œil : {changed.length ? changed.map((v) => v.page).join(", ") : "aucune"}
+          Pages qui changent à l&apos;œil :{" "}
+          {changed.length ? changed.map((v) => (v.where ? `${v.page} (${v.where})` : v.page)).join(", ") : "aucune"}
+          {data.moved > 0 && `. ${pluriel(data.moved, "ligne déplacée", "lignes déplacées")}, texte inchangé`}
         </span>
       </div>
       {data.diff.length > 0 && (

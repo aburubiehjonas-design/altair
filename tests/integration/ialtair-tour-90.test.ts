@@ -275,14 +275,14 @@ describe("IA.LTAIR : questions neuves, tour 90", () => {
 
   it("date une panne signalée (CA15-178)", async () => {
     const b = await dire("Depuis quand le frigo est en panne ?");
-    expect([b.titre, b.texte.includes("10/12/2026")]).toEqual(["Date d'une panne", true]);
+    expect([b.titre, b.texte.includes("10/12/2026")]).toEqual(["Panne en cours", true]);
     const four = await dire("Le four est en panne depuis quand ?");
     expect([four.titre, four.certitude]).toEqual(["Date d'une panne", "absente"]);
   });
 
   it("classe les trimestres par résultat et garde l'année dite", async () => {
     const r = await dire("Le trimestre le moins rentable");
-    expect([r.sujet, r.titre]).toEqual(["resultat", "Résultat estimé par trimestre"]);
+    expect([r.sujet, r.titre]).toEqual(["resultat", "Résultat estimé, trimestre par trimestre"]);
     expect((await dire("Le trimestre le plus rentable en 2025")).texte).toContain("2025");
     expect((await dire("Le meilleur trimestre en 2025")).texte).toMatch(/Le meilleur : \d(?:er|e) trimestre 2025/);
     expect((await dire("Mes ventes de novembre en 2025")).texte).toContain("novembre 2025");

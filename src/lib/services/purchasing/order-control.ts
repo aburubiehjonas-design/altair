@@ -1,3 +1,4 @@
+import { unpricedLines } from "@/lib/purchasing/unpriced-note";
 /**
  * Contrôle des commandes (lot Achats 3, 13/12/2026 : « pense comme un contrôleur de gestion, un contrôleur de commande, un
  * responsable des achats… ») : pour chaque commande de la période, côte à côte, la commande, le bon de livraison lu et la
@@ -25,7 +26,7 @@ import {
   deliveryNoteControlUnchecked,
   invoiceGapsAcknowledged,
   noteGapsAcknowledged,
-  invoicesByOrderUnchecked,
+  invoicesOfPeriodUnchecked,
   prefetchLatestScans,
   prefetchPennylaneInvoices,
   type PennylaneInvoiceState,
@@ -56,6 +57,8 @@ export interface OrderControlRow {
   date: string;
   orderStatus: "sent" | "confirmed" | "received";
   orderedHt: Money;
+  /** Produits au prix inconnu, à la commande puis à la réception : hors des montants. */
+  unpriced: { ordered: number; received: number };
   /** Null tant que la commande n'est pas réceptionnée. */
   receivedHt: Money | null;
   bl: {
@@ -192,7 +195,7 @@ export async function orderControlBoard(
     ),
     prefetchLatestScans(ctx, ids, dbx),
   ]);
-  const invoices = await invoicesByOrderUnchecked(
+  const invoices = await invoicesOfPeriodUnchecked(
     ctx,
     list.map((x) => x.order),
     dbx,
@@ -267,6 +270,7 @@ export async function orderControlBoard(
       date: o.receivedDate ?? o.expectedDate,
       orderStatus: o.status as OrderControlRow["orderStatus"],
       orderedHt,
+      unpriced: { ordered: unpricedLines(own, false), received: unpricedLines(own, true) },
       receivedHt,
       bl,
       invoice,
