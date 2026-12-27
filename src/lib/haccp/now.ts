@@ -66,6 +66,19 @@ export function readingSlots(configured: readonly string[], perDay: number): str
   return DEFAULT_READING_TIMES[n]!;
 }
 
+/**
+ * Réponse à l'enregistrement des heures (C07-177) : trop peu d'heures pour les équipements suivis, ALTAIR reprend les
+ * siennes (readingSlots). « Enregistré. » seul laissait croire que l'heure saisie comptait.
+ */
+export function messageHeures(saisies: readonly string[], relevesParJour: readonly number[]): string {
+  const saisi = normalizeTimes(saisies).length;
+  const besoin = Math.min(Math.max(1, ...relevesParJour), 4);
+  if (saisi >= besoin) return "Enregistré.";
+  const reprises = DEFAULT_READING_TIMES[besoin]!.map(heure).join(", ");
+  if (!saisi) return `Enregistré. Sans heure choisie, les relevés restent à ${reprises}.`;
+  return `Enregistré, mais un équipement demande ${besoin} relevés par jour : sans ${besoin} heures ici, les siens restent à ${reprises}.`;
+}
+
 /** Choisit n heures réparties dans la liste (la première et la dernière d'abord). */
 function spread(t: string[], n: number): string[] {
   if (n === 1) return [t[0]!];
