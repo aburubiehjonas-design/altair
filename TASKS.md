@@ -656,6 +656,7 @@
 - [ ] Audit 360°, chantier 16, notifications, tours 83 et 84 : e-mail au client enregistré avec sa réservation, annulation d'un groupe du Club toujours dite, réponse Google abandonnée ou annulée signalée, PDF de l'objectif refait s'il échoue.
 - [x] Audit 360°, chantier 16, notifications, tours 85 et 86 (v0.2697) : document jamais signé signalé à l'expiration, e-mails abandonnés après 7 jours dits une fois par jour, alertes des actualités Google jamais perdues, résumé HACCP du lundi envoyé même si un restaurant est illisible.
 - [ ] Audit 360°, chantier 16, notifications, tours 87 et 88 : DPAE refusée ou sans réponse signalée à celui qui l'a envoyée, lecture Pennylane incomplète dite une fois, commande récurrente non préparée jamais tue.
+- [ ] Audit 360°, chantier 16, notifications, tours 89 et 90 : « prévenu » affiché seulement si quelqu'un a reçu l'alerte (C16-231), planning à signer non reçu nommé (C16-232), deux envois en tout ou rien (C16-233).
 - [x] Audit 360°, chantier 16, notifications, tour 52 (v0.2485) : connexion Apple coupée reprise tout de suite, téléphones Android gardés si Firebase est mal réglé, alertes avant la newsletter, nouveaux essais à l'heure.
 - [x] Audit 360°, chantier 16, notifications, tour 53 (v0.2158) : un seul rappel non lu à la fois pour les papiers, l'entretien, la sécurité et les thermomètres.
 - [x] Audit 360°, chantier 16, notifications, tour 53 (v0.2575) : un seul rappel non lu à la fois pour les papiers, l'entretien, la sécurité et les thermomètres.

@@ -419,7 +419,7 @@ describe("Signature électronique", () => {
     expect((await listSignatures(chef, emp)).map((x) => x.id)).not.toContain(w);
     await expect(signaturePdfForManager(chef, w)).rejects.toThrow(/team\.manage|droit|autoris/i);
     expect((await signaturePdfForManager(A.ctx, w)).bytes.length).toBeGreaterThan(0);
-    await refuseSignature({ ctx: empCtx, id: w }, "Je conteste", META);
+    expect((await refuseSignature({ ctx: empCtx, id: w }, "Je conteste", META)).told).toBe(true);
     expect((await listSignatures(A.ctx, emp)).find((x) => x.id === w)).toMatchObject({
       status: "refuse",
       refusalNote: "Je conteste",

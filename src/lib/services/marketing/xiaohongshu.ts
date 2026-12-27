@@ -8,6 +8,7 @@ import { dejaFait } from "@/lib/marketing/deja-fait";
 import { CHANGE_AVANT_SAISIE, CHANGE_AVANT_VALIDATION, versionXhs } from "@/lib/marketing/version-vue";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { allFor } from "@/lib/db/concurrency";
 import { pluriel } from "@/lib/format/pluriel";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
@@ -235,28 +236,31 @@ async function loadFacts(
 ): Promise<XhsFacts> {
   const S = schema.reservationServices;
   const today = parisDay(now);
-  const [[e], googleWeek, services, prices, closed] = await Promise.all([
-    dbx
-      .select({ line: E.addressLine, postalCode: E.postalCode, city: E.city, style: E.restaurantStyle })
-      .from(E)
-      .where(and(eq(E.id, establishmentId), eq(E.organizationId, organizationId))),
-    googleListingWeek(organizationId, establishmentId, dbx),
-    dbx
-      .select()
-      .from(S)
-      .where(and(eq(S.organizationId, organizationId), eq(S.establishmentId, establishmentId), eq(S.active, true))),
-    dbx
-      .select({ price: R.sellingPriceTtc })
-      .from(R)
-      .where(
-        and(
-          eq(R.organizationId, organizationId),
-          isNull(R.archivedAt),
-          eq(R.course, "plat"),
-          isNotNull(R.sellingPriceTtc),
+  const [[e], googleWeek, services, prices, closed] = await allFor(dbx, [
+    () =>
+      dbx
+        .select({ line: E.addressLine, postalCode: E.postalCode, city: E.city, style: E.restaurantStyle })
+        .from(E)
+        .where(and(eq(E.id, establishmentId), eq(E.organizationId, organizationId))),
+    () => googleListingWeek(organizationId, establishmentId, dbx),
+    () =>
+      dbx
+        .select()
+        .from(S)
+        .where(and(eq(S.organizationId, organizationId), eq(S.establishmentId, establishmentId), eq(S.active, true))),
+    () =>
+      dbx
+        .select({ price: R.sellingPriceTtc })
+        .from(R)
+        .where(
+          and(
+            eq(R.organizationId, organizationId),
+            isNull(R.archivedAt),
+            eq(R.course, "plat"),
+            isNotNull(R.sellingPriceTtc),
+          ),
         ),
-      ),
-    closedDays(organizationId, establishmentId, today, addDaysIso(today, 90), dbx),
+    () => closedDays(organizationId, establishmentId, today, addDaysIso(today, 90), dbx),
   ]);
   const h = hoursSentences(shownHours(googleWeek, openingHours(services)));
   const list = prices
@@ -983,10 +987,14 @@ export async function prepareXhsPosts(now = new Date(), dbx: DB = defaultDb): Pr
   let total = 0;
   for (const { f, name } of list) {
     try {
-      const { n, held } = await prepareFor(f, now, dbx);
-      const ready = f.autoReady && !held;
-      total += n;
-      if (n) await annoncer(f, name, ready, dbx);
+      // Avec leur annonce (C16-233) : une panne entre les deux laissait des publications à valider que personne ne voyait, et
+      // la passe suivante, sans rien de neuf à préparer, n'en disait rien.
+      total += await dbx.transaction(async (t) => {
+        const tx = t as unknown as DB;
+        const { n, held } = await prepareFor(f, now, tx);
+        if (n) await annoncer(f, name, f.autoReady && !held, tx);
+        return n;
+      });
     } catch (e) {
       console.error("[xiaohongshu] préparation", f.establishmentId, e);
     }

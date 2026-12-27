@@ -542,9 +542,8 @@ export default async function parcours({ browser, step, shot, owner, state }) {
         .getByLabel("Action corrective Frigo cuisine (démo)")
         .fill("Porte mal fermée : refermée, contrôle refait 30 min après");
       await p.click("button:has-text('Enregistrer les relevés')");
-      await p
-        .getByText("2 relevés enregistrés, dont 1 hors plage : action corrective ouverte et responsables prévenus.")
-        .waitFor();
+      // La direction saisit elle-même et personne d'autre n'est responsable : l'écran n'annonce pas « prévenus » (C16-231).
+      await p.getByText("2 relevés enregistrés, dont 1 hors plage : action corrective ouverte.").waitFor();
       const scrollW = await p.evaluate(() => document.documentElement.scrollWidth);
       assert.ok(scrollW <= 392, `relevés : pas de défilement horizontal (${scrollW}px)`);
       await shot(p, "40-haccp-releves-mobile");
