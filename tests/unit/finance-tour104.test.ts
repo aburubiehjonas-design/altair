@@ -18,6 +18,12 @@ describe("nom du fournisseur dans un libellé", () => {
     ["VIR POISSONNERIE LÉA", "Poissonnerie Lea", true],
     [null, "Metro", false],
     ["VIR", null, false],
+    // Contre-audit CA19-245
+    ["CB BOUCHERIE DU PARC", "Boucherie Dupont", false],
+    ["PRLV BOUCHERIE DUPONT", "Boucherie Dupont", true],
+    ["VIR SALAIRE MARTIN DUPONT", "Boucherie Martin", false],
+    ["CB CHALLES TABAC", "Les Halles", false],
+    ["CB DECHALLES", "Challes Viandes", false],
   ])("%s / %s", (label, party, expected) => expect(namesParty(label, party)).toBe(expected));
 });
 
@@ -31,6 +37,15 @@ describe("numéro de facture dans un libellé", () => {
     ["VIR DEFAC 12", "12", false],
     ["VIR 4512", "4512", true],
     ["VIR", null, false],
+    // Contre-audit CA19-246, CA19-247
+    ["CB 1234 BRICO", "1234", false],
+    ["VIR 2026-12-15 LOYER", "2026-12", false],
+    ["VIR FACT 2026-12", "2026-12", true],
+    ["VIR FACTURE N 12", "12", true],
+    ["VIR FA 2026 0012", "FA-2026-0012", true],
+    ["VIR FA2026-0012 METRO", "FA-2026-0012", true],
+    ["VIR FA 2026 00123", "FA-2026-0012", false],
+    ["VIR ALFA 2026 0012", "FA-2026-0012", false],
   ])("%s / %s", (label, number, expected) => expect(quotesNumber(label, number)).toBe(expected));
 });
 
@@ -50,7 +65,7 @@ describe("rapprochement", () => {
       80,
     );
   });
-  it("transactions Pennylane : « LOYER PARIS » reste à vérifier, « PRIMEURS » est sûr", () => {
+  it("transactions Pennylane : « LOYER PARIS » reste à vérifier, « PRIMEURS PARIS » est sûr", () => {
     const facture: InvoiceCandidate = {
       ref: "1",
       source: "altair_purchase",
@@ -64,6 +79,10 @@ describe("rapprochement", () => {
     const lire = (label: string) =>
       matchTransaction({ amount: "-120.00", date: "2026-12-10", label, category: null }, [facture], [], new Set())
         ?.confidence;
-    expect([lire("PRLV LOYER PARIS"), lire("PRLV PRIMEURS"), lire("VIR 88120")]).toEqual(["probable", "sure", "sure"]);
+    expect([lire("PRLV LOYER PARIS"), lire("PRLV PRIMEURS PARIS"), lire("VIR 88120")]).toEqual([
+      "probable",
+      "sure",
+      "sure",
+    ]);
   });
 });

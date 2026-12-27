@@ -57,6 +57,26 @@ async function withoutOtherFormat<R extends { bookingDate: string; amount: strin
   return { fresh, shifted };
 }
 
+/**
+ * Solde écrit par la banque dans le fichier, comparé au solde calculé le même jour (C19-325) ; null : pas de solde, ou même
+ * montant. Une opération manquante ou comptée deux fois se voit ici, le jour de l'import.
+ */
+async function bankGap(
+  tx: DB,
+  account: { id: string; openingDate: string; openingBalance: string },
+  closing: { date: string; balance: string } | null | undefined,
+) {
+  if (!closing || closing.date < account.openingDate) return null;
+  const t = schema.bankTransactions;
+  const [r] = await tx
+    .select({ total: sql<string>`coalesce(sum(${t.amount}), 0)::text` })
+    .from(t)
+    .where(and(eq(t.accountId, account.id), gte(t.bookingDate, account.openingDate), lte(t.bookingDate, closing.date)));
+  const computed = Money.of(account.openingBalance).add(Money.of(r!.total)).round();
+  const bank = Money.of(closing.balance).round();
+  return computed.equals(bank) ? null : { date: closing.date, bank: bank.toFixed(), computed: computed.toFixed() };
+}
+
 /** Importe un relevé : renvoie les lignes ajoutées, les doublons ignorés, les classements et rapprochements faits. */
 export async function importStatement(
   ctx: AccessContext,
@@ -198,6 +218,7 @@ export async function importStatement(
       .update(schema.bankImports)
       .set({ rowsInserted: inserted.length })
       .where(eq(schema.bankImports.id, imp!.id));
+    const gap = await bankGap(tx as unknown as DB, account, parsed.closing);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -222,6 +243,7 @@ export async function importStatement(
       duplicates: parsed.rows.length - inserted.length,
       /** Opérations sans doute comptées deux fois ; 0 tant que ce peut être le hasard (moins de 3, ou moins de la moitié). */
       maybeTwice: shifted >= 3 && shifted * 2 >= inserted.length ? shifted : 0,
+      bankGap: gap,
       categorized,
       matched,
       errors: parsed.errors,
