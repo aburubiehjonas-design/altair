@@ -1,3 +1,4 @@
+import { deNom } from "@/lib/format/lieu";
 import { AuthNotice } from "./notice";
 
 export type Connecte = { name: string; email: string } | null;
@@ -10,8 +11,8 @@ export function DejaConnecte({ connecte, pour }: { connecte: Connecte; pour: { n
   if (!connecte || connecte.email.toLowerCase() === pour.email.toLowerCase()) return null;
   return (
     <AuthNotice tone="warning">
-      Ce lien est pour {pour.name}, mais vous êtes connecté avec le compte de {connecte.name}. Envoyez-le à la personne
-      : elle seule doit choisir ce mot de passe.
+      Ce lien est pour {pour.name}, mais vous êtes connecté avec le compte {deNom(connecte.name)}. Envoyez-le à la
+      personne : elle seule doit choisir ce mot de passe.
     </AuthNotice>
   );
 }
