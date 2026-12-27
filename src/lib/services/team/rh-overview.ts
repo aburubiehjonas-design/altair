@@ -21,6 +21,8 @@ import { computeCp, sickReturnOf, type LeaveUnit } from "@/lib/team/leave";
 import { splitLeave } from "@/lib/team/leave-split";
 import { addWorkingDays } from "@/lib/team/working-days";
 import { holidayRights } from "@/lib/services/team/holiday-rights";
+import { studentHours } from "@/lib/services/team/student-hours";
+import { employeeWorkPermits } from "@/lib/team/work-permits";
 import { nextMedicalVisit } from "@/lib/team/medical-visit";
 import { returnVisitDue } from "@/lib/team/return-visit";
 import {
@@ -365,6 +367,20 @@ export async function rhWatch(
   const holidays = ["01", "06"].includes(today.slice(5, 7))
     ? await holidayRights(ctx, contracts, absences, today, dbx)
     : null;
+  const students = sensitive
+    ? await studentHours(
+        ctx,
+        emps.flatMap((e) => {
+          const cur = currentOf(
+            contracts.filter((c) => c.employeeId === e.id),
+            today,
+          );
+          return cur ? [{ id: e.id, contractKind: cur.kind, permits: employeeWorkPermits(e) }] : [];
+        }),
+        today,
+        dbx,
+      )
+    : null;
   const list: WatchEmployee[] = [];
   let entries = 0,
     exits = 0,
@@ -442,6 +458,7 @@ export async function rhWatch(
           : null,
       workPermitExpiry: sensitive ? e.workPermitExpiry : null,
       workPermitPending: sensitive && workPermitPending(e.workPermits ?? [], today),
+      studentYear: students?.get(e.id) ?? null,
       medicalVisitDate: sensitive ? e.medicalVisitDate : null,
       medicalVisitNextDue: sensitive
         ? (nextMedicalVisit({ last: e.medicalVisitDate, next: e.medicalVisitNextDue, reinforced: e.reinforcedMedical })

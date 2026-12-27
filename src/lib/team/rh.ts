@@ -7,7 +7,8 @@
  */
 import { D } from "@/lib/finance/decimal";
 import { addMonths } from "./development";
-import { addDays, ageOn } from "./planning";
+import { addDays, ageOn, fmtHours } from "./planning";
+import { STUDENT_WARN_HOURS, STUDENT_YEAR_HOURS } from "./student-hours";
 import {
   computeCp,
   cpAccrual,
@@ -213,6 +214,8 @@ export interface WatchEmployee {
   workPermitExpiry: string | null;
   /** v0.326 : une autorisation de travail est marquée « pas encore reçue » (et aucune autre n'est valable aujourd'hui). */
   workPermitPending?: boolean;
+  /** Étudiant étranger : minutes faites depuis le début de son année de 964 heures (R5221-26, C02-235). */
+  studentYear?: { since: string; minutes: number } | null;
   medicalVisitDate: string | null;
   medicalVisitNextDue: string | null;
   /** CDD commencé sans contrat signé, envoyé ni déposé (L1242-13, C02-226) : premier jour et dernier jour pour le remettre. */
@@ -425,6 +428,22 @@ export function watchItems(
           href: `${fiche(e.id)}#sante`,
           action: "Voir",
         });
+    for (const e of list)
+      if (e.contract && e.studentYear && e.studentYear.minutes >= STUDENT_WARN_HOURS * 60) {
+        const { since, minutes } = e.studentYear;
+        const over = minutes > STUDENT_YEAR_HOURS * 60;
+        out.push({
+          key: `etudiant_heures-${e.id}`,
+          severity: over ? "rouge" : "orange",
+          title: over
+            ? `Étudiant étranger : plus de ${STUDENT_YEAR_HOURS} h`
+            : "Étudiant étranger : heures bientôt épuisées",
+          detail: `${e.name} · ${fmtHours(minutes)} faites ici depuis le ${frDate(since)}. Sans autorisation de travail : ${STUDENT_YEAR_HOURS} h par an au plus, tous employeurs compris`,
+          who: [{ id: e.id, name: e.name, since }],
+          href: fiche(e.id),
+          action: "Fiche",
+        });
+      }
     for (const e of list)
       if (e.contract && e.returnVisit) {
         const { returnOn, before } = e.returnVisit;
