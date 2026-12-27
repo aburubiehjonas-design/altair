@@ -392,7 +392,8 @@ export async function draftCampaignGooglePost(
 export async function updateGooglePost(
   ctx: AccessContext,
   id: string,
-  input: GooglePostContent & { scheduledFor: string },
+  /** `photoId` : photo choisie, vide pour l'enlever, absente pour ne pas y toucher. */
+  input: GooglePostContent & { scheduledFor: string; photoId?: string },
   now = new Date(),
   dbx: DB = defaultDb,
   vue?: string,
@@ -405,9 +406,10 @@ export async function updateGooglePost(
   const at = parseLocalDateTime(input.scheduledFor);
   if (at.getTime() !== before.scheduledFor.getTime() && at.getTime() < now.getTime() - 60_000)
     throw new GooglePostError("La date de publication est passée.");
+  const photoMediaId = input.photoId === undefined ? before.photoMediaId : input.photoId || null;
   if (vue && vue !== versionActualite(before)) {
     // Même enregistrement renvoyé après une coupure de réseau : déjà fait.
-    if (versionActualite({ ...content, scheduledFor: at }) === versionActualite(before)) return;
+    if (versionActualite({ ...content, photoMediaId, scheduledFor: at }) === versionActualite(before)) return;
     throw new GooglePostError(CHANGE_AVANT_SAISIE);
   }
   notAfterEvent(content, at);
@@ -424,11 +426,19 @@ export async function updateGooglePost(
           ? "planifie"
           : "brouillon"
         : (before.status as GooglePostStatus);
+  // Une image dessinée par ALTAIR (sans photo de la photothèque) reste tant qu'aucune photo ne la remplace.
+  const photo =
+    photoMediaId === before.photoMediaId
+      ? null
+      : photoMediaId
+        ? { ...(await chosenPhoto(ctx.organizationId, before.establishmentId, photoMediaId, dbx)), visualId: null }
+        : { photoMediaId: null, image: null, imageMime: null };
   await dbx.transaction(async (tx) => {
     const done = await tx
       .update(P)
       .set({
         ...content,
+        ...photo,
         ...(past ? { facts: null } : {}),
         scheduledFor: at,
         status,
@@ -448,6 +458,11 @@ export async function updateGooglePost(
       )
       .returning({ id: P.id });
     if (!done.length) throw new GooglePostError("L'actualité vient de changer : rechargez la page.");
+    if (photo?.photoMediaId)
+      await tx
+        .update(M)
+        .set({ usedCount: sql`${M.usedCount} + 1`, lastUsedAt: now })
+        .where(and(eq(M.id, photo.photoMediaId), eq(M.organizationId, ctx.organizationId)));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -455,7 +470,12 @@ export async function updateGooglePost(
       entityType: "google_post",
       entityId: before.id,
       before: { status: before.status, scheduledFor: before.scheduledFor.toISOString() },
-      after: { status, scheduledFor: at.toISOString(), summaryChanged: content.summary !== before.summary },
+      after: {
+        status,
+        scheduledFor: at.toISOString(),
+        summaryChanged: content.summary !== before.summary,
+        ...(photo ? { photoMediaId } : {}),
+      },
     });
   });
 }
