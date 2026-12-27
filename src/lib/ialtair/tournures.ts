@@ -21,6 +21,31 @@ const NOMBRES = "(?:deux|trois|quatre|cinq|six|sept|huit|neuf|dix)";
 const PAS_UN_PRODUIT =
   "(?!.*(?<= |^)(?:ca|chiffre|marge|seuil|loyer|salaires?|smic|ticket|panier|solde|compte|banque|frigos?|chambres?|congel\\w*|temperature|vitrine|huile de|note|objectif|resultat|benefice|charges?|tva|taux|couverts?|menu|carte|plat|heure|frais|ratio|cout|prime)(?= |$))";
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // « Il manque quoi pour être en règle ? » : les papiers, et non le stock (CA15-186).
+  [
+    /^(?:qu est ce qu |qu )?(?:il |ca )?(?:me |nous )?manque(?: t il)?(?: encore)?(?: quoi| quelque chose)? pour (?:etre )?(?:en regle|aux normes|en conformite|conforme)$|^(?:je|on) (?:dois|doit) faire quoi pour etre en regle$/,
+    "est ce que je suis en regle",
+  ],
+  // « J'ai trop de personnel ce soir ? » : l'équipe prévue de ce jour, et non les réservations (CA15-187).
+  [
+    /^(?:est ce que )?(?:j ai|on a|ai je|a t on|on est|nous sommes|il y a|y a t il) trop (?:de |d )?(?:personnel|monde|serveurs|equipe|nombreux|salaries)(?: (?:prevus?|en salle|en cuisine|au planning))* (ce soir|ce midi|aujourd hui)$/,
+    (m) => `assez de monde au planning ${m[1]}`,
+  ],
+  // « Ventes par service ce week-end » : le détail, et non le total.
+  [
+    /^(?:les |mes |le |mon )?(?:ventes?|ca|chiffre(?: d affaires)?) (?:par service|(?:du |le )midi et (?:du |le )soir) (?:de |du |d )?(?!.*(?<= |^)(?:contre|semaine derniere contre)(?= |$))(.+)$/,
+    (m) => (seulementPeriode(m[1]!) ? `service par service ${m[1]}` : m[0]),
+  ],
+  // « Le chiffre du mois dernier est faux » : quoi vérifier, et non le même chiffre redit sûr.
+  [
+    /^(?:mon |le |les |mes )?(?:chiffre(?: d affaires)?|ca|ventes?) (?:du |de |d |de la |de l )(?!.* de \d).+ (?:est|sont|etait|etaient|me parait|semble) (?:faux|fausses?|pas bons?|pas bonnes?|pas justes?|bizarres?|incorrecte?s?)$/,
+    "mon chiffre est faux",
+  ],
+  // « Le dessert le plus rentable » : la marge des plats, et non les plus vendus.
+  [
+    /^(?:quel(?:le)?s? (?:est|sont) )?(?:mon |mes |le |les |la |l )?(?:desserts?|entrees?|cocktails?|vins?|boissons?|pizzas?|burgers?|menus?|formules?) (?:qui (?:est|sont) )?(?:le |la |les )?(plus|moins) rentables?( .+)?$/,
+    (m) => `quel est mon plat le ${m[1]} rentable${m[2] ?? ""}`,
+  ],
   // « Ma recette d'hier en liquide » : les espèces, et non toutes les ventes.
   [
     /^(?!.*(?<= |^)(?:peu\w*|pay\w*|droit|maximum|max|plafond|limite|accepte\w*|refuse\w*|savon|creme|produit|manque\w*|vole\w*|pourboires?|verser|deposer)(?= |$))(?=.*(?<= |^)(?:recettes?|chiffre|ca|ventes?|encaissements?|encaisse\w*|combien|total)(?= |$))(.* )?(?:en |du |de )?(?:argent )?liquide( .+)?$/,

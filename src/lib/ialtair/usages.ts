@@ -86,6 +86,113 @@ const EMBAUCHER_UN_MINEUR: RegleDite["dit"] = {
 };
 
 const USAGES: readonly RegleDite[] = [
+  // Tour 97. « Durée du congé paternité » : la règle, et non les absents du mois (CA15-184).
+  {
+    si: [
+      mots(
+        "conges? (?:de )?(?:paternite|pater)|paternite|(?:devient|va etre|sera|est) (?:papa|pere)|jeune (?:papa|pere)|(?:sa femme|sa compagne) (?:accouche|va accoucher|a accouche)",
+      ),
+    ],
+    sauf: mots(
+      "qui|liste|planning|clients?|table|fete des peres|combien de (?:personnes|salaries)|revient|reprend|retour",
+    ),
+    dit: {
+      titre: "Le congé paternité",
+      texte:
+        "D'abord 3 jours ouvrables de congé de naissance, que vous payez. Puis 25 jours de congé paternité, week-ends compris (32 pour des jumeaux ou plus), indemnisés par la Sécurité sociale. Les 4 premiers se prennent juste après : vous ne pouvez pas le faire travailler pendant ces 7 jours. Le reste se prend dans les 6 mois, en une ou deux fois. Il vous prévient un mois avant. Depuis juillet 2026, chaque parent peut aussi demander un ou deux mois de congé supplémentaire de naissance.",
+      page: { href: "/equipe/conges", label: "Noter le congé" },
+      source: {
+        label: "Info.gouv.fr, congé de paternité et d'accueil de l'enfant",
+        url: "https://www.info.gouv.fr/actualite/conge-de-paternite-et-d-accueil-de-l-enfant-regles-demarches-et-evolutions-recentes",
+      },
+    },
+  },
+  // « Combien de jours pour un mariage ? » : le congé du salarié, et non une salle à réserver.
+  {
+    si: [
+      mots("mariage|pacs|se (?:marie|pacse|marier|pacser)"),
+      mots("(?:combien de |de |des |ses |quels? )?jours|conges?|droit|absence|absent"),
+    ],
+    sauf: mots(
+      "clients?|salle|privatis\\w*|reserv\\w*|groupe|menu|banquet|devis|acompte|couverts?|table|qui|organis\\w*|avant (?:un |le )mariage|quels? jours?",
+    ),
+    dit: {
+      titre: "Le congé pour un mariage ou un Pacs",
+      texte:
+        "Le salarié qui se marie ou se pacse a droit à 4 jours, payés normalement et sans condition d'ancienneté. Ils ne se retirent pas de ses congés payés. Il vous remet une copie de l'acte. Votre convention collective peut donner plus : vérifiez-la, surtout pour le mariage d'un enfant, qui suit une autre règle.",
+      page: { href: "/equipe/conges", label: "Noter l'absence" },
+      certitude: "partielle",
+      source: {
+        label: "Service-Public, congé du salarié pour mariage ou Pacs",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F34154",
+      },
+    },
+  },
+  // « Mon chef est en arrêt », puis « je dois faire quoi pour la sécu ? » : le signalement, et non la liste des tâches.
+  {
+    si: [
+      mots("arrets?(?: maladie| de travail)?"),
+      mots("secu|securite sociale|cpam|ameli|dsn|declar\\w*|signal\\w*|prevenir|formalites?|demarches?"),
+    ],
+    sauf: mots("combien|accidents?|qui|carence|paie|payer|licenci\\w*"),
+    dit: {
+      titre: "Déclarer un arrêt de travail",
+      texte:
+        "Signalez l'arrêt par la DSN dans les 5 jours ouvrés, en plus de la DSN du mois : c'est ce qui permet à la Sécurité sociale de payer les indemnités. Le plus souvent, votre cabinet de paie s'en charge : envoyez-lui l'arrêt le jour même. Notez aussi l'absence dans ALTAIR, pour le planning et les heures.",
+      page: { href: "/equipe/conges", label: "Noter l'absence" },
+      certitude: "partielle",
+      source: {
+        label: "Service-Public Entreprendre, déclaration sociale nominative",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F23892",
+      },
+    },
+  },
+  // « Le client dit que l'addition est fausse » : quoi faire à table, et non le ticket moyen.
+  {
+    si: [
+      mots("additions?|notes?|tickets?"),
+      mots(
+        "(?:est|etait|sont) (?:\\w+ )?(?:fausse?s?|pas (?:bonne|juste|correcte)|incorrecte)|erreurs?|se trompe\\w*|trompee?|en trop|trop elevee?|conteste\\w*",
+      ),
+      mots("clients?|clientes?|table|additions?"),
+    ],
+    sauf: mots("combien|moyen\\w*|avis|google|etoiles?|fournisseur|calcul\\w*|paie|frais"),
+    dit: {
+      titre: "Une erreur dans l'addition",
+      texte:
+        "Relisez la note avec le client, ligne par ligne. Si l'erreur est là, excusez-vous et corrigez-la sur la caisse, avant l'encaissement si possible : n'effacez rien à la main et gardez les deux notes. S'il a déjà payé trop, rendez la différence par le même moyen de paiement. ALTAIR ne modifie jamais la caisse. Si cela se répète, demandez-moi « Quelles annulations ce mois-ci ? ».",
+      page: { href: "/ventes", label: "Voir les ventes" },
+      certitude: "partielle",
+    },
+  },
+  // Après une odeur de gaz, « je rouvre quand ? ».
+  {
+    si: [mots("gaz"), mots("rouvr\\w*|reouvr\\w*|reprendre|rallum\\w*|remettre le gaz|rentrer")],
+    sauf: mots("combien|facture|prix"),
+    dit: {
+      titre: "Rouvrir après une odeur de gaz",
+      texte:
+        "Rouvrez seulement quand les secours ou le technicien du gaz vous ont dit que c'est sans danger. Ne remettez pas le gaz vous-même. Faites réparer la fuite par un professionnel du gaz et gardez son papier. Aérez, vérifiez chaque appareil, puis jetez les produits restés trop chauds pendant l'arrêt.",
+      page: { href: "/administratif/pannes", label: "Noter la panne" },
+      certitude: "partielle",
+    },
+  },
+  // « Les horaires affichés sont obligatoires ? ».
+  {
+    si: [
+      mots("horaires?|heures"),
+      mots("affich\\w*"),
+      mots("obligatoires?|obligation|doivent|doit|dois|faut|oblige\\w*"),
+    ],
+    sauf: mots("comment|imprimer|clients?|terrasse|musique|ou"),
+    dit: {
+      titre: "Afficher les horaires de l'équipe",
+      texte:
+        "Si toute l'équipe suit le même horaire, il doit être affiché dans le restaurant. Si chacun a ses heures, comme souvent en restauration, il faut un décompte par personne : ALTAIR le tient avec le planning et la pointeuse. La page Affichage prépare les panneaux et l'imprimé du planning.",
+      page: { href: "/administratif/affichage", label: "Ouvrir l'affichage" },
+      certitude: "partielle",
+    },
+  },
   // Tour 80.
   {
     si: [
@@ -476,7 +583,10 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
-    si: [mots("hotte|extraction|extracteur"), mots("bruit\\w*|vibre\\w*|siffle\\w*|grince\\w*|aspire\\w*|tire")],
+    si: [
+      mots("hotte|extraction|extracteur"),
+      mots("sales?|grasse?s?|encrassee?s?|bouchee?s?|bruit\\w*|vibre\\w*|siffle\\w*|grince\\w*|aspire\\w*|tire"),
+    ],
     sauf: mots("combien|quand"),
     dit: {
       titre: "La hotte fait du bruit ou aspire mal",
@@ -4553,7 +4663,9 @@ const USAGES: readonly RegleDite[] = [
   // « Il y a un bug dans le planning » : un défaut du site, et non l'équipe du jour.
   {
     si: [
-      mots("bugs?|bugue?|erreur d affichage|(?:signaler|dire|remonter) (?:un |une )?(?:probleme|bug|erreur)"),
+      mots(
+        "bugs?|bugue?|erreurs? (?:sur|dans) (?:la |le |ma |mon |une )?(?:page|site|appli\\w*|tableau de bord)|erreur d affichage|(?:signaler|dire|remonter) (?:un |une )?(?:probleme|bug|erreur)",
+      ),
       mots("planning|page|pointeuse|altair|site|appli\\w*|module|tableau de bord|stock|menu"),
     ],
     sauf: mots("caisse|four|frigo\\w*"),

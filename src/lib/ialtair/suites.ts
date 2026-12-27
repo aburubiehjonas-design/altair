@@ -1204,10 +1204,10 @@ const SUITES: readonly Suite[] = [
     dite: /(?<= |^)(?:ca|chiffre d affaires) (?:\w+ )?moyen (?:par|a la|de la) (?:jour|journee|semaine|mois)(?= |$)/,
     question: (_, m) => (seulementPeriode(m[1]!) ? `ca moyen par jour ${m[1]}` : null),
   },
-  // « Je gagne de l'argent le lundi ? », puis « je devrais fermer ce jour-là ? ».
+  // « Je gagne de l'argent le lundi ? », puis « je devrais fermer ce jour-là ? », « je ferme ce jour-là ? ».
   {
     mots: seule(
-      "(?:est ce que )?(?:je |on |il )?(?:devrais|dois|devrait|doit|faut|peux|vaut mieux)(?: je| t il| on)? (?:le )?fermer(?: ce jour(?: la)?| ce jour ci)?",
+      "(?:est ce que )?(?:je |on )(?:ferme|arrete d ouvrir)(?: ce jour(?: la)?)?|(?:est ce que )?(?:je |on |il )?(?:devrais|dois|devrait|doit|faut|peux|vaut mieux)(?: je| t il| on)? (?:le )?fermer(?: ce jour(?: la)?| ce jour ci)?",
     ),
     dite: new RegExp(`(?<= |^)(?:le|du|les|des) (${JOURS.join("|")})s?(?= |$)`),
     ecrite: true,
@@ -1303,8 +1303,17 @@ const SUITES: readonly Suite[] = [
     mots: seule(
       "(?:et )?(?:(?:ca|cela|il|tout ca) (?:vaut|represente|fait) combien(?: d argent| en euros)?|combien (?:ca|il) vaut|quelle valeur|pour quel montant)",
     ),
-    apres: ["stock"],
-    question: () => "combien vaut mon stock",
+    apres: ["stock", "ca"],
+    question: (a) => {
+      if (a.sujets[0] === "ca" && !/(?<= |^)stocks?(?= |$)/.test(a.question)) return null;
+      const quoi =
+        a.produit ||
+        /(?<= |^)stocks? (?:de |d |du |des )(?!quoi)(\w{3,}(?: \w{3,})?)$|^combien de (\w{3,}) (?:en|dans)/
+          .exec(a.question)
+          ?.slice(1)
+          .find(Boolean);
+      return quoi ? `valeur du stock de ${quoi}` : "combien vaut mon stock";
+    },
   },
   // « Le CA de la semaine dernière », « et le nombre de clients ? », puis « ça fait combien par personne ? » : la même semaine.
   {
@@ -2350,7 +2359,18 @@ const SUITES: readonly Suite[] = [
   {
     mots: seule("(?:compare |compare a |par rapport )(?:a |au |aux )?((?:la |le |l |mois |semaine |annee |an ).+)"),
     apres: ["compte_rendu"],
-    question: (a, m) => (a.quand ? `ca ${a.quand} par rapport a ${m[1]}` : null),
+    question: (a, m) => {
+      // « Est-ce que la semaine a été bonne ? » ne dit pas laquelle : celle en cours, déjà résumée.
+      const floue = /^(?:le |la |l )?(semaine|mois|annee)(?: (?:a|est|etait|s est)(?= |$).*)?$/.exec(a.quand)?.[1];
+      const quand = floue ? { semaine: "cette semaine", mois: "ce mois ci", annee: "cette annee" }[floue]! : a.quand;
+      return quand ? `ca ${quand} par rapport a ${m[1]}` : null;
+    },
+  },
+  // « Couverts du week-end », puis « par service ? » : ces jours-là, et non le mois.
+  {
+    mots: seule("(?:et )?par service|(?:et )?(?:midi et soir|midi ou soir|le midi et le soir)(?: separement)?"),
+    apres: ["ca", "couverts"],
+    question: (a) => (a.quand ? `service par service ${a.quand}` : null),
   },
   // « Combien de couverts le mardi en moyenne ? », puis « et le mercredi ? » : une moyenne aussi, et non un seul mercredi.
   {
@@ -2711,6 +2731,38 @@ const APRES_UNE_REGLE: readonly {
   dite: RegExp;
   question: string | ((m: RegExpExecArray, derniere: string) => string);
 }[] = [
+  // « Mon apprenti a 17 ans, il finit à quelle heure ? », puis « et le dimanche ? ».
+  {
+    mots: seule(
+      "(?:est ce qu )?(?:il |elle )?(?:peut |a le droit de )?(?:travailler |bosser )?(?:pour )?(?:le |les )?dimanches?",
+    ),
+    dite: /(?<= |^)apprentie?s?(?= |$)/,
+    question: "un apprenti peut travailler le dimanche",
+  },
+  // Odeur de gaz, puis « je rouvre quand ? ».
+  {
+    mots: seule(
+      "(?:je |on )?(?:peux |peut |dois |vais )?(?:rouvrir|rouvre|reouvrir|reouvre|reprendre|reprends)(?: quand| maintenant)?|quand (?:est ce que )?(?:je |on )?(?:peux |peut )?(?:rouvrir|rouvre)",
+    ),
+    dite: /(?<= |^)gaz(?= |$)/,
+    question: "rouvrir apres une odeur de gaz",
+  },
+  // Coupure de courant, puis « les frigos sont bons ? » : le dernier relevé date d'avant.
+  {
+    mots: seule(
+      "(?:est ce que )?(?:les |mes |nos )?(?:frigos?|congelateurs?|chambres? froides?) (?:sont |vont |ont )?(?:encore )?(?:bons?|bonnes?|ok|bien|tenu)",
+    ),
+    dite: /(?<= |^)(?:coupures?|panne de courant|sans courant)(?= |$)/,
+    question: "coupure de courant les frigos sont bons",
+  },
+  // Un salarié en arrêt, puis « je dois faire quoi pour la sécu ? ».
+  {
+    mots: seule(
+      "(?:je |on )?(?:dois |doit |il faut )?(?:faire |fais |fait )?quoi(?: a faire)? (?:pour|avec) (?:la )?(?:secu|securite sociale|cpam|dsn)|(?:je |on )?(?:dois |doit )?(?:le |la |l )?(?:declare|declarer|signaler|signale)(?: comment| a la secu| ou)?",
+    ),
+    dite: /(?<= |^)(?:en|un|son|l) arret(?= |$)/,
+    question: "declarer un arret de travail a la secu",
+  },
   // « Il faut un permis pour vendre de l'alcool ? », puis « ça dure combien de temps ? » : la validité du permis.
   {
     mots: seule(
