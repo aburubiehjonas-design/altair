@@ -255,6 +255,56 @@ const USAGES: readonly RegleDite[] = [
       certitude: "partielle",
     },
   },
+  // C19-397 : un impôt nommé reçoit sa réponse, et non la TVA des ventes ou les factures à payer.
+  {
+    si: [mots("cfe|cotisation fonciere(?: des entreprises)?")],
+    sauf: mots("quand|date|jour|echeances?|calendrier|plusieurs|etaler|delais?|haccp|formation|centre"),
+    dit: {
+      titre: "Cotisation foncière des entreprises (CFE)",
+      texte:
+        "C'est un impôt local payé chaque année par l'entreprise, d'après la valeur des locaux qu'elle occupe. Elle est due au 15 décembre, avec un acompte au 15 juin si celle de l'année d'avant atteignait 3 000 €. Votre montant n'est pas dans ALTAIR : il est sur l'avis, dans votre espace professionnel sur impots.gouv.fr. Cet avis n'arrive pas par courrier.",
+      source: {
+        label: "impots.gouv.fr, dépliant CFE 2026",
+        url: "https://www.impots.gouv.fr/sites/default/files/media/3_Documentation/depliants/pro_depliant_cfe_2026.pdf",
+      },
+    },
+  },
+  {
+    si: [mots("taxes? foncieres?")],
+    sauf: mots("quand|date|plusieurs|etaler|delais?"),
+    dit: {
+      titre: "Taxe foncière",
+      texte:
+        "C'est le propriétaire des murs qui la reçoit. Si vous louez, regardez votre bail : il dit s'il vous la refait payer, en tout ou en partie. Demandez alors une copie de l'avis avec la facture. Si elle vous est refacturée, notez-la dans Charges avec le loyer.",
+      page: { href: "/finance/charges", label: "Voir les charges" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("taxe d apprentissage")],
+    sauf: mots("plusieurs|etaler|delais?"),
+    dit: {
+      titre: "Taxe d'apprentissage",
+      texte:
+        "Elle se calcule sur les salaires bruts : 0,59 % chaque mois, puis un solde de 0,09 % une fois par an, exigible en mai. L'Alsace-Moselle a son propre taux. Votre cabinet de paie la déclare avec les cotisations. ALTAIR ne la montre pas à part.",
+      source: {
+        label: "URSSAF, taxe d'apprentissage",
+        url: "https://www.urssaf.fr/accueil/employeur/cotisations/liste-cotisations/taxe-apprentissage-csa.html",
+      },
+    },
+  },
+  {
+    si: [mots("taxe sur les salaires")],
+    dit: {
+      titre: "Taxe sur les salaires",
+      texte:
+        "En général, un restaurant ne la paie pas. Elle concerne les employeurs dont moins de 90 % du chiffre d'affaires était soumis à la TVA l'année d'avant. Si vous êtes en franchise de TVA, demandez à votre expert-comptable.",
+      source: {
+        label: "BOFiP, taxe sur les salaires",
+        url: "https://bofip.impots.gouv.fr/bofip/6682-PGP.html/identifiant=BOI-TPS-TS-10-10-10-20191218",
+      },
+    },
+  },
   // Tour 103. « Je peux payer la TVA en plusieurs fois ? » : la demande à faire, et non l'argent en banque.
   {
     si: [
