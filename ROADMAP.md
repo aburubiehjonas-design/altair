@@ -1,6 +1,6 @@
 # Feuille de route
 
-**27/12/2026 (v0.15230.0)** : Achats, audit 360° chantier 03, tours 90 et 91 : recherche d'un produit avec les mots de la cuisine, « 1.500 g » lu 1 500 grammes, colis à deux étages (C03-369 à C03-371).
+**27/12/2026 (v0.3019.0)** : Achats, audit 360° chantier 03, tours 90 et 91 : recherche d'un produit avec les mots de la cuisine, « 1.500 g » lu 1 500 grammes, colis à deux étages (C03-369 à C03-371).
 
 **27/12/2026 (v0.2990.0)** : Sécurité, tours 111 à 113 : travaux, consignes et personnes chargées de la sécurité au registre et dans son PDF.
 **27/12/2026 (v0.2997.0)** : Marketing, tours 99 à 101 : un lien « Réserver » ancien ou fermé mène quand même à la bonne page, alertes d'« Aujourd'hui » sans contradiction.
