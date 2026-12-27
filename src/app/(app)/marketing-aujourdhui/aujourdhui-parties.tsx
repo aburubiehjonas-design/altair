@@ -98,7 +98,7 @@ export function GroupesAVenir({ groups, e }: { groups: NonNullable<Jour["groups"
   );
 }
 
-export function Publications({ t }: { t: Jour }) {
+export function Publications({ t, e }: { t: Jour; e: string }) {
   return (
     <Card className="mb-4" data-today-posts={t.posts.length}>
       <CardTitle hint="Instagram et Facebook, 14 prochains jours.">
@@ -128,6 +128,20 @@ export function Publications({ t }: { t: Jour }) {
             </li>
           ))}
         </ul>
+      )}
+      {t.morePosts > 0 && (
+        <p className="flex flex-wrap items-center gap-x-3 text-sm text-muted" data-today-more-posts={t.morePosts}>
+          {t.morePosts > 1 ? `${t.morePosts} autres à voir sur` : "1 autre à voir sur"}
+          {t.morePostsOn.map(({ network, day }) => (
+            <Link
+              key={network}
+              href={`/${network}?${e}&w=${day}`}
+              className="inline-flex min-h-11 items-center font-semibold text-accent hover:underline lg:min-h-0"
+            >
+              {NET[network] ?? network}
+            </Link>
+          ))}
+        </p>
       )}
     </Card>
   );
@@ -187,7 +201,7 @@ export function Chiffres({ t }: { t: Jour }) {
       </Card>
       <Card>
         <p className="text-xs text-muted">Avis cette semaine</p>
-        <p className="num text-2xl font-semibold">{t.newThisWeek}</p>
+        <p className="num text-2xl font-semibold">{t.newThisWeek ?? missing}</p>
         <p className="text-xs text-muted">7 derniers jours</p>
       </Card>
       <Card>
@@ -203,6 +217,8 @@ export function Chiffres({ t }: { t: Jour }) {
 }
 
 export function AvisParMois({ trend, e }: { trend: NonNullable<Jour["trend"]>; e: string }) {
+  // Google jamais relevé et aucun avis reçu : six « 0 » seraient inventés (C12-301).
+  const rienLu = trend.complete === null && trend.months.every((m) => m.n === 0);
   return (
     <Card
       className="mb-4"
@@ -211,14 +227,18 @@ export function AvisParMois({ trend, e }: { trend: NonNullable<Jour["trend"]>; e
       <CardTitle hint="Avis Google par mois de dépôt, 6 derniers mois (le mois en cours n'est pas fini).">
         Avis par mois
       </CardTitle>
-      <ul className="mt-2 grid grid-cols-6 gap-1 text-center text-xs">
-        {trend.months.map((m) => (
-          <li key={m.month}>
-            <span className="block text-base font-semibold tabular-nums">{m.n}</span>
-            <span className="text-muted">{monthShort(m.month)}</span>
-          </li>
-        ))}
-      </ul>
+      {rienLu ? (
+        <p className="mt-2">{missing}</p>
+      ) : (
+        <ul className="mt-2 grid grid-cols-6 gap-1 text-center text-xs">
+          {trend.months.map((m) => (
+            <li key={m.month}>
+              <span className="block text-base font-semibold tabular-nums">{m.n}</span>
+              <span className="text-muted">{monthShort(m.month)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       <p className="mt-3 text-sm text-muted">{trend.message}</p>
       <Link
         href={`/marketing-aujourdhui/rapport?${e}`}

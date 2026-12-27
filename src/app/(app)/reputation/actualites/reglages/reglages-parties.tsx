@@ -289,7 +289,8 @@ export function PublicationAuto({ st, est, manage }: { st: Reglages; est: Etabli
             buttonClass={primary}
           >
             <p className="text-sm">
-              Sans validation, chaque actualité préparée partira à son créneau (entre 8 h et 22 h).
+              Sans validation, chaque actualité préparée partira à son créneau (entre 8 h et 22 h), sauf si elle parle
+              d&apos;alcool.
             </p>
             <div>
               <Label htmlFor="confirmation">Pour activer, tapez {AUTOPUBLISH_CONFIRMATION}</Label>

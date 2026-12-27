@@ -28,6 +28,7 @@ import { googleReadingProblems } from "@/lib/services/marketing/google-fiche";
 import { brokenPublishedReplies } from "@/lib/services/marketing/avis-auto-anciens";
 import { CLOSED_LABELS, closedStatus } from "@/lib/seo/opening-ld";
 import { renewalText } from "@/lib/social/renouvellement";
+import { parisDay } from "@/lib/social/rules";
 import { googlePostQueue, isStoppedGooglePost } from "@/lib/services/marketing/google-posts";
 import { needsPerson } from "@/lib/services/marketing/reputation";
 import { listGroupBookings } from "@/lib/services/marketing/group-bookings";
@@ -158,7 +159,7 @@ async function reviewPart(ctx: AccessContext, establishmentId: string, today: st
   return { all, last90, week, toReviewCount, toReview, broken, months };
 }
 
-/** Trois publications au plus pour l'écran d'accueil : retards récents, puis prochaines. */
+/** Trois publications au plus pour l'écran d'accueil (retards récents, puis prochaines) et ce qui reste, dit à l'écran (C12-302). */
 async function nextPosts(ctx: AccessContext, establishmentId: string, today: string, now: Date, dbx: DB) {
   const listed = (
     await listPosts(ctx, [establishmentId], addDaysIso(today, -LATE_APPROVAL_DAYS), addDaysIso(today, 13), dbx)
@@ -168,7 +169,14 @@ async function nextPosts(ctx: AccessContext, establishmentId: string, today: str
   // Les retards les plus récents d'abord, sans prendre toutes les places : les prochaines publications restent visibles (C04-189).
   const next = listed.filter((p) => p.scheduledAt.getTime() >= now.getTime());
   const late = listed.filter((p) => p.scheduledAt.getTime() < now.getTime());
-  return [...late.slice(-Math.max(1, 3 - next.length)), ...next].slice(0, 3);
+  const shown = [...late.slice(-Math.max(1, 3 - next.length)), ...next].slice(0, 3);
+  const rest = listed.filter((p) => !shown.includes(p));
+  // Le lien ouvre la semaine de la première à venir (les retards y sont toujours) : la page du réseau s'ouvre sinon sur la semaine en cours, où elle peut manquer.
+  const moreOn = [...new Set(rest.flatMap((p) => p.networks))].toSorted().map((network) => ({
+    network,
+    day: parisDay(rest.find((p) => p.networks.includes(network) && p.scheduledAt >= now)?.scheduledAt ?? now),
+  }));
+  return { shown, more: rest.length, moreOn };
 }
 
 async function nextGroups(ctx: AccessContext, establishmentId: string, today: string, dbx: DB) {
@@ -432,7 +440,7 @@ export async function marketingToday(
     : null;
   const viewsPrev = insights ? insights.prev28.views : null;
 
-  const posts = social ? await nextPosts(ctx, est.id, today, now, dbx) : [];
+  const posts = social ? await nextPosts(ctx, est.id, today, now, dbx) : { shown: [], more: 0, moreOn: [] };
   const toApprove = social ? await pendingApprovalCount(ctx, [est.id], dbx) : 0;
   const meta = social ? await getMetaStatus(ctx, est.id, dbx, now) : null;
 
@@ -480,7 +488,8 @@ export async function marketingToday(
     reviews: reviewsOk,
     rating: rv?.all?.n ? { average: rv.all.avg, count: rv.all.n } : null,
     rating90: rv?.last90?.n ? { average: rv.last90.avg, count: rv.last90.n } : null,
-    newThisWeek: rv ? (rv.week?.n ?? 0) : null,
+    // Sans fiche Google lue, « 0 avis » serait inventé (C12-301).
+    newThisWeek: rv && (googleOk || rv.week?.n) ? (rv.week?.n ?? 0) : null,
     toReviewCount: rv ? (rv.toReviewCount?.n ?? 0) : 0,
     toReview: rv?.toReview ?? [],
     broken: rv?.broken.length ?? 0,
@@ -488,7 +497,9 @@ export async function marketingToday(
     bookings,
     views,
     viewsTrend: views !== null && viewsPrev ? Math.round(((views - viewsPrev) / viewsPrev) * 100) : null,
-    posts: posts.map((p) => ({
+    morePosts: posts.more,
+    morePostsOn: posts.moreOn,
+    posts: posts.shown.map((p) => ({
       id: p.id,
       day: p.day,
       time: p.time,

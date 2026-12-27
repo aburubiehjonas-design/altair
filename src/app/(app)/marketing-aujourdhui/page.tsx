@@ -70,7 +70,7 @@ export default async function MarketingTodayPage({
 
       {t.groups && (t.groups.next.length > 0 || t.groups.toValidate > 0) && <GroupesAVenir groups={t.groups} e={e} />}
 
-      {t.social && <Publications t={t} />}
+      {t.social && <Publications t={t} e={e} />}
 
       {inApp && (
         <p className="mt-2 text-center text-xs text-muted" data-today-desktop>
