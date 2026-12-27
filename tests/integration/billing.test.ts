@@ -58,6 +58,7 @@ import { closureBlockedBy, requestAccountClosure } from "@/lib/services/account/
 import { deleteCompany, previewCompanyDeletion } from "@/lib/services/account/company-deletion";
 import { deleteEstablishment, previewEstablishmentDeletion } from "@/lib/services/account/establishment-deletion";
 import { droitsDesRestaurants } from "../../scripts/db-roles";
+import { dropPastMails } from "@/lib/services/core/mail-perimes";
 import { deliverOutbox } from "@/lib/services/core/mail-envoi";
 import { connectPlatformMailbox, makeTenant, markArchivesTaken, resetTestDatabase } from "./helpers";
 
@@ -651,6 +652,52 @@ describe("payer", () => {
     expect(await invoices(m)).toHaveLength(2);
     await markTransfer(admin, i!.id, meta, at("2027-05-11"));
     expect(await state(m, "2027-05-11")).toEqual({ kind: "abonne" });
+  });
+  it("facture payée ou abonnement signé avant le départ de l'e-mail : plus rien n'est réclamé (C16-290)", async () => {
+    const m = await member("Payeur", "2027-05-01");
+    await sign(m, "2027-04-05");
+    await runBilling(at("2027-04-10"));
+    await createBatch(admin, meta, at("2027-04-12"));
+    const [i] = await invoices(m);
+    await reportRefusal(admin, i!.id, "provision", meta, at("2027-04-16"));
+    await runBilling(at("2027-04-16"));
+    const O = schema.emailOutbox;
+    const waiting = async () =>
+      (
+        await db
+          .select()
+          .from(O)
+          .where(and(eq(O.kind, "abonnement"), eq(O.status, "en_attente")))
+      ).map((x) => x.subject);
+    await dropPastMails(P.org.id, db, at("2027-04-16"));
+    const before = await waiting();
+    expect(before).toContain("ALTAIR : votre prélèvement a été refusé");
+    await markTransfer(admin, i!.id, meta, at("2027-04-16"));
+    await dropPastMails(P.org.id, db, at("2027-04-16"));
+    // La facture, le contrat et le merci partent toujours.
+    expect(await waiting()).toEqual(before.filter((s) => s !== "ALTAIR : votre prélèvement a été refusé"));
+
+    // Fin de la période gratuite : le propriétaire signe avant 7 h. Son autre compte, pas abonné, garde son rappel.
+    await db.delete(O);
+    const ending = "ALTAIR : votre accès devient payant le 1er juin 2027";
+    const n = await member("Signe", "2027-06-01");
+    const [{ email }] = (await db
+      .select({ email: schema.users.email })
+      .from(schema.users)
+      .where(eq(schema.users.id, n.userId))) as [{ email: string }];
+    const remind = () =>
+      db.insert(O).values({ organizationId: P.org.id, kind: "abonnement", toEmail: email, subject: ending, text: "x" });
+    await remind();
+    await dropPastMails(P.org.id, db, new Date());
+    expect(await waiting()).toEqual([ending]);
+    await sign(n, "2027-05-25");
+    await dropPastMails(P.org.id, db, new Date());
+    expect(await waiting()).not.toContain(ending);
+    const other = await member("Second", "2027-06-01");
+    await db.insert(schema.memberships).values({ organizationId: other.org.id, userId: n.userId, role: "owner" });
+    await remind();
+    await dropPastMails(P.org.id, db, new Date());
+    expect(await waiting()).toContain(ending);
   });
   it("compte bancaire fermé : la suite par virement, jusqu'à un nouvel IBAN ; le même IBAN ne remet pas à zéro", async () => {
     const m = await member("Clos", "2027-05-01", 2);
