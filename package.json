@@ -1,6 +1,6 @@
 {
   "name": "altair",
-  "version": "0.2753.0",
+  "version": "0.11830.0",
   "private": true,
   "license": "UNLICENSED",
   "description": "ALTAIR Restaurant Operating System — Tout voir. Tout comprendre. Tout anticiper.",
@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "next dev -p 3000",
-    "build": "node scripts/copy-zxing-wasm.mjs && NODE_OPTIONS=\"${NODE_OPTIONS:-} --max-old-space-size=8192\" next build",
+    "build": "node scripts/copy-zxing-wasm.mjs && NODE_OPTIONS=\"${NODE_OPTIONS:-} --max-old-space-size=8192\" next build && node scripts/compilation-rapide.mjs",
     "start": "next start -p 3000",
     "typecheck": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --max-old-space-size=8192\" tsc --noEmit",
     "lint": "eslint . --max-warnings 0",

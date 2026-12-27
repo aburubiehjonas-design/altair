@@ -3,6 +3,7 @@
  * automatiquement, statistiques en Figures). Aucun appel externe ici ; aucune valeur inventée : une statistique non lue
  * chez Meta est une « Donnée manquante ».
  */
+import { formatDiffere } from "@/lib/format/format-differe";
 import type { Figure } from "@/lib/finance/data-status";
 import { type StudioFormat } from "@/lib/studio/rules";
 
@@ -112,7 +113,7 @@ export const RETRY_WAIT_MIN = [10, 25, 55] as const;
 export const isHHMM = (v: unknown): v is string => typeof v === "string" && /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(v);
 
 /** Décalage de Paris par rapport à UTC (minutes) à un instant donné. */
-const PARIS_PARTS = new Intl.DateTimeFormat("en-GB", {
+const PARIS_PARTS = formatDiffere("en-GB", {
   timeZone: "Europe/Paris",
   year: "numeric",
   month: "2-digit",
@@ -141,13 +142,13 @@ export function parisInstant(day: string, hhmm: string): Date {
 }
 
 // Formateurs créés une fois (tour 7 Marketing) : appelés dans des boucles sur les publications et les avis.
-const PARIS_DAY = new Intl.DateTimeFormat("en-CA", {
+const PARIS_DAY = formatDiffere("en-CA", {
   timeZone: "Europe/Paris",
   year: "numeric",
   month: "2-digit",
   day: "2-digit",
 });
-const PARIS_TIME = new Intl.DateTimeFormat("en-GB", {
+const PARIS_TIME = formatDiffere("en-GB", {
   timeZone: "Europe/Paris",
   hour: "2-digit",
   minute: "2-digit",
