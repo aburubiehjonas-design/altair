@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { LONG_LIST_STEP, longListShown } from "@/components/ui/long-list";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { LONG_LIST_STEP, LongList, longListShown } from "@/components/ui/long-list";
 
 describe("Longue liste de réglages (audit 360° C07-015)", () => {
   const noms = Array.from({ length: 60 }, (_, i) => `Restaurant ${i + 1} Évry`);
@@ -13,5 +15,10 @@ describe("Longue liste de réglages (audit 360° C07-015)", () => {
     expect([...longListShown(noms, "restaurant 57", false)]).toEqual([56]);
     expect(longListShown(noms, "EVRY", false).size).toBe(60);
     expect(longListShown(noms, "Lyon", false).size).toBe(0);
+  });
+
+  it("ne laisse pas de ligne blanche quand il n'y a encore rien (C07-164)", () => {
+    const html = renderToStaticMarkup(createElement(LongList, { rows: [], placeholder: "Chercher", empty: "Rien" }));
+    expect(html).not.toContain("py-3");
   });
 });
