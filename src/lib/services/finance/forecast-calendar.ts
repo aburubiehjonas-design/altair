@@ -3,6 +3,7 @@
  * Lecture : « finance.view » ; événements : « budget.manage » (écritures auditées). Filtrage par organisation et contrôle de
  * chaque établissement. Jours fériés et vacances scolaires sont calculés sans appel réseau (src/lib/forecast/calendar.ts).
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { allFor } from "@/lib/db/concurrency";
 import { and, asc, eq, gte, inArray, isNull, lte, or } from "drizzle-orm";
 import { z } from "zod";
@@ -54,7 +55,7 @@ export const eventSchema = z
       .optional()
       .nullable()
       .transform((v, c) => {
-        const s = (v ?? "").replace(",", ".").replace("%", "").replace("+", "").trim();
+        const s = typedNumber(v ?? "", "%").replace(/^\+/, "");
         if (!s) return null;
         if (!/^-?\d{1,3}(\.\d{1,2})?$/.test(s) || Number(s) < -100 || Number(s) > 500) {
           c.addIssue({ code: "custom", message: "Effet attendu entre -100 et +500 %" });
