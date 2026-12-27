@@ -8,6 +8,7 @@ import {
   overText,
   partTimeHabit,
   shiftsWithoutBreak,
+  weekContract,
   workRegime,
   type DoneDay,
 } from "@/lib/team/heures-legales";
@@ -36,6 +37,26 @@ const done = (date: string, start: string, end: string, minutes: number, over: P
   bounds: doneBounds(date, [shift(date, start, end)], [], "validated"),
   regime: "heures",
   ...over,
+});
+
+describe("durée du contrat d'une semaine au planning (C02-268)", () => {
+  const k = (weeklyHours: string | null, kind = "cdi", timeMeasure = "heures") => ({ weeklyHours, kind, timeMeasure });
+  const all = (c: ReturnType<typeof k> | null) => Array.from({ length: 7 }, () => c);
+  it("temps partiel : ni extra, ni stage, ni forfait en jours", () => {
+    expect(weekContract(all(k("24")))).toEqual({ partTime: true, contractMinutes: 1440 });
+    expect(weekContract(all(k("35")))).toEqual({ partTime: false, contractMinutes: 2100 });
+    expect(weekContract(all(k("20", "extra")))).toEqual({ partTime: false, contractMinutes: null });
+    expect(weekContract(all(k("28", "stage")))).toEqual({ partTime: false, contractMinutes: 1680 });
+    expect(weekContract(all(k("30", "cdi", "jours")))).toEqual({ partTime: false, contractMinutes: null });
+    expect(weekContract(all(null))).toEqual({ partTime: false, contractMinutes: null });
+  });
+  it("durée changée en milieu de semaine : moyenne des sept jours ; embauche en cours de semaine : la durée du contrat", () => {
+    const from = (n: number, a: ReturnType<typeof k> | null, b: ReturnType<typeof k>) =>
+      Array.from({ length: 7 }, (_, i) => (i < n ? a : b));
+    // 20 h puis 35 h dès le mercredi : 30 h 43, encore un temps partiel cette semaine-là, mais plus de 20 h.
+    expect(weekContract(from(2, k("20"), k("35")))).toEqual({ partTime: true, contractMinutes: 1843 });
+    expect(weekContract(from(2, null, k("24")))).toEqual({ partTime: true, contractMinutes: 1440 });
+  });
 });
 
 describe("durées maximales et repos sur les heures faites (C02-210)", () => {
