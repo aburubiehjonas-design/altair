@@ -2,15 +2,15 @@
 /** Champs du formulaire « Photo étiquette ». */
 import { Img } from "@/components/ui/img";
 import { useChanged } from "@/lib/react/use-changed";
-import { useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import type { Gs1 } from "@/lib/stock/gs1";
-import { avisDatePassee } from "@/lib/haccp/date-passee";
+import { avisDatePassee, dateTapeePassee } from "@/lib/haccp/date-passee";
 import { todayParis } from "@/lib/web/scope";
 import { traceItemByBarcodeAction } from "../actions";
 import { BarcodeScan } from "@/components/stock/barcode-scan";
 import { Input, Label } from "@/components/ui/primitives";
 import { estCoupureReseau, MESSAGE_COUPURE, selonPanne } from "@/lib/web/coupure-reseau";
-import type { Dispatch, SetStateAction } from "react";
+import type { Dispatch, RefObject, SetStateAction } from "react";
 import type { useLabelReading } from "./use-label-reading";
 
 type Choices = readonly { code: string; label: string }[];
@@ -135,8 +135,32 @@ export function ProductField({
   );
 }
 
+/** Valeur du champ date, tapée, lue sur la photo, scannée ou remise à zéro : le champ reste écrit par le navigateur. */
+function useValeurDate(champ: RefObject<HTMLInputElement | null>) {
+  const suivre = (dire: () => void) => {
+    const el = champ.current;
+    const form = el?.form;
+    // La remise à zéro vide les champs juste après l'événement.
+    const vide = () => queueMicrotask(dire);
+    el?.addEventListener("input", dire);
+    form?.addEventListener("reset", vide);
+    return () => {
+      el?.removeEventListener("input", dire);
+      form?.removeEventListener("reset", vide);
+    };
+  };
+  return useSyncExternalStore(
+    suivre,
+    () => champ.current?.value ?? "",
+    () => "",
+  );
+}
+
 export function LotAndDate({ usage, reading }: { usage: string; reading: ReturnType<typeof useLabelReading> }) {
   const { lotRef, dlcRef, read, printedDlc } = reading;
+  // Produit ouvert : la date imprimée compte aussi, un emballage périmé ne s'ouvre pas.
+  const date = useValeurDate(dlcRef);
+  const passee = [date, usage === "reception" ? null : printedDlc].some((d) => dateTapeePassee(d, todayParis()));
   return (
     <>
       <div className="grid grid-cols-2 gap-3">
@@ -148,6 +172,13 @@ export function LotAndDate({ usage, reading }: { usage: string; reading: ReturnT
           <Label htmlFor="tr-d">{usage === "reception" ? "DLC / DDM" : "DLC après ouverture"}</Label>
           <Input ref={dlcRef} id="tr-d" name="dlc" type="date" className={big} />
         </div>
+      </div>
+      <div aria-live="polite" className="empty:hidden">
+        {passee && (
+          <p data-date-passee className="text-sm font-semibold text-danger">
+            Date déjà passée. DLC&nbsp;: n&apos;utilisez pas le produit. DDM&nbsp;: vérifiez son aspect.
+          </p>
+        )}
       </div>
       {read !== "idle" && (
         <p
