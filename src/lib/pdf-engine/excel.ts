@@ -43,11 +43,12 @@ import {
   readMeasure,
   readMoney,
   readPercent,
+  type DateOrder,
   type NumberStyle,
   type PlacedWord,
 } from "./tables";
 
-type Habits = { order: ReturnType<typeof dateOrder>; style: NumberStyle };
+type Habits = { order: DateOrder; style: NumberStyle };
 const toCell = (text: string, { order, style }: Habits): BookCell | null => {
   if (!text) return null;
   const date = dateSerial(frenchDate(text, order));
@@ -190,7 +191,8 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
   const sheets = whole
     ? [{ name: "Document", rows: whole.rows }]
     : grids.map((g, i) => ({ name: `Page ${i + 1}`, rows: g.grid }));
-  const [order, style] = [dateOrder(eachCell(sheets)), numberStyle(eachCell(sheets))];
+  const order = await parMorceaux(dateOrder(eachCell(sheets)));
+  const { style, unsure } = await parMorceaux(numberStyle(eachCell(sheets)));
   const habits = { order, style };
   const cells: { name: string; rows: (BookCell | null)[][] }[] = [];
   for (const s of sheets) cells.push({ name: s.name, rows: await parMorceaux(toCells(s.rows, habits)) });
@@ -226,7 +228,6 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
           detail: "Aucun tableau reconnu : le texte est rangé ligne par ligne.",
         },
   ];
-  const commas = sheets.some((s) => s.rows.some((r) => r.some((c) => /^\D{0,4}[1-9]\d{0,2},\d{3}\D{0,8}$/.test(c))));
   const odd = sheets.flatMap((s) => s.rows.flat()).filter(isOddNegative);
   if (odd.length)
     checks.push({
@@ -261,9 +262,9 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
               "Ce document mélange des dates à la française et à l'américaine : celles qui peuvent se lire des deux façons restent du texte.",
             ]
           : []),
-      ...(style === "point" && commas
+      ...(style === "point" && unsure
         ? ["Ce document écrit ses nombres à l'anglaise : « 4,500 » y vaut quatre mille cinq cents, il est écrit 4500."]
-        : style === "inconnu" && commas
+        : style === "inconnu" && unsure
           ? [
               "Un nombre comme « 4,500 » peut valoir 4500 ou 4,5 : rien dans ce document ne le dit, ces nombres restent du texte.",
             ]
