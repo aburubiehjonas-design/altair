@@ -5,7 +5,7 @@ import { createProduct } from "@/lib/services/purchasing/products";
 import { getRecipe, listRecipes, saveRecipe, setRecipeArchived } from "@/lib/services/purchasing/recipes";
 import { importRecipes, planRecipeImport } from "@/lib/services/purchasing/recipe-import";
 import { listItems } from "@/lib/services/purchasing/stock";
-import { extractRecipes } from "@/lib/imports/recipe-file";
+import { RecipeFileError, extractRecipes } from "@/lib/imports/recipe-file";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -142,6 +142,30 @@ describe("Import de fiches techniques (v0.325)", () => {
       ["Vermouth rouge", "beverage"],
       ["Vinaigre de vin", "food"],
     ]);
+  });
+
+  it("catégorie du fichier : reconnue au singulier, et dite quand elle manque à la carte (C03-339)", async () => {
+    const t = [
+      ["Fiche", "Catégorie", "Ingrédient", "Quantité", "Unité"],
+      ["Sirop maison", "dessert", "Sucre", "10", "g"],
+      ["Sirop léger", "Spécial brunch", "Sucre", "5", "g"],
+    ];
+    const plan = await planRecipeImport(A.ctx, extractRecipes(t).recipes, false);
+    expect(plan.recipes.map((r) => r.categoryUnknown)).toEqual([undefined, true]);
+    const r = await importRecipes(A.ctx, extractRecipes(t).recipes, { createMissing: false });
+    const cats = await Promise.all(r.created.map(async (c) => (await getRecipe(A.ctx, c.id))!.recipe.categoryId));
+    expect([!!cats[0], cats[1]]).toEqual([true, null]);
+  });
+
+  it("fichier trop long : la limite est dite, pas une « erreur technique » (C03-334)", async () => {
+    const [f] = extractRecipes(table).recipes;
+    await expect(
+      planRecipeImport(
+        A.ctx,
+        Array.from({ length: 301 }, () => f!),
+        false,
+      ),
+    ).rejects.toThrow(RecipeFileError);
   });
 
   it("ne voit ni ne touche les produits d'une autre organisation", async () => {

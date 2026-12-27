@@ -8,7 +8,7 @@ import { type DB, schema } from "@/lib/db/pool";
 import { type AccessContext } from "@/lib/auth/permissions";
 import { EXPENSE_CATEGORIES, D, CONTENT_UNITS, isMeasureUnit } from "@/lib/finance";
 import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases-commun";
-import { DomainError } from "@/lib/errors";
+import { DomainError, isDuplicate } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class ProductError extends DomainError {}
@@ -147,12 +147,8 @@ export async function checkSupplier(ctx: AccessContext, id: string | null, dbx: 
   if (!s) throw new ProductError("Fournisseur introuvable.", { code: "introuvable" });
 }
 
-const errText = (e: unknown) =>
-  String(e) +
-  String((e as { cause?: unknown }).cause ?? "") +
-  String((e as { cause?: { constraint?: string } }).cause?.constraint ?? "");
-export const dupBarcode = (e: unknown) => /purchase_items_org_barcode_uq/.test(errText(e));
-export const dup = (e: unknown) => /purchase_items_org_name_unit_uq|duplicate key/.test(errText(e));
+export const dupBarcode = (e: unknown) => isDuplicate(e, "purchase_items_org_barcode_uq");
+export const dup = (e: unknown) => isDuplicate(e, "purchase_items_org_name_unit_uq");
 export const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
 export const today = () => parisDay(new Date());
 

@@ -6,6 +6,8 @@
 - [x] v0.2849.0 : audit 360°, chantier 14, tours 88 à 90 : client retrouvé par téléphone ou SIREN, filtre « Sans action (30 jours) », liste à télécharger, téléphone dans « Qui appeler » (C14-244 à C14-248).
 - [x] v0.2850.0 : Aide, audit 360°, tours 102 à 104 : gestes d'hygiène, de stocks et de recettes rejoués au téléphone, onze guides complétés, nouveautés 0.2796 à 0.2819 ajoutées, 59 questions nouvelles.
 - [x] v0.12810.0 : Aide, audit 360°, tours 99 à 101 : une quarantaine de gestes de direction menés jusqu'à l'enregistrement, seize guides complétés, un guide nouveau (livraison reportée), une centaine de questions nouvelles.
+- [x] v0.2852.0 (audit 360°, chantier 13, tours 121 à 123) : AltairPDF borné sur les pages très chargées, journaux sans donnée personnelle (C13-233 à C13-236).
+- [x] Audit 360°, chantier 03 Achats, tours 67 à 70 (v0.2855) : imports de recettes et de fournisseurs expliqués, prix de la première offre, doublons reconnus au code, refus lisibles (C03-333 à C03-339).
 - [x] Audit 360°, chantier 04 Marketing, tours 72 à 74 (v0.2818) : fusion de fiches, protection « à garder », anniversaire, bonne fiche après correction, effacement des e-mails de réservation (C04-309 à C04-313).
 - [x] v0.2835.0 (audit 360°, chantier 20, tours 57 à 59) : « Compresser » garde les signes à la copie, tableaux à titres colorés, adresses, listes et surlignage en Word, monnaies en Excel, documents Office protégés (CA20-169 à CA20-174).
 - [x] Audit 360°, chantier 04 Marketing, tours 69 à 71 (v0.2800) : demandes sans réponse, e-mails après l'heure, doublons du jour, fiches au même téléphone, publication un jour fermé, groupe à date passée (C04-304 à C04-308).
@@ -784,7 +786,7 @@
 - [x] Audit 360°, chantier 16, notifications, tour 38 (v0.1438) : avis répondu par un collègue, publication reprogrammée, panne rouverte ou réparée : l'alerte dépassée s'éteint chez tout le monde.
 - [x] Audit 360°, chantier 16, notifications, tour 39 (v0.1442) : le lien d'un e-mail vers un endroit précis d'une page ouvre la bonne société et marque l'alerte comme lue.
 - [x] v0.2839.0 : audit 360°, chantier 16, notifications, tours 103 à 105 : documents déposés annoncés au salarié, salariés sans accès nommés, aucun lien refusé vers Mon planning (C16-247 à C16-250).
-- [ ] Audit 360°, chantier 16, notifications, tours 106 à 108 : pointage corrigé et congé accepté puis retiré, le salarié est prévenu (C16-251, C16-252).
+- [x] v0.2853.0 : audit 360°, chantier 16, notifications, tours 106 à 108 : pointage corrigé et congé accepté puis retiré, le salarié est prévenu (C16-251, C16-252).
 - [ ] Audit 360°, chantier 16, notifications, tours 109 à 111 : bon de commande refusé par la boîte du fournisseur annoncé à l'acheteur, liens de contrôleur sans auteur affichés comme arrêtés (C16-253, C16-254).
 - [ ] Audit 360°, chantier 16, notifications, tours 112 à 114 : liste lisible jusqu'au bout au téléphone, un dessin par sujet (C16-255 à C16-257).
 - [ ] Audit 360°, chantier 16, notifications, tours 115 à 117 : alertes lues, réglées ou supprimées effacées une par une de l'écran du téléphone (C16-258).

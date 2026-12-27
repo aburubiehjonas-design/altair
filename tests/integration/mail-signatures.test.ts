@@ -417,7 +417,7 @@ describe("Signature électronique", () => {
     // C02-125 : un chef de cuisine consulte l'équipe, pas les avertissements ; la direction, si.
     const chef = { ...A.ctx, role: "chef" as const };
     expect((await listSignatures(chef, emp)).map((x) => x.id)).not.toContain(w);
-    await expect(signaturePdfForManager(chef, w)).rejects.toThrow(/team\.manage|droit|autoris/i);
+    await expect(signaturePdfForManager(chef, w)).rejects.toThrow(PermissionDeniedError);
     expect((await signaturePdfForManager(A.ctx, w)).bytes.length).toBeGreaterThan(0);
     expect((await refuseSignature({ ctx: empCtx, id: w }, "Je conteste", META)).told).toBe(true);
     expect((await listSignatures(A.ctx, emp)).find((x) => x.id === w)).toMatchObject({

@@ -224,6 +224,11 @@ export function RecipeImport() {
                         Portions absentes du fichier : comptée pour 1. À corriger sur la fiche si elle en donne plus.
                       </span>
                     )}
+                    {r.categoryUnknown && r.status !== "exists" && (
+                      <span className="w-full text-xs text-warning">
+                        Catégorie « {r.category} » absente de votre carte : la fiche sera sans catégorie.
+                      </span>
+                    )}
                     {/* Ce qui bloque se lit sans ouvrir la fiche : rien ne disait qu'elle s'ouvrait (C03-300). */}
                     {r.problems.length > 0 && (
                       <ul className="w-full space-y-0.5 text-xs text-warning">

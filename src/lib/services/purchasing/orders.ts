@@ -4,6 +4,7 @@
  * Envoi au fournisseur : seulement quand la personne valide la commande (v0.196), par la boîte d'envoi de l'organisation
  * (Réglages › E-mails) à l'adresse de la fiche fournisseur ; sinon e-mail prérempli ou bon imprimable.
  */
+import { isDuplicate } from "@/lib/errors";
 import { orderMailboxes } from "@/lib/purchasing/order-mailboxes";
 import { orderPack } from "@/lib/purchasing/pack-count";
 import { francoOf, francoStatus, francoAmount, type FrancoLine } from "@/lib/purchasing/franco";
@@ -632,8 +633,7 @@ export async function sendOrder(
       });
       return number;
     } catch (e) {
-      if (!/purchase_orders_number_uq|duplicate key/.test(String(e) + String((e as { cause?: unknown }).cause ?? "")))
-        throw e;
+      if (!isDuplicate(e, "purchase_orders_number_uq")) throw e;
     }
   }
   throw new OrderError("Numérotation impossible, réessayez.");
