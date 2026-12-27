@@ -14,6 +14,7 @@ import { loadScope } from "../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { googleListingInfo } from "@/lib/services/marketing/seo";
 import {
+  closedAmong,
   closedElsewhere,
   closedWeekdaysBookable,
   openOnGoogle,
@@ -65,6 +66,8 @@ export default async function ReservationsGooglePage({
       openOnGoogle(s.ctx, est.id, today),
       closedWeekdaysBookable(s.ctx, est.id),
     ]);
+  const listed = [...upcoming.days, ...upcoming.later].map((d) => d.day);
+  const closed = await closedAmong(s.ctx, est.id, today, listed);
   /** Demande de groupe acceptée, venue de Groupes : le formulaire d'ajout s'ouvre rempli. */
   const asked =
     typeof sp.demande === "string" && canManage && hasPermission(s.ctx, "quotes.view")
@@ -165,6 +168,7 @@ export default async function ReservationsGooglePage({
           onlyGoogle={onlyGoogle}
           upcoming={upcoming}
           canManage={canManage}
+          closed={closed}
           from={from}
         />
       </div>
