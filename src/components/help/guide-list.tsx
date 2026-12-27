@@ -11,7 +11,7 @@ export function GuideList({
   columns?: boolean;
 }) {
   return (
-    <ul className={columns ? "-mx-2 grid sm:grid-cols-2 sm:gap-x-4" : "-mx-2"} data-guide-list>
+    <ul role="list" className={columns ? "-mx-2 grid sm:grid-cols-2 sm:gap-x-4" : "-mx-2"} data-guide-list>
       {guides.map((g) => (
         <li key={g.slug} className="min-w-0">
           <Link

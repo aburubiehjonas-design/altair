@@ -266,7 +266,7 @@ function DevicesCard({
   // Vérifiés mais jamais inscrits : la commission lisait « Aucun moyen de secours » sous un contrôle à jour (C06-195).
   const checked = r.due.find((d) => d.topic === "extincteurs")?.last?.performedOn;
   return (
-    <Card className="mb-5" data-safety-devices>
+    <Card className="mb-5 scroll-mt-24" id="moyens" data-safety-devices>
       <CardTitle hint="Extincteurs, alarme, éclairage de sécurité, coupures, secours">
         Moyens de secours ({r.devices.length})
       </CardTitle>
