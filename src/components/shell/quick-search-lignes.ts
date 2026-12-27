@@ -1,4 +1,5 @@
 /** Recherche rapide : lignes proposées pour ce qui est tapé, et message quand il en manque. */
+import type { Emergency } from "@/lib/search/secours";
 import { parseStringList } from "@/lib/react/use-stored";
 import { SPLIT_NOTICE } from "@/lib/search/phrase";
 import { matchPages, recentPages, type QuickPage } from "@/lib/shell/quick";
@@ -22,6 +23,7 @@ export type Found = {
   suggestion?: string | null;
   answer?: string | null;
   ask?: boolean;
+  emergency?: Emergency | null;
 };
 
 /** Pages récentes tant que rien n'est tapé ; ensuite pages, résultats et lien vers tous les résultats. */
@@ -101,7 +103,7 @@ export function quickNotice(answered: boolean, found: Found, rows: Row[]): strin
         ? "Une partie de la recherche n'a pas répondu. Vérifiez le réseau, puis réessayez."
         : found.answer
           ? found.answer
-          : rows.every((r) => r.kind === "all")
+          : !found.emergency && rows.every((r) => r.kind === "all")
             ? "Aucun résultat. Vérifiez l'orthographe ou essayez une partie du nom."
             : found.groups.some((g) => g.split)
               ? SPLIT_NOTICE
