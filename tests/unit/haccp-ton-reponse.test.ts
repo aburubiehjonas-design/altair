@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { tonReponse } from "@/lib/haccp/ton-reponse";
+import { suiteNonConforme, tonReponse } from "@/lib/haccp/ton-reponse";
 import { avisDatePassee } from "@/lib/haccp/date-passee";
 
 it("une saisie gardée qui demande d'agir n'est pas écrite en vert (tour 149)", () => {
@@ -13,4 +13,10 @@ it("une saisie gardée qui demande d'agir n'est pas écrite en vert (tour 149)",
   for (const m of ["Enregistré : conforme.", "8 relevés enregistrés, tous conformes.", "Étiquette enregistrée."])
     expect(tonReponse("success", m)).toBe("success");
   expect(tonReponse("error", "Hors ligne")).toBe("danger");
+});
+
+it("l'envoi des mesures prises sans réseau annonce les écarts (tour 153)", () => {
+  expect(suiteNonConforme(0)).toBe("");
+  expect(tonReponse("success", `3 relevés envoyés${suiteNonConforme(1)}.`)).toBe("warning");
+  expect(suiteNonConforme(2)).toBe(", dont 2 non conformes : action corrective ouverte");
 });
