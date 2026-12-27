@@ -17,6 +17,7 @@ import { PurchaseError } from "@/lib/services/purchasing/purchases-commun";
 import { createEmployee } from "@/lib/services/team/team";
 import { addContract } from "@/lib/services/team/team-contrats";
 import { TeamError } from "@/lib/services/team/team-commun";
+import { lockRhMonth, unlockRhMonth } from "@/lib/services/team/rh-lock";
 import { createShift, setAbsence, setWeekPublished } from "@/lib/services/team/planning";
 import { PlanningError } from "@/lib/services/team/planning-commun";
 import { validateShift } from "@/lib/services/team/planning-validation";
@@ -235,6 +236,41 @@ describe("Clôture mensuelle des périodes (FIN-004)", () => {
     const later = await periodCloseOverview(A.ctx, [est], "2027-12-02");
     expect(later.closed.some((c) => c.month === "2026-09")).toBe(false);
     expect(later.older).toContainEqual({ establishmentId: est, month: "2026-09" });
+  });
+});
+
+describe("Réouverture, verrou RH et nouvelle clôture", () => {
+  it("l'écart reste chiffré après un verrou posé puis levé dans RH (C19-330) ; une seule réouverture au journal (C19-331)", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Verrou RH SAS" });
+    const id = (await createEstablishment(A.ctx, { companyId: co.id, name: "Verrou RH" })).id;
+    const mois = { establishmentId: id, month: "2026-09" };
+    const achat = (amountHt: string) =>
+      createExpense(A.ctx, {
+        establishmentId: id,
+        category: "food",
+        label: "Marchandises",
+        periodStart: "2026-09-10",
+        periodEnd: "2026-09-10",
+        amountHt,
+        vatRate: "5.5",
+        dataStatus: "real_unvalidated",
+      });
+    await achat("100");
+    await closePeriod(A.ctx, { ...mois, today: TODAY });
+    const essais = await Promise.allSettled(
+      [1, 2].map(() => reopenPeriod(A.ctx, { ...mois, reason: "Facture oubliée" })),
+    );
+    expect(essais.map((x) => x.status).sort()).toEqual(["fulfilled", "rejected"]);
+    const journal = await db
+      .select({ id: schema.auditLog.id })
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.action, "period.reopen"), eq(schema.auditLog.entityId, `${id}:2026-09`)));
+    expect(journal).toHaveLength(1);
+    await achat("40");
+    await lockRhMonth(A.ctx, { ...mois, today: TODAY });
+    await unlockRhMonth(A.ctx, { ...mois, reason: "Verrou posé trop tôt" });
+    const r = await closePeriod(A.ctx, { ...mois, today: TODAY });
+    expect(r.changeSincePrevious!.costOfGoods).toBe("40.00");
   });
 });
 

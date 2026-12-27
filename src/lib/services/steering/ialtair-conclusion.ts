@@ -14,6 +14,7 @@ import { sujetPermis } from "@/lib/services/steering/ialtair-exemples";
 import { SUITES } from "@/lib/services/steering/ialtair-reponseurs";
 import { type Echange, type Cloture } from "@/lib/services/steering/ialtair-echange";
 import { type Portee } from "@/lib/services/steering/ialtair-portee";
+import { MOUVEMENTS } from "@/lib/services/steering/ialtair-tresorerie";
 import { lecteurDePeriode } from "@/lib/services/steering/ialtair-reponse";
 
 /** « Résume-moi la semaine en 3 lignes » : le compte rendu seul, sans les cinq autres sujets. */
@@ -77,6 +78,8 @@ export function conclure(
           (!garde && gardes.includes("personnel") && demandeHeuresSup(l.texte, true)) ||
           // « Mes charges fixes », puis « et en octobre ? » : encore les charges fixes (C19-286).
           (!garde && gardes.includes("charges") && /(?<= |^)(?:fixes?|variables?)(?= |$)/.test(l.texte)) ||
+          // « Combien d'argent est sorti en novembre », puis « et en octobre ? » : encore les sorties, et non le solde (C19-327).
+          (!garde && gardes.includes("tresorerie") && MOUVEMENTS.test(l.texte)) ||
           (gardes.includes("prix_produit") && !garde) ||
           (!garde && blocs.flat().some((b) => /^Horaires : /.test(b.titre)))
         ? l.texte

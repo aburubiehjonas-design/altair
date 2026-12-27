@@ -214,7 +214,7 @@ describe("calculs", () => {
     for (const [dit, lu] of [
       ["depenses prevues en janvier", "l argent qui sortira en janvier"],
       ["combien je vais payer la semaine prochaine", "l argent qui sortira la semaine prochaine"],
-      ["combien d argent est sorti la semaine derniere", "sorties d argent la semaine derniere"],
+      ["combien d argent est sorti la semaine derniere", "argent sorti la semaine derniere"],
       ["combien il me reste a depenser en achats ce mois ci", "budget achats ce mois ci"],
       ["factures en retard de transgourmet", "factures a payer chez transgourmet"],
       ["factures en retard de novembre", "factures en retard de novembre"],

@@ -48,6 +48,14 @@ export function corrigerSujet(l: QuestionLue, today: string): Pick<Echange, "l" 
     l = { ...l, intentions: ["prevision_ca"], autres: [], devine: false };
   // « Rentrées d'argent prévues » : la banque, et non les ventes.
   if (finance.RENTREES_PREVUES.test(l.texte)) l = { ...l, intentions: ["tresorerie"], autres: [], devine: false };
+  // « Combien j'ai versé à l'URSSAF » : ce qui est parti de la banque, et non les prochaines échéances ;
+  // « remises CB de novembre » : l'argent des cartes arrivé en banque, et non les ventes payées par carte.
+  if (
+    /^(?:les |mes )?prelevements? (?:de l |des |d )?(?:urssaf|impots?)(?= |$)|^operations bancaires remises cartes(?= |$)/.test(
+      l.texte,
+    )
+  )
+    l = { ...l, intentions: ["tresorerie"], autres: [], devine: false };
   // « Quel plat est en baisse ? » : ses ventes comparées à celles d'avant, et non sa marge.
   const bougent = produitsQuiBougentDans(l.texte) ?? priseDemandee(l.texte);
   if (bougent) l = { ...l, intentions: ["meilleures_ventes"], autres: [], devine: false };

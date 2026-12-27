@@ -779,7 +779,7 @@ export const INTENTIONS: readonly Intention[] = [
       [13, "(?:reste|ai je|j ai|a t on|on a|y a)(?: \\w+){0,3} sur (?:le|mon|les|mes|nos) comptes?"],
       [
         16,
-        "(?:argent|sous) (?:\\w+ ){0,3}(?:sort|sorte|sortir|partir|sortira|partira)|sorties? d argent|sorties? (?:de tresorerie |bancaires? )?(?:prevues?|a venir)|prochaines? sorties?",
+        "argent sorti|dernier releve bancaire|plus gros(?:se)?s? (?:virements?|prelevements?|operations? bancaires?|mouvements?)|(?:argent|sous) (?:\\w+ ){0,3}(?:sort|sorte|sortir|partir|sortira|partira)|sorties? d argent|sorties? (?:de tresorerie |bancaires? )?(?:prevues?|a venir)|prochaines? sorties?",
       ],
       [
         12,

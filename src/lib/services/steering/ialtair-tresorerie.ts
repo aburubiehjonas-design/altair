@@ -1,7 +1,7 @@
 import { Money, formatEUR, type Figure, toDecimal } from "@/lib/finance";
 import { hasPermission } from "@/lib/auth/permissions";
 import { dureeSansVente } from "@/lib/ialtair/autonomie";
-import { pluriel } from "@/lib/format/pluriel";
+import { accord, pluriel } from "@/lib/format/pluriel";
 import { monthOf, addDaysIso } from "@/lib/reports/period";
 import { lirePeriode, type PeriodeLue, periodeTexte } from "@/lib/ialtair/periode";
 import { fournisseursDemandes, chezQui } from "@/lib/ialtair/filtres";
@@ -9,7 +9,8 @@ import { type Bloc, valeur, avertissements, chiffre } from "@/lib/ialtair/repons
 import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { profitability } from "@/lib/services/finance/forecast";
 import { payables, payableTotals } from "@/lib/services/finance/payables";
-import { listTransactions } from "@/lib/services/finance/bank-mouvements";
+import { bankMoves, lastStatement } from "@/lib/services/finance/bank-periode";
+import { parisDate } from "@/lib/team/clock";
 import { CASH_HORIZONS, cashPosition } from "@/lib/services/finance/cash-position";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import {
@@ -27,64 +28,204 @@ import { frDate } from "@/lib/services/steering/ialtair-finance-commun";
 
 /* ───────── Banque et factures ───────── */
 
-/** « Virements reçus hier », « prélèvements du mois » : les opérations des relevés, et non le solde. */
-const MOUVEMENTS =
-  /(?<= |^)(?:virements?|prelevements?|versements?|mouvements?|operations?|entrees?|sorties?|(?:recu|entre|arrive) (?:\w+ ){0,3}(?:en banque|sur (?:le|mon) compte))(?= |$)/;
+/** « Virements reçus hier », « prélèvements du mois » : les opérations de la banque, et non le solde. */
+export const MOUVEMENTS =
+  /(?<= |^)(?:virements?|prelevements?|versements?|mouvements?|operations?|entrees?|sorties?|argent sorti|(?:recu|entre|arrive) (?:\w+ ){0,3}(?:en banque|sur (?:le|mon) compte))(?= |$)/;
+/** « Prélèvements de l'URSSAF » : les opérations dont le libellé le dit. */
+const ORGANISMES = [
+  { question: /(?<= |^)urssaf(?= |$)/, libelle: /urssaf/i, dit: "à l'URSSAF" },
+  { question: /(?<= |^)impots?(?= |$)/, libelle: /dgfip|imp[oô]t|\bsie\b/i, dit: "aux impôts" },
+];
+/** « Remises de carte de novembre » : ce que la banque a versé pour les cartes, et non les remises faites aux clients. */
+const REMISES_CARTE = /(?<= |^)remises? cartes?(?= |$)/;
+const A_CLASSER = /(?<= |^)(?:a classer|(?:non|pas(?: encore)?) classees?|sans categorie)(?= |$)/;
+const LIENS_BANQUE = {
+  pennylane: { href: "/banque/mouvements?voir=toutes", label: "Voir les opérations" },
+  releves: { href: "/banque/operations", label: "Voir les opérations" },
+};
+const SOURCES_BANQUE = {
+  pennylane: "Opérations bancaires lues dans Pennylane",
+  releves: "Banque › opérations des relevés importés",
+};
+
+const lireMouvements = (d: Demande, period: { from: string; to: string }) =>
+  Promise.all(d.sites.map(async (s) => ({ s, t: await bankMoves(d.ctx, s.id, period) })));
+type Lus = Awaited<ReturnType<typeof lireMouvements>>;
+const aPlat = (lus: Lus) =>
+  lus.flatMap(({ s, t }) => t.moves.map((r) => ({ s, r, montant: Money.of(r.amount), source: t.source })));
+
+const tableauMouvements = (d: Demande, lignes: ReturnType<typeof aPlat>) =>
+  lignes.length
+    ? {
+        tableau: {
+          colonnes: ["Date", "Montant", "Libellé", ...(d.sites.length > 1 ? ["Établissement"] : [])],
+          nombres: [1],
+          lignes: lignes
+            .slice(0, LIGNES_MAX)
+            .map(({ s, r, montant }) => [
+              frDate(r.date),
+              formatEUR(montant),
+              r.label,
+              ...(d.sites.length > 1 ? [s.name] : []),
+            ]),
+          ...(lignes.length > LIGNES_MAX ? { reste: `${lignes.length - LIGNES_MAX} autres opérations.` } : {}),
+        },
+      }
+    : {};
+const origine = (d: Demande, lus: Lus) => {
+  const sources = [...new Set(lus.filter(({ t }) => t.moves.length).map(({ t }) => t.source))];
+  return {
+    sources: (sources.length ? sources : [lus[0]!.t.source]).map((x) => SOURCES_BANQUE[x]),
+    liens: (sources.length ? sources : [lus[0]!.t.source]).map((x) =>
+      lienSite(d, LIENS_BANQUE[x].href, LIENS_BANQUE[x].label),
+    ),
+  };
+};
+
+/** « Quelles opérations sont à classer ? » : celles que ni vous, ni une règle, ni Pennylane n'ont classées. */
+async function operationsAClasser(d: Demande): Promise<Bloc> {
+  const lus = await lireMouvements(d, d.periode?.period ?? { from: "2000-01-01", to: d.today });
+  // Pennylane se classe tout seul au fil des lectures : la page Trésorerie n'en montre que les 90 derniers jours.
+  const depuis = d.periode ? "" : addDaysIso(d.today, -90);
+  const lignes = aPlat(lus)
+    .filter((x) => x.r.category === null && (x.source === "releves" || x.r.date >= depuis))
+    .sort((a, b) => b.r.date.localeCompare(a.r.date));
+  const connues = lus.some(({ t }) => t.moves.length);
+  return blocChiffres("tresorerie", d, d.periode, {
+    titre: "Opérations à classer",
+    texte: lignes.length
+      ? `${pluriel(lignes.length, "opération")} à classer : ${formatEUR(Money.sum(lignes.filter((x) => !x.montant.isNegative()).map((x) => x.montant)))} reçus et ${formatEUR(Money.sum(lignes.filter((x) => x.montant.isNegative()).map((x) => x.montant)).negate())} sortis.`
+      : connues
+        ? "Toutes les opérations connues sont classées."
+        : "Aucune opération bancaire n'est connue.",
+    chiffres: [],
+    certitude: connues ? "sure" : "absente",
+    ...tableauMouvements(d, lignes),
+    aSavoir: lignes.length
+      ? ["Une règle classe toutes les opérations qui portent le même mot : Banque › Comptes, « Règles de classement »."]
+      : [],
+    ...origine(d, lus),
+    ...(lignes.some((x) => x.source === "releves")
+      ? { liens: [lienSite(d, "/banque/operations?c=a_classer", "Classer ces opérations")] }
+      : {}),
+  });
+}
+
+/** « Quel est le dernier relevé importé ? » */
+export const DERNIER_RELEVE =
+  /(?<= |^)derniers? (?:releves?|imports?)(?: de compte)?(?: bancaires?| de (?:la |ma )?banque)?(?: importes?| recus?| charges?)?$/;
+async function dernierReleve(d: Demande): Promise<Bloc> {
+  const lus = await Promise.all(d.sites.map(async (s) => ({ s, r: await lastStatement(d.ctx, s.id) })));
+  const connus = lus.filter((x) => x.r);
+  const jours = (r: NonNullable<(typeof lus)[number]["r"]>) =>
+    r.from && r.to ? `, opérations du ${frDate(r.from)} au ${frDate(r.to)}` : "";
+  return blocChiffres("tresorerie", d, null, {
+    titre: "Dernier relevé importé",
+    texte: connus.length
+      ? connus
+          .map(({ s, r }) =>
+            avecSite(d, s.name, `${r!.account}, importé le ${frDate(parisDate(r!.at))}${jours(r!)} (${r!.fileName}).`),
+          )
+          .join(" ")
+      : "Aucun relevé bancaire n'a été importé.",
+    chiffres: [],
+    certitude: connus.length ? "sure" : "absente",
+    sources: ["Banque › relevés importés"],
+    aSavoir: [
+      "Quand Pennylane est relié, les opérations arrivent toutes seules : importer un relevé n'est qu'un secours.",
+    ],
+    liens: [lienSite(d, "/banque/import", "Importer un relevé")],
+  });
+}
+
 async function mouvements(d: Demande): Promise<Bloc> {
   const p = d.periode ?? lirePeriode("ce mois", d.today)!;
-  const lus = await Promise.all(
-    d.sites.map(async (s) => ({
-      s,
-      t: await listTransactions(d.ctx, { establishmentId: s.id, from: p.period.from, to: p.period.to }),
-    })),
-  );
-  const n = lus.reduce((k, x) => k + x.t.total, 0);
-  const recu = Money.sum(lus.map((x) => Money.of(x.t.inflow))),
-    sorti = Money.sum(lus.map((x) => Money.of(x.t.outflow))).negate();
+  const organisme = ORGANISMES.find((x) => x.question.test(d.texte));
+  const lus = await lireMouvements(d, p.period);
+  const toutes = aPlat(lus);
+  const cartes = REMISES_CARTE.test(d.texte);
+  const operations = organisme
+    ? toutes.filter((x) => organisme.libelle.test(x.r.label))
+    : cartes
+      ? toutes.filter((x) => x.r.category === "ventes_cb" && !x.montant.isNegative())
+      : toutes;
+  const n = operations.length;
+  const recu = Money.sum(operations.filter((x) => !x.montant.isNegative()).map((x) => x.montant)),
+    sorti = Money.sum(operations.filter((x) => x.montant.isNegative()).map((x) => x.montant)).negate();
   // Le sens demandé seulement ; sans précision, les deux.
-  const entrant = /(?<= |^)(?:recus?|entrants?|entrees?|encaisses?|entre|arrives?|versements?)(?= |$)/.test(d.texte),
-    sortant = /(?<= |^)(?:sortants?|sorties?|emis|prelevements?)(?= |$)/.test(d.texte) && !entrant;
-  const lignes = lus
-    .flatMap(({ s, t }) => t.rows.map((r) => ({ s, r, montant: Money.of(r.amount) })))
+  const entrant =
+      !cartes &&
+      !(organisme && !/(?<= |^)(?:recus?|rembourses?|remboursements?)(?= |$)/.test(d.texte)) &&
+      /(?<= |^)(?:recus?|entrants?|entrees?|encaisses?|entre|arrives?|versements?|rembourses?|remboursements?)(?= |$)/.test(
+        d.texte,
+      ),
+    sortant =
+      !entrant &&
+      (!!organisme || /(?<= |^)(?:sortants?|sorties?|argent sorti|emis|prelevements?)(?= |$)/.test(d.texte));
+  const lignes = operations
     .filter(({ montant }) => (entrant ? !montant.isNegative() : sortant ? montant.isNegative() : true))
-    .sort((a, b) => b.r.bookingDate.localeCompare(a.r.bookingDate));
+    .sort((a, b) => b.r.date.localeCompare(a.r.date));
   // « Quel est le plus gros virement reçu ? » : cette opération, et les plus grosses d'abord.
   const taille = (m: Money) => (m.isNegative() ? m.negate() : m);
   const grosse = /(?<= |^)plus (?:gros|grosse|grand|grande)s?(?= |$)/.test(d.texte) && lignes.length > 0;
   if (grosse) lignes.sort((a, b) => taille(b.montant).compare(taille(a.montant)));
   const enTete = grosse
-    ? `La plus grosse opération : ${formatEUR(taille(lignes[0]!.montant))}, le ${frDate(lignes[0]!.r.bookingDate)} (${lignes[0]!.r.label}). `
+    ? `La plus grosse opération : ${formatEUR(taille(lignes[0]!.montant))}, le ${frDate(lignes[0]!.r.date)} (${lignes[0]!.r.label}). `
     : "";
+  // Un virement entre deux comptes de la maison sort de l'un et entre sur l'autre.
+  const internes = lignes.filter((x) => x.r.category === "virement_interne");
+  const dernier = toutes
+    .map((x) => x.r.date)
+    .sort()
+    .at(-1);
+  const etrangeres = lus.reduce((k, x) => k + x.t.foreign, 0);
   return blocChiffres("tresorerie", d, p, {
-    titre: entrant ? "Argent reçu en banque" : sortant ? "Argent sorti de la banque" : "Mouvements bancaires",
-    texte: !n
+    titre: organisme
+      ? `Versé ${organisme.dit}`
+      : cartes
+        ? "Remises de carte en banque"
+        : entrant
+          ? "Argent reçu en banque"
+          : sortant
+            ? "Argent sorti de la banque"
+            : "Mouvements bancaires",
+    texte: !toutes.length
       ? "Aucune opération bancaire n'est connue sur cette période."
-      : entrant
-        ? `${enTete}${formatEUR(recu)} reçus en banque.`
-        : sortant
-          ? `${enTete}${formatEUR(sorti)} sortis de la banque.`
-          : `${enTete}${formatEUR(recu)} reçus et ${formatEUR(sorti)} sortis de la banque.`,
+      : organisme && !lignes.length
+        ? `Aucune opération bancaire ${entrant ? "reçue" : "versée"} ${organisme.dit} n'est connue sur cette période.`
+        : cartes
+          ? lignes.length
+            ? `${enTete}${formatEUR(recu)} de remises de carte, en ${pluriel(lignes.length, "opération")}.`
+            : "Aucune remise de carte n'est reconnue en banque sur cette période."
+          : entrant
+            ? `${enTete}${formatEUR(recu)} reçus en banque.`
+            : organisme
+              ? `${enTete}${formatEUR(sorti)} versés ${organisme.dit}, en ${pluriel(lignes.length, "opération")}.`
+              : sortant
+                ? `${enTete}${formatEUR(sorti)} sortis de la banque.`
+                : `${enTete}${formatEUR(recu)} reçus et ${formatEUR(sorti)} sortis de la banque.`,
     chiffres: [],
     certitude: n ? "partielle" : "absente",
-    sources: ["Banque › opérations des relevés importés"],
-    ...(lignes.length
-      ? {
-          tableau: {
-            colonnes: ["Date", "Montant", "Libellé", ...(d.sites.length > 1 ? ["Établissement"] : [])],
-            nombres: [1],
-            lignes: lignes
-              .slice(0, LIGNES_MAX)
-              .map(({ s, r, montant }) => [
-                frDate(r.bookingDate),
-                formatEUR(montant),
-                r.label,
-                ...(d.sites.length > 1 ? [s.name] : []),
-              ]),
-          },
-        }
-      : {}),
-    aSavoir: ["Toutes les opérations sont comptées : remises de carte, espèces déposées, virements et prélèvements."],
-    liens: [{ href: "/banque", label: "Voir la banque" }],
+    ...tableauMouvements(d, lignes),
+    aSavoir: [
+      organisme
+        ? "Je compte les opérations dont le libellé cite cet organisme."
+        : cartes
+          ? "Je compte les opérations classées « Encaissements carte », commission de la banque déjà retirée si elle la prend sur la remise."
+          : "Toutes les opérations sont comptées : remises de carte, espèces déposées, virements et prélèvements.",
+      ...(internes.length
+        ? [
+            `Dont ${pluriel(internes.length, "virement")} entre vos comptes, pour ${formatEUR(Money.sum(internes.map((x) => taille(x.montant))))}.`,
+          ]
+        : []),
+      ...(etrangeres
+        ? [`${pluriel(etrangeres, "opération")} en devise étrangère, non ${accord(etrangeres, "comptée")}.`]
+        : []),
+      ...(dernier && dernier < p.period.to
+        ? [`Dernière opération connue sur la période : le ${frDate(dernier)}.`]
+        : []),
+    ],
+    ...origine(d, lus),
   });
 }
 
@@ -252,6 +393,8 @@ async function salairesFaceAuSolde(d: Demande, ids: string[], solde: Figure): Pr
 }
 
 export const tresorerie: Reponseur = async (d) => {
+  if (DERNIER_RELEVE.test(d.texte)) return dernierReleve(d);
+  if (/(?<= |^)operations?(?= |$)/.test(d.texte) && A_CLASSER.test(d.texte)) return operationsAClasser(d);
   if (RENTREES_PREVUES.test(d.texte)) {
     const b = await rentreesPrevues(d);
     if (b) return b;
