@@ -238,12 +238,16 @@ export function autocontroles(v: Visite): void {
       href: `/haccp/laboratoire${q}`,
       cta: "Mettre à jour le contrat",
     });
-  } else
-    ok.push({
+  } else if (!i.lab.visits12m) {
+    gaps.push({
       id: "autocontroles-labo",
       domain: "autocontroles",
-      title: i.lab.visits12m
-        ? "Analyses de laboratoire à jour"
-        : "Laboratoire sous contrat, aucune analyse sur les 12 derniers mois",
+      severity: "conseil",
+      title: "Aucune analyse de laboratoire sur les 12 derniers mois",
+      why: "Un contrat sans analyse ne prouve pas que le nettoyage et les cuissons sont efficaces.",
+      todo: "Demander un premier passage au laboratoire, puis noter le résultat.",
+      href: `/haccp/laboratoire${q}`,
+      cta: "Voir le laboratoire",
     });
+  } else ok.push({ id: "autocontroles-labo", domain: "autocontroles", title: "Analyses de laboratoire à jour" });
 }

@@ -191,7 +191,10 @@ describe("visite blanche HACCP (v0.384)", () => {
       severity: "conseil",
       title: expect.stringMatching(/terminé/),
     });
-    expect(of({ visits12m: 0 }).title).toMatch(/aucune analyse/);
+    expect(of({ visits12m: 0 })).toMatchObject({
+      severity: "conseil",
+      title: expect.stringMatching(/^Aucune analyse/),
+    });
   });
 
   it("C01-333 : plan jamais validé ou personne de formé, le niveau n'est plus « Très satisfaisant »", () => {
