@@ -4,7 +4,7 @@
  * Google n'est JAMAIS appelé : un faux Google (fetcher injecté) répond, et `fetch` lève une erreur s'il était utilisé.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, like, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { GoogleFetcher } from "@/lib/google/business";
@@ -48,6 +48,8 @@ let refused: string | null = null;
 /** Fiche introuvable chez Google (404 partout). */
 let missing: string | null = null;
 let postState: string | 404 = "PROCESSING";
+/** Google refuse d'enregistrer la réponse (400, inutile d'insister). */
+let putRefused = false;
 const res = (status: number, body: unknown): Awaited<ReturnType<GoogleFetcher>> => ({
   status,
   headers: { get: () => null },
@@ -78,6 +80,7 @@ const fake: GoogleFetcher = async (url, init) => {
   const r = list.find((x) => x.reviewId === m[2]);
   if (!r) return res(404, {});
   if (!m[3]) return res(200, shown(r));
+  if (putRefused) return res(400, { error: { status: "INVALID_ARGUMENT", message: "bad" } });
   const { comment } = JSON.parse(init.body!) as { comment: string };
   r.reply = { comment, updateTime: new Date().toISOString(), reviewReplyState: "PENDING" };
   return res(200, r.reply);
@@ -383,6 +386,14 @@ describe("actualités Google relues après l'envoi", () => {
     expect(await post(id)).toMatchObject({ status: "publie", googleState: "LIVE", searchUrl: "https://g.test/p" });
     const no = await addPost();
     postState = "REJECTED";
+    // Alerte impossible à écrire : le refus n'est pas noté non plus, la relecture suivante prévient (C16-220).
+    await db.execute(sql`alter table notifications add constraint panne_test check (kind <> 'avis_alerte') not valid`);
+    try {
+      await expect(recheckPublished(A.ctx.organizationId, NOW, db, fake)).rejects.toThrow();
+    } finally {
+      await db.execute(sql`alter table notifications drop constraint panne_test`);
+    }
+    expect((await post(no)).status).toBe("publie");
     expect((await recheckPublished(A.ctx.organizationId, NOW, db, fake)).rejected).toBe(1);
     expect(await post(no)).toMatchObject({ status: "echec", lastError: expect.stringMatching(/a refusé/) });
     expect(await notices(/Actualité refusée par Google/)).toHaveLength(1);
@@ -413,5 +424,65 @@ describe("actualités Google relues après l'envoi", () => {
     expect((await recheckPublished(A.ctx.organizationId, NOW, db, fake)).checked).toBe(0);
     expect((await recheckPublished(A.ctx.organizationId, NOW, db, fake)).checked).toBe(1);
     expect((await post(fresh)).googleState).toBe("LIVE");
+  });
+});
+
+describe("réponses abandonnées", () => {
+  it("plus aucun essai, ou personne partie : les responsables l'apprennent toujours (C16-220, C16-222)", async () => {
+    const { id, establishmentId } = await review("deux");
+    const failed = async () =>
+      (await notices(/Échec de publication d'une réponse/))
+        .filter((n) => n.href!.endsWith(id))
+        .map((n) => [n.href, n.body]);
+    const guard = (add: boolean) =>
+      db.execute(
+        add
+          ? sql`alter table notifications add constraint panne_test check (kind <> 'avis_alerte') not valid`
+          : sql`alter table notifications drop constraint panne_test`,
+      );
+    // Refus définitif de Google pendant que l'alerte ne peut pas s'écrire : l'échec n'est pas noté sans elle.
+    putRefused = true;
+    await publishReply(A.ctx, id, "Merci pour cet avis !", at("2026-12-21T11:00:00Z"));
+    await guard(true);
+    await runGoogleReviews(at("2026-12-21T11:01:00Z"), db, fake).catch(() => null);
+    await guard(false);
+    expect((await pub(id)).status).toBe("publishing");
+    putRefused = false;
+    // Interrompue au dernier essai : dite aussi.
+    await db
+      .update(P)
+      .set({ attempts: 99, updatedAt: at("2026-12-21T11:01:00Z") })
+      .where(eq(P.reviewId, id));
+    await runGoogleReviews(at("2026-12-21T12:00:00Z"), db, fake);
+    await runGoogleReviews(at("2026-12-21T12:15:00Z"), db, fake);
+    expect(await pub(id)).toMatchObject({ status: "failed", nextAttemptAt: null });
+    expect(await failed()).toEqual([[`/reputation/${id}`, expect.stringMatching(/interrompue au dernier essai/)]]);
+    // Demandée par une personne qui n'a plus accès : annulée, un seul message.
+    const [gone] = await db
+      .insert(schema.users)
+      .values({ email: "parti-avis@exemple.test", displayName: "Parti", passwordHash: "x" })
+      .returning();
+    await db
+      .update(P)
+      .set({ status: "scheduled", attempts: 0, requestedBy: gone!.id, nextAttemptAt: at("2026-12-21T12:20:00Z") })
+      .where(eq(P.reviewId, id));
+    await runGoogleReviews(at("2026-12-21T12:21:00Z"), db, fake);
+    await runGoogleReviews(at("2026-12-21T12:22:00Z"), db, fake);
+    expect((await pub(id)).status).toBe("cancelled");
+    // Paquet suivant de la même personne : le message d'avant est remplacé, un seul reste non lu.
+    await db
+      .update(schema.notifications)
+      .set({ createdAt: sql`now() - interval '1 hour'` })
+      .where(like(schema.notifications.title, "Réponses aux avis annulées%"));
+    await db
+      .update(P)
+      .set({ status: "scheduled", nextAttemptAt: at("2026-12-21T13:20:00Z") })
+      .where(eq(P.reviewId, id));
+    await runGoogleReviews(at("2026-12-21T13:21:00Z"), db, fake);
+    const all = await notices(/Réponses aux avis annulées/);
+    expect(all).toHaveLength(2);
+    const [n, ...others] = all.filter((x) => !x.readAt);
+    expect(others).toHaveLength(0);
+    expect(n!.href).toBe(`/reputation?e=${establishmentId}&f=a_repondre`);
   });
 });

@@ -153,11 +153,13 @@ describe("historique des listes de contrôle (C01-213)", () => {
     await send([{ answer: "na" }, { answer: "na" }]);
     await send([{ answer: "non", comment: "Sol relavé et séché" }, { answer: "oui" }]);
     const rows = await haccpHistory(cuisine, [est], "checklists", period(), "soir");
-    expect(rows.map((r) => [r.value, r.action]).reverse()).toEqual([
-      ["Tout « Oui »", null],
-      ["Aucun « Non »", null],
-      ["Sans objet", null],
-      ["1 « Non »", "Sols propres : Sol relavé et séché"],
+    expect(rows.map((r) => [r.value, r.action, r.conform]).reverse()).toEqual([
+      ["Tout « Oui »", null, true],
+      ["Aucun « Non »", null, true],
+      ["Non évalué", null, null],
+      ["1 « Non »", "Sols propres : Sol relavé et séché", false],
     ]);
+    // C01-330 : même mot qu'à la saisie, « Non évalué », et pas de « Conforme » quand rien n'a été évalué.
+    expect(rows[1]!.detail).toBe("0 oui · 0 non · 2 non évalués");
   });
 });

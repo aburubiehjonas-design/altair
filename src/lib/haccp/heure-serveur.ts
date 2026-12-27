@@ -21,6 +21,9 @@ export function lireEcart(raw: string | null, now: number): number {
   return raw && Number.isFinite(ecart) && Number.isFinite(at) && Math.abs(now - at!) <= GARDE_MS ? ecart! : 0;
 }
 
+/** Heure du serveur à cet instant, d'après le dernier écart mesuré. */
+export const heureServeur = () => Date.now() + lireEcart(readStored(CLE), Date.now());
+
 let mesure: Promise<number | null> | null = null;
 
 /**

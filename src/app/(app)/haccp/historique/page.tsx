@@ -159,7 +159,7 @@ export default async function HaccpHistoryPage({
                         <span className="num">
                           {r.hasTime === false ? fmtDateTime(r.at).slice(0, 10) : fmtDateTime(r.at)}
                         </span>
-                        {scope.establishments.length > 1 && ` · ${r.establishmentName}`}
+                        {scope.establishmentIds.length > 1 && ` · ${r.establishmentName}`}
                         {r.by && ` · ${r.by}`}
                       </p>
                       <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted">
@@ -170,6 +170,7 @@ export default async function HaccpHistoryPage({
                           <Badge tone="danger">Non conforme</Badge>
                         )}
                       </p>
+                      {r.problem && <p className="mt-1 text-xs text-muted">Problème&nbsp;: {insecable(r.problem)}</p>}
                       {r.action && <p className="mt-1 text-xs text-muted">Action&nbsp;: {r.action}</p>}
                       {r.comment && <p className="mt-1 text-xs text-muted">{r.comment}</p>}
                       {r.cancelledAt && (
@@ -199,7 +200,7 @@ export default async function HaccpHistoryPage({
                         <tr key={r.id} className={r.cancelledAt ? "ligne-annulee" : undefined}>
                           <td className="num whitespace-nowrap">
                             {r.hasTime === false ? fmtDateTime(r.at).slice(0, 10) : fmtDateTime(r.at)}
-                            {scope.establishments.length > 1 && (
+                            {scope.establishmentIds.length > 1 && (
                               <p className="text-xs text-muted">{r.establishmentName}</p>
                             )}
                           </td>
@@ -215,6 +216,9 @@ export default async function HaccpHistoryPage({
                               <Badge tone="success">Conforme</Badge>
                             ) : (
                               <Badge tone="danger">Non conforme</Badge>
+                            )}
+                            {r.problem && (
+                              <p className="mt-1 max-w-64 text-xs text-muted">Problème&nbsp;: {insecable(r.problem)}</p>
                             )}
                             {r.action && <p className="mt-1 max-w-64 text-xs text-muted">Action&nbsp;: {r.action}</p>}
                             {r.comment && <p className="mt-1 max-w-64 text-xs text-muted">{r.comment}</p>}

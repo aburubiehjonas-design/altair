@@ -124,7 +124,7 @@ export default async function TemperaturesPage({
           className="ml-auto inline-flex h-10 items-center gap-2 rounded-btn border border-border px-3 text-sm hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg"
         >
           <Download className="h-4 w-4" aria-hidden />
-          Export CSV
+          Export Excel
         </a>
       </form>
       <Card id="registre" className="scroll-mt-20">
@@ -156,7 +156,7 @@ export default async function TemperaturesPage({
                       </div>
                       <p className="mt-0.5 text-xs text-muted">
                         <span className="num">{fmtDateTime(r.readAt)}</span>
-                        {scope.establishments.length > 1 && ` · ${establishmentName}`}
+                        {scope.establishmentIds.length > 1 && ` · ${establishmentName}`}
                         {by && ` · ${by}`}
                       </p>
                       <div className="mt-1 flex items-start justify-between gap-2">
@@ -226,7 +226,7 @@ export default async function TemperaturesPage({
                           <tr key={r.id} className={r.cancelledAt ? "ligne-annulee" : undefined}>
                             <td className="num whitespace-nowrap">
                               {fmtDateTime(r.readAt)}
-                              {scope.establishments.length > 1 && (
+                              {scope.establishmentIds.length > 1 && (
                                 <p className="text-xs text-muted">{establishmentName}</p>
                               )}
                             </td>
@@ -240,7 +240,7 @@ export default async function TemperaturesPage({
                               {formatTemperature(r.temperature)}
                             </td>
                             <td className="whitespace-nowrap text-xs text-muted">
-                              {insecable(formatRange(r.tempMin, r.tempMax))}
+                              {formatRange(r.tempMin, r.tempMax).replaceAll(" ", "\u00a0")}
                             </td>
                             <td>
                               {r.conform ? (
