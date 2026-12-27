@@ -1,0 +1,266 @@
+/** Paie du mois : la ligne d'un salarié (journées, majorations de la semaine, absences). Aucune lecture en base. */
+import { mixedWeekMinutes } from "@/lib/team/hour-bank-absences";
+import { isActiveOn } from "@/lib/team/hr";
+import { doneDay, type LegalPerson } from "@/lib/services/team/payroll-legal";
+import { type DoneDay, shiftsWithoutBreak, workRegime } from "@/lib/team/heures-legales";
+import { addDays, weekDates } from "@/lib/team/planning";
+import {
+  absentButClocked,
+  chooseDayMinutes,
+  dayMeals,
+  dayMinutesAfterMidnight,
+  dayNightMinutes,
+} from "@/lib/team/day-hours";
+import { departmentOf, publicHolidayOn } from "@/lib/forecast/calendar";
+import {
+  EMPTY_SPLIT,
+  LEGAL_WEEK_MIN,
+  addSplits,
+  paidLeaveThresholdMinutes,
+  contractualWeekSplit,
+  splitWeek,
+  splitBeyondContract,
+  splitWeekAcross,
+  splitWithRest,
+  subSplits,
+} from "@/lib/team/payroll";
+import type { PayrollRow } from "@/lib/services/team/payroll";
+import type { LecturesPaie } from "@/lib/services/team/payroll-lectures";
+
+export type MoisDePaie = LecturesPaie & {
+  establishmentId: string;
+  month: string;
+  monthLast: string;
+  mondays: string[];
+  today: string;
+  department: ReturnType<typeof departmentOf>;
+};
+type Personne = LecturesPaie["people"][number];
+type Contrat = LecturesPaie["contracts"][number];
+type Part = { date: string; establishmentId: string; minutes: number };
+
+/** Une journée : complète la ligne, les heures par restaurant et les journées faites ; rend les minutes comptées ici. */
+function compterJournee(
+  m: MoisDePaie,
+  p: Personne,
+  own: Contrat[],
+  day: string,
+  row: PayrollRow,
+  parts: Part[],
+  done: DoneDay[],
+): number {
+  const {
+    establishmentId,
+    month,
+    monthLast,
+    today,
+    department,
+    siblings,
+    ownSites,
+    halfAbsentShifts,
+    servicesDe,
+    pointagesDe,
+  } = m;
+  const mine = servicesDe(establishmentId, p.id, day);
+  row.noShows += mine.filter((s) => s.validatedAt && s.noShow).length;
+  const ev = pointagesDe(establishmentId, p.id, day);
+  // Même choix que la masse salariale estimée (FIN-PAYROLL-001), planning pris même non publié ici (préparation, signalé).
+  const h = chooseDayMinutes(mine, ev, { plannedFallback: "any" });
+  row.plannedMin += h.plannedMin;
+  row.meals += dayMeals(mine, ev, h);
+  row.pendingClock += h.pendingClock;
+  const worked = h.minutes;
+  if (absentButClocked(mine, ev)) row.absentClocked.push(day);
+  // RH-16 : période ouverte (arrivée ou pause sans départ) sur une journée non validée.
+  const okEv = ev.filter((x) => x.status === "ok");
+  const lastKind = okEv[okEv.length - 1]?.kind;
+  if (
+    h.method !== "validated" &&
+    lastKind &&
+    lastKind !== "out" &&
+    day >= `${month}-01` &&
+    day <= monthLast &&
+    day < today
+  )
+    row.incompleteDays.push(day);
+  if (worked > 0 && h.method === "validated") row.days.validated++;
+  else if (worked > 0 && h.method === "clock") row.days.clock++;
+  else if (worked > 0 && h.method === "planning") {
+    row.days.planned++;
+    if (halfAbsentShifts.size && mine.some((s) => halfAbsentShifts.has(s.id))) row.halfAbsentDays.push(day);
+    if (day < today) {
+      row.days.plannedPast++;
+      if (!row.days.firstPlannedPast || day < row.days.firstPlannedPast) row.days.firstPlannedPast = day;
+    } else row.upcomingMin += worked;
+  }
+  if (
+    worked > 0 &&
+    workRegime(own.filter((x) => isActiveOn(x, day)).at(-1)) !== "dirigeant" &&
+    shiftsWithoutBreak(p.birthDate, day, mine, ev, h.method) > 0
+  )
+    row.withoutBreak.push(day);
+  if (worked > 0) {
+    row.nightMin += dayNightMinutes(mine, ev, h);
+    const holiday = publicHolidayOn(day, department);
+    const late = dayMinutesAfterMidnight(day, mine, ev, h);
+    if (holiday)
+      row.holidays.push({
+        date: day,
+        label: holiday,
+        minutes: worked,
+        ...(late > 0 ? { afterMidnight: late } : {}),
+      });
+    const next = addDays(day, 1);
+    const nextHoliday = late > 0 ? publicHolidayOn(next, department) : null;
+    if (nextHoliday) row.holidays.push({ date: next, label: nextHoliday, minutes: late, eve: day });
+  }
+  if (worked > 0) parts.push({ date: day, establishmentId, minutes: worked });
+  // Heures des autres établissements : validées ou pointées seulement (un planning non validé ailleurs, par exemple un
+  // shift resté après une mutation, ne déplace pas le seuil des heures supplémentaires ; il est signalé).
+  for (const est of siblings) {
+    const o = chooseDayMinutes(servicesDe(est, p.id, day), pointagesDe(est, p.id, day), { plannedFallback: "any" });
+    if (o.minutes <= 0) continue;
+    if (o.method === "validated" || o.method === "clock") {
+      parts.push({ date: day, establishmentId: est, minutes: o.minutes });
+      row.elsewhereMin += o.minutes;
+    } else row.elsewherePendingMin += o.minutes;
+  }
+  const d = doneDay(
+    day,
+    own,
+    ownSites.map((est) => ({
+      shifts: servicesDe(est, p.id, day),
+      events: pointagesDe(est, p.id, day),
+    })),
+  );
+  if (d) done.push(d);
+  return worked;
+}
+
+/** Une semaine finie : heures supplémentaires et complémentaires, repos, part déjà payée par le contrat. */
+function majorerSemaine(
+  m: MoisDePaie,
+  p: Personne,
+  row: PayrollRow,
+  s0: {
+    monday: string;
+    sunday: string;
+    wc: Contrat | null;
+    contractMin: number | null;
+    daily: (number | null)[];
+    parts: Part[];
+    week: number;
+  },
+) {
+  const { monday, sunday, wc, contractMin, daily, parts, week } = s0;
+  const { establishmentId, monthLast, hourBank, overtimeAsRest, staff, weekLeave } = m;
+  // Bande d'heures (v0.241) : payé sur la base du contrat ; seules les heures sup « structurelles » du contrat (39 h → 36e à
+  // 39e heure) restent majorées, l'écart de la semaine va au compteur de la bande d'heures.
+  if (workRegime(wc) !== "heures") {
+    // Forfait en jours ou dirigeant : ni heures supplémentaires ni complémentaires (L3121-62). L'export en donnait à payer
+    // au cadre passé au forfait, dont la durée hebdomadaire d'origine reste enregistrée (C02-213).
+  } else if (hourBank && wc && wc.kind !== "extra" && contractMin !== null) {
+    // Audit ChatGPT PEO-21 (v0.565) : les heures structurelles d'une semaine ne vont que dans UN export, celui de
+    // l'établissement où le salarié a le plus travaillé cette semaine (à égalité : son établissement en fin de mois).
+    const elsewhere = parts.filter((x) => x.establishmentId !== establishmentId).reduce((t, x) => t + x.minutes, 0);
+    const here = week > elsewhere || (week === elsewhere && staff.homeAt(p, monthLast) === establishmentId);
+    if (here) {
+      const s = contractualWeekSplit(daily);
+      row.split = addSplits(row.split, s);
+      row.contractOt = addSplits(row.contractOt, { ...s, complementary: 0, comp10: 0, comp25: 0 });
+    }
+  } else {
+    const cm = wc?.kind === "extra" ? null : contractMin;
+    const leaveMin = parts.length
+      ? paidLeaveThresholdMinutes(
+          cm,
+          weekLeave.filter((a) => a.employeeId === p.id && a.date >= monday && a.date <= sunday),
+          parts.map((x) => x.date),
+        )
+      : 0;
+    row.leaveThresholdMin += leaveMin;
+    const ws = splitWeekAcross(parts, cm, splitWeek, leaveMin).get(establishmentId) ?? EMPTY_SPLIT;
+    // RHP-01 : part prévue au contrat = tout − ce qui dépasse la durée du contrat.
+    const beyond = splitWeekAcross(parts, cm, splitBeyondContract, leaveMin).get(establishmentId) ?? EMPTY_SPLIT;
+    row.contractOt = addSplits(row.contractOt, subSplits(ws, beyond));
+    // RH-02 : heures sup converties en repos → jamais aussi dans les colonnes payées (pas de double compensation).
+    if (overtimeAsRest && wc && wc.kind !== "extra") {
+      const r = splitWithRest(ws, contractMin);
+      row.split = addSplits(row.split, r.paid);
+      row.restMin += r.restMin;
+      row.restCreditMin += r.restCreditMin;
+    } else row.split = addSplits(row.split, ws);
+  }
+}
+
+export function ligneDePaie(
+  p: Personne,
+  m: MoisDePaie,
+  name: string,
+  ailleursCache: boolean,
+): { row: PayrollRow; legal: LegalPerson } {
+  const { from, contracts, absences, mondays } = m;
+  const own = contracts.filter((x) => x.employeeId === p.id);
+  // Contrat affiché : le dernier en cours sur la période. Le seuil des heures complémentaires est, lui, pris semaine par semaine (avenant en cours de mois).
+  const c = own.filter((x) => !x.endDate || x.endDate >= from).at(-1) ?? null;
+  const row: PayrollRow = {
+    employee: { id: p.id, name: name, team: p.team },
+    contract: c ? { kind: c.kind, weeklyHours: c.weeklyHours, inDays: workRegime(c) === "jours" } : null,
+    workedMin: 0,
+    plannedMin: 0,
+    days: { validated: 0, clock: 0, planned: 0, plannedPast: 0 },
+    upcomingMin: 0,
+    nightMin: 0,
+    holidays: [],
+    split: EMPTY_SPLIT,
+    contractOt: EMPTY_SPLIT,
+    leaveThresholdMin: 0,
+    restMin: 0,
+    restCreditMin: 0,
+    elsewhereMin: 0,
+    elsewherePendingMin: 0,
+    elsewhereHidden: false,
+    meals: 0,
+    noShows: 0,
+    absences: {},
+    absenceDates: {},
+    pendingClock: 0,
+    incompleteDays: [],
+    absentClocked: [],
+    halfAbsentDays: [],
+    mixedWeeks: [],
+    legalOvers: [],
+    withoutBreak: [],
+  };
+  const done: DoneDay[] = [];
+  const partTime = new Map<string, number>();
+  for (const monday of mondays) {
+    const sunday = addDays(monday, 6);
+    const wc = own.filter((x) => x.startDate <= sunday && (!x.endDate || x.endDate >= monday)).at(-1) ?? null;
+    const lastMin = wc?.weeklyHours ? Math.round(Number(wc.weeklyHours) * 60) : null;
+    const daily = weekDates(monday).map((d) => {
+      const k = own.filter((x) => isActiveOn(x, d)).at(-1);
+      return k && k.kind !== "extra" && k.weeklyHours ? Math.round(Number(k.weeklyHours) * 60) : null;
+    });
+    const mixed = mixedWeekMinutes(daily);
+    const contractMin = mixed ?? lastMin;
+    const comp = row.split.complementary;
+    if (wc && wc.kind !== "extra" && contractMin && contractMin < LEGAL_WEEK_MIN) partTime.set(monday, contractMin);
+    let week = 0;
+    const parts: Part[] = [];
+    for (let i = 0; i < 7; i++) week += compterJournee(m, p, own, addDays(monday, i), row, parts, done);
+    row.workedMin += week;
+    majorerSemaine(m, p, row, { monday, sunday, wc, contractMin, daily, parts, week });
+    if (mixed !== null && row.split.complementary > comp) row.mixedWeeks.push(monday);
+  }
+  if (ailleursCache && (row.elsewhereMin > 0 || row.elsewherePendingMin > 0)) {
+    row.elsewhereMin = 0;
+    row.elsewherePendingMin = 0;
+    row.elsewhereHidden = true;
+  }
+  for (const a of absences.filter((x) => x.employeeId === p.id)) {
+    row.absences[a.kind] = (row.absences[a.kind] ?? 0) + (a.part === "journee" ? 1 : 0.5);
+    (row.absenceDates[a.kind] ??= []).push(a.date);
+  }
+  return { row, legal: { id: p.id, team: p.team, birthDate: p.birthDate, contracts: own, done, partTime } };
+}
