@@ -265,3 +265,23 @@ export const plainXml = (s: string) =>
         ? String.fromCodePoint(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10))
         : (valeurDe(ENTITIES, e) ?? m),
     );
+
+/** Limite de la norme PDF, en octets : au-delà, les lecteurs coupent le mot de passe. */
+const PASSWORD_BYTES = 127;
+
+/**
+ * Nouveau mot de passe d'un PDF. Certains lecteurs, Acrobat compris, réécrivent des signes avant de l'essayer (« m² » devient
+ * « m2 »), d'autres non : un tel mot de passe serait refusé à qui le tape juste. L'accent écrit à part est réuni à sa lettre,
+ * les signes qui ne survivent pas à cette réécriture sont refusés. Règle pure.
+ */
+export function newPassword(typed: string): { password: string; refused: string | null } {
+  const password = typed.normalize("NFC");
+  if (password.length < 8) return { password, refused: "8 caractères au moins." };
+  if (/[\r\n]/.test(password)) return { password, refused: "retours à la ligne interdits." };
+  if (new TextEncoder().encode(password).length > PASSWORD_BYTES)
+    return { password, refused: `${PASSWORD_BYTES} caractères au plus, un accent comptant double.` };
+  const odd = [...password].find((c) => c.normalize("NFKC") !== c || /[\p{C}\p{Extended_Pictographic}]/u.test(c));
+  if (!odd) return { password, refused: null };
+  const named = /[\p{C}\p{Z}]/u.test(odd) ? "un espace ou un signe invisible" : `« ${odd} »`;
+  return { password, refused: `${named} n'est pas compris de la même façon par tous les lecteurs de PDF. Retirez-le.` };
+}

@@ -129,7 +129,15 @@ import {
   renderPages,
   withDpi,
 } from "./page-raster";
-import { hasActiveContent, normalizedWords, parsePageRanges, parseSetting, plainDashes, splitPages } from "./parse";
+import {
+  hasActiveContent,
+  newPassword,
+  normalizedWords,
+  parsePageRanges,
+  parseSetting,
+  plainDashes,
+  splitPages,
+} from "./parse";
 import {
   isOwnerPassword,
   passwordError,
@@ -1827,10 +1835,11 @@ async function analyser(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
   };
 }
 
-function strongEnough(pw: string, label: string) {
-  if (pw.length < 8) throw new PdfEngineError(`${label} : 8 caractères au moins.`);
-  if (pw.length > 127) throw new PdfEngineError(`${label} : 127 caractères au plus.`);
-  if (/[\r\n]/.test(pw)) throw new PdfEngineError(`${label} : retours à la ligne interdits.`);
+/** Mot de passe tel qu'il sera posé : refusé s'il est trop court, ou si un autre lecteur ne le comprendrait pas pareil. */
+function strongEnough(typed: string, label: string): string {
+  const { password, refused } = newPassword(typed);
+  if (refused) throw new PdfEngineError(`${label} : ${refused}`);
+  return password;
 }
 
 async function encryptTo(dir: string, src: string, out: string, user: string, owner: string, o: Opts) {
@@ -1851,10 +1860,10 @@ async function proteger(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
     throw new PdfEngineError(
       "Ce PDF est déjà protégé : utilisez « Changer le mot de passe » avec son mot de passe propriétaire.",
     );
-  const user = o.ouverture ?? "";
-  strongEnough(user, "Mot de passe d'ouverture");
-  const owner = o.proprietaire || randomBytes(24).toString("base64url");
-  if (o.proprietaire) strongEnough(owner, "Mot de passe propriétaire");
+  const user = strongEnough(o.ouverture ?? "", "Mot de passe d'ouverture");
+  const owner = o.proprietaire
+    ? strongEnough(o.proprietaire, "Mot de passe propriétaire")
+    : randomBytes(24).toString("base64url");
   if (owner === user)
     throw new PdfEngineError(
       "Choisissez deux mots de passe différents : avec le même, toute personne qui ouvre le document pourrait lever ses restrictions.",
@@ -1908,8 +1917,7 @@ async function changerMotDePasse(dir: string, inputs: InputFile[], o: Opts): Pro
     throw new PdfEngineError("Il faut le mot de passe propriétaire du document pour changer sa protection.", {
       reason: "restriction",
     });
-  const user = o.ouverture ?? "";
-  strongEnough(user, "Nouveau mot de passe");
+  const user = strongEnough(o.ouverture ?? "", "Nouveau mot de passe");
   if (user === f.password) throw new PdfEngineError("Choisissez un nouveau mot de passe différent de l'actuel.");
   // Document à un seul mot de passe : gardé comme propriétaire, l'ancien continuerait à ouvrir le document.
   const single = (await passwordRoles(dir, p.originalPath, f.password)).opens;
