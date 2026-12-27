@@ -316,6 +316,15 @@ describe("les remarques de la relecture du tour 84 (CA15-162 à 164)", () => {
     ["Un client renvoie son plat", "Un client n'aime pas son plat"],
     ["Le beurre est resté dehors toute la nuit", "Un produit laitier resté hors du froid"],
   ])("%s", async (q, titre) => expect((await dire(q)).titre).toBe(titre));
+  it.each([
+    "Un poulet pas assez cuit renvoyé par un client, je fais quoi ?",
+    "Un client m'a renvoyé son poulet cru",
+    "Un client renvoie son burger pas cuit",
+  ])("la viande crue passe avant le plat renvoyé (CA15-165) : %s", async (q) => {
+    const b = await dire(q);
+    expect(b.titre).not.toBe("Un client n'aime pas son plat");
+    expect(b.texte).toMatch(/65 °C|70 °C/);
+  });
   it.each(["Le poulet est trop cru", "Le steak haché est trop cru"])("jamais servi rosé : %s", async (q) =>
     expect((await dire(q)).titre).not.toBe("Une viande de bœuf ou d'agneau trop crue"),
   );

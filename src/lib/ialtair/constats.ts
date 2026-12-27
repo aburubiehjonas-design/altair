@@ -634,7 +634,10 @@ const CONSTATS: readonly RegleDite[] = [
       ),
       mots("clients?|clientes?|tables?|convives?"),
     ],
-    sauf: mots("combien|quels?|quelles?|avis|qui"),
+    // La viande crue passe avant : elle se remet à cuire (CA15-165).
+    sauf: mots(
+      "combien|quels?|quelles?|avis|qui|(?:pas|peu|mal|jamais) (?:assez |bien |du tout |encore )?cuite?s?|crue?s?|roses?|rosee?s?|saignante?s?|rouges?",
+    ),
     dit: {
       titre: "Un client n'aime pas son plat",
       texte:
