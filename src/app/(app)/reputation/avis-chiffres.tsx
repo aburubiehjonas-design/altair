@@ -3,7 +3,7 @@ import { reputationMonthly } from "@/lib/services/marketing/reputation";
 import { Card, CardTitle } from "@/components/ui/primitives";
 import { MonthlyRatingCard } from "./analysis-cards";
 import { FigureCard } from "@/components/finance/figure";
-import { reviewFigures } from "@/lib/reputation/figures";
+import { reviewFigures, trend90 } from "@/lib/reputation/figures";
 import { nombre } from "@/lib/format/nombre";
 import { type Lecture } from "./avis-commun";
 
@@ -16,10 +16,7 @@ export function ChiffresAvis({
   figs: ReturnType<typeof reviewFigures>;
   monthly: Awaited<ReturnType<typeof reputationMonthly>>;
 }) {
-  const trend =
-    stats.average90 && stats.averagePrevious90
-      ? Number(stats.average90.replace(".", "")) - Number(stats.averagePrevious90.replace(".", ""))
-      : null;
+  const trend = trend90(stats);
   const max = Math.max(1, ...stats.distribution.map((d) => d.count));
   return (
     <>
@@ -30,9 +27,13 @@ export function ChiffresAvis({
           figure={figs.average90}
           compact
           note={
-            trend !== null && (
-              <span className={trend >= 0 ? "text-success" : "text-danger"}>
-                {`${trend >= 0 ? "+" : "−"}${(Math.abs(trend) / 10).toFixed(1).replace(".", ",")} par rapport aux 90 jours d'avant`}
+            trend && (
+              <span
+                className={
+                  trend.tone === "hausse" ? "text-success" : trend.tone === "baisse" ? "text-danger" : "text-muted"
+                }
+              >
+                {trend.text}
               </span>
             )
           }

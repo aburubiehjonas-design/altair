@@ -39,12 +39,15 @@ export async function pushKeys(dbx: DB | Tx = defaultDb): Promise<PushKeys | nul
   let row = await read();
   if (!row?.pub || !row.priv) {
     const k = generatePushKeys();
-    await dbx.insert(schema.platformSettings).values({ id: 1 }).onConflictDoNothing();
-    // Deux créations simultanées : seule la première est gardée (condition « encore vide »).
-    await dbx
-      .update(schema.platformSettings)
-      .set({ vapidPublicKey: k.publicKey, vapidPrivateEnc: seal(k.privateKey) })
-      .where(and(eq(schema.platformSettings.id, 1), isNull(schema.platformSettings.vapidPublicKey)));
+    // Réglage d'ALTAIR, en lecture seule pour les restaurants (scripts/db-roles.ts) : écrit hors isolation.
+    await withoutTenant(async () => {
+      await dbx.insert(schema.platformSettings).values({ id: 1 }).onConflictDoNothing();
+      // Deux créations simultanées : seule la première est gardée (condition « encore vide »).
+      await dbx
+        .update(schema.platformSettings)
+        .set({ vapidPublicKey: k.publicKey, vapidPrivateEnc: seal(k.privateKey) })
+        .where(and(eq(schema.platformSettings.id, 1), isNull(schema.platformSettings.vapidPublicKey)));
+    });
     row = await read();
   }
   return row?.pub && row.priv ? { publicKey: row.pub, privateKey: open(row.priv) } : null;

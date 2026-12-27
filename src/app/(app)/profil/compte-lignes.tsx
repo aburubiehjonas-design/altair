@@ -94,7 +94,11 @@ export function MyDataGroup({
           href="/profil/mes-donnees"
           icon={Download}
           label="Télécharger mes données"
-          hint="Accès, connexions et activité (Excel)"
+          hint={
+            account.employee
+              ? "Fiche, horaires, pointages, demandes et connexions (Excel)"
+              : "Accès, connexions et activité (Excel)"
+          }
           download
           data-my-data-link
         />

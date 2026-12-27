@@ -76,3 +76,11 @@ export function accidentStopsOf(
   }
   return out;
 }
+
+/** Un accident suivi d'un arrêt reste à déclarer : il passe devant, sans changer l'ordre des autres (C06-210). */
+export const stoppedFirst = <T extends { stopOn?: string | null; cancelledAt: Date | null }>(
+  rows: readonly T[],
+): T[] => {
+  const urgent = (a: T) => !!a.stopOn && !a.cancelledAt;
+  return [...rows.filter(urgent), ...rows.filter((a) => !urgent(a))];
+};

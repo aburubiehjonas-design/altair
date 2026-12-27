@@ -86,6 +86,23 @@ export function timeInService(time: string, s: { firstTime: string; lastTime: st
 export const serviceOpensOn = (s: { weekdays: number[]; active: boolean }, iso: string) =>
   s.active && s.weekdays.includes(isoWeekday(iso));
 
+const DAY_SHORT = ["", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
+const hourText = (t: string) =>
+  `${Number(t.slice(0, 2))}\u00a0h${t.slice(3, 5) === "00" ? "" : `\u00a0${t.slice(3, 5)}`}`;
+
+/** Quand un service prend des clients, en clair : « tous les jours, de 12 h à 14 h 15 ». */
+export function serviceWhen(s: { weekdays: readonly number[]; firstTime: string; lastTime: string }): string {
+  const d = [...new Set(s.weekdays)].sort((a, b) => a - b);
+  const suite = d.length > 2 && d.at(-1)! - d[0]! === d.length - 1;
+  const days =
+    d.length === 7
+      ? "tous les jours"
+      : suite
+        ? `du ${DAY_SHORT[d[0]!]} au ${DAY_SHORT[d.at(-1)!]}`
+        : d.map((n) => DAY_SHORT[n]).join(" ");
+  return `${days}, de ${hourText(s.firstTime)} à ${hourText(s.lastTime)}`;
+}
+
 /** Décalage de Paris par rapport à UTC (en minutes) à un instant donné. */
 function parisOffset(at: Date): number {
   const parts = new Intl.DateTimeFormat("en-US", {

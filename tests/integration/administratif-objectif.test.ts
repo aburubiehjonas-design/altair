@@ -1,6 +1,6 @@
 /** v0.805 : objectif et analyses (saisie, TVA, droits, planning, PDF, envois une seule fois par période). Données fictives. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { addDays } from "@/lib/finance";
@@ -370,6 +370,23 @@ describe("PDF et envois", () => {
     await runObjectiveSendings("2027-02-19", "09:00");
     await cut(null);
     await runObjectiveSendings("2027-02-20", "09:00");
+    expect(await mine()).toBe(1);
+  });
+  it("PDF impossible à préparer : la semaine n'est pas perdue, elle part à la passe suivante (C16-221)", async () => {
+    const company = (await createCompany(A.ctx, { legalName: "PDF en panne SAS" })).id;
+    const place = (await createEstablishment(A.ctx, { companyId: company, name: "Bistrot PDF en panne" })).id;
+    const on = { week: true, review: false, plan: false, recipients: [A.ctx.userId] };
+    await saveObjectiveSendings(A.ctx, place, on, "2027-03-03");
+    await sell(daysBetween("2027-03-01", "2027-03-07"), place);
+    const mine = async () => (await mails()).filter((m) => m.subject.endsWith("Bistrot PDF en panne")).length;
+    await db.execute(sql`alter table email_attachments add constraint panne_test check (size < 0) not valid`);
+    try {
+      await expect(runObjectiveSendings("2027-03-08", "09:00")).rejects.toThrow(/en échec/);
+    } finally {
+      await db.execute(sql`alter table email_attachments drop constraint panne_test`);
+    }
+    expect(await mine()).toBe(0);
+    await runObjectiveSendings("2027-03-08", "09:15");
     expect(await mine()).toBe(1);
   });
 });
