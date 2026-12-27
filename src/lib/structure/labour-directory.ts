@@ -13,6 +13,7 @@
  * - Le service trouvé est celui du département : la section exacte et le nom de l'inspecteur restent à vérifier.
  * - Résultats gardés en mémoire 7 jours (échec : 1 heure) pour ne pas solliciter l'annuaire à chaque affichage.
  */
+import { codePostalSerre } from "@/lib/contact";
 import { appelExterne } from "@/lib/http/appel-externe";
 
 export const ANNUAIRE_URL =
@@ -47,7 +48,7 @@ const first = (v: unknown): Obj | null => {
 
 /** Département depuis le code postal : 2 chiffres, 3 pour l'outre-mer (971 à 976), 2A ou 2B pour la Corse. */
 export function departmentFromPostalCode(postal: string | null | undefined): string | null {
-  const p = String(postal ?? "").trim();
+  const p = codePostalSerre(String(postal ?? "").trim());
   if (!/^\d{5}$/.test(p)) return null;
   if (p.startsWith("97") || p.startsWith("98")) return p.slice(0, 3);
   if (p.startsWith("20")) return Number(p) < 20200 ? "2A" : "2B";

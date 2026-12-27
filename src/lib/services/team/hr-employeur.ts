@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { type Block } from "@/lib/documents/pdf";
+import { codePostalSerre } from "@/lib/contact";
 import { apeField, siretField } from "@/lib/structure/identifiers-champs";
 import { changerMentionsRestaurant, estChampRestaurant } from "@/lib/team/mentions-restaurant";
 import { mentionInvraisemblable } from "@/lib/team/mentions-controle";
@@ -71,7 +72,7 @@ export const employerSchema = z.object({
   siret: siretField,
   apeCode: apeField,
   addressLine: opt(160),
-  postalCode: opt(10),
+  postalCode: opt(10).transform(codePostalSerre),
   city: opt(80),
 });
 

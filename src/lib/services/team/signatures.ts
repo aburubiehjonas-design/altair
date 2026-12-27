@@ -927,8 +927,9 @@ export async function sendSignatureCode(loc: Locator, meta: Meta, dbx: DB = defa
 export const signInputSchema = z.object({
   code: z
     .string()
-    .trim()
-    .regex(/^\d{6}$/, "Le code compte 6 chiffres."),
+    // « 123 456 », « 123-456 » : le code recopié ou collé en deux groupes est le bon.
+    .transform((v) => v.replace(/[\s\p{Pd}]/gu, ""))
+    .pipe(z.string().regex(/^\d{6}$/, "Le code compte 6 chiffres.")),
   typedName: z.string().trim().min(3, "Saisissez vos nom et prénom.").max(120),
   consent: z.boolean().refine((v) => v, "Cochez la case pour confirmer votre accord."),
   /** Signature tracée à l'écran (data URL PNG), facultative. */
