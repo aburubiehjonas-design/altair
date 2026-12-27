@@ -16,6 +16,48 @@ const NOMBRES = "(?:deux|trois|quatre|cinq|six|sept|huit|neuf|dix)";
 const PAS_UN_PRODUIT =
   "(?!.*(?<= |^)(?:ca|chiffre|marge|seuil|loyer|salaires?|smic|ticket|panier|solde|compte|banque|frigos?|chambres?|congel\\w*|temperature|vitrine|huile de|note|objectif|resultat|benefice|charges?|tva|taux|couverts?|menu|carte|plat|heure|frais|ratio|cout|prime)(?= |$))";
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // « Mon chiffre a baissé, c'est à cause de quoi ? » (C15-937).
+  [
+    /^(?:mon |le |mes |les )?(ca|chiffres?(?: d affaires)?|ventes?|benefice|resultat) (?:a |ont |est |sont )?(?:en )?(baisse|chute|diminue|recule|augmente|monte|hausse)( (?!c est |ca vient ).+?)? (?:c est |ca vient )?(?:a cause de quoi|du a quoi|de quoi|d ou|pourquoi)$/,
+    (m) =>
+      `pourquoi mon ${/benef|result/.test(m[1]!) ? "resultat" : "ca"} a ${/monte|augmente|hausse/.test(m[2]!) ? "augmente" : "baisse"}${m[3] ?? ""}`,
+  ],
+  // « Combien de clients nouveaux ce mois-ci ? » : les fiches clients, et non les couverts, dits sûrs (C15-938).
+  [
+    /^combien (?:de |d )(?:clients?|clientes?) (?:nouveaux|nouvelles)( .+)?$/,
+    (m) => `combien de nouveaux clients${m[1] ?? ""}`,
+  ],
+  // « Quel jour je suis en sureffectif ? » : le personnel face aux ventes, jour par jour (C15-939).
+  [
+    /^(?:quels? jours? |quand (?:est ce que )?)(?:est ce que |est ce qu )?(?:je suis |on est |suis je |est on |j ai |on a )?(?:en sureffectif|en sur effectif|trop de (?:monde en (?:salle|cuisine)|personnel|serveurs|salaries))$/,
+    "quel jour l equipe coute trop cher",
+  ],
+  // « Combien j'ai de tables ce soir ? » : les réservations de ce soir, et non le mobilier.
+  [
+    /^combien (?:j ai |on a |ai je |a t on )?(?:de |d )tables (?:j ai |on a )?(?:pour |de prises? )?(ce soir|ce midi|demain(?: (?:midi|soir))?|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: prochain)?(?: (?:midi|soir))?)$/,
+    (m) => `combien de reservations ${m[1]}`,
+  ],
+  // « Qu'est-ce qui rentre comme argent en janvier ? » : le mois à venir, et la banque (CA15-157).
+  [
+    /^(?:qu est ce qui |qu est ce qu il |combien (?:d argent )?(?:ca |il )?|quel argent |quoi )(?:va |doit )?(?:rentrer?|rentrera|arriver?|entrer?)(?: (?:comme argent|d argent|en banque|sur (?:le|mon) compte))+( .+)?$/,
+    (m) =>
+      `rentrees d argent prevues${(m[1] ?? "").replace(/ (?:en |au mois (?:de |d ))?(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)$/, " en $1 prochain")}`,
+  ],
+  // « Mes ventes ont augmenté de combien depuis l'été ? » : mois par mois, et non un seul total.
+  [
+    /^(?:de combien )?(?:mon |mes |le |les )?(?:ca|chiffres?(?: d affaires)?|ventes?) (?:a |ont )(?:t (?:il|elles) )?(?:augmente|baisse|monte|progresse|evolue|chute|recule)(?: de combien| comment)? depuis (.+)$/,
+    (m) => `ca mois par mois depuis ${m[1]}`,
+  ],
+  // « J'ai fait plus ou moins que l'année dernière à Noël ? » : cette fête face à celle d'avant.
+  [
+    /^(?:est ce que )?(?:j ai |on a )?(?:fait |vendu )?(?:plus ou moins|plus|moins|mieux) que l (?:an|annee) (?:derniere?|passee?|d avant) (?:a |au |pour |le )(noel|nouvel an|jour de l an|14 juillet|reveillon|saint valentin|halloween|toussaint|paques|fete des meres|fete des peres)$/,
+    (m) => `ca de ${m[1]} par rapport a l an dernier`,
+  ],
+  // « Quelqu'un a nettoyé la cuisine hier ? » : les nettoyages notés, et non tous les contrôles.
+  [
+    /^(?:est ce qu ?e? ?)?(?:quelqu un|on|l equipe) (?:a|ont) (?:bien )?(?:nettoye|fait le menage)(?: (?:dans |de )?(?:la |le |les |l )?(cuisine|salle|frigos?|hotte|sols?|toilettes|sanitaires|plonge))?( .+)?$/,
+    (m) => `est ce que le menage a ete fait${m[1] ? ` ${m[1]}` : ""}${m[2] ?? ""}`,
+  ],
   // « Le beurre est à combien ? », « combien vaut le beurre ? » : son prix d'achat (C15-913).
   [
     new RegExp(
@@ -31,8 +73,9 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
   ],
   // « J'ai jeté 5 kilos de saumon, ça fait combien ? », « combien coûtent 5 kg de beurre ? » : la quantité au dernier prix (C15-914).
   [
-    /^(?:(?:j ai|on a|nous avons) (?:jete|perdu|casse|gaspille)|combien (?:coutent|coute|valent|vaut|font|fait|pour)|le prix de|prix de) (\d+(?:[.,]\d+)?) ?(kg|kilos?|l|litres?|pieces?|bouteilles?) (?:de |d )([a-z][a-z ]{2,30}?)(?: (?:ca|cela) (?:fait|coute|vaut|represente|me coute)(?: combien| quoi)?(?: d argent| en euros)?| combien (?:ca|cela) (?:fait|coute|vaut))?$/,
-    (m) => `prix du ${m[3]} pour ${m[1]} ${m[2]}`,
+    /^(?:(?:j ai|on a|nous avons) (?:jete|perdu|casse|gaspille)|combien (?:coutent|coute|valent|vaut|font|fait|pour)|le prix de|prix de|pour|si j achete|j achete)? ?(\d+(?:[.,]\d+)?) ?(kg|kilos?|l|litres?|pieces?|bouteilles?) (?:de |d )([a-z][a-z ]{2,30}?)( (?:ca|cela|c est|il faut compter)(?: me)?(?: (?:fait|coute|vaut|represente|revient a|coutera|va me couter))?(?: combien| quoi)(?: d argent| en euros)?| (?:ca|cela) (?:fait|coute|vaut|represente)| combien (?:ca |cela )?(?:me )?(?:fait|coute|vaut)?)?$/,
+    // « 20 kilos de tomates », sans rien demander : ce n'est pas encore une question.
+    (m) => (/^\d/.test(m[0]) && !m[4] ? m[0] : `prix du ${m[3]} pour ${m[1]} ${m[2]}`),
   ],
   // « J'ai payé deux fois le même fournisseur ? » : une facture payée deux fois.
   [
@@ -1292,6 +1335,11 @@ export function relireTournure(ecrit: string): string {
     .replace(
       /(?<= |^)premier (?=(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?= |$))/g,
       "1er ",
+    )
+    // « Juillet par rapport à l'année d'avant » : un an plus tôt. « 2025 par rapport à l'année d'avant » reste une année (C15-945).
+    .replace(
+      /^(?=.*(?<= |^)(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|noel|paques|semaine|mois|trimestre|semestre|hier|ete|hiver|printemps|automne|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week end)(?= ))(.+?) (?:par rapport a|comparee?s? a|contre) (?:(?:il y a )?(?:un|1) an avant|l (?:annee|an) (?:d avant|precedente?))$/,
+      "$1 par rapport a l an dernier",
     )
     // « Le trimestre qui arrive, je fais combien ? » : une période, et non une livraison (CA15-151).
     .replace(

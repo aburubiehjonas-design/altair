@@ -509,6 +509,21 @@ const CONSTATS: readonly RegleDite[] = [
   },
   {
     si: [
+      mots("glaces?|sorbets?|surgeles?|congeles?|esquimaux?|frites surgelees"),
+      mots("fondre|fondue?s?|fondent|decongelee?s?|degelee?s?|ramolli\\w*"),
+    ],
+    sauf: mots(
+      "livr\\w*|arriv\\w*|recue?s?|congelateurs?|congelo|frigos?|vitrine|combien|vend\\w*|coupe|recette|chocolat|couche|givre|avant de servir|comment",
+    ),
+    dit: {
+      titre: "Des surgelés qui ont fondu",
+      texte:
+        "Ne recongelez jamais un produit décongelé. Les glaces et sorbets fondus se jettent. Un autre surgelé encore froid, à 4 °C au plus, se cuit et se sert vite ; au-dessus, ou si vous ne savez pas depuis combien de temps, jetez-le. Notez la perte, et vérifiez la porte et la température du congélateur.",
+      page: { href: "/stocks/pertes", label: "Noter la perte" },
+    },
+  },
+  {
+    si: [
       mots("livraison|colis|marchandises?|cartons?|cagettes?|commande"),
       mots("restee?s?|laissee?s?|oubliee?s?|traine\\w*|passee?s?|attendu\\w*"),
       mots(

@@ -358,6 +358,17 @@ const SUITES: readonly Suite[] = [
     apres: ["ca", "couverts"],
     question: (a, m) => (new RegExp(`(?<= |^)${m[1]!}(?= |$)`).test(a.derniere ?? a.question) ? a.question : null),
   },
+  // « Ventes du 14 juillet », puis « c'était mieux que l'année d'avant ? » : un an plus tôt, et non la semaine d'avant.
+  {
+    mots: seule(
+      "(?:est ce que )?(?:c est |c etait |on a fait |j ai fait )?(?:mieux|plus|moins bien|moins|pire) (?:que|qu) (?:a )?l (?:an|annee) (?:d avant|derniere?|passee?|precedente?)",
+    ),
+    apres: ["ca", "couverts"],
+    question: (a) =>
+      / par rapport /.test(a.question) || !a.quand
+        ? null
+        : `${a.sujets[0] === "couverts" ? "couverts" : a.produit ? `ventes de ${a.produit}` : "ca"} ${duMois(a.quand)} par rapport a l an dernier`,
+  },
   // « Combien d'heures a fait le chef ? », puis « et le second ? » : le même compte, pour cet autre poste.
   {
     mots: seule(
@@ -628,6 +639,42 @@ const SUITES: readonly Suite[] = [
       const autre = a.contre ? null : a.avantCelle?.replace(/^(?:de |du |en )(?!\d)/, "");
       return `${quoi} ${a.quand} par rapport a ${autre && autre !== a.quand ? autre : "la periode d avant"}`;
     },
+  },
+  // « Mon objectif du mois », puis « j'y suis à combien de pour cent ? ».
+  {
+    mots: seule(
+      "(?:j y suis |on y est |j en suis |on en est |je suis |on est |c est |ca fait )?(?:a )?(?:combien (?:de |en |d )?|quel |en )?(?:pour ?cent|pourcentage|%)",
+    ),
+    apres: ["objectif"],
+    question: () => "objectif du mois en pourcentage",
+  },
+  // « Je dois combien à mes fournisseurs ? », puis « et lequel en premier ? ».
+  {
+    mots: seule(
+      "(?:lequel|laquelle|qui|je paye (?:qui|lequel|laquelle)|par (?:qui|lequel|laquelle)(?: je commence)?)(?: (?:je (?:paye|regle|dois payer)))?(?: (?:en premier|d abord|en priorite))?",
+    ),
+    apres: ["a_payer"],
+    question: () => "quelle facture payer en premier",
+  },
+  // « Quelle part vient des boissons ? », puis « et de la nourriture ? » : la même répartition des ventes.
+  {
+    mots: seule(
+      "(?:et )?(?:de |des |du |la |le |les |en |pour )*(?:nourriture|boissons?|solide|liquide|plats|alcools?)",
+    ),
+    apres: ["ca"],
+    dite: /(?<= |^)(?:part|pourcentage|proportion|pour cent|%)(?= |$).*(?<= )(?:boissons?|nourriture|alcools?|plats)(?= |$)/,
+    ecrite: true,
+    question: (a) => `quelle part de mon ca vient des boissons ${a.quand}`.trim(),
+  },
+  // « Combien de pertes cette semaine ? », puis « qu'est-ce qu'on a jeté le plus ? » : la même semaine.
+  {
+    mots: seule(
+      "(?:qu est ce qu(?:e | )(?:on|j|je) (?:a|ai) (?:le plus )?(?:jete|perdu|gaspille|casse)(?: le plus)?|(?:on|j) (?:a|ai) (?:jete|perdu) quoi(?: le plus)?|quoi (?:surtout|le plus))",
+    ),
+    apres: ["stock"],
+    dite: /(?<= |^)(?:pertes?|gaspillage|jete\\w*|casse)(?= |$)/,
+    ecrite: true,
+    question: (a) => `pertes ${a.quand}`.trim(),
   },
   // « On est en avance sur l'objectif ? », puis « il faut faire combien par jour ? ».
   {
@@ -1224,7 +1271,9 @@ const SUITES: readonly Suite[] = [
   },
   // « Sorties d'argent ce mois-ci », puis « et qu'est-ce qui rentre ? », « il me restera combien ? ».
   {
-    mots: seule("(?:la |quelle est la |c est quoi la )?plus (?:grosse|grande)(?: (?:sortie|depense))?"),
+    mots: seule(
+      "(?:la |quelle est la |c est quoi la )?plus (?:grosse|grande)(?: (?:sortie|depense))?|(?:c est )?(?:pour |a )?(?:quoi|qui)(?: (?:surtout|le plus|principalement))?|lesquelles",
+    ),
     apres: ["tresorerie"],
     dite: /(?<= |^)(?:sort\w*|depenses?)(?= |$)/,
     question: pareil,
