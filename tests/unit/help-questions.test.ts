@@ -3,6 +3,9 @@ import { SALARIE_ANSWERS, SALARIE_GUIDES, guidesFor, salarieHelp, searchHelp } f
 
 /** Tour 5 de l'audit 360° (chantier 17) : questions tapées vite, sans accent, comme en plein service. */
 const QUESTIONS: Record<string, string[]> = {
+  // Tour 78 : versions 0.2628 à 0.2645.
+  "appeler-le-depanneur": ["numéro du dépanneur", "numéro de série de la machine"],
+  "ajouter-les-jours-de-fractionnement": ["jours de fractionnement"],
   // Tour 62 : nouveautés v0.2401 à v0.2452.
   "changer-ladresse-des-factures-altair": [
     "changer l'adresse des factures altair",
@@ -331,7 +334,6 @@ const QUESTIONS: Record<string, string[]> = {
   ],
   "suivre-une-panne": [
     "qui appeler pour une panne",
-    "numéro du dépanneur",
     "facture de réparation montant faux",
     "détacher une facture",
     "le réparateur est passé",

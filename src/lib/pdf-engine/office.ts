@@ -99,6 +99,32 @@ export function toUtf8(name: string, b: Uint8Array): Uint8Array | null {
 const has = (b: Uint8Array, word: string) => Buffer.from(b.buffer, b.byteOffset, b.length).includes(word, 0, "utf16le");
 const isOle = (b: Uint8Array) => [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1].every((v, i) => b[i] === v);
 
+/**
+ * Document d'un logiciel de gestion ancien, aux noms de fichiers internes écrits à la façon de Windows (« xl\\workbook.xml »)
+ * ou en minuscules : Excel et Word l'ouvrent, LibreOffice non. Rendu avec les noms attendus ; null s'il n'y a rien à changer.
+ */
+export const usualNames = (bytes: Uint8Array) => parMorceaux(renamedParts(bytes));
+
+function* renamedParts(bytes: Uint8Array): Morceaux<Uint8Array | null> {
+  const types = "[Content_Types].xml";
+  try {
+    const names: string[] = [];
+    openZip(bytes, { filter: (f) => (names.push(f.name), false) });
+    const root = names.find((n) => n.toLowerCase() === types.toLowerCase());
+    if (!root || (root === types && !names.some((n) => n.includes("\\")))) return null;
+    let size = 0;
+    const files = openZip(bytes, { filter: (f) => (size += f.originalSize) <= MAX_UNZIPPED });
+    if (Object.keys(files).length < names.length) return null;
+    return yield* zipParMorceaux(
+      Object.fromEntries(
+        Object.entries(files).map(([n, data]) => [n === root ? types : n.replaceAll("\\", "/"), data] as const),
+      ),
+    );
+  } catch {
+    return null;
+  }
+}
+
 /** Pourquoi un fichier n'est pas converti, et quoi faire. Règle pure. */
 export function officeRefusal(name: string, b: Uint8Array): string {
   if (!b.length) return `${name} est vide.`;
@@ -461,7 +487,8 @@ async function officeVersPdf(dir: string, inputs: InputFile[], o: Record<string,
   for (const [i, f] of inputs.entries()) {
     if (f.bytes.length > PDF_MAX_FILE_BYTES)
       throw new PdfEngineError(`${f.name} : ${frBytes(f.bytes.length)}, ${frBytes(PDF_MAX_FILE_BYTES)} au plus.`);
-    const bytes = toUtf8(f.name, f.bytes) ?? f.bytes;
+    const zip = f.bytes[0] === 0x50 && f.bytes[1] === 0x4b;
+    const bytes = (zip ? await usualNames(f.bytes) : toUtf8(f.name, f.bytes)) ?? f.bytes;
     const fmt = detectOffice(f.name, bytes);
     if (!fmt) throw new PdfEngineError(officeRefusal(f.name, f.bytes));
     const hidden = fmt.slides ? hiddenSlides(bytes) : 0;

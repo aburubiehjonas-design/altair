@@ -4,7 +4,7 @@
  * chiffré, isolation. Le site du Club n'est JAMAIS appelé (exemples fictifs).
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { ClubReader, ClubReadResult } from "@/lib/integrations/club-groupes";
@@ -219,6 +219,38 @@ describe("compte du Club", () => {
     );
     const conn = await getClubConnection(A.ctx, est);
     expect(conn.lastError).not.toContain("secret");
+  });
+
+  it("C16-219 : un groupe qui ne s'enregistre pas ne tait pas l'annulation d'un autre", async () => {
+    const N = schema.notifications;
+    const told = () => db.$count(N, and(eq(N.organizationId, A.org.id), eq(N.kind, "groupe_club")));
+    const before = await told();
+    const G = schema.groupBookings;
+    const [saved] = await db.select().from(G).where(eq(G.externalRef, "EX-2"));
+    const groups = page.groups;
+    page.groups = [{ ...g1, externalRef: "EX-PANNE" }, ...groups.slice(0, 1), { ...g2, state: "annulee" }];
+    await db.execute(
+      sql`alter table group_bookings add constraint panne_test check (external_ref <> 'EX-PANNE') not valid`,
+    );
+    try {
+      await expect(syncClub(A.ctx, est, new Date("2026-12-15T12:30:00Z"), db, reader, "auto")).rejects.toThrow();
+    } finally {
+      await db.execute(sql`alter table group_bookings drop constraint panne_test`);
+      page.groups = groups;
+    }
+    expect(await told()).toBe(before + 1);
+    const [now] = await db.select().from(G).where(eq(G.externalRef, "EX-2"));
+    expect(now!.state).toBe("annulee");
+    // Remis comme avant pour la suite.
+    await db.update(G).set({ state: saved!.state, cancelledAt: null, unseen: false }).where(eq(G.id, saved!.id));
+    await db
+      .delete(schema.groupBookingChanges)
+      .where(
+        and(
+          eq(schema.groupBookingChanges.groupBookingId, saved!.id),
+          eq(schema.groupBookingChanges.createdAt, new Date("2026-12-15T12:30:00Z")),
+        ),
+      );
   });
 });
 
