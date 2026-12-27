@@ -28,6 +28,7 @@ describe("fichier .ics de mon planning", () => {
           team: "Salle",
           tag: "Fermeture",
           place: "Le Bistrot des Halles, rue Montorgueil, une adresse vraiment très longue",
+          loan: true,
         },
       ],
       { stamp: new Date("2027-01-10T08:00:00Z"), home: "Resto A1" },

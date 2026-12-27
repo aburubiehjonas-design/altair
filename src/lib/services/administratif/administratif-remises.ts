@@ -14,6 +14,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { listRegister, vigilanceOverview } from "@/lib/services/compliance/registers";
 import { viewOf } from "@/lib/modules/packs";
 import { departedEmployees } from "./administratif-formations";
+import { returnedGear } from "./administratif-rendus";
 import { openPacks } from "./administratif-annuaire";
 
 const R = schema.registerEntries,
@@ -33,6 +34,11 @@ export async function workGear(ctx: AccessContext, establishmentId: string, toda
     today,
     dbx,
   );
+  const back = await returnedGear(
+    ctx.organizationId,
+    entries.map((e) => e.id),
+    dbx,
+  );
   return entries.map((e) => ({
     id: e.id,
     topic: e.topic,
@@ -41,6 +47,8 @@ export async function workGear(ctx: AccessContext, establishmentId: string, toda
     employeeName: e.employeeName,
     /** Dernier jour du contrat d'un salarié parti : rien n'est plus à remplacer, l'équipement est à récupérer (C06-202). */
     leftOn: (e.employeeId && left.get(e.employeeId)) || null,
+    /** Jour où le salarié l'a rendu (C06-213). */
+    returnedOn: back.get(e.id) ?? null,
     performedOn: e.performedOn,
     nextDueOn: e.nextDueOn,
     quantity: e.quantity,
@@ -106,6 +114,7 @@ export async function handoversDue(
   const here = eq(R.establishmentId, establishmentId);
   const rows = await dbx
     .select({
+      id: R.id,
       establishmentId: R.establishmentId,
       kind: R.kind,
       topic: R.topic,
@@ -136,6 +145,11 @@ export async function handoversDue(
     today,
     dbx,
   );
+  const back = await returnedGear(
+    organizationId,
+    rows.flatMap((x) => (x.kind === "epi" && x.nextDueOn ? [x.id] : [])),
+    dbx,
+  );
   const seen = new Set<string>();
   const out = { gear: [] as string[], vigilance: [] as string[] };
   for (const x of rows) {
@@ -145,7 +159,8 @@ export async function handoversDue(
     const key = gear ? `${x.employeeId}|${topicKey(x)}` : `v|${x.supplierId}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    if (gear ? x.gone || left.has(x.employeeId ?? "") : x.supplierArchived || x.supplierDeleted) continue;
+    if (gear ? x.gone || back.has(x.id) || left.has(x.employeeId ?? "") : x.supplierArchived || x.supplierDeleted)
+      continue;
     const due = gear ? x.nextDueOn : (x.nextDueOn ?? proposedNextDue("vigilance", "urssaf", x.performedOn));
     if (!due) continue;
     const { days } = dueState(due, within, today);
@@ -197,13 +212,15 @@ export async function workGearPdf(
           { label: "Taille", width: 1.5 },
           { label: "Quantité", width: 1.5, align: "right" },
           { label: "À remplacer le", width: 2 },
+          { label: "Rendu le", width: 2 },
         ],
         rows: gear.map((g) => [
           fr(g.performedOn),
           g.title,
           g.size ?? "",
           String(g.quantity ?? 1),
-          g.nextDueOn ? fr(g.nextDueOn) : "",
+          g.nextDueOn && !g.returnedOn ? fr(g.nextDueOn) : "",
+          g.returnedOn ? fr(g.returnedOn) : "",
         ]),
       },
       { kind: "signatures", left: ["Signature du responsable"], right: ["Signature du salarié"] },

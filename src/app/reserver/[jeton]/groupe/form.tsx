@@ -31,7 +31,10 @@ export function GroupRequest({
     return (
       <div role="status" className="space-y-2 text-sm" data-group-done>
         <p className="text-base font-semibold">Demande envoyée</p>
-        <p className="text-muted">Merci ! {info.restaurant} revient vers vous très vite avec une proposition.</p>
+        <p className="text-muted">
+          Merci ! {info.restaurant} revient vers vous très vite avec une proposition. Rien n&apos;est encore réservé.
+          {state.emailed && " Un récapitulatif vous est envoyé par e-mail."}
+        </p>
       </div>
     );
   return (

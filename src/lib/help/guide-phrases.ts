@@ -3,6 +3,28 @@
  * compare la question à chaque phrase. Une question tombe à côté ? Ajoutez une phrase ici, puis lancez les tests de l'aide.
  */
 const PHRASES: Record<string, string> = {
+  "supprimer-des-fournisseurs":
+    "enlever plusieurs fournisseurs à la fois | j'ai importé trop de fournisseurs | effacer tous mes fournisseurs | supprimer définitivement un fournisseur",
+  "regler-les-heures-du-midi-et-du-soir":
+    "combien je fais le midi et combien le soir | séparer le déjeuner et le dîner | mon service du soir finit après minuit | changer l'heure du service dans les ventes",
+  "deconnecter-pennylane":
+    "je n'utilise plus pennylane | je change de comptable et de logiciel | retirer pennylane d'altair",
+  "remplacer-la-cle-pennylane":
+    "ma clé pennylane a expiré | pennylane ne se met plus à jour | mettre une nouvelle clé pennylane | la connexion pennylane est tombée",
+  "confirmer-une-facture-pennylane":
+    "la facture est déjà dans altair | pennylane me demande si c'est la même facture | cette facture a déjà été comptée",
+  "comprendre-un-ecart-avec-la-caisse":
+    "mon chiffre d'affaires est faux | le chiffre ne correspond pas à ma caisse | j'ai fait 2300 euros hier et altair dit moins | les ventes affichées sont fausses | il manque des ventes hier | les ventes d'hier sont à zéro | altair ne donne pas le même total que cashpad | pourquoi le montant est différent de mon ticket z | le chiffre du jour est trop bas",
+  "rendre-les-jours-feries-travailles":
+    "il a travaillé le 11 novembre | elle a travaillé le 15 août | il a fait le 8 mai comment je le paye | travaillé le lundi de pâques | il a travaillé le 14 juillet | elle a bossé à noël que lui dois-je | combien de fériés je lui dois | récupérer un jour férié | jours fériés à payer | rendre un férié travaillé | nombre de fériés garantis hcr",
+  "compter-le-repos-du-travail-de-nuit":
+    "mon équipe finit à 2 heures du matin | combien d'heures de nuit il a fait | repos pour le travail de nuit | majoration des heures de nuit | il travaille après 22 h",
+  "mettre-le-lien-pour-reserver-sur-instagram":
+    "mettre un lien dans ma bio instagram | le lien pour réserver une table | réserver depuis ma page facebook | bouton réserver sur mon site internet | où trouver mon lien de réservation | combien de réservations viennent d'instagram",
+  "donner-un-prix-a-un-produit":
+    "ce produit n'est pas dans la liste pour commander | un article manque dans la liste des commandes | le prix est à zéro sur le tarif | il manque le prix d'un produit | mon produit n'apparaît pas dans commander | le bon de commande écrit à confirmer | je ne trouve pas un produit pour le commander | mettre un prix sur un article | produit sans tarif",
+  "telecharger-mes-donnees":
+    "récupérer tous mes pointages | je veux garder une preuve de mes heures | avoir une copie de mes données | je quitte le restaurant et je veux mes documents | exporter mes horaires",
   "bien-demarrer":
     "par quoi commencer | je viens de m'inscrire | premiers réglages | je débute avec altair | comment ça marche altair | expliquez-moi le logiciel | je n'y connais rien en informatique | que faire en premier | je découvre le logiciel | mode d'emploi | je viens d'ouvrir mon compte | tutoriel pour débutant | installer mon restaurant dans altair",
   "trouver-une-page":
@@ -38,7 +60,7 @@ const PHRASES: Record<string, string> = {
   "savoir-qui-a-fait-un-changement":
     "voir ce que mon directeur a modifié | qu'est-ce que mon associé a changé | qui a effacé | qui a modifié ça | l'historique des actions | quelqu'un a touché à mes réglages | qui a supprimé ça | quelqu'un a changé les prix | voir l'historique | qui a annulé la commande | une donnée a disparu | qui a touché au planning | trace des modifications | ma fiche a disparu qui l'a effacée | les horaires ont changé tout seuls",
   "demander-de-laide":
-    "parler à quelqu'un | contacter le support | je suis bloqué | j'ai besoin d'un coup de main | j'ai un problème avec le logiciel | téléphoner à altair | envoyer un message à l'équipe d'altair | signaler un bug | j'ai une idée d'amélioration | je ne comprends rien | qui peut m'aider | contacter altair | le site ne marche pas",
+    "comment vous appeler | le téléphone d'altair | le numéro du support altair | je veux vous parler | parler à quelqu'un | contacter le support | je suis bloqué | j'ai besoin d'un coup de main | j'ai un problème avec le logiciel | téléphoner à altair | envoyer un message à l'équipe d'altair | signaler un bug | j'ai une idée d'amélioration | je ne comprends rien | qui peut m'aider | contacter altair | le site ne marche pas",
   "retrouver-un-texte-non-enregistre":
     "j'ai fermé sans sauver | page fermée sans sauvegarder | j'ai quitté avant d'enregistrer | mon texte a disparu | mon texte n'est plus là | j'ai oublié de sauvegarder | j'ai perdu ce que j'avais écrit | j'ai perdu tout ce que j'ai tapé | téléphone éteint en pleine saisie | plus de batterie en plein comptage | planté en pleine commande | interrompu au milieu d'une commande | ma facture à moitié remplie | ma recette pas terminée est où | j'ai touché la croix sans faire exprès | si je sors je perds tout | plus de batterie pendant que je remplissais | est-ce que ça s'enregistre tout seul | l'enregistrement est automatique ou pas | j'ai cliqué ailleurs et tout s'est effacé | retrouver ce que j'écrivais | reprendre ce que j'avais commencé | je n'ai pas appuyé sur enregistrer | ma commande pas finie a disparu | ma recette commencée a disparu | faut tout retaper | je dois tout recommencer | l'appli s'est fermée pendant que j'écrivais | mon brouillon a disparu | retour en arrière sans valider | la réponse que j'écrivais a disparu | la page s'est fermée toute seule",
   "comprendre-un-message-derreur":
@@ -178,7 +200,7 @@ const PHRASES: Record<string, string> = {
   "repondre-a-une-absence":
     "accepter une demande de congé | refuser des vacances | quelqu'un demande son vendredi | un salarié demande des congés | demande de vacances | elle veut poser son samedi | valider un congé | j'ai une demande d'absence en attente | il demande un jour de repos | ils veulent tous partir en août | il veut partir en juillet | elle demande si elle peut avoir son lundi | un employé veut son week-end | puis-je refuser des congés | il veut ses vacances pendant noël | paul veut poser trois jours | mon chef veut trois jours | mon second demande son samedi | il veut partir une semaine en février | elle demande un jour de repos | mon serveur veut ses vacances en août",
   "poser-une-absence":
-    "donner un jour de congé | mon cuisinier est malade | mon apprenti est absent demain | noter un arrêt de travail | mettre un salarié en vacances | absence injustifiée | un serveur est malade | arrêt de travail | congé maternité | il est en vacances la semaine prochaine | elle ne vient pas aujourd'hui | noter une absence injustifiée | accident du travail d'un employé | jour férié posé | congé paternité | grossesse d'une salariée | enfant malade | elle s'est foulé la cheville | il est à l'hôpital | mon cuisinier a la grippe | un salarié s'est cassé la jambe | il a un certificat du médecin | absente depuis trois jours | elle est en arrêt | le chef n'est pas là aujourd'hui | un employé attend un bébé | mon serveur ne vient pas ce soir | un employé ne vient pas demain | ma serveuse est enceinte | elle part en congé maternité | mon cuisinier prend sa semaine | il est absent toute la semaine | congé paternité d'un employé | son fils est malade elle ne vient pas | un salarié est à l'hôpital | il a été hospitalisé | elle s'est fait opérer | il est immobilisé un mois",
+    "congé sans solde | mettre un salarié en congé sans solde | donner un jour de congé | mon cuisinier est malade | mon apprenti est absent demain | noter un arrêt de travail | mettre un salarié en vacances | absence injustifiée | un serveur est malade | arrêt de travail | congé maternité | il est en vacances la semaine prochaine | elle ne vient pas aujourd'hui | noter une absence injustifiée | accident du travail d'un employé | jour férié posé | congé paternité | grossesse d'une salariée | enfant malade | elle s'est foulé la cheville | il est à l'hôpital | mon cuisinier a la grippe | un salarié s'est cassé la jambe | il a un certificat du médecin | absente depuis trois jours | elle est en arrêt | le chef n'est pas là aujourd'hui | un employé attend un bébé | mon serveur ne vient pas ce soir | un employé ne vient pas demain | ma serveuse est enceinte | elle part en congé maternité | mon cuisinier prend sa semaine | il est absent toute la semaine | congé paternité d'un employé | son fils est malade elle ne vient pas | un salarié est à l'hôpital | il a été hospitalisé | elle s'est fait opérer | il est immobilisé un mois",
   "corriger-un-solde-de-conges":
     "le nombre de jours de congés est faux | combien de jours il lui reste | ajouter des congés payés | le nombre de congés est faux | combien de congés payés lui reste-t-il | il a droit à combien de jours | ajouter des jours de congé | congés de l'année dernière | compteur de vacances",
   "installer-la-pointeuse":

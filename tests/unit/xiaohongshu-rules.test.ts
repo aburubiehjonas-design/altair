@@ -128,6 +128,11 @@ describe("contrôle avant publication", () => {
     expect(performance.now() - debut).toBeLessThan(2000);
   });
   it("signale sans bloquer un mot excessif et un jour fermé", () => {
+    // Promesses que Xiaohongshu freine aussi (tour 85) : un conseil, jamais un blocage.
+    for (const body of ["完美的一餐", "永久优惠", "秒杀价"]) {
+      expect(checkPost({ ...ok, body }).find((x) => x.code === "mots")?.state, body).toBe("voir");
+      expect(bad({ body }), body).toBeNull();
+    }
     const c = checkPost({ ...ok, body: "巴黎最好吃", closedDays: ["2026-12-23"] });
     expect(firstBlocking(c)).toBeNull();
     expect(c.filter((x) => x.state === "voir").map((x) => x.code)).toEqual(["mots", "ouverture"]);

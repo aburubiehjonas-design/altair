@@ -8,7 +8,7 @@ import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
-import { decisionLabel } from "@/lib/services/haccp/haccp-livraisons";
+import { decisionLabel, savedLineReasons } from "@/lib/services/haccp/haccp-livraisons";
 import { getReceptionControl } from "@/lib/services/haccp/haccp-livraisons-lecture";
 import { recalledLots } from "@/lib/services/haccp/haccp-alerts";
 import { formatTemperature, receptionCategoryLabel, receptionGoodsLabel } from "@/lib/haccp/rules";
@@ -157,8 +157,11 @@ export default async function ReceptionPage({
                       </td>
                       <td data-label="Contrôle">
                         {l.conform ? <Badge tone="success">Conforme</Badge> : <Badge tone="danger">Non conforme</Badge>}
-                        {!l.packagingOk && <p className="text-xs text-danger">Emballage abîmé</p>}
-                        {!l.labelOk && <p className="text-xs text-danger">Étiquetage absent ou illisible</p>}
+                        {savedLineReasons(l, c.receivedAt).map((why) => (
+                          <p key={why} className="text-xs text-danger">
+                            {why}
+                          </p>
+                        ))}
                       </td>
                     </tr>
                   ))}

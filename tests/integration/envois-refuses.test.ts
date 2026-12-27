@@ -286,6 +286,37 @@ it("table proposée en liste d'attente, e-mail refusé : le restaurant appelle (
   expect(alert!.body).toContain("Aucun téléphone n'est noté");
 });
 
+it("demande de groupe : accusé de réception refusé, l'équipe appelle avant le devis, réglé une fois rappelée", async () => {
+  const to = "groupe@refus-definitif.invalid";
+  const [lead] = await db
+    .insert(schema.leads)
+    .values({
+      organizationId: A.org.id,
+      establishmentId: est,
+      title: "Séminaire : 30 pers.",
+      eventKind: "seminaire",
+      contactName: "Client Fictif",
+      guests: 30,
+      email: to,
+      phone: "+33600000000",
+      source: "site",
+      createdBy: A.userId,
+    })
+    .returning();
+  await enqueueMail(db, A.org.id, { kind: "groupe_demande", to, subject: "Demande reçue", text: "Demande reçue" });
+  await deliverOutbox(A.org.id);
+  const [alert] = await bell("groupe_non_remise");
+  expect(alert!.title).toContain("Demande de groupe, e-mail non reçu : 30 pers.");
+  expect(alert!.title).not.toContain("Client Fictif");
+  expect(alert!.body).toContain("Appelez cette personne");
+  expect(alert!.href).toContain(lead!.id);
+  await settleSolvedAlerts();
+  expect(await unread("groupe_non_remise")).toBe(1);
+  await db.update(schema.leads).set({ stage: "contacte" }).where(eq(schema.leads.id, lead!.id));
+  await settleSolvedAlerts();
+  expect(await unread("groupe_non_remise")).toBe(0);
+});
+
 it("adresse de son propre compte refusée : dit une fois dans la cloche, réglé une fois corrigée (C16-149)", async () => {
   const mine = (email: string) => db.update(schema.users).set({ email }).where(eq(schema.users.id, A.userId));
   const [me] = await db.select().from(schema.users).where(eq(schema.users.id, A.userId));
