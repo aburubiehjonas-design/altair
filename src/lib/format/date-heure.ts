@@ -17,13 +17,15 @@ const ISO_DAY = formatDiffere("en-CA", { timeZone: "Europe/Paris" });
 export const jourParis = (d: Date = new Date()) => ISO_DAY.format(d);
 /** Date et heure à Paris : « 28/11/2026 09:42 ». */
 export const fmtDateTime = (d: Date | string) => DATE_TIME.format(new Date(d)).replace(",", "");
+/** Moment rangé à midi pile : seul le jour est connu, l'heure ne s'affiche pas. */
+export const jourSeul = (d: Date | string) => new Date(d).toISOString().endsWith("T12:00:00.000Z");
 /**
  * Étiquette saisie après coup : seul le jour est connu, rangé à midi pile (12:00:00.000 UTC). L'heure n'est pas écrite,
  * « 13:00 » s'imprimait comme une heure relevée (C01-147).
  */
 export const fmtLabelTime = (d: Date | string) => {
   const t = new Date(d);
-  return t.toISOString().endsWith("T12:00:00.000Z") ? FR_DAY.format(t) : fmtDateTime(t);
+  return jourSeul(t) ? FR_DAY.format(t) : fmtDateTime(t);
 };
 export const fmtTime = (d: Date | string) => TIME.format(new Date(d));
 /**

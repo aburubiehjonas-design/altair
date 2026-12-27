@@ -1,3 +1,4 @@
+import { minutesEntamees } from "@/lib/haccp/service-time";
 import { ResultatVisible } from "@/components/haccp/resultat-visible";
 import { StagedRows } from "@/components/ui/staged-rows";
 import type { Metadata } from "next";
@@ -19,8 +20,6 @@ import { FinishForm, StartForm } from "./product-temp-forms";
 export const metadata: Metadata = { title: "Températures produit" };
 const minus = (iso: string, n: number) =>
   new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
-const mins = (a: Date | string, b: Date | string) =>
-  Math.round((new Date(b).getTime() - new Date(a).getTime()) / 60_000);
 
 export default async function ProductTempPage({
   searchParams,
@@ -64,7 +63,7 @@ export default async function ProductTempPage({
         <ResultatVisible key={fin.id}>
           <Alert
             tone={fin.conform ? "success" : "warning"}
-            title={`${fin.productLabel} : terminé en ${dur(mins(fin.startAt, fin.endAt!))} à ${formatTemperature(fin.endTemp!)}, ${fin.conform ? "conforme." : "non conforme, action corrective enregistrée."}`}
+            title={`${fin.productLabel} : terminé en ${dur(minutesEntamees(fin.startAt, fin.endAt!))} à ${formatTemperature(fin.endTemp!)}, ${fin.conform ? "conforme." : "non conforme, action corrective enregistrée."}`}
           />
         </ResultatVisible>
       )}
@@ -162,11 +161,14 @@ export default async function ProductTempPage({
                     <tbody>
                       <StagedRows
                         first={30}
-                        rows={history.map(({ row: p, by }) => (
+                        rows={history.map(({ row: p, by, endBy }) => (
                           <tr key={p.id} className={p.cancelledAt ? "ligne-annulee" : undefined}>
                             <td className="num whitespace-nowrap">
                               {fmtDateTime(p.startAt)}
-                              <p className="text-xs font-normal text-muted">par {by}</p>
+                              <p className="text-xs font-normal text-muted">
+                                par {by}
+                                {endBy && endBy !== by && `, fin : ${endBy}`}
+                              </p>
                             </td>
                             <td data-label="Produit" data-suite="" className="min-w-44">
                               {p.productLabel}
@@ -189,7 +191,7 @@ export default async function ProductTempPage({
                               data-vide={p.endAt ? undefined : ""}
                               className="num text-right"
                             >
-                              {p.endAt ? `${mins(p.startAt, p.endAt)} min` : "—"}
+                              {p.endAt ? `${minutesEntamees(p.startAt, p.endAt)} min` : "—"}
                             </td>
                             <td data-label="Conformité" data-etat>
                               {p.conform === null ? (
