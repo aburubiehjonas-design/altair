@@ -39,7 +39,8 @@ export async function getKeywordPlan(
   const R = schema.reviews,
     G = schema.googlePosts,
     RC = schema.recipes;
-  const since30 = addDays(today, -30);
+  // 30 jours avec aujourd'hui, comme l'annonce le score.
+  const since30 = addDays(today, -29);
   const [good, posts, dishes, [rev], [org]] = await Promise.all([
     dbx
       .select({ text: R.text })
@@ -193,7 +194,8 @@ export async function setChosenKeyword(
   assertPermission(ctx, "marketing.manage");
   await requireEstablishment(ctx, input.establishmentId, dbx);
   const kw = input.keyword.replace(/\s+/g, " ").trim().toLocaleLowerCase("fr-FR");
-  if (kw.length < 3 || kw.length > 60) throw new SeoError("Mot-clé : 3 à 60 caractères.");
+  // La fiche Référencement accepte des mots plus courts (« bo ») : ils se retirent toujours d'ici.
+  if (input.on && (kw.length < 3 || kw.length > 60)) throw new SeoError("Mot-clé : 3 à 60 caractères.");
   const sp = schema.seoProfiles;
   return dbx.transaction(async (tx) => {
     // Deux personnes sur la même fiche : la seconde repart de ce que la première a enregistré (C12-018).

@@ -17,6 +17,27 @@ import { cleaningDueOn } from "@/lib/services/haccp/haccp-nettoyage-releves";
 import { attenduParJour } from "@/lib/services/haccp/haccp-daily-attendu";
 import { lireSuivi } from "@/lib/services/haccp/haccp-daily-lectures";
 
+/** Au-delà de la plus longue fermeture qu'on puisse noter (92 jours), un registre muet l'est vraiment. */
+const CLOSED_LOOKBACK = 93;
+
+/**
+ * Jours fermés depuis un enregistrement (C01-356), le jour même et aujourd'hui exclus : après un dimanche et un lundi
+ * fermés, le relevé du samedi soir n'est pas « en retard » le mardi matin.
+ */
+export async function closedDaysSince(
+  ctx: AccessContext,
+  establishmentIds: readonly string[],
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+): Promise<(establishmentId: string, last: Date | null) => number> {
+  assertPermission(ctx, "haccp.view");
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const today = serviceDay(now);
+  const days = Array.from({ length: CLOSED_LOOKBACK }, (_, i) => addDays(today, -i - 1));
+  const open = await openDaysOf(dbx, establishmentIds, days);
+  return (id, last) => (last ? days.filter((d) => d > serviceDay(last) && !open.has(`${id}|${d}`)).length : 0);
+}
+
 const addDays = (day: string, n: number) =>
   new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 

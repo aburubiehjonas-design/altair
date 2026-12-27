@@ -5,8 +5,9 @@ import { FreshMarketing } from "@/components/social/fresh-marketing";
 import { Plus, Settings } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { alerteDatePassee } from "@/lib/social/date-passee";
 import { addDaysIso, frLongDay } from "@/lib/social/rules";
-import { TOPIC_LABELS, sourceLabel, statusInfo } from "@/lib/google-posts/rules";
+import { EDITABLE, TOPIC_LABELS, sourceLabel, statusInfo, type GooglePostStatus } from "@/lib/google-posts/rules";
 import { accessState, groupBlocked, publishReadiness } from "@/lib/services/marketing/google-posts-reglages";
 import { googlePostQueue, isStoppedGooglePost, listGooglePosts } from "@/lib/services/marketing/google-posts";
 import { todayParis } from "@/lib/web/scope";
@@ -37,6 +38,7 @@ function PostCard({
   inDay?: boolean;
 }) {
   const st = statusInfo(p.status);
+  const past = EDITABLE.includes(p.status as GooglePostStatus) ? alerteDatePassee(p.summary, p.day, today) : null;
   return (
     <div
       className="rounded-xl border border-border bg-surface p-3 shadow-xs"
@@ -71,6 +73,11 @@ function PostCard({
           </Badge>
         )}
       </div>
+      {past && (
+        <p className="mt-1 text-xs font-medium text-warning" data-gpost-past>
+          {past}
+        </p>
+      )}
       {p.rationale && p.status === "brouillon" && (
         <p className="mt-1 line-clamp-3 text-xs text-muted">Pourquoi : {p.rationale}</p>
       )}

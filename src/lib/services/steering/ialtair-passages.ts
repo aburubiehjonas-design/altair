@@ -2,7 +2,7 @@
  * Passages des dépanneurs, faits ou prévus, suite des devis et attestations de vigilance (audit 360°, chantier 06, tour 95,
  * C06-249 à C06-251). « Un passage est prévu cette semaine ? » donnait la prévision du chiffre d'affaires. Lecture seule.
  */
-import { and, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lte, ne } from "drizzle-orm";
 import { type AccessContext, hasPermission } from "@/lib/auth/permissions";
 import { db, schema } from "@/lib/db/pool";
 import { pluriel } from "@/lib/format/pluriel";
@@ -14,7 +14,7 @@ import { supplierVigilance } from "@/lib/services/administratif/administratif-re
 import { equipmentRegister, listIssues } from "@/lib/services/compliance/maintenance";
 import { plannedVisits } from "@/lib/services/compliance/maintenance-passages";
 import { seesRepairCosts } from "@/lib/services/compliance/maintenance-repairs";
-import { amountText } from "@/lib/services/compliance/maintenance-repairs-commun";
+import { amountText, costAwaited } from "@/lib/services/compliance/maintenance-repairs-commun";
 import { LIGNES_MAX } from "@/lib/services/steering/ialtair-commun";
 import { type Echange } from "@/lib/services/steering/ialtair-echange";
 import { sujetPermis } from "@/lib/services/steering/ialtair-exemples";
@@ -257,7 +257,7 @@ async function sansDevis(e: Echange, sites: Site[]): Promise<Lu> {
   };
 }
 
-/** Devis acceptés sans facture rattachée : la même liste que sur la page des coûts. */
+/** Devis acceptés dont le coût reste à venir : la même liste que sur la page des coûts. */
 async function sansFacture(e: Echange, sites: Site[]): Promise<Lu> {
   const xs = await db
     .select({ site: Q.establishmentId, name: E.name, repairer: Q.repairer, ht: Q.amountHt, ttc: Q.amountTtc })
@@ -269,7 +269,7 @@ async function sansFacture(e: Echange, sites: Site[]): Promise<Lu> {
         eq(Q.organizationId, e.ctx.organizationId),
         inArray(Q.establishmentId, ids(sites)),
         eq(Q.status, "valide"),
-        sql`NOT EXISTS (SELECT 1 FROM maintenance_invoices f WHERE f.issue_id = ${Q.issueId} AND f.cancelled_at IS NULL)`,
+        costAwaited,
       ),
     )
     .orderBy(desc(Q.decidedAt));

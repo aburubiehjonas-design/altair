@@ -45,13 +45,21 @@ const METIERS: readonly (readonly [RegExp, TradeCode])[] = [
   [mots("deratiseurs?"), "nuisibles"],
 ];
 const LEQUEL = mots(
-  "qui est|quel est|c est qui|(?:numero|telephone|tel|coordonnees|nom|contact) (?:de |du |d )|(?:j ai|on a|ai je|a t on) (?:un|une)",
+  "qui est|quel est|c est qui|(?:il (?:me|nous) faut|(?:je|on|nous) (?:cherche|cherchons)|besoin d) (?:un|une)|(?:numero|telephone|tel|coordonnees|nom|contact) (?:de |du |d )|(?:j ai|on a|ai je|a t on) (?:un|une)",
 );
 /** « Quel est mon frigoriste ? » : le métier cherché dans l'annuaire. */
 export function metierDemande(t: string): { code: TradeCode; dit: string } | null {
   if (!LEQUEL.test(t) || mots("prix|tarifs?|combien|salaire|facture\\w*|devis|role|c est quoi").test(t)) return null;
   const trouve = METIERS.find(([motif]) => motif.test(t));
-  return trouve ? { code: trouve[1], dit: trouve[0].exec(t)![0] } : null;
+  return trouve
+    ? {
+        code: trouve[1],
+        dit: trouve[0]
+          .exec(t)![0]
+          .replace(/^electr/, "électr")
+          .replace(/^deratis/, "dératis"),
+      }
+    : null;
 }
 
 /** « Liste des prestataires », sans rien à payer ni à acheter. */
@@ -75,7 +83,7 @@ const A_VENIR = mots(
   "passages? (?:\\w+ ){0,3}(?:prevue?s?|attendue?s?)|(?:rendez vous|rdv) (?:\\w+ ){0,3}(?:reparateurs?|depanneurs?|techniciens?|frigoristes?|plombiers?|electriciens?)",
 );
 const FAITES = mots(
-  "interventions?|(?:reparateurs?|depanneurs?|techniciens?) (?:\\w+ ){0,2}venue?s?|qui est venu (?:\\w+ ){0,2}reparer|(?:qu est ce qui|qu a t on|on a) (?:\\w+ ){0,2}reparee?s?",
+  "interventions?|(?:reparateurs?|depanneurs?|techniciens?) (?:\\w+ ){0,2}venue?s?|qui est venu (?:\\w+ ){0,2}reparer|qui (?:nous |m )?(?:a|avait) (?:deja )?(?:repare|depanne|revise|entretenu)e?s?|(?:qu est ce qui|qu a t on|on a) (?:\\w+ ){0,2}reparee?s?",
 );
 /** Un geste à faire, un prix ou un autre passage : une autre réponse s'en charge. */
 const PAS_UN_PASSAGE = mots(
@@ -93,8 +101,9 @@ export function suiviDevis(t: string): "refuses" | "sans_devis" | "sans_facture"
   if (mots("clients?|groupes?|traiteurs?|assurances?|comment").test(t)) return null;
   if (mots("quels? devis (?:\\w+ ){0,3}refusee?s?|devis refuses?").test(t)) return "refuses";
   if (mots("pannes? (?:\\w+ ){0,3}(?:sans|pas (?:de|encore de|recu de)) devis").test(t)) return "sans_devis";
+  // « Quelles réparations n'ont pas de facture ? » donnait les factures à payer (C06-256).
   return mots(
-    "factures? (?:de |du |des )?(?:reparations?|depannages?|reparateurs?|depanneurs?) (?:\\w+ ){0,3}(?:pas (?:encore )?recues?|attendues?|manquent|manquantes?)",
+    "factures? (?:de |du |des |d un |d une )?(?:reparations?|depannages?|reparateurs?|depanneurs?) (?:\\w+ ){0,3}(?:pas (?:encore )?recues?|attendues?|manquent|manquantes?)|(?:attends?|attendons|manque) (?:\\w+ ){0,3}factures? (?:de |du |des |d un |d une )?(?:reparations?|depannages?|reparateurs?|depanneurs?)|(?:reparations?|depannages?) (?:\\w+ ){0,3}(?:sans|pas (?:encore )?(?:de|la|leur)) factures?|reparations? engagees?",
   ).test(t)
     ? "sans_facture"
     : null;

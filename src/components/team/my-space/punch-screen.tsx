@@ -10,6 +10,14 @@ import { Alert, Card, EmptyState, PageHeader } from "@/components/ui/primitives"
 import { QrPunch } from "@/app/(app)/moi/pointer/punch";
 import { PhonePunch } from "@/app/(app)/moi/pointer/phone";
 
+/** Arrivée d'hier sans départ : quoi toucher selon que le service est fini ou non. */
+const EveNotice = () => (
+  <p className="mt-3 text-sm" data-eve>
+    Votre départ d&apos;hier n&apos;est pas pointé. Vous commencez un nouveau service ? Touchez « Arrivée » : votre
+    responsable corrigera l&apos;heure d&apos;hier.
+  </p>
+);
+
 /**
  * Pointage du salarié depuis son téléphone : directement (si l'établissement l'a activé, avec ou sans zone GPS),
  * ou après avoir scanné le QR code de la borne (lien ?b=…&t=…).
@@ -63,12 +71,13 @@ export async function PunchScreen({
             <Card data-qr-punch>
               <p className="text-lg font-semibold">Bonjour {info.firstName}</p>
               <p className="text-sm text-muted">{info.establishmentName}</p>
+              {info.eve && <EveNotice />}
               <QrPunch
                 userId={s.user.id}
                 establishmentId={est}
                 token={token}
                 next={info.next}
-                state={`${CLOCK_STATE_LABEL[info.state]}${info.since ? ` depuis ${info.since.replace(":", " h ")}` : ""}`}
+                state={`${CLOCK_STATE_LABEL[info.state]}${info.since ? ` depuis ${info.eve ? "hier, " : ""}${info.since.replace(":", " h ")}` : ""}`}
               />
               <p className="mt-4 text-xs text-muted">
                 L&apos;heure enregistrée est celle du serveur ALTAIR, pas celle du téléphone.
@@ -102,8 +111,9 @@ export async function PunchScreen({
             </p>
             <p className="text-sm text-muted">
               {CLOCK_STATE_LABEL[p.state]}
-              {p.since ? ` depuis ${p.since.replace(":", " h ")}` : ""}
+              {p.since ? ` depuis ${p.eve ? "hier, " : ""}${p.since.replace(":", " h ")}` : ""}
             </p>
+            {p.phoneEnabled && p.eve && <EveNotice />}
             {p.phoneEnabled ? (
               <PhonePunch
                 userId={s.user.id}
@@ -120,7 +130,7 @@ export async function PunchScreen({
             )}
             {p.today.length > 0 && (
               <div className="mt-4 border-t border-border pt-3">
-                <p className="mb-1 text-xs font-medium text-muted">Aujourd&apos;hui</p>
+                <p className="mb-1 text-xs font-medium text-muted">{p.eve ? "Hier" : "Aujourd'hui"}</p>
                 <ul className="space-y-0.5 text-sm">
                   {p.today.map((x, i) => (
                     <li key={i} className="flex justify-between gap-2">

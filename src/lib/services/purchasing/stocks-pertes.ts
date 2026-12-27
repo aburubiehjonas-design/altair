@@ -1,3 +1,4 @@
+import { unitWhenSaved } from "@/lib/services/purchasing/purchases-commun";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { lossUnits, PACK_UNIT, lossQuantityInStock } from "@/lib/purchasing/loss-units";
 import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
@@ -158,7 +159,7 @@ export async function listLosses(
     .select({
       loss: schema.stockLosses,
       name: schema.purchaseItems.name,
-      unit: schema.purchaseItems.unit,
+      unit: unitWhenSaved(schema.stockLosses.createdAt),
       establishmentName: schema.establishments.name,
     })
     .from(schema.stockLosses)
