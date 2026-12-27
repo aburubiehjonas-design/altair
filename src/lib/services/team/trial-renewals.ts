@@ -51,6 +51,20 @@ export async function renewedTrialEnds(
   return out;
 }
 
+/** Absences posées d'un salarié depuis un jour. L'appelant a vérifié les droits. */
+export async function employeeAbsences(
+  organizationId: string,
+  employeeId: string,
+  since: string,
+  dbx: Pick<DB, "select"> = defaultDb,
+) {
+  const P = schema.planningAbsences;
+  return dbx
+    .select({ date: P.date, kind: P.kind, part: P.part })
+    .from(P)
+    .where(and(eq(P.organizationId, organizationId), eq(P.employeeId, employeeId), gte(P.date, since)));
+}
+
 /**
  * Fin d'essai repoussée par les absences du salarié (C02-239), `trialEnd` : fin d'origine ou renouvelée ; `refused` : motif qui
  * interdit de rompre l'essai le jour `on` (C02-240). Droits déjà vérifiés.
@@ -62,11 +76,7 @@ export async function trialExtension(
   on: string,
   dbx: Pick<DB, "select"> = defaultDb,
 ): Promise<{ longer: TrialExtension | null; refused: string | null }> {
-  const P = schema.planningAbsences;
-  const rows = await dbx
-    .select({ date: P.date, kind: P.kind, part: P.part })
-    .from(P)
-    .where(and(eq(P.organizationId, organizationId), eq(P.employeeId, c.employeeId), gte(P.date, c.startDate)));
+  const rows = await employeeAbsences(organizationId, c.employeeId, c.startDate, dbx);
   return {
     longer: extendTrial(c.startDate, trialEnd, rows),
     refused: protectedLeave(rows, on) ? PROTECTED_LEAVE : null,

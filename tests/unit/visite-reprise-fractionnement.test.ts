@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { splitLeave } from "@/lib/team/leave-split";
+import { longLeaveMissing, splitLeave } from "@/lib/team/leave-split";
 import { addDays } from "@/lib/team/planning";
 import { returnVisitDue } from "@/lib/team/return-visit";
 import { rhDeadlines } from "@/lib/team/rh-deadlines";
@@ -88,6 +88,33 @@ describe("jours de fractionnement (L3141-23)", () => {
   });
 });
 
+describe("deux semaines de suite l'été (L3141-19, C02-243)", () => {
+  const missing = (
+    absences: ReturnType<typeof days>,
+    o: { today?: string; left?: string; unit?: "ouvrables" | "ouvres" } = {},
+  ) =>
+    longLeaveMissing({
+      absences,
+      today: o.today ?? "2026-09-01",
+      left: o.left ?? "18.00",
+      unit: o.unit ?? "ouvrables",
+    });
+  it("semaines séparées : rappelé ; deux semaines prises ou posées : rien", () => {
+    const apart = [...days("2026-06-01", 7, "conge_paye"), ...days("2026-08-03", 7, "conge_paye")];
+    expect(missing(apart)).toBe(true);
+    expect(missing([...apart, ...days("2026-10-05", 14, "conge_paye")])).toBe(false);
+    expect(missing([...days("2026-04-06", 14, "conge_paye")])).toBe(true);
+  });
+  it("d'août à octobre seulement, et s'il reste 12 jours ouvrables", () => {
+    expect(missing([], { today: "2026-07-31" })).toBe(false);
+    expect(missing([], { today: "2026-10-31" })).toBe(true);
+    expect(missing([], { today: "2026-11-01" })).toBe(false);
+    expect(missing([], { left: "11.99" })).toBe(false);
+    expect(missing([], { left: "10.00", unit: "ouvres" })).toBe(true);
+    expect(missing([], { left: "9.99", unit: "ouvres" })).toBe(false);
+  });
+});
+
 describe("RH, À faire", () => {
   const emp: WatchEmployee = {
     id: "e1",
@@ -113,6 +140,15 @@ describe("RH, À faire", () => {
     expect(items("2026-11-09", false)).toEqual([]);
     const text = rhDeadlines(late, "2026-11-09").map((d) => d.text);
     expect(text).toEqual(["Une visite médicale de reprise est en retard"]);
+  });
+  it("congé principal : information l'été, à vérifier en octobre", () => {
+    const of = (today: string) =>
+      watchItems([{ ...emp, returnVisit: null, longLeaveMissing: true }], today, {
+        sensitive: false,
+        yearEndBank: false,
+      })[0];
+    expect(of("2026-08-10")).toMatchObject({ key: "conge-principal", severity: "bleu" });
+    expect(of("2026-10-10")).toMatchObject({ severity: "orange", href: "/equipe/conges/e1" });
   });
   it("fractionnement : rappelé en mai seulement", () => {
     expect(items("2027-05-10", false).map((i) => i.key)).toEqual(["fractionnement"]);

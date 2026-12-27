@@ -46,6 +46,35 @@ function longestLeave(leave: readonly string[], rests: ReadonlySet<string>, end:
   return best;
 }
 
+/** Plus long congé pris ou posé entre ces deux dates, en jours ouvrables. */
+function longestBetween(absences: readonly LeaveAbsence[], p: { from: string; to: string }): D {
+  const whole = absences
+    .filter((a) => a.kind === "conge_paye" && a.part === "journee" && a.date >= p.from && a.date <= p.to)
+    .map((a) => a.date)
+    .sort();
+  const rests = new Set(absences.filter((a) => a.kind === "repos_hebdo" || a.kind === "ferie").map((a) => a.date));
+  return longestLeave(whole, rests, p.to);
+}
+
+/**
+ * Deux semaines de suite à prévoir (L3141-18 et L3141-19, lus le 27/12/2026 ; C02-243) : un congé de 12 jours ouvrables ou
+ * moins se prend en une fois, un congé plus long garde une partie d'au moins 12 jours ouvrables de suite. Rappelé d'août à
+ * octobre, avant la fin de la période légale, si aucun congé pris ou posé n'atteint cette durée et s'il en reste assez.
+ */
+export function longLeaveMissing(input: {
+  absences: readonly LeaveAbsence[];
+  unit: LeaveUnit;
+  today: string;
+  /** Jours acquis avant le 1er juin et pas encore pris. */
+  left: string;
+}): boolean {
+  if (!["08", "09", "10"].includes(input.today.slice(5, 7))) return false;
+  const left = input.unit === "ouvres" ? new D(input.left).times(6).div(5) : new D(input.left);
+  if (left.lt(LONG_LEAVE)) return false;
+  const year = input.today.slice(0, 4);
+  return longestBetween(input.absences, { from: `${year}-05-01`, to: `${year}-10-31` }).lt(LONG_LEAVE);
+}
+
 export function splitLeave(input: {
   absences: readonly LeaveAbsence[];
   adjustments: readonly LeaveAdjustment[];
@@ -70,12 +99,7 @@ export function splitLeave(input: {
       .reduce((t, a) => t.plus(cpDayValue(a, unit)), new D(0));
     return unit === "ouvres" ? days.times(6).div(5) : days;
   };
-  const whole = leave
-    .filter((a) => a.part === "journee" && a.date >= summer.from && a.date <= summer.to)
-    .map((a) => a.date)
-    .sort();
-  const rests = new Set(absences.filter((a) => a.kind === "repos_hebdo" || a.kind === "ferie").map((a) => a.date));
-  if (longestLeave(whole, rests, summer.to).lt(LONG_LEAVE)) return null;
+  if (longestBetween(absences, summer).lt(LONG_LEAVE)) return null;
   const left = D.max(MAIN_LEAVE.minus(taken(summer)), 0);
   const main = D.min(taken(winter), left);
   if (main.lt(3)) return null;

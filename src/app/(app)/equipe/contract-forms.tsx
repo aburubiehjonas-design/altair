@@ -130,8 +130,8 @@ export function EndContractForm({
   defaultReason,
 }: {
   contractId: string;
-  /** `hint` : préavis ou délai à connaître avant de choisir le dernier jour. */
-  reasons: readonly { code: string; label: string; hint?: string | null }[];
+  /** `hint` : préavis ou délai à connaître avant de choisir le dernier jour ; `warning` : rupture interdite en ce moment. */
+  reasons: readonly { code: string; label: string; hint?: string | null; warning?: string | null }[];
   defaultDate?: string;
   /** Motif déjà enregistré : rouvrir la fenêtre pour changer la date ne le fait plus ressaisir. */
   defaultReason?: string;
@@ -139,7 +139,7 @@ export function EndContractForm({
   const [s, a, p] = useActionState(sansCoupure(endContractAndSay), init);
   const aSubmit = useKeptSubmit(s, a);
   const [reason, setReason] = useState(defaultReason ?? "");
-  const hint = reasons.find((r) => r.code === reason)?.hint;
+  const { hint, warning } = reasons.find((r) => r.code === reason) ?? {};
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-3">
       <input type="hidden" name="contractId" value={contractId} />
@@ -159,7 +159,7 @@ export function EndContractForm({
             id={`reason-${contractId}`}
             name="endReason"
             defaultValue={defaultReason ?? ""}
-            aria-describedby={hint ? `reason-hint-${contractId}` : undefined}
+            aria-describedby={hint || warning ? `reason-hint-${contractId}` : undefined}
             onChange={(e) => setReason(e.target.value)}
           >
             <option value="">—</option>
@@ -171,9 +171,10 @@ export function EndContractForm({
           </Select>
         </div>
       </div>
-      <p id={`reason-hint-${contractId}`} role="status" className="text-xs text-muted">
-        {hint}
-      </p>
+      <div id={`reason-hint-${contractId}`} role="status" className="space-y-2 text-xs text-muted">
+        {warning && <p className="text-sm font-medium text-danger">{warning}</p>}
+        {hint && <p>{hint}</p>}
+      </div>
       <Button type="submit" size="sm" disabled={p}>
         {p ? "Enregistrement…" : "Enregistrer la fin de contrat"}
       </Button>
