@@ -106,7 +106,7 @@ beforeAll(async () => {
     throw new Error("Appel réseau réel interdit dans les tests");
   });
   await resetTestDatabase();
-  A = await makeTenant("Photos fiche");
+  A = await makeTenant("Photos fiche", "owner", ["marketing"]);
   B = await makeTenant("Autre");
   const co = await createCompany(A.ctx, { legalName: "Photos SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Bistrot" })).id;
@@ -221,6 +221,9 @@ describe("modifier une réponse déjà en ligne", () => {
     expect(puts()).toBe(0);
     expect(await review()).toMatchObject({ replyText: "Écrite sur Google", replyOrigin: "google" });
     expect(await pub()).toMatchObject({ status: "skipped", lastError: REPLY_CHANGED, replaces: null });
+    // La modification demandée par une personne n'est pas partie : elle est prévenue (C21-218).
+    const told = await db.select().from(schema.notifications).where(eq(schema.notifications.kind, "avis_alerte"));
+    expect(told).toMatchObject([{ body: expect.stringContaining(REPLY_CHANGED), href: `/reputation/${id}` }]);
   });
 
   it("essai interrompu juste après l'envoi : reconnu comme publié, sans second envoi", async () => {
