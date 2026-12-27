@@ -1,5 +1,6 @@
 "use client";
-import { useActionState, useEffect, useRef, type RefObject } from "react";
+import { useActionState, useCallback, useEffect, useRef, type RefObject } from "react";
+import { useEnvoiGarde } from "@/lib/react/use-envoi-garde";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { inViewport, showToast } from "./toast";
 
@@ -7,6 +8,29 @@ type Reponse = { status: "idle" | "success" | "error"; message: string | null };
 
 /** Réponse d'un formulaire qui n'est plus à l'écran : le même message, en bas. */
 const tell = (r: Reponse) => showToast(r.message ?? "", r.status === "error" ? "erreur" : "ok");
+
+/** Suit si la réponse a été vue : `note` à son arrivée, `lue` quand le formulaire l'affiche, dite en bas s'il a disparu. */
+function useReponseVue<S extends Reponse>() {
+  const unseen = useRef<S | null>(null);
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+      if (unseen.current) tell(unseen.current);
+      unseen.current = null;
+    };
+  }, []);
+  const note = useCallback((r: S) => {
+    const said = r?.message ? r : null;
+    if (said && gone.current) tell(said);
+    else unseen.current = said;
+  }, []);
+  const lue = useCallback(() => {
+    unseen.current = null;
+  }, []);
+  return { note, lue };
+}
 
 /**
  * `useActionState` dont la réponse ne se perd pas : si le formulaire disparaît avec sa ligne (« Annuler » une demande), le
@@ -21,30 +45,32 @@ export function useActionGardee<S extends Reponse>(
   options?: Parameters<typeof sansCoupure>[1],
   vu?: RefObject<HTMLElement | null>,
 ) {
-  const unseen = useRef<S | null>(null);
-  const gone = useRef(false);
+  const { note, lue } = useReponseVue<S>();
   const etat = useActionState(
     async (prev: S, f: FormData): Promise<S> => {
       const r = await sansCoupure(action, options)(prev as Awaited<S>, f);
-      const said = r?.message ? r : null;
-      if (said && gone.current) tell(said);
-      else unseen.current = said;
+      note(r);
       return r;
     },
     { status: "idle", message: null } as Awaited<S>,
   );
   const [s] = etat;
   useEffect(() => {
-    unseen.current = null;
+    lue();
     if (vu && s.status === "success" && s.message && !inViewport(vu.current)) showToast(s.message);
-  }, [s, vu]);
-  useEffect(() => {
-    gone.current = false;
-    return () => {
-      gone.current = true;
-      if (unseen.current) tell(unseen.current);
-      unseen.current = null;
-    };
-  }, []);
+  }, [s, vu, lue]);
+  return etat;
+}
+
+/** La même garde pour `useEnvoiGarde` (gestes de cuisine, dont la réponse n'attend pas une requête en suspens). */
+export function useEnvoiGardee<S extends Reponse>(fn: (prev: S, f: FormData) => Promise<S>, initial: S) {
+  const { note, lue } = useReponseVue<S>();
+  const etat = useEnvoiGarde(async (prev: S, f: FormData) => {
+    const r = await fn(prev, f);
+    note(r);
+    return r;
+  }, initial);
+  const [s] = etat;
+  useEffect(lue, [s, lue]);
   return etat;
 }

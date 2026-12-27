@@ -5,10 +5,20 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { createOrder } from "@/lib/services/purchasing/orders";
-import { createReceptionControl, type ReceptionInput } from "@/lib/services/haccp/haccp-livraisons";
-import { getReceptionControl } from "@/lib/services/haccp/haccp-livraisons-lecture";
+import {
+  createReceptionControl,
+  receptionProblemText,
+  type ReceptionInput,
+} from "@/lib/services/haccp/haccp-livraisons";
+import {
+  getReceptionControl,
+  listReceptionControls,
+  receptionLinesFor,
+} from "@/lib/services/haccp/haccp-livraisons-lecture";
 import { closeExpiryLot } from "@/lib/services/haccp/stock-expiry";
 import { closeCorrectiveAction } from "@/lib/services/haccp/haccp-corrective";
+import { haccpHistory } from "@/lib/services/haccp/haccp-history";
+import { receptionBlocks } from "@/lib/services/haccp/haccp-dossier-registres";
 import { addDays } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -179,5 +189,55 @@ describe("C01-295 : un problème trouvé en corrigeant prévient", () => {
       .from(N)
       .where(and(eq(N.organizationId, A.org.id), eq(N.userId, userId), eq(N.kind, "ecart_ouvert")));
     expect(got).toHaveLength(2);
+  });
+});
+
+describe("C01-327 : un contrôle non conforme dit pourquoi, à l'historique comme au dossier", () => {
+  it("température, emballage, camion et texte de l'équipe", async () => {
+    const c = await createReceptionControl(
+      A.ctx,
+      base({
+        decision: "refuse",
+        vehicleClean: false,
+        declaredConform: false,
+        problem: "carton mouillé",
+        correctiveAction: "Colis repris par le livreur",
+        lines: [
+          { label: "Bœuf fictif", category: "viande", temperature: "9.5" },
+          { label: "Lait fictif", category: "laitier", temperature: "3", packagingOk: false },
+          { label: "Beurre fictif", category: "laitier", temperature: "3" },
+        ],
+      }),
+    );
+    const today = todayParis();
+    const period = { from: addDays(today, -1), to: today };
+    const row = (await haccpHistory(A.ctx, [est], "receptions", period)).find((r) => r.id === c.id)!;
+    expect(row.problem).toMatch(/^Bœuf fictif \(9,5 °C pour \d+(,\d)? °C au plus\) ; Lait fictif \(emballage abîmé\)/);
+    expect(row.problem).toContain("camion sale ; carton mouillé");
+    expect(row.problem).not.toContain("Beurre");
+    expect(row.action).toBe("Colis repris par le livreur");
+    const receptionDetails = await receptionLinesFor(await listReceptionControls(A.ctx, [est], period));
+    const dossier = JSON.stringify(receptionBlocks({ receptionDetails } as Parameters<typeof receptionBlocks>[0]));
+    expect(dossier).toContain("NON CONFORME (9,5 °C pour ");
+    expect(dossier).toContain("NON CONFORME (emballage abîmé)");
+  });
+
+  it("la température déjà écrite par l'équipe n'est pas répétée", () => {
+    const line = { label: "Surgelés", temperature: "-9.5", tempMax: "-18", dlc: null, conform: false };
+    const c = { receivedAt: new Date(), vehicleClean: true, problem: "Température surgelés : −9,5 °C" };
+    expect(receptionProblemText(c, [{ ...line, packagingOk: true, labelOk: true }])).toBe(c.problem);
+    expect(receptionProblemText(c, [{ ...line, packagingOk: false, labelOk: true }])).toBe(
+      `Surgelés (emballage abîmé) ; ${c.problem}`,
+    );
+  });
+
+  it("un contrôle conforme n'a pas de problème", async () => {
+    const c = await createReceptionControl(
+      A.ctx,
+      base({ lines: [{ label: "Beurre fictif", category: "laitier", temperature: "3" }] }),
+    );
+    const today = todayParis();
+    const rows = await haccpHistory(A.ctx, [est], "receptions", { from: addDays(today, -1), to: today });
+    expect(rows.find((r) => r.id === c.id)!.problem).toBeNull();
   });
 });

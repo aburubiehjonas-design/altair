@@ -34,8 +34,19 @@ export function BackCloses() {
       const link = (e.target as Element | null)?.closest?.("[data-tiroir] a[href]");
       if (link) document.querySelector<HTMLInputElement>("#nav-toggle:checked")?.click();
     };
+    // Clavier d'une tablette : Échap ferme aussi ce menu (C10-089).
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || document.querySelector("dialog[open]")) return;
+      const menu = document.querySelector<HTMLInputElement>("#nav-toggle:checked");
+      menu?.click();
+      menu?.focus({ preventScroll: true });
+    };
     document.addEventListener("click", onClick);
-    return () => document.removeEventListener("click", onClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("click", onClick);
+      document.removeEventListener("keydown", onKey);
+    };
   }, []);
   useEffect(() => {
     if (!window.matchMedia("(pointer: coarse)").matches) return;

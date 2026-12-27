@@ -16,6 +16,7 @@ import {
   formatMinutes,
   suivisOublies,
 } from "@/lib/haccp/cooling";
+import { insecable } from "@/lib/format/espaces";
 import { coolingSummaryText, dangerExitText, degText, kgText } from "@/lib/haccp/cooling-text";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
@@ -317,7 +318,7 @@ export default async function CoolingPage({
                               ))}
                             </td>
                             <td data-label="Zone de danger quittée" className="min-w-36 text-xs font-medium">
-                              {dangerExitText(p)}
+                              {insecable(dangerExitText(p))}
                             </td>
                             <td data-label="Conformité" data-etat="">
                               {p.conform === null ? (

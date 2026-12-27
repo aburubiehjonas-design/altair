@@ -159,6 +159,9 @@ export function rowGroups(words: PlacedWord[]): Row[][] {
   return joinAiry(groups);
 }
 
+/** Deux cases rangées dans la même colonne : « 98 » et « 300 » ne doivent jamais se lire comme 98 300. */
+const sideBySide = (a: string, b: string) => (readAmount(`${a} ${b}`) ? `${a} · ${b}` : `${a} ${b}`);
+
 /** Lignes et colonnes de mots sans trait : chaque groupe avec ses colonnes. */
 function freeGrids(words: PlacedWord[]): { grid: string[][]; table: boolean }[] {
   return rowGroups(words).map((g) => {
@@ -171,7 +174,7 @@ function freeGrids(words: PlacedWord[]): { grid: string[][]; table: boolean }[] 
       for (const c of r.cells) {
         const i = columnOf(c, cols);
         while (line.length <= i) line.push("");
-        line[i] = line[i] ? `${line[i]} ${c.text}` : c.text;
+        line[i] = line[i] ? sideBySide(line[i]!, c.text) : c.text;
       }
       return line;
     });

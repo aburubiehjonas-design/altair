@@ -661,7 +661,7 @@ function replaceParts(bytes: Uint8Array, cuts: { start: number; end: number; tex
 }
 
 /** Chasses des polices d'une page, lues une fois chacune. */
-function pageWidths(page: PDFPage): (name: string) => Widths | null {
+export function pageWidths(page: PDFPage): (name: string) => Widths | null {
   const dict = page.node.Resources()?.lookupMaybe(PDFName.of("Font"), PDFDict);
   const known = new Map<string, Widths | null>();
   const reads = fontReads();
