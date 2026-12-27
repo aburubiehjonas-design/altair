@@ -926,7 +926,7 @@
 - [x] Chantier appli Planning, tour 91 (v0.2743) : aide du salarié comparée aux écrans, guide « Télécharger mes données » ajouté ; tours 92 et 93 (saisies inhabituelles, appli rejouée) sans défaut.
 - [x] Chantier appli Planning, tours 94 à 96 (v0.2782) : accès à rouvrir signalé à la réembauche ; e-mail de la fiche changé, plus de second compte ni d'ancien lien valable ; espace d'un salarié réembauché vu page par page, sans défaut.
 - [x] Chantier appli Planning, tours 101 à 103 (v0.2869) : « Mes heures » liste les pointages du mois du salarié ; plus de fichier d'agenda vide proposé.
-- [x] Chantier appli Planning, tours 118 à 120 (v0.15360) : salarié prévenu quand un document qu'il vient d'envoyer est supprimé ; page Absences, où envoyer un arrêt maladie ; appli rejouée sans défaut (tour 119).
+- [x] Chantier appli Planning, tours 118 à 120 (v0.3040) : salarié prévenu quand un document qu'il vient d'envoyer est supprimé ; page Absences, où envoyer un arrêt maladie ; appli rejouée sans défaut (tour 119).
 - [x] Chantier appli Planning, tours 116 et 117 (v0.3004) : salarié prévenu quand son acompte est versé et quand son solde de congés ou sa bande d'heures est corrigé à la main ; lien de signature expiré sans renvoi vers un espace fermé.
 - [x] Chantier appli Planning, tour 115 (v0.2979) : salarié sans accès, plus de renvoi vers Mon espace dans la réponse d'absence, la relance et l'exemplaire signé ; tours 111 à 114 (relecture, appli rejouée) sans défaut.
 - [x] Chantier appli Planning, tours 108 à 110 (v0.2944) : périodes à signer avant celles déjà signées ; réponse récente à une vieille demande (absence, acompte, transport) en haut de sa liste ; appli rejouée page par page.
