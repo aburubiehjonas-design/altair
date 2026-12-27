@@ -86,6 +86,109 @@ const EMBAUCHER_UN_MINEUR: RegleDite["dit"] = {
 };
 
 const USAGES: readonly RegleDite[] = [
+  // Tour 98. « Rupture d'un CDD avant la fin » : la règle du contrat, et non les ruptures de stock.
+  {
+    si: [
+      mots("cdd|extras?|saisonniers?|contrat a duree determinee"),
+      mots("rupture|rompre|romps|arreter|arrete|casser|stopper|mettre fin|terminer|finir|licencier|virer|renvoyer"),
+    ],
+    sauf: mots(
+      "combien|quand|qui|liste|bientot|essai|renouvel\\w*|prime|indemnites?|transform\\w*|remplacer|stocks?|travail\\w*|arrete tot",
+    ),
+    dit: {
+      titre: "Arrêter un CDD ou un extra avant la fin",
+      texte:
+        "Un contrat court va normalement jusqu'à sa date. Avant, il ne s'arrête que dans cinq cas : un accord écrit entre vous deux, une faute grave, un cas de force majeure, une inaptitude dite par le médecin du travail, ou un CDI trouvé par le salarié. Sinon, vous lui devez au moins les salaires jusqu'à la fin prévue. Pendant la période d'essai, l'arrêt est plus simple. Si la mission est finie, ne faites pas un nouveau contrat : remettez les papiers de fin. Prenez conseil avant d'agir.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+      source: {
+        label: "Éditions Tissot, rompre un CDD",
+        url: "https://www.editions-tissot.fr/guide/rupture-cdd",
+      },
+    },
+  },
+  {
+    si: [mots("demission\\w*|demissionnaire"), mots("chomage|allocations?|france travail|pole emploi|indemnise\\w*")],
+    dit: {
+      titre: "Le chômage après une démission",
+      texte:
+        "En principe, non : une démission n'ouvre pas de droit au chômage. Trois exceptions existent : un motif reconnu légitime, un projet professionnel validé avant de partir, ou un nouvel examen de sa situation après 121 jours sans emploi. C'est France Travail qui décide, pas vous. Remettez-lui quand même tous ses papiers de fin de contrat, dont l'attestation pour France Travail.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      source: {
+        label: "Code du travail numérique, chômage du salarié démissionnaire",
+        url: "https://code.travail.gouv.fr/fiche-ministere-travail/le-droit-aux-allocations-chomage-du-salarie-demissionnaire",
+      },
+    },
+  },
+  // Congélateur trop chaud, puis « je peux garder les glaces ? ».
+  {
+    si: [
+      mots("garder|servir|vendre|jeter|jette|garde|sers|vends"),
+      mots("glaces?|sorbets?|surgeles?"),
+      mots("congelateur (?:trop chaud|en panne|coupe|arrete|hors limite)"),
+    ],
+    dit: {
+      titre: "Garder des surgelés après un écart",
+      texte:
+        "Seulement s'ils sont restés durs, et si l'écart est court et connu : passez-les tout de suite dans un congélateur à −18 °C. Mous, fondus ou pleins de cristaux : jetez-les, surtout les glaces, et ne les recongelez jamais. Si vous ne savez pas depuis quand le congélateur est trop chaud, jetez aussi. Notez le relevé et la perte.",
+      page: { href: "/haccp/temperatures", label: "Noter un relevé" },
+      certitude: "partielle",
+    },
+  },
+  // « Une table de 12 arrive dans 10 minutes » : des clients à recevoir, et non une livraison.
+  {
+    si: [
+      mots(
+        "(?:une |la )?(?:grande )?(?:table|tablee|reservation) (?:de |d )?(?:[8-9]|[1-9]\\d)|(?:un |le )?(?:groupe|car|bus)(?: (?:de |d )(?:\\d+|touristes)(?: personnes)?)?|(?:[8-9]|[1-9]\\d) (?:personnes|clients|touristes)",
+      ),
+      mots("arrive\\w*|debarque\\w*|vient d arriver|est la|sont la|sans (?:reserver|reservation)"),
+    ],
+    sauf: mots("combien|quand|quelle heure|liste|livr\\w*|commande|demain|hier|semaine"),
+    dit: {
+      titre: "Un groupe arrive maintenant",
+      texte:
+        "Gardez les tables côte à côte et prévenez la cuisine tout de suite, avec le nombre et l'heure. Demandez les allergies dès l'arrivée. Proposez deux ou trois plats rapides et une seule commande pour toute la table : la cuisine envoie ensemble. Servez l'eau, le pain et les boissons d'abord. Si vous n'avez pas la place ou l'équipe, dites-le franchement et donnez une heure.",
+      page: { href: "/reservations-google", label: "Ouvrir les réservations" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("brunchs?"), mots("faire|proposer|lancer|ouvrir|creer|commencer|idee|marche\\w*|rentable")],
+    sauf: mots("combien (?:de|d)|vendus?|ventes?|hier|mois|chiffre"),
+    dit: {
+      titre: "Lancer un brunch",
+      texte:
+        "Testez quatre dimanches avant de décider. Prenez un prix fixe et peu de choix : œufs, pain, une assiette salée, une assiette sucrée, une boisson. Calculez le coût matière d'une formule entière, puis comptez l'équipe du matin et les pertes du buffet. Comparez ensuite avec un dimanche normal : demandez-moi « CA moyen le dimanche ». Je ne peux pas prévoir les ventes d'une formule qui n'existe pas encore.",
+      page: { href: "/menus", label: "Ouvrir les fiches techniques" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:baisser|reduire|diminuer|payer moins de|eviter|changer) (?:de |la |ma |le taux de |mon taux de )*tva"),
+    ],
+    dit: {
+      titre: "Payer moins de TVA",
+      texte:
+        "Vous ne choisissez pas le taux : 10 % sur les plats et les boissons sans alcool, 20 % sur l'alcool. La TVA n'est pas votre argent : vous la gardez pour l'État. Ce que vous pouvez faire : réclamer chaque facture d'achat à votre nom, car sa TVA se déduit, et vérifier que chaque produit a le bon taux dans la caisse. Demandez à votre comptable avant tout changement.",
+      page: { href: "/ventes", label: "Voir les ventes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("fours?|materiel|machine|equipement|frigos?|vehicule|camion|lave vaisselle|acheter|achat"),
+      mots("credit|leasing|plusieurs fois|location longue duree|loa|mensualites?|echelonner"),
+    ],
+    sauf: mots("combien|carte|avoirs?|note de credit|client"),
+    dit: {
+      titre: "Payer un matériel en plusieurs fois",
+      texte:
+        "Trois façons. Le vendeur accepte souvent trois ou quatre paiements : demandez-le par écrit, sans frais. Un prêt de votre banque : le matériel est à vous, et vous payez des intérêts. Un crédit-bail ou une location : pas de grosse somme au départ, l'entretien est parfois compris, mais le total est plus cher. Comparez toujours le total payé, pas la mensualité, puis vérifiez que la trésorerie du mois le plus faible tient.",
+      page: { href: "/finance/simulations", label: "Faire une simulation" },
+      certitude: "partielle",
+    },
+  },
   // Tour 97. « Durée du congé paternité » : la règle, et non les absents du mois (CA15-184).
   {
     si: [

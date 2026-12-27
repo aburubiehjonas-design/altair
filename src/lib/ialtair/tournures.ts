@@ -21,6 +21,36 @@ const NOMBRES = "(?:deux|trois|quatre|cinq|six|sept|huit|neuf|dix)";
 const PAS_UN_PRODUIT =
   "(?!.*(?<= |^)(?:ca|chiffre|marge|seuil|loyer|salaires?|smic|ticket|panier|solde|compte|banque|frigos?|chambres?|congel\\w*|temperature|vitrine|huile de|note|objectif|resultat|benefice|charges?|tva|taux|couverts?|menu|carte|plat|heure|frais|ratio|cout|prime)(?= |$))";
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // « Est-ce que je dois faire un inventaire ? » : la règle, et non l'état du stock.
+  [
+    /^(?:est ce que )?(?:je |on |il )?(?:dois|doit|faut|suis oblige de|est oblige de)(?: il| je| on)? faire (?:un |l |des |mes |mon )inventaires?$/,
+    "quand faire l inventaire obligatoire",
+  ],
+  // « Un groupe arrive sans réserver » : des clients à recevoir, et non une livraison.
+  [
+    /^(?:il y a )?(?:un |une |le |la )(?:grand |gros |grande )?(?:groupe|car|table|bus)(?: de (?:touristes|clients))? (?:arrive|debarque|vient d arriver|est la|qui arrive|qui debarque)(?: (?:sans (?:reserver|reservation|prevenir)|maintenant|a l improviste))*$/,
+    "une table de 12 arrive",
+  ],
+  // « On a jeté 5 kilos de viande » : la perte à noter, et non le prix d'un produit.
+  [
+    /^(?:(?:on|j|nous) (?:a|ai|avons)|(?:il|elle|le chef|la cuisine) a|j) (?:du |du )?(?:jete|gaspille|gache) (?:\d+(?:,\d+)?|un|une|deux|trois|quatre|cinq|dix|plusieurs|des) ?(?:kilos?|kg|g|grammes?|litres?|l|portions?|plats?|caisses?|bacs?|bouteilles?)(?: (?:de |d |du )(?:viandes?|poissons?|legumes?|fruits|pains?|nourriture|marchandises?|plats?))$/,
+    "une assiette est tombee",
+  ],
+  // « Quel produit je rachète le plus souvent ? ».
+  [
+    /^quels? (?:produits?|articles?) (?:est ce que )?(?:je |on )(?:r?achetes?|commandes?|recommandes?) (?:le )?plus souvent$/,
+    "quels produits j achete le plus",
+  ],
+  // « Je paie trop de charges ? » : toutes les charges, et non le personnel seul.
+  [
+    /^(?:est ce que )?(?:je |on )(?:paie|paye|pay\w+|ai|a) (?:beaucoup )?trop de charges?(?: par rapport a (?:mes ventes|mon ca|mon chiffre))?$/,
+    "mes charges sont trop elevees",
+  ],
+  // « Combien rapporte un dimanche ? » : les ventes de ce jour, et non le ticket moyen.
+  [
+    /^combien (?:me |nous )?(?:rapporte|fait) un (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?(?: en moyenne| normal| d habitude)?$/,
+    (m) => `ca moyen le ${m[1]}`,
+  ],
   // « Il manque quoi pour être en règle ? » : les papiers, et non le stock (CA15-186).
   [
     /^(?:qu est ce qu |qu )?(?:il |ca )?(?:me |nous )?manque(?: t il)?(?: encore)?(?: quoi| quelque chose)? pour (?:etre )?(?:en regle|aux normes|en conformite|conforme)$|^(?:je|on) (?:dois|doit) faire quoi pour etre en regle$/,
@@ -33,7 +63,7 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
   ],
   // « Ventes par service ce week-end » : le détail, et non le total.
   [
-    /^(?:les |mes |le |mon )?(?:ventes?|ca|chiffre(?: d affaires)?) (?:par service|(?:du |le )midi et (?:du |le )soir) (?:de |du |d )?(?!.*(?<= |^)(?:contre|semaine derniere contre)(?= |$))(.+)$/,
+    /^(?:les |mes |le |mon )?(?:ventes?|ca|chiffre(?: d affaires)?) par service (?:de |du |d )?(?!.*(?<= |^)(?:contre|semaine derniere contre)(?= |$))(.+)$/,
     (m) => (seulementPeriode(m[1]!) ? `service par service ${m[1]}` : m[0]),
   ],
   // « Le chiffre du mois dernier est faux » : quoi vérifier, et non le même chiffre redit sûr.
