@@ -935,11 +935,14 @@ export async function consumptionBetween(
   const purchases = await dbx
     .select({
       kind: schema.purchaseInvoices.kind,
-      category: schema.purchaseInvoiceLines.category,
+      // Produit suivi : la catégorie de sa fiche, comme les deux inventaires en face. Celle de la ligne de facture est figée : un
+      // produit reclassé depuis avait son stock en boissons et ses achats en alimentaire (CMD-344).
+      category: sql<string>`coalesce(${schema.purchaseItems.category}, ${schema.purchaseInvoiceLines.category})`,
       lineHt: schema.purchaseInvoiceLines.lineHt,
     })
     .from(schema.purchaseInvoiceLines)
     .innerJoin(schema.purchaseInvoices, eq(schema.purchaseInvoices.id, schema.purchaseInvoiceLines.invoiceId))
+    .leftJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.purchaseInvoiceLines.itemId))
     .leftJoin(schema.purchaseOrders, deliveredOrderOf())
     .where(
       and(
