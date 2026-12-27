@@ -9,7 +9,7 @@ import { makeThumbnail, thumbnailCache } from "@/lib/files/thumb";
 import { z } from "zod";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { pageDemandee } from "@/lib/format/pagination";
-import { contient } from "@/lib/db/contient";
+import { contient, contientMots } from "@/lib/db/contient";
 import { lotContient } from "@/lib/db/lot-contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -309,6 +309,7 @@ function tracesWhere(ctx: AccessContext, establishmentIds: string[], period: Per
           contient(t.brand, like),
           contient(t.supplierName, like),
           contient(t.productionName, like),
+          contientMots([t.productLabel, t.brand, t.supplierName, t.productionName], q),
           // C01-305 : lot du fournisseur noté en imprimant une étiquette d'ouverture ou de décongélation.
           sql`${t.id} IN (SELECT k.trace_label_id FROM kitchen_labels k WHERE k.organization_id = ${ctx.organizationId} AND ${inArray(sql`k.establishment_id`, establishmentIds)} AND k.supplier_lot IS NOT NULL AND ${lotContient(sql`k.supplier_lot`, q)})`,
         )

@@ -605,6 +605,7 @@ function Row({
           <p className="text-sm font-medium text-danger">Hors plage&nbsp;: que faites-vous&nbsp;?</p>
           <input
             name={`a:${r.id}`}
+            maxLength={500}
             list="haccp-actions"
             required
             defaultValue={draft?.a}

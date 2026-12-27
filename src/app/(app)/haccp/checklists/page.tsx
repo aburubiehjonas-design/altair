@@ -1,3 +1,4 @@
+import { DitEnregistre } from "@/components/haccp/dit-enregistre";
 import { StagedRows } from "@/components/ui/staged-rows";
 import { ActionForm } from "@/components/ui/action-form";
 import type { Metadata } from "next";
@@ -26,7 +27,8 @@ export default async function ChecklistsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("haccp.view");
-  const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const canRecord = hasPermission(s.ctx, "haccp.record"),
     canManage = hasPermission(s.ctx, "haccp.manage");
@@ -43,6 +45,7 @@ export default async function ChecklistsPage({
   const active = templates.filter((t) => !t.template.archivedAt);
   return (
     <>
+      {sp.fait === "1" && <DitEnregistre texte="Liste de contrôle enregistrée." />}
       <PageHeader
         eyebrow="ALTAIR HACCP"
         title="Listes de contrôle"

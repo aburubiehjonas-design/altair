@@ -133,7 +133,7 @@ export type CheckInput = {
   /** Semaines à deux durées de contrat, avec des heures complémentaires (C02-182). */
   mixedWeeks?: { name: string; days: string[] }[];
   /** Durées maximales et repos non respectés dans les heures faites (C02-210). */
-  legalOvers?: { name: string; overs: LegalOver[] }[];
+  legalOvers?: { id: string; name: string; overs: LegalOver[] }[];
   /** Services longs sans la pause légale notée (C02-221). */
   withoutBreak?: { name: string; days: string[] }[];
   noShows: { name: string; count: number }[];
@@ -278,7 +278,27 @@ export function monthChecks(i: CheckInput): MonthCheck[] {
       href: `/pointeuse/paie${e}`,
       action: "Paie",
     });
-  const over = (i.legalOvers ?? []).filter((x) => x.overs.length);
+  const habit = (i.legalOvers ?? []).flatMap((x) => {
+    const o = x.overs.find((y) => y.kind === "partiel_habituel");
+    return o ? [{ ...x, o }] : [];
+  });
+  if (habit.length)
+    out.push({
+      key: "temps-partiel-habituel",
+      severity: "orange",
+      title: "Temps partiel dépassé depuis 12 semaines",
+      detail: `${habit
+        .slice(0, 6)
+        .map((x) => `${x.name} : ${overText(x.o)}`)
+        .join(
+          " ; ",
+        )}${habit.length > 6 ? ` ; et ${pluriel(habit.length - 6, "autre")}` : ""}. À partir de 2 h de plus par semaine, le contrat doit passer à la durée faite, avec 7 jours de préavis, sauf si le salarié s'y oppose (C. trav. L3123-13)`,
+      href: habit.length === 1 ? `/equipe/${habit[0]!.id}?onglet=contrats` : "/equipe",
+      action: "Contrat",
+    });
+  const over = (i.legalOvers ?? [])
+    .map((x) => ({ ...x, overs: x.overs.filter((o) => o.kind !== "partiel_habituel") }))
+    .filter((x) => x.overs.length);
   if (over.length)
     out.push({
       key: "durees-legales",

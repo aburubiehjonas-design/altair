@@ -1,4 +1,5 @@
 import { deNom } from "@/lib/format/lieu";
+import { closedDeliveryDays } from "@/lib/services/purchasing/orders-lecture";
 import { MailLink } from "@/components/purchasing/mail-link";
 import type { Metadata } from "next";
 import { PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
@@ -71,6 +72,11 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
   const waiting = orders.some(({ order: o }) => o.status === "sent");
   const mail = toSend && boxes.length ? groupEmailText(d, s.org.name) : null;
   const mailto = mail && { to: boxes, ...mail };
+  // Congés ou travaux notés : personne pour recevoir dans ces restaurants (C03-311).
+  const closed: string[] = [];
+  if (draft)
+    for (const { establishment: e } of orders)
+      if ((await closedDeliveryDays(s.ctx, e.id, todayParis())).includes(g.expectedDate)) closed.push(e.name);
   const others =
     manage && draft
       ? (await listEstablishments(s.ctx))
@@ -122,6 +128,14 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
               )}
             </div>
           </Alert>
+        </div>
+      )}
+      {closed.length > 0 && (
+        <div className="mb-4" data-closed-delivery>
+          <Alert
+            tone="warning"
+            title={`${closed.join(", ")} : ${closed.length > 1 ? "restaurants notés fermés" : "restaurant noté fermé"} le ${day(g.expectedDate)}. Changez la date, ou prévoyez quelqu'un pour recevoir la livraison.`}
+          />
         </div>
       )}
       {manage && draft && (

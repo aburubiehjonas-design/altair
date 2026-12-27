@@ -140,7 +140,7 @@ export function lienPeriode(d: Demande, href: string, label: string, p: PeriodeL
     q.set("from", p.period.from);
     q.set("to", p.period.to < d.today || p.period.to === p.period.from ? p.period.to : d.today);
   }
-  return { href: q.size ? `${href}?${q}` : href, label };
+  return { href: q.size ? `${href}${href.includes("?") ? "&" : "?"}${q}` : href, label };
 }
 export const lienSite = (d: Demande, href: string, label: string): Lien => lienPeriode(d, href, label, null);
 

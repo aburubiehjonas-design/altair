@@ -5,6 +5,7 @@
  */
 import type { VisiteResult, VisiteLevel, GapSeverity } from "./visite-blanche";
 import { LEVELS } from "./visite-blanche";
+import { motSingulier } from "@/lib/format/sans-accent";
 import type { HaccpHubGroupCode, HaccpHubItem } from "./sections";
 
 export type HubTone = "danger" | "warning" | "neutral" | "success";
@@ -129,7 +130,7 @@ export function filterHub(
         }
         if (!words.length) return true;
         const hay = foldText(`${i.label} ${i.hint} ${i.keywords} ${g.title}`);
-        return words.every((w) => hay.includes(w));
+        return words.every((w) => hay.includes(motSingulier(w)));
       }),
     }))
     .filter((g) => g.items.length > 0);

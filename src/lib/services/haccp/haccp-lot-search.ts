@@ -11,7 +11,7 @@
 import { sansAccent, trouve } from "@/lib/format/sans-accent";
 import { and, desc, eq, gte, inArray, isNull, lt, or, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { lotPattern, normalizeLot } from "@/lib/haccp/lot-number";
-import { contient } from "@/lib/db/contient";
+import { contient, contientMots } from "@/lib/db/contient";
 import { lotContient } from "@/lib/db/lot-contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -123,7 +123,7 @@ export async function searchLot(
           eq(RC.organizationId, ctx.organizationId),
           inArray(RC.establishmentId, establishmentIds),
           isNull(RC.cancelledAt),
-          or(lotIs(RL.lotNumber), contient(RL.label, like(q))),
+          or(lotIs(RL.lotNumber), contient(RL.label, like(q)), contientMots([RL.label], q)),
         ),
       )
       .orderBy(byLot(RL.lotNumber), desc(RC.receivedAt))
@@ -151,7 +151,7 @@ export async function searchLot(
           eq(TL.organizationId, ctx.organizationId),
           inArray(TL.establishmentId, establishmentIds),
           isNull(TL.cancelledAt),
-          or(lotIs(TL.lotNumber), contient(TL.productLabel, like(q))),
+          or(lotIs(TL.lotNumber), contient(TL.productLabel, like(q)), contientMots([TL.productLabel], q)),
         ),
       )
       .orderBy(byLot(TL.lotNumber), desc(TL.takenAt))
@@ -175,7 +175,11 @@ export async function searchLot(
         and(
           eq(L.organizationId, ctx.organizationId),
           inArray(L.establishmentId, establishmentIds),
-          or(lotIs(L.lotNumber), contient(schema.purchaseItems.name, like(q))),
+          or(
+            lotIs(L.lotNumber),
+            contient(schema.purchaseItems.name, like(q)),
+            contientMots([schema.purchaseItems.name], q),
+          ),
         ),
       )
       .orderBy(byLot(L.lotNumber), desc(L.receivedOn))

@@ -225,6 +225,12 @@ describe("à classer et dernier relevé (C19-329)", () => {
   });
   it("« combien ma banque m'a coûté » : les frais bancaires, et non le solde", async () =>
     expect((await poser(R, "combien ma banque m'a coûté cette année")).sujet).toBe("charges"));
+  it("à deux restaurants, le lien ouvre les opérations du bon", async () => {
+    await site(P, "Bistrot Second");
+    const b = await poser(P, "mouvements bancaires de décembre au Café Relié");
+    expect(b.texte).toBe("1 500,50 € reçus et 700,00 € sortis de la banque.");
+    expect(b.liens?.[0]?.href).toBe(`/banque/mouvements?voir=toutes&e=${relie}`);
+  });
   it("refuse l'établissement d'une autre organisation", async () => {
     await expect(bankMoves(V.ctx, releves, { from: "2026-12-01", to: "2026-12-31" })).rejects.toThrow();
     await expect(lastStatement(V.ctx, releves)).rejects.toThrow();
