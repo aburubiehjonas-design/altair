@@ -223,6 +223,50 @@ describe("durées maximales et repos sur les heures faites (C02-210)", () => {
   });
 });
 
+describe("stagiaire : pas d'heures supplémentaires (C02-258)", () => {
+  const five = (minutes: number): DoneDay[] =>
+    [0, 1, 2, 3, 4].map((i) => done(addDays(MON, i), "09:00", "18:00", minutes, { regime: "stage" }));
+  it("35 h au plus, ou la durée de la convention ; au-delà de 48 h, la limite de tous", () => {
+    expect(workRegime({ kind: "stage" })).toBe("stage");
+    expect(legalOvers("Salle", null, five(420))).toEqual([]);
+    expect(legalOvers("Salle", null, five(480))).toEqual([{ kind: "stage", date: MON, minutes: 2400, limit: 2100 }]);
+    expect(legalOvers("Salle", null, five(300), null, new Map([[MON, 1200]]))).toEqual([
+      { kind: "stage", date: MON, minutes: 1500, limit: 1200 },
+    ]);
+    expect(legalOvers("Salle", null, five(600)).map((o) => o.kind)).toEqual(["semaine"]);
+    expect(overText({ kind: "stage", date: MON, minutes: 2400, limit: 2100 })).toBe(
+      "40h la semaine du 02/11 (35h au plus : un stagiaire ne fait pas d'heures supplémentaires)",
+    );
+  });
+  it("planning : une alerte de stage, jamais d'heures complémentaires ; aucun repos gagné", () => {
+    const week = [0, 1, 2, 3, 4].map((i): PlannedShift => ({
+      id: `s${i}`,
+      team: "Salle",
+      employeeId: "e",
+      date: addDays(MON, i),
+      startTime: "09:00",
+      endTime: "15:00",
+      breakMinutes: 30,
+    }));
+    const says = (o: object) => checkEmployeeWeek("e", "Salle", MON, week, [], o).map((a) => a.message);
+    expect(says({ regime: "stage", contractMinutes: 1200, partTime: true })).toEqual([
+      "27h30 planifiées pour un stage de 20h : un stagiaire ne fait pas d'heures supplémentaires",
+    ]);
+    expect(says({ regime: "stage", contractMinutes: null })).toEqual([]);
+    expect(says({ contractMinutes: 1200, partTime: true })[0]).toMatch(/complémentaires/);
+    const rc = (kind: string) =>
+      computeRc({
+        contracts: [{ kind, startDate: "2026-01-05", endDate: null, weeklyHours: "35" }],
+        weeks: [{ monday: MON, workedMin: 2400 }],
+        absences: [],
+        adjustments: [],
+        overtimeAsRest: true,
+        today: "2026-12-01",
+      }).weeks.length;
+    expect([rc("cdi"), rc("stage")]).toEqual([1, 0]);
+  });
+});
+
 describe("dirigeant et forfait en jours", () => {
   const plan: PlannedShift[] = [0, 1, 2, 3, 4, 5].map((i) => ({
     id: String(i),

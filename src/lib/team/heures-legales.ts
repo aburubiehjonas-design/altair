@@ -33,11 +33,17 @@ export interface DoneDay {
   /** Minutes faites entre 22 h et 7 h : deux jours à 3 h ou plus font un travailleur de nuit (HCR art. 12). */
   nightMin?: number;
 }
-export type WorkRegime = "heures" | "jours" | "dirigeant";
+export type WorkRegime = "heures" | "jours" | "dirigeant" | "stage";
+/**
+ * Durées maximales comptées en heures : le salarié aux heures et le stagiaire. Le stagiaire a les mêmes limites, sans heures
+ * supplémentaires ni complémentaires : il n'a pas de contrat de travail (DREETS, durée du travail des stagiaires, lu le
+ * 27/12/2026 ; C02-258). Ce qui majore des heures garde donc `workRegime(c) === "heures"`.
+ */
+export const hasHourLimits = (r: WorkRegime | undefined): boolean => r === "heures" || r === "stage";
 
 /** Régime de durée du travail d'un contrat (null : aucun contrat, règles générales). */
 export const workRegime = (c: { kind: string; timeMeasure?: string | null } | null | undefined): WorkRegime =>
-  c?.kind === "dirigeant" ? "dirigeant" : c?.timeMeasure === "jours" ? "jours" : "heures";
+  c?.kind === "dirigeant" || c?.kind === "stage" ? c.kind : c?.timeMeasure === "jours" ? "jours" : "heures";
 
 /**
  * Services sans la pause légale (C02-221) : 20 min dès 6 h de travail (L3121-16), 30 min au-delà de 4 h 30 avant 18 ans
@@ -67,7 +73,7 @@ export function shiftsWithoutBreak(
 
 export interface LegalOver {
   /** `partiel` : temps partiel trop dépassé ; `partiel_habituel` : dépassé 12 semaines (`limit` : durée du contrat) ; `repos_hebdo` : repos d'affilée de la semaine ; `moyenne` : sur 12 semaines. */
-  kind: "jour" | "semaine" | "repos" | "partiel" | "repos_hebdo" | "moyenne" | "partiel_habituel";
+  kind: "jour" | "semaine" | "repos" | "partiel" | "repos_hebdo" | "moyenne" | "partiel_habituel" | "stage";
   /** Jour concerné ; lundi pour une semaine et pour la dernière d'une moyenne ; jour de la reprise pour un repos. */
   date: string;
   minutes: number;
@@ -141,7 +147,7 @@ export function averageOvers(
 ): LegalOver[] {
   const weeks = new Map(past);
   const nights = new Map<string, number>();
-  const mine = days.filter((d) => d.regime === "heures" && d.minutes > 0);
+  const mine = days.filter((d) => hasHourLimits(d.regime) && d.minutes > 0);
   for (const d of mine) {
     const monday = mondayOf(d.date);
     weeks.set(monday, (weeks.get(monday) ?? 0) + d.minutes);
@@ -214,6 +220,8 @@ export function overText(o: LegalOver): string {
       return o.limit >= LEGAL_WEEK_MIN
         ? `${done} la semaine du ${day} (un temps partiel reste sous ${max})`
         : `${done} la semaine du ${day} (${max} au plus pour ce temps partiel)`;
+    case "stage":
+      return `${done} la semaine du ${day} (${max} au plus : un stagiaire ne fait pas d'heures supplémentaires)`;
     case "repos":
       return `${done} de repos avant le ${day} (${max} au moins)`;
     case "repos_hebdo":
@@ -243,12 +251,14 @@ export function legalOvers(
     .sort((a, b) => a.date.localeCompare(b.date));
   const out: LegalOver[] = [];
   const weeks = new Map<string, number>();
+  const interns = new Set<string>();
   for (const [i, d] of done.entries()) {
     const limits = legalLimits(team, birthDate, d.date);
-    if (d.regime === "heures") {
+    if (hasHourLimits(d.regime)) {
       if (d.minutes > limits.day) out.push({ kind: "jour", date: d.date, minutes: d.minutes, limit: limits.day });
       const monday = mondayOf(d.date);
       weeks.set(monday, (weeks.get(monday) ?? 0) + d.minutes);
+      if (d.regime === "stage") interns.add(monday);
     }
     const before = done[i - 1] ?? (eve && eve.minutes > 0 ? eve : null);
     if (!before?.bounds || !d.bounds) continue;
@@ -259,6 +269,12 @@ export function legalOvers(
     const limit = legalLimits(team, birthDate, monday).week;
     if (minutes > limit) out.push({ kind: "semaine", date: monday, minutes, limit });
     const contract = partTime.get(monday);
+    // Stage : la durée de la convention, 35 h au plus (C02-258).
+    if (interns.has(monday)) {
+      const most = Math.min(contract ?? LEGAL_WEEK_MIN, LEGAL_WEEK_MIN);
+      if (minutes > most && minutes <= limit) out.push({ kind: "stage", date: monday, minutes, limit: most });
+      continue;
+    }
     if (minutes > limit || contract === undefined) continue;
     if (minutes >= LEGAL_WEEK_MIN) out.push({ kind: "partiel", date: monday, minutes, limit: LEGAL_WEEK_MIN });
     else if ((minutes - contract) * 3 > contract)
