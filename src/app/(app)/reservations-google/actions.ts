@@ -284,7 +284,7 @@ function bookingFields(f: FormData) {
   };
 }
 const mailNote = (asked: boolean, sent: boolean) =>
-  !asked ? "" : sent ? " E-mail envoyé au client." : " E-mail non envoyé : aucune boîte d'envoi n'est reliée.";
+  sent ? " E-mail envoyé au client." : !asked ? "" : " E-mail non envoyé : aucune boîte d'envoi n'est reliée.";
 
 /** Réservation prise au téléphone ou sur place : elle compte dans les places proposées en ligne. */
 export async function addBookingAction(_p: FormState, f: FormData): Promise<FormState> {
