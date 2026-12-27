@@ -1,5 +1,4 @@
 /** Marketing, audit 360° tour 17 (C04-116 à C04-122) : pages ouvertes au client du restaurant. */
-import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DomainError } from "@/lib/errors";
 import { fileFailure } from "@/lib/http/file-failure";
@@ -12,7 +11,6 @@ const svc = vi.hoisted(() => ({
   publicRestaurantUrl: (s: string) => `https://exemple.test/restaurant/${s}`,
 }));
 vi.mock("@/lib/services/marketing/visibility", () => svc);
-const src = (p: string) => readFileSync(p, "utf8");
 
 beforeEach(() => vi.clearAllMocks());
 
