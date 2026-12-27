@@ -16,6 +16,31 @@ const NOMBRES = "(?:deux|trois|quatre|cinq|six|sept|huit|neuf|dix)";
 const PAS_UN_PRODUIT =
   "(?!.*(?<= |^)(?:ca|chiffre|marge|seuil|loyer|salaires?|smic|ticket|panier|solde|compte|banque|frigos?|chambres?|congel\\w*|temperature|vitrine|huile de|note|objectif|resultat|benefice|charges?|tva|taux|couverts?|menu|carte|plat|heure|frais|ratio|cout|prime)(?= |$))";
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // « Combien je dépense en beurre par mois ? » : les factures de ce produit ce mois-ci (C15-957).
+  [
+    /^combien (?:est ce que )?(?:je |on |nous )?(?:depense|depensons|achete|achetons|j achete) (?:en |de |du |d |pour (?:le |la |les |l )?)(?!tout|total|moyenne|salaires?|personnel|charges|electricite|energie|gaz|eau|loyer|publicite|assurances?|quoi)(\w+(?: \w+)?) (?:par|chaque) (mois|semaine)$/,
+    (m) => `combien j ai achete de ${m[1]} ${m[2] === "mois" ? "ce mois ci" : "cette semaine"}`,
+  ],
+  [
+    /^(?:mes |les |total des )?achats? (?:de |d |en )(?!marchandises?|matieres?|la |le |cette |ce |cet |l |mes |mon |hier|\d|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|nourriture|boissons?|produits?|noel|tout|demain|(?:lun|mar|mercre|jeu|vendre|same)di|dimanche|septembre|semaine|fournisseurs?)([a-z]{3,})$/,
+    (m) => `combien j ai achete de ${m[1]} ce mois ci`,
+  ],
+  // « Combien d'argent est rentré ce mois-ci ? » : la banque, comme « est sorti » (CA15-160).
+  [
+    /^combien (?:d argent |de sous )(?:(?:est|m est|nous est) (?:deja )?(?:rentre|entre|arrive)|(?:j ai |on a )(?:deja )?(?:recu|encaisse en banque))( .+)?$/,
+    (m) =>
+      `combien d argent est entre sur le compte${m[1]?.replace(/ (?:en banque|sur (?:le|mon) compte|a la banque)/, "") ?? ""}`,
+  ],
+  // « C'est quoi ma plus grosse dépense à venir ? » : les sorties prévues, et non les charges passées (CA15-161).
+  [
+    /^(?:c est quoi |quel(?:le)?s? (?:est|sont|sera) )?(?:ma |mes |mon |la |le |les )?(?:(?:prochaine?s? )?(?:plus )?(?:grosses?|gros) (?:depenses?|paiements?|sorties?|factures?)(?: (?:a venir|qui arrivent?|prevue?s?|de la semaine prochaine|du mois prochain))|prochaine?s? (?:plus )?(?:grosses?|gros) (?:depenses?|paiements?|sorties?))$/,
+    "sorties d argent prevues",
+  ],
+  // « Je peux me verser 2 000 € ce mois-ci ? » : le montant et la fin du mois (C15-964).
+  [
+    /^(?:je |on )(?:peux|peut|pourrais) (?:me |nous )?(?:verser|prendre|sortir|retirer) (\d{3,7}) ?(?:€|euros?)( ce mois(?: ci)?| cette semaine)?$/,
+    (m) => `est ce que je peux me verser ${m[1]} euros${m[2] ?? ""}`,
+  ],
   // « Mon chiffre a baissé, c'est à cause de quoi ? » (C15-937).
   [
     /^(?:mon |le |mes |les )?(ca|chiffres?(?: d affaires)?|ventes?|benefice|resultat) (?:a |ont |est |sont )?(?:en )?(baisse|chute|diminue|recule|augmente|monte|hausse)( (?!c est |ca vient ).+?)? (?:c est |ca vient )?(?:a cause de quoi|du a quoi|de quoi|d ou|pourquoi)$/,
@@ -1335,6 +1360,13 @@ export function relireTournure(ecrit: string): string {
     .replace(
       /(?<= |^)premier (?=(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?= |$))/g,
       "1er ",
+    )
+    // « Et le même jour il y a un an ? » : ce jour-là, et non tout le mois (C15-966).
+    .replace(/(?<= |^)meme jour il y a (?:un|1) an(?= |$)/, "meme jour l an dernier")
+    // « Novembre était mieux que novembre d'avant ? » : le même mois, un an plus tôt (CA15-159).
+    .replace(
+      /(?<= |^)(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)( .*?)?(?<= )(que|a|contre) (?:celui |le |mois de )?\1 (?:d avant|precedent)$/,
+      "$1$2$3 l an dernier",
     )
     // « Juillet par rapport à l'année d'avant » : un an plus tôt. « 2025 par rapport à l'année d'avant » reste une année (C15-945).
     .replace(

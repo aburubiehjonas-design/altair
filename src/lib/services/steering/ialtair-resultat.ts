@@ -160,6 +160,9 @@ async function personnelParJour(d: Demande) {
   });
 }
 
+const TROP_HAUTE =
+  /(?<= |^)trop (?:haute?|elevee?|chere?|forte?|lourde?|grosse?|importante?|de (?:personnel|salaires?|masse salariale))(?= |$)/;
+
 export const personnel: Reponseur = async (d) => {
   if (/(?<= |^)(?:quels? jours?|par jour de la semaine|jour par jour)(?= |$)/.test(d.texte)) {
     const parJour = await personnelParJour(d);
@@ -194,6 +197,13 @@ export const personnel: Reponseur = async (d) => {
         );
     }
   }
+  // « Ma masse salariale est trop haute ? » : le verdict d'abord, puis le montant (C15-960).
+  const juge = connu && r.laborCostRatio.value !== null && TROP_HAUTE.test(d.texte);
+  const verdict = !juge
+    ? ""
+    : toDecimal(r.laborCostRatio.value!).lte(seuil)
+      ? `Non, elle est sous le repère de ${seuil.toString().replace(".", ",")} % : rien n'oblige à la baisser. `
+      : `Oui, elle dépasse le repère de ${seuil.toString().replace(".", ",")} %. Pour y revenir avec ce CA : ${formatEUR(Money.of(r.payrollChargesHt.value!).sub(Money.of(r.revenueHt.value!).mul(seuil).div(100)).round())} de moins. `;
   // « Heures supplémentaires de l'équipe » : seul le coût total est connu ici, et la réponse commence par le dire.
   const sup = /heures? sup|heures? complementaires?|heures? majorees?/.test(d.texte)
     ? "Je ne compte pas les heures supplémentaires à part : elles sont dans les pages Heures de RH. Pour situer : "
@@ -217,7 +227,7 @@ export const personnel: Reponseur = async (d) => {
     });
   return blocChiffres("personnel", d, p, {
     texte: connu
-      ? `${parJour}${sup || pasPrevu(d, p) ? `${sup || pasPrevu(d, p)}le` : "Le"} personnel ${aVenir(d, p) ? "devrait coûter" : "a coûté"} ${valeur(r.payrollChargesHt)}${absent(r.laborCostRatio) ? "" : `, soit ${valeur(r.laborCostRatio)} du CA HT`}${aVenir(d, p) ? ", d'après les seuls horaires déjà posés" : ""}.${e && d.contre ? ` C'est ${e}.` : ""}`
+      ? `${verdict}${parJour}${sup || pasPrevu(d, p) ? `${sup || pasPrevu(d, p)}le` : "Le"} personnel ${aVenir(d, p) ? "devrait coûter" : "a coûté"} ${valeur(r.payrollChargesHt)}${absent(r.laborCostRatio) ? "" : `, soit ${valeur(r.laborCostRatio)} du CA HT`}${aVenir(d, p) ? ", d'après les seuls horaires déjà posés" : ""}.${e && d.contre ? ` C'est ${e}.` : ""}`
       : "Je n'ai pas de coût du personnel sur cette période : aucun salaire comptable, ni heures planifiées avec un taux horaire.",
     points,
     chiffres: connu ? [k("payrollChargesHt", true), k("laborCostRatio", true), k("revenueHt")] : [],
