@@ -12,6 +12,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createEmployee } from "@/lib/services/team/team";
 import { acceptInvite } from "@/lib/services/team/employee-invitations";
 import { employeeAccess, grantEmployeeAccess } from "@/lib/services/team/employee-acces";
+import { seal } from "@/lib/auth/secret-box";
 import { connectPlatformMailbox, makeTenant, resetTestDatabase } from "./helpers";
 
 // Audit 360° du 23/12/2026, chantier 18 : ce que chacun fait sur son propre compte.
@@ -259,6 +260,91 @@ describe("Mes données", () => {
     ]);
     expect(de("Fichier téléchargé")).toEqual([[t.org.name, "203.0.113.9"]]);
     expect(JSON.stringify(rows)).not.toMatch(/ollègue|collegue|Banque/);
+  });
+
+  it("rend au salarié son travail, sans horaire non publié, note interne, collègue ni numéro complet", async () => {
+    const t = await makeTenant("Travail");
+    const co = await createCompany(t.ctx, { legalName: "Société fictive" });
+    const { id: establishmentId } = await createEstablishment(t.ctx, { companyId: co.id, name: "Restaurant fictif" });
+    const input = (firstName: string) => ({
+      establishmentId,
+      team: "Salle",
+      firstName,
+      birthName: "Copie",
+      lastName: "Copie",
+      phone: "0600000001",
+    });
+    const me = await createEmployee(t.ctx, input("Ines"));
+    const other = await createEmployee(t.ctx, input("Collegue"));
+    const base = { organizationId: t.org.id, createdBy: t.userId };
+    await db
+      .update(schema.employees)
+      .set({ userId: t.userId, notes: "Note interne", ibanEnc: seal("FR7630006000011234567890189") })
+      .where(eq(schema.employees.id, me.id));
+    await db.insert(schema.employeeContracts).values({
+      ...base,
+      employeeId: me.id,
+      kind: "cdi",
+      startDate: "2026-01-05",
+      position: "Serveur",
+      weeklyHours: "39.00",
+    });
+    await db.insert(schema.planningWeeks).values([
+      {
+        organizationId: t.org.id,
+        establishmentId,
+        weekStart: "2026-11-02",
+        publishedAt: new Date(),
+      },
+      { organizationId: t.org.id, establishmentId, weekStart: "2026-11-09" },
+    ]);
+    const shift = (employeeId: string, date: string, startTime: string) => ({
+      ...base,
+      establishmentId,
+      employeeId,
+      team: "Salle",
+      date,
+      startTime,
+      endTime: "15:00",
+    });
+    await db
+      .insert(schema.shifts)
+      // Dimanche 8 : encore la semaine publiée. Lundi 9 : pas publiée.
+      .values([
+        shift(me.id, "2026-11-08", "10:01"),
+        shift(me.id, "2026-11-09", "10:02"),
+        shift(other.id, "2026-11-03", "10:03"),
+      ]);
+    const punch = (employeeId: string, at: string) => ({
+      ...base,
+      establishmentId,
+      employeeId,
+      kind: "in",
+      at: new Date(at),
+      day: "2026-11-03",
+      source: "borne",
+    });
+    await db
+      .insert(schema.clockEvents)
+      .values([punch(me.id, "2026-11-03T09:07:00Z"), punch(other.id, "2026-11-03T09:08:00Z")]);
+    const { rows } = await withTenant(t.org.id, () => exportMyAccount(t.userId, meta));
+    const text = JSON.stringify(rows);
+    expect(rows.every((r) => r.length === 4)).toBe(true);
+    expect(rows).toContainEqual(["Ma fiche", "Prénom et nom", "Ines Copie", null]);
+    expect(rows).toContainEqual(["Ma fiche", "E-mail", "Donnée manquante", null]);
+    expect(rows).toContainEqual(["Mon contrat", "CDI, Serveur", "39 h par semaine", "depuis le 05/01/2026"]);
+    expect(rows.filter((r) => r[0] === "Mon horaire publié").map((r) => [r[1], r[3]])).toEqual([
+      ["10:01 à 15:00", "08/11/2026"],
+    ]);
+    expect(rows.filter((r) => r[0] === "Mon pointage").map((r) => r.slice(1))).toEqual([
+      ["Arrivée", "Borne", "03/11/2026 10:07"],
+    ]);
+    expect(text).toContain("0189");
+    expect(text).not.toMatch(/Note interne|Collegue|FR76/);
+    // Un compte sans fiche salarié n'a aucune de ces rubriques.
+    const seul = await makeTenant("Sans fiche");
+    const sans = await withTenant(seul.org.id, () => exportMyAccount(seul.userId, meta));
+    expect(sans.rows.some((r) => /^M(a|on) /.test(r[0]!))).toBe(false);
   });
 
   it("parle comme les pages : sujets, canaux, restaurant et avis en français, aucun code (C18-069)", async () => {

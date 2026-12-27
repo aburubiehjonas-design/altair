@@ -26,7 +26,7 @@ Connexions, appareils, journal « qui a fait quoi », conservation.
 
 | Table | Rôle | Colonnes | Isolation |
 |---|---|---|---|
-| [account_invites](#t-account_invites) | Invitation à créer son mot de passe (accès salarié). | 9 | organization_id, sans RLS |
+| [account_invites](#t-account_invites) | Invitation à créer son mot de passe (accès salarié). | 9 | RLS par organisation |
 | [audit_chain_checks](#t-audit_chain_checks) | — | 10 | RLS par organisation |
 | [audit_log](#t-audit_log) | Journal d'audit append-only (aucune mise à jour/suppression applicative). | 20 | RLS par organisation |
 | [auth_throttle](#t-auth_throttle) | Tentatives de connexion par adresse IP (limitation de débit). | 4 | commune |
@@ -43,7 +43,7 @@ Connexions, appareils, journal « qui a fait quoi », conservation.
 | [retention_holds](#t-retention_holds) | Durées de conservation (lot 3 Base de données, ADR-290) : fiche gardée au-delà de sa durée, avec le motif écrit par un responsable (litige en cours…). | 7 | RLS par organisation |
 | [retention_states](#t-retention_states) | Suivi d'une règle de conservation par organisation : premier et dernier préavis (30 jours au moins avant tout effacement), dernier passage et nombre de fiches traitées. | 9 | RLS par organisation |
 | [sensitive_views](#t-sensitive_views) | Journal des consultations sensibles (P0 §24, ADR-182) : qui a ouvert une page de finances, de banque, de salaires ou de documents confidentiels, et quand. | 6 | RLS par organisation |
-| [sessions](#t-sessions) | — | 10 | organization_id, sans RLS |
+| [sessions](#t-sessions) | — | 10 | RLS par organisation |
 | [tablet_devices](#t-tablet_devices) | Tablettes de l'établissement (v0.154) : borne de pointage ou tablette HACCP appairée depuis l'administration, sans compte de gérant ouvert dessus. | 19 | RLS par organisation |
 | [user_photos](#t-user_photos) | Photo de profil : 256 px, JPEG refait par ALTAIR (aucune position). | 3 | RLS par organisation |
 | [users](#t-users) | — | 22 | RLS par organisation |

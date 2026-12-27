@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Download } from "lucide-react";
 import { cn } from "@/components/ui/cn";
+import { VoletKeyboard } from "@/components/ui/dialog-keyboard";
 import { buttonClass } from "@/components/ui/primitives";
 
 type Scope = "tout" | "fournisseur" | "famille";
@@ -76,6 +77,7 @@ export function MercurialeExport({
         role="dialog"
         aria-label="Exporter"
       >
+        <VoletKeyboard />
         <form method="get" action="/achats/mercuriales/export" className="space-y-3">
           <div className="flex items-center justify-between">
             <p className="text-base font-semibold">Exporter</p>

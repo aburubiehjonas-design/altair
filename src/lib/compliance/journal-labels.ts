@@ -558,6 +558,7 @@ const EXACT: Record<string, string> = {
   "google_post.settings_save": "Publications Google : réglages modifiés",
   "planning.signature_auto": "Signature automatique du planning modifiée",
   "leave.settings": "Réglages des congés modifiés",
+  "signature.expire": "Lien de signature expiré sans signature",
   "mail.configure": "Boîte d'envoi des e-mails modifiée",
   "mail.test": "Boîte d'envoi des e-mails testée",
   "review.settings": "Réglages des avis modifiés",

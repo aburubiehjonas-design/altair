@@ -1,6 +1,7 @@
 import "server-only";
 import { headers } from "next/headers";
 import { sansPagesRefusees } from "@/lib/auth/droits-des-pages";
+import { dansLeDelai } from "@/lib/delai";
 import { hasPermission } from "@/lib/auth/permissions";
 import { currentBilling, type requirePage } from "@/lib/auth/session";
 import { logged } from "@/lib/fallback";
@@ -22,7 +23,7 @@ export async function menuCategories(s: Awaited<ReturnType<typeof requirePage>>)
   const billing =
     hasPermission(s.ctx, "structure.manage") &&
     !storeAppFromUserAgent((await headers()).get("user-agent")) &&
-    !!(await currentBilling().catch(logged("recherche-abonnement", null)));
+    !!(await dansLeDelai(currentBilling()).catch(logged("recherche-abonnement", null)));
   const central = isCentralPurchasing(s.user);
   const nav = navigationFor(s.ctx, {
     hasEmployee: false,

@@ -121,6 +121,20 @@ describe("planning à publier", () => {
     expect(await at("2027-01-18")).toEqual([]);
   });
 
+  it("C08-235 : la reprise après une longue fermeture est rappelée, même sans rien publié depuis des semaines", async () => {
+    const H = schema.haccpDaySettings;
+    const at = (day: string) => weeksToPublish(A.ctx, [est], day);
+    await db.insert(H).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      closures: [{ from: NEXT, to: "2027-03-14", label: "Fermeture d'hiver" }],
+    });
+    expect(await at("2027-03-04")).toEqual([]);
+    expect(await at("2027-03-11")).toEqual([{ establishmentId: est, weekStart: "2027-03-15", empty: true }]);
+    await db.delete(H).where(eq(H.establishmentId, est));
+    expect(await at("2027-03-11")).toEqual([]);
+  });
+
   it("semaine de fermeture : rien à préparer, sauf si des shifts y sont posés", async () => {
     await db.insert(schema.haccpDaySettings).values({
       organizationId: A.ctx.organizationId,

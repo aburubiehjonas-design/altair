@@ -1308,7 +1308,7 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
       "Choisissez le format : « Excel », « CSV » ou « PDF ».",
       "Touchez « Télécharger ».",
     ],
-    tip: "Prenez « PDF » pour imprimer, « Excel » pour modifier les prix puis les remettre dans ALTAIR.",
+    tip: "Prenez « PDF » pour imprimer, « Excel » pour modifier les prix puis les remettre dans ALTAIR. Un seul fournisseur ? Sa fiche propose les mêmes fichiers.",
     href: "/achats/mercuriales",
     open: "Mercuriales",
     needs: ["purchases.view"],

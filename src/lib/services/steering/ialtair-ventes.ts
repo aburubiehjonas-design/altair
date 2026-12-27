@@ -11,8 +11,16 @@ import {
 import { majuscule } from "@/lib/ialtair/texte";
 import { hasPermission } from "@/lib/auth/permissions";
 import { pluriel } from "@/lib/format/pluriel";
-import { addDaysIso } from "@/lib/reports/period";
-import { rangJour, lirePeriode, nomJour, periodeTexte, nbJours, type PeriodeLue } from "@/lib/ialtair/periode";
+import { addDaysIso, monthOf } from "@/lib/reports/period";
+import {
+  comparaisons,
+  rangJour,
+  lirePeriode,
+  nomJour,
+  periodeTexte,
+  nbJours,
+  type PeriodeLue,
+} from "@/lib/ialtair/periode";
 import { cesJoursLa, joursHabituels } from "@/lib/ialtair/precision";
 import { deuxSortesDeJours, partDeCesJours, type SortesDeJours } from "@/lib/ialtair/sortes-de-jours";
 import { chiffre, type Bloc, evolution, minuscule, type Chiffre, valeur } from "@/lib/ialtair/reponse";
@@ -30,6 +38,7 @@ import {
   absent,
   dernieresVentes,
   LIGNES_MAX,
+  moisFini,
 } from "@/lib/services/steering/ialtair-commun";
 import {
   comparaisonPartielle,
@@ -386,6 +395,9 @@ export const ca: Reponseur = async (d) => {
 export const QUEL_JOUR_SERA =
   /^(?:quel(?:le)?s? (?:sera |est )?(?:le |la )?(?:(?:meilleure?|plus (?:gros|grosse|forte?)) )?(?:jours?|journees?)(?: (?:sera|seront|va etre|vont etre))? ?(?:le |la |les )?(?:meilleure?|plus (?:forte?|calme|faible|grosse?|gros|chargee?))|(?:meilleur|pire) jour)(?= |$)/;
 
+/** « L'année prochaine sera meilleure ? » : face aux mêmes jours, un an avant. */
+const MIEUX_QU_AVANT = /(?<= |^)(?:meilleure?s?|mieux|pires?|moins bonn?e?s?)(?= |$)/;
+
 export const prevision: Reponseur = async (d) => {
   const p = d.periode ?? lirePeriode("semaine prochaine", d.today)!;
   // Seuls les jours à venir se prévoient : une période en cours commence aujourd'hui.
@@ -430,9 +442,73 @@ export const prevision: Reponseur = async (d) => {
           .map((x) => `${nomJour(x.date)} ${frDate(x.date)}${x.tous ? "" : ` (${x.noms.join(", ")})`}`)
           .join(", ")}${fermes.length > 5 ? ` et ${pluriel(fermes.length - 5, "autre jour", "autres jours")}` : ""}. `
       : "";
+  // « Combien de couverts en février ? » : le chiffre prévu, divisé par ce que laisse un couvert d'habitude.
+  const habituel =
+    !absent(total) && /(?<= |^)(?:couverts?|clients?|monde|personnes?)(?= |$)/.test(d.texte)
+      ? await ventes(d, moisFini(d).period)
+      : null;
+  const parCouvert =
+    habituel && !absent(habituel.ca) && !absent(habituel.couverts) && !toDecimal(habituel.couverts.value!).isZero()
+      ? toDecimal(habituel.ca.value!).div(toDecimal(habituel.couverts.value!))
+      : null;
+  const enCouverts = parCouvert?.gt(0)
+    ? `Environ ${toDecimal(total.value!).div(parCouvert).toDecimalPlaces(0).toNumber().toLocaleString("fr-FR")} couverts, si chacun dépense autant qu'en ${moisFini(d).dit} (${formatEUR(Money.of(parCouvert.toFixed(2)))} HT). `
+    : "";
+  // « … par rapport à l'an dernier ? » : la prévision face aux ventes déjà faites, un an avant (CA15-142).
+  // Une année coupée à 92 jours se compare aux mêmes jours, un an avant.
+  const unAn = comparaisons(lue.nature === "annee" ? { ...lue, nature: "plage" } : lue);
+  // « … contre samedi dernier ? » : des ventes déjà faites, jamais un autre jour à venir.
+  // « Mars sera meilleur que février ? » : le février qui vient, et non celui de l'an dernier.
+  const moisVise =
+    d.contre?.nature === "mois" && p.nature === "mois" && d.contre.period.to < d.today && !/20\d\d/.test(d.ecrit)
+      ? monthOf(
+          `${Number(p.entiere.from.slice(0, 4)) - (d.contre.entiere.from.slice(5, 7) >= p.entiere.from.slice(5, 7) ? 1 : 0)}${d.contre.entiere.from.slice(4)}`,
+        )
+      : null;
+  const vise =
+    moisVise && moisVise.from > d.today && moisVise.to < p.entiere.from
+      ? (await calendarForecast(d.ctx, d.ids, moisVise)).total
+      : null;
+  const base = d.contre
+    ? d.contre.period.to < d.today
+      ? { jours: d.contre.period, dit: d.contre.dit }
+      : null
+    : PAR_RAPPORT_A_L_AN.test(d.texte) || (!classes.length && MIEUX_QU_AVANT.test(d.texte))
+      ? { jours: unAn.an, dit: avecDates(minuscule(unAn.anDit), unAn.an) }
+      : null;
+  const avant = base && !absent(total) ? await ventes(d, base.jours) : null;
+  // « Janvier sera mieux que décembre ? », demandé en décembre : le mois entier, avec la fin prévue (CA15-146).
+  const finPrevue =
+    d.contre && base && d.contre.entiere.from < d.today && d.contre.entiere.to >= d.today
+      ? (await calendarForecast(d.ctx, d.ids, { from: d.today, to: d.contre.entiere.to })).total
+      : null;
+  const entier =
+    finPrevue && avant && !absent(avant.ca) && !absent(finPrevue)
+      ? {
+          ...avant.ca,
+          value: Money.of(avant.ca.value!).add(Money.of(finPrevue.value!)).round().toFixed(),
+        }
+      : null;
+  const ecart =
+    vise && moisVise && !absent(vise) && !absent(total)
+      ? evolution(total, vise, `${periodeTexte(moisVise)}, prévu à environ ${valeur(vise)} HT`)
+      : base && avant && !absent(avant.ca) && (!finPrevue || entier)
+        ? evolution(
+            total,
+            entier ?? avant.ca,
+            entier ? `${base.dit} en entier (environ ${valeur(entier)} HT, fin prévue comprise)` : base.dit,
+          )
+        : null;
+  // Une année ou un semestre dépassent la limite : le total ne couvre que le début, et la phrase le dit (CA15-140).
+  const coupe =
+    p.entiere.to > max
+      ? `Je ne prévois que ${FORECAST_MAX_DAYS} jours : ce chiffre va du ${frDate(period.from)} au ${frDate(period.to)}, pas plus loin. `
+      : "";
   const rang =
     classes.length > 1
-      ? `Le plus fort devrait être ${dire(classes[0]!)}. Le plus calme : ${dire(classes.at(-1)!)}. En tout : `
+      ? /(?<= |^)(?:calme|faible|moins)(?= |$)/.test(d.texte)
+        ? `Le plus calme devrait être ${dire(classes.at(-1)!)}. Le plus fort : ${dire(classes[0]!)}. En tout : `
+        : `Le plus fort devrait être ${dire(classes[0]!)}. Le plus calme : ${dire(classes.at(-1)!)}. En tout : `
       : "";
   return blocChiffres("prevision_ca", d, lue, {
     ...(/(?<= |^)fermeture(?= |$)/.test(d.texte) ? { titre: "Ouvert ou fermé" } : {}),
@@ -446,7 +522,7 @@ export const prevision: Reponseur = async (d) => {
             : sansPasse.length && sansPasse.length < d.sites.length
               ? `Je ne peux pas prévoir le total : ${sansPasse.map((s) => s.name).join(", ")} n'${sansPasse.length > 1 ? "ont" : "a"} pas assez de ventes passées. Demandez la prévision d'un autre restaurant en le nommant.`
               : "Il n'y a pas assez de ventes passées pour prévoir cette période."
-          : `${notes}${rang}${rang ? "environ" : "Environ"} ${valeur(total)} HT prévus${f.totalLow && f.totalHigh ? `, entre ${formatEUR(Money.of(f.totalLow))} et ${formatEUR(Money.of(f.totalHigh))}` : ""}.`,
+          : `${coupe}${enCouverts}${notes}${rang}${rang ? "environ" : "Environ"} ${valeur(total)} HT prévus${f.totalLow && f.totalHigh ? `, entre ${formatEUR(Money.of(f.totalLow))} et ${formatEUR(Money.of(f.totalHigh))}` : ""}.${ecart ? ` C'est ${ecart}.` : ""}`,
     chiffres: absent(total) ? [] : [{ figure: total }],
     certitude: absent(total) ? (partiel ? "partielle" : "absente") : "partielle",
     ...(montre.length > 1

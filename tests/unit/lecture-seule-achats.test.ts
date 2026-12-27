@@ -17,7 +17,7 @@ describe("Achats en lecture seule : rien n'invite à une action refusée", () =>
   });
   it("le catalogue n'affiche ni onglets de commande ni panier", () => {
     const s = lire("catalogue/shop.tsx");
-    expect(s).toMatch(/\{canManage && \(\s*<nav\s+aria-label="Commande"/);
+    expect(s).toMatch(/\{canManage && <OngletsCommande/);
     expect(s).toMatch(/\{canManage && \(\s*<CartAside/);
   });
 });

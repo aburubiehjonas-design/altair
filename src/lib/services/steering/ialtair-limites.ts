@@ -10,6 +10,36 @@ export const LIMITES: readonly {
   lien?: { href: string; label: string };
 }[] = [
   {
+    mots: /(?<= |^)(?:(?:mon|mes|les|le|un|ce|ces) )?(?:voisins?|concurrents?|concurrence|(?:autres|d autres) (?:restaurants?|restos?|restaurateurs?|etablissements? du quartier)|restos? d a cote|restaurants? d a cote)(?= |$)(?!.*(?:se plaint|plaint|bruit|plainte|copi\w*|avis|prix|carte|ouvr\w*|chere?s?))(?<=(?:combien|plus|moins|mieux|fait|font|gagne\w*|vend\w*) .*)/,
+    titre: "Les autres restaurants",
+    texte:
+      "Je ne connais pas les chiffres des autres : je lis seulement les vôtres. Pour vous situer, demandez « Mes ratios sont-ils bons ? » : je compare vos coûts aux repères du métier.",
+  },
+  {
+    mots: /(?<= |^)combien (?:me |nous )?coute(?:nt)? (?:un |le |les |mon |chaque )?(?:services? (?:du |de |le )?)?(?:midis?|soirs?|dejeuners?|diners?)$|^combien (?:est ce que )?(?:je |on |nous )(?:gagne|gagnons|perds?|perdons) (?:de benefice )?(?:le|les|sur le|sur les|au) (?:service (?:du )?)?(?:midis?|soirs?)$|^(?:je |on |nous )(?:gagne|perds?) combien (?:le|au|sur le) (?:service (?:du )?)?(?:midi|soir)$/,
+    titre: "Bénéfice d'un service",
+    texte:
+      "Je ne sépare pas vos charges entre le midi et le soir : je ne peux pas dire ce que coûte ou rapporte un seul service. Demandez « Mes ventes du midi et du soir » pour les ventes de chacun, ou « Mon résultat par jour de la semaine ».",
+  },
+  {
+    mots: /^(?:quel(?:le)? (?:est|etait|a ete) )?(?:le |la |mon |ma )?plus (?:gros|grosse|grand|grande|petit|petite) (?:tickets?|additions?|notes?)(?: (?:du|de|d|des|ce|cette|hier|en|la|le|aujourd) ?.*)?$/,
+    titre: "Un ticket en particulier",
+    texte:
+      "Je ne classe pas vos tickets un par un : j'ai les ventes par jour et par produit. Demandez « Quel est mon ticket moyen ? », et cherchez la plus grosse addition dans votre caisse.",
+  },
+  {
+    mots: /^(?:on |je |nous )?(?:ouvre|ouvrons|ferme|fermons) (?:a )?(?:quelle heure|quand le (?:matin|soir))(?: .*)?$|^(?:a )?quelle heure (?:on |je |est ce qu on |est ce que je |nous )?(?:ouvre|ferme)(?: .*)?$|^(?:mes |nos |les )?(?:horaires?|heures?) d ouverture(?: .*)?$/,
+    titre: "Heures d'ouverture",
+    texte:
+      "Je ne connais pas vos heures d'ouverture au public. Je peux vous donner l'heure de la première arrivée : demandez « Qui arrive le premier demain ? ». Pour savoir si un jour est noté fermé, demandez « Quels jours on est fermé ce mois-ci ? ».",
+  },
+  {
+    mots: /^(?:combien de temps|quel (?:temps|delai)|quel est le (?:temps|delai)) (?:\w+ ){0,3}entre (?:l |la |le |les |deux )?(?:entrees?|plats?|desserts?|services?|commande)(?= |$)/,
+    titre: "Temps entre les plats",
+    texte:
+      "Je ne mesure pas le temps entre deux plats : votre caisse ne me le donne pas. Un chef peut le noter sur quelques tables pour voir où ça attend.",
+  },
+  {
     mots: /^(?:qu est ce que |qu est ce qu |quoi )?(?:j ai|on a|nous avons) (?:commande|passe comme commandes?)(?: quoi| combien)?(?= |$)(?!.* (?:chez|de|du|des) )|^(?:mes |les )?commandes? (?:passees?|envoyees?)(?= |$)/,
     titre: "Commandes passées",
     texte:

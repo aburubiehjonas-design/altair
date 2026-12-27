@@ -138,7 +138,7 @@ export default async function SupplierNoticesPage() {
                       <button
                         type="submit"
                         aria-pressed={x.enabled}
-                        className="text-xs font-medium text-muted underline-offset-2 hover:text-fg hover:underline"
+                        className="inline-flex min-h-9 items-center text-xs font-medium text-muted underline-offset-2 hover:text-fg hover:underline"
                       >
                         <Badge tone={state.tone}>{state.label}</Badge>{" "}
                         <span className="ml-1">{x.enabled ? "Exclure" : "Inclure"}</span>

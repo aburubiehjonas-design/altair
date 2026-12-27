@@ -2,6 +2,7 @@
 import { isQuestion } from "@/lib/search/phrase";
 import { peutDemander } from "@/lib/ialtair/droits";
 import { routeSession } from "@/lib/auth/session";
+import { dansLeDelai } from "@/lib/delai";
 import { hasPermission } from "@/lib/auth/permissions";
 import { canSearch } from "@/lib/shell/navigation";
 import { viewOf } from "@/lib/modules/packs";
@@ -36,14 +37,19 @@ export async function quickSearchAction(raw: string): Promise<{
   if (!s) return { groups: [], incomplete: false, expired: true };
   if (!s.ctx || !s.org || s.tablet || !canSearch(s.ctx)) return { groups: [], incomplete: false };
   const ctx = s.ctx;
-  const { q, groups, incomplete } = await globalSearch(ctx, typeof raw === "string" ? raw : "", todayParis());
   // Tour 2 (pages communes 100/100) : comme /recherche, les pages qui ne sont pas dans la colonne du menu (onglets RH,
   // écrans HACCP) et les mots courants (« fiche de paie », « frigo ») ; la fenêtre retire celles qu'elle montre déjà.
   const session = { ...s, ctx, org: s.org };
-  const pages = searchPages(await menuCategories(session), q, (permission) =>
+  // Ensemble : une base lente ne fait pas attendre deux fois.
+  const [{ q, groups, incomplete }, menu, guides] = await Promise.all([
+    globalSearch(ctx, typeof raw === "string" ? raw : "", todayParis()),
+    menuCategories(session),
+    guidesOf(session),
+  ]);
+  const pages = searchPages(menu, q, (permission) =>
     hasPermission(ctx, permission as Parameters<typeof hasPermission>[1]),
   );
-  const help = helpGroup(q, await guidesOf(session));
+  const help = helpGroup(q, guides);
   const open = openSearchGroups(
     [...withSettings(pages, searchSettings(settingEntries(session), q), groups, q), ...(help ? [help] : [])],
     viewOf(s.org),
@@ -52,11 +58,13 @@ export async function quickSearchAction(raw: string): Promise<{
   // Rien d'autre que des guides d'aide : le mot connu le plus proche, comme sur la page Recherche.
   const suggestion = incomplete
     ? null
-    : await suggestionFor(
-        ctx,
-        q,
-        todayParis(),
-        open.filter((g) => g.key !== help?.key),
+    : await dansLeDelai(
+        suggestionFor(
+          ctx,
+          q,
+          todayParis(),
+          open.filter((g) => g.key !== help?.key),
+        ),
       ).catch(logged("recherche-proposition", null));
   return { groups: open, incomplete, suggestion, answer: missingAnswer(q), ask: isQuestion(q) && peutDemander(ctx) };
 }

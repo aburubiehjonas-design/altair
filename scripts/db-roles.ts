@@ -21,6 +21,8 @@ export const COMMUNES_EN_LECTURE = [
   "context_observations",
   "db_guard_runs",
   "db_table_stats",
+  "establishment_group_managers",
+  "establishment_groups",
   "nearby_events",
   "platform_catalog_items",
   "platform_catalog_offers",
@@ -28,6 +30,9 @@ export const COMMUNES_EN_LECTURE = [
   "platform_costs",
   "platform_family_icons",
   "platform_incidents",
+  "platform_settings",
+  "product_photo_folders",
+  "product_photo_library",
   "regulatory_obligations",
   "school_holiday_periods",
 ] as const;
@@ -43,6 +48,12 @@ export const FERMEES_AUX_RESTAURANTS = [
   "billing_settings",
   "billing_trials",
 ] as const;
+
+/**
+ * Restaurants d'un groupe : un restaurant qui s'efface retire ses propres lignes, mais ne s'ajoute jamais à un groupe (il en
+ * lirait les mercuriales). Les groupes se composent dans l'espace Admin, hors isolation.
+ */
+export const RETRAIT_SEULEMENT = ["establishment_group_establishments"] as const;
 
 const NAME = /^[a-z_][a-z0-9_]{2,40}$/;
 
@@ -72,6 +83,12 @@ export async function droitsDesRestaurants(c: PoolClient): Promise<void> {
     [FERMEES_AUX_RESTAURANTS],
   );
   for (const r of fermees) await c.query(r.q);
+  const { rows: retrait } = await c.query<{ q: string }>(
+    `SELECT format('REVOKE INSERT, UPDATE ON %I FROM altair_tenant', relname) AS q FROM pg_class
+      WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' AND relname = ANY($1)`,
+    [RETRAIT_SEULEMENT],
+  );
+  for (const r of retrait) await c.query(r.q);
   // Le GRANT ci-dessus redonne toutes les colonnes de users : les secrets des comptes (empreinte, TOTP) sont
   // retirés aussitôt (migration 0287, ADR-377), sinon chaque déploiement rouvrirait K-644.
   if ((await c.query("SELECT 1 FROM pg_proc WHERE proname = 'altair_grant_users_columns'")).rowCount) {

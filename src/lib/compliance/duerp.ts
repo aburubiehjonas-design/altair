@@ -167,3 +167,97 @@ export const DUERP_TEMPLATE: {
     ],
   },
 ];
+
+/* ───────────── Ce qui change depuis la dernière version (C06-209) ───────────── */
+
+interface ReviewRisk {
+  hazard: string;
+  situation: string;
+  existingMeasures: string | null;
+  gravity: number | null;
+  probability: number | null;
+  plannedAction: string | null;
+  actionOwner: string | null;
+  actionDue: string | null;
+  actionStatus: string | null;
+}
+export interface ReviewUnit {
+  name: string;
+  description: string | null;
+  headcount: number | null;
+  risks: readonly ReviewRisk[];
+}
+export interface DuerpChange {
+  kind: "ajout" | "modification" | "retrait";
+  /** Ce qui change : une unité, ou un risque et son unité. */
+  what: string;
+  /** Pour une modification : les points touchés. */
+  points: string[];
+}
+const CHANGED: [string, (r: ReviewRisk) => string][] = [
+  ["mesures existantes", (r) => r.existingMeasures ?? ""],
+  ["évaluation", (r) => `${r.gravity ?? ""}×${r.probability ?? ""}`],
+  ["action", (r) => [r.plannedAction, r.actionOwner, r.actionDue].map((x) => x ?? "").join("|")],
+  ["avancement de l'action", (r) => r.actionStatus ?? ""],
+];
+
+/** Retire d'une liste le premier élément qui convient : deux risques écrits pareil se comparent un à un. */
+function take<T>(list: T[], fits: (x: T) => boolean): T | null {
+  const i = list.findIndex(fits);
+  return i < 0 ? null : list.splice(i, 1)[0]!;
+}
+
+/** Risques d'une même unité, avant et après. Un seul risque du même danger de chaque côté : sa situation a été réécrite. */
+function riskChanges(unit: string, before: readonly ReviewRisk[], after: readonly ReviewRisk[]): DuerpChange[] {
+  const label = (r: ReviewRisk) => `${unit} : ${r.situation}`;
+  const same = (a: ReviewRisk, b: ReviewRisk) => CHANGED.every(([, read]) => read(a) === read(b));
+  const key = (r: ReviewRisk) => (x: ReviewRisk) => x.hazard === r.hazard && x.situation === r.situation;
+  const old = [...before];
+  const out: DuerpChange[] = [];
+  const left = after.filter((r) => !take(old, (x) => key(r)(x) && same(x, r)));
+  const unknown = left.filter((r) => {
+    const was = take(old, key(r));
+    if (was)
+      out.push({
+        kind: "modification",
+        what: label(r),
+        points: CHANGED.filter(([, read]) => read(was) !== read(r)).map(([name]) => name),
+      });
+    return !was;
+  });
+  for (const r of unknown) {
+    const alike = (x: ReviewRisk) => x.hazard === r.hazard;
+    const was = unknown.filter(alike).length === 1 && old.filter(alike).length === 1 ? take(old, alike) : null;
+    out.push(
+      was
+        ? { kind: "modification", what: label(r), points: ["situation réécrite"] }
+        : { kind: "ajout", what: label(r), points: [] },
+    );
+  }
+  return [...out, ...old.map((r) => ({ kind: "retrait" as const, what: label(r), points: [] }))];
+}
+
+/** Compare le brouillon à la dernière version publiée. Liste vide : le contenu est le même. */
+export function duerpChanges(before: readonly ReviewUnit[], after: readonly ReviewUnit[]): DuerpChange[] {
+  const old = [...before];
+  const pairs = after.map((u) => ({ u, was: take(old, (x) => x.name === u.name) }));
+  // Une unité renommée garde ses risques : ce n'est pas une unité retirée et une autre ajoutée.
+  for (const p of pairs)
+    if (!p.was) p.was = take(old, (x) => x.risks.some((a) => p.u.risks.some((b) => a.situation === b.situation)));
+  const out: DuerpChange[] = [];
+  for (const { u, was } of pairs) {
+    if (!was) {
+      out.push({ kind: "ajout", what: `Unité ${u.name}`, points: [] });
+      out.push(...riskChanges(u.name, [], u.risks));
+      continue;
+    }
+    const points = [
+      was.name !== u.name && `renommée, avant « ${was.name} »`,
+      (was.description ?? null) !== (u.description ?? null) && "description",
+      (was.headcount ?? null) !== (u.headcount ?? null) && "personnes exposées",
+    ].filter((x): x is string => !!x);
+    if (points.length) out.push({ kind: "modification", what: `Unité ${u.name}`, points });
+    out.push(...riskChanges(u.name, was.risks, u.risks));
+  }
+  return [...out, ...old.map((u) => ({ kind: "retrait" as const, what: `Unité ${u.name}`, points: [] }))];
+}

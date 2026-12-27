@@ -52,3 +52,17 @@ export function reviewFigures(stats: Stats, today: string, isDemo: boolean) {
     }),
   };
 }
+
+/** Note des 90 derniers jours face aux 90 d'avant ; la même note n'est ni une hausse ni une baisse. */
+export function trend90(s: Pick<Stats, "average90" | "averagePrevious90">) {
+  if (!s.average90 || !s.averagePrevious90) return null;
+  // Notes à un chiffre après la virgule : comparées en dixièmes entiers.
+  const tenths = (v: string) => Number(v.replace(".", ""));
+  const d = tenths(s.average90) - tenths(s.averagePrevious90);
+  if (d === 0) return { tone: "stable", text: "Même note que les 90 jours d'avant" } as const;
+  const gap = `${Math.floor(Math.abs(d) / 10)},${Math.abs(d) % 10}`;
+  return {
+    tone: d > 0 ? "hausse" : "baisse",
+    text: `${d > 0 ? "+" : "−"}${gap} par rapport aux 90 jours d'avant`,
+  } as const;
+}

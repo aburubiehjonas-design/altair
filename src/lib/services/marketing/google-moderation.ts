@@ -35,6 +35,8 @@ import {
 import { reviewRecipients } from "@/lib/services/marketing/reputation-policy";
 import { sansFichiers } from "@/lib/db/sans-fichiers";
 
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
 const R = schema.reviewPublications,
   G = schema.googlePosts,
   V = schema.reviews;
@@ -113,10 +115,11 @@ export async function recheckPublished(
     const loc = locations.get(establishmentId);
     return !!loc && name.startsWith(`${loc}/`);
   };
-  const tell = async (establishmentId: string, title: string, body: string, href: string) => {
-    const people = await reviewRecipients(dbx, organizationId, establishmentId, ["owner", "admin", "director"]);
+  // Dans la transaction du refus (C16-220) : il n'est lu qu'une fois, une coupure entre les deux perdait l'alerte.
+  const tell = async (tx: Tx, establishmentId: string, title: string, body: string, href: string) => {
+    const people = await reviewRecipients(tx, organizationId, establishmentId, ["owner", "admin", "director"]);
     await notify(
-      dbx,
+      tx,
       organizationId,
       people.map((p) => p.id),
       { kind: "avis_alerte", title, body, href, establishmentId },
@@ -167,16 +170,17 @@ export async function recheckPublished(
           entityId: p.reviewId,
           after: { state, reply: p.text, violation: typeof st?.violation === "string" ? st.violation : null },
         });
+        if (rejected)
+          await tell(
+            tx,
+            p.establishmentId,
+            "Réponse refusée par Google",
+            `Avis ${p.rating} ★ : ${message}`,
+            `/reputation/${p.reviewId}`,
+          );
       });
-      if (rejected) {
-        out.rejected++;
-        await tell(
-          p.establishmentId,
-          "Réponse refusée par Google",
-          `Avis ${p.rating} ★ : ${message}`,
-          `/reputation/${p.reviewId}`,
-        );
-      } else if (gone) out.gone++;
+      if (rejected) out.rejected++;
+      else if (gone) out.gone++;
     } catch (e) {
       // Une fiche devenue illisible répond aussi 404 : la réponse n'est dite retirée que si la fiche, elle, répond.
       const gone = isGone(e) && (await isReviewDeleted(token, name!, now, f));
@@ -231,11 +235,17 @@ export async function recheckPublished(
           entityId: p.id,
           after: { state, googleName: p.googleName },
         });
+      if (done && rejected)
+        await tell(
+          tx,
+          p.establishmentId,
+          "Actualité refusée par Google",
+          REJECTED_POST,
+          `/reputation/actualites/${p.id}`,
+        );
     });
-    if (rejected) {
-      out.rejected++;
-      await tell(p.establishmentId, "Actualité refusée par Google", REJECTED_POST, `/reputation/actualites/${p.id}`);
-    } else if (gone) out.gone++;
+    if (rejected) out.rejected++;
+    else if (gone) out.gone++;
   }
   return out;
 }
