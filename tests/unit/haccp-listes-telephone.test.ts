@@ -8,8 +8,9 @@ import { PHONE_MORE_STEP, PhoneMore } from "@/components/ui/phone-more";
 /** Appli HACCP, tours 2 et 3 : un an de registres reste lisible et rapide au téléphone et sur la tablette. */
 const css = ["src/app/globals.css", "src/app/(app)/haccp/haccp.css"].map((f) => readFileSync(f, "utf8")).join("\n");
 const dir = "src/app/(app)/haccp";
+// Pages et morceaux de pages (« equipe.tsx ») : un tableau rangé à part reste vérifié.
 const pages = readdirSync(dir, { recursive: true, encoding: "utf8" })
-  .filter((f) => f.endsWith("page.tsx"))
+  .filter((f) => f.endsWith(".tsx"))
   .map((f) => ({ f, src: readFileSync(join(dir, f), "utf8") }));
 
 const more = (count: number, props = {}) =>
