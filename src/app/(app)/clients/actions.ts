@@ -85,6 +85,18 @@ export async function consentAction(_p: FormState, f: FormData): Promise<FormSta
   f = asForm(f);
   const s = await requirePage("customers.manage");
   try {
+    // Un accord ou un retrait noté par un collègue entre-temps ne se perd pas sans être vu (C11-138).
+    const other = await changedByOther(
+      s.ctx,
+      {
+        entityType: "customer",
+        entityId: str(f, "id"),
+        action: "customer.consent",
+        label: "les consentements de ce client",
+      },
+      f,
+    );
+    if (other) return { status: "error", message: other };
     await setConsent(s.ctx, str(f, "id"), {
       email: str(f, "consentEmail") === "1",
       sms: str(f, "consentSms") === "1",

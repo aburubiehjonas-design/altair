@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
@@ -6,6 +7,7 @@ import { canSearch } from "@/lib/shell/navigation";
 import { safePagePath } from "@/lib/feedback/rules";
 import { foundText, ownGuide, searchHelp } from "@/lib/help";
 import { elsewhereGuide, guidesOf, lockedGuide, myOwnGuides, otherModuleGuide } from "@/lib/help/access";
+import { storeAppAllows, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { HelpSearch } from "@/components/help/search-box";
 import { PageHeader } from "@/components/ui/primitives";
 import { menuCategories } from "../menu-categories";
@@ -43,7 +45,9 @@ export default async function AidePage({
   const locked = !hits || own || other || away || hits.missing ? null : await lockedGuide(s, q, guides);
   const found =
     other || away || locked || (own && !hits?.guides.length) ? "Une réponse trouvée." : hits && foundText(hits);
-  const categories = await menuCategories(s);
+  // Appli HACCP, tour 133 : dans une appli des stores, un autre module sans guide s'ouvrait sur une rubrique vide.
+  const app = storeAppFromUserAgent((await headers()).get("user-agent"));
+  const categories = (await menuCategories(s)).filter((c) => !app || storeAppAllows(app, c.href));
   // Audit du 23/12 (CO-01) : la recherche suit le même droit que la loupe de l'en-tête (sinon « Accès refusé »).
   const search = !s.tablet && canSearch(s.ctx);
   const ask = `/idees?${new URLSearchParams({ ...(from ? { depuis: from } : {}), type: "question", ...(q ? { sujet: q } : {}) })}`;
@@ -64,7 +68,8 @@ export default async function AidePage({
       {hits ? (
         await reponsesAide({ s, q, ask, search, categories, hits, other, away, own, locked })
       ) : (
-        <AccueilAide s={s} from={from} ask={ask} search={search} guides={guides} categories={categories} />
+        // Les applis des stores n'ont pas la loupe : l'accueil de l'aide ne la conseille pas.
+        <AccueilAide s={s} from={from} ask={ask} search={search && !app} guides={guides} categories={categories} />
       )}
     </>
   );

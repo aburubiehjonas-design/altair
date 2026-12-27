@@ -454,9 +454,9 @@ export function IdentityFields({ prefix, values = {} }: { prefix: string; values
   const [choice, setChoice] = useState(idccChoice(values.idcc));
   const [other, setOther] = useState(idccChoice(values.idcc) === "autre" ? (values.idcc ?? "") : "");
   return (
-    <fieldset className="space-y-3 rounded-xl border border-border bg-surface-2/60 p-4" data-identity-fields>
-      <legend className="float-left w-full p-0 text-sm font-semibold text-fg">Identité de l&apos;établissement</legend>
-      <div className="clear-both grid gap-3 pt-1 sm:grid-cols-2">
+    <fieldset className="space-y-3" data-identity-fields>
+      <legend className="sr-only">Identité de l&apos;établissement</legend>
+      <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <Label htmlFor={`${prefix}-siret`}>SIRET</Label>
           <Input
@@ -465,6 +465,24 @@ export function IdentityFields({ prefix, values = {} }: { prefix: string; values
             inputMode="numeric"
             placeholder="14 chiffres"
             defaultValue={values.siret ?? ""}
+          />
+          <SiretAutofill
+            inputId={`${prefix}-siret`}
+            onlyIfEmpty={["tradeName"]}
+            fill={{
+              tradeName: `${prefix}-name`,
+              addressLine: `${prefix}-addr`,
+              postalCode: `${prefix}-cp`,
+              city: `${prefix}-city`,
+              apeCode: `${prefix}-ape`,
+            }}
+            onFacts={(f) => {
+              if (!f.idcc) return [];
+              const k = IDCC_OPTIONS.some((o) => o.code === f.idcc);
+              setChoice(k ? f.idcc : "autre");
+              if (!k) setOther(f.idcc);
+              return ["convention collective"];
+            }}
           />
         </div>
         <div>
@@ -493,28 +511,8 @@ export function IdentityFields({ prefix, values = {} }: { prefix: string; values
           </p>
         </div>
       </div>
-      <div className="-mt-2">
-        <SiretAutofill
-          inputId={`${prefix}-siret`}
-          onlyIfEmpty={["tradeName"]}
-          fill={{
-            tradeName: `${prefix}-name`,
-            addressLine: `${prefix}-addr`,
-            postalCode: `${prefix}-cp`,
-            city: `${prefix}-city`,
-            apeCode: `${prefix}-ape`,
-          }}
-          onFacts={(f) => {
-            if (!f.idcc) return [];
-            const k = IDCC_OPTIONS.some((o) => o.code === f.idcc);
-            setChoice(k ? f.idcc : "autre");
-            if (!k) setOther(f.idcc);
-            return ["convention collective"];
-          }}
-        />
-      </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <div>
+        <div className={choice === "autre" ? undefined : "sm:col-span-2"}>
           <Label htmlFor={`${prefix}-idcc`}>Convention collective</Label>
           <Select id={`${prefix}-idcc`} name="idccChoice" value={choice} onChange={(ev) => setChoice(ev.target.value)}>
             <option value="">Non renseignée</option>

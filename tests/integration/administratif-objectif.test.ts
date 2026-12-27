@@ -133,6 +133,16 @@ describe("Objectif du mois", () => {
     const r = await weekReview(A.ctx, empty, "2026-12-14", TODAY);
     expect(r.totals).toMatchObject({ sales: null, gap: null });
   });
+  it("montant TTC inchangé : le hors taxes du budget ne glisse pas (C11-137)", async () => {
+    // Seuls les couverts changent : aucune TVA à recalculer, donc rien à redemander non plus.
+    await saveObjective(A.ctx, empty, { month: "2026-12", revenueTtc: "11 000,00", covers: "500" }, TODAY);
+    expect((await objectiveMonth(A.ctx, empty, "2026-12", TODAY)).goal).toMatchObject({
+      ttc: "11000.00",
+      ht: "10000.00",
+      covers: 500,
+    });
+    await saveObjective(A.ctx, empty, { month: "2026-12", revenueTtc: "11000", covers: "" }, TODAY);
+  });
   it("changer le CA HT dans Finance › Budget remplace l'objectif TTC tapé, la même valeur le garde", async () => {
     const budget = (revenueHt: string) => saveBudget(A.ctx, { establishmentId: est, month: "2026-12", revenueHt });
     await budget("30000");

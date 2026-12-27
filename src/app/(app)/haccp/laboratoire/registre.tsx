@@ -2,6 +2,7 @@
 import { DansLeVolet } from "@/components/ui/dans-le-volet";
 import { LAB_RESULTS, labResultLabel } from "@/lib/services/haccp/lab-sampling";
 import { ActionForm } from "@/components/ui/action-form";
+import { OpenedSince } from "@/components/ui/opened-since";
 import { Badge, Card, Select } from "@/components/ui/primitives";
 import { CancelForm } from "../cancel-form";
 import { cancelLabVisitAction, setLabResultAction } from "./actions";
@@ -87,6 +88,7 @@ function ResultatDuPassage({ v, ouvert }: { v: Passage; ouvert: boolean }) {
           submit="Enregistrer le résultat"
           className="mt-2 space-y-2"
         >
+          <OpenedSince />
           <Select name="result" defaultValue={v.result} aria-label="Résultat">
             {LAB_RESULTS.map((r) => (
               <option key={r.code} value={r.code}>

@@ -31,7 +31,7 @@ export const ADMIN_JOURNAL_PREFIXES: Record<Exclude<AdminJournalKind, "actions">
   groupes: ["group_"],
   site: ["signup_", "mail_organization", "promotion_", "cost_"],
   contenus: ["catalog_", "product_photo_", "family_icon"],
-  consultations: ["db_", "data_room_", "billing_batch_read", "billing_invoices_export"],
+  consultations: ["db_", "data_room_", "billing_batch_read", "billing_invoices_export", "client_list_export"],
 };
 
 const starts = (action: string, prefixes: readonly string[]) =>
@@ -105,6 +105,9 @@ const WHAT: Record<string, (b: Fields, a: Fields, entityId: string | null) => st
       .filter(Boolean)
       .join(", ") || null,
   "platform.data_room_export": (_b, a) => text(a.fileName),
+  "platform.client_list_export": (_b, a) =>
+    [text(a.fileName), typeof a.rows === "number" ? pluriel(a.rows, "client") : null].filter(Boolean).join(", ") ||
+    null,
   "platform.establishment_style": (b, a) => `${style(b.style)} → ${style(a.style)}`,
   "platform.product_photo_folder_create": (_b, a) => folder(a.label, a.folder),
   "platform.product_photo_folder_rename": (b, a) => `${folder(b.label, b.folder)} → ${folder(a.label, a.folder)}`,

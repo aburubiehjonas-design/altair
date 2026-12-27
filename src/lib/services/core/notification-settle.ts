@@ -65,6 +65,14 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
         join ${schema.employees} e on e.id = x.employee_id where ${mine(sql`e`)} and x.answered_at >= ${N}.created_at)`,
   },
   {
+    // Mauvais fichier supprimé, ou rendu invisible : l'annonce ne mène plus à rien (C16-247).
+    kinds: ["document_disponible", "bulletin_disponible"],
+    open: sql`select 1 from ${schema.employeeFiles} x join ${schema.employees} e on e.id = x.employee_id
+      where ${mine(sql`e`)} and x.visible_to_employee and x.uploaded_by is distinct from e.user_id
+        and x.created_at >= ${N}.created_at - interval '10 minutes'
+        and (${N}.kind <> 'bulletin_disponible' or x.category = 'bulletin')`,
+  },
+  {
     // Brouillon préparé par ALTAIR : réglé une fois envoyé, annulé, ou remis à un responsable pour validation.
     kinds: ["commande_recurrente"],
     open: sql`select 1 where ${HREF} like '/achats/commandes/recurrentes%' or exists (

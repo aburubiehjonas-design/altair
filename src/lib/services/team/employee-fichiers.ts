@@ -10,7 +10,7 @@ import { assertNotAssistance, lecteurReel } from "@/lib/services/core/assistance
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { myEmployee } from "@/lib/services/team/my-employee";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
-import { membersWith } from "@/lib/services/core/notification-commun";
+import { membersWith, reachedSomeone } from "@/lib/services/core/notification-commun";
 import { jourParis } from "@/lib/format/date-heure";
 import {
   loadEmployeeFor,
@@ -18,6 +18,7 @@ import {
   MAX_FILE_BYTES,
   sniffMime,
   requireMe,
+  employeesWithAccess,
   frDay,
   isUuid,
 } from "@/lib/services/team/employee-commun";
@@ -54,9 +55,11 @@ export async function uploadEmployeeFileDetailed(
     fileName: string;
     bytes: Uint8Array;
     visibleToEmployee?: boolean;
+    /** Dépôt fait par un responsable : le salarié est prévenu si le document lui est visible (C16-247). */
+    announce?: boolean;
   },
   dbx: DB = defaultDb,
-): Promise<{ id: string; duplicate: FileDuplicate }> {
+): Promise<{ id: string; duplicate: FileDuplicate; notice?: "prevenu" | "sans_acces" }> {
   assertPermission(ctx, "team.manage");
   const e = await loadEmployeeFor(ctx, employeeId, dbx);
   if (!FILE_CATEGORIES.some((c) => c.code === input.category)) throw new SpaceError("Catégorie obligatoire.");
@@ -132,7 +135,21 @@ export async function uploadEmployeeFileDetailed(
         duplicateOf: d?.id ?? null,
       },
     });
-    return { id: row!.id, duplicate };
+    if (!input.announce || input.visibleToEmployee === false || e.userId === ctx.userId)
+      return { id: row!.id, duplicate };
+    if (!(await employeesWithAccess(ctx.organizationId, [e.id], tx)).has(e.id))
+      return { id: row!.id, duplicate, notice: "sans_acces" as const };
+    // Le nom du document reste dans l'espace (« Avertissement » sur un écran verrouillé). Texte toujours pareil : dix pièces
+    // déposées à la suite ne font qu'une alerte.
+    const r = await dispatchNotification(tx, ctx.organizationId, [e.userId!], {
+      category: "documents_rh",
+      kind: "document_disponible",
+      title: "Nouveau document dans votre espace",
+      body: "À retrouver dans Mon planning, rubrique Documents.",
+      href: "/mon-planning/documents",
+      email: false,
+    });
+    return { id: row!.id, duplicate, ...(reachedSomeone(r) ? { notice: "prevenu" as const } : {}) };
   });
 }
 
@@ -146,6 +163,7 @@ export async function uploadEmployeeFile(
     fileName: string;
     bytes: Uint8Array;
     visibleToEmployee?: boolean;
+    announce?: boolean;
   },
   dbx: DB = defaultDb,
 ): Promise<string> {
