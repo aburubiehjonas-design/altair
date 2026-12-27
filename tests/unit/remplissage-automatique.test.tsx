@@ -20,7 +20,7 @@ describe("remplissage automatique du navigateur", () => {
 
   it("gardé là où l'on écrit les siennes", () => {
     expect(html(<Input type="tel" name="phone" autoComplete="tel" />)).toContain('autoComplete="tel"');
-    for (const f of ["src/app/mon-planning/moi/fiche-coordonnees.tsx", "src/app/reserver/[jeton]/booking.tsx"])
+    for (const f of ["src/app/mon-planning/moi/fiche-coordonnees.tsx", "src/app/reserver/[jeton]/booking-parties.tsx"])
       expect(readFileSync(f, "utf8")).toContain('autoComplete="tel"');
   });
 

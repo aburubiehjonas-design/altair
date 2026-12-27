@@ -2,6 +2,7 @@
 /** Recherche rapide : message, nouvel essai et liste des lignes. */
 import { ArrowRight, Clock3, FileText } from "lucide-react";
 import { loginUrlFor } from "@/lib/auth/return-path";
+import { EmergencyNotice } from "@/components/emergency-notice";
 import type { RechercheRapide } from "./quick-search-etat";
 import type { Row } from "./quick-search-lignes";
 
@@ -12,6 +13,11 @@ export function AvisRecherche({ r }: { r: RechercheRapide }) {
   const { path, found, pending, answered, notice, retenter } = r;
   return (
     <>
+      {answered && found.emergency && (
+        <div className="max-h-[45dvh] overflow-y-auto px-3 pt-3">
+          <EmergencyNotice e={found.emergency} />
+        </div>
+      )}
       <p
         role="status"
         data-quick-notice
@@ -42,7 +48,9 @@ export function AvisRecherche({ r }: { r: RechercheRapide }) {
 }
 
 export function ListeRecherche({ r }: { r: RechercheRapide }) {
-  const { query, pending, listId, rows } = r;
+  const { query, pending, listId, rows, answered, found } = r;
+  // La consigne d'urgence suffit : « Aucun résultat » à côté ferait douter.
+  if (!rows.length && answered && found.emergency) return null;
   return (
     <ul
       id={listId}

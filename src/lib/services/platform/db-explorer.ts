@@ -322,12 +322,15 @@ export async function dbTable(userId: string, table: string, dbx: DB = defaultDb
         return sql`left(${id}::text, 120) AS ${id}`;
       return id;
     });
-    const order = t.hasCreated ? sql` ORDER BY created_at DESC NULLS LAST` : sql``;
+    // Les vingt lignes les plus récentes d'abord, leur contenu ensuite : la base préparait le texte de CHAQUE ligne avant de
+    // trier, 6 s pour les ventes de vingt restaurants (C10-119). « NULLS LAST » empêche de se servir d'un index.
+    const nullable = columns.find((c) => c.c === "created_at")?.nullable === "YES";
+    const recent = nullable ? sql`created_at DESC NULLS LAST` : sql`created_at DESC`;
+    const from = t.hasCreated
+      ? sql`${sql.identifier(table)} WHERE ctid = ANY (ARRAY(SELECT ctid FROM ${sql.identifier(table)} ORDER BY ${recent} LIMIT 20)) ORDER BY ${recent}`
+      : sql`${sql.identifier(table)} LIMIT 20`;
     const preview = pick.length
-      ? await rows<Record<string, unknown>>(
-          tx,
-          sql`SELECT ${sql.join(pick, sql`, `)} FROM ${sql.identifier(table)}${order} LIMIT 20`,
-        )
+      ? await rows<Record<string, unknown>>(tx, sql`SELECT ${sql.join(pick, sql`, `)} FROM ${from}`)
       : [];
     // Le client de chaque ligne par son nom : un identifiant ne dit pas à qui est la ligne (C14-185).
     const orgIds = [

@@ -4,12 +4,14 @@
  */
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { PDFPage } from "pdf-lib";
+import type { PDFDocument, PDFPage } from "pdf-lib";
 import { PdfEngineError, oneJobAtATime, runEngine, withWorkDir } from "./exec";
 import { decodeImage, photoPages } from "./helpers";
 import { RENDER_MAX_PAGES } from "./limits";
 import { openPdf } from "./open-pdf";
-import { listFields, listImages, namedWords, type PageField, type PageImage } from "./page-objects";
+import { logged } from "@/lib/fallback";
+import { listFields, type PageField } from "./form-fields";
+import { listImages, namedWords, type PageImage } from "./page-objects";
 import { preparePdf, type InputFile, type PreparedPdf } from "./prepare";
 import { sniffFormat } from "./sniff";
 import { readTextLines, type TextLine } from "./text-edit";
@@ -142,9 +144,18 @@ async function readObjects(
     const bytes = await readFile(one);
     const doc = await openPdf(bytes, { updateMetadata: false });
     const page = doc.getPage(0);
-    return { images: listImages(page), fields: listFields(doc, page), page };
+    return { images: listImages(page), fields: fieldsOf(doc, page), page };
   } catch {
     return none;
+  }
+}
+
+/** Un formulaire mal construit n'empêche pas de modifier le reste de la page. */
+function fieldsOf(doc: PDFDocument, page: PDFPage): PageField[] {
+  try {
+    return listFields(doc, page);
+  } catch (e) {
+    return logged<PageField[]>("altair-pdf.champs", [])(e);
   }
 }
 

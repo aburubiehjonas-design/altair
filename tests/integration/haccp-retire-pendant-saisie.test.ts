@@ -59,4 +59,17 @@ describe("retrait pendant une saisie en ligne", () => {
     expect(await recordCleaning(A.ctx, { establishmentId: est, taskIds: [sols, hotte], auRetrait })).toBe(1);
     expect(noms).toEqual(["Hotte"]);
   });
+
+  it("C01-373 : un poste validé entre-temps par un collègue est nommé, pas compté deux fois", async () => {
+    const zone = await saveZone(A.ctx, null, { establishmentId: est, name: "Plonge" });
+    const [bac, evier] = [await poste(zone.id, "Bac"), await poste(zone.id, "Évier")];
+    let faits: string[] = [];
+    const dejaFaits = (n: string[]) => {
+      faits = n;
+    };
+    expect(await recordCleaning(A.ctx, { establishmentId: est, taskIds: [bac], dejaFaits })).toBe(1);
+    expect(faits).toEqual([]);
+    expect(await recordCleaning(A.ctx, { establishmentId: est, taskIds: [bac, evier], dejaFaits })).toBe(1);
+    expect(faits).toEqual(["Bac"]);
+  });
 });

@@ -94,5 +94,5 @@ export const cleNom = (v: string): string =>
     .replace(/[^\p{L}\p{M}\p{Nd}%]+/gu, " ")
     .trim();
 
-/** Lettres d'un autre alphabet (chinois, arabe, cyrillique…) : la police des PDF les écrit « ? ». */
+/** Lettres d'un autre alphabet (chinois, arabe, cyrillique…) : le contrat et la déclaration d'embauche ne les acceptent pas. */
 export const horsAlphabetLatin = (v: string): boolean => /(?!\p{Script=Latin})\p{L}/u.test(v);

@@ -309,14 +309,8 @@ export const SETTINGS: readonly SettingEntry[] = [
     href: "/administration/fermer",
     label: "Fermer le compte",
     where: "Journal et données",
-    words: [
-      "fermer",
-      "resilier",
-      "resilier mon abonnement",
-      "supprimer mon compte",
-      "quitter altair",
-      "cloturer mon compte",
-    ],
+    // Jamais « fermer » seul : « fermer pour travaux » proposait d'abord de fermer le compte (C08-273).
+    words: ["resilier", "resilier mon abonnement", "supprimer mon compte", "quitter altair", "cloturer mon compte"],
     permissions: [],
     owner: true,
     restaurant: true,
@@ -326,6 +320,10 @@ export const SETTINGS: readonly SettingEntry[] = [
 /** Mots en plus pour les réglages d'un module (leur nom et leur description servent déjà). */
 const MODULE_WORDS: Record<string, readonly string[]> = {
   "/haccp/heures": [
+    "fermer pour travaux",
+    "fermer une semaine",
+    "fermer le dimanche",
+    "ferme pour conges",
     "plats temoins",
     "heures releves",
     "horaires d'ouverture",

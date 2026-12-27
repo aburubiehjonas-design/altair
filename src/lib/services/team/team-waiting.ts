@@ -27,7 +27,8 @@ const LONGEST_CLOSURE_WEEKS = 30;
  * Semaine en cours et, à partir du jeudi, semaine prochaine, pas encore publiées. Seulement pour un restaurant qui a publié
  * une des quatre dernières semaines : les autres ne se servent pas de la publication. Une semaine sans shift où le
  * restaurant est fermé tous les jours n'est pas à faire. Semaine en cours encore vide (C08-221) : rappelée tant qu'il reste
- * un jour d'ouverture ; elle disparaissait le lundi, le jour où elle manque le plus.
+ * un jour d'ouverture ; elle disparaissait le lundi, le jour où elle manque le plus. Le week-end, une semaine restée vide
+ * laisse la place à la suivante, si elle est à faire aussi (C08-271).
  */
 export async function weeksToPublish(
   ctx: AccessContext,
@@ -98,10 +99,11 @@ export async function weeksToPublish(
     }
     if (!mine.some((p) => p.week >= since && p.week < next)) return [];
     const out: WeekToPublish[] = [];
-    if (!isDone(monday, false) && (has(false) || !shut(today, monday)))
+    const nextTodo = nextDue && !isDone(next, true) && (has(true) || !shut(next, next));
+    const tooLate = nextTodo && !has(false) && today >= addDays(monday, 5);
+    if (!isDone(monday, false) && !tooLate && (has(false) || !shut(today, monday)))
       out.push({ establishmentId: id, weekStart: monday, empty: !has(false) });
-    if (nextDue && !isDone(next, true) && (has(true) || !shut(next, next)))
-      out.push({ establishmentId: id, weekStart: next, empty: !has(true) });
+    if (nextTodo) out.push({ establishmentId: id, weekStart: next, empty: !has(true) });
     return out;
   });
 }

@@ -26,7 +26,7 @@ import {
 } from "@/lib/social/meta";
 import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
-import { noLongerTrue, PHOTO_REMOVED } from "@/lib/services/marketing/post-facts";
+import { DISH_RETIRED, noLongerTrue, PHOTO_REMOVED } from "@/lib/services/marketing/post-facts";
 import { automationState } from "@/lib/services/steering/automation-state";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
 import { chacun } from "@/lib/ops/chacun";
@@ -219,7 +219,10 @@ async function retenue(p: Publication, { now, dbx }: Passe): Promise<boolean> {
       action: "social.post_held",
       entityType: "social_post",
       entityId: p.id,
-      after: { status: "a_valider", reason: why === PHOTO_REMOVED ? "photo" : "calendar" },
+      after: {
+        status: "a_valider",
+        reason: why === PHOTO_REMOVED ? "photo" : why === DISH_RETIRED ? "dish" : "calendar",
+      },
     });
     await notify(tx, p.organizationId, await marketingManagers(p.organizationId, p.establishmentId, tx), {
       kind: "social_a_valider",

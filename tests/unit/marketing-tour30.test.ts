@@ -99,7 +99,7 @@ describe("horaires publics", () => {
         hours: week,
         specialDays: days,
         closed: null,
-        bookingToken: null,
+        bookingUrl: null,
         allergenToken: null,
         ...over,
       });

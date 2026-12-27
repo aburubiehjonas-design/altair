@@ -11,11 +11,13 @@ import type { EmployeeView } from "./view-data";
 
 /** Onglet Informations personnelles (lecture ou modification). */
 export function InformationsSection({ v }: { v: EmployeeView }) {
-  const { sp, tab, data, canManage, e, ests, teams } = v;
+  const { sp, tab, data, canManage, e, ests, teams, nightWorker } = v;
   const visit = nextMedicalVisit({
     last: e.medicalVisitDate,
     next: e.medicalVisitNextDue,
     reinforced: e.reinforcedMedical,
+    disability: e.disability,
+    night: nightWorker,
   });
   return (
     <>
@@ -188,7 +190,11 @@ export function InformationsSection({ v }: { v: EmployeeView }) {
                 )}
                 {data.canSeeSensitive && (
                   <Row label="Prochaine visite">
-                    {visit ? (visit.legal ? `au plus tard le ${day(visit.on)}` : day(visit.on)) : null}
+                    {visit
+                      ? visit.legal
+                        ? `au plus tard le ${day(visit.on)}${nightWorker ? " (3 ans, travail de nuit)" : ""}`
+                        : day(visit.on)
+                      : null}
                   </Row>
                 )}
                 <Row label="Contact d'urgence">

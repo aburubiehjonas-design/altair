@@ -58,6 +58,7 @@ const LECTURES: Record<string, Geste> = {
   readMediaThumb: (c) => me.readMediaThumb(c, ids.photo),
   readMarketingFile: (c) => mf.readMarketingFile(c, ids.fichier),
   listXhsPosts: (c) => xhs.listXhsPosts(c, ids.lieu),
+  listXhsOlder: (c) => xhs.listXhsOlder(c, ids.lieu),
   getSocialSettings: (c) => so.getSocialSettings(c, ids.lieu),
   listMarketingFiles: (c) => mf.listMarketingFiles(c, ids.lieu),
   getReviewCard: (c) => rc.getReviewCard(c, ids.lieu),

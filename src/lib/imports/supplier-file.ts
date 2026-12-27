@@ -375,7 +375,7 @@ export function readPackaging(
     const raw = normalizeLabel(m[3] ?? "");
     let unit =
       unitFromText(raw) ??
-      (/^(sac|sacs|sachet|sachets|piece|pieces|unite|unites|portion|portions|tranche|tranches|oeufs?|canettes?|bottes?|pots?|boites?|barquettes?|flacons?|rouleaux|dosettes?|capsules?)$/.test(
+      (/^(sac|sacs|sachet|sachets|piece|pieces|unite|unites|portion|portions|tranche|tranches|oeufs?|canettes?|bottes?|pots?|boites?|btes?|barquettes?|flacons?|rouleaux|dosettes?|capsules?)$/.test(
         raw,
       ) || !raw
         ? "pièce"

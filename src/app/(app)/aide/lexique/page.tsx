@@ -68,7 +68,7 @@ export default async function LexiquePage({
         <div className="grid items-start gap-3 sm:gap-6 lg:grid-cols-2">
           {GLOSSARY_THEMES.map((th) => {
             const words = GLOSSARY.filter((t) => t.theme === th.code);
-            // Au téléphone, les thèmes sont repliés : 71 lignes prenaient six écrans. Un mot ouvert depuis un lien ouvre le sien.
+            // Au téléphone, les thèmes sont repliés : 80 lignes prenaient six écrans. Un mot ouvert depuis un lien ouvre le sien.
             return (
               <PhoneFold key={th.code} label={`${th.label} (${words.length})`} open={words.some((t) => t.slug === mot)}>
                 <Card data-lexique={th.code}>

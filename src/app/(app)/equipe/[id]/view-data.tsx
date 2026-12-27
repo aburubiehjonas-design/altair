@@ -19,6 +19,7 @@ import { internshipWarnings, type Internship } from "@/lib/team/internships";
 import { internshipHostWarnings } from "@/lib/services/team/internships";
 import { withAgreedEnds } from "@/lib/services/team/contract-terms";
 import { transferTargets } from "@/lib/services/team/employee-transfer";
+import { nightWorkersForVisits } from "@/lib/services/team/holiday-rights";
 import { logged } from "@/lib/fallback";
 import { TABS, TabKey } from "./fiche-format";
 import { estRefus } from "@/lib/errors";
@@ -107,6 +108,11 @@ export async function loadEmployeeView(
       ? await transferTargets(s.ctx, e.id).catch(logged("equipe/[id]", []))
       : [];
   const candidates = tab === "acces" && canManage ? await managerCandidates(s.ctx, e.id) : [];
+  // Travailleur de nuit : visite médicale tous les 3 ans (C02-265). Précision seulement, la fiche s'ouvre sans elle.
+  const nightWorker =
+    tab === "informations" && sp.modifier !== "1" && canSensitiveFiles && !e.archivedAt
+      ? (await nightWorkersForVisits(s.ctx, [e], today).catch(logged("equipe/[id]", new Set<string>()))).has(e.id)
+      : false;
   return {
     s,
     hiddenParts,
@@ -131,6 +137,7 @@ export async function loadEmployeeView(
     e,
     contracts,
     current,
+    nightWorker,
     ests,
     teams,
   };

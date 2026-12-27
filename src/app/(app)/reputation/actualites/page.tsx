@@ -114,7 +114,17 @@ function PostCard({
 }
 
 /** Une ligne par actualité : date, début du texte. */
-function PostLines({ posts, showEst, today }: { posts: Post[]; showEst: boolean; today: string }) {
+function PostLines({
+  posts,
+  showEst,
+  today,
+  withStatus = false,
+}: {
+  posts: Post[];
+  showEst: boolean;
+  today: string;
+  withStatus?: boolean;
+}) {
   return (
     <ul className="space-y-1 text-sm">
       {posts.map((p) => (
@@ -126,6 +136,12 @@ function PostLines({ posts, showEst, today }: { posts: Post[]; showEst: boolean;
             <span className="min-w-0 break-words">
               {frLongDay(p.day, today)} · {showEst ? `${p.establishmentName} · ` : ""}
               {apercu(p.summary, 90)}
+              {withStatus && (
+                <>
+                  {" "}
+                  <Badge tone={statusInfo(p.status).tone}>{statusInfo(p.status).label}</Badge>
+                </>
+              )}
             </span>
           </Link>
         </li>
@@ -318,6 +334,14 @@ export default async function GooglePostsPage({
         <Card className="mt-6" data-gpost-later>
           <CardTitle>Prévues plus tard ({outside.later.length})</CardTitle>
           <PostLines posts={outside.later} showEst={showEst} today={today} />
+        </Card>
+      )}
+      {outside.dropped.length > 0 && (
+        <Card id="non-publiees" className="mt-6 scroll-mt-20" data-gpost-dropped>
+          <CardTitle hint={manage ? "Ouvrez-en une pour reprendre son texte." : undefined}>
+            Non publiées ou retirées ces 30 derniers jours ({outside.dropped.length})
+          </CardTitle>
+          <PostLines posts={outside.dropped} showEst={showEst} today={today} withStatus />
         </Card>
       )}
       {(published.length > 0 || outside.older.length > 0) && (

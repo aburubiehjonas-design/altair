@@ -7,6 +7,7 @@ import { archiveChecklistTemplate, saveChecklistTemplate } from "@/lib/services/
 import { runHaccpLateAlerts } from "@/lib/services/haccp/haccp-now";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
+import { deleteShift, setAbsence, updateShift } from "@/lib/services/team/planning";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 /** Audit 360°, chantier 16, tour 9 : une alerte dont le problème est réglé n'est plus « non lue ». Données fictives. */
@@ -51,6 +52,25 @@ const put = (kind: string, href: string, title = kind) =>
 const unread = async () => (await db.select().from(N)).filter((n) => !n.readAt).map((n) => n.title);
 const day = (d: number) =>
   new Date(Date.now() + d * 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+
+/** Service du jour dont l'oubli de pointage vient d'être annoncé. */
+const missedShift = async (at = new Date()) =>
+  (
+    await db
+      .insert(schema.shifts)
+      .values({
+        organizationId: org,
+        establishmentId: est,
+        employeeId: emp,
+        team: "Salle",
+        date: day(0),
+        startTime: "10:00",
+        endTime: "15:00",
+        missedClockAlertAt: at,
+        createdBy: A.userId,
+      })
+      .returning({ id: schema.shifts.id })
+  )[0]!.id;
 
 describe("alertes réglées", () => {
   /** Chaque cas : l'alerte, ce qui attend dans le restaurant, et le geste qui le règle. */
@@ -344,6 +364,7 @@ describe("alertes réglées", () => {
       createdBy: A.userId,
     });
     await put("document_a_signer", "/mon-planning/documents", "signer");
+    await missedShift();
     await put("oubli_pointage", "/mon-planning", "pointer");
     await put("oubli_pointage", `/pointeuse/emargement?e=${est}`, "équipe");
     await settleSolvedAlerts();
@@ -371,12 +392,51 @@ describe("alertes réglées", () => {
 
   it("« Pensez à pointer » d'un service passé ne compte plus, celui du responsable reste", async () => {
     const N = schema.notifications;
+    const old = new Date(Date.now() - 25 * 3_600_000);
+    await missedShift(old);
+    await missedShift();
     await put("oubli_pointage", "/mon-planning/pointer", "hier");
     await put("oubli_pointage", `/pointeuse/emargement?e=${est}`, "équipe");
-    await db.update(N).set({ createdAt: new Date(Date.now() - 25 * 3_600_000) });
+    await db.update(N).set({ createdAt: old });
     await put("oubli_pointage", "/mon-planning/pointer", "aujourd'hui");
     await settleSolvedAlerts();
     expect((await unread()).sort()).toEqual(["aujourd'hui", "équipe"]);
+  });
+
+  it("service décalé, supprimé, ou absence notée après l'alerte : « Pensez à pointer » ne demande plus rien (C16-284)", async () => {
+    const S = schema.shifts,
+      P = schema.planningAbsences;
+    const told = async () => {
+      await db.delete(S);
+      await db.delete(P);
+      await db.delete(N);
+      const id = await missedShift();
+      await put("oubli_pointage", "/mon-planning/pointer", "salarié");
+      await put("oubli_pointage", `/pointeuse/emargement?e=${est}`, "équipe");
+      await settleSolvedAlerts();
+      expect((await unread()).sort()).toEqual(["salarié", "équipe"]);
+      return id;
+    };
+    const id = await told();
+    await updateShift(A.ctx, id, {
+      establishmentId: est,
+      employeeId: emp,
+      date: day(0),
+      startTime: "18:00",
+      endTime: "23:00",
+      breakMinutes: 0,
+    });
+    await settleSolvedAlerts();
+    expect(await unread()).toEqual([]);
+    await deleteShift(A.ctx, await told());
+    await settleSolvedAlerts();
+    expect(await unread()).toEqual([]);
+    await told();
+    await setAbsence(A.ctx, { employeeId: emp, date: day(0), kind: "maladie" });
+    await settleSolvedAlerts();
+    expect(await unread()).toEqual([]);
+    await db.delete(S);
+    await db.delete(P);
   });
 
   it.each([

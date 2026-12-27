@@ -3,6 +3,8 @@ import { addDaysIso } from "@/lib/reports/period";
 import { mondayOf } from "@/lib/team/planning";
 import { openSearchGroups } from "@/lib/search/visible";
 import { dayGroup, periodGroup, typedDay } from "@/lib/search/days";
+import { enFrancais } from "@/lib/search/autres-langues";
+import { emergencyFor } from "@/lib/search/secours";
 import { namedPart } from "@/lib/search/phrase";
 
 // Audit 360°, chantier 08, tour 15 : une date tapée dans la recherche ouvre la journée.
@@ -258,4 +260,41 @@ describe("ce soir, ce midi (C08-257)", () => {
     expect(open("qui travaille ce midi")).not.toContain("Réservations du jour");
     expect(open("réservations ce soir", (p) => p !== "reservations.view")).toBeUndefined();
   });
+});
+
+describe("recherche › urgence (C08-272)", () => {
+  it.each([
+    ["Samu", "Besoin d'aide tout de suite", ["15", "17", "18", "112"]],
+    ["numéros d’urgence", "Besoin d'aide tout de suite", ["15", "17", "18", "112"]],
+    ["étouffement", "Une personne s'étouffe", ["15", "112"]],
+    ["client qui s'étouffe", "Une personne s'étouffe", ["15", "112"]],
+    ["réanimation", "Faire un massage cardiaque", ["15", "112"]],
+    ["feu", "Un feu en cuisine", ["18", "112"]],
+    ["fuite d'eau", "Une fuite d'eau", []],
+  ])("« %s » : la consigne et les numéros d'abord", (q, title, numbers) => {
+    expect(emergencyFor(q)).toMatchObject({ title, numbers });
+  });
+  it.each(["", "crème brûlée", "pot-au-feu", "arrêt maladie", "commande urgente", "carte d'hiver", "départ salarié"])(
+    "« %s » n'est pas une urgence",
+    (q) => expect(emergencyFor(q)).toBeNull(),
+  );
+});
+
+describe("recherche › mot d'une autre langue (C08-274)", () => {
+  it.each([
+    ["Payslip", "bulletin de paie"],
+    ["my schedule", "planning"],
+    ["invoices", "facture"],
+    ["Day off", "congés"],
+    ["排班", "planning"],
+    ["contraseña", "mot de passe"],
+  ])("« %s » se cherche « %s »", (q, fr) => expect(enFrancais(q)).toBe(fr));
+  it("« emergency » et « choking » donnent la consigne", () => {
+    for (const q of ["emergency", "choking", "fire", "heart attack", "救命"])
+      expect(emergencyFor(enFrancais(q) ?? "")?.numbers, q).toContain("112");
+  });
+  it.each(["menu", "stock", "four", "extra", "facture Metro", "Bill Martin", "commande", "avis", "la"])(
+    "« %s » reste tel quel",
+    (q) => expect(enFrancais(q)).toBeNull(),
+  );
 });
