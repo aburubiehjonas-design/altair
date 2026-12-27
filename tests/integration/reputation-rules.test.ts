@@ -221,7 +221,7 @@ describe("alerte immédiate 1 ★", () => {
     for (const x of m) {
       expect(x.subject).toBe("Avis 1 ★ reçu : Brasserie");
       expect(x.text).not.toMatch(/Paul|confidentiel/);
-      expect(x.text).toContain("ALTAIR ne publie rien");
+      expect(x.text).toContain("Aucune réponse n'est partie");
     }
     await saveReputationPolicy(A.ctx, { establishmentId: est1, emailAlerts: false });
     await addReview(

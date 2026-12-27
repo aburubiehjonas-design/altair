@@ -10,6 +10,7 @@ import { budgetVsActual } from "@/lib/services/finance/budget";
 import {
   type Demande,
   type Reponseur,
+  aVenir,
   moisFini,
   periodeDe,
   blocChiffres,
@@ -168,7 +169,7 @@ export const seuil: Reponseur = async (d) => {
 /** « Est-ce que je serai dans le rouge en février ? » : les ventes prévues face au seuil du dernier mois fini. */
 export async function resultatAVenir(d: Demande): Promise<Bloc | null> {
   const p = d.periode;
-  if (!p || p.entiere.from <= d.today || /(?<= |^)impots?(?= |$)/.test(d.texte)) return null;
+  if (!p || !aVenir(d, p) || /(?<= |^)impots?(?= |$)/.test(d.texte)) return null;
   const titre = "Résultat d'une période à venir";
   const liens = [lienSite(d, "/finance/previsions", "Voir les prévisions")];
   const dernier = moisFini(d);

@@ -17,6 +17,7 @@
 import { type VisiteInput, type VisiteResult, SEVERITY_ORDER, levelOf, ouvrirVisite } from "./visite-blanche-commun";
 import { chaineDuFroid, cuisson, reception, tracabilite } from "./visite-blanche-produits";
 import { autocontroles, nettoyage, nuisibles } from "./visite-blanche-locaux";
+import { formationHygiene, planSanitaire } from "./visite-blanche-documents";
 
 export {
   type VisiteLevel,
@@ -39,6 +40,8 @@ export function visiteBlanche(i: VisiteInput, q = ""): VisiteResult {
   nettoyage(v);
   nuisibles(v);
   autocontroles(v);
+  planSanitaire(v);
+  formationHygiene(v);
   const { gaps, ok } = v;
   gaps.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
   return { level: levelOf(gaps), gaps, ok, checked: gaps.length + ok.length };

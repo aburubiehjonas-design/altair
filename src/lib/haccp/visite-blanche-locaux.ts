@@ -3,7 +3,7 @@ import { pct, days, completionGap, type Visite } from "./visite-blanche-commun";
 
 /** Nettoyage. */
 export function nettoyage(v: Visite): void {
-  const { i, q, W, gaps, check } = v;
+  const { i, q, gaps, check } = v;
   if (i.cleaningTasks === 0) {
     gaps.push({
       id: "nettoyage-plan",
@@ -17,19 +17,15 @@ export function nettoyage(v: Visite): void {
     });
   } else {
     check(
-      completionGap(
-        i.cleaning,
-        {
-          id: "nettoyage-fait",
-          domain: "nettoyage",
-          what: "Nettoyage quotidien",
-          why: "Un poste de nettoyage non coché, c'est un nettoyage qu'on ne peut pas prouver.",
-          todo: "Cocher chaque poste juste après l'avoir fait.",
-          href: `/haccp/nettoyage${q}`,
-          cta: "Cocher le nettoyage",
-        },
-        W,
-      ),
+      completionGap(i.cleaning, {
+        id: "nettoyage-fait",
+        domain: "nettoyage",
+        what: "Nettoyage quotidien",
+        why: "Un poste de nettoyage non coché, c'est un nettoyage qu'on ne peut pas prouver.",
+        todo: "Cocher chaque poste juste après l'avoir fait.",
+        href: `/haccp/nettoyage${q}`,
+        cta: "Cocher le nettoyage",
+      }),
       {
         id: "nettoyage-fait",
         domain: "nettoyage",
@@ -148,7 +144,7 @@ export function nuisibles(v: Visite): void {
 
 /** Autocontrôles et actions correctives. */
 export function autocontroles(v: Visite): void {
-  const { i, q, W, gaps, ok, check } = v;
+  const { i, q, gaps, ok, check } = v;
   const old = i.correctiveOldestDays ?? 0;
   check(
     i.correctiveOpen > 0
@@ -167,19 +163,15 @@ export function autocontroles(v: Visite): void {
   );
   if (i.checklistTemplates > 0) {
     check(
-      completionGap(
-        i.checklists,
-        {
-          id: "autocontroles-listes",
-          domain: "autocontroles",
-          what: "Listes de contrôle",
-          why: "Les listes d'ouverture et de fermeture prouvent que les vérifications sont faites chaque jour.",
-          todo: "Remplir la liste à chaque ouverture et fermeture.",
-          href: `/haccp/checklists${q}`,
-          cta: "Remplir une liste",
-        },
-        W,
-      ),
+      completionGap(i.checklists, {
+        id: "autocontroles-listes",
+        domain: "autocontroles",
+        what: "Listes de contrôle",
+        why: "Les listes d'ouverture et de fermeture prouvent que les vérifications sont faites chaque jour.",
+        todo: "Remplir la liste à chaque ouverture et fermeture.",
+        href: `/haccp/checklists${q}`,
+        cta: "Remplir une liste",
+      }),
       {
         id: "autocontroles-listes",
         domain: "autocontroles",

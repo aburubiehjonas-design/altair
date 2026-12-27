@@ -2406,10 +2406,12 @@ const USAGES: readonly RegleDite[] = [
         "viandes?|poissons?|poulets?|volailles?|sauces?|produits?|plats?|creme|lait|oeufs?|fruits de mer|huitres?|moules?|jambon|pains?|baguettes?|brioches?|farine|fruits?|yaourts?|charcuterie|crevettes?|saumon|thon|steaks?|boeuf|porc|agneau|fromages?|beurre|legumes?|salades?|saucisses?|bouillon|riz",
       ),
       mots(
-        "(?:sent|sentent|odeur|couleur|aspect) (?:\\w+ )?(?:mauvais\\w*|bizarres?|fort|drole|pas bon|le \\w+|suspecte?|anormale?|gris|verdatre|l ammoniaque)|(?:pas|plus) (?:l air )?frais|tourne|moisi\\w*|gonflee?s?|collante?s?|gluante?s?",
+        "(?:sent|sentent|odeur|couleur|aspect) (?:\\w+ )?(?:mauvais\\w*|bizarres?|fort|drole|pas bon|le \\w+|suspecte?|anormale?|gris|verdatre|l ammoniaque)|(?:pas|plus) (?:l air )?frais|tourne|moisi\\w*|gonflee?s?|collante?s?|gluante?s?|qui sent(?:ent)?(?! (?:bon|tres bon|delicieu))|pue(?:nt)?|sent(?:ent)?$",
       ),
     ],
-    sauf: mots("combien|gonfle pas|leve pas|pate a pain|avis|ventes?|vendu\\w*|prix|marge"),
+    sauf: mots(
+      "combien|sent(?:ent)? (?:rien|pas mauvais)|gonfle pas|leve pas|pate a pain|avis|ventes?|vendu\\w*|prix|marge",
+    ),
     dit: {
       titre: "Un produit douteux",
       texte:
@@ -3180,6 +3182,32 @@ const USAGES: readonly RegleDite[] = [
         label: "Éditions Tissot, CDD sans signature",
         url: "https://www.editions-tissot.fr/actualite/droit-du-travail/contrat-a-duree-determinee-labsence-de-signature-entraine-sa-requalification-sauf-mauvaise-foi-du-salarie",
       },
+    },
+  },
+  {
+    si: [/^ou sont les contrats de travail$/],
+    dit: {
+      titre: "Les contrats de travail",
+      texte:
+        "Chaque contrat est dans la fiche du salarié : ouvrez Équipe, touchez son nom, puis l'onglet « Contrats ». Vous y voyez le contrat en cours et les anciens. Le document signé est dans l'onglet « Documents » de la même fiche.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+    },
+  },
+  {
+    // « Je peux faire une remise à un groupe ? » : la règle de calcul, et non les remises déjà faites (C15-908).
+    si: [
+      mots("remises?|reductions?|rabais|ristourne|geste"),
+      mots("groupes?|grande tablee?|mariage|anniversaire|seminaire"),
+    ],
+    sauf: mots(
+      "donnees?|faites|accordees?|total|historique|liste|combien de remises|le mois dernier|ce mois|cette semaine|hier",
+    ),
+    dit: {
+      titre: "Une remise pour un groupe",
+      texte:
+        "Oui, vous fixez vos prix, et rien ne vous y oblige. Un menu choisi à l'avance, avec un prix par personne, vaut souvent mieux qu'une remise : vous gardez votre marge et la cuisine va plus vite. Avant de dire oui, demandez-moi « si je baisse mes prix de 10 %, combien de clients en plus » : une petite remise se rattrape rarement. Écrivez le prix et le nombre de personnes, et demandez des arrhes.",
+      page: { href: "/finance/simulations", label: "Faire une simulation" },
+      certitude: "partielle",
     },
   },
   {

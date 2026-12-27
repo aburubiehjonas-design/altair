@@ -4,7 +4,7 @@ import { isCounted, openDays } from "@/lib/reservations/rules";
 import { pluriel } from "@/lib/format/pluriel";
 import { Card, EmptyState } from "@/components/ui/primitives";
 import { BookingDay, BookingRow, CancelledRow, FoldedDay } from "./booking-rows";
-import { AddBooking } from "./booking-form";
+import { AddBooking, type BookingValues } from "./booking-form";
 import { H2, small, type AVenir } from "./commun";
 
 /** Venues à noter montrées d'un coup. */
@@ -18,6 +18,7 @@ export function ListeReservations({
   onlyGoogle,
   upcoming,
   canManage,
+  from,
 }: {
   est: { id: string };
   today: string;
@@ -25,6 +26,7 @@ export function ListeReservations({
   onlyGoogle: boolean;
   upcoming: AVenir;
   canManage: boolean;
+  /** Demande de groupe à noter. */ from: Partial<BookingValues> | null;
 }) {
   const bySource = (list: typeof upcoming.days) =>
     onlyGoogle
@@ -58,7 +60,7 @@ export function ListeReservations({
         <H2>Réservations à venir</H2>
         <FiltreSource est={est} onlyGoogle={onlyGoogle} />
       </div>
-      {canManage && <AddBooking establishmentId={est.id} today={today} buttonClass={small} />}
+      {canManage && <AddBooking establishmentId={est.id} today={today} buttonClass={small} from={from} />}
       {!days.length ? (
         <EmptyState title={onlyGoogle ? "Aucune réservation venue de Google" : "Aucune réservation à venir"}>
           Elles apparaissent ici dès qu&apos;un client réserve depuis Google, votre site ou par téléphone.
