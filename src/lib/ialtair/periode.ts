@@ -216,6 +216,18 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
       "$1 prochains $2",
     );
   if (apres !== texte) return lirePeriode(apres, today, futur);
+  // « Les prochains jours » : la semaine qui vient, à partir d'aujourd'hui.
+  const bientot = texte.replace(
+    /(?<= |^)(?:les |ces |des )?(?<!(?:\d|deux|trois|quatre|cinq|six|sept|dix|quinze|trente) )(?:prochains jours|jours (?:a venir|qui (?:viennent|arrivent)))(?= |$)(?! (?:feries?|ouvres?|ouvrables?|off|de ))/,
+    "les 7 prochains jours",
+  );
+  if (bientot !== texte) return lirePeriode(bientot, today, futur);
+  // « La prochaine quinzaine » : quinze jours, à partir d'aujourd'hui.
+  const quinzaine = texte.replace(
+    /(?<= |^)(?:la |les )?(?:prochaine quinzaine|quinzaine (?:prochaine|a venir|qui (?:vient|arrive)))(?= |$)/,
+    "les 15 prochains jours",
+  );
+  if (quinzaine !== texte) return lirePeriode(quinzaine, today, futur);
   // « Le prochain week-end », « le prochain Noël » : le plus proche à venir.
   const auPlusTot = texte.replace(
     /(?<= |^)prochaine? (?=(?:week end|noel|paques|pentecote|ascension|nouvel an|jour de l an|14 juillet|8 mai|toussaint|saint valentin)(?= |$))/,
