@@ -17,10 +17,8 @@ describe("la page ne saute pas pendant le chargement", () => {
   it("un formulaire de modification affiché en premier est aussi écrit en premier dans la page", () => {
     for (const f of ["src/app/(app)/haccp/equipements/page.tsx", "src/app/(app)/haccp/nettoyage/plan/page.tsx"]) {
       const s = lire(f);
-      expect(s, f).toMatch(
-        /\{(?:addFirst|modification) && formulaires?\}[\s\S]*\{!(?:addFirst|modification) && formulaires?\}/,
-      );
-      expect(s, f).not.toMatch(/"order-first|xl:order-last/);
+      expect(s, f).toMatch(/\{(?:addFirst|enTete) && formulaires?\}[\s\S]*\{!(?:addFirst|enTete) && formulaires?\}/);
+      expect(s, f).not.toMatch(/order-first|xl:order-last/);
     }
   });
 

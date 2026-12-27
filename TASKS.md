@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.15180.0 (audit 360°, chantier 11, tour 116) : nom de la fiche dans l'onglet du navigateur et l'historique (C11-158).
+- [x] v0.15180.0 (audit 360°, chantier 11, tours 116 et 117) : nom de la fiche dans l'onglet du navigateur (C11-158), page Réservations qui ne saute plus sur téléphone (C11-159).
 - [x] Audit 360°, chantier 06 Sécurité, tours 111 à 113 (v0.2990.0) : travaux au registre de sécurité, qui fait quoi en cas d'incendie, registre en PDF complété (C06-281, C06-282).
 - [x] Audit 360°, chantier 08, tours 115 à 117 (v0.2992.0) : « ma photo », « mon téléphone », « mon accueil » dans la recherche, mots d'urgence isolés et 3114 (C08-276, CA08-03).
 - [x] v0.2995.0 (audit 360°, chantier 11, tours 112 et 113) : élément choisi au clavier toujours visible dans les onglets et tableaux qui défilent (C11-156, C11-157).
