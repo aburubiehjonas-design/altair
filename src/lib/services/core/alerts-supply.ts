@@ -89,7 +89,7 @@ export async function expiryStockAlerts(a: AlertScope, out: AlertItem[]): Promis
             : `${kind} le ${frDay(x.lot.expiresOn)}`;
       const rest =
         x.remaining === null
-          ? "stock du produit inconnu"
+          ? "reste inconnu"
           : `reste estimé ${x.remaining.toDecimalPlaces(4).toString().replace(".", ",")} ${x.item.unit}`;
       out.push({
         kind: "peremption",
