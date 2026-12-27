@@ -66,7 +66,13 @@ async function loadEquipment(ctx: AccessContext, id: string, dbx: DB) {
   return e;
 }
 
-/** Montant HT facultatif saisi à la française (« 180,50 ») : chaîne Decimal à 2 décimales, jamais de flottant. */
+/** Au-delà, c'est une faute de frappe : un seul montant faux rendait les coûts de l'année inutilisables (C06-254). */
+const MAX_COST = 1_000_000;
+
+/**
+ * Montant HT facultatif saisi à la française (« 180,50 ») : chaîne Decimal à 2 décimales, jamais de flottant. Trois chiffres
+ * après la virgule (« 1,250 ») ne sont pas arrondis : c'est souvent un millier, noté 1,25 € sans rien dire (C06-254).
+ */
 export const cost = z
   .string()
   .optional()
@@ -77,7 +83,14 @@ export const cost = z
     try {
       const d = toDecimal(s, "Coût");
       if (d.isNegative()) throw new Error();
-      return d.toDecimalPlaces(2).toFixed(2);
+      const wrong = d.gt(MAX_COST)
+        ? "Montant trop élevé : 1 000 000 € au plus. Vérifiez le nombre de zéros."
+        : /\.\d{3}$/.test(s) || d.decimalPlaces() > 2
+          ? "Deux chiffres au plus après la virgule. Pour mille deux cent cinquante euros, écrivez 1250."
+          : null;
+      if (!wrong) return d.toFixed(2);
+      c.addIssue({ code: "custom", message: wrong });
+      return z.NEVER;
     } catch {
       c.addIssue({ code: "custom", message: "Coût invalide (ex. 180,50)" });
       return z.NEVER;
