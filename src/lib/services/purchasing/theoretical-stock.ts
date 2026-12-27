@@ -161,6 +161,10 @@ export interface GapRow {
   uncountedAtClose: boolean;
   countedAtOpen: boolean;
   countedAtClose: boolean;
+  /** Inventaire initial compté dans l'ancienne unité (fût, avant le passage au litre) : ces nombres ne sont pas des litres. */
+  openingOldUnit: boolean;
+  /** Inventaire final aussi : montants justes (3 fûts à 51 €), mais ni quantité ni écart avec des fiches en litres (C12-171). */
+  closingOldUnit: boolean;
 }
 
 /**
@@ -299,6 +303,7 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
   const rows: GapRow[] = items
     .map(({ convertedAt, ...item }) => {
       const unitChanged = !!convertedAt && countedOn(a.inv) < convertedAt && countedOn(b.inv) >= convertedAt;
+      const oldUnit = !!convertedAt && countedOn(b.inv) < convertedAt;
       const al = aLines.get(item.id),
         bl = bLines.get(item.id);
       const opening = al ? new D(al.line.quantity) : new D(0),
@@ -307,7 +312,7 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
       const transfers = (moves.transferIn.get(item.id) ?? new D(0)).minus(moves.transferOut.get(item.id) ?? new D(0));
       const purchased = (moves.purchased.get(item.id) ?? new D(0)).plus(transfers),
         lost = moves.lost.get(item.id) ?? new D(0);
-      const covered = t.coveredItems.has(item.id);
+      const covered = t.coveredItems.has(item.id) && !oldUnit;
       const theoretical = t.byItem === null ? null : covered ? (t.byItem.get(item.id) ?? new D(0)) : new D(0);
       const warnings: string[] = [];
       if (unitChanged) warnings.push("Unité changée entre les deux inventaires : produit exclu des totaux.");
@@ -318,7 +323,12 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
             ? `Non compté le ${day(b.inv.countDate)} : stock final inconnu, produit exclu des totaux.`
             : `Non compté le ${day(b.inv.countDate)}, compté comme 0.`,
         );
-      if (!covered) warnings.push("Non couvert par les fiches : consommation attendue inconnue, écart non calculé.");
+      if (oldUnit)
+        warnings.push(
+          `Compté avant son passage en « ${item.unit} » : quantités dans l'ancienne unité, écart avec les fiches non calculé.`,
+        );
+      else if (!covered)
+        warnings.push("Non couvert par les fiches : consommation attendue inconnue, écart non calculé.");
       if (
         covered &&
         [...(moves.lossReasons.get(item.id) ?? [])].some((r) => (COMP_LOSS_REASONS as readonly string[]).includes(r))
@@ -360,6 +370,8 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
         uncountedAtClose: unitChanged || (!!al && !bl),
         countedAtOpen: !!al,
         countedAtClose: !!bl,
+        openingOldUnit: unitChanged || oldUnit,
+        closingOldUnit: oldUnit,
       };
     })
     .sort(
