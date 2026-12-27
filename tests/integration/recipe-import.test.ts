@@ -168,6 +168,26 @@ describe("Import de fiches techniques (v0.325)", () => {
     ).rejects.toThrow(RecipeFileError);
   });
 
+  it("préparation du fichier déjà archivée dans le compte : le plat est bloqué dès l'aperçu (CMD-355)", async () => {
+    const sucre = (await listItems(A.ctx)).find((i) => i.name === "Sucre")!;
+    const old = await saveRecipe(A.ctx, null, {
+      name: "Sirop pour baba",
+      course: "preparation",
+      portions: "1",
+      lines: [{ itemId: sucre.id, quantity: "0.1", unit: "kg" }],
+    });
+    await setRecipeArchived(A.ctx, old.id, true);
+    const file = extractRecipes([
+      table[0]!,
+      ["Sirop pour baba", "1", "", "50", "cl", "Sucre", "100", "g", ""],
+      ["Baba au rhum", "1", "", "", "", "Sirop pour baba", "5", "cl", ""],
+    ]).recipes;
+    const baba = (await planRecipeImport(A.ctx, file, false)).recipes.find((r) => r.name === "Baba au rhum")!;
+    expect(baba.status).toBe("blocked");
+    expect(baba.problems.join(" ")).toContain("« Sirop pour baba » ne peut pas être importée");
+    expect((await importRecipes(A.ctx, file, { createMissing: false })).failed).toEqual([]);
+  });
+
   it("ne voit ni ne touche les produits d'une autre organisation", async () => {
     const plan = await planRecipeImport(B.ctx, extractRecipes(table).recipes, false);
     expect(plan.recipes.every((r) => r.status === "blocked")).toBe(true);
