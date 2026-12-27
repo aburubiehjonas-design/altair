@@ -131,7 +131,7 @@ export default async function MesFichiersPage({
                   target="_blank"
                   rel="noopener"
                   className="grid h-32 w-24 shrink-0 place-items-center overflow-hidden bg-surface-2 sm:aspect-[4/3] sm:h-auto sm:w-auto"
-                  aria-label={`Ouvrir ${f.title}`}
+                  aria-label={`${f.mime.startsWith("image/") ? "Ouvrir" : "Ouvrir le PDF"} ${f.title}`}
                 >
                   {f.mime.startsWith("image/") ? (
                     <Img
