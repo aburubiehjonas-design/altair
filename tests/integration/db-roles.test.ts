@@ -1,7 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Client } from "pg";
 import { pool } from "@/lib/db/pool";
-import { COMMUNES_EN_LECTURE, FERMEES_AUX_RESTAURANTS, RETRAIT_SEULEMENT, ensureAppRole } from "../../scripts/db-roles";
+import {
+  COMMUNES_EN_LECTURE,
+  FERMEES_AUX_RESTAURANTS,
+  RETRAIT_SEULEMENT,
+  ensureAppRole,
+  journalSansDonnees,
+} from "../../scripts/db-roles";
 import { resetTestDatabase } from "./helpers";
 
 // SEC-006 : compte de connexion de l'application. Le contrôle des migrations de /api/health (garde-fou du déploiement)
@@ -38,6 +44,26 @@ describe("compte de base de l'application", () => {
     const { rows } = await app.query<{ n: number }>("SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations");
     expect(rows[0]!.n).toBeGreaterThan(100);
     expect(await fails("DELETE FROM drizzle.__drizzle_migrations")).toMatch(/permission denied/);
+  });
+
+  it("C13-233 : la base n'écrit plus dans son journal le contenu d'une ligne refusée", async () => {
+    const [{ d }] = (await pool.query<{ d: string }>("SELECT format('%I', current_database()) AS d")).rows as [
+      { d: string },
+    ];
+    const url = new URL(process.env.DATABASE_URL!);
+    url.username = USER;
+    url.password = PW;
+    const neuve = new Client({ connectionString: url.toString() });
+    try {
+      await journalSansDonnees(pool);
+      await neuve.connect();
+      expect((await neuve.query("SHOW log_error_verbosity")).rows[0]).toEqual({ log_error_verbosity: "terse" });
+      // Le compte de l'application ne peut pas revenir au mode bavard.
+      await expect(neuve.query("SET log_error_verbosity TO verbose")).rejects.toThrow(/permission denied/);
+    } finally {
+      await neuve.end();
+      await pool.query(`ALTER DATABASE ${d} RESET log_error_verbosity`);
+    }
   });
 
   it("ni superutilisateur, ni vidage, ni création de table ; passe sous le rôle d'isolation", async () => {

@@ -543,7 +543,12 @@ export function memberSubject(m: {
 export class PermissionDeniedError extends DomainError {
   readonly digest: string;
   constructor(public readonly permission: Permission | "establishment") {
-    super(permission === "establishment" ? "Accès refusé à cet établissement." : `Permission requise : ${permission}`);
+    // Montré tel quel par beaucoup d'écrans : le nom technique du droit reste dans `permission` (C03-338).
+    super(
+      permission === "establishment"
+        ? "Accès refusé à cet établissement."
+        : "Votre accès ne permet pas cette action. Demandez à la direction.",
+    );
     this.name = "PermissionDeniedError";
     this.digest = permission === "establishment" ? REFUS_ETABLISSEMENT : REFUS_DROIT;
   }

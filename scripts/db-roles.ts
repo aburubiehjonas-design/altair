@@ -96,6 +96,19 @@ export async function droitsDesRestaurants(c: PoolClient): Promise<void> {
   }
 }
 
+/**
+ * Journal de PostgreSQL sans donnée d'une ligne (audit 360°, C13-233). Quand la base refuse une ligne, elle recopie son
+ * contenu au journal (« Failing row contains … », « Key (email)=(…) already exists ») : noms, adresses, montants. Le mode
+ * court garde l'erreur, la contrainte et la requête, sans ces valeurs. Posé sur la base, pas dans la commande du conteneur :
+ * il vaut dès la prochaine connexion, sans redémarrer PostgreSQL.
+ */
+export async function journalSansDonnees(pool: Pool): Promise<void> {
+  const { rows } = await pool.query<{ q: string }>(
+    "SELECT format('ALTER DATABASE %I SET log_error_verbosity TO terse', current_database()) AS q",
+  );
+  await pool.query(rows[0]!.q);
+}
+
 export async function ensureAppRole(pool: Pool, user: string, password: string): Promise<void> {
   if (!NAME.test(user)) throw new Error("Nom de rôle applicatif invalide (lettres minuscules, chiffres, _).");
   if (password.length < 24) throw new Error("Mot de passe du rôle applicatif trop court (24 caractères au moins).");

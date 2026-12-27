@@ -125,7 +125,8 @@ describe("Correspondances Ventes ↔ fiches datées", () => {
     await deleteProductMapping(A.ctx, (await listProductMappings(A.ctx))[0]!.id, undefined, { from: "2026-11-28" });
     expect(await flour()).toBe("3");
     // Recréée après suppression : l'historique des ventes passées est gardé.
-    await setProductMapping(A.ctx, { label: "Tarte", recipeId: petite });
+    const again = await setProductMapping(A.ctx, { label: "Tarte", recipeId: petite });
+    expect(again.olderUntil).toBe("2026-11-27"); // l'écran le dit (C03-333)
     expect(await flour()).toBe("3");
     // Correction « toutes les ventes » d'une association existante : l'historique est effacé.
     await setProductMapping(A.ctx, { label: "Tarte", recipeId: grande, scope: "toujours" });
