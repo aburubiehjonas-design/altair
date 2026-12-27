@@ -126,6 +126,12 @@ describe("signature du salarié dans l'export du mois", () => {
     expect((await monthSignatures(A.ctx, [tom], "2027-02")).get(tom)?.status).toBe("aucun");
     await sendForSignature(A.ctx, est, "semaine", "2027-02-01", [lina]);
     await signMyPeriod(linaCtx, "semaine", "2027-02-01", signaturePng(), meta);
+    // Deuxième appui sur les mêmes horaires (tour 81) : la date de la vraie signature ne bouge pas.
+    const signedOn = async () =>
+      (await monthSignatures(A.ctx, [lina], "2027-02")).get(lina)!.periods.map((p) => p.signedAt.getTime());
+    const first = await signedOn();
+    await signMyPeriod(linaCtx, "semaine", "2027-02-01", null, meta);
+    expect(await signedOn()).toEqual(first);
     expect((await monthSignatures(A.ctx, [lina], "2027-02")).get(lina)).toMatchObject({
       status: "partiel",
       weeksSigned: 1,

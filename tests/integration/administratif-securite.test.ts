@@ -1,5 +1,6 @@
 /** Audit 360°, chantier 06 : rappels de sécurité (accueil et cloche). Données fictives. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { setPreference } from "@/lib/services/core/notification-preferences";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
@@ -129,6 +130,15 @@ describe("rappels de sécurité", () => {
       .insert(schema.memberships)
       .values({ userId: accountant, organizationId: A.ctx.organizationId, role: "accountant" });
     expect(await runSafetyReminders(now, 3)).toBe(0);
+    // C16-217 : sujet coupé par tous, elle n'est pas notée comme envoyée et repart ensuite.
+    const cut = async (enabled: boolean) => {
+      for (const who of [A.ctx, { ...A.ctx, userId: accountant, role: "accountant" as const }])
+        for (const channel of ["in_app", "email", "push"] as const)
+          await setPreference(who, { category: "securite_restaurant", channel, enabled });
+    };
+    await cut(false);
+    expect(await runSafetyReminders(now, 11)).toBe(0);
+    await cut(true);
     expect(await runSafetyReminders(now, 11)).toBe(1);
     const first = await sent();
     expect(first.length).toBeGreaterThan(0);

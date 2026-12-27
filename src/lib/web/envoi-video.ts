@@ -7,7 +7,7 @@ export type RepriseVideo = { file: File; id: string; parts: number; partBytes: n
 export type EtatVideo =
   | { s: "idle" }
   | { s: "sending"; pct: number }
-  | { s: "ready"; id: string; name: string; seconds: number | null }
+  | { s: "ready"; id: string; name: string; seconds: number | null; advice?: string | null }
   /** `reprise` : coupure en route, l'envoi repart du morceau qui manque au lieu de recommencer 100 Mo (tour 47). */
   | { s: "error"; message: string; reprise?: RepriseVideo };
 

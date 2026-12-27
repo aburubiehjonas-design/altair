@@ -9,6 +9,8 @@ import {
   metaLoginUrl,
   type MetaPage,
   type MetaFetcher,
+  declinedMetaScopes,
+  declinedUses,
   exchangeMetaCode,
   listMetaPages,
   MetaError,
@@ -33,7 +35,11 @@ type MetaConfig = {
   igUsername: string | null;
   tokenHint: string;
   via?: "facebook" | "jeton";
+  /** Autorisations décochées dans la fenêtre Facebook (tour 75). */
+  refused?: string[];
 };
+/** Page rendue par Facebook, avec les autorisations décochées ce jour-là. */
+type GrantedPage = MetaPage & { refused?: string[] };
 /** Connexion en attente du choix de la page (la personne administre plusieurs pages) : pages proposées, sans jeton. */
 type MetaChoices = { choices: { id: string; name: string; igUsername: string | null }[] };
 /**
@@ -98,6 +104,8 @@ export async function getMetaStatus(
     hasInstagram: !!cfg?.igUserId,
     tokenHint: cfg?.tokenHint ?? null,
     lastError: c?.lastError ?? null,
+    /** Ce que Facebook n'a pas autorisé (« publier sur Instagram »), ou null. */
+    refused: state === "connected" ? declinedUses(cfg?.refused) : null,
     lastSyncAt: c?.lastSyncAt ?? null,
     appReady: app.ok,
     appReason: app.ok ? null : app.reason,
@@ -182,7 +190,13 @@ export function readMetaFlow(raw: string | null | undefined): MetaFlow | null {
 
 /** Enregistre une page choisie (jeton de page chiffré) : la connexion est « connectée » d'emblée, la page vient d'être lue chez Meta. */
 const storeMetaPage = recommenceSiDoublon(storeMetaPageUneFois);
-async function storeMetaPageUneFois(ctx: AccessContext, establishmentId: string, page: MetaPage, dbx: DB, now: Date) {
+async function storeMetaPageUneFois(
+  ctx: AccessContext,
+  establishmentId: string,
+  page: GrantedPage,
+  dbx: DB,
+  now: Date,
+) {
   const publicConfig: MetaConfig = {
     pageId: page.id,
     pageName: page.name,
@@ -190,6 +204,7 @@ async function storeMetaPageUneFois(ctx: AccessContext, establishmentId: string,
     igUsername: page.igUsername,
     tokenHint: page.token.slice(-4),
     via: "facebook",
+    ...(page.refused?.length ? { refused: page.refused } : {}),
   };
   await dbx.transaction(async (tx) => {
     const [row] = await tx
@@ -227,6 +242,7 @@ async function storeMetaPageUneFois(ctx: AccessContext, establishmentId: string,
         instagram: page.igUsername,
         tokenHint: publicConfig.tokenHint,
         via: "facebook",
+        ...(page.refused?.length ? { refused: page.refused } : {}),
         ok: true,
       },
     });
@@ -267,10 +283,14 @@ export async function finishMetaConnect(
   )
     throw new SocialError("Demande de connexion expirée ou invalide : relancez « Relier Facebook et Instagram ».");
   const e = await requireEstablishment(ctx, flow.e, dbx);
-  let pages: MetaPage[];
+  let pages: GrantedPage[];
   try {
     const userToken = await exchangeMetaCode(app, params.code, fetcher);
-    pages = await listMetaPages(userToken, fetcher);
+    const [found, refused] = await Promise.all([
+      listMetaPages(userToken, fetcher),
+      declinedMetaScopes(userToken, fetcher),
+    ]);
+    pages = found.map((p) => ({ ...p, refused }));
   } catch (err) {
     if (err instanceof MetaError) throw new SocialError(err.message);
     throw err;
@@ -337,9 +357,9 @@ export async function chooseMetaPage(
     throw new SocialError(
       "Aucun choix de page en attente (ou choix expiré) : relancez « Relier Facebook et Instagram ».",
     );
-  let pages: MetaPage[];
+  let pages: GrantedPage[];
   try {
-    pages = JSON.parse(open(pending ? pending.enc : legacy!)) as MetaPage[];
+    pages = JSON.parse(open(pending ? pending.enc : legacy!)) as GrantedPage[];
   } catch {
     throw new SocialError("Choix expiré : relancez « Relier Facebook et Instagram ».");
   }

@@ -1,4 +1,5 @@
 "use client";
+import { useActionGardee } from "@/components/ui/action-gardee";
 import { copyText } from "@/components/ui/copy-text";
 import { Img } from "@/components/ui/img";
 import { useActionState, useState } from "react";
@@ -125,7 +126,7 @@ export function HaccpShareForm({
 
 /** Couper un accès encore actif. */
 export function RevokeShare({ establishmentId, id }: { establishmentId: string; id: string }) {
-  const [s, action, pending] = useActionState(sansCoupure(revokeHaccpShareAction), idle);
+  const [s, action, pending] = useActionGardee(revokeHaccpShareAction);
   return (
     <form
       action={action}

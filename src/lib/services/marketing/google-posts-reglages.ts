@@ -67,13 +67,13 @@ export const settingsSchema = z
       .transform((v) => v || null),
     language: z.enum(["fr", "en"]).default("fr"),
   })
+  // « Appeler » compose le téléphone de la fiche : l'adresse laissée dans le champ (lien « Réserver » proposé) ne compte pas.
+  .transform((v) => (v.defaultCtaType === "CALL" ? { ...v, defaultCtaUrl: null } : v))
   .superRefine((v, c) => {
     if (v.scheduleMode === "weekdays" && !v.weekdays.length)
       c.addIssue({ code: "custom", message: "Choisissez au moins un jour." });
     if (v.defaultCtaType && v.defaultCtaType !== "CALL" && !isHttpsUrl(v.defaultCtaUrl))
       c.addIssue({ code: "custom", message: "Adresse du bouton invalide (https://… obligatoire)." });
-    if (v.defaultCtaType === "CALL" && v.defaultCtaUrl)
-      c.addIssue({ code: "custom", message: "Le bouton « Appeler » n'a pas d'adresse." });
   });
 export type GooglePostSettingsInput = z.input<typeof settingsSchema>;
 

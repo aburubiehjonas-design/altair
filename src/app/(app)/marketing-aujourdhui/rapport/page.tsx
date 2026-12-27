@@ -106,7 +106,7 @@ export default async function MonthlyReportPage({
               ? `${setting.byName ?? "La personne qui le recevait"} n'a plus accès à ce résumé : personne ne le reçoit.`
               : setting.mine
                 ? "Vous le recevez chaque mois."
-                : `${setting.byName ?? "Une autre personne"} le reçoit chaque mois.`
+                : `${setting.byName ?? "Une autre personne"} le reçoit chaque mois.${manage ? " Il part à une seule personne : si vous le demandez, vous le recevrez à sa place." : ""}`
             : "Aucun envoi pour l'instant."}
           {setting.last ? ` Dernier envoi : ${monthTitle(setting.last)}.` : ""}
         </p>

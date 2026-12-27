@@ -552,7 +552,7 @@ async function notifyApproval(
   kind: "commande_a_valider" | "commande_validee" | "commande_refusee",
   to: string[],
   detail: string | null,
-  dbx: DB,
+  dbx: Tx,
 ) {
   const ids = to.filter((u) => u !== ctx.userId);
   if (!ids.length) return;
@@ -604,9 +604,11 @@ export async function requestApproval(ctx: AccessContext, id: string, reason: st
       entityId: id,
       after: { costCenter: o.costCenter, totalHt: o.totalHt, reason },
     });
+    // D'un seul tenant (C16-214) : « à valider » enregistré sans l'alerte, la commande attendait sans que personne ne le sache,
+    // et la redemander ne faisait rien.
+    const approvers = await membersWith(tx, ctx.organizationId, "purchases.approve", o.establishmentId, ctx.userId);
+    await notifyApproval(ctx, o, "commande_a_valider", approvers, reason, tx);
   });
-  const approvers = await membersWith(dbx, ctx.organizationId, "purchases.approve", o.establishmentId, ctx.userId);
-  await notifyApproval(ctx, o, "commande_a_valider", approvers, reason, dbx);
 }
 
 /**
@@ -650,9 +652,9 @@ export async function approveOrder(ctx: AccessContext, id: string, dbx: DB = def
       kinds: ["commande_a_valider"],
       href: `/achats/commandes/${id}`,
     });
+    if (o.approvalRequestedBy)
+      await notifyApproval(ctx, o, "commande_validee", [o.approvalRequestedBy], `Bon ${number}.`, tx);
   });
-  if (o.approvalRequestedBy)
-    await notifyApproval(ctx, o, "commande_validee", [o.approvalRequestedBy], `Bon ${number}.`, dbx);
   return number;
 }
 
@@ -688,9 +690,9 @@ export async function rejectOrder(ctx: AccessContext, id: string, reason: string
       kinds: ["commande_a_valider"],
       href: `/achats/commandes/${id}`,
     });
+    if (o.approvalRequestedBy)
+      await notifyApproval(ctx, o, "commande_refusee", [o.approvalRequestedBy], `Motif : ${why.slice(0, 300)}`, tx);
   });
-  if (o.approvalRequestedBy)
-    await notifyApproval(ctx, o, "commande_refusee", [o.approvalRequestedBy], `Motif : ${why.slice(0, 300)}`, dbx);
 }
 
 export async function confirmOrder(ctx: AccessContext, id: string, dbx: DB = defaultDb) {

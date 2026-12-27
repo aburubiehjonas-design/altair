@@ -280,7 +280,7 @@ export default async function AppsPage() {
                   )}{" "}
                   Un code et un QR code s&apos;affichent (15 minutes).
                 </li>
-                <li>Dans l&apos;appli, « Appairer avec un QR code ou un code ».</li>
+                <li>Dans l&apos;appli, touchez « Relier cet appareil », puis scannez le QR code ou tapez le code.</li>
                 <li>L&apos;appli s&apos;ouvre ensuite toute seule sur le restaurant.</li>
               </ol>
             </Card>
@@ -303,7 +303,7 @@ export default async function AppsPage() {
               </li>
               <li>
                 <span className="font-medium">Perdue ou remplacée :</span> dans Tablettes et téléphones, « Retirer »
-                coupe l&apos;accès, « Réappairer » donne un nouveau code.
+                coupe l&apos;accès, « Nouveau code » la relie à nouveau.
               </li>
               <li>
                 <span className="font-medium">Photos de la pointeuse :</span> réglées dans Pointeuse › Réglages, vues du

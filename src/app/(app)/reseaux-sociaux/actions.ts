@@ -55,7 +55,7 @@ const done = (message: string): FormState => {
 };
 
 type VideoStep =
-  | { ok: true; id?: string; parts?: number; partBytes?: number; seconds?: number | null }
+  | { ok: true; id?: string; parts?: number; partBytes?: number; seconds?: number | null; advice?: string | null }
   | { ok: false; message: string };
 const videoFail = (e: unknown): VideoStep => {
   if (e instanceof VideoError || e instanceof SocialError || e instanceof PermissionDeniedError)
@@ -105,7 +105,7 @@ export async function finishVideoAction(id: string): Promise<VideoStep> {
   const s = await requirePage("marketing.manage");
   try {
     const r = await finishVideoUpload(s.ctx, id);
-    return { ok: true, id: r.id, seconds: r.seconds };
+    return { ok: true, id: r.id, seconds: r.seconds, advice: r.advice };
   } catch (e) {
     return videoFail(e);
   }

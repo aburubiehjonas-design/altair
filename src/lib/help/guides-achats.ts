@@ -272,7 +272,7 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
       "Ouvrez « Nouvel inventaire », choisissez la date, puis touchez « Commencer l'inventaire ».",
       "Comptez zone par zone et tapez la quantité de chaque produit.",
       "Vous pouvez vous arrêter, ou compter à plusieurs : chacun voit avancer l'autre sur son écran.",
-      "Quand tout est compté, validez l'inventaire.",
+      "Quand tout est compté, validez l'inventaire. Il se télécharge alors en Excel ou en PDF, pour le comptable.",
     ],
     tip: "Il faut deux inventaires validés pour connaître votre vrai coût matière.",
     href: "/stocks/inventaires",
