@@ -3112,7 +3112,7 @@ const APRES_UNE_REGLE: readonly {
   },
   // Tour 103. « La livraison était incomplète », puis « il manquait le beurre ».
   {
-    mots: seule("(?:il |ca )?(?:manquait|manque|manquaient|manquent) (?:\\w+ ?){1,4}"),
+    mots: seule("(?:il |ca )?(?:manquait|manque|manquaient|manquent) \\w+(?: \\w+){0,3}"),
     dite: /(?<= |^)(?:livraison|livre\w*|commande)(?= |$).*(?<= )(?:incomplete?|manqu\w*)(?= |$)|manque des produits/,
     question: "la livraison etait incomplete",
   },
@@ -3186,7 +3186,7 @@ const APRES_UNE_REGLE: readonly {
       "(?:est ce que )?(?:je |on )?(?:peux |peut |dois |ai le droit de )?(?:lui )?(?:dire non|refuser?|dois accepter|oblige d accepter)",
     ),
     dite: /(?<= |^)(?:poser|conges?|vacances|absence|semaines?|jours?)(?= |$)/,
-    question: "je peux refuser des conges",
+    question: "un salarie demande un conge",
   },
   // « Vendre de l'alcool à emporter ? », puis « à un jeune de 17 ans ? ».
   {
