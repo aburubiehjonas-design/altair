@@ -30,6 +30,15 @@ describe("publications du rapport du mois", () => {
     expect(text({ ...base, googlePosts: 0, ongoing: true })).toContain("Aucune actualité parue pour l'instant.");
     expect(text({ ...base, googlePosts: 0, ficheMissing: false })).not.toContain("actualité");
   });
+  it("e-mails aux clients : campagnes, destinataires et désabonnements ; rien d'envoyé se dit aussi", () => {
+    const t = (campaigns: number, recipients: number, unsubscribed: number, ongoing = false) =>
+      text({ ...base, ongoing, newsletter: { campaigns, recipients, unsubscribed } });
+    expect(t(2, 1234, 1)).toMatch(/E-mails aux clients\n2 campagnes envoyées, 1\s234 e-mails en tout\n1 désabonnement/);
+    expect(t(1, 1, 0)).toContain("1 campagne envoyée, 1 e-mail en tout\nAucun désabonnement.");
+    expect(t(0, 0, 0)).toContain("Aucune campagne envoyée ce mois-là.");
+    expect(t(0, 0, 0, true)).toContain("Aucune campagne envoyée pour l'instant.");
+    expect(text({ ...base, newsletter: null })).not.toContain("E-mails aux clients");
+  });
   it("sans Xiaohongshu, le titre ne change pas", () => {
     expect(text({ ...base, social: { published: 1, failed: 0 } })).toContain(
       "Instagram et Facebook\n1 publication parue",

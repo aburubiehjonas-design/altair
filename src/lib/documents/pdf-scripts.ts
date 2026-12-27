@@ -54,7 +54,7 @@ type Subset = { loca: { version?: 0 | 1 }; _addGlyph?(gid: number): number };
  * fontkit range les lettres gardées bout à bout, mais note leur place divisée par deux dans un petit fichier : après une
  * lettre de taille impaire (courant dans la police chinoise), toutes les suivantes s'affichaient vides. Places entières ici.
  */
-const exactFontkit = {
+export const exactFontkit = {
   create(file: Uint8Array) {
     const font = fontkit.create(file) as unknown as { characterSet: number[]; createSubset(): Subset };
     const createSubset = font.createSubset.bind(font);
@@ -70,7 +70,7 @@ const exactFontkit = {
     };
     return font;
   },
-};
+} as unknown as typeof fontkit;
 
 export interface PdfPen {
   /** Cette lettre, absente d'Helvetica, sera-t-elle écrite quand même ? */
@@ -158,7 +158,7 @@ export async function pdfPen(
   const missing = foreignLetters(content, charset);
   if (!missing.size) return PLAIN;
   const by = new Map<string, { regular: PDFFont; bold: PDFFont }>();
-  doc.registerFontkit(exactFontkit as unknown as Parameters<PDFDocument["registerFontkit"]>[0]);
+  doc.registerFontkit(exactFontkit);
   for (const f of FILES) {
     const todo = [...missing].filter((c) => !by.has(c));
     if (!todo.length) break;

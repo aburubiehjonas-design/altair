@@ -12,6 +12,8 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireAllEstablishments } from "@/lib/services/core/scope";
 import { toggleDeliveryDay, DeliveryDaysError } from "@/lib/purchasing/order-day";
 import { supplierFamilyOptions, resolveSupplierFamily } from "@/lib/purchasing/supplier-families";
+import { feeRule } from "@/lib/services/purchasing/orders-commun";
+import { refreshDraftFeesUnchecked } from "@/lib/services/purchasing/orders";
 import { optText, uniqueViolation, PurchaseError } from "@/lib/services/purchasing/purchases-commun";
 
 export const supplierSchema = z
@@ -349,6 +351,8 @@ export async function updateSupplier(
         before,
         after: row,
       });
+      const fees = (x: typeof before) => JSON.stringify(feeRule(x));
+      if (fees(row!) !== fees(before)) await refreshDraftFeesUnchecked(tx, ctx.organizationId, id);
       return row!;
     });
   } catch (e) {

@@ -134,6 +134,8 @@ async function call(
     res = await fetcher(url, {
       method,
       headers: {
+        // Meta écrit alors son explication (`error_user_msg`) en français quand elle existe.
+        "Accept-Language": "fr-FR",
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(method === "POST" ? { "Content-Type": "application/x-www-form-urlencoded" } : {}),
       },
@@ -142,7 +144,7 @@ async function call(
     raw = await res.text();
   } catch (e) {
     if (goesLive && !neverSent(e)) throw new MetaError(unsure);
-    throw new MetaError("Meta injoignable (réseau).", true);
+    throw new MetaError("Meta ne répond pas pour le moment.", true);
   }
   let body: Record<string, unknown> = {};
   try {
@@ -153,10 +155,16 @@ async function call(
   if (res.status >= 200 && res.status < 300) return body;
   // Panne d'un relais (502, 504…) sans message de Meta : impossible de savoir si la publication est passée.
   if (goesLive && res.status >= 500 && !body.error) throw new MetaError(unsure);
-  const err = (body.error ?? {}) as { message?: unknown; code?: unknown; error_subcode?: unknown };
+  const err = (body.error ?? {}) as {
+    message?: unknown;
+    code?: unknown;
+    error_subcode?: unknown;
+    error_user_msg?: unknown;
+  };
   // « Erreur inconnue » (code 1) : Meta ne dit pas si la publication est passée ; la rejouer pourrait la doubler.
   if (goesLive && err.code === 1) throw new MetaError(unsure);
-  const msg = typeof err.message === "string" ? err.message.slice(0, 200) : `HTTP ${res.status}`;
+  // Texte prévu par Meta pour la personne d'abord (tour 78) ; sinon sa description technique.
+  const msg = str(err.error_user_msg, 300) ?? str(err.message, 200) ?? `HTTP ${res.status}`;
   // Refus connus : l'équipe lit quoi faire, pas la phrase anglaise de Meta ; ses codes vont au journal du serveur (C04-258).
   const known = (text: string, retryable = false, revoked = false) => {
     console.error("[meta] refus", res.status, err.code ?? "", err.error_subcode ?? "");
@@ -183,7 +191,7 @@ async function call(
   if (err.code === 9 || err.code === 4 || err.code === 32)
     throw known("Trop de demandes vers Meta pour le moment : nouvel essai plus tard.", true);
   throw new MetaError(
-    `Meta a refusé la requête (${msg}).`,
+    `Meta a refusé la requête (${msg.replace(/\.$/, "")}).`,
     res.status === 429 || res.status >= 500,
     err.code === 100 && err.error_subcode === 33,
   );
@@ -386,7 +394,7 @@ async function waitContainer(fetcher: MetaFetcher, token: string, id: string, wa
     const s = await call(fetcher, token, "GET", `/${id}`, { fields: "status_code" });
     if (s.status_code === undefined || s.status_code === "FINISHED") return;
     if (s.status_code === "ERROR" || s.status_code === "EXPIRED")
-      throw new MetaError("Instagram n'a pas pu lire l'image (JPEG public attendu).");
+      throw new MetaError("Instagram n'a pas pu lire la photo : choisissez-en une autre, puis relancez.");
     await wait(5000);
   }
   throw new MetaError("Instagram prépare encore la publication : nouvel essai plus tard.", true);
@@ -411,7 +419,7 @@ export async function publishInstagram(
         image_url: url,
         is_carousel_item: "true",
       });
-      if (!isId(item.id)) throw new MetaError("Réponse Meta inattendue (photo du carrousel).", true);
+      if (!isId(item.id)) throw new MetaError("Réponse incomplète de Meta : nouvel essai plus tard.", true);
       children.push(item.id);
     }
     const box = await call(fetcher, c.token, "POST", `/${c.igUserId}/media`, {
@@ -419,13 +427,13 @@ export async function publishInstagram(
       children: children.join(","),
       caption,
     });
-    if (!isId(box.id)) throw new MetaError("Réponse Meta inattendue (carrousel Instagram).", true);
+    if (!isId(box.id)) throw new MetaError("Réponse incomplète de Meta : nouvel essai plus tard.", true);
     creation = box.id;
   } else {
     const params: Record<string, string> =
       kind === "story" ? { image_url: imageUrls[0]!, media_type: "STORIES" } : { image_url: imageUrls[0]!, caption };
     const box = await call(fetcher, c.token, "POST", `/${c.igUserId}/media`, params);
-    if (!isId(box.id)) throw new MetaError("Réponse Meta inattendue (conteneur Instagram).", true);
+    if (!isId(box.id)) throw new MetaError("Réponse incomplète de Meta : nouvel essai plus tard.", true);
     creation = box.id;
   }
   await waitContainer(fetcher, c.token, creation, wait);
@@ -456,7 +464,7 @@ export async function publishFacebook(
       url: imageUrls[0]!,
       published: "false",
     });
-    if (!isId(photo.id)) throw new MetaError("Réponse Meta inattendue (photo de la story).", true);
+    if (!isId(photo.id)) throw new MetaError("Réponse incomplète de Meta : nouvel essai plus tard.", true);
     const st = await call(fetcher, c.token, "POST", `/${c.pageId}/photo_stories`, { photo_id: photo.id }, true);
     postId = typeof st.post_id === "string" && /^[\d_]{3,60}$/.test(st.post_id) ? st.post_id : photo.id;
   } else if (kind === "carrousel") {
@@ -464,7 +472,7 @@ export async function publishFacebook(
     let i = 0;
     for (const url of imageUrls.slice(0, 10)) {
       const ph = await call(fetcher, c.token, "POST", `/${c.pageId}/photos`, { url, published: "false" });
-      if (!isId(ph.id)) throw new MetaError("Réponse Meta inattendue (photo de la publication).", true);
+      if (!isId(ph.id)) throw new MetaError("Réponse incomplète de Meta : nouvel essai plus tard.", true);
       media[`attached_media[${i++}]`] = JSON.stringify({ media_fbid: ph.id });
     }
     const b = await call(fetcher, c.token, "POST", `/${c.pageId}/feed`, { message: caption, ...media }, true);
@@ -526,7 +534,7 @@ export async function publishInstagramReel(
       caption,
       share_to_feed: "true",
     });
-    if (!isId(box.id)) throw new MetaError("Réponse Meta inattendue (conteneur du reel).", true);
+    if (!isId(box.id)) throw new MetaError("Réponse incomplète de Meta : nouvel essai plus tard.", true);
     creation = box.id;
   }
   for (let i = 0; i < 12; i++) {
@@ -575,6 +583,27 @@ export async function publishFacebookVideo(
     /* idem */
   }
   return { id: b.id, permalink };
+}
+
+/**
+ * Où en est une vidéo envoyée à Facebook (tour 82) : la page rend son identifiant tout de suite, puis la prépare ; la vidéo
+ * peut encore être refusée. Documentation de Meta relue le 27/12/2026, « Video Status » (`video_status` : ready, processing, error)
+ * et « Reels Publishing API » (`processing_phase.error.message`). null : réponse sans état connu.
+ */
+export async function facebookVideoStatus(
+  c: MetaConnection,
+  id: string,
+  fetcher: MetaFetcher = defaultFetcher(),
+): Promise<{ state: "ready" | "processing" | "error"; reason: string | null } | null> {
+  const b = await call(fetcher, c.token, "GET", `/${id}`, { fields: "status" });
+  const s = (b.status ?? {}) as Record<string, unknown>;
+  const state = s.video_status;
+  if (state !== "ready" && state !== "processing" && state !== "error") return null;
+  const phases = [s.uploading_phase, s.processing_phase, s.publishing_phase] as (
+    { error?: { message?: unknown } } | undefined
+  )[];
+  const reason = phases.map((p) => p?.error?.message).find((m): m is string => typeof m === "string" && !!m.trim());
+  return { state, reason: reason?.trim().slice(0, 200) ?? null };
 }
 
 /* ──────────────── Statistiques ──────────────── */
@@ -1138,6 +1167,7 @@ function mockResponse(method: string, url: URL, body: URLSearchParams): { status
     };
   if (method === "GET" && /\/insights$/.test(p))
     return { status: 200, body: { data: [{ name: "post_total_media_view_unique", values: [{ value: 80 }] }] } };
+  if (method === "GET" && fields === "status") return { status: 200, body: { status: { video_status: "ready" } } };
   if (method === "GET" && fields === "permalink")
     return { status: 200, body: { permalink: `https://www.instagram.com/p/test${p.slice(1)}/` } };
   if (method === "GET" && fields === "permalink_url")

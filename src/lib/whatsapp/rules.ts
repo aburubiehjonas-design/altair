@@ -17,8 +17,8 @@ export function waNumber(raw: string | null | undefined, defaultCountry = "33"):
   return v;
 }
 
-/** Lien gratuit pour écrire au restaurant sur WhatsApp. */
-export const waChatUrl = (number: string) => `https://wa.me/${number}`;
+/** Numéro français qui n'est pas un mobile (01 à 05, 08, 09), déjà au format international sans « + ». */
+export const isFrenchLandline = (number: string) => /^33[1-589]/.test(number);
 /** Lien gratuit qui ouvre WhatsApp avec le message prêt (le restaurant choisit ensuite sa chaîne, sa liste ou ses contacts). */
 export const waShareUrl = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`;
 

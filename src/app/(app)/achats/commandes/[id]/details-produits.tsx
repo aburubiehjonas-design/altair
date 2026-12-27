@@ -2,6 +2,7 @@
 import { PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
 import { unitCount } from "@/lib/format/quantite";
 import { Money, formatEUR, formatUnitPrice } from "@/lib/finance";
+import { PRICE_TO_CONFIRM, isUnpriced, unpricedInTotal } from "@/lib/purchasing/unpriced-note";
 import { tableClass } from "@/components/ui/primitives";
 import type { OrderView } from "./view-data";
 
@@ -40,13 +41,13 @@ export function ProduitsCommandes({ v }: { v: OrderView }) {
               {/* Tour 18 (v0.887) : « 4,20 € / kg » sur une ligne (coupé en 3 sur iPad à côté d'un nom long). */}
               <td data-label="Prix HT" className="num text-right whitespace-nowrap">
                 <div className="min-w-0">
-                  {formatUnitPrice(l.line.unitPriceHt)}
+                  {isUnpriced(l.line.unitPriceHt) ? PRICE_TO_CONFIRM : formatUnitPrice(l.line.unitPriceHt)}
                   {/* Audit Achats 21/12 (4 tours) : unité du prix, sinon « 4,14 € » se lit comme le prix du colis commandé. */}
-                  {l.unit && <span className="text-xs text-muted"> / {l.unit}</span>}
+                  {l.unit && !isUnpriced(l.line.unitPriceHt) && <span className="text-xs text-muted"> / {l.unit}</span>}
                 </div>
               </td>
               <td data-label="Montant HT" className="num text-right whitespace-nowrap">
-                {formatEUR(Money.of(l.line.lineHt))}
+                {isUnpriced(l.line.unitPriceHt) ? "—" : formatEUR(Money.of(l.line.lineHt))}
               </td>
               {status === "received" && (
                 <>
@@ -54,7 +55,11 @@ export function ProduitsCommandes({ v }: { v: OrderView }) {
                     {unitCount(l.line.receivedQuantity ?? "0", l.unit)}
                   </td>
                   <td data-label="Livré HT" className="num text-right">
-                    {formatEUR(Money.of(l.line.receivedLineHt ?? "0"))}
+                    {isUnpriced(l.line.unitPriceHt) &&
+                    isUnpriced(l.line.receivedUnitPriceHt ?? "0") &&
+                    !isUnpriced(l.line.receivedQuantity ?? "0")
+                      ? PRICE_TO_CONFIRM
+                      : formatEUR(Money.of(l.line.receivedLineHt ?? "0"))}
                   </td>
                 </>
               )}
@@ -68,6 +73,7 @@ export function ProduitsCommandes({ v }: { v: OrderView }) {
 
 export function TotauxCommande({ v }: { v: OrderView }) {
   const { vat, manager, o, lines } = v;
+  const without = unpricedInTotal(lines.map((l) => l.line.unitPriceHt));
   return (
     <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
       <dt className="text-muted">Produits</dt>
@@ -76,6 +82,11 @@ export function TotauxCommande({ v }: { v: OrderView }) {
       <dd className="num text-right">{formatEUR(Money.of(o.deliveryFeeHt))}</dd>
       <dt className="font-semibold">Total commandé HT</dt>
       <dd className="num text-right font-semibold">{formatEUR(Money.of(o.totalHt))}</dd>
+      {without && (
+        <dd className="col-span-2 text-right text-warning" data-order-unpriced>
+          {without}
+        </dd>
+      )}
       {vat.rates.map((r) => (
         <div key={r.rate} className="contents" data-order-vat={r.label}>
           <dt className="text-muted">

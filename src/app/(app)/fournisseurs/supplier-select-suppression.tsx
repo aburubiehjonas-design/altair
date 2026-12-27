@@ -88,6 +88,31 @@ function EffaceEtGarde({ preview }: { preview: SupplierDeletionPreview }) {
           </p>
         </section>
       )}
+      {preview.totals.drafts + preview.totals.pending > 0 && (
+        <section className="rounded-2xl bg-surface-2 px-4 py-3" data-supplier-delete-open>
+          <p className="font-semibold">Encore en cours</p>
+          <ul className="mt-1 list-disc space-y-1 pl-5 text-muted">
+            {preview.totals.pending > 0 && (
+              <li>
+                {plural(
+                  preview.totals.pending,
+                  "commande attendue : vous pourrez la réceptionner",
+                  "commandes attendues : vous pourrez les réceptionner",
+                )}
+              </li>
+            )}
+            {preview.totals.drafts > 0 && (
+              <li>
+                {plural(
+                  preview.totals.drafts,
+                  "brouillon : il ne pourra plus partir",
+                  "brouillons : ils ne pourront plus partir",
+                )}
+              </li>
+            )}
+          </ul>
+        </section>
+      )}
       <ul className="divide-y divide-border rounded-2xl border border-border" data-supplier-delete-lines>
         {preview.lines.map((l) => (
           <li key={l.id} className="flex items-baseline justify-between gap-3 px-4 py-2.5">

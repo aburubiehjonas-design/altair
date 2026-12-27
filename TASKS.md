@@ -2,6 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.2665.0 : audit 360°, chantier 03, tours 49 à 51 : prix inconnu jamais pris pour 0 € (mercuriales, stock, avoirs, bons), produits sans prix dans Commander, inventaires et écarts (C03-288 à C03-298).
+- [x] Audit 360°, chantier 04 Marketing, tours 52 à 54 (v0.2669) : lien pour réserver dans la newsletter, liens suivis à copier, e-mails aux clients dans le rapport du mois, publicité et WhatsApp plus justes (C04-269 à C04-275).
 - [x] v0.2630.0 : audit 360°, chantier 03, tour 48 : export de la mercuriale sur la fiche du fournisseur, prix à 0 € écartés, délais longs (C03-284 à C03-286).
 - [x] v0.2659.0 (audit 360°, chantier 11, tours 71 à 74) : accessibilité contrôlée sur 786 pages au téléphone et à l'ordinateur (colonnes nommées, titres, fenêtres, contrastes, petites cibles) ; 14 largeurs inhabituelles et v0.2649 contrôlées.
 - [x] v0.2633.0 (audit 360°, chantier 11, tours 67 et 68) : 537 e-mails et 795 notifications relus mot à mot, boutons nommés, « 1er » du mois partout, prix et accords ; plus rien ne dépasse de son cadre à 320 px.
@@ -10,6 +12,7 @@
 - [x] v0.2655.0 : Aide, audit 360°, tours 69 à 74 : relier une tablette en mots simples.
 - [x] v0.2660.0 : Aide, audit 360°, tours 75 à 77 : aide à la connexion, note d'hygiène, salaire minimum.
 - [x] v0.10040.0 : Aide, audit 360°, tours 69 à 74 : relier une tablette en mots simples.
+- [x] v0.2670.0 (audit 360°, chantier 13, tours 98 et 99) : contrôle Xiaohongshu borné (C13-215) ; lots lus en une passe (C13-216).
 - [x] v0.2595.0 (audit 360°, chantier 11, tour 66) : contrats et courriers relus mot à mot (accords, « d' », « qu' », « au »), feuille de présence du mois sur une page avec sa signature.
 - [x] v0.2567.0 : audit 360°, chantier 11, tour 65 : noms accordés avec « de » dans les pages, contrats et e-mails (C11-106) ; écart nul sans signe (C11-107).
 - [x] v0.2592.0 : audit 360°, chantier 03, tour 47 : cinq pages Achats et Stocks plus lisibles au téléphone (C03-279 à C03-283).
@@ -96,6 +99,7 @@
 - [x] Audit 360°, chantier 13, tour 76 (v0.2356.0) : photo de profil et connexions faites ailleurs retirées des archives remises au responsable (C13-186, C13-187).
 - [x] Audit 360°, chantier 13, tour 77 (v0.2357.0) : promesses de confidentialité comparées au code, notes Google effacées avec le compte (C13-188, C13-189).
 - [x] Audit 360°, chantier 13, tour 74 (v0.2347.0) : textes, styles et liens d'un classeur comptés pendant la lecture (C13-176).
+- [x] Audit 360°, chantier 20, tours 47 et 48 (v0.2666.0) : « Modifier » pousse la suite de la phrase et garde gras et italique, filigrane en chinois ou en arabe, « Compresser » garde logos et couleurs, « PDF en Word » garde colonnes, puces et en-têtes pairs et impairs (CA20-106 à CA20-113). Reste : pages en trop dans Word sur 40 des 118 documents d'essai comparés (80 avant), ouverture dans un vrai Microsoft Word.
 - [x] Audit 360°, chantier 20, tour 46 (v0.2607.0) : « PDF en Word » et « PDF en PowerPoint » gardent le texte à sa place, 62 des 70 documents refusés en PowerPoint convertis, « Modifier » garde police et espacement (CA20-95 à CA20-102). Reste : lignes à plusieurs styles et lettres dessinées dans « Modifier », colonne à côté d'un tableau dans Word.
 - [x] Audit 360°, chantier 20, tour 45 (v0.2564.0) : 513 PDF publics passés dans AltairPDF : documents dits illisibles ouverts, « Compresser » sans refus dû aux polices, prix barrés et exposants gardés dans Word (CA20-86 à CA20-93). Reste : colonne écrite à côté du cadre d'un tableau, remise après lui dans Word.
 - [x] Audit 360°, chantier 20, tour 44 (v0.2523.0) : « PDF en PowerPoint » en paragraphes et vrais tableaux, mesures en nombres dans Excel, tableau de plusieurs pages d'un seul tenant (CA20-81 à CA20-83) ; très gros documents convertis sans ralentir le serveur (CA20-84, CA20-85).
@@ -278,6 +282,7 @@
 - [x] Audit 360°, chantier 07, Réglages, tour 53 : motif de la photo de pointage affiché seulement s'il est demandé (C07-131), enregistrement de chaque réglage relu.
 - [x] Audit 360°, chantier 07, Réglages, tours 54 à 56 : réglage commencé gardé quand la page est quittée (C07-132), texte à 200 % au téléphone (C07-133), aide du paraphe (C07-134) ; 12 rôles, session expirée et clavier vérifiés.
 - [x] Audit 360°, chantier 07, Réglages, tours 57 à 59 : mentions de l'employeur fantaisistes refusées (C07-135), réglage changé nommé au journal (C07-136) ; valeurs extrêmes et compte tout neuf vérifiés.
+- [x] Audit 360°, chantier 07, Réglages, tours 60 à 63 : adresse de bouton Google non sûre refusée (C07-137), libellés du journal (C07-138), recherche avec les mots du restaurateur (C07-139), journal limité au réglage changé (C07-140).
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).
@@ -520,6 +525,7 @@
 - [x] Audit 360°, chantier 09, site vitrine, tour 50 (v0.2527) : la sécurité expliquée simplement, fin d'inscription plus claire.
 - [x] Audit 360°, chantier 09, site vitrine, tour 51 (v0.2571) : questions d'urgence et de décision à IA.LTAIR, images de l'application à jour.
 - [x] Audit 360°, chantier 09, site vitrine, tours 52 à 54 (v0.2627) : le prix écrit à côté de l'essai gratuit sur toutes les pages, une phrase fausse sur les frais corrigée, mot de passe oublié plus sûr.
+- [x] Audit 360°, chantier 09, site vitrine, tours 55 et 56 (v0.2673) : bouton d'inscription toujours visible au téléphone, sept images de l'application refaites
 - [x] AltairPDF, audit 360° (v0.903 et v0.924) : caviardage définitif, longs traitements suivis, images, formulaires, notes, PDF vers Excel, lecture, ligne corrigée retirée du fichier. Reste : images d'un objet groupé, photos HEIC et TIFF.
 - [x] AltairPDF, durées et réglages (v0.1041) : vérification et mise en image des scans accélérées, Word de plus de 300 pages, papier gris ou granuleux, mots non trouvés annoncés.
 - [x] AltairPDF, Excel et écritures (v0.1078) : traits des tableaux lus à l'image, relevés espacés, variantes de téléphone, date et montant dans « Caviarder », documents piégés essayés.

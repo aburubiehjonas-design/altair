@@ -53,6 +53,8 @@ export type SearchGroup = {
   weak?: boolean;
   /** Vrai quand la recherche ne fait que commencer un mot courant de la page, ou en contient un. */
   loose?: boolean;
+  /** Ne répond qu'à un mot de la phrase tapée. */
+  partial?: boolean;
   /** Vrai quand le premier résultat porte exactement le titre tapé. */
   exact?: boolean;
   /** Vrai quand la période a été retirée pour trouver ces pages : une réponse à la phrase entière passe devant. */

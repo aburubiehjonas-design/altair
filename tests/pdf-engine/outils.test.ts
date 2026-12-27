@@ -218,7 +218,7 @@ describe("organiser", () => {
     await expect(run("modifier", [f("a.pdf", txt)], { modifs: "[]" })).rejects.toThrow(/Ajoutez/);
     await expect(
       run("modifier", [f("a.pdf", txt)], {
-        modifs: JSON.stringify([{ t: "texte", p: 1, x: 0, y: 0, s: 12, c: "noir", v: "東京" }]),
+        modifs: JSON.stringify([{ t: "texte", p: 1, x: 0, y: 0, s: 12, c: "noir", v: "నమస్తే" }]),
       }),
     ).rejects.toThrow(/police/);
   }, 60_000);
