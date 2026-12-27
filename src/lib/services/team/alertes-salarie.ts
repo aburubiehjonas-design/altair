@@ -3,11 +3,11 @@
  * chantier 16, tours 106 à 108) : un pointage ajouté ou annulé à la main, un compteur corrigé, un congé accepté retiré d'une
  * semaine pas encore publiée.
  */
-import { and, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lte } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { jourParis } from "@/lib/format/date-heure";
-import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { employeesWithAccess, frDay } from "@/lib/services/team/employee-commun";
 import { addDays, mondayOf } from "@/lib/team/planning";
 
@@ -24,22 +24,50 @@ async function accountToTell(tx: Tx, ctx: AccessContext, employeeId: string): Pr
 }
 
 /**
- * Pointage ajouté ou annulé par un responsable : il change les heures payées. Dans la cloche seulement, et une seule alerte
- * quand l'arrivée et le départ du même jour sont repris à la suite (texte identique).
+ * Pointage ajouté ou annulé par un responsable : il change les heures payées. Dans la cloche seulement. Tant que l'alerte du mois
+ * n'est pas lue, un autre jour corrigé s'y ajoute (C16-301) : une semaine reprise à la main faisait sept lignes de suite.
  */
 export async function tellPunchCorrected(tx: Tx, ctx: AccessContext, punch: { employeeId: string; day: string }) {
   const userId = await accountToTell(tx, ctx, punch.employeeId);
   if (!userId) return;
+  const kind = "pointage_corrige",
+    href = `/mon-planning/heures?mois=${punch.day.slice(0, 7)}`,
+    day = frDay(punch.day);
+  const N = schema.notifications;
+  const unread = await tx
+    .select({ body: N.body })
+    .from(N)
+    .where(
+      and(
+        eq(N.organizationId, ctx.organizationId),
+        eq(N.userId, userId),
+        eq(N.kind, kind),
+        eq(N.href, href),
+        isNull(N.readAt),
+      ),
+    );
+  const said = unread.flatMap((n) =>
+    (n.body?.startsWith(DAYS) ? n.body.slice(DAYS.length).split(". ")[0]! : "").split(", "),
+  );
+  // Arrivée et départ du même jour repris à la suite : c'est déjà dit.
+  if (said.includes(day)) return;
+  const days = [...new Set([...said.filter(Boolean), day])].sort();
+  await settleNotifications(tx, ctx.organizationId, { kinds: [kind], href, userIds: [userId] });
   await dispatchNotification(tx, ctx.organizationId, [userId], {
     category: "planning",
-    kind: "pointage_corrige",
-    title: `Pointage du ${frDay(punch.day)} corrigé par votre responsable`,
-    body: "Un pointage a été ajouté ou annulé. Vérifiez vos heures, et parlez-en à votre responsable si elles sont fausses.",
-    href: `/mon-planning/heures?mois=${punch.day.slice(0, 7)}`,
+    kind,
+    title:
+      days.length > 1
+        ? `Pointages de ${days.length} jours corrigés par votre responsable`
+        : `Pointage du ${day} corrigé par votre responsable`,
+    body: `${DAYS}${days.join(", ")}. Vérifiez vos heures, et parlez-en à votre responsable si elles sont fausses.`,
+    href,
     email: false,
     bellOnly: [userId],
   });
 }
+/** Début du texte, suivi des jours : relu pour y ajouter le suivant. */
+const DAYS = "Pointage ajouté ou annulé : ";
 
 const COUNTERS = {
   conges: { category: "absences", kind: "conges_corriges", title: "Votre solde de congés a été corrigé" },

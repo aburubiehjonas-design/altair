@@ -254,6 +254,9 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
           where x.status = 'echec' and x.last_error = ${LISTING_PHOTO_GONE} and ${sameScope(sql`x`)})
       when ${HREF} like '/reputation/reponses%' then exists (
         select 1 from ${schema.reviewAutopublish} x where x.paused_reason is not null and ${sameScope(sql`x`)})
+      when ${N}.title like '%avis à relire :%' then exists (
+        select 1 from ${schema.reviewPublications} x join ${schema.reviews} v on v.id = x.review_id and v.reply_text is null
+          where x.status = 'blocked' and ${sameScope(sql`x`)})
       when ${N}.title like 'Réponses aux avis en attente%' then exists (
         select 1 from ${schema.reviewPublications} x where x.status in ('scheduled', 'failed', 'publishing')
           and x.next_attempt_at is not null and x.last_error is not null and ${sameScope(sql`x`)})
