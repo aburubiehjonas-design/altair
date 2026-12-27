@@ -28,6 +28,7 @@ import { listCleaningRecords } from "@/lib/services/haccp/haccp-nettoyage-releve
 import { listOilChecks } from "@/lib/services/haccp/haccp-huiles";
 import { listProductTemperatures, listTraces } from "@/lib/services/haccp/haccp-trace";
 import { listCoolings } from "@/lib/services/haccp/haccp-cooling";
+import { HISTORY_SUIVIS, isHistorySuivi, suiviHistory } from "@/lib/services/haccp/haccp-history-suivis";
 import { coolingCurveText, coolingSummaryText } from "@/lib/haccp/cooling-text";
 
 export const HISTORY_MODULES = [
@@ -39,6 +40,7 @@ export const HISTORY_MODULES = [
   { code: "huiles", label: "Huiles de friture", search: "Une friteuse" },
   { code: "refroidissement", label: "Refroidissement rapide", search: "Un produit, une méthode" },
   { code: "produit", label: "Températures produit", search: "Un produit" },
+  ...HISTORY_SUIVIS,
 ] as const;
 export type HistoryModule = (typeof HISTORY_MODULES)[number]["code"];
 export const isHistoryModule = (v: string): v is HistoryModule => HISTORY_MODULES.some((m) => m.code === v);
@@ -190,7 +192,7 @@ async function importedHistory(
   dbx: DB,
   max: number,
 ): Promise<HistoryRow[]> {
-  if (module === "refroidissement") return [];
+  if (module === "refroidissement" || isHistorySuivi(module)) return [];
   const rows = (
     await listImportedRecords(ctx, establishmentIds, period, { kind: module, limit: Math.max(MAX_IMPORTED, max) }, dbx)
   ).map(({ r, establishmentName }): HistoryRow => ({
@@ -222,6 +224,7 @@ async function ownHistory(
   max = SCREEN_MAX,
   offset = 0,
 ): Promise<HistoryRow[]> {
+  if (isHistorySuivi(module)) return suiviHistory(ctx, establishmentIds, module, period, dbx, max);
   let rows: HistoryRow[];
   switch (module) {
     case "temperatures":

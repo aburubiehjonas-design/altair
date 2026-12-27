@@ -2262,6 +2262,13 @@
       "when": 1798332839250,
       "tag": "0325_sessions_cloisonnees",
       "breakpoints": true
+    },
+    {
+      "idx": 323,
+      "version": "7",
+      "when": 1798368606138,
+      "tag": "0326_controle_plat_annulable",
+      "breakpoints": true
     }
   ]
 }

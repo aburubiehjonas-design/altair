@@ -37,7 +37,7 @@ export default async function QualitePage({
   const [dishes, checks] = est
     ? await Promise.all([dishTargets(s.ctx), listDishChecks(s.ctx, est.id, from, today)])
     : [[], []];
-  const todayChecks = checks.filter((c) => serviceDay(c.checkedAt) === serviceDay(new Date()));
+  const todayChecks = checks.filter((c) => !c.cancelledAt && serviceDay(c.checkedAt) === serviceDay(new Date()));
   // Plus de fiche active : rien à saisir, mais les contrôles déjà faits restent lisibles (C12-224).
   const saisie = dishes.length > 0 && (canRecord || canTarget);
   return (
@@ -84,7 +84,7 @@ export default async function QualitePage({
           )}
           <div className="min-w-0 space-y-6">
             <RegulariteParPlat checks={checks} />
-            <DerniersControles checks={checks} />
+            <DerniersControles checks={checks} canCancel={hasPermission(s.ctx, "haccp.manage")} />
           </div>
         </div>
       )}
