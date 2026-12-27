@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { chacunSonTour } from "@/lib/files/chacun-son-tour";
+import { withoutInvisible } from "@/lib/web/action-args";
 
 /**
  * Lecture du texte d'un PDF déposé par un utilisateur, dans un processus séparé et borné (audit cyber du 20/12/2026, CX-08).
@@ -269,8 +270,8 @@ async function runBatch(
 function shape(j: Raw, opts: Required<PdfSandboxOptions>): PdfSandboxRead {
   return {
     numPages: typeof j.numPages === "number" ? j.numPages : 0,
-    ...(opts.merged ? { merged: String(j.merged ?? "") } : {}),
-    ...(opts.pages ? { pages: Array.isArray(j.pages) ? j.pages.map(String) : [] } : {}),
+    ...(opts.merged ? { merged: withoutInvisible(String(j.merged ?? "")) } : {}),
+    ...(opts.pages ? { pages: Array.isArray(j.pages) ? j.pages.map((t) => withoutInvisible(String(t))) : [] } : {}),
     ...(opts.items ? { items: Array.isArray(j.items) ? (j.items as PdfTextItem[][]) : [] } : {}),
     ...(opts.attachments
       ? {
@@ -315,4 +316,5 @@ export async function readPdfSandboxed(bytes: Uint8Array, options: PdfSandboxOpt
 
 /** Texte d'une liste d'éléments : une ligne par élément marqué fin de ligne, une ligne vide entre deux pages. */
 export const itemsText = (pages: readonly PdfTextItem[][]): string =>
-  pages.map((items) => items.map((it) => it.str + (it.hasEOL ? "\n" : " ")).join("") + "\n").join("");
+  // Un mot coupable en fin de ligne porte un trait invisible : « Viande ha·chée » n'était pas reconnue (C13-239).
+  withoutInvisible(pages.map((items) => items.map((it) => it.str + (it.hasEOL ? "\n" : " ")).join("") + "\n").join(""));

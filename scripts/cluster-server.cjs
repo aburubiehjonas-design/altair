@@ -7,6 +7,7 @@
  * - Une copie qui s'arrête est relancée (délai croissant) ; SIGTERM arrête proprement toutes les copies.
  * ALTAIR_APP_WORKERS=1 : comportement d'avant (server.js seul, sans processus parent).
  */
+const { AsyncLocalStorage, AsyncResource } = require("node:async_hooks");
 const cluster = require("node:cluster");
 const path = require("node:path");
 
@@ -44,12 +45,88 @@ function stripInternalHeaders(http) {
     return writeHead.call(this, statusCode, ...rest);
   };
 }
-module.exports = { stripInternalHeaders, INTERNAL_HEADERS };
+/**
+ * Chacun ses pages (C13-240) : une même connexion ouvre au plus quelques pages à la fois par copie du serveur, les suivantes
+ * attendent leur tour ici, avant tout calcul. Sans cette file, une seule personne qui ouvre beaucoup de pages lourdes en
+ * même temps occupe la mémoire et les accès à la base de tous les restaurants.
+ * - Lectures et envois comptés à part : l'envoi d'un formulaire peut relire une page du site avant de répondre, il ne doit
+ *   jamais attendre une place qu'il occupe lui-même.
+ * - Les pages préparées à l'avance par le navigateur passent après celle que la personne vient de demander.
+ * - Une demande en attente dont la page a été fermée est oubliée sans être calculée.
+ * - Une page fermée en plein calcul garde sa place tant que ses lectures de la base continuent (src/lib/db/travail-demande.ts) :
+ *   le serveur finit ce qu'il a commencé, et recharger sans cesse ne doit pas empiler les calculs.
+ * - Visiteur sans connexion et fichiers fixes : non comptés.
+ */
+const REGLES = {
+  places: { lecture: 2, envoi: 6 },
+  attente: 60,
+  /** Page abandonnée : place rendue après `calme` ms sans lecture de la base, et de toute façon après `auPlus` ms. */
+  abandon: { calme: 250, auPlus: 60_000 },
+};
+const COOKIE_CONNEXION = /(?:^|;\s*)(?:__Host-)?altair_(?:session|tablet)=([^;]+)/;
+function chacunSesPages(http, { places, attente, abandon } = REGLES) {
+  /** Par connexion et par sorte : demandes en cours, demandes en attente. */
+  const files = new Map();
+  const suivi = (globalThis.altairDemande ??= new AsyncLocalStorage());
+  const emit = http.Server.prototype.emit;
+  http.Server.prototype.emit = function (event, req, res, ...rest) {
+    const passer = () => emit.call(this, event, req, res, ...rest);
+    if (event !== "request" || req.url.startsWith("/_next/static/")) return passer();
+    const connexion = COOKIE_CONNEXION.exec(req.headers.cookie ?? "")?.[1];
+    if (!connexion) return passer();
+    const sorte = req.method === "GET" || req.method === "HEAD" ? "lecture" : "envoi";
+    const cle = `${sorte} ${connexion}`;
+    let file = files.get(cle);
+    if (!file) files.set(cle, (file = { enCours: 0, enAttente: [] }));
+
+    const liberer = () => {
+      file.enCours--;
+      const pressee = file.enAttente.findIndex((d) => !d.preparee);
+      const [suivante] = file.enAttente.splice(Math.max(0, pressee), 1);
+      if (suivante) suivante.servir();
+      else if (!file.enCours) files.delete(cle);
+    };
+    const abandonner = (travail) => {
+      const limite = Date.now() + abandon.auPlus;
+      travail.dernier = Math.max(travail.dernier, Date.now());
+      const verifier = setInterval(() => {
+        const calculee = travail.enCours > 0 || Date.now() - travail.dernier < abandon.calme;
+        if (calculee && Date.now() < limite) return;
+        clearInterval(verifier);
+        liberer();
+      }, abandon.calme / 5);
+      verifier.unref();
+    };
+    // Une demande servie plus tard l'est dans son propre contexte, jamais dans celui de la demande qui lui cède la place.
+    const servir = AsyncResource.bind(() => {
+      file.enCours++;
+      const travail = { enCours: 0, dernier: 0 };
+      res.once("close", () => (res.writableFinished ? liberer() : abandonner(travail)));
+      suivi.run(travail, passer);
+    });
+
+    if (file.enCours < places[sorte]) servir();
+    else if (file.enAttente.length >= attente) {
+      res.writeHead(429, { "content-type": "text/plain; charset=utf-8", "retry-after": "5", connection: "close" });
+      res.end("Trop de pages ouvertes en même temps. Réessayez dans quelques secondes.");
+    } else {
+      const demande = { servir, preparee: "next-router-prefetch" in req.headers };
+      file.enAttente.push(demande);
+      res.once("close", () => {
+        const i = file.enAttente.indexOf(demande);
+        if (i >= 0) file.enAttente.splice(i, 1);
+      });
+    }
+    return true;
+  };
+}
+module.exports = { stripInternalHeaders, INTERNAL_HEADERS, chacunSesPages };
 
 if (require.main !== module) {
   // Chargé par un test : rien ne démarre.
 } else if (n === 1 || !cluster.isPrimary) {
   stripInternalHeaders(require("node:http"));
+  chacunSesPages(require("node:http"));
   require(path.join(__dirname, "server.js"));
 } else {
   // Mémoire des objets de courte durée doublée (16 → 32 Mo, audit vitesse 360°, lot 7) : une page en crée beaucoup, le

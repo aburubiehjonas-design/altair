@@ -1,5 +1,6 @@
 # Feuille de route
 
+**27/12/2026 (v0.13740.0)** : Cybersécurité, tours 127 à 129 : chaque personne passe quelques pages à la fois pour laisser le site aux autres, caractères invisibles retirés des fichiers importés.
 **27/12/2026 (v0.2843)** : Marketing, tours 75 à 77 : allergie écrite par le client mise en rouge, jour de fermeture dit dans la liste des réservations, effacement d'un client encore attendu.
 **27/12/2026 (v0.2850.0)** : Aide, audit 360°, tours 102 à 104 : gestes d'hygiène, de stocks et de recettes rejoués au téléphone, onze guides complétés, nouveautés 0.2796 à 0.2819 ajoutées, 59 questions nouvelles.
 
