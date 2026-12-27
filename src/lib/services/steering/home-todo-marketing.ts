@@ -14,6 +14,8 @@ import { brokenPublishedReplies } from "@/lib/services/marketing/avis-auto-ancie
 import { unsentCampaigns } from "@/lib/services/marketing/newsletter-renvoi";
 import { failedByPage, failedPosts, postsToApprove } from "@/lib/services/marketing/social-suivi";
 import { listGroupBookings } from "@/lib/services/marketing/group-bookings";
+import { acceptedNotBooked } from "@/lib/services/marketing/commercial";
+import { leadHref } from "@/lib/commercial/rules";
 import { listXhsPosts } from "@/lib/services/marketing/xiaohongshu";
 import { waitingCustomers } from "@/lib/services/reservations/reservations-google";
 import {
@@ -70,7 +72,7 @@ export function marketingEnAttente({ ctx, packs, now, today, ests, where, can, j
     for (const e of ests)
       jobs.push(
         safe("marketing", "en-attente", async () => {
-          const [failed, toApprove, broken, club, xhs, news, wait, unsent, closed] = await Promise.all([
+          const [failed, toApprove, broken, club, xhs, news, wait, unsent, closed, toBook] = await Promise.all([
             publish ? failedPosts(ctx, e.id, now) : [],
             publish ? postsToApprove(ctx, e.id, now) : [],
             reply ? brokenPublishedReplies(ctx, e.id) : [],
@@ -80,6 +82,7 @@ export function marketingEnAttente({ ctx, packs, now, today, ests, where, can, j
             answer ? waitingCustomers(ctx, e.id, today) : null,
             publish ? unsentCampaigns(ctx, e.id, now) : [],
             answer && can("reservations.manage") ? bookingsWhileClosed(ctx, e.id, today) : null,
+            groups && can("quotes.view") ? acceptedNotBooked(ctx, e.id, now) : [],
           ]);
           const groupDays = (club?.items ?? []).filter((g) => g.state !== "annulee").map((g) => g.day);
           const shut = groupDays.length ? await closedAmong(ctx, e.id, today, groupDays) : null;
@@ -94,6 +97,11 @@ export function marketingEnAttente({ ctx, packs, now, today, ests, where, can, j
               newsToApprove: news.filter((p) => p.status === "brouillon"),
               waiting: wait && { ...wait, href: reservationNoticeHref(e.id, wait.firstDay ?? today) },
               whileClosed: closed && { ...closed, href: reservationNoticeHref(e.id, closed.firstDay ?? today) },
+              toBook: {
+                count: toBook.length,
+                firstDay: toBook[0]?.eventDate ?? null,
+                href: toBook[0] ? leadHref(e.id, toBook[0].id) : `/groupes?e=${e.id}`,
+              },
               groupsClosed: { count: lost.length, firstDay: lost[0] ?? null, href: `/groupes?e=${e.id}` },
               groups: club?.stats.toValidate ?? 0,
               xhs: xhs?.waiting.filter((p) => p.status === "a_valider" && p.scheduledAt >= now).length ?? 0,

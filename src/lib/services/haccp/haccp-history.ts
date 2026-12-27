@@ -3,6 +3,7 @@
  * d'une période, quel que soit le module. Lecture seule, droits haccp.view ; s'appuie sur les listes existantes
  * (filtrage organisation et établissements déjà fait par chacune).
  */
+import { minutesEntamees } from "@/lib/haccp/service-time";
 import { lotPattern, normalizeLot } from "@/lib/haccp/lot-number";
 import type { Period } from "@/lib/finance";
 import { type AccessContext } from "@/lib/auth/permissions";
@@ -15,12 +16,13 @@ import {
   productTempKindLabel,
   traceUsageLabel,
 } from "@/lib/haccp/rules";
-import { decisionLabel, receptionProblemText } from "@/lib/services/haccp/haccp-livraisons";
+import { decisionLabel, receptionDetailText, receptionProblemText } from "@/lib/services/haccp/haccp-livraisons";
 import { listEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { listReadings, readingCounts } from "@/lib/services/haccp/haccp-temperatures";
 import { listReceptionControls, receptionLinesFor } from "@/lib/services/haccp/haccp-livraisons-lecture";
 import { pageDemandee } from "@/lib/format/pagination";
 import { pluriel } from "@/lib/format/pluriel";
+import { jourSeul } from "@/lib/format/date-heure";
 import { trouve, trouveMots } from "@/lib/format/sans-accent";
 import { listImportedRecords } from "@/lib/services/haccp/haccp-import";
 import { listChecklistRuns } from "@/lib/services/haccp/haccp-listes-controle";
@@ -29,6 +31,7 @@ import { listOilChecks } from "@/lib/services/haccp/haccp-huiles";
 import { listProductTemperatures, listTraces } from "@/lib/services/haccp/haccp-trace";
 import { listCoolings } from "@/lib/services/haccp/haccp-cooling";
 import { HISTORY_SUIVIS, isHistorySuivi, suiviHistory } from "@/lib/services/haccp/haccp-history-suivis";
+import { entryNote } from "@/lib/haccp/offline-time";
 import { coolingCurveText, coolingSummaryText } from "@/lib/haccp/cooling-text";
 
 export const HISTORY_MODULES = [
@@ -63,6 +66,10 @@ export type HistoryRow = {
   /** Ligne reprise d'un autre logiciel (jamais saisie dans ALTAIR) et faux si le fichier ne donne pas l'heure. */
   imported?: boolean;
   hasTime?: boolean;
+  /** Détail affiché et exporté, températures comprises (C01-365) ; la recherche lit `detail`, sinon « 12 » trouverait 12 °C. */
+  shownDetail?: string;
+  /** Saisi hors ligne ou reçu en retard (C01-364) : le dossier du contrôleur le disait, le journal non. */
+  late?: string | null;
 };
 
 /** La même recherche est faite sur chaque ligne : son motif n'est préparé qu'une fois (C13-216). */
@@ -214,6 +221,9 @@ async function importedHistory(
   return rows.filter((r) => matchesSearch(r, q));
 }
 
+/** Qui a commencé et, si c'est un collègue, qui a pris la mesure de fin. */
+const startedAndEnded = (by: string, endBy: string | null) => (endBy && endBy !== by ? `${by}, fin : ${endBy}` : by);
+
 async function ownHistory(
   ctx: AccessContext,
   establishmentIds: string[],
@@ -247,6 +257,7 @@ async function ownHistory(
         action: r.correctiveAction,
         comment: r.comment,
         by: by ?? "Donnée manquante",
+        late: entryNote(r.readAt, r.createdAt, r.enteredOffline),
         cancelledAt: r.cancelledAt,
         cancelReason: r.cancelReason,
       }));
@@ -257,6 +268,7 @@ async function ownHistory(
       return list.map((t) => ({
         id: t.id,
         at: t.takenAt,
+        hasTime: !jourSeul(t.takenAt),
         establishmentName: t.establishmentName,
         item: t.productionName ? `${t.productLabel} → ${t.productionName}` : t.productLabel,
         detail: [traceUsageLabel(t.usage), t.lotNumber ? `lot ${t.lotNumber}` : null, t.brand, t.supplierName]
@@ -286,6 +298,7 @@ async function ownHistory(
             .join(" · "),
           value: decisionLabel(c.decision),
           conform: c.conform,
+          shownDetail: receptionDetailText(c, lines),
           problem: receptionProblemText(c, lines),
           action: c.correctiveAction,
           comment: c.comment,
@@ -300,6 +313,7 @@ async function ownHistory(
         ({ record: r, task, frequency, zone, establishmentName, by }) => ({
           id: r.id,
           at: r.doneAt,
+          late: entryNote(r.doneAt, r.createdAt),
           establishmentName,
           item: `${zone} › ${task}`,
           detail: cleaningFrequencyLabel(frequency),
@@ -318,6 +332,7 @@ async function ownHistory(
         ({ run: r, establishmentName, by }) => ({
           id: r.id,
           at: r.doneAt,
+          late: entryNote(r.doneAt, r.createdAt),
           establishmentName,
           item: r.templateName,
           detail: [
@@ -354,6 +369,7 @@ async function ownHistory(
         ({ check: c, fryer, establishmentName, by }) => ({
           id: c.id,
           at: c.checkedAt,
+          late: entryNote(c.checkedAt, c.createdAt),
           establishmentName,
           item: fryer,
           detail: oilCheckKindLabel(c.kind),
@@ -374,7 +390,7 @@ async function ownHistory(
       break;
     case "refroidissement":
       rows = (await listCoolings(ctx, establishmentIds, period, { limit: max }, dbx)).map(
-        ({ row: p, curve, establishmentName, by }) => ({
+        ({ row: p, curve, establishmentName, by, endBy }) => ({
           id: p.id,
           at: p.startAt,
           establishmentName,
@@ -384,7 +400,7 @@ async function ownHistory(
           conform: p.conform,
           action: p.correctiveAction,
           comment: p.comment,
-          by,
+          by: startedAndEnded(by, endBy),
           cancelledAt: p.cancelledAt,
           cancelReason: p.cancelReason,
         }),
@@ -399,7 +415,7 @@ async function ownHistory(
           { limit: max, excludeKind: "refroidissement" },
           dbx,
         )
-      ).map(({ row: p, establishmentName, by }) => ({
+      ).map(({ row: p, establishmentName, by, endBy }) => ({
         id: p.id,
         at: p.startAt,
         establishmentName,
@@ -408,7 +424,7 @@ async function ownHistory(
         value: [
           formatTemperature(p.startTemp),
           p.endTemp !== null
-            ? formatTemperature(p.endTemp)
+            ? `${formatTemperature(p.endTemp)}${p.endAt ? ` en ${minutesEntamees(p.startAt, p.endAt)} min` : ""}`
             : p.status === "en_cours" && !p.cancelledAt
               ? "en cours"
               : null,
@@ -418,7 +434,7 @@ async function ownHistory(
         conform: p.conform,
         action: p.correctiveAction,
         comment: p.comment,
-        by,
+        by: startedAndEnded(by, endBy),
         cancelledAt: p.cancelledAt,
         cancelReason: p.cancelReason,
       }));
