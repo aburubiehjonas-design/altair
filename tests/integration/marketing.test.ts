@@ -131,10 +131,10 @@ describe("campagnes e-mail", () => {
     ]);
     // La liste dit où en est l'envoi, comme la page de la campagne (C04-262).
     const sending = async () => (await listCampaigns(A.ctx, "all")).find((x) => x.id === c!.id)!.delivery;
-    expect(await sending()).toEqual({ pending: 3, failed: 0 });
+    expect(await sending()).toEqual({ pending: 3, failed: 0, resendable: 0 });
     await db.update(schema.emailOutbox).set({ status: "echec" }).where(eq(schema.emailOutbox.id, mails[0]!.id));
-    expect(await sending()).toEqual({ pending: 2, failed: 1 });
-    expect((await getCampaign(A.ctx, c!.id, TODAY)).delivery).toEqual({ pending: 2, failed: 1 });
+    expect(await sending()).toEqual({ pending: 2, failed: 1, resendable: 1 });
+    expect((await getCampaign(A.ctx, c!.id, TODAY)).delivery).toEqual({ pending: 2, failed: 1, resendable: 1 });
     const lea = mails.find((m) => m.toEmail === "lea.test@example.com")!;
     expect(lea.subject).toBe("Léa, notre carte d'hiver");
     expect(mails.find((m) => m.toEmail === "anniv.test@example.com")!.text.startsWith("Bonjour,")).toBe(true);

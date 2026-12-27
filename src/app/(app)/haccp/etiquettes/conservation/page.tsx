@@ -1,4 +1,4 @@
-import { sansAccent } from "@/lib/format/sans-accent";
+import { trouveMots } from "@/lib/format/sans-accent";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
@@ -23,7 +23,7 @@ export default async function ShelfLifePage({
   const canManage = hasPermission(s.ctx, "haccp.manage");
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 60) : "";
   const data = await shelfLifeSettings(s.ctx);
-  const match = (n: string) => !q || sansAccent(n).includes(sansAccent(q));
+  const match = (n: string) => trouveMots(n, q);
   const recipes = data.recipes.filter((r) => match(r.name)),
     items = data.items.filter((i) => match(i.name));
   // En cuisine (lecture seule), les durées renseignées d'abord : elles se perdaient parmi des centaines de « Donnée manquante ».
