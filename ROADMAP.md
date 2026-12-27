@@ -1,6 +1,6 @@
 # Feuille de route
 
-**27/12/2026 (v0.13360.0)** : Aide, audit 360°, tours 105 à 107 : dernier bouton de chaque geste écrit (bulletins de paie, facture client, commande groupée, accès d'un salarié…), une trentaine de guides corrigés, 61 questions nouvelles.
+**27/12/2026 (v0.2861.0)** : Aide, audit 360°, tours 105 à 107 : dernier bouton de chaque geste écrit (bulletins de paie, facture client, commande groupée, accès d'un salarié…), une trentaine de guides corrigés, 61 questions nouvelles.
 
 **27/12/2026 (v0.13220.0)** : Aide, audit 360°, tours 102 à 104 : gestes d'hygiène, de stocks et de recettes rejoués au téléphone, onze guides complétés, nouveautés 0.2796 à 0.2819 ajoutées, 59 questions nouvelles.
 
