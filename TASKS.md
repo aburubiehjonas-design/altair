@@ -303,6 +303,7 @@
 - [x] Audit 360°, chantier 07, Réglages, tours 60 à 63 : adresse de bouton Google non sûre refusée (C07-137), libellés du journal (C07-138), recherche avec les mots du restaurateur (C07-139), journal limité au réglage changé (C07-140).
 - [x] Audit 360°, chantier 07, Réglages, tours 64 à 66 : retour de « Fermer le compte » (C07-141), journal plus court (C07-142), droits d'un membre repliés par module (C07-143).
 - [x] Audit 360°, chantier 07, Réglages, tours 67 à 69 : suppression bloquée (C07-144), liste des membres au téléphone (C07-145), signature en deux colonnes (C07-146), « Détail » du journal (C07-147), droits nommés au journal (C07-148).
+- [x] Audit 360°, chantier 07, Réglages, tours 70 à 72 : une ligne par restaurant dans les réglages Ventes (C07-149) et Achats (C07-150), Horaires types (C07-151) et réponses aux avis (C07-152) plus courts.
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).
