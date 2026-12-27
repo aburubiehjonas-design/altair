@@ -284,6 +284,9 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
     "exercice evacuation",
     "eclairage de securite",
     "desenfumage",
+    "travaux",
+    "consignes incendie",
+    "qui dirige l'evacuation",
   ],
   "/administratif/pannes": [
     "panne",
