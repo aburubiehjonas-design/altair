@@ -76,15 +76,15 @@ export function absenceDays(days: readonly { date: string; part: string }[]): st
     const l = [...mine].filter((d) => !whole.has(d) && !other.has(d)).sort();
     return l.length ? [`${label} seulement le ${l.map((d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`).join(", ")}`] : [];
   };
-  return [
-    absenceRanges(days.map((d) => d.date)),
-    ...only(morning, afternoon, "matin"),
-    ...only(afternoon, morning, "après-midi"),
-  ].join(", ");
+  const ranges = absenceRanges(days.map((d) => d.date));
+  // Une seule moitié pour tous les jours : inutile de les redire.
+  if (!whole.size && !afternoon.size && morning.size) return `${ranges}, matin`;
+  if (!whole.size && !morning.size && afternoon.size) return `${ranges}, après-midi`;
+  return [ranges, ...only(morning, afternoon, "matin"), ...only(afternoon, morning, "après-midi")].join(", ");
 }
 /** Absences telles qu'elles étaient écrites avant C02-244, sans la moitié de journée. */
 const sansDemiJournee = (v: string) =>
-  v.replace(/, (?:matin|après-midi) seulement le \d\d\/\d\d(?:, \d\d\/\d\d)*/g, "");
+  v.replace(/, (?:matin|après-midi)(?: seulement le \d\d\/\d\d(?:, \d\d\/\d\d)*)?(?=[,)])/g, "");
 
 /** Une valeur vide s'affiche « — » et ne compte pas comme une variable. */
 export const EMPTY = "";

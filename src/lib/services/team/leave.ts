@@ -3,9 +3,9 @@
  * heures validées ou pointées). Les reprises de solde sont un secours, motivées et journalisées.
  * Direction : team.view (lecture), team.manage (réglages, reprises). Salarié : self.view, sa propre fiche seulement.
  */
-import { seesAbsenceReason, withVisibleKinds } from "@/lib/team/absence-privacy";
+import { HIDDEN_ABSENCE, seesAbsenceReason, withVisibleKinds } from "@/lib/team/absence-privacy";
 import { trouve } from "@/lib/format/sans-accent";
-import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lte, notInArray } from "drizzle-orm";
 import { z } from "zod";
 import { LectureParPortee } from "@/lib/cache/empreinte";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -335,6 +335,9 @@ const hideSick = (ctx: AccessContext, row: LeaveRow): LeaveRow => {
 };
 
 /** Détail d'un salarié : périodes, mois crédités, CP posés, reprises, semaines créditées en repos. */
+/** Absences qui bougent un compteur ou l'acquisition, montrées dans le détail des compteurs. */
+const COUNTED_LEAVES: ReadonlySet<string> = new Set(["conge_paye", "recuperation", "sans_solde", "maladie"]);
+
 export async function leaveDetail(
   ctx: AccessContext,
   employeeId: string,
@@ -359,7 +362,8 @@ export async function leaveDetail(
         and(
           eq(schema.planningAbsences.organizationId, ctx.organizationId),
           eq(schema.planningAbsences.employeeId, e.id),
-          inArray(schema.planningAbsences.kind, ["conge_paye", "recuperation", "sans_solde", "maladie"]),
+          // Toutes les absences (C02-245) : un accident ou un congé de maternité manquait sur la fiche du salarié.
+          notInArray(schema.planningAbsences.kind, ["repos_hebdo", "indisponibilite"]),
           gte(schema.planningAbsences.date, addDays(periodStartOf(today), -365)),
         ),
       )
@@ -401,7 +405,11 @@ export async function leaveDetail(
   return {
     row: hideSick(ctx, row!),
     today,
-    leaves: withVisibleKinds(ctx, leaves),
+    // Motif caché : tout est « compté », sinon la liste désignerait les arrêts maladie par élimination.
+    leaves: withVisibleKinds(ctx, leaves).map((a) => ({
+      ...a,
+      counted: COUNTED_LEAVES.has(a.kind) || (a.kind as string) === HIDDEN_ABSENCE,
+    })),
     adjustments,
     holidays: holidays.get(e.id) ?? null,
     night,

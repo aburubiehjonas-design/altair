@@ -46,6 +46,7 @@ describe("fin de mois : comparaison avec la version envoyée", () => {
     const v = (absences: string) => [row("a", "Eva", { absences })];
     const morning = "CP 1,5 j (du 09/12 au 10/12, matin seulement le 10/12) · RTT 1 j (le 15/12)";
     expect(diffVariables(v("RTT 1 j (le 15/12) · CP 1,5 j (du 09/12 au 10/12)"), v(morning), true)).toEqual([]);
+    expect(diffVariables(v("CP 0,5 j (le 09/12)"), v("CP 0,5 j (le 09/12, matin)"), true)).toEqual([]);
     expect(diffVariables(v(morning), v(morning.replace("matin", "après-midi")), true)).toHaveLength(1);
     expect(diffVariables(v("CP 2 j (du 09/12 au 10/12) · RTT 1 j (le 15/12)"), v(morning), true)).toHaveLength(1);
   });

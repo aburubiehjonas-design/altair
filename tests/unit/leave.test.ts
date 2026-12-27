@@ -297,9 +297,7 @@ describe("absences de la fin de mois en plages de dates (v0.542, RH-04)", () => 
   it("demi-journée seule : le jour et la moitié sont dits (C02-244)", () => {
     const d = (date: string, part = "journee") => ({ date: `2026-12-${date}`, part });
     expect(absenceDays([d("09"), d("10", "matin")])).toBe("du 09/12 au 10/12, matin seulement le 10/12");
-    expect(absenceDays([d("02", "apres_midi"), d("04", "apres_midi")])).toBe(
-      "le 02/12, le 04/12, après-midi seulement le 02/12, 04/12",
-    );
+    expect(absenceDays([d("02", "apres_midi"), d("04", "apres_midi")])).toBe("le 02/12, le 04/12, après-midi");
     expect(absenceDays([d("10", "matin"), d("10", "apres_midi")])).toBe("le 10/12");
   });
 });
