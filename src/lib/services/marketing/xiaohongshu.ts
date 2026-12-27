@@ -17,7 +17,13 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { shownHours } from "@/lib/seo/consistency";
 import { googleListingWeek } from "@/lib/services/marketing/seo";
 import { mentionsAlcohol } from "@/lib/marketing/alcohol";
-import { closedDays, PHOTO_REMOVED, photoRemoved, menuDrinks } from "@/lib/services/marketing/post-facts";
+import {
+  closedDays,
+  dishStillServed,
+  PHOTO_REMOVED,
+  photoRemoved,
+  menuDrinks,
+} from "@/lib/services/marketing/post-facts";
 import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
@@ -373,6 +379,7 @@ async function photoQueue(organizationId: string, establishmentId: string, limit
         eq(M.organizationId, organizationId),
         isNull(M.archivedAt),
         ne(M.source, "produit"),
+        dishStillServed,
         inArray(M.mime, PHOTO_MIMES),
         or(isNull(M.establishmentId), eq(M.establishmentId, establishmentId)),
       ),
