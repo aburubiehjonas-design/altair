@@ -38,6 +38,8 @@ import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { connexionInchangee, recordSyncRun, retryPending } from "@/lib/services/core/sync-journal";
+import { dayMonth } from "@/lib/home/todo";
+import { closedAmong } from "@/lib/services/reservations/reservations-fermetures";
 import { membersWith } from "@/lib/services/core/notification-commun";
 import { notify } from "@/lib/services/core/feedback";
 import { logged } from "@/lib/fallback";
@@ -720,8 +722,23 @@ async function announceGroups(
         publicConfig: sql`coalesce(${IC.publicConfig}, '{}'::jsonb) || ${JSON.stringify({ [ANNONCE]: now.toISOString() })}::jsonb`,
       })
       .where(eq(IC.id, c.id));
-    const alert = groupAlert([...late, ...events], todayParis(now));
+    const all = [...late, ...events],
+      today = todayParis(now);
+    const alert = groupAlert(all, today);
     if (!alert) return;
+    // Groupe reçu pendant des congés ou des travaux notés : dit dans l'alerte, pas seulement sur la page (C04-349).
+    const coming = all.filter((e) => e.group.state !== "annulee").map((e) => e.group.day);
+    const shut = hasPermission(ctx, "reservations.view")
+      ? await closedAmong(ctx, establishmentId, today, coming, tx)
+      : new Set<string>();
+    const warning = !shut.size
+      ? ""
+      : alert.groupId
+        ? " Le restaurant est noté fermé ce jour-là : prévenez le Club."
+        : ` Restaurant noté fermé ${[...shut]
+            .sort()
+            .map((d) => `le ${dayMonth(d)}`)
+            .join(", ")} : prévenez le Club.`;
     const to = await membersWith(
       tx,
       ctx.organizationId,
@@ -732,7 +749,7 @@ async function announceGroups(
     await notify(tx, ctx.organizationId, to, {
       kind: "groupe_club",
       title: alert.title,
-      body: alert.body,
+      body: `${alert.body}${warning}`,
       href: alert.groupId ? `/groupes/${alert.groupId}` : `/groupes?e=${establishmentId}`,
       establishmentId,
     });

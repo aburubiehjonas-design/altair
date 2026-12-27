@@ -12,7 +12,6 @@ import { DAYS, DAY_LABELS } from "@/lib/google/fiche-edit";
 import { slotLabel } from "@/lib/seo/opening-ld";
 import { LINK_KEYS, kitchenWords } from "@/lib/seo/rules";
 import { placeName } from "@/lib/google-posts/rules";
-import { siteUrl } from "@/lib/site/url";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +39,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const what = `${restaurant}${where}`;
   const description = clip(
     r.description ??
-      `${r.name}, restaurant${where}${kitchen && `, ${kitchen}`} : carte, horaires, adresse${r.bookingToken ? " et réservation en ligne" : ""}.`,
+      `${r.name}, restaurant${where}${kitchen && `, ${kitchen}`} : carte, horaires, adresse${r.bookingUrl ? " et réservation en ligne" : ""}.`,
   );
   const url = publicRestaurantUrl(r.slug);
   return {
@@ -60,14 +59,10 @@ export default async function RestaurantPage({ params }: Props) {
   const { slug } = await params;
   const r = await publicRestaurantPage(slug);
   if (!r) notFound();
-  const base = siteUrl();
   const menuUrl = r.menuUrl;
-  const bookingUrl = r.bookingToken ? `${base}/reserver/${r.bookingToken}` : null;
+  const { bookingUrl } = r;
   const address = [r.addressLine, [r.postalCode, r.city].filter(Boolean).join(" ")].filter(Boolean).join(", ");
-  const ld = publicRestaurantLd(
-    { ...r, bookingUrl, menuUrl, links: r.links.map(([, u]) => u) },
-    publicRestaurantUrl(r.slug),
-  );
+  const ld = publicRestaurantLd({ ...r, menuUrl, links: r.links.map(([, u]) => u) }, publicRestaurantUrl(r.slug));
   const hasHours = !!r.hours && DAYS.some((d) => r.hours![d].length > 0);
   // Au doigt : 44 px de haut (« Allergènes » n'en faisait que 17).
   const lien =

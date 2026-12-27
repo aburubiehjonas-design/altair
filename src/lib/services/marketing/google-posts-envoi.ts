@@ -19,7 +19,7 @@ import { findForbiddenWords } from "@/lib/reputation/rules";
 import { parisDay } from "@/lib/social/rules";
 import { writeAudit } from "@/lib/services/core/audit";
 import { automationState } from "@/lib/services/steering/automation-state";
-import { noLongerTrue, PHOTO_REMOVED } from "@/lib/services/marketing/post-facts";
+import { DISH_RETIRED, noLongerTrue, PHOTO_REMOVED } from "@/lib/services/marketing/post-facts";
 import {
   googleConfigured,
   isConnected,
@@ -446,7 +446,7 @@ async function publishOne(
           action: "google_post.unapproved",
           entityType: "google_post",
           entityId: p.id,
-          after: { reason: why === PHOTO_REMOVED ? "photo" : "calendar" },
+          after: { reason: why === PHOTO_REMOVED ? "photo" : why === DISH_RETIRED ? "dish" : "calendar" },
         });
         await alert(
           tx,

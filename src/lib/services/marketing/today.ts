@@ -12,6 +12,8 @@ import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { addDaysIso } from "@/lib/reputation/fiche";
 import { leadHref } from "@/lib/commercial/rules";
+import { acceptedNotBooked } from "@/lib/services/marketing/commercial";
+import { getOnlineSettings, isPublicBookingOpen } from "@/lib/services/reservations/online-booking";
 import { pluriel } from "@/lib/format/pluriel";
 import { reservationNoticeHref } from "@/lib/reservations/links";
 import { waitingCustomers } from "@/lib/services/reservations/reservations-google";
@@ -33,7 +35,12 @@ import { needsPerson } from "@/lib/services/marketing/reputation";
 import { listGroupBookings } from "@/lib/services/marketing/group-bookings";
 import { dateFr } from "@/lib/format/premier-du-mois";
 import { closingSoon } from "@/lib/services/marketing/post-facts";
-import { closedElsewhere } from "@/lib/services/reservations/reservations-fermetures";
+import {
+  bookingsWhileClosed,
+  closedAmong,
+  closedElsewhere,
+  closedWeekdaysBookable,
+} from "@/lib/services/reservations/reservations-fermetures";
 import { groupShortfalls } from "@/lib/services/reservations/reservations-groupes";
 import { adsRunning, pausedAutomatics, xhsWaiting } from "@/lib/services/marketing/a-reprendre";
 import { getMetaStatus } from "@/lib/services/marketing/social-connexion";
@@ -113,6 +120,64 @@ async function xhsAlerts(ctx: AccessContext, establishmentId: string, now: Date,
   return out;
 }
 
+/**
+ * Réservations et groupes que l'accueil du site signalait déjà et que l'appli MARKETING taisait (C04-347) : clients ou groupes
+ * attendus un jour de congés, groupe accepté noté nulle part, page de réservation coupée ou ouverte un jour fermé d'habitude.
+ */
+async function bookingAlerts(
+  ctx: AccessContext,
+  establishmentId: string,
+  today: string,
+  now: Date,
+  dbx: DB,
+): Promise<TodayAlert[]> {
+  const out: TodayAlert[] = [];
+  const online = await getOnlineSettings(ctx, establishmentId, dbx);
+  const open = online.enabled && !!online.token && (await isPublicBookingOpen(online.token, dbx));
+  if (online.enabled && online.token && !open && hasPermission(ctx, "reservations.settings"))
+    out.push({
+      tone: "danger",
+      text: "Page de réservation coupée : vos clients ne peuvent plus réserver en ligne.",
+      href: `/reservations-google?e=${establishmentId}`,
+    });
+  if (!hasPermission(ctx, "reservations.manage")) return out;
+  const { count, firstDay } = await bookingsWhileClosed(ctx, establishmentId, today, dbx);
+  if (firstDay)
+    out.push({
+      tone: "danger",
+      text: `${pluriel(count, "réservation")} un jour de fermeture, ${count > 1 ? "la première " : ""}le ${frDay(firstDay)} : ${count > 1 ? "prévenez ces clients" : "prévenez le client"}.`,
+      href: reservationNoticeHref(establishmentId, firstDay),
+    });
+  const groupDays = (await listGroupBookings(ctx, establishmentId, today, dbx)).items
+    .flatMap((i) => (i.state === "annulee" ? [] : [i.day]))
+    .sort();
+  const shut = await closedAmong(ctx, establishmentId, today, groupDays, dbx);
+  const lost = groupDays.filter((d) => shut.has(d));
+  if (lost.length)
+    out.push({
+      tone: "danger",
+      text: `${pluriel(lost.length, "groupe")} du Club un jour de fermeture, ${lost.length > 1 ? "le premier " : ""}le ${frDay(lost[0]!)} : prévenez le Club.`,
+      href: `/groupes?e=${establishmentId}`,
+    });
+  const toBook = hasPermission(ctx, "quotes.view") ? await acceptedNotBooked(ctx, establishmentId, now, dbx) : [];
+  if (toBook.length)
+    out.push({
+      tone: "warning",
+      text: `${pluriel(toBook.length, "groupe accepté", "groupes acceptés")} à noter dans les réservations, ${toBook.length > 1 ? "le premier " : ""}le ${frDay(toBook[0]!.eventDate)}.`,
+      href: leadHref(establishmentId, toBook[0]!.id),
+    });
+  const weekdays = open ? await closedWeekdaysBookable(ctx, establishmentId, dbx) : [];
+  if (weekdays.length)
+    out.push({
+      tone: "warning",
+      text: `Fermé chaque ${enListe(weekdays.map((d) => WEEKDAYS[d - 1]!))}, mais encore réservable en ligne.`,
+      href: `/reservations-google?e=${establishmentId}`,
+    });
+  return out;
+}
+
+const WEEKDAYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
+const enListe = (list: string[]) => new Intl.ListFormat("fr", { type: "conjunction" }).format(list);
 const DAY_MONTH = dateFr({ timeZone: "UTC", day: "numeric", month: "long" });
 const frDay = (iso: string) => DAY_MONTH.format(new Date(`${iso}T12:00:00Z`));
 
@@ -264,6 +329,7 @@ export async function marketingToday(
       text: `Restaurant fermé ${shut.from === shut.to ? `le ${frDay(shut.from)}` : `du ${frDay(shut.from)} au ${frDay(shut.to)}`}, mais encore réservable en ligne.`,
       href: `/reservations-google?e=${est.id}`,
     });
+  if (hasPermission(ctx, "reservations.view")) alerts.push(...(await bookingAlerts(ctx, est.id, today, now, dbx)));
   // Avis et vues de la fiche : seulement pour qui a accès aux avis (tour 70).
   if (reviewsOk) {
     // Accès coupé par Google (ou retiré) : une panne à réparer, pas une fiche jamais reliée.
