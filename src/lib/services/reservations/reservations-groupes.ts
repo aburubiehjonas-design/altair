@@ -4,7 +4,7 @@
  * geste réduit leurs places ce jour-là (exception de capacité, comme une fermeture) ; un groupe qui change ou qui est annulé
  * les fait revenir dans la liste. Aucune place n'est retirée sans ce geste : la salle du groupe peut être à part.
  */
-import { and, asc, eq, gte, lte, ne } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { addDays, serviceOpensOn, toMinutes } from "@/lib/reservations/rules";
@@ -30,10 +30,12 @@ export type GroupShortfall = {
   service: string;
   /** Personnes en groupe à ce service (0 : le groupe a été annulé, les places peuvent revenir). */
   people: number;
+  /** Dont groupes encore en option chez le Club. */
+  option: number;
   /** Places vendues en ligne ou au téléphone aujourd'hui, et ce qu'il en reste une fois le groupe compté. 0 : complet. */
   places: number;
   target: number;
-  /** Places habituelles du service. */
+  /** Places du service ce jour-là sans les groupes : limite posée par l'équipe, sinon places habituelles. */
   capacity: number;
 };
 
@@ -68,7 +70,7 @@ export async function groupShortfalls(
   if (!online?.enabled) return [];
   const last = addDays(today, online.days - 1);
   const groups = await dbx
-    .select({ day: G.day, time: G.time, service: G.service, pax: G.pax, childPax: G.childPax })
+    .select({ day: G.day, time: G.time, service: G.service, state: G.state, pax: G.pax, childPax: G.childPax })
     .from(G)
     .where(
       and(
@@ -90,16 +92,18 @@ export async function groupShortfalls(
     .from(S)
     .where(and(eq(S.organizationId, org), eq(S.establishmentId, establishmentId), eq(S.active, true)))
     .orderBy(asc(S.sortOrder), asc(S.firstTime));
-  const people = new Map<string, number>();
-  const add = (day: string, serviceId: string, n: number) =>
-    people.set(`${day}|${serviceId}`, (people.get(`${day}|${serviceId}`) ?? 0) + n);
+  const people = new Map<string, { all: number; option: number }>();
+  const add = (day: string, serviceId: string, n: number, option = false) => {
+    const was = people.get(`${day}|${serviceId}`) ?? { all: 0, option: 0 };
+    people.set(`${day}|${serviceId}`, { all: was.all + n, option: was.option + (option ? n : 0) });
+  };
   for (const g of groups) {
     const s = serviceOf(services, g);
-    if (s) add(g.day, s.id, g.pax + g.childPax);
+    if (s) add(g.day, s.id, g.pax + g.childPax, g.state === "option");
   }
   for (const x of ours) add(x.day, x.serviceId!, 0);
   const out: GroupShortfall[] = [];
-  for (const [key, n] of people) {
+  for (const [key, { all: n, option }] of people) {
     const [day, serviceId] = key.split("|") as [string, string];
     const s = services.find((x) => x.id === serviceId);
     // Limite par créneau seulement : rien à retrancher sur un service entier.
@@ -107,13 +111,17 @@ export async function groupShortfalls(
     const here = exceptions.filter((x) => x.day === day && (x.serviceId === null || x.serviceId === serviceId));
     if (here.some((x) => (x.closed && x.note !== GROUP_NOTE) || x.note === APART_NOTE)) continue;
     const mine = here.some((x) => x.note === GROUP_NOTE);
-    const places = here.some((x) => x.closed)
-      ? 0
-      : (here.find((x) => !x.closed && x.serviceCapacity)?.serviceCapacity ?? s.serviceCapacity);
-    const target = Math.max(0, s.serviceCapacity - n);
+    const limit = (rows: typeof here) => {
+      const caps = rows.flatMap((x) => (!x.closed && x.serviceCapacity ? [x.serviceCapacity] : []));
+      return caps.length ? Math.min(...caps) : s.serviceCapacity!;
+    };
+    // Limite posée par l'équipe (travaux, terrasse) : gardée telle quelle, le groupe ne fait que la baisser (CA04-10).
+    const capacity = limit(here.filter((x) => x.note !== GROUP_NOTE));
+    const places = here.some((x) => x.closed) ? 0 : limit(here);
+    const target = Math.max(0, Math.min(capacity, Math.max(capacity, s.serviceCapacity) - n));
     // Places réduites autrement : on ne les remonte jamais, seules celles de ce geste suivent le groupe.
     if (places > target || (mine && places !== target))
-      out.push({ day, serviceId, service: s.name, people: n, places, target, capacity: s.serviceCapacity });
+      out.push({ day, serviceId, service: s.name, people: n, option, places, target, capacity });
   }
   return out.sort((a, b) => a.day.localeCompare(b.day) || a.service.localeCompare(b.service));
 }
@@ -144,6 +152,8 @@ export async function fitPlacesToGroups(
             eq(X.establishmentId, establishmentId),
             eq(X.day, r.day),
             eq(X.serviceId, r.serviceId),
+            // Seulement ce que ce geste a écrit : une limite de l'équipe reste, et la plus petite des deux compte.
+            inArray(X.note, [GROUP_NOTE, APART_NOTE]),
           ),
         );
       if (old.length)

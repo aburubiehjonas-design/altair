@@ -5,7 +5,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { applyClubGroups } from "@/lib/services/marketing/group-bookings";
 import { marketingToday } from "@/lib/services/marketing/today";
-import { closeDays, createDefaultServices } from "@/lib/services/reservations/reservations-services";
+import { addException, closeDays, createDefaultServices } from "@/lib/services/reservations/reservations-services";
 import { publicTimes, saveOnlineSettings } from "@/lib/services/reservations/online-booking";
 import {
   APART_NOTE,
@@ -104,6 +104,43 @@ describe("places en ligne et groupes du Club", () => {
     expect(await db.select().from(x).where(eq(x.day, D2))).toMatchObject([
       { closed: false, serviceCapacity: 50, note: APART_NOTE },
     ]);
+  });
+
+  it("limite posée par l'équipe : gardée par les deux boutons et rendue après l'annulation", async () => {
+    const day = "2027-01-22",
+      x = schema.reservationExceptions,
+      s = schema.reservationServices;
+    const [midi] = await db
+      .select()
+      .from(s)
+      .where(and(eq(s.establishmentId, est), eq(s.name, "Midi")));
+    await addException(A.ctx, {
+      establishmentId: est,
+      day,
+      serviceId: midi!.id,
+      closed: false,
+      serviceCapacity: 20,
+      note: "Travaux",
+    });
+    const g = { externalRef: "EX-5", day, state: "option", pax: 40 } as never;
+    await read(group(g));
+    expect(await list()).toMatchObject([{ day, people: 40, option: 40, places: 20, target: 10, capacity: 20 }]);
+    await fitPlacesToGroups(A.ctx, est, TODAY);
+    expect(await list()).toEqual([]);
+    expect(await lunch(day, 8)).toBeGreaterThan(0);
+    await read(group({ ...(g as object), pax: 45 }));
+    await fitPlacesToGroups(A.ctx, est, TODAY);
+    // 5 places restent : une table de 8 ne passe plus.
+    expect(await lunch(day, 8)).toBe(0);
+    await read(group({ ...(g as object), state: "annulee" }));
+    expect(await list()).toMatchObject([{ day, people: 0, target: 20 }]);
+    await fitPlacesToGroups(A.ctx, est, TODAY);
+    expect(await db.select().from(x).where(eq(x.day, day))).toMatchObject([{ note: "Travaux", serviceCapacity: 20 }]);
+    // Salle à part : la limite de l'équipe compte toujours, 60 places ne reviennent pas.
+    await read(group(g));
+    await fitPlacesToGroups(A.ctx, est, TODAY, true);
+    expect(await list()).toEqual([]);
+    expect((await db.select().from(x).where(eq(x.day, day))).map((r) => r.serviceCapacity)).toEqual([20, 20]);
   });
 
   it("jour déjà fermé par l'équipe, page fermée, autre société, droit manquant", async () => {

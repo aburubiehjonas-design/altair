@@ -14,7 +14,7 @@ const DAY = dateFr({ timeZone: "UTC", weekday: "short", day: "numeric", month: "
 const line = (r: GroupShortfall) =>
   !r.people
     ? `groupe annulé, ${r.target} places peuvent revenir`
-    : `${pluriel(r.people, "personne")} en groupe, ${pluriel(r.places, "place proposée", "places proposées")} : ${
+    : `${pluriel(r.people, "personne")} en groupe${r.option === r.people ? " (en option)" : r.option ? ` (dont ${r.option} en option)` : ""}, ${pluriel(r.places, "place proposée", "places proposées")} : ${
         r.target ? `en garder ${r.target}` : "fermer ce service en ligne"
       }`;
 
@@ -56,7 +56,7 @@ export function PlacesDesGroupes({
         tone="warning"
         title={
           some
-            ? "Des places proposées en ligne sont déjà prises par un groupe"
+            ? "Des places proposées en ligne sont retenues par un groupe"
             : "Un groupe est annulé : ses places peuvent revenir en ligne"
         }
       >

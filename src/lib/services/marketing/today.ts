@@ -296,7 +296,7 @@ export async function marketingToday(
   if (taken.length)
     alerts.push({
       tone: "warning",
-      text: `Des places prises par un groupe sont encore proposées en ligne (${pluriel(taken.length, "service")}).`,
+      text: `Des places retenues par un groupe sont encore proposées en ligne (${pluriel(taken.length, "service")}).`,
       href: `/reservations-google?e=${est.id}`,
     });
   // Avis et vues de la fiche : seulement pour qui a accès aux avis (tour 70).
