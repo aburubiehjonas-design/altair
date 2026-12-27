@@ -38,6 +38,8 @@ export default async function QualitePage({
     ? await Promise.all([dishTargets(s.ctx), listDishChecks(s.ctx, est.id, from, today)])
     : [[], []];
   const todayChecks = checks.filter((c) => serviceDay(c.checkedAt) === serviceDay(new Date()));
+  // Plus de fiche active : rien à saisir, mais les contrôles déjà faits restent lisibles (C12-224).
+  const saisie = dishes.length > 0 && (canRecord || canTarget);
   return (
     <>
       <PageHeader
@@ -50,7 +52,7 @@ export default async function QualitePage({
       />
       {!est ? (
         <EmptyState title="Aucun établissement accessible" />
-      ) : !dishes.length ? (
+      ) : !dishes.length && !checks.length ? (
         <EmptyState
           title="Aucune fiche technique"
           action={
@@ -64,20 +66,22 @@ export default async function QualitePage({
           {sansFicheTechnique(viewOf(s.org!), !s.tablet && hasPermission(s.ctx, "recipes.manage"), dansAppli)}
         </EmptyState>
       ) : (
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
-          <div className="min-w-0 space-y-6">
-            {canRecord && <ControlerAssiette est={est.id} dishes={dishes} today={todayChecks.length} />}
-            {canTarget && (
-              <PhoneFold label={`Cibles par plat (${dishes.length})`}>
-                <Card className="min-w-0">
-                  <CardTitle hint="Poids d'une portion servie, tolérance et dressage attendu">
-                    Cibles par plat
-                  </CardTitle>
-                  <DishTargets dishes={dishes} />
-                </Card>
-              </PhoneFold>
-            )}
-          </div>
+        <div className={`grid grid-cols-1 gap-6 ${saisie ? "xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]" : ""}`}>
+          {saisie && (
+            <div className="min-w-0 space-y-6">
+              {canRecord && <ControlerAssiette est={est.id} dishes={dishes} today={todayChecks.length} />}
+              {canTarget && (
+                <PhoneFold label={`Cibles par plat (${dishes.length})`}>
+                  <Card className="min-w-0">
+                    <CardTitle hint="Poids d'une portion servie, tolérance et dressage attendu">
+                      Cibles par plat
+                    </CardTitle>
+                    <DishTargets dishes={dishes} />
+                  </Card>
+                </PhoneFold>
+              )}
+            </div>
+          )}
           <div className="min-w-0 space-y-6">
             <RegulariteParPlat checks={checks} />
             <DerniersControles checks={checks} />

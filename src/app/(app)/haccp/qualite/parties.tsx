@@ -134,6 +134,9 @@ const lignePlat = (r: ReturnType<typeof dishStats>[number]) => (
     <td data-label="Dressage à revoir" className="num text-right">
       {r.platingKo}
     </td>
+    <td data-label="Température à revoir" className="num text-right">
+      {r.temperatureKo}
+    </td>
     <td data-label="Écart moyen" className="num text-right">
       {r.avgDeltaG === null ? "—" : `${r.avgDeltaG > 0 ? "+" : r.avgDeltaG < 0 ? "−" : ""}${Math.abs(r.avgDeltaG)} g`}
     </td>
@@ -152,8 +155,8 @@ export function RegulariteParPlat({ checks }: { checks: Checks }) {
       </CardTitle>
       {!stats.length ? (
         <EmptyState title="Aucun contrôle sur 30 jours">
-          Dès le premier contrôle, ce tableau montre les assiettes trop légères, trop lourdes ou mal dressées, plat par
-          plat.
+          Dès le premier contrôle, ce tableau montre les assiettes trop légères, trop lourdes, mal dressées ou à la
+          mauvaise température, plat par plat.
         </EmptyState>
       ) : (
         <div className="overflow-x-auto">
@@ -166,6 +169,7 @@ export function RegulariteParPlat({ checks }: { checks: Checks }) {
                 <th className="text-right">Trop légères</th>
                 <th className="text-right">Trop lourdes</th>
                 <th className="text-right">Dressage à revoir</th>
+                <th className="text-right">Température à revoir</th>
                 <th className="text-right">Écart moyen</th>
               </tr>
             </thead>
@@ -178,6 +182,7 @@ export function RegulariteParPlat({ checks }: { checks: Checks }) {
               "Trop légères": "Les assiettes plus légères que le poids prévu, au-delà de la marge acceptée.",
               "Trop lourdes": "Les assiettes plus lourdes que le poids prévu : ce sont des ingrédients donnés en trop.",
               "Dressage à revoir": "Les assiettes dont la présentation ne convenait pas.",
+              "Température à revoir": "Les assiettes servies à une température non conforme.",
               "Écart moyen": "De combien l'assiette s'éloigne du poids prévu, en moyenne. « + » : trop lourde.",
             }}
           />
