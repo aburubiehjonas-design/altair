@@ -15,6 +15,7 @@ import type { NowTask } from "@/lib/haccp/now";
 import { nombre } from "@/lib/format/nombre";
 import { STRENGTH_RANK, strengthOfTitle } from "@/lib/haccp/recalls";
 import { pluriel } from "@/lib/format/pluriel";
+import { addDaysIso } from "@/lib/reports/period";
 import { trainingObligationMet, type PersonnelStatus } from "@/lib/haccp/personnel";
 
 export type TodoLevel = "urgent" | "semaine" | "temps";
@@ -741,8 +742,8 @@ export function fromAbsenceRequests(
 export const dayMonth = (iso: string) => iso.slice(5).split("-").reverse().join("/");
 
 /**
- * Planning pas encore publié : l'équipe ne voit pas ses horaires. Urgent si la semaine a déjà commencé, sinon à faire avant
- * son lundi.
+ * Planning pas encore publié : l'équipe ne voit pas ses horaires. Urgent si la semaine a déjà commencé ou commence demain
+ * (C08-262), sinon à faire avant son lundi.
  */
 export function fromWeekToPublish(
   w: { establishmentId: string; weekStart: string; empty: boolean },
@@ -750,19 +751,18 @@ export function fromWeekToPublish(
   place: string | null,
 ): TodoTask {
   const started = w.weekStart <= today;
+  const tomorrow = w.weekStart === addDaysIso(today, 1);
   return {
     key: `rh-planning-${w.establishmentId}-${w.weekStart}`,
     module: "rh",
-    level: started ? "urgent" : "semaine",
+    level: started || tomorrow ? "urgent" : "semaine",
     title: `${w.empty ? "Préparer" : "Publier"} le planning du ${dayMonth(w.weekStart)}`,
     detail: [
       started
         ? w.empty
           ? "semaine commencée, aucun horaire posé"
           : "semaine commencée, l'équipe ne voit pas ses horaires"
-        : w.empty
-          ? "aucun horaire posé"
-          : "l'équipe ne voit pas encore ses horaires",
+        : `${tomorrow ? "commence demain, " : ""}${w.empty ? "aucun horaire posé" : "l'équipe ne voit pas encore ses horaires"}`,
       place,
     ]
       .filter(Boolean)

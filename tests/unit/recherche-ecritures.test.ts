@@ -17,6 +17,9 @@ import { changedVisible, hiddenItems, mergeHomeItems, HOME_ITEMS } from "@/lib/h
 describe("ce qui est tapé ou collé dans la recherche", () => {
   it.each([
     ["01‑23‑45‑67‑89", "01-23-45-67-89"],
+    ["\u202a+33 1 23 45 67 89\u202c", "+33 1 23 45 67 89"],
+    ["beur\u00adre\u200e", "beurre"],
+    ["\ufb01che ＢＥＵＲＲＥ", "fiche BEURRE"],
     ["« FA-2026-0042 »", "FA-2026-0042"],
     ["facture n°FA-2026-0042", "facture n° FA-2026-0042"],
     ["#0042", "0042"],
