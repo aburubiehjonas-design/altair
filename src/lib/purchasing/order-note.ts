@@ -11,6 +11,7 @@ export const templateNote = (name: string) => `Commande récurrente « ${name} �
 const INTERNAL = [
   /Commande récurrente « .*? » \(préparée par ALTAIR, à relire\)\./g,
   /Prix inconnu, à saisir avant l'envoi \((?:0 €|« à confirmer ») sur le bon sinon\) : .*?\.(?=\s|$)/g,
+  /Non repris \(archivé\) : .*?\.(?=\s|$)/g,
 ];
 
 /** Commentaire à transmettre : ce que la personne a écrit, sans les notes internes ; null s'il ne reste rien. */

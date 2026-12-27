@@ -1,11 +1,20 @@
 import { trouveMots } from "@/lib/format/sans-accent";
 import { orderPack, amountInCurrentPack } from "@/lib/purchasing/pack-count";
-import { stillComingFrom, hasRhythm, isDeliverable, earliestDelivery } from "@/lib/purchasing/order-day";
+import {
+  dayAdd,
+  MAX_COVERAGE_DAYS,
+  stillComingFrom,
+  hasRhythm,
+  isDeliverable,
+  earliestDelivery,
+} from "@/lib/purchasing/order-day";
+import { enteredClosuresUnchecked } from "@/lib/services/finance/forecast";
 import { todayParis } from "@/lib/web/scope";
 import { francoOf, francoStatus } from "@/lib/purchasing/franco";
 import { customerRefFor } from "@/lib/services/purchasing/supplier-customer-refs";
 import { sql, eq, and, isNull, inArray, desc, asc, gte, ne } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
+import { requireEstablishment } from "@/lib/services/core/scope";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { D, packsFor } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -32,6 +41,19 @@ import {
 import { dateFr } from "@/lib/format/premier-du-mois";
 
 /* ───────────── Lecture ───────────── */
+
+/** Jours où le restaurant est noté fermé (congés, travaux), pour prévenir quand une livraison y tombe (C03-311). */
+export async function closedDeliveryDays(
+  ctx: AccessContext,
+  establishmentId: string,
+  today: string,
+  dbx: DB = defaultDb,
+): Promise<string[]> {
+  assertPermission(ctx, "purchases.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const period = { from: today, to: dayAdd(today, MAX_COVERAGE_DAYS) };
+  return (await enteredClosuresUnchecked(ctx, [establishmentId], period, dbx)).map((c) => c.date);
+}
 
 export async function listOrders(
   ctx: AccessContext,
