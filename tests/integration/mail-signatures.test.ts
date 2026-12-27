@@ -247,7 +247,13 @@ describe("Notifications", () => {
     // L'invitation a déjà servi : son e-mail, encore en file ici, n'a plus de lien valable (C16-181).
     const rest = (await outbox()).filter((m) => m.kind !== "invitation");
     // Le premier planning attendait encore quand il a été modifié : seule la dernière version part (C16-286).
-    expect(rest.filter((m) => m.status !== "envoye").map((m) => m.subject)).toEqual([plans[0]!.subject]);
+    // Les trois demandes d'absence ont été traitées avant l'envoi : le restaurant ne les reçoit plus (C16-289).
+    expect(
+      rest
+        .filter((m) => m.status !== "envoye")
+        .map((m) => m.subject)
+        .sort(),
+    ).toEqual([ask!.subject, ask!.subject, ask!.subject, plans[0]!.subject].sort());
   });
 });
 

@@ -612,7 +612,6 @@ describe("sujet passé pendant que l'e-mail attendait (C16-176 à C16-178)", () 
       for (const status of statuses)
         await db.insert(schema.absenceRequests).values({
           organizationId: A.org.id,
-          establishmentId: est,
           employeeId: e!.id,
           kind: "conge_paye",
           startDate: "2027-04-01",
