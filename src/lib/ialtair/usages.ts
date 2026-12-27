@@ -90,7 +90,222 @@ const EMBAUCHER_UN_MINEUR: RegleDite["dit"] = {
   page: { href: "/equipe", label: "Ouvrir l'équipe" },
 };
 
+const EMPLOYE =
+  "salariee?s?|employee?s?|serveu\\w+|cuisini\\w+|commis|chef|cheffe|second|plongeu\\w+|barm\\w+|runner|manager|apprentie?|pizzaiolo|patissi\\w+|quelqu un";
+
+const APPRENTI: Definition = {
+  titre: "Embaucher un apprenti",
+  texte:
+    "Son salaire dépend de son âge et de l'année du contrat, en part du SMIC. La première année : 27 % à 16 et 17 ans (512,28 € brut par mois), 43 % de 18 à 20 ans (815,86 €), 53 % de 21 à 25 ans (1 005,60 €), 100 % à partir de 26 ans (1 897,35 €). La deuxième année : 39, 51, 61 et 100 %. La troisième : 55, 67, 78 et 100 %. Dès 21 ans, le salaire de la convention s'applique s'il est plus haut. À moins de 250 salariés, l'État aide la première année : jusqu'à 5 000 € pour un diplôme jusqu'au bac, 4 500 € pour un bac + 2 si le contrat commence avant le 1er janvier 2027, 6 000 € si l'apprenti est handicapé. Les cotisations s'ajoutent : demandez une simulation à votre comptable. Montants vérifiés en décembre 2026.",
+  certitude: "partielle",
+  source: {
+    label: "Service-Public, contrat d'apprentissage",
+    url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F2918",
+  },
+  page: { href: "/equipe", label: "Ouvrir l'équipe" },
+};
+
 const USAGES: readonly RegleDite[] = [
+  // « Combien coûte un apprenti de 18 ans » : son âge change la part du SMIC, déjà dite.
+  {
+    si: [
+      mots("apprentie?|alternante?"),
+      mots("coute\\w*|cout|paye?r?|payee?|paie|salaire|remuneration|gagne|touche"),
+      mots("(?:de |a )?(?:1[6-9]|2\\d|30) ans"),
+    ],
+    sauf: mots("cette|ce mois|dernier|hier|semaine|heures?|conges?|absen\\w*|repas|planning"),
+    dit: APPRENTI,
+  },
+  // Tour 100. « J'ai oublié de faire la clôture hier » : le geste, et non la liste des tâches ni le CA.
+  {
+    si: [
+      mots("clotures?|cloturer?|(?:la |ma |notre )caisse|z de caisse|(?:le |mon )z|ticket z"),
+      mots(
+        "oublie\\w*|(?:pas|jamais) (?:fait|faite|cloture|sorti|sortie|edite)|(?:pas|jamais) (?:fait )?(?:la|le|ma|mon) (?:cloture|caisse|z)",
+      ),
+    ],
+    sauf: mots("combien|qui|quels?|liste|liquide|especes|client|ecart|exercice|compte"),
+    dit: {
+      titre: "Une clôture de caisse oubliée",
+      texte:
+        "Faites-la maintenant, sur votre caisse : le plus souvent, elle reprend tout depuis la dernière clôture. Ne changez aucune date et n'effacez rien : ce sont des données fiscales. Comptez les espèces, notez que la clôture porte sur deux jours et gardez le ticket. Si la caisse refuse, appelez son assistance. Les ventes de la veille arrivent dans ALTAIR après la clôture ou le prochain import.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("extras?"),
+      mots("prendre|prends|appeler|faire venir|trouver|chercher|besoin d|embaucher|embauche|recruter"),
+    ],
+    sauf: mots(
+      "combien|coute\\w*|cout|prix|cher|qui|liste|heures?|noir|black|declarer|cdd|rupture|papiers?|documents?|quel\\w*|pour (?:le|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|noel)|demain|week end|proposition|planning|mineure?|\\d+ ans",
+    ),
+    dit: {
+      titre: "Prendre un extra",
+      texte:
+        "Oui, pour un besoin court et précis. Avant sa première heure : la déclaration d'embauche (DPAE) faite et un contrat écrit avec le motif, le poste et les horaires. À la fin : un bulletin de paie et ses papiers de départ. Les règles de repos et de durée sont les mêmes que pour l'équipe. S'il revient souvent, toute l'année, un contrat stable est plus sûr : demandez à votre cabinet de paie. Regardez d'abord si quelqu'un de l'équipe peut prendre l'horaire.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("idees?|propose\\w*|suggere\\w*|suggestion|inspiration|quoi mettre|quoi faire|quel(?:le)?"),
+      mots("(?:plat|menu|suggestion|formule) du jour"),
+    ],
+    sauf: mots("combien|vendu\\w*|vend|marche|rapporte\\w*|rentable|marge|prix|hier|semaine derniere"),
+    dit: {
+      titre: "Choisir le plat du jour",
+      texte:
+        "Je n'invente pas de recette, mais voici comment choisir. Partez de ce qui doit partir vite : demandez-moi « Quels produits périment bientôt ? ». Prenez un produit dont le prix n'a pas monté, une préparation faite en avance et un seul poste de cuisson. Comptez son coût, puis demandez « Prix de vente d'un plat qui coûte 4 € ». Écrivez ses allergènes avant le service. Limitez le nombre de portions et notez combien il en reste.",
+      certitude: "partielle",
+      page: { href: "/haccp/etiquettes", label: "Voir les étiquettes" },
+    },
+  },
+  {
+    si: [
+      mots("(?:faire|lancer|proposer|ouvrir|commencer|demarrer) (?:\\w+ ){0,3}(?:livraison|uber eats|uber|deliveroo)"),
+    ],
+    sauf: mots("combien|commande|fournisseur|livreur|jour de|quand|comment (?:noter|enregistrer)"),
+    dit: {
+      titre: "Se lancer dans la livraison",
+      texte:
+        "Cela dépend de ce qu'il reste une fois la commission payée. Pour un plat : prix HT, moins la commission de votre contrat, moins les ingrédients, moins l'emballage. S'il ne reste presque rien, montez le prix ou n'y mettez que vos meilleurs plats. Vérifiez aussi que la cuisine peut suivre pendant le service. Essayez sur les heures creuses pendant un mois, avec une petite carte qui voyage bien. Notez le taux dans Commissions : ALTAIR le retire alors de votre résultat.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("formations?|stage"), mots("hygiene|haccp"), mots("combien|prix|coute\\w*|cout|tarif|cher|payer?")],
+    sauf: mots("salariee?s? (?:ont|formes?)|qui"),
+    dit: {
+      titre: "Le prix d'une formation hygiène",
+      texte:
+        "Je ne connais pas les prix : chaque organisme fixe le sien. La formation dure au moins 14 heures. Au moins une personne du restaurant doit l'avoir suivie. Demandez deux devis, vérifiez que l'organisme est enregistré pour la restauration commerciale, et demandez à votre opérateur de compétences s'il en paie une partie avant de vous inscrire.",
+      certitude: "partielle",
+      source: {
+        label: "Service-Public Entreprendre, hygiène en restauration",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F32189",
+      },
+    },
+  },
+  // Tour 99. « Un serveur est en CDD, je peux le garder ? » : le passage en CDI, et non la motivation de l'équipe.
+  {
+    si: [
+      mots("cdd|contrat a duree determinee|saisonniers?"),
+      mots("(?:le |la |l |les )?(?:garder|garde|embaucher|embauche|conserver)|en cdi|(?:un|de|du) cdi|transform\\w*"),
+    ],
+    sauf: mots("combien|qui|liste|quels?|quelles?|difference|entre|nombre|part|contrats? en|absent\\w*|documents?"),
+    dit: {
+      titre: "Garder un salarié en CDD",
+      texte:
+        "Oui, en lui proposant un CDI avant la fin du CDD. Faites-le par écrit, avec une date de réception prouvée et un délai pour réfléchir ; sans réponse, c'est un refus. S'il accepte, vous ne devez pas la prime de fin de contrat, et il garde son ancienneté. S'il refuse un poste équivalent, prévenez France Travail dans le mois. S'il continue à travailler après la date sans nouveau papier, son contrat devient un CDI. Pour prolonger le CDD, demandez-moi « Je peux renouveler un CDD ? ».",
+      source: {
+        label: "Service-Public Entreprendre, fin d'un CDD",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F40",
+      },
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+    },
+  },
+  // « Mon chef a démissionné » : un fait annoncé, donc les gestes, et non les démissions passées.
+  {
+    si: [
+      mots(EMPLOYE + "|il|elle"),
+      mots("(?:a|vient de|m a|nous a) (?:demissionnee?r?|(?:donne\\w*|pose\\w*|remis|rendu) (?:moi )?sa demission)"),
+    ],
+    sauf: mots(
+      "combien|qui|quand|preavis|chomage|allocations?|prime|solde|conges?|documents?|papiers?|certificat|attestation|l an|cette annee|ce mois|liste|derniere?|comment",
+    ),
+    dit: {
+      titre: "Un salarié vient de démissionner",
+      texte:
+        "Demandez-lui une lettre datée et signée, puis fixez ensemble son dernier jour : son préavis dépend de son poste et de son ancienneté. Regardez tout de suite qui peut prendre ses horaires, et lancez le recrutement. Faites écrire ce qu'il est seul à savoir : recettes, fournisseurs, réglages. Le dernier jour, remettez le certificat de travail, l'attestation France Travail et le solde de tout compte. Demandez-moi « Il doit rester combien de temps ? » pour le préavis.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("livreurs?|livraison|fournisseur|transporteur|livree?s?"),
+      mots("casse(?!s? les prix)|cassee?s?|brisee?s?|abime\\w*|ecrasee?s?|perce\\w*|renverse\\w*"),
+      mots(
+        "bouteilles?|verres?|oeufs?|cartons?|colis|caisses?|cagettes?|bocaux|bocal|pots?|produits?|palettes?|marchandises?|commande|livraison|assiettes?|vins?|bieres?|yaourts?|fruits|legumes|gateaux?|boites?|futs?|surgeles?",
+      ),
+    ],
+    sauf: mots(
+      "combien|portes?|vitrines?|murs?|sols?|terrasse|comptoir|enseigne|rideau|prix|qui|liste|voiture|scooter|velo|moto|jambes?|pieds?|mains?|bras|doigts?|dos|tete|blesse\\w*",
+    ),
+    dit: {
+      titre: "Des produits cassés à la livraison",
+      texte:
+        "Écrivez-le sur le bon de livraison avant de signer : le produit, la quantité et « cassé ». « Sous réserve » seul ne suffit pas. Prenez une photo devant le livreur et refusez ce qui est abîmé. S'il est déjà parti, prévenez le fournisseur par écrit le jour même. Dans ALTAIR, notez seulement ce que vous gardez, et demandez un avoir pour le reste. Si des éclats de verre ont pu toucher de la nourriture, ne la servez pas.",
+      page: { href: "/haccp/receptions", label: "Noter la réception" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(EMPLOYE + "|equipe"),
+      mots("(?:qui |nous |me |m a |nous a )?(?:vole|volait|volent|volee?|pique dans|se sert dans)"),
+    ],
+    sauf: mots(
+      "combien|cartes?|telephones?|clients?|cles?|badge|(?:se fait|s est fait|fait) voler?|velo|scooter|casier|sac|agress\\w*|caisse|argent|recette",
+    ),
+    dit: {
+      titre: "Un salarié qui vole",
+      texte:
+        "Il faut des preuves avant toute sanction : dates, produits manquants, témoins, images si l'équipe a été prévenue des caméras. N'accusez personne devant les autres et ne fouillez pas un sac vous-même. Convoquez-le par écrit et écoutez-le : aucun licenciement ne se fait le jour même, mais vous pouvez l'écarter pendant la procédure. Elle doit commencer dans les 2 mois après avoir su les faits. Vous pouvez aussi porter plainte. Voyez un avocat ou votre gestionnaire de paie avant d'écrire. Ne retenez rien sur sa paie. Source : Code du travail, L1332-4 et L1331-2.",
+      source: {
+        label: "Code du travail numérique, L1332-4",
+        url: "https://code.travail.gouv.fr/code-du-travail/l1332-4",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("permis (?:d )?exploitation|formation (?:au |du |de )?permis d exploitation"),
+      mots("combien|prix|coute\\w*|cout"),
+    ],
+    sauf: mots("mon permis|date|echeance|combien de temps|duree?|dure|valable|validite|renouvel\\w*"),
+    dit: {
+      titre: "Le permis d'exploitation",
+      texte:
+        "Il est valable 10 ans. La formation dure au moins 20 heures, sur 3 jours ou plus, et peut coûter jusqu'à environ 1 000 € selon l'organisme et la région. Avant la fin, une formation de 6 heures suffit pour le renouveler ; sans elle, vous perdez votre licence de restaurant. La licence, elle, se déclare en mairie au moins 15 jours avant l'ouverture.",
+      source: {
+        label: "Service-Public Entreprendre, licences de débits de boissons",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F22379",
+      },
+    },
+  },
+  {
+    si: [
+      mots("vaisselle|verres?|assiettes?|couverts sales"),
+      mots("(?:laver?|lave|plonge|nettoyer?) (?:\\w+ ){0,3}a la main"),
+    ],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Laver la vaisselle à la main",
+      texte:
+        "Oui, le temps de la réparation. Raclez les restes, lavez à l'eau bien chaude avec un produit vaisselle, rincez à l'eau claire très chaude, puis laissez sécher à l'air : un torchon humide remet des microbes. Changez l'eau dès qu'elle est sale ou tiède. Les planches et les couteaux passés sur du cru se désinfectent avec un produit prévu pour l'alimentaire, selon son étiquette. Au besoin, réduisez la carte ou les couverts du service. C'est un usage du métier : votre plan de maîtrise sanitaire passe avant.",
+      certitude: "partielle",
+      page: { href: "/administratif/pannes", label: "Noter la panne" },
+    },
+  },
+  {
+    si: [
+      mots("payer|paye|regler|regle|facturee?s?|facture"),
+      mots("pas livree?s?|pas recue?s?|manquante?s?|en moins|non livree?s?"),
+      mots("quand meme|tout|totalite|dois|faut|produits?|cartons?|article|marchandises?"),
+    ],
+    sauf: mots("combien|quels?|quelles?|qui|liste"),
+    dit: {
+      titre: "Payer ce qui n'a pas été livré",
+      texte:
+        "Non : payez ce que vous avez reçu. Le manque écrit sur le bon de livraison est votre preuve. Demandez au fournisseur une facture corrigée ou un avoir, par écrit, avant la date de paiement. Si la facture est déjà prélevée, demandez le remboursement ou l'avoir sur la prochaine. Dans ALTAIR, notez la quantité vraiment reçue pour que votre coût reste juste.",
+      page: { href: "/achats/commandes", label: "Voir les commandes" },
+      certitude: "partielle",
+    },
+  },
   // Tour 98. « Rupture d'un CDD avant la fin » : la règle du contrat, et non les ruptures de stock.
   {
     si: [
@@ -618,17 +833,7 @@ const USAGES: readonly RegleDite[] = [
       mots("coute\\w*|cout|combien|payer?|payee?|salaire|remuneration|prix|aides?|embaucher|recruter|prendre"),
     ],
     sauf: mots("cette|ce mois|dernier|hier|semaine|age|ans|heures?|conges?|absen\\w*|j ai|jours|repas|planning"),
-    dit: {
-      titre: "Embaucher un apprenti",
-      texte:
-        "Son salaire dépend de son âge et de l'année du contrat, en part du SMIC. La première année : 27 % à 16 et 17 ans (512,28 € brut par mois), 43 % de 18 à 20 ans (815,86 €), 53 % de 21 à 25 ans (1 005,60 €), 100 % à partir de 26 ans (1 897,35 €). La deuxième année : 39, 51, 61 et 100 %. La troisième : 55, 67, 78 et 100 %. Dès 21 ans, le salaire de la convention s'applique s'il est plus haut. À moins de 250 salariés, l'État aide la première année : jusqu'à 5 000 € pour un diplôme jusqu'au bac, 4 500 € pour un bac + 2 si le contrat commence avant le 1er janvier 2027, 6 000 € si l'apprenti est handicapé. Les cotisations s'ajoutent : demandez une simulation à votre comptable. Montants vérifiés en décembre 2026.",
-      certitude: "partielle",
-      source: {
-        label: "Service-Public, contrat d'apprentissage",
-        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F2918",
-      },
-      page: { href: "/equipe", label: "Ouvrir l'équipe" },
-    },
+    dit: APPRENTI,
   },
   {
     si: [mots("(?:quel |a partir de quel )?age"), mots("travailler|bosser|embaucher|minimum|minimal|legal|recruter")],
@@ -695,7 +900,7 @@ const USAGES: readonly RegleDite[] = [
       mots("hotte|extraction|extracteur"),
       mots("sales?|grasse?s?|encrassee?s?|bouchee?s?|bruit\\w*|vibre\\w*|siffle\\w*|grince\\w*|aspire\\w*|tire"),
     ],
-    sauf: mots("combien|quand"),
+    sauf: mots("combien|quand|voisins?|voisine|voisinage|riverains?|copropriete"),
     dit: {
       titre: "La hotte fait du bruit ou aspire mal",
       texte:
@@ -3070,7 +3275,7 @@ const USAGES: readonly RegleDite[] = [
       mots("banque|euros?|€|\\d+|demander|obtenir|peux|faire|avoir"),
     ],
     sauf: mots(
-      "rembours\\w*|prets? a|combien (?:il |me )?reste|commandes?|plats?|cartes? de credit|credit d impot|equipe|controles?|suis pret",
+      "rembours\\w*|prets? a|combien (?:il |me )?reste|commandes?|plats?|cartes? de credit|credit d impot|equipe|controles?|suis pret|mensualites? pour",
     ),
     dit: {
       titre: "Emprunter pour le restaurant",
@@ -3404,10 +3609,10 @@ const USAGES: readonly RegleDite[] = [
     dit: {
       titre: "Durée du permis d'exploitation",
       texte:
-        "Le permis d'exploitation est valable 10 ans. Avant la fin, suivez la formation de mise à jour pour le prolonger : sans elle, vous perdez votre licence de restaurant. Source : Service-Public Entreprendre.",
+        "Le permis d'exploitation est valable 10 ans. La première formation dure au moins 20 heures, sur 3 jours ou plus. Avant la fin des 10 ans, suivez la mise à jour, qui dure 6 heures : sans elle, vous perdez votre licence de restaurant. Source : Service-Public Entreprendre.",
       source: {
-        label: "Service-Public Entreprendre, ouvrir un restaurant",
-        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F33794",
+        label: "Service-Public Entreprendre, licences de débits de boissons",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F22379",
       },
       page: { href: "/administratif/documents", label: "Noter la date dans vos documents" },
     },
@@ -3710,7 +3915,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "nourrir|nourris|nourri|(?:donner|offrir|fournir|donne|offre|fournis) (?:a manger|(?:le |un |les |des )?repas)|(?:primes?|indemnites?|paniers?|tickets?|avantages?)(?: en nature| compensatrices?)? (?:de |du |des |pour |d )?(?:les? )?(?:repas|paniers?|nourriture)|repas (?:du|de l|des|de mes|pour (?:le|l|les|mes)) ?(?:personnel|equipe|salariee?s?|employee?s?)",
+        "nourrir|nourris|nourri|(?:donner|offrir|fournir|donne|offre|fournis) (?:a manger|(?:le |un |les |des )?repas)|(?:primes?|indemnites?|paniers?|tickets?|avantages?)(?: en nature| compensatrices?)? (?:de |du |des |pour |d )?(?:les? )?(?:repas|paniers?|nourriture)|repas (?:du|de l|des|de mes|pour (?:le|l|les|mes)) ?(?:personnel|equipe|salariee?s?|employee?s?)|mange(?:nt|r)? (?:gratuit\\w*|gratis|sans payer|chez moi|sur place)",
       ),
       mots(
         "equipe|personnel|salariee?s?|employee?s?|serveu\\w+|cuisini\\w+|extras?|apprentis?|dois|doit|obligatoires?|oblige",
