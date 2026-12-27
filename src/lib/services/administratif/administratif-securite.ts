@@ -17,7 +17,13 @@ import { pluriel } from "@/lib/format/pluriel";
 import type { TodoTask } from "@/lib/home/todo";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { dispatchNotification, settleNotifications, unreadReminders } from "@/lib/services/core/notification-center";
-import { membersWith } from "@/lib/services/core/notification-commun";
+import {
+  type DispatchResult,
+  ifSomeoneTold,
+  membersWith,
+  mustReach,
+  reachedSomeone,
+} from "@/lib/services/core/notification-commun";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { duerpReminders } from "@/lib/services/compliance/compliance-duerp";
 import { devicesNeverChecked, notedControls, registerOverdue } from "./administratif-registre";
@@ -387,14 +393,19 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
         const who = await membersWith(dbx, e.org, "compliance.manage", e.id);
         if (who.length) {
           const more = stops.length - 1;
-          await dispatchNotification(dbx, e.org, who, {
-            category: "securite_restaurant",
-            kind: "securite_a_jour",
-            title: urgent,
-            body: `Un arrêt pour accident vient d'être noté. ${stop.late ? "Déclarez-le à la CPAM sans attendre" : `Déclarez-le à la CPAM au plus tard le ${fr(stop.by.date)} à ${stop.by.time}`}, si ce n'est pas déjà fait.${more ? ` ${pluriel(more, "autre accident attend", "autres accidents attendent")} aussi d'être ${more > 1 ? "déclarés" : "déclaré"}.` : ""}`,
-            href: `/administratif/securite?e=${e.id}#a-declarer`,
+          // Personne ne l'a reçue (C16-217) : le délai de 48 heures court, elle repart à la passe suivante.
+          const urgentTold = await ifSomeoneTold(dbx, async (tx) => {
+            const r = await dispatchNotification(tx, e.org, who, {
+              category: "securite_restaurant",
+              kind: "securite_a_jour",
+              title: urgent,
+              body: `Un arrêt pour accident vient d'être noté. ${stop.late ? "Déclarez-le à la CPAM sans attendre" : `Déclarez-le à la CPAM au plus tard le ${fr(stop.by.date)} à ${stop.by.time}`}, si ce n'est pas déjà fait.${more ? ` ${pluriel(more, "autre accident attend", "autres accidents attendent")} aussi d'être ${more > 1 ? "déclarés" : "déclaré"}.` : ""}`,
+              href: `/administratif/securite?e=${e.id}#a-declarer`,
+            });
+            mustReach(r);
+            return true;
           });
-          sent++;
+          if (urgentTold) sent++;
         }
       }
       const title = `${e.name} : sécurité à mettre à jour`.slice(0, 200);
@@ -447,18 +458,25 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
         });
       }
       // La liste de cette semaine remplace celle d'avant, encore non lue (C16-141) : d'un seul tenant, jamais l'une sans l'autre.
-      await dbx.transaction(async (tx) => {
+      const listed = await ifSomeoneTold(dbx, async (tx) => {
+        let last: DispatchResult | null = null,
+          reached = false;
         await settleNotifications(tx, e.org, { kinds: ["securite_a_jour"], title });
-        for (const { who, body, href } of messages)
-          await dispatchNotification(tx, e.org, who, {
+        for (const { who, body, href } of messages) {
+          last = await dispatchNotification(tx, e.org, who, {
             category: "securite_restaurant",
             kind: "securite_a_jour",
             title,
             body,
             href,
           });
+          reached ||= reachedSomeone(last);
+        }
+        // Personne ne l'a reçue (C16-217) : elle n'attend pas une semaine de plus.
+        if (last && !reached) mustReach(last);
+        return messages.length > 0;
       });
-      if (messages.length) sent++;
+      if (listed) sent++;
     });
   }
   suite.conclure();

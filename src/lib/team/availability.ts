@@ -44,6 +44,26 @@ export function readShownAvailability(raw: unknown): AvailabilityValue[] | null 
   }
 }
 
+/** « Lundi : indisponible, samedi : 18:00 à 23:00 » : ce qui a vraiment changé, sans la remarque (elle peut être personnelle). */
+export function availabilityChanges(
+  before: readonly AvailabilityValue[],
+  after: readonly AvailabilityValue[],
+  dayLabels: readonly string[],
+): string {
+  const free = (weekday: number): AvailabilityValue => ({ weekday, status: "disponible" });
+  return after
+    .filter((d) => {
+      const b = before.find((x) => x.weekday === d.weekday) ?? free(d.weekday);
+      return !same({ ...d, note: null }, { ...b, note: null });
+    })
+    .map((d) => {
+      const day = dayLabels[d.weekday - 1]!.toLowerCase();
+      const hours = `${(d.fromTime ?? "").slice(0, 5)} à ${(d.toTime ?? "").slice(0, 5)}`;
+      return `${day} : ${d.status === "partiel" ? hours : d.status}`;
+    })
+    .join(", ");
+}
+
 /** Jours que la personne a changés à l'écran ; les autres gardent ce qui est enregistré. */
 export function changedAvailability<T extends AvailabilityValue>(
   sent: readonly T[],

@@ -175,6 +175,17 @@ describe("rapport marketing du mois", () => {
     expect((await runMonthlyMarketingReports("2027-01-01", "09:00", null)).sent).toBe(0);
   });
 
+  it("page restée ouverte : arrêter le résumé ne coupe pas celui qu'un collègue a repris depuis (tour 53)", async () => {
+    const RS = schema.reputationSettings;
+    await setMonthlyReport(A.ctx, est, true);
+    await db.update(RS).set({ monthlyReportBy: B.userId }).where(eq(RS.establishmentId, est));
+    await setMonthlyReport(A.ctx, est, false);
+    expect((await monthlyReportSetting(A.ctx, est)).by).toBe(B.userId);
+    await setMonthlyReport(A.ctx, est, true);
+    await setMonthlyReport(A.ctx, est, false);
+    expect((await monthlyReportSetting(A.ctx, est)).by).toBeNull();
+  });
+
   it("la personne n'a plus ce restaurant : rien ne part, et ce n'est pas une panne à chaque passage (tour 31)", async () => {
     await setMonthlyReport(A.ctx, est, true);
     const M = schema.memberships;

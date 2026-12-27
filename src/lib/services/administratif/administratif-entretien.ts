@@ -12,7 +12,13 @@ import { addDays } from "@/lib/team/planning";
 import { servicesToPlan } from "@/lib/services/compliance/maintenance";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { dispatchNotification, settleNotifications, unreadReminders } from "@/lib/services/core/notification-center";
-import { membersWith } from "@/lib/services/core/notification-commun";
+import {
+  type DispatchResult,
+  ifSomeoneTold,
+  membersWith,
+  mustReach,
+  reachedSomeone,
+} from "@/lib/services/core/notification-commun";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { todayParis } from "@/lib/web/scope";
 
@@ -319,18 +325,25 @@ export async function runMaintenanceReminders(now: Date, hour: number, dbx: DB =
         { who: decide.filter((u) => !both.includes(u)), list: all.filter((r) => r.key === "devis") },
       ].filter((m) => m.who.length && m.list.length);
       // La liste de cette semaine remplace celle d'avant, encore non lue (C16-141) : d'un seul tenant, jamais l'une sans l'autre.
-      await dbx.transaction(async (tx) => {
+      const told = await ifSomeoneTold(dbx, async (tx) => {
+        let last: DispatchResult | null = null,
+          reached = false;
         await settleNotifications(tx, e.org, { kinds: ["entretien_a_suivre"], title });
-        for (const { who, list } of messages)
-          await dispatchNotification(tx, e.org, who, {
+        for (const { who, list } of messages) {
+          last = await dispatchNotification(tx, e.org, who, {
             category: "maintenance",
             kind: "entretien_a_suivre",
             title,
             body: `${list.map((r) => `${r.title} (${r.detail})`).join(", ")}.`,
             href: list.length === 1 ? list[0]!.href : `/administratif/pannes?e=${e.id}`,
           });
+          reached ||= reachedSomeone(last);
+        }
+        // Personne ne l'a reçue (C16-217) : elle n'attend pas une semaine de plus.
+        if (last && !reached) mustReach(last);
+        return messages.length > 0;
       });
-      if (messages.length) sent++;
+      if (told) sent++;
     } catch (err) {
       // Un restaurant en erreur ne prive pas les autres de leur rappel.
       suite.rater(`établissement ${e.id}`, err);

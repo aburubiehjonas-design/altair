@@ -101,7 +101,7 @@ export function VideoUpload({ establishmentId }: { establishmentId: string }) {
     exigerMemeCompte(compte);
     const done = await finishVideoAction(r0.id);
     if (!done.ok) return setState({ s: "error", message: done.message });
-    setState({ s: "ready", id: r0.id, name: file.name, seconds: done.seconds ?? null });
+    setState({ s: "ready", id: r0.id, name: file.name, seconds: done.seconds ?? null, advice: done.advice ?? null });
   }
 
   async function begin(file: File, setState: (e: EtatVideo) => void): Promise<RepriseVideo | null> {
@@ -138,6 +138,11 @@ export function VideoUpload({ establishmentId }: { establishmentId: string }) {
         {state.s === "ready" && `Vidéo prête : ${state.name}${state.seconds !== null ? ` (${state.seconds} s)` : ""}.`}
         {state.s === "error" && <span className="text-danger">{state.message}</span>}
       </p>
+      {state.s === "ready" && state.advice && (
+        <p className="mt-2 rounded-btn bg-warning/10 px-3 py-2 text-sm" role="status" data-video-advice>
+          {state.advice}
+        </p>
+      )}
       {state.s === "error" && state.reprise && (
         <button
           type="button"
@@ -149,8 +154,8 @@ export function VideoUpload({ establishmentId }: { establishmentId: string }) {
         </button>
       )}
       <p className="mt-1 text-xs text-muted">
-        Instagram : 3 secondes à 15 minutes, vertical 9:16 conseillé. La vidéo est effacée d&apos;ALTAIR deux jours
-        après la publication.
+        Instagram : 3 secondes à 15 minutes, vertical 9:16 en 1080p conseillé. La vidéo est effacée d&apos;ALTAIR deux
+        jours après la publication.
       </p>
     </div>
   );

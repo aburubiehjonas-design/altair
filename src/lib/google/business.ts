@@ -428,8 +428,10 @@ export function buildLocalPostBody(p: LocalPostInput): Record<string, unknown> {
       schedule: {
         startDate: gDate(p.event.startDate),
         endDate: gDate(p.event.endDate),
-        ...(p.event.startTime ? { startTime: gTime(p.event.startTime) } : {}),
-        ...(p.event.endTime ? { endTime: gTime(p.event.endTime) } : {}),
+        // Heures facultatives dans ALTAIR, mais Google exige les quatre champs (TimeInterval : « It must contain all fields
+        // to be valid », relu le 26/12/2026) : sans heure, la journée entière.
+        startTime: gTime(p.event.startTime || "00:00"),
+        endTime: gTime(p.event.endTime || "23:59"),
       },
     };
   }
