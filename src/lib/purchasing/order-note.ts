@@ -22,6 +22,16 @@ export function supplierComment(comment: string | null | undefined): string | nu
   return text || null;
 }
 
+/** Note d'un reliquat, vraie pour lui seul. */
+const BACKORDER = /Reliquat (?:de |d'|du |de l')\S.*? \(reste non livré le \d{2}\/\d{2}\/\d{4}\)\./g;
+
+/**
+ * Commentaire repris par « Commander à nouveau » : ce que la personne avait écrit. Les notes de l'ancien bon n'y sont plus vraies
+ * (« prix inconnu », « Reliquat de BC-2026-0094 » lu par le fournisseur comme un reste dû), C03-314.
+ */
+export const reusableComment = (comment: string | null | undefined): string | null =>
+  supplierComment((comment ?? "").replace(BACKORDER, " "));
+
 /** Quantité d'une ligne : « 2 cartons de 6 bouteilles », sinon « 3 kg ». */
 export function lineQuantityText(
   l: {

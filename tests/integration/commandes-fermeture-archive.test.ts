@@ -24,7 +24,11 @@ beforeAll(async () => {
   await resetTestDatabase();
   A = await makeTenant("Fermeture");
   B = await makeTenant("Autre");
-  const chefId = await createUser({ email: "chef-ferme@test.local", displayName: "Chef", password: "MotDePasseTest-123" });
+  const chefId = await createUser({
+    email: "chef-ferme@test.local",
+    displayName: "Chef",
+    password: "MotDePasseTest-123",
+  });
   await db.insert(schema.memberships).values({ userId: chefId, organizationId: A.org.id, role: "chef" });
   chef = { userId: chefId, organizationId: A.org.id, role: "chef", establishmentIds: null };
   const co = await createCompany(A.ctx, { legalName: "Fermeture SAS" });
