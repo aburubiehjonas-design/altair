@@ -692,7 +692,7 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
           <CardTitle>Publier automatiquement</CardTitle>
           <p className="mb-3 text-sm">
             {auto.enabled
-              ? auto.requireApproval
+              ? auto.requireApproval || auto.approvalForced
                 ? "Activé : ALTAIR prépare, vous validez."
                 : "Activé : les publications partent sans validation."
               : "Désactivé : rien ne part tout seul."}

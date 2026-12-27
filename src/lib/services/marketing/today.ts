@@ -43,7 +43,7 @@ import {
   closedWeekdaysBookable,
 } from "@/lib/services/reservations/reservations-fermetures";
 import { groupShortfalls } from "@/lib/services/reservations/reservations-groupes";
-import { adsRunning, pausedAutomatics, xhsWaiting } from "@/lib/services/marketing/a-reprendre";
+import { adsRunning, pausedAutomatics, socialAutoStopped, xhsWaiting } from "@/lib/services/marketing/a-reprendre";
 import { getMetaStatus } from "@/lib/services/marketing/social-connexion";
 import { unsentCampaigns } from "@/lib/services/marketing/newsletter-renvoi";
 import { listPosts, pendingApprovalCount } from "@/lib/services/marketing/social";
@@ -81,9 +81,29 @@ async function pausedAlerts(ctx: AccessContext, establishmentId: string, dbx: DB
   return out;
 }
 
+/** Publications automatiques Instagram et Facebook qui ne partent plus comme réglé (tour 102). */
+async function socialAutoAlerts(
+  ctx: AccessContext,
+  establishmentId: string,
+  now: Date,
+  dbx: DB,
+): Promise<TodayAlert[]> {
+  const a = await socialAutoStopped(ctx, establishmentId, now, dbx);
+  if (!a) return [];
+  return [
+    {
+      tone: "warning",
+      text: a.photos
+        ? "Instagram / Facebook : aucune photo, les publications automatiques ne se préparent plus."
+        : "Instagram / Facebook : les publications automatiques ne partent plus seules. Réglages à enregistrer de nouveau.",
+      href: a.href,
+    },
+  ];
+}
+
 /** Xiaohongshu : ce que la personne doit publier, valider ou confirmer elle-même (tours 69 et 71). */
 async function xhsAlerts(ctx: AccessContext, establishmentId: string, now: Date, dbx: DB): Promise<TodayAlert[]> {
-  const { due, toApprove, held, toConfirm } = await xhsWaiting(ctx, establishmentId, now, dbx);
+  const { due, toApprove, held, toConfirm, noPhoto } = await xhsWaiting(ctx, establishmentId, now, dbx);
   const out: TodayAlert[] = [];
   if (due.length)
     out.push({
@@ -117,6 +137,12 @@ async function xhsAlerts(ctx: AccessContext, establishmentId: string, now: Date,
           ? "Xiaohongshu : une publication programmée a dû paraître, à confirmer."
           : `Xiaohongshu : ${toConfirm.length} publications programmées ont dû paraître, à confirmer.`,
       href: toConfirm.length === 1 ? `/xiaohongshu/publier/${toConfirm[0]!.id}` : "/xiaohongshu",
+    });
+  if (noPhoto)
+    out.push({
+      tone: "warning",
+      text: "Xiaohongshu : toutes vos photos ont servi, plus rien ne se prépare. Ajoutez-en.",
+      href: `/instagram/photos?e=${establishmentId}`,
     });
   return out;
 }
@@ -550,7 +576,8 @@ export async function marketingToday(
         href: `/marketing/${c.id}`,
       })),
     );
-  if (hasPermission(ctx, "marketing.manage")) alerts.push(...(await xhsAlerts(ctx, est.id, now, dbx)));
+  if (hasPermission(ctx, "marketing.manage"))
+    alerts.push(...(await socialAutoAlerts(ctx, est.id, now, dbx)), ...(await xhsAlerts(ctx, est.id, now, dbx)));
 
   if (reviewsOk) alerts.push(...(await newsAlerts(ctx, est.id, dbx)));
   if (social) alerts.push(...(await adsAlerts(ctx, est.id, today, now, dbx)));
