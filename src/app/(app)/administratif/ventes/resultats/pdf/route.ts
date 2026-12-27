@@ -7,5 +7,5 @@ export const GET = (req: Request) =>
   pdfResponse(req, "resultats-qcm.pdf", async (ctx, e, q) => {
     const r = await quizResults(ctx, e, q.get("jour"));
     if (!r.result) throw new QuizError("Aucun QCM pour le moment.");
-    return quizResultsPdf({ establishment: r.establishment, ...r.result });
+    return { bytes: await quizResultsPdf({ establishment: r.establishment, ...r.result }), at: r.result.day };
   });

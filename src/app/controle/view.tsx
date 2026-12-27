@@ -3,6 +3,7 @@ import { PublicLinkInvalid } from "@/components/brand/public-link";
 import { DownloadForm } from "@/components/ui/download-form";
 import { useEffect, useState } from "react";
 import { useUrlToken } from "@/lib/react/use-url-token";
+import { dureesConnues } from "@/lib/haccp/cooling-synthese";
 import { premierDuMois } from "@/lib/format/premier-du-mois";
 import { shareInfoAction, type ShareInfo } from "./actions";
 
@@ -115,6 +116,7 @@ const mins = (m: number) =>
 
 /** Accès contrôleur HACCP : synthèse de la période en lecture seule et dossier HACCP scellé (PDF, demandé en POST). */
 function HaccpShareView({ info, token }: { info: Extract<ShareInfo, { kind: "haccp" }>; token: string }) {
+  const connues = dureesConnues(info.cooling);
   return (
     <div className="space-y-5" data-testid="haccp-share-view">
       <header className="text-center">
@@ -170,6 +172,7 @@ function HaccpShareView({ info, token }: { info: Extract<ShareInfo, { kind: "hac
             <p className="mt-1 text-xs leading-relaxed">
               {n(info.cooling.done)} refroidissement{info.cooling.done > 1 ? "s" : ""} terminé
               {info.cooling.done > 1 ? "s" : ""}
+              {connues && <> · {connues}</>}
               {info.cooling.medianMinutes !== null && (
                 <>
                   {" "}

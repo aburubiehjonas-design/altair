@@ -8,5 +8,6 @@ import { shownWeek } from "../../periods";
 export const GET = (req: Request) =>
   pdfResponse(req, "point-de-la-semaine.pdf", async (ctx, e, q) => {
     const today = todayParis();
-    return objectivePdf(ctx, e, "semaine", mondayOf(shownWeek(q.get("jour"), today)), today, q.get("equipe") === "1");
+    const at = mondayOf(shownWeek(q.get("jour"), today));
+    return { bytes: await objectivePdf(ctx, e, "semaine", at, today, q.get("equipe") === "1"), at };
   });

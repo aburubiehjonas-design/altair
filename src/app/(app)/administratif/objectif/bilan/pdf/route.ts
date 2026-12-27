@@ -8,6 +8,6 @@ import { shownMonth } from "../../periods";
 export const GET = (req: Request) =>
   pdfResponse(req, "bilan-du-mois.pdf", async (ctx, e, q) => {
     const today = todayParis();
-    const month = shownMonth(q.get("mois"), shiftMonth(today.slice(0, 7), -1));
-    return objectivePdf(ctx, e, "bilan", month, today, q.get("equipe") === "1");
+    const at = shownMonth(q.get("mois"), shiftMonth(today.slice(0, 7), -1));
+    return { bytes: await objectivePdf(ctx, e, "bilan", at, today, q.get("equipe") === "1"), at };
   });

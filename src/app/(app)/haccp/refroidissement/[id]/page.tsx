@@ -76,7 +76,7 @@ export default async function CoolingDetailPage({
             label={`Courbe de refroidissement ${deNom(p.productLabel)}`}
           />
           <div className="mt-4 overflow-x-auto">
-            <table className={tableClass} data-testid="cooling-points">
+            <table data-cartes className={tableClass} data-testid="cooling-points">
               <caption className="sr-only">Mesures du refroidissement</caption>
               <thead>
                 <tr>
@@ -90,21 +90,31 @@ export default async function CoolingDetailPage({
               <tbody>
                 <tr>
                   <td className="num">{fmtTime(p.startAt)}</td>
-                  <td className="num text-right">{p.startTemp.replace(".", ",")} °C</td>
-                  <td className="num text-right">0&nbsp;min</td>
-                  <td>Départ</td>
-                  <td className="text-xs">{r.by}</td>
+                  <td data-label="T°" data-suite="" className="num text-right">
+                    {p.startTemp.replace(".", ",")} °C
+                  </td>
+                  <td data-vide="" className="num text-right">
+                    0&nbsp;min
+                  </td>
+                  <td data-label="Étape" data-suite="">
+                    Départ
+                  </td>
+                  <td data-label="Par" data-suite="par " className="text-xs">
+                    {r.by}
+                  </td>
                 </tr>
                 {r.points.map(({ point: x, by }) => (
                   <tr key={x.id} className={x.cancelledAt ? "ligne-annulee" : undefined}>
                     <td className="num">{fmtTime(x.measuredAt)}</td>
-                    <td className="num text-right">{x.temperature.replace(".", ",")} °C</td>
-                    <td className="num text-right">
+                    <td data-label="T°" data-suite="" className="num text-right">
+                      {x.temperature.replace(".", ",")} °C
+                    </td>
+                    <td data-label="Depuis le départ" data-suite="après " className="num text-right">
                       {formatMinutes(
                         Math.round((new Date(x.measuredAt).getTime() - new Date(p.startAt).getTime()) / 60_000),
                       )}
                     </td>
-                    <td>
+                    <td data-label="Étape" data-suite="">
                       {x.note ?? "Point intermédiaire"}
                       {x.cancelledAt && (
                         <span className="block text-xs">
@@ -112,20 +122,28 @@ export default async function CoolingDetailPage({
                         </span>
                       )}
                     </td>
-                    <td className="text-xs">{by}</td>
+                    <td data-label="Par" data-suite="par " className="text-xs">
+                      {by}
+                    </td>
                   </tr>
                 ))}
                 {p.endAt && p.endTemp && (
                   <tr>
                     <td className="num">{fmtTime(p.endAt)}</td>
-                    <td className="num text-right">{p.endTemp.replace(".", ",")} °C</td>
-                    <td className="num text-right">
+                    <td data-label="T°" data-suite="" className="num text-right">
+                      {p.endTemp.replace(".", ",")} °C
+                    </td>
+                    <td data-label="Depuis le départ" data-suite="après " className="num text-right">
                       {formatMinutes(
                         Math.round((new Date(p.endAt).getTime() - new Date(p.startAt).getTime()) / 60_000),
                       )}
                     </td>
-                    <td>Fin</td>
-                    <td className="text-xs">{ender}</td>
+                    <td data-label="Étape" data-suite="">
+                      Fin
+                    </td>
+                    <td data-label="Par" data-suite="par " className="text-xs">
+                      {ender}
+                    </td>
                   </tr>
                 )}
               </tbody>

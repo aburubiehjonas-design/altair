@@ -217,7 +217,12 @@ describe("Marketing › Aujourd'hui", () => {
     const t = await marketingToday(A.ctx, est, TODAY, NOW);
     expect(t.alerts.find((a) => a.text.includes("en échec"))?.href).toBe(`/reseaux-sociaux/${recent}`);
     expect(t.toApprove).toBe(1);
-    expect(t.posts.map((p) => p.id)).toContain(late);
+    expect(t.posts.find((p) => p.id === late)?.waiting).toBe(false);
+    // Tour 88 : programmée dont l'heure est passée (panne de Meta, nouvel essai à venir), elle ne disparaît plus.
+    const attente = await post("planifie", before(0.02), "Instagram est en panne pour le moment.");
+    const apres = await marketingToday(A.ctx, est, TODAY, NOW);
+    expect(apres.posts.find((p) => p.id === attente)).toMatchObject({ status: "planifie", waiting: true });
+    await db.delete(schema.socialPosts).where(eq(schema.socialPosts.id, attente));
     await expect(failedPosts(B.ctx, est, NOW)).rejects.toThrow(PermissionDeniedError);
   });
 

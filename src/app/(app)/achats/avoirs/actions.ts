@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { FinancialInputError } from "@/lib/finance";
+import { FinancialInputError, formatEUR, type Money } from "@/lib/finance";
 import { emailCreditRequest } from "@/lib/services/finance/credit-auto";
 import {
   CreditReceiptError,
@@ -77,13 +77,20 @@ export async function closeCreditRequestAction(_p: CreditState, f: FormData): Pr
   f = asForm(f);
   const s = await requirePage("purchases.manage");
   const outcome = str(f, "outcome") === "refused" ? "refused" : "cancelled";
+  let countedOn: string | null;
   try {
-    await closeCreditRequest(s.ctx, str(f, "id"), outcome, str(f, "reason"));
+    ({ countedOn } = await closeCreditRequest(s.ctx, str(f, "id"), outcome, str(f, "reason")));
   } catch (e) {
     return toError(e);
   }
   revalidatePath("/achats", "layout");
-  return { status: "success", message: outcome === "refused" ? "Refus enregistré." : "Demande annulée." };
+  if (outcome === "refused") return { status: "success", message: "Refus enregistré." };
+  return {
+    status: "success",
+    message: countedOn
+      ? `Demande annulée. Le stock affiché ne change pas : l'inventaire du ${countedOn.split("-").reverse().join("/")} compte déjà cette journée.`
+      : "Demande annulée.",
+  };
 }
 
 export async function addCreditPhotoAction(_p: CreditState, f: FormData): Promise<CreditState> {
@@ -162,13 +169,17 @@ export async function recordCreditReceiptAction(_p: CreditState, f: FormData): P
 export async function cancelCreditReceiptAction(_p: CreditState, f: FormData): Promise<CreditState> {
   f = asForm(f);
   const s = await requirePage("purchases.manage");
+  let remaining: Money;
   try {
-    await cancelCreditReceipt(s.ctx, str(f, "receiptId"), str(f, "reason"));
+    remaining = (await cancelCreditReceipt(s.ctx, str(f, "receiptId"), str(f, "reason"))).remainingHt;
   } catch (e) {
     return toError(e);
   }
   revalidatePath("/achats", "layout");
-  return { status: "success", message: "Avoir retiré." };
+  return {
+    status: "success",
+    message: remaining.isZero() ? "Avoir retiré." : `Avoir retiré : il reste ${formatEUR(remaining)} HT à récupérer.`,
+  };
 }
 
 /** Le responsable accepte l'avoir partiel comme solde (le reste est abandonné, motif obligatoire). */
