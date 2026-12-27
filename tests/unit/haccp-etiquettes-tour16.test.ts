@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { lirePage } from "../lire-page";
 import { describe, expect, it } from "vitest";
 import { fmtLabelTime } from "@/lib/format/date-heure";
 import { compositionText, shelfText } from "@/lib/haccp/kitchen-labels";
@@ -42,7 +42,7 @@ describe("étiquettes cuisine (tour 16)", () => {
     expect(shelfText({ ...l, dlc: "2026-12-29", originalDlc: null })).toBe("J+5");
   });
   it("base vide ou nom introuvable : l'étiquette au nom tapé reste possible (C01-153)", () => {
-    const f = readFileSync("src/app/(app)/haccp/etiquettes/label-form.tsx", "utf8");
+    const f = lirePage("src/app/(app)/haccp/etiquettes/label-form.tsx");
     expect(f.match(/\{freeButton\(/g)).toHaveLength(2);
   });
 });
